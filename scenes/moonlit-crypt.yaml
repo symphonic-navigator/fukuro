@@ -1,0 +1,29 @@
+name: The moonlit graveyard
+size: [22, 18]
+floor: floor.meadow
+mood: night
+walls:
+  - { asset: wall.palisade, from: [0.5, 0.5], to: [8.5, 0.5] }
+  - { asset: wall.palisade, from: [13.5, 0.5], to: [21.5, 0.5] }
+  - { asset: wall.stone, from: [13.5, 6.5], to: [13.5, 10.5] }
+  - { asset: wall.stone, from: [14.5, 6.5], to: [18.5, 6.5] }
+  - { asset: wall.stone, from: [18.5, 7.5], to: [18.5, 11.5] }
+props:
+  - { asset: tree.dead, at: [4.5, 3.5] }
+  - { asset: tree.dead, at: [10.5, 14.5], turn: 80 }
+  - { asset: tree.pine, at: [1.5, 8.5] }
+  - { asset: tree.pine, at: [20.5, 15.5] }
+  - { asset: tree.oak, at: [19.5, 3.5] }
+  - { asset: prop.rock, at: [7.5, 7.5] }
+  - { asset: prop.rock, at: [8.5, 4.5], scale: 0.8, turn: 60 }
+  - { asset: light.moonstone, at: [16.5, 9.5] }
+  - { asset: light.brazier, at: [5.5, 12.5] }
+difficult: ["9,9", "10,9", "10,10", "11,10", "9,10", "11,11"]
+creatures:
+  - { key: dagna, hero: cleric 3, at: [4, 14] }
+  - { key: haldor, hero: two-handed-fighter 3, at: [6, 14] }
+  - { key: pell, hero: rogue 3, at: [7, 15] }
+  - { key: s1, monster: creature.skeleton, at: [11, 6] }
+  - { key: s2, monster: creature.skeleton, at: [13, 5] }
+  - { key: z1, monster: creature.zombie, at: [10, 4] }
+  - { key: gh, monster: creature.ghoul, at: [15, 8] }

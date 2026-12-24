@@ -1,0 +1,94 @@
+import { begin, prepare, SceneSchema, type SceneCreature } from '@fukuro/crpg'
+import type { Hit } from '@fukuro/render'
+import { hero } from '@fukuro/rules-data'
+import { loadRules } from '@fukuro/rules-data/node'
+import { change, currentActor } from '@fukuro/rules'
+import { expect, test } from 'vitest'
+import { Commander } from '../src/game/commander.ts'
+import { Session } from '../src/game/session.ts'
+
+const content = loadRules()
+const quiet = { setActors() {}, async play() {}, skip() {} }
+const at = (x: number, y: number, actor: string | null = null): Hit => ({ point: { x, y }, square: { x: Math.floor(x), y: Math.floor(y) }, actor, thing: null })
+/** Everybody is played by hand, and `first` has the turn. */
+async function table(first: string, creatures: Omit<SceneCreature, 'key'>[]) {
+  const scene = SceneSchema.parse({ name: 'T', size: [16, 12], creatures: creatures.map((c, i) => ({ controller: 'player', ...c, key: `k${i}` })) })
+  const prepared = prepare(scene, content, { seed: 2 })
+  const begun = begin(scene, prepared, content, () => ({ blocks: 'none', x: 0, y: 0 }))
+  if (!begun.ok) throw new Error(begun.reason)
+  const { state } = change(begun.state, content, (w) => { w.state.encounter!.acted = Object.keys(w.state.creatures) })
+  const session = new Session(content, quiet, { scene, ids: prepared.ids, state })
+  await session.start()
+  while (currentActor(session.snapshot.state.encounter!) !== first) await session.order({ type: 'end-turn', actor: currentActor(session.snapshot.state.encounter!)! })
+  return { session, commander: new Commander(session) }
+}
+const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+test('a click on an enemy in reach attacks, one out of reach says why, one on the ground walks', async () => {
+  const { session, commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [4, 3] }, { monster: 'creature.wolf', at: [12, 9] }])
+  expect(commander.intent(at(4.5, 3.5, 'orc'))).toMatchObject({ command: { type: 'attack', target: 'orc' } })
+  expect(commander.intent(at(12.5, 9.5, 'wolf'))).toHaveProperty('problem')
+  const hint = (commander.point(at(4.5, 3.5, 'orc')), commander.hint()!)
+  // Greatsword +1 at level 3: BAB 3, Str 18 gives 4, focus 1, enhancement 1. The orc has AC 13.
+  expect(hint).toMatchObject({ title: 'Greatsword: Orc', chance: 85 })
+  expect(hint.sums[0]!.parts.filter((p) => p.counts).reduce((sum, p) => sum + p.value, 0)).toBe(9)
+  expect(commander.intent(at(3.5, 5.5))).toMatchObject({ command: { type: 'move' } })
+  commander.point(at(3.5, 5.5))
+  // The first two squares are both next to the orc.
+  expect(commander.overlays().risky).toEqual([0, 1])
+  expect(commander.intent(at(3.5, 4.5), true)).toMatchObject({ command: { type: 'step' } })
+  commander.click(at(4.5, 3.5, 'orc'))
+  await settled()
+  expect(session.snapshot.log.some((l) => l.text.startsWith('Brana') && l.text.includes('Orc'))).toBe(true)
+})
+test('a full attack goes on by clicking, attack by attack', async () => {
+  const { session, commander } = await table('pell', [{ hero: hero('rogue', 3), at: [3, 3] }, { monster: 'creature.ogre', at: [4, 3] }])
+  commander.arm({ kind: 'full-attack', style: commander.options!.styles.map((s) => s.id) })
+  commander.click(at(4.5, 3.5, 'ogre'))
+  await settled()
+  expect(commander.options!.fullAttack.running).toBe(true)
+  expect(commander.armed?.kind).toBe('full-attack')
+  commander.click(at(4.5, 3.5, 'ogre'))
+  await settled()
+  // A blade in each hand: two attacks, and both are used.
+  expect(commander.options!.fullAttack).toMatchObject({ running: false, problem: 'needs a whole turn' })
+  expect(session.snapshot.log.filter((l) => /^Pell .*Ogre \(/.test(l.text))).toHaveLength(2)
+  expect(session.snapshot.notice).toBeNull()
+})
+test('missiles collect their targets, and the last one sends the spell', async () => {
+  const { session, commander } = await table('iselin', [{ hero: hero('wizard', 3), at: [3, 3] }, { monster: 'creature.ogre', at: [8, 3] }, { monster: 'creature.orc', at: [8, 7] }])
+  const spell = commander.options!.spells.find((s) => s.spell === 'action.magic-missile')!
+  // Two missiles at caster level 3.
+  expect(spell.count).toBe(2)
+  commander.arm({ kind: 'spell', spell: spell.spell, book: spell.book, level: spell.level })
+  commander.click(at(8.5, 3.5, 'ogre'))
+  expect(commander.chosen).toEqual(['ogre'])
+  expect(commander.cancel()).toBe(true)
+  commander.click(at(8.5, 3.5, 'ogre'))
+  commander.click(at(8.5, 7.5, 'orc'))
+  await settled()
+  const { creatures } = session.snapshot.state
+  expect(creatures['ogre']!.damage).toBeGreaterThan(1)
+  expect(creatures['orc']!.damage).toBeGreaterThan(1)
+  expect(commander.armed).toBeNull()
+})
+test('an area is shown before it is cast, with everyone inside', async () => {
+  const { session, commander } = await table('iselin', [{ hero: hero('wizard', 5), at: [1, 5] }, { monster: 'creature.orc', at: [10, 4] }, { monster: 'creature.orc', at: [12, 6] }])
+  const spell = commander.options!.spells.find((s) => s.spell === 'action.fireball')!
+  commander.arm({ kind: 'spell', spell: spell.spell, book: spell.book, level: spell.level })
+  commander.point(at(11.9, 5.1))
+  const { squares, marked } = commander.overlays()
+  expect([...squares!.area!]).toHaveLength(44)
+  expect(marked).toEqual(['orc-1', 'orc-2'])
+  expect(commander.hint()!.lines).toContain('Orc 1, Orc 2')
+  commander.click(at(11.9, 5.1))
+  await settled()
+  expect(session.snapshot.log.map((l) => l.text).join('\n')).toContain('Iselin casts Fireball on Orc 1, Orc 2.')
+})
+test('nothing can be ordered for the AI', async () => {
+  const { session, commander } = await table('brana', [{ hero: hero('fighter', 1), at: [3, 3] }, { monster: 'creature.orc', at: [9, 3] }])
+  session.setPolicy('brana', 'opportunity', 'yes')
+  expect(commander.actor).toBe('brana')
+  expect(commander.options).not.toBeNull()
+  session.close()
+})

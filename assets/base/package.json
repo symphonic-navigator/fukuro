@@ -1,0 +1,10 @@
+{
+  "name": "@fukuro/assets-base",
+  "version": "0.1.0",
+  "description": "Base assets, built by code: walls, doors, floors, furniture, trees, figures",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@fukuro/render": "workspace:*", "three": "0.188.0" },
+  "devDependencies": { "@types/three": "0.188.0" }
+}

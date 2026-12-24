@@ -1,0 +1,45 @@
+// The catalog: every asset by id. Today most are built by code; one day an entry loads a model, and no scene notices.
+import type { Material, Object3D } from 'three/webgpu'
+import type { Look } from './view.ts'
+
+/** The room an asset takes up: how it blocks, and its half width and depth in squares. Round shapes use `x` as radius. */
+export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y: number; round?: boolean }
+export interface LampInfo { color: string; intensity: number; distance: number; height: number; flicker: number }
+
+export type PoseName = 'idle' | 'walk' | 'swing' | 'shoot' | 'bite' | 'cast' | 'hurt' | 'dodge'
+/** A figure that can move. It stands on the origin and looks toward +z. */
+export interface Figure {
+  object: Object3D
+  /** Height in units, for labels and effects. */
+  height: number
+  /** Sets the joints. `t` runs from 0 to 1 through a pose; for idle and walk it is the time in seconds. */
+  pose(name: PoseName, t: number): void
+}
+interface Common { id: string; name: string }
+export interface WallAsset extends Common { group: 'wall' | 'door'; footprint: Footprint; build(length: number, thickness: number): Object3D }
+export interface PropAsset extends Common { group: 'prop' | 'light' | 'tree'; footprint: Footprint; height: number; lamp?: LampInfo; build(): Object3D }
+export interface FloorAsset extends Common { group: 'floor'; build(): Material }
+export interface FigureAsset extends Common { group: 'figure'; build(look: Look): Figure }
+export type Asset = WallAsset | PropAsset | FloorAsset | FigureAsset
+
+type AssetOf<G extends Asset['group']> = G extends 'wall' | 'door' ? WallAsset : G extends 'floor' ? FloorAsset : G extends 'figure' ? FigureAsset : PropAsset
+
+export class Catalog {
+  readonly assets: ReadonlyMap<string, Asset>
+  constructor(...lists: Asset[][]) {
+    const all = lists.flat()
+    this.assets = new Map(all.map((asset) => [asset.id, asset]))
+    if (this.assets.size !== all.length) throw new Error('two assets share an id')
+  }
+  list(...groups: Asset['group'][]): Asset[] {
+    return [...this.assets.values()].filter((asset) => groups.includes(asset.group))
+  }
+  get<G extends Asset['group']>(id: string, ...groups: G[]): AssetOf<G> | undefined {
+    const asset = this.assets.get(id)
+    return asset && (groups as string[]).includes(asset.group) ? (asset as AssetOf<G>) : undefined
+  }
+  footprint = (id: string): Footprint => {
+    const asset = this.assets.get(id)
+    return asset && 'footprint' in asset ? asset.footprint : { blocks: 'none', x: 0, y: 0 }
+  }
+}

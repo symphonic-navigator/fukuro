@@ -1,0 +1,28 @@
+name: The old cellar
+size: [18, 14]
+floor: floor.flagstones
+mood: cellar
+walls:
+  - { asset: wall.stone, from: [0.5, 0.5], to: [17.5, 0.5] }
+  - { asset: wall.stone, from: [0.5, 1.5], to: [0.5, 12.5] }
+  - { asset: wall.stone, from: [0.5, 13.5], to: [17.5, 13.5] }
+  - { asset: wall.brick, from: [17.5, 1.5], to: [17.5, 12.5] }
+  - { asset: wall.brick, from: [9.5, 1.5], to: [9.5, 3.5] }
+  - { asset: door.arch, from: [9.5, 4.5], to: [9.5, 5.5] }
+  - { asset: wall.brick, from: [9.5, 6.5], to: [9.5, 8.5] }
+props:
+  - { asset: light.standing, at: [2.5, 2.5] }
+  - { asset: light.brazier, at: [14.5, 6.5] }
+  - { asset: light.candles, at: [8.5, 11.5] }
+  - { asset: prop.table, at: [13, 10.5] }
+  - { asset: prop.barrel, at: [16.5, 1.5] }
+  - { asset: prop.barrel, at: [15.5, 1.5] }
+  - { asset: prop.crate, at: [16.5, 2.5], turn: 12 }
+  - { asset: prop.pillar, at: [5.5, 7.5] }
+  - { asset: prop.chest, at: [15.5, 12.5], turn: 180 }
+difficult: ["11,2", "12,2", "11,3", "12,3", "7,9", "7,10"]
+creatures:
+  - { key: brana, hero: fighter 3, at: [3, 5] }
+  - { key: iselin, hero: wizard 3, at: [2, 8] }
+  - { key: ogre, monster: creature.ogre, at: [13, 4] }
+  - { key: goblin, monster: creature.goblin, at: [12, 8] }

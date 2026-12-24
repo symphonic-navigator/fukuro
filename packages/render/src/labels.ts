@@ -1,0 +1,93 @@
+// Names, health bars and floating words, as HTML above the canvas: sharp at every size.
+import { Vector3, type PerspectiveCamera } from 'three/webgpu'
+import type { Actor } from './actors.ts'
+
+const STYLE = `
+.fk-labels{position:absolute;inset:0;overflow:hidden;pointer-events:none;font:600 12px/1.2 system-ui,sans-serif;user-select:none}
+.fk-label{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:2px;will-change:transform}
+.fk-name{color:#f3efe4;text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap;opacity:0;transition:opacity .15s}
+.fk-label.is-named .fk-name{opacity:1}
+.fk-bar{width:44px;height:5px;border-radius:3px;background:#0b0d12cc;box-shadow:0 0 0 1px #000a;overflow:hidden}
+.fk-bar>i{display:block;height:100%;border-radius:3px;transition:width .3s,background .3s}
+.fk-signs{font-size:11px;letter-spacing:1px;text-shadow:0 1px 2px #000;min-height:0}
+.fk-word{position:absolute;left:0;top:0;font-weight:800;font-size:19px;white-space:nowrap;text-shadow:0 2px 3px #000,0 0 8px #000b}
+.fk-harm{color:#ff6b57}.fk-critical{color:#ffb02e;font-size:27px}.fk-heal{color:#7fe08a}.fk-miss{color:#c9ced8;font-size:15px}.fk-good{color:#ffe08a;font-size:15px}.fk-info{color:#a9d4ff;font-size:15px}
+`
+export type Tone = 'harm' | 'heal' | 'miss' | 'good' | 'info' | 'critical'
+
+export class Labels {
+  readonly element = document.createElement('div')
+  #labels = new Map<string, { root: HTMLElement; name: HTMLElement; bar: HTMLElement; fill: HTMLElement; signs: HTMLElement }>()
+  #words: { node: HTMLElement; at: Vector3; age: number; life: number; lane: number }[] = []
+  #point = new Vector3()
+
+  constructor() {
+    this.element.className = 'fk-labels'
+    const style = document.createElement('style')
+    style.textContent = STYLE
+    this.element.append(style)
+  }
+  say(at: Vector3, text: string, tone: Tone, speed: number): void {
+    const node = document.createElement('div')
+    node.className = `fk-word fk-${tone}`
+    node.textContent = text
+    this.element.append(node)
+    const lane = this.#words.filter((word) => word.at.distanceTo(at) < 0.5 && word.age < 0.5).length
+    this.#words.push({ node, at: at.clone(), age: 0, life: 1.5 / Math.max(0.6, speed), lane })
+  }
+  update(dt: number, actors: Iterable<Actor>, camera: PerspectiveCamera, width: number, height: number, named: ReadonlySet<string>): void {
+    const seen = new Set<string>()
+    for (const actor of actors) {
+      const { view } = actor
+      if (view.posture === 'dead') continue
+      seen.add(view.id)
+      const label = this.#labels.get(view.id) ?? this.#create(view.id)
+      const screen = this.#project(this.#point.set(actor.object.position.x, (1 - actor.fallen * 0.75) * actor.height + 0.28, actor.object.position.z), camera, width, height)
+      label.root.style.display = screen ? '' : 'none'
+      if (!screen) continue
+      label.root.style.transform = `translate(${screen.x.toFixed(1)}px,${screen.y.toFixed(1)}px) translate(-50%,-100%)`
+      label.root.classList.toggle('is-named', named.has(view.id))
+      if (label.name.textContent !== view.label) label.name.textContent = view.label
+      label.bar.style.display = view.health === undefined ? 'none' : ''
+      const health = Math.max(0, Math.min(1, view.health ?? 0))
+      label.fill.style.width = `${health * 100}%`
+      label.fill.style.background = health > 0.6 ? '#6cc77a' : health > 0.3 ? '#e6b84a' : '#e0563f'
+      const signs = (view.signs ?? []).join(' ')
+      if (label.signs.textContent !== signs) label.signs.textContent = signs
+    }
+    for (const [id, { root }] of this.#labels) {
+      if (seen.has(id)) continue
+      root.remove()
+      this.#labels.delete(id)
+    }
+    this.#words = this.#words.filter((word) => {
+      word.age += dt
+      const t = word.age / word.life
+      const screen = t < 1 ? this.#project(this.#point.copy(word.at), camera, width, height) : null
+      if (t >= 1) {
+        word.node.remove()
+        return false
+      }
+      if (screen) {
+        const pop = t < 0.12 ? 0.6 + (t / 0.12) * 0.6 : Math.max(1, 1.2 - (t - 0.12) * 2)
+        word.node.style.transform = `translate(${screen.x}px,${screen.y - 14 - t * 42 - word.lane * 22}px) translate(-50%,-100%) scale(${pop})`
+        word.node.style.opacity = String(t < 0.7 ? 1 : (1 - t) / 0.3)
+      }
+      return true
+    })
+  }
+  #create(id: string) {
+    const make = (name: string, tag = 'div') => Object.assign(document.createElement(tag), { className: name })
+    const [root, name, bar, signs, fill] = [make('fk-label'), make('fk-name'), make('fk-bar'), make('fk-signs'), document.createElement('i')]
+    bar.append(fill)
+    root.append(signs, name, bar)
+    this.element.append(root)
+    const label = { root, name, bar, fill, signs }
+    this.#labels.set(id, label)
+    return label
+  }
+  #project(point: Vector3, camera: PerspectiveCamera, width: number, height: number): { x: number; y: number } | null {
+    point.project(camera)
+    return point.z > 1 ? null : { x: (point.x * 0.5 + 0.5) * width, y: (-point.y * 0.5 + 0.5) * height }
+  }
+}

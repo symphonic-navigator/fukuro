@@ -1,0 +1,121 @@
+// How creatures look: from who they are and what they wear to the options of a figure.
+import { look, sizeOf, SPACE, type Content, type CreatureState, type GameState, type World } from '@fukuro/rules'
+import type { ActorView, Look } from '@fukuro/render'
+
+const HUMANOID = 'figure.humanoid'
+/** Size of the figure as the stat block has it; growing makes it bigger. */
+const MONSTERS: Record<string, Look> = {
+  'creature.goblin': { asset: HUMANOID, height: 0.66, head: 1.45, hunch: 0.5, ears: 'big', nose: 'long', skin: '#7d9444', eyes: '#ffdf4a', cloth: '#6b4a2a' },
+  'creature.orc': { asset: HUMANOID, height: 1.08, bulk: 1.3, hunch: 0.25, skin: '#6f8a5b', tusks: true, cloth: '#6a4632', hair: '#181412' },
+  'creature.ogre': { asset: HUMANOID, height: 1.75, bulk: 1.65, head: 0.85, hunch: 0.3, arms: 1.15, skin: '#b08a5a', cloth: '#6b5236', tusks: true },
+  'creature.troll': { asset: HUMANOID, height: 1.95, bulk: 1.15, head: 0.85, hunch: 0.7, arms: 1.4, skin: '#5f8a6a', nose: 'long', ears: 'big', claws: true, eyes: '#ffb84a', cloth: '#5a4833', hair: '#26352a' },
+  'creature.skeleton': { asset: HUMANOID, bones: true, skin: '#d8cfb4', eyes: '#7fe0ff' },
+  'creature.zombie': { asset: HUMANOID, hunch: 0.35, bulk: 1.05, skin: '#8a9a78', eyes: '#d8d8c0', cloth: '#5d5648', hair: '#3a352c' },
+  'creature.ghoul': { asset: HUMANOID, hunch: 0.75, bulk: 0.8, arms: 1.25, skin: '#8d9a86', eyes: '#d6ff6a', claws: true, cloth: '#5a5344' },
+  'creature.shadow': { asset: HUMANOID, ghost: true, skin: '#1b1430', cloth: '#1b1430', eyes: '#c08bff', arms: 1.2, height: 1.1 },
+  'creature.wolf': { asset: 'figure.beast', kind: 'wolf', size: 0.55 },
+  'creature.dog': { asset: 'figure.beast', kind: 'dog', size: 0.42, fur: '#8a5a34', belly: '#c9a679' },
+  'creature.dire-rat': { asset: 'figure.beast', kind: 'rat', size: 0.42, fur: '#54483e' },
+  'creature.fire-beetle': { asset: 'figure.beast', kind: 'beetle', size: 0.5, fur: '#5b2c18' },
+  'creature.giant-spider': { asset: 'figure.spider', size: 0.7 },
+}
+const ANCESTRIES: Record<string, Partial<Look>> = {
+  'ancestry.dwarf': { height: 0.8, bulk: 1.3, head: 1.15, beard: '#a85a2a' },
+  'ancestry.halfling': { height: 0.68, head: 1.25 },
+  'ancestry.elf': { ears: 'pointed', bulk: 0.9, height: 1.03 },
+}
+const CLASSES: Record<string, Partial<Look>> = {
+  'class.wizard': { robe: true, hat: 'wizard', cloth: '#34489c', trim: '#d0ab4a' },
+  'class.cleric': { cloth: '#dccb95', trim: '#c9a13b' },
+  'class.rogue': { hat: 'hood', cloth: '#3f5a48' },
+  'class.fighter': { cloth: '#8c2f2b', cloak: '#6d1f24' },
+}
+const SKINS = ['#e3b38f', '#c98f66', '#8f5a3a', '#6b4129', '#f0c9a8']
+const HAIRS = ['#6b3a1e', '#1f1712', '#c79a4a', '#8a3b1c', '#d9d5cc', '#3b2a1c']
+
+/** Shapes the figures can hold, by item. What is not listed is guessed from its hands and range. */
+const SHAPES: [RegExp, string][] = [
+  [/greatsword|bastard/, 'greatsword'], [/falchion|scimitar|sickle/, 'falchion'], [/dagger/, 'dagger'], [/greataxe|halberd/, 'greataxe'], [/axe/, 'axe'],
+  [/sword|rapier/, 'sword'], [/hammer/, 'hammer'], [/club/, 'club'], [/mace|morningstar/, 'mace'], [/flail|chain/, 'flail'], [/glaive|guisarme/, 'glaive'],
+  [/spear|javelin/, 'spear'], [/staff/, 'staff'], [/crossbow/, 'crossbow'], [/bow/, 'bow'], [/sling/, 'sling'],
+]
+const GLOWS: Record<string, string> = { 'feature.flaming': '#ff8a3a', 'feature.frost': '#8fe0ff', 'feature.shock': '#b9a6ff', 'feature.holy': '#fff0b0', 'feature.vicious': '#ff3a5a' }
+
+/** A number that depends only on the text, to give every hero a face of their own. */
+function hash(text: string): number {
+  let h = 7
+  for (const char of text) h = (h * 31 + char.codePointAt(0)!) >>> 0
+  return h
+}
+const pick = <T>(list: T[], n: number): T => list[n % list.length]!
+
+function gear(w: World, creature: CreatureState): Partial<Look> {
+  const result: Record<string, unknown> = { weapon: null, offHand: null, shield: null, armor: 'none' }
+  for (const item of w.worn(creature.id)) {
+    if (item.where.at !== 'worn') continue
+    const definition = w.content.item(item.base)
+    const { slot } = item.where
+    if (definition.armor && definition.armor.kind !== 'shield') result['armor'] = definition.armor.kind
+    if (definition.armor?.kind === 'heavy') result['hat'] = 'helmet'
+    if (definition.armor?.kind === 'shield') result['shield'] = /tower/.test(item.base) ? 'tower' : /heavy/.test(item.base) ? 'heater' : 'round'
+    if (slot === 'cloak') result['cloak'] = '#5a2f6a'
+    if (!definition.weapon) continue
+    const shape = SHAPES.find(([pattern]) => pattern.test(item.base))?.[1] ?? (definition.weapon.melee ? (definition.weapon.hands === 'two' ? 'greatsword' : 'sword') : 'bow')
+    result[slot === 'main-hand' ? 'weapon' : 'offHand'] = shape
+    const magic = item.properties.map((p) => GLOWS[p.split(':')[0]!]).find(Boolean) ?? (item.enhancement >= 2 ? '#7aa2ff' : undefined)
+    if (slot === 'main-hand' && magic) result['weaponGlow'] = magic
+  }
+  return result as Partial<Look>
+}
+
+/** A figure for a stat block nobody has drawn yet. */
+function guess(type: string): Look {
+  if (type === 'animal' || type === 'magical beast') return { asset: 'figure.beast', kind: 'wolf', size: 0.55, fur: '#7a6248' }
+  if (type === 'vermin') return { asset: 'figure.spider', size: 0.7 }
+  if (type === 'undead') return { asset: HUMANOID, hunch: 0.4, skin: '#93a08a', eyes: '#d6ff6a', cloth: '#4f4a40' }
+  return { asset: HUMANOID, skin: '#a5836a', cloth: '#6a5a44' }
+}
+export function lookOf(w: World, id: string): Look {
+  const creature = w.creature(id)
+  let base: Look
+  if (creature.definition) base = { ...(MONSTERS[creature.definition] ?? guess(creature.type)) }
+  else {
+    const seed = hash(creature.name)
+    const main = [...creature.progressions].filter((p) => p.id.startsWith('class.')).sort((a, b) => b.level - a.level)[0]
+    base = { asset: HUMANOID, height: 1, skin: pick(SKINS, seed), hair: pick(HAIRS, seed >> 3), ...ANCESTRIES[creature.ancestry ?? ''], ...CLASSES[main?.id ?? ''] }
+  }
+  if (base.asset === HUMANOID) {
+    const worn = gear(w, creature)
+    base = { ...base, ...worn, ...(base['hat'] === 'wizard' ? { hat: 'wizard' } : {}) }
+  }
+  const natural = creature.definition ? w.content.creature(creature.definition).size : creature.size
+  const steps = SIZE_ORDER.indexOf(sizeOf(w, id)) - SIZE_ORDER.indexOf(natural)
+  if (steps !== 0) {
+    const key = base.asset === HUMANOID ? 'height' : 'size'
+    base[key] = Number(base[key] ?? (key === 'height' ? 1 : 0.55)) * 1.65 ** steps
+  }
+  return base
+}
+const SIZE_ORDER = ['fine', 'diminutive', 'tiny', 'small', 'medium', 'large', 'huge', 'gargantuan', 'colossal']
+
+export const SIDE_COLORS = { heroes: '#46b8a6', pet: '#8fd0ff', monsters: '#e0523f' }
+export function colorOf(creature: CreatureState): string {
+  if (creature.side === 'heroes') return creature.link ? SIDE_COLORS.pet : SIDE_COLORS.heroes
+  return SIDE_COLORS.monsters
+}
+export const postureOf = (w: World, id: string): ActorView['posture'] =>
+  w.creature(id).dead ? 'dead' : !w.isUp(id) || w.has(id, 'feature.asleep') ? 'lying' : w.rule(id, 'prone') ? 'prone' : 'standing'
+export function healthOf(w: World, id: string): number {
+  const max = w.stat(id, 'hp').total
+  return max <= 0 ? 0 : Math.max(0, Math.min(1, w.hp(id) / max))
+}
+export function actorOf(w: World, id: string, at: { x: number; y: number }): ActorView {
+  const creature = w.creature(id)
+  return {
+    id, look: lookOf(w, id), at: { x: at.x, y: at.y }, space: SPACE[sizeOf(w, id)], color: colorOf(creature), label: creature.name,
+    health: healthOf(w, id), posture: postureOf(w, id), faint: Boolean(w.rule(id, 'invisible')),
+  }
+}
+/** Everyone in the fight, as the stage wants them. */
+export const actorsOf = (state: GameState, content: Content): ActorView[] =>
+  look(state, content, (w) => Object.entries(state.encounter?.positions ?? {}).map(([id, at]) => actorOf(w, id, at)))

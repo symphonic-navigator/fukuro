@@ -1,0 +1,119 @@
+import { SceneSchema } from '@fukuro/crpg'
+import { Catalog, type Hit } from '@fukuro/render'
+import { hero } from '@fukuro/rules-data'
+import { loadRules } from '@fukuro/rules-data/node'
+import { BASE_ASSETS } from '@fukuro/assets-base'
+import { readdirSync, readFileSync } from 'node:fs'
+import { expect, test } from 'vitest'
+import { begin, playOut, prepare } from '@fukuro/crpg'
+import { look } from '@fukuro/rules'
+import { Editor } from '../src/editor.ts'
+import { readScene, writeScene } from '../src/scene-file.ts'
+
+const content = loadRules()
+const catalog = new Catalog(BASE_ASSETS)
+const at = (x: number, y: number, more: Partial<Hit> = {}): Hit => ({ point: { x, y }, square: { x: Math.floor(x), y: Math.floor(y) }, actor: null, thing: null, ...more })
+const make = () => new Editor(content, catalog, SceneSchema.parse({
+  name: 'Test', size: [12, 10],
+  creatures: [{ key: 'brana', hero: hero('fighter', 3), at: [2, 4] }, { key: 'ogre', monster: 'creature.ogre', at: [8, 4] }],
+}))
+
+test('placing, moving, undoing and redoing', () => {
+  const editor = make()
+  const before = editor.scene
+  editor.use({ type: 'creature', entry: { monster: 'creature.goblin' } })
+  editor.click(at(5.5, 5.5))
+  editor.click(at(6.5, 5.5))
+  expect(editor.scene.creatures.slice(2).map((c) => [c.key, c.at])).toEqual([['goblin', [5, 5]], ['goblin-2', [6, 5]]])
+  editor.select(null)
+  const id = editor.prepared.ids['goblin']!
+  expect(editor.press(at(5.6, 5.4), id)).toBe(true)
+  editor.point(at(6.1, 6))
+  editor.point(at(7.6, 7.4))
+  editor.release()
+  expect(editor.creature).toMatchObject({ key: 'goblin', at: [7, 7] })
+  editor.undo()
+  expect(editor.creature!.at).toEqual([5, 5])
+  editor.undo()
+  editor.undo()
+  expect(editor.scene).toEqual(before)
+  expect(editor.dirty).toBe(false)
+  expect(editor.canUndo).toBe(false)
+  editor.redo()
+  expect(editor.scene.creatures).toHaveLength(3)
+})
+test('a click that moves nothing is no step', () => {
+  const editor = make()
+  editor.press(at(2.5, 4.5), editor.prepared.ids['brana']!)
+  editor.point(at(2.6, 4.5))
+  editor.release()
+  expect(editor.canUndo).toBe(false)
+  expect(editor.creature?.key).toBe('brana')
+})
+test('walls are drawn by dragging and close their squares', () => {
+  const editor = make()
+  editor.use({ type: 'wall', asset: 'wall.stone' })
+  editor.press(at(3.4, 1.6), null)
+  editor.point(at(6.6, 1.4))
+  editor.release()
+  expect(editor.scene.walls).toEqual([{ asset: 'wall.stone', from: [3.5, 1.5], to: [6.5, 1.5], thickness: 1 }])
+  expect(editor.map.walls).toEqual(['3,1', '4,1', '5,1', '6,1'])
+})
+test('rough ground is painted and wiped', () => {
+  const editor = make()
+  editor.use({ type: 'rough' })
+  editor.press(at(1.5, 1.5), null)
+  editor.point(at(2.5, 1.5))
+  editor.release()
+  expect(editor.scene.difficult).toEqual(['1,1', '2,1'])
+  editor.press(at(2.5, 1.5), null)
+  editor.release()
+  expect(editor.scene.difficult).toEqual(['1,1'])
+})
+test('an ogre puts on armor and gets a designed sword; its other things stay', () => {
+  const editor = make()
+  const ac = () => look(editor.prepared.state, content, (w) => w.stat(editor.prepared.ids['ogre']!, 'ac').total)
+  expect(ac()).toBe(17)
+  editor.wear('ogre', 'armor', { item: 'item.full-plate' })
+  // Hide +4 goes, full plate +9 comes; Dex is negative either way.
+  expect(ac()).toBe(22)
+  const ogre = () => editor.scene.creatures.find((c) => c.key === 'ogre')!
+  editor.wear('ogre', 'main-hand', { item: 'item.longsword', enhancement: 2, properties: ['feature.flaming'], name: 'Emberling' })
+  editor.wear('ogre', 'off-hand', { item: 'item.heavy-shield' })
+  expect(ac()).toBe(24)
+  const worn = editor.wornBy(ogre())
+  expect(editor.equipmentOf(ogre())[worn['main-hand']!]!.name).toBe('Emberling')
+  expect(editor.equipmentOf(ogre()).map((e) => e.item)).toContain('item.javelin')
+  editor.wear('ogre', 'main-hand', { item: 'item.greataxe' })
+  expect(editor.wornBy(ogre())['off-hand']).toBeUndefined()
+  editor.wear('ogre', 'main-hand', null)
+  expect(editor.wornBy(ogre())['armor']).toBeDefined()
+})
+test('removing a master frees the pet', () => {
+  const editor = make()
+  editor.editCreature('ogre', (entry) => { entry.belongsTo = 'brana' })
+  expect(editor.prepared.state.creatures[editor.prepared.ids['ogre']!]!.side).toBe('heroes')
+  editor.select({ kind: 'creature', key: 'brana' })
+  editor.remove()
+  expect(editor.scene.creatures).toMatchObject([{ key: 'ogre' }])
+  expect(editor.scene.creatures[0]!.belongsTo).toBeUndefined()
+})
+const dir = new URL('../../../scenes/', import.meta.url)
+test.each(readdirSync(dir))('the scene %s can be read, written and fought', (file) => {
+  const read = readScene(readFileSync(new URL(file, dir), 'utf8'), content)
+  if (!read.ok) throw new Error(read.problem)
+  expect(readScene(writeScene(read.scene), content)).toEqual(read)
+  for (const { asset } of [...read.scene.walls, ...read.scene.props]) expect(catalog.assets.has(asset), asset).toBe(true)
+  const prepared = prepare(read.scene, content, { seed: 3 })
+  for (const c of Object.values(prepared.state.creatures)) c.controller = 'ai'
+  const begun = begin(read.scene, prepared, content, catalog.footprint)
+  if (!begun.ok) throw new Error(begun.reason)
+  // Everyone stands where the scene puts them.
+  for (const entry of read.scene.creatures) expect(begun.state.encounter!.positions[prepared.ids[entry.key]!], entry.key).toMatchObject({ x: entry.at[0], y: entry.at[1] })
+  expect(playOut(begun.state, content).winner).toBeTruthy()
+})
+test('a broken scene says what is wrong', () => {
+  expect(readScene('name: [', content)).toMatchObject({ ok: false })
+  expect(readScene('name: X\nsize: [10, 10]\ncreatures: [{ key: a, hero: bard 2, at: [1, 1] }]', content)).toMatchObject({ problem: expect.stringContaining('bard') })
+  expect(readScene('name: X\nsize: [10, 10]\ncreatures: [{ key: a, monster: creature.dragon, at: [1, 1] }]', content)).toMatchObject({ problem: expect.stringContaining('creature.dragon') })
+})
