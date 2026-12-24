@@ -1,7 +1,7 @@
 // One creature on the stage: a figure on a round base, like a miniature on a board.
-import { CylinderGeometry, Color, Group, MathUtils, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RingGeometry, TorusGeometry, type Object3D } from 'three/webgpu'
+import { CylinderGeometry, Color, Group, MathUtils, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RingGeometry, TorusGeometry, Vector3, type Object3D } from 'three/webgpu'
 import { time, uniform } from 'three/tsl'
-import type { Catalog, Figure, PoseName } from './catalog.ts'
+import type { Catalog, Figure, LandAsset, PoseName } from './catalog.ts'
 import type { ActorView } from './view.ts'
 
 const FALLEN = { standing: 0, prone: 1, lying: 1, dead: 1 }
@@ -104,6 +104,24 @@ export class Actor {
     if (this.acting) this.figure.pose(this.acting.name, this.acting.t)
     else if (this.walking) this.figure.pose('walk', now)
     else this.figure.pose('idle', this.fallen > 0.5 ? 0 : now + this.#offset)
+  }
+  #lit: { land: LandAsset | undefined; x: number; y: number } | null = null
+  readonly #glowHere = new Vector3()
+  readonly #glowFrom = new Vector3(0, 1, 0)
+  /** Height of the ground. In shallow water the figure wades, but its stand stays above the surface. */
+  stand(ground: number): void {
+    this.object.position.y = ground
+    for (const part of [this.#base, this.#rim, this.#glow]) part.position.y = Math.max(0, -ground)
+  }
+  /** Light of the landscape where it stands. */
+  light(land: LandAsset | undefined): void {
+    const { x, y } = this.center
+    if (this.#lit && this.#lit.land === land && this.#lit.x === x && this.#lit.y === y) return
+    this.#lit = { land, x, y }
+    const glow = land?.glow?.(x, y)
+    this.#glowHere.fromArray(glow?.light ?? [0, 0, 0])
+    this.#glowFrom.fromArray(glow?.from ?? [0, 1, 0])
+    this.figure.object.traverse((child) => { Object.assign(child.userData, { glow: this.#glowHere, glowFrom: this.#glowFrom }) })
   }
   dispose(): void {
     this.object.removeFromParent()

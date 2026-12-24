@@ -19,6 +19,20 @@ export function Inspector({ studio }: { studio: Studio }) {
 function SceneSheet({ studio }: { studio: Studio }) {
   const { editor } = studio
   const { scene } = editor
+  const lands = catalog.list('land').flatMap((it) => catalog.land(it.id) ?? [])
+  /** A landscape brings its own size and its own light. */
+  const settle = (id: string) => {
+    const land = lands.find((it) => it.id === id)
+    editor.edit((s) => {
+      if (!land) {
+        delete s.land
+        if (s.mood === 'cave') s.mood = 'cellar'
+        return
+      }
+      Object.assign(s, { land: land.id, mood: 'cave' })
+      s.size = [...land.size]
+    })
+  }
   const size = (axis: 0 | 1, value: number) => {
     if (!Number.isInteger(value) || value < 4 || value > 80) return
     editor.edit((s) => { s.size[axis] = value })
@@ -27,10 +41,13 @@ function SceneSheet({ studio }: { studio: Studio }) {
     <div className="grid gap-2">
       <h2 className="title text-2xl">Scene</h2>
       <Field label="Name"><input id="scene-name" key={scene.name} className="field" defaultValue={scene.name} onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== scene.name) editor.edit((s) => { s.name = name }) }} /></Field>
+      <Field label="Place"><Pick label="Place" value={scene.land ?? ''} onPick={settle} options={[{ value: '', label: 'Open ground' }, ...lands.map((it) => ({ value: it.id, label: it.name }))]} /></Field>
+      {!scene.land && <>
       <Field label="Width"><input id="scene-width" key={`w${scene.size[0]}`} className="field" type="number" min={4} max={80} defaultValue={scene.size[0]} onBlur={(e) => { if (Number(e.target.value) !== scene.size[0]) size(0, Number(e.target.value)) }} /></Field>
       <Field label="Depth"><input id="scene-depth" key={`d${scene.size[1]}`} className="field" type="number" min={4} max={80} defaultValue={scene.size[1]} onBlur={(e) => { if (Number(e.target.value) !== scene.size[1]) size(1, Number(e.target.value)) }} /></Field>
       <Field label="Floor"><Pick label="Floor" value={scene.floor} onPick={(floor) => editor.edit((s) => { s.floor = floor })} options={catalog.list('floor').map((f) => ({ value: f.id, label: f.name }))} /></Field>
-      <Field label="Light"><Pick label="Light" value={scene.mood} onPick={(mood) => editor.edit((s) => { s.mood = mood as typeof s.mood })} options={[{ value: 'cellar', label: 'Cellar' }, { value: 'night', label: 'Moonlit night' }, { value: 'day', label: 'Day' }]} /></Field>
+      </>}
+      <Field label="Light"><Pick label="Light" value={scene.mood} onPick={(mood) => editor.edit((s) => { s.mood = mood as typeof s.mood })} options={[{ value: 'cellar', label: 'Cellar' }, { value: 'night', label: 'Moonlit night' }, { value: 'day', label: 'Day' }, { value: 'cave', label: 'Deep cave' }]} /></Field>
       <Section title={`On the table (${scene.creatures.length})`}>
         {scene.creatures.map((c) => {
           const { state, ids } = editor.prepared

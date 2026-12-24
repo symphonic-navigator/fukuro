@@ -1,0 +1,18 @@
+name: The cave with the lake
+size: [38, 30]
+land: land.cave-lake
+floor: floor.flagstones
+mood: cave
+props:
+  - { asset: light.brazier, at: [21.5, 18.5] }
+  - { asset: light.brazier, at: [26.5, 8.5] }
+creatures:
+  - { key: brana, hero: fighter 4, at: [19, 20] }
+  - { key: pell, hero: rogue 4, at: [20, 21] }
+  - { key: dagna, hero: cleric 4, at: [18, 22] }
+  - { key: iselin, hero: wizard 4, at: [21, 23] }
+  - { key: ogre, monster: creature.ogre, at: [28, 9] }
+  - { key: gh1, monster: creature.ghoul, at: [13, 11] }
+  - { key: gh2, monster: creature.ghoul, at: [28, 14] }
+  - { key: sk1, monster: creature.skeleton, at: [25, 13] }
+  - { key: sk2, monster: creature.skeleton, at: [22, 7] }

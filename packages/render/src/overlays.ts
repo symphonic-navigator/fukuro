@@ -1,5 +1,5 @@
 // Colored squares on the ground: one texture pixel per square, and a shader that draws fills with soft borders.
-import { DataTexture, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PlaneGeometry, CircleGeometry, RGBAFormat, UnsignedByteType, Color, Group, type Node } from 'three/webgpu'
+import { BufferGeometry, DataTexture, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PlaneGeometry, CircleGeometry, RGBAFormat, UnsignedByteType, Color, Group, type Node } from 'three/webgpu'
 import { abs, float, fract, max, min, mix, positionWorld, smoothstep, step, texture, uniform, vec2, vec4, length } from 'three/tsl'
 import type { Overlays, SquareKind } from './view.ts'
 
@@ -9,10 +9,15 @@ export const SQUARE_COLORS: Record<SquareKind, string> = {
 const ORDER: SquareKind[] = ['reach', 'far', 'zone', 'area', 'danger', 'target', 'blocked', 'hover']
 const FAINT: SquareKind[] = ['reach', 'far', 'zone', 'blocked']
 const STEPS = 200
+/** Uneven ground: where the sheets lie, and which squares show the grid. */
+export interface Ground { height(x: number, y: number): number; open(x: number, y: number): boolean }
+/** The sheets win against ground that is a hand higher than they think. */
+const LIFTED = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 }
 
 export class SquareOverlay {
   readonly object = new Group()
   #size: [number, number] = [1, 1]
+  #ground: Ground | null = null
   #layers: { mesh: Mesh; texture: DataTexture; kinds: SquareKind[] }[] = []
   #dots: InstancedMesh
   #grid = uniform(1)
@@ -26,8 +31,9 @@ export class SquareOverlay {
     this.#dots.frustumCulled = false
     this.#dots.setColorAt(0, new Color())
   }
-  setSize(size: [number, number]): void {
+  setSize(size: [number, number], ground: Ground | null = null): void {
     this.#size = size
+    this.#ground = ground
     for (const layer of this.#layers) {
       layer.mesh.geometry.dispose()
       ;(layer.mesh.material as MeshBasicNodeMaterial).dispose()
@@ -41,21 +47,41 @@ export class SquareOverlay {
       map.minFilter = map.magFilter = NearestFilter
       map.needsUpdate = true
       const mesh = new Mesh(this.#plane(), squareMaterial(map, size))
-      mesh.position.set(size[0] / 2, 0.02 + i * 0.01, size[1] / 2)
+      mesh.position.y = 0.02 + i * 0.01 + (ground ? 0.03 : 0)
       mesh.renderOrder = 1 + i
       mesh.visible = false
       this.object.add(mesh)
       return { mesh, texture: map, kinds }
     })
   }
-  #plane = () => new PlaneGeometry(...this.#size).rotateX(-Math.PI / 2)
+  /** A flat sheet, or one that lies on the ground square by square. */
+  #plane(open = false): BufferGeometry {
+    const [width, height] = this.#size
+    const ground = this.#ground
+    if (!ground) return new PlaneGeometry(width, height).rotateX(-Math.PI / 2).translate(width / 2, 0, height / 2)
+    const n = 4
+    const [positions, index]: [number[], number[]] = [[], []]
+    for (let x = 0; x < width; x++) for (let y = 0; y < height; y++) {
+      if (open && !ground.open(x, y)) continue
+      const first = positions.length / 3
+      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+        // Just inside the square, so that the edge of a jetty stays an edge.
+        const [px, py] = [x + Math.min(0.999, Math.max(0.001, i / n)), y + Math.min(0.999, Math.max(0.001, j / n))]
+        positions.push(x + i / n, Math.max(0.01, ground.height(px, py)), y + j / n)
+        const a = first + j * (n + 1) + i
+        if (i < n && j < n) index.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2)
+      }
+    }
+    return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(positions, 3)).setIndex(index)
+  }
   #gridMesh(): Mesh {
     const cell = abs(fract(positionWorld.xz).sub(0.5))
     const line = smoothstep(0.478, 0.496, max(cell.x, cell.y))
     const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
     material.colorNode = vec4(0.75, 0.82, 0.95, line.mul(0.1).mul(this.#grid))
-    const mesh = new Mesh(this.#plane(), material)
-    mesh.position.set(this.#size[0] / 2, 0.015, this.#size[1] / 2)
+    if (this.#ground) Object.assign(material, LIFTED)
+    const mesh = new Mesh(this.#plane(true), material)
+    mesh.position.y = this.#ground ? 0.03 : 0.015
     return mesh
   }
   set({ squares = {}, path = [], risky = [], grid = true }: Overlays): void {
@@ -84,7 +110,7 @@ export class SquareOverlay {
     this.#dots.count = Math.min(STEPS, path.length)
     path.slice(0, STEPS).forEach(({ x, y }, i) => {
       const last = i === path.length - 1
-      this.#dots.setMatrixAt(i, matrix.makeScale(last ? 1.8 : 1, 1, last ? 1.8 : 1).setPosition(x, 0, y))
+      this.#dots.setMatrixAt(i, matrix.makeScale(last ? 1.8 : 1, 1, last ? 1.8 : 1).setPosition(x, this.#ground ? Math.max(0, this.#ground.height(x, y)) : 0, y))
       this.#dots.setColorAt(i, risky.includes(i) ? danger : plain)
     })
     this.#dots.instanceMatrix.needsUpdate = true
@@ -93,7 +119,7 @@ export class SquareOverlay {
 }
 
 function squareMaterial(map: DataTexture, [width, height]: [number, number]): MeshBasicNodeMaterial {
-  const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
+  const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, ...LIFTED })
   const cell = fract(positionWorld.xz)
   const at = positionWorld.xz.div(vec2(width, height))
   const here = texture(map, at)

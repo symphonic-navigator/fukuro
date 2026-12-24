@@ -10,8 +10,8 @@ const allowed: Record<string, string[]> = {
   'packages/crpg': ['@fukuro/rules'],
   'assets/base': ['@fukuro/render'],
 }
-/** Tests may use the real content. */
-const allowedInTests: Record<string, string[]> = { 'packages/crpg': ['@fukuro/rules-data'] }
+/** Tests may use the real content, and the rules that read a landscape. */
+const allowedInTests: Record<string, string[]> = { 'packages/crpg': ['@fukuro/rules-data'], 'assets/base': ['@fukuro/crpg'] }
 
 const problems: string[] = []
 for (const [dir, names] of Object.entries(allowed)) {

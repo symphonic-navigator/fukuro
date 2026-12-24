@@ -42,7 +42,7 @@ export class Labels {
       if (view.posture === 'dead') continue
       seen.add(view.id)
       const label = this.#labels.get(view.id) ?? this.#create(view.id)
-      const screen = this.#project(this.#point.set(actor.object.position.x, (1 - actor.fallen * 0.75) * actor.height + 0.28, actor.object.position.z), camera, width, height)
+      const screen = this.#project(this.#point.set(actor.object.position.x, actor.object.position.y + (1 - actor.fallen * 0.75) * actor.height + 0.28, actor.object.position.z), camera, width, height)
       label.root.style.display = screen ? '' : 'none'
       if (!screen) continue
       label.root.style.transform = `translate(${screen.x.toFixed(1)}px,${screen.y.toFixed(1)}px) translate(-50%,-100%)`

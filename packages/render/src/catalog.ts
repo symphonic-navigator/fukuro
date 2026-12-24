@@ -1,5 +1,6 @@
 // The catalog: every asset by id. Today most are built by code; one day an entry loads a model, and no scene notices.
-import type { Material, Object3D } from 'three/webgpu'
+import type { Material, Object3D, PerspectiveCamera, PointLight } from 'three/webgpu'
+import type { Quality } from './stage.ts'
 import type { Look } from './view.ts'
 
 /** The room an asset takes up: how it blocks, and its half width and depth in squares. Round shapes use `x` as radius. */
@@ -20,9 +21,28 @@ export interface WallAsset extends Common { group: 'wall' | 'door'; footprint: F
 export interface PropAsset extends Common { group: 'prop' | 'light' | 'tree'; footprint: Footprint; height: number; lamp?: LampInfo; build(): Object3D }
 export interface FloorAsset extends Common { group: 'floor'; build(): Material }
 export interface FigureAsset extends Common { group: 'figure'; build(look: Look): Figure }
-export type Asset = WallAsset | PropAsset | FloorAsset | FigureAsset
+/** A whole landscape in place of the floor: a cave, a hillside. It has one size, and ground that rises and falls. */
+export interface LandAsset extends Common {
+  group: 'land'
+  size: [number, number]
+  /** What is in the way at a point. */
+  blocks(x: number, y: number): 'none' | 'movement' | 'sight'
+  rough(x: number, y: number): boolean
+  /** Height of the ground. */
+  height(x: number, y: number): number
+  /** Steady light at a place that no lamp gives, for the creatures there: how much, and from where. */
+  glow?(x: number, y: number): { light: [number, number, number]; from: [number, number, number] }
+  build(quality: Quality): LandScape
+}
+export interface LandScape {
+  object: Object3D
+  /** Called before each picture, with the lamps that stand in the scene. */
+  update(now: number, camera: PerspectiveCamera, lamps: PointLight[]): void
+  dispose(): void
+}
+export type Asset = LandAsset | WallAsset | PropAsset | FloorAsset | FigureAsset
 
-type AssetOf<G extends Asset['group']> = G extends 'wall' | 'door' ? WallAsset : G extends 'floor' ? FloorAsset : G extends 'figure' ? FigureAsset : PropAsset
+type AssetOf<G extends Asset['group']> = G extends 'wall' | 'door' ? WallAsset : G extends 'floor' ? FloorAsset : G extends 'figure' ? FigureAsset : G extends 'land' ? LandAsset : PropAsset
 
 export class Catalog {
   readonly assets: ReadonlyMap<string, Asset>
@@ -38,6 +58,7 @@ export class Catalog {
     const asset = this.assets.get(id)
     return asset && (groups as string[]).includes(asset.group) ? (asset as AssetOf<G>) : undefined
   }
+  land = (id: string): LandAsset | undefined => this.get(id, 'land')
   footprint = (id: string): Footprint => {
     const asset = this.assets.get(id)
     return asset && 'footprint' in asset ? asset.footprint : { blocks: 'none', x: 0, y: 0 }

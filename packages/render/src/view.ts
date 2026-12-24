@@ -4,13 +4,15 @@
 export interface SceneView {
   size: [number, number]
   floor: string
+  /** A landscape in place of the floor. */
+  land?: string | undefined
   mood: Mood
   walls: WallView[]
   props: PropView[]
   /** Rough ground, as "x,y". */
   difficult: string[]
 }
-export type Mood = 'cellar' | 'night' | 'day'
+export type Mood = 'cellar' | 'night' | 'day' | 'cave'
 export interface WallView { asset: string; from: [number, number]; to: [number, number]; thickness: number }
 export interface PropView { asset: string; at: [number, number]; turn: number; scale: number }
 

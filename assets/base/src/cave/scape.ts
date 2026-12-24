@@ -1,0 +1,164 @@
+// The cave with a lake, after a study by Chris: fungi light the rock, and the water shows the ceiling nobody else sees.
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, Material, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, Sprite, SpriteNodeMaterial, Vector3 } from 'three/webgpu'
+import { cameraPosition, float, instancedBufferAttribute, instanceIndex, length, positionWorld, select, sin, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl'
+import type { LandAsset, LandScape, Quality } from '@fukuro/render'
+import { bakeGlow, ceilingGeometry, fungi, lightAt, onSquares, rockGeometry, shellGeometry, skirtGeometry, type Glow } from './geometry.ts'
+import { AROUND, blocks, ceiling, caveShell, ground, height, inCave, METERS, random, rim, rough, SIZE, toMeters, toSquares } from './shape.ts'
+import { FIRES, glowMaterial, rockMaterial, waterMaterial, woodMaterial } from './surfaces.ts'
+import { caveTextures, sharpen } from './textures.ts'
+import { boatGeometry, jettyGeometry } from './wood.ts'
+
+/** What each level spends: size and smoothness of the reflection, the second layer of relief, sharpness at flat angles, sheets of mist, floating lights. */
+const SPEND: Record<Quality, { mirror: number; samples: number; fine: boolean; sharp: number; mist: number; spores: number }> = {
+  low: { mirror: 0.4, samples: 0, fine: false, sharp: 1, mist: 1, spores: 120 },
+  medium: { mirror: 0.6, samples: 0, fine: true, sharp: 2, mist: 3, spores: 260 },
+  high: { mirror: 1, samples: 4, fine: true, sharp: 4, mist: 5, spores: 420 },
+}
+let grown: ReturnType<typeof fungi> | null = null
+const glows = (): Glow[] => (grown ??= fungi()).glows
+
+/** The surface of the lake: a disc whose edge follows the shore. */
+function lakeGeometry(): BufferGeometry {
+  const { shore } = caveShell()
+  const [rings, p, index] = [12, [] as number[], [] as number[]]
+  for (let j = 0; j <= rings; j++) for (let i = 0; i < AROUND; i++) {
+    const [a, r] = [(i / AROUND) * Math.PI * 2, ((shore[i]! + 0.12) * j) / rings]
+    p.push(Math.cos(a) * r, 0, Math.sin(a) * r)
+    if (j === rings) continue
+    const [k, l] = [j * AROUND + i, j * AROUND + ((i + 1) % AROUND)]
+    index.push(k, l, k + AROUND, l, l + AROUND, k + AROUND)
+  }
+  return new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(p), 3)).setIndex(index)
+}
+const additive = { transparent: true, depthWrite: false, blending: AdditiveBlending } as const
+/** Soft round lights at many places, drawn at once. */
+function lightsAt(places: { at: [number, number, number]; color: Color }[], size: number, options: { drift?: boolean; mirrored?: boolean } = {}): Sprite {
+  const material = new SpriteNodeMaterial(additive)
+  const [at, color] = [new Float32Array(places.length * 3), new Float32Array(places.length * 3)]
+  places.forEach((place, i) => {
+    const [x, y] = toSquares(place.at[0], place.at[2])
+    at.set([x, place.at[1] / METERS, y], i * 3)
+    color.set(place.color.toArray(), i * 3)
+  })
+  const phase = float(instanceIndex).mul(2.399)
+  const from = instancedBufferAttribute<'vec3'>(new InstancedBufferAttribute(at, 3), 'vec3')
+  material.positionNode = options.drift ? from.add(vec3(sin(time.mul(0.13).add(phase)), sin(time.mul(0.21).add(phase.mul(3))).mul(0.4), sin(time.mul(0.11).add(phase.mul(2)))).mul(0.5)) : from
+  material.scaleNode = float(size)
+  const soft = float(1).sub(length(uv().sub(0.5)).mul(2)).clamp(0, 1)
+  const twinkle = options.drift || options.mirrored ? sin(time.mul(0.9).add(phase.mul(5))).mul(0.45).add(0.55) : float(1)
+  const shown = options.mirrored ? select(cameraPosition.y.lessThan(0), float(1), float(0)) : float(1)
+  material.colorNode = instancedBufferAttribute<'vec3'>(new InstancedBufferAttribute(color, 3), 'vec3').mul(soft.pow(options.drift ? 2 : 3)).mul(twinkle).mul(shown)
+  const sprite = new Sprite(material)
+  sprite.count = places.length
+  sprite.frustumCulled = false
+  return sprite
+}
+/** Thin sheets of mist over the water. */
+function mist(sheets: number): Mesh[] {
+  const map = caveTextures().water
+  return [0.42, 0.18, 0.7, 1.05, 1.45].slice(0, sheets).map((y) => {
+    const material = new MeshBasicNodeMaterial(additive)
+    const p = positionWorld.xz.sub(vec2(SIZE[0] / 2, SIZE[1] / 2)).mul(METERS)
+    const a = texture(map, p.mul(0.021).add(vec2(time.mul(0.0032), time.mul(0.0013))).add(y * 0.31)).b
+    const b = texture(map, p.mul(0.055).add(vec2(time.mul(-0.005), time.mul(0.0037))).add(y * 0.7)).b
+    const thick = smoothstep(0.42, 1.05, a.mul(0.75).add(b.mul(0.45))).mul(float(1).sub(smoothstep(7, 15, length(p.add(vec2(6, 4)).mul(vec2(0.8, 1))))))
+    material.colorNode = vec3(0.035, 0.055, 0.085).mul(thick).mul(select(cameraPosition.y.lessThan(0), float(0), float([0, 1.6, 1.2, 1, 0.8, 0.7][sheets]!)))
+    const mesh = new Mesh(new PlaneGeometry(52, 42).rotateX(-Math.PI / 2).translate(0, y, 0), material)
+    onSquares(mesh.geometry)
+    return mesh
+  })
+}
+
+function build(quality: Quality): LandScape {
+  const spend = SPEND[quality]
+  sharpen(spend.sharp)
+  const object = new Group()
+  const { geometry: glowing } = (grown ??= fungi())
+  const rock = (geometry: BufferGeometry, hollow: boolean) => new Mesh(onSquares(bakeGlow(geometry, glows())), rockMaterial({ fine: spend.fine, hollow }))
+
+  const shell = rock(shellGeometry(), true)
+  const stones = rock(rockGeometry(), false)
+  const above = rock(ceilingGeometry(), false)
+  // Hanging stones exist only in the reflection.
+  above.material.maskNode = cameraPosition.y.lessThan(0)
+  const skirt = new Mesh(onSquares(skirtGeometry()), new MeshBasicNodeMaterial({ color: 0, side: 2 }))
+  const wood = woodMaterial()
+  const jetty = new Mesh(onSquares(bakeGlow(jettyGeometry(), glows())), wood)
+  const boat = new Mesh(bakeGlow(boatGeometry(), [{ at: new Vector3(4, 3, -3), color: new Color('#6a8cff'), power: 9 }]).scale(1 / METERS, 1 / METERS, 1 / METERS), wood)
+  const [bx, by] = [18.6, 18.75]
+  const fungus = new Mesh(onSquares(glowing.clone()), glowMaterial())
+  const water = waterMaterial(glows(), spend)
+  const lake = new Mesh(onSquares(lakeGeometry()), water.material)
+  shell.receiveShadow = stones.receiveShadow = jetty.receiveShadow = boat.receiveShadow = true
+  stones.castShadow = jetty.castShadow = boat.castShadow = true
+
+  const next = random(99)
+  const anywhere = (): [number, number] => {
+    const [a, r] = [next() * 6.283, Math.sqrt(next()) * 17]
+    return [Math.cos(a) * r * 1.2, Math.sin(a) * r]
+  }
+  const color = (h: number, l: number, level: number) => new Color().setHSL(h, 0.85, l).multiplyScalar(level)
+  const spores = Array.from({ length: spend.spores }, () => {
+    const [x, z] = anywhere()
+    return { at: [x, Math.max(ground(x, z), 0) + 0.3 + next() * 4.2, z] as [number, number, number], color: color(0.5 + next() * 0.28, 0.6, 0.9) }
+  }).filter(({ at }) => inCave(at[0], at[2], 1))
+  const worms = Array.from({ length: 700 }, () => {
+    const [a, r] = [next() * 6.283, Math.sqrt(next()) * 0.93]
+    const [x, z] = [Math.cos(a) * r * rim(a), Math.sin(a) * r * rim(a)]
+    return { at: [x, ceiling(x, z) - 0.7 - next() * 1.9, z] as [number, number, number], color: color(0.48 + next() * 0.1, 0.62, 2 + next() * 4) }
+  })
+  object.add(shell, stones, above, skirt, jetty, boat, fungus, lake, water.mirror,
+    lightsAt(glows().map((g) => ({ at: g.at.toArray(), color: g.color.clone().multiplyScalar(g.power * 0.006) })), 4.4),
+    lightsAt(spores, 0.05, { drift: true }), lightsAt(worms, 0.09, { mirrored: true }), ...mist(spend.mist))
+  for (const child of object.children) child.frustumCulled = false
+  water.mirror.position.set(SIZE[0] / 2, 0, SIZE[1] / 2)
+
+  const waiting = water.drips.map((_, i) => 1 + i * 0.9)
+  let last = 0
+  return {
+    object,
+    update(now, camera, lamps) {
+      const dt = Math.min(0.1, Math.max(0, now - last))
+      last = now
+      boat.position.set(bx, 0.03 + 0.012 * Math.sin(now * 1.1), by)
+      boat.rotation.set(0.025 * Math.sin(now * 0.9), 0.12 + 0.02 * Math.sin(now * 0.31), 0.014 * Math.sin(now * 1.3 + 1))
+      water.aside.value = camera.view ? (-2 * camera.view.offsetX) / camera.view.fullWidth : 0
+      // The nearest lamps would be better than the first ones, but nobody puts more than three beside a lake.
+      for (let i = 0; i < FIRES; i++) {
+        const [fire, lamp] = [water.fires[i]!, lamps[i]]
+        if (lamp) {
+          const [x, z] = toMeters(lamp.position.x, lamp.position.z)
+          fire.at.set(x, lamp.position.y * METERS, z)
+          fire.light.copy(lamp.color).multiplyScalar(lamp.intensity * METERS * METERS)
+        } else fire.light.setScalar(0)
+      }
+      water.drips.forEach((drip, i) => {
+        drip.z += dt
+        waiting[i]! -= dt
+        if (waiting[i]! > 0) return
+        waiting[i] = 4 + Math.random() * 5
+        for (let tries = 0; tries < 20; tries++) {
+          const [x, z] = [-20 + Math.random() * 28, -15 + Math.random() * 23]
+          if (ground(x, z) < -0.4 && inCave(x, z, 1.5)) return void drip.set(x, z, 0)
+        }
+      })
+    },
+    dispose() {
+      object.traverse((child) => {
+        if (!(child instanceof Mesh || child instanceof Sprite)) return
+        if (child instanceof Mesh) child.geometry.dispose()
+        ;(child.material as Material).dispose()
+      })
+    },
+  }
+}
+export const CAVE: LandAsset = {
+  id: 'land.cave-lake', name: 'Cave with a Lake', group: 'land', size: SIZE, blocks, rough, height, build,
+  glow(x, y) {
+    const [mx, mz] = toMeters(x, y)
+    const { light, from } = lightAt(new Vector3(mx, height(x, y) * METERS + 1, mz), null, glows())
+    // Next to a fungus the light would drown the figure.
+    const soft = 1 / (1 + Math.max(...light) * 0.9)
+    return { light: [light[0] * soft, light[1] * soft, light[2] * soft], from: from.toArray() }
+  },
+}

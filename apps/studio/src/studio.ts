@@ -81,8 +81,8 @@ export class Studio {
     const scene = this.session?.scene ?? editor.scene
     if (this.#shownScene !== scene) {
       const old = this.#shownScene
-      const { floor, mood, size, walls, props, difficult } = scene
-      if (!old || JSON.stringify([old.floor, old.mood, old.size, old.walls, old.props, old.difficult]) !== JSON.stringify([floor, mood, size, walls, props, difficult])) stage.setScene({ floor, mood, size, walls, props, difficult })
+      const { floor, land, mood, size, walls, props, difficult } = scene
+      if (!old || JSON.stringify([old.floor, old.land, old.mood, old.size, old.walls, old.props, old.difficult]) !== JSON.stringify([floor, land, mood, size, walls, props, difficult])) stage.setScene({ floor, ...(land ? { land } : {}), mood, size, walls, props, difficult })
       if (!commander) {
         const { state, ids } = editor.prepared
         stage.setActors(look(state, content, (w) => scene.creatures.map((entry) => actorOf(w, ids[entry.key]!, { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]) }))))
@@ -124,7 +124,7 @@ export class Studio {
   // ---- playing ----
 
   #begin(prepared: Prepared, scene: Scene): void {
-    const begun = begin(scene, prepared, content, catalog.footprint)
+    const begun = begin(scene, prepared, content, catalog.footprint, catalog.land)
     if (!begun.ok) return this.say(`The fight cannot begin: ${begun.reason}.`, true)
     this.#open({ scene, ids: prepared.ids, state: begun.state, events: begun.events })
   }
@@ -214,6 +214,6 @@ export class Studio {
   async start(): Promise<void> {
     await this.refresh()
     const last = recall<string | null>('last', null)
-    this.openScene(last && this.scenes[last] ? last : 'old-cellar' in this.scenes ? 'old-cellar' : (Object.keys(this.scenes)[0] ?? null))
+    this.openScene(last && this.scenes[last] ? last : 'cave-lake' in this.scenes ? 'cave-lake' : (Object.keys(this.scenes)[0] ?? null))
   }
 }
