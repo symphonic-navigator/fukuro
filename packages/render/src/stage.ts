@@ -3,8 +3,9 @@ import {
   ACESFilmicToneMapping, Box3, Timer, Color, DirectionalLight, Fog, Group, HemisphereLight, MathUtils, Mesh, MeshBasicNodeMaterial, BoxGeometry, PCFShadowMap, Plane,
   PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Vector2, Vector3, WebGPURenderer, type Material, type Object3D, type Texture,
 } from 'three/webgpu'
-import { builtinAOContext, float, mrt, normalView, pass, screenUV, vec3, vec4 } from 'three/tsl'
+import { builtinAOContext, float, mrt, normalView, pass, renderOutput, rtt, screenUV, vec3, vec4 } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
+import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Actor } from './actors.ts'
 import { TableCamera, type Cover } from './camera.ts'
@@ -18,7 +19,7 @@ import type { ActorView, Cue, Hit, Mood, Overlays, SceneView } from './view.ts'
 export type Quality = 'low' | 'medium' | 'high'
 /** auto begins high and steps down whenever the picture stutters. */
 export type QualityChoice = Quality | 'auto'
-export interface StageOptions { quality?: QualityChoice; onQuality?(quality: Quality): void; forceWebGL?: boolean }
+export interface StageOptions { quality?: QualityChoice; upscale?: boolean; onQuality?(quality: Quality): void; forceWebGL?: boolean }
 
 const MOODS: Record<Mood, { sky: string; ground: string; ambient: number; sun: string; sunLevel: number; sunFrom: [number, number, number]; fog: string; lamps: number; exposure: number }> = {
   cellar: { sky: '#7f95c4', ground: '#33291f', ambient: 0.75, sun: '#9fb6e6', sunLevel: 0.9, sunFrom: [-7, 16, 5], fog: '#0a0c12', lamps: 1, exposure: 1.15 },
@@ -32,6 +33,8 @@ const LEVELS: Record<Quality, { scale: number; lamps: number; lampShadows: numbe
   medium: { scale: 1, lamps: 8, lampShadows: 0, sunShadow: 2048, post: true, bloom: false },
   high: { scale: 1.5, lamps: 14, lampShadows: 2, sunShadow: 2048, post: true, bloom: true },
 }
+/** With FSR 1 the scene is drawn at this share of the full size on each side, and then enlarged with sharp edges. */
+const UPSCALE = 0.5
 const SLOW = 1 / 38
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 
@@ -72,6 +75,9 @@ export class Stage {
   #observer: ResizeObserver
   #environment: Texture | null = null
   #frames = 0
+  #upscale = false
+  /** The small picture that FSR enlarges, while there is one. */
+  #small: { setSize(width: number, height: number): void } | null = null
   #disposed = false
 
   /** Builds the renderer; WebGPU if there is any, otherwise WebGL 2. */
@@ -87,6 +93,7 @@ export class Stage {
     this.#choice = options.quality ?? 'auto'
     this.#quality = this.#choice === 'auto' ? 'high' : this.#choice
     this.#onQuality = options.onQuality
+    this.#upscale = options.upscale ?? false
     this.backend = (renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'
     renderer.toneMapping = ACESFilmicToneMapping
     renderer.shadowMap.enabled = true
@@ -97,8 +104,8 @@ export class Stage {
     this.#scene.add(this.#world, this.#effects, this.#overlay.object, this.#sun, this.#sun.target, this.#sky)
     this.#observer = new ResizeObserver(() => this.#resize())
     this.#observer.observe(element)
-    this.#resize()
     this.#buildPipeline()
+    this.#resize()
     void renderer.setAnimationLoop(() => this.#frame())
   }
   get canvas(): HTMLCanvasElement { return this.#renderer.domElement }
@@ -114,12 +121,20 @@ export class Stage {
     this.#pace = { time: 0, frames: 0, slow: 0, gaps: 0 }
     this.#useQuality(choice === 'auto' ? 'high' : choice)
   }
+  /** FSR 1 at low quality: sharper edges from fewer pixels. Whether it is faster depends on the graphics chip. */
+  setUpscale(on: boolean): void {
+    if (on === this.#upscale) return
+    this.#upscale = on
+    if (this.#quality !== 'low') return
+    this.#buildPipeline()
+    this.#resize()
+  }
   #useQuality(quality: Quality): void {
     if (quality === this.#quality) return
     this.#quality = quality
     this.#onQuality?.(quality)
-    this.#resize()
     this.#buildPipeline()
+    this.#resize()
     if (this.#view) this.setScene(this.#view)
   }
 
@@ -551,8 +566,21 @@ export class Stage {
   #buildPipeline(): void {
     this.#pipeline?.dispose()
     this.#pipeline = null
-    if (!LEVELS[this.#quality].post) return
+    this.#small = null
     const { camera } = this.camera
+    if (this.#quality === 'low' && this.#upscale) {
+      const picture = pass(this.#scene, camera, { samples: 4 } as never)
+      picture.setResolutionScale(UPSCALE)
+      // FSR wants the finished colors, as the screen shows them.
+      const small = rtt(renderOutput(picture as never) as never, 1, 1)
+      const pipeline = new RenderPipeline(this.#renderer)
+      pipeline.outputColorTransform = false
+      pipeline.outputNode = fsr1(small as never) as never
+      this.#small = small as unknown as { setSize(width: number, height: number): void }
+      this.#pipeline = pipeline
+      return
+    }
+    if (!LEVELS[this.#quality].post) return
     const before = pass(this.#scene, camera)
     before.transparent = false
     before.setMRT(mrt({ output: normalView }))
@@ -572,7 +600,9 @@ export class Stage {
     const width = Math.max(1, this.element.clientWidth)
     const height = Math.max(1, this.element.clientHeight)
     this.#size.set(width, height)
-    this.#renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, LEVELS[this.#quality].scale))
+    const scale = Math.min(globalThis.devicePixelRatio || 1, this.#small ? 1 : LEVELS[this.#quality].scale)
+    this.#renderer.setPixelRatio(scale)
+    this.#small?.setSize(Math.max(1, Math.round(width * scale * UPSCALE)), Math.max(1, Math.round(height * scale * UPSCALE)))
     this.#renderer.setSize(width, height, false)
     this.camera.setPicture(width, height, this.#cover)
   }

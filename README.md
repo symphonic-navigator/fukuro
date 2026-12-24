@@ -15,7 +15,7 @@ pnpm install
 pnpm studio                    # build a scene and fight in it, at http://localhost:5173
 ```
 
-In Studio, pick a creature or a wall on the left and click into the scene. Everything about the selected thing is on the right: equipment, designed items, builds, numbers that unfold. **Fight** starts the fight. Drag with the left button to move the view, with the right button to turn it; the wheel zooms. Settings has the picture quality; Low is made for weak graphics chips. Under **Place** a scene can sit in a whole landscape instead of on a flat floor: `scenes/cave-lake.yaml` is a cave with a lake, where the shore, the rocks and the jetty decide which squares are open.
+In Studio, pick a creature or a wall on the left and click into the scene. Everything about the selected thing is on the right: equipment, designed items, builds, numbers that unfold. **Fight** starts the fight. Drag with the left button to move the view, with the right button to turn it; the wheel zooms. Settings has the picture quality; Low is made for weak graphics chips, and can try FSR 1 there; **Show pictures per second** tells whether it helps. Under **Place** a scene can sit in a whole landscape instead of on a flat floor: `scenes/cave-lake.yaml` is a cave with a lake, where the shore, the rocks and the jetty decide which squares are open.
 
 Fights also run without graphics:
 

@@ -16,8 +16,8 @@ export const content = rulesContent(definitions)
 export const catalog = new Catalog(BASE_ASSETS)
 const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], items: [] }
 
-export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean }
-const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false }
+export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; upscale: boolean; showPace: boolean }
+const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, upscale: false, showPace: false }
 
 export class Studio {
   mode: 'edit' | 'play' = 'edit'
@@ -67,7 +67,7 @@ export class Studio {
 
   async attach(element: HTMLElement): Promise<Stage> {
     const forceWebGL = new URLSearchParams(location.search).has('gl')
-    const stage = await Stage.create(element, catalog, { quality: this.settings.quality, forceWebGL, onQuality: (quality) => { this.quality = quality; this.#changed() } })
+    const stage = await Stage.create(element, catalog, { quality: this.settings.quality, upscale: this.settings.upscale, forceWebGL, onQuality: (quality) => { this.quality = quality; this.#changed() } })
     this.stage = stage
     stage.setCover(this.#cover)
     this.quality = stage.quality
@@ -113,6 +113,7 @@ export class Studio {
       this.stage.setQuality(part.quality)
       this.quality = this.stage.quality
     }
+    if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
     if (part.speed !== undefined && this.stage) this.stage.speed = part.speed
     this.#changed()
   }

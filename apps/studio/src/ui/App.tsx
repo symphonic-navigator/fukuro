@@ -6,6 +6,20 @@ import { Palette } from './Palette.tsx'
 import { Play } from './Play.tsx'
 import { Table } from './Table.tsx'
 
+/** Pictures per second, counted over the last second. */
+function Pace({ studio }: { studio: Studio }) {
+  const [pace, setPace] = useState<number | null>(null)
+  useEffect(() => {
+    let [frames, at] = [studio.stage?.frames ?? 0, performance.now()]
+    const timer = setInterval(() => {
+      const [count, now] = [studio.stage?.frames ?? 0, performance.now()]
+      setPace(((count - frames) * 1000) / (now - at))
+      ;[frames, at] = [count, now]
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [studio])
+  return <span className="whitespace-nowrap px-1 text-sm tabular-nums text-dim">{pace === null ? '…' : pace < 10 ? pace.toFixed(1) : Math.round(pace)} fps, {studio.quality}</span>
+}
 export function App({ studio }: { studio: Studio }) {
   useSyncExternalStore(studio.subscribe, studio.version)
   const [dialog, setDialog] = useState<'files' | 'settings' | 'help' | null>(null)
@@ -44,7 +58,8 @@ export function App({ studio }: { studio: Studio }) {
             </>
           ) : <button className="btn" onClick={() => studio.edit()}>Edit</button>}
         </div>
-        <div className="panel ml-auto flex flex-none gap-2 px-2 py-1.5">
+        <div className="panel ml-auto flex flex-none items-center gap-2 px-2 py-1.5">
+          {studio.settings.showPace && <Pace studio={studio} />}
           <button className="btn" onClick={() => setDialog('settings')}>Settings</button>
           <button className="btn hidden px-3 sm:inline-flex" onClick={() => setDialog('help')} aria-label="Help">?</button>
         </div>
