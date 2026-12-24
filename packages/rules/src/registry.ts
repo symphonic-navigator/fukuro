@@ -137,3 +137,15 @@ function editDistance(a: string, b: string): number {
   }
   return row[b.length]!
 }
+
+/** Tags the engine itself puts on rolls, attacks and damage. Content adds its own: every tag of a weapon, spell or action is on its attacks too. */
+export const TAGS: Record<string, string> = {
+  attack: 'every attack roll with a weapon', melee: 'melee attack', ranged: 'ranged attack', thrown: 'thrown weapon', touch: 'touch attack',
+  opportunity: 'attack of opportunity', charge: 'attack at the end of a charge', 'full-attack': 'part of a full attack', 'off-hand': 'attack with the off hand',
+  flanking: 'the target is flanked', 'denied-dex': 'the target cannot dodge', 'within-30': 'the target is at most 30 feet away', critical: 'on damage: a critical hit',
+  'confirm-only': 'only on the roll that confirms a critical hit', 'flat-footed': 'on AC and CMD: Dexterity does not count', 'provoked-by-moving': 'on AC: an attack of opportunity because of movement',
+  natural: 'natural attack', unarmed: 'unarmed strike', manufactured: 'made weapon', simple: 'simple weapon', martial: 'martial weapon', exotic: 'exotic weapon',
+  light: 'light weapon, or light armor on armor-slows', 'one-handed': 'one-handed weapon', 'two-handed': 'two-handed weapon', medium: 'medium armor on armor-slows', heavy: 'heavy armor on armor-slows', shield: 'shield',
+  maneuver: 'any combat maneuver', trip: 'trip', disarm: 'disarm', sunder: 'breaking things', spell: 'comes from a spell', defensive: 'concentration to cast defensively', casting: 'casting', shooting: 'shooting',
+  fort: 'Fortitude save', ref: 'Reflex save', will: 'Will save',
+}

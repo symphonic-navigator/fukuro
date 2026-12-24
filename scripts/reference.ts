@@ -1,6 +1,6 @@
 // pnpm reference: writes docs/authoring/reference.md from the engine itself. With --check it only looks whether the file is current.
 import { readFileSync, writeFileSync } from 'node:fs'
-import { HAPPENINGS, MOMENTS, RULES, STATS } from '../packages/rules/src/index.ts'
+import { HAPPENINGS, MOMENTS, RULES, STATS, TAGS } from '../packages/rules/src/index.ts'
 import { describeParams, HANDLERS, momentsOf, rulesPack } from './content.ts'
 
 const row = (...cells: string[]) => `| ${cells.map((c) => c.replaceAll('|', '\\|')).join(' | ')} |`
@@ -36,6 +36,14 @@ Use them as \`stat:\` in a modifier.
 | Stat | What it is |
 |---|---|
 ${Object.entries(STATS).map(([name, { doc }]) => row(code(name), doc)).join('\n')}
+
+## Tags
+
+Use them as \`tag:\` in a condition. Tags of the weapon, spell or action are there as well, and so are the id of the weapon and the kinds of damage.
+
+| Tag | When it is there |
+|---|---|
+${Object.entries(TAGS).map(([name, doc]) => row(code(name), doc)).join('\n')}
 
 ## Rules
 

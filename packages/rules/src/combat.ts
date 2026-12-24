@@ -247,7 +247,7 @@ export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critic
   }
   let negated = false
   if (hit) {
-    const event = w.emit('attack.hit', { ...facts, tags: p.tags, natural: roll.natural, critical, negated: false })
+    const event = w.emit('attack.hit', { ...facts, tags: p.tags, natural: roll.natural, bonus, total, ac: p.ac, critical, negated: false })
     negated = event.negated
     critical = event.critical
   }
@@ -257,7 +257,7 @@ export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critic
     natural: roll.natural, bonus, total, ac: p.ac, outcome, confirm, parts: p.parts, acParts: p.acParts,
   })
   if (!hit || negated) {
-    if (!negated) w.emit('attack.missed', { ...facts, tags: p.tags, natural: roll.natural })
+    if (!negated) w.emit('attack.missed', { ...facts, tags: p.tags, natural: roll.natural, bonus, total, ac: p.ac })
     return 'miss'
   }
   let multiplier = 1

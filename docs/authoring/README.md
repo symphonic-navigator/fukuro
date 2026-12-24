@@ -46,7 +46,7 @@ modifiers:
 rules:
   - { rule: immune.sleep, set: true }
 resources:
-  courage: { max: 1 + mod.cha, per: rest }       # rest, combat or round
+  courage: { max: 1 + mod.cha, per: rest }       # rest, combat or round; with "empty: true" it begins at 0 and the handler "gain" fills it
 actions: [action.burst-of-courage]               # an action with "uses: courage"
 state: { howls: 0 }                              # memory of this feature; it is saved with the game
 on:
@@ -55,7 +55,9 @@ on:
 
 **Values** are numbers or small sums: `level`, `bab`, `hp`, `mythic.tier`, `caster.level`, `spell.level`, `class.rogue` (levels in it), `path.x` (tiers), `mod.str`, `score.str`, `state.howls`, `stat.ac`, `rule.opportunity-attacks`, `uses.courage` (what is left), with `+ - * /`, `floor`, `ceil`, `min`, `max`. Divisions are not rounded by themselves: write `floor(level / 2)`.
 
-**Conditions** (`when`): `tag`, `has`, `target-has`, `target-is`, `is`, `wearing`, `using: this-item`, `at-least: [value, value]`, combined with `all`, `any`, `not`. Useful tags on attacks: `melee`, `ranged`, `charge`, `flanking`, `denied-dex`, `within-30`, `full-attack`, `off-hand`, the weapon's id and its tags. On saves: `spell`, `fear`, `poison`, `mind-affecting` and the descriptors of the spell.
+`state.x` is private to its feature. `uses.x`, `stat.x` and `rule.x` can be read by every feature of the creature: that is how one feature builds on another.
+
+**Conditions** (`when`): `tag`, `has`, `target-has`, `target-is`, `is`, `wearing`, `using: this-item`, `at-least: [value, value]`, combined with `all`, `any`, `not`. `target-is` also knows `enemy` and `ally`. All tags are in the reference; a critical hit is the tag `critical` at `damage.dealt`, or the moment `crit.confirmed`. The id of the weapon and its tags are there too. On saves: `spell`, `fear`, `poison`, `mind-affecting` and the descriptors of the spell.
 
 **Roles** (`as`): each moment lists who takes part. `as: source` in `damage.dealt` means "when the bearer deals damage", `as: target` "when the bearer is hurt". Without `as` it is the first role in the reference, and `anyone` hears everything.
 
@@ -80,7 +82,7 @@ apply: [{ feature: feature.blinded, duration: { rounds: 1 } }]
 spell: { lists: { wizard: 1, cleric: 1 }, school: evocation, descriptors: [fire, light], resistance: true }
 ```
 
-A spell is an action with `spell:`; putting a class into `lists` is all it takes to learn it. Without `spell:` give `cost:` and, if there is a save, a `dc:`. Everything runs in this order: attack, save, damage, healing, apply, zone, and at the end `handler:` for what the building blocks cannot say.
+A spell is an action with `spell:`; putting a class into `lists` is all it takes to learn it. `range: touch` is the natural reach, `range: weapon` whatever the weapon in hand can hit. Without `spell:` give `cost:` and, if there is a save, a `dc:`. Everything runs in this order: attack, save, damage, healing, apply, zone, and at the end `handler:` for what the building blocks cannot say.
 
 ## Classes, paths, archetypes
 
@@ -109,6 +111,7 @@ Content uses it with `on: { damage.dealt: { as: source, handler: steal-life } }`
 - Some moments only tell, others can be bent by changing the event: `roll.after` has `countsAs`, `damage.reducing` the parts. The types in [`moments.ts`](../../packages/rules/src/moments.ts) show which.
 - Dice only through `ctx.roll()` and `ctx.d20()`, questions only through `ctx.ask()` and `ctx.askYesNo()`. **When a question comes up, the command runs again from the start with the answer.** So never keep anything outside the state, and never use `Math.random()` or the clock.
 - `ctx.damage`, `ctx.heal`, `ctx.applyFeature`, `ctx.removeFeature`, `ctx.kill`, `ctx.stat`, `ctx.rule`, `ctx.distance`, `ctx.note` (a line in the log) are all on [`World`](../../packages/rules/src/world.ts).
+- An action handler that cannot go ahead calls `ctx.refuse('why not')`: the whole command is called off, and nothing is spent.
 - After adding or changing a handler run `pnpm reference`.
 
 How to do the really odd things (change sides, remove other paths, two spellbooks, turn ones into twenties): [the stress test](../stress-test.md).
@@ -124,7 +127,7 @@ t.dice(15, 4, 5).do({ type: 'attack', actor: a, target: b })  // the next dice; 
 expect(t.happened('damage')[0]?.amount).toBe(16)
 ```
 
-[`content.test.ts`](../../packages/rules-data/test/content.test.ts) has an example for almost every kind of thing. `pnpm sim --heroes fighter:3 --monsters "orc*2" --seed 7` tells a whole fight.
+[`content.test.ts`](../../packages/rules-data/test/content.test.ts) has an example for almost every kind of thing. `pnpm sim --heroes fighter:3 --monsters "orc*2" --seed 7` tells a whole fight, `--heroes fighter:5+path.moon:2` adds a path.
 
 ## House rules for content
 

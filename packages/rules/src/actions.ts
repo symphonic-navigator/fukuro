@@ -1,6 +1,6 @@
 // Runs actions and spells from their building blocks.
 import { bookState, spellbooks, spellLevelIn } from './build.ts'
-import { fight, losesDex, provoke, resolveAttack, sees, threatRange, triggerReady } from './combat.ts'
+import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady } from './combat.ts'
 import type { Book, DamagePart } from './moments.ts'
 import { DAMAGE_TYPES, type Action, type Cost, type Json } from './schema.ts'
 import * as space from './space.ts'
@@ -37,6 +37,10 @@ export const actionValue = (w: World, p: Pick<Performance, 'actor' | 'casterLeve
 
 export function rangeOf(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>): number {
   const { range } = p.action.target
+  if (range === 'weapon') {
+    const weapon = profile(w, p.actor, mainWeapon(w, p.actor))
+    return weapon.ranged ? weapon.range * 10 : (weapon.reach?.max ?? w.stat(p.actor, 'reach').total)
+  }
   return range === 'touch' ? w.stat(p.actor, 'reach').total : actionValue(w, p, range)
 }
 export function maxTargets(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>): number {
@@ -56,6 +60,7 @@ export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' 
   if (p.action.tags.includes('only-dying') && !w.has(id, 'feature.dying')) return 'is not dying'
   if (!w.state.encounter || id === p.actor) return null
   if (!sees(w, p.actor, id)) return 'cannot be seen'
+  if (target.range === 'weapon') return w.rule(p.actor, 'can-attack') ? canReach(w, p.actor, id, mainWeapon(w, p.actor)) : 'cannot attack now'
   const from = space.squaresOf(w, p.actor)
   const to = space.squaresOf(w, id)
   if (target.range === 'touch' ? !space.withinReach(from, to, rangeOf(w, p)) : space.distanceOf(from, to) > rangeOf(w, p)) return 'out of range'
@@ -241,12 +246,12 @@ function touchAttack(w: World, p: Performance, target: string, tags: string[]): 
     critical = second.natural === 20 || (second.natural !== 1 && confirm.total >= against)
   }
   let negated = false
-  if (hit) negated = w.emit('attack.hit', { attacker: p.actor, target, weapon: p.action.id, tags: attackTags, natural: roll.natural, critical, negated: false }).negated
+  if (hit) negated = w.emit('attack.hit', { attacker: p.actor, target, weapon: p.action.id, tags: attackTags, natural: roll.natural, bonus: attack.total + roll.bonus, total, ac: against, critical, negated: false }).negated
   w.log({
     type: 'attack', attacker: p.actor, target, weapon: p.action.id, label: p.action.name, ranged, touch: true, opportunity: false, natural: roll.natural, bonus: attack.total + roll.bonus, total, ac: against,
     outcome: negated ? 'negated' : critical ? 'critical' : hit ? 'hit' : concealed ? 'concealed' : 'miss', confirm, parts: attack.parts, acParts: ac.parts,
   })
-  if (!hit) w.emit('attack.missed', { attacker: p.actor, target, weapon: p.action.id, tags: attackTags, natural: roll.natural })
+  if (!hit) w.emit('attack.missed', { attacker: p.actor, target, weapon: p.action.id, tags: attackTags, natural: roll.natural, bonus: attack.total + roll.bonus, total, ac: against })
   return !hit || negated ? 'miss' : critical ? 'critical' : 'hit'
 }
 function resists(w: World, p: Performance, target: string, tags: string[]): boolean {

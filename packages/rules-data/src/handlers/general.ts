@@ -1,5 +1,5 @@
 // Handlers that many definitions share. Look here before writing a new one.
-import { defineHandler, HAPPENINGS, knockProne, maneuver, resolveAttack, space, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
+import { defineHandler, HAPPENINGS, knockProne, mainWeapon, maneuver, previewAttack, resolveAttack, space, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
 import { z } from 'zod'
 import { AbilityName, ActionId, Amount, FeatureId, Lasting } from './params.ts'
 
@@ -65,6 +65,33 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
       if (event.natural >= below || !event.purpose.startsWith(purpose) || !ctx.isAlly(ctx.self, event.roller) || ctx.usesLeft(ctx.self, uses) < 1) return
       const whose = event.roller === ctx.self ? '' : `${ctx.name(event.roller)}: `
       if (ctx.askYesNo(ctx.feature.id, ctx.self, `${whose}${ctx.feature.name}: rolled ${event.natural}. Roll again?`) && ctx.spend(ctx.self, uses)) event.countsAs = ctx.die(20)
+    },
+  }),
+  defineHandler({
+    name: 'count-roll-as', on: 'roll.after', doc: 'One number on the d20 counts as another, such as a natural 1 as 20. `purpose` is the beginning of the kind of roll ("attack", "save").',
+    params: z.strictObject({ from: z.number().int().min(1).max(20), to: z.number().int().min(1).max(20), purpose: z.string().default('') }),
+    run(ctx, event) { if (event.countsAs === ctx.params.from && event.purpose.startsWith(ctx.params.purpose)) event.countsAs = ctx.params.to },
+  }),
+  defineHandler({
+    name: 'gain', on: HAPPENINGS, doc: 'Adds uses to a resource, up to its maximum. With `empty: true` the resource begins at 0.',
+    params: z.strictObject({ uses: z.string(), amount: Amount.default(1) }),
+    run(ctx) { ctx.gain(ctx.self, ctx.params.uses, ctx.value(ctx.params.amount)) },
+  }),
+  defineHandler({
+    name: 'parry', on: 'attack.hit',
+    doc: 'Offers an attack roll against the one that has just hit in melee; a higher result turns the hit into a miss. Costs one use of a resource. Listen with `as: target`.',
+    params: z.strictObject({ uses: z.string() }),
+    run(ctx, event) {
+      // A touch from a spell has no weapon that could be turned aside.
+      if (event.negated || event.tags.includes('ranged') || event.weapon.startsWith('action.') || !ctx.isUp(ctx.self) || !ctx.rule(ctx.self, 'can-act') || !ctx.rule(ctx.self, 'can-attack')) return
+      const mine = previewAttack(ctx, { attacker: ctx.self, target: event.attacker, slot: { weapon: mainWeapon(ctx, ctx.self), label: 'parry', penalty: 0, offHand: false } })
+      if (!mine.profile.weapon?.melee || ctx.usesLeft(ctx.self, ctx.params.uses) < 1) return
+      if (!ctx.askYesNo(ctx.feature.id, ctx.self, `${ctx.name(ctx.self)}: parry the attack of ${ctx.name(event.attacker)} (${event.total})?`, { attacker: event.attacker, target: ctx.self })) return
+      if (!ctx.spend(ctx.self, ctx.params.uses)) return
+      const roll = ctx.d20(ctx.self, 'parry', mine.tags)
+      const bonus = mine.bonus + roll.bonus
+      event.negated = roll.natural + bonus > event.total
+      ctx.log({ type: 'check', actor: ctx.self, target: event.attacker, check: 'parry', natural: roll.natural, bonus, total: roll.natural + bonus, dc: event.total + 1, success: event.negated, parts: mine.parts })
     },
   }),
   defineHandler({

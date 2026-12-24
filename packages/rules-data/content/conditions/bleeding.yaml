@@ -3,6 +3,7 @@ name: Bleeding
 text: Loses hit points at the start of each turn until healed.
 kind: condition
 tags: [bleed]
+stacking: strongest
 state: { amount: 1 }
 on:
   turn.started: { handler: hurt-bearer, params: { amount: state.amount } }

@@ -52,6 +52,8 @@ export class QuestionSignal extends Error {
   }
 }
 export class RuleError extends Error {}
+/** Thrown by refuse(): the whole command is called off and nothing has happened. */
+export class Refusal extends RuleError {}
 
 export interface HandlerContext<P = unknown> extends World {
   /** The creature this feature works for. For a feature on an item, its wielder; for a zone, whoever made it. */
@@ -262,7 +264,11 @@ export class World {
     if (when.has !== undefined && !this.own(bearer).some((a) => a.feature.id === when.has)) return false
     if (when.is !== undefined && !this.is(bearer, when.is)) return false
     if (when['target-has'] !== undefined && !(query.target && this.own(query.target).some((a) => a.feature.id === when['target-has']))) return false
-    if (when['target-is'] !== undefined && !(query.target && this.is(query.target, asList(when['target-is']).map((what) => (what === '$choice' ? String(active.instance.state['choice']) : what))))) return false
+    if (when['target-is'] !== undefined) {
+      const { target } = query
+      const kinds = asList(when['target-is']).map((what) => (what === '$choice' ? String(active.instance.state['choice']) : what))
+      if (!target || !(this.is(target, kinds) || kinds.includes(this.isAlly(bearer, target) ? 'ally' : 'enemy'))) return false
+    }
     if (when.wearing !== undefined) {
       const kinds: string[] = this.worn(bearer).map((item) => this.content.item(item.base).armor?.kind ?? '').filter(Boolean)
       if (!kinds.some((kind) => kind !== 'shield')) kinds.push('none')
@@ -458,7 +464,27 @@ export class World {
 
   usesLeft(id: string, resource: string): number {
     if (this.rule(id, `unlimited.${resource}`)) return Infinity
-    return this.stat(id, `resource.${resource}`).total - (this.creature(id).resources[resource] ?? 0)
+    const max = this.stat(id, `resource.${resource}`).total
+    const count = this.creature(id).resources[resource] ?? 0
+    return this.fills(id, resource) ? Math.min(max, count) : max - count
+  }
+  /** Whether a resource begins empty. Then the state counts what is there, otherwise what is spent. */
+  private fills(id: string, resource: string): boolean {
+    return this.actives(id).some((active) => active.feature.resources[resource]?.empty)
+  }
+  /** Adds uses, up to the maximum. */
+  gain(id: string, resource: string, amount = 1): void {
+    this.mustWrite('gain')
+    const { resources } = this.creature(id)
+    const left = Math.min(this.stat(id, `resource.${resource}`).total, this.usesLeft(id, resource) + amount)
+    if (left <= this.usesLeft(id, resource)) return
+    resources[resource] = this.fills(id, resource) ? left : (resources[resource] ?? 0) - (left - this.usesLeft(id, resource))
+    this.touch()
+    this.log({ type: 'spent', who: id, resource, left })
+  }
+  /** Calls off the command: nothing has happened, and the reason is shown. */
+  refuse(reason: string): never {
+    throw new Refusal(reason)
   }
   /** Spends uses; false if there are not enough. */
   spend(id: string, resource: string, amount = 1): boolean {
@@ -466,7 +492,8 @@ export class World {
     const event = this.emit('resource.spending', { who: id, resource, amount })
     if (this.usesLeft(id, resource) < event.amount) return false
     const { resources } = this.creature(id)
-    resources[resource] = (resources[resource] ?? 0) + event.amount
+    resources[resource] = this.fills(id, resource) ? this.usesLeft(id, resource) - event.amount : (resources[resource] ?? 0) + event.amount
+    this.touch()
     const left = this.usesLeft(id, resource)
     this.log({ type: 'spent', who: id, resource, left: Number.isFinite(left) ? left : -1 })
     return true
@@ -619,10 +646,13 @@ export class World {
     const ends = options.ends ?? this.endsFor(options.duration ?? 'permanent', options.source, options.query, options.active)
     const existing = Object.values(this.state.instances).find((i) => i.feature === featureId && i.bearer.kind === 'creature' && i.bearer.id === target)
     if (existing && feature.stacking === 'ignore') return existing.id
-    if (existing && feature.stacking === 'refresh') {
+    if (existing && (feature.stacking === 'refresh' || feature.stacking === 'strongest')) {
       if (existing.source === 'build') return existing.id
       existing.ends = longer(existing.ends, ends)
-      Object.assign(existing.state, options.state)
+      for (const [key, next] of Object.entries(options.state ?? {})) {
+        const old = existing.state[key]
+        if (feature.stacking !== 'strongest' || typeof old !== 'number' || typeof next !== 'number' || next > old) existing.state[key] = next
+      }
       this.touch()
       return existing.id
     }

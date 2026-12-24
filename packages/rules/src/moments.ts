@@ -46,8 +46,8 @@ export interface Moments {
   'roll.after': { roller: string; purpose: string; tags: string[]; natural: number; countsAs: number; bonus: number }
   'attacks.assembling': { attacker: string; attacks: AttackSlot[]; style: string[] }
   'attack.declared': AttackFacts & { prevented: boolean }
-  'attack.hit': AttackFacts & { natural: number; critical: boolean; negated: boolean }
-  'attack.missed': AttackFacts & { natural: number }
+  'attack.hit': AttackFacts & { natural: number; bonus: number; total: number; ac: number; critical: boolean; negated: boolean }
+  'attack.missed': AttackFacts & { natural: number; bonus: number; total: number; ac: number }
   'crit.threatened': AttackFacts & { confirmed: boolean | null }
   'crit.confirmed': AttackFacts & { multiplier: number }
   'attacks.finished': { attacker: string; hits: { weapon: string; label: string; target: string }[] }
@@ -102,7 +102,7 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'roll.after': { roles: ['roller'], doc: 'After a d20 is rolled. `natural` is the die, `countsAs` what it is treated as; `bonus` is added to the total.' },
   'attacks.assembling': { roles: ['attacker'], doc: 'The attacks of a full attack are put together. Add, remove or change entries.', reads: true },
   'attack.declared': { roles: ['attacker', 'target'], doc: 'An attack is about to be rolled. `prevented` stops it.' },
-  'attack.hit': { roles: ['attacker', 'target'], doc: 'An attack hits, before damage. `negated` turns it into no hit.' },
+  'attack.hit': { roles: ['attacker', 'target'], doc: 'An attack hits, before damage. `total` beat `ac`; `critical` is known; `negated` turns it into no hit, and then neither damage nor attack.missed follows. For touch spells `weapon` is the id of the action.' },
   'attack.missed': { roles: ['attacker', 'target'], doc: 'An attack misses.' },
   'crit.threatened': { roles: ['attacker', 'target'], doc: 'A hit threatens a critical. Set `confirmed` to decide it without a roll.' },
   'crit.confirmed': { roles: ['attacker', 'target'], doc: 'A critical hit is confirmed. `multiplier` can still change.' },

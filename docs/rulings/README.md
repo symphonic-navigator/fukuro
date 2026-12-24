@@ -28,4 +28,6 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Shadows | Strength 0 kills, but the dead don't rise as shadows. Later. | |
 | Two-Handed Fighter | Shattering Strike does nothing yet, because nothing can be broken. | |
 | Collapsed creatures | Someone whose Strength or another score is 0 no longer counts as standing: a side with only such members has lost. | |
+| Parrying | The defender rolls an attack; it has to beat the total of the blow that hits. | |
+| Trip weapons | Whoever fails badly with one lets go instead of falling, and keeps the weapon in hand. | `packages/rules-data/test/content.test.ts` |
 | Average hit points | Monsters and heroes use average hit dice, heroes the maximum at level 1. | `packages/rules-data/test/slice.test.ts` |

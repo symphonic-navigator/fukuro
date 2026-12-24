@@ -47,6 +47,9 @@ function think(w: World, actor: string): AnyCommand {
     const charge = o.charge.find((t) => t.problem === null)
     if (charge) return { type: 'charge', actor, target: charge.target }
   }
+  // What costs less than a standard action comes on top.
+  const extra = [...castIdeas(w, actor, o, enemies), ...useIdeas(w, actor, o, enemies)].filter((i) => i.worth > 0).sort((a, b) => b.worth - a.worth)[0]
+  if (o.turn.standard < 1 && extra) return extra.command
   // A caster who has just cast stays away from the blades.
   if (o.turn.standard < 1 && o.spells.some((s) => s.level > 0 && s.left > 0)) return endTurn
   return approach(w, actor, o, enemies) ?? endTurn
@@ -138,6 +141,12 @@ function ideasFor(w: World, actor: string, option: Pick<SpellOption, 'spell' | '
     const descriptors = action.spell?.descriptors ?? []
     if (descriptors.some((d) => w.rule(id, `immune.${d}`))) return 0
     return odds * Math.min(damage * (action.save?.effect === 'half' ? 0.75 : 1), w.hp(id) + 2) + 0.5 * grip(w, kept) * (action.target.except.some((t) => w.is(id, t)) ? 0 : 1)
+  }
+  if (action.handler === 'strike') {
+    const weapon = mainWeapon(w, actor)
+    return option.targets.filter((t) => t.problem === null && enemies.includes(t.target) && w.isUp(t.target)).map(({ target }) => ({
+      command: command({ targets: [target] }), worth: (hitChance(w, previewAttack(w, { attacker: actor, target, slot: { weapon, label: 'strike', penalty: 0, offHand: false } }), actor) / 100) * weaponDamage(w, actor, target, weapon) * appeal(w, target),
+    }))
   }
   const offensive = damage > 0 || grip(w, harmful) > 0
   const allowed = option.targets.filter((t) => t.problem === null).map((t) => t.target)

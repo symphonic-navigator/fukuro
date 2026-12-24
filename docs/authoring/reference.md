@@ -15,14 +15,17 @@ Use them under `on:` in a feature.
 | `book-conversions` | `spellbooks.assembling` | Any prepared spell of at least the given level can be turned into these. | `book`: string, `spells`: map to number |
 | `book-spells` | `spellbooks.assembling` | Bonus spells for a spellbook, each as soon as there are slots of its level. Without `book` they go into the first one. | `book?`: string, `spells`: map to number |
 | `count` | any where something happens | Adds 1 to a value in the state of the feature. | `key`: string, `max?`: number |
+| `count-roll-as` | `roll.after` | One number on the d20 counts as another, such as a natural 1 as 20. `purpose` is the beginning of the kind of roll ("attack", "save"). | `from`: number, `to`: number, `purpose?`: string |
 | `end-feature` | any where something happens | Ends the feature. | `reason?`: string |
 | `extra-attack` | `attacks.assembling` | One more attack in a full attack at the full bonus. With `penalty` all attacks suffer it; `style: true` means the player has to choose it. | `penalty?`: number, `style?`: boolean, `ranged?`: boolean |
 | `extra-damage` | `damage.building` | Adds dice of damage. They are not multiplied by a critical hit. For a weapon property use: when: { using: this-item }. | `dice?`: string, `times?`: number,string, `bonus?`: number,string, `type`: string, `precision?`: boolean, `critical?`: boolean |
 | `follow-up-trip` | `damage.dealt` | After a hit, tries to trip the target as a free action that does not provoke. |  |
+| `gain` | any where something happens | Adds uses to a resource, up to its maximum. With `empty: true` the resource begins at 0. | `uses`: string, `amount?`: number,string |
 | `hurt-bearer` | any where something happens | The bearer loses hit points, past all resistances. | `dice?`: string, `amount?`: number,string |
 | `limit-tag` | `feature.applying` | While this feature is there, no other one with the tag takes hold. Listen with `as: target`. | `tag`: string |
 | `mirror-image` | `attack.hit` | The hit may strike one of state.images doubles instead. |  |
 | `offer-action` | `actions.listing` | Everyone else within reach may use an action on the bearer, such as waking it. Listen with `as: anyone`. | `action`: string, `feet?`: number,string |
+| `parry` | `attack.hit` | Offers an attack roll against the one that has just hit in melee; a higher result turns the hit into a miss. Costs one use of a resource. Listen with `as: target`. | `uses`: string |
 | `poison` | `feature.applied`, `turn.started` | Ability damage to the bearer. A save against state.dc ends it; `first` is the dose right after the bite, which has already had its save. | `ability`: str or dex or con or int or wis or cha, `dice`: string, `first?`: boolean |
 | `regeneration` | `creature.dying` | Cannot die unless state.burned is set. |  |
 | `rend` | `attacks.finished` | Enough hits of one kind on the same target in a full attack do extra damage. | `label`: string, `hits`: number, `dice`: string, `bonus?`: number,string |
@@ -57,6 +60,7 @@ Use them as `handler:` in an action or spell, with `params:`.
 | `fly-weapon` | The melee weapon in hand attacks from afar, with the casting ability instead of Dexterity. |  |
 | `hit-dice-pool` | Affects creatures up to a number of hit dice, the weakest first, each with a save. | `pool`: number,string, `save`: fort or ref or will, `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
 | `stabilize` | Stops the dying from bleeding. |  |
+| `strike` | One attack with the weapon in hand at the full bonus. Use it with `range: weapon`. |  |
 | `summon` | Calls one of these creatures to the chosen square. | `creatures`: list of creature id, `rounds`: number,string |
 
 ## Stats
@@ -100,6 +104,52 @@ Use them as `stat:` in a modifier.
 | `resist.` | Energy resistance, such as resist.fire; the highest counts. |
 | `resource.` | Maximum uses of a resource. |
 | `slots.` | Extra spell slots per spell level, such as slots.1. |
+
+## Tags
+
+Use them as `tag:` in a condition. Tags of the weapon, spell or action are there as well, and so are the id of the weapon and the kinds of damage.
+
+| Tag | When it is there |
+|---|---|
+| `attack` | every attack roll with a weapon |
+| `melee` | melee attack |
+| `ranged` | ranged attack |
+| `thrown` | thrown weapon |
+| `touch` | touch attack |
+| `opportunity` | attack of opportunity |
+| `charge` | attack at the end of a charge |
+| `full-attack` | part of a full attack |
+| `off-hand` | attack with the off hand |
+| `flanking` | the target is flanked |
+| `denied-dex` | the target cannot dodge |
+| `within-30` | the target is at most 30 feet away |
+| `critical` | on damage: a critical hit |
+| `confirm-only` | only on the roll that confirms a critical hit |
+| `flat-footed` | on AC and CMD: Dexterity does not count |
+| `provoked-by-moving` | on AC: an attack of opportunity because of movement |
+| `natural` | natural attack |
+| `unarmed` | unarmed strike |
+| `manufactured` | made weapon |
+| `simple` | simple weapon |
+| `martial` | martial weapon |
+| `exotic` | exotic weapon |
+| `light` | light weapon, or light armor on armor-slows |
+| `one-handed` | one-handed weapon |
+| `two-handed` | two-handed weapon |
+| `medium` | medium armor on armor-slows |
+| `heavy` | heavy armor on armor-slows |
+| `shield` | shield |
+| `maneuver` | any combat maneuver |
+| `trip` | trip |
+| `disarm` | disarm |
+| `sunder` | breaking things |
+| `spell` | comes from a spell |
+| `defensive` | concentration to cast defensively |
+| `casting` | casting |
+| `shooting` | shooting |
+| `fort` | Fortitude save |
+| `ref` | Reflex save |
+| `will` | Will save |
 
 ## Rules
 
@@ -182,7 +232,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `roll.after` | `roller` | After a d20 is rolled. `natural` is the die, `countsAs` what it is treated as; `bonus` is added to the total. |
 | `attacks.assembling` | `attacker` | The attacks of a full attack are put together. Add, remove or change entries. |
 | `attack.declared` | `attacker`, `target` | An attack is about to be rolled. `prevented` stops it. |
-| `attack.hit` | `attacker`, `target` | An attack hits, before damage. `negated` turns it into no hit. |
+| `attack.hit` | `attacker`, `target` | An attack hits, before damage. `total` beat `ac`; `critical` is known; `negated` turns it into no hit, and then neither damage nor attack.missed follows. For touch spells `weapon` is the id of the action. |
 | `attack.missed` | `attacker`, `target` | An attack misses. |
 | `crit.threatened` | `attacker`, `target` | A hit threatens a critical. Set `confirmed` to decide it without a roll. |
 | `crit.confirmed` | `attacker`, `target` | A critical hit is confirmed. `multiplier` can still change. |

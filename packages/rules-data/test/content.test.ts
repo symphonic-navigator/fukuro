@@ -335,4 +335,22 @@ describe('items and feats', () => {
     expect(t.stat(a, 'ac', { tags: ['provoked-by-moving'] }) - t.stat(a, 'ac')).toBe(4)
     expect(t.look((w) => actionsOf(w, a))).toContain('action.fight-defensively')
   })
+  it('the worse wound keeps bleeding', () => {
+    const { t, b } = duel(hero('fighter', 1))
+    for (const amount of [3, 1]) t.edit((w) => w.applyFeature(b, 'feature.bleeding', { source: b, state: { amount } }))
+    expect(Object.values(t.state.instances).find((i) => i.feature === 'feature.bleeding')!.state['amount']).toBe(3)
+  })
+  it('cleave reaches as far as the weapon', () => {
+    const { t, a, b } = duel(wielding('fighter', 1, { item: 'item.glaive' }), 'creature.orc', [4, 2])
+    t.dice(19, 1).do({ type: 'use', actor: a, action: 'action.cleave', targets: [b] })
+    expect(t.happened('attack')).toHaveLength(1)
+  })
+  it('whoever fails badly at a trip falls, unless the weapon is made for it', () => {
+    const falls = (item: string) => {
+      const { t, a, b } = duel({ ...wielding('fighter', 1, { item }), feats: [], scores: { str: 1, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } })
+      t.dice(1, 1, 1, 1).do({ type: 'trip', actor: a, target: b })
+      return t.has(a, 'feature.prone')
+    }
+    expect([falls('item.longsword'), falls('item.flail')]).toEqual([true, false])
+  })
 })

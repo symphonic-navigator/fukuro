@@ -52,7 +52,7 @@ export interface When {
   has?: string
   /** The other side has this feature. */
   'target-has'?: string
-  /** The other side is of this creature type, subtype or alignment axis (undead, goblinoid, evil, chaotic), or "$choice". */
+  /** The other side is an "enemy" or "ally", or of this creature type, subtype or alignment axis (undead, goblinoid, evil, chaotic), or "$choice". */
   'target-is'?: string | string[]
   /** The bearer is of this type, subtype or alignment axis. */
   is?: string | string[]
@@ -156,13 +156,18 @@ export const FeatureSchema = z.strictObject({
   /** Natural attacks the bearer gains, such as the claws of a transformed creature. "using: this-item" means these attacks. */
   attacks: z.array(NaturalAttackSchema).default([]),
   /** Uses. The maximum is also the stat resource.<name>, so other features can raise it. */
-  resources: z.record(z.string(), z.strictObject({ max: ExprSchema, per: z.enum(['rest', 'combat', 'round']) })).default({}),
+  resources: z.record(z.string(), z.strictObject({
+    max: ExprSchema,
+    per: z.enum(['rest', 'combat', 'round']),
+    /** Begins with 0 and is filled during play, for example by the handler "gain". `per` says when it is empty again. */
+    empty: z.boolean().default(false),
+  })).default({}),
   /** The feature's own memory. It is saved, may grow, and is readable in values as state.<name>. */
   state: JsonRecord.default({}),
   on: z.record(z.string(), oneOrMany(ListenerSchema)).default({}),
   prerequisites: z.array(PrerequisiteSchema).default([]),
-  /** What happens if it is applied while already active. */
-  stacking: z.enum(['refresh', 'stack', 'ignore']).default('refresh'),
+  /** What happens if it is applied while already active. strongest: the higher numbers and the longer duration of both count. */
+  stacking: z.enum(['refresh', 'strongest', 'stack', 'ignore']).default('refresh'),
   /** While this is active, the named feature also holds for others. Its values are calculated for the source. */
   aura: z.strictObject({
     feature: idOf('feature'),
@@ -195,6 +200,7 @@ const ApplySchema = z.strictObject({
 export const COSTS = ['free', 'swift', 'immediate', 'move', 'standard', 'full-round', '1-round'] as const
 export type Cost = (typeof COSTS)[number]
 
+export const SCHOOLS = ['abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation', 'universal'] as const
 export const ActionSchema = z.strictObject({
   id: idOf('action'),
   ...Named,
@@ -204,8 +210,8 @@ export const ActionSchema = z.strictObject({
   target: z.strictObject({
     kind: z.enum(['self', 'creature', 'creatures', 'burst', 'cone', 'line', 'square']),
     who: z.enum(['anyone', 'allies', 'enemies']).default('anyone'),
-    /** In feet. "touch" uses the reach of the actor. */
-    range: z.union([z.literal('touch'), ExprSchema]).default(0),
+    /** In feet. "touch" is the natural reach of the actor, "weapon" whatever the weapon in hand can hit. */
+    range: z.union([z.literal('touch'), z.literal('weapon'), ExprSchema]).default(0),
     /** Radius of a burst, length of a cone or line, in feet. A burst with range 0 is centered on the actor. */
     size: ExprSchema.optional(),
     /** For creatures: how many. */
@@ -251,7 +257,7 @@ export const ActionSchema = z.strictObject({
   toggle: idOf('feature').optional(),
   spell: z.strictObject({
     lists: z.record(z.string(), z.number().int().min(0).max(10)),
-    school: z.enum(['abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation', 'universal']),
+    school: z.enum(SCHOOLS),
     descriptors: z.array(z.string()).default([]),
     resistance: z.boolean().default(false),
     components: z.string().default('VS'),
