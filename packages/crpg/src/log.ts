@@ -16,6 +16,9 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
   const name = (id: string): string => state.creatures[id]?.name ?? id
   const what = (id: string): string => (content.has(id) ? content.all().find((d) => d.id === id)!.name : id)
   const itemName = (id: string): string => state.items[id] ? (state.items[id].name ?? content.item(state.items[id].base).name) : 'an item'
+  /** What hurts a hero is bad news, what hurts a monster is good news. */
+  const hurts = (id: string): LogLine['tone'] => (state.creatures[id]?.side === 'heroes' ? 'bad' : 'good')
+  const helps = (id: string): LogLine['tone'] => (state.creatures[id]?.side === 'heroes' ? 'good' : 'bad')
   const line = (tone: LogLine['tone'], text: string, details: LogLine['details'] = []): LogLine => ({ seq: event.seq, tone, text, details })
 
   switch (event.type) {
@@ -30,17 +33,17 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
       ]
       if (event.confirm) details[0]!.note += ` Confirmation: rolled ${event.confirm.natural}, total ${event.confirm.total}.`
       const confirm = event.confirm ? `, ${event.outcome === 'critical' ? 'confirmed' : 'not confirmed'} with ${event.confirm.total}` : ''
-      return line(event.outcome === 'miss' || event.outcome === 'concealed' ? 'plain' : 'bad',
+      return line(event.outcome === 'miss' || event.outcome === 'concealed' ? 'plain' : hurts(event.target),
         `${name(event.attacker)} ${how}${verb} ${name(event.target)} (${event.label}: ${event.natural} ${signed(event.bonus)} = ${event.total} vs ${event.touch ? 'touch ' : ''}AC ${event.ac}${confirm})`, details)
     }
     case 'damage': {
       if (event.parts.length === 0) return null
-      const rows: CountedPart[] = event.parts.map((p, i) => ({ value: p.taken, type: 'untyped', label: `${p.label}, ${p.type}: ${p.rolled}${p.note ? ` (${p.note})` : ''}`, source: String(i), counts: true }))
+      const rows = event.parts.flatMap(damageRows)
       const why = event.amount === 0 ? event.parts.map((p) => p.note).filter(Boolean)[0] : undefined
-      return line('bad', event.amount === 0 ? `${name(event.target)} takes no damage${why ? ` (${why})` : ''}.` : `${name(event.target)} takes ${event.amount} damage${event.taken < event.amount ? `, ${event.amount - event.taken} of it from temporary hit points` : ''}. ${event.hp} HP left.`, [{ title: `Damage ${event.amount}`, parts: rows }])
+      return line(event.amount === 0 ? 'plain' : hurts(event.target), event.amount === 0 ? `${name(event.target)} takes no damage${why ? ` (${why})` : ''}.` : `${name(event.target)} takes ${event.amount} damage${event.taken < event.amount ? `, ${event.amount - event.taken} of it from temporary hit points` : ''}. ${event.hp} HP left.`, [{ title: `Damage ${event.amount}`, parts: rows }])
     }
-    case 'heal': return event.amount === 0 ? null : line('good', `${name(event.target)} regains ${event.amount} hit points. ${event.hp} HP now.`)
-    case 'save': return line(event.success ? 'good' : 'bad', `${name(event.saver)} ${event.success ? 'makes' : 'fails'} the ${SAVE_NAMES[event.save] ?? event.save} save against ${event.against} (${event.natural ? `${event.natural} ${signed(event.bonus)} = ${event.total}` : 'automatic'} vs DC ${event.dc}).`,
+    case 'heal': return event.amount === 0 ? null : line(helps(event.target), `${name(event.target)} regains ${event.amount} hit points. ${event.hp} HP now.`)
+    case 'save': return line(event.success ? helps(event.saver) : hurts(event.saver), `${name(event.saver)} ${event.success ? 'makes' : 'fails'} the ${SAVE_NAMES[event.save] ?? event.save} save against ${event.against} (${event.natural ? `${event.natural} ${signed(event.bonus)} = ${event.total}` : 'automatic'} vs DC ${event.dc}).`,
       [{ title: `${SAVE_NAMES[event.save] ?? event.save} ${signed(event.bonus)}`, parts: event.parts }])
     case 'check': return line('plain', `${name(event.actor)}: ${event.check}${event.target ? ` against ${name(event.target)}` : ''} ${event.success ? 'succeeds' : 'fails'} (${event.natural} ${signed(event.bonus)} = ${event.total} vs ${event.dc}).`, event.parts.length > 0 ? [{ title: `${event.check} ${signed(event.bonus)}`, parts: event.parts }] : [])
     case 'roll': return event.purpose in REASONS ? null : line('quiet', `${name(event.roller)} rolls ${event.results.length}${event.die} for ${event.purpose}: ${event.results.join(', ')}${event.bonus ? ` ${signed(event.bonus)}` : ''}${event.note ? ` (${event.note})` : ''}`)
@@ -50,9 +53,9 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     case 'removed': return line('quiet', `${what(event.feature)} ends for ${name(event.target)} (${event.reason}).`)
     case 'immune': return line('plain', `${name(event.target)} is immune to ${event.to}.`)
     case 'resisted': return line('plain', `${name(event.target)} resists ${what(event.spell)} (${event.total} vs ${event.resistance}).`)
-    case 'ability-damage': return line('bad', `${name(event.target)} loses ${event.amount} ${event.ability.toUpperCase()}.`)
-    case 'dropped': return line('bad', `${name(event.who)} goes down.`)
-    case 'died': return line('bad', `${name(event.who)} ${state.creatures[event.who]?.scores.con === null ? 'is destroyed' : 'dies'}.`)
+    case 'ability-damage': return line(hurts(event.target), `${name(event.target)} loses ${event.amount} ${event.ability.toUpperCase()}.`)
+    case 'dropped': return line(hurts(event.who), `${name(event.who)} goes down.`)
+    case 'died': return line(hurts(event.who), `${name(event.who)} ${state.creatures[event.who]?.scores.con === null ? 'is destroyed' : 'dies'}.`)
     case 'moved': {
       const feet = distance([event])
       return line('quiet', `${name(event.who)} ${{ pushed: 'makes room', placed: 'is somewhere else', step: 'takes a 5-foot step', move: `moves ${feet} feet`, charge: `charges ${feet} feet`, withdraw: `withdraws ${feet} feet` }[event.kind]}.`)
@@ -69,6 +72,21 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
   }
 }
 
+type DamageRow = Extract<GameEvent, { type: 'damage' }>['parts'][number]
+/** Dice, bonuses and what the target shrugged off, one row each. They add up to what was taken. */
+function damageRows({ label, type, rolled, taken, note, work }: DamageRow, index: number): CountedPart[] {
+  const row = (text: string, value: number): CountedPart => ({ value, type: 'untyped', label: text, source: `${index} ${text}`, counts: true })
+  const rows: CountedPart[] = []
+  if (work) {
+    const dice = work.results.reduce((sum, n) => sum + n, 0)
+    rows.push(row(`${label}, ${work.dice}${work.times > 1 ? ` ×${work.times}` : ''}: ${work.results.join(', ')}`, dice))
+    rows.push(...work.parts.map((p) => (work.times > 1 && p.counts ? { ...p, label: `${p.label} ×${work.times}`, value: p.value * work.times } : p)))
+    const rest = rolled - rows.reduce((sum, p) => sum + (p.counts ? p.value : 0), 0)
+    if (rest !== 0) rows.push(row('other changes', rest))
+  } else rows.push(row(`${label}, ${type}`, rolled))
+  if (taken !== rolled) rows.push(row(note ?? 'reduced', taken - rolled))
+  return rows
+}
 type Moved = Extract<GameEvent, { type: 'moved' }>
 /** Every second diagonal step counts double. */
 function distance(steps: Moved[]): number {

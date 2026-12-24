@@ -95,3 +95,15 @@ function deepFreeze<T>(value: T): T {
   }
   return value
 }
+
+it('unfolds every wound into rows that add up to it', () => {
+  const lines = Array.from({ length: 12 }, (_, seed) => {
+    const { state, events } = playOut(start(randomScene(seed), seed), content)
+    return describeAll(events, state, content)
+  }).flat()
+  const wounds = lines.flatMap((l) => l.details).filter((d) => /^Damage \d+$/.test(d.title))
+  expect(wounds.length).toBeGreaterThan(50)
+  for (const { title, parts } of wounds) expect(`Damage ${parts.filter((p) => p.counts).reduce((sum, p) => sum + p.value, 0)}`).toBe(title)
+  // Weapons show their dice, and the reasons behind the bonus.
+  expect(wounds.some(({ parts }) => parts.some((p) => /, \dd\d+: \d/.test(p.label)) && parts.some((p) => p.label === 'strength'))).toBe(true)
+})

@@ -92,3 +92,26 @@ test('nothing can be ordered for the AI', async () => {
   expect(commander.options).not.toBeNull()
   session.close()
 })
+test('a click on an enemy a few steps away walks up and strikes', async () => {
+  const { session, commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.ogre', at: [7, 3] }, { monster: 'creature.orc', at: [3, 5] }])
+  const hit = at(7.5, 3.5, 'ogre')
+  const intent = commander.intent(hit)
+  expect(intent).toMatchObject({ command: { type: 'move' }, then: { type: 'attack', target: 'ogre' } })
+  commander.point(hit)
+  // Leaving the first square is next to nobody: the orc stands two squares away.
+  const hint = commander.hint()!
+  expect(hint.title).toBe('Greatsword: Ogre')
+  expect(hint.chance).toBeGreaterThan(0)
+  expect(session.snapshot.state.pending).toBeNull()
+  expect(hint.lines[0]).toMatch(/^Walks \d+ feet first$/)
+  commander.setDefensive(false)
+  commander.click(hit)
+  for (let i = 0; i < 5; i++) {
+    await settled()
+    if (session.snapshot.question) await session.reply('no')
+  }
+  expect(session.snapshot.log.some((l) => /^Brana .*Ogre \(Greatsword/.test(l.text))).toBe(true)
+  // Twelve squares away nobody walks up and strikes.
+  const far = await table('brana', [{ hero: hero('fighter', 3), at: [1, 1] }, { monster: 'creature.ogre', at: [13, 9] }])
+  expect(far.commander.intent(at(13.5, 9.5, 'ogre'))).toEqual({ problem: 'out of reach' })
+})

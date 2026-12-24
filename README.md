@@ -4,7 +4,7 @@
 
 A browser CRPG engine in TypeScript by Tidesson Communications: a headless, turn-based d20 rules engine, a three.js graphics engine, and Studio, an editor and sandbox in one app.
 
-**Status:** round 1 is under construction ([design](docs/specs/2026-12-24-round-1-playable-fight-design.md)). Fights already run without graphics.
+**Status:** round 1 is under construction ([design](docs/specs/2026-12-24-round-1-playable-fight-design.md)). The sandbox fight is playable.
 
 ## Try it
 
@@ -12,6 +12,14 @@ You need Node 22.18 or newer and pnpm (`mise install` sets up both).
 
 ```sh
 pnpm install
+pnpm studio                    # build a scene and fight in it, at http://localhost:5173
+```
+
+In Studio, pick a creature or a wall on the left and click into the scene. Everything about the selected thing is on the right: equipment, designed items, builds, numbers that unfold. **Fight** starts the fight. Drag with the left button to move the view, with the right button to turn it; the wheel zooms. Settings has the picture quality; Low is made for weak graphics chips.
+
+Fights also run without graphics:
+
+```sh
 pnpm sim --heroes fighter:3,wizard:3 --monsters "orc*4,wolf" --seed 7             # one fight, told blow by blow
 pnpm sim --heroes fighter:3,wizard:3 --monsters "orc*4,wolf" --seed 7 --runs 500  # who wins how often
 pnpm sim --heroes two-handed-fighter:5,rogue:5,cleric:5,wizard:5 --monsters "troll,ghoul*3" --seed 3
@@ -26,11 +34,15 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 | [`packages/rules`](packages/rules) | The rules engine. One pure function: state and command in, new state and events out. | nothing |
 | [`packages/rules-data`](packages/rules-data) | The content: classes, spells, monsters, items as YAML, plus handlers. | `rules` |
 | [`packages/crpg`](packages/crpg) | Party, scenes, simple enemy AI, combat log, simulator. | `rules` |
+| [`packages/render`](packages/render) | The stage: light, figures, effects, overlays, camera. WebGPU, or WebGL 2 where that is missing. | nothing of ours |
+| [`assets/base`](assets/base) | Placeholder walls, props and figures, all made by code. | `render` |
+| [`apps/studio`](apps/studio) | Editor and sandbox. `pnpm build` in there makes a static page. | everything |
 
 ## Work on it
 
 | Command | What it does |
 |---|---|
+| `pnpm studio` | Starts the Studio. Saved scenes land in `scenes/` |
 | `pnpm check` | Everything the CI checks |
 | `pnpm test` | All tests |
 | `pnpm typecheck` | TypeScript |

@@ -1,0 +1,72 @@
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import type { Studio } from '../studio.ts'
+import { Files, Help, Settings } from './dialogs.tsx'
+import { Inspector } from './Inspector.tsx'
+import { Palette } from './Palette.tsx'
+import { Play } from './Play.tsx'
+import { Table } from './Table.tsx'
+
+export function App({ studio }: { studio: Studio }) {
+  useSyncExternalStore(studio.subscribe, studio.version)
+  const [dialog, setDialog] = useState<'files' | 'settings' | 'help' | null>(null)
+  /** On small screens only one side panel is open at a time. */
+  const [side, setSide] = useState<'palette' | 'inspector' | null>(null)
+  const { editor, mode, notice } = studio
+  const { selection } = editor
+  useEffect(() => { if (selection) setSide((now) => (now === 'palette' ? null : now)) }, [selection])
+  useEffect(() => {
+    if (!notice || notice.bad) return
+    const timer = setTimeout(() => studio.say(null), 4000)
+    return () => clearTimeout(timer)
+  }, [notice, studio])
+
+  useEffect(() => {
+    if (mode !== 'edit') return
+    const wide = matchMedia('(min-width: 64rem)')
+    const cover = () => (wide.matches ? studio.cover(256, 356, 0, 0) : studio.cover(0, 0, 56, 56))
+    cover()
+    wide.addEventListener('change', cover)
+    return () => wide.removeEventListener('change', cover)
+  }, [mode, studio])
+
+  return (
+    <div className="relative h-full overflow-hidden">
+      <Table studio={studio} />
+      <header className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 p-2 *:pointer-events-auto">
+        <div className="panel flex min-w-0 items-center gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-3">
+          <h1 className="title hidden text-2xl sm:block">Fukuro</h1>
+          <button className="btn min-w-0 max-w-56 shrink" onClick={() => setDialog('files')} title="Scenes and saved games"><span className="truncate">{(studio.session?.scene ?? editor.scene).name}{mode === 'edit' && editor.dirty ? ' •' : ''}</span></button>
+          {mode === 'edit' ? (
+            <>
+              <button className="btn px-2.5" disabled={!editor.canUndo} onClick={() => editor.undo()} title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+              <button className="btn hidden px-2.5 sm:inline-flex" disabled={!editor.canRedo} onClick={() => editor.redo()} title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+              <button className="btn btn-main" onClick={() => studio.play()}>Fight</button>
+            </>
+          ) : <button className="btn" onClick={() => studio.edit()}>Edit</button>}
+        </div>
+        <div className="panel ml-auto flex flex-none gap-2 px-2 py-1.5">
+          <button className="btn" onClick={() => setDialog('settings')}>Settings</button>
+          <button className="btn hidden px-3 sm:inline-flex" onClick={() => setDialog('help')} aria-label="Help">?</button>
+        </div>
+      </header>
+
+      {mode === 'edit' ? (
+        <>
+          <aside className={`panel absolute bottom-16 left-2 top-16 w-60 overflow-y-auto p-3 lg:bottom-2 lg:block ${side === 'palette' ? '' : 'hidden'}`}><Palette studio={studio} /></aside>
+          <aside className={`panel absolute bottom-16 right-2 top-16 w-[min(340px,calc(100vw-16px))] overflow-y-auto p-3 lg:bottom-2 lg:block ${side === 'inspector' ? '' : 'hidden'}`}><Inspector studio={studio} /></aside>
+          <nav className="absolute inset-x-0 bottom-2 flex justify-center gap-2 lg:hidden">
+            <button className="btn" aria-pressed={side === 'palette'} onClick={() => setSide(side === 'palette' ? null : 'palette')}>Add things</button>
+            <button className="btn" aria-pressed={side === 'inspector'} onClick={() => setSide(side === 'inspector' ? null : 'inspector')}>{selection ? 'Change this' : 'Scene'}</button>
+          </nav>
+        </>
+      ) : <Play studio={studio} />}
+
+      {notice && (
+        <button role="status" onClick={() => studio.say(null)} className={`panel absolute left-1/2 top-20 z-20 max-w-[90vw] -translate-x-1/2 px-4 py-2 text-left ${notice.bad ? 'border-blood' : ''}`}>{notice.text}</button>
+      )}
+      {dialog === 'files' && <Files studio={studio} onClose={() => setDialog(null)} />}
+      {dialog === 'settings' && <Settings studio={studio} onClose={() => setDialog(null)} onHelp={() => setDialog('help')} />}
+      {dialog === 'help' && <Help onClose={() => setDialog(null)} />}
+    </div>
+  )
+}

@@ -1,0 +1,111 @@
+import license from 'virtual:rules-license'
+import { useState } from 'react'
+import { writeScene } from '../scene-file.ts'
+import { readScene } from '../scene-file.ts'
+import { download, dropSave, listSaves } from '../storage.ts'
+import { content, type Studio } from '../studio.ts'
+import { Dialog, Field, Pick } from './parts.tsx'
+
+export function Files({ studio, onClose }: { studio: Studio; onClose: () => void }) {
+  const [saves, setSaves] = useState(listSaves)
+  const [name, setName] = useState(`Round ${studio.session?.snapshot.state.encounter?.round ?? 1}`)
+  const [text, setText] = useState('')
+  const { editor, session } = studio
+  const open = (file: string | null) => {
+    if (editor.dirty && studio.mode === 'edit' && !sure) return setSure(file ?? '')
+    studio.openScene(file)
+    onClose()
+  }
+  const [sure, setSure] = useState<string | null>(null)
+  const nameOf = (file: string) => {
+    const read = readScene(studio.scenes[file]!, content)
+    return read.ok ? read.scene.name : `${file} (cannot be read)`
+  }
+  const copy = (what: string) => {
+    setText(what)
+    navigator.clipboard?.writeText(what).then(() => studio.say('Copied.'), () => studio.say('The text is in the box below, ready to be copied.'))
+  }
+  const read = (body: string) => { if (studio.loadText(body)) onClose() }
+  return (
+    <Dialog title="Scenes and saved games" onClose={onClose} wide>
+      <div className="grid gap-6 md:grid-cols-2">
+        <section className="grid content-start gap-2">
+          <h3 className="text-lg font-bold">Scenes</h3>
+          {Object.keys(studio.scenes).map((file) => <button key={file} className="btn justify-start" aria-pressed={file === editor.file} onClick={() => open(file)}><span className="truncate">{nameOf(file)}</span></button>)}
+          <button className="btn justify-start" onClick={() => open(null)}>New, empty scene</button>
+          {sure !== null && <p className="rounded border border-blood p-2">The current scene has changes that are not saved. <button className="underline" onClick={() => { studio.openScene(sure || null); onClose() }}>Open the other one anyway</button></p>}
+          {studio.mode === 'edit' && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button className="btn btn-main" onClick={() => void studio.saveScene()}>Save this scene</button>
+              <button className="btn" onClick={() => copy(writeScene(editor.scene))}>Copy as text</button>
+              <button className="btn" onClick={() => download(`${editor.file ?? 'scene'}.yaml`, writeScene(editor.scene))}>Download</button>
+            </div>
+          )}
+        </section>
+        <section className="grid content-start gap-2">
+          <h3 className="text-lg font-bold">Saved fights</h3>
+          {session && (
+            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { studio.saveFight(name.trim()); setSaves(listSaves()) } }}>
+              <input id="save-name" className="field" aria-label="Name of the save" value={name} onChange={(e) => setName(e.target.value)} />
+              <button className="btn btn-main">Save</button>
+            </form>
+          )}
+          {session && <button className="btn" onClick={() => copy(session.save())}>Copy this fight as text</button>}
+          {saves.length === 0 && <p className="text-dim">Nothing saved yet. A fight can be saved at any moment, even while a question is open.</p>}
+          {saves.map((slot) => (
+            <div key={slot.name} className="flex gap-2">
+              <button className="btn min-w-0 flex-1 justify-between" onClick={() => read(slot.text)}><span className="truncate">{slot.name}</span><span className="text-sm text-dim">{new Date(slot.at).toLocaleString()}</span></button>
+              <button className="btn" aria-label={`Delete ${slot.name}`} onClick={() => { dropSave(slot.name); setSaves(listSaves()) }}>Delete</button>
+            </div>
+          ))}
+        </section>
+      </div>
+      <section className="mt-6 grid gap-2">
+        <h3 className="text-lg font-bold">From a file or from text</h3>
+        <textarea id="paste" className="field h-28 font-mono text-sm" placeholder="Paste a scene or a saved fight here" value={text} onChange={(e) => setText(e.target.value)} />
+        <div className="flex flex-wrap items-center gap-2">
+          <button className="btn" disabled={!text.trim()} onClick={() => read(text)}>Open this text</button>
+          <input id="file" type="file" accept=".yaml,.yml,.json" aria-label="Open a file" onChange={(e) => { void e.target.files?.[0]?.text().then(read) }} />
+        </div>
+        {studio.notice && <p role="status">{studio.notice.text}</p>}
+      </section>
+    </Dialog>
+  )
+}
+
+export function Settings({ studio, onClose, onHelp }: { studio: Studio; onClose: () => void; onHelp: () => void }) {
+  const { settings, stage, quality } = studio
+  return (
+    <Dialog title="Settings" onClose={onClose}>
+      <div className="grid gap-3">
+        <Field label="Picture"><Pick label="Picture quality" value={settings.quality} onPick={(v) => studio.set({ quality: v as typeof settings.quality })} options={[{ value: 'auto', label: `Automatic${settings.quality === 'auto' ? ` (now ${quality})` : ''}` }, { value: 'high', label: 'High' }, { value: 'medium', label: 'Medium' }, { value: 'low', label: 'Low' }]} /></Field>
+        <p className="text-dim">Low draws fewer pixels and leaves out lamp shadows and soft corners. Automatic steps down when the picture stutters. Drawn with {stage?.backend ?? 'nothing yet'}.</p>
+        <Field label="Speed"><Pick label="Speed" value={String(settings.speed)} onPick={(v) => studio.set({ speed: Number(v) })} options={[{ value: '0.6', label: 'Slow' }, { value: '1', label: 'Normal' }, { value: '2', label: 'Fast' }, { value: '4', label: 'Very fast' }]} /></Field>
+        <label className="flex items-start gap-3"><input id="karmic" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.karmic} onChange={(e) => studio.set({ karmic: e.target.checked })} /><span>Karmic dice<br /><span className="text-dim">After a streak of bad rolls the next ones are kinder. Counts from the next fight.</span></span></label>
+        <label className="flex items-start gap-3"><input id="blocked" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showBlocked} onChange={(e) => studio.set({ showBlocked: e.target.checked })} /><span>Show closed squares while editing<br /><span className="text-dim">Where walls and furniture leave no room to stand.</span></span></label>
+        <button className="btn sm:hidden" onClick={onHelp}>How to play</button>
+        <details className="border-t border-line pt-3"><summary className="font-bold">Rules and license</summary>
+          <p className="py-2">The program is free software under the MPL 2.0. The rules it plays by are Open Game Content under the license below.</p>
+          <pre className="max-h-72 overflow-auto whitespace-pre-wrap text-sm text-dim">{license}</pre>
+        </details>
+      </div>
+    </Dialog>
+  )
+}
+
+const KEYS: [string, string][] = [
+  ['Drag, W A S D', 'Move the camera'], ['Right drag, Q E', 'Turn the camera'], ['Wheel, pinch', 'Closer and farther'],
+  ['Click', 'Walk there, strike them, or whatever is armed'], ['Shift + click', '5-foot step'], ['Space', 'End the turn, or skip what is playing'], ['Enter', 'Send off a spell with fewer targets'], ['Escape, right click', 'Take back the last target or put the spell away'], ['F', 'Look at the one whose turn it is'],
+]
+const EDIT_KEYS: [string, string][] = [['Click, drag', 'Select and move'], ['R', 'Turn a thing'], ['Delete', 'Remove'], ['Ctrl + D', 'Duplicate'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + S', 'Save the scene']]
+export function Help({ onClose }: { onClose: () => void }) {
+  const list = (keys: [string, string][]) => <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">{keys.map(([key, what]) => <div key={key} className="contents"><dt className="font-bold text-jade">{key}</dt><dd>{what}</dd></div>)}</dl>
+  return (
+    <Dialog title="How it works" onClose={onClose}>
+      <p className="mb-3">Pick something on the left and click into the scene. Select a creature to change what it wears, how it fights and who plays it. Then press Fight.</p>
+      <h3 className="mb-1 text-lg font-bold">Editing</h3>{list(EDIT_KEYS)}
+      <h3 className="mb-1 mt-4 text-lg font-bold">Fighting</h3>{list(KEYS)}
+      <p className="mt-3 text-dim">On a touch screen the first tap shows what would happen, the second one does it.</p>
+    </Dialog>
+  )
+}

@@ -7,7 +7,7 @@ import { builtinAOContext, float, mrt, normalView, pass, screenUV, vec3, vec4 } 
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Actor } from './actors.ts'
-import { TableCamera } from './camera.ts'
+import { TableCamera, type Cover } from './camera.ts'
 import type { Catalog, LampInfo, PoseName } from './catalog.ts'
 import { beam, burst, disposeAll, motes, projectile } from './effects.ts'
 import { Labels } from './labels.ts'
@@ -36,6 +36,7 @@ const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 
 export class Stage {
   readonly camera = new TableCamera()
+  #cover: Cover = { left: 0, right: 0, top: 0, bottom: 0 }
   /** Playing speed of cues; Infinity skips them. */
   speed = 1
   readonly backend: 'WebGPU' | 'WebGL 2'
@@ -100,6 +101,11 @@ export class Stage {
   get canvas(): HTMLCanvasElement { return this.#renderer.domElement }
   get frames(): number { return this.#frames }
   get quality(): Quality { return this.#quality }
+  /** Panels over the picture: the camera centers on what is left free. */
+  setCover(cover: Cover): void {
+    this.#cover = cover
+    this.camera.setPicture(this.#size.x, this.#size.y, cover)
+  }
   setQuality(choice: QualityChoice): void {
     this.#choice = choice
     this.#pace = { time: 0, frames: 0, slow: 0 }
@@ -183,7 +189,7 @@ export class Stage {
     this.#overlay.set(this.#overlays)
     this.camera.setBounds(view.size)
     if (fresh) {
-      this.camera.frame(view.size, this.#size.x / this.#size.y)
+      this.camera.frame(view.size)
       this.camera.jump()
     }
   }
@@ -410,6 +416,14 @@ export class Stage {
     const box = this.canvas.getBoundingClientRect()
     return { x: box.left + (at.x * 0.5 + 0.5) * box.width, y: box.top + (-at.y * 0.5 + 0.5) * box.height }
   }
+  /** Where a creature is in the window, in pixels. */
+  screen(id: string): { x: number; y: number } | null {
+    const found = this.#actors.get(id)
+    if (!found) return null
+    const at = new Vector3(found.object.position.x, found.height * 0.5, found.object.position.z).project(this.camera.camera)
+    const box = this.canvas.getBoundingClientRect()
+    return { x: box.left + ((at.x + 1) / 2) * box.width, y: box.top + ((1 - at.y) / 2) * box.height }
+  }
   /** Waits until a few more frames are on the screen. For screenshots and tests. */
   async settle(frames = 3): Promise<void> {
     const until = this.#frames + frames
@@ -525,7 +539,7 @@ export class Stage {
     this.#size.set(width, height)
     this.#renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, LEVELS[this.#quality].scale))
     this.#renderer.setSize(width, height, false)
-    this.camera.camera.aspect = width / height
+    this.camera.setPicture(width, height, this.#cover)
   }
   /** Which walls and trees hide a creature or the place we look at. */
   #clearView(dt: number): void {

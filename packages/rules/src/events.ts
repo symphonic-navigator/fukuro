@@ -1,4 +1,5 @@
 import type { CountedPart } from './bonus.ts'
+import type { DamageWork } from './moments.ts'
 import type { Json } from './schema.ts'
 import type { Point } from './state.ts'
 
@@ -8,7 +9,7 @@ export type EventBody =
   | { type: 'attack'; attacker: string; target: string; weapon: string; label: string; ranged: boolean; touch: boolean; opportunity: boolean
       natural: number; bonus: number; total: number; ac: number; outcome: 'hit' | 'critical' | 'miss' | 'concealed' | 'negated'
       confirm: { natural: number; total: number } | null; parts: CountedPart[]; acParts: CountedPart[] }
-  | { type: 'damage'; target: string; source: string; amount: number; taken: number; hp: number; parts: { label: string; type: string; rolled: number; taken: number; note?: string }[]; critical: boolean }
+  | { type: 'damage'; target: string; source: string; amount: number; taken: number; hp: number; parts: { label: string; type: string; rolled: number; taken: number; note?: string; work?: DamageWork }[]; critical: boolean }
   | { type: 'heal'; target: string; source: string; amount: number; hp: number }
   | { type: 'ability-damage'; target: string; source: string; ability: string; amount: number }
   | { type: 'save'; saver: string; source: string; save: string; natural: number; bonus: number; total: number; dc: number; success: boolean; against: string; parts: CountedPart[] }
