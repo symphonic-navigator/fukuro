@@ -419,7 +419,8 @@ export function chargePath(w: World, id: string, target: string): Point[] | stri
   }
   return best ?? 'there is no free, straight line of at least 10 feet'
 }
-function lengthOf(from: Point, path: Point[]): number {
+/** Feet of a way, whatever the ground. Every second diagonal step counts double. */
+export function lengthOf(from: Point, path: Point[]): number {
   const diagonals = path.filter((p, i) => p.x !== (path[i - 1] ?? from).x && p.y !== (path[i - 1] ?? from).y).length
   return (path.length + Math.floor(diagonals / 2)) * 5
 }

@@ -1,6 +1,6 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
 import {
-  areaPreview, canReach, currentActor, fullAttack, hitChance, look, mainWeapon, optionsFor, previewAttack, profile, space, threatenedSquares, threatLow,
+  areaPreview, canReach, currentActor, fullAttack, hitChance, lengthOf, look, mainWeapon, optionsFor, previewAttack, profile, space, threatenedSquares, threatLow,
   type AimedOption, type AnyCommand, type AttackSlot, type CountedPart, type GameState, type Options, type Point, type SpellOption, type World,
 } from '@fukuro/rules'
 import type { Hit, Overlays } from '@fukuro/render'
@@ -354,8 +354,10 @@ export class Commander {
     }
     if (command.type === 'move' || command.type === 'withdraw') {
       const move = options.moves.find((m) => m.path === command.path)
+      const from = this.session.snapshot.state.encounter!.positions[command.actor]!
+      const feet = lengthOf(from, command.path as Point[])
       const risky = command.type === 'move' && this.risks(command.path as Point[]).length > 0
-      return { title: `${command.type === 'move' ? 'Move' : 'Withdraw'} ${move?.cost ?? ''} feet`, lines: [...(move && move.actions > 1 ? ['Uses the standard action too'] : []), ...(risky ? ['Allows an attack of opportunity'] : [])], sums: [] }
+      return { title: `${command.type === 'move' ? 'Move' : 'Withdraw'} ${feet} feet`, lines: [...(move && move.cost > feet ? [`Difficult ground: takes ${move.cost} feet of movement`] : []), ...(move && move.actions > 1 ? ['Uses the standard action too'] : []), ...(risky ? ['Allows an attack of opportunity'] : [])], sums: [] }
     }
     return { title: '5-foot step', lines: [], sums: [] }
   }
