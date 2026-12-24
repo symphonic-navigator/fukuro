@@ -1,0 +1,115 @@
+// One creature on the stage: a figure on a round base, like a miniature on a board.
+import { CylinderGeometry, Color, Group, MathUtils, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RingGeometry, TorusGeometry, type Object3D } from 'three/webgpu'
+import { time, uniform } from 'three/tsl'
+import type { Catalog, Figure, PoseName } from './catalog.ts'
+import type { ActorView } from './view.ts'
+
+const FALLEN = { standing: 0, prone: 1, lying: 1, dead: 1 }
+export class Actor {
+  readonly object = new Group()
+  view: ActorView
+  figure: Figure
+  /** Turns and falls; the base stays. */
+  readonly body = new Group()
+  yaw = 0
+  fallen = 0
+  /** Running pose; idle when null. */
+  acting: { name: PoseName; t: number } | null = null
+  walking = false
+  #lookKey: string
+  #catalog: Catalog
+  #base: Mesh
+  #rim: Mesh
+  #glow: Mesh
+  #rimColor = uniform(new Color())
+  #rimLevel = uniform(0.35)
+  #glowLevel = uniform(0)
+  #glowColor = uniform(new Color('#fff3c4'))
+  #offset = Math.random() * 10
+  #space = 0
+
+  constructor(view: ActorView, catalog: Catalog) {
+    this.view = view
+    this.#catalog = catalog
+    this.#lookKey = JSON.stringify(view.look)
+    this.figure = this.#build()
+    const dark = new MeshStandardNodeMaterial({ color: '#2a2d35', roughness: 0.55 })
+    const rim = new MeshStandardNodeMaterial({ roughness: 0.4 })
+    rim.colorNode = this.#rimColor
+    rim.emissiveNode = this.#rimColor.mul(this.#rimLevel)
+    const glow = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
+    glow.colorNode = this.#glowColor.mul(1.6)
+    glow.opacityNode = this.#glowLevel.mul(time.mul(3.5).sin().mul(0.2).add(0.8))
+    this.#base = new Mesh(new CylinderGeometry(0.4, 0.42, 0.06, 40).translate(0, 0.03, 0), dark)
+    this.#rim = new Mesh(new TorusGeometry(0.405, 0.022, 8, 48).rotateX(Math.PI / 2).translate(0, 0.05, 0), rim)
+    this.#glow = new Mesh(new RingGeometry(0.44, 0.52, 48).rotateX(-Math.PI / 2).translate(0, 0.045, 0), glow)
+    this.#base.receiveShadow = this.#base.castShadow = true
+    this.#glow.renderOrder = 3
+    this.object.add(this.#base, this.#rim, this.#glow, this.body)
+    this.body.add(this.figure.object)
+    this.body.rotation.order = 'YXZ'
+    this.fallen = FALLEN[view.posture]
+    this.yaw = MathUtils.degToRad(view.facing ?? 0)
+    this.apply(view)
+    this.place(view.at.x, view.at.y)
+  }
+  #build(): Figure {
+    const asset = this.#catalog.get(this.view.look.asset, 'figure')
+    if (!asset) throw new Error(`there is no figure "${this.view.look.asset}"`)
+    const figure = asset.build(this.view.look)
+    figure.object.traverse((child: Object3D) => { child.castShadow = child.receiveShadow = true })
+    return figure
+  }
+  get center(): { x: number; y: number } { return { x: this.object.position.x, y: this.object.position.z } }
+  get height(): number { return this.figure.height }
+  /** Puts it on a corner square. */
+  place(x: number, y: number): void { this.object.position.set(x + this.view.space / 2, 0, y + this.view.space / 2) }
+  apply(view: ActorView): void {
+    const key = JSON.stringify(view.look)
+    this.view = view
+    if (key !== this.#lookKey) {
+      this.#lookKey = key
+      this.figure.object.removeFromParent()
+      dispose(this.figure.object)
+      this.figure = this.#build()
+      this.body.add(this.figure.object)
+    }
+    if (view.space !== this.#space) {
+      this.#space = view.space
+      const wide = Math.max(0.6, view.space)
+      for (const part of [this.#base, this.#rim, this.#glow]) part.scale.set(wide, 1, wide)
+    }
+    ;(this.#rimColor.value as Color).set(view.posture === 'dead' ? '#444444' : view.color)
+    this.figure.object.traverse((child) => { child.userData['solid'] = view.faint ? 0.45 : 1 })
+  }
+  highlight(active: boolean, marked: boolean, hovered: boolean): void {
+    this.#glowLevel.value = marked ? 1 : active ? 0.9 : hovered ? 0.55 : 0
+    ;(this.#glowColor.value as Color).set(marked ? '#ff5a4a' : '#fff0b8')
+    this.#rimLevel.value = active || hovered || marked ? 0.9 : 0.3
+  }
+  turnTo(x: number, y: number): void {
+    const { x: cx, y: cy } = this.center
+    if (Math.hypot(x - cx, y - cy) > 0.01) this.yaw = Math.atan2(x - cx, y - cy)
+  }
+  update(dt: number, now: number): void {
+    const far = MathUtils.euclideanModulo(this.yaw - this.body.rotation.y + Math.PI, Math.PI * 2) - Math.PI
+    this.body.rotation.y += far * (1 - Math.exp(-dt * 12))
+    this.fallen += (FALLEN[this.view.posture] - this.fallen) * (1 - Math.exp(-dt * 7))
+    this.body.rotation.x = (-Math.PI / 2) * this.fallen * 0.98
+    this.body.position.y = 0.06 + this.fallen * 0.13 * Math.max(1, this.figure.height)
+    // Lying down pivots around the feet, so move the body back over its base.
+    const back = this.fallen * this.figure.height * 0.45
+    this.body.position.x = Math.sin(this.body.rotation.y) * back
+    this.body.position.z = Math.cos(this.body.rotation.y) * back
+    if (this.acting) this.figure.pose(this.acting.name, this.acting.t)
+    else if (this.walking) this.figure.pose('walk', now)
+    else this.figure.pose('idle', this.fallen > 0.5 ? 0 : now + this.#offset)
+  }
+  dispose(): void {
+    this.object.removeFromParent()
+    dispose(this.object)
+  }
+}
+function dispose(object: Object3D): void {
+  object.traverse((child) => { if (child instanceof Mesh && child.geometry.userData['shared'] !== true) child.geometry.dispose() })
+}

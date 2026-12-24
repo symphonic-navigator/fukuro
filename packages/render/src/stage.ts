@@ -1,0 +1,610 @@
+// The stage: everything you see, and a way to ask what is under the pointer.
+import {
+  ACESFilmicToneMapping, Box3, Timer, Color, DirectionalLight, Fog, Group, HemisphereLight, MathUtils, Mesh, MeshBasicNodeMaterial, BoxGeometry, PCFShadowMap, Plane,
+  PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Vector2, Vector3, WebGPURenderer, type Material, type Object3D, type Texture,
+} from 'three/webgpu'
+import { builtinAOContext, float, mrt, normalView, pass, screenUV, vec3, vec4 } from 'three/tsl'
+import { ao } from 'three/addons/tsl/display/GTAONode.js'
+import { bloom } from 'three/addons/tsl/display/BloomNode.js'
+import { Actor } from './actors.ts'
+import { TableCamera } from './camera.ts'
+import type { Catalog, LampInfo, PoseName } from './catalog.ts'
+import { beam, burst, disposeAll, motes, projectile } from './effects.ts'
+import { Labels } from './labels.ts'
+import { SquareOverlay } from './overlays.ts'
+import { setOnAll } from './shared.ts'
+import type { ActorView, Cue, Hit, Mood, Overlays, SceneView } from './view.ts'
+
+export type Quality = 'low' | 'medium' | 'high'
+/** auto begins high and steps down whenever the picture stutters. */
+export type QualityChoice = Quality | 'auto'
+export interface StageOptions { quality?: QualityChoice; onQuality?(quality: Quality): void; forceWebGL?: boolean }
+
+const MOODS: Record<Mood, { sky: string; ground: string; ambient: number; sun: string; sunLevel: number; sunFrom: [number, number, number]; fog: string; lamps: number; exposure: number }> = {
+  cellar: { sky: '#7f95c4', ground: '#33291f', ambient: 0.75, sun: '#9fb6e6', sunLevel: 0.9, sunFrom: [-7, 16, 5], fog: '#0a0c12', lamps: 1, exposure: 1.15 },
+  night: { sky: '#5b78b8', ground: '#1c2420', ambient: 0.6, sun: '#a9c3ff', sunLevel: 1.3, sunFrom: [-10, 13, -6], fog: '#080d18', lamps: 1, exposure: 1.1 },
+  day: { sky: '#bcd6ff', ground: '#6b5f45', ambient: 1.3, sun: '#ffe9c4', sunLevel: 3.6, sunFrom: [9, 15, 6], fog: '#a9bfd8', lamps: 0.25, exposure: 0.85 },
+}
+/** What each level spends. `scale` is pixels drawn per pixel shown, at most what the screen has. */
+const LEVELS: Record<Quality, { scale: number; lamps: number; lampShadows: number; sunShadow: number; post: boolean; bloom: boolean }> = {
+  low: { scale: 0.7, lamps: 5, lampShadows: 0, sunShadow: 1024, post: false, bloom: false },
+  medium: { scale: 1, lamps: 8, lampShadows: 0, sunShadow: 2048, post: true, bloom: false },
+  high: { scale: 1.5, lamps: 14, lampShadows: 2, sunShadow: 2048, post: true, bloom: true },
+}
+const SLOW = 1 / 38
+const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
+
+export class Stage {
+  readonly camera = new TableCamera()
+  /** Playing speed of cues; Infinity skips them. */
+  speed = 1
+  readonly backend: 'WebGPU' | 'WebGL 2'
+  readonly element: HTMLElement
+  #renderer: WebGPURenderer
+  #catalog: Catalog
+  #quality: Quality
+  #choice: QualityChoice
+  #onQuality: ((quality: Quality) => void) | undefined
+  #pace = { time: 0, frames: 0, slow: 0 }
+  #scene = new Scene()
+  #pipeline: RenderPipeline | null = null
+  #labels = new Labels()
+  #overlay = new SquareOverlay()
+  #overlays: Overlays = {}
+  #world = new Group()
+  #effects = new Group()
+  #walls: { object: Object3D; from: Vector2; to: Vector2; half: number; height: number; cut: number }[] = []
+  #props: { object: Object3D; at: Vector2; radius: number; height: number; solid: number }[] = []
+  #lamps: { light: PointLight; info: LampInfo; phase: number }[] = []
+  #actors = new Map<string, Actor>()
+  #sun = new DirectionalLight()
+  #sky = new HemisphereLight()
+  #view: SceneView | null = null
+  #clock = new Timer()
+  #tweens = new Set<{ t: number; length: number; step(t: number): void; done(): void }>()
+  #hovered: string | null = null
+  #ray = new Raycaster()
+  #size = new Vector2(1, 1)
+  #observer: ResizeObserver
+  #environment: Texture | null = null
+  #frames = 0
+  #disposed = false
+
+  /** Builds the renderer; WebGPU if there is any, otherwise WebGL 2. */
+  static async create(element: HTMLElement, catalog: Catalog, options: StageOptions = {}): Promise<Stage> {
+    const renderer = new WebGPURenderer({ antialias: true, forceWebGL: options.forceWebGL ?? false, powerPreference: 'high-performance' })
+    await renderer.init()
+    return new Stage(element, catalog, renderer, options)
+  }
+  private constructor(element: HTMLElement, catalog: Catalog, renderer: WebGPURenderer, options: StageOptions) {
+    this.element = element
+    this.#catalog = catalog
+    this.#renderer = renderer
+    this.#choice = options.quality ?? 'auto'
+    this.#quality = this.#choice === 'auto' ? 'high' : this.#choice
+    this.#onQuality = options.onQuality
+    this.backend = (renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'
+    renderer.toneMapping = ACESFilmicToneMapping
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = PCFShadowMap
+    if (getComputedStyle(element).position === 'static') element.style.position = 'relative'
+    renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none'
+    element.append(renderer.domElement, this.#labels.element)
+    this.#scene.add(this.#world, this.#effects, this.#overlay.object, this.#sun, this.#sun.target, this.#sky)
+    this.#observer = new ResizeObserver(() => this.#resize())
+    this.#observer.observe(element)
+    this.#resize()
+    this.#buildPipeline()
+    void renderer.setAnimationLoop(() => this.#frame())
+  }
+  get canvas(): HTMLCanvasElement { return this.#renderer.domElement }
+  get frames(): number { return this.#frames }
+  get quality(): Quality { return this.#quality }
+  setQuality(choice: QualityChoice): void {
+    this.#choice = choice
+    this.#pace = { time: 0, frames: 0, slow: 0 }
+    this.#useQuality(choice === 'auto' ? 'high' : choice)
+  }
+  #useQuality(quality: Quality): void {
+    if (quality === this.#quality) return
+    this.#quality = quality
+    this.#onQuality?.(quality)
+    this.#resize()
+    this.#buildPipeline()
+    if (this.#view) this.setScene(this.#view)
+  }
+
+  // ---- what to show ----
+
+  setScene(view: SceneView): void {
+    const fresh = !this.#view || this.#view.size[0] !== view.size[0] || this.#view.size[1] !== view.size[1]
+    this.#view = structuredClone(view)
+    const mood = MOODS[view.mood]
+    for (const child of [...this.#world.children]) disposeAll(child)
+    this.#walls = []
+    this.#props = []
+    this.#lamps = []
+    const [width, height] = view.size
+
+    this.#scene.background = new Color(mood.fog)
+    this.#scene.fog = new Fog(mood.fog, 60, 150)
+    this.#renderer.toneMappingExposure = mood.exposure
+    this.#sky.color.set(mood.sky)
+    this.#sky.groundColor.set(mood.ground)
+    this.#sky.intensity = mood.ambient
+    this.#setSun(mood, width, height)
+    this.#setEnvironment(mood)
+
+    const floor = this.#catalog.get(view.floor, 'floor') ?? (this.#catalog.list('floor')[0] as { build(): Material } | undefined)
+    if (floor) {
+      const slab = new Mesh(new BoxGeometry(width, 0.4, height).translate(width / 2, -0.2, height / 2), floor.build())
+      slab.receiveShadow = true
+      this.#world.add(slab)
+    }
+    this.#world.add(this.#roughGround(view.difficult))
+    view.walls.forEach((wall, index) => {
+      const asset = this.#catalog.get(wall.asset, 'wall', 'door')
+      if (!asset) return
+      const [from, to] = [new Vector2(...wall.from), new Vector2(...wall.to)]
+      const object = asset.build(Math.max(0.2, from.distanceTo(to)) + wall.thickness, wall.thickness)
+      object.position.set((from.x + to.x) / 2, 0, (from.y + to.y) / 2)
+      object.rotation.y = -Math.atan2(to.y - from.y, to.x - from.x)
+      this.#own(object, 'wall', index)
+      this.#walls.push({ object, from, to, half: wall.thickness / 2, height: new Box3().setFromObject(object).max.y, cut: 99 })
+    })
+    const lamps: { x: number; y: number; info: LampInfo }[] = []
+    view.props.forEach((prop, index) => {
+      const asset = this.#catalog.get(prop.asset, 'prop', 'light', 'tree')
+      if (!asset) return
+      const object = asset.build()
+      object.position.set(prop.at[0], 0, prop.at[1])
+      object.rotation.y = -MathUtils.degToRad(prop.turn)
+      object.scale.setScalar(prop.scale)
+      this.#own(object, 'prop', index)
+      this.#props.push({ object, at: new Vector2(...prop.at), radius: (asset.group === 'tree' ? 1 : asset.footprint.x) * prop.scale, height: asset.height * prop.scale, solid: 1 })
+      // A lamp does not stand in its own light.
+      if (asset.lamp) object.traverse((child) => { child.castShadow = false })
+      if (asset.lamp) lamps.push({ x: prop.at[0], y: prop.at[1], info: { ...asset.lamp, height: asset.lamp.height * prop.scale } })
+    })
+    lamps.slice(0, LEVELS[this.#quality].lamps).forEach(({ x, y, info }, i) => {
+      const light = new PointLight(info.color, info.intensity * mood.lamps, info.distance, 1.8)
+      light.position.set(x, info.height, y)
+      if (i < LEVELS[this.#quality].lampShadows) {
+        light.castShadow = true
+        light.shadow.mapSize.set(512, 512)
+        light.shadow.camera.near = 0.25
+        light.shadow.bias = -0.004
+        light.shadow.normalBias = 0.03
+      }
+      this.#world.add(light)
+      this.#lamps.push({ light, info, phase: i * 7.3 })
+    })
+    this.#overlay.setSize(view.size)
+    this.#overlay.set(this.#overlays)
+    this.camera.setBounds(view.size)
+    if (fresh) {
+      this.camera.frame(view.size, this.#size.x / this.#size.y)
+      this.camera.jump()
+    }
+  }
+  setActors(views: ActorView[]): void {
+    const wanted = new Set(views.map((view) => view.id))
+    for (const [id, actor] of this.#actors) {
+      if (wanted.has(id)) continue
+      actor.dispose()
+      this.#actors.delete(id)
+    }
+    for (const view of views) {
+      const actor = this.#actors.get(view.id)
+      if (actor) {
+        actor.apply(view)
+        actor.place(view.at.x, view.at.y)
+        if (view.facing !== undefined) actor.yaw = MathUtils.degToRad(view.facing)
+      } else this.#addActor(view)
+    }
+    this.#highlight()
+  }
+  setOverlays(overlays: Overlays): void {
+    this.#overlays = overlays
+    if (this.#view) this.#overlay.set(overlays)
+    this.#highlight()
+  }
+  hover(actor: string | null): void {
+    if (actor === this.#hovered) return
+    this.#hovered = actor
+    this.#highlight()
+  }
+  focus(actor: string): void {
+    const found = this.#actors.get(actor)
+    if (found) this.camera.look(found.center.x, found.center.y)
+  }
+
+  // ---- what happens ----
+
+  /** Plays cues: the steps one after the other, the cues inside a step together. */
+  async play(steps: Cue[][]): Promise<void> {
+    for (const step of steps) {
+      if (this.#disposed) return
+      await Promise.all(step.map((cue) => this.#cue(cue)))
+    }
+  }
+  /** Ends every running animation at once. */
+  skip(): void {
+    for (const tween of [...this.#tweens]) this.#finish(tween)
+  }
+  #tween(seconds: number, step: (t: number) => void): Promise<void> {
+    return new Promise((resolve) => {
+      const tween = { t: 0, length: seconds, step, done: resolve }
+      if (!Number.isFinite(this.speed)) {
+        step(1)
+        resolve()
+      } else this.#tweens.add(tween)
+    })
+  }
+  #finish(tween: { step(t: number): void; done(): void } & { t: number; length: number }): void {
+    this.#tweens.delete(tween)
+    tween.step(1)
+    tween.done()
+  }
+  async #act(actor: Actor, name: PoseName, seconds: number, onHalf?: () => void): Promise<void> {
+    let half = false
+    const pose = { name, t: 0 }
+    actor.acting = pose
+    await this.#tween(seconds, (t) => {
+      pose.t = t
+      if (t >= 0.5 && !half) {
+        half = true
+        onHalf?.()
+      }
+    })
+    if (actor.acting === pose) actor.acting = null
+  }
+  async #cue(cue: Cue): Promise<void> {
+    if (cue.type === 'wait') return this.#tween(cue.seconds, () => {})
+    if (cue.type === 'burst') {
+      const light = burst(cue.squares, cue.color)
+      this.#effects.add(light.object)
+      await this.#tween(0.75, light.set)
+      return disposeAll(light.object)
+    }
+    if (cue.type === 'appear') {
+      this.#actors.get(cue.actor.id)?.dispose()
+      const actor = this.#addActor(cue.actor)
+      return this.#tween(0.5, (t) => actor.object.scale.setScalar(Math.max(0.01, ease(t))))
+    }
+    if (cue.type === 'projectile') return this.#shoot(cue)
+    const actor = this.#actors.get(cue.who)
+    if (!actor) return
+    switch (cue.type) {
+      case 'focus':
+        this.camera.look(actor.center.x, actor.center.y)
+        return
+      case 'move': {
+        const from = actor.object.position.clone()
+        const half = actor.view.space / 2
+        const to = new Vector3(cue.to.x + half, 0, cue.to.y + half)
+        if (!cue.push) actor.turnTo(to.x, to.z)
+        actor.walking = !cue.push
+        // The chosen color of the walk is steady, so that a path of many squares looks like one.
+        await this.#tween(from.distanceTo(to) * (cue.push ? 0.09 : 0.16), (t) => actor.object.position.lerpVectors(from, to, t))
+        actor.walking = false
+        return
+      }
+      case 'strike': {
+        const target = this.#actors.get(cue.target)
+        if (target) actor.turnTo(target.center.x, target.center.y)
+        if (cue.style === 'shoot' || !target) return this.#act(actor, cue.style, 0.55)
+        const from = actor.object.position.clone()
+        const toward = target.object.position.clone().sub(from)
+        const lunge = toward.normalize().multiplyScalar(0.22)
+        const swing = this.#act(actor, cue.style, 0.5)
+        await this.#tween(0.5, (t) => actor.object.position.copy(from).addScaledVector(lunge, Math.sin(Math.PI * Math.min(1, t * 1.15))))
+        actor.object.position.copy(from)
+        return swing
+      }
+      case 'cast': {
+        if (cue.at) actor.turnTo(cue.at.x, cue.at.y)
+        const lights = motes(cue.color)
+        lights.object.position.copy(actor.object.position)
+        lights.object.scale.setScalar(Math.max(1, actor.height / 1.3))
+        this.#effects.add(lights.object)
+        await Promise.all([this.#act(actor, 'cast', 0.8), this.#tween(0.8, lights.set)])
+        return disposeAll(lights.object)
+      }
+      case 'hurt': return this.#act(actor, 'hurt', 0.3)
+      case 'dodge': return this.#act(actor, 'dodge', 0.35)
+      case 'flash': {
+        const glow = new PointLight(cue.color, 0, 5, 1.5)
+        glow.position.copy(actor.object.position).setY(actor.height * 0.7)
+        const lights = motes(cue.color)
+        lights.object.position.copy(actor.object.position)
+        this.#effects.add(lights.object)
+        await this.#tween(0.55, lights.set)
+        glow.dispose()
+        return disposeAll(lights.object)
+      }
+      case 'posture':
+        actor.apply({ ...actor.view, posture: cue.posture })
+        return this.#tween(0.35, () => {})
+      case 'health':
+        actor.apply({ ...actor.view, health: cue.health })
+        return
+      case 'vanish':
+        await this.#tween(0.5, (t) => actor.object.scale.setScalar(Math.max(0.01, 1 - ease(t))))
+        this.#actors.delete(cue.who)
+        return actor.dispose()
+      case 'text':
+        if (Number.isFinite(this.speed)) this.#labels.say(new Vector3(actor.object.position.x, actor.height + 0.2, actor.object.position.z), cue.text, cue.tone, this.speed)
+        return
+    }
+  }
+  async #shoot(cue: Extract<Cue, { type: 'projectile' }>): Promise<void> {
+    const shooter = this.#actors.get(cue.from)
+    if (!shooter) return
+    const target = typeof cue.to === 'string' ? this.#actors.get(cue.to) : null
+    const from = new Vector3(shooter.object.position.x, shooter.height * 0.65, shooter.object.position.z)
+    const to = target ? new Vector3(target.object.position.x, target.height * 0.55 * (1 - target.fallen * 0.7), target.object.position.z)
+      : typeof cue.to === 'string' ? from.clone() : new Vector3(cue.to.x, 0.4, cue.to.y)
+    if (cue.look === 'ray') {
+      const ray = beam(from, to, cue.color)
+      this.#effects.add(ray.object)
+      await this.#tween(0.4, (t) => ray.fade(1 - t * t))
+      return disposeAll(ray.object)
+    }
+    const thing = projectile(cue.look, cue.color)
+    this.#effects.add(thing)
+    const arc = cue.look === 'orb' ? 0.4 : 0.12
+    const length = from.distanceTo(to)
+    const next = new Vector3()
+    const at = (t: number, out: Vector3) => out.lerpVectors(from, to, t).setY(MathUtils.lerp(from.y, to.y, t) + Math.sin(Math.PI * t) * arc * Math.min(4, length * 0.4))
+    await this.#tween(Math.max(0.15, length * 0.035), (t) => {
+      at(t, thing.position)
+      if (t < 0.99) thing.lookAt(at(Math.min(1, t + 0.02), next))
+    })
+    disposeAll(thing)
+  }
+
+  // ---- what is under the pointer ----
+
+  pick(clientX: number, clientY: number, things = false): Hit {
+    const box = this.canvas.getBoundingClientRect()
+    this.#ray.setFromCamera(new Vector2(((clientX - box.left) / box.width) * 2 - 1, -((clientY - box.top) / box.height) * 2 + 1), this.camera.camera)
+    const hit: Hit = { square: null, point: null, actor: null, thing: null }
+    const ground = this.#ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), new Vector3())
+    if (ground && this.#view) {
+      hit.point = { x: ground.x, y: ground.z }
+      if (ground.x >= 0 && ground.z >= 0 && ground.x < this.#view.size[0] && ground.z < this.#view.size[1]) hit.square = { x: Math.floor(ground.x), y: Math.floor(ground.z) }
+    }
+    let nearest = Infinity
+    const bounds = new Box3()
+    const at = new Vector3()
+    for (const actor of this.#actors.values()) {
+      const { x, z } = actor.object.position
+      const r = actor.view.space * 0.36
+      const h = Math.max(0.35, actor.height * (1 - actor.fallen * 0.75))
+      if (!this.#ray.ray.intersectBox(bounds.set(new Vector3(x - r, 0, z - r), new Vector3(x + r, h, z + r)), at)) continue
+      // The dead are only found when nobody else is there.
+      const distance = at.distanceTo(this.#ray.ray.origin) + (actor.view.posture === 'dead' ? 100 : 0)
+      if (distance < nearest) {
+        nearest = distance
+        hit.actor = actor.view.id
+      }
+    }
+    if (things) {
+      const objects = [...this.#walls.map((w) => w.object), ...this.#props.map((p) => p.object)]
+      for (const { object, point } of this.#ray.intersectObjects(objects, true)) {
+        let owner: Object3D | null = object
+        while (owner && !owner.userData['thing']) owner = owner.parent
+        if (!owner || point.y > ((object.userData['cut'] as number | undefined) ?? 99)) continue
+        hit.thing = owner.userData['thing'] as Hit['thing']
+        break
+      }
+    }
+    return hit
+  }
+  /** Where a creature is on the screen, for HTML beside it. */
+  screenOf(actor: string): { x: number; y: number } | null {
+    const found = this.#actors.get(actor)
+    if (!found) return null
+    const at = new Vector3(found.object.position.x, found.height * 0.6, found.object.position.z).project(this.camera.camera)
+    const box = this.canvas.getBoundingClientRect()
+    return { x: box.left + (at.x * 0.5 + 0.5) * box.width, y: box.top + (-at.y * 0.5 + 0.5) * box.height }
+  }
+  /** Waits until a few more frames are on the screen. For screenshots and tests. */
+  async settle(frames = 3): Promise<void> {
+    const until = this.#frames + frames
+    while (this.#frames < until && !this.#disposed) await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  dispose(): void {
+    this.#disposed = true
+    this.skip()
+    void this.#renderer.setAnimationLoop(null)
+    this.#observer.disconnect()
+    for (const actor of this.#actors.values()) actor.dispose()
+    this.#renderer.dispose()
+    this.canvas.remove()
+    this.#labels.element.remove()
+  }
+
+  // ---- inside ----
+
+  #own(object: Object3D, kind: 'wall' | 'prop', index: number): void {
+    object.userData['thing'] = { kind, index }
+    object.traverse((child) => { child.castShadow = child.receiveShadow = true })
+    this.#world.add(object)
+  }
+  #addActor(view: ActorView): Actor {
+    const actor = new Actor(view, this.#catalog)
+    this.#actors.set(view.id, actor)
+    this.#scene.add(actor.object)
+    return actor
+  }
+  #highlight(): void {
+    const { active, marked } = this.#overlays
+    for (const [id, actor] of this.#actors) actor.highlight(id === active, marked?.includes(id) ?? false, id === this.#hovered)
+  }
+  #setSun(mood: (typeof MOODS)[Mood], width: number, height: number): void {
+    const reach = Math.hypot(width, height) / 2 + 2
+    this.#sun.color.set(mood.sun)
+    this.#sun.intensity = mood.sunLevel
+    this.#sun.target.position.set(width / 2, 0, height / 2)
+    this.#sun.position.set(...mood.sunFrom).normalize().multiplyScalar(reach + 25).add(this.#sun.target.position)
+    this.#sun.castShadow = true
+    this.#sun.shadow.mapSize.setScalar(LEVELS[this.#quality].sunShadow)
+    this.#sun.shadow.map?.dispose()
+    this.#sun.shadow.map = null
+    Object.assign(this.#sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: reach * 2 + 50 })
+    this.#sun.shadow.camera.updateProjectionMatrix()
+    this.#sun.shadow.bias = -0.0005
+    this.#sun.shadow.normalBias = 0.04
+    this.#sun.shadow.radius = 3
+  }
+  /** A small room of glowing panels, so that metal has something to reflect. */
+  #setEnvironment(mood: (typeof MOODS)[Mood]): void {
+    const room = new Scene()
+    const panel = (color: string, level: number, x: number, y: number, z: number, size: number) => {
+      const material = new MeshBasicNodeMaterial({ side: 2 })
+      const c = new Color(color)
+      material.colorNode = vec3(c.r, c.g, c.b).mul(level)
+      const mesh = new Mesh(new PlaneGeometry(size, size), material)
+      mesh.position.set(x, y, z)
+      mesh.lookAt(0, 0, 0)
+      room.add(mesh)
+    }
+    room.background = new Color(mood.ground).multiplyScalar(0.5)
+    panel(mood.sky, 2, 0, 9, 0, 14)
+    panel('#ffb066', 5 * mood.lamps, 8, 2, 3, 4)
+    panel(mood.sun, 5, -7, 5, 5, 4)
+    panel(mood.sky, 2, 0, 3, -9, 6)
+    const generator = new PMREMGenerator(this.#renderer)
+    const target = generator.fromScene(room, 0.05)
+    this.#environment?.dispose()
+    this.#environment = target.texture
+    this.#scene.environment = target.texture
+    this.#scene.environmentIntensity = 0.45
+    generator.dispose()
+    room.traverse((child) => { if (child instanceof Mesh) (child.geometry.dispose(), (child.material as Material).dispose()) })
+  }
+  #roughGround(squares: string[]): Group {
+    const group = new Group()
+    const rubble = this.#catalog.get('prop.rubble', 'prop')
+    if (!rubble) return group
+    for (const key of squares) {
+      const [x, y] = key.split(',').map(Number) as [number, number]
+      const heap = rubble.build()
+      heap.position.set(x + 0.5, 0, y + 0.5)
+      heap.rotation.y = (x * 7 + y * 13) % 6
+      heap.traverse((child) => { child.castShadow = child.receiveShadow = true })
+      group.add(heap)
+    }
+    return group
+  }
+  #buildPipeline(): void {
+    this.#pipeline?.dispose()
+    this.#pipeline = null
+    if (!LEVELS[this.#quality].post) return
+    const { camera } = this.camera
+    const before = pass(this.#scene, camera)
+    before.transparent = false
+    before.setMRT(mrt({ output: normalView }))
+    const occlusion = ao(before.getTextureNode('depth') as never, before.getTextureNode() as never, camera)
+    occlusion.resolutionScale = 0.5
+    occlusion.radius.value = 0.6
+    const picture = pass(this.#scene, camera)
+    ;(picture as unknown as { contextNode: unknown }).contextNode = builtinAOContext((occlusion.getTextureNode() as unknown as { sample(uv: unknown): { r: unknown } }).sample(screenUV).r as never)
+    const pipeline = new RenderPipeline(this.#renderer)
+    const glow = LEVELS[this.#quality].bloom ? bloom(picture as never, 0.35, 0.5, 1.1) : null
+    // Darker corners pull the eye to the table.
+    const corner = float(1).sub(screenUV.sub(0.5).length().mul(1.15).pow(3).mul(0.55))
+    pipeline.outputNode = vec4((glow ? picture.add(glow as never) : picture).rgb.mul(corner), 1)
+    this.#pipeline = pipeline
+  }
+  #resize(): void {
+    const width = Math.max(1, this.element.clientWidth)
+    const height = Math.max(1, this.element.clientHeight)
+    this.#size.set(width, height)
+    this.#renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, LEVELS[this.#quality].scale))
+    this.#renderer.setSize(width, height, false)
+    this.camera.camera.aspect = width / height
+  }
+  /** Which walls and trees hide a creature or the place we look at. */
+  #clearView(dt: number): void {
+    const { camera, target } = this.camera
+    const looks = [...this.#actors.values()].map((a) => a.object.position)
+    if (looks.length === 0) looks.push(target)
+    const soft = 1 - Math.exp(-dt * 8)
+    const [eye, a, b] = [new Vector2(camera.position.x, camera.position.z), new Vector2(), new Vector2()]
+    const rise = camera.position.y
+    const hides = (position: Vector3, height: number, test: (from: Vector2, to: Vector2) => boolean): boolean => {
+      a.set(position.x, position.z)
+      const away = eye.distanceTo(a)
+      if (away < 0.01) return false
+      // The line of sight to the chest passes below the top of the wall only this far.
+      const reach = Math.max(0, (away * (height - 0.35)) / rise)
+      b.copy(eye).sub(a).multiplyScalar(Math.min(1, reach / away)).add(a)
+      return test(a, b)
+    }
+    for (const wall of this.#walls) {
+      const low = looks.some((position) => hides(position, wall.height, (from, to) => segmentsClose(from, to, wall.from, wall.to) < wall.half + 0.15))
+      wall.cut += ((low ? 0.45 : wall.height + 0.05) - Math.min(wall.cut, wall.height + 0.05)) * soft
+      if (wall.object.userData['cut'] !== wall.cut) setOnAll(wall.object, 'cut', wall.cut)
+      for (const child of wall.object.children) if (child.userData['cap']) child.position.y = Math.min(wall.cut, wall.height) - 0.002
+    }
+    for (const prop of this.#props) {
+      if (prop.height < 1.6) continue
+      const hidden = looks.some((position) => hides(position, prop.height, (from, to) => segmentsClose(from, to, prop.at, prop.at) < prop.radius))
+      prop.solid += ((hidden ? 0.3 : 1) - prop.solid) * soft
+      if (Math.abs((prop.object.userData['solid'] ?? 1) - prop.solid) > 0.001) setOnAll(prop.object, 'solid', prop.solid)
+    }
+  }
+  /** Automatic quality: two slow stretches in a row, and it steps down. Long gaps come from hidden tabs and don't count. */
+  #watchPace(raw: number): void {
+    if (this.#choice !== 'auto' || raw > 1 || this.#quality === 'low') return
+    const pace = this.#pace
+    pace.time += raw
+    pace.frames++
+    if (pace.time < 1.5) return
+    pace.slow = pace.time / pace.frames > SLOW ? pace.slow + 1 : 0
+    pace.time = pace.frames = 0
+    if (pace.slow < 2) return
+    pace.slow = 0
+    this.#useQuality(this.#quality === 'high' ? 'medium' : 'low')
+  }
+  #frame(): void {
+    this.#clock.update()
+    const raw = this.#clock.getDelta()
+    this.#watchPace(raw)
+    const dt = Math.min(0.1, raw)
+    const now = this.#clock.getElapsed()
+    for (const tween of [...this.#tweens]) {
+      tween.t += (dt * (Number.isFinite(this.speed) ? this.speed : 1000)) / Math.max(0.001, tween.length)
+      if (tween.t >= 1) this.#finish(tween)
+      else tween.step(tween.t)
+    }
+    for (const actor of this.#actors.values()) actor.update(dt, now)
+    const level = this.#view ? MOODS[this.#view.mood].lamps : 1
+    for (const { light, info, phase } of this.#lamps) {
+      const flicker = Math.sin(now * 9 + phase) * 0.5 + Math.sin(now * 17.3 + phase * 2) * 0.3 + Math.sin(now * 4.1 + phase) * 0.4
+      light.intensity = info.intensity * level * (1 + flicker * info.flicker)
+    }
+    this.camera.update(dt)
+    this.#clearView(dt)
+    if (this.#pipeline) this.#pipeline.render()
+    else this.#renderer.render(this.#scene, this.camera.camera)
+    const { active, marked } = this.#overlays
+    this.#labels.update(dt, this.#actors.values(), this.camera.camera, this.#size.x, this.#size.y, new Set([this.#hovered, active, ...(marked ?? [])].filter((id) => id != null)))
+    this.#frames++
+  }
+}
+
+/** Smallest distance between two segments on the ground. */
+export function segmentsClose(a: Vector2, b: Vector2, c: Vector2, d: Vector2): number {
+  const cross = (o: Vector2, p: Vector2, q: Vector2) => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x)
+  if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) return 0
+  const toSegment = (p: Vector2, s: Vector2, e: Vector2) => {
+    const length = s.distanceToSquared(e)
+    const t = length === 0 ? 0 : MathUtils.clamp(((p.x - s.x) * (e.x - s.x) + (p.y - s.y) * (e.y - s.y)) / length, 0, 1)
+    return Math.hypot(p.x - s.x - t * (e.x - s.x), p.y - s.y - t * (e.y - s.y))
+  }
+  return Math.min(toSegment(a, c, d), toSegment(b, c, d), toSegment(c, a, b), toSegment(d, a, b))
+}

@@ -1,0 +1,172 @@
+// Furniture, lamps and trees.
+import { BoxGeometry, ConeGeometry, CylinderGeometry, DodecahedronGeometry, Group, IcosahedronGeometry, Mesh, MeshStandardNodeMaterial, SphereGeometry, TorusGeometry, type BufferGeometry, type Material, type Object3D } from 'three/webgpu'
+import { dissolving, type PropAsset } from '@fukuro/render'
+import { mergeByMaterial } from './merge.ts'
+import { paint, wood } from './materials.ts'
+
+/** A version of a shared material that dissolves when it is in the way. */
+const softened = new Map<Material, MeshStandardNodeMaterial>()
+const soft = (material: MeshStandardNodeMaterial): MeshStandardNodeMaterial => {
+  const old = softened.get(material)
+  if (old) return old
+  const copy = material.clone()
+  copy.userData = { ...material.userData }
+  dissolving(copy)
+  softened.set(material, copy)
+  return copy
+}
+const mesh = (geometry: BufferGeometry, material: Material, x = 0, y = 0, z = 0) => {
+  const result = new Mesh(geometry, material)
+  result.position.set(x, y, z)
+  return result
+}
+const box = (w: number, h: number, d: number, material: Material, x: number, y: number, z: number) => mesh(new BoxGeometry(w, h, d), material, x, y, z)
+const rod = (r: number, h: number, material: Material, x: number, y: number, z: number, top = r) => mesh(new CylinderGeometry(top, r, h, 10), material, x, y, z)
+const group = (...parts: Object3D[]) => { const g = new Group(); if (parts.length > 0) g.add(...parts); return g }
+/** The same every time: a small random sequence. */
+const sequence = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+
+const oak = () => wood('#6f4a2a')
+const dark = () => wood('#4c311c')
+const iron = () => paint('#30343a', { metal: 0.7, rough: 0.45 })
+const flame = (size: number, y: number) => {
+  const core = mesh(new ConeGeometry(0.05 * size, 0.2 * size, 8), paint('#ffd27a', { glow: 6, noise: 0 }), 0, y + 0.08 * size)
+  const outer = mesh(new SphereGeometry(0.07 * size, 10, 8), paint('#ff9436', { glow: 4, noise: 0 }), 0, y + 0.02 * size)
+  return [core, outer]
+}
+const free = { blocks: 'none', x: 0.3, y: 0.3 } as const
+
+function chair(kind: 'simple' | 'carved' | 'stool'): Object3D {
+  const material = kind === 'carved' ? dark() : oak()
+  const result = group()
+  if (kind === 'stool') {
+    result.add(rod(0.2, 0.05, material, 0, 0.42, 0))
+    for (let i = 0; i < 3; i++) result.add(rod(0.025, 0.42, material, Math.cos(i * 2.1) * 0.13, 0.21, Math.sin(i * 2.1) * 0.13))
+    return result
+  }
+  const w = kind === 'carved' ? 0.5 : 0.4
+  result.add(box(w, 0.05, w, material, 0, 0.44, 0))
+  for (const x of [-1, 1]) for (const z of [-1, 1]) result.add(box(0.05, z < 0 ? (kind === 'carved' ? 1.35 : 0.95) : 0.44, 0.05, material, x * (w / 2 - 0.03), z < 0 ? (kind === 'carved' ? 0.675 : 0.475) : 0.22, z * (w / 2 - 0.03)))
+  if (kind === 'carved') {
+    result.add(box(w - 0.06, 0.7, 0.03, material, 0, 0.95, -w / 2 + 0.03), box(w - 0.12, 0.6, 0.02, paint('#7a1f2b', { rough: 0.95 }), 0, 0.94, -w / 2 + 0.055), box(w - 0.08, 0.05, w - 0.08, paint('#7a1f2b', { rough: 0.95 }), 0, 0.48, 0.01))
+    for (const x of [-1, 1]) result.add(mesh(new SphereGeometry(0.045, 10, 8), paint('#c79a3a', { metal: 0.8, rough: 0.3 }), x * (w / 2 - 0.03), 1.38, -w / 2 + 0.03), box(0.05, 0.04, w, material, x * (w / 2 - 0.03), 0.68, 0))
+  } else for (const y of [0.65, 0.85]) result.add(box(w - 0.06, 0.08, 0.025, material, 0, y, -w / 2 + 0.03))
+  return result
+}
+function barrel(): Object3D {
+  const result = group(mesh(new SphereGeometry(0.36, 18, 10).scale(1, 1.3, 1), oak(), 0, 0.42, 0))
+  // The belly is cut flat by two lids.
+  result.children[0]!.scale.y = 0.9
+  for (const y of [0.2, 0.42, 0.64]) result.add(mesh(new TorusGeometry(y === 0.42 ? 0.362 : 0.325, 0.014, 6, 28).rotateX(Math.PI / 2), iron(), 0, y, 0))
+  result.add(rod(0.23, 0.04, dark(), 0, 0.82, 0))
+  return result
+}
+function tree(kind: 'oak' | 'pine' | 'dead'): Object3D {
+  const next = sequence(kind.length * 991)
+  const bark = soft(wood(kind === 'dead' ? '#5b5148' : '#4d3a28'))
+  const result = group(rod(0.2, 2.2, bark, 0, 1.1, 0, 0.11))
+  for (let i = 0; i < 5; i++) {
+    const root = rod(0.09, 0.45, bark, Math.cos(i * 1.26) * 0.17, 0.08, Math.sin(i * 1.26) * 0.17, 0.03)
+    root.rotation.set(Math.sin(i * 1.26) * 1.1, 0, -Math.cos(i * 1.26) * 1.1)
+    result.add(root)
+  }
+  if (kind === 'pine') {
+    for (let i = 0; i < 5; i++) result.add(mesh(new ConeGeometry(1.05 - i * 0.19, 1, 9).rotateY(i), soft(paint(i % 2 ? '#2c4a30' : '#35573a', { rough: 1, noise: 0.35, scale: 7 })), 0, 1.35 + i * 0.52, 0))
+    return result
+  }
+  for (let i = 0; i < 7; i++) {
+    const angle = i * 0.9 + next()
+    const branch = new Group()
+    branch.position.y = 1.3 + next() * 0.8
+    branch.rotation.set(0.9 + next() * 0.3, angle, 0, 'YXZ')
+    branch.add(rod(0.05, 0.9, bark, 0, 0.45, 0, 0.02))
+    result.add(branch)
+  }
+  if (kind === 'oak') {
+    for (let i = 0; i < 9; i++) {
+      const angle = i * 2.4
+      const r = i === 0 ? 0 : 0.55 + next() * 0.25
+      const leaf = mesh(new IcosahedronGeometry(0.62 + next() * 0.2, 1), soft(paint(['#4a6b2c', '#587a35', '#3f5f2a'][i % 3]!, { rough: 1, noise: 0.4, scale: 6 })), Math.cos(angle) * r, 2.35 + next() * 0.75 + (i === 0 ? 0.35 : 0), Math.sin(angle) * r)
+      leaf.rotation.set(next() * 3, next() * 3, 0)
+      result.add(leaf)
+    }
+  }
+  return result
+}
+function rubble(): Object3D {
+  const next = sequence(77)
+  const material = paint('#6b665f', { rough: 1, noise: 0.3, scale: 8 })
+  const result = group()
+  for (let i = 0; i < 9; i++) {
+    const size = 0.05 + next() * 0.09
+    const stone = mesh(new DodecahedronGeometry(size, 0), material, (next() - 0.5) * 0.8, size * 0.6, (next() - 0.5) * 0.8)
+    stone.rotation.set(next() * 3, next() * 3, 0)
+    result.add(stone)
+  }
+  return result
+}
+
+const RAW: PropAsset[] = [
+  { id: 'prop.table', name: 'Long Table', group: 'prop', height: 0.8, footprint: { blocks: 'movement', x: 0.95, y: 0.45 }, build() {
+    const m = oak()
+    return group(box(1.9, 0.07, 0.9, wood('#7a532f', 'x'), 0, 0.74, 0), ...[-1, 1].flatMap((x) => [box(0.09, 0.7, 0.7, m, x * 0.75, 0.36, 0)]), box(1.5, 0.08, 0.06, m, 0, 0.3, 0))
+  } },
+  { id: 'prop.round-table', name: 'Round Table', group: 'prop', height: 0.8, footprint: { blocks: 'movement', x: 0.6, y: 0.6, round: true }, build: () => group(mesh(new CylinderGeometry(0.62, 0.6, 0.07, 28), oak(), 0, 0.74, 0), rod(0.09, 0.7, dark(), 0, 0.36, 0), rod(0.32, 0.06, dark(), 0, 0.03, 0)) },
+  { id: 'prop.chair', name: 'Chair', group: 'prop', height: 0.95, footprint: free, build: () => chair('simple') },
+  { id: 'prop.throne', name: 'Carved Chair', group: 'prop', height: 1.4, footprint: free, build: () => chair('carved') },
+  { id: 'prop.stool', name: 'Stool', group: 'prop', height: 0.45, footprint: free, build: () => chair('stool') },
+  { id: 'prop.barrel', name: 'Barrel', group: 'prop', height: 0.85, footprint: { blocks: 'movement', x: 0.45, y: 0.45, round: true }, build: barrel },
+  { id: 'prop.crate', name: 'Crate', group: 'prop', height: 0.75, footprint: { blocks: 'movement', x: 0.42, y: 0.42 }, build() {
+    const [plank, frame] = [wood('#7d5a36', 'x'), dark()]
+    const result = group(box(0.72, 0.68, 0.72, plank, 0, 0.36, 0))
+    for (const a of [-1, 1]) for (const b of [-1, 1]) result.add(box(0.08, 0.74, 0.08, frame, a * 0.35, 0.37, b * 0.35), box(0.78, 0.08, 0.08, frame, 0, 0.37 + a * 0.33, b * 0.35), box(0.08, 0.08, 0.78, frame, a * 0.35, 0.37 + b * 0.33, 0))
+    return result
+  } },
+  { id: 'prop.chest', name: 'Chest', group: 'prop', height: 0.55, footprint: { blocks: 'movement', x: 0.42, y: 0.3 }, build() {
+    const gold = paint('#c08f35', { metal: 0.8, rough: 0.35 })
+    const lid = mesh(new CylinderGeometry(0.24, 0.24, 0.78, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), wood('#5d3a1d', 'x'), 0, 0.32, 0)
+    return group(box(0.78, 0.32, 0.48, wood('#6b4423', 'x'), 0, 0.16, 0), lid, ...[-0.28, 0.28].map((x) => box(0.06, 0.34, 0.5, gold, x, 0.17, 0)), box(0.12, 0.14, 0.03, gold, 0, 0.3, 0.25))
+  } },
+  { id: 'prop.pillar', name: 'Pillar', group: 'prop', height: 2.4, footprint: { blocks: 'sight', x: 0.55, y: 0.55, round: true }, build() {
+    const stone = () => soft(paint('#8a8378', { rough: 0.9, noise: 0.25, scale: 6 }))
+    return group(mesh(new CylinderGeometry(0.34, 0.37, 2.1, 16), stone(), 0, 1.15, 0), box(0.95, 0.16, 0.95, stone(), 0, 0.08, 0), box(0.9, 0.18, 0.9, stone(), 0, 2.29, 0))
+  } },
+  { id: 'prop.rock', name: 'Rock', group: 'prop', height: 0.8, footprint: { blocks: 'movement', x: 0.55, y: 0.55, round: true }, build: () => group(mesh(new DodecahedronGeometry(0.58, 1).scale(1, 0.75, 0.9), paint('#77726a', { rough: 1, noise: 0.35, scale: 4 }), 0, 0.3, 0), mesh(new DodecahedronGeometry(0.28, 0), paint('#6a665f', { rough: 1 }), 0.45, 0.14, 0.25)) },
+  { id: 'prop.rubble', name: 'Rubble', group: 'prop', height: 0.2, footprint: { blocks: 'none', x: 0.45, y: 0.45 }, build: rubble },
+  { id: 'light.standing', name: 'Standing Lamp', group: 'light', height: 1.7, footprint: { blocks: 'none', x: 0.2, y: 0.2 }, lamp: { color: '#ffb163', intensity: 26, distance: 11, height: 1.85, flicker: 0.07 }, build() {
+    const m = iron()
+    const result = group(rod(0.03, 1.5, m, 0, 0.75, 0), rod(0.2, 0.05, m, 0, 0.03, 0), mesh(new CylinderGeometry(0.16, 0.07, 0.12, 12), m, 0, 1.52, 0))
+    return result.add(...flame(1.4, 1.62))
+  } },
+  { id: 'light.brazier', name: 'Brazier', group: 'light', height: 0.9, footprint: { blocks: 'movement', x: 0.42, y: 0.42, round: true }, lamp: { color: '#ff9a4a', intensity: 34, distance: 13, height: 1.25, flicker: 0.12 }, build() {
+    const m = iron()
+    const result = group(mesh(new CylinderGeometry(0.36, 0.2, 0.26, 14), m, 0, 0.62, 0), mesh(new CylinderGeometry(0.32, 0.32, 0.04, 14), paint('#ff7a2a', { glow: 3, noise: 0.6, scale: 20 }), 0, 0.74, 0))
+    for (let i = 0; i < 3; i++) result.add(rod(0.03, 0.55, m, Math.cos(i * 2.1) * 0.2, 0.27, Math.sin(i * 2.1) * 0.2))
+    return result.add(...flame(2.4, 0.86))
+  } },
+  { id: 'light.candles', name: 'Candles', group: 'light', height: 0.35, footprint: { blocks: 'none', x: 0.2, y: 0.2 }, lamp: { color: '#ffc47d', intensity: 9, distance: 6, height: 0.7, flicker: 0.05 }, build() {
+    const wax = paint('#e9dcc0', { rough: 0.5 })
+    const result = group(rod(0.17, 0.02, iron(), 0, 0.01, 0))
+    for (const [x, z, h] of [[0, 0, 0.26], [0.09, 0.05, 0.17], [-0.07, 0.08, 0.12]] as const) {
+      const fire = group(...flame(0.45, h + 0.03))
+      fire.position.set(x, 0, z)
+      result.add(rod(0.033, h, wax, x, h / 2, z), fire)
+    }
+    return result
+  } },
+  { id: 'light.moonstone', name: 'Glowing Crystal', group: 'light', height: 0.9, footprint: { blocks: 'movement', x: 0.4, y: 0.4, round: true }, lamp: { color: '#6fd0ff', intensity: 18, distance: 9, height: 0.95, flicker: 0.02 }, build() {
+    const crystal = paint('#7fd8ff', { glow: 1.3, rough: 0.15, noise: 0.3, scale: 5 })
+    const result = group(mesh(new DodecahedronGeometry(0.34, 0).scale(1, 0.4, 1), paint('#4a4d55', { rough: 1 }), 0, 0.08, 0))
+    for (const [x, z, h, tilt] of [[0, 0, 0.8, 0.05], [0.16, 0.06, 0.5, 0.35], [-0.13, 0.1, 0.42, -0.4], [0.02, -0.16, 0.36, 0.1]] as const) {
+      const spike = mesh(new ConeGeometry(0.09, h, 6), crystal, x, h / 2 + 0.05, z)
+      spike.rotation.z = -tilt
+      result.add(spike)
+    }
+    return result
+  } },
+  { id: 'tree.oak', name: 'Oak', group: 'tree', height: 3.4, footprint: { blocks: 'movement', x: 0.45, y: 0.45, round: true }, build: () => tree('oak') },
+  { id: 'tree.pine', name: 'Pine', group: 'tree', height: 4, footprint: { blocks: 'movement', x: 0.45, y: 0.45, round: true }, build: () => tree('pine') },
+  { id: 'tree.dead', name: 'Dead Tree', group: 'tree', height: 2.6, footprint: { blocks: 'movement', x: 0.45, y: 0.45, round: true }, build: () => tree('dead') },
+]
+/** Each prop becomes one mesh per material. */
+export const PROPS: PropAsset[] = RAW.map((asset) => ({ ...asset, build: () => mergeByMaterial(asset.build()) }))
