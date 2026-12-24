@@ -1,0 +1,10 @@
+id: feature.slowed
+name: Slowed
+text: One action per turn, half speed, -1 on attacks, AC and Reflex saves.
+kind: spell-effect
+modifiers:
+  - { stat: attack, value: -1 }
+  - { stat: ac, value: -1 }
+  - { stat: save.ref, value: -1 }
+  - { stat: speed, value: "-(speed.base / 2)" }
+rules: [{ rule: single-action, set: true }]

@@ -1,0 +1,5 @@
+id: feature.frost
+name: Frost
+text: Rimed with ice. +1d6 cold damage.
+kind: item-property
+on: { damage.building: { as: source, handler: extra-damage, params: { dice: 1d6, type: cold }, when: { using: this-item } } }

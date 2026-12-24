@@ -1,0 +1,6 @@
+id: action.strength-surge
+name: Strength Surge
+text: A touched ally gains 1 per two levels on melee attacks and combat maneuvers for a round.
+target: { kind: creature, who: allies, range: touch }
+uses: strength-surge
+apply: [{ feature: feature.strength-surge, duration: { rounds: 1 }, state: { bonus: "max(1, floor(class.cleric / 2))" } }]

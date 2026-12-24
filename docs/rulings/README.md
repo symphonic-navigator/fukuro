@@ -17,4 +17,15 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Opposition schools, arcane bond | Later. | |
 | One-handed weapons in both hands | Always count as one-handed. Later. | |
 | Rusty equipment of skeletons | The broken weapon and armor are items of their own. | |
+| Mirror Image | Only hits can destroy a double; near misses don't. | `packages/rules-data/test/content.test.ts` |
+| Command | Drop, fall or halt. Whatever the word, the next turn is gone. Approach and flee: later, with fear. | `packages/rules-data/test/content.test.ts` |
+| Spiritual Weapon | Strikes at the start of the caster's turn and looks for the nearest enemy when its target is down. Redirecting it by hand: later. | `packages/rules-data/test/content.test.ts` |
+| Cures against the undead | Need reach and allow a Will save for half, but no touch attack roll. | `packages/rules-data/test/content.test.ts` |
+| Domains | One more slot per spell level that takes any spell, instead of a domain spell only. Domain spells we don't have yet are missing. | `packages/rules-data/test/content.test.ts` |
+| Clerics who channel negative energy | Later. | |
+| Selective Channeling | Leaves out all enemies, however many there are. | `packages/rules-data/test/content.test.ts` |
+| Summoned beasts | Plain animals, without the celestial or fiendish template. Later. | |
+| Shadows | Strength 0 kills, but the dead don't rise as shadows. Later. | |
+| Two-Handed Fighter | Shattering Strike does nothing yet, because nothing can be broken. | |
+| Collapsed creatures | Someone whose Strength or another score is 0 no longer counts as standing: a side with only such members has lost. | |
 | Average hit points | Monsters and heroes use average hit dice, heroes the maximum at level 1. | `packages/rules-data/test/slice.test.ts` |

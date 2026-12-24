@@ -1,0 +1,6 @@
+id: item.belt-of-constitution
+name: Belt of Constitution
+text: +2 Constitution.
+slot: belt
+features: [feature.belt-of-constitution]
+price: 4000

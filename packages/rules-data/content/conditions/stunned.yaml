@@ -1,0 +1,7 @@
+id: feature.stunned
+name: Stunned
+text: Can do nothing, -2 to AC, no Dexterity bonus.
+kind: condition
+tags: [stun]
+modifiers: [{ stat: ac, value: -2 }]
+rules: [{ rule: can-act, set: false }, { rule: loses-dex, set: true }, { rule: threatens, set: false }]

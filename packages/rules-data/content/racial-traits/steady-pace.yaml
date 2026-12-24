@@ -1,0 +1,5 @@
+id: feature.steady-pace
+name: Steady Pace
+text: Armor never slows this one down.
+kind: racial-trait
+rules: [{ rule: armor-slows, set: false }]

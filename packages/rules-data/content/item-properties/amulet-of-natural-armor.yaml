@@ -1,0 +1,4 @@
+id: feature.amulet-of-natural-armor
+name: Amulet of Natural Armor
+kind: item-property
+modifiers: [{ stat: ac, value: 1, type: natural-armor-enhancement }]

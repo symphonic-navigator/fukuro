@@ -1,0 +1,6 @@
+id: item.ring-of-protection
+name: Ring of Protection
+text: +1 deflection bonus to AC.
+slot: ring
+features: [feature.ring-of-protection]
+price: 2000

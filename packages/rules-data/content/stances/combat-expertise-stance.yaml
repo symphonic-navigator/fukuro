@@ -1,0 +1,8 @@
+id: feature.combat-expertise-stance
+name: Combat Expertise
+kind: stance
+tags: [combat-expertise]
+modifiers:
+  - { stat: attack, value: "-(1 + floor(bab / 4))", when: { tag: melee } }
+  - { stat: cmb, value: "-(1 + floor(bab / 4))" }
+  - { stat: ac, value: "1 + floor(bab / 4)", type: dodge }

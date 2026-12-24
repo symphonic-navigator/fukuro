@@ -1,0 +1,10 @@
+id: feature.incorporeal
+name: Incorporeal
+text: Without a body. Ordinary weapons pass through, magic does half damage, and Charisma turns blows aside.
+kind: monster-ability
+modifiers: [{ stat: ac, value: "max(1, mod.cha)", type: deflection }]
+rules:
+  - { rule: incorporeal, set: true }
+  - { rule: precision-immune, set: true }
+  - { rule: crit-immune, set: true }
+  - { rule: finesse, set: true }

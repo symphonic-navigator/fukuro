@@ -1,0 +1,4 @@
+id: feature.headband-of-wisdom
+name: Headband of Wisdom
+kind: item-property
+modifiers: [{ stat: score.wis, value: 2, type: enhancement }]

@@ -1,0 +1,9 @@
+id: feature.bleeding
+name: Bleeding
+text: Loses hit points at the start of each turn until healed.
+kind: condition
+tags: [bleed]
+state: { amount: 1 }
+on:
+  turn.started: { handler: hurt-bearer, params: { amount: state.amount } }
+  healing.applying: { handler: end-feature, params: { reason: healed } }

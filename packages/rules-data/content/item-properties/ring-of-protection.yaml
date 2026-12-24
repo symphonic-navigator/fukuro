@@ -1,0 +1,4 @@
+id: feature.ring-of-protection
+name: Ring of Protection
+kind: item-property
+modifiers: [{ stat: ac, value: 1, type: deflection }]

@@ -1,0 +1,8 @@
+id: action.cure-light-wounds
+name: Cure Light Wounds
+text: Heals 1d8 and 1 per level, up to 5. Hurts the undead instead.
+tags: [positive]
+target: { kind: creature, range: touch }
+save: { type: will, effect: half, harmless: true }
+heal: { dice: 1d8, bonus: "min(5, caster.level)" }
+spell: { lists: { cleric: 1 }, school: conjuration, descriptors: [healing], resistance: true }

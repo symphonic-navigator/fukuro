@@ -1,0 +1,8 @@
+id: feature.rapid-shot
+name: Rapid Shot
+text: One more ranged attack in a full attack, but all of them at -2.
+kind: feat
+tags: [combat-feat, full-attack-style]
+prerequisites: [{ value: score.dex, min: 13 }, { feature: feature.point-blank-shot }]
+on:
+  attacks.assembling: { handler: extra-attack, params: { penalty: -2, style: true, ranged: true } }

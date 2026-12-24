@@ -1,0 +1,6 @@
+id: feature.spontaneous-healing
+name: Spontaneous Healing
+text: Any prepared spell can be turned into a cure spell of the same level.
+kind: class-feature
+on:
+  spellbooks.assembling: { handler: book-conversions, params: { book: class.cleric, spells: { action.cure-light-wounds: 1, action.cure-moderate-wounds: 2, action.cure-serious-wounds: 3 } } }

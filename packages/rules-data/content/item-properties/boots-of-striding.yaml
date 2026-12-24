@@ -1,0 +1,4 @@
+id: feature.boots-of-striding
+name: Boots of Striding
+kind: item-property
+modifiers: [{ stat: speed, value: 10, type: enhancement }]

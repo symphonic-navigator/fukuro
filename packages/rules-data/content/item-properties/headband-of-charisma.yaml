@@ -1,0 +1,4 @@
+id: feature.headband-of-charisma
+name: Headband of Charisma
+kind: item-property
+modifiers: [{ stat: score.cha, value: 2, type: enhancement }]

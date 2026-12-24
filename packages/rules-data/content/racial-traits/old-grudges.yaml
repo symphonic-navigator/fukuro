@@ -1,0 +1,5 @@
+id: feature.old-grudges
+name: Old Grudges
+text: +1 on attack rolls against orcs and goblinoids.
+kind: racial-trait
+modifiers: [{ stat: attack, value: 1, type: racial, when: { target-is: [orc, goblinoid] } }]

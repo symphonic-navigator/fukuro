@@ -1,0 +1,5 @@
+id: feature.elven-magic
+name: Elven Magic
+text: +2 on caster level checks against spell resistance.
+kind: racial-trait
+modifiers: [{ stat: spell-penetration, value: 2, type: racial }]

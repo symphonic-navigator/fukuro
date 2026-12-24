@@ -1,0 +1,6 @@
+id: feature.troll-rend
+name: Rend
+text: If both claws hit, they tear for another 1d6+7.
+kind: monster-ability
+on:
+  attacks.finished: { handler: rend, params: { label: claw, hits: 2, dice: 1d6, bonus: "floor(1.5 * mod.str)" } }

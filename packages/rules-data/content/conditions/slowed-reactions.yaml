@@ -1,0 +1,5 @@
+id: feature.slowed-reactions
+name: Slowed Reactions
+text: No attacks of opportunity.
+kind: condition
+rules: [{ rule: opportunity-attacks, set: 0 }]

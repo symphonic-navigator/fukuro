@@ -1,0 +1,8 @@
+id: item.potion-of-cure-serious-wounds
+name: Potion of Cure Serious Wounds
+text: Heals 3d8+5.
+slot: none
+tags: [potion]
+use: action.cure-serious-wounds
+useLevel: 5
+price: 750

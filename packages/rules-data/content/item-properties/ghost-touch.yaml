@@ -1,0 +1,5 @@
+id: feature.ghost-touch
+name: Ghost Touch
+text: Strikes the bodiless as if they had a body.
+kind: item-property
+rules: [{ rule: ghost-touch, set: true, when: { using: this-item } }]

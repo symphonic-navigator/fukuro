@@ -1,0 +1,7 @@
+id: feature.healing-domain
+name: Healing Domain
+text: Rebuke Death heals those who are about to die.
+kind: choice
+tags: [domain]
+resources: { rebuke-death: { max: "3 + mod.wis", per: rest } }
+actions: [action.rebuke-death]

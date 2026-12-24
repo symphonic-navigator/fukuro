@@ -1,0 +1,7 @@
+id: feature.shattering-strike
+name: Shattering Strike
+text: +1 to break weapons and armor, and against having them broken. Nothing can be broken yet.
+kind: class-feature
+modifiers:
+  - { stat: cmb, value: "floor((class.fighter + 2) / 4)", when: { tag: sunder } }
+  - { stat: cmd, value: "floor((class.fighter + 2) / 4)", when: { tag: sunder } }

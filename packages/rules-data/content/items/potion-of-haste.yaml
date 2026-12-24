@@ -1,0 +1,8 @@
+id: item.potion-of-haste
+name: Potion of Haste
+text: Twice as quick for five rounds.
+slot: none
+tags: [potion]
+use: action.haste
+useLevel: 5
+price: 750

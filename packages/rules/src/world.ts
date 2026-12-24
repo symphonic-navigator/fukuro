@@ -555,7 +555,8 @@ export class World {
     const con = creature.scores.con === null ? 0 : this.stat(who, 'score.con').total
     if (this.rule(who, 'dies-at-zero') || (hp <= -Math.max(1, con) && this.rule(who, 'death-threshold'))) {
       this.kill(who, by, weapon)
-      return
+      // If something has kept it alive, it may still go down.
+      if (creature.dead || this.hp(who) > 0) return
     }
     if (hp === 0) {
       this.applyFeature(who, 'feature.disabled', { source: who })

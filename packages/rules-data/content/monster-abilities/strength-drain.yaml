@@ -1,0 +1,6 @@
+id: feature.strength-drain
+name: Strength Drain
+text: 1d6 Strength damage. At 0 the victim dies.
+kind: monster-ability
+on:
+  attack.hit: { handler: weaken, params: { ability: str, dice: 1d6, kills: true }, when: { using: this-item } }

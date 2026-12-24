@@ -1,0 +1,8 @@
+id: item.potion-of-mage-armor
+name: Potion of Mage Armor
+text: +4 armor bonus for an hour.
+slot: none
+tags: [potion]
+use: action.mage-armor
+useLevel: 1
+price: 50

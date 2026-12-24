@@ -1,0 +1,6 @@
+id: feature.paralyzed
+name: Paralyzed
+text: Cannot move or act, helpless.
+kind: condition
+tags: [paralysis]
+rules: [{ rule: can-act, set: false }, { rule: helpless, set: true }, { rule: threatens, set: false }]

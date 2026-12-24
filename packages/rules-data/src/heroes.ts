@@ -5,6 +5,8 @@ type Build = (level: number) => Omit<HeroSpec, 'name'>
 const upTo = <T>(level: number, entries: [number, T][]): T[] => entries.filter(([at]) => at <= level).map(([, entry]) => entry)
 /** Fills slots per spell level, in order, repeating the list if there are more slots than wishes. */
 const prepare = (wishes: string[][], slots: number[]) => slots.flatMap((count, level) => Array.from({ length: count }, (_, i) => ({ spell: `action.${wishes[level]![i % wishes[level]!.length]}`, level })))
+/** Slots of a cleric or wizard, with one bonus slot each for a high ability and for domain or school. */
+const fullCaster = (level: number): number[] => ({ 1: [3, 1], 2: [4, 2], 3: [4, 2, 1], 4: [4, 3, 2], 5: [4, 3, 2, 1] } as Record<number, number[]>)[Math.min(5, level)]!.map((n, i) => (i === 0 ? n : n + 2))
 const better = (level: number, item: string, more: Partial<ItemSpec> = {}): ItemSpec => ({ item, ...(level >= 3 ? { enhancement: 1 } : level >= 2 ? { masterwork: true } : {}), ...more })
 
 export const HEROES: Record<string, { name: string; about: string; build: Build }> = {
@@ -21,21 +23,53 @@ export const HEROES: Record<string, { name: string; about: string; build: Build 
       equipment: [better(level, 'item.greatsword'), { item: level >= 4 ? 'item.full-plate' : level >= 2 ? 'item.breastplate' : 'item.chainmail' }, { item: 'item.shortbow' }],
     }),
   },
+  'two-handed-fighter': {
+    name: 'Haldor', about: 'Human fighter with the Two-Handed Fighter archetype and a greataxe. One blow, everything in it.',
+    build: (level) => ({
+      ancestry: 'ancestry.human', alignment: 'CG', freeScore: 'str', scores: { str: 17, dex: 12, con: 14, int: 8, wis: 12, cha: 10 },
+      classes: [{ id: 'class.fighter', level, archetypes: ['archetype.two-handed-fighter'], choices: {
+        'bonus-feat': upTo(level, [[1, 'feature.cleave'], [2, 'feature.improved-initiative'], [4, 'feature.weapon-specialization:item.greataxe']]),
+        'weapon-training': upTo(level, [[5, 'feature.two-handed-training']]),
+      } }],
+      feats: upTo(level, [[1, 'feature.power-attack'], [1, 'feature.weapon-focus:item.greataxe'], [3, 'feature.iron-will'], [5, 'feature.toughness']]),
+      skills: { climb: level, survival: level },
+      equipment: [better(level, 'item.greataxe'), { item: level >= 2 ? 'item.breastplate' : 'item.chainmail' }, { item: 'item.javelin' }, { item: 'item.potion-of-cure-light-wounds' }],
+    }),
+  },
+  rogue: {
+    name: 'Pell', about: 'Halfling rogue with a blade in each hand from level 3. Deadly beside a friend, in trouble alone.',
+    build: (level) => ({
+      ancestry: 'ancestry.halfling', alignment: 'CN', scores: { str: 12, dex: 17, con: 14, int: 12, wis: 10, cha: 10 },
+      classes: [{ id: 'class.rogue', level, choices: { talent: upTo(level, [[2, 'feature.bleeding-attack'], [4, 'feature.slow-reactions']]) } }],
+      feats: upTo(level, [[1, 'feature.weapon-finesse'], [3, 'feature.two-weapon-fighting'], [5, 'feature.improved-initiative']]),
+      skills: { acrobatics: level, stealth: level, perception: level, 'escape-artist': level, bluff: level },
+      equipment: [
+        better(level, 'item.short-sword'), ...(level >= 3 ? [{ item: 'item.short-sword', slot: 'off-hand' as const, masterwork: true }] : []),
+        { item: level >= 2 ? 'item.chain-shirt' : 'item.studded-leather' }, { item: 'item.shortbow' }, { item: 'item.potion-of-cure-light-wounds' },
+      ],
+    }),
+  },
+  cleric: {
+    name: 'Dagna', about: 'Dwarf cleric with hammer and shield. Heals, blesses, and burns the undead.',
+    build: (level) => ({
+      ancestry: 'ancestry.dwarf', alignment: 'LG', scores: { str: 14, dex: 10, con: 13, int: 8, wis: 15, cha: 15 },
+      classes: [{ id: 'class.cleric', level, choices: { domain: ['feature.healing-domain', 'feature.war-domain'] } }],
+      feats: upTo(level, [[1, 'feature.selective-channeling'], [3, 'feature.combat-casting'], [5, 'feature.toughness']]),
+      skills: { heal: level, spellcraft: level },
+      spells: { 'class.cleric': { prepared: prepare([['stabilize'], ['bless', 'shield-of-faith', 'divine-favor', 'command'], ['spiritual-weapon', 'hold-person', 'bulls-strength'], ['searing-light', 'prayer']], fullCaster(level)) } },
+      equipment: [better(level, 'item.warhammer'), { item: 'item.heavy-shield' }, { item: level >= 3 ? 'item.breastplate' : 'item.scale-mail' }, { item: 'item.light-crossbow' }],
+    }),
+  },
   wizard: {
     name: 'Iselin', about: 'Human evoker. Fragile, but few things get up after a fireball.',
-    build: (level) => {
-      const base = { 1: [3, 1], 2: [4, 2], 3: [4, 2, 1], 4: [4, 3, 2], 5: [4, 3, 2, 1] }[Math.min(5, level)]!
-      // One bonus slot each for high Intelligence and for the school.
-      const slots = base.map((n, i) => (i === 0 ? n : n + 2))
-      return {
-        ancestry: 'ancestry.human', alignment: 'N', freeScore: 'int', scores: { str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10 },
-        classes: [{ id: 'class.wizard', level, choices: { school: ['feature.evoker'], 'bonus-feat': upTo(level, [[5, 'feature.spell-focus:evocation']]) } }],
-        feats: upTo(level, [[1, 'feature.improved-initiative'], [1, 'feature.dodge'], [3, 'feature.toughness']]),
-        skills: { spellcraft: level },
-        spells: { 'class.wizard': { prepared: prepare([['ray-of-frost'], ['magic-missile', 'mage-armor', 'sleep', 'burning-hands', 'shield'], ['scorching-ray', 'web'], ['fireball', 'haste']], slots) } },
-        equipment: [{ item: 'item.quarterstaff' }, { item: 'item.light-crossbow' }],
-      }
-    },
+    build: (level) => ({
+      ancestry: 'ancestry.human', alignment: 'N', freeScore: 'int', scores: { str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10 },
+      classes: [{ id: 'class.wizard', level, choices: { school: ['feature.evoker'], 'bonus-feat': upTo(level, [[5, 'feature.spell-focus:evocation']]) } }],
+      feats: upTo(level, [[1, 'feature.improved-initiative'], [1, 'feature.dodge'], [3, 'feature.toughness']]),
+      skills: { spellcraft: level },
+      spells: { 'class.wizard': { prepared: prepare([['ray-of-frost'], ['magic-missile', 'mage-armor', 'sleep', 'burning-hands', 'shield'], ['scorching-ray', 'web', 'mirror-image'], ['fireball', 'haste']], fullCaster(level)) } },
+      equipment: [{ item: 'item.quarterstaff' }, { item: 'item.light-crossbow' }],
+    }),
   },
 }
 export function hero(kind: string, level: number, name?: string): HeroSpec {

@@ -1,0 +1,6 @@
+id: item.headband-of-charisma
+name: Headband of Charisma
+text: +2 Charisma.
+slot: head
+features: [feature.headband-of-charisma]
+price: 4000

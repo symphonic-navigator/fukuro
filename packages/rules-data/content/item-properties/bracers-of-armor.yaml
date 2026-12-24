@@ -1,0 +1,4 @@
+id: feature.bracers-of-armor
+name: Bracers of Armor
+kind: item-property
+modifiers: [{ stat: ac, value: 1, type: armor }]

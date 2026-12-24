@@ -1,0 +1,5 @@
+id: feature.many-legs
+name: Many Legs
+text: Very hard to trip.
+kind: racial-trait
+modifiers: [{ stat: cmd, value: 12, when: { tag: trip } }]

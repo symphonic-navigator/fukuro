@@ -1,0 +1,7 @@
+id: action.prayer
+name: Prayer
+text: Within 40 feet, allies gain +1 on attacks, weapon damage, saves and skills; enemies suffer -1.
+target: { kind: burst, size: 40 }
+handler: by-side
+params: { allies: feature.prayer, enemies: feature.prayer-against, duration: { rounds: caster.level } }
+spell: { lists: { cleric: 3 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }

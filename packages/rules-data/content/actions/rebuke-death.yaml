@@ -1,0 +1,7 @@
+id: action.rebuke-death
+name: Rebuke Death
+text: A touch heals someone below 0 hit points by 1d4 and 1 per two levels.
+tags: [positive, only-dying]
+target: { kind: creature, who: allies, range: touch, except: [undead, construct] }
+uses: rebuke-death
+heal: { dice: 1d4, bonus: "floor(class.cleric / 2)" }

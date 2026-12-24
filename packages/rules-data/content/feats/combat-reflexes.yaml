@@ -1,0 +1,8 @@
+id: feature.combat-reflexes
+name: Combat Reflexes
+text: As many more attacks of opportunity per round as the Dexterity bonus, even while flat-footed.
+kind: feat
+tags: [combat-feat]
+rules:
+  - { rule: opportunity-attacks, add: "max(0, mod.dex)" }
+  - { rule: opportunity-while-flat-footed, set: true }

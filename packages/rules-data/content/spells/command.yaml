@@ -1,0 +1,8 @@
+id: action.command
+name: Command
+text: One word that has to be obeyed for a round - drop your weapon, fall down, or halt.
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", except: [undead, construct, animal, vermin, ooze, plant] }
+save: { type: will, effect: negates }
+handler: command-word
+params: { halted: feature.halted }
+spell: { lists: { cleric: 1 }, school: enchantment, descriptors: [compulsion, language, mind-affecting], resistance: true }

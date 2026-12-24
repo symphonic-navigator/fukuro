@@ -1,0 +1,10 @@
+id: action.searing-light
+name: Searing Light
+text: A ray of light, 1d8 per two levels up to 5d8. Against the undead 1d6 per level up to 10d6, against constructs 1d6 per two levels.
+target: { kind: creature, range: "100 + 10 * caster.level" }
+attack: ranged-touch
+damage:
+  - { dice: 1d8, times: "min(5, floor(caster.level / 2))", type: untyped, except: [undead, construct] }
+  - { dice: 1d6, times: "min(10, caster.level)", type: untyped, only: [undead] }
+  - { dice: 1d6, times: "min(5, floor(caster.level / 2))", type: untyped, only: [construct] }
+spell: { lists: { cleric: 3 }, school: evocation, resistance: true }

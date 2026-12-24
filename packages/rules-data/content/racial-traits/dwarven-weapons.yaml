@@ -1,0 +1,5 @@
+id: feature.dwarven-weapons
+name: Dwarven Weapons
+text: Trained with battleaxes and warhammers.
+kind: racial-trait
+rules: [{ rule: proficient, set: true, when: { tag: [item.battleaxe, item.warhammer] } }]

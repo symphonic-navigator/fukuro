@@ -1,0 +1,6 @@
+id: feature.ghoul-touch
+name: Paralyzing Touch
+text: Fortitude save or paralyzed for 1d4+1 rounds. Elves are immune.
+kind: monster-ability
+on:
+  damage.dealt: { as: source, handler: apply-on-hit, params: { feature: feature.paralyzed, rounds: 1d4+1, save: { type: fort, dc: "10 + floor(level / 2) + mod.cha" } }, when: { all: [{ using: this-item }, { not: { target-is: [elf, undead] } }] } }

@@ -52,6 +52,8 @@ export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' 
   if (target.who === 'enemies' && w.isAlly(p.actor, id)) return 'only against enemies'
   if (target.only.length > 0 && !w.is(id, target.only)) return `only affects ${target.only.join(', ')}`
   if (w.is(id, target.except)) return `does not affect ${target.except.join(', ')}`
+  if (target.maxHitDice !== undefined && w.stat(id, 'level').total > target.maxHitDice) return `only affects creatures with up to ${target.maxHitDice} hit dice`
+  if (p.action.tags.includes('only-dying') && !w.has(id, 'feature.dying')) return 'is not dying'
   if (!w.state.encounter || id === p.actor) return null
   if (!sees(w, p.actor, id)) return 'cannot be seen'
   const from = space.squaresOf(w, p.actor)
@@ -114,6 +116,8 @@ export function perform(w: World, p: Performance): void {
   const targets = action.shots !== undefined ? spread(caught, maxTargets(w, p)) : caught
   const tags = [...new Set([...p.tags, ...action.tags, ...(action.spell ? ['spell', action.spell.school, ...action.spell.descriptors] : [])])]
   const shared = action.target.kind !== 'creature' && action.shots === undefined ? rollDamage(w, p) : null
+  // One roll for everyone in an area.
+  const healed = action.heal && action.target.kind !== 'creature' && targets.length > 0 ? w.roll(action.heal.dice, actor, action.name, actionValue(w, p, action.heal.times, 1)) : null
   const saved = new Map<string, boolean>()
   const resisted = new Map<string, boolean>()
   const failed: string[] = []
@@ -145,13 +149,13 @@ export function perform(w: World, p: Performance): void {
       applyAll(w, p, target, 'succeeded')
       continue
     }
-    const parts = shared ? shared.map((d) => ({ ...d })) : rollDamage(w, p)
+    const parts = shared ? shared.filter((d) => hurts(w, d, target)).map(({ only: _only, except: _except, ...d }) => d) : rollDamageAgainst(w, p, target)
     if (parts.length > 0) {
       const extra = w.stat(actor, 'damage.spell', { tags, target }).total
       // An area takes the bonus with its one roll; of several missiles or rays only the first that strikes gets it.
       if (extra > 0 && action.spell && (shared || !bonusGiven)) parts[0]!.amount += extra
       bonusGiven = true
-      if (critical) parts.push(...rollDamage(w, p).map((d) => ({ ...d, label: `${d.label} (critical)` })))
+      if (critical) parts.push(...rollDamageAgainst(w, p, target).map((d) => ({ ...d, label: `${d.label} (critical)` })))
       const reflex = action.save?.type === 'ref' && action.save.effect === 'half'
       const none = reflex && success && Boolean(w.rule(target, 'evasion', { tags }))
       const half = action.save?.effect === 'half' && (success || (reflex && Boolean(w.rule(target, 'improved-evasion', { tags }))))
@@ -159,7 +163,7 @@ export function perform(w: World, p: Performance): void {
       else w.damage({ target, source: actor, parts, tags, half, critical })
     }
     if (action.heal) {
-      const amount = w.roll(action.heal.dice, actor, action.name, actionValue(w, p, action.heal.times, 1)) + actionValue(w, p, action.heal.bonus)
+      const amount = (healed ?? w.roll(action.heal.dice, actor, action.name, actionValue(w, p, action.heal.times, 1))) + actionValue(w, p, action.heal.bonus)
       if (w.rule(target, 'heals-from-negative') && action.tags.includes('positive')) {
         w.damage({ target, source: actor, parts: [{ amount, type: 'positive', label: action.name }], tags, half: success })
       } else w.heal(target, amount, actor)
@@ -188,8 +192,15 @@ function affected(w: World, p: Performance, id: string): boolean {
 /** Distributes missiles evenly over the chosen targets. */
 const spread = (targets: string[], shots: number): string[] => (targets.length === 0 ? [] : Array.from({ length: shots }, (_, i) => targets[i % targets.length]!))
 
-function rollDamage(w: World, p: Performance): DamagePart[] {
+type Aimed = DamagePart & { only: string[]; except: string[] }
+const hurts = (w: World, d: { only: string[]; except: string[] }, target: string): boolean => (d.only.length === 0 || w.is(target, d.only)) && !w.is(target, d.except)
+function rollDamageAgainst(w: World, p: Performance, target: string): DamagePart[] {
+  const damage = p.action.damage.filter((d) => hurts(w, d, target))
+  return rollDamage(w, { ...p, action: { ...p.action, damage } }).map(({ only: _only, except: _except, ...d }) => d)
+}
+function rollDamage(w: World, p: Performance): Aimed[] {
   return p.action.damage.map((d) => ({
+    only: d.only, except: d.except,
     amount: (d.dice ? w.roll(d.dice, p.actor, p.action.name, actionValue(w, p, d.times, 1)) : 0) + actionValue(w, p, d.bonus),
     type: d.type, label: p.action.name,
   }))

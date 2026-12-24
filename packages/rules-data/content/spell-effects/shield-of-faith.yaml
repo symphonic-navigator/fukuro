@@ -1,0 +1,5 @@
+id: feature.shield-of-faith
+name: Shield of Faith
+text: A deflection bonus to AC.
+kind: spell-effect
+modifiers: [{ stat: ac, value: "min(5, 2 + floor(caster.level / 6))", type: deflection }]

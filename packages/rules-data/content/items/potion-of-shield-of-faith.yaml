@@ -1,0 +1,8 @@
+id: item.potion-of-shield-of-faith
+name: Potion of Shield of Faith
+text: +2 deflection bonus for a minute.
+slot: none
+tags: [potion]
+use: action.shield-of-faith
+useLevel: 1
+price: 50

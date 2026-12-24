@@ -1,0 +1,6 @@
+id: item.belt-of-dexterity
+name: Belt of Dexterity
+text: +2 Dexterity.
+slot: belt
+features: [feature.belt-of-dexterity]
+price: 4000

@@ -1,0 +1,8 @@
+id: feature.domain-slots
+name: Domain Slots
+text: One more spell per spell level.
+kind: class-feature
+modifiers:
+  - { stat: slots.1, value: 1, when: { tag: class.cleric } }
+  - { stat: slots.2, value: 1, when: { all: [{ tag: class.cleric }, { at-least: [class.cleric, 3] }] } }
+  - { stat: slots.3, value: 1, when: { all: [{ tag: class.cleric }, { at-least: [class.cleric, 5] }] } }

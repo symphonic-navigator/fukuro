@@ -1,0 +1,7 @@
+id: feature.war-domain
+name: War Domain
+text: Battle Rage makes a touched ally strike harder. Spiritual Weapon is always on the list.
+kind: choice
+tags: [domain]
+resources: { battle-rage: { max: "3 + mod.wis", per: rest } }
+actions: [action.battle-rage]

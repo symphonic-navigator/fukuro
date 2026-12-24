@@ -1,0 +1,5 @@
+id: feature.bulls-strength
+name: Bull's Strength
+text: +4 enhancement bonus to Strength.
+kind: spell-effect
+modifiers: [{ stat: score.str, value: 4, type: enhancement }]

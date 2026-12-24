@@ -1,0 +1,4 @@
+id: feature.battle-rage
+name: Battle Rage
+kind: spell-effect
+modifiers: [{ stat: damage.weapon, value: state.bonus, when: { tag: melee } }]

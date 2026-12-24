@@ -1,0 +1,5 @@
+id: feature.uncanny-dodge
+name: Uncanny Dodge
+text: Keeps the Dexterity bonus to AC even when surprised or attacked by someone unseen.
+kind: class-feature
+rules: [{ rule: never-flat-footed, set: true }]

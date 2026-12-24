@@ -1,0 +1,5 @@
+id: feature.flaming
+name: Flaming
+text: Wreathed in fire. +1d6 fire damage.
+kind: item-property
+on: { damage.building: { as: source, handler: extra-damage, params: { dice: 1d6, type: fire }, when: { using: this-item } } }

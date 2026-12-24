@@ -1,0 +1,8 @@
+id: feature.mirror-image
+name: Mirror Image
+text: Each hit may strike a double instead and destroy it.
+kind: spell-effect
+state: { images: 0 }
+on:
+  feature.applied: { handler: roll-state, params: { key: images, dice: 1d4, bonus: "floor(caster.level / 3)", max: 8 } }
+  attack.hit: { as: target, handler: mirror-image }

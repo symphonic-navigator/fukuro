@@ -1,0 +1,17 @@
+id: creature.giant-spider
+name: Giant Spider
+text: Eight legs, eight eyes, and a poison that takes the strength out of the strongest arm.
+cr: 1
+type: vermin
+alignment: N
+size: medium
+speed: 30
+scores: { str: 11, dex: 17, con: 12, int: null, wis: 10, cha: 2 }
+hitDice: 3
+hitDie: 8
+bab: 2
+saves: { fort: 3, ref: 1, will: 1 }
+naturalArmor: 1
+attacks: [{ name: Bite, damage: 1d6, types: [piercing, slashing, bludgeoning], features: [feature.spider-bite] }]
+features: [feature.natural-weapons, feature.mindless, feature.many-legs]
+skills: { perception: 4, stealth: 4, climb: 16 }

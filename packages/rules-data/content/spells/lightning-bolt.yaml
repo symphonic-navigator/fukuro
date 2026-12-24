@@ -1,0 +1,7 @@
+id: action.lightning-bolt
+name: Lightning Bolt
+text: A 120-foot line of lightning, 1d6 electricity damage per level up to 10d6.
+target: { kind: line, size: 120 }
+save: { type: ref, effect: half }
+damage: [{ dice: 1d6, times: "min(10, caster.level)", type: electricity }]
+spell: { lists: { wizard: 3 }, school: evocation, descriptors: [electricity], resistance: true }

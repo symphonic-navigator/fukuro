@@ -1,0 +1,5 @@
+id: feature.halfling-luck
+name: Halfling Luck
+text: +1 on all saves.
+kind: racial-trait
+modifiers: [{ stat: save.all, value: 1, type: racial }]

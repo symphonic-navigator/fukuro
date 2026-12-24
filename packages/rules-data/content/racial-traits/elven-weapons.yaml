@@ -1,0 +1,5 @@
+id: feature.elven-weapons
+name: Elven Weapons
+text: Trained with longbows, longswords, rapiers and shortbows.
+kind: racial-trait
+rules: [{ rule: proficient, set: true, when: { tag: [item.longbow, item.composite-longbow, item.longsword, item.rapier, item.shortbow] } }]

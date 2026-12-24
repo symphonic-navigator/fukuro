@@ -1,0 +1,10 @@
+id: feature.improved-trip
+name: Improved Trip
+text: Trips without provoking, +2 to trip and against being tripped.
+kind: feat
+tags: [combat-feat]
+prerequisites: [{ value: score.int, min: 13 }, { feature: feature.combat-expertise }]
+modifiers:
+  - { stat: cmb, value: 2, when: { tag: trip } }
+  - { stat: cmd, value: 2, when: { tag: trip } }
+rules: [{ rule: provokes-by-maneuver, set: false, when: { tag: trip } }]

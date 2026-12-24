@@ -1,0 +1,8 @@
+id: item.potion-of-cure-moderate-wounds
+name: Potion of Cure Moderate Wounds
+text: Heals 2d8+3.
+slot: none
+tags: [potion]
+use: action.cure-moderate-wounds
+useLevel: 3
+price: 300

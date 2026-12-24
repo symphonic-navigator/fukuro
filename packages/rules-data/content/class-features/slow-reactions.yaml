@@ -1,0 +1,11 @@
+id: feature.slow-reactions
+name: Slow Reactions
+text: Victims of a sneak attack cannot make attacks of opportunity for a round.
+kind: choice
+tags: [rogue-talent]
+on:
+  damage.dealt:
+    as: source
+    handler: apply-on-hit
+    params: { feature: feature.slowed-reactions, duration: { rounds: 1 } }
+    when: { all: [{ tag: [flanking, denied-dex] }, { tag: [melee, within-30] }] }

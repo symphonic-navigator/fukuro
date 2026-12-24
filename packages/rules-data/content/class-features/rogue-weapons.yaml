@@ -1,0 +1,5 @@
+id: feature.rogue-weapons
+name: Rogue Weapons
+text: Trained with rapiers, shortbows and short swords.
+kind: class-feature
+rules: [{ rule: proficient, set: true, when: { tag: [item.rapier, item.shortbow, item.short-sword] } }]

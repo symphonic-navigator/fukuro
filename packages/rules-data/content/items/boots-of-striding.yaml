@@ -1,0 +1,6 @@
+id: item.boots-of-striding
+name: Boots of Striding
+text: 10 feet faster.
+slot: feet
+features: [feature.boots-of-striding]
+price: 5500

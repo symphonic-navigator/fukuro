@@ -595,7 +595,7 @@ function bleed(w: World, id: string): void {
 export function checkVictory(w: World): boolean {
   const encounter = fight(w)
   if (encounter.winner !== null) return true
-  const standing = new Set(Object.keys(encounter.positions).filter((id) => w.isUp(id)).map((id) => w.creature(id).side))
+  const standing = new Set(Object.keys(encounter.positions).filter((id) => w.isUp(id) && !w.has(id, 'feature.collapsed')).map((id) => w.creature(id).side))
   if (standing.size > 1) return false
   encounter.winner = [...standing][0] ?? 'nobody'
   const everyone = Object.keys(encounter.positions)

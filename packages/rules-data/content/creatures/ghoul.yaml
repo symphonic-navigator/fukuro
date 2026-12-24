@@ -1,0 +1,19 @@
+id: creature.ghoul
+name: Ghoul
+text: Hungry for the dead, and willing to make some first.
+cr: 1
+type: undead
+alignment: CE
+size: medium
+speed: 30
+scores: { str: 13, dex: 15, con: null, int: 13, wis: 14, cha: 14 }
+hitDice: 2
+hitDie: 8
+bab: 1
+saves: { fort: 0, ref: 0, will: 3 }
+naturalArmor: 2
+attacks:
+  - { name: Bite, damage: 1d6, types: [piercing, slashing, bludgeoning], features: [feature.ghoul-touch] }
+  - { name: Claw, damage: 1d6, types: [slashing, bludgeoning], count: 2, features: [feature.ghoul-touch] }
+features: [feature.natural-weapons, feature.undead-traits, feature.channel-resistance-2, feature.weapon-finesse]
+skills: { stealth: 5, perception: 5 }

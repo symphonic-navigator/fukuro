@@ -1,0 +1,8 @@
+id: ancestry.dwarf
+name: Dwarf
+text: Stout and stubborn. Slow, but nothing slows a dwarf further.
+size: medium
+speed: 20
+subtypes: [dwarf]
+scores: { con: 2, wis: 2, cha: -2 }
+features: [feature.steady-pace, feature.hardy, feature.stability, feature.giant-dodger, feature.old-grudges, feature.dwarven-weapons]

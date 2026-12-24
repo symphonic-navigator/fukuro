@@ -1,0 +1,6 @@
+id: action.combat-expertise
+name: Combat Expertise
+text: "-1 on melee attacks and maneuvers, +1 dodge bonus to AC; more with a higher base attack bonus."
+cost: free
+target: { kind: self }
+toggle: feature.combat-expertise-stance

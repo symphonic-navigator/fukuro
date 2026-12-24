@@ -1,0 +1,6 @@
+id: feature.strength-surge
+name: Strength Surge
+kind: spell-effect
+modifiers:
+  - { stat: attack, value: state.bonus, when: { tag: melee } }
+  - { stat: cmb, value: state.bonus }

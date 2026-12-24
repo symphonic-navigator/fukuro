@@ -1,0 +1,133 @@
+# Writing content
+
+Everything a player can have, do or meet is a small YAML file in `packages/rules-data/content`. Most ideas need nothing else. This page shows how, from a sword to a path that breaks the rules.
+
+```sh
+pnpm new weapon "Moon Sickle"      # writes a small valid file to start from; without arguments it lists all kinds
+pnpm validate                      # says in sentences what is wrong and where
+pnpm explain feature.power-attack  # what it is and who uses it; also for handlers: pnpm explain extra-damage
+pnpm explain fighter:3 attack      # where a number comes from
+```
+
+[reference.md](reference.md) lists every stat, rule, moment and handler. The exact shape of each kind of file is in [`schema.ts`](../../packages/rules/src/schema.ts), with comments. The best examples are the existing files: find one that does something similar and copy it.
+
+## The ladder
+
+Take the first step that is enough.
+
+1. **Only YAML** with modifiers, rules, actions, and the shared handlers from the reference.
+2. **A new handler** in `packages/rules-data/src/handlers`: a few lines of TypeScript for one special idea. Make it general enough that a second feature could use it.
+3. **A new moment, stat or rule** in `packages/rules`: only if the engine never asks the question your idea wants to answer. The engine must never know the name of your content.
+
+## Kinds
+
+The first part of the id says what it is. One definition per file, the file is named like the id.
+
+| Id | What | Look at |
+|---|---|---|
+| `feature.` | The building block: feats, class features, conditions, auras, what spells do to you, item properties. `kind` tells which. | `feats/power-attack`, `item-properties/flaming` |
+| `action.` | Something you do on your turn, spells included | `spells/fireball`, `actions/power-attack` |
+| `item.` | Weapons, armor, wondrous items, potions | `items/longsword` |
+| `class.` and `path.` | A table of levels (or mythic tiers) with features and choices | `classes/rogue` |
+| `archetype.` | Removes and adds features of a class or path | `archetypes/two-handed-fighter` |
+| `ancestry.` | Peoples | `ancestries/dwarf` |
+| `creature.` | Monsters | `creatures/ghoul` |
+
+## Features
+
+```yaml
+id: feature.moon-touched
+name: Moon-Touched
+text: +2 on Will saves, and once per rest a burst of courage.
+kind: racial-trait
+when: { wearing: [none, light] }                 # optional: the whole feature sleeps otherwise
+modifiers:
+  - { stat: save.will, value: 2, type: racial }  # same types don't stack, except untyped, dodge and circumstance
+rules:
+  - { rule: immune.sleep, set: true }
+resources:
+  courage: { max: 1 + mod.cha, per: rest }       # rest, combat or round
+actions: [action.burst-of-courage]               # an action with "uses: courage"
+state: { howls: 0 }                              # memory of this feature; it is saved with the game
+on:
+  creature.dropped: { as: source, handler: count, params: { key: howls } }
+```
+
+**Values** are numbers or small sums: `level`, `bab`, `hp`, `mythic.tier`, `caster.level`, `spell.level`, `class.rogue` (levels in it), `path.x` (tiers), `mod.str`, `score.str`, `state.howls`, `stat.ac`, `rule.opportunity-attacks`, `uses.courage` (what is left), with `+ - * /`, `floor`, `ceil`, `min`, `max`. Divisions are not rounded by themselves: write `floor(level / 2)`.
+
+**Conditions** (`when`): `tag`, `has`, `target-has`, `target-is`, `is`, `wearing`, `using: this-item`, `at-least: [value, value]`, combined with `all`, `any`, `not`. Useful tags on attacks: `melee`, `ranged`, `charge`, `flanking`, `denied-dex`, `within-30`, `full-attack`, `off-hand`, the weapon's id and its tags. On saves: `spell`, `fear`, `poison`, `mind-affecting` and the descriptors of the spell.
+
+**Roles** (`as`): each moment lists who takes part. `as: source` in `damage.dealt` means "when the bearer deals damage", `as: target` "when the bearer is hurt". Without `as` it is the first role in the reference, and `anyone` hears everything.
+
+**Stances** are features switched on by a free action with `toggle: feature.x`. **Auras** lend another feature to those nearby (`aura`). **Item properties** need `using: this-item`, or they would also work for the other hand.
+
+**Choices**: `feature.weapon-focus:item.longsword` is Weapon Focus for the longsword. Inside the feature the choice is `$choice`. Tag the feature `needs-weapon`.
+
+**Active only for a while**: whoever applies a feature says how long: `duration: { rounds: 3 }`, `{ minutes: caster.level }`, `combat`, `rest`, `concentration`, `permanent`.
+
+## Actions and spells
+
+```yaml
+id: action.moonfire
+name: Moonfire
+text: A cone of cold light. The undead burn twice as brightly.
+target: { kind: cone, size: 15 }
+save: { type: ref, effect: half }
+damage:
+  - { dice: 1d4, times: "min(5, caster.level)", type: fire }
+  - { dice: 1d4, times: "min(5, caster.level)", type: fire, only: [undead] }
+apply: [{ feature: feature.blinded, duration: { rounds: 1 } }]
+spell: { lists: { wizard: 1, cleric: 1 }, school: evocation, descriptors: [fire, light], resistance: true }
+```
+
+A spell is an action with `spell:`; putting a class into `lists` is all it takes to learn it. Without `spell:` give `cost:` and, if there is a save, a `dc:`. Everything runs in this order: attack, save, damage, healing, apply, zone, and at the end `handler:` for what the building blocks cannot say.
+
+## Classes, paths, archetypes
+
+The number in `table` is the level (or tier), and everything listed there is gained at it. A feature that grows does so by itself: Sneak Attack is one feature with `floor((class.rogue + 1) / 2)`. `choices` are picks by tag: `talent: { at: [2, 4], tag: rogue-talent }`. So a new talent only needs that tag. A hero takes a path like a class: `classes: [{ id: class.fighter, level: 5 }, { id: path.moon, level: 2 }]`.
+
+Archetypes fit together as long as they don't remove the same feature.
+
+A new class is ready to play when a build for it is in `packages/rules-data/src/heroes.ts`. All builds are checked by a test, level 1 to 5.
+
+## Handlers
+
+```ts
+defineHandler({
+  name: 'steal-life', on: 'damage.dealt',
+  doc: 'Heals the bearer by a part of the damage.',           // shown in the reference
+  params: z.strictObject({ share: z.number().default(0.5) }), // checked by pnpm validate
+  run(ctx, event) {
+    ctx.heal(ctx.self, Math.floor(event.amount * ctx.params.share), ctx.self)
+  },
+})
+```
+
+Content uses it with `on: { damage.dealt: { as: source, handler: steal-life } }`.
+
+- `ctx.self` is the bearer, `ctx.instance.state` the memory of the feature. After you change it, call `ctx.touch()`.
+- Some moments only tell, others can be bent by changing the event: `roll.after` has `countsAs`, `damage.reducing` the parts. The types in [`moments.ts`](../../packages/rules/src/moments.ts) show which.
+- Dice only through `ctx.roll()` and `ctx.d20()`, questions only through `ctx.ask()` and `ctx.askYesNo()`. **When a question comes up, the command runs again from the start with the answer.** So never keep anything outside the state, and never use `Math.random()` or the clock.
+- `ctx.damage`, `ctx.heal`, `ctx.applyFeature`, `ctx.removeFeature`, `ctx.kill`, `ctx.stat`, `ctx.rule`, `ctx.distance`, `ctx.note` (a line in the log) are all on [`World`](../../packages/rules/src/world.ts).
+- After adding or changing a handler run `pnpm reference`.
+
+How to do the really odd things (change sides, remove other paths, two spellbooks, turn ones into twenties): [the stress test](../stress-test.md).
+
+## Test it
+
+```ts
+import { Table } from '@fukuro/rules/testing'
+const t = new Table(loadRules())
+const a = t.hero(hero('fighter', 3)), b = t.monster('creature.orc')
+t.fight({ [a]: [2, 2], [b]: [3, 2] }).turnOf(a)
+t.dice(15, 4, 5).do({ type: 'attack', actor: a, target: b })  // the next dice; a question gets the answers that follow the command
+expect(t.happened('damage')[0]?.amount).toBe(16)
+```
+
+[`content.test.ts`](../../packages/rules-data/test/content.test.ts) has an example for almost every kind of thing. `pnpm sim --heroes fighter:3 --monsters "orc*2" --seed 7` tells a whole fight.
+
+## House rules for content
+
+- Only open game content. New sources go into Section 15 of [`OGL.txt`](../../packages/rules-data/OGL.txt). No names of worlds, gods or people that belong to someone.
+- `text` is one or two short sentences for players, in our own words. A little dry humor is welcome.
+- If the rulebook is unclear or we do it differently, add a line to [the rulings](../rulings/README.md).

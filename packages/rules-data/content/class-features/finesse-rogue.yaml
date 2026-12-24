@@ -1,0 +1,6 @@
+id: feature.finesse-rogue
+name: Finesse Rogue
+text: Gains Weapon Finesse.
+kind: choice
+tags: [rogue-talent]
+features: [feature.weapon-finesse]

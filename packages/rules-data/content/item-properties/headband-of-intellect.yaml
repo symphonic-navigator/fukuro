@@ -1,0 +1,4 @@
+id: feature.headband-of-intellect
+name: Headband of Intellect
+kind: item-property
+modifiers: [{ stat: score.int, value: 2, type: enhancement }]
