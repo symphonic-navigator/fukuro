@@ -1,0 +1,395 @@
+// The shape of all content. The id prefix says what kind of definition it is.
+import { z } from 'zod'
+import { BONUS_TYPES } from './bonus.ts'
+import { parseDice, parseExpr } from './expr.ts'
+
+export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
+
+export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature'] as const
+export type Kind = (typeof KINDS)[number]
+
+export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const
+export type Ability = (typeof ABILITIES)[number]
+export const SIZES = ['fine', 'diminutive', 'tiny', 'small', 'medium', 'large', 'huge', 'gargantuan', 'colossal'] as const
+export type Size = (typeof SIZES)[number]
+export const SLOTS = ['main-hand', 'off-hand', 'armor', 'head', 'neck', 'cloak', 'belt', 'hands', 'feet', 'ring-1', 'ring-2'] as const
+export type Slot = (typeof SLOTS)[number]
+export const ALIGNMENTS = ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'] as const
+
+const idOf = (...kinds: Kind[]) =>
+  z.string().regex(new RegExp(`^(${kinds.join('|')})\\.[a-z0-9][a-z0-9-]*$`), `must look like ${kinds.map((k) => `${k}.some-name`).join(' or ')}`)
+
+const parses = (parse: (text: string) => unknown) => (value: unknown, ctx: z.RefinementCtx) => {
+  if (typeof value !== 'string') return
+  try {
+    parse(value)
+  } catch (error) {
+    ctx.addIssue({ code: 'custom', message: (error as Error).message })
+  }
+}
+export const ExprSchema = z.union([z.number(), z.string()]).superRefine(parses(parseExpr))
+export const DiceText = z.string().superRefine(parses(parseDice))
+const JsonSchema: z.ZodType<Json> = z.lazy(() =>
+  z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(JsonSchema), z.record(z.string(), JsonSchema)]))
+const JsonRecord = z.record(z.string(), JsonSchema)
+
+/** The fixed list of conditions. Anything beyond it belongs in a handler. */
+export interface When {
+  all?: When[]
+  any?: When[]
+  not?: When
+  /** this-item: the weapon (or shield) being used is the item that carries this feature. */
+  using?: 'this-item'
+  /**
+   * At least one of these tags is on the current roll or attack, such as melee, ranged, charge, fire.
+   * "$choice" stands for what was chosen when the feature was taken, for example the weapon of Weapon Focus.
+   */
+  tag?: string | string[]
+  /** The bearer has this feature. */
+  has?: string
+  /** The other side has this feature. */
+  'target-has'?: string
+  /** The other side is of this creature type, subtype or alignment axis (undead, goblinoid, evil, chaotic). */
+  'target-is'?: string | string[]
+  /** The bearer is of this type, subtype or alignment axis. */
+  is?: string | string[]
+  /** The bearer wears armor of one of these kinds. */
+  wearing?: 'none' | 'light' | 'medium' | 'heavy' | 'shield' | ('none' | 'light' | 'medium' | 'heavy' | 'shield')[]
+  /** The value is at least this much. Both sides are ordinary values. */
+  'at-least'?: [string | number, string | number]
+}
+const oneOrMany = <T extends z.ZodType>(item: T) => z.union([item, z.array(item).min(1)])
+export const WhenSchema: z.ZodType<When> = z.lazy(() =>
+  z.strictObject({
+    all: z.array(WhenSchema).optional(),
+    any: z.array(WhenSchema).optional(),
+    not: WhenSchema.optional(),
+    using: z.literal('this-item').optional(),
+    tag: oneOrMany(z.string()).optional(),
+    has: idOf('feature').optional(),
+    'target-has': idOf('feature').optional(),
+    'target-is': oneOrMany(z.string()).optional(),
+    is: oneOrMany(z.string()).optional(),
+    wearing: oneOrMany(z.enum(['none', 'light', 'medium', 'heavy', 'shield'])).optional(),
+    'at-least': z.tuple([ExprSchema, ExprSchema]).optional(),
+  })) as z.ZodType<When>
+
+export const ModifierSchema = z.strictObject({
+  stat: z.string(),
+  value: ExprSchema,
+  type: z.enum(BONUS_TYPES).default('untyped'),
+  when: WhenSchema.optional(),
+})
+export const RuleChangeSchema = z.strictObject({
+  rule: z.string(),
+  set: z.union([z.boolean(), z.number(), z.string()]).optional(),
+  add: ExprSchema.optional(),
+  when: WhenSchema.optional(),
+}).refine((change) => (change.set === undefined) !== (change.add === undefined), 'needs exactly one of set and add')
+
+export const BANDS = ['early', 'normal', 'late', 'final'] as const
+export const ListenerSchema = z.strictObject({
+  handler: z.string(),
+  /** Which role of the moment the bearer plays. Default: the first role. "anyone" hears everything. */
+  as: z.string().optional(),
+  params: JsonRecord.default({}),
+  when: WhenSchema.optional(),
+  band: z.enum(BANDS).default('normal'),
+})
+export const EndsSchema = z.discriminatedUnion('on', [
+  /** Counted at the start of the turn of `creature` (normally the one who caused it). */
+  z.strictObject({ on: z.literal('rounds'), left: z.number(), creature: z.string() }),
+  z.strictObject({ on: z.literal('clock'), at: z.number() }),
+  z.strictObject({ on: z.literal('combat-end') }),
+  z.strictObject({ on: z.literal('concentration'), creature: z.string() }),
+  z.strictObject({ on: z.literal('rest') }),
+])
+export type Ends = z.infer<typeof EndsSchema>
+
+export const FEATURE_KINDS = [
+  'feat', 'class-feature', 'racial-trait', 'item-property', 'condition', 'spell-effect', 'mythic-ability', 'monster-ability', 'stance', 'choice',
+] as const
+
+const PrerequisiteSchema = z.union([
+  z.strictObject({ feature: idOf('feature') }),
+  z.strictObject({ value: ExprSchema, min: z.number() }),
+])
+export type Prerequisite = z.infer<typeof PrerequisiteSchema>
+
+const Named = { name: z.string().min(1), text: z.string().optional(), tags: z.array(z.string()).default([]) }
+
+export const FeatureSchema = z.strictObject({
+  id: idOf('feature'),
+  ...Named,
+  kind: z.enum(FEATURE_KINDS),
+  /** The whole feature only works while this holds. */
+  when: WhenSchema.optional(),
+  modifiers: z.array(ModifierSchema).default([]),
+  rules: z.array(RuleChangeSchema).default([]),
+  /** Damage reduction: what gets through is listed in `bypass`; an empty list means nothing does. */
+  reductions: z.array(z.strictObject({ amount: ExprSchema, bypass: z.array(z.string()).default([]) })).default([]),
+  actions: z.array(idOf('action')).default([]),
+  features: z.array(idOf('feature')).default([]),
+  /** Uses. The maximum is also the stat resource.<name>, so other features can raise it. */
+  resources: z.record(z.string(), z.strictObject({ max: ExprSchema, per: z.enum(['rest', 'combat', 'round']) })).default({}),
+  /** The feature's own memory. It is saved, may grow, and is readable in values as state.<name>. */
+  state: JsonRecord.default({}),
+  on: z.record(z.string(), oneOrMany(ListenerSchema)).default({}),
+  prerequisites: z.array(PrerequisiteSchema).default([]),
+  /** What happens if it is applied while already active. */
+  stacking: z.enum(['refresh', 'stack', 'ignore']).default('refresh'),
+  /** While this is active, the named feature also holds for others. Its values are calculated for the source. */
+  aura: z.strictObject({
+    feature: idOf('feature'),
+    affects: z.enum(['allies', 'enemies', 'everyone', 'linked']),
+    radius: ExprSchema.optional(),
+    self: z.boolean().default(false),
+    when: WhenSchema.optional(),
+  }).optional(),
+})
+export type Feature = z.infer<typeof FeatureSchema>
+export type Listener = z.infer<typeof ListenerSchema>
+
+const DurationSchema = z.union([
+  z.strictObject({ rounds: ExprSchema }),
+  z.strictObject({ minutes: ExprSchema }),
+  z.strictObject({ hours: ExprSchema }),
+  z.enum(['combat', 'rest', 'permanent', 'concentration']),
+])
+export type Duration = z.infer<typeof DurationSchema>
+const ApplySchema = z.strictObject({
+  feature: idOf('feature'),
+  duration: DurationSchema.default('permanent'),
+  /** Applied only when the save failed (default), only when it succeeded, or always. */
+  save: z.enum(['failed', 'succeeded', 'always']).default('failed'),
+  state: z.record(z.string(), ExprSchema).default({}),
+  to: z.enum(['target', 'self']).default('target'),
+})
+export const DAMAGE_TYPES = [
+  'slashing', 'piercing', 'bludgeoning', 'fire', 'cold', 'electricity', 'acid', 'sonic', 'force', 'positive', 'negative', 'holy', 'unholy', 'untyped',
+] as const
+export type DamageType = (typeof DAMAGE_TYPES)[number]
+
+export const COSTS = ['free', 'swift', 'immediate', 'move', 'standard', 'full-round'] as const
+export type Cost = (typeof COSTS)[number]
+
+export const ActionSchema = z.strictObject({
+  id: idOf('action'),
+  ...Named,
+  cost: z.enum(COSTS).default('standard'),
+  /** Doing this in someone's reach allows an attack of opportunity. */
+  provokes: z.boolean().default(false),
+  target: z.strictObject({
+    kind: z.enum(['self', 'creature', 'creatures', 'burst', 'cone', 'line', 'square']),
+    who: z.enum(['anyone', 'allies', 'enemies']).default('anyone'),
+    /** In feet. "touch" uses the reach of the actor. */
+    range: z.union([z.literal('touch'), ExprSchema]).default(0),
+    /** Radius of a burst, length of a cone or line, in feet. A burst with range 0 is centered on the actor. */
+    size: ExprSchema.optional(),
+    /** For creatures: how many. */
+    count: ExprSchema.optional(),
+    /** Only creatures of these types can be affected. */
+    only: z.array(z.string()).default([]),
+    /** Creatures of these types cannot be affected. */
+    except: z.array(z.string()).default([]),
+  }),
+  attack: z.enum(['melee-touch', 'ranged-touch']).optional(),
+  /** How many rays or missiles; each has its own attack roll and may have its own target. */
+  shots: ExprSchema.optional(),
+  save: z.strictObject({
+    type: z.enum(['fort', 'ref', 'will']),
+    /** Spells work out their own DC. */
+    dc: ExprSchema.optional(),
+    effect: z.enum(['negates', 'half', 'partial']),
+    /** A willing target does not roll. */
+    harmless: z.boolean().default(false),
+  }).optional(),
+  damage: z.array(z.strictObject({
+    dice: DiceText.optional(),
+    /** How many times the dice are rolled, for example "min(caster.level, 10)". */
+    times: ExprSchema.optional(),
+    bonus: ExprSchema.optional(),
+    type: z.enum(DAMAGE_TYPES),
+  })).default([]),
+  heal: z.strictObject({ dice: DiceText, times: ExprSchema.optional(), bonus: ExprSchema.optional() }).optional(),
+  apply: z.array(ApplySchema).default([]),
+  /** Creates an area that stays on the map and carries a feature. */
+  zone: z.strictObject({ feature: idOf('feature'), duration: DurationSchema, difficult: z.boolean().default(false) }).optional(),
+  /** Runs after the building blocks above, for everything they cannot express. */
+  handler: z.string().optional(),
+  params: JsonRecord.default({}),
+  /** Name of a resource that one use costs. */
+  uses: z.string().optional(),
+  /** Free action that switches a stance on and off. */
+  toggle: idOf('feature').optional(),
+  spell: z.strictObject({
+    lists: z.record(z.string(), z.number().int().min(0).max(10)),
+    school: z.enum(['abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation', 'universal']),
+    descriptors: z.array(z.string()).default([]),
+    resistance: z.boolean().default(false),
+    components: z.string().default('VS'),
+  }).optional(),
+})
+export type Action = z.infer<typeof ActionSchema>
+
+const WeaponSchema = z.strictObject({
+  training: z.enum(['simple', 'martial', 'exotic', 'natural']),
+  hands: z.enum(['light', 'one', 'two']),
+  melee: z.boolean().default(true),
+  /** Range increment in feet, for ranged and thrown weapons. */
+  range: z.number().optional(),
+  /** For a medium wielder. */
+  damage: DiceText,
+  types: z.array(z.enum(DAMAGE_TYPES)).min(1),
+  /** Lowest natural roll that threatens, and the multiplier. */
+  crit: z.tuple([z.number().int().min(2).max(20), z.number().int().min(2)]),
+  /** Reach weapons threaten at twice the normal reach but not next to the wielder. */
+  reach: z.boolean().default(false),
+  finesse: z.boolean().default(false),
+  /** Rounds of loading, as an action. */
+  load: z.enum(['none', 'move', 'full-round']).default('none'),
+  trip: z.boolean().default(false),
+  disarm: z.boolean().default(false),
+  /** Adds the strength bonus to damage. Default: melee and thrown weapons do. */
+  strength: z.boolean().optional(),
+  /** Counts as these for damage reduction. */
+  material: z.array(z.string()).default([]),
+})
+export type Weapon = z.infer<typeof WeaponSchema>
+
+export const ItemSchema = z.strictObject({
+  id: idOf('item'),
+  ...Named,
+  slot: z.enum(['weapon', 'armor', 'shield', 'head', 'neck', 'cloak', 'belt', 'hands', 'feet', 'ring', 'none']),
+  weapon: WeaponSchema.optional(),
+  armor: z.strictObject({
+    kind: z.enum(['light', 'medium', 'heavy', 'shield']),
+    bonus: z.number(),
+    maxDex: z.number().optional(),
+    checkPenalty: z.number().max(0).default(0),
+    spellFailure: z.number().default(0),
+    slows: z.boolean().default(false),
+  }).optional(),
+  features: z.array(idOf('feature')).default([]),
+  /** Drinking, reading or activating the item uses it up. */
+  use: idOf('action').optional(),
+  useLevel: z.number().optional(),
+  price: z.number().optional(),
+})
+export type Item = z.infer<typeof ItemSchema>
+
+const ChoiceSchema = z.strictObject({
+  /** At which levels one more pick is gained. */
+  at: z.array(z.number().int()),
+  /** Offers features with this tag, or exactly these. */
+  tag: z.string().optional(),
+  from: z.array(idOf('feature')).optional(),
+}).refine((c) => (c.tag === undefined) !== (c.from === undefined), 'needs exactly one of tag and from')
+export type Choice = z.infer<typeof ChoiceSchema>
+
+export const CastingSchema = z.strictObject({
+  list: z.string(),
+  ability: z.enum(ABILITIES),
+  kind: z.enum(['prepared', 'spontaneous']),
+  /** Class level → slots per spell level, starting with level 0. */
+  slots: z.record(z.string().regex(/^\d+$/), z.array(z.number())),
+  /** Arcane casters in armor risk losing the spell. */
+  arcane: z.boolean(),
+})
+export type Casting = z.infer<typeof CastingSchema>
+
+/** A class or a mythic path: a table of levels (or tiers). */
+export const ProgressionSchema = z.strictObject({
+  id: idOf('class', 'path'),
+  ...Named,
+  hitDie: z.number().int().default(0),
+  hitPoints: z.number().int().default(0),
+  bab: z.enum(['full', 'three-quarters', 'half', 'none']).default('none'),
+  goodSaves: z.array(z.enum(['fort', 'ref', 'will'])).default([]),
+  skills: z.array(z.string()).default([]),
+  /** Level or tier → features gained. */
+  table: z.record(z.string().regex(/^\d+$/), z.array(idOf('feature'))),
+  choices: z.record(z.string(), ChoiceSchema).default({}),
+  casting: CastingSchema.optional(),
+})
+export type Progression = z.infer<typeof ProgressionSchema>
+
+/** Changes a progression. Several fit together if they don't touch the same feature. */
+export const ArchetypeSchema = z.strictObject({
+  id: idOf('archetype'),
+  ...Named,
+  of: idOf('class', 'path'),
+  removes: z.array(idOf('feature')).default([]),
+  /** Level → features gained. */
+  adds: z.record(z.string().regex(/^\d+$/), z.array(idOf('feature'))).default({}),
+  choices: z.record(z.string(), ChoiceSchema).default({}),
+  /** Extra picks from an existing choice, for example two bloodlines instead of one. */
+  extraPicks: z.record(z.string(), z.number().int()).default({}),
+  /** Replaces parts of the casting; null removes it. */
+  casting: CastingSchema.partial().nullable().optional(),
+})
+export type Archetype = z.infer<typeof ArchetypeSchema>
+
+const Scores = z.strictObject(Object.fromEntries(ABILITIES.map((a) => [a, z.number().int().nullable()])) as Record<Ability, z.ZodNullable<z.ZodNumber>>)
+export type Scores = z.infer<typeof Scores>
+
+export const AncestrySchema = z.strictObject({
+  id: idOf('ancestry'),
+  ...Named,
+  size: z.enum(SIZES),
+  speed: z.number(),
+  type: z.string().default('humanoid'),
+  subtypes: z.array(z.string()).default([]),
+  scores: z.partialRecord(z.enum(ABILITIES), z.number()).default({}),
+  /** +2 to one score of the player's choice. */
+  freeScore: z.boolean().default(false),
+  bonusFeats: z.number().int().default(0),
+  features: z.array(idOf('feature')).default([]),
+})
+export type Ancestry = z.infer<typeof AncestrySchema>
+
+const NaturalAttackSchema = z.strictObject({
+  name: z.string(),
+  damage: DiceText,
+  types: z.array(z.enum(DAMAGE_TYPES)).min(1),
+  count: z.number().int().min(1).default(1),
+  crit: z.tuple([z.number(), z.number()]).default([20, 2]),
+  secondary: z.boolean().default(false),
+  /** Multiplies the strength bonus, 1.5 for a creature with only one natural attack. */
+  strength: z.number().optional(),
+  /** Uses touch AC and deals no strength damage. */
+  touch: z.boolean().default(false),
+  features: z.array(idOf('feature')).default([]),
+})
+export type NaturalAttack = z.infer<typeof NaturalAttackSchema>
+
+/** A monster's stat block. Numbers are the bases before abilities, size and equipment. */
+export const CreatureSchema = z.strictObject({
+  id: idOf('creature'),
+  ...Named,
+  cr: z.number(),
+  type: z.string(),
+  subtypes: z.array(z.string()).default([]),
+  alignment: z.enum(ALIGNMENTS),
+  size: z.enum(SIZES),
+  reach: z.number().optional(),
+  speed: z.number(),
+  scores: Scores,
+  hitDice: z.number().int(),
+  hitDie: z.number().int(),
+  bab: z.number().int(),
+  saves: z.strictObject({ fort: z.number(), ref: z.number(), will: z.number() }),
+  naturalArmor: z.number().default(0),
+  attacks: z.array(NaturalAttackSchema).default([]),
+  features: z.array(idOf('feature')).default([]),
+  skills: z.record(z.string(), z.number()).default({}),
+  equipment: z.array(z.strictObject({ item: idOf('item'), slot: z.enum(SLOTS).optional() })).default([]),
+})
+export type CreatureDef = z.infer<typeof CreatureSchema>
+
+export type Definition = Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef
+export const SCHEMAS: Record<Kind, z.ZodType> = {
+  feature: FeatureSchema, action: ActionSchema, item: ItemSchema, class: ProgressionSchema, path: ProgressionSchema,
+  archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema,
+}
+export const kindOf = (id: string): Kind | undefined => KINDS.find((kind) => id.startsWith(`${kind}.`))

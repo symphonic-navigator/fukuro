@@ -1,0 +1,33 @@
+// Conditions the engine itself refers to. All other content lives in content packs.
+import type { ContentPack } from './content.ts'
+
+const condition = (id: string, name: string, text: string, more: object = {}) => ({ data: { id: `feature.${id}`, name, text, kind: 'condition', ...more } })
+
+export const CORE: ContentPack = {
+  name: 'core',
+  definitions: [
+    condition('dying', 'Dying', 'Unconscious and losing 1 hit point per round until stable.', {
+      rules: [{ rule: 'can-act', set: false }, { rule: 'helpless', set: true }, { rule: 'prone', set: true }, { rule: 'threatens', set: false }],
+    }),
+    condition('disabled', 'Disabled', 'At exactly 0 hit points: one action per turn, and a standard action costs 1 hit point.', {
+      rules: [{ rule: 'single-action', set: true }],
+    }),
+    condition('collapsed', 'Collapsed', 'An ability score has dropped to 0.', {
+      rules: [{ rule: 'can-act', set: false }, { rule: 'helpless', set: true }, { rule: 'prone', set: true }, { rule: 'threatens', set: false }],
+    }),
+    condition('prone', 'Prone', 'Lying on the ground: -4 on melee attacks, no bows. Melee attacks against it get +4, ranged attacks -4.', {
+      rules: [{ rule: 'prone', set: true }],
+      modifiers: [{ stat: 'attack', value: -4, when: { tag: 'melee' } }],
+    }),
+    condition('charging', 'Charging', '+2 on attack rolls, -2 to AC until the next turn.', {
+      modifiers: [{ stat: 'attack', value: 2, when: { tag: 'charge' } }, { stat: 'ac', value: -2 }],
+    }),
+    condition('total-defense', 'Total Defense', '+4 dodge bonus to AC until the next turn, no attacks of opportunity.', {
+      modifiers: [{ stat: 'ac', value: 4, type: 'dodge' }],
+      rules: [{ rule: 'threatens', set: false }],
+    }),
+    { data: { id: 'feature.fighting-defensively', name: 'Fighting Defensively', text: '-4 on attack rolls, +2 dodge bonus to AC.', kind: 'stance', tags: ['defensive-fighting'],
+      modifiers: [{ stat: 'attack', value: -4 }, { stat: 'ac', value: 2, type: 'dodge' }] } },
+    { data: { id: 'action.fight-defensively', name: 'Fight Defensively', text: 'Trade 4 points of attack for 2 points of AC.', cost: 'free', target: { kind: 'self' }, toggle: 'feature.fighting-defensively' } },
+  ],
+}

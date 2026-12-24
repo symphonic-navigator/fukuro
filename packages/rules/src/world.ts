@@ -1,0 +1,708 @@
+// One command's view of the game: reads state, asks features for their say, and records what happens.
+// Handlers receive it as `ctx`, with a few extra fields that say whose feature is running.
+import { stack, type Part, type Total } from './bonus.ts'
+import { asList, type Content } from './content.ts'
+import { rollDie } from './dice.ts'
+import type { EventBody, GameEvent } from './events.ts'
+import { evalExpr, parseDice, type Expr } from './expr.ts'
+import { MOMENTS, type DamagePart, type Moment, type Moments, type Option } from './moments.ts'
+import { lookupName } from './registry.ts'
+import { BANDS, type Ability, type Action, type Duration, type Ends, type Feature, type Json, type Listener, type When } from './schema.ts'
+import { baseParts, saveBase } from './stats.ts'
+import type { AttackSlot, CreatureState, GameState, Instance, ItemState, Point } from './state.ts'
+
+export interface Query {
+  tags?: string[]
+  /** The other side: who is attacked, or who attacks. */
+  target?: string | undefined
+  /** Item id, "natural:0" or "unarmed". */
+  weapon?: string | undefined
+  /** Which ability score applies to an attack, and how much strength goes into damage. */
+  ability?: Ability
+  strength?: number
+  casterLevel?: number
+}
+/** A feature that currently works for a creature. */
+export interface Active {
+  feature: Feature
+  instance: Instance
+  /** The creature it works for. */
+  bearer: string
+  /** The creature whose level and abilities its values use. */
+  owner: string
+  /** The weapon or item it sits on. */
+  item: string | null
+  zone: string | null
+}
+export interface Question {
+  id: string
+  /** Such as "opportunity" or "reroll"; standing answers go by kind. */
+  kind: string
+  decider: string
+  prompt: string
+  options: Option[]
+  /** For the interface: what it is about. */
+  about: Record<string, Json>
+}
+export class QuestionSignal extends Error {
+  readonly question: Question
+  constructor(question: Question) {
+    super('waiting for an answer')
+    this.question = question
+  }
+}
+export class RuleError extends Error {}
+
+export interface HandlerContext<P = unknown> extends World {
+  /** The creature this feature works for. For a feature on an item, its wielder; for a zone, whoever made it. */
+  readonly self: string
+  readonly params: P
+  readonly feature: Feature
+  readonly instance: Instance
+  readonly item: string | null
+  readonly zone: string | null
+  /** A value written in a param, with the names of this feature. */
+  value(expr: Expr): number
+  /** Writes a line to the log that comes from this feature. */
+  note(text: string, data?: Record<string, Json>): void
+}
+export interface ActionContext<P = unknown> extends World {
+  readonly self: string
+  readonly params: P
+  readonly action: Action
+  readonly targets: string[]
+  readonly squares: string[]
+  readonly at: Point | null
+  readonly casterLevel: number
+  readonly dc: number
+  /** Creatures that failed their save, if the action has one. */
+  readonly failed: string[]
+  value(expr: Expr): number
+  note(text: string, data?: Record<string, Json>): void
+}
+
+interface Run {
+  events: GameEvent[]
+  answers: { question: string; choice: string }[]
+  asked: number
+  question: Question | null
+  depth: string[]
+  version: number
+  cache: { version: number; actives: Map<string, Active[]>; listeners: Map<string, { active: Active; listener: Listener }[]> }
+  statDepth: string[]
+  readOnly: boolean
+  /** Damage taken since the command began, for concentration. */
+  damageTaken: Record<string, number>
+}
+
+const MAX_DEPTH = 32
+
+export class World {
+  readonly state: GameState
+  readonly content: Content
+  readonly run: Run
+
+  constructor(state: GameState, content: Content, options: { answers?: { question: string; choice: string }[]; readOnly?: boolean } = {}) {
+    this.state = state
+    this.content = content
+    this.run = {
+      events: [], answers: options.answers ?? [], asked: 0, question: null, depth: [], version: 0,
+      cache: { version: -1, actives: new Map(), listeners: new Map() }, statDepth: [], readOnly: options.readOnly ?? false, damageTaken: {},
+    }
+  }
+
+  // ---- looking things up ----
+
+  creature(id: string): CreatureState {
+    const creature = this.state.creatures[id]
+    if (!creature) throw new RuleError(`there is no creature "${id}"`)
+    return creature
+  }
+  itemState(id: string): ItemState {
+    const item = this.state.items[id]
+    if (!item) throw new RuleError(`there is no item "${id}"`)
+    return item
+  }
+  name(id: string): string {
+    return this.state.creatures[id]?.name ?? id
+  }
+  /** Ids of everyone taking part: in the fight if there is one, otherwise all. */
+  present(): string[] {
+    return this.state.encounter ? Object.keys(this.state.encounter.positions) : Object.keys(this.state.creatures)
+  }
+  isAlly(a: string, b: string): boolean {
+    return this.creature(a).side === this.creature(b).side
+  }
+  isUp(id: string): boolean {
+    return !this.creature(id).dead && !this.has(id, 'feature.dying')
+  }
+  hp(id: string): number {
+    return this.stat(id, 'hp').total - this.creature(id).damage
+  }
+  has(id: string, feature: string): boolean {
+    return this.actives(id).some((active) => active.feature.id === feature)
+  }
+  /** Does it match a creature type, subtype or alignment axis? */
+  is(id: string, what: string | string[]): boolean {
+    const creature = this.creature(id)
+    const axes = { L: 'lawful', C: 'chaotic', G: 'good', E: 'evil' } as Record<string, string>
+    const traits = [creature.type, ...creature.subtypes, ...[...creature.alignment].map((letter) => axes[letter] ?? 'neutral')]
+    return asList(what).some((entry) => traits.includes(entry))
+  }
+  /** The active instance of a feature on a creature, for reading or changing its state. */
+  instanceOf(feature: string, id: string): Instance {
+    const found = this.own(id).find((active) => active.feature.id === feature)
+    if (!found) throw new RuleError(`${this.name(id)} does not have ${feature}`)
+    return found.instance
+  }
+  worn(id: string): ItemState[] {
+    return Object.values(this.state.items).filter((item) => item.where.at === 'worn' && item.where.creature === id)
+  }
+
+  // ---- features ----
+
+  touch(): void {
+    this.run.version++
+  }
+  private cache(): Run['cache'] {
+    const { run } = this
+    if (run.cache.version !== run.version) run.cache = { version: run.version, actives: new Map(), listeners: new Map() }
+    return run.cache
+  }
+  private own(id: string): Active[] {
+    const cache = this.cache()
+    const key = `own ${id}`
+    const known = cache.actives.get(key)
+    if (known) return known
+    const worn = new Map(this.worn(id).map((item) => [item.id, item]))
+    const result: Active[] = []
+    for (const instance of Object.values(this.state.instances)) {
+      if (instance.bearer.kind === 'creature' ? instance.bearer.id !== id : instance.bearer.kind !== 'item' || !worn.has(instance.bearer.id)) continue
+      const natural = instance.state['$weapon']
+      result.push({
+        feature: this.content.feature(instance.feature), instance, bearer: id, owner: id,
+        item: instance.bearer.kind === 'item' ? instance.bearer.id : typeof natural === 'string' ? natural : null, zone: null,
+      })
+    }
+    cache.actives.set(key, result)
+    return result
+  }
+  /** All features working for a creature: its own, those of worn items, and auras of others. */
+  actives(id: string): Active[] {
+    const cache = this.cache()
+    const known = cache.actives.get(id)
+    if (known) return known
+    const result = [...this.own(id)]
+    cache.actives.set(id, result)
+    for (const other of this.present()) {
+      for (const active of this.own(other)) {
+        const { aura } = active.feature
+        if (!aura || (other === id ? !aura.self : !this.auraReaches(aura.affects, other, id))) continue
+        if (this.creature(other).dead || !this.holds(active.feature.when, active, {})) continue
+        const radius = aura.radius === undefined ? Infinity : this.value(aura.radius, active)
+        if (other !== id && this.distance(other, id) > radius) continue
+        const lent: Active = { ...active, feature: this.content.feature(aura.feature), bearer: id, owner: other, item: null }
+        if (this.holds(aura.when, lent, {})) result.push(lent)
+      }
+    }
+    return result
+  }
+  private auraReaches(affects: 'allies' | 'enemies' | 'everyone' | 'linked', from: string, to: string): boolean {
+    if (affects === 'everyone') return true
+    if (affects === 'linked') return this.creature(to).link?.to === from || this.creature(from).link?.to === to
+    return this.isAlly(from, to) === (affects === 'allies')
+  }
+  /** Distance in feet between two creatures; 0 outside of a fight. Set by the space module. */
+  distance(a: string, b: string): number {
+    return distanceBetween(this, a, b)
+  }
+
+  // ---- values and conditions ----
+
+  /** Works out a value for a feature. */
+  value(expr: Expr, active?: Active, query: Query = {}, creature = active?.owner): number {
+    return evalExpr(expr, (name) => {
+      const [family, ...rest] = name.split('.')
+      const key = rest.join('.')
+      if (name === 'caster.level') return Number(active?.instance.state['casterLevel'] ?? query.casterLevel ?? (creature ? this.stat(creature, 'caster-level').total : 0))
+      if (family === 'state') return Number(active?.instance.state[key] ?? 0)
+      if (!creature) throw new RuleError(`the value "${name}" needs a creature`)
+      if (name === 'level' || name === 'bab' || name === 'mythic.tier') return this.stat(creature, name).total
+      if (family === 'class' || family === 'path') return this.creature(creature).progressions.find((p) => p.id === name)?.level ?? 0
+      if (family === 'mod') return this.mod(creature, key as Ability)
+      if (family === 'score') return this.stat(creature, name).total
+      if (family === 'stat') return this.stat(creature, key).total
+      if (family === 'rule') return Number(this.rule(creature, key))
+      if (family === 'uses') return this.usesLeft(creature, key)
+      if (name === 'spell.level') return Number(active?.instance.state['spellLevel'] ?? 0)
+      throw new RuleError(`the value "${name}" is not known here`)
+    })
+  }
+  mod(id: string, ability: Ability): number {
+    if (this.creature(id).scores[ability] === null) return 0
+    const total = this.stat(id, `score.${ability}`).total
+    return Math.floor((Math.max(0, total) - 10) / 2)
+  }
+  holds(when: When | undefined, active: Active, query: Query): boolean {
+    if (!when) return true
+    const { bearer } = active
+    if (when.all && !when.all.every((w) => this.holds(w, active, query))) return false
+    if (when.any && !when.any.some((w) => this.holds(w, active, query))) return false
+    if (when.not && this.holds(when.not, active, query)) return false
+    if (when.using && (active.item === null || active.item !== query.weapon)) return false
+    if (when.tag !== undefined && !asList(when.tag).some((tag) => query.tags?.includes(tag === '$choice' ? String(active.instance.state['choice']) : tag))) return false
+    if (when.has !== undefined && !this.own(bearer).some((a) => a.feature.id === when.has)) return false
+    if (when.is !== undefined && !this.is(bearer, when.is)) return false
+    if (when['target-has'] !== undefined && !(query.target && this.own(query.target).some((a) => a.feature.id === when['target-has']))) return false
+    if (when['target-is'] !== undefined && !(query.target && this.is(query.target, when['target-is']))) return false
+    if (when.wearing !== undefined) {
+      const kinds: string[] = this.worn(bearer).map((item) => this.content.item(item.base).armor?.kind ?? '').filter(Boolean)
+      if (!kinds.some((kind) => kind !== 'shield')) kinds.push('none')
+      if (!asList(when.wearing).some((kind) => kinds.includes(kind))) return false
+    }
+    if (when['at-least']) {
+      const [left, right] = when['at-least']
+      if (this.value(left, active, query) < this.value(right, active, query)) return false
+    }
+    return true
+  }
+
+  /** Any number of a creature, with its breakdown. */
+  stat(id: string, name: string, query: Query = {}): Total {
+    const { statDepth } = this.run
+    const step = `${name} of ${id}`
+    if (statDepth.length >= MAX_DEPTH) throw new RuleError(`values depend on each other in a circle: ${statDepth.slice(-6).join(' → ')}`)
+    statDepth.push(step)
+    try {
+      return stack(baseParts(this, this.creature(id), name, query).concat(this.modifiers(id, name, query)).filter((part) => countsForAc(name, part, query.tags ?? [])))
+    } finally {
+      statDepth.pop()
+    }
+  }
+  modifiers(id: string, name: string, query: Query = {}): Part[] {
+    const family = name.startsWith('save.') ? 'save.all' : name.startsWith('skill.') ? 'skill.all' : null
+    const parts: Part[] = []
+    for (const active of this.actives(id)) {
+      const { feature } = active
+      if (feature.modifiers.length === 0) continue
+      for (const modifier of feature.modifiers) {
+        if (modifier.stat !== name && modifier.stat !== family) continue
+        if (!this.holds(feature.when, active, query) || !this.holds(modifier.when, active, query)) continue
+        const separate = feature.stacking === 'stack' ? `/${active.instance.id}` : ''
+        parts.push({ value: this.value(modifier.value, active, query), type: modifier.type, label: feature.name, source: feature.id + separate })
+      }
+    }
+    return parts
+  }
+  /** A rule of the game as it applies to this creature right now. */
+  rule(id: string, name: 'can-act' | 'can-attack' | 'can-cast' | 'can-move' | 'helpless' | 'prone' | 'threatens', query?: Query): boolean
+  rule(id: string, name: string, query?: Query): boolean | number | string
+  rule(id: string, name: string, query: Query = {}): boolean | number | string {
+    const info = lookupName(this.content.rules, name)
+    if (!info) throw new RuleError(`there is no rule "${name}"`)
+    let value = info.default
+    let added = 0
+    for (const active of this.actives(id)) {
+      for (const change of active.feature.rules) {
+        if (change.rule !== name || !this.holds(active.feature.when, active, query) || !this.holds(change.when, active, query)) continue
+        if (change.add !== undefined) added += this.value(change.add, active, query)
+        else if (typeof change.set === 'number') value = value === info.default ? change.set : Math.max(value as number, change.set)
+        else if (change.set !== info.default) value = change.set!
+      }
+    }
+    return typeof value === 'number' ? value + added : value
+  }
+
+  // ---- moments ----
+
+  /** Lets every listening feature have its say. The same event object is passed on and returned. */
+  emit<M extends Moment>(moment: M, event: Moments[M]): Moments[M] {
+    const info = MOMENTS[moment]
+    if (this.run.readOnly && !info.reads) throw new RuleError(`"${moment}" cannot happen while something is only being calculated`)
+    const roles = event as unknown as Record<string, unknown>
+    const listening = this.listeners(moment)
+    for (const { active, listener } of listening) {
+      if (this.state.instances[active.instance.id] !== active.instance) continue
+      if (this.creature(active.bearer).dead && !moment.startsWith('creature.')) continue
+      const role = listener.as ?? info.roles[0]!
+      if (role !== 'anyone' && roles[role] !== active.bearer) continue
+      const other = info.roles.map((r) => roles[r]).find((id) => typeof id === 'string' && id !== active.bearer && this.state.creatures[id])
+      const query: Query = {
+        tags: (roles['tags'] as string[] | undefined) ?? [],
+        weapon: (roles['weapon'] as string | null | undefined) ?? undefined,
+        target: (other as string | undefined) ?? (typeof roles[role] === 'string' ? (roles[role] as string) : undefined),
+      }
+      if (!this.holds(active.feature.when, active, query) || !this.holds(listener.when, active, query)) continue
+      this.runHandler(moment, listener, active, event)
+    }
+    return event
+  }
+  private listeners(moment: Moment): { active: Active; listener: Listener }[] {
+    const cache = this.cache()
+    const known = cache.listeners.get(moment)
+    if (known) return known
+    const found: { active: Active; listener: Listener }[] = []
+    const collect = (active: Active) => {
+      const listeners = active.feature.on[moment]
+      if (listeners) for (const listener of asList(listeners)) found.push({ active, listener })
+    }
+    const everyone = Object.keys(this.state.creatures)
+    for (const id of everyone) this.actives(id).forEach(collect)
+    for (const instance of Object.values(this.state.instances)) {
+      if (instance.bearer.kind === 'zone') {
+        const zone = this.state.zones[instance.bearer.id]
+        if (zone) collect({ feature: this.content.feature(instance.feature), instance, bearer: zone.source, owner: zone.source, item: null, zone: zone.id })
+      } else if (moment === 'rest' && instance.bearer.kind === 'item') {
+        const where = this.state.items[instance.bearer.id]?.where
+        if (where?.at === 'carried') collect({ feature: this.content.feature(instance.feature), instance, bearer: where.creature, owner: where.creature, item: instance.bearer.id, zone: null })
+      }
+    }
+    found.sort((a, b) =>
+      BANDS.indexOf(a.listener.band) - BANDS.indexOf(b.listener.band)
+      || compare(a.active.bearer, b.active.bearer) || compare(a.active.instance.id, b.active.instance.id))
+    cache.listeners.set(moment, found)
+    return found
+  }
+  private runHandler(moment: Moment, listener: Listener, active: Active, event: unknown): void {
+    const { depth } = this.run
+    if (depth.length >= MAX_DEPTH) throw new RuleError(`features keep triggering each other: ${depth.slice(-6).join(' → ')}`)
+    const handler = this.content.handlers.get(listener.handler)
+    if (handler?.type !== 'moment') throw new RuleError(`there is no handler "${listener.handler}"`)
+    depth.push(`${active.feature.name} (${moment})`)
+    try {
+      const ctx = this.extend<HandlerContext>({
+        self: active.bearer, params: handler.params.parse(listener.params), feature: active.feature, instance: active.instance, item: active.item, zone: active.zone,
+        value: (expr: Expr) => this.value(expr, active),
+        note: (text: string, data: Record<string, Json> = {}) => this.log({ type: 'note', who: active.bearer, feature: active.feature.id, text, data }),
+      })
+      handler.run(ctx, event, moment)
+      if (this.run.question) throw new QuestionSignal(this.run.question)
+    } finally {
+      depth.pop()
+    }
+  }
+  /** This world plus some fields of its own. All shared data sits in `state` and `run`, so nothing is copied. */
+  extend<T extends World>(fields: Omit<T, keyof World> & Partial<World>): T {
+    return Object.assign(Object.create(this) as T, fields)
+  }
+
+  // ---- events, dice, questions ----
+
+  log(event: EventBody): void {
+    this.mustWrite('log')
+    this.run.events.push({ ...event, seq: this.run.events.length })
+  }
+  mustWrite(what: string): void {
+    if (this.run.question) throw new QuestionSignal(this.run.question)
+    if (this.run.readOnly) throw new RuleError(`${what}: not possible while something is only being calculated`)
+  }
+  newId(prefix: string): string {
+    this.mustWrite('new id')
+    return `${prefix}-${++this.state.counter}`
+  }
+  /** One plain die, without anybody interfering. */
+  die(sides: number): number {
+    this.mustWrite('dice')
+    return rollDie(this.state.dice, sides)
+  }
+  /** Rolls something like 2d6+3 and logs it. */
+  roll(dice: string, roller: string, purpose: string, times = 1): number {
+    const { count, sides, bonus } = parseDice(dice)
+    const results = Array.from({ length: count * Math.max(0, times) }, () => this.die(sides))
+    const total = results.reduce((sum, n) => sum + n, 0) + bonus * Math.max(0, times)
+    if (results.length > 0) this.log({ type: 'roll', roller, purpose, die: `d${sides}`, results, bonus: bonus * times, total })
+    return total
+  }
+  /** A d20 roll that features may replace, repeat or reinterpret. */
+  d20(roller: string, purpose: string, tags: string[] = []): { natural: number; bonus: number } {
+    const before = this.emit('roll.before', { roller, purpose, tags, count: 1, keep: 'high', forced: null })
+    const rolled = before.forced === null ? Array.from({ length: Math.max(1, before.count) }, () => this.die(20)) : [before.forced]
+    const natural = before.keep === 'high' ? Math.max(...rolled) : Math.min(...rolled)
+    const after = this.emit('roll.after', { roller, purpose, tags, natural, countsAs: natural, bonus: 0 })
+    return { natural: after.countsAs, bonus: after.bonus }
+  }
+  /**
+   * Asks a player (or the AI). If the answer isn't known yet, the command stops here and is run again from
+   * its beginning once it is; everything before this line then happens in exactly the same way.
+   */
+  ask(question: { kind: string; decider: string; prompt: string; options: Option[]; about?: Record<string, Json> }): string {
+    this.mustWrite('question')
+    if (question.options.length === 0) throw new RuleError('a question needs options')
+    const standing = this.creature(question.decider).policies[question.kind]
+    if (standing !== undefined && question.options.some((o) => o.id === standing)) return standing
+    const id = `${this.run.asked++}:${question.kind}`
+    const answer = this.run.answers[this.run.asked - 1]
+    if (answer) {
+      if (answer.question !== id || !question.options.some((o) => o.id === answer.choice)) {
+        throw new RuleError(`the answer "${answer.choice}" to "${answer.question}" does not fit the question "${id}"`)
+      }
+      return answer.choice
+    }
+    const { about = {}, ...rest } = question
+    this.run.question = { id, about, ...rest }
+    throw new QuestionSignal(this.run.question)
+  }
+  askYesNo(kind: string, decider: string, prompt: string, about: Record<string, Json> = {}): boolean {
+    return this.ask({ kind, decider, prompt, about, options: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }] }) === 'yes'
+  }
+
+  // ---- resources ----
+
+  usesLeft(id: string, resource: string): number {
+    if (this.rule(id, `unlimited.${resource}`)) return Infinity
+    return this.stat(id, `resource.${resource}`).total - (this.creature(id).resources[resource] ?? 0)
+  }
+  /** Spends uses; false if there are not enough. */
+  spend(id: string, resource: string, amount = 1): boolean {
+    this.mustWrite('spend')
+    const event = this.emit('resource.spending', { who: id, resource, amount })
+    if (this.usesLeft(id, resource) < event.amount) return false
+    const { resources } = this.creature(id)
+    resources[resource] = (resources[resource] ?? 0) + event.amount
+    const left = this.usesLeft(id, resource)
+    this.log({ type: 'spent', who: id, resource, left: Number.isFinite(left) ? left : -1 })
+    return true
+  }
+
+  // ---- saves ----
+
+  save(saver: string, type: 'fort' | 'ref' | 'will', dc: number, options: { source: string; against: string; tags?: string[] }): boolean {
+    const tags = [type, ...(options.tags ?? [])]
+    const before = this.emit('save.before', { saver, source: options.source, type, dc, tags, automatic: null })
+    const stat = this.stat(saver, `save.${type}`, { tags, target: options.source })
+    let natural = 0
+    let bonus = stat.total
+    let success = before.automatic ?? false
+    if (before.automatic === null) {
+      const roll = this.d20(saver, `save.${type}`, tags)
+      natural = roll.natural
+      bonus += roll.bonus
+      const decided = natural === 1 && this.rule(saver, 'natural-one-misses') ? false : natural === 20 && this.rule(saver, 'natural-twenty-hits') ? true : null
+      success = decided ?? natural + bonus >= before.dc
+    }
+    const after = this.emit('save.after', { saver, source: options.source, type, dc: before.dc, tags, total: natural + bonus, success })
+    this.log({ type: 'save', saver, source: options.source, save: type, natural, bonus, total: natural + bonus, dc: before.dc, success: after.success, against: options.against, parts: stat.parts })
+    return after.success
+  }
+  /** Base save from classes or stat block, without abilities. */
+  baseSave(id: string, type: 'fort' | 'ref' | 'will'): number {
+    return saveBase(this, this.creature(id), type)
+  }
+
+  // ---- damage and healing ----
+
+  damage(options: { target: string; source: string; parts: DamagePart[]; tags?: string[]; weapon?: string | null; critical?: boolean; half?: boolean }): number {
+    return dealDamage(this, options)
+  }
+  heal(target: string, amount: number, source: string): number {
+    this.mustWrite('heal')
+    const creature = this.creature(target)
+    if (creature.dead) return 0
+    const event = this.emit('healing.applying', { target, source, amount })
+    const healed = Math.min(creature.damage, Math.max(0, Math.floor(event.amount)))
+    creature.damage -= healed
+    if (healed > 0) creature.stable = true
+    this.log({ type: 'heal', target, source, amount: healed, hp: this.hp(target) })
+    this.wakeUp(target)
+    return healed
+  }
+  private wakeUp(id: string): void {
+    const hp = this.hp(id)
+    if (hp >= 0) this.removeFeature(id, 'feature.dying', 'healed')
+    if (hp > 0) this.removeFeature(id, 'feature.disabled', 'healed')
+  }
+  temporaryHp(target: string, amount: number): void {
+    this.mustWrite('temporary hit points')
+    const creature = this.creature(target)
+    creature.temporary = Math.max(creature.temporary, Math.floor(amount))
+  }
+  abilityDamage(target: string, ability: Ability, amount: number, source: string): void {
+    this.mustWrite('ability damage')
+    const creature = this.creature(target)
+    if (creature.scores[ability] === null || this.rule(target, 'immune.ability-damage')) return this.log({ type: 'immune', target, to: 'ability damage' })
+    const event = this.emit('ability-damage.applying', { target, source, ability, amount })
+    if (event.amount <= 0) return
+    creature.abilityDamage[ability] = (creature.abilityDamage[ability] ?? 0) + event.amount
+    this.log({ type: 'ability-damage', target, source, ability, amount: event.amount })
+    if (this.stat(target, `score.${ability}`).total <= 0) {
+      if (ability === 'con') this.kill(target, source)
+      else this.applyFeature(target, 'feature.collapsed', { source })
+    }
+    this.checkDown(target, source, null)
+  }
+  negativeLevels(target: string, count: number, source: string): void {
+    this.mustWrite('negative levels')
+    if (this.rule(target, 'immune.negative-levels')) return this.log({ type: 'immune', target, to: 'negative levels' })
+    const creature = this.creature(target)
+    creature.negativeLevels = Math.max(0, creature.negativeLevels + count)
+    if (this.stat(target, 'level').total <= 0) this.kill(target, source)
+    this.checkDown(target, source, null)
+  }
+  /** Falls, dies or stays up, depending on the current hit points. */
+  checkDown(who: string, by: string, weapon: string | null): void {
+    const creature = this.creature(who)
+    if (creature.dead) return
+    const hp = this.hp(who)
+    if (hp > 0) return
+    const con = creature.scores.con === null ? 0 : this.stat(who, 'score.con').total
+    if (this.rule(who, 'dies-at-zero') || (hp <= -Math.max(1, con) && this.rule(who, 'death-threshold'))) {
+      this.kill(who, by, weapon)
+      return
+    }
+    if (hp === 0) {
+      this.applyFeature(who, 'feature.disabled', { source: who })
+      return
+    }
+    if (this.rule(who, 'fights-below-zero') || this.has(who, 'feature.dying')) return
+    if (this.emit('creature.dropping', { who, by, prevented: false, weapon }).prevented) return
+    creature.stable = false
+    this.applyFeature(who, 'feature.dying', { source: who })
+    this.log({ type: 'dropped', who, by })
+    this.emit('creature.dropped', { who, by, weapon })
+  }
+  kill(who: string, by: string, weapon: string | null = null): void {
+    this.mustWrite('kill')
+    const creature = this.creature(who)
+    if (creature.dead || this.emit('creature.dying', { who, by, prevented: false, weapon }).prevented) return
+    const wasUp = !this.has(who, 'feature.dying')
+    creature.dead = true
+    this.touch()
+    if (wasUp) this.emit('creature.dropped', { who, by, weapon })
+    this.log({ type: 'died', who, by })
+    this.emit('creature.died', { who, by, weapon })
+    for (const other of Object.values(this.state.creatures)) {
+      if (other.link?.to === who && other.link.as === 'summon') this.leave(other.id)
+    }
+  }
+  /** Takes a creature out of the fight and the game (summons that vanish). */
+  leave(id: string): void {
+    this.mustWrite('leave')
+    const { encounter } = this.state
+    if (encounter) {
+      const index = encounter.order.findIndex((entry) => entry.creature === id)
+      if (index >= 0) {
+        encounter.order.splice(index, 1)
+        if (index < encounter.current || (index === encounter.current && index === encounter.order.length)) encounter.current = Math.max(-1, encounter.current - 1)
+      }
+      delete encounter.positions[id]
+      delete encounter.turns[id]
+    }
+    this.log({ type: 'left', who: id })
+    for (const instance of Object.values(this.state.instances)) if (instance.bearer.id === id) delete this.state.instances[instance.id]
+    for (const item of this.worn(id)) delete this.state.items[item.id]
+    this.creature(id).dead = true
+    this.touch()
+  }
+
+  // ---- applying and removing features ----
+
+  applyFeature(target: string, featureId: string, options: { source: string; duration?: Duration; ends?: Ends[]; state?: Record<string, Json>; query?: Query; active?: Active; silent?: boolean }): string | null {
+    this.mustWrite('apply')
+    const feature = this.content.feature(featureId)
+    if (this.creature(target).dead) return null
+    const event = this.emit('feature.applying', { target, source: options.source, feature: featureId, tags: feature.tags, prevented: false })
+    const immuneTo = feature.tags.find((tag) => this.rule(target, `immune.${tag}`))
+    if (event.prevented || immuneTo) {
+      this.log({ type: 'immune', target, to: immuneTo ?? feature.name })
+      return null
+    }
+    const ends = options.ends ?? this.endsFor(options.duration ?? 'permanent', options.source, options.query, options.active)
+    const existing = Object.values(this.state.instances).find((i) => i.feature === featureId && i.bearer.kind === 'creature' && i.bearer.id === target)
+    if (existing && feature.stacking === 'ignore') return existing.id
+    if (existing && feature.stacking === 'refresh') {
+      if (existing.source === 'build') return existing.id
+      existing.ends = longer(existing.ends, ends)
+      Object.assign(existing.state, options.state)
+      this.touch()
+      return existing.id
+    }
+    if (feature.kind === 'stance') this.makeRoomForStance(target, feature)
+    const id = this.addInstance({ id: this.newId(featureId.slice('feature.'.length)), feature: featureId, bearer: { kind: 'creature', id: target }, source: options.source, ends, state: { ...structuredClone(feature.state), ...options.state } })
+    if (!options.silent) this.log({ type: 'applied', target, source: options.source, feature: featureId, instance: id })
+    this.emit('feature.applied', { target, source: options.source, feature: featureId, instance: id })
+    return this.state.instances[id] ? id : null
+  }
+  addInstance(instance: Instance): string {
+    this.mustWrite('add')
+    this.state.instances[instance.id] = instance
+    for (const granted of this.content.feature(instance.feature).features) {
+      const definition = this.content.feature(granted)
+      this.addInstance({ id: `${instance.id}>${granted.slice('feature.'.length)}`, feature: granted, bearer: instance.bearer, source: instance.source, ends: [], state: { ...structuredClone(definition.state), ...(instance.state['$weapon'] === undefined ? {} : { $weapon: instance.state['$weapon'] }) } })
+    }
+    this.touch()
+    return instance.id
+  }
+  private makeRoomForStance(target: string, feature: Feature): void {
+    for (const tag of feature.tags) {
+      const active = this.own(target).filter((a) => a.feature.kind === 'stance' && a.feature.tags.includes(tag) && a.feature.id !== feature.id)
+      const slots = Number(this.rule(target, `stance-slots.${tag}`))
+      for (const old of active.slice(0, Math.max(0, active.length - slots + 1))) this.removeInstance(old.instance.id, 'replaced')
+    }
+  }
+  endsFor(duration: Duration, source: string, query: Query = {}, active?: Active): Ends[] {
+    if (duration === 'permanent') return []
+    if (duration === 'combat') return [{ on: 'combat-end' }]
+    if (duration === 'rest') return [{ on: 'rest' }]
+    if (duration === 'concentration') return [{ on: 'concentration', creature: source }]
+    const [amount, factor] = 'rounds' in duration ? [duration.rounds, 1] : 'minutes' in duration ? [duration.minutes, 10] : [duration.hours, 600]
+    return [{ on: 'rounds', left: Math.max(1, Math.floor(this.value(amount, active, query, source) * factor)), creature: source }]
+  }
+  removeInstance(id: string, reason: string): void {
+    this.mustWrite('remove')
+    const instance = this.state.instances[id]
+    if (!instance) return
+    for (const key of Object.keys(this.state.instances)) if (key === id || key.startsWith(`${id}>`)) delete this.state.instances[key]
+    this.touch()
+    if (instance.bearer.kind === 'zone') {
+      const zone = this.state.zones[instance.bearer.id]
+      if (zone) {
+        delete this.state.zones[zone.id]
+        this.log({ type: 'zone', zone: zone.id, name: zone.name, squares: zone.squares, gone: true })
+      }
+      return
+    }
+    if (instance.bearer.kind !== 'creature' || !this.state.creatures[instance.bearer.id]) return
+    this.log({ type: 'removed', target: instance.bearer.id, feature: instance.feature, reason })
+    this.emit('feature.expired', { target: instance.bearer.id, source: instance.source, feature: instance.feature })
+  }
+  /** Removes every active copy of a feature that isn't part of the creature's build. */
+  removeFeature(target: string, feature: string, reason: string): boolean {
+    const found = Object.values(this.state.instances).filter((i) => i.feature === feature && i.bearer.kind === 'creature' && i.bearer.id === target && i.source !== 'build')
+    found.forEach((instance) => this.removeInstance(instance.id, reason))
+    return found.length > 0
+  }
+  removeWhere(test: (ends: Ends, instance: Instance) => boolean, reason: string): void {
+    for (const instance of Object.values(this.state.instances)) {
+      if (this.state.instances[instance.id] && instance.ends.some((ends) => test(ends, instance))) this.removeInstance(instance.id, reason)
+    }
+  }
+  /** Counts down everything that lasts for rounds and belongs to `creature`. */
+  countDown(rounds: number, belongs: (creature: string) => boolean): void {
+    for (const instance of Object.values(this.state.instances)) {
+      for (const ends of instance.ends) if (ends.on === 'rounds' && belongs(ends.creature)) ends.left -= rounds
+    }
+    this.removeWhere((ends) => ends.on === 'rounds' && ends.left <= 0, 'over')
+  }
+}
+
+export type { AttackSlot }
+
+const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+const TOUCH_IGNORES = new Set(['armor', 'shield', 'natural-armor', 'armor-enhancement', 'shield-enhancement', 'natural-armor-enhancement'])
+function countsForAc(name: string, part: Part, tags: string[]): boolean {
+  if (name !== 'ac') return true
+  if (tags.includes('touch') && TOUCH_IGNORES.has(part.type)) return false
+  if (tags.includes('flat-footed') && (part.type === 'dodge' || part.source === 'base/dex') && part.value > 0) return false
+  return true
+}
+
+function longer(old: Ends[], fresh: Ends[]): Ends[] {
+  if (old.length === 0 || fresh.length === 0) return []
+  const rounds = (ends: Ends[]) => ends.find((e) => e.on === 'rounds')?.left ?? -1
+  return rounds(old) > rounds(fresh) ? old : fresh
+}
+
+// Imported last: these modules use the class above.
+import { dealDamage } from './damage.ts'
+import { distanceBetween } from './space.ts'

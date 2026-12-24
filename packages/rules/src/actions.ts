@@ -1,0 +1,375 @@
+// Runs actions and spells from their building blocks.
+import { bookState, spellbooks, spellLevelIn } from './build.ts'
+import { fight, losesDex, provoke, resolveAttack, sees, threatRange, triggerReady } from './combat.ts'
+import type { Book, DamagePart } from './moments.ts'
+import type { Action, Cost, Json } from './schema.ts'
+import * as space from './space.ts'
+import type { Point } from './state.ts'
+import { stack, type Part } from './bonus.ts'
+import type { ActionContext, Query, World } from './world.ts'
+
+export interface Aim {
+  targets?: string[] | undefined
+  at?: Point | undefined
+}
+export interface Performance {
+  actor: string
+  action: Action
+  aim: Aim
+  casterLevel: number
+  dc: number
+  tags: string[]
+  /** Spell level, for values and dispelling. */
+  level: number
+}
+
+export function costOf(w: World, id: string, action: Action): Cost {
+  return w.emit('action.paying', { who: id, action: action.id, tags: action.tags, cost: action.cost }).cost
+}
+/** The special actions a creature has: from its features and the engine's own. */
+export function actionsOf(w: World, id: string): string[] {
+  const own = w.actives(id).flatMap((active) => active.feature.actions)
+  return [...new Set(w.emit('actions.listing', { who: id, actions: ['action.fight-defensively', ...own] }).actions)]
+}
+
+export const actionValue = (w: World, p: Pick<Performance, 'actor' | 'casterLevel'>, expr: number | string | undefined, fallback = 0): number =>
+  expr === undefined ? fallback : w.value(expr, undefined, { casterLevel: p.casterLevel }, p.actor)
+
+export function rangeOf(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>): number {
+  const { range } = p.action.target
+  return range === 'touch' ? w.stat(p.actor, 'reach').total : actionValue(w, p, range)
+}
+export function maxTargets(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>): number {
+  if (p.action.shots !== undefined) return Math.max(1, actionValue(w, p, p.action.shots, 1))
+  return p.action.target.kind === 'creatures' ? Math.max(1, actionValue(w, p, p.action.target.count, 1)) : 1
+}
+/** Why this creature can't be chosen, or null if it can. */
+export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, id: string): string | null {
+  const { target } = p.action
+  if (!w.state.creatures[id]) return 'does not exist'
+  if (w.creature(id).dead && !p.action.tags.includes('targets-dead')) return 'already dead'
+  if (target.who === 'allies' && !w.isAlly(p.actor, id)) return 'only for allies'
+  if (target.who === 'enemies' && w.isAlly(p.actor, id)) return 'only against enemies'
+  if (target.only.length > 0 && !w.is(id, target.only)) return `only affects ${target.only.join(', ')}`
+  if (w.is(id, target.except)) return `does not affect ${target.except.join(', ')}`
+  if (!w.state.encounter || id === p.actor) return null
+  if (!sees(w, p.actor, id)) return 'cannot be seen'
+  const from = space.squaresOf(w, p.actor)
+  const to = space.squaresOf(w, id)
+  if (target.range === 'touch' ? !space.withinReach(from, to, rangeOf(w, p)) : space.distanceOf(from, to) > rangeOf(w, p)) return 'out of range'
+  return space.hasLine(space.map(w), from, to) ? null : 'no line of effect'
+}
+export function areaOf(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, at: Point | undefined): Point[] {
+  const { target } = p.action
+  const size = actionValue(w, p, target.size)
+  const m = space.map(w)
+  if (target.kind === 'burst') {
+    if (target.range === 0) return space.burstAround(w, p.actor, size)
+    return at ? space.burst(m, at, size) : []
+  }
+  if (target.kind === 'square') return at ? space.squaresAt(at, 1) : []
+  if (!at) return []
+  return target.kind === 'cone' ? space.cone(w, p.actor, at, size) : target.kind === 'line' ? space.line(w, p.actor, at, size) : []
+}
+export function aimProblem(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, aim: Aim): string | null {
+  const { target } = p.action
+  if (target.kind === 'self') return null
+  if (target.kind === 'creature' || target.kind === 'creatures' || p.action.shots !== undefined) {
+    const targets = aim.targets ?? []
+    if (targets.length === 0) return 'needs a target'
+    if (targets.length > maxTargets(w, p)) return `at most ${maxTargets(w, p)} targets`
+    for (const id of targets) {
+      const problem = targetProblem(w, p, id)
+      if (problem) return `${w.name(id)}: ${problem}`
+    }
+    return null
+  }
+  if (target.kind === 'burst' && target.range === 0) return null
+  if (!aim.at) return 'needs a place'
+  if (target.kind === 'cone' || target.kind === 'line') return null
+  const m = space.map(w)
+  if (aim.at.x < 0 || aim.at.y < 0 || aim.at.x > m.width || aim.at.y > m.height) return 'outside of the map'
+  const from = space.squaresOf(w, p.actor)
+  const near = target.kind === 'burst'
+    ? [[-1, -1], [0, -1], [-1, 0], [0, 0]].map(([dx, dy]) => ({ ...aim.at!, x: aim.at!.x + dx!, y: aim.at!.y + dy! })).filter((s) => space.isOpen(m, s.x, s.y))
+    : [aim.at]
+  if (near.length === 0) return 'inside a wall'
+  if (space.distanceOf(from, near) > rangeOf(w, p)) return 'out of range'
+  return near.some((s) => space.hasLine(m, from, [s])) ? null : 'no line of effect'
+}
+
+export function perform(w: World, p: Performance): void {
+  const { actor, action, aim } = p
+  const inFight = w.state.encounter !== null
+  const area = inFight && ['burst', 'cone', 'line', 'square'].includes(action.target.kind) ? areaOf(w, p, aim.at) : []
+  const squares = area.map((s) => space.key(s.x, s.y))
+  const caught = action.target.kind === 'self'
+    ? [actor]
+    : area.length > 0
+      ? w.present().filter((id) => affected(w, p, id) && space.squaresOf(w, id).some((s) => squares.includes(space.key(s.x, s.y))))
+      : [...(aim.targets ?? [])]
+  if (action.spell) w.log({ type: 'cast', caster: actor, spell: action.id, at: aim.at ?? null, targets: [...new Set(caught)], squares })
+  else w.log({ type: 'used', actor, action: action.id, targets: [...new Set(caught)], squares })
+
+  const targets = action.shots !== undefined ? spread(caught, maxTargets(w, p)) : caught
+  const tags = [...new Set([...p.tags, ...action.tags, ...(action.spell ? ['spell', action.spell.school, ...action.spell.descriptors] : [])])]
+  const shared = action.target.kind !== 'creature' && action.shots === undefined ? rollDamage(w, p) : null
+  const saved = new Map<string, boolean>()
+  const resisted = new Map<string, boolean>()
+  const failed: string[] = []
+  const reached: string[] = []
+
+  for (const target of targets) {
+    if (w.creature(target).dead && !action.tags.includes('targets-dead')) continue
+    if (action.spell?.resistance && !resisted.has(target)) resisted.set(target, resists(w, p, target, tags))
+    if (resisted.get(target)) continue
+    let critical = false
+    if (action.attack) {
+      const outcome = touchAttack(w, p, target, tags)
+      if (outcome === 'miss') continue
+      critical = outcome === 'critical'
+    }
+    const willing = action.save?.harmless === true && w.isAlly(actor, target)
+    if (action.save && !willing && !saved.has(target)) saved.set(target, w.save(target, action.save.type, p.dc, { source: actor, against: action.name, tags }))
+    const success = saved.get(target) ?? false
+    if (action.save && !success) failed.push(target)
+    reached.push(target)
+    if (success && action.save?.effect === 'negates') {
+      applyAll(w, p, target, 'succeeded')
+      continue
+    }
+    const parts = shared ? shared.map((d) => ({ ...d })) : rollDamage(w, p)
+    if (parts.length > 0) {
+      const extra = w.stat(actor, 'damage.spell', { tags, target }).total
+      if (extra > 0 && action.spell) parts[0]!.amount += extra
+      if (critical) parts.push(...rollDamage(w, p).map((d) => ({ ...d, label: `${d.label} (critical)` })))
+      w.damage({ target, source: actor, parts, tags, half: success && action.save?.effect === 'half', critical })
+    }
+    if (action.heal) {
+      const amount = w.roll(action.heal.dice, actor, action.name, actionValue(w, p, action.heal.times, 1)) + actionValue(w, p, action.heal.bonus)
+      if (w.rule(target, 'heals-from-negative') && action.tags.includes('positive')) {
+        w.damage({ target, source: actor, parts: [{ amount, type: 'positive', label: action.name }], tags, half: success })
+      } else w.heal(target, amount, actor)
+    }
+    applyAll(w, p, target, success ? 'succeeded' : 'failed')
+  }
+
+  if (action.zone && squares.length > 0) createZone(w, p, squares)
+  if (action.toggle) toggle(w, actor, action.toggle)
+  if (action.handler) {
+    const handler = w.content.handlers.get(action.handler)
+    if (handler?.type !== 'action') throw new Error(`there is no action handler "${action.handler}"`)
+    handler.run(w.extend<ActionContext>({
+      self: actor, params: handler.params.parse(action.params), action, targets: [...new Set(reached.length > 0 || targets.length > 0 ? reached : [])], squares, at: aim.at ?? null, casterLevel: p.casterLevel, dc: p.dc, failed,
+      value: (expr) => actionValue(w, p, expr),
+      note: (text: string, data: Record<string, Json> = {}) => w.log({ type: 'note', who: actor, feature: action.id, text, data }),
+    }))
+  }
+}
+function affected(w: World, p: Performance, id: string): boolean {
+  const { target } = p.action
+  if (w.creature(id).dead) return false
+  if (target.who !== 'anyone' && w.isAlly(p.actor, id) !== (target.who === 'allies')) return false
+  return (target.only.length === 0 || w.is(id, target.only)) && !w.is(id, target.except)
+}
+/** Distributes missiles evenly over the chosen targets. */
+const spread = (targets: string[], shots: number): string[] => (targets.length === 0 ? [] : Array.from({ length: shots }, (_, i) => targets[i % targets.length]!))
+
+function rollDamage(w: World, p: Performance): DamagePart[] {
+  return p.action.damage.map((d) => ({
+    amount: (d.dice ? w.roll(d.dice, p.actor, p.action.name, actionValue(w, p, d.times, 1)) : 0) + actionValue(w, p, d.bonus),
+    type: d.type, label: p.action.name,
+  }))
+}
+function applyAll(w: World, p: Performance, target: string, result: 'failed' | 'succeeded'): void {
+  for (const entry of p.action.apply) {
+    if (p.action.save && entry.save !== 'always' && entry.save !== result) continue
+    const state: Record<string, Json> = { casterLevel: p.casterLevel, spellLevel: p.level, dc: p.dc, ...(p.action.spell ? { spell: p.action.id } : {}) }
+    for (const [key, value] of Object.entries(entry.state)) state[key] = actionValue(w, p, value)
+    w.applyFeature(entry.to === 'self' ? p.actor : target, entry.feature, { source: p.actor, duration: entry.duration, state, query: { casterLevel: p.casterLevel } })
+  }
+}
+function touchAttack(w: World, p: Performance, target: string, tags: string[]): 'hit' | 'critical' | 'miss' {
+  const ranged = p.action.attack === 'ranged-touch'
+  const attackTags = [...tags, ranged ? 'ranged' : 'melee', 'touch', ...(losesDex(w, target, p.actor) ? ['denied-dex'] : []), ...(w.distance(p.actor, target) <= 30 ? ['within-30'] : [])]
+  const query: Query = { tags: attackTags, target, ability: ranged ? 'dex' : 'str' }
+  const extra: Part[] = []
+  if (ranged && w.state.encounter) {
+    const melee = w.present().some((id) => id !== p.actor && id !== target && w.isAlly(id, p.actor) && w.isUp(id) && space.threatens(w, id, space.squaresOf(w, target), threatRange(w, id)))
+    const penalty = Number(w.rule(p.actor, 'into-melee-penalty', query))
+    if (melee && penalty !== 0) extra.push({ value: penalty, type: 'untyped', label: 'into melee', source: 'situation/into melee' })
+  }
+  const attack = stack([...w.stat(p.actor, 'attack', query).parts, ...extra])
+  const ac = w.stat(target, 'ac', { tags: [...attackTags, ...(attackTags.includes('denied-dex') ? ['flat-footed'] : [])], target: p.actor })
+  const cover = ranged && w.state.encounter && space.coverFor(w, p.actor, target, true) === 1 && !w.rule(p.actor, 'ignores-cover', query) ? 4 : 0
+  const roll = w.d20(p.actor, 'attack', attackTags)
+  const total = roll.natural + attack.total + roll.bonus
+  const against = ac.total + cover
+  const missChance = w.rule(p.actor, 'ignores-concealment', query) ? 0 : Math.max(0, ...w.modifiers(target, 'miss-chance', { tags: attackTags, target: p.actor }).map((m) => m.value))
+  let hit = roll.natural !== 1 && (roll.natural === 20 || total >= against)
+  const concealed = hit && missChance > 0 && w.die(100) <= missChance
+  if (concealed) hit = false
+  let critical = false
+  let confirm: { natural: number; total: number } | null = null
+  if (hit && roll.natural === 20 && p.action.damage.length > 0 && !w.rule(target, 'crit-immune', { tags: attackTags, target: p.actor })) {
+    const second = w.d20(p.actor, 'confirm', attackTags)
+    confirm = { natural: second.natural, total: second.natural + attack.total + second.bonus }
+    critical = second.natural === 20 || (second.natural !== 1 && confirm.total >= against)
+  }
+  let negated = false
+  if (hit) negated = w.emit('attack.hit', { attacker: p.actor, target, weapon: p.action.id, tags: attackTags, natural: roll.natural, critical, negated: false }).negated
+  w.log({
+    type: 'attack', attacker: p.actor, target, weapon: p.action.id, label: p.action.name, ranged, touch: true, opportunity: false, natural: roll.natural, bonus: attack.total + roll.bonus, total, ac: against,
+    outcome: negated ? 'negated' : critical ? 'critical' : hit ? 'hit' : concealed ? 'concealed' : 'miss', confirm, parts: attack.parts, acParts: ac.parts,
+  })
+  if (!hit) w.emit('attack.missed', { attacker: p.actor, target, weapon: p.action.id, tags: attackTags, natural: roll.natural })
+  return !hit || negated ? 'miss' : critical ? 'critical' : 'hit'
+}
+function resists(w: World, p: Performance, target: string, tags: string[]): boolean {
+  if (w.isAlly(p.actor, target) && p.action.save?.harmless) return false
+  const resistance = Math.max(0, ...w.modifiers(target, 'spell-resistance', { tags, target: p.actor }).map((m) => m.value))
+  if (resistance === 0) return false
+  const bonus = w.stat(p.actor, 'spell-penetration', { tags, target, casterLevel: p.casterLevel }).total
+  const roll = w.d20(p.actor, 'spell resistance', tags)
+  const total = roll.natural + bonus + roll.bonus
+  if (total >= resistance) return false
+  w.log({ type: 'resisted', target, caster: p.actor, spell: p.action.id, total, resistance })
+  w.emit('spell.resisted', { target, caster: p.actor, spell: p.action.id })
+  return true
+}
+export function createZone(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'dc' | 'level'>, squares: string[]): string {
+  const { zone } = p.action
+  if (!zone) throw new Error('this action has no zone')
+  const id = w.newId('zone')
+  w.state.zones[id] = { id, name: p.action.name, source: p.actor, squares, difficult: zone.difficult }
+  w.addInstance({
+    id: `${id}/effect`, feature: zone.feature, bearer: { kind: 'zone', id }, source: p.actor, ends: w.endsFor(zone.duration, p.actor, { casterLevel: p.casterLevel }),
+    state: { ...structuredClone(w.content.feature(zone.feature).state), casterLevel: p.casterLevel, dc: p.dc, spellLevel: p.level },
+  })
+  w.log({ type: 'zone', zone: id, name: p.action.name, squares })
+  return id
+}
+export function toggle(w: World, id: string, feature: string): void {
+  if (!w.removeFeature(id, feature, 'switched off')) w.applyFeature(id, feature, { source: id })
+}
+
+// ---- casting ----
+
+export interface CastOption {
+  book: string
+  spell: string
+  /** Level of the slot. */
+  level: number
+  /** How often it can still be cast. */
+  left: number
+  casterLevel: number
+  dc: number
+}
+export function castable(w: World, id: string): CastOption[] {
+  const options: CastOption[] = []
+  const creature = w.creature(id)
+  for (const book of spellbooks(w, id)) {
+    const state = creature.spellbooks[book.id] ?? { known: [], prepared: [], spent: [] }
+    const add = (spell: string, level: number, left: number) => options.push({ book: book.id, spell, level, left, casterLevel: casterLevel(w, id, book, spell), dc: spellDc(w, id, book, spell, level) })
+    if (book.casting.kind === 'prepared') {
+      const counted = new Map<string, CastOption>()
+      for (const { spell, level, used } of state.prepared) {
+        const key = `${spell}/${level}`
+        const known = counted.get(key)
+        // Level 0 spells are never used up.
+        const left = level === 0 ? Infinity : used ? 0 : 1
+        if (known) known.left += left
+        else {
+          add(spell, level, left)
+          counted.set(key, options.at(-1)!)
+        }
+      }
+    } else {
+      for (const spell of [...state.known, ...book.extra.map((e) => e.spell)]) {
+        const needs = spellLevelIn(w, book, spell)
+        if (needs === null) continue
+        for (let level = needs; level < book.slots.length; level++) {
+          const left = level === 0 ? Infinity : (book.slots[level] ?? 0) - (state.spent[level] ?? 0)
+          if (level === needs || left > 0) add(spell, level, Math.max(0, left))
+          if (level === 0) break
+        }
+      }
+    }
+  }
+  return options
+}
+const spellTags = (w: World, spell: string, book: Book): string[] => {
+  const action = w.content.action(spell)
+  return ['spell', book.list, book.casting.arcane ? 'arcane' : 'divine', spell, ...action.tags, ...(action.spell ? [action.spell.school, ...action.spell.descriptors] : [])]
+}
+export function casterLevel(w: World, id: string, book: Book, spell: string): number {
+  return w.stat(id, 'caster-level', { casterLevel: book.casterLevel, tags: spellTags(w, spell, book) }).total
+}
+export function spellDc(w: World, id: string, book: Book, spell: string, _slot: number): number {
+  return 10 + (spellLevelIn(w, book, spell) ?? 0) + w.mod(id, book.casting.ability) + w.stat(id, 'spell-dc', { tags: spellTags(w, spell, book) }).total
+}
+export function concentrate(w: World, id: string, book: Book | null, dc: number, reason: string, tags: string[] = []): boolean {
+  if (!w.rule(id, 'spells-provoke-concentration')) return true
+  const before = w.emit('concentration.before', { caster: id, dc, reason, automatic: null })
+  const stat = w.stat(id, 'concentration', { casterLevel: book?.casterLevel ?? w.stat(id, 'level').total, ability: book?.casting.ability ?? 'cha', tags: [...tags, reason] })
+  let natural = 0
+  let total = stat.total
+  if (before.automatic === null) {
+    const roll = w.d20(id, 'concentration', tags)
+    natural = roll.natural
+    total += roll.natural + roll.bonus
+  }
+  const event = w.emit('concentration.after', { caster: id, dc: before.dc, reason, success: before.automatic ?? total >= before.dc })
+  w.log({ type: 'check', actor: id, check: 'concentration', natural, bonus: stat.total, total, dc: before.dc, success: event.success, parts: stat.parts })
+  return event.success
+}
+/** Chance in percent to lose an arcane spell to armor. */
+export function spellFailure(w: World, id: string, book: Book, action: Action): number {
+  if (!book.casting.arcane || !action.spell?.components.includes('S') || !w.rule(id, 'spell-failure', { tags: [book.id, book.list] })) return 0
+  return w.worn(id).reduce((sum, item) => sum + (w.content.item(item.base).armor?.spellFailure ?? 0), 0)
+}
+
+export function cast(w: World, command: { actor: string; book: string; spell: string; level: number; defensive: boolean } & Aim): void {
+  const { actor } = command
+  const book = spellbooks(w, actor).find((b) => b.id === command.book)!
+  const action = w.content.action(command.spell)
+  const base = spellLevelIn(w, book, command.spell) ?? command.level
+  const declared = w.emit('spell.declared', { caster: actor, spell: command.spell, level: command.level, prevented: false, keepsSlot: false })
+  if (!declared.keepsSlot) useSlot(w, actor, book, command.spell, command.level)
+  if (declared.prevented) return
+  let lost = false
+  if (w.state.encounter) {
+    triggerReady(w, 'enemy-casts', actor)
+    if (command.defensive) lost = !concentrate(w, actor, book, 15 + 2 * base, 'defensive', ['defensive'])
+    else if (w.rule(actor, 'provokes-by-casting')) {
+      const before = w.run.damageTaken[actor] ?? 0
+      provoke(w, actor, 'casting')
+      const hurt = (w.run.damageTaken[actor] ?? 0) - before
+      if (hurt > 0 && w.isUp(actor)) lost = !concentrate(w, actor, book, 10 + hurt + base, 'injured')
+    }
+  }
+  if (!w.isUp(actor) || !w.rule(actor, 'can-act')) return
+  if (!lost) {
+    const chance = spellFailure(w, actor, book, action)
+    if (chance > 0) {
+      const rolled = w.die(100)
+      w.log({ type: 'roll', roller: actor, purpose: 'arcane spell failure', die: 'd100', results: [rolled], bonus: 0, total: rolled, note: `${chance}%` })
+      lost = rolled <= chance
+    }
+  }
+  if (lost) return w.log({ type: 'note', who: actor, feature: command.spell, text: 'the spell is lost', data: {} })
+  perform(w, { actor, action, aim: command, casterLevel: casterLevel(w, actor, book, command.spell), dc: spellDc(w, actor, book, command.spell, command.level), tags: spellTags(w, command.spell, book), level: base })
+  w.emit('spell.cast', { caster: actor, spell: command.spell, level: command.level, targets: command.targets ?? [] })
+}
+function useSlot(w: World, id: string, book: Book, spell: string, level: number): void {
+  if (level === 0) return
+  const state = bookState(w.creature(id), book.id)
+  if (book.casting.kind === 'prepared') {
+    const slot = state.prepared.find((p) => p.spell === spell && p.level === level && !p.used)
+    if (slot) slot.used = true
+  } else {
+    while (state.spent.length <= level) state.spent.push(0)
+    state.spent[level]!++
+  }
+}
+export { fight, resolveAttack }

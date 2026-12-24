@@ -1,0 +1,40 @@
+// The dependency rules of the repository. Everything not listed here is forbidden.
+import { readFileSync, readdirSync, existsSync } from 'node:fs'
+import { join, relative } from 'node:path'
+
+const root = new URL('..', import.meta.url).pathname
+const allowed: Record<string, string[]> = {
+  'packages/rules': [],
+  'packages/render': [],
+  'packages/rules-data': ['@fukuro/rules'],
+  'packages/crpg': ['@fukuro/rules'],
+  'assets/base': ['@fukuro/render'],
+}
+/** Tests may use the real content. */
+const allowedInTests: Record<string, string[]> = { 'packages/crpg': ['@fukuro/rules-data'] }
+
+const problems: string[] = []
+for (const [dir, names] of Object.entries(allowed)) {
+  if (!existsSync(join(root, dir))) continue
+  for (const entry of readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })) {
+    if (entry.includes('node_modules') || !/\.tsx?$/.test(entry)) continue
+    const file = join(root, dir, entry)
+    const extra = entry.startsWith('test') ? (allowedInTests[dir] ?? []) : []
+    const self = JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8')).name as string
+    for (const match of readFileSync(file, 'utf8').matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+      const spec = match[1]!
+      const pkg = spec.split('/').slice(0, 2).join('/')
+      if (spec.startsWith('@fukuro/') && pkg !== self && ![...names, ...extra].includes(pkg)) {
+        problems.push(`${relative(root, file)} imports ${spec}. ${dir} may import: ${names.join(', ') || 'nothing from this repository'}`)
+      }
+      if (spec.startsWith('.') && !join(file, '..', spec).startsWith(join(root, dir))) {
+        problems.push(`${relative(root, file)} reaches out of its package with ${spec}`)
+      }
+    }
+  }
+}
+if (problems.length > 0) {
+  console.error(problems.join('\n'))
+  process.exit(1)
+}
+console.log('Imports follow the dependency rules.')

@@ -1,0 +1,618 @@
+// Weapons, attacks, opportunity, movement and turns.
+import type { Part } from './bonus.ts'
+import { stack } from './bonus.ts'
+import { inSlot, refresh } from './build.ts'
+import type { DamagePart } from './moments.ts'
+import { parseDice } from './expr.ts'
+import { SIZES, type Ability, type DamageType, type Weapon } from './schema.ts'
+import * as space from './space.ts'
+import type { AttackSlot, Encounter, Point, Turn } from './state.ts'
+import { resizeDamage, sizeOf } from './stats.ts'
+import { RuleError, type Query, type World } from './world.ts'
+
+export function fight(w: World): Encounter {
+  if (!w.state.encounter) throw new RuleError('there is no fight going on')
+  return w.state.encounter
+}
+
+// ---- weapons ----
+
+export interface Profile {
+  ref: string
+  name: string
+  dice: string
+  types: DamageType[]
+  crit: [number, number]
+  ranged: boolean
+  /** Range increment in feet. */
+  range: number
+  reach: space.ThreatRange
+  ability: Ability
+  strength: number
+  touch: boolean
+  tags: string[]
+  weapon: Weapon | null
+}
+
+export function profile(w: World, id: string, ref: string, options: { thrown?: boolean; offHand?: boolean } = {}): Profile {
+  const creature = w.creature(id)
+  const natural = /^natural:(\d+)$/.exec(ref)
+  const reach = w.stat(id, 'reach').total
+  const nimble = (light: boolean): Ability => (light && w.rule(id, 'finesse') && w.mod(id, 'dex') > w.mod(id, 'str') ? 'dex' : 'str')
+  if (natural) {
+    const attacks = creature.definition ? w.content.creature(creature.definition).attacks : []
+    const attack = attacks[Number(natural[1])]
+    if (!attack) throw new RuleError(`${creature.name} has no such natural attack`)
+    const steps = SIZES.indexOf(sizeOf(w, id)) - SIZES.indexOf(creature.size)
+    const only = attacks.length === 1 && attack.count === 1
+    return {
+      ref, name: attack.name, dice: steps === 0 ? attack.damage : resize(attack.damage, steps), types: attack.types, crit: attack.crit, ranged: false, range: 0,
+      reach: { min: 0, max: reach }, ability: attack.touch ? (w.rule(id, 'incorporeal') ? 'dex' : nimble(true)) : nimble(true),
+      strength: attack.touch ? 0 : (attack.strength ?? (attack.secondary ? 0.5 : only ? 1.5 : 1)), touch: attack.touch,
+      tags: ['melee', 'natural', 'light', ...(attack.touch ? ['touch'] : []), ...attack.types], weapon: null,
+    }
+  }
+  if (ref === 'unarmed') {
+    return {
+      ref, name: 'Unarmed strike', dice: resize('1d3', SIZES.indexOf(sizeOf(w, id)) - SIZES.indexOf('medium')), types: ['bludgeoning'], crit: [20, 2], ranged: false, range: 0,
+      reach: null, ability: nimble(true), strength: options.offHand ? 0.5 : 1, touch: false, tags: ['melee', 'unarmed', 'light', 'bludgeoning'], weapon: null,
+    }
+  }
+  const item = w.itemState(ref)
+  const definition = w.content.item(item.base)
+  const { weapon } = definition
+  if (!weapon) throw new RuleError(`${definition.name} is not a weapon`)
+  const thrown = Boolean(options.thrown) && weapon.melee && weapon.range !== undefined
+  const ranged = !weapon.melee || thrown
+  const strength = !weapon.melee ? (weapon.strength ? 1 : 0) : options.offHand ? 0.5 : weapon.hands === 'two' ? 1.5 : 1
+  return {
+    ref, name: item.name ?? definition.name, dice: resize(weapon.damage, SIZES.indexOf(sizeOf(w, id)) - SIZES.indexOf('medium')), types: weapon.types, crit: weapon.crit as [number, number],
+    ranged, range: weapon.range ?? 0, reach: weapon.melee ? (weapon.reach ? { min: 5, max: reach * 2 } : { min: 0, max: reach }) : null,
+    ability: ranged ? 'dex' : nimble(weapon.hands === 'light' || weapon.finesse), strength, touch: false,
+    tags: [ranged ? 'ranged' : 'melee', ...(thrown ? ['thrown'] : []), 'manufactured', weapon.training, { light: 'light', one: 'one-handed', two: 'two-handed' }[weapon.hands], ...weapon.types, item.base, ...definition.tags],
+    weapon,
+  }
+}
+function resize(dice: string, steps: number): string {
+  const { bonus } = parseDice(dice)
+  const plain = dice.replace(/\s*[+-]\s*\d+$/, '')
+  return resizeDamage(plain, steps) + (bonus ? `${bonus > 0 ? '+' : ''}${bonus}` : '')
+}
+
+const held = (w: World, id: string, slot: 'main-hand' | 'off-hand'): string | null => {
+  const item = inSlot(w, id, slot)
+  return item && w.content.item(item.base).weapon ? item.id : null
+}
+const naturals = (w: World, id: string) => {
+  const { definition } = w.creature(id)
+  return definition ? w.content.creature(definition).attacks : []
+}
+/** The weapon used when nothing else is said: the one in hand, the first natural attack, or fists. */
+export function mainWeapon(w: World, id: string): string {
+  return held(w, id, 'main-hand') ?? (naturals(w, id).length > 0 ? 'natural:0' : held(w, id, 'off-hand') ?? 'unarmed')
+}
+export function weaponsOf(w: World, id: string): string[] {
+  const hands = [held(w, id, 'main-hand'), held(w, id, 'off-hand')].filter((ref) => ref !== null)
+  const all = [...hands, ...naturals(w, id).map((_, index) => `natural:${index}`)]
+  return all.length > 0 ? all : ['unarmed']
+}
+/** The widest area this creature threatens. */
+export function threatRange(w: World, id: string): space.ThreatRange {
+  if (w.creature(id).dead || !w.rule(id, 'can-act') || !w.rule(id, 'can-attack') || !w.rule(id, 'threatens')) return null
+  const ranges = weaponsOf(w, id).map((ref) => (ref === 'unarmed' && w.rule(id, 'unarmed-threatens') ? { min: 0, max: w.stat(id, 'reach').total } : profile(w, id, ref).reach)).filter((r) => r !== null)
+  if (ranges.length === 0) return null
+  return { min: Math.min(...ranges.map((r) => r.min)), max: Math.max(...ranges.map((r) => r.max)) }
+}
+function opportunityWeapon(w: World, id: string, squares: Point[]): string | null {
+  return weaponsOf(w, id).find((ref) => {
+    const { reach } = profile(w, id, ref)
+    const range = ref === 'unarmed' && w.rule(id, 'unarmed-threatens') ? { min: 0, max: w.stat(id, 'reach').total } : reach
+    return space.threatens(w, id, squares, range)
+  }) ?? null
+}
+
+// ---- seeing ----
+
+export function sees(w: World, id: string, other: string): boolean {
+  if (id === other) return true
+  if (w.rule(id, 'blind')) return false
+  return !w.rule(other, 'invisible') || Boolean(w.rule(id, 'sees-invisible'))
+}
+export function isFlatFooted(w: World, id: string): boolean {
+  if (w.rule(id, 'never-flat-footed')) return false
+  const { encounter } = w.state
+  return Boolean(w.rule(id, 'flat-footed')) || (encounter !== null && encounter.winner === null && !encounter.acted.includes(id))
+}
+export function losesDex(w: World, target: string, attacker: string): boolean {
+  if (w.rule(target, 'helpless')) return true
+  if (w.rule(target, 'never-flat-footed')) return Boolean(w.rule(target, 'loses-dex'))
+  return isFlatFooted(w, target) || Boolean(w.rule(target, 'loses-dex')) || !sees(w, target, attacker)
+}
+
+// ---- one attack ----
+
+export interface AttackOptions {
+  attacker: string
+  target: string
+  slot: AttackSlot
+  thrown?: boolean
+  opportunity?: boolean
+  tags?: string[]
+}
+export interface Preview {
+  /** Attack bonus with its parts, and the AC it goes against. */
+  bonus: number
+  parts: ReturnType<typeof stack>['parts']
+  ac: number
+  acParts: ReturnType<typeof stack>['parts']
+  missChance: number
+  tags: string[]
+  cover: 0 | 1 | 2
+  profile: Profile
+}
+/** Everything about an attack that is known before the dice fall. */
+export function previewAttack(w: World, options: AttackOptions): Preview {
+  const { attacker, target, slot } = options
+  const p = profile(w, attacker, slot.weapon, { ...(options.thrown ? { thrown: true } : {}), offHand: slot.offHand })
+  const inFight = w.state.encounter !== null && w.state.encounter.positions[attacker] !== undefined && w.state.encounter.positions[target] !== undefined
+  const distance = inFight ? w.distance(attacker, target) : 5
+  const tags = [...p.tags, 'attack', ...(options.opportunity ? ['opportunity'] : []), ...(options.tags ?? []), ...(slot.offHand ? ['off-hand'] : [])]
+  if (distance <= 30) tags.push('within-30')
+  if (!p.ranged && inFight && space.flanks(w, attacker, target, threatRange)) tags.push('flanking')
+  if (losesDex(w, target, attacker)) tags.push('denied-dex')
+  const query: Query = { tags, target, weapon: slot.weapon, ability: p.ability, strength: p.strength }
+  const extra: Part[] = []
+  const add = (value: number, label: string) => value !== 0 && extra.push({ value, type: 'untyped', label, source: `situation/${label}` })
+  add(slot.penalty, slot.label)
+  if (tags.includes('flanking')) add(2, 'flanking')
+  if (!sees(w, target, attacker)) add(2, 'unseen')
+  if (p.ranged) {
+    add(-2 * Math.max(0, Math.ceil(distance / Math.max(5, p.range)) - 1), 'range')
+    if (inFight && engaged(w, target, attacker)) add(Number(w.rule(attacker, 'into-melee-penalty', query)), 'into melee')
+  }
+  if (p.weapon && !w.rule(attacker, 'proficient', { tags: [p.weapon.training, w.itemState(slot.weapon).base] })) add(-4, 'not proficient')
+  for (const worn of w.worn(attacker)) {
+    const armor = w.content.item(worn.base).armor
+    if (armor && armor.checkPenalty < 0 && !w.rule(attacker, 'proficient', { tags: [armor.kind, worn.base] })) add(armor.checkPenalty, 'untrained armor')
+  }
+  const attack = w.stat(attacker, 'attack', query)
+  const attackTotal = stack([...attack.parts, ...extra])
+
+  const acTags = [...tags, ...(p.touch ? ['touch'] : []), ...(tags.includes('denied-dex') ? ['flat-footed'] : [])]
+  const ac = w.stat(target, 'ac', { tags: acTags, target: attacker, weapon: slot.weapon })
+  const situation: Part[] = []
+  const addAc = (value: number, label: string) => situation.push({ value, type: 'untyped', label, source: `situation/${label}` })
+  const cover = inFight ? space.coverFor(w, attacker, target, p.ranged) : 0
+  if (cover === 1 && !w.rule(attacker, 'ignores-cover', query)) addAc(4, 'cover')
+  if (w.rule(target, 'prone')) addAc(p.ranged ? 4 : -4, 'prone')
+  else if (w.rule(target, 'helpless') && !p.ranged) addAc(-4, 'helpless')
+  const acTotal = stack([...ac.parts, ...situation])
+  const concealed = w.rule(attacker, 'ignores-concealment', query)
+    ? 0
+    : Math.max(sees(w, attacker, target) ? 0 : 50, 0, ...w.modifiers(target, 'miss-chance', { tags, target: attacker }).map((m) => m.value))
+  return { bonus: attackTotal.total, parts: attackTotal.parts, ac: acTotal.total, acParts: acTotal.parts, missChance: concealed, tags, cover, profile: p }
+}
+/** Chance to hit in percent, from what is known. Abilities that step in after the roll are not included. */
+export function hitChance(w: World, preview: Preview, attacker: string): number {
+  const always = w.rule(attacker, 'natural-twenty-hits') ? 1 : 0
+  const never = w.rule(attacker, 'natural-one-misses') ? 1 : 0
+  const faces = Math.max(always, Math.min(20 - never, 21 - (preview.ac - preview.bonus)))
+  return Math.round((faces / 20) * (100 - preview.missChance))
+}
+/** Is anyone hostile to it close enough to be in melee with it? */
+function engaged(w: World, target: string, shooter: string): boolean {
+  return w.present().some((id) => id !== shooter && id !== target && w.isAlly(id, shooter) && w.isUp(id) && !w.isAlly(id, target)
+    && space.threatens(w, id, space.squaresOf(w, target), threatRange(w, id)))
+}
+
+export function threatLow(w: World, attacker: string, p: Profile, query: Query): number {
+  const width = 21 - p.crit[0]
+  return 21 - width * Number(w.rule(attacker, 'crit-range-factor', query)) - Number(w.rule(attacker, 'crit-range-bonus', query))
+}
+
+export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critical' | 'miss' | 'stopped' {
+  const { attacker, target, slot } = options
+  const facts = { attacker, target, weapon: slot.weapon }
+  if (w.emit('attack.declared', { ...facts, tags: previewAttack(w, options).tags, prevented: false }).prevented) return 'stopped'
+  if (!w.isUp(attacker) || w.creature(target).dead) return 'stopped'
+  const p = previewAttack(w, options)
+  const query: Query = { tags: p.tags, target, weapon: slot.weapon, ability: p.profile.ability, strength: p.profile.strength }
+  const roll = w.d20(attacker, 'attack', p.tags)
+  const bonus = p.bonus + roll.bonus
+  const total = roll.natural + bonus
+  const autoMiss = roll.natural === 1 && w.rule(attacker, 'natural-one-misses', query)
+  const autoHit = roll.natural === 20 && w.rule(attacker, 'natural-twenty-hits', query)
+  let hit = !autoMiss && (autoHit || total >= p.ac)
+  let concealed = false
+  if (hit && p.missChance > 0 && w.die(100) <= p.missChance) {
+    hit = false
+    concealed = true
+  }
+  let critical = false
+  let confirm: { natural: number; total: number } | null = null
+  if (hit && roll.natural >= threatLow(w, attacker, p.profile, query) && !w.rule(target, 'crit-immune', { tags: p.tags, target: attacker })) {
+    const threat = w.emit('crit.threatened', { ...facts, tags: p.tags, confirmed: w.rule(attacker, 'crit-confirms', query) ? true : null })
+    if (threat.confirmed === null) {
+      const second = w.d20(attacker, 'confirm', p.tags)
+      const confirmBonus = p.bonus + second.bonus + w.modifiers(attacker, 'attack', { ...query, tags: [...p.tags, 'confirm-only'] }).filter((m) => !p.parts.some((q) => q.source === m.source)).reduce((sum, m) => sum + m.value, 0)
+      confirm = { natural: second.natural, total: second.natural + confirmBonus }
+      critical = second.natural === 20 || (second.natural !== 1 && confirm.total >= p.ac)
+    } else critical = threat.confirmed
+  }
+  let negated = false
+  if (hit) {
+    const event = w.emit('attack.hit', { ...facts, tags: p.tags, natural: roll.natural, critical, negated: false })
+    negated = event.negated
+    critical = event.critical
+  }
+  const outcome = negated ? 'negated' : critical ? 'critical' : hit ? 'hit' : concealed ? 'concealed' : 'miss'
+  w.log({
+    type: 'attack', attacker, target, weapon: slot.weapon, label: p.profile.name, ranged: p.profile.ranged, touch: p.profile.touch, opportunity: options.opportunity ?? false,
+    natural: roll.natural, bonus, total, ac: p.ac, outcome, confirm, parts: p.parts, acParts: p.acParts,
+  })
+  if (!hit || negated) {
+    if (!negated) w.emit('attack.missed', { ...facts, tags: p.tags, natural: roll.natural })
+    return 'miss'
+  }
+  let multiplier = 1
+  if (critical) {
+    multiplier = w.emit('crit.confirmed', { ...facts, tags: p.tags, multiplier: p.profile.crit[1] + w.stat(attacker, 'crit.multiplier', query).total }).multiplier
+  }
+  const damage = w.stat(attacker, 'damage.weapon', query)
+  const { count, sides, bonus: fixed } = parseDice(p.profile.dice)
+  let rolled = 0
+  for (let i = 0; i < multiplier * count; i++) rolled += w.die(sides)
+  const parts: DamagePart[] = p.profile.dice === '0' ? [] : [{
+    amount: Math.max(1, rolled + (fixed + damage.total) * multiplier), type: p.profile.types[0]!, alsoTypes: p.profile.types.slice(1), label: p.profile.name,
+  }]
+  const turn = w.state.encounter?.turns[attacker]
+  if (turn && !options.opportunity) turn.hits.push({ weapon: slot.weapon, label: slot.label, target })
+  const tags = critical ? [...p.tags, 'critical'] : p.tags
+  w.damage({ target, source: attacker, parts, tags, weapon: slot.weapon, critical })
+  return critical ? 'critical' : 'hit'
+}
+
+// ---- opportunity ----
+
+export function mayTakeOpportunity(w: World, id: string, against: string, squares: Point[]): string | null {
+  const encounter = fight(w)
+  if (encounter.winner !== null || !w.isUp(id) || w.isAlly(id, against) || !w.rule(id, 'can-act') || !w.rule(id, 'can-attack') || !w.rule(id, 'threatens')) return null
+  if (isFlatFooted(w, id) && !w.rule(id, 'opportunity-while-flat-footed')) return null
+  if ((encounter.opportunities[id] ?? 0) >= Number(w.rule(id, 'opportunity-attacks')) || !sees(w, id, against)) return null
+  return opportunityWeapon(w, id, squares)
+}
+/** Offers an attack of opportunity to everyone who threatens the squares. */
+export function provoke(w: World, provoker: string, reason: 'moving' | 'casting' | 'shooting' | 'maneuver' | 'standing-up' | 'item', options: { squares?: Point[]; already?: Set<string>; only?: string } = {}): void {
+  const encounter = fight(w)
+  const squares = options.squares ?? space.squaresOf(w, provoker)
+  for (const { creature: id } of [...encounter.order]) {
+    if (id === provoker || options.already?.has(id) || (options.only !== undefined && options.only !== id)) continue
+    const weapon = mayTakeOpportunity(w, id, provoker, squares)
+    if (!weapon) continue
+    options.already?.add(id)
+    const preview = previewAttack(w, { attacker: id, target: provoker, slot: { weapon, label: 'attack of opportunity', penalty: 0, offHand: false }, opportunity: true })
+    if (preview.cover === 2) continue
+    if (!w.askYesNo('opportunity', id, `${w.name(id)}: attack of opportunity against ${w.name(provoker)}?`, { attacker: id, target: provoker, reason, weapon, chance: hitChance(w, preview, id) })) continue
+    encounter.opportunities[id] = (encounter.opportunities[id] ?? 0) + 1
+    resolveAttack(w, { attacker: id, target: provoker, slot: { weapon, label: 'attack of opportunity', penalty: 0, offHand: false }, opportunity: true })
+    if (!w.isUp(provoker)) return
+  }
+}
+
+// ---- full attacks ----
+
+/** Styles beyond the plain full attack: two-weapon fighting and those that come from features. */
+export function attackStyles(w: World, id: string): { id: string; name: string }[] {
+  const styles: { id: string; name: string }[] = []
+  if (held(w, id, 'main-hand') && held(w, id, 'off-hand')) styles.push({ id: 'two-weapon', name: 'Two weapons' })
+  for (const active of w.actives(id)) if (active.feature.tags.includes('full-attack-style') && !styles.some((s) => s.id === active.feature.id)) styles.push({ id: active.feature.id, name: active.feature.name })
+  return styles
+}
+export function fullAttack(w: World, id: string, style: string[] = []): AttackSlot[] {
+  const attacks: AttackSlot[] = []
+  const main = held(w, id, 'main-hand')
+  const natural = naturals(w, id)
+  if (main || natural.length === 0) {
+    const weapon = main ?? held(w, id, 'off-hand') ?? 'unarmed'
+    const bab = w.stat(id, 'bab').total
+    const count = Math.max(1, Math.min(Number(w.rule(id, 'max-iterative-attacks')), Math.ceil(bab / 5)))
+    const off = held(w, id, 'off-hand')
+    const both = style.includes('two-weapon') && main !== null && off !== null
+    let mainPenalty = 0
+    let offPenalty = 0
+    const trained = Number(w.rule(id, 'two-weapon-penalty-reduction'))
+    if (both) {
+      const light = w.content.item(w.itemState(off).base).weapon!.hands === 'light'
+      mainPenalty = (light ? -4 : -6) + (trained > 0 ? 2 : 0)
+      offPenalty = (light ? -8 : -10) + (trained > 0 ? 6 : 0)
+    }
+    for (let i = 0; i < count; i++) attacks.push({ weapon, label: i === 0 ? 'first attack' : `attack ${i + 1}`, penalty: mainPenalty - 5 * i, offHand: false })
+    if (both) for (let i = 0; i < Math.max(1, trained); i++) attacks.push({ weapon: off, label: 'off hand', penalty: offPenalty - 5 * i, offHand: true })
+  }
+  natural.forEach((attack, index) => {
+    // Hands that hold a weapon can't claw at the same time.
+    if (main && /claw|slam|talon/i.test(attack.name)) return
+    for (let i = 0; i < attack.count; i++) {
+      attacks.push({ weapon: `natural:${index}`, label: attack.name.toLowerCase(), penalty: attack.secondary || main ? -5 : 0, offHand: false })
+    }
+  })
+  return w.emit('attacks.assembling', { attacker: id, attacks, style }).attacks
+}
+
+// ---- movement ----
+
+export function threatenedSquares(w: World, mover: string): Set<string> {
+  const m = space.map(w)
+  const set = new Set<string>()
+  for (const id of w.present()) {
+    if (id === mover || w.isAlly(id, mover) || !w.isUp(id)) continue
+    const range = threatRange(w, id)
+    if (!range) continue
+    const at = fight(w).positions[id]!
+    const reach = Math.ceil(range.max / 5) + 1
+    const side = space.sideOf(w, id)
+    for (let x = Math.max(0, at.x - reach); x < Math.min(m.width, at.x + side + reach); x++) {
+      for (let y = Math.max(0, at.y - reach); y < Math.min(m.height, at.y + side + reach); y++) {
+        if (space.isOpen(m, x, y) && space.threatens(w, id, [{ x, y, elevation: 0 }], range)) set.add(space.key(x, y))
+      }
+    }
+  }
+  return set
+}
+
+/** Walks a path square by square. Stops early if something on the way ends the movement. */
+export function walk(w: World, id: string, path: Point[], kind: 'move' | 'step' | 'charge' | 'withdraw'): boolean {
+  const encounter = fight(w)
+  const already = new Set<string>()
+  for (const [index, to] of path.entries()) {
+    const from = encounter.positions[id]!
+    const safe = kind === 'step' || (kind === 'withdraw' && index === 0) || !w.rule(id, 'provokes-by-moving')
+    const event = w.emit('movement.leaving-square', { mover: id, from: space.key(from.x, from.y), to: space.key(to.x, to.y), provokes: !safe })
+    if (event.provokes) {
+      const prone = w.rule(id, 'prone')
+      provoke(w, id, 'moving', { already })
+      if (!w.isUp(id) || !w.rule(id, 'can-act') || !w.rule(id, 'can-move') || (w.rule(id, 'prone') && !prone)) return false
+    }
+    encounter.positions[id] = { x: to.x, y: to.y, elevation: to.elevation }
+    w.touch()
+    w.log({ type: 'moved', who: id, from: { ...from }, to: { ...encounter.positions[id]! }, kind })
+    w.emit('movement.entered-square', { mover: id, from: space.key(from.x, from.y), to: space.key(to.x, to.y) })
+    triggerReady(w, 'enemy-approaches', id)
+    if (!w.isUp(id) || !w.rule(id, 'can-act') || !w.rule(id, 'can-move')) return false
+  }
+  return true
+}
+/** The straight run of a charge, or the reason why there is none. */
+export function chargePath(w: World, id: string, target: string): Point[] | string {
+  const speed = w.stat(id, 'speed').total
+  const m = space.map(w)
+  const from = fight(w).positions[id]!
+  const side = space.sideOf(w, id)
+  const goal = space.squaresOf(w, target)
+  const reach = profile(w, id, mainWeapon(w, id)).reach ?? { min: 0, max: w.stat(id, 'reach').total }
+  let best: Point[] | null = null
+  let bestLength = Infinity
+  for (let x = 0; x < m.width; x++) {
+    for (let y = 0; y < m.height; y++) {
+      const to = { x, y, elevation: 0 }
+      const squares = space.squaresAt(to, side)
+      if (!space.withinReach(squares, goal, reach.max) || (reach.min > 0 && space.isAdjacent(squares, goal))) continue
+      const length = space.gridDistance(x - from.x, y - from.y)
+      if (length < 10 && space.fits(w, id, to)) return 'already too close to charge: it takes at least 10 feet'
+      if (length < 10 || length > speed * 2 || length >= bestLength || !space.fits(w, id, to)) continue
+      const steps = Math.max(Math.abs(x - from.x), Math.abs(y - from.y))
+      const path = Array.from({ length: steps }, (_, i) => ({
+        x: Math.round(from.x + ((x - from.x) * (i + 1)) / steps), y: Math.round(from.y + ((y - from.y) * (i + 1)) / steps), elevation: 0,
+      }))
+      if (!path.every((p) => space.fits(w, id, p)) || space.pathCost(w, id, path) !== lengthOf(from, path)) continue
+      best = path
+      bestLength = length
+    }
+  }
+  return best ?? 'there is no free, straight line of at least 10 feet'
+}
+function lengthOf(from: Point, path: Point[]): number {
+  const diagonals = path.filter((p, i) => p.x !== (path[i - 1] ?? from).x && p.y !== (path[i - 1] ?? from).y).length
+  return (path.length + Math.floor(diagonals / 2)) * 5
+}
+
+// ---- turns ----
+
+export function newTurn(w: World, id: string, surprise: boolean): Turn {
+  const slow = surprise || Boolean(w.rule(id, 'single-action'))
+  const moveOnly = Boolean(w.rule(id, 'move-only'))
+  const extra = (name: string) => Number(w.rule(id, `extra-${name}-actions`))
+  return {
+    standard: moveOnly ? 0 : 1 + extra('standard'), move: slow && !moveOnly ? 0 : 1 + extra('move'), swift: 1 + extra('swift'),
+    moved: false, stepped: false, attacks: [], hits: [], started: true,
+  }
+}
+export function startCombat(w: World, positions: Record<string, Point>, map: Encounter['map'], unaware: string[]): void {
+  const ids = Object.keys(positions)
+  w.state.encounter = {
+    map, positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware, acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], winner: null,
+  }
+  const encounter = w.state.encounter
+  // The figures walk to their squares; where two want the same one, the later one takes the next free.
+  for (const id of ids) {
+    w.creature(id)
+    const at = space.nearestFree(w, id, positions[id]!)
+    if (!at) throw new RuleError(`there is no room for ${w.name(id)}`)
+    encounter.positions[id] = at
+    w.touch()
+    w.log({ type: 'joined', who: id, by: id, at: { ...at } })
+  }
+  for (const id of ids) {
+    refresh(w, id, 'combat')
+    w.emit('combat.started', { who: id })
+  }
+  for (const id of ids) {
+    const { total } = w.stat(id, 'initiative')
+    const roll = w.d20(id, 'initiative', ['initiative'])
+    encounter.order.push({ creature: id, initiative: roll.natural + total + roll.bonus })
+  }
+  const bonus = new Map(ids.map((id) => [id, w.stat(id, 'initiative').total]))
+  encounter.order.sort((a, b) => b.initiative - a.initiative || bonus.get(b.creature)! - bonus.get(a.creature)! || (a.creature < b.creature ? -1 : 1))
+  w.log({ type: 'initiative', order: structuredClone(encounter.order) })
+  nextTurn(w)
+}
+/** Puts a creature into the running fight, acting right after `by`. */
+export function joinCombat(w: World, id: string, by: string, at: Point): boolean {
+  const encounter = fight(w)
+  const place = space.nearestFree(w, id, at)
+  if (!place) return false
+  encounter.positions[id] = place
+  const index = encounter.order.findIndex((entry) => entry.creature === by)
+  encounter.order.splice(index + 1, 0, { creature: id, initiative: encounter.order[index]?.initiative ?? 0 })
+  if (index + 1 <= encounter.current) encounter.current++
+  encounter.acted.push(id)
+  w.touch()
+  w.log({ type: 'joined', who: id, by, at: { ...place } })
+  return true
+}
+
+export const currentActor = (encounter: Encounter): string | null => encounter.order[encounter.current]?.creature ?? null
+
+export function endTurn(w: World): void {
+  const encounter = fight(w)
+  const actor = currentActor(encounter)
+  if (actor) {
+    finishAttacks(w, actor)
+    w.emit('turn.ended', { who: actor })
+  }
+  if (!checkVictory(w)) nextTurn(w)
+}
+export function finishAttacks(w: World, id: string): void {
+  const turn = fight(w).turns[id]
+  if (!turn || turn.hits.length === 0) return
+  const { hits } = turn
+  turn.hits = []
+  turn.attacks = []
+  w.emit('attacks.finished', { attacker: id, hits })
+}
+function nextTurn(w: World): void {
+  const encounter = fight(w)
+  for (let guard = 0; guard < 2000; guard++) {
+    encounter.current++
+    if (encounter.current >= encounter.order.length || encounter.round === 0) {
+      if (encounter.round > 0 || encounter.current > 0) encounter.surprise = false
+      encounter.current = 0
+      encounter.round++
+      w.state.clock++
+      if (encounter.round > 1) encounter.surprise = false
+      w.log({ type: 'round', round: encounter.round, surprise: encounter.surprise })
+      // Effects of creatures that are not in the fight still run out.
+      w.countDown(1, (creature) => !encounter.order.some((entry) => entry.creature === creature))
+      for (const id of w.present()) w.emit('round.started', { who: id, round: encounter.round })
+    }
+    const actor = currentActor(encounter)
+    if (actor === null) throw new RuleError('nobody is left to act')
+    if (startTurn(w, actor)) return
+    if (checkVictory(w)) return
+  }
+  throw new RuleError('nobody has been able to act for a very long time')
+}
+/** False if the creature cannot do anything and its turn is over at once. */
+function startTurn(w: World, id: string): boolean {
+  const encounter = fight(w)
+  const creature = w.creature(id)
+  w.countDown(1, (caster) => caster === id)
+  if (creature.dead || !w.state.creatures[id]) return false
+  if (encounter.surprise && encounter.unaware.includes(id)) return false
+  delete encounter.ready[id]
+  delete encounter.opportunities[id]
+  refresh(w, id, 'round')
+  const healing = w.stat(id, 'fast-healing').total
+  if (healing > 0 && creature.damage > 0) w.heal(id, healing, id)
+  if (w.has(id, 'feature.dying') && !creature.stable) bleed(w, id)
+  if (creature.dead) return false
+  const before = encounter.turns[id]
+  encounter.turns[id] = newTurn(w, id, encounter.surprise)
+  // An immediate action since the last turn has used up the swift action of this one.
+  if (before && before.swift < 0) encounter.turns[id]!.swift += before.swift
+  if (!encounter.acted.includes(id)) encounter.acted.push(id)
+  w.touch()
+  w.log({ type: 'turn', who: id })
+  w.emit('turn.started', { who: id })
+  if (creature.dead || !w.isUp(id) || !w.rule(id, 'can-act') || encounter.winner !== null) {
+    if (!creature.dead) w.emit('turn.ended', { who: id })
+    return false
+  }
+  // Conditions gained at the start of the turn already limit it.
+  const limits = newTurn(w, id, encounter.surprise)
+  const turn = encounter.turns[id]!
+  turn.standard = Math.min(turn.standard, limits.standard)
+  turn.move = Math.min(turn.move, limits.move)
+  return true
+}
+function bleed(w: World, id: string): void {
+  const roll = w.d20(id, 'stabilize', ['stabilize'])
+  const mod = w.mod(id, 'con')
+  const dc = 10 - Math.min(0, w.hp(id))
+  const success = roll.natural === 20 || roll.natural + mod + roll.bonus >= dc
+  w.log({ type: 'check', actor: id, check: 'stabilize', natural: roll.natural, bonus: mod + roll.bonus, total: roll.natural + mod + roll.bonus, dc, success, parts: [] })
+  if (success) w.creature(id).stable = true
+  else {
+    w.creature(id).damage++
+    w.checkDown(id, id, null)
+  }
+}
+/** Ends the fight when only one side still has someone standing. */
+export function checkVictory(w: World): boolean {
+  const encounter = fight(w)
+  if (encounter.winner !== null) return true
+  const standing = new Set(Object.keys(encounter.positions).filter((id) => w.isUp(id)).map((id) => w.creature(id).side))
+  if (standing.size > 1) return false
+  encounter.winner = [...standing][0] ?? 'nobody'
+  const everyone = Object.keys(encounter.positions)
+  w.log({ type: 'combat-ended', winner: encounter.winner })
+  for (const id of everyone) if (!w.creature(id).dead) w.emit('combat.ended', { who: id })
+  w.removeWhere((ends) => ends.on === 'combat-end', 'combat over')
+  return true
+}
+
+// ---- readied actions ----
+
+export const TRIGGERS = ['enemy-approaches', 'enemy-casts', 'enemy-attacks'] as const
+export type Trigger = (typeof TRIGGERS)[number]
+/** Readied attacks go off before the action that triggers them continues. */
+export function triggerReady(w: World, trigger: Trigger, cause: string): void {
+  const encounter = fight(w)
+  for (const [id, ready] of Object.entries(encounter.ready)) {
+    if (ready.trigger !== trigger || !encounter.ready[id] || w.isAlly(id, cause) || !w.isUp(id) || !w.isUp(cause) || !w.rule(id, 'can-act') || !w.rule(id, 'can-attack') || !sees(w, id, cause)) continue
+    const weapon = mainWeapon(w, id)
+    const slot = { weapon, label: 'readied attack', penalty: 0, offHand: false }
+    if (canReach(w, id, cause, weapon) !== null) continue
+    if (!w.askYesNo('ready', id, `${w.name(id)}: use the readied attack against ${w.name(cause)}?`, { attacker: id, target: cause, weapon })) continue
+    delete encounter.ready[id]
+    resolveAttack(w, { attacker: id, target: cause, slot })
+    // From now on it acts directly before the one who triggered it.
+    const own = encounter.order.findIndex((entry) => entry.creature === id)
+    const other = encounter.order.findIndex((entry) => entry.creature === cause)
+    if (own >= 0 && other >= 0 && own !== other) {
+      const acting = currentActor(encounter)
+      const [entry] = encounter.order.splice(own, 1)
+      encounter.order.splice(encounter.order.findIndex((e) => e.creature === cause), 0, entry!)
+      encounter.current = encounter.order.findIndex((e) => e.creature === acting)
+    }
+  }
+}
+
+/** Why the target cannot be attacked with this weapon from here, or null if it can. */
+export function canReach(w: World, attacker: string, target: string, weapon: string, thrown = false): string | null {
+  if (w.creature(target).dead) return 'already dead'
+  if (!sees(w, attacker, target)) return 'cannot be seen'
+  const p = profile(w, attacker, weapon, { thrown })
+  const from = space.squaresOf(w, attacker)
+  const to = space.squaresOf(w, target)
+  if (p.ranged) {
+    const distance = space.distanceOf(from, to)
+    if (distance > p.range * (p.tags.includes('thrown') ? 5 : 10)) return 'too far away'
+    if (w.rule(attacker, 'prone') && !p.tags.includes('thrown') && !p.tags.includes('crossbow')) return 'not while prone'
+  } else {
+    const reach = p.reach ?? { min: 0, max: w.stat(attacker, 'reach').total }
+    if (!space.withinReach(from, to, reach.max)) return 'out of reach'
+    if (reach.min > 0 && space.isAdjacent(from, to)) return 'too close for this weapon'
+  }
+  return space.coverFor(w, attacker, target, p.ranged) === 2 ? 'no line of effect' : null
+}

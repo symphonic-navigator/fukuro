@@ -1,0 +1,134 @@
+// The names content may use for stats and rules. A content pack can add its own.
+
+export interface NameInfo { doc: string }
+export interface RuleInfo extends NameInfo { default: boolean | number | string }
+
+/** A trailing dot means a family: resist.fire, skill.stealth, resource.channel. */
+export const STATS: Record<string, NameInfo> = {
+  attack: { doc: 'Attack rolls. Narrow it with tags such as melee, ranged, touch, opportunity, charge.' },
+  'damage.weapon': { doc: 'Damage of weapon and natural attacks; multiplied on a critical hit.' },
+  'damage.spell': { doc: 'Damage of spells, added once per target.' },
+  ac: { doc: 'Armor class. Touch and flat-footed AC leave out the right bonus types by themselves.' },
+  hp: { doc: 'Maximum hit points.' },
+  initiative: { doc: 'Initiative checks.' },
+  speed: { doc: 'Land speed in feet.' },
+  'size-steps': { doc: 'Counts as this many sizes larger (or smaller).' },
+  reach: { doc: 'Natural reach in feet.' },
+  cmb: { doc: 'Combat maneuver bonus. Tags: trip, disarm.' },
+  cmd: { doc: 'Combat maneuver defense. Tags: trip, disarm.' },
+  'crit.multiplier': { doc: 'Added to the critical multiplier of a weapon.' },
+  concentration: { doc: 'Concentration checks. Tag: defensive.' },
+  'caster-level': { doc: 'Caster level.' },
+  'spell-dc': { doc: 'Save DC of spells; tags carry the school and descriptors.' },
+  'spell-resistance': { doc: 'Spell resistance; the highest counts.' },
+  'spell-penetration': { doc: 'Caster level checks against spell resistance.' },
+  'miss-chance': { doc: 'Chance in percent that attacks against this creature miss; the highest counts.' },
+  'fast-healing': { doc: 'Hit points regained at the start of each turn.' },
+  level: { doc: 'Character level or hit dice, negative levels included.' },
+  bab: { doc: 'Base attack bonus.' },
+  'mythic.tier': { doc: 'Sum of all mythic tiers.' },
+  'save.all': { doc: 'All three saves.' },
+  'save.fort': { doc: 'Fortitude saves.' },
+  'save.ref': { doc: 'Reflex saves.' },
+  'save.will': { doc: 'Will saves.' },
+  'skill.all': { doc: 'All skills.' },
+  'ability-check.': { doc: 'Checks with a bare ability.' },
+  'score.': { doc: 'An ability score, such as score.str.' },
+  'skill.': { doc: 'One skill, such as skill.acrobatics.' },
+  'resist.': { doc: 'Energy resistance, such as resist.fire; the highest counts.' },
+  'resource.': { doc: 'Maximum uses of a resource.' },
+  'slots.': { doc: 'Extra spell slots per spell level, such as slots.1.' },
+}
+
+export const RULES: Record<string, RuleInfo> = {
+  'can-act': { default: true, doc: 'False: no actions at all (paralysed, asleep, stunned).' },
+  'can-attack': { default: true, doc: 'False: no attacks.' },
+  'can-cast': { default: true, doc: 'False: no spells.' },
+  'can-move': { default: true, doc: 'False: stuck in place.' },
+  'single-action': { default: false, doc: 'True: one standard or one move action per turn (staggered, zombies).' },
+  'move-only': { default: false, doc: 'True: only one move action per turn (nauseated).' },
+  helpless: { default: false, doc: 'True: Dexterity counts as 0 and melee attacks get +4.' },
+  prone: { default: false, doc: 'True: lying on the ground.' },
+  'flat-footed': { default: false, doc: 'True: loses the Dexterity bonus to AC.' },
+  'loses-dex': { default: false, doc: 'True: denied the Dexterity bonus to AC without being flat-footed.' },
+  'never-flat-footed': { default: false, doc: 'True: keeps the Dexterity bonus while flat-footed or attacked unseen.' },
+  'cannot-be-flanked': { default: false, doc: 'True: flanking gives no bonus against this creature.' },
+  invisible: { default: false, doc: 'True: cannot be seen by those without a special sense.' },
+  'sees-invisible': { default: false, doc: 'True: invisibility does not matter.' },
+  blind: { default: false, doc: 'True: sees nothing.' },
+  incorporeal: { default: false, doc: 'True: half damage from magic weapons and spells, none from mundane weapons; attacks ignore armor.' },
+  'ghost-touch': { default: false, doc: 'True (for an attack): works fully against incorporeal creatures.' },
+  'opportunity-attacks': { default: 1, doc: 'Attacks of opportunity per round.' },
+  'opportunity-while-flat-footed': { default: false, doc: 'True: may take attacks of opportunity while flat-footed.' },
+  'unarmed-threatens': { default: false, doc: 'True: fists threaten like a weapon and do not provoke.' },
+  threatens: { default: true, doc: 'False: never threatens squares.' },
+  'provokes-by-moving': { default: true, doc: 'False: leaving threatened squares does not provoke.' },
+  'provokes-by-casting': { default: true, doc: 'False: spells do not provoke.' },
+  'provokes-by-shooting': { default: true, doc: 'False: ranged attacks do not provoke.' },
+  'provokes-by-maneuver': { default: true, doc: 'False: combat maneuvers do not provoke. Tags: trip, disarm.' },
+  'extra-standard-actions': { default: 0, doc: 'Additional standard actions each turn.' },
+  'extra-move-actions': { default: 0, doc: 'Additional move actions each turn.' },
+  'extra-swift-actions': { default: 0, doc: 'Additional swift actions each turn.' },
+  'max-iterative-attacks': { default: 4, doc: 'How many attacks the base attack bonus can give.' },
+  'two-weapon-penalty-reduction': { default: 0, doc: '1: the feat, off-hand penalty shrinks. Higher values give more off-hand attacks.' },
+  'finesse': { default: false, doc: 'True: light weapons use Dexterity for attack rolls.' },
+  'into-melee-penalty': { default: -4, doc: 'Penalty for shooting at someone engaged in melee.' },
+  'natural-one-misses': { default: true, doc: 'False: a natural 1 is only a low roll.' },
+  'natural-twenty-hits': { default: true, doc: 'False: a natural 20 is only a high roll.' },
+  'crit-range-factor': { default: 1, doc: 'Multiplies the threat range of the weapon (keen: 2). Doublings do not stack.' },
+  'crit-range-bonus': { default: 0, doc: 'Widens the threat range by this many numbers, after the factor.' },
+  'crit-confirms': { default: false, doc: 'True: threats are always confirmed.' },
+  'crit-immune': { default: false, doc: 'True: critical hits count as normal hits.' },
+  'precision-immune': { default: false, doc: 'True: takes no precision damage.' },
+  'ignores-reduction': { default: false, doc: 'True (for an attack): damage reduction does not apply.' },
+  'ignores-resistance': { default: false, doc: 'True: energy resistance of the target does not apply.' },
+  'ignores-immunity': { default: false, doc: 'True: immunities of the target do not apply.' },
+  'ignores-concealment': { default: false, doc: 'True: miss chances do not apply.' },
+  'ignores-cover': { default: false, doc: 'True: cover gives no AC bonus against this attack.' },
+  'ignores-difficult-terrain': { default: false, doc: 'True: difficult terrain costs nothing extra.' },
+  'immune.': { default: false, doc: 'Immunity to a damage type, a condition or a tag: immune.fire, immune.poison, immune.mind-affecting.' },
+  'vulnerable.': { default: false, doc: 'Takes half as much again from this damage type.' },
+  'unlimited.': { default: false, doc: 'The named resource has no limit.' },
+  'stance-slots.': { default: 1, doc: 'How many stances with this tag can be active at once.' },
+  'death-threshold': { default: true, doc: 'False: does not die from damage.' },
+  'fights-below-zero': { default: false, doc: 'True: stays conscious below 0 hit points (but still dies at the usual point).' },
+  'dies-at-zero': { default: false, doc: 'True: destroyed at 0 hit points (undead, constructs).' },
+  'heals-from-negative': { default: false, doc: 'True: negative energy heals and positive energy hurts.' },
+  'spell-failure': { default: true, doc: 'False: armor does not disturb arcane spells.' },
+  'spells-provoke-concentration': { default: true, doc: 'False: never needs to concentrate.' },
+  'ignores-prerequisites': { default: false, doc: 'True: features can be taken without their prerequisites.' },
+  'level-cap': { default: 20, doc: 'Highest character level.' },
+  'archetypes-overlap': { default: false, doc: 'True: archetypes may touch the same feature.' },
+  'armor-slows': { default: true, doc: 'False: medium and heavy armor do not reduce speed.' },
+  'loads-freely': { default: false, doc: 'True: loading a weapon takes no time.' },
+  'draws-freely': { default: false, doc: 'True: drawing a weapon is a free action.' },
+  proficient: { default: false, doc: 'Weapon and armor training. Tags: simple, martial, exotic, the item id, light, medium, heavy, shield.' },
+}
+
+export function lookupName<T>(table: Record<string, T>, name: string): T | undefined {
+  if (Object.hasOwn(table, name)) return table[name]
+  const family = Object.keys(table).find((key) => key.endsWith('.') && name.startsWith(key) && name.length > key.length)
+  return family === undefined ? undefined : table[family]
+}
+
+export function closest(name: string, candidates: Iterable<string>): string | undefined {
+  let best: string | undefined
+  let bestDistance = Math.max(2, Math.floor(name.length / 3)) + 1
+  for (const candidate of candidates) {
+    const distance = editDistance(name, candidate)
+    if (distance < bestDistance) [best, bestDistance] = [candidate, distance]
+  }
+  return best
+}
+
+function editDistance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++) {
+      next.push(Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)))
+    }
+    row = next
+  }
+  return row[b.length]!
+}
