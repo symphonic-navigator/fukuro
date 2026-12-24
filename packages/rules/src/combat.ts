@@ -1,14 +1,15 @@
 // Weapons, attacks, opportunity, movement and turns.
+import { finishCast } from './actions.ts'
 import type { Part } from './bonus.ts'
 import { stack } from './bonus.ts'
 import { addMonster, inSlot, refresh } from './build.ts'
 import type { DamagePart } from './moments.ts'
 import { parseDice } from './expr.ts'
-import { SIZES, type Ability, type DamageType, type Weapon } from './schema.ts'
+import { SIZES, type Ability, type DamageType, type NaturalAttack, type Weapon } from './schema.ts'
 import * as space from './space.ts'
 import type { AttackSlot, Encounter, Point, Turn } from './state.ts'
 import { resizeDamage, sizeOf } from './stats.ts'
-import { RuleError, type Query, type World } from './world.ts'
+import { naturalRef, RuleError, type Query, type World } from './world.ts'
 
 export function fight(w: World): Encounter {
   if (!w.state.encounter) throw new RuleError('there is no fight going on')
@@ -36,12 +37,11 @@ export interface Profile {
 
 export function profile(w: World, id: string, ref: string, options: { thrown?: boolean; offHand?: boolean } = {}): Profile {
   const creature = w.creature(id)
-  const natural = /^natural:(\d+)$/.exec(ref)
   const reach = w.stat(id, 'reach').total
   const nimble = (light: boolean): Ability => (light && w.rule(id, 'finesse') && w.mod(id, 'dex') > w.mod(id, 'str') ? 'dex' : 'str')
-  if (natural) {
-    const attacks = creature.definition ? w.content.creature(creature.definition).attacks : []
-    const attack = attacks[Number(natural[1])]
+  if (ref.startsWith('natural:')) {
+    const attacks = naturals(w, id)
+    const attack = attacks.find((a) => a.ref === ref)?.attack
     if (!attack) throw new RuleError(`${creature.name} has no such natural attack`)
     const steps = SIZES.indexOf(sizeOf(w, id)) - SIZES.indexOf(creature.size)
     const only = attacks.length === 1 && attack.count === 1
@@ -81,19 +81,23 @@ function resize(dice: string, steps: number): string {
 
 const held = (w: World, id: string, slot: 'main-hand' | 'off-hand'): string | null => {
   const item = inSlot(w, id, slot)
-  return item && w.content.item(item.base).weapon ? item.id : null
+  return item && w.rule(id, 'holds-weapons') && w.content.item(item.base).weapon ? item.id : null
 }
-const naturals = (w: World, id: string) => {
+/** Natural attacks from the stat block and from features, each with its name for commands. */
+export function naturals(w: World, id: string): { ref: string; attack: NaturalAttack }[] {
   const { definition } = w.creature(id)
-  return definition ? w.content.creature(definition).attacks : []
+  const own = definition ? w.content.creature(definition).attacks.map((attack, index) => ({ ref: `natural:${index}`, attack })) : []
+  const gained = w.actives(id).filter((active) => active.feature.attacks.length > 0 && w.holds(active.feature.when, active, {}))
+    .flatMap((active) => active.feature.attacks.map((attack, index) => ({ ref: `${naturalRef(active.feature.id)}/${index}`, attack })))
+  return [...own, ...gained]
 }
 /** The weapon used when nothing else is said: the one in hand, the first natural attack, or fists. */
 export function mainWeapon(w: World, id: string): string {
-  return held(w, id, 'main-hand') ?? (naturals(w, id).length > 0 ? 'natural:0' : held(w, id, 'off-hand') ?? 'unarmed')
+  return held(w, id, 'main-hand') ?? naturals(w, id)[0]?.ref ?? held(w, id, 'off-hand') ?? 'unarmed'
 }
 export function weaponsOf(w: World, id: string): string[] {
   const hands = [held(w, id, 'main-hand'), held(w, id, 'off-hand')].filter((ref) => ref !== null)
-  const all = [...hands, ...naturals(w, id).map((_, index) => `natural:${index}`)]
+  const all = [...hands, ...naturals(w, id).map(({ ref }) => ref)]
   return all.length > 0 ? all : ['unarmed']
 }
 /** The widest area this creature threatens. */
@@ -332,11 +336,11 @@ export function fullAttack(w: World, id: string, style: string[] = []): AttackSl
     for (let i = 0; i < count; i++) attacks.push({ weapon, label: i === 0 ? 'first attack' : `attack ${i + 1}`, penalty: mainPenalty - 5 * i, offHand: false })
     if (both) for (let i = 0; i < Math.max(1, trained); i++) attacks.push({ weapon: off, label: 'off hand', penalty: offPenalty - 5 * i, offHand: true })
   }
-  natural.forEach((attack, index) => {
+  natural.forEach(({ ref, attack }) => {
     // Hands that hold a weapon can't claw at the same time.
     if (main && /claw|slam|talon/i.test(attack.name)) return
     for (let i = 0; i < attack.count; i++) {
-      attacks.push({ weapon: `natural:${index}`, label: attack.name.toLowerCase(), penalty: attack.secondary || main ? -5 : 0, offHand: false })
+      attacks.push({ weapon: ref, label: attack.name.toLowerCase(), penalty: attack.secondary || main ? -5 : 0, offHand: false })
     }
   })
   return w.emit('attacks.assembling', { attacker: id, attacks, style }).attacks
@@ -433,7 +437,7 @@ export function newTurn(w: World, id: string, surprise: boolean): Turn {
 export function startCombat(w: World, positions: Record<string, Point>, map: Encounter['map'], unaware: string[]): void {
   const ids = Object.keys(positions)
   w.state.encounter = {
-    map, positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware, acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], winner: null,
+    map, positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware, acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], casting: {}, winner: null,
   }
   const encounter = w.state.encounter
   // The figures walk to their squares; where two want the same one, the later one takes the next free.
@@ -471,6 +475,19 @@ export function joinCombat(w: World, id: string, by: string, at: Point): boolean
   encounter.acted.push(id)
   w.touch()
   w.log({ type: 'joined', who: id, by, at: { ...place } })
+  return true
+}
+
+/** Puts a creature somewhere else at once, without crossing the squares between. */
+export function teleport(w: World, id: string, at: Point): boolean {
+  const encounter = fight(w)
+  const from = encounter.positions[id]
+  const place = space.nearestFree(w, id, at)
+  if (!from || !place) return false
+  encounter.positions[id] = place
+  w.touch()
+  w.log({ type: 'moved', who: id, from: { ...from }, to: { ...place }, kind: 'placed' })
+  w.emit('movement.entered-square', { mover: id, from: space.key(from.x, from.y), to: space.key(place.x, place.y) })
   return true
 }
 
@@ -533,6 +550,8 @@ function startTurn(w: World, id: string): boolean {
   const creature = w.creature(id)
   w.countDown(1, (caster) => caster === id)
   if (creature.dead || !w.state.creatures[id]) return false
+  finishCast(w, id)
+  if (encounter.winner !== null || creature.dead) return false
   if (encounter.surprise && encounter.unaware.includes(id)) return false
   delete encounter.ready[id]
   delete encounter.opportunities[id]
@@ -583,6 +602,21 @@ export function checkVictory(w: World): boolean {
   w.log({ type: 'combat-ended', winner: encounter.winner })
   for (const id of everyone) if (!w.creature(id).dead) w.emit('combat.ended', { who: id })
   w.removeWhere((ends) => ends.on === 'combat-end', 'combat over')
+  return true
+}
+
+/** Whether an immediate action is still available. In the turns of others it borrows the next swift action. */
+export function hasImmediate(w: World, id: string): boolean {
+  const encounter = fight(w)
+  const turn = encounter.turns[id]
+  if (!turn || !w.isUp(id) || !w.rule(id, 'can-act') || isFlatFooted(w, id)) return false
+  return turn.swift >= (currentActor(encounter) === id ? 1 : 0)
+}
+export function takeImmediate(w: World, id: string): boolean {
+  if (!hasImmediate(w, id)) return false
+  const encounter = fight(w)
+  const turn = encounter.turns[id]!
+  turn.swift = currentActor(encounter) === id ? turn.swift - 1 : -1
   return true
 }
 

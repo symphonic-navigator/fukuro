@@ -25,6 +25,10 @@ export interface Book {
   extra: { spell: string; level: number }[]
   /** Spells that any prepared spell of at least this level can be turned into, such as a cleric's cures. */
   conversions: { spell: string; level: number }[]
+  /** Spells that cannot be prepared, learned or cast. */
+  forbidden: string[]
+  /** Spontaneous casters: how many spells may be known per level. */
+  knows?: number[]
 }
 export interface Option {
   id: string
@@ -71,12 +75,12 @@ export interface Moments {
   rest: { who: string }
   'movement.leaving-square': { mover: string; from: string; to: string; provokes: boolean }
   'movement.entered-square': { mover: string; from: string; to: string }
-  'spell.declared': { caster: string; spell: string; level: number; prevented: boolean; keepsSlot: boolean }
+  'spell.declared': { caster: string; book: string; spell: string; level: number; prevented: boolean; keepsSlot: boolean }
   'spell.resisted': { target: string; caster: string; spell: string }
-  'spell.cast': { caster: string; spell: string; level: number; targets: string[] }
+  'spell.cast': { caster: string; book: string; spell: string; level: number; targets: string[] }
   'feature.applying': { target: string; source: string; feature: string; tags: string[]; prevented: boolean }
   'feature.applied': { target: string; source: string; feature: string; instance: string }
-  'feature.expired': { target: string; source: string; feature: string }
+  'feature.ending': { target: string; source: string; feature: string; reason: string }
   'actions.listing': { who: string; actions: string[] }
   'action.paying': { who: string; action: string; tags: string[]; cost: Cost }
   'resource.spending': { who: string; resource: string; amount: number }
@@ -132,7 +136,7 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'spell.cast': { roles: ['caster'], doc: 'A spell has been cast and its effects are done.' },
   'feature.applying': { roles: ['target', 'source'], doc: 'A condition or effect is about to take hold. `prevented` stops it.' },
   'feature.applied': { roles: ['target', 'source'], doc: 'A condition or effect has taken hold.' },
-  'feature.expired': { roles: ['target', 'source'], doc: 'A condition or effect has ended.' },
+  'feature.ending': { roles: ['target', 'source'], doc: 'A condition or effect is over. It still listens itself, so it can clean up.' },
   'actions.listing': { roles: ['who'], doc: 'The special actions of a creature are listed. Add or remove action ids.', reads: true },
   'action.paying': { roles: ['who'], doc: 'The cost of an action is determined; change `cost`.', reads: true },
   'resource.spending': { roles: ['who'], doc: 'A resource is about to be spent; change `amount`.' },
@@ -140,3 +144,5 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'progression.assembling': { roles: ['who'], doc: 'The level table of a class or path is put together, after archetypes.', reads: true },
   'choices.listing': { roles: ['who'], doc: 'The options for a choice are listed. Add or remove feature ids.', reads: true },
 }
+/** All moments in which something really happens: for handlers that work anywhere. */
+export const HAPPENINGS = (Object.keys(MOMENTS) as Moment[]).filter((moment) => !MOMENTS[moment].reads)

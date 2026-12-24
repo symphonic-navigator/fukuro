@@ -1,3 +1,4 @@
+import { disturbCast } from './actions.ts'
 import type { DamagePart } from './moments.ts'
 import type { World } from './world.ts'
 
@@ -103,6 +104,7 @@ export function dealDamage(w: World, options: { target: string; source: string; 
     w.emit('damage.dealt', { target, source, amount, types: [...new Set(rows.filter((r) => r.taken > 0).flatMap((r) => r.types))], tags, weapon })
   }
   w.checkDown(target, source, weapon)
+  if (amount > 0) disturbCast(w, target, amount)
   return amount
 }
 

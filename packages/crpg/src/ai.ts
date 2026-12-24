@@ -47,6 +47,8 @@ function think(w: World, actor: string): AnyCommand {
     const charge = o.charge.find((t) => t.problem === null)
     if (charge) return { type: 'charge', actor, target: charge.target }
   }
+  // A caster who has just cast stays away from the blades.
+  if (o.turn.standard < 1 && o.spells.some((s) => s.level > 0 && s.left > 0)) return endTurn
   return approach(w, actor, o, enemies) ?? endTurn
 }
 
@@ -54,8 +56,8 @@ const average = (dice: string): number => {
   const { count, sides, bonus } = parseDice(dice)
   return (count * (sides + 1)) / 2 + bonus
 }
-/** Weak targets first, as long as the chance to hit is similar. */
-const appeal = (w: World, id: string): number => 1 + 1 / Math.max(1, w.hp(id))
+/** Weak targets first, as long as the chance to hit is similar. Those who cannot act, sleepers above all, can wait. */
+const appeal = (w: World, id: string): number => (w.rule(id, 'can-act') ? 1 : 0.4) * (1 + 1 / Math.max(1, w.hp(id)))
 
 function weaponDamage(w: World, actor: string, target: string, weapon: string): number {
   const p = profile(w, actor, weapon)
@@ -133,6 +135,10 @@ function ideasFor(w: World, actor: string, option: Pick<SpellOption, 'spell' | '
     return allowed.filter((id) => w.isAlly(actor, id) && !w.rule(id, 'heals-from-negative') && w.hp(id) < w.stat(id, 'hp').total * 0.4)
       .map((id) => ({ command: command({ targets: [id] }), worth: Math.min(amount, w.creature(id).damage) * (w.isUp(id) ? 1.2 : 2) }))
   }
+  const ends = Array.isArray(action.params['features']) ? (action.params['features'] as string[]) : []
+  if (ends.length > 0) {
+    return allowed.filter((id) => w.isAlly(actor, id) && ends.some((f) => w.has(id, f))).map((id) => ({ command: command({ targets: [id] }), worth: 7 }))
+  }
   if (!offensive) return []
   if (option.kind === 'creatures') {
     if (action.shots === undefined && option.count > 1) {
@@ -145,8 +151,10 @@ function ideasFor(w: World, actor: string, option: Pick<SpellOption, 'spell' | '
     const from = w.state.encounter!.positions[actor]!
     const squares = new Set(areaPreview(w, actor, option.spell, option.casterLevel, at ?? from).map((s) => space.key(s.x, s.y)))
     if (squares.size === 0) return 0
-    return w.present().filter((id) => w.isUp(id) && space.squaresOf(w, id).some((s) => squares.has(space.key(s.x, s.y))))
-      .reduce((sum, id) => sum + (enemies.includes(id) ? hurt(id) : action.target.who === 'enemies' ? 0 : -2 * hurt(id)), 0)
+    // Friends weigh double, and those who are down could die from it.
+    const friend = (id: string): number => (action.target.who === 'enemies' ? 0 : w.isUp(id) ? -2 * hurt(id) : damage > 0 ? -30 : -2)
+    return w.present().filter((id) => !w.creature(id).dead && space.squaresOf(w, id).some((s) => squares.has(space.key(s.x, s.y))))
+      .reduce((sum, id) => sum + (enemies.includes(id) ? hurt(id) : w.isAlly(actor, id) ? friend(id) : 0), 0)
   }
   if (option.kind === 'self') return action.target.kind === 'burst' ? [{ command: command({}), worth: judge(null) }] : []
   const places = enemies.flatMap((id) => {

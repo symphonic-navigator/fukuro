@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { checkBuild, equip, giveItem, optionsFor, space, spellbooks, whyNot } from '../src/index.ts'
-import { openField } from '../src/testing.ts'
-import { soldier, table } from './fixtures.ts'
+import { checkBuild, defineHandler, equip, fullAttack, giveItem, optionsFor, space, spellbooks, takeImmediate, whyNot } from '../src/index.ts'
+import { contentOf, openField, pack, Table } from '../src/testing.ts'
+import { definitions, handlers, soldier, table } from './fixtures.ts'
 
 describe('characters', () => {
   it('add up classes, abilities and equipment', () => {
@@ -311,5 +311,40 @@ describe('options', () => {
     expect(options.charge[0]!.problem).toMatch(/too close to charge/)
     expect(options.moves.length).toBeGreaterThan(50)
     expect(options.steps).toHaveLength(7)
+  })
+})
+
+describe('what features can bring along', () => {
+  const rich = contentOf(pack('test', [...definitions,
+    { id: 'feature.beast-form', name: 'Beast Form', kind: 'spell-effect', attacks: [{ name: 'Claw', damage: '1d6', types: ['slashing'], count: 2 }, { name: 'Bite', damage: '1d8', types: ['piercing'] }],
+      modifiers: [{ stat: 'damage.weapon', value: 3, when: { using: 'this-item' } }] },
+    { id: 'feature.last-words', name: 'Last Words', kind: 'condition', state: { said: 0 }, on: { 'feature.ending': { handler: 'say', when: { 'at-least': ['state.said', 0] } } } },
+  ], [...handlers, defineHandler({ name: 'say', on: 'feature.ending', doc: 'Heals when it ends.', run(ctx, event) { if (event.feature === ctx.feature.id) ctx.heal(ctx.self, 2, ctx.self) } })]))
+
+  it('natural attacks: they join the full attack, and the feature can tell them from others', () => {
+    const t = new Table(rich)
+    const [mira, brute] = [t.hero(soldier('Mira', { equipment: [] })), t.monster('creature.brute')]
+    t.edit((w) => w.applyFeature(mira, 'feature.beast-form', { source: mira }))
+    t.fight({ [mira]: [2, 2], [brute]: [3, 2] }).turnOf(mira)
+    expect(t.look((w) => fullAttack(w, mira).map((a) => a.weapon))).toEqual(['natural:beast-form/0', 'natural:beast-form/0', 'natural:beast-form/1'])
+    t.dice(15, 1).do({ type: 'attack', actor: mira, target: brute })
+    expect(t.happened('damage')[0]!.amount).toBe(1 + 3 + 3)
+  })
+  it('a feature that ends can still do something, once', () => {
+    const t = new Table(rich)
+    const mira = t.hero(soldier('Mira'))
+    t.edit((w) => { w.creature(mira).damage = 5; w.applyFeature(mira, 'feature.last-words', { source: mira }) })
+    t.edit((w) => w.removeFeature(mira, 'feature.last-words', 'test'))
+    expect(t.state.creatures[mira]!.damage).toBe(3)
+    expect(t.has(mira, 'feature.last-words')).toBe(false)
+  })
+  it('an immediate action in the turn of another costs the next swift action', () => {
+    const t = new Table(rich)
+    const [mira, brute] = [t.hero(soldier('Mira')), t.monster('creature.brute')]
+    t.fight({ [mira]: [2, 2], [brute]: [9, 2] })
+    t.do({ type: 'end-turn', actor: mira })
+    expect(t.edit((w) => [takeImmediate(w, mira), takeImmediate(w, mira)])).toEqual([true, false])
+    t.do({ type: 'end-turn', actor: brute })
+    expect(t.state.encounter!.turns[mira]!.swift).toBe(0)
   })
 })

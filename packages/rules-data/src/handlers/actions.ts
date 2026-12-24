@@ -42,6 +42,10 @@ export const ACTIONS: ActionHandler<any>[] = [
     },
   }),
   defineActionHandler({
+    name: 'end-features', doc: 'Ends features on the targets.', params: z.strictObject({ features: z.array(FeatureId), reason: z.string().default('ended') }),
+    run(ctx) { for (const id of ctx.targets) for (const feature of ctx.params.features) ctx.removeFeature(id, feature, ctx.params.reason) },
+  }),
+  defineActionHandler({
     name: 'hit-dice-pool', doc: 'Affects creatures up to a number of hit dice, the weakest first, each with a save.',
     params: z.strictObject({ pool: Amount, save: z.enum(['fort', 'ref', 'will']), feature: FeatureId, duration: Lasting }),
     run(ctx) {

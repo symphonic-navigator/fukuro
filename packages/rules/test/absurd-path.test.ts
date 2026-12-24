@@ -23,7 +23,7 @@ const absurd = pack('absurd', [
   defineHandler({ name: 'grow', on: 'corpse.used', doc: 'One more meal.', run(ctx) { ctx.instance.state['meals'] = Number(ctx.instance.state['meals']) + 1 } }),
   defineHandler({ name: 'borrow-book', on: 'spellbooks.assembling', doc: 'Adds a mage book at tier strength.', run(ctx, event) {
     const casting = ctx.content.progression('class.mage').casting!
-    event.books.push({ id: 'path.absurd', list: 'mage', casting: { ...casting, kind: 'spontaneous' }, level: 2, casterLevel: 2, slots: [3, 2], extra: [{ spell: 'action.blast', level: 1 }], conversions: [] })
+    event.books.push({ id: 'path.absurd', list: 'mage', casting: { ...casting, kind: 'spontaneous' }, level: 2, casterLevel: 2, slots: [3, 2], extra: [{ spell: 'action.blast', level: 1 }], conversions: [], forbidden: [] })
   } }),
   defineActionHandler({ name: 'devour', doc: 'Eats a corpse.', params: z.strictObject({}), run(ctx) {
     for (const corpse of ctx.targets) {

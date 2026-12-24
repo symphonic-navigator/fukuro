@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { loadGame, saveGame, type AnyCommand, type GameState } from '@fukuro/rules'
 import { hero, HEROES } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
-import { begin, describe as inWords, playOut, prepare, SceneSchema, type FootprintOf, type Scene } from '../src/index.ts'
+import { begin, describe as inWords, describeAll, playOut, prepare, SceneSchema, type FootprintOf, type Scene } from '../src/index.ts'
 
 const content = loadRules()
 const footprint: FootprintOf = (asset) => (asset.startsWith('wall') ? { blocks: 'sight', x: 0.5, y: 0.5 } : asset === 'pillar' ? { blocks: 'sight', x: 0.6, y: 0.6, round: true } : { blocks: 'movement', x: 0.5, y: 0.5 })
@@ -40,6 +40,19 @@ describe('fights', () => {
       for (const event of events) inWords(event, state, content)
     }
   }, 60_000)
+
+  it('the log tells of every step, in one line per move, and why a threat was no critical hit', () => {
+    const begun = start(randomScene(3), 3)
+    const { state, events } = playOut(begun, content)
+    const at = { x: 1, y: 1, elevation: 0 }
+    const who = state.party[0]!.creature
+    const step = (to: object, kind: string) => ({ seq: 0, type: 'moved', who, from: at, to: { ...at, ...to }, kind }) as never
+    const texts = (list: never[]) => describeAll(list, state, content).map((l) => l.text.replace(state.creatures[who]!.name, 'X'))
+    expect(texts([step({ x: 2, y: 2 }, 'move'), step({ x: 2, y: 2 }, 'move'), step({ x: 2 }, 'move')])).toEqual(['X moves 20 feet.'])
+    expect(texts([step({ x: 2, y: 2 }, 'step')])).toEqual(['X takes a 5-foot step.'])
+    const attack = events.find((e) => e.type === 'attack')!
+    expect(describeAll([{ ...attack, outcome: 'hit', confirm: { natural: 2, total: 7 } } as never], state, content)[0]!.text).toMatch(/not confirmed with 7\)$/)
+  })
 
   it('replay: the same commands and answers give the same story', () => {
     for (let seed = 200; seed < 206; seed++) {

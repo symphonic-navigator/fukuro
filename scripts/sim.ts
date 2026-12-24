@@ -1,7 +1,7 @@
 // pnpm sim --heroes fighter:3,wizard:3 --monsters orc*4,wolf --seed 7            one fight with its full log
 // pnpm sim --heroes fighter:3,wizard:3 --monsters orc*4,wolf --seed 7 --runs 1000  win rates and lengths
 import { parseArgs } from 'node:util'
-import { begin, describe, playOut, prepare, SceneSchema, type Scene } from '../packages/crpg/src/index.ts'
+import { begin, describeAll, playOut, prepare, SceneSchema, type Scene } from '../packages/crpg/src/index.ts'
 import { hero } from '../packages/rules-data/src/index.ts'
 import { loadRules } from '../packages/rules-data/src/node.ts'
 
@@ -34,10 +34,7 @@ const seed = Number(values.seed)
 const runs = Number(values.runs)
 if (runs <= 1) {
   const { started, fought } = fight(seed)
-  for (const event of [...started.events, ...fought.events]) {
-    const line = describe(event, fought.state, content)
-    if (line) console.log(line.tone === 'turn' ? `\n== ${line.text}` : `   ${line.text}`)
-  }
+  for (const line of describeAll([...started.events, ...fought.events], fought.state, content)) console.log(line.tone === 'turn' ? `\n== ${line.text}` : `   ${line.text}`)
 } else {
   const wins: Record<string, number> = {}
   const lost: Record<string, number> = {}

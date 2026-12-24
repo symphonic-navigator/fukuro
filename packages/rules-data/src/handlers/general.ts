@@ -1,11 +1,11 @@
 // Handlers that many definitions share. Look here before writing a new one.
-import { defineHandler, knockProne, maneuver, resolveAttack, space, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
+import { defineHandler, HAPPENINGS, knockProne, maneuver, resolveAttack, space, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
 import { z } from 'zod'
 import { Amount, FeatureId, Lasting } from './params.ts'
 
 export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
   defineHandler({
-    name: 'count', on: ['creature.dropped', 'creature.died', 'attack.hit', 'attack.missed', 'damage.dealt', 'turn.started', 'corpse.used', 'spell.cast'],
+    name: 'count', on: HAPPENINGS,
     doc: 'Adds 1 to a value in the state of the feature.', params: z.strictObject({ key: z.string(), max: z.number().default(Infinity) }),
     run(ctx) {
       const { key, max } = ctx.params
@@ -14,16 +14,67 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     },
   }),
   defineHandler({
-    name: 'reset-state', on: ['rest', 'combat.started', 'combat.ended', 'turn.started'], doc: 'Sets the state of the feature back to its beginning.',
+    name: 'reset-state', on: HAPPENINGS, doc: 'Sets the state of the feature back to its beginning.',
     run(ctx) {
       Object.assign(ctx.instance.state, structuredClone(ctx.feature.state))
       ctx.touch()
     },
   }),
   defineHandler({
-    name: 'end-feature', on: ['damage.dealt', 'attack.declared', 'attack.hit', 'spell.cast', 'turn.started', 'turn.ended', 'save.after', 'healing.applying'],
+    name: 'end-feature', on: HAPPENINGS,
     doc: 'Ends the feature.', params: z.strictObject({ reason: z.string().default('used up') }),
     run(ctx) { ctx.removeInstance(ctx.instance.id, ctx.params.reason) },
+  }),
+  defineHandler({
+    name: 'offer-action', on: 'actions.listing',
+    doc: 'Everyone else within reach may use an action on the bearer, such as waking it. Listen with `as: anyone`.', params: z.strictObject({ action: z.string(), feet: Amount.default(5) }),
+    run(ctx, event) {
+      if (event.who !== ctx.self && ctx.distance(event.who, ctx.self) <= ctx.value(ctx.params.feet)) event.actions.push(ctx.params.action)
+    },
+  }),
+  defineHandler({
+    name: 'then-apply', on: 'feature.ending',
+    doc: 'When this feature ends, another one follows, such as fatigue after a rage.', params: z.strictObject({ feature: FeatureId, duration: Lasting }),
+    run(ctx, event) { if (event.feature === ctx.feature.id) ctx.applyFeature(ctx.self, ctx.params.feature, { source: ctx.self, duration: ctx.params.duration }) },
+  }),
+  defineHandler({
+    name: 'limit-tag', on: 'feature.applying',
+    doc: 'While this feature is there, no other one with the tag takes hold. Listen with `as: target`.', params: z.strictObject({ tag: z.string() }),
+    run(ctx, event) { if (event.feature !== ctx.feature.id && event.tags.includes(ctx.params.tag)) event.prevented = true },
+  }),
+  defineHandler({
+    name: 'upkeep', on: 'turn.started',
+    doc: 'Each running stance with the tag costs one use of a resource per round and ends when there is none left.', params: z.strictObject({ tag: z.string(), uses: z.string() }),
+    run(ctx) {
+      for (const { feature, instance } of ctx.actives(ctx.self).filter((a) => a.feature.kind === 'stance' && a.feature.tags.includes(ctx.params.tag))) {
+        if (!ctx.spend(ctx.self, ctx.params.uses)) ctx.removeInstance(instance.id, `no ${feature.name} left today`)
+      }
+    },
+  }),
+  defineHandler({
+    name: 'set-roll', on: 'roll.before',
+    doc: 'A kind of d20 roll always shows the same number.', params: z.strictObject({ purpose: z.string(), to: z.number().int().min(1).max(20) }),
+    run(ctx, event) { if (event.purpose === ctx.params.purpose) event.forced = ctx.params.to },
+  }),
+  defineHandler({
+    name: 'reroll', on: 'roll.after',
+    doc: 'Offers to roll a low d20 again for one use of a resource. `purpose` is the beginning of the kind of roll ("attack", "save"). With `as: anyone` it also works for allies.',
+    params: z.strictObject({ purpose: z.string().default(''), below: z.number().int().default(11), uses: z.string() }),
+    run(ctx, event) {
+      const { purpose, below, uses } = ctx.params
+      if (event.natural >= below || !event.purpose.startsWith(purpose) || !ctx.isAlly(ctx.self, event.roller) || ctx.usesLeft(ctx.self, uses) < 1) return
+      const whose = event.roller === ctx.self ? '' : `${ctx.name(event.roller)}: `
+      if (ctx.askYesNo(ctx.feature.id, ctx.self, `${whose}${ctx.feature.name}: rolled ${event.natural}. Roll again?`) && ctx.spend(ctx.self, uses)) event.countsAs = ctx.die(20)
+    },
+  }),
+  defineHandler({
+    name: 'book-spells', on: 'spellbooks.assembling',
+    doc: 'Bonus spells for a spellbook, each as soon as there are slots of its level. Without `book` they go into the first one.',
+    params: z.strictObject({ book: z.string().optional(), spells: z.record(z.string().regex(/^action\./), z.number().int().min(0)) }),
+    run(ctx, event) {
+      const book = ctx.params.book ? event.books.find((b) => b.id === ctx.params.book) : event.books[0]
+      if (book) for (const [spell, level] of Object.entries(ctx.params.spells)) if (level < book.slots.length) book.extra.push({ spell, level })
+    },
   }),
   defineHandler({
     name: 'extra-damage', on: 'damage.building',

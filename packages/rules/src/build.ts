@@ -232,6 +232,10 @@ export function unequip(w: World, id: string): void {
 
 // ---- spellbooks ----
 
+/** The row of a level table that counts at this level. */
+const rowFor = (table: Record<string, number[]>, level: number): number[] =>
+  table[String(Math.max(...Object.keys(table).map(Number).filter((n) => n <= level)))] ?? []
+
 export function spellbooks(w: World, id: string): Book[] {
   const creature = w.creature(id)
   const books: Book[] = []
@@ -244,15 +248,14 @@ export function spellbooks(w: World, id: string): Book[] {
     }
     if (!casting) continue
     const level = Math.max(0, entry.level - creature.negativeLevels)
-    const levels = Object.keys(casting.slots).map(Number).filter((n) => n <= level)
-    if (levels.length === 0) continue
-    const row = casting.slots[String(Math.max(...levels))]!
+    const row = rowFor(casting.slots, level)
+    if (row.length === 0) continue
     const mod = w.mod(id, casting.ability)
     const slots = row.map((count, spellLevel) => {
       const bonus = spellLevel > 0 && mod >= spellLevel ? 1 + Math.floor((mod - spellLevel) / 4) : 0
       return count + bonus + w.stat(id, `slots.${spellLevel}`, { tags: [entry.id, casting.list] }).total
     })
-    books.push({ id: entry.id, list: casting.list, casting, level: entry.level, casterLevel: level, slots, extra: [], conversions: [] })
+    books.push({ id: entry.id, list: casting.list, casting, level: entry.level, casterLevel: level, slots, extra: [], conversions: [], forbidden: [], ...(casting.known ? { knows: rowFor(casting.known, level) } : {}) })
   }
   return w.emit('spellbooks.assembling', { who: id, books }).books
 }
@@ -260,6 +263,7 @@ export const bookState = (creature: CreatureState, book: string): SpellbookState
 
 /** Level of the slot a spell needs in this book, or null if the book doesn't offer it. */
 export function spellLevelIn(w: World, book: Book, spell: string): number | null {
+  if (book.forbidden.includes(spell)) return null
   const extra = [...book.extra, ...book.conversions].find((entry) => entry.spell === spell)
   if (extra) return extra.level
   return w.content.action(spell).spell?.lists[book.list] ?? null
@@ -318,6 +322,18 @@ export function checkBuild(w: World, id: string): string[] {
   for (const book of books) {
     const state = creature.spellbooks[book.id]
     if (!state) continue
+    if (book.knows) {
+      const count = book.slots.map(() => 0)
+      for (const spell of state.known) {
+        const needs = spellLevelIn(w, book, spell)
+        if (needs === null) problems.push(`${w.content.action(spell).name} is not on the spell list.`)
+        else count[needs] = (count[needs] ?? 0) + 1
+      }
+      count.forEach((n, spellLevel) => {
+        const allowed = book.knows![spellLevel] ?? 0
+        if (n > allowed) problems.push(`${w.content.has(book.id) ? w.content.progression(book.id).name : book.id}: ${n} spells of level ${spellLevel} known, but only ${allowed} allowed.`)
+      })
+    }
     const perLevel = new Map<number, number>()
     for (const { spell, level: slot } of state.prepared) {
       perLevel.set(slot, (perLevel.get(slot) ?? 0) + 1)

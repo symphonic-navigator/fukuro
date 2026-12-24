@@ -9,3 +9,4 @@ rules:
   - { rule: threatens, set: false }
 on:
   damage.dealt: { handler: end-feature, params: { reason: woken by pain } }
+  actions.listing: { as: anyone, handler: offer-action, params: { action: action.wake } }

@@ -1,7 +1,7 @@
 id: action.sleep
 name: Sleep
 text: Puts up to 4 hit dice of living creatures in a 10-foot burst to sleep, the weakest first.
-cost: full-round
+cost: 1-round
 target: { kind: burst, range: "100 + 10 * caster.level", size: 10, except: [undead, construct] }
 handler: hit-dice-pool
 params: { pool: 4, save: will, feature: feature.asleep, duration: { minutes: caster.level } }

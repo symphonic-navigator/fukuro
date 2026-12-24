@@ -119,6 +119,8 @@ export function perform(w: World, p: Performance): void {
   const failed: string[] = []
   const reached: string[] = []
 
+  let bonusGiven = false
+
   for (const target of targets) {
     if (w.creature(target).dead && !action.tags.includes('targets-dead')) continue
     if (action.spell?.resistance && !resisted.has(target)) resisted.set(target, resists(w, p, target, tags))
@@ -146,7 +148,9 @@ export function perform(w: World, p: Performance): void {
     const parts = shared ? shared.map((d) => ({ ...d })) : rollDamage(w, p)
     if (parts.length > 0) {
       const extra = w.stat(actor, 'damage.spell', { tags, target }).total
-      if (extra > 0 && action.spell) parts[0]!.amount += extra
+      // An area takes the bonus with its one roll; of several missiles or rays only the first that strikes gets it.
+      if (extra > 0 && action.spell && (shared || !bonusGiven)) parts[0]!.amount += extra
+      bonusGiven = true
       if (critical) parts.push(...rollDamage(w, p).map((d) => ({ ...d, label: `${d.label} (critical)` })))
       const reflex = action.save?.type === 'ref' && action.save.effect === 'half'
       const none = reflex && success && Boolean(w.rule(target, 'evasion', { tags }))
@@ -283,6 +287,7 @@ export function castable(w: World, id: string): CastOption[] {
     if (book.casting.kind === 'prepared') {
       const counted = new Map<string, CastOption>()
       for (const { spell, level, used } of state.prepared) {
+        if (spellLevelIn(w, book, spell) === null) continue
         const key = `${spell}/${level}`
         const known = counted.get(key)
         // Level 0 spells are never used up.
@@ -294,13 +299,14 @@ export function castable(w: World, id: string): CastOption[] {
         }
       }
       for (const { spell, level: needs } of book.conversions) {
+        if (book.forbidden.includes(spell)) continue
         for (let level = needs; level < book.slots.length; level++) {
           const left = state.prepared.filter((p) => p.level === level && !p.used).length
           if (left > 0 && !counted.has(`${spell}/${level}`)) add(spell, level, left)
         }
       }
     } else {
-      for (const spell of [...state.known, ...book.extra.map((e) => e.spell)]) {
+      for (const spell of new Set([...state.known, ...book.extra.map((e) => e.spell)])) {
         const needs = spellLevelIn(w, book, spell)
         if (needs === null) continue
         for (let level = needs; level < book.slots.length; level++) {
@@ -344,12 +350,13 @@ export function spellFailure(w: World, id: string, book: Book, action: Action): 
   return w.worn(id).reduce((sum, item) => sum + (w.content.item(item.base).armor?.spellFailure ?? 0), 0)
 }
 
-export function cast(w: World, command: { actor: string; book: string; spell: string; level: number; defensive: boolean } & Aim): void {
+type CastCommand = { actor: string; book: string; spell: string; level: number; defensive: boolean } & Aim
+export function cast(w: World, command: CastCommand): void {
   const { actor } = command
   const book = spellbooks(w, actor).find((b) => b.id === command.book)!
   const action = w.content.action(command.spell)
   const base = spellLevelIn(w, book, command.spell) ?? command.level
-  const declared = w.emit('spell.declared', { caster: actor, spell: command.spell, level: command.level, prevented: false, keepsSlot: false })
+  const declared = w.emit('spell.declared', { caster: actor, book: book.id, spell: command.spell, level: command.level, prevented: false, keepsSlot: false })
   if (!declared.keepsSlot) useSlot(w, actor, book, command.spell, command.level)
   if (declared.prevented) return
   let lost = false
@@ -372,9 +379,40 @@ export function cast(w: World, command: { actor: string; book: string; spell: st
       lost = rolled <= chance
     }
   }
-  if (lost) return w.log({ type: 'note', who: actor, feature: command.spell, text: 'the spell is lost', data: {} })
+  if (lost) return w.log({ type: 'note', who: actor, feature: command.spell, text: 'is lost', data: {} })
+  if (w.state.encounter && action.cost === '1-round') {
+    w.state.encounter.casting[actor] = structuredClone(command) as unknown as Record<string, Json>
+    return w.log({ type: 'note', who: actor, feature: command.spell, text: 'takes a round to cast', data: {} })
+  }
+  complete(w, command)
+}
+/** Damage during a spell that takes a round can break it. */
+export function disturbCast(w: World, id: string, damage: number): void {
+  const casting = w.state.encounter?.casting
+  const command = casting?.[id] as unknown as CastCommand | undefined
+  if (!casting || !command) return
+  const book = spellbooks(w, id).find((b) => b.id === command.book)
+  const level = book ? (spellLevelIn(w, book, command.spell) ?? command.level) : command.level
+  if (w.isUp(id) && concentrate(w, id, book ?? null, 10 + damage + level, 'injured')) return
+  delete casting[id]
+  w.log({ type: 'note', who: id, feature: command.spell, text: 'is lost', data: {} })
+}
+/** Just before the caster's turn, a spell that takes a round is done. */
+export function finishCast(w: World, id: string): void {
+  const casting = w.state.encounter?.casting
+  const command = casting?.[id] as unknown as CastCommand | undefined
+  if (!casting || !command) return
+  delete casting[id]
+  if (w.isUp(id) && w.rule(id, 'can-act') && spellbooks(w, id).some((b) => b.id === command.book)) complete(w, command)
+  else w.log({ type: 'note', who: id, feature: command.spell, text: 'is lost', data: {} })
+}
+function complete(w: World, command: CastCommand): void {
+  const { actor } = command
+  const book = spellbooks(w, actor).find((b) => b.id === command.book)!
+  const action = w.content.action(command.spell)
+  const base = spellLevelIn(w, book, command.spell) ?? command.level
   perform(w, { actor, action, aim: command, casterLevel: casterLevel(w, actor, book, command.spell), dc: spellDc(w, actor, book, command.spell, command.level), tags: spellTags(w, command.spell, book), level: base })
-  w.emit('spell.cast', { caster: actor, spell: command.spell, level: command.level, targets: command.targets ?? [] })
+  w.emit('spell.cast', { caster: actor, book: book.id, spell: command.spell, level: command.level, targets: command.targets ?? [] })
 }
 function useSlot(w: World, id: string, book: Book, spell: string, level: number): void {
   if (level === 0) return
