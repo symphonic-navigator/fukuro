@@ -1,0 +1,5 @@
+id: item.leather
+name: Leather Armor
+slot: armor
+armor: { kind: light, bonus: 2, maxDex: 6, checkPenalty: 0, spellFailure: 10 }
+price: 10

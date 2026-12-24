@@ -1,0 +1,7 @@
+id: feature.combat-casting
+name: Combat Casting
+text: +4 on concentration checks to cast defensively.
+kind: feat
+tags: [wizard-feat]
+modifiers:
+  - { stat: concentration, value: 4, when: { tag: defensive } }

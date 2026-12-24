@@ -1,0 +1,59 @@
+// pnpm sim --heroes fighter:3,wizard:3 --monsters orc*4,wolf --seed 7            one fight with its full log
+// pnpm sim --heroes fighter:3,wizard:3 --monsters orc*4,wolf --seed 7 --runs 1000  win rates and lengths
+import { parseArgs } from 'node:util'
+import { begin, describe, playOut, prepare, SceneSchema, type Scene } from '../packages/crpg/src/index.ts'
+import { hero } from '../packages/rules-data/src/index.ts'
+import { loadRules } from '../packages/rules-data/src/node.ts'
+
+const { values } = parseArgs({ options: {
+  heroes: { type: 'string', default: 'fighter:1,wizard:1' }, monsters: { type: 'string', default: 'goblin*3' },
+  seed: { type: 'string', default: '1' }, runs: { type: 'string', default: '1' }, karmic: { type: 'boolean', default: false },
+} })
+const content = loadRules()
+const expand = (list: string) => list.split(',').flatMap((entry) => {
+  const [name, count] = entry.trim().split('*')
+  return Array.from({ length: Number(count ?? 1) }, () => name!)
+})
+const scene: Scene = SceneSchema.parse({
+  name: 'simulation', size: [24, 20],
+  creatures: [
+    ...expand(values.heroes).map((text, i) => {
+      const [kind, level] = text.split(':')
+      return { key: `h${i}`, hero: hero(kind!, Number(level ?? 1)), at: [6 + Math.floor(i / 5) * -2, 7 + (i % 5) * 2], controller: 'ai' }
+    }),
+    ...expand(values.monsters).map((name, i) => ({ key: `m${i}`, monster: `creature.${name}`, at: [16 + Math.floor(i / 5) * 2, 7 + (i % 5) * 2] })),
+  ],
+})
+const open = () => ({ blocks: 'none' as const, x: 0, y: 0 })
+const fight = (seed: number) => {
+  const started = begin(scene, prepare(scene, content, { seed, karmic: values.karmic }), content, open)
+  if (!started.ok) throw new Error(started.reason)
+  return { started, fought: playOut(started.state, content) }
+}
+const seed = Number(values.seed)
+const runs = Number(values.runs)
+if (runs <= 1) {
+  const { started, fought } = fight(seed)
+  for (const event of [...started.events, ...fought.events]) {
+    const line = describe(event, fought.state, content)
+    if (line) console.log(line.tone === 'turn' ? `\n== ${line.text}` : `   ${line.text}`)
+  }
+} else {
+  const wins: Record<string, number> = {}
+  const lost: Record<string, number> = {}
+  let rounds = 0
+  let commands = 0
+  const start = performance.now()
+  for (let i = 0; i < runs; i++) {
+    const { fought } = fight(seed + i)
+    wins[fought.winner] = (wins[fought.winner] ?? 0) + 1
+    rounds += fought.rounds
+    commands += fought.commands
+    for (const creature of Object.values(fought.state.creatures)) if (creature.side === 'heroes' && creature.dead) lost[creature.name] = (lost[creature.name] ?? 0) + 1
+  }
+  const percent = (n: number) => `${((n / runs) * 100).toFixed(1)}%`
+  console.log(`${values.heroes} against ${values.monsters}, ${runs} fights`)
+  for (const [side, count] of Object.entries(wins).sort((a, b) => b[1] - a[1])) console.log(`  ${side} win ${percent(count)}`)
+  for (const [name, count] of Object.entries(lost)) console.log(`  ${name} dies in ${percent(count)}`)
+  console.log(`  ${(rounds / runs).toFixed(1)} rounds on average, ${((performance.now() - start) / commands).toFixed(2)} ms per command`)
+}

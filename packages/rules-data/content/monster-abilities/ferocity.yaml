@@ -1,0 +1,9 @@
+id: feature.ferocity
+name: Ferocity
+text: Fights on below 0 hit points, but staggers and loses 1 hit point each round.
+kind: monster-ability
+rules:
+  - { rule: fights-below-zero, set: true }
+  - { rule: single-action, set: true, when: { at-least: [0, hp] } }
+on:
+  turn.started: { handler: bleed-below-zero }

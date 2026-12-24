@@ -7,9 +7,11 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "check": "pnpm typecheck && pnpm check:imports && pnpm test",
+    "check": "pnpm typecheck && pnpm check:imports && pnpm validate && pnpm test",
     "typecheck": "tsc -p tsconfig.json",
     "check:imports": "node scripts/check-imports.ts",
+    "sim": "node scripts/sim.ts",
+    "validate": "node scripts/validate.ts",
     "test": "vitest run"
   },
   "devDependencies": {

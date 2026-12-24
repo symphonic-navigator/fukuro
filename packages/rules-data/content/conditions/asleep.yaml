@@ -1,0 +1,11 @@
+id: feature.asleep
+name: Asleep
+text: Helpless until damaged or shaken awake.
+kind: condition
+tags: [sleep]
+rules:
+  - { rule: can-act, set: false }
+  - { rule: helpless, set: true }
+  - { rule: threatens, set: false }
+on:
+  damage.dealt: { handler: end-feature, params: { reason: woken by pain } }

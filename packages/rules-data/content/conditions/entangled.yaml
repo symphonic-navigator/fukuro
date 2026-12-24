@@ -1,0 +1,8 @@
+id: feature.entangled
+name: Entangled
+text: Half speed, -2 on attack rolls, -4 Dexterity.
+kind: condition
+modifiers:
+  - { stat: attack, value: -2 }
+  - { stat: score.dex, value: -4 }
+  - { stat: speed, value: "-(speed.base / 2)" }

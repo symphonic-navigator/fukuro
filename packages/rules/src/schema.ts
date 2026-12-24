@@ -19,6 +19,9 @@ export const ALIGNMENTS = ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'] 
 const idOf = (...kinds: Kind[]) =>
   z.string().regex(new RegExp(`^(${kinds.join('|')})\\.[a-z0-9][a-z0-9-]*$`), `must look like ${kinds.map((k) => `${k}.some-name`).join(' or ')}`)
 
+/** A feature, optionally with what was chosen for it: "feature.weapon-focus:item.longsword". */
+const chosenFeature = z.string().regex(/^feature\.[a-z0-9][a-z0-9-]*(:[a-z0-9.-]+)?$/, 'must look like feature.some-name or feature.some-name:choice')
+
 const parses = (parse: (text: string) => unknown) => (value: unknown, ctx: z.RefinementCtx) => {
   if (typeof value !== 'string') return
   try {
@@ -49,7 +52,7 @@ export interface When {
   has?: string
   /** The other side has this feature. */
   'target-has'?: string
-  /** The other side is of this creature type, subtype or alignment axis (undead, goblinoid, evil, chaotic). */
+  /** The other side is of this creature type, subtype or alignment axis (undead, goblinoid, evil, chaotic), or "$choice". */
   'target-is'?: string | string[]
   /** The bearer is of this type, subtype or alignment axis. */
   is?: string | string[]
@@ -150,7 +153,7 @@ export const FeatureSchema = z.strictObject({
 export type Feature = z.infer<typeof FeatureSchema>
 export type Listener = z.infer<typeof ListenerSchema>
 
-const DurationSchema = z.union([
+export const DurationSchema = z.union([
   z.strictObject({ rounds: ExprSchema }),
   z.strictObject({ minutes: ExprSchema }),
   z.strictObject({ hours: ExprSchema }),
@@ -359,7 +362,7 @@ const NaturalAttackSchema = z.strictObject({
   strength: z.number().optional(),
   /** Uses touch AC and deals no strength damage. */
   touch: z.boolean().default(false),
-  features: z.array(idOf('feature')).default([]),
+  features: z.array(chosenFeature).default([]),
 })
 export type NaturalAttack = z.infer<typeof NaturalAttackSchema>
 
@@ -381,9 +384,12 @@ export const CreatureSchema = z.strictObject({
   saves: z.strictObject({ fort: z.number(), ref: z.number(), will: z.number() }),
   naturalArmor: z.number().default(0),
   attacks: z.array(NaturalAttackSchema).default([]),
-  features: z.array(idOf('feature')).default([]),
+  features: z.array(chosenFeature).default([]),
   skills: z.record(z.string(), z.number()).default({}),
-  equipment: z.array(z.strictObject({ item: idOf('item'), slot: z.enum(SLOTS).optional() })).default([]),
+  equipment: z.array(z.strictObject({
+    item: idOf('item'), slot: z.enum(SLOTS).optional(), name: z.string().optional(), enhancement: z.number().int().optional(),
+    masterwork: z.boolean().optional(), properties: z.array(chosenFeature).optional(),
+  })).default([]),
 })
 export type CreatureDef = z.infer<typeof CreatureSchema>
 

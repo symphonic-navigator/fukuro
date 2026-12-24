@@ -1,0 +1,8 @@
+id: action.ray-of-frost
+name: Ray of Frost
+text: A ray of freezing air. 1d3 cold damage.
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)" }
+attack: ranged-touch
+damage:
+  - { dice: 1d3, type: cold }
+spell: { lists: { wizard: 0 }, school: evocation, descriptors: [cold], resistance: true }

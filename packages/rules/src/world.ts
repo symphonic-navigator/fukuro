@@ -8,7 +8,7 @@ import { evalExpr, parseDice, type Expr } from './expr.ts'
 import { MOMENTS, type DamagePart, type Moment, type Moments, type Option } from './moments.ts'
 import { lookupName } from './registry.ts'
 import { BANDS, type Ability, type Action, type Duration, type Ends, type Feature, type Json, type Listener, type When } from './schema.ts'
-import { baseParts, saveBase } from './stats.ts'
+import { baseParts, baseSpeed, saveBase } from './stats.ts'
 import type { AttackSlot, CreatureState, GameState, Instance, ItemState, Point } from './state.ts'
 
 export interface Query {
@@ -229,6 +229,7 @@ export class World {
       if (!creature) throw new RuleError(`the value "${name}" needs a creature`)
       if (name === 'level' || name === 'bab' || name === 'mythic.tier') return this.stat(creature, name).total
       if (name === 'hp') return this.hp(creature)
+      if (name === 'speed.base') return baseSpeed(this, this.creature(creature))
       if (family === 'class' || family === 'path') return this.creature(creature).progressions.find((p) => p.id === name)?.level ?? 0
       if (family === 'mod') return this.mod(creature, key as Ability)
       if (family === 'score') return this.stat(creature, name).total
@@ -255,7 +256,7 @@ export class World {
     if (when.has !== undefined && !this.own(bearer).some((a) => a.feature.id === when.has)) return false
     if (when.is !== undefined && !this.is(bearer, when.is)) return false
     if (when['target-has'] !== undefined && !(query.target && this.own(query.target).some((a) => a.feature.id === when['target-has']))) return false
-    if (when['target-is'] !== undefined && !(query.target && this.is(query.target, when['target-is']))) return false
+    if (when['target-is'] !== undefined && !(query.target && this.is(query.target, asList(when['target-is']).map((what) => (what === '$choice' ? String(active.instance.state['choice']) : what))))) return false
     if (when.wearing !== undefined) {
       const kinds: string[] = this.worn(bearer).map((item) => this.content.item(item.base).armor?.kind ?? '').filter(Boolean)
       if (!kinds.some((kind) => kind !== 'shield')) kinds.push('none')

@@ -1,0 +1,5 @@
+id: item.chainmail
+name: Chainmail
+slot: armor
+armor: { kind: medium, bonus: 6, maxDex: 2, checkPenalty: -5, spellFailure: 30, slows: true }
+price: 150

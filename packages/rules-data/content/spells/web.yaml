@@ -1,0 +1,9 @@
+id: action.web
+name: Web
+text: Fills a 20-foot spread with sticky strands. Whoever fails is stuck.
+target: { kind: burst, range: "100 + 10 * caster.level", size: 20 }
+save: { type: ref, effect: negates }
+apply:
+  - { feature: feature.webbed, duration: { minutes: "10 * caster.level" } }
+zone: { feature: feature.web, duration: { minutes: "10 * caster.level" }, difficult: true }
+spell: { lists: { wizard: 2 }, school: conjuration, descriptors: [creation] }

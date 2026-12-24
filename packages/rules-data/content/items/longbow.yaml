@@ -1,0 +1,7 @@
+id: item.longbow
+name: Longbow
+slot: weapon
+tags: [bows]
+weapon:
+  { training: martial, hands: two, melee: false, range: 100, damage: 1d8, types: [piercing], crit: [20, 3] }
+price: 75

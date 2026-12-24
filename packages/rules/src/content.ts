@@ -160,9 +160,10 @@ const REFERENCE = new RegExp(`^(?:${KINDS.join('|')})\\.[a-z0-9][a-z0-9-]*$`)
 function checkReferences(definition: Definition, all: Map<string, Definition>, report: (path: string, message: string) => void): void {
   const walk = (value: unknown, path: string): void => {
     if (typeof value === 'string') {
-      if (REFERENCE.test(value) && !all.has(value)) {
-        const guess = closest(value, all.keys())
-        report(path, `"${value}" does not exist${guess ? `, did you mean "${guess}"?` : ''}`)
+      for (const id of value.split(':')) {
+        if (!REFERENCE.test(id) || all.has(id)) continue
+        const guess = closest(id, all.keys())
+        report(path, `"${id}" does not exist${guess ? `, did you mean "${guess}"?` : ''}`)
       }
     } else if (Array.isArray(value)) value.forEach((entry, index) => walk(entry, `${path}.${index}`))
     else if (typeof value === 'object' && value !== null) {
@@ -176,7 +177,7 @@ function checkReferences(definition: Definition, all: Map<string, Definition>, r
   walk({ ...definition, id: undefined }, '')
 }
 
-const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell.level']
+const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell.level', 'speed.base']
 const VALUE_FAMILIES = ['class.', 'path.', 'mod.', 'score.', 'state.', 'stat.', 'rule.', 'uses.', 'param.']
 
 function checkMeaning(

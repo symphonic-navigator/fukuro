@@ -1,0 +1,5 @@
+id: item.splint-mail
+name: Splint Mail
+slot: armor
+armor: { kind: heavy, bonus: 7, maxDex: 0, checkPenalty: -7, spellFailure: 40, slows: true }
+price: 200

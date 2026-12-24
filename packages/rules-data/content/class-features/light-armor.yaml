@@ -1,0 +1,6 @@
+id: feature.light-armor
+name: Light Armor
+text: Trained with light armor.
+kind: class-feature
+rules:
+  - { rule: proficient, set: true, when: { tag: light } }

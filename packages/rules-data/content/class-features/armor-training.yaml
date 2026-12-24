@@ -1,0 +1,10 @@
+id: feature.armor-training
+name: Armor Training
+text: Armor hinders less, allows more Dexterity, and medium armor no longer slows.
+kind: class-feature
+modifiers:
+  - { stat: armor-check, value: "floor((class.fighter + 1) / 4)" }
+  - { stat: armor-max-dex, value: "floor((class.fighter + 1) / 4)" }
+rules:
+  - { rule: armor-slows, set: false, when: { tag: medium } }
+  - { rule: armor-slows, set: false, when: { all: [{ tag: heavy }, { at-least: [class.fighter, 7] }] } }

@@ -1,0 +1,7 @@
+id: item.quarterstaff
+name: Quarterstaff
+slot: weapon
+tags: [close]
+weapon:
+  { training: simple, hands: two, damage: 1d6, types: [bludgeoning], crit: [20, 2] }
+price: 0

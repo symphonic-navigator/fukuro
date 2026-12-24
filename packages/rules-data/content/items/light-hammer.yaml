@@ -1,0 +1,7 @@
+id: item.light-hammer
+name: Light Hammer
+slot: weapon
+tags: [hammers, thrown]
+weapon:
+  { training: martial, hands: light, range: 20, damage: 1d4, types: [bludgeoning], crit: [20, 2] }
+price: 1

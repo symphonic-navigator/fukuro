@@ -1,0 +1,166 @@
+// The first classes, monsters and spells against the numbers in the rulebook.
+import { describe, expect, it } from 'vitest'
+import { checkBuild, spellbooks, type AnyCommand } from '@fukuro/rules'
+import { Table } from '@fukuro/rules/testing'
+import { hero, HEROES } from '../src/index.ts'
+import { loadRules } from '../src/node.ts'
+
+const content = loadRules()
+const table = () => new Table(content)
+const main = (t: Table, id: string) => t.look((w) => Object.values(w.state.items).find((i) => i.where.at === 'worn' && i.where.creature === id && i.where.slot === 'main-hand')!.id)
+
+describe('monsters', () => {
+  it.each([
+    ['creature.goblin', { hp: 6, ac: 16, touch: 13, flat: 14, fort: 3, ref: 2, will: -1, initiative: 6 }],
+    ['creature.orc', { hp: 6, ac: 13, touch: 10, flat: 13, fort: 3, ref: 0, will: -1, initiative: 0 }],
+    ['creature.wolf', { hp: 13, ac: 14, touch: 12, flat: 12, fort: 5, ref: 5, will: 1, initiative: 2 }],
+    ['creature.skeleton', { hp: 4, ac: 16, touch: 12, flat: 14, fort: 0, ref: 2, will: 2, initiative: 6 }],
+  ])('%s has the values of its stat block', (id, wanted) => {
+    const t = table()
+    const m = t.monster(id)
+    expect({
+      hp: t.hp(m), ac: t.stat(m, 'ac'), touch: t.stat(m, 'ac', { tags: ['touch'] }), flat: t.stat(m, 'ac', { tags: ['flat-footed'] }),
+      fort: t.stat(m, 'save.fort'), ref: t.stat(m, 'save.ref'), will: t.stat(m, 'save.will'), initiative: t.stat(m, 'initiative'),
+    }).toEqual(wanted)
+  })
+  it('the orc swings its falchion at +5 for 2d4+4', () => {
+    const t = table()
+    const orc = t.monster('creature.orc')
+    const wolf = t.monster('creature.wolf', { side: 'heroes' })
+    t.fight({ [orc]: [2, 2], [wolf]: [3, 2] }).turnOf(orc).dice(10, 2, 3).do({ type: 'attack', actor: orc, target: wolf })
+    expect(t.happened('attack')[0]).toMatchObject({ bonus: 5, outcome: 'hit' })
+    expect(t.happened('damage')[0]).toMatchObject({ amount: 9 })
+  })
+  it('ferocity keeps the orc on its feet below 0, bleeding, with one action a turn', () => {
+    const t = table()
+    const orc = t.monster('creature.orc')
+    const wolf = t.monster('creature.wolf', { side: 'heroes' })
+    t.fight({ [wolf]: [2, 2], [orc]: [3, 2] })
+    t.edit((w) => w.damage({ target: orc, source: wolf, parts: [{ amount: 8, type: 'slashing', label: 'x' }] }))
+    expect(t.hp(orc)).toBe(-2)
+    t.turnOf(wolf).do({ type: 'end-turn', actor: wolf })
+    expect(t.hp(orc)).toBe(-3)
+    expect(t.state.encounter!.turns[orc]).toMatchObject({ standard: 1, move: 0 })
+  })
+  it('a wolf bite pulls its victim down', () => {
+    const t = table()
+    const wolf = t.monster('creature.wolf')
+    const brana = t.hero(hero('fighter', 1))
+    t.fight({ [wolf]: [2, 2], [brana]: [3, 2] }).turnOf(wolf).dice(19, 3, 19).do({ type: 'attack', actor: wolf, target: brana })
+    expect(t.has(brana, 'feature.prone')).toBe(true)
+  })
+  it('bones shrug off blades, cold and sleep, and break at 0', () => {
+    const t = table()
+    const [bones, brana] = [t.monster('creature.skeleton'), t.hero(hero('fighter', 1))]
+    const hit = (type: 'slashing' | 'bludgeoning' | 'cold', amount: number) => t.edit((w) => w.damage({ target: bones, source: brana, parts: [{ amount, type, label: 'x' }] }))
+    expect(hit('slashing', 6)).toBe(1)
+    expect(hit('cold', 20)).toBe(0)
+    expect(hit('bludgeoning', 3)).toBe(3)
+    expect(t.state.creatures[bones]!.dead).toBe(true)
+  })
+})
+
+describe('ready-made heroes', () => {
+  it.each(Object.keys(HEROES).flatMap((kind) => [1, 2, 3, 4, 5].map((level) => [kind, level] as const)))('%s of level %i follows the rules', (kind, level) => {
+    const t = table()
+    const id = t.hero(hero(kind, level))
+    expect(t.look((w) => checkBuild(w, id))).toEqual([])
+  })
+})
+
+describe('fighter', () => {
+  it('power attack: a two-handed weapon gains three for one', () => {
+    const t = table()
+    const brana = t.hero(hero('fighter', 1))
+    const orc = t.monster('creature.orc')
+    t.fight({ [brana]: [2, 2], [orc]: [3, 2] }).turnOf(brana)
+    // +1 base, +4 strength, +1 focus; 2d6 + 6
+    t.dice(10, 1, 1).do({ type: 'attack', actor: brana, target: orc })
+    expect(t.happened('attack')[0]!.bonus).toBe(6)
+    expect(t.happened('damage')[0]!.amount).toBe(8)
+    t.edit((w) => w.heal(orc, 99, orc))
+    t.turnOf(brana).do({ type: 'use', actor: brana, action: 'action.power-attack' })
+    t.dice(10, 1, 1).do({ type: 'attack', actor: brana, target: orc })
+    expect(t.happened('attack')[0]!.bonus).toBe(5)
+    expect(t.happened('damage')[0]!.amount).toBe(11)
+  })
+  it('cleave goes on to a neighbour after a hit and costs 2 AC', () => {
+    const t = table()
+    const brana = t.hero(hero('fighter', 1))
+    const [a, b, far] = [t.monster('creature.goblin'), t.monster('creature.goblin'), t.monster('creature.goblin')]
+    t.fight({ [brana]: [2, 2], [a]: [3, 2], [b]: [3, 3], [far]: [9, 9] }).turnOf(brana)
+    t.dice(15, 1, 1, 15, 1, 1).do({ type: 'use', actor: brana, action: 'action.cleave', targets: [a] })
+    expect(t.happened('attack').map((e) => e.target)).toEqual([a, b])
+    expect(t.stat(brana, 'ac')).toBe(15)
+    t.turnOf(brana).dice(2).do({ type: 'use', actor: brana, action: 'action.cleave', targets: [b] })
+    expect(t.happened('attack')).toHaveLength(1)
+  })
+  it('armor training eases heavy armor', () => {
+    const t = table()
+    const brana = t.hero(hero('fighter', 4))
+    expect(t.stat(brana, 'speed')).toBe(20)
+    const lighter = t.hero(hero('fighter', 3))
+    expect(t.stat(lighter, 'speed')).toBe(30)
+  })
+})
+
+describe('wizard', () => {
+  const setup = (level: number) => {
+    const t = table()
+    const iselin = t.hero(hero('wizard', level))
+    const orcs = [t.monster('creature.orc'), t.monster('creature.orc')]
+    t.fight({ [iselin]: [2, 2], [orcs[0]!]: [8, 2], [orcs[1]!]: [9, 2] }).turnOf(iselin)
+    return { t, iselin, orcs: orcs as [string, string] }
+  }
+  it('has slots for class, intelligence and school', () => {
+    const { t, iselin } = setup(5)
+    expect(t.look((w) => spellbooks(w, iselin)[0]!.slots)).toEqual([4, 5, 4, 3])
+  })
+  it('throws a fireball: 5d6 plus the school, half after a save', () => {
+    const { t, iselin, orcs } = setup(5)
+    t.dice(6, 6, 6, 6, 6, 20, 1).do({ type: 'cast', actor: iselin, book: 'class.wizard', spell: 'action.fireball', level: 3, at: { x: 9, y: 3, elevation: 0 } })
+    expect(t.happened('damage').map((e) => [e.target, e.amount])).toEqual([[orcs[0], 16], [orcs[1], 32]])
+    expect(t.happened('save')[0]!.dc).toBe(18)
+  })
+  it('puts the weakest to sleep, and pain wakes them', () => {
+    const { t, iselin, orcs } = setup(1)
+    t.dice(1, 1).do({ type: 'cast', actor: iselin, book: 'class.wizard', spell: 'action.sleep', level: 1, at: { x: 9, y: 3, elevation: 0 } })
+    expect(orcs.map((o) => t.has(o, 'feature.asleep'))).toEqual([true, true])
+    t.edit((w) => w.damage({ target: orcs[0], source: iselin, parts: [{ amount: 1, type: 'fire', label: 'x' }] }))
+    expect(orcs.map((o) => t.has(o, 'feature.asleep'))).toEqual([false, true])
+  })
+  it('fills an area with webs that hold and slow', () => {
+    const { t, iselin, orcs } = setup(3)
+    t.dice(1, 20).do({ type: 'cast', actor: iselin, book: 'class.wizard', spell: 'action.web', level: 2, at: { x: 9, y: 3, elevation: 0 } })
+    expect(orcs.map((o) => t.has(o, 'feature.webbed'))).toEqual([true, false])
+    expect(t.refused({ type: 'end-turn', actor: orcs[0] })).toMatch(/turn/)
+    t.turnOf(orcs[0])
+    expect(t.refused({ type: 'move', actor: orcs[0], path: [{ x: 7, y: 2, elevation: 0 }] })).toBe('cannot move now')
+    t.dice(20).do({ type: 'use', actor: orcs[0], action: 'action.break-free' })
+    expect(t.has(orcs[0], 'feature.webbed')).toBe(false)
+    t.turnOf(orcs[1]).dice(2).do({ type: 'move', actor: orcs[1], path: [{ x: 10, y: 2, elevation: 0 }] })
+    expect(t.has(orcs[1], 'feature.webbed')).toBe(true)
+  })
+  it('haste gives another attack and is dispelled by a good roll', () => {
+    const { t, iselin } = setup(5)
+    const brana = t.hero(hero('fighter', 5))
+    t.edit((w) => w.applyFeature(brana, 'feature.haste', { source: iselin, state: { spell: 'action.haste', casterLevel: 5 } }))
+    expect(t.stat(brana, 'speed')).toBe(50)
+    t.edit((w) => { w.state.encounter!.positions[brana] = { x: 3, y: 3, elevation: 0 }; w.state.encounter!.order.push({ creature: brana, initiative: 0 }) })
+    expect(t.look((w) => w.emit('attacks.assembling', { attacker: brana, attacks: [{ weapon: main(t, brana), label: 'x', penalty: 0, offHand: false }], style: [] }).attacks)).toHaveLength(2)
+    t.edit((w) => { w.creature(iselin).spellbooks['class.wizard']!.prepared.push({ spell: 'action.dispel-magic', level: 3, used: false }) })
+    const cast: AnyCommand = { type: 'cast', actor: iselin, book: 'class.wizard', spell: 'action.dispel-magic', level: 3, targets: [brana] }
+    t.turnOf(iselin).dice(10).do(cast)
+    expect(t.has(brana, 'feature.haste')).toBe(true)
+    t.edit((w) => { w.creature(iselin).spellbooks['class.wizard']!.prepared.push({ spell: 'action.dispel-magic', level: 3, used: false }) })
+    t.turnOf(iselin).dice(11).do(cast)
+    expect(t.has(brana, 'feature.haste')).toBe(false)
+  })
+  it('shield stops magic missiles', () => {
+    const { t, iselin, orcs } = setup(1)
+    t.edit((w) => w.applyFeature(orcs[0], 'feature.shield', { source: orcs[0] }))
+    t.do({ type: 'cast', actor: iselin, book: 'class.wizard', spell: 'action.magic-missile', level: 1, targets: [orcs[0]] })
+    expect(t.happened('damage')).toHaveLength(0)
+    expect(t.happened('immune')).toHaveLength(1)
+  })
+})

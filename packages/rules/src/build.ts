@@ -1,34 +1,45 @@
 // Puts creatures together: classes, archetypes, choices, feats, stat blocks, equipment, spellbooks.
+import { z } from 'zod'
 import type { Book } from './moments.ts'
-import { SIZES, type Ability, type Choice, type Json, type Slot } from './schema.ts'
-import type { CreatureState, ItemState, SpellbookState } from './state.ts'
+import { ABILITIES, ALIGNMENTS, SIZES, SLOTS, type Ability, type Choice, type Json, type Slot } from './schema.ts'
+import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } from './state.ts'
 import type { World } from './world.ts'
 
-export interface ItemSpec {
-  item: string
-  slot?: Slot | undefined
-  name?: string | undefined
-  enhancement?: number | undefined
-  masterwork?: boolean | undefined
-  properties?: string[] | undefined
-}
-export interface HeroSpec {
-  name: string
-  ancestry: string
-  alignment?: CreatureState['alignment']
+const chosen = z.string().regex(/^feature\.[a-z0-9-]+(:[a-z0-9.-]+)?$/)
+export const ItemSpecSchema = z.strictObject({
+  item: z.string(),
+  slot: z.enum(SLOTS).optional(),
+  name: z.string().optional(),
+  enhancement: z.number().int().min(0).max(10).optional(),
+  masterwork: z.boolean().optional(),
+  /** Feature ids of the kind item-property; a choice follows after a colon: "feature.bane:undead". */
+  properties: z.array(chosen).optional(),
+})
+export type ItemSpec = z.infer<typeof ItemSpecSchema>
+
+/** A character as it is written down: in scenes, ready-made builds and tests. */
+export const HeroSpecSchema = z.strictObject({
+  name: z.string().min(1),
+  ancestry: z.string(),
+  alignment: z.enum(ALIGNMENTS).optional(),
   /** Before the changes of the ancestry. */
-  scores: Record<Ability, number>
-  freeScore?: Ability | undefined
-  classes: { id: string; level: number; archetypes?: string[]; choices?: Record<string, string[]> }[]
+  scores: z.strictObject(Object.fromEntries(ABILITIES.map((a) => [a, z.number().int()])) as Record<Ability, z.ZodNumber>),
+  freeScore: z.enum(ABILITIES).optional(),
+  classes: z.array(z.strictObject({
+    id: z.string(), level: z.number().int().min(1), archetypes: z.array(z.string()).optional(), choices: z.record(z.string(), z.array(z.string())).optional(),
+  })),
   /** Feature ids; what was chosen for them follows after a colon: "feature.weapon-focus:item.longsword". */
-  feats?: string[]
-  skills?: Record<string, number>
-  spells?: Record<string, { known?: string[]; prepared?: { spell: string; level: number }[] }>
-  equipment?: ItemSpec[]
-  side?: string
-  controller?: 'player' | 'ai'
-  link?: CreatureState['link']
-}
+  feats: z.array(chosen).optional(),
+  skills: z.record(z.string(), z.number()).optional(),
+  spells: z.record(z.string(), z.strictObject({
+    known: z.array(z.string()).optional(), prepared: z.array(z.strictObject({ spell: z.string(), level: z.number().int().min(0) })).optional(),
+  })).optional(),
+  equipment: z.array(ItemSpecSchema).optional(),
+  side: z.string().optional(),
+  controller: z.enum(['player', 'ai']).optional(),
+  link: LinkSchema.nullable().optional(),
+})
+export type HeroSpec = z.infer<typeof HeroSpecSchema>
 
 const slug = (name: string): string => name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'creature'
 function freeId(w: World, name: string): string {
@@ -164,8 +175,9 @@ export function addItem(w: World, spec: ItemSpec, where: ItemState['where']): st
   const definition = w.content.item(spec.item)
   const id = w.newId(spec.item.slice('item.'.length))
   w.state.items[id] = { id, base: spec.item, name: spec.name ?? null, enhancement: spec.enhancement ?? 0, masterwork: spec.masterwork ?? false, properties: [...(spec.properties ?? [])], where }
-  for (const feature of [...definition.features, ...(spec.properties ?? [])]) {
-    w.addInstance({ id: `${id}/${feature.slice('feature.'.length)}`, feature, bearer: { kind: 'item', id }, source: 'build', ends: [], state: structuredClone(w.content.feature(feature).state) })
+  for (const text of [...definition.features, ...(spec.properties ?? [])]) {
+    const [feature, choice] = splitChoice(text)
+    w.addInstance({ id: `${id}/${text.slice('feature.'.length)}`, feature, bearer: { kind: 'item', id }, source: 'build', ends: [], state: { ...structuredClone(w.content.feature(feature).state), ...(choice === null ? {} : { choice }) } })
   }
   w.touch()
   return id

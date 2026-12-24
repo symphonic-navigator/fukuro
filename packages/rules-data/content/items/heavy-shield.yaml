@@ -1,0 +1,5 @@
+id: item.heavy-shield
+name: Heavy Shield
+slot: shield
+armor: { kind: shield, bonus: 2, checkPenalty: -2, spellFailure: 15 }
+price: 20

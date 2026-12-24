@@ -1,0 +1,7 @@
+id: action.force-missile
+name: Force Missile
+text: A missile of force strikes without fail.
+target: { kind: creature, who: enemies, range: 100 }
+uses: force-missile
+damage:
+  - { dice: 1d4, bonus: "max(1, floor(class.wizard / 2))", type: force }

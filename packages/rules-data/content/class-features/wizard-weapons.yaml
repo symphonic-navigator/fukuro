@@ -1,0 +1,6 @@
+id: feature.wizard-weapons
+name: Wizard Weapons
+text: Trained with club, dagger, crossbows and quarterstaff.
+kind: class-feature
+rules:
+  - { rule: proficient, set: true, when: { tag: [item.club, item.dagger, item.light-crossbow, item.heavy-crossbow, item.quarterstaff] } }

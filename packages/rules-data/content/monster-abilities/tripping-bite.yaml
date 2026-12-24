@@ -1,0 +1,6 @@
+id: feature.tripping-bite
+name: Trip
+text: Drags to the ground whoever is bitten, if it wins a trip attempt.
+kind: monster-ability
+on:
+  damage.dealt: { as: source, handler: follow-up-trip, when: { using: this-item } }

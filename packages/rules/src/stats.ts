@@ -87,6 +87,10 @@ export function armorCheckPenalty(w: World, id: string): number {
   }, 0)
 }
 
+/** Speed before armor and effects. */
+export const baseSpeed = (w: World, creature: CreatureState): number =>
+  creature.definition ? w.content.creature(creature.definition).speed : creature.ancestry ? w.content.ancestry(creature.ancestry).speed : 30
+
 export function baseParts(w: World, creature: CreatureState, name: string, query: Query): Part[] {
   const { id } = creature
   const negative = part(-creature.negativeLevels, 'negative levels', 'negative')
@@ -164,7 +168,7 @@ export function baseParts(w: World, creature: CreatureState, name: string, query
     case 'hp': return maxHp(w, creature)
     case 'initiative': return [ability('dex')]
     case 'speed': {
-      const base = creature.definition ? w.content.creature(creature.definition).speed : creature.ancestry ? w.content.ancestry(creature.ancestry).speed : 30
+      const base = baseSpeed(w, creature)
       const slowed = w.worn(id).some((item) => {
         const { armor } = w.content.item(item.base)
         return armor?.slows && w.rule(id, 'armor-slows', { tags: [armor.kind] })

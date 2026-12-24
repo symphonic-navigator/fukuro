@@ -1,0 +1,7 @@
+id: feature.power-attack
+name: Power Attack
+text: Trade accuracy for damage in melee. Two-handed weapons gain half as much again, off-hand weapons half.
+kind: feat
+tags: [combat-feat]
+prerequisites: [{ value: score.str, min: 13 }, { value: bab, min: 1 }]
+actions: [action.power-attack]

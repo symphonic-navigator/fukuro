@@ -1,0 +1,6 @@
+id: feature.heavy-armor
+name: Heavy Armor
+text: Trained with heavy armor.
+kind: class-feature
+rules:
+  - { rule: proficient, set: true, when: { tag: heavy } }

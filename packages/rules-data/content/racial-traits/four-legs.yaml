@@ -1,0 +1,6 @@
+id: feature.four-legs
+name: Four Legs
+text: +4 against being tripped.
+kind: racial-trait
+modifiers:
+  - { stat: cmd, value: 4, when: { tag: trip } }

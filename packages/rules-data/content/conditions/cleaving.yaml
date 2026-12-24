@@ -1,0 +1,6 @@
+id: feature.cleaving
+name: Cleaving
+text: "-2 AC until the next turn."
+kind: condition
+modifiers:
+  - { stat: ac, value: -2 }

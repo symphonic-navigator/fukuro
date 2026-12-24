@@ -1,0 +1,8 @@
+id: feature.dodge
+name: Dodge
+text: +1 dodge bonus to AC.
+kind: feat
+tags: [combat-feat]
+prerequisites: [{ value: score.dex, min: 13 }]
+modifiers:
+  - { stat: ac, value: 1, type: dodge }

@@ -1,0 +1,8 @@
+id: feature.weapon-training-hammers
+name: Weapon Training (Hammers)
+text: +1 on attack and damage rolls with hammers and maces.
+kind: choice
+tags: [weapon-training]
+modifiers:
+  - { stat: attack, value: 1, when: { tag: hammers } }
+  - { stat: damage.weapon, value: 1, when: { tag: hammers } }

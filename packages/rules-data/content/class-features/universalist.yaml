@@ -1,0 +1,8 @@
+id: feature.universalist
+name: Universalist School
+text: No school neglected, none preferred. Can hurl a melee weapon with the mind.
+kind: choice
+tags: [arcane-school]
+resources:
+  hand-of-the-apprentice: { max: "3 + mod.int", per: rest }
+actions: [action.hand-of-the-apprentice]

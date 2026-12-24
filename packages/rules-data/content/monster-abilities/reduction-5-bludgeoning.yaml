@@ -1,0 +1,5 @@
+id: feature.reduction-5-bludgeoning
+name: Damage Reduction 5/bludgeoning
+text: The first 5 points of each hit are ignored, unless it is bludgeoning.
+kind: monster-ability
+reductions: [{ amount: 5, bypass: [bludgeoning] }]

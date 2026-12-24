@@ -1,0 +1,5 @@
+id: item.breastplate
+name: Breastplate
+slot: armor
+armor: { kind: medium, bonus: 6, maxDex: 3, checkPenalty: -4, spellFailure: 25, slows: true }
+price: 200

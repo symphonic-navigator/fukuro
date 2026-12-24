@@ -1,0 +1,7 @@
+id: feature.improved-initiative
+name: Improved Initiative
+text: +4 on initiative checks.
+kind: feat
+tags: [combat-feat]
+modifiers:
+  - { stat: initiative, value: 4 }

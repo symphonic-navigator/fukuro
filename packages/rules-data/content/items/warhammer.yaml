@@ -1,0 +1,7 @@
+id: item.warhammer
+name: Warhammer
+slot: weapon
+tags: [hammers]
+weapon:
+  { training: martial, hands: one, damage: 1d8, types: [bludgeoning], crit: [20, 3] }
+price: 12

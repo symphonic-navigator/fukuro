@@ -1,0 +1,7 @@
+id: item.light-crossbow
+name: Light Crossbow
+slot: weapon
+tags: [crossbow, crossbows]
+weapon:
+  { training: simple, hands: two, melee: false, range: 80, load: move, damage: 1d8, types: [piercing], crit: [19, 2] }
+price: 35

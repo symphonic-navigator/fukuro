@@ -1,0 +1,11 @@
+id: feature.haste
+name: Haste
+text: +1 on attack rolls, AC and Reflex saves, 30 feet faster, one more attack in a full attack.
+kind: spell-effect
+modifiers:
+  - { stat: attack, value: 1 }
+  - { stat: ac, value: 1, type: dodge }
+  - { stat: save.ref, value: 1, type: dodge }
+  - { stat: speed, value: "min(30, speed.base)", type: enhancement }
+on:
+  attacks.assembling: { handler: extra-attack }

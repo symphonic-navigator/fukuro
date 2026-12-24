@@ -138,6 +138,8 @@ export interface AttackOptions {
   thrown?: boolean
   opportunity?: boolean
   tags?: string[]
+  /** Changes the weapon for this attack only, for example a melee weapon that flies through the air. */
+  as?: Partial<Profile>
 }
 export interface Preview {
   /** Attack bonus with its parts, and the AC it goes against. */
@@ -153,7 +155,7 @@ export interface Preview {
 /** Everything about an attack that is known before the dice fall. */
 export function previewAttack(w: World, options: AttackOptions): Preview {
   const { attacker, target, slot } = options
-  const p = profile(w, attacker, slot.weapon, { ...(options.thrown ? { thrown: true } : {}), offHand: slot.offHand })
+  const p = { ...profile(w, attacker, slot.weapon, { ...(options.thrown ? { thrown: true } : {}), offHand: slot.offHand }), ...options.as }
   const inFight = w.state.encounter !== null && w.state.encounter.positions[attacker] !== undefined && w.state.encounter.positions[target] !== undefined
   const distance = inFight ? w.distance(attacker, target) : 5
   const tags = [...p.tags, 'attack', ...(options.opportunity ? ['opportunity'] : []), ...(options.tags ?? []), ...(slot.offHand ? ['off-hand'] : [])]
@@ -290,11 +292,12 @@ export function provoke(w: World, provoker: string, reason: 'moving' | 'casting'
     const weapon = mayTakeOpportunity(w, id, provoker, squares)
     if (!weapon) continue
     options.already?.add(id)
-    const preview = previewAttack(w, { attacker: id, target: provoker, slot: { weapon, label: 'attack of opportunity', penalty: 0, offHand: false }, opportunity: true })
+    const strike: AttackOptions = { attacker: id, target: provoker, slot: { weapon, label: 'attack of opportunity', penalty: 0, offHand: false }, opportunity: true, tags: [`provoked-by-${reason}`] }
+    const preview = previewAttack(w, strike)
     if (preview.cover === 2) continue
     if (!w.askYesNo('opportunity', id, `${w.name(id)}: attack of opportunity against ${w.name(provoker)}?`, { attacker: id, target: provoker, reason, weapon, chance: hitChance(w, preview, id) })) continue
     encounter.opportunities[id] = (encounter.opportunities[id] ?? 0) + 1
-    resolveAttack(w, { attacker: id, target: provoker, slot: { weapon, label: 'attack of opportunity', penalty: 0, offHand: false }, opportunity: true })
+    resolveAttack(w, strike)
     if (!w.isUp(provoker)) return
   }
 }

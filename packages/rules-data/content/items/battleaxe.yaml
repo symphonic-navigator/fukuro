@@ -1,0 +1,7 @@
+id: item.battleaxe
+name: Battleaxe
+slot: weapon
+tags: [axes]
+weapon:
+  { training: martial, hands: one, damage: 1d8, types: [slashing], crit: [20, 3] }
+price: 10
