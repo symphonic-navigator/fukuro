@@ -100,6 +100,7 @@ export class Actor {
     const { x: cx, y: cy } = this.center
     if (Math.hypot(x - cx, y - cy) > 0.01) this.yaw = Math.atan2(x - cx, y - cy)
   }
+  face(dx: number, dy: number): void { if (dx !== 0 || dy !== 0) this.yaw = Math.atan2(dx, dy) }
   update(dt: number, now: number): void {
     const far = MathUtils.euclideanModulo(this.yaw - this.body.rotation.y + Math.PI, Math.PI * 2) - Math.PI
     this.body.rotation.y += far * (1 - Math.exp(-dt * 12))

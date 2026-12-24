@@ -13,6 +13,7 @@ import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalo
 import { beam, burst, disposeAll, motes, projectile } from './effects.ts'
 import { Labels } from './labels.ts'
 import { SquareOverlay } from './overlays.ts'
+import { smoothWay } from './walk.ts'
 import { setOnAll } from './shared.ts'
 import type { ActorView, Cue, Hit, Mood, Overlays, SceneView } from './view.ts'
 
@@ -332,13 +333,15 @@ export class Stage {
         this.camera.look(actor.center.x, actor.center.y)
         return
       case 'move': {
-        const from = actor.object.position.clone()
         const half = actor.view.space / 2
-        const to = new Vector3(cue.to.x + half, 0, cue.to.y + half)
-        if (!cue.push) actor.turnTo(to.x, to.z)
+        const { x, z } = actor.object.position
+        const way = smoothWay([{ x, y: z }, ...[...(cue.through ?? []), cue.to].map((p) => ({ x: p.x + half, y: p.y + half }))])
         actor.walking = !cue.push
-        // The chosen color of the walk is steady, so that a path of many squares looks like one.
-        await this.#tween(from.distanceTo(to) * (cue.push ? 0.09 : 0.16), (t) => actor.object.position.lerpVectors(from, to, t))
+        await this.#tween(way.length * (cue.push ? 0.09 : 0.16), (t) => {
+          const here = way.at(t * way.length)
+          actor.object.position.set(here.x, actor.object.position.y, here.y)
+          if (!cue.push) actor.face(here.dx, here.dy)
+        })
         actor.walking = false
         return
       }
@@ -691,6 +694,7 @@ export class Stage {
       light.intensity = info.intensity * level * (1 + flicker * info.flicker)
     }
     this.camera.update(dt)
+    this.#overlay.update(dt)
     this.#clearView(dt)
     this.#land?.scape.update(now, this.camera.camera, this.#lamps.map((lamp) => lamp.light))
     // Figures that only breathe need no new shadow every time.

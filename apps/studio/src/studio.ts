@@ -99,7 +99,8 @@ export class Studio {
       this.#shownScene = scene
     }
     const overlays: Overlays = commander ? commander.overlays(this.stepping) : editor.overlays(this.settings.showBlocked)
-    stage.setOverlays({ ...overlays, grid: this.settings.showGrid })
+    // In a fight the grid shows only while someone plans a move.
+    stage.setOverlays({ ...overlays, grid: this.settings.showGrid && (!commander || commander.actor !== null) })
     stage.hover(commander ? (commander.hit?.actor ?? null) : (editor.hit?.actor ?? null))
   }
   setStepping(on: boolean): void {
