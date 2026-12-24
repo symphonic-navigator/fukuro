@@ -9,6 +9,7 @@ const allowed: Record<string, string[]> = {
   'packages/rules-data': ['@fukuro/rules'],
   'packages/crpg': ['@fukuro/rules'],
   'assets/base': ['@fukuro/render'],
+  'assets/heroes': ['@fukuro/render', '@fukuro/assets-base'],
 }
 /** Tests may use the real content, and the rules that read a landscape. */
 const allowedInTests: Record<string, string[]> = { 'packages/crpg': ['@fukuro/rules-data'], 'assets/base': ['@fukuro/crpg'] }

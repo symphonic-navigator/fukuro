@@ -1,23 +1,26 @@
 // The whole application without its looks: the scene being edited, the fight being played, settings, files.
 import definitions from 'virtual:rules-data'
 import { BASE_ASSETS } from '@fukuro/assets-base'
+import { HERO_ASSETS } from '@fukuro/assets-heroes'
 import { begin, prepare, prepareNext, type Prepared, type Scene } from '@fukuro/crpg'
 import { Catalog, Stage, type Hit, type Overlays, type Quality, type QualityChoice } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
 import { Editor } from './editor.ts'
 import { Commander } from './game/commander.ts'
-import { actorsOf, actorOf } from './game/looks.ts'
+import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import { readSave, Session, type Beginning } from './game/session.ts'
+import { Speaker } from './game/speaker.ts'
+import { playFile } from './sound.ts'
 import { fileName, readScene, writeScene } from './scene-file.ts'
 import { keep, listScenes, recall, storeScene, storeSave } from './storage.ts'
 import { look } from '@fukuro/rules'
 
 export const content = rulesContent(definitions)
-export const catalog = new Catalog(BASE_ASSETS)
+export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS)
 const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], items: [] }
 
-export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean }
-const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false }
+export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number }
+const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8 }
 
 export class Studio {
   mode: 'edit' | 'play' = 'edit'
@@ -33,6 +36,12 @@ export class Studio {
   inspected: string | null = null
   stepping = false
   stage: Stage | null = null
+  readonly speaker = new Speaker({
+    voiceOf: (id) => voiceOf(this.session?.snapshot.shown.creatures[id]), now: () => performance.now() / 1000, random: Math.random,
+    play: (file) => { if (this.settings.volume > 0) void playFile(file, this.settings.volume) },
+  })
+  /** The fight whose end has been celebrated. */
+  #won: Session | null = null
   /** Playing and editing have different panels, so the table is fitted into the picture anew. */
   #refit = false
   #cover = { left: 0, right: 0, top: 0, bottom: 0 }
@@ -67,7 +76,7 @@ export class Studio {
 
   async attach(element: HTMLElement): Promise<Stage> {
     const forceWebGL = new URLSearchParams(location.search).has('gl')
-    const stage = await Stage.create(element, catalog, { quality: this.settings.quality, upscale: this.settings.upscale, forceWebGL, onQuality: (quality) => { this.quality = quality; this.#changed() } })
+    const stage = await Stage.create(element, catalog, { quality: this.settings.quality, upscale: this.settings.upscale, forceWebGL, onCue: (cue) => this.speaker.heard(cue), onQuality: (quality) => { this.quality = quality; this.#changed() } })
     this.stage = stage
     stage.setCover(this.#cover)
     this.quality = stage.quality
@@ -141,10 +150,25 @@ export class Studio {
       setActors: (views) => this.stage?.setActors(views), play: async (steps) => { await this.stage?.play(steps) }, skip: () => this.stage?.skip(),
     }, beginning)
     this.commander = new Commander(session)
-    this.#unwatch = this.commander.subscribe(() => this.#changed())
+    this.#unwatch = this.commander.subscribe(() => {
+      this.#cheer(session)
+      this.#changed()
+    })
     this.#changed()
     this.stage?.setActors(actorsOf(session.snapshot.state, content))
+    this.#someone(session, 'start')
     void session.start()
+  }
+  /** The first hero on their feet who has something to say. */
+  #someone(session: Session, moment: 'start' | 'won'): void {
+    const { state } = session.snapshot
+    look(state, content, (w) => Object.values(state.creatures).filter((c) => c.side === 'heroes' && w.isUp(c.id)).map((c) => c.id)).some((id) => this.speaker.say(id, moment))
+  }
+  #cheer(session: Session): void {
+    const { state, busy } = session.snapshot
+    if (busy || this.#won === session || state.encounter?.winner !== 'heroes') return
+    this.#won = session
+    this.#someone(session, 'won')
   }
   /** Begins the fight. The same seed gives the same dice. */
   play(seed = Math.floor(Math.random() * 1e6)): void {

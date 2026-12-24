@@ -1,0 +1,10 @@
+{
+  "name": "@fukuro/assets-heroes",
+  "version": "0.1.0",
+  "description": "Heroes from model files, with their voices",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@fukuro/assets-base": "workspace:*", "@fukuro/render": "workspace:*", "three": "0.188.0" },
+  "devDependencies": { "@types/three": "0.188.0", "vite": "8.4.6" }
+}

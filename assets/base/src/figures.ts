@@ -76,6 +76,16 @@ const keys = (t: number, ...points: [number, number][]) => {
   return points.at(-1)![1]
 }
 
+/** A weapon or shield as one mesh of its own, for the hand of a figure from a model file. Grip at the origin, pointing up (+y). */
+function held(object: Object3D): Object3D {
+  const holder = new Group()
+  holder.userData['joint'] = true
+  holder.add(object)
+  assemble(holder, false)
+  return holder
+}
+export const heldWeapon = (kind: string, glow?: string): Object3D => held(weapon(kind, glow))
+
 function humanoid(raw: Look): Figure {
   const look = raw as HumanoidLook
   const { height = 1, bulk = 1, head: headSize = 1, arms: armLength = 1, hunch = 0, armor = 'none', robe = false, hat = 'none', bones = false, ghost = false } = look

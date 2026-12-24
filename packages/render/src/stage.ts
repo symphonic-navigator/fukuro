@@ -19,7 +19,7 @@ import type { ActorView, Cue, Hit, Mood, Overlays, SceneView } from './view.ts'
 export type Quality = 'low' | 'medium' | 'high'
 /** auto begins high and steps down whenever the picture stutters. */
 export type QualityChoice = Quality | 'auto'
-export interface StageOptions { quality?: QualityChoice; upscale?: boolean; onQuality?(quality: Quality): void; forceWebGL?: boolean }
+export interface StageOptions { quality?: QualityChoice; upscale?: boolean; onQuality?(quality: Quality): void; /** Called when a cue begins, for sounds. */ onCue?(cue: Cue): void; forceWebGL?: boolean }
 
 const MOODS: Record<Mood, { sky: string; ground: string; ambient: number; sun: string; sunLevel: number; sunFrom: [number, number, number]; fog: string; lamps: number; exposure: number }> = {
   cellar: { sky: '#7f95c4', ground: '#33291f', ambient: 0.75, sun: '#9fb6e6', sunLevel: 0.9, sunFrom: [-7, 16, 5], fog: '#0a0c12', lamps: 1, exposure: 1.15 },
@@ -49,6 +49,7 @@ export class Stage {
   #quality: Quality
   #choice: QualityChoice
   #onQuality: ((quality: Quality) => void) | undefined
+  #onCue: ((cue: Cue) => void) | undefined
   #pace = { time: 0, frames: 0, slow: 0, gaps: 0 }
   #scene = new Scene()
   #pipeline: RenderPipeline | null = null
@@ -93,6 +94,7 @@ export class Stage {
     this.#choice = options.quality ?? 'auto'
     this.#quality = this.#choice === 'auto' ? 'high' : this.#choice
     this.#onQuality = options.onQuality
+    this.#onCue = options.onCue
     this.#upscale = options.upscale ?? false
     this.backend = (renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'
     renderer.toneMapping = ACESFilmicToneMapping
@@ -294,7 +296,8 @@ export class Stage {
     tween.step(1)
     tween.done()
   }
-  async #act(actor: Actor, name: PoseName, seconds: number, onHalf?: () => void): Promise<void> {
+  async #act(actor: Actor, name: PoseName, usual: number, onHalf?: () => void): Promise<void> {
+    const seconds = actor.figure.seconds?.[name] ?? usual
     let half = false
     const pose = { name, t: 0 }
     actor.acting = pose
@@ -308,6 +311,7 @@ export class Stage {
     if (actor.acting === pose) actor.acting = null
   }
   async #cue(cue: Cue): Promise<void> {
+    if (Number.isFinite(this.speed)) this.#onCue?.(cue)
     if (cue.type === 'wait') return this.#tween(cue.seconds, () => {})
     if (cue.type === 'burst') {
       const light = burst(cue.squares, cue.color, this.#height)
@@ -346,7 +350,7 @@ export class Stage {
         const toward = target.object.position.clone().sub(from)
         const lunge = toward.normalize().multiplyScalar(0.22)
         const swing = this.#act(actor, cue.style, 0.5)
-        await this.#tween(0.5, (t) => actor.object.position.copy(from).addScaledVector(lunge, Math.sin(Math.PI * Math.min(1, t * 1.15))))
+        await this.#tween(actor.figure.seconds?.[cue.style] ?? 0.5, (t) => actor.object.position.copy(from).addScaledVector(lunge, Math.sin(Math.PI * Math.min(1, t * 1.15))))
         actor.object.position.copy(from)
         return swing
       }
