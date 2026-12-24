@@ -1,7 +1,7 @@
 // Weapons, attacks, opportunity, movement and turns.
 import type { Part } from './bonus.ts'
 import { stack } from './bonus.ts'
-import { inSlot, refresh } from './build.ts'
+import { addMonster, inSlot, refresh } from './build.ts'
 import type { DamagePart } from './moments.ts'
 import { parseDice } from './expr.ts'
 import { SIZES, type Ability, type DamageType, type Weapon } from './schema.ts'
@@ -469,6 +469,18 @@ export function joinCombat(w: World, id: string, by: string, at: Point): boolean
   w.touch()
   w.log({ type: 'joined', who: id, by, at: { ...place } })
   return true
+}
+
+/** Calls a creature into the fight. It belongs to `by`, acts right after it and disappears after some rounds. */
+export function summon(w: World, by: string, definition: string, at: Point, rounds: number): string | null {
+  const master = w.creature(by)
+  const id = addMonster(w, definition, { side: master.side, controller: master.controller, link: { to: by, as: 'summon' } })
+  if (w.state.encounter && !joinCombat(w, id, by, at)) {
+    w.leave(id)
+    return null
+  }
+  w.applyFeature(id, 'feature.summoned', { source: by, duration: { rounds }, silent: true })
+  return id
 }
 
 export const currentActor = (encounter: Encounter): string | null => encounter.order[encounter.current]?.creature ?? null

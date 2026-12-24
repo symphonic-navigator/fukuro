@@ -23,6 +23,8 @@ export interface Book {
   slots: number[]
   /** Extra spells that count as known, with the level of the slot they need. */
   extra: { spell: string; level: number }[]
+  /** Spells that any prepared spell of at least this level can be turned into, such as a cleric's cures. */
+  conversions: { spell: string; level: number }[]
 }
 export interface Option {
   id: string

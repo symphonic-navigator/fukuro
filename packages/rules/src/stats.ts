@@ -39,8 +39,11 @@ export function saveBase(w: World, creature: CreatureState, type: 'fort' | 'ref'
   }, block)
 }
 
+/** The undead have no constitution; charisma stands in for it. */
+const vigor = (creature: CreatureState): Ability => (creature.scores.con === null && creature.type === 'undead' ? 'cha' : 'con')
+
 function maxHp(w: World, creature: CreatureState): Part[] {
-  const con = w.mod(creature.id, 'con')
+  const con = w.mod(creature.id, vigor(creature))
   let dice = 0
   let count = 0
   let first = true
@@ -60,7 +63,7 @@ function maxHp(w: World, creature: CreatureState): Part[] {
     first = false
     count += level
   }
-  const parts = [part(dice, 'hit dice'), part(con * count, 'constitution', 'con'), part(extra, 'mythic')]
+  const parts = [part(dice, 'hit dice'), part(con * count, ABILITY_NAMES[vigor(creature)], 'con'), part(extra, 'mythic')]
   const sum = dice + con * count
   if (sum < count) parts.push(part(count - sum, 'at least 1 per level', 'minimum'))
   parts.push(part(-5 * creature.negativeLevels, 'negative levels', 'negative'))
@@ -77,9 +80,10 @@ export const SKILL_ABILITY: Record<string, Ability> = {
 const ARMOR_CHECK = new Set(['acrobatics', 'climb', 'escape-artist', 'stealth', 'swim'])
 
 export function armorCheckPenalty(w: World, id: string): number {
+  const eased = w.stat(id, 'armor-check').total
   return w.worn(id).reduce((sum, item) => {
     const armor = w.content.item(item.base).armor
-    return sum + (armor ? Math.min(0, armor.checkPenalty + (item.masterwork || item.enhancement > 0 ? 1 : 0)) : 0)
+    return sum + (armor ? Math.min(0, armor.checkPenalty + (item.masterwork || item.enhancement > 0 ? 1 : 0) + (armor.kind === 'shield' ? 0 : eased)) : 0)
   }, 0)
 }
 
@@ -100,7 +104,7 @@ export function baseParts(w: World, creature: CreatureState, name: string, query
     case 'save': {
       if (key === 'all') return []
       const type = key as keyof typeof SAVE_ABILITY
-      return [part(saveBase(w, creature, type), 'base save'), ability(SAVE_ABILITY[type]), negative]
+      return [part(saveBase(w, creature, type), 'base save'), ability(type === 'fort' ? vigor(creature) : SAVE_ABILITY[type]), negative]
     }
     case 'skill': {
       if (key === 'all') return []
@@ -149,7 +153,7 @@ export function baseParts(w: World, creature: CreatureState, name: string, query
         if (!armor) continue
         const type = armor.kind === 'shield' ? 'shield' : 'armor'
         parts.push(part(armor.bonus + item.enhancement, item.name ?? itemName, `worn/${item.id}`, type))
-        if (armor.maxDex !== undefined) maxDex = Math.min(maxDex, armor.maxDex)
+        if (armor.maxDex !== undefined) maxDex = Math.min(maxDex, armor.maxDex + w.stat(id, 'armor-max-dex').total)
       }
       const helpless = w.rule(id, 'helpless')
       parts.push(part(helpless ? -5 : Math.min(w.mod(id, 'dex'), maxDex), helpless ? 'helpless' : ABILITY_NAMES.dex, 'dex'))
@@ -161,7 +165,10 @@ export function baseParts(w: World, creature: CreatureState, name: string, query
     case 'initiative': return [ability('dex')]
     case 'speed': {
       const base = creature.definition ? w.content.creature(creature.definition).speed : creature.ancestry ? w.content.ancestry(creature.ancestry).speed : 30
-      const slowed = w.worn(id).some((item) => w.content.item(item.base).armor?.slows) && w.rule(id, 'armor-slows')
+      const slowed = w.worn(id).some((item) => {
+        const { armor } = w.content.item(item.base)
+        return armor?.slows && w.rule(id, 'armor-slows', { tags: [armor.kind] })
+      })
       return [part(base, 'base'), part(slowed ? -(Math.floor(base / 15) * 5) : 0, 'armor')]
     }
     case 'reach': {

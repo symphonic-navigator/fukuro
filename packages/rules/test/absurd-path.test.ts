@@ -23,7 +23,7 @@ const absurd = pack('absurd', [
   defineHandler({ name: 'grow', on: 'corpse.used', doc: 'One more meal.', run(ctx) { ctx.instance.state['meals'] = Number(ctx.instance.state['meals']) + 1 } }),
   defineHandler({ name: 'borrow-book', on: 'spellbooks.assembling', doc: 'Adds a mage book at tier strength.', run(ctx, event) {
     const casting = ctx.content.progression('class.mage').casting!
-    event.books.push({ id: 'path.absurd', list: 'mage', casting: { ...casting, kind: 'spontaneous' }, level: 2, casterLevel: 2, slots: [3, 2], extra: [{ spell: 'action.blast', level: 1 }] })
+    event.books.push({ id: 'path.absurd', list: 'mage', casting: { ...casting, kind: 'spontaneous' }, level: 2, casterLevel: 2, slots: [3, 2], extra: [{ spell: 'action.blast', level: 1 }], conversions: [] })
   } }),
   defineActionHandler({ name: 'devour', doc: 'Eats a corpse.', params: z.strictObject({}), run(ctx) {
     for (const corpse of ctx.targets) {
@@ -38,11 +38,11 @@ describe('the Path of the Absurd', () => {
   it('meets every moment in one evening, and bends the rules on the way', () => {
     const t = new Table(content)
     const fool = t.hero(soldier('Fool', { feats: ['feature.reroll'], classes: [{ id: 'class.soldier', level: 1, choices: { trick: ['feature.trick-b'] } }, { id: 'path.absurd', level: 3 }], equipment: [{ item: 'item.sword' }, { item: 'item.dagger', slot: 'off-hand' }] }))
-    const vex = t.hero({ name: 'Vex', classes: [{ id: 'class.mage', level: 5 }], scores: { str: 10, dex: 14, con: 12, int: 18, wis: 10, cha: 10 }, spells: { 'class.mage': { prepared: [{ spell: 'action.bolt', level: 1 }, { spell: 'action.scare', level: 1 }] } } })
+    const vex = t.hero({ name: 'Vex', classes: [{ id: 'class.mage', level: 5 }], scores: { str: 10, dex: 14, con: 12, int: 18, wis: 10, cha: 10 }, spells: { 'class.mage': { prepared: [{ spell: 'action.bolt', level: 1 }, { spell: 'action.scare', level: 1 }, { spell: 'action.scare', level: 1 }] } } })
     const [a, b, c] = [t.monster('creature.brute'), t.monster('creature.brute'), t.monster('creature.brute')]
     const at = (x: number, y: number) => ({ x, y, elevation: 0 })
     t.edit((w) => { w.creature(fool).policies['reroll'] = 'no' })
-    t.fight({ [fool]: [5, 5], [vex]: [4, 4], [a]: [6, 5], [b]: [5, 6], [c]: [9, 9] }).turnOf(fool)
+    t.fight({ [fool]: [5, 5], [vex]: [4, 4], [a]: [6, 5], [b]: [5, 6], [c]: [8, 8] }).turnOf(fool)
 
     // A natural 1 counts as 20: a critical hit.
     t.dice(1, 1, 8, 8).do({ type: 'attack', actor: fool, target: a })

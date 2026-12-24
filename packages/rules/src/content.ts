@@ -176,7 +176,7 @@ function checkReferences(definition: Definition, all: Map<string, Definition>, r
   walk({ ...definition, id: undefined }, '')
 }
 
-const VALUE_NAMES = ['level', 'bab', 'mythic.tier', 'caster.level', 'spell.level']
+const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell.level']
 const VALUE_FAMILIES = ['class.', 'path.', 'mod.', 'score.', 'state.', 'stat.', 'rule.', 'uses.', 'param.']
 
 function checkMeaning(

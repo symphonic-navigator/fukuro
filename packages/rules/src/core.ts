@@ -26,6 +26,7 @@ export const CORE: ContentPack = {
       modifiers: [{ stat: 'ac', value: 4, type: 'dodge' }],
       rules: [{ rule: 'threatens', set: false }],
     }),
+    { data: { id: 'feature.summoned', name: 'Summoned', text: 'Vanishes when the spell ends.', kind: 'spell-effect' } },
     { data: { id: 'feature.fighting-defensively', name: 'Fighting Defensively', text: '-4 on attack rolls, +2 dodge bonus to AC.', kind: 'stance', tags: ['defensive-fighting'],
       modifiers: [{ stat: 'attack', value: -4 }, { stat: 'ac', value: 2, type: 'dodge' }] } },
     { data: { id: 'action.fight-defensively', name: 'Fight Defensively', text: 'Trade 4 points of attack for 2 points of AC.', cost: 'free', target: { kind: 'self' }, toggle: 'feature.fighting-defensively' } },

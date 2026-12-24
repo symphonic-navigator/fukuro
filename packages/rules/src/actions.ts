@@ -2,7 +2,7 @@
 import { bookState, spellbooks, spellLevelIn } from './build.ts'
 import { fight, losesDex, provoke, resolveAttack, sees, threatRange, triggerReady } from './combat.ts'
 import type { Book, DamagePart } from './moments.ts'
-import type { Action, Cost, Json } from './schema.ts'
+import { DAMAGE_TYPES, type Action, type Cost, type Json } from './schema.ts'
 import * as space from './space.ts'
 import type { Point } from './state.ts'
 import { stack, type Part } from './bonus.ts'
@@ -123,6 +123,11 @@ export function perform(w: World, p: Performance): void {
     if (w.creature(target).dead && !action.tags.includes('targets-dead')) continue
     if (action.spell?.resistance && !resisted.has(target)) resisted.set(target, resists(w, p, target, tags))
     if (resisted.get(target)) continue
+    const immuneTo = tags.find((tag) => !(DAMAGE_TYPES as readonly string[]).includes(tag) && w.rule(target, `immune.${tag}`))
+    if (immuneTo) {
+      w.log({ type: 'immune', target, to: immuneTo })
+      continue
+    }
     let critical = false
     if (action.attack) {
       const outcome = touchAttack(w, p, target, tags)
@@ -143,7 +148,11 @@ export function perform(w: World, p: Performance): void {
       const extra = w.stat(actor, 'damage.spell', { tags, target }).total
       if (extra > 0 && action.spell) parts[0]!.amount += extra
       if (critical) parts.push(...rollDamage(w, p).map((d) => ({ ...d, label: `${d.label} (critical)` })))
-      w.damage({ target, source: actor, parts, tags, half: success && action.save?.effect === 'half', critical })
+      const reflex = action.save?.type === 'ref' && action.save.effect === 'half'
+      const none = reflex && success && Boolean(w.rule(target, 'evasion', { tags }))
+      const half = action.save?.effect === 'half' && (success || (reflex && Boolean(w.rule(target, 'improved-evasion', { tags }))))
+      if (none) w.log({ type: 'note', who: target, feature: action.id, text: 'evades', data: {} })
+      else w.damage({ target, source: actor, parts, tags, half, critical })
     }
     if (action.heal) {
       const amount = w.roll(action.heal.dice, actor, action.name, actionValue(w, p, action.heal.times, 1)) + actionValue(w, p, action.heal.bonus)
@@ -284,6 +293,12 @@ export function castable(w: World, id: string): CastOption[] {
           counted.set(key, options.at(-1)!)
         }
       }
+      for (const { spell, level: needs } of book.conversions) {
+        for (let level = needs; level < book.slots.length; level++) {
+          const left = state.prepared.filter((p) => p.level === level && !p.used).length
+          if (left > 0 && !counted.has(`${spell}/${level}`)) add(spell, level, left)
+        }
+      }
     } else {
       for (const spell of [...state.known, ...book.extra.map((e) => e.spell)]) {
         const needs = spellLevelIn(w, book, spell)
@@ -366,7 +381,8 @@ function useSlot(w: World, id: string, book: Book, spell: string, level: number)
   const state = bookState(w.creature(id), book.id)
   if (book.casting.kind === 'prepared') {
     const slot = state.prepared.find((p) => p.spell === spell && p.level === level && !p.used)
-    if (slot) slot.used = true
+    const other = state.prepared.findLast((p) => p.level === level && !p.used)
+    if (slot ?? other) (slot ?? other)!.used = true
   } else {
     while (state.spent.length <= level) state.spent.push(0)
     state.spent[level]!++

@@ -240,7 +240,7 @@ export function spellbooks(w: World, id: string): Book[] {
       const bonus = spellLevel > 0 && mod >= spellLevel ? 1 + Math.floor((mod - spellLevel) / 4) : 0
       return count + bonus + w.stat(id, `slots.${spellLevel}`, { tags: [entry.id, casting.list] }).total
     })
-    books.push({ id: entry.id, list: casting.list, casting, level: entry.level, casterLevel: level, slots, extra: [] })
+    books.push({ id: entry.id, list: casting.list, casting, level: entry.level, casterLevel: level, slots, extra: [], conversions: [] })
   }
   return w.emit('spellbooks.assembling', { who: id, books }).books
 }
@@ -248,7 +248,7 @@ export const bookState = (creature: CreatureState, book: string): SpellbookState
 
 /** Level of the slot a spell needs in this book, or null if the book doesn't offer it. */
 export function spellLevelIn(w: World, book: Book, spell: string): number | null {
-  const extra = book.extra.find((entry) => entry.spell === spell)
+  const extra = [...book.extra, ...book.conversions].find((entry) => entry.spell === spell)
   if (extra) return extra.level
   return w.content.action(spell).spell?.lists[book.list] ?? null
 }

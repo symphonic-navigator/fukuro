@@ -228,6 +228,7 @@ export class World {
       if (family === 'state') return Number(active?.instance.state[key] ?? 0)
       if (!creature) throw new RuleError(`the value "${name}" needs a creature`)
       if (name === 'level' || name === 'bab' || name === 'mythic.tier') return this.stat(creature, name).total
+      if (name === 'hp') return this.hp(creature)
       if (family === 'class' || family === 'path') return this.creature(creature).progressions.find((p) => p.id === name)?.level ?? 0
       if (family === 'mod') return this.mod(creature, key as Ability)
       if (family === 'score') return this.stat(creature, name).total
@@ -662,6 +663,7 @@ export class World {
       return
     }
     if (instance.bearer.kind !== 'creature' || !this.state.creatures[instance.bearer.id]) return
+    if (instance.feature === 'feature.summoned') return this.leave(instance.bearer.id)
     this.log({ type: 'removed', target: instance.bearer.id, feature: instance.feature, reason })
     this.emit('feature.expired', { target: instance.bearer.id, source: instance.source, feature: instance.feature })
   }
