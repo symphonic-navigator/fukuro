@@ -50,7 +50,7 @@ resources:
 actions: [action.burst-of-courage]               # an action with "uses: courage"
 state: { howls: 0 }                              # memory of this feature; it is saved with the game
 on:
-  creature.dropped: { as: source, handler: count, params: { key: howls } }
+  creature.dropped: { as: by, handler: count, params: { key: howls } }
 ```
 
 **Values** are numbers or small sums: `level`, `bab`, `hp`, `mythic.tier`, `caster.level`, `spell.level`, `class.rogue` (levels in it), `path.x` (tiers), `mod.str`, `score.str`, `state.howls`, `stat.ac`, `rule.opportunity-attacks`, `uses.courage` (what is left), with `+ - * /`, `floor`, `ceil`, `min`, `max`. Divisions are not rounded by themselves: write `floor(level / 2)`.
