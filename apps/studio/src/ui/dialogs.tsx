@@ -84,6 +84,7 @@ export function Settings({ studio, onClose, onHelp }: { studio: Studio; onClose:
         <label className="flex items-start gap-3"><input id="pace" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showPace} onChange={(e) => studio.set({ showPace: e.target.checked })} /><span>Show pictures per second<br /><span className="text-dim">With the pixels drawn, the graphics interface and the time the program needs.</span></span></label>
         <Field label="Speed"><Pick label="Speed" value={String(settings.speed)} onPick={(v) => studio.set({ speed: Number(v) })} options={[{ value: '0.6', label: 'Slow' }, { value: '1', label: 'Normal' }, { value: '2', label: 'Fast' }, { value: '4', label: 'Very fast' }]} /></Field>
         <label className="flex items-start gap-3"><input id="karmic" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.karmic} onChange={(e) => studio.set({ karmic: e.target.checked })} /><span>Karmic dice<br /><span className="text-dim">After a streak of bad rolls the next ones are kinder. Counts from the next fight.</span></span></label>
+        <label className="flex items-start gap-3"><input id="grid" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showGrid} onChange={(e) => studio.set({ showGrid: e.target.checked })} /><span>Show the grid<br /><span className="text-dim">Squares you can walk to or aim at light up either way.</span></span></label>
         <label className="flex items-start gap-3"><input id="blocked" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showBlocked} onChange={(e) => studio.set({ showBlocked: e.target.checked })} /><span>Show closed squares while editing<br /><span className="text-dim">Where walls and furniture leave no room to stand.</span></span></label>
         <button className="btn sm:hidden" onClick={onHelp}>How to play</button>
         <details className="border-t border-line pt-3"><summary className="font-bold">Rules and license</summary>
@@ -97,9 +98,9 @@ export function Settings({ studio, onClose, onHelp }: { studio: Studio; onClose:
 
 const KEYS: [string, string][] = [
   ['Drag, W A S D', 'Move the camera'], ['Right drag, Q E', 'Turn the camera'], ['Wheel, pinch', 'Closer and farther'],
-  ['Click', 'Walk there, strike them, or whatever is armed'], ['Shift + click', '5-foot step'], ['Space', 'End the turn, or skip what is playing'], ['Enter', 'Send off a spell with fewer targets'], ['Escape, right click', 'Take back the last target or put the spell away'], ['F', 'Look at the one whose turn it is'],
+  ['Click', 'Walk there, strike them, or whatever is armed'], ['Shift + click', '5-foot step'], ['Space', 'End the turn, or skip what is playing'], ['Enter', 'Send off a spell with fewer targets'], ['Escape, right click', 'Take back the last target or put the spell away'], ['F', 'Look at the one whose turn it is'], ['G', 'Show or hide the grid'],
 ]
-const EDIT_KEYS: [string, string][] = [['Click, drag', 'Select and move'], ['R', 'Turn a thing'], ['Delete', 'Remove'], ['Ctrl + D', 'Duplicate'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + S', 'Save the scene']]
+const EDIT_KEYS: [string, string][] = [['Click, drag', 'Select and move'], ['R', 'Turn a thing'], ['G', 'Show or hide the grid'], ['Delete', 'Remove'], ['Ctrl + D', 'Duplicate'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + S', 'Save the scene']]
 export function Help({ onClose }: { onClose: () => void }) {
   const list = (keys: [string, string][]) => <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">{keys.map(([key, what]) => <div key={key} className="contents"><dt className="font-bold text-jade">{key}</dt><dd>{what}</dd></div>)}</dl>
   return (

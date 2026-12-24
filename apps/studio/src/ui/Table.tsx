@@ -128,6 +128,7 @@ export function Table({ studio }: { studio: Studio }) {
         }
         held.add(key)
         if (key === 'escape') commander ? commander.cancel() : editor.select(null)
+        if (key === 'g' && !event.repeat) studio.set({ showGrid: !studio.settings.showGrid })
         if (commander) {
           const { actor } = commander
           if (key === 'enter') commander.confirm()

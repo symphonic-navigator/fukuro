@@ -61,6 +61,7 @@ export function App({ studio }: { studio: Studio }) {
         </div>
         <div className="panel ml-auto flex flex-none items-center gap-2 px-2 py-1.5">
           {studio.settings.showPace && <Pace studio={studio} />}
+          <button className="btn hidden sm:inline-flex" aria-pressed={studio.settings.showGrid} onClick={() => studio.set({ showGrid: !studio.settings.showGrid })} title="Show or hide the grid (G)">Grid</button>
           <button className="btn" onClick={() => setDialog('settings')}>Settings</button>
           <button className="btn hidden px-3 sm:inline-flex" onClick={() => setDialog('help')} aria-label="Help">?</button>
         </div>
