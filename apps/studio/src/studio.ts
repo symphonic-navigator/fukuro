@@ -17,7 +17,7 @@ export const catalog = new Catalog(BASE_ASSETS)
 const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], items: [] }
 
 export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; upscale: boolean; showPace: boolean }
-const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, upscale: false, showPace: false }
+const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, upscale: true, showPace: false }
 
 export class Studio {
   mode: 'edit' | 'play' = 'edit'
