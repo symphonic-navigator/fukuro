@@ -142,6 +142,8 @@ export const EncounterSchema = z.strictObject({
   opportunities: z.record(z.string(), z.number()),
   ready: z.record(z.string(), z.strictObject({ trigger: z.string(), command: Data })),
   delaying: z.array(z.string()),
+  /** Spells that take a round, by caster: they work just before the caster's next turn, unless something breaks them. */
+  casting: z.record(z.string(), Data),
   /** The winning side once it is over. */
   winner: z.string().nullable(),
 })

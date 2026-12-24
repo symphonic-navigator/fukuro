@@ -186,7 +186,7 @@ export function baseParts(w: World, creature: CreatureState, name: string, query
     case 'cmd': {
       const flatFooted = query.tags?.includes('flat-footed')
       const carried = w.modifiers(id, 'ac', query).filter((p) => ['circumstance', 'deflection', 'dodge', 'insight', 'luck', 'morale', 'profane', 'sacred'].includes(p.type) || p.value < 0)
-      const dex = w.rule(id, 'helpless') ? -5 : w.mod(id, 'dex')
+      const dex = w.mod(id, 'dex')
       return [
         part(10, 'base'), part(w.stat(id, 'bab').total, 'base attack'), ability('str'), part(flatFooted ? Math.min(0, dex) : dex, ABILITY_NAMES.dex, 'dex'),
         part(maneuverSizeModifier(sizeOf(w, id)), 'size'), negative, ...carried.filter((p) => !(flatFooted && p.type === 'dodge')),

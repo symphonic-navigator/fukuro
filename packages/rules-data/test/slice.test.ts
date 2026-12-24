@@ -95,6 +95,17 @@ describe('fighter', () => {
     t.turnOf(brana).dice(2).do({ type: 'use', actor: brana, action: 'action.cleave', targets: [b] })
     expect(t.happened('attack')).toHaveLength(1)
   })
+  it('at 0 hit points the blow falls first, then the exertion takes its toll', () => {
+    const t = table()
+    const brana = t.hero(hero('fighter', 1))
+    const orc = t.monster('creature.orc')
+    t.fight({ [brana]: [2, 2], [orc]: [3, 2] })
+    t.edit((w) => w.damage({ target: brana, source: orc, parts: [{ amount: w.hp(brana), type: 'slashing', label: 'x' }] }))
+    t.turnOf(brana).dice(15, 1, 1).do({ type: 'attack', actor: brana, target: orc })
+    expect(t.happened('attack')[0]!.outcome).toBe('hit')
+    expect(t.events.map((e) => e.type)).toEqual(expect.arrayContaining(['damage', 'note', 'dropped']))
+    expect(t.hp(brana)).toBe(-1)
+  })
   it('armor training eases heavy armor', () => {
     const t = table()
     const brana = t.hero(hero('fighter', 4))
@@ -122,12 +133,46 @@ describe('wizard', () => {
     expect(t.happened('damage').map((e) => [e.target, e.amount])).toEqual([[orcs[0], 16], [orcs[1], 32]])
     expect(t.happened('save')[0]!.dc).toBe(18)
   })
-  it('puts the weakest to sleep, and pain wakes them', () => {
+  describe('sleep takes a round', () => {
+    const begin = () => {
+      const all = setup(1)
+      all.t.do({ type: 'cast', actor: all.iselin, book: 'class.wizard', spell: 'action.sleep', level: 1, at: { x: 9, y: 3, elevation: 0 } })
+      expect(all.t.happened('cast')).toEqual([])
+      return all
+    }
+    const asleep = (t: Table, orcs: string[]) => orcs.map((o) => t.has(o, 'feature.asleep'))
+    /** Everyone else passes until it is the wizard's turn again. */
+    const around = (t: Table, ids: string[], ...dice: number[]) => {
+      for (const actor of ids.slice(0, -1)) t.do({ type: 'end-turn', actor })
+      t.dice(...dice).do({ type: 'end-turn', actor: ids.at(-1)! })
+    }
+    it('works just before the next turn; pain wakes, and so does a friend', () => {
+      const { t, iselin, orcs } = begin()
+      expect(asleep(t, orcs)).toEqual([false, false])
+      around(t, [iselin, ...orcs], 1, 1)
+      expect(t.events.map((e) => e.type).filter((type) => type === 'cast' || type === 'turn').slice(-2)).toEqual(['cast', 'turn'])
+      expect(asleep(t, orcs)).toEqual([true, true])
+      t.edit((w) => w.damage({ target: orcs[0], source: iselin, parts: [{ amount: 1, type: 'fire', label: 'x' }] }))
+      expect(asleep(t, orcs)).toEqual([false, true])
+      t.turnOf(orcs[0]).do({ type: 'use', actor: orcs[0], action: 'action.wake', targets: [orcs[1]] })
+      expect(asleep(t, orcs)).toEqual([false, false])
+    })
+    it('is lost to damage in between when concentration fails', () => {
+      for (const [die, works] of [[1, false], [20, true]] as const) {
+        const { t, iselin, orcs } = begin()
+        t.dice(die).edit((w) => w.damage({ target: iselin, source: orcs[0], parts: [{ amount: 3, type: 'slashing', label: 'x' }] }))
+        // 10, 3 damage, spell level 1
+        expect(t.happened('check')[0]).toMatchObject({ check: 'concentration', dc: 14, success: works })
+        around(t, [iselin, ...orcs], 1, 1)
+        expect(asleep(t, orcs)).toEqual([works, works])
+      }
+    })
+  })
+  it('sleepers have no Dexterity: -5 on Reflex saves and AC', () => {
     const { t, iselin, orcs } = setup(1)
-    t.dice(1, 1).do({ type: 'cast', actor: iselin, book: 'class.wizard', spell: 'action.sleep', level: 1, at: { x: 9, y: 3, elevation: 0 } })
-    expect(orcs.map((o) => t.has(o, 'feature.asleep'))).toEqual([true, true])
-    t.edit((w) => w.damage({ target: orcs[0], source: iselin, parts: [{ amount: 1, type: 'fire', label: 'x' }] }))
-    expect(orcs.map((o) => t.has(o, 'feature.asleep'))).toEqual([false, true])
+    const before = [t.stat(iselin, 'save.ref'), t.look((w) => w.mod(iselin, 'dex'))] as const
+    t.edit((w) => w.applyFeature(iselin, 'feature.asleep', { source: orcs[0] }))
+    expect(t.stat(iselin, 'save.ref')).toBe(before[0] - before[1] - 5)
   })
   it('fills an area with webs that hold and slow', () => {
     const { t, iselin, orcs } = setup(3)
@@ -155,6 +200,11 @@ describe('wizard', () => {
     t.edit((w) => { w.creature(iselin).spellbooks['class.wizard']!.prepared.push({ spell: 'action.dispel-magic', level: 3, used: false }) })
     t.turnOf(iselin).dice(11).do(cast)
     expect(t.has(brana, 'feature.haste')).toBe(false)
+  })
+  it('an evoker adds the bonus to one missile, not to each', () => {
+    const { t, iselin, orcs } = setup(3)
+    t.dice(1, 1).do({ type: 'cast', actor: iselin, book: 'class.wizard', spell: 'action.magic-missile', level: 1, targets: orcs })
+    expect(t.happened('damage').map((e) => e.amount)).toEqual([3, 2])
   })
   it('shield stops magic missiles', () => {
     const { t, iselin, orcs } = setup(1)

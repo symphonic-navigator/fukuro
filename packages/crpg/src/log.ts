@@ -29,8 +29,9 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
         { title: `${event.touch ? 'Touch AC' : 'AC'} ${event.ac}`, parts: event.acParts },
       ]
       if (event.confirm) details[0]!.note += ` Confirmation: rolled ${event.confirm.natural}, total ${event.confirm.total}.`
+      const confirm = event.confirm ? `, ${event.outcome === 'critical' ? 'confirmed' : 'not confirmed'} with ${event.confirm.total}` : ''
       return line(event.outcome === 'miss' || event.outcome === 'concealed' ? 'plain' : 'bad',
-        `${name(event.attacker)} ${how}${verb} ${name(event.target)} (${event.label}: ${event.natural} ${signed(event.bonus)} = ${event.total} vs ${event.touch ? 'touch ' : ''}AC ${event.ac})`, details)
+        `${name(event.attacker)} ${how}${verb} ${name(event.target)} (${event.label}: ${event.natural} ${signed(event.bonus)} = ${event.total} vs ${event.touch ? 'touch ' : ''}AC ${event.ac}${confirm})`, details)
     }
     case 'damage': {
       const rows: CountedPart[] = event.parts.map((p, i) => ({ value: p.taken, type: 'untyped', label: `${p.label}, ${p.type}: ${p.rolled}${p.note ? ` (${p.note})` : ''}`, source: String(i), counts: true }))
@@ -51,7 +52,10 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     case 'ability-damage': return line('bad', `${name(event.target)} loses ${event.amount} ${event.ability.toUpperCase()}.`)
     case 'dropped': return line('bad', `${name(event.who)} goes down.`)
     case 'died': return line('bad', `${name(event.who)} ${state.creatures[event.who]?.scores.con === null ? 'is destroyed' : 'dies'}.`)
-    case 'moved': return event.kind === 'pushed' ? line('quiet', `${name(event.who)} makes room.`) : null
+    case 'moved': {
+      const feet = distance([event])
+      return line('quiet', `${name(event.who)} ${{ pushed: 'makes room', placed: 'is somewhere else', step: 'takes a 5-foot step', move: `moves ${feet} feet`, charge: `charges ${feet} feet`, withdraw: `withdraws ${feet} feet` }[event.kind]}.`)
+    }
     case 'zone': return line('quiet', event.gone ? `${event.name} is gone.` : `${event.name} covers ${event.squares.length} squares.`)
     case 'item': return event.creature === null ? null : line('quiet', `${name(event.creature)}: ${itemName(event.item)} ${event.change.replace('-', ' ')}.`)
     case 'joined': return event.who === event.by ? null : line('plain', `${name(event.who)} appears.`)
@@ -62,4 +66,30 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     case 'note': return line('quiet', `${name(event.who)}: ${what(event.feature)} ${event.text}.`)
     case 'spent': return null
   }
+}
+
+type Moved = Extract<GameEvent, { type: 'moved' }>
+/** Every second diagonal step counts double. */
+function distance(steps: Moved[]): number {
+  let diagonals = 0
+  return steps.reduce((feet, { from, to }) => feet + (from.x !== to.x && from.y !== to.y && ++diagonals % 2 === 0 ? 10 : 5), 0)
+}
+/** A whole list of events in words. Moving square by square becomes one line. */
+export function describeAll(events: GameEvent[], state: GameState, content: Content): LogLine[] {
+  const lines: LogLine[] = []
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i]!
+    const line = describe(event, state, content)
+    if (!line) continue
+    if (event.type === 'moved' && ['move', 'charge', 'withdraw'].includes(event.kind)) {
+      const steps = [event]
+      for (let next = events[i + 1]; next?.type === 'moved' && next.who === event.who && next.kind === event.kind; next = events[i + 1]) {
+        steps.push(next)
+        i++
+      }
+      line.text = line.text.replace(/\d+ feet/, `${distance(steps)} feet`)
+    }
+    lines.push(line)
+  }
+  return lines
 }

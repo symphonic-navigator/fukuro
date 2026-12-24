@@ -91,8 +91,12 @@ interface Run {
   cache: { version: number; actives: Map<string, Active[]>; listeners: Map<string, { active: Active; listener: Listener }[]> }
   statDepth: string[]
   readOnly: boolean
+  /** Features that are just ending, so that none ends twice. */
+  ending: Set<string>
   /** Damage taken since the command began, for concentration. */
   damageTaken: Record<string, number>
+  /** Who has exerted itself at 0 hit points during this command. */
+  strained: Set<string>
 }
 
 const MAX_DEPTH = 32
@@ -107,7 +111,7 @@ export class World {
     this.content = content
     this.run = {
       events: [], answers: options.answers ?? [], asked: 0, question: null, depth: [], version: 0,
-      cache: { version: -1, actives: new Map(), listeners: new Map() }, statDepth: [], readOnly: options.readOnly ?? false, damageTaken: {},
+      cache: { version: -1, actives: new Map(), listeners: new Map() }, statDepth: [], readOnly: options.readOnly ?? false, ending: new Set(), damageTaken: {}, strained: new Set(),
     }
   }
 
@@ -178,9 +182,10 @@ export class World {
     const result: Active[] = []
     for (const instance of Object.values(this.state.instances)) {
       if (instance.bearer.kind === 'creature' ? instance.bearer.id !== id : instance.bearer.kind !== 'item' || !worn.has(instance.bearer.id)) continue
-      const natural = instance.state['$weapon']
+      const feature = this.content.feature(instance.feature)
+      const natural = instance.state['$weapon'] ?? (feature.attacks.length > 0 ? naturalRef(instance.feature) : undefined)
       result.push({
-        feature: this.content.feature(instance.feature), instance, bearer: id, owner: id,
+        feature, instance, bearer: id, owner: id,
         item: instance.bearer.kind === 'item' ? instance.bearer.id : typeof natural === 'string' ? natural : null, zone: null,
       })
     }
@@ -242,6 +247,7 @@ export class World {
   }
   mod(id: string, ability: Ability): number {
     if (this.creature(id).scores[ability] === null) return 0
+    if (ability === 'dex' && this.rule(id, 'helpless')) return -5
     const total = this.stat(id, `score.${ability}`).total
     return Math.floor((Math.max(0, total) - 10) / 2)
   }
@@ -251,7 +257,7 @@ export class World {
     if (when.all && !when.all.every((w) => this.holds(w, active, query))) return false
     if (when.any && !when.any.some((w) => this.holds(w, active, query))) return false
     if (when.not && this.holds(when.not, active, query)) return false
-    if (when.using && (active.item === null || active.item !== query.weapon)) return false
+    if (when.using && (active.item === null || (active.item !== query.weapon && !query.weapon?.startsWith(`${active.item}/`)))) return false
     if (when.tag !== undefined && !asList(when.tag).some((tag) => query.tags?.includes(tag === '$choice' ? String(active.instance.state['choice']) : tag))) return false
     if (when.has !== undefined && !this.own(bearer).some((a) => a.feature.id === when.has)) return false
     if (when.is !== undefined && !this.is(bearer, when.is)) return false
@@ -588,6 +594,7 @@ export class World {
       }
       delete encounter.positions[id]
       delete encounter.turns[id]
+      delete encounter.casting[id]
     }
     this.log({ type: 'left', who: id })
     for (const instance of Object.values(this.state.instances)) if (instance.bearer.id === id) delete this.state.instances[instance.id]
@@ -652,7 +659,13 @@ export class World {
   removeInstance(id: string, reason: string): void {
     this.mustWrite('remove')
     const instance = this.state.instances[id]
-    if (!instance) return
+    if (!instance || this.run.ending.has(id)) return
+    if (instance.bearer.kind === 'creature' && this.state.creatures[instance.bearer.id]) {
+      this.run.ending.add(id)
+      this.emit('feature.ending', { target: instance.bearer.id, source: instance.source, feature: instance.feature, reason })
+      this.run.ending.delete(id)
+      if (!this.state.instances[id]) return
+    }
     for (const key of Object.keys(this.state.instances)) if (key === id || key.startsWith(`${id}>`)) delete this.state.instances[key]
     this.touch()
     if (instance.bearer.kind === 'zone') {
@@ -666,7 +679,6 @@ export class World {
     if (instance.bearer.kind !== 'creature' || !this.state.creatures[instance.bearer.id]) return
     if (instance.feature === 'feature.summoned') return this.leave(instance.bearer.id)
     this.log({ type: 'removed', target: instance.bearer.id, feature: instance.feature, reason })
-    this.emit('feature.expired', { target: instance.bearer.id, source: instance.source, feature: instance.feature })
   }
   /** Removes every active copy of a feature that isn't part of the creature's build. */
   removeFeature(target: string, feature: string, reason: string): boolean {
@@ -691,6 +703,9 @@ export class World {
 export type { AttackSlot }
 
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+/** The natural attacks a feature brings are called natural:<feature>/<index>. */
+export const naturalRef = (feature: string): string => `natural:${feature.slice('feature.'.length)}`
 
 const TOUCH_IGNORES = new Set(['armor', 'shield', 'natural-armor', 'armor-enhancement', 'shield-enhancement', 'natural-armor-enhancement'])
 function countsForAc(name: string, part: Part, tags: string[]): boolean {

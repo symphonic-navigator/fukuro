@@ -7,7 +7,7 @@ export interface RuleInfo extends NameInfo { default: boolean | number | string 
 export const STATS: Record<string, NameInfo> = {
   attack: { doc: 'Attack rolls. Narrow it with tags such as melee, ranged, touch, opportunity, charge.' },
   'damage.weapon': { doc: 'Damage of weapon and natural attacks; multiplied on a critical hit.' },
-  'damage.spell': { doc: 'Damage of spells, added once per target.' },
+  'damage.spell': { doc: 'Damage of spells, added once per spell: to the one roll of an area, or to the first missile or ray that strikes.' },
   ac: { doc: 'Armor class. Touch and flat-footed AC leave out the right bonus types by themselves.' },
   'armor-max-dex': { doc: 'Added to the Dexterity limit of worn armor.' },
   'armor-check': { doc: 'Reduces the armor check penalty.' },
@@ -46,6 +46,7 @@ export const RULES: Record<string, RuleInfo> = {
   'can-act': { default: true, doc: 'False: no actions at all (paralysed, asleep, stunned).' },
   'can-attack': { default: true, doc: 'False: no attacks.' },
   'can-cast': { default: true, doc: 'False: no spells.' },
+  'holds-weapons': { default: true, doc: 'False: weapons in hand do not count, only natural attacks (a transformed body).' },
   'can-move': { default: true, doc: 'False: stuck in place.' },
   'single-action': { default: false, doc: 'True: one standard or one move action per turn (staggered, zombies).' },
   'move-only': { default: false, doc: 'True: only one move action per turn (nauseated).' },

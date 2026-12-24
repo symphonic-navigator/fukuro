@@ -121,6 +121,26 @@ export type Prerequisite = z.infer<typeof PrerequisiteSchema>
 
 const Named = { name: z.string().min(1), text: z.string().optional(), tags: z.array(z.string()).default([]) }
 
+export const DAMAGE_TYPES = [
+  'slashing', 'piercing', 'bludgeoning', 'fire', 'cold', 'electricity', 'acid', 'sonic', 'force', 'positive', 'negative', 'holy', 'unholy', 'untyped',
+] as const
+export type DamageType = (typeof DAMAGE_TYPES)[number]
+
+const NaturalAttackSchema = z.strictObject({
+  name: z.string(),
+  damage: DiceText,
+  types: z.array(z.enum(DAMAGE_TYPES)).min(1),
+  count: z.number().int().min(1).default(1),
+  crit: z.tuple([z.number(), z.number()]).default([20, 2]),
+  secondary: z.boolean().default(false),
+  /** Multiplies the strength bonus, 1.5 for a creature with only one natural attack. */
+  strength: z.number().optional(),
+  /** Uses touch AC and deals no strength damage. */
+  touch: z.boolean().default(false),
+  features: z.array(chosenFeature).default([]),
+})
+export type NaturalAttack = z.infer<typeof NaturalAttackSchema>
+
 export const FeatureSchema = z.strictObject({
   id: idOf('feature'),
   ...Named,
@@ -133,6 +153,8 @@ export const FeatureSchema = z.strictObject({
   reductions: z.array(z.strictObject({ amount: ExprSchema, bypass: z.array(z.string()).default([]) })).default([]),
   actions: z.array(idOf('action')).default([]),
   features: z.array(idOf('feature')).default([]),
+  /** Natural attacks the bearer gains, such as the claws of a transformed creature. "using: this-item" means these attacks. */
+  attacks: z.array(NaturalAttackSchema).default([]),
   /** Uses. The maximum is also the stat resource.<name>, so other features can raise it. */
   resources: z.record(z.string(), z.strictObject({ max: ExprSchema, per: z.enum(['rest', 'combat', 'round']) })).default({}),
   /** The feature's own memory. It is saved, may grow, and is readable in values as state.<name>. */
@@ -168,12 +190,9 @@ const ApplySchema = z.strictObject({
   state: z.record(z.string(), ExprSchema).default({}),
   to: z.enum(['target', 'self']).default('target'),
 })
-export const DAMAGE_TYPES = [
-  'slashing', 'piercing', 'bludgeoning', 'fire', 'cold', 'electricity', 'acid', 'sonic', 'force', 'positive', 'negative', 'holy', 'unholy', 'untyped',
-] as const
-export type DamageType = (typeof DAMAGE_TYPES)[number]
 
-export const COSTS = ['free', 'swift', 'immediate', 'move', 'standard', 'full-round'] as const
+/** "1-round": takes the whole turn and works just before the next one. */
+export const COSTS = ['free', 'swift', 'immediate', 'move', 'standard', 'full-round', '1-round'] as const
 export type Cost = (typeof COSTS)[number]
 
 export const ActionSchema = z.strictObject({
@@ -296,6 +315,8 @@ export const CastingSchema = z.strictObject({
   kind: z.enum(['prepared', 'spontaneous']),
   /** Class level → slots per spell level, starting with level 0. */
   slots: z.record(z.string().regex(/^\d+$/), z.array(z.number())),
+  /** Spontaneous casters: class level → spells known per spell level. */
+  known: z.record(z.string().regex(/^\d+$/), z.array(z.number())).optional(),
   /** Arcane casters in armor risk losing the spell. */
   arcane: z.boolean(),
 })
@@ -350,21 +371,6 @@ export const AncestrySchema = z.strictObject({
   features: z.array(idOf('feature')).default([]),
 })
 export type Ancestry = z.infer<typeof AncestrySchema>
-
-const NaturalAttackSchema = z.strictObject({
-  name: z.string(),
-  damage: DiceText,
-  types: z.array(z.enum(DAMAGE_TYPES)).min(1),
-  count: z.number().int().min(1).default(1),
-  crit: z.tuple([z.number(), z.number()]).default([20, 2]),
-  secondary: z.boolean().default(false),
-  /** Multiplies the strength bonus, 1.5 for a creature with only one natural attack. */
-  strength: z.number().optional(),
-  /** Uses touch AC and deals no strength damage. */
-  touch: z.boolean().default(false),
-  features: z.array(chosenFeature).default([]),
-})
-export type NaturalAttack = z.infer<typeof NaturalAttackSchema>
 
 /** A monster's stat block. Numbers are the bases before abilities, size and equipment. */
 export const CreatureSchema = z.strictObject({

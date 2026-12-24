@@ -1,0 +1,6 @@
+id: action.wake
+name: Wake Up
+text: Shakes a sleeper awake.
+target: { kind: creature, range: touch }
+handler: end-features
+params: { features: [feature.asleep], reason: shaken awake }

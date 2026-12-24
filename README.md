@@ -36,6 +36,8 @@ pnpm sim --heroes fighter:3,wizard:3 --monsters "orc*4,wolf" --seed 7 --runs 500
 
 Where the rules are ambiguous, [docs/rulings](docs/rulings/README.md) says what we chose.
 
+What the engine can bend and how: [docs/stress-test.md](docs/stress-test.md).
+
 ## License
 
 Engine and app code: [MPL 2.0](LICENSE). The rules content in `packages/rules-data/content`: [Open Game License 1.0a](packages/rules-data/OGL.txt).

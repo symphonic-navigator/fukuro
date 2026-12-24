@@ -45,10 +45,21 @@ export function costProblem(w: World, id: string, cost: Cost): string | null {
     case 'immediate': return turn.swift >= 1 ? null : 'the swift action is used'
     case 'move': return turn.move >= 1 || turn.standard >= 1 ? null : 'no move action left'
     case 'standard': return turn.standard >= 1 ? null : 'the standard action is used'
+    case '1-round':
     case 'full-round': return turn.standard >= 1 && turn.move >= 1 ? null : 'needs a whole turn'
   }
 }
-export function pay(w: World, id: string, cost: Cost): void {
+/** Exertion at 0 hit points hurts, but only once the deed is done, and not if the deed has healed its doer. */
+function strain(w: World): void {
+  for (const id of w.run.strained) {
+    if (!w.isUp(id) || !w.has(id, 'feature.disabled')) continue
+    w.creature(id).damage++
+    w.log({ type: 'note', who: id, feature: 'feature.disabled', text: 'costs 1 hit point', data: {} })
+    w.checkDown(id, id, null)
+  }
+}
+export function pay(w: World, id: string, asked: Cost): void {
+  const cost = asked === '1-round' ? 'full-round' : asked
   const turn = turnOf(w, id)
   if (cost === 'swift' || cost === 'immediate') turn.swift--
   if (cost === 'move') turn.move >= 1 ? turn.move-- : turn.standard--
@@ -58,11 +69,7 @@ export function pay(w: World, id: string, cost: Cost): void {
     combat.finishAttacks(w, id)
     turn.attacks = []
   }
-  // Exertion at 0 hit points hurts.
-  if ((cost === 'standard' || cost === 'full-round') && w.has(id, 'feature.disabled')) {
-    w.creature(id).damage++
-    w.checkDown(id, id, null)
-  }
+  if ((cost === 'standard' || cost === 'full-round') && w.has(id, 'feature.disabled')) w.run.strained.add(id)
 }
 const free = (w: World, id: string, rule: 'can-attack' | 'can-cast' | 'can-move'): string | null =>
   w.rule(id, rule) ? null : { 'can-attack': 'cannot attack now', 'can-cast': 'cannot cast now', 'can-move': 'cannot move now' }[rule]
@@ -574,6 +581,7 @@ function runCommand(state: GameState, raw: Command, answers: { question: string;
   const w = new World(structuredClone(state), content, { answers })
   try {
     ;(COMMANDS[parsed.name] as CommandType<any>).run(w, parsed.command)
+    strain(w)
     if (w.run.question) throw new QuestionSignal(w.run.question)
     if (w.state.encounter && w.state.encounter.winner === null) afterwards(w)
   } catch (error) {
