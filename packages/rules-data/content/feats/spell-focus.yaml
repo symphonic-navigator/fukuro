@@ -1,0 +1,7 @@
+id: feature.spell-focus
+name: Spell Focus
+text: Spells of one school are harder to resist, +1 to their DC.
+kind: feat
+tags: [wizard-feat, needs-school]
+modifiers:
+  - { stat: spell-dc, value: 1, when: { tag: $choice } }

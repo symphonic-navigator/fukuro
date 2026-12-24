@@ -1,0 +1,8 @@
+id: feature.shield
+name: Shield
+text: +4 shield bonus to AC, immune to magic missiles.
+kind: spell-effect
+modifiers:
+  - { stat: ac, value: 4, type: shield }
+rules:
+  - { rule: immune.magic-missile, set: true }

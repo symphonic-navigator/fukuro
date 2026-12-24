@@ -1,0 +1,6 @@
+id: action.power-attack
+name: Power Attack
+text: "-1 on melee attack rolls, +2 on damage; more with a higher base attack bonus."
+cost: free
+target: { kind: self }
+toggle: feature.power-attack-stance

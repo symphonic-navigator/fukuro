@@ -1,0 +1,5 @@
+id: action.cleave
+name: Cleave
+text: Attack one enemy; if it is hit, attack another one beside it.
+target: { kind: creature, who: enemies, range: touch }
+handler: cleave

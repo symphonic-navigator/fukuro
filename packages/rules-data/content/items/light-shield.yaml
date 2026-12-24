@@ -1,0 +1,5 @@
+id: item.light-shield
+name: Light Shield
+slot: shield
+armor: { kind: shield, bonus: 1, checkPenalty: -1, spellFailure: 5 }
+price: 9

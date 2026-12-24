@@ -1,0 +1,6 @@
+id: feature.mage-armor
+name: Mage Armor
+text: +4 armor bonus to AC.
+kind: spell-effect
+modifiers:
+  - { stat: ac, value: 4, type: armor }

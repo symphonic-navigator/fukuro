@@ -1,0 +1,8 @@
+id: feature.weapon-focus
+name: Weapon Focus
+text: +1 on attack rolls with one kind of weapon.
+kind: feat
+tags: [combat-feat, needs-weapon]
+prerequisites: [{ value: bab, min: 1 }]
+modifiers:
+  - { stat: attack, value: 1, when: { tag: $choice } }

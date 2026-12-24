@@ -1,0 +1,9 @@
+id: action.magic-missile
+name: Magic Missile
+text: Missiles of force that never miss, 1d4+1 each. One more every two levels, up to five.
+tags: [magic-missile]
+target: { kind: creatures, range: "100 + 10 * caster.level" }
+shots: "min(5, floor((caster.level + 1) / 2))"
+damage:
+  - { dice: 1d4, bonus: 1, type: force }
+spell: { lists: { wizard: 1 }, school: evocation, descriptors: [force], resistance: true }

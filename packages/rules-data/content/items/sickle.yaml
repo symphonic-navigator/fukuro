@@ -1,0 +1,7 @@
+id: item.sickle
+name: Sickle
+slot: weapon
+tags: [light-blades]
+weapon:
+  { training: simple, hands: light, trip: true, damage: 1d6, types: [slashing], crit: [20, 2] }
+price: 6

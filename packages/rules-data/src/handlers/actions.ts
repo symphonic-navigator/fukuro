@@ -1,0 +1,80 @@
+// Handlers for actions and spells.
+import { canReach, defineActionHandler, mainWeapon, profile, provoke, resolveAttack, space, type ActionHandler } from '@fukuro/rules'
+import { z } from 'zod'
+import { escapes } from './general.ts'
+import { Amount, FeatureId, Lasting } from './params.ts'
+
+export const ACTIONS: ActionHandler<any>[] = [
+  defineActionHandler({
+    name: 'cleave', doc: 'An attack that goes on to a neighbouring enemy if it hits.',
+    run(ctx) {
+      const [first] = ctx.targets
+      const weapon = mainWeapon(ctx, ctx.self)
+      ctx.applyFeature(ctx.self, 'feature.cleaving', { source: ctx.self, duration: { rounds: 1 }, silent: true })
+      const slot = { weapon, label: 'cleave', penalty: 0, offHand: false }
+      if (!first || canReach(ctx, ctx.self, first, weapon)) return ctx.note('cannot reach the target')
+      const beside = space.squaresOf(ctx, first)
+      const outcome = resolveAttack(ctx, { attacker: ctx.self, target: first, slot })
+      if (outcome !== 'hit' && outcome !== 'critical') return
+      const next = ctx.present().filter((id) => id !== first && !ctx.isAlly(id, ctx.self) && ctx.isUp(id) && space.isAdjacent(beside, space.squaresOf(ctx, id)) && !canReach(ctx, ctx.self, id, weapon))
+      if (next.length === 0) return
+      const target = next.length === 1 ? next[0]! : ctx.ask({ kind: 'cleave', decider: ctx.self, prompt: 'Cleave: whom to strike next?', options: next.map((id) => ({ id, label: ctx.name(id) })) })
+      resolveAttack(ctx, { attacker: ctx.self, target, slot })
+    },
+  }),
+  defineActionHandler({
+    name: 'fly-weapon', doc: 'The melee weapon in hand attacks from afar, with the casting ability instead of Dexterity.',
+    run(ctx) {
+      const weapon = mainWeapon(ctx, ctx.self)
+      const p = profile(ctx, ctx.self, weapon)
+      if (!p.weapon?.melee) return ctx.note('needs a melee weapon in hand')
+      provoke(ctx, ctx.self, 'shooting')
+      if (!ctx.isUp(ctx.self)) return
+      for (const target of ctx.targets) {
+        resolveAttack(ctx, { attacker: ctx.self, target, slot: { weapon, label: 'flying weapon', penalty: 0, offHand: false }, as: { ranged: true, range: 1000, ability: 'int', tags: p.tags.map((tag) => (tag === 'melee' ? 'ranged' : tag)) } })
+      }
+    },
+  }),
+  defineActionHandler({
+    name: 'break-free', doc: 'A check to get rid of a feature that holds the creature.', params: z.strictObject({ feature: FeatureId }),
+    run(ctx) {
+      if (escapes(ctx, ctx.self, Number(ctx.instanceOf(ctx.params.feature, ctx.self).state['dc'] ?? 10))) ctx.removeFeature(ctx.self, ctx.params.feature, 'broke free')
+    },
+  }),
+  defineActionHandler({
+    name: 'hit-dice-pool', doc: 'Affects creatures up to a number of hit dice, the weakest first, each with a save.',
+    params: z.strictObject({ pool: Amount, save: z.enum(['fort', 'ref', 'will']), feature: FeatureId, duration: Lasting }),
+    run(ctx) {
+      const { pool, save, feature, duration } = ctx.params
+      const dice = (id: string) => ctx.stat(id, 'level').total
+      const { tags } = ctx.content.feature(feature)
+      const spell = ctx.action.spell
+      let left = ctx.value(pool)
+      for (const id of [...ctx.targets].sort((a, b) => dice(a) - dice(b) || (a < b ? -1 : 1))) {
+        if (dice(id) > left) break
+        left -= dice(id)
+        if (ctx.save(id, save, ctx.dc, { source: ctx.self, against: ctx.action.name, tags: [...tags, ...(spell ? ['spell', spell.school, ...spell.descriptors] : [])] })) continue
+        ctx.applyFeature(id, feature, { source: ctx.self, duration, state: { casterLevel: ctx.casterLevel, dc: ctx.dc, spell: ctx.action.id }, query: { casterLevel: ctx.casterLevel } })
+      }
+    },
+  }),
+  defineActionHandler({
+    name: 'dispel', doc: 'A caster level check against the spells on the target, the strongest first; the first success ends one.', params: z.strictObject({ maxBonus: z.number().default(10) }),
+    run(ctx) {
+      const [target] = ctx.targets
+      if (!target) return
+      const spells = Object.values(ctx.state.instances)
+        .filter((i) => i.bearer.kind === 'creature' && i.bearer.id === target && typeof i.state['spell'] === 'string')
+        .sort((a, b) => Number(b.state['casterLevel']) - Number(a.state['casterLevel']) || (a.id < b.id ? -1 : 1))
+      if (spells.length === 0) return ctx.note('finds no magic')
+      const roll = ctx.d20(ctx.self, 'dispel', ['dispel'])
+      const bonus = Math.min(ctx.params.maxBonus, ctx.casterLevel) + roll.bonus
+      for (const instance of spells) {
+        const dc = 11 + Number(instance.state['casterLevel'])
+        const success = roll.natural + bonus >= dc
+        ctx.log({ type: 'check', actor: ctx.self, target, check: `dispel ${ctx.content.feature(instance.feature).name}`, natural: roll.natural, bonus, total: roll.natural + bonus, dc, success, parts: [] })
+        if (success) return ctx.removeInstance(instance.id, 'dispelled')
+      }
+    },
+  }),
+]

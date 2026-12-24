@@ -1,0 +1,7 @@
+id: item.bastard-sword
+name: Bastard Sword
+slot: weapon
+tags: [heavy-blades]
+weapon:
+  { training: exotic, hands: one, damage: 1d10, types: [slashing], crit: [19, 2] }
+price: 35

@@ -1,0 +1,7 @@
+id: feature.cleave
+name: Cleave
+text: A hit carries over to a second enemy next to the first. Costs 2 AC until the next turn.
+kind: feat
+tags: [combat-feat]
+prerequisites: [{ value: score.str, min: 13 }, { feature: feature.power-attack }, { value: bab, min: 1 }]
+actions: [action.cleave]

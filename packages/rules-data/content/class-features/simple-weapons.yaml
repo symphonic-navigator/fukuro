@@ -1,0 +1,6 @@
+id: feature.simple-weapons
+name: Simple Weapons
+text: Trained with all simple weapons.
+kind: class-feature
+rules:
+  - { rule: proficient, set: true, when: { tag: simple } }

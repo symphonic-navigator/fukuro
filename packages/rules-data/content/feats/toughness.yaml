@@ -1,0 +1,6 @@
+id: feature.toughness
+name: Toughness
+text: 3 more hit points, and one more for each level beyond the third.
+kind: feat
+modifiers:
+  - { stat: hp, value: "max(3, level)" }

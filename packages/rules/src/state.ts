@@ -1,0 +1,182 @@
+// The whole game as plain JSON. Definitions are referenced by id, handlers never appear here.
+import { z } from 'zod'
+import { DiceState, seededDice } from './dice.ts'
+import { ABILITIES, ALIGNMENTS, EndsSchema, SIZES, SLOTS, type Json } from './schema.ts'
+
+export const FORMAT_VERSION = 1
+
+const Data = z.record(z.string(), z.json())
+export const PointSchema = z.strictObject({ x: z.number().int(), y: z.number().int(), elevation: z.number().default(0) })
+/** A square on the grid; for large creatures the one with the lowest coordinates. */
+export type Point = z.infer<typeof PointSchema>
+
+export const SpellbookState = z.strictObject({
+  known: z.array(z.string()),
+  prepared: z.array(z.strictObject({ spell: z.string(), level: z.number().int(), used: z.boolean() })),
+  /** Spontaneous casters: slots used per spell level. */
+  spent: z.array(z.number().int()),
+})
+export type SpellbookState = z.infer<typeof SpellbookState>
+
+export const LinkSchema = z.strictObject({ to: z.string(), as: z.enum(['pet', 'summon', 'minion']) })
+
+export const CreatureStateSchema = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  /** Set for monsters. */
+  definition: z.string().nullable(),
+  ancestry: z.string().nullable(),
+  type: z.string(),
+  subtypes: z.array(z.string()),
+  alignment: z.enum(ALIGNMENTS),
+  size: z.enum(SIZES),
+  scores: z.strictObject(Object.fromEntries(ABILITIES.map((a) => [a, z.number().nullable()])) as Record<(typeof ABILITIES)[number], z.ZodNullable<z.ZodNumber>>),
+  progressions: z.array(z.strictObject({
+    id: z.string(),
+    level: z.number().int().min(1),
+    archetypes: z.array(z.string()),
+    choices: z.record(z.string(), z.array(z.string())),
+  })),
+  feats: z.array(z.string()),
+  skills: z.record(z.string(), z.number()),
+  damage: z.number(),
+  temporary: z.number(),
+  abilityDamage: z.partialRecord(z.enum(ABILITIES), z.number()),
+  negativeLevels: z.number().int(),
+  dead: z.boolean(),
+  stable: z.boolean(),
+  resources: z.record(z.string(), z.number()),
+  spellbooks: z.record(z.string(), SpellbookState),
+  side: z.string(),
+  controller: z.enum(['player', 'ai']),
+  /** Standing answers to questions of a kind, such as taking every attack of opportunity. */
+  policies: z.record(z.string(), z.string()),
+  link: LinkSchema.nullable(),
+})
+export type CreatureState = z.infer<typeof CreatureStateSchema>
+
+export const ItemStateSchema = z.strictObject({
+  id: z.string(),
+  base: z.string(),
+  name: z.string().nullable(),
+  enhancement: z.number().int(),
+  properties: z.array(z.string()),
+  masterwork: z.boolean(),
+  where: z.discriminatedUnion('at', [
+    z.strictObject({ at: z.literal('worn'), creature: z.string(), slot: z.enum(SLOTS) }),
+    z.strictObject({ at: z.literal('carried'), creature: z.string() }),
+    z.strictObject({ at: z.literal('ground'), point: PointSchema.nullable() }),
+  ]),
+})
+export type ItemState = z.infer<typeof ItemStateSchema>
+
+export const InstanceSchema = z.strictObject({
+  id: z.string(),
+  feature: z.string(),
+  bearer: z.strictObject({ kind: z.enum(['creature', 'item', 'zone']), id: z.string() }),
+  /** "build" for everything that comes from class, race, feats and equipment; otherwise the creature that caused it. */
+  source: z.string(),
+  ends: z.array(EndsSchema),
+  state: Data,
+})
+export type Instance = z.infer<typeof InstanceSchema>
+
+export const ZoneSchema = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  source: z.string(),
+  squares: z.array(z.string()),
+  difficult: z.boolean(),
+})
+export type Zone = z.infer<typeof ZoneSchema>
+
+export const AttackSlotSchema = z.strictObject({
+  /** An item id, "natural:<index>" or "unarmed". */
+  weapon: z.string(),
+  label: z.string(),
+  penalty: z.number(),
+  offHand: z.boolean(),
+})
+export type AttackSlot = z.infer<typeof AttackSlotSchema>
+
+export const TurnSchema = z.strictObject({
+  standard: z.number(),
+  move: z.number(),
+  swift: z.number(),
+  /** Feet already covered this round, and whether the 5-foot step is used. */
+  moved: z.boolean(),
+  stepped: z.boolean(),
+  /** What is left of a full attack. */
+  attacks: z.array(AttackSlotSchema),
+  /** Hits so far in the running full attack, for abilities like "both claws hit". */
+  hits: z.array(z.strictObject({ weapon: z.string(), label: z.string(), target: z.string() })),
+  started: z.boolean(),
+})
+export type Turn = z.infer<typeof TurnSchema>
+
+export const BattleMapSchema = z.strictObject({
+  width: z.number().int().min(1),
+  height: z.number().int().min(1),
+  /** Squares as "x,y". Walls stop movement and sight, obstacles only movement (and they give cover). */
+  walls: z.array(z.string()),
+  obstacles: z.array(z.string()),
+  difficult: z.array(z.string()),
+})
+export type BattleMap = z.infer<typeof BattleMapSchema>
+
+export type Command = { type: string; actor?: string; [key: string]: Json | undefined }
+
+export const EncounterSchema = z.strictObject({
+  map: BattleMapSchema,
+  positions: z.record(z.string(), PointSchema),
+  order: z.array(z.strictObject({ creature: z.string(), initiative: z.number() })),
+  /** Index into order. */
+  current: z.number().int(),
+  round: z.number().int(),
+  /** True while the surprise round runs. */
+  surprise: z.boolean(),
+  unaware: z.array(z.string()),
+  /** Who has had a turn and is therefore no longer flat-footed. */
+  acted: z.array(z.string()),
+  turns: z.record(z.string(), TurnSchema),
+  opportunities: z.record(z.string(), z.number()),
+  ready: z.record(z.string(), z.strictObject({ trigger: z.string(), command: Data })),
+  delaying: z.array(z.string()),
+  /** The winning side once it is over. */
+  winner: z.string().nullable(),
+})
+export type Encounter = z.infer<typeof EncounterSchema>
+
+export const AnswerSchema = z.strictObject({ question: z.string(), choice: z.string() })
+
+export const GameStateSchema = z.strictObject({
+  formatVersion: z.literal(FORMAT_VERSION),
+  contentFingerprint: z.string(),
+  dice: DiceState,
+  /** Rounds of 6 seconds since the game began. */
+  clock: z.number(),
+  counter: z.number().int(),
+  party: z.array(z.strictObject({ creature: z.string(), as: z.enum(['active', 'reserve', 'temporary']) })),
+  creatures: z.record(z.string(), CreatureStateSchema),
+  items: z.record(z.string(), ItemStateSchema),
+  instances: z.record(z.string(), InstanceSchema),
+  zones: z.record(z.string(), ZoneSchema),
+  encounter: EncounterSchema.nullable(),
+  pending: z.strictObject({ command: Data, answers: z.array(AnswerSchema) }).nullable(),
+})
+export type GameState = z.infer<typeof GameStateSchema>
+
+export const newGame = (options: { seed?: number; dice?: DiceState; fingerprint?: string } = {}): GameState => ({
+  formatVersion: FORMAT_VERSION,
+  contentFingerprint: options.fingerprint ?? '',
+  dice: options.dice ?? seededDice(options.seed ?? 1),
+  clock: 0,
+  counter: 0,
+  party: [],
+  creatures: {},
+  items: {},
+  instances: {},
+  zones: {},
+  encounter: null,
+  pending: null,
+})

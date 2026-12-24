@@ -1,0 +1,142 @@
+// Every point in the flow of the rules where a feature can step in.
+// The keys listed in `roles` hold creature ids. A listener says with `as` which role its bearer plays.
+import type { DamageType, Cost, Choice, Casting } from './schema.ts'
+import type { AttackSlot } from './state.ts'
+
+export interface DamagePart {
+  amount: number
+  type: DamageType
+  /** Further types of the same damage, such as piercing and slashing for a bite. */
+  alsoTypes?: DamageType[]
+  label: string
+  /** Sneak attack and its kind: not multiplied, and some creatures are immune. */
+  precision?: boolean
+}
+export interface Book {
+  id: string
+  list: string
+  casting: Casting
+  /** Level in the class (or tier) that feeds this book. */
+  level: number
+  casterLevel: number
+  /** Slots per spell level, bonus slots included. */
+  slots: number[]
+  /** Extra spells that count as known, with the level of the slot they need. */
+  extra: { spell: string; level: number }[]
+  /** Spells that any prepared spell of at least this level can be turned into, such as a cleric's cures. */
+  conversions: { spell: string; level: number }[]
+}
+export interface Option {
+  id: string
+  label: string
+}
+export interface AttackFacts {
+  attacker: string
+  target: string
+  weapon: string
+  tags: string[]
+}
+
+export interface Moments {
+  'roll.before': { roller: string; purpose: string; tags: string[]; count: number; keep: 'high' | 'low'; forced: number | null }
+  'roll.after': { roller: string; purpose: string; tags: string[]; natural: number; countsAs: number; bonus: number }
+  'attacks.assembling': { attacker: string; attacks: AttackSlot[]; style: string[] }
+  'attack.declared': AttackFacts & { prevented: boolean }
+  'attack.hit': AttackFacts & { natural: number; critical: boolean; negated: boolean }
+  'attack.missed': AttackFacts & { natural: number }
+  'crit.threatened': AttackFacts & { confirmed: boolean | null }
+  'crit.confirmed': AttackFacts & { multiplier: number }
+  'attacks.finished': { attacker: string; hits: { weapon: string; label: string; target: string }[] }
+  'damage.building': { source: string; target: string; parts: DamagePart[]; tags: string[]; weapon: string | null; critical: boolean }
+  'damage.reducing': { target: string; source: string; parts: DamagePart[]; tags: string[]; weapon: string | null; bypass: string[] }
+  'damage.dealt': { target: string; source: string; amount: number; types: string[]; tags: string[]; weapon: string | null }
+  'healing.applying': { target: string; source: string; amount: number }
+  'ability-damage.applying': { target: string; source: string; ability: string; amount: number }
+  'save.before': { saver: string; source: string; type: 'fort' | 'ref' | 'will'; dc: number; tags: string[]; automatic: boolean | null }
+  'save.after': { saver: string; source: string; type: 'fort' | 'ref' | 'will'; dc: number; tags: string[]; total: number; success: boolean }
+  'maneuver.before': { actor: string; target: string; maneuver: string; bonus: number }
+  'maneuver.after': { actor: string; target: string; maneuver: string; success: boolean; margin: number }
+  'concentration.before': { caster: string; dc: number; reason: string; automatic: boolean | null }
+  'concentration.after': { caster: string; dc: number; reason: string; success: boolean }
+  'creature.dropping': { who: string; by: string; prevented: boolean; weapon: string | null }
+  'creature.dropped': { who: string; by: string; weapon: string | null }
+  'creature.dying': { who: string; by: string; prevented: boolean; weapon: string | null }
+  'creature.died': { who: string; by: string; weapon: string | null }
+  'corpse.used': { user: string; corpse: string }
+  'combat.started': { who: string }
+  'combat.ended': { who: string }
+  'round.started': { who: string; round: number }
+  'turn.started': { who: string }
+  'turn.ended': { who: string }
+  rest: { who: string }
+  'movement.leaving-square': { mover: string; from: string; to: string; provokes: boolean }
+  'movement.entered-square': { mover: string; from: string; to: string }
+  'spell.declared': { caster: string; spell: string; level: number; prevented: boolean; keepsSlot: boolean }
+  'spell.resisted': { target: string; caster: string; spell: string }
+  'spell.cast': { caster: string; spell: string; level: number; targets: string[] }
+  'feature.applying': { target: string; source: string; feature: string; tags: string[]; prevented: boolean }
+  'feature.applied': { target: string; source: string; feature: string; instance: string }
+  'feature.expired': { target: string; source: string; feature: string }
+  'actions.listing': { who: string; actions: string[] }
+  'action.paying': { who: string; action: string; tags: string[]; cost: Cost }
+  'resource.spending': { who: string; resource: string; amount: number }
+  'spellbooks.assembling': { who: string; books: Book[] }
+  'progression.assembling': { who: string; progression: string; level: number; table: Record<string, string[]>; choices: Record<string, Choice> }
+  'choices.listing': { who: string; choice: string; options: string[] }
+}
+export type Moment = keyof Moments
+
+export interface MomentInfo {
+  roles: string[]
+  doc: string
+  /** Read-only moments run while something is being calculated or listed: no dice, no questions, no changes. */
+  reads?: true
+}
+
+export const MOMENTS: { [M in Moment]: MomentInfo } = {
+  'roll.before': { roles: ['roller'], doc: 'Before a d20 is rolled. Raise `count` to roll several and `keep` one, or set `forced`.' },
+  'roll.after': { roles: ['roller'], doc: 'After a d20 is rolled. `natural` is the die, `countsAs` what it is treated as; `bonus` is added to the total.' },
+  'attacks.assembling': { roles: ['attacker'], doc: 'The attacks of a full attack are put together. Add, remove or change entries.', reads: true },
+  'attack.declared': { roles: ['attacker', 'target'], doc: 'An attack is about to be rolled. `prevented` stops it.' },
+  'attack.hit': { roles: ['attacker', 'target'], doc: 'An attack hits, before damage. `negated` turns it into no hit.' },
+  'attack.missed': { roles: ['attacker', 'target'], doc: 'An attack misses.' },
+  'crit.threatened': { roles: ['attacker', 'target'], doc: 'A hit threatens a critical. Set `confirmed` to decide it without a roll.' },
+  'crit.confirmed': { roles: ['attacker', 'target'], doc: 'A critical hit is confirmed. `multiplier` can still change.' },
+  'attacks.finished': { roles: ['attacker'], doc: 'A full attack is over. `hits` lists what hit whom, for abilities such as rend.' },
+  'damage.building': { roles: ['source', 'target'], doc: 'Damage is put together. Add parts here; they are not multiplied by a critical hit.' },
+  'damage.reducing': { roles: ['target', 'source'], doc: 'Before immunities, resistances and damage reduction. Change `parts` or add to `bypass`.' },
+  'damage.dealt': { roles: ['target', 'source'], doc: 'Damage has been taken.' },
+  'healing.applying': { roles: ['target', 'source'], doc: 'Healing is about to be received; change `amount`.' },
+  'ability-damage.applying': { roles: ['target', 'source'], doc: 'Ability damage is about to be taken; change `amount`.' },
+  'save.before': { roles: ['saver', 'source'], doc: 'Before a saving throw. Set `automatic` to decide it without a roll.' },
+  'save.after': { roles: ['saver', 'source'], doc: 'After a saving throw. `success` can still be changed.' },
+  'maneuver.before': { roles: ['actor', 'target'], doc: 'Before a combat maneuver check; add to `bonus`.' },
+  'maneuver.after': { roles: ['actor', 'target'], doc: 'After a combat maneuver check, before its effect.' },
+  'concentration.before': { roles: ['caster'], doc: 'Before a concentration check. Set `automatic` to decide it without a roll.' },
+  'concentration.after': { roles: ['caster'], doc: 'After a concentration check. `success` can still be changed.' },
+  'creature.dropping': { roles: ['who', 'by'], doc: 'A creature is about to fall unconscious or be destroyed. `prevented` keeps it up.' },
+  'creature.dropped': { roles: ['who', 'by'], doc: 'A creature has fallen.' },
+  'creature.dying': { roles: ['who', 'by'], doc: 'A creature is about to die. `prevented` keeps it alive.' },
+  'creature.died': { roles: ['who', 'by'], doc: 'A creature has died.' },
+  'corpse.used': { roles: ['user'], doc: 'A corpse is used up by an ability.' },
+  'combat.started': { roles: ['who'], doc: 'Combat begins; runs for each creature in it.' },
+  'combat.ended': { roles: ['who'], doc: 'Combat is over; runs for each creature in it.' },
+  'round.started': { roles: ['who'], doc: 'A new round begins; runs for each creature in it.' },
+  'turn.started': { roles: ['who'], doc: 'A creature begins its turn.' },
+  'turn.ended': { roles: ['who'], doc: 'A creature ends its turn.' },
+  rest: { roles: ['who'], doc: 'A creature has rested for the night. Also reaches items it only carries.' },
+  'movement.leaving-square': { roles: ['mover'], doc: 'A creature is about to leave a square. `provokes` can be switched off.' },
+  'movement.entered-square': { roles: ['mover'], doc: 'A creature has entered a square.' },
+  'spell.declared': { roles: ['caster'], doc: 'A spell is about to be cast. `prevented` stops it, `keepsSlot` saves the slot.' },
+  'spell.resisted': { roles: ['target', 'caster'], doc: 'Spell resistance has stopped a spell for one target.' },
+  'spell.cast': { roles: ['caster'], doc: 'A spell has been cast and its effects are done.' },
+  'feature.applying': { roles: ['target', 'source'], doc: 'A condition or effect is about to take hold. `prevented` stops it.' },
+  'feature.applied': { roles: ['target', 'source'], doc: 'A condition or effect has taken hold.' },
+  'feature.expired': { roles: ['target', 'source'], doc: 'A condition or effect has ended.' },
+  'actions.listing': { roles: ['who'], doc: 'The special actions of a creature are listed. Add or remove action ids.', reads: true },
+  'action.paying': { roles: ['who'], doc: 'The cost of an action is determined; change `cost`.', reads: true },
+  'resource.spending': { roles: ['who'], doc: 'A resource is about to be spent; change `amount`.' },
+  'spellbooks.assembling': { roles: ['who'], doc: 'The spellbooks of a creature are put together. Add, merge, replace or remove books.', reads: true },
+  'progression.assembling': { roles: ['who'], doc: 'The level table of a class or path is put together, after archetypes.', reads: true },
+  'choices.listing': { roles: ['who'], doc: 'The options for a choice are listed. Add or remove feature ids.', reads: true },
+}

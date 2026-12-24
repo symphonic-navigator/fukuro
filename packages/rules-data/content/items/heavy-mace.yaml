@@ -1,0 +1,7 @@
+id: item.heavy-mace
+name: Heavy Mace
+slot: weapon
+tags: [hammers]
+weapon:
+  { training: simple, hands: one, damage: 1d8, types: [bludgeoning], crit: [20, 2] }
+price: 12

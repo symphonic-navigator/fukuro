@@ -1,0 +1,7 @@
+id: action.shield
+name: Shield
+text: An invisible disc. +4 shield bonus and immunity to magic missiles.
+target: { kind: self }
+apply:
+  - { feature: feature.shield, duration: { minutes: caster.level } }
+spell: { lists: { wizard: 1 }, school: abjuration, descriptors: [force] }

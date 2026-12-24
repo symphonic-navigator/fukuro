@@ -1,0 +1,147 @@
+// What a creature can do right now, and why the rest isn't possible. The interface and the AI both live from this.
+import { actionsOf, areaOf, castable, costOf, maxTargets, rangeOf, spellFailure, targetProblem, type CastOption } from './actions.ts'
+import { spellbooks } from './build.ts'
+import * as combat from './combat.ts'
+import { COMMANDS, costProblem, moveSpeed, tripProblem } from './commands.ts'
+import type { Cost } from './schema.ts'
+import * as space from './space.ts'
+import type { AttackSlot, Point, Turn } from './state.ts'
+import type { World } from './world.ts'
+
+export interface TargetOption {
+  target: string
+  problem: string | null
+  /** Percent; null where no attack roll is needed. */
+  chance: number | null
+}
+export interface AttackOption {
+  weapon: string
+  name: string
+  ranged: boolean
+  thrown: boolean
+  problem: string | null
+  targets: TargetOption[]
+}
+export interface AimedOption {
+  id: string
+  name: string
+  text: string
+  cost: Cost
+  problem: string | null
+  kind: 'self' | 'creatures' | 'place'
+  /** How many creatures may be chosen. */
+  count: number
+  range: number
+  targets: TargetOption[]
+  toggled: boolean | null
+  uses: number | null
+}
+export interface SpellOption extends AimedOption, CastOption { failure: number }
+export interface Options {
+  actor: string
+  turn: Turn
+  /** Squares reachable with the move actions that are left; `actions` says how many each needs. */
+  moves: { at: Point; path: Point[]; cost: number; actions: number; provokes: boolean }[]
+  steps: Point[]
+  attacks: AttackOption[]
+  /** The full attack as it would be, or what is left of the running one. */
+  fullAttack: { problem: string | null; slots: AttackSlot[]; targets: string[]; running: boolean }
+  styles: { id: string; name: string }[]
+  charge: TargetOption[]
+  trip: TargetOption[]
+  disarm: TargetOption[]
+  actions: AimedOption[]
+  spells: SpellOption[]
+  potions: { item: string; name: string; action: string; problem: string | null }[]
+  standUp: string | null
+  totalDefense: string | null
+}
+
+export function optionsFor(w: World, actor: string): Options {
+  const encounter = combat.fight(w)
+  const turn = encounter.turns[actor]!
+  const others = w.present().filter((id) => id !== actor && !w.creature(id).dead && combat.sees(w, actor, id))
+  const enemies = others.filter((id) => !w.isAlly(actor, id))
+  const attackProblem = w.rule(actor, 'can-attack') ? costProblem(w, actor, 'standard') : 'cannot attack now'
+
+  const chanceOf = (target: string, slot: AttackSlot, thrown = false): number => combat.hitChance(w, combat.previewAttack(w, { attacker: actor, target, slot, thrown }), actor)
+  const attacks = combat.weaponsOf(w, actor).flatMap((weapon): AttackOption[] => {
+    const plain = combat.profile(w, actor, weapon)
+    const throwable = plain.weapon?.melee && plain.weapon.range !== undefined
+    return (throwable ? [false, true] : [false]).map((thrown) => ({
+      weapon, name: plain.name, ranged: plain.ranged || thrown, thrown, problem: attackProblem,
+      targets: enemies.map((target) => {
+        const problem = combat.canReach(w, actor, target, weapon, thrown)
+        return { target, problem, chance: problem ? null : chanceOf(target, { weapon, label: 'attack', penalty: 0, offHand: false }, thrown) }
+      }),
+    }))
+  })
+
+  const running = turn.attacks.length > 0
+  const slots = running ? turn.attacks : combat.fullAttack(w, actor)
+  const fullProblem = !w.rule(actor, 'can-attack')
+    ? 'cannot attack now'
+    : running ? (turn.move >= 1 || turn.move === -1 ? null : 'has moved since the first attack') : (costProblem(w, actor, 'full-round') ?? (turn.moved ? 'has already moved' : null))
+
+  const simple = (type: 'charge' | 'trip' | 'disarm'): TargetOption[] => enemies.map((target) => {
+    const problem = type === 'trip' ? (attackProblem ?? tripProblem(w, actor, target)) : COMMANDS[type].problem(w, { type, actor, target } as never)
+    return { target, problem, chance: null }
+  })
+
+  const aimed = (id: string, casterLevel: number): AimedOption => {
+    const action = w.content.action(id)
+    const p = { actor, action, casterLevel }
+    const { kind } = action.target
+    const cost = costOf(w, actor, action)
+    const uses = action.uses ? w.usesLeft(actor, action.uses) : null
+    const choosing = kind === 'creature' || kind === 'creatures' || action.shots !== undefined
+    return {
+      id, name: action.name, text: action.text ?? '', cost, uses, count: maxTargets(w, p), range: rangeOf(w, p),
+      problem: costProblem(w, actor, cost) ?? (uses !== null && uses < 1 ? 'no uses left' : null),
+      kind: choosing ? 'creatures' : kind === 'self' || (kind === 'burst' && action.target.range === 0) ? 'self' : 'place',
+      targets: choosing ? [actor, ...others].map((target) => ({ target, problem: targetProblem(w, p, target), chance: null })) : [],
+      toggled: action.toggle ? w.has(actor, action.toggle) : null,
+    }
+  }
+  const books = new Map(spellbooks(w, actor).map((book) => [book.id, book]))
+  const spells = castable(w, actor).map((option): SpellOption => {
+    const base = aimed(option.spell, option.casterLevel)
+    return {
+      ...base, ...option, failure: spellFailure(w, actor, books.get(option.book)!, w.content.action(option.spell)),
+      problem: w.rule(actor, 'can-cast') ? (option.left < 1 ? 'no such spell left today' : base.problem) : 'cannot cast now',
+    }
+  })
+
+  return {
+    actor, turn, attacks, styles: combat.attackStyles(w, actor),
+    fullAttack: { problem: fullProblem, slots, running, targets: enemies.filter((target) => slots.some((slot) => combat.canReach(w, actor, target, slot.weapon) === null)) },
+    ...movement(w, actor, turn),
+    charge: simple('charge'), trip: simple('trip'), disarm: simple('disarm'),
+    actions: actionsOf(w, actor).map((id) => aimed(id, w.stat(actor, 'level').total)),
+    spells,
+    potions: Object.values(w.state.items).filter((item) => item.where.at !== 'ground' && item.where.creature === actor).flatMap((item) => {
+      const definition = w.content.item(item.base)
+      return definition.use ? [{ item: item.id, name: item.name ?? definition.name, action: definition.use, problem: costProblem(w, actor, 'standard') }] : []
+    }),
+    standUp: w.has(actor, 'feature.prone') ? costProblem(w, actor, 'move') : 'is not on the ground',
+    totalDefense: costProblem(w, actor, 'standard'),
+  }
+}
+function movement(w: World, actor: string, turn: Turn): Pick<Options, 'moves' | 'steps'> {
+  if (!w.rule(actor, 'can-move')) return { moves: [], steps: [] }
+  const speed = moveSpeed(w, actor)
+  const actions = turn.stepped ? 0 : Math.max(0, turn.move) + Math.max(0, turn.standard)
+  const threatened = combat.threatenedSquares(w, actor)
+  const start = combat.fight(w).positions[actor]!
+  const moves = speed <= 0 || actions === 0 ? [] : [...space.reachable(w, actor, speed * actions, w.rule(actor, 'provokes-by-moving') ? threatened : new Set()).values()]
+    .filter((r) => r.canStop && r.cost > 0)
+    .map((r) => ({ at: r.at, path: r.path, cost: r.cost, actions: Math.ceil(r.cost / speed), provokes: r.threats > 0 }))
+  const steps = turn.stepped || turn.moved
+    ? []
+    : space.NEIGHBOURS.map(([dx, dy]) => ({ x: start.x + dx, y: start.y + dy, elevation: start.elevation })).filter((to) => COMMANDS.step.problem(w, { type: 'step', actor, to }) === null)
+  return { moves, steps }
+}
+/** The squares an area would cover, for the preview under the pointer. */
+export function areaPreview(w: World, actor: string, actionId: string, casterLevel: number, at: Point): Point[] {
+  return areaOf(w, { actor, action: w.content.action(actionId), casterLevel }, at)
+}

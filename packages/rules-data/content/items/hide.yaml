@@ -1,0 +1,5 @@
+id: item.hide
+name: Hide Armor
+slot: armor
+armor: { kind: medium, bonus: 4, maxDex: 4, checkPenalty: -3, spellFailure: 20, slows: true }
+price: 15

@@ -1,0 +1,606 @@
+// Everything a creature can be told to do in a fight. Each command first says whether it is possible.
+import { z } from 'zod'
+import { actionsOf, aimProblem, cast, castable, costOf, perform, type Aim } from './actions.ts'
+import { equip, inSlot, rest, slotsFor, unequip } from './build.ts'
+import { stack, type Part } from './bonus.ts'
+import * as combat from './combat.ts'
+import type { Content } from './content.ts'
+import type { GameEvent } from './events.ts'
+import { SLOTS, type Cost, type Json } from './schema.ts'
+import * as space from './space.ts'
+import { BattleMapSchema, PointSchema, type Command, type GameState, type Turn } from './state.ts'
+import { QuestionSignal, RuleError, World, type Question } from './world.ts'
+
+export type Result =
+  | { status: 'done'; state: GameState; events: GameEvent[] }
+  /** `state` holds the open command; `preview` shows how things stand at the moment of the question. */
+  | { status: 'question'; state: GameState; question: Question; preview: GameState; events: GameEvent[] }
+  | { status: 'rejected'; reason: string }
+
+interface CommandType<S extends z.ZodType> {
+  doc: string
+  schema: S
+  /** Does it need to be the actor's turn? */
+  turn: boolean
+  problem(w: World, command: z.output<S>): string | null
+  run(w: World, command: z.output<S>): void
+}
+const command = <S extends z.ZodType>(definition: CommandType<S>): CommandType<S> => definition
+
+const actor = z.string()
+const AimShape = { targets: z.array(z.string()).optional(), at: PointSchema.optional() }
+
+const turnOf = (w: World, id: string): Turn => {
+  const turn = combat.fight(w).turns[id]
+  if (!turn) throw new RuleError(`${w.name(id)} has no turn yet`)
+  return turn
+}
+/** Why the cost can't be paid, or null. A standard action can be used as a move action. */
+export function costProblem(w: World, id: string, cost: Cost): string | null {
+  const turn = turnOf(w, id)
+  if (turn.attacks.length > 0 && turn.standard < 1 && cost === 'standard') return 'the standard action is used'
+  switch (cost) {
+    case 'free': return null
+    case 'swift':
+    case 'immediate': return turn.swift >= 1 ? null : 'the swift action is used'
+    case 'move': return turn.move >= 1 || turn.standard >= 1 ? null : 'no move action left'
+    case 'standard': return turn.standard >= 1 ? null : 'the standard action is used'
+    case 'full-round': return turn.standard >= 1 && turn.move >= 1 ? null : 'needs a whole turn'
+  }
+}
+export function pay(w: World, id: string, cost: Cost): void {
+  const turn = turnOf(w, id)
+  if (cost === 'swift' || cost === 'immediate') turn.swift--
+  if (cost === 'move') turn.move >= 1 ? turn.move-- : turn.standard--
+  if (cost === 'standard' || cost === 'full-round') turn.standard--
+  if (cost === 'full-round') turn.move--
+  if (cost !== 'free' && cost !== 'swift' && cost !== 'immediate') {
+    combat.finishAttacks(w, id)
+    turn.attacks = []
+  }
+  // Exertion at 0 hit points hurts.
+  if ((cost === 'standard' || cost === 'full-round') && w.has(id, 'feature.disabled')) {
+    w.creature(id).damage++
+    w.checkDown(id, id, null)
+  }
+}
+const free = (w: World, id: string, rule: 'can-attack' | 'can-cast' | 'can-move'): string | null =>
+  w.rule(id, rule) ? null : { 'can-attack': 'cannot attack now', 'can-cast': 'cannot cast now', 'can-move': 'cannot move now' }[rule]
+const firstProblem = (...problems: (string | null | (() => string | null))[]): string | null => {
+  for (const problem of problems) {
+    const result = typeof problem === 'function' ? problem() : problem
+    if (result) return result
+  }
+  return null
+}
+const owns = (w: World, id: string, item: string): string | null => {
+  const where = w.state.items[item]?.where
+  return where && where.at !== 'ground' && where.creature === id ? null : 'does not have this item'
+}
+const attackShape = { target: z.string(), weapon: z.string().optional(), thrown: z.boolean().default(false) }
+
+function strike(w: World, id: string, target: string, slot: combat.AttackOptions['slot'], options: { thrown?: boolean; tags?: string[] } = {}): void {
+  combat.triggerReady(w, 'enemy-attacks', id)
+  if (!w.isUp(id) || !w.rule(id, 'can-act')) return
+  const p = combat.profile(w, id, slot.weapon, { thrown: options.thrown ?? false })
+  if (p.ranged && w.rule(id, 'provokes-by-shooting', { tags: p.tags })) combat.provoke(w, id, 'shooting')
+  if (slot.weapon === 'unarmed' && !w.rule(id, 'unarmed-threatens')) combat.provoke(w, id, 'maneuver', { only: target })
+  if (!w.isUp(id)) return
+  combat.resolveAttack(w, { attacker: id, target, slot, ...options })
+  if (options.thrown && w.state.items[slot.weapon]) {
+    const at = combat.fight(w).positions[target]
+    w.itemState(slot.weapon).where = { at: 'ground', point: at ? { ...at } : null }
+    w.touch()
+    w.log({ type: 'item', item: slot.weapon, creature: id, change: 'dropped' })
+  }
+  // Loaded weapons take their time.
+  const load = p.weapon?.load
+  if (load && load !== 'none' && !w.rule(id, 'loads-freely')) {
+    const turn = turnOf(w, id)
+    turn.attacks = []
+    turn.move = Math.max(0, turn.move - 1)
+  }
+}
+
+export function maneuver(w: World, id: string, target: string, kind: string, options: { provokes?: boolean; bonus?: number; tags?: string[] } = {}): { success: boolean; margin: number } {
+  if (options.provokes !== false && w.rule(id, 'provokes-by-maneuver', { tags: [kind] })) {
+    combat.provoke(w, id, 'maneuver', { only: target })
+    if (!w.isUp(id)) return { success: false, margin: -99 }
+  }
+  const tags = [kind, 'maneuver', ...(options.tags ?? [])]
+  const cmb = w.stat(id, 'cmb', { tags, target })
+  const cmd = w.stat(target, 'cmd', { tags: [...tags, ...(combat.losesDex(w, target, id) ? ['flat-footed'] : [])], target: id })
+  const before = w.emit('maneuver.before', { actor: id, target, maneuver: kind, bonus: options.bonus ?? 0 })
+  const roll = w.d20(id, kind, tags)
+  const total = roll.natural + cmb.total + before.bonus + roll.bonus
+  const success = roll.natural === 20 || (roll.natural !== 1 && total >= cmd.total)
+  const after = w.emit('maneuver.after', { actor: id, target, maneuver: kind, success, margin: total - cmd.total })
+  const situation: Part[] = before.bonus ? [{ value: before.bonus, type: 'untyped', label: 'situation', source: 'situation' }] : []
+  w.log({ type: 'check', actor: id, target, check: kind, natural: roll.natural, bonus: cmb.total + before.bonus + roll.bonus, total, dc: cmd.total, success: after.success, parts: stack([...cmb.parts, ...situation]).parts })
+  return { success: after.success, margin: after.margin }
+}
+export function knockProne(w: World, target: string, source: string): boolean {
+  return w.applyFeature(target, 'feature.prone', { source }) !== null
+}
+export function tripProblem(w: World, id: string, target: string): string | null {
+  if (w.isAlly(id, target)) return 'only against enemies'
+  if (w.rule(target, 'prone')) return 'already on the ground'
+  if (w.rule(target, 'immune.trip')) return 'cannot be tripped'
+  if (space.sideOf(w, target) > space.sideOf(w, id) + 1) return 'too big'
+  return combat.canReach(w, id, target, combat.mainWeapon(w, id))
+}
+
+export const COMMANDS = {
+  move: command({
+    doc: 'Walk along a path of neighbouring squares. Uses one or two move actions.',
+    schema: z.strictObject({ type: z.literal('move'), actor, path: z.array(PointSchema).min(1) }),
+    turn: true,
+    problem(w, c) {
+      const turn = turnOf(w, c.actor)
+      const cost = space.pathCost(w, c.actor, c.path)
+      const speed = moveSpeed(w, c.actor)
+      return firstProblem(
+        free(w, c.actor, 'can-move'),
+        turn.stepped ? 'has already taken a 5-foot step' : null,
+        cost === null ? 'the path is blocked' : null,
+        speed <= 0 ? 'cannot move' : null,
+        () => (Math.ceil(cost! / speed) > turn.move + turn.standard ? 'too far' : null),
+        () => (space.fits(w, c.actor, c.path.at(-1)!) ? null : 'the square is taken'),
+      )
+    },
+    run(w, c) {
+      const speed = moveSpeed(w, c.actor)
+      const actions = Math.ceil(space.pathCost(w, c.actor, c.path)! / speed)
+      for (let i = 0; i < actions; i++) pay(w, c.actor, 'move')
+      turnOf(w, c.actor).moved = true
+      if (!combat.walk(w, c.actor, c.path, 'move')) settle(w, c.actor)
+    },
+  }),
+  step: command({
+    doc: 'A 5-foot step: one square without provoking, if nothing else moves you this turn.',
+    schema: z.strictObject({ type: z.literal('step'), actor, to: PointSchema }),
+    turn: true,
+    problem(w, c) {
+      const turn = turnOf(w, c.actor)
+      return firstProblem(
+        free(w, c.actor, 'can-move'),
+        turn.stepped ? 'has already taken a 5-foot step' : turn.moved ? 'has already moved' : null,
+        w.rule(c.actor, 'prone') ? 'is lying on the ground' : null,
+        w.stat(c.actor, 'speed').total < 10 ? 'is too slow for a step' : null,
+        space.pathCost(w, c.actor, [c.to]) === null ? 'the square is blocked' : null,
+        () => (space.pathCost(w, c.actor, [c.to])! > 5 ? 'difficult terrain' : null),
+        () => (space.fits(w, c.actor, c.to) ? null : 'the square is taken'),
+      )
+    },
+    run(w, c) {
+      turnOf(w, c.actor).stepped = true
+      combat.walk(w, c.actor, [c.to], 'step')
+    },
+  }),
+  'stand-up': command({
+    doc: 'Get up from the ground. A move action that provokes.',
+    schema: z.strictObject({ type: z.literal('stand-up'), actor }),
+    turn: true,
+    problem: (w, c) => firstProblem(w.has(c.actor, 'feature.prone') ? null : 'is not on the ground', () => costProblem(w, c.actor, 'move')),
+    run(w, c) {
+      pay(w, c.actor, 'move')
+      combat.provoke(w, c.actor, 'standing-up')
+      if (w.isUp(c.actor)) w.removeFeature(c.actor, 'feature.prone', 'stood up')
+    },
+  }),
+  attack: command({
+    doc: 'One attack as a standard action.',
+    schema: z.strictObject({ type: z.literal('attack'), actor, ...attackShape }),
+    turn: true,
+    problem(w, c) {
+      const weapon = c.weapon ?? combat.mainWeapon(w, c.actor)
+      return firstProblem(
+        free(w, c.actor, 'can-attack'), costProblem(w, c.actor, 'standard'),
+        w.state.creatures[c.target] ? null : 'no such target', c.target === c.actor ? 'not against oneself' : null,
+        () => (combat.weaponsOf(w, c.actor).includes(weapon) || weapon === 'unarmed' ? null : 'does not hold this weapon'),
+        () => combat.canReach(w, c.actor, c.target, weapon, c.thrown),
+      )
+    },
+    run(w, c) {
+      const weapon = c.weapon ?? combat.mainWeapon(w, c.actor)
+      pay(w, c.actor, 'standard')
+      strike(w, c.actor, c.target, { weapon, label: 'attack', penalty: 0, offHand: false }, { thrown: c.thrown })
+      turnOf(w, c.actor).hits = []
+    },
+  }),
+  'full-attack': command({
+    doc: 'The next attack of a full attack. The first one uses the standard action; from the second on the move action is gone too, so you can still change your mind after the first.',
+    schema: z.strictObject({ type: z.literal('full-attack'), actor, target: z.string(), style: z.array(z.string()).default([]), index: z.number().int().min(0).default(0) }),
+    turn: true,
+    problem(w, c) {
+      const turn = turnOf(w, c.actor)
+      const running = turn.attacks.length > 0
+      const attacks = running ? turn.attacks : combat.fullAttack(w, c.actor, c.style)
+      const slot = attacks[c.index]
+      return firstProblem(
+        free(w, c.actor, 'can-attack'),
+        running ? (turn.move >= 1 || turn.move === -1 ? null : 'has moved since the first attack') : costProblem(w, c.actor, 'full-round'),
+        !running && turn.moved ? 'has already moved' : null,
+        w.state.creatures[c.target] ? null : 'no such target', c.target === c.actor ? 'not against oneself' : null,
+        slot ? null : 'no such attack left',
+        () => combat.canReach(w, c.actor, c.target, slot!.weapon),
+      )
+    },
+    run(w, c) {
+      const turn = turnOf(w, c.actor)
+      if (turn.attacks.length === 0) {
+        const attacks = combat.fullAttack(w, c.actor, c.style)
+        pay(w, c.actor, 'standard')
+        turn.attacks = attacks
+        turn.hits = []
+      } else if (turn.move >= 1) turn.move = -1
+      const [slot] = turn.attacks.splice(c.index, 1)
+      strike(w, c.actor, c.target, slot!, { tags: ['full-attack'] })
+      if (turn.attacks.length === 0) combat.finishAttacks(w, c.actor)
+    },
+  }),
+  charge: command({
+    doc: 'Run at least 10 feet in a straight line and attack with +2, at -2 to AC.',
+    schema: z.strictObject({ type: z.literal('charge'), actor, target: z.string() }),
+    turn: true,
+    problem(w, c) {
+      return firstProblem(
+        free(w, c.actor, 'can-move'), free(w, c.actor, 'can-attack'), costProblem(w, c.actor, 'full-round'), turnOf(w, c.actor).stepped ? 'has already taken a 5-foot step' : null,
+        w.rule(c.actor, 'prone') ? 'is lying on the ground' : null,
+        w.state.creatures[c.target] && !w.isAlly(c.actor, c.target) && !w.creature(c.target).dead ? null : 'no such enemy',
+        () => (combat.sees(w, c.actor, c.target) ? null : 'cannot be seen'),
+        () => (combat.profile(w, c.actor, combat.mainWeapon(w, c.actor)).ranged ? 'needs a melee weapon' : null),
+        () => { const path = combat.chargePath(w, c.actor, c.target); return typeof path === 'string' ? path : null },
+      )
+    },
+    run(w, c) {
+      const path = combat.chargePath(w, c.actor, c.target)
+      if (typeof path === 'string') return
+      pay(w, c.actor, 'full-round')
+      turnOf(w, c.actor).moved = true
+      w.applyFeature(c.actor, 'feature.charging', { source: c.actor, duration: { rounds: 1 } })
+      if (!combat.walk(w, c.actor, path, 'charge')) return settle(w, c.actor)
+      const weapon = combat.mainWeapon(w, c.actor)
+      if (combat.canReach(w, c.actor, c.target, weapon) === null) strike(w, c.actor, c.target, { weapon, label: 'charge', penalty: 0, offHand: false }, { tags: ['charge'] })
+      turnOf(w, c.actor).hits = []
+    },
+  }),
+  withdraw: command({
+    doc: 'Leave a fight: up to twice the speed, and leaving the first square does not provoke.',
+    schema: z.strictObject({ type: z.literal('withdraw'), actor, path: z.array(PointSchema).min(1) }),
+    turn: true,
+    problem(w, c) {
+      const cost = space.pathCost(w, c.actor, c.path)
+      return firstProblem(
+        free(w, c.actor, 'can-move'), costProblem(w, c.actor, 'full-round'), turnOf(w, c.actor).stepped || turnOf(w, c.actor).moved ? 'has already moved' : null,
+        w.rule(c.actor, 'prone') ? 'is lying on the ground' : null,
+        cost === null ? 'the path is blocked' : cost > 2 * w.stat(c.actor, 'speed').total ? 'too far' : null,
+        () => (space.fits(w, c.actor, c.path.at(-1)!) ? null : 'the square is taken'),
+      )
+    },
+    run(w, c) {
+      pay(w, c.actor, 'full-round')
+      turnOf(w, c.actor).moved = true
+      if (!combat.walk(w, c.actor, c.path, 'withdraw')) settle(w, c.actor)
+    },
+  }),
+  'total-defense': command({
+    doc: 'Only defend: +4 dodge bonus to AC until the next turn, no attacks of opportunity.',
+    schema: z.strictObject({ type: z.literal('total-defense'), actor }),
+    turn: true,
+    problem: (w, c) => costProblem(w, c.actor, 'standard'),
+    run(w, c) {
+      pay(w, c.actor, 'standard')
+      w.applyFeature(c.actor, 'feature.total-defense', { source: c.actor, duration: { rounds: 1 } })
+    },
+  }),
+  trip: command({
+    doc: 'Bring an enemy to the ground, instead of an attack.',
+    schema: z.strictObject({ type: z.literal('trip'), actor, target: z.string() }),
+    turn: true,
+    problem: (w, c) => firstProblem(free(w, c.actor, 'can-attack'), costProblem(w, c.actor, 'standard'), w.state.creatures[c.target] ? null : 'no such target', () => tripProblem(w, c.actor, c.target)),
+    run(w, c) {
+      pay(w, c.actor, 'standard')
+      const { success, margin } = maneuver(w, c.actor, c.target, 'trip')
+      if (success) knockProne(w, c.target, c.actor)
+      else if (margin <= -10 && margin > -99) knockProne(w, c.actor, c.target)
+    },
+  }),
+  disarm: command({
+    doc: 'Strike the weapon from an enemy\'s hand, instead of an attack.',
+    schema: z.strictObject({ type: z.literal('disarm'), actor, target: z.string() }),
+    turn: true,
+    problem: (w, c) => firstProblem(
+      free(w, c.actor, 'can-attack'), costProblem(w, c.actor, 'standard'), w.state.creatures[c.target] && !w.isAlly(c.actor, c.target) ? null : 'no such enemy',
+      () => (inSlot(w, c.target, 'main-hand') ? null : 'holds nothing'), () => combat.canReach(w, c.actor, c.target, combat.mainWeapon(w, c.actor)),
+    ),
+    run(w, c) {
+      pay(w, c.actor, 'standard')
+      const weapon = combat.mainWeapon(w, c.actor)
+      const bare = weapon === 'unarmed' || weapon.startsWith('natural')
+      const { success, margin } = maneuver(w, c.actor, c.target, 'disarm', { bonus: bare ? -4 : 0 })
+      const loser = success ? c.target : margin <= -10 && margin > -99 ? c.actor : null
+      const item = loser ? inSlot(w, loser, 'main-hand') : undefined
+      if (item && loser) dropItem(w, item.id, loser)
+    },
+  }),
+  cast: command({
+    doc: 'Cast a spell from a spellbook. Casting defensively avoids attacks of opportunity but needs a concentration check.',
+    schema: z.strictObject({ type: z.literal('cast'), actor, book: z.string(), spell: z.string(), level: z.number().int().min(0), defensive: z.boolean().default(false), ...AimShape }),
+    turn: true,
+    problem(w, c) {
+      const option = castable(w, c.actor).find((o) => o.book === c.book && o.spell === c.spell && o.level === c.level)
+      if (!option) return 'does not have this spell ready'
+      if (option.left < 1) return 'no such spell left today'
+      const action = w.content.action(c.spell)
+      return firstProblem(free(w, c.actor, 'can-cast'), costProblem(w, c.actor, costOf(w, c.actor, action)), aimProblem(w, { actor: c.actor, action, casterLevel: option.casterLevel }, c as Aim))
+    },
+    run(w, c) {
+      pay(w, c.actor, costOf(w, c.actor, w.content.action(c.spell)))
+      cast(w, c)
+    },
+  }),
+  use: command({
+    doc: 'Use a special action that comes from a feature.',
+    schema: z.strictObject({ type: z.literal('use'), actor, action: z.string(), ...AimShape }),
+    turn: true,
+    problem(w, c) {
+      if (!actionsOf(w, c.actor).includes(c.action)) return 'does not have this ability'
+      const action = w.content.action(c.action)
+      return firstProblem(
+        costProblem(w, c.actor, costOf(w, c.actor, action)),
+        action.uses && w.usesLeft(c.actor, action.uses) < 1 ? 'no uses left' : null,
+        aimProblem(w, { actor: c.actor, action, casterLevel: w.stat(c.actor, 'level').total }, c as Aim),
+      )
+    },
+    run(w, c) {
+      const action = w.content.action(c.action)
+      pay(w, c.actor, costOf(w, c.actor, action))
+      if (action.uses && !w.spend(c.actor, action.uses)) return
+      if (action.provokes) combat.provoke(w, c.actor, 'casting')
+      if (!w.isUp(c.actor)) return
+      const casterLevel = w.stat(c.actor, 'level').total
+      const dc = action.save?.dc === undefined ? 10 : w.value(action.save.dc, undefined, { casterLevel }, c.actor)
+      perform(w, { actor: c.actor, action, aim: c, casterLevel, dc, tags: [], level: 0 })
+    },
+  }),
+  'use-item': command({
+    doc: 'Drink a potion or activate an item. A standard action that provokes; the item is used up.',
+    schema: z.strictObject({ type: z.literal('use-item'), actor, item: z.string(), ...AimShape }),
+    turn: true,
+    problem(w, c) {
+      const use = w.state.items[c.item] ? w.content.item(w.itemState(c.item).base).use : undefined
+      if (!use) return 'cannot be used like that'
+      const definition = w.content.item(w.itemState(c.item).base)
+      return firstProblem(owns(w, c.actor, c.item), costProblem(w, c.actor, 'standard'), aimProblem(w, { actor: c.actor, action: w.content.action(use), casterLevel: definition.useLevel ?? 1 }, { targets: [c.actor], ...c } as Aim))
+    },
+    run(w, c) {
+      const definition = w.content.item(w.itemState(c.item).base)
+      const action = w.content.action(definition.use!)
+      pay(w, c.actor, 'standard')
+      combat.provoke(w, c.actor, 'item')
+      if (!w.isUp(c.actor)) return
+      w.log({ type: 'item', item: c.item, creature: c.actor, change: 'used-up' })
+      delete w.state.items[c.item]
+      w.touch()
+      const casterLevel = definition.useLevel ?? 1
+      const lists = Object.values(action.spell?.lists ?? {})
+      const level = lists.length > 0 ? Math.min(...lists) : 1
+      perform(w, { actor: c.actor, action, aim: { targets: c.targets ?? [c.actor], at: c.at }, casterLevel, dc: 10 + level + Math.floor(level / 2), tags: ['item'], level })
+    },
+  }),
+  equip: command({
+    doc: 'Take something from the backpack into its slot. Weapons and shields take a move action, everything else is not possible in a fight.',
+    schema: z.strictObject({ type: z.literal('equip'), actor, item: z.string(), slot: z.enum(SLOTS) }),
+    turn: true,
+    problem: (w, c) => firstProblem(
+      owns(w, c.actor, c.item), () => (slotsFor(w, c.item).includes(c.slot) ? null : 'does not go there'),
+      c.slot === 'main-hand' || c.slot === 'off-hand' ? null : 'takes too long in a fight', costProblem(w, c.actor, w.rule(c.actor, 'draws-freely') ? 'free' : 'move'),
+    ),
+    run(w, c) {
+      pay(w, c.actor, w.rule(c.actor, 'draws-freely') ? 'free' : 'move')
+      equip(w, c.actor, c.item, c.slot)
+    },
+  }),
+  'pick-up': command({
+    doc: 'Pick up an item from the own or a neighbouring square. A move action that provokes.',
+    schema: z.strictObject({ type: z.literal('pick-up'), actor, item: z.string() }),
+    turn: true,
+    problem(w, c) {
+      const where = w.state.items[c.item]?.where
+      if (where?.at !== 'ground' || !where.point) return 'is not on the ground'
+      return firstProblem(space.isAdjacent(space.squaresOf(w, c.actor), [where.point]) ? null : 'too far away', costProblem(w, c.actor, 'move'))
+    },
+    run(w, c) {
+      pay(w, c.actor, 'move')
+      combat.provoke(w, c.actor, 'item')
+      if (!w.isUp(c.actor)) return
+      w.itemState(c.item).where = { at: 'carried', creature: c.actor }
+      w.touch()
+      w.log({ type: 'item', item: c.item, creature: c.actor, change: 'picked-up' })
+    },
+  }),
+  ready: command({
+    doc: 'Wait with an attack until an enemy comes close, casts or attacks.',
+    schema: z.strictObject({ type: z.literal('ready'), actor, trigger: z.enum(combat.TRIGGERS) }),
+    turn: true,
+    problem: (w, c) => firstProblem(free(w, c.actor, 'can-attack'), costProblem(w, c.actor, 'standard')),
+    run(w, c) {
+      pay(w, c.actor, 'standard')
+      combat.fight(w).ready[c.actor] = { trigger: c.trigger, command: { type: 'attack' } }
+      combat.endTurn(w)
+    },
+  }),
+  delay: command({
+    doc: 'Act later: directly after the named creature, from now on.',
+    schema: z.strictObject({ type: z.literal('delay'), actor, after: z.string() }),
+    turn: true,
+    problem(w, c) {
+      const { order, current } = combat.fight(w)
+      const turn = turnOf(w, c.actor)
+      return firstProblem(
+        order.findIndex((e) => e.creature === c.after) > current ? null : 'only after someone who acts later this round',
+        turn.moved || turn.stepped || turn.standard < 1 ? 'has already acted' : null,
+      )
+    },
+    run(w, c) {
+      const encounter = combat.fight(w)
+      const [entry] = encounter.order.splice(encounter.current, 1)
+      const index = encounter.order.findIndex((e) => e.creature === c.after)
+      entry!.initiative = encounter.order[index]!.initiative
+      encounter.order.splice(index + 1, 0, entry!)
+      encounter.current--
+      combat.endTurn(w)
+    },
+  }),
+  'end-turn': command({
+    doc: 'Finish the turn.',
+    schema: z.strictObject({ type: z.literal('end-turn'), actor }),
+    turn: true,
+    problem: () => null,
+    run: (w) => combat.endTurn(w),
+  }),
+  'start-combat': command({
+    doc: 'Begin a fight: everyone goes to the nearest free square, initiative is rolled. The unaware miss the surprise round.',
+    schema: z.strictObject({ type: z.literal('start-combat'), map: BattleMapSchema, positions: z.record(z.string(), PointSchema), unaware: z.array(z.string()).default([]) }),
+    turn: false,
+    problem: (w, c) => firstProblem(
+      w.state.encounter && w.state.encounter.winner === null ? 'a fight is already going on' : null,
+      Object.keys(c.positions).every((id) => w.state.creatures[id]) ? null : 'someone in the list does not exist',
+      () => (new Set(Object.keys(c.positions).filter((id) => w.isUp(id)).map((id) => w.creature(id).side)).size < 2 ? 'a fight needs two sides' : null),
+    ),
+    run: (w, c) => combat.startCombat(w, c.positions, c.map, c.unaware),
+  }),
+  'leave-combat': command({
+    doc: 'Close a finished fight.',
+    schema: z.strictObject({ type: z.literal('leave-combat') }),
+    turn: false,
+    problem: (w) => (w.state.encounter?.winner ? null : 'the fight is not over'),
+    run(w) {
+      w.state.encounter = null
+      w.touch()
+    },
+  }),
+  rest: command({
+    doc: 'Sleep for eight hours.',
+    schema: z.strictObject({ type: z.literal('rest'), creatures: z.array(z.string()).min(1) }),
+    turn: false,
+    problem: (w, c) => firstProblem(w.state.encounter ? 'not during a fight' : null, c.creatures.every((id) => w.state.creatures[id]) ? null : 'someone in the list does not exist'),
+    run: (w, c) => rest(w, c.creatures),
+  }),
+} as const satisfies Record<string, CommandType<any>>
+
+export type CommandName = keyof typeof COMMANDS
+export type CommandOf<N extends CommandName> = z.input<(typeof COMMANDS)[N]['schema']>
+export type AnyCommand = { [N in CommandName]: CommandOf<N> }[CommandName]
+
+/** Lying creatures crawl. */
+export const moveSpeed = (w: World, id: string): number => (w.rule(id, 'prone') ? 5 : w.stat(id, 'speed').total)
+
+export function dropItem(w: World, item: string, from: string): void {
+  unequip(w, item)
+  const at = w.state.encounter?.positions[from]
+  w.itemState(item).where = { at: 'ground', point: at ? { ...at } : null }
+  w.touch()
+  w.log({ type: 'item', item, creature: from, change: 'dropped' })
+}
+/** Whoever is stopped inside someone else's square is pushed to the nearest free one. */
+function settle(w: World, id: string): void {
+  const at = combat.fight(w).positions[id]
+  if (!at || w.creature(id).dead || space.fits(w, id, at)) return
+  const place = space.nearestFree(w, id, at)
+  if (!place) return
+  w.log({ type: 'moved', who: id, from: { ...at }, to: { ...place }, kind: 'pushed' })
+  combat.fight(w).positions[id] = place
+  w.touch()
+}
+
+function problemWith(w: World, name: CommandName, parsed: { actor?: string }): string | null {
+  const type = COMMANDS[name] as CommandType<any>
+  if (type.turn) {
+    const { encounter } = w.state
+    if (!encounter) return 'there is no fight going on'
+    if (encounter.winner !== null) return 'the fight is over'
+    if (combat.currentActor(encounter) !== parsed.actor) return `it is ${w.name(combat.currentActor(encounter) ?? '')}'s turn`
+  }
+  return type.problem(w, parsed)
+}
+function parse(raw: Command | AnyCommand): { name: CommandName; command: any } | string {
+  if (!Object.hasOwn(COMMANDS, raw.type)) return `there is no command "${raw.type}"`
+  const name = raw.type as CommandName
+  const result = (COMMANDS[name] as CommandType<any>).schema.safeParse(raw)
+  if (!result.success) return result.error.issues.map((issue: z.core.$ZodIssue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')
+  return { name, command: result.data }
+}
+/** Why a command is not possible right now, or null if it is. Never changes anything. */
+export function whyNot(state: GameState, raw: Command | AnyCommand, content: Content): string | null {
+  const parsed = parse(raw)
+  if (typeof parsed === 'string') return parsed
+  try {
+    return problemWith(new World(state, content, { readOnly: true }), parsed.name, parsed.command)
+  } catch (error) {
+    if (error instanceof RuleError) return error.message
+    throw error
+  }
+}
+
+/** Executes a command. The given state stays as it is; the result holds a new one. */
+export function execute(state: GameState, raw: Command | AnyCommand, content: Content): Result {
+  if (state.pending) return { status: 'rejected', reason: 'a question is waiting for its answer' }
+  return runCommand(state, raw as Command, [], content)
+}
+/** Answers the open question and continues the command it belongs to. */
+export function answer(state: GameState, choice: string, content: Content): Result {
+  if (!state.pending) return { status: 'rejected', reason: 'there is no open question' }
+  const { command: raw, answers } = state.pending
+  const before = { ...state, pending: null }
+  const open = runCommand(before, raw as Command, answers, content)
+  if (open.status !== 'question') return { status: 'rejected', reason: 'the question no longer comes up' }
+  if (!open.question.options.some((o) => o.id === choice)) return { status: 'rejected', reason: `"${choice}" is not one of the options` }
+  return runCommand(before, raw as Command, [...answers, { question: open.question.id, choice }], content)
+}
+/** The open question of a state, for example after loading a game. */
+export function openQuestion(state: GameState, content: Content): Extract<Result, { status: 'question' }> | null {
+  if (!state.pending) return null
+  const result = runCommand({ ...state, pending: null }, state.pending.command as Command, state.pending.answers, content)
+  return result.status === 'question' ? result : null
+}
+
+function runCommand(state: GameState, raw: Command, answers: { question: string; choice: string }[], content: Content): Result {
+  const parsed = parse(raw)
+  if (typeof parsed === 'string') return { status: 'rejected', reason: parsed }
+  const reason = whyNot(state, raw, content)
+  if (reason) return { status: 'rejected', reason }
+  const w = new World(structuredClone(state), content, { answers })
+  try {
+    ;(COMMANDS[parsed.name] as CommandType<any>).run(w, parsed.command)
+    if (w.run.question) throw new QuestionSignal(w.run.question)
+    if (w.state.encounter && w.state.encounter.winner === null) afterwards(w)
+  } catch (error) {
+    // Even if a handler has swallowed the signal, the open question counts.
+    if (!w.run.question) throw error
+    return {
+      status: 'question', question: w.run.question, preview: w.state, events: w.run.events,
+      state: { ...state, pending: { command: raw as Record<string, Json>, answers } },
+    }
+  }
+  return { status: 'done', state: w.state, events: w.run.events }
+}
+/** After each command: is the fight decided, and can the one whose turn it is still act? */
+function afterwards(w: World): void {
+  if (combat.checkVictory(w)) return
+  const actor = combat.currentActor(combat.fight(w))
+  if (actor && (!w.isUp(actor) || !w.rule(actor, 'can-act'))) combat.endTurn(w)
+}
+
+/** Changes the game outside of the rules, as an editor or a story does: add creatures, hand out items. */
+export function change<T>(state: GameState, content: Content, edit: (w: World) => T): { state: GameState; events: GameEvent[]; result: T } {
+  const w = new World(structuredClone(state), content)
+  w.state.contentFingerprint = content.fingerprint
+  const result = edit(w)
+  return { state: w.state, events: w.run.events, result }
+}
+/** Looks something up without being able to change it. */
+export function look<T>(state: GameState, content: Content, read: (w: World) => T): T {
+  return read(new World(state, content, { readOnly: true }))
+}

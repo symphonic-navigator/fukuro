@@ -1,0 +1,7 @@
+id: item.longspear
+name: Longspear
+slot: weapon
+tags: [spears]
+weapon:
+  { training: simple, hands: two, reach: true, damage: 1d8, types: [piercing], crit: [20, 3] }
+price: 5

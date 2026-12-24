@@ -1,0 +1,18 @@
+id: creature.skeleton
+name: Skeleton
+text: Old bones, old hatred. Blades slide off between the ribs.
+cr: 0.33
+type: undead
+alignment: NE
+size: medium
+speed: 30
+scores: { str: 15, dex: 14, con: null, int: null, wis: 10, cha: 10 }
+hitDice: 1
+hitDie: 8
+bab: 0
+saves: { fort: 0, ref: 0, will: 2 }
+naturalArmor: 2
+attacks:
+  - { name: Claw, damage: 1d4, types: [slashing], count: 2 }
+features: [feature.natural-weapons, feature.undead-traits, feature.reduction-5-bludgeoning, feature.immune-to-cold, feature.improved-initiative]
+equipment: [{ item: item.old-scimitar }, { item: item.old-chain-shirt }]

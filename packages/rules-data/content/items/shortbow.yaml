@@ -1,0 +1,7 @@
+id: item.shortbow
+name: Shortbow
+slot: weapon
+tags: [bows]
+weapon:
+  { training: martial, hands: two, melee: false, range: 60, damage: 1d6, types: [piercing], crit: [20, 3] }
+price: 30

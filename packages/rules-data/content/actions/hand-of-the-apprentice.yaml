@@ -1,0 +1,6 @@
+id: action.hand-of-the-apprentice
+name: Hand of the Apprentice
+text: The melee weapon in hand flies up to 30 feet, strikes with Intelligence instead of Dexterity, and returns.
+target: { kind: creature, who: enemies, range: 30 }
+uses: hand-of-the-apprentice
+handler: fly-weapon

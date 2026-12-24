@@ -1,0 +1,5 @@
+id: item.chain-shirt
+name: Chain Shirt
+slot: armor
+armor: { kind: light, bonus: 4, maxDex: 4, checkPenalty: -2, spellFailure: 20 }
+price: 100

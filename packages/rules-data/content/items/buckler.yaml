@@ -1,0 +1,5 @@
+id: item.buckler
+name: Buckler
+slot: shield
+armor: { kind: shield, bonus: 1, checkPenalty: -1, spellFailure: 5 }
+price: 5

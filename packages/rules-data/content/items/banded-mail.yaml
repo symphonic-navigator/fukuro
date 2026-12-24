@@ -1,0 +1,5 @@
+id: item.banded-mail
+name: Banded Mail
+slot: armor
+armor: { kind: heavy, bonus: 7, maxDex: 1, checkPenalty: -6, spellFailure: 35, slows: true }
+price: 250

@@ -1,0 +1,6 @@
+id: feature.tower-shields
+name: Tower Shields
+text: Trained with tower shields.
+kind: class-feature
+rules:
+  - { rule: proficient, set: true, when: { tag: item.tower-shield } }

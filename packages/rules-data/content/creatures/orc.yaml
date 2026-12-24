@@ -1,0 +1,16 @@
+id: creature.orc
+name: Orc
+text: Knows two solutions to every problem, and both are a falchion.
+cr: 0.33
+type: humanoid
+subtypes: [orc]
+alignment: CE
+size: medium
+speed: 30
+scores: { str: 17, dex: 11, con: 12, int: 7, wis: 8, cha: 6 }
+hitDice: 1
+hitDie: 10
+bab: 1
+saves: { fort: 2, ref: 0, will: 0 }
+features: [feature.natural-weapons, feature.ferocity, "feature.weapon-focus:item.falchion"]
+equipment: [{ item: item.falchion }, { item: item.studded-leather }, { item: item.javelin }]

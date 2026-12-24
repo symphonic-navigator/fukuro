@@ -1,0 +1,6 @@
+id: feature.bravery
+name: Bravery
+text: +1 on Will saves against fear, and another +1 every four levels.
+kind: class-feature
+modifiers:
+  - { stat: save.will, value: "floor((class.fighter + 2) / 4)", when: { tag: fear } }

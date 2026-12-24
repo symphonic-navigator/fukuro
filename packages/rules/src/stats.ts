@@ -1,0 +1,200 @@
+// The starting point of every number, before features add their modifiers.
+import type { Part, BonusType } from './bonus.ts'
+import { SIZES, type Ability, type Size } from './schema.ts'
+import type { CreatureState } from './state.ts'
+import type { Query, World } from './world.ts'
+
+const SIZE_MODIFIER: Record<Size, number> = { fine: 8, diminutive: 4, tiny: 2, small: 1, medium: 0, large: -1, huge: -2, gargantuan: -4, colossal: -8 }
+export const sizeModifier = (size: Size): number => SIZE_MODIFIER[size]
+export const maneuverSizeModifier = (size: Size): number => -SIZE_MODIFIER[size]
+/** Squares along one side. */
+export const SPACE: Record<Size, number> = { fine: 1, diminutive: 1, tiny: 1, small: 1, medium: 1, large: 2, huge: 3, gargantuan: 4, colossal: 6 }
+const REACH: Record<Size, number> = { fine: 0, diminutive: 0, tiny: 0, small: 5, medium: 5, large: 10, huge: 15, gargantuan: 20, colossal: 30 }
+
+/** The size that counts now: effects such as enlarge change it through the stat "size-steps". */
+export function sizeOf(w: World, id: string): Size {
+  const steps = w.modifiers(id, 'size-steps').reduce((sum, part) => sum + part.value, 0)
+  const index = SIZES.indexOf(w.creature(id).size) + steps
+  return SIZES[Math.max(0, Math.min(SIZES.length - 1, index))]!
+}
+
+const DAMAGE_STEPS = ['1', '1d2', '1d3', '1d4', '1d6', '1d8', '1d10', '2d6', '2d8', '3d6', '3d8', '4d6', '4d8', '6d6', '6d8', '8d6']
+const LARGER: Record<string, string> = { '1d8': '2d6', '1d10': '2d8', '1d12': '3d6', '2d4': '2d6', '2d6': '3d6', '2d8': '3d8', '2d10': '4d8' }
+const SMALLER: Record<string, string> = { '1d12': '1d10', '2d4': '1d6', '2d6': '1d10', '2d8': '2d6', '2d10': '2d8', '3d6': '2d6', '3d8': '2d8' }
+export function resizeDamage(dice: string, steps: number): string {
+  let current = dice
+  for (; steps > 0; steps--) current = LARGER[current] ?? DAMAGE_STEPS[Math.min(DAMAGE_STEPS.length - 1, DAMAGE_STEPS.indexOf(current) + 1)] ?? current
+  for (; steps < 0; steps++) current = SMALLER[current] ?? DAMAGE_STEPS[Math.max(0, DAMAGE_STEPS.indexOf(current) - 1)] ?? current
+  return current
+}
+
+const BAB = { full: 1, 'three-quarters': 0.75, half: 0.5, none: 0 }
+
+export function saveBase(w: World, creature: CreatureState, type: 'fort' | 'ref' | 'will'): number {
+  const block = creature.definition ? w.content.creature(creature.definition).saves[type] : 0
+  return creature.progressions.reduce((sum, { id, level }) => {
+    const progression = w.content.progression(id)
+    if (!id.startsWith('class.')) return sum
+    return sum + (progression.goodSaves.includes(type) ? 2 + Math.floor(level / 2) : Math.floor(level / 3))
+  }, block)
+}
+
+/** The undead have no constitution; charisma stands in for it. */
+const vigor = (creature: CreatureState): Ability => (creature.scores.con === null && creature.type === 'undead' ? 'cha' : 'con')
+
+function maxHp(w: World, creature: CreatureState): Part[] {
+  const con = w.mod(creature.id, vigor(creature))
+  let dice = 0
+  let count = 0
+  let first = true
+  if (creature.definition) {
+    const { hitDice, hitDie } = w.content.creature(creature.definition)
+    dice += Math.floor(hitDice * (hitDie + 1) / 2)
+    count += hitDice
+    first = false
+  }
+  let extra = 0
+  for (const { id, level } of creature.progressions) {
+    const { hitDie, hitPoints } = w.content.progression(id)
+    extra += hitPoints * level
+    if (hitDie === 0) continue
+    // Maximum at the very first level, then the average rounded up.
+    dice += first ? hitDie + (level - 1) * (hitDie / 2 + 1) : level * (hitDie / 2 + 1)
+    first = false
+    count += level
+  }
+  const parts = [part(dice, 'hit dice'), part(con * count, ABILITY_NAMES[vigor(creature)], 'con'), part(extra, 'mythic')]
+  const sum = dice + con * count
+  if (sum < count) parts.push(part(count - sum, 'at least 1 per level', 'minimum'))
+  parts.push(part(-5 * creature.negativeLevels, 'negative levels', 'negative'))
+  return parts
+}
+
+const part = (value: number, label: string, key = label, type: BonusType = 'untyped'): Part => ({ value, type, label, source: `base/${key}` })
+const ABILITY_NAMES: Record<Ability, string> = { str: 'strength', dex: 'dexterity', con: 'constitution', int: 'intelligence', wis: 'wisdom', cha: 'charisma' }
+const SAVE_ABILITY = { fort: 'con', ref: 'dex', will: 'wis' } as const
+export const SKILL_ABILITY: Record<string, Ability> = {
+  acrobatics: 'dex', bluff: 'cha', climb: 'str', diplomacy: 'cha', 'escape-artist': 'dex', heal: 'wis', intimidate: 'cha',
+  perception: 'wis', 'sense-motive': 'wis', spellcraft: 'int', stealth: 'dex', survival: 'wis', swim: 'str', 'use-magic-device': 'cha',
+}
+const ARMOR_CHECK = new Set(['acrobatics', 'climb', 'escape-artist', 'stealth', 'swim'])
+
+export function armorCheckPenalty(w: World, id: string): number {
+  const eased = w.stat(id, 'armor-check').total
+  return w.worn(id).reduce((sum, item) => {
+    const armor = w.content.item(item.base).armor
+    return sum + (armor ? Math.min(0, armor.checkPenalty + (item.masterwork || item.enhancement > 0 ? 1 : 0) + (armor.kind === 'shield' ? 0 : eased)) : 0)
+  }, 0)
+}
+
+/** Speed before armor and effects. */
+export const baseSpeed = (w: World, creature: CreatureState): number =>
+  creature.definition ? w.content.creature(creature.definition).speed : creature.ancestry ? w.content.ancestry(creature.ancestry).speed : 30
+
+export function baseParts(w: World, creature: CreatureState, name: string, query: Query): Part[] {
+  const { id } = creature
+  const negative = part(-creature.negativeLevels, 'negative levels', 'negative')
+  const ability = (key: Ability, factor = 1): Part => {
+    const mod = w.mod(id, key)
+    return part(mod > 0 ? Math.floor(mod * factor) : mod, ABILITY_NAMES[key], key)
+  }
+  const [family, ...rest] = name.split('.')
+  const key = rest.join('.')
+  switch (family) {
+    case 'score':
+      return [part(creature.scores[key as Ability] ?? 0, 'base'), part(-(creature.abilityDamage[key as Ability] ?? 0), 'ability damage')]
+    case 'ability-check':
+      return [ability(key as Ability), negative]
+    case 'save': {
+      if (key === 'all') return []
+      const type = key as keyof typeof SAVE_ABILITY
+      return [part(saveBase(w, creature, type), 'base save'), ability(type === 'fort' ? vigor(creature) : SAVE_ABILITY[type]), negative]
+    }
+    case 'skill': {
+      if (key === 'all') return []
+      const ranks = creature.skills[key] ?? 0
+      const trained = ranks > 0 && creature.progressions.some((p) => w.content.progression(p.id).skills.includes(key))
+      return [
+        part(ranks, 'ranks'), ability(SKILL_ABILITY[key] ?? 'int'), part(trained ? 3 : 0, 'class skill'),
+        part(ARMOR_CHECK.has(key) ? armorCheckPenalty(w, id) : 0, 'armor'), negative,
+      ]
+    }
+    case 'resource': {
+      return w.actives(id).flatMap((active) => {
+        const resource = active.feature.resources[key]
+        return resource ? [{ value: Math.max(0, w.value(resource.max, active, query)), type: 'untyped' as const, label: active.feature.name, source: active.feature.id }] : []
+      })
+    }
+  }
+  switch (name) {
+    case 'level': {
+      const dice = creature.definition ? w.content.creature(creature.definition).hitDice : 0
+      return [part(dice + creature.progressions.filter((p) => p.id.startsWith('class.')).reduce((sum, p) => sum + p.level, 0), 'levels'), negative]
+    }
+    case 'mythic.tier':
+      return [part(creature.progressions.filter((p) => p.id.startsWith('path.')).reduce((sum, p) => sum + p.level, 0), 'tiers')]
+    case 'bab':
+      return [
+        ...(creature.definition ? [part(w.content.creature(creature.definition).bab, 'hit dice')] : []),
+        ...creature.progressions.map((p) => part(Math.floor(BAB[w.content.progression(p.id).bab] * p.level), w.content.progression(p.id).name)),
+      ]
+    case 'attack': {
+      const item = query.weapon ? w.state.items[query.weapon] : undefined
+      return [
+        part(w.stat(id, 'bab').total, 'base attack'), ability(query.ability ?? 'str'), part(sizeModifier(sizeOf(w, id)), 'size'), negative,
+        part(item ? Math.max(item.enhancement, item.masterwork ? 1 : 0) : 0, item?.enhancement ? 'enhancement' : 'masterwork', 'enhancement', 'enhancement'),
+      ]
+    }
+    case 'damage.weapon': {
+      const item = query.weapon ? w.state.items[query.weapon] : undefined
+      return [...(query.strength ? [ability('str', query.strength)] : []), part(item?.enhancement ?? 0, 'enhancement', 'enhancement', 'enhancement')]
+    }
+    case 'ac': {
+      const parts = [part(10, 'base')]
+      let maxDex = Infinity
+      for (const item of w.worn(id)) {
+        const { armor, name: itemName } = w.content.item(item.base)
+        if (!armor) continue
+        const type = armor.kind === 'shield' ? 'shield' : 'armor'
+        parts.push(part(armor.bonus + item.enhancement, item.name ?? itemName, `worn/${item.id}`, type))
+        if (armor.maxDex !== undefined) maxDex = Math.min(maxDex, armor.maxDex + w.stat(id, 'armor-max-dex').total)
+      }
+      const helpless = w.rule(id, 'helpless')
+      parts.push(part(helpless ? -5 : Math.min(w.mod(id, 'dex'), maxDex), helpless ? 'helpless' : ABILITY_NAMES.dex, 'dex'))
+      parts.push(part(sizeModifier(sizeOf(w, id)), 'size'))
+      if (creature.definition) parts.push(part(w.content.creature(creature.definition).naturalArmor, 'natural armor', 'natural', 'natural-armor'))
+      return parts
+    }
+    case 'hp': return maxHp(w, creature)
+    case 'initiative': return [ability('dex')]
+    case 'speed': {
+      const base = baseSpeed(w, creature)
+      const slowed = w.worn(id).some((item) => {
+        const { armor } = w.content.item(item.base)
+        return armor?.slows && w.rule(id, 'armor-slows', { tags: [armor.kind] })
+      })
+      return [part(base, 'base'), part(slowed ? -(Math.floor(base / 15) * 5) : 0, 'armor')]
+    }
+    case 'reach': {
+      const own = creature.definition ? w.content.creature(creature.definition).reach : undefined
+      return [part(own ?? REACH[sizeOf(w, id)], 'base')]
+    }
+    case 'cmb': {
+      const small = SIZES.indexOf(sizeOf(w, id)) <= SIZES.indexOf('tiny')
+      return [part(w.stat(id, 'bab').total, 'base attack'), ability(small ? 'dex' : (query.ability ?? 'str')), part(maneuverSizeModifier(sizeOf(w, id)), 'size'), negative]
+    }
+    case 'cmd': {
+      const flatFooted = query.tags?.includes('flat-footed')
+      const carried = w.modifiers(id, 'ac', query).filter((p) => ['circumstance', 'deflection', 'dodge', 'insight', 'luck', 'morale', 'profane', 'sacred'].includes(p.type) || p.value < 0)
+      const dex = w.rule(id, 'helpless') ? -5 : w.mod(id, 'dex')
+      return [
+        part(10, 'base'), part(w.stat(id, 'bab').total, 'base attack'), ability('str'), part(flatFooted ? Math.min(0, dex) : dex, ABILITY_NAMES.dex, 'dex'),
+        part(maneuverSizeModifier(sizeOf(w, id)), 'size'), negative, ...carried.filter((p) => !(flatFooted && p.type === 'dodge')),
+      ]
+    }
+    case 'caster-level': return [part(query.casterLevel ?? 0, 'class level')]
+    case 'concentration': return [part(query.casterLevel ?? 0, 'caster level'), ability(query.ability ?? 'int')]
+    case 'spell-penetration': return [part(query.casterLevel ?? 0, 'caster level')]
+    default: return []
+  }
+}

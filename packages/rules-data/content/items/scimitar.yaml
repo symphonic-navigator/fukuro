@@ -1,0 +1,7 @@
+id: item.scimitar
+name: Scimitar
+slot: weapon
+tags: [heavy-blades]
+weapon:
+  { training: martial, hands: one, damage: 1d6, types: [slashing], crit: [18, 2] }
+price: 15
