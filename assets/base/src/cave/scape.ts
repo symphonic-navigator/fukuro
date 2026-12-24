@@ -1,28 +1,30 @@
 // The cave with a lake, after a study by Chris: fungi light the rock, and the water shows the ceiling nobody else sees.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, Material, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, Sprite, SpriteNodeMaterial, Vector3 } from 'three/webgpu'
-import { cameraPosition, float, instancedBufferAttribute, instanceIndex, length, positionWorld, select, sin, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, Material, Mesh, MeshBasicNodeMaterial, Sprite, SpriteNodeMaterial, Vector3 } from 'three/webgpu'
+import { cameraPosition, float, instancedBufferAttribute, instanceIndex, length, positionWorld, select, sin, smoothstep, texture, time, uv, vec2, vec3 } from 'three/tsl'
 import type { LandAsset, LandScape, Quality } from '@fukuro/render'
-import { bakeGlow, ceilingGeometry, fungi, lightAt, onSquares, rockGeometry, shellGeometry, skirtGeometry, type Glow } from './geometry.ts'
+import { bakeGlow, ceilingGeometry, fungi, lightAt, onSquares, partsOf, rockGeometry, shellGeometry, skirtGeometry, type Glow, type Part } from './geometry.ts'
 import { AROUND, blocks, ceiling, caveShell, ground, height, inCave, METERS, random, rim, rough, SIZE, toMeters, toSquares } from './shape.ts'
-import { FIRES, glowMaterial, rockMaterial, waterMaterial, woodMaterial } from './surfaces.ts'
+import { glowMaterial, rockMaterial, waterMaterial, woodMaterial } from './surfaces.ts'
 import { caveTextures, sharpen } from './textures.ts'
 import { boatGeometry, jettyGeometry } from './wood.ts'
 
-/** What each level spends: size and smoothness of the reflection, the second layer of relief, sharpness at flat angles, sheets of mist, floating lights. */
-const SPEND: Record<Quality, { mirror: number; samples: number; fine: boolean; sharp: number; mist: number; spores: number }> = {
-  low: { mirror: 0.4, samples: 0, fine: false, sharp: 1, mist: 1, spores: 120 },
-  medium: { mirror: 0.6, samples: 0, fine: true, sharp: 2, mist: 3, spores: 260 },
-  high: { mirror: 1, samples: 4, fine: true, sharp: 4, mist: 5, spores: 420 },
+/** What each level spends: size and smoothness of the reflection, the second layer of relief, sharpness at flat angles,
+ *  corners (every how manyeth of the shell, and what share on round things), sheets of mist, floating lights.
+ *  `every` is how many pictures one reflection serves, while the camera moves and while it rests. */
+const SPEND: Record<Quality, { mirror: number; samples: number; fine: boolean; sharp: number; step: number; detail: number; lean: boolean; every: [moving: number, still: number]; mist: number; spores: number }> = {
+  low: { mirror: 0.35, samples: 0, fine: false, sharp: 1, step: 2, detail: 0.6, lean: true, every: [2, 4], mist: 1, spores: 120 },
+  medium: { mirror: 0.6, samples: 0, fine: true, sharp: 2, step: 1, detail: 1, lean: false, every: [1, 2], mist: 3, spores: 260 },
+  high: { mirror: 1, samples: 4, fine: true, sharp: 4, step: 1, detail: 1, lean: false, every: [1, 1], mist: 5, spores: 420 },
 }
 let grown: ReturnType<typeof fungi> | null = null
 const glows = (): Glow[] => (grown ??= fungi()).glows
 
 /** The surface of the lake: a disc whose edge follows the shore. */
-function lakeGeometry(): BufferGeometry {
+function lakeGeometry(beyond = 0.12): BufferGeometry {
   const { shore } = caveShell()
   const [rings, p, index] = [12, [] as number[], [] as number[]]
   for (let j = 0; j <= rings; j++) for (let i = 0; i < AROUND; i++) {
-    const [a, r] = [(i / AROUND) * Math.PI * 2, ((shore[i]! + 0.12) * j) / rings]
+    const [a, r] = [(i / AROUND) * Math.PI * 2, ((shore[i]! + beyond) * j) / rings]
     p.push(Math.cos(a) * r, 0, Math.sin(a) * r)
     if (j === rings) continue
     const [k, l] = [j * AROUND + i, j * AROUND + ((i + 1) % AROUND)]
@@ -53,7 +55,7 @@ function lightsAt(places: { at: [number, number, number]; color: Color }[], size
   sprite.frustumCulled = false
   return sprite
 }
-/** Thin sheets of mist over the water. */
+/** Thin sheets of mist over the water, no wider than it is. */
 function mist(sheets: number): Mesh[] {
   const map = caveTextures().water
   return [0.42, 0.18, 0.7, 1.05, 1.45].slice(0, sheets).map((y) => {
@@ -63,7 +65,7 @@ function mist(sheets: number): Mesh[] {
     const b = texture(map, p.mul(0.055).add(vec2(time.mul(-0.005), time.mul(0.0037))).add(y * 0.7)).b
     const thick = smoothstep(0.42, 1.05, a.mul(0.75).add(b.mul(0.45))).mul(float(1).sub(smoothstep(7, 15, length(p.add(vec2(6, 4)).mul(vec2(0.8, 1))))))
     material.colorNode = vec3(0.035, 0.055, 0.085).mul(thick).mul(select(cameraPosition.y.lessThan(0), float(0), float([0, 1.6, 1.2, 1, 0.8, 0.7][sheets]!)))
-    const mesh = new Mesh(new PlaneGeometry(52, 42).rotateX(-Math.PI / 2).translate(0, y, 0), material)
+    const mesh = new Mesh(lakeGeometry(1.5).translate(0, y, 0), material)
     onSquares(mesh.geometry)
     return mesh
   })
@@ -73,23 +75,28 @@ function build(quality: Quality): LandScape {
   const spend = SPEND[quality]
   sharpen(spend.sharp)
   const object = new Group()
-  const { geometry: glowing } = (grown ??= fungi())
-  const rock = (geometry: BufferGeometry, hollow: boolean) => new Mesh(onSquares(bakeGlow(geometry, glows())), rockMaterial({ fine: spend.fine, hollow }))
-
-  const shell = rock(shellGeometry(), true)
-  const stones = rock(rockGeometry(), false)
-  const above = rock(ceilingGeometry(), false)
+  const { detail, lean, fine } = spend
+  const lit = (geometry: BufferGeometry) => onSquares(bakeGlow(geometry, glows()))
+  const bare = bakeGlow(shellGeometry(spend.step), glows())
+  // Sorted in meters, then moved onto the squares all together, because they share their corners.
+  const parts = partsOf(bare)
+  onSquares(bare)
+  const shell = (Object.keys(parts) as Part[]).map((part) => new Mesh(parts[part], rockMaterial({ fine, lean, part, hollow: true })))
+  const stones = new Mesh(lit(rockGeometry(detail)), rockMaterial({ fine, lean, hollow: false }))
+  const above = new Mesh(lit(ceilingGeometry(detail)), rockMaterial({ fine: false, lean, hollow: false }))
   // Hanging stones exist only in the reflection.
   above.material.maskNode = cameraPosition.y.lessThan(0)
   const skirt = new Mesh(onSquares(skirtGeometry()), new MeshBasicNodeMaterial({ color: 0, side: 2 }))
-  const wood = woodMaterial()
+  const wood = woodMaterial(lean)
   const jetty = new Mesh(onSquares(bakeGlow(jettyGeometry(), glows())), wood)
   const boat = new Mesh(bakeGlow(boatGeometry(), [{ at: new Vector3(4, 3, -3), color: new Color('#6a8cff'), power: 9 }]).scale(1 / METERS, 1 / METERS, 1 / METERS), wood)
   const [bx, by] = [18.6, 18.75]
-  const fungus = new Mesh(onSquares(glowing.clone()), glowMaterial())
+  const fungus = new Mesh(onSquares(fungi(detail).geometry), glowMaterial())
   const water = waterMaterial(glows(), spend)
   const lake = new Mesh(onSquares(lakeGeometry()), water.material)
-  shell.receiveShadow = stones.receiveShadow = jetty.receiveShadow = boat.receiveShadow = true
+  // The floor comes last: figures and stones already hide a part of it.
+  for (const part of shell) Object.assign(part, { receiveShadow: true, renderOrder: 1 })
+  stones.receiveShadow = jetty.receiveShadow = boat.receiveShadow = true
   stones.castShadow = jetty.castShadow = boat.castShadow = true
 
   const next = random(99)
@@ -107,7 +114,7 @@ function build(quality: Quality): LandScape {
     const [x, z] = [Math.cos(a) * r * rim(a), Math.sin(a) * r * rim(a)]
     return { at: [x, ceiling(x, z) - 0.7 - next() * 1.9, z] as [number, number, number], color: color(0.48 + next() * 0.1, 0.62, 2 + next() * 4) }
   })
-  object.add(shell, stones, above, skirt, jetty, boat, fungus, lake, water.mirror,
+  object.add(...shell, stones, above, skirt, jetty, boat, fungus, lake, water.mirror,
     lightsAt(glows().map((g) => ({ at: g.at.toArray(), color: g.color.clone().multiplyScalar(g.power * 0.006) })), 4.4),
     lightsAt(spores, 0.05, { drift: true }), lightsAt(worms, 0.09, { mirrored: true }), ...mist(spend.mist))
   for (const child of object.children) child.frustumCulled = false
@@ -115,6 +122,8 @@ function build(quality: Quality): LandScape {
 
   const waiting = water.drips.map((_, i) => 1 + i * 0.9)
   let last = 0
+  const eye = { seen: new Array<number>(20).fill(0), age: 99, due: true }
+  water.setMirror(() => eye.due)
   return {
     object,
     update(now, camera, lamps) {
@@ -122,9 +131,13 @@ function build(quality: Quality): LandScape {
       last = now
       boat.position.set(bx, 0.03 + 0.012 * Math.sin(now * 1.1), by)
       boat.rotation.set(0.025 * Math.sin(now * 0.9), 0.12 + 0.02 * Math.sin(now * 0.31), 0.014 * Math.sin(now * 1.3 + 1))
-      water.aside.value = camera.view ? (-2 * camera.view.offsetX) / camera.view.fullWidth : 0
+      const view = [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements.slice(0, 10)]
+      const moving = view.some((value, i) => Math.abs(value - (eye.seen[i] ?? 0)) > 2e-4)
+      eye.seen = view
+      eye.due = ++eye.age >= spend.every[moving ? 0 : 1]
+      if (eye.due) eye.age = 0
       // The nearest lamps would be better than the first ones, but nobody puts more than three beside a lake.
-      for (let i = 0; i < FIRES; i++) {
+      for (let i = 0; i < water.fires.length; i++) {
         const [fire, lamp] = [water.fires[i]!, lamps[i]]
         if (lamp) {
           const [x, z] = toMeters(lamp.position.x, lamp.position.z)

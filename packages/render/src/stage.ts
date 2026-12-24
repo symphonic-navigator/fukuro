@@ -1,9 +1,9 @@
 // The stage: everything you see, and a way to ask what is under the pointer.
 import {
   ACESFilmicToneMapping, Box3, Timer, Color, DirectionalLight, Fog, Group, HemisphereLight, MathUtils, Mesh, MeshBasicNodeMaterial, BoxGeometry, PCFShadowMap, Plane,
-  PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Vector2, Vector3, WebGPURenderer, type Material, type Object3D, type Texture,
+  PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Vector2, Vector3, WebGPURenderer, type Material, type Node, type Object3D, type Texture,
 } from 'three/webgpu'
-import { builtinAOContext, float, mrt, normalView, pass, renderOutput, rtt, screenUV, vec3, vec4 } from 'three/tsl'
+import { float, max, mix, pass, renderOutput, rtt, screenUV, smoothstep, vec3, vec4 } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
@@ -27,14 +27,13 @@ const MOODS: Record<Mood, { sky: string; ground: string; ambient: number; sun: s
   cave: { sky: '#6f86c4', ground: '#2a3448', ambient: 0.75, sun: '#8fa8e8', sunLevel: 0.35, sunFrom: [-4, 16, 5], fog: '#000000', lamps: 1, exposure: 1.5 },
   day: { sky: '#bcd6ff', ground: '#6b5f45', ambient: 1.3, sun: '#ffe9c4', sunLevel: 3.6, sunFrom: [9, 15, 6], fog: '#a9bfd8', lamps: 0.25, exposure: 0.85 },
 }
-/** What each level spends. `scale` is pixels drawn per pixel shown, at most what the screen has. */
-const LEVELS: Record<Quality, { scale: number; lamps: number; lampShadows: number; sunShadow: number; post: boolean; bloom: boolean }> = {
-  low: { scale: 0.7, lamps: 5, lampShadows: 0, sunShadow: 1024, post: false, bloom: false },
-  medium: { scale: 1, lamps: 8, lampShadows: 0, sunShadow: 2048, post: true, bloom: false },
-  high: { scale: 1.5, lamps: 14, lampShadows: 2, sunShadow: 2048, post: true, bloom: true },
+/** What each level spends. `scale` is pixels drawn per pixel shown, at most what the screen has. With FSR 1 the canvas gets at least one
+ *  pixel per pixel, and the scene is drawn at the share `upscale` of it on each side. `corners` is the same for soft corners. */
+const LEVELS: Record<Quality, { scale: number; lamps: number; lampShadows: number; sunShadow: number; corners: number; cornerSamples: number; bloom: boolean; upscale: number }> = {
+  low: { scale: 0.7, lamps: 5, lampShadows: 0, sunShadow: 1024, corners: 0.5, cornerSamples: 8, bloom: false, upscale: 0.59 },
+  medium: { scale: 1, lamps: 8, lampShadows: 0, sunShadow: 2048, corners: 0.5, cornerSamples: 16, bloom: false, upscale: 0.67 },
+  high: { scale: 1.5, lamps: 14, lampShadows: 2, sunShadow: 2048, corners: 0.5, cornerSamples: 16, bloom: true, upscale: 0.77 },
 }
-/** With FSR 1 the scene is drawn at this share of the full size on each side, and then enlarged with sharp edges. */
-const UPSCALE = 0.5
 const SLOW = 1 / 38
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 
@@ -75,6 +74,7 @@ export class Stage {
   #observer: ResizeObserver
   #environment: Texture | null = null
   #frames = 0
+  #effort = 0
   #upscale = false
   /** The small picture that FSR enlarges, while there is one. */
   #small: { setSize(width: number, height: number): void } | null = null
@@ -82,7 +82,7 @@ export class Stage {
 
   /** Builds the renderer; WebGPU if there is any, otherwise WebGL 2. */
   static async create(element: HTMLElement, catalog: Catalog, options: StageOptions = {}): Promise<Stage> {
-    const renderer = new WebGPURenderer({ antialias: true, forceWebGL: options.forceWebGL ?? false, powerPreference: 'high-performance' })
+    const renderer = new WebGPURenderer({ antialias: false, forceWebGL: options.forceWebGL ?? false, powerPreference: 'high-performance' })
     await renderer.init()
     return new Stage(element, catalog, renderer, options)
   }
@@ -111,6 +111,14 @@ export class Stage {
   get canvas(): HTMLCanvasElement { return this.#renderer.domElement }
   get frames(): number { return this.#frames }
   get quality(): Quality { return this.#quality }
+  /** How many pixels the scene is drawn with, before it is enlarged to the window. */
+  get drawn(): { width: number; height: number } {
+    const share = this.#small ? LEVELS[this.#quality].upscale : 1
+    const { width, height } = this.canvas
+    return { width: Math.round(width * share), height: Math.round(height * share) }
+  }
+  /** Milliseconds the program itself needs per picture, without the work of the graphics chip. */
+  get effort(): number { return this.#effort }
   /** Panels over the picture: the camera centers on what is left free. */
   setCover(cover: Cover): void {
     this.#cover = cover
@@ -121,11 +129,10 @@ export class Stage {
     this.#pace = { time: 0, frames: 0, slow: 0, gaps: 0 }
     this.#useQuality(choice === 'auto' ? 'high' : choice)
   }
-  /** FSR 1 at low quality: sharper edges from fewer pixels. Whether it is faster depends on the graphics chip. */
+  /** FSR 1: the scene is drawn with fewer pixels and enlarged with sharp edges. */
   setUpscale(on: boolean): void {
     if (on === this.#upscale) return
     this.#upscale = on
-    if (this.#quality !== 'low') return
     this.#buildPipeline()
     this.#resize()
   }
@@ -198,6 +205,7 @@ export class Stage {
       if (i < LEVELS[this.#quality].lampShadows) {
         light.castShadow = true
         light.shadow.mapSize.set(512, 512)
+        light.shadow.autoUpdate = false
         light.shadow.camera.near = 0.25
         light.shadow.bias = -0.004
         light.shadow.normalBias = 0.03
@@ -513,7 +521,9 @@ export class Stage {
     this.#sun.intensity = mood.sunLevel
     this.#sun.target.position.set(width / 2, 0, height / 2)
     this.#sun.position.set(...mood.sunFrom).normalize().multiplyScalar(reach + 25).add(this.#sun.target.position)
-    this.#sun.castShadow = true
+    // In the dim light of a cave the sun hardly throws a shadow, but it costs as much as in bright day.
+    this.#sun.castShadow = this.#quality !== 'low' || mood.sunLevel > 0.5
+    this.#sun.shadow.autoUpdate = false
     this.#sun.shadow.mapSize.setScalar(LEVELS[this.#quality].sunShadow)
     this.#sun.shadow.map?.dispose()
     this.#sun.shadow.map = null
@@ -563,46 +573,46 @@ export class Stage {
     }
     return group
   }
+  /** One pass for the scene; everything else works on the finished picture. A second pass for the corners would make three.js
+   *  build the shadows anew twice per picture, because the two would draw them in different contexts. */
   #buildPipeline(): void {
     this.#pipeline?.dispose()
-    this.#pipeline = null
     this.#small = null
     const { camera } = this.camera
-    if (this.#quality === 'low' && this.#upscale) {
-      const picture = pass(this.#scene, camera, { samples: 4 } as never)
-      picture.setResolutionScale(UPSCALE)
-      // FSR wants the finished colors, as the screen shows them.
-      const small = rtt(renderOutput(picture as never) as never, 1, 1)
-      const pipeline = new RenderPipeline(this.#renderer)
-      pipeline.outputColorTransform = false
-      pipeline.outputNode = fsr1(small as never) as never
-      this.#small = small as unknown as { setSize(width: number, height: number): void }
-      this.#pipeline = pipeline
-      return
-    }
-    if (!LEVELS[this.#quality].post) return
-    const before = pass(this.#scene, camera)
-    before.transparent = false
-    before.setMRT(mrt({ output: normalView }))
-    const occlusion = ao(before.getTextureNode('depth') as never, before.getTextureNode() as never, camera)
-    occlusion.resolutionScale = 0.5
+    const level = LEVELS[this.#quality]
+    const share = this.#upscale ? level.upscale : 1
+    const picture = pass(this.#scene, camera, { samples: 4 })
+    picture.setResolutionScale(share)
+    const drawn = picture.getTextureNode() as unknown as Node<'vec4'>
+    const occlusion = ao(picture.getTextureNode('depth') as never, null as never, camera)
+    occlusion.resolutionScale = level.corners * share
     occlusion.radius.value = 0.6
-    const picture = pass(this.#scene, camera)
-    ;(picture as unknown as { contextNode: unknown }).contextNode = builtinAOContext((occlusion.getTextureNode() as unknown as { sample(uv: unknown): { r: unknown } }).sample(screenUV).r as never)
+    occlusion.samples.value = level.cornerSamples
+    const open = (occlusion.getTextureNode() as unknown as { sample(uv: unknown): { r: Node<'float'> } }).sample(screenUV).r
+    // What shines does not get darker in a corner.
+    const shine = smoothstep(0.25, 0.9, max(drawn.r, max(drawn.g, drawn.b)))
+    let color = drawn.rgb.mul(mix(open, float(1), shine)) as Node<'vec3'>
+    if (level.bloom) color = color.add((bloom(drawn as never, 0.35, 0.5, 1.1) as unknown as Node<'vec4'>).rgb) as Node<'vec3'>
+    // Darker corners of the picture pull the eye to the table.
+    const finished = vec4(color.mul(float(1).sub(screenUV.sub(0.5).length().mul(1.15).pow(3).mul(0.55))), 1)
     const pipeline = new RenderPipeline(this.#renderer)
-    const glow = LEVELS[this.#quality].bloom ? bloom(picture as never, 0.35, 0.5, 1.1) : null
-    // Darker corners pull the eye to the table.
-    const corner = float(1).sub(screenUV.sub(0.5).length().mul(1.15).pow(3).mul(0.55))
-    pipeline.outputNode = vec4((glow ? picture.add(glow as never) : picture).rgb.mul(corner), 1)
+    if (this.#upscale && share < 1) {
+      // FSR wants the finished colors, as the screen shows them.
+      const small = rtt(renderOutput(finished as never) as never, 1, 1)
+      pipeline.outputColorTransform = false
+      pipeline.outputNode = fsr1(small as never, 0.6 as never) as never
+      this.#small = small as unknown as { setSize(width: number, height: number): void }
+    } else pipeline.outputNode = finished
     this.#pipeline = pipeline
   }
   #resize(): void {
     const width = Math.max(1, this.element.clientWidth)
     const height = Math.max(1, this.element.clientHeight)
     this.#size.set(width, height)
-    const scale = Math.min(globalThis.devicePixelRatio || 1, this.#small ? 1 : LEVELS[this.#quality].scale)
+    const level = LEVELS[this.#quality]
+    const scale = Math.min(globalThis.devicePixelRatio || 1, this.#small ? Math.max(1, level.scale) : level.scale)
     this.#renderer.setPixelRatio(scale)
-    this.#small?.setSize(Math.max(1, Math.round(width * scale * UPSCALE)), Math.max(1, Math.round(height * scale * UPSCALE)))
+    this.#small?.setSize(Math.max(1, Math.round(width * scale * level.upscale)), Math.max(1, Math.round(height * scale * level.upscale)))
     this.#renderer.setSize(width, height, false)
     this.camera.setPicture(width, height, this.#cover)
   }
@@ -655,6 +665,7 @@ export class Stage {
     this.#useQuality(this.#quality === 'high' && mean < SLOW * 2.5 ? 'medium' : 'low')
   }
   #frame(): void {
+    const start = performance.now()
     this.#clock.update()
     const raw = this.#clock.getDelta()
     this.#watchPace(raw)
@@ -678,11 +689,13 @@ export class Stage {
     this.camera.update(dt)
     this.#clearView(dt)
     this.#land?.scape.update(now, this.camera.camera, this.#lamps.map((lamp) => lamp.light))
-    if (this.#pipeline) this.#pipeline.render()
-    else this.#renderer.render(this.#scene, this.camera.camera)
+    // Figures that only breathe need no new shadow every time.
+    if (this.#tweens.size > 0 || this.#frames % 3 === 0) for (const light of [this.#sun, ...this.#lamps.map((lamp) => lamp.light)]) light.shadow.needsUpdate = true
+    this.#pipeline?.render()
     const { active, marked } = this.#overlays
     this.#labels.update(dt, this.#actors.values(), this.camera.camera, this.#size.x, this.#size.y, new Set([this.#hovered, active, ...(marked ?? [])].filter((id) => id != null)))
     this.#frames++
+    this.#effort += (performance.now() - start - this.#effort) * 0.1
   }
 }
 

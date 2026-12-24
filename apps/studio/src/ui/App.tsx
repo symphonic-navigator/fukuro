@@ -6,7 +6,7 @@ import { Palette } from './Palette.tsx'
 import { Play } from './Play.tsx'
 import { Table } from './Table.tsx'
 
-/** Pictures per second, counted over the last second. */
+/** Pictures per second, counted over the last second, and what they are drawn with. */
 function Pace({ studio }: { studio: Studio }) {
   const [pace, setPace] = useState<number | null>(null)
   useEffect(() => {
@@ -18,7 +18,8 @@ function Pace({ studio }: { studio: Studio }) {
     }, 1000)
     return () => clearInterval(timer)
   }, [studio])
-  return <span className="whitespace-nowrap px-1 text-sm tabular-nums text-dim">{pace === null ? '…' : pace < 10 ? pace.toFixed(1) : Math.round(pace)} fps, {studio.quality}</span>
+  const { stage } = studio
+  return <span className="whitespace-nowrap px-1 text-sm tabular-nums text-dim">{pace === null ? '…' : pace < 10 ? pace.toFixed(1) : Math.round(pace)} fps, {studio.quality}{stage && <span className="max-sm:hidden">, {stage.drawn.width} × {stage.drawn.height}{studio.settings.upscale && ' with FSR'}, {stage.backend}, {stage.effort.toFixed(1)} ms script</span>}</span>
 }
 export function App({ studio }: { studio: Studio }) {
   useSyncExternalStore(studio.subscribe, studio.version)

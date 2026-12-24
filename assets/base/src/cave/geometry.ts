@@ -80,7 +80,8 @@ export function bakeGlow(geometry: BufferGeometry, glows: Glow[]): BufferGeometr
 
 // ---- rock ----
 
-export function shellGeometry(): BufferGeometry {
+/** The closed surface of the cave. A step of 2 takes every second point, with the shading of the full shape. */
+export function shellGeometry(step = 1): BufferGeometry {
   const { positions, rows } = caveShell()
   const index = new Uint32Array((rows - 1) * AROUND * 6)
   let o = 0
@@ -89,9 +90,47 @@ export function shellGeometry(): BufferGeometry {
     index.set([a, b, a + AROUND, b, b + AROUND, a + AROUND], o)
     o += 6
   }
-  const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(positions.slice(), 3)).setIndex(new BufferAttribute(index, 1))
-  geometry.computeVertexNormals()
-  return geometry
+  const full = new BufferGeometry().setAttribute('position', new BufferAttribute(positions.slice(), 3)).setIndex(new BufferAttribute(index, 1))
+  full.computeVertexNormals()
+  if (step === 1) return full
+  const around = AROUND / step
+  const taken = Array.from({ length: Math.ceil(rows / step) }, (_, j) => j * step)
+  if (taken.at(-1) !== rows - 1) taken.push(rows - 1)
+  const [p, n] = [new Float32Array(taken.length * around * 3), new Float32Array(taken.length * around * 3)]
+  const normals = full.getAttribute('normal').array
+  const thin: number[] = []
+  taken.forEach((row, j) => {
+    for (let i = 0; i < around; i++) {
+      const [from, to] = [(row * AROUND + i * step) * 3, (j * around + i) * 3]
+      p.set(positions.subarray(from, from + 3), to)
+      n.set(normals.subarray(from, from + 3), to)
+      if (j === taken.length - 1) continue
+      const [a, b] = [j * around + i, j * around + ((i + 1) % around)]
+      thin.push(a, b, a + around, b, b + around, a + around)
+    }
+  })
+  return new BufferGeometry().setAttribute('position', new BufferAttribute(p, 3)).setAttribute('normal', new BufferAttribute(n, 3)).setIndex(thin)
+}
+export type Part = 'rock' | 'floor' | 'bed'
+/** From this depth on, and from this flatness on, the ground is nothing but gravel. The material holds to the same numbers. */
+export const BED = -0.15
+export const FLAT = 0.93
+/** The shell in three parts that share their corners. Dry floor and lake bed need only a fraction of the work that bare rock does. */
+export function partsOf(shell: BufferGeometry): Record<Part, BufferGeometry> {
+  const [p, n, index] = [shell.getAttribute('position'), shell.getAttribute('normal'), shell.index!.array]
+  const lists: Record<Part, number[]> = { rock: [], floor: [], bed: [] }
+  for (let t = 0; t < index.length; t += 3) {
+    const corners = [index[t]!, index[t + 1]!, index[t + 2]!]
+    const all = (test: (i: number) => boolean) => corners.every(test)
+    const part = all((i) => p.getY(i) < BED) ? 'bed' : all((i) => n.getY(i) > FLAT && p.getY(i) > 0.02 && p.getY(i) < 1) ? 'floor' : 'rock'
+    lists[part].push(...corners)
+  }
+  const cut = (part: Part) => {
+    const geometry = new BufferGeometry().setIndex(lists[part])
+    for (const [name, attribute] of Object.entries(shell.attributes)) geometry.setAttribute(name, attribute)
+    return geometry
+  }
+  return { rock: cut('rock'), floor: cut('floor'), bed: cut('bed') }
 }
 /** Hides the underside of the floor when one looks over the near rim. */
 export function skirtGeometry(): BufferGeometry {
@@ -118,20 +157,22 @@ const spike = (seed: number, wide: number, high: number) => warp(new CylinderGeo
   v.x = (v.x / (far || 1)) * r + 0.1 * Math.sin(t * 3 + seed) * t
   v.z = (v.z / (far || 1)) * r
 })
-export function rockGeometry(): BufferGeometry {
+/** `detail` is the share of rings and segments that round things get. */
+export function rockGeometry(detail = 1): BufferGeometry {
+  const n = (count: number) => Math.max(4, Math.round(count * detail))
   const pile = new Pile()
   const { boulders, pebbles, spikes } = rocks()
-  const [large, small, tall] = [[boulder(0, 20, 14), boulder(7.3, 20, 14), boulder(14.6, 20, 14)], boulder(9, 6, 4), [spike(1, 14, 18), spike(4, 14, 18)]]
+  const [large, small, tall] = [[0, 7.3, 14.6].map((seed) => boulder(seed, n(20), n(14))), boulder(9, detail < 1 ? 5 : 6, detail < 1 ? 3 : 4), [1, 4].map((seed) => spike(seed, n(14), n(18)))]
   boulders.forEach(({ x, z, size, turn, tilt }, i) => pile.add(large[i % 3]!, matrix([x, ground(x, z) + size[0] * 0.12, z], size, [tilt[0], turn, tilt[1]])))
   pebbles.forEach(({ x, z, size, turn, tilt }) => pile.add(small, matrix([x, ground(x, z) + size[0] * 0.15, z], size, [tilt[0], turn, tilt[1]])))
   spikes.forEach(({ x, z, width, height, turn }, i) => pile.add(tall[i % 2]!, matrix([x, ground(x, z) - 0.15, z], [width, height, width], [0, turn, 0])))
   return pile.build()
 }
 /** Stalactites hang above the picture; they are seen only in the water. */
-export function ceilingGeometry(): BufferGeometry {
+export function ceilingGeometry(detail = 1): BufferGeometry {
   const next = random(23)
   const pile = new Pile()
-  const shapes = [spike(2, 7, 8), spike(7, 7, 8)]
+  const shapes = [2, 7].map((seed) => spike(seed, detail < 1 ? 5 : 7, detail < 1 ? 5 : 8))
   for (let i = 0; i < 200; i++) {
     const a = next() * 6.283
     const r = Math.sqrt(next()) * 0.9 * rim(a)
@@ -147,7 +188,8 @@ export function ceilingGeometry(): BufferGeometry {
 const lathe = (points: [number, number][], around: number) => new LatheGeometry(points.map((p) => new Vector2(...p)), around)
 const hue = (h: number, s: number, l: number, level = 1) => new Color().setHSL(((h % 1) + 1) % 1, s, l).multiplyScalar(level)
 /** Everything that glows, as one mesh, and the lights it gives. */
-export function fungi(): { geometry: BufferGeometry; glows: Glow[] } {
+export function fungi(detail = 1): { geometry: BufferGeometry; glows: Glow[] } {
+  const n = (count: number) => Math.max(5, Math.round(count * detail))
   const next = random(41)
   const between = (a: number, b: number) => a + (b - a) * next()
   const pile = new Pile()
@@ -162,22 +204,22 @@ export function fungi(): { geometry: BufferGeometry; glows: Glow[] } {
     const o = j * AROUND + i
     return { p: new Vector3().fromArray(positions, o * 3), n: new Vector3().fromBufferAttribute(shell, o) }
   }
-  const shelf = warp(lathe([[0.02, -0.1], [0.5, -0.13], [0.85, -0.06], [1, 0.03], [0.93, 0.14], [0.65, 0.25], [0.3, 0.31], [0.01, 0.33]], 30), (v) => {
+  const shelf = warp(lathe([[0.02, -0.1], [0.5, -0.13], [0.85, -0.06], [1, 0.03], [0.93, 0.14], [0.65, 0.25], [0.3, 0.31], [0.01, 0.33]], n(30)), (v) => {
     const a = Math.atan2(v.z, v.x)
     const k = 1 + 0.09 * Math.sin(a * 7) + 0.05 * Math.sin(a * 13 + 1)
     v.set(v.x * k, v.y + 0.05 * Math.sin(a * 9) * Math.hypot(v.x, v.z), v.z * k)
   })
-  const cap = lathe([[0.02, -0.18], [0.45, -0.26], [0.86, -0.2], [1, 0.05], [0.94, 0.4], [0.72, 0.74], [0.4, 0.95], [0.01, 1.02]], 24)
+  const cap = lathe([[0.02, -0.18], [0.45, -0.26], [0.86, -0.2], [1, 0.05], [0.94, 0.4], [0.72, 0.74], [0.4, 0.95], [0.01, 1.02]], n(24))
   const stem = warp(new CylinderGeometry(0.09, 0.15, 1, 8, 6).translate(0, 0.5, 0), (v) => { v.x += 0.16 * Math.sin(v.y * 2.6) - 0.082 * v.y })
-  const trumpet = lathe([[0.05, 0], [0.07, 0.4], [0.1, 0.7], [0.2, 0.92], [0.36, 1.04], [0.38, 1.06], [0.3, 1], [0.13, 0.86]], 14)
-  const button = new Pile().add(lathe([[0.02, -0.2], [0.86, -0.2], [1, 0.05], [0.72, 0.6], [0.01, 0.85]], 8), matrix([0, 1.3, 0])).add(new CylinderGeometry(0.15, 0.25, 1.35, 5, 1, true).translate(0, 0.675, 0)).build()
+  const trumpet = lathe([[0.05, 0], [0.07, 0.4], [0.1, 0.7], [0.2, 0.92], [0.36, 1.04], [0.38, 1.06], [0.3, 1], [0.13, 0.86]], n(14))
+  const button = new Pile().add(lathe([[0.02, -0.2], [0.86, -0.2], [1, 0.05], [0.72, 0.6], [0.01, 0.85]], n(8)), matrix([0, 1.3, 0])).add(new CylinderGeometry(0.15, 0.25, 1.35, detail < 1 ? 4 : 5, 1, true).translate(0, 0.675, 0)).build()
 
   const shelves = (degrees: number, y: number, count: number, size: number, h: number, power: number) => {
     const middle = wall(degrees, y)
     for (let i = 0; i < count; i++) {
-      const { p, n } = wall(degrees + between(-1, 1) * size * 3.6, y + between(-1, 1) * size * 1.5)
+      const { p, n: out } = wall(degrees + between(-1, 1) * size * 3.6, y + between(-1, 1) * size * 1.5)
       const s = between(0.35, 1) * size * (i ? 1 : 1.25)
-      pile.add(shelf, matrix(p.addScaledVector(n, s * 0.25), [s, s * between(0.7, 1.1), s], [between(-0.2, 0.2), next() * 6, between(-0.2, 0.2)]), hue(h + between(-0.05, 0.05), 0.85, 0.5, 2.1))
+      pile.add(shelf, matrix(p.addScaledVector(out, s * 0.25), [s, s * between(0.7, 1.1), s], [between(-0.2, 0.2), next() * 6, between(-0.2, 0.2)]), hue(h + between(-0.05, 0.05), 0.85, 0.5, 2.1))
     }
     glows.push({ at: middle.p.clone().addScaledVector(middle.n.clone().setY(0.15).normalize(), 1.7), color: hue(h, 0.85, 0.55), power })
   }

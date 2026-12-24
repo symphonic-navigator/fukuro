@@ -57,6 +57,7 @@ test.each(['low', 'medium', 'high'] as Quality[])('it is few meshes with sound n
       if (values) expect(values.every(Number.isFinite), `${name} of mesh ${meshes}`).toBe(true)
     }
   })
-  expect(meshes).toBeLessThanOrEqual(13)
+  // Rock, floor and lake bed are one shell in three meshes, because floor and bed get by with a cheaper shader.
+  expect(meshes).toBeLessThanOrEqual(15)
   scape.dispose()
 })

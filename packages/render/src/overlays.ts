@@ -1,6 +1,6 @@
 // Colored squares on the ground: one texture pixel per square, and a shader that draws fills with soft borders.
 import { BufferGeometry, DataTexture, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PlaneGeometry, CircleGeometry, RGBAFormat, UnsignedByteType, Color, Group, type Node } from 'three/webgpu'
-import { abs, float, fract, max, min, mix, positionWorld, smoothstep, step, texture, uniform, vec2, vec4, length } from 'three/tsl'
+import { abs, float, fract, fwidth, max, min, mix, positionWorld, smoothstep, step, texture, uniform, vec2, vec4, length } from 'three/tsl'
 import type { Overlays, SquareKind } from './view.ts'
 
 export const SQUARE_COLORS: Record<SquareKind, string> = {
@@ -75,10 +75,12 @@ export class SquareOverlay {
     return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(positions, 3)).setIndex(index)
   }
   #gridMesh(): Mesh {
-    const cell = abs(fract(positionWorld.xz).sub(0.5))
-    const line = smoothstep(0.478, 0.496, max(cell.x, cell.y))
+    // At least as wide as a pixel, or the lines fall apart into dashes when few pixels are drawn. Wider means fainter.
+    const wide = max(fwidth(positionWorld.xz), 0.02)
+    const near = abs(fract(positionWorld.xz).sub(0.5)).oneMinus().sub(0.5).div(wide).oneMinus().clamp(0, 1).mul(float(0.02).div(wide))
+    const line = max(near.x, near.y)
     const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
-    material.colorNode = vec4(0.75, 0.82, 0.95, line.mul(0.1).mul(this.#grid))
+    material.colorNode = vec4(0.75, 0.82, 0.95, line.mul(0.14).mul(this.#grid))
     if (this.#ground) Object.assign(material, LIFTED)
     const mesh = new Mesh(this.#plane(true), material)
     mesh.position.y = this.#ground ? 0.03 : 0.015
