@@ -1,0 +1,140 @@
+import { begin, prepare, SceneSchema, type Scene } from '@fukuro/crpg'
+import { Catalog, type ActorView, type Cue } from '@fukuro/render'
+import { currentActor, look, optionsFor, whyNot, type AnyCommand } from '@fukuro/rules'
+import { hero } from '@fukuro/rules-data'
+import { loadRules } from '@fukuro/rules-data/node'
+import { BASE_ASSETS } from '@fukuro/assets-base'
+import { expect, test } from 'vitest'
+import { readSave, Session, type Screen } from '../src/game/session.ts'
+import { lookOf } from '../src/game/looks.ts'
+
+const content = loadRules()
+const { footprint } = new Catalog(BASE_ASSETS)
+class Quiet implements Screen {
+  actors: ActorView[] = []
+  cues: Cue[] = []
+  setActors(views: ActorView[]): void { this.actors = views }
+  async play(steps: Cue[][]): Promise<void> { this.cues.push(...steps.flat()) }
+  skip(): void {}
+}
+const scene = (more: Partial<Scene> = {}): Scene => SceneSchema.parse({
+  name: 'Test', size: [14, 12],
+  creatures: [
+    { key: 'a', hero: hero('fighter', 3), at: [2, 4], controller: 'ai' }, { key: 'b', hero: hero('wizard', 3), at: [1, 6], controller: 'ai' },
+    { key: 'c', monster: 'creature.ogre', at: [9, 4] }, { key: 'd', monster: 'creature.goblin', at: [9, 8] },
+  ], ...more,
+})
+const open = (s: Scene, seed = 4) => {
+  const prepared = prepare(s, content, { seed })
+  const begun = begin(s, prepared, content, footprint)
+  if (!begun.ok) throw new Error(begun.reason)
+  const screen = new Quiet()
+  return { screen, session: new Session(content, screen, { scene: s, ids: prepared.ids, state: begun.state, events: begun.events }) }
+}
+
+test('two sides played by the AI fight to the end, on the screen and in the log', async () => {
+  for (const seed of [1, 2, 3]) {
+    const { screen, session } = open(scene(), seed)
+    await session.start()
+    const { state, log, busy } = session.snapshot
+    expect(state.encounter!.winner).not.toBeNull()
+    expect(busy).toBe(false)
+    expect(log.at(-1)!.text).toContain('The fight is over')
+    expect(new Set(log.map((l) => l.seq)).size).toBe(log.length)
+    for (const cue of screen.cues) if ('who' in cue) expect(state.creatures[cue.who] ?? 'gone', JSON.stringify(cue)).toBeDefined()
+    const dead = Object.values(state.creatures).filter((c) => c.dead).map((c) => c.id)
+    for (const id of dead) expect(screen.actors.find((a) => a.id === id)?.posture).toBe('dead')
+  }
+})
+test('the last moving cue of a creature ends where the rules say it stands', async () => {
+  const { screen, session } = open(scene(), 9)
+  await session.start()
+  const last = new Map(screen.cues.flatMap((c) => (c.type === 'move' ? [[c.who, c.to] as const] : [])))
+  const { positions } = session.snapshot.state.encounter!
+  for (const [id, to] of last) expect(to).toEqual({ x: positions[id]!.x, y: positions[id]!.y })
+})
+
+/** A hero walks past an enemy played by hand, so a question comes up. */
+const provoking = async () => {
+  const s = scene({ creatures: [
+    { key: 'a', hero: hero('fighter', 3), at: [4, 4], controller: 'player' },
+    { key: 'c', monster: 'creature.ogre', at: [6, 4], controller: 'player' },
+  ] })
+  for (let seed = 1; seed < 60; seed++) {
+    const { session, screen } = open(s, seed)
+    await session.start()
+    // Both have to have acted, or the ogre is flat-footed and may not strike.
+    if (currentActor(session.snapshot.state.encounter!) !== 'ogre') continue
+    await session.order({ type: 'end-turn', actor: 'ogre' })
+    const { state } = session.snapshot
+    const move = look(state, content, (w) => optionsFor(w, 'brana').moves.find((m) => m.provokes))!
+    await session.order({ type: 'move', actor: 'brana', path: move.path })
+    if (session.snapshot.question) return { session, screen, s }
+  }
+  throw new Error('no question came up')
+}
+test('a question stops the fight, survives saving, and the answer is told only once', async () => {
+  const { session, screen } = await provoking()
+  const { question, log } = session.snapshot
+  expect(question).toMatchObject({ kind: 'opportunity', decider: 'ogre' })
+  const refused = session.snapshot.state
+  await session.order({ type: 'end-turn', actor: 'brana' } as AnyCommand)
+  expect(session.snapshot.state).toBe(refused)
+
+  const saved = readSave(session.save(), content)
+  if (!saved.ok) throw new Error(saved.problems.join())
+  const again = new Session(content, new Quiet(), saved)
+  await again.start()
+  expect(again.snapshot.question).toEqual(question)
+
+  const played = screen.cues.length
+  await session.reply('yes')
+  await again.reply('yes')
+  expect(again.snapshot.state).toEqual(session.snapshot.state)
+  const texts = session.snapshot.log.slice(log.length).map((l) => l.text)
+  expect(texts.filter((t) => t.includes('takes the opening'))).toHaveLength(1)
+  expect(screen.cues.slice(played).filter((c) => c.type === 'strike')).toHaveLength(1)
+  expect(again.snapshot.log.map((l) => l.text)).toEqual(session.snapshot.log.map((l) => l.text))
+})
+test('"never" holds from then on, and can be taken back', async () => {
+  const { session } = await provoking()
+  await session.reply('no', true)
+  expect(session.snapshot.state.creatures['ogre']!.policies).toEqual({ opportunity: 'no' })
+  session.setPolicy('ogre', 'opportunity', null)
+  expect(session.snapshot.state.creatures['ogre']!.policies).toEqual({})
+})
+test('handing a creature to the AI in its turn lets it act at once', async () => {
+  const { session } = await provoking()
+  await session.reply('no')
+  const actor = currentActor(session.snapshot.state.encounter!)!
+  for (const id of ['brana', 'ogre']) session.setController(id, 'ai')
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(session.snapshot.state.encounter!.winner).not.toBeNull()
+  expect(actor).toBeTruthy()
+})
+test('an impossible order changes nothing and says why', async () => {
+  const { session } = open(scene({ creatures: scene().creatures.map((c) => ({ ...c, controller: 'player' as const })) }))
+  await session.start()
+  const { state } = session.snapshot
+  const actor = currentActor(state.encounter!)!
+  const wrong: AnyCommand = { type: 'stand-up', actor }
+  expect(whyNot(state, wrong, content)).not.toBeNull()
+  await session.order(wrong)
+  expect(session.snapshot.state).toBe(state)
+  expect(session.snapshot.notice).toContain('Not possible')
+})
+test('files that are no saves are refused politely', () => {
+  for (const text of ['', '{}', 'null', '{"format":"fukuro-studio-save"}']) expect(readSave(text, content).ok).toBe(false)
+})
+test('every monster has a figure, and what it wears shows', () => {
+  const catalog = new Catalog(BASE_ASSETS)
+  const s = scene({ creatures: [
+    ...content.ofKind('creature').map((c, i) => ({ key: `m${i}`, monster: c.id, at: [0, 0] as [number, number] })),
+    { key: 'x', monster: 'creature.ogre', at: [0, 0], name: 'Armored', equipment: [{ item: 'item.full-plate' }, { item: 'item.longsword', properties: ['feature.flaming'] }, { item: 'item.heavy-shield' }] },
+  ] })
+  const { state, ids } = prepare(s, content)
+  look(state, content, (w) => {
+    for (const id of Object.values(ids)) expect(catalog.get(lookOf(w, id).asset, 'figure'), id).toBeDefined()
+    expect(lookOf(w, ids['x']!)).toMatchObject({ armor: 'heavy', weapon: 'sword', weaponGlow: '#ff8a3a', shield: 'heater', hat: 'helmet' })
+  })
+})

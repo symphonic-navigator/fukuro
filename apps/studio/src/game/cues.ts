@@ -1,0 +1,96 @@
+// What happened, as a small film: rule events become steps for the stage.
+import { look, type Action, type Content, type GameEvent, type GameState } from '@fukuro/rules'
+import type { Cue } from '@fukuro/render'
+import { actorOf } from './looks.ts'
+
+const COLORS: Record<string, string> = {
+  fire: '#ff7a2a', cold: '#8fdcff', electricity: '#a9a6ff', acid: '#a6e04a', light: '#fff0b0', good: '#fff0b0', force: '#b79bff', healing: '#ffe9a0', fear: '#a05ad6',
+  abjuration: '#8fb8ff', conjuration: '#ffd98a', divination: '#c8f0ff', enchantment: '#ff8ad0', evocation: '#ffb04a', illusion: '#c09bff', necromancy: '#8a5bd6', transmutation: '#7fe0a0', universal: '#dfe6ff',
+}
+export const colorOfAction = (action: Action): string => {
+  const words = [...action.damage.map((d) => d.type), ...(action.spell?.descriptors ?? []), ...(action.heal ? ['healing'] : []), action.spell?.school ?? 'universal']
+  return COLORS[words.find((word) => COLORS[word]) ?? 'universal']!
+}
+const middle = (squares: string[]) => {
+  const points = squares.map((key) => key.split(',').map(Number) as [number, number])
+  return { x: points.reduce((sum, [x]) => sum + x, 0) / points.length + 0.5, y: points.reduce((sum, [, y]) => sum + y, 0) / points.length + 0.5 }
+}
+
+export function cuesFor(events: GameEvent[], after: GameState, content: Content): Cue[][] {
+  return look(after, content, (w) => {
+    const steps: Cue[][] = []
+    const add = (...cues: Cue[]) => { if (cues.length > 0) steps.push(cues) }
+    const gone = (id: string) => !after.creatures[id]
+    const effect = (who: string, action: Action, targets: string[], squares: string[]) => {
+      const color = colorOfAction(action)
+      const others = targets.filter((id) => id !== who)
+      add({ type: 'cast', who, color })
+      if (squares.length > 0) {
+        if (action.target.kind === 'burst' && action.target.range !== 0) add({ type: 'projectile', from: who, to: middle(squares), look: 'orb', color })
+        add({ type: 'burst', squares, color })
+      } else if (others.length > 0 && (action.attack || action.shots !== undefined || action.damage.length > 0)) {
+        const shape = action.attack ? 'ray' : 'orb'
+        add(...others.map((to): Cue => ({ type: 'projectile', from: who, to, look: shape, color })))
+      } else if (targets.length > 0) add(...targets.map((id): Cue => ({ type: 'flash', who: id, color })))
+    }
+    const word = (who: string, text: string, tone: Extract<Cue, { type: 'text' }>['tone']): Cue => ({ type: 'text', who, text, tone })
+
+    for (const event of events) {
+      switch (event.type) {
+        case 'turn': add({ type: 'focus', who: event.who }); break
+        case 'moved':
+          add({ type: 'move', who: event.who, to: { x: event.to.x, y: event.to.y }, push: event.kind === 'pushed' || event.kind === 'placed' })
+          break
+        case 'attack': {
+          const weapon = after.items[event.weapon]
+          const thrown = weapon && event.ranged && content.item(weapon.base).weapon?.melee
+          add({ type: 'strike', who: event.attacker, target: event.target, style: event.ranged && !thrown ? 'shoot' : event.weapon.startsWith('natural') ? 'bite' : 'swing' })
+          if (event.ranged) add({ type: 'projectile', from: event.attacker, to: event.target, look: weapon && /crossbow/.test(weapon.base) ? 'bolt' : 'arrow', color: '#d8c7a0' })
+          if (event.outcome === 'miss') add({ type: 'dodge', who: event.target }, word(event.target, 'miss', 'miss'))
+          else if (event.outcome === 'concealed' || event.outcome === 'negated') add(word(event.target, event.outcome === 'concealed' ? 'not there' : 'blocked', 'miss'))
+          else if (event.outcome === 'critical') add(word(event.target, 'critical', 'critical'))
+          break
+        }
+        case 'damage':
+          if (event.parts.length === 0) break
+          add({ type: 'hurt', who: event.target }, word(event.target, String(event.amount), event.amount === 0 ? 'miss' : event.critical ? 'critical' : 'harm'), { type: 'health', who: event.target, health: share(event.hp, event.target) })
+          break
+        case 'heal':
+          if (event.amount > 0) add({ type: 'flash', who: event.target, color: COLORS['healing']! }, word(event.target, `+${event.amount}`, 'heal'), { type: 'health', who: event.target, health: share(event.hp, event.target) })
+          break
+        case 'save': add(word(event.saver, event.success ? 'saved' : 'fails to resist', event.success ? 'good' : 'info')); break
+        case 'check': add(word(event.actor, `${event.check} ${event.success ? 'succeeds' : 'fails'}`, event.success ? 'good' : 'miss')); break
+        case 'applied': if (content.feature(event.feature).kind === 'condition') add(word(event.target, content.feature(event.feature).name.toLowerCase(), 'info'))
+          if (event.feature === 'feature.prone' || event.feature === 'feature.asleep') add({ type: 'posture', who: event.target, posture: event.feature === 'feature.prone' ? 'prone' : 'lying' })
+          break
+        case 'removed': if ((event.feature === 'feature.prone' || event.feature === 'feature.asleep') && !gone(event.target) && w.isUp(event.target)) add({ type: 'posture', who: event.target, posture: 'standing' }); break
+        case 'immune': add(word(event.target, 'immune', 'miss')); break
+        case 'resisted': add(word(event.target, 'resists', 'good')); break
+        case 'ability-damage': add(word(event.target, `${event.ability.toUpperCase()} −${event.amount}`, 'harm')); break
+        case 'dropped': add({ type: 'posture', who: event.who, posture: 'lying' }); break
+        case 'died': add({ type: 'posture', who: event.who, posture: 'dead' }); break
+        case 'joined': {
+          const at = event.at ?? after.encounter?.positions[event.who]
+          if (at && !gone(event.who) && event.who !== event.by) add({ type: 'appear', actor: actorOf(w, event.who, at) })
+          break
+        }
+        case 'left': add({ type: 'vanish', who: event.who }); break
+        case 'cast': effect(event.caster, content.action(event.spell), event.targets, event.squares); break
+        case 'used': {
+          const action = content.action(event.action)
+          if (action.toggle || action.handler === 'strike') add(word(event.actor, action.name, 'info'))
+          else effect(event.actor, action, event.targets, event.squares)
+          break
+        }
+        default:
+      }
+    }
+    return steps
+
+    function share(hp: number, id: string): number {
+      if (gone(id)) return 0
+      const max = w.stat(id, 'hp').total
+      return max <= 0 ? 0 : Math.max(0, Math.min(1, hp / max))
+    }
+  })
+}

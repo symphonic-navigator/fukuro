@@ -1,8 +1,8 @@
 // A scene as data: what stands where. Coordinates count squares, (0, 0) is the outer corner of the first one,
 // and nothing has to sit on the grid. The grid for the fight is worked out from the shapes.
-import { addHero, addMonster, change, execute, HeroSpecSchema, ItemSpecSchema, newGame, seededDice, karmicDice, type BattleMap, type Content, type GameEvent, type GameState, type HeroSpec, type Point } from '@fukuro/rules'
+import { addHero, addMonster, change, execute, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, seededDice, karmicDice, type BattleMap, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type World } from '@fukuro/rules'
 import { z } from 'zod'
-import { joinParty } from './party.ts'
+import { joinParty, leaveParty } from './party.ts'
 
 const Where = z.tuple([z.number(), z.number()])
 export const SceneCreatureSchema = z.strictObject({
@@ -33,6 +33,8 @@ export const SceneSchema = z.strictObject({
   /** Rough ground, as "x,y". */
   difficult: z.array(z.string().regex(/^\d+,\d+$/)).default([]),
   creatures: z.array(SceneCreatureSchema).default([]),
+  /** Things designed for this scene, ready to be handed out. */
+  items: z.array(ItemSpecSchema).default([]),
 })
 export type Scene = z.infer<typeof SceneSchema>
 
@@ -98,27 +100,60 @@ export interface Prepared {
 export function prepare(scene: Scene, content: Content, options: { seed?: number; karmic?: boolean } = {}): Prepared {
   const seed = options.seed ?? 1
   const start = newGame({ fingerprint: content.fingerprint, dice: options.karmic ? karmicDice(seed) : seededDice(seed) })
-  const { state, result } = change(start, content, (w) => {
-    const ids: Record<string, string> = {}
-    const nameOf = numberDuplicates(scene.creatures.map((entry) => entry.name ?? entry.hero?.name ?? (entry.monster ? content.creature(entry.monster).name : entry.key)))
-    for (const [index, entry] of scene.creatures.entries()) {
-      const name = { name: nameOf[index]! }
-      if (entry.hero) {
-        ids[entry.key] = addHero(w, { ...entry.hero, ...name, side: entry.side ?? 'heroes', controller: entry.controller ?? 'player' } as HeroSpec)
-        if ((entry.side ?? 'heroes') === 'heroes') joinParty(w, ids[entry.key]!)
-      } else if (entry.monster) {
-        ids[entry.key] = addMonster(w, entry.monster, { ...name, side: entry.side ?? 'monsters', controller: entry.controller ?? 'ai', ...(entry.equipment ? { equipment: entry.equipment } : {}) })
-      }
+  const { state, result } = change(start, content, (w) => place(w, scene, content, {}))
+  return { state, ids: result }
+}
+/** Adds everyone who isn't there yet. */
+function place(w: World, scene: Scene, content: Content, ids: Record<string, string>): Record<string, string> {
+  const nameOf = numberDuplicates(scene.creatures.map((entry) => entry.name ?? entry.hero?.name ?? (entry.monster ? content.creature(entry.monster).name : entry.key)))
+  for (const [index, entry] of scene.creatures.entries()) {
+    if (ids[entry.key]) continue
+    const name = { name: nameOf[index]! }
+    if (entry.hero) {
+      ids[entry.key] = addHero(w, { ...entry.hero, ...name, side: entry.side ?? 'heroes', controller: entry.controller ?? 'player' } as HeroSpec)
+      if ((entry.side ?? 'heroes') === 'heroes') joinParty(w, ids[entry.key]!)
+    } else if (entry.monster) {
+      ids[entry.key] = addMonster(w, entry.monster, { ...name, side: entry.side ?? 'monsters', controller: entry.controller ?? 'ai', ...(entry.equipment ? { equipment: entry.equipment } : {}) })
     }
-    for (const entry of scene.creatures) {
-      const master = entry.belongsTo === undefined ? undefined : ids[entry.belongsTo]
+  }
+  for (const entry of scene.creatures) {
+    const master = entry.belongsTo === undefined ? undefined : ids[entry.belongsTo]
+    const id = ids[entry.key]
+    if (master && id && master !== id) {
+      w.creature(id).link = { to: master, as: 'pet' }
+      w.creature(id).side = w.creature(master).side
+    }
+  }
+  return ids
+}
+/**
+ * The next fight in the same scene: the living heroes stay as they are, or rest first, and everyone else is new.
+ * `ids` are those of the fight before.
+ */
+export function prepareNext(scene: Scene, before: GameState, ids: Record<string, string>, content: Content, options: { rest?: boolean } = {}): Prepared {
+  const { state, result } = change(before, content, (w) => {
+    w.state.encounter = null
+    w.state.pending = null
+    w.state.zones = {}
+    for (const instance of Object.values(w.state.instances)) if (instance.bearer.kind === 'zone') delete w.state.instances[instance.id]
+    const staying = Object.fromEntries(scene.creatures.flatMap((entry) => {
       const id = ids[entry.key]
-      if (master && id && master !== id) {
-        w.creature(id).link = { to: master, as: 'pet' }
-        w.creature(id).side = w.creature(master).side
-      }
+      return entry.hero && id && w.state.creatures[id]?.side === 'heroes' && !w.creature(id).dead ? [[entry.key, id]] : []
+    }))
+    const party = new Set(Object.values(staying))
+    // Whatever lies around is picked up by those who are left.
+    const [finder] = party
+    for (const item of Object.values(w.state.items)) if (item.where.at === 'ground' && finder) item.where = { at: 'carried', creature: finder }
+    for (const id of Object.keys(w.state.creatures)) {
+      if (party.has(id)) continue
+      for (const item of Object.values(w.state.items)) if (item.where.at !== 'ground' && item.where.creature === id) removeItem(w, item.id)
+      for (const instance of Object.values(w.state.instances)) if (instance.bearer.kind === 'creature' && instance.bearer.id === id) delete w.state.instances[instance.id]
+      delete w.state.creatures[id]
+      leaveParty(w, id)
     }
-    return ids
+    w.touch()
+    if (options.rest && party.size > 0) rest(w, [...party])
+    return place(w, scene, content, staying)
   })
   return { state, ids: result }
 }

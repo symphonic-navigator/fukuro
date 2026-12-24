@@ -1,0 +1,349 @@
+// Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
+import {
+  areaPreview, canReach, currentActor, fullAttack, hitChance, look, mainWeapon, optionsFor, previewAttack, profile, space, threatenedSquares, threatLow,
+  type AimedOption, type AnyCommand, type AttackSlot, type CountedPart, type GameState, type Options, type Point, type SpellOption, type World,
+} from '@fukuro/rules'
+import type { Hit, Overlays } from '@fukuro/render'
+import type { Session } from './session.ts'
+
+export type Armed =
+  | { kind: 'attack'; weapon: string; thrown: boolean }
+  | { kind: 'full-attack'; style: string[] }
+  | { kind: 'charge' } | { kind: 'trip' } | { kind: 'disarm' }
+  | { kind: 'step' } | { kind: 'withdraw' }
+  | { kind: 'spell'; spell: string; book: string; level: number }
+  | { kind: 'action'; action: string }
+export interface Hint {
+  title: string
+  /** Percent to hit. */
+  chance?: number
+  lines: string[]
+  problem?: string
+  sums: { title: string; parts: CountedPart[] }[]
+}
+const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`)
+
+export class Commander {
+  readonly session: Session
+  armed: Armed | null = null
+  /** Targets picked so far, for spells with several. */
+  chosen: string[] = []
+  defensive = false
+  hit: Hit | null = null
+  #listeners = new Set<() => void>()
+  #cache: { state: GameState; options: Options | null; threatened: Set<string> } | null = null
+  #version = 0
+  #actor: string | null = null
+
+  constructor(session: Session) {
+    this.session = session
+    session.subscribe(() => {
+      // While something plays nobody has an order to give, but it is still the same turn.
+      if (!session.snapshot.busy && this.actor !== this.#actor) {
+        this.#actor = this.actor
+        this.armed = null
+        this.chosen = []
+      }
+      this.#changed()
+    })
+    this.#actor = this.actor
+  }
+  subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener)
+    return () => this.#listeners.delete(listener)
+  }
+  /** For React: changes with every change. */
+  version = (): number => this.#version
+  #changed(): void {
+    this.#version++
+    for (const listener of this.#listeners) listener()
+  }
+
+  /** The creature that waits for an order of the player, if any. */
+  get actor(): string | null {
+    const { state, question, busy } = this.session.snapshot
+    if (busy || question || !state.encounter || state.encounter.winner !== null) return null
+    const actor = currentActor(state.encounter)
+    return actor && state.creatures[actor]!.controller === 'player' ? actor : null
+  }
+  #read<T>(read: (w: World) => T): T { return look(this.session.snapshot.state, this.session.content, read) }
+  get options(): Options | null { return this.#known().options }
+  #known() {
+    const { state } = this.session.snapshot
+    const { actor } = this
+    if (this.#cache?.state !== state || this.#cache.options?.actor !== (actor ?? undefined)) {
+      this.#cache = { state, options: actor ? this.#read((w) => optionsFor(w, actor)) : null, threatened: actor ? this.#read((w) => threatenedSquares(w, actor)) : new Set() }
+    }
+    return this.#cache
+  }
+
+  arm(armed: Armed | null): void {
+    this.armed = JSON.stringify(armed) === JSON.stringify(this.armed) ? null : armed
+    this.chosen = []
+    this.#changed()
+  }
+  setDefensive(on: boolean): void {
+    this.defensive = on
+    this.#changed()
+  }
+  /** Everything that needs no aim. */
+  order(command: AnyCommand): void {
+    this.armed = null
+    this.chosen = []
+    void this.session.order(command)
+  }
+  point(hit: Hit | null): void {
+    if (JSON.stringify(hit && [hit.actor, hit.square, corner(hit)]) === JSON.stringify(this.hit && [this.hit.actor, this.hit.square, corner(this.hit)])) {
+      this.hit = hit
+      return
+    }
+    this.hit = hit
+    this.#changed()
+  }
+  /** Steps back one thing: the last target, then what is armed. Says whether there was anything. */
+  cancel(): boolean {
+    if (this.chosen.length > 0) this.chosen = this.chosen.slice(0, -1)
+    else if (this.armed) this.armed = null
+    else return false
+    this.#changed()
+    return true
+  }
+
+  /** The spell or ability being aimed. */
+  aiming(): { option: AimedOption | SpellOption; id: string; casterLevel: number } | null {
+    const { armed, options } = this
+    if (!options || !armed) return null
+    if (armed.kind === 'spell') {
+      const option = options.spells.find((s) => s.spell === armed.spell && s.book === armed.book && s.level === armed.level)
+      return option ? { option, id: option.spell, casterLevel: option.casterLevel } : null
+    }
+    if (armed.kind === 'action') {
+      const option = options.actions.find((a) => a.id === armed.action)
+      return option ? { option, id: option.id, casterLevel: this.#read((w) => w.stat(options.actor, 'level').total) } : null
+    }
+    return null
+  }
+  #aimAt(hit: Hit | null): Point | null {
+    const aim = this.aiming()
+    if (!aim || aim.option.kind !== 'place' || !hit) return null
+    const { target } = this.session.content.action(aim.id)
+    const under = hit.actor ? this.session.snapshot.state.encounter?.positions[hit.actor] : undefined
+    if (target.kind === 'burst') {
+      const at = under ?? corner(hit)
+      return at ? { x: at.x, y: at.y, elevation: 0 } : null
+    }
+    const square = target.kind === 'square' ? hit.square : (under ?? hit.square)
+    return square ? { x: square.x, y: square.y, elevation: 0 } : null
+  }
+  #commandFor(targets: string[] | null, at: Point | null): AnyCommand | null {
+    const { armed, actor } = this
+    if (!actor || !armed) return null
+    const aim = { ...(targets ? { targets } : {}), ...(at ? { at } : {}) }
+    if (armed.kind === 'spell') return { type: 'cast', actor, book: armed.book, spell: armed.spell, level: armed.level, defensive: this.defensive, ...aim }
+    return armed.kind === 'action' ? { type: 'use', actor, action: armed.action, ...aim } : null
+  }
+  /** Sends off a spell with the targets chosen so far, or one that works around the caster. */
+  confirm(): void {
+    const aim = this.aiming()
+    if (!aim) return
+    const command = aim.option.kind === 'self' ? this.#commandFor(null, null) : this.chosen.length > 0 ? this.#commandFor(this.chosen, null) : null
+    if (command) this.order(command)
+  }
+
+  /** What a click there would do. */
+  intent(hit: Hit | null, stepping = false): { command: AnyCommand } | { choose: string } | { problem: string } | null {
+    const { options, actor, armed } = this
+    if (!options || !actor || !hit) return null
+    const aim = this.aiming()
+    if (aim) {
+      if (aim.option.kind === 'self') return { command: this.#commandFor(null, null)! }
+      if (aim.option.kind === 'place') {
+        const at = this.#aimAt(hit)
+        return at ? { command: this.#commandFor(null, at)! } : null
+      }
+      if (!hit.actor) return null
+      const target = aim.option.targets.find((t) => t.target === hit.actor)
+      if (!target || target.problem) return { problem: target?.problem ?? 'cannot be a target' }
+      const repeats = this.session.content.action(aim.id).shots !== undefined
+      if (!repeats && this.chosen.includes(hit.actor)) return { problem: 'already chosen' }
+      const all = [...this.chosen, hit.actor]
+      return all.length >= aim.option.count ? { command: this.#commandFor(all, null)! } : { choose: hit.actor }
+    }
+    const moving = armed?.kind === 'step' || (stepping && armed === null) ? 'step' : armed?.kind === 'withdraw' ? 'withdraw' : 'move'
+    const enemy = hit.actor && hit.actor !== actor && !this.#read((w) => w.isAlly(actor, hit.actor!) || w.creature(hit.actor!).dead) ? hit.actor : null
+    if (enemy && moving === 'move') return this.#attack(enemy, options, armed)
+    if (armed && moving === 'move') return null
+    if (!hit.square) return null
+    const { x, y } = hit.square
+    if (moving === 'step') {
+      const to = options.steps.find((s) => s.x === x && s.y === y)
+      return to ? { command: { type: 'step', actor, to } } : { problem: 'not a 5-foot step' }
+    }
+    const move = options.moves.find((m) => m.at.x === x && m.at.y === y)
+    if (!move) return null
+    return { command: { type: moving, actor, path: move.path } }
+  }
+  #attack(target: string, options: Options, armed: Armed | null): { command: AnyCommand } | { problem: string } | null {
+    const { actor } = options
+    const from = (list: { target: string; problem: string | null }[], type: 'charge' | 'trip' | 'disarm') => {
+      const problem = list.find((t) => t.target === target)?.problem
+      return problem === null ? { command: { type, actor, target } as AnyCommand } : { problem: problem ?? 'cannot be a target' }
+    }
+    if (armed?.kind === 'charge' || armed?.kind === 'trip' || armed?.kind === 'disarm') return from(options[armed.kind], armed.kind)
+    if (armed?.kind === 'full-attack' || (options.fullAttack.running && options.fullAttack.problem === null && armed === null)) {
+      if (options.fullAttack.problem) return { problem: options.fullAttack.problem }
+      const index = this.#slotAgainst(target, options, armed?.kind === 'full-attack' ? armed.style : [])
+      return index === null ? { problem: 'out of reach' } : { command: { type: 'full-attack', actor, target, style: armed?.kind === 'full-attack' ? armed.style : [], index: index.index } }
+    }
+    const choice = armed?.kind === 'attack' ? options.attacks.find((a) => a.weapon === armed.weapon && a.thrown === armed.thrown) : options.attacks.find((a) => !a.thrown)
+    if (!choice) return null
+    const problem = choice.problem ?? choice.targets.find((t) => t.target === target)?.problem ?? (choice.targets.some((t) => t.target === target) ? null : 'cannot be seen')
+    if (problem) return { problem }
+    return { command: { type: 'attack', actor, target, weapon: choice.weapon, thrown: choice.thrown } }
+  }
+  /** The next attack of a full attack that can reach this target. */
+  #slotAgainst(target: string, options: Options, style: string[]): { index: number; slot: AttackSlot } | null {
+    return this.#read((w) => {
+      const slots = options.fullAttack.running ? options.fullAttack.slots : slotsOf(w, options.actor, style)
+      const index = slots.findIndex((slot) => reaches(w, options.actor, target, slot.weapon))
+      return index < 0 ? null : { index, slot: slots[index]! }
+    })
+  }
+  click(hit: Hit | null, stepping = false): void {
+    const intent = this.intent(hit, stepping)
+    if (!intent) return
+    if ('choose' in intent) {
+      this.chosen = [...this.chosen, intent.choose]
+      return this.#changed()
+    }
+    if ('problem' in intent) return
+    const keep = intent.command.type === 'full-attack' ? this.armed : null
+    this.chosen = []
+    this.armed = keep
+    void this.session.order(intent.command)
+  }
+
+  // ---- what to show ----
+
+  overlays(stepping = false): Overlays {
+    const { state, shown } = this.session.snapshot
+    const zones = Object.values(shown.zones).flatMap((zone) => zone.squares)
+    const { options, actor, armed, hit } = this
+    const current = shown.encounter && shown.encounter.winner === null ? currentActor(shown.encounter) : null
+    if (!options || !actor) return { active: current, squares: { zone: zones } }
+    const squares: NonNullable<Overlays['squares']> = { zone: zones }
+    const result: Overlays = { active: actor, squares, marked: [] }
+    const intent = this.intent(hit, stepping)
+    const aim = this.aiming()
+    if (aim) {
+      if (aim.option.kind === 'creatures') result.marked = [...this.chosen, ...(this.chosen.length < aim.option.count ? aim.option.targets.filter((t) => t.problem === null).map((t) => t.target) : [])]
+      else {
+        const at = aim.option.kind === 'self' ? state.encounter!.positions[actor]! : this.#aimAt(hit)
+        const area = at ? this.#read((w) => areaPreview(w, actor, aim.id, aim.casterLevel, at)) : []
+        squares.area = area.map((s) => `${s.x},${s.y}`)
+        result.marked = this.#read((w) => this.inside(w, area))
+      }
+      return result
+    }
+    const steppingNow = armed?.kind === 'step' || (stepping && armed === null)
+    if (steppingNow) squares.reach = options.steps.map((s) => `${s.x},${s.y}`)
+    else if (armed === null || armed.kind === 'withdraw') {
+      squares.reach = options.moves.filter((m) => m.actions === 1).map((m) => `${m.at.x},${m.at.y}`)
+      squares.far = options.moves.filter((m) => m.actions > 1).map((m) => `${m.at.x},${m.at.y}`)
+    }
+    if (intent && 'command' in intent) {
+      const { command } = intent
+      if ('path' in command || 'to' in command) {
+        const path = ('path' in command ? command.path : [command.to]) as Point[]
+        const half = this.#read((w) => space.sideOf(w, actor)) / 2
+        result.path = path.map((p) => ({ x: p.x + half, y: p.y + half }))
+        if (command.type === 'move') result.risky = this.risks(path)
+        const end = path.at(-1)!
+        squares.hover = this.#read((w) => space.squaresAt(end, space.sideOf(w, actor))).map((s) => `${s.x},${s.y}`)
+      }
+      if ('target' in command && command.target) result.marked = [command.target]
+    }
+    return result
+  }
+  /** Steps of a path that leave a square an enemy threatens. */
+  risks(path: Point[]): number[] {
+    const { threatened } = this.#known()
+    const start = this.session.snapshot.state.encounter!.positions[this.actor!]!
+    return this.#read((w) => {
+      if (!w.rule(this.actor!, 'provokes-by-moving')) return []
+      const side = space.sideOf(w, this.actor!)
+      return path.flatMap((_, i) => (space.squaresAt(i === 0 ? start : path[i - 1]!, side).some((s) => threatened.has(space.key(s.x, s.y))) ? [i] : []))
+    })
+  }
+  inside(w: World, area: Point[]): string[] {
+    const keys = new Set(area.map((s) => space.key(s.x, s.y)))
+    return w.present().filter((id) => !w.creature(id).dead && space.squaresOf(w, id).some((s) => keys.has(space.key(s.x, s.y))))
+  }
+
+  /** Words beside the pointer: what a click does and how likely it works. */
+  hint(stepping = false): Hint | null {
+    const { hit, options, actor } = this
+    if (!hit || !options || !actor) return null
+    const intent = this.intent(hit, stepping)
+    const { state } = this.session.snapshot
+    const name = (id: string) => state.creatures[id]!.name
+    if (!intent) return hit.actor ? { title: name(hit.actor), lines: [], sums: [] } : null
+    const aim = this.aiming()
+    if ('problem' in intent) return hit.actor || aim ? { title: hit.actor ? name(hit.actor) : aim!.option.name, lines: [], problem: intent.problem, sums: [] } : null
+    if (aim) {
+      const { option } = aim
+      const spell = 'dc' in option ? option : null
+      const { save, attack } = this.session.content.action(aim.id)
+      const lines = [
+        ...(option.count > 1 && option.kind === 'creatures' ? [`Target ${this.chosen.length + 1} of ${option.count}`] : []),
+        ...(spell && save && !save.harmless ? [`${{ fort: 'Fortitude', ref: 'Reflex', will: 'Will' }[save.type]} DC ${spell.dc} ${{ negates: 'negates', half: 'for half', partial: 'partly' }[save.effect]}`] : []),
+        ...(attack ? ['Touch attack'] : []),
+        ...(spell && spell.failure > 0 ? [`${spell.failure}% to fail in this armor`] : []),
+      ]
+      if (option.kind !== 'creatures') {
+        const area = option.kind === 'self' ? state.encounter!.positions[actor]! : this.#aimAt(hit)
+        const caught = area ? this.#read((w) => this.inside(w, areaPreview(w, actor, aim.id, aim.casterLevel, area))) : []
+        if (caught.length > 0) lines.push(caught.map(name).join(', '))
+      }
+      return { title: hit.actor && option.kind === 'creatures' ? `${option.name}: ${name(hit.actor)}` : option.name, lines, sums: [] }
+    }
+    if (!('command' in intent)) return null
+    const { command } = intent
+    if (command.type === 'attack' || command.type === 'full-attack') return this.#attackHint(command as AnyCommand & { target: string }, options)
+    if ('target' in command && command.target) {
+      const title = { charge: 'Charge', trip: 'Trip', disarm: 'Disarm' }[command.type as 'charge'] ?? command.type
+      return { title: `${title}: ${name(command.target)}`, lines: [], sums: [] }
+    }
+    if (command.type === 'move' || command.type === 'withdraw') {
+      const move = options.moves.find((m) => m.path === command.path)
+      const risky = command.type === 'move' && this.risks(command.path as Point[]).length > 0
+      return { title: `${command.type === 'move' ? 'Move' : 'Withdraw'} ${move?.cost ?? ''} feet`, lines: [...(move && move.actions > 1 ? ['Uses the standard action too'] : []), ...(risky ? ['Allows an attack of opportunity'] : [])], sums: [] }
+    }
+    return { title: '5-foot step', lines: [], sums: [] }
+  }
+  #attackHint(command: AnyCommand & { target: string }, options: Options): Hint {
+    return this.#read((w) => {
+      const { actor } = options
+      const full = command.type === 'full-attack' ? this.#slotAgainst(command.target, options, ('style' in command ? command.style : []) ?? []) : null
+      const thrown = command.type === 'attack' && command.thrown === true
+      const slot = full?.slot ?? { weapon: (command.type === 'attack' ? command.weapon : undefined) ?? mainWeapon(w, actor), label: 'attack', penalty: 0, offHand: false }
+      const preview = previewAttack(w, { attacker: actor, target: command.target, slot, thrown, tags: full ? ['full-attack'] : [] })
+      const p = profile(w, actor, slot.weapon, { thrown, offHand: slot.offHand })
+      const damage = w.stat(actor, 'damage.weapon', { tags: preview.tags, target: command.target, weapon: slot.weapon, ability: p.ability, strength: p.strength })
+      const low = threatLow(w, actor, p, { tags: preview.tags, target: command.target, weapon: slot.weapon })
+      return {
+        title: `${p.name}: ${w.name(command.target)}`, chance: hitChance(w, preview, actor),
+        lines: [
+          `${signed(preview.bonus)} against AC ${preview.ac}`, `${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`,
+          ...(preview.missChance > 0 ? [`${preview.missChance}% to strike past`] : []),
+          ...(full ? [`${options.fullAttack.running ? options.fullAttack.slots.length : slotsOf(w, actor, ('style' in command ? command.style : []) ?? []).length} attacks${options.fullAttack.running ? ' left' : ''}`] : []),
+        ],
+        sums: [{ title: `Attack ${signed(preview.bonus)}`, parts: preview.parts }, { title: `AC ${preview.ac}`, parts: preview.acParts }],
+      }
+    })
+  }
+}
+/** The grid intersection closest to the pointer. */
+const corner = (hit: Hit | null) => (hit?.point ? { x: Math.round(hit.point.x), y: Math.round(hit.point.y) } : null)
+const slotsOf = (w: World, id: string, style: string[]): AttackSlot[] => fullAttack(w, id, style)
+const reaches = (w: World, id: string, target: string, weapon: string): boolean => canReach(w, id, target, weapon) === null

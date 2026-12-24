@@ -1,0 +1,25 @@
+name: The wolf clearing
+size: [24, 18]
+floor: floor.meadow
+mood: day
+props:
+  - { asset: tree.oak, at: [3.5, 3.5] }
+  - { asset: tree.oak, at: [20.5, 13.5], turn: 70 }
+  - { asset: tree.pine, at: [6.5, 1.5] }
+  - { asset: tree.pine, at: [18.5, 2.5], scale: 1.1 }
+  - { asset: tree.pine, at: [22.5, 5.5] }
+  - { asset: tree.pine, at: [1.5, 14.5] }
+  - { asset: tree.dead, at: [12.5, 15.5] }
+  - { asset: prop.rock, at: [11.5, 8.5] }
+  - { asset: prop.rock, at: [12.5, 7.5], scale: 0.8, turn: 40 }
+  - { asset: prop.rock, at: [15.5, 11.5], turn: 100 }
+difficult: ["8,4", "9,4", "9,5", "8,5", "14,12", "14,13", "13,13"]
+creatures:
+  - { key: brana, hero: fighter 2, at: [5, 9] }
+  - { key: dagna, hero: cleric 2, at: [4, 11] }
+  - { key: iselin, hero: wizard 2, at: [3, 9] }
+  - { key: hound, monster: creature.dog, name: Biscuit, at: [6, 11], belongsTo: brana, side: heroes, controller: player }
+  - { key: w1, monster: creature.wolf, at: [18, 6] }
+  - { key: w2, monster: creature.wolf, at: [19, 9] }
+  - { key: w3, monster: creature.wolf, at: [17, 12] }
+  - { key: orc, monster: creature.orc, at: [20, 8] }

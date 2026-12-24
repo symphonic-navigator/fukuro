@@ -1,0 +1,314 @@
+// The scene being built: every change is one step that can be undone. Knows nothing about React or the stage.
+import { battleMap, prepare, type Scene, type SceneCreature } from '@fukuro/crpg'
+import { inSlot, look, SLOTS, type BattleMap, type Content, type GameState, type ItemSpec, type Slot } from '@fukuro/rules'
+import type { Catalog, Hit, Overlays } from '@fukuro/render'
+
+export type Selection = { kind: 'creature'; key: string } | { kind: 'wall' | 'prop'; index: number } | null
+export type Tool =
+  | { type: 'select' }
+  | { type: 'creature'; entry: Omit<SceneCreature, 'key' | 'at'> }
+  | { type: 'prop'; asset: string }
+  | { type: 'wall'; asset: string }
+  | { type: 'rough' }
+type At = [number, number]
+const near = (value: number, step: number) => Math.round(value / step) * step
+
+export class Editor {
+  readonly content: Content
+  readonly catalog: Catalog
+  scene: Scene
+  /** Name of the file it came from. */
+  file: string | null
+  saved: Scene
+  selection: Selection = null
+  tool: Tool = { type: 'select' }
+  hit: Hit | null = null
+  #past: Scene[] = []
+  #future: Scene[] = []
+  #listeners = new Set<() => void>()
+  #version = 0
+  #prepared: { scene: Scene; state: GameState; ids: Record<string, string> } | null = null
+  #map: { scene: Scene; map: BattleMap } | null = null
+  /** A running drag: the scene before it, and where it began. */
+  #drag: { before: Scene; from: { x: number; y: number }; what: 'move' | 'wall' | 'rough'; clear?: boolean; origin?: At } | null = null
+
+  constructor(content: Content, catalog: Catalog, scene: Scene, file: string | null = null) {
+    this.content = content
+    this.catalog = catalog
+    this.scene = scene
+    this.saved = scene
+    this.file = file
+  }
+  subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener)
+    return () => this.#listeners.delete(listener)
+  }
+  version = (): number => this.#version
+  #changed(): void {
+    this.#version++
+    for (const listener of this.#listeners) listener()
+  }
+  get dirty(): boolean { return this.scene !== this.saved }
+  get canUndo(): boolean { return this.#past.length > 0 }
+  get canRedo(): boolean { return this.#future.length > 0 }
+
+  open(scene: Scene, file: string | null): void {
+    this.scene = this.saved = scene
+    this.file = file
+    this.#past = []
+    this.#future = []
+    this.selection = null
+    this.tool = { type: 'select' }
+    this.#changed()
+  }
+  markSaved(file: string | null = this.file): void {
+    this.saved = this.scene
+    this.file = file
+    this.#changed()
+  }
+  /** One undoable step. */
+  edit(change: (scene: Scene) => void): void {
+    const next = structuredClone(this.scene)
+    change(next)
+    this.#past = [...this.#past.slice(-99), this.scene]
+    this.#future = []
+    this.scene = next
+    this.#changed()
+  }
+  undo(): void { this.#travel(this.#past, this.#future) }
+  redo(): void { this.#travel(this.#future, this.#past) }
+  #travel(from: Scene[], to: Scene[]): void {
+    const scene = from.pop()
+    if (!scene) return
+    to.push(this.scene)
+    this.scene = scene
+    if (!this.#exists(this.selection)) this.selection = null
+    this.#changed()
+  }
+  #exists(selection: Selection): boolean {
+    if (!selection) return true
+    return selection.kind === 'creature' ? this.scene.creatures.some((c) => c.key === selection.key) : selection.index < (selection.kind === 'wall' ? this.scene.walls : this.scene.props).length
+  }
+  select(selection: Selection): void {
+    this.selection = selection
+    this.tool = { type: 'select' }
+    this.#changed()
+  }
+  use(tool: Tool): void {
+    this.tool = JSON.stringify(tool) === JSON.stringify(this.tool) ? { type: 'select' } : tool
+    if (this.tool.type !== 'select') this.selection = null
+    this.#changed()
+  }
+
+  // ---- creatures ----
+
+  get creature(): SceneCreature | null {
+    const { selection } = this
+    return selection?.kind === 'creature' ? (this.scene.creatures.find((c) => c.key === selection.key) ?? null) : null
+  }
+  /** The creatures as the rules see them, for looks and numbers. */
+  get prepared(): { state: GameState; ids: Record<string, string> } {
+    if (this.#prepared?.scene !== this.scene) this.#prepared = { scene: this.scene, ...prepare(this.scene, this.content) }
+    return this.#prepared!
+  }
+  get map(): BattleMap {
+    if (this.#map?.scene !== this.scene) this.#map = { scene: this.scene, map: battleMap(this.scene, this.catalog.footprint) }
+    return this.#map!.map
+  }
+  editCreature(key: string, change: (entry: SceneCreature) => void): void {
+    this.edit((scene) => change(scene.creatures.find((c) => c.key === key)!))
+  }
+  #freeKey(base: string): string {
+    const keys = new Set(this.scene.creatures.map((c) => c.key))
+    let n = 1
+    while (keys.has(n === 1 ? base : `${base}-${n}`)) n++
+    return n === 1 ? base : `${base}-${n}`
+  }
+  /** What a creature has, written out: from its entry, or as its stat block says. */
+  equipmentOf(entry: SceneCreature): ItemSpec[] {
+    return entry.hero ? (entry.hero.equipment ?? []) : (entry.equipment ?? this.content.creature(entry.monster!).equipment)
+  }
+  /** Which entry of the equipment sits in which slot. */
+  wornBy(entry: SceneCreature): Partial<Record<Slot, number>> {
+    const id = this.prepared.ids[entry.key]!
+    return look(this.prepared.state, this.content, (w) => {
+      // Items get their ids in the order in which they are handed out.
+      const own = Object.values(w.state.items).filter((item) => item.where.at !== 'ground' && item.where.creature === id)
+      return Object.fromEntries(SLOTS.flatMap((slot) => {
+        const item = inSlot(w, id, slot)
+        return item ? [[slot, own.indexOf(item)]] : []
+      }))
+    })
+  }
+  /** Puts something into a slot, or takes it out with null. What was there before is gone; the backpack stays. */
+  wear(key: string, slot: Slot, item: ItemSpec | null): void {
+    const entry = this.scene.creatures.find((c) => c.key === key)!
+    const worn = this.wornBy(entry)
+    const twoHanded = item && this.content.item(item.item).weapon?.hands === 'two'
+    const drop = new Set([worn[slot], twoHanded && slot === 'main-hand' ? worn['off-hand'] : undefined, slot === 'off-hand' && item && this.#holdsTwoHanded(entry, worn) ? worn['main-hand'] : undefined])
+    const slotOf = new Map(Object.entries(worn).map(([s, index]) => [index, s as Slot]))
+    // From now on everything says where it is, so that nothing jumps into an empty hand.
+    const kept = this.equipmentOf(entry).flatMap((spec, i) => (drop.has(i) ? [] : [{ ...spec, ...(slotOf.has(i) ? { slot: slotOf.get(i)! } : {}) }]))
+    this.setEquipment(key, item ? [{ ...item, slot }, ...kept] : kept)
+  }
+  #holdsTwoHanded(entry: SceneCreature, worn: Partial<Record<Slot, number>>): boolean {
+    const main = worn['main-hand']
+    return main !== undefined && this.content.item(this.equipmentOf(entry)[main]!.item).weapon?.hands === 'two'
+  }
+  setEquipment(key: string, equipment: ItemSpec[]): void {
+    this.editCreature(key, (entry) => {
+      if (entry.hero) entry.hero.equipment = equipment
+      else entry.equipment = equipment
+    })
+  }
+
+  // ---- the selected thing ----
+
+  remove(): void {
+    const { selection } = this
+    if (!selection) return
+    this.selection = null
+    this.edit((scene) => {
+      if (selection.kind === 'creature') {
+        scene.creatures = scene.creatures.filter((c) => c.key !== selection.key)
+        for (const entry of scene.creatures) if (entry.belongsTo === selection.key) delete entry.belongsTo
+      } else (selection.kind === 'wall' ? scene.walls : scene.props).splice(selection.index, 1)
+    })
+  }
+  duplicate(): void {
+    const { selection, creature } = this
+    if (creature) {
+      const key = this.#freeKey(creature.key.replace(/-\d+$/, ''))
+      this.selection = { kind: 'creature', key }
+      this.edit((scene) => { scene.creatures.push({ ...structuredClone(creature), key, at: this.#inside([creature.at[0] + 1, creature.at[1] + 1]) }) })
+    } else if (selection?.kind === 'prop') {
+      const prop = this.scene.props[selection.index]!
+      this.selection = { kind: 'prop', index: this.scene.props.length }
+      this.edit((scene) => { scene.props.push({ ...prop, at: this.#inside([prop.at[0] + 1, prop.at[1]]) }) })
+    }
+  }
+  turn(degrees: number): void {
+    const { selection } = this
+    if (selection?.kind === 'prop') this.edit((scene) => { const prop = scene.props[selection.index]!; prop.turn = (prop.turn + degrees + 360) % 360 })
+  }
+  #inside(at: At): At {
+    const [width, height] = this.scene.size
+    return [Math.max(0, Math.min(width - 1, at[0])), Math.max(0, Math.min(height - 1, at[1]))]
+  }
+
+  // ---- the pointer ----
+
+  point(hit: Hit | null): void {
+    this.hit = hit
+    if (this.#drag && hit?.point) this.#dragTo(hit)
+    this.#changed()
+  }
+  /** The pointer goes down. True if this begins to drag something, so the camera stays still. */
+  press(hit: Hit, creatureId: string | null): boolean {
+    if (!hit.point) return false
+    const from = { ...hit.point }
+    const { tool } = this
+    if (tool.type === 'wall') {
+      const origin: At = [near(from.x, 0.5), near(from.y, 0.5)]
+      this.#drag = { before: this.scene, from, what: 'wall', origin }
+      return true
+    }
+    if (tool.type === 'rough' && hit.square) {
+      this.#drag = { before: this.scene, from, what: 'rough', clear: this.scene.difficult.includes(`${hit.square.x},${hit.square.y}`) }
+      this.#dragTo(hit)
+      this.#changed()
+      return true
+    }
+    if (tool.type !== 'select') return false
+    const key = creatureId ? Object.entries(this.prepared.ids).find(([, id]) => id === creatureId)?.[0] : undefined
+    this.selection = key ? { kind: 'creature', key } : hit.thing ? { kind: hit.thing.kind, index: hit.thing.index } : null
+    if (this.selection) this.#drag = { before: this.scene, from, what: 'move' }
+    this.#changed()
+    return this.selection !== null
+  }
+  #dragTo(hit: Hit): void {
+    const drag = this.#drag!
+    const { x, y } = hit.point!
+    const next = structuredClone(drag.before)
+    if (drag.what === 'rough') {
+      if (!hit.square) return
+      const key = `${hit.square.x},${hit.square.y}`
+      const now = new Set(this.scene.difficult)
+      if (drag.clear) now.delete(key)
+      else now.add(key)
+      if (now.size === this.scene.difficult.length) return
+      this.scene = { ...this.scene, difficult: [...now] }
+      return
+    }
+    if (drag.what === 'wall') {
+      const to: At = [near(x, 0.5), near(y, 0.5)]
+      if (this.tool.type !== 'wall' || (to[0] === drag.origin![0] && to[1] === drag.origin![1])) return
+      next.walls.push({ asset: this.tool.asset, from: drag.origin!, to, thickness: 1 })
+      this.scene = next
+      return
+    }
+    const [dx, dy] = [x - drag.from.x, y - drag.from.y]
+    const { selection } = this
+    if (selection?.kind === 'creature') {
+      const entry = next.creatures.find((c) => c.key === selection.key)!
+      entry.at = this.#inside([Math.round(entry.at[0] + dx), Math.round(entry.at[1] + dy)])
+    } else if (selection?.kind === 'prop') {
+      const prop = next.props[selection.index]!
+      prop.at = this.#inside([near(prop.at[0] + dx, 0.25), near(prop.at[1] + dy, 0.25)])
+    } else if (selection?.kind === 'wall') {
+      const wall = next.walls[selection.index]!
+      const by: At = [near(dx, 0.5), near(dy, 0.5)]
+      wall.from = [wall.from[0] + by[0], wall.from[1] + by[1]]
+      wall.to = [wall.to[0] + by[0], wall.to[1] + by[1]]
+    }
+    if (JSON.stringify(next) !== JSON.stringify(this.scene)) this.scene = next
+  }
+  release(): void {
+    const drag = this.#drag
+    this.#drag = null
+    if (!drag || drag.before === this.scene || JSON.stringify(drag.before) === JSON.stringify(this.scene)) {
+      if (drag) this.scene = drag.before
+      return this.#changed()
+    }
+    this.#past = [...this.#past.slice(-99), drag.before]
+    this.#future = []
+    this.#changed()
+  }
+  /** A click that dragged nothing: puts down what the tool holds. */
+  click(hit: Hit): void {
+    const { tool } = this
+    if (!hit.point || !hit.square) return
+    if (tool.type === 'creature') {
+      const { x, y } = hit.square
+      const key = this.#freeKey((tool.entry.hero?.name ?? tool.entry.monster!.slice('creature.'.length)).toLowerCase().replace(/[^a-z0-9]+/g, '-'))
+      this.edit((scene) => { scene.creatures.push({ ...structuredClone(tool.entry), key, at: [x, y] }) })
+      // Heroes are placed one by one, monsters in packs.
+      if (tool.entry.hero) this.select({ kind: 'creature', key })
+    } else if (tool.type === 'prop') {
+      const { x, y } = hit.square
+      this.edit((scene) => { scene.props.push({ asset: tool.asset, at: [x + 0.5, y + 0.5], turn: 0, scale: 1 }) })
+    } else if (tool.type === 'wall') {
+      this.edit((scene) => { scene.walls.push({ asset: tool.asset, from: [hit.square!.x + 0.5, hit.square!.y + 0.5], to: [hit.square!.x + 0.5, hit.square!.y + 0.5], thickness: 1 }) })
+    }
+  }
+
+  overlays(showBlocked: boolean): Overlays {
+    const { hit, tool } = this
+    const hover = tool.type !== 'select' && hit?.square ? [`${hit.square.x},${hit.square.y}`] : []
+    const creature = this.creature
+    return {
+      active: creature ? this.prepared.ids[creature.key]! : null,
+      squares: { hover, ...(showBlocked ? { blocked: this.map.walls, danger: this.map.obstacles } : {}), ...(tool.type === 'rough' ? { far: this.scene.difficult } : {}), target: this.#outline() },
+    }
+  }
+  /** Squares of the selected wall or prop. */
+  #outline(): string[] {
+    const { selection, scene } = this
+    if (!selection || selection.kind === 'creature') return []
+    const alone: Scene = { ...scene, walls: selection.kind === 'wall' ? [scene.walls[selection.index]!] : [], props: selection.kind === 'prop' ? [scene.props[selection.index]!] : [] }
+    const map = battleMap(alone, (asset) => ({ ...this.catalog.footprint(asset), blocks: 'movement' }))
+    if (map.obstacles.length > 0) return map.obstacles
+    const at = selection.kind === 'prop' ? scene.props[selection.index]!.at : scene.walls[selection.index]!.from
+    return [`${Math.floor(at[0])},${Math.floor(at[1])}`]
+  }
+}

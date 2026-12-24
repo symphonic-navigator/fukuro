@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import { change } from '@fukuro/rules'
-import { activeParty, battleMap, begin, joinParty, prepare, SceneSchema, type FootprintOf } from '../src/index.ts'
+import { activeParty, battleMap, begin, joinParty, playOut, prepare, prepareNext, SceneSchema, type FootprintOf } from '../src/index.ts'
 
 const content = loadRules()
 const footprint: FootprintOf = (asset) => ({ blocks: asset === 'table' ? 'movement' : asset === 'rug' ? 'none' : 'sight', x: 0.5, y: 0.5 })
@@ -48,5 +48,35 @@ describe('starting a scene', () => {
     const { state } = prepare(scene({ creatures: [{ key: 'a', hero: hero('fighter', 1), at: [2, 2] }, { key: 'b', hero: hero('wizard', 1), at: [3, 2] }] }), content)
     const later = change(state, content, (w) => joinParty(w, 'iselin', 'reserve')).state
     expect(activeParty(later)).toEqual(['brana'])
+  })
+})
+
+describe('the next fight', () => {
+  const s = scene({ size: [14, 12], creatures: [
+    { key: 'a', hero: hero('fighter', 5), at: [2, 4], controller: 'ai' }, { key: 'b', hero: hero('cleric', 5), at: [2, 6], controller: 'ai' },
+    { key: 'c', monster: 'creature.orc', at: [9, 4] }, { key: 'd', monster: 'creature.orc', at: [9, 7] },
+  ] })
+  const fought = () => {
+    const prepared = prepare(s, content, { seed: 5 })
+    const begun = begin(s, prepared, content, footprint)
+    if (!begun.ok) throw new Error(begun.reason)
+    return { ids: prepared.ids, state: playOut(begun.state, content).state }
+  }
+  it('heroes keep their wounds, or lose them in a rest; monsters are new', () => {
+    const { ids, state } = fought()
+    const next = prepareNext(s, state, ids, content)
+    expect(next.ids['a']).toBe(ids['a'])
+    expect(next.state.creatures[ids['a']!]!.damage).toBe(state.creatures[ids['a']!]!.damage)
+    const orcs = Object.values(next.state.creatures).filter((c) => c.definition === 'creature.orc')
+    expect(orcs.map((c) => [c.dead, c.damage])).toEqual([[false, 0], [false, 0]])
+    // Nothing is left of the old ones.
+    const owners = new Set(Object.keys(next.state.creatures))
+    for (const item of Object.values(next.state.items)) expect(item.where.at !== 'ground' && owners.has(item.where.creature)).toBe(true)
+    for (const { bearer } of Object.values(next.state.instances)) expect(bearer.kind === 'item' ? bearer.id in next.state.items : owners.has(bearer.id)).toBe(true)
+
+    const hurt = change(state, content, (w) => { w.creature(ids['a']!).damage = 20 }).state
+    expect(prepareNext(s, hurt, ids, content, { rest: true }).state.creatures[ids['a']!]!.damage).toBe(15)
+    const again = begin(s, next, content, footprint)
+    expect(again.ok).toBe(true)
   })
 })
