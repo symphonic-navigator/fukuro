@@ -1,6 +1,6 @@
 # Round 1: the playable fight
 
-*Status: draft, waiting for Chris's review. Written 2026-12-24 from the kickoff brief of the same day.*
+*Status: approved by Chris on 2026-12-24. Written the same day from the kickoff brief.*
 
 ## 1. What we are building and why
 
@@ -48,9 +48,13 @@ Dialogue and quests, real enemy AI, navigation across floors and rooms (Chris wo
 | 9 | Monsters run a **very simple AI**, with a per-creature switch to control them by hand | Chris | The real AI is planned separately |
 | 10 | **A party of any size** from the start, with pets and summoned creatures, and later temporary members | Chris | |
 | 11 | **Placeholder models**: colored polygons with shaders, rotatable camera, real assets later | Chris | The fight has to be fun first |
-| A | Combat movement on a **5-foot grid** | **open**, Chris leans towards it | Exact by the rules, unambiguous for reach and attacks of opportunity, testable |
+| 12 | Combat movement on a **5-foot grid**; exploration stays free | Chris | Free positioning is a "vanity feature"; he wants the board-game feel. Exact by the rules, unambiguous, testable |
+| 13 | **Partial squares** at slanted or round walls: a square with less than half its area free cannot be entered | Chris's idea | Keeps level building free |
+| 14 | At the start of a fight the figures **walk to their squares** | Chris | |
 
-**About A:** rules never calculate with squares themselves. They ask one module, `space`, for distance, adjacency, reach, areas, cover and reachable places. That keeps free movement possible later, at the price of writing a second `space`; positions in old saves would need a migration.
+**About 12:** rules never calculate with squares themselves. They ask one module, `space`, for distance, adjacency, reach, areas, cover and reachable places. That keeps free movement possible later, at the price of writing a second `space`; positions in old saves would need a migration.
+
+**Areas** follow the rulebook's counting from a grid intersection (every second diagonal counts double), so a burst with a 20-foot radius covers 44 squares. Chris's fallback, "at least half covered", would give 52. The rule sits in one function.
 
 Everything else in this document is a proposal by Claude, with its reason next to it. Approving the document approves those.
 
@@ -67,15 +71,17 @@ The core question is how content can bend the rules while the state stays plain,
 ### 3.1 One pure function
 
 ```ts
-execute(state, command, answers, content): Result
+execute(state, command, content): Result
+answer(state, choice, content): Result      // continues an open question
 
 type Result =
   | { status: 'done';     state: GameState; events: GameEvent[] }
-  | { status: 'question'; question: Question; preview: GameState; events: GameEvent[] }
+  | { status: 'question'; state: GameState; question: Question; preview: GameState; events: GameEvent[] }
   | { status: 'rejected'; reason: Rejection }
 ```
 
 - `state` is never changed; a new one comes back. Same inputs, same output, always.
+- With a question, `state` is the unchanged original plus the open command and the answers so far (`pending`).
 - `preview` is the state at the moment of the question, for drawing only: a hero interrupted after four squares stands on the fourth. It is never saved or built upon.
 - `events` always holds the whole command from its start, numbered. The app plays only the numbers it has not shown yet.
 - `events` are the full story of what happened, in order. The combat log, the animations and later sound all come from them; nobody else derives what happened.
@@ -129,7 +135,7 @@ state: { kills: 0 }
 modifiers:
   - { stat: damage.weapon, type: untyped, value: "min(state.kills * 2, 6)", when: { using: this-item } }
 on:
-  creature.dropped: { handler: count-kill, when: { by: self, using: this-item } }
+  creature.dropped: { as: by, handler: count-kill, when: { using: this-item } }
   rest: { handler: reset-state }
 ```
 
@@ -181,6 +187,8 @@ Three kinds, all present from the start:
 | Features | `feature.applying` (immunity lives here), `feature.applied`, `feature.expired` |
 | Actions | `actions.listing` (add or remove options), `action.paying` (change the cost), `resource.spending` |
 | Building | `spellbooks.assembling` (add, merge, replace, remove), `progression.assembling` (archetypes), `choices.listing` (available options, prerequisites) |
+
+**Every moment names its roles** (`attack.hit` has an attacker and a target). A feature says which role its bearer plays with `as`; without it, the first role counts, and `as: anyone` hears everything.
 
 **Order is fixed and visible:** priority band (`early`, `normal`, `late`, `final`), then creature id, then instance id. A chain of hooks deeper than 32 stops with an error that prints the chain, so "my reflect reflects your reflect" is a readable message and not a frozen tab.
 
