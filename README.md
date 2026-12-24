@@ -12,7 +12,8 @@ You need Node 22.18 or newer and pnpm (`mise install` sets up both).
 
 ```sh
 pnpm install
-pnpm studio                    # build a scene and fight in it, at http://localhost:5173
+pnpm studio                    # build a scene and fight in it, in a window of its own (Electron)
+pnpm dev                       # the same in the browser, at http://localhost:5173
 ```
 
 In Studio, pick a creature or a wall on the left and click into the scene. Everything about the selected thing is on the right: equipment, designed items, builds, numbers that unfold. **Fight** starts the fight. Drag with the left button to move the view, with the right button to turn it; the wheel zooms. Settings has the picture quality; Low is made for weak graphics chips, and can try FSR 1 there; **Show pictures per second** tells whether it helps. Under **Place** a scene can sit in a whole landscape instead of on a flat floor: `scenes/cave-lake.yaml` is a cave with a lake, where the shore, the rocks and the jetty decide which squares are open.
@@ -37,12 +38,14 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 | [`packages/render`](packages/render) | The stage: light, figures, effects, overlays, camera. WebGPU, or WebGL 2 where that is missing. | nothing of ours |
 | [`assets/base`](assets/base) | Placeholder walls, props, figures and a cave landscape, all made by code. | `render` |
 | [`apps/studio`](apps/studio) | Editor and sandbox. `pnpm build` in there makes a static page. | everything |
+| [`apps/desktop`](apps/desktop) | The Studio as a desktop program. | the built `studio` |
 
 ## Work on it
 
 | Command | What it does |
 |---|---|
-| `pnpm studio` | Starts the Studio. Saved scenes land in `scenes/` |
+| `pnpm studio` | Builds the Studio and opens it as a program. Saved scenes land in `scenes/`. The first start downloads Electron |
+| `pnpm dev` | The Studio in the browser, reloading while you change code |
 | `pnpm check` | Everything the CI checks |
 | `pnpm test` | All tests |
 | `pnpm typecheck` | TypeScript |

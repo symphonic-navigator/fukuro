@@ -1,7 +1,8 @@
-// Where scenes, saves and settings live: the folder of the repository during development, otherwise the browser.
+// Where scenes, saves and settings live: the folder of the repository during development and on the desktop, otherwise the browser.
 import bundled from 'virtual:scenes'
 
-const DEV = import.meta.env.DEV
+/** With the development server and in the desktop program, scenes are files in the folder. */
+const FOLDER = import.meta.env.DEV || location.protocol === 'fukuro:'
 const HEADERS = { 'x-fukuro': 'studio' }
 
 /** The browser's store may be missing or refuse, for example inside a frame. Then nothing is kept, and nothing breaks. */
@@ -23,7 +24,7 @@ export function keep(key: string, value: unknown): boolean {
 }
 
 export async function listScenes(): Promise<Record<string, string>> {
-  if (DEV) {
+  if (FOLDER) {
     try {
       const response = await fetch('/__scenes', { headers: HEADERS })
       if (response.ok) return (await response.json()) as Record<string, string>
@@ -33,7 +34,7 @@ export async function listScenes(): Promise<Record<string, string>> {
 }
 /** Says where the scene went, or null if it could not be kept. */
 export async function storeScene(file: string, text: string): Promise<string | null> {
-  if (DEV) {
+  if (FOLDER) {
     try {
       const response = await fetch(`/__scenes/${file}`, { method: 'PUT', headers: HEADERS, body: text })
       if (response.ok) return `scenes/${file}.yaml`

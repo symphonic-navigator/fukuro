@@ -1,0 +1,51 @@
+// The Studio in a window of its own. It shows the built pages and works in the folder "scenes" of this repository.
+import { readFile } from 'node:fs/promises'
+import { extname, join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { app, BrowserWindow, protocol, shell } from 'electron'
+import { answer } from '../studio/scenes-folder.ts'
+
+const PAGES = fileURLToPath(new URL('../studio/dist', import.meta.url))
+const SCENES = process.env['FUKURO_SCENES'] ?? fileURLToPath(new URL('../../scenes', import.meta.url))
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }
+
+// An address of its own, so that saves and settings have a home and nothing listens on the network.
+protocol.registerSchemesAsPrivileged([{ scheme: 'fukuro', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
+
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+async function serve(request: Request): Promise<Response> {
+  const path = decodeURIComponent(new URL(request.url).pathname)
+  if (path === '/__scenes' || path.startsWith('/__scenes/')) {
+    const { status, body } = answer(SCENES, request.method, path.slice('/__scenes/'.length), request.method === 'PUT' ? await request.text() : '')
+    return json(status, body)
+  }
+  const file = normalize(join(PAGES, path === '/' ? 'index.html' : path))
+  if (!file.startsWith(PAGES)) return json(403, { problem: 'outside of the Studio' })
+  try {
+    return new Response(new Uint8Array(await readFile(file)), { headers: { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' } })
+  } catch {
+    return json(404, { problem: `there is no ${path}` })
+  }
+}
+function open(): void {
+  const window = new BrowserWindow({ width: 1500, height: 950, minWidth: 400, minHeight: 500, title: 'Fukuro', backgroundColor: '#171113', autoHideMenuBar: true, webPreferences: { sandbox: true, contextIsolation: true } })
+  // The program shows the Studio and nothing else; links go to the browser.
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  window.webContents.on('will-navigate', (event) => { if (!event.url.startsWith('fukuro://studio/')) event.preventDefault() })
+  void window.loadURL('fukuro://studio/')
+}
+if (app.requestSingleInstanceLock()) {
+  app.on('second-instance', () => {
+    const [window] = BrowserWindow.getAllWindows()
+    if (window?.isMinimized()) window.restore()
+    window?.focus()
+  })
+  app.on('window-all-closed', () => app.quit())
+  void app.whenReady().then(() => {
+    protocol.handle('fukuro', serve)
+    open()
+  })
+} else app.quit()

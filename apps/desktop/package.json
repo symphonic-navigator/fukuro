@@ -1,0 +1,11 @@
+{
+  "name": "@fukuro/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Studio as a program of its own",
+  "license": "MPL-2.0",
+  "type": "module",
+  "main": "main.ts",
+  "scripts": { "start": "electron ." },
+  "devDependencies": { "@fukuro/studio": "workspace:*", "electron": "45.8.2" }
+}
