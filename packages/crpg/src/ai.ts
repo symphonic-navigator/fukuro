@@ -1,7 +1,7 @@
 // A very simple mind: strike what is near, walk to what isn't, cast what hurts most, help who is badly hurt.
 // It only knows chooseCommand() and decide(), so something better can take its place without touching anything else.
 import {
-  aimProblem, areaPreview, canReach, look, mainWeapon, optionsFor, parseDice, profile, space, threatenedSquares,
+  aimProblem, areaPreview, canReach, fullAttack, hitChance, look, mainWeapon, optionsFor, parseDice, previewAttack, profile, space, threatenedSquares,
   type AnyCommand, type Content, type GameState, type Options, type Point, type Question, type SpellOption, type World,
 } from '@fukuro/rules'
 
@@ -47,6 +47,9 @@ function think(w: World, actor: string): AnyCommand {
     const charge = o.charge.find((t) => t.problem === null)
     if (charge) return { type: 'charge', actor, target: charge.target }
   }
+  // What costs less than a standard action comes on top.
+  const extra = [...castIdeas(w, actor, o, enemies), ...useIdeas(w, actor, o, enemies)].filter((i) => i.worth > 0).sort((a, b) => b.worth - a.worth)[0]
+  if (o.turn.standard < 1 && extra) return extra.command
   // A caster who has just cast stays away from the blades.
   if (o.turn.standard < 1 && o.spells.some((s) => s.level > 0 && s.left > 0)) return endTurn
   return approach(w, actor, o, enemies) ?? endTurn
@@ -78,8 +81,13 @@ function attackIdeas(w: World, actor: string, o: Options): Idea[] {
       if (problem || !w.isUp(target)) continue
       const each = ((chance ?? 0) / 100) * Math.max(1, weaponDamage(w, actor, target, attack.weapon)) * appeal(w, target)
       ideas.push({ command: { type: 'attack', actor, target, weapon: attack.weapon }, worth: each })
-      if (o.fullAttack.problem === null && !o.fullAttack.running && o.fullAttack.slots.length > 1 && o.fullAttack.slots[0]!.weapon === attack.weapon) {
-        ideas.push({ command: { type: 'full-attack', actor, target }, worth: each * 1.6 })
+      if (o.fullAttack.problem !== null || o.fullAttack.running) continue
+      for (const style of [[], ...o.styles.map((s) => [s.id])]) {
+        const slots = fullAttack(w, actor, style)
+        if (slots.length < 2 || slots[0]!.weapon !== attack.weapon) continue
+        const worth = slots.reduce((sum, slot) => sum + (canReach(w, actor, target, slot.weapon) ? 0
+          : (hitChance(w, previewAttack(w, { attacker: actor, target, slot, tags: ['full-attack'] }), actor) / 100) * Math.max(1, weaponDamage(w, actor, target, slot.weapon) * (slot.offHand ? 0.8 : 1))), 0)
+        ideas.push({ command: { type: 'full-attack', actor, target, style }, worth: worth * appeal(w, target) })
       }
     }
   }
@@ -96,6 +104,11 @@ function grip(w: World, features: { feature: string }[]): number {
     else worth += Math.min(4, modifiers.filter((m) => typeof m.value === 'number' && m.value < 0).length * 1.5)
   }
   return worth
+}
+/** A rough guess at what a friendly effect is worth to one creature. */
+function boost(w: World, feature: string): number {
+  const { modifiers, on } = w.content.feature(feature)
+  return modifiers.filter((m) => (typeof m.value === 'number' ? m.value > 0 : !m.value.startsWith('-'))).length * 1.2 + (on['attacks.assembling'] ? 3 : 0) + (on['attack.hit'] ? 3 : 0)
 }
 function castIdeas(w: World, actor: string, o: Options, enemies: string[]): Idea[] {
   return o.spells.filter((s) => s.problem === null).flatMap((spell) => ideasFor(w, actor, spell, enemies, (aim) => ({
@@ -115,10 +128,13 @@ function ideasFor(w: World, actor: string, option: Pick<SpellOption, 'spell' | '
   const action = w.content.action(option.spell)
   const value = (expr: number | string | undefined, fallback: number) => (expr === undefined ? fallback : w.value(expr, undefined, { casterLevel: option.casterLevel }, actor))
   const damage = action.damage.reduce((sum, d) => sum + (d.dice ? average(d.dice) * value(d.times, 1) : 0) + value(d.bonus, 0), 0)
-  const pool = typeof action.params['feature'] === 'string' ? [{ feature: action.params['feature'] }] : []
+  // Handlers say in their params which features they hand out.
+  const pool = action.handler === 'end-features' ? [] : Object.values(action.params).filter((v): v is string => typeof v === 'string' && v.startsWith('feature.')).map((feature) => ({ feature }))
   const harmful = [...action.apply.filter((a) => a.to === 'target'), ...pool]
   const odds = action.attack ? 0.7 : 1
+  const strongest = typeof action.params['pool'] === 'number' ? action.params['pool'] : Infinity
   const hurt = (id: string): number => {
+    if (w.stat(id, 'level').total > strongest) return 0
     const types = action.damage.map((d) => d.type)
     if (types.length > 0 && types.every((type) => w.rule(id, `immune.${type}`))) return 0
     const kept = harmful.filter((f) => !w.has(id, f.feature) && !w.content.feature(f.feature).tags.some((tag) => w.rule(id, `immune.${tag}`)))
@@ -126,11 +142,24 @@ function ideasFor(w: World, actor: string, option: Pick<SpellOption, 'spell' | '
     if (descriptors.some((d) => w.rule(id, `immune.${d}`))) return 0
     return odds * Math.min(damage * (action.save?.effect === 'half' ? 0.75 : 1), w.hp(id) + 2) + 0.5 * grip(w, kept) * (action.target.except.some((t) => w.is(id, t)) ? 0 : 1)
   }
+  if (action.handler === 'strike') {
+    const weapon = mainWeapon(w, actor)
+    return option.targets.filter((t) => t.problem === null && enemies.includes(t.target) && w.isUp(t.target)).map(({ target }) => ({
+      command: command({ targets: [target] }), worth: (hitChance(w, previewAttack(w, { attacker: actor, target, slot: { weapon, label: 'strike', penalty: 0, offHand: false } }), actor) / 100) * weaponDamage(w, actor, target, weapon) * appeal(w, target),
+    }))
+  }
   const offensive = damage > 0 || grip(w, harmful) > 0
   const allowed = option.targets.filter((t) => t.problem === null).map((t) => t.target)
 
   if (action.heal) {
     if (action.save && !action.save.harmless) return []
+    if (option.kind === 'self') {
+      const squares = new Set(areaPreview(w, actor, option.spell, option.casterLevel, w.state.encounter!.positions[actor]!).map((s) => space.key(s.x, s.y)))
+      const each = average(action.heal.dice) * value(action.heal.times, 1)
+      const worth = w.present().filter((id) => !w.creature(id).dead && !w.is(id, action.target.except) && (action.target.who === 'anyone' || w.isAlly(actor, id)) && space.squaresOf(w, id).some((s) => squares.has(space.key(s.x, s.y))))
+        .reduce((sum, id) => sum + (w.isAlly(actor, id) ? (w.isUp(id) ? 1 : 2) : -1) * Math.min(each, w.creature(id).damage), 0)
+      return [{ command: command({}), worth }]
+    }
     const amount = average(action.heal.dice) * value(action.heal.times, 1) + value(action.heal.bonus, 0)
     return allowed.filter((id) => w.isAlly(actor, id) && !w.rule(id, 'heals-from-negative') && w.hp(id) < w.stat(id, 'hp').total * 0.4)
       .map((id) => ({ command: command({ targets: [id] }), worth: Math.min(amount, w.creature(id).damage) * (w.isUp(id) ? 1.2 : 2) }))
@@ -139,7 +168,27 @@ function ideasFor(w: World, actor: string, option: Pick<SpellOption, 'spell' | '
   if (ends.length > 0) {
     return allowed.filter((id) => w.isAlly(actor, id) && ends.some((f) => w.has(id, f))).map((id) => ({ command: command({ targets: [id] }), worth: 7 }))
   }
-  if (!offensive) return []
+  const here = w.state.encounter!.positions[actor]!
+  if (action.handler === 'summon') {
+    const near = enemies.flatMap((id) => space.NEIGHBOURS.map(([dx, dy]) => ({ x: w.state.encounter!.positions[id]!.x + dx, y: w.state.encounter!.positions[id]!.y + dy, elevation: 0 })))
+      .find((at) => aimProblem(w, { actor, action, casterLevel: option.casterLevel }, { at }) === null)
+    return near ? [{ command: command({ at: near }), worth: 5 }] : []
+  }
+  if (action.handler === 'stabilize') return allowed.filter((id) => w.isAlly(actor, id) && !w.creature(id).stable).map((id) => ({ command: command({ targets: [id] }), worth: 5 }))
+  if (action.handler === 'call-spiritual-weapon') return allowed.filter((id) => enemies.includes(id) && !w.has(actor, 'feature.spiritual-weapon')).map((id) => ({ command: command({ targets: [id] }), worth: 7 * appeal(w, id) }))
+  if (!offensive) {
+    // Blessings are for the time before the blades meet.
+    if (w.state.encounter!.round > 2) return []
+    const gain = (id: string): number => action.apply.filter((a) => a.to === 'target' && !w.has(id, a.feature)).reduce((sum, a) => sum + boost(w, a.feature), 0)
+    if (option.kind === 'self') {
+      const squares = new Set(areaPreview(w, actor, option.spell, option.casterLevel, here).map((s) => space.key(s.x, s.y)))
+      const touched = action.target.kind === 'self' ? [actor] : w.present().filter((id) => w.isAlly(actor, id) && w.isUp(id) && space.squaresOf(w, id).some((s) => squares.has(space.key(s.x, s.y))))
+      return [{ command: command({}), worth: touched.reduce((sum, id) => sum + gain(id), 0) }]
+    }
+    if (option.kind !== 'creatures') return []
+    const friends = allowed.filter((id) => w.isAlly(actor, id) && w.isUp(id) && gain(id) > 0).sort((a, b) => gain(b) - gain(a)).slice(0, option.count)
+    return friends.length > 0 ? [{ command: command({ targets: friends }), worth: friends.reduce((sum, id) => sum + gain(id), 0) }] : []
+  }
   if (option.kind === 'creatures') {
     if (action.shots === undefined && option.count > 1) {
       const chosen = allowed.filter((id) => enemies.includes(id)).sort((a, b) => hurt(b) - hurt(a)).slice(0, option.count)
@@ -188,6 +237,8 @@ function approach(w: World, actor: string, o: Options, enemies: string[]): AnyCo
     })
   }
   if (enemies.some((id) => canReach(w, actor, id, mainWeapon(w, actor)) === null)) return null
+  const step = o.steps.find(reaches)
+  if (step) return { type: 'step', actor, to: step }
   const near = o.moves.filter((move) => move.actions <= 1 && reaches(move.at)).sort((a, b) => Number(a.provokes) - Number(b.provokes) || a.cost - b.cost)[0]
   if (near) return { type: 'move', actor, path: near.path }
   // Too far for this turn: look for the way there and go as far as the legs carry.

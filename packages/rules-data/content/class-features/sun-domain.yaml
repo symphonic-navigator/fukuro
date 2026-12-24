@@ -1,0 +1,6 @@
+id: feature.sun-domain
+name: Sun Domain
+text: Channeled energy burns the undead harder, 1 point per level.
+kind: choice
+tags: [domain]
+rules: [{ rule: burns-undead, add: 1 }]

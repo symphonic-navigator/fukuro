@@ -1,0 +1,4 @@
+id: feature.cloak-of-resistance
+name: Cloak of Resistance
+kind: item-property
+modifiers: [{ stat: save.all, value: 1, type: resistance }]

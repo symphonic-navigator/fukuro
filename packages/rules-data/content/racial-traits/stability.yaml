@@ -1,0 +1,5 @@
+id: feature.stability
+name: Stability
+text: +4 against being tripped while standing on the ground.
+kind: racial-trait
+modifiers: [{ stat: cmd, value: 4, type: racial, when: { tag: trip } }]

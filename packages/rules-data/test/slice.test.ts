@@ -15,6 +15,15 @@ describe('monsters', () => {
     ['creature.orc', { hp: 6, ac: 13, touch: 10, flat: 13, fort: 3, ref: 0, will: -1, initiative: 0 }],
     ['creature.wolf', { hp: 13, ac: 14, touch: 12, flat: 12, fort: 5, ref: 5, will: 1, initiative: 2 }],
     ['creature.skeleton', { hp: 4, ac: 16, touch: 12, flat: 14, fort: 0, ref: 2, will: 2, initiative: 6 }],
+    ['creature.dog', { hp: 6, ac: 13, touch: 12, flat: 12, fort: 4, ref: 3, will: 1, initiative: 1 }],
+    ['creature.dire-rat', { hp: 5, ac: 14, touch: 14, flat: 11, fort: 3, ref: 5, will: 1, initiative: 3 }],
+    ['creature.fire-beetle', { hp: 4, ac: 12, touch: 11, flat: 12, fort: 2, ref: 0, will: 0, initiative: 0 }],
+    ['creature.zombie', { hp: 12, ac: 12, touch: 10, flat: 12, fort: 0, ref: 0, will: 3, initiative: 0 }],
+    ['creature.giant-spider', { hp: 16, ac: 14, touch: 13, flat: 11, fort: 4, ref: 4, will: 1, initiative: 3 }],
+    ['creature.ghoul', { hp: 13, ac: 14, touch: 12, flat: 12, fort: 2, ref: 2, will: 5, initiative: 2 }],
+    ['creature.ogre', { hp: 30, ac: 17, touch: 8, flat: 17, fort: 6, ref: 0, will: 3, initiative: -1 }],
+    ['creature.shadow', { hp: 19, ac: 15, touch: 15, flat: 12, fort: 3, ref: 3, will: 4, initiative: 2 }],
+    ['creature.troll', { hp: 63, ac: 16, touch: 11, flat: 14, fort: 11, ref: 4, will: 3, initiative: 2 }],
   ])('%s has the values of its stat block', (id, wanted) => {
     const t = table()
     const m = t.monster(id)

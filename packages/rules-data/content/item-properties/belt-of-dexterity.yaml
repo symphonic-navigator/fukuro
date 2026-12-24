@@ -1,0 +1,4 @@
+id: feature.belt-of-dexterity
+name: Belt of Dexterity
+kind: item-property
+modifiers: [{ stat: score.dex, value: 2, type: enhancement }]

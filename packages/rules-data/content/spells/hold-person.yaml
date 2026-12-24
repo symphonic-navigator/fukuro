@@ -1,0 +1,7 @@
+id: action.hold-person
+name: Hold Person
+text: A humanoid freezes in place, with a new save every turn.
+target: { kind: creature, range: "100 + 10 * caster.level", only: [humanoid] }
+save: { type: will, effect: negates }
+apply: [{ feature: feature.held, duration: { rounds: caster.level } }]
+spell: { lists: { cleric: 2, wizard: 3 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }

@@ -1,0 +1,7 @@
+id: feature.spiritual-weapon
+name: Spiritual Weapon
+text: Strikes at the start of each turn. When its enemy falls, it picks the next one.
+kind: spell-effect
+state: { target: "" }
+on:
+  turn.started: { handler: spiritual-weapon }

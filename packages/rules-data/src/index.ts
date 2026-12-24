@@ -6,6 +6,10 @@ import { HANDLERS } from './handlers/index.ts'
 export type RawDefinition = ContentPack['definitions'][number]
 export { HANDLERS }
 
-export const rulesPack = (definitions: RawDefinition[]): ContentPack => ({ name: 'rules-data', definitions, handlers: HANDLERS })
+/** Rules that only this content knows. */
+const RULES_OF_CONTENT = {
+  'burns-undead': { default: 0, doc: '1: channeled energy adds the cleric level to its damage against the undead.' },
+}
+export const rulesPack = (definitions: RawDefinition[]): ContentPack => ({ name: 'rules-data', definitions, handlers: HANDLERS, rules: RULES_OF_CONTENT })
 export const rulesContent = (definitions: RawDefinition[], ...more: ContentPack[]): Content => buildContent([CORE, rulesPack(definitions), ...more])
 export { hero, HEROES } from './heroes.ts'

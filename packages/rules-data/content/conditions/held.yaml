@@ -1,0 +1,8 @@
+id: feature.held
+name: Held
+text: Paralyzed. A Will save each turn breaks the hold, but takes the whole turn.
+kind: condition
+tags: [paralysis]
+rules: [{ rule: can-act, set: false }, { rule: helpless, set: true }, { rule: threatens, set: false }]
+on:
+  turn.started: { handler: save-to-end, params: { save: will, dc: state.dc, tags: [mind-affecting, enchantment, spell], costs-turn: true } }

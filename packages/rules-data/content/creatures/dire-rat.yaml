@@ -1,0 +1,16 @@
+id: creature.dire-rat
+name: Dire Rat
+text: The size of a terrier, and twice as rude.
+cr: 0.33
+type: animal
+alignment: N
+size: small
+speed: 40
+scores: { str: 10, dex: 17, con: 13, int: 2, wis: 13, cha: 4 }
+hitDice: 1
+hitDie: 8
+bab: 0
+saves: { fort: 2, ref: 2, will: 0 }
+attacks: [{ name: Bite, damage: 1d4, types: [piercing, slashing, bludgeoning] }]
+features: [feature.natural-weapons, feature.four-legs]
+skills: { stealth: 4, swim: 4 }

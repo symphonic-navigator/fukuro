@@ -1,0 +1,8 @@
+id: feature.enlarged
+name: Enlarged
+text: One size larger. +2 Strength, -2 Dexterity.
+kind: spell-effect
+modifiers:
+  - { stat: size-steps, value: 1 }
+  - { stat: score.str, value: 2, type: size }
+  - { stat: score.dex, value: -2, type: size }

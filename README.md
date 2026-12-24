@@ -14,7 +14,10 @@ You need Node 22.18 or newer and pnpm (`mise install` sets up both).
 pnpm install
 pnpm sim --heroes fighter:3,wizard:3 --monsters "orc*4,wolf" --seed 7             # one fight, told blow by blow
 pnpm sim --heroes fighter:3,wizard:3 --monsters "orc*4,wolf" --seed 7 --runs 500  # who wins how often
+pnpm sim --heroes two-handed-fighter:5,rogue:5,cleric:5,wizard:5 --monsters "troll,ghoul*3" --seed 3
 ```
+
+Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`, `wizard`. Monsters: `dire-rat`, `dog`, `fire-beetle`, `ghoul`, `giant-spider`, `goblin`, `ogre`, `orc`, `shadow`, `skeleton`, `troll`, `wolf`, `zombie`.
 
 ## Packages
 
@@ -32,7 +35,12 @@ pnpm sim --heroes fighter:3,wizard:3 --monsters "orc*4,wolf" --seed 7 --runs 500
 | `pnpm test` | All tests |
 | `pnpm typecheck` | TypeScript |
 | `pnpm validate` | Checks all content and says in sentences what is wrong |
+| `pnpm new` | Writes a small definition to start from |
+| `pnpm explain` | What a definition does, who uses it, where a number comes from |
+| `pnpm reference` | Writes the list of all hooks after you changed some |
 | `pnpm sim` | Simulates fights |
+
+**Your own weapons, spells, classes, monsters and mythic paths:** [docs/authoring](docs/authoring/README.md).
 
 Where the rules are ambiguous, [docs/rulings](docs/rulings/README.md) says what we chose.
 

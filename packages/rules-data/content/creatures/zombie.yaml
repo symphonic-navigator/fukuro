@@ -1,0 +1,16 @@
+id: creature.zombie
+name: Zombie
+text: Slow, patient, and not at all bothered by the hole in its chest.
+cr: 0.5
+type: undead
+alignment: NE
+size: medium
+speed: 30
+scores: { str: 17, dex: 10, con: null, int: null, wis: 10, cha: 10 }
+hitDice: 2
+hitDie: 8
+bab: 1
+saves: { fort: 0, ref: 0, will: 3 }
+naturalArmor: 2
+attacks: [{ name: Slam, damage: 1d6, types: [bludgeoning], strength: 1.5 }]
+features: [feature.natural-weapons, feature.undead-traits, feature.reduction-5-slashing, feature.shambling, feature.toughness]

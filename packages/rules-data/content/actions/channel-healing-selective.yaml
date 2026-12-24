@@ -1,0 +1,7 @@
+id: action.channel-healing-selective
+name: "Channel: Heal Friends"
+text: Allies within 30 feet regain 1d6 hit points per two levels.
+tags: [channel, positive]
+target: { kind: burst, size: 30, who: allies, except: [undead, construct] }
+uses: channel
+heal: { dice: 1d6, times: "floor((class.cleric + 1) / 2)" }

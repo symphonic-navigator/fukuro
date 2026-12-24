@@ -1,0 +1,9 @@
+id: feature.fire-domain
+name: Fire Domain
+text: Throws bolts of fire and knows the spells of wizards who like flames.
+kind: choice
+tags: [domain]
+resources: { fire-bolt: { max: "3 + mod.wis", per: rest } }
+actions: [action.fire-bolt]
+on:
+  spellbooks.assembling: { handler: book-spells, params: { book: class.cleric, spells: { action.burning-hands: 1, action.fireball: 3 } } }

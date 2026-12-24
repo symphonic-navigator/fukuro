@@ -1,5 +1,6 @@
 // pnpm sim --heroes fighter:3,wizard:3 --monsters orc*4,wolf --seed 7            one fight with its full log
 // pnpm sim --heroes fighter:3,wizard:3 --monsters orc*4,wolf --seed 7 --runs 1000  win rates and lengths
+// A mythic path is added with a plus: --heroes fighter:5+path.some-path:2
 import { parseArgs } from 'node:util'
 import { begin, describeAll, playOut, prepare, SceneSchema, type Scene } from '../packages/crpg/src/index.ts'
 import { hero } from '../packages/rules-data/src/index.ts'
@@ -18,8 +19,11 @@ const scene: Scene = SceneSchema.parse({
   name: 'simulation', size: [24, 20],
   creatures: [
     ...expand(values.heroes).map((text, i) => {
-      const [kind, level] = text.split(':')
-      return { key: `h${i}`, hero: hero(kind!, Number(level ?? 1)), at: [6 + Math.floor(i / 5) * -2, 7 + (i % 5) * 2], controller: 'ai' }
+      const [main, ...paths] = text.split('+')
+      const [kind, level] = main!.split(':')
+      const who = hero(kind!, Number(level ?? 1))
+      who.classes.push(...paths.map((path) => ({ id: path.split(':')[0]!, level: Number(path.split(':')[1] ?? 1) })))
+      return { key: `h${i}`, hero: who, at: [6 + Math.floor(i / 5) * -2, 7 + (i % 5) * 2], controller: 'ai' }
     }),
     ...expand(values.monsters).map((name, i) => ({ key: `m${i}`, monster: `creature.${name}`, at: [16 + Math.floor(i / 5) * 2, 7 + (i % 5) * 2] })),
   ],

@@ -1,0 +1,5 @@
+id: feature.shambling
+name: Shambling
+text: Only one action per turn.
+kind: monster-ability
+rules: [{ rule: single-action, set: true }]

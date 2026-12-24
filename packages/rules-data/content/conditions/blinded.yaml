@@ -1,0 +1,7 @@
+id: feature.blinded
+name: Blinded
+text: "Sees nothing: attacks miss half the time, -2 to AC, no Dexterity bonus."
+kind: condition
+tags: [blindness]
+modifiers: [{ stat: ac, value: -2 }]
+rules: [{ rule: blind, set: true }, { rule: loses-dex, set: true }]

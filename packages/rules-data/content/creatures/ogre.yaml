@@ -1,0 +1,18 @@
+id: creature.ogre
+name: Ogre
+text: Four hundred pounds of bad temper with a tree trunk.
+cr: 3
+type: humanoid
+subtypes: [giant]
+alignment: CE
+size: large
+speed: 40
+scores: { str: 21, dex: 8, con: 15, int: 6, wis: 10, cha: 7 }
+hitDice: 4
+hitDie: 8
+bab: 3
+saves: { fort: 4, ref: 1, will: 1 }
+naturalArmor: 5
+features: [feature.natural-weapons, feature.iron-will, feature.toughness]
+skills: { climb: 3, perception: 5 }
+equipment: [{ item: item.greatclub }, { item: item.hide }, { item: item.javelin }]

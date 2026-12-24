@@ -1,0 +1,7 @@
+id: feature.divine-favor
+name: Divine Favor
+text: A bonus on attack and weapon damage rolls.
+kind: spell-effect
+modifiers:
+  - { stat: attack, value: "min(3, max(1, floor(caster.level / 3)))", type: luck }
+  - { stat: damage.weapon, value: "min(3, max(1, floor(caster.level / 3)))", type: luck }

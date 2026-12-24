@@ -1,0 +1,8 @@
+id: feature.spider-poison
+name: Spider Poison
+text: 1d2 Strength damage each round until a Fortitude save succeeds.
+kind: condition
+tags: [poison]
+on:
+  feature.applied: { handler: poison, params: { ability: str, dice: 1d2, first: true } }
+  turn.started: { handler: poison, params: { ability: str, dice: 1d2 } }

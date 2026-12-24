@@ -1,0 +1,8 @@
+id: item.potion-of-cure-light-wounds
+name: Potion of Cure Light Wounds
+text: Heals 1d8+1.
+slot: none
+tags: [potion]
+use: action.cure-light-wounds
+useLevel: 1
+price: 50

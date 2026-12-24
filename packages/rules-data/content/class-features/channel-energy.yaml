@@ -1,0 +1,6 @@
+id: feature.channel-energy
+name: Channel Energy
+text: A wave of positive energy, 1d6 per two levels, that heals the living or burns the undead within 30 feet.
+kind: class-feature
+resources: { channel: { max: "3 + mod.cha", per: rest } }
+actions: [action.channel-healing, action.channel-destruction]

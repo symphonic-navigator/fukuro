@@ -1,0 +1,5 @@
+id: feature.knocked-out
+name: Knocked Out
+text: Unconscious.
+kind: condition
+rules: [{ rule: can-act, set: false }, { rule: helpless, set: true }, { rule: prone, set: true }, { rule: threatens, set: false }]

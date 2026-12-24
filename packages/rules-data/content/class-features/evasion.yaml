@@ -1,0 +1,5 @@
+id: feature.evasion
+name: Evasion
+text: No damage at all after a successful Reflex save, unless in medium or heavy armor.
+kind: class-feature
+rules: [{ rule: evasion, set: true, when: { not: { wearing: [medium, heavy] } } }]

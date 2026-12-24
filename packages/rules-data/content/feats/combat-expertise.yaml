@@ -1,0 +1,7 @@
+id: feature.combat-expertise
+name: Combat Expertise
+text: Trade accuracy for defense.
+kind: feat
+tags: [combat-feat]
+prerequisites: [{ value: score.int, min: 13 }]
+actions: [action.combat-expertise]

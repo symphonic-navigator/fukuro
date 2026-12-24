@@ -1,0 +1,6 @@
+id: item.cloak-of-resistance
+name: Cloak of Resistance
+text: +1 on all saves.
+slot: cloak
+features: [feature.cloak-of-resistance]
+price: 1000

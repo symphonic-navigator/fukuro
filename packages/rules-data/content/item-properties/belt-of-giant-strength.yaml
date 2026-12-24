@@ -1,0 +1,4 @@
+id: feature.belt-of-giant-strength
+name: Belt of Giant Strength
+kind: item-property
+modifiers: [{ stat: score.str, value: 2, type: enhancement }]

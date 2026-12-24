@@ -1,7 +1,7 @@
 // Handlers that many definitions share. Look here before writing a new one.
-import { defineHandler, HAPPENINGS, knockProne, maneuver, resolveAttack, space, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
+import { defineHandler, HAPPENINGS, knockProne, mainWeapon, maneuver, previewAttack, resolveAttack, space, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
 import { z } from 'zod'
-import { Amount, FeatureId, Lasting } from './params.ts'
+import { AbilityName, ActionId, Amount, FeatureId, Lasting } from './params.ts'
 
 export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
   defineHandler({
@@ -68,6 +68,33 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     },
   }),
   defineHandler({
+    name: 'count-roll-as', on: 'roll.after', doc: 'One number on the d20 counts as another, such as a natural 1 as 20. `purpose` is the beginning of the kind of roll ("attack", "save").',
+    params: z.strictObject({ from: z.number().int().min(1).max(20), to: z.number().int().min(1).max(20), purpose: z.string().default('') }),
+    run(ctx, event) { if (event.countsAs === ctx.params.from && event.purpose.startsWith(ctx.params.purpose)) event.countsAs = ctx.params.to },
+  }),
+  defineHandler({
+    name: 'gain', on: HAPPENINGS, doc: 'Adds uses to a resource, up to its maximum. With `empty: true` the resource begins at 0.',
+    params: z.strictObject({ uses: z.string(), amount: Amount.default(1) }),
+    run(ctx) { ctx.gain(ctx.self, ctx.params.uses, ctx.value(ctx.params.amount)) },
+  }),
+  defineHandler({
+    name: 'parry', on: 'attack.hit',
+    doc: 'Offers an attack roll against the one that has just hit in melee; a higher result turns the hit into a miss. Costs one use of a resource. Listen with `as: target`.',
+    params: z.strictObject({ uses: z.string() }),
+    run(ctx, event) {
+      // A touch from a spell has no weapon that could be turned aside.
+      if (event.negated || event.tags.includes('ranged') || event.weapon.startsWith('action.') || !ctx.isUp(ctx.self) || !ctx.rule(ctx.self, 'can-act') || !ctx.rule(ctx.self, 'can-attack')) return
+      const mine = previewAttack(ctx, { attacker: ctx.self, target: event.attacker, slot: { weapon: mainWeapon(ctx, ctx.self), label: 'parry', penalty: 0, offHand: false } })
+      if (!mine.profile.weapon?.melee || ctx.usesLeft(ctx.self, ctx.params.uses) < 1) return
+      if (!ctx.askYesNo(ctx.feature.id, ctx.self, `${ctx.name(ctx.self)}: parry the attack of ${ctx.name(event.attacker)} (${event.total})?`, { attacker: event.attacker, target: ctx.self })) return
+      if (!ctx.spend(ctx.self, ctx.params.uses)) return
+      const roll = ctx.d20(ctx.self, 'parry', mine.tags)
+      const bonus = mine.bonus + roll.bonus
+      event.negated = roll.natural + bonus > event.total
+      ctx.log({ type: 'check', actor: ctx.self, target: event.attacker, check: 'parry', natural: roll.natural, bonus, total: roll.natural + bonus, dc: event.total + 1, success: event.negated, parts: mine.parts })
+    },
+  }),
+  defineHandler({
     name: 'book-spells', on: 'spellbooks.assembling',
     doc: 'Bonus spells for a spellbook, each as soon as there are slots of its level. Without `book` they go into the first one.',
     params: z.strictObject({ book: z.string().optional(), spells: z.record(z.string().regex(/^action\./), z.number().int().min(0)) }),
@@ -75,6 +102,92 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
       const book = ctx.params.book ? event.books.find((b) => b.id === ctx.params.book) : event.books[0]
       if (book) for (const [spell, level] of Object.entries(ctx.params.spells)) if (level < book.slots.length) book.extra.push({ spell, level })
     },
+  }),
+  defineHandler({
+    name: 'book-conversions', on: 'spellbooks.assembling',
+    doc: 'Any prepared spell of at least the given level can be turned into these.',
+    params: z.strictObject({ book: z.string(), spells: z.record(z.string().regex(/^action\./), z.number().int().min(0)) }),
+    run(ctx, event) {
+      for (const [spell, level] of Object.entries(ctx.params.spells)) event.books.find((b) => b.id === ctx.params.book)?.conversions.push({ spell, level })
+    },
+  }),
+  defineHandler({
+    name: 'swap-action', on: 'actions.listing', doc: 'Puts a better action in the place of another.', params: z.strictObject({ from: ActionId, to: ActionId }),
+    run(ctx, event) { event.actions = event.actions.map((id) => (id === ctx.params.from ? ctx.params.to : id)) },
+  }),
+  defineHandler({
+    name: 'roll-state', on: HAPPENINGS, doc: 'Rolls dice into a value in the state of the feature.',
+    params: z.strictObject({ key: z.string(), dice: z.string(), bonus: Amount.default(0), max: z.number().default(Infinity) }),
+    run(ctx, event) {
+      if ('feature' in event && event.feature !== ctx.feature.id) return
+      const { key, dice, bonus, max } = ctx.params
+      ctx.instance.state[key] = Math.min(max, ctx.roll(dice, ctx.self, ctx.feature.name) + ctx.value(bonus))
+      ctx.touch()
+    },
+  }),
+  defineHandler({
+    name: 'hurt-bearer', on: HAPPENINGS, doc: 'The bearer loses hit points, past all resistances.', params: z.strictObject({ dice: z.string().optional(), amount: Amount.default(0) }),
+    run(ctx) {
+      const { dice, amount } = ctx.params
+      const total = (dice ? ctx.roll(dice, ctx.self, ctx.feature.name) : 0) + ctx.value(amount)
+      if (total > 0) ctx.damage({ target: ctx.self, source: ctx.self, parts: [{ amount: total, type: 'untyped', label: ctx.feature.name }], tags: ['self'] })
+    },
+  }),
+  defineHandler({
+    name: 'save-to-end', on: ['turn.started', 'turn.ended'], doc: 'A save ends the feature. With `costs-turn` a success takes the rest of the turn.',
+    params: z.strictObject({ save: z.enum(['fort', 'ref', 'will']), dc: Amount, tags: z.array(z.string()).default([]), 'costs-turn': z.boolean().default(false) }),
+    run(ctx) {
+      const { save, dc, tags } = ctx.params
+      if (!ctx.save(ctx.self, save, ctx.value(dc), { source: ctx.instance.source, against: ctx.feature.name, tags: [...ctx.feature.tags, ...tags] })) return
+      const turn = ctx.state.encounter?.turns[ctx.self]
+      if (turn && ctx.params['costs-turn']) Object.assign(turn, { standard: 0, move: 0 })
+      ctx.removeInstance(ctx.instance.id, 'shaken off')
+    },
+  }),
+  defineHandler({
+    name: 'weaken', on: ['attack.hit', 'damage.dealt'], doc: 'Ability damage to whoever is hit. With `kills` a score of 0 means death.', params: z.strictObject({ ability: AbilityName, dice: z.string(), kills: z.boolean().default(false) }),
+    run(ctx, event) {
+      const { ability, dice, kills } = ctx.params
+      const { target } = event
+      if (ctx.creature(target).dead) return
+      ctx.abilityDamage(target, ability, ctx.roll(dice, ctx.self, ctx.feature.name), ctx.self)
+      if (kills && ctx.creature(target).scores[ability] !== null && ctx.stat(target, `score.${ability}`).total <= 0) ctx.kill(target, ctx.self)
+    },
+  }),
+  defineHandler({
+    name: 'poison', on: ['feature.applied', 'turn.started'],
+    doc: 'Ability damage to the bearer. A save against state.dc ends it; `first` is the dose right after the bite, which has already had its save.',
+    params: z.strictObject({ ability: AbilityName, dice: z.string(), first: z.boolean().default(false) }),
+    run(ctx, event) {
+      const { ability, dice, first } = ctx.params
+      if (first !== ('feature' in event) || ('feature' in event && event.feature !== ctx.feature.id)) return
+      const { source } = ctx.instance
+      if (!first && ctx.save(ctx.self, 'fort', Number(ctx.instance.state['dc'] ?? 10), { source, against: ctx.feature.name, tags: ctx.feature.tags })) return ctx.removeInstance(ctx.instance.id, 'overcome')
+      ctx.abilityDamage(ctx.self, ability, ctx.roll(dice, source, ctx.feature.name), source)
+    },
+  }),
+  defineHandler({
+    name: 'rend', on: 'attacks.finished', doc: 'Enough hits of one kind on the same target in a full attack do extra damage.',
+    params: z.strictObject({ label: z.string(), hits: z.number().int(), dice: z.string(), bonus: Amount.default(0) }),
+    run(ctx, event) {
+      const { label, hits, dice, bonus } = ctx.params
+      for (const target of new Set(event.hits.map((h) => h.target))) {
+        if (event.hits.filter((h) => h.target === target && h.label === label).length < hits || ctx.creature(target).dead) continue
+        ctx.damage({ target, source: ctx.self, parts: [{ amount: ctx.roll(dice, ctx.self, ctx.feature.name) + ctx.value(bonus), type: 'slashing', label: ctx.feature.name }] })
+      }
+    },
+  }),
+  defineHandler({
+    name: 'stop-regeneration', on: 'damage.dealt', doc: 'Some kinds of damage hold up regeneration until the end of the next recovery.', params: z.strictObject({ types: z.array(z.string()) }),
+    run(ctx, event) {
+      if (!event.types.some((type) => ctx.params.types.includes(type))) return
+      ctx.instance.state['burned'] = 1
+      ctx.touch()
+    },
+  }),
+  defineHandler({
+    name: 'regeneration', on: 'creature.dying', doc: 'Cannot die unless state.burned is set.',
+    run(ctx, event) { if (Number(ctx.instance.state['burned']) === 0) event.prevented = true },
   }),
   defineHandler({
     name: 'extra-damage', on: 'damage.building',
@@ -90,19 +203,20 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
   }),
   defineHandler({
     name: 'apply-on-hit', on: ['damage.dealt', 'attack.hit'],
-    doc: 'Puts a condition on whoever is hit, after a save if one is given. At damage.dealt it only works if damage got through.',
+    doc: 'Puts a condition on whoever is hit, after a save if one is given. At damage.dealt it only works if damage got through. `rounds` rolls the duration, such as 1d4+1.',
     params: z.strictObject({
-      feature: FeatureId, duration: Lasting.default('permanent'), save: z.strictObject({ type: z.enum(['fort', 'ref', 'will']), dc: Amount }).optional(),
+      feature: FeatureId, duration: Lasting.default('permanent'), rounds: z.string().optional(), save: z.strictObject({ type: z.enum(['fort', 'ref', 'will']), dc: Amount }).optional(),
       state: z.record(z.string(), Amount).default({}),
     }),
     run(ctx, event) {
-      const { feature, duration, save, state } = ctx.params
+      const { feature, rounds, save, state } = ctx.params
       const { target } = event
       if (ctx.creature(target).dead) return
       const { tags, name } = ctx.content.feature(feature)
       if (tags.some((tag) => ctx.rule(target, `immune.${tag}`))) return ctx.log({ type: 'immune', target, to: name })
       const dc = save ? ctx.value(save.dc) : 0
       if (save && ctx.save(target, save.type, dc, { source: ctx.self, against: ctx.feature.name, tags })) return
+      const duration = rounds ? { rounds: ctx.roll(rounds, ctx.self, name) } : ctx.params.duration
       ctx.applyFeature(target, feature, { source: ctx.self, duration, state: { dc, ...Object.fromEntries(Object.entries(state).map(([key, value]) => [key, ctx.value(value)])) } })
     },
   }),

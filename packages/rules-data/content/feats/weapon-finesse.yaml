@@ -1,0 +1,6 @@
+id: feature.weapon-finesse
+name: Weapon Finesse
+text: Light weapons, rapiers and natural attacks use Dexterity instead of Strength to hit.
+kind: feat
+tags: [combat-feat]
+rules: [{ rule: finesse, set: true }]

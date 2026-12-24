@@ -1,0 +1,6 @@
+id: feature.overhand-chop
+name: Overhand Chop
+text: A single attack or charge with a two-handed weapon adds double the Strength bonus to damage.
+kind: class-feature
+modifiers:
+  - { stat: damage.weapon, value: "max(0, 2 * mod.str - floor(1.5 * mod.str))", when: { all: [{ tag: melee }, { tag: two-handed }, { not: { tag: [full-attack, opportunity] } }] } }

@@ -1,0 +1,5 @@
+id: feature.hardy
+name: Hardy
+text: +2 on saves against poison and spells.
+kind: racial-trait
+modifiers: [{ stat: save.all, value: 2, type: racial, when: { tag: [poison, spell] } }]

@@ -1,0 +1,7 @@
+id: feature.precise-shot
+name: Precise Shot
+text: No penalty for shooting into melee.
+kind: feat
+tags: [combat-feat]
+prerequisites: [{ feature: feature.point-blank-shot }]
+rules: [{ rule: into-melee-penalty, set: 0 }]

@@ -1,0 +1,8 @@
+id: item.potion-of-bulls-strength
+name: Potion of Bull's Strength
+text: +4 Strength for three minutes.
+slot: none
+tags: [potion]
+use: action.bulls-strength
+useLevel: 3
+price: 300

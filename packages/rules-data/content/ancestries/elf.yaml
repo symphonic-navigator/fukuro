@@ -1,0 +1,8 @@
+id: ancestry.elf
+name: Elf
+text: Graceful, long-lived, hard to put to sleep.
+size: medium
+speed: 30
+subtypes: [elf]
+scores: { dex: 2, int: 2, con: -2 }
+features: [feature.sleepless-blood, feature.elven-magic, feature.keen-senses, feature.elven-weapons]

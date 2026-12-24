@@ -1,0 +1,4 @@
+id: feature.belt-of-constitution
+name: Belt of Constitution
+kind: item-property
+modifiers: [{ stat: score.con, value: 2, type: enhancement }]

@@ -1,6 +1,6 @@
 // Runs actions and spells from their building blocks.
 import { bookState, spellbooks, spellLevelIn } from './build.ts'
-import { fight, losesDex, provoke, resolveAttack, sees, threatRange, triggerReady } from './combat.ts'
+import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady } from './combat.ts'
 import type { Book, DamagePart } from './moments.ts'
 import { DAMAGE_TYPES, type Action, type Cost, type Json } from './schema.ts'
 import * as space from './space.ts'
@@ -37,6 +37,10 @@ export const actionValue = (w: World, p: Pick<Performance, 'actor' | 'casterLeve
 
 export function rangeOf(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>): number {
   const { range } = p.action.target
+  if (range === 'weapon') {
+    const weapon = profile(w, p.actor, mainWeapon(w, p.actor))
+    return weapon.ranged ? weapon.range * 10 : (weapon.reach?.max ?? w.stat(p.actor, 'reach').total)
+  }
   return range === 'touch' ? w.stat(p.actor, 'reach').total : actionValue(w, p, range)
 }
 export function maxTargets(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>): number {
@@ -52,8 +56,11 @@ export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' 
   if (target.who === 'enemies' && w.isAlly(p.actor, id)) return 'only against enemies'
   if (target.only.length > 0 && !w.is(id, target.only)) return `only affects ${target.only.join(', ')}`
   if (w.is(id, target.except)) return `does not affect ${target.except.join(', ')}`
+  if (target.maxHitDice !== undefined && w.stat(id, 'level').total > target.maxHitDice) return `only affects creatures with up to ${target.maxHitDice} hit dice`
+  if (p.action.tags.includes('only-dying') && !w.has(id, 'feature.dying')) return 'is not dying'
   if (!w.state.encounter || id === p.actor) return null
   if (!sees(w, p.actor, id)) return 'cannot be seen'
+  if (target.range === 'weapon') return w.rule(p.actor, 'can-attack') ? canReach(w, p.actor, id, mainWeapon(w, p.actor)) : 'cannot attack now'
   const from = space.squaresOf(w, p.actor)
   const to = space.squaresOf(w, id)
   if (target.range === 'touch' ? !space.withinReach(from, to, rangeOf(w, p)) : space.distanceOf(from, to) > rangeOf(w, p)) return 'out of range'
@@ -114,6 +121,8 @@ export function perform(w: World, p: Performance): void {
   const targets = action.shots !== undefined ? spread(caught, maxTargets(w, p)) : caught
   const tags = [...new Set([...p.tags, ...action.tags, ...(action.spell ? ['spell', action.spell.school, ...action.spell.descriptors] : [])])]
   const shared = action.target.kind !== 'creature' && action.shots === undefined ? rollDamage(w, p) : null
+  // One roll for everyone in an area.
+  const healed = action.heal && action.target.kind !== 'creature' && targets.length > 0 ? w.roll(action.heal.dice, actor, action.name, actionValue(w, p, action.heal.times, 1)) : null
   const saved = new Map<string, boolean>()
   const resisted = new Map<string, boolean>()
   const failed: string[] = []
@@ -145,13 +154,13 @@ export function perform(w: World, p: Performance): void {
       applyAll(w, p, target, 'succeeded')
       continue
     }
-    const parts = shared ? shared.map((d) => ({ ...d })) : rollDamage(w, p)
+    const parts = shared ? shared.filter((d) => hurts(w, d, target)).map(({ only: _only, except: _except, ...d }) => d) : rollDamageAgainst(w, p, target)
     if (parts.length > 0) {
       const extra = w.stat(actor, 'damage.spell', { tags, target }).total
       // An area takes the bonus with its one roll; of several missiles or rays only the first that strikes gets it.
       if (extra > 0 && action.spell && (shared || !bonusGiven)) parts[0]!.amount += extra
       bonusGiven = true
-      if (critical) parts.push(...rollDamage(w, p).map((d) => ({ ...d, label: `${d.label} (critical)` })))
+      if (critical) parts.push(...rollDamageAgainst(w, p, target).map((d) => ({ ...d, label: `${d.label} (critical)` })))
       const reflex = action.save?.type === 'ref' && action.save.effect === 'half'
       const none = reflex && success && Boolean(w.rule(target, 'evasion', { tags }))
       const half = action.save?.effect === 'half' && (success || (reflex && Boolean(w.rule(target, 'improved-evasion', { tags }))))
@@ -159,7 +168,7 @@ export function perform(w: World, p: Performance): void {
       else w.damage({ target, source: actor, parts, tags, half, critical })
     }
     if (action.heal) {
-      const amount = w.roll(action.heal.dice, actor, action.name, actionValue(w, p, action.heal.times, 1)) + actionValue(w, p, action.heal.bonus)
+      const amount = (healed ?? w.roll(action.heal.dice, actor, action.name, actionValue(w, p, action.heal.times, 1))) + actionValue(w, p, action.heal.bonus)
       if (w.rule(target, 'heals-from-negative') && action.tags.includes('positive')) {
         w.damage({ target, source: actor, parts: [{ amount, type: 'positive', label: action.name }], tags, half: success })
       } else w.heal(target, amount, actor)
@@ -188,8 +197,15 @@ function affected(w: World, p: Performance, id: string): boolean {
 /** Distributes missiles evenly over the chosen targets. */
 const spread = (targets: string[], shots: number): string[] => (targets.length === 0 ? [] : Array.from({ length: shots }, (_, i) => targets[i % targets.length]!))
 
-function rollDamage(w: World, p: Performance): DamagePart[] {
+type Aimed = DamagePart & { only: string[]; except: string[] }
+const hurts = (w: World, d: { only: string[]; except: string[] }, target: string): boolean => (d.only.length === 0 || w.is(target, d.only)) && !w.is(target, d.except)
+function rollDamageAgainst(w: World, p: Performance, target: string): DamagePart[] {
+  const damage = p.action.damage.filter((d) => hurts(w, d, target))
+  return rollDamage(w, { ...p, action: { ...p.action, damage } }).map(({ only: _only, except: _except, ...d }) => d)
+}
+function rollDamage(w: World, p: Performance): Aimed[] {
   return p.action.damage.map((d) => ({
+    only: d.only, except: d.except,
     amount: (d.dice ? w.roll(d.dice, p.actor, p.action.name, actionValue(w, p, d.times, 1)) : 0) + actionValue(w, p, d.bonus),
     type: d.type, label: p.action.name,
   }))
@@ -230,12 +246,12 @@ function touchAttack(w: World, p: Performance, target: string, tags: string[]): 
     critical = second.natural === 20 || (second.natural !== 1 && confirm.total >= against)
   }
   let negated = false
-  if (hit) negated = w.emit('attack.hit', { attacker: p.actor, target, weapon: p.action.id, tags: attackTags, natural: roll.natural, critical, negated: false }).negated
+  if (hit) negated = w.emit('attack.hit', { attacker: p.actor, target, weapon: p.action.id, tags: attackTags, natural: roll.natural, bonus: attack.total + roll.bonus, total, ac: against, critical, negated: false }).negated
   w.log({
     type: 'attack', attacker: p.actor, target, weapon: p.action.id, label: p.action.name, ranged, touch: true, opportunity: false, natural: roll.natural, bonus: attack.total + roll.bonus, total, ac: against,
     outcome: negated ? 'negated' : critical ? 'critical' : hit ? 'hit' : concealed ? 'concealed' : 'miss', confirm, parts: attack.parts, acParts: ac.parts,
   })
-  if (!hit) w.emit('attack.missed', { attacker: p.actor, target, weapon: p.action.id, tags: attackTags, natural: roll.natural })
+  if (!hit) w.emit('attack.missed', { attacker: p.actor, target, weapon: p.action.id, tags: attackTags, natural: roll.natural, bonus: attack.total + roll.bonus, total, ac: against })
   return !hit || negated ? 'miss' : critical ? 'critical' : 'hit'
 }
 function resists(w: World, p: Performance, target: string, tags: string[]): boolean {

@@ -1,0 +1,5 @@
+id: feature.keen
+name: Keen
+text: Threatens critical hits twice as often.
+kind: item-property
+rules: [{ rule: crit-range-factor, set: 2, when: { using: this-item } }]

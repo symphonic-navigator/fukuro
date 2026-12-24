@@ -1,0 +1,7 @@
+id: action.slow
+name: Slow
+text: One creature per level can only do one thing per turn, moves at half speed, and suffers -1 on attacks, AC and Reflex saves.
+target: { kind: creatures, range: "25 + 5 * floor(caster.level / 2)", count: caster.level }
+save: { type: will, effect: negates }
+apply: [{ feature: feature.slowed, duration: { rounds: caster.level } }]
+spell: { lists: { wizard: 3 }, school: transmutation, resistance: true }

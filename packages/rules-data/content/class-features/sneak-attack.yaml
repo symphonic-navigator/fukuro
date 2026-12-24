@@ -1,0 +1,10 @@
+id: feature.sneak-attack
+name: Sneak Attack
+text: 1d6 extra damage, and 1d6 more every two levels, against anyone who is flanked or cannot dodge.
+kind: class-feature
+on:
+  damage.building:
+    as: source
+    handler: extra-damage
+    params: { dice: 1d6, times: "floor((class.rogue + 1) / 2)", type: weapon, precision: true }
+    when: { all: [{ tag: [flanking, denied-dex] }, { tag: [melee, within-30] }] }

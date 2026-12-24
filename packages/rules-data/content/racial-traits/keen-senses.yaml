@@ -1,0 +1,5 @@
+id: feature.keen-senses
+name: Keen Senses
+text: +2 on Perception checks.
+kind: racial-trait
+modifiers: [{ stat: skill.perception, value: 2, type: racial }]

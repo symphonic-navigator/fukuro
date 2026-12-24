@@ -1,0 +1,5 @@
+id: feature.mindless
+name: Mindless
+text: Immune to everything that affects the mind.
+kind: monster-ability
+rules: [{ rule: immune.mind-affecting, set: true }]

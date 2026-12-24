@@ -1,0 +1,6 @@
+id: feature.spider-bite
+name: Poisonous Bite
+text: Fortitude save, or the poison takes 1d2 Strength now and for up to three more rounds. One save ends it.
+kind: monster-ability
+on:
+  damage.dealt: { as: source, handler: apply-on-hit, params: { feature: feature.spider-poison, duration: { rounds: 4 }, save: { type: fort, dc: "10 + floor(level / 2) + mod.con + 2" } }, when: { using: this-item } }

@@ -1,0 +1,7 @@
+id: action.stabilize
+name: Stabilize
+text: A dying creature stops bleeding.
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)" }
+tags: [only-dying]
+handler: stabilize
+spell: { lists: { cleric: 0 }, school: conjuration }

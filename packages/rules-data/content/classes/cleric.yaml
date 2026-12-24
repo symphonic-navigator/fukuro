@@ -1,0 +1,22 @@
+id: class.cleric
+name: Cleric
+text: Carries the power of a deity into battle, heals friends and burns the undead.
+hitDie: 8
+bab: three-quarters
+goodSaves: [fort, will]
+skills: [diplomacy, heal, sense-motive, spellcraft]
+table:
+  1: [feature.simple-weapons, feature.light-armor, feature.medium-armor, feature.shields, feature.channel-energy, feature.spontaneous-healing, feature.domain-slots]
+choices:
+  domain: { at: [1, 1], tag: domain }
+casting:
+  list: cleric
+  ability: wis
+  kind: prepared
+  arcane: false
+  slots:
+    1: [3, 1]
+    2: [4, 2]
+    3: [4, 2, 1]
+    4: [4, 3, 2]
+    5: [4, 3, 2, 1]

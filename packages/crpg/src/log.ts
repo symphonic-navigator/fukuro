@@ -34,6 +34,7 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
         `${name(event.attacker)} ${how}${verb} ${name(event.target)} (${event.label}: ${event.natural} ${signed(event.bonus)} = ${event.total} vs ${event.touch ? 'touch ' : ''}AC ${event.ac}${confirm})`, details)
     }
     case 'damage': {
+      if (event.parts.length === 0) return null
       const rows: CountedPart[] = event.parts.map((p, i) => ({ value: p.taken, type: 'untyped', label: `${p.label}, ${p.type}: ${p.rolled}${p.note ? ` (${p.note})` : ''}`, source: String(i), counts: true }))
       const why = event.amount === 0 ? event.parts.map((p) => p.note).filter(Boolean)[0] : undefined
       return line('bad', event.amount === 0 ? `${name(event.target)} takes no damage${why ? ` (${why})` : ''}.` : `${name(event.target)} takes ${event.amount} damage${event.taken < event.amount ? `, ${event.amount - event.taken} of it from temporary hit points` : ''}. ${event.hp} HP left.`, [{ title: `Damage ${event.amount}`, parts: rows }])

@@ -23,11 +23,17 @@ export const ACTIONS: ActionHandler<any>[] = [
     },
   }),
   defineActionHandler({
+    name: 'strike', doc: 'One attack with the weapon in hand at the full bonus. Use it with `range: weapon`.',
+    run(ctx) {
+      for (const target of ctx.targets) resolveAttack(ctx, { attacker: ctx.self, target, slot: { weapon: mainWeapon(ctx, ctx.self), label: ctx.action.name.toLowerCase(), penalty: 0, offHand: false } })
+    },
+  }),
+  defineActionHandler({
     name: 'fly-weapon', doc: 'The melee weapon in hand attacks from afar, with the casting ability instead of Dexterity.',
     run(ctx) {
       const weapon = mainWeapon(ctx, ctx.self)
       const p = profile(ctx, ctx.self, weapon)
-      if (!p.weapon?.melee) return ctx.note('needs a melee weapon in hand')
+      if (!p.weapon?.melee) ctx.refuse('needs a melee weapon in hand')
       provoke(ctx, ctx.self, 'shooting')
       if (!ctx.isUp(ctx.self)) return
       for (const target of ctx.targets) {

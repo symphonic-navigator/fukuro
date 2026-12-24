@@ -1,0 +1,10 @@
+id: archetype.two-handed-fighter
+name: Two-Handed Fighter
+text: Gives up finesse and armor training to swing big weapons with everything he has.
+of: class.fighter
+removes: [feature.bravery, feature.armor-training]
+adds:
+  2: [feature.shattering-strike]
+  3: [feature.overhand-chop]
+choices:
+  weapon-training: { at: [5], from: [feature.two-handed-training] }

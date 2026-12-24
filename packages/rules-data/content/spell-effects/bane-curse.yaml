@@ -1,0 +1,7 @@
+id: feature.bane-curse
+name: Bane
+text: "-1 on attack rolls and on saves against fear."
+kind: spell-effect
+modifiers:
+  - { stat: attack, value: -1 }
+  - { stat: save.all, value: -1, when: { tag: fear } }

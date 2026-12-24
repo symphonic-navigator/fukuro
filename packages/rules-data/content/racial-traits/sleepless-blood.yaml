@@ -1,0 +1,6 @@
+id: feature.sleepless-blood
+name: Sleepless Blood
+text: Immune to magical sleep, +2 on saves against enchantments.
+kind: racial-trait
+modifiers: [{ stat: save.all, value: 2, type: racial, when: { tag: enchantment } }]
+rules: [{ rule: immune.sleep, set: true }]

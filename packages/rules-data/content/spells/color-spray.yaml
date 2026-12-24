@@ -1,0 +1,8 @@
+id: action.color-spray
+name: Color Spray
+text: "Clashing colors in a 15-foot cone. Up to 2 hit dice: unconscious, then blind, then stunned. Up to 4: blind and stunned. More: stunned for a round."
+target: { kind: cone, size: 15 }
+save: { type: will, effect: negates }
+handler: color-spray
+params: { out: feature.knocked-out, blind: feature.blinded, stunned: feature.stunned }
+spell: { lists: { wizard: 1 }, school: illusion, descriptors: [mind-affecting], resistance: true }

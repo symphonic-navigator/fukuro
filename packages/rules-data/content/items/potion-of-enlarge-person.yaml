@@ -1,0 +1,8 @@
+id: item.potion-of-enlarge-person
+name: Potion of Enlarge Person
+text: Twice the size for a minute.
+slot: none
+tags: [potion]
+use: action.enlarge-person
+useLevel: 1
+price: 50

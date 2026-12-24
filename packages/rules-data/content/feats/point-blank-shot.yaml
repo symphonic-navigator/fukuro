@@ -1,0 +1,8 @@
+id: feature.point-blank-shot
+name: Point-Blank Shot
+text: +1 on ranged attack and damage rolls within 30 feet.
+kind: feat
+tags: [combat-feat]
+modifiers:
+  - { stat: attack, value: 1, when: { all: [{ tag: ranged }, { tag: within-30 }] } }
+  - { stat: damage.weapon, value: 1, when: { all: [{ tag: ranged }, { tag: within-30 }] } }

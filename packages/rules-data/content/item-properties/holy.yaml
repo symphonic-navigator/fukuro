@@ -1,0 +1,6 @@
+id: feature.holy
+name: Holy
+text: Blessed. +2d6 damage against evil creatures.
+kind: item-property
+tags: [counts-as-good]
+on: { damage.building: { as: source, handler: extra-damage, params: { dice: 2d6, type: holy }, when: { all: [{ using: this-item }, { target-is: evil }] } } }

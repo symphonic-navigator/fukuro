@@ -1,0 +1,5 @@
+id: feature.channel-resistance-2
+name: Channel Resistance +2
+text: +2 on saves against channeled energy.
+kind: monster-ability
+modifiers: [{ stat: save.will, value: 2, when: { tag: channel } }]

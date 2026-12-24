@@ -1,0 +1,8 @@
+id: action.enlarge-person
+name: Enlarge Person
+text: A humanoid doubles in size. +2 Strength, -2 Dexterity, more reach, bigger weapons.
+cost: 1-round
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", only: [humanoid] }
+save: { type: fort, effect: negates, harmless: true }
+apply: [{ feature: feature.enlarged, duration: { minutes: caster.level } }]
+spell: { lists: { wizard: 1 }, school: transmutation, resistance: true }

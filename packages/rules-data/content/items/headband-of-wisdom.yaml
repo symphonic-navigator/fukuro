@@ -1,0 +1,6 @@
+id: item.headband-of-wisdom
+name: Headband of Wisdom
+text: +2 Wisdom.
+slot: head
+features: [feature.headband-of-wisdom]
+price: 4000

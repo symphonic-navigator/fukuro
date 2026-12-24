@@ -247,7 +247,7 @@ export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critic
   }
   let negated = false
   if (hit) {
-    const event = w.emit('attack.hit', { ...facts, tags: p.tags, natural: roll.natural, critical, negated: false })
+    const event = w.emit('attack.hit', { ...facts, tags: p.tags, natural: roll.natural, bonus, total, ac: p.ac, critical, negated: false })
     negated = event.negated
     critical = event.critical
   }
@@ -257,7 +257,7 @@ export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critic
     natural: roll.natural, bonus, total, ac: p.ac, outcome, confirm, parts: p.parts, acParts: p.acParts,
   })
   if (!hit || negated) {
-    if (!negated) w.emit('attack.missed', { ...facts, tags: p.tags, natural: roll.natural })
+    if (!negated) w.emit('attack.missed', { ...facts, tags: p.tags, natural: roll.natural, bonus, total, ac: p.ac })
     return 'miss'
   }
   let multiplier = 1
@@ -595,7 +595,7 @@ function bleed(w: World, id: string): void {
 export function checkVictory(w: World): boolean {
   const encounter = fight(w)
   if (encounter.winner !== null) return true
-  const standing = new Set(Object.keys(encounter.positions).filter((id) => w.isUp(id)).map((id) => w.creature(id).side))
+  const standing = new Set(Object.keys(encounter.positions).filter((id) => w.isUp(id) && !w.has(id, 'feature.collapsed')).map((id) => w.creature(id).side))
   if (standing.size > 1) return false
   encounter.winner = [...standing][0] ?? 'nobody'
   const everyone = Object.keys(encounter.positions)

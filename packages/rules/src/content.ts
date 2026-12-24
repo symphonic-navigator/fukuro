@@ -2,10 +2,11 @@
 import { z } from 'zod'
 import { evalExpr, exprNames, type Expr } from './expr.ts'
 import { MOMENTS, type Moment, type Moments } from './moments.ts'
-import { RULES, STATS, closest, lookupName, type NameInfo, type RuleInfo } from './registry.ts'
+import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo } from './registry.ts'
 import {
   ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type Feature,
   type Item, type Kind, type Listener, type Progression, type When,
+  DAMAGE_TYPES, SCHOOLS,
 } from './schema.ts'
 import type { ActionContext, HandlerContext } from './world.ts'
 
@@ -128,11 +129,13 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
     }
   }
 
+  const names = gatherNames(definitions)
   for (const definition of definitions.values()) {
     const report = (path: string, message: string) =>
       issues.push({ source: sources.get(definition.id)!, id: definition.id, path, message })
+    if (definition.text?.startsWith('Say in one or two short sentences')) report('text', 'still has the placeholder from "pnpm new"')
     checkReferences(definition, definitions, report)
-    checkMeaning(definition, { handlers, stats, rules }, report)
+    checkMeaning(definition, { handlers, stats, rules, ...names }, report)
   }
   if (issues.length > 0) return { content: null, issues }
   return { content: makeContent(definitions, handlers, stats, rules), issues }
@@ -180,15 +183,51 @@ function checkReferences(definition: Definition, all: Map<string, Definition>, r
 const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell.level', 'speed.base']
 const VALUE_FAMILIES = ['class.', 'path.', 'mod.', 'score.', 'state.', 'stat.', 'rule.', 'uses.', 'param.']
 
+interface Names { resources: Set<string>; tags: Set<string>; states: Map<string, Set<string>> }
+/** Names that content makes up itself and uses in other places. */
+function gatherNames(definitions: Map<string, Definition>): Names {
+  const resources = new Set<string>()
+  const tags = new Set([...Object.keys(TAGS), ...DAMAGE_TYPES, ...SCHOOLS])
+  const states = new Map<string, Set<string>>()
+  const addState = (id: string, keys: string[]) => keys.forEach((key) => states.set(id, (states.get(id) ?? new Set()).add(key)))
+  for (const definition of definitions.values()) {
+    tags.add(definition.id)
+    definition.tags.forEach((tag) => tags.add(tag))
+    const kind = kindOf(definition.id)
+    if (kind === 'feature') {
+      const feature = definition as Feature
+      Object.keys(feature.resources).forEach((name) => resources.add(name))
+      addState(feature.id, Object.keys(feature.state))
+      // A feature lent by an aura reads the state of the one who lends it.
+      if (feature.aura) addState(feature.aura.feature, Object.keys(feature.state))
+    } else if (kind === 'action') {
+      const action = definition as Action
+      action.spell?.descriptors.forEach((tag) => tags.add(tag))
+      action.apply.forEach(({ feature, state }) => addState(feature, Object.keys(state)))
+    }
+  }
+  return { resources, tags, states }
+}
+/** What actions put into the state of the features they apply. */
+const GIVEN_STATE = ['casterLevel', 'spellLevel', 'dc', 'spell', 'choice']
+
 function checkMeaning(
   definition: Definition,
-  known: { handlers: Map<string, AnyHandler>; stats: Record<string, NameInfo>; rules: Record<string, RuleInfo> },
+  known: { handlers: Map<string, AnyHandler>; stats: Record<string, NameInfo>; rules: Record<string, RuleInfo> } & Names,
   report: (path: string, message: string) => void,
 ): void {
+  const ownState = new Set([...GIVEN_STATE, ...(known.states.get(definition.id) ?? [])])
+  const oneOf = (name: string, all: Set<string>, path: string, what: string) => {
+    if (all.has(name)) return
+    const guess = closest(name, all)
+    report(path, `there is no ${what} "${name}"${guess ? `, did you mean "${guess}"?` : ''}`)
+  }
   const value = (expr: Expr | undefined, path: string) => {
     if (expr === undefined) return
     for (const name of exprNames(expr)) {
       const family = VALUE_FAMILIES.find((prefix) => name.startsWith(prefix))
+      if (family === 'uses.') { oneOf(name.slice(5), known.resources, path, 'resource'); continue }
+      if (family === 'state.') { oneOf(name.slice(6), ownState, path, 'state in this feature called'); continue }
       const fine = VALUE_NAMES.includes(name)
         || (family === 'mod.' || family === 'score.' ? (ABILITIES as readonly string[]).includes(name.slice(family.length)) : family === 'stat.' ? lookupName(known.stats, name.slice(5)) !== undefined : family !== undefined)
       if (!fine) {
@@ -206,6 +245,8 @@ function checkMeaning(
     if (moment === undefined ? found.type !== 'action' : found.type !== 'moment' || !found.moments.includes(moment)) {
       return report(path, `the handler "${name}" ${found.type === 'action' ? 'is for actions, not for moments' : `works at ${found.moments.join(', ')}${moment ? `, not at ${moment}` : ', not in an action'}`}`)
     }
+    const { uses } = params as { uses?: unknown }
+    if (typeof uses === 'string') oneOf(uses, known.resources, `${path}.params.uses`, 'resource')
     const result = found.params.safeParse(params)
     if (!result.success) {
       for (const issue of (result.error as z.ZodError).issues) report(`${path}.params${issue.path.length ? `.${issue.path.join('.')}` : ''}`, issue.message)
@@ -216,6 +257,7 @@ function checkMeaning(
     when.all?.forEach((w, i) => condition(w, `${path}.all.${i}`))
     when.any?.forEach((w, i) => condition(w, `${path}.any.${i}`))
     condition(when.not, `${path}.not`)
+    for (const tag of asList(when.tag ?? [])) if (tag !== '$choice') oneOf(tag, known.tags, `${path}.tag`, 'tag')
     when['at-least']?.forEach((v) => value(v, `${path}.at-least`))
   }
   const statName = (name: string, path: string) => {
@@ -271,7 +313,7 @@ function checkMeaning(
     }
     case 'action': {
       const action = definition as Action
-      if (action.target.range !== 'touch') value(action.target.range, 'target.range')
+      if (action.target.range !== 'touch' && action.target.range !== 'weapon') value(action.target.range, 'target.range')
       value(action.target.size, 'target.size')
       value(action.target.count, 'target.count')
       value(action.shots, 'shots')
@@ -279,6 +321,7 @@ function checkMeaning(
       action.damage.forEach((d, i) => { value(d.times, `damage.${i}.times`); value(d.bonus, `damage.${i}.bonus`) })
       value(action.heal?.times, 'heal.times')
       value(action.heal?.bonus, 'heal.bonus')
+      if (action.uses) oneOf(action.uses, known.resources, 'uses', 'resource')
       if (action.handler) handler(action.handler, 'handler', action.params)
       if (['burst', 'cone', 'line'].includes(action.target.kind) && action.target.size === undefined) report('target.size', 'an area needs a size in feet')
       if (action.save && !action.spell && action.save.dc === undefined) report('save.dc', 'an action that is not a spell must say its DC')

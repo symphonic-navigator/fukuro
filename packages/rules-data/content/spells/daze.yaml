@@ -1,0 +1,7 @@
+id: action.daze
+name: Daze
+text: A humanoid with up to 4 hit dice loses its next turn.
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", only: [humanoid], maxHitDice: 4 }
+save: { type: will, effect: negates }
+apply: [{ feature: feature.dazed, duration: { rounds: 1 } }]
+spell: { lists: { wizard: 0 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }

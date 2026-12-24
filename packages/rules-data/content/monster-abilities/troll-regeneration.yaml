@@ -1,0 +1,10 @@
+id: feature.troll-regeneration
+name: Regeneration 5
+text: Regains 5 hit points a round and cannot die, except in the round after acid or fire.
+kind: monster-ability
+state: { burned: 0 }
+modifiers: [{ stat: fast-healing, value: 5, when: { at-least: [0, state.burned] } }]
+on:
+  damage.dealt: { handler: stop-regeneration, params: { types: [acid, fire] } }
+  creature.dying: { handler: regeneration }
+  turn.started: { handler: reset-state }

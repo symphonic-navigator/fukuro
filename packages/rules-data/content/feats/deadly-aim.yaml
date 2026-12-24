@@ -1,0 +1,7 @@
+id: feature.deadly-aim
+name: Deadly Aim
+text: Trade accuracy for damage at range.
+kind: feat
+tags: [combat-feat]
+prerequisites: [{ value: score.dex, min: 13 }, { value: bab, min: 1 }]
+actions: [action.deadly-aim]

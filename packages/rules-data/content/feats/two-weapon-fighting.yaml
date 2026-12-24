@@ -1,0 +1,7 @@
+id: feature.two-weapon-fighting
+name: Two-Weapon Fighting
+text: Fighting with two weapons is much easier.
+kind: feat
+tags: [combat-feat]
+prerequisites: [{ value: score.dex, min: 15 }]
+rules: [{ rule: two-weapon-penalty-reduction, set: 1 }]

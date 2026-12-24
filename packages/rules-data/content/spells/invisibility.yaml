@@ -1,0 +1,7 @@
+id: action.invisibility
+name: Invisibility
+text: The target cannot be seen until it attacks.
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.invisible, duration: { minutes: caster.level } }]
+spell: { lists: { wizard: 2 }, school: illusion, resistance: true }

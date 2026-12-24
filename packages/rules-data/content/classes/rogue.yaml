@@ -1,0 +1,13 @@
+id: class.rogue
+name: Rogue
+text: Strikes where it hurts, as long as someone else has the enemy's attention.
+hitDie: 8
+bab: three-quarters
+goodSaves: [ref]
+skills: [acrobatics, bluff, climb, diplomacy, escape-artist, intimidate, perception, sense-motive, stealth, swim, use-magic-device]
+table:
+  1: [feature.simple-weapons, feature.rogue-weapons, feature.light-armor, feature.sneak-attack]
+  2: [feature.evasion]
+  4: [feature.uncanny-dodge]
+choices:
+  talent: { at: [2, 4], tag: rogue-talent }

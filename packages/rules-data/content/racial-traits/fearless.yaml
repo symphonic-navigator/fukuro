@@ -1,0 +1,5 @@
+id: feature.fearless
+name: Fearless
+text: +2 on saves against fear, on top of the luck.
+kind: racial-trait
+modifiers: [{ stat: save.all, value: 2, when: { tag: fear } }]

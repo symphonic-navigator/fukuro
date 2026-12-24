@@ -1,0 +1,6 @@
+id: action.deadly-aim
+name: Deadly Aim
+text: "-1 on ranged attack rolls, +2 on damage; more with a higher base attack bonus."
+cost: free
+target: { kind: self }
+toggle: feature.deadly-aim-stance

@@ -1,0 +1,5 @@
+id: feature.iron-will
+name: Iron Will
+text: +2 on Will saves.
+kind: feat
+modifiers: [{ stat: save.will, value: 2 }]

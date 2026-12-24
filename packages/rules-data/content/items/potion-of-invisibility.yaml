@@ -1,0 +1,8 @@
+id: item.potion-of-invisibility
+name: Potion of Invisibility
+text: Unseen for three minutes, or until you attack.
+slot: none
+tags: [potion]
+use: action.invisibility
+useLevel: 3
+price: 300

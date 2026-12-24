@@ -1,0 +1,6 @@
+id: item.belt-of-giant-strength
+name: Belt of Giant Strength
+text: +2 Strength.
+slot: belt
+features: [feature.belt-of-giant-strength]
+price: 4000

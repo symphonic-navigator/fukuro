@@ -1,0 +1,9 @@
+id: feature.prayer-against
+name: Prayer (Enemy)
+text: "-1 on attacks, weapon damage, saves and skills."
+kind: spell-effect
+modifiers:
+  - { stat: attack, value: -1 }
+  - { stat: damage.weapon, value: -1 }
+  - { stat: save.all, value: -1 }
+  - { stat: skill.all, value: -1 }

@@ -1,0 +1,6 @@
+id: item.amulet-of-natural-armor
+name: Amulet of Natural Armor
+text: Skin like bark. +1 AC.
+slot: neck
+features: [feature.amulet-of-natural-armor]
+price: 2000

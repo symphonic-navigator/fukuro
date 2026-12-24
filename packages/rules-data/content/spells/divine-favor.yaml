@@ -1,0 +1,6 @@
+id: action.divine-favor
+name: Divine Favor
+text: +1 on attack and weapon damage rolls per three levels, at least +1, at most +3.
+target: { kind: self }
+apply: [{ feature: feature.divine-favor, duration: { minutes: 1 } }]
+spell: { lists: { cleric: 1 }, school: evocation }

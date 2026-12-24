@@ -1,0 +1,6 @@
+id: action.battle-rage
+name: Battle Rage
+text: A touched ally gains 1 point of melee damage per two levels for a round.
+target: { kind: creature, who: allies, range: touch }
+uses: battle-rage
+apply: [{ feature: feature.battle-rage, duration: { rounds: 1 }, state: { bonus: "max(1, floor(class.cleric / 2))" } }]

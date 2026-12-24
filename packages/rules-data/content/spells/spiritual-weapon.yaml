@@ -1,0 +1,7 @@
+id: action.spiritual-weapon
+name: Spiritual Weapon
+text: A weapon of pure force strikes an enemy every round, 1d8 and 1 per three levels.
+target: { kind: creature, who: enemies, range: "100 + 10 * caster.level" }
+handler: call-spiritual-weapon
+params: { feature: feature.spiritual-weapon }
+spell: { lists: { cleric: 2 }, school: evocation, descriptors: [force], resistance: true }

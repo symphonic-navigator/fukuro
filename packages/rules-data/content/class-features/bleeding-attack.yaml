@@ -1,0 +1,11 @@
+id: feature.bleeding-attack
+name: Bleeding Attack
+text: Victims of a sneak attack bleed 1 hit point per round for each die of the sneak attack, until they are healed.
+kind: choice
+tags: [rogue-talent]
+on:
+  damage.dealt:
+    as: source
+    handler: apply-on-hit
+    params: { feature: feature.bleeding, duration: combat, state: { amount: "floor((class.rogue + 1) / 2)" } }
+    when: { all: [{ tag: [flanking, denied-dex] }, { tag: [melee, within-30] }] }

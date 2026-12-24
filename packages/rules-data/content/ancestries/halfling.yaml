@@ -1,0 +1,8 @@
+id: ancestry.halfling
+name: Halfling
+text: Small, quick and luckier than is fair.
+size: small
+speed: 20
+subtypes: [halfling]
+scores: { dex: 2, cha: 2, str: -2 }
+features: [feature.halfling-luck, feature.fearless, feature.sure-footed, feature.keen-senses]

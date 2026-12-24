@@ -1,0 +1,7 @@
+id: action.shield-of-faith
+name: Shield of Faith
+text: +2 deflection bonus to AC, and 1 more every six levels.
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.shield-of-faith, duration: { minutes: caster.level } }]
+spell: { lists: { cleric: 1 }, school: abjuration, resistance: true }

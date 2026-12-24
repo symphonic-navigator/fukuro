@@ -1,0 +1,5 @@
+id: feature.shock
+name: Shock
+text: Crackling. +1d6 electricity damage.
+kind: item-property
+on: { damage.building: { as: source, handler: extra-damage, params: { dice: 1d6, type: electricity }, when: { using: this-item } } }

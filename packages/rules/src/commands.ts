@@ -9,7 +9,7 @@ import type { GameEvent } from './events.ts'
 import { SLOTS, type Cost, type Json } from './schema.ts'
 import * as space from './space.ts'
 import { BattleMapSchema, PointSchema, type Command, type GameState, type Turn } from './state.ts'
-import { QuestionSignal, RuleError, World, type Question } from './world.ts'
+import { QuestionSignal, Refusal, RuleError, World, type Question } from './world.ts'
 
 export type Result =
   | { status: 'done'; state: GameState; events: GameEvent[] }
@@ -310,7 +310,8 @@ export const COMMANDS = {
       pay(w, c.actor, 'standard')
       const { success, margin } = maneuver(w, c.actor, c.target, 'trip')
       if (success) knockProne(w, c.target, c.actor)
-      else if (margin <= -10 && margin > -99) knockProne(w, c.actor, c.target)
+      // A weapon made for tripping can be let go of in time.
+      else if (margin <= -10 && margin > -99 && !combat.profile(w, c.actor, combat.mainWeapon(w, c.actor)).weapon?.trip) knockProne(w, c.actor, c.target)
     },
   }),
   disarm: command({
@@ -585,6 +586,7 @@ function runCommand(state: GameState, raw: Command, answers: { question: string;
     if (w.run.question) throw new QuestionSignal(w.run.question)
     if (w.state.encounter && w.state.encounter.winner === null) afterwards(w)
   } catch (error) {
+    if (error instanceof Refusal) return { status: 'rejected', reason: error.message }
     // Even if a handler has swallowed the signal, the open question counts.
     if (!w.run.question) throw error
     return {

@@ -1,0 +1,5 @@
+id: feature.sure-footed
+name: Sure-Footed
+text: +2 on Acrobatics and Climb checks.
+kind: racial-trait
+modifiers: [{ stat: skill.acrobatics, value: 2, type: racial }, { stat: skill.climb, value: 2, type: racial }]

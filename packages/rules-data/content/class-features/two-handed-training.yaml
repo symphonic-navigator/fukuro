@@ -1,0 +1,7 @@
+id: feature.two-handed-training
+name: Weapon Training (Two-Handed)
+text: +1 on attack and damage rolls with two-handed melee weapons.
+kind: choice
+modifiers:
+  - { stat: attack, value: 1, when: { all: [{ tag: melee }, { tag: two-handed }] } }
+  - { stat: damage.weapon, value: 1, when: { all: [{ tag: melee }, { tag: two-handed }] } }
