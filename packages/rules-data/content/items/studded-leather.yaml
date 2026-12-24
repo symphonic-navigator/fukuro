@@ -1,0 +1,5 @@
+id: item.studded-leather
+name: Studded Leather
+slot: armor
+armor: { kind: light, bonus: 3, maxDex: 5, checkPenalty: -1, spellFailure: 15 }
+price: 25

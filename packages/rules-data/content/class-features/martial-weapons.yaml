@@ -1,0 +1,6 @@
+id: feature.martial-weapons
+name: Martial Weapons
+text: Trained with all martial weapons.
+kind: class-feature
+rules:
+  - { rule: proficient, set: true, when: { tag: martial } }

@@ -1,0 +1,11 @@
+id: feature.webbed
+name: Webbed
+text: Stuck in a web until it breaks free.
+kind: condition
+modifiers:
+  - { stat: attack, value: -2 }
+  - { stat: score.dex, value: -4 }
+rules:
+  - { rule: can-move, set: false }
+  - { rule: threatens, set: false }
+actions: [action.break-free]

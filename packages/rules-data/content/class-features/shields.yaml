@@ -1,0 +1,6 @@
+id: feature.shields
+name: Shields
+text: Trained with all shields except tower shields.
+kind: class-feature
+rules:
+  - { rule: proficient, set: true, when: { all: [{ tag: shield }, { not: { tag: item.tower-shield } }] } }

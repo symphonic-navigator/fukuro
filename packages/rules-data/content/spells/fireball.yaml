@@ -1,0 +1,8 @@
+id: action.fireball
+name: Fireball
+text: Explodes in a 20-foot burst, 1d6 fire damage per level up to 10d6.
+target: { kind: burst, range: "400 + 40 * caster.level", size: 20 }
+save: { type: ref, effect: half }
+damage:
+  - { dice: 1d6, times: "min(10, caster.level)", type: fire }
+spell: { lists: { wizard: 3 }, school: evocation, descriptors: [fire], resistance: true }

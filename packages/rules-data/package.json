@@ -1,0 +1,18 @@
+{
+  "name": "@fukuro/rules-data",
+  "version": "0.1.0",
+  "description": "Open d20 rules content for the Fukuro rules engine",
+  "license": "OGL-1.0a AND MPL-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts",
+    "./vite": "./src/vite.ts",
+    "./OGL.txt": "./OGL.txt"
+  },
+  "dependencies": {
+    "@fukuro/rules": "workspace:*",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  }
+}

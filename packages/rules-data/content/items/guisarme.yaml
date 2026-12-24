@@ -1,0 +1,7 @@
+id: item.guisarme
+name: Guisarme
+slot: weapon
+tags: [polearms]
+weapon:
+  { training: martial, hands: two, reach: true, trip: true, damage: 2d4, types: [slashing], crit: [20, 3] }
+price: 9

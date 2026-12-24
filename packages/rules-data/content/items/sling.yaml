@@ -1,0 +1,7 @@
+id: item.sling
+name: Sling
+slot: weapon
+tags: [thrown]
+weapon:
+  { training: simple, hands: one, melee: false, range: 50, load: move, strength: true, damage: 1d4, types: [bludgeoning], crit: [20, 2] }
+price: 0

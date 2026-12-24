@@ -1,0 +1,8 @@
+id: action.burning-hands
+name: Burning Hands
+text: A 15-foot cone of flame, 1d4 fire damage per level up to 5d4.
+target: { kind: cone, size: 15 }
+save: { type: ref, effect: half }
+damage:
+  - { dice: 1d4, times: "min(5, caster.level)", type: fire }
+spell: { lists: { wizard: 1 }, school: evocation, descriptors: [fire], resistance: true }

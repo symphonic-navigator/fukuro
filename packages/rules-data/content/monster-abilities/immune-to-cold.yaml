@@ -1,0 +1,4 @@
+id: feature.immune-to-cold
+name: Immune to Cold
+kind: monster-ability
+rules: [{ rule: immune.cold, set: true }]

@@ -1,0 +1,7 @@
+id: item.light-mace
+name: Light Mace
+slot: weapon
+tags: [hammers]
+weapon:
+  { training: simple, hands: light, damage: 1d6, types: [bludgeoning], crit: [20, 2] }
+price: 5

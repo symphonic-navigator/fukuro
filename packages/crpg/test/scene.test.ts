@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest'
+import { hero } from '@fukuro/rules-data'
+import { loadRules } from '@fukuro/rules-data/node'
+import { change } from '@fukuro/rules'
+import { activeParty, battleMap, begin, joinParty, prepare, SceneSchema, type FootprintOf } from '../src/index.ts'
+
+const content = loadRules()
+const footprint: FootprintOf = (asset) => ({ blocks: asset === 'table' ? 'movement' : asset === 'rug' ? 'none' : 'sight', x: 0.5, y: 0.5 })
+const scene = (more: object) => SceneSchema.parse({ name: 'test', size: [10, 10], ...more })
+
+describe('the grid of a scene', () => {
+  it('a straight wall closes its squares, a slanted one only those it covers by half or in the middle', () => {
+    expect(battleMap(scene({ walls: [{ asset: 'wall', from: [2.5, 2.5], to: [4.5, 2.5] }] }), footprint).walls).toEqual(['2,2', '3,2', '4,2'])
+    const slanted = battleMap(scene({ walls: [{ asset: 'wall', from: [1.5, 1.5], to: [6.5, 3.5], thickness: 0.6 }] }), footprint).walls
+    expect(slanted).toContain('1,1')
+    expect(slanted).toContain('6,3')
+    expect(slanted).not.toContain('1,3')
+  })
+  it('a prop that takes less than half a square leaves it open', () => {
+    expect(battleMap(scene({ props: [{ asset: 'table', at: [3, 3] }] }), footprint).obstacles).toEqual([])
+    expect(battleMap(scene({ props: [{ asset: 'table', at: [3.5, 3.5] }, { asset: 'rug', at: [5.5, 5.5] }] }), footprint).obstacles).toEqual(['3,3'])
+  })
+})
+describe('starting a scene', () => {
+  it('numbers creatures of the same name, links pets, and lets everyone walk to a free square', () => {
+    const s = scene({
+      walls: [{ asset: 'wall', from: [2.5, 2.5], to: [2.5, 2.5] }],
+      creatures: [
+        { key: 'a', hero: hero('fighter', 1), at: [2.5, 2.5] }, { key: 'pet', monster: 'creature.wolf', at: [2.2, 2.9], belongsTo: 'a' },
+        { key: 'g1', monster: 'creature.goblin', at: [7, 7] }, { key: 'g2', monster: 'creature.goblin', at: [7, 7], unaware: true },
+      ],
+    })
+    const prepared = prepare(s, content, { seed: 3 })
+    const begun = begin(s, prepared, content, footprint)
+    if (!begun.ok) throw new Error(begun.reason)
+    const at = Object.values(begun.state.encounter!.positions).map((p) => `${p.x},${p.y}`)
+    expect(new Set(at).size).toBe(4)
+    expect(at).not.toContain('2,2')
+    expect(Object.values(begun.state.creatures).map((c) => c.name)).toEqual(['Brana', 'Wolf', 'Goblin 1', 'Goblin 2'])
+    expect(begun.state.creatures[prepared.ids['pet']!]!.side).toBe('heroes')
+    expect(activeParty(begun.state)).toEqual([prepared.ids['a'], prepared.ids['pet']])
+  })
+  it('says why there is no fight', () => {
+    const s = scene({ creatures: [{ key: 'a', hero: hero('fighter', 1), at: [2, 2] }] })
+    expect(begin(s, prepare(s, content), content, footprint)).toEqual({ ok: false, reason: 'a fight needs two sides' })
+  })
+  it('the reserve stays at home', () => {
+    const { state } = prepare(scene({ creatures: [{ key: 'a', hero: hero('fighter', 1), at: [2, 2] }, { key: 'b', hero: hero('wizard', 1), at: [3, 2] }] }), content)
+    const later = change(state, content, (w) => joinParty(w, 'iselin', 'reserve')).state
+    expect(activeParty(later)).toEqual(['brana'])
+  })
+})

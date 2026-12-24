@@ -1,0 +1,7 @@
+id: action.dispel-magic
+name: Dispel Magic
+text: A caster level check ends one spell on the target, trying the strongest first.
+target: { kind: creature, range: "100 + 10 * caster.level" }
+handler: dispel
+params: { maxBonus: 10 }
+spell: { lists: { wizard: 3, cleric: 3 }, school: abjuration }

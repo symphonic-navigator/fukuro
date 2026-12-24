@@ -1,0 +1,8 @@
+id: feature.weapon-specialization
+name: Weapon Specialization
+text: +2 on damage rolls with one kind of weapon.
+kind: feat
+tags: [combat-feat, needs-weapon]
+prerequisites: [{ feature: feature.weapon-focus }, { value: class.fighter, min: 4 }]
+modifiers:
+  - { stat: damage.weapon, value: 2, when: { tag: $choice } }

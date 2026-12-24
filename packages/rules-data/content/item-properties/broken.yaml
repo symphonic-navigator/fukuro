@@ -1,0 +1,7 @@
+id: feature.broken
+name: Broken
+text: "-2 on attack and damage rolls with this weapon."
+kind: item-property
+modifiers:
+  - { stat: attack, value: -2, when: { using: this-item } }
+  - { stat: damage.weapon, value: -2, when: { using: this-item } }

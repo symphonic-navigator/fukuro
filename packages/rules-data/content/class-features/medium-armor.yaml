@@ -1,0 +1,6 @@
+id: feature.medium-armor
+name: Medium Armor
+text: Trained with medium armor.
+kind: class-feature
+rules:
+  - { rule: proficient, set: true, when: { tag: medium } }

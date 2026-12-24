@@ -1,0 +1,8 @@
+id: feature.weapon-training-heavy-blades
+name: Weapon Training (Heavy Blades)
+text: +1 on attack and damage rolls with heavy blades.
+kind: choice
+tags: [weapon-training]
+modifiers:
+  - { stat: attack, value: 1, when: { tag: heavy-blades } }
+  - { stat: damage.weapon, value: 1, when: { tag: heavy-blades } }

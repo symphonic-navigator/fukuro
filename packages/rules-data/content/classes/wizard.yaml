@@ -1,0 +1,23 @@
+id: class.wizard
+name: Wizard
+text: Prepares arcane spells from a spellbook and studies one school of magic, or all of them.
+hitDie: 6
+bab: half
+goodSaves: [will]
+skills: [spellcraft]
+table:
+  1: [feature.wizard-weapons]
+choices:
+  school: { at: [1], tag: arcane-school }
+  bonus-feat: { at: [5], tag: wizard-feat }
+casting:
+  list: wizard
+  ability: int
+  kind: prepared
+  arcane: true
+  slots:
+    1: [3, 1]
+    2: [4, 2]
+    3: [4, 2, 1]
+    4: [4, 3, 2]
+    5: [4, 3, 2, 1]

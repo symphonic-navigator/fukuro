@@ -1,0 +1,8 @@
+id: action.haste
+name: Haste
+text: One creature per level moves and strikes faster for a round per level.
+target: { kind: creatures, who: allies, range: "25 + 5 * floor(caster.level / 2)", count: caster.level }
+save: { type: fort, effect: negates, harmless: true }
+apply:
+  - { feature: feature.haste, duration: { rounds: caster.level } }
+spell: { lists: { wizard: 3 }, school: transmutation, resistance: true }

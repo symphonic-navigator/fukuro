@@ -1,0 +1,18 @@
+id: feature.undead-traits
+name: Undead Traits
+text: Immune to mind-affecting effects, poison, disease, paralysis, sleep, stunning, fatigue, ability damage and draining. Destroyed at 0 hit points. Healed by negative energy.
+kind: monster-ability
+rules:
+  - { rule: immune.mind-affecting, set: true }
+  - { rule: immune.poison, set: true }
+  - { rule: immune.disease, set: true }
+  - { rule: immune.paralysis, set: true }
+  - { rule: immune.sleep, set: true }
+  - { rule: immune.stun, set: true }
+  - { rule: immune.fatigue, set: true }
+  - { rule: immune.death, set: true }
+  - { rule: immune.bleed, set: true }
+  - { rule: immune.ability-damage, set: true }
+  - { rule: immune.negative-levels, set: true }
+  - { rule: dies-at-zero, set: true }
+  - { rule: heals-from-negative, set: true }

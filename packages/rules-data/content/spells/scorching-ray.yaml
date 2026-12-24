@@ -1,0 +1,9 @@
+id: action.scorching-ray
+name: Scorching Ray
+text: A fiery ray, 4d6 damage. A second ray at level 7, a third at level 11.
+target: { kind: creatures, range: "25 + 5 * floor(caster.level / 2)" }
+attack: ranged-touch
+shots: "min(3, max(1, 1 + floor((caster.level - 3) / 4)))"
+damage:
+  - { dice: 4d6, type: fire }
+spell: { lists: { wizard: 2 }, school: evocation, descriptors: [fire], resistance: true }

@@ -1,0 +1,315 @@
+import { describe, expect, it } from 'vitest'
+import { checkBuild, equip, giveItem, optionsFor, space, spellbooks, whyNot } from '../src/index.ts'
+import { openField } from '../src/testing.ts'
+import { soldier, table } from './fixtures.ts'
+
+describe('characters', () => {
+  it('add up classes, abilities and equipment', () => {
+    const t = table()
+    const mira = t.hero(soldier('Mira', { classes: [{ id: 'class.soldier', level: 3, choices: { trick: ['feature.trick-a'] } }], equipment: [{ item: 'item.sword', enhancement: 1 }, { item: 'item.mail' }, { item: 'item.shield' }] }))
+    expect(t.stat(mira, 'hp')).toBe(10 + 6 + 6 + 3 * 2 + 3)
+    expect(t.stat(mira, 'ac')).toBe(10 + 5 + 2 + 1)
+    expect(t.stat(mira, 'ac', { tags: ['touch'] })).toBe(11)
+    expect(t.stat(mira, 'ac', { tags: ['flat-footed'] })).toBe(17)
+    expect(t.stat(mira, 'save.fort')).toBe(3 + 2)
+    expect(t.stat(mira, 'speed')).toBe(20)
+    expect(t.stat(mira, 'initiative')).toBe(3)
+  })
+  it('change with archetypes, which may widen a choice', () => {
+    const t = table()
+    const spec = (archetypes: string[], picks: string[]) => soldier('Mira', { classes: [{ id: 'class.soldier', level: 2, archetypes, choices: { trick: picks } }] })
+    const guard = t.hero(spec(['archetype.guard'], ['feature.trick-a', 'feature.trick-b']))
+    expect(t.has(guard, 'feature.tough')).toBe(false)
+    expect(t.has(guard, 'feature.wall')).toBe(true)
+    expect(t.look((w) => checkBuild(w, guard))).toEqual([])
+    const both = t.hero(spec(['archetype.guard', 'archetype.sentry'], ['feature.trick-a']))
+    expect(t.look((w) => checkBuild(w, both))).toEqual(['Sentry and Guard both replace Tough.', 'Soldier: 1 of 2 picks made for "trick".'])
+  })
+  it('report prerequisites that are not met', () => {
+    const t = table()
+    const weak = t.hero(soldier('Weak', { scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, classes: [{ id: 'class.soldier', level: 1, choices: { trick: ['feature.trick-b'] } }] }))
+    expect(t.look((w) => checkBuild(w, weak))).toEqual(['Trick B needs STR 15.'])
+  })
+  it('put things in the way into the backpack', () => {
+    const t = table()
+    const mira = t.hero(soldier('Mira', { equipment: [{ item: 'item.sword' }, { item: 'item.shield' }] }))
+    const spear = t.edit((w) => giveItem(w, mira, { item: 'item.spear' }))
+    t.edit((w) => equip(w, mira, spear, 'main-hand'))
+    expect(t.look((w) => w.worn(mira).map((i) => i.base))).toEqual(['item.spear'])
+  })
+  it('gain bonus spells from a high score', () => {
+    const t = table()
+    const vex = t.hero({ name: 'Vex', classes: [{ id: 'class.mage', level: 3 }], scores: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 } })
+    expect(t.look((w) => spellbooks(w, vex)[0]!.slots)).toEqual([4, 3, 2])
+  })
+})
+
+describe('attacks', () => {
+  const duel = (distance = 1) => {
+    const t = table()
+    const mira = t.hero(soldier('Mira'))
+    const brute = t.monster('creature.brute')
+    t.fight({ [mira]: [5, 5], [brute]: [5 + distance, 5] }).turnOf(mira)
+    return { t, mira, brute }
+  }
+  it('hit when the total reaches the AC, and explain themselves', () => {
+    const { t, mira, brute } = duel()
+    t.dice(7, 5).do({ type: 'attack', actor: mira, target: brute })
+    const [attack] = t.happened('attack')
+    expect(attack).toMatchObject({ natural: 7, bonus: 4, total: 11, ac: 11, outcome: 'hit' })
+    expect(attack!.parts.filter((p) => p.value !== 0).map((p) => [p.label, p.value])).toEqual([['base attack', 1], ['strength', 3]])
+    expect(t.hp(brute)).toBe(11 - 8)
+  })
+  it('miss below the AC and on a natural 1', () => {
+    const { t, mira, brute } = duel()
+    t.dice(6).do({ type: 'attack', actor: mira, target: brute })
+    expect(t.happened('attack')[0]!.outcome).toBe('miss')
+  })
+  it('multiply dice and bonuses on a confirmed critical hit', () => {
+    const { t, mira, brute } = duel()
+    t.dice(19, 15, 4, 2).do({ type: 'attack', actor: mira, target: brute })
+    expect(t.happened('attack')[0]).toMatchObject({ outcome: 'critical', confirm: { natural: 15, total: 19 } })
+    expect(t.happened('damage')[0]!.amount).toBe(4 + 2 + 3 * 2)
+    expect(t.has(brute, 'feature.dying')).toBe(true)
+    expect(t.state.encounter!.winner).toBe('heroes')
+  })
+  it('need to be in reach, and cost the standard action', () => {
+    const { t, mira, brute } = duel(3)
+    expect(t.refused({ type: 'attack', actor: mira, target: brute })).toBe('out of reach')
+    expect(t.refused({ type: 'attack', actor: brute, target: mira })).toBe("it is Mira's turn")
+    const near = duel()
+    near.t.dice(2).do({ type: 'attack', actor: near.mira, target: near.brute })
+    expect(near.t.refused({ type: 'attack', actor: near.mira, target: near.brute })).toBe('the standard action is used')
+  })
+  it('gain +2 from flanking', () => {
+    const t = table()
+    const [a, b] = [t.hero(soldier('A')), t.hero(soldier('B'))]
+    const brute = t.monster('creature.brute')
+    t.fight({ [a]: [4, 5], [b]: [6, 5], [brute]: [5, 5] }).turnOf(a)
+    t.dice(5, 1).do({ type: 'attack', actor: a, target: brute })
+    expect(t.happened('attack')[0]!.parts.find((p) => p.label === 'flanking')?.value).toBe(2)
+  })
+  it('with a bow provoke, suffer in melee and lose range', () => {
+    const t = table()
+    const [archer, friend] = [t.hero(soldier('Archer', { equipment: [{ item: 'item.bow' }] })), t.hero(soldier('Friend'))]
+    const brute = t.monster('creature.brute')
+    t.fight({ [archer]: [0, 5], [friend]: [15, 5], [brute]: [14, 5] }).turnOf(archer)
+    t.dice(10).do({ type: 'attack', actor: archer, target: brute })
+    const labels = t.happened('attack')[0]!.parts.filter((p) => p.label === 'into melee' || p.label === 'range').map((p) => [p.label, p.value])
+    expect(labels).toEqual([['range', -2], ['into melee', -4]])
+  })
+  it('of a full attack come one by one, and the second one uses up the move action', () => {
+    const t = table()
+    const mira = t.hero(soldier('Mira', { classes: [{ id: 'class.soldier', level: 6, choices: {} }], equipment: [{ item: 'item.sword' }, { item: 'item.dagger', slot: 'off-hand' }] }))
+    const giant = t.monster('creature.giant')
+    t.fight({ [mira]: [5, 5], [giant]: [6, 5] }).turnOf(mira)
+    t.dice(10, 1).do({ type: 'full-attack', actor: mira, target: giant, style: ['two-weapon'] })
+    expect(t.happened('attack')[0]!.parts.find((p) => p.label === 'first attack')?.value).toBe(-4)
+    expect(t.state.encounter!.turns[mira]!.attacks.map((a) => [a.label, a.penalty])).toEqual([['attack 2', -9], ['off hand', -8]])
+    expect(whyNot(t.state, { type: 'move', actor: mira, path: [{ x: 4, y: 5, elevation: 0 }] }, t.content)).toBeNull()
+    t.dice(1).do({ type: 'full-attack', actor: mira, target: giant })
+    expect(whyNot(t.state, { type: 'move', actor: mira, path: [{ x: 4, y: 5, elevation: 0 }] }, t.content)).toBe('too far')
+  })
+})
+
+describe('movement', () => {
+  it('counts every second diagonal double and goes around walls', () => {
+    const t = table()
+    const mira = t.hero(soldier('Mira'))
+    const brute = t.monster('creature.brute')
+    const map = { ...openField(), walls: ['6,4', '6,5', '6,6'] }
+    t.fight({ [mira]: [5, 5], [brute]: [15, 15] }, map).turnOf(mira)
+    const reached = t.look((w) => space.reachable(w, mira, 60))
+    expect(reached.get('3,3')!.cost).toBe(15)
+    expect(reached.get('7,5')!.cost).toBe(30)
+    expect(reached.has('6,5')).toBe(false)
+  })
+  it('out of a threatened square offers one attack of opportunity', () => {
+    const t = table()
+    const mira = t.hero(soldier('Mira'))
+    const brute = t.monster('creature.brute')
+    t.fight({ [mira]: [5, 5], [brute]: [6, 5] }).turnOf(mira)
+    const path = [{ x: 5, y: 6, elevation: 0 }, { x: 5, y: 7, elevation: 0 }]
+    t.dice(15, 3).do({ type: 'move', actor: mira, path }, 'yes')
+    expect(t.happened('attack')).toHaveLength(1)
+    expect(t.happened('attack')[0]).toMatchObject({ attacker: brute, opportunity: true })
+    expect(t.state.encounter!.positions[mira]).toMatchObject({ x: 5, y: 7 })
+  })
+  it('by a 5-foot step does not provoke, but excludes other movement', () => {
+    const t = table()
+    const mira = t.hero(soldier('Mira'))
+    const brute = t.monster('creature.brute')
+    t.fight({ [mira]: [5, 5], [brute]: [6, 5] }).turnOf(mira)
+    t.do({ type: 'step', actor: mira, to: { x: 4, y: 5, elevation: 0 } })
+    expect(t.happened('attack')).toHaveLength(0)
+    expect(t.refused({ type: 'move', actor: mira, path: [{ x: 3, y: 5, elevation: 0 }] })).toBe('has already taken a 5-foot step')
+  })
+  it('charges in a straight line for +2 to hit and -2 to AC', () => {
+    const t = table()
+    const mira = t.hero(soldier('Mira'))
+    const brute = t.monster('creature.brute')
+    t.fight({ [mira]: [2, 5], [brute]: [10, 5] }).turnOf(mira)
+    t.dice(10, 4).do({ type: 'charge', actor: mira, target: brute })
+    expect(t.happened('attack')[0]!.bonus).toBe(6)
+    expect(t.stat(mira, 'ac')).toBe(9)
+  })
+  it('lets large creatures reach further, and spears not next to the wielder', () => {
+    const t = table()
+    const mira = t.hero(soldier('Mira', { equipment: [{ item: 'item.spear' }] }))
+    const giant = t.monster('creature.giant')
+    t.fight({ [mira]: [5, 5], [giant]: [6, 5] }).turnOf(mira)
+    expect(t.refused({ type: 'attack', actor: mira, target: giant })).toBe('too close for this weapon')
+    const far = table()
+    const [m, g] = [far.hero(soldier('Mira', { equipment: [{ item: 'item.spear' }] })), far.monster('creature.giant')]
+    far.fight({ [g]: [6, 5], [m]: [4, 5] }).turnOf(g)
+    expect(whyNot(far.state, { type: 'attack', actor: g, target: m }, far.content)).toBeNull()
+  })
+})
+
+describe('areas and lines', () => {
+  it('counts 44 squares for a radius of 20 feet', () => expect(space.burst(openField(), { x: 10, y: 10 }, 20)).toHaveLength(44))
+  it('counts 12 squares for a radius of 10 feet and 4 for 5 feet', () => {
+    expect(space.burst(openField(), { x: 10, y: 10 }, 10)).toHaveLength(12)
+    expect(space.burst(openField(), { x: 10, y: 10 }, 5)).toHaveLength(4)
+  })
+  it('does not reach through walls', () => {
+    const map = { ...openField(), walls: Array.from({ length: 20 }, (_, y) => `12,${y}`) }
+    expect(space.burst(map, { x: 10, y: 10 }, 20).every((p) => p.x < 12)).toBe(true)
+  })
+  it('gives cover behind a corner and nothing behind a wall', () => {
+    const p = (x: number, y: number) => [{ x, y, elevation: 0 }]
+    expect(space.coverBetween(p(0, 0), p(4, 0), new Set())).toBe(0)
+    expect(space.coverBetween(p(0, 0), p(4, 0), new Set(['2,0']))).toBe(1)
+    expect(space.coverBetween(p(0, 0), p(4, 0), new Set(['2,-2', '2,-1', '2,0', '2,1', '2,2']))).toBe(2)
+  })
+})
+
+describe('damage and dying', () => {
+  it('reduces, resists and ignores', () => {
+    const t = table()
+    const bones = t.monster('creature.bones')
+    const hit = (type: 'slashing' | 'bludgeoning', amount: number) => t.edit((w) => w.damage({ target: bones, source: bones, parts: [{ amount, type, label: 'test' }] }))
+    expect(hit('slashing', 6)).toBe(1)
+    expect(hit('bludgeoning', 3)).toBe(3)
+    expect(t.state.creatures[bones]!.dead).toBe(true)
+  })
+  it('makes heroes bleed until they are stable, and healing wakes them', () => {
+    const t = table()
+    const [mira, friend] = [t.hero(soldier('Mira')), t.hero(soldier('Friend'))]
+    const brute = t.monster('creature.brute')
+    t.fight({ [friend]: [1, 1], [mira]: [5, 5], [brute]: [15, 5] }).turnOf(friend)
+    t.edit((w) => w.damage({ target: mira, source: brute, parts: [{ amount: 15, type: 'fire', label: 'test' }] }))
+    expect(t.has(mira, 'feature.dying')).toBe(true)
+    t.dice(2).do({ type: 'end-turn', actor: friend })
+    expect(t.hp(mira)).toBe(-4)
+    expect(t.state.encounter!.order[t.state.encounter!.current]!.creature).toBe(brute)
+    t.edit((w) => w.heal(mira, 10, friend))
+    expect(t.has(mira, 'feature.dying')).toBe(false)
+  })
+})
+
+describe('spells', () => {
+  const mage = (t: ReturnType<typeof table>, prepared: [string, number][]) =>
+    t.hero({ name: 'Vex', classes: [{ id: 'class.mage', level: 5 }], scores: { str: 10, dex: 14, con: 12, int: 18, wis: 10, cha: 10 }, spells: { 'class.mage': { prepared: prepared.map(([spell, level]) => ({ spell, level })) } } })
+  it('hit everyone in the area, with half damage after a save', () => {
+    const t = table()
+    const vex = mage(t, [['action.blast', 3]])
+    const [a, b] = [t.monster('creature.giant'), t.monster('creature.giant')]
+    t.fight({ [vex]: [1, 1], [a]: [10, 10], [b]: [12, 10] }).turnOf(vex)
+    t.dice(6, 6, 6, 1, 1, 20, 2).do({ type: 'cast', actor: vex, book: 'class.mage', spell: 'action.blast', level: 3, at: { x: 12, y: 11, elevation: 0 } })
+    expect(t.happened('damage').map((d) => d.amount)).toEqual([10, 20])
+    expect(t.refused({ type: 'cast', actor: vex, book: 'class.mage', spell: 'action.blast', level: 3, at: { x: 12, y: 11, elevation: 0 } })).toBe('no such spell left today')
+  })
+  it('apply effects for a while, unless the target is immune', () => {
+    const t = table()
+    const vex = mage(t, [['action.scare', 1], ['action.scare', 1]])
+    const brute = t.monster('creature.brute')
+    t.fight({ [vex]: [1, 1], [brute]: [5, 1] }).turnOf(vex)
+    t.dice(2).do({ type: 'cast', actor: vex, book: 'class.mage', spell: 'action.scare', level: 1, targets: [brute] })
+    expect(t.happened('save')[0]).toMatchObject({ dc: 15, success: false })
+    expect(t.stat(brute, 'attack')).toBe(1)
+    for (let i = 0; i < 5; i++) {
+      expect(t.has(brute, 'feature.shaky')).toBe(true)
+      t.do({ type: 'end-turn', actor: vex })
+      t.do({ type: 'end-turn', actor: brute })
+    }
+    expect(t.has(brute, 'feature.shaky')).toBe(false)
+    t.edit((w) => w.applyFeature(brute, 'feature.brave', { source: brute }))
+    t.dice(2).do({ type: 'cast', actor: vex, book: 'class.mage', spell: 'action.scare', level: 1, targets: [brute] })
+    expect(t.happened('immune')).toHaveLength(1)
+  })
+  it('are lost when the caster is hit and fails to concentrate', () => {
+    const t = table()
+    const vex = mage(t, [['action.bolt', 1], ['action.bolt', 1]])
+    const brute = t.monster('creature.brute')
+    t.fight({ [vex]: [5, 5], [brute]: [6, 5] }).turnOf(vex)
+    t.dice(15, 4, 5).do({ type: 'cast', actor: vex, book: 'class.mage', spell: 'action.bolt', level: 1, targets: [brute] }, 'yes')
+    expect(t.happened('check')[0]).toMatchObject({ check: 'concentration', dc: 10 + 6 + 1, total: 14, success: false })
+    expect(t.happened('cast')).toHaveLength(0)
+    t.turnOf(vex).dice(10, 1, 2, 3).do({ type: 'cast', actor: vex, book: 'class.mage', spell: 'action.bolt', level: 1, targets: [brute], defensive: true })
+    expect(t.happened('damage').map((d) => d.amount)).toEqual([2, 3, 4])
+  })
+})
+
+describe('features', () => {
+  it('remember things: a hungry blade grows with kills, survives changing hands, and calms down overnight', () => {
+    const t = table()
+    const [mira, friend] = [t.hero(soldier('Mira', { equipment: [{ item: 'item.sword', properties: ['feature.hungry'] }] })), t.hero(soldier('Friend', { equipment: [] }))]
+    const [a, b] = [t.monster('creature.brute'), t.monster('creature.brute')]
+    t.fight({ [mira]: [5, 5], [friend]: [0, 0], [a]: [6, 5], [b]: [5, 6] }).turnOf(mira)
+    t.edit((w) => w.damage({ target: a, source: b, parts: [{ amount: 5, type: 'fire', label: 'x' }] }))
+    t.dice(18, 8).do({ type: 'attack', actor: mira, target: a })
+    const sword = Object.values(t.state.items).find((i) => i.where.at === 'worn' && i.where.creature === mira)!.id
+    const kills = () => Object.values(t.state.instances).find((i) => i.bearer.id === sword)!.state['kills']
+    expect(kills()).toBe(1)
+    expect(t.stat(mira, 'damage.weapon', { weapon: sword, strength: 1 })).toBe(5)
+    t.edit((w) => { w.itemState(sword).where = { at: 'worn', creature: friend, slot: 'main-hand' }; w.touch() })
+    expect(t.stat(friend, 'damage.weapon', { weapon: sword, strength: 1 })).toBe(5)
+    t.edit((w) => { w.itemState(sword).where = { at: 'carried', creature: friend }; w.state.encounter = null; w.touch() })
+    t.do({ type: 'rest', creatures: [friend] })
+    expect(kills()).toBe(0)
+  })
+  it('reach others through auras, calculated for the source', () => {
+    const t = table()
+    const [mira, friend] = [t.hero(soldier('Mira', { feats: ['feature.banner'] })), t.hero(soldier('Friend'))]
+    const brute = t.monster('creature.brute')
+    t.fight({ [mira]: [5, 5], [friend]: [7, 5], [brute]: [15, 5] })
+    expect(t.stat(friend, 'attack')).toBe(4 + 2)
+    expect(t.stat(mira, 'attack')).toBe(4)
+    t.edit((w) => { w.state.encounter!.positions[friend] = { x: 9, y: 5, elevation: 0 }; w.touch() })
+    expect(t.stat(friend, 'attack')).toBe(4)
+  })
+  it('that trigger each other without end stop with a readable error', () => {
+    const t = table()
+    const giant = t.monster('creature.giant')
+    t.edit((w) => w.applyFeature(giant, 'feature.echo', { source: giant }))
+    t.edit((w) => { w.creature(giant).damage = -500 })
+    expect(() => t.edit((w) => w.damage({ target: giant, source: giant, parts: [{ amount: 1, type: 'fire', label: 'x' }] }))).toThrow(/keep triggering each other: Echo/)
+  })
+  it('take effect in surprise rounds only for those who are aware', () => {
+    const t = table()
+    const mira = t.hero(soldier('Mira'))
+    const brute = t.monster('creature.brute')
+    t.fight({ [mira]: [5, 5], [brute]: [6, 5] }, openField(), [brute])
+    expect(t.state.encounter).toMatchObject({ surprise: true, round: 1 })
+    expect(t.state.encounter!.turns[mira]).toMatchObject({ standard: 1, move: 0 })
+    t.do({ type: 'end-turn', actor: mira })
+    expect(t.state.encounter).toMatchObject({ surprise: false, round: 2 })
+  })
+})
+
+describe('options', () => {
+  it('say what is possible without changing anything', () => {
+    const t = table()
+    const mira = t.hero(soldier('Mira'))
+    const brute = t.monster('creature.brute')
+    t.fight({ [mira]: [5, 5], [brute]: [6, 5] }).turnOf(mira)
+    const before = JSON.stringify(t.state)
+    const options = t.look((w) => optionsFor(w, mira))
+    expect(JSON.stringify(t.state)).toBe(before)
+    expect(options.attacks[0]!.targets[0]).toEqual({ target: brute, problem: null, chance: 70 })
+    expect(options.charge[0]!.problem).toMatch(/too close to charge/)
+    expect(options.moves.length).toBeGreaterThan(50)
+    expect(options.steps).toHaveLength(7)
+  })
+})

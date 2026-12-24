@@ -1,0 +1,38 @@
+import type { CountedPart } from './bonus.ts'
+import type { Json } from './schema.ts'
+import type { Point } from './state.ts'
+
+/** Everything that happens, in order. Log, animation and sound are all derived from these. */
+export type EventBody =
+  | { type: 'roll'; roller: string; purpose: string; die: string; results: number[]; bonus: number; total: number; parts?: CountedPart[]; note?: string }
+  | { type: 'attack'; attacker: string; target: string; weapon: string; label: string; ranged: boolean; touch: boolean; opportunity: boolean
+      natural: number; bonus: number; total: number; ac: number; outcome: 'hit' | 'critical' | 'miss' | 'concealed' | 'negated'
+      confirm: { natural: number; total: number } | null; parts: CountedPart[]; acParts: CountedPart[] }
+  | { type: 'damage'; target: string; source: string; amount: number; taken: number; hp: number; parts: { label: string; type: string; rolled: number; taken: number; note?: string }[]; critical: boolean }
+  | { type: 'heal'; target: string; source: string; amount: number; hp: number }
+  | { type: 'ability-damage'; target: string; source: string; ability: string; amount: number }
+  | { type: 'save'; saver: string; source: string; save: string; natural: number; bonus: number; total: number; dc: number; success: boolean; against: string; parts: CountedPart[] }
+  | { type: 'check'; actor: string; target?: string; check: string; natural: number; bonus: number; total: number; dc: number; success: boolean; parts: CountedPart[] }
+  | { type: 'applied'; target: string; source: string; feature: string; instance: string }
+  | { type: 'removed'; target: string; feature: string; reason: string }
+  | { type: 'immune'; target: string; to: string }
+  | { type: 'resisted'; target: string; caster: string; spell: string; total: number; resistance: number }
+  | { type: 'dropped'; who: string; by: string }
+  | { type: 'died'; who: string; by: string }
+  | { type: 'moved'; who: string; from: Point; to: Point; kind: 'move' | 'step' | 'charge' | 'withdraw' | 'pushed' | 'placed' }
+  | { type: 'cast'; caster: string; spell: string; at: Point | null; targets: string[]; squares: string[] }
+  | { type: 'used'; actor: string; action: string; targets: string[]; squares: string[] }
+  | { type: 'zone'; zone: string; name: string; squares: string[]; gone?: boolean }
+  | { type: 'spent'; who: string; resource: string; left: number }
+  | { type: 'item'; item: string; creature: string | null; change: 'equipped' | 'unequipped' | 'dropped' | 'picked-up' | 'used-up' }
+  | { type: 'joined'; who: string; by: string; at: Point | null }
+  | { type: 'left'; who: string }
+  | { type: 'initiative'; order: { creature: string; initiative: number }[] }
+  | { type: 'round'; round: number; surprise: boolean }
+  | { type: 'turn'; who: string }
+  | { type: 'combat-ended'; winner: string }
+  | { type: 'rested'; who: string[] }
+  | { type: 'note'; who: string; feature: string; text: string; data: Record<string, Json> }
+
+export type GameEvent = EventBody & { seq: number }
+export type EventOf<T extends EventBody['type']> = Extract<EventBody, { type: T }>

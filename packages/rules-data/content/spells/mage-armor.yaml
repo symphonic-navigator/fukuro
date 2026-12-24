@@ -1,0 +1,8 @@
+id: action.mage-armor
+name: Mage Armor
+text: An invisible field of force. +4 armor bonus for an hour per level.
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply:
+  - { feature: feature.mage-armor, duration: { hours: caster.level } }
+spell: { lists: { wizard: 1 }, school: conjuration, descriptors: [creation, force] }

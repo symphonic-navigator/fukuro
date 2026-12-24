@@ -1,0 +1,6 @@
+id: feature.web
+name: Web
+text: Sticky strands. Whoever walks through them may get stuck.
+kind: spell-effect
+on:
+  movement.entered-square: { as: anyone, handler: sticky-zone, params: { feature: feature.webbed } }

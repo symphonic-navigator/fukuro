@@ -1,0 +1,7 @@
+id: item.greatclub
+name: Greatclub
+slot: weapon
+tags: [hammers]
+weapon:
+  { training: martial, hands: two, damage: 1d10, types: [bludgeoning], crit: [20, 2] }
+price: 5

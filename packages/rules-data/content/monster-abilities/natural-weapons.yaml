@@ -1,0 +1,6 @@
+id: feature.natural-weapons
+name: Natural Fighter
+text: Trained with everything it carries.
+kind: monster-ability
+rules:
+  - { rule: proficient, set: true }

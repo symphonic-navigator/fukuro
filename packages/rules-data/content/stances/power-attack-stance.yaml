@@ -1,0 +1,10 @@
+id: feature.power-attack-stance
+name: Power Attack
+kind: stance
+tags: [power-attack]
+modifiers:
+  - { stat: attack, value: "-(1 + floor(bab / 4))", when: { tag: melee } }
+  - { stat: cmb, value: "-(1 + floor(bab / 4))" }
+  - { stat: damage.weapon, value: "3 * (1 + floor(bab / 4))", when: { all: [{ tag: melee }, { tag: two-handed }] } }
+  - { stat: damage.weapon, value: "1 + floor(bab / 4)", when: { all: [{ tag: melee }, { tag: off-hand }] } }
+  - { stat: damage.weapon, value: "2 * (1 + floor(bab / 4))", when: { all: [{ tag: melee }, { not: { tag: [two-handed, off-hand, touch] } }] } }

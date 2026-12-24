@@ -1,0 +1,7 @@
+id: item.composite-longbow
+name: Composite Longbow
+slot: weapon
+tags: [bows]
+weapon:
+  { training: martial, hands: two, melee: false, range: 110, strength: true, damage: 1d8, types: [piercing], crit: [20, 3] }
+price: 100
