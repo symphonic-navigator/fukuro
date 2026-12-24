@@ -1,0 +1,115 @@
+// A hero's build. The rules are checked and said, but nothing is forbidden: this is a sandbox.
+import type { SceneCreature } from '@fukuro/crpg'
+import { ABILITIES, ALIGNMENTS, assembleProgression, checkBuild, choiceOptions, look, spellbooks, spellLevelIn, splitChoice, type HeroSpec } from '@fukuro/rules'
+import { hero, HEROES } from '@fukuro/rules-data'
+import { useMemo, useState } from 'react'
+import { content, type Studio } from '../studio.ts'
+import { Field, Pick, Section, type Choice } from './parts.tsx'
+
+const byName = <T extends { name: string }>(list: T[]): T[] => [...list].sort((a, b) => (a.name < b.name ? -1 : 1))
+const SCHOOLS = ['abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation']
+/** What has to be named for a feat, such as the weapon of Weapon Focus. */
+function optionsAfter(feature: string): Choice[] | null {
+  const { tags } = content.feature(feature)
+  if (tags.includes('needs-weapon')) return byName(content.ofKind('item').filter((i) => i.weapon)).map((i) => ({ value: i.id, label: i.name }))
+  if (tags.includes('needs-school')) return SCHOOLS.map((s) => ({ value: s, label: s }))
+  return null
+}
+function FeaturePick({ value, options, onPick, label }: { value: string; options: string[]; onPick: (value: string) => void; label: string }) {
+  const [id, choice] = value ? splitChoice(value) : ['', null]
+  const after = id ? optionsAfter(id) : null
+  return (
+    <span className="grid min-w-0 gap-1">
+      <Pick label={label} value={id} empty="Not chosen" onPick={(v) => onPick(v === '' ? '' : optionsAfter(v) ? `${v}:${optionsAfter(v)![0]!.value}` : v)} options={byName(options.map((o) => content.feature(o))).map((f) => ({ value: f.id, label: f.name, title: f.text ?? '' }))} />
+      {after && <Pick label={`${label}: for what`} value={choice ?? ''} onPick={(v) => onPick(`${id}:${v}`)} options={after} />}
+    </span>
+  )
+}
+
+export function HeroSheet({ studio, entry, id }: { studio: Studio; entry: SceneCreature; id: string }) {
+  const { editor } = studio
+  const spec = entry.hero!
+  const { state } = editor.prepared
+  const change = (edit: (h: HeroSpec) => void) => editor.editCreature(entry.key, (c) => edit(c.hero!))
+  const facts = useMemo(() => look(state, content, (w) => ({
+    problems: checkBuild(w, id),
+    choices: w.creature(id).progressions.map((p) => Object.entries(assembleProgression(w, id, p).choices).map(([key, choice]) => ({ key, count: choice.at.filter((n) => n <= p.level).length, options: choiceOptions(w, id, key, choice) }))),
+    books: spellbooks(w, id).map((book) => ({
+      book, name: content.has(book.id) ? content.progression(book.id).name : book.id,
+      spells: byName(content.ofKind('action').filter((a) => a.spell && spellLevelIn(w, book, a.id) !== null)).map((a) => ({ id: a.id, name: a.name, text: a.text ?? '', level: spellLevelIn(w, book, a.id)! })),
+    })),
+  })), [state, id])
+  const [ready, setReady] = useState('')
+  const level = spec.classes.reduce((sum, c) => sum + c.level, 0)
+  const feats = content.ofKind('feature').filter((f) => f.kind === 'feat').map((f) => f.id)
+  const free = content.ancestry(spec.ancestry).freeScore
+
+  return (
+    <>
+      {facts.problems.length > 0 && <ul className="grid gap-1 rounded border border-blood p-2 text-[15px]" aria-label="Against the rules">{facts.problems.map((p, i) => <li key={i}>{p}</li>)}</ul>}
+      <Section title="Build" open={false}>
+        <Field label="Ready-made"><Pick label="Ready-made build" value={ready} empty="Take one over" onPick={(kind) => { setReady(''); if (kind) change((h) => { Object.assign(h, { feats: [], skills: {}, spells: {}, ...hero(kind, Math.max(1, Math.min(5, level)), h.name) }); if (!hero(kind, 1).freeScore) delete h.freeScore }) }} options={Object.entries(HEROES).map(([kind, h]) => ({ value: kind, label: kind.replaceAll('-', ' '), title: h.about }))} /></Field>
+        <Field label="Ancestry"><Pick label="Ancestry" value={spec.ancestry} onPick={(v) => change((h) => { h.ancestry = v })} options={byName(content.ofKind('ancestry')).map((a) => ({ value: a.id, label: a.name }))} /></Field>
+        <Field label="Alignment"><Pick label="Alignment" value={spec.alignment ?? 'N'} onPick={(v) => change((h) => { h.alignment = v as 'N' })} options={ALIGNMENTS.map((a) => ({ value: a, label: a }))} /></Field>
+        {spec.classes.map((c, index) => {
+          const archetypes = content.ofKind('archetype').filter((a) => a.of === c.id)
+          return (
+            <div key={index} className="grid gap-1.5 rounded bg-ground/50 p-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_auto] gap-1.5">
+                <Pick label="Class" value={c.id} onPick={(v) => change((h) => { h.classes[index] = { id: v, level: c.level } })} options={byName([...content.ofKind('class'), ...content.ofKind('path')]).map((p) => ({ value: p.id, label: p.name }))} />
+                <input className="field" type="number" aria-label="Level" min={1} max={20} value={c.level} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 20) change((h) => { h.classes[index]!.level = n }) }} />
+                <button className="btn px-2" disabled={spec.classes.length < 2} aria-label="Remove this class" onClick={() => change((h) => { h.classes.splice(index, 1) })}>Remove</button>
+              </div>
+              {archetypes.map((a) => <label key={a.id} className="flex items-center gap-2" title={a.text}><input type="checkbox" className="size-5 accent-jade" checked={c.archetypes?.includes(a.id) ?? false} onChange={(e) => change((h) => { const it = h.classes[index]!; it.archetypes = e.target.checked ? [...(it.archetypes ?? []), a.id] : (it.archetypes ?? []).filter((x) => x !== a.id) })} />{a.name}</label>)}
+              {facts.choices[index]?.flatMap(({ key, count, options }) => Array.from({ length: Math.max(count, c.choices?.[key]?.length ?? 0) }, (_, n) => (
+                <Field key={`${key}${n}`} label={key.replaceAll('-', ' ')}>
+                  <FeaturePick label={key} value={c.choices?.[key]?.[n] ?? ''} options={options} onPick={(v) => change((h) => {
+                    const it = h.classes[index]!
+                    const picks = [...(it.choices?.[key] ?? [])]
+                    if (v) picks[Math.min(n, picks.length)] = v
+                    else picks.splice(n, 1)
+                    it.choices = { ...it.choices, [key]: picks }
+                  })} />
+                </Field>
+              )))}
+            </div>
+          )
+        })}
+        <button className="btn" onClick={() => change((h) => { h.classes.push({ id: content.ofKind('class').find((c) => !h.classes.some((x) => x.id === c.id))?.id ?? 'class.fighter', level: 1 }) })}>Add another class</button>
+      </Section>
+      <Section title="Abilities and feats" open={false}>
+        <div className="grid grid-cols-3 gap-1.5">
+          {ABILITIES.map((a) => <label key={a} className="grid grid-cols-[2.4rem_minmax(0,1fr)] items-center"><span className="text-dim">{a.toUpperCase()}</span><input className="field" type="number" min={1} max={40} value={spec.scores[a]} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 40) change((h) => { h.scores[a] = n }) }} /></label>)}
+        </div>
+        <p className="text-[15px] text-dim">Before the changes of the ancestry.</p>
+        {free && <Field label="+2 goes to"><Pick label="Free bonus" value={spec.freeScore ?? 'str'} onPick={(v) => change((h) => { h.freeScore = v as 'str' })} options={ABILITIES.map((a) => ({ value: a, label: a.toUpperCase() }))} /></Field>}
+        {(spec.feats ?? []).map((feat, i) => <FeaturePick key={i} label={`Feat ${i + 1}`} value={feat} options={feats} onPick={(v) => change((h) => { if (v) h.feats![i] = v; else h.feats!.splice(i, 1) })} />)}
+        <Pick label="Add a feat" value="" empty="Add a feat" onPick={(v) => { if (v) change((h) => { h.feats = [...(h.feats ?? []), optionsAfter(v) ? `${v}:${optionsAfter(v)![0]!.value}` : v] }) }} options={byName(feats.map((f) => content.feature(f))).map((f) => ({ value: f.id, label: f.name, title: f.text ?? '' }))} />
+      </Section>
+      {facts.books.map(({ book, name, spells }) => {
+        const own = spec.spells?.[book.id] ?? {}
+        const save = (edit: (s: NonNullable<typeof own>) => void) => change((h) => { h.spells ??= {}; h.spells[book.id] ??= {}; edit(h.spells[book.id]!) })
+        const pick = (label: string, value: string, options: typeof spells, onPick: (v: string) => void, key: string) => <Pick key={key} label={label} value={value} empty="Nothing" onPick={onPick} options={options.map((s) => ({ value: s.id, label: s.name, title: s.text }))} />
+        return (
+          <Section key={book.id} title={`Spells: ${name}`} open={false}>
+            {book.slots.map((count, slot) => {
+              if (book.knows) {
+                const known = (own.known ?? []).filter((s) => spells.find((x) => x.id === s)?.level === slot)
+                return <div key={slot} className="grid gap-1"><h4 className="font-bold">Level {slot}: {known.length} of {book.knows[slot] ?? 0} known</h4>
+                  {Array.from({ length: Math.max(known.length, book.knows[slot] ?? 0) }, (_, i) => pick(`Known spell ${i + 1} of level ${slot}`, known[i] ?? '', spells.filter((s) => s.level === slot), (v) => save((s) => { const rest = (s.known ?? []).filter((x) => x !== known[i]); s.known = v ? [...rest, v] : rest }), `${slot}${i}`))}</div>
+              }
+              const prepared = (own.prepared ?? []).filter((p) => p.level === slot)
+              return <div key={slot} className="grid gap-1"><h4 className="font-bold">Level {slot}: {prepared.length} of {count} prepared</h4>
+                {Array.from({ length: Math.max(prepared.length, count) }, (_, i) => pick(`Prepared spell ${i + 1} of level ${slot}`, prepared[i]?.spell ?? '', spells.filter((s) => s.level <= slot), (v) => save((s) => {
+                  const mine = (s.prepared ?? []).filter((p) => p.level === slot).map((p) => ({ ...p }))
+                  if (v) mine[Math.min(i, mine.length)] = { spell: v, level: slot }
+                  else mine.splice(i, 1)
+                  s.prepared = [...(s.prepared ?? []).filter((p) => p.level !== slot), ...mine].sort((a, b) => a.level - b.level)
+                }), `${slot}${i}`))}</div>
+            })}
+          </Section>
+        )
+      })}
+    </>
+  )
+}

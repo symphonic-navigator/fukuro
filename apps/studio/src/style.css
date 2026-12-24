@@ -1,0 +1,45 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ground: #17100f;
+  --color-panel: #2a1a1d;
+  --color-raised: #3a262a;
+  --color-line: #553a3e;
+  --color-bone: #f3e9d8;
+  --color-dim: #c3ada4;
+  --color-jade: #58c9b4;
+  --color-blood: #ef6a55;
+  --font-sans: 'Alegreya Sans', 'Gill Sans', 'Segoe UI', sans-serif;
+  --font-title: 'Grenze Gotisch', 'Alegreya', Georgia, serif;
+}
+@layer base {
+  html, body, #root { height: 100%; }
+  body { margin: 0; background: var(--color-ground); color: var(--color-bone); font: 500 16px/1.35 var(--font-sans); overflow: hidden; color-scheme: dark; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 2px solid var(--color-jade); outline-offset: 1px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: 5px; border: 2px solid var(--color-panel); }
+  summary { cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  dialog { color: inherit; margin: auto; }
+  dialog::backdrop { background: #0a0505b0; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+}
+
+@utility panel { background: color-mix(in srgb, var(--color-panel) 95%, transparent); border: 1px solid var(--color-line); border-radius: 6px; box-shadow: 0 8px 24px #0008; }
+@utility btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 4px 12px; border-radius: 4px;
+  background: var(--color-raised); border: 1px solid var(--color-line); white-space: nowrap; transition: background .12s;
+  @media (hover: hover) { &:hover:not(:disabled) { background: #4b3237; } }
+  &:disabled { opacity: .45; }
+  &[aria-pressed='true'], &[aria-selected='true'], &[aria-pressed='true']:hover, &[aria-selected='true']:hover { background: var(--color-jade); border-color: var(--color-jade); color: #0d211d; font-weight: 700; }
+  @media (pointer: coarse) { min-height: 44px; }
+}
+@utility btn-main { background: var(--color-blood); border-color: var(--color-blood); color: #2a0d08; font-weight: 800; &:hover:not(:disabled) { background: #ff8a75; } }
+@utility field {
+  width: 100%; min-width: 0; min-height: 32px; padding: 3px 8px; border-radius: 4px; background: var(--color-ground); border: 1px solid var(--color-line);
+  @media (pointer: coarse) { min-height: 44px; font-size: 16px; }
+}
+@utility title { font-family: var(--font-title); font-weight: 700; line-height: 1; }

@@ -1,0 +1,160 @@
+// What is selected, and everything about it that can be changed.
+import type { SceneCreature } from '@fukuro/crpg'
+import { SLOTS, type ItemSpec, type Slot } from '@fukuro/rules'
+import { useState } from 'react'
+import { catalog, content, type Studio } from '../studio.ts'
+import { Designer } from './Designer.tsx'
+import { HeroSheet } from './HeroSheet.tsx'
+import { describeItem, fitsInto, itemsFor, SLOT_NAMES } from './items.ts'
+import { Numbers } from './Numbers.tsx'
+import { Field, Pick, Section } from './parts.tsx'
+
+export function Inspector({ studio }: { studio: Studio }) {
+  const { editor } = studio
+  const { selection, creature } = editor
+  if (creature) return <CreatureSheet key={creature.key} studio={studio} entry={creature} />
+  if (selection?.kind === 'prop' || selection?.kind === 'wall') return <ThingSheet studio={studio} kind={selection.kind} index={selection.index} />
+  return <SceneSheet studio={studio} />
+}
+function SceneSheet({ studio }: { studio: Studio }) {
+  const { editor } = studio
+  const { scene } = editor
+  const lands = catalog.list('land').flatMap((it) => catalog.land(it.id) ?? [])
+  /** A landscape brings its own size and its own light. */
+  const settle = (id: string) => {
+    const land = lands.find((it) => it.id === id)
+    editor.edit((s) => {
+      if (!land) {
+        delete s.land
+        if (s.mood === 'cave') s.mood = 'cellar'
+        return
+      }
+      Object.assign(s, { land: land.id, mood: 'cave' })
+      s.size = [...land.size]
+    })
+  }
+  const size = (axis: 0 | 1, value: number) => {
+    if (!Number.isInteger(value) || value < 4 || value > 80) return
+    editor.edit((s) => { s.size[axis] = value })
+  }
+  return (
+    <div className="grid gap-2">
+      <h2 className="title text-2xl">Scene</h2>
+      <Field label="Name"><input id="scene-name" key={scene.name} className="field" defaultValue={scene.name} onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== scene.name) editor.edit((s) => { s.name = name }) }} /></Field>
+      <Field label="Place"><Pick label="Place" value={scene.land ?? ''} onPick={settle} options={[{ value: '', label: 'Open ground' }, ...lands.map((it) => ({ value: it.id, label: it.name }))]} /></Field>
+      {!scene.land && <>
+      <Field label="Width"><input id="scene-width" key={`w${scene.size[0]}`} className="field" type="number" min={4} max={80} defaultValue={scene.size[0]} onBlur={(e) => { if (Number(e.target.value) !== scene.size[0]) size(0, Number(e.target.value)) }} /></Field>
+      <Field label="Depth"><input id="scene-depth" key={`d${scene.size[1]}`} className="field" type="number" min={4} max={80} defaultValue={scene.size[1]} onBlur={(e) => { if (Number(e.target.value) !== scene.size[1]) size(1, Number(e.target.value)) }} /></Field>
+      <Field label="Floor"><Pick label="Floor" value={scene.floor} onPick={(floor) => editor.edit((s) => { s.floor = floor })} options={catalog.list('floor').map((f) => ({ value: f.id, label: f.name }))} /></Field>
+      </>}
+      <Field label="Light"><Pick label="Light" value={scene.mood} onPick={(mood) => editor.edit((s) => { s.mood = mood as typeof s.mood })} options={[{ value: 'cellar', label: 'Cellar' }, { value: 'night', label: 'Moonlit night' }, { value: 'day', label: 'Day' }, { value: 'cave', label: 'Deep cave' }]} /></Field>
+      <Section title={`On the table (${scene.creatures.length})`}>
+        {scene.creatures.map((c) => {
+          const { state, ids } = editor.prepared
+          const it = state.creatures[ids[c.key]!]!
+          return <button key={c.key} className="btn justify-between" onClick={() => editor.select({ kind: 'creature', key: c.key })}><span className="truncate">{it.name}</span><span className={`text-sm ${it.side === 'heroes' ? 'text-jade' : 'text-blood'}`}>{it.side}</span></button>
+        })}
+        {scene.creatures.length === 0 && <p className="text-dim">Nobody yet. Pick a hero or a monster and click into the scene.</p>}
+      </Section>
+      {scene.items.length > 0 && (
+        <Section title="Designed items">
+          {scene.items.map((item, i) => <div key={i} className="flex items-center justify-between gap-2"><span className="min-w-0">{describeItem(item)}</span><button className="btn" aria-label={`Delete ${describeItem(item)}`} onClick={() => editor.edit((s) => { s.items.splice(i, 1) })}>Delete</button></div>)}
+        </Section>
+      )}
+    </div>
+  )
+}
+function ThingSheet({ studio, kind, index }: { studio: Studio; kind: 'wall' | 'prop'; index: number }) {
+  const { editor } = studio
+  const thing = (kind === 'wall' ? editor.scene.walls : editor.scene.props)[index]!
+  const prop = 'at' in thing ? thing : null
+  const wall = 'from' in thing ? thing : null
+  const { blocks } = catalog.footprint(thing.asset)
+  const change = <T extends object>(edit: (it: T) => void) => editor.edit((s) => edit((kind === 'wall' ? s.walls : s.props)[index] as unknown as T))
+  return (
+    <div className="grid gap-2">
+      <h2 className="title text-2xl">{catalog.assets.get(thing.asset)?.name ?? thing.asset}</h2>
+      <p className="text-dim">{{ none: 'In nobody\'s way.', movement: 'Blocks the way, but not the view. Gives cover.', sight: 'Blocks the way and the view.' }[blocks]}</p>
+      <Field label="Kind"><Pick label="Kind" value={thing.asset} onPick={(asset) => change<{ asset: string }>((it) => { it.asset = asset })} options={(kind === 'wall' ? catalog.list('wall', 'door') : catalog.list('prop', 'light', 'tree')).map((a) => ({ value: a.id, label: a.name }))} /></Field>
+      {prop && <Field label="Turned"><input id="prop-turn" className="field accent-jade" type="range" min={0} max={345} step={15} value={prop.turn} aria-valuetext={`${prop.turn} degrees`} onChange={(e) => change<typeof prop>((it) => { it.turn = Number(e.target.value) })} /></Field>}
+      {prop && <Field label="Size"><input id="prop-size" className="field accent-jade" type="range" min={0.5} max={2} step={0.1} value={prop.scale} aria-valuetext={`${prop.scale}`} onChange={(e) => change<typeof prop>((it) => { it.scale = Number(e.target.value) })} /></Field>}
+      {wall && <Field label="Thickness"><input id="wall-thickness" className="field accent-jade" type="range" min={0.2} max={3} step={0.1} value={wall.thickness} aria-valuetext={`${wall.thickness}`} onChange={(e) => change<typeof wall>((it) => { it.thickness = Number(e.target.value) })} /></Field>}
+      <div className="flex flex-wrap gap-2">{prop && <button className="btn" onClick={() => editor.duplicate()}>Duplicate</button>}<button className="btn" onClick={() => editor.remove()}>Remove</button></div>
+    </div>
+  )
+}
+
+function CreatureSheet({ studio, entry }: { studio: Studio; entry: SceneCreature }) {
+  const { editor } = studio
+  const { state, ids } = editor.prepared
+  const id = ids[entry.key]!
+  const creature = state.creatures[id]!
+  const change = (edit: (c: SceneCreature) => void) => editor.editCreature(entry.key, edit)
+  const side = entry.side ?? (entry.hero ? 'heroes' : 'monsters')
+  const others = editor.scene.creatures.filter((c) => c.key !== entry.key && c.belongsTo !== entry.key)
+  const nameOf = (key: string) => state.creatures[ids[key]!]!.name
+  return (
+    <div className="grid gap-2">
+      <input id="creature-name" key={creature.name} aria-label="Name" className="title w-full rounded border border-transparent bg-transparent py-1 text-3xl hover:border-line focus:border-line" defaultValue={creature.name}
+        onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== creature.name) change((c) => { c.name = name; if (c.hero) c.hero.name = name }) }} />
+      <p className="text-dim">{entry.monster ? content.creature(entry.monster).text : `${creature.progressions.map((p) => `${content.progression(p.id).name} ${p.level}`).join(', ')}, ${content.ancestry(creature.ancestry!).name}`}</p>
+      <Field label="Side"><Pick label="Side" value={creature.side} onPick={(v) => change((c) => { c.side = v as 'heroes'; delete c.belongsTo })} options={[{ value: 'heroes', label: 'Heroes' }, { value: 'monsters', label: 'Monsters' }]} /></Field>
+      <Field label="Played by"><Pick label="Played by" value={creature.controller} onPick={(v) => change((c) => { c.controller = v as 'ai' })} options={[{ value: 'player', label: 'Me' }, { value: 'ai', label: 'The computer' }]} /></Field>
+      <Field label="Belongs to"><Pick label="Belongs to" value={entry.belongsTo ?? ''} empty="Nobody" onPick={(v) => change((c) => { if (v) c.belongsTo = v; else delete c.belongsTo })} options={others.map((c) => ({ value: c.key, label: nameOf(c.key) }))} /></Field>
+      <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={entry.unaware ?? false} onChange={(e) => change((c) => { if (e.target.checked) c.unaware = true; else delete c.unaware })} />Does not see the fight coming</label>
+      <Section title="Equipment"><Equipment studio={studio} entry={entry} /></Section>
+      {entry.hero && <HeroSheet studio={studio} entry={entry} id={id} />}
+      <Section title="Numbers"><Numbers state={state} id={id} /></Section>
+      <div className="flex flex-wrap gap-2 border-t border-line pt-3"><button className="btn" onClick={() => editor.duplicate()}>Duplicate</button><button className="btn" onClick={() => editor.remove()}>Remove</button>
+        {entry.monster && entry.equipment && <button className="btn" onClick={() => change((c) => { delete c.equipment })}>Usual equipment</button>}</div>
+      {side !== creature.side && <p className="text-dim">Fights on the side of its master.</p>}
+    </div>
+  )
+}
+
+function Equipment({ studio, entry }: { studio: Studio; entry: SceneCreature }) {
+  const { editor } = studio
+  const [design, setDesign] = useState<{ slot: Slot | null; start: ItemSpec } | null>(null)
+  const equipment = editor.equipmentOf(entry)
+  const worn = editor.wornBy(entry)
+  const inUse = new Set(Object.values(worn))
+  const pack = equipment.map((spec, index) => ({ spec, index })).filter(({ index }) => !inUse.has(index))
+  const [more, setMore] = useState(false)
+  const main: Slot[] = ['main-hand', 'off-hand', 'armor']
+  const shown = SLOTS.filter((slot) => more || main.includes(slot) || worn[slot] !== undefined)
+  const row = (slot: Slot) => {
+    const now = worn[slot] === undefined ? null : equipment[worn[slot]]!
+    const plain = now && !now.name && !now.enhancement && !now.masterwork && !now.properties?.length
+    const designed = editor.scene.items.map((item, i) => ({ item, value: `design:${i}` })).filter(({ item }) => fitsInto(item.item, slot))
+    const value = !now ? '' : plain ? now.item : 'now'
+    return (
+      <div key={slot} className="grid grid-cols-[4.6rem_minmax(0,1fr)_auto] items-center gap-1.5">
+        <span className="text-dim">{SLOT_NAMES[slot]}</span>
+        <Pick label={SLOT_NAMES[slot]} value={value} empty="Empty" onPick={(v) => { if (v !== 'now') editor.wear(entry.key, slot, v === '' ? null : v.startsWith('design:') ? editor.scene.items[Number(v.slice(7))]! : { item: v }) }}
+          options={[...(value === 'now' ? [{ value: 'now', label: describeItem(now!) }] : []), ...designed.map((d) => ({ value: d.value, label: describeItem(d.item) })), ...itemsFor(slot).map((i) => ({ value: i.id, label: i.name }))]} />
+        <button className="btn px-2" title="Design an item for this slot" onClick={() => setDesign({ slot, start: now ?? { item: itemsFor(slot)[0]!.id } })}>Design</button>
+      </div>
+    )
+  }
+  return (
+    <>
+      {shown.map(row)}
+      {!more && <button className="justify-self-start text-jade underline" onClick={() => setMore(true)}>Rings, belts and the rest</button>}
+      <h4 className="mt-1 font-bold">Backpack</h4>
+      {pack.map(({ spec, index }) => (
+        <div key={index} className="flex items-center justify-between gap-2"><span className="min-w-0">{describeItem(spec)}</span>
+          <button className="btn px-2" aria-label={`Remove ${describeItem(spec)}`} onClick={() => editor.setEquipment(entry.key, equipment.filter((_, i) => i !== index))}>Remove</button></div>
+      ))}
+      <Pick label="Add to the backpack" value="" empty="Add something" onPick={(v) => { if (v) editor.setEquipment(entry.key, [...equipment.map((spec, i) => { const slot = SLOTS.find((s) => worn[s] === i); return slot ? { ...spec, slot } : spec }), { item: v }]) }}
+        options={content.ofKind('item').map((i) => ({ value: i.id, label: i.name })).sort((a, b) => (a.label < b.label ? -1 : 1))} />
+      {design && (
+        <Designer start={design.start} slot={design.slot} owner={editor.prepared.state.creatures[editor.prepared.ids[entry.key]!]!.name} onClose={() => setDesign(null)} onDone={(item, wear) => {
+          const { slot } = design
+          setDesign(null)
+          editor.edit((s) => { s.items = [...s.items.filter((i) => describeItem(i) !== describeItem(item)), item] })
+          if (wear && slot) editor.wear(entry.key, slot, item)
+        }} />
+      )}
+    </>
+  )
+}

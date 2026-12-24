@@ -103,10 +103,11 @@ test.each(readdirSync(dir))('the scene %s can be read, written and fought', (fil
   const read = readScene(readFileSync(new URL(file, dir), 'utf8'), content)
   if (!read.ok) throw new Error(read.problem)
   expect(readScene(writeScene(read.scene), content)).toEqual(read)
+  if (read.scene.land) expect(catalog.land(read.scene.land)?.size).toEqual(read.scene.size)
   for (const { asset } of [...read.scene.walls, ...read.scene.props]) expect(catalog.assets.has(asset), asset).toBe(true)
   const prepared = prepare(read.scene, content, { seed: 3 })
   for (const c of Object.values(prepared.state.creatures)) c.controller = 'ai'
-  const begun = begin(read.scene, prepared, content, catalog.footprint)
+  const begun = begin(read.scene, prepared, content, catalog.footprint, catalog.land)
   if (!begun.ok) throw new Error(begun.reason)
   // Everyone stands where the scene puts them.
   for (const entry of read.scene.creatures) expect(begun.state.encounter!.positions[prepared.ids[entry.key]!], entry.key).toMatchObject({ x: entry.at[0], y: entry.at[1] })

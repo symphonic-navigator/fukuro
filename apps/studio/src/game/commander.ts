@@ -1,6 +1,6 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
 import {
-  areaPreview, canReach, currentActor, fullAttack, hitChance, look, mainWeapon, optionsFor, previewAttack, profile, space, threatenedSquares, threatLow,
+  areaPreview, canReach, currentActor, fullAttack, hitChance, lengthOf, look, mainWeapon, optionsFor, previewAttack, profile, space, threatenedSquares, threatLow,
   type AimedOption, type AnyCommand, type AttackSlot, type CountedPart, type GameState, type Options, type Point, type SpellOption, type World,
 } from '@fukuro/rules'
 import type { Hit, Overlays } from '@fukuro/render'
@@ -21,6 +21,7 @@ export interface Hint {
   problem?: string
   sums: { title: string; parts: CountedPart[] }[]
 }
+type Intent = { command: AnyCommand; then?: AnyCommand & { target: string } } | { choose: string } | { problem: string }
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`)
 
 export class Commander {
@@ -31,8 +32,10 @@ export class Commander {
   defensive = false
   hit: Hit | null = null
   #listeners = new Set<() => void>()
-  #cache: { state: GameState; options: Options | null; threatened: Set<string> } | null = null
+  #cache: { state: GameState; options: Options | null; threatened: Set<string>; walks: Map<string, Options['moves'][number] | null> } | null = null
   #version = 0
+  /** The strike at the end of a walk. */
+  #next: { actor: string; command: AnyCommand } | null = null
   #actor: string | null = null
 
   constructor(session: Session) {
@@ -43,6 +46,12 @@ export class Commander {
         this.#actor = this.actor
         this.armed = null
         this.chosen = []
+      }
+      const next = this.#next
+      if (next && !session.snapshot.busy && !session.snapshot.state.pending) {
+        this.#next = null
+        // Not inside this notice: the session is still in the middle of its own work.
+        if (this.actor === next.actor) queueMicrotask(() => { if (this.actor === next.actor) void session.order(next.command) })
       }
       this.#changed()
     })
@@ -72,7 +81,7 @@ export class Commander {
     const { state } = this.session.snapshot
     const { actor } = this
     if (this.#cache?.state !== state || this.#cache.options?.actor !== (actor ?? undefined)) {
-      this.#cache = { state, options: actor ? this.#read((w) => optionsFor(w, actor)) : null, threatened: actor ? this.#read((w) => threatenedSquares(w, actor)) : new Set() }
+      this.#cache = { state, options: actor ? this.#read((w) => optionsFor(w, actor)) : null, threatened: actor ? this.#read((w) => threatenedSquares(w, actor)) : new Set(), walks: new Map() }
     }
     return this.#cache
   }
@@ -88,6 +97,7 @@ export class Commander {
   }
   /** Everything that needs no aim. */
   order(command: AnyCommand): void {
+    this.#next = null
     this.armed = null
     this.chosen = []
     void this.session.order(command)
@@ -151,7 +161,7 @@ export class Commander {
   }
 
   /** What a click there would do. */
-  intent(hit: Hit | null, stepping = false): { command: AnyCommand } | { choose: string } | { problem: string } | null {
+  intent(hit: Hit | null, stepping = false): Intent | null {
     const { options, actor, armed } = this
     if (!options || !actor || !hit) return null
     const aim = this.aiming()
@@ -183,7 +193,7 @@ export class Commander {
     if (!move) return null
     return { command: { type: moving, actor, path: move.path } }
   }
-  #attack(target: string, options: Options, armed: Armed | null): { command: AnyCommand } | { problem: string } | null {
+  #attack(target: string, options: Options, armed: Armed | null): Intent | null {
     const { actor } = options
     const from = (list: { target: string; problem: string | null }[], type: 'charge' | 'trip' | 'disarm') => {
       const problem = list.find((t) => t.target === target)?.problem
@@ -198,8 +208,28 @@ export class Commander {
     const choice = armed?.kind === 'attack' ? options.attacks.find((a) => a.weapon === armed.weapon && a.thrown === armed.thrown) : options.attacks.find((a) => !a.thrown)
     if (!choice) return null
     const problem = choice.problem ?? choice.targets.find((t) => t.target === target)?.problem ?? (choice.targets.some((t) => t.target === target) ? null : 'cannot be seen')
-    if (problem) return { problem }
-    return { command: { type: 'attack', actor, target, weapon: choice.weapon, thrown: choice.thrown } }
+    const command = { type: 'attack', actor, target, weapon: choice.weapon, thrown: choice.thrown } as const
+    if (!problem) return { command }
+    const walk = choice.problem === null && !choice.ranged && !choice.thrown ? this.#walkTo(target, choice.weapon, options) : null
+    if (walk) return { command: { type: 'move', actor, path: walk.path }, then: command }
+    const charge = options.charge.find((t) => t.target === target)
+    return { problem: charge && charge.problem === null ? `${problem}, but a charge would do it` : problem }
+  }
+  /** The best square one move away from which this weapon reaches: few risks first, then few steps. */
+  #walkTo(target: string, weapon: string, options: Options): Options['moves'][number] | null {
+    const known = this.#known()
+    const key = `${target} ${weapon}`
+    const old = known.walks.get(key)
+    if (old !== undefined) return old
+    const best = options.moves.filter((m) => m.actions === 1).map((move) => ({ move, risk: this.risks(move.path).length }))
+      .sort((a, b) => a.risk - b.risk || a.move.cost - b.move.cost)
+      .find(({ move }) => look(this.#standingAt(move.at), this.session.content, (w) => canReach(w, options.actor, target, weapon) === null))?.move ?? null
+    known.walks.set(key, best)
+    return best
+  }
+  #standingAt(at: Point): GameState {
+    const { state } = this.session.snapshot
+    return { ...state, encounter: { ...state.encounter!, positions: { ...state.encounter!.positions, [this.actor!]: at } } }
   }
   /** The next attack of a full attack that can reach this target. */
   #slotAgainst(target: string, options: Options, style: string[]): { index: number; slot: AttackSlot } | null {
@@ -220,6 +250,7 @@ export class Commander {
     const keep = intent.command.type === 'full-attack' ? this.armed : null
     this.chosen = []
     this.armed = keep
+    this.#next = intent.then ? { actor: this.actor!, command: intent.then } : null
     void this.session.order(intent.command)
   }
 
@@ -261,7 +292,8 @@ export class Commander {
         const end = path.at(-1)!
         squares.hover = this.#read((w) => space.squaresAt(end, space.sideOf(w, actor))).map((s) => `${s.x},${s.y}`)
       }
-      if ('target' in command && command.target) result.marked = [command.target]
+      const target = intent.then?.target ?? ('target' in command ? command.target : undefined)
+      if (target) result.marked = [target]
     }
     return result
   }
@@ -309,6 +341,12 @@ export class Commander {
     }
     if (!('command' in intent)) return null
     const { command } = intent
+    if (intent.then && command.type === 'move') {
+      const path = command.path as Point[]
+      const hint = this.#attackHint(intent.then, options, this.#standingAt(path.at(-1)!))
+      hint.lines.unshift(`Walks ${options.moves.find((m) => m.path === command.path)?.cost ?? ''} feet first`, ...(this.risks(path).length > 0 ? ['Allows an attack of opportunity'] : []))
+      return hint
+    }
     if (command.type === 'attack' || command.type === 'full-attack') return this.#attackHint(command as AnyCommand & { target: string }, options)
     if ('target' in command && command.target) {
       const title = { charge: 'Charge', trip: 'Trip', disarm: 'Disarm' }[command.type as 'charge'] ?? command.type
@@ -316,13 +354,15 @@ export class Commander {
     }
     if (command.type === 'move' || command.type === 'withdraw') {
       const move = options.moves.find((m) => m.path === command.path)
+      const from = this.session.snapshot.state.encounter!.positions[command.actor]!
+      const feet = lengthOf(from, command.path as Point[])
       const risky = command.type === 'move' && this.risks(command.path as Point[]).length > 0
-      return { title: `${command.type === 'move' ? 'Move' : 'Withdraw'} ${move?.cost ?? ''} feet`, lines: [...(move && move.actions > 1 ? ['Uses the standard action too'] : []), ...(risky ? ['Allows an attack of opportunity'] : [])], sums: [] }
+      return { title: `${command.type === 'move' ? 'Move' : 'Withdraw'} ${feet} feet`, lines: [...(move && move.cost > feet ? [`Difficult ground: takes ${move.cost} feet of movement`] : []), ...(move && move.actions > 1 ? ['Uses the standard action too'] : []), ...(risky ? ['Allows an attack of opportunity'] : [])], sums: [] }
     }
     return { title: '5-foot step', lines: [], sums: [] }
   }
-  #attackHint(command: AnyCommand & { target: string }, options: Options): Hint {
-    return this.#read((w) => {
+  #attackHint(command: AnyCommand & { target: string }, options: Options, state = this.session.snapshot.state): Hint {
+    return look(state, this.session.content, (w) => {
       const { actor } = options
       const full = command.type === 'full-attack' ? this.#slotAgainst(command.target, options, ('style' in command ? command.style : []) ?? []) : null
       const thrown = command.type === 'attack' && command.thrown === true

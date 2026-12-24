@@ -266,10 +266,11 @@ export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critic
   }
   const damage = w.stat(attacker, 'damage.weapon', query)
   const { count, sides, bonus: fixed } = parseDice(p.profile.dice)
-  let rolled = 0
-  for (let i = 0; i < multiplier * count; i++) rolled += w.die(sides)
+  const results = Array.from({ length: multiplier * count }, () => w.die(sides))
+  const rolled = results.reduce((sum, n) => sum + n, 0)
   const parts: DamagePart[] = p.profile.dice === '0' ? [] : [{
     amount: Math.max(1, rolled + (fixed + damage.total) * multiplier), type: p.profile.types[0]!, alsoTypes: p.profile.types.slice(1), label: p.profile.name,
+    work: { dice: p.profile.dice, results, times: multiplier, parts: damage.parts },
   }]
   const turn = w.state.encounter?.turns[attacker]
   if (turn && !options.opportunity) turn.hits.push({ weapon: slot.weapon, label: slot.label, target })
@@ -418,7 +419,8 @@ export function chargePath(w: World, id: string, target: string): Point[] | stri
   }
   return best ?? 'there is no free, straight line of at least 10 feet'
 }
-function lengthOf(from: Point, path: Point[]): number {
+/** Feet of a way, whatever the ground. Every second diagonal step counts double. */
+export function lengthOf(from: Point, path: Point[]): number {
   const diagonals = path.filter((p, i) => p.x !== (path[i - 1] ?? from).x && p.y !== (path[i - 1] ?? from).y).length
   return (path.length + Math.floor(diagonals / 2)) * 5
 }

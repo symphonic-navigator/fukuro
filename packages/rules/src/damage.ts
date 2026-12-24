@@ -97,7 +97,7 @@ export function dealDamage(w: World, options: { target: string; source: string; 
   if (healing > 0) w.heal(target, healing, source)
   w.log({
     type: 'damage', target, source, amount, taken: amount - fromTemporary, hp: w.hp(target), critical,
-    parts: rows.map(({ part, taken, note }) => ({ label: part.label, type: part.type, rolled: part.amount, taken, ...(note ? { note } : {}) })),
+    parts: rows.map(({ part, taken, note }) => ({ label: part.label, type: part.type, rolled: part.amount, taken, ...(note ? { note } : {}), ...(part.work ? { work: part.work } : {}) })),
   })
   if (amount > 0) {
     creature.stable = false

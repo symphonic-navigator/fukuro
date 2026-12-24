@@ -20,6 +20,18 @@ describe('the grid of a scene', () => {
     expect(battleMap(scene({ props: [{ asset: 'table', at: [3, 3] }] }), footprint).obstacles).toEqual([])
     expect(battleMap(scene({ props: [{ asset: 'table', at: [3.5, 3.5] }, { asset: 'rug', at: [5.5, 5.5] }] }), footprint).obstacles).toEqual(['3,3'])
   })
+  it('a landscape closes squares by the same rule, and its rough ground is slow', () => {
+    // Water left of x = 2.4, a cliff right of x = 6.6, mud between y = 5 and 6.
+    const land = { blocks: (x: number) => (x < 2.4 ? 'movement' as const : x > 6.6 ? 'sight' as const : 'none' as const), rough: (_x: number, y: number) => y > 5 && y < 6 }
+    const map = battleMap(scene({ size: [9, 8], land: 'hill' }), footprint, (id) => (id === 'hill' ? land : undefined))
+    expect(map.obstacles.filter((key) => key.endsWith(',3'))).toEqual(['0,3', '1,3'])
+    expect(map.walls.filter((key) => key.endsWith(',3'))).toEqual(['7,3', '8,3'])
+    expect(map.difficult).toEqual(expect.arrayContaining(['3,5', '4,5']))
+    expect(map.difficult).not.toContain('3,4')
+  })
+  it('an unknown landscape is open ground', () => {
+    expect(battleMap(scene({ land: 'nowhere' }), footprint, () => undefined).obstacles).toEqual([])
+  })
 })
 describe('starting a scene', () => {
   it('numbers creatures of the same name, links pets, and lets everyone walk to a free square', () => {

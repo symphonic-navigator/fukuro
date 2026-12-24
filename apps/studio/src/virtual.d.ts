@@ -1,0 +1,14 @@
+/// <reference types="vite/client" />
+declare module 'virtual:rules-data' {
+  const definitions: import('@fukuro/rules-data').RawDefinition[]
+  export default definitions
+}
+declare module 'virtual:rules-license' {
+  const text: string
+  export default text
+}
+declare module 'virtual:scenes' {
+  /** Scenes of the repository as YAML, by file name. */
+  const scenes: Record<string, string>
+  export default scenes
+}

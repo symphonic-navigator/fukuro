@@ -1,0 +1,58 @@
+// Where scenes, saves and settings live: the folder of the repository during development and on the desktop, otherwise the browser.
+import bundled from 'virtual:scenes'
+
+/** With the development server and in the desktop program, scenes are files in the folder. */
+const FOLDER = import.meta.env.DEV || location.protocol === 'fukuro:'
+const HEADERS = { 'x-fukuro': 'studio' }
+
+/** The browser's store may be missing or refuse, for example inside a frame. Then nothing is kept, and nothing breaks. */
+export function recall<T>(key: string, fallback: T): T {
+  try {
+    const text = localStorage.getItem(`fukuro.${key}`)
+    return text === null ? fallback : (JSON.parse(text) as T)
+  } catch {
+    return fallback
+  }
+}
+export function keep(key: string, value: unknown): boolean {
+  try {
+    localStorage.setItem(`fukuro.${key}`, JSON.stringify(value))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function listScenes(): Promise<Record<string, string>> {
+  if (FOLDER) {
+    try {
+      const response = await fetch('/__scenes', { headers: HEADERS })
+      if (response.ok) return (await response.json()) as Record<string, string>
+    } catch { /* then those that were there at the start */ }
+  }
+  return { ...bundled, ...recall<Record<string, string>>('scenes', {}) }
+}
+/** Says where the scene went, or null if it could not be kept. */
+export async function storeScene(file: string, text: string): Promise<string | null> {
+  if (FOLDER) {
+    try {
+      const response = await fetch(`/__scenes/${file}`, { method: 'PUT', headers: HEADERS, body: text })
+      if (response.ok) return `scenes/${file}.yaml`
+    } catch { /* then the browser */ }
+  }
+  return keep('scenes', { ...recall<Record<string, string>>('scenes', {}), [file]: text }) ? 'this browser' : null
+}
+
+export interface SaveSlot { name: string; at: string; text: string }
+export const listSaves = (): SaveSlot[] => recall<SaveSlot[]>('saves', [])
+export const storeSave = (slot: SaveSlot): boolean => keep('saves', [slot, ...listSaves().filter((s) => s.name !== slot.name)].slice(0, 12))
+export const dropSave = (name: string): boolean => keep('saves', listSaves().filter((s) => s.name !== name))
+
+/** Works where pages may start downloads; elsewhere the text can be copied. */
+export function download(name: string, text: string): void {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}

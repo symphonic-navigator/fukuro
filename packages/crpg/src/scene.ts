@@ -26,8 +26,10 @@ export type SceneCreature = z.infer<typeof SceneCreatureSchema>
 export const SceneSchema = z.strictObject({
   name: z.string().min(1),
   size: z.tuple([z.number().int().min(4).max(80), z.number().int().min(4).max(80)]),
+  /** A whole landscape, such as a cave, in place of the floor. It brings its own size. */
+  land: z.string().optional(),
   floor: z.string().default('floor.flagstones'),
-  mood: z.enum(['cellar', 'night', 'day']).default('cellar'),
+  mood: z.enum(['cellar', 'night', 'day', 'cave']).default('cellar'),
   walls: z.array(z.strictObject({ asset: z.string(), from: Where, to: Where, thickness: z.number().min(0.2).max(3).default(1) })).default([]),
   props: z.array(z.strictObject({ asset: z.string(), at: Where, turn: z.number().default(0), scale: z.number().min(0.2).max(5).default(1) })).default([]),
   /** Rough ground, as "x,y". */
@@ -42,9 +44,36 @@ export type Scene = z.infer<typeof SceneSchema>
 export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y: number; round?: boolean }
 export type FootprintOf = (asset: string) => Footprint
 
+/** What a landscape means for a fight. The shapes can be anything; coordinates count squares. */
+export interface Land { blocks(x: number, y: number): 'none' | 'movement' | 'sight'; rough(x: number, y: number): boolean }
+export type LandOf = (id: string) => Land | undefined
+
 const SAMPLES = 10
+const known = new WeakMap<Land, BattleMap>()
+/** The squares of a landscape, by the same rule: at least half of a square, and its middle, have to be free. */
+function landMap(land: Land, width: number, height: number): BattleMap {
+  const old = known.get(land)
+  if (old && old.width === width && old.height === height) return old
+  const map: BattleMap = { width, height, walls: [], obstacles: [], difficult: [] }
+  for (let x = 0; x < width; x++) for (let y = 0; y < height; y++) {
+    let [sight, closed, rough] = [0, 0, 0]
+    for (let i = 0; i < SAMPLES; i++) for (let j = 0; j < SAMPLES; j++) {
+      const at = [x + (i + 0.5) / SAMPLES, y + (j + 0.5) / SAMPLES] as const
+      const what = land.blocks(...at)
+      if (what === 'sight') sight++
+      if (what !== 'none') closed++
+      else if (land.rough(...at)) rough++
+    }
+    const [half, middle] = [(SAMPLES * SAMPLES) / 2, land.blocks(x + 0.5, y + 0.5)]
+    if (sight > half || middle === 'sight') map.walls.push(`${x},${y}`)
+    else if (closed > half || middle !== 'none') map.obstacles.push(`${x},${y}`)
+    else if (rough > half / 2) map.difficult.push(`${x},${y}`)
+  }
+  known.set(land, map)
+  return map
+}
 /** A square is open if at least half of it, and its middle, is free. */
-export function battleMap(scene: Scene, footprintOf: FootprintOf): BattleMap {
+export function battleMap(scene: Scene, footprintOf: FootprintOf, landOf: LandOf = () => undefined): BattleMap {
   const [width, height] = scene.size
   type Shape = { blocks: 'movement' | 'sight'; covers(x: number, y: number): boolean; x0: number; x1: number; y0: number; y1: number }
   const shapes: Shape[] = []
@@ -71,11 +100,14 @@ export function battleMap(scene: Scene, footprintOf: FootprintOf): BattleMap {
     const { blocks, x, y, round } = footprintOf(prop.asset)
     if (blocks !== 'none') box(prop.at[0], prop.at[1], x * prop.scale, y * prop.scale, (prop.turn * Math.PI) / 180, round ?? false, blocks)
   }
-  const map: BattleMap = { width, height, walls: [], obstacles: [], difficult: [...scene.difficult] }
+  const land = scene.land === undefined ? undefined : landOf(scene.land)
+  const under = land ? landMap(land, width, height) : { walls: [], obstacles: [], difficult: [] }
+  const taken = new Set([...under.walls, ...under.obstacles])
+  const map: BattleMap = { width, height, walls: [...under.walls], obstacles: [...under.obstacles], difficult: [...new Set([...under.difficult, ...scene.difficult])] }
   for (let x = 0; x < width; x++) {
     for (let y = 0; y < height; y++) {
       const near = shapes.filter((s) => s.x0 < x + 1 && s.x1 > x && s.y0 < y + 1 && s.y1 > y)
-      if (near.length === 0) continue
+      if (near.length === 0 || taken.has(`${x},${y}`)) continue
       const closed = (among: Shape[]): boolean => {
         if (among.some((s) => s.covers(x + 0.5, y + 0.5))) return true
         let covered = 0
@@ -167,7 +199,7 @@ function numberDuplicates(names: string[]): string[] {
   })
 }
 /** Starts the fight of a scene: everyone walks to the nearest free square and rolls initiative. */
-export function begin(scene: Scene, prepared: Prepared, content: Content, footprintOf: FootprintOf): { ok: true; state: GameState; events: GameEvent[] } | { ok: false; reason: string } {
+export function begin(scene: Scene, prepared: Prepared, content: Content, footprintOf: FootprintOf, landOf?: LandOf): { ok: true; state: GameState; events: GameEvent[] } | { ok: false; reason: string } {
   const positions: Record<string, Point> = {}
   const unaware: string[] = []
   for (const entry of scene.creatures) {
@@ -176,7 +208,7 @@ export function begin(scene: Scene, prepared: Prepared, content: Content, footpr
     positions[id] = { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]), elevation: 0 }
     if (entry.unaware) unaware.push(id)
   }
-  const result = execute(prepared.state, { type: 'start-combat', map: battleMap(scene, footprintOf), positions, unaware }, content)
+  const result = execute(prepared.state, { type: 'start-combat', map: battleMap(scene, footprintOf, landOf), positions, unaware }, content)
   if (result.status === 'rejected') return { ok: false, reason: result.reason }
   return { ok: true, state: result.state, events: result.events }
 }

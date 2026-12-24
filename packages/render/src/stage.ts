@@ -1,14 +1,15 @@
 // The stage: everything you see, and a way to ask what is under the pointer.
 import {
   ACESFilmicToneMapping, Box3, Timer, Color, DirectionalLight, Fog, Group, HemisphereLight, MathUtils, Mesh, MeshBasicNodeMaterial, BoxGeometry, PCFShadowMap, Plane,
-  PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Vector2, Vector3, WebGPURenderer, type Material, type Object3D, type Texture,
+  PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Vector2, Vector3, WebGPURenderer, type Material, type Node, type Object3D, type Texture,
 } from 'three/webgpu'
-import { builtinAOContext, float, mrt, normalView, pass, screenUV, vec3, vec4 } from 'three/tsl'
+import { float, max, mix, pass, renderOutput, rtt, screenUV, smoothstep, vec3, vec4 } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
+import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Actor } from './actors.ts'
-import { TableCamera } from './camera.ts'
-import type { Catalog, LampInfo, PoseName } from './catalog.ts'
+import { TableCamera, type Cover } from './camera.ts'
+import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalog.ts'
 import { beam, burst, disposeAll, motes, projectile } from './effects.ts'
 import { Labels } from './labels.ts'
 import { SquareOverlay } from './overlays.ts'
@@ -18,24 +19,27 @@ import type { ActorView, Cue, Hit, Mood, Overlays, SceneView } from './view.ts'
 export type Quality = 'low' | 'medium' | 'high'
 /** auto begins high and steps down whenever the picture stutters. */
 export type QualityChoice = Quality | 'auto'
-export interface StageOptions { quality?: QualityChoice; onQuality?(quality: Quality): void; forceWebGL?: boolean }
+export interface StageOptions { quality?: QualityChoice; upscale?: boolean; onQuality?(quality: Quality): void; forceWebGL?: boolean }
 
 const MOODS: Record<Mood, { sky: string; ground: string; ambient: number; sun: string; sunLevel: number; sunFrom: [number, number, number]; fog: string; lamps: number; exposure: number }> = {
   cellar: { sky: '#7f95c4', ground: '#33291f', ambient: 0.75, sun: '#9fb6e6', sunLevel: 0.9, sunFrom: [-7, 16, 5], fog: '#0a0c12', lamps: 1, exposure: 1.15 },
   night: { sky: '#5b78b8', ground: '#1c2420', ambient: 0.6, sun: '#a9c3ff', sunLevel: 1.3, sunFrom: [-10, 13, -6], fog: '#080d18', lamps: 1, exposure: 1.1 },
+  cave: { sky: '#6f86c4', ground: '#2a3448', ambient: 0.75, sun: '#8fa8e8', sunLevel: 0.35, sunFrom: [-4, 16, 5], fog: '#000000', lamps: 1, exposure: 1.5 },
   day: { sky: '#bcd6ff', ground: '#6b5f45', ambient: 1.3, sun: '#ffe9c4', sunLevel: 3.6, sunFrom: [9, 15, 6], fog: '#a9bfd8', lamps: 0.25, exposure: 0.85 },
 }
-/** What each level spends. `scale` is pixels drawn per pixel shown, at most what the screen has. */
-const LEVELS: Record<Quality, { scale: number; lamps: number; lampShadows: number; sunShadow: number; post: boolean; bloom: boolean }> = {
-  low: { scale: 0.7, lamps: 5, lampShadows: 0, sunShadow: 1024, post: false, bloom: false },
-  medium: { scale: 1, lamps: 8, lampShadows: 0, sunShadow: 2048, post: true, bloom: false },
-  high: { scale: 1.5, lamps: 14, lampShadows: 2, sunShadow: 2048, post: true, bloom: true },
+/** What each level spends. `scale` is pixels drawn per pixel shown, at most what the screen has. With FSR 1 the canvas gets at least one
+ *  pixel per pixel, and the scene is drawn at the share `upscale` of it on each side. `corners` is the same for soft corners. */
+const LEVELS: Record<Quality, { scale: number; lamps: number; lampShadows: number; sunShadow: number; corners: number; cornerSamples: number; bloom: boolean; upscale: number }> = {
+  low: { scale: 0.7, lamps: 5, lampShadows: 0, sunShadow: 1024, corners: 0.5, cornerSamples: 8, bloom: false, upscale: 0.59 },
+  medium: { scale: 1, lamps: 8, lampShadows: 0, sunShadow: 2048, corners: 0.5, cornerSamples: 16, bloom: false, upscale: 0.67 },
+  high: { scale: 1.5, lamps: 14, lampShadows: 2, sunShadow: 2048, corners: 0.5, cornerSamples: 16, bloom: true, upscale: 0.77 },
 }
 const SLOW = 1 / 38
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 
 export class Stage {
   readonly camera = new TableCamera()
+  #cover: Cover = { left: 0, right: 0, top: 0, bottom: 0 }
   /** Playing speed of cues; Infinity skips them. */
   speed = 1
   readonly backend: 'WebGPU' | 'WebGL 2'
@@ -45,7 +49,7 @@ export class Stage {
   #quality: Quality
   #choice: QualityChoice
   #onQuality: ((quality: Quality) => void) | undefined
-  #pace = { time: 0, frames: 0, slow: 0 }
+  #pace = { time: 0, frames: 0, slow: 0, gaps: 0 }
   #scene = new Scene()
   #pipeline: RenderPipeline | null = null
   #labels = new Labels()
@@ -60,6 +64,8 @@ export class Stage {
   #sun = new DirectionalLight()
   #sky = new HemisphereLight()
   #view: SceneView | null = null
+  /** The landscape stays while only things on it change. */
+  #land: { asset: LandAsset; quality: Quality; scape: LandScape } | null = null
   #clock = new Timer()
   #tweens = new Set<{ t: number; length: number; step(t: number): void; done(): void }>()
   #hovered: string | null = null
@@ -68,11 +74,15 @@ export class Stage {
   #observer: ResizeObserver
   #environment: Texture | null = null
   #frames = 0
+  #effort = 0
+  #upscale = false
+  /** The small picture that FSR enlarges, while there is one. */
+  #small: { setSize(width: number, height: number): void } | null = null
   #disposed = false
 
   /** Builds the renderer; WebGPU if there is any, otherwise WebGL 2. */
   static async create(element: HTMLElement, catalog: Catalog, options: StageOptions = {}): Promise<Stage> {
-    const renderer = new WebGPURenderer({ antialias: true, forceWebGL: options.forceWebGL ?? false, powerPreference: 'high-performance' })
+    const renderer = new WebGPURenderer({ antialias: false, forceWebGL: options.forceWebGL ?? false, powerPreference: 'high-performance' })
     await renderer.init()
     return new Stage(element, catalog, renderer, options)
   }
@@ -83,6 +93,7 @@ export class Stage {
     this.#choice = options.quality ?? 'auto'
     this.#quality = this.#choice === 'auto' ? 'high' : this.#choice
     this.#onQuality = options.onQuality
+    this.#upscale = options.upscale ?? false
     this.backend = (renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'
     renderer.toneMapping = ACESFilmicToneMapping
     renderer.shadowMap.enabled = true
@@ -93,24 +104,44 @@ export class Stage {
     this.#scene.add(this.#world, this.#effects, this.#overlay.object, this.#sun, this.#sun.target, this.#sky)
     this.#observer = new ResizeObserver(() => this.#resize())
     this.#observer.observe(element)
-    this.#resize()
     this.#buildPipeline()
+    this.#resize()
     void renderer.setAnimationLoop(() => this.#frame())
   }
   get canvas(): HTMLCanvasElement { return this.#renderer.domElement }
   get frames(): number { return this.#frames }
   get quality(): Quality { return this.#quality }
+  /** How many pixels the scene is drawn with, before it is enlarged to the window. */
+  get drawn(): { width: number; height: number } {
+    const share = this.#small ? LEVELS[this.#quality].upscale : 1
+    const { width, height } = this.canvas
+    return { width: Math.round(width * share), height: Math.round(height * share) }
+  }
+  /** Milliseconds the program itself needs per picture, without the work of the graphics chip. */
+  get effort(): number { return this.#effort }
+  /** Panels over the picture: the camera centers on what is left free. */
+  setCover(cover: Cover): void {
+    this.#cover = cover
+    this.camera.setPicture(this.#size.x, this.#size.y, cover)
+  }
   setQuality(choice: QualityChoice): void {
     this.#choice = choice
-    this.#pace = { time: 0, frames: 0, slow: 0 }
+    this.#pace = { time: 0, frames: 0, slow: 0, gaps: 0 }
     this.#useQuality(choice === 'auto' ? 'high' : choice)
+  }
+  /** FSR 1: the scene is drawn with fewer pixels and enlarged with sharp edges. */
+  setUpscale(on: boolean): void {
+    if (on === this.#upscale) return
+    this.#upscale = on
+    this.#buildPipeline()
+    this.#resize()
   }
   #useQuality(quality: Quality): void {
     if (quality === this.#quality) return
     this.#quality = quality
     this.#onQuality?.(quality)
-    this.#resize()
     this.#buildPipeline()
+    this.#resize()
     if (this.#view) this.setScene(this.#view)
   }
 
@@ -135,7 +166,8 @@ export class Stage {
     this.#setSun(mood, width, height)
     this.#setEnvironment(mood)
 
-    const floor = this.#catalog.get(view.floor, 'floor') ?? (this.#catalog.list('floor')[0] as { build(): Material } | undefined)
+    this.#setLand(view.land)
+    const floor = this.#land ? undefined : this.#catalog.get(view.floor, 'floor') ?? (this.#catalog.list('floor')[0] as { build(): Material } | undefined)
     if (floor) {
       const slab = new Mesh(new BoxGeometry(width, 0.4, height).translate(width / 2, -0.2, height / 2), floor.build())
       slab.receiveShadow = true
@@ -157,14 +189,15 @@ export class Stage {
       const asset = this.#catalog.get(prop.asset, 'prop', 'light', 'tree')
       if (!asset) return
       const object = asset.build()
-      object.position.set(prop.at[0], 0, prop.at[1])
+      const ground = this.#height(...prop.at)
+      object.position.set(prop.at[0], ground, prop.at[1])
       object.rotation.y = -MathUtils.degToRad(prop.turn)
       object.scale.setScalar(prop.scale)
       this.#own(object, 'prop', index)
       this.#props.push({ object, at: new Vector2(...prop.at), radius: (asset.group === 'tree' ? 1 : asset.footprint.x) * prop.scale, height: asset.height * prop.scale, solid: 1 })
       // A lamp does not stand in its own light.
       if (asset.lamp) object.traverse((child) => { child.castShadow = false })
-      if (asset.lamp) lamps.push({ x: prop.at[0], y: prop.at[1], info: { ...asset.lamp, height: asset.lamp.height * prop.scale } })
+      if (asset.lamp) lamps.push({ x: prop.at[0], y: prop.at[1], info: { ...asset.lamp, height: ground + asset.lamp.height * prop.scale } })
     })
     lamps.slice(0, LEVELS[this.#quality].lamps).forEach(({ x, y, info }, i) => {
       const light = new PointLight(info.color, info.intensity * mood.lamps, info.distance, 1.8)
@@ -172,6 +205,7 @@ export class Stage {
       if (i < LEVELS[this.#quality].lampShadows) {
         light.castShadow = true
         light.shadow.mapSize.set(512, 512)
+        light.shadow.autoUpdate = false
         light.shadow.camera.near = 0.25
         light.shadow.bias = -0.004
         light.shadow.normalBias = 0.03
@@ -179,13 +213,27 @@ export class Stage {
       this.#world.add(light)
       this.#lamps.push({ light, info, phase: i * 7.3 })
     })
-    this.#overlay.setSize(view.size)
+    const land = this.#land?.asset
+    this.#overlay.setSize(view.size, land ? { height: this.#height, open: (x, y) => land.blocks(x + 0.5, y + 0.5) === 'none' } : null)
     this.#overlay.set(this.#overlays)
     this.camera.setBounds(view.size)
     if (fresh) {
-      this.camera.frame(view.size, this.#size.x / this.#size.y)
+      this.camera.frame(view.size)
       this.camera.jump()
     }
+  }
+  #height = (x: number, y: number): number => this.#land?.asset.height(x, y) ?? 0
+  #setLand(id: string | undefined): void {
+    if (this.#land && this.#land.asset.id === id && this.#land.quality === this.#quality) return
+    if (this.#land) {
+      this.#land.scape.object.removeFromParent()
+      this.#land.scape.dispose()
+      this.#land = null
+    }
+    const asset = id === undefined ? undefined : this.#catalog.land(id)
+    if (!asset) return
+    this.#land = { asset, quality: this.#quality, scape: asset.build(this.#quality) }
+    this.#scene.add(this.#land.scape.object)
   }
   setActors(views: ActorView[]): void {
     const wanted = new Set(views.map((view) => view.id))
@@ -262,7 +310,7 @@ export class Stage {
   async #cue(cue: Cue): Promise<void> {
     if (cue.type === 'wait') return this.#tween(cue.seconds, () => {})
     if (cue.type === 'burst') {
-      const light = burst(cue.squares, cue.color)
+      const light = burst(cue.squares, cue.color, this.#height)
       this.#effects.add(light.object)
       await this.#tween(0.75, light.set)
       return disposeAll(light.object)
@@ -315,7 +363,7 @@ export class Stage {
       case 'dodge': return this.#act(actor, 'dodge', 0.35)
       case 'flash': {
         const glow = new PointLight(cue.color, 0, 5, 1.5)
-        glow.position.copy(actor.object.position).setY(actor.height * 0.7)
+        glow.position.copy(actor.object.position).setY(actor.object.position.y + actor.height * 0.7)
         const lights = motes(cue.color)
         lights.object.position.copy(actor.object.position)
         this.#effects.add(lights.object)
@@ -334,7 +382,7 @@ export class Stage {
         this.#actors.delete(cue.who)
         return actor.dispose()
       case 'text':
-        if (Number.isFinite(this.speed)) this.#labels.say(new Vector3(actor.object.position.x, actor.height + 0.2, actor.object.position.z), cue.text, cue.tone, this.speed)
+        if (Number.isFinite(this.speed)) this.#labels.say(new Vector3(actor.object.position.x, actor.object.position.y + actor.height + 0.2, actor.object.position.z), cue.text, cue.tone, this.speed)
         return
     }
   }
@@ -342,9 +390,9 @@ export class Stage {
     const shooter = this.#actors.get(cue.from)
     if (!shooter) return
     const target = typeof cue.to === 'string' ? this.#actors.get(cue.to) : null
-    const from = new Vector3(shooter.object.position.x, shooter.height * 0.65, shooter.object.position.z)
-    const to = target ? new Vector3(target.object.position.x, target.height * 0.55 * (1 - target.fallen * 0.7), target.object.position.z)
-      : typeof cue.to === 'string' ? from.clone() : new Vector3(cue.to.x, 0.4, cue.to.y)
+    const from = new Vector3(shooter.object.position.x, shooter.object.position.y + shooter.height * 0.65, shooter.object.position.z)
+    const to = target ? new Vector3(target.object.position.x, target.object.position.y + target.height * 0.55 * (1 - target.fallen * 0.7), target.object.position.z)
+      : typeof cue.to === 'string' ? from.clone() : new Vector3(cue.to.x, 0.4 + this.#height(cue.to.x, cue.to.y), cue.to.y)
     if (cue.look === 'ray') {
       const ray = beam(from, to, cue.color)
       this.#effects.add(ray.object)
@@ -370,7 +418,7 @@ export class Stage {
     const box = this.canvas.getBoundingClientRect()
     this.#ray.setFromCamera(new Vector2(((clientX - box.left) / box.width) * 2 - 1, -((clientY - box.top) / box.height) * 2 + 1), this.camera.camera)
     const hit: Hit = { square: null, point: null, actor: null, thing: null }
-    const ground = this.#ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), new Vector3())
+    const ground = this.#onGround()
     if (ground && this.#view) {
       hit.point = { x: ground.x, y: ground.z }
       if (ground.x >= 0 && ground.z >= 0 && ground.x < this.#view.size[0] && ground.z < this.#view.size[1]) hit.square = { x: Math.floor(ground.x), y: Math.floor(ground.z) }
@@ -379,10 +427,10 @@ export class Stage {
     const bounds = new Box3()
     const at = new Vector3()
     for (const actor of this.#actors.values()) {
-      const { x, z } = actor.object.position
+      const { x, y, z } = actor.object.position
       const r = actor.view.space * 0.36
       const h = Math.max(0.35, actor.height * (1 - actor.fallen * 0.75))
-      if (!this.#ray.ray.intersectBox(bounds.set(new Vector3(x - r, 0, z - r), new Vector3(x + r, h, z + r)), at)) continue
+      if (!this.#ray.ray.intersectBox(bounds.set(new Vector3(x - r, y, z - r), new Vector3(x + r, y + h, z + r)), at)) continue
       // The dead are only found when nobody else is there.
       const distance = at.distanceTo(this.#ray.ray.origin) + (actor.view.posture === 'dead' ? 100 : 0)
       if (distance < nearest) {
@@ -402,13 +450,36 @@ export class Stage {
     }
     return hit
   }
+  /** Where the ray meets the ground. On hilly land it walks along the ray until it is below. */
+  #onGround(): Vector3 | null {
+    const { ray } = this.#ray
+    const flat = (y: number) => ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -y), new Vector3())
+    if (!this.#land) return flat(0)
+    const [from, to] = [flat(3), flat(-0.4)]
+    if (!from || !to) return null
+    const [at, steps] = [new Vector3(), 60]
+    for (let i = 0; i <= steps; i++) {
+      at.lerpVectors(from, to, i / steps)
+      // The water carries the pointer, and squares are found on its surface.
+      if (at.y <= Math.max(0, this.#height(at.x, at.z))) return at
+    }
+    return at
+  }
   /** Where a creature is on the screen, for HTML beside it. */
   screenOf(actor: string): { x: number; y: number } | null {
     const found = this.#actors.get(actor)
     if (!found) return null
-    const at = new Vector3(found.object.position.x, found.height * 0.6, found.object.position.z).project(this.camera.camera)
+    const at = new Vector3(found.object.position.x, found.object.position.y + found.height * 0.6, found.object.position.z).project(this.camera.camera)
     const box = this.canvas.getBoundingClientRect()
     return { x: box.left + (at.x * 0.5 + 0.5) * box.width, y: box.top + (-at.y * 0.5 + 0.5) * box.height }
+  }
+  /** Where a creature is in the window, in pixels. */
+  screen(id: string): { x: number; y: number } | null {
+    const found = this.#actors.get(id)
+    if (!found) return null
+    const at = new Vector3(found.object.position.x, found.object.position.y + found.height * 0.5, found.object.position.z).project(this.camera.camera)
+    const box = this.canvas.getBoundingClientRect()
+    return { x: box.left + ((at.x + 1) / 2) * box.width, y: box.top + ((1 - at.y) / 2) * box.height }
   }
   /** Waits until a few more frames are on the screen. For screenshots and tests. */
   async settle(frames = 3): Promise<void> {
@@ -421,6 +492,7 @@ export class Stage {
     void this.#renderer.setAnimationLoop(null)
     this.#observer.disconnect()
     for (const actor of this.#actors.values()) actor.dispose()
+    this.#land?.scape.dispose()
     this.#renderer.dispose()
     this.canvas.remove()
     this.#labels.element.remove()
@@ -449,7 +521,9 @@ export class Stage {
     this.#sun.intensity = mood.sunLevel
     this.#sun.target.position.set(width / 2, 0, height / 2)
     this.#sun.position.set(...mood.sunFrom).normalize().multiplyScalar(reach + 25).add(this.#sun.target.position)
-    this.#sun.castShadow = true
+    // In the dim light of a cave the sun hardly throws a shadow, but it costs as much as in bright day.
+    this.#sun.castShadow = this.#quality !== 'low' || mood.sunLevel > 0.5
+    this.#sun.shadow.autoUpdate = false
     this.#sun.shadow.mapSize.setScalar(LEVELS[this.#quality].sunShadow)
     this.#sun.shadow.map?.dispose()
     this.#sun.shadow.map = null
@@ -499,33 +573,48 @@ export class Stage {
     }
     return group
   }
+  /** One pass for the scene; everything else works on the finished picture. A second pass for the corners would make three.js
+   *  build the shadows anew twice per picture, because the two would draw them in different contexts. */
   #buildPipeline(): void {
     this.#pipeline?.dispose()
-    this.#pipeline = null
-    if (!LEVELS[this.#quality].post) return
+    this.#small = null
     const { camera } = this.camera
-    const before = pass(this.#scene, camera)
-    before.transparent = false
-    before.setMRT(mrt({ output: normalView }))
-    const occlusion = ao(before.getTextureNode('depth') as never, before.getTextureNode() as never, camera)
-    occlusion.resolutionScale = 0.5
+    const level = LEVELS[this.#quality]
+    const share = this.#upscale ? level.upscale : 1
+    const picture = pass(this.#scene, camera, { samples: 4 })
+    picture.setResolutionScale(share)
+    const drawn = picture.getTextureNode() as unknown as Node<'vec4'>
+    const occlusion = ao(picture.getTextureNode('depth') as never, null as never, camera)
+    occlusion.resolutionScale = level.corners * share
     occlusion.radius.value = 0.6
-    const picture = pass(this.#scene, camera)
-    ;(picture as unknown as { contextNode: unknown }).contextNode = builtinAOContext((occlusion.getTextureNode() as unknown as { sample(uv: unknown): { r: unknown } }).sample(screenUV).r as never)
+    occlusion.samples.value = level.cornerSamples
+    const open = (occlusion.getTextureNode() as unknown as { sample(uv: unknown): { r: Node<'float'> } }).sample(screenUV).r
+    // What shines does not get darker in a corner.
+    const shine = smoothstep(0.25, 0.9, max(drawn.r, max(drawn.g, drawn.b)))
+    let color = drawn.rgb.mul(mix(open, float(1), shine)) as Node<'vec3'>
+    if (level.bloom) color = color.add((bloom(drawn as never, 0.35, 0.5, 1.1) as unknown as Node<'vec4'>).rgb) as Node<'vec3'>
+    // Darker corners of the picture pull the eye to the table.
+    const finished = vec4(color.mul(float(1).sub(screenUV.sub(0.5).length().mul(1.15).pow(3).mul(0.55))), 1)
     const pipeline = new RenderPipeline(this.#renderer)
-    const glow = LEVELS[this.#quality].bloom ? bloom(picture as never, 0.35, 0.5, 1.1) : null
-    // Darker corners pull the eye to the table.
-    const corner = float(1).sub(screenUV.sub(0.5).length().mul(1.15).pow(3).mul(0.55))
-    pipeline.outputNode = vec4((glow ? picture.add(glow as never) : picture).rgb.mul(corner), 1)
+    if (this.#upscale && share < 1) {
+      // FSR wants the finished colors, as the screen shows them.
+      const small = rtt(renderOutput(finished as never) as never, 1, 1)
+      pipeline.outputColorTransform = false
+      pipeline.outputNode = fsr1(small as never, 0.6 as never) as never
+      this.#small = small as unknown as { setSize(width: number, height: number): void }
+    } else pipeline.outputNode = finished
     this.#pipeline = pipeline
   }
   #resize(): void {
     const width = Math.max(1, this.element.clientWidth)
     const height = Math.max(1, this.element.clientHeight)
     this.#size.set(width, height)
-    this.#renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, LEVELS[this.#quality].scale))
+    const level = LEVELS[this.#quality]
+    const scale = Math.min(globalThis.devicePixelRatio || 1, this.#small ? Math.max(1, level.scale) : level.scale)
+    this.#renderer.setPixelRatio(scale)
+    this.#small?.setSize(Math.max(1, Math.round(width * scale * level.upscale)), Math.max(1, Math.round(height * scale * level.upscale)))
     this.#renderer.setSize(width, height, false)
-    this.camera.camera.aspect = width / height
+    this.camera.setPicture(width, height, this.#cover)
   }
   /** Which walls and trees hide a creature or the place we look at. */
   #clearView(dt: number): void {
@@ -557,20 +646,26 @@ export class Stage {
       if (Math.abs((prop.object.userData['solid'] ?? 1) - prop.solid) > 0.001) setOnAll(prop.object, 'solid', prop.solid)
     }
   }
-  /** Automatic quality: two slow stretches in a row, and it steps down. Long gaps come from hidden tabs and don't count. */
+  /** Automatic quality: two slow stretches in a row, and it steps down. Very slow, and it goes to low at once.
+   *  One long gap comes from a hidden tab or from loading and does not count; three in a row are a machine out of breath. */
   #watchPace(raw: number): void {
-    if (this.#choice !== 'auto' || raw > 1 || this.#quality === 'low') return
+    if (this.#choice !== 'auto' || this.#quality === 'low') return
     const pace = this.#pace
+    pace.gaps = raw > 1 ? pace.gaps + 1 : 0
+    if (pace.gaps >= 3) return this.#useQuality('low')
+    if (raw > 1) return
     pace.time += raw
     pace.frames++
     if (pace.time < 1.5) return
-    pace.slow = pace.time / pace.frames > SLOW ? pace.slow + 1 : 0
+    const mean = pace.time / pace.frames
+    pace.slow = mean > SLOW ? pace.slow + 1 : 0
     pace.time = pace.frames = 0
     if (pace.slow < 2) return
     pace.slow = 0
-    this.#useQuality(this.#quality === 'high' ? 'medium' : 'low')
+    this.#useQuality(this.#quality === 'high' && mean < SLOW * 2.5 ? 'medium' : 'low')
   }
   #frame(): void {
+    const start = performance.now()
     this.#clock.update()
     const raw = this.#clock.getDelta()
     this.#watchPace(raw)
@@ -581,7 +676,11 @@ export class Stage {
       if (tween.t >= 1) this.#finish(tween)
       else tween.step(tween.t)
     }
-    for (const actor of this.#actors.values()) actor.update(dt, now)
+    for (const actor of this.#actors.values()) {
+      actor.update(dt, now)
+      actor.stand(this.#height(actor.center.x, actor.center.y))
+      actor.light(this.#land?.asset)
+    }
     const level = this.#view ? MOODS[this.#view.mood].lamps : 1
     for (const { light, info, phase } of this.#lamps) {
       const flicker = Math.sin(now * 9 + phase) * 0.5 + Math.sin(now * 17.3 + phase * 2) * 0.3 + Math.sin(now * 4.1 + phase) * 0.4
@@ -589,11 +688,14 @@ export class Stage {
     }
     this.camera.update(dt)
     this.#clearView(dt)
-    if (this.#pipeline) this.#pipeline.render()
-    else this.#renderer.render(this.#scene, this.camera.camera)
+    this.#land?.scape.update(now, this.camera.camera, this.#lamps.map((lamp) => lamp.light))
+    // Figures that only breathe need no new shadow every time.
+    if (this.#tweens.size > 0 || this.#frames % 3 === 0) for (const light of [this.#sun, ...this.#lamps.map((lamp) => lamp.light)]) light.shadow.needsUpdate = true
+    this.#pipeline?.render()
     const { active, marked } = this.#overlays
     this.#labels.update(dt, this.#actors.values(), this.camera.camera, this.#size.x, this.#size.y, new Set([this.#hovered, active, ...(marked ?? [])].filter((id) => id != null)))
     this.#frames++
+    this.#effort += (performance.now() - start - this.#effort) * 0.1
   }
 }
 

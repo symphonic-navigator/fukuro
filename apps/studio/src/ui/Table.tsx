@@ -1,0 +1,184 @@
+// The stage inside the page: pointer, wheel, touch and keys.
+import { useEffect, useRef, useState } from 'react'
+import type { Hit } from '@fukuro/render'
+import type { Studio } from '../studio.ts'
+
+interface Finger { x: number; y: number }
+export function Table({ studio }: { studio: Studio }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  useEffect(() => {
+    const element = ref.current!
+    let dispose = () => {}
+    let over = false
+    studio.attach(element).then((stage) => {
+      if (over) return stage.dispose()
+      const { canvas, camera } = stage
+      const fingers = new Map<number, Finger>()
+      let start: { x: number; y: number; button: number; hit: Hit } | null = null
+      let dragging: 'camera' | 'turn' | 'thing' | null = null
+      let pinch: { distance: number; angle: number } | null = null
+      let touched: string | null = null
+      const pick = (event: PointerEvent) => stage.pick(event.clientX, event.clientY, studio.mode === 'edit')
+      /** Two hits are the same for a finger if they mean the same thing. */
+      const same = (hit: Hit) => JSON.stringify([hit.actor, hit.actor ? null : hit.square])
+
+      const down = (event: PointerEvent) => {
+        canvas.setPointerCapture(event.pointerId)
+        fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+        if (fingers.size === 2) {
+          if (dragging === 'thing') studio.editor.release()
+          dragging = null
+          start = null
+          pinch = null
+          return
+        }
+        const hit = pick(event)
+        start = { x: event.clientX, y: event.clientY, button: event.button, hit }
+        dragging = null
+        if (studio.mode === 'edit' && event.button === 0 && studio.editor.press(hit, hit.actor)) dragging = 'thing'
+      }
+      const move = (event: PointerEvent) => {
+        const last = fingers.get(event.pointerId)
+        if (last && fingers.size === 2) {
+          fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+          const [a, b] = [...fingers.values()] as [Finger, Finger]
+          const now = { distance: Math.hypot(a.x - b.x, a.y - b.y), angle: Math.atan2(b.y - a.y, b.x - a.x) }
+          if (pinch) {
+            camera.zoom(pinch.distance / Math.max(1, now.distance))
+            const turn = now.angle - pinch.angle
+            if (Math.abs(turn) < 1) camera.rotate(-turn, 0)
+          }
+          pinch = now
+          return
+        }
+        if (!last || !start) {
+          if (event.pointerType !== 'touch') studio.point(pick(event))
+          return
+        }
+        const [dx, dy] = [event.clientX - last.x, event.clientY - last.y]
+        fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+        if (dragging === 'thing') return studio.point(pick(event))
+        if (dragging === null && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) return
+        dragging ??= start.button === 0 ? 'camera' : 'turn'
+        if (dragging === 'turn') camera.rotate(dx * 0.006, dy * 0.005)
+        else {
+          const scale = (camera.distance * 0.5) / canvas.clientHeight
+          camera.pan(-dx * scale, (dy * scale) / Math.sin(camera.pitch))
+        }
+      }
+      const up = (event: PointerEvent) => {
+        fingers.delete(event.pointerId)
+        if (!start || fingers.size > 0) return
+        const { hit, button } = start
+        start = null
+        const was = dragging
+        dragging = null
+        if (was === 'thing') return studio.editor.release()
+        if (was) return
+        if (button === 2) return void studio.commander?.cancel()
+        if (studio.mode === 'edit') return studio.editor.click(hit)
+        // A finger has no hover: the first tap shows what would happen, the second one does it.
+        if (event.pointerType === 'touch' && touched !== same(hit)) {
+          touched = same(hit)
+          studio.point(hit)
+          if (hit.actor) studio.inspect(hit.actor)
+          return
+        }
+        touched = null
+        if (hit.actor) studio.inspect(hit.actor)
+        studio.commander?.click(hit, studio.stepping)
+      }
+      // Lifting a finger is not leaving: what it pointed at stays.
+      const leave = (event: PointerEvent) => { if (event.pointerType !== 'touch' && fingers.size === 0) studio.point(null) }
+      const lost = (event: PointerEvent) => {
+        fingers.delete(event.pointerId)
+        if (dragging === 'thing') studio.editor.release()
+        start = null
+        dragging = null
+      }
+      const wheel = (event: WheelEvent) => {
+        event.preventDefault()
+        camera.zoom(Math.exp(event.deltaY * 0.0012))
+      }
+      const menu = (event: Event) => event.preventDefault()
+      canvas.addEventListener('pointerdown', down)
+      canvas.addEventListener('pointermove', move)
+      canvas.addEventListener('pointerup', up)
+      canvas.addEventListener('pointercancel', lost)
+      canvas.addEventListener('pointerleave', leave)
+      canvas.addEventListener('wheel', wheel, { passive: false })
+      canvas.addEventListener('contextmenu', menu)
+
+      const held = new Set<string>()
+      const typing = (event: KeyboardEvent) => /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)
+      const keydown = (event: KeyboardEvent) => {
+        if (event.key === 'Shift') studio.setStepping(true)
+        if (typing(event) || document.querySelector('dialog[open]')) return
+        const key = event.key.toLowerCase()
+        const { editor, commander } = studio
+        if (event.ctrlKey || event.metaKey) {
+          if (studio.mode !== 'edit') return
+          if (key === 'z') (event.preventDefault(), event.shiftKey ? editor.redo() : editor.undo())
+          if (key === 'y') (event.preventDefault(), editor.redo())
+          if (key === 'd') (event.preventDefault(), editor.duplicate())
+          if (key === 's') (event.preventDefault(), void studio.saveScene())
+          return
+        }
+        held.add(key)
+        if (key === 'escape') commander ? commander.cancel() : editor.select(null)
+        if (key === 'g' && !event.repeat) studio.set({ showGrid: !studio.settings.showGrid })
+        if (commander) {
+          const { actor } = commander
+          if (key === 'enter') commander.confirm()
+          if (key === ' ' && (event.target as HTMLElement).tagName !== 'BUTTON') {
+            event.preventDefault()
+            if (actor && !event.repeat) commander.order({ type: 'end-turn', actor })
+            else if (!actor) commander.session.skip()
+          }
+          if (key === 'f' && actor) stage.focus(actor)
+        } else {
+          if (key === 'delete' || key === 'backspace') editor.remove()
+          if (key === 'r') editor.turn(event.shiftKey ? 45 : 15)
+        }
+      }
+      const keyup = (event: KeyboardEvent) => {
+        if (event.key === 'Shift') studio.setStepping(false)
+        held.delete(event.key.toLowerCase())
+      }
+      const blur = () => { held.clear(); studio.setStepping(false) }
+      addEventListener('keydown', keydown)
+      addEventListener('keyup', keyup)
+      addEventListener('blur', blur)
+      let last = performance.now()
+      let frame = requestAnimationFrame(function walk(now) {
+        const dt = Math.min(0.1, (now - last) / 1000)
+        last = now
+        const axis = (plus: string[], minus: string[]) => Number(plus.some((k) => held.has(k))) - Number(minus.some((k) => held.has(k)))
+        const [x, y, turn] = [axis(['d', 'arrowright'], ['a', 'arrowleft']), axis(['w', 'arrowup'], ['s', 'arrowdown']), axis(['q'], ['e'])]
+        if (x || y) camera.pan(x * dt * camera.distance * 0.45, y * dt * camera.distance * 0.45)
+        if (turn) camera.rotate(turn * dt * 1.8, 0)
+        frame = requestAnimationFrame(walk)
+      })
+      dispose = () => {
+        cancelAnimationFrame(frame)
+        removeEventListener('keydown', keydown)
+        removeEventListener('keyup', keyup)
+        removeEventListener('blur', blur)
+        studio.stage = null
+        stage.dispose()
+      }
+    }).catch((error: Error) => setProblem(error.message))
+    return () => {
+      over = true
+      dispose()
+    }
+  }, [studio])
+
+  return (
+    <div ref={ref} className="absolute inset-0 overflow-hidden">
+      {problem && <p className="absolute inset-0 grid place-items-center p-8 text-center text-lg">This browser cannot draw the table. It needs WebGPU or WebGL 2. ({problem})</p>}
+    </div>
+  )
+}

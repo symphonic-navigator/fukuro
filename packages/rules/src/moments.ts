@@ -1,6 +1,7 @@
 // Every point in the flow of the rules where a feature can step in.
 // The keys listed in `roles` hold creature ids. A listener says with `as` which role its bearer plays.
 import type { DamageType, Cost, Choice, Casting } from './schema.ts'
+import type { CountedPart } from './bonus.ts'
 import type { AttackSlot } from './state.ts'
 
 export interface DamagePart {
@@ -11,6 +12,15 @@ export interface DamagePart {
   label: string
   /** Sneak attack and its kind: not multiplied, and some creatures are immune. */
   precision?: boolean
+  /** How the amount came to be, for the log. */
+  work?: DamageWork
+}
+export interface DamageWork {
+  dice: string
+  results: number[]
+  /** On a critical hit the dice are rolled and the bonuses counted this many times. */
+  times: number
+  parts: CountedPart[]
 }
 export interface Book {
   id: string

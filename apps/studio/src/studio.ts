@@ -1,0 +1,220 @@
+// The whole application without its looks: the scene being edited, the fight being played, settings, files.
+import definitions from 'virtual:rules-data'
+import { BASE_ASSETS } from '@fukuro/assets-base'
+import { begin, prepare, prepareNext, type Prepared, type Scene } from '@fukuro/crpg'
+import { Catalog, Stage, type Hit, type Overlays, type Quality, type QualityChoice } from '@fukuro/render'
+import { rulesContent } from '@fukuro/rules-data'
+import { Editor } from './editor.ts'
+import { Commander } from './game/commander.ts'
+import { actorsOf, actorOf } from './game/looks.ts'
+import { readSave, Session, type Beginning } from './game/session.ts'
+import { fileName, readScene, writeScene } from './scene-file.ts'
+import { keep, listScenes, recall, storeScene, storeSave } from './storage.ts'
+import { look } from '@fukuro/rules'
+
+export const content = rulesContent(definitions)
+export const catalog = new Catalog(BASE_ASSETS)
+const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], items: [] }
+
+export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean }
+const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false }
+
+export class Studio {
+  mode: 'edit' | 'play' = 'edit'
+  readonly editor = new Editor(content, catalog, EMPTY)
+  commander: Commander | null = null
+  settings: Settings = { ...DEFAULTS, ...recall<Partial<Settings>>('settings', {}) }
+  /** What the automatic quality has settled on. */
+  quality: Quality = 'high'
+  scenes: Record<string, string> = {}
+  notice: { text: string; bad: boolean } | null = null
+  seed = 1
+  /** Whose numbers are shown during a fight. */
+  inspected: string | null = null
+  stepping = false
+  stage: Stage | null = null
+  /** Playing and editing have different panels, so the table is fitted into the picture anew. */
+  #refit = false
+  #cover = { left: 0, right: 0, top: 0, bottom: 0 }
+  #listeners = new Set<() => void>()
+  #version = 0
+  #shownScene: Scene | null = null
+  #unwatch: (() => void) | null = null
+
+  constructor() {
+    this.editor.subscribe(() => this.#changed())
+  }
+  subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener)
+    return () => this.#listeners.delete(listener)
+  }
+  version = (): number => this.#version
+  #changed(): void {
+    this.#version++
+    this.#draw()
+    for (const listener of this.#listeners) listener()
+  }
+  get session(): Session | null { return this.commander?.session ?? null }
+
+  // ---- the stage ----
+
+  cover(left: number, right: number, top: number, bottom: number): void {
+    this.#cover = { left, right, top, bottom }
+    this.stage?.setCover(this.#cover)
+    if (this.#refit) this.stage?.camera.frame(this.editor.scene.size)
+    this.#refit = false
+  }
+
+  async attach(element: HTMLElement): Promise<Stage> {
+    const forceWebGL = new URLSearchParams(location.search).has('gl')
+    const stage = await Stage.create(element, catalog, { quality: this.settings.quality, upscale: this.settings.upscale, forceWebGL, onQuality: (quality) => { this.quality = quality; this.#changed() } })
+    this.stage = stage
+    stage.setCover(this.#cover)
+    this.quality = stage.quality
+    stage.speed = this.settings.speed
+    this.#changed()
+    return stage
+  }
+  #draw(): void {
+    const { stage, editor, commander } = this
+    if (!stage) return
+    const scene = this.session?.scene ?? editor.scene
+    if (this.#shownScene !== scene) {
+      const old = this.#shownScene
+      const { floor, land, mood, size, walls, props, difficult } = scene
+      if (!old || JSON.stringify([old.floor, old.land, old.mood, old.size, old.walls, old.props, old.difficult]) !== JSON.stringify([floor, land, mood, size, walls, props, difficult])) stage.setScene({ floor, ...(land ? { land } : {}), mood, size, walls, props, difficult })
+      if (!commander) {
+        const { state, ids } = editor.prepared
+        stage.setActors(look(state, content, (w) => scene.creatures.map((entry) => actorOf(w, ids[entry.key]!, { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]) }))))
+      }
+      this.#shownScene = scene
+    }
+    const overlays: Overlays = commander ? commander.overlays(this.stepping) : editor.overlays(this.settings.showBlocked)
+    stage.setOverlays({ ...overlays, grid: this.settings.showGrid })
+    stage.hover(commander ? (commander.hit?.actor ?? null) : (editor.hit?.actor ?? null))
+  }
+  setStepping(on: boolean): void {
+    if (on === this.stepping) return
+    this.stepping = on
+    this.#changed()
+  }
+  point(hit: Hit | null): void {
+    if (this.commander) this.commander.point(hit)
+    else this.editor.point(hit)
+  }
+  inspect(id: string | null): void {
+    this.inspected = id
+    this.#changed()
+  }
+  set(part: Partial<Settings>): void {
+    this.settings = { ...this.settings, ...part }
+    keep('settings', this.settings)
+    if (part.quality && this.stage) {
+      this.stage.setQuality(part.quality)
+      this.quality = this.stage.quality
+    }
+    if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
+    if (part.speed !== undefined && this.stage) this.stage.speed = part.speed
+    this.#changed()
+  }
+  say(text: string | null, bad = false): void {
+    this.notice = text === null ? null : { text, bad }
+    this.#changed()
+  }
+
+  // ---- playing ----
+
+  #begin(prepared: Prepared, scene: Scene): void {
+    const begun = begin(scene, prepared, content, catalog.footprint, catalog.land)
+    if (!begun.ok) return this.say(`The fight cannot begin: ${begun.reason}.`, true)
+    this.#open({ scene, ids: prepared.ids, state: begun.state, events: begun.events })
+  }
+  #open(beginning: Beginning): void {
+    this.#unwatch?.()
+    this.session?.close()
+    this.#refit = this.mode === 'edit'
+    this.mode = 'play'
+    this.notice = null
+    this.inspected = null
+    this.#shownScene = null
+    const session = new Session(content, {
+      setActors: (views) => this.stage?.setActors(views), play: async (steps) => { await this.stage?.play(steps) }, skip: () => this.stage?.skip(),
+    }, beginning)
+    this.commander = new Commander(session)
+    this.#unwatch = this.commander.subscribe(() => this.#changed())
+    this.#changed()
+    this.stage?.setActors(actorsOf(session.snapshot.state, content))
+    void session.start()
+  }
+  /** Begins the fight. The same seed gives the same dice. */
+  play(seed = Math.floor(Math.random() * 1e6)): void {
+    this.seed = seed
+    const { scene } = this.editor
+    this.#begin(prepare(scene, content, { seed, karmic: this.settings.karmic }), scene)
+  }
+  /** The same enemies again, for the heroes as they are now. */
+  playOn(rest: boolean): void {
+    const { session } = this
+    if (!session) return
+    this.#begin(prepareNext(session.scene, session.snapshot.state, session.ids, content, { rest }), session.scene)
+  }
+  edit(): void {
+    this.#unwatch?.()
+    this.session?.close()
+    this.commander = null
+    this.#refit = this.mode === 'play'
+    this.mode = 'edit'
+    this.#shownScene = null
+    this.#changed()
+  }
+  saveFight(name: string): string | null {
+    const text = this.session?.save()
+    if (!text) return null
+    const kept = storeSave({ name, at: new Date().toISOString(), text })
+    this.say(kept ? `Saved as "${name}".` : 'This browser keeps nothing here. Copy the text of the save instead.', !kept)
+    return text
+  }
+  /** Takes a saved fight or a scene, whatever the text is. */
+  loadText(text: string): boolean {
+    if (text.trimStart().startsWith('{') && text.includes('fukuro-studio-save')) {
+      const save = readSave(text, content)
+      if (!save.ok) return this.say(save.problems[0]!, true), false
+      this.editor.open(save.scene, null)
+      this.#open(save)
+      if (save.notes.length > 0) this.say(save.notes.join(' '))
+      return true
+    }
+    const read = readScene(text, content)
+    if (!read.ok) return this.say(read.problem, true), false
+    this.edit()
+    this.editor.open(read.scene, null)
+    return true
+  }
+
+  // ---- scenes ----
+
+  async refresh(): Promise<void> {
+    this.scenes = await listScenes()
+    this.#changed()
+  }
+  openScene(file: string | null): void {
+    const read = file === null ? { ok: true as const, scene: EMPTY } : readScene(this.scenes[file] ?? '', content)
+    if (!read.ok) return this.say(read.problem, true)
+    if (this.mode === 'play') this.edit()
+    this.editor.open(read.scene, file)
+    keep('last', file)
+  }
+  async saveScene(): Promise<void> {
+    const { editor } = this
+    const file = editor.file ?? fileName(editor.scene.name)
+    const place = await storeScene(file, writeScene(editor.scene))
+    if (place) editor.markSaved(file)
+    this.say(place ? `Scene saved in ${place}.` : 'This browser keeps nothing here. Copy the text of the scene instead.', !place)
+    await this.refresh()
+  }
+  async start(): Promise<void> {
+    await this.refresh()
+    const last = recall<string | null>('last', null)
+    this.openScene(last && this.scenes[last] ? last : 'cave-lake' in this.scenes ? 'cave-lake' : (Object.keys(this.scenes)[0] ?? null))
+  }
+}

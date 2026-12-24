@@ -112,7 +112,7 @@ export class Editor {
     return this.#prepared!
   }
   get map(): BattleMap {
-    if (this.#map?.scene !== this.scene) this.#map = { scene: this.scene, map: battleMap(this.scene, this.catalog.footprint) }
+    if (this.#map?.scene !== this.scene) this.#map = { scene: this.scene, map: battleMap(this.scene, this.catalog.footprint, this.catalog.land) }
     return this.#map!.map
   }
   editCreature(key: string, change: (entry: SceneCreature) => void): void {
@@ -305,7 +305,8 @@ export class Editor {
   #outline(): string[] {
     const { selection, scene } = this
     if (!selection || selection.kind === 'creature') return []
-    const alone: Scene = { ...scene, walls: selection.kind === 'wall' ? [scene.walls[selection.index]!] : [], props: selection.kind === 'prop' ? [scene.props[selection.index]!] : [] }
+    const { land: _land, ...open } = scene
+    const alone: Scene = { ...open, walls: selection.kind === 'wall' ? [scene.walls[selection.index]!] : [], props: selection.kind === 'prop' ? [scene.props[selection.index]!] : [] }
     const map = battleMap(alone, (asset) => ({ ...this.catalog.footprint(asset), blocks: 'movement' }))
     if (map.obstacles.length > 0) return map.obstacles
     const at = selection.kind === 'prop' ? scene.props[selection.index]!.at : scene.walls[selection.index]!.from

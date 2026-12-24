@@ -1,6 +1,6 @@
 // Shader pieces that assets and stage share.
 import { bool, float, positionLocal, screenCoordinate, interleavedGradientNoise, uniform } from 'three/tsl'
-import type { MeshStandardNodeMaterial, Object3D } from 'three/webgpu'
+import { Vector3, type MeshStandardNodeMaterial, type Object3D } from 'three/webgpu'
 
 /** Walls between camera and creatures are cut at this height. The stage sets userData.cut on each wall. */
 const cut = uniform(99).onObjectUpdate(({ object }) => (object?.userData['cut'] as number | undefined) ?? 99)
@@ -19,6 +19,10 @@ export function dissolving(material: MeshStandardNodeMaterial): MeshStandardNode
   material.maskShadowNode = bool(true)
   return material
 }
+const [dark, up] = [new Vector3(0, 0, 0), new Vector3(0, 1, 0)]
+/** Light of the landscape where a figure stands, for its material. The stage sets userData.glow and userData.glowFrom. */
+export const landGlow = uniform(new Vector3()).onObjectUpdate(({ object }) => (object?.userData['glow'] as Vector3 | undefined) ?? dark)
+export const landGlowFrom = uniform(new Vector3()).onObjectUpdate(({ object }) => (object?.userData['glowFrom'] as Vector3 | undefined) ?? up)
 export function setOnAll(object: Object3D, key: 'cut' | 'solid', value: number): void {
   object.traverse((child) => { child.userData[key] = value })
 }

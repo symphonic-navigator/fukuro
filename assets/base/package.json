@@ -6,5 +6,5 @@
   "type": "module",
   "exports": { ".": "./src/index.ts" },
   "dependencies": { "@fukuro/render": "workspace:*", "three": "0.188.0" },
-  "devDependencies": { "@types/three": "0.188.0" }
+  "devDependencies": { "@fukuro/crpg": "workspace:*", "@types/three": "0.188.0" }
 }

@@ -1,5 +1,7 @@
 // A camera that looks at the table from above: turn it, tilt it, move it, come closer.
-import { MathUtils, PerspectiveCamera, Vector3 } from 'three/webgpu'
+import { MathUtils, PerspectiveCamera, Vector2, Vector3 } from 'three/webgpu'
+
+export interface Cover { left: number; right: number; top: number; bottom: number }
 
 export class TableCamera {
   readonly camera = new PerspectiveCamera(28, 1, 1, 200)
@@ -9,6 +11,18 @@ export class TableCamera {
   distance = 26
   #now = { target: new Vector3(), yaw: Math.PI / 4, pitch: MathUtils.degToRad(48), distance: 26 }
   #bounds: [number, number] = [20, 20]
+  /** How far the middle of the free part of the picture is from its real middle, in pixels. */
+  readonly shift = new Vector2()
+  readonly size = new Vector2(1, 1)
+  #free = new Vector2(1, 1)
+  #shifted = new Vector2()
+
+  /** The picture, and how much of it is covered by panels on each side. */
+  setPicture(width: number, height: number, cover: Cover): void {
+    this.size.set(width, height)
+    this.#free.set(Math.max(100, width - cover.left - cover.right), Math.max(100, height - cover.top - cover.bottom))
+    this.shift.set((cover.left - cover.right) / 2, (cover.top - cover.bottom) / 2)
+  }
 
   setBounds(size: [number, number]): void {
     this.#bounds = size
@@ -32,14 +46,15 @@ export class TableCamera {
     this.target.set(x, 0, z)
     this.clamp()
   }
-  /** Everything in view. */
-  frame(size: [number, number], aspect: number): void {
+  /** Everything in view, in the part of the picture that no panel covers. */
+  frame(size: [number, number]): void {
     this.look(size[0] / 2, size[1] / 2)
     const tall = Math.tan(MathUtils.degToRad(this.camera.fov / 2))
-    this.distance = MathUtils.clamp((Math.hypot(...size) * 0.42) / (tall * Math.min(1.25, aspect)), 7, 80)
+    this.distance = MathUtils.clamp((Math.hypot(...size) * 0.42) / (tall * Math.min(1.25, this.#free.x / this.#free.y)) * (this.size.y / this.#free.y), 7, 80)
   }
   jump(): void {
     this.#now = { target: this.target.clone(), yaw: this.yaw, pitch: this.pitch, distance: this.distance }
+    this.#shifted.copy(this.shift)
     this.#apply()
   }
   update(dt: number): void {
@@ -49,6 +64,7 @@ export class TableCamera {
     now.yaw += (this.yaw - now.yaw) * f
     now.pitch += (this.pitch - now.pitch) * f
     now.distance += (this.distance - now.distance) * f
+    this.#shifted.lerp(this.shift, f)
     this.#apply()
   }
   #apply(): void {
@@ -58,7 +74,8 @@ export class TableCamera {
     this.camera.near = Math.max(0.5, distance - 45)
     this.camera.far = distance + 90
     this.camera.lookAt(target.x, target.y + 0.4, target.z)
-    this.camera.updateProjectionMatrix()
+    this.camera.aspect = this.size.x / this.size.y
+    this.camera.setViewOffset(this.size.x, this.size.y, -this.#shifted.x, -this.#shifted.y, this.size.x, this.size.y)
     this.camera.updateMatrixWorld()
   }
   private clamp(): void {

@@ -1,7 +1,7 @@
 // Surfaces painted by shaders: no textures, everything is worked out from positions.
 import { Color, MeshStandardNodeMaterial, type Node } from 'three/webgpu'
-import { dissolving } from '@fukuro/render'
-import { abs, attribute, cross, dFdx, dFdy, dot, float, floor, fract, hash, max, min, mix, mx_fractal_noise_float, mx_noise_float, normalLocal, normalView, normalize, positionGeometry, positionLocal, positionView, positionWorld, select, sign, smoothstep, uniform, vec2, vec3 } from 'three/tsl'
+import { dissolving, landGlow, landGlowFrom } from '@fukuro/render'
+import { abs, attribute, cross, dFdx, dFdy, dot, float, floor, fract, hash, max, min, mix, mx_fractal_noise_float, mx_noise_float, normalLocal, normalView, normalWorld, normalize, positionGeometry, positionLocal, positionView, positionWorld, select, sign, smoothstep, uniform, vec2, vec3 } from 'three/tsl'
 
 type F = Node<'float'>
 type V2 = Node<'vec2'>
@@ -135,6 +135,7 @@ export function figurePaint(ghost: boolean): MeshStandardNodeMaterial {
     // A bright edge lifts the figures off a dark floor, like the light on a painted miniature.
     const rim = float(1).sub(abs(dot(normalView, normalize(positionView)))).pow(2.5)
     material.emissiveNode = color.mul(surface.z.add(0.05)).add(color.add(0.12).mul(rim).mul(0.3))
+      .add(color.mul(landGlow).mul(max(dot(normalWorld, landGlowFrom), 0).mul(0.8).add(0.2)))
     if (ghost) {
       const edge = float(1).sub(abs(dot(normalView, normalize(positionView)))).pow(1.5)
       material.transparent = true

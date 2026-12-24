@@ -38,7 +38,7 @@ export function beam(from: Vector3, to: Vector3, color: string): { object: Objec
   return { object: mesh, fade: (value) => { level.value = value } }
 }
 /** Light and smoke over a set of squares. */
-export function burst(squares: string[], color: string): { object: Object3D; set(t: number): void } {
+export function burst(squares: string[], color: string, height: (x: number, y: number) => number): { object: Object3D; set(t: number): void } {
   const group = new Group()
   const age = uniform(0)
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending })
@@ -51,7 +51,7 @@ export function burst(squares: string[], color: string): { object: Object3D; set
   for (const key of squares.slice(0, 160)) {
     const [x, y] = key.split(',').map(Number) as [number, number]
     const puff = new Mesh(geometry, material)
-    puff.position.set(x + 0.5, 0.3, y + 0.5)
+    puff.position.set(x + 0.5, 0.3 + height(x + 0.5, y + 0.5), y + 0.5)
     group.add(puff)
   }
   return {

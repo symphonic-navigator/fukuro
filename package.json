@@ -8,6 +8,8 @@
   },
   "scripts": {
     "check": "pnpm typecheck && pnpm check:imports && pnpm validate && pnpm reference --check && pnpm test",
+    "dev": "pnpm --filter @fukuro/studio dev",
+    "studio": "pnpm --filter @fukuro/studio build && pnpm --filter @fukuro/desktop start",
     "typecheck": "tsc -p tsconfig.json",
     "check:imports": "node scripts/check-imports.ts",
     "validate": "node scripts/validate.ts",
