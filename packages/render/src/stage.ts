@@ -47,7 +47,7 @@ export class Stage {
   #quality: Quality
   #choice: QualityChoice
   #onQuality: ((quality: Quality) => void) | undefined
-  #pace = { time: 0, frames: 0, slow: 0 }
+  #pace = { time: 0, frames: 0, slow: 0, gaps: 0 }
   #scene = new Scene()
   #pipeline: RenderPipeline | null = null
   #labels = new Labels()
@@ -111,7 +111,7 @@ export class Stage {
   }
   setQuality(choice: QualityChoice): void {
     this.#choice = choice
-    this.#pace = { time: 0, frames: 0, slow: 0 }
+    this.#pace = { time: 0, frames: 0, slow: 0, gaps: 0 }
     this.#useQuality(choice === 'auto' ? 'high' : choice)
   }
   #useQuality(quality: Quality): void {
@@ -606,18 +606,23 @@ export class Stage {
       if (Math.abs((prop.object.userData['solid'] ?? 1) - prop.solid) > 0.001) setOnAll(prop.object, 'solid', prop.solid)
     }
   }
-  /** Automatic quality: two slow stretches in a row, and it steps down. Long gaps come from hidden tabs and don't count. */
+  /** Automatic quality: two slow stretches in a row, and it steps down. Very slow, and it goes to low at once.
+   *  One long gap comes from a hidden tab or from loading and does not count; three in a row are a machine out of breath. */
   #watchPace(raw: number): void {
-    if (this.#choice !== 'auto' || raw > 1 || this.#quality === 'low') return
+    if (this.#choice !== 'auto' || this.#quality === 'low') return
     const pace = this.#pace
+    pace.gaps = raw > 1 ? pace.gaps + 1 : 0
+    if (pace.gaps >= 3) return this.#useQuality('low')
+    if (raw > 1) return
     pace.time += raw
     pace.frames++
     if (pace.time < 1.5) return
-    pace.slow = pace.time / pace.frames > SLOW ? pace.slow + 1 : 0
+    const mean = pace.time / pace.frames
+    pace.slow = mean > SLOW ? pace.slow + 1 : 0
     pace.time = pace.frames = 0
     if (pace.slow < 2) return
     pace.slow = 0
-    this.#useQuality(this.#quality === 'high' ? 'medium' : 'low')
+    this.#useQuality(this.#quality === 'high' && mean < SLOW * 2.5 ? 'medium' : 'low')
   }
   #frame(): void {
     this.#clock.update()
