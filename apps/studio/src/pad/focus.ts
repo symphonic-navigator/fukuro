@@ -1,0 +1,108 @@
+// Walks through the buttons on the screen with a controller. The mark is an attribute of its own and no focus of the browser,
+// so that it can also stand on a disabled button and tell why it is disabled.
+import type { Direction } from './read.ts'
+
+export interface Box { left: number; top: number; right: number; bottom: number }
+/** Index of the closest box in a direction. To the sides the same row comes first; up and down the next row does. */
+export function nearest(from: Box, boxes: Box[], way: Direction): number | null {
+  const upright = way === 'up' || way === 'down'
+  const sign = way === 'right' || way === 'down' ? 1 : -1
+  const along = (b: Box): [number, number] => (upright ? [b.top, b.bottom] : [b.left, b.right])
+  const across = (b: Box): [number, number] => (upright ? [b.left, b.right] : [b.top, b.bottom])
+  const middle = ([a, b]: [number, number]) => (a + b) / 2
+  let best: { index: number; score: number } | null = null
+  boxes.forEach((box, index) => {
+    if (box === from || (middle(along(box)) - middle(along(from))) * sign < 3) return
+    const [near, far] = [along(from), along(box)]
+    const gap = Math.max(0, sign > 0 ? far[0] - near[1] : near[0] - far[1])
+    const [a, b] = [across(from), across(box)]
+    const beside = Math.max(0, b[0] - a[1], a[0] - b[1])
+    const score = gap + beside * 4 + Math.abs(middle(a) - middle(b)) * 0.1 + (!upright && beside > 0 ? 1e5 : 0)
+    if (!best || score < best.score) best = { index, score }
+  })
+  return (best as { index: number } | null)?.index ?? null
+}
+
+const MARK = 'data-pad-on'
+const WALKABLE = 'button, select, summary, input[type=checkbox], input[type=range]'
+/** Where the buttons are that count now: an open dialog, then a question, then everything. */
+const area = (): ParentNode => [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.querySelector('[role=alertdialog]') ?? document
+const walkable = (root: ParentNode): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(WALKABLE)].filter((it) => it.checkVisibility({ visibilityProperty: true }))
+
+export class PadFocus {
+  #on: HTMLElement | null = null
+  #box: Box | null = null
+  get element(): HTMLElement | null { return this.#on }
+  /** What the marked button does, or why it can't. */
+  get words(): { text: string; bad: boolean } | null {
+    if (!this.#on) return null
+    const text = this.#on.title || this.#on.closest('label')?.innerText.split('\n').at(-1) || ''
+    return { text, bad: (this.#on as HTMLButtonElement).disabled === true }
+  }
+  /** Something to be answered now. */
+  static get asked(): HTMLElement | null { return document.querySelector<HTMLElement>('dialog[open]') ?? document.querySelector<HTMLElement>('[role=alertdialog]') }
+
+  mark(element: HTMLElement | null): void {
+    if (element === this.#on) return
+    this.#on?.removeAttribute(MARK)
+    this.#on = element
+    element?.setAttribute(MARK, '')
+    element?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    this.#box = element?.getBoundingClientRect() ?? this.#box
+  }
+  /** Marks the first button that can be pressed inside the first of these places that has one. */
+  enter(...places: string[]): boolean {
+    const root = area()
+    for (const place of [...places, null]) {
+      const inside = place === null ? root : root.querySelector(place)
+      const all = inside ? walkable(inside) : []
+      const open = all.filter((it) => !(it as HTMLButtonElement).disabled)
+      const first = open.find((it) => it instanceof HTMLButtonElement) ?? open[0] ?? all[0]
+      if (!first) continue
+      this.mark(first)
+      return true
+    }
+    return false
+  }
+  /** React may have taken the marked button away, or a dialog lies above it: the closest one takes over. */
+  keep(...places: string[]): void {
+    const root = area()
+    if (this.#on?.isConnected && root.contains(this.#on) && this.#on.checkVisibility({ visibilityProperty: true })) {
+      this.#box = this.#on.getBoundingClientRect()
+      return
+    }
+    const all = walkable(root)
+    const old = this.#box
+    const gone = this.#on
+    this.#on = null
+    gone?.removeAttribute(MARK)
+    if (root !== document || !old || all.length === 0) return void this.enter(...places)
+    const far = (it: HTMLElement) => { const b = it.getBoundingClientRect(); return Math.hypot(b.left - old.left, b.top - old.top) }
+    this.mark(all.reduce((a, b) => (far(b) < far(a) ? b : a)))
+  }
+  move(way: Direction): void {
+    if (!this.#on) return
+    const all = walkable(area())
+    const boxes: Box[] = all.map((it) => it.getBoundingClientRect())
+    const from = boxes[all.indexOf(this.#on)]
+    const next = from ? nearest(from, boxes, way) : null
+    if (next !== null) this.mark(all[next]!)
+  }
+  /** Presses what is marked. Lists and sliders go on to their next value. */
+  press(): void {
+    const it = this.#on
+    if (it instanceof HTMLSelectElement) {
+      const choices = [...it.options].filter((o) => !o.disabled)
+      if (choices.length > 0) change(it, HTMLSelectElement.prototype, choices[(choices.findIndex((o) => o.value === it.value) + 1) % choices.length]!.value, 'change')
+    } else if (it instanceof HTMLInputElement && it.type === 'range') {
+      const [min, max, step] = [Number(it.min), Number(it.max), Number(it.step) || 1]
+      const next = Number(it.value) + step
+      change(it, HTMLInputElement.prototype, String(next > max + step / 2 ? min : next), 'input')
+    } else it?.click()
+  }
+}
+/** Sets a value the way a person does; React listens only then. */
+function change(element: HTMLElement, type: object, value: string, event: string): void {
+  Object.getOwnPropertyDescriptor(type, 'value')!.set!.call(element, value)
+  element.dispatchEvent(new Event(event, { bubbles: true }))
+}

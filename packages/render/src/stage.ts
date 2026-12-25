@@ -13,6 +13,7 @@ import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalo
 import { beam, burst, disposeAll, motes, projectile } from './effects.ts'
 import { Labels } from './labels.ts'
 import { SquareOverlay } from './overlays.ts'
+import { GroundPointer } from './pointer.ts'
 import { smoothWay } from './walk.ts'
 import { setOnAll } from './shared.ts'
 import type { ActorView, Cue, Hit, Mood, Overlays, SceneView } from './view.ts'
@@ -57,6 +58,9 @@ export class Stage {
   #labels = new Labels()
   #overlay = new SquareOverlay()
   #overlays: Overlays = {}
+  #pointer = new GroundPointer()
+  /** Somebody points without a mouse. */
+  pointing = false
   #world = new Group()
   #effects = new Group()
   #walls: { object: Object3D; from: Vector2; to: Vector2; half: number; height: number; cut: number }[] = []
@@ -104,7 +108,7 @@ export class Stage {
     if (getComputedStyle(element).position === 'static') element.style.position = 'relative'
     renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none'
     element.append(renderer.domElement, this.#labels.element)
-    this.#scene.add(this.#world, this.#effects, this.#overlay.object, this.#sun, this.#sun.target, this.#sky)
+    this.#scene.add(this.#world, this.#effects, this.#overlay.object, this.#pointer.object, this.#sun, this.#sun.target, this.#sky)
     this.#observer = new ResizeObserver(() => this.#resize())
     this.#observer.observe(element)
     this.#buildPipeline()
@@ -264,6 +268,11 @@ export class Stage {
     if (actor === this.#hovered) return
     this.#hovered = actor
     this.#highlight()
+  }
+  /** A ring on the ground, for whoever points without a mouse. */
+  setPointer(at: { x: number; y: number } | null): void {
+    this.#pointer.set(at)
+    if (!at) this.pointing = false
   }
   focus(actor: string): void {
     const found = this.#actors.get(actor)
@@ -488,6 +497,12 @@ export class Stage {
     const box = this.canvas.getBoundingClientRect()
     return { x: box.left + ((at.x + 1) / 2) * box.width, y: box.top + ((1 - at.y) / 2) * box.height }
   }
+  /** Where a place on the ground is in the window, in pixels. */
+  toScreen({ x, y }: { x: number; y: number }): { x: number; y: number } {
+    const at = new Vector3(x, Math.max(0, this.#height(x, y)), y).project(this.camera.camera)
+    const box = this.canvas.getBoundingClientRect()
+    return { x: box.left + ((at.x + 1) / 2) * box.width, y: box.top + ((1 - at.y) / 2) * box.height }
+  }
   /** Waits until a few more frames are on the screen. For screenshots and tests. */
   async settle(frames = 3): Promise<void> {
     const until = this.#frames + frames
@@ -693,8 +708,11 @@ export class Stage {
       const flicker = Math.sin(now * 9 + phase) * 0.5 + Math.sin(now * 17.3 + phase * 2) * 0.3 + Math.sin(now * 4.1 + phase) * 0.4
       light.intensity = info.intensity * level * (1 + flicker * info.flicker)
     }
+    // On a hill the camera looks at the hill, not at what is inside it.
+    this.camera.target.y = Math.max(0, this.#height(this.camera.target.x, this.camera.target.z))
     this.camera.update(dt)
     this.#overlay.update(dt)
+    this.#pointer.update(dt, this.#height)
     this.#clearView(dt)
     this.#land?.scape.update(now, this.camera.camera, this.#lamps.map((lamp) => lamp.light))
     // Figures that only breathe need no new shadow every time.

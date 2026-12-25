@@ -43,3 +43,9 @@
   @media (pointer: coarse) { min-height: 44px; font-size: 16px; }
 }
 @utility title { font-family: var(--font-title); font-weight: 700; line-height: 1; }
+
+/* Playing with a controller: the mark on the button it stands on, and no mouse arrow over the table. */
+[data-pad-on] { outline: 3px solid var(--color-bone) !important; outline-offset: 2px; box-shadow: 0 0 0 6px #0009; opacity: 1 !important; }
+[data-pad-active], [data-pad-active] * { cursor: none !important; }
+.pad-hold { background: linear-gradient(var(--color-blood), var(--color-blood)) no-repeat left / 0 100%; animation: pad-hold .5s linear forwards; }
+@keyframes pad-hold { to { background-size: 100% 100%; } }

@@ -4,6 +4,7 @@ import { writeScene } from '../scene-file.ts'
 import { readScene } from '../scene-file.ts'
 import { download, dropSave, listSaves } from '../storage.ts'
 import { content, type Studio } from '../studio.ts'
+import { Glyph, PAD_HELP } from './PadBar.tsx'
 import { Dialog, Field, Pick } from './parts.tsx'
 
 export function Files({ studio, onClose }: { studio: Studio; onClose: () => void }) {
@@ -102,13 +103,21 @@ const KEYS: [string, string][] = [
   ['Click', 'Walk there, strike them, or whatever is armed'], ['Shift + click', '5-foot step'], ['Space', 'End the turn, or skip what is playing'], ['Enter', 'Send off a spell with fewer targets'], ['Escape, right click', 'Take back the last target or put the spell away'], ['F', 'Look at the one whose turn it is'], ['G', 'Show or hide the grid'],
 ]
 const EDIT_KEYS: [string, string][] = [['Click, drag', 'Select and move'], ['R', 'Turn a thing'], ['G', 'Show or hide the grid'], ['Delete', 'Remove'], ['Ctrl + D', 'Duplicate'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + S', 'Save the scene']]
-export function Help({ onClose }: { onClose: () => void }) {
+export function Help({ studio, onClose }: { studio: Studio; onClose: () => void }) {
   const list = (keys: [string, string][]) => <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">{keys.map(([key, what]) => <div key={key} className="contents"><dt className="font-bold text-jade">{key}</dt><dd>{what}</dd></div>)}</dl>
+  const controller = (
+    <>
+      <h3 className="mb-1 mt-4 text-lg font-bold">Controller</h3>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1">{PAD_HELP.map(([names, what]) => <div key={names.join()} className="contents"><dt className="flex gap-1">{names.map((n) => <Glyph key={n} name={n} type={studio.pad.type} />)}</dt><dd>{what}</dd></div>)}</dl>
+    </>
+  )
   return (
     <Dialog title="How it works" onClose={onClose}>
-      <p className="mb-3">Pick something on the left and click into the scene. Select a creature to change what it wears, how it fights and who plays it. Then press Fight.</p>
+      {studio.pad.active && controller}
+      <p className="my-3">Pick something on the left and click into the scene. Select a creature to change what it wears, how it fights and who plays it. Then press Fight.</p>
       <h3 className="mb-1 text-lg font-bold">Editing</h3>{list(EDIT_KEYS)}
       <h3 className="mb-1 mt-4 text-lg font-bold">Fighting</h3>{list(KEYS)}
+      {!studio.pad.active && controller}
       <p className="mt-3 text-dim">On a touch screen the first tap shows what would happen, the second one does it.</p>
     </Dialog>
   )

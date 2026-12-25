@@ -16,7 +16,11 @@ pnpm studio                    # build a scene and fight in it, in a window of i
 pnpm dev                       # the same in the browser, at http://localhost:5173
 ```
 
-In Studio, pick a creature or a wall on the left and click into the scene. Everything about the selected thing is on the right: equipment, designed items, builds, numbers that unfold. **Fight** starts the fight. Drag with the left button to move the view, with the right button to turn it; the wheel zooms. **Grid** (or G) hides the lines between the squares; in a fight they show only while you plan. Settings has the picture quality; Low is made for weak graphics chips, and FSR 1 (on by default) draws fewer pixels at any quality and enlarges them; **Show pictures per second** tells whether it helps. Under **Place** a scene can sit in a whole landscape instead of on a flat floor: `scenes/cave-lake.yaml` is a cave with a lake, where the shore, the rocks and the jetty decide which squares are open.
+In Studio, pick a creature or a wall on the left and click into the scene. Everything about the selected thing is on the right: equipment, designed items, builds, numbers that unfold. **Fight** starts the fight. Drag with the left button to move the view, with the right button to turn it; the wheel zooms. **Grid** (or G) hides the lines between the squares; in a fight they show only while you plan. There the camera also keeps one angle and shows only a part of a large scene.
+
+**With a controller:** press any button and the Studio changes over, touch the mouse and it changes back. The left stick points, the right stick turns the view (left and right) and zooms (forward and back). A walks or strikes, B takes back, X opens the actions, LB and RB go from target to target, LT held makes a 5-foot step, RT shows the numbers, Y held ends the turn. The line at the bottom always says what the buttons do. All connected devices are read, because the dongles of some keyboards and mice also call themselves controllers.
+
+Settings has the picture quality; Low is made for weak graphics chips, and FSR 1 (on by default) draws fewer pixels at any quality and enlarges them; **Show pictures per second** tells whether it helps. Under **Place** a scene can sit in a whole landscape instead of on a flat floor: `scenes/cave-lake.yaml` is a cave with a lake, where the shore, the rocks and the jetty decide which squares are open.
 
 Fights also run without graphics:
 

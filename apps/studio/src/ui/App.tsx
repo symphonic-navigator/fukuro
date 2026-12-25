@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { Studio } from '../studio.ts'
 import { Files, Help, Settings } from './dialogs.tsx'
 import { Inspector } from './Inspector.tsx'
+import { PadBar } from './PadBar.tsx'
 import { Palette } from './Palette.tsx'
 import { Play } from './Play.tsx'
 import { Table } from './Table.tsx'
@@ -28,6 +29,7 @@ export function App({ studio }: { studio: Studio }) {
   const [side, setSide] = useState<'palette' | 'inspector' | null>(null)
   const { editor, mode, notice } = studio
   const { selection } = editor
+  useEffect(() => { document.documentElement.toggleAttribute('data-pad-active', studio.pad.active) }, [studio, studio.pad.active])
   useEffect(() => { if (selection) setSide((now) => (now === 'palette' ? null : now)) }, [selection])
   useEffect(() => {
     if (!notice || notice.bad) return
@@ -63,7 +65,7 @@ export function App({ studio }: { studio: Studio }) {
           {studio.settings.showPace && <Pace studio={studio} />}
           <button className="btn hidden sm:inline-flex" aria-pressed={studio.settings.showGrid} onClick={() => studio.set({ showGrid: !studio.settings.showGrid })} title="Show or hide the grid (G)">Grid</button>
           <button className="btn" onClick={() => setDialog('settings')}>Settings</button>
-          <button className="btn hidden px-3 sm:inline-flex" onClick={() => setDialog('help')} aria-label="Help">?</button>
+          <button className="btn hidden px-3 sm:inline-flex" onClick={() => setDialog('help')} aria-label="Help" data-pad="help">?</button>
         </div>
       </header>
 
@@ -75,6 +77,7 @@ export function App({ studio }: { studio: Studio }) {
             <button className="btn" aria-pressed={side === 'palette'} onClick={() => setSide(side === 'palette' ? null : 'palette')}>Add things</button>
             <button className="btn" aria-pressed={side === 'inspector'} onClick={() => setSide(side === 'inspector' ? null : 'inspector')}>{selection ? 'Change this' : 'Scene'}</button>
           </nav>
+          <div className="pointer-events-none absolute inset-x-0 bottom-16 flex justify-center px-2 lg:bottom-2 lg:left-64 lg:right-[356px]"><PadBar studio={studio} /></div>
         </>
       ) : <Play studio={studio} />}
 
@@ -83,7 +86,7 @@ export function App({ studio }: { studio: Studio }) {
       )}
       {dialog === 'files' && <Files studio={studio} onClose={() => setDialog(null)} />}
       {dialog === 'settings' && <Settings studio={studio} onClose={() => setDialog(null)} onHelp={() => setDialog('help')} />}
-      {dialog === 'help' && <Help onClose={() => setDialog(null)} />}
+      {dialog === 'help' && <Help studio={studio} onClose={() => setDialog(null)} />}
     </div>
   )
 }
