@@ -11,10 +11,11 @@ export const BRANA: ModelInfo = {
   grips: {
     right: { at: [-0.505, 0.94, 0.08], up: [-0.775, 0.392, 0.495], edge: [-0.42, -0.9, 0.1] }, left: { at: [0.505, 0.94, 0.08], up: [0.775, 0.392, 0.495], edge: [0.42, -0.9, 0.1] },
   },
+  carry: [-0.35, 0.75, -0.6],
   poses: {
-    idle: { clip: 'idle' }, walk: { clip: 'run' }, swing: { clip: 'swing', hit: 1.2, to: 2.5 }, shoot: { clip: 'aim' }, hurt: { clip: 'hurt' }, dodge: { clip: 'dodge' },
+    idle: { clip: 'idle' }, walk: { clip: 'run', rate: 1.5 }, swing: { clip: 'swing', hit: 1.2, to: 2.5 }, shoot: { clip: 'aim', from: 0.36, hit: 0.4, to: 0.44 }, hurt: { clip: 'hurt', from: 0.1, hit: 0.4, to: 0.95 }, dodge: { clip: 'dodge' },
   },
-  seconds: { swing: 1.1, hurt: 0.5, dodge: 0.6 },
+  seconds: { walk: 0.22, swing: 1.1, shoot: 0.8, hurt: 0.5, dodge: 0.7 },
 }
 
 const standIn = BASE_ASSETS.find((asset): asset is FigureAsset => asset.id === 'figure.humanoid' && asset.group === 'figure')!

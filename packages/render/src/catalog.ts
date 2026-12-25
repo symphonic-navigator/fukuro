@@ -15,7 +15,7 @@ export interface Figure {
   height: number
   /** Sets the joints. `t` runs from 0 to 1 through a pose; for idle and walk it is the time in seconds. */
   pose(name: PoseName, t: number): void
-  /** Poses that take another time than usual, in seconds. */
+  /** Poses that take another time than usual, in seconds. For walk it is the time for one square. */
   seconds?: Partial<Record<PoseName, number>>
 }
 interface Common { id: string; name: string }

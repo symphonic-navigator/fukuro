@@ -50,6 +50,19 @@ test('what a figure holds follows its hand', () => {
   expect(sword.position.x).toBeCloseTo(-0.3)
   expect(sword.position.y).toBeCloseTo(0.6)
 })
+test('a two-handed weapon is carried still while its owner walks, and glides there', () => {
+  const sword = new Object3D()
+  const figure = modelFigure(source({ ...INFO, carry: [0, 0, -1], poses: { ...INFO.poses, walk: { clip: 'chop' } } }), { right: sword, both: true })
+  const points = () => new Vector3(0, 1, 0).applyQuaternion(sword.quaternion).z
+  figure.pose('idle', 0)
+  const before = points()
+  figure.pose('walk', 0.01)
+  expect(points()).toBeCloseTo(before)
+  for (const t of [1, 1.4]) {
+    figure.pose('walk', t)
+    expect(points()).toBeCloseTo(-1)
+  }
+})
 test('from one pose to the next the bones glide', () => {
   const figure = modelFigure(source())
   const hand = figure.object.getObjectByName('Right')!

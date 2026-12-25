@@ -18,6 +18,8 @@ export interface ModelInfo {
   bones: { hips: string; right: string; left: string; feet?: [string, string] }
   /** Where things lie in the hands, measured on the model as it stands in the file. Without it: at the wrist. */
   grips?: { right: Grip; left: Grip }
+  /** Where a long weapon points while its owner walks, or it would swing with the arm. */
+  carry?: Triple
 }
 /** A place, where a thing held there points, and where the edge of a blade looks. */
 export interface Grip { at: Triple; up: Triple; edge: Triple }
@@ -141,6 +143,9 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
   const hipsBefore = new Vector3()
   const [turn, place] = [new Quaternion(), new Vector3()]
   const [inverse, atRight, atLeft] = [new Matrix4(), new Matrix4(), new Matrix4()]
+  const carry = held.both && info.carry ? new Vector3(...info.carry).normalize() : null
+  /** How far the weapon has gone over to being carried, and how far it was when the pose changed. */
+  let [carried, carriedBefore] = [0, 0]
   const holdThings = () => {
     object.updateMatrixWorld(true)
     inverse.copy(object.matrixWorld).invert()
@@ -157,6 +162,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
         const together = 1 - MathUtils.smoothstep(far, 0.14, 0.26)
         if (far > 0.02 && line.dot(up) > 0) up.lerp(line.normalize(), together).normalize()
       }
+      if (carry && carried > 0) up.lerp(carry, carried).normalize()
       thing.quaternion.setFromRotationMatrix(upright(up, new Vector3().setFromMatrixColumn(at, 0)))
     }
   }
@@ -172,10 +178,12 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
         if (last !== null) {
           for (const joint of bones.values()) before.set(joint, joint.quaternion.clone())
           hipsBefore.copy(hips.position)
+          carriedBefore = carried
         }
         ;[last, since] = [name, seconds]
       }
       const share = before.size === 0 ? 1 : Math.min(1, (seconds - since) / BLEND)
+      carried = MathUtils.lerp(carriedBefore, name === 'walk' ? 1 : 0, share)
       const at = clipTime(use, clip.duration, info.poses[name] ? name : 'idle', t)
       for (const track of clip.tracks) {
         const joint = bones.get(track.bone)

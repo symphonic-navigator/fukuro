@@ -337,7 +337,7 @@ export class Stage {
         const { x, z } = actor.object.position
         const way = smoothWay([{ x, y: z }, ...[...(cue.through ?? []), cue.to].map((p) => ({ x: p.x + half, y: p.y + half }))])
         actor.walking = !cue.push
-        await this.#tween(way.length * (cue.push ? 0.09 : 0.16), (t) => {
+        await this.#tween(way.length * (cue.push ? 0.09 : (actor.figure.seconds?.walk ?? 0.16)), (t) => {
           const here = way.at(t * way.length)
           actor.object.position.set(here.x, actor.object.position.y, here.y)
           if (!cue.push) actor.face(here.dx, here.dy)
