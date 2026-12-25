@@ -169,6 +169,7 @@ export class Pilot {
     const { commander, editor } = this.#studio
     const { camera } = this.#stage
     if (now.left.x || now.left.y) {
+      camera.loose = true
       // The camera went somewhere else meanwhile: go on from what is in the picture.
       const middle = this.#middle()
       if (Math.hypot(middle.x - this.#at.x, middle.y - this.#at.y) > camera.distance * 0.4) this.#at = middle

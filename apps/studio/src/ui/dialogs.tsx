@@ -99,7 +99,7 @@ export function Settings({ studio, onClose, onHelp }: { studio: Studio; onClose:
 }
 
 const KEYS: [string, string][] = [
-  ['Drag, W A S D', 'Move the camera'], ['Right drag, Q E', 'Turn the camera'], ['Wheel, pinch', 'Closer and farther'],
+  ['Drag, W A S D', 'Move the camera'], ['Right drag, Q E', 'Turn the camera'], ['C', 'Show where the camera is, in numbers'], ['Wheel, pinch', 'Closer and farther'],
   ['Click', 'Walk there, strike them, or whatever is armed'], ['Shift + click', '5-foot step'], ['Space', 'End the turn, or skip what is playing'], ['Enter', 'Send off a spell with fewer targets'], ['Escape, right click', 'Take back the last target or put the spell away'], ['F', 'Look at the one whose turn it is'], ['G', 'Show or hide the grid'],
 ]
 const EDIT_KEYS: [string, string][] = [['Click, drag', 'Select and move'], ['R', 'Turn a thing'], ['G', 'Show or hide the grid'], ['Delete', 'Remove'], ['Ctrl + D', 'Duplicate'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + S', 'Save the scene']]
