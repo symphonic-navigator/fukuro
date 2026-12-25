@@ -6,6 +6,7 @@ import { SIDE_COLORS } from '../game/looks.ts'
 import type { Armed, Commander } from '../game/commander.ts'
 import { content, type Studio } from '../studio.ts'
 import { describeItem, fitsInto, SLOT_NAMES } from './items.ts'
+import { PadBar } from './PadBar.tsx'
 import { Numbers } from './Numbers.tsx'
 import { Parts, Pick } from './parts.tsx'
 
@@ -13,16 +14,18 @@ export function Play({ studio }: { studio: Studio }) {
   const commander = studio.commander!
   const { session } = commander
   const { shown, question, log, busy, notice } = session.snapshot
-  const [side, setSide] = useState<'log' | 'numbers' | null>(() => (matchMedia('(min-width: 900px)').matches ? 'log' : null))
+  const { side } = studio
+  const setSide = studio.showSide.bind(studio)
+  const withPad = studio.pad.active
   const encounter = shown.encounter!
   const over = encounter.winner !== null && !busy
   const { inspected } = studio
   useEffect(() => {
-    const cover = () => studio.cover(0, side && innerWidth >= 900 ? 376 : 0, 120, 110)
+    const cover = () => studio.cover(0, side && innerWidth >= 900 ? 376 : 0, 120, withPad ? 150 : 110)
     cover()
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)
-  }, [side, studio])
+  }, [side, studio, withPad])
   return (
     <>
       <Order studio={studio} />
@@ -35,7 +38,7 @@ export function Play({ studio }: { studio: Studio }) {
         {side === 'log' ? <Log lines={log} /> : <Someone studio={studio} id={(inspected && shown.creatures[inspected] ? inspected : null) ?? currentActor(encounter)} />}
       </aside>
       {side === null && <button className="btn absolute right-2 top-32" onClick={() => setSide('log')}>Combat log</button>}
-      <PointerHint commander={commander} stepping={studio.stepping} />
+      <PointerHint studio={studio} commander={commander} />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)] justify-items-center gap-2 p-2 *:pointer-events-auto">
         {notice && <button role="status" className="panel border-blood px-4 py-1.5" onClick={() => session.dismiss()}>{notice}</button>}
         {question && (
@@ -49,6 +52,7 @@ export function Play({ studio }: { studio: Studio }) {
           </div>
         )}
         {over ? <Ending studio={studio} /> : <Actions commander={commander} />}
+        <PadBar studio={studio} />
       </div>
     </>
   )
@@ -120,7 +124,7 @@ function Someone({ studio, id }: { studio: Studio; id: string | null }) {
 }
 
 /** Follows the mouse; on touch screens it stands above the actions. */
-function PointerHint({ commander, stepping }: { commander: Commander; stepping: boolean }) {
+function PointerHint({ studio, commander }: { studio: Studio; commander: Commander }) {
   const ref = useRef<HTMLDivElement>(null)
   const last = useRef({ x: 0, y: 0 })
   const place = () => {
@@ -138,9 +142,19 @@ function PointerHint({ commander, stepping }: { commander: Commander; stepping: 
     addEventListener('pointerdown', move)
     return () => { removeEventListener('pointermove', move); removeEventListener('pointerdown', move) }
   }, [])
+  // The place a controller points at moves with the camera too.
+  const { active } = studio.pad
+  useEffect(() => {
+    if (!active) return
+    let frame = requestAnimationFrame(function track() {
+      if (studio.pad.at) (last.current = studio.pad.at, place())
+      frame = requestAnimationFrame(track)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [active, studio])
   // Other words have another size.
   useLayoutEffect(place)
-  const hint = commander.hint(stepping)
+  const hint = commander.hint(studio.stepping)
   return (
     <div ref={ref} className={`panel pointer-events-none absolute left-0 top-0 z-10 w-max max-w-72 px-3 py-2 ${hint ? '' : 'invisible'}`}>
       {hint && (
@@ -186,7 +200,7 @@ function Actions({ commander }: { commander: Commander }) {
   return (
     <>
       {menu && (
-        <div className="panel grid max-h-[45dvh] w-[min(720px,calc(100vw-16px))] gap-3 overflow-y-auto p-3">
+        <div data-pad="menu" className="panel grid max-h-[45dvh] w-[min(720px,calc(100vw-16px))] gap-3 overflow-y-auto p-3">
           {menu === 'spells' && (
             <>
               <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={commander.defensive} onChange={(e) => commander.setDefensive(e.target.checked)} />Cast defensively: no attacks of opportunity, but a concentration check</label>
@@ -217,7 +231,7 @@ function Actions({ commander }: { commander: Commander }) {
           )}
         </div>
       )}
-      <div className="panel w-max max-w-full p-2">
+      <div data-pad="actions" className="panel w-max max-w-full p-2">
         <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
           <b className="title text-2xl">{creature.name}</b>
           <span className="flex gap-3 text-[15px]">{([['Standard', turn.standard], ['Move', turn.move], ['Swift', turn.swift]] as const).map(([name, left]) => <span key={name} className={left >= 1 ? '' : 'text-dim line-through'}><span className={left >= 1 ? 'text-jade' : ''}>{left >= 1 ? '●' : '○'}</span> {name}</span>)}</span>
@@ -249,7 +263,7 @@ function Ending({ studio }: { studio: Studio }) {
   const { shown } = studio.session!.snapshot
   const { winner, round } = shown.encounter!
   return (
-    <div className="panel grid justify-items-center gap-3 px-6 py-4 text-center">
+    <div data-pad="ending" className="panel grid justify-items-center gap-3 px-6 py-4 text-center">
       <h2 className="title text-4xl">{winner === 'heroes' ? 'The heroes win' : winner === 'monsters' ? 'The monsters win' : 'Nobody is left standing'}</h2>
       <p className="text-dim">After {round} {round === 1 ? 'round' : 'rounds'}.</p>
       <div className="flex flex-wrap justify-center gap-2">

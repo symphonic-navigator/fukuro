@@ -3,7 +3,7 @@ import definitions from 'virtual:rules-data'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { HERO_ASSETS } from '@fukuro/assets-heroes'
 import { begin, prepare, prepareNext, type Prepared, type Scene } from '@fukuro/crpg'
-import { Catalog, Stage, type Hit, type Overlays, type Quality, type QualityChoice } from '@fukuro/render'
+import { Catalog, Stage, type Hit, type Limits, type Overlays, type Quality, type QualityChoice } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
 import { Editor } from './editor.ts'
 import { Commander } from './game/commander.ts'
@@ -13,12 +13,30 @@ import { Speaker } from './game/speaker.ts'
 import { playFile } from './sound.ts'
 import { fileName, readScene, writeScene } from './scene-file.ts'
 import { keep, listScenes, recall, storeScene, storeSave } from './storage.ts'
-import { look } from '@fukuro/rules'
+import { currentActor, look } from '@fukuro/rules'
 
 export const content = rulesContent(definitions)
 export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS)
 const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], items: [] }
 
+/** In a fight the camera keeps one angle, comes close to a figure, and shows only a part of a large scene. */
+const PLAYING: Limits = { near: 5, far: 26, pitch: (48 * Math.PI) / 180 }
+const EDITING: Limits = { near: 5, far: 80 }
+
+/** The controller, as far as the screen shows it. */
+export interface PadView {
+  /** It was used last, not the mouse. */
+  active: boolean
+  type: 'xbox' | 'ps'
+  /** It walks through the buttons on the screen; otherwise it points at the table. */
+  hud: boolean
+  /** About the marked button. */
+  words: { text: string; bad: boolean } | null
+  holding: boolean
+  /** Where it points, in pixels of the window. Changes without a notice. */
+  at: { x: number; y: number } | null
+}
+export type Side = 'log' | 'numbers' | null
 export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number }
 const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8 }
 
@@ -35,6 +53,9 @@ export class Studio {
   /** Whose numbers are shown during a fight. */
   inspected: string | null = null
   stepping = false
+  pad: PadView = { active: false, type: 'xbox', hud: false, words: null, holding: false, at: null }
+  /** The panel beside the fight. */
+  side: Side = matchMedia('(min-width: 900px)').matches ? 'log' : null
   stage: Stage | null = null
   readonly speaker = new Speaker({
     voiceOf: (id) => voiceOf(this.session?.snapshot.shown.creatures[id]), now: () => performance.now() / 1000, random: Math.random,
@@ -71,6 +92,7 @@ export class Studio {
     this.#cover = { left, right, top, bottom }
     this.stage?.setCover(this.#cover)
     if (this.#refit) this.stage?.camera.frame(this.editor.scene.size)
+    if (this.#refit && this.session) this.#lookAtTurn()
     this.#refit = false
   }
 
@@ -79,6 +101,7 @@ export class Studio {
     const stage = await Stage.create(element, catalog, { quality: this.settings.quality, upscale: this.settings.upscale, forceWebGL, onCue: (cue) => this.speaker.heard(cue), onQuality: (quality) => { this.quality = quality; this.#changed() } })
     this.stage = stage
     stage.setCover(this.#cover)
+    stage.camera.setLimits(this.commander ? PLAYING : EDITING)
     this.quality = stage.quality
     stage.speed = this.settings.speed
     this.#changed()
@@ -111,6 +134,23 @@ export class Studio {
   point(hit: Hit | null): void {
     if (this.commander) this.commander.point(hit)
     else this.editor.point(hit)
+  }
+  setPad(part: Partial<PadView>): void {
+    const old = this.pad
+    this.pad = { ...old, ...part }
+    const shown = ({ active, type, hud, words, holding }: PadView) => JSON.stringify([active, type, hud, words, holding])
+    if (shown(old) !== shown(this.pad)) this.#changed()
+  }
+  showSide(side: Side): void {
+    this.side = side
+    this.#changed()
+  }
+  /** Opens the numbers of a creature, or puts them away. */
+  toggleDetails(id: string | null): void {
+    if (this.mode !== 'play') return
+    const same = this.side === 'numbers' && (id === null || id === this.inspected)
+    if (id) this.inspected = id
+    this.showSide(same ? null : 'numbers')
   }
   inspect(id: string | null): void {
     this.inspected = id
@@ -157,8 +197,15 @@ export class Studio {
     })
     this.#changed()
     this.stage?.setActors(actorsOf(session.snapshot.state, content))
+    this.stage?.camera.setLimits(PLAYING)
+    this.#lookAtTurn()
     this.#someone(session, 'start')
     void session.start()
+  }
+  #lookAtTurn(): void {
+    const { encounter } = this.session!.snapshot.state
+    const actor = encounter && currentActor(encounter)
+    if (actor) this.stage?.focus(actor)
   }
   /** The first hero on their feet who has something to say. */
   #someone(session: Session, moment: 'start' | 'won'): void {
@@ -187,6 +234,7 @@ export class Studio {
     this.#unwatch?.()
     this.session?.close()
     this.commander = null
+    this.stage?.camera.setLimits(EDITING)
     this.#refit = this.mode === 'play'
     this.mode = 'edit'
     this.#shownScene = null

@@ -1,9 +1,19 @@
 // The stage inside the page: pointer, wheel, touch and keys.
 import { useEffect, useRef, useState } from 'react'
 import type { Hit } from '@fukuro/render'
+import { Pilot } from '../pad/pilot.ts'
+import type { RawPad } from '../pad/read.ts'
 import type { Studio } from '../studio.ts'
 
 interface Finger { x: number; y: number }
+/** All slots, also the empty ones. A page inside a frame may be denied the controllers. */
+function pads(): readonly (RawPad | null)[] {
+  try {
+    return navigator.getGamepads?.() ?? []
+  } catch {
+    return []
+  }
+}
 export function Table({ studio }: { studio: Studio }) {
   const ref = useRef<HTMLDivElement>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -151,6 +161,11 @@ export function Table({ studio }: { studio: Studio }) {
       addEventListener('keydown', keydown)
       addEventListener('keyup', keyup)
       addEventListener('blur', blur)
+      // Whoever takes the mouse or taps gets it back. A nudge of the table is not enough.
+      const mouse = (event: PointerEvent) => { if (studio.pad.active && (event.type === 'pointerdown' || Math.abs(event.movementX) + Math.abs(event.movementY) > 2)) studio.setPad({ active: false }) }
+      addEventListener('pointermove', mouse, true)
+      addEventListener('pointerdown', mouse, true)
+      const pilot = new Pilot(studio, stage)
       let last = performance.now()
       let frame = requestAnimationFrame(function walk(now) {
         const dt = Math.min(0.1, (now - last) / 1000)
@@ -159,6 +174,7 @@ export function Table({ studio }: { studio: Studio }) {
         const [x, y, turn] = [axis(['d', 'arrowright'], ['a', 'arrowleft']), axis(['w', 'arrowup'], ['s', 'arrowdown']), axis(['q'], ['e'])]
         if (x || y) camera.pan(x * dt * camera.distance * 0.45, y * dt * camera.distance * 0.45)
         if (turn) camera.rotate(turn * dt * 1.8, 0)
+        pilot.step(pads(), dt)
         frame = requestAnimationFrame(walk)
       })
       dispose = () => {
@@ -166,6 +182,8 @@ export function Table({ studio }: { studio: Studio }) {
         removeEventListener('keydown', keydown)
         removeEventListener('keyup', keyup)
         removeEventListener('blur', blur)
+        removeEventListener('pointermove', mouse, true)
+        removeEventListener('pointerdown', mouse, true)
         studio.stage = null
         stage.dispose()
       }

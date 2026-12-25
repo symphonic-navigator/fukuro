@@ -160,6 +160,43 @@ export class Commander {
     if (command) this.order(command)
   }
 
+  // ---- pointing without a mouse ----
+
+  /** What stands on a place on the ground. Whoever is on their feet comes before the fallen. */
+  hitAt(point: { x: number; y: number }): Hit {
+    const [x, y] = [Math.floor(point.x), Math.floor(point.y)]
+    const [width, height] = this.session.scene.size
+    const inside = x >= 0 && y >= 0 && x < width && y < height
+    const there = this.#read((w) => w.present().filter((id) => space.squaresOf(w, id).some((s) => s.x === x && s.y === y)).sort((a, b) => Number(w.isUp(b)) - Number(w.isUp(a))))
+    return { point, square: inside ? { x, y } : null, actor: there[0] ?? null, thing: null }
+  }
+  middleOf(id: string): { x: number; y: number } | null {
+    const at = this.session.snapshot.state.encounter?.positions[id]
+    if (!at) return null
+    const half = this.#read((w) => space.sideOf(w, id)) / 2
+    return { x: at.x + half, y: at.y + half }
+  }
+  /** Whom the armed thing can be aimed at, otherwise the enemies on their feet. The nearest come first. */
+  targets(): string[] {
+    const { options, actor, armed } = this
+    if (!options || !actor) return []
+    const aim = this.aiming()
+    const list = aim?.option.kind === 'creatures' ? aim.option.targets : armed?.kind === 'charge' || armed?.kind === 'trip' || armed?.kind === 'disarm' ? options[armed.kind] : null
+    const ids = list ? list.filter((t) => t.problem === null).map((t) => t.target) : this.#read((w) => w.present().filter((id) => w.isUp(id) && !w.isAlly(actor, id)))
+    const from = this.middleOf(actor)!
+    // What harms goes to enemies first, what helps to friends.
+    const action = aim && this.session.content.action(aim.id)
+    const helps = action ? !action.attack && action.damage.length === 0 && action.shots === undefined && (!action.save || action.save.harmless) : false
+    const wrong = (id: string) => Number(this.#read((w) => w.isAlly(actor, id)) !== helps)
+    const far = (id: string) => { const at = this.middleOf(id); return at ? Math.hypot(at.x - from.x, at.y - from.y) : Infinity }
+    return ids.filter((id) => list || id !== actor).sort((a, b) => wrong(a) - wrong(b) || far(a) - far(b) || a.localeCompare(b))
+  }
+  /** Bursts begin at a corner between squares. */
+  aimsAtCorner(): boolean {
+    const aim = this.aiming()
+    return aim?.option.kind === 'place' && this.session.content.action(aim.id).target.kind === 'burst'
+  }
+
   /** What a click there would do. */
   intent(hit: Hit | null, stepping = false): Intent | null {
     const { options, actor, armed } = this

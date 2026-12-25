@@ -123,3 +123,17 @@ test('difficult ground on the way is named, because it costs more than the dista
   commander.point(at(4.5, 3.5))
   expect(commander.hint()).toMatchObject({ title: 'Move 5 feet', lines: [] })
 })
+test('without a mouse: what stands on a place, and who can be aimed at, the nearest first', async () => {
+  const { commander } = await table('iselin', [{ hero: hero('wizard', 3), at: [3, 3] }, { hero: hero('fighter', 3), at: [2, 3] }, { monster: 'creature.orc', at: [12, 7] }, { monster: 'creature.ogre', at: [8, 3] }])
+  // The ogre is large: two by two squares.
+  expect(commander.hitAt({ x: 9.6, y: 4.2 })).toMatchObject({ actor: 'ogre', square: { x: 9, y: 4 }, point: { x: 9.6, y: 4.2 } })
+  expect(commander.hitAt({ x: 6.5, y: 3.5 }).actor).toBeNull()
+  expect(commander.hitAt({ x: 99, y: 3.5 }).square).toBeNull()
+  expect(commander.middleOf('ogre')).toEqual({ x: 9, y: 4 })
+  expect(commander.targets()).toEqual(['ogre', 'orc'])
+  const spell = commander.options!.spells.find((s) => s.spell === 'action.magic-missile')!
+  commander.arm({ kind: 'spell', spell: spell.spell, book: spell.book, level: spell.level })
+  // Friends could be hit too, but they come last.
+  expect(commander.targets().slice(0, 2)).toEqual(['ogre', 'orc'])
+  expect(commander.aimsAtCorner()).toBe(false)
+})

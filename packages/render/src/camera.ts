@@ -3,6 +3,9 @@ import { MathUtils, PerspectiveCamera, Vector2, Vector3 } from 'three/webgpu'
 
 export interface Cover { left: number; right: number; top: number; bottom: number }
 
+/** How close and how far, and one fixed angle if there is a `pitch`. */
+export interface Limits { near: number; far: number; pitch?: number }
+
 export class TableCamera {
   readonly camera = new PerspectiveCamera(28, 1, 1, 200)
   readonly target = new Vector3()
@@ -14,6 +17,7 @@ export class TableCamera {
   /** How far the middle of the free part of the picture is from its real middle, in pixels. */
   readonly shift = new Vector2()
   readonly size = new Vector2(1, 1)
+  #limits: Limits = { near: 7, far: 80 }
   #free = new Vector2(1, 1)
   #shifted = new Vector2()
 
@@ -28,12 +32,17 @@ export class TableCamera {
     this.#bounds = size
     this.clamp()
   }
+  setLimits(limits: Limits): void {
+    this.#limits = limits
+    this.pitch = limits.pitch ?? this.pitch
+    this.zoom(1)
+  }
   rotate(dx: number, dy: number): void {
     this.yaw -= dx
-    this.pitch = MathUtils.clamp(this.pitch + dy, 0.35, 1.45)
+    this.pitch = this.#limits.pitch ?? MathUtils.clamp(this.pitch + dy, 0.35, 1.45)
   }
   zoom(factor: number): void {
-    this.distance = MathUtils.clamp(this.distance * factor, 7, 80)
+    this.distance = MathUtils.clamp(this.distance * factor, this.#limits.near, this.#limits.far)
   }
   /** Moves along the ground as seen on the screen, in squares. */
   pan(right: number, forward: number): void {
@@ -43,14 +52,14 @@ export class TableCamera {
     this.clamp()
   }
   look(x: number, z: number): void {
-    this.target.set(x, 0, z)
+    this.target.set(x, this.target.y, z)
     this.clamp()
   }
   /** Everything in view, in the part of the picture that no panel covers. */
   frame(size: [number, number]): void {
     this.look(size[0] / 2, size[1] / 2)
     const tall = Math.tan(MathUtils.degToRad(this.camera.fov / 2))
-    this.distance = MathUtils.clamp((Math.hypot(...size) * 0.42) / (tall * Math.min(1.25, this.#free.x / this.#free.y)) * (this.size.y / this.#free.y), 7, 80)
+    this.distance = MathUtils.clamp((Math.hypot(...size) * 0.42) / (tall * Math.min(1.25, this.#free.x / this.#free.y)) * (this.size.y / this.#free.y), this.#limits.near, this.#limits.far)
   }
   jump(): void {
     this.#now = { target: this.target.clone(), yaw: this.yaw, pitch: this.pitch, distance: this.distance }
