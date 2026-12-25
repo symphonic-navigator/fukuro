@@ -16,7 +16,7 @@ pnpm studio                    # build a scene and fight in it, in a window of i
 pnpm dev                       # the same in the browser, at http://localhost:5173
 ```
 
-In Studio, pick a creature or a wall on the left and click into the scene. Everything about the selected thing is on the right: equipment, designed items, builds, numbers that unfold. **Fight** starts the fight. Drag with the left button to move the view, with the right button to turn it; the wheel zooms. **Grid** (or G) hides the lines between the squares. Settings has the picture quality; Low is made for weak graphics chips, and FSR 1 (on by default) draws fewer pixels at any quality and enlarges them; **Show pictures per second** tells whether it helps. Under **Place** a scene can sit in a whole landscape instead of on a flat floor: `scenes/cave-lake.yaml` is a cave with a lake, where the shore, the rocks and the jetty decide which squares are open.
+In Studio, pick a creature or a wall on the left and click into the scene. Everything about the selected thing is on the right: equipment, designed items, builds, numbers that unfold. **Fight** starts the fight. Drag with the left button to move the view, with the right button to turn it; the wheel zooms. **Grid** (or G) hides the lines between the squares; in a fight they show only while you plan. Settings has the picture quality; Low is made for weak graphics chips, and FSR 1 (on by default) draws fewer pixels at any quality and enlarges them; **Show pictures per second** tells whether it helps. Under **Place** a scene can sit in a whole landscape instead of on a flat floor: `scenes/cave-lake.yaml` is a cave with a lake, where the shore, the rocks and the jetty decide which squares are open.
 
 Fights also run without graphics:
 
@@ -37,6 +37,7 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 | [`packages/crpg`](packages/crpg) | Party, scenes, simple enemy AI, combat log, simulator. | `rules` |
 | [`packages/render`](packages/render) | The stage: light, figures, effects, overlays, camera. WebGPU, or WebGL 2 where that is missing. | nothing of ours |
 | [`assets/base`](assets/base) | Placeholder walls, props, figures and a cave landscape, all made by code. | `render` |
+| [`assets/heroes`](assets/heroes) | Heroes from model files, with animations and voices. The files are not in the repository; without them a figure made by code stands in. | `render`, `assets/base` |
 | [`apps/studio`](apps/studio) | Editor and sandbox. `pnpm build` in there makes a static page. | everything |
 | [`apps/desktop`](apps/desktop) | The Studio as a desktop program. | the built `studio` |
 

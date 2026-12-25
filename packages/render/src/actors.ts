@@ -27,6 +27,7 @@ export class Actor {
   #glowColor = uniform(new Color('#fff3c4'))
   #offset = Math.random() * 10
   #space = 0
+  #gone = false
 
   constructor(view: ActorView, catalog: Catalog) {
     this.view = view
@@ -56,6 +57,8 @@ export class Actor {
   #build(): Figure {
     const asset = this.#catalog.get(this.view.look.asset, 'figure')
     if (!asset) throw new Error(`there is no figure "${this.view.look.asset}"`)
+    const key = this.#lookKey
+    asset.loading?.()?.then(() => { if (!this.#gone && this.#lookKey === key) this.#replace() }, (reason: unknown) => console.warn(`${asset.id} stays a stand-in:`, reason))
     const figure = asset.build(this.view.look)
     figure.object.traverse((child: Object3D) => { child.castShadow = child.receiveShadow = true })
     return figure
@@ -69,10 +72,7 @@ export class Actor {
     this.view = view
     if (key !== this.#lookKey) {
       this.#lookKey = key
-      this.figure.object.removeFromParent()
-      dispose(this.figure.object)
-      this.figure = this.#build()
-      this.body.add(this.figure.object)
+      this.#replace()
     }
     if (view.space !== this.#space) {
       this.#space = view.space
@@ -80,7 +80,16 @@ export class Actor {
       for (const part of [this.#base, this.#rim, this.#glow]) part.scale.set(wide, 1, wide)
     }
     ;(this.#rimColor.value as Color).set(view.posture === 'dead' ? '#444444' : view.color)
-    this.figure.object.traverse((child) => { child.userData['solid'] = view.faint ? 0.45 : 1 })
+    this.#fade()
+  }
+  #fade(): void { this.figure.object.traverse((child) => { child.userData['solid'] = this.view.faint ? 0.45 : 1 }) }
+  #replace(): void {
+    this.figure.object.removeFromParent()
+    dispose(this.figure.object)
+    this.figure = this.#build()
+    this.body.add(this.figure.object)
+    this.#fade()
+    this.#lit = null
   }
   highlight(active: boolean, marked: boolean, hovered: boolean): void {
     this.#glowLevel.value = marked ? 1 : active ? 0.9 : hovered ? 0.55 : 0
@@ -91,6 +100,7 @@ export class Actor {
     const { x: cx, y: cy } = this.center
     if (Math.hypot(x - cx, y - cy) > 0.01) this.yaw = Math.atan2(x - cx, y - cy)
   }
+  face(dx: number, dy: number): void { if (dx !== 0 || dy !== 0) this.yaw = Math.atan2(dx, dy) }
   update(dt: number, now: number): void {
     const far = MathUtils.euclideanModulo(this.yaw - this.body.rotation.y + Math.PI, Math.PI * 2) - Math.PI
     this.body.rotation.y += far * (1 - Math.exp(-dt * 12))
@@ -124,6 +134,7 @@ export class Actor {
     this.figure.object.traverse((child) => { Object.assign(child.userData, { glow: this.#glowHere, glowFrom: this.#glowFrom }) })
   }
   dispose(): void {
+    this.#gone = true
     this.object.removeFromParent()
     dispose(this.object)
   }

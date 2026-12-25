@@ -85,7 +85,7 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
         default:
       }
     }
-    return steps
+    return walks(steps)
 
     function share(hp: number, id: string): number {
       if (gone(id)) return 0
@@ -93,4 +93,16 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
       return max <= 0 ? 0 : Math.max(0, Math.min(1, hp / max))
     }
   })
+}
+
+/** Steps in a row by one creature become one walk. */
+function walks(steps: Cue[][]): Cue[][] {
+  const result: Cue[][] = []
+  for (const step of steps) {
+    const [now, before] = [step[0]!, result.at(-1)?.[0]]
+    const goesOn = step.length === 1 && result.at(-1)?.length === 1 && now.type === 'move' && before?.type === 'move' && now.who === before.who && !now.push && !before.push
+    if (goesOn) result[result.length - 1] = [{ ...now, through: [...(before.through ?? []), before.to] }]
+    else result.push(step)
+  }
+  return result
 }

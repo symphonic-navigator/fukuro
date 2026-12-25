@@ -53,8 +53,10 @@ export interface Overlays {
   grid?: boolean
 }
 
+export interface Point2 { x: number; y: number }
 export type Cue =
-  | { type: 'move'; who: string; to: { x: number; y: number }; push?: boolean }
+  /** `through` are the squares on the way. The figure rounds its corners. */
+  | { type: 'move'; who: string; to: Point2; through?: Point2[]; push?: boolean }
   | { type: 'strike'; who: string; target: string; style: 'swing' | 'shoot' | 'bite' }
   | { type: 'cast'; who: string; color: string; at?: { x: number; y: number } }
   | { type: 'projectile'; from: string; to: string | { x: number; y: number }; look: 'arrow' | 'bolt' | 'orb' | 'ray'; color: string }

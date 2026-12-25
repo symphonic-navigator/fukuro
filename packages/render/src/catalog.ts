@@ -15,12 +15,19 @@ export interface Figure {
   height: number
   /** Sets the joints. `t` runs from 0 to 1 through a pose; for idle and walk it is the time in seconds. */
   pose(name: PoseName, t: number): void
+  /** Poses that take another time than usual, in seconds. For walk it is the time for one square. */
+  seconds?: Partial<Record<PoseName, number>>
 }
 interface Common { id: string; name: string }
 export interface WallAsset extends Common { group: 'wall' | 'door'; footprint: Footprint; build(length: number, thickness: number): Object3D }
 export interface PropAsset extends Common { group: 'prop' | 'light' | 'tree'; footprint: Footprint; height: number; lamp?: LampInfo; build(): Object3D }
 export interface FloorAsset extends Common { group: 'floor'; build(): Material }
-export interface FigureAsset extends Common { group: 'figure'; build(look: Look): Figure }
+export interface FigureAsset extends Common {
+  group: 'figure'
+  build(look: Look): Figure
+  /** Brings what `build` needs, such as a model file. Until it is there, `build` gives a stand-in. Null when nothing is missing. */
+  loading?(): Promise<void> | null
+}
 /** A whole landscape in place of the floor: a cave, a hillside. It has one size, and ground that rises and falls. */
 export interface LandAsset extends Common {
   group: 'land'

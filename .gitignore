@@ -7,3 +7,5 @@ playwright-report/
 *.log
 .env
 .claude/settings.local.json
+assets/heroes/files/*
+!assets/heroes/files/README.md

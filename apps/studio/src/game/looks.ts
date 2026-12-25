@@ -30,6 +30,10 @@ const CLASSES: Record<string, Partial<Look>> = {
   'class.rogue': { hat: 'hood', cloth: '#3f5a48' },
   'class.fighter': { cloth: '#8c2f2b', cloak: '#6d1f24' },
 }
+/** Heroes with a figure and a voice of their own, by name. */
+const PEOPLE: Record<string, { figure: string; voice: string }> = { Brana: { figure: 'figure.brana', voice: 'brana' } }
+const person = (creature: CreatureState) => (creature.definition ? undefined : PEOPLE[creature.name])
+export const voiceOf = (creature: CreatureState | undefined): string | null => (creature && person(creature)?.voice) ?? null
 const SKINS = ['#e3b38f', '#c98f66', '#8f5a3a', '#6b4129', '#f0c9a8']
 const HAIRS = ['#6b3a1e', '#1f1712', '#c79a4a', '#8a3b1c', '#d9d5cc', '#3b2a1c']
 
@@ -94,7 +98,8 @@ export function lookOf(w: World, id: string): Look {
     const key = base.asset === HUMANOID ? 'height' : 'size'
     base[key] = Number(base[key] ?? (key === 'height' ? 1 : 0.55)) * 1.65 ** steps
   }
-  return base
+  const own = person(creature)
+  return own ? { ...base, asset: own.figure } : base
 }
 const SIZE_ORDER = ['fine', 'diminutive', 'tiny', 'small', 'medium', 'large', 'huge', 'gargantuan', 'colossal']
 

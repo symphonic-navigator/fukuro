@@ -20,7 +20,10 @@ export class SquareOverlay {
   #ground: Ground | null = null
   #layers: { mesh: Mesh; texture: DataTexture; kinds: SquareKind[] }[] = []
   #dots: InstancedMesh
-  #grid = uniform(1)
+  /** The grid comes and goes softly. */
+  #grid = uniform(0)
+  #gridGoal = 0
+  #lines: Mesh | null = null
 
   constructor() {
     const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
@@ -40,7 +43,7 @@ export class SquareOverlay {
       layer.texture.dispose()
     }
     this.object.clear()
-    this.object.add(this.#dots, this.#gridMesh())
+    this.object.add(this.#dots, this.#lines = this.#gridMesh())
     // Two layers, so that an area of effect shows above the squares in reach.
     this.#layers = [['reach', 'far', 'zone'] as SquareKind[], ['area', 'danger', 'target', 'blocked', 'hover'] as SquareKind[]].map((kinds, i) => {
       const map = new DataTexture(new Uint8Array(size[0] * size[1] * 4), size[0], size[1], RGBAFormat, UnsignedByteType)
@@ -86,8 +89,13 @@ export class SquareOverlay {
     mesh.position.y = this.#ground ? 0.03 : 0.015
     return mesh
   }
+  update(dt: number): void {
+    const far = this.#gridGoal - this.#grid.value
+    this.#grid.value = Math.abs(far) < 0.01 ? this.#gridGoal : this.#grid.value + far * (1 - Math.exp(-dt * 7))
+    if (this.#lines) this.#lines.visible = this.#grid.value > 0
+  }
   set({ squares = {}, path = [], risky = [], grid = true }: Overlays): void {
-    this.#grid.value = grid ? 1 : 0
+    this.#gridGoal = grid ? 1 : 0
     const [width, height] = this.#size
     for (const { mesh, texture: map, kinds } of this.#layers) {
       const data = map.image.data as Uint8Array

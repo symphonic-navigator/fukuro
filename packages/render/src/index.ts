@@ -1,6 +1,7 @@
 export { TableCamera } from './camera.ts'
 export * from './catalog.ts'
 export { SQUARE_COLORS } from './overlays.ts'
+export { clipTime, modelFigure, modelOf, readModel, type ClipUse, type Grip, type Model, type ModelInfo } from './model.ts'
 export { cuttable, dissolving, landGlow, landGlowFrom } from './shared.ts'
 export { segmentsClose, Stage, type Quality, type QualityChoice, type StageOptions } from './stage.ts'
 export * from './view.ts'

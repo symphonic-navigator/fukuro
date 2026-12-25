@@ -138,3 +138,15 @@ test('every monster has a figure, and what it wears shows', () => {
     expect(lookOf(w, ids['x']!)).toMatchObject({ armor: 'heavy', weapon: 'sword', weaponGlow: '#ff8a3a', shield: 'heater', hat: 'helmet' })
   })
 })
+test('a walk over many squares is one cue, so that the figure can round its corners', async () => {
+  const { session, screen } = open(scene({ creatures: [
+    { key: 'a', hero: hero('fighter', 3), at: [1, 1], controller: 'player' }, { key: 'c', monster: 'creature.ogre', at: [9, 6], controller: 'player' },
+  ] }), 3)
+  await session.start()
+  if (currentActor(session.snapshot.state.encounter!) === 'ogre') await session.order({ type: 'end-turn', actor: 'ogre' })
+  const move = look(session.snapshot.state, content, (w) => optionsFor(w, 'brana').moves.find((m) => m.path.length === 3))!
+  screen.cues.length = 0
+  await session.order({ type: 'move', actor: 'brana', path: move.path })
+  const at = move.path.map(({ x, y }) => ({ x, y }))
+  expect(screen.cues.filter((c) => c.type === 'move')).toMatchObject([{ who: 'brana', to: at[2], through: at.slice(0, 2) }])
+})
