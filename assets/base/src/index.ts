@@ -7,5 +7,5 @@ import { PROPS } from './props.ts'
 
 export const BASE_ASSETS: Asset[] = [CAVE, ...WALLS, ...FLOORS, ...PROPS, ...FIGURES]
 export type { BeastLook, HumanoidLook, SpiderLook } from './figures.ts'
-export { WEAPONS, type WeaponShape } from './gear.ts'
+export { TWO_HANDED, WEAPONS, type WeaponShape } from './gear.ts'
 export { heldWeapon } from './figures.ts'
