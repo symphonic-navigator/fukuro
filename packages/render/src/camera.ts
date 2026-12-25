@@ -3,8 +3,10 @@ import { MathUtils, PerspectiveCamera, Vector2, Vector3 } from 'three/webgpu'
 
 export interface Cover { left: number; right: number; top: number; bottom: number }
 
-/** How close and how far, and one fixed angle if there is a `pitch`. */
-export interface Limits { near: number; far: number; pitch?: number }
+/** How close and how far. `pitch` is one fixed angle, or the lowest and the highest. */
+export interface Limits { near: number; far: number; pitch?: number | [number, number] }
+/** Where the camera is. Places in squares: `at` is what it looks at, `eye` is itself, with its height last. Angles in degrees. */
+export interface CameraReport { at: [number, number]; eye: [number, number, number]; rotation: number; tilt: number; zoom: number }
 
 export class TableCamera {
   readonly camera = new PerspectiveCamera(28, 1, 1, 200)
@@ -18,6 +20,8 @@ export class TableCamera {
   readonly shift = new Vector2()
   readonly size = new Vector2(1, 1)
   #limits: Limits = { near: 7, far: 80 }
+  /** Somebody moved the camera, so it follows nobody for now. */
+  loose = false
   #free = new Vector2(1, 1)
   #shifted = new Vector2()
 
@@ -34,18 +38,20 @@ export class TableCamera {
   }
   setLimits(limits: Limits): void {
     this.#limits = limits
-    this.pitch = limits.pitch ?? this.pitch
+    this.rotate(0, 0)
     this.zoom(1)
   }
   rotate(dx: number, dy: number): void {
     this.yaw -= dx
-    this.pitch = this.#limits.pitch ?? MathUtils.clamp(this.pitch + dy, 0.35, 1.45)
+    const { pitch = [0.35, 1.45] } = this.#limits
+    this.pitch = typeof pitch === 'number' ? pitch : MathUtils.clamp(this.pitch + dy, ...pitch)
   }
   zoom(factor: number): void {
     this.distance = MathUtils.clamp(this.distance * factor, this.#limits.near, this.#limits.far)
   }
   /** Moves along the ground as seen on the screen, in squares. */
   pan(right: number, forward: number): void {
+    this.loose = true
     const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)]
     this.target.x += right * cos - forward * sin
     this.target.z += -right * sin - forward * cos
@@ -54,6 +60,18 @@ export class TableCamera {
   look(x: number, z: number): void {
     this.target.set(x, this.target.y, z)
     this.clamp()
+  }
+  /** Looks at whoever acts, unless somebody has moved the camera. */
+  follow(x: number, z: number): void {
+    if (!this.loose) this.look(x, z)
+  }
+  report(): CameraReport {
+    const { target, yaw, pitch, distance } = this
+    const flat = Math.cos(pitch) * distance
+    return {
+      at: [target.x, target.z], eye: [target.x + Math.sin(yaw) * flat, target.z + Math.cos(yaw) * flat, target.y + Math.sin(pitch) * distance],
+      rotation: MathUtils.euclideanModulo(MathUtils.radToDeg(yaw), 360), tilt: MathUtils.radToDeg(pitch), zoom: distance,
+    }
   }
   /** Everything in view, in the part of the picture that no panel covers. */
   frame(size: [number, number]): void {

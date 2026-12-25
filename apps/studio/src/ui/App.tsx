@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { Studio } from '../studio.ts'
+import { CameraPanel } from './CameraPanel.tsx'
 import { Files, Help, Settings } from './dialogs.tsx'
 import { Inspector } from './Inspector.tsx'
 import { PadBar } from './PadBar.tsx'
@@ -64,6 +65,7 @@ export function App({ studio }: { studio: Studio }) {
         <div className="panel ml-auto flex flex-none items-center gap-2 px-2 py-1.5">
           {studio.settings.showPace && <Pace studio={studio} />}
           <button className="btn hidden sm:inline-flex" aria-pressed={studio.settings.showGrid} onClick={() => studio.set({ showGrid: !studio.settings.showGrid })} title="Show or hide the grid (G)">Grid</button>
+          <button className="btn hidden sm:inline-flex" aria-pressed={studio.settings.showCamera} onClick={() => studio.set({ showCamera: !studio.settings.showCamera })} title="Where the camera is, in numbers (C)">Camera</button>
           <button className="btn" onClick={() => setDialog('settings')}>Settings</button>
           <button className="btn hidden px-3 sm:inline-flex" onClick={() => setDialog('help')} aria-label="Help" data-pad="help">?</button>
         </div>
@@ -80,6 +82,7 @@ export function App({ studio }: { studio: Studio }) {
           <div className="pointer-events-none absolute inset-x-0 bottom-16 flex justify-center px-2 lg:bottom-2 lg:left-64 lg:right-[356px]"><PadBar studio={studio} /></div>
         </>
       ) : <Play studio={studio} />}
+      {studio.settings.showCamera && <CameraPanel studio={studio} />}
 
       {notice && (
         <button role="status" onClick={() => studio.say(null)} className={`panel absolute left-1/2 top-20 z-20 max-w-[90vw] -translate-x-1/2 px-4 py-2 text-left ${notice.bad ? 'border-blood' : ''}`}>{notice.text}</button>

@@ -38,6 +38,48 @@ test('in a fight the camera keeps one angle, turns all the way round and zooms b
   camera.rotate(0, 0.2)
   expect([camera.distance, camera.pitch]).toEqual([7, 1])
 })
+test('a tilt can have two limits, too', () => {
+  const camera = new TableCamera()
+  camera.setLimits({ near: 5, far: 24, pitch: [0.6, 0.9] })
+  camera.rotate(0, 5)
+  expect(camera.pitch).toBe(0.9)
+  camera.rotate(0, -5)
+  expect(camera.pitch).toBe(0.6)
+  camera.setLimits({ near: 5, far: 24, pitch: [0.7, 0.9] })
+  expect(camera.pitch).toBe(0.7)
+})
+test('the camera follows until somebody moves it, and again after it was called back', () => {
+  const camera = new TableCamera()
+  camera.setBounds([40, 40])
+  camera.follow(10, 10)
+  expect([camera.target.x, camera.target.z]).toEqual([10, 10])
+  camera.rotate(1, 0)
+  camera.zoom(0.9)
+  camera.follow(12, 10)
+  expect(camera.target.x).toBe(12)
+  camera.pan(3, 0)
+  const { x, z } = camera.target
+  camera.follow(20, 20)
+  expect([camera.target.x, camera.target.z]).toEqual([x, z])
+  camera.loose = false
+  camera.follow(20, 20)
+  expect([camera.target.x, camera.target.z]).toEqual([20, 20])
+})
+test('the camera says where it is: in squares, and in degrees from 0 to 360', () => {
+  const camera = new TableCamera()
+  camera.setBounds([40, 40])
+  camera.setLimits({ near: 5, far: 24, pitch: Math.PI / 6 })
+  camera.look(20, 10)
+  camera.yaw = -Math.PI / 2
+  camera.distance = 10
+  const { at, eye, rotation, tilt, zoom } = camera.report()
+  expect(at).toEqual([20, 10])
+  expect(rotation).toBeCloseTo(270)
+  expect(tilt).toBeCloseTo(30)
+  expect(zoom).toBe(10)
+  // Seen from the left, 10 away at 30 degrees: 5 up and 8.66 aside.
+  expect(eye.map((n) => Number(n.toFixed(2)))).toEqual([11.34, 10, 5])
+})
 test('moving the camera to the right moves it to the right on the screen, wherever it looks from', () => {
   for (const yaw of [0, 1, 2.5, 4]) {
     const camera = new TableCamera()

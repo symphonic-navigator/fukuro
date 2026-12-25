@@ -22,6 +22,8 @@ const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagston
 /** In a fight the camera keeps one angle, comes close to a figure, and shows only a part of a large scene. */
 const PLAYING: Limits = { near: 6.5, far: 26, pitch: (48 * Math.PI) / 180 }
 const EDITING: Limits = { near: 5, far: 80 }
+/** For finding out what the limits should be. */
+const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Math.PI) / 180] }
 
 /** The controller, as far as the screen shows it. */
 export interface PadView {
@@ -37,8 +39,8 @@ export interface PadView {
   at: { x: number; y: number } | null
 }
 export type Side = 'log' | 'numbers' | null
-export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number }
-const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8 }
+export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; showCamera: boolean; follow: boolean }
+const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, showCamera: false, follow: true }
 
 export class Studio {
   mode: 'edit' | 'play' = 'edit'
@@ -53,6 +55,8 @@ export class Studio {
   /** Whose numbers are shown during a fight. */
   inspected: string | null = null
   stepping = false
+  /** The camera has no limits for now. */
+  freeCamera = false
   pad: PadView = { active: false, type: 'xbox', hud: false, words: null, holding: false, at: null }
   /** The panel beside the fight. */
   side: Side = matchMedia('(min-width: 900px)').matches ? 'log' : null
@@ -101,7 +105,8 @@ export class Studio {
     const stage = await Stage.create(element, catalog, { quality: this.settings.quality, upscale: this.settings.upscale, forceWebGL, onCue: (cue) => this.speaker.heard(cue), onQuality: (quality) => { this.quality = quality; this.#changed() } })
     this.stage = stage
     stage.setCover(this.#cover)
-    stage.camera.setLimits(this.commander ? PLAYING : EDITING)
+    this.#limit()
+    stage.follow = this.settings.follow
     this.quality = stage.quality
     stage.speed = this.settings.speed
     this.#changed()
@@ -165,6 +170,7 @@ export class Studio {
     }
     if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
     if (part.speed !== undefined && this.stage) this.stage.speed = part.speed
+    if (part.follow !== undefined && this.stage) this.stage.follow = part.follow
     this.#changed()
   }
   say(text: string | null, bad = false): void {
@@ -197,10 +203,18 @@ export class Studio {
     })
     this.#changed()
     this.stage?.setActors(actorsOf(session.snapshot.state, content))
-    this.stage?.camera.setLimits(PLAYING)
+    this.#limit()
     this.#lookAtTurn()
     this.#someone(session, 'start')
     void session.start()
+  }
+  #limit(): void {
+    this.stage?.camera.setLimits(this.freeCamera ? FREE : this.commander ? PLAYING : EDITING)
+  }
+  setFreeCamera(on: boolean): void {
+    this.freeCamera = on
+    this.#limit()
+    this.#changed()
   }
   #lookAtTurn(): void {
     const { encounter } = this.session!.snapshot.state
@@ -234,7 +248,7 @@ export class Studio {
     this.#unwatch?.()
     this.session?.close()
     this.commander = null
-    this.stage?.camera.setLimits(EDITING)
+    this.#limit()
     this.#refit = this.mode === 'play'
     this.mode = 'edit'
     this.#shownScene = null

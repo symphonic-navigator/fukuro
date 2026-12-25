@@ -67,6 +67,9 @@ export class Stage {
   #props: { object: Object3D; at: Vector2; radius: number; height: number; solid: number }[] = []
   #lamps: { light: PointLight; info: LampInfo; phase: number }[] = []
   #actors = new Map<string, Actor>()
+  /** The camera goes along with whoever has the turn. */
+  follow = true
+  #leading: string | null = null
   #sun = new DirectionalLight()
   #sky = new HemisphereLight()
   #view: SceneView | null = null
@@ -276,7 +279,14 @@ export class Stage {
   }
   focus(actor: string): void {
     const found = this.#actors.get(actor)
-    if (found) this.camera.look(found.center.x, found.center.y)
+    if (!found) return
+    this.#leading = actor
+    this.camera.loose = false
+    this.camera.look(found.center.x, found.center.y)
+  }
+  /** Back to whoever has the turn, as soon as they do something. */
+  #accompany(actor: string): void {
+    if (this.follow && actor === this.#leading) this.focus(actor)
   }
 
   // ---- what happens ----
@@ -337,9 +347,11 @@ export class Stage {
     if (cue.type === 'projectile') return this.#shoot(cue)
     const actor = this.#actors.get(cue.who)
     if (!actor) return
+    if (cue.type === 'move' ? !cue.push : cue.type === 'strike' || cue.type === 'cast') this.#accompany(cue.who)
     switch (cue.type) {
       case 'focus':
-        this.camera.look(actor.center.x, actor.center.y)
+        this.#leading = cue.who
+        this.#accompany(cue.who)
         return
       case 'move': {
         const half = actor.view.space / 2
@@ -350,6 +362,7 @@ export class Stage {
           const here = way.at(t * way.length)
           actor.object.position.set(here.x, actor.object.position.y, here.y)
           if (!cue.push) actor.face(here.dx, here.dy)
+          if (this.follow && cue.who === this.#leading) this.camera.follow(here.x, here.y)
         })
         actor.walking = false
         return
