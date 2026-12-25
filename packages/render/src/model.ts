@@ -1,5 +1,5 @@
 // Figures from model files: a skinned mesh with clips, moved by the same poses as the figures built by code.
-import { AnimationClip, Group, Matrix4, Mesh, MeshStandardMaterial, MeshStandardNodeMaterial, Object3D, Quaternion, QuaternionKeyframeTrack, SkinnedMesh, Vector3, type Interpolant, type Material } from 'three/webgpu'
+import { AnimationClip, Group, MathUtils, Matrix4, Mesh, MeshStandardMaterial, MeshStandardNodeMaterial, Object3D, Quaternion, QuaternionKeyframeTrack, SkinnedMesh, Vector3, type Interpolant, type Material } from 'three/webgpu'
 import { abs, dot, float, max, mix, normalView, normalWorld, normalize, positionView, texture, vec3, vertexColor } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
@@ -15,10 +15,15 @@ export interface ModelInfo {
   /** How long poses take, in seconds. */
   seconds?: Partial<Record<PoseName, number>>
   /** Names of the bones that hold things, and the one that carries the body. */
-  bones: { hips: string; right: string; left: string }
+  bones: { hips: string; right: string; left: string; feet?: [string, string] }
+  /** Where things lie in the hands, measured on the model as it stands in the file. Without it: at the wrist. */
+  grips?: { right: Grip; left: Grip }
 }
-interface Sampled { duration: number; tracks: { bone: string; turn: Interpolant }[]; hips: Interpolant | null }
-export interface Model { scene: Object3D; scale: number; clips: Map<string, Sampled>; info: ModelInfo }
+/** A place, where a thing held there points, and where the edge of a blade looks. */
+export interface Grip { at: Triple; up: Triple; edge: Triple }
+type Triple = [number, number, number]
+interface Sampled { duration: number; tracks: { bone: string; turn: Interpolant }[]; hips: Interpolant | null; /** Where the hips belong so that the feet stand around the middle. */ stand?: Vector3 }
+export interface Model { scene: Object3D; scale: number; clips: Map<string, Sampled>; info: ModelInfo; /** Grips as seen from their bones. */ grips: { right: Matrix4; left: Matrix4 } }
 
 export function clipTime(use: ClipUse, duration: number, name: PoseName, t: number): number {
   const { from = 0, to = duration, rate = 1 } = use
@@ -55,10 +60,33 @@ export function modelOf(scene: Object3D, animations: AnimationClip[], info: Mode
       high = Math.max(high, at.y)
     }
   })
-  for (const bone of Object.values(info.bones)) if (!scene.getObjectByName(bone)) throw new Error(`the model has no bone "${bone}"`)
+  for (const bone of Object.values(info.bones).flat()) if (!scene.getObjectByName(bone)) throw new Error(`the model has no bone "${bone}"`)
   const clips = new Map(animations.map((clip) => [clip.name, sampled(clip, info.bones.hips)]))
   for (const use of Object.values(info.poses)) if (!clips.has(use.clip)) throw new Error(`the model has no clip "${use.clip}"`)
-  return { scene, scale: info.height / (high - low), clips, info }
+  if (info.bones.feet) for (const [name, use] of Object.entries(info.poses)) {
+    if (name !== 'walk') clips.get(use.clip)!.stand = standOn(clone(scene), clips.get(use.clip)!, use.from ?? 0, info.bones)
+  }
+  const grip = (hand: 'right' | 'left') => {
+    const own = info.grips?.[hand]
+    if (!own) return new Matrix4()
+    const [up, edge] = [new Vector3(...own.up).normalize(), new Vector3(...own.edge)]
+    return upright(up, edge).setPosition(...own.at).premultiply(scene.getObjectByName(info.bones[hand])!.matrixWorld.clone().invert())
+  }
+  return { scene, scale: info.height / (high - low), clips, info, grips: { right: grip('right'), left: grip('left') } }
+}
+/** Takes the pose at a moment and measures how far the feet are from under the hips. */
+function standOn(scene: Object3D, clip: Sampled, at: number, { hips: name, feet = ['', ''] }: ModelInfo['bones']): Vector3 {
+  for (const { bone, turn } of clip.tracks) scene.getObjectByName(bone)?.quaternion.fromArray(turn.evaluate(at) as unknown as number[])
+  scene.updateMatrixWorld(true)
+  const hips = scene.getObjectByName(name)!
+  const middle = new Vector3()
+  for (const foot of feet) middle.addScaledVector(new Vector3().setFromMatrixPosition(scene.getObjectByName(foot)!.matrixWorld), 0.5)
+  return hips.position.clone().sub(hips.parent!.worldToLocal(middle))
+}
+/** Turned so that y goes along `up` and x as near as possible along `edge`. */
+function upright(up: Vector3, edge: Vector3): Matrix4 {
+  const side = new Vector3().crossVectors(edge, up).normalize()
+  return new Matrix4().makeBasis(new Vector3().crossVectors(up, side), up, side)
 }
 function sampled(clip: AnimationClip, hips: string): Sampled {
   const result: Sampled = { duration: clip.duration, tracks: [], hips: null }
@@ -93,6 +121,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
   const object = new Group()
   const body = clone(model.scene)
   const scale = model.scale * size
+  const figureHeight = info.height * size
   body.scale.multiplyScalar(scale)
   object.add(body)
   body.traverse((child) => { if (child instanceof SkinnedMesh) child.frustumCulled = false })
@@ -111,12 +140,29 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
   const before = new Map<Object3D, Quaternion>()
   const hipsBefore = new Vector3()
   const [turn, place] = [new Quaternion(), new Vector3()]
-  const [inverse, atRight, atLeft, along, up] = [new Matrix4(), new Vector3(), new Vector3(), new Vector3(), new Vector3(0, 1, 0)]
-  const spot = (hand: Object3D, to: Vector3) => to.setFromMatrixPosition(hand.matrixWorld).applyMatrix4(inverse)
-
+  const [inverse, atRight, atLeft] = [new Matrix4(), new Matrix4(), new Matrix4()]
+  const holdThings = () => {
+    object.updateMatrixWorld(true)
+    inverse.copy(object.matrixWorld).invert()
+    atRight.multiplyMatrices(inverse, right.matrixWorld).multiply(model.grips.right)
+    atLeft.multiplyMatrices(inverse, left.matrixWorld).multiply(model.grips.left)
+    for (const [thing, at] of [[held.right, atRight], [held.left, atLeft]] as const) {
+      if (!thing) continue
+      thing.position.setFromMatrixPosition(at)
+      const up = new Vector3().setFromMatrixColumn(at, 1).normalize()
+      if (held.both) {
+        // With both hands on it, a weapon lies along the line through them.
+        const line = thing.position.clone().sub(place.setFromMatrixPosition(thing === held.right ? atLeft : atRight))
+        const far = line.length() / figureHeight
+        const together = 1 - MathUtils.smoothstep(far, 0.14, 0.26)
+        if (far > 0.02 && line.dot(up) > 0) up.lerp(line.normalize(), together).normalize()
+      }
+      thing.quaternion.setFromRotationMatrix(upright(up, new Vector3().setFromMatrixColumn(at, 0)))
+    }
+  }
   return {
     object,
-    height: info.height * size,
+    height: figureHeight,
     ...(info.seconds ? { seconds: info.seconds } : {}),
     pose(name, t) {
       const use = info.poses[name] ?? info.poses.idle
@@ -142,20 +188,11 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
       if (clip.hips) {
         // Only up and down: the stage moves the figure over the ground.
         place.fromArray(clip.hips.evaluate(at) as unknown as number[])
-        place.set(start.x, place.y, start.z)
+        place.set((clip.stand ?? start).x, place.y, (clip.stand ?? start).z)
         if (share < 1) place.lerpVectors(hipsBefore, place, share)
         hips.position.copy(place)
       }
-      if (!held.right && !held.left) return
-      object.updateMatrixWorld(true)
-      inverse.copy(object.matrixWorld).invert()
-      for (const [thing, hand] of [[held.right, right], [held.left, left]] as const) {
-        if (!thing) continue
-        spot(hand, thing.position)
-        turn.setFromRotationMatrix(hand.matrixWorld).premultiply(new Quaternion().setFromRotationMatrix(inverse))
-        thing.quaternion.copy(turn)
-      }
-      void atRight; void atLeft; void along; void up
+      if (held.right || held.left) holdThings()
     },
   }
 }

@@ -1,16 +1,20 @@
 // Heroes with a model of their own. Without the file, or until it has arrived, the figure built by code stands in.
-import { BASE_ASSETS, heldWeapon } from '@fukuro/assets-base'
+import { BASE_ASSETS, heldWeapon, TWO_HANDED } from '@fukuro/assets-base'
 import { modelFigure, readModel, type FigureAsset, type Look, type Model, type ModelInfo } from '@fukuro/render'
 import { fileBytes, hasFile } from './files.ts'
 
 /** Pieces of the clips in `brana.glb`. */
 export const BRANA: ModelInfo = {
   height: 1.19,
-  bones: { hips: 'Hips', right: 'RightHand', left: 'LeftHand' },
-  poses: {
-    idle: { clip: 'idle' }, walk: { clip: 'run' }, swing: { clip: 'swing' }, shoot: { clip: 'aim' }, hurt: { clip: 'hurt' }, dodge: { clip: 'dodge' },
+  bones: { hips: 'Hips', right: 'RightHand', left: 'LeftHand', feet: ['LeftFoot', 'RightFoot'] },
+  // The fingers are closed around this line.
+  grips: {
+    right: { at: [-0.505, 0.94, 0.08], up: [-0.775, 0.392, 0.495], edge: [-0.42, -0.9, 0.1] }, left: { at: [0.505, 0.94, 0.08], up: [0.775, 0.392, 0.495], edge: [0.42, -0.9, 0.1] },
   },
-  seconds: { swing: 0.9, hurt: 0.5, dodge: 0.6 },
+  poses: {
+    idle: { clip: 'idle' }, walk: { clip: 'run' }, swing: { clip: 'swing', hit: 1.2, to: 2.5 }, shoot: { clip: 'aim' }, hurt: { clip: 'hurt' }, dodge: { clip: 'dodge' },
+  },
+  seconds: { swing: 1.1, hurt: 0.5, dodge: 0.6 },
 }
 
 const standIn = BASE_ASSETS.find((asset): asset is FigureAsset => asset.id === 'figure.humanoid' && asset.group === 'figure')!
@@ -28,7 +32,7 @@ function hero(id: string, name: string, file: string, info: ModelInfo): FigureAs
       if (!model) return standIn.build({ ...look, asset: standIn.id })
       const kind = (look['weapon'] as string | null | undefined) ?? null
       const thing = kind ? heldWeapon(kind, (look['weaponGlow'] as string | null | undefined) ?? undefined) : null
-      return modelFigure(model, kind === 'bow' ? { left: thing } : { right: thing }, Number(look['height'] ?? 1))
+      return modelFigure(model, kind === 'bow' ? { left: thing } : { right: thing, both: kind !== null && TWO_HANDED.has(kind) }, Number(look['height'] ?? 1))
     },
   }
 }

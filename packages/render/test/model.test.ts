@@ -6,7 +6,7 @@ import { Catalog, clipTime, modelFigure, modelOf, type ActorView, type FigureAss
 const INFO: ModelInfo = { height: 1.2, bones: { hips: 'Hips', right: 'Right', left: 'Left' }, poses: { idle: { clip: 'stand' }, swing: { clip: 'chop', from: 0.5, hit: 1.5, to: 2 } }, seconds: { swing: 0.8 } }
 const about = (degrees: number) => new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), (degrees * Math.PI) / 180).toArray()
 /** A box of two meters with hips and two hands. The clip `chop` turns the right hand and walks away. */
-function source() {
+function source(info = INFO) {
   const scene = new Group()
   const bone = (name: string, x: number, y: number) => Object.assign(new Bone(), { name }).translateX(x).translateY(y)
   const [hips, right, left] = [bone('Hips', 0, 1), bone('Right', -0.5, 0), bone('Left', 0.5, 0)]
@@ -20,10 +20,10 @@ function source() {
   scene.updateMatrixWorld(true)
   mesh.bind(new Skeleton([hips, right, left]))
   const clips = [
-    new AnimationClip('stand', 2, [new QuaternionKeyframeTrack('Right.quaternion', [0, 2], [...about(0), ...about(0)])]),
+    new AnimationClip('stand', 2, [new QuaternionKeyframeTrack('Right.quaternion', [0, 2], [...about(0), ...about(0)]), new VectorKeyframeTrack('Hips.position', [0, 2], [0, 1, 0, 0, 1, 0])]),
     new AnimationClip('chop', 2, [new QuaternionKeyframeTrack('Right.quaternion', [0, 2], [...about(0), ...about(90)]), new VectorKeyframeTrack('Hips.position', [0, 2], [0, 1, 0, 5, 0.5, 5])]),
   ]
-  return modelOf(scene, clips, INFO)
+  return modelOf(scene, clips, info)
 }
 
 test('a blow lands halfway through its pose, and standing goes round and round', () => {
@@ -60,6 +60,13 @@ test('from one pose to the next the bones glide', () => {
   expect(hand.quaternion.angleTo(new Quaternion())).toBeCloseTo(Math.PI / 4)
   figure.pose('idle', 7.5)
   expect(hand.quaternion.angleTo(new Quaternion())).toBeCloseTo(0)
+})
+test('standing poses put the feet around the middle, whatever the clip says', () => {
+  const model = source({ ...INFO, bones: { ...INFO.bones, feet: ['Right', 'Right'] } })
+  const figure = modelFigure(model)
+  figure.pose('idle', 0)
+  figure.object.updateMatrixWorld(true)
+  expect(new Vector3().setFromMatrixPosition(figure.object.getObjectByName('Right')!.matrixWorld).x).toBeCloseTo(0)
 })
 test('two figures of one model move on their own and share its geometry', () => {
   const model = source()
