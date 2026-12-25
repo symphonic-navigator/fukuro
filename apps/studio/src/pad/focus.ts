@@ -56,7 +56,8 @@ export class PadFocus {
     for (const place of [...places, null]) {
       const inside = place === null ? root : root.querySelector(place)
       const all = inside ? walkable(inside) : []
-      const first = all.find((it) => !(it as HTMLButtonElement).disabled) ?? all[0]
+      const open = all.filter((it) => !(it as HTMLButtonElement).disabled)
+      const first = open.find((it) => it instanceof HTMLButtonElement) ?? open[0] ?? all[0]
       if (!first) continue
       this.mark(first)
       return true

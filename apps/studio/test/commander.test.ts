@@ -133,7 +133,7 @@ test('without a mouse: what stands on a place, and who can be aimed at, the near
   expect(commander.targets()).toEqual(['ogre', 'orc'])
   const spell = commander.options!.spells.find((s) => s.spell === 'action.magic-missile')!
   commander.arm({ kind: 'spell', spell: spell.spell, book: spell.book, level: spell.level })
-  // Friends could be hit too, but they come last.
-  expect(commander.targets().slice(0, 2)).toEqual(['ogre', 'orc'])
+  // The missiles could hit the caster too, but nobody wants to be offered that.
+  expect(commander.targets()).toEqual(['ogre', 'orc'])
   expect(commander.aimsAtCorner()).toBe(false)
 })

@@ -67,7 +67,10 @@ export class Pilot {
     if (dialog) return void dialog.scrollBy(0, right.y * dt * 900)
     const { camera } = this.#stage
     if (right.x) camera.rotate(right.x * TURN * dt, 0)
-    if (right.y) camera.zoom(Math.exp(right.y * ZOOM * dt))
+    if (!right.y) return
+    camera.zoom(Math.exp(right.y * ZOOM * dt))
+    // Coming closer means closer to what is pointed at.
+    this.#pull()
   }
 
   /** What changed without the controller: a new turn, a question, a menu, the end of the fight. */
@@ -95,7 +98,7 @@ export class Pilot {
     if (popped !== before.popped) {
       before.popped = popped
       this.#calm = STARTLED
-      if (popped) this.#enter()
+      if (popped) this.#enter(ENDING)
       else this.#leave()
     }
     const menu = document.querySelector(MENU) !== null
@@ -259,7 +262,8 @@ export class Pilot {
   }
   #show(): void {
     const { hud } = this.#studio.pad
-    this.#stage.setPointer(hud ? null : this.#at)
+    // A creature that is pointed at has a ring of its own.
+    this.#stage.setPointer(hud || this.#hit?.actor ? null : this.#at)
     this.#stage.pointing = true
     this.#studio.setPad({ at: hud ? null : this.#stage.toScreen(this.#at) })
     // While the buttons are in hand, nothing is pointed at.

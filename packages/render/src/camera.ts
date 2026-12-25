@@ -82,7 +82,8 @@ export class TableCamera {
     this.camera.position.set(target.x + Math.sin(yaw) * flat, target.y + Math.sin(pitch) * distance, target.z + Math.cos(yaw) * flat)
     this.camera.near = Math.max(0.5, distance - 45)
     this.camera.far = distance + 90
-    this.camera.lookAt(target.x, target.y + 0.4, target.z)
+    // From afar at the ground, close up at the chest.
+    this.camera.lookAt(target.x, target.y + 0.4 + 0.45 * MathUtils.clamp((13 - distance) / 6, 0, 1), target.z)
     this.camera.aspect = this.size.x / this.size.y
     this.camera.setViewOffset(this.size.x, this.size.y, -this.#shifted.x, -this.#shifted.y, this.size.x, this.size.y)
     this.camera.updateMatrixWorld()

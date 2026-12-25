@@ -184,12 +184,12 @@ export class Commander {
     const list = aim?.option.kind === 'creatures' ? aim.option.targets : armed?.kind === 'charge' || armed?.kind === 'trip' || armed?.kind === 'disarm' ? options[armed.kind] : null
     const ids = list ? list.filter((t) => t.problem === null).map((t) => t.target) : this.#read((w) => w.present().filter((id) => w.isUp(id) && !w.isAlly(actor, id)))
     const from = this.middleOf(actor)!
-    // What harms goes to enemies first, what helps to friends.
+    const far = (id: string) => { const at = this.middleOf(id); return at ? Math.hypot(at.x - from.x, at.y - from.y) : Infinity }
+    // What harms is offered enemies, what helps friends. The others only when nobody else is there.
     const action = aim && this.session.content.action(aim.id)
     const helps = action ? !action.attack && action.damage.length === 0 && action.shots === undefined && (!action.save || action.save.harmless) : false
-    const wrong = (id: string) => Number(this.#read((w) => w.isAlly(actor, id)) !== helps)
-    const far = (id: string) => { const at = this.middleOf(id); return at ? Math.hypot(at.x - from.x, at.y - from.y) : Infinity }
-    return ids.filter((id) => list || id !== actor).sort((a, b) => wrong(a) - wrong(b) || far(a) - far(b) || a.localeCompare(b))
+    const meant = ids.filter((id) => this.#read((w) => id === actor || w.isAlly(actor, id)) === helps)
+    return (meant.length > 0 ? meant : ids).sort((a, b) => far(a) - far(b) || a.localeCompare(b))
   }
   /** Bursts begin at a corner between squares. */
   aimsAtCorner(): boolean {

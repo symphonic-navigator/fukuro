@@ -86,7 +86,7 @@ export function App({ studio }: { studio: Studio }) {
       )}
       {dialog === 'files' && <Files studio={studio} onClose={() => setDialog(null)} />}
       {dialog === 'settings' && <Settings studio={studio} onClose={() => setDialog(null)} onHelp={() => setDialog('help')} />}
-      {dialog === 'help' && <Help onClose={() => setDialog(null)} />}
+      {dialog === 'help' && <Help studio={studio} onClose={() => setDialog(null)} />}
     </div>
   )
 }
