@@ -4,7 +4,7 @@ import {
   type AnyCommand, type Content, type GameEvent, type GameState, type Question, type Result,
 } from '@fukuro/rules'
 import { packed, PortraitSchema, readPictures, type Pictures, type Portrait } from '@fukuro/portraits'
-import { decide, DIFFICULTIES, goOnThinking, makeUpMinds, think, type Minds, type Said, type Thought } from '@fukuro/mind'
+import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Minds, type Said, type Thought } from '@fukuro/mind'
 import { BarSchema, describeAll, describeSaid, handOver, onTheWay, readMinds, refit, runUp, SceneSchema, tableOf, wentWell, throwsOf, type SceneTable, type Bar, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
@@ -33,7 +33,7 @@ export interface Snapshot {
 const LONGEST = 5000
 interface Film { events: GameEvent[]; after: GameState }
 
-export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, Bar>; portraits?: Record<string, Portrait>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null }
+export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, Bar>; portraits?: Record<string, Portrait>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Where they think: in a worker, or here. */ brain?: Brain }
 
 export class Session {
   readonly scene: Scene
@@ -62,12 +62,18 @@ export class Session {
   /** What everybody thinks whom nobody leads. Null: there is no fight, or they still have to make up their minds. */
   #minds: Minds | null
   #table: SceneTable
+  readonly #brain: Brain
+  /** They are making up their minds right now, about this state. */
+  #making: { state: GameState; minds: Promise<Minds | null> } | null = null
+  /** Somebody thinks about their next deed, and nobody has to ask twice. */
+  #thinking = false
   /** The last thought of the mind that acts now, for whoever wants to know why. */
   thought: Thought | null = null
   /** Waits for the end of an action that asks the player something. */
   #finished: ((events: GameEvent[]) => void) | null = null
 
-  constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {}, portraits = {}, minds = null }: Beginning) {
+  constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {}, portraits = {}, minds = null, brain = brainHere(content) }: Beginning) {
+    this.#brain = brain
     this.#minds = minds
     this.#table = tableOf(scene, ids, content)
     this.bars = bars
@@ -112,6 +118,7 @@ export class Session {
     this.#told = 0
     this.#standing = []
     this.#minds = null
+    this.#making = null
     this.thought = null
     this.#set({ state, shown: state, question: null, busy: false, notice: null })
     this.score.close()
@@ -225,6 +232,10 @@ export class Session {
       this.#screen.setActors(actorsOf(last.after, this.content))
       this.#set({ shown: last.after })
     }
+    if (commands.length > 0 && !this.#minds) {
+      this.#set({ busy: true })
+      await this.#mindful(this.#now.state)
+    }
     for (const command of commands) {
       if (this.#closed) break
       const side = this.#now.state.creatures[command.actor]?.side ?? ''
@@ -251,9 +262,9 @@ export class Session {
         this.#finished = null
         this.#set({ busy: true })
       } else {
-        this.#mindful(this.#now.state)
         this.#set({ state: result.state })
-        said.push(...this.#ponder(events, result.state, command.actor))
+        said.push(...await this.#ponder(events, result.state, command.actor))
+        if (this.#closed) break
         films.push({ events, after: result.state })
       }
       results.push({ well: wentWell(events, this.#now.state, this.content, side), problem: null })
@@ -270,13 +281,20 @@ export class Session {
     }
     const after = result.status === 'question' ? result.preview : result.state
     const before = this.#now.state
-    const minds = before.encounter && before.encounter.winner === null ? this.#mindful(before) : null
+    if (before.encounter && before.encounter.winner === null && !this.#minds) {
+      this.#set({ busy: true })
+      await this.#mindful(before)
+      if (this.#closed) return
+    }
     const fresh = result.events.slice(this.#told)
     this.#told = result.status === 'question' ? result.events.length : 0
     this.#set({ state: result.state, busy: true, notice: null })
-    const said = result.status === 'done' && minds ? this.#ponder(result.events, result.state, currentActor(before.encounter!)) : []
+    // They think about what comes next while everybody watches what has just happened.
+    const thoughts = result.status === 'done' && before.encounter ? this.#ponder(result.events, result.state, currentActor(before.encounter)) : Promise.resolve([])
     this.#skipped = false
     await this.#show([{ events: fresh, after }])
+    if (this.#closed) return
+    const said = await thoughts
     if (this.#closed) return
     this.#hear(said, after)
     this.#screen.setActors(actorsOf(after, this.content))
@@ -290,7 +308,7 @@ export class Session {
   /** What is answered without the player: standing answers, and whatever the AI has to say. */
   #choiceFor(question: Question, preview: GameState): string | null {
     const standing = this.#standing.find((s) => s.creature === question.decider && s.kind === question.kind && question.options.some((o) => o.id === s.choice))
-    return standing?.choice ?? (preview.creatures[question.decider]?.controller === 'ai' ? decide(question, preview, this.#mindful(preview), this.#table) : null)
+    return standing?.choice ?? (preview.creatures[question.decider]?.controller === 'ai' ? decide(question, preview, this.#minds ?? newMinds(), this.#table) : null)
   }
   async #asked({ question, preview }: { question: Question; preview: GameState }): Promise<void> {
     const choice = this.#choiceFor(question, preview)
@@ -299,12 +317,16 @@ export class Session {
   }
   /** Plays all turns of the AI until a player has to say something. */
   async #go(): Promise<void> {
-    if (this.#now.busy) return
+    if (this.#now.busy || this.#thinking) return
     for (;;) {
       const { state, question } = this.#now
       const actor = state.encounter && state.encounter.winner === null ? currentActor(state.encounter) : null
       if (this.#closed || question || this.#now.busy || !actor) return
-      this.#mindful(state)
+      if (!this.#minds) {
+        await this.#mindful(state)
+        if (this.#now.state !== state) continue
+        if (this.#now.busy) return
+      }
       const news = this.around?.(state) ?? []
       if (news.length > 0) {
         for (const command of news) if (this.#now.state.encounter?.winner === null) await this.#take(execute(this.#now.state, command, this.content))
@@ -312,7 +334,10 @@ export class Session {
       }
       const alone = state.creatures[actor]!.controller !== 'ai'
       if (alone && !(this.runs && this.around && onTheWay(state, actor, this.content))) return
-      let result = execute(state, alone ? runUp(state, actor, this.content) : this.#next(state, actor), this.content)
+      const command = alone ? runUp(state, actor, this.content) : await this.#next(state, actor)
+      // Something else has happened meanwhile: a thought about yesterday is worth nothing.
+      if (!command) continue
+      let result = execute(state, command, this.content)
       // What it believed was wrong, or somebody runs into a wall: a refused order would come again and again.
       if (result.status === 'rejected') result = execute(state, { type: 'end-turn', actor }, this.content)
       await this.#take(result)
@@ -330,23 +355,38 @@ export class Session {
   get minds(): Minds | null { return this.#minds }
   get table(): SceneTable { return this.#table }
   #thinks = (id: string): boolean => this.#now.state.creatures[id]?.controller === 'ai'
-  /** Before anything happens in a fight, everybody has a plan. */
-  #mindful(state: GameState): Minds {
-    if (this.#minds) return this.#minds
-    const told = makeUpMinds(state, this.#table, this.#thinks, seedOf(state))
-    this.#hear(told.said, state)
-    return (this.#minds = told.minds)
+  /** Before anything happens in a fight, everybody has a plan. Null: it is over before they have one. */
+  #mindful(state: GameState): Promise<Minds | null> {
+    if (this.#minds) return Promise.resolve(this.#minds)
+    if (this.#making?.state === state) return this.#making.minds
+    const making = { state, minds: ponder(makingUp(state, this.#table, this.#thinks, seedOf(state)), this.#brain).then((told) => {
+      if (this.#closed || this.#making !== making) return null
+      this.#making = null
+      this.#hear(told.said, state)
+      return (this.#minds = told.minds)
+    }) }
+    this.#making = making
+    return making.minds
   }
-  #next(state: GameState, actor: string): AnyCommand {
-    this.thought = think(state, actor, this.#mindful(state), this.#table)
-    this.#minds = this.thought.minds
-    this.#hear(this.thought.said, state)
-    return this.thought.command
+  /** What the creature does whose turn it is. Null: its thought came too late. */
+  async #next(state: GameState, actor: string): Promise<AnyCommand | null> {
+    this.#thinking = true
+    this.#set({ busy: true })
+    const thought = await ponder(thinking(state, actor, this.#minds!, this.#table), this.#brain)
+    this.#thinking = false
+    if (this.#closed) return null
+    if (this.#now.state !== state) { this.#set({ busy: false }); return null }
+    this.thought = thought
+    this.#minds = thought.minds
+    this.#hear(thought.said, state)
+    return thought.command
   }
   /** Something has happened: they see it, learn from it, and make new plans. */
-  #ponder(events: GameEvent[], state: GameState, acted: string | null): Said[] {
-    if (!state.encounter || !this.#minds) return []
-    const told = goOnThinking(state, events, this.#minds, this.#table, this.#thinks, acted)
+  async #ponder(events: GameEvent[], state: GameState, acted: string | null): Promise<Said[]> {
+    const minds = this.#minds
+    if (!state.encounter || !minds) return []
+    const told = await ponder(goingOn(state, events, minds, this.#table, this.#thinks, acted), this.#brain)
+    if (this.#minds !== minds) return []
     this.#minds = told.minds
     return told.said
   }
