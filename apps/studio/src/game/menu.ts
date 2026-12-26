@@ -11,6 +11,7 @@ export function menuItems(studio: Studio, pointed: string | null = studio.comman
   const { tale } = studio
   const story: MenuItem[] = tale ? [{ id: 'journal', name: 'Journal', glyph: 'scroll', run: () => tale.showJournal(true) }] : []
   if (tale && !tale.fighting) story.push({ id: 'bag', name: 'Bag', glyph: 'bag', note: 'What everybody shares', run: () => tale.showBag(true) })
+  if (tale && !tale.fighting) story.push({ id: 'company', name: 'Company', glyph: 'hourglass', note: 'Rest, and who comes along', run: () => tale.showCompany(true) })
   if (tale && !tale.fighting) story.push({ id: 'attack', name: 'Attack', glyph: 'duel', note: 'Then point at somebody', run: () => tale.arm() })
   const items: MenuItem[] = [
     { id: 'skills', name: 'Skills', glyph: 'fist', run: () => desk.open('skills') },

@@ -1,7 +1,7 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  act, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, characterOf, coats, endFight, facingTo, factionsOf, fightRound, inReach, inTouch, isFoe, isHidden, middleOf, nameOfObject, partsNow, partsOfCheck, sceneWorld, settlePlaces, sideOf, stanceOf, strideOf, unawareOf, usesOf, visible, watchedSquares,
-  type Coat, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type SceneObject, type StoryWorld, type Throw, type Use,
+  act, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, fightRound, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
+  type Coat, type Companion, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type SceneObject, type StoryWorld, type Throw, type Use,
 } from '@fukuro/crpg'
 import { cutSquares, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
@@ -34,6 +34,8 @@ export type Aim =
   | { do: 'open'; spot: Scene['spots'][number] }
   /** Somebody who has fallen, or things on the ground. */
   | { do: 'search'; pile: string }
+  /** A camp, or somebody who stays at home there: the window with the party opens. */
+  | { do: 'company'; name: string; to: Location }
   | { do: 'walk'; to: Location }
   | { do: 'nothing'; id: string; because: string }
 type World = StoryWorld
@@ -89,6 +91,10 @@ export class Tale {
   journalOpen = false
   /** The window with the bag, a chest or a shop. */
   goods: Counter | null = null
+  /** The window in which one rests and says who comes along. */
+  company = false
+  /** The night that is just over, until somebody gets up. */
+  night: Morning[] | null = null
   fighting = false
   /** How the fight ended, until somebody has taken note of it. */
   outcome: 'won' | 'lost' | 'fled' | 'parted' | null = null
@@ -131,7 +137,8 @@ export class Tale {
       const places = Object.fromEntries(old.map(([id, { x, y }]) => { const half = sideOf(game.world.game, content, id) / 2; return [id, { x: x + half, y: y + half, layer: 0, height: 0, facing: 0 }] }))
       return { ...game, world: settlePlaces({ ...game.world, ids: { ...ids, ...game.world.ids }, places: { ...game.world.places, ...places } }, this.deps) }
     }
-    this.deps = { scene, ground, content, factions: factionsOf(story) }
+    const { rest, swap: swapping, 'party-size': party } = story.content.settings
+    this.deps = { scene, ground, content, factions: factionsOf(story), settings: { rest, swap: swapping, party: party ?? null } }
     session.around = (state) => this.#around(state)
     if (saved) {
       this.game = load(saved.story)
@@ -168,7 +175,7 @@ export class Tale {
     this.game = { ...this.game, world: change(this.game.world) }
   }
   /** People walk around, and nobody talks or fights. */
-  get roaming(): boolean { return !this.fighting && !this.talk && !this.asking && !this.busy && !this.goods }
+  get roaming(): boolean { return !this.fighting && !this.talk && !this.asking && !this.busy && !this.goods && !this.company && !this.night }
   /** The squares nobody looks through, for the camera. */
   get walls(): ReadonlySet<string> { return new Set(cutSquares(this.deps.ground, { objects: this.now.world.objects }).map.walls) }
   get walking(): boolean { return this.#journey !== null }
@@ -264,7 +271,14 @@ export class Tale {
     const { actor, point } = hit
     const { ground } = this.deps
     const to = point && ground.locate(point.x, point.y, point.height ?? 0)
-    const party = this.game.world.game.party.map((m) => m.creature)
+    const { game } = this.game.world
+    if (actor && staysHome(game, actor)) {
+      const id = game.party.some((m) => m.creature === actor) ? actor : game.creatures[actor]!.link!.to
+      const character = characterOf(this.game.world, id)
+      const talks = character !== id && this.story.talk(this.game, { with: character }).status !== 'rejected'
+      return talks ? { do: 'talk', id, character } : { do: 'company', name: this.nameOf(id), to: this.places[id] ?? this.places[actor]! }
+    }
+    const party = game.party.map((m) => m.creature)
     if (actor && !party.includes(actor) && this.game.world.game.creatures[actor]) {
       const link = this.game.world.game.creatures[actor].link?.to
       // Whoever belongs to somebody leaves the talking to them.
@@ -286,6 +300,8 @@ export class Tale {
       const verdict = this.story.preflight(this.game, { on: 'talk', with: character })
       return verdict.verdict === 'forbid' ? { do: 'nothing', id: actor, because: verdict.because } : { do: 'talk', id, character }
     }
+    const camp = point && !this.armed && this.camps.find((c) => Math.hypot(c.at.x - point.x, c.at.y - point.y) < 0.85 && Math.abs(c.at.height - (point.height ?? 0)) < 4)
+    if (camp) return { do: 'company', name: camp.name, to: ground.locate(camp.at.x, camp.at.y, camp.at.height) ?? { x: camp.at.x, y: camp.at.y, layer: 0 } }
     const spot = point && this.spots.map((s) => ({ s, far: Math.hypot(this.spotMiddle(s).x - point.x, this.spotMiddle(s).y - point.y) })).filter(({ far }) => far < 0.85).sort((a, b) => a.far - b.far)[0]?.s
     if (spot && !this.armed) return { do: 'open', spot }
     const pile = point && !this.armed && this.piles.filter((p) => p.state === 'full').map((p) => ({ p, far: Math.hypot(p.at.x - point.x, p.at.y - point.y) + Math.abs(p.at.height - (point.height ?? 0)) / 3 })).filter(({ far }) => far < 0.7).sort((a, b) => a.far - b.far)[0]?.p
@@ -299,6 +315,11 @@ export class Tale {
   get piles(): { id: string; name: string; state: 'full' | 'empty' | 'looted'; at: Point2 & { height: number } }[] {
     const { world } = this.now
     return Object.entries(world.piles).filter(([, p]) => p.of === null || this.places[p.of]).map(([id, p]) => ({ id, name: p.name, state: lootState(world, id), at: { x: p.x, y: p.y, height: p.height } }))
+  }
+  /** Camps, for the marks on the table. */
+  get camps(): { key: string; name: string; at: Point2 & { height: number } }[] {
+    const { ground } = this.deps
+    return this.scene.camps.map(({ key, name, at: [x, y], height = 0 }) => { const at = ground.locate(x, y, height); return { key, name, at: { x, y, height: at ? ground.heightAt(at) : height } } })
   }
   point(hit: Hit | null): void {
     const key = (h: Hit | null) => JSON.stringify(h && [h.actor, h.point && [Math.round(h.point.x * 5), Math.round(h.point.y * 5)], this.aim(h)?.do])
@@ -314,6 +335,7 @@ export class Tale {
     if (aim.do === 'use') return { title: nameOfObject(aim.object), lines: aim.uses.map((use) => USE_WORDS[use]), sums: [], ...(aim.uses.length === 0 ? { problem: 'locked' } : {}) }
     if (aim.do === 'open') return { title: aim.spot.name, lines: ['Have a look'], sums: [] }
     if (aim.do === 'search') return { title: this.game.world.piles[aim.pile]!.name, lines: ['Search'], sums: [] }
+    if (aim.do === 'company') return { title: aim.name, lines: ['Rest, or see who comes along'], sums: [] }
     if (aim.do === 'talk') return { title: this.nameOf(aim.id), lines: ['Talk'], sums: [] }
     const surprised = unawareOf(this.game.world, [aim.id]).length > 0
     return { title: this.nameOf(aim.id), lines: [`Attack. ${this.nameOf(this.leader ?? '')} strikes first.`, surprised ? 'They have noticed nothing: everybody who knows of it gets one action before they do.' : 'They are on their guard: the initiative decides.', ...(aim.character === null ? [] : ['There is no way back.'])], sums: [] }
@@ -340,7 +362,8 @@ export class Tale {
     if (this.armed) return people
     const things = this.scene.objects.map((o, index): Hit => ({ actor: null, point: this.objectMiddle(o), square: null, thing: { kind: 'object', index } })).filter((hit) => this.aim(hit)?.do === 'use')
     const piles = this.piles.filter((p) => p.state === 'full').map((p): Hit => ({ actor: null, point: p.at, square: null, thing: null }))
-    return [...people, ...piles, ...this.spots.map((s): Hit => ({ actor: null, point: this.spotMiddle(s), square: null, thing: null })), ...things]
+    const camps = this.camps.map((c): Hit => ({ actor: null, point: c.at, square: null, thing: null }))
+    return [...people, ...camps, ...piles, ...this.spots.map((s): Hit => ({ actor: null, point: this.spotMiddle(s), square: null, thing: null })), ...things]
   }
   /** What the leader has in front of them, or close beside them. */
   ahead(): Hit | null {
@@ -357,7 +380,7 @@ export class Tale {
     return found.sort((a, b) => a.worth - b.worth)[0]?.hit ?? null
   }
   targets(): string[] {
-    return this.people.filter((id) => { const aim = this.aim({ actor: id, point: this.middleOf(id), square: null, thing: null }); return aim?.do === 'talk' || aim?.do === 'attack' })
+    return this.people.filter((id) => { const aim = this.aim({ actor: id, point: this.middleOf(id), square: null, thing: null }); return aim?.do === 'talk' || aim?.do === 'attack' || aim?.do === 'company' })
       .sort((a, b) => this.places[a]!.x - this.places[b]!.x || this.places[a]!.y - this.places[b]!.y)
   }
   arm(on = !this.armed): void {
@@ -388,6 +411,10 @@ export class Tale {
       if (uses.length === 1 || aim.object.kind === 'chest' && uses[0] === 'look' || aim.object.kind === 'door' && uses[0] === 'unlock') return this.use(aim.object, uses[0]!, who)
       if (uses.length > 1) this.offer = { object: aim.object, uses }
       return this.#o.changed()
+    }
+    if (aim.do === 'company') {
+      if (await this.#walk(aim.to, true)) this.showCompany(true)
+      return
     }
     if (aim.do === 'search') {
       const pile = this.game.world.piles[aim.pile]
@@ -442,12 +469,7 @@ export class Tale {
     if (this.roaming) this.#openGoods({ kind: 'nothing' })
   }
   #openGoods(beside: Beside): void {
-    this.#arrive(false)
-    this.#steering = null
-    this.offer = null
-    this.armed = false
-    this.journalOpen = false
-    this.#sync()
+    this.#halt()
     const tale = this
     this.goods = new Counter({
       story: this.story, deps: this.deps, get game() { return tale.game }, get leader() { return tale.leader },
@@ -455,6 +477,15 @@ export class Tale {
       complain: (because) => this.#complain(because), changed: () => this.#o.changed(), closed: (it) => void this.#closeGoods(it),
     }, beside)
     this.#o.changed()
+  }
+  /** Everybody stands still, because a window opens. */
+  #halt(): void {
+    this.#arrive(false)
+    this.#steering = null
+    this.offer = null
+    this.armed = false
+    this.journalOpen = false
+    this.#sync()
   }
   /** The story hears of it at once. What it makes of it waits until the window closes. */
   #hear(events: Parameters<Story<World>['report']>[1]['events'], world: World): void {
@@ -469,6 +500,72 @@ export class Tale {
     this.#o.changed()
     await this.#go()
   }
+
+  // ---- nights, and who comes along ----
+
+  showCompany(on = !this.company): void {
+    if (on === this.company || (on && !this.roaming)) return
+    if (on) this.#halt()
+    this.company = on
+    this.#o.changed()
+    // What the story has made of it waits until the window is closed.
+    if (!on) void this.#go()
+  }
+  get roster(): Companion[] { return roster(this.game.world, this.deps) }
+  /** Why nobody can change places here, or null. */
+  get swapProblem(): string | null { return whyNoSwap(this.game.world, this.deps) }
+  /** Why nobody can lie down here, or null. */
+  get restProblem(): string | null { return whyNoRest(this.game.world, this.deps) }
+  /** Whether there is a camp to go to for the night. */
+  get mayVisit(): boolean { return whyNoVisit(this.game.world, this.deps) === null }
+  /** The party has gone to a camp and can go back to where it was. */
+  get visiting(): boolean { return this.game.world.visit !== null }
+  /** Somebody goes home, or comes along. */
+  swap(id: string): void {
+    const one = this.company ? this.roster.find((c) => c.id === id) : undefined
+    if (!one) return
+    if (one.because !== null) return this.#complain(one.because)
+    const who = characterOf(this.game.world, id)
+    const verdict = this.story.preflight(this.game, { on: 'swap', with: who, ...this.#speaker() })
+    if (verdict.verdict === 'forbid') return this.#complain(verdict.because)
+    if (verdict.verdict === 'redirect') { this.company = false; return void this.#talkWith(verdict.dialogue) }
+    this.#hear([{ type: one.as === 'reserve' ? 'comes-along' : 'stays-home', who }], swap(this.game.world, this.deps, id))
+  }
+  #speaker(): { by?: string } { return this.leader ? { by: characterOf(this.game.world, this.leader) } : {} }
+  /** To the camp for the night, or back from it. */
+  visit(on: boolean): void {
+    if (!this.company) return
+    const world = on ? visitCamp(this.game.world, this.deps) : leaveCamp(this.game.world, this.deps)
+    if (world === this.game.world) return
+    this.game = { ...this.game, world }
+    this.#settle()
+    if (!on) this.showCompany(false)
+  }
+  /** Eight hours of sleep. What the story makes of them comes when somebody gets up. */
+  rest(): void {
+    if (!this.company && !this.roaming) return
+    if (this.roaming) this.#halt()
+    const because = this.restProblem
+    if (because !== null) return this.#complain(because)
+    const camp = campOf(this.game.world, this.deps)?.key
+    const verdict = this.story.preflight(this.game, { on: 'rest', with: camp ?? 'nowhere', ...this.#speaker() })
+    if (verdict.verdict === 'forbid') return this.#complain(verdict.because)
+    this.company = false
+    if (verdict.verdict === 'redirect') return void this.#talkWith(verdict.dialogue)
+    const before = this.game.world
+    const world = morning(this.story.host.apply(before, { do: 'rest', with: {} }, null))
+    this.night = nightBetween(before.game, world.game, this.#o.content)
+    this.#watched = null
+    this.#hear([{ type: 'rested', ...(camp === undefined ? {} : { camp }) }], world)
+  }
+  /** The night is over. */
+  async wake(): Promise<void> {
+    if (!this.night) return
+    this.night = null
+    this.#o.changed()
+    await this.#go()
+  }
+
   /** Opens a shop, if its merchant lets anybody in. */
   #shop(merchant: string, waited: boolean): boolean {
     const by = this.leader && characterOf(this.game.world, this.leader)

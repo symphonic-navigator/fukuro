@@ -51,4 +51,6 @@ pnpm story check <folder>
 - `apply` must not change the world it gets. It returns a new one: conversations run on copies, and the old one is still in use.
 - Only facts about characters go through `fact`. What the story itself changes is a state.
 - An effect that the simulation cannot see (a fire on the screen) is fine. If a quest depends on it, set a state as well, or the validator cannot follow.
+- An effect that others should hear of names an event with `tells: 'rested'`. The event gets the params of the effect, so it needs the same ones.
+- A reaction fires when its condition becomes true, and an event stays true for ever. For something that happens more than once, write `again: true` into the reaction.
 - Report everything that happened together in one `report`. It is one transaction.

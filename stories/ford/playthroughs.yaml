@@ -1,0 +1,9 @@
+id: playthrough.a-night-at-the-fire
+summary: They sleep, Tam sits there in the morning, and Iselin comes along.
+cast: scene
+do:
+  - { talk: character.iselin, choose: [stay~uymyqk] }
+  - { report: rested, with: { camp: fire } }
+  - { talk: dialogue.tam, choose: [stay~gu8jl2] }
+  - { talk: character.iselin, choose: [come~ya29zb] }
+expect: [{ state: state.nights, at-least: 1 }, { here: character.tam }]

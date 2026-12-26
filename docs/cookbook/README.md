@@ -11,6 +11,8 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a door, trapdoor or lever | [add-a-door-or-lever.md](add-a-door-or-lever.md) |
 | Add a chest, loot on an enemy, or the stash at home | [add-loot.md](add-loot.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
+| Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
+| Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
 | Let guards walk a round | [add-a-patrol.md](add-a-patrol.md) |
 | Say who belongs together and who hates whom, truces included | [add-a-faction.md](add-a-faction.md) |
 | Light a scene, let somebody hide or lie in wait | [let-somebody-hide.md](let-somebody-hide.md) |

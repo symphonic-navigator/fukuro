@@ -14,6 +14,7 @@ Use them under `on:` in a feature.
 | `bleed-below-zero` | `turn.started` | Loses 1 hit point at the start of each turn below 0 hit points. |  |
 | `book-conversions` | `spellbooks.assembling` | Any prepared spell of at least the given level can be turned into these. | `book`: string, `spells`: map to number |
 | `book-spells` | `spellbooks.assembling` | Bonus spells for a spellbook, each as soon as there are slots of its level. Without `book` they go into the first one. | `book?`: string, `spells`: map to number |
+| `change-night` | `rest.before` | Changes what a night gives back to the bearer. `heals` is the share of the hit points, 0.5 for half. `keeps` stays although it would be gone in the morning, `ends` goes although it would stay. | `heals?`: number, `keeps?`: list of feature id, `ends?`: list of feature id, `spells?`: boolean, `uses?`: boolean |
 | `count` | any where something happens | Adds 1 to a value in the state of the feature. | `key`: string, `max?`: number |
 | `count-roll-as` | `roll.after` | One number on the d20 counts as another, such as a natural 1 as 20. `purpose` is the beginning of the kind of roll ("attack", "save"). | `from`: number, `to`: number, `purpose?`: string |
 | `end-feature` | any where something happens | Ends the feature. | `reason?`: string |
@@ -271,6 +272,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `round.started` | `who` | A new round begins; runs for each creature in it. |
 | `turn.started` | `who` | A creature begins its turn. |
 | `turn.ended` | `who` | A creature ends its turn. |
+| `rest.before` | `who` | A creature lies down for the night, before anything heals. Change what the night gives back: `hp`, `ability`, `levels`, `spells`, `uses`; `ends` lists the features that will be gone, so take one out to keep it. |
 | `rest` | `who` | A creature has rested for the night. Also reaches items it only carries. |
 | `movement.leaving-square` | `mover` | A creature is about to leave a square. `provokes` can be switched off. |
 | `movement.entered-square` | `mover` | A creature has entered a square. |

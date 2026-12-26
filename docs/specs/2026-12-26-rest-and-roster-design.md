@@ -14,6 +14,7 @@
 | the game, in code | `night.before` in `words.ts` | `night.after` |
 | the story | `preflight: { on: rest }`: forbid it, or lead to a dialogue | event `rested`: a reaction can start a talk or an attack |
 
+- For content without code there is the handler `change-night`: a share of the hit points, what stays, what goes, no spells. A reaction with `again: true` fires every night, not only the first. **(call)**
 - Everybody sleeps: those who came along, those at home, and pets.
 - Not in a fight, and not while an enemy who can reach the party is within 60 feet. **(call)** Eight hours pass for the world too: guards walk on and calm down.
 

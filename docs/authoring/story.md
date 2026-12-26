@@ -266,6 +266,7 @@ Fires when its condition becomes true, at most once per commit.
 | `when` | needed | condition |  |
 | `effects` |  | list of effects |  |
 | `once` |  | yes or no | Only the first time in the whole game. Normally false. |
+| `again` |  | yes or no | Every time something the condition asks for with `happened` happens, as long as the rest of it is met. Not only when it becomes true. Normally false. |
 
 ## Contribution: `contribution.`
 
@@ -365,6 +366,10 @@ Who buys and sells. Terms go from the general to the particular, and the last wo
 | `missed-quests` |  | known, all, none | Which missed quests the journal lists. Normally "known". |
 | `trade` |  | { asks: number, ratio: number } | What merchants ask and pay, if they say nothing else: "asks" is a factor on the worth, "ratio" the share of their own price that they pay. Normally {"asks":1,"ratio":0.5}. |
 | `bag-limit` |  | yes or no | For the game: whether the party can carry only so much. Normally true. |
+| `night` |  | all, rulebook | For the game: what a night gives back. "all" is everything, "rulebook" 1 hit point per level. Normally "all". |
+| `rest` |  | anywhere, camps, nowhere | For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. Normally "anywhere". |
+| `swap` |  | anywhere, camps, nowhere | Normally "camps". |
+| `party-size` |  | number | For the game: how many companions come along at once. Without it, as many as there are. |
 | `priorities` |  | object | Contribution → priority. Overrules what the contribution says itself. |
 | `host` |  | text | A module that exports "host" and "casts". Without it the reference host is used. |
 | `vocabulary` |  | object | For the reference host: the words of the game, and the parties the simulation plays with. |

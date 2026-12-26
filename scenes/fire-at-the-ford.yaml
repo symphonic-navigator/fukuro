@@ -1,0 +1,29 @@
+name: The fire at the ford
+story: ford
+size: [34, 18]
+floor: floor.meadow
+mood: night
+# The party can sleep anywhere. Who comes along is decided at the fire.
+swap: camps
+camps:
+  - { key: fire, name: The fire, at: [7, 9], radius: 25, home: true }
+props:
+  - { asset: light.brazier, at: [7, 9] }
+  - { asset: prop.barrel, at: [3.5, 6.5] }
+  - { asset: prop.crate, at: [4.6, 6], turn: 20 }
+  - { asset: tree.oak, at: [2, 13] }
+  - { asset: tree.pine, at: [11, 3] }
+  - { asset: tree.pine, at: [16, 14.5] }
+  - { asset: tree.oak, at: [20, 4] }
+  - { asset: prop.rock, at: [22.5, 12], turn: 40 }
+  - { asset: tree.dead, at: [29, 14] }
+creatures:
+  - { key: brana, character: character.brana, side: heroes, hero: fighter 3, at: [9, 11] }
+  - { key: pell, hero: rogue 3, at: [10, 10] }
+  # These two wait at home. Iselin has something to say, Dagna just comes along.
+  - { key: iselin, character: character.iselin, side: heroes, hero: wizard 3, reserve: true, at: [6, 6.5] }
+  - { key: dagna, hero: cleric 3, reserve: true, at: [4.5, 9.5] }
+  # Comes in the first night.
+  - { key: tam, name: Tam, character: character.tam, hero: rogue 1, away: true, at: [9, 7] }
+  - { key: gray, name: Gray wolf, monster: creature.wolf, at: [28, 8] }
+  - { key: lean, name: Lean wolf, monster: creature.wolf, at: [29.5, 9.5] }

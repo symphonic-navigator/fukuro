@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import type { Studio } from '../studio.ts'
 import { FORMATIONS, nameOfObject } from '@fukuro/crpg'
 import { USE_WORDS, type Tale } from '../story/tale.ts'
+import { CompanyWindow, NightOver } from './Company.tsx'
 import { DiceTray } from './Dice.tsx'
 import { FightWheel } from './FightWheel.tsx'
 import { GoodsWindow } from './Goods.tsx'
@@ -34,20 +35,22 @@ export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
   }, [complaint, desk, tale])
   return (
     <>
-      {!talking && !tale.goods && <Marks studio={studio} tale={tale} />}
-      {!talking && !tale.journalOpen && !tale.goods && !desk.page && <Tracker tale={tale} />}
+      {!talking && !tale.goods && !tale.company && !tale.night && <Marks studio={studio} tale={tale} />}
+      {!talking && !tale.journalOpen && !tale.goods && !tale.company && !tale.night && !desk.page && <Tracker tale={tale} />}
       <NewsList tale={tale} />
       {desk.page && !talking && <HeroWindow studio={studio} />}
       <HeldItem desk={desk} />
       {tale.journalOpen && <Journal tale={tale} />}
       {tale.goods && <GoodsWindow studio={studio} goods={tale.goods} />}
-      {!talking && <PointerHint studio={studio} hint={tale.hint()} />}
+      {tale.company && <CompanyWindow studio={studio} tale={tale} />}
+      {tale.night && <NightOver studio={studio} tale={tale} />}
+      {!talking && !tale.night && <PointerHint studio={studio} hint={tale.hint()} />}
       <DiceTray studio={studio} />
       <FightWheel studio={studio} />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)] justify-items-center gap-1.5 p-1.5">
         {tale.offer && !talking && <Offer tale={tale} />}
         {complaint && <p role="status" className="panel border-blood px-3 py-1 text-[#ff9d8c]">{complaint}</p>}
-        {talking ? <Talk studio={studio} tale={tale} /> : <Company studio={studio} tale={tale} />}
+        {talking ? <Talk studio={studio} tale={tale} /> : <Dock studio={studio} tale={tale} />}
         <PadBar studio={studio} />
       </div>
     </>
@@ -64,7 +67,7 @@ function Offer({ tale }: { tale: Tale }) {
     </div>
   )
 }
-function Company({ studio, tale }: { studio: Studio; tale: Tale }) {
+function Dock({ studio, tale }: { studio: Studio; tale: Tale }) {
   const desk = studio.desk!
   const { shown } = studio.session!.snapshot
   const waits = tale.leader !== null && tale.isAlone(tale.leader)
@@ -75,6 +78,7 @@ function Company({ studio, tale }: { studio: Studio; tale: Tale }) {
         <button className="btn" aria-pressed={tale.journalOpen} title="What there is to do (J)" onClick={() => tale.showJournal()}>Journal</button>
         <button className="btn" aria-pressed={desk.page !== null} title="Skills, spells, numbers and gear (B)" onClick={() => desk.toggle()}>Book</button>
         <button className="btn" aria-pressed={tale.goods !== null} title="What everybody carries together (U)" onClick={() => tale.showBag()}>Bag</button>
+        <button className="btn" aria-pressed={tale.company} title="Rest, and choose who comes along (N)" onClick={() => tale.showCompany()}>Company</button>
         <button className="btn" aria-pressed={tale.armed} title="The next one you click is attacked, and whoever is selected strikes first (X)" onClick={() => tale.arm()}>Attack</button>
         <button className="btn" aria-pressed={tale.sneaking} title="Everybody on tiptoe, at half the pace. The squares show where you would be seen (V)" onClick={() => tale.sneak()}>Sneak</button>
         <button className="btn" aria-pressed={tale.inRounds} title="Hero by hero, in rounds of six seconds, without a fight (T)" onClick={() => tale.setRounds()}>Round by round</button>
@@ -115,23 +119,25 @@ function NewsItem({ tale, id, kind, title, text }: { tale: Tale; id: number; kin
 /** Places on the table that can be opened: a mark that stays with them while the camera moves. */
 function Marks({ studio, tale }: { studio: Studio; tale: Tale }) {
   const ref = useRef<HTMLDivElement>(null)
-  const { spots, piles } = tale
+  const { spots, piles, camps } = tale
   useEffect(() => {
     let frame = requestAnimationFrame(function follow() {
       for (const it of ref.current?.children ?? []) {
         const spot = spots.find((s) => s.key === (it as HTMLElement).dataset['spot'])
         const pile = piles.find((p) => p.id === (it as HTMLElement).dataset['pile'])
-        const middle = spot ? tale.spotMiddle(spot) : pile?.at
+        const camp = camps.find((c) => c.key === (it as HTMLElement).dataset['camp'])
+        const middle = camp ? camp.at : spot ? tale.spotMiddle(spot) : pile?.at
         const at = middle && studio.stage?.toScreen(middle)
         if (at) (it as HTMLElement).style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`
       }
       frame = requestAnimationFrame(follow)
     })
     return () => cancelAnimationFrame(frame)
-  }, [spots, piles, studio, tale])
+  }, [spots, piles, camps, studio, tale])
   return (
     <div ref={ref} className="spots">
       {spots.map((spot) => <button key={spot.key} type="button" data-spot={spot.key} aria-label={spot.name} title={spot.name} onClick={() => { if (tale.armed) tale.arm(false); void tale.turnTo({ do: 'open', spot }) }}><i /><span>{spot.name}</span></button>)}
+      {camps.map((camp) => <button key={camp.key} type="button" data-camp={camp.key} aria-label={camp.name} title={`${camp.name}: rest, and choose who comes along`} onClick={() => { if (tale.armed) tale.arm(false); void tale.click(tale.hitAt(camp.at)) }}><b><Glyph name="flame" size={24} /></b><span>{camp.name}</span></button>)}
       {piles.map((pile) => (
         <button key={pile.id} type="button" data-pile={pile.id} data-loot={pile.state} aria-disabled={pile.state !== 'full'} aria-label={pile.state === 'full' ? `Search ${pile.name}` : `${pile.name}, ${pile.state}`} onClick={() => { if (pile.state === 'full') { if (tale.armed) tale.arm(false); void tale.turnTo({ do: 'search', pile: pile.id }) } }}>
           <b><Glyph name={pile.state === 'full' ? 'bag' : pile.state === 'looted' ? 'done' : 'skull'} size={pile.state === 'full' ? 24 : 15} /></b><span>{pile.name}{pile.state === 'full' ? '' : <i className="loot-state">{pile.state}</i>}</span>

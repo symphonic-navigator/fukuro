@@ -11,10 +11,19 @@ export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, r
     if (key === 'z' && tale.goods.canUndo) return once(() => tale.goods?.undo())
     return !['w', 'a', 's', 'd', 'q', 'e', 'enter', ' ', 'tab', 'shift'].includes(key) && !key.startsWith('arrow')
   }
+  if (tale.night) {
+    if (['escape', 'enter', ' '].includes(key)) return once(() => void tale.wake())
+    return key !== 'tab' && key !== 'shift'
+  }
+  if (tale.company) {
+    if (key === 'escape' || key === 'n') return once(() => tale.showCompany(false))
+    return !['w', 'a', 's', 'd', 'q', 'e', 'enter', ' ', 'tab', 'shift'].includes(key) && !key.startsWith('arrow')
+  }
   if (key === 'j') return once(() => tale.showJournal())
   if (key === 'escape' && tale.journalOpen) return once(() => tale.showJournal(false))
   if (tale.fighting) return false
   if (key === 'u' && tale.roaming) return once(() => tale.showBag(true))
+  if (key === 'n' && tale.roaming) return once(() => tale.showCompany(true))
   const onButton = (target as HTMLElement | null)?.tagName === 'BUTTON' && !(target as HTMLElement).closest('.no-keys')
   const { talk, asking } = tale
   if (talk || asking) {

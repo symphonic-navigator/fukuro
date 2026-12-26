@@ -134,9 +134,9 @@ export class Pilot {
       before.popped = popped
       this.#calm = STARTLED
       if (popped) this.#enter(ENDING)
-      else if (!desk?.page && !tale?.journalOpen && !tale?.goods) this.#leave()
+      else if (!desk?.page && !tale?.journalOpen && !tale?.goods && !tale?.company) this.#leave()
     }
-    const page = document.querySelector(WINDOW) ? `${tale?.goods ? 'goods' : tale?.journalOpen ? 'journal' : desk?.page} ${desk?.selected}` : null
+    const page = document.querySelector(WINDOW) ? `${tale?.goods ? 'goods' : tale?.company ? 'company' : tale?.journalOpen ? 'journal' : desk?.page} ${desk?.selected}` : null
     if (page !== before.page) {
       const opened = before.page === null || before.page.split(' ')[0] !== page?.split(' ')[0]
       before.page = page
@@ -180,10 +180,12 @@ export class Pilot {
     if (!commander || !desk) return this.#studio.pad.hud ? [common, this.#editing(), this.#buttons()] : [common, this.#editing()]
     const roaming = this.#roaming
     const table = [common, roaming ? this.#roam(roaming) : this.#table()]
+    if (roaming?.night) return [...table, { name: 'night', stops: true, deeds: { ...nothing, 'left-stick': { words: '', quiet: true }, a: { words: 'Get up', run: () => { if (this.#calm === 0) void roaming.wake() } }, b: { words: '', run: () => void roaming.wake() } } }]
     if (!this.#studio.pad.hud) return table
     if (PadFocus.asked?.dataset['story'] && roaming) return [...table, this.#talk(roaming)]
     if (PadFocus.asked) return [...table, { ...this.#buttons(), stops: true }]
     if (this.#studio.tale?.journalOpen) return [...table, { name: 'journal', stops: true, deeds: { ...this.#buttons().deeds, 'right-stick': { words: 'Scroll' }, b: { words: 'Close', run: () => this.#studio.tale?.showJournal(false) } } }]
+    if (this.#studio.tale?.company) return [...table, { name: 'company', stops: true, deeds: { ...this.#buttons().deeds, 'right-stick': { words: 'Scroll', quiet: true }, b: { words: 'Close', run: () => this.#studio.tale?.showCompany(false) } } }]
     if (this.#studio.tale?.goods) return [...table, this.#goods(this.#studio.tale.goods)]
     if (desk.page) return [...table, this.#window()]
     return this.#inBar() ? [...table, this.#bar()] : [...table, this.#buttons()]
@@ -205,7 +207,7 @@ export class Pilot {
     const use = aim?.do === 'use' && aim.uses.length > 0 ? USE_WORDS[aim.uses[0]!] : 'Look at it'
     return { name: 'roaming', deeds: {
       'left-stick': { words: this.#stick === 'move' ? 'Walk' : 'Point' },
-      a: { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
+      a: { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
       b: { words: tale.armed || this.#picked ? 'Never mind' : '', run: () => { tale.arm(false); this.#home(tale) } },
       x: { words: 'Party', run: enter.run }, up: { words: tale.inRounds ? 'Time runs again' : 'Round by round', run: () => tale.setRounds() }, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', run: () => tale.sneak() }, left: enter, right: enter,
       y: tale.inRounds ? { words: 'End round', run: () => tale.endRound() } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: 'Journal', run: () => tale.showJournal(true) },
