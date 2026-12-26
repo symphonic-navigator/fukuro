@@ -1,0 +1,6 @@
+id: feature.clerks
+name: Clerks
+text: Calls a clerk once per fight, and another one when he loses his patience. They leave when he does.
+kind: monster-ability
+actions: [action.call-a-clerk]
+resources: { clerks: { max: 1, per: combat } }

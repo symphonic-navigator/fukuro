@@ -1,0 +1,8 @@
+id: action.settle-up
+name: Settle Up
+text: Pay 3 hit points, and all your entries are struck from the ledger.
+cost: move
+target: { kind: self }
+damage: [{ bonus: 3, type: untyped }]
+handler: end-features
+params: { features: [feature.in-debt], reason: paid }

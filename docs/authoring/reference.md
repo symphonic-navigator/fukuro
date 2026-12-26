@@ -11,22 +11,30 @@ Use them under `on:` in a feature.
 | Handler | Moments | What it does | Params |
 |---|---|---|---|
 | `apply-on-hit` | `damage.dealt`, `attack.hit` | Puts a condition on whoever is hit, after a save if one is given. At damage.dealt it only works if damage got through. `rounds` rolls the duration, such as 1d4+1. | `feature`: feature id, `duration?`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration, `rounds?`: string, `save?`: { type: fort or ref or will, dc: number,string }, `state?`: map to number,string |
+| `apply-to-attacker` | `damage.dealt` | Puts a condition on whoever hurts the bearer, after a save if one is given. `max` limits how often a condition with `stacking: stack` can lie on one creature. Listen with `as: target`. | `feature`: feature id, `duration?`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration, `rounds?`: string, `max?`: number, `save?`: { type: fort or ref or will, dc: number,string }, `state?`: map to number,string |
 | `bleed-below-zero` | `turn.started` | Loses 1 hit point at the start of each turn below 0 hit points. |  |
 | `book-conversions` | `spellbooks.assembling` | Any prepared spell of at least the given level can be turned into these. | `book`: string, `spells`: map to number |
 | `book-spells` | `spellbooks.assembling` | Bonus spells for a spellbook, each as soon as there are slots of its level. Without `book` they go into the first one. | `book?`: string, `spells`: map to number |
+| `call-in` | `turn.started`, `turn.ended`, `creature.dropped` | Everyone with the feature loses it, and whoever still stands takes dice of damage for each copy it had, half after a save if one is given. Together with `apply-to-attacker` or `apply-on-hit`, marks first and pain later. | `feature`: feature id, `dice`: string, `type`: string, `save?`: fort or ref or will, `dc?`: number,string |
+| `change-night` | `rest.before` | Changes what a night gives back to the bearer. `heals` is the share of the hit points, 0.5 for half. `keeps` stays although it would be gone in the morning, `ends` goes although it would stay. | `heals?`: number, `keeps?`: list of feature id, `ends?`: list of feature id, `spells?`: boolean, `uses?`: boolean |
 | `count` | any where something happens | Adds 1 to a value in the state of the feature. | `key`: string, `max?`: number |
 | `count-roll-as` | `roll.after` | One number on the d20 counts as another, such as a natural 1 as 20. `purpose` is the beginning of the kind of roll ("attack", "save"). | `from`: number, `to`: number, `purpose?`: string |
+| `daunt` | `turn.started` | An enemy that begins its turn within so many feet needs a save, or a condition takes hold. Each enemy saves once per fight. For auras of menace, fear or stench. Listen with `as: anyone`. | `feature`: feature id, `feet`: number,string, `save`: fort or ref or will, `dc`: number,string, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
 | `end-feature` | any where something happens | Ends the feature. | `reason?`: string |
 | `extra-attack` | `attacks.assembling` | One more attack in a full attack at the full bonus. With `penalty` all attacks suffer it; `style: true` means the player has to choose it. | `penalty?`: number, `style?`: boolean, `ranged?`: boolean |
 | `extra-damage` | `damage.building` | Adds dice of damage. They are not multiplied by a critical hit. For a weapon property use: when: { using: this-item }. | `dice?`: string, `times?`: number,string, `bonus?`: number,string, `type`: string, `precision?`: boolean, `critical?`: boolean |
 | `follow-up-trip` | `damage.dealt` | After a hit, tries to trip the target as a free action that does not provoke. |  |
 | `gain` | any where something happens | Adds uses to a resource, up to its maximum. With `empty: true` the resource begins at 0. | `uses`: string, `amount?`: number,string |
 | `hurt-bearer` | any where something happens | The bearer loses hit points, past all resistances. | `dice?`: string, `amount?`: number,string |
+| `lean` | any where something happens | Moves the bearer along a leaning, such as towards heaven (more than 0) or hell (less than 0). | `leaning`: leaning id, `by`: number,string |
 | `limit-tag` | `feature.applying` | While this feature is there, no other one with the tag takes hold. Listen with `as: target`. | `tag`: string |
 | `mirror-image` | `attack.hit` | The hit may strike one of state.images doubles instead. |  |
+| `more-experience` | `experience.gaining` | Changes the experience the bearer gets: times `factor`, then plus `add`. `reasons` limits it to some of fight, check, discovery, quest and story. | `factor?`: number, `add?`: number,string, `reasons?`: list of fight or check or discovery or quest or story |
 | `offer-action` | `actions.listing` | Everyone else within reach may use an action on the bearer, such as waking it. Listen with `as: anyone`. | `action`: string, `feet?`: number,string |
+| `other-pace` | `level.costing` | The bearer needs more or less experience for each level: times `factor`. | `factor`: number |
 | `parry` | `attack.hit` | Offers an attack roll against the one that has just hit in melee; a higher result turns the hit into a miss. Costs one use of a resource. Listen with `as: target`. | `uses`: string |
 | `poison` | `feature.applied`, `turn.started` | Ability damage to the bearer. A save against state.dc ends it; `first` is the dose right after the bite, which has already had its save. | `ability`: str or dex or con or int or wis or cha, `dice`: string, `first?`: boolean |
+| `recharge` | `turn.started` | A spent resource comes back after some rounds, rolled at the first turn after its use, such as 2d4 for a breath weapon. The feature needs `state: { wait: 0 }`. | `uses`: string, `dice`: string |
 | `regeneration` | `creature.dying` | Cannot die unless state.burned is set. |  |
 | `rend` | `attacks.finished` | Enough hits of one kind on the same target in a full attack do extra damage. | `label`: string, `hits`: number, `dice`: string, `bonus?`: number,string |
 | `reroll` | `roll.after` | Offers to roll a low d20 again for one use of a resource. `purpose` is the beginning of the kind of roll ("attack", "save"). With `as: anyone` it also works for allies. | `purpose?`: string, `below?`: number, `uses`: string |
@@ -34,10 +42,12 @@ Use them under `on:` in a feature.
 | `reveal` | `spell.cast` | Ends the feature when a spell is aimed at an enemy. |  |
 | `roll-state` | any where something happens | Rolls dice into a value in the state of the feature. | `key`: string, `dice`: string, `bonus?`: number,string, `max?`: number |
 | `save-to-end` | `turn.started`, `turn.ended` | A save ends the feature. With `costs-turn` a success takes the rest of the turn. | `save`: fort or ref or will, `dc`: number,string, `tags?`: list of string, `costs-turn?`: boolean |
+| `scale-leaning` | `leaning.changing` | Every move of a leaning in one direction counts so many times. 0: that way is closed. | `leaning`: leaning id, `towards?`: low or high or both, `times`: number,string |
 | `set-roll` | `roll.before` | A kind of d20 roll always shows the same number. | `purpose`: string, `to`: number |
 | `spiritual-weapon` | `turn.started` | The weapon strikes state.target, or the nearest enemy once that one is down. |  |
 | `sticky-zone` | `movement.entered-square` | Whoever enters the zone needs a maneuver or Escape Artist check, or gets stuck. | `feature`: feature id |
 | `stop-regeneration` | `damage.dealt` | Some kinds of damage hold up regeneration until the end of the next recovery. | `types`: list of string |
+| `suffer` | `turn.started` | The bearer takes damage of a kind that resistances and immunities can stop, one die with so many sides. For burning, acid and the like. | `sides`: number,string, `type`: string |
 | `swap-action` | `actions.listing` | Puts a better action in the place of another. | `from`: action id, `to`: action id |
 | `then-apply` | `feature.ending` | When this feature ends, another one follows, such as fatigue after a rage. | `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
 | `upkeep` | `turn.started` | Each running stance with the tag costs one use of a resource per round and ends when there is none left. | `tag`: string, `uses`: string |
@@ -59,6 +69,7 @@ Use them as `handler:` in an action or spell, with `params:`.
 | `end-features` | Ends features on the targets. | `features`: list of feature id, `reason?`: string |
 | `fly-weapon` | The melee weapon in hand attacks from afar, with the casting ability instead of Dexterity. |  |
 | `hit-dice-pool` | Affects creatures up to a number of hit dice, the weakest first, each with a save. | `pool`: number,string, `save`: fort or ref or will, `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
+| `shake-off` | A save against state.dc of a feature ends it, such as putting out flames. | `feature`: feature id, `save`: fort or ref or will |
 | `stabilize` | Stops the dying from bleeding. |  |
 | `strike` | One attack with the weapon in hand at the full bonus. Use it with `range: weapon`. |  |
 | `summon` | Calls one of these creatures to the chosen square. | `creatures`: list of creature id, `rounds`: number,string |
@@ -93,6 +104,7 @@ Use them as `stat:` in a modifier.
 | `fast-healing` | Hit points regained at the start of each turn. |
 | `level` | Character level or hit dice, negative levels included. |
 | `bab` | Base attack bonus. |
+| `challenge` | Challenge rating, which decides how much experience it is worth to beat this creature. By the stat block, or by class levels and half the mythic tier. |
 | `mythic.tier` | Sum of all mythic tiers. |
 | `save.all` | All three saves. |
 | `save.fort` | Fortitude saves. |
@@ -271,6 +283,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `round.started` | `who` | A new round begins; runs for each creature in it. |
 | `turn.started` | `who` | A creature begins its turn. |
 | `turn.ended` | `who` | A creature ends its turn. |
+| `rest.before` | `who` | A creature lies down for the night, before anything heals. Change what the night gives back: `hp`, `ability`, `levels`, `spells`, `uses`; `ends` lists the features that will be gone, so take one out to keep it. |
 | `rest` | `who` | A creature has rested for the night. Also reaches items it only carries. |
 | `movement.leaving-square` | `mover` | A creature is about to leave a square. `provokes` can be switched off. |
 | `movement.entered-square` | `mover` | A creature has entered a square. |
@@ -283,6 +296,11 @@ Use them as `rule:` with `set:` or `add:`.
 | `actions.listing` | `who` | The special actions of a creature are listed. Add or remove action ids. |
 | `action.paying` | `who` | The cost of an action is determined; change `cost`. |
 | `resource.spending` | `who` | A resource is about to be spent; change `amount`. |
+| `leaning.changing` | `who`, `source` | Somebody is about to lean more to one side, such as towards heaven. Change `by`; 0 stops it. |
+| `leaning.changed` | `who`, `source` | Somebody leans differently now. `entered` and `left` are the steps, such as touched-by-heaven. |
 | `spellbooks.assembling` | `who` | The spellbooks of a creature are put together. Add, merge, replace or remove books. |
 | `progression.assembling` | `who` | The level table of a class or path is put together, after archetypes. |
 | `choices.listing` | `who` | The options for a choice are listed. Add or remove feature ids. |
+| `level.costing` | `who` | How much experience a level asks for in all, by the curve of the game. Change `experience`. |
+| `experience.gaining` | `who` | A hero is about to get experience; change `amount`. `reason` is fight, check, discovery, quest or story, `about` says which. |
+| `level.gained` | `who` | A hero has gone up a level, choices included. `into` is the class. |

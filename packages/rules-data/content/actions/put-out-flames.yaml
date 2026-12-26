@@ -1,0 +1,7 @@
+id: action.put-out-flames
+name: Put Out the Flames
+text: A Reflex save against the fire puts it out.
+cost: full-round
+target: { kind: self }
+handler: shake-off
+params: { feature: feature.burning, save: ref }

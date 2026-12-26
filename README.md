@@ -24,6 +24,8 @@ In Studio, pick a creature or a wall on the left and click into the scene. **Hid
 
 **Loot, bag and trade:** money and things belong to the whole party. **Bag** (or U) shows them, sorted by category, name, price or price of the stack, with a filter for each category. Fallen enemies can be searched: a bag marks those who have something, *empty* and *looted* say that nothing is left. Chests open with a click, and everything close together opens as one list with **Take all**. A shop has the same two lists; a click buys or sells one, ×3 all of them, and **Undo** (Z) takes a deal back until you leave. The bag holds what the party can lift. Hedda in "The Dry Cellar" sells over the counter, and has more once the rats are gone. How to make [chests and loot](docs/cookbook/add-loot.md) and [merchants](docs/cookbook/add-a-merchant.md).
 
+**Resting and companions:** **Company** (or N) shows who comes along, who waits at home, and has the button to **Rest**. The party sleeps where it stands, and one night heals everything. In a scene with a camp, companions change places there. All of it is the choice of whoever makes the scene: rest only at a camp with the way there and back, a limit for the party, a curse that spoils the night. `scenes/fire-at-the-ford.yaml` has a camp, two who wait, and a guest in the morning. How to make [camps](docs/cookbook/let-the-party-rest-and-swap.md) and [other nights](docs/cookbook/change-what-a-night-does.md).
+
 **In a fight** the party stands at the bottom, and above it the skill bar of the hero who is selected. A symbol that is dim says why when you point at it. Heroes who follow each other in the order of turns are joined at the top and can act in any order: click another portrait in the middle of a turn, and the first one goes on later. **Book** (B) has the pages of every hero: numbers, skills, spells, gear. Drag a symbol onto the bar, or point at it and press a number. 1 to 0 use the upper row, with Shift the lower one; Tab goes to the next hero. Bars are remembered and saved with the fight.
 
 **Gear** (I): the hero stands in the middle in 3D, their things around them, the bag of the party beside them. Point at something and it is tried on: the figure wears it, and every number that would change turns green or red. Click it, or drag it to its place, which glows. Magic shows on the picture, and the frame says how good a thing is. Between fights everything can be changed at once; in a fight only what is in the hands, for a move action. New items get their picture with [this recipe](docs/cookbook/draw-an-item.md).
@@ -33,6 +35,8 @@ In Studio, pick a creature or a wall on the left and click into the scene. **Hid
 **The score:** press **Score** (or P), and the turn is written down before it is played. Orders become notes, one line for each hero, and the board shows how things would stand if all of it worked. A curve joins a deed to whoever has something from it: a trip before the sword of the rogue is worth four more sides of the die. Drag a note to another beat if somebody should wait. **Play** (Space) plays it beat by beat, and what falls on the same beat happens at the same time. The dice are real. If a deed fails that others were built on, the music stops, and you write the rest anew.
 
 **Portraits:** every hero, and every monster, can have one of your own. Select somebody and choose **Give a portrait**, on the right while you build a scene, or in the book during a fight. Drop a picture, paste it, or have one painted by AI; drag the square over the face, and that is all. From one painted face you can order looks: wounded (shows by itself when somebody is badly hurt), touched by heaven, marked by hell, years later. Portraits are inside scenes and downloaded fights, so there is no folder to copy. **Save as card** makes a PNG that shows the portrait and carries the whole character; open it under the name of the scene, or give it to a friend.
+
+**Heaven and hell:** every hero has a value from -100 (hell) to +100 (heaven), moved by what they decide and do. The portrait glows more and more, and past a threshold it turns: to the look *touched by heaven* or *marked by hell* if one is painted, otherwise to a halo or horns. Good and evil follow at lines that the game designer sets. The bar is on the page **Hero** of the book, the slider for the beginning under **Build**. In "The Dry Cellar" the way you treat Odo counts. How to [move it, read it, or add another pair such as your word](docs/cookbook/add-a-leaning.md).
 
 Painting uses [NanoGPT](https://nano-gpt.com), where you pay a few cents for a picture from your own credit. **Connect with NanoGPT** in the portrait window asks for your consent there, and you can set a limit for the money. Or paste a key, or start with `NANOGPT_API_KEY` set. The key stays on your computer and never gets into the page, a scene, a save or a build. Painting works with `pnpm studio` and `pnpm dev`, not on a page that is only put online.
 
@@ -48,7 +52,15 @@ pnpm sim --heroes fighter:3,wizard:3 --monsters "orc*4,wolf" --seed 7 --runs 500
 pnpm sim --heroes two-handed-fighter:5,rogue:5,cleric:5,wizard:5 --monsters "troll,ghoul*3" --seed 3
 ```
 
-Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`, `wizard`. Monsters: `dire-rat`, `dog`, `fire-beetle`, `ghoul`, `giant-spider`, `goblin`, `ogre`, `orc`, `shadow`, `skeleton`, `troll`, `wolf`, `zombie`.
+Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`, `wizard`. Monsters:
+
+- `dire-rat`, `dog`, `fire-beetle`, `ghoul`, `giant-spider`, `goblin`, `ogre`, `orc`, `shadow`, `skeleton`, `troll`, `wolf`, `zombie`
+- From hell: `lemure`, `imp`, `dretch`, `hell-hound`, `bearded-devil`, `fiendish-wolf`
+- From heaven: `lantern-archon`, `choir-voice`, `hound-archon`, `celestial-wolf`
+- Elementals: `small-` and `medium-` with `air-elemental`, `earth-elemental`, `fire-elemental`, `water-elemental`
+- A boss: `bailiff`, for four heroes of level 4. He waits in `scenes/counting-house.yaml`, writes down every blow, and collects.
+
+How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/balance.md), not looked up. `pnpm balance imp` measures one of them. Your own: [monsters](docs/cookbook/add-a-monster.md), [bosses](docs/cookbook/build-a-boss.md).
 
 ## Packages
 
@@ -84,6 +96,7 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 | `pnpm explain` | What a definition does, who uses it, where a number comes from |
 | `pnpm reference` | Writes the list of all hooks after you changed some |
 | `pnpm sim` | Simulates fights |
+| `pnpm balance` | Measures how many of each creature a party can take. `--write` updates the table, which takes a while |
 | `pnpm game <folder> <command>` | All of this for a game in a folder of its own: `dev`, `studio`, `build`, `check`, `story`, `new` … |
 
 **The interface:** [design](docs/specs/2026-12-26-gui-design.md); recipes for symbols, parts, pages, portraits and controller buttons are in [docs/cookbook](docs/cookbook).
@@ -99,6 +112,8 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 **Working with an AI agent:** Fukuro is agentic first. [docs/cookbook](docs/cookbook/README.md) has a recipe for each thing that can be added, written so that an agent can follow it.
 
 **Skills:** all 35 of the rulebook are there. A game can drop some, merge several into one, and add its own, with code if need be: [recipe](docs/cookbook/add-a-skill.md). Dialogues and quests can [ask for a check](docs/cookbook/ask-for-a-skill-check.md).
+
+**Experience and levels:** fights, quests, checks and discoveries give experience, and a page in the heroes' window takes the choices. The curve has one dial, or takes your own numbers: [recipe](docs/cookbook/set-the-pace-of-levels.md), [design](docs/specs/2026-12-26-experience-and-levels-design.md).
 
 Where the rules are ambiguous, [docs/rulings](docs/rulings/README.md) says what we chose.
 

@@ -34,9 +34,9 @@ import { keep, listMusic, listScenes, recall, storeMusic, storeScene, storeSave 
 import { Closeup } from './story/closeup.ts'
 import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale } from './story/tale.ts'
-import { currentActor, look, type AnyCommand } from '@fukuro/rules'
+import { currentActor, look, looksOf, type AnyCommand } from '@fukuro/rules'
 
-export const content = rulesContent(definitions, itemsOfStories(stories, definitions))
+export const content = rulesContent(definitions, itemsOfStories(stories, definitions), { name: 'game.yaml', definitions: [], ...(game.experience ? { experience: game.experience } : {}) })
 export const library = new Library(stories, content)
 export const code = openCode(gameCode.code, {
   has: (name) => Object.hasOwn(gameCode.files, name),
@@ -45,7 +45,7 @@ export const code = openCode(gameCode.code, {
 const ENGINE_IDS = new Set([...BASE_ASSETS, ...HERO_ASSETS].map((asset) => asset.id))
 /** Things of the game may not take the place of those of the engine, or of each other. */
 export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS, code.assets.filter(({ id }, i, all) => !ENGINE_IDS.has(id) && all.findIndex((it) => it.id === id) === i))
-const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], 'music-areas': [], shows: [] }
+const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], 'music-areas': [], shows: [] }
 
 /** While playing, the tilt goes along with the zoom: flat beside a figure, steep from afar. Only a part of a large scene shows. */
 const PLAYING: Limits = { near: 6, far: 30, pitch: { near: (20 * Math.PI) / 180, far: (50 * Math.PI) / 180 } }
@@ -464,10 +464,11 @@ export class Studio {
   /** The picture of a creature in the fight, as it is now. `whole` without the frame around the face. */
   pictureOf(id: string, health: number, whole = false): Picture | undefined {
     const portrait = this.session?.portraits[id]
-    return portrait && this.pictureFrom(portrait, health, whole)
+    const creature = this.session?.snapshot.shown.creatures[id]
+    return portrait && this.pictureFrom(portrait, health, whole, creature && looksOf(creature, content.leanings))
   }
-  pictureFrom(portrait: Portrait, health = 1, whole = false): Picture | undefined {
-    const src = this.album.find(pictureNow(portrait, { health })) ?? this.album.find(portrait.picture)
+  pictureFrom(portrait: Portrait, health = 1, whole = false, asked: readonly string[] = []): Picture | undefined {
+    const src = this.album.find(pictureNow(portrait, { health, asked })) ?? this.album.find(portrait.picture)
     return src ? { src, ...(whole ? {} : { frame: portrait.frame }) } : undefined
   }
   /** Puts something on, takes it off, picks it up: an order in a fight, done at once between fights. Says why not. */

@@ -1,0 +1,16 @@
+id: leaning.heaven-and-hell
+name: Heaven and hell
+text: What a hero decides and does pulls them up or down, and in the end one can see it in their face.
+min: -100
+max: 100
+start: 0
+low: { name: hell, color: "#ff5a2c" }
+high: { name: heaven, color: "#ffd76a" }
+# Reached at "from", kept until the value is back at "until": so nobody flickers at the edge.
+steps:
+  - { id: touched-by-heaven, name: Touched by heaven, look: heaven, from: 40, until: 25 }
+  - { id: marked-by-hell, name: Marked by hell, look: hell, from: -40, until: -25 }
+# What it means for good and evil. Somebody good stays good for a while on the way down.
+alignment:
+  - { letter: G, from: 50, until: -20 }
+  - { letter: E, from: -50, until: 20 }

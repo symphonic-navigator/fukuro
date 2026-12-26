@@ -1,0 +1,18 @@
+id: creature.choir-voice
+name: Choir Voice
+text: One voice of a choir that never stops. It mends its friends with one note and breaks windows with the next.
+cr: 2
+type: outsider
+subtypes: [extraplanar]
+alignment: NG
+size: small
+speed: 40
+scores: { str: 6, dex: 14, con: 12, int: 11, wis: 14, cha: 15 }
+hitDice: 3
+hitDie: 10
+bab: 3
+saves: { fort: 1, ref: 3, will: 3 }
+naturalArmor: 2
+attacks: [{ name: Slam, damage: 1d3, types: [bludgeoning] }]
+features: [feature.darkvision, feature.natural-weapons, feature.flight, feature.songs]
+skills: { perform: 6, perception: 6, diplomacy: 6 }

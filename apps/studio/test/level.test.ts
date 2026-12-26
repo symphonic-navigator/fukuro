@@ -1,0 +1,67 @@
+// Choosing a level, before it is taken. Numbers from the rulebook.
+import { change, execute, look, openPicks, isOpen, type GameState } from '@fukuro/rules'
+import { hero } from '@fukuro/rules-data'
+import { loadRules } from '@fukuro/rules-data/node'
+import { prepare, SceneSchema } from '@fukuro/crpg'
+import { expect, it } from 'vitest'
+import { addRaise, addRank, addSpell, levelSheet, openWords, picksOf, skillsAsBefore, togglePick, withClass } from '../src/game/level.ts'
+
+const content = loadRules()
+/** A hero with the experience for a level. */
+function game(kind: Parameters<typeof hero>[0], level: number, experience: number): GameState {
+  const { state } = prepare(SceneSchema.parse({ name: 'T', size: [8, 8], creatures: [{ key: 'a', hero: hero(kind, level), at: [1, 1], controller: 'player' }] }), content, { seed: 1 })
+  return change(state, content, (w) => { w.creature(state.party[0]!.creature).experience = experience }).state
+}
+
+it('walks a fighter from level 3 to 4: an ability point, a bonus feat, and skill points', () => {
+  const state = game('fighter', 3, 9000)
+  const id = state.party[0]!.creature
+  const idle = levelSheet(state, content, id, {})
+  expect(idle.progress).toMatchObject({ level: 3, next: 9000, ready: 1 })
+  expect(idle.classes[0]).toMatchObject({ id: 'class.fighter', level: 4 })
+  expect(idle.classes.length).toBeGreaterThan(3)
+  expect(idle.picks).toEqual([])
+
+  let up = withClass({}, 'class.fighter')
+  let sheet = levelSheet(state, content, id, up)
+  expect(sheet.problem).toBeNull()
+  expect([sheet.raises.room, sheet.picks.length, sheet.open.feats]).toEqual([1, 1, 0])
+  // Base attack 3 to 4, Fortitude 3 to 4, Reflex and Will stay at 1.
+  expect(sheet.numbers.map((n) => [n.name, n.after - n.before]).filter(([name]) => ['Attack', 'Fortitude', 'Reflex', 'Will'].includes(String(name)))).toEqual([['Attack', 1], ['Fortitude', 1]])
+
+  up = addRaise(up, 'str', 1)
+  expect(levelSheet(state, content, id, up).raises.rows.find((r) => r.id === 'str')).toMatchObject({ now: 1, most: 1 })
+  const [group] = levelSheet(state, content, id, up).picks
+  const free = group!.options.filter((o) => !o.taken && o.because.length === 0)
+  up = togglePick(up, group!.shelf, free[0]!.id, group!.room, content)
+  up = togglePick(up, group!.shelf, free[1]!.id, group!.room, content)
+  expect(picksOf(up, group!.shelf)).toHaveLength(1)
+  up = skillsAsBefore(state, content, id, up)
+  sheet = levelSheet(state, content, id, up)
+  expect([openWords(sheet.open), sheet.problem]).toEqual([[], null])
+  const done = execute(state, { type: 'level-up', actor: id, ...up }, content)
+  if (done.status !== 'done') throw new Error('not done')
+  expect(look(done.state, content, (w) => isOpen(openPicks(w, id)))).toBe(false)
+})
+it('gives a cleric new slots to fill, and takes a spell back', () => {
+  const state = game('cleric', 1, 2000)
+  const id = state.party[0]!.creature
+  let up = withClass({}, 'class.cleric')
+  const [group] = levelSheet(state, content, id, up).spells
+  expect(group).toBeDefined()
+  up = addSpell(up, group!, group!.rows[0]!.id, 1)
+  expect(levelSheet(state, content, id, up).problem).toBeNull()
+  expect(levelSheet(state, content, id, up).spells[0]!.rows[0]).toMatchObject({ now: 1 })
+  expect(addSpell(up, group!, group!.rows[0]!.id, -1)).toEqual({ into: 'class.cleric' })
+})
+it('leaves nothing empty behind, and drops everything with the class', () => {
+  expect(addRank(addRank({}, 'skill.climb', 1), 'skill.climb', -1)).toEqual({})
+  expect(addRaise(addRaise({}, 'str', 1), 'str', -1)).toEqual({})
+  expect(withClass({ into: 'class.fighter', raise: ['str'] }, 'class.rogue')).toEqual({ into: 'class.rogue' })
+  expect(withClass({ into: 'class.fighter' }, 'class.fighter')).toEqual({})
+})
+it('offers no class without the experience for it', () => {
+  const state = game('rogue', 2, 4999)
+  expect(levelSheet(state, content, state.party[0]!.creature, {}).classes).toEqual([])
+  expect(levelSheet(state, content, state.party[0]!.creature, withClass({}, 'class.rogue')).problem).toBe('not enough experience: 4999 of 5000')
+})

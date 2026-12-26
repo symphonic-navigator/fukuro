@@ -10,8 +10,9 @@ export type ParamsOf = Record<string, ParamKind>
 /** The words of a game, as plain data. The validator needs nothing else to read content. */
 export interface Vocabulary {
   skills: string[]
-  facts: Record<string, { kind: 'flag' | 'number' | 'text' | 'set'; values?: string[]; doc?: string }>
-  effects: Record<string, { params: ParamsOf; doc?: string }>
+  facts: Record<string, { kind: 'flag' | 'number' | 'text' | 'set'; values?: string[]; doc?: string; /** Other facts that decide this one. The validator then sees that something moves, before this fact changes. */ from?: string[] }>
+  /** `tells`: the event that is written down with it, with the same fields. */
+  effects: Record<string, { params: ParamsOf; doc?: string; tells?: string }>
   /** What takes over the screen, with the ways it can end. "fight" is required. */
   actions: Record<string, { params: ParamsOf; outcomes: string[]; /** Outcomes a dialogue does not have to mention, and the one that stands for them there. */ otherwise?: Record<string, string>; doc?: string }>
   /** Events the game reports, beyond those the engine knows. */
@@ -42,6 +43,17 @@ export type CheckOutcome<W> =
   | { status: 'rolled'; world: W; success: boolean; natural: number | null; bonus: number; total: number }
   | { status: 'question'; question: Question }
 
+/** Something the player has achieved: a check that succeeded, or a quest that was completed. */
+export interface Deed {
+  what: 'check' | 'quest'
+  /** The permanent ID of the option, or the quest. */
+  id: string
+  /** How a quest ended. */
+  outcome: string | null
+  /** What the author says it is worth. 1 is the usual, 0 nothing. */
+  worth: number
+}
+
 /** W is the state of the world: plain data that is never changed in place. Every method that changes something returns a new one. */
 export interface Host<W> {
   vocabulary: Vocabulary
@@ -65,6 +77,8 @@ export interface Host<W> {
   outlook(world: W, check: CheckRequest): Outlook
   /** The same check runs again with the answers so far, from the same world, if it asked a question. */
   check(world: W, check: CheckRequest, answers: string[]): CheckOutcome<W>
+  /** Once for every deed, at the end of its commit: for games that give something for it, such as experience. The validator does not call it. */
+  follow?(world: W, deed: Deed): W
   save(world: W): Json
   load(json: Json): W
 }

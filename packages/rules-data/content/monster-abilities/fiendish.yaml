@@ -1,0 +1,8 @@
+id: feature.fiendish
+name: Fiendish
+text: Touched by hell. Resists cold and fire, and spells as well.
+kind: monster-ability
+features: [feature.smite]
+modifiers:
+  - { stat: resist.cold, value: 5 }
+  - { stat: resist.fire, value: 5 }

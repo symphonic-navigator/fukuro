@@ -5,12 +5,17 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | You want to | Recipe |
 |---|---|
 | Add, drop, merge or replace a skill, also with code of its own | [add-a-skill.md](add-a-skill.md) |
+| Let decisions and deeds move heroes towards heaven or hell, or another such pair | [add-a-leaning.md](add-a-leaning.md) |
 | Ask for a skill check from a dialogue, a quest or a handler | [ask-for-a-skill-check.md](ask-for-a-skill-check.md) |
 | Hide something that the heroes have to find | [hide-something.md](hide-something.md) |
 | Build bridges, storeys, stairs and ladders | [build-on-several-floors.md](build-on-several-floors.md) |
 | Add a door, trapdoor or lever | [add-a-door-or-lever.md](add-a-door-or-lever.md) |
+| Add a monster | [add-a-monster.md](add-a-monster.md) |
+| Build a boss | [build-a-boss.md](build-a-boss.md) |
 | Add a chest, loot on an enemy, or the stash at home | [add-loot.md](add-loot.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
+| Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
+| Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
 | Let guards walk a round | [add-a-patrol.md](add-a-patrol.md) |
 | Say who belongs together and who hates whom, truces included | [add-a-faction.md](add-a-faction.md) |
 | Light a scene, let somebody hide or lie in wait | [let-somebody-hide.md](let-somebody-hide.md) |
@@ -31,6 +36,8 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Give the whole picture another look, such as a comic | [add-a-look.md](add-a-look.md) |
 | Add a title screen, credits, an intro or a game over | [add-a-screen.md](add-a-screen.md) |
 | Put something of your own over the picture, such as the life of a boss | [add-a-panel.md](add-a-panel.md) |
+| Set how much experience a level costs, and what gives it | [set-the-pace-of-levels.md](set-the-pace-of-levels.md) |
+| Give experience for a quest, a conversation, or a fight that was avoided | [give-experience.md](give-experience.md) |
 | Start a game in a folder or repository of its own | [start-a-game.md](start-a-game.md) |
 | Start a new story, or use the story engine in a game | [start-a-story.md](start-a-story.md) |
 | Put a story into a scene and play it in the Studio | [play-a-story-in-the-studio.md](play-a-story-in-the-studio.md) |
@@ -49,7 +56,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Connect a story to the heroes, items and skills of the rules | [connect-a-story-to-real-heroes.md](connect-a-story-to-real-heroes.md) |
 | Find a quest, dialogue, person or thing by what it is about | [search-the-story.md](search-the-story.md) |
 | Find out why an option is missing, a flag is set, or a quest is stuck | [find-out-why.md](find-out-why.md) |
-| Add a weapon, item, feature, spell, class, archetype, monster, path or handler | no recipe yet: [the authoring guide](../authoring/README.md) |
+| Add a weapon, item, feature, spell, class, archetype, path or handler | no recipe yet: [the authoring guide](../authoring/README.md) |
 
 Every stat, tag, rule, moment and handler: [the reference](../authoring/reference.md). Every condition, effect and field of stories: [the story reference](../authoring/story.md).
 

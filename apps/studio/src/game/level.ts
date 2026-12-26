@@ -1,0 +1,157 @@
+// A level as somebody is still choosing it. Nothing here touches the game: it goes there as one command, when everything is said.
+import { ABILITIES, featureOptions, levelPreview, levelProblem, look, mainWeapon, openPicks, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, type Ability, type Content, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
+
+/** Where a feature is picked: as a feat, or for a choice of a class. */
+export type Shelf = 'feat' | { progression: string; choice: string }
+export const shelfName = (shelf: Shelf): string => (shelf === 'feat' ? 'Feats' : shelf.choice.charAt(0).toUpperCase() + shelf.choice.slice(1).replaceAll('-', ' '))
+export interface Named { value: string; label: string }
+
+const SCHOOLS = ['abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation']
+/** What has to be named for a feature, such as the weapon of a weapon feat. Null: nothing. */
+export function optionsAfter(content: Content, feature: string): Named[] | null {
+  const { tags } = content.feature(feature)
+  if (tags.includes('needs-weapon')) return content.ofKind('item').filter((i) => i.weapon).map((i) => ({ value: i.id, label: i.name })).sort((a, b) => (a.label < b.label ? -1 : 1))
+  if (tags.includes('needs-school')) return SCHOOLS.map((s) => ({ value: s, label: s }))
+  return null
+}
+
+// ---- changing the plan ----
+
+/** Takes a class, or lets go of it. Everything else hangs on the class, so it starts anew. */
+export const withClass = (up: LevelUp, into: string): LevelUp => (up.into === into ? {} : { into })
+export function withArchetype({ archetypes = [], ...up }: LevelUp, id: string): LevelUp {
+  const list = archetypes.includes(id) ? archetypes.filter((a) => a !== id) : [...archetypes, id]
+  return list.length > 0 ? { ...up, archetypes: list } : up
+}
+export const picksOf = (up: LevelUp, shelf: Shelf): string[] => (shelf === 'feat' ? up.feats : up.choices?.[shelf.progression]?.[shelf.choice]) ?? []
+function put(up: LevelUp, shelf: Shelf, list: string[]): LevelUp {
+  if (shelf === 'feat') {
+    const { feats: _, ...rest } = up
+    return list.length > 0 ? { ...rest, feats: list } : rest
+  }
+  const { choices = {}, ...rest } = up
+  const { [shelf.choice]: _, ...others } = choices[shelf.progression] ?? {}
+  const mine = list.length > 0 ? { ...others, [shelf.choice]: list } : others
+  const { [shelf.progression]: __, ...all } = choices
+  const next = Object.keys(mine).length > 0 ? { ...all, [shelf.progression]: mine } : all
+  return Object.keys(next).length > 0 ? { ...rest, choices: next } : rest
+}
+/** Picks a feature or puts it back. If only one can be picked, another one takes its place. */
+export function togglePick(up: LevelUp, shelf: Shelf, feature: string, room: number, content: Content): LevelUp {
+  const list = picksOf(up, shelf)
+  if (list.some((f) => splitChoice(f)[0] === feature)) return put(up, shelf, list.filter((f) => splitChoice(f)[0] !== feature))
+  const what = optionsAfter(content, feature)?.[0]?.value
+  const pick = what === undefined ? feature : `${feature}:${what}`
+  if (list.length < room) return put(up, shelf, [...list, pick])
+  return room === 1 ? put(up, shelf, [pick]) : up
+}
+export const nameFor = (up: LevelUp, shelf: Shelf, feature: string, what: string): LevelUp => put(up, shelf, picksOf(up, shelf).map((f) => (splitChoice(f)[0] === feature ? `${feature}:${what}` : f)))
+export function addRank({ skills = {}, ...up }: LevelUp, skill: string, by: number): LevelUp {
+  const { [skill]: had = 0, ...rest } = skills
+  const next = had + by > 0 ? { ...rest, [skill]: had + by } : rest
+  return Object.keys(next).length > 0 ? { ...up, skills: next } : up
+}
+export function addRaise({ raise = [], ...up }: LevelUp, ability: Ability, by: 1 | -1): LevelUp {
+  const at = raise.lastIndexOf(ability)
+  const next = by > 0 ? [...raise, ability] : raise.filter((_, i) => i !== at)
+  return next.length > 0 ? { ...up, raise: next } : up
+}
+export function addSpell({ spells = {}, ...up }: LevelUp, { book, kind, level }: { book: string; kind: 'known' | 'prepared'; level: number }, spell: string, by: 1 | -1): LevelUp {
+  const { [book]: mine = {}, ...others } = spells
+  const known = [...(mine.known ?? [])]
+  const prepared = [...(mine.prepared ?? [])]
+  if (kind === 'known') by > 0 ? known.push(spell) : known.splice(known.indexOf(spell), 1)
+  else by > 0 ? prepared.push({ spell, level }) : prepared.splice(prepared.findIndex((p) => p.spell === spell && p.level === level), 1)
+  const next = { ...(known.length > 0 ? { known } : {}), ...(prepared.length > 0 ? { prepared } : {}) }
+  const all = Object.keys(next).length > 0 ? { ...others, [book]: next } : others
+  return Object.keys(all).length > 0 ? { ...up, spells: all } : up
+}
+
+// ---- what the window shows ----
+
+export interface ClassOption { id: string; name: string; level: number; text: string; archetypes: { id: string; name: string; text: string }[] }
+export interface Row { id: string; name: string; text: string; /** What there is already, and what is new. */ had: number; now: number; most: number; /** One of their class, or trained in it before. */ own?: boolean }
+export interface PickGroup { shelf: Shelf; room: number; picked: string[]; options: FeatureOption[] }
+export interface SpellGroup { book: string; name: string; kind: 'known' | 'prepared'; level: number; room: number; rows: Row[] }
+export interface LevelSheet {
+  progress: Progress
+  /** Classes to go up in, if there is a level to take. Their own come first. */
+  classes: ClassOption[]
+  raises: { room: number; rows: Row[] }
+  picks: PickGroup[]
+  skills: { room: number; rows: Row[] }
+  spells: SpellGroup[]
+  /** What the plan leaves open. */
+  open: OpenPicks
+  numbers: { name: string; before: number; after: number }[]
+  /** What they can do from now on. */
+  gains: { name: string; text: string }[]
+  problem: string | null
+}
+const readNumbers = (state: GameState, content: Content, id: string) => look(state, content, (w) => {
+  const weapon = profile(w, id, mainWeapon(w, id))
+  const stats: [string, number][] = [
+    ['Hit points', w.stat(id, 'hp').total], ['Attack', w.stat(id, 'attack', { tags: weapon.tags, weapon: weapon.ref, ability: weapon.ability, strength: weapon.strength }).total], ['Armor class', w.stat(id, 'ac').total],
+    ['Fortitude', w.stat(id, 'save.fort').total], ['Reflex', w.stat(id, 'save.ref').total], ['Will', w.stat(id, 'save.will').total], ['Initiative', w.stat(id, 'initiative').total],
+  ]
+  return { stats, features: new Map(w.actives(id).filter((a) => a.owner === id && a.instance.source === 'build').map((a) => [a.feature.id, { name: a.feature.name, text: a.feature.text ?? '' }])), slots: spellbooks(w, id).flatMap((b) => b.slots.map((n, level): [string, number] => [`${content.has(b.id) ? content.progression(b.id).name : b.id} spells, level ${level}`, n])) }
+})
+export function levelSheet(state: GameState, content: Content, id: string, up: LevelUp): LevelSheet {
+  const { progress, problem, had } = look(state, content, (w) => ({ progress: progressOf(w, id), problem: levelProblem(w, id, up), had: Object.fromEntries(content.ofKind('skill').map((s) => [s.id, skillRanks(w, id, s.id)])) }))
+  const creature = state.creatures[id]!
+  const after = levelPreview(state, content, id, up)
+  const [old, fresh] = [readNumbers(state, content, id), readNumbers(after, content, id)]
+  const before = new Map([...old.stats, ...old.slots])
+  const own = new Map(creature.progressions.map((p) => [p.id, p.level]))
+  const classes = progress.ready < 1 ? [] : content.ofKind('class').map((c): ClassOption => ({
+    id: c.id, name: c.name, level: (own.get(c.id) ?? 0) + 1, text: c.text ?? '', archetypes: own.has(c.id) ? [] : content.ofKind('archetype').filter((a) => a.of === c.id).map((a) => ({ id: a.id, name: a.name, text: a.text ?? '' })),
+  })).sort((a, b) => Number(own.has(b.id)) - Number(own.has(a.id)) || (a.name < b.name ? -1 : 1))
+  return look(after, content, (w) => {
+    const open = openPicks(w, id)
+    const level = progress.level + (up.into ? 1 : 0)
+    const shelves: Shelf[] = [...open.choices.map(({ progression, choice }): Shelf => ({ progression, choice })), ...Object.entries(up.choices ?? {}).flatMap(([progression, picks]) => Object.keys(picks).filter((choice) => !open.choices.some((c) => c.progression === progression && c.choice === choice)).map((choice): Shelf => ({ progression, choice })))]
+    if (open.feats > 0 || up.feats?.length) shelves.push('feat')
+    const room = (shelf: Shelf) => picksOf(up, shelf).length + (shelf === 'feat' ? open.feats : open.choices.find((c) => c.progression === shelf.progression && c.choice === shelf.choice)?.count ?? 0)
+    const trained = w.creature(id).progressions.flatMap((p) => content.progression(p.id).skills)
+    const ranks = Object.values(up.skills ?? {}).reduce((sum, n) => sum + n, 0)
+    const spells: SpellGroup[] = spellbooks(w, id).flatMap((book) => (book.knows ?? book.slots).flatMap((_, slot): SpellGroup[] => {
+      const kind = book.knows ? 'known' : 'prepared'
+      const plan = up.spells?.[book.id]
+      const mine = kind === 'known' ? (plan?.known ?? []).filter((s) => spellLevelIn(w, book, s) === slot) : (plan?.prepared ?? []).filter((p) => p.level === slot).map((p) => p.spell)
+      const left = open.spells.find((s) => s.book === book.id && s.kind === kind && s.level === slot)?.count ?? 0
+      if (mine.length + left === 0) return []
+      const books = w.creature(id).spellbooks[book.id]
+      // A cantrip is free anyway, so it does not belong into a slot that costs something.
+      const rows = content.ofKind('action').flatMap((a) => {
+        const at = a.spell ? spellLevelIn(w, book, a.id) : null
+        if (at === null || (kind === 'known' ? at !== slot : at > slot || (at === 0) !== (slot === 0))) return []
+        const now = mine.filter((s) => s === a.id).length
+        const all = kind === 'known' ? (books?.known ?? []).filter((s) => s === a.id).length : (books?.prepared ?? []).filter((p) => p.spell === a.id && p.level === slot).length
+        return [{ at, row: { id: a.id, name: a.name, text: a.text ?? '', had: all - now, now, most: kind === 'known' ? 1 - (all - now) : now + left } }]
+      }).sort((a, b) => b.at - a.at || (a.row.name < b.row.name ? -1 : 1)).map((r) => r.row)
+      return [{ book: book.id, name: content.has(book.id) ? content.progression(book.id).name : book.id, kind, level: slot, room: mine.length + left, rows }]
+    }))
+    return {
+      progress, classes, open, problem, spells,
+      raises: { room: (up.raise?.length ?? 0) + open.raises, rows: ABILITIES.filter((a) => creature.scores[a] !== null).map((a) => { const now = up.raise?.filter((r) => r === a).length ?? 0; return { id: a, name: a.toUpperCase(), text: '', had: look(state, content, (o) => o.stat(id, `score.${a}`).total), now, most: now + open.raises } }) },
+      picks: shelves.map((shelf) => ({ shelf, room: room(shelf), picked: picksOf(up, shelf), options: featureOptions(w, id, shelf) })),
+      skills: { room: ranks + open.skills, rows: ranks + open.skills === 0 ? [] : content.ofKind('skill').map((s): Row => ({ id: s.id, name: s.name, text: s.text ?? '', had: had[s.id]!, now: up.skills?.[s.id] ?? 0, most: Math.max(0, level - had[s.id]!), own: trained.some((name) => content.skillNames(s.id).includes(name)) })).sort((a, b) => Number(b.had > 0) - Number(a.had > 0) || Number(b.own) - Number(a.own) || (a.name < b.name ? -1 : 1)) },
+      numbers: [...fresh.stats, ...fresh.slots].map(([name, n]) => ({ name, before: before.get(name) ?? 0, after: n })).filter((n) => n.before !== n.after),
+      gains: [...fresh.features].filter(([key]) => !old.features.has(key)).map(([, f]) => f),
+    }
+  })
+}
+/** Goes on with the skills they are best at. */
+export function skillsAsBefore(state: GameState, content: Content, id: string, up: LevelUp): LevelUp {
+  for (let next = up; ;) {
+    const { skills, open } = levelSheet(state, content, id, next)
+    const [best] = skills.rows.filter((r) => r.now < r.most).sort((a, b) => b.had + b.now - a.had - a.now || Number(b.own) - Number(a.own))
+    if (open.skills === 0 || !best) return next
+    next = addRank(next, best.id, 1)
+  }
+}
+/** What is left to choose, in words. */
+export function openWords({ raises, feats, skills, choices, spells }: OpenPicks): string[] {
+  const many = (n: number, one: string, more = `${one}s`) => (n > 0 ? [`${n} ${n === 1 ? one : more}`] : [])
+  return [...many(raises, 'ability point'), ...choices.flatMap((c) => many(c.count, c.choice.replaceAll('-', ' '), c.choice.replaceAll('-', ' '))), ...many(feats, 'feat'), ...many(skills, 'skill point'), ...many(spells.reduce((sum, s) => sum + s.count, 0), 'spell')]
+}

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { chooseCommand, groundOf, openStory, prepare, SceneSchema, type Scene, type Throw } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog, type ActorView, type Cue, type Pose } from '@fukuro/render'
-import { currentActor, saveGame } from '@fukuro/rules'
+import { award, change, currentActor, look, progressOf, saveGame } from '@fukuro/rules'
 import { hero, rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
 import { loadFolder } from '@fukuro/story/node'
@@ -160,6 +160,20 @@ describe('talking', () => {
     expect(game.tale.news.at(-1)).toMatchObject({ title: 'You have now', text: 'Cellar key' })
   })
 })
+describe('heaven and hell', () => {
+  it('whoever threatens Odo comes closer to hell, and everybody hears of it', async () => {
+    const game = open({ leader: 'pell' })
+    await clickOn(game, 'hedda')
+    await say(game, 'ask-cellar', 'promise', 'bye')
+    await clickOn(game, 'odo')
+    await say(game, 'ask-key', 'press-odo')
+    const { creatures } = game.tale.now.world.game
+    expect([creatures['pell']!.leanings['leaning.heaven-and-hell']?.value, creatures['brana']!.leanings]).toEqual([-10, {}])
+    if (game.tale.talk) { game.tale.talk.view.options.some((o) => o.id.startsWith('no-beer')) && await say(game, 'no-beer') }
+    expect(game.tale.news.filter((n) => n.kind === 'leaning').map((n) => [n.title, n.text])).toEqual([['Closer to hell', 'Pell']])
+  })
+})
+
 describe('breaking in', () => {
   it('is a matter of strength, and has consequences', async () => {
     const game = open()
@@ -208,6 +222,12 @@ describe('from a conversation into a fight', () => {
     await tale.leave()
     expect(tale.news.map((n) => n.text)).toContain('Get rid of the rats')
     expect(session.snapshot.state.encounter).toBeNull()
+    // Everybody has learned the same from it, and the screen says how much.
+    const { party, creatures } = tale.game.world.game
+    const gained = party.map((m) => creatures[m.creature]!.experience - 3000)
+    expect(gained[0]).toBeGreaterThan(0)
+    expect(new Set(gained).size).toBe(1)
+    expect(tale.news.filter((n) => n.kind === 'experience').length).toBeGreaterThan(0)
   })
   it('a won fight ends by itself, a lost one waits for a decision', async () => {
     const game = open({ linger: 0 })
@@ -321,6 +341,23 @@ describe('a scene without a story', () => {
     tale.use(tale.offer!.object, 'jump')
     expect(tale.places[ids['brana']!]!.height).toBe(0)
     expect(tale.offer).toBeNull()
+  })
+  it('says who can go up a level, and lets them do it between the fights', async () => {
+    const { state } = prepare(cellar, content, { seed: 5 })
+    const id = state.party[0]!.creature
+    const { level, next } = look(state, content, (w) => progressOf(w, id))
+    const game = open({ scene: cellar, state: change(state, content, (w) => { w.creature(id).experience = next! - 1 }).state })
+    const { tale } = game
+    await tale.start()
+    expect(tale.news).toEqual([])
+    expect(tale.dress({ type: 'level-up', actor: id, into: state.creatures[id]!.progressions[0]!.id })).toMatch(/not enough experience/)
+    const { game: before } = tale.game.world
+    tale.game = { ...tale.game, world: { ...tale.game.world, game: change(before, content, (w) => award(w, { reason: 'story', each: 1 })).state } }
+    tale.session.put(tale.game.world.game)
+    tale.showJournal(false)
+    expect(tale.news.map((n) => [n.kind, n.text])).toEqual([['experience', '+1'], ['level', tale.nameOf(id)]])
+    expect(tale.dress({ type: 'level-up', actor: id, into: state.creatures[id]!.progressions[0]!.id })).toBeNull()
+    expect(look(tale.game.world.game, content, (w) => progressOf(w, id))).toMatchObject({ level: level + 1, ready: 0 })
   })
   it('a click on an enemy begins the fight where everybody stands, and afterwards one walks on', async () => {
     const game = open({ scene: cellar })

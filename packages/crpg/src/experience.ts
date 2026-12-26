@@ -1,0 +1,46 @@
+// What the party gets experience for: enemies, checks, quests, and what it finds. Nothing counts twice.
+import { award, change, look, worthOfCreature, type Award, type Content, type GameState } from '@fukuro/rules'
+import type { RunDeps } from './run.ts'
+import { isFoe } from './sides.ts'
+import type { StoryWorld } from './story.ts'
+
+/** Gives experience once for each key, such as "quest:quest.lost-key". Null: every time. */
+export function earn(world: StoryWorld, content: Content, key: string | null, what: Award): StoryWorld {
+  if (key !== null && world.awarded.includes(key)) return world
+  return { ...world, awarded: key === null ? world.awarded : [...world.awarded, key], game: change(world.game, content, (w) => award(w, what)).state }
+}
+
+/** The party has got the better of these creatures, with weapons or without. `times`: as if each of them were so many. */
+export function overcome(world: StoryWorld, content: Content, creatures: readonly string[], reason: Award['reason'], times = 1): StoryWorld {
+  const fresh = creatures.filter((id) => world.game.creatures[id] && !world.awarded.includes(`foe:${id}`))
+  if (fresh.length === 0) return world
+  const worth = look(world.game, content, (w) => fresh.reduce((sum, id) => sum + worthOfCreature(w, id), 0))
+  const game = worth === 0 ? world.game : change(world.game, content, (w) => award(w, { reason, about: fresh[0]!, shared: worth * times * content.experience.fights })).state
+  return { ...world, awarded: [...world.awarded, ...fresh.map((id) => `foe:${id}`)], game }
+}
+
+/** Hidden things that a hero has found count wherever it was, also in a fight. */
+export function countDiscoveries(world: StoryWorld, content: Content): StoryWorld {
+  let next = world
+  for (const [key, { found }] of Object.entries(world.game.secrets)) {
+    if (found === null || next.awarded.includes(`secret:${key}`) || !world.game.party.some((m) => m.creature === found)) continue
+    next = earn(next, content, `secret:${key}`, { reason: 'discovery', about: key, fights: content.experience.discoveries })
+  }
+  return next
+}
+
+/** After a fight. `after`: the world that is left, with everybody on the side they were on before. */
+export function countFight(fought: GameState, after: StoryWorld, deps: RunDeps): StoryWorld {
+  const { content } = deps
+  const { encounter } = fought
+  if (!encounter) return after
+  const won = encounter.winner === 'heroes' && encounter.outcome !== 'fled' && encounter.outcome !== 'parted'
+  const there = new Set([...Object.keys(encounter.positions), ...(encounter.gone ?? [])])
+  const beaten = look(fought, content, (w) => [...there].filter((id) => {
+    const creature = fought.creatures[id]
+    if (!creature || !after.game.creatures[id] || !isFoe(after, deps, id)) return false
+    // Whoever runs from a lost fight is beaten too. Whoever the party runs from is only beaten if they are dead.
+    return creature.dead || won || (encounter.outcome === 'parted' && !w.isUp(id))
+  }))
+  return countDiscoveries(overcome(after, content, beaten, 'fight'), content)
+}

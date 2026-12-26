@@ -1,31 +1,50 @@
 // A drawn stand-in for a portrait, from the same words that describe the figure on the table. A picture, if there is one, wins.
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 
 export interface Face {
-  kind?: 'humanoid' | 'beast' | 'spider'
+  /** `element`: a face in flames, water, wind or stone, all in the color `skin`. */
+  kind?: 'humanoid' | 'beast' | 'spider' | 'element'
   skin?: string; hair?: string; cloth?: string; trim?: string; eyes?: string
   ears?: 'pointed' | 'big'; nose?: 'long'; tusks?: boolean; beard?: string; bones?: boolean; ghost?: boolean
   hat?: 'wizard' | 'hood' | 'helmet'
+  horns?: boolean; halo?: string
   fur?: string; snout?: 'long' | 'short'
+  /** Light on the face, from above or from below, between 0 and 1: what somebody leans to. */
+  glow?: { color: string; from: 'above' | 'below'; strength: number }
+  /** What grows on a drawn face. A painted one has pictures of its own for that. */
+  grown?: 'halo' | 'horns'
 }
 /** A painted portrait, 5 by 7. `frame` is the square over the face: its left and top as shares of the picture, its side as a share of the width. */
 export interface Picture { src: string; frame?: { x: number; y: number; side: number } }
 const shade = (color: string, by: number) => `color-mix(in oklab, ${color}, ${by < 0 ? 'black' : 'white'} ${Math.abs(by)}%)`
 
 export function Portrait({ face, picture, name, back = '#3a262a' }: { face: Face; picture?: Picture | undefined; name: string; back?: string }) {
-  if (picture) return <Painted picture={picture} name={name} />
+  if (picture) return <Painted picture={picture} name={name} glow={face.glow} />
   const { kind = 'humanoid' } = face
   return (
     <svg className="ui-portrait" viewBox="0 0 64 72" preserveAspectRatio="xMidYMid slice" role="img" aria-label={name}>
       <rect width="64" height="72" fill={back} />
       <circle cx="32" cy="26" r="30" fill={shade(back, 16)} />
-      {kind === 'humanoid' ? <Humanoid {...face} /> : kind === 'spider' ? <Spider {...face} /> : <Beast {...face} />}
+      {kind === 'humanoid' ? <Humanoid {...face} /> : kind === 'spider' ? <Spider {...face} /> : kind === 'element' ? <Element {...face} /> : <Beast {...face} />}
       <path d="M0 72V58Q32 68 64 58V72Z" fill="#0005" />
+      {face.grown === 'halo' && <ellipse cx="32" cy="8" rx="15" ry="4" fill="none" stroke="#ffe59a" strokeWidth="2.4" />}
+      {face.grown === 'horns' && <path d="M19 19Q9 14 13 2 16 11 26 13ZM45 19Q55 14 51 2 48 11 38 13Z" fill="#2a1512" stroke="#ff7a45" strokeWidth=".8" />}
+      <Glow glow={face.glow} box={[0, 0, 64, 72]} />
     </svg>
   )
 }
+function Glow({ glow, box: [x, y, width, height] }: { glow: Face['glow']; box: [number, number, number, number] }) {
+  const id = useId()
+  if (!glow || glow.strength <= 0) return null
+  return (
+    <g className="ui-portrait-glow" opacity={Math.min(1, glow.strength)}>
+      <radialGradient id={id} cx=".5" cy={glow.from === 'above' ? 0 : 1} r=".85"><stop offset="0" stopColor={glow.color} stopOpacity=".95" /><stop offset=".55" stopColor={glow.color} stopOpacity=".35" /><stop offset="1" stopColor={glow.color} stopOpacity="0" /></radialGradient>
+      <rect x={x} y={y} width={width} height={height} fill={`url(#${id})`} />
+    </g>
+  )
+}
 /** When the picture changes, for example to a wounded face, the new one fades in over the old one. */
-function Painted({ picture: { src, frame }, name }: { picture: Picture; name: string }) {
+function Painted({ picture: { src, frame }, name, glow }: { picture: Picture; name: string; glow: Face['glow'] }) {
   const last = useRef({ now: src, before: null as string | null })
   if (last.current.now !== src) last.current = { now: src, before: last.current.now }
   const { before } = last.current
@@ -35,13 +54,15 @@ function Painted({ picture: { src, frame }, name }: { picture: Picture; name: st
     <svg className="ui-portrait" viewBox={`${x * 5} ${y * 7} ${side * 5} ${frame ? side * 5 : 7}`} preserveAspectRatio="xMidYMid slice" role="img" aria-label={name}>
       {before && <image href={before} {...box} />}
       <image key={src} href={src} {...box} className={before ? 'ui-portrait-new' : undefined} />
+      <Glow glow={glow} box={[x * 5, y * 7, side * 5, frame ? side * 5 : 7]} />
     </svg>
   )
 }
-function Humanoid({ skin = '#d9a07a', hair = '#4a2d1c', cloth = '#6a5a44', trim = '#c9a13b', eyes = '#231712', ears, nose, tusks, beard, bones, ghost, hat }: Face) {
+function Humanoid({ skin = '#d9a07a', hair = '#4a2d1c', cloth = '#6a5a44', trim = '#c9a13b', eyes = '#231712', ears, nose, tusks, beard, bones, ghost, hat, horns, halo }: Face) {
   const dark = shade(skin, -28)
   return (
     <g opacity={ghost ? 0.75 : 1}>
+      {halo && <ellipse cx="32" cy="6" rx="15" ry="3.5" fill="none" stroke={halo} strokeWidth="2.5" />}
       {hat === 'hood' && <path d="M10 60Q8 8 32 6 56 8 54 60Z" fill={shade(cloth, -25)} />}
       {!hat && !bones && <path d="M15 40Q12 10 32 10 52 10 49 40Z" fill={hair} />}
       <path d={bones ? 'M26 44h12v28H26Z' : 'M24 44h16v14H24Z'} fill={dark} />
@@ -61,7 +82,17 @@ function Humanoid({ skin = '#d9a07a', hair = '#4a2d1c', cloth = '#6a5a44', trim 
       {hat === 'hood' && <path d="M17 34Q15 12 32 11 49 12 47 34 44 19 32 18 20 19 17 34Z" fill={cloth} />}
       {hat === 'helmet' && <><path d="M15 30Q14 8 32 7 50 8 49 30L45 32Q44 22 32 21 20 22 19 32Z" fill="#9aa3ad" /><path d="M30 7h4v27h-4Z" fill="#c9d0d6" /></>}
       {hat === 'wizard' && <><path d="M18 20 36-6 47 20Z" fill={cloth} /><path d="M6 22Q32 12 58 22 32 30 6 22Z" fill={shade(cloth, -18)} /><path d="M18 19Q32 14 46 19" stroke={trim} strokeWidth="3" fill="none" /></>}
+      {horns && <path d="M20 18Q8 16 7 2 13 10 25 13ZM44 18Q56 16 57 2 51 10 39 13Z" fill="#2b211c" />}
     </g>
+  )
+}
+function Element({ skin = '#ff7a1f', eyes = '#fff6c8' }: Face) {
+  return (
+    <>
+      <path d="M8 72Q2 48 14 36 14 46 20 46 14 24 32 4 50 24 44 46 50 46 50 36 62 48 56 72Z" fill={skin} />
+      <path d="M18 72Q16 52 26 42 26 28 32 18 38 28 38 42 48 52 46 72Z" fill={shade(skin, 35)} opacity=".6" />
+      <path d="M21 36l9 4-7 3ZM43 36l-9 4 7 3Z" fill={eyes} />
+    </>
   )
 }
 function Beast({ fur = '#7a6248', eyes = '#ffd86a', snout = 'long' }: Face) {

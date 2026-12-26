@@ -1,10 +1,13 @@
 // The end of a transaction: the working copy becomes the game, and everything that follows from it happens.
-import { evaluate, totals } from './conditions.ts'
+import { evaluate, eventsLike, totals } from './conditions.ts'
 import type { Draft } from './draft.ts'
 import { applyEffect, setFate } from './effects.ts'
+import type { Deed } from './host.ts'
+import { sameId } from './names.ts'
 import type { Problem } from './problems.ts'
 import { applyVerdict, judge } from './quests.ts'
 import { secondsOf, type ReactionDef } from './schema.ts'
+import { queriesOf } from './slice.ts'
 import type { Game, StoryEvent } from './state.ts'
 
 /** "problems" are faults of the content that the engine survived. Players need not see them. */
@@ -29,6 +32,7 @@ export function commit<W>(draft: Draft<W>, quiet = false): Commit<W> {
   count()
 
   const staged = story.staged.length
+  const last = draft.base.story.log.length
   const held = new Set(story.held)
   const fired = new Set<string>()
   const looping = new Set<string>()
@@ -39,6 +43,10 @@ export function commit<W>(draft: Draft<W>, quiet = false): Commit<W> {
     const due: ReactionDef[] = []
     for (const reaction of content.all('reaction')) {
       const met = evaluate(reaction.when, reader).met
+      if (reaction.again) {
+        if (met && !quiet && !fired.has(reaction.id) && queriesOf(reaction.when).some((q) => (eventsLike(reader, q).at(-1)?.n ?? 0) > last)) due.push(reaction)
+        continue
+      }
       const before = held.has(reaction.id)
       if (met) held.add(reaction.id)
       else held.delete(reaction.id)
@@ -65,5 +73,18 @@ export function commit<W>(draft: Draft<W>, quiet = false): Commit<W> {
   for (const id of looping) draft.problem('reaction-loop', `${id} became true a second time in the same commit. It was not fired again.`, id)
   if (quiet) story.staged.length = Math.min(story.staged.length, staged)
   story.held = [...held].sort()
+  if (!quiet && draft.host.follow) for (const deed of deedsOf(draft)) draft.world = draft.host.follow(draft.world, deed)
   return { game: draft.finish(), events: draft.events, problems: draft.problems }
+}
+
+function deedsOf<W>({ content, events }: Draft<W>): Deed[] {
+  return events.flatMap((e): Deed[] => {
+    if (e.type === 'check' && e['success'] === true) {
+      const id = String(e['check'])
+      return [{ what: 'check', id, outcome: null, worth: content.option(id)?.option.check?.worth ?? 1 }]
+    }
+    if (e.type !== 'quest' || e['is'] !== 'completed') return []
+    const [id, outcome] = [String(e['quest']), String(e['outcome'])]
+    return [{ what: 'quest', id, outcome, worth: content.get('quest', id).outcomes.find((o) => sameId(o.id, outcome))?.worth ?? 1 }]
+  })
 }
