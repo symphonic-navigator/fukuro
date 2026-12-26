@@ -536,15 +536,18 @@ export const COMMANDS = {
     run: (w, c) => combat.startCombat(w, c.positions, c.map, c.unaware, { enmity: c.enmity, first: c.first }),
   }),
   'join-combat': command({
-    doc: 'Creatures come into a running fight. They roll initiative and act when the order comes to them.',
-    schema: z.strictObject({ type: z.literal('join-combat'), creatures: z.record(z.string(), PointSchema), enmity: z.array(EnmitySchema).default([]) }),
+    doc: 'Creatures come into a running fight. They roll initiative and act when the order comes to them. `sides` says on which side they fight, if it is not the one they had.',
+    schema: z.strictObject({ type: z.literal('join-combat'), creatures: z.record(z.string(), PointSchema), enmity: z.array(EnmitySchema).default([]), sides: z.record(z.string(), z.string()).default({}) }),
     turn: false,
     problem: (w, c) => firstProblem(
       w.state.encounter && w.state.encounter.winner === null ? null : 'there is no fight going on',
       Object.keys(c.creatures).every((id) => w.state.creatures[id]) ? null : 'someone in the list does not exist',
       () => { const known = Object.keys(c.creatures).find((id) => w.state.encounter!.positions[id]); return known === undefined ? null : `${w.name(known)} is in the fight already` },
     ),
-    run: (w, c) => combat.comeLate(w, c.creatures, c.enmity),
+    run(w, c) {
+      for (const [id, side] of Object.entries(c.sides)) if (c.creatures[id]) w.creature(id).side = side
+      combat.comeLate(w, c.creatures, c.enmity)
+    },
   }),
   escape: command({
     doc: 'Get out of the fight, and stay out of it until it is over. No enemy may be near. `all`: everybody on this side who still stands.',

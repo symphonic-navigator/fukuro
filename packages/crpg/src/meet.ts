@@ -1,0 +1,287 @@
+// Who notices whom while nobody fights, and what people do who walk their rounds or have heard something.
+// An enemy who notices the party begins the fight; this file only says so.
+import { change, look, notice as noticeSecrets, type World } from '@fukuro/rules'
+import { cutSquares, findWay, hearing, layRound, LIGHTS, lightAt, roundAt, sees, steer, WALKER, type Light, type Lighting, type LightSource, type Location, type Round } from '@fukuro/world'
+import { ambientOf, lampsOf, locationIn } from './ground.ts'
+import type { ScenePatrol } from './scene.ts'
+import { BEATS_PER_ROUND } from './beats.ts'
+import { freePlace, marching, placeAt, SETTINGS, walkerOf, type Draft, type Place, type RunDeps, type RunSettings } from './run.ts'
+import { isFoe, isOurs } from './sides.ts'
+import type { StoryWorld } from './story.ts'
+
+/** How often they look, in beats. */
+const GLANCE = 5
+/** By how much Perception has to win to know, and not only to suspect. */
+const SURE = 5
+/** Three rounds of looking around, then they calm down. */
+const SEARCHING = 3 * BEATS_PER_ROUND
+/** Dice are kept for a minute. */
+const KEPT = 10
+/** Whoever walks behind somebody else keeps this distance, in beats. */
+const BEHIND = 9
+const STROLL = 6 / BEATS_PER_ROUND
+
+export const settingsOf = (deps: RunDeps): RunSettings => ({ ...SETTINGS, ...deps.settings })
+export const timeOf = (world: StoryWorld): number => world.game.clock * BEATS_PER_ROUND + world.beat
+
+// ---- light ----
+
+/** All the light there is: that of the scene, its lamps, and what people carry. */
+export function lightOf(world: StoryWorld, { scene, ground, content }: RunDeps): Lighting {
+  const carried = look(world.game, content, (w) => Object.entries(world.places).flatMap(([id, at]): LightSource[] => {
+    const feet = world.game.creatures[id] ? Number(w.rule(id, 'sheds-light')) : 0
+    return feet > 0 ? [{ at, feet }] : []
+  }))
+  return { ...ambientOf(scene), sources: [...lampsOf(ground), ...carried] }
+}
+
+// ---- seeing and hearing ----
+
+export interface Regard {
+  feet: number
+  /** Plain: nothing hides them. Hidden: they can be found by somebody with sharp eyes. */
+  sight: 'plain' | 'hidden' | 'none'
+  why: 'light' | 'cover' | 'back' | 'dark' | 'wall' | 'far' | null
+}
+/** How a place appears to somebody. Whoever looks around has no back. */
+export function regard(w: World, world: StoryWorld, deps: RunDeps, observer: string, at: Location, lighting: Lighting, around = false): Regard {
+  const { ground } = deps
+  const { sight, backs } = settingsOf(deps)
+  const eye = world.places[observer]!
+  const [dx, dy] = [at.x - eye.x, at.y - eye.y]
+  const feet = Math.hypot(dx, dy, (ground.heightAt(at) - eye.height) / 5) * 5
+  const none = (why: Regard['why']): Regard => ({ feet, sight: 'none', why })
+  if (feet > sight || w.rule(observer, 'blind')) return none('far')
+  const angle = (eye.facing * Math.PI) / 180
+  const behind = backs && !around && feet > 3 && dx * Math.sin(angle) + dy * Math.cos(angle) < 0
+  const line = sees(ground, eye, at, { objects: world.objects })
+  if (line === 'blocked') return none('wall')
+  const light: Light = feet <= Number(w.rule(observer, 'darkvision')) ? 'normal' : lightAt(ground, at, lighting, { objects: world.objects })
+  if (light === 'dark') return none('dark')
+  const dim = light === 'dim' && !w.rule(observer, 'low-light-vision')
+  if (dim && feet > sight / 2) return none('light')
+  if (behind) return none('back')
+  if (dim) return { feet, sight: 'hidden', why: 'light' }
+  return line === 'cover' ? { feet, sight: 'hidden', why: 'cover' } : { feet, sight: 'plain', why: null }
+}
+/** What a guard overlooks, for a hero who sneaks: where it looks, how far, and what it knows. */
+export interface Gaze { id: string; at: Place; feet: number; around: boolean; level: 'none' | 'suspicious' | 'aware' }
+export function gazes(world: StoryWorld, deps: RunDeps, near: readonly string[], feet = 80): Gaze[] {
+  const { sight, backs } = settingsOf(deps)
+  return watchers(world, deps).filter((id) => !isHidden(world, deps, id) && near.some((n) => { const [a, b] = [world.places[n], world.places[id]!]; return a && Math.hypot(a.x - b.x, a.y - b.y) * 5 <= feet })).map((id) => {
+    const notices = Object.values(world.notices[id] ?? {})
+    return { id, at: world.places[id]!, feet: sight, around: !backs, level: notices.some((n) => n.level === 'aware') ? 'aware' : notices.length > 0 ? 'suspicious' : 'none' }
+  })
+}
+/** Enemies of the party who could notice it. */
+export const watchers = (world: StoryWorld, deps: RunDeps): string[] =>
+  look(world.game, deps.content, (w) => Object.keys(world.places).filter((id) => world.game.creatures[id] && !isOurs(world, id) && isFoe(world, deps, id) && w.isUp(id) && Boolean(w.rule(id, 'can-act')))).sort()
+export const isHidden = (world: StoryWorld, { scene }: Pick<RunDeps, 'scene'>, id: string): boolean => {
+  if (world.spotted.includes(id)) return false
+  return scene.creatures.some((c) => c.hides && world.ids[c.key] === id)
+}
+/** Those who know nothing at all of the party. */
+export const unawareOf = (world: StoryWorld, ids: readonly string[]): string[] => ids.filter((id) => Object.keys(world.notices[id] ?? {}).length === 0)
+
+/** One look around by everybody. Says whether somebody has noticed the party: time stops there. */
+export function watch(draft: Draft): boolean {
+  const { world, deps } = draft
+  const observers = watchers(world, deps)
+  const heroes = marching(world, deps.content)
+  if (heroes.length === 0) return false
+  findSecrets(draft, heroes)
+  if (observers.length === 0) return false
+  const { sight, steps, sneaking, ambush } = settingsOf(deps)
+  const reach = Math.max(sight, steps, sneaking)
+  const lighting = lightOf(world, deps)
+  const now = { objects: world.objects }
+  let found = false
+  for (const hero of heroes) {
+    const at = world.places[hero]!
+    const close = observers.filter((id) => { const p = world.places[id]!; return Math.hypot(p.x - at.x, p.y - at.y) * 5 <= reach })
+    if (close.length === 0) continue
+    const tiptoe = world.sneaking.includes(hero)
+    const heard = hearing(deps.ground, at, tiptoe ? sneaking : steps, now)
+    for (const id of close) {
+      const known = world.notices[id]?.[hero]
+      if (known?.level === 'aware') continue
+      const hidden = isHidden(world, deps, id)
+      const { feet, sight: seen } = look(world.game, deps.content, (w) => regard(w, world, deps, id, at, lighting, hidden || world.errands[id]?.do === 'search'))
+      if (hidden) {
+        // The heroes look too, and their dice are thrown before the trap is sprung.
+        const back = look(world.game, deps.content, (w) => regard(w, world, deps, hero, world.places[id]!, lighting, true))
+        if (back.sight !== 'none' && throwFor(draft, hero, 'perception') - Math.floor(back.feet / 10) >= throwFor(draft, id, 'stealth')) {
+          world.spotted.push(id)
+          draft.events.push({ type: 'spotted', who: id, by: hero })
+        }
+        if (seen === 'none' || feet > ambush) continue
+      }
+      const ears = heard(world.places[id]!) < Infinity
+      let level: 'suspicious' | 'aware' | null = null
+      if (seen === 'plain') level = 'aware'
+      else if (!tiptoe) level = seen === 'hidden' ? 'aware' : ears && (moves(draft, hero) || known) ? 'suspicious' : null
+      else if (seen === 'hidden' || ears) {
+        const more = throwFor(draft, id, 'perception') - Math.floor(feet / 10) - throwFor(draft, hero, 'stealth')
+        // Ears alone tell that somebody is there, not who.
+        level = more < 0 ? null : more >= SURE && seen === 'hidden' ? 'aware' : 'suspicious'
+      }
+      if (!level) continue
+      world.notices[id] = { ...world.notices[id], [hero]: { level, at: { x: at.x, y: at.y, layer: at.layer }, since: draft.time } }
+      if (level === 'aware') {
+        found = true
+        delete world.errands[id]
+        delete world.walks[id]
+        turn(draft, id, at)
+        draft.events.push({ type: 'noticed', by: id, who: hero, ambush: hidden && isHidden(world, deps, id) })
+        break
+      }
+      if (!known) draft.events.push({ type: 'suspects', by: id, who: hero })
+      if (!hidden) goAndSee(draft, id, at, !known)
+    }
+    if (found) break
+  }
+  return found
+}
+const moves = ({ world, before }: Draft, id: string): boolean => { const [a, b] = [before[id], world.places[id]]; return a !== undefined && b !== undefined && Math.hypot(a.x - b.x, a.y - b.y) > 0.01 }
+function turn({ world }: Draft, id: string, to: Location): void {
+  const at = world.places[id]!
+  if (Math.hypot(to.x - at.x, to.y - at.y) > 0.01) world.places[id] = { ...at, facing: Math.round((Math.atan2(to.x - at.x, to.y - at.y) * 180) / Math.PI) }
+}
+/** The dice of one creature for noticing or for hiding. They lie until a minute has passed. */
+function throwFor(draft: Draft, id: string, skill: 'perception' | 'stealth'): number {
+  const { world, deps } = draft
+  const key = `${id} ${skill}`
+  const old = world.rolls[key]
+  if (old && world.game.clock - old.clock < KEPT) return old.total
+  const done = change(world.game, deps.content, (w) => w.skillCheck(id, skill, 0, { unseen: true }).total)
+  world.game = done.state
+  world.rolls[key] = { total: done.result, clock: world.game.clock }
+  return done.result
+}
+/** Hidden things in passing, as soon as a hero stands on another square. */
+function findSecrets(draft: Draft, heroes: readonly string[]): void {
+  const { world, deps: { ground, content } } = draft
+  if (!Object.values(world.game.secrets).some((s) => s.found === null)) return
+  const moved = heroes.filter((id) => moves(draft, id))
+  if (moved.length === 0) return
+  const { map, squareOf } = cutSquares(ground, { objects: world.objects })
+  const done = change(world.game, content, (w) => { for (const id of moved) { const at = squareOf(world.places[id]!); if (at) noticeSecrets(w, id, [at], map) } })
+  world.game = done.state
+  for (const event of done.events) draft.events.push({ type: 'rules', event })
+}
+
+// ---- rounds, and what interrupts them ----
+
+const laid = new WeakMap<ScenePatrol, Round | null>()
+/** The round a patrol walks, or null if there is no way. */
+export function roundOf({ scene, ground }: Pick<RunDeps, 'scene' | 'ground'>, patrol: ScenePatrol): Round | null {
+  let round = laid.get(patrol)
+  if (round === undefined) {
+    const points = patrol.points.map((p) => ({ at: locationIn(ground, p), wait: p.wait * 10, ...(p.do === 'stand' ? {} : { does: p.do }) }))
+    laid.set(patrol, (round = layRound(ground, { route: patrol.route, pace: patrol.pace / 5 / BEATS_PER_ROUND, points }, { objects: Object.fromEntries(scene.objects.map((o) => [o.key, o.state])) })))
+  }
+  return round
+}
+/** Where a member of a patrol is after so many beats on the way. */
+function stationOf(deps: RunDeps, round: Round, beat: number, index: number): Place {
+  const on = roundAt(round, beat - index * BEHIND)
+  const { ground } = deps
+  if (on.climbs) return { ...on.at, height: ground.heightAt(on.climbs.from) + (ground.heightAt(on.climbs.to) - ground.heightAt(on.climbs.from)) * on.climbs.share, facing: on.facing }
+  const looks = on.does === 'look-around' ? on.facing + Math.round(70 * Math.sin(beat / 12)) : on.facing
+  if (index === 0) return placeAt(ground, on.at, looks)
+  // Beside each other, so that nobody stands inside somebody else during a rest.
+  const angle = ((on.facing + 90) * Math.PI) / 180
+  return placeAt(ground, steer(ground, on.at, [Math.sin(angle), Math.cos(angle)], 0.9 * Math.ceil(index / 2) * (index % 2 ? 1 : -1) || 0, { objects: {} }, { ...WALKER, opens: true }), looks)
+}
+export function patrolOf(world: StoryWorld, { scene }: Pick<RunDeps, 'scene'>, id: string): { patrol: ScenePatrol; index: number } | null {
+  for (const patrol of scene.patrols) { const index = patrol.who.findIndex((key) => world.ids[key] === id); if (index >= 0) return { patrol, index } }
+  return null
+}
+/** Puts everybody who walks a round where the clock says. */
+export function setOut(world: StoryWorld, deps: RunDeps): void {
+  world.watched = timeOf(world)
+  for (const patrol of deps.scene.patrols) {
+    const round = roundOf(deps, patrol)
+    world.patrols[patrol.key] ??= world.watched
+    if (round) patrol.who.forEach((key, i) => { const id = world.ids[key]; if (id && world.places[id]) world.places[id] = stationOf(deps, round, timeOf(world) - world.patrols[patrol.key]!, i) })
+  }
+}
+/** One beat for everybody who is not with the party: they walk their rounds, go to look, and come back. `except`: those who are in a fight. */
+export function keepWatch(draft: Draft, except: ReadonlySet<string> = new Set()): void {
+  const { world, deps } = draft
+  const { ground, content } = deps
+  const now = draft.time
+  const passed = now - world.watched
+  if (passed <= 0) return
+  // Rest, a journey, a long talk: nobody has watched them meanwhile. By now they are calm again.
+  const long = passed > 2
+  if (long) {
+    for (const [id, errand] of Object.entries(world.errands)) if (!except.has(id)) { world.places[id] = errand.home; delete world.walks[id] }
+    if (passed > SEARCHING) { world.errands = {}; world.notices = {}; world.sneaking = world.sneaking.slice() }
+  }
+  world.watched = now
+  for (const patrol of deps.scene.patrols) {
+    const round = roundOf(deps, patrol)
+    const members = patrol.who.map((key) => world.ids[key]).filter((id): id is string => id !== undefined && world.places[id] !== undefined && !world.game.creatures[id]!.dead)
+    if (!round || members.length === 0) continue
+    world.patrols[patrol.key] ??= now - passed
+    const free = members.filter((id) => !except.has(id) && !world.errands[id])
+    const lead = free[0] === undefined ? -1 : members.indexOf(free[0])
+    // The round waits for whoever has gone to look.
+    if (free.length === 0 || lead > 0 && members.some((id) => world.errands[id])) { world.patrols[patrol.key] = world.patrols[patrol.key]! + passed; continue }
+    const walked = now - passed - world.patrols[patrol.key]!
+    if (long) {
+      const shut = round.doors.filter((d) => walked < d.beat && d.beat <= walked + passed || passed >= round.beats || d.beat + round.beats <= walked + passed).sort((a, b) => a.beat - b.beat)
+      for (const door of shut) {
+        if (world.objects[door.object] === 'closed') draft.setObject(door.object, 'open', free[0]!)
+        else if (world.objects[door.object] === 'locked') { world.patrols[patrol.key] = now - door.beat; break }
+      }
+    }
+    const next = members.map((_, i) => stationOf(deps, round, now - world.patrols[patrol.key]!, i))
+    const stopped = !long && members.some((id, i) => {
+      if (!free.includes(id)) return false
+      const [from, to] = [world.places[id]!, next[i]!]
+      const far = Math.hypot(to.x - from.x, to.y - from.y)
+      if (far < 1e-4) return false
+      if (from.layer === to.layer && !draft.openAhead(id, from, { x: to.x + ((to.x - from.x) / far) * 0.6, y: to.y + ((to.y - from.y) / far) * 0.6, layer: to.layer }, [])) return true
+      // Somebody stands in the way: they wait until the way is free.
+      return Object.entries(world.places).some(([other, p]) => !members.includes(other) && !world.game.creatures[other]?.dead && p.layer === to.layer && Math.hypot(p.x - to.x, p.y - to.y) < 0.7 && Math.hypot(p.x - to.x, p.y - to.y) < Math.hypot(p.x - from.x, p.y - from.y))
+    })
+    if (stopped) world.patrols[patrol.key] = world.patrols[patrol.key]! + passed
+    else for (const id of free) world.places[id] = next[members.indexOf(id)]!
+  }
+  for (const [id, errand] of Object.entries(world.errands)) {
+    if (except.has(id)) continue
+    if (!world.places[id] || world.game.creatures[id]?.dead) { delete world.errands[id]; continue }
+    if (errand.do === 'search') {
+      if (now < errand.until) { world.places[id] = { ...world.places[id]!, facing: world.places[id]!.facing + (now % 4 === 0 ? 11 : 0) }; continue }
+      // Nothing there. Back to work, and calm again.
+      delete world.notices[id]
+      const way = findWay(ground, world.places[id]!, errand.home, { objects: world.objects }, walkerOf(world.game, content, id))
+      world.errands[id] = { ...errand, do: 'return' }
+      if (way) world.walks[id] = { way, spent: 0, pace: STROLL }
+    }
+    if (world.walks[id]) { draft.walkOn(id, world.walks[id].pace ?? STROLL, []); if (world.walks[id]) continue }
+    if (errand.do === 'look') world.errands[id] = { ...errand, do: 'search', until: now + SEARCHING }
+    if (world.errands[id]!.do === 'return') {
+      if (Math.hypot(world.places[id]!.x - errand.home.x, world.places[id]!.y - errand.home.y) < 0.5) world.places[id] = errand.home
+      delete world.errands[id]
+    }
+  }
+}
+/** Somebody has seen or heard something: they turn to it, and go to look. */
+export function goAndSee(draft: Draft, id: string, to: Location, startled = true): void {
+  const { world, deps: { ground, content } } = draft
+  const at = world.places[id]!
+  const old = world.errands[id]
+  if (old && !startled && old.do !== 'return' && Math.hypot(old.to.x - to.x, old.to.y - to.y) < 1.5) return
+  const home = old?.home ?? { ...at }
+  turn(draft, id, to)
+  const way = findWay(ground, at, freePlace(world, { ground, content }, id, to), { objects: world.objects }, walkerOf(world.game, content, id))
+  world.errands[id] = { do: way ? 'look' : 'search', to: { x: to.x, y: to.y, layer: to.layer }, home, left: old?.left ?? draft.time, until: draft.time + SEARCHING }
+  if (way) world.walks[id] = { way, spent: 0, pace: STROLL }
+  else delete world.walks[id]
+}
+export const looksNow = (draft: Draft): boolean => draft.time % GLANCE === 0
+/** What the light is like where somebody stands, for the display. */
+export const lightWhere = (world: StoryWorld, deps: RunDeps, id: string): Light => (world.places[id] ? lightAt(deps.ground, world.places[id], lightOf(world, deps), { objects: world.objects }) : LIGHTS[2])

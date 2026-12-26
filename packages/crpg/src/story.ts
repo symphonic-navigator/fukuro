@@ -1,10 +1,10 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
 import { addItem, answer, change, checkKind, checkNames, equip, execute, kindOf, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, whyNot, type Command, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
-import { createStory, readContent, type AnyHook, type Story } from '@fukuro/story'
+import { createStory, nameOf, readContent, type AnyHook, type Story } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { joinParty, leaveParty } from './party.ts'
 import { newRun, type RunState } from './run.ts'
-import { OBJECT_STATES, type ObjectState } from './scene.ts'
+import { OBJECT_STATES, STANCES, type Faction, type ObjectState, type Stance } from './scene.ts'
 
 /** The running game: the rules, what only the story asks for, and who stands where. Plain data, and one save. */
 export interface StoryWorld extends RunState {
@@ -110,6 +110,7 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
         arrive: { params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
         'set-object': { params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down.' },
+        'set-stance': { params: { faction: 'any', to: 'any' }, doc: 'What a faction thinks of the party from now on: ally, neutral, foe or extreme.' },
         'walk-off': { params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
       },
       actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost'], doc: 'A fight.' }, ...words.actions },
@@ -170,6 +171,11 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
           if (!OBJECT_STATES.includes(to)) throw new Error(`"${to}" is no state of an object. Possible: ${OBJECT_STATES.join(', ')}.`)
           return { ...world, objects: { ...world.objects, [object]: to } }
         }
+        case 'set-stance': {
+          const [faction, to] = [String(effect.with['faction']), String(effect.with['to']) as Stance]
+          if (!STANCES.includes(to)) throw new Error(`"${to}" is no stance. Possible: ${STANCES.join(', ')}.`)
+          return { ...world, stances: { ...world.stances, [nameOf(faction)]: to } }
+        }
         case 'walk-off': return { ...world, here: without(world.here, character) }
         default: throw new Error(`Nobody has said what "${effect.do}" does.`)
       }
@@ -185,7 +191,8 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
       if (creature === undefined || !world.game.creatures[creature]) return world
       const friend = world.game.party.some((m) => m.creature === creature)
       const side = hostile ? FOES : friend ? HEROES : OTHERS
-      if (world.game.creatures[creature].side === side) return world
+      if (!hostile && world.grudges.includes(creature)) world = { ...world, grudges: world.grudges.filter((id) => id !== creature) }
+      if (world.game.creatures[creature]!.side === side) return world
       return edit(world, (w) => { w.creature(creature).side = side; w.touch() })
     },
     witnesses(world, victim) {
@@ -282,3 +289,7 @@ export function openStory(rules: Content, { definitions, hooks = [], words = {} 
   const known = itemsForStory(rules).filter((d) => !mine.has((d.data as { id: string }).id))
   return createStory({ content: readContent({ definitions: [...known, ...definitions], vocabulary: host.vocabulary, hooks }).content, host })
 }
+
+/** The groups of a story as factions, for the scenes it is told in. They go by their names without the stamp. */
+export const factionsOf = (story: Pick<Story<StoryWorld>, 'content'>): Record<string, Faction> =>
+  Object.fromEntries(story.content.all('group').map((g) => [nameOf(g.id), { name: g.name, as: g.as ?? 'foe', toward: Object.fromEntries(Object.entries(g.toward ?? {}).map(([id, s]) => [nameOf(id), s])) }]))
