@@ -20,7 +20,7 @@ test.each(catalog.list('wall', 'door').map((a) => [a.id]))('%s fills the length 
   expect(size.x).toBeGreaterThan(3.7)
   expect(size.x).toBeLessThan(4.5)
 })
-const POSES: PoseName[] = ['idle', 'walk', 'swing', 'shoot', 'bite', 'cast', 'hurt', 'dodge']
+const POSES: PoseName[] = ['idle', 'walk', 'swing', 'shoot', 'bite', 'cast', 'hurt', 'dodge', 'talk']
 test.each(catalog.list('figure').map((a) => [a.id]))('%s is one mesh and moves in every pose', (id) => {
   const figure = catalog.get(id, 'figure')!.build({ asset: id })
   expect(count(figure.object)).toBe(1)

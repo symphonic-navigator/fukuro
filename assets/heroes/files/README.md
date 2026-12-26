@@ -1,8 +1,8 @@
-# Files of the heroes
+# Models, voices and music
 
-Models (`brana.glb`) and recordings (`brana-strike-1.mp3`) belong here. They are not in the repository.
+Models (`brana.glb`), voices (`brana-strike-1.mp3`, `line-<ID>.mp3`) and music (`music-tavern.mp3`) belong here. They are not in the repository.
 
-Everything works without them: the hero gets the figure built by code, and nobody speaks.
+Everything works without them: a figure built by code stands in, and nothing sounds. Recipes: [models](../../../docs/cookbook/add-a-creature-model.md), [voices](../../../docs/cookbook/give-a-story-voices.md), [music](../../../docs/cookbook/add-music-to-a-scene.md).
 
 ## A model
 
@@ -14,4 +14,6 @@ Everything works without them: the hero gets the figure built by code, and nobod
 
 ## Recordings
 
-`<voice>-<moment>-<take>.mp3`, takes from 1 to 4. Moments are `start`, `move`, `strike`, `hurt`, `won` and `down`.
+- `<voice>-<moment>-<take>.mp3`, takes from 1 to 4: calls in a fight. Moments are `start`, `move`, `strike`, `hurt`, `won` and `down`.
+- `line-<ID>.mp3`: a line of a dialogue, by the permanent ID of its text. `pnpm story lines` lists them.
+- `music-<name>.mp3`: music and sounds of a place, named in the field `music` of a scene.

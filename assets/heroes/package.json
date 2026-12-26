@@ -4,7 +4,20 @@
   "description": "Heroes from model files, with their voices",
   "license": "MPL-2.0",
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@fukuro/assets-base": "workspace:*", "@fukuro/render": "workspace:*", "three": "0.188.0" },
-  "devDependencies": { "@types/three": "0.188.0", "vite": "8.4.6" }
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@fukuro/assets-base": "workspace:*",
+    "@fukuro/render": "workspace:*",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "@types/three": "0.188.0",
+    "sharp": "0.35.6",
+    "vite": "8.4.6"
+  }
 }

@@ -9,7 +9,7 @@ const lattice = new Float32Array(65536).map((_, i) => { const s = Math.sin(i * 1
 /** Place in the table of random numbers for a cell. These two functions run millions of times, so they make no objects. */
 const cell = (x: number, y: number, period: number, salt: number) => (Math.imul(wrap(x, period) + salt * 57, 1597) + Math.imul(wrap(y, period) + salt * 131, 51749)) & 65535
 /** Tiling gradient noise. */
-function swirl(x: number, y: number, period: number, salt = 0): number {
+export function swirl(x: number, y: number, period: number, salt = 0): number {
   const i = Math.floor(x * period)
   const j = Math.floor(y * period)
   const a = x * period - i
@@ -28,7 +28,7 @@ function swirl(x: number, y: number, period: number, salt = 0): number {
   const low = n01 + (n11 - n01) * u
   return top + (low - top) * v
 }
-function cloudy(x: number, y: number, period: number, octaves = 5): number {
+export function cloudy(x: number, y: number, period: number, octaves = 5): number {
   let sum = 0
   let level = 0.5
   for (let i = 0; i < octaves; i++, period *= 2, level *= 0.5) sum += level * swirl(x, y, period)
@@ -40,7 +40,7 @@ function ridges(x: number, y: number, period: number): number {
   return sum
 }
 /** Nearest and second nearest scattered point, and a number that belongs to the nearest. */
-function pebbles(x: number, y: number, period: number, salt = 0): [number, number, number] {
+export function pebbles(x: number, y: number, period: number, salt = 0): [number, number, number] {
   x *= period
   y *= period
   const [i, j] = [Math.floor(x), Math.floor(y)]
@@ -63,7 +63,7 @@ function pebbles(x: number, y: number, period: number, salt = 0): [number, numbe
 }
 const down = (a: number, b: number, x: number) => 1 - smooth(b, a, x)
 
-type Relief = (x: number, y: number) => [height: number, variation: number]
+export type Relief = (x: number, y: number) => [height: number, variation: number]
 const rock: Relief = (x, y) => {
   const w = [x + cloudy(x, y, 5, 3) * 0.07, y + cloudy(x + 0.37, y, 5, 3) * 0.07] as const
   const [c, d] = [pebbles(...w, 7), pebbles(...w, 19, 1)]
@@ -83,21 +83,26 @@ const water: Relief = (x, y) => {
   const c = pebbles(x + swirl(x, y, 9, 5) * 0.035, y + swirl(x, y, 9, 6) * 0.035, 9)
   return [0.5 + 0.9 * (swirl(...w, 6) * 0.5 + swirl(...w, 13) * 0.28 + swirl(...w, 27) * 0.13 + swirl(x, y, 51) * 0.05), Math.pow(1 - smooth(0, 0.55, c[1] - c[0]), 2.4)]
 }
-function bake(relief: Relief, strength: number): DataTexture {
-  const [heights, data] = [new Float32Array(SIDE * SIDE), new Uint8Array(SIDE * SIDE * 4)]
+/** Works out a tile as bytes: slope, height and variation. */
+export function tile(relief: Relief, strength: number, side = SIDE): Uint8Array<ArrayBuffer> {
+  const [heights, data] = [new Float32Array(side * side), new Uint8Array(side * side * 4)]
   const byte = (n: number) => Math.max(0, Math.min(255, Math.round(n * 255)))
-  for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
-    const [h, v] = relief((i + 0.5) / SIDE, (j + 0.5) / SIDE)
-    heights[j * SIDE + i] = h
-    data[(j * SIDE + i) * 4 + 3] = byte(v)
+  for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
+    const [h, v] = relief((i + 0.5) / side, (j + 0.5) / side)
+    heights[j * side + i] = h
+    data[(j * side + i) * 4 + 3] = byte(v)
   }
-  const mask = SIDE - 1
-  for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
-    const o = (j * SIDE + i) * 4
-    data[o] = byte(0.5 - (heights[j * SIDE + ((i + 1) & mask)]! - heights[j * SIDE + ((i - 1) & mask)]!) * strength * 0.5)
-    data[o + 1] = byte(0.5 - (heights[((j + 1) & mask) * SIDE + i]! - heights[((j - 1) & mask) * SIDE + i]!) * strength * 0.5)
-    data[o + 2] = byte(heights[j * SIDE + i]!)
+  const mask = side - 1
+  for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
+    const o = (j * side + i) * 4
+    data[o] = byte(0.5 - (heights[j * side + ((i + 1) & mask)]! - heights[j * side + ((i - 1) & mask)]!) * strength * 0.5)
+    data[o + 1] = byte(0.5 - (heights[((j + 1) & mask) * side + i]! - heights[((j - 1) & mask) * side + i]!) * strength * 0.5)
+    data[o + 2] = byte(heights[j * side + i]!)
   }
+  return data
+}
+function bake(relief: Relief, strength: number): DataTexture {
+  const data = tile(relief, strength)
   const map = new DataTexture(data, SIDE, SIDE, RGBAFormat, UnsignedByteType)
   map.wrapS = map.wrapT = RepeatWrapping
   map.minFilter = LinearMipmapLinearFilter

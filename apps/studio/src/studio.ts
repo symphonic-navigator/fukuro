@@ -4,7 +4,7 @@ import definitions from 'virtual:rules-data'
 import stories from 'virtual:stories'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { HERO_ASSETS } from '@fukuro/assets-heroes'
-import { BarSchema, begin, groundOf, openStory, prepare, prepareNext, type Bar, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { BarSchema, begin, groundOf, openStory, partsNow, prepare, prepareNext, type Bar, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import type { Story } from '@fukuro/story'
 import { sceneView } from './game/scene-view.ts'
 import { pictureNow, readCard, type Card, type Portrait } from '@fukuro/portraits'
@@ -17,10 +17,12 @@ import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import { readSave, Session, type Beginning } from './game/session.ts'
+import { mixOf } from './game/music.ts'
 import { Speaker } from './game/speaker.ts'
+import { Teller } from './game/teller.ts'
 import { Tray, type DiceShown } from './game/tray.ts'
 import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
-import { playDie, playFile, playScore } from './sound.ts'
+import { playDie, playFile, playMusic, playScore } from './sound.ts'
 import { fileName, readScene, writeScene } from './scene-file.ts'
 import { keep, listScenes, recall, storeScene, storeSave } from './storage.ts'
 import { Closeup } from './story/closeup.ts'
@@ -41,8 +43,8 @@ const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Mat
 
 /** The controller, as far as the screen shows it. */
 export type Side = 'log' | 'numbers' | null
-export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; showCamera: boolean; follow: boolean; dice: DiceShown }
-const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, showCamera: false, follow: true, dice: 'mine' }
+export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown }
+const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine' }
 
 export class Studio {
   mode: 'edit' | 'play' = 'edit'
@@ -69,7 +71,12 @@ export class Studio {
   album = new Album(null)
   readonly speaker = new Speaker({
     voiceOf: (id) => voiceOf(this.session?.snapshot.shown.creatures[id]), now: () => performance.now() / 1000, random: Math.random,
-    play: (file) => { if (this.settings.volume > 0) void playFile(file, this.settings.volume) },
+    play: (file) => { if (this.settings.volume > 0) playFile(file, this.settings.volume) },
+  })
+  readonly teller = new Teller({
+    play: (file, done) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done) : null),
+    wait: (seconds, done) => { const timer = setTimeout(done, seconds * 1000); return () => clearTimeout(timer) },
+    speaking: (who) => this.stage?.setTalking(who),
   })
   readonly tray = new Tray({
     shown: () => this.settings.dice, speed: () => this.settings.speed, changed: () => this.#changed(),
@@ -107,7 +114,14 @@ export class Studio {
   #changed(): void {
     this.#version++
     this.#draw()
+    this.#sound()
     for (const listener of this.#listeners) listener()
+  }
+  /** The music of the scene that is being played. It steps back while people talk. */
+  #sound(): void {
+    const { session, tale, settings } = this
+    const fighting = tale ? tale.fighting && !tale.outcome : session?.snapshot.state.encounter?.winner === null
+    playMusic(mixOf({ music: this.mode === 'play' ? session?.scene.music : undefined, fighting, talking: Boolean(tale?.talk || tale?.asking), volume: settings.volume * settings.music }))
   }
   get session(): Session | null { return this.commander?.session ?? null }
   /** Whatever the pointer points for: the story while nobody fights, otherwise the fight. */
@@ -154,6 +168,7 @@ export class Studio {
       }
       this.#shownScene = scene
     }
+    if (scene.parts) stage.setParts(this.tale?.parts ?? partsNow(scene, () => undefined))
     const overlays: Overlays = table ? table.overlays(this.stepping) : editor.overlays(this.settings.showBlocked)
     // In a fight the grid shows only while someone plans a move.
     stage.setOverlays({ ...overlays, grid: this.settings.showGrid && (!commander || commander.actor !== null) })
@@ -254,7 +269,7 @@ export class Studio {
     if (story) {
       const silent = Promise.resolve()
       this.tale = new Tale({
-        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, changed: () => { desk.follow(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, tell: (lines) => this.teller.tell(lines), changed: () => { desk.follow(); this.#changed() },
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.stage?.play(steps) ?? silent, roll: (throws) => this.tray.roll(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states),

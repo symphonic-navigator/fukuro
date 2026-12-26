@@ -1,0 +1,50 @@
+// Reads the lines of a conversation aloud, one after the other. A line without a recording takes as long as reading it.
+import { lineFile } from '@fukuro/assets-heroes'
+
+export interface Line { /** Permanent ID of the text. */ id: string; /** The creature that says it, null for the narrator. */ who: string | null; text: string }
+export interface TellerOptions {
+  /** Plays a recording and calls `done` at its end. Gives back how to stop it, or null when nothing can be heard. */
+  play(file: string, done: () => void): (() => void) | null
+  /** Calls `done` after some seconds. Gives back how to forget it. */
+  wait(seconds: number, done: () => void): () => void
+  /** Who speaks right now, so that they can move. */
+  speaking(who: string | null): void
+}
+const LETTERS_A_SECOND = 15
+/** Between two lines, in seconds. */
+const BREATH = 0.35
+
+export class Teller {
+  #o: TellerOptions
+  #stop: (() => void) | null = null
+  #left: Line[] = []
+  constructor(options: TellerOptions) { this.#o = options }
+  /** Begins with new lines, whatever is still being said. */
+  tell(lines: Line[]): void {
+    this.hush()
+    this.#left = [...lines]
+    this.#next()
+  }
+  hush(): void {
+    this.#left = []
+    this.#stop?.()
+    this.#stop = null
+    this.#o.speaking(null)
+  }
+  #next(): void {
+    const line = this.#left.shift()
+    this.#stop = null
+    this.#o.speaking(line?.who ?? null)
+    if (!line) return
+    let over = false
+    const done = () => {
+      if (over) return
+      over = true
+      this.#o.speaking(null)
+      this.#stop = this.#left.length > 0 ? this.#o.wait(BREATH, () => this.#next()) : null
+    }
+    const file = lineFile(line.id)
+    const stop = (file === null ? null : this.#o.play(file, done)) ?? this.#o.wait(line.text.length / LETTERS_A_SECOND, done)
+    if (!over) this.#stop = () => { over = true; stop() }
+  }
+}

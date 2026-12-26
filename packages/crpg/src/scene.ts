@@ -8,6 +8,7 @@ import { groundOf, layerSecrets, squareAt, statesOf, type FootprintOf, type Land
 import { joinParty, leaveParty, purseOf } from './party.ts'
 
 const Where = z.tuple([z.number(), z.number()])
+const Track = z.string().regex(/^[a-z0-9-]+$/)
 /** Feet above the ground. Whatever says nothing stands on the lowest floor. */
 const Height = z.number().optional()
 /** What a faction, a group or a creature thinks of the party, or of another faction. */
@@ -149,7 +150,13 @@ export const SceneSchema = z.strictObject({
   /** A whole landscape, such as a cave, in place of the floor. It brings its own size. */
   land: z.string().optional(),
   floor: z.string().default('floor.flagstones'),
-  mood: z.enum(['cellar', 'night', 'day', 'cave']).default('cellar'),
+  mood: z.enum(['cellar', 'night', 'day', 'cave', 'tavern']).default('cellar'),
+  /** From where the camera looks at first, in degrees. 45 is from the lower right, 315 from the lower left. */
+  rotation: z.number().min(0).max(360).optional(),
+  /** Things of the landscape that look different when the story says so, such as a door. The first rule that holds wins. */
+  parts: z.record(z.string(), z.array(z.strictObject({ state: z.string(), is: z.union([z.boolean(), z.number(), z.string()]).default(true), shows: z.string() }))).optional(),
+  /** Recordings `music-<name>.mp3`: while nobody fights, in a fight, and what the place itself sounds like. */
+  music: z.strictObject({ calm: Track.optional(), fight: Track.optional(), around: Track.optional() }).optional(),
   /** How bright it is away from all lamps. Without it the mood decides. */
   light: z.enum(LIGHTS).optional(),
   walls: z.array(z.strictObject({ asset: z.string(), from: Where, to: Where, thickness: z.number().min(0.2).max(3).default(1), height: Height })).default([]),
@@ -170,6 +177,14 @@ export const SceneSchema = z.strictObject({
   items: z.array(ItemSpecSchema).default([]),
 })
 export type Scene = z.infer<typeof SceneSchema>
+
+/** How the parts of the landscape look, by what the story knows. Parts without a rule that holds are left out. */
+export function partsNow(scene: Scene, valueOf: (state: string) => unknown): Record<string, string> {
+  return Object.fromEntries(Object.entries(scene.parts ?? {}).flatMap(([part, rules]) => {
+    const rule = rules.find(({ state, is }) => valueOf(state) === is)
+    return rule ? [[part, rule.shows]] : []
+  }))
+}
 
 export interface Prepared {
   state: GameState
