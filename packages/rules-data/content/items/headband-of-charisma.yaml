@@ -4,3 +4,4 @@ text: +2 Charisma.
 slot: head
 features: [feature.headband-of-charisma]
 price: 4000
+weight: 1

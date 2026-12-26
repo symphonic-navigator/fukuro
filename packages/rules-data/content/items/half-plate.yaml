@@ -3,3 +3,4 @@ name: Half-Plate
 slot: armor
 armor: { kind: heavy, bonus: 8, maxDex: 0, checkPenalty: -7, spellFailure: 40, slows: true }
 price: 600
+weight: 50

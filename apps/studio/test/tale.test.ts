@@ -90,11 +90,12 @@ describe('walking through the tavern', () => {
     const game = open()
     const { tale, ids, session, seen } = game
     const pell = ids['pell']!
-    const armor = () => Object.values(session.snapshot.state.items).find((i) => i.base === 'item.chain-shirt' && i.where.at !== 'ground' && i.where.creature === pell)!
+    const { id: shirt } = Object.values(session.snapshot.state.items).find((i) => i.base === 'item.chain-shirt' && i.where.at === 'worn' && i.where.creature === pell)!
+    const armor = () => session.snapshot.state.items[shirt]!
     await tale.start()
     expect(tale.dress({ type: 'stow', actor: pell, item: armor().id })).toBeNull()
-    expect(armor().where.at).toBe('carried')
-    expect(tale.game.world.game.items[armor().id]!.where.at).toBe('carried')
+    expect(armor().where).toEqual({ at: 'in', container: 'bag' })
+    expect(tale.game.world.game.items[armor().id]!.where.at).toBe('in')
     expect(seen.actors.find((a) => a.id === pell)!.look['armor']).toBe('none')
     expect(tale.dress({ type: 'stow', actor: pell, item: armor().id })).toBe('is not worn')
     await clickOn(game, ids['hedda']!)

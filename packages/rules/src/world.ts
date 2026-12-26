@@ -11,7 +11,7 @@ import { MOMENTS, type DamagePart, type Moment, type Moments, type Option } from
 import { lookupName } from './registry.ts'
 import { BANDS, type Ability, type Action, type Duration, type Ends, type Feature, type Json, type Listener, type Skill, type When } from './schema.ts'
 import { baseParts, baseSpeed, checkKind, saveBase, skillRanks } from './stats.ts'
-import type { AttackSlot, CreatureState, GameState, Instance, ItemState, Point } from './state.ts'
+import { BAG, type AttackSlot, type CreatureState, type GameState, type Instance, type ItemState, type Point } from './state.ts'
 
 export interface Query {
   tags?: string[]
@@ -390,7 +390,8 @@ export class World {
         if (zone) collect({ feature: this.content.feature(instance.feature), instance, bearer: zone.source, owner: zone.source, item: null, zone: zone.id })
       } else if (moment === 'rest' && instance.bearer.kind === 'item') {
         const where = this.state.items[instance.bearer.id]?.where
-        if (where?.at === 'carried') collect({ feature: this.content.feature(instance.feature), instance, bearer: where.creature, owner: where.creature, item: instance.bearer.id, zone: null })
+        const keeper = where?.at === 'carried' ? where.creature : where?.at === 'in' && where.container === BAG ? this.state.party[0]?.creature : undefined
+        if (keeper !== undefined && this.state.creatures[keeper]) collect({ feature: this.content.feature(instance.feature), instance, bearer: keeper, owner: keeper, item: instance.bearer.id, zone: null })
       }
     }
     found.sort((a, b) =>
@@ -573,7 +574,7 @@ export class World {
       if (bearer === null) continue
       // A skill has no memory, so writing to its state fails instead of being forgotten.
       const instance: Instance = { id: skill.id, feature: skill.id, bearer: { kind: 'creature', id: bearer }, source: 'build', ends: [], state: Object.freeze({}) as Record<string, never> }
-      const feature = { id: skill.id, name: skill.name, tags: skill.tags, kind: 'class-feature', modifiers: [], rules: [], reductions: [], actions: [], features: [], attacks: [], resources: {}, state: {}, on: {}, prerequisites: [], stacking: 'ignore' } satisfies Feature
+      const feature = { id: skill.id, name: skill.name, tags: skill.tags, kind: 'class-feature', modifiers: [], rules: [], reductions: [], actions: [], features: [], attacks: [], resources: {}, state: {}, on: {}, prerequisites: [], worth: 0, stacking: 'ignore' } satisfies Feature
       const active: Active = { feature, instance, bearer, owner: bearer, item: null, zone: null }
       const other = bearer === event.actor ? event.target : event.actor
       if (this.holds(listener.when, active, { tags: event.tags, ...(other === null ? {} : { target: other }) })) this.runHandler(moment, listener, active, event)

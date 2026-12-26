@@ -84,7 +84,7 @@ describe('the next fight', () => {
     expect(orcs.map((c) => [c.dead, c.damage])).toEqual([[false, 0], [false, 0]])
     // Nothing is left of the old ones.
     const owners = new Set(Object.keys(next.state.creatures))
-    for (const item of Object.values(next.state.items)) expect(item.where.at !== 'ground' && owners.has(item.where.creature)).toBe(true)
+    for (const item of Object.values(next.state.items)) expect(item.where.at === 'in' ? item.where.container === 'bag' : item.where.at !== 'ground' && owners.has(item.where.creature)).toBe(true)
     for (const { bearer } of Object.values(next.state.instances)) expect(bearer.kind === 'item' ? bearer.id in next.state.items : owners.has(bearer.id)).toBe(true)
 
     const hurt = change(state, content, (w) => { w.creature(ids['a']!).damage = 20 }).state

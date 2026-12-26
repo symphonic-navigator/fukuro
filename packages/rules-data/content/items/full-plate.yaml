@@ -3,3 +3,4 @@ name: Full Plate
 slot: armor
 armor: { kind: heavy, bonus: 9, maxDex: 1, checkPenalty: -6, spellFailure: 35, slows: true }
 price: 1500
+weight: 50

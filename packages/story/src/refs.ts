@@ -2,7 +2,7 @@
 import { kindOf, type Json } from './names.ts'
 import type { Condition, Effect, EventQuery } from './schema.ts'
 
-export type RefKind = 'state' | 'character' | 'group' | 'item' | 'place' | 'dialogue' | 'quest' | 'node' | 'option' | 'objective' | 'fact' | 'event' | 'action' | 'effect' | 'unknown'
+export type RefKind = 'state' | 'character' | 'group' | 'item' | 'place' | 'dialogue' | 'quest' | 'merchant' | 'node' | 'option' | 'objective' | 'fact' | 'event' | 'action' | 'effect' | 'unknown'
 export interface Ref { kind: RefKind; id: string; path: PropertyKey[]; writes: boolean }
 type Path = readonly PropertyKey[]
 const words = new Set(['speaker', 'roller', 'main', 'anyone', 'everyone', 'owner', 'player'])

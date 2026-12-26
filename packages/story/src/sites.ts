@@ -1,7 +1,7 @@
 // Every place in the content where a condition, an effect or a hook stands.
 import type { StoryContent } from './content.ts'
 import { kindOf } from './names.ts'
-import type { Condition, ContributionDef, Definition, DialogueDef, Effect, HookUse, NodeDef, OptionDef, QuestDef } from './schema.ts'
+import type { Condition, ContributionDef, Definition, DialogueDef, Effect, HookUse, MerchantDef, NodeDef, OptionDef, QuestDef } from './schema.ts'
 
 type Path = readonly PropertyKey[]
 /** Who can be meant there: "talk" knows a speaker, "derived" an owner, "world" neither. */
@@ -9,7 +9,7 @@ export type Where = 'talk' | 'derived' | 'world'
 export type Site =
   | { is: 'condition'; value: Condition; path: Path; where: Where }
   | { is: 'effect'; value: Effect; path: Path; where: Where }
-  | { is: 'hook'; value: HookUse; path: Path; at: 'options' | 'preflight' }
+  | { is: 'hook'; value: HookUse; path: Path; at: 'options' | 'preflight' | 'stock' }
 
 const condition = (value: Condition | undefined, path: Path, where: Where): Site[] => (value === undefined ? [] : [{ is: 'condition', value, path, where }])
 const effects = (list: readonly Effect[], path: Path, where: Where): Site[] => list.map((value, i) => ({ is: 'effect', value, path: [...path, i], where }))
@@ -49,6 +49,13 @@ export function sitesOf(def: Definition): Site[] {
         ...condition(c.when, ['when'], 'talk'), ...c.lines.flatMap((l, i) => condition(l.when, ['lines', i, 'when'], 'talk')), ...c.add.flatMap((o, i) => optionSites(o, ['add', i])), ...c.replace.flatMap((r, i) => optionSites(r.by, ['replace', i, 'by'])),
         ...c.nodes.flatMap((n, i) => nodeSites(n, ['nodes', i])), ...hooks(c.hooks, ['hooks']),
         ...(c.preflight?.hook ? [{ is: 'hook' as const, value: c.preflight.hook, path: ['preflight', 'hook'], at: 'preflight' as const }] : []),
+      ]
+    }
+    case 'merchant': {
+      const m = def as MerchantDef
+      return [
+        ...m.stock.flatMap((s, i) => condition(s.when, ['stock', i, 'when'], 'world')), ...m.articles.flatMap((a, i) => condition(a.when, ['articles', i, 'when'], 'world')),
+        ...m.hooks.map((value, i): Site => ({ is: 'hook', value, path: ['hooks', i], at: 'stock' })),
       ]
     }
     case 'playthrough': {

@@ -6,3 +6,4 @@ tags: [potion]
 use: action.enlarge-person
 useLevel: 1
 price: 50
+weight: 0.1

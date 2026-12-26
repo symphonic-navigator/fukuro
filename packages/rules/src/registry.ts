@@ -16,6 +16,7 @@ export const STATS: Record<string, NameInfo> = {
   speed: { doc: 'Land speed in feet.' },
   'size-steps': { doc: 'Counts as this many sizes larger (or smaller).' },
   reach: { doc: 'Natural reach in feet.' },
+  carry: { doc: 'How many pounds somebody can carry: the heavy load of the rulebook, by Strength and size. The bag of the party holds the sum.' },
   cmb: { doc: 'Combat maneuver bonus. Tags: trip, disarm, bull-rush.' },
   cmd: { doc: 'Combat maneuver defense. Tags: trip, disarm, bull-rush.' },
   'crit.multiplier': { doc: 'Added to the critical multiplier of a weapon.' },

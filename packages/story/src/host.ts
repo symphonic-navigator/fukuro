@@ -2,7 +2,7 @@
 import type { Json } from './names.ts'
 import type { FateName } from './schema.ts'
 
-export const PARAM_KINDS = ['text', 'number', 'flag', 'character', 'item', 'place', 'dialogue', 'any'] as const
+export const PARAM_KINDS = ['text', 'number', 'flag', 'character', 'item', 'place', 'dialogue', 'merchant', 'any'] as const
 export type ParamKind = (typeof PARAM_KINDS)[number]
 /** Parameters by name. A name with a question mark at the end may be left out. */
 export type ParamsOf = Record<string, ParamKind>
@@ -16,6 +16,8 @@ export interface Vocabulary {
   actions: Record<string, { params: ParamsOf; outcomes: string[]; /** Outcomes a dialogue does not have to mention, and the one that stands for them there. */ otherwise?: Record<string, string>; doc?: string }>
   /** Events the game reports, beyond those the engine knows. */
   events: Record<string, { params: ParamsOf; doc?: string }>
+  /** What an entry in the stock of a merchant may say with "as". Without it nothing is checked. */
+  goods?: ParamsOf
   /** Kinds of interaction beyond talk, open, pick-up, use, trade and enter. */
   interactions: string[]
 }

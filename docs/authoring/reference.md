@@ -80,6 +80,7 @@ Use them as `stat:` in a modifier.
 | `speed` | Land speed in feet. |
 | `size-steps` | Counts as this many sizes larger (or smaller). |
 | `reach` | Natural reach in feet. |
+| `carry` | How many pounds somebody can carry: the heavy load of the rulebook, by Strength and size. The bag of the party holds the sum. |
 | `cmb` | Combat maneuver bonus. Tags: trip, disarm, bull-rush. |
 | `cmd` | Combat maneuver defense. Tags: trip, disarm, bull-rush. |
 | `crit.multiplier` | Added to the critical multiplier of a weapon. |

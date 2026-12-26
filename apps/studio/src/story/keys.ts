@@ -6,9 +6,15 @@ import type { Tale } from './tale.ts'
 export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, repeat, shiftKey, target }: KeyboardEvent): boolean {
   const key = raw.toLowerCase()
   const once = (run: () => void) => { if (!repeat) run(); return true }
+  if (tale.goods) {
+    if (key === 'escape' || key === 'u') return once(() => tale.goods?.close())
+    if (key === 'z' && tale.goods.canUndo) return once(() => tale.goods?.undo())
+    return !['w', 'a', 's', 'd', 'q', 'e', 'enter', ' ', 'tab', 'shift'].includes(key) && !key.startsWith('arrow')
+  }
   if (key === 'j') return once(() => tale.showJournal())
   if (key === 'escape' && tale.journalOpen) return once(() => tale.showJournal(false))
   if (tale.fighting) return false
+  if (key === 'u' && tale.roaming) return once(() => tale.showBag(true))
   const onButton = (target as HTMLElement | null)?.tagName === 'BUTTON' && !(target as HTMLElement).closest('.no-keys')
   const { talk, asking } = tale
   if (talk || asking) {

@@ -4,3 +4,4 @@ text: +2 Dexterity.
 slot: belt
 features: [feature.belt-of-dexterity]
 price: 4000
+weight: 1

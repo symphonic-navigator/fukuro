@@ -5,3 +5,4 @@ tags: [spears, thrown]
 weapon:
   { training: simple, hands: two, range: 20, damage: 1d8, types: [piercing], crit: [20, 3] }
 price: 2
+weight: 6

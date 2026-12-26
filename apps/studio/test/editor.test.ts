@@ -1,16 +1,20 @@
 import { SceneSchema } from '@fukuro/crpg'
 import { Catalog, type Hit } from '@fukuro/render'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, rulesContent } from '@fukuro/rules-data'
+import { loadDefinitions } from '@fukuro/rules-data/node'
+import { loadFolder } from '@fukuro/story/node'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { begin, playOut, prepare } from '@fukuro/crpg'
 import { look } from '@fukuro/rules'
 import { Editor } from '../src/editor.ts'
+import { itemsOfStories } from '../src/story/library.ts'
 import { readScene, writeScene } from '../src/scene-file.ts'
 
-const content = loadRules()
+const definitions = loadDefinitions()
+// Scenes of a story may use its items.
+const content = rulesContent(definitions, itemsOfStories({ tavern: { definitions: loadFolder(new URL('../../../stories/tavern', import.meta.url).pathname) } }, definitions))
 const catalog = new Catalog(BASE_ASSETS)
 const at = (x: number, y: number, more: Partial<Hit> = {}): Hit => ({ point: { x, y }, square: { x: Math.floor(x), y: Math.floor(y) }, actor: null, thing: null, ...more })
 const make = () => new Editor(content, catalog, SceneSchema.parse({

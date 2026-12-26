@@ -1,9 +1,10 @@
 // The world while nobody fights: who stands where, who walks, what is open. One order comes in, the next world comes out.
 // Time runs in beats, ten to a second. No clock and no chance in here, so the same orders always give the same world.
-import { change, execute, look, sizeOf, SPACE, type BattleMap, type Content, type GameEvent, type GameState, type Point } from '@fukuro/rules'
+import { addItem, change, container, COPPER, execute, look, sizeOf, SPACE, type BattleMap, type Content, type GameEvent, type GameState, type Point } from '@fukuro/rules'
 import { along, CELLS, findWay, placeNear, sees, steer, WALKER, type Ground, type Location, type Now, type ObjectStates, type Walker, type Way } from '@fukuro/world'
 import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { statesOf } from './ground.ts'
+import { belongsToParty, containerOf } from './goods.ts'
 import { keepWatch, looksNow, watch } from './meet.ts'
 import type { Faction, ObjectState, Scene, SceneObject, Stance } from './scene.ts'
 import type { StoryWorld } from './story.ts'
@@ -74,6 +75,10 @@ export interface RunState {
   objects: Record<string, ObjectState>
   walks: Record<string, Walk>
   march: March
+  /** What lies around: fallen enemies, and things on the ground. The things themselves are in the container of the same name. */
+  piles: Record<string, Pile>
+  /** What merchants have sold: entry in the stock → how many, and since when. */
+  sold: Record<string, { since: number; counts: Record<string, number> }>
   /** Entry of the scene → creature. */
   ids: Record<string, string>
   /** What the story has made of a faction. */
@@ -97,7 +102,14 @@ export interface RunState {
   rounds: { gone: Record<string, number> } | null
   brawl: Brawl | null
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null })
+export interface Pile extends Place {
+  name: string
+  /** The creature, if it is a body. Bodies stay, other piles are gone once they are empty. */
+  of: string | null
+  /** Somebody has been through it. */
+  searched: boolean
+}
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null })
 
 /** Numbers a game can change. */
 export interface RunSettings {
@@ -135,6 +147,8 @@ export type Order =
 export type RunEvent =
   | { type: 'arrived'; who: string }
   | { type: 'object'; object: string; state: ObjectState; by: string | null }
+  /** Somebody looks into a container. */
+  | { type: 'looks'; container: string; who: string }
   | { type: 'fell'; who: string; feet: number }
   | { type: 'climbs'; who: string }
   /** An enemy grows suspicious. */
@@ -165,9 +179,8 @@ export function walkerOf(game: GameState, content: Content, id: string, more: Pa
 }
 /** Doors the party has the key for. */
 function keysOf(world: StoryWorld, scene: Scene): string[] {
-  const party = new Set(world.game.party.map((m) => m.creature))
-  const held = new Set([...Object.values(world.game.items).flatMap((i) => (i.where.at !== 'ground' && party.has(i.where.creature) ? [i.base] : []))])
-  return scene.objects.filter((o) => o['key-item'] !== undefined && (held.has(o['key-item']) || (world.stash[o['key-item']] ?? 0) > 0)).map((o) => o.key)
+  const held = new Set(Object.values(world.game.items).filter((i) => belongsToParty(world.game, i)).map((i) => i.base))
+  return scene.objects.filter((o) => o['key-item'] !== undefined && held.has(o['key-item'])).map((o) => o.key)
 }
 /** Everybody who can be walked into: `without` are those who make room. */
 export function nowOf(world: StoryWorld, content: Content, without: Iterable<string> = []): Now {
@@ -205,12 +218,27 @@ export function settlePlaces(world: StoryWorld, deps: RunDeps): StoryWorld {
     const fine = at !== null && Math.abs(deps.ground.heights[surface]! - old.height) < 1.5 && deps.ground.open(surface, next.objects)
     next.places[id] = fine ? { ...placeAt(deps.ground, at, old.facing) } : freePlace(next, deps, id, at ?? { x: Math.max(0.5, Math.min(deps.scene.size[0] - 0.5, old.x)), y: Math.max(0.5, Math.min(deps.scene.size[1] - 0.5, old.y)), layer: 0 }, old.facing)
   }
-  return next
+  for (const [id, pile] of Object.entries(next.piles)) {
+    const at = deps.ground.locate(pile.x, pile.y, pile.height)
+    if (at) next.piles = { ...next.piles, [id]: { ...pile, ...placeAt(deps.ground, at, pile.facing) } }
+  }
+  return fillChests(next, deps)
+}
+/** Chests that this world has not seen yet get what the scene puts into them. */
+export function fillChests(world: StoryWorld, { scene, content }: Pick<RunDeps, 'scene' | 'content'>): StoryWorld {
+  const fresh = scene.objects.flatMap((o) => (o.kind === 'chest' && !world.game.containers[containerOf(o)] ? [o] : []))
+  if (fresh.length === 0) return world
+  return { ...world, game: change(world.game, content, (w) => {
+    for (const chest of fresh) {
+      container(w, containerOf(chest)).money = Math.round(chest.money * COPPER)
+      for (const { slot: _, ...item } of chest.items) addItem(w, item, { at: 'in', container: containerOf(chest) })
+    }
+  }).state }
 }
 
 // ---- things ----
 
-export const USES = ['open', 'close', 'unlock', 'pick', 'pull', 'jump'] as const
+export const USES = ['open', 'close', 'unlock', 'pick', 'pull', 'jump', 'look'] as const
 export type Use = (typeof USES)[number]
 /** What can be done with an object in the state it is in, the obvious thing first. */
 export function usesOf(world: StoryWorld, scene: Scene, key: string): Use[] {
@@ -220,9 +248,10 @@ export function usesOf(world: StoryWorld, scene: Scene, key: string): Use[] {
   const state = world.objects[key]
   if (state === 'locked') return [...(keysOf(world, scene).includes(key) ? ['unlock' as const] : []), ...(object.dc !== undefined ? ['pick' as const] : [])]
   if (state === 'closed') return ['open']
+  if (object.kind === 'chest') return ['look', 'close']
   return object.kind === 'trapdoor' ? ['jump', 'close'] : ['close']
 }
-export const nameOfObject = (object: SceneObject): string => object.name ?? { door: 'Door', trapdoor: 'Trapdoor', lever: 'Lever' }[object.kind]
+export const nameOfObject = (object: SceneObject): string => object.name ?? { door: 'Door', trapdoor: 'Trapdoor', lever: 'Lever', chest: 'Chest' }[object.kind]
 /** The middle of a thing. */
 export function middleOf(object: SceneObject): { at: [number, number]; height: number } {
   const at: [number, number] = object.kind === 'door' ? [(object.from[0] + object.to[0]) / 2, (object.from[1] + object.to[1]) / 2] : [object.at[0], object.at[1]]
@@ -231,7 +260,7 @@ export function middleOf(object: SceneObject): { at: [number, number]; height: n
 export function inReach(world: StoryWorld, who: string, object: SceneObject): boolean {
   const place = world.places[who]
   const { at, height } = middleOf(object)
-  return place !== undefined && Math.hypot(place.x - at[0], place.y - at[1]) <= REACH + (object.kind === 'trapdoor' ? Math.max(...object.size) / 2 : 0.2) && Math.abs(place.height - height) <= 5
+  return place !== undefined && Math.hypot(place.x - at[0], place.y - at[1]) <= REACH + (object.kind === 'trapdoor' ? Math.max(...object.size) / 2 : object.kind === 'chest' ? 0.4 : 0.2) && Math.abs(place.height - height) <= 5
 }
 
 /** One world being changed. Everything it holds is its own copy. */
@@ -618,6 +647,7 @@ function use(draft: Draft, { who, object: key, how }: Extract<Order, { do: 'use'
     }
     draft.setObject(key, 'open', who)
   }
+  if (object.kind === 'chest' && (how === 'open' || how === 'unlock' || how === 'look')) draft.events.push({ type: 'looks', container: containerOf(object), who })
   if (how === 'close') {
     const inside = Object.values(world.places).some(({ x, y, layer }) => [...gatesBetween(ground, { x: x - 0.25, y, layer }, { x: x + 0.25, y, layer }), ...gatesBetween(ground, { x, y: y - 0.25, layer }, { x, y: y + 0.25, layer })].some((gate) => ground.gates[gate - 1]!.object === key))
     if (inside) return no('somebody stands in it')

@@ -1,6 +1,6 @@
 // What a hero wears and carries. Pointing at a thing tries it on: the figure wears it and the numbers move, before anything is done.
-import { measures, placeFor, type Measure } from '@fukuro/crpg'
-import { look, slotsFor, whyNot, type AnyCommand, type GameState, type ItemState, type Slot } from '@fukuro/rules'
+import { measures, placeFor, sortStacks, stacksOf, type Measure } from '@fukuro/crpg'
+import { BAG, look, slotsFor, whyNot, type AnyCommand, type GameState, type ItemState, type Slot } from '@fukuro/rules'
 import { Booth } from '@fukuro/render'
 import { ItemSlot, Portrait } from '@fukuro/ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -24,7 +24,12 @@ export function GearPage({ studio, id }: { studio: Studio; id: string }) {
   const { state } = studio.commander!.session.snapshot
   const items = Object.values(state.items)
   const worn = new Map(items.flatMap((i) => (i.where.at === 'worn' && i.where.creature === id ? [[i.where.slot, i] as const] : [])))
-  const carried = items.filter((i) => i.where.at === 'carried' && i.where.creature === id)
+  const ours = state.party.some((m) => m.creature === id)
+  // What the party carries lies in one bag. The same things lie on top of each other.
+  const inBag = (i: ItemState) => (i.where.at === 'in' ? i.where.container === BAG && ours : i.where.at === 'carried' && i.where.creature === id)
+  const stacks = sortStacks(stacksOf({ content }, items.filter(inBag)), 'category')
+  const carried = stacks.map((s) => state.items[s.items.find((it) => it === desk.chosen) ?? s.items[0]!]!)
+  const countOf = (i: ItemState) => stacks.find((s) => s.items.includes(i.id))!.count
   const here = state.encounter?.positions[id]
   const lying = items.filter((i) => here && i.where.at === 'ground' && i.where.point && Math.max(Math.abs(i.where.point.x - here.x), Math.abs(i.where.point.y - here.y)) <= 2)
 
@@ -61,7 +66,7 @@ export function GearPage({ studio, id }: { studio: Studio; id: string }) {
   useEffect(() => {
     const commandTo = (held: Held, to: string) => {
       const i = held.id ? state.items[held.id] : undefined
-      if (!i || (to.startsWith('bag') && i.where.at === 'carried')) return null
+      if (!i || (to.startsWith('bag') && inBag(i))) return null
       return commandFor(i, to.startsWith('worn:') ? (to.slice(5) as Slot) : undefined)
     }
     const place = { problem: (held: Held, to: string) => problemOf(commandTo(held, to)), put: (held: Held, to: string) => run(commandTo(held, to)) }
@@ -69,7 +74,7 @@ export function GearPage({ studio, id }: { studio: Studio; id: string }) {
     return () => { desk.itemPlaces.delete('worn'); desk.itemPlaces.delete('bag') }
   })
 
-  const tile = (i: ItemState, place: string, extra: { label?: string; start?: boolean } = {}) => (
+  const tile = (i: ItemState, place: string, extra: { label?: string; start?: boolean; count?: number } = {}) => (
     <ItemTile
       key={i.id} item={likeOf(i)} place={place} about={i.id} deed={wordsFor(i)} chosen={i.id === chosen} wanting={desk.welcomes(place)} problem={problemOf(commandFor(i))} {...extra}
       shade={desk.held?.id === i.id || (emptySlot !== null && place === 'bag' && !slotsOf(i).includes(emptySlot))} onPress={press(i)} onLook={point(i.id)} onTake={(e) => takeItem(desk, e, heldOf(i, place))}
@@ -85,7 +90,7 @@ export function GearPage({ studio, id }: { studio: Studio; id: string }) {
   }
 
   const problem = item ? problemOf(commandFor(item)) : null
-  const second = item && item.where.at === 'carried' && slotsOf(item).length > 1 ? slotsOf(item).find((s) => s !== best(item))! : null
+  const second = item && inBag(item) && slotsOf(item).length > 1 ? slotsOf(item).find((s) => s !== best(item))! : null
   return (
     <div className="gear">
       <div className="doll">
@@ -97,9 +102,9 @@ export function GearPage({ studio, id }: { studio: Studio; id: string }) {
       <div className="grid content-start gap-3">
         <Strip now={now} then={trial ? measures(trial.state, content, id) : now} />
         <section data-item-place="bag" className="pack" data-wanting={desk.welcomes('bag') || undefined}>
-          <h3 className="mb-1.5 text-lg font-bold">Backpack</h3>
+          <h3 className="mb-1.5 text-lg font-bold">{ours ? 'The bag of the party' : 'Backpack'}</h3>
           <div className="pack-grid">
-            {carried.map((i) => tile(i, 'bag', { start: i.id === chosen }))}
+            {carried.map((i) => tile(i, 'bag', { start: i.id === chosen, ...(countOf(i) > 1 ? { count: countOf(i) } : {}) }))}
             {Array.from({ length: Math.max(0, ROOM - carried.length) }, (_, i) => <ItemSlot key={i} name="empty" />)}
           </div>
         </section>
@@ -116,7 +121,7 @@ export function GearPage({ studio, id }: { studio: Studio; id: string }) {
       ) : (
         <div className="ui-facts"><h3>{emptySlot ? SLOT_NAMES[emptySlot] : 'Gear'}</h3><p>{emptySlot ? (() => {
           const fitting = carried.filter((i) => slotsOf(i).includes(emptySlot))
-          return fitting.length > 0 ? `Nothing there. In the backpack: ${fitting.map((i) => nameOfItem(likeOf(i))).join(', ')}.` : 'Nothing there, and nothing in the backpack that fits.'
+          return fitting.length > 0 ? `Nothing there. In the bag: ${fitting.map((i) => nameOfItem(likeOf(i))).join(', ')}.` : 'Nothing there, and nothing in the bag that fits.'
         })() : 'Point at something to try it on. Press it or drag it to its place.'}</p></div>
       )}
     </div>

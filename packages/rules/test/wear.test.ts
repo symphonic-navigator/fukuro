@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { BAG } from '../src/index.ts'
 import { soldier, table } from './fixtures.ts'
 
 const GEAR = [{ item: 'item.sword' }, { item: 'item.shield' }, { item: 'item.mail' }, { item: 'item.ring' }, { item: 'item.spear' }]
-const inventory = (t: ReturnType<typeof table>, id: string) => t.look((w) => Object.fromEntries(Object.values(w.state.items).filter((i) => i.where.at !== 'ground' && i.where.creature === id).map((i) => [i.base, { id: i.id, at: i.where.at === 'worn' ? i.where.slot : null }])))
+const inventory = (t: ReturnType<typeof table>, id: string) => t.look((w) => Object.fromEntries(Object.values(w.state.items).filter((i) => ('creature' in i.where && i.where.creature === id) || (i.where.at === 'in' && i.where.container === BAG)).map((i) => [i.base, { id: i.id, at: i.where.at === 'worn' ? i.where.slot : null }])))
 
 describe('dressing', () => {
   it('is free between fights, armor and rings included', () => {

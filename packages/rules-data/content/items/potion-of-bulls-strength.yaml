@@ -6,3 +6,4 @@ tags: [potion]
 use: action.bulls-strength
 useLevel: 3
 price: 300
+weight: 0.1
