@@ -8,6 +8,10 @@ export interface Limits { near: number; far: number; pitch?: number | [number, n
 /** Where the camera is. Places in squares: `at` is what it looks at, `eye` is itself, with its height last. Angles in degrees. */
 export interface CameraReport { at: [number, number]; eye: [number, number, number]; rotation: number; tilt: number; zoom: number }
 
+/** Where to look, in the numbers of a report. What is left out stays as it is. */
+export type Shot = Partial<Pick<CameraReport, 'at' | 'rotation' | 'tilt' | 'zoom'>>
+interface Kept { x: number; z: number; yaw: number; pitch: number; distance: number; loose: boolean; limits: Limits; hold: boolean }
+
 export class TableCamera {
   readonly camera = new PerspectiveCamera(28, 1, 1, 200)
   readonly target = new Vector3()
@@ -22,6 +26,8 @@ export class TableCamera {
   #limits: Limits = { near: 7, far: 80 }
   /** Somebody moved the camera, so it follows nobody for now. */
   loose = false
+  /** What pop() goes back to, the latest last. */
+  #kept: Kept[] = []
   #free = new Vector2(1, 1)
   #shifted = new Vector2()
 
@@ -36,12 +42,54 @@ export class TableCamera {
     this.#bounds = size
     this.clamp()
   }
+  /**
+   * Puts by where the camera is and what its limits are. The function that comes back restores it, and whatever was put by later is forgotten.
+   * `hold`: until then the camera belongs to one who moves it with put(). Everything else that would move it does nothing.
+   */
+  push(hold = false): () => void {
+    const kept: Kept = { x: this.target.x, z: this.target.z, yaw: this.yaw, pitch: this.pitch, distance: this.distance, loose: this.loose, limits: this.#limits, hold }
+    this.#kept.push(kept)
+    return () => this.#restore(kept)
+  }
+  /** Back to what was put by last. Without anything there it does nothing. */
+  pop(): void { this.#restore(this.#kept.at(-1)) }
+  #restore(kept: Kept | undefined): void {
+    const index = kept ? this.#kept.indexOf(kept) : -1
+    if (!kept || index < 0) return
+    this.#kept.length = index
+    const { x, z, yaw, pitch, distance, loose, limits } = kept
+    this.target.set(x, this.target.y, z)
+    // The shorter way round.
+    this.#now.yaw = yaw + MathUtils.euclideanModulo(this.#now.yaw - yaw + Math.PI, Math.PI * 2) - Math.PI
+    Object.assign(this, { yaw, pitch, distance, loose })
+    this.#limits = limits
+  }
+  /** Somebody holds the camera, and nobody else moves it. */
+  get held(): boolean { return this.#kept.some((kept) => kept.hold) }
+  /** At once, and without limits of zoom and tilt. For whoever holds the camera. */
+  put({ at, rotation, tilt, zoom }: Shot): void {
+    if (at) this.target.set(at[0], this.target.y, at[1])
+    if (rotation !== undefined) this.yaw = MathUtils.degToRad(rotation)
+    if (tilt !== undefined) this.pitch = MathUtils.degToRad(MathUtils.clamp(tilt, 1, 89))
+    if (zoom !== undefined) this.distance = Math.max(1, zoom)
+    this.clamp()
+    const { target, yaw, pitch, distance } = this
+    this.#now.target.set(target.x, this.#now.target.y, target.z)
+    Object.assign(this.#now, { yaw, pitch, distance })
+  }
+  /** What is in the picture at this moment, also while the camera is still on its way. */
+  shown(): Required<Shot> {
+    const { target, yaw, pitch, distance } = this.#now
+    return { at: [target.x, target.z], rotation: MathUtils.radToDeg(yaw), tilt: MathUtils.radToDeg(pitch), zoom: distance }
+  }
   setLimits(limits: Limits): void {
+    if (this.held) return
     this.#limits = limits
     this.rotate(0, 0)
     this.zoom(1)
   }
   rotate(dx: number, dy: number): void {
+    if (this.held) return
     this.yaw -= dx
     this.#tilt(dy)
   }
@@ -53,6 +101,7 @@ export class TableCamera {
   }
   /** Closer or farther. Whoever comes closer also comes closer to `about`, and is there when no closer is possible. */
   zoom(factor: number, about?: { x: number; y: number }): void {
+    if (this.held) return
     const { near, far } = this.#limits
     const before = this.distance
     this.distance = MathUtils.clamp(before * factor, near, far)
@@ -64,6 +113,7 @@ export class TableCamera {
   }
   /** Moves along the ground as seen on the screen, in squares. */
   pan(right: number, forward: number): void {
+    if (this.held) return
     this.loose = true
     const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)]
     this.target.x += right * cos - forward * sin
@@ -71,6 +121,7 @@ export class TableCamera {
     this.clamp()
   }
   look(x: number, z: number): void {
+    if (this.held) return
     this.target.set(x, this.target.y, z)
     this.clamp()
   }
@@ -88,6 +139,7 @@ export class TableCamera {
   }
   /** Everything in view, in the part of the picture that no panel covers. */
   frame(size: [number, number]): void {
+    if (this.held) return
     this.look(size[0] / 2, size[1] / 2)
     const tall = Math.tan(MathUtils.degToRad(this.camera.fov / 2))
     this.distance = MathUtils.clamp((Math.hypot(...size) * 0.42) / (tall * Math.min(1.25, this.#free.x / this.#free.y)) * (this.size.y / this.#free.y), this.#limits.near, this.#limits.far)

@@ -1,7 +1,7 @@
 // Lets "pnpm story check" play a story with the people of its scene: their skills, their bags.
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { groundOf, houseRulesOf, itemsForStory, prepare, sceneWorld, storyHost, storyItems, type StoryWords, type StoryWorld } from '@fukuro/crpg'
+import { groundOf, houseRulesOf, itemsForStory, prepare, sceneWorld, sequenceActions, storyHost, storyItems, type Sequence, type StoryWords, type StoryWorld } from '@fukuro/crpg'
 import type { Content } from '@fukuro/rules'
 import { hero, rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
@@ -12,9 +12,10 @@ import { readScene } from '../apps/studio/src/scene-file.ts'
 export interface SceneHost { rules: Content; host: Host<StoryWorld>; definitions: RawDefinition[]; casts: Record<string, StoryWorld> }
 /**
  * `folder`: import.meta.url of the host.ts, in "stories/<name>" of a game. `scene`: a file in "scenes" of the same game, without ".yaml".
+ * `sequences`: those of the story, so that it can start them.
  * `parties`: heroes in place of those in the scene, such as ["fighter 1"]. The validator plays the story with each of them.
  */
-export function sceneHost(folder: string, scene: string, { parties = {}, words = {} }: { parties?: Record<string, string[]>; words?: StoryWords } = {}): SceneHost {
+export function sceneHost(folder: string, scene: string, { parties = {}, words = {}, sequences = {} }: { parties?: Record<string, string[]>; words?: StoryWords; sequences?: Record<string, Sequence> } = {}): SceneHost {
   const told = loadFolder(fileURLToPath(new URL('.', folder)))
   const own = fileURLToPath(new URL('../../content', folder))
   const definitions = existsSync(own) ? [...loadDefinitions(), ...loadDefinitions(own)] : loadDefinitions()
@@ -29,5 +30,5 @@ export function sceneHost(folder: string, scene: string, { parties = {}, words =
     const it = { ...read.scene, creatures: others }
     return sceneWorld({ scene: it, content: rules, ground: groundOf(it, () => ({ blocks: 'none', x: 0, y: 0 })) }, prepare(it, rules))
   }
-  return { rules, host: storyHost(rules, words, houseRulesOf(told)), definitions: itemsForStory(rules), casts: { scene: cast(null), ...Object.fromEntries(Object.entries(parties).map(([name, heroes]) => [name, cast(heroes)])) } }
+  return { rules, host: storyHost(rules, { ...words, actions: { ...words.actions, ...sequenceActions(sequences) } }, houseRulesOf(told)), definitions: itemsForStory(rules), casts: { scene: cast(null), ...Object.fromEntries(Object.entries(parties).map(([name, heroes]) => [name, cast(heroes)])) } }
 }

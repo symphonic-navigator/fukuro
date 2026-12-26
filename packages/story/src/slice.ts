@@ -28,7 +28,11 @@ function tokensOf(content: StoryContent, ref: Ref): string[] {
     default: return [ref.id]
   }
 }
-const written = (content: StoryContent, effects: readonly Effect[]): string[] => effects.flatMap((e) => refsOfEffect(e)).filter((r) => r.writes).flatMap((r) => tokensOf(content, r))
+const written = (content: StoryContent, effects: readonly Effect[]): string[] => [
+  ...effects.flatMap((e) => refsOfEffect(e)).filter((r) => r.writes).flatMap((r) => tokensOf(content, r)),
+  // Somebody may speak up only because something begins the conversation.
+  ...effects.flatMap((e) => ('start' in e && kindOf(e.start) === 'dialogue' ? [e.start] : [])),
+]
 
 export function sliceOf(content: StoryContent, wanted: readonly string[]): Slice {
   const hookTokens = (uses: readonly HookUse[], write: boolean) => uses.flatMap((u) => { const h = content.hooks.get(u.hook); return h ? [...h.reads, ...h.writes] : [] })

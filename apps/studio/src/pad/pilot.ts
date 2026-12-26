@@ -179,6 +179,7 @@ export class Pilot {
     if (desk?.wheel) return [{ name: 'wheel', stops: true, deeds: { 'left-stick': { words: 'Choose' }, a: { words: 'Take it', run: () => this.#choose() }, b: { words: 'Never mind', run: () => desk.setWheel(null) } } }]
     if (!commander || !desk) return this.#studio.pad.hud ? [common, this.#editing(), this.#buttons()] : [common, this.#editing()]
     const roaming = this.#roaming
+    if (roaming?.showing) return [{ name: 'sequence', stops: true, deeds: { ...nothing, a: { words: 'Skip', run: () => { if (this.#calm === 0) roaming.skip() } }, b: { words: 'Skip', quiet: true, run: () => roaming.skip() } } }]
     const table = [common, roaming ? this.#roam(roaming) : this.#table()]
     if (roaming?.night) return [...table, { name: 'night', stops: true, deeds: { ...nothing, 'left-stick': { words: '', quiet: true }, a: { words: 'Get up', run: () => { if (this.#calm === 0) void roaming.wake() } }, b: { words: '', run: () => void roaming.wake() } } }]
     if (!this.#studio.pad.hud) return table

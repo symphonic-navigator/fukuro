@@ -31,6 +31,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Start a game in a folder or repository of its own | [start-a-game.md](start-a-game.md) |
 | Start a new story, or use the story engine in a game | [start-a-story.md](start-a-story.md) |
 | Put a story into a scene and play it in the Studio | [play-a-story-in-the-studio.md](play-a-story-in-the-studio.md) |
+| Take the camera and show something: a sequence | [show-a-sequence.md](show-a-sequence.md) |
 | Let people speak their lines aloud | [give-a-story-voices.md](give-a-story-voices.md) |
 | Give a scene music, for calm and for fights | [add-music-to-a-scene.md](add-music-to-a-scene.md) |
 | Give a person or a creature a 3D model with movements | [add-a-creature-model.md](add-a-creature-model.md) |
