@@ -9,8 +9,10 @@ import { HeroWindow } from './HeroWindow.tsx'
 import { describeItem } from './items.ts'
 import { PadBar } from './PadBar.tsx'
 import { Numbers } from './Numbers.tsx'
-import { Parts, Pick } from './parts.tsx'
+import { Parts, Pick, signed } from './parts.tsx'
 import { Strip } from './Strip.tsx'
+import { CoatedDie, DiceTray } from './Dice.tsx'
+import { Die } from '@fukuro/ui'
 import { FightWheel } from './FightWheel.tsx'
 
 export function Play({ studio }: { studio: Studio }) {
@@ -43,12 +45,13 @@ export function Play({ studio }: { studio: Studio }) {
       {side === null && <button className="btn absolute right-2 top-36" onClick={() => setSide('log')}>Combat log</button>}
       {desk.page && !over && <HeroWindow studio={studio} />}
       <PointerHint studio={studio} commander={commander} />
+      <DiceTray studio={studio} />
       <FightWheel studio={studio} />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)] justify-items-center gap-1.5 p-1.5">
         {notice && <button role="status" className="panel pointer-events-auto border-blood px-4 py-1.5" onClick={() => session.dismiss()}>{notice}</button>}
         {question && (
           <div role="alertdialog" aria-label="Question" className="panel pointer-events-auto grid max-w-xl gap-2 border-jade p-4">
-            <p className="text-lg font-bold">{question.prompt}</p>
+            <div className="flex items-center gap-4">{typeof question.about['natural'] === 'number' && <Die value={question.about['natural']} size={84} />}<p className="text-lg font-bold">{question.prompt}</p></div>
             {typeof question.about['chance'] === 'number' && <p className="text-dim">{question.about['chance']}% to hit</p>}
             <div className="flex flex-wrap gap-2">
               {question.options.map((o) => <button key={o.id} className={`btn ${o.id === 'yes' ? 'btn-main' : ''}`} onClick={() => void session.reply(o.id)}>{o.label}</button>)}
@@ -141,7 +144,8 @@ function PointerHint({ studio, commander }: { studio: Studio; commander: Command
           <p className="flex items-baseline justify-between gap-4 font-bold">{hint.title}{hint.chance !== undefined && <span className="title text-3xl text-jade">{hint.chance}%</span>}</p>
           {hint.problem && <p className="text-blood">{hint.problem}</p>}
           {hint.lines.map((line, i) => <p key={i} className="text-[15px] text-dim">{line}</p>)}
-          {hint.sums.length > 0 && <div className="mt-1 grid gap-1 border-t border-line pt-1">{hint.sums.map((s) => <div key={s.title}><b className="text-[15px]">{s.title}</b><Parts parts={s.parts.filter((p) => p.counts)} /></div>)}</div>}
+          {hint.coats && <CoatedDie coats={hint.coats} />}
+          {hint.sums.length > 0 && <div className="mt-1 grid gap-1 border-t border-line pt-1">{hint.sums.map((s) => <div key={s.title}><b className="text-[15px]">{s.title}</b><div className="max-sm:hidden"><Parts parts={s.parts.filter((p) => p.counts)} /></div><span className="ml-1.5 text-[14px] leading-tight text-dim sm:hidden">{s.parts.filter((p) => p.counts).map((p) => `${p.label} ${signed(p.value)}`).join(', ')}</span></div>)}</div>}
         </>
       )}
     </div>

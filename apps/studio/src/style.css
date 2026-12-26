@@ -83,3 +83,11 @@
 @media (max-height: 820px) { [data-pad-active] .hero-window { bottom: 238px; } }
 @media (max-width: 860px) { .hero-window { bottom: 284px; } }
 @media (max-width: 860px) and (max-height: 820px) { .hero-window { bottom: 246px; } }
+
+/* What the die says, below it. */
+.die-words { position: absolute; left: 0; transform: translateX(-50%); display: grid; justify-items: center; width: max-content; padding: 2px 14px 6px; border-radius: 8px; background: #17100fd9; font-size: 15px; line-height: 1.2; }
+.die-words b { min-height: 1em; font-size: 34px; line-height: 1; }
+.die-words:not(.die-words-on) b { display: none; }
+.die-words-on b { animation: die-word .32s cubic-bezier(.2, 1.7, .4, 1); }
+@keyframes die-word { from { transform: scale(1.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .die-words-on b { animation: none; } }

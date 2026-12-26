@@ -14,7 +14,8 @@ import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import { readSave, Session, type Beginning } from './game/session.ts'
 import { Speaker } from './game/speaker.ts'
-import { playFile } from './sound.ts'
+import { Tray, type DiceShown } from './game/tray.ts'
+import { playDie, playFile } from './sound.ts'
 import { fileName, readScene, writeScene } from './scene-file.ts'
 import { keep, listScenes, recall, storeScene, storeSave } from './storage.ts'
 import { currentActor, look } from '@fukuro/rules'
@@ -45,8 +46,8 @@ export interface PadView {
   at: { x: number; y: number } | null
 }
 export type Side = 'log' | 'numbers' | null
-export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; showCamera: boolean; follow: boolean }
-const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, showCamera: false, follow: true }
+export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; showCamera: boolean; follow: boolean; dice: DiceShown }
+const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, showCamera: false, follow: true, dice: 'mine' }
 
 export class Studio {
   mode: 'edit' | 'play' = 'edit'
@@ -72,6 +73,11 @@ export class Studio {
   readonly speaker = new Speaker({
     voiceOf: (id) => voiceOf(this.session?.snapshot.shown.creatures[id]), now: () => performance.now() / 1000, random: Math.random,
     play: (file) => { if (this.settings.volume > 0) void playFile(file, this.settings.volume) },
+  })
+  readonly tray = new Tray({
+    shown: () => this.settings.dice, speed: () => this.settings.speed, changed: () => this.#changed(),
+    isMine: (id) => this.session?.snapshot.shown.creatures[id]?.controller === 'player',
+    heard: (die) => { if (this.settings.volume > 0) playDie(die.seconds, die.natural === 20 && die.faces.at(-1) !== 'm' ? 'great' : die.natural === 1 && die.faces.startsWith('m') ? 'awful' : 'plain', this.settings.volume) },
   })
   /** The fight whose end has been celebrated. */
   #won: Session | null = null
@@ -196,13 +202,14 @@ export class Studio {
   #open(beginning: Beginning): void {
     this.#unwatch?.()
     this.session?.close()
+    this.tray.clear()
     this.#refit = this.mode === 'edit'
     this.mode = 'play'
     this.notice = null
     this.inspected = null
     this.#shownScene = null
     const session = new Session(content, {
-      setActors: (views) => this.stage?.setActors(views), play: async (steps) => { await this.stage?.play(steps) }, skip: () => this.stage?.skip(),
+      setActors: (views) => this.stage?.setActors(views), play: async (steps) => { await this.stage?.play(steps) }, skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (throws) => this.tray.roll(throws),
     }, beginning)
     // What the save brings counts more than what this browser remembers.
     session.bars = { ...this.#oldBars(), ...session.bars }
@@ -298,6 +305,7 @@ export class Studio {
   edit(): void {
     this.#unwatch?.()
     this.session?.close()
+    this.tray.clear()
     this.commander = null
     this.desk = null
     this.#limit()

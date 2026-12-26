@@ -3,6 +3,7 @@
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import { asList, type Content } from './content.ts'
 import { rollDie } from './dice.ts'
+import { facesOf } from './faces.ts'
 import type { EventBody, GameEvent } from './events.ts'
 import { evalExpr, parseDice, type Expr } from './expr.ts'
 import { MOMENTS, type DamagePart, type Moment, type Moments, type Option } from './moments.ts'
@@ -550,7 +551,7 @@ export class World {
       this.runSkill(skill, 'check.after', after)
       const parts = before.bonus ? [...stat.parts, { value: before.bonus, type: 'untyped' as const, label: 'situation', source: 'situation', counts: true }] : stat.parts
       const result = { success: after.success, natural: roll?.natural ?? null, bonus, total, dc: before.dc, parts }
-      if (!this.run.unseen) this.log({ type: 'check', actor, ...(target === null ? {} : { target }), check: skill.id, ...result, natural: roll?.natural ?? 0 })
+      if (!this.run.unseen) this.log({ type: 'check', actor, ...(target === null ? {} : { target }), check: skill.id, ...result, natural: roll?.natural ?? 0, faces: roll ? facesOf({ goal: before.dc, bonus, one: false, twenty: false }) : '' })
       return result
     } finally {
       this.run.unseen = wasUnseen
@@ -587,7 +588,8 @@ export class World {
       success = decided ?? natural + bonus >= before.dc
     }
     const after = this.emit('save.after', { saver, source: options.source, type, dc: before.dc, tags, total: natural + bonus, success })
-    this.log({ type: 'save', saver, source: options.source, save: type, natural, bonus, total: natural + bonus, dc: before.dc, success: after.success, against: options.against, parts: stat.parts })
+    this.log({ type: 'save', saver, source: options.source, save: type, natural, bonus, total: natural + bonus, dc: before.dc, success: after.success, against: options.against, parts: stat.parts,
+      faces: natural === 0 ? '' : facesOf({ goal: before.dc, bonus, one: Boolean(this.rule(saver, 'natural-one-misses')), twenty: Boolean(this.rule(saver, 'natural-twenty-hits')) }) })
     return after.success
   }
   /** Base save from classes or stat block, without abilities. */

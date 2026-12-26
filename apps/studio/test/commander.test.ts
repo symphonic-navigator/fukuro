@@ -149,3 +149,28 @@ test('something hidden shows on the ground only once it is found', async () => {
   expect(await show(false)).toEqual({ squares: [], title: 'Move 15 feet' })
   expect(await show(true)).toEqual({ squares: ['5,5'], title: 'Secret door' })
 })
+test('the hint shows the die in its colors, for every kind of roll', async () => {
+  const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [4, 3] }])
+  commander.point(at(4.5, 3.5, 'orc'))
+  // +9 against AC 13 needs a 4; a greatsword threatens from 19 on.
+  const coats = commander.hint()!.coats!
+  expect(coats.at(-1)!.faces).toBe('mmm' + 'h'.repeat(15) + 'cc')
+  // Bare it needs a 13. Then come base attack 3, strength 4, focus 1 and the enhancement 1.
+  expect(coats[0]!.faces.indexOf('h')).toBe(12)
+  expect(coats.map((c) => c.value).sort()).toEqual([0, 1, 1, 3, 4])
+  // Maneuver bonus 3 + 4 against the defense of an orc: 10, base attack 1, strength 3.
+  commander.arm({ kind: 'trip' })
+  commander.point(at(4.5, 3.5, 'orc'))
+  expect(commander.hint()).toMatchObject({ title: 'Trip: Orc', chance: 70, lines: ['+7 against CMD 14'] })
+})
+test('a ray knows its chance too', async () => {
+  const { commander } = await table('iselin', [{ hero: hero('wizard', 3), at: [3, 3] }, { monster: 'creature.orc', at: [8, 3] }])
+  const ray = commander.kitOf('iselin').find((a) => a.name === 'Ray of Frost')!
+  commander.use(ray.shortcut)
+  commander.point(at(8.5, 3.5, 'orc'))
+  const hint = commander.hint()!
+  const bonus = hint.sums[0]!.parts.filter((p) => p.counts).reduce((sum, p) => sum + p.value, 0)
+  // An orc without its armor has a touch AC of 10.
+  expect(hint.lines).toContain(`Touch attack +${bonus} against AC 10`)
+  expect(hint.chance).toBe(Math.min(95, (21 - (10 - bonus)) * 5))
+})

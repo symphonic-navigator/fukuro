@@ -1,9 +1,9 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
 import {
-  areaPreview, canReach, currentActor, fullAttack, hitChance, lengthOf, look, mainWeapon, optionsFor, previewAttack, profile, space, threatenedSquares, threatLow, together,
-  type AimedOption, type AnyCommand, type AttackSlot, type CountedPart, type GameState, type Options, type Point, type SpellOption, type World,
+  areaPreview, attackRoll, canReach, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, previewAttack, previewTouch, profile, space, threatenedSquares, threatLow, together,
+  tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type CountedPart, type GameState, type Options, type Point, type SpellOption, type World,
 } from '@fukuro/rules'
-import { delayTargets, kit, type Ability, type Shortcut } from '@fukuro/crpg'
+import { coats, delayTargets, kit, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays } from '@fukuro/render'
 import type { Session } from './session.ts'
 
@@ -18,6 +18,8 @@ export interface Hint {
   title: string
   /** Percent to hit. */
   chance?: number
+  /** The die in its colors, one bonus after the other. */
+  coats?: Coat[]
   lines: string[]
   problem?: string
   sums: { title: string; parts: CountedPart[] }[]
@@ -447,11 +449,14 @@ export class Commander {
     if (aim) {
       const { option } = aim
       const spell = 'dc' in option ? option : null
-      const { save, attack } = this.session.content.action(aim.id)
+      const action = this.session.content.action(aim.id)
+      const { save, attack } = action
+      const touch = attack && hit.actor && option.kind === 'creatures' ? this.#read((w) => previewTouch(w, { actor, action }, hit.actor!, tagsOf(action))) : null
       const lines = [
         ...(option.count > 1 && option.kind === 'creatures' ? [`Target ${this.chosen.length + 1} of ${option.count}`] : []),
         ...(spell && save && !save.harmless ? [`${{ fort: 'Fortitude', ref: 'Reflex', will: 'Will' }[save.type]} DC ${spell.dc} ${{ negates: 'negates', half: 'for half', partial: 'partly' }[save.effect]}`] : []),
-        ...(attack ? ['Touch attack'] : []),
+        ...(touch ? [`Touch attack ${signed(touch.roll.bonus)} against AC ${touch.roll.goal}`] : attack ? ['Touch attack'] : []),
+        ...(touch && touch.missChance > 0 ? [`${touch.missChance}% to strike past`] : []),
         ...(spell && spell.failure > 0 ? [`${spell.failure}% to fail in this armor`] : []),
       ]
       if (option.kind !== 'creatures') {
@@ -459,7 +464,10 @@ export class Commander {
         const caught = area ? this.#read((w) => this.inside(w, areaPreview(w, actor, aim.id, aim.casterLevel, area))) : []
         if (caught.length > 0) lines.push(caught.map(name).join(', '))
       }
-      return { title: hit.actor && option.kind === 'creatures' ? `${option.name}: ${name(hit.actor)}` : option.name, lines, sums: [] }
+      const title = hit.actor && option.kind === 'creatures' ? `${option.name}: ${name(hit.actor)}` : option.name
+      if (!touch) return { title, lines, sums: [] }
+      const { roll, missChance } = touch
+      return { title, lines, chance: Math.round((goodFaces(facesOf(roll)) / 20) * (100 - missChance)), coats: coats(touch.attack.parts, roll), sums: [{ title: `Attack ${signed(roll.bonus)}`, parts: touch.attack.parts }, { title: `Touch AC ${roll.goal}`, parts: touch.ac.parts }] }
     }
     if (!('command' in intent)) return null
     const { command } = intent
@@ -473,7 +481,13 @@ export class Commander {
     if (command.type === 'attack' || command.type === 'full-attack') return this.#attackHint(command as AnyCommand & { target: string }, options)
     if ('target' in command && command.target) {
       const title = { charge: 'Charge', trip: 'Trip', disarm: 'Disarm' }[command.type as 'charge'] ?? command.type
-      return { title: `${title}: ${name(command.target)}`, lines: [], sums: [] }
+      const { type, target } = command
+      if (type !== 'trip' && type !== 'disarm') return { title: `${title}: ${name(target)}`, lines: [], sums: [] }
+      const { roll, parts, goalParts } = this.#read((w) => maneuverRoll(w, actor, target, type))
+      return {
+        title: `${title}: ${name(target)}`, chance: goodFaces(facesOf(roll)) * 5, coats: coats(parts, roll), lines: [`${signed(roll.bonus)} against CMD ${roll.goal}`],
+        sums: [{ title: `Maneuver ${signed(roll.bonus)}`, parts }, { title: `CMD ${roll.goal}`, parts: goalParts }],
+      }
     }
     if (command.type === 'move' || command.type === 'withdraw') {
       const move = options.moves.find((m) => m.path === command.path)
@@ -496,6 +510,7 @@ export class Commander {
       const low = threatLow(w, actor, p, { tags: preview.tags, target: command.target, weapon: slot.weapon })
       return {
         title: `${p.name}: ${w.name(command.target)}`, chance: hitChance(w, preview, actor),
+        coats: coats(preview.parts, attackRoll(w, preview, actor, { tags: preview.tags, target: command.target, weapon: slot.weapon, ability: p.ability, strength: p.strength })),
         lines: [
           `${signed(preview.bonus)} against AC ${preview.ac}`, `${p.dice}${damage.total ? ` ${signed(damage.total)}` : ''} damage, ${low < 20 ? `${low}–20` : '20'}/×${p.crit[1]}`,
           ...(preview.missChance > 0 ? [`${preview.missChance}% to strike past`] : []),

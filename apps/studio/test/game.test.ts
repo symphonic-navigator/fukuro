@@ -150,3 +150,40 @@ test('a walk over many squares is one cue, so that the figure can round its corn
   const at = move.path.map(({ x, y }) => ({ x, y }))
   expect(screen.cues.filter((c) => c.type === 'move')).toMatchObject([{ who: 'brana', to: at[2], through: at.slice(0, 2) }])
 })
+test('the log keeps quiet until the die lies, and says the same in the end', async () => {
+  const s = scene()
+  const plain = open(s, 6)
+  await plain.session.start()
+  const { session, screen } = open(s, 6)
+  let rolls = 0
+  Object.assign(screen, { async roll(throws: { natural: number; bonus: number }[]) {
+    rolls += throws.length
+    const { natural } = throws[0]!
+    // Whatever stands in the log now is older than this throw.
+    before.push([session.snapshot.log.length, natural])
+    await Promise.resolve()
+  } })
+  const before: [number, number][] = []
+  await session.start()
+  expect(rolls).toBeGreaterThan(5)
+  const { log } = session.snapshot
+  for (const [length, natural] of before) expect(log[length]!.text).toMatch(new RegExp(`\\b${natural}\\b`))
+  expect(log.map((l) => l.text)).toEqual(plain.session.snapshot.log.map((l) => l.text))
+})
+test('skipping ends all dice and films of one action, and nothing is lost', async () => {
+  const s = scene()
+  const plain = open(s, 6)
+  await plain.session.start()
+  const { session, screen } = open(s, 6)
+  const rolled: number[] = []
+  Object.assign(screen, { async roll() {
+    rolled.push(session.snapshot.log.length)
+    session.skip()
+  } })
+  screen.cues = []
+  await session.start()
+  expect(rolled.length).toBeGreaterThan(0)
+  expect(session.snapshot.log.map((l) => l.text)).toEqual(plain.session.snapshot.log.map((l) => l.text))
+  expect(screen.actors).toEqual(plain.screen.actors)
+  expect(screen.cues.some((c) => c.type === 'strike')).toBe(false)
+})

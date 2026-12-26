@@ -2,10 +2,11 @@
 import { bookState, spellbooks, spellLevelIn } from './build.ts'
 import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady } from './combat.ts'
 import type { Book, DamagePart } from './moments.ts'
+import { facesOf, type Roll } from './faces.ts'
 import { DAMAGE_TYPES, type Action, type Cost, type Json } from './schema.ts'
 import * as space from './space.ts'
 import type { Point } from './state.ts'
-import { stack, type Part } from './bonus.ts'
+import { stack, type Part, type Total } from './bonus.ts'
 import type { ActionContext, Query, World } from './world.ts'
 
 export interface Aim {
@@ -105,6 +106,9 @@ export function aimProblem(w: World, p: Pick<Performance, 'actor' | 'action' | '
   return near.some((s) => space.hasLine(m, from, [s])) ? null : 'no line of effect'
 }
 
+/** What an action is, in words that modifiers can ask for. */
+export const tagsOf = (action: Action): string[] => [...action.tags, ...(action.spell ? ['spell', action.spell.school, ...action.spell.descriptors] : [])]
+
 export function perform(w: World, p: Performance): void {
   const { actor, action, aim } = p
   const inFight = w.state.encounter !== null
@@ -119,7 +123,7 @@ export function perform(w: World, p: Performance): void {
   else w.log({ type: 'used', actor, action: action.id, targets: [...new Set(caught)], squares })
 
   const targets = action.shots !== undefined ? spread(caught, maxTargets(w, p)) : caught
-  const tags = [...new Set([...p.tags, ...action.tags, ...(action.spell ? ['spell', action.spell.school, ...action.spell.descriptors] : [])])]
+  const tags = [...new Set([...p.tags, ...tagsOf(action)])]
   const shared = action.target.kind !== 'creature' && action.shots === undefined ? rollDamage(w, p) : null
   // One roll for everyone in an area.
   const healed = action.heal && action.target.kind !== 'creature' && targets.length > 0 ? w.roll(action.heal.dice, actor, action.name, actionValue(w, p, action.heal.times, 1)) : null
@@ -218,7 +222,8 @@ function applyAll(w: World, p: Performance, target: string, result: 'failed' | '
     w.applyFeature(entry.to === 'self' ? p.actor : target, entry.feature, { source: p.actor, duration: entry.duration, state, query: { casterLevel: p.casterLevel } })
   }
 }
-function touchAttack(w: World, p: Performance, target: string, tags: string[]): 'hit' | 'critical' | 'miss' {
+/** A touch attack before the roll. */
+export function previewTouch(w: World, p: Pick<Performance, 'actor' | 'action'>, target: string, tags: string[]): { attack: ReturnType<typeof stack>; ac: Total; missChance: number; tags: string[]; ranged: boolean; roll: Roll } {
   const ranged = p.action.attack === 'ranged-touch'
   const attackTags = [...tags, ranged ? 'ranged' : 'melee', 'touch', ...(losesDex(w, target, p.actor) ? ['denied-dex'] : []), ...(w.distance(p.actor, target) <= 30 ? ['within-30'] : [])]
   const query: Query = { tags: attackTags, target, ability: ranged ? 'dex' : 'str' }
@@ -231,16 +236,20 @@ function touchAttack(w: World, p: Performance, target: string, tags: string[]): 
   const attack = stack([...w.stat(p.actor, 'attack', query).parts, ...extra])
   const ac = w.stat(target, 'ac', { tags: [...attackTags, ...(attackTags.includes('denied-dex') ? ['flat-footed'] : [])], target: p.actor })
   const cover = ranged && w.state.encounter && space.coverFor(w, p.actor, target, true) === 1 && !w.rule(p.actor, 'ignores-cover', query) ? 4 : 0
+  const immune = p.action.damage.length === 0 || w.rule(target, 'crit-immune', { tags: attackTags, target: p.actor })
+  const missChance = w.rule(p.actor, 'ignores-concealment', query) ? 0 : Math.max(0, ...w.modifiers(target, 'miss-chance', { tags: attackTags, target: p.actor }).map((m) => m.value))
+  return { attack, ac, missChance, tags: attackTags, ranged, roll: { goal: ac.total + cover, bonus: attack.total, threat: immune ? 21 : 20 } }
+}
+function touchAttack(w: World, p: Performance, target: string, tags: string[]): 'hit' | 'critical' | 'miss' {
+  const { attack, ac, missChance, tags: attackTags, ranged, roll: { goal: against, threat } } = previewTouch(w, p, target, tags)
   const roll = w.d20(p.actor, 'attack', attackTags)
   const total = roll.natural + attack.total + roll.bonus
-  const against = ac.total + cover
-  const missChance = w.rule(p.actor, 'ignores-concealment', query) ? 0 : Math.max(0, ...w.modifiers(target, 'miss-chance', { tags: attackTags, target: p.actor }).map((m) => m.value))
   let hit = roll.natural !== 1 && (roll.natural === 20 || total >= against)
   const concealed = hit && missChance > 0 && w.die(100) <= missChance
   if (concealed) hit = false
   let critical = false
   let confirm: { natural: number; total: number } | null = null
-  if (hit && roll.natural === 20 && p.action.damage.length > 0 && !w.rule(target, 'crit-immune', { tags: attackTags, target: p.actor })) {
+  if (hit && roll.natural >= threat!) {
     const second = w.d20(p.actor, 'confirm', attackTags)
     confirm = { natural: second.natural, total: second.natural + attack.total + second.bonus }
     critical = second.natural === 20 || (second.natural !== 1 && confirm.total >= against)
@@ -250,6 +259,7 @@ function touchAttack(w: World, p: Performance, target: string, tags: string[]): 
   w.log({
     type: 'attack', attacker: p.actor, target, weapon: p.action.id, label: p.action.name, ranged, touch: true, opportunity: false, natural: roll.natural, bonus: attack.total + roll.bonus, total, ac: against,
     outcome: negated ? 'negated' : critical ? 'critical' : hit ? 'hit' : concealed ? 'concealed' : 'miss', confirm, parts: attack.parts, acParts: ac.parts,
+    faces: facesOf({ goal: against, bonus: attack.total + roll.bonus, threat: threat! }),
   })
   if (!hit) w.emit('attack.missed', { attacker: p.actor, target, weapon: p.action.id, tags: attackTags, natural: roll.natural, bonus: attack.total + roll.bonus, total, ac: against })
   return !hit || negated ? 'miss' : critical ? 'critical' : 'hit'
@@ -357,7 +367,8 @@ export function concentrate(w: World, id: string, book: Book | null, dc: number,
     total += roll.natural + roll.bonus
   }
   const event = w.emit('concentration.after', { caster: id, dc: before.dc, reason, success: before.automatic ?? total >= before.dc })
-  w.log({ type: 'check', actor: id, check: 'concentration', natural, bonus: stat.total, total, dc: before.dc, success: event.success, parts: stat.parts })
+  w.log({ type: 'check', actor: id, check: 'concentration', natural, bonus: stat.total, total, dc: before.dc, success: event.success, parts: stat.parts,
+    faces: natural === 0 ? '' : facesOf({ goal: before.dc, bonus: total - natural, one: false, twenty: false }) })
   return event.success
 }
 /** Chance in percent to lose an arcane spell to armor. */

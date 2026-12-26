@@ -1,5 +1,5 @@
 // Handlers that belong to single spells.
-import { defineActionHandler, defineHandler, inSlot, knockProne, dropItem, summon, type AnyHandler, type World } from '@fukuro/rules'
+import { defineActionHandler, defineHandler, facesOf, inSlot, knockProne, dropItem, summon, type AnyHandler, type World } from '@fukuro/rules'
 import { z } from 'zod'
 import { Amount, FeatureId, Lasting } from './params.ts'
 
@@ -23,6 +23,7 @@ function forceStrike(w: World, caster: string, target: string, casterLevel: numb
   w.log({
     type: 'attack', attacker: caster, target, weapon: 'action.spiritual-weapon', label: 'Spiritual Weapon', ranged: false, touch: false, opportunity: false,
     natural: roll.natural, bonus: bonus + roll.bonus, total, ac: ac.total, outcome: critical ? 'critical' : hit ? 'hit' : 'miss', confirm, parts, acParts: ac.parts,
+    faces: facesOf({ goal: ac.total, bonus: bonus + roll.bonus, threat: w.rule(target, 'crit-immune') ? 21 : 20 }),
   })
   if (!hit) return
   const times = critical ? 2 : 1

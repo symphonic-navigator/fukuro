@@ -2,10 +2,11 @@
 import { z } from 'zod'
 import { actionsOf, aimProblem, cast, castable, costOf, perform, type Aim } from './actions.ts'
 import { equip, inSlot, rest, slotsFor, unequip } from './build.ts'
-import { stack, type Part } from './bonus.ts'
+import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import * as combat from './combat.ts'
 import type { Content } from './content.ts'
 import type { GameEvent } from './events.ts'
+import { facesOf, type Roll } from './faces.ts'
 import { SLOTS, type Cost, type Json } from './schema.ts'
 import { search } from './secrets.ts'
 import * as space from './space.ts'
@@ -110,21 +111,33 @@ function strike(w: World, id: string, target: string, slot: combat.AttackOptions
   }
 }
 
+/** A combat maneuver before the roll. */
+export function previewManeuver(w: World, id: string, target: string, kind: string, more: string[] = []): { cmb: Total; cmd: Total } {
+  const tags = [kind, 'maneuver', ...more]
+  return { cmb: w.stat(id, 'cmb', { tags, target }), cmd: w.stat(target, 'cmd', { tags: [...tags, ...(combat.losesDex(w, target, id) ? ['flat-footed'] : [])], target: id }) }
+}
+/** Without a weapon in hand it is harder to take one away. */
+const disarmBonus = (w: World, id: string): number => { const weapon = combat.mainWeapon(w, id); return weapon === 'unarmed' || weapon.startsWith('natural') ? -4 : 0 }
+/** What the die has to do for a trip or for disarming somebody. */
+export function maneuverRoll(w: World, id: string, target: string, kind: 'trip' | 'disarm'): { roll: Roll; parts: CountedPart[]; goalParts: CountedPart[] } {
+  const { cmb, cmd } = previewManeuver(w, id, target, kind)
+  const extra = kind === 'disarm' ? disarmBonus(w, id) : 0
+  return { roll: { goal: cmd.total, bonus: cmb.total + extra }, parts: stack([...cmb.parts, ...(extra ? [{ value: extra, type: 'untyped' as const, label: 'no weapon in hand', source: 'situation' }] : [])]).parts, goalParts: cmd.parts }
+}
 export function maneuver(w: World, id: string, target: string, kind: string, options: { provokes?: boolean; bonus?: number; tags?: string[] } = {}): { success: boolean; margin: number } {
   if (options.provokes !== false && w.rule(id, 'provokes-by-maneuver', { tags: [kind] })) {
     combat.provoke(w, id, 'maneuver', { only: target })
     if (!w.isUp(id)) return { success: false, margin: -99 }
   }
   const tags = [kind, 'maneuver', ...(options.tags ?? [])]
-  const cmb = w.stat(id, 'cmb', { tags, target })
-  const cmd = w.stat(target, 'cmd', { tags: [...tags, ...(combat.losesDex(w, target, id) ? ['flat-footed'] : [])], target: id })
+  const { cmb, cmd } = previewManeuver(w, id, target, kind, options.tags)
   const before = w.emit('maneuver.before', { actor: id, target, maneuver: kind, bonus: options.bonus ?? 0 })
   const roll = w.d20(id, kind, tags)
   const total = roll.natural + cmb.total + before.bonus + roll.bonus
   const success = roll.natural === 20 || (roll.natural !== 1 && total >= cmd.total)
   const after = w.emit('maneuver.after', { actor: id, target, maneuver: kind, success, margin: total - cmd.total })
   const situation: Part[] = before.bonus ? [{ value: before.bonus, type: 'untyped', label: 'situation', source: 'situation' }] : []
-  w.log({ type: 'check', actor: id, target, check: kind, natural: roll.natural, bonus: cmb.total + before.bonus + roll.bonus, total, dc: cmd.total, success: after.success, parts: stack([...cmb.parts, ...situation]).parts })
+  w.log({ type: 'check', actor: id, target, check: kind, natural: roll.natural, bonus: cmb.total + before.bonus + roll.bonus, total, dc: cmd.total, success: after.success, parts: stack([...cmb.parts, ...situation]).parts, faces: facesOf({ goal: cmd.total, bonus: cmb.total + before.bonus + roll.bonus }) })
   return { success: after.success, margin: after.margin }
 }
 export function knockProne(w: World, target: string, source: string): boolean {
@@ -325,9 +338,7 @@ export const COMMANDS = {
     ),
     run(w, c) {
       pay(w, c.actor, 'standard')
-      const weapon = combat.mainWeapon(w, c.actor)
-      const bare = weapon === 'unarmed' || weapon.startsWith('natural')
-      const { success, margin } = maneuver(w, c.actor, c.target, 'disarm', { bonus: bare ? -4 : 0 })
+      const { success, margin } = maneuver(w, c.actor, c.target, 'disarm', { bonus: disarmBonus(w, c.actor) })
       const loser = success ? c.target : margin <= -10 && margin > -99 ? c.actor : null
       const item = loser ? inSlot(w, loser, 'main-hand') : undefined
       if (item && loser) dropItem(w, item.id, loser)
