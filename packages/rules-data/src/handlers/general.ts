@@ -78,6 +78,19 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     run(ctx) { ctx.gain(ctx.self, ctx.params.uses, ctx.value(ctx.params.amount)) },
   }),
   defineHandler({
+    name: 'lean', on: HAPPENINGS, doc: 'Moves the bearer along a leaning, such as towards heaven (more than 0) or hell (less than 0).',
+    params: z.strictObject({ leaning: z.string().regex(/^leaning\./), by: Amount }),
+    run(ctx) { ctx.lean(ctx.self, ctx.params.leaning, ctx.value(ctx.params.by)) },
+  }),
+  defineHandler({
+    name: 'scale-leaning', on: 'leaning.changing', doc: 'Every move of a leaning in one direction counts so many times. 0: that way is closed.',
+    params: z.strictObject({ leaning: z.string().regex(/^leaning\./), towards: z.enum(['low', 'high', 'both']).default('both'), times: Amount }),
+    run(ctx, event) {
+      const { leaning, towards, times } = ctx.params
+      if (event.leaning === leaning && (towards === 'both' || (towards === 'high') === event.by > 0)) event.by *= ctx.value(times)
+    },
+  }),
+  defineHandler({
     name: 'parry', on: 'attack.hit',
     doc: 'Offers an attack roll against the one that has just hit in melee; a higher result turns the hit into a miss. Costs one use of a resource. Listen with `as: target`.',
     params: z.strictObject({ uses: z.string() }),

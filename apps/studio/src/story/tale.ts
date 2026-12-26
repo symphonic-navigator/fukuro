@@ -5,7 +5,7 @@ import {
 } from '@fukuro/crpg'
 import { cutSquares, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { checkKind, execute, facesOf, look, seededDice, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
+import { checkKind, execute, facesOf, leanOf, look, seededDice, type AnyCommand, type Content, type GameState, type Lean } from '@fukuro/rules'
 import type { CheckView, Game, JournalEntry, OptionView, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
@@ -25,7 +25,7 @@ export interface TaleScreen {
   setStates(states: Readonly<Record<string, string>>): void
 }
 export interface Said { id: number; /** The creature, if it is one. */ who: string | null; name: string; text: string; kind: 'said' | 'mine' | 'roll' | 'aside'; good?: boolean }
-export interface News { id: number; kind: 'quest' | 'done' | 'item'; title: string; text: string }
+export interface News { id: number; kind: 'quest' | 'done' | 'item' | 'leaning'; title: string; text: string }
 export type Aim =
   | { do: 'talk'; id: string; character: string }
   /** Without a character: somebody who is against the party anyway. */
@@ -139,6 +139,13 @@ export class Tale {
       if (saved.calm) this.#calm = load(saved.calm.story)
     } else this.game = story.start(sceneWorld(this.deps, { state: session.real.state, ids }), { seed: Math.floor((options.random ?? Math.random)() * 1e9) }).game
     this.#seen = this.game.story.log.at(-1)?.n ?? 0
+    this.#leant = this.#leanings()
+  }
+  /** How everybody in the party leans, as it was last told. */
+  #leant: Record<string, Record<string, Lean>>
+  #leanings(): Record<string, Record<string, Lean>> {
+    const { party, creatures } = this.game.world.game
+    return Object.fromEntries(party.flatMap(({ creature }) => (creatures[creature] ? [[creature, Object.fromEntries(this.#o.content.leanings.map((l) => [l.id, leanOf(creatures[creature]!, l)]))]] : [])))
   }
   /** Shows everybody, and goes on with what the story is in the middle of. */
   async start(): Promise<void> {
@@ -888,6 +895,14 @@ export class Tale {
     const { content } = this.story
     const add = (kind: News['kind'], title: string, text: string) => { this.news = [...this.news, { id: ++this.#count, kind, title, text }].slice(-6) }
     const known = new Set(this.story.journal(this.game).map((e) => e.quest))
+    const leant = this.#leant
+    this.#leant = this.#leanings()
+    for (const [who, all] of Object.entries(this.#leant)) for (const leaning of this.#o.content.leanings) {
+      const [before, now] = [leant[who]?.[leaning.id], all[leaning.id]!]
+      if (!leaning.shown || !before || before.value === now.value) continue
+      const step = leaning.steps.find((s) => now.steps.includes(s.id) && !before.steps.includes(s.id))
+      add('leaning', step?.name ?? `Closer to ${(now.value > before.value ? leaning.high : leaning.low).name}`, this.game.world.game.creatures[who]!.name)
+    }
     for (const event of events) {
       if (event.type === 'quest' && known.has(String(event['quest']))) add('quest', QUEST_WORDS[String(event['is'])] ?? 'Quest', content.nameOf(String(event['quest'])))
       const objective = event.type === 'objective' && event['is'] === 'done' ? content.objective(String(event['objective'])) : undefined

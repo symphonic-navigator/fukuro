@@ -5,7 +5,7 @@ import { parseDice, parseExpr } from './expr.ts'
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
-export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill'] as const
+export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning'] as const
 export type Kind = (typeof KINDS)[number]
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const
@@ -439,9 +439,44 @@ export const SkillSchema = z.strictObject({
 })
 export type Skill = z.infer<typeof SkillSchema>
 
-export type Definition = Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill
+/** From more than until: a step towards max, reached at `from` and kept down to `until`. From less than until: towards min. */
+const Reach = { from: z.number(), until: z.number() }
+const LeaningStepSchema = z.strictObject({
+  /** Counts like a type of creature: "is: touched-by-heaven" in a condition. */
+  id: z.string().regex(/^[a-z][a-z0-9-]*$/, 'must be lower case with hyphens'),
+  name: z.string().min(1),
+  text: z.string().optional(),
+  ...Reach,
+  /** The look of the portrait on this step, such as "hell". */
+  look: z.string().optional(),
+  /** What everybody on this step has, for as long as they stand on it. */
+  features: z.array(idOf('feature')).default([]),
+})
+export type LeaningStep = z.infer<typeof LeaningStepSchema>
+const LeaningEnd = z.strictObject({ name: z.string().min(1), /** For the interface, such as "#ffd76a". */ color: z.string().regex(/^#[0-9a-f]{6}$/i).optional() })
+/** A number that every creature has, moved by what it decides and does. */
+export const LeaningSchema = z.strictObject({
+  id: idOf('leaning'),
+  ...Named,
+  min: z.number().default(-100),
+  max: z.number().default(100),
+  start: z.number().default(0),
+  /** What lies at min, and at max. */
+  low: LeaningEnd,
+  high: LeaningEnd,
+  /** Do players see the number? */
+  shown: z.boolean().default(true),
+  steps: z.array(LeaningStepSchema).default([]),
+  /** What becomes of the letters of the alignment. Without it they stay as they are. */
+  alignment: z.array(z.strictObject({ letter: z.enum(['G', 'E', 'L', 'C']), ...Reach })).default([]),
+  /** Code of its own, at any moment in which something happens. It works for everybody, as if each had it as a feature. */
+  on: z.record(z.string(), oneOrMany(ListenerSchema)).default({}),
+})
+export type Leaning = z.infer<typeof LeaningSchema>
+
+export type Definition = Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning
 export const SCHEMAS: Record<Kind, z.ZodType> = {
   feature: FeatureSchema, action: ActionSchema, item: ItemSchema, class: ProgressionSchema, path: ProgressionSchema,
-  archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema,
+  archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema, leaning: LeaningSchema,
 }
 export const kindOf = (id: string): Kind | undefined => KINDS.find((kind) => id.startsWith(`${kind}.`))

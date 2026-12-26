@@ -78,7 +78,7 @@ class Search<W> {
     const reports = new Map<string, { report: string; with: Record<string, never> }>()
     const facts = new Set<string>()
     const visit = (c: Condition): void => {
-      if ('fact' in c) facts.add(c.fact)
+      if ('fact' in c) for (const fact of [c.fact, ...(host.vocabulary.facts[c.fact]?.from ?? [])]) facts.add(fact)
       for (const head of ['all', 'any', 'none', 'count'] as const) for (const part of ((c as Record<string, Condition[] | undefined>)[head] ?? []) as Condition[]) visit(part)
       if ('option' in c) { chosen.add(keyOf(c.option)); if (c.was !== 'chosen') this.#offered.push(keyOf(c.option)) }
       if ('since' in c) { this.#timed.push(c); waits.add(secondsOf(c['at-least'])) }

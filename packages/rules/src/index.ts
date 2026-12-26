@@ -13,6 +13,7 @@ export { DiceState, hopedDice, karmicDice, rollDie, scriptedDice, seededDice } f
 export type { EventBody, EventOf, GameEvent } from './events.ts'
 export * from './faces.ts'
 export { evalExpr, parseDice, parseExpr, type Expr } from './expr.ts'
+export * from './leanings.ts'
 export * from './moments.ts'
 export * from './options.ts'
 export { closest, lookupName, RULES, STATS, TAGS, type NameInfo, type RuleInfo } from './registry.ts'
