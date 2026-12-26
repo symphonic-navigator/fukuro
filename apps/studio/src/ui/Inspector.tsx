@@ -1,5 +1,5 @@
 // What is selected, and everything about it that can be changed.
-import type { SceneCreature } from '@fukuro/crpg'
+import type { SceneCreature, SceneSecret } from '@fukuro/crpg'
 import { SLOTS, type ItemSpec, type Slot } from '@fukuro/rules'
 import { useState } from 'react'
 import { catalog, content, type Studio } from '../studio.ts'
@@ -14,6 +14,7 @@ export function Inspector({ studio }: { studio: Studio }) {
   const { selection, creature } = editor
   if (creature) return <CreatureSheet key={creature.key} studio={studio} entry={creature} />
   if (selection?.kind === 'prop' || selection?.kind === 'wall') return <ThingSheet studio={studio} kind={selection.kind} index={selection.index} />
+  if (selection?.kind === 'secret') return <SecretSheet key={editor.scene.secrets[selection.index]!.key} studio={studio} index={selection.index} />
   return <SceneSheet studio={studio} />
 }
 function SceneSheet({ studio }: { studio: Studio }) {
@@ -56,6 +57,11 @@ function SceneSheet({ studio }: { studio: Studio }) {
         })}
         {scene.creatures.length === 0 && <p className="text-dim">Nobody yet. Pick a hero or a monster and click into the scene.</p>}
       </Section>
+      {scene.secrets.length > 0 && (
+        <Section title={`Hidden (${scene.secrets.length})`}>
+          {scene.secrets.map((s, index) => <button key={s.key} className="btn justify-between" onClick={() => editor.select({ kind: 'secret', index })}><span className="truncate">{s.name}</span><span className="text-sm text-dim">DC {s.dc}</span></button>)}
+        </Section>
+      )}
       {scene.items.length > 0 && (
         <Section title="Designed items">
           {scene.items.map((item, i) => <div key={i} className="flex items-center justify-between gap-2"><span className="min-w-0">{describeItem(item)}</span><button className="btn" aria-label={`Delete ${describeItem(item)}`} onClick={() => editor.edit((s) => { s.items.splice(i, 1) })}>Delete</button></div>)}
@@ -80,6 +86,29 @@ function ThingSheet({ studio, kind, index }: { studio: Studio; kind: 'wall' | 'p
       {prop && <Field label="Size"><input id="prop-size" className="field accent-jade" type="range" min={0.5} max={2} step={0.1} value={prop.scale} aria-valuetext={`${prop.scale}`} onChange={(e) => change<typeof prop>((it) => { it.scale = Number(e.target.value) })} /></Field>}
       {wall && <Field label="Thickness"><input id="wall-thickness" className="field accent-jade" type="range" min={0.2} max={3} step={0.1} value={wall.thickness} aria-valuetext={`${wall.thickness}`} onChange={(e) => change<typeof wall>((it) => { it.thickness = Number(e.target.value) })} /></Field>}
       <div className="flex flex-wrap gap-2">{prop && <button className="btn" onClick={() => editor.duplicate()}>Duplicate</button>}<button className="btn" onClick={() => editor.remove()}>Remove</button></div>
+    </div>
+  )
+}
+
+function SecretSheet({ studio, index }: { studio: Studio; index: number }) {
+  const { editor } = studio
+  const secret = editor.scene.secrets[index]!
+  const change = (edit: (it: SceneSecret) => void) => editor.edit((s) => edit(s.secrets[index]!))
+  const number = (field: 'dc' | 'range', label: string, max: number) => (
+    <Field label={label}><input id={`secret-${field}`} key={secret[field]} className="field" type="number" min={0} max={max} defaultValue={secret[field]} onBlur={(e) => { const value = e.target.valueAsNumber; if (Number.isInteger(value) && value >= 0 && value !== secret[field]) change((it) => { it[field] = value }) }} /></Field>
+  )
+  const skills = content.ofKind('skill').map((s) => ({ value: s.id.slice('skill.'.length), label: s.name })).sort((a, b) => (a.label < b.label ? -1 : 1))
+  return (
+    <div className="grid gap-2">
+      <h2 className="title text-2xl">Hidden thing</h2>
+      <p className="text-dim">In a fight nobody sees it until a hero notices it in passing or searches within 10 feet.</p>
+      <Field label="Name"><input id="secret-name" key={secret.name} className="field" defaultValue={secret.name} onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== secret.name) change((it) => { it.name = name }) }} /></Field>
+      <Field label="What it is"><textarea id="secret-text" key={secret.text} className="field h-20" defaultValue={secret.text} onBlur={(e) => { const text = e.target.value.trim(); if (text !== secret.text) change((it) => { it.text = text }) }} /></Field>
+      <Field label="Found with"><Pick label="Found with" value={secret.skill} onPick={(skill) => change((it) => { it.skill = skill })} options={skills} /></Field>
+      {number('dc', 'DC', 60)}
+      {number('range', 'Seen from (ft)', 400)}
+      <p className="text-dim">Every 10 feet of distance add 1 to the DC. 0 feet: only by searching.</p>
+      <div><button className="btn" onClick={() => editor.remove()}>Remove</button></div>
     </div>
   )
 }

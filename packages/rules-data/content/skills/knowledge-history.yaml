@@ -1,0 +1,6 @@
+id: skill.knowledge-history
+name: Knowledge (History)
+text: Wars, realms, and who has been angry with whom since when.
+tags: [knowledge]
+ability: int
+untrained: 10

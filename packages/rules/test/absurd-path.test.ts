@@ -1,7 +1,7 @@
 // The Path of the Absurd bends every rule there is. If a moment is never reached, or cannot be bent, this fails.
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { defineActionHandler, defineHandler, MOMENTS, optionsFor, spellbooks, syncFeatures, type Moment } from '../src/index.ts'
+import { defineActionHandler, defineHandler, hide, MOMENTS, optionsFor, reveal, spellbooks, syncFeatures, type Moment } from '../src/index.ts'
 import { contentOf, pack, Table } from '../src/testing.ts'
 import { definitions, handlers, soldier } from './fixtures.ts'
 
@@ -80,6 +80,8 @@ describe('the Path of the Absurd', () => {
     t.do({ type: 'end-turn', actor })
     t.do({ type: 'leave-combat' })
     t.do({ type: 'rest', creatures: [fool, vex] })
+    t.do({ type: 'check', actor: fool, skill: 'climb', dc: 5 })
+    t.edit((w) => { hide(w, { id: 'coin', name: 'Coin', text: '', at: at(1, 1), side: 'heroes', skill: 'spot', dc: 15, range: 0 }); reveal(w, 'coin', fool) })
     t.edit((w) => { syncFeatures(w, fool); w.emit('choices.listing', { who: fool, choice: 'trick', options: [] }) })
 
     expect(all.filter((m) => !heard.has(m))).toEqual([])

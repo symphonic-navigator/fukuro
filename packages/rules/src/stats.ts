@@ -73,11 +73,11 @@ function maxHp(w: World, creature: CreatureState): Part[] {
 const part = (value: number, label: string, key = label, type: BonusType = 'untyped'): Part => ({ value, type, label, source: `base/${key}` })
 const ABILITY_NAMES: Record<Ability, string> = { str: 'strength', dex: 'dexterity', con: 'constitution', int: 'intelligence', wis: 'wisdom', cha: 'charisma' }
 const SAVE_ABILITY = { fort: 'con', ref: 'dex', will: 'wis' } as const
-export const SKILL_ABILITY: Record<string, Ability> = {
-  acrobatics: 'dex', bluff: 'cha', climb: 'str', diplomacy: 'cha', 'escape-artist': 'dex', heal: 'wis', intimidate: 'cha',
-  perception: 'wis', 'sense-motive': 'wis', spellcraft: 'int', stealth: 'dex', survival: 'wis', swim: 'str', 'use-magic-device': 'cha',
+/** Ranks in a skill. If it replaces several, the best of them counts. */
+export const skillRanks = (w: World, id: string, skill: string): number => {
+  const found = w.content.skill(skill)
+  return found ? Math.max(...w.content.skillNames(found.id).map((name) => w.creature(id).skills[name] ?? 0)) : 0
 }
-const ARMOR_CHECK = new Set(['acrobatics', 'climb', 'escape-artist', 'stealth', 'swim'])
 
 export function armorCheckPenalty(w: World, id: string): number {
   const eased = w.stat(id, 'armor-check').total
@@ -111,12 +111,14 @@ export function baseParts(w: World, creature: CreatureState, name: string, query
       return [part(saveBase(w, creature, type), 'base save'), ability(type === 'fort' ? vigor(creature) : SAVE_ABILITY[type]), negative]
     }
     case 'skill': {
-      if (key === 'all') return []
-      const ranks = creature.skills[key] ?? 0
-      const trained = ranks > 0 && creature.progressions.some((p) => w.content.progression(p.id).skills.includes(key))
+      const skill = key === 'all' ? null : w.content.skill(key)
+      if (!skill) return []
+      const names = w.content.skillNames(skill.id)
+      const ranks = skillRanks(w, id, key)
+      const trained = ranks > 0 && creature.progressions.some((p) => w.content.progression(p.id).skills.some((name) => names.includes(name)))
       return [
-        part(ranks, 'ranks'), ability(SKILL_ABILITY[key] ?? 'int'), part(trained ? 3 : 0, 'class skill'),
-        part(ARMOR_CHECK.has(key) ? armorCheckPenalty(w, id) : 0, 'armor'), negative,
+        part(ranks, 'ranks'), ...(skill.ability ? [ability(skill.ability)] : []), part(trained ? 3 : 0, 'class skill'),
+        part(skill.armor ? armorCheckPenalty(w, id) : 0, 'armor'), negative,
       ]
     }
     case 'resource': {

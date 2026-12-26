@@ -1,0 +1,71 @@
+# Ask for a skill check
+
+Use this when a dialogue, a quest, a trap or a spell wants to know whether somebody can do something: persuade the guard, read the runes, jump the gap.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| your dialogue or quest code | Run the command `check` and read the event |
+| a handler in `packages/rules-data/src/handlers` | Call `ctx.skillCheck()`, if the check is part of an ability |
+| nothing in `packages/rules` | The hooks below are there |
+
+## Steps
+
+1. From outside of the rules, run the command. It works in a fight and outside, and costs no action.
+
+   <!-- from: packages/rules-data/test/cookbook/ask-for-a-skill-check.test.ts -->
+   ```ts
+   const ask: AnyCommand = { type: 'check', actor: speaker, skill: 'bluff', dc: 20, tags: ['dialogue'] }
+   const problem = whyNot(state, ask, content) // null, or a sentence such as "needs training in Linguistics"
+   let result = execute(state, ask, content)
+   // A feature may offer to roll again. Show the question and go on with the answer.
+   while (result.status === 'question') result = answer(result.state, result.question.options[0]!.id, content)
+   if (result.status === 'rejected') throw new Error(result.reason)
+   const check = result.events.find((e) => e.type === 'check')!
+   // Keep result.state: the dice have moved on. check.success says how the story continues.
+   ```
+
+2. From a handler, call it directly.
+
+   <!-- from: packages/rules-data/test/cookbook/ask-for-a-skill-check.test.ts -->
+   ```ts
+   const { success } = ctx.skillCheck(ctx.self, 'sense-motive', 12)
+   ```
+
+   The result also has `natural`, `bonus`, `total`, `dc` and `parts`. Options: `target` (the other side), `tags`, and `unseen: true` for a roll that nobody should hear of.
+
+3. To show the bonus before anyone decides, read `w.stat(actor, 'skill.bluff')`: `total`, and `parts` for where it comes from.
+
+4. To bend checks from a feature, listen at `check.before` and `check.after`. The tags of a check are `skill`, the id of the skill, its own tags such as `knowledge`, and what you pass in. So a feature can help only in dialogues:
+
+   ```yaml
+   id: feature.silver-tongue
+   name: Silver Tongue
+   text: +2 on Bluff and Diplomacy, as long as nobody draws a sword.
+   kind: feat
+   modifiers:
+     - { stat: skill.all, value: 2, when: { all: [{ tag: [skill.bluff, skill.diplomacy] }, { tag: dialogue }] } }
+   tags: [dialogue]    # some definition has to have a tag before others may ask for it
+   ```
+
+| Hook | What it is for |
+|---|---|
+| command `check`, event `check` | Ask for a check; know how it went. `check` in the event is the id of the skill |
+| `whyNot(state, command, content)` | Gray out an option, and say why |
+| moments `check.before`, `check.after` | Features and skills that change checks |
+| event `found`, moment `secret.found`, `state.secrets[id].found` | Something hidden has been found, see [hide-something.md](hide-something.md) |
+
+## Check
+
+```sh
+npx vitest run packages/rules-data/test/cookbook   # all green
+pnpm typecheck
+```
+
+## Pitfalls
+
+- Use `result.state` from then on. With the old state the same check always rolls the same number.
+- `rejected` is not a failed check. The creature could not even try, for example because it needs training.
+- A game can drop or merge skills. The event names the skill that was really used, which may not be the one you asked for.
+- Never roll a die yourself and never use `Math.random()`: saved games would go on differently.

@@ -1,0 +1,6 @@
+id: skill.knowledge-arcana
+name: Knowledge (Arcana)
+text: Magic, its traditions, constructs, dragons and beasts that should not exist.
+tags: [knowledge]
+ability: int
+untrained: 10

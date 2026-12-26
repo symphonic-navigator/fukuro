@@ -55,6 +55,7 @@ export interface Options {
   potions: { item: string; name: string; action: string; problem: string | null }[]
   standUp: string | null
   totalDefense: string | null
+  search: string | null
 }
 
 export function optionsFor(w: World, actor: string): Options {
@@ -125,6 +126,7 @@ export function optionsFor(w: World, actor: string): Options {
     }),
     standUp: w.has(actor, 'feature.prone') ? costProblem(w, actor, 'move') : 'is not on the ground',
     totalDefense: costProblem(w, actor, 'standard'),
+    search: COMMANDS.search.problem(w, { type: 'search', actor }),
   }
 }
 function movement(w: World, actor: string, turn: Turn): Pick<Options, 'moves' | 'steps'> {

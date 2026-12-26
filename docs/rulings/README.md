@@ -31,3 +31,8 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Parrying | The defender rolls an attack; it has to beat the total of the blow that hits. | |
 | Trip weapons | Whoever fails badly with one lets go instead of falling, and keeps the weapon in hand. | `packages/rules-data/test/content.test.ts` |
 | Average hit points | Monsters and heroes use average hit dice, heroes the maximum at level 1. | `packages/rules-data/test/slice.test.ts` |
+| Noticing hidden things | A creature rolls when the thing comes into range and sight, and again each time it gets 10 feet nearer than ever before. The rulebook leaves open how often. Nobody is told about a failure. | `packages/rules/test/secrets.test.ts` |
+| Distraction | Fighting does not make it harder to notice things. Put it into the DC. | |
+| Searching | A move action for everything within 10 feet that is in sight, with one roll for each hidden thing. | `packages/rules/test/secrets.test.ts` |
+| Skills with several fields | Craft, Perform and Profession are one skill each. Knowledge has its ten fields. | `packages/rules-data/test/skills.test.ts` |
+| Taking 10 and taking 20, helping others, opposed checks | Later. | |

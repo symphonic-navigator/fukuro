@@ -1,0 +1,6 @@
+id: skill.knowledge-planes
+name: Knowledge (Planes)
+text: Other worlds and those who come from there.
+tags: [knowledge]
+ability: int
+untrained: 10

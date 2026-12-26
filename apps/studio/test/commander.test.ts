@@ -2,7 +2,7 @@ import { begin, prepare, SceneSchema, type SceneCreature } from '@fukuro/crpg'
 import type { Hit } from '@fukuro/render'
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
-import { change, currentActor } from '@fukuro/rules'
+import { change, currentActor, hide, reveal } from '@fukuro/rules'
 import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Session } from '../src/game/session.ts'
@@ -136,4 +136,16 @@ test('without a mouse: what stands on a place, and who can be aimed at, the near
   // The missiles could hit the caster too, but nobody wants to be offered that.
   expect(commander.targets()).toEqual(['ogre', 'orc'])
   expect(commander.aimsAtCorner()).toBe(false)
+})
+test('something hidden shows on the ground only once it is found', async () => {
+  const { session } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [12, 3] }])
+  const door = { id: 'door', name: 'Secret door', text: 'It creaks.', at: { x: 5, y: 5, elevation: 0 }, side: 'heroes', skill: 'perception', dc: 90, range: 30 }
+  const show = async (found: boolean) => {
+    const { state } = change(session.snapshot.state, content, (w) => { hide(w, door); if (found) reveal(w, 'door', 'brana') })
+    const commander = new Commander(new Session(content, quiet, { scene: SceneSchema.parse({ name: 'T', size: [16, 12] }), ids: {}, state }))
+    commander.point(at(5.5, 5.5))
+    return { squares: [...commander.overlays().squares!.found!], title: commander.hint()?.title }
+  }
+  expect(await show(false)).toEqual({ squares: [], title: 'Move 15 feet' })
+  expect(await show(true)).toEqual({ squares: ['5,5'], title: 'Secret door' })
 })

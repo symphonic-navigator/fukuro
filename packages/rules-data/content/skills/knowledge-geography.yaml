@@ -1,0 +1,6 @@
+id: skill.knowledge-geography
+name: Knowledge (Geography)
+text: Lands, their people and their weather.
+tags: [knowledge]
+ability: int
+untrained: 10

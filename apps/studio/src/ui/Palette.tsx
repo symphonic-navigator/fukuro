@@ -37,6 +37,7 @@ export function Palette({ studio }: { studio: Studio }) {
       <Section title="Things and trees">
         {assets('prop', 'tree')}
         {entry('Rough ground', 'Paint squares that cost double to cross', { type: 'rough' })}
+        {entry('Hidden thing', 'A secret door, a trap, a treasure: the heroes have to notice it or search for it', { type: 'secret' })}
       </Section>
     </>
   )

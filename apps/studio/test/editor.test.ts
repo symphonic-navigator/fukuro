@@ -118,3 +118,28 @@ test('a broken scene says what is wrong', () => {
   expect(readScene('name: X\nsize: [10, 10]\ncreatures: [{ key: a, hero: bard 2, at: [1, 1] }]', content)).toMatchObject({ problem: expect.stringContaining('bard') })
   expect(readScene('name: X\nsize: [10, 10]\ncreatures: [{ key: a, monster: creature.dragon, at: [1, 1] }]', content)).toMatchObject({ problem: expect.stringContaining('creature.dragon') })
 })
+test('hidden things are placed, moved, changed and removed like everything else', () => {
+  const editor = make()
+  editor.use({ type: 'secret' })
+  editor.click(at(5.5, 5.5))
+  expect(editor.selection).toEqual({ kind: 'secret', index: 0 })
+  editor.use({ type: 'secret' })
+  editor.click(at(6.5, 5.5))
+  expect(editor.scene.secrets.map((s) => [s.key, s.at, s.skill])).toEqual([['secret', [5, 5], 'perception'], ['secret-2', [6, 5], 'perception']])
+  expect(editor.press(at(5.5, 5.5), null)).toBe(true)
+  editor.point(at(7.5, 7.5))
+  editor.release()
+  expect(editor.scene.secrets[0]!.at).toEqual([7, 7])
+  expect(editor.overlays(false).squares!.found).toEqual(['7,7', '6,5'])
+  editor.remove()
+  expect(editor.scene.secrets.map((s) => s.key)).toEqual(['secret-2'])
+  editor.undo()
+  expect(readScene(writeScene(editor.scene), content)).toEqual({ ok: true, scene: editor.scene })
+})
+test('every scene of the repository hides things with skills that exist', () => {
+  const folder = new URL('../../../scenes/', import.meta.url)
+  for (const file of readdirSync(folder)) {
+    const read = readScene(readFileSync(new URL(file, folder), 'utf8'), content)
+    for (const { skill } of read.ok ? read.scene.secrets : []) expect(content.skill(skill), `${file}: ${skill}`).not.toBeNull()
+  }
+})

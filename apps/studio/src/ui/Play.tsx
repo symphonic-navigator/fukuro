@@ -217,6 +217,7 @@ function Actions({ commander }: { commander: Commander }) {
                 {button('disarm', 'Disarm', { kind: 'disarm' }, none(options.disarm, 'nobody there'))}
                 {button('withdraw', 'Withdraw', { kind: 'withdraw' }, turn.standard >= 1 && turn.move >= 1 && !turn.moved && !turn.stepped && options.moves.length > 0 ? null : 'needs a whole turn', 'Leave a fight: the first square does not provoke')}
                 {button('defense', 'Total defense', order({ type: 'total-defense', actor }), options.totalDefense, '+4 to AC until the next turn')}
+                {button('search', 'Search', order({ type: 'search', actor }), options.search, 'Look for hidden things within 10 feet. Move action')}
                 {([['enemy-approaches', 'Strike who comes close'], ['enemy-casts', 'Strike who casts'], ['enemy-attacks', 'Strike who attacks']] as const).map(([trigger, label]) => button(trigger, label, order({ type: 'ready', actor, trigger }), options.totalDefense, 'Wait with an attack until it happens; ends the turn'))}
               </div>
               {later.length > 0 && turn.standard >= 1 && !turn.moved && !turn.stepped && <label className="flex items-center gap-2"><span className="flex-none">Act later, after</span><Pick label="Act after" value="" empty="Choose" onPick={(after) => { if (after) commander.order({ type: 'delay', actor, after }) }} options={later.map((e) => ({ value: e.creature, label: state.creatures[e.creature]!.name }))} /></label>}

@@ -59,7 +59,9 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
           if (event.amount > 0) add({ type: 'flash', who: event.target, color: COLORS['healing']! }, word(event.target, `+${event.amount}`, 'heal'), { type: 'health', who: event.target, health: share(event.hp, event.target) })
           break
         case 'save': add(word(event.saver, event.success ? 'saved' : 'fails to resist', event.success ? 'good' : 'info')); break
-        case 'check': add(word(event.actor, `${event.check} ${event.success ? 'succeeds' : 'fails'}`, event.success ? 'good' : 'miss')); break
+        case 'check': add(word(event.actor, `${content.skill(event.check)?.name ?? event.check} ${event.success ? 'succeeds' : 'fails'}`, event.success ? 'good' : 'miss')); break
+        case 'found': add(word(event.who, `finds: ${event.name}`, 'good')); break
+        case 'searched': if (event.found.length === 0) add(word(event.who, 'finds nothing', 'miss')); break
         case 'applied': if (content.feature(event.feature).kind === 'condition') add(word(event.target, content.feature(event.feature).name.toLowerCase(), 'info'))
           if (event.feature === 'feature.prone' || event.feature === 'feature.asleep') add({ type: 'posture', who: event.target, posture: event.feature === 'feature.prone' ? 'prone' : 'lying' })
           break

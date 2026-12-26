@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { DiceState, seededDice } from './dice.ts'
 import { ABILITIES, ALIGNMENTS, EndsSchema, SIZES, SLOTS, type Json } from './schema.ts'
 
-export const FORMAT_VERSION = 1
+export const FORMAT_VERSION = 2
 
 const Data = z.record(z.string(), z.json())
 export const PointSchema = z.strictObject({ x: z.number().int(), y: z.number().int(), elevation: z.number().default(0) })
@@ -90,6 +90,26 @@ export const ZoneSchema = z.strictObject({
 })
 export type Zone = z.infer<typeof ZoneSchema>
 
+/** Something hidden: a door, a trap, a coin under a stone. */
+export const SecretSchema = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  text: z.string(),
+  at: PointSchema,
+  /** The side that does not know of it. */
+  side: z.string(),
+  /** The skill that finds it, such as "perception", and how hard that is up close. */
+  skill: z.string(),
+  dc: z.number().int(),
+  /** From how far away it can be noticed in passing, in feet. 0: only by searching. */
+  range: z.number(),
+  /** Who found it. */
+  found: z.string().nullable(),
+  /** Creature → the nearest distance at which it has already looked, in tens of feet. */
+  tried: z.record(z.string(), z.number()),
+})
+export type Secret = z.infer<typeof SecretSchema>
+
 export const AttackSlotSchema = z.strictObject({
   /** An item id, "natural:<index>" or "unarmed". */
   weapon: z.string(),
@@ -163,6 +183,7 @@ export const GameStateSchema = z.strictObject({
   items: z.record(z.string(), ItemStateSchema),
   instances: z.record(z.string(), InstanceSchema),
   zones: z.record(z.string(), ZoneSchema),
+  secrets: z.record(z.string(), SecretSchema),
   encounter: EncounterSchema.nullable(),
   pending: z.strictObject({ command: Data, answers: z.array(AnswerSchema) }).nullable(),
 })
@@ -179,6 +200,7 @@ export const newGame = (options: { seed?: number; dice?: DiceState; fingerprint?
   items: {},
   instances: {},
   zones: {},
+  secrets: {},
   encounter: null,
   pending: null,
 })

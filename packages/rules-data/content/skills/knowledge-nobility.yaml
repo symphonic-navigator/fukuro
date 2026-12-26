@@ -1,0 +1,6 @@
+id: skill.knowledge-nobility
+name: Knowledge (Nobility)
+text: Who is related to whom, and which coat of arms that is.
+tags: [knowledge]
+ability: int
+untrained: 10

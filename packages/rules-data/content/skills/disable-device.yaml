@@ -1,0 +1,6 @@
+id: skill.disable-device
+name: Disable Device
+text: Open locks and disarm traps. Failure is usually audible.
+ability: dex
+armor: true
+untrained: false

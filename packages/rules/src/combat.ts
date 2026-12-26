@@ -6,6 +6,7 @@ import { addMonster, inSlot, refresh } from './build.ts'
 import type { DamagePart } from './moments.ts'
 import { parseDice } from './expr.ts'
 import { SIZES, type Ability, type DamageType, type NaturalAttack, type Weapon } from './schema.ts'
+import { notice } from './secrets.ts'
 import * as space from './space.ts'
 import type { AttackSlot, Encounter, Point, Turn } from './state.ts'
 import { resizeDamage, sizeOf } from './stats.ts'
@@ -385,6 +386,7 @@ export function walk(w: World, id: string, path: Point[], kind: 'move' | 'step' 
     w.touch()
     w.log({ type: 'moved', who: id, from: { ...from }, to: { ...encounter.positions[id]! }, kind })
     w.emit('movement.entered-square', { mover: id, from: space.key(from.x, from.y), to: space.key(to.x, to.y) })
+    notice(w, id)
     triggerReady(w, 'enemy-approaches', id)
     if (!w.isUp(id) || !w.rule(id, 'can-act') || !w.rule(id, 'can-move')) return false
   }
@@ -463,6 +465,7 @@ export function startCombat(w: World, positions: Record<string, Point>, map: Enc
   const bonus = new Map(ids.map((id) => [id, w.stat(id, 'initiative').total]))
   encounter.order.sort((a, b) => b.initiative - a.initiative || bonus.get(b.creature)! - bonus.get(a.creature)! || (a.creature < b.creature ? -1 : 1))
   w.log({ type: 'initiative', order: structuredClone(encounter.order) })
+  for (const id of ids) notice(w, id)
   nextTurn(w)
 }
 /** Puts a creature into the running fight, acting right after `by`. */
@@ -477,6 +480,7 @@ export function joinCombat(w: World, id: string, by: string, at: Point): boolean
   encounter.acted.push(id)
   w.touch()
   w.log({ type: 'joined', who: id, by, at: { ...place } })
+  notice(w, id)
   return true
 }
 
@@ -490,6 +494,7 @@ export function teleport(w: World, id: string, at: Point): boolean {
   w.touch()
   w.log({ type: 'moved', who: id, from: { ...from }, to: { ...place }, kind: 'placed' })
   w.emit('movement.entered-square', { mover: id, from: space.key(from.x, from.y), to: space.key(place.x, place.y) })
+  notice(w, id)
   return true
 }
 

@@ -1,0 +1,6 @@
+id: skill.knowledge-religion
+name: Knowledge (Religion)
+text: Gods, their servants, their symbols, and the undead.
+tags: [knowledge]
+ability: int
+untrained: 10

@@ -266,7 +266,8 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
 
 /** Tears itself loose: the better of combat maneuver bonus and Escape Artist against the DC. */
 export function escapes(w: Parameters<typeof resolveAttack>[0], who: string, dc: number): boolean {
-  const [cmb, artist] = [w.stat(who, 'cmb', { tags: ['escape'] }), w.stat(who, 'skill.escape-artist')]
+  const cmb = w.stat(who, 'cmb', { tags: ['escape'] })
+  const artist = w.content.skill('escape-artist') ? w.stat(who, 'skill.escape-artist') : cmb
   const best = cmb.total >= artist.total ? cmb : artist
   const roll = w.d20(who, 'escape', ['escape'])
   const total = roll.natural + roll.bonus + best.total

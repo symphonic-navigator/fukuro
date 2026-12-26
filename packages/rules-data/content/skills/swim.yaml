@@ -1,0 +1,5 @@
+id: skill.swim
+name: Swim
+text: Stay above water, also in clothes.
+ability: str
+armor: true

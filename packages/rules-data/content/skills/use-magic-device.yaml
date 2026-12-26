@@ -1,0 +1,5 @@
+id: skill.use-magic-device
+name: Use Magic Device
+text: Persuade a magic item that you are the person it was made for.
+ability: cha
+untrained: false

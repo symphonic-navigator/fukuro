@@ -38,7 +38,7 @@ export interface ActorView {
   /** Which way to look, in degrees, 0 is toward greater y. */
   facing?: number
 }
-export type SquareKind = 'reach' | 'far' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked'
+export type SquareKind = 'reach' | 'far' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found'
 export interface Overlays {
   /** Squares as "x,y" by kind. Later kinds cover earlier ones. */
   squares?: Partial<Record<SquareKind, Iterable<string>>>
