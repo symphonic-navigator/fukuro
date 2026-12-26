@@ -108,16 +108,16 @@ function Marks({ studio, tale }: { studio: Studio; tale: Tale }) {
     </div>
   )
 }
-/** How a fight ended that was only a part of the story. */
+/** How a fight ended that was only a part of the story. After a victory the story goes on by itself. */
 export function TaleEnding({ tale }: { tale: Tale }) {
-  const won = tale.outcome === 'won'
+  if (tale.outcome === 'won') return <div role="status" className="panel px-6 py-4 text-center"><h2 className="title text-4xl">The fight is won</h2></div>
   return (
     <div data-pad="ending" className="panel pointer-events-auto grid justify-items-center gap-3 px-6 py-4 text-center">
-      <h2 className="title text-4xl">{won ? 'The fight is won' : 'The heroes have fallen'}</h2>
+      <h2 className="title text-4xl">The heroes have fallen</h2>
       <div className="flex flex-wrap justify-center gap-2">
-        {(won || tale.mayLose) && <button className={`btn ${won ? 'btn-main' : ''}`} onClick={() => void tale.goOn()}>{won ? 'Go on' : 'Live with it'}</button>}
-        {!won && <button className="btn btn-main" onClick={() => void tale.again()}>Fight again</button>}
-        {!won && <button className="btn" onClick={() => void tale.back()}>Back to before the fight</button>}
+        {tale.mayLose && <button className="btn" onClick={() => void tale.goOn()}>Live with it</button>}
+        <button className="btn btn-main" onClick={() => void tale.again()}>Fight again</button>
+        <button className="btn" onClick={() => void tale.back()}>Back to before the fight</button>
       </div>
     </div>
   )

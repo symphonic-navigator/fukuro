@@ -1,50 +1,61 @@
 // Every scene with a story names only what the story knows, and everybody of the story has a place in it.
-import { readdirSync, readFileSync } from 'node:fs'
-import { BASE_ASSETS } from '@fukuro/assets-base'
-import { battleMap, closedSquares, squareKey } from '@fukuro/crpg'
-import { Catalog } from '@fukuro/render'
-import { rulesContent } from '@fukuro/rules-data'
-import { loadDefinitions } from '@fukuro/rules-data/node'
-import { loadFolder } from '@fukuro/story/node'
-import { describe, expect, it } from 'vitest'
-import { readScene } from '../src/scene-file.ts'
-import { itemsOfStories, Library, type StoryFolder } from '../src/story/library.ts'
-import { charactersOf, thingsOf } from '../src/story/names.ts'
-import { storiesModule } from '../stories-plugin.ts'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { parse } from 'yaml'
+import { afterEach, expect, it } from 'vitest'
+import { sceneProblems } from '../game-check.ts'
+import { ENGINE, gameFolder } from '../game-folder.ts'
+import { readScenes } from '../scenes-folder.ts'
+import { storiesModule, storyNames } from '../stories-plugin.ts'
 
-const root = new URL('../../../', import.meta.url)
-const names = readdirSync(new URL('stories/', root), { withFileTypes: true }).filter((it) => it.isDirectory() && it.name !== 'node_modules').map((it) => it.name)
-const folders: Record<string, StoryFolder> = Object.fromEntries(names.map((name) => [name, { definitions: loadFolder(new URL(`stories/${name}`, root).pathname) }]))
-const definitions = loadDefinitions()
-const content = rulesContent(definitions, itemsOfStories(folders, definitions))
-const library = new Library(folders, content)
-const { footprint, land } = new Catalog(BASE_ASSETS)
+const engine = gameFolder(ENGINE)
+const made: string[] = []
+afterEach(() => made.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })))
+/** A game elsewhere on the disk, with the tavern of the engine in it. */
+function elsewhere(change: { game?: string; scene?: (text: string) => string } = {}): string {
+  const dir = mkdtempSync(join(tmpdir(), 'fukuro-game-'))
+  made.push(dir)
+  writeFileSync(join(dir, 'game.yaml'), change.game ?? 'id: elsewhere\nname: Elsewhere\nstart: inn\n')
+  cpSync(join(engine.stories, 'tavern'), join(dir, 'stories/tavern'), { recursive: true })
+  mkdirSync(join(dir, 'scenes'))
+  writeFileSync(join(dir, 'scenes/inn.yaml'), (change.scene ?? ((text) => text))(readFileSync(join(engine.scenes, 'dry-cellar-tavern.yaml'), 'utf8')))
+  return dir
+}
 
-const scenes = readdirSync(new URL('scenes/', root)).flatMap((file) => {
-  const read = readScene(readFileSync(new URL(`scenes/${file}`, root), 'utf8'), content)
-  if (!read.ok) throw new Error(`${file}: ${read.problem}`)
-  return read.scene.story ? [[file, read.scene] as const] : []
-})
-
-it('there is at least one scene with a story', () => expect(scenes.length).toBeGreaterThan(0))
-describe.each(scenes)('%s', (_file, scene) => {
-  const story = library.find(scene.story)!
-  it('has a story that is there', () => expect(library.names).toContain(scene.story))
-  it('names only characters and things of the story', () => {
-    const [characters, things] = [charactersOf(story).map((c) => c.value), thingsOf(story).map((t) => t.value)]
-    for (const { key, character } of scene.creatures) if (character && !character.startsWith('hero:')) expect(characters, key).toContain(character)
-    for (const { key, opens } of scene.spots) expect(things, key).toContain(opens)
-  })
-  it('has somebody to play', () => expect(scene.creatures.some((c) => c.hero && (c.side ?? 'heroes') === 'heroes' && !c.character)).toBe(true))
-  it('puts nobody into a wall or on somebody else', () => {
-    const closed = closedSquares(battleMap(scene, footprint, land))
-    const squares = scene.creatures.map((c) => squareKey({ x: Math.floor(c.at[0]), y: Math.floor(c.at[1]) }))
-    for (const [i, square] of squares.entries()) expect(closed.has(square), scene.creatures[i]!.key).toBe(false)
-    expect(new Set(squares).size).toBe(squares.length)
-  })
-})
+it('there is at least one scene with a story', () => expect(Object.values(readScenes(engine.scenes)).some((text) => (parse(text) as { story?: string }).story !== undefined)).toBe(true))
+it('all scenes of the engine fit their stories', async () => expect(await sceneProblems(engine)).toEqual([]))
 it('the Studio takes in all stories, and nothing that is only for tests', () => {
-  const text = storiesModule(new URL('stories/', root).pathname)
-  for (const name of names) expect(text).toContain(`"${name}": { definitions:`)
+  const text = storiesModule(engine.stories)
+  for (const name of storyNames(engine.stories)) expect(text).toContain(`"${name}": { definitions:`)
   expect(text).not.toMatch(/import .*host/)
+})
+
+it('opens a game in another folder', async () => {
+  const dir = elsewhere()
+  const game = gameFolder(dir)
+  expect(game).toMatchObject({ id: 'elsewhere', start: 'inn', content: [] })
+  expect(Object.keys(readScenes(game.scenes))).toEqual(['inn'])
+  expect(await sceneProblems(game)).toEqual([])
+})
+it('takes definitions of the game on top of those of the engine', async () => {
+  const dir = elsewhere({ scene: (text) => `${text}items: [{ item: item.owl-feather }]\n` })
+  expect((await sceneProblems(gameFolder(dir))).join()).toContain('item.owl-feather, which does not exist')
+  mkdirSync(join(dir, 'content/items'), { recursive: true })
+  writeFileSync(join(dir, 'content/items/owl-feather.yaml'), 'id: item.owl-feather\nname: Owl Feather\ntext: Light.\nslot: neck\nfeatures: []\nprice: 1\n')
+  expect(await sceneProblems(gameFolder(dir))).toEqual([])
+})
+it('says what is wrong with a scene', async () => {
+  const problems = async (from: string, to: string) => (await sceneProblems(gameFolder(elsewhere({ scene: (text) => { expect(text).toContain(from); return text.replace(from, to) } })))).join('\n')
+  expect(await problems('character.regular', 'character.nobody')).toMatch(/odo is "character.nobody", whom the story does not know/)
+  expect(await problems('dialogue.straw', 'dialogue.hay')).toMatch(/straw opens "dialogue.hay"/)
+  expect(await problems('story: tavern', 'story: pub')).toMatch(/no story "pub". There are: tavern/)
+  expect(await problems('at: [13, 11]', 'at: [12, 10]')).toMatch(/brana stands where pell stands/)
+  expect(await problems('at: [13, 11]', 'at: [0, 5]')).toMatch(/brana stands in a wall/)
+  expect(await problems('prop.crate', 'prop.sofa')).toMatch(/no "prop.sofa" to put down/)
+})
+it('says what is wrong with game.yaml', () => {
+  expect(() => gameFolder(tmpdir())).toThrow(/is no game/)
+  expect(() => gameFolder(elsewhere({ game: 'id: Else where\nname: x\n' }))).toThrow(/id: only small letters/)
+  expect(() => gameFolder(elsewhere({ game: 'id: x\nname: x\nstart: moon\n' }))).toThrow(/no scenes\/moon.yaml/)
 })

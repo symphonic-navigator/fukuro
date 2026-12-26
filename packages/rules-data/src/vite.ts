@@ -1,5 +1,6 @@
 // Serves the YAML definitions to a Vite app as "virtual:rules-data", and the license as "virtual:rules-license".
 import { readFileSync } from 'node:fs'
+import { sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CONTENT_DIR, loadDefinitions } from './node.ts'
 
@@ -13,19 +14,21 @@ interface Server {
   ws: { send(message: { type: 'full-reload' }): void }
 }
 
-export function rulesData() {
+/** `more`: folders with definitions of a game, on top of the content of the engine. */
+export function rulesData(more: string[] = []) {
+  const dirs = [CONTENT_DIR, ...more]
   return {
     name: 'fukuro-rules-data',
     resolveId: (id: string) => (id === DATA || id === LICENSE ? `\0${id}` : undefined),
     load(id: string) {
-      if (id === `\0${DATA}`) return `export default ${JSON.stringify(loadDefinitions())}`
+      if (id === `\0${DATA}`) return `export default ${JSON.stringify(dirs.flatMap((dir) => loadDefinitions(dir)))}`
       if (id === `\0${LICENSE}`) return `export default ${JSON.stringify(readFileSync(fileURLToPath(new URL('../OGL.txt', import.meta.url)), 'utf8'))}`
       return undefined
     },
     configureServer(server: Server) {
-      server.watcher.add(CONTENT_DIR)
-      server.watcher.on('change', (path) => {
-        if (!path.startsWith(CONTENT_DIR)) return
+      for (const dir of dirs) server.watcher.add(dir)
+      for (const event of ['add', 'change', 'unlink']) server.watcher.on(event, (path) => {
+        if (!path.endsWith('.yaml') || !dirs.some((dir) => path.startsWith(dir.endsWith(sep) ? dir : dir + sep))) return
         const module = server.moduleGraph.getModuleById(`\0${DATA}`)
         if (module) server.moduleGraph.invalidateModule(module)
         server.ws.send({ type: 'full-reload' })

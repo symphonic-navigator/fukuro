@@ -23,7 +23,7 @@ if (!read.ok) throw new Error(read.problem)
 const { scene } = read
 const { footprint } = new Catalog(BASE_ASSETS)
 
-function open({ saved, state, leader = null }: { saved?: SavedTale; state?: Session['snapshot']['state']; leader?: string | null } = {}) {
+function open({ saved, state, leader = null, linger }: { saved?: SavedTale; state?: Session['snapshot']['state']; leader?: string | null; linger?: number } = {}) {
   const prepared = prepare(scene, content, { seed: 5 })
   const seen = { actors: [] as ActorView[], throws: [] as Throw[], cues: [] as Cue[] }
   let tale: Tale | null = null
@@ -31,7 +31,7 @@ function open({ saved, state, leader = null }: { saved?: SavedTale; state?: Sess
     setActors: (views) => { seen.actors = views }, play: async (steps) => { seen.cues.push(...steps.flat()) }, roll: async (throws) => { seen.throws.push(...throws) }, skip() {}, halt() {}, where: () => null,
   }
   const session = new Session(content, { ...screen, setActors: (views: ActorView[]) => { seen.actors = [...views, ...(tale?.watchers() ?? [])] }, roll: undefined } as never, { scene: { ...scene, creatures: [] }, ids: prepared.ids, state: state ?? prepared.state } as never)
-  const story = tale = new Tale({ story: library.find('tavern')!, scene, ids: prepared.ids, map: battleMap(scene, footprint), content, session, screen, leader: () => leader, changed: () => {}, random: () => 0.5, saved })
+  const story = tale = new Tale({ story: library.find('tavern')!, scene, ids: prepared.ids, map: battleMap(scene, footprint), content, session, screen, leader: () => leader, changed: () => {}, random: () => 0.5, saved, ...(linger === undefined ? {} : { linger }) })
   session.subscribe(() => story.follow())
   return { tale: story, session, seen, ids: prepared.ids }
 }
@@ -117,6 +117,22 @@ describe('talking', () => {
     expect(game.tale.news.at(-1)).toMatchObject({ title: 'You have now', text: 'Cellar key' })
   })
 })
+describe('breaking in', () => {
+  it('is a matter of strength, and has consequences', async () => {
+    const game = open()
+    const { tale, seen, ids } = game
+    await tale.start()
+    await clickSpot(game, 'cellar-door')
+    const kick = tale.talk!.view.options.find((o) => o.id.startsWith('kick-door'))!
+    expect(tale.skillName(kick.check!.skill)).toBe('Strength')
+    // Brana has Strength 18, Pell 10. A locked door of good wood holds up to 18.
+    const best = tale.rollers(kick.check!)[0]!
+    expect([tale.creatureOf(best.roller), best.chance]).toEqual([ids['brana'], 7 / 20])
+    tale.setRoller(kick, best.roller)
+    await tale.choose(kick)
+    expect(seen.throws.at(-1)).toMatchObject({ title: 'Strength', goal: 18, bonus: 4 })
+  })
+})
 describe('from a conversation into a fight', () => {
   const toTheRats = async (game: Game) => {
     if (game.seen.actors.length === 0 || !game.tale.journal.length) await game.tale.start()
@@ -147,6 +163,24 @@ describe('from a conversation into a fight', () => {
     await tale.leave()
     expect(tale.news.map((n) => n.text)).toContain('Get rid of the rats')
     expect(session.snapshot.state.encounter).toBeNull()
+  })
+  it('a won fight ends by itself, a lost one waits for a decision', async () => {
+    const game = open({ linger: 0 })
+    const { tale, session } = game
+    await toTheRats(game)
+    await say(game, 'fight-rats')
+    await win(game)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(tale.fighting).toBe(false)
+    expect(tale.talk!.view.lines[0]!.text).toContain('Barrels')
+    expect(session.real.state.encounter).toBeNull()
+    const lost = open({ linger: 0 })
+    await toTheRats(lost)
+    await say(lost, 'fight-rats')
+    const { state } = lost.session.real
+    lost.session.put({ ...state, encounter: { ...state.encounter!, winner: 'monsters' } })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect([lost.tale.fighting, lost.tale.outcome]).toEqual([true, 'lost'])
   })
   it('a save in the middle of the fight goes on there, and one can go back to before it', async () => {
     const game = open()

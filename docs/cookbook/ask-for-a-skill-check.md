@@ -1,6 +1,6 @@
 # Ask for a skill check
 
-Use this when a dialogue, a quest, a trap or a spell wants to know whether somebody can do something: persuade the guard, read the runes, jump the gap.
+Use this when a dialogue, a quest, a trap or a spell wants to know whether somebody can do something: persuade the guard, read the runes, jump the gap, kick in the door.
 
 ## Files
 
@@ -38,7 +38,15 @@ Use this when a dialogue, a quest, a trap or a spell wants to know whether someb
 
 3. To show the bonus before anyone decides, read `w.stat(actor, 'skill.bluff')`: `total`, and `parts` for where it comes from.
 
-4. To bend checks from a feature, listen at `check.before` and `check.after`. The tags of a check are `skill`, the id of the skill, its own tags such as `knowledge`, and what you pass in. So a feature can help only in dialogues:
+4. Where no skill fits, ask for a bare ability: `strength`, `dexterity`, `constitution`, `intelligence`, `wisdom` or `charisma` in place of the skill. That works everywhere, also in the `check:` of a dialogue. There are no ranks and no armor penalty in it.
+
+   ```yaml
+   check: { skill: strength, dc: 18, success: door-breaks, failure: door-holds }
+   ```
+
+   Its id, its stat and its tag are `ability-check.str` and so on, and it also has the tag `ability-check`. What counts for `skill.all` does not count here. `checkKind(content, 'strength')` gives id, name and tags of anything that can be checked.
+
+5. To bend checks from a feature, listen at `check.before` and `check.after`. The tags of a check are `skill`, the id of the skill, its own tags such as `knowledge`, and what you pass in. So a feature can help only in dialogues:
 
    ```yaml
    id: feature.silver-tongue
@@ -52,7 +60,7 @@ Use this when a dialogue, a quest, a trap or a spell wants to know whether someb
 
 | Hook | What it is for |
 |---|---|
-| command `check`, event `check` | Ask for a check; know how it went. `check` in the event is the id of the skill |
+| command `check`, event `check` | Ask for a check; know how it went. `check` in the event is the id of the skill, or `ability-check.str` |
 | `whyNot(state, command, content)` | Gray out an option, and say why |
 | moments `check.before`, `check.after` | Features and skills that change checks |
 | event `found`, moment `secret.found`, `state.secrets[id].found` | Something hidden has been found, see [hide-something.md](hide-something.md) |

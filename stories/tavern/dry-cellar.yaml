@@ -15,11 +15,16 @@ stages:
   - id: tell-her~gvpmoo
     journal: The cellar is quiet. Hedda should hear about it.
     objectives:
-      - { id: tell-hedda~nunbn6, text: Tell Hedda, done: { option: report~htpubk, was: chosen } }
+      - { id: tell-hedda~nunbn6, text: Tell Hedda, done: { any: [{ option: report~htpubk, was: chosen }, { option: report-broken~s1dqir, was: chosen }] } }
+    then:
+      - { outcome: open-for-good, when: { all: [{ state: state.door-broken }, { state: state.door-forgiven, is: false }, { state: state.beer-on-the-house, is: false }] } }
+      - { outcome: open-again }
 outcomes:
   - id: open-again
     text: There is beer again. You will not pay for it here for a while.
     effects: [{ set: state.beer-on-the-house, to: true }]
+  - id: open-for-good
+    text: There is beer again. There is no door anymore, and you will hear about that with every mug you pay for.
 ---
 id: reaction.rats-are-gone
 summary: Once the fat rat is down or gone, the cellar is free.

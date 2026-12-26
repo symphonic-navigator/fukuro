@@ -18,6 +18,7 @@
     "explain": "node scripts/explain.ts",
     "sim": "node scripts/sim.ts",
     "story": "node scripts/story.ts",
+    "game": "node scripts/game.ts",
     "test": "vitest run"
   },
   "devDependencies": {

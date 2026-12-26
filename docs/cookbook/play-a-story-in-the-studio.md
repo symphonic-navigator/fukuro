@@ -58,6 +58,8 @@ Use this when people of a story shall stand in a scene, so that one can walk aro
    then: { won: quiet-now, lost: end }
    ```
 
+   A won fight ends by itself after a moment. After a defeat the player decides.
+
 ## Check
 
 ```sh
