@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { existsSync } from 'node:fs'
 import { BASE_ASSETS } from '@fukuro/assets-base'
-import { factionsOf, groundOf, musicFaults, sceneFaults, squareAt, statesOf, type Scene } from '@fukuro/crpg'
+import { factionsOf, groundOf, mannerFaults, runaways, musicFaults, sceneFaults, squareAt, statesOf, type Scene } from '@fukuro/crpg'
 import { Catalog } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
@@ -63,6 +63,7 @@ export async function sceneProblems(game: GameFolder): Promise<string[]> {
       try { if (scene.story !== undefined && folders[scene.story]) factions = factionsOf(library.find(scene.story)!) } catch { /* Said below. */ }
       problems.push(...sceneFaults(scene, ground, factions))
     }
+    problems.push(...mannerFaults(scene, content))
     const parts = scene.land === undefined ? {} : catalog.land(scene.land)?.parts ?? {}
     for (const [part, rules] of Object.entries(scene.parts ?? {})) {
       if (!parts[part]) problems.push(`the place has no part "${part}".${among(Object.keys(parts))}`)
@@ -80,6 +81,7 @@ export async function sceneProblems(game: GameFolder): Promise<string[]> {
       return [...problems, `the story "${scene.story}" cannot be read: ${(error as Error).message}`]
     }
     for (const fault of sequenceFaults(story!, folders[scene.story]!.sequences)) problems.push(`the story "${scene.story}": ${fault}`)
+    problems.push(...runaways(scene, content, story!.content.all('quest')))
     const [characters, things] = [charactersOf(story).map((c) => c.value), thingsOf(story).map((t) => t.value)]
     for (const { key, character } of scene.creatures) if (character && !character.startsWith('hero:') && !characters.includes(character)) problems.push(`${key} is "${character}", whom the story does not know.${among(characters)}`)
     const states = story!.content.all('state').map((state) => state.id)

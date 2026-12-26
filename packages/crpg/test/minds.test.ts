@@ -4,7 +4,7 @@ import { change, currentActor, execute, itemsIn, look } from '@fukuro/rules'
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
-import { afterFight, begin, beginFight, describeSaid, endFight, groundOf, mannerFaults, plainTable, playOut, prepare, readMinds, SceneSchema, sceneWorld, tableOf, type RunDeps, type StoryWorld } from '../src/index.ts'
+import { afterFight, begin, beginFight, describeSaid, endFight, groundOf, mannerFaults, plainTable, playOut, prepare, readMinds, runaways, SceneSchema, sceneWorld, tableOf, type RunDeps, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const nothing = () => ({ blocks: 'none' as const, x: 0, y: 0 })
@@ -37,6 +37,13 @@ describe('what a scene says about minds', () => {
       expect.stringContaining('Creature "mira": there is no "kind.elf-queen"'), expect.stringContaining('there is no dial "corage"'),
       expect.stringContaining('there is no "trait.no"'), expect.stringContaining('"courage" goes from 0 to 1'), expect.stringContaining('no dial "what" to pin'),
     ])
+  })
+  it('warns of somebody a quest wants dead who could run away', () => {
+    const thief = (more: object) => SceneSchema.parse({ name: 'x', size: [9, 9], creatures: [mira([1, 1]), { key: 'thief', monster: 'creature.goblin', at: [5, 5], character: 'character.thief', side: 'monsters', ...more }] })
+    const quest = (is: unknown) => [{ id: 'quest.q', stages: [{ done: { all: [{ fate: 'character.thief', is }] } }] }]
+    expect(runaways(thief({}), content, quest('dead'))).toEqual([expect.stringContaining('"thief" can run away, but quest.q wants character.thief dead')])
+    expect(runaways(thief({}), content, quest(['dead', 'departed']))).toEqual([])
+    expect(runaways(thief({ values: { flees: false, begs: false } }), content, quest('dead'))).toEqual([])
   })
   it('minds are saved as they are; what nobody can read is left out', () => {
     const begun = begin(scene, prepare(scene, content), content, nothing)

@@ -3,7 +3,7 @@ import { dialProblem, dialsOf, DIFFICULTIES, EARSHOT, explain, type Difficulty, 
 import { checkKind, look, type Content, type GameState, type World } from '@fukuro/rules'
 import { z } from 'zod'
 import type { LogLine } from './log.ts'
-import type { Scene } from './scene.ts'
+import { prepare, type Scene } from './scene.ts'
 
 export interface SceneTable extends Table {
   difficulty: Difficulty
@@ -50,6 +50,27 @@ export function mannerFaults(scene: Scene, content: Content): string[] {
     ...Object.entries(it.values ?? {}).flatMap(([dial, value]) => dialProblem(dial, value) ?? []).map((problem) => `${where}: ${problem}.`),
     ...(it.pinned ?? []).filter((dial) => dialProblem(dial, null)?.startsWith('there is no dial')).map((dial) => `${where}: there is no dial "${dial}" to pin.`),
   ])
+}
+
+/** Characters a quest wants dead, who could run away or be spared instead. In sentences. */
+export function runaways(scene: Scene, content: Content, quests: readonly { id: string }[]): string[] {
+  const wanted = new Map<string, string>()
+  const search = (quest: string, value: unknown): void => {
+    if (typeof value !== 'object' || value === null) return
+    const { fate, is } = value as { fate?: unknown; is?: unknown }
+    if (typeof fate === 'string' && is !== undefined && [is].flat().includes('dead') && ![is].flat().includes('departed')) wanted.set(fate, quest)
+    for (const inner of Object.values(value)) search(quest, inner)
+  }
+  for (const quest of quests) search(quest.id, quest)
+  if (wanted.size === 0) return []
+  const { state, ids } = prepare(scene, content)
+  const table = tableOf(scene, ids, content)
+  return look(state, content, (w) => scene.creatures.flatMap(({ key, character }) => {
+    const quest = wanted.get(character ?? '')
+    if (quest === undefined || !ids[key] || w.creature(ids[key]).side === 'heroes') return []
+    const { flees, begs } = table.dials(w, ids[key])
+    return flees || begs ? [`Creature "${key}" ${flees ? 'can run away' : 'can beg for mercy'}, but ${quest} wants ${character} dead. Let the quest take { fate: ${character}, is: [dead, departed] }, or give the creature values: { flees: false, begs: false }.`] : []
+  }))
 }
 
 // ---- saving ----

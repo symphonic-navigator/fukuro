@@ -1,5 +1,6 @@
 // pnpm reference: writes docs/authoring/reference.md from the engine itself. With --check it only looks whether the file is current.
 import { readFileSync, writeFileSync } from 'node:fs'
+import { DIALS, type Dial } from '../packages/mind/src/index.ts'
 import { HAPPENINGS, MOMENTS, RULES, STATS, TAGS } from '../packages/rules/src/index.ts'
 import { describeParams, HANDLERS, momentsOf, rulesPack } from './content.ts'
 
@@ -58,6 +59,14 @@ ${Object.entries(rules).map(([name, info]) => row(code(name), String(info.defaul
 | Moment | Roles | What happens |
 |---|---|---|
 ${Object.entries(MOMENTS).map(([name, info]) => row(code(name), info.roles.map(code).join(', '), info.doc)).join('\n')}
+
+## Dials of a mind
+
+Use them under \`values:\` of a kind, a trait, a creature, or a group or creature of a scene. The difficulty only works on those that make somebody more or less clever.
+
+| Dial | Normally | From, to | Clever is | What it does |
+|---|---|---|---|---|
+${Object.entries(DIALS as Record<string, Dial>).map(([name, d]) => row(code(name), Array.isArray(d.default) ? 'none' : String(d.default), d.range ? d.range.join(' to ') : '', d.clever === 'up' ? 'more' : d.clever === 'down' ? 'less' : '', d.doc)).join('\n')}
 `
 const file = new URL('../docs/authoring/reference.md', import.meta.url)
 if (process.argv.includes('--check')) {

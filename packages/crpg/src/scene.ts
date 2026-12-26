@@ -20,7 +20,7 @@ const Manners = {
   kind: z.string().optional(),
   /** Such as "trait.coward". */
   traits: z.array(z.string()).optional(),
-  /** Single dials, such as { courage: 0.8 }. `docs/authoring/minds.md` lists them. */
+  /** Single dials, such as { courage: 0.8 }. `docs/authoring/reference.md` lists them. */
   values: z.record(z.string(), z.union([z.number(), z.boolean(), z.string(), z.array(z.string())])).optional(),
   /** Dials that no difficulty changes. */
   pinned: z.array(z.string()).optional(),

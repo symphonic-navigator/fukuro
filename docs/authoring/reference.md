@@ -292,3 +292,36 @@ Use them as `rule:` with `set:` or `add:`.
 | `spellbooks.assembling` | `who` | The spellbooks of a creature are put together. Add, merge, replace or remove books. |
 | `progression.assembling` | `who` | The level table of a class or path is put together, after archetypes. |
 | `choices.listing` | `who` | The options for a choice are listed. Add or remove feature ids. |
+
+## Dials of a mind
+
+Use them under `values:` of a kind, a trait, a creature, or a group or creature of a scene. The difficulty only works on those that make somebody more or less clever.
+
+| Dial | Normally | From, to | Clever is | What it does |
+|---|---|---|---|---|
+| `breadth` | 24 | 1 to 60 | more | How many possibilities it looks at closely. |
+| `focus` | 0.6 | 0 to 1 | more | How well it picks whom to attack: much damage dealt, few hit points left. At 0 whoever comes along. |
+| `tactics` | 0.6 | 0 to 1 | more | How much it minds cover, flanks, and blows it would invite by moving. |
+| `foresight` | 0.5 | 0 to 1 | more | How much it does now for what comes next. |
+| `learning` | 0.5 | 0 to 1 | more | How soon it learns that something does not work. At 0 never, at 0.8 after the first time. |
+| `teamwork` | 0.5 | 0 to 1 | more | How much it sticks to what the group has agreed on. |
+| `stubbornness` | 0.3 | 0 to 1 | less | How much better something else has to be before it changes its mind. |
+| `temperature` | 0.15 | 0 to 1 | less | How erratic it is. At 0 it always does what seems best to it. |
+| `courage` | 0.5 | 0 to 1 |  | How bad things have to get before it runs, if it runs at all. |
+| `flees` | false |  |  | Runs away when its courage fails. |
+| `begs` | false |  |  | Asks for mercy when its courage fails and it cannot get away. |
+| `cruelty` | 0 | 0 to 1 |  | How much it likes to strike those who are down, and the hungry like it a lot. |
+| `caution` | 0.5 | 0 to 2 |  | How much it minds getting hurt. |
+| `comradeship` | 1 | 0 to 3 |  | How much it minds hurting its own side. |
+| `distance` | 0 | 0 to 200 |  | How far from its enemies it likes to be, in feet. |
+| `hunts` | best |  |  | Whom it likes to go for: best, nearest, weakest, strongest, healer or caster. |
+| `talks` | true |  |  | Tells its friends what it has learned, aloud, and listens to them. |
+| `pack` | false |  |  | Works together without a leader. |
+| `takes-over` | true |  |  | Leads the group on if the leader falls. |
+| `strike` | 1 | 0 to 3 |  | How much it likes to hit with a weapon in hand. |
+| `shoot` | 1 | 0 to 3 |  | How much it likes to shoot. |
+| `cast` | 1 | 0 to 3 |  | How much it likes to hurt with spells and special abilities. |
+| `heal` | 1 | 0 to 3 |  | How much it likes to heal others. |
+| `boost` | 1 | 0 to 3 |  | How much it likes to make others stronger. |
+| `hinder` | 1 | 0 to 3 |  | How much it likes to take away the turns of its enemies. |
+| `favourites` | none |  |  | Ids of spells and actions it likes best. |
