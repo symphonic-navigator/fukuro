@@ -12,7 +12,7 @@ import { LostPicture, News, Reports } from './Reports.tsx'
 import { Table } from './Table.tsx'
 
 /** Pictures per second, counted over the last second, and what they are drawn with. */
-function Pace({ studio }: { studio: Studio }) {
+export function Pace({ studio }: { studio: Studio }) {
   const [pace, setPace] = useState<number | null>(null)
   useEffect(() => {
     let [frames, at] = [studio.stage?.frames ?? 0, performance.now()]
@@ -27,7 +27,7 @@ function Pace({ studio }: { studio: Studio }) {
   return <span className="whitespace-nowrap px-1 text-sm tabular-nums text-dim">{pace === null ? '…' : pace < 10 ? pace.toFixed(1) : Math.round(pace)} fps, {studio.quality}{stage && <span className="max-sm:hidden">, {stage.drawn.width} × {stage.drawn.height}{studio.settings.upscale && ' with FSR'}, {stage.backend}, {stage.effort.toFixed(1)} ms script</span>}</span>
 }
 /** What the game itself puts over the picture while somebody plays. */
-function Hud({ studio }: { studio: Studio }) {
+export function Hud({ studio }: { studio: Studio }) {
   const { backstage, mode, tale } = studio
   if (mode !== 'play' || !studio.session || tale?.showing || code.panels.length === 0) return null
   // The strip of a fight is higher than the bar above a walk.

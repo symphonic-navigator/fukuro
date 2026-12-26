@@ -120,6 +120,8 @@ export class Tale {
   #before: Places = {}
   #shown: string[] = []
   #closed = false
+  /** Seconds until the story goes on after a fight. */
+  #lingering: number | null = null
   /** The sequence that runs, and the game as it was before it. */
   #showing: { run: Showing; before: Game<World> } | null = null
   /** Before what led to this fight. */
@@ -168,7 +170,11 @@ export class Tale {
   /** Shows everybody, and goes on with what the story is in the middle of. */
   async start(): Promise<void> {
     this.#o.screen.setStates(this.now.world.objects)
-    if (this.fighting) return this.#o.changed()
+    if (this.fighting) {
+      this.#o.changed()
+      // Saved after the last blow, but before the story went on.
+      return this.follow()
+    }
     this.session.put(this.game.world.game)
     this.#show(true)
     this.#o.changed()
@@ -703,7 +709,12 @@ export class Tale {
   }
   /** Lets time go by, in seconds. While somebody talks or fights it stands still here. */
   tick(seconds: number): void {
-    if (this.#closed || this.fighting) return
+    if (this.#closed) return
+    if (this.#lingering !== null && (this.#lingering -= seconds) <= 0) {
+      this.#lingering = null
+      void this.goOn()
+    }
+    if (this.fighting) return
     this.#showing?.run.tick(seconds)
     const speed = this.#o.speed?.() ?? 1
     if (this.roaming) {
@@ -1032,7 +1043,7 @@ export class Tale {
     const { winner, outcome } = state.encounter
     this.outcome = outcome === 'fled' || outcome === 'parted' ? outcome : winner === 'heroes' ? 'won' : 'lost'
     // Nobody has to confirm a victory. After a defeat there is something to decide.
-    if (this.outcome !== 'lost' && this.#o.linger !== undefined) setTimeout(() => { if (!this.#closed) void this.goOn() }, this.#o.linger)
+    if (this.outcome !== 'lost' && this.#o.linger !== undefined) this.#lingering = this.#o.linger / 1000
   }
   /** Whether the story knows what comes after losing. */
   get mayLose(): boolean {

@@ -10,10 +10,15 @@ export const HEADERS = { 'x-fukuro': 'studio' }
 /** Every game has a shelf of its own for saves and scenes. Settings belong to the player, and the engine keeps its old names. */
 const shelf = (key: string) => (key === 'settings' || game.id === 'fukuro' ? `fukuro.${key}` : `fukuro.${game.id}.${key}`)
 
+/** Where small values lie. In a finished game that is not the browser's store but the page around the game. */
+export interface Shelf { get(key: string): string | null; set(key: string, text: string): void }
+let store: Shelf = { get: (key) => localStorage.getItem(key), set: (key, text) => localStorage.setItem(key, text) }
+export const useShelf = (other: Shelf): void => { store = other }
+
 /** The browser's store may be missing or refuse, for example inside a frame. Then nothing is kept, and nothing breaks. */
 export function recall<T>(key: string, fallback: T): T {
   try {
-    const text = localStorage.getItem(shelf(key))
+    const text = store.get(shelf(key))
     return text === null ? fallback : (JSON.parse(text) as T)
   } catch {
     return fallback
@@ -21,7 +26,7 @@ export function recall<T>(key: string, fallback: T): T {
 }
 export function keep(key: string, value: unknown): boolean {
   try {
-    localStorage.setItem(shelf(key), JSON.stringify(value))
+    store.set(shelf(key), JSON.stringify(value))
     return true
   } catch {
     return false
@@ -69,13 +74,21 @@ export async function storeMusic(name: string, text: string | null): Promise<boo
   return keep('music', { ...recall<Record<string, string | null>>('music', {}), [name]: text })
 }
 
+/** Loads the page anew. A frame leaves that to the page around it. */
+export let restart = (): void => location.reload()
+export const useRestart = (other: () => void): void => { restart = other }
+
 export interface SaveSlot { name: string; at: string; text: string }
 export const listSaves = (): SaveSlot[] => recall<SaveSlot[]>('saves', [])
 export const storeSave = (slot: SaveSlot): boolean => keep('saves', [slot, ...listSaves().filter((s) => s.name !== slot.name)].slice(0, 12))
 export const dropSave = (name: string): boolean => keep('saves', listSaves().filter((s) => s.name !== name))
 
+/** A finished game may not start downloads. The page around it does. */
+let giveFile: ((name: string, content: string | Blob) => void) | null = null
+export const useDownload = (give: typeof giveFile): void => { giveFile = give }
 /** Works where pages may start downloads; elsewhere the text can be copied. */
 export function download(name: string, content: string | Blob): void {
+  if (giveFile) return giveFile(name, content)
   const link = document.createElement('a')
   link.href = URL.createObjectURL(typeof content === 'string' ? new Blob([content], { type: 'text/plain' }) : content)
   link.download = name

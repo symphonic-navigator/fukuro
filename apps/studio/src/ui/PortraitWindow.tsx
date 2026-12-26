@@ -4,7 +4,7 @@ import type { SceneCreature } from '@fukuro/crpg'
 import { PartyCard, Portrait, type Face } from '@fukuro/ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { blobOf, openPicture, takePart, tooLong, toPng } from '../intake.ts'
-import { canPaint, connection, credit, disconnect, giveKey, paint, signIn, type Connection } from '../painter.ts'
+import { canPaint, connectElsewhere, connection, credit, disconnect, giveKey, paint, signIn, type Connection } from '../painter.ts'
 import { fileName } from '../scene-file.ts'
 import { download, keep, recall } from '../storage.ts'
 import type { Studio } from '../studio.ts'
@@ -215,16 +215,16 @@ function Easel({ studio, name, kin, draft, latest, open, begin, change, onProble
       <p>With {painter.name} you pay by the picture, a few cents each, from your own credit.</p>
       <p className="text-dim">{painter.privacy}</p>
       <div className="flex flex-wrap items-center gap-2">
-        {painter.signIn && <button className="btn btn-main" onClick={() => void connect()}>Connect with {painter.name}</button>}
+        {(painter.signIn || connectElsewhere()) && <button className="btn btn-main" onClick={() => void connect()}>Connect with {painter.name}</button>}
         {address && <span className="text-dim">Agree in the page that has opened. No page? <a className="text-jade underline" href={address} target="_blank" rel="noreferrer">Open it here</a></span>}
       </div>
       {state.problem && <p>{state.problem}</p>}
-      <details><summary className="text-jade underline">Use a key instead</summary>
+      {!connectElsewhere() && <details><summary className="text-jade underline">Use a key instead</summary>
         <form className="flex gap-2 pt-2" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget; void take(String(new FormData(form).get('key'))).then(() => form.reset()) }}>
           <input id="painter-key" name="key" type="password" autoComplete="off" className="field" aria-label={`Key of ${painter.name}`} /><button className="btn">Connect</button>
         </form>
         <p className="pt-1 text-dim">You get one at <a className="text-jade underline" href={painter.site} target="_blank" rel="noreferrer">{new URL(painter.site).host}</a>. It stays on this computer, outside of scenes and saves.</p>
-      </details>
+      </details>}
     </>
   )
   else easel = (
@@ -301,6 +301,8 @@ function useConnection(painter: string, onProblem: (problem: string | null) => v
   }, [address, painter])
   const connect = async () => {
     try {
+      const elsewhere = connectElsewhere()
+      if (elsewhere) return see(await elsewhere(painter))
       const page = await signIn(painter)
       setAddress(page)
       window.open(page, '_blank', 'noopener')

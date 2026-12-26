@@ -1,0 +1,6 @@
+node_modules/
+dist/
+player/
+*.log
+.env
+.claude/settings.local.json

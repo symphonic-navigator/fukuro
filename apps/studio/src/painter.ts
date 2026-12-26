@@ -3,10 +3,20 @@ import type { Order } from '@fukuro/portraits'
 import { FOLDER, HEADERS } from './storage.ts'
 
 export interface Connection { connected: 'environment' | 'kept' | null; waiting: boolean; problem: string | null }
+/** Who answers. `connect` opens a window of its own for the key, where the game must not see it. */
+export interface Asked { ask(method: string, painter: string, what: string, body: unknown): Promise<unknown>; connect(painter: string): Promise<unknown> }
+let desk: Asked | null = null
 /** False on a page that somebody has only put online. */
-export const canPaint = FOLDER
+export let canPaint = FOLDER
+export function useDesk(other: Asked): void {
+  desk = other
+  canPaint = true
+}
+/** Null: the key is entered right here. */
+export const connectElsewhere = (): ((painter: string) => Promise<Connection>) | null => { const other = desk; return other && ((painter) => other.connect(painter) as Promise<Connection>) }
 
 async function ask<T>(method: string, painter: string, what = '', body?: unknown): Promise<T> {
+  if (desk) return (await desk.ask(method, painter, what, body)) as T
   let response: Response
   try {
     response = await fetch(`/__painter/${painter}/${what}`, { method, headers: HEADERS, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })

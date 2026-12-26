@@ -5,6 +5,11 @@ declare module 'virtual:game' {
   const game: import('../game-folder.ts').GameInfo
   export default game
 }
+declare module 'virtual:saves' {
+  /** From saves.ts in the folder of the game. */
+  const steps: import('./game/save-steps.ts').SaveStep[]
+  export default steps
+}
 declare module 'virtual:rules-data' {
   const definitions: import('@fukuro/rules-data').RawDefinition[]
   export default definitions

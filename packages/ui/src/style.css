@@ -151,3 +151,4 @@
 .ui-changes b::before { content: '▼ '; font-size: 11px; vertical-align: 2px; } .ui-changes [data-better=true] b::before { content: '▲ '; }
 .ui-item-ghost { position: fixed; left: 0; top: 0; z-index: 90; width: 62px; height: 62px; opacity: 0; pointer-events: none; filter: drop-shadow(0 8px 12px #000c); }
 @media (prefers-reduced-motion: reduce) { .ui-item-slot .ui-item { transition: none; } }
+@media (max-height: 500px) { .ui-window > header { flex-wrap: nowrap; gap: 6px 10px; padding: 5px 8px; } .ui-window nav button .ui-glyph, .ui-window nav button svg { display: none; } .ui-window nav button { padding: 4px 9px; } .ui-window h2 { flex: 0 1 auto; min-width: 0; font-size: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ui-people button { flex: none; } .ui-window-body { padding: 8px 10px; } }

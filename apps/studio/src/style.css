@@ -151,3 +151,33 @@
   .gear > .ui-facts > * { order: 3; } .gear > .ui-facts > .ui-facts-head { order: 0; } .gear > .ui-facts > .flex { order: 1; } .gear > .ui-facts > .ui-changes { order: 2; }
   .gear .ui-item-large { width: 46px; height: 46px; padding: 2px; }
 }
+
+/* A phone held sideways: the party stands at the left edge, windows take the whole screen, and everything stays large enough for a finger. */
+@media (max-height: 500px) {
+  .dock { --ui-slot: min(42px, calc((100vw - 230px) / 10)); width: 100%; gap: 4px; padding-left: 62px; }
+  .dock > [data-pad=bar] { flex-wrap: nowrap; justify-content: flex-start; max-width: 100%; overflow-x: auto; }
+  .dock > [data-pad=bar] .btn { flex: none; min-height: 42px; }
+  .dock-party { position: absolute; left: 4px; bottom: 4px; flex-direction: column; gap: 6px; max-height: calc(100dvh - 12px); padding: 3px; overflow-y: auto; }
+  .dock .ui-card { width: 54px; height: 48px; }
+  .dock .ui-card[data-acting] { translate: none; }
+  .dock .ui-card-foot { padding: 6px 4px 3px; font-size: 11px; }
+  .dock .ui-card-foot b { display: none; }
+  .dock .ui-card-foot small { grid-column: 1 / -1; font-size: 11px; }
+  .dock .ui-card-left { top: 1px; right: 1px; scale: .7; transform-origin: top right; }
+  .dock-tools { grid-template-columns: auto minmax(84px, auto); gap: 4px 8px; }
+  .dock-tools > .dock-side:first-child { grid-column: 1; justify-self: start; }
+  .dock-tools > .dock-side:first-child > .panel { padding: 1px 10px; }
+  .dock-tools > .dock-side:last-child { grid-row: 1 / span 2; grid-column: 2; flex-direction: column; align-items: stretch; }
+  .dock-tools .btn { min-height: 40px; }
+  .dock-bar { grid-column: 1; grid-row: 2; gap: 3px; padding: 4px; }
+  .dock-word { display: none; }
+  .strip-one { width: 40px; height: 42px; }
+  .strip-place li.title { padding-inline: 8px; font-size: 17px; }
+  .hero-window { inset: 4px; z-index: 17; }
+  [data-pad-active] .hero-window { bottom: 4px; }
+  .side-panel { inset: 4px 4px 4px auto; z-index: 17; }
+  .side-button { top: 60px; min-height: 40px; }
+  .talk .talk-box { max-height: 62vh; grid-template-columns: 92px minmax(0, 1fr); padding: 8px 10px; }
+  .talk .talk-face { width: 92px; }
+  .talk .talk-said { min-height: 44px; }
+}

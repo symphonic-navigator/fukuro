@@ -1,0 +1,7 @@
+id: playthrough.just-ask
+summary: Asking opens the gate.
+cast: scene
+do:
+  - { talk: character.gatekeeper, choose: [open-up~g2b8mw] }
+  - { talk: character.gatekeeper }
+expect: [{ state: state.gate-open }]

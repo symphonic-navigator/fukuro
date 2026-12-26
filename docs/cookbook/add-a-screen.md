@@ -23,6 +23,8 @@ Use this for what a player sees before, between and after the scenes: title, int
    | `game-over` | When the party has lost |
    | `credits` | At the end of the game |
 
+   In a [finished game](put-a-game-online.md) all of them count but `loading`. What you leave out is there anyway: a title and a pause menu with everything a player needs, and "Credits" on that title if there are any. In the Studio nothing opens by itself.
+
    Any other name works too. Another screen has to lead there with `screen.go(name)`.
 
 2. Write it:
@@ -46,7 +48,7 @@ Use this for what a player sees before, between and after the scenes: title, int
    {screen.can('continue') && <button onClick={() => screen.do('continue')}>Continue</button>}
    ```
 
-   The actions are `new-game`, `continue`, `load`, `settings` and `quit`. `screen.go('credits')` opens another screen, `screen.done()` ends this one: back to the one before it, or on in the game.
+   The actions are `new-game`, `continue`, `load`, `settings` and `quit`. On `pause`, `continue` goes on and `quit` leads to the title. `screen.go('credits')` opens another screen, `screen.done()` ends this one: back to the one before it, or on in the game.
 
 4. Let text roll with the clock of the program, as `code/screens/credits.tsx` does:
 
@@ -60,12 +62,16 @@ Use this for what a player sees before, between and after the scenes: title, int
 ```sh
 npx vitest run packages/game apps/studio/test/code.test.ts   # in a game: pnpm check
 pnpm dev    # panel of the scene, "Screens of the game", press one. Escape leads back
+pnpm play   # the finished game with your title
 ```
 
 The check says when a screen names a scene, show or look that is not there.
 
 ## Pitfalls
 
+- Every screen but the title needs a way out for a finger: a button that calls `screen.done()`, or an end of its own. Escape and a controller always lead out.
+- Offer `load` and `settings` on your own title as well. Without them nobody finds the saves and the options there.
+- Use `<button>`, then a controller walks through them by itself.
 - Begin the file with `/** @jsxImportSource @fukuro/game */`, as in [add-a-panel.md](add-a-panel.md).
 - Creatures of the scene stand there as in a picture, without rings and health bars. Nobody acts.
 - Shows on a screen run with `stage.preview` true, so one that waits for a fight begins at once.

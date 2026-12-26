@@ -1,7 +1,7 @@
 // The Studio as a host for the code of a game: what shows see and hear here, and which of them run.
 import { bytesOf } from '@fukuro/assets-heroes'
 import { hourOf, isOn, middleOf, prepare, SILENCE, type Scene } from '@fukuro/crpg'
-import { Calls, Screens, Shows, type Clock, type Effect, type GameView, type OpenCode, type Person, type Wanted } from '@fukuro/game'
+import { Calls, Screens, Shows, type ScreenHost, type Clock, type Effect, type GameView, type OpenCode, type Person, type Wanted } from '@fukuro/game'
 import type { Cue } from '@fukuro/render'
 import { currentActor, look, type Content, type GameState } from '@fukuro/rules'
 import { hasTrack, trackBytes } from '../recordings.ts'
@@ -28,6 +28,8 @@ export class Backstage {
   readonly calls: Calls
   readonly shows: Shows
   readonly screens: Screens
+  /** Who does what a screen asks for, in a finished game. In the Studio most of it does not exist. */
+  hands: Pick<ScreenHost, 'can' | 'do' | 'over'> | null = null
   /** The show that somebody tries out while editing. */
   trying: Trying | null = null
   /** The scene behind the screen that shows. */
@@ -59,9 +61,13 @@ export class Backstage {
       playing: mainMusic, tempos: code.tempos, calm: () => matchMedia('(prefers-reduced-motion: reduce)').matches, changed: () => this.#soon(),
     }, this.calls)
     this.screens = new Screens(code.screens, {
-      can: (action) => action === 'new-game' || action === 'quit',
-      do: (action) => { this.screens.close(); if (action === 'new-game') studio.play() },
-      over: () => {}, every: this.every, changed: () => this.#soon(),
+      can: (action) => this.hands?.can(action) ?? (action === 'new-game' || action === 'quit'),
+      do: (action) => {
+        if (this.hands) return this.hands.do(action)
+        this.screens.close()
+        if (action === 'new-game') studio.play()
+      },
+      over: (screen) => this.hands?.over(screen), every: this.every, changed: () => this.#soon(),
     }, this.calls)
   }
   /** Shows say so in the middle of other things. The Studio looks when those are done. */
