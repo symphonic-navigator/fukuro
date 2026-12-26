@@ -1,0 +1,2 @@
+vectors/** text eol=lf -diff linguist-generated=true
+queries/** text eol=lf -diff linguist-generated=true

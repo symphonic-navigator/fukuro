@@ -11,6 +11,8 @@ export class Desk {
   readonly commander: Commander
   /** Whose bar and pages are shown. */
   selected: string | null = null
+  /** Hears whom the player has picked, not who was selected because their turn began. */
+  picked: ((id: string) => void) | null = null
   page: PageId | null = null
   /** The page that opens next time. */
   #last: PageId = 'skills'
@@ -62,6 +64,7 @@ export class Desk {
     this.selected = id
     this.chosen = null
     if (!this.commander.switchTo(id)) this.#changed()
+    this.picked?.(id)
   }
   /** The next hero; while some of them share the time, the next one of these. */
   next(way: 1 | -1 = 1): void {

@@ -9,7 +9,7 @@ export const PAD_HELP: [Control[], string][] = [
   [['y'], 'Hold: end the turn, or begin the fight. Short: play the score, send off a spell with fewer targets, skip what is playing. With the book open: empty a slot. Between the fights: the journal'],
   [['lb', 'rb'], 'Previous and next target, or the next one to talk to; in the bar, hero; in a window, page; while editing, turn a thing'],
   [['lt'], 'Short: next hero. Hold: the whole party on a wheel'], [['rt'], 'Short: numbers of the creature. Hold: pages and panels on a wheel. In a window LT and RT change the hero'],
-  [['rs'], '5-foot step'], [['ls'], 'Back to the one whose turn it is'], [['start'], 'To the buttons at the top'], [['back'], 'This help'],
+  [['rs'], '5-foot step. Between the fights: back to the party'], [['ls'], 'Between the fights: auto move. The party walks on by itself and the stick only steers; press again to stop. In a fight: back to the one whose turn it is'], [['start'], 'To the buttons at the top'], [['back'], 'This help'],
 ]
 export function PadBar({ studio }: { studio: Studio }) {
   const { pad } = studio

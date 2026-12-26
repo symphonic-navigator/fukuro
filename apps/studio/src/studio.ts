@@ -33,8 +33,8 @@ export const library = new Library(stories, content)
 export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS)
 const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [] }
 
-/** In a fight the camera keeps one angle, comes close to a figure, and shows only a part of a large scene. */
-const PLAYING: Limits = { near: 6.5, far: 26, pitch: (48 * Math.PI) / 180 }
+/** While playing, the tilt goes along with the zoom: flat beside a figure, steep from afar. Only a part of a large scene shows. */
+const PLAYING: Limits = { near: 6, far: 30, pitch: { near: (20 * Math.PI) / 180, far: (50 * Math.PI) / 180 } }
 const EDITING: Limits = { near: 5, far: 80 }
 /** For finding out what the limits should be. */
 const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Math.PI) / 180] }
@@ -174,7 +174,7 @@ export class Studio {
     if (hit) this.commander?.click(hit, this.stepping)
   }
   /** Takes back the last thing that was said to be done. */
-  takeBack(): boolean { return this.table === this.tale ? (this.tale?.armed ? (this.tale.arm(false), true) : false) : (this.commander?.cancel() ?? false) }
+  takeBack(): boolean { return this.table === this.tale ? (this.tale?.auto ? (this.tale.setAuto(false), true) : this.tale?.armed ? (this.tale.arm(false), true) : false) : (this.commander?.cancel() ?? false) }
   setPad(part: Partial<PadView>): void {
     const old = this.pad
     this.pad = { ...old, ...part }
@@ -241,6 +241,7 @@ export class Studio {
     session.score.heard = (what) => { if (this.settings.volume > 0) playScore(what, this.settings.volume) }
     const desk = new Desk(this.commander, () => this.#changed(), (bars) => keep('bars', { ...this.#oldBars(), ...bars, ...Object.fromEntries(desk.party.filter((id) => !bars[id]).map((id) => [id, undefined])) }))
     this.desk = desk
+    desk.picked = (id) => this.#lookAt(id)
     this.#unwatch = this.commander.subscribe(() => {
       this.tale?.follow()
       desk.follow()
@@ -289,6 +290,17 @@ export class Studio {
   }
   #limit(): void {
     this.stage?.camera.setLimits(this.freeCamera ? FREE : this.commander ? PLAYING : EDITING)
+  }
+  /** The camera goes to whomever the player picks. It goes along with them, unless it is somebody else's turn. */
+  #lookAt(id: string): void {
+    if (this.tale?.talk) return
+    this.stage?.focus(id, this.table === this.tale || this.commander?.actor === id)
+  }
+  /** Closer or farther. After somebody has moved the view away, coming closer leads back to the selected one. */
+  zoom(factor: number): void {
+    const camera = this.stage?.camera
+    const id = this.mode === 'play' && camera?.loose && !this.tale?.talk ? (this.table === this.tale ? this.tale?.leader : this.desk?.selected) : null
+    camera?.zoom(factor, (id && this.table?.middleOf(id)) || undefined)
   }
   setFreeCamera(on: boolean): void {
     this.freeCamera = on
