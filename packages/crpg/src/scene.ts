@@ -99,6 +99,8 @@ export const SceneObjectSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('trapdoor'), ...Thing, asset: z.string().default('door.hatch'), at: Where, size: Where.default([1, 1]), turn: z.number().default(0), state: z.enum(DOOR_STATES).default('closed') }),
   z.strictObject({
     kind: z.literal('chest'), ...Thing, asset: z.string().default('prop.chest'), at: Where, turn: z.number().default(0), state: z.enum(DOOR_STATES).default('closed'),
+    /** Opens what the party has at home: every such chest is the same one. */
+    stash: z.boolean().default(false),
     /** What lies in it at the beginning. */
     items: z.array(ItemSpecSchema).default([]),
     /** In gold pieces. */

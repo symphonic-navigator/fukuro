@@ -57,8 +57,12 @@ export function sliceOf(content: StoryContent, wanted: readonly string[]): Slice
   for (const s of content.all('state')) if (s.when) units.push({ conditions: [s.when], writes: new Set([s.id]), reads: [] })
   for (const i of content.all('item')) units.push({ conditions: i.sources.flatMap((s) => s.when ?? []), writes: new Set([i.id]), reads: [] })
   for (const m of content.all('merchant')) {
-    const conditions = [...m.stock, ...m.articles].flatMap((s) => s.when ?? [])
-    units.push({ conditions, writes: new Set([...m.stock.map((s) => s.item), ...hookTokens(m.hooks, true)]), reads: [...hookTokens(m.hooks, false), ...(m.character ? [m.character] : [])] })
+    // One thing at a time: whoever needs the rope does not care about the powder beside it. What one can sell changes nothing here.
+    const hooks = m.hooks.flatMap((u) => content.hooks.get(u.hook) ?? [])
+    const all = (ids: readonly string[]) => ids.flatMap((id) => (kindOf(id) ? content.members(id) : ['world', `option:${keyOf(id)}`]))
+    const reads = [...hooks.flatMap((h) => all(h.reads)), ...(m.character ? [m.character] : [])]
+    for (const s of m.stock) units.push({ conditions: s.when ? [s.when] : [], writes: new Set([s.item]), reads })
+    for (const h of hooks) for (const id of all(h.writes)) if (kindOf(id) === 'item') units.push({ conditions: [], writes: new Set([id]), reads })
   }
   for (const p of content.all('place')) units.push({ conditions: p.when ? [p.when] : [], writes: new Set([p.id]), reads: [] })
   for (const q of content.all('quest')) {

@@ -1,6 +1,6 @@
 // The pages of a hero: numbers, skills, spells, gear. To add a page: its id in game/desk.ts, a line in PAGES_SHOWN, and a component.
 import type { Ability, Group } from '@fukuro/crpg'
-import { SLOTS } from '@fukuro/rules'
+import { BAG, SLOTS } from '@fukuro/rules'
 import { Glyph, Keycap, Pages, Portrait, Slot, type Page } from '@fukuro/ui'
 import { useState, type ComponentType } from 'react'
 import type { PageId } from '../game/desk.ts'
@@ -134,7 +134,7 @@ function GearPage({ studio, id }: PageProps) {
   const items = Object.values(state.items)
   const nameOf = (i: (typeof items)[number]) => describeItem({ item: i.base, ...(i.name ? { name: i.name } : {}), enhancement: i.enhancement, masterwork: i.masterwork, properties: i.properties })
   const worn = items.filter((i) => i.where.at === 'worn' && i.where.creature === id)
-  const carried = items.filter((i) => i.where.at === 'carried' && i.where.creature === id)
+  const carried = items.filter((i) => (i.where.at === 'carried' && i.where.creature === id) || (i.where.at === 'in' && i.where.container === BAG && state.party.some((m) => m.creature === id)))
   const here = state.encounter?.positions[id]
   const lying = items.filter((i) => here && i.where.at === 'ground' && i.where.point && Math.max(Math.abs(i.where.point.x - here.x), Math.abs(i.where.point.y - here.y)) <= 2)
   const mine = commander.actor === id
@@ -146,7 +146,7 @@ function GearPage({ studio, id }: PageProps) {
       <section><h3 className="mb-1.5 text-lg font-bold">Worn</h3>
         <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1">{SLOTS.map((slot) => { const item = worn.find((i) => i.where.at === 'worn' && i.where.slot === slot); return <div key={slot} className="contents"><dt className="text-dim">{SLOT_NAMES[slot]}</dt><dd className={item ? 'font-bold' : 'text-dim'}>{item ? nameOf(item) : 'empty'}</dd></div> })}</dl>
       </section>
-      <section className="grid gap-2"><h3 className="text-lg font-bold">Backpack</h3>
+      <section className="grid gap-2"><h3 className="text-lg font-bold">In the bag</h3>
         {carried.length === 0 && <p className="text-dim">Nothing.</p>}
         {carried.map((i) => (
           <div key={i.id} className="flex flex-wrap items-center gap-2"><span className="mr-auto">{nameOf(i)}</span>

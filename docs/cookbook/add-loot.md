@@ -1,0 +1,63 @@
+# Add a chest, or loot on somebody
+
+Use this when there shall be something to take: a chest, money and things on an enemy, or the stash of the party at home.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `scenes/<scene>.yaml` | `objects` for chests, `money` and `loot` on creatures |
+| your quest | Only if it waits until somebody has been searched |
+
+## Steps
+
+1. A chest is an object of the scene. Its key has to be free.
+
+   <!-- from: scenes/old-watchtower.yaml -->
+   ```yaml
+   - kind: chest
+     key: war-chest
+     name: War chest
+     at: [14.5, 20.5]
+     money: 145
+   ```
+
+   Its things stand in `items`, in the way equipment is written: `[{ item: item.longsword, enhancement: 1 }, { item: item.potion-of-haste }]`. `turn` in degrees, `height` in feet, `state: locked` with `dc` and `key-item` work as with [doors](add-a-door-or-lever.md).
+
+2. `stash: true` on a chest opens what the party has at home. All such chests are the same one, in every scene.
+
+   ```yaml
+   - { kind: chest, key: home, name: Our chest, at: [2, 10], stash: true }
+   ```
+
+3. Enemies leave what they wear and wield. `loot` is what they have with them and don't use, `money` is in gold:
+
+   ```yaml
+   - { key: g1, monster: creature.goblin, at: [9, 17], money: 3, loot: [{ item: item.potion-of-cure-light-wounds }] }
+   ```
+
+   Whoever has fallen lies there with a mark. A bag: there is something to get. **empty**: there never was anything. **looted**: the party has been through it. One click opens everything within two squares as one list.
+
+4. A story hears of it once per body, with the character, or the key of a creature the story does not know:
+
+   ```yaml
+   when: { happened: looted, with: { who: character.thief } }
+   ```
+
+5. In code: `takeAll(world, deps, ['chest:war-chest'])`, `moveItems(world, deps, 'bag', ids)`, `lootState(world, 'body:goblin-1')`. Containers are `bag`, `stash`, `chest:<key>`, `body:<creature>`, `pile:<number>` and `merchant.<name>`. They all live in `game.containers`, and an item in one of them is `{ at: 'in', container }`.
+
+## Check
+
+```sh
+npx vitest run packages/crpg/test/goods.test.ts apps/studio/test/goods.test.ts   # all green
+npx vitest run apps/studio/test/story.test.ts                                   # scenes and stories fit together
+pnpm dev                                                                       # open the scene, press Play
+```
+
+## Pitfalls
+
+- `prop.chest` among the `props` is furniture. What opens is an entry in `objects`.
+- A chest is filled once. A new `items` list changes nothing in a saved game that has seen the chest.
+- The bag carries what the whole party can lift. What does not fit stays where it is. `bag-limit: false` in the settings of a story switches that off.
+- Scenes that begin with a fight have nobody who walks around afterwards, so nothing is picked up there.
+- The Studio shows chests but has no button to place them yet. Write them into the file.

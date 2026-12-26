@@ -1,11 +1,12 @@
 // Between the fights: the party walks around, talks, and has a look at things.
-import { PartyCard } from '@fukuro/ui'
+import { Glyph, PartyCard } from '@fukuro/ui'
 import { useEffect, useRef } from 'react'
 import type { Studio } from '../studio.ts'
 import { FORMATIONS, nameOfObject } from '@fukuro/crpg'
 import { USE_WORDS, type Tale } from '../story/tale.ts'
 import { DiceTray } from './Dice.tsx'
 import { FightWheel } from './FightWheel.tsx'
+import { GoodsWindow } from './Goods.tsx'
 import { HeroWindow } from './HeroWindow.tsx'
 import { Journal, Objectives } from './Journal.tsx'
 import { PadBar } from './PadBar.tsx'
@@ -32,11 +33,12 @@ export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
   }, [complaint, desk, tale])
   return (
     <>
-      {!talking && <Marks studio={studio} tale={tale} />}
-      {!talking && !tale.journalOpen && !desk.page && <Tracker tale={tale} />}
+      {!talking && !tale.goods && <Marks studio={studio} tale={tale} />}
+      {!talking && !tale.journalOpen && !tale.goods && !desk.page && <Tracker tale={tale} />}
       <NewsList tale={tale} />
       {desk.page && !talking && <HeroWindow studio={studio} />}
       {tale.journalOpen && <Journal tale={tale} />}
+      {tale.goods && <GoodsWindow studio={studio} goods={tale.goods} />}
       {!talking && <PointerHint studio={studio} hint={tale.hint()} />}
       <DiceTray studio={studio} />
       <FightWheel studio={studio} />
@@ -70,6 +72,7 @@ function Company({ studio, tale }: { studio: Studio; tale: Tale }) {
       <div className="flex flex-wrap justify-center gap-2" data-pad="bar" role="group" aria-label="What the party can do">
         <button className="btn" aria-pressed={tale.journalOpen} title="What there is to do (J)" onClick={() => tale.showJournal()}>Journal</button>
         <button className="btn" aria-pressed={desk.page !== null} title="Skills, spells, numbers and gear (B)" onClick={() => desk.toggle()}>Book</button>
+        <button className="btn" aria-pressed={tale.goods !== null} title="What everybody carries together (I)" onClick={() => tale.showBag()}>Bag</button>
         <button className="btn" aria-pressed={tale.armed} title="The next one you click is attacked, and whoever is selected strikes first (X)" onClick={() => tale.arm()}>Attack</button>
         <button className="btn" aria-pressed={tale.sneaking} title="Everybody on tiptoe, at half the pace. The squares show where you would be seen (V)" onClick={() => tale.sneak()}>Sneak</button>
         <button className="btn" aria-pressed={tale.inRounds} title="Hero by hero, in rounds of six seconds, without a fight (T)" onClick={() => tale.setRounds()}>Round by round</button>
@@ -111,21 +114,28 @@ function NewsItem({ tale, id, kind, title, text }: { tale: Tale; id: number; kin
 /** Places on the table that can be opened: a mark that stays with them while the camera moves. */
 function Marks({ studio, tale }: { studio: Studio; tale: Tale }) {
   const ref = useRef<HTMLDivElement>(null)
-  const { spots } = tale
+  const { spots, piles } = tale
   useEffect(() => {
     let frame = requestAnimationFrame(function follow() {
       for (const it of ref.current?.children ?? []) {
         const spot = spots.find((s) => s.key === (it as HTMLElement).dataset['spot'])
-        const at = spot && studio.stage?.toScreen(tale.spotMiddle(spot))
+        const pile = piles.find((p) => p.id === (it as HTMLElement).dataset['pile'])
+        const middle = spot ? tale.spotMiddle(spot) : pile?.at
+        const at = middle && studio.stage?.toScreen(middle)
         if (at) (it as HTMLElement).style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`
       }
       frame = requestAnimationFrame(follow)
     })
     return () => cancelAnimationFrame(frame)
-  }, [spots, studio, tale])
+  }, [spots, piles, studio, tale])
   return (
     <div ref={ref} className="spots">
       {spots.map((spot) => <button key={spot.key} type="button" data-spot={spot.key} aria-label={spot.name} title={spot.name} onClick={() => { if (tale.armed) tale.arm(false); void tale.turnTo({ do: 'open', spot }) }}><i /><span>{spot.name}</span></button>)}
+      {piles.map((pile) => (
+        <button key={pile.id} type="button" data-pile={pile.id} data-loot={pile.state} aria-disabled={pile.state !== 'full'} aria-label={pile.state === 'full' ? `Search ${pile.name}` : `${pile.name}, ${pile.state}`} onClick={() => { if (pile.state === 'full') { if (tale.armed) tale.arm(false); void tale.turnTo({ do: 'search', pile: pile.id }) } }}>
+          <b><Glyph name={pile.state === 'full' ? 'bag' : pile.state === 'looted' ? 'done' : 'skull'} size={pile.state === 'full' ? 24 : 15} /></b><span>{pile.name}{pile.state === 'full' ? '' : <i className="loot-state">{pile.state}</i>}</span>
+        </button>
+      ))}
     </div>
   )
 }

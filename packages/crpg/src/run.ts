@@ -4,7 +4,7 @@ import { addItem, change, container, COPPER, execute, look, sizeOf, SPACE, type 
 import { along, CELLS, findWay, placeNear, sees, steer, WALKER, type Ground, type Location, type Now, type ObjectStates, type Walker, type Way } from '@fukuro/world'
 import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { statesOf } from './ground.ts'
-import { belongsToParty, chestOf } from './goods.ts'
+import { belongsToParty, containerOf } from './goods.ts'
 import { keepWatch, looksNow, watch } from './meet.ts'
 import type { Faction, ObjectState, Scene, SceneObject, Stance } from './scene.ts'
 import type { StoryWorld } from './story.ts'
@@ -226,12 +226,12 @@ export function settlePlaces(world: StoryWorld, deps: RunDeps): StoryWorld {
 }
 /** Chests that this world has not seen yet get what the scene puts into them. */
 export function fillChests(world: StoryWorld, { scene, content }: Pick<RunDeps, 'scene' | 'content'>): StoryWorld {
-  const fresh = scene.objects.flatMap((o) => (o.kind === 'chest' && !world.game.containers[chestOf(o.key)] ? [o] : []))
+  const fresh = scene.objects.flatMap((o) => (o.kind === 'chest' && !world.game.containers[containerOf(o)] ? [o] : []))
   if (fresh.length === 0) return world
   return { ...world, game: change(world.game, content, (w) => {
     for (const chest of fresh) {
-      container(w, chestOf(chest.key)).money = Math.round(chest.money * COPPER)
-      for (const { slot: _, ...item } of chest.items) addItem(w, item, { at: 'in', container: chestOf(chest.key) })
+      container(w, containerOf(chest)).money = Math.round(chest.money * COPPER)
+      for (const { slot: _, ...item } of chest.items) addItem(w, item, { at: 'in', container: containerOf(chest) })
     }
   }).state }
 }
@@ -647,7 +647,7 @@ function use(draft: Draft, { who, object: key, how }: Extract<Order, { do: 'use'
     }
     draft.setObject(key, 'open', who)
   }
-  if (object.kind === 'chest' && (how === 'open' || how === 'unlock' || how === 'look')) draft.events.push({ type: 'looks', container: chestOf(key), who })
+  if (object.kind === 'chest' && (how === 'open' || how === 'unlock' || how === 'look')) draft.events.push({ type: 'looks', container: containerOf(object), who })
   if (how === 'close') {
     const inside = Object.values(world.places).some(({ x, y, layer }) => [...gatesBetween(ground, { x: x - 0.25, y, layer }, { x: x + 0.25, y, layer }), ...gatesBetween(ground, { x, y: y - 0.25, layer }, { x, y: y + 0.25, layer })].some((gate) => ground.gates[gate - 1]!.object === key))
     if (inside) return no('somebody stands in it')

@@ -23,8 +23,9 @@ The bag, a chest, the stash, what a fallen enemy leaves, and what one has sold t
 |---|---|---|
 | The bag | `bag` | always there |
 | The stash at home | `stash` | always there |
-| A chest | `chest:<key>` | `kind: chest` in the `objects` of a scene |
-| Things on the ground | `pile:<number>` | a fight, or somebody who puts something down |
+| A chest | `chest:<key>` | `kind: chest` in the `objects` of a scene. With `stash: true` it opens the stash |
+| Somebody who has fallen | `body:<creature>` | a fight, or any other death |
+| Things on the ground | `pile:<number>` | somebody who puts something down |
 | What a merchant has bought | `merchant.<name>` | the first sale |
 
 - Heroes of the party carry nothing by themselves. What they don't wear lies in the bag, and everybody of the party reaches it, also in a fight, for the usual cost of actions. **(call)** Monsters and bystanders keep what they carry.
@@ -34,7 +35,7 @@ The bag, a chest, the stash, what a fallen enemy leaves, and what one has sold t
 
 ## Loot
 
-After a won fight, everything fallen enemies wore and carried lies in piles where they fell. A thrown axe joins the closest pile. Natural weapons are no items. A creature in a scene can have `money`, and `loot`: things it has with it, but does not use. A click on a pile walks there and opens everything within two squares as one list, with "Take all".
+After a won fight, everything fallen enemies wore and carried lies with them. What the party threw is back in its bag; other things on the ground join the closest body. A body stays, and says how things stand: *full* (a bright mark), *empty* (there never was anything), or *looted* (the party has been through it). **[Chris]** A story hears of a search once per body, as the event `looted`. Natural weapons are no items. A creature in a scene can have `money`, and `loot`: things it has with it, but does not use. A click walks there and opens everything within two squares as one list, with "Take all".
 
 Arenas that begin with a fight stay as they are: nobody walks there, so there is nothing to pick up. **(call)**
 

@@ -1,6 +1,6 @@
 # Add an effect, fact, event or action of your game
 
-Use this when a story needs a word that only your game understands: burn down a house, ask for the level, hear that a chest was opened, start a trade.
+Use this when a story needs a word that only your game understands: burn down a house, ask for the level, hear that a bell was rung, start a race.
 
 ## Files
 
@@ -18,8 +18,8 @@ Use this when a story needs a word that only your game understands: burn down a 
    |---|---|---|
    | effect | `{ do: burn-down, with: { place: place.mill } }` | do it in `apply(world, effect, who)` and return the new world |
    | fact | `{ fact: level, of: main, at-least: 3 }` | answer in `fact(world, name, character)` |
-   | event | `{ happened: chest-opened, with: { chest: old } }` | pass it to `story.report(game, { world, events: [{ type: 'chest-opened', chest: 'old' }] })` |
-   | action | `{ start: trade, with: { character: character.miller } }` | carry it out when `story.next(game)` returns it, then report `{ type: 'action', action: 'trade', outcome: 'done' }` |
+   | event | `{ happened: bell-rung, with: { bell: old } }` | pass it to `story.report(game, { world, events: [{ type: 'bell-rung', bell: 'old' }] })` |
+   | action | `{ start: race, with: { character: character.miller } }` | carry it out when `story.next(game)` returns it, then report `{ type: 'action', action: 'race', outcome: 'done' }` |
    | skill | `check: { skill: bluff, … }` | answer in `outlook` and `check` |
    | interaction | `preflight: { on: pet, … }` | ask `story.preflight(game, { on: 'pet', with })` before it happens |
 

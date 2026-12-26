@@ -62,6 +62,11 @@ nodes:
         when: { quest: quest.dry-cellar, is: active }
         unavailable: hide
         check: { skill: diplomacy, dc: 15, success: deal, failure: no-deal }
+      - id: trade~a0dwk9
+        text: What do you sell?
+        summary: The player looks at what Hedda sells.
+        effects: [{ start: trade, with: { merchant: merchant.innkeeper } }]
+        then: { done: counter }
       - { id: bye~uiuh7x, text: "Nothing for now.", leave: true }
   - id: key-is-gone~65uuk5
     text: I lay the key beside me, I turn around, it is gone. A week ago. Since then I hear things down there, and they burp.

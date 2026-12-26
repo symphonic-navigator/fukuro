@@ -5,6 +5,8 @@ import type { StoryWorld } from './story.ts'
 /** What the party has left at home. */
 export const STASH = 'stash'
 export const chestOf = (key: string): string => `chest:${key}`
+/** The container behind a chest of the scene. */
+export const containerOf = (chest: { key: string; stash?: boolean }): string => (chest.stash ? STASH : chestOf(chest.key))
 
 /** In the bag, at home, or on somebody of the party. */
 export const belongsToParty = (game: GameState, { where }: ItemState): boolean =>
