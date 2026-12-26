@@ -51,6 +51,8 @@ Use this when people of a story shall stand in a scene, so that one can walk aro
    | `belongsTo` | Comes, goes and fights with somebody else, and needs no character |
    | `spots` | A golden mark on the floor. `opens` is a dialogue with `thing: true`, or a `place.…`. It shows only while the story has something to say there |
 
+   Music, a landscape and doors that follow the story: [add-music-to-a-scene.md](add-music-to-a-scene.md), [design-a-place.md](design-a-place.md). Voices: [give-a-story-voices.md](give-a-story-voices.md).
+
 4. A fight out of a conversation is an effect of an option, and `then` says how it goes on:
 
    ```yaml

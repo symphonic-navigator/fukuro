@@ -1,6 +1,6 @@
 // The front door. Everything is a pure function of a game.
 import { commit, type Commit } from './commit.ts'
-import { isHere } from './conditions.ts'
+import { isHere, ownersOf, valueOf } from './conditions.ts'
 import type { StoryContent } from './content.ts'
 import { Conversations, type OptionTrace, type Step, type Talk } from './dialogue.ts'
 import { Draft, readerOf, type Engine } from './draft.ts'
@@ -35,6 +35,8 @@ export interface Story<W> {
   /** Walks away in the middle. What happened so far stays. */
   leave(talk: Talk<W>): Step<W>
   resume(game: Game<W>): Step<W> | null
+  /** What a state of the world, the party or the player says right now. Undefined for states of characters, and for unknown ones. */
+  value(game: Game<W>, state: string): Json | undefined
   /** For authors: what became of every option at this point, and why. */
   why(talk: Talk<W>): OptionTrace[]
   /** Takes the next staged action from the queue. What no longer makes sense is dropped on the way. */
@@ -145,6 +147,12 @@ export function createStory<W>({ content, host }: Engine<W>): Story<W> {
     answer: (talk, answer) => talks.answer(talk, answer),
     leave: (talk) => talks.leave(talk),
     resume: (game) => talks.resume(game),
+    value(game, id) {
+      const def = content.find('state', id)
+      if (!def || (def.owner !== 'world' && def.owner !== 'party' && def.owner !== 'player')) return undefined
+      const reader = readerOf(engine, game)
+      return valueOf(reader, def, ownersOf(reader, def, undefined)[0]!)
+    },
     why: (talk) => talk.trace,
     mayDie: (_, character) => content.killable(character),
     mayLose: (_, item) => !(content.find('item', item)?.story ?? false),

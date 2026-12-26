@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import { change, execute, reveal } from '@fukuro/rules'
-import { activeParty, battleMap, begin, describeAll, joinParty, playOut, prepare, prepareNext, SceneSchema, type FootprintOf } from '../src/index.ts'
+import { activeParty, battleMap, begin, describeAll, joinParty, playOut, prepare, partsNow, prepareNext, SceneSchema, type FootprintOf } from '../src/index.ts'
 
 const content = loadRules()
 const footprint: FootprintOf = (asset) => ({ blocks: asset === 'table' ? 'movement' : asset === 'rug' ? 'none' : 'sight', x: 0.5, y: 0.5 })
@@ -31,6 +31,15 @@ describe('the grid of a scene', () => {
   })
   it('an unknown landscape is open ground', () => {
     expect(battleMap(scene({ land: 'nowhere' }), footprint, () => undefined).obstacles).toEqual([])
+  })
+})
+describe('parts of the landscape', () => {
+  it('follow the story: the first rule that holds wins, and without one the part stays as it is', () => {
+    const s = scene({ parts: { door: [{ state: 'state.broken', shows: 'broken' }, { state: 'state.open', shows: 'open' }], lamp: [{ state: 'state.oil', is: 0, shows: 'dark' }] } })
+    const now = (values: Record<string, unknown>) => partsNow(s, (state) => values[state])
+    expect(now({})).toEqual({})
+    expect(now({ 'state.open': true })).toEqual({ door: 'open' })
+    expect(now({ 'state.open': true, 'state.broken': true, 'state.oil': 0 })).toEqual({ door: 'broken', lamp: 'dark' })
   })
 })
 describe('starting a scene', () => {

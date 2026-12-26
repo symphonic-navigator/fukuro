@@ -16,6 +16,8 @@ export class Actor {
   /** Running pose; idle when null. */
   acting: { name: PoseName; t: number } | null = null
   walking = false
+  /** Says something right now. */
+  talking = false
   #lookKey: string
   #catalog: Catalog
   #base: Mesh
@@ -105,14 +107,17 @@ export class Actor {
     const far = MathUtils.euclideanModulo(this.yaw - this.body.rotation.y + Math.PI, Math.PI * 2) - Math.PI
     this.body.rotation.y += far * (1 - Math.exp(-dt * 12))
     this.fallen += (FALLEN[this.view.posture] - this.fallen) * (1 - Math.exp(-dt * 7))
-    this.body.rotation.x = (-Math.PI / 2) * this.fallen * 0.98
-    this.body.position.y = 0.06 + this.fallen * 0.13 * Math.max(1, this.figure.height)
+    const aside = this.figure.falls === 'side'
+    this.body.rotation.x = aside ? 0 : (-Math.PI / 2) * this.fallen * 0.98
+    this.body.rotation.z = aside ? (Math.PI / 2) * this.fallen * 0.94 : 0
+    this.body.position.y = 0.06 + this.fallen * (aside ? this.figure.height * 0.42 : 0.13 * Math.max(1, this.figure.height))
     // Lying down pivots around the feet, so move the body back over its base.
-    const back = this.fallen * this.figure.height * 0.45
+    const back = aside ? 0 : this.fallen * this.figure.height * 0.45
     this.body.position.x = Math.sin(this.body.rotation.y) * back
     this.body.position.z = Math.cos(this.body.rotation.y) * back
     if (this.acting) this.figure.pose(this.acting.name, this.acting.t)
     else if (this.walking) this.figure.pose('walk', now)
+    else if (this.talking && this.fallen < 0.5) this.figure.pose('talk', now)
     else this.figure.pose('idle', this.fallen > 0.5 ? 0 : now + this.#offset)
   }
   #lit: { land: LandAsset | undefined; x: number; y: number } | null = null

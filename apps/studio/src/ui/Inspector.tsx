@@ -33,10 +33,10 @@ function SceneSheet({ studio }: { studio: Studio }) {
     editor.edit((s) => {
       if (!land) {
         delete s.land
-        if (s.mood === 'cave') s.mood = 'cellar'
+        if (s.mood === 'cave' || s.mood === 'tavern') s.mood = 'cellar'
         return
       }
-      Object.assign(s, { land: land.id, mood: 'cave' })
+      Object.assign(s, { land: land.id, mood: land.mood ?? 'cave' })
       s.size = [...land.size]
     })
   }
@@ -54,7 +54,7 @@ function SceneSheet({ studio }: { studio: Studio }) {
       <Field label="Depth"><input id="scene-depth" key={`d${scene.size[1]}`} className="field" type="number" min={4} max={80} defaultValue={scene.size[1]} onBlur={(e) => { if (Number(e.target.value) !== scene.size[1]) size(1, Number(e.target.value)) }} /></Field>
       <Field label="Floor"><Pick label="Floor" value={scene.floor} onPick={(floor) => editor.edit((s) => { s.floor = floor })} options={catalog.list('floor').map((f) => ({ value: f.id, label: f.name }))} /></Field>
       </>}
-      <Field label="Light"><Pick label="Light" value={scene.mood} onPick={(mood) => editor.edit((s) => { s.mood = mood as typeof s.mood })} options={[{ value: 'cellar', label: 'Cellar' }, { value: 'night', label: 'Moonlit night' }, { value: 'day', label: 'Day' }, { value: 'cave', label: 'Deep cave' }]} /></Field>
+      <Field label="Light"><Pick label="Light" value={scene.mood} onPick={(mood) => editor.edit((s) => { s.mood = mood as typeof s.mood })} options={[{ value: 'cellar', label: 'Cellar' }, { value: 'night', label: 'Moonlit night' }, { value: 'day', label: 'Day' }, { value: 'cave', label: 'Deep cave' }, { value: 'tavern', label: 'Firelight' }]} /></Field>
       <Field label="Story"><Pick label="Story" value={scene.story ?? ''} empty="None, just a fight" onPick={(story) => editor.edit((s) => { if (story) s.story = story; else delete s.story })} options={library.names.map((name) => ({ value: name, label: name }))} /></Field>
       <Section title={`On the table (${scene.creatures.length})`}>
         {scene.creatures.map((c) => {

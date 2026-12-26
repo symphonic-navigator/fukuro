@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createStory, readContent, type Game, type RawDefinition, type Step, type Talk, type Vocabulary } from '../src/index.ts'
 import { loadFolder, parseDefinitions } from '../src/node.ts'
 import { newWorld, referenceHost, type RefWorld, type WorldInput } from '../src/testing.ts'
+import { linesOf } from '../src/texts.ts'
 import { hooks } from '../examples/tavern/hooks.ts'
 
 const FOLDER = new URL('../examples/tavern', import.meta.url).pathname
@@ -77,6 +78,8 @@ describe('the tavern', () => {
     expect(no.say('continue').options()).not.toContain('ask-for-barn') // one attempt
     expect(yes.say('good-night').game.story.values['party']).toEqual({ 'state.barn-is-free': true })
     expect(no.say('good-night').game.story.values['party']).toBeUndefined()
+    expect([yes, no].map((t) => t.story.value(t.game, 'state.barn-is-free'))).toEqual([true, false])
+    expect(yes.story.value(yes.game, 'state.nobody-declared-this')).toBeUndefined()
   })
   it('3: what is not available is hidden, grey, or grey with the reason', () => {
     const rumors = (unavailable: string) => new Tavern({}, '', (d) => { if (d.id === 'settings') d['unavailable-options'] = unavailable }).to(INN).option('ask-for-rumors')
@@ -176,5 +179,11 @@ describe('the tavern', () => {
     expect(new Set(texts.map((t) => t.id)).size).toBe(texts.length)
     expect(texts.find((t) => t.text === 'Not the stew.')).toMatchObject({ voice: 'character.witness' })
     expect(texts.find((t) => t.text === 'By all the barrels.')).toBeDefined()
+  })
+  it('what is said aloud can be listed for a recording, without the answers of the player', () => {
+    const lines = linesOf(new Tavern().story.content)
+    expect(lines.find((l) => l.text === 'Not the stew.')).toMatchObject({ voice: 'character.witness' })
+    expect(lines.find((l) => l.text === 'Give away a glass eye.')).toBeUndefined()
+    expect(lines.length).toBeGreaterThan(5)
   })
 })

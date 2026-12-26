@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { joinParty, leaveParty } from './party.ts'
 
 const Where = z.tuple([z.number(), z.number()])
+const Track = z.string().regex(/^[a-z0-9-]+$/)
 export const SceneCreatureSchema = z.strictObject({
   /** Name of this entry inside the scene. */
   key: z.string(),
@@ -66,7 +67,13 @@ export const SceneSchema = z.strictObject({
   /** A whole landscape, such as a cave, in place of the floor. It brings its own size. */
   land: z.string().optional(),
   floor: z.string().default('floor.flagstones'),
-  mood: z.enum(['cellar', 'night', 'day', 'cave']).default('cellar'),
+  mood: z.enum(['cellar', 'night', 'day', 'cave', 'tavern']).default('cellar'),
+  /** From where the camera looks at first, in degrees. 45 is from the lower right, 315 from the lower left. */
+  rotation: z.number().min(0).max(360).optional(),
+  /** Things of the landscape that look different when the story says so, such as a door. The first rule that holds wins. */
+  parts: z.record(z.string(), z.array(z.strictObject({ state: z.string(), is: z.union([z.boolean(), z.number(), z.string()]).default(true), shows: z.string() }))).optional(),
+  /** Recordings `music-<name>.mp3`: while nobody fights, in a fight, and what the place itself sounds like. */
+  music: z.strictObject({ calm: Track.optional(), fight: Track.optional(), around: Track.optional() }).optional(),
   walls: z.array(z.strictObject({ asset: z.string(), from: Where, to: Where, thickness: z.number().min(0.2).max(3).default(1) })).default([]),
   props: z.array(z.strictObject({ asset: z.string(), at: Where, turn: z.number().default(0), scale: z.number().min(0.2).max(5).default(1) })).default([]),
   /** Rough ground, as "x,y". */
@@ -78,6 +85,14 @@ export const SceneSchema = z.strictObject({
   items: z.array(ItemSpecSchema).default([]),
 })
 export type Scene = z.infer<typeof SceneSchema>
+
+/** How the parts of the landscape look, by what the story knows. Parts without a rule that holds are left out. */
+export function partsNow(scene: Scene, valueOf: (state: string) => unknown): Record<string, string> {
+  return Object.fromEntries(Object.entries(scene.parts ?? {}).flatMap(([part, rules]) => {
+    const rule = rules.find(({ state, is }) => valueOf(state) === is)
+    return rule ? [[part, rule.shows]] : []
+  }))
+}
 
 /** The room an asset takes up: how it blocks, and its half width and depth in squares. Round shapes use `x` as radius. */
 export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y: number; round?: boolean }

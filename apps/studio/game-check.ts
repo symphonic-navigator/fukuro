@@ -54,6 +54,11 @@ export async function sceneProblems(game: GameFolder): Promise<string[]> {
         taken.set(square, key)
       }
     }
+    const parts = scene.land === undefined ? {} : catalog.land(scene.land)?.parts ?? {}
+    for (const [part, rules] of Object.entries(scene.parts ?? {})) {
+      if (!parts[part]) problems.push(`the place has no part "${part}".${among(Object.keys(parts))}`)
+      else for (const { shows } of rules) if (!parts[part].includes(shows)) problems.push(`the part ${part} cannot look "${shows}".${among(parts[part])}`)
+    }
     if (scene.story === undefined) return problems
     if (!folders[scene.story]) return [...problems, `there is no story "${scene.story}".${among(library.names)}`]
     let story
@@ -64,6 +69,8 @@ export async function sceneProblems(game: GameFolder): Promise<string[]> {
     }
     const [characters, things] = [charactersOf(story).map((c) => c.value), thingsOf(story).map((t) => t.value)]
     for (const { key, character } of scene.creatures) if (character && !character.startsWith('hero:') && !characters.includes(character)) problems.push(`${key} is "${character}", whom the story does not know.${among(characters)}`)
+    const states = story!.content.all('state').map((state) => state.id)
+    for (const [part, rules] of Object.entries(scene.parts ?? {})) for (const { state } of rules) if (!states.includes(state)) problems.push(`the part ${part} asks for "${state}", which the story does not know.${among(states)}`)
     for (const { key, opens } of scene.spots) if (!things.includes(opens)) problems.push(`the spot ${key} opens "${opens}", which is no place of the story and no dialogue with "thing: true".${among(things)}`)
     if (!scene.creatures.some((c) => c.hero && (c.side ?? 'heroes') === 'heroes' && !c.character)) problems.push('nobody is there to play. It needs a creature with "hero" and without "character".')
     return problems
