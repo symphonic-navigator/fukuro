@@ -49,6 +49,10 @@ describe('looks', () => {
   })
   test('what the player chose comes first, and only if there is a picture of it', () => {
     expect(pictureNow({ ...portrait, wearing: 'hell' }, { health: 0.2 })).toBe(C)
+    // What a hero has become counts more than wounds, but only if there is a picture of it.
+    expect(pictureNow(portrait, { health: 0.2, asked: ['hell'] })).toBe(C)
+    expect(pictureNow(portrait, { health: 0.2, asked: ['heaven'] })).toBe(B)
+    expect(pictureNow({ ...portrait, wearing: 'wounded' }, { health: 1, asked: ['hell'] })).toBe(B)
     expect(pictureNow({ ...portrait, wearing: 'heaven' }, { health: 1 })).toBe(A)
   })
   test('every look and style has its own id and words', () => {

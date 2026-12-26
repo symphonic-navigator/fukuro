@@ -50,6 +50,9 @@ export type EventBody =
   /** `reached`: with this, a new level is there for the taking. */
   | { type: 'experience'; who: string; amount: number; total: number; reason: ExperienceReason; about: string | null; reached: number | null }
   | { type: 'level'; who: string; level: number; into: string }
+  | { type: 'leaning'; who: string; source: string; leaning: string; by: number; value: number; entered: string[]; left: string[]
+      /** Only if it is another one now. */
+      alignment: string | null }
   | { type: 'note'; who: string; feature: string; text: string; data: Record<string, Json> }
 
 export type GameEvent = EventBody & { seq: number }

@@ -1,5 +1,6 @@
 // Where scenes, saves and settings live: the folder of the repository during development and on the desktop, otherwise the browser.
 import game from 'virtual:game'
+import music from 'virtual:music'
 import bundled from 'virtual:scenes'
 
 /** With the development server and in the desktop program, scenes are files in the folder. */
@@ -45,6 +46,27 @@ export async function storeScene(file: string, text: string): Promise<string | n
     } catch { /* then the browser */ }
   }
   return keep('scenes', { ...recall<Record<string, string>>('scenes', {}), [file]: text }) ? 'this browser' : null
+}
+
+/** Lists of tracks, one text per list. In the browser null stands for one that was deleted. */
+export async function listMusic(): Promise<Record<string, string>> {
+  if (FOLDER) {
+    try {
+      const response = await fetch('/__music', { headers: HEADERS })
+      if (response.ok) return (await response.json()) as Record<string, string>
+    } catch { /* then those that were there at the start */ }
+  }
+  return Object.fromEntries(Object.entries({ ...music.lists, ...recall<Record<string, string | null>>('music', {}) }).filter((entry): entry is [string, string] => entry[1] !== null))
+}
+/** Null deletes the list. Says whether that could be kept. */
+export async function storeMusic(name: string, text: string | null): Promise<boolean> {
+  if (FOLDER) {
+    try {
+      const response = await fetch(`/__music/${name}`, { method: text === null ? 'DELETE' : 'PUT', headers: HEADERS, ...(text === null ? {} : { body: text }) })
+      if (response.ok) return true
+    } catch { /* then the browser */ }
+  }
+  return keep('music', { ...recall<Record<string, string | null>>('music', {}), [name]: text })
 }
 
 export interface SaveSlot { name: string; at: string; text: string }

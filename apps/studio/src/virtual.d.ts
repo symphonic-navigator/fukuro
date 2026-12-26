@@ -11,6 +11,16 @@ declare module 'virtual:rules-license' {
   const text: string
   export default text
 }
+declare module 'virtual:music' {
+  const music: {
+    /** Lists of tracks as YAML, by file name. */
+    lists: Record<string, string>
+    scripts: import('@fukuro/crpg').MusicScript[]
+    /** Recordings as data addresses, by track. */
+    files: Record<string, () => Promise<string>>
+  }
+  export default music
+}
 declare module 'virtual:scenes' {
   /** Scenes of the repository as YAML, by file name. */
   const scenes: Record<string, string>

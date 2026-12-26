@@ -10,6 +10,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
 | `package.json` | Links to the packages of the engine, and short names for its tools |
 | `scenes/*.yaml` | The scenes: [play-a-story-in-the-studio.md](play-a-story-in-the-studio.md) |
 | `stories/<name>/` | The stories: [start-a-story.md](start-a-story.md) |
+| `music/` | Recordings, lists of tracks and scripts that choose: [add-music-to-a-scene.md](add-music-to-a-scene.md). Not needed at the beginning |
 | `content/**/*.yaml` | Weapons, monsters, feats and so on that only this game has, on top of those of the engine. Not needed at the beginning |
 
 ## Steps

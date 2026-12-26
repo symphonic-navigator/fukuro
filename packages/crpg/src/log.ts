@@ -84,6 +84,12 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     case 'rested': return line('good', `${event.who.map(name).join(', ')} slept for eight hours.`)
     case 'experience': return line(event.reached === null ? 'quiet' : 'good', `${name(event.who)} gains ${event.amount} experience.${event.reached === null ? '' : ` Level ${event.reached} is within reach.`}`)
     case 'level': return line('good', `${name(event.who)} reaches level ${event.level}: ${what(event.into)}.`)
+    case 'leaning': {
+      const leaning = content.leaning(event.leaning)
+      if (!leaning.shown) return null
+      const steps = leaning.steps.filter((s) => event.entered.includes(s.id)).map((s) => ` ${s.name}.`).join('')
+      return line(steps ? 'turn' : 'plain', `${name(event.who)} leans towards ${(event.by > 0 ? leaning.high : leaning.low).name} (${signed(event.by)}, now ${event.value}).${steps}${event.alignment ? ` Alignment: ${event.alignment}.` : ''}`)
+    }
     case 'note': return line('quiet', `${name(event.who)}: ${what(event.feature)} ${event.text}.`)
     case 'spent': return null
   }

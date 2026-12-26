@@ -2,7 +2,7 @@
 import type { Portrait } from './portrait.ts'
 
 /** What a look can depend on. */
-export interface Condition { /** Share of the hit points that is left. */ health: number }
+export interface Condition { /** Share of the hit points that is left. */ health: number; /** Looks that something else asks for, such as where the hero leans to. The first one counts most. */ asked?: readonly string[] }
 export interface Look {
   id: string
   name: string
@@ -19,9 +19,11 @@ export const LOOKS: Look[] = [
 ]
 export const lookNamed = (id: string): Look | undefined => LOOKS.find((l) => l.id === id)
 
-/** The picture to show. What the player has chosen comes first, then what comes by itself. */
+/** The picture to show. What the player has chosen comes first, then what the hero has become, then what comes by itself. */
 export function pictureNow({ picture, looks = {}, wearing }: Portrait, condition: Condition): string {
   if (wearing && looks[wearing]) return looks[wearing]
+  const become = condition.asked?.find((id) => looks[id])
+  if (become) return looks[become]!
   const own = LOOKS.find((l) => looks[l.id] && l.when?.(condition))
   return own ? looks[own.id]! : picture
 }
