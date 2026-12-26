@@ -1,7 +1,6 @@
 // pnpm validate: checks all content and says in sentences what is wrong and where.
-import { checkContent, CORE, formatIssue } from '../packages/rules/src/index.ts'
-import { rulesPack } from '../packages/rules-data/src/index.ts'
-import { loadDefinitions } from '../packages/rules-data/src/node.ts'
+import { checkContent, formatIssue } from '../packages/rules/src/index.ts'
+import { CORE, loadDefinitions, rulesPack } from './content.ts'
 
 try {
   const definitions = loadDefinitions()

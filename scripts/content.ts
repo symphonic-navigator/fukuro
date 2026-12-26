@@ -1,10 +1,13 @@
 // What the content scripts share: all handlers, and how to describe the params of one.
 import { z } from 'zod'
 import { CORE, type AnyHandler } from '../packages/rules/src/index.ts'
+import { gameFolder } from '../apps/studio/game-folder.ts'
 import { rulesContent, HANDLERS, rulesPack } from '../packages/rules-data/src/index.ts'
-import { loadDefinitions } from '../packages/rules-data/src/node.ts'
+import { loadDefinitions as load } from '../packages/rules-data/src/node.ts'
 
-export { CORE, HANDLERS, rulesPack, loadDefinitions }
+export { CORE, HANDLERS, rulesPack }
+/** The content of the engine, and that of the game which is open. */
+export const loadDefinitions = () => [...load(), ...gameFolder().content.flatMap((dir) => load(dir))]
 export const loadAll = () => rulesContent(loadDefinitions())
 
 type Schema = { type?: string; enum?: unknown[]; anyOf?: Schema[]; pattern?: string; properties?: Record<string, Schema>; required?: string[]; default?: unknown; additionalProperties?: Schema; items?: Schema }

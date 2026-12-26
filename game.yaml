@@ -1,0 +1,4 @@
+# What makes a folder a game. This one shows what the engine can do; see docs/cookbook/start-a-game.md.
+id: fukuro
+name: Fukuro Studio
+start: cave-lake

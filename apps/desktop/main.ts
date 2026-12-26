@@ -1,14 +1,15 @@
-// The Studio in a window of its own. It shows the built pages and works in the folder "scenes" of this repository.
+// The Studio in a window of its own. It shows the built pages and works in the folder "scenes" of the game that FUKURO_GAME names, or of this repository.
 import { readFile } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, net, protocol, safeStorage, shell } from 'electron'
 import { DESK_LIMIT, PainterDesk } from '../studio/painter-desk.ts'
 import { keysIn } from '../studio/painter-keys.ts'
+import { gameFolder } from '../studio/game-folder.ts'
 import { answer } from '../studio/scenes-folder.ts'
 
 const PAGES = fileURLToPath(new URL('../studio/dist', import.meta.url))
-const SCENES = process.env['FUKURO_SCENES'] ?? fileURLToPath(new URL('../../scenes', import.meta.url))
+const SCENES = process.env['FUKURO_SCENES'] ?? gameFolder().scenes
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }
 
 // An address of its own, so that saves and settings have a home and nothing listens on the network.
