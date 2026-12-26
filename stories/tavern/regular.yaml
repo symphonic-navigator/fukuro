@@ -21,7 +21,7 @@ nodes:
         text: This was meant for a funeral.
         summary: The player gives Odo the last beer.
         when: { held: item.beer }
-        effects: [{ take: item.beer }]
+        effects: [{ take: item.beer }, { do: lean, with: { heaven-and-hell: 10 } }]
         to: tells-all
       - id: see-through~rkyre5
         text: You are looking at the dog.
@@ -30,6 +30,7 @@ nodes:
       - id: press-odo~gwp0e1
         text: Your throat can get worse.
         summary: The player threatens Odo.
+        effects: [{ do: lean, with: { heaven-and-hell: -10 } }]
         check: { skill: intimidate, dc: 13, success: tells-all, failure: laughs }
       - { id: no-beer~p9472c, text: "Then stay dry.", leave: true }
   - id: caught~fxqqso

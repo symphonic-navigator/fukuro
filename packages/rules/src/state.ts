@@ -52,6 +52,8 @@ export const CreatureStateSchema = z.strictObject({
   /** Standing answers to questions of a kind, such as taking every attack of opportunity. */
   policies: z.record(z.string(), z.string()),
   link: LinkSchema.nullable(),
+  /** By leaning. Only what has been moved; everybody else stands at its start. Older saves have none. */
+  leanings: z.record(z.string(), z.strictObject({ value: z.number(), steps: z.array(z.string()) })).default({}),
 })
 export type CreatureState = z.infer<typeof CreatureStateSchema>
 

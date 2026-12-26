@@ -46,6 +46,9 @@ export type EventBody =
   | { type: 'turn'; who: string; again?: boolean }
   | { type: 'combat-ended'; winner: string; outcome: 'victory' | 'fled' | 'parted' }
   | { type: 'rested'; who: string[] }
+  | { type: 'leaning'; who: string; source: string; leaning: string; by: number; value: number; entered: string[]; left: string[]
+      /** Only if it is another one now. */
+      alignment: string | null }
   | { type: 'note'; who: string; feature: string; text: string; data: Record<string, Json> }
 
 export type GameEvent = EventBody & { seq: number }

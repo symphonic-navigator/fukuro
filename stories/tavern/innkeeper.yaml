@@ -98,10 +98,12 @@ nodes:
       - id: stand-guard~9ztaux
         text: We will sit in front of it until you have a new one.
         summary: The player offers to guard the open cellar and hopes that Hedda forgives them.
+        effects: [{ do: lean, with: { heaven-and-hell: 5 } }]
         check: { skill: diplomacy, dc: 12, success: door-forgiven, failure: still-my-door }
       - id: rats-did-it~4sr1wp
         text: That was the rats.
         summary: The player blames the rats for the broken door.
+        effects: [{ do: lean, with: { heaven-and-hell: -5 } }]
         check: { skill: bluff, dc: 16, success: strong-rats, failure: rats-with-boots }
       - { id: wanted-open~o2h0ez, text: You did say open., to: pay-for-door }
   - id: door-forgiven~hhz5rw

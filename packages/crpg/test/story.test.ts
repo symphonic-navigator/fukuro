@@ -142,6 +142,31 @@ describe('the world of the rules', () => {
   })
 })
 
+describe('heaven and hell in a story', () => {
+  const NAME = 'heaven-and-hell'
+  const two = party(3, 'rogue', 'cleric')
+  const values = (world: StoryWorld) => world.game.party.map((m) => host.fact(world, NAME, m.creature))
+  it('whoever talks is moved, or somebody by name, or everybody', () => {
+    const lean = (more: Record<string, string | boolean>, who: string | null) => values(host.apply(two, { do: 'lean', with: { [NAME]: -10, ...more } }, who))
+    const [first, second] = two.game.party.map((m) => m.creature) as [string, string]
+    expect(lean({}, second)).toEqual([0, -10])
+    expect(lean({}, null)).toEqual([-10, 0])
+    expect(lean({ character: first }, second)).toEqual([-10, 0])
+    expect(lean({ party: true }, null)).toEqual([-10, -10])
+    expect(lean({ character: 'character.nobody' }, second)).toEqual([0, 0])
+  })
+  it('is read as a number, as steps, as an average and as good or evil', () => {
+    const who = two.game.party[0]!.creature
+    const world = host.apply(two, { do: 'lean', with: { [NAME]: -60 } }, who)
+    expect([host.fact(world, NAME, who), host.fact(world, 'leaning', who), host.fact(world, `party-${NAME}`, who)]).toEqual([-60, ['marked-by-hell'], -30])
+    expect(String(host.fact(world, 'alignment', who))).toContain('E')
+  })
+  it('a wrong name is found before anybody plays', () => {
+    expect(Object.keys(host.vocabulary.effects['lean']!.params)).toEqual([`${NAME}?`, 'character?', 'party?'])
+    expect(host.vocabulary.facts['alignment']!.from).toEqual([NAME])
+  })
+})
+
 describe('words of a game', () => {
   it('read and change the rules', () => {
     const host = storyHost(rules, {
