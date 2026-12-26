@@ -1,7 +1,7 @@
 // The whole game as plain JSON. Definitions are referenced by id, handlers never appear here.
 import { z } from 'zod'
 import { DiceState, seededDice } from './dice.ts'
-import { ABILITIES, ALIGNMENTS, EndsSchema, SIZES, SLOTS, type Json } from './schema.ts'
+import { ABILITIES, ALIGNMENTS, EndsSchema, PASSIVE, SIZES, SLOTS, type Json } from './schema.ts'
 
 export const FORMAT_VERSION = 2
 
@@ -103,6 +103,8 @@ export const SecretSchema = z.strictObject({
   dc: z.number().int(),
   /** From how far away it can be noticed in passing, in feet. 0: only by searching. */
   range: z.number(),
+  /** Do players see the rolls for it? Otherwise the skill decides. */
+  passive: z.enum(PASSIVE).optional(),
   /** Who found it. */
   found: z.string().nullable(),
   /** Creature → the nearest distance at which it has already looked, in tens of feet. */

@@ -1,6 +1,6 @@
 // A scene as data: what stands where. Coordinates count squares, (0, 0) is the outer corner of the first one,
 // and nothing has to sit on the grid. The grid for the fight is worked out from the shapes.
-import { addHero, addMonster, change, execute, hide, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, seededDice, karmicDice, type BattleMap, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type World } from '@fukuro/rules'
+import { addHero, addMonster, change, execute, hide, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, karmicDice, type BattleMap, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type World } from '@fukuro/rules'
 import { PortraitSchema } from '@fukuro/portraits'
 import { z } from 'zod'
 import { joinParty, leaveParty } from './party.ts'
@@ -38,6 +38,8 @@ export const SceneSecretSchema = z.strictObject({
   /** From how far away it can be noticed in passing, in feet. 0: only by searching. */
   range: z.number().min(0).default(30),
   skill: z.string().default('perception'),
+  /** Do players see the rolls made in passing? Without it the skill decides. */
+  passive: z.enum(PASSIVE).optional(),
 })
 export type SceneSecret = z.infer<typeof SceneSecretSchema>
 

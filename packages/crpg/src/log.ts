@@ -51,6 +51,8 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
       return line(helps(event.who), `${name(event.who)} finds something: ${event.name}${check ? ` (${what(check.skill)}: ${check.natural} ${signed(check.bonus)} = ${check.total} vs ${check.dc})` : ''}.`,
         check && check.parts.length > 0 ? [{ title: `${what(check.skill)} ${signed(check.bonus)}`, parts: check.parts }] : [])
     }
+    case 'noticed-nothing': return state.creatures[event.who]?.side !== 'heroes' ? null
+      : line('quiet', `${name(event.who)} looks around and notices nothing (${what(event.skill)}: ${event.natural} ${signed(event.bonus)} = ${event.total}).`, event.parts.length > 0 ? [{ title: `${what(event.skill)} ${signed(event.bonus)}`, parts: event.parts }] : [])
     case 'searched': return line('quiet', `${name(event.who)} searches the surroundings${event.found.length > 0 ? '' : ' and finds nothing'}.`)
     case 'roll': return event.purpose in REASONS ? null : line('quiet', `${name(event.roller)} rolls ${event.results.length}${event.die} for ${event.purpose}: ${event.results.join(', ')}${event.bonus ? ` ${signed(event.bonus)}` : ''}${event.note ? ` (${event.note})` : ''}`)
     case 'cast': return line('plain', `${name(event.caster)} casts ${what(event.spell)}${event.targets.length > 0 && !(event.targets.length === 1 && event.targets[0] === event.caster) ? ` on ${event.targets.map(name).join(', ')}` : ''}.`)

@@ -118,6 +118,12 @@ describe('hidden things in a scene', () => {
     expect(lines[0]).toMatch(/^Pell finds something: Coin \(Perception: \d+ \+8 = \d+ vs -20\)\.$/)
     expect(lines[1]).toBe('Pell searches the surroundings.')
   })
+  it('tell that a hero noticed nothing, but not what', () => {
+    const { state, ids } = start()
+    const told = (who: string) => describeAll([{ seq: 1, type: 'noticed-nothing', who, skill: 'skill.perception', natural: 4, bonus: 8, total: 12, parts: [] }], state, content).map((l) => l.text)
+    expect(told(ids['a']!)).toEqual(['Pell looks around and notices nothing (Perception: 4 +8 = 12).'])
+    expect(told('nobody')).toEqual([])
+  })
   it('stay found in the next fight, and the others get a new chance', () => {
     const { state, ids } = start()
     const known = change(state, content, (w) => reveal(w, 'coin', ids['a']!)).state
