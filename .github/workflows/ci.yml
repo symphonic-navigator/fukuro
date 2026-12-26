@@ -16,5 +16,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       # Are the vectors for the search up to date? Needs no key. If not: `shiori sync`.
-      - run: curl -fsSL https://raw.githubusercontent.com/symphonic-navigator/shiori/v0.1.0/install.sh | sh
+      # GitHub sometimes answers 503 here, so try again. A download that failed for good fails this step.
+      - run: |
+          curl -fsSL --retry 6 --retry-all-errors --retry-max-time 180 -o "$RUNNER_TEMP/shiori.sh" https://raw.githubusercontent.com/symphonic-navigator/shiori/v0.1.0/install.sh
+          sh "$RUNNER_TEMP/shiori.sh"
       - run: shiori check

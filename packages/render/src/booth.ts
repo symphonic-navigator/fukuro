@@ -22,9 +22,14 @@ export class Booth {
   #wanted = 0.35
   #height = 1.6
 
-  static async create(catalog: Catalog, options: { forceWebGL?: boolean } = {}): Promise<Booth> {
+  static async create(catalog: Catalog, options: { forceWebGL?: boolean; onLost?(why: string): void } = {}): Promise<Booth> {
     const renderer = new WebGPURenderer({ antialias: true, alpha: true, forceWebGL: options.forceWebGL ?? false })
     await renderer.init()
+    const usual = renderer.onDeviceLost.bind(renderer)
+    renderer.onDeviceLost = (info) => {
+      usual(info)
+      options.onLost?.(info.message)
+    }
     return new Booth(catalog, renderer)
   }
   private constructor(catalog: Catalog, renderer: WebGPURenderer) {
@@ -82,6 +87,14 @@ export class Booth {
     this.#observer.disconnect()
     void this.#renderer.setAnimationLoop(null)
     this.canvas.remove()
+  }
+  dispose(): void {
+    this.#observer.disconnect()
+    void this.#renderer.setAnimationLoop(null)
+    this.canvas.remove()
+    try {
+      this.#renderer.dispose()
+    } catch { /* What was on a lost chip is gone already. */ }
   }
   turn(by: number): void { this.#wanted += by }
   show(look: Look): void {

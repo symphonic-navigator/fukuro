@@ -69,11 +69,14 @@ export class Session {
   #thinking = false
   /** The last thought of the mind that acts now, for whoever wants to know why. */
   thought: Thought | null = null
+  /** Goes around every piece of work of the rules, so that a hang or an error can be traced to it. `think`: the AI chooses. */
+  watch: <T>(command: { type: string; actor?: string }, work: () => T) => T = (_, work) => work()
   /** Waits for the end of an action that asks the player something. */
   #finished: ((events: GameEvent[]) => void) | null = null
 
   constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {}, portraits = {}, minds = null, brain = brainHere(content) }: Beginning) {
-    this.#brain = brain
+    // What it does on this thread can be traced as well.
+    this.#brain = { muse: (seen) => this.watch({ type: 'think', actor: seen.me }, () => brain.muse(seen)) }
     this.#minds = minds
     this.#table = tableOf(scene, ids, content)
     this.bars = bars
@@ -125,6 +128,10 @@ export class Session {
     this.#say(events, state)
   }
   #tell(): void { for (const listener of this.#listeners) listener() }
+  /** The screen has been made anew and knows nobody. */
+  redraw(): void { this.#screen.setActors(actorsOf(this.snapshot.shown, this.content)) }
+  #execute(state: GameState, command: AnyCommand): Result { return this.watch(command, () => execute(state, command, this.content)) }
+  #answer(state: GameState, choice: string): Result { return this.watch({ type: `answer ${choice}` }, () => answer(state, choice, this.content)) }
   close(): void {
     this.#closed = true
     this.score.stop()
@@ -135,7 +142,7 @@ export class Session {
   async order(command: AnyCommand): Promise<void> {
     if (this.#now.busy || this.#now.question) return
     if (this.score.open) return this.score.write(command)
-    await this.#take(execute(this.#now.state, command, this.content))
+    await this.#take(this.#execute(this.#now.state, command))
     await this.#go()
   }
   async reply(choice: string, always = false): Promise<void> {
@@ -143,7 +150,7 @@ export class Session {
     if (!question || this.#now.busy) return
     if (always) this.#standing.push({ creature: question.decider, kind: question.kind, choice })
     this.#set({ question: null })
-    await this.#take(answer(this.#now.state, choice, this.content))
+    await this.#take(this.#answer(this.#now.state, choice))
     await this.#go()
   }
   setController(id: string, controller: 'player' | 'ai'): void {
@@ -240,11 +247,11 @@ export class Session {
       if (this.#closed) break
       const side = this.#now.state.creatures[command.actor]?.side ?? ''
       const ready = handOver(this.#now.state, command.actor, this.content)
-      let result: Result = ready ? execute(ready, refit(command, ready, this.content), this.content) : { status: 'rejected', reason: 'does not act now' }
+      let result: Result = ready ? this.#execute(ready, refit(command, ready, this.content)) : { status: 'rejected', reason: 'does not act now' }
       while (result.status === 'question') {
         const choice = this.#choiceFor(result.question, result.preview)
         if (choice === null) break
-        result = answer(result.state, choice, this.content)
+        result = this.#answer(result.state, choice)
       }
       if (result.status === 'rejected') {
         results.push({ well: false, problem: result.reason })
@@ -312,7 +319,7 @@ export class Session {
   }
   async #asked({ question, preview }: { question: Question; preview: GameState }): Promise<void> {
     const choice = this.#choiceFor(question, preview)
-    if (choice !== null) return this.#take(answer(this.#now.state, choice, this.content))
+    if (choice !== null) return this.#take(this.#answer(this.#now.state, choice))
     this.#set({ question })
   }
   /** Plays all turns of the AI until a player has to say something. */
@@ -329,7 +336,7 @@ export class Session {
       }
       const news = this.around?.(state) ?? []
       if (news.length > 0) {
-        for (const command of news) if (this.#now.state.encounter?.winner === null) await this.#take(execute(this.#now.state, command, this.content))
+        for (const command of news) if (this.#now.state.encounter?.winner === null) await this.#take(this.#execute(this.#now.state, command))
         continue
       }
       const alone = state.creatures[actor]!.controller !== 'ai'
@@ -337,9 +344,9 @@ export class Session {
       const command = alone ? runUp(state, actor, this.content) : await this.#next(state, actor)
       // Something else has happened meanwhile: a thought about yesterday is worth nothing.
       if (!command) continue
-      let result = execute(state, command, this.content)
+      let result = this.#execute(state, command)
       // What it believed was wrong, or somebody runs into a wall: a refused order would come again and again.
-      if (result.status === 'rejected') result = execute(state, { type: 'end-turn', actor }, this.content)
+      if (result.status === 'rejected') result = this.#execute(state, { type: 'end-turn', actor })
       await this.#take(result)
       if (this.#now.state === state) return
     }
