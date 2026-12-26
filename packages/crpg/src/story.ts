@@ -1,0 +1,247 @@
+// Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
+import { addItem, answer, change, equip, execute, kindOf, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, whyNot, type Command, type Content, type ContentPack, type GameState, type ItemState, type World } from '@fukuro/rules'
+import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
+import { joinParty, leaveParty } from './party.ts'
+
+/** The game of the rules, and what only the story asks for. Plain data. */
+export interface StoryWorld {
+  game: GameState
+  /** Character of the story → creature of the rules. Whoever has none can talk, but has no sheet. */
+  creatures: Record<string, string>
+  /** Characters of the story who are on the spot, without the party. */
+  here: string[]
+  /** What the party has left at home, by item. */
+  stash: Record<string, number>
+}
+export const storyWorld = (game: GameState, more: Partial<Omit<StoryWorld, 'game'>> = {}): StoryWorld => ({ creatures: {}, here: [], stash: {}, ...more, game })
+
+/** What the story calls a creature. Heroes that it does not know go by the ID of their sheet. */
+const characterOf = (world: StoryWorld, creature: string): string => Object.keys(world.creatures).find((c) => world.creatures[c] === creature) ?? creature
+
+/** Words of a game on top of what the rules know. "who" is a creature. */
+export interface StoryWords {
+  facts?: Record<string, Vocabulary['facts'][string] & { read(w: World, who: string): Json }>
+  effects?: Record<string, { params: ParamsOf; doc?: string; run(w: World, params: Record<string, Json>, who: string | null): void }>
+  actions?: Vocabulary['actions']
+  events?: Vocabulary['events']
+  interactions?: string[]
+}
+
+/** The sides of the rules: enemies in a fight are those of another one. */
+const HEROES = 'heroes'
+const FOES = 'monsters'
+const OTHERS = 'bystanders'
+const ROUND = 6
+
+const bare = (id: string) => id.slice(id.indexOf('.') + 1)
+const FACTS = (content: Content): NonNullable<StoryWords['facts']> => ({
+  level: { kind: 'number', doc: 'Character level, or hit dice.', read: (w, who) => w.stat(who, 'level').total },
+  class: { kind: 'set', values: [...content.ofKind('class'), ...content.ofKind('archetype')].map((d) => bare(d.id)), doc: 'Classes and archetypes.', read: (w, who) => w.creature(who).progressions.flatMap((p) => (kindOf(p.id) === 'class' ? [bare(p.id), ...p.archetypes.map(bare)] : [])) },
+  trained: { kind: 'set', values: content.ofKind('skill').map((d) => bare(d.id)), doc: 'Skills with at least one rank. Some can only be used with training.', read: (w, who) => content.ofKind('skill').filter((s) => skillRanks(w, who, s.id) > 0).map((s) => bare(s.id)) },
+  path: { kind: 'set', values: content.ofKind('path').map((d) => bare(d.id)), doc: 'Mythic paths.', read: (w, who) => w.creature(who).progressions.filter((p) => kindOf(p.id) === 'path').map((p) => bare(p.id)) },
+  ancestry: { kind: 'text', values: content.ofKind('ancestry').map((d) => bare(d.id)), doc: 'Such as dwarf.', read: (w, who) => { const { ancestry } = w.creature(who); return ancestry === null ? null : bare(ancestry) } },
+  alignment: { kind: 'text', values: ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'], doc: 'In letters, such as LG.', read: (w, who) => w.creature(who).alignment },
+  type: { kind: 'text', doc: 'What kind of creature, such as humanoid or undead.', read: (w, who) => w.creature(who).type },
+  feature: { kind: 'set', values: content.ofKind('feature').map((d) => bare(d.id)), doc: 'Feats, class features, spells at work and conditions.', read: (w, who) => content.ofKind('feature').filter((f) => w.has(who, f.id)).map((f) => bare(f.id)) },
+})
+const EFFECTS: NonNullable<StoryWords['effects']> = {
+  'advance-clock': {
+    params: { 'days?': 'number', 'hours?': 'number', 'minutes?': 'number', 'seconds?': 'number' }, doc: 'Time passes, and what lasts only for a while ends.',
+    run(w, p) {
+      const n = (key: string) => Number(p[key] ?? 0)
+      const rounds = Math.ceil((n('days') * 86400 + n('hours') * 3600 + n('minutes') * 60 + n('seconds')) / ROUND)
+      w.state.clock += rounds
+      w.countDown(rounds, () => true)
+      w.removeWhere((ends) => ends.on === 'clock' && ends.at <= w.state.clock, 'over')
+    },
+  },
+  rest: { params: {}, doc: 'The party sleeps for eight hours, and gets back what a night gives back.', run: (w) => rest(w, w.state.party.map((m) => m.creature)) },
+}
+
+export function storyHost(content: Content, words: StoryWords = {}): Host<StoryWorld> {
+  const facts = { ...FACTS(content), ...words.facts }
+  const effects = { ...EFFECTS, ...words.effects }
+  const edit = (world: StoryWorld, run: (w: World) => void): StoryWorld => ({ ...world, game: change(world.game, content, run).state })
+  const creatureOf = (world: StoryWorld, character: string): string | undefined => world.creatures[character] ?? (world.game.creatures[character] ? character : undefined)
+  const party = (world: StoryWorld) => {
+    const { party: members, creatures } = world.game
+    const living = members.filter((m) => creatures[m.creature] && !creatures[m.creature]!.dead)
+    const names = (reserve: boolean) => living.filter((m) => (m.as === 'reserve') === reserve).map((m) => characterOf(world, m.creature))
+    const present = names(false)
+    return { main: present[0] ?? (members[0] ? characterOf(world, members[0].creature) : ''), present, reserve: names(true) }
+  }
+  /** Items of the party with this base, in the order in which they are given away. */
+  const owned = (world: StoryWorld): { item: ItemState; where: Holding['where'] }[] => {
+    const role = new Map(world.game.party.map((m) => [m.creature, m.as]))
+    const order = ['carried', 'stored', 'equipped']
+    return Object.values(world.game.items).flatMap((item) => {
+      if (item.where.at === 'ground' || !role.has(item.where.creature)) return []
+      return [{ item, where: role.get(item.where.creature) === 'reserve' ? 'stored' as const : item.where.at === 'worn' ? 'equipped' as const : 'carried' as const }]
+    }).sort((a, b) => order.indexOf(a.where) - order.indexOf(b.where))
+  }
+  const command = (world: StoryWorld, check: CheckRequest): Command => {
+    const target = check.against === null ? undefined : creatureOf(world, check.against)
+    return { type: 'check', actor: creatureOf(world, check.roller) ?? check.roller, skill: check.skill, dc: check.dc, tags: [...new Set(['dialogue', ...check.tags])], ...(target === undefined ? {} : { target }) }
+  }
+  const without = (list: string[], character: string) => list.filter((c) => c !== character)
+  const docs = <T extends object>(all: Record<string, T>, ...keep: string[]) => Object.fromEntries(Object.entries(all).map(([name, word]) => [name, Object.fromEntries(Object.entries(word).filter(([key]) => keep.includes(key)))]))
+
+  return {
+    vocabulary: {
+      skills: content.ofKind('skill').flatMap((s) => content.skillNames(s.id)).map((name) => (name.startsWith('skill.') ? bare(name) : name)),
+      facts: docs(facts, 'kind', 'values', 'doc') as Vocabulary['facts'],
+      effects: {
+        ...(docs(effects, 'params', 'doc') as Vocabulary['effects']),
+        join: { params: { character: 'character' }, doc: 'Somebody joins the party.' },
+        part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
+        arrive: { params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
+        'walk-off': { params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
+      },
+      actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost'], doc: 'A fight.' }, ...words.actions },
+      events: words.events ?? {}, interactions: words.interactions ?? [],
+    },
+    party,
+    here: (world) => [...world.here, ...party(world).present],
+    fact(world, name, character) {
+      const creature = creatureOf(world, character)
+      const fact = facts[name]
+      return creature === undefined || !fact || !world.game.creatures[creature] ? null : look(world.game, content, (w) => fact.read(w, creature))
+    },
+    holdings(world) {
+      const counted = new Map<string, Holding>()
+      const add = (item: string, where: Holding['where'], count: number) => {
+        const known = counted.get(`${where} ${item}`)
+        if (known) known.count += count
+        else counted.set(`${where} ${item}`, { item, count, where })
+      }
+      for (const { item, where } of owned(world)) add(item.base, where, 1)
+      for (const [item, count] of Object.entries(world.stash)) add(item, 'stored', count)
+      return [...counted.values()]
+    },
+    give(world, item, count, where = 'carried') {
+      if (where === 'stored') return { ...world, stash: { ...world.stash, [item]: (world.stash[item] ?? 0) + count } }
+      const creature = creatureOf(world, party(world).main)
+      if (creature === undefined) throw new Error('There is no party to give anything to.')
+      return edit(world, (w) => {
+        for (let i = 0; i < count; i++) {
+          const id = addItem(w, { item }, { at: 'carried', creature })
+          const slot = where === 'equipped' ? slotsFor(w, id)[0] : undefined
+          if (slot) equip(w, creature, id, slot)
+        }
+      })
+    },
+    take(world, item, count) {
+      const mine = owned(world).filter((o) => o.item.base === item)
+      const taken = mine.filter((o) => o.where === 'carried').slice(0, count)
+      const { [item]: stashed = 0, ...stash } = world.stash
+      const fromStash = Math.min(stashed, count - taken.length)
+      taken.push(...mine.filter((o) => o.where !== 'carried').slice(0, count - taken.length - fromStash))
+      return edit({ ...world, stash: stashed > fromStash ? { ...stash, [item]: stashed - fromStash } : stash }, (w) => taken.forEach((o) => removeItem(w, o.item.id)))
+    },
+    clock: (world) => world.game.clock * ROUND,
+    apply(world, effect, who) {
+      const own = effects[effect.do]
+      if (own) return edit(world, (w) => own.run(w, effect.with, who === null ? null : (creatureOf(world, who) ?? null)))
+      const character = String(effect.with['character'] ?? who)
+      const creature = creatureOf(world, character)
+      switch (effect.do) {
+        case 'join':
+          if (creature === undefined) throw new Error(`${character} cannot join: nobody has said which creature of the rules they are.`)
+          return edit({ ...world, here: without(world.here, character) }, (w) => { joinParty(w, creature); w.creature(creature).side = HEROES; w.creature(creature).controller = 'player'; w.touch() })
+        case 'part': return { ...(creature === undefined ? world : edit(world, (w) => { leaveParty(w, creature); w.creature(creature).side = OTHERS; w.touch() })), here: [...without(world.here, character), character] }
+        case 'arrive': return { ...world, here: [...without(world.here, character), character] }
+        case 'walk-off': return { ...world, here: without(world.here, character) }
+        default: throw new Error(`Nobody has said what "${effect.do}" does.`)
+      }
+    },
+    setFate(world, character, fate) {
+      const creature = creatureOf(world, character)
+      const next = fate === 'departed' ? { ...world, here: without(world.here, character) } : world
+      if (creature === undefined || !next.game.creatures[creature]) return next
+      return edit(next, (w) => become(w, creature, fate))
+    },
+    setHostile(world, character, hostile) {
+      const creature = creatureOf(world, character)
+      if (creature === undefined || !world.game.creatures[creature]) return world
+      const friend = world.game.party.some((m) => m.creature === creature)
+      return edit(world, (w) => { w.creature(creature).side = hostile ? FOES : friend ? HEROES : OTHERS; w.touch() })
+    },
+    witnesses(world, victim) {
+      const awake = (c: string) => { const id = creatureOf(world, c); return id === undefined || !world.game.creatures[id] || look(world.game, content, (w) => w.isUp(id) && Boolean(w.rule(id, 'can-act'))) }
+      return [...world.here, ...party(world).present].filter((c) => c !== victim && awake(c))
+    },
+    outlook(world, check) {
+      const ask = command(world, check)
+      const because = whyNot(world.game, ask, content)
+      if (because !== null) return { possible: false, because }
+      const { actor, target, tags } = ask as unknown as { actor: string; target?: string; tags: string[] }
+      const skill = content.skill(check.skill)!
+      const names = content.skillNames(skill.id).map((n) => (n.startsWith('skill.') ? n : `skill.${n}`))
+      const bonus = look(world.game, content, (w) => w.stat(actor, skill.id, { tags: ['skill', ...names, ...skill.tags, ...tags], ...(target === undefined ? {} : { target }) }).total)
+      return { possible: true, bonus, chance: Math.min(1, Math.max(0, (21 + bonus - check.dc) / 20)) }
+    },
+    check(world, check, answers) {
+      // With a seed, this one roll has dice of its own, and those of the game stay as they are.
+      const { dice } = world.game
+      const start = check.seed === null ? world.game : { ...world.game, dice: seededDice(check.seed) }
+      let result = execute(start, command(world, check), content)
+      for (const choice of answers) if (result.status === 'question') result = answer(result.state, choice, content)
+      if (result.status === 'question') return { status: 'question', question: { id: result.question.id, text: result.question.prompt, options: result.question.options.map((o) => ({ id: o.id, text: o.label })) } }
+      if (result.status === 'rejected') return { status: 'rolled', world, success: false, natural: null, bonus: 0, total: 0 }
+      const rolled = result.events.findLast((e) => e.type === 'check')
+      if (rolled?.type !== 'check') throw new Error('The rules rolled no check.')
+      const { success, natural, bonus, total } = rolled
+      return { status: 'rolled', world: { ...world, game: check.seed === null ? result.state : { ...result.state, dice } }, success, natural: natural || null, bonus, total }
+    },
+    save: ({ game, ...rest }) => ({ ...rest, game: JSON.parse(saveGame(game, '')) as Json }) as unknown as Json,
+    load(json) {
+      const { game, ...rest } = json as unknown as Omit<StoryWorld, 'game'> & { game: Json }
+      const loaded = loadGame(JSON.stringify(game), content)
+      if (!loaded.ok) throw new Error(loaded.problems.join(' '))
+      return { ...structuredClone(rest), game: loaded.state }
+    },
+  }
+}
+
+/** The creature follows its fate in the story. What the rules have done already stays as it is. */
+function become(w: World, creature: string, fate: FateName): void {
+  const c = w.creature(creature)
+  if (fate === 'dead') c.dead = true
+  if (fate === 'departed') leaveParty(w, creature)
+  if (fate === 'unconscious' && w.isUp(creature)) w.applyFeature(creature, 'feature.knocked-out', { source: creature })
+  if (fate === 'alive') {
+    c.dead = false
+    c.stable = true
+    w.removeFeature(creature, 'feature.knocked-out', 'woke up')
+    const hp = w.hp(creature)
+    if (hp < 1) w.heal(creature, 1 - hp, creature)
+  }
+  w.touch()
+}
+
+/** What the story has to hear once a fight is over: how it ended, and who did not get up again. For story.report(). */
+export function afterFight(before: StoryWorld, fought: GameState, content: Content): { world: StoryWorld; events: OutsideEvent[] } {
+  const main = before.game.party[0]?.creature
+  const fates = Object.entries(before.creatures).flatMap(([character, creature]): OutsideEvent[] => {
+    const [was, now] = [before.game.creatures[creature], fought.creatures[creature]]
+    if (!was || !now || was.dead) return []
+    const down = now.dead ? 'dead' : look(fought, content, (w) => w.isUp(creature)) ? null : 'unconscious'
+    return down === null ? [] : [{ type: 'fate', character, is: down, ...(main === undefined ? {} : { by: characterOf(before, main) }) }]
+  })
+  const won = fought.encounter?.winner === HEROES
+  return { world: { ...before, game: { ...fought, encounter: null } }, events: [...fates, { type: 'action', action: 'fight', outcome: won ? 'won' : 'lost' }] }
+}
+
+/** All items of the rules for a story, so that it can give away a longsword without describing it. For readContent(). */
+export const itemsForStory = (content: Content): { data: Json }[] =>
+  content.ofKind('item').map((item) => ({ data: { id: item.id, name: item.name, summary: item.text || item.name } }))
+
+/** Items of a story as items of the rules, for buildContent(). Those the rules know already stay as they are. */
+export const storyItems = (definitions: readonly { data: unknown; source?: string }[], known: Pick<Content, 'has'>): ContentPack => ({
+  name: 'story', handlers: [],
+  definitions: definitions.flatMap(({ data, source }) => {
+    const item = data as { id?: unknown; name?: unknown; summary?: unknown } | null
+    if (typeof item?.id !== 'string' || kindOf(item.id) !== 'item' || known.has(item.id)) return []
+    return [{ data: { id: item.id, name: item.name, text: item.summary, slot: 'none' }, ...(source === undefined ? {} : { source }) }]
+  }),
+})

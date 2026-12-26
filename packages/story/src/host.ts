@@ -1,0 +1,68 @@
+// Everything the story needs from outside. A game implements this once; the story never looks into the world itself.
+import type { Json } from './names.ts'
+import type { FateName } from './schema.ts'
+
+export const PARAM_KINDS = ['text', 'number', 'flag', 'character', 'item', 'place', 'dialogue', 'any'] as const
+export type ParamKind = (typeof PARAM_KINDS)[number]
+/** Parameters by name. A name with a question mark at the end may be left out. */
+export type ParamsOf = Record<string, ParamKind>
+
+/** The words of a game, as plain data. The validator needs nothing else to read content. */
+export interface Vocabulary {
+  skills: string[]
+  facts: Record<string, { kind: 'flag' | 'number' | 'text' | 'set'; values?: string[]; doc?: string }>
+  effects: Record<string, { params: ParamsOf; doc?: string }>
+  /** What takes over the screen, with the ways it can end. "fight" is required. */
+  actions: Record<string, { params: ParamsOf; outcomes: string[]; doc?: string }>
+  /** Events the game reports, beyond those the engine knows. */
+  events: Record<string, { params: ParamsOf; doc?: string }>
+  /** Kinds of interaction beyond talk, open, pick-up, use, trade and enter. */
+  interactions: string[]
+}
+
+export interface Holding { item: string; count: number; where: 'carried' | 'stored' | 'equipped' }
+export interface CheckRequest {
+  /** The permanent ID of the option. */
+  check: string
+  skill: string
+  dc: number
+  tags: string[]
+  roller: string
+  /** Who is on the other side. */
+  against: string | null
+  attempt: number
+  /** With fixed dice: roll with this and leave your own dice alone. Null: roll as usual. */
+  seed: number | null
+}
+export type Outlook = { possible: true; bonus: number; chance: number } | { possible: false; because: string }
+export interface Question { id: string; text: string; options: { id: string; text: string }[] }
+export type CheckOutcome<W> =
+  | { status: 'rolled'; world: W; success: boolean; natural: number | null; bonus: number; total: number }
+  | { status: 'question'; question: Question }
+
+/** W is the state of the world: plain data that is never changed in place. Every method that changes something returns a new one. */
+export interface Host<W> {
+  vocabulary: Vocabulary
+  party(world: W): { main: string; present: string[]; reserve: string[] }
+  /** Who is on the spot, party or not. The story itself knows who is dead. */
+  here(world: W): string[]
+  fact(world: W, name: string, character: string): Json
+  holdings(world: W): Holding[]
+  /** "where" is only a wish, for tests. */
+  give(world: W, item: string, count: number, where?: Holding['where']): W
+  /** Carried first, then stored, then equipped. */
+  take(world: W, item: string, count: number): W
+  /** Seconds since the game began. */
+  clock(world: W): number
+  apply(world: W, effect: { do: string; with: Record<string, Json> }, who: string | null): W
+  /** The world follows the story. */
+  setFate(world: W, character: string, fate: FateName): W
+  setHostile(world: W, character: string, hostile: boolean): W
+  /** Who would notice an attack on this character right now. */
+  witnesses(world: W, victim: string): string[]
+  outlook(world: W, check: CheckRequest): Outlook
+  /** The same check runs again with the answers so far, from the same world, if it asked a question. */
+  check(world: W, check: CheckRequest, answers: string[]): CheckOutcome<W>
+  save(world: W): Json
+  load(json: Json): W
+}

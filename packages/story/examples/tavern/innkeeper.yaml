@@ -1,0 +1,99 @@
+id: dialogue.innkeeper
+summary: The innkeeper of the tavern, on an ordinary evening.
+voice: character.innkeeper
+tags: [tavern]
+start:
+  - { to: grudge, when: { state: state.innkeeper-rapport, of: speaker, at-most: -2 } }
+  - { to: counter }
+nodes:
+  - id: counter~kmexfq
+    tags: [small-talk]
+    lines:
+      - { id: what-can-i-get~4qlsko, text: What can I get you? }
+      - { id: not-the-stew~syzexl, voice: character.witness, text: Not the stew., when: { here: character.witness } }
+    hooks:
+      - { hook: offer-each-trinket, params: { group: group.trinkets, to: thanks } }
+    options:
+      - id: order-beer~oa1lbu
+        text: A beer, please.
+        summary: The player orders a beer.
+        effects: [{ give: item.beer }]
+        to: served
+      - id: mock-beer~yyqayb
+        text: Is that beer, or is the horse unwell?
+        summary: The player mocks the beer.
+        effects: [{ change: state.innkeeper-rapport, of: speaker, by: -1 }]
+        to: offended
+      - id: ask-for-barn~9q4fjm
+        text: Could we sleep in your barn for a kind word?
+        summary: The player asks for a free night in the barn.
+        when: { state: state.barn-is-free, is: false }
+        unavailable: hide
+        check: { skill: diplomacy, dc: 15, success: barn-yes, failure: barn-no }
+      - id: ask-about-cellar~yq2l5u
+        text: Why is the cellar locked?
+        when: { quest: quest.lost-key, is: unknown }
+        unavailable: hide
+        to: cellar
+      - id: hand-over-key~9tpa2k
+        text: Here is your key.
+        summary: The player gives the innkeeper his cellar key.
+        when: { all: [{ quest: quest.lost-key, is: active }, { held: item.cellar-key }] }
+        unavailable: hide
+        effects: [{ take: item.cellar-key }]
+        to: relieved
+      - id: ask-for-rumors~2rj963
+        text: Heard anything you should not tell me?
+        when: { state: state.innkeeper-helps, of: speaker }
+        to: rumors
+      - id: draw-steel~nzz9qv
+        text: Hand over the till.
+        summary: The player attacks the innkeeper in his own tavern.
+        effects: [{ hostile: group.townsfolk }, { start: fight, with: { against: group.townsfolk } }]
+        then: { won: end, lost: end, fled: end, surrendered: mercy }
+      - { id: good-night~vu68jm, text: Good night., leave: true }
+  - id: served~r2me1u
+    text: Fresh from the barrel.
+    options:
+      - { id: drink-up~c2c085, text: Cheers., to: counter }
+      - id: give-back~q3cjb4
+        text: On second thought, no.
+        summary: The player gives the beer back at once.
+        effects: [{ take: item.beer }]
+        to: counter
+  - { id: offended~mxjt4e, text: The horse has better manners than you., to: counter }
+  - id: barn-yes~qjne7l
+    text: Go on, then. Mind the goat.
+    effects: [{ set: state.barn-is-free, to: true }]
+    to: counter
+  - { id: barn-no~nzjsl9, text: Kind words don't feed the goat., to: counter }
+  - id: cellar~qb35qt
+    text: I lost the key down by the river. Find it, and I'll remember it.
+    options:
+      - id: promise~3tpiny
+        text: I'll look for it.
+        summary: The player promises to find the cellar key.
+        effects: [{ quest: quest.lost-key, do: start }]
+        to: grateful
+      - { id: not-now~dvbzoq, text: Not now., to: counter }
+  - id: grateful~jmnizy
+    lines:
+      - { id: you-have-it~hr1crc, text: You have it already? Well I never., when: { objective: find-key~l6g44o, is: done } }
+      - { id: by-the-reeds~u5j8u2, text: Look in the reeds., when: { objective: find-key~l6g44o, is: open } }
+    to: counter
+  - { id: relieved~kmu9nn, text: "My key! Bless you.", to: counter }
+  - { id: thanks~tho4kg, text: That goes on the shelf., to: counter }
+  - { id: rumors~lebf63, text: The miller waters his flour., to: counter }
+  - id: grudge~w3iqrg
+    text: You again.
+    options:
+      - id: apologize~m2ni6w
+        text: I was rude. Sorry.
+        summary: The player apologizes to the innkeeper.
+        effects: [{ set: state.innkeeper-rapport, of: speaker, to: 0 }]
+        to: counter
+      - { id: walk-out~rwef8v, text: Me again. Bye., leave: true }
+  - id: mercy~23orbo
+    text: Enough! Take it, and never come back.
+    effects: [{ calm: group.townsfolk }]
+    to: end

@@ -14,9 +14,18 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let another service paint portraits, or add a model | [add-a-portrait-painter.md](add-a-portrait-painter.md) |
 | Add a look (wounded, older) or a style for portraits | [add-a-portrait-look.md](add-a-portrait-look.md) |
 | Give a controller button something to do | [add-a-controller-button.md](add-a-controller-button.md) |
+| Start a new story, or use the story engine in a game | [start-a-story.md](start-a-story.md) |
+| Add a quest | [add-a-quest.md](add-a-quest.md) |
+| Add a dialogue, also with a skill check | [add-a-dialogue.md](add-a-dialogue.md) |
+| Close a quest when it is too late, or mend one that gets stuck | [close-a-quest.md](close-a-quest.md) |
+| Bring options into dialogues from outside, or decide who talks to whom | [change-a-dialogue-from-outside.md](change-a-dialogue-from-outside.md) |
+| Add a story hook in code | [add-a-story-hook.md](add-a-story-hook.md) |
+| Add an effect, fact, event or action of your game to stories | [add-a-story-effect.md](add-a-story-effect.md) |
+| Connect a story to the heroes, items and skills of the rules | [connect-a-story-to-real-heroes.md](connect-a-story-to-real-heroes.md) |
+| Find out why an option is missing, a flag is set, or a quest is stuck | [find-out-why.md](find-out-why.md) |
 | Add a weapon, item, feature, spell, class, archetype, monster, path or handler | no recipe yet: [the authoring guide](../authoring/README.md) |
 
-Every stat, tag, rule, moment and handler: [the reference](../authoring/reference.md).
+Every stat, tag, rule, moment and handler: [the reference](../authoring/reference.md). Every condition, effect and field of stories: [the story reference](../authoring/story.md).
 
 ## The rule: agentic first
 
@@ -38,5 +47,6 @@ Leave out history, and reasons that don't change what the reader does.
 
 - Every recipe has these headings and a line in the table above.
 - YAML blocks that begin with `id:` have to be valid content.
+- YAML blocks with a line `<!-- story: tavern -->` directly above them are added to that example of the story engine, stamped, and checked there (`packages/story/test/cookbook.test.ts`). They may replace a definition with the same ID.
 - A code block with a line `<!-- from: path/to/file.ts -->` directly above it has to be in that file word for word. So write a small working example with a test, and quote it.
 - Links to files have to lead somewhere.

@@ -7,7 +7,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "check": "pnpm typecheck && pnpm check:imports && pnpm validate && pnpm reference --check && pnpm test",
+    "check": "pnpm typecheck && pnpm check:imports && pnpm validate && pnpm reference --check && pnpm story check && pnpm test",
     "dev": "pnpm --filter @fukuro/studio dev",
     "studio": "pnpm --filter @fukuro/studio build && pnpm --filter @fukuro/desktop start",
     "typecheck": "tsc -p tsconfig.json",
@@ -17,6 +17,7 @@
     "new": "node scripts/new.ts",
     "explain": "node scripts/explain.ts",
     "sim": "node scripts/sim.ts",
+    "story": "node scripts/story.ts",
     "test": "vitest run"
   },
   "devDependencies": {

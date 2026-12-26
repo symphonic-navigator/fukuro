@@ -1,0 +1,69 @@
+// The end of a transaction: the working copy becomes the game, and everything that follows from it happens.
+import { evaluate, totals } from './conditions.ts'
+import type { Draft } from './draft.ts'
+import { applyEffect, setFate } from './effects.ts'
+import type { Problem } from './problems.ts'
+import { applyVerdict, judge } from './quests.ts'
+import { secondsOf, type ReactionDef } from './schema.ts'
+import type { Game, StoryEvent } from './state.ts'
+
+/** "problems" are faults of the content that the engine survived. Players need not see them. */
+export interface Commit<W> { game: Game<W>; events: StoryEvent[]; problems: Problem[] }
+
+/** "quiet" catches up after an update of the content: reactions take note without firing, nothing new is staged. */
+export function commit<W>(draft: Draft<W>, quiet = false): Commit<W> {
+  const { content, story } = draft
+  let had = totals({ host: draft.host, world: draft.base.world })
+  const count = () => {
+    const now = totals(draft)
+    for (const item of [...new Set([...had.keys(), ...now.keys()])].sort()) {
+      const [before, have] = [had.get(item) ?? 0, now.get(item) ?? 0]
+      if (have !== before) draft.log(have > before ? 'gained' : 'lost', { item, count: Math.abs(have - before), have })
+    }
+    had = now
+  }
+  const until = secondsOf(content.settings['unconscious-for'])
+  for (const [character, fate] of Object.entries(story.fates)) {
+    if (fate.is === 'unconscious' && draft.host.clock(draft.world) >= fate.at + until) setFate(draft, character, 'alive', null, 'woke up')
+  }
+  count()
+
+  const staged = story.staged.length
+  const held = new Set(story.held)
+  const fired = new Set<string>()
+  const looping = new Set<string>()
+  for (let round = 0; ; round++) {
+    // Everybody looks at the same picture first.
+    const reader = draft.reader()
+    const verdicts = content.all('quest').flatMap((quest) => judge(reader, quest) ?? [])
+    const due: ReactionDef[] = []
+    for (const reaction of content.all('reaction')) {
+      const met = evaluate(reaction.when, reader).met
+      const before = held.has(reaction.id)
+      if (met) held.add(reaction.id)
+      else held.delete(reaction.id)
+      if (!met || before || quiet) continue
+      if (reaction.once && reader.index.ofType('reacted').some((e) => e['reaction'] === reaction.id)) continue
+      if (fired.has(reaction.id)) looping.add(reaction.id)
+      else due.push(reaction)
+    }
+    if (verdicts.length === 0 && due.length === 0) break
+    if (round >= 200) {
+      draft.problem('endless', 'This commit does not come to an end. Quests open each other again and again.')
+      break
+    }
+    draft.writes = new Map()
+    for (const verdict of verdicts) applyVerdict(draft, verdict)
+    for (const reaction of due) {
+      fired.add(reaction.id)
+      draft.log('reacted', { reaction: reaction.id })
+      for (const effect of reaction.effects) applyEffect(draft, effect, { source: reaction.id, asker: {} })
+    }
+  }
+  draft.writes = null
+  count()
+  for (const id of looping) draft.problem('reaction-loop', `${id} became true a second time in the same commit. It was not fired again.`, id)
+  if (quiet) story.staged.length = Math.min(story.staged.length, staged)
+  story.held = [...held].sort()
+  return { game: draft.finish(), events: draft.events, problems: draft.problems }
+}

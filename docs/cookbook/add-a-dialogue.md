@@ -1,0 +1,97 @@
+# Add a dialogue
+
+Use this when somebody has something to say, or when the player should persuade, lie, threaten or trade words.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| any `.yaml` in the folder of the story | The character, the dialogue, states it changes |
+| `settings.yaml` | Only for a new skill or fact, under `vocabulary` |
+
+## Steps
+
+1. Write the character and the dialogue. `pnpm story new character miller <folder>` writes both as a start.
+
+   <!-- story: tavern -->
+   ```yaml
+   id: character.miller
+   summary: The miller, who waters his flour and hopes that nobody talks about it.
+   name: The miller
+   groups: [group.townsfolk]
+   dialogue: dialogue.miller
+   ---
+   id: state.miller-caught
+   summary: The miller has admitted that he waters his flour.
+   owner: world
+   ---
+   id: dialogue.miller
+   summary: The miller is nervous about his flour.
+   voice: character.miller
+   start:
+     - { to: beaten, when: { state: state.miller-caught } }
+     - { to: greeting }
+   nodes:
+     - id: greeting
+       lines:
+         - { id: best-flour, text: Best flour in the valley. }
+         - { id: they-talk, text: Whatever they say at the inn is a lie., when: { option: ask-for-rumors, was: chosen } }
+       options:
+         - id: accuse
+           text: Your flour is half water.
+           summary: The player accuses the miller of watering his flour.
+           check: { skill: bluff, dc: 12, success: admits, failure: laughs }
+         - { id: bye-miller, text: Good day., leave: true }
+     - id: admits
+       text: Who told you? Please. I have debts.
+       effects: [{ set: state.miller-caught, to: true }]
+       to: end
+     - { id: laughs, text: Prove it., to: greeting }
+     - { id: beaten, text: "Not so loud!", to: end }
+   ```
+
+2. Every option needs exactly one way on:
+
+   | | |
+   |---|---|
+   | `to: node` | goes on there; `to: end` ends the conversation |
+   | `leave: true` | ends it, and nothing can take this option away |
+   | `check: { skill, dc, success, failure }` | a roll decides. A failure has to lead somewhere too |
+   | `then: { won: node, lost: end, … }` | after a fight or another action that `effects` starts with `start:`. One entry per outcome |
+
+3. Options with effects or a check need a `summary`: one sentence about what happens. Log and validator use it.
+
+4. Decide what the player sees while `when:` is not met: `unavailable: hide`, `grey`, or `explain` (with the reason). Hide what would give something away.
+
+   A lamp, a lever or a notice board is a dialogue with `thing: true` and no `voice`. It needs no character, and a playthrough begins it with `{ talk: dialogue.lamp }`. `packages/crpg/examples/lighthouse` has one.
+
+5. Let people remember. These cost no state at all, because everything said is in the log:
+
+   | Condition | Is met if |
+   |---|---|
+   | `{ option: accuse, was: chosen }` | the player said it |
+   | `{ option: accuse, was: refused }` | they could have said it, and did not |
+   | `{ option: accuse, was: never-offered }` | they never had the choice |
+   | `{ happened: said, with: { node: admits } }` | this node was reached, so for example a check succeeded |
+
+6. `pnpm story stamp <folder>`.
+
+## Check
+
+```sh
+pnpm story check <folder>                    # no errors, nothing "never-reached"
+pnpm story talk character.miller <folder>    # play it. "why" shows the reason for every option
+```
+
+The people who are present in the terminal and in the check are those listed in `here:` of the `casts` in `settings.yaml`. Add your character there.
+
+## Pitfalls
+
+- Everything in a conversation happens on a copy, and becomes real when it ends. Something given and taken back was never there. `commit: true` on a node makes everything before it real.
+- `speaker` in a condition is the character of the player who talks. Who talks to them is the `voice`.
+- An option with a check can be tried once in the whole game. `once: no` changes that; then the player can roll until it works.
+- What follows from a success goes into the `effects` of the node it leads to, not into those of the option: those happen in any case.
+- A node without options shows a lone "Continue". In a playthrough it is picked by itself; writing `continue` is allowed.
+- Somebody with `killable: false` can still be knocked out or become hostile, and then nobody can talk to them.
+- A node with `options` has no `to`, and the other way round.
+- Texts with `: ` or ` #` in them need quotes, also inside of `{ }` a comma does.

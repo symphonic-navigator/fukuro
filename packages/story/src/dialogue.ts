@@ -1,0 +1,389 @@
+// Conversations. They run on a working copy; only their end, or a boundary, makes anything real.
+import { commit, type Commit } from './commit.ts'
+import { evaluate, refusal, say, type Asker, type Explanation } from './conditions.ts'
+import { pick, type NodeHome, type StoryContent } from './content.ts'
+import { Draft, type Engine } from './draft.ts'
+import { applyEffect, type EffectContext } from './effects.ts'
+import type { CheckRequest, Outlook, Question } from './host.ts'
+import { hash, keyOf, kindOf, nameOf, sameId } from './names.ts'
+import { decide } from './preflight.ts'
+import type { Problem } from './problems.ts'
+import { mayWrite, runHook } from './run-hook.ts'
+import type { ContributionDef, DialogueDef, HookUse, OptionDef } from './schema.ts'
+import type { Game } from './state.ts'
+
+export interface CheckView {
+  skill: string
+  dc?: number
+  roller: string
+  chance?: number
+  bonus?: number
+  /** If the player may choose who rolls. */
+  choices?: ({ roller: string; chance?: number; bonus?: number } | { roller: string; because: string })[]
+}
+export interface OptionView {
+  id: string
+  text: string
+  state: 'open' | 'locked'
+  /** Why it is locked. Null if the game director wants no reasons. */
+  because: string | null
+  label?: string
+  /** It ends the conversation. */
+  leave: boolean
+  check?: CheckView
+}
+export interface DialogueView {
+  dialogue: string
+  node: string
+  /** The character of the player who talks. */
+  speaker: string
+  /** Who talks to them. */
+  voice: string | null
+  lines: { id: string; voice: string | null; text: string }[]
+  options: OptionView[]
+}
+/** For authors: what became of an option, and why. */
+export interface OptionTrace { option: string; is: 'open' | 'locked' | 'hidden' | 'spent' | 'removed'; reasons: Explanation[]; by: string[] }
+
+/** A conversation at one moment. Plain JSON, but not to be saved: save "base". */
+export interface Talk<W> {
+  /** The game at the last commit. */
+  base: Game<W>
+  draft: Game<W>
+  at: { dialogue: string; node: string }
+  speaker: string
+  player: string
+  /** Options picked in this conversation. */
+  picked: string[]
+  roller: string | null
+  view: DialogueView
+  trace: OptionTrace[]
+  /** Options that hooks and contributions brought along. */
+  extra: { option: OptionDef; contribution: string | null }[]
+  pending: { option: string; roller: string | null; answers: string[] } | null
+}
+/** "commit" is there if a boundary was passed. "problems" are faults of the content that the engine survived. */
+export type Step<W> =
+  | { status: 'talking'; talk: Talk<W>; commit?: Commit<W>; problems: Problem[] }
+  | { status: 'question'; talk: Talk<W>; question: Question }
+  /** Something else comes first, such as a fight: story.next(), then report(), then resume(). */
+  | { status: 'paused'; commit: Commit<W> }
+  | { status: 'ended'; commit: Commit<W> }
+  | { status: 'rejected'; reason: Explanation; because: string }
+
+/** What stays the same within a conversation, and what it carries along. */
+interface Thread { dialogue: DialogueDef; speaker: string; player: string; picked: string[]; roller: string | null }
+type Extra = Talk<unknown>['extra'][number]
+
+const CONTINUE = 'continue'
+const LEAVE = 'leave'
+export const rejected = (code: string, because: string): Extract<Step<never>, { status: 'rejected' }> => ({ status: 'rejected', reason: refusal(code, because), because })
+
+export class Conversations<W> {
+  readonly engine: Engine<W>
+  readonly content: StoryContent
+  constructor(engine: Engine<W>) {
+    this.engine = engine
+    this.content = engine.content
+  }
+
+  // ---- beginning and ending ----
+
+  talk(game: Game<W>, it: { with: string; by?: string; player?: string }): Step<W> {
+    if (game.story.open) return rejected('busy', 'Another conversation is still open.')
+    const draft = new Draft(this.engine, game)
+    const verdict = decide(draft, { on: 'talk', ...it })
+    if (verdict.verdict === 'forbid') return { status: 'rejected', reason: verdict.reason, because: verdict.because }
+    const id = verdict.verdict === 'redirect' ? verdict.dialogue : kindOf(it.with) === 'dialogue' ? it.with : this.content.find('character', it.with)?.dialogue
+    const dialogue = id === undefined ? undefined : this.content.find('dialogue', id)
+    if (!dialogue) return rejected('nothing-to-say', `${this.content.nameOf(it.with)} has nothing to say.`)
+    const speaker = it.by ?? this.engine.host.party(game.world).main
+    const thread: Thread = { dialogue, speaker, player: it.player ?? 'player', picked: [], roller: null }
+    const start = dialogue.start.find((s) => !s.when || evaluate(s.when, draft.reader(this.#asker(thread))).met)
+    if (!start) return rejected('nothing-to-say', `${this.content.nameOf(it.with)} has nothing to say right now.`)
+    draft.log('talk', { dialogue: dialogue.id, who: speaker, player: thread.player })
+    return this.#enter(draft, thread, start.to, null)
+  }
+  /** Goes on after a fight, or after loading. Null if there is nothing to go on with. */
+  resume(game: Game<W>): Step<W> | null {
+    const { open } = game.story
+    if (!open || open.waiting) return null
+    const dialogue = this.content.find('dialogue', open.dialogue)
+    if (!dialogue) return null
+    return this.#enter(new Draft(this.engine, game), { dialogue, speaker: open.speaker, player: open.player, picked: open.picked, roller: open.roller }, open.node, null, true)
+  }
+  leave(talk: Talk<W>): Step<W> {
+    return this.#end(new Draft(this.engine, talk.draft), this.#thread(talk), true, talk)
+  }
+  /** Ends an open conversation whose node is gone or whose fight never came. */
+  abandon(game: Game<W>): Game<W> {
+    const { open } = game.story
+    if (!open) return game
+    const draft = new Draft(this.engine, game)
+    const dialogue = this.content.find('dialogue', open.dialogue)
+    draft.story.open = null
+    draft.log('left', { dialogue: open.dialogue, early: true })
+    for (const effect of dialogue?.early.effects ?? []) applyEffect(draft, effect, { source: open.dialogue, asker: { speaker: open.speaker, player: open.player } })
+    return draft.finish()
+  }
+  exists(dialogue: string, node: string): boolean {
+    const def = this.content.find('dialogue', dialogue)
+    return def !== undefined && this.#find(def, null, node) !== undefined
+  }
+
+  #end(draft: Draft<W>, thread: Thread, early: boolean, talk: { base: Game<W> } | null): Extract<Step<W>, { status: 'ended' }> {
+    draft.story.open = null
+    draft.log('left', { dialogue: thread.dialogue.id, early })
+    if (early) for (const effect of thread.dialogue.early.effects) applyEffect(draft, effect, this.#context(thread, thread.dialogue.id))
+    return { status: 'ended', commit: this.#commit(draft, talk?.base ?? draft.base) }
+  }
+  /** Commits against the last commit, however many steps lie between. */
+  #commit(draft: Draft<W>, base: Game<W>): Commit<W> {
+    const { problems } = draft
+    const whole = Draft.over(this.engine, base, draft.finish())
+    const result = commit(whole)
+    return { ...result, problems: [...problems, ...result.problems] }
+  }
+
+  // ---- nodes ----
+
+  #find(dialogue: DialogueDef, from: ContributionDef | null, ref: string): NodeHome | undefined {
+    const own = from && pick(from.nodes, ref)
+    if (own) return { node: own, dialogue: null, contribution: from }
+    const node = pick(dialogue.nodes, ref)
+    return node ? { node, dialogue, contribution: null } : this.content.node(ref)
+  }
+  #enter(draft: Draft<W>, thread: Thread, ref: string, from: ContributionDef | null, resuming = false, base: Game<W> = draft.base, before?: Commit<W>): Step<W> {
+    if (ref === 'end') return this.#end(draft, thread, false, { base })
+    const home = this.#find(thread.dialogue, from, ref)
+    if (!home) {
+      draft.problem('unknown-node', `There is no node "${ref}" to go to.`, thread.dialogue.id)
+      return this.#end(draft, thread, true, { base })
+    }
+    const { node } = home
+    if (node.commit && !resuming) {
+      draft.story.open = { dialogue: thread.dialogue.id, node: node.id, speaker: thread.speaker, player: thread.player, picked: thread.picked, roller: thread.roller, waiting: null }
+      const done = this.#commit(draft, base)
+      return this.#enter(new Draft(this.engine, done.game), thread, node.id, home.contribution, true, done.game, done)
+    }
+    for (const effect of node.effects) applyEffect(draft, effect, this.#context(thread, node.id))
+    const { view, trace, extra } = this.#view(draft, thread, home)
+    const shown = (state: 'open' | 'locked') => view.options.filter((o) => o.state === state && o.id !== CONTINUE && o.id !== LEAVE).map((o) => o.id)
+    draft.log('said', { dialogue: thread.dialogue.id, node: node.id, open: shown('open'), locked: shown('locked'), lines: view.lines.map((l) => l.id) })
+    const { problems } = draft
+    return {
+      status: 'talking', problems, ...(before ? { commit: before } : {}),
+      talk: { base, draft: draft.finish(), at: { dialogue: thread.dialogue.id, node: node.id }, speaker: thread.speaker, player: thread.player, picked: thread.picked, roller: thread.roller, view, trace, extra, pending: null },
+    }
+  }
+
+  #view(draft: Draft<W>, thread: Thread, home: NodeHome): { view: DialogueView; trace: OptionTrace[]; extra: Extra[] } {
+    const { node } = home
+    const { dialogue } = thread
+    const { settings } = this.content
+    const reader = draft.reader(this.#asker(thread))
+    interface Candidate { option: OptionDef; contribution: ContributionDef | null; generated: boolean; text: string; lock: string | null; removed: boolean; by: string[] }
+    const candidate = (option: OptionDef, contribution: ContributionDef | null, generated = false): Candidate => ({ option, contribution, generated, text: option.text, lock: null, removed: false, by: contribution ? [contribution.id] : [] })
+    const list: Candidate[] = node.options.map((option) => candidate(option, home.contribution))
+    // New options come before the way out.
+    const insert = (more: Candidate[]) => {
+      const at = list.findIndex((c) => c.option.leave)
+      list.splice(at < 0 ? list.length : at, 0, ...more)
+    }
+    /** The one an ID means, unless it is protected. */
+    const touch = (id: string, by: string): Candidate | undefined => {
+      const found = list.find((c) => sameId(c.option.id, id))
+      if (!found || (!found.option.leave && !found.option.protected)) return found
+      draft.problem('protected', `${by} wants to change ${found.option.id}, which is protected.`, by)
+      return undefined
+    }
+    const runHooks = (uses: readonly HookUse[], from: ContributionDef | null) => {
+      for (const use of uses) runHook(draft, use, 'options', reader, (hook, base) => {
+        if (hook.at !== 'options') return
+        const [offers, withdrawn, locks]: [Candidate[], string[], [string, string][]] = [[], [], []]
+        hook.run({
+          ...base,
+          offer: ({ key, text, summary, effects = [], to, leave = false }) => {
+            mayWrite(this.content, hook, effects, hook.reads)
+            offers.push(candidate({ id: `${hook.name}:${key}`, text, effects, hooks: [], leave, protected: false, ...(summary === undefined ? {} : { summary }), ...(to === undefined ? {} : { to }) }, from, true))
+          },
+          withdraw: (id) => void withdrawn.push(id),
+          lock: (id, because) => void locks.push([id, because]),
+        })
+        insert(offers)
+        for (const id of withdrawn) { const c = touch(id, hook.name); if (c) { c.removed = true; c.by.push(hook.name) } }
+        for (const [id, because] of locks) { const c = touch(id, hook.name); if (c) { c.lock = because; c.by.push(hook.name) } }
+      })
+    }
+    runHooks(node.hooks, home.contribution)
+    for (const c of this.#touching(dialogue, home)) {
+      if (c.when && !evaluate(c.when, reader).met) continue
+      insert(c.add.map((option) => candidate(option, c)))
+      for (const id of c.remove) { const it = touch(id, c.id); if (it) { it.removed = true; it.by.push(c.id) } }
+      for (const { option, because } of c.lock) { const it = touch(option, c.id); if (it) { it.lock = because; it.by.push(c.id) } }
+      for (const { option, text } of c.reword) { const it = touch(option, c.id); if (it) { it.text = text; it.by.push(c.id) } }
+      for (const { option, by } of c.replace) {
+        const it = touch(option, c.id)
+        if (it && !it.removed) { it.removed = true; it.by.push(c.id); list.splice(list.indexOf(it), 0, candidate(by, c)) }
+      }
+      runHooks(c.hooks, c)
+    }
+
+    const options: OptionView[] = []
+    const trace: OptionTrace[] = []
+    for (const { option, text, lock, removed, by } of list) {
+      const note = (is: OptionTrace['is'], ...reasons: Explanation[]) => void trace.push({ option: option.id, is, reasons, by })
+      if (removed) { note('removed'); continue }
+      const once = option.once ?? (option.check ? 'ever' : 'no')
+      if ((once === 'ever' && reader.index.chosen(option.id)) || (once !== 'no' && thread.picked.some((p) => sameId(p, option.id)))) { note('spent'); continue }
+      const when = option.when ? evaluate(option.when, reader) : null
+      const reasons = [...(when ? [when] : []), ...(lock === null ? [] : [refusal('locked-by', lock, { by })])]
+      const check = option.check ? this.#checkView(draft, thread, option) : null
+      if (check && 'because' in check) reasons.push(refusal('check-impossible', check.because))
+      const failed = reasons.filter((r) => !r.met)
+      const how = option.unavailable ?? settings['unavailable-options']
+      if (failed.length > 0 && how === 'hide') { note('hidden', ...reasons); continue }
+      note(failed.length > 0 ? 'locked' : 'open', ...reasons)
+      options.push({
+        id: option.id, text, state: failed.length > 0 ? 'locked' : 'open', leave: option.leave,
+        because: failed.length > 0 && how === 'explain' ? failed.map((f) => say(f, this.content)).join(', and ') : null,
+        ...(option.label !== undefined && settings['show-reasons'] ? { label: option.label } : {}),
+        ...(check && !('because' in check) ? { check } : {}),
+      })
+    }
+    if (node.to !== undefined && list.length === 0) options.push({ id: CONTINUE, text: 'Continue', state: 'open', because: null, leave: false })
+    else if (!options.some((o) => o.state === 'open')) {
+      draft.problem('no-way-out', `Nothing can be picked at ${node.id}. The engine offers a way out.`, dialogue.id)
+      options.push({ id: LEAVE, text: 'Leave', state: 'open', because: null, leave: true })
+    }
+    const voice = node.voice ?? dialogue.voice ?? null
+    const said = [...node.lines, ...this.#touching(dialogue, home).filter((c) => c.lines.length > 0 && (!c.when || evaluate(c.when, reader).met)).flatMap((c) => c.lines)]
+    const lines = [...(node.text === undefined ? [] : [{ id: node.id, voice, text: node.text }]), ...said.filter((l) => !l.when || evaluate(l.when, reader).met).map((l) => ({ id: l.id, voice: l.voice ?? voice, text: l.text }))]
+    return {
+      view: { dialogue: dialogue.id, node: node.id, speaker: thread.speaker, voice, lines, options }, trace,
+      extra: list.filter((c) => c.generated || c.contribution).map((c) => ({ option: c.option, contribution: c.contribution?.id ?? null })),
+    }
+  }
+  #touching(dialogue: DialogueDef, { node }: NodeHome): ContributionDef[] {
+    return this.content.ranked().filter(({ to }) => to && ('node' in to ? sameId(to.node, node.id) : node.tags.includes(to.tag) || dialogue.tags.includes(to.tag)))
+  }
+
+  // ---- choosing ----
+
+  choose(talk: Talk<W>, id: string, how: { roller?: string } = {}): Step<W> {
+    if (talk.pending) return rejected('question-open', 'A question has to be answered first.')
+    return this.#choose(talk, id, how.roller ?? null, [])
+  }
+  answer(talk: Talk<W>, answer: string): Step<W> {
+    if (!talk.pending) return rejected('no-question', 'Nobody asked anything.')
+    const { option, roller, answers } = talk.pending
+    return this.#choose({ ...talk, pending: null }, option, roller, [...answers, answer])
+  }
+  #choose(talk: Talk<W>, id: string, roller: string | null, answers: string[]): Step<W> {
+    const seen = talk.view.options.find((o) => sameId(o.id, id)) ?? talk.view.options.find((o) => nameOf(o.id) === id)
+    if (!seen) return rejected('no-such-option', `There is no option "${id}" here. There is: ${talk.view.options.map((o) => o.id).join(', ')}.`)
+    if (seen.state === 'locked') return rejected('locked', seen.because ?? 'This cannot be picked now.')
+    const thread = this.#thread(talk)
+    const draft = new Draft(this.engine, talk.draft)
+    const home = this.#find(thread.dialogue, null, talk.at.node)!
+    if (seen.id === LEAVE) return this.#end(draft, thread, false, talk)
+    if (seen.id === CONTINUE) return this.#enter(draft, thread, home.node.to!, home.contribution, false, talk.base)
+
+    const extra = talk.extra.find((e) => e.option.id === seen.id)
+    const option = extra?.option ?? home.node.options.find((o) => o.id === seen.id)!
+    const from = extra ? (extra.contribution === null ? null : this.content.get('contribution', extra.contribution)) : home.contribution
+    draft.log('chosen', { option: option.id, dialogue: thread.dialogue.id, who: thread.speaker, player: thread.player })
+    thread.picked = [...thread.picked, option.id]
+
+    const counter = draft.story.counter
+    for (const effect of option.effects) applyEffect(draft, effect, this.#context(thread, option.id))
+    const uses = [...option.hooks, ...home.node.hooks, ...this.#touching(thread.dialogue, home).filter((c) => !c.when || evaluate(c.when, new Draft(this.engine, talk.draft).reader(this.#asker(thread))).met).flatMap((c) => c.hooks)]
+    for (const use of uses) this.#hear(draft, thread, use, option.id)
+
+    let to = option.to
+    if (option.check) {
+      const who = this.#roller(talk, thread, option, roller)
+      if (typeof who !== 'string') return who
+      const request = this.#request(draft, thread, option, who)
+      const result = this.engine.host.check(draft.world, request, answers)
+      if (result.status === 'question') return { status: 'question', question: result.question, talk: { ...talk, pending: { option: option.id, roller, answers } } }
+      draft.world = result.world
+      thread.roller = who
+      const { success, natural, bonus, total } = result
+      draft.log('check', { check: option.id, skill: request.skill, dc: request.dc, roller: who, attempt: request.attempt, success, natural, bonus, total })
+      to = success ? option.check.success : option.check.failure
+    } else if (option.then) {
+      const staged = draft.story.staged.findLast((s) => s.id > counter && kindOf(s.start) !== 'dialogue')
+      if (staged) {
+        const then = Object.fromEntries(Object.entries(option.then).map(([outcome, ref]) => [outcome, ref === 'end' ? 'end' : (this.#find(thread.dialogue, from, ref)?.node.id ?? 'end')]))
+        draft.story.open = { dialogue: thread.dialogue.id, node: home.node.id, speaker: thread.speaker, player: thread.player, picked: thread.picked, roller: thread.roller, waiting: { staged: staged.id, then } }
+        return { status: 'paused', commit: this.#commit(draft, talk.base) }
+      }
+      draft.problem('nothing-staged', `${option.id} waits for an action with "then", but its effects start none.`, option.id)
+    }
+    if (option.leave) return this.#end(draft, thread, false, talk)
+    if (to === undefined) {
+      draft.problem('leads-nowhere', `${option.id} does not say where it leads.`, option.id)
+      to = home.node.id
+    }
+    return this.#enter(draft, thread, to, from, false, talk.base)
+  }
+  #hear(draft: Draft<W>, thread: Thread, use: HookUse, option: string): void {
+    const effects = runHook(draft, use, 'chosen', draft.reader(this.#asker(thread)), (hook, base) => {
+      if (hook.at !== 'chosen') return []
+      const wanted: Parameters<typeof applyEffect<W>>[1][] = []
+      hook.run({ ...base, option, effect: (e) => void wanted.push(e) })
+      mayWrite(this.content, hook, wanted)
+      return wanted
+    })
+    for (const effect of effects ?? []) applyEffect(draft, effect, this.#context(thread, use.hook))
+  }
+
+  // ---- checks ----
+
+  #outlooks(draft: Draft<W>, thread: Thread, option: OptionDef): { roller: string; outlook: Outlook }[] {
+    const { main, present } = this.engine.host.party(draft.world)
+    const who = option.check!.who ?? this.content.settings['who-rolls']
+    const rollers = who === 'main' ? [main] : who === 'speaker' ? [thread.speaker] : [thread.speaker, ...present.filter((p) => p !== thread.speaker)]
+    return rollers.filter((r) => !draft.story.fates[r]).map((roller) => ({ roller, outlook: this.engine.host.outlook(draft.world, this.#request(draft, thread, option, roller)) }))
+  }
+  #checkView(draft: Draft<W>, thread: Thread, option: OptionDef): CheckView | { because: string } {
+    const { settings } = this.content
+    const all = this.#outlooks(draft, thread, option)
+    const able = all.flatMap(({ roller, outlook }) => (outlook.possible ? [{ roller, chance: outlook.chance, bonus: outlook.bonus }] : []))
+    const refused = all.find(({ outlook }) => !outlook.possible)?.outlook
+    if (able.length === 0) return { because: refused && !refused.possible ? refused.because : 'Nobody can try this.' }
+    const player = (option.check!.who ?? settings['who-rolls']) === 'player'
+    const best = player ? able[0]! : able.reduce((a, b) => (b.chance > a.chance || (b.chance === a.chance && b.bonus > a.bonus) ? b : a))
+    const show = ({ roller, chance, bonus }: { roller: string; chance: number; bonus: number }) => ({ roller, ...(settings['show-chance'] ? { chance, bonus } : {}) })
+    return {
+      skill: option.check!.skill, ...(settings['show-difficulty'] ? { dc: option.check!.dc } : {}), ...show(best),
+      ...(player ? { choices: all.map(({ roller, outlook }) => (outlook.possible ? show({ roller, ...outlook }) : { roller, because: outlook.because })) } : {}),
+    }
+  }
+  #roller(talk: Talk<W>, thread: Thread, option: OptionDef, wanted: string | null): string | Extract<Step<W>, { status: 'rejected' }> {
+    const check = talk.view.options.find((o) => o.id === option.id)!.check!
+    if (wanted === null || wanted === check.roller) return check.roller
+    const choice = check.choices?.find((c) => c.roller === wanted)
+    if (!choice) return rejected('wrong-roller', `${wanted} cannot roll here.`)
+    return 'because' in choice ? rejected('wrong-roller', choice.because) : wanted
+  }
+  #request(draft: Draft<W>, thread: Thread, option: OptionDef, roller: string): CheckRequest {
+    const { skill, dc, tags } = option.check!
+    const attempt = draft.reader().index.with('check', 'check', option.id).length + 1
+    const seed = this.content.settings.dice === 'fixed' ? hash(`${draft.story.seed} ${keyOf(option.id)} ${attempt}`) : null
+    return { check: option.id, skill, dc, tags, roller, against: thread.dialogue.voice ?? null, attempt, seed }
+  }
+
+  // ---- small things ----
+
+  #thread(talk: Talk<W>): Thread {
+    return { dialogue: this.content.get('dialogue', talk.at.dialogue), speaker: talk.speaker, player: talk.player, picked: talk.picked, roller: talk.roller }
+  }
+  #asker(thread: Thread): Asker {
+    return { speaker: thread.speaker, roller: thread.roller, player: thread.player }
+  }
+  #context(thread: Thread, source: string): EffectContext {
+    return { source, asker: this.#asker(thread), by: thread.speaker }
+  }
+}

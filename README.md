@@ -47,7 +47,8 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 | [`packages/rules`](packages/rules) | The rules engine. One pure function: state and command in, new state and events out. | nothing |
 | [`packages/rules-data`](packages/rules-data) | The content: classes, spells, monsters, items as YAML, plus handlers. | `rules` |
 | [`packages/portraits`](packages/portraits) | Portraits: frame, looks, cards, and the painters. Knows neither rules nor browser. | nothing of ours |
-| [`packages/crpg`](packages/crpg) | Party, scenes, simple enemy AI, combat log, simulator, and the list of what a hero can do. | `rules`, `portraits` |
+| [`packages/crpg`](packages/crpg) | Party, scenes, simple enemy AI, combat log, simulator, and the list of what a hero can do. Connects stories to real heroes. | `rules`, `portraits`, `story` |
+| [`packages/story`](packages/story) | The story engine: states, conditions, effects, quests, dialogues. Headless, knows no rules and no game. [design](docs/specs/2026-12-26-story-engine-round-1-design.md). | nothing of ours |
 | [`packages/render`](packages/render) | The stage: light, figures, effects, overlays, camera. WebGPU, or WebGL 2 where that is missing. | nothing of ours |
 | [`packages/ui`](packages/ui) | The interface library: symbols, portraits, slots, windows, wheels, and controller input. Knows no rules. | nothing of ours |
 | [`assets/base`](assets/base) | Placeholder walls, props, figures and a cave landscape, all made by code. | `render` |
@@ -73,6 +74,8 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 **The interface:** [design](docs/specs/2026-12-26-gui-design.md); recipes for symbols, parts, pages, portraits and controller buttons are in [docs/cookbook](docs/cookbook).
 
 **Your own weapons, spells, classes, monsters and mythic paths:** [docs/authoring](docs/authoring/README.md).
+
+**Quests and dialogues:** a story is a folder of YAML files. `pnpm story talk character.innkeeper packages/story/examples/tavern` plays a conversation in the terminal, `pnpm story check` plays every quest through in every order and shows the way into each trap. With real heroes, their own skills and their own bags: `packages/crpg/examples`. [Begin here](docs/cookbook/start-a-story.md), [every condition and effect](docs/authoring/story.md).
 
 **Working with an AI agent:** Fukuro is agentic first. [docs/cookbook](docs/cookbook/README.md) has a recipe for each thing that can be added, written so that an agent can follow it.
 

@@ -1,0 +1,213 @@
+id: character.keeper
+summary: The keeper of the lighthouse, who has stopped lighting the lamp since the logbook was stolen.
+name: The keeper
+killable: true
+dialogue: dialogue.keeper
+---
+id: character.smuggler
+summary: A smuggler on the beach, who has the keeper's logbook and sells whatever washes up.
+name: The smuggler
+killable: true
+dialogue: dialogue.smuggler
+---
+id: item.logbook
+summary: Thirty years of nights at the lighthouse, one line for each.
+name: Logbook of the lighthouse
+story: true
+---
+id: state.light-burns
+summary: The lamp of the lighthouse burns again.
+name: The light burns
+owner: world
+---
+id: state.ship-lost
+summary: The ship came in without a light and ran onto the rocks.
+name: The ship is lost
+owner: world
+---
+id: state.smuggler-beaten
+summary: The party has won the fight that it picked with the smuggler.
+name: The smuggler is beaten
+owner: world
+---
+id: state.party-gold
+summary: What the harbor master gave the party for expenses, in gold pieces.
+name: Gold for expenses
+owner: party
+kind: number
+range: [0, 50]
+start: 50
+---
+id: quest.light-the-lamp
+summary: The lighthouse is dark, a ship is due in two days, and the party wants the light to burn again.
+name: One Lamp, Slightly Used
+start: { state: state.light-burns, is: false }
+stages:
+  - id: dark-tower~bbun7y
+    journal: >-
+      The lighthouse is dark, and in two days a ship comes in. Without a light it will find the rocks first.
+      The keeper knows how to light the lamp. Without the keeper, only somebody trained in engineering could get it to burn, and would have one try.
+    objectives:
+      - id: lamp-burns~9u3u7s
+        text: See to it that the lamp burns within two days
+        done: { state: state.light-burns }
+      - id: hear-reason~2tmly5
+        text: Find out why the keeper has stopped
+        optional: true
+        done: { happened: said, with: { dialogue: dialogue.keeper, node: reason~yrvn2y } }
+      - id: find-logbook~cbyjdp
+        text: Get hold of the keeper's logbook
+        optional: true
+        hidden: true
+        done: { obtained: item.logbook }
+    then:
+      - { outcome: lit-by-party, when: { happened: said, with: { dialogue: dialogue.lamp, node: catches-fire~1vxagf } } }
+      - { outcome: lit-by-keeper }
+outcomes:
+  - { id: lit-by-keeper, text: "The keeper has lit the lamp. The ship will see the rocks before it meets them." }
+  - { id: lit-by-party, text: "You have mended the lamp yourselves. The ship will see the rocks before it meets them." }
+lock-outs:
+  - id: ship-is-in~ct1kgm
+    when: { since: { happened: quest, with: { quest: quest.light-the-lamp, is: active } }, at-least: { days: 2 } }
+    because: The ship came in the dark. The rocks were on time.
+    warned: true
+    effects: [{ set: state.ship-lost, to: true }]
+  - id: nobody-left~dcbpnc
+    when:
+      all:
+        - any: [{ fate: character.keeper, is: [dead, departed] }, { hostile: character.keeper }]
+        - any: [{ none: [{ fact: trained, of: anyone, includes: knowledge-engineering }] }, { option: mend-lamp~n4etsu, was: chosen }]
+    because: The keeper will not light the lamp anymore, and none of you can.
+    warned: true
+---
+id: reaction.logbook-left-behind
+summary: Once the smuggler is down, the party finds the logbook in the boat.
+when:
+  all:
+    - any: [{ fate: character.smuggler, is: [dead, unconscious] }, { state: state.smuggler-beaten }]
+    - none: [{ obtained: item.logbook }]
+effects: [{ give: item.logbook }]
+---
+id: dialogue.keeper
+summary: The keeper explains why the lamp is dark, and lights it if persuaded or given the logbook.
+voice: character.keeper
+start:
+  - { to: ship-went-down, when: { state: state.ship-lost } }
+  - { to: light-is-on, when: { state: state.light-burns } }
+  - { to: still-dark, when: { happened: said, with: { dialogue: dialogue.keeper, node: greeting~ghw8dj } } }
+  - { to: greeting }
+nodes:
+  - id: greeting~ghw8dj
+    lines:
+      - { id: closed~p9byyq, text: "The tower is closed. The stairs still work, if you must." }
+      - { id: to-the-cleric~ut8vd0, text: "A cleric, too. The last one blessed the lamp. It smoked for a week.", when: { fact: class, of: anyone, includes: cleric } }
+    to: still-dark
+  - id: still-dark~pfrn6u
+    text: The lamp stays dark. Was there anything else?
+    options:
+      - { id: ask-reason~csiib3, text: "Why did you stop lighting it?", to: reason }
+      - id: persuade-keeper~8yw0h4
+        text: There are people on that ship. They are looking for your light.
+        summary: The player asks the keeper to light the lamp for the sake of the ship.
+        check: { skill: diplomacy, dc: 15, success: climbs-stairs, failure: unmoved }
+      - id: return-logbook~so2szs
+        text: I believe this is yours.
+        summary: The player gives the logbook back, and the keeper lights the lamp.
+        when: { held: item.logbook }
+        unavailable: hide
+        effects: [{ take: item.logbook }]
+        to: has-logbook
+      - { id: leave-keeper~95bb1u, text: "Not now.", leave: true }
+  - id: reason~yrvn2y
+    text: Thirty years, a line for every night. Then a smuggler on the beach walks off with my logbook. A night that nobody writes down, I need not light.
+    to: still-dark
+  - { id: unmoved~pwtc8y, text: "They should have brought a lantern.", to: still-dark }
+  - id: climbs-stairs~qk0wqu
+    text: People. Yes. One forgets, up here. Hold the door, I need both hands for the oil.
+    effects: [{ set: state.light-burns, to: true }]
+    to: end
+  - id: has-logbook~e94t0p
+    text: Every page is there. Even the dull ones. Go down and look up, in a moment it will be bright.
+    effects: [{ set: state.light-burns, to: true }]
+    to: end
+  - id: light-is-on~8i7rs8
+    lines:
+      - { id: lit-it-yourself~d13kr5, text: "You mended it without asking me. It burns better than before. I will not forgive you for that.", when: { happened: said, with: { dialogue: dialogue.lamp, node: catches-fire~1vxagf } } }
+      - { id: bright-tonight~7ijgkd, text: "Bright tonight, isn't it?" }
+    options:
+      - id: return-logbook-late~g8tes0
+        text: This belongs to you as well.
+        summary: The player gives the logbook back although the light burns already.
+        when: { held: item.logbook }
+        unavailable: hide
+        effects: [{ take: item.logbook }]
+        to: writes-again
+      - { id: leave-bright-keeper~c8ynnu, text: "Good night.", leave: true }
+  - { id: writes-again~a8q382, text: "My logbook! Now I have a few nights to catch up on.", to: end }
+  - id: ship-went-down~w9togc
+    text: The ship is lost. It looked for a light, and I had none burning. That line I would have to write myself.
+    to: end
+---
+id: dialogue.smuggler
+summary: The smuggler sells the logbook, or gives it up when threatened or beaten.
+voice: character.smuggler
+start:
+  - { to: sold-out, when: { obtained: item.logbook } }
+  - { to: wares }
+nodes:
+  - id: wares~mf3cuw
+    lines:
+      - { id: after-the-wreck~rrfsbr, text: "Fresh goods, straight off the rocks. Terrible business. Very good business.", when: { state: state.ship-lost } }
+      - { id: for-sale~6a3hmw, text: "Rope, brandy, one logbook, barely written in after page nine hundred. Thirty gold pieces for the book." }
+    options:
+      - id: buy-logbook~i7zsn2
+        text: Thirty it is. (Pay 30 gold pieces.)
+        summary: The player buys the logbook for 30 gold pieces.
+        when: { state: state.party-gold, at-least: 30 }
+        effects: [{ change: state.party-gold, by: -30 }, { give: item.logbook }]
+        to: pleasure
+      - id: threaten-smuggler~ib067t
+        text: The book. Or the tide finds you before the customs do.
+        summary: The player threatens the smuggler to get the logbook for nothing.
+        check: { skill: intimidate, dc: 13, success: gives-in, failure: not-impressed }
+      - id: attack-smuggler~59d2yf
+        text: (Draw your weapon.) I'll take it myself.
+        summary: The player attacks the smuggler to take the logbook.
+        effects: [{ hostile: character.smuggler }, { start: fight, with: { against: character.smuggler } }]
+        then: { won: boat-is-yours, lost: end }
+      - { id: leave-smuggler~mzocen, text: "Just looking.", leave: true }
+  - { id: pleasure~agrxz4, text: "A pleasure. No refunds and no receipts.", to: end }
+  - id: gives-in~3qsqa7
+    text: Take it! It has no pictures anyway.
+    effects: [{ give: item.logbook }]
+    to: end
+  - { id: not-impressed~g8yol4, text: "The tide and I are old friends.", to: wares }
+  - id: boat-is-yours~g1eiup
+    lines: [{ id: only-the-waves~akilrp, text: "Nobody guards the boat anymore." }]
+    effects: [{ set: state.smuggler-beaten, to: true }]
+    to: end
+  - { id: sold-out~zpuzk4, text: "You have had the only book on this beach.", to: end }
+---
+id: dialogue.lamp
+summary: The party looks at the lamp, and somebody trained in engineering can mend it without the keeper.
+thing: true
+start:
+  - { to: burning, when: { state: state.light-burns } }
+  - { to: too-late, when: { none: [{ quest: quest.light-the-lamp, is: active }] } }
+  - { to: dark }
+nodes:
+  - id: dark~fhx2ki
+    text: (The lamp is cold. The clockwork that turns the lens has jammed, and the wick is out of reach behind it.)
+    options:
+      - id: mend-lamp~n4etsu
+        text: (Take the clockwork apart and put it back together.)
+        summary: The player mends the lamp and lights it without the keeper. There is only one try.
+        check: { skill: knowledge-engineering, dc: 15, success: catches-fire, failure: spring-snaps }
+      - { id: leave-lamp~dmelo7, text: "(Go back down.)", leave: true }
+  - id: catches-fire~1vxagf
+    text: (The lens turns. The wick catches. Far out, somebody rings a ship's bell.)
+    effects: [{ set: state.light-burns, to: true }]
+    to: end
+  - { id: spring-snaps~ayd6vf, text: "(A spring snaps and leaves through the window. Only the keeper knows where the spare one is.)", to: end }
+  - { id: burning~m7cumx, text: "(The lamp burns. It is too bright to look at.)", to: end }
+  - { id: too-late~6j2iut, text: "(The lamp is cold.)", to: end }

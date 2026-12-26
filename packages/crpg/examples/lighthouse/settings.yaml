@@ -1,0 +1,4 @@
+id: settings
+# The words and the parties come from the rules engine.
+host: ./host.ts
+who-rolls: best

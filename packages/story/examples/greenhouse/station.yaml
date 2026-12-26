@@ -1,0 +1,35 @@
+id: state.power
+summary: How much power the greenhouse has.
+owner: world
+kind: stage
+values: [dark, reserve, full]
+---
+id: state.garden
+summary: What the caretaker does with the power.
+owner: world
+kind: stage
+values: [asleep, watered, lit]
+---
+id: state.reserve-since
+summary: When the reserve power came on.
+owner: world
+kind: time
+---
+id: state.trust
+summary: The caretaker takes orders from the visitor.
+owner: player
+---
+id: character.caretaker
+summary: The maintenance computer of an abandoned orbital greenhouse.
+name: Caretaker
+dialogue: dialogue.caretaker
+---
+id: place.pump-room
+summary: The pump room, where the breaker is.
+name: Pump room
+---
+id: reaction.breaker-thrown
+summary: Repairing the breaker brings the reserve power back.
+when: { happened: repaired, with: { what: breaker } }
+once: true
+effects: [{ set: state.power, to: reserve }, { set: state.reserve-since, to: now }]

@@ -70,3 +70,5 @@ if (process.argv.includes('--check')) {
   writeFileSync(file, text)
   console.log('Written: docs/authoring/reference.md')
 }
+
+await import('./story-reference.ts')

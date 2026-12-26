@@ -1,0 +1,377 @@
+// The shape of all content. The prefix of the ID says what kind of definition it is.
+import { z } from 'zod'
+import { closest, KINDS, type Json, type Kind } from './names.ts'
+
+const idOf = (...kinds: Kind[]) => z.string().regex(new RegExp(`^(${kinds.join('|')})\\.[a-z0-9][a-z0-9-]*$`), `must look like ${kinds.map((k) => `${k}.some-name`).join(' or ')}`)
+/** An ID inside a definition. The stamp is checked elsewhere, because "pnpm story stamp" adds it. */
+const Inner = z.string().regex(/^[a-z0-9][a-z0-9-]*(~[a-z0-9]{6})?$/, 'must look like some-name, with a stamp such as ~k7f2qd added by "pnpm story stamp"')
+const JsonValue: z.ZodType<Json> = z.lazy(() => z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(JsonValue), z.record(z.string(), JsonValue)]))
+const Params = z.record(z.string(), JsonValue)
+
+/** Who is meant. "speaker" is the character of the player who talks, never the one they talk to. */
+export const SUBJECTS = ['speaker', 'roller', 'main', 'anyone', 'everyone', 'owner', 'player'] as const
+const Subject = z.string().regex(/^(speaker|roller|main|anyone|everyone|owner|player|(character|group)\.[a-z0-9][a-z0-9-]*)$/, `must be one of ${SUBJECTS.join(', ')}, or a character or group`)
+const DurationSchema = z.strictObject({ seconds: z.number().optional(), minutes: z.number().optional(), hours: z.number().optional(), days: z.number().optional() })
+export type Duration = z.infer<typeof DurationSchema>
+export const secondsOf = (d: Duration): number => (d.seconds ?? 0) + 60 * (d.minutes ?? 0) + 3600 * (d.hours ?? 0) + 86400 * (d.days ?? 0)
+
+export const FATES = ['alive', 'unconscious', 'dead', 'departed'] as const
+export type FateName = (typeof FATES)[number]
+export const QUEST_STATUS = ['unknown', 'active', 'completed', 'failed', 'abandoned', 'missed'] as const
+export type QuestStatus = (typeof QUEST_STATUS)[number]
+
+/** Reads an object by its first word: { state: … }, { held: … }. Says what is allowed if none fits. */
+function byHead<T>(what: string, heads: () => Record<string, z.ZodType>): z.ZodType<T> {
+  return z.unknown().transform((value, ctx): any => {
+    const all = heads()
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      ctx.addIssue({ code: 'custom', message: `must be ${what} such as { ${Object.keys(all)[0]}: … }` })
+      return z.NEVER
+    }
+    const head = Object.keys(all).find((h) => h in value)
+    if (head === undefined) {
+      const guess = Object.keys(value).map((key) => closest(key, Object.keys(all))).find((g) => g !== undefined)
+      ctx.addIssue({ code: 'custom', message: `is not ${what}.${guess ? ` Did you mean "${guess}"?` : ''} Possible: ${Object.keys(all).join(', ')}` })
+      return z.NEVER
+    }
+    const result = all[head]!.safeParse(value)
+    if (result.success) return result.data
+    for (const issue of result.error.issues) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path })
+    return z.NEVER
+  }) as unknown as z.ZodType<T>
+}
+
+// ---- conditions ----
+
+export interface Test { is?: Json | undefined; 'at-least'?: number | undefined; 'at-most'?: number | undefined; includes?: string | undefined }
+export interface EventQuery { happened: string; with?: Record<string, Json> | undefined }
+export type Condition =
+  | { all: Condition[] } | { any: Condition[] } | { none: Condition[] } | { count: Condition[]; 'at-least': number }
+  | ({ state: string; of?: string | undefined } & Test)
+  | ({ fact: string; of: string } & Test)
+  | { held: string | string[]; 'at-least'?: number | undefined }
+  | { obtained: string | string[]; 'at-least'?: number | undefined }
+  | { option: string; was: 'chosen' | 'refused' | 'never-offered' }
+  | (EventQuery & { before?: EventQuery | undefined; 'at-least'?: number | undefined })
+  | { since: string | EventQuery; 'at-least': Duration }
+  | { quest: string; is?: QuestStatus | QuestStatus[] | undefined; outcome?: string | undefined }
+  | { objective: string; is: 'open' | 'done' | 'passed' }
+  | { fate: string; is: FateName | FateName[] }
+  | { hostile: string } | { 'in-party': string } | { here: string }
+
+const TestShape = { is: JsonValue.optional(), 'at-least': z.number().optional(), 'at-most': z.number().optional(), includes: z.string().optional() }
+const Query = z.strictObject({ happened: z.string(), with: Params.optional() })
+const Things = z.union([idOf('item', 'group'), z.array(idOf('item', 'group')).min(1)])
+export const CONDITIONS: Record<string, { doc: string; example: string; schema: z.ZodType }> = {
+  all: { doc: 'Every part is met.', example: '{ all: [{ held: item.key }, { here: character.guard }] }', schema: z.strictObject({ all: z.lazy(() => z.array(ConditionSchema)) }) },
+  any: { doc: 'At least one part is met.', example: '{ any: [{ held: item.key }, { held: item.crowbar }] }', schema: z.strictObject({ any: z.lazy(() => z.array(ConditionSchema)) }) },
+  none: { doc: 'No part is met.', example: '{ none: [{ hostile: character.guard }] }', schema: z.strictObject({ none: z.lazy(() => z.array(ConditionSchema)) }) },
+  count: { doc: 'At least so many parts are met.', example: '{ count: [{ held: item.a }, { held: item.b }, { held: item.c }], at-least: 2 }', schema: z.strictObject({ count: z.lazy(() => z.array(ConditionSchema)), 'at-least': z.number().int().min(1) }) },
+  state: { doc: 'A declared or derived state. A flag needs nothing else. States of characters, factions and players need "of".', example: '{ state: state.rapport, of: speaker, at-least: 2 }', schema: z.strictObject({ state: idOf('state'), of: Subject.optional(), ...TestShape }) },
+  fact: { doc: 'Something the game knows about a character, such as level or class.', example: '{ fact: level, of: main, at-least: 3 }', schema: z.strictObject({ fact: z.string(), of: Subject, ...TestShape }) },
+  held: { doc: 'The player has it right now: carried, stored or worn.', example: '{ held: item.key }', schema: z.strictObject({ held: Things, 'at-least': z.number().int().min(1).optional() }) },
+  obtained: { doc: 'The player has ever had it. A number asks for the most ever held of each at one time.', example: '{ obtained: group.keys, at-least: 2 }', schema: z.strictObject({ obtained: Things, 'at-least': z.number().int().min(1).optional() }) },
+  option: { doc: 'What was said. "refused": could be picked, and never was. "never-offered": also if it was only shown locked.', example: '{ option: say-hello~k7f2qd, was: refused }', schema: z.strictObject({ option: Inner, was: z.enum(['chosen', 'refused', 'never-offered']) }) },
+  quest: { doc: 'The status of a quest, or how it ended.', example: '{ quest: quest.lost-key, is: active }', schema: z.strictObject({ quest: idOf('quest'), is: z.union([z.enum(QUEST_STATUS), z.array(z.enum(QUEST_STATUS))]).optional(), outcome: Inner.optional() }) },
+  objective: { doc: 'One objective. "passed": the quest went on without it.', example: '{ objective: find-key~n2c8xt, is: done }', schema: z.strictObject({ objective: Inner, is: z.enum(['open', 'done', 'passed']) }) },
+  fate: { doc: 'What became of a character.', example: '{ fate: character.guard, is: dead }', schema: z.strictObject({ fate: idOf('character'), is: z.union([z.enum(FATES), z.array(z.enum(FATES))]) }) },
+  hostile: { doc: 'The character is hostile to the party.', example: '{ hostile: character.guard }', schema: z.strictObject({ hostile: idOf('character') }) },
+  'in-party': { doc: 'The character travels with the party.', example: '{ in-party: character.friend }', schema: z.strictObject({ 'in-party': idOf('character') }) },
+  here: { doc: 'The character is on the spot, alive and awake.', example: '{ here: character.guard }', schema: z.strictObject({ here: idOf('character') }) },
+  since: { doc: 'So much time has passed since something happened last, or since a state of the kind "time".', example: '{ since: { happened: entered, with: { place: place.crypt } }, at-least: { days: 3 } }', schema: z.strictObject({ since: z.union([idOf('state'), Query]), 'at-least': DurationSchema }) },
+  happened: { doc: 'Anything in the log. "before": the first time came before the first time of something else.', example: '{ happened: entered, with: { place: place.crypt }, before: { happened: entered, with: { place: place.tower } } }', schema: z.strictObject({ happened: z.string(), with: Params.optional(), before: Query.optional(), 'at-least': z.number().int().min(1).optional() }) },
+}
+export const ConditionSchema: z.ZodType<Condition> = byHead<Condition>('a condition', () => Object.fromEntries(Object.entries(CONDITIONS).map(([k, v]) => [k, v.schema])))
+
+// ---- effects ----
+
+export const QUEST_DEEDS = ['start', 'complete', 'fail', 'abandon', 'reveal', 'reopen'] as const
+export type Effect =
+  | { set: string; of?: string | undefined; to: Json }
+  | { change: string; of?: string | undefined; by: number }
+  | { add: string; of?: string | undefined; value: string }
+  | { remove: string; of?: string | undefined; value: string }
+  | { give: string; count: number } | { take: string; count: number }
+  | { fate: string; becomes: FateName }
+  | { hostile: string } | { calm: string }
+  | { quest: string; do: (typeof QUEST_DEEDS)[number]; outcome?: string | undefined; because?: string | undefined }
+  | { objective: string; do: 'complete' }
+  | { start: string; with: Record<string, Json> }
+  | { do: string; with: Record<string, Json> }
+
+export const EFFECTS: Record<string, { doc: string; example: string; schema: z.ZodType }> = {
+  set: { doc: 'Sets a state. A state of the kind "time" takes "now".', example: '{ set: state.gate-open, to: true }', schema: z.strictObject({ set: idOf('state'), of: Subject.optional(), to: JsonValue }) },
+  change: { doc: 'Changes a number. It stays in its range.', example: '{ change: state.rapport, of: speaker, by: -1 }', schema: z.strictObject({ change: idOf('state'), of: Subject.optional(), by: z.number() }) },
+  add: { doc: 'Puts something into a set.', example: '{ add: state.knows-secret, value: character.friend }', schema: z.strictObject({ add: idOf('state'), of: Subject.optional(), value: z.string() }) },
+  remove: { doc: 'Takes something out of a set.', example: '{ remove: state.knows-secret, value: character.friend }', schema: z.strictObject({ remove: idOf('state'), of: Subject.optional(), value: z.string() }) },
+  give: { doc: 'The player gets an item.', example: '{ give: item.key }', schema: z.strictObject({ give: idOf('item'), count: z.number().int().min(1).default(1) }) },
+  take: { doc: 'The player loses an item: carried first, then stored, then worn. A group takes whatever fits.', example: '{ take: item.key }', schema: z.strictObject({ take: idOf('item', 'group'), count: z.number().int().min(1).default(1) }) },
+  fate: { doc: 'What becomes of a character. Whoever cannot be killed falls unconscious instead.', example: '{ fate: character.guard, becomes: departed }', schema: z.strictObject({ fate: idOf('character'), becomes: z.enum(FATES) }) },
+  hostile: { doc: 'A character or a group turns against the party.', example: '{ hostile: group.guards }', schema: z.strictObject({ hostile: idOf('character', 'group') }) },
+  calm: { doc: 'A character or a group makes peace.', example: '{ calm: group.guards }', schema: z.strictObject({ calm: idOf('character', 'group') }) },
+  quest: { doc: 'Starts or ends a quest, or lets the player hear of it ("reveal").', example: '{ quest: quest.lost-key, do: start }', schema: z.strictObject({ quest: idOf('quest'), do: z.enum(QUEST_DEEDS), outcome: Inner.optional(), because: z.string().optional() }) },
+  objective: { doc: 'Marks an objective as done.', example: '{ objective: find-key~n2c8xt, do: complete }', schema: z.strictObject({ objective: Inner, do: z.literal('complete') }) },
+  start: { doc: 'A dialogue, or an action of the game such as a fight. It waits until the commit is over.', example: '{ start: fight, with: { against: group.guards } }', schema: z.strictObject({ start: z.string(), with: Params.default({}) }) },
+  do: { doc: 'An effect that the game adds.', example: '{ do: advance-clock, with: { hours: 8 } }', schema: z.strictObject({ do: z.string(), with: Params.default({}) }) },
+}
+export const EffectSchema: z.ZodType<Effect> = byHead<Effect>('an effect', () => Object.fromEntries(Object.entries(EFFECTS).map(([k, v]) => [k, v.schema])))
+const Effects = z.array(EffectSchema).default([])
+
+// ---- definitions ----
+
+const Common = {
+  /** What it is, in plain words. Log, validator and search use it. */
+  summary: z.string().min(1),
+  /** Earlier IDs of the same thing, so that old saves still fit. */
+  was: z.array(z.string()).default([]),
+  /** The content is only planned. What is missing in it is a note, not an error. */
+  'not-built-yet': z.boolean().default(false),
+}
+export const OWNERS = ['world', 'party', 'faction', 'character', 'player'] as const
+export const STATE_KINDS = ['flag', 'number', 'stage', 'set', 'time'] as const
+export const StateSchema = z.strictObject({
+  id: idOf('state'), ...Common,
+  /** How the player's explanation calls it. */
+  name: z.string().optional(),
+  /** Who has it: one for the world or the party, or one per faction, character or player. */
+  owner: z.enum(OWNERS),
+  kind: z.enum(STATE_KINDS).default('flag'),
+  /** Numbers stay inside. */
+  range: z.tuple([z.number(), z.number()]).optional(),
+  /** The stages of a stage, or everything a set may hold. */
+  values: z.array(z.string()).optional(),
+  /** What it is in the beginning. Without it: false, 0, the first stage, an empty set. */
+  start: JsonValue.optional(),
+  /** Makes it a derived state: always worked out, never stored. */
+  when: ConditionSchema.optional(),
+  /** Players don't see that it matters. They read the hint instead. */
+  secret: z.boolean().default(false),
+  /** What players read in its place. */
+  hint: z.string().default('Something is missing.'),
+})
+export type StateDef = z.infer<typeof StateSchema>
+
+export const CharacterSchema = z.strictObject({
+  id: idOf('character'), ...Common, name: z.string(),
+  groups: z.array(idOf('group')).default([]),
+  /** Without it, the setting npcs-killable decides. */
+  killable: z.boolean().optional(),
+  /** What begins when somebody talks to them. */
+  dialogue: idOf('dialogue').optional(),
+})
+export type CharacterDef = z.infer<typeof CharacterSchema>
+export const GroupSchema = z.strictObject({ id: idOf('group'), ...Common, name: z.string(), /** Its members take offence for each other. Without it, the setting aggro decides. */ aggro: z.boolean().optional() })
+export type GroupDef = z.infer<typeof GroupSchema>
+export const ItemSchema = z.strictObject({
+  id: idOf('item'), ...Common, name: z.string(), groups: z.array(idOf('group')).default([]),
+  /** Must not get lost: only an effect takes it away. */
+  story: z.boolean().default(false),
+  /** Ways to get it in the world, other than by an effect. The simulation uses them. */
+  sources: z.array(z.strictObject({ where: z.string(), when: ConditionSchema.optional(), again: z.boolean().default(false) })).default([]),
+})
+export type ItemDef = z.infer<typeof ItemSchema>
+export const PlaceSchema = z.strictObject({ id: idOf('place'), ...Common, name: z.string(), /** When it can be entered at all; for the simulation. */ when: ConditionSchema.optional() })
+export type PlaceDef = z.infer<typeof PlaceSchema>
+
+const HookUse = z.strictObject({ hook: z.string(), params: Params.default({}) })
+export type HookUse = z.infer<typeof HookUse>
+const LineSchema = z.strictObject({ id: Inner, voice: idOf('character').optional(), text: z.string(), when: ConditionSchema.optional() })
+export type Line = z.infer<typeof LineSchema>
+export const CheckSchema = z.strictObject({
+  /** A word of the game. */
+  skill: z.string(), dc: z.number(), tags: z.array(z.string()).default([]),
+  /** The node it goes on with. */
+  success: z.string(),
+  /** The node it goes on with. A failure has to lead somewhere too. */
+  failure: z.string(),
+  /** Who rolls. Without it, the setting who-rolls decides. */
+  who: z.enum(['main', 'speaker', 'best', 'player']).optional(),
+})
+export type CheckDef = z.infer<typeof CheckSchema>
+export const UNAVAILABLE = ['hide', 'grey', 'explain'] as const
+export const OptionSchema = z.strictObject({
+  id: Inner, text: z.string(),
+  /** Needed for options with effects or a check. */
+  summary: z.string().optional(),
+  when: ConditionSchema.optional(),
+  /** What happens to it while its condition is not met: hidden, shown grey, or grey with the reason. Without it, the setting unavailable-options decides. */
+  unavailable: z.enum(UNAVAILABLE).optional(),
+  /** A word shown with the option, such as "Lawful". */
+  label: z.string().optional(),
+  /** Can be picked once per conversation, or once in the whole game. Without it: options with a check once ever, others as often as one likes. */
+  once: z.enum(['talk', 'ever', 'no']).optional(),
+  check: CheckSchema.optional(),
+  effects: Effects, hooks: z.array(HookUse).default([]),
+  /** The node that comes next, by its name, or end. */
+  to: z.string().optional(),
+  /** Outcome of the staged action → where the dialogue goes on. */
+  then: z.record(z.string(), z.string()).optional(),
+  /** Ends the dialogue. The engine protects it. */
+  leave: z.boolean().default(false),
+  /** No contribution can change it. */
+  protected: z.boolean().default(false),
+})
+export type OptionDef = z.infer<typeof OptionSchema>
+export const NodeSchema = z.strictObject({
+  id: Inner, /** Contributions find it by them. */ tags: z.array(z.string()).default([]),
+  /** What is said. Use lines if it depends, or if several people talk. */
+  text: z.string().optional(), lines: z.array(LineSchema).default([]), /** Who says it, if it is not the voice of the dialogue. */ voice: idOf('character').optional(),
+  /** What happens when the node is entered. */
+  effects: Effects, options: z.array(OptionSchema).default([]), hooks: z.array(HookUse).default([]),
+  to: z.string().optional(),
+  /** Everything before this node is committed when it is entered. */
+  commit: z.boolean().default(false),
+})
+export type NodeDef = z.infer<typeof NodeSchema>
+export const DialogueSchema = z.strictObject({
+  id: idOf('dialogue'), ...Common,
+  /** Who talks to the player. Lines can have other voices. */
+  voice: idOf('character').optional(),
+  /** Contributions find it by them. */
+  tags: z.array(z.string()).default([]),
+  /** It is about a lamp, a lever or a notice board, not with a person. The player can turn to it at any time. */
+  thing: z.boolean().default(false),
+  /** The nodes it can begin with. The first whose condition is met. */
+  start: z.array(z.strictObject({ to: z.string(), when: ConditionSchema.optional() })).min(1),
+  /** What else happens when somebody walks away early. */
+  early: z.strictObject({ effects: Effects }).default({ effects: [] }),
+  nodes: z.array(NodeSchema).min(1),
+  /** Options that no longer exist. Old saves and conditions may still name them. */
+  retired: z.array(Inner).default([]),
+})
+export type DialogueDef = z.infer<typeof DialogueSchema>
+
+const Branch = z.strictObject({ stage: z.string().optional(), outcome: z.string().optional(), when: ConditionSchema.optional() }).refine((b) => (b.stage === undefined) !== (b.outcome === undefined), 'needs either a stage or an outcome')
+export const ObjectiveSchema = z.strictObject({
+  id: Inner, text: z.string(), done: ConditionSchema,
+  /** The stage is done without it. */
+  optional: z.boolean().default(false),
+  /** Shown in the journal only once it is done. */
+  hidden: z.boolean().default(false),
+  /** Checked anew at every commit, until its stage is closed. */
+  'must-hold': z.boolean().default(false),
+})
+export type ObjectiveDef = z.infer<typeof ObjectiveSchema>
+export const StageSchema = z.strictObject({
+  id: Inner, /** What the journal says at this point. */ journal: z.string().default(''), objectives: z.array(ObjectiveSchema).min(1),
+  /** Where the quest goes when the stage is done. The first that fits; without it the next stage. */
+  then: z.union([Branch.transform((b) => [b]), z.array(Branch)]).optional(),
+})
+export type StageDef = z.infer<typeof StageSchema>
+export const LockOutSchema = z.strictObject({ id: Inner, when: ConditionSchema, /** What the journal says. */ because: z.string(), /** Is the player told beforehand? */ warned: z.boolean().default(false),
+  /** What else happens then, such as somebody travelling on. */
+  effects: Effects,
+})
+export type LockOutDef = z.infer<typeof LockOutSchema>
+export const QuestSchema = z.strictObject({
+  id: idOf('quest'), ...Common, name: z.string(),
+  /** Must stay possible, whoever dies. The validator insists. */
+  main: z.boolean().default(false),
+  /** surprise: shows itself when it is completed. secret: only when an effect reveals it. */
+  visibility: z.enum(['normal', 'surprise', 'secret']).default('normal'),
+  /** The quest begins by itself. Otherwise an effect starts it. */
+  start: ConditionSchema.optional(),
+  /** Characters it cannot do without. Dead, departed or hostile ends the quest, unless there is another way. */
+  needs: z.array(z.strictObject({ character: idOf('character'), because: z.string().optional(), otherwise: z.string().optional(), 'even-if': z.array(z.enum(['hostile'])).default([]) })).default([]),
+  stages: z.array(StageSchema).min(1),
+  /** The ways it can end. */
+  outcomes: z.array(z.strictObject({ id: Inner, text: z.string().default(''), status: z.enum(['completed', 'failed']).default('completed'), effects: Effects })).min(1),
+  'lock-outs': z.array(LockOutSchema).default([]),
+  /** An effect may open it again after its end. */
+  reopens: z.boolean().default(false),
+  /** Whether the journal lists it if it was missed. Without it, the setting missed-quests decides. */
+  missed: z.enum(['known', 'all', 'none']).optional(),
+})
+export type QuestDef = z.infer<typeof QuestSchema>
+export const ReactionSchema = z.strictObject({ id: idOf('reaction'), ...Common, when: ConditionSchema, effects: Effects, /** Only the first time in the whole game. */ once: z.boolean().default(false) })
+export type ReactionDef = z.infer<typeof ReactionSchema>
+
+export const ContributionSchema = z.strictObject({
+  id: idOf('contribution'), ...Common,
+  when: ConditionSchema.optional(),
+  /** Where the options go: one node, or every node (or dialogue) with a tag. */
+  to: z.union([z.strictObject({ node: Inner }), z.strictObject({ tag: z.string() })]).optional(),
+  /** The highest has the last word. */
+  priority: z.number().default(0),
+  /** What is said there as well, after the lines of the node. */
+  lines: z.array(LineSchema).default([]),
+  /** New options. They come before the way out. */
+  add: z.array(OptionSchema).default([]),
+  remove: z.array(Inner).default([]),
+  lock: z.array(z.strictObject({ option: Inner, because: z.string() })).default([]),
+  reword: z.array(z.strictObject({ option: Inner, text: z.string() })).default([]),
+  replace: z.array(z.strictObject({ option: Inner, by: OptionSchema })).default([]),
+  /** New nodes, for its own options to lead to. */
+  nodes: z.array(NodeSchema).default([]),
+  hooks: z.array(HookUse).default([]),
+  /** Decides whether an interaction may happen: one of allow, forbid (with the reason), redirect (to another dialogue) and hook. */
+  preflight: z.strictObject({
+    on: z.string(),
+    /** Whom or what it is about. Without it, everything. */
+    with: z.string().optional(),
+    allow: z.literal(true).optional(), forbid: z.string().optional(), redirect: idOf('dialogue').optional(), hook: HookUse.optional(),
+    /** Also applies when the engine itself would refuse. */
+    'even-if': z.array(z.enum(['dead', 'unconscious', 'departed', 'hostile', 'away'])).default([]),
+  }).optional(),
+})
+export type ContributionDef = z.infer<typeof ContributionSchema>
+
+// ---- tests as content ----
+
+export const PlayStepSchema = z.union([
+  z.strictObject({ talk: z.union([idOf('character'), idOf('dialogue')]), by: z.string().optional(), choose: z.array(z.string()).default([]), rolls: z.array(z.number().int()).default([]) }),
+  z.strictObject({ get: idOf('item'), count: z.number().int().default(1), into: z.enum(['carried', 'stored', 'equipped']).default('carried') }),
+  z.strictObject({ lose: idOf('item'), count: z.number().int().default(1) }),
+  z.strictObject({ kill: idOf('character'), seen: z.boolean().default(true) }),
+  z.strictObject({ attack: idOf('character'), seen: z.boolean().default(true) }),
+  z.strictObject({ enter: idOf('place') }),
+  z.strictObject({ wait: DurationSchema }),
+  /** The action that waits, such as a fight, ends like this. "choose" goes on with the conversation it interrupted. */
+  z.strictObject({ finish: z.string(), outcome: z.string(), dead: z.array(idOf('character')).default([]), choose: z.array(z.string()).default([]), rolls: z.array(z.number().int()).default([]) }),
+  z.strictObject({ report: z.string(), with: Params.default({}) }),
+  z.strictObject({ reload: z.literal(true) }),
+  z.strictObject({ expect: z.array(ConditionSchema).min(1) }),
+])
+export type PlayStep = z.infer<typeof PlayStepSchema>
+export const PlaythroughSchema = z.strictObject({
+  id: idOf('playthrough'), ...Common, /** One of the casts of the settings. Without it, the first. */ cast: z.string().optional(), seed: z.number().int().default(1),
+  do: z.array(PlayStepSchema).default([]), expect: z.array(ConditionSchema).default([]),
+})
+export type PlaythroughDef = z.infer<typeof PlaythroughSchema>
+
+export const SettingsSchema = z.strictObject({
+  id: z.literal('settings'),
+  /** Characters may say otherwise for themselves. */
+  'npcs-killable': z.boolean().default(true),
+  /** Options whose condition is not met: hidden, grey, or grey with the reason. */
+  'unavailable-options': z.enum(UNAVAILABLE).default('explain'),
+  /** Shows the label of an option. */
+  'show-reasons': z.boolean().default(true),
+  /** In checks: the main character, whoever talks, the best of the party, or whom the player picks. */
+  'who-rolls': z.enum(['main', 'speaker', 'best', 'player']).default('best'),
+  'show-difficulty': z.boolean().default(true),
+  'show-chance': z.boolean().default(true),
+  /** fixed: the same check gives the same result after loading. */
+  dice: z.enum(['fixed', 'fresh']).default('fixed'),
+  /** Witnesses of an attack take offence for members of their groups. */
+  aggro: z.boolean().default(true),
+  /** After that they wake up by themselves. */
+  'unconscious-for': DurationSchema.default({ hours: 8 }),
+  /** Which missed quests the journal lists. */
+  'missed-quests': z.enum(['known', 'all', 'none']).default('known'),
+  /** Contribution → priority. Overrules what the contribution says itself. */
+  priorities: z.record(z.string(), z.number()).default({}),
+  /** A module that exports "host" and "casts". Without it the reference host is used. */
+  host: z.string().optional(),
+  /** For the reference host: the words of the game, and the parties the simulation plays with. */
+  vocabulary: Params.optional(),
+  casts: z.record(z.string(), Params).optional(),
+})
+export type Settings = z.infer<typeof SettingsSchema>
+
+export type Definition = StateDef | CharacterDef | GroupDef | ItemDef | PlaceDef | DialogueDef | QuestDef | ReactionDef | ContributionDef | PlaythroughDef
+export const SCHEMAS: Record<Kind, z.ZodType> = {
+  state: StateSchema, character: CharacterSchema, group: GroupSchema, item: ItemSchema, place: PlaceSchema, dialogue: DialogueSchema,
+  quest: QuestSchema, reaction: ReactionSchema, contribution: ContributionSchema, playthrough: PlaythroughSchema,
+}
+export const isKind = (text: string): text is Kind => (KINDS as readonly string[]).includes(text)

@@ -1,0 +1,102 @@
+// The memory of the story: every entry in order, and quick answers about them.
+import type { ParamsOf } from './host.ts'
+import { keyOf } from './names.ts'
+import type { StoryEvent } from './state.ts'
+
+/** Entries the engine writes. A game adds its own in its vocabulary. */
+export const EVENTS: Record<string, { params: ParamsOf; doc: string }> = {
+  talk: { params: { dialogue: 'dialogue', who: 'text', player: 'text' }, doc: 'A conversation began.' },
+  said: { params: { dialogue: 'dialogue', node: 'text' }, doc: 'A node was entered. "open" and "locked" list the options that were shown, "lines" what was said.' },
+  chosen: { params: { option: 'text', dialogue: 'dialogue', who: 'text', player: 'text' }, doc: 'An option was picked.' },
+  check: { params: { check: 'text', skill: 'text', roller: 'text', success: 'flag' }, doc: 'A roll in a conversation.' },
+  left: { params: { dialogue: 'dialogue', early: 'flag' }, doc: 'A conversation ended.' },
+  gained: { params: { item: 'item', count: 'number' }, doc: 'The player has more of an item than at the last commit.' },
+  lost: { params: { item: 'item', count: 'number' }, doc: 'The player has less of an item than at the last commit.' },
+  entered: { params: { place: 'place' }, doc: 'The party entered a place.' },
+  attacked: { params: { character: 'character', by: 'text' }, doc: 'Somebody was attacked. "witnesses" noticed it.' },
+  fate: { params: { character: 'character', is: 'text', was: 'text', by: 'text' }, doc: 'What became of a character. "witnesses" noticed it.' },
+  hostile: { params: { character: 'character', now: 'flag' }, doc: 'A character turned against the party, or made peace.' },
+  action: { params: { action: 'text', outcome: 'text' }, doc: 'A fight, a trade or the like is over.' },
+  quest: { params: { quest: 'text', is: 'text', outcome: 'text' }, doc: 'A quest changed its status.' },
+  objective: { params: { objective: 'text', quest: 'text', is: 'text' }, doc: 'An objective was done, or passed.' },
+  reacted: { params: { reaction: 'text' }, doc: 'A reaction fired.' },
+}
+
+/**
+ * Answers questions about a log without reading all of it. It grows in layers: a working copy adds a layer of its own
+ * and never touches the ones below, so older games keep their view of the past.
+ */
+export class LogIndex {
+  #below: LogIndex | null
+  #depth: number
+  /** Under the type, and under the type with each of its words, such as "entered place place.crypt". */
+  #byType = new Map<string, StoryEvent[]>()
+  #chosen = new Set<string>()
+  #offered = new Set<string>()
+  #most = new Map<string, number>()
+
+  constructor(below: LogIndex | null = null) {
+    this.#below = below
+    this.#depth = below ? below.#depth + 1 : 0
+    // Many layers would make every question slow.
+    if (this.#depth > 40) {
+      const layers: LogIndex[] = []
+      for (let layer = below; layer; layer = layer.#below) layers.unshift(layer)
+      this.#below = null
+      this.#depth = 0
+      for (const layer of layers) {
+        for (const [type, events] of layer.#byType) this.#byType.set(type, [...(this.#byType.get(type) ?? []), ...events])
+        for (const key of layer.#chosen) this.#chosen.add(key)
+        for (const key of layer.#offered) this.#offered.add(key)
+        for (const [item, n] of layer.#most) this.#most.set(item, Math.max(n, this.#most.get(item) ?? 0))
+      }
+    }
+  }
+  add(event: StoryEvent): void {
+    this.#file(event.type, event)
+    for (const [field, value] of Object.entries(event)) {
+      if (field === 'type') continue
+      for (const word of new Set([value].flat())) if (typeof word === 'string') this.#file(`${event.type} ${field} ${keyOf(word)}`, event)
+    }
+    if (event.type === 'chosen') this.#chosen.add(keyOf(String(event['option'])))
+    if (event.type === 'said') for (const id of event['open'] as string[]) this.#offered.add(keyOf(id))
+    if (event.type === 'gained') this.#most.set(String(event['item']), Math.max(Number(event['have']), this.#most.get(String(event['item'])) ?? 0))
+  }
+  #file(under: string, event: StoryEvent): void {
+    const list = this.#byType.get(under)
+    if (list) list.push(event)
+    else this.#byType.set(under, [event])
+  }
+  /** Entries of a type with a word in a field, oldest first. */
+  with(type: string, field: string, word: string): StoryEvent[] {
+    return this.ofType(`${type} ${field} ${keyOf(word)}`)
+  }
+  chosen(option: string): boolean {
+    return this.#chosen.has(keyOf(option)) || (this.#below?.chosen(option) ?? false)
+  }
+  offered(option: string): boolean {
+    return this.#offered.has(keyOf(option)) || (this.#below?.offered(option) ?? false)
+  }
+  /** The most of an item that the player ever had at the end of a commit. */
+  most(item: string): number {
+    return Math.max(this.#most.get(item) ?? 0, this.#below?.most(item) ?? 0)
+  }
+  /** All entries of a type, oldest first. */
+  ofType(type: string): StoryEvent[] {
+    const own = this.#byType.get(type) ?? []
+    const older = this.#below?.ofType(type) ?? []
+    return older.length === 0 ? own : own.length === 0 ? older : [...older, ...own]
+  }
+}
+
+const known = new WeakMap<readonly StoryEvent[], LogIndex>()
+export function indexOf(log: readonly StoryEvent[]): LogIndex {
+  let index = known.get(log)
+  if (!index) {
+    index = new LogIndex()
+    for (const event of log) index.add(event)
+    known.set(log, index)
+  }
+  return index
+}
+export const remember = (log: readonly StoryEvent[], index: LogIndex): void => void known.set(log, index)

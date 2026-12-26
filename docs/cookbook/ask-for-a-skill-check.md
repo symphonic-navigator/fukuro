@@ -6,7 +6,8 @@ Use this when a dialogue, a quest, a trap or a spell wants to know whether someb
 
 | File | What you do there |
 |---|---|
-| your dialogue or quest code | Run the command `check` and read the event |
+| a dialogue of the story engine | Nothing here: write `check:` in the option, see [add-a-dialogue.md](add-a-dialogue.md) |
+| your own code | Run the command `check` and read the event |
 | a handler in `packages/rules-data/src/handlers` | Call `ctx.skillCheck()`, if the check is part of an ability |
 | nothing in `packages/rules` | The hooks below are there |
 
