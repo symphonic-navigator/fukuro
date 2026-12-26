@@ -1,0 +1,70 @@
+# Light a scene, and let somebody hide in it
+
+Use this for scenes in which one can sneak: lamps, dark corners, ambushes.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `scenes/<scene>.yaml` | `mood` or `light`, lamps among the `props`, `hides` for an ambusher |
+| `content/racial-traits/<name>.yaml` | Only for new senses, or things that shine |
+
+## Steps
+
+1. Say how bright it is away from all lamps: `light: dark`, `dim`, `normal` or `bright`. Without it the mood decides.
+
+2. Put down lamps. Everything with a light in the picture is a light for the rules, too: as far as its picture shines it is bright enough to see, and as far again one step brighter than without it.
+
+   <!-- from: scenes/night-at-the-well.yaml -->
+   ```yaml
+     - { asset: light.brazier, at: [13.6, 8.2] }
+   ```
+
+3. Let somebody lie in wait. The heroes roll Perception against Stealth as they come near. If nobody notices, the ambusher strikes first, and whoever suspected nothing misses the surprise round.
+
+   <!-- from: scenes/night-at-the-well.yaml -->
+   ```yaml
+     - { key: look1, name: Lookout, hero: rogue 1, side: monsters, at: [8, 10], hides: true }
+   ```
+
+4. Give a creature eyes for the dark, or a light of its own, with a rule in one of its features:
+
+   ```yaml
+   id: feature.glowing-skin
+   name: Glowing Skin
+   text: It shines like a torch.
+   kind: racial-trait
+   rules: [{ rule: sheds-light, set: 20 }]
+   ```
+
+   `darkvision` takes feet, `low-light-vision` takes `true`.
+
+5. A game changes the numbers with `settings` where it calls `act`:
+
+   | Setting | Usually | Meaning |
+   |---|---|---|
+   | `sight` | 60 | How far one sees somebody who doesn't hide, in feet. In dim light half of it |
+   | `backs` | true | Outside of a fight, nobody sees behind themselves |
+   | `steps`, `sneaking`, `fight` | 15, 30, 120 | How far one can be heard, along the ways and not through walls. A closed door muffles |
+   | `ambush` | 25 | From how far away an ambusher strikes |
+
+   `sneaking` is further than `steps` because it only gives a guard the right to a roll.
+
+## Check
+
+<!-- from: apps/studio/test/nightwatch.test.ts -->
+```ts
+  expect(t.events.find((e) => e.type === 'noticed')).toMatchObject({ by: expect.stringMatching(/lookout/), ambush: true })
+```
+
+```sh
+npx vitest run packages/world/test/senses.test.ts packages/crpg/test/meet.test.ts apps/studio/test/nightwatch.test.ts
+```
+
+In the Studio, press **Sneak** (V): the squares somebody overlooks are tinted.
+
+## Pitfalls
+
+- In the dark nobody without `darkvision` sees anything, the guards neither. Give them a lamp.
+- Goblins, orcs and the dead see 60 feet in the dark. Between them and a sneaking hero there has to be something.
+- Dice are kept for a minute. Walking to and fro in front of a guard gives no second chance.

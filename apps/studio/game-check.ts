@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { existsSync } from 'node:fs'
 import { BASE_ASSETS } from '@fukuro/assets-base'
-import { groundOf, squareAt, statesOf, type Scene } from '@fukuro/crpg'
+import { factionsOf, groundOf, sceneFaults, squareAt, statesOf, type Scene } from '@fukuro/crpg'
 import { Catalog } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
@@ -56,6 +56,9 @@ export async function sceneProblems(game: GameFolder): Promise<string[]> {
         if (taken.has(square)) problems.push(`${key} stands where ${taken.get(square)} stands, at [${at.join(', ')}].`)
         taken.set(square, key)
       }
+      let factions = {}
+      try { if (scene.story !== undefined && folders[scene.story]) factions = factionsOf(library.find(scene.story)!) } catch { /* Said below. */ }
+      problems.push(...sceneFaults(scene, ground, factions))
     }
     const objects = scene.objects.map((o) => o.key)
     for (const o of scene.objects) if (o.kind === 'lever') for (const { set } of o.does) if (!objects.includes(set)) problems.push(`${o.key} sets off "${set}", which is not among the objects.${among(objects)}`)
