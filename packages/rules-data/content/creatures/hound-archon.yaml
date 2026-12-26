@@ -19,3 +19,5 @@ attacks:
 features: [feature.darkvision, feature.low-light-vision, feature.natural-weapons, feature.archon-traits, feature.reduction-10-evil, feature.spell-resistance-15, feature.aura-of-menace, feature.improved-initiative, feature.iron-will, feature.power-attack]
 skills: { acrobatics: 9, intimidate: 9, perception: 9, sense-motive: 9, stealth: 13, survival: 13 }
 equipment: [{ item: item.greatsword, masterwork: true }]
+kind: kind.celestial
+traits: [trait.guard]

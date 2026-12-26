@@ -16,3 +16,4 @@ naturalArmor: 7
 attacks: [{ name: Slam, damage: 1d6, types: [bludgeoning] }]
 features: [feature.darkvision, feature.natural-weapons, feature.elemental-traits, feature.earth-mastery, feature.improved-bull-rush, feature.power-attack]
 skills: { perception: 4, climb: 4, stealth: 4 }
+kind: kind.elemental

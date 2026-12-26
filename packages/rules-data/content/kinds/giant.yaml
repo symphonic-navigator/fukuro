@@ -1,0 +1,5 @@
+id: kind.giant
+name: Giant
+text: Big, strong, and not much bothered by plans.
+traits: [trait.brute]
+values: { flees: true, courage: 0.25 }

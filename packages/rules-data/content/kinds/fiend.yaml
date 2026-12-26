@@ -1,0 +1,4 @@
+id: kind.fiend
+name: Fiend
+text: Enjoys its work, and would never ask for mercy. It knows what mercy is worth where it comes from.
+values: { cruelty: 0.6, courage: 0.8, flees: false, begs: false }

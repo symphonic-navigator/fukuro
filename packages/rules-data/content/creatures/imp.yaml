@@ -17,3 +17,6 @@ naturalArmor: 1
 attacks: [{ name: Sting, damage: 1d4, types: [piercing], features: [feature.imp-sting] }]
 features: [feature.darkvision, feature.natural-weapons, feature.flight, feature.devil-traits, feature.reduction-5-good-silver, feature.fast-healing-2, feature.vanish, feature.dodge, feature.weapon-finesse]
 skills: { acrobatics: 6, bluff: 6, perception: 6, knowledge-arcana: 6, knowledge-planes: 6, spellcraft: 6 }
+kind: kind.fiend
+traits: [trait.cunning]
+values: { caution: 1.2, courage: 0.3, flees: true, begs: true }

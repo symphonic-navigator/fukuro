@@ -15,3 +15,4 @@ saves: { fort: 2, ref: 0, will: 0 }
 features: [feature.darkvision, feature.natural-weapons, feature.improved-initiative]
 skills: { stealth: 4 }
 equipment: [{ item: item.short-sword }, { item: item.leather }, { item: item.light-shield }, { item: item.shortbow }]
+kind: kind.goblin

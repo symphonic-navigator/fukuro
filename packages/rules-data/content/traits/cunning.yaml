@@ -1,0 +1,4 @@
+id: trait.cunning
+name: Cunning
+text: Sees through its enemies, learns at once and never does anything without a reason.
+values: { breadth: 48, focus: 0.95, tactics: 0.95, foresight: 0.9, learning: 0.9, stubbornness: 0.1, temperature: 0.03 }

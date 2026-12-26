@@ -16,3 +16,5 @@ naturalArmor: 5
 attacks: [{ name: Bite, damage: 1d8, types: [piercing, slashing, bludgeoning], features: [feature.fire-bite] }]
 features: [feature.darkvision, feature.natural-weapons, feature.four-legs, feature.fire-body, feature.fire-breath, feature.improved-initiative]
 skills: { acrobatics: 7, perception: 7, stealth: 12, survival: 7 }
+kind: kind.fiend
+traits: [trait.pack-hunter]

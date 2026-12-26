@@ -17,3 +17,5 @@ attacks: [{ name: Claw, damage: 1d6, types: [slashing, bludgeoning], count: 2 }]
 features: [feature.darkvision, feature.natural-weapons, feature.devil-traits, feature.reduction-5-good-silver, feature.spell-resistance-16, feature.infernal-wound, feature.thorny-beard, feature.improved-initiative, feature.power-attack, "feature.weapon-focus:item.glaive"]
 skills: { climb: 9, intimidate: 7, perception: 9, sense-motive: 5, stealth: 9 }
 equipment: [{ item: item.glaive }]
+kind: kind.fiend
+traits: [trait.guard]

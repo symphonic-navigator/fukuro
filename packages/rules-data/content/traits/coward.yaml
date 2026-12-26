@@ -1,0 +1,4 @@
+id: trait.coward
+name: Coward
+text: Runs as soon as it gets dangerous, and begs if it cannot run.
+values: { courage: 0.15, flees: true, begs: true, caution: 1.2 }

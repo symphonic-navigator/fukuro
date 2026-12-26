@@ -15,3 +15,5 @@ saves: { fort: 3, ref: 3, will: 0 }
 naturalArmor: 4
 features: [feature.darkvision, feature.low-light-vision, feature.natural-weapons, feature.flight, feature.archon-traits, feature.reduction-10-evil, feature.aura-of-menace, feature.light-rays, feature.improved-initiative]
 skills: { diplomacy: 5, perception: 4, sense-motive: 5, knowledge-planes: 5 }
+kind: kind.celestial
+traits: [trait.archer]

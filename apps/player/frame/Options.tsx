@@ -36,6 +36,7 @@ export function Options(all: Shown & { onReports: () => void }) {
         {tab === 'Sound' && <>{loud('volume', 'Voices, dice')}{loud('music', 'Music')}<p className="text-dim">In the background the game is silent and stands still.</p></>}
         {tab === 'Game' && (
           <>
+            <Field label="Enemies"><Pick label="How clever enemies are" value={settings.difficulty} onPick={(v) => studio.set({ difficulty: v as Settings['difficulty'] })} options={[{ value: 'easy', label: 'Think less' }, { value: 'normal', label: 'Think as they are' }, { value: 'hard', label: 'Think better' }]} /></Field>
             <Field label="Speed"><Pick label="Speed" value={String(settings.speed)} onPick={(v) => studio.set({ speed: Number(v) })} options={[{ value: '0.6', label: 'Slow' }, { value: '1', label: 'Normal' }, { value: '2', label: 'Fast' }, { value: '4', label: 'Very fast' }]} /></Field>
             <Field label="Dice"><Pick label="Dice on the table" value={settings.dice} onPick={(v) => studio.set({ dice: v as Settings['dice'] })} options={[{ value: 'mine', label: 'Show my rolls' }, { value: 'all', label: 'Show all rolls' }, { value: 'off', label: 'Show none' }]} /></Field>
             {check('karmic', 'Karmic dice', 'After a streak of bad rolls the next ones are kinder. Counts from the next new game.')}

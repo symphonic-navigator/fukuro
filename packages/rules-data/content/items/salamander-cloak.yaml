@@ -1,0 +1,7 @@
+id: item.salamander-cloak
+name: Salamander Cloak
+text: Warm to the touch, and it never singes. Fire does nothing to whoever wears it.
+slot: cloak
+features: [feature.salamander-cloak]
+price: 30000
+weight: 1

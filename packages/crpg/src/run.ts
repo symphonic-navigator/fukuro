@@ -139,7 +139,7 @@ export interface RunSettings {
   party: number | null
 }
 export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', rest: 'anywhere', swap: 'camps', calm: 60, party: null }
-export interface RunDeps { scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings> }
+export interface RunDeps { scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. */
   | { do: 'pass'; beats: number; unseen?: readonly string[] }

@@ -161,6 +161,22 @@ describe('leaving', () => {
     near.t.edit((w) => { w.state.encounter!.positions[near.pell] = at(3, 2) })
     expect(near.t.refused({ type: 'escape', actor: near.mira, all: true })).toBe('Brute is too close to Pell: it takes 60 feet')
   })
+  it('also happens by mercy, and whoever is asked decides', () => {
+    const plead = (answer: string) => {
+      const { t, mira, pell, brute } = pair(1)
+      t.turnOf(brute)
+      expect(t.refused({ type: 'beg', actor: brute, to: brute })).toBe('there is nobody to ask')
+      expect(t.refused({ type: 'beg', actor: brute, to: mira, for: [pell] })).toBe('nobody can speak for them')
+      t.do({ type: 'beg', actor: brute, to: mira }, answer)
+      return { t, brute }
+    }
+    const spared = plead('spare')
+    expect(spared.t.happened('left')).toMatchObject([{ who: spared.brute, how: 'spared' }])
+    expect(spared.t.state.encounter).toMatchObject({ winner: 'heroes', gone: [spared.brute] })
+    const refused = plead('refuse')
+    expect(refused.t.happened('begs')).toMatchObject([{ who: refused.brute, granted: false }])
+    expect(refused.t.state.encounter!.winner).toBe(null)
+  })
   it('lets a fight end without a winner', () => {
     const { t } = pair(20)
     t.do({ type: 'end-combat' })

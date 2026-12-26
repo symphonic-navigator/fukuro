@@ -1,4 +1,4 @@
-// Whole fights, played by the simple AI on both sides.
+// Whole fights, with minds on both sides.
 import { describe, expect, it } from 'vitest'
 import { loadGame, saveGame, type AnyCommand, type GameState } from '@fukuro/rules'
 import { hero, HEROES } from '@fukuro/rules-data'
@@ -35,7 +35,8 @@ const start = (scene: Scene, seed: number): GameState => {
 describe('fights', () => {
   it('sixty random fights end without an error, and every event has words', () => {
     for (let seed = 1; seed <= 60; seed++) {
-      const { state, events } = playOut(start(randomScene(seed), seed), content)
+      // The simple mind of the first days is quick. It shows that the rules hold, every fifth fight that the minds do.
+      const { state, events } = playOut(start(randomScene(seed), seed), content, seed % 5 === 0 ? {} : { simple: () => true })
       expect(state.encounter!.winner).not.toBeNull()
       for (const event of events) inWords(event, state, content)
     }
@@ -98,7 +99,7 @@ function deepFreeze<T>(value: T): T {
 
 it('unfolds every wound into rows that add up to it', () => {
   const lines = Array.from({ length: 12 }, (_, seed) => {
-    const { state, events } = playOut(start(randomScene(seed), seed), content)
+    const { state, events } = playOut(start(randomScene(seed), seed), content, { simple: () => true })
     return describeAll(events, state, content)
   }).flat()
   const wounds = lines.flatMap((l) => l.details).filter((d) => /^Damage \d+$/.test(d.title))

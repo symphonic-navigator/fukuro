@@ -12,6 +12,7 @@
     "@fukuro/blackbox": "workspace:*",
     "@fukuro/crpg": "workspace:*",
     "@fukuro/game": "workspace:*",
+    "@fukuro/mind": "workspace:*",
     "@fukuro/portraits": "workspace:*",
     "@fukuro/render": "workspace:*",
     "@fukuro/rules": "workspace:*",

@@ -1,0 +1,4 @@
+id: kind.elemental
+name: Elemental
+text: A piece of the world that has been told to be angry. It has nothing to say about it.
+values: { focus: 0.3, foresight: 0.2, learning: 0.3, courage: 0.9, flees: false, begs: false, talks: false, breadth: 14 }

@@ -1,0 +1,4 @@
+id: trait.brute
+name: Brute
+text: Walks up to somebody and hits them, and does not care much what it costs.
+values: { strike: 1.4, shoot: 0.5, focus: 0.3, tactics: 0.2, caution: 0.1, hunts: nearest }

@@ -1,0 +1,4 @@
+id: trait.archer
+name: Archer
+text: Keeps away and shoots, from behind something if possible.
+values: { shoot: 1.5, strike: 0.6, distance: 60, tactics: 0.8, caution: 0.8 }

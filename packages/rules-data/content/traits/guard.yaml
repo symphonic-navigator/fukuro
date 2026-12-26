@@ -1,0 +1,4 @@
+id: trait.guard
+name: Guard
+text: Stands its ground and does as it is told.
+values: { courage: 0.8, teamwork: 0.8, stubbornness: 0.4, temperature: 0.05 }

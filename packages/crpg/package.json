@@ -6,6 +6,6 @@
   "type": "module",
   "exports": { ".": "./src/index.ts" },
   "sideEffects": false,
-  "dependencies": { "@fukuro/portraits": "workspace:*", "@fukuro/rules": "workspace:*", "@fukuro/story": "workspace:*", "@fukuro/world": "workspace:*", "zod": "4.6.7" },
+  "dependencies": { "@fukuro/mind": "workspace:*", "@fukuro/portraits": "workspace:*", "@fukuro/rules": "workspace:*", "@fukuro/story": "workspace:*", "@fukuro/world": "workspace:*", "zod": "4.6.7" },
   "devDependencies": { "@fukuro/rules-data": "workspace:*" }
 }

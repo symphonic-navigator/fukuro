@@ -243,3 +243,15 @@ Stage 2:
 - Heroes who left a fight walk by themselves, or the player leads them round by round beside the fight.
 - Scenes are checked: groups without a faction, patrols without a way, locked doors on a round.
 - No torch to buy yet. The rule `sheds-light` is there for it.
+
+Stage 3:
+
+- A mind imagines a whole `GameState` and asks the rules what it could do in it. So there is no second set of rules for thinking, and everything a mind doesn't know is either missing there or a guess.
+- Minds are kept beside the state of the fight, not in it: `Minds { by, groups, seed }`. The rules never see them. The Studio saves them with the fight; a save without them, or with ones nobody can read, begins with new minds.
+- There is no `evaluate` in code. `worth` on an action, a number or a formula, was enough for everything that a handler hides.
+- The difficulty multiplies 0.35, 1 and 1.8. Above 1 it comes closer to the ceiling and never reaches it.
+- What costs nothing is not a deed: a mind takes up a stance such as Power Attack if the blow it is about to strike gets better by it.
+- Readied actions were built and taken out again: they made nobody better.
+- Tripping, disarming and pushing are not among the deeds yet. Neither are marked ways to flee (stage 4): somebody who flees goes where it is furthest from everybody.
+- Every hero hears what enemies shout. Creatures have no languages in the rules yet.
+- The old simple mind stays for comparing: `pnpm sim --simple heroes`.

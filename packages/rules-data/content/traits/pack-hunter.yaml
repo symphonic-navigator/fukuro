@@ -1,0 +1,4 @@
+id: trait.pack-hunter
+name: Pack Hunter
+text: Hunts together with others, from both sides, without anybody giving orders.
+values: { pack: true, teamwork: 0.9, tactics: 0.8, hunts: weakest }

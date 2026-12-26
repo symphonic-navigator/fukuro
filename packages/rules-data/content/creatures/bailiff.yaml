@@ -18,3 +18,6 @@ attacks:
   - { name: Seal, damage: 1d6, types: [bludgeoning], secondary: true, features: [feature.hot-seal] }
 features: [feature.darkvision, feature.natural-weapons, feature.devil-traits, feature.the-ledger, feature.final-notice, feature.long-arm, feature.clerks]
 skills: { intimidate: 11, perception: 11, sense-motive: 11 }
+kind: kind.fiend
+traits: [trait.cunning]
+values: { hunts: weakest, cruelty: 0.2 }

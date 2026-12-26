@@ -37,6 +37,15 @@ Use this in code that begins fights, and in stories that have to know how one en
    then: { won: quiet-now, lost: end, fled: they-got-away }
    ```
 
+6. Enemies can leave as well: they flee, or they are spared when they beg. For the fight they count as beaten. The story hears `departed` for a character, and they never come back. Items the story asks about stay where they were seen last. Pass `matters` in the `RunDeps` to say which these are; `itemsThatMatter(story)` finds them.
+
+7. If you run a fight yourself, let the others think. `tableOf` reads the scene, `makeUpMinds` comes at the beginning, `think` gives the next command, and `goOnThinking` comes after every command. `decide` answers questions of the rules. Save the minds with the fight; `readMinds` reads them.
+
+   <!-- from: packages/crpg/src/simulate.ts -->
+   ```ts
+   const thought = thinks(actor) ? think(state, actor, minds, table) : null
+   ```
+
 ## Check
 
 <!-- from: apps/studio/test/nightwatch.test.ts -->
