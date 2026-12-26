@@ -355,7 +355,7 @@ export function furnish(): Room {
   for (let i = 0; i < 5; i++) things.box([19.55 + i * 0.3, -0.12 - i * 0.2, cz], [0.3, 0.2, cw], { color: new Color('#5b5550').multiplyScalar(0.6 / (1 + i)), layer: 'stone' }, { faces: 'Yx' })
   // A hunting trophy that nobody dusts, a shield, a wreath.
   const boss = (at: Matrix4, side: Side) => walls.within(at, () => {
-    walls.lathe([[0, 0.05], [0.33, 0.02], [0.35, 0], [0.33, -0.01]], { color: '#5e1f1a', layer: 'wood', shine: 0.3, side }, undefined, 22).lathe([[0.33, 0.03], [0.36, 0.02], [0.36, -0.01]], { ...IRON, side }, undefined, 22).lathe([[0.09, 0.05], [0.07, 0.1], [0, 0.12]], { ...BRASS, side }, undefined, 14)
+    walls.lathe([[0.33, -0.01], [0.35, 0], [0.33, 0.02], [0, 0.05]], { color: '#5e1f1a', layer: 'wood', shine: 0.3, side }, undefined, 22).lathe([[0.36, -0.01], [0.36, 0.02], [0.33, 0.03]], { ...IRON, side }, undefined, 22).lathe([[0.09, 0.05], [0.07, 0.1], [0, 0.12]], { ...BRASS, side }, undefined, 14)
     walls.box([0, 0.045, 0], [0.62, 0.02, 0.05], { ...IRON, side }).box([0, 0.045, 0], [0.05, 0.02, 0.62], { ...IRON, side })
   })
   boss(place([18.93, 1.7, 6.9], [0, 0, Math.PI / 2]), 'east')
