@@ -25,7 +25,7 @@ export const MONSTERS: Record<string, Look> = {
   'creature.hell-hound': { asset: 'figure.beast', kind: 'wolf', size: 0.6, fur: '#2a1512', belly: '#5a2016', eyes: '#ff7a2a', flames: '#ff6a1a' },
   'creature.bearded-devil': { asset: HUMANOID, height: 1.12, bulk: 1.15, skin: '#7a3a34', cloth: '#26201e', eyes: '#ffd24a', horns: 'big', tail: true, claws: true, beard: '#4f7a3a' },
   'creature.fiendish-wolf': { asset: 'figure.beast', kind: 'wolf', size: 0.55, fur: '#3a2426', belly: '#5a2c2a', eyes: '#ff4a2a' },
-  'creature.bailiff': { asset: HUMANOID, height: 1.85, bulk: 1.1, skin: '#8a3b34', cloth: '#1f1d26', trim: '#c9a13b', robe: true, cloak: '#4a1520', eyes: '#ffb02a', horns: 'big', tail: true, beard: '#1a1414', weapon: 'flail', weaponGlow: '#ff7a2a', arms: 1.15 },
+  'creature.bailiff': { asset: HUMANOID, height: 1.85, bulk: 1.1, skin: '#8a3b34', cloth: '#46303a', trim: '#c9a13b', robe: true, cloak: '#7a1f2c', eyes: '#ffb02a', horns: 'big', tail: true, beard: '#1a1414', weapon: 'flail', weaponGlow: '#ff7a2a', arms: 1.15 },
   // Heaven
   'creature.lantern-archon': { asset: 'figure.light', size: 0.55, color: '#ffe9a0' },
   'creature.hound-archon': { asset: HUMANOID, height: 1.12, bulk: 1.2, skin: '#c79a5a', cloth: '#e8e0cc', trim: '#c9a13b', metal: '#d9c27a', eyes: '#9fe0ff', muzzle: true, cloak: '#3f6fa8', armor: 'medium' },

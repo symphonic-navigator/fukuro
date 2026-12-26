@@ -31,7 +31,7 @@ The first part of the id says what it is. One definition per file, the file is n
 | `class.` and `path.` | A table of levels (or mythic tiers) with features and choices | `classes/rogue` |
 | `archetype.` | Removes and adds features of a class or path | `archetypes/two-handed-fighter` |
 | `ancestry.` | Peoples | `ancestries/dwarf` |
-| `creature.` | Monsters | `creatures/ghoul` |
+| `creature.` | Monsters: [recipe](../cookbook/add-a-monster.md), [bosses](../cookbook/build-a-boss.md) | `creatures/ghoul`, `creatures/hell-hound` |
 | `skill.` | Skills. A game can drop, merge and replace them: [recipe](../cookbook/add-a-skill.md) | `skills/perception` |
 
 ## Features
@@ -128,7 +128,7 @@ t.dice(15, 4, 5).do({ type: 'attack', actor: a, target: b })  // the next dice; 
 expect(t.happened('damage')[0]?.amount).toBe(16)
 ```
 
-[`content.test.ts`](../../packages/rules-data/test/content.test.ts) has an example for almost every kind of thing. `pnpm sim --heroes fighter:3 --monsters "orc*2" --seed 7` tells a whole fight, `--heroes fighter:5+path.moon:2` adds a path.
+[`content.test.ts`](../../packages/rules-data/test/content.test.ts) has an example for almost every kind of thing. `pnpm sim --heroes fighter:3 --monsters "orc*2" --seed 7` tells a whole fight, `--heroes fighter:5+path.moon:2` adds a path. How many of each creature a party can take: [balance.md](balance.md), measured with `pnpm balance`.
 
 ## House rules for content
 

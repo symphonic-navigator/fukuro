@@ -9,6 +9,8 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Hide something that the heroes have to find | [hide-something.md](hide-something.md) |
 | Build bridges, storeys, stairs and ladders | [build-on-several-floors.md](build-on-several-floors.md) |
 | Add a door, trapdoor or lever | [add-a-door-or-lever.md](add-a-door-or-lever.md) |
+| Add a monster | [add-a-monster.md](add-a-monster.md) |
+| Build a boss | [build-a-boss.md](build-a-boss.md) |
 | Add a chest, loot on an enemy, or the stash at home | [add-loot.md](add-loot.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
 | Let guards walk a round | [add-a-patrol.md](add-a-patrol.md) |
@@ -43,7 +45,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Connect a story to the heroes, items and skills of the rules | [connect-a-story-to-real-heroes.md](connect-a-story-to-real-heroes.md) |
 | Find a quest, dialogue, person or thing by what it is about | [search-the-story.md](search-the-story.md) |
 | Find out why an option is missing, a flag is set, or a quest is stuck | [find-out-why.md](find-out-why.md) |
-| Add a weapon, item, feature, spell, class, archetype, monster, path or handler | no recipe yet: [the authoring guide](../authoring/README.md) |
+| Add a weapon, item, feature, spell, class, archetype, path or handler | no recipe yet: [the authoring guide](../authoring/README.md) |
 
 Every stat, tag, rule, moment and handler: [the reference](../authoring/reference.md). Every condition, effect and field of stories: [the story reference](../authoring/story.md).
 
