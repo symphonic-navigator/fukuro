@@ -23,7 +23,7 @@ const between = (from: readonly [number, number], to: readonly [number, number],
 const CLOSED = ['closed', 'locked']
 /** Under the sky, and with something overhead. */
 const MOOD_LIGHT: Record<Scene['mood'], { open: Light; roofed: Light }> = {
-  day: { open: 'bright', roofed: 'normal' }, night: { open: 'dim', roofed: 'dark' }, cellar: { open: 'normal', roofed: 'normal' }, cave: { open: 'normal', roofed: 'normal' },
+  day: { open: 'bright', roofed: 'normal' }, night: { open: 'dim', roofed: 'dark' }, cellar: { open: 'normal', roofed: 'normal' }, cave: { open: 'normal', roofed: 'normal' }, tavern: { open: 'normal', roofed: 'normal' },
 }
 export const ambientOf = (scene: Scene): { open: Light; roofed: Light } => (scene.light ? { open: scene.light, roofed: scene.light } : MOOD_LIGHT[scene.mood])
 
@@ -45,6 +45,10 @@ export function planOf(scene: Scene, footprintOf: FootprintOf, landOf: LandOf = 
   for (const object of scene.objects) {
     const bottom = object.height ?? 0
     if (object.kind === 'door') gates.push({ object: object.key, shape: { kind: 'solid', area: between(object.from, object.to, object.thickness), bottom, top: bottom + WALL, blocks: 'sight' }, when: CLOSED, opens: ['closed'] })
+    if (object.kind === 'chest') {
+      const { x, y } = footprintOf(object.asset)
+      shapes.push({ kind: 'solid', area: { at: object.at, size: [2 * x, 2 * y], turn: object.turn }, bottom, top: bottom + LOW, blocks: 'movement' })
+    }
     if (object.kind === 'trapdoor') {
       const area: Area = { at: object.at, size: object.size, turn: object.turn }
       shapes.push({ kind: 'hole', area, height: bottom })

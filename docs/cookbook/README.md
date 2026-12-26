@@ -9,6 +9,8 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Hide something that the heroes have to find | [hide-something.md](hide-something.md) |
 | Build bridges, storeys, stairs and ladders | [build-on-several-floors.md](build-on-several-floors.md) |
 | Add a door, trapdoor or lever | [add-a-door-or-lever.md](add-a-door-or-lever.md) |
+| Add a chest, loot on an enemy, or the stash at home | [add-loot.md](add-loot.md) |
+| Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
 | Let guards walk a round | [add-a-patrol.md](add-a-patrol.md) |
 | Say who belongs together and who hates whom, truces included | [add-a-faction.md](add-a-faction.md) |
 | Light a scene, let somebody hide or lie in wait | [let-somebody-hide.md](let-somebody-hide.md) |
@@ -27,6 +29,11 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Start a game in a folder or repository of its own | [start-a-game.md](start-a-game.md) |
 | Start a new story, or use the story engine in a game | [start-a-story.md](start-a-story.md) |
 | Put a story into a scene and play it in the Studio | [play-a-story-in-the-studio.md](play-a-story-in-the-studio.md) |
+| Take the camera and show something: a sequence | [show-a-sequence.md](show-a-sequence.md) |
+| Let people speak their lines aloud | [give-a-story-voices.md](give-a-story-voices.md) |
+| Give a scene music, for calm and for fights | [add-music-to-a-scene.md](add-music-to-a-scene.md) |
+| Give a person or a creature a 3D model with movements | [add-a-creature-model.md](add-a-creature-model.md) |
+| Design a whole place: a cave, a room, with doors that follow the story | [design-a-place.md](design-a-place.md) |
 | Add a quest | [add-a-quest.md](add-a-quest.md) |
 | Add a dialogue, also with a skill check | [add-a-dialogue.md](add-a-dialogue.md) |
 | Close a quest when it is too late, or mend one that gets stuck | [close-a-quest.md](close-a-quest.md) |

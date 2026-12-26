@@ -6,3 +6,4 @@ tags: [potion]
 use: action.cure-moderate-wounds
 useLevel: 3
 price: 300
+weight: 0.1

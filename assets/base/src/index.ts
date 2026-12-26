@@ -6,8 +6,9 @@ import { ELEMENTS } from './elements.ts'
 import { FIGURES } from './figures.ts'
 import { PROPS } from './props.ts'
 import { DECKS, STAIRS, THINGS } from './storeys.ts'
+import { TAVERN } from './tavern/scape.ts'
 
-export const BASE_ASSETS: Asset[] = [CAVE, ...WALLS, ...FLOORS, ...PROPS, ...DECKS, ...STAIRS, ...THINGS, ...FIGURES, ...ELEMENTS]
+export const BASE_ASSETS: Asset[] = [CAVE, TAVERN, ...WALLS, ...FLOORS, ...PROPS, ...DECKS, ...STAIRS, ...THINGS, ...FIGURES, ...ELEMENTS]
 export { ELEMENT_COLORS } from './elements.ts'
 export type { ElementalLook, LightLook } from './elements.ts'
 export type { BeastLook, HumanoidLook, SpiderLook } from './figures.ts'

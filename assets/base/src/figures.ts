@@ -277,7 +277,7 @@ function humanoid(raw: Look): Figure {
     height: (1.19 + 0.18 * (headSize - 1)) * height - hunch * 0.12 * height,
     pose(name: PoseName, t: number) {
       rest()
-      if (name === 'idle' || name === 'walk') {
+      if (name === 'idle' || name === 'walk' || name === 'talk') {
         const breath = Math.sin(t * 1.9)
         spine.rotation.x += breath * 0.018
         main.shoulder.rotation.x += breath * 0.03
@@ -286,7 +286,13 @@ function humanoid(raw: Look): Figure {
       }
       const beat = name === 'walk' ? Math.sin(t * 13) * 0.5 : name === 'idle' ? Math.sin(t * 1.9) * 0.07 : 0.35
       for (const { wing, side } of wings) wing.rotation.y = side * (0.35 + beat)
-      if (name === 'walk') {
+      if (name === 'talk') {
+        // One hand talks along, the head nods.
+        const word = Math.sin(t * 3.1) * Math.sin(t * 1.3 + 0.6)
+        skull.rotation.set(Math.sin(t * 4.2) * 0.07, Math.sin(t * 1.1) * 0.12, 0)
+        other.shoulder.rotation.x = -0.55 - word * 0.3
+        other.elbow.rotation.x = -1.05 - Math.sin(t * 2.3) * 0.35
+      } else if (name === 'walk') {
         const stride = Math.sin(t * 11)
         legs.forEach(({ hip, knee }, i) => {
           const swing = i === 0 ? stride : -stride
@@ -404,6 +410,7 @@ function beast(raw: Look): Figure {
   return {
     object,
     height: size * (beetle ? 1 : rat ? 0.85 : 1.35),
+    falls: 'side',
     pose(name, t) {
       root.position.set(0, 0, 0)
       root.rotation.set(0, 0, 0)
@@ -411,7 +418,7 @@ function beast(raw: Look): Figure {
       body.rotation.set(0, 0, 0)
       neck.rotation.set(0, 0, 0)
       for (const { hip } of legs) hip.rotation.set(0, 0, 0)
-      if (name === 'idle') {
+      if (name === 'idle' || name === 'talk') {
         body.position.y = high + Math.sin(t * 2.4) * 0.006
         neck.rotation.x = Math.sin(t * 0.9) * 0.08
         neck.rotation.y = Math.sin(t * 0.55) * 0.22
@@ -469,7 +476,7 @@ function spider(raw: Look): Figure {
       body.position.y = 0.27
       jaws.forEach((jaw) => { jaw.rotation.x = 0 })
       for (const leg of legs) leg.hip.rotation.set(0, leg.home, 0)
-      if (name === 'idle') {
+      if (name === 'idle' || name === 'talk') {
         body.position.y = 0.27 + Math.sin(t * 1.7) * 0.012
         jaws.forEach((jaw, i) => { jaw.rotation.x = Math.sin(t * 3 + i) * 0.12 })
       } else if (name === 'walk') {

@@ -5,3 +5,4 @@ tags: [crossbow, crossbows]
 weapon:
   { training: simple, hands: two, melee: false, range: 120, load: full-round, damage: 1d10, types: [piercing], crit: [19, 2] }
 price: 50
+weight: 8

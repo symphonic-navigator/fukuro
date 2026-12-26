@@ -166,6 +166,8 @@ export const FeatureSchema = z.strictObject({
   state: JsonRecord.default({}),
   on: z.record(z.string(), oneOrMany(ListenerSchema)).default({}),
   prerequisites: z.array(PrerequisiteSchema).default([]),
+  /** For properties of items: counts for the price like so much enhancement. */
+  worth: z.number().min(0).default(0),
   /** What happens if it is applied while already active. strongest: the higher numbers and the longer duration of both count. */
   stacking: z.enum(['refresh', 'strongest', 'stack', 'ignore']).default('refresh'),
   /** While this is active, the named feature also holds for others. Its values are calculated for the source. */
@@ -307,7 +309,10 @@ export const ItemSchema = z.strictObject({
   /** Drinking, reading or activating the item uses it up. */
   use: idOf('action').optional(),
   useLevel: z.number().optional(),
-  price: z.number().optional(),
+  /** In gold pieces, without magic. What has no price cannot be sold. */
+  price: z.number().min(0).optional(),
+  /** In pounds. */
+  weight: z.number().min(0).default(0),
 })
 export type Item = z.infer<typeof ItemSchema>
 

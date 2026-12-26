@@ -12,7 +12,7 @@ import { Session, readSave } from '../src/game/session.ts'
 import { readScene } from '../src/scene-file.ts'
 import { angleFor } from '../src/story/closeup.ts'
 import { itemsOfStories, Library } from '../src/story/library.ts'
-import { readSavedTale, Tale, type SavedTale, type TaleScreen } from '../src/story/tale.ts'
+import { readSavedTale, Tale, type SavedTale, type TaleOptions, type TaleScreen } from '../src/story/tale.ts'
 
 const definitions = loadDefinitions()
 const folders = { tavern: { definitions: loadFolder(new URL('../../../stories/tavern', import.meta.url).pathname) } }
@@ -22,9 +22,9 @@ const read = readScene(readFileSync(new URL('../../../scenes/dry-cellar-tavern.y
 if (!read.ok) throw new Error(read.problem)
 const tavern = read.scene
 const plain = openStory(content, { definitions: [] })
-const { footprint } = new Catalog(BASE_ASSETS)
+const { footprint, land } = new Catalog(BASE_ASSETS)
 
-function open({ saved, state, leader = null, scene = tavern, linger }: { saved?: SavedTale; state?: Session['snapshot']['state']; leader?: string | null; scene?: Scene; linger?: number } = {}) {
+function open({ saved, state, leader = null, scene = tavern, linger, tell }: { tell?: TaleOptions['tell']; saved?: SavedTale; state?: Session['snapshot']['state']; leader?: string | null; scene?: Scene; linger?: number } = {}) {
   const prepared = prepare(scene, content, { seed: 5 })
   const seen = { actors: [] as ActorView[], throws: [] as Throw[], cues: [] as Cue[], poses: [] as Pose[], states: {} as Record<string, string> }
   let tale: Tale | null = null
@@ -32,7 +32,7 @@ function open({ saved, state, leader = null, scene = tavern, linger }: { saved?:
     setActors: (views) => { seen.actors = views }, play: async (steps) => { seen.cues.push(...steps.flat()) }, roll: async (throws) => { seen.throws.push(...throws) }, skip() {}, pose: (poses) => { seen.poses = poses }, setStates: (states) => { seen.states = { ...states } },
   }
   const session = new Session(content, { ...screen, setActors: (views: ActorView[]) => { seen.actors = [...views, ...(tale?.watchers() ?? [])] }, roll: undefined } as never, { scene: { ...scene, creatures: [] }, ids: prepared.ids, state: state ?? prepared.state } as never)
-  const story = tale = new Tale({ story: scene.story ? library.find(scene.story)! : plain, scene, ids: prepared.ids, ground: groundOf(scene, footprint), content, session, screen, leader: () => leader, changed: () => {}, random: () => 0.5, saved, ...(linger === undefined ? {} : { linger }) })
+  const story = tale = new Tale({ story: scene.story ? library.find(scene.story)! : plain, scene, ids: prepared.ids, ground: groundOf(scene, footprint, land), content, session, screen, leader: () => leader, changed: () => {}, random: () => 0.5, saved, ...(linger === undefined ? {} : { linger }), ...(tell ? { tell } : {}) })
   session.subscribe(() => story.follow())
   return { tale: story, session, seen, ids: prepared.ids }
 }
@@ -90,15 +90,26 @@ describe('walking through the tavern', () => {
     const game = open()
     const { tale, ids, session, seen } = game
     const pell = ids['pell']!
-    const armor = () => Object.values(session.snapshot.state.items).find((i) => i.base === 'item.chain-shirt' && i.where.at !== 'ground' && i.where.creature === pell)!
+    const { id: shirt } = Object.values(session.snapshot.state.items).find((i) => i.base === 'item.chain-shirt' && i.where.at === 'worn' && i.where.creature === pell)!
+    const armor = () => session.snapshot.state.items[shirt]!
     await tale.start()
     expect(tale.dress({ type: 'stow', actor: pell, item: armor().id })).toBeNull()
-    expect(armor().where.at).toBe('carried')
-    expect(tale.game.world.game.items[armor().id]!.where.at).toBe('carried')
+    expect(armor().where).toEqual({ at: 'in', container: 'bag' })
+    expect(tale.game.world.game.items[armor().id]!.where.at).toBe('in')
     expect(seen.actors.find((a) => a.id === pell)!.look['armor']).toBe('none')
     expect(tale.dress({ type: 'stow', actor: pell, item: armor().id })).toBe('is not worn')
     await clickOn(game, ids['hedda']!)
     expect(tale.dress({ type: 'equip', actor: pell, item: armor().id, slot: 'armor' })).toBe('not now')
+  })
+  it('every line is handed over with its permanent name, to be read aloud', async () => {
+    const told: string[][] = []
+    const game = open({ tell: (lines) => told.push(lines.map((l) => `${l.who ?? 'narrator'}: ${l.id}`)) })
+    await game.tale.start()
+    await clickOn(game, game.ids['hedda']!)
+    expect(told.at(-1)!.length).toBeGreaterThan(0)
+    expect(told.at(-1)![0]).toMatch(new RegExp(`^${game.ids['hedda']}: .+~[a-z0-9]+$`))
+    await game.tale.leave()
+    expect(told.at(-1)).toEqual([])
   })
   it('whoever is selected goes first and speaks', async () => {
     const game = open({ leader: 'dagna' })
@@ -163,6 +174,8 @@ describe('breaking in', () => {
     tale.setRoller(kick, best.roller)
     await tale.choose(kick)
     expect(seen.throws.at(-1)).toMatchObject({ title: 'Strength', goal: 18, bonus: 4 })
+    // The door on the screen looks like the door in the story.
+    expect(tale.parts).toEqual(seen.throws.at(-1)!.good ? { 'cellar-door': 'broken' } : {})
   })
 })
 describe('from a conversation into a fight', () => {
@@ -365,74 +378,6 @@ describe('a scene without a story', () => {
     game.tale.steer(null)
     for (let i = 0; i < 10; i++) game.tale.tick(0.1)
     expect(before.y - game.tale.places[id]!.y).toBeCloseTo(2, 1)
-  })
-})
-
-describe('auto move', () => {
-  const start = async () => {
-    const game = open()
-    await game.tale.start()
-    const id = game.tale.leader!
-    const seconds = (n: number) => { for (let i = 0; i < n * 10; i++) game.tale.tick(0.1) }
-    return { ...game, id, seconds, at: () => game.tale.places[id]! }
-  }
-  it('walks towards the pointer for as long as it is on, and stands when it is there', async () => {
-    const { tale, seconds, at } = await start()
-    const before = at()
-    const goal = { x: before.x, y: before.y - 3, height: 0 }
-    tale.head(goal)
-    seconds(1)
-    expect(at().y).toBe(before.y)
-    tale.setAuto(true)
-    tale.head(goal)
-    seconds(1)
-    expect(before.y - at().y).toBeCloseTo(2, 1)
-    seconds(2)
-    expect(Math.hypot(at().x - goal.x, at().y - goal.y)).toBeLessThan(0.7)
-    const there = at()
-    seconds(1)
-    expect(at()).toEqual(there)
-    // The pointer goes on, and so do they, without a click.
-    tale.head({ ...goal, y: before.y })
-    seconds(1)
-    expect(at().y).toBeGreaterThan(there.y + 1)
-  })
-  it('stands still while the pointer is nowhere, and after it was switched off', async () => {
-    const { tale, seconds, at } = await start()
-    const goal = { x: at().x, y: at().y - 4, height: 0 }
-    tale.setAuto(true)
-    tale.head(goal)
-    seconds(0.5)
-    tale.head(null)
-    seconds(0.1)
-    const held = at()
-    seconds(1)
-    expect(at()).toEqual(held)
-    tale.head(goal)
-    seconds(0.5)
-    tale.setAuto(false)
-    const off = at()
-    expect(off.y).toBeLessThan(held.y)
-    seconds(1)
-    expect(at()).toEqual(off)
-  })
-  it('goes on in a direction, and gives up at a wall', async () => {
-    const { tale, seconds } = await start()
-    tale.setAuto(true)
-    tale.steer([0, -1])
-    seconds(1)
-    expect(tale.auto).toBe(true)
-    seconds(30)
-    expect(tale.auto).toBe(false)
-  })
-  it('ends with a click, and says nothing when no way leads there', async () => {
-    const { tale, seconds, at } = await start()
-    tale.setAuto(true)
-    tale.head({ x: -20, y: at().y, height: 0 })
-    seconds(1)
-    expect([tale.auto, tale.complaint]).toEqual([true, null])
-    void tale.click({ actor: null, point: { x: at().x, y: at().y - 1, height: 0 }, square: null, thing: null })
-    expect(tale.auto).toBe(false)
   })
 })
 

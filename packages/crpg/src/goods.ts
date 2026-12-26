@@ -1,0 +1,163 @@
+// What lies in the bag, in a chest, on the ground or on a shelf: sorted into stacks, and moved from one to the other.
+import { BAG, bagSize, change, container, itemsIn, look, weightIn, worthOf, type Content, type GameState, type ItemSpec, type ItemState } from '@fukuro/rules'
+import type { StoryWorld } from './story.ts'
+
+/** What the party has left at home. */
+export const STASH = 'stash'
+export const chestOf = (key: string): string => `chest:${key}`
+/** The container behind a chest of the scene. */
+export const containerOf = (chest: { key: string; stash?: boolean }): string => (chest.stash ? STASH : chestOf(chest.key))
+
+/** In the bag, at home, or on somebody of the party. */
+export const belongsToParty = (game: GameState, { where }: ItemState): boolean =>
+  where.at === 'in' ? where.container === BAG || where.container === STASH : where.at !== 'ground' && game.party.some((m) => m.creature === where.creature)
+
+export interface GoodsDeps {
+  content: Content
+  /** False: the bag holds everything. */
+  limit?: boolean
+  /** What matters for the story. It has a category of its own, and does not leave the party. */
+  quest?: (base: string) => boolean
+}
+
+// ---- stacks ----
+
+export const CATEGORIES = [
+  { id: 'weapons', name: 'Weapons' }, { id: 'armor', name: 'Armor and shields' }, { id: 'worn', name: 'Worn' }, { id: 'usable', name: 'Potions and the like' }, { id: 'quest', name: 'Quest' }, { id: 'other', name: 'Other' },
+] as const
+export type Category = (typeof CATEGORIES)[number]['id']
+export const SORTS = [
+  { id: 'category', name: 'Category' }, { id: 'name', name: 'Name' }, { id: 'price', name: 'Price per item' }, { id: 'stack', name: 'Price of the stack' }, { id: 'weight', name: 'Weight' },
+] as const
+export type Sort = (typeof SORTS)[number]['id']
+
+/** Things that are the same in every way. */
+export interface Stack {
+  /** The same for the same kind of thing, wherever it lies. */
+  key: string
+  spec: ItemSpec
+  name: string
+  category: Category
+  /** The items in it. Empty for something on a shelf that nobody has made yet. */
+  items: string[]
+  count: number
+  /** Of one, in copper pieces. Null: nobody would pay for it. On a shelf it is the price. */
+  price: number | null
+  /** Of one, in pounds. */
+  weight: number
+}
+
+export const specOf = (item: ItemState): ItemSpec => ({
+  item: item.base, ...(item.name === null ? {} : { name: item.name }), ...(item.enhancement ? { enhancement: item.enhancement } : {}), ...(item.masterwork ? { masterwork: true } : {}), ...(item.properties.length > 0 ? { properties: item.properties } : {}),
+})
+export const keyOfSpec = (spec: ItemSpec): string => JSON.stringify([spec.item, spec.name ?? '', spec.enhancement ?? 0, spec.masterwork ?? false, [...(spec.properties ?? [])].sort()])
+/** An item in words, such as "+1 Flaming Longsword". */
+export function nameOfItem(content: Content, spec: ItemSpec): string {
+  if (spec.name) return spec.name
+  const words = (spec.properties ?? []).map((p) => { const [id, choice] = p.split(':'); return content.feature(id!).name + (choice ? ` (${choice})` : '') })
+  return [spec.enhancement ? `+${spec.enhancement}` : spec.masterwork ? 'Masterwork' : '', ...words, content.item(spec.item).name].filter(Boolean).join(' ')
+}
+export function categoryOf({ content, quest }: GoodsDeps, base: string): Category {
+  const item = content.item(base)
+  if (quest?.(base)) return 'quest'
+  if (item.weapon) return 'weapons'
+  if (item.armor || item.slot === 'armor' || item.slot === 'shield') return 'armor'
+  if (item.slot !== 'none') return 'worn'
+  return item.use ? 'usable' : 'other'
+}
+export const stackOf = (deps: GoodsDeps, spec: ItemSpec, count: number, items: string[] = []): Stack => ({
+  key: keyOfSpec(spec), spec, name: nameOfItem(deps.content, spec), category: categoryOf(deps, spec.item), items, count, price: worthOf(deps.content, spec), weight: deps.content.item(spec.item).weight,
+})
+export function stacksOf(deps: GoodsDeps, items: readonly ItemState[]): Stack[] {
+  const stacks = new Map<string, Stack>()
+  for (const item of items) {
+    const spec = specOf(item)
+    const known = stacks.get(keyOfSpec(spec))
+    if (known) { known.items.push(item.id); known.count++ } else stacks.set(keyOfSpec(spec), stackOf(deps, spec, 1, [item.id]))
+  }
+  return [...stacks.values()]
+}
+/** Prices and weights begin with the highest, names and categories with the first. `turned`: the other way round. What has no price comes last. */
+export function sortStacks<T extends Stack>(stacks: readonly T[], by: Sort, turned = false): T[] {
+  const place = (s: Stack) => CATEGORIES.findIndex((c) => c.id === s.category)
+  const byName = (a: Stack, b: Stack) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.key < b.key ? -1 : 1)
+  const value = (s: Stack): number | null => (by === 'price' ? s.price : by === 'stack' ? (s.price === null ? null : s.price * s.count) : s.weight * s.count)
+  const sign = turned ? -1 : 1
+  return [...stacks].sort((a, b) => {
+    if (by === 'name') return sign * byName(a, b)
+    if (by === 'category') return sign * (place(a) - place(b)) || byName(a, b)
+    const [x, y] = [value(a), value(b)]
+    if (x === null || y === null) return x === y ? byName(a, b) : x === null ? 1 : -1
+    return sign * (y - x) || byName(a, b)
+  })
+}
+/** Which categories have something in them. The others are shown grey. */
+export const filled = (stacks: readonly Stack[]): Set<Category> => new Set(stacks.map((s) => s.category))
+
+/** Copper pieces in words, such as "12 gp 5 sp". */
+export function coins(copper: number): string {
+  const parts = [[Math.floor(copper / 100), 'gp'], [Math.floor(copper / 10) % 10, 'sp'], [copper % 10, 'cp']] as const
+  return parts.filter(([n]) => n > 0).map(([n, coin]) => `${n.toLocaleString('en')} ${coin}`).join(' ') || '0 gp'
+}
+
+// ---- how much fits ----
+
+export const moneyIn = (world: StoryWorld, id: string): number => world.game.containers[id]?.money ?? 0
+/** Pounds in the bag, and how many fit into it. Null: there is no limit. */
+export function load(world: StoryWorld, { content, limit = true }: GoodsDeps): { now: number; most: number | null } {
+  return { now: weightIn(world.game, content, BAG), most: limit ? look(world.game, content, bagSize) : null }
+}
+/** How many of something still fit into the bag. */
+export function fits(world: StoryWorld, deps: GoodsDeps, weight: number): number {
+  const { now, most } = load(world, deps)
+  return most === null || weight <= 0 ? Infinity : Math.max(0, Math.floor((most - now) / weight + 1e-9))
+}
+
+// ---- moving ----
+
+export type Moved = { ok: true; world: StoryWorld; /** What did not fit. */ left: number } | { ok: false; because: string }
+
+/** From one container into another. What does not fit into the bag any more stays where it is. */
+export function moveItems(world: StoryWorld, deps: GoodsDeps, to: string, items: readonly string[]): Moved {
+  const moving = items.flatMap((id) => { const item = world.game.items[id]; return item?.where.at === 'in' && item.where.container !== to ? [item] : [] })
+  if (moving.length === 0) return { ok: false, because: 'there is nothing to move' }
+  if (to !== BAG && to !== STASH && moving.some((i) => deps.quest?.(i.base))) return { ok: false, because: 'this may still be needed' }
+  let room = Infinity
+  if (to === BAG) { const { now, most } = load(world, deps); if (most !== null) room = most - now }
+  const fitting = moving.filter((item) => {
+    const { weight } = deps.content.item(item.base)
+    // A story may have put more into the bag than fits. What weighs nothing still finds room.
+    if (weight > 0 && weight > room + 1e-9) return false
+    room -= weight
+    return true
+  })
+  if (fitting.length === 0) return { ok: false, because: 'the bag is full' }
+  const { state } = change(world.game, deps.content, (w) => {
+    container(w, to)
+    for (const { id } of fitting) w.itemState(id).where = { at: 'in', container: to }
+    w.touch()
+  })
+  return { ok: true, world: tidy({ ...world, game: state }), left: moving.length - fitting.length }
+}
+/** All of it, or so much of it. Money has no weight. */
+export function moveMoney(world: StoryWorld, deps: GoodsDeps, from: string, to: string, copper = moneyIn(world, from)): StoryWorld {
+  const sum = Math.min(Math.max(0, Math.floor(copper)), moneyIn(world, from))
+  if (sum === 0) return world
+  const { state } = change(world.game, deps.content, (w) => { container(w, from).money -= sum; container(w, to).money += sum })
+  return tidy({ ...world, game: state })
+}
+/** Everything in these containers, as much as fits. */
+export function takeAll(world: StoryWorld, deps: GoodsDeps, from: readonly string[]): { world: StoryWorld; left: number } {
+  const next = from.reduce((w, id) => moveMoney(w, deps, id, BAG), world)
+  const items = from.flatMap((id) => itemsIn(next.game, id).map((i) => i.id))
+  const moved = moveItems(next, deps, BAG, items)
+  return moved.ok ? { world: moved.world, left: moved.left } : { world: next, left: items.length }
+}
+/** Piles with nothing in them are gone. Bodies stay. */
+function tidy(world: StoryWorld): StoryWorld {
+  const gone = Object.entries(world.piles).filter(([id, pile]) => pile.of === null && moneyIn(world, id) === 0 && itemsIn(world.game, id).length === 0).map(([id]) => id)
+  if (gone.length === 0) return world
+  const [piles, containers] = [{ ...world.piles }, { ...world.game.containers }]
+  for (const id of gone) { delete piles[id]; delete containers[id] }
+  return { ...world, piles, game: { ...world.game, containers } }
+}

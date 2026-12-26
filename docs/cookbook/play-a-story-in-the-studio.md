@@ -51,6 +51,8 @@ Use this when people of a story shall stand in a scene, so that one can walk aro
    | `belongsTo` | Comes, goes and fights with somebody else, and needs no character |
    | `spots` | A golden mark on the floor. `opens` is a dialogue with `thing: true`, or a `place.…`. It shows only while the story has something to say there |
 
+   Music, a landscape and doors that follow the story: [add-music-to-a-scene.md](add-music-to-a-scene.md), [design-a-place.md](design-a-place.md). Voices: [give-a-story-voices.md](give-a-story-voices.md).
+
 4. A fight out of a conversation is an effect of an option, and `then` says how it goes on:
 
    ```yaml
@@ -75,5 +77,5 @@ pnpm dev                                      # open the scene, press Play
 - `lost: end` means there is no going on after a defeat: the player can only fight again or go back to before the fight. Any other node offers "Live with it".
 - An option whose check nobody in a party is trained for can never be chosen by them. The check says so.
 - Whoever has said nothing about their `side` and has no `character` is a monster. A story then has them standing around as nobody it knows.
-- Of all actions that a story can `start:`, the Studio shows dialogues and fights. Others, such as `trade`, are skipped with a notice and count as their first outcome.
+- Of all actions that a story can `start:`, the Studio shows dialogues, fights, shops and [sequences](show-a-sequence.md). Others are skipped with a notice and count as their first outcome.
 - During a conversation everything happens on a copy. A saved game begins the open conversation anew.

@@ -11,6 +11,12 @@ export const MIGRATIONS: Record<number, Migration> = {
   1: (state) => ({ ...state, secrets: {} }),
   // Places are told apart by layers now. Nothing had a height before.
   2: (state) => flatten(state) as Record<string, any>,
+  // The party shares one bag. What its members carried lies there now.
+  3: (state) => {
+    const party = new Set((state['party'] as { creature: string }[]).map((m) => m.creature))
+    const items = Object.entries(state['items'] as Record<string, any>).map(([id, item]) => [id, item.where.at === 'carried' && party.has(item.where.creature) ? { ...item, where: { at: 'in', container: 'bag' } } : item])
+    return { ...state, items: Object.fromEntries(items), containers: { bag: { money: 0 } } }
+  },
 }
 
 /** Wherever a point is written down, also in a command that waits for an answer. */

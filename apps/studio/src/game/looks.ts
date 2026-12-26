@@ -15,7 +15,7 @@ export const MONSTERS: Record<string, Look> = {
   'creature.shadow': { asset: HUMANOID, ghost: true, skin: '#1b1430', cloth: '#1b1430', eyes: '#c08bff', arms: 1.2, height: 1.1 },
   'creature.wolf': { asset: 'figure.beast', kind: 'wolf', size: 0.55 },
   'creature.dog': { asset: 'figure.beast', kind: 'dog', size: 0.42, fur: '#8a5a34', belly: '#c9a679' },
-  'creature.dire-rat': { asset: 'figure.beast', kind: 'rat', size: 0.42, fur: '#54483e' },
+  'creature.dire-rat': { asset: 'figure.rat', kind: 'rat', size: 0.42, fur: '#54483e' },
   'creature.fire-beetle': { asset: 'figure.beast', kind: 'beetle', size: 0.5, fur: '#5b2c18' },
   'creature.giant-spider': { asset: 'figure.spider', size: 0.7 },
   // Hell
@@ -52,10 +52,12 @@ const CLASSES: Record<string, Partial<Look>> = {
   'class.rogue': { hat: 'hood', cloth: '#3f5a48' },
   'class.fighter': { cloth: '#8c2f2b', cloak: '#6d1f24' },
 }
-/** Heroes with a figure and a voice of their own, by name. */
-const PEOPLE: Record<string, { figure: string; voice: string }> = { Brana: { figure: 'figure.brana', voice: 'brana' } }
+/** Recorded voices of creatures that come from the bestiary. */
+const VOICES: Record<string, string> = { 'creature.dire-rat': 'rat' }
+/** People with a figure and a voice of their own, by name. */
+const PEOPLE: Record<string, { figure: string; voice: string }> = { Brana: { figure: 'figure.brana', voice: 'brana' }, Hedda: { figure: 'figure.hedda', voice: 'hedda' } }
 const person = (creature: CreatureState) => (creature.definition ? undefined : PEOPLE[creature.name])
-export const voiceOf = (creature: CreatureState | undefined): string | null => (creature && person(creature)?.voice) ?? null
+export const voiceOf = (creature: CreatureState | undefined): string | null => (creature && (creature.definition ? VOICES[creature.definition] : person(creature)?.voice)) ?? null
 const SKINS = ['#e3b38f', '#c98f66', '#8f5a3a', '#6b4129', '#f0c9a8']
 const HAIRS = ['#6b3a1e', '#1f1712', '#c79a4a', '#8a3b1c', '#d9d5cc', '#3b2a1c']
 

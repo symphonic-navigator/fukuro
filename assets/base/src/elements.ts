@@ -1,6 +1,6 @@
 // Figures without flesh: elementals, and creatures that are only light.
 import { ConeGeometry, DodecahedronGeometry, Group, IcosahedronGeometry, SphereGeometry, TorusGeometry, type Object3D } from 'three/webgpu'
-import type { Figure, FigureAsset, Look } from '@fukuro/render'
+import { LASTING, type Figure, type FigureAsset, type Look } from '@fukuro/render'
 import { joint, keys, put } from './figures.ts'
 import { paint } from './materials.ts'
 import { assemble } from './merge.ts'
@@ -16,7 +16,6 @@ export interface LightLook extends Look { asset: 'figure.light'; size?: number; 
 
 export const ELEMENT_COLORS: Record<ElementalLook['kind'], string> = { air: '#cfe3ee', earth: '#7a6a58', fire: '#ff7a1f', water: '#3f8fc4' }
 const EYES = { air: '#ffffff', earth: '#ffc24a', fire: '#fff6c8', water: '#c8fbff' }
-
 function elemental(raw: Look): Figure {
   const { kind, height = 1, color = ELEMENT_COLORS[kind] } = raw as ElementalLook
   const object = new Group()
@@ -87,7 +86,7 @@ function elemental(raw: Look): Figure {
       root.rotation.set(0, 0, 0)
       for (const j of [waist, chest, head]) j.rotation.set(0, 0, 0)
       for (const { side, arm } of arms) arm.rotation.set(-0.15, 0, side * 0.18)
-      const time = name === 'idle' || name === 'walk' ? t : 0
+      const time = LASTING.has(name) ? t : 0
       for (const { part, phase } of loose) {
         if (kind === 'air') part.rotation.y = time * 6 + phase
         else if (kind === 'fire') {
@@ -99,7 +98,7 @@ function elemental(raw: Look): Figure {
         }
       }
       const breath = Math.sin(t * 1.6)
-      if (name === 'idle') {
+      if (name === 'idle' || name === 'talk') {
         chest.rotation.x = breath * 0.03
         chest.rotation.y = Math.sin(t * 0.7) * 0.08
         for (const { arm, side } of arms) arm.rotation.x += side * breath * 0.05
@@ -146,8 +145,8 @@ function light(raw: Look): Figure {
     object,
     height: size * 1.9,
     pose(name, t) {
-      const act = name === 'idle' || name === 'walk' ? 0 : keys(t, [0, 0], [0.45, 1], [1, 0])
-      const time = name === 'idle' || name === 'walk' ? t : 0
+      const act = LASTING.has(name) ? 0 : keys(t, [0, 0], [0.45, 1], [1, 0])
+      const time = LASTING.has(name) ? t : 0
       middle.position.set(name === 'dodge' ? act * 0.2 : 0, 0.62 + Math.sin(time * 1.8) * 0.045 - (name === 'hurt' ? act * 0.14 : 0), 0)
       middle.scale.setScalar(name === 'hurt' ? 1 - act * 0.3 : 1 + act * 0.35)
       veil.rotation.y = time * 0.6

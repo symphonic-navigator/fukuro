@@ -1,5 +1,5 @@
 // Every scene with a story names only what the story knows, and everybody of the story has a place in it.
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parse } from 'yaml'
@@ -18,6 +18,8 @@ function elsewhere(change: { game?: string; scene?: (text: string) => string } =
   made.push(dir)
   writeFileSync(join(dir, 'game.yaml'), change.game ?? 'id: elsewhere\nname: Elsewhere\nstart: inn\n')
   cpSync(join(engine.stories, 'tavern'), join(dir, 'stories/tavern'), { recursive: true })
+  // What "pnpm install" links in a real game, for its hooks.
+  symlinkSync(join(engine.stories, 'node_modules'), join(dir, 'node_modules'), 'dir')
   mkdirSync(join(dir, 'scenes'))
   writeFileSync(join(dir, 'scenes/inn.yaml'), (change.scene ?? ((text) => text))(readFileSync(join(engine.scenes, 'dry-cellar-tavern.yaml'), 'utf8')))
   return dir
@@ -52,7 +54,11 @@ it('says what is wrong with a scene', async () => {
   expect(await problems('story: tavern', 'story: pub')).toMatch(/no story "pub". There are: tavern/)
   expect(await problems('at: [13, 11]', 'at: [12, 10]')).toMatch(/brana stands where pell stands/)
   expect(await problems('at: [13, 11]', 'at: [0, 5]')).toMatch(/brana stands in a wall/)
-  expect(await problems('prop.crate', 'prop.sofa')).toMatch(/no "prop.sofa" to put down/)
+  expect(await problems('parts:', 'props: [{ asset: prop.sofa, at: [3, 3] }]\nparts:')).toMatch(/no "prop.sofa" to put down/)
+  expect(await problems('land.tavern', 'land.moon')).toMatch(/no "land.moon" to put down/)
+  expect(await problems('cellar-door:', 'trapdoor:')).toMatch(/no part "trapdoor". There are: cellar-door/)
+  expect(await problems('shows: open', 'shows: ajar')).toMatch(/cellar-door cannot look "ajar"/)
+  expect(await problems('state.cellar-open', 'state.cellar-ajar')).toMatch(/asks for "state.cellar-ajar"/)
 })
 it('says what is wrong with floors and levers', async () => {
   const check = async (more: string) => (await sceneProblems(gameFolder(elsewhere({ scene: (text) => `${text}${more}` })))).join('\n')

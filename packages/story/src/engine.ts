@@ -1,6 +1,6 @@
 // The front door. Everything is a pure function of a game.
 import { commit, type Commit } from './commit.ts'
-import { isHere } from './conditions.ts'
+import { isHere, ownersOf, valueOf } from './conditions.ts'
 import type { StoryContent } from './content.ts'
 import { Conversations, type OptionTrace, type Step, type Talk } from './dialogue.ts'
 import { Draft, readerOf, type Engine } from './draft.ts'
@@ -13,6 +13,7 @@ import type { Problem } from './problems.ts'
 import { loadGame, saveGame } from './save.ts'
 import { FATES, type Effect, type FateName } from './schema.ts'
 import { textsOf } from './texts.ts'
+import { openShop, type Shop } from './shop.ts'
 import { newStory, type Game, type Staged } from './state.ts'
 
 /** Something that happened outside of a dialogue. The type is one of entered, attacked, fate, hostile, action, or an event of the game. */
@@ -27,6 +28,10 @@ export interface Story<W> {
   report(game: Game<W>, report: Report<W>): Commit<W>
   /** May they? Changes nothing, so an interface may ask at any time. */
   preflight(game: Game<W>, interaction: Interaction): Verdict
+  /** What a merchant has on the shelf right now, and by which numbers. Changes nothing. "by" is who trades. */
+  shop(game: Game<W>, merchant: string, by?: string): { open: true; shop: Shop } | { open: false; because: string }
+  /** The merchant a character is, if they are one. */
+  merchantOf(character: string): string | null
   /** With a character, or a dialogue by its ID. */
   talk(game: Game<W>, it: { with: string; by?: string; player?: string }): Step<W>
   /** An option by its ID, or by the name in front of the stamp. */
@@ -35,10 +40,14 @@ export interface Story<W> {
   /** Walks away in the middle. What happened so far stays. */
   leave(talk: Talk<W>): Step<W>
   resume(game: Game<W>): Step<W> | null
+  /** What a state of the world, the party or the player says right now. Undefined for states of characters, and for unknown ones. */
+  value(game: Game<W>, state: string): Json | undefined
   /** For authors: what became of every option at this point, and why. */
   why(talk: Talk<W>): OptionTrace[]
   /** Takes the next staged action from the queue. What no longer makes sense is dropped on the way. */
   next(game: Game<W>): Next<W>
+  /** The running action went wrong: as if nobody had asked for it. A conversation that waits for it is over. */
+  giveUp(game: Game<W>): Game<W>
   /** False: they fall unconscious instead. */
   mayDie(game: Game<W>, character: string): boolean
   /** False: it cannot be sold, dropped or destroyed. */
@@ -139,12 +148,31 @@ export function createStory<W>({ content, host }: Engine<W>): Story<W> {
       if (waiting && running?.id !== waiting.staged && !queue.some((s) => s.id === waiting.staged)) after = talks.abandon(after)
       return { action, game: after }
     },
+    giveUp(game) {
+      const { running, open } = game.story
+      const after = { ...game, story: { ...game.story, running: null } }
+      return running && open?.waiting?.staged === running.id ? talks.abandon(after) : after
+    },
     preflight: (game, interaction) => decide(new Draft(engine, game), interaction),
+    shop(game, merchant, by) {
+      if (!content.has(merchant)) return { open: false, because: `There is no ${merchant}.` }
+      const verdict = decide(new Draft(engine, game), { on: 'trade', with: merchant, ...(by === undefined ? {} : { by }) })
+      if (verdict.verdict === 'forbid') return { open: false, because: verdict.because }
+      if (verdict.verdict === 'redirect') return { open: false, because: content.get('dialogue', verdict.dialogue).summary }
+      return { open: true, shop: openShop(new Draft(engine, game), merchant, by) }
+    },
+    merchantOf: (character) => content.all('merchant').find((m) => m.character === character)?.id ?? null,
     talk: (game, it) => talks.talk(game, it),
     choose: (talk, option, how) => talks.choose(talk, option, how),
     answer: (talk, answer) => talks.answer(talk, answer),
     leave: (talk) => talks.leave(talk),
     resume: (game) => talks.resume(game),
+    value(game, id) {
+      const def = content.find('state', id)
+      if (!def || (def.owner !== 'world' && def.owner !== 'party' && def.owner !== 'player')) return undefined
+      const reader = readerOf(engine, game)
+      return valueOf(reader, def, ownersOf(reader, def, undefined)[0]!)
+    },
     why: (talk) => talk.trace,
     mayDie: (_, character) => content.killable(character),
     mayLose: (_, item) => !(content.find('item', item)?.story ?? false),

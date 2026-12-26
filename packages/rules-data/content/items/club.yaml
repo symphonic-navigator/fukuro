@@ -5,3 +5,4 @@ tags: [hammers]
 weapon:
   { training: simple, hands: one, range: 10, damage: 1d6, types: [bludgeoning], crit: [20, 2] }
 price: 0
+weight: 3

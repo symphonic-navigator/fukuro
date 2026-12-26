@@ -4,7 +4,7 @@ import type { ObjectView, SceneView, StairsView } from '@fukuro/render'
 
 const turnOf = (from: readonly [number, number], to: readonly [number, number]): number => (Math.atan2(to[1] - from[1], to[0] - from[0]) * 180) / Math.PI
 
-export function sceneView({ floor, land, mood, size, walls, props, difficult, floors, stairs, objects, links }: Scene): SceneView {
+export function sceneView({ floor, land, mood, size, walls, props, difficult, floors, stairs, objects, links, rotation }: Scene): SceneView {
   const things = objects.map((o): ObjectView => {
     const common = { key: o.key, asset: o.asset, height: o.height ?? 0, state: o.state }
     if (o.kind === 'door') return { ...common, at: [(o.from[0] + o.to[0]) / 2, (o.from[1] + o.to[1]) / 2], size: [Math.hypot(o.to[0] - o.from[0], o.to[1] - o.from[1]), o.thickness], turn: turnOf(o.from, o.to) }
@@ -18,5 +18,5 @@ export function sceneView({ floor, land, mood, size, walls, props, difficult, fl
     const at = Math.min(0.45, long / 2)
     return { asset: l.kind === 'rope' ? 'stairs.rope' : 'stairs.ladder', from: [low[0] + dx * at, low[1] + dy * at], to: [low[0] + dx * (at + 0.07), low[1] + dy * (at + 0.07)], width: 0.5, bottom: low[2], top: high[2] }
   })
-  return { floor, ...(land ? { land } : {}), mood, size, walls, props, difficult, floors: floors.map(({ key: _, ...rest }) => rest), stairs: [...stairs, ...ladders], objects: things }
+  return { ...(rotation === undefined ? {} : { rotation }), floor, ...(land ? { land } : {}), mood, size, walls, props, difficult, floors: floors.map(({ key: _, ...rest }) => rest), stairs: [...stairs, ...ladders], objects: things }
 }

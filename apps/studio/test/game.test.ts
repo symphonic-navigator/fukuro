@@ -4,6 +4,7 @@ import { currentActor, look, optionsFor, whyNot, type AnyCommand } from '@fukuro
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import { BASE_ASSETS } from '@fukuro/assets-base'
+import { HERO_ASSETS } from '@fukuro/assets-heroes'
 import { expect, test } from 'vitest'
 import { readSave, Session, type Screen } from '../src/game/session.ts'
 import { lookOf } from '../src/game/looks.ts'
@@ -127,7 +128,7 @@ test('files that are no saves are refused politely', () => {
   for (const text of ['', '{}', 'null', '{"format":"fukuro-studio-save"}']) expect(readSave(text, content).ok).toBe(false)
 })
 test('every monster has a figure, and what it wears shows', () => {
-  const catalog = new Catalog(BASE_ASSETS)
+  const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS)
   const s = scene({ creatures: [
     ...content.ofKind('creature').map((c, i) => ({ key: `m${i}`, monster: c.id, at: [0, 0] as [number, number] })),
     { key: 'x', monster: 'creature.ogre', at: [0, 0], name: 'Armored', equipment: [{ item: 'item.full-plate' }, { item: 'item.longsword', properties: ['feature.flaming'] }, { item: 'item.heavy-shield' }] },

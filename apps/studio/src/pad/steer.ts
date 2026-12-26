@@ -15,10 +15,14 @@ export function follow(middle: Spot, pointer: Spot, radius: number): Spot {
   const share = (far - radius) / far
   return { x: middle.x + dx * share, y: middle.y + dy * share }
 }
+/** The closest thing that draws a pointer to itself. */
+export function drawn<T extends Spot & { reach: number }>(at: Spot, things: readonly T[]): T | null {
+  const far = (c: Spot) => Math.hypot(c.x - at.x, c.y - at.y)
+  return things.filter((c) => far(c) <= c.reach).sort((a, b) => far(a) - far(b))[0] ?? null
+}
 /** Where a pointer comes to rest: on a creature close by, on a corner between squares, or in the middle of a square. */
 export function settle(at: Spot, creatures: (Spot & { reach: number })[], corner: boolean): Spot {
-  const far = (c: Spot) => Math.hypot(c.x - at.x, c.y - at.y)
-  const [near] = creatures.filter((c) => far(c) <= c.reach).sort((a, b) => far(a) - far(b))
+  const near = drawn(at, creatures)
   if (near) return { x: near.x, y: near.y }
   return corner ? { x: Math.round(at.x), y: Math.round(at.y) } : { x: Math.floor(at.x) + 0.5, y: Math.floor(at.y) + 0.5 }
 }

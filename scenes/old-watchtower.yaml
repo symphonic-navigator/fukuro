@@ -45,6 +45,13 @@ objects:
   - { kind: door, key: gate, name: Crooked gate, from: [5, 18], to: [7, 16] }
   - { kind: door, key: strongroom, name: Strongroom, from: [12, 17.3], to: [12, 19.3], state: locked, dc: 20 }
   - { kind: lever, key: lever, name: Rusty lever, at: [18, 5.4], height: 20, does: [{ set: strongroom, to: open }] }
+  - kind: chest
+    key: war-chest
+    name: War chest
+    at: [14.5, 20.5]
+    money: 145
+    items: [{ item: item.longsword, enhancement: 1 }, { item: item.potion-of-cure-moderate-wounds }, { item: item.potion-of-cure-moderate-wounds }, { item: item.potion-of-haste }, { item: item.chain-shirt }]
+  - { kind: chest, key: tool-box, name: Tool box, at: [16.8, 8.6], turn: 90, items: [{ item: item.light-hammer }, { item: item.handaxe }], money: 0.7 }
 links:
   - { kind: ladder, from: [19, 8.25, 0], to: [20.6, 8.25, 10], through: hatch }
 props:
@@ -56,14 +63,13 @@ props:
   - { asset: prop.crate, at: [17.6, 9.8], turn: 12 }
   - { asset: light.brazier, at: [10.6, 15.4] }
   - { asset: prop.barrel, at: [4.4, 21.1] }
-  - { asset: prop.chest, at: [14.5, 20.5] }
   - { asset: light.moonstone, at: [15, 15.2] }
 creatures:
   - { key: brana, hero: fighter 4, at: [6, 4] }
   - { key: pell, hero: rogue 4, at: [5, 3] }
   - { key: dagna, hero: cleric 4, at: [7, 3] }
   - { key: iselin, hero: wizard 4, at: [6, 2] }
-  - { key: g1, monster: creature.goblin, at: [9, 17] }
-  - { key: g2, monster: creature.goblin, at: [8, 20] }
+  - { key: g1, monster: creature.goblin, at: [9, 17], money: 3, loot: [{ item: item.potion-of-cure-light-wounds }] }
+  - { key: g2, monster: creature.goblin, at: [8, 20], money: 1.6 }
   - { key: g3, monster: creature.goblin, at: [10, 19] }
   - { key: sk, monster: creature.skeleton, at: [13, 16] }
