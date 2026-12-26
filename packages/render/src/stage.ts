@@ -794,9 +794,11 @@ export class Stage {
     const gone = this.#storeys.filter((s) => s.solid < 0.6)
     const onGone = (x: number, y: number, z: number) => leading !== undefined && gone.some((s) => Math.abs(y - heightOn(s, x, z)) < 0.7 && inside(s, x, z) && y > leading.object.position.y + 0.8)
     for (const wall of this.#walls) {
-      const low = looks.some((position) => hides(position, wall.bottom, wall.bottom + wall.height, (from, to) => segmentsClose(from, to, wall.from, wall.to) < wall.half + 0.15))
+      const low = looks.some((position) => !isBehind(b.set(position.x, position.z), eye, wall.from, wall.to, wall.half) && hides(position, wall.bottom, wall.bottom + wall.height, (from, to) => segmentsClose(from, to, wall.from, wall.to) < wall.half + 0.15))
       const away = wall.bottom > 0 && gone.length > 0 && onGone((wall.from.x + wall.to.x) / 2, wall.bottom, (wall.from.y + wall.to.y) / 2)
-      wall.cut += ((away ? 0 : low ? 0.45 : wall.height + 0.05) - Math.min(wall.cut, wall.height + 0.05)) * soft
+      const whole = wall.height + 0.05
+      wall.cut = Math.min(wall.cut, whole)
+      wall.cut += ((away ? 0 : low ? 0.45 : whole) - wall.cut) * soft
       if (wall.object.userData['cut'] !== wall.cut) setOnAll(wall.object, 'cut', wall.cut)
       for (const cap of wall.caps) cap.position.y = Math.min(wall.cut, wall.height) - 0.002
     }
@@ -804,7 +806,7 @@ export class Stage {
       const away = prop.bottom > 0.2 && gone.length > 0 && onGone(prop.at.x, prop.bottom, prop.at.y)
       prop.object.visible = !away
       if (prop.height < 1.6) continue
-      const hidden = looks.some((position) => hides(position, prop.bottom, prop.bottom + prop.height, (from, to) => segmentsClose(from, to, prop.at, prop.at) < prop.radius))
+      const hidden = looks.some((position) => (prop.at.x - position.x) * (eye.x - position.x) + (prop.at.y - position.z) * (eye.y - position.z) > 0 && hides(position, prop.bottom, prop.bottom + prop.height, (from, to) => segmentsClose(from, to, prop.at, prop.at) < prop.radius))
       prop.solid += ((hidden ? 0.3 : 1) - prop.solid) * soft
       if (Math.abs((prop.object.userData['solid'] ?? 1) - prop.solid) > 0.001) setOnAll(prop.object, 'solid', prop.solid)
     }
@@ -913,6 +915,13 @@ export function covers(storey: Storey, { x, y, z }: Vector3, eye: Vector3): bool
   return false
 }
 /** Smallest distance between two segments on the ground. */
+/** Whether somebody stands in front of a wall, on the same side of it as the camera. Then it can't hide them, even if they touch it. */
+export function isBehind(who: Vector2, eye: Vector2, from: Vector2, to: Vector2, half: number): boolean {
+  const long = Math.hypot(to.x - from.x, to.y - from.y) || 1
+  const side = (at: Vector2) => ((to.x - from.x) * (at.y - from.y) - (to.y - from.y) * (at.x - from.x)) / long
+  const [mine, camera] = [side(who), side(eye)]
+  return Math.min(Math.abs(mine), Math.abs(camera)) > half * 0.8 && mine * camera > 0
+}
 export function segmentsClose(a: Vector2, b: Vector2, c: Vector2, d: Vector2): number {
   const cross = (o: Vector2, p: Vector2, q: Vector2) => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x)
   if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) return 0
