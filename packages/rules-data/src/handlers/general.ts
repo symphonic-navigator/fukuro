@@ -26,6 +26,18 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     run(ctx) { ctx.removeInstance(ctx.instance.id, ctx.params.reason) },
   }),
   defineHandler({
+    name: 'change-night', on: 'rest.before',
+    doc: 'Changes what a night gives back to the bearer. `heals` is the share of the hit points, 0.5 for half. `keeps` stays although it would be gone in the morning, `ends` goes although it would stay.',
+    params: z.strictObject({ heals: z.number().min(0).max(1).default(1), keeps: z.array(FeatureId).default([]), ends: z.array(FeatureId).default([]), spells: z.boolean().default(true), uses: z.boolean().default(true) }),
+    run(ctx, night) {
+      const { heals, keeps, ends, spells, uses } = ctx.params
+      night.hp = Math.floor(night.hp * heals)
+      night.ends = [...night.ends.filter((f) => !keeps.includes(f)), ...ends]
+      if (!spells) night.spells = false
+      if (!uses) night.uses = false
+    },
+  }),
+  defineHandler({
     name: 'offer-action', on: 'actions.listing',
     doc: 'Everyone else within reach may use an action on the bearer, such as waking it. Listen with `as: anyone`.', params: z.strictObject({ action: z.string(), feet: Amount.default(5) }),
     run(ctx, event) {

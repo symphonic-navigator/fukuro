@@ -85,6 +85,20 @@ export interface Moments {
   'round.started': { who: string; round: number }
   'turn.started': { who: string }
   'turn.ended': { who: string }
+  'rest.before': {
+    who: string
+    /** Hit points that come back. */
+    hp: number
+    /** Points of ability damage that heal, for each ability. */
+    ability: number
+    /** Negative levels that go. */
+    levels: number
+    /** Features that end tonight: conditions, and whatever lasts until a rest. */
+    ends: string[]
+    /** Do the spells and the daily uses come back? */
+    spells: boolean
+    uses: boolean
+  }
   rest: { who: string }
   'movement.leaving-square': { mover: string; from: string; to: string; provokes: boolean }
   'movement.entered-square': { mover: string; from: string; to: string }
@@ -144,6 +158,7 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'round.started': { roles: ['who'], doc: 'A new round begins; runs for each creature in it.' },
   'turn.started': { roles: ['who'], doc: 'A creature begins its turn.' },
   'turn.ended': { roles: ['who'], doc: 'A creature ends its turn.' },
+  'rest.before': { roles: ['who'], doc: 'A creature lies down for the night, before anything heals. Change what the night gives back: `hp`, `ability`, `levels`, `spells`, `uses`; `ends` lists the features that will be gone, so take one out to keep it.' },
   rest: { roles: ['who'], doc: 'A creature has rested for the night. Also reaches items it only carries.' },
   'movement.leaving-square': { roles: ['mover'], doc: 'A creature is about to leave a square. `provokes` can be switched off.' },
   'movement.entered-square': { roles: ['mover'], doc: 'A creature has entered a square.' },

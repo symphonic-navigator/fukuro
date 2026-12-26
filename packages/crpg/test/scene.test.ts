@@ -97,7 +97,7 @@ describe('the next fight', () => {
     for (const { bearer } of Object.values(next.state.instances)) expect(bearer.kind === 'item' ? bearer.id in next.state.items : owners.has(bearer.id)).toBe(true)
 
     const hurt = change(state, content, (w) => { w.creature(ids['a']!).damage = 20 }).state
-    expect(prepareNext(s, hurt, ids, content, { rest: true }).state.creatures[ids['a']!]!.damage).toBe(15)
+    expect(prepareNext(s, hurt, ids, content, { rest: true }).state.creatures[ids['a']!]!.damage).toBe(0)
     const again = begin(s, next, content, footprint)
     expect(again.ok).toBe(true)
   })

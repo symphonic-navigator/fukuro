@@ -16,6 +16,7 @@ const content = buildContent([CORE, rulesPack(loadDefinitions()), pack('samples'
   feature('steady-eye', { on: { 'roll.before': { handler: 'set-roll', params: { purpose: 'attack', to: 12 } } } }),
   feature('second-try', { resources: { tries: { max: 1, per: 'rest' } }, on: { 'roll.after': { handler: 'reroll', params: { purpose: 'attack', uses: 'tries' } } } }),
   feature('gift', { on: { 'spellbooks.assembling': { handler: 'book-spells', params: { spells: { 'action.cure-everything': 1, 'action.much-later': 9 } } } } }),
+  feature('haunted', { on: { 'rest.before': { handler: 'change-night', params: { heals: 0.5, keeps: ['feature.injured'], ends: ['feature.haunted'], spells: false } } } }),
   { id: 'action.cure-everything', name: 'Cure everything', target: { kind: 'self' }, spell: { lists: {}, school: 'universal' } },
   { id: 'action.much-later', name: 'Much later', target: { kind: 'self' }, spell: { lists: {}, school: 'universal' } },
 ])])
@@ -65,5 +66,14 @@ describe('shared handlers', () => {
   it('book-spells: more spells, as soon as there are slots', () => {
     const { t, a } = setup('wizard', 'gift')
     expect(t.look((w) => spellbooks(w, a)[0]!.extra.map((e) => e.spell))).toEqual(['action.cure-everything'])
+  })
+  it('change-night: a haunted sleep heals half, and only once', () => {
+    const t = new Table(content)
+    const a = t.hero(hero('cleric', 3))
+    t.edit((w) => { w.creature(a).damage = 9; for (const f of ['feature.haunted', 'feature.injured']) w.applyFeature(a, f, { source: a }) })
+    t.do({ type: 'rest', creatures: [a] })
+    expect([t.state.creatures[a]!.damage, t.has(a, 'feature.injured'), t.has(a, 'feature.haunted')]).toEqual([5, true, false])
+    t.do({ type: 'rest', creatures: [a] })
+    expect([t.state.creatures[a]!.damage, t.has(a, 'feature.injured')]).toEqual([0, false])
   })
 })
