@@ -141,6 +141,31 @@ function begin(own: AudioContext, name: string, box: Jukebox): Channel {
   return channel
 }
 
+let forShows: { context: AudioContext; out: GainNode; music: GainNode } | null = null
+const loudness = { sound: 0, music: 0 }
+/** What shows play goes through here. Null: this browser has no sound. */
+export async function soundForShows(): Promise<{ context: AudioContext; out: AudioNode; music: AudioNode } | null> {
+  const own = await awake()
+  if (!forShows) {
+    forShows = { context: own, out: own.createGain(), music: own.createGain() }
+    forShows.out.connect(own.destination)
+    forShows.music.connect(own.destination)
+    volumeOfShows(loudness.sound, loudness.music)
+  }
+  return forShows
+}
+export function volumeOfShows(sound: number, music: number): void {
+  Object.assign(loudness, { sound, music })
+  if (!forShows) return
+  forShows.out.gain.value = sound
+  forShows.music.gain.value = music
+}
+/** The loudest music of the scene, and where in it we are. */
+export function mainMusic(): { track: string; time: number } | null {
+  const [loudest] = [...channels.values()].filter((channel) => channel.level > 0 && channel.now).sort((a, b) => b.level - a.level)
+  return loudest?.now && context ? { track: loudest.now.track, time: context.currentTime - loudest.now.since } : null
+}
+
 /** Tones that are worked out on the spot. */
 function instrument(own: AudioContext, volume: number) {
   const out = own.createGain()

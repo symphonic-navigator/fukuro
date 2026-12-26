@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { begin, playOut, prepare } from '@fukuro/crpg'
 import { look } from '@fukuro/rules'
+import { firePillar } from '../../../code/assets/fire-pillar.ts'
 import { Editor } from '../src/editor.ts'
 import { itemsOfStories } from '../src/story/library.ts'
 import { readScene, writeScene } from '../src/scene-file.ts'
@@ -15,7 +16,8 @@ import { readScene, writeScene } from '../src/scene-file.ts'
 const definitions = loadDefinitions()
 // Scenes of a story may use its items.
 const content = rulesContent(definitions, itemsOfStories({ tavern: { definitions: loadFolder(new URL('../../../stories/tavern', import.meta.url).pathname) } }, definitions))
-const catalog = new Catalog(BASE_ASSETS)
+// Things that the code of the game brings can be put down like the others.
+const catalog = new Catalog(BASE_ASSETS, [firePillar])
 const at = (x: number, y: number, more: Partial<Hit> = {}): Hit => ({ point: { x, y }, square: { x: Math.floor(x), y: Math.floor(y) }, actor: null, thing: null, ...more })
 const make = () => new Editor(content, catalog, SceneSchema.parse({
   name: 'Test', size: [12, 10],

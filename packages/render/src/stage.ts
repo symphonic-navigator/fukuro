@@ -3,7 +3,7 @@ import {
   ACESFilmicToneMapping, Box3, Timer, Color, DirectionalLight, Fog, Group, HemisphereLight, MathUtils, Mesh, MeshBasicNodeMaterial, BoxGeometry, PCFShadowMap, Plane,
   PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Vector2, Vector3, WebGPURenderer, type Material, type Node, type Object3D, type Texture,
 } from 'three/webgpu'
-import { float, max, mix, pass, renderOutput, rtt, screenUV, smoothstep, vec3, vec4 } from 'three/tsl'
+import { float, max, mix, pass, perspectiveDepthToViewZ, renderOutput, rtt, screenUV, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
@@ -11,7 +11,9 @@ import { Actor, FOOT } from './actors.ts'
 import { TableCamera, type Cover } from './camera.ts'
 import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalog.ts'
 import { beam, burst, disposeAll, motes, projectile } from './effects.ts'
+import { Guest, GUEST_LIGHTS, together } from './guest.ts'
 import { Labels } from './labels.ts'
+import type { PictureLook } from './looks.ts'
 import { SquareOverlay } from './overlays.ts'
 import { GroundPointer } from './pointer.ts'
 import { smoothWay } from './walk.ts'
@@ -25,6 +27,8 @@ export type Quality = 'low' | 'medium' | 'high'
 /** auto begins high and steps down whenever the picture stutters. */
 export type QualityChoice = Quality | 'auto'
 export interface StageOptions { quality?: QualityChoice; upscale?: boolean; onQuality?(quality: Quality): void; /** Called when a cue begins, for sounds. */ onCue?(cue: Cue): void; forceWebGL?: boolean
+  /** A look or a guest went wrong. */
+  onProblem?(text: string): void
   /** The browser has taken the graphics chip away. Nothing moves here any more: dispose this stage and make a new one. */
   onLost?(why: string): void
   /** Goes around each part of a picture, so that an error in one can be caught and traced. */
@@ -103,6 +107,16 @@ export class Stage {
   #upscale = false
   /** The small picture that FSR enlarges, while there is one. */
   #small: { setSize(width: number, height: number): void } | null = null
+  #guests = new Set<Guest>()
+  /** Lights of guests that are in the scene. */
+  #guestLights = 0
+  /** How bright the lights of the scene are. */
+  #house = 1
+  #look: PictureLook | null = null
+  #onProblem: ((text: string) => void) | undefined
+  /** What the last step of the picture knows. */
+  #flash = { color: uniform(new Color('#ffffff')), level: uniform(0) }
+  #lens = { near: uniform(1), far: uniform(200), pixel: uniform(new Vector2(0.001, 0.001)) }
   #disposed = false
   #lost = false
   #run: (part: string, work: () => void) => void
@@ -139,6 +153,7 @@ export class Stage {
     this.#onQuality = options.onQuality
     this.#onCue = options.onCue
     this.#upscale = options.upscale ?? false
+    this.#onProblem = options.onProblem
     this.backend = (renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'
     renderer.toneMapping = ACESFilmicToneMapping
     renderer.shadowMap.enabled = true
@@ -180,6 +195,52 @@ export class Stage {
     this.#upscale = on
     this.#buildPipeline()
     this.#resize()
+  }
+  /** Paints the whole picture in another way. Null: as usual. */
+  setLook(look: PictureLook | null): void {
+    if (look === this.#look) return
+    this.#look = look
+    this.#buildPipeline()
+    this.#resize()
+  }
+  get look(): string | null { return this.#look?.name ?? null }
+  /** How many passes the last picture took, shadows included. */
+  get passes(): number { return this.#passes }
+  #passes = 0
+  /** Somebody who brings things of their own onto the stage, until they leave. */
+  guest(): Guest {
+    let mine = 0
+    const guest: Guest = new Guest({
+      lights: () => {
+        if (this.#guestLights >= GUEST_LIGHTS[this.#quality]) return false
+        this.#guestLights++
+        mine++
+        return true
+      },
+      left: () => {
+        this.#guests.delete(guest)
+        this.#guestLights -= mine
+      },
+    })
+    this.#guests.add(guest)
+    this.#scene.add(guest.group)
+    return guest
+  }
+  /** What guests do to the lights and to the picture. */
+  #host(dt: number, now: number): void {
+    for (const guest of [...this.#guests]) guest.step(dt, now)
+    const { house, shake, flash } = together(this.#guests)
+    const mood = this.#view ? MOODS[this.#view.mood] : null
+    if (mood && (house !== 1 || this.#house !== 1)) {
+      this.#sun.intensity = mood.sunLevel * house
+      this.#sky.intensity = mood.ambient * house
+      this.#scene.environmentIntensity = 0.45 * house
+    }
+    this.#house = house
+    const throw_ = shake * shake * this.#size.y * 0.02
+    this.camera.jolt.set(Math.sin(now * 71) * throw_, Math.sin(now * 83 + 1.3) * throw_)
+    this.#flash.color.value.set(flash.color)
+    this.#flash.level.value = flash.level
   }
   #useQuality(quality: Quality): void {
     if (quality === this.#quality) return
@@ -692,6 +753,7 @@ export class Stage {
   }
   dispose(): void {
     this.#disposed = true
+    for (const guest of [...this.#guests]) guest.leave()
     this.skip()
     void this.#renderer.setAnimationLoop(null)
     this.#observer.disconnect()
@@ -790,29 +852,52 @@ export class Stage {
     const { camera } = this.camera
     const level = LEVELS[this.#quality]
     const share = this.#upscale ? level.upscale : 1
+    const plain = this.#look?.plain ?? false
     const picture = pass(this.#scene, camera, { samples: 4 })
     picture.setResolutionScale(share)
     const drawn = picture.getTextureNode() as unknown as Node<'vec4'>
-    const occlusion = ao(picture.getTextureNode('depth') as never, null as never, camera)
-    occlusion.resolutionScale = level.corners * share
-    occlusion.radius.value = 0.6
-    occlusion.samples.value = level.cornerSamples
-    const open = (occlusion.getTextureNode() as unknown as { sample(uv: unknown): { r: Node<'float'> } }).sample(screenUV).r
-    // What shines does not get darker in a corner.
-    const shine = smoothstep(0.25, 0.9, max(drawn.r, max(drawn.g, drawn.b)))
-    let color = drawn.rgb.mul(mix(open, float(1), shine)) as Node<'vec3'>
-    if (level.bloom) color = color.add((bloom(drawn as never, 0.35, 0.5, 1.1) as unknown as Node<'vec4'>).rgb) as Node<'vec3'>
-    // Darker corners of the picture pull the eye to the table.
-    const finished = vec4(color.mul(float(1).sub(screenUV.sub(0.5).length().mul(1.15).pow(3).mul(0.55))), 1)
+    let color = drawn.rgb as Node<'vec3'>
+    if (!plain) {
+      const occlusion = ao(picture.getTextureNode('depth') as never, null as never, camera)
+      occlusion.resolutionScale = level.corners * share
+      occlusion.radius.value = 0.6
+      occlusion.samples.value = level.cornerSamples
+      const open = (occlusion.getTextureNode() as unknown as { sample(uv: unknown): { r: Node<'float'> } }).sample(screenUV).r
+      // What shines does not get darker in a corner.
+      const shine = smoothstep(0.25, 0.9, max(drawn.r, max(drawn.g, drawn.b)))
+      color = color.mul(mix(open, float(1), shine)) as Node<'vec3'>
+      if (level.bloom) color = color.add((bloom(drawn as never, 0.35, 0.5, 1.1) as unknown as Node<'vec4'>).rgb) as Node<'vec3'>
+      // Darker corners of the picture pull the eye to the table.
+      color = color.mul(float(1).sub(screenUV.sub(0.5).length().mul(1.15).pow(3).mul(0.55))) as Node<'vec3'>
+    }
+    // From here on the colors are those of the screen. FSR wants them so, and looks do too.
+    const finish = (from: Node<'vec3'>) => (renderOutput(vec4(from, 1) as never) as unknown as Node<'vec4'>).rgb as Node<'vec3'>
+    const finished = this.#paint(finish(color), picture, drawn, finish)
+    const output = vec4(mix(finished, this.#flash.color, this.#flash.level), 1)
     const pipeline = new RenderPipeline(this.#renderer)
+    pipeline.outputColorTransform = false
     if (this.#upscale && share < 1) {
-      // FSR wants the finished colors, as the screen shows them.
-      const small = rtt(renderOutput(finished as never) as never, 1, 1)
-      pipeline.outputColorTransform = false
+      const small = rtt(output as never, 1, 1)
       pipeline.outputNode = fsr1(small as never, 0.6 as never) as never
       this.#small = small as unknown as { setSize(width: number, height: number): void }
-    } else pipeline.outputNode = finished
+    } else pipeline.outputNode = output
     this.#pipeline = pipeline
+  }
+  #paint(color: Node<'vec3'>, picture: ReturnType<typeof pass>, drawn: Node<'vec4'>, finish: (from: Node<'vec3'>) => Node<'vec3'>): Node<'vec3'> {
+    if (!this.#look) return color
+    type Texture = { sample(uv: Node<'vec2'>): Node<'vec4'> }
+    const depth = picture.getTextureNode('depth') as unknown as Texture
+    try {
+      return this.#look.paint({
+        color, uv: screenUV as unknown as Node<'vec2'>, pixel: this.#lens.pixel as unknown as Node<'vec2'>, time: time as unknown as Node<'float'>,
+        at: (uv) => finish((drawn as unknown as Texture).sample(uv).rgb as Node<'vec3'>),
+        depth: (uv) => perspectiveDepthToViewZ(depth.sample(uv).r as never, this.#lens.near as never, this.#lens.far as never).negate() as unknown as Node<'float'>,
+      })
+    } catch (error) {
+      this.#onProblem?.(`The look "${this.#look.name}" failed: ${(error as Error).message}`)
+      this.#look = null
+      return color
+    }
   }
   #resize(): void {
     const width = Math.max(1, this.element.clientWidth)
@@ -824,6 +909,9 @@ export class Stage {
     this.#small?.setSize(Math.max(1, Math.round(width * scale * level.upscale)), Math.max(1, Math.round(height * scale * level.upscale)))
     this.#renderer.setSize(width, height, false)
     this.camera.setPicture(width, height, this.#cover)
+    // Never thinner than a pixel that is really drawn.
+    const { width: across, height: down } = this.drawn
+    this.#lens.pixel.value.set(1 / Math.max(1, Math.min(width, across)), 1 / Math.max(1, Math.min(height, down)))
   }
   /** Which walls and trees hide a creature or the place we look at. */
   #clearView(dt: number): void {
@@ -903,7 +991,7 @@ export class Stage {
     this.#watchPace(raw)
     const dt = Math.min(0.1, raw)
     this.#run('move', () => this.#move(dt, this.#clock.getElapsed()))
-    this.#run('draw', () => this.#paint(dt))
+    this.#run('draw', () => this.#draw(dt))
     this.#frames++
     this.#effort += (performance.now() - start - this.#effort) * 0.1
   }
@@ -918,7 +1006,8 @@ export class Stage {
       actor.stand(this.#height(actor.center.x, actor.center.y))
       actor.light(this.#land?.asset)
     }
-    const level = this.#view ? MOODS[this.#view.mood].lamps : 1
+    this.#host(dt, now)
+    const level = (this.#view ? MOODS[this.#view.mood].lamps : 1) * this.#house
     for (const { light, info, phase } of this.#lamps) {
       const flicker = Math.sin(now * 9 + phase) * 0.5 + Math.sin(now * 17.3 + phase * 2) * 0.3 + Math.sin(now * 4.1 + phase) * 0.4
       light.intensity = info.intensity * level * (1 + flicker * info.flicker)
@@ -942,8 +1031,12 @@ export class Stage {
     // Figures that only breathe need no new shadow every time.
     if (this.#tweens.size > 0 || this.#frames % 3 === 0) for (const light of [this.#sun, ...this.#lamps.map((lamp) => lamp.light)]) light.shadow.needsUpdate = true
   }
-  #paint(dt: number): void {
+  #draw(dt: number): void {
+    this.#lens.near.value = this.camera.camera.near
+    this.#lens.far.value = this.camera.camera.far
+    const before = this.#renderer.info.render.calls
     this.#pipeline?.render()
+    this.#passes = this.#renderer.info.render.calls - before
     const { active, marked } = this.#overlays
     this.#labels.update(dt, this.#actors.values(), this.camera.camera, this.#size.x, this.#size.y, new Set([this.#hovered, active, ...(marked ?? [])].filter((id) => id != null)))
   }

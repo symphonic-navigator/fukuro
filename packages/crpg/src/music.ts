@@ -2,12 +2,13 @@
 // the sound looks after the recordings. Nothing in here belongs to the state of the game.
 import { coverOf, type Area } from '@fukuro/world'
 import { z } from 'zod'
+import { paramFaults, ParamValuesSchema, withDefaults, type Param, type ParamValues } from './params.ts'
 
 const Name = z.string().regex(/^[a-z0-9-]+$/, 'only small letters, digits and hyphens')
 /** Says that nothing shall sound. */
 export const SILENCE = 'silence'
 /** A track, a list, "silence", or a script that names one of them. */
-export const MusicChoiceSchema = z.union([Name, z.strictObject({ script: z.string(), params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}) })])
+export const MusicChoiceSchema = z.union([Name, z.strictObject({ script: z.string(), params: ParamValuesSchema })])
 export type MusicChoice = z.infer<typeof MusicChoiceSchema>
 /** While nobody fights, in a fight, and what the place itself sounds like. */
 export const SceneMusicSchema = z.strictObject({ calm: MusicChoiceSchema.optional(), fight: MusicChoiceSchema.optional(), around: MusicChoiceSchema.optional() })
@@ -72,9 +73,9 @@ export interface MusicMoment extends Omit<MusicSituation, 'scene'> {
   day: number
   /** What is being chosen. */
   moment: MusicSlot
-  params: Readonly<Record<string, string | number | boolean>>
+  params: ParamValues
 }
-export interface MusicParam { kind: 'music' | 'number' | 'text' | 'yes-no'; doc: string; /** Without it the parameter has to be given. */ default?: string | number | boolean }
+export type MusicParam = Param<'music' | 'number' | 'text' | 'yes-no'>
 export interface MusicScript {
   name: string
   doc: string
@@ -100,7 +101,6 @@ export const MUSIC_SCRIPTS: MusicScript[] = [
 ]
 /** The scripts of a game before those that are always there. */
 const findScript = (name: string, own: readonly MusicScript[]) => [...own, ...MUSIC_SCRIPTS].find((script) => script.name === name)
-const withDefaults = (script: MusicScript, params: Record<string, string | number | boolean>) => ({ ...Object.fromEntries(Object.entries(script.params).flatMap(([key, param]) => (param.default === undefined ? [] : [[key, param.default]]))), ...params })
 
 /** The music of this moment by name: the piece itself, and the sound of the place under it. Null is silence. */
 export function chooseMusic(situation: MusicSituation, scripts: readonly MusicScript[] = [], problem: (text: string) => void = () => {}): { main: string | null; around: string | null } {
@@ -112,7 +112,7 @@ export function chooseMusic(situation: MusicSituation, scripts: readonly MusicSc
     const script = findScript(choice.script, scripts)
     if (!script) return problem(`There is no music script "${choice.script}".`), null
     try {
-      return script.run({ ...situation, scene: scene.name, ...hourOf(scene, clock), moment, params: withDefaults(script, choice.params) })
+      return script.run({ ...situation, scene: scene.name, ...hourOf(scene, clock), moment, params: withDefaults(script.params, choice.params) })
     } catch (error) {
       return problem(`The music script "${script.name}" failed: ${(error as Error).message}`), null
     }
@@ -134,16 +134,7 @@ export function musicFaults(scene: Pick<MusicSituation['scene'], 'music' | 'musi
     if (choice === undefined || typeof choice === 'string') return []
     const script = findScript(choice.script, scripts)
     if (!script) return [`${where}: there is no music script "${choice.script}". There are: ${known.join(', ')}.`]
-    const says = `${where}: the music script "${script.name}"`
-    return [
-      ...Object.keys(choice.params).filter((key) => !script.params[key]).map((key) => `${says} knows no "${key}". It knows: ${Object.keys(script.params).join(', ') || 'nothing'}.`),
-      ...Object.entries(script.params).flatMap(([key, param]) => {
-        const value = choice.params[key]
-        if (value === undefined) return param.default === undefined ? [`${says} needs "${key}": ${param.doc}`] : []
-        const wanted = { music: 'string', text: 'string', number: 'number', 'yes-no': 'boolean' }[param.kind]
-        return typeof value === wanted ? [] : [`${says}: "${key}" has to be ${{ music: 'the name of a track or a list', text: 'text', number: 'a number', 'yes-no': 'true or false' }[param.kind]}.`]
-      }),
-    ]
+    return paramFaults(`${where}: the music script "${script.name}"`, script.params, choice.params)
   })
   return [...twice, ...faults(scene.music, 'music'), ...areas.flatMap((area) => faults(area.music, `music area ${area.key}`))]
 }

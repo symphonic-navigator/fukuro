@@ -23,6 +23,15 @@ declare module 'virtual:music' {
   }
   export default music
 }
+declare module 'virtual:game-code' {
+  const game: {
+    /** The default export of "code/index.ts", if there is one. */
+    code: unknown
+    /** Files as data addresses, by name. */
+    files: Record<string, () => Promise<string>>
+  }
+  export default game
+}
 declare module 'virtual:scenes' {
   /** Scenes of the repository as YAML, by file name. */
   const scenes: Record<string, string>

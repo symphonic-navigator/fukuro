@@ -11,6 +11,7 @@
     "@fukuro/assets-heroes": "workspace:*",
     "@fukuro/blackbox": "workspace:*",
     "@fukuro/crpg": "workspace:*",
+    "@fukuro/game": "workspace:*",
     "@fukuro/portraits": "workspace:*",
     "@fukuro/render": "workspace:*",
     "@fukuro/rules": "workspace:*",

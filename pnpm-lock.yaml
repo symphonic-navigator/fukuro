@@ -47,6 +47,9 @@ importers:
       '@fukuro/crpg':
         specifier: workspace:*
         version: link:../../packages/crpg
+      '@fukuro/game':
+        specifier: workspace:*
+        version: link:../../packages/game
       '@fukuro/portraits':
         specifier: workspace:*
         version: link:../../packages/portraits
@@ -147,6 +150,12 @@ importers:
         specifier: 8.4.6
         version: 8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
 
+  code:
+    dependencies:
+      '@fukuro/game':
+        specifier: workspace:*
+        version: link:../packages/game
+
   music:
     dependencies:
       '@fukuro/crpg':
@@ -176,6 +185,37 @@ importers:
       '@fukuro/rules-data':
         specifier: workspace:*
         version: link:../rules-data
+
+  packages/game:
+    dependencies:
+      '@fukuro/crpg':
+        specifier: workspace:*
+        version: link:../crpg
+      '@fukuro/render':
+        specifier: workspace:*
+        version: link:../render
+      '@fukuro/story':
+        specifier: workspace:*
+        version: link:../story
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      three:
+        specifier: 0.188.0
+        version: 0.188.0
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.3.0(@types/react@19.3.4)
+      '@types/three':
+        specifier: 0.188.0
+        version: 0.188.0
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
 
   packages/portraits:
     dependencies:

@@ -20,8 +20,9 @@ Use this when new code runs in every picture, does work that may hang, or draws 
    ```
 
 2. Work whose errors somebody else handles, or whose result you need, goes through `during`. It only says where the program is, so that the next start can name an endless loop.
-3. Something that explains what comes later leaves a line: `recorder.crumb('Open: The Dry Cellar')`. A report carries the last 30.
-4. A program of your own makes a recorder and tells it where to keep its notes. `store` may throw, as in a sandboxed frame; then the notes stay in memory. `about` is asked for each report:
+3. The code of a game needs none of this. Its mistakes go through `Calls` in `packages/game`, and each gets a report with the name of the show, panel or screen.
+4. Something that explains what comes later leaves a line: `recorder.crumb('Open: The Dry Cellar')`. A report carries the last 30.
+5. A program of your own makes a recorder and tells it where to keep its notes. `store` may throw, as in a sandboxed frame; then the notes stay in memory. `about` is asked for each report:
 
    ```ts
    const recorder = new Recorder({ store: pageStore, id: PAGE, now: () => performance.now(), date: () => new Date(), about: () => ({ version: '1.2' }) })
@@ -29,8 +30,8 @@ Use this when new code runs in every picture, does work that may hang, or draws 
    ```
 
    Whoever uses the Studio's class gives the same two things to it: `new Studio({ notes: myStore, about: () => ({ version: '1.2' }) })`.
-5. Whatever has a renderer of its own calls `studio.lost(why)` when its chip is lost. The Studio then counts `studio.picture` up. Make your renderer anew when that number changes, and throw the old one away with `dispose()`.
-6. Keep nothing in the picture that is nowhere else. The new one is built from the state of the game, and only the camera is handed over (`after` in `StageOptions`).
+6. Whatever has a renderer of its own calls `studio.lost(why)` when its chip is lost. The Studio then counts `studio.picture` up. Make your renderer anew when that number changes, and throw the old one away with `dispose()`.
+7. Keep nothing in the picture that is nowhere else. The new one is built from the state of the game, and only the camera is handed over (`after` in `StageOptions`).
 
 ## Check
 

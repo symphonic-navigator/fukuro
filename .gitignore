@@ -15,3 +15,5 @@ music/*
 !music/package.json
 assets/heroes/files/*
 !assets/heroes/files/README.md
+code/files/*
+!code/files/README.md
