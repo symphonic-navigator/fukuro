@@ -160,7 +160,9 @@ export const CharacterSchema = z.strictObject({
   dialogue: idOf('dialogue').optional(),
 })
 export type CharacterDef = z.infer<typeof CharacterSchema>
-export const GroupSchema = z.strictObject({ id: idOf('group'), ...Common, name: z.string(), /** Its members take offence for each other. Without it, the setting aggro decides. */ aggro: z.boolean().optional() })
+/** What a group thinks of the party or of another group. The game decides what that means in a fight. */
+export const StanceSchema = z.enum(['ally', 'neutral', 'foe', 'extreme'])
+export const GroupSchema = z.strictObject({ id: idOf('group'), ...Common, name: z.string(), /** Its members take offence for each other. Without it, the setting aggro decides. */ aggro: z.boolean().optional(), /** What they think of the party, if nothing has happened yet. */ as: StanceSchema.optional(), /** And of other groups. */ toward: z.record(idOf('group'), StanceSchema).optional() })
 export type GroupDef = z.infer<typeof GroupSchema>
 export const ItemSchema = z.strictObject({
   id: idOf('item'), ...Common, name: z.string(), groups: z.array(idOf('group')).default([]),

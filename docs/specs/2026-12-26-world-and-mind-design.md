@@ -231,3 +231,15 @@ Stage 1:
 - Two squares can touch and still have a wall between them (`edges`), and one square can hold two places on both sides of a slanted wall.
 - Who joins a fight: everybody hostile who could walk to the party without opening a door. Stage 2 replaces this by what they notice.
 - Floors, stairs and objects are written into the scene file. The Studio shows them; its editor gets them in stage 4.
+
+Stage 2:
+
+- Factions are the groups a story already has. `as` and `toward` were added to them. A scene without a story may describe its own.
+- Guards look every half second of the game, not all the time, and keep a roll for a minute. So nobody gets seen just because the game asked often.
+- Sneaking is heard further than walking (30 to 15 feet), because hearing it only allows a roll. Walking within 15 feet is simply heard.
+- Lamps of the picture are the lamps of the rules. Nobody writes light twice.
+- `fled` and `parted` are new outcomes of a fight. Stories that know only `won` and `lost` take them as lost.
+- Heroes on the ground whose friends flee are carried off with an injury. A game can choose captivity or death.
+- Heroes who left a fight walk by themselves, or the player leads them round by round beside the fight.
+- Scenes are checked: groups without a faction, patrols without a way, locked doors on a round.
+- No torch to buy yet. The rule `sheds-light` is there for it.

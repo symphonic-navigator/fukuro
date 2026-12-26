@@ -78,7 +78,7 @@ describe('a bridge over a path', () => {
     expect(t.at('mira').x).toBeCloseTo(19.5)
   })
   it('a fight can take place above and below, and leaves everybody on their floor', () => {
-    const t = play({ ...bridge, creatures: [{ ...mira, at: [10.5, 6.5], height: 10 }, { key: 'gob', monster: 'creature.goblin', at: [10.5, 6.5] }] })
+    const t = play({ ...bridge, creatures: [{ ...mira, at: [10.5, 6.5], height: 10 }, { key: 'gob', monster: 'creature.goblin', as: 'neutral', at: [10.5, 6.5] }] })
     const begun = beginFight(t.world, [t.id('gob')], t.deps)
     if (!begun.ok) throw new Error(begun.reason)
     const { positions } = begun.state.encounter!
@@ -163,7 +163,7 @@ describe('a trapdoor', () => {
     expect(t.order({ do: 'go', who: id, to: t.to(2, 2) })).toBe('there is no way')
   })
   it('opened by a lever, it drops whoever stands on it', () => {
-    const t = play({ ...cellar, objects: [...cellar.objects, { kind: 'lever', key: 'lever', at: [1, 1], height: 10, does: [{ set: 'hatch', to: 'open' }] }], creatures: [{ ...mira, at: [2, 1.5], height: 10 }, { key: 'gob', monster: 'creature.goblin', at: [6, 6], height: 10 }] })
+    const t = play({ ...cellar, objects: [...cellar.objects, { kind: 'lever', key: 'lever', at: [1, 1], height: 10, does: [{ set: 'hatch', to: 'open' }] }], creatures: [{ ...mira, at: [2, 1.5], height: 10 }, { key: 'gob', monster: 'creature.goblin', as: 'neutral', at: [6, 6], height: 10 }] })
     expect(t.order({ do: 'use', who: t.id('mira'), object: 'lever', how: 'pull' })).toBeNull()
     expect(t.at('gob').height).toBe(0)
     expect(t.at('mira').height).toBe(10)
@@ -174,7 +174,7 @@ describe('a trapdoor', () => {
 describe('a door in a wall at 45 degrees', () => {
   const house = (state = 'closed') => ({
     size: [12, 12], walls: [{ asset: 'wall.stone', from: [0, 12], to: [5.3, 6.7], thickness: 0.4 }, { asset: 'wall.stone', from: [6.7, 5.3], to: [12, 0], thickness: 0.4 }],
-    objects: [{ kind: 'door', key: 'door', from: [5.3, 6.7], to: [6.7, 5.3], thickness: 0.3, state, dc: 20 }], creatures: [{ ...mira, at: [3, 3] }, { key: 'gob', monster: 'creature.goblin', at: [9, 9] }],
+    objects: [{ kind: 'door', key: 'door', from: [5.3, 6.7], to: [6.7, 5.3], thickness: 0.3, state, dc: 20 }], creatures: [{ ...mira, at: [3, 3] }, { key: 'gob', monster: 'creature.goblin', as: 'neutral', at: [9, 9] }],
   })
   it('opens by itself for whoever walks through', () => {
     const t = play(house())

@@ -13,6 +13,6 @@ hitDie: 8
 bab: 3
 saves: { fort: 4, ref: 1, will: 1 }
 naturalArmor: 5
-features: [feature.natural-weapons, feature.iron-will, feature.toughness]
+features: [feature.darkvision, feature.low-light-vision, feature.natural-weapons, feature.iron-will, feature.toughness]
 skills: { climb: 3, perception: 5 }
 equipment: [{ item: item.greatclub }, { item: item.hide }, { item: item.javelin }]

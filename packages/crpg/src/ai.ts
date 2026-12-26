@@ -9,6 +9,14 @@ export function chooseCommand(state: GameState, actor: string, content: Content)
   return look(state, content, (w) => think(w, actor))
 }
 
+/** For a hero who is too far away to do anything: closer to the fight, and nothing else. */
+export function runUp(state: GameState, actor: string, content: Content): AnyCommand {
+  return look(state, content, (w) => {
+    const o = optionsFor(w, actor)
+    if (o.standUp === null) return { type: 'stand-up', actor }
+    return approach(w, actor, o, w.present().filter((id) => !w.isAlly(actor, id) && w.isUp(id))) ?? { type: 'end-turn', actor }
+  })
+}
 /** Answers a question for a creature the AI plays. */
 export function decide(question: Question, state: GameState, content: Content): string {
   const has = (id: string) => question.options.some((o) => o.id === id)

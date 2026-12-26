@@ -5,4 +5,4 @@ size: medium
 speed: 30
 subtypes: [elf]
 scores: { dex: 2, int: 2, con: -2 }
-features: [feature.sleepless-blood, feature.elven-magic, feature.keen-senses, feature.elven-weapons]
+features: [feature.low-light-vision, feature.sleepless-blood, feature.elven-magic, feature.keen-senses, feature.elven-weapons]

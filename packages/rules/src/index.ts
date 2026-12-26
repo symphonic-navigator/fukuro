@@ -19,6 +19,7 @@ export { closest, lookupName, RULES, STATS, TAGS, type NameInfo, type RuleInfo }
 export * from './save.ts'
 export * from './schema.ts'
 export * from './secrets.ts'
+export { atPeace, enmityOf, standing, type Enmity } from './sides.ts'
 export * as space from './space.ts'
 export * from './state.ts'
 export { armorCheckPenalty, checkKind, checkNames, type CheckKind, heavyLoad, resizeDamage, sizeOf, skillRanks, SPACE } from './stats.ts'

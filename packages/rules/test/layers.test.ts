@@ -124,3 +124,23 @@ describe('falling', () => {
     expect(drop(25, [2, 3])).toEqual({ lost: 5, prone: true })
   })
 })
+
+describe('little light', () => {
+  const lit = (extra: Partial<BattleMap>) => {
+    const { t, mira, brute } = placed({ ...openField(10, 5), ...extra }, at(1, 1), at(2, 1))
+    const chance = () => t.look((w) => previewAttack(w, { attacker: mira, target: brute, slot: { weapon: Object.keys(w.state.items).find((i) => { const { where } = w.state.items[i]!; return where.at === 'worn' && where.creature === mira })!, label: 'attack', penalty: 0, offHand: false } }).missChance)
+    return { t, mira, chance }
+  }
+  it('hides: 20 percent when it is dim, 50 in the dark', () => {
+    expect(lit({}).chance()).toBe(0)
+    expect(lit({ dim: ['2,1'] }).chance()).toBe(20)
+    expect(lit({ dark: ['2,1'] }).chance()).toBe(50)
+    // The own place does not matter.
+    expect(lit({ dark: ['1,1'] }).chance()).toBe(0)
+  })
+  it('does not hide from eyes that are made for it', () => {
+    const { t, mira, chance } = lit({ dark: ['2,1'] })
+    t.edit((w) => w.applyFeature(mira, 'feature.night-eyes', { source: mira }))
+    expect(chance()).toBe(0)
+  })
+})

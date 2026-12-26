@@ -2,14 +2,13 @@
 // Time runs in beats, ten to a second. No clock and no chance in here, so the same orders always give the same world.
 import { addItem, change, container, COPPER, execute, look, sizeOf, SPACE, type BattleMap, type Content, type GameEvent, type GameState, type Point } from '@fukuro/rules'
 import { along, CELLS, findWay, placeNear, sees, steer, WALKER, type Ground, type Location, type Now, type ObjectStates, type Walker, type Way } from '@fukuro/world'
+import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { statesOf } from './ground.ts'
 import { belongsToParty, chestOf } from './goods.ts'
-import type { ObjectState, Scene, SceneObject } from './scene.ts'
+import { keepWatch, looksNow, watch } from './meet.ts'
+import type { Faction, ObjectState, Scene, SceneObject, Stance } from './scene.ts'
 import type { StoryWorld } from './story.ts'
 
-export const BEATS_PER_ROUND = 60
-/** Outside of a fight everybody walks at the same pace: 60 feet per round, in squares per beat. */
-export const PACE = 12 / BEATS_PER_ROUND
 /** How close one has to be to talk to somebody or to use something, in squares between the middles. */
 export const REACH = 1.6
 /** Over a counter one talks from a little further away. */
@@ -23,6 +22,42 @@ export interface Walk {
   spent: number
   /** Only to catch up with the leader. */
   follows?: true
+  /** Squares per beat, if it is not the usual pace. */
+  pace?: number
+}
+/** What somebody knows about somebody else who is against them. */
+export interface Notice {
+  level: 'suspicious' | 'aware'
+  /** Where they were seen or heard last. */
+  at: Location
+  /** In beats since the beginning of the game. */
+  since: number
+}
+/** Why somebody is not where they belong. */
+export interface Errand {
+  do: 'look' | 'search' | 'return'
+  to: Location
+  /** Where they go back to. */
+  home: Place
+  /** When they left. */
+  left: number
+  /** When they stop looking around. */
+  until: number
+}
+/** A fight that goes on in this world. */
+export interface Brawl {
+  /** Who was attacked: the side, for those who come later. */
+  attacked: string | null
+  /** Where it began, and so where its noise comes from. */
+  at: Location
+  /** On their way to it. */
+  coming: string[]
+  /** Rounds in which nobody saw an enemy. */
+  quiet: number
+  /** Round of the encounter up to which the world has moved. */
+  round: number
+  /** The sides from before the fight, by creature. */
+  sides: Record<string, string>
 }
 export interface March {
   /** Who goes ahead, and where they came along. The latest place is the last one. */
@@ -44,6 +79,28 @@ export interface RunState {
   piles: Record<string, Pile>
   /** What merchants have sold: entry in the stock → how many, and since when. */
   sold: Record<string, { since: number; counts: Record<string, number> }>
+  /** Entry of the scene → creature. */
+  ids: Record<string, string>
+  /** What the story has made of a faction. */
+  stances: Record<string, Stance>
+  /** Those who will not forget what the party has done to them. */
+  grudges: string[]
+  /** How many beats each patrol is behind its plan. */
+  patrols: Record<string, number>
+  /** When the patrols moved last, in beats since the beginning of the game. */
+  watched: number
+  /** Observer → whom they have noticed. */
+  notices: Record<string, Record<string, Notice>>
+  /** Dice are not thrown again as long as nothing has changed. */
+  rolls: Record<string, { total: number; clock: number }>
+  errands: Record<string, Errand>
+  /** Heroes on tiptoe. */
+  sneaking: string[]
+  /** Hidden creatures the party has noticed. */
+  spotted: string[]
+  /** Round by round, without a fight: how many squares each hero has gone in this round. Null: time runs freely. */
+  rounds: { gone: Record<string, number> } | null
+  brawl: Brawl | null
 }
 export interface Pile extends Place {
   name: string
@@ -52,9 +109,25 @@ export interface Pile extends Place {
   /** Somebody has been through it. */
   searched: boolean
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {} })
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null })
 
-export interface RunDeps { scene: Scene; ground: Ground; content: Content }
+/** Numbers a game can change. */
+export interface RunSettings {
+  /** How far one sees somebody who does not hide, in feet. */
+  sight: number
+  /** Outside of a fight a guard has a back: whoever is behind it is not seen. */
+  backs: boolean
+  /** How far a fight, somebody who walks and somebody who sneaks can be heard, in feet along the ways. */
+  fight: number
+  steps: number
+  sneaking: number
+  /** From how far away those who lie in wait jump out. */
+  ambush: number
+  /** What becomes of heroes who lie on the ground when the others flee: carried off with an injury, captured, or dead. */
+  leftBehind: 'carried' | 'captured' | 'dead'
+}
+export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried' }
+export interface RunDeps { scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings> }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. */
   | { do: 'pass'; beats: number; unseen?: readonly string[] }
@@ -66,6 +139,11 @@ export type Order =
   | { do: 'use'; who: string; object: string; how: Use }
   | { do: 'stay'; who: string; on: boolean }
   | { do: 'form'; formation: string }
+  /** On tiptoe, at half the pace. Without `who`: the whole party. */
+  | { do: 'sneak'; who?: string; on: boolean }
+  /** Round by round without a fight: the heroes go one after the other, and then the world has its six seconds. */
+  | { do: 'rounds'; on: boolean }
+  | { do: 'end-round' }
 export type RunEvent =
   | { type: 'arrived'; who: string }
   | { type: 'object'; object: string; state: ObjectState; by: string | null }
@@ -73,6 +151,14 @@ export type RunEvent =
   | { type: 'looks'; container: string; who: string }
   | { type: 'fell'; who: string; feet: number }
   | { type: 'climbs'; who: string }
+  /** An enemy grows suspicious. */
+  | { type: 'suspects'; by: string; who: string }
+  /** An enemy knows that a hero is there. That is where a fight begins. `ambush`: they have lain in wait. */
+  | { type: 'noticed'; by: string; who: string; ambush: boolean }
+  /** A hero notices somebody who hides. */
+  | { type: 'spotted'; who: string; by: string }
+  /** Nobody can go any further: the round is over for the heroes. */
+  | { type: 'round-over' }
   /** Something the rules have done, such as a check or damage. */
   | { type: 'rules'; event: GameEvent }
 export type Acted = { ok: true; world: StoryWorld; events: RunEvent[] } | { ok: false; because: string }
@@ -178,12 +264,16 @@ export function inReach(world: StoryWorld, who: string, object: SceneObject): bo
 }
 
 /** One world being changed. Everything it holds is its own copy. */
-class Draft {
+export class Draft {
   world: StoryWorld
   events: RunEvent[] = []
+  /** Where everybody was a beat ago. */
+  before: Readonly<Places>
   readonly deps: RunDeps
   constructor(world: StoryWorld, deps: RunDeps) {
-    this.world = { ...world, places: { ...world.places }, walks: { ...world.walks }, objects: { ...world.objects }, march: { ...world.march, trail: [...world.march.trail] } }
+    this.world = { ...world, places: { ...world.places }, walks: { ...world.walks }, objects: { ...world.objects }, march: { ...world.march, trail: [...world.march.trail] },
+      patrols: { ...world.patrols }, notices: { ...world.notices }, rolls: { ...world.rolls }, errands: { ...world.errands }, sneaking: [...world.sneaking], spotted: [...world.spotted], ...(world.rounds ? { rounds: { gone: { ...world.rounds.gone } } } : {}) }
+    this.before = world.places
     this.deps = deps
   }
   run(command: Parameters<typeof execute>[1]): void {
@@ -238,6 +328,8 @@ class Draft {
     }
     return true
   }
+  /** Beats since the beginning of the game. */
+  get time(): number { return this.world.game.clock * BEATS_PER_ROUND + this.world.beat }
   beat(): void {
     this.world.beat++
     if (this.world.beat < BEATS_PER_ROUND) return
@@ -277,6 +369,8 @@ class Draft {
     } else world.places[id] = placeAt(ground, on.at, facing)
     if (on.done) { delete world.walks[id]; this.events.push({ type: 'arrived', who: id }) } else world.walks[id] = { ...walk, spent }
   }
+  /** Squares per beat. On tiptoe it is half of it. */
+  paceOf(id: string): number { return this.world.sneaking.includes(id) ? PACE / 2 : PACE }
   /** The others go where the leader went. */
   follow(ids: string[], keys: readonly string[], unseen: ReadonlySet<string>): void {
     const { world, deps: { ground, content } } = this
@@ -295,15 +389,17 @@ class Draft {
     rest.filter((id) => !march.alone.includes(id)).forEach((id, i) => {
       const place = places[id]!
       const walk = world.walks[id]
-      if (walk && !walk.follows) return this.walkOn(id, PACE, keys)
+      if (walk && !walk.follows) return this.walkOn(id, this.paceOf(id), keys)
       const [back, side] = slots[i % slots.length]!
       const goal = this.#behind(ahead, back + 3.5 * Math.floor(i / slots.length), side, now)
       if (!goal) return
       const far = Math.hypot(goal.x - place.x, goal.y - place.y) + (Math.abs(ground.heightAt(goal) - place.height) > 3 ? 100 : 0)
       if (far < 0.12) { delete world.walks[id]; return }
       const walker = walkerOf(world.game, content, id, { keys })
-      const pace = PACE * (far > 3 ? 1.6 : far > 1.2 ? 1.25 : 1)
-      if (far > 8 && unseen.has(id) && findWay(ground, place, goal, now, walker)) {
+      // On tiptoe nobody hurries, and nobody is put anywhere.
+      const tiptoe = world.sneaking.includes(id)
+      const pace = tiptoe ? this.paceOf(id) * (far > 1.2 ? 1.1 : 1) : PACE * (far > 3 ? 1.6 : far > 1.2 ? 1.25 : 1)
+      if (far > 8 && !tiptoe && unseen.has(id) && findWay(ground, place, goal, now, walker)) {
         delete world.walks[id]
         places[id] = placeAt(ground, goal, ahead.facing)
         return
@@ -386,6 +482,50 @@ function across(deps: RunDeps, from: Location, to: Location, now: Now, walker: W
   return spot && findWay(deps.ground, from, spot, now, walker)
 }
 
+/** How far a hero gets in one round, in squares: two moves. */
+export const strideOf = (world: StoryWorld, content: Content, id: string): number =>
+  (look(world.game, content, (w) => w.stat(id, 'speed').total) * 2) / 5 / (world.sneaking.includes(id) ? 2 : 1)
+/** Without a fight, but round by round: one hero walks, and everything else holds its breath. */
+function walkInRounds(draft: Draft, order: Extract<Order, { do: 'pass' | 'steer' }>, keys: readonly string[]): Acted {
+  const { world, deps: { ground, content } } = draft
+  const gone = world.rounds!.gone
+  for (let i = 0; i < order.beats; i++) {
+    draft.before = world.places
+    world.places = { ...world.places }
+    const ids = marching(world, content)
+    for (const id of ids) {
+      const left = strideOf(world, content, id) - (gone[id] ?? 0)
+      const from = world.places[id]!
+      const pace = Math.min(left, draft.paceOf(id))
+      if (order.do === 'steer' && order.who === id) {
+        delete world.walks[id]
+        if (left > 1e-6) {
+          const to = steer(ground, from, order.direction, pace * Math.min(1, Math.hypot(...order.direction)), nowOf(world, content, [id]), walkerOf(world.game, content, id, { keys: [...keys] }))
+          draft.openAhead(id, from, to, keys)
+          world.places[id] = placeAt(ground, to, facingTo(from, to, from.facing))
+        }
+      } else if (world.walks[id]) {
+        if (left > 1e-6) draft.walkOn(id, pace, keys)
+        else { delete world.walks[id]; draft.events.push({ type: 'arrived', who: id }) }
+      }
+      const to = world.places[id]!
+      gone[id] = (gone[id] ?? 0) + Math.hypot(to.x - from.x, to.y - from.y)
+    }
+    if (ids.some((id) => world.places[id] !== draft.before[id]) && watch(draft)) break
+  }
+  return { ok: true, world, events: draft.events }
+}
+/** The world gets the time the heroes have used up. */
+function worldsTurn(draft: Draft, beats: number): void {
+  for (let i = 0; i < beats; i++) {
+    draft.before = draft.world.places
+    draft.world.places = { ...draft.world.places }
+    draft.beat()
+    keepWatch(draft)
+    if (looksNow(draft) && watch(draft)) return
+  }
+}
+
 export function act(world: StoryWorld, order: Order, deps: RunDeps): Acted {
   const { scene, ground, content } = deps
   const draft = new Draft(world, deps)
@@ -399,8 +539,12 @@ export function act(world: StoryWorld, order: Order, deps: RunDeps): Acted {
       const keys = keysOf(world, scene)
       const unseen = new Set(order.unseen ?? [])
       const steered = order.do === 'steer' ? order.who : null
+      if (world.rounds) return walkInRounds(draft, order, keys)
       for (let i = 0; i < order.beats; i++) {
+        draft.before = draft.world.places
+        draft.world.places = { ...draft.world.places }
         draft.beat()
+        keepWatch(draft)
         if (order.do === 'steer') {
           delete draft.world.walks[order.who]
           draft.world.march.leader === order.who || Object.assign(draft.world.march, { leader: order.who, trail: [] })
@@ -408,7 +552,7 @@ export function act(world: StoryWorld, order: Order, deps: RunDeps): Acted {
           const from = draft.world.places[order.who]!
           const walker = walkerOf(draft.world.game, content, order.who, { keys })
           const strength = Math.min(1, Math.hypot(...order.direction))
-          const to = steer(ground, from, order.direction, PACE * strength, nowOf(draft.world, content, ids), walker)
+          const to = steer(ground, from, order.direction, draft.paceOf(order.who) * strength, nowOf(draft.world, content, ids), walker)
           const long = Math.hypot(...order.direction) || 1
           const ahead = { x: to.x + (order.direction[0] / long) * 0.7, y: to.y + (order.direction[1] / long) * 0.7, layer: to.layer }
           draft.openAhead(order.who, from, ahead, keys)
@@ -418,8 +562,10 @@ export function act(world: StoryWorld, order: Order, deps: RunDeps): Acted {
         }
         const ids = marching(draft.world, content)
         const [leader] = ids
-        for (const id of Object.keys(draft.world.walks).sort()) if (id !== steered && (id === leader || !ids.includes(id) || draft.world.march.alone.includes(id))) draft.walkOn(id, PACE, keys)
+        for (const id of Object.keys(draft.world.walks).sort()) if (id !== steered && (id === leader || !ids.includes(id) || draft.world.march.alone.includes(id)) && !draft.world.errands[id]) draft.walkOn(id, draft.paceOf(id), keys)
         draft.follow(ids, keys, unseen)
+        // Whatever happens after somebody was noticed belongs to the fight.
+        if (looksNow(draft) && watch(draft)) break
       }
       return done()
     }
@@ -444,6 +590,27 @@ export function act(world: StoryWorld, order: Order, deps: RunDeps): Acted {
       draft.world.walks[order.who] = { way, spent: 0 }
       return done()
     }
+    case 'sneak': {
+      const who = order.who === undefined ? marching(world, content) : [order.who]
+      const others = world.sneaking.filter((id) => !who.includes(id))
+      draft.world.sneaking = order.on ? [...others, ...who] : others
+      return done()
+    }
+    case 'rounds': {
+      if (order.on === (world.rounds !== null)) return done()
+      if (order.on) { draft.world.rounds = { gone: {} }; draft.world.walks = {}; return done() }
+      // What the heroes have used up, the world still has to get.
+      const used = Math.max(0, ...Object.entries(world.rounds!.gone).map(([id, far]) => (world.places[id] ? far / strideOf(world, content, id) : 0)))
+      draft.world.rounds = null
+      worldsTurn(draft, Math.round(Math.min(1, used) * BEATS_PER_ROUND))
+      return done()
+    }
+    case 'end-round':
+      if (!world.rounds) return no('time runs freely')
+      draft.world.walks = Object.fromEntries(Object.entries(draft.world.walks).filter(([id]) => draft.world.errands[id]))
+      worldsTurn(draft, BEATS_PER_ROUND)
+      draft.world.rounds = { gone: {} }
+      return done()
     case 'stop':
       for (const id of Object.keys(draft.world.walks)) if (order.who === undefined || order.who === id) delete draft.world.walks[id]
       return done()

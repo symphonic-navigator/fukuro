@@ -168,12 +168,20 @@ export const BattleMapSchema = z.strictObject({
   ledges: z.array(z.string()).optional(),
   /** Only by squeezing: every step counts double, and -4 on attacks and AC. */
   tight: z.array(z.string()).optional(),
+  /** Squares with little light, and with none. */
+  dim: z.array(z.string()).optional(),
+  dark: z.array(z.string()).optional(),
   /** Steps between layers, ladders, jumps. The cost is in feet. */
   links: z.array(z.strictObject({ from: z.string(), to: z.string(), kind: z.string(), cost: z.number(), oneWay: z.boolean().optional() })).optional(),
 })
 export type BattleMap = z.infer<typeof BattleMapSchema>
 
 export type Command = { type: string; actor?: string; [key: string]: Json | undefined }
+
+const Sides = z.tuple([z.string(), z.string()])
+/** What two sides think of each other. 0: friends, 1: enemies, 2: they hate each other more than anybody else. */
+export const EnmitySchema = z.strictObject({ sides: Sides, level: z.number().int().min(0).max(2) })
+export const OUTCOMES = ['victory', 'fled', 'parted'] as const
 
 export const EncounterSchema = z.strictObject({
   map: BattleMapSchema,
@@ -195,8 +203,18 @@ export const EncounterSchema = z.strictObject({
   waiting: z.array(z.string()).default([]),
   /** Spells that take a round, by caster: they work just before the caster's next turn, unless something breaks them. */
   casting: z.record(z.string(), Data),
-  /** The winning side once it is over. */
+  /** The winning side once it is over, or "nobody". */
   winner: z.string().nullable(),
+  /** How it ended. Fled: nobody of the party is left standing here, and somebody got away. Parted: without a winner. */
+  outcome: z.enum(OUTCOMES).nullable().default(null),
+  /** Only what is said about two sides. Without a word they are enemies. */
+  enmity: z.array(EnmitySchema).default([]),
+  /** Enemies who fight a third side together. A broken one stays broken in this fight. */
+  truces: z.array(z.strictObject({ sides: Sides, state: z.enum(['holds', 'ending', 'broken']) })).default([]),
+  /** Who has got away, and is out of it until it is over. */
+  gone: z.array(z.string()).default([]),
+  /** Who strikes first in the surprise round, whatever the dice say. */
+  first: z.string().nullable().default(null),
 })
 export type Encounter = z.infer<typeof EncounterSchema>
 

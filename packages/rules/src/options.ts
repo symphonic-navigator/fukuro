@@ -3,7 +3,7 @@ import { actionsOf, areaOf, castable, costOf, maxTargets, rangeOf, spellFailure,
 import { spellbooks } from './build.ts'
 import * as combat from './combat.ts'
 import { atHand } from './containers.ts'
-import { COMMANDS, costProblem, moveSpeed, tripProblem } from './commands.ts'
+import { COMMANDS, costProblem, moveSpeed, rushProblem, tripProblem } from './commands.ts'
 import type { Cost } from './schema.ts'
 import * as space from './space.ts'
 import type { AttackSlot, Point, Turn } from './state.ts'
@@ -51,11 +51,15 @@ export interface Options {
   charge: TargetOption[]
   trip: TargetOption[]
   disarm: TargetOption[]
+  'bull-rush': TargetOption[]
   actions: AimedOption[]
   spells: SpellOption[]
   potions: { item: string; name: string; action: string; problem: string | null }[]
   standUp: string | null
   totalDefense: string | null
+  /** Getting out of the fight: alone, or everybody together. */
+  escape: string | null
+  escapeAll: string | null
   search: string | null
 }
 
@@ -85,8 +89,8 @@ export function optionsFor(w: World, actor: string): Options {
     ? 'cannot attack now'
     : running ? (turn.move >= 1 || turn.move === -1 ? null : 'has moved since the first attack') : (costProblem(w, actor, 'full-round') ?? (turn.moved ? 'has already moved' : null))
 
-  const simple = (type: 'charge' | 'trip' | 'disarm'): TargetOption[] => enemies.map((target) => {
-    const problem = type === 'trip' ? (attackProblem ?? tripProblem(w, actor, target)) : COMMANDS[type].problem(w, { type, actor, target } as never)
+  const simple = (type: 'charge' | 'trip' | 'disarm' | 'bull-rush'): TargetOption[] => enemies.map((target) => {
+    const problem = type === 'trip' || type === 'bull-rush' ? (attackProblem ?? (type === 'trip' ? tripProblem : rushProblem)(w, actor, target)) : COMMANDS[type].problem(w, { type, actor, target } as never)
     return { target, problem, chance: null }
   })
 
@@ -118,7 +122,7 @@ export function optionsFor(w: World, actor: string): Options {
     actor, turn, attacks, styles: combat.attackStyles(w, actor),
     fullAttack: { problem: fullProblem, slots, running, targets: enemies.filter((target) => slots.some((slot) => combat.canReach(w, actor, target, slot.weapon) === null)) },
     ...movement(w, actor, turn),
-    charge: simple('charge'), trip: simple('trip'), disarm: simple('disarm'),
+    charge: simple('charge'), trip: simple('trip'), disarm: simple('disarm'), 'bull-rush': simple('bull-rush'),
     actions: actionsOf(w, actor).map((id) => aimed(id, w.stat(actor, 'level').total)),
     spells,
     potions: atHand(w, actor).flatMap((item) => {
@@ -127,6 +131,7 @@ export function optionsFor(w: World, actor: string): Options {
     }),
     standUp: w.has(actor, 'feature.prone') ? costProblem(w, actor, 'move') : 'is not on the ground',
     totalDefense: costProblem(w, actor, 'standard'),
+    escape: tooClose(w, actor, [actor]), escapeAll: tooClose(w, actor, w.present().filter((id) => w.isUp(id) && w.isOwn(id, actor))),
     search: COMMANDS.search.problem(w, { type: 'search', actor }),
   }
 }
@@ -147,4 +152,12 @@ function movement(w: World, actor: string, turn: Turn): Pick<Options, 'moves' | 
 /** The squares an area would cover, for the preview under the pointer. */
 export function areaPreview(w: World, actor: string, actionId: string, casterLevel: number, at: Point): Point[] {
   return areaOf(w, { actor, action: w.content.action(actionId), casterLevel }, at)
+}
+
+function tooClose(w: World, actor: string, leaving: string[]): string | null {
+  for (const id of leaving) {
+    const near = combat.escapeProblem(w, id)
+    if (near) return `${w.name(near.by)} is too close${id === actor ? '' : ` to ${w.name(id)}`}: it takes ${near.feet} feet`
+  }
+  return null
 }

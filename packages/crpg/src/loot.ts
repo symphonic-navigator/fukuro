@@ -1,5 +1,5 @@
 // What the fallen leave behind, and things that lie on the ground.
-import { BAG, change, container, itemsIn, type BattleMap, type Content, type GameState, type Point } from '@fukuro/rules'
+import { BAG, change, container, itemsIn, look, type Content, type GameState, type Point } from '@fukuro/rules'
 import type { Ground, Location } from '@fukuro/world'
 import { belongsToParty, moneyIn, moveItems, type GoodsDeps, type Moved } from './goods.ts'
 import { purseOf } from './party.ts'
@@ -41,12 +41,14 @@ export function layBodies(world: StoryWorld, content: Content, fallen: readonly 
 }
 
 /** After a fight. What the party threw comes back to the bag, everything else on the ground joins the closest body. */
-export function layLoot(before: StoryWorld, after: StoryWorld, map: BattleMap | null, { ground, content }: { ground: Ground; content: Content }): StoryWorld {
+export function layLoot(before: StoryWorld, fought: GameState, after: StoryWorld, { ground, content }: { ground: Ground; content: Content }): StoryWorld {
+  const { encounter } = fought
+  const map = encounter?.map ?? null
   // Enemies who are down but not dead: whoever has a part in the story keeps what they have.
   const cast = new Set(Object.values(after.creatures))
-  const beaten = after.game.encounter?.winner === 'heroes' ? Object.keys(after.game.encounter.positions).filter((id) => !cast.has(id) && after.game.creatures[id]?.side === 'monsters') : []
+  const beaten = encounter?.winner !== 'heroes' ? [] : look(fought, content, (w) => Object.keys(encounter.positions).filter((id) => !cast.has(id) && fought.creatures[id] && fought.creatures[id].side !== 'heroes' && !w.isUp(id)))
   let world = layBodies(after, content, beaten)
-  const standing = world.game.party.some((m) => !world.game.creatures[m.creature]?.dead)
+  const standing = encounter?.outcome !== 'fled' && world.game.party.some((m) => !world.game.creatures[m.creature]?.dead)
   const lying = Object.values(world.game.items).filter((i) => i.where.at === 'ground')
   if (lying.length === 0) return world
   const ours = lying.filter((i) => standing && before.game.items[i.id] && belongsToParty(before.game, before.game.items[i.id]!)).map((i) => i.id)

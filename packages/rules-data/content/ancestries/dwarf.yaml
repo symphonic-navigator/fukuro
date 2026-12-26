@@ -5,4 +5,4 @@ size: medium
 speed: 20
 subtypes: [dwarf]
 scores: { con: 2, wis: 2, cha: -2 }
-features: [feature.steady-pace, feature.hardy, feature.stability, feature.giant-dodger, feature.old-grudges, feature.dwarven-weapons]
+features: [feature.darkvision, feature.steady-pace, feature.hardy, feature.stability, feature.giant-dodger, feature.old-grudges, feature.dwarven-weapons]

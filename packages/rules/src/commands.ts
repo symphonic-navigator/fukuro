@@ -10,8 +10,9 @@ import type { GameEvent } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
 import { SLOTS, type Cost, type Json } from './schema.ts'
 import { search } from './secrets.ts'
+import { breakPeace } from './sides.ts'
 import * as space from './space.ts'
-import { BattleMapSchema, PointSchema, type Command, type GameState, type Turn } from './state.ts'
+import { BattleMapSchema, EnmitySchema, OUTCOMES, PointSchema, type Command, type GameState, type Turn } from './state.ts'
 import { QuestionSignal, Refusal, RuleError, World, type Question } from './world.ts'
 
 export type Result =
@@ -95,6 +96,7 @@ function strike(w: World, id: string, target: string, slot: combat.AttackOptions
   if (p.ranged && w.rule(id, 'provokes-by-shooting', { tags: p.tags })) combat.provoke(w, id, 'shooting')
   if (slot.weapon === 'unarmed' && !w.rule(id, 'unarmed-threatens')) combat.provoke(w, id, 'maneuver', { only: target })
   if (!w.isUp(id)) return
+  breakPeace(w, id, target)
   combat.resolveAttack(w, { attacker: id, target, slot, ...options })
   if (options.thrown && w.state.items[slot.weapon]) {
     const at = combat.fight(w).positions[target]
@@ -119,12 +121,13 @@ export function previewManeuver(w: World, id: string, target: string, kind: stri
 /** Without a weapon in hand it is harder to take one away. */
 const disarmBonus = (w: World, id: string): number => { const weapon = combat.mainWeapon(w, id); return weapon === 'unarmed' || weapon.startsWith('natural') ? -4 : 0 }
 /** What the die has to do for a trip or for disarming somebody. */
-export function maneuverRoll(w: World, id: string, target: string, kind: 'trip' | 'disarm'): { roll: Roll; parts: CountedPart[]; goalParts: CountedPart[] } {
+export function maneuverRoll(w: World, id: string, target: string, kind: 'trip' | 'disarm' | 'bull-rush'): { roll: Roll; parts: CountedPart[]; goalParts: CountedPart[] } {
   const { cmb, cmd } = previewManeuver(w, id, target, kind)
   const extra = kind === 'disarm' ? disarmBonus(w, id) : 0
   return { roll: { goal: cmd.total, bonus: cmb.total + extra }, parts: stack([...cmb.parts, ...(extra ? [{ value: extra, type: 'untyped' as const, label: 'no weapon in hand', source: 'situation' }] : [])]).parts, goalParts: cmd.parts }
 }
 export function maneuver(w: World, id: string, target: string, kind: string, options: { provokes?: boolean; bonus?: number; tags?: string[] } = {}): { success: boolean; margin: number } {
+  breakPeace(w, id, target)
   if (options.provokes !== false && w.rule(id, 'provokes-by-maneuver', { tags: [kind] })) {
     combat.provoke(w, id, 'maneuver', { only: target })
     if (!w.isUp(id)) return { success: false, margin: -99 }
@@ -144,12 +147,20 @@ export function knockProne(w: World, target: string, source: string): boolean {
   return w.applyFeature(target, 'feature.prone', { source }) !== null
 }
 export function tripProblem(w: World, id: string, target: string): string | null {
-  if (w.isAlly(id, target)) return 'only against enemies'
+  if (w.isOwn(id, target)) return 'only against enemies'
   if (w.rule(target, 'prone')) return 'already on the ground'
   if (w.rule(target, 'immune.trip')) return 'cannot be tripped'
   if (space.sideOf(w, target) > space.sideOf(w, id) + 1) return 'too big'
   return combat.canReach(w, id, target, combat.mainWeapon(w, id))
 }
+
+export function rushProblem(w: World, id: string, target: string): string | null {
+  if (w.isOwn(id, target)) return 'only against enemies'
+  if (space.sideOf(w, target) > space.sideOf(w, id) + 1) return 'too big'
+  return combat.canReach(w, id, target, combat.mainWeapon(w, id))
+}
+const leaving = (w: World, c: { actor: string; all: boolean }): string[] =>
+  (c.all ? combat.fight(w).order.map((e) => e.creature).filter((id) => w.isUp(id) && w.isOwn(id, c.actor)) : [c.actor])
 
 export const COMMANDS = {
   move: command({
@@ -268,7 +279,7 @@ export const COMMANDS = {
       return firstProblem(
         free(w, c.actor, 'can-move'), free(w, c.actor, 'can-attack'), costProblem(w, c.actor, 'full-round'), turnOf(w, c.actor).stepped ? 'has already taken a 5-foot step' : null,
         w.rule(c.actor, 'prone') ? 'is lying on the ground' : null,
-        w.state.creatures[c.target] && !w.isAlly(c.actor, c.target) && !w.creature(c.target).dead ? null : 'no such enemy',
+        w.state.creatures[c.target] && !w.isOwn(c.actor, c.target) && !w.creature(c.target).dead ? null : 'no such enemy',
         () => (combat.sees(w, c.actor, c.target) ? null : 'cannot be seen'),
         () => (combat.profile(w, c.actor, combat.mainWeapon(w, c.actor)).ranged ? 'needs a melee weapon' : null),
         () => { const path = combat.chargePath(w, c.actor, c.target); return typeof path === 'string' ? path : null },
@@ -333,7 +344,7 @@ export const COMMANDS = {
     schema: z.strictObject({ type: z.literal('disarm'), actor, target: z.string() }),
     turn: true,
     problem: (w, c) => firstProblem(
-      free(w, c.actor, 'can-attack'), costProblem(w, c.actor, 'standard'), w.state.creatures[c.target] && !w.isAlly(c.actor, c.target) ? null : 'no such enemy',
+      free(w, c.actor, 'can-attack'), costProblem(w, c.actor, 'standard'), w.state.creatures[c.target] && !w.isOwn(c.actor, c.target) ? null : 'no such enemy',
       () => (inSlot(w, c.target, 'main-hand') ? null : 'holds nothing'), () => combat.canReach(w, c.actor, c.target, combat.mainWeapon(w, c.actor)),
     ),
     run(w, c) {
@@ -342,6 +353,17 @@ export const COMMANDS = {
       const loser = success ? c.target : margin <= -10 && margin > -99 ? c.actor : null
       const item = loser ? inSlot(w, loser, 'main-hand') : undefined
       if (item && loser) dropItem(w, item.id, loser)
+    },
+  }),
+  'bull-rush': command({
+    doc: 'Push an enemy straight back, instead of an attack: 5 feet, and 5 more for every 5 above their defense. Over an edge they fall.',
+    schema: z.strictObject({ type: z.literal('bull-rush'), actor, target: z.string() }),
+    turn: true,
+    problem: (w, c) => firstProblem(free(w, c.actor, 'can-attack'), costProblem(w, c.actor, 'standard'), w.state.creatures[c.target] ? null : 'no such target', () => rushProblem(w, c.actor, c.target)),
+    run(w, c) {
+      pay(w, c.actor, 'standard')
+      const { success, margin } = maneuver(w, c.actor, c.target, 'bull-rush')
+      if (success) combat.push(w, c.target, c.actor, 1 + Math.max(0, Math.floor(margin / 5)))
     },
   }),
   cast: command({
@@ -503,15 +525,59 @@ export const COMMANDS = {
     run: (w) => combat.endTurn(w),
   }),
   'start-combat': command({
-    doc: 'Begin a fight: everyone goes to the nearest free square, initiative is rolled. The unaware miss the surprise round.',
-    schema: z.strictObject({ type: z.literal('start-combat'), map: BattleMapSchema, positions: z.record(z.string(), PointSchema), unaware: z.array(z.string()).default([]) }),
+    doc: 'Begin a fight: everyone goes to the nearest free square, initiative is rolled. The unaware miss the surprise round, and `first` strikes first in it. `enmity` says which sides are friends (0) or hate each other most (2); the others are enemies.',
+    schema: z.strictObject({ type: z.literal('start-combat'), map: BattleMapSchema, positions: z.record(z.string(), PointSchema), unaware: z.array(z.string()).default([]), enmity: z.array(EnmitySchema).default([]), first: z.string().optional() }),
     turn: false,
     problem: (w, c) => firstProblem(
       w.state.encounter && w.state.encounter.winner === null ? 'a fight is already going on' : null,
       Object.keys(c.positions).every((id) => w.state.creatures[id]) ? null : 'someone in the list does not exist',
       () => (new Set(Object.keys(c.positions).filter((id) => w.isUp(id)).map((id) => w.creature(id).side)).size < 2 ? 'a fight needs two sides' : null),
     ),
-    run: (w, c) => combat.startCombat(w, c.positions, c.map, c.unaware),
+    run: (w, c) => combat.startCombat(w, c.positions, c.map, c.unaware, { enmity: c.enmity, first: c.first }),
+  }),
+  'join-combat': command({
+    doc: 'Creatures come into a running fight. They roll initiative and act when the order comes to them. `sides` says on which side they fight, if it is not the one they had.',
+    schema: z.strictObject({ type: z.literal('join-combat'), creatures: z.record(z.string(), PointSchema), enmity: z.array(EnmitySchema).default([]), sides: z.record(z.string(), z.string()).default({}) }),
+    turn: false,
+    problem: (w, c) => firstProblem(
+      w.state.encounter && w.state.encounter.winner === null ? null : 'there is no fight going on',
+      Object.keys(c.creatures).every((id) => w.state.creatures[id]) ? null : 'someone in the list does not exist',
+      () => { const known = Object.keys(c.creatures).find((id) => w.state.encounter!.positions[id]); return known === undefined ? null : `${w.name(known)} is in the fight already` },
+    ),
+    run(w, c) {
+      for (const [id, side] of Object.entries(c.sides)) if (c.creatures[id]) w.creature(id).side = side
+      combat.comeLate(w, c.creatures, c.enmity)
+    },
+  }),
+  escape: command({
+    doc: 'Get out of the fight, and stay out of it until it is over. No enemy may be near. `all`: everybody on this side who still stands.',
+    schema: z.strictObject({ type: z.literal('escape'), actor, all: z.boolean().default(false) }),
+    turn: true,
+    problem(w, c) {
+      for (const id of leaving(w, c)) {
+        const near = combat.escapeProblem(w, id)
+        if (near) return `${w.name(near.by)} is too close${id === c.actor ? '' : ` to ${w.name(id)}`}: it takes ${near.feet} feet`
+      }
+      return null
+    },
+    run: (w, c) => combat.escape(w, leaving(w, c)),
+  }),
+  'end-combat': command({
+    doc: 'The fight is over because somebody says so: a goal has been reached, or the two sides have lost each other.',
+    schema: z.strictObject({ type: z.literal('end-combat'), winner: z.string().default('nobody'), outcome: z.enum(OUTCOMES).default('parted') }),
+    turn: false,
+    problem: (w) => (w.state.encounter && w.state.encounter.winner === null ? null : 'there is no fight going on'),
+    run: (w, c) => combat.closeCombat(w, c.winner, c.outcome),
+  }),
+  'change-map': command({
+    doc: 'The squares are others now: a door has opened, a bridge has come down.',
+    schema: z.strictObject({ type: z.literal('change-map'), map: BattleMapSchema }),
+    turn: false,
+    problem: (w) => (w.state.encounter ? null : 'there is no fight going on'),
+    run(w, c) {
+      w.state.encounter!.map = c.map
+      w.touch()
+    },
   }),
   'leave-combat': command({
     doc: 'Close a finished fight.',

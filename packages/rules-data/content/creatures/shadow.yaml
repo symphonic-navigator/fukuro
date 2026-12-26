@@ -13,5 +13,5 @@ hitDie: 8
 bab: 2
 saves: { fort: 1, ref: 1, will: 3 }
 attacks: [{ name: Incorporeal Touch, damage: "0", types: [negative], touch: true, features: [feature.strength-drain] }]
-features: [feature.natural-weapons, feature.undead-traits, feature.incorporeal, feature.channel-resistance-2, feature.dodge]
+features: [feature.darkvision, feature.natural-weapons, feature.undead-traits, feature.incorporeal, feature.channel-resistance-2, feature.dodge]
 skills: { stealth: 6, perception: 7 }

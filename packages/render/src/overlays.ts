@@ -5,10 +5,10 @@ import { FOOT } from './actors.ts'
 import type { Overlays, SquareKind } from './view.ts'
 
 export const SQUARE_COLORS: Record<SquareKind, string> = {
-  reach: '#4aa8ff', far: '#ffc04a', zone: '#b9a3ff', area: '#ff7a2f', danger: '#ff3b3b', target: '#ff5a4a', blocked: '#d02040', hover: '#ffffff', found: '#5ce0b8',
+  reach: '#4aa8ff', far: '#ffc04a', zone: '#b9a3ff', area: '#ff7a2f', danger: '#ff3b3b', target: '#ff5a4a', blocked: '#d02040', hover: '#ffffff', found: '#5ce0b8', watched: '#ff6a4a', glimpsed: '#e8c45a',
 }
-const ORDER: SquareKind[] = ['reach', 'far', 'zone', 'found', 'area', 'danger', 'target', 'blocked', 'hover']
-const FAINT: SquareKind[] = ['reach', 'far', 'zone', 'blocked']
+const ORDER: SquareKind[] = ['glimpsed', 'watched', 'reach', 'far', 'zone', 'found', 'area', 'danger', 'target', 'blocked', 'hover']
+const FAINT: SquareKind[] = ['watched', 'glimpsed', 'reach', 'far', 'zone', 'blocked']
 const STEPS = 200
 /** Uneven ground: where the sheets lie, and which squares show the grid. */
 export interface Ground { height(x: number, y: number): number; open(x: number, y: number): boolean }
@@ -53,7 +53,7 @@ export class SquareOverlay {
     this.#raisedKey = ''
     this.object.add(this.#dots, this.#lines = this.#gridMesh())
     // Two layers, so that an area of effect shows above the squares in reach.
-    this.#layers = [['reach', 'far', 'zone', 'found'] as SquareKind[], ['area', 'danger', 'target', 'blocked', 'hover'] as SquareKind[]].map((kinds, i) => {
+    this.#layers = [['glimpsed', 'watched', 'reach', 'far', 'zone', 'found'] as SquareKind[], ['area', 'danger', 'target', 'blocked', 'hover'] as SquareKind[]].map((kinds, i) => {
       const map = new DataTexture(new Uint8Array(size[0] * size[1] * 4), size[0], size[1], RGBAFormat, UnsignedByteType)
       map.minFilter = map.magFilter = NearestFilter
       map.needsUpdate = true
