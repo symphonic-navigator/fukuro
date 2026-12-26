@@ -81,7 +81,7 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 
 **Your own weapons, spells, classes, monsters and mythic paths:** [docs/authoring](docs/authoring/README.md).
 
-**Quests and dialogues:** a story is a folder of YAML files. `pnpm story talk character.innkeeper packages/story/examples/tavern` plays a conversation in the terminal, `pnpm story check` plays every quest through in every order and shows the way into each trap. With real heroes, their own skills and their own bags: `packages/crpg/examples`. **In the Studio:** open "The Dry Cellar", press Play, and click the innkeeper. Everything about it: [the recipe](docs/cookbook/play-a-story-in-the-studio.md). [Begin here](docs/cookbook/start-a-story.md), [every condition and effect](docs/authoring/story.md).
+**Quests and dialogues:** a story is a folder of YAML files. `pnpm story talk character.innkeeper packages/story/examples/tavern` plays a conversation in the terminal, `pnpm story check` plays every quest through in every order and shows the way into each trap. With real heroes, their own skills and their own bags: `packages/crpg/examples`. **In the Studio:** open "The Dry Cellar", press Play, and click the innkeeper. Everything about it: [the recipe](docs/cookbook/play-a-story-in-the-studio.md). Find something by what it is about: `shiori search "petting an animal"`, see [the recipe](docs/cookbook/search-the-story.md). [Begin here](docs/cookbook/start-a-story.md), [every condition and effect](docs/authoring/story.md).
 
 **Your own game:** it lives in a folder or repository of its own, beside the engine, with `game.yaml`, `scenes`, `stories` and `content`. The Studio opens it, and `check` looks through all of it: [recipe](docs/cookbook/start-a-game.md).
 

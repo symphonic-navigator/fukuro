@@ -1,0 +1,31 @@
+# Run with `shiori eval`. The questions avoid the words of the story, as people do.
+top = 3
+minimum = 6  # one known miss: who stole the key, which the story itself only says in riddles
+
+[[question]]
+ask = "Who stole what opens the way to the beer?"
+expect = ["stories/tavern/dog-and-doors.yaml#dialogue.straw", "stories/tavern/people.yaml#character.dog", "stories/tavern/regular.yaml#dialogue.regular/tells-all~v0lini"]
+
+[[question]]
+ask = "Wo bestechen wir einen Stammgast mit etwas zu trinken, damit er redet?"
+expect = ["stories/tavern/regular.yaml#dialogue.regular", "stories/tavern/regular.yaml#dialogue.regular/maybe~u2xi2n"]
+
+[[question]]
+ask = "Can we get rid of the vermin without violence?"
+expect = "stories/tavern/dog-and-doors.yaml#dialogue.cellar-door/they-look-at-you~10qi3f"
+
+[[question]]
+ask = "Wo kann man das Schloss knacken?"
+expect = "stories/tavern/dog-and-doors.yaml#dialogue.cellar-door/locked~bu2q6c"
+
+[[question]]
+ask = "Where do we negotiate a reward of free drinks for life?"
+expect = ["stories/tavern/innkeeper.yaml#dialogue.innkeeper/counter~gray8o", "stories/tavern/innkeeper.yaml#dialogue.innkeeper/deal~98crfs"]
+
+[[question]]
+ask = "Which quest is about a pub that has run dry?"
+expect = "stories/tavern/dry-cellar.yaml#quest.dry-cellar"
+
+[[question]]
+ask = "Petting an animal"
+expect = "stories/tavern/dog-and-doors.yaml#dialogue.dog/looks~kbc9kq"
