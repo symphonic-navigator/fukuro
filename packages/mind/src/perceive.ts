@@ -113,7 +113,7 @@ export function trust(mind: MindState, target: string, abouts: readonly string[]
 
 /** What an enemy is taken for. */
 export interface Guess { hp: number; full: number; ac: number; perRound: number; level: number }
-export interface Imagined { state: GameState; content: Content; guess: Record<string, Guess> }
+export interface Imagined { state: GameState; content: Content; /** What it takes strangers for. `content` knows them already. */ looks: Feature[]; guess: Record<string, Guess> }
 
 const HEALTH_SHARE: Record<Health, number> = { unhurt: 1, hurt: 0.75, bleeding: 0.4, staggering: 0.15, down: 0 }
 /** What a creature of this level does in a usual round, in hit points. Points are shares of this. */
@@ -133,14 +133,17 @@ export function imagine(truth: GameState, content: Content, me: string, mind: Mi
   const strangers = new Set(here.filter((id) => truth.creatures[id]!.side !== side))
   const creatures = Object.fromEntries(Object.entries(truth.creatures).filter(([id, c]) => here.includes(id) || (c.side === side && c.link)))
   const thin: GameState = {
-    ...truth, creatures, secrets: {}, party: [], pending: null, dice: seededDice(1),
+    ...truth, creatures, secrets: {}, party: [], containers: {}, pending: null, dice: seededDice(1),
     items: Object.fromEntries(Object.entries(truth.items).flatMap(([id, i]): [string, ItemState][] => {
       if ((i.where.at !== 'worn' && i.where.at !== 'carried') || !creatures[i.where.creature]) return []
       if (!strangers.has(i.where.creature)) return [[id, i]]
       return i.where.at === 'worn' ? [[id, { ...i, name: null, enhancement: 0, properties: [], masterwork: false }]] : []
     })),
     encounter: {
-      ...encounter, ready: {}, positions: Object.fromEntries(here.map((id) => [id, strangers.has(id) ? { ...mind.known[id]!.at! } : encounter.positions[id]!])),
+      ...encounter, ready: {},
+      // Whoever it doesn't know of is in none of the lists either.
+      ...Object.fromEntries((['turns', 'opportunities', 'casting'] as const).map((k) => [k, Object.fromEntries(Object.entries(encounter[k]).filter(([id]) => here.includes(id)))])),
+      ...Object.fromEntries((['unaware', 'acted', 'delaying', 'waiting', 'gone'] as const).map((k) => [k, encounter[k].filter((id) => here.includes(id))])), positions: Object.fromEntries(here.map((id) => [id, strangers.has(id) ? { ...mind.known[id]!.at! } : encounter.positions[id]!])),
       order: encounter.order.filter((e) => here.includes(e.creature)), current: Math.max(0, encounter.order.filter((e) => here.includes(e.creature)).findIndex((e) => e.creature === me)),
     },
   }
@@ -194,5 +197,5 @@ export function imagine(truth: GameState, content: Content, me: string, mind: Mi
       w.creature(id).damage = w.stat(id, 'hp').total - Math.round(g.hp)
     }
   }).state
-  return { state, content: more, guess }
+  return { state, content: more, looks: [...looks.values()], guess }
 }

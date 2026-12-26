@@ -1,9 +1,9 @@
 // How somebody decides. It gathers what can be done from where, judges it roughly, looks closely at the best,
 // throws out nonsense, and draws: first what to do, then from where. An intention holds until something happens.
-import { atPeace, canReach, chargePath, look, mainWeapon, optionsFor, profile, space, weaponsOf, type AnyCommand, type Content, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
+import { atPeace, canReach, chargePath, look, mainWeapon, optionsFor, profile, space, weaponsOf, type AnyCommand, type Content, type Feature, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
 import { aims, attackWorth, dangerMap, isCast, merit, outputOf, placeWorth, useProblem, useWorth, zones, type Danger, type Deed, type Judge } from './judge.ts'
-import { EARSHOT, imagine, learn, perceive, usual } from './perceive.ts'
+import { EARSHOT, imagine, learn, perceive, usual, type Guess } from './perceive.ts'
 import { draw, hash, newMind, type GroupMind, type Intention, type Minds, type MindState, type Reason, type Said, type Thought } from './state.ts'
 
 /** What is needed to think for the creatures of a game. */
@@ -294,22 +294,79 @@ function commandFor(j: Judge, c: Candidate): AnyCommand {
 
 // ---- one thought ----
 
-function judgeOf(truth: World, me: string, minds: Minds, table: Table, dials: Dials): Judge {
-  const mind = mindOf(minds, me)
-  const { state, content, guess } = imagine(truth.state, truth.content, me, mind)
-  const w = look(state, content, (it) => it)
-  const own = w.creature(me).side
-  const others = w.present().filter((id) => id !== me)
-  const hostile = others.filter((id) => w.creature(id).side !== own && !atPeace(truth.state.encounter!, own, w.creature(id).side))
-  const { key } = membership(truth, me, table)
-  const plan = minds.groups[key]
-  // One has to hear the plan to follow it.
-  const hears = plan && plan.target !== null && (plan.leader === null || plan.leader === me || (truth.state.encounter!.positions[plan.leader] && truth.isUp(plan.leader) && truth.distance(plan.leader, me) <= EARSHOT))
-  return {
-    w, me, dials, mind, guess, group: hears && (dials.talks || dials.pack) ? plan : null, round: truth.state.encounter!.round,
-    foes: hostile.filter((id) => w.isUp(id)), fallen: hostile.filter((id) => !w.isUp(id)), friends: others.filter((id) => !hostile.includes(id) && w.isAlly(id, me)),
-    unit: usual(w.stat(me, 'level').total), added: new Map(),
-  }
+/**
+ * All that somebody needs to think: their own picture of the fight, and nothing else. It is plain data, so it can be
+ * sent to another thread. What they don't know isn't in here, so nothing that thinks could cheat if it wanted to.
+ */
+export interface Glance {
+  me: string
+  /** What the fight looks like to it. */
+  state: GameState
+  /** What it takes strangers for: features only this picture knows. */
+  looks: Feature[]
+  guess: Record<string, Guess>
+  mind: MindState
+  dials: Dials
+  /** What its group has agreed on, if it has heard of it. */
+  plan: GroupMind | null
+  /** It says whom to strike. */
+  leads: boolean
+  /** How many of its side are lost. */
+  lost: number
+  /** Whom it would beg for too, if it had to: those who have had enough as well, or everybody it leads. */
+  others: string[]
+  unit: number
+  foes: string[]
+  fallen: string[]
+  friends: string[]
+  /** It thinks about its next turn, not about the one it is in. */
+  ahead: boolean
+}
+/** What comes of a glance. Plain data as well. */
+export interface Musing {
+  /** Null, if it only thought ahead. */
+  command: AnyCommand | null
+  mind: MindState
+  /** What the group has agreed on now, if it leads. */
+  plan: GroupMind | null
+  /** Who has had their one chance to beg. */
+  begged: string[]
+  dropped: Intention | null
+  considered: Thought['considered']
+  said: Said[]
+}
+/** Looks around, and packs up what there is to think about. Null: it can't do anything. `minds` belongs to the caller and changes. */
+function glance(state: GameState, me: string, minds: Minds, table: Table, ahead: boolean): Glance | null {
+  return look(state, table.content, (truth): Glance | null => {
+    if (ahead && (!truth.isUp(me) || !truth.rule(me, 'can-act') || !truth.state.encounter?.positions[me])) return null
+    const dials = table.dials(truth, me)
+    const mind = mindOf(minds, me)
+    perceive(truth, me, mind, talkers(truth, table))
+    const { state: seen, content, looks, guess } = imagine(truth.state, truth.content, me, mind)
+    const w = look(seen, content, (it) => it)
+    const own = w.creature(me).side
+    const around = w.present().filter((id) => id !== me)
+    const hostile = around.filter((id) => w.creature(id).side !== own && !atPeace(truth.state.encounter!, own, w.creature(id).side))
+    const { round } = truth.state.encounter!
+    const { key } = membership(truth, me, table)
+    const heard = minds.groups[key]
+    // One has to hear the plan to follow it.
+    const hears = heard && heard.target !== null && (heard.leader === null || heard.leader === me || (truth.state.encounter!.positions[heard.leader] && truth.isUp(heard.leader) && truth.distance(heard.leader, me) <= EARSHOT)) && (dials.talks || dials.pack)
+    const before = hears ? { ...heard } : null
+    const leads = isLeader(truth, me, minds, table, dials, round)
+    return {
+      me, state: seen, looks, guess, mind, dials, leads, plan: leads ? { ...minds.groups[key]! } : before, lost: losses(truth, me),
+      others: dials.begs ? allies(truth, me).filter((id) => truth.isOwn(id, me) && truth.isUp(id) && truth.state.encounter!.positions[id] && membership(truth, id, table).key === key && table.dials(truth, id).begs && !mindOf(minds, id).begged && (minds.groups[key]?.leader === me || mindOf(minds, id).mood !== 'fights')) : [],
+      foes: hostile.filter((id) => w.isUp(id)), fallen: hostile.filter((id) => !w.isUp(id)), friends: around.filter((id) => !hostile.includes(id) && w.isAlly(id, me)),
+      unit: usual(w.stat(me, 'level').total), ahead,
+    }
+  })
+}
+/** Puts what came of it back to where everybody's minds are. `minds` belongs to the caller and changes. */
+function settle(state: GameState, me: string, minds: Minds, table: Table, { mind, plan, begged }: Musing): void {
+  minds.by[me] = mind
+  if (plan) minds.groups[look(state, table.content, (w) => membership(w, me, table).key)] = plan
+  for (const id of begged) mindOf(minds, id).begged = true
 }
 const freshTurn = (w: World, me: string): void => {
   w.state.encounter!.turns[me] = { standard: 1, move: 1, swift: 1, moved: false, stepped: false, attacks: [], hits: [], started: true }
@@ -345,79 +402,119 @@ function agree(j: Judge, plan: GroupMind): string | null {
   const near = (id: string) => [me, ...friends].reduce((sum, f) => sum + w.distance(f, id), 0) / (friends.length + 1)
   return [...foes].sort((a, b) => merit(j, b).factor * hits(b) / (1 + near(b) / 60) - merit(j, a).factor * hits(a) / (1 + near(a) / 60) || (a < b ? -1 : 1))[0]!
 }
-/** Whoever leads the group says whom to strike. */
-function lead(truth: World, me: string, minds: Minds, table: Table, j: Judge, said: Said[]): void {
+/** Whether it is up to this one to say whom to strike. A group without a leader finds one, if anybody is able to. */
+function isLeader(truth: World, me: string, minds: Minds, table: Table, dials: Dials, round: number): boolean {
   const { key, leader } = membership(truth, me, table)
-  const plan = (minds.groups[key] ??= { leader: null, target: null, since: j.round, broken: null })
-  const { dials } = j
-  if (plan.broken !== null && j.round <= plan.broken + 1) return
-  if (!dials.pack) {
-    const alive = plan.leader !== null && truth.state.encounter!.positions[plan.leader] !== undefined && truth.isUp(plan.leader)
-    if (!alive) {
-      const own = [me, ...allies(truth, me)].filter((id) => truth.isOwn(id, me) && truth.isUp(id) && membership(truth, id, table).key === key)
-      if (plan.broken === null && leader && own.includes(leader)) plan.leader = leader
-      else {
-        const able = own.map((id) => ({ id, d: table.dials(truth, id) })).filter(({ d }) => d.talks && d.teamwork > 0.2 && (plan.broken === null ? leader === undefined || leader === null : d['takes-over']))
-        plan.leader = able.sort((a, b) => truth.stat(b.id, 'level').total * b.d.teamwork - truth.stat(a.id, 'level').total * a.d.teamwork || (a.id < b.id ? -1 : 1))[0]?.id ?? null
-      }
+  const plan = (minds.groups[key] ??= { leader: null, target: null, since: round, broken: null })
+  if (plan.broken !== null && round <= plan.broken + 1) return false
+  if (dials.pack) return true
+  if (plan.leader === null || truth.state.encounter!.positions[plan.leader] === undefined || !truth.isUp(plan.leader)) {
+    const own = [me, ...allies(truth, me)].filter((id) => truth.isOwn(id, me) && truth.isUp(id) && membership(truth, id, table).key === key)
+    if (plan.broken === null && leader && own.includes(leader)) plan.leader = leader
+    else {
+      const able = own.map((id) => ({ id, d: table.dials(truth, id) })).filter(({ d }) => d.talks && d.teamwork > 0.2 && (plan.broken === null ? leader === undefined || leader === null : d['takes-over']))
+      plan.leader = able.sort((a, b) => truth.stat(b.id, 'level').total * b.d.teamwork - truth.stat(a.id, 'level').total * a.d.teamwork || (a.id < b.id ? -1 : 1))[0]?.id ?? null
     }
-    if (plan.leader !== me) return
   }
-  const target = agree(j, plan)
-  if (target !== plan.target) {
-    Object.assign(plan, { target, since: j.round })
-    if (target !== null && dials.talks) said.push({ who: me, what: 'target', target })
+  return plan.leader === me
+}
+
+/** Thinks about a glance. It needs nothing but the content of the game, so it can run anywhere: here, or in a worker. */
+export function muse(seen: Glance, rules: Content): Musing {
+  const { me, dials, leads, ahead } = seen
+  const looks = new Map(seen.looks.map((f) => [f.id, f]))
+  const content: Content = { ...rules, has: (id) => looks.has(id) || rules.has(id), feature: (id) => looks.get(id) ?? rules.feature(id) }
+  // What it changes belongs to it alone.
+  const mind = structuredClone(seen.mind)
+  const w = look(structuredClone(seen.state), content, (it) => it)
+  const j: Judge = {
+    w, me, dials, mind, guess: seen.guess, group: seen.plan && { ...seen.plan }, round: seen.state.encounter!.round,
+    foes: seen.foes, fallen: seen.fallen, friends: seen.friends, unit: seen.unit, added: new Map(),
   }
-  j.group = plan
+  const said: Said[] = []
+  const begged: string[] = []
+  const end = (command: AnyCommand | null, considered: Candidate[] = [], dropped: Intention | null = null): Musing => ({
+    command, mind, plan: leads ? j.group : null, begged, dropped, said,
+    considered: considered.slice(0, 8).map((c) => ({ label: `${c.deed.label}${c.deed.target ? ` → ${w.name(c.deed.target)}` : ''}`, points: c.points, from: c.at, because: summed(c.because) })),
+  })
+  const o = ahead ? null : optionsFor(w, me)
+  // Whoever leads the group says whom to strike.
+  if (leads) {
+    const target = agree(j, j.group!)
+    if (target !== j.group!.target) {
+      Object.assign(j.group!, { target, since: j.round })
+      if (target !== null && dials.talks) said.push({ who: me, what: 'target', target })
+    }
+  }
+  if (!o) {
+    if (mind.mood === 'flees') { mind.intention = { what: { kind: 'go', key: 'flee', label: 'Runs away' }, from: { ...w.state.encounter!.positions[me]! }, points: 0, because: [{ why: 'afraid', points: 1 }], since: j.round }; return end(null) }
+    freshTurn(w, me)
+    w.touch()
+    const chosen = pick(j, consider(j, optionsFor(w, me), true))
+    mind.intention = chosen && chosen.points > 0 ? intend(chosen, j.round) : null
+    mind.occasions = []
+    mind.health = w.hp(me) / Math.max(1, w.stat(me, 'hp').total)
+    return end(null)
+  }
+
+  const scared = moodOf(j, o, seen, said, begged)
+  if (scared) return end(scared)
+  if (o.standUp === null) return end({ type: 'stand-up', actor: me })
+  if (o.fullAttack.running && o.fullAttack.problem === null) {
+    const next = goOn(j, o)
+    if (next) return end(next)
+  }
+
+  const all = consider(j, o)
+  const held = mind.intention
+  let chosen: Candidate | null = null
+  let dropped: Intention | null = null
+  if (held) {
+    // The same deed, as well as the new situation allows. A target that has moved is still the target.
+    const ways = all.filter((c) => c.deed.key === held.what.key)
+    const lost = held.what.target !== undefined && !j.foes.includes(held.what.target) && !j.friends.includes(held.what.target) && held.what.target !== me && !j.fallen.includes(held.what.target)
+    const still = !lost && ways[0] && ways[0].points > 0 ? ways[0] : null
+    const reasons = [...mind.occasions, ...(still && still.points < held.points * 0.5 ? ['worth-less'] : []), ...(still && all[0]!.points > still.points * (1.4 + dials.stubbornness) + 0.1 ? ['a-better-chance'] : [])]
+    const better = all[0] && (!still || (reasons.length > 0 && all[0].points > still.points * (1 + dials.stubbornness * 1.5) + 0.03))
+    if (still && !better) chosen = soft(ways.filter((c) => c.points >= still.points - 0.1 && c.points >= still.points * 0.7), dials.temperature * 0.1, mind)
+    else {
+      chosen = pick(j, all)
+      if (chosen && chosen.deed.key !== held.what.key && o.turn.standard >= 1) { dropped = held; said.push({ who: me, what: 'changes-mind', about: held.what.key }) }
+    }
+  } else chosen = pick(j, all)
+  if (!chosen || chosen.points <= (o.turn.standard >= 1 ? 0 : 0.05)) return end({ type: 'end-turn', actor: me }, all, dropped)
+  if (o.turn.standard >= 1 || !held) mind.intention = { ...intend(chosen, j.round), ...(held && chosen.deed.key === held.what.key ? { since: held.since } : {}) }
+  mind.occasions = []
+  return end((o.turn.standard >= 1 ? stance(j, o, chosen) : null) ?? commandFor(j, chosen), all, dropped)
+}
+/** Thinking as a game asks for it: it hands out glances, and goes on when it is given what came of them. So it is the same wherever `muse` runs. */
+export type Thinking<T> = Generator<Glance, T, Musing>
+/** Something that makes a musing of a glance, here or elsewhere. Wherever it does, it comes to the same. */
+export interface Brain { muse(seen: Glance): Promise<Musing> }
+/** On the same thread as whoever asks. */
+export const brainHere = (content: Content): Brain => ({ muse: async (seen) => muse(seen, content) })
+/** Runs a train of thought with a brain. */
+export async function ponder<T>(thinking: Thinking<T>, brain: Brain): Promise<T> {
+  let step = thinking.next()
+  while (!step.done) step = thinking.next(await brain.muse(step.value))
+  return step.value
+}
+/** Thinks here and now. */
+export function finish<T>(thinking: Thinking<T>, content: Content): T {
+  let step = thinking.next()
+  while (!step.done) step = thinking.next(muse(step.value, content))
+  return step.value
 }
 
 /** Decides what a creature does next in its turn. The world it is given is the true one; only `perceive` looks at it. */
-export function think(state: GameState, me: string, before: Minds, table: Table): Thought {
+export function* thinking(state: GameState, me: string, before: Minds, table: Table): Thinking<Thought> {
   const minds = copy(before)
-  const said: Said[] = []
-  return look(state, table.content, (truth): Thought => {
-    const dials = table.dials(truth, me)
-    const mind = mindOf(minds, me)
-    perceive(truth, me, mind, talkers(truth, table))
-    const j = judgeOf(truth, me, minds, table, dials)
-    const { w } = j
-    const o = optionsFor(w, me)
-    const end = (command: AnyCommand, considered: Candidate[] = [], dropped: Intention | null = null): Thought => ({
-      command, intention: mind.intention, dropped, minds, said, considered: considered.slice(0, 8).map((c) => ({ label: `${c.deed.label}${c.deed.target ? ` → ${w.name(c.deed.target)}` : ''}`, points: c.points, from: c.at, because: summed(c.because) })),
-    })
-    lead(truth, me, minds, table, j, said)
-
-    const scared = moodOf(truth, j, o, said, minds, table)
-    if (scared) return end(scared)
-    if (o.standUp === null) return end({ type: 'stand-up', actor: me })
-    if (o.fullAttack.running && o.fullAttack.problem === null) {
-      const next = goOn(j, o)
-      if (next) return end(next)
-    }
-
-    const all = consider(j, o)
-    const held = mind.intention
-    let chosen: Candidate | null = null
-    let dropped: Intention | null = null
-    if (held) {
-      // The same deed, as well as the new situation allows. A target that has moved is still the target.
-      const ways = all.filter((c) => c.deed.key === held.what.key)
-      const lost = held.what.target !== undefined && !j.foes.includes(held.what.target) && !j.friends.includes(held.what.target) && held.what.target !== me && !j.fallen.includes(held.what.target)
-      const still = !lost && ways[0] && ways[0].points > 0 ? ways[0] : null
-      const reasons = [...mind.occasions, ...(still && still.points < held.points * 0.5 ? ['worth-less'] : []), ...(still && all[0]!.points > still.points * (1.4 + dials.stubbornness) + 0.1 ? ['a-better-chance'] : [])]
-      const better = all[0] && (!still || (reasons.length > 0 && all[0].points > still.points * (1 + dials.stubbornness * 1.5) + 0.03))
-      if (still && !better) chosen = soft(ways.filter((c) => c.points >= still.points - 0.1 && c.points >= still.points * 0.7), dials.temperature * 0.1, mind)
-      else {
-        chosen = pick(j, all)
-        if (chosen && chosen.deed.key !== held.what.key && o.turn.standard >= 1) { dropped = held; said.push({ who: me, what: 'changes-mind', about: held.what.key }) }
-      }
-    } else chosen = pick(j, all)
-    if (!chosen || chosen.points <= (o.turn.standard >= 1 ? 0 : 0.05)) return end({ type: 'end-turn', actor: me }, all, dropped)
-    if (o.turn.standard >= 1 || !held) mind.intention = { ...intend(chosen, j.round), ...(held && chosen.deed.key === held.what.key ? { since: held.since } : {}) }
-    mind.occasions = []
-    return end((o.turn.standard >= 1 ? stance(j, o, chosen) : null) ?? commandFor(j, chosen), all, dropped)
-  })
+  const musing: Musing = yield glance(state, me, minds, table, false)!
+  settle(state, me, minds, table, musing)
+  const { command, mind, dropped, considered, said } = musing
+  return { command: command!, intention: mind.intention, dropped, considered, minds, said }
 }
+export const think = (state: GameState, me: string, before: Minds, table: Table): Thought => finish(thinking(state, me, before, table), table.content)
 /** The next blow of a running full attack: whoever it was, else whoever is closest to falling. */
 function goOn(j: Judge, o: Options): AnyCommand | null {
   const { w, me, mind } = j
@@ -430,15 +527,15 @@ function goOn(j: Judge, o: Options): AnyCommand | null {
   return null
 }
 /** Running, begging, or fighting on in a corner. Null: it fights. */
-function moodOf(truth: World, j: Judge, o: Options, said: Said[], minds: Minds, table: Table): AnyCommand | null {
+function moodOf(j: Judge, o: Options, { lost, others }: Glance, said: Said[], begged: string[]): AnyCommand | null {
   const { w, me, dials, mind, foes } = j
   if (!dials.flees && !dials.begs) return null
   if (mind.mood === 'fights') {
-    if (foes.length === 0 || fear(j, losses(truth, me)) <= dials.courage) return null
+    if (foes.length === 0 || fear(j, lost) <= dials.courage) return null
     mind.mood = 'flees'
     said.push({ who: me, what: 'flees' })
   }
-  if (mind.mood === 'cornered' && fear(j, losses(truth, me)) <= dials.courage) { mind.mood = 'fights'; return null }
+  if (mind.mood === 'cornered' && fear(j, lost) <= dials.courage) { mind.mood = 'fights'; return null }
   if (dials.flees) {
     if (o.escape === null) return { type: 'escape', actor: me }
     if (o.standUp === null) return { type: 'stand-up', actor: me }
@@ -457,13 +554,11 @@ function moodOf(truth: World, j: Judge, o: Options, said: Said[], minds: Minds, 
   }
   if (mind.mood !== 'cornered') { mind.mood = 'cornered'; said.push({ who: me, what: 'cornered' }) }
   if (dials.begs && !mind.begged) {
-    const to = [...foes].filter((id) => truth.state.encounter!.positions[id]).sort((a, b) => w.distance(me, a) - w.distance(me, b) || (a < b ? -1 : 1))[0]
+    const to = [...foes].sort((a, b) => w.distance(me, a) - w.distance(me, b) || (a < b ? -1 : 1))[0]
     if (to) {
       // One may speak for all who have had enough as well. A leader speaks for everybody who wants to live.
-      const { key } = membership(truth, me, table)
-      const leads = minds.groups[key]?.leader === me
-      const others = allies(truth, me).filter((id) => truth.isOwn(id, me) && truth.isUp(id) && truth.state.encounter!.positions[id] && membership(truth, id, table).key === key && table.dials(truth, id).begs && !mindOf(minds, id).begged && (leads || mindOf(minds, id).mood !== 'fights'))
-      for (const id of [me, ...others]) mindOf(minds, id).begged = true
+      mind.begged = true
+      begged.push(...others)
       return { type: 'beg', actor: me, to, for: others }
     }
   }
@@ -471,25 +566,15 @@ function moodOf(truth: World, j: Judge, o: Options, said: Said[], minds: Minds, 
 }
 
 /** Makes up its mind for its next turn, so that it can be read before it acts. */
-export function plan(state: GameState, me: string, before: Minds, table: Table): { minds: Minds; said: Said[] } {
+export function* planning(state: GameState, me: string, before: Minds, table: Table): Thinking<{ minds: Minds; said: Said[] }> {
   const minds = copy(before)
-  const said: Said[] = []
-  look(state, table.content, (truth) => {
-    if (!truth.isUp(me) || !truth.rule(me, 'can-act') || !truth.state.encounter?.positions[me]) return
-    const mind = mindOf(minds, me)
-    perceive(truth, me, mind, talkers(truth, table))
-    const j = judgeOf(truth, me, minds, table, table.dials(truth, me))
-    lead(truth, me, minds, table, j, said)
-    if (mind.mood === 'flees') { mind.intention = { what: { kind: 'go', key: 'flee', label: 'Runs away' }, from: { ...j.w.state.encounter!.positions[me]! }, points: 0, because: [{ why: 'afraid', points: 1 }], since: j.round }; return }
-    freshTurn(j.w, me)
-    j.w.touch()
-    const chosen = pick(j, consider(j, optionsFor(j.w, me), true))
-    mind.intention = chosen && chosen.points > 0 ? intend(chosen, j.round) : null
-    mind.occasions = []
-    mind.health = j.w.hp(me) / Math.max(1, j.w.stat(me, 'hp').total)
-  })
-  return { minds, said }
+  const seen = glance(state, me, minds, table, true)
+  if (!seen) return { minds, said: [] }
+  const musing: Musing = yield seen
+  settle(state, me, minds, table, musing)
+  return { minds, said: musing.said }
 }
+export const plan = (state: GameState, me: string, before: Minds, table: Table): { minds: Minds; said: Said[] } => finish(planning(state, me, before, table), table.content)
 
 /** Everybody who thinks sees what has happened: learns from it, tells the others, and remembers what is worth a second thought. */
 export function witness(state: GameState, events: readonly GameEvent[], before: Minds, table: Table, thinks: (id: string) => boolean): { minds: Minds; said: Said[] } {

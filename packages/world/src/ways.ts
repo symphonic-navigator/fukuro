@@ -35,6 +35,7 @@ export interface WayPoint extends Location {
 export interface Way { points: WayPoint[]; cost: number }
 
 const DIAGONAL = Math.SQRT2
+const [RIGHT, LEFT, DOWN, UP] = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => WAYS4.findIndex(([dx, dy]) => dx === x && dy === y)) as [number, number, number, number]
 /** Climbing goes at a quarter of the pace. */
 export const CLIMB = 4
 
@@ -71,8 +72,14 @@ export class Footing {
       }
     }
   }
+  /** What it has been asked already, plus 1. Nothing changes while somebody looks for a way. */
+  #costs: Float64Array | null = null
   /** 0: not passable. Otherwise what a step on it costs, 1 being easy ground. */
   cost(id: number): number {
+    const costs = (this.#costs ??= new Float64Array(this.ground.heights.length))
+    return (costs[id] ||= this.#cost(id) + 1) - 1
+  }
+  #cost(id: number): number {
     const { ground, walker } = this
     if (ground.clear[id]! < walker.tight || ground.room[id]! < walker.tall) return 0
     const [wall, floor] = [ground.wallGate[id]!, ground.floorGate[id]!]
@@ -95,8 +102,12 @@ export class Footing {
       const next = ground.beside(id, dx, dy)
       return next >= 0 && this.cost(next) > 0 ? next : -1
     }
-    const [a, b] = [this.step(id, dx, 0), this.step(id, 0, dy)]
-    if (a < 0 || b < 0) return -1
+    const a = this.step(id, dx, 0)
+    const b = a < 0 ? -1 : this.step(id, 0, dy)
+    return b < 0 ? -1 : this.meet(a, b, dx, dy)
+  }
+  /** Where two straight steps meet that begin with either half of a slanting one, or -1. */
+  meet(a: number, b: number, dx: number, dy: number): number {
     const next = this.step(a, 0, dy)
     return next === this.step(b, dx, 0) ? next : -1
   }
@@ -235,6 +246,7 @@ function cellWay(footing: Footing, start: number, goal: number, rooms: Set<numbe
     const [dx, dy] = [Math.abs((c % ground.width) - gx), Math.abs(Math.floor(c / ground.width) - gy)]
     return Math.max(dx, dy) + (DIAGONAL - 1) * Math.min(dx, dy)
   }
+  const sides = [-1, -1, -1, -1]
   const heap = new Heap<number>()
   const reach = (id: number, cost: number, came: number) => {
     if (stamp[id] === round && g[id]! <= cost + 1e-9) return
@@ -249,11 +261,14 @@ function cellWay(footing: Footing, start: number, goal: number, rooms: Set<numbe
     if (next.at > g[id]! + guess(id) + 1e-6) continue
     if (id === goal) {
       const way = [id]
-      for (let s = from[id]!; s >= 0; s = from[s]!) way.unshift(s)
-      return way
+      for (let s = from[id]!; s >= 0; s = from[s]!) way.push(s)
+      return way.reverse()
     }
+    // The four straight steps are half of every slanting one, so they are looked at once.
+    for (let k = 0; k < 4; k++) sides[k] = footing.step(id, WAYS4[k]![0], WAYS4[k]![1])
     for (const [dx, dy] of WAYS8) {
-      const to = footing.step(id, dx, dy)
+      const [across, along] = [dx === 0 ? -1 : sides[dx > 0 ? RIGHT : LEFT]!, dy === 0 ? -1 : sides[dy > 0 ? DOWN : UP]!]
+      const to = dy === 0 ? across : dx === 0 ? along : across < 0 || along < 0 ? -1 : footing.meet(across, along, dx, dy)
       if (to < 0 || (rooms && !rooms.has(net.roomOf[to]!))) continue
       // A step away from the wall looks better, and costs next to nothing.
       const near = ground.clear[to]! <= walker.wide ? 0.15 : 0
@@ -356,8 +371,15 @@ function pullTight(footing: Footing, cells: number[], ends: [Location, Location]
   return { points, cost: points.reduce((sum, p) => sum + p.cost, 0) }
 }
 
+/** Everything a way depends on, besides the ground. Plain data. */
+export interface WayQuery { from: Location; to: Location; now: Now; walker: Walker }
+const known = new WeakMap<Ground, { query: string; way: Way | null }>()
+/** Somebody has found this way elsewhere, such as in a worker. Whoever asks for exactly the same gets it without a search. */
+export function rememberWay(ground: Ground, query: WayQuery, way: Way | null): void { known.set(ground, { query: JSON.stringify(query), way }) }
 /** The way from one place to another, or null if there is none. Without people in the way, if there is only one through them. */
 export function findWay(ground: Ground, from: Location, to: Location, now: Now, walker: Walker = WALKER): Way | null {
+  const found = known.get(ground)
+  if (found && found.query === JSON.stringify({ from, to, now, walker })) return found.way
   const footing = new Footing(ground, now, walker)
   const [start, goal] = [ground.surfaceAt(from), ground.surfaceAt(to)]
   if (start < 0 || goal < 0 || footing.cost(goal) === 0) return null

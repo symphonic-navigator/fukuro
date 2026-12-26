@@ -1,7 +1,7 @@
 // The world while nobody fights: who stands where, who walks, what is open. One order comes in, the next world comes out.
 // Time runs in beats, ten to a second. No clock and no chance in here, so the same orders always give the same world.
 import { addItem, change, container, COPPER, execute, look, sizeOf, SPACE, type BattleMap, type Content, type GameEvent, type GameState, type Point } from '@fukuro/rules'
-import { along, CELLS, findWay, placeNear, sees, steer, WALKER, type Ground, type Location, type Now, type ObjectStates, type Walker, type Way } from '@fukuro/world'
+import { along, CELLS, findWay, placeNear, sees, steer, WALKER, type Ground, type Location, type Now, type ObjectStates, type Walker, type Way, type WayQuery } from '@fukuro/world'
 import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { statesOf } from './ground.ts'
 import { belongsToParty, containerOf } from './goods.ts'
@@ -494,6 +494,24 @@ function across(deps: RunDeps, from: Location, to: Location, now: Now, walker: W
   return spot && findWay(deps.ground, from, spot, now, walker)
 }
 
+type Go = Extract<Order, { do: 'go' }>
+/** Where somebody goes who is told to, and what there is to know on the way. */
+function errandOf(world: StoryWorld, order: Go, deps: RunDeps, ids: string[]): Omit<WayQuery, 'to'> & { to: Location | null } {
+  const { scene, ground, content } = deps
+  const mine = ids.includes(order.who)
+  const now = nowOf(world, content, mine ? ids : [order.who])
+  const walker = walkerOf(world.game, content, order.who, { keys: mine ? keysOf(world, scene) : [], drops: order.drop ?? false })
+  const from = world.places[order.who]!
+  const to = order.near ? beside(world, deps, order.who, order.to, now, walker) : placeNear(ground, order.to, now, walker, { ...(order.drop ? {} : { from }), within: 1.5, suits: (at) => Math.abs(ground.heightAt(at) - ground.heightAt(order.to)) < 5 })
+  return { from, to, now, walker }
+}
+/** The way that such an order is about to ask for, so that somebody else can look for it: `findWay` and then `rememberWay`. */
+export function wayAheadOf(world: StoryWorld, order: Go, deps: RunDeps): WayQuery | null {
+  if (!world.places[order.who]) return null
+  const { to, ...rest } = errandOf(world, order, deps, marching(world, deps.content))
+  return to && { ...rest, to }
+}
+
 /** How far a hero gets in one round, in squares: two moves. */
 export const strideOf = (world: StoryWorld, content: Content, id: string): number =>
   (look(world.game, content, (w) => w.stat(id, 'speed').total) * 2) / 5 / (world.sneaking.includes(id) ? 2 : 1)
@@ -588,12 +606,9 @@ function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
     case 'go': {
       const ids = marching(world, content)
       const mine = ids.includes(order.who)
-      const now = nowOf(world, content, mine ? ids : [order.who])
-      const walker = walkerOf(world.game, content, order.who, { keys: mine ? keysOf(world, scene) : [], drops: order.drop ?? false })
-      const from = world.places[order.who]!
-      const to = order.near ? beside(world, deps, order.who, order.to, now, walker) : placeNear(ground, order.to, now, walker, { ...(order.drop ? {} : { from }), within: 1.5, suits: (at) => Math.abs(ground.heightAt(at) - ground.heightAt(order.to)) < 5 })
+      const { from, to, now, walker } = errandOf(world, order, deps, ids)
       if (!to) return no('there is no way')
-      if (order.near && Math.hypot(from.x - order.to.x, from.y - order.to.y) <= REACH && Math.abs(from.height - ground.heightAt(order.to)) < 5 && sees(ground, from, order.to, now) !== 'blocked') {
+      if (order.near && Math.hypot(from.x - order.to.x, from.y - order.to.y) <= REACH && Math.abs(ground.heightAt(from) - ground.heightAt(order.to)) < 5 && sees(ground, from, order.to, now) !== 'blocked') {
         delete draft.world.walks[order.who]
         draft.events.push({ type: 'arrived', who: order.who })
         return done()

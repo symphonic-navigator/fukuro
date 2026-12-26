@@ -22,6 +22,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Start a fight, let others join it, flee, and end it | [start-and-end-a-fight.md](start-and-end-a-fight.md) |
 | Say how enemies think: courage, tactics, whom they like to strike | [say-how-enemies-think.md](say-how-enemies-think.md) |
 | Let enemies use a new spell or ability well | [let-enemies-use-an-ability.md](let-enemies-use-an-ability.md) |
+| Move slow work off the main thread | [let-a-worker-help.md](let-a-worker-help.md) |
 | Draw a floor, stairs, or a thing that moves | [draw-a-floor-or-stairs.md](draw-a-floor-or-stairs.md) |
 | Draw a new symbol for a skill, spell or condition | [add-a-symbol.md](add-a-symbol.md) |
 | Draw an item, or how a magic property looks | [draw-an-item.md](draw-an-item.md) |

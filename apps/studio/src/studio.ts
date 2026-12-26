@@ -16,7 +16,6 @@ import { sceneView } from './game/scene-view.ts'
 import { pictureNow, readCard, type Card, type Portrait } from '@fukuro/portraits'
 import type { Picture } from '@fukuro/ui'
 import { Catalog, Stage, type ActorView, type Hit, type Limits, type Overlays, type Quality, type QualityChoice } from '@fukuro/render'
-import { rulesContent } from '@fukuro/rules-data'
 import { Album, browserStore, type Store } from './album.ts'
 import { Editor } from './editor.ts'
 import { Backstage } from './game/backstage.ts'
@@ -25,6 +24,10 @@ import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import type { PlayedGame } from './game/save-steps.ts'
 import { readSave, Session, withPictures, type Beginning } from './game/session.ts'
+import { helper, type Helper, type Line } from './game/helper.ts'
+import MindWorker from './game/mind-worker.ts?worker&inline'
+import { brainOf, waysOf } from './game/minds.ts'
+import { contentOf, type GameRules } from './game/rules.ts'
 import { readLists, writeList } from './game/lists.ts'
 import { Music } from './game/music.ts'
 import { Speaker } from './game/speaker.ts'
@@ -40,7 +43,11 @@ import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale } from './story/tale.ts'
 import { currentActor, look, looksOf, type AnyCommand } from '@fukuro/rules'
 
-export const content = rulesContent(definitions, itemsOfStories(stories, definitions), { name: 'game.yaml', definitions: [], ...(game.experience ? { experience: game.experience } : {}) })
+const rules: GameRules = { definitions, items: itemsOfStories(stories, definitions), experience: game.experience }
+export const content = contentOf(rules)
+let worker: Helper | null = null
+/** A worker thinks and looks for long ways, so that the picture never waits for either. Without one, all of that happens here. */
+const helping = (): Helper => (worker ??= helper(() => new MindWorker() as Line, rules, { gone: (why) => console.warn(`Thinking happens on the main thread: ${why}.`) }))
 export const library = new Library(stories, content)
 export const code = openCode(gameCode.code, {
   has: (name) => Object.hasOwn(gameCode.files, name),
@@ -468,7 +475,7 @@ export class Studio {
     this.#shownScene = null
     const session = new Session(content, {
       setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: (steps) => this.#film(steps), skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (...lanes) => this.#dice(() => this.tray.roll(...lanes)),
-    }, beginning)
+    }, { brain: brainOf(helping(), content), ...beginning })
     session.watch = (command, work) => {
       if (command.type !== 'think') this.recorder.crumb(JSON.stringify(command).slice(0, 200))
       return this.recorder.during(`rules: ${command.type}`, work)
@@ -493,7 +500,7 @@ export class Studio {
     const story = told && this.#storyFor(beginning.scene)
     if (story) {
       this.tale = new Tale({
-        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, tell: (lines) => this.teller.tell(lines), sequences: stories[beginning.scene.story ?? '']?.sequences ?? {}, changed: () => { desk.follow(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, ways: waysOf(helping()), speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, tell: (lines) => this.teller.tell(lines), sequences: stories[beginning.scene.story ?? '']?.sequences ?? {}, changed: () => { desk.follow(); this.#changed() },
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,

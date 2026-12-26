@@ -12,7 +12,8 @@ const played = (seed: number, foes: string[], level = 4) => {
   })
   const begun = begin(scene, prepare(scene, content, { seed }), content, () => ({ blocks: 'none', x: 0, y: 0 }))
   if (!begun.ok) throw new Error(begun.reason)
-  return playOut(begun.state, content)
+  // Only the dice matter here, and the simple mind throws them ten times as fast.
+  return playOut(begun.state, content, { simple: () => true })
 }
 test('the paint never lies: the face that fell means what then happened', () => {
   let [attacks, threats, others] = [0, 0, 0]
