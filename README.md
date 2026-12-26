@@ -75,12 +75,15 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 | `pnpm explain` | What a definition does, who uses it, where a number comes from |
 | `pnpm reference` | Writes the list of all hooks after you changed some |
 | `pnpm sim` | Simulates fights |
+| `pnpm game <folder> <command>` | All of this for a game in a folder of its own: `dev`, `studio`, `build`, `check`, `story`, `new` … |
 
 **The interface:** [design](docs/specs/2026-12-26-gui-design.md); recipes for symbols, parts, pages, portraits and controller buttons are in [docs/cookbook](docs/cookbook).
 
 **Your own weapons, spells, classes, monsters and mythic paths:** [docs/authoring](docs/authoring/README.md).
 
 **Quests and dialogues:** a story is a folder of YAML files. `pnpm story talk character.innkeeper packages/story/examples/tavern` plays a conversation in the terminal, `pnpm story check` plays every quest through in every order and shows the way into each trap. With real heroes, their own skills and their own bags: `packages/crpg/examples`. **In the Studio:** open "The Dry Cellar", press Play, and click the innkeeper. Everything about it: [the recipe](docs/cookbook/play-a-story-in-the-studio.md). [Begin here](docs/cookbook/start-a-story.md), [every condition and effect](docs/authoring/story.md).
+
+**Your own game:** it lives in a folder or repository of its own, beside the engine, with `game.yaml`, `scenes`, `stories` and `content`. The Studio opens it, and `check` looks through all of it: [recipe](docs/cookbook/start-a-game.md).
 
 **Working with an AI agent:** Fukuro is agentic first. [docs/cookbook](docs/cookbook/README.md) has a recipe for each thing that can be added, written so that an agent can follow it.
 

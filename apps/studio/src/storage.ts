@@ -1,14 +1,18 @@
 // Where scenes, saves and settings live: the folder of the repository during development and on the desktop, otherwise the browser.
+import game from 'virtual:game'
 import bundled from 'virtual:scenes'
 
 /** With the development server and in the desktop program, scenes are files in the folder. */
 export const FOLDER = import.meta.env.DEV || location.protocol === 'fukuro:'
 export const HEADERS = { 'x-fukuro': 'studio' }
 
+/** Every game has a shelf of its own for saves and scenes. Settings belong to the player, and the engine keeps its old names. */
+const shelf = (key: string) => (key === 'settings' || game.id === 'fukuro' ? `fukuro.${key}` : `fukuro.${game.id}.${key}`)
+
 /** The browser's store may be missing or refuse, for example inside a frame. Then nothing is kept, and nothing breaks. */
 export function recall<T>(key: string, fallback: T): T {
   try {
-    const text = localStorage.getItem(`fukuro.${key}`)
+    const text = localStorage.getItem(shelf(key))
     return text === null ? fallback : (JSON.parse(text) as T)
   } catch {
     return fallback
@@ -16,7 +20,7 @@ export function recall<T>(key: string, fallback: T): T {
 }
 export function keep(key: string, value: unknown): boolean {
   try {
-    localStorage.setItem(`fukuro.${key}`, JSON.stringify(value))
+    localStorage.setItem(shelf(key), JSON.stringify(value))
     return true
   } catch {
     return false

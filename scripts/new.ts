@@ -1,6 +1,6 @@
-// pnpm new <kind> <name>: writes a small, valid definition to start from.
+// pnpm new <kind> <name>: writes a small, valid definition to start from. In a game it goes into the content of the game.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { ENGINE, gameFolder } from '../apps/studio/game-folder.ts'
 
 const FEATURE_FOLDERS: Record<string, string> = {
   feat: 'feats', 'class-feature': 'class-features', 'racial-trait': 'racial-traits', 'item-property': 'item-properties', condition: 'conditions',
@@ -28,7 +28,7 @@ if (!template || words.length === 0) {
 }
 const name = words.join(' ')
 const slug = name.toLowerCase().normalize('NFD').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-const folder = fileURLToPath(new URL(`../packages/rules-data/content/${template.folder}/`, import.meta.url))
+const folder = `${process.env['FUKURO_GAME'] ? gameFolder().dir : `${ENGINE}packages/rules-data`}/content/${template.folder}/`
 const file = `${folder}${slug}.yaml`
 if (existsSync(file)) {
   console.error(`${file} already exists.`)

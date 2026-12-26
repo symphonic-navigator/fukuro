@@ -18,6 +18,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let another service paint portraits, or add a model | [add-a-portrait-painter.md](add-a-portrait-painter.md) |
 | Add a look (wounded, older) or a style for portraits | [add-a-portrait-look.md](add-a-portrait-look.md) |
 | Give a controller button something to do | [add-a-controller-button.md](add-a-controller-button.md) |
+| Start a game in a folder or repository of its own | [start-a-game.md](start-a-game.md) |
 | Start a new story, or use the story engine in a game | [start-a-story.md](start-a-story.md) |
 | Put a story into a scene and play it in the Studio | [play-a-story-in-the-studio.md](play-a-story-in-the-studio.md) |
 | Add a quest | [add-a-quest.md](add-a-quest.md) |

@@ -2,19 +2,16 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { loadFolder } from '@fukuro/story/node'
+import { watchFolder, type WatchServer } from './watch.ts'
 
 const ID = 'virtual:stories'
-interface Server {
-  watcher: { add(path: string): unknown; on(event: string, listener: (path: string) => void): unknown }
-  moduleGraph: { getModuleById(id: string): unknown; invalidateModule(module: any): void }
-  ws: { send(message: { type: 'full-reload' }): void }
-}
 
+/** The folders in "stories" that hold a story. */
+export const storyNames = (dir: string): string[] => (!existsSync(dir) ? [] : readdirSync(dir, { withFileTypes: true }).filter((it) => it.isDirectory() && existsSync(join(dir, it.name, 'settings.yaml'))).map((it) => it.name).sort())
 /** The program text of the module. */
 export function storiesModule(dir: string): string {
-  const names = readdirSync(dir, { withFileTypes: true }).filter((it) => it.isDirectory() && existsSync(join(dir, it.name, 'settings.yaml'))).map((it) => it.name).sort()
   const imports: string[] = []
-  const entries = names.map((name, i) => {
+  const entries = storyNames(dir).map((name, i) => {
     const code = (['hooks', 'words'] as const).filter((part) => existsSync(join(dir, name, `${part}.ts`)))
     for (const part of code) imports.push(`import { ${part} as ${part}${i} } from ${JSON.stringify(join(dir, name, `${part}.ts`))}`)
     return `${JSON.stringify(name)}: { definitions: ${JSON.stringify(loadFolder(join(dir, name), dir))}${code.map((part) => `, ${part}: ${part}${i}`).join('')} }`
@@ -26,14 +23,9 @@ export function stories(dir: string) {
     name: 'fukuro-stories',
     resolveId: (id: string) => (id === ID ? `\0${ID}` : undefined),
     load: (id: string) => (id === `\0${ID}` ? storiesModule(dir) : undefined),
-    configureServer(server: Server) {
-      server.watcher.add(dir)
-      server.watcher.on('change', (path) => {
-        if (!path.startsWith(dir) || !/\.ya?ml$/.test(path)) return
-        const module = server.moduleGraph.getModuleById(`\0${ID}`)
-        if (module) server.moduleGraph.invalidateModule(module)
-        server.ws.send({ type: 'full-reload' })
-      })
+    configureServer(server: WatchServer) {
+      // Changes in code are the business of Vite, but a new hooks.ts has to get into the module.
+      watchFolder(server, ID, dir, (path, event) => /\.ya?ml$/.test(path) || (event !== 'change' && /[\\/](hooks|words)\.ts$/.test(path)))
     },
   }
 }
