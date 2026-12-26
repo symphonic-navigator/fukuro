@@ -10,6 +10,7 @@ import { describeItem } from './items.ts'
 import { PadBar } from './PadBar.tsx'
 import { Numbers } from './Numbers.tsx'
 import { Parts, Pick, signed } from './parts.tsx'
+import { ScorePaper } from './ScorePaper.tsx'
 import { Strip } from './Strip.tsx'
 import { CoatedDie, DiceTray } from './Dice.tsx'
 import { Die } from '@fukuro/ui'
@@ -25,15 +26,19 @@ export function Play({ studio }: { studio: Studio }) {
   const encounter = shown.encounter!
   const over = encounter.winner !== null && !busy
   const { inspected } = studio
+  const writing = session.score.open
   useEffect(() => {
-    const cover = () => studio.cover(0, side && innerWidth >= 900 ? 376 : 0, 130, innerHeight <= 820 ? 190 : 230)
+    const cover = () => studio.cover(0, side && innerWidth >= 900 ? 376 : 0, writing ? 124 + 42 * session.score.voices.length : 130, writing ? 120 : innerHeight <= 820 ? 190 : 230)
     cover()
+    // The paper takes room at the top; whoever acts comes out from under it.
+    if (writing && commander.actor) studio.stage?.focus(commander.actor)
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)
-  }, [side, studio])
+  }, [side, studio, writing, session])
   return (
     <>
-      <Strip studio={studio} />
+      {session.score.open && !session.score.playing && <div className="score-dream" aria-hidden />}
+      {session.score.open ? <ScorePaper studio={studio} /> : <Strip studio={studio} />}
       <aside className={`panel absolute bottom-60 right-2 top-36 flex w-[min(360px,calc(100vw-16px))] flex-col p-2 ${side === null ? 'hidden' : ''}`}>
         <div className="mb-2 flex gap-2" role="tablist">
           <button role="tab" className="btn flex-1" aria-selected={side === 'log'} onClick={() => setSide('log')}>Combat log</button>
@@ -42,7 +47,7 @@ export function Play({ studio }: { studio: Studio }) {
         </div>
         {side === 'log' ? <Log lines={log} /> : <Someone studio={studio} id={(inspected && shown.creatures[inspected] ? inspected : null) ?? currentActor(encounter)} />}
       </aside>
-      {side === null && <button className="btn absolute right-2 top-36" onClick={() => setSide('log')}>Combat log</button>}
+      {side === null && <button className={`btn absolute right-2 top-36 ${session.score.open ? 'max-sm:hidden' : ''}`} onClick={() => setSide('log')}>Combat log</button>}
       {desk.page && !over && <HeroWindow studio={studio} />}
       <PointerHint studio={studio} commander={commander} />
       <DiceTray studio={studio} />

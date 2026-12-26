@@ -12,6 +12,7 @@ export function menuItems(studio: Studio, pointed: string | null = studio.comman
     { id: 'spells', name: 'Spells', glyph: 'book', run: () => desk.open('spells') },
     { id: 'hero', name: 'Hero', glyph: 'person', run: () => desk.open('hero') },
     { id: 'gear', name: 'Gear', glyph: 'bag', run: () => desk.open('gear') },
+    { id: 'score', name: 'Score', glyph: 'notes', note: 'Write a turn', run: () => studio.session!.score.toggle() },
     { id: 'numbers', name: 'Creature', glyph: 'eye', note: pointed ? creatures[pointed]?.name ?? '' : 'The one acting', run: () => { if (pointed) studio.inspect(pointed); studio.showSide(studio.side === 'numbers' ? null : 'numbers') } },
     { id: 'log', name: 'Combat log', glyph: 'scroll', run: () => studio.showSide(studio.side === 'log' ? null : 'log') },
     { id: 'camera', name: 'Find the acting one', glyph: 'camera', run: () => { const { actor } = studio.commander!; if (actor) studio.stage?.focus(actor) } },

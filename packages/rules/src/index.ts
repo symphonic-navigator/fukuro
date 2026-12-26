@@ -8,7 +8,7 @@ export {
   type ActionHandler, type AnyHandler, type Content, type ContentPack, type Handler, type Issue,
 } from './content.ts'
 export { CORE } from './core.ts'
-export { DiceState, karmicDice, rollDie, scriptedDice, seededDice } from './dice.ts'
+export { DiceState, hopedDice, karmicDice, rollDie, scriptedDice, seededDice } from './dice.ts'
 export type { EventBody, EventOf, GameEvent } from './events.ts'
 export * from './faces.ts'
 export { evalExpr, parseDice, parseExpr, type Expr } from './expr.ts'

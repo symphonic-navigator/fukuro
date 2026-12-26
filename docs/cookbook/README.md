@@ -11,6 +11,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a part to the interface library | [add-a-ui-component.md](add-a-ui-component.md) |
 | Add a page to the book of a hero | [add-a-hero-page.md](add-a-hero-page.md) |
 | Show a roll of the d20 as a painted die | [show-a-roll.md](show-a-roll.md) |
+| Let a new kind of deed appear in the score | [write-into-the-score.md](write-into-the-score.md) |
 | Let another service paint portraits, or add a model | [add-a-portrait-painter.md](add-a-portrait-painter.md) |
 | Add a look (wounded, older) or a style for portraits | [add-a-portrait-look.md](add-a-portrait-look.md) |
 | Give a controller button something to do | [add-a-controller-button.md](add-a-controller-button.md) |

@@ -92,3 +92,16 @@ Before a roll the hint shows a d20 whose sides are painted with what they would 
 - `packages/crpg/src/throws.ts` turns events into throws, `apps/studio/src/game/tray.ts` lets them fall one after the other, `Die` in `packages/ui` draws. The session waits for the tray before it writes the log and plays the film, so nothing gives the number away.
 - Own dice take about a second, those of others less, a second one in a row less again. Skipping ends all of them at once. With reduced motion the die just lies there.
 - Recipe: [show a roll](../cookbook/show-a-roll.md).
+
+## The score
+
+A turn is written down like sheet music before it is played: one line for each hero, one column for each beat. Curves join a deed to whoever has something from it.
+
+- **The rules look ahead, not the interface.** `packages/crpg/src/score.ts` runs the notes with the ordinary commands on a copy of the state. A dice kind `hoped` rolls what one hopes for: 11, and more only if that is not enough. So bonuses, reactions and conditions count without anybody listing them.
+- **Links are found, not declared.** Each deed is left out once. If a later one then has fewer good sides, does less, or is not possible, there is a line. A new spell gets its lines by itself.
+- **Beats come from the links.** Nobody plays before what they need, and each hero has one note per beat. A note can be told to wait, never to hurry past what it needs.
+- **The dice stay real.** Playing sends the same commands one by one to the real state. The films of one beat run together, and so do its dice.
+- **A broken melody stops.** After each beat the rest is rehearsed again. If something failed that a later note was built on, or a note is not possible any more, playing ends with the reason, and the rest stays on the paper to be changed.
+- Only heroes who may act together have a line. Ending the turn, delaying and readying are not notes.
+- While somebody writes, everything on the screen shows the hoped state, and the edge of the picture is violet, so that nobody takes it for the truth.
+- Recipe: [write into the score](../cookbook/write-into-the-score.md).

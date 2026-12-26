@@ -50,7 +50,7 @@ export function App({ studio }: { studio: Studio }) {
   return (
     <div className="relative h-full overflow-hidden">
       <Table studio={studio} />
-      <header className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 p-2 *:pointer-events-auto">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-[1] flex items-center gap-2 p-2 *:pointer-events-auto">
         <div className="panel flex min-w-0 items-center gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-3">
           <h1 className="title hidden text-2xl sm:block">Fukuro</h1>
           <button className="btn min-w-0 max-w-56 shrink" onClick={() => setDialog('files')} title="Scenes and saved games"><span className="truncate">{(studio.session?.scene ?? editor.scene).name}{mode === 'edit' && editor.dirty ? ' •' : ''}</span></button>
