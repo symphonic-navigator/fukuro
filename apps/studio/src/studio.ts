@@ -2,10 +2,12 @@
 import definitions from 'virtual:rules-data'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { HERO_ASSETS } from '@fukuro/assets-heroes'
-import { BarSchema, begin, prepare, prepareNext, type Bar, type Prepared, type Scene } from '@fukuro/crpg'
-import type { Button, Hint } from '@fukuro/ui'
+import { BarSchema, begin, prepare, prepareNext, type Bar, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
+import { pictureNow, readCard, type Card, type Portrait } from '@fukuro/portraits'
+import type { Button, Hint, Picture } from '@fukuro/ui'
 import { Catalog, Stage, type Hit, type Limits, type Overlays, type Quality, type QualityChoice } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
+import { Album, browserStore } from './album.ts'
 import { Editor } from './editor.ts'
 import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
@@ -66,6 +68,7 @@ export class Studio {
   /** The panel beside the fight. */
   side: Side = matchMedia('(min-width: 900px)').matches ? 'log' : null
   stage: Stage | null = null
+  album = new Album(null)
   readonly speaker = new Speaker({
     voiceOf: (id) => voiceOf(this.session?.snapshot.shown.creatures[id]), now: () => performance.now() / 1000, random: Math.random,
     play: (file) => { if (this.settings.volume > 0) void playFile(file, this.settings.volume) },
@@ -185,10 +188,10 @@ export class Studio {
 
   // ---- playing ----
 
-  #begin(prepared: Prepared, scene: Scene): void {
+  #begin(prepared: Prepared, scene: Scene, before: Record<string, Portrait> = {}): void {
     const begun = begin(scene, prepared, content, catalog.footprint, catalog.land)
     if (!begun.ok) return this.say(`The fight cannot begin: ${begun.reason}.`, true)
-    this.#open({ scene, ids: prepared.ids, state: begun.state, events: begun.events })
+    this.#open({ scene, ids: prepared.ids, state: begun.state, events: begun.events, portraits: { ...Object.fromEntries(scene.creatures.flatMap((c) => (c.portrait && prepared.ids[c.key] ? [[prepared.ids[c.key]!, c.portrait]] : []))), ...before } })
   }
   #open(beginning: Beginning): void {
     this.#unwatch?.()
@@ -256,7 +259,41 @@ export class Studio {
   playOn(rest: boolean): void {
     const { session } = this
     if (!session) return
-    this.#begin(prepareNext(session.scene, session.snapshot.state, session.ids, content, { rest }), session.scene)
+    this.#begin(prepareNext(session.scene, session.snapshot.state, session.ids, content, { rest }), session.scene, session.portraits)
+  }
+
+  // ---- portraits ----
+
+  /** The picture of a creature in the fight, as it is now. `whole` without the frame around the face. */
+  pictureOf(id: string, health: number, whole = false): Picture | undefined {
+    const portrait = this.session?.portraits[id]
+    return portrait && this.pictureFrom(portrait, health, whole)
+  }
+  pictureFrom(portrait: Portrait, health = 1, whole = false): Picture | undefined {
+    const src = this.album.find(pictureNow(portrait, { health })) ?? this.album.find(portrait.picture)
+    return src ? { src, ...(whole ? {} : { frame: portrait.frame }) } : undefined
+  }
+  /** Changes the portrait in the fight, and in the scene, so that the next fight has it too. */
+  setPortrait(id: string, portrait: Portrait | null): void {
+    const { session, editor } = this
+    if (!session) return
+    session.setPortrait(id, portrait)
+    const key = Object.entries(session.ids).find(([, creature]) => creature === id)?.[0]
+    if (key && editor.scene.creatures.some((c) => c.key === key)) this.setPortraitInScene(key, portrait)
+  }
+  setPortraitInScene(key: string, portrait: Portrait | null): void {
+    this.editor.editCreature(key, (entry) => { if (portrait) entry.portrait = portrait; else delete entry.portrait })
+  }
+  /** Reads a card. The character on it is only taken if it fits here. */
+  async readCard(bytes: Uint8Array): Promise<(Card & { entry: Omit<SceneCreature, 'key' | 'at'> | null }) | null> {
+    const card = readCard(bytes)
+    if (!card) return null
+    await this.album.takeIn(card.pictures)
+    const read = readScene(JSON.stringify({ name: 'Card', size: [4, 4], creatures: [{ ...(typeof card.character === 'object' ? card.character : {}), key: 'card', at: [0, 0], portrait: card.portrait }] }), content)
+    const entry = read.ok ? read.scene.creatures[0]! : null
+    if (!entry?.hero && !entry?.monster) return { ...card, entry: null }
+    const { key: _key, at: _at, ...rest } = entry
+    return { ...card, entry: rest }
   }
   edit(): void {
     this.#unwatch?.()
@@ -270,17 +307,19 @@ export class Studio {
     this.#changed()
   }
   saveFight(name: string): string | null {
-    const text = this.session?.save()
+    // The pictures are in the album. Only where that forgets them they have to go into the save.
+    const text = this.session?.save(this.album.lasting ? undefined : this.album.find)
     if (!text) return null
     const kept = storeSave({ name, at: new Date().toISOString(), text })
     this.say(kept ? `Saved as "${name}".` : 'This browser keeps nothing here. Copy the text of the save instead.', !kept)
     return text
   }
   /** Takes a saved fight or a scene, whatever the text is. */
-  loadText(text: string): boolean {
+  async loadText(text: string): Promise<boolean> {
     if (text.trimStart().startsWith('{') && text.includes('fukuro-studio-save')) {
       const save = readSave(text, content)
       if (!save.ok) return this.say(save.problems[0]!, true), false
+      await this.album.takeIn(save.pictures)
       this.editor.open(save.scene, null)
       this.#open(save)
       if (save.notes.length > 0) this.say(save.notes.join(' '))
@@ -288,6 +327,7 @@ export class Studio {
     }
     const read = readScene(text, content)
     if (!read.ok) return this.say(read.problem, true), false
+    await this.album.takeIn(read.pictures)
     this.edit()
     this.editor.open(read.scene, null)
     return true
@@ -299,9 +339,10 @@ export class Studio {
     this.scenes = await listScenes()
     this.#changed()
   }
-  openScene(file: string | null): void {
-    const read = file === null ? { ok: true as const, scene: EMPTY } : readScene(this.scenes[file] ?? '', content)
+  async openScene(file: string | null): Promise<void> {
+    const read = file === null ? { ok: true as const, scene: EMPTY, pictures: {} } : readScene(this.scenes[file] ?? '', content)
     if (!read.ok) return this.say(read.problem, true)
+    await this.album.takeIn(read.pictures)
     if (this.mode === 'play') this.edit()
     this.editor.open(read.scene, file)
     keep('last', file)
@@ -309,12 +350,15 @@ export class Studio {
   async saveScene(): Promise<void> {
     const { editor } = this
     const file = editor.file ?? fileName(editor.scene.name)
-    const place = await storeScene(file, writeScene(editor.scene))
+    const place = await storeScene(file, writeScene(editor.scene, this.album.find))
     if (place) editor.markSaved(file)
     this.say(place ? `Scene saved in ${place}.` : 'This browser keeps nothing here. Copy the text of the scene instead.', !place)
     await this.refresh()
   }
   async start(): Promise<void> {
+    const album = new Album(await browserStore())
+    await album.open()
+    this.album = album
     await this.refresh()
     const last = recall<string | null>('last', null)
     this.openScene(last && this.scenes[last] ? last : 'cave-lake' in this.scenes ? 'cave-lake' : (Object.keys(this.scenes)[0] ?? null))

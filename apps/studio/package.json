@@ -10,6 +10,7 @@
     "@fukuro/assets-base": "workspace:*",
     "@fukuro/assets-heroes": "workspace:*",
     "@fukuro/crpg": "workspace:*",
+    "@fukuro/portraits": "workspace:*",
     "@fukuro/render": "workspace:*",
     "@fukuro/rules": "workspace:*",
     "@fukuro/rules-data": "workspace:*",

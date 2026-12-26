@@ -1,9 +1,9 @@
 // Faces, health and conditions of the creatures in a fight, as the parts of the interface want them.
 import { look, type GameState } from '@fukuro/rules'
-import type { Face } from '@fukuro/ui'
+import type { Face, Picture } from '@fukuro/ui'
 import { SIDE_COLORS } from '../game/looks.ts'
 import { faceOf, symbolOfEffect, type Symbol } from '../game/symbols.ts'
-import { content } from '../studio.ts'
+import { content, type Studio } from '../studio.ts'
 
 export interface Person { id: string; name: string; face: Face; hp: number; max: number; up: boolean; dead: boolean; hero: boolean; color: string; back: string; effects: ({ name: string } & Symbol)[] }
 let last: { state: GameState; people: Map<string, Person> } | null = null
@@ -22,4 +22,6 @@ export function personOf(state: GameState, id: string): Person {
   last.people.set(id, person)
   return person
 }
+/** The portrait of somebody in the fight, if there is one. Wounds can show on it. */
+export const pictureOf = (studio: Studio, { id, hp, max }: Person): Picture | undefined => studio.pictureOf(id, hp / Math.max(1, max))
 export const healthColor = (share: number): string => (share > 0.5 ? '#58c9b4' : share > 0.25 ? '#f0c35a' : '#ef6a55')

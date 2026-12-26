@@ -9,6 +9,8 @@
 }
 .ui-glyph { display: block; flex: none; }
 .ui-portrait { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ui-portrait-new { animation: ui-appear .7s; }
+@keyframes ui-appear { from { opacity: 0; } }
 
 /* Marks for what an action costs: a disc, a triangle, a diamond, a ring around a disc. */
 .ui-cost { display: inline-block; width: 9px; height: 9px; background: var(--ui-good); vertical-align: 1px; flex: none; }
@@ -105,4 +107,5 @@
 /* Where a controller stands. */
 [data-pad-on] { outline: 3px solid var(--ui-ink) !important; outline-offset: 2px; box-shadow: 0 0 0 6px #0009; }
 .ui-slot[data-pad-on] { clip-path: none; outline-offset: 1px; z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .ui-portrait-new { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .ui-card, .ui-wheel > button, .ui-meter i { transition: none; } }

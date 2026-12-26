@@ -15,6 +15,6 @@ test('nothing else can be written', () => {
   const dir = mkdtempSync(join(tmpdir(), 'fukuro-'))
   for (const name of ['../up', 'a/b', '', '.hidden', 'UPPER', 'a.b']) expect(answer(dir, 'PUT', name, 'x').status, name).toBe(400)
   expect(answer(dir, 'DELETE', 'cave', '').status).toBe(400)
-  expect(answer(dir, 'PUT', 'huge', 'x'.repeat(2_000_001)).status).toBe(413)
+  expect(answer(dir, 'PUT', 'huge', 'x'.repeat(30_000_001)).status).toBe(413)
   expect(readdirSync(dir)).toEqual([])
 })

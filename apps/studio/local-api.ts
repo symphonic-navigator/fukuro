@@ -1,0 +1,29 @@
+// Requests of the Studio to the development server: only from this computer, and only from the Studio itself.
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Answer } from './scenes-folder.ts'
+
+export interface DevServer { middlewares: { use(path: string, handler: (req: IncomingMessage, res: ServerResponse) => void): void } }
+const local = (address: string | undefined) => address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1'
+
+export function serveLocally(server: DevServer, path: string, limit: number, reply: (method: string, name: string, text: string) => Answer | Promise<Answer>): void {
+  server.middlewares.use(path, (req, res) => {
+    const end = ({ status, body }: Answer) => {
+      res.writeHead(status, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(body))
+    }
+    // Other pages cannot send this header without being asked.
+    if (!local(req.socket.remoteAddress) || req.headers['x-fukuro'] !== 'studio') return end({ status: 403, body: { problem: 'only from the Studio on this computer' } })
+    let text = ''
+    req.setEncoding('utf8')
+    req.on('data', (chunk: string) => {
+      text += chunk
+      if (text.length > limit) req.destroy()
+    })
+    req.on('end', () => {
+      Promise.resolve().then(() => reply(req.method ?? '', (req.url ?? '').slice(1), text)).then(end, (error: unknown) => {
+        console.error(error)
+        end({ status: 500, body: { problem: 'Something went wrong in the Studio.' } })
+      })
+    })
+  })
+}

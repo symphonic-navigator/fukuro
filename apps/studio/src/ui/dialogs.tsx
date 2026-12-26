@@ -15,8 +15,7 @@ export function Files({ studio, onClose }: { studio: Studio; onClose: () => void
   const { editor, session } = studio
   const open = (file: string | null) => {
     if (editor.dirty && studio.mode === 'edit' && !sure) return setSure(file ?? '')
-    studio.openScene(file)
-    onClose()
+    void studio.openScene(file).then(onClose)
   }
   const [sure, setSure] = useState<string | null>(null)
   const nameOf = (file: string) => {
@@ -27,7 +26,17 @@ export function Files({ studio, onClose }: { studio: Studio; onClose: () => void
     setText(what)
     navigator.clipboard?.writeText(what).then(() => studio.say('Copied.'), () => studio.say('The text is in the box below, ready to be copied.'))
   }
-  const read = (body: string) => { if (studio.loadText(body)) onClose() }
+  const read = async (body: string) => { if (await studio.loadText(body)) onClose() }
+  /** A portrait card is a picture, everything else is text. */
+  const readFile = async (file: File) => {
+    if (!file.type.startsWith('image/')) return read(await file.text())
+    const card = await studio.readCard(new Uint8Array(await file.arrayBuffer()))
+    if (!card?.entry) return studio.say(card ? `The character on this card does not fit here: only the portrait of ${card.name} was read. Use it in the portrait window.` : 'This picture is not a portrait card. To use it as a portrait, select a creature first.', true)
+    if (studio.mode === 'play') studio.edit()
+    studio.editor.use({ type: 'creature', entry: card.entry })
+    studio.say(`Click where ${card.name} shall stand.`)
+    onClose()
+  }
   return (
     <Dialog title="Scenes and saved games" onClose={onClose} wide>
       <div className="grid gap-6 md:grid-cols-2">
@@ -35,12 +44,12 @@ export function Files({ studio, onClose }: { studio: Studio; onClose: () => void
           <h3 className="text-lg font-bold">Scenes</h3>
           {Object.keys(studio.scenes).map((file) => <button key={file} className="btn justify-start" aria-pressed={file === editor.file} onClick={() => open(file)}><span className="truncate">{nameOf(file)}</span></button>)}
           <button className="btn justify-start" onClick={() => open(null)}>New, empty scene</button>
-          {sure !== null && <p className="rounded border border-blood p-2">The current scene has changes that are not saved. <button className="underline" onClick={() => { studio.openScene(sure || null); onClose() }}>Open the other one anyway</button></p>}
+          {sure !== null && <p className="rounded border border-blood p-2">The current scene has changes that are not saved. <button className="underline" onClick={() => void studio.openScene(sure || null).then(onClose)}>Open the other one anyway</button></p>}
           {studio.mode === 'edit' && (
             <div className="mt-2 flex flex-wrap gap-2">
               <button className="btn btn-main" onClick={() => void studio.saveScene()}>Save this scene</button>
-              <button className="btn" onClick={() => copy(writeScene(editor.scene))}>Copy as text</button>
-              <button className="btn" onClick={() => download(`${editor.file ?? 'scene'}.yaml`, writeScene(editor.scene))}>Download</button>
+              <button className="btn" onClick={() => copy(writeScene(editor.scene, studio.album.find))}>Copy as text</button>
+              <button className="btn" onClick={() => download(`${editor.file ?? 'scene'}.yaml`, writeScene(editor.scene, studio.album.find))}>Download</button>
             </div>
           )}
         </section>
@@ -52,11 +61,11 @@ export function Files({ studio, onClose }: { studio: Studio; onClose: () => void
               <button className="btn btn-main">Save</button>
             </form>
           )}
-          {session && <button className="btn" onClick={() => copy(session.save())}>Copy this fight as text</button>}
+          {session && <div className="flex gap-2"><button className="btn flex-1" onClick={() => copy(session.save(studio.album.find))}>Copy as text</button><button className="btn flex-1" onClick={() => download(`${name.trim() || 'fight'}.json`, session.save(studio.album.find))}>Download</button></div>}
           {saves.length === 0 && <p className="text-dim">Nothing saved yet. A fight can be saved at any moment, even while a question is open.</p>}
           {saves.map((slot) => (
             <div key={slot.name} className="flex gap-2">
-              <button className="btn min-w-0 flex-1 justify-between" onClick={() => read(slot.text)}><span className="truncate">{slot.name}</span><span className="text-sm text-dim">{new Date(slot.at).toLocaleString()}</span></button>
+              <button className="btn min-w-0 flex-1 justify-between" onClick={() => void read(slot.text)}><span className="truncate">{slot.name}</span><span className="text-sm text-dim">{new Date(slot.at).toLocaleString()}</span></button>
               <button className="btn" aria-label={`Delete ${slot.name}`} onClick={() => { dropSave(slot.name); setSaves(listSaves()) }}>Delete</button>
             </div>
           ))}
@@ -64,10 +73,10 @@ export function Files({ studio, onClose }: { studio: Studio; onClose: () => void
       </div>
       <section className="mt-6 grid gap-2">
         <h3 className="text-lg font-bold">From a file or from text</h3>
-        <textarea id="paste" className="field h-28 font-mono text-sm" placeholder="Paste a scene or a saved fight here" value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea id="paste" className="field h-28 font-mono text-sm" placeholder="Paste a scene or a saved fight here. As a file, a portrait card works as well." value={text} onChange={(e) => setText(e.target.value)} />
         <div className="flex flex-wrap items-center gap-2">
-          <button className="btn" disabled={!text.trim()} onClick={() => read(text)}>Open this text</button>
-          <input id="file" type="file" accept=".yaml,.yml,.json" aria-label="Open a file" onChange={(e) => { void e.target.files?.[0]?.text().then(read) }} />
+          <button className="btn" disabled={!text.trim()} onClick={() => void read(text)}>Open this text</button>
+          <input id="file" type="file" accept=".yaml,.yml,.json,.png" aria-label="Open a file" onChange={(e) => { const [file] = e.target.files ?? []; if (file) void readFile(file) }} />
         </div>
         {studio.notice && <p role="status">{studio.notice.text}</p>}
       </section>

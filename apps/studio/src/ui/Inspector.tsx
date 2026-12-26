@@ -1,13 +1,17 @@
 // What is selected, and everything about it that can be changed.
 import type { SceneCreature, SceneSecret } from '@fukuro/crpg'
-import { SLOTS, type ItemSpec, type Slot } from '@fukuro/rules'
+import { look, SLOTS, type ItemSpec, type Slot } from '@fukuro/rules'
+import { Portrait } from '@fukuro/ui'
 import { useState } from 'react'
+import { kinOf } from '../game/kin.ts'
+import { faceOf } from '../game/symbols.ts'
 import { catalog, content, type Studio } from '../studio.ts'
 import { Designer } from './Designer.tsx'
 import { HeroSheet } from './HeroSheet.tsx'
 import { describeItem, fitsInto, itemsFor, SLOT_NAMES } from './items.ts'
 import { Numbers } from './Numbers.tsx'
 import { Field, Pick, Section } from './parts.tsx'
+import { PortraitWindow } from './PortraitWindow.tsx'
 
 export function Inspector({ studio }: { studio: Studio }) {
   const { editor } = studio
@@ -121,11 +125,23 @@ function CreatureSheet({ studio, entry }: { studio: Studio; entry: SceneCreature
   const change = (edit: (c: SceneCreature) => void) => editor.editCreature(entry.key, edit)
   const side = entry.side ?? (entry.hero ? 'heroes' : 'monsters')
   const others = editor.scene.creatures.filter((c) => c.key !== entry.key && c.belongsTo !== entry.key)
+  const face = look(state, content, (w) => faceOf(w, id))
+  const [painting, setPainting] = useState(false)
   const nameOf = (key: string) => state.creatures[ids[key]!]!.name
   return (
     <div className="grid gap-2">
       <input id="creature-name" key={creature.name} aria-label="Name" className="title w-full rounded border border-transparent bg-transparent py-1 text-3xl hover:border-line focus:border-line" defaultValue={creature.name}
         onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== creature.name) change((c) => { c.name = name; if (c.hero) c.hero.name = name }) }} />
+      <button className="flex items-center gap-3 rounded text-left hover:bg-raised" onClick={() => setPainting(true)}>
+        <span className="size-20 flex-none overflow-hidden rounded"><Portrait face={face} picture={entry.portrait && studio.pictureFrom(entry.portrait)} name="" /></span>
+        <span className="text-jade underline">{entry.portrait ? 'Change the portrait' : 'Give a portrait'}</span>
+      </button>
+      {painting && (
+        <PortraitWindow
+          studio={studio} name={creature.name} kin={kinOf(state, id, content)} face={face} portrait={entry.portrait ?? null} character={entry}
+          onDone={(portrait) => { studio.setPortraitInScene(entry.key, portrait); setPainting(false) }} onClose={() => setPainting(false)}
+        />
+      )}
       <p className="text-dim">{entry.monster ? content.creature(entry.monster).text : `${creature.progressions.map((p) => `${content.progression(p.id).name} ${p.level}`).join(', ')}, ${content.ancestry(creature.ancestry!).name}`}</p>
       <Field label="Side"><Pick label="Side" value={creature.side} onPick={(v) => change((c) => { c.side = v as 'heroes'; delete c.belongsTo })} options={[{ value: 'heroes', label: 'Heroes' }, { value: 'monsters', label: 'Monsters' }]} /></Field>
       <Field label="Played by"><Pick label="Played by" value={creature.controller} onPick={(v) => change((c) => { c.controller = v as 'ai' })} options={[{ value: 'player', label: 'Me' }, { value: 'ai', label: 'The computer' }]} /></Field>

@@ -1,0 +1,10 @@
+{
+  "name": "@fukuro/portraits",
+  "version": "0.1.0",
+  "description": "Portraits: what one is, looks, cards, and painters that make them. Knows no rules and no browser.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "sideEffects": false,
+  "dependencies": { "zod": "4.6.7" }
+}

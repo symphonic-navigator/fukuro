@@ -8,7 +8,8 @@ const allowed: Record<string, string[]> = {
   'packages/render': [],
   'packages/ui': [],
   'packages/rules-data': ['@fukuro/rules'],
-  'packages/crpg': ['@fukuro/rules'],
+  'packages/portraits': [],
+  'packages/crpg': ['@fukuro/rules', '@fukuro/portraits'],
   'assets/base': ['@fukuro/render'],
   'assets/heroes': ['@fukuro/render', '@fukuro/assets-base'],
 }

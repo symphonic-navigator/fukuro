@@ -3,6 +3,7 @@ import {
   answer, currentActor, execute, loadGame, openQuestion, saveGame,
   type AnyCommand, type Content, type GameEvent, type GameState, type Question, type Result,
 } from '@fukuro/rules'
+import { packed, PortraitSchema, readPictures, type Pictures, type Portrait } from '@fukuro/portraits'
 import { BarSchema, chooseCommand, decide, describeAll, SceneSchema, type Bar, type LogLine, type Scene } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
@@ -27,7 +28,7 @@ export interface Snapshot {
 }
 const LONGEST = 5000
 
-export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, Bar> }
+export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, Bar>; portraits?: Record<string, Portrait> }
 
 export class Session {
   readonly scene: Scene
@@ -36,6 +37,8 @@ export class Session {
   readonly content: Content
   /** Skill bars the player has changed, by creature. They are saved with the fight. */
   bars: Record<string, Bar>
+  /** Portraits by creature. They are saved with the fight. */
+  portraits: Record<string, Portrait>
   #screen: Screen
   #now: Snapshot
   #listeners = new Set<() => void>()
@@ -46,8 +49,9 @@ export class Session {
   #closed = false
   #lineId = 0
 
-  constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {} }: Beginning) {
+  constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {}, portraits = {} }: Beginning) {
     this.bars = bars
+    this.portraits = portraits
     this.ids = ids
     this.scene = scene
     this.content = content
@@ -114,6 +118,11 @@ export class Session {
     if (shown !== state) edit(shown)
     this.#set({ state, shown })
   }
+  setPortrait(id: string, portrait: Portrait | null): void {
+    const { [id]: _old, ...rest } = this.portraits
+    this.portraits = portrait ? { ...rest, [id]: portrait } : rest
+    this.#set({})
+  }
   skip(): void { this.#screen.skip() }
   dismiss(): void { this.#set({ notice: null }) }
 
@@ -160,14 +169,16 @@ export class Session {
 
   // ---- saving ----
 
-  save(): string {
-    return JSON.stringify({ format: 'fukuro-studio-save', scene: this.scene, ids: this.ids, bars: this.bars, log: this.#now.log.slice(-300), game: JSON.parse(saveGame(this.#now.state)) })
+  /** With `find`, the pictures of the portraits are written along, so the text is complete by itself. */
+  save(find: (id: string) => string | undefined = () => undefined): string {
+    const pictures = packed([...Object.values(this.portraits), ...this.scene.creatures.flatMap((c) => (c.portrait ? [c.portrait] : []))], find)
+    return JSON.stringify({ format: 'fukuro-studio-save', scene: this.scene, ids: this.ids, bars: this.bars, portraits: this.portraits, pictures, log: this.#now.log.slice(-300), game: JSON.parse(saveGame(this.#now.state)) })
   }
 }
 
-export type LoadedSession = ({ ok: true; notes: string[] } & Beginning) | { ok: false; problems: string[] }
+export type LoadedSession = ({ ok: true; notes: string[]; pictures: Pictures } & Beginning) | { ok: false; problems: string[] }
 export function readSave(text: string, content: Content): LoadedSession {
-  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; game?: unknown }
+  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; portraits?: unknown; pictures?: unknown; game?: unknown }
   try {
     raw = JSON.parse(text)
   } catch {
@@ -178,7 +189,8 @@ export function readSave(text: string, content: Content): LoadedSession {
   if (!scene.success) return { ok: false, problems: ['The scene inside this save cannot be read.'] }
   const known = z.record(z.string(), z.string()).safeParse(raw.ids ?? {})
   const bars = z.record(z.string(), BarSchema).safeParse(raw.bars ?? {})
+  const portraits = z.record(z.string(), PortraitSchema).safeParse(raw.portraits ?? {})
   const game = loadGame(JSON.stringify(raw.game), content)
   if (!game.ok) return game
-  return { ok: true, scene: scene.data, ids: known.data ?? {}, bars: bars.data ?? {}, state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: game.notes }
+  return { ok: true, scene: scene.data, ids: known.data ?? {}, bars: bars.data ?? {}, portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: game.notes }
 }

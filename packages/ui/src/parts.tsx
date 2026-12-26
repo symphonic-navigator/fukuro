@@ -91,7 +91,7 @@ export function PartyCard({ id, name, face, picture, health, hp, color, back, le
   )
 }
 
-export interface WheelItem { id: string; name: string; glyph?: GlyphName; face?: Face; note?: string; problem?: string | null }
+export interface WheelItem { id: string; name: string; glyph?: GlyphName; face?: Face; picture?: Picture | undefined; note?: string; problem?: string | null }
 /** A choice in a circle, for a held trigger. Also works with the mouse. */
 export function Wheel({ items, picked, title, onPick, onHover }: { items: WheelItem[]; picked: number | null; title: string; onPick: (index: number) => void; onHover?: (index: number | null) => void }) {
   const chosen = picked === null ? undefined : items[picked]
@@ -101,7 +101,7 @@ export function Wheel({ items, picked, title, onPick, onHover }: { items: WheelI
         const angle = (i / items.length) * 2 * Math.PI
         return (
           <button key={item.id} type="button" role="menuitem" data-picked={i === picked || undefined} data-off={item.problem ? '' : undefined} style={{ left: `${50 + Math.sin(angle) * 38}%`, top: `${50 - Math.cos(angle) * 38}%` }} onClick={() => onPick(i)} onPointerEnter={() => onHover?.(i)} aria-label={item.name}>
-            {item.face ? <Portrait face={item.face} name="" /> : item.glyph && <Glyph name={item.glyph} size={34} />}
+            {item.face ? <Portrait face={item.face} picture={item.picture} name="" /> : item.glyph && <Glyph name={item.glyph} size={34} />}
           </button>
         )
       })}

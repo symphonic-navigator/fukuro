@@ -1,6 +1,7 @@
 // A scene as data: what stands where. Coordinates count squares, (0, 0) is the outer corner of the first one,
 // and nothing has to sit on the grid. The grid for the fight is worked out from the shapes.
 import { addHero, addMonster, change, execute, hide, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, seededDice, karmicDice, type BattleMap, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type World } from '@fukuro/rules'
+import { PortraitSchema } from '@fukuro/portraits'
 import { z } from 'zod'
 import { joinParty, leaveParty } from './party.ts'
 
@@ -20,6 +21,8 @@ export const SceneCreatureSchema = z.strictObject({
   belongsTo: z.string().optional(),
   /** Does not know that a fight is coming. */
   unaware: z.boolean().optional(),
+  /** The rules know nothing about it. The pictures themselves lie beside the scene. */
+  portrait: PortraitSchema.optional(),
 })
 export type SceneCreature = z.infer<typeof SceneCreatureSchema>
 

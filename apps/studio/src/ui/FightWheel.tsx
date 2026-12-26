@@ -2,7 +2,7 @@
 import { Wheel, type WheelItem } from '@fukuro/ui'
 import { menuItems } from '../game/menu.ts'
 import type { Studio } from '../studio.ts'
-import { personOf } from './people.tsx'
+import { personOf, pictureOf } from './people.tsx'
 
 export function FightWheel({ studio }: { studio: Studio }) {
   const desk = studio.desk!
@@ -11,7 +11,7 @@ export function FightWheel({ studio }: { studio: Studio }) {
   const { shown } = studio.session!.snapshot
   const { group } = studio.commander!
   const items: WheelItem[] = wheel.kind === 'party'
-    ? desk.party.map((id) => { const p = personOf(shown, id); return { id, name: p.name, face: p.face, note: group.includes(id) ? 'Can act now' : `${p.hp} of ${p.max} hit points` } })
+    ? desk.party.map((id) => { const p = personOf(shown, id); return { id, name: p.name, face: p.face, picture: pictureOf(studio, p), note: group.includes(id) ? 'Can act now' : `${p.hp} of ${p.max} hit points` } })
     : menuItems(studio)
   const pick = (index: number) => {
     desk.setWheel(null)

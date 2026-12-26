@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path'
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,60}\.yaml$/
-export const LIMIT = 2_000_000
+/** Portraits are inside, so a scene can be large. */
+export const LIMIT = 30_000_000
 
 export const readScenes = (dir: string): Record<string, string> =>
   !existsSync(dir) ? {} : Object.fromEntries(readdirSync(dir).filter((file) => NAME.test(file)).sort().map((file) => [file.replace('.yaml', ''), readFileSync(join(dir, file), 'utf8')]))
