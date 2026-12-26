@@ -1,4 +1,4 @@
-// Names and permanent IDs. "mock-beer~k7f2qd": the part after ~ is the identity, the name before it is for people.
+// Names and permanent IDs. "say-hello~k7f2qd": the part after ~ is the identity, the name before it is for people.
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
@@ -44,6 +44,14 @@ export function hash(text: string, seed = 0): number {
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
   return 4294967296 * (2097151 & h2) + (h1 >>> 0)
+}
+/** A copy of plain JSON. Much faster than structuredClone, which matters when a search takes a hundred thousand steps. */
+export function copyOf<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(copyOf) as T
+  if (value === null || typeof value !== 'object') return value
+  const out: Record<string, unknown> = {}
+  for (const key in value) out[key] = copyOf(value[key])
+  return out as T
 }
 /** JSON with sorted keys, so that equal things are written equally. */
 export function canonical(value: unknown): string {

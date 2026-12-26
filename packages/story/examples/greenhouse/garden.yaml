@@ -1,0 +1,25 @@
+id: quest.wake-the-garden
+summary: The visitor can bring the abandoned garden back to life.
+name: Eleven Years Without Rain
+needs: [{ character: character.caretaker, because: The caretaker has cut the line. It no longer trusts you. }]
+stages:
+  - id: power~nrixks
+    journal: The garden needs power.
+    objectives:
+      - { id: fix-breaker~x1xccr, text: Repair the breaker, done: { happened: repaired, with: { what: breaker } } }
+      - { id: see-pump-room~lnjfjx, text: Have a look at the pump room, optional: true, done: { happened: entered, with: { place: place.pump-room } } }
+  - id: choice~fa406n
+    journal: The reserve lasts six hours. Tell the caretaker what to do with it.
+    objectives:
+      - { id: decide~ti5nj4, text: Water or light, done: { none: [{ state: state.garden, is: asleep }] } }
+    then:
+      - { outcome: green, when: { state: state.garden, is: watered } }
+      - { outcome: blooming }
+outcomes:
+  - { id: green, text: The garden is green again. }
+  - { id: blooming, text: The garden is in bloom., effects: [{ set: state.power, to: full }] }
+lock-outs:
+  - id: battery-empty~trptqs
+    when: { since: state.reserve-since, at-least: { hours: 6 } }
+    because: The reserve power is used up.
+    warned: true

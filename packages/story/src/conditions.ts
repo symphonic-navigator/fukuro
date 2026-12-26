@@ -229,7 +229,8 @@ export function say(e: Explanation, content: StoryContent, reader: 'player' | 'a
     case 'option': return reader === 'player' ? 'depends on what was said before' : `${mark}${v['option']} must be ${v['was']}, is ${v['is']}`
     case 'since': return `${mark}so much time must have passed since ${typeof v['since'] === 'string' ? name(v['since']) : event(v['since'])}: ${v['needs']} seconds${reader === 'author' ? `, is ${v['passed']}` : ''}`
     case 'happened': return `${mark}must have happened: ${event(v as Json)}${'before' in v ? ` before ${event(v['before'])}` : ''}`
-    case 'quest': return `${mark}${name(v['quest'])}: needs ${'outcome' in v ? String(v['outcome']) : [v['is']].flat().join(' or ')}, is ${v['status']}`
+    case 'quest': if (reader === 'player') return v['status'] === 'unknown' ? 'depends on something you have not heard of' : `depends on the quest "${name(v['quest'])}"`
+      return `${mark}${name(v['quest'])}: needs ${'outcome' in v ? String(v['outcome']) : [v['is']].flat().join(' or ')}, is ${v['status']}`
     case 'objective': return `${mark}${reader === 'player' ? (content.objective(String(v['objective']))?.objective.text ?? 'an objective') : v['objective']}: needs ${v['is']}, is ${v['status']}`
     case 'fate': return `${mark}${name(v['character'])} must be ${[v['is']].flat().join(' or ')}, is ${v['fate']}`
     case 'hostile': return `${mark}${name(v['character'])} must be hostile`

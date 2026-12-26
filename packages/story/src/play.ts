@@ -1,0 +1,177 @@
+// Plays a story without an app: single steps, as playthroughs write them and as the search tries them.
+import type { Commit } from './commit.ts'
+import { evaluate, say } from './conditions.ts'
+import { readerOf } from './draft.ts'
+import type { Step } from './dialogue.ts'
+import { createStory, type Story } from './engine.ts'
+import type { StoryContent } from './content.ts'
+import type { Host } from './host.ts'
+import type { Json } from './names.ts'
+import type { Problem } from './problems.ts'
+import { secondsOf, type PlaythroughDef, type PlayStep } from './schema.ts'
+import type { Game } from './state.ts'
+
+/** The world of a game with a clock that can be put forward, and with dice that can be decided. */
+export interface Sim<W> { world: W; late: number; rolls: number[]; force: boolean | null }
+export const simOf = <W>(world: W): Sim<W> => ({ world, late: 0, rolls: [], force: null })
+export function simHost<W>(host: Host<W>): Host<Sim<W>> {
+  const inside = (sim: Sim<W>, world: W): Sim<W> => (world === sim.world ? sim : { ...sim, world })
+  return {
+    vocabulary: host.vocabulary,
+    party: (s) => host.party(s.world),
+    here: (s) => host.here(s.world),
+    fact: (s, name, character) => host.fact(s.world, name, character),
+    holdings: (s) => host.holdings(s.world),
+    give: (s, item, count, where) => inside(s, host.give(s.world, item, count, where)),
+    take: (s, item, count) => inside(s, host.take(s.world, item, count)),
+    clock: (s) => host.clock(s.world) + s.late,
+    apply: (s, effect, who) => inside(s, host.apply(s.world, effect, who)),
+    setFate: (s, character, fate) => inside(s, host.setFate(s.world, character, fate)),
+    setHostile: (s, character, hostile) => inside(s, host.setHostile(s.world, character, hostile)),
+    witnesses: (s, victim) => host.witnesses(s.world, victim),
+    outlook: (s, check) => host.outlook(s.world, check),
+    check(s, check, answers) {
+      if (s.rolls.length === 0 && s.force === null) {
+        const result = host.check(s.world, check, answers)
+        return result.status === 'rolled' ? { ...result, world: inside(s, result.world) } : result
+      }
+      const outlook = host.outlook(s.world, check)
+      const bonus = outlook.possible ? outlook.bonus : 0
+      const chance = outlook.possible ? outlook.chance : 0
+      if (s.rolls.length > 0) {
+        const [natural, ...rolls] = s.rolls as [number, ...number[]]
+        return { status: 'rolled', world: { ...s, rolls }, success: natural + bonus >= check.dc, natural, bonus, total: natural + bonus }
+      }
+      const success = chance >= 1 || (chance > 0 && s.force!)
+      return { status: 'rolled', world: s, success, natural: null, bonus, total: bonus }
+    },
+    save: (s) => ({ world: host.save(s.world), late: s.late, rolls: s.rolls, force: s.force }),
+    load(json) {
+      const { world, ...rest } = json as { world: Json; late: number; rolls: number[]; force: boolean | null }
+      return { ...rest, world: host.load(world) }
+    },
+  }
+}
+
+/** A step that cannot be done, in words for the author. */
+export class CannotPlay extends Error {}
+
+export class Player<W> {
+  readonly story: Story<Sim<W>>
+  game: Game<Sim<W>>
+  readonly problems: Problem[] = []
+  /** Quests that had an objective done before they began. */
+  readonly early = new Set<string>()
+  /** What was said, for "pnpm story play". */
+  readonly heard: string[] = []
+  constructor(story: Story<Sim<W>>, game: Game<Sim<W>>) {
+    this.story = story
+    this.game = game
+  }
+  static begin<W>(content: StoryContent, host: Host<W>, world: W, seed = 1): Player<W> {
+    const story = createStory({ content, host: simHost(host) })
+    const first = story.start(simOf(world), { seed })
+    const player = new Player(story, first.game)
+    player.problems.push(...first.problems)
+    return player
+  }
+  #report(...events: Parameters<Story<Sim<W>>['report']>[1]['events']): void {
+    this.#took(this.story.report(this.game, { world: this.game.world, events }))
+  }
+  #took(commit: Commit<Sim<W>>): void {
+    this.game = commit.game
+    const begun = commit.events.filter((e) => e.type === 'quest' && e['is'] === 'active').map((e) => String(e['quest']))
+    for (const e of commit.events) if (e.type === 'objective' && e['is'] === 'done' && begun.includes(String(e['quest']))) this.early.add(String(e['quest']))
+    this.problems.push(...commit.problems)
+  }
+  #world(change: Partial<Sim<W>>): void {
+    this.game = { ...this.game, world: { ...this.game.world, ...change } }
+  }
+  /** Picks the options one after the other. Whoever has nothing left to say walks away. */
+  #converse(first: Step<Sim<W>> | null, choose: readonly string[]): void {
+    const { story } = this
+    const { content } = story
+    let step = first
+    const wanted = [...choose]
+    for (let guard = 0; step; guard++) {
+      if (step.status === 'rejected') throw new CannotPlay(step.because)
+      if (step.status === 'question') { step = story.answer(step.talk, step.question.options[0]!.id); continue }
+      if (step.status !== 'talking') { this.#took(step.commit); break }
+      this.problems.push(...step.problems)
+      if (step.commit) this.#took(step.commit)
+      const { view } = step.talk
+      for (const line of view.lines) this.heard.push(`${line.voice ? content.nameOf(line.voice) : '…'}: ${line.text}`)
+      const only = view.options.length === 1 && view.options[0]!.id === 'continue'
+      const next: string | undefined = only ? 'continue' : wanted.shift()
+      if (only && wanted[0] === 'continue') wanted.shift()
+      if (next === undefined || guard > 1000) { step = story.leave(step.talk); continue }
+      const option = view.options.find((o) => o.id === next || o.id.split('~')[0] === next || o.id.split('~')[1] === next.split('~')[1])
+      if (option && !only) this.heard.push(`  > ${option.text}`)
+      step = story.choose(step.talk, next)
+    }
+    if (wanted.length > 0) throw new CannotPlay(`the conversation is over, but these are left to say: ${wanted.join(', ')}`)
+  }
+  perform(step: PlayStep): void {
+    const { story } = this
+    const { host } = story
+    const main = host.party(this.game.world).main
+    const world = () => this.game.world
+    if ('talk' in step) {
+      this.#world({ rolls: step.rolls })
+      if (this.game.story.staged[0]?.start === step.talk) this.game = story.next(this.game).game
+      this.#converse(story.talk(this.game, { with: step.talk, ...(step.by === undefined ? {} : { by: step.by }) }), step.choose)
+      this.#world({ rolls: [] })
+    } else if ('get' in step) this.#took(story.report(this.game, { world: host.give(world(), step.get, step.count, step.into), events: [] }))
+    else if ('lose' in step) this.#took(story.report(this.game, { world: host.take(world(), step.lose, step.count), events: [] }))
+    else if ('kill' in step) this.#report({ type: 'fate', character: step.kill, is: 'dead', by: main, ...(step.seen ? {} : { witnesses: [] }) })
+    else if ('attack' in step) this.#report({ type: 'attacked', character: step.attack, by: main, ...(step.seen ? {} : { witnesses: [] }) })
+    else if ('enter' in step) this.#report({ type: 'entered', place: step.enter })
+    else if ('wait' in step) {
+      this.#world({ late: world().late + secondsOf(step.wait) })
+      this.#report()
+    } else if ('finish' in step) {
+      const { action, game } = story.next(this.game)
+      if (action?.start !== step.finish) throw new CannotPlay(`there is no ${step.finish} to finish${action ? `, but ${action.start}` : ''}`)
+      this.game = game
+      this.#world({ rolls: step.rolls })
+      this.#report(...step.dead.map((character) => ({ type: 'fate', character, is: 'dead', by: main })), { type: 'action', action: step.finish, outcome: step.outcome })
+      if (this.game.story.open) this.#converse(story.resume(this.game), step.choose)
+      this.#world({ rolls: [] })
+    } else if ('report' in step) this.#report({ ...step.with, type: step.report })
+    else if ('reload' in step) this.game = story.load(story.save(this.game)).game
+    else for (const condition of step.expect) {
+      const reader = readerOf(story, this.game, { speaker: main })
+      const answer = evaluate(condition, reader)
+      if (!answer.met) throw new CannotPlay(`expected something else: ${say(answer, story.content, 'author')}`)
+    }
+  }
+}
+
+export interface PlaythroughReport { playthrough: string; ok: boolean; because: string | null; problems: Problem[]; heard: string[]; /** Quests that had an objective done before they began. */ early: string[]; killed: string[] }
+export function runPlaythrough<W>(content: StoryContent, host: Host<W>, world: W, def: PlaythroughDef): PlaythroughReport {
+  const player = Player.begin(content, host, world, def.seed)
+  let because: string | null = null
+  const steps: PlayStep[] = [...def.do, ...(def.expect.length > 0 ? [{ expect: def.expect }] : [])]
+  steps.every((step, i) => {
+    try {
+      player.heard.push(`- ${stepText(step)}`)
+      player.perform(step)
+      return true
+    } catch (error) {
+      if (!(error instanceof CannotPlay)) throw error
+      because = `step ${i + 1}, ${stepText(step)}: ${error.message}`
+      return false
+    }
+  })
+  return { playthrough: def.id, ok: because === null, because, problems: player.problems, heard: player.heard, early: [...player.early], killed: def.do.flatMap((s) => ('kill' in s ? [s.kill] : 'finish' in s ? s.dead : [])) }
+}
+
+/** A step as one would write it in YAML. */
+export function stepText(step: PlayStep): string {
+  const text = (value: Json): string =>
+    Array.isArray(value) ? `[${value.map(text).join(', ')}]`
+      : value !== null && typeof value === 'object' ? `{ ${Object.entries(value).map(([k, v]) => `${k}: ${text(v)}`).join(', ')} }`
+        : typeof value === 'string' && !/^[\w][\w.~:-]*$/.test(value) ? JSON.stringify(value) : String(value)
+  const shown = Object.entries(step).filter(([k, v]) => !(Array.isArray(v) && v.length === 0 && k !== 'choose') && !(k === 'count' && v === 1) && !(k === 'into' && v === 'carried') && !(k === 'seen' && v === true) && !(k === 'choose' && 'finish' in step && (v as unknown[]).length === 0))
+  return text(Object.fromEntries(shown) as Json)
+}

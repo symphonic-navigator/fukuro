@@ -1,0 +1,325 @@
+// Reads the content and finds what cannot be right, without playing it.
+import { pick, type NodeHome, type StoryContent } from './content.ts'
+import { edgesOf, refsFrom, targetOf, touches } from './graph.ts'
+import { EVENTS } from './log.ts'
+import { closest, keyOf, kindOf, nameOf, PERMANENT, type Json } from './names.ts'
+import type { ParamsOf } from './host.ts'
+import { INTERACTIONS } from './preflight.ts'
+import type { Problem } from './problems.ts'
+import { refsOf, refsOfEffect, type Ref } from './refs.ts'
+import type { Condition, ContributionDef, Definition, DialogueDef, Effect, NodeDef, OptionDef, QuestDef, StateDef, Test } from './schema.ts'
+import { allDefinitions, sitesOf, type Where } from './sites.ts'
+
+type Path = readonly PropertyKey[]
+const LOGGED = ['who', 'player', 'node', 'open', 'locked', 'lines', 'witnesses', 'natural', 'total', 'bonus', 'dc', 'attempt', 'have', 'was', 'by', 'cause']
+
+export function checkContent(content: StoryContent): Problem[] {
+  const problems: Problem[] = []
+  const { vocabulary } = content
+  const say = (def: { id: string; 'not-built-yet'?: boolean }, path: Path, severity: Problem['severity'], code: string, message: string, fix?: string) => {
+    const raw = content.sources.get(def.id)
+    const line = raw?.line?.(path)
+    problems.push({
+      code, message, id: def.id, path: path.join('.'),
+      severity: severity === 'error' && def['not-built-yet'] ? 'note' : severity,
+      ...(raw?.source === undefined ? {} : { file: raw.source }), ...(line === undefined ? {} : { line }), ...(fix === undefined ? {} : { fix }),
+    })
+  }
+  const unknown = (def: Definition, path: Path, what: string, id: string, among: Iterable<string>) => {
+    const guess = closest(id, among)
+    say(def, path, 'error', `unknown-${what}`, `There is no ${what} "${id}".`, guess ? `Did you mean "${guess}"?` : undefined)
+  }
+  const definitions = allDefinitions(content)
+  const retired = new Set(content.all('dialogue').flatMap((d) => d.retired.map(keyOf)))
+  const events: Record<string, { params: ParamsOf }> = { ...EVENTS, ...vocabulary.events }
+
+  // ---- references ----
+  const read = new Set<string>()
+  const written = new Set<string>()
+  function checkRef(def: Definition, ref: Ref, base: Path): void {
+    const path = [...base, ...ref.path]
+    const inner = (what: 'option' | 'objective', found: string | undefined, all: () => string[]) => {
+      if (found === undefined) return unknown(def, path, what, ref.id, all())
+      if (found !== ref.id) say(def, path, 'warning', 'old-name', `"${ref.id}" is called "${found}" now.`, 'Run "pnpm story stamp".')
+    }
+    switch (ref.kind) {
+      case 'fact': return vocabulary.facts[ref.id] ? undefined : unknown(def, path, 'fact', ref.id, Object.keys(vocabulary.facts))
+      case 'event': return events[ref.id] ? undefined : unknown(def, path, 'event', ref.id, Object.keys(events))
+      case 'action': return vocabulary.actions[ref.id] ? undefined : unknown(def, path, 'action', ref.id, [...Object.keys(vocabulary.actions), ...content.all('dialogue').map((d) => d.id)])
+      case 'effect': return vocabulary.effects[ref.id] ? undefined : unknown(def, path, 'effect', ref.id, Object.keys(vocabulary.effects))
+      case 'option': {
+        if (retired.has(keyOf(ref.id)) || [...content.hooks.keys()].some((h) => ref.id.startsWith(`${h}:`))) return
+        return inner('option', content.option(ref.id)?.option.id, () => content.optionIds())
+      }
+      case 'objective': return inner('objective', content.objective(ref.id)?.objective.id, () => content.objectiveIds())
+      default:
+        if (!content.has(ref.id)) return unknown(def, path, ref.kind, ref.id, content.ids().filter((id) => kindOf(id) === kindOf(ref.id)))
+        ;(ref.writes ? written : read).add(ref.id)
+    }
+  }
+  function checkParams(def: Definition, path: Path, given: Record<string, Json>, params: ParamsOf, extra: readonly string[], complete: boolean): void {
+    const names = Object.keys(params).map((p) => p.replace(/\?$/, ''))
+    for (const [name, value] of Object.entries(given)) {
+      if (![...names, ...extra].includes(name)) {
+        unknown(def, [...path, name], 'parameter', name, names)
+        continue
+      }
+      const kind = params[name] ?? params[`${name}?`]
+      if ((kind === 'number' && typeof value !== 'number') || (kind === 'flag' && typeof value !== 'boolean') || (kind && ['text', 'character', 'item', 'place', 'dialogue'].includes(kind) && typeof value !== 'string')) say(def, [...path, name], 'error', 'wrong-parameter', `"${name}" must be a ${kind}, not ${JSON.stringify(value)}.`)
+    }
+    if (complete) for (const p of Object.keys(params)) if (!p.endsWith('?') && !(p in given)) say(def, path, 'error', 'missing-parameter', `"${p}" is missing.`)
+  }
+
+  // ---- values and owners ----
+  function checkOwner(def: Definition, path: Path, state: StateDef, of: string | undefined, where: Where): void {
+    if (state.owner === 'world' || state.owner === 'party') return
+    if (of === undefined) say(def, path, 'error', 'missing-of', `${state.id} belongs to a ${state.owner}. It has to be said whose is meant.`, `Add "of: ${state.owner === 'player' ? 'player' : state.owner === 'faction' ? 'group.…' : where === 'talk' ? 'speaker' : where === 'derived' ? 'owner' : 'main'}".`)
+  }
+  function checkWho(def: Definition, path: Path, of: string | undefined, where: Where): void {
+    if ((where !== 'talk' && (of === 'speaker' || of === 'roller')) || (where !== 'derived' && of === 'owner')) say(def, path, 'error', 'nobody', `"${of}" is nobody here.`, where === 'world' ? 'Use "main" or "anyone".' : 'Use "speaker".')
+  }
+  const fits = (state: StateDef, value: Json): boolean => {
+    switch (state.kind) {
+      case 'flag': return typeof value === 'boolean'
+      case 'number': return typeof value === 'number'
+      case 'stage': return state.values?.includes(String(value)) ?? false
+      case 'time': return value === null || value === 'now' || typeof value === 'number'
+      case 'set': return Array.isArray(value) && value.every((v) => !state.values || state.values.includes(String(v)))
+    }
+  }
+  const possible = (state: StateDef): string => (state.values ? `Possible: ${state.values.join(', ')}.` : `It is a ${state.kind}.`)
+  function checkTest(def: Definition, path: Path, state: StateDef, test: Test): void {
+    const kind = state.when ? 'flag' : state.kind
+    for (const value of test.is === undefined ? [] : Array.isArray(test.is) && kind !== 'set' ? test.is : [test.is]) {
+      if (!fits({ ...state, kind }, value)) say(def, [...path, 'is'], 'error', 'no-such-value', `${state.id} is never ${JSON.stringify(value)}.`, possible({ ...state, kind }))
+    }
+    if ((test['at-least'] !== undefined || test['at-most'] !== undefined) && kind !== 'number') say(def, path, 'error', 'no-such-value', `${state.id} is no number.`)
+    if (test.includes !== undefined && (kind !== 'set' || (state.values && !state.values.includes(test.includes)))) say(def, [...path, 'includes'], 'error', 'no-such-value', `${state.id} never holds "${test.includes}".`, possible({ ...state, kind }))
+    if (kind !== 'flag' && test.is === undefined && test['at-least'] === undefined && test['at-most'] === undefined && test.includes === undefined && kind !== 'time') say(def, path, 'error', 'no-such-value', `Say what ${state.id} has to be: is, at-least, at-most or includes.`)
+  }
+  function checkCondition(def: Definition, c: Condition, path: Path, where: Where): void {
+    for (const head of ['all', 'any', 'none', 'count'] as const) {
+      const parts = (c as Record<string, unknown>)[head]
+      if (Array.isArray(parts)) return parts.forEach((part, i) => checkCondition(def, part as Condition, [...path, head, i], where))
+    }
+    if ('state' in c) {
+      const state = content.find('state', c.state)
+      if (!state) return
+      checkOwner(def, path, state, c.of, where)
+      checkWho(def, path, c.of, where)
+      checkTest(def, path, state, c)
+    }
+    if ('fact' in c) {
+      checkWho(def, path, c.of, where)
+      const fact = vocabulary.facts[c.fact]
+      for (const value of [c.is ?? [], c.includes ?? []].flat()) if (fact?.values && !fact.values.includes(String(value))) say(def, path, 'error', 'no-such-value', `The fact "${c.fact}" is never "${String(value)}".`, `Possible: ${fact.values.join(', ')}.`)
+    }
+    if ('since' in c && typeof c.since === 'string') {
+      const state = content.find('state', c.since)
+      if (state && state.kind !== 'time') say(def, path, 'error', 'no-such-value', `${c.since} is no time.`)
+    }
+    for (const [q, at] of [...('happened' in c ? [[c, path] as const, ...(c.before ? [[c.before, [...path, 'before']] as const] : [])] : []), ...('since' in c && typeof c.since !== 'string' ? [[c.since, [...path, 'since']] as const] : [])]) {
+      const event = events[q.happened]
+      if (event && q.with) checkParams(def, [...at, 'with'], q.with, event.params, q.happened in EVENTS ? LOGGED : [], false)
+    }
+    if ('quest' in c && c.outcome !== undefined) {
+      const quest = content.find('quest', c.quest)
+      if (quest && !pick(quest.outcomes, c.outcome)) unknown(def, [...path, 'outcome'], 'outcome', c.outcome, quest.outcomes.map((o) => o.id))
+    }
+  }
+  function checkEffect(def: Definition, e: Effect, path: Path, where: Where): void {
+    const id = 'set' in e ? e.set : 'change' in e ? e.change : 'add' in e ? e.add : 'remove' in e ? e.remove : null
+    const state = id === null ? undefined : content.find('state', id)
+    if (state) {
+      const of = (e as { of?: string }).of
+      checkOwner(def, path, state, of, where)
+      checkWho(def, path, of, where)
+      if (state.when) say(def, path, 'error', 'derived-written', `${state.id} is a derived state. It cannot be written.`, 'Change what it is derived from.')
+      else if ('set' in e && !fits(state, e.to)) say(def, [...path, 'to'], 'error', 'no-such-value', `${state.id} cannot be ${JSON.stringify(e.to)}.`, possible(state))
+      else if ('change' in e && state.kind !== 'number') say(def, path, 'error', 'no-such-value', `${state.id} is no number. Use "set".`)
+      else if (('add' in e || 'remove' in e) && (state.kind !== 'set' || (state.values && !state.values.includes(e.value)))) say(def, path, 'error', 'no-such-value', `${state.id} cannot hold "${e.value}".`, possible(state))
+    }
+    if ('do' in e && 'with' in e) {
+      const known = vocabulary.effects[e.do]
+      if (known) checkParams(def, [...path, 'with'], e.with, known.params, [], true)
+    }
+    if ('start' in e) {
+      const known = vocabulary.actions[e.start]
+      if (known) checkParams(def, [...path, 'with'], e.with, known.params, [], true)
+    }
+    if ('quest' in e) {
+      const quest = content.find('quest', e.quest)
+      if (quest && e.outcome !== undefined && !pick(quest.outcomes, e.outcome)) unknown(def, [...path, 'outcome'], 'outcome', e.outcome, quest.outcomes.map((o) => o.id))
+      if (quest && e.do === 'reopen' && !quest.reopens) say(def, path, 'error', 'stays-closed', `${quest.id} cannot be opened again.`, 'Add "reopens: true" to the quest.')
+    }
+  }
+
+  // ---- permanent IDs ----
+  const stamps = new Map<string, string>()
+  const inner = (def: Definition, id: string, path: Path) => {
+    if (!PERMANENT.test(id)) return say(def, [...path, 'id'], 'error', 'no-stamp', `"${id}" has no permanent ID yet.`, 'Run "pnpm story stamp".')
+    const other = stamps.get(keyOf(id))
+    if (other !== undefined) say(def, [...path, 'id'], 'error', 'same-stamp', `"${id}" has the same permanent ID as "${other}".`, 'Take the stamp off the newer one and run "pnpm story stamp".')
+    stamps.set(keyOf(id), id)
+  }
+
+  // ---- dialogues ----
+  function checkOption(def: DialogueDef | ContributionDef, o: OptionDef, path: Path, home: { dialogue: DialogueDef | null; contribution: ContributionDef | null }): void {
+    inner(def, o.id, path)
+    if ((o.effects.length > 0 || o.check) && !o.summary) say(def, path, 'error', 'no-summary', `"${o.id}" changes something or asks for a roll. It needs a summary.`, 'Add one sentence about what happens.')
+    if (o.check && !vocabulary.skills.includes(o.check.skill)) unknown(def, [...path, 'check', 'skill'], 'skill', o.check.skill, vocabulary.skills)
+    const refs = refsFrom(o)
+    if (refs.length === 0) say(def, path, 'error', 'leads-nowhere', `"${o.id}" does not say where it leads.`, 'Add "to: some-node", "to: end" or "leave: true".')
+    for (const ref of refs) checkTarget(def, ref, path, home)
+    if (!o.then) return
+    const started = o.effects.findLast((e) => 'start' in e && kindOf(e.start) !== 'dialogue') as { start: string } | undefined
+    if (!started) return say(def, [...path, 'then'], 'error', 'nothing-staged', `"${o.id}" waits for an action, but its effects start none.`)
+    const outcomes = vocabulary.actions[started.start]?.outcomes
+    if (!outcomes) return
+    for (const outcome of outcomes) if (!(outcome in o.then)) say(def, [...path, 'then'], 'error', 'missing-outcome', `"${o.id}" does not say what comes after "${outcome}".`, `Add "${outcome}: end" or a node.`)
+    for (const outcome of Object.keys(o.then)) if (!outcomes.includes(outcome)) unknown(def, [...path, 'then', outcome], 'outcome', outcome, outcomes)
+  }
+  function checkTarget(def: Definition, ref: string, path: Path, { dialogue, contribution }: { dialogue: DialogueDef | null; contribution: ContributionDef | null }): void {
+    if (targetOf(content, dialogue, contribution, ref) === null) unknown(def, path, 'node', ref, [...(contribution?.nodes ?? []), ...(dialogue?.nodes ?? [])].flatMap((n) => [nameOf(n.id), n.id]))
+  }
+  function checkNode(def: DialogueDef | ContributionDef, node: NodeDef, path: Path, home: { dialogue: DialogueDef | null; contribution: ContributionDef | null }): void {
+    inner(def, node.id, path)
+    node.lines.forEach((l, i) => {
+      inner(def, l.id, [...path, 'lines', i])
+      if (l.voice !== undefined) checkRef(def, { kind: 'character', id: l.voice, path: ['lines', i, 'voice'], writes: false }, path)
+    })
+    if (node.voice !== undefined) checkRef(def, { kind: 'character', id: node.voice, path: ['voice'], writes: false }, path)
+    if (node.to !== undefined) checkTarget(def, node.to, [...path, 'to'], home)
+    if (node.to !== undefined && node.options.length > 0) say(def, path, 'error', 'two-ways-on', `"${node.id}" has options and "to". Only one of them can be meant.`)
+    if (node.to === undefined && node.options.length === 0 && !content.all('contribution').some((c) => home.dialogue && touches(c, home.dialogue, { node, ...home }))) say(def, path, 'error', 'leads-nowhere', `"${node.id}" has no options and does not say where it leads.`, 'Add "to: some-node" or "to: end".')
+    node.options.forEach((o, i) => checkOption(def, o, [...path, 'options', i], home))
+  }
+  const seenTags = new Set(content.all('dialogue').flatMap((d) => [...d.tags, ...d.nodes.flatMap((n) => n.tags)]))
+  const checkDialogue = (d: DialogueDef) => {
+    if (d.voice !== undefined) checkRef(d, { kind: 'character', id: d.voice, path: ['voice'], writes: false }, [])
+    d.start.forEach((s, i) => checkTarget(d, s.to, ['start', i, 'to'], { dialogue: d, contribution: null }))
+    d.nodes.forEach((node, i) => checkNode(d, node, ['nodes', i], { dialogue: d, contribution: null }))
+    // Somewhere, every node has to lead out.
+    const edges = edgesOf(content, d)
+    const out = new Set(edges.filter((e) => e.to === 'end').map((e) => keyOf(e.from.node.id)))
+    for (let size = -1; size !== out.size;) {
+      size = out.size
+      for (const e of edges) if (e.to && e.to !== 'end' && out.has(keyOf(e.to.node.id))) out.add(keyOf(e.from.node.id))
+    }
+    const broken = (key: string) => edges.some((e) => keyOf(e.from.node.id) === key && e.to === null) || !edges.some((e) => keyOf(e.from.node.id) === key)
+    const trapped = d.nodes.filter((n) => !out.has(keyOf(n.id)) && !broken(keyOf(n.id)))
+    if (trapped[0]) say(d, ['nodes', d.nodes.indexOf(trapped[0])], 'error', 'no-exit', `Nothing leads out of the conversation from "${trapped[0].id}"${trapped.length > 1 ? ` and ${trapped.length - 1} more` : ''}.`, 'Add an option with "leave: true", or "to: end".')
+  }
+
+  // ---- contributions ----
+  function checkContribution(c: ContributionDef): void {
+    const target: NodeHome | undefined = c.to && 'node' in c.to ? content.node(c.to.node) : undefined
+    const home = { dialogue: target?.dialogue ?? null, contribution: c }
+    const changes = c.add.length + c.remove.length + c.lock.length + c.reword.length + c.replace.length + c.hooks.length
+    if (c.to && 'node' in c.to && !target) unknown(c, ['to', 'node'], 'node', c.to.node, content.nodes().map((n) => n.node.id))
+    if (c.to && 'tag' in c.to && !seenTags.has(c.to.tag)) unknown(c, ['to', 'tag'], 'tag', c.to.tag, seenTags)
+    if (changes > 0 && !c.to) say(c, [], 'error', 'missing-to', 'It does not say where its changes go.', 'Add "to: { node: … }" or "to: { tag: … }".')
+    c.add.forEach((o, i) => checkOption(c, o, ['add', i], home))
+    c.replace.forEach((r, i) => checkOption(c, r.by, ['replace', i, 'by'], home))
+    c.nodes.forEach((n, i) => checkNode(c, n, ['nodes', i], home))
+    const touched: [string, Path][] = [...c.remove.map((id, i): [string, Path] => [id, ['remove', i]]), ...(['lock', 'reword', 'replace'] as const).flatMap((what) => c[what].map((x, i): [string, Path] => [x.option, [what, i, 'option']]))]
+    for (const [id, path] of touched) {
+      checkRef(c, { kind: 'option', id, path: [], writes: true }, path)
+      const option = content.option(id)?.option
+      if (option && (option.leave || option.protected)) say(c, path, 'error', 'protected', `"${option.id}" is protected. Nothing can change it.`)
+      for (const other of content.all('contribution')) {
+        if (other.id <= c.id || content.priority(other) !== content.priority(c)) continue
+        if ([...other.remove, ...other.lock.map((x) => x.option), ...other.reword.map((x) => x.option), ...other.replace.map((x) => x.option)].some((x) => keyOf(x) === keyOf(id))) say(c, path, 'warning', 'same-priority', `${other.id} changes "${id}" too, with the same priority.`, 'Give one of them a higher priority.')
+      }
+    }
+    const rule = c.preflight
+    if (!rule) return
+    if (![...INTERACTIONS, ...vocabulary.interactions].includes(rule.on)) unknown(c, ['preflight', 'on'], 'interaction', rule.on, [...INTERACTIONS, ...vocabulary.interactions])
+    if ([rule.allow, rule.forbid, rule.redirect, rule.hook].filter((x) => x !== undefined).length !== 1) say(c, ['preflight'], 'error', 'unclear-preflight', 'Exactly one of allow, forbid, redirect and hook is needed.')
+    if (rule.with !== undefined && kindOf(rule.with)) checkRef(c, { kind: kindOf(rule.with) as Ref['kind'], id: rule.with, path: ['with'], writes: false }, ['preflight'])
+    if (rule.redirect !== undefined) checkRef(c, { kind: 'dialogue', id: rule.redirect, path: ['redirect'], writes: false }, ['preflight'])
+  }
+
+  // ---- quests ----
+  function checkQuest(q: QuestDef): void {
+    const stage = (ref: string, path: Path) => { if (!pick(q.stages, ref)) unknown(q, path, 'stage', ref, q.stages.map((s) => nameOf(s.id))) }
+    q.stages.forEach((s, i) => {
+      inner(q, s.id, ['stages', i])
+      s.objectives.forEach((o, j) => inner(q, o.id, ['stages', i, 'objectives', j]))
+      if (s.objectives.every((o) => o.optional)) say(q, ['stages', i], 'error', 'nothing-required', `The stage "${s.id}" is done before it begins, because all its objectives are optional.`)
+      s.then?.forEach((b, j) => {
+        if (b.stage !== undefined) stage(b.stage, ['stages', i, 'then', j, 'stage'])
+        if (b.outcome !== undefined && !pick(q.outcomes, b.outcome)) unknown(q, ['stages', i, 'then', j, 'outcome'], 'outcome', b.outcome, q.outcomes.map((o) => o.id))
+      })
+      if (s.then && s.then.every((b) => b.when)) say(q, ['stages', i, 'then'], 'warning', 'no-default', `The stage "${s.id}" goes nowhere if none of its conditions is met.`, 'Let the last one do without "when".')
+    })
+    q['lock-outs'].forEach((l, i) => {
+      inner(q, l.id, ['lock-outs', i])
+      if (!l.warned) say(q, ['lock-outs', i], 'warning', 'no-warning', `Nobody tells the player that "${l.id}" can close the quest.`, 'Tell them somewhere, then add "warned: true".')
+    })
+    q.needs.forEach((n, i) => {
+      checkRef(q, { kind: 'character', id: n.character, path: ['character'], writes: false }, ['needs', i])
+      if (n.otherwise !== undefined) stage(n.otherwise, ['needs', i, 'otherwise'])
+      else if (q.main && content.killable(n.character)) say(q, ['needs', i], 'error', 'main-can-end', `This is a main quest, and it ends if ${n.character} dies.`, 'Give it another way with "otherwise: some-stage", or make the character "killable: false".')
+    })
+  }
+
+  // ---- everything ----
+  for (const def of definitions) {
+    for (const site of sitesOf(def)) {
+      if (site.is === 'hook') {
+        const hook = content.hooks.get(site.value.hook)
+        if (!hook) { unknown(def, site.path, 'hook', site.value.hook, content.hooks.keys()); continue }
+        if ((hook.at === 'preflight') !== (site.at === 'preflight')) say(def, site.path, 'error', 'wrong-hook', `The hook "${hook.name}" is made for "${hook.at}".`)
+        const params = hook.params.safeParse(site.value.params)
+        if (!params.success) for (const issue of params.error.issues) say(def, [...site.path, 'params', ...issue.path], 'error', 'shape', `${hook.name}: ${issue.path.join('.')}: ${issue.message}`)
+        continue
+      }
+      for (const ref of site.is === 'condition' ? refsOf(site.value) : refsOfEffect(site.value)) checkRef(def, ref, site.path)
+      if (site.is === 'condition') checkCondition(def, site.value, site.path, site.where)
+      else checkEffect(def, site.value, site.path, site.where)
+    }
+    switch (kindOf(def.id)) {
+      case 'dialogue': checkDialogue(def as DialogueDef); break
+      case 'contribution': checkContribution(def as ContributionDef); break
+      case 'quest': checkQuest(def as QuestDef); break
+      case 'state': {
+        const s = def as StateDef
+        if (s.kind === 'number' && !s.range && !s.when) say(s, [], 'error', 'no-range', `${s.id} is a number without a range.`, 'Add "range: [0, 10]". It keeps the value in bounds and lets the validator finish.')
+        if (s.kind === 'stage' && !s.values?.length) say(s, [], 'error', 'no-values', `${s.id} does not say which stages there are.`, 'Add "values: [first, second]".')
+        if (s.start !== undefined && !fits(s, s.start)) say(s, ['start'], 'error', 'no-such-value', `${s.id} cannot start as ${JSON.stringify(s.start)}.`, possible(s))
+        if (s.when && inCircle(content, s.id)) say(s, ['when'], 'error', 'circle', `${s.id} is derived from itself.`)
+        break
+      }
+      case 'character': case 'item':
+        for (const [i, g] of (def as { groups: string[] }).groups.entries()) checkRef(def, { kind: 'group', id: g, path: ['groups', i], writes: false }, [])
+        if ('dialogue' in def && typeof def.dialogue === 'string') checkRef(def, { kind: 'dialogue', id: def.dialogue, path: ['dialogue'], writes: false }, [])
+        break
+      default:
+    }
+  }
+  for (const hook of content.hooks.values()) {
+    for (const id of hook.reads) read.add(id)
+    for (const id of hook.writes) written.add(id)
+  }
+  for (const s of content.all('state')) {
+    if (!read.has(s.id)) say(s, [], 'warning', 'never-read', `Nothing ever asks for ${s.id}.`)
+    if (!s.when && !written.has(s.id)) say(s, [], 'warning', 'never-written', `Nothing ever changes ${s.id}.`)
+  }
+  return problems
+}
+function inCircle(content: StoryContent, start: string): boolean {
+  const seen = new Set<string>()
+  const visit = (id: string): boolean => {
+    const when = content.find('state', id)?.when
+    if (!when) return false
+    return refsOf(when).some((r) => {
+      if (r.kind !== 'state') return false
+      if (r.id === start) return true
+      if (seen.has(r.id)) return false
+      seen.add(r.id)
+      return visit(r.id)
+    })
+  }
+  return visit(start)
+}

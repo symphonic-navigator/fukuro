@@ -3,11 +3,14 @@ import type { Asker, Reader } from './conditions.ts'
 import type { StoryContent } from './content.ts'
 import type { Host } from './host.ts'
 import { indexOf, LogIndex, remember } from './log.ts'
-import type { Json } from './names.ts'
+import { copyOf, type Json } from './names.ts'
 import type { Problem } from './problems.ts'
 import type { Game, StoryEvent, StoryState } from './state.ts'
 
 export interface Engine<W> { content: StoryContent; host: Host<W> }
+
+/** Asks a game without changing it. */
+export const readerOf = <W>({ content, host }: Engine<W>, game: Game<W>, asker: Asker = {}): Reader<W> => ({ content, host, story: game.story, world: game.world, index: indexOf(game.story.log), asker })
 
 export class Draft<W> {
   readonly engine: Engine<W>
@@ -25,7 +28,7 @@ export class Draft<W> {
     this.engine = engine
     this.base = game
     const { log, ...rest } = game.story
-    this.story = { ...structuredClone(rest), log }
+    this.story = { ...copyOf(rest), log }
     this.world = game.world
     this.#index = new LogIndex(indexOf(log))
   }

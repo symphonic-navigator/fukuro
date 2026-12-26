@@ -39,6 +39,7 @@ nodes:
         text: Here is your key.
         summary: The player gives the innkeeper his cellar key.
         when: { all: [{ quest: quest.lost-key, is: active }, { held: item.cellar-key }] }
+        unavailable: hide
         effects: [{ take: item.cellar-key }]
         to: relieved
       - id: ask-for-rumors~2rj963

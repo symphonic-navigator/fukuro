@@ -71,7 +71,7 @@ export const CONDITIONS: Record<string, { doc: string; example: string; schema: 
   fact: { doc: 'Something the game knows about a character, such as level or class.', example: '{ fact: level, of: main, at-least: 3 }', schema: z.strictObject({ fact: z.string(), of: Subject, ...TestShape }) },
   held: { doc: 'The player has it right now: carried, stored or worn.', example: '{ held: item.key }', schema: z.strictObject({ held: Things, 'at-least': z.number().int().min(1).optional() }) },
   obtained: { doc: 'The player has ever had it. A number asks for the most ever held of each at one time.', example: '{ obtained: group.keys, at-least: 2 }', schema: z.strictObject({ obtained: Things, 'at-least': z.number().int().min(1).optional() }) },
-  option: { doc: 'What was said. "refused": could be picked, and never was. "never-offered": also if it was only shown locked.', example: '{ option: mock-beer~k7f2qd, was: refused }', schema: z.strictObject({ option: Inner, was: z.enum(['chosen', 'refused', 'never-offered']) }) },
+  option: { doc: 'What was said. "refused": could be picked, and never was. "never-offered": also if it was only shown locked.', example: '{ option: say-hello~k7f2qd, was: refused }', schema: z.strictObject({ option: Inner, was: z.enum(['chosen', 'refused', 'never-offered']) }) },
   quest: { doc: 'The status of a quest, or how it ended.', example: '{ quest: quest.lost-key, is: active }', schema: z.strictObject({ quest: idOf('quest'), is: z.union([z.enum(QUEST_STATUS), z.array(z.enum(QUEST_STATUS))]).optional(), outcome: Inner.optional() }) },
   objective: { doc: 'One objective. "passed": the quest went on without it.', example: '{ objective: find-key~n2c8xt, is: done }', schema: z.strictObject({ objective: Inner, is: z.enum(['open', 'done', 'passed']) }) },
   fate: { doc: 'What became of a character.', example: '{ fate: character.guard, is: dead }', schema: z.strictObject({ fate: idOf('character'), is: z.union([z.enum(FATES), z.array(z.enum(FATES))]) }) },
@@ -293,7 +293,8 @@ export const PlayStepSchema = z.union([
   z.strictObject({ attack: idOf('character'), seen: z.boolean().default(true) }),
   z.strictObject({ enter: idOf('place') }),
   z.strictObject({ wait: DurationSchema }),
-  z.strictObject({ finish: z.string(), outcome: z.string() }),
+  /** The action that waits, such as a fight, ends like this. "choose" goes on with the conversation it interrupted. */
+  z.strictObject({ finish: z.string(), outcome: z.string(), dead: z.array(idOf('character')).default([]), choose: z.array(z.string()).default([]), rolls: z.array(z.number().int()).default([]) }),
   z.strictObject({ report: z.string(), with: Params.default({}) }),
   z.strictObject({ reload: z.literal(true) }),
   z.strictObject({ expect: z.array(ConditionSchema).min(1) }),

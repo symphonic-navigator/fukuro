@@ -48,7 +48,8 @@ export interface Host<W> {
   here(world: W): string[]
   fact(world: W, name: string, character: string): Json
   holdings(world: W): Holding[]
-  give(world: W, item: string, count: number): W
+  /** "where" is only a wish, for tests. */
+  give(world: W, item: string, count: number, where?: Holding['where']): W
   /** Carried first, then stored, then equipped. */
   take(world: W, item: string, count: number): W
   /** Seconds since the game began. */

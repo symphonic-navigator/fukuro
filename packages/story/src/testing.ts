@@ -63,7 +63,7 @@ export function referenceHost(words: Partial<Vocabulary> = {}): Host<RefWorld> {
     here: (world) => [...world.here, ...world.party],
     fact: (world, name, character) => world.facts[character]?.[name] ?? null,
     holdings: (world) => bagsIn.flatMap((where) => Object.entries(world.bags[where]).map(([item, count]): Holding => ({ item, count, where }))),
-    give: (world, item, count) => ({ ...world, bags: { ...world.bags, carried: put(world.bags.carried, item, count) } }),
+    give: (world, item, count, where = 'carried') => ({ ...world, bags: { ...world.bags, [where]: put(world.bags[where], item, count) } }),
     take(world, item, count) {
       const bags = { ...world.bags }
       for (const where of bagsIn) {

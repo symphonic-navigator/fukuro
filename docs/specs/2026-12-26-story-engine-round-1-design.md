@@ -548,3 +548,8 @@ File layout, internal names, the wording of messages, colors in the terminal, th
 - **States of a faction** belong to a `group.` and are asked with `of: group.x`. Characters and items list their `groups:`.
 - **Preflight has `even-if:`** (`dead`, `unconscious`, `departed`, `hostile`, `away`). Only a rule that names what the engine refuses for can lift it. Otherwise any general "allow" would let the dead talk.
 - **`story: true` is checked at every report.** The engine cannot stop a host from losing an item, but it says so.
+- **Moments of a conversation are part of the search.** Every moment is played on from only once, whatever led to it. That made the search five times faster.
+- **The search ends where a quest is over for good.** Sixty random games look for faults beyond that point, and each of them is saved and loaded.
+- **Who talks in the search:** the main character, and everybody in the party who differs from them in a fact that this part of the story asks for. Rapport of others is not played through.
+- **Facts stay as the cast has them.** What depends on a level needs a cast of that level.
+- **`finish:` in a playthrough** ends a fight, with `dead:` for those who fell and `choose:` for the conversation that goes on.

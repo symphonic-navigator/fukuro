@@ -1,0 +1,33 @@
+id: playthrough.water
+summary: The visitor asks, repairs and waters.
+do:
+  - { talk: character.caretaker, choose: [help~jog9zg, continue, log-off~aopjrx] }
+  - { report: repaired, with: { what: breaker } }
+  - { talk: character.caretaker, choose: [water~zq4rou] }
+expect: [{ quest: quest.wake-the-garden, outcome: green }]
+---
+id: playthrough.breaker-first
+summary: Whoever repairs the breaker before anybody asked has done it already.
+do:
+  - { report: repaired, with: { what: breaker } }
+  - { talk: character.caretaker, choose: [help~jog9zg] }
+expect: [{ objective: fix-breaker~x1xccr, is: done }, { quest: quest.wake-the-garden, is: active }]
+---
+id: playthrough.too-late
+summary: After six hours the battery is empty, and the quest says so.
+do:
+  - { talk: character.caretaker, choose: [help~jog9zg] }
+  - { report: repaired, with: { what: breaker } }
+  - { wait: { hours: 5 } }
+  - { expect: [{ quest: quest.wake-the-garden, is: active }] }
+  - { wait: { hours: 1 } }
+expect: [{ quest: quest.wake-the-garden, is: failed }]
+---
+id: playthrough.light
+summary: An administrator may light the garden.
+cast: engineer
+do:
+  - { talk: character.caretaker, choose: [help~jog9zg, continue, claim-authority~5t9fm7], rolls: [10] }
+  - { report: repaired, with: { what: breaker } }
+  - { talk: character.caretaker, choose: [light~atbup3] }
+expect: [{ quest: quest.wake-the-garden, outcome: blooming }]

@@ -1,0 +1,41 @@
+id: playthrough.key-returned
+summary: The player finds the key and brings it back.
+do:
+  - { talk: character.innkeeper, choose: [ask-about-cellar~yq2l5u, promise~3tpiny] }
+  - { get: item.cellar-key }
+  - { talk: character.innkeeper, choose: [hand-over-key~9tpa2k, continue, good-night~vu68jm] }
+expect:
+  - { quest: quest.lost-key, outcome: returned }
+  - { state: state.innkeeper-helps, of: main }
+---
+id: playthrough.key-already-in-the-bag
+summary: Whoever finds the key first has it when the innkeeper asks.
+do:
+  - { get: item.cellar-key, into: stored }
+  - { talk: character.innkeeper, choose: [ask-about-cellar~yq2l5u, promise~3tpiny] }
+expect:
+  - { objective: find-key~l6g44o, is: done }
+---
+id: playthrough.dead-innkeeper
+summary: Killing the innkeeper ends the quest openly, and the regular draws a knife.
+do:
+  - { talk: character.innkeeper, choose: [ask-about-cellar~yq2l5u, promise~3tpiny] }
+  - { kill: character.innkeeper }
+  - { finish: fight, outcome: won }
+expect:
+  - { quest: quest.lost-key, is: failed }
+  - { hostile: character.witness }
+---
+id: playthrough.free-barn
+summary: Kind words open the barn.
+cast: charming
+do:
+  - { talk: character.innkeeper, choose: [ask-for-barn~9q4fjm, continue, good-night~vu68jm], rolls: [15] }
+expect: [{ state: state.barn-is-free }]
+---
+id: playthrough.surrender
+summary: The innkeeper gives up in the middle of a fight, and the conversation goes on.
+do:
+  - { talk: character.innkeeper, choose: [draw-steel~nzz9qv] }
+  - { finish: fight, outcome: surrendered }
+expect: [{ none: [{ hostile: character.innkeeper }] }]

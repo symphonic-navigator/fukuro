@@ -1,0 +1,14 @@
+id: settings
+npcs-killable: false
+who-rolls: speaker
+unavailable-options: grey
+dice: fresh
+vocabulary:
+  skills: [engineering]
+  events:
+    repaired: { params: { what: text }, doc: Somebody mended a part of the station. }
+  effects:
+    set-lights: { params: { level: number }, doc: Changes the light in the domes. }
+casts:
+  engineer: { party: [visitor], skills: { visitor: { engineering: 8 } }, here: [character.caretaker] }
+  poet: { party: [visitor], here: [character.caretaker] }

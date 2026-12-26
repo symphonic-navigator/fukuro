@@ -3,7 +3,7 @@ import { commit, type Commit } from './commit.ts'
 import { isHere } from './conditions.ts'
 import type { StoryContent } from './content.ts'
 import { Conversations, type OptionTrace, type Step, type Talk } from './dialogue.ts'
-import { Draft, type Engine } from './draft.ts'
+import { Draft, readerOf, type Engine } from './draft.ts'
 import { applyEffect, setFate, takeOffence } from './effects.ts'
 import type { Host } from './host.ts'
 import { journal, type JournalEntry } from './journal.ts'
@@ -97,7 +97,7 @@ export function createStory<W>({ content, host }: Engine<W>): Story<W> {
   }
 
   function applies(game: Game<W>, staged: Staged): boolean {
-    const reader = new Draft(engine, game).reader()
+    const reader = readerOf(engine, game)
     if (kindOf(staged.start) === 'dialogue') {
       const voice = content.find('dialogue', staged.start)?.voice
       return voice === undefined || isHere(reader, voice)
@@ -148,7 +148,7 @@ export function createStory<W>({ content, host }: Engine<W>): Story<W> {
     why: (talk) => talk.trace,
     mayDie: (_, character) => content.killable(character),
     mayLose: (_, item) => !(content.find('item', item)?.story ?? false),
-    journal: (game) => journal(new Draft(engine, game).reader()),
+    journal: (game) => journal(readerOf(engine, game)),
     texts: () => textsOf(content),
     save: (game) => saveGame(game, host),
     load(text) {

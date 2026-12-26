@@ -1,0 +1,99 @@
+// The whole validator: reads, plays through, and runs the playthroughs.
+import { checkContent } from './check.ts'
+import { StoryContent } from './content.ts'
+import { explore, wayText, type Budget, type Explored, type Wanted } from './explore.ts'
+import type { Host } from './host.ts'
+import { keyOf, kindOf } from './names.ts'
+import { runPlaythrough, type PlaythroughReport } from './play.ts'
+import type { Problem } from './problems.ts'
+import { refsOf } from './refs.ts'
+import { sliceOf } from './slice.ts'
+import { allDefinitions, sitesOf } from './sites.ts'
+
+export interface QuestReport {
+  quest: string
+  cast: string
+  /** proven: everything was tried. sampled: the budget ran out, the rest are random games. */
+  verdict: 'proven' | 'sampled' | 'not covered'
+  situations: number
+  samples: number
+  problems: number
+}
+export interface StoryReport { problems: Problem[]; quests: QuestReport[]; playthroughs: PlaythroughReport[] }
+export interface CheckOptions<W> { host: Host<W>; /** The parties it is played with. */ casts: Record<string, W>; budget?: Budget | undefined }
+export const DEFAULT_BUDGET: Budget = { situations: 20_000, steps: 400_000 }
+
+export function checkStory<W>(content: StoryContent, { host, casts, budget = DEFAULT_BUDGET }: CheckOptions<W>): StoryReport {
+  const problems = checkContent(content)
+  const report: StoryReport = { problems, quests: [], playthroughs: [] }
+  const uncovered = (verdict: 'not covered'): StoryReport => ({ ...report, quests: content.all('quest').flatMap((q) => Object.keys(casts).map((cast) => ({ quest: q.id, cast, verdict, situations: 0, samples: 0, problems: 0 }))) })
+  // Nothing can be played while something is missing. What is only planned is left out.
+  const planned = new Set(problems.filter((p) => p.severity === 'note' && p.id !== undefined).map((p) => p.id!))
+  const playable = planned.size === 0 ? content : new StoryContent(allDefinitions(content).filter((d) => !planned.has(d.id)), content.settings, content.vocabulary, [...content.hooks.values()], content.sources)
+  if (problems.some((p) => p.severity === 'error') || (planned.size > 0 && checkContent(playable).some((p) => p.severity === 'error'))) return uncovered('not covered')
+
+  const add = (p: Omit<Problem, 'file' | 'line'>) => {
+    if (problems.some((q) => q.code === p.code && q.id === p.id)) return
+    const source = p.id === undefined ? undefined : content.sources.get(p.id)
+    const line = source?.line?.([])
+    problems.push({ ...p, ...(p.id !== undefined && planned.has(p.id) ? { severity: 'note' as const } : {}), ...(source?.source === undefined ? {} : { file: source.source }), ...(line === undefined ? {} : { line }) })
+  }
+  const nodes = new Set<string>()
+  const options = new Set<string>()
+  const reactions = new Set<string>()
+  const play = (cast: string, world: W, tokens: readonly string[], goal?: string, wanted?: Wanted): Explored => {
+    const result = explore(playable, host, world, sliceOf(playable, tokens), budget, goal, wanted)
+    for (const [mine, theirs] of [[nodes, result.nodes], [options, result.options], [reactions, result.reactions]] as const) theirs.forEach((x) => mine.add(x))
+    for (const p of result.problems) add({ ...p, message: `${p.message}\n    (cast: ${cast})` })
+    return result
+  }
+  for (const quest of playable.all('quest')) for (const [cast, world] of Object.entries(casts)) {
+    const result = play(cast, world, [quest.id], quest.id)
+    const stuck = result.stuck(quest.id)
+    for (const { situation, status } of stuck) {
+      const way = `${wayText(result.way(situation))}\n    (cast: ${cast})`
+      if (status === 'active') add({ code: 'stuck', severity: 'error', id: quest.id, message: `The quest can no longer be completed, but it stays open.${way}`, fix: 'Give another way, make the item "story: true", or say with "needs" or "lock-outs" when it is over.' })
+      else add({ code: 'silently-lost', severity: 'error', id: quest.id, message: `The quest can no longer be completed or even begun, and nobody says so.${way}`, fix: 'Say with "needs" or "lock-outs" when it is too late.' })
+    }
+    report.quests.push({ quest: quest.id, cast, verdict: result.complete ? 'proven' : 'sampled', situations: result.situations, samples: result.samples, problems: stuck.length })
+  }
+  // The rest of the story, as far as no quest has led there.
+  for (const [cast, world] of Object.entries(casts)) {
+    for (const d of playable.all('dialogue')) {
+      const lost = { nodes: d.nodes.map((n) => keyOf(n.id)).filter((k) => !nodes.has(k)), options: d.nodes.flatMap((n) => n.options).map((o) => keyOf(o.id)).filter((k) => !options.has(k)), reactions: [] }
+      if (lost.nodes.length + lost.options.length > 0) play(cast, world, [...lost.nodes.map((k) => `node:${k}`), ...lost.options.map((k) => `option:${k}`)], undefined, lost)
+    }
+    for (const c of playable.all('contribution')) {
+      const lost = { nodes: c.nodes.map((n) => keyOf(n.id)).filter((k) => !nodes.has(k)), options: [...c.add, ...c.replace.map((r) => r.by), ...c.nodes.flatMap((n) => n.options)].map((o) => keyOf(o.id)).filter((k) => !options.has(k)), reactions: [] }
+      if (lost.nodes.length + lost.options.length > 0) play(cast, world, [...lost.nodes.map((k) => `node:${k}`), ...lost.options.map((k) => `option:${k}`)], undefined, lost)
+    }
+    for (const r of playable.all('reaction')) if (!reactions.has(r.id)) play(cast, world, [r.id], undefined, { nodes: [], options: [], reactions: [r.id] })
+  }
+  const never = (id: string, what: string) => problems.push({ code: 'never-reached', severity: 'warning', id, message: `No way leads to ${what}.`, ...(content.sources.get(id)?.source === undefined ? {} : { file: content.sources.get(id)!.source! }) })
+  for (const { node, dialogue, contribution } of playable.nodes()) if (!nodes.has(keyOf(node.id))) never((dialogue ?? contribution)!.id, `the node ${node.id}`)
+  for (const id of playable.optionIds()) if (!options.has(keyOf(id))) { const home = playable.option(id)!; if (!home.node || nodes.has(keyOf(home.node.id))) never((home.dialogue ?? home.contribution)!.id, `the option ${id}`) }
+  for (const r of playable.all('reaction')) if (!reactions.has(r.id)) never(r.id, r.id)
+
+  // ---- playthroughs ----
+  for (const def of playable.all('playthrough')) {
+    const cast = def.cast ?? Object.keys(casts)[0]!
+    const world = casts[cast]
+    if (world === undefined) {
+      add({ code: 'unknown-cast', severity: 'error', id: def.id, message: `There is no cast "${cast}".`, fix: `Possible: ${Object.keys(casts).join(', ')}.` })
+      continue
+    }
+    const result = runPlaythrough(playable, host, world, def)
+    report.playthroughs.push(result)
+    if (!result.ok) add({ code: 'playthrough-failed', severity: 'error', id: def.id, message: result.because! })
+  }
+  for (const quest of playable.all('quest')) {
+    const mine = report.playthroughs.filter((p) => { const def = playable.get('playthrough', p.playthrough); return sitesOf(def).some((s) => s.is === 'condition' && refsOf(s.value).some((r) => r.id === quest.id || (r.kind === 'objective' && playable.objective(r.id)?.quest.id === quest.id))) })
+    if (mine.length === 0) add({ code: 'untested', severity: 'warning', id: quest.id, message: 'No playthrough says what should come of this quest.', fix: 'Add a "playthrough." that expects something of it.' })
+    else {
+      if (!mine.some((p) => p.early.includes(quest.id))) add({ code: 'untested-order', severity: 'warning', id: quest.id, message: 'No playthrough does something for this quest before it begins.', fix: 'Add one that gets the item or visits the place first.' })
+      const mortal = quest.needs.filter((n) => kindOf(n.character) && playable.killable(n.character))
+      if (mortal.length > 0 && !mine.some((p) => mortal.some((n) => p.killed.includes(n.character)))) add({ code: 'untested-death', severity: 'warning', id: quest.id, message: `No playthrough shows what happens if ${mortal.map((n) => n.character).join(' or ')} dies.`, fix: 'Add one with "kill:".' })
+    }
+  }
+  return report
+}

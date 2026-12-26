@@ -48,7 +48,7 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 | [`packages/rules-data`](packages/rules-data) | The content: classes, spells, monsters, items as YAML, plus handlers. | `rules` |
 | [`packages/portraits`](packages/portraits) | Portraits: frame, looks, cards, and the painters. Knows neither rules nor browser. | nothing of ours |
 | [`packages/crpg`](packages/crpg) | Party, scenes, simple enemy AI, combat log, simulator, and the list of what a hero can do. | `rules`, `portraits` |
-| [`packages/story`](packages/story) | The story engine: states, conditions, effects, quests, dialogues. Headless, knows no rules and no game. Being built, [design](docs/specs/2026-12-26-story-engine-round-1-design.md). | nothing of ours |
+| [`packages/story`](packages/story) | The story engine: states, conditions, effects, quests, dialogues. Headless, knows no rules and no game. [design](docs/specs/2026-12-26-story-engine-round-1-design.md). | nothing of ours |
 | [`packages/render`](packages/render) | The stage: light, figures, effects, overlays, camera. WebGPU, or WebGL 2 where that is missing. | nothing of ours |
 | [`packages/ui`](packages/ui) | The interface library: symbols, portraits, slots, windows, wheels, and controller input. Knows no rules. | nothing of ours |
 | [`assets/base`](assets/base) | Placeholder walls, props, figures and a cave landscape, all made by code. | `render` |

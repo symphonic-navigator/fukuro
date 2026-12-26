@@ -1,0 +1,51 @@
+id: dialogue.caretaker
+summary: The caretaker has waited eleven years for somebody to talk to.
+voice: character.caretaker
+start:
+  - { to: garden-lives, when: { quest: quest.wake-the-garden, is: completed } }
+  - { to: too-late, when: { quest: quest.wake-the-garden, is: failed } }
+  - { to: prompt }
+early: { effects: [] }
+nodes:
+  - id: prompt~ev6l19
+    lines:
+      - { id: dark~5zlrbt, text: Voice only. The screens are out of power., when: { state: state.power, is: dark } }
+      - { id: reserve~q6ymuo, text: Reserve power. Six hours. Choose well., when: { state: state.power, is: reserve } }
+    options:
+      - id: who-are-you~4mcfdg
+        text: Who is speaking?
+        once: talk
+        to: introduction
+      - id: help~jog9zg
+        text: I want to help the garden.
+        summary: The visitor offers to wake the garden.
+        when: { quest: quest.wake-the-garden, is: unknown }
+        unavailable: hide
+        effects: [{ quest: quest.wake-the-garden, do: start }]
+        to: instructions
+      - id: claim-authority~5t9fm7
+        text: I am your new administrator.
+        summary: The visitor claims to be in charge.
+        when: { state: state.trust, of: player, is: false }
+        unavailable: hide
+        check: { skill: engineering, dc: 18, success: accepted, failure: doubted }
+      - id: water~zq4rou
+        text: Put the power into the pumps.
+        summary: The visitor waters the garden.
+        when: { all: [{ state: state.power, is: reserve }, { quest: quest.wake-the-garden, is: active }] }
+        effects: [{ set: state.garden, to: watered }]
+        to: working
+      - id: light~atbup3
+        text: Put the power into the lamps.
+        summary: The visitor lights the garden. Only an administrator may.
+        when: { all: [{ state: state.power, is: reserve }, { quest: quest.wake-the-garden, is: active }, { state: state.trust, of: player }] }
+        effects: [{ set: state.garden, to: lit }, { do: set-lights, with: { level: 80 } }]
+        to: working
+      - { id: log-off~aopjrx, text: End of session., leave: true }
+  - { id: introduction~2ihacd, text: I am the caretaker. There were gardeners. There was applause., to: prompt }
+  - { id: instructions~fvdvvg, text: The breaker in the pump room has failed. My arms do not reach it., to: prompt }
+  - { id: accepted~psgu9e, text: Credentials plausible. Welcome., effects: [{ set: state.trust, of: player, to: true }], to: prompt }
+  - { id: doubted~bo5vyz, text: The last administrator was taller., to: prompt }
+  - { id: working~r4kqli, text: Working., to: end }
+  - { id: garden-lives~3u4u1j, text: Something is growing. I have named it after you., to: end }
+  - { id: too-late~39lvpb, text: Power is gone. Thank you for the conversation., to: end }

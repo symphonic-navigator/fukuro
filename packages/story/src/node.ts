@@ -4,9 +4,12 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isMap, isScalar, isSeq, LineCounter, parseAllDocuments, type Node, type ParsedNode, type Scalar } from 'yaml'
-import type { RawDefinition } from './content.ts'
+import { readContent, type RawDefinition, type StoryContent } from './content.ts'
+import type { AnyHook } from './hooks.ts'
+import type { Host, Vocabulary } from './host.ts'
 import { keyOf, nameOf, PERMANENT } from './names.ts'
 import type { Problem } from './problems.ts'
+import { newWorld, referenceHost, type WorldInput } from './testing.ts'
 
 export interface TextFile { path: string; text: string }
 interface Broken { broken: Problem }
@@ -44,6 +47,31 @@ export const loadFolder = (folder: string, from = process.cwd()): RawDefinition[
 export async function loadCode(folder: string, file: string): Promise<Record<string, unknown>> {
   const path = resolve(folder, file)
   return existsSync(path) ? ((await import(pathToFileURL(path).href)) as Record<string, unknown>) : {}
+}
+
+/** A folder of content with everything that belongs to it. "host" and "casts" are of the same world, whatever that is. */
+export interface Project { folder: string; content: StoryContent; problems: Problem[]; host: Host<any>; casts: Record<string, any> }
+/**
+ * Reads all YAML of a folder, "hooks" from its hooks.ts, and its host: the module that the settings name,
+ * which exports "host" and "casts", or the reference host with the words and casts of the settings.
+ */
+export async function loadProject(folder: string): Promise<Project> {
+  const definitions = loadFolder(folder)
+  const settings = definitions.find((d) => (d.data as { id?: string } | null)?.id === 'settings')?.data as { host?: string; vocabulary?: Partial<Vocabulary>; casts?: Record<string, WorldInput> } | undefined
+  const hooks = ((await loadCode(folder, 'hooks.ts'))['hooks'] ?? []) as AnyHook[]
+  let host: Host<any>
+  let casts: Record<string, any>
+  if (settings?.host !== undefined) {
+    const code = await loadCode(folder, settings.host)
+    if (!code['host'] || !code['casts']) throw new Error(`${join(folder, settings.host)} has to export "host" and "casts".`)
+    host = code['host'] as Host<any>
+    casts = code['casts'] as Record<string, any>
+  } else {
+    host = referenceHost(settings?.vocabulary)
+    casts = Object.fromEntries(Object.entries(settings?.casts ?? { default: {} }).map(([name, input]) => [name, newWorld(input)]))
+  }
+  const { content, problems } = readContent({ definitions, vocabulary: host.vocabulary, hooks })
+  return { folder, content, problems, host, casts }
 }
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789'
