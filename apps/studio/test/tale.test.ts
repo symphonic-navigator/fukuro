@@ -285,7 +285,7 @@ describe('a scene without a story', () => {
       { kind: 'trapdoor', key: 'hatch', at: [3, 6], size: [2, 2], height: 10 }, { kind: 'lever', key: 'lever', at: [14, 2], does: [{ set: 'hatch', to: 'open' }] },
     ], links: [{ kind: 'ladder', from: [3, 6, 0], to: [3, 4.4, 10], through: 'hatch' }],
     creatures: [
-      { key: 'brana', hero: hero('fighter', 5), at: [14, 9] }, { key: 'pell', hero: hero('rogue', 5), at: [14, 10] }, { key: 'gob', monster: 'creature.goblin', at: [2, 2], height: 10 },
+      { key: 'brana', hero: hero('fighter', 5), at: [14, 9] }, { key: 'pell', hero: hero('rogue', 5), at: [14, 10] }, { key: 'gob', monster: 'creature.goblin', as: 'neutral', at: [2, 2], height: 10 },
     ],
   })
   it('is walked through all the same: up the stairs, with everybody', async () => {
@@ -314,6 +314,7 @@ describe('a scene without a story', () => {
     const { tale, session, ids } = game
     await tale.start()
     await clickAt(game, 6, 9, 10)
+    tale.arm()
     await clickOn(game, ids['gob']!)
     expect(tale.fighting).toBe(true)
     const { positions } = session.snapshot.state.encounter!

@@ -13,5 +13,5 @@ bab: 0
 saves: { fort: 2, ref: 2, will: 0 }
 naturalArmor: 1
 attacks: [{ name: Bite, damage: 1d4, types: [piercing, slashing, bludgeoning] }]
-features: [feature.natural-weapons, feature.four-legs]
+features: [feature.low-light-vision, feature.natural-weapons, feature.four-legs]
 skills: { perception: 4 }

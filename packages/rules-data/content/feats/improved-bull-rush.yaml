@@ -1,0 +1,10 @@
+id: feature.improved-bull-rush
+name: Improved Bull Rush
+text: Bull rushes without provoking, +2 to push and against being pushed.
+kind: feat
+tags: [combat-feat]
+prerequisites: [{ value: score.str, min: 13 }, { feature: feature.power-attack }, { value: bab, min: 1 }]
+modifiers:
+  - { stat: cmb, value: 2, when: { tag: bull-rush } }
+  - { stat: cmd, value: 2, when: { tag: bull-rush } }
+rules: [{ rule: provokes-by-maneuver, set: false, when: { tag: bull-rush } }]

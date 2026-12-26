@@ -9,6 +9,10 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Hide something that the heroes have to find | [hide-something.md](hide-something.md) |
 | Build bridges, storeys, stairs and ladders | [build-on-several-floors.md](build-on-several-floors.md) |
 | Add a door, trapdoor or lever | [add-a-door-or-lever.md](add-a-door-or-lever.md) |
+| Let guards walk a round | [add-a-patrol.md](add-a-patrol.md) |
+| Say who belongs together and who hates whom, truces included | [add-a-faction.md](add-a-faction.md) |
+| Light a scene, let somebody hide or lie in wait | [let-somebody-hide.md](let-somebody-hide.md) |
+| Start a fight, let others join it, flee, and end it | [start-and-end-a-fight.md](start-and-end-a-fight.md) |
 | Draw a floor, stairs, or a thing that moves | [draw-a-floor-or-stairs.md](draw-a-floor-or-stairs.md) |
 | Draw a new symbol for a skill, spell or condition | [add-a-symbol.md](add-a-symbol.md) |
 | Draw an item, or how a magic property looks | [draw-an-item.md](draw-an-item.md) |

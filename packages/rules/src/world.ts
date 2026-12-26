@@ -1,5 +1,6 @@
 // One command's view of the game: reads state, asks features for their say, and records what happens.
 // Handlers receive it as `ctx`, with a few extra fields that say whose feature is running.
+import { atPeace } from './sides.ts'
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import { asList, type Content } from './content.ts'
 import { rollDie } from './dice.ts'
@@ -150,6 +151,11 @@ export class World {
     return this.state.encounter ? Object.keys(this.state.encounter.positions) : Object.keys(this.state.creatures)
   }
   isAlly(a: string, b: string): boolean {
+    const [left, right] = [this.creature(a).side, this.creature(b).side]
+    return left === right || (this.state.encounter !== null && atPeace(this.state.encounter, left, right))
+  }
+  /** Not only a friend for now. */
+  isOwn(a: string, b: string): boolean {
     return this.creature(a).side === this.creature(b).side
   }
   isUp(id: string): boolean {

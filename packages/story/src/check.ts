@@ -178,9 +178,9 @@ export function checkContent(content: StoryContent): Problem[] {
     if (!o.then) return
     const started = o.effects.findLast((e) => 'start' in e && kindOf(e.start) !== 'dialogue') as { start: string } | undefined
     if (!started) return say(def, [...path, 'then'], 'error', 'nothing-staged', `"${o.id}" waits for an action, but its effects start none.`)
-    const outcomes = vocabulary.actions[started.start]?.outcomes
+    const { outcomes, otherwise = {} } = vocabulary.actions[started.start] ?? {}
     if (!outcomes) return
-    for (const outcome of outcomes) if (!(outcome in o.then)) say(def, [...path, 'then'], 'error', 'missing-outcome', `"${o.id}" does not say what comes after "${outcome}".`, `Add "${outcome}: end" or a node.`)
+    for (const outcome of outcomes) if (!(outcome in o.then) && !(outcome in otherwise)) say(def, [...path, 'then'], 'error', 'missing-outcome', `"${o.id}" does not say what comes after "${outcome}".`, `Add "${outcome}: end" or a node.`)
     for (const outcome of Object.keys(o.then)) if (!outcomes.includes(outcome)) unknown(def, [...path, 'then', outcome], 'outcome', outcome, outcomes)
   }
   function checkTarget(def: Definition, ref: string, path: Path, { dialogue, contribution }: { dialogue: DialogueDef | null; contribution: ContributionDef | null }): void {

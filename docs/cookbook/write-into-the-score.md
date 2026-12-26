@@ -17,7 +17,7 @@ Use this when you have added a command, and heroes should be able to write it in
 
    <!-- from: apps/studio/src/game/score.ts -->
    ```ts
-   case 'charge': case 'trip': case 'disarm': case 'step': case 'withdraw': return { kind: c.type }
+   case 'charge': case 'trip': case 'disarm': case 'bull-rush': case 'step': case 'withdraw': return { kind: c.type }
    ```
 
    Without it the note works too, but shows the bare name of the command.

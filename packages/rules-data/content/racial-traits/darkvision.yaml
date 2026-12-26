@@ -1,0 +1,5 @@
+id: feature.darkvision
+name: Darkvision
+text: Sees 60 feet in the dark, without colors.
+kind: racial-trait
+rules: [{ rule: darkvision, set: 60 }]

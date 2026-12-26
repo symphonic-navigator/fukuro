@@ -1,0 +1,5 @@
+id: feature.low-light-vision
+name: Low-Light Vision
+text: Dim light is enough to see well.
+kind: racial-trait
+rules: [{ rule: low-light-vision, set: true }]

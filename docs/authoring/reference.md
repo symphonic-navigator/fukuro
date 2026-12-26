@@ -80,8 +80,8 @@ Use them as `stat:` in a modifier.
 | `speed` | Land speed in feet. |
 | `size-steps` | Counts as this many sizes larger (or smaller). |
 | `reach` | Natural reach in feet. |
-| `cmb` | Combat maneuver bonus. Tags: trip, disarm. |
-| `cmd` | Combat maneuver defense. Tags: trip, disarm. |
+| `cmb` | Combat maneuver bonus. Tags: trip, disarm, bull-rush. |
+| `cmd` | Combat maneuver defense. Tags: trip, disarm, bull-rush. |
 | `crit.multiplier` | Added to the critical multiplier of a weapon. |
 | `concentration` | Concentration checks. Tag: defensive. |
 | `caster-level` | Caster level. |
@@ -142,6 +142,7 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `maneuver` | any combat maneuver |
 | `trip` | trip |
 | `disarm` | disarm |
+| `bull-rush` | pushing somebody back |
 | `sunder` | breaking things |
 | `spell` | comes from a spell |
 | `defensive` | concentration to cast defensively |
@@ -176,6 +177,9 @@ Use them as `rule:` with `set:` or `add:`.
 | `cannot-be-flanked` | false | True: flanking gives no bonus against this creature. |
 | `invisible` | false | True: cannot be seen by those without a special sense. |
 | `sees-invisible` | false | True: invisibility does not matter. |
+| `sheds-light` | 0 | Feet of normal light around it, such as from a torch. |
+| `darkvision` | 0 | Feet it sees in the dark. |
+| `low-light-vision` | false | True: dim light is as good as day. |
 | `blind` | false | True: sees nothing. |
 | `incorporeal` | false | True: half damage from magic weapons and spells, none from mundane weapons; attacks ignore armor. |
 | `ghost-touch` | false | True (for an attack): works fully against incorporeal creatures. |
@@ -186,7 +190,8 @@ Use them as `rule:` with `set:` or `add:`.
 | `provokes-by-moving` | true | False: leaving threatened squares does not provoke. |
 | `provokes-by-casting` | true | False: spells do not provoke. |
 | `provokes-by-shooting` | true | False: ranged attacks do not provoke. |
-| `provokes-by-maneuver` | true | False: combat maneuvers do not provoke. Tags: trip, disarm. |
+| `provokes-by-maneuver` | true | False: combat maneuvers do not provoke. Tags: trip, disarm, bull-rush. |
+| `escape-distance` | 60 | Feet between somebody and every enemy before they can leave a fight. |
 | `extra-standard-actions` | 0 | Additional standard actions each turn. |
 | `extra-move-actions` | 0 | Additional move actions each turn. |
 | `extra-swift-actions` | 0 | Additional swift actions each turn. |
