@@ -101,7 +101,7 @@ export class Score {
     const target = targets.find((id) => id !== c.actor) ?? targets[0] ?? null
     const shortcut = shortcutOf(command, state)
     const ability = shortcut && (kit(state, this.#players.content, c.actor).find((a) => a.key === keyOf(shortcut)) ?? null)
-    const title = ability?.name ?? ({ move: 'Walk', 'stand-up': 'Stand up' } as Record<string, string>)[c.type] ?? c.type
+    const title = ability?.name ?? ({ move: 'Walk', 'stand-up': 'Stand up', equip: 'Draw', stow: 'Put away', 'pick-up': 'Pick up' } as Record<string, string>)[c.type] ?? c.type
     return { title, ability, target }
   }
 

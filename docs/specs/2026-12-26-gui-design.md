@@ -105,3 +105,15 @@ A turn is written down like sheet music before it is played: one line for each h
 - Only heroes who may act together have a line. Ending the turn, delaying and readying are not notes.
 - While somebody writes, everything on the screen shows the hoped state, and the edge of the picture is violet, so that nobody takes it for the truth.
 - Recipe: [write into the score](../cookbook/write-into-the-score.md).
+
+## Gear
+
+Pointing at a thing tries it on. The figure in the middle wears it, and the numbers move, before anything is done.
+
+- **The rules do the comparison.** `packages/crpg/src/wear.ts` dresses a copy of the state and reads the numbers before and after. There is no list of what a ring does, so nothing can be forgotten or out of date.
+- **An item is described by what it is, not by an id.** Goods on a shelf that nobody owns are shown and compared the same way as the sword in a hand.
+- **Pictures are text.** Every item is a short list of pieces, each made of a material. The material brings light, shade and outline. So all pictures belong together, stay sharp at every size, and an agent can add one without a paint program. The magic lies on top and is drawn once for each property, not once for each item.
+- **The frame says how good a thing is:** plain, masterwork, magic, great (an enhancement and properties worth +3 or more, counted together), broken.
+- **Places take things, windows bring places.** A place has a name in the page, `worn:armor`, and the window that is open says what may land there. A chest or a shop joins in without the others knowing about it.
+- **One booth for all heroes.** The figure has a small stage of its own, `packages/render/src/booth.ts`, with the same models as the table. It draws thirty pictures a second and only while the page is open. If the graphics chip refuses a second picture, the portrait stands there.
+- **Rules:** `equip` and the new `stow` are free between fights. In a fight they need a move action and work only for the hands. Sheathing a weapon provokes.

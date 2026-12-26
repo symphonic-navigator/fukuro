@@ -1,0 +1,69 @@
+import type { CSSProperties, PointerEvent, ReactNode } from 'react'
+import { Glyph } from './Glyph.tsx'
+import type { GlyphName } from './glyphs.ts'
+import { ItemIcon } from './ItemIcon.tsx'
+import type { AuraName, ItemArtName } from './item-art.ts'
+
+export type Quality = 'plain' | 'fine' | 'magic' | 'great' | 'broken'
+export interface ItemSlotProps {
+  /** Nothing for an empty place. */
+  art?: ItemArtName | undefined
+  aura?: AuraName | null | undefined
+  quality?: Quality | undefined
+  name: string
+  count?: number | undefined
+  /** Such as "+1". */
+  mark?: string | undefined
+  /** What belongs here, for an empty place. */
+  hint?: GlyphName | undefined
+  label?: string | undefined
+  /** Where it is. Things that are dragged land on this name. */
+  place?: string | undefined
+  chosen?: boolean
+  /** What the pages show when a controller points here, and what a press does, in words. */
+  about?: string | undefined
+  deed?: string | undefined
+  /** What is being carried could land here. */
+  wanting?: boolean
+  /** Only the shadow of a thing, such as a two-handed weapon in the second hand. */
+  shade?: boolean
+  problem?: string | null | undefined
+  start?: boolean
+  size?: number
+  /** A finger can't point first: `touch` says that it was one. */
+  onPress?: (touch: boolean) => void
+  onTake?: (event: PointerEvent) => void
+  onLook?: (on: boolean) => void
+}
+/** A place for an item, with its picture. The frame says how good it is. */
+export function ItemSlot({ art, aura, quality = 'plain', name, count, mark, hint, label, place, about, deed, chosen, wanting, shade, problem, start, size, onPress, onTake, onLook }: ItemSlotProps) {
+  const Tag = onPress ? 'button' : 'span'
+  return (
+    <Tag
+      {...(Tag === 'button' ? { type: 'button' as const } : {})} className="ui-item-slot" data-quality={art ? quality : undefined} data-empty={art ? undefined : ''} data-chosen={chosen || undefined} data-wanting={wanting || undefined} data-shade={shade || undefined} data-off={problem ? '' : undefined} data-item-place={place} data-about={about} data-deed={deed} data-ui-start={start ? '' : undefined}
+      style={size ? ({ '--ui-item': `${size}px` } as CSSProperties) : undefined} aria-label={[label, name, count && count > 1 ? `${count} of them` : '', problem].filter(Boolean).join(', ')} aria-pressed={Tag === 'button' ? Boolean(chosen) : undefined}
+      onClick={(e) => onPress?.((e.nativeEvent as globalThis.PointerEvent).pointerType === 'touch')} onPointerDown={onTake} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(true) }} onPointerLeave={(e) => { if (e.pointerType !== 'touch') onLook?.(false) }} onDragStart={(e) => e.preventDefault()}
+    >
+      {art ? <ItemIcon art={art} aura={aura} worn={quality === 'broken'} size="88%" /> : hint && <Glyph name={hint} size="52%" />}
+      {mark && <span className="ui-item-mark">{mark}</span>}
+      {count !== undefined && count > 1 && <span className="ui-item-count">{count}</span>}
+    </Tag>
+  )
+}
+export interface Change { name: string; was: string; now: string; better: boolean }
+/** What would be different: the old number, the new one, and whether that is good. */
+export const Changes = ({ title, changes, none }: { title: string; changes: Change[]; none: string }) => (
+  <div className="ui-changes"><h4>{title}</h4>{changes.length === 0 ? <p>{none}</p> : <dl>{changes.map((c) => <div key={c.name} data-better={c.better}><dt>{c.name}</dt><dd><s>{c.was}</s> <b>{c.now}</b></dd></div>)}</dl>}</div>
+)
+/** Everything about one item. */
+export function ItemFacts({ art, aura, quality = 'plain', name, line, text, facts = [], magic = [], children }: { art: ItemArtName; aura?: AuraName | null; quality?: Quality; name: string; line: string; text?: string | undefined; facts?: [string, ReactNode][]; magic?: { name: string; text: string }[]; children?: ReactNode }) {
+  return (
+    <div className="ui-facts ui-item-facts" data-quality={quality}>
+      <div className="ui-facts-head"><span className="ui-item-large"><ItemIcon art={art} aura={aura} worn={quality === 'broken'} /></span><div><h3>{name}</h3><p>{line}</p></div></div>
+      {text && <p>{text}</p>}
+      {magic.length > 0 && <ul>{magic.map((m) => <li key={m.name}><b>{m.name}.</b> {m.text}</li>)}</ul>}
+      {facts.length > 0 && <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+      {children}
+    </div>
+  )
+}
