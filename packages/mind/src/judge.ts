@@ -53,7 +53,7 @@ const EMPTY: AttackSlot = { weapon: '', label: 'attack', penalty: 0, offHand: fa
 export function outputOf(j: Judge, id: string): number {
   const { w, guess } = j
   if (!w.rule(id, 'can-act')) return usual(guess[id]?.level ?? 1) * 0.2
-  if (guess[id]) return guess[id].perRound
+  if (guess[id]) return guess[id].perRound * (j.mind.known[id]?.heals ? 1.25 : 1)
   const p = profile(w, id, mainWeapon(w, id))
   const level = w.stat(id, 'level').total
   return Math.max(usual(level) * (w.creature(id).spellbooks && Object.keys(w.creature(id).spellbooks).length > 0 ? 1 : 0.6), averageOf(p.dice === '0' ? '1' : p.dice) * 0.6)
@@ -64,7 +64,7 @@ export function merit(j: Judge, id: string): { factor: number; why: string | nul
   if (foes.length < 2) return { factor: 1, why: null }
   const mean = (f: (id: string) => number) => foes.reduce((sum, x) => sum + f(x), 0) / foes.length
   const [strong, weak] = [outputOf(j, id) / Math.max(1, mean((x) => outputOf(j, x))) - 1, 1 - w.hp(id) / Math.max(1, mean((x) => w.hp(x)))]
-  const factor = clamp(1 + dials.focus * (0.5 * strong + 0.7 * weak), 0.4, 2)
+  const factor = clamp(1 + dials.focus * (0.5 * strong + 0.7 * weak), 0.5, 1.6)
   return { factor, why: factor < 1.05 ? null : weak > strong ? 'nearly-down' : 'dangerous' }
 }
 /** Whom it goes for by nature, from 0 to 1. */
