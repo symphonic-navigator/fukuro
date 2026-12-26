@@ -30,6 +30,8 @@ interface Board {
   borders: Set<string>
   /** Thin walls, which also stop a look. */
   thin: Set<string>
+  dim: Set<string>
+  dark: Set<string>
   links: Map<string, { to: Point; cost: number; kind: string }[]>
   /** The floors above each other on a square, for squares above layer 0. */
   higher: Map<string, number[]>
@@ -44,7 +46,7 @@ function boardOf(m: BattleMap): Board {
   const both = (list: string[]) => new Set(list.flatMap((pair) => { const [a, b] = pair.split('|'); return [pair, `${b}|${a}`] }))
   const board: Board = {
     walls: new Set(m.walls), obstacles: new Set(m.obstacles), holes: new Set(m.holes), tight: new Set(m.tight),
-    borders: both([...(m.edges ?? []), ...(m.ledges ?? [])]), thin: both(m.edges ?? []), links: new Map(), higher: new Map(),
+    borders: both([...(m.edges ?? []), ...(m.ledges ?? [])]), thin: both(m.edges ?? []), dim: new Set(m.dim), dark: new Set(m.dark), links: new Map(), higher: new Map(),
     flat: !m.heights && !m.holes && !m.edges && !m.ledges && !m.links,
   }
   const add = (from: string, to: string, cost: number, kind: string) => board.links.set(from, [...(board.links.get(from) ?? []), { to: fromKey(to), cost, kind }])
@@ -318,6 +320,14 @@ export function coverFor(w: World, attacker: string, target: string, ranged: boo
     }
   }
   return coverBetween(m, from, to, softer)
+}
+
+/** Whether somebody stands in little light or in none. One square that is lit is enough. */
+export function lightOn(w: World, id: string): 'dim' | 'dark' | null {
+  const { dim, dark } = boardOf(map(w))
+  if (dim.size + dark.size === 0) return null
+  const squares = squaresOf(w, id).map(keyOf)
+  return squares.some((k) => !dim.has(k) && !dark.has(k)) ? null : squares.some((k) => dim.has(k)) ? 'dim' : 'dark'
 }
 
 // ---- who is where ----

@@ -125,6 +125,12 @@ export function sees(w: World, id: string, other: string): boolean {
   if (w.rule(id, 'blind')) return false
   return !w.rule(other, 'invisible') || Boolean(w.rule(id, 'sees-invisible'))
 }
+/** What little light hides, in percent. Those who see in the dark do not care. */
+export function shade(w: World, id: string, target: string, distance = w.distance(id, target)): number {
+  const light = space.lightOn(w, target)
+  if (light === null || distance <= Number(w.rule(id, 'darkvision'))) return 0
+  return light === 'dark' ? 50 : w.rule(id, 'low-light-vision') ? 0 : 20
+}
 export function isFlatFooted(w: World, id: string): boolean {
   if (w.rule(id, 'never-flat-footed')) return false
   const { encounter } = w.state
@@ -200,7 +206,7 @@ export function previewAttack(w: World, options: AttackOptions): Preview {
   const acTotal = stack([...ac.parts, ...situation])
   const concealed = w.rule(attacker, 'ignores-concealment', query)
     ? 0
-    : Math.max(sees(w, attacker, target) ? 0 : 50, 0, ...w.modifiers(target, 'miss-chance', { tags, target: attacker }).map((m) => m.value))
+    : Math.max(sees(w, attacker, target) ? 0 : 50, inFight ? shade(w, attacker, target, distance) : 0, ...w.modifiers(target, 'miss-chance', { tags, target: attacker }).map((m) => m.value))
   return { bonus: attackTotal.total, parts: attackTotal.parts, ac: acTotal.total, acParts: acTotal.parts, missChance: concealed, tags, cover, profile: p }
 }
 /** Chance to hit in percent, from what is known. Abilities that step in after the roll are not included. */

@@ -157,6 +157,9 @@ export const BattleMapSchema = z.strictObject({
   ledges: z.array(z.string()).optional(),
   /** Only by squeezing: every step counts double, and -4 on attacks and AC. */
   tight: z.array(z.string()).optional(),
+  /** Squares with little light, and with none. */
+  dim: z.array(z.string()).optional(),
+  dark: z.array(z.string()).optional(),
   /** Steps between layers, ladders, jumps. The cost is in feet. */
   links: z.array(z.strictObject({ from: z.string(), to: z.string(), kind: z.string(), cost: z.number(), oneWay: z.boolean().optional() })).optional(),
 })

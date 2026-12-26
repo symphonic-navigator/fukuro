@@ -1,6 +1,6 @@
 // Runs actions and spells from their building blocks.
 import { bookState, spellbooks, spellLevelIn } from './build.ts'
-import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady } from './combat.ts'
+import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, shade } from './combat.ts'
 import type { Book, DamagePart } from './moments.ts'
 import { facesOf, type Roll } from './faces.ts'
 import { DAMAGE_TYPES, type Action, type Cost, type Json } from './schema.ts'
@@ -240,7 +240,7 @@ export function previewTouch(w: World, p: Pick<Performance, 'actor' | 'action'>,
   const ac = w.stat(target, 'ac', { tags: [...attackTags, ...(attackTags.includes('denied-dex') ? ['flat-footed'] : [])], target: p.actor })
   const cover = ranged && w.state.encounter && space.coverFor(w, p.actor, target, true) === 1 && !w.rule(p.actor, 'ignores-cover', query) ? 4 : 0
   const immune = p.action.damage.length === 0 || w.rule(target, 'crit-immune', { tags: attackTags, target: p.actor })
-  const missChance = w.rule(p.actor, 'ignores-concealment', query) ? 0 : Math.max(0, ...w.modifiers(target, 'miss-chance', { tags: attackTags, target: p.actor }).map((m) => m.value))
+  const missChance = w.rule(p.actor, 'ignores-concealment', query) ? 0 : Math.max(w.state.encounter ? shade(w, p.actor, target) : 0, ...w.modifiers(target, 'miss-chance', { tags: attackTags, target: p.actor }).map((m) => m.value))
   return { attack, ac, missChance, tags: attackTags, ranged, roll: { goal: ac.total + cover, bonus: attack.total, threat: immune ? 21 : 20 } }
 }
 function touchAttack(w: World, p: Performance, target: string, tags: string[]): 'hit' | 'critical' | 'miss' {

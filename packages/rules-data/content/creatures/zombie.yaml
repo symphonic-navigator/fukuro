@@ -13,4 +13,4 @@ bab: 1
 saves: { fort: 0, ref: 0, will: 3 }
 naturalArmor: 2
 attacks: [{ name: Slam, damage: 1d6, types: [bludgeoning], strength: 1.5 }]
-features: [feature.natural-weapons, feature.undead-traits, feature.reduction-5-slashing, feature.shambling, feature.toughness]
+features: [feature.darkvision, feature.natural-weapons, feature.undead-traits, feature.reduction-5-slashing, feature.shambling, feature.toughness]
