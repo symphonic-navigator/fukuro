@@ -170,7 +170,8 @@ describe('the tavern', () => {
     expect(t.view.options.map((o) => o.text)).toContain('Give away a glass eye.')
     t.say('offer-each-trinket:item.glass-eye', 'continue', 'good-night')
     expect(t.game.world.bags.stored).toEqual({})
-  })  it('every text has an ID of its own, and a voice if somebody speaks it', () => {
+  })
+  it('every text has an ID of its own, and a voice if somebody speaks it', () => {
     const texts = new Tavern().story.texts()
     expect(new Set(texts.map((t) => t.id)).size).toBe(texts.length)
     expect(texts.find((t) => t.text === 'Not the stew.')).toMatchObject({ voice: 'character.witness' })
