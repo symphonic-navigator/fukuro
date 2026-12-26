@@ -11,6 +11,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
 | `scenes/*.yaml` | The scenes: [play-a-story-in-the-studio.md](play-a-story-in-the-studio.md) |
 | `stories/<name>/` | The stories: [start-a-story.md](start-a-story.md) |
 | `music/` | Recordings, lists of tracks and scripts that choose: [add-music-to-a-scene.md](add-music-to-a-scene.md). Not needed at the beginning |
+| `code/` | Shaders, shows, looks, panels and screens of its own: [add-game-code.md](add-game-code.md). Not needed at the beginning |
 | `content/**/*.yaml` | Weapons, monsters, feats and so on that only this game has, on top of those of the engine. Not needed at the beginning |
 
 ## Steps
@@ -26,7 +27,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
    start: first-scene
    ```
 
-3. Write `package.json`, then run `pnpm install`. The links are for the code of stories (`host.ts`, `hooks.ts`, `words.ts`, `sequences.ts`).
+3. Write `package.json`, then run `pnpm install`. The links are for the code of stories (`host.ts`, `hooks.ts`, `words.ts`, `sequences.ts`) and for `code/`.
 
    ```json
    {
@@ -43,6 +44,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
      },
      "dependencies": {
        "@fukuro/crpg": "link:../fukuro/packages/crpg",
+       "@fukuro/game": "link:../fukuro/packages/game",
        "@fukuro/rules": "link:../fukuro/packages/rules",
        "@fukuro/stories": "link:../fukuro/stories",
        "@fukuro/story": "link:../fukuro/packages/story"

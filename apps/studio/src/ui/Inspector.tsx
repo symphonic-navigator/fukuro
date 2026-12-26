@@ -7,6 +7,7 @@ import { kinOf } from '../game/kin.ts'
 import { faceOf } from '../game/symbols.ts'
 import { charactersOf, thingsOf } from '../story/names.ts'
 import { catalog, content, library, type Studio } from '../studio.ts'
+import { ScreenSection, ShowSection } from './code.tsx'
 import { Designer } from './Designer.tsx'
 import { HeroSheet } from './HeroSheet.tsx'
 import { describeItem, fitsInto, itemsFor, SLOT_NAMES } from './items.ts'
@@ -60,6 +61,7 @@ function SceneSheet({ studio }: { studio: Studio }) {
       <Field label="Begins with"><Pick label="Begins with" value={scene.begins} onPick={(begins) => editor.edit((s) => { s.begins = begins as typeof s.begins })} options={[{ value: 'walking', label: 'Walking around' }, { value: 'fight', label: 'The fight' }]} /></Field>
       <Field label="Story"><Pick label="Story" value={scene.story ?? ''} empty="None" onPick={(story) => editor.edit((s) => { if (story) s.story = story; else delete s.story })} options={library.names.map((name) => ({ value: name, label: name }))} /></Field>
       <MusicSection studio={studio} />
+      <ShowSection studio={studio} />
       <Section title={`On the table (${scene.creatures.length})`}>
         {scene.creatures.map((c) => {
           const { state, ids } = editor.prepared
@@ -83,6 +85,7 @@ function SceneSheet({ studio }: { studio: Studio }) {
           {scene.items.map((item, i) => <div key={i} className="flex items-center justify-between gap-2"><span className="min-w-0">{describeItem(item)}</span><button className="btn" aria-label={`Delete ${describeItem(item)}`} onClick={() => editor.edit((s) => { s.items.splice(i, 1) })}>Delete</button></div>)}
         </Section>
       )}
+      <ScreenSection studio={studio} />
     </div>
   )
 }

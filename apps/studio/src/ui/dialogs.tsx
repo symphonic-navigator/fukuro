@@ -1,4 +1,5 @@
 import license from 'virtual:rules-license'
+import { LOOK_CHOICES } from './code.tsx'
 import { useState } from 'react'
 import { writeScene } from '../scene-file.ts'
 import { readScene } from '../scene-file.ts'
@@ -91,6 +92,7 @@ export function Settings({ studio, onClose, onHelp }: { studio: Studio; onClose:
       <div className="grid gap-3">
         <Field label="Picture"><Pick label="Picture quality" value={settings.quality} onPick={(v) => studio.set({ quality: v as typeof settings.quality })} options={[{ value: 'auto', label: `Automatic${settings.quality === 'auto' ? ` (now ${quality})` : ''}` }, { value: 'high', label: 'High' }, { value: 'medium', label: 'Medium' }, { value: 'low', label: 'Low' }]} /></Field>
         <p className="text-dim">Low draws fewer pixels and has plainer rock and water and no lamp shadows. Automatic steps down when the picture stutters. Drawn with {stage?.backend ?? 'nothing yet'}.</p>
+        <Field label="Look"><Pick label="Look of the picture" value={settings.look} onPick={(look) => studio.set({ look })} options={[{ value: '', label: 'As the scene says' }, { value: 'none', label: 'Always the usual one' }, ...LOOK_CHOICES]} /></Field>
         <label className="flex items-start gap-3"><input id="upscale" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.upscale} onChange={(e) => studio.set({ upscale: e.target.checked })} /><span>Upscale with FSR 1<br /><span className="text-dim">Draws about half the pixels or fewer and enlarges them with sharp edges.</span></span></label>
         <label className="flex items-start gap-3"><input id="pace" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showPace} onChange={(e) => studio.set({ showPace: e.target.checked })} /><span>Show pictures per second<br /><span className="text-dim">With the pixels drawn, the graphics interface and the time the program needs.</span></span></label>
         <Field label="Sound"><input id="volume" type="range" min={0} max={1} step={0.1} className="w-full accent-jade" aria-label="Volume of voices and dice" value={settings.volume} onChange={(e) => studio.set({ volume: Number(e.target.value) })} /></Field>

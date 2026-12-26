@@ -28,6 +28,8 @@ export class TableCamera {
   loose = false
   /** What pop() goes back to, the latest last. */
   #kept: Kept[] = []
+  /** The picture trembles by this much, in pixels. */
+  readonly jolt = new Vector2()
   #free = new Vector2(1, 1)
   #shifted = new Vector2()
 
@@ -169,7 +171,7 @@ export class TableCamera {
     // From afar at the ground, close up at the chest.
     this.camera.lookAt(target.x, target.y + 0.4 + 0.45 * MathUtils.clamp((13 - distance) / 6, 0, 1), target.z)
     this.camera.aspect = this.size.x / this.size.y
-    this.camera.setViewOffset(this.size.x, this.size.y, -this.#shifted.x, -this.#shifted.y, this.size.x, this.size.y)
+    this.camera.setViewOffset(this.size.x, this.size.y, this.jolt.x - this.#shifted.x, this.jolt.y - this.#shifted.y, this.size.x, this.size.y)
     this.camera.updateMatrixWorld()
   }
   private clamp(): void {

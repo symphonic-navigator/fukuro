@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { cutSquares, LIGHTS } from '@fukuro/world'
 import { groundOf, layerSecrets, squareAt, statesOf, type FootprintOf, type LandOf } from './ground.ts'
 import { MusicAreaSchema, SceneMusicSchema } from './music.ts'
+import { SceneShowSchema } from './shows.ts'
 import { joinParty, leaveParty, purseOf } from './party.ts'
 
 const Where = z.tuple([z.number(), z.number()])
@@ -159,6 +160,10 @@ export const SceneSchema = z.strictObject({
   music: SceneMusicSchema.optional(),
   /** Places inside the scene with music of their own. */
   'music-areas': z.array(MusicAreaSchema).default([]),
+  /** Shows of the game that run beside this scene. */
+  shows: z.array(SceneShowSchema).default([]),
+  /** A look for the whole picture, by its name. */
+  look: z.string().optional(),
   /** What time it is when the game begins, 0 to 24. Without it noon, and in the mood "night" 23. */
   hour: z.number().min(0).max(24).optional(),
   /** How bright it is away from all lamps. Without it the mood decides. */

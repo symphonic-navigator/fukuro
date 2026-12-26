@@ -94,7 +94,8 @@ export class Actor {
       const wide = Math.max(0.6, view.space)
       for (const part of [this.#base, this.#rim, this.#glow]) part.scale.set(wide, 1, wide)
     }
-    ;(this.#rimColor.value as Color).set(view.posture === 'dead' ? '#444444' : view.color)
+    for (const part of [this.#base, this.#rim, this.#glow]) part.visible = view.color !== undefined
+    ;(this.#rimColor.value as Color).set(view.posture === 'dead' ? '#444444' : view.color ?? '#444444')
     this.#fade()
   }
   #fade(): void { this.figure.object.traverse((child) => { child.userData['solid'] = this.view.faint ? 0.45 : 1 }) }
