@@ -16,3 +16,4 @@ naturalArmor: 5
 features: [feature.darkvision, feature.low-light-vision, feature.natural-weapons, feature.iron-will, feature.toughness]
 skills: { climb: 3, perception: 5 }
 equipment: [{ item: item.greatclub }, { item: item.hide }, { item: item.javelin }]
+kind: kind.giant

@@ -1,0 +1,6 @@
+id: trait.mindless
+name: Mindless
+text: Does not think, plan, learn or fear. It walks on.
+values:
+  { breadth: 6, focus: 0, tactics: 0, foresight: 0, learning: 0, teamwork: 0, stubbornness: 1, temperature: 0.02, caution: 0, courage: 1, flees: false, begs: false, talks: false, hunts: nearest }
+pinned: [temperature]

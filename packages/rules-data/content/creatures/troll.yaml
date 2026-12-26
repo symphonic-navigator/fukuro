@@ -18,3 +18,4 @@ attacks:
   - { name: Claw, damage: 1d6, types: [slashing, bludgeoning], count: 2 }
 features: [feature.darkvision, feature.low-light-vision, feature.natural-weapons, feature.troll-regeneration, feature.troll-rend, feature.iron-will]
 skills: { intimidate: 9, perception: 9 }
+kind: kind.giant

@@ -11,12 +11,13 @@ const allowed: Record<string, string[]> = {
   'packages/portraits': [],
   'packages/story': [],
   'packages/world': [],
-  'packages/crpg': ['@fukuro/rules', '@fukuro/portraits', '@fukuro/story', '@fukuro/world'],
+  'packages/mind': ['@fukuro/rules'],
+  'packages/crpg': ['@fukuro/rules', '@fukuro/mind', '@fukuro/portraits', '@fukuro/story', '@fukuro/world'],
   'assets/base': ['@fukuro/render'],
   'assets/heroes': ['@fukuro/render', '@fukuro/assets-base'],
 }
 /** Tests and examples may use the real content, and the rules that read a landscape. */
-const allowedInTests: Record<string, string[]> = { 'packages/crpg': ['@fukuro/rules-data'], 'assets/base': ['@fukuro/crpg'] }
+const allowedInTests: Record<string, string[]> = { 'packages/mind': ['@fukuro/rules-data'], 'packages/crpg': ['@fukuro/rules-data'], 'assets/base': ['@fukuro/crpg'] }
 
 const problems: string[] = []
 for (const [dir, names] of Object.entries(allowed)) {

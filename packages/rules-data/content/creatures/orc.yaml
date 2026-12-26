@@ -14,3 +14,5 @@ bab: 1
 saves: { fort: 2, ref: 0, will: 0 }
 features: [feature.darkvision, feature.natural-weapons, feature.ferocity, "feature.weapon-focus:item.falchion"]
 equipment: [{ item: item.falchion }, { item: item.studded-leather }, { item: item.javelin }]
+traits: [trait.brute]
+values: { courage: 0.6, teamwork: 0.4 }

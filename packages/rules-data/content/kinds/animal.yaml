@@ -1,0 +1,4 @@
+id: kind.animal
+name: Animal
+text: Hunts by instinct, and does not talk.
+values: { focus: 0.4, foresight: 0.2, learning: 0.3, talks: false, begs: false, breadth: 14 }

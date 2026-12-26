@@ -1,0 +1,4 @@
+id: trait.booster
+name: Booster
+text: Makes its friends stronger, as early as possible.
+values: { boost: 2.2, heal: 1.2, strike: 0.6, distance: 20, caution: 0.8 }

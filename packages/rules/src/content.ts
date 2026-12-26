@@ -5,7 +5,7 @@ import { MOMENTS, type Moment, type Moments } from './moments.ts'
 import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo } from './registry.ts'
 import {
   ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type Feature,
-  type Item, type Kind, type Listener, type Progression, type Skill, type When,
+  type Item, type Kind, type KindDef, type Listener, type Progression, type Skill, type TraitDef, type When,
   DAMAGE_TYPES, SCHOOLS,
 } from './schema.ts'
 import type { ActionContext, HandlerContext } from './world.ts'
@@ -84,13 +84,15 @@ export interface Content {
   archetype(id: string): Archetype
   ancestry(id: string): Ancestry
   creature(id: string): CreatureDef
+  kind(id: string): KindDef
+  trait(id: string): TraitDef
   /** The skill that counts under this name ("climb" or "skill.climb"): itself or the one that replaces it. Null if this game does without it. */
   skill(name: string): Skill | null
   /** The names of a skill and of all it replaces, such as ["athletics", "climb", "swim"]. */
   skillNames(id: string): readonly string[]
 }
 export type DefinitionOf<K extends Kind> = K extends 'feature' ? Feature : K extends 'action' ? Action : K extends 'item' ? Item
-  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : CreatureDef
+  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : CreatureDef
 
 export class ContentError extends Error {
   readonly issues: Issue[]
@@ -150,7 +152,7 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
       issues.push({ source: sources.get(definition.id)!, id: definition.id, path, message })
     if (definition.text?.startsWith('Say in one or two short sentences')) report('text', 'still has the placeholder from "pnpm new"')
     checkReferences(definition, (id) => definitions.has(id) || skills.has(id), definitions.keys(), report)
-    checkMeaning(definition, { handlers, stats, rules, ...names }, report)
+    checkMeaning(definition, { definitions, handlers, stats, rules, ...names }, report)
   }
   const replaced = replacedSkills(definitions, (id, message) => issues.push({ source: sources.get(id)!, id, path: 'replaces', message }))
   if (issues.length > 0) return { content: null, issues }
@@ -253,7 +255,7 @@ const GIVEN_STATE = ['casterLevel', 'spellLevel', 'dc', 'spell', 'choice']
 
 function checkMeaning(
   definition: Definition,
-  known: { handlers: Map<string, AnyHandler>; stats: Record<string, NameInfo>; rules: Record<string, RuleInfo> } & Names,
+  known: { definitions: Map<string, Definition>; handlers: Map<string, AnyHandler>; stats: Record<string, NameInfo>; rules: Record<string, RuleInfo> } & Names,
   report: (path: string, message: string) => void,
 ): void {
   const ownState = new Set([...GIVEN_STATE, ...(known.states.get(definition.id) ?? [])])
@@ -365,6 +367,14 @@ function checkMeaning(
     case 'creature':
       Object.keys((definition as CreatureDef).skills).forEach((name) => oneOf(name, known.skills, `skills.${name}`, 'skill'))
       break
+    case 'kind': {
+      const seen = new Set([definition.id])
+      for (let id = (definition as KindDef).under; id !== undefined; id = (known.definitions.get(id) as KindDef | undefined)?.under) {
+        if (seen.has(id)) { report('under', 'the kinds stand under each other in a circle'); break }
+        seen.add(id)
+      }
+      break
+    }
     case 'skill':
       listenersOf((definition as Skill).on)
       break
@@ -378,6 +388,7 @@ function checkMeaning(
       action.damage.forEach((d, i) => { value(d.times, `damage.${i}.times`); value(d.bonus, `damage.${i}.bonus`) })
       value(action.heal?.times, 'heal.times')
       value(action.heal?.bonus, 'heal.bonus')
+      value(action.worth, 'worth')
       if (action.uses) oneOf(action.uses, known.resources, 'uses', 'resource')
       if (action.handler) handler(action.handler, 'handler', action.params)
       if (['burst', 'cone', 'line'].includes(action.target.kind) && action.target.size === undefined) report('target.size', 'an area needs a size in feet')
@@ -424,6 +435,8 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
     archetype: (id) => get(id, 'archetype') as Archetype,
     ancestry: (id) => get(id, 'ancestry') as Ancestry,
     creature: (id) => get(id, 'creature') as CreatureDef,
+    kind: (id) => get(id, 'kind') as KindDef,
+    trait: (id) => get(id, 'trait') as TraitDef,
     skill(name) {
       const id = name.startsWith('skill.') ? name : `skill.${name}`
       return (definitions.get(replaced.get(id) ?? id) as Skill | undefined) ?? null

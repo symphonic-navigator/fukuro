@@ -1,0 +1,4 @@
+id: kind.hero
+name: Hero
+text: Somebody of the party whom nobody leads. Stays to the end.
+values: { flees: false, begs: false, focus: 0.75, teamwork: 0.7, tactics: 0.75 }

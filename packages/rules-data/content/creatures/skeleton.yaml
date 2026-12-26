@@ -16,3 +16,4 @@ attacks:
   - { name: Claw, damage: 1d4, types: [slashing], count: 2 }
 features: [feature.darkvision, feature.natural-weapons, feature.undead-traits, feature.reduction-5-bludgeoning, feature.immune-to-cold, feature.improved-initiative]
 equipment: [{ item: item.old-scimitar }, { item: item.old-chain-shirt }]
+traits: [trait.mindless]

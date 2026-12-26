@@ -5,7 +5,7 @@ import { parseDice, parseExpr } from './expr.ts'
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
-export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill'] as const
+export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'kind', 'trait'] as const
 export type Kind = (typeof KINDS)[number]
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const
@@ -253,6 +253,8 @@ export const ActionSchema = z.strictObject({
   params: JsonRecord.default({}),
   /** Name of a resource that one use costs. */
   uses: z.string().optional(),
+  /** What one use brings, in hit points gained or saved. For whoever has to choose, where the rest of the entry does not say it, such as with a handler of its own. */
+  worth: ExprSchema.optional(),
   /** Free action that switches a stance on and off. */
   toggle: idOf('feature').optional(),
   spell: z.strictObject({
@@ -383,6 +385,9 @@ export const AncestrySchema = z.strictObject({
 })
 export type Ancestry = z.infer<typeof AncestrySchema>
 
+/** How somebody behaves, for whoever thinks for them. The rules carry it along and never read it. */
+const Manners = { traits: z.array(idOf('trait')).default([]), values: JsonRecord.default({}), /** Values that no difficulty changes. */ pinned: z.array(z.string()).default([]) }
+
 /** A monster's stat block. Numbers are the bases before abilities, size and equipment. */
 export const CreatureSchema = z.strictObject({
   id: idOf('creature'),
@@ -403,12 +408,22 @@ export const CreatureSchema = z.strictObject({
   attacks: z.array(NaturalAttackSchema).default([]),
   features: z.array(chosenFeature).default([]),
   skills: z.record(z.string(), z.number()).default({}),
+  /** Whose manners it has. Without it those of its type. */
+  kind: idOf('kind').optional(),
+  ...Manners,
   equipment: z.array(z.strictObject({
     item: idOf('item'), slot: z.enum(SLOTS).optional(), name: z.string().optional(), enhancement: z.number().int().optional(),
     masterwork: z.boolean().optional(), properties: z.array(chosenFeature).optional(),
   })).default([]),
 })
 export type CreatureDef = z.infer<typeof CreatureSchema>
+
+/** Creatures that behave alike. What a kind does not say comes from the kind it is `under`. */
+export const KindSchema = z.strictObject({ id: idOf('kind'), ...Named, under: idOf('kind').optional(), ...Manners })
+export type KindDef = z.infer<typeof KindSchema>
+/** Some manners with a name, to be put on any kind or creature. */
+export const TraitSchema = z.strictObject({ id: idOf('trait'), ...Named, values: JsonRecord.default({}), pinned: z.array(z.string()).default([]) })
+export type TraitDef = z.infer<typeof TraitSchema>
 
 /** Something a creature can be good at. Everywhere else a skill goes by the last part of its id: "climb" for skill.climb. */
 /** Whether a roll made in passing is told to the players. */
@@ -434,9 +449,9 @@ export const SkillSchema = z.strictObject({
 })
 export type Skill = z.infer<typeof SkillSchema>
 
-export type Definition = Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill
+export type Definition = Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | KindDef | TraitDef
 export const SCHEMAS: Record<Kind, z.ZodType> = {
   feature: FeatureSchema, action: ActionSchema, item: ItemSchema, class: ProgressionSchema, path: ProgressionSchema,
-  archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema,
+  archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema, kind: KindSchema, trait: TraitSchema,
 }
 export const kindOf = (id: string): Kind | undefined => KINDS.find((kind) => id.startsWith(`${kind}.`))

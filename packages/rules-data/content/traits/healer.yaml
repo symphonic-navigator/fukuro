@@ -1,0 +1,4 @@
+id: trait.healer
+name: Healer
+text: Looks after its friends first.
+values: { heal: 2, boost: 1.2, strike: 0.6, distance: 20, caution: 0.9 }

@@ -39,7 +39,9 @@ export type EventBody =
   | { type: 'spent'; who: string; resource: string; left: number }
   | { type: 'item'; item: string; creature: string | null; change: 'equipped' | 'unequipped' | 'dropped' | 'picked-up' | 'used-up' }
   | { type: 'joined'; who: string; by: string; at: Point | null }
-  | { type: 'left'; who: string; how?: 'escaped' }
+  | { type: 'left'; who: string; how?: 'escaped' | 'spared' }
+  /** Somebody asks to be spared, for themselves and for these others. */
+  | { type: 'begs'; who: string; for: string[]; to: string; granted: boolean }
   | { type: 'truce'; sides: [string, string]; change: 'made' | 'ending' | 'over' | 'broken'; by: string | null }
   | { type: 'initiative'; order: { creature: string; initiative: number }[] }
   | { type: 'round'; round: number; surprise: boolean }

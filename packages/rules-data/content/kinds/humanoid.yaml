@@ -1,0 +1,4 @@
+id: kind.humanoid
+name: Humanoid
+text: Thinks, talks, and wants to live.
+values: { flees: true, begs: true, courage: 0.45 }

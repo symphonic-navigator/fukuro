@@ -1,0 +1,5 @@
+id: kind.goblin
+name: Goblin
+text: Loud, erratic, and brave as long as there are many.
+under: kind.humanoid
+values: { temperature: 0.45, focus: 0.35, teamwork: 0.3, courage: 0.3 }

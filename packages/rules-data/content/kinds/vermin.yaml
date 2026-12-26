@@ -1,0 +1,4 @@
+id: kind.vermin
+name: Vermin
+text: Bites whatever is next to it.
+traits: [trait.mindless]

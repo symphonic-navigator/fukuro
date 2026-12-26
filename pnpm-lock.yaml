@@ -134,6 +134,9 @@ importers:
 
   packages/crpg:
     dependencies:
+      '@fukuro/mind':
+        specifier: workspace:*
+        version: link:../mind
       '@fukuro/portraits':
         specifier: workspace:*
         version: link:../portraits
@@ -153,6 +156,12 @@ importers:
       '@fukuro/rules-data':
         specifier: workspace:*
         version: link:../rules-data
+
+  packages/mind:
+    dependencies:
+      '@fukuro/rules':
+        specifier: workspace:*
+        version: link:../rules
 
   packages/portraits:
     dependencies:

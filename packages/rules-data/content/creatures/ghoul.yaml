@@ -17,3 +17,4 @@ attacks:
   - { name: Claw, damage: 1d6, types: [slashing, bludgeoning], count: 2, features: [feature.ghoul-touch] }
 features: [feature.darkvision, feature.natural-weapons, feature.undead-traits, feature.channel-resistance-2, feature.weapon-finesse]
 skills: { stealth: 5, perception: 5 }
+values: { cruelty: 0.8, focus: 0.5, hunts: weakest }

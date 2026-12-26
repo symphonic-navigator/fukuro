@@ -562,6 +562,24 @@ export const COMMANDS = {
     },
     run: (w, c) => combat.escape(w, leaving(w, c)),
   }),
+  beg: command({
+    doc: 'Ask an enemy to be spared, also for others of the own side. Whoever plays the enemy decides. Those who are spared are out of the fight. Costs nothing.',
+    schema: z.strictObject({ type: z.literal('beg'), actor, to: z.string(), for: z.array(z.string()).default([]) }),
+    turn: true,
+    problem: (w, c) => firstProblem(
+      w.state.encounter!.positions[c.to] && w.isUp(c.to) && !w.isAlly(c.actor, c.to) ? null : 'there is nobody to ask',
+      () => (c.for.every((id) => w.state.encounter!.positions[id] && w.isUp(id) && w.isOwn(id, c.actor)) ? null : 'nobody can speak for them'),
+    ),
+    run(w, c) {
+      const all = [...new Set([c.actor, ...c.for])]
+      const granted = w.ask({
+        kind: 'mercy', decider: c.to, prompt: `${w.name(c.actor)} begs for mercy.`, about: { who: c.actor, for: all },
+        options: [{ id: 'spare', label: 'Spare' }, { id: 'refuse', label: 'No mercy' }],
+      }) === 'spare'
+      w.log({ type: 'begs', who: c.actor, for: all, to: c.to, granted })
+      if (granted) combat.escape(w, all, 'spared')
+    },
+  }),
   'end-combat': command({
     doc: 'The fight is over because somebody says so: a goal has been reached, or the two sides have lost each other.',
     schema: z.strictObject({ type: z.literal('end-combat'), winner: z.string().default('nobody'), outcome: z.enum(OUTCOMES).default('parted') }),

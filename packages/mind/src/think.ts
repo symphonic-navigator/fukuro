@@ -1,0 +1,521 @@
+// How somebody decides. It gathers what can be done from where, judges it roughly, looks closely at the best,
+// throws out nonsense, and draws: first what to do, then from where. An intention holds until something happens.
+import { atPeace, canReach, chargePath, look, mainWeapon, optionsFor, profile, space, weaponsOf, type AnyCommand, type Content, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
+import type { Dials } from './dials.ts'
+import { aims, attackWorth, dangerMap, isCast, merit, outputOf, placeWorth, useProblem, useWorth, zones, type Danger, type Deed, type Judge } from './judge.ts'
+import { EARSHOT, imagine, learn, perceive, usual } from './perceive.ts'
+import { draw, hash, newMind, type GroupMind, type Intention, type Minds, type MindState, type Reason, type Said, type Thought } from './state.ts'
+
+/** What is needed to think for the creatures of a game. */
+export interface Table {
+  content: Content
+  /** The finished settings of a creature. */
+  dials(w: World, id: string): Dials
+  /** Who belongs together, and who leads them. Without it everybody on one side does. */
+  groupOf?(id: string): { key: string; leader?: string | null } | null
+}
+interface Candidate { deed: Deed; how: 'stay' | 'step' | 'move'; at: Point; path: Point[]; points: number; because: Reason[] }
+
+const copy = (minds: Minds): Minds => structuredClone(minds)
+export const mindOf = (minds: Minds, id: string): MindState => (minds.by[id] ??= newMind(hash(id, minds.seed)))
+const allies = (w: World, me: string) => w.present().filter((id) => id !== me && w.isAlly(id, me) && !w.creature(id).dead)
+function membership(w: World, id: string, table: Table): { key: string; leader?: string | null } {
+  return table.groupOf?.(id) ?? { key: w.creature(id).side }
+}
+
+// ---- everything it could do ----
+
+function deedsOf(j: Judge, o: Options, fresh: boolean): Deed[] {
+  const { w, me, foes, fallen, dials } = j
+  const deeds: Deed[] = []
+  const standard = o.turn.standard >= 1
+  const targets = [...foes, ...(dials.cruelty > 0 ? fallen : [])]
+  const deed = (d: Omit<Deed, 'base' | 'because'>) => deeds.push({ ...d, base: 0, because: [] })
+  if (standard && w.rule(me, 'can-attack')) for (const attack of o.attacks) {
+    const p = profile(w, me, attack.weapon, attack.thrown ? { thrown: true } : {})
+    // Throwing the only weapon away is for those who have nothing else to do.
+    if (attack.thrown && dials.shoot < 1.2) continue
+    const range = p.ranged ? { min: 0, max: p.range * (attack.thrown ? 3 : 6) } : { min: p.reach?.min ?? 0, max: p.reach?.max ?? w.stat(me, 'reach').total }
+    for (const target of targets) {
+      deed({ kind: 'attack', key: `strike ${target}`, label: `${attack.name}`, target, weapon: attack.weapon, thrown: attack.thrown, takes: 'standard', range })
+      if (attack.thrown || o.turn.move < 1 || attack.weapon !== mainWeapon(w, me)) continue
+      for (const style of [[], ...o.styles.map((s) => [s.id])]) deed({ kind: 'full-attack', key: `strike ${target}`, label: `${attack.name}, several blows`, target, weapon: attack.weapon, style, takes: 'full', range })
+    }
+  }
+  if (standard && !fresh) for (const { target, problem } of o.charge) if (problem === null && foes.includes(target)) deed({ kind: 'charge', key: `strike ${target}`, label: 'Charge', target, weapon: mainWeapon(w, me), takes: 'full', range: null })
+  for (const option of [...o.spells, ...o.actions.filter((a) => a.toggled === null && a.cost !== 'free')]) {
+    if (option.problem !== null || option.cost === 'immediate') continue
+    const takes = option.cost === 'full-round' || option.cost === '1-round' ? 'full' : option.cost === 'standard' ? 'standard' : 'less'
+    for (const aim of aims(j, option)) {
+      const target = aim.targets?.[0]
+      const id = isCast(option) ? option.spell : option.id
+      deed({ kind: isCast(option) ? 'cast' : 'use', key: `${id}${target === undefined || (aim.targets?.length ?? 0) > 1 ? '' : ` ${target}`}`, label: option.name, option, aim, takes, range: null, ...(target === undefined ? {} : { target }) })
+    }
+  }
+  if (standard && w.hp(me) < w.stat(me, 'hp').total * 0.5) for (const potion of o.potions) {
+    const action = w.content.action(potion.action)
+    if (potion.problem === null && action.heal && !w.rule(me, 'heals-from-negative')) deed({ kind: 'item', key: potion.item, label: potion.name, target: me, takes: 'standard', range: null, weapon: potion.item })
+  }
+  if (standard) deed({ kind: 'defend', key: 'defend', label: 'Defends', takes: 'standard', range: null })
+  return deeds
+}
+const rangeFits = (j: Judge, deed: Deed, at: Point, side: number): boolean => {
+  if (!deed.range || deed.target === undefined) return true
+  const m = space.map(j.w)
+  const [from, to] = [space.squaresAt(m, at, side), space.squaresOf(j.w, deed.target)]
+  if (deed.range.max <= 15) return space.withinReach(m, from, to, deed.range.max) && !(deed.range.min > 0 && space.isAdjacent(m, from, to))
+  return space.distanceOf(m, from, to) <= deed.range.max
+}
+/** The worth of a deed from where the creature stands in its imagination right now. */
+function worthOf(j: Judge, deed: Deed): { points: number; because: Reason[] } {
+  const { w, me } = j
+  if (deed.kind === 'attack' || deed.kind === 'full-attack' || deed.kind === 'charge') return attackWorth(j, deed)
+  if (deed.kind === 'cast' || deed.kind === 'use') return useWorth(j, { option: deed.option!, aim: deed.aim! })
+  if (deed.kind === 'item') {
+    const missing = w.stat(me, 'hp').total - w.hp(me)
+    const points = (Math.min(missing, j.unit * 1.5) / j.unit) * (w.hp(me) < w.stat(me, 'hp').total * 0.3 ? 1 : 0.4) * Math.min(1, j.dials.caution * 2)
+    return { points, because: [{ why: 'heals', about: me, points }] }
+  }
+  const points = 0.06 + 0.1 * j.dials.caution * j.dials.tactics
+  return { points, because: [{ why: 'defends', points }] }
+}
+/** Why it cannot do this from where it stands, as far as it knows. */
+function impossible(j: Judge, deed: Deed): boolean {
+  const { w, me } = j
+  if (deed.kind === 'attack') return canReach(w, me, deed.target!, deed.weapon!, deed.thrown) !== null
+  if (deed.kind === 'full-attack') return !weaponsOf(w, me).some((ref) => canReach(w, me, deed.target!, ref) === null)
+  if (deed.kind === 'cast' || deed.kind === 'use') return useProblem(j, { option: deed.option!, aim: deed.aim! }) !== null
+  return false
+}
+interface Spot { how: 'stay' | 'step' | 'move'; at: Point; path: Point[]; cost: number; provokes: boolean; place: number }
+
+/** All it could do from everywhere it could go in this turn, the best first. */
+function consider(j: Judge, o: Options, fresh = false): Candidate[] {
+  const { w, me, dials } = j
+  const positions = w.state.encounter!.positions
+  const start = positions[me]!
+  const side = space.sideOf(w, me)
+  const danger = dangerMap(j)
+  const place = (at: Point) => placeWorth(j, danger, at, false).points
+  const marked = zones(w)
+  const webs = (path: readonly Point[]) => (marked.size === 0 ? 0 : path.filter((p) => marked.has(space.keyOf(p))).length > 0 ? 0.6 * Math.max(0.3, dials.tactics) : 0)
+  const leaving = Math.min(1.5, danger.threat(start)) * (0.3 + 0.5 * dials.tactics) * Math.max(0.3, dials.caution * 1.4)
+  const spots = ([
+    { how: 'stay', at: start, path: [], cost: 0, provokes: false, place: place(start) },
+    ...o.steps.map((at): Spot => ({ how: 'step', at, path: [at], cost: 5, provokes: false, place: place(at) - 0.01 })),
+    ...(o.turn.move >= 1 ? o.moves.filter((m) => m.actions === 1).map((m): Spot => ({ how: 'move', at: m.at, path: m.path, cost: m.cost, provokes: m.provokes, place: place(m.at) - 0.01 - m.cost * 0.0005 - (m.provokes ? leaving : 0) - webs(m.path) })) : []),
+  ] as Spot[]).sort((a, b) => b.place - a.place)
+  const deeds = deedsOf(j, o, fresh)
+  for (const deed of deeds) Object.assign(deed, { base: worthOf(j, deed).points })
+
+  // Roughly: the worth of the deed as if it could be done from here, and the worth of the place.
+  const rough: { deed: Deed; spot: Spot; points: number }[] = []
+  const threatened = (at: Point) => danger.threat(at) > 0
+  for (const deed of deeds) {
+    if (deed.base <= 0 && deed.kind !== 'full-attack') continue
+    const shy = deed.kind === 'cast' || (deed.range !== null && deed.range.max > 15)
+    let taken = 0
+    for (const spot of spots) {
+      if (deed.takes === 'full' && spot.how === 'move') continue
+      if (deed.kind === 'charge' && spot.how !== 'stay') continue
+      if (!rangeFits(j, deed, spot.at, side)) continue
+      rough.push({ deed, spot, points: deed.base + spot.place - (shy && threatened(spot.at) ? 0.15 + 0.2 * dials.tactics : 0) })
+      // The best few places are enough for each deed; the spots are sorted.
+      if (++taken >= (dials.breadth > 20 ? 6 : 3)) break
+    }
+  }
+  rough.sort((a, b) => b.points - a.points)
+  // Each deed gets one close look before any gets a second.
+  const seen = new Map<string, number>()
+  const limit = Math.max(1, Math.round(dials.breadth))
+  const chosen = rough.map((r) => { const key = `${r.deed.kind} ${r.deed.key} ${r.deed.option ? space.keyOf(r.deed.aim!.at ?? start) : r.deed.weapon}`; const n = seen.get(key) ?? 0; seen.set(key, n + 1); return { ...r, order: r.points - 0.15 * n } })
+    .sort((a, b) => b.order - a.order).slice(0, limit)
+
+  const found: Candidate[] = []
+  for (const { deed, spot } of chosen) {
+    positions[me] = spot.at
+    w.touch()
+    if (!impossible(j, deed)) {
+      const { points, because } = worthOf(j, deed)
+      // A charge ends somewhere else than it begins.
+      const run = deed.kind === 'charge' ? chargePath(w, me, deed.target!) : null
+      const there = placeWorth(j, danger, Array.isArray(run) ? run.at(-1)! : spot.at, true)
+      const reasons = [...because, ...there.because]
+      let sum = points + there.points - spot.cost * 0.0005
+      const caught = webs(spot.path)
+      if (caught > 0) { sum -= caught; reasons.push({ why: 'walks-into-it', points: -caught }) }
+      if (spot.provokes) { sum -= leaving; reasons.push({ why: 'open-to-blows', points: -leaving }) }
+      if (threatened(spot.at)) {
+        if (deed.kind === 'cast') { const less = 0.25 * points; sum -= less; reasons.push({ why: 'casts-under-blades', points: -less }) }
+        else if (deed.range !== null && deed.range.max > 15) { const less = Math.min(1, danger.threat(spot.at)) * (0.2 + 0.4 * dials.tactics); sum -= less; reasons.push({ why: 'shoots-under-blades', points: -less }) }
+      }
+      if (points > 0) found.push({ deed, how: spot.how, at: spot.at, path: spot.path, points: sum, because: reasons })
+    }
+  }
+  positions[me] = start
+  w.touch()
+
+  // Nothing to hit from here: come closer to whom it would hit, or where it saw somebody last.
+  const reachable = found.some((c) => c.points > 0 && c.deed.kind !== 'defend' && (c.deed.kind !== 'cast' || dials.strike < 1))
+  if ((o.turn.move >= 1 || o.turn.standard >= 1) && !o.turn.moved && o.moves.length > 0 && (!reachable || found.every((c) => c.points < 0.25)) && w.rule(me, 'can-move')
+    // Whoever fights from afar has done enough for this turn.
+    && (o.turn.standard >= 1 || (dials.distance === 0 && !profile(w, me, mainWeapon(w, me)).ranged && !o.spells.some((s) => s.level > 0 && s.left > 0)))) found.push(...approaches(j, o, danger))
+  // Those who like it far away use what is left of their turn to get there.
+  if (o.turn.standard < 1 && !o.turn.stepped && o.turn.move >= 1 && dials.distance > 0) {
+    const here = place(start)
+    const best = spots.filter((s) => s.how === 'move')[0]
+    if (best && best.place > here + 0.08) found.push({ deed: { kind: 'go', key: 'retreat', label: 'Steps back', takes: 'less', range: null, base: 0, because: [] }, how: 'move', at: best.at, path: best.path, points: best.place - here, because: [{ why: 'too-close', points: best.place - here }] })
+  }
+  return found.sort((a, b) => b.points - a.points)
+}
+/** Ways towards enemies out of reach. One search for the whole region. */
+function approaches(j: Judge, o: Options, danger: Danger): Candidate[] {
+  const { w, me, dials, foes, mind } = j
+  const m = space.map(w)
+  const side = space.sideOf(w, me)
+  const p = profile(w, me, mainWeapon(w, me))
+  const lost = Object.entries(mind.known).filter(([id, k]) => k.at !== null && !foes.includes(id) && k.health !== 'down').map(([id]) => id)
+  if (foes.length + lost.length === 0) return []
+  const ways = [...space.reachable(w, me, 600).values()].filter((r) => r.canStop && r.cost > 0)
+  const stops = new Map(o.moves.map((move) => [space.keyOf(move.at), move]))
+  const speed = Math.max(5, w.stat(me, 'speed').total)
+  const far = p.ranged ? p.range * 2 : dials.distance > 30 ? 60 : 0
+  const found: Candidate[] = []
+  for (const id of foes) {
+    const goalSquares = space.squaresOf(w, id)
+    let goal: (typeof ways)[number] | null = null
+    for (const way of ways) {
+      if (goal && way.cost >= goal.cost) continue
+      const from = space.squaresAt(m, way.at, side)
+      if (far > 0 ? space.distanceOf(m, from, goalSquares) <= far && space.hasLine(m, from, goalSquares) : space.withinReach(m, from, goalSquares, p.reach?.max ?? w.stat(me, 'reach').total) && !((p.reach?.min ?? 0) > 0 && space.isAdjacent(m, from, goalSquares))) goal = way
+    }
+    // Nobody can get there: as close as possible still beats standing around.
+    const blocked = goal === null
+    goal ??= [...ways].sort((a, b) => space.distanceOf(m, [a.at], goalSquares) - space.distanceOf(m, [b.at], goalSquares) || a.cost - b.cost)[0] ?? null
+    const move = goal && [...goal.path].reverse().map((at) => stops.get(space.keyOf(at))).find((s) => s !== undefined)
+    if (!goal || !move) continue
+    const turns = Math.max(1, Math.ceil(goal.cost / speed))
+    const worth = (0.6 * merit(j, id).factor + (j.group?.target === id ? 0.4 * dials.teamwork : 0) + (dials.hunts === 'nearest' ? 0.4 / turns : 0) + (mind.intention?.what.target === id ? 0.1 : 0)) * (0.5 + 0.5 * dials.foresight) * 0.8 ** (turns - 1) * (blocked ? 0.3 : 1)
+    const points = Math.max(0.05, worth - danger.at(move.at) * dials.caution * 0.1)
+    found.push({ deed: { kind: 'go', key: `strike ${id}`, label: 'Comes closer', target: id, takes: 'full', range: null, base: points, because: [] }, how: 'move', at: move.at, path: move.path, points, because: [{ why: 'comes-closer', about: id, points }] })
+  }
+  if (found.length === 0) for (const id of lost) {
+    const at = mind.known[id]!.at!
+    const goal = [...ways].sort((a, b) => space.distanceOf(m, [a.at], [at]) - space.distanceOf(m, [b.at], [at]) || a.cost - b.cost)[0]
+    const move = goal && [...goal.path].reverse().map((step) => stops.get(space.keyOf(step))).find((s) => s !== undefined)
+    if (move) found.push({ deed: { kind: 'go', key: `seek ${id}`, label: 'Looks where it saw them last', target: id, takes: 'full', range: null, base: 0.1, because: [] }, how: 'move', at: move.at, path: move.path, points: 0.1, because: [{ why: 'seeks', about: id, points: 0.1 }] })
+  }
+  return found
+}
+
+// ---- choosing ----
+
+/** First what, then from where. Whatever is far worse than the best is out before any dice fall. */
+function pick(j: Judge, all: readonly Candidate[]): Candidate | null {
+  const { dials, mind } = j
+  const best = all[0]
+  if (!best || best.points <= 0) return best ?? null
+  const deeds = new Map<string, Candidate[]>()
+  for (const c of all) deeds.set(c.deed.key, [...(deeds.get(c.deed.key) ?? []), c])
+  const heads = [...deeds.values()].map((list) => list[0]!).filter((c) => c.points > 0 && c.points >= best.points * 0.5)
+  const what = soft(heads, dials.temperature * 0.6, mind)
+  const ways = deeds.get(what.deed.key)!
+  return soft(ways.filter((c) => c.points >= what.points - 0.1 && c.points >= what.points * 0.7), dials.temperature * 0.1, mind)
+}
+function soft(list: readonly Candidate[], temperature: number, mind: MindState): Candidate {
+  const top = list[0]!
+  if (list.length === 1 || temperature < 0.005) return top
+  const weights = list.map((c) => Math.exp((c.points - top.points) / temperature))
+  let left = draw(mind) * weights.reduce((a, b) => a + b, 0)
+  for (const [i, weight] of weights.entries()) if ((left -= weight) <= 0) return list[i]!
+  return top
+}
+const intend = (c: Candidate, round: number): Intention => ({
+  what: { kind: c.deed.kind, key: c.deed.key, label: c.deed.label, ...(c.deed.target === undefined ? {} : { target: c.deed.target }) },
+  from: { ...c.at }, points: c.points, because: summed(c.because), since: round,
+})
+/** The same reason counts once, with its sum, the weightiest first. */
+function summed(because: readonly Reason[]): Reason[] {
+  const all = new Map<string, Reason>()
+  for (const r of because) { const k = `${r.why} ${r.about ?? ''}`; const old = all.get(k); all.set(k, old ? { ...old, points: old.points + r.points } : { ...r }) }
+  return [...all.values()].filter((r) => Math.abs(r.points) >= 0.01).sort((a, b) => Math.abs(b.points) - Math.abs(a.points))
+}
+/** The next command on the way to what it has chosen. */
+function commandFor(j: Judge, c: Candidate): AnyCommand {
+  const { me } = j
+  if (c.how === 'step') return { type: 'step', actor: me, to: c.at }
+  if (c.how === 'move') return { type: 'move', actor: me, path: c.path }
+  const { deed } = c
+  switch (deed.kind) {
+    case 'attack': return { type: 'attack', actor: me, target: deed.target!, weapon: deed.weapon!, ...(deed.thrown ? { thrown: true } : {}) }
+    case 'full-attack': return { type: 'full-attack', actor: me, target: deed.target!, style: deed.style ?? [] }
+    case 'charge': return { type: 'charge', actor: me, target: deed.target! }
+    case 'cast': { const o = deed.option!; if (!isCast(o)) break; return { type: 'cast', actor: me, book: o.book, spell: o.spell, level: o.level, defensive: dangerMap(j).threat(c.at) > 0, ...deed.aim } }
+    case 'use': return { type: 'use', actor: me, action: deed.option!.id, ...deed.aim }
+    case 'item': return { type: 'use-item', actor: me, item: deed.weapon! }
+    case 'defend': return { type: 'total-defense', actor: me }
+  }
+  return { type: 'end-turn', actor: me }
+}
+
+// ---- one thought ----
+
+function judgeOf(truth: World, me: string, minds: Minds, table: Table, dials: Dials): Judge {
+  const mind = mindOf(minds, me)
+  const { state, content, guess } = imagine(truth.state, truth.content, me, mind)
+  const w = look(state, content, (it) => it)
+  const own = w.creature(me).side
+  const others = w.present().filter((id) => id !== me)
+  const hostile = others.filter((id) => w.creature(id).side !== own && !atPeace(truth.state.encounter!, own, w.creature(id).side))
+  const { key } = membership(truth, me, table)
+  const plan = minds.groups[key]
+  // One has to hear the plan to follow it.
+  const hears = plan && plan.target !== null && (plan.leader === null || plan.leader === me || (truth.state.encounter!.positions[plan.leader] && truth.isUp(plan.leader) && truth.distance(plan.leader, me) <= EARSHOT))
+  return {
+    w, me, dials, mind, guess, group: hears && (dials.talks || dials.pack) ? plan : null, round: truth.state.encounter!.round,
+    foes: hostile.filter((id) => w.isUp(id)), fallen: hostile.filter((id) => !w.isUp(id)), friends: others.filter((id) => !hostile.includes(id) && w.isAlly(id, me)),
+    unit: usual(w.stat(me, 'level').total),
+  }
+}
+const freshTurn = (w: World, me: string): void => {
+  w.state.encounter!.turns[me] = { standard: 1, move: 1, swift: 1, moved: false, stepped: false, attacks: [], hits: [], started: true }
+  w.state.encounter!.current = Math.max(0, w.state.encounter!.order.findIndex((e) => e.creature === me))
+}
+const talkers = (w: World, table: Table) => { const known = new Map<string, boolean>(); return (id: string) => { let t = known.get(id); if (t === undefined) known.set(id, (t = table.dials(w, id).talks)); return t } }
+
+/** How bad things look to somebody, from 0 to 1 and more. */
+export function fear(j: Judge, lostFriends: number): number {
+  const { w, me, foes, friends, mind } = j
+  const own = 1 - clampShare(w.hp(me) / Math.max(1, w.stat(me, 'hp').total))
+  const up = friends.filter((id) => w.isUp(id)).length
+  const fallen = lostFriends / Math.max(1, lostFriends + up + 1)
+  const theirs = foes.length === 0 ? 0 : foes.reduce((sum, id) => sum + ({ unhurt: 1, hurt: 0.7, bleeding: 0.35, staggering: 0.1, down: 0 }[mind.known[id]?.health ?? 'unhurt'] ?? 0), 0) / foes.length
+  const many = clampShare((foes.length - up - 1) / Math.max(1, foes.length)) * 0.15
+  return 0.4 * own + 0.6 * fallen + (own + fallen > 0.15 ? 0.25 * (theirs - (1 - own) * (1 - fallen)) + many : 0)
+}
+const clampShare = (x: number): number => Math.min(1, Math.max(0, x))
+/** How many of its side have fallen or fled, as far as anybody can count. */
+const losses = (truth: World, me: string): number => {
+  const { gone, order, positions } = truth.state.encounter!
+  const fallen = Object.values(truth.state.creatures).filter((c) => c.id !== me && c.side === truth.creature(me).side && (c.dead ? positions[c.id] !== undefined || order.some((e) => e.creature === c.id) : positions[c.id] !== undefined && !truth.isUp(c.id))).length
+  return fallen + gone.filter((id) => truth.creature(id).side === truth.creature(me).side).length
+}
+
+/** The best target for a whole group, in the eyes of the one who leads it. */
+function agree(j: Judge, plan: GroupMind): string | null {
+  const { w, foes, friends, me, dials } = j
+  if (foes.length < 2 || dials.teamwork < 0.2 || friends.length === 0) return null
+  if (plan.target !== null && foes.includes(plan.target)) return plan.target
+  // A target nobody can hit is no target.
+  const hits = (id: string) => Math.min(0.95, Math.max(0.1, (21 - (w.stat(id, 'ac').total - w.stat(me, 'attack').total)) / 20))
+  const near = (id: string) => [me, ...friends].reduce((sum, f) => sum + w.distance(f, id), 0) / (friends.length + 1)
+  return [...foes].sort((a, b) => merit(j, b).factor * hits(b) / (1 + near(b) / 60) - merit(j, a).factor * hits(a) / (1 + near(a) / 60) || (a < b ? -1 : 1))[0]!
+}
+/** Whoever leads the group says whom to strike. */
+function lead(truth: World, me: string, minds: Minds, table: Table, j: Judge, said: Said[]): void {
+  const { key, leader } = membership(truth, me, table)
+  const plan = (minds.groups[key] ??= { leader: null, target: null, since: j.round, broken: null })
+  const { dials } = j
+  if (plan.broken !== null && j.round <= plan.broken + 1) return
+  if (!dials.pack) {
+    const alive = plan.leader !== null && truth.state.encounter!.positions[plan.leader] !== undefined && truth.isUp(plan.leader)
+    if (!alive) {
+      const own = [me, ...allies(truth, me)].filter((id) => truth.isOwn(id, me) && truth.isUp(id) && membership(truth, id, table).key === key)
+      if (plan.broken === null && leader && own.includes(leader)) plan.leader = leader
+      else {
+        const able = own.map((id) => ({ id, d: table.dials(truth, id) })).filter(({ d }) => d.talks && d.teamwork > 0.2 && (plan.broken === null ? leader === undefined || leader === null : d['takes-over']))
+        plan.leader = able.sort((a, b) => truth.stat(b.id, 'level').total * b.d.teamwork - truth.stat(a.id, 'level').total * a.d.teamwork || (a.id < b.id ? -1 : 1))[0]?.id ?? null
+      }
+    }
+    if (plan.leader !== me) return
+  }
+  const target = agree(j, plan)
+  if (target !== plan.target) {
+    Object.assign(plan, { target, since: j.round })
+    if (target !== null && dials.talks) said.push({ who: me, what: 'target', target })
+  }
+  j.group = plan
+}
+
+/** Decides what a creature does next in its turn. The world it is given is the true one; only `perceive` looks at it. */
+export function think(state: GameState, me: string, before: Minds, table: Table): Thought {
+  const minds = copy(before)
+  const said: Said[] = []
+  return look(state, table.content, (truth): Thought => {
+    const dials = table.dials(truth, me)
+    const mind = mindOf(minds, me)
+    perceive(truth, me, mind, talkers(truth, table))
+    const j = judgeOf(truth, me, minds, table, dials)
+    const { w } = j
+    const o = optionsFor(w, me)
+    const end = (command: AnyCommand, considered: Candidate[] = [], dropped: Intention | null = null): Thought => ({
+      command, intention: mind.intention, dropped, minds, said, considered: considered.slice(0, 8).map((c) => ({ label: `${c.deed.label}${c.deed.target ? ` → ${w.name(c.deed.target)}` : ''}`, points: c.points, from: c.at, because: summed(c.because) })),
+    })
+    lead(truth, me, minds, table, j, said)
+
+    const scared = moodOf(truth, j, o, said)
+    if (scared) return end(scared)
+    if (o.standUp === null) return end({ type: 'stand-up', actor: me })
+    const free = o.actions.find((a) => a.problem === null && w.content.action(a.id).target.kind === 'self' && w.content.action(a.id).handler === 'break-free')
+    if (free) return end({ type: 'use', actor: me, action: free.id })
+    if (o.fullAttack.running && o.fullAttack.problem === null) {
+      const next = goOn(j, o)
+      if (next) return end(next)
+    }
+
+    const all = consider(j, o)
+    const held = mind.intention
+    let chosen: Candidate | null = null
+    let dropped: Intention | null = null
+    if (held) {
+      // The same deed, as well as the new situation allows. A target that has moved is still the target.
+      const ways = all.filter((c) => c.deed.key === held.what.key)
+      const lost = held.what.target !== undefined && !j.foes.includes(held.what.target) && !j.friends.includes(held.what.target) && held.what.target !== me && !j.fallen.includes(held.what.target)
+      const still = !lost && ways[0] && ways[0].points > 0 ? ways[0] : null
+      const reasons = [...mind.occasions, ...(still && still.points < held.points * 0.5 ? ['worth-less'] : [])]
+      const better = all[0] && (!still || (reasons.length > 0 && all[0].points > still.points * (1 + dials.stubbornness * 1.5) + 0.03))
+      if (still && !better) chosen = soft(ways.filter((c) => c.points >= still.points - 0.1 && c.points >= still.points * 0.7), dials.temperature * 0.1, mind)
+      else {
+        chosen = pick(j, all)
+        if (chosen && chosen.deed.key !== held.what.key && o.turn.standard >= 1) { dropped = held; said.push({ who: me, what: 'changes-mind', about: held.what.key }) }
+      }
+    } else chosen = pick(j, all)
+    if (!chosen || chosen.points <= (o.turn.standard >= 1 ? 0 : 0.05)) return end({ type: 'end-turn', actor: me }, all, dropped)
+    if (o.turn.standard >= 1 || !held) mind.intention = { ...intend(chosen, j.round), ...(held && chosen.deed.key === held.what.key ? { since: held.since } : {}) }
+    mind.occasions = []
+    return end(commandFor(j, chosen), all, dropped)
+  })
+}
+/** The next blow of a running full attack: whoever it was, else whoever is closest to falling. */
+function goOn(j: Judge, o: Options): AnyCommand | null {
+  const { w, me, mind } = j
+  for (const [index, slot] of o.fullAttack.slots.entries()) {
+    const targets = o.fullAttack.targets.filter((t) => j.foes.includes(t) && canReach(w, me, t, slot.weapon) === null)
+    if (targets.length === 0) continue
+    const wanted = targets.find((t) => t === mind.intention?.what.target)
+    return { type: 'full-attack', actor: me, index, target: wanted ?? targets.sort((a, b) => w.hp(a) - w.hp(b) || (a < b ? -1 : 1))[0]! }
+  }
+  return null
+}
+/** Running, begging, or fighting on in a corner. Null: it fights. */
+function moodOf(truth: World, j: Judge, o: Options, said: Said[]): AnyCommand | null {
+  const { w, me, dials, mind, foes } = j
+  if (!dials.flees && !dials.begs) return null
+  if (mind.mood === 'fights') {
+    if (foes.length === 0 || fear(j, losses(truth, me)) <= dials.courage) return null
+    mind.mood = 'flees'
+    said.push({ who: me, what: 'flees' })
+  }
+  if (mind.mood === 'cornered' && fear(j, losses(truth, me)) <= dials.courage) { mind.mood = 'fights'; return null }
+  if (dials.flees) {
+    if (o.escape === null) return { type: 'escape', actor: me }
+    if (o.standUp === null) return { type: 'stand-up', actor: me }
+    const m = space.map(w)
+    const side = space.sideOf(w, me)
+    const far = (at: Point) => { const own = space.squaresAt(m, at, side); return foes.length === 0 ? 0 : Math.min(...foes.map((id) => space.distanceOf(m, own, space.squaresOf(w, id)))) }
+    const here = far(w.state.encounter!.positions[me]!)
+    const best = o.moves.map((move) => ({ move, far: far(move.at) })).sort((a, b) => b.far - a.far || Number(a.move.provokes) - Number(b.move.provokes) || a.move.cost - b.move.cost)[0]
+    if (best && best.far >= here + 5) {
+      mind.mood = 'flees'
+      // Who still stands next to somebody backs out of it, if the whole turn is left.
+      const full = o.turn.standard >= 1 && o.turn.move >= 1 && !o.turn.moved && best.move.provokes
+      return { type: full ? 'withdraw' : 'move', actor: me, path: best.move.path }
+    }
+    if (o.turn.moved) return { type: 'end-turn', actor: me }
+  }
+  if (mind.mood !== 'cornered') { mind.mood = 'cornered'; said.push({ who: me, what: 'cornered' }) }
+  if (dials.begs && !mind.begged) {
+    const to = [...foes].filter((id) => truth.state.encounter!.positions[id]).sort((a, b) => w.distance(me, a) - w.distance(me, b) || (a < b ? -1 : 1))[0]
+    if (to) { mind.begged = true; return { type: 'beg', actor: me, to } }
+  }
+  return null
+}
+
+/** Makes up its mind for its next turn, so that it can be read before it acts. */
+export function plan(state: GameState, me: string, before: Minds, table: Table): { minds: Minds; said: Said[] } {
+  const minds = copy(before)
+  const said: Said[] = []
+  look(state, table.content, (truth) => {
+    if (!truth.isUp(me) || !truth.rule(me, 'can-act') || !truth.state.encounter?.positions[me]) return
+    const mind = mindOf(minds, me)
+    perceive(truth, me, mind, talkers(truth, table))
+    const j = judgeOf(truth, me, minds, table, table.dials(truth, me))
+    lead(truth, me, minds, table, j, said)
+    if (mind.mood === 'flees') { mind.intention = { what: { kind: 'go', key: 'flee', label: 'Runs away' }, from: { ...j.w.state.encounter!.positions[me]! }, points: 0, because: [{ why: 'afraid', points: 1 }], since: j.round }; return }
+    freshTurn(j.w, me)
+    j.w.touch()
+    const chosen = pick(j, consider(j, optionsFor(j.w, me), true))
+    mind.intention = chosen && chosen.points > 0 ? intend(chosen, j.round) : null
+    mind.occasions = []
+    mind.health = j.w.hp(me) / Math.max(1, j.w.stat(me, 'hp').total)
+  })
+  return { minds, said }
+}
+
+/** Everybody who thinks sees what has happened: learns from it, tells the others, and remembers what is worth a second thought. */
+export function witness(state: GameState, events: readonly GameEvent[], before: Minds, table: Table, thinks: (id: string) => boolean): { minds: Minds; said: Said[] } {
+  const minds = copy(before)
+  const said: Said[] = []
+  if (!state.encounter) return { minds, said }
+  look(state, table.content, (truth) => {
+    const talks = talkers(truth, table)
+    const round = state.encounter!.round
+    const who = truth.present().filter((id) => thinks(id) && truth.isUp(id))
+    const fell = events.flatMap((e) => (e.type === 'dropped' || e.type === 'died' ? [e.who] : e.type === 'left' ? [e.who] : []))
+    for (const plan of Object.values(minds.groups)) {
+      if (plan.leader !== null && fell.includes(plan.leader)) {
+        said.push({ who: plan.leader, what: 'leader-fell' })
+        Object.assign(plan, { leader: null, target: null, broken: round })
+      }
+      if (plan.target !== null && fell.includes(plan.target)) plan.target = null
+    }
+    for (const id of who) {
+      const mind = mindOf(minds, id)
+      const news = learn(truth, id, mind, events)
+      const occasion = (what: string) => { if (!mind.occasions.includes(what)) mind.occasions.push(what) }
+      if (news.length > 0 && table.dials(truth, id).learning > 0) {
+        occasion('learned')
+        if (talks(id)) for (const { target, about } of news) {
+          // It calls it out, and everybody near hears it.
+          let heard = false
+          for (const other of who) {
+            if (other === id || !truth.isOwn(other, id) || !talks(other) || truth.distance(id, other) > EARSHOT) continue
+            const theirs = mindOf(minds, other)
+            const list = (theirs.learned[target] ??= [])
+            if (list.some((l) => l.about === about && l.failed > 0.5)) continue
+            const mine = mind.learned[target]!.find((l) => l.about === about)!
+            const old = list.find((l) => l.about === about)
+            if (old) Object.assign(old, { failed: mine.failed, round }); else list.push({ ...mine, worked: 0 })
+            if (!theirs.occasions.includes('learned')) theirs.occasions.push('learned')
+            heard = true
+          }
+          if (heard && !said.some((s) => s.what === 'lesson' && s.target === target && s.about === about)) said.push({ who: id, what: 'lesson', target, about })
+        }
+      }
+      if (fell.some((f) => f !== id && state.creatures[f] && truth.isOwn(f, id))) occasion('friend-fell')
+      if (mind.intention?.what.target !== undefined && fell.includes(mind.intention.what.target)) occasion('target-fell')
+      if (truth.hp(id) / Math.max(1, truth.stat(id, 'hp').total) < mind.health - 0.25) occasion('badly-hurt')
+    }
+  })
+  return { minds, said }
+}
+
+/** Answers a question of the rules for somebody who thinks. */
+export function decide(question: Question, state: GameState, minds: Minds, table: Table): string {
+  const has = (id: string) => question.options.some((o) => o.id === id)
+  return look(state, table.content, (truth): string => {
+    const me = question.decider
+    const dials = state.creatures[me] ? table.dials(truth, me) : null
+    if (question.kind === 'mercy') return dials && dials.cruelty >= 0.5 ? 'refuse' : 'spare'
+    if (question.kind === 'opportunity' && has('no')) return 'yes'
+    if (has('yes')) return 'yes'
+    const creatures = question.options.filter((o) => state.creatures[o.id]).map((o) => o.id)
+    if (creatures.length > 0 && dials && state.encounter) {
+      const mind = mindOf(copy(minds), me)
+      const order = ['staggering', 'bleeding', 'hurt', 'unhurt', 'down']
+      return creatures.sort((a, b) => order.indexOf(mind.known[a]?.health ?? 'unhurt') - order.indexOf(mind.known[b]?.health ?? 'unhurt') || (a < b ? -1 : 1))[0]!
+    }
+    return question.options[0]!.id
+  })
+}
+export { outputOf }

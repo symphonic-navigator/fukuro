@@ -1,0 +1,8 @@
+{
+  "name": "@fukuro/mind",
+  "version": "0.1.0",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@fukuro/rules": "workspace:*" }
+}
