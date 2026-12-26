@@ -94,6 +94,15 @@ export class Session {
     this.#now = { ...this.#now, ...part }
     this.#tell()
   }
+  /** A story puts the world in its place: between the fights, or at the beginning of one. */
+  put(state: GameState, events: GameEvent[] = []): void {
+    this.score.stop()
+    this.#told = 0
+    this.#standing = []
+    this.#set({ state, shown: state, question: null, busy: false, notice: null })
+    this.score.close()
+    this.#say(events, state)
+  }
   #tell(): void { for (const listener of this.#listeners) listener() }
   close(): void {
     this.#closed = true
@@ -281,15 +290,15 @@ export class Session {
   // ---- saving ----
 
   /** With `find`, the pictures of the portraits are written along, so the text is complete by itself. */
-  save(find: (id: string) => string | undefined = () => undefined): string {
+  save(find: (id: string) => string | undefined = () => undefined, more: Record<string, unknown> = {}): string {
     const pictures = packed([...Object.values(this.portraits), ...this.scene.creatures.flatMap((c) => (c.portrait ? [c.portrait] : []))], find)
-    return JSON.stringify({ format: 'fukuro-studio-save', scene: this.scene, ids: this.ids, bars: this.bars, portraits: this.portraits, pictures, log: this.#now.log.slice(-300), game: JSON.parse(saveGame(this.#now.state)) })
+    return JSON.stringify({ format: 'fukuro-studio-save', scene: this.scene, ids: this.ids, bars: this.bars, portraits: this.portraits, pictures, log: this.#now.log.slice(-300), game: JSON.parse(saveGame(this.#now.state)), ...more })
   }
 }
 
-export type LoadedSession = ({ ok: true; notes: string[]; pictures: Pictures } & Beginning) | { ok: false; problems: string[] }
+export type LoadedSession = ({ ok: true; notes: string[]; pictures: Pictures; /** What a story has saved along. */ tale?: unknown } & Beginning) | { ok: false; problems: string[] }
 export function readSave(text: string, content: Content): LoadedSession {
-  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; portraits?: unknown; pictures?: unknown; game?: unknown }
+  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; portraits?: unknown; pictures?: unknown; game?: unknown; tale?: unknown }
   try {
     raw = JSON.parse(text)
   } catch {
@@ -303,5 +312,5 @@ export function readSave(text: string, content: Content): LoadedSession {
   const portraits = z.record(z.string(), PortraitSchema).safeParse(raw.portraits ?? {})
   const game = loadGame(JSON.stringify(raw.game), content)
   if (!game.ok) return game
-  return { ok: true, scene: scene.data, ids: known.data ?? {}, bars: bars.data ?? {}, portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: game.notes }
+  return { ok: true, scene: scene.data, ids: known.data ?? {}, bars: bars.data ?? {}, portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: game.notes, tale: raw.tale }
 }

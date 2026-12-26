@@ -302,6 +302,18 @@ export class Stage {
   skip(): void {
     for (const tween of [...this.#tweens]) this.#finish(tween)
   }
+  /** Everybody stops where they are right now. */
+  halt(): void {
+    for (const tween of [...this.#tweens]) {
+      this.#tweens.delete(tween)
+      tween.done()
+    }
+  }
+  /** Where a figure is on the ground at this moment, by its middle. */
+  where(actor: string): { x: number; y: number } | null {
+    const found = this.#actors.get(actor)
+    return found ? { x: found.center.x, y: found.center.y } : null
+  }
   #tween(seconds: number, step: (t: number) => void): Promise<void> {
     return new Promise((resolve) => {
       const tween = { t: 0, length: seconds, step, done: resolve }
@@ -353,6 +365,11 @@ export class Stage {
         this.#leading = cue.who
         this.#accompany(cue.who)
         return
+      case 'turn': {
+        const to = typeof cue.to === 'string' ? this.#actors.get(cue.to)?.center : cue.to
+        if (to) actor.turnTo(to.x, to.y)
+        return
+      }
       case 'move': {
         const half = actor.view.space / 2
         const { x, z } = actor.object.position

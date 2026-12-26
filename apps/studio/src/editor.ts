@@ -3,7 +3,7 @@ import { battleMap, prepare, type Scene, type SceneCreature } from '@fukuro/crpg
 import { inSlot, look, SLOTS, type BattleMap, type Content, type GameState, type ItemSpec, type Slot } from '@fukuro/rules'
 import type { Catalog, Hit, Overlays } from '@fukuro/render'
 
-export type Selection = { kind: 'creature'; key: string } | { kind: 'wall' | 'prop' | 'secret'; index: number } | null
+export type Selection = { kind: 'creature'; key: string } | { kind: 'wall' | 'prop' | 'secret' | 'spot'; index: number } | null
 export type Tool =
   | { type: 'select' }
   | { type: 'creature'; entry: Omit<SceneCreature, 'key' | 'at'> }
@@ -11,6 +11,7 @@ export type Tool =
   | { type: 'wall'; asset: string }
   | { type: 'rough' }
   | { type: 'secret' }
+  | { type: 'spot'; /** A dialogue or a place of the story. */ opens: string }
 type At = [number, number]
 const near = (value: number, step: number) => Math.round(value / step) * step
 
@@ -90,8 +91,8 @@ export class Editor {
     if (!selection) return true
     return selection.kind === 'creature' ? this.scene.creatures.some((c) => c.key === selection.key) : selection.index < this.#listOf(this.scene, selection.kind).length
   }
-  #listOf(scene: Scene, kind: 'wall' | 'prop' | 'secret'): unknown[] {
-    return { wall: scene.walls, prop: scene.props, secret: scene.secrets }[kind]
+  #listOf(scene: Scene, kind: 'wall' | 'prop' | 'secret' | 'spot'): unknown[] {
+    return { wall: scene.walls, prop: scene.props, secret: scene.secrets, spot: scene.spots }[kind]
   }
   select(selection: Selection): void {
     this.selection = selection
@@ -226,8 +227,9 @@ export class Editor {
     if (tool.type !== 'select') return false
     const key = creatureId ? Object.entries(this.prepared.ids).find(([, id]) => id === creatureId)?.[0] : undefined
     // A secret lies in or under something else, so it comes first.
-    const secret = hit.square ? this.scene.secrets.findIndex(({ at }) => Math.floor(at[0]) === hit.square!.x && Math.floor(at[1]) === hit.square!.y) : -1
-    this.selection = key ? { kind: 'creature', key } : secret >= 0 ? { kind: 'secret', index: secret } : hit.thing ? { kind: hit.thing.kind, index: hit.thing.index } : null
+    const here = (list: { at: At }[]) => (hit.square ? list.findIndex(({ at }) => Math.floor(at[0]) === hit.square!.x && Math.floor(at[1]) === hit.square!.y) : -1)
+    const [secret, spot] = [here(this.scene.secrets), here(this.scene.spots)]
+    this.selection = key ? { kind: 'creature', key } : secret >= 0 ? { kind: 'secret', index: secret } : spot >= 0 ? { kind: 'spot', index: spot } : hit.thing ? { kind: hit.thing.kind, index: hit.thing.index } : null
     if (this.selection) this.#drag = { before: this.scene, from, what: 'move' }
     this.#changed()
     return this.selection !== null
@@ -261,8 +263,8 @@ export class Editor {
     } else if (selection?.kind === 'prop') {
       const prop = next.props[selection.index]!
       prop.at = this.#inside([near(prop.at[0] + dx, 0.25), near(prop.at[1] + dy, 0.25)])
-    } else if (selection?.kind === 'secret') {
-      const secret = next.secrets[selection.index]!
+    } else if (selection?.kind === 'secret' || selection?.kind === 'spot') {
+      const secret = (selection.kind === 'spot' ? next.spots : next.secrets)[selection.index]!
       secret.at = this.#inside([Math.round(secret.at[0] + dx), Math.round(secret.at[1] + dy)])
     } else if (selection?.kind === 'wall') {
       const wall = next.walls[selection.index]!
@@ -301,6 +303,11 @@ export class Editor {
       const key = this.#freeKey('secret', this.scene.secrets)
       this.edit((scene) => { scene.secrets.push({ key, name: 'Secret door', text: '', at: [x, y], dc: 20, range: 30, skill: 'perception' }) })
       this.select({ kind: 'secret', index: this.scene.secrets.length - 1 })
+    } else if (tool.type === 'spot') {
+      const { x, y } = hit.square
+      const key = this.#freeKey('spot', this.scene.spots)
+      this.edit((scene) => { scene.spots.push({ key, name: 'Something', at: [x, y], opens: tool.opens }) })
+      this.select({ kind: 'spot', index: this.scene.spots.length - 1 })
     } else if (tool.type === 'wall') {
       this.edit((scene) => { scene.walls.push({ asset: tool.asset, from: [hit.square!.x + 0.5, hit.square!.y + 0.5], to: [hit.square!.x + 0.5, hit.square!.y + 0.5], thickness: 1 }) })
     }
@@ -312,7 +319,7 @@ export class Editor {
     const creature = this.creature
     return {
       active: creature ? this.prepared.ids[creature.key]! : null,
-      squares: { hover, found: this.scene.secrets.map(({ at }) => `${Math.floor(at[0])},${Math.floor(at[1])}`), ...(showBlocked ? { blocked: this.map.walls, danger: this.map.obstacles } : {}), ...(tool.type === 'rough' ? { far: this.scene.difficult } : {}), target: this.#outline() },
+      squares: { hover, found: [...this.scene.secrets, ...this.scene.spots].map(({ at }) => `${Math.floor(at[0])},${Math.floor(at[1])}`), ...(showBlocked ? { blocked: this.map.walls, danger: this.map.obstacles } : {}), ...(tool.type === 'rough' ? { far: this.scene.difficult } : {}), target: this.#outline() },
     }
   }
   /** Squares of the selected wall or prop. */
@@ -320,6 +327,7 @@ export class Editor {
     const { selection, scene } = this
     if (!selection || selection.kind === 'creature') return []
     if (selection.kind === 'secret') return [scene.secrets[selection.index]!.at.map(Math.floor).join(',')]
+    if (selection.kind === 'spot') return [scene.spots[selection.index]!.at.map(Math.floor).join(',')]
     const { land: _land, ...open } = scene
     const alone: Scene = { ...open, walls: selection.kind === 'wall' ? [scene.walls[selection.index]!] : [], props: selection.kind === 'prop' ? [scene.props[selection.index]!] : [] }
     const map = battleMap(alone, (asset) => ({ ...this.catalog.footprint(asset), blocks: 'movement' }))

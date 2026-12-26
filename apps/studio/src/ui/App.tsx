@@ -6,6 +6,7 @@ import { Inspector } from './Inspector.tsx'
 import { PadBar } from './PadBar.tsx'
 import { Palette } from './Palette.tsx'
 import { Play } from './Play.tsx'
+import { Roam } from './Roam.tsx'
 import { Table } from './Table.tsx'
 
 /** Pictures per second, counted over the last second, and what they are drawn with. */
@@ -58,7 +59,7 @@ export function App({ studio }: { studio: Studio }) {
             <>
               <button className="btn px-2.5" disabled={!editor.canUndo} onClick={() => editor.undo()} title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
               <button className="btn hidden px-2.5 sm:inline-flex" disabled={!editor.canRedo} onClick={() => editor.redo()} title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
-              <button className="btn btn-main" onClick={() => studio.play()}>Fight</button>
+              <button className="btn btn-main" onClick={() => studio.play()}>{studio.hasStory(editor.scene) ? 'Play' : 'Fight'}</button>
             </>
           ) : <button className="btn" onClick={() => studio.edit()}>Edit</button>}
         </div>
@@ -81,7 +82,7 @@ export function App({ studio }: { studio: Studio }) {
           </nav>
           <div className="pointer-events-none absolute inset-x-0 bottom-16 flex justify-center px-2 lg:bottom-2 lg:left-64 lg:right-[356px]"><PadBar studio={studio} /></div>
         </>
-      ) : <Play studio={studio} />}
+      ) : studio.tale && !studio.tale.fighting ? <Roam studio={studio} tale={studio.tale} /> : <Play studio={studio} />}
       {studio.settings.showCamera && <CameraPanel studio={studio} />}
 
       {notice && (

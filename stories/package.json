@@ -1,0 +1,10 @@
+{
+  "name": "@fukuro/stories",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Stories to play in the Studio, one folder each",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": { ".": "./scene-host.ts" },
+  "dependencies": { "@fukuro/crpg": "workspace:*", "@fukuro/rules": "workspace:*", "@fukuro/rules-data": "workspace:*", "@fukuro/story": "workspace:*", "zod": "4.6.7" }
+}

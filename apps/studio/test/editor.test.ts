@@ -107,6 +107,8 @@ test.each(readdirSync(dir))('the scene %s can be read, written and fought', (fil
   for (const { asset } of [...read.scene.walls, ...read.scene.props]) expect(catalog.assets.has(asset), asset).toBe(true)
   const prepared = prepare(read.scene, content, { seed: 3 })
   for (const c of Object.values(prepared.state.creatures)) c.controller = 'ai'
+  // A scene with a story is not one fight; story.test.ts looks after it.
+  if (read.scene.story) return
   const begun = begin(read.scene, prepared, content, catalog.footprint, catalog.land)
   if (!begun.ok) throw new Error(begun.reason)
   // Everyone stands where the scene puts them.
@@ -142,4 +144,17 @@ test('every scene of the repository hides things with skills that exist', () => 
     const read = readScene(readFileSync(new URL(file, folder), 'utf8'), content)
     for (const { skill } of read.ok ? read.scene.secrets : []) expect(content.skill(skill), `${file}: ${skill}`).not.toBeNull()
   }
+})
+test('marks of the story are placed, moved and removed like everything else', () => {
+  const editor = make()
+  editor.use({ type: 'spot', opens: 'dialogue.well' })
+  editor.click(at(5.5, 5.5))
+  expect(editor.selection).toEqual({ kind: 'spot', index: 0 })
+  expect(editor.scene.spots).toEqual([{ key: 'spot', name: 'Something', at: [5, 5], opens: 'dialogue.well' }])
+  expect(editor.press(at(5.5, 5.5), null)).toBe(true)
+  editor.point(at(7.5, 6.5))
+  editor.release()
+  expect(editor.scene.spots[0]!.at).toEqual([7, 6])
+  editor.remove()
+  expect(editor.scene.spots).toEqual([])
 })

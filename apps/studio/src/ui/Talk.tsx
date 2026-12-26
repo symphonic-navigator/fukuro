@@ -1,0 +1,116 @@
+// A conversation: who speaks, what was said, what one can answer, and the die before it falls.
+import type { OptionView } from '@fukuro/story'
+import { Portrait } from '@fukuro/ui'
+import { useEffect, useRef, useState } from 'react'
+import type { Studio } from '../studio.ts'
+import type { Said, Tale } from '../story/tale.ts'
+import { CoatedDie } from './Dice.tsx'
+import { personOf, pictureOf } from './people.tsx'
+
+const percent = (chance: number | undefined) => (chance === undefined ? '' : `${Math.round(chance * 100)}%`)
+
+export function Talk({ studio, tale }: { studio: Studio; tale: Tale }) {
+  const { talk, asking } = tale
+  const ref = useRef<HTMLDivElement>(null)
+  const node = talk ? `${talk.view.dialogue} ${talk.view.node} ${tale.lines.length}` : 'question'
+  const [look, setLook] = useState<{ node: string; option: string } | null>(null)
+  useEffect(() => {
+    const cover = () => studio.cover(0, 0, 60, Math.min(innerHeight * 0.6, (ref.current?.offsetHeight ?? 0) + 12))
+    const watch = new ResizeObserver(cover)
+    watch.observe(ref.current!)
+    return () => watch.disconnect()
+  }, [studio])
+  // Whoever walks here with a controller marks an option without a mouse.
+  const { words } = studio.pad
+  useEffect(() => {
+    const marked = studio.pad.active ? document.querySelector<HTMLElement>('.talk-option[data-pad-on]')?.dataset['option'] : undefined
+    if (marked) setLook({ node, option: marked })
+  }, [words?.text, studio, node])
+
+  const { game } = tale.now.world
+  const voice = talk?.view.voice ? tale.creatureOf(talk.view.voice) : null
+  const mine = talk ? tale.creatureOf(talk.speaker) : null
+  const shown = voice ?? mine
+  const person = shown && game.creatures[shown] ? personOf(game, shown) : null
+  const options = talk?.view.options ?? []
+  const pointed = look?.node === node ? options.find((o) => o.id === look.option) : undefined
+  const about = pointed?.check && pointed.state === 'open' && !tale.busy ? pointed : undefined
+  const roller = about ? tale.rollerOf(about) ?? about.check!.roller : null
+  const coats = about && roller ? tale.coatsOf(about, roller) : null
+  const nameOf = (character: string) => { const id = tale.creatureOf(character); return id ? tale.nameOf(id) : character }
+
+  return (
+    <div className="talk no-keys" ref={ref}>
+      {coats && about && (
+        <div className="talk-die panel" aria-hidden>
+          <b>{tale.skillName(about.check!.skill)}{about.check!.dc !== undefined && `, DC ${about.check!.dc}`}</b>
+          <span className="text-dim">{nameOf(roller!)} rolls</span>
+          <CoatedDie coats={coats} />
+        </div>
+      )}
+      <section className="panel talk-box" aria-label={person ? `Talking with ${person.name}` : 'Conversation'}>
+        {person && <div className="talk-face"><Portrait face={person.face} picture={pictureOf(studio, person)} back={person.back} name="" /></div>}
+        <h2 className="title text-3xl">{person?.name}</h2>
+        <Transcript lines={tale.lines} title={person?.name ?? ''} />
+        <div className="talk-options" key={node} role="alertdialog" aria-label={asking ? asking.question.text : 'Answers'} data-story="talk">
+          {asking
+            ? <><p className="font-bold">{asking.question.text}</p>{asking.question.options.map((o, i) => <button key={o.id} type="button" className="talk-option" onClick={() => void tale.answer(o.id)}><Number at={i} /><span>{o.text}</span></button>)}</>
+            : options.map((option, i) => (
+              <Option key={option.id} studio={studio} tale={tale} option={option} at={i} nameOf={nameOf} onLook={(on) => setLook(on ? { node, option: option.id } : null)} />
+            ))}
+        </div>
+      </section>
+    </div>
+  )
+}
+const Number = ({ at }: { at: number }) => <i className="talk-number">{at < 10 ? (at + 1) % 10 : ''}</i>
+
+function Option({ studio, tale, option, at, nameOf, onLook }: { studio: Studio; tale: Tale; option: OptionView; at: number; nameOf: (character: string) => string; onLook: (on: boolean) => void }) {
+  const { check } = option
+  const locked = option.state === 'locked'
+  const rollers = check && !locked ? tale.rollers(check) : []
+  const roller = tale.rollerOf(option) ?? check?.roller
+  const chosen = rollers.find((r) => r.roller === roller) ?? rollers[0]
+  const plain = option.id === 'continue' || option.id === 'leave'
+  return (
+    <div className="talk-line" onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook(true) }} onPointerLeave={() => onLook(false)} onFocus={() => onLook(true)}>
+      <button type="button" className="talk-option" data-option={option.id} data-plain={plain || undefined} aria-disabled={locked || tale.busy || undefined} title={locked ? option.because ?? 'Not possible now' : option.text} onClick={() => void tale.choose(option)}>
+        <Number at={at} />
+        <span>
+          {check && <b className="talk-check">{tale.skillName(check.skill)} </b>}
+          {option.label && <b className="talk-label">{option.label} </b>}
+          {option.text}
+          {locked && option.because && <small className="block text-[#ff9d8c]">{option.because}</small>}
+        </span>
+        {chosen?.chance !== undefined && <b className="talk-chance">{percent(chosen.chance)}</b>}
+      </button>
+      {rollers.length > 1 && (
+        <span className="talk-rollers" role="group" aria-label="Who rolls">
+          {rollers.map((r) => {
+            const id = tale.creatureOf(r.roller)
+            const person = id ? personOf(tale.now.world.game, id) : null
+            return person && (
+              <button key={r.roller} type="button" aria-pressed={r.roller === roller} disabled={r.because !== undefined} title={`${nameOf(r.roller)}: ${r.because ?? percent(r.chance)}`} onClick={() => tale.setRoller(option, r.roller)}>
+                <Portrait face={person.face} picture={pictureOf(studio, person)} back={person.back} name="" />
+              </button>
+            )
+          })}
+        </span>
+      )}
+    </div>
+  )
+}
+function Transcript({ lines, title }: { lines: Said[]; title: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => { ref.current!.scrollTop = ref.current!.scrollHeight }, [lines.length])
+  return (
+    <div className="talk-said" ref={ref} role="log" aria-live="polite">
+      {lines.map((line, i) => (
+        <p key={line.id} data-kind={line.kind} data-good={line.good} data-old={i < lines.length - 1 && line.kind === 'mine' || undefined}>
+          {line.name && line.kind !== 'roll' && (lines[i - 1]?.name !== line.name || lines[i - 1]?.kind === 'roll') && (line.name !== title || i > 0) && <b>{line.name}</b>}
+          {line.kind === 'roll' && <b>{line.name}</b>}{line.text}
+        </p>
+      ))}
+    </div>
+  )
+}

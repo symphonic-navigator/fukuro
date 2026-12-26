@@ -1,0 +1,36 @@
+// What the keys do while a story is played. Whatever is not in here goes on to the fight.
+import type { Studio } from '../studio.ts'
+import type { Tale } from './tale.ts'
+
+/** Says whether the key meant the story. */
+export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, repeat, shiftKey, target }: KeyboardEvent): boolean {
+  const key = raw.toLowerCase()
+  const once = (run: () => void) => { if (!repeat) run(); return true }
+  if (key === 'j') return once(() => tale.showJournal())
+  if (key === 'escape' && tale.journalOpen) return once(() => tale.showJournal(false))
+  if (tale.fighting) return false
+  const onButton = (target as HTMLElement | null)?.tagName === 'BUTTON' && !(target as HTMLElement).closest('.no-keys')
+  const { talk, asking } = tale
+  if (talk || asking) {
+    const options = asking ? asking.question.options : talk!.view.options
+    const pick = (index: number) => {
+      const option = options[index]
+      if (!option) return
+      if (asking) void tale.answer(option.id)
+      else void tale.choose(talk!.view.options[index]!)
+    }
+    const digit = /^(?:Digit|Numpad)(\d)$/.exec(code)?.[1]
+    if (digit) return once(() => pick((Number(digit) + 9) % 10))
+    if (key === 'escape') return once(() => void tale.leave())
+    if (key === ' ' || (key === 'enter' && !onButton)) return once(() => { if (tale.busy) tale.skip(); else if (options.length === 1) pick(0) })
+    // Walking around with the camera is still possible, nothing else.
+    return !['w', 'a', 's', 'd', 'q', 'e', 'g', 'c', 'tab', 'enter', 'shift'].includes(key) && !key.startsWith('arrow')
+  }
+  if (tale.busy) return key === ' ' && once(() => tale.skip())
+  if (key === 'x') return once(() => tale.arm())
+  if (key === ' ' && !onButton) return once(() => tale.skip())
+  if (key === 'escape' && tale.armed) return once(() => tale.arm(false))
+  if (key === 'f') return once(() => { if (tale.leader) stage?.focus(tale.leader) })
+  if (key === 'tab' && (target === document.body || !onButton)) return once(() => desk?.next(shiftKey ? -1 : 1))
+  return key === 'l' || key === 'enter' && !onButton
+}

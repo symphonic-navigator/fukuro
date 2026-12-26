@@ -1,0 +1,105 @@
+id: dialogue.dog
+summary: Crumb the dog, who understands more than she admits.
+voice: character.dog
+start: [{ to: looks }]
+nodes:
+  - id: looks~kbc9kq
+    lines:
+      - { id: tail~irw9v1, text: "(The tail hits the floor. Twice.)" }
+      - { id: smells-it~08radp, text: "(She knows exactly where the sausage is.)", when: { held: item.sausage } }
+    options:
+      - id: give-sausage~8ltmp6
+        text: (Give her the sausage.)
+        summary: The player gives the dog a sausage.
+        when: { held: item.sausage }
+        unavailable: hide
+        effects: [{ take: item.sausage }, { set: state.dog-digs, to: true }]
+        to: shows-heap
+      - id: ask-dog~e8reqm
+        text: (Watch where she keeps looking.)
+        summary: The player watches the dog and hopes that she gives herself away.
+        when: { state: state.dog-digs, is: false }
+        unavailable: hide
+        check: { skill: perception, dc: 14, success: shows-heap-too, failure: rolls-over }
+      - id: scratch~8ja5ln
+        text: (Scratch her behind the ears.)
+        summary: The player scratches the dog.
+        to: happy
+      - { id: leave-dog~u1fr62, text: "Good dog.", leave: true }
+  - { id: happy~ouqh9y, text: "(One hind leg starts to run. The rest of the dog stays.)", to: looks }
+  - { id: shows-heap~879w5z, text: "(The sausage is gone. Then she trots to the straw, looks at it, looks at you, and sits down on it.)", to: end }
+  - id: shows-heap-too~z2z0rx
+    text: (At you. At the straw beside the hearth. At you. Very quickly at the ceiling.)
+    effects: [{ set: state.dog-digs, to: true }]
+    to: end
+  - { id: rolls-over~k4jzju, text: "(At the sausages. Always at the sausages.)", to: looks }
+---
+id: dialogue.straw
+summary: The straw heap beside the hearth, where the dog has buried the key.
+thing: true
+start:
+  - { to: only-straw, when: { obtained: item.cellar-key } }
+  - { to: heap }
+nodes:
+  - id: heap~haoa9w
+    lines:
+      - { id: straw~vnit85, text: "(Straw. It is warm, and somebody has turned it over many times.)" }
+      - { id: here-it-is~veif4z, text: "(So this is where Crumb keeps her treasures.)", when: { state: state.dog-digs } }
+    options:
+      - id: dig~l6uer4
+        text: (Reach in up to the shoulder.)
+        summary: The player searches the straw and finds the key.
+        effects: [{ give: item.cellar-key }]
+        to: key-found
+      - { id: leave-straw~nxf5kn, text: "(Leave it.)", leave: true }
+  - { id: key-found~ov3ili, text: "(Half a boot. A spoon. A key, with marks of teeth.)", to: end }
+  - { id: only-straw~rotptk, text: "(Half a boot and a spoon. You put them back. A dog needs something of her own.)", to: end }
+---
+id: dialogue.cellar-door
+summary: The locked door to the cellar, and what waits behind it.
+thing: true
+start:
+  - { to: quiet-now, when: { state: state.rats-gone } }
+  - { to: they-look-at-you, when: { state: state.cellar-open } }
+  - { to: locked }
+nodes:
+  - id: locked~bu2q6c
+    lines:
+      - { id: oak~4gtzg2, text: "(Oak, iron, and a good lock. Behind it something falls over, and something else squeaks at it.)" }
+    options:
+      - id: use-key~v618cr
+        text: (Unlock it.)
+        summary: The player opens the cellar with the key.
+        when: { held: item.cellar-key }
+        effects: [{ take: item.cellar-key }, { set: state.cellar-open, to: true }, { do: arrive, with: { character: character.fat-rat } }]
+        to: rats-come
+      - id: pick-lock~ontkau
+        text: (Try it without a key.)
+        summary: The player tries to pick the lock of the cellar.
+        check: { skill: disable-device, dc: 18, success: lock-gives-in, failure: lock-stays }
+      - { id: leave-door~959p4t, text: "(Leave it shut.)", leave: true }
+  - { id: lock-stays~xzzsit, text: "(The lock has seen better hands.)", to: locked }
+  - id: lock-gives-in~677x2h
+    text: (Click. The nicest sound of the evening.)
+    effects: [{ set: state.cellar-open, to: true }, { do: arrive, with: { character: character.fat-rat } }]
+    to: rats-come
+  - id: rats-come~zs2ba5
+    text: (The door swings open. Two rats look out, each the size of a dog and drunk for a week. One burps.)
+    to: they-look-at-you
+  - id: they-look-at-you~10qi3f
+    text: (The rats sway in the door and have decided that this is their tavern.)
+    options:
+      - id: fight-rats~2jsyoy
+        text: (Draw your weapon.) Closing time.
+        summary: The player fights the rats.
+        effects: [{ hostile: character.fat-rat }, { start: fight, with: { against: character.fat-rat } }]
+        then: { won: quiet-now, lost: end }
+      - id: lure-rats~xoaiws
+        text: (Throw the sausage out into the night.)
+        summary: The player lures the rats away with a sausage.
+        when: { held: item.sausage }
+        effects: [{ take: item.sausage }, { fate: character.fat-rat, becomes: departed }]
+        to: rats-leave
+      - { id: leave-rats~01ee6v, text: "(Step back slowly.)", leave: true }
+  - { id: rats-leave~4ygt5l, text: "(They think about it. Then they are gone, in a wide curve and not quite around the table.)", to: end }
+  - { id: quiet-now~4zgedy, text: "(Barrels up to the ceiling. Most of them are still full.)", to: end }

@@ -3,6 +3,7 @@ import { hero, HEROES } from '@fukuro/rules-data'
 import { useState } from 'react'
 import type { Tool } from '../editor.ts'
 import { catalog, content, type Studio } from '../studio.ts'
+import { thingsOf } from '../story/names.ts'
 import { Section } from './parts.tsx'
 
 export function Palette({ studio }: { studio: Studio }) {
@@ -12,11 +13,12 @@ export function Palette({ studio }: { studio: Studio }) {
   const fits = (name: string) => name.toLowerCase().includes(search.trim().toLowerCase())
   const tool = JSON.stringify(editor.tool)
   const entry = (name: string, about: string, use: Tool, extra?: string) => fits(name) && (
-    <button key={name} className="btn w-full justify-between" title={about} aria-pressed={tool === JSON.stringify(use)} onClick={() => editor.use(use)}>
+    <button key={JSON.stringify(use)} className="btn w-full justify-between" title={about} aria-pressed={tool === JSON.stringify(use)} onClick={() => editor.use(use)}>
       <span className="truncate">{name}</span>{extra && <span className="text-sm opacity-70">{extra}</span>}
     </button>
   )
   const assets = (...groups: ('prop' | 'light' | 'tree')[]) => catalog.list(...groups).map((a) => entry(a.name, 'Click into the scene to place it', { type: 'prop', asset: a.id }))
+  const things = thingsOf(studio.storyOf(editor.scene))
   const monsters = [...content.ofKind('creature')].sort((a, b) => (a.cr ?? 0) - (b.cr ?? 0) || (a.name < b.name ? -1 : 1))
   return (
     <>
@@ -39,6 +41,7 @@ export function Palette({ studio }: { studio: Studio }) {
         {entry('Rough ground', 'Paint squares that cost double to cross', { type: 'rough' })}
         {entry('Hidden thing', 'A secret door, a trap, a treasure: the heroes have to notice it or search for it', { type: 'secret' })}
       </Section>
+      {things.length > 0 && <Section title="Of the story">{things.map((t) => entry(t.label, `A mark that opens ${t.value}`, { type: 'spot', opens: t.value }, 'mark'))}</Section>}
     </>
   )
 }

@@ -5,6 +5,7 @@ import { DeedRunner, hintsOf, PadFocus, PadReader, resolve, wheelIndex, type Dee
 import type { WheelKind } from '../game/desk.ts'
 import { menuItems } from '../game/menu.ts'
 import type { Studio } from '../studio.ts'
+import type { Tale } from '../story/tale.ts'
 import { follow, glide, neighbour, settle, type Spot } from './steer.ts'
 
 const TURN = 2.4
@@ -29,6 +30,8 @@ export class Pilot {
   #focus = new PadFocus()
   #runner = new DeedRunner()
   #at: Spot
+  /** The story, while nobody fights in it. */
+  get #roaming() { const { tale } = this.#studio; return tale && !tale.fighting ? tale : null }
   #hit: Hit | null = null
   #seen: unknown[] = []
   #calm = 0
@@ -91,7 +94,8 @@ export class Pilot {
 
   /** What changed without the controller: a new turn, a question, a window, the end of the fight. */
   #notice(): void {
-    const { commander, desk, mode } = this.#studio
+    const { commander, desk, mode, tale } = this.#studio
+    const roaming = this.#roaming
     const before = this.#before
     const popped = PadFocus.asked ?? document.querySelector(ENDING)
     if (mode !== before.mode) {
@@ -107,21 +111,26 @@ export class Pilot {
       if (!popped && !desk?.page && !this.#inBar()) this.#leave()
       this.#jump(commander.middleOf(commander.actor) ?? this.#at)
     }
-    const armed = JSON.stringify(commander?.armed ?? null)
+    if (roaming?.roaming && before.turn !== `roaming ${roaming.leader}`) {
+      before.turn = `roaming ${roaming.leader}`
+      const at = roaming.leader && roaming.middleOf(roaming.leader)
+      if (at && !this.#inBar() && !desk?.page) this.#jump(at)
+    }
+    const armed = JSON.stringify(roaming ? roaming.armed || null : commander?.armed ?? null)
     if (armed !== before.armed) {
       before.armed = armed
       if (armed !== 'null' && this.#inBar()) this.#leave()
-      this.#aim()
+      if (!roaming) this.#aim()
     }
     if (popped !== before.popped) {
       before.popped = popped
       this.#calm = STARTLED
       if (popped) this.#enter(ENDING)
-      else if (!desk?.page) this.#leave()
+      else if (!desk?.page && !tale?.journalOpen) this.#leave()
     }
-    const page = document.querySelector(WINDOW) ? `${desk?.page} ${desk?.selected}` : null
+    const page = document.querySelector(WINDOW) ? `${tale?.journalOpen ? 'journal' : desk?.page} ${desk?.selected}` : null
     if (page !== before.page) {
-      const opened = before.page === null || before.page.split(' ')[0] !== desk?.page
+      const opened = before.page === null || before.page.split(' ')[0] !== page?.split(' ')[0]
       before.page = page
       if (page === null) this.#leave()
       else if (opened || !this.#focus.element?.isConnected) this.#enter('[data-ui-start]', '.ui-window-body', WINDOW)
@@ -161,11 +170,46 @@ export class Pilot {
     } }
     if (desk?.wheel) return [{ name: 'wheel', stops: true, deeds: { 'left-stick': { words: 'Choose' }, a: { words: 'Take it', run: () => this.#choose() }, b: { words: 'Never mind', run: () => desk.setWheel(null) } } }]
     if (!commander || !desk) return this.#studio.pad.hud ? [common, this.#editing(), this.#buttons()] : [common, this.#editing()]
-    const table = [common, this.#table()]
+    const roaming = this.#roaming
+    const table = [common, roaming ? this.#roam(roaming) : this.#table()]
     if (!this.#studio.pad.hud) return table
+    if (PadFocus.asked?.dataset['story'] && roaming) return [...table, this.#talk(roaming)]
     if (PadFocus.asked) return [...table, { ...this.#buttons(), stops: true }]
+    if (this.#studio.tale?.journalOpen) return [...table, { name: 'journal', stops: true, deeds: { ...this.#buttons().deeds, 'right-stick': { words: 'Scroll' }, b: { words: 'Close', run: () => this.#studio.tale?.showJournal(false) } } }]
     if (desk.page) return [...table, this.#window()]
     return this.#inBar() ? [...table, this.#bar()] : [...table, this.#buttons()]
+  }
+  /** Between the fights: walk, talk, open. */
+  #roam(tale: Tale): Layer {
+    const desk = this.#studio.desk!
+    const enter = { words: '', quiet: true, run: () => this.#enter(BAR, TOOLS) }
+    const aim = tale.aim(this.#hit)
+    const next = (way: 1 | -1) => ({ words: 'Next one', run: () => {
+      const spots = tale.spots.map((s) => tale.spotMiddle(s))
+      const places = [...tale.targets().flatMap((id) => tale.middleOf(id) ?? []), ...(tale.armed ? [] : spots)].sort((a, b) => a.x - b.x || a.y - b.y)
+      const names = places.map((_, i) => String(i))
+      const here = places.findIndex((p) => Math.hypot(p.x - this.#at.x, p.y - this.#at.y) < 0.6)
+      const id = neighbour(names, here < 0 ? null : String(here), way)
+      if (id !== null) this.#jump(places[Number(id)]!)
+    } })
+    return { name: 'roaming', deeds: {
+      a: { words: tale.armed ? 'Attack' : aim?.do === 'talk' ? 'Talk' : aim?.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0) void tale.click(this.#hit) } },
+      b: { words: tale.armed ? 'Never mind' : '', run: () => tale.arm(false) },
+      x: { words: 'Party', run: enter.run }, up: enter, down: enter, left: enter, right: enter,
+      y: tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: 'Journal', run: () => tale.showJournal(true) },
+      lb: next(-1), rb: next(1),
+      lt: { words: 'Next hero', run: () => desk.next(), hold: { words: 'Party', after: WHEEL, run: () => desk.setWheel({ kind: 'party', picked: null }) } },
+      rt: { words: '', hold: { words: 'Menu', after: WHEEL, run: () => desk.setWheel({ kind: 'menu', picked: null }) } },
+      ls: { words: 'Back to the party', quiet: true, run: () => { const at = tale.leader && tale.middleOf(tale.leader); if (at) this.#jump(at) } },
+    } }
+  }
+  /** Answers in a conversation. */
+  #talk(tale: Tale): Layer {
+    return { name: 'talk', stops: true, deeds: {
+      ...nothing, dpad: { words: 'Choose' },
+      a: tale.busy ? { words: 'Skip', run: () => tale.skip() } : { words: 'Say it', run: () => { if (this.#calm === 0) this.#focus.press() } },
+      b: { words: tale.asking ? '' : 'Walk away', run: () => void tale.leave() },
+    } }
   }
   #table(): Layer {
     const { desk, commander } = this.#studio
@@ -283,7 +327,7 @@ export class Pilot {
       b: { words: 'Put away', run: () => (editor.tool.type === 'select' ? editor.select(null) : editor.use({ type: 'select' })) },
       x: { words: 'Panels', run: enter.run }, up: enter, down: enter, left: enter, right: enter,
       lb: { words: 'Turn', run: () => editor.turn(-15) }, rb: { words: 'Turn', run: () => editor.turn(15) },
-      y: { words: '', hold: { words: 'Fight', run: () => this.#studio.play() } },
+      y: { words: '', hold: { words: this.#studio.hasStory(editor.scene) ? 'Play' : 'Fight', run: () => this.#studio.play() } },
     } }
   }
 
@@ -337,6 +381,10 @@ export class Pilot {
       const size = (this.#studio.session?.scene ?? editor.scene).size
       this.#at = glide(this.#at, now.left, camera.yaw, dt * camera.distance * GLIDE * (this.#hit?.actor ? 0.6 : 1), size)
       this.#pull()
+    } else if (this.#roaming) {
+      const tale = this.#roaming
+      const around = [...tale.people.flatMap((id) => { const at = tale.middleOf(id); return at ? [{ ...at, reach: at.x - tale.places[id]!.x + 0.3 }] : [] }), ...tale.spots.map((s) => ({ ...tale.spotMiddle(s), reach: 0.8 }))]
+      this.#settleOn(settle(this.#at, around, false), dt)
     } else if (commander) {
       const { encounter, creatures } = commander.session.snapshot.state
       const around = Object.keys(encounter?.positions ?? {}).filter((id) => creatures[id] && !creatures[id].dead).flatMap((id) => {
@@ -344,22 +392,24 @@ export class Pilot {
         const corner = encounter!.positions[id]!
         return at ? [{ ...at, reach: at.x - corner.x + 0.3 }] : []
       })
-      const goal = settle(this.#at, around, commander.aimsAtCorner())
-      const f = 1 - Math.exp(-dt * 14)
-      const near = Math.hypot(goal.x - this.#at.x, goal.y - this.#at.y) < 0.01
-      this.#at = near ? goal : { x: this.#at.x + (goal.x - this.#at.x) * f, y: this.#at.y + (goal.y - this.#at.y) * f }
+      this.#settleOn(settle(this.#at, around, commander.aimsAtCorner()), dt)
     }
     this.#pick()
   }
+  #settleOn(goal: Spot, dt: number): void {
+    const f = 1 - Math.exp(-dt * 14)
+    const near = Math.hypot(goal.x - this.#at.x, goal.y - this.#at.y) < 0.01
+    this.#at = near ? goal : { x: this.#at.x + (goal.x - this.#at.x) * f, y: this.#at.y + (goal.y - this.#at.y) * f }
+  }
   #pick(): void {
-    const { commander } = this.#studio
-    const seen = [this.#at.x, this.#at.y, commander?.session.snapshot.state, this.#studio.mode, commander ? null : this.#stage.camera.camera.position.length()]
+    const { table } = this.#studio
+    const seen = [this.#at.x, this.#at.y, this.#roaming ? this.#roaming.places : this.#studio.session?.snapshot.state, this.#roaming?.game, this.#studio.mode, table ? null : this.#stage.camera.camera.position.length()]
     if (this.#hit && seen.every((value, i) => value === this.#seen[i])) {
-      if (commander && commander.hit !== this.#hit) commander.point(this.#hit)
+      if (table && table.hit !== this.#hit) table.point(this.#hit)
       return
     }
     this.#seen = seen
-    if (commander) this.#hit = commander.hitAt(this.#at)
+    if (table) this.#hit = table.hitAt(this.#at)
     else {
       const { x, y } = this.#stage.toScreen(this.#at)
       this.#hit = this.#stage.pick(x, y, true)
@@ -377,6 +427,6 @@ export class Pilot {
     this.#stage.pointing = true
     this.#studio.setPad({ at: hud ? null : this.#stage.toScreen(this.#at) })
     // While the buttons are in hand, nothing is pointed at.
-    if (hud && this.#studio.commander?.hit) this.#studio.point(null)
+    if (hud && this.#studio.table?.hit) this.#studio.point(null)
   }
 }

@@ -2,12 +2,16 @@
 import type { GlyphName } from '@fukuro/ui'
 import type { Studio } from '../studio.ts'
 
+const ONLY_IN_FIGHTS = new Set(['numbers', 'log', 'camera', 'score', 'grid'])
 export interface MenuItem { id: string; name: string; glyph: GlyphName; note?: string; run: () => void }
 /** `pointed` is the creature under the pointer. */
 export function menuItems(studio: Studio, pointed: string | null = studio.commander?.hit?.actor ?? null): MenuItem[] {
   const desk = studio.desk!
   const { creatures } = studio.session!.snapshot.shown
-  return [
+  const { tale } = studio
+  const story: MenuItem[] = tale ? [{ id: 'journal', name: 'Journal', glyph: 'scroll', run: () => tale.showJournal(true) }] : []
+  if (tale && !tale.fighting) story.push({ id: 'attack', name: 'Attack', glyph: 'duel', note: 'Then point at somebody', run: () => tale.arm() })
+  const items: MenuItem[] = [
     { id: 'skills', name: 'Skills', glyph: 'fist', run: () => desk.open('skills') },
     { id: 'spells', name: 'Spells', glyph: 'book', run: () => desk.open('spells') },
     { id: 'hero', name: 'Hero', glyph: 'person', run: () => desk.open('hero') },
@@ -18,4 +22,5 @@ export function menuItems(studio: Studio, pointed: string | null = studio.comman
     { id: 'camera', name: 'Find the acting one', glyph: 'camera', run: () => { const { actor } = studio.commander!; if (actor) studio.stage?.focus(actor) } },
     { id: 'grid', name: 'Grid', glyph: 'web', note: studio.settings.showGrid ? 'On' : 'Off', run: () => studio.set({ showGrid: !studio.settings.showGrid }) },
   ]
+  return [...story, ...(tale && !tale.fighting ? items.filter((it) => !ONLY_IN_FIGHTS.has(it.id)) : items)]
 }

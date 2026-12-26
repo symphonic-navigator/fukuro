@@ -1,0 +1,44 @@
+id: dialogue.regular
+summary: Odo knows who took the key and wants a beer for it.
+voice: character.regular
+start:
+  - { to: told-you, when: { state: state.dog-digs } }
+  - { to: water }
+nodes:
+  - id: water~3cpo3x
+    text: Water. Day seven.
+    options:
+      - id: ask-key~tlsszd
+        text: You sit here all day. Who took the key?
+        when: { quest: quest.dry-cellar, is: active }
+        unavailable: hide
+        to: maybe
+      - { id: leave-odo~f981ab, text: "Be strong.", leave: true }
+  - id: maybe~u2xi2n
+    text: I might have seen something. My throat is too dry to say what.
+    options:
+      - id: give-beer~x1iqvs
+        text: This was meant for a funeral.
+        summary: The player gives Odo the last beer.
+        when: { held: item.beer }
+        effects: [{ take: item.beer }]
+        to: tells-all
+      - id: see-through~rkyre5
+        text: You are looking at the dog.
+        summary: The player sees that Odo keeps looking at the dog.
+        check: { skill: sense-motive, dc: 14, success: caught, failure: looks-away }
+      - id: press-odo~gwp0e1
+        text: Your throat can get worse.
+        summary: The player threatens Odo.
+        check: { skill: intimidate, dc: 13, success: tells-all, failure: laughs }
+      - { id: no-beer~p9472c, text: "Then stay dry.", leave: true }
+  - id: caught~fxqqso
+    text: I am not looking at the dog. Fine. I am looking at the dog.
+    to: tells-all
+  - id: tells-all~v0lini
+    text: Crumb took it. She takes whatever shines or smells, and it all goes into the straw beside the hearth. I did not tell you that.
+    effects: [{ set: state.dog-digs, to: true }]
+    to: end
+  - { id: looks-away~p6u7m8, text: "I look wherever I want.", to: maybe }
+  - { id: laughs~d2hfkm, text: "I have been drinking water for seven days. What do you want to do to me?", to: maybe }
+  - { id: told-you~ra4s9d, text: "The straw. Beside the hearth. You have it from nobody.", to: end }
