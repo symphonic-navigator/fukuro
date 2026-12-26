@@ -13,10 +13,10 @@ Use this to find quests, dialogues, people, things and states by what they are a
 
 ## Steps
 
-1. Is [Shiori](https://github.com/symphonic-navigator/shiori) there? If `shiori --version` fails, install it. The commit is pinned until there is a release:
+1. Is [Shiori](https://github.com/symphonic-navigator/shiori) there? If `shiori --version` fails, install it:
 
    ```sh
-   uv tool install git+https://github.com/symphonic-navigator/shiori@def04722b503a7d3126ae381305d8fb8ce59653c
+   curl -fsSL https://raw.githubusercontent.com/symphonic-navigator/shiori/v0.1.0/install.sh | sh
    ```
 
    It needs a provider for the questions: `TENSORX_API_KEY` or `NANOGPT_API_KEY`, or in a cloud environment a network secret with `SHIORI_AUTH=proxy` and `SHIORI_PROVIDER`. `shiori doctor` says what is missing.
@@ -31,7 +31,7 @@ Use this to find quests, dialogues, people, things and states by what they are a
 
 3. Follow the ID: `pnpm story why <id> <folder>` shows everything that changes it or asks for it.
 
-4. After you changed a story, stamp it first, then bring the vectors up to date and commit both:
+4. After you changed a story, stamp it first, then bring the vectors up to date and commit both. The CI refuses stories with old vectors:
 
    ```sh
    pnpm story stamp stories/tavern
