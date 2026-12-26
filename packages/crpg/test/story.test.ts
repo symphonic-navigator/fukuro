@@ -49,6 +49,12 @@ describe('real heroes', () => {
     // Nobody without training knows more than common knowledge.
     expect(host.outlook(casts.blunt, ask({ roller: 'brana', skill: 'knowledge-history' }))).toEqual({ possible: false, because: 'needs training in Knowledge (History)' })
   })
+  it('a bare ability decides where no skill fits', () => {
+    // Brana: Strength 16 + 2 for being human: +4. Against 18 that is a 14 or better.
+    expect(host.outlook(casts.blunt, ask({ roller: 'brana', skill: 'strength', dc: 18, against: null }))).toEqual({ possible: true, bonus: 4, chance: 7 / 20 })
+    expect(host.check({ ...casts.blunt, game: { ...casts.blunt.game, dice: scriptedDice([14]) } }, ask({ roller: 'brana', skill: 'strength', dc: 18, against: null }), [])).toMatchObject({ status: 'rolled', total: 18, success: true })
+    expect(host.vocabulary.skills).toContain('strength')
+  })
   it('a feature that helps only in dialogues shows in the chance and in the roll', () => {
     const tongue = { data: { id: 'feature.silver-tongue', name: 'Silver Tongue', text: '+2 on Bluff in dialogues.', kind: 'feat', tags: ['dialogue'], modifiers: [{ stat: 'skill.all', value: 2, when: { all: [{ tag: 'skill.bluff' }, { tag: 'dialogue' }] } }] } }
     const own = buildContent([CORE, rulesPack([...loadDefinitions(), tongue])])

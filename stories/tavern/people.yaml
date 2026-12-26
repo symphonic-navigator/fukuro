@@ -42,6 +42,11 @@ summary: The door to the cellar is open.
 name: The cellar is open
 owner: world
 ---
+id: state.door-broken
+summary: The party has kicked in the door to the cellar, and Hedda will notice.
+name: The cellar door is broken
+owner: world
+---
 id: state.rats-gone
 summary: Nothing lives in the cellar anymore that should not.
 name: The rats are gone
@@ -50,4 +55,9 @@ owner: world
 id: state.beer-on-the-house
 summary: Hedda owes the party, and it drinks for nothing.
 name: Beer on the house
+owner: world
+---
+id: state.door-forgiven
+summary: Hedda has stopped talking about her door.
+name: Hedda has forgiven the door
 owner: world

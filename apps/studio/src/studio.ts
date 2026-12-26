@@ -252,7 +252,7 @@ export class Studio {
     if (story) {
       const silent = Promise.resolve()
       this.tale = new Tale({
-        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, changed: () => { desk.follow(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, changed: () => { desk.follow(); this.#changed() },
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.stage?.play(steps) ?? silent, roll: (throws) => this.tray.roll(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states),

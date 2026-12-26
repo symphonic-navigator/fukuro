@@ -1,5 +1,5 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, answer, change, equip, execute, kindOf, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, whyNot, type Command, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
+import { addItem, answer, change, checkKind, checkNames, equip, execute, kindOf, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, whyNot, type Command, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
 import { createStory, readContent, type AnyHook, type Story } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { joinParty, leaveParty } from './party.ts'
@@ -65,9 +65,8 @@ type Ask = Command & { actor: string; target?: string; tags: string[]; skill: st
 /** The bonus of a check before it is rolled. */
 function numbersOf(ask: Command, game: GameState, content: Content): Total {
   const { actor, target, tags, skill: name } = ask as Ask
-  const skill = content.skill(name)!
-  const names = content.skillNames(skill.id).map((n) => (n.startsWith('skill.') ? n : `skill.${n}`))
-  return look(game, content, (w) => w.stat(actor, skill.id, { tags: ['skill', ...names, ...skill.tags, ...tags], ...(target === undefined ? {} : { target }) }))
+  const kind = checkKind(content, name)!
+  return look(game, content, (w) => w.stat(actor, kind.id, { tags: [...kind.tags, ...tags], ...(target === undefined ? {} : { target }) }))
 }
 const creatureIn = (world: StoryWorld, character: string): string | undefined => world.creatures[character] ?? (world.game.creatures[character] ? character : undefined)
 const commandOf = (world: StoryWorld, check: Pick<CheckRequest, 'skill' | 'dc' | 'tags' | 'roller' | 'against'>): Command => {
@@ -103,7 +102,7 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
 
   return {
     vocabulary: {
-      skills: content.ofKind('skill').flatMap((s) => content.skillNames(s.id)).map((name) => (name.startsWith('skill.') ? bare(name) : name)),
+      skills: checkNames(content),
       facts: docs(facts, 'kind', 'values', 'doc') as Vocabulary['facts'],
       effects: {
         ...(docs(effects, 'params', 'doc') as Vocabulary['effects']),

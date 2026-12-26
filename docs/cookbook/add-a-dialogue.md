@@ -56,7 +56,7 @@ Use this when somebody has something to say, or when the player should persuade,
    |---|---|
    | `to: node` | goes on there; `to: end` ends the conversation |
    | `leave: true` | ends it, and nothing can take this option away |
-   | `check: { skill, dc, success, failure }` | a roll decides. A failure has to lead somewhere too |
+   | `check: { skill, dc, success, failure }` | a roll decides. A failure has to lead somewhere too. `skill` is a skill, or a bare ability such as `strength` |
    | `then: { won: node, lost: end, … }` | after a fight or another action that `effects` starts with `start:`. One entry per outcome |
 
 3. Options with effects or a check need a `summary`: one sentence about what happens. Log and validator use it.

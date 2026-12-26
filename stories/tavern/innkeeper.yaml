@@ -12,7 +12,11 @@ nodes:
       - { id: come-in~qnt0i9, text: "Come in, sit down. There is water, there is sausage, and there is a locked cellar full of beer." }
       - { id: odo-water~wqfk30, voice: character.regular, text: "The water is terrible.", when: { here: character.regular } }
     to: counter
-  - { id: back-again~bxf8si, text: "Still thirsty?", to: counter }
+  - id: back-again~bxf8si
+    lines:
+      - { id: still-thirsty~oqil59, text: "Still thirsty?", when: { none: [{ quest: quest.dry-cellar, outcome: open-for-good }] } }
+      - { id: costs-you~buao12, text: "Still thirsty? It goes on the bill, under \"door\".", when: { quest: quest.dry-cellar, outcome: open-for-good } }
+    to: counter
   - id: counter~gray8o
     text: What will it be?
     options:
@@ -25,9 +29,15 @@ nodes:
       - id: report~htpubk
         text: Your cellar is yours again.
         summary: The player tells Hedda that the rats are gone.
-        when: { all: [{ quest: quest.dry-cellar, is: active }, { state: state.rats-gone }] }
+        when: { all: [{ quest: quest.dry-cellar, is: active }, { state: state.rats-gone }, { state: state.door-broken, is: false }] }
         unavailable: hide
         to: thank-you
+      - id: report-broken~s1dqir
+        text: Your cellar is yours again. It is also a little more open than before.
+        summary: The player tells Hedda that the rats are gone, and so is her door.
+        when: { all: [{ quest: quest.dry-cellar, is: active }, { state: state.rats-gone }, { state: state.door-broken }] }
+        unavailable: hide
+        to: my-door
       - id: ask-door~a4rjk7
         text: There are rats in your cellar.
         when: { all: [{ state: state.cellar-open }, { state: state.rats-gone, is: false }] }
@@ -65,7 +75,8 @@ nodes:
   - id: good-luck~8dt244
     lines:
       - { id: ask-odo~9haix9, text: "Ask Odo. He sees everything from that table, and he has not left it since spring." }
-      - { id: already-open~m25ocj, text: "Though I see it is open. You are quick.", when: { state: state.cellar-open } }
+      - { id: already-open~m25ocj, text: "Though I see it is open. You are quick.", when: { all: [{ state: state.cellar-open }, { state: state.door-broken, is: false }] } }
+      - { id: already-flat~22vnvb, text: "Though I see it is open. Mostly it is lying down.", when: { state: state.door-broken } }
     to: counter
   - { id: here-sausage~ewtiyd, text: "On the house. Watch the dog, she can hear you thinking about it.", to: counter }
   - { id: last-mug~rjxbve, text: "One mug. I kept it for a funeral.", to: counter }
@@ -76,6 +87,33 @@ nodes:
     to: end
   - { id: no-deal~baenf9, text: "You will pay like everybody who does not pay.", to: counter }
   - { id: thank-you~nb3i5k, text: "I heard. Everybody heard. Sit down, all of you. The first barrel is mine, the second is yours.", to: end }
+  - id: my-door~ywapup
+    text: My grandmother hung that door. It has kept out soldiers, a bear and my husband. And then you come along.
+    options:
+      - id: stand-guard~9ztaux
+        text: We will sit in front of it until you have a new one.
+        summary: The player offers to guard the open cellar and hopes that Hedda forgives them.
+        check: { skill: diplomacy, dc: 12, success: door-forgiven, failure: still-my-door }
+      - id: rats-did-it~4sr1wp
+        text: That was the rats.
+        summary: The player blames the rats for the broken door.
+        check: { skill: bluff, dc: 16, success: strong-rats, failure: rats-with-boots }
+      - { id: wanted-open~o2h0ez, text: You did say open., to: pay-for-door }
+  - id: door-forgiven~hhz5rw
+    text: You, awake, all night, in front of forty barrels. Fine. I want to see that. Sit down. The first one is mine.
+    effects: [{ set: state.door-forgiven, to: true }]
+    to: end
+  - id: strong-rats~ror800
+    text: I knew it. I have heard them train.
+    effects: [{ set: state.door-forgiven, to: true }]
+    to: end
+  - { id: still-my-door~bpa84w, text: "You would be in front of it, and the beer would be in you.", to: my-door }
+  - { id: rats-with-boots~5f52oj, text: "The rats. In boots. Your size.", to: my-door }
+  - id: pay-for-door~pcnrcg
+    lines:
+      - { id: price-of-door~2cede2, text: "I did. And you will pay for every mug until it can be closed again.", when: { state: state.beer-on-the-house, is: false } }
+      - { id: word-is-word~bn7oue, text: "I did. And I said free beer, and I keep my word. I will just look at you while you drink it.", when: { state: state.beer-on-the-house } }
+    to: end
   - id: free-beer~4wk8z2
     lines:
       - { id: our-heroes~pxp5ja, text: "There they are. Your table, your beer, no money." }

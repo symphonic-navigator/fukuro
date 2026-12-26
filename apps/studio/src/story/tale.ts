@@ -5,7 +5,7 @@ import {
 } from '@fukuro/crpg'
 import { cutSquares, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { facesOf, look, seededDice, type Content } from '@fukuro/rules'
+import { checkKind, facesOf, look, seededDice, type Content } from '@fukuro/rules'
 import type { CheckView, Game, JournalEntry, OptionView, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
@@ -51,6 +51,8 @@ export interface TaleOptions {
   changed: () => void
   /** How fast everything goes. */
   speed?: () => number
+  /** How long a won fight stays on the screen before the story goes on by itself, in milliseconds. Without it somebody calls goOn(). */
+  linger?: number
   /** For new dice after a lost fight. */
   random?: () => number
   saved?: SavedTale | undefined
@@ -564,7 +566,7 @@ export class Tale {
     return { who, target: null, kind: 'check', title: this.skillName(String(event['skill'])), natural, bonus, goal, against: 'DC', faces: facesOf({ goal, bonus, one: false, twenty: false }), good, word: good ? 'Success' : 'Failure' }
   }
   skillName(skill: string): string {
-    const name = this.#o.content.skill(skill)?.name ?? skill
+    const name = checkKind(this.#o.content, skill)?.name ?? skill
     return name.charAt(0).toUpperCase() + name.slice(1)
   }
   /** The die before it is thrown, one bonus after the other. */
@@ -653,6 +655,8 @@ export class Tale {
     const { state } = this.session.real
     if (!this.fighting || this.outcome || busy || !state.encounter || state.encounter.winner === null) return
     this.outcome = state.encounter.winner === 'heroes' ? 'won' : 'lost'
+    // Nobody has to confirm a victory. After a defeat there is something to decide.
+    if (this.outcome === 'won' && this.#o.linger !== undefined) setTimeout(() => { if (!this.#closed) void this.goOn() }, this.#o.linger)
   }
   /** Whether the story knows what comes after losing. */
   get mayLose(): boolean {

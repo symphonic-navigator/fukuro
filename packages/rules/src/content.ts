@@ -226,7 +226,7 @@ interface Names { resources: Set<string>; tags: Set<string>; states: Map<string,
 /** Names that content makes up itself and uses in other places. */
 function gatherNames(definitions: Map<string, Definition>, skillIds: Set<string>): Names {
   const resources = new Set<string>()
-  const tags = new Set([...Object.keys(TAGS), ...DAMAGE_TYPES, ...SCHOOLS, ...skillIds])
+  const tags = new Set([...Object.keys(TAGS), ...DAMAGE_TYPES, ...SCHOOLS, ...ABILITIES.map((a) => `ability-check.${a}`), ...skillIds])
   const states = new Map<string, Set<string>>()
   const addState = (id: string, keys: string[]) => keys.forEach((key) => states.set(id, (states.get(id) ?? new Set()).add(key)))
   for (const definition of definitions.values()) {
