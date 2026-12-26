@@ -8,7 +8,7 @@ import type { Location } from '@fukuro/world'
 import { act, beginFight, endFight, groundOf, inReach, openStory, prepare, SceneSchema, sceneWorld, usesOf, type Footprint, type Order, type RunEvent, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
-const footprint = (asset: string): Footprint => ({ blocks: asset.startsWith('wall') ? 'sight' : 'none', x: 0.5, y: 0.5 })
+const footprint = (asset: string): Footprint => ({ blocks: asset.startsWith('wall') ? 'sight' : asset === 'low' ? 'movement' : 'none', x: 0.5, y: 0.5 })
 const play = (raw: object, ids: string[] = ['mira']) => {
   const scene = SceneSchema.parse({ name: 'test', ...raw })
   const ground = groundOf(scene, footprint)
@@ -107,6 +107,21 @@ describe('a spiral staircase', () => {
   })
 })
 
+describe('coming close to somebody', () => {
+  it('to talk, a counter is close enough; to reach something, one goes around it', () => {
+    const inn = { size: [16, 10], walls: [{ asset: 'low', from: [3, 4], to: [13, 4] }], creatures: [{ ...mira, at: [8, 8] }] }
+    for (const [near, y] of [['talk', [4.5, 6]], [true, [1, 3.6]]] as const) {
+      const t = play(inn)
+      const id = t.id('mira')
+      expect(t.order({ do: 'go', who: id, to: t.to(8, 2.5), near })).toBeNull()
+      t.until(id)
+      expect(t.at('mira').y).toBeGreaterThan(y[0])
+      expect(t.at('mira').y).toBeLessThan(y[1])
+      expect(Math.hypot(t.at('mira').x - 8, t.at('mira').y - 2.5)).toBeLessThan(2.8)
+    }
+  })
+})
+
 describe('a trapdoor', () => {
   const cellar = { size: [12, 12], floors: [{ at: [6, 6], size: [12, 12], height: 10 }], objects: [{ kind: 'trapdoor', key: 'hatch', at: [6, 6], size: [2, 2], height: 10 }], links: [{ kind: 'ladder', from: [6, 6, 0], to: [6, 4.5, 10], through: 'hatch' }] }
   it('closed, it carries whoever walks over it, and nobody gets down', () => {
@@ -115,6 +130,13 @@ describe('a trapdoor', () => {
     expect(t.order({ do: 'go', who: id, to: t.to(2, 2) })).toBe('there is no way')
     t.order({ do: 'go', who: id, to: t.to(6, 2, 10) })
     expect(Math.min(...t.until(id).places.map((p) => t.deps.ground.heightAt(p)))).toBe(10)
+  })
+  it('friends step aside before it opens', () => {
+    const t = play({ ...cellar, creatures: [{ ...mira, at: [6, 8], height: 10 }, { key: 'pell', hero: hero('rogue', 3), at: [6, 6], height: 10 }] })
+    expect(t.order({ do: 'use', who: t.id('mira'), object: 'hatch', how: 'open' })).toBeNull()
+    expect(t.at('pell').height).toBe(10)
+    expect(Math.max(Math.abs(t.at('pell').x - 6), Math.abs(t.at('pell').y - 6))).toBeGreaterThan(1)
+    expect(t.world.game.creatures[t.id('pell')]!.damage).toBe(0)
   })
   it('open: down by jumping, which hurts, and up only by the ladder', () => {
     const t = play({ ...cellar, creatures: [{ ...mira, at: [6, 8], height: 10 }] })

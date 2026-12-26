@@ -62,5 +62,5 @@ In the Studio hidden things are green squares while you build. In a fight they a
 ## Pitfalls
 
 - Finding a trap only shows it. Traps don't go off yet.
-- Heroes only look around in a fight, because walking freely does not exist yet. `notice(w, who, squares, map)` is ready for it.
+- Heroes only look around in a fight; outside of it nothing is noticed in passing yet. `notice(w, who, squares, map)` is ready for it.
 - With a skill that the game has dropped, a thing can only be shown by a story.

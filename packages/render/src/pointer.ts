@@ -1,9 +1,11 @@
 // The pointer of whoever plays without a mouse: a ring on the ground.
+import { FOOT } from './actors.ts'
+import type { Point2 } from './view.ts'
 import { DoubleSide, Group, Mesh, MeshBasicNodeMaterial, RingGeometry } from 'three/webgpu'
 
 export class GroundPointer {
   readonly object = new Group()
-  #goal: { x: number; y: number } | null = null
+  #goal: Point2 | null = null
 
   constructor() {
     const ring = (inner: number, outer: number, color: string, opacity: number, order: number) => {
@@ -18,7 +20,7 @@ export class GroundPointer {
     ring(0, 0.06, '#f3e9d8', 1, 9)
     this.object.visible = false
   }
-  set(at: { x: number; y: number } | null): void {
+  set(at: Point2 | null): void {
     if (at && !this.#goal) this.object.position.set(at.x, 0, at.y)
     this.#goal = at && { ...at }
     this.object.visible = at !== null
@@ -29,6 +31,6 @@ export class GroundPointer {
     const f = 1 - Math.exp(-dt * 30)
     position.x += (this.#goal.x - position.x) * f
     position.z += (this.#goal.y - position.z) * f
-    position.y = Math.max(0, height(position.x, position.z)) + 0.05
+    position.y = Math.max(0, (this.#goal.height ?? 0) * FOOT, height(position.x, position.z)) + 0.05
   }
 }

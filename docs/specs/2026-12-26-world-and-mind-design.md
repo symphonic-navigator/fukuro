@@ -1,6 +1,6 @@
 # World and mind: data formats and APIs
 
-*2026-12-26. The technical spec behind the approved product spec "World and Mind". Status: shown to Chris, waiting for his yes. Marked **(call)**: a decision made while writing this; change it if you disagree.*
+*2026-12-26. The technical spec behind the approved product spec "World and Mind". Status: approved by Chris on 2026-12-26. Stage 1 is built; section 13 says what became different. Marked **(call)**: a decision made while writing this; change it if you disagree.*
 
 ## 1. What this is
 
@@ -219,4 +219,15 @@ A test scene with a bridge, a path below it, a spiral staircase, a hatch and a c
 ## 12. Questions for Chris
 
 1. **How fast does a party walk outside of fights?** Decided by Chris on 2026-12-26: double pace, 60 feet per round, the same for everyone. The rulebook's walk would feel like crawling. In round-based mode and in fights each hero has their own speed.
-2. **Does a scene begin with walking?** *Recommended:* yes for new scenes: Play starts with walking around, until somebody notices the party or attacks. `begins: fight` changes it per scene. The four arenas we have keep beginning with the fight, so quick trials stay quick.
+2. **Does a scene begin with walking?** Decided by Chris on 2026-12-26, for new scenes: Play starts with walking around, until somebody notices the party or attacks. `begins: fight` changes it per scene. The four arenas we have keep beginning with the fight, so quick trials stay quick.
+
+## 13. What became different while building
+
+Stage 1:
+
+- The ground is one block of typed arrays for a region, not chunks of 64 × 64 cells. A scene of 80 × 80 squares fits easily. Chunks come back when regions are streamed.
+- Doors and hatches are not baked into the ground. Each way asks for their state, so opening one builds nothing anew.
+- The party already follows its leader, with formations and waiting, because walking alone through a scene with four heroes was no use to anybody. Letting go of the party in every other sense stays in stage 2.
+- Two squares can touch and still have a wall between them (`edges`), and one square can hold two places on both sides of a slanted wall.
+- Who joins a fight: everybody hostile who could walk to the party without opening a door. Stage 2 replaces this by what they notice.
+- Floors, stairs and objects are written into the scene file. The Studio shows them; its editor gets them in stage 4.

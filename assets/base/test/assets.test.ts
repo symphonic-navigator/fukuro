@@ -36,3 +36,24 @@ test.each(catalog.list('figure').map((a) => [a.id]))('%s is one mesh and moves i
     if (pose !== 'idle') expect(now, pose).not.toEqual(rest)
   }
 })
+
+test.each(catalog.list('stairs').map((a) => [a.id]))('%s goes up as high as it is asked for, in the direction it is asked for', (id) => {
+  const object = catalog.get(id, 'stairs')!.build(4, 1.5, 2)
+  const box = new Box3().setFromObject(object)
+  expect(box.min.y).toBeGreaterThan(-0.01)
+  expect(box.max.y).toBeGreaterThan(1.8)
+  expect(box.max.y).toBeLessThan(2.6)
+  expect(count(object)).toBeLessThanOrEqual(3)
+})
+test.each(catalog.list('deck').map((a) => [a.id]))('%s has its upper side at 0', (id) => {
+  const size = new Box3().setFromObject(catalog.get(id, 'deck')!.build([6, 3], 0.2, 2))
+  expect(size.max.y).toBeCloseTo(0)
+  expect(size.getSize(new Vector3()).x).toBeCloseTo(6)
+})
+test.each(['door.oak', 'door.hatch', 'prop.lever'])('%s has something that moves', (id) => {
+  const asset = catalog.get(id, 'door', 'thing')!
+  const object = 'height' in asset ? asset.build() : asset.build(1.2, 0.4)
+  let moving = 0
+  object.traverse((c) => { if (c.userData['swing']) moving++ })
+  expect(moving).toBe(1)
+})

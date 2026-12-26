@@ -1,10 +1,10 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
-import {
+import { type BattleMap,
   areaPreview, attackRoll, canReach, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, previewAttack, previewTouch, profile, space, threatenedSquares, threatLow, together,
   tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type CountedPart, type GameState, type Options, type Point, type SpellOption, type World,
 } from '@fukuro/rules'
 import { coats, delayTargets, kit, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
-import type { Hit, Overlays } from '@fukuro/render'
+import type { Hit, Overlays, Point2 } from '@fukuro/render'
 import type { Session } from './session.ts'
 
 export type Armed =
@@ -217,11 +217,30 @@ export class Commander {
     const under = hit.actor ? this.session.snapshot.state.encounter?.positions[hit.actor] : undefined
     if (target.kind === 'burst') {
       const at = under ?? corner(hit)
-      return at ? { x: at.x, y: at.y, layer: 0 } : null
+      return at ? { x: at.x, y: at.y, layer: under ? under.layer : this.#layerAt(hit, at) } : null
     }
     const square = target.kind === 'square' ? hit.square : (under ?? hit.square)
-    return square ? { x: square.x, y: square.y, layer: 0 } : null
+    return square ? { x: square.x, y: square.y, layer: under && square === under ? under.layer : this.#layerAt(hit, square) } : null
   }
+  /** The floor that is meant: the one closest in height to where the pointer is. */
+  #layerAt({ point }: Hit, { x, y }: { x: number; y: number }): number {
+    const map = this.session.snapshot.state.encounter?.map
+    if (!map) return 0
+    const height = point?.height ?? 0
+    const floors = space.floorsAt(map, x, y)
+    return floors.reduce<Point | null>((a, b) => (a && Math.abs(space.heightOf(map, a) - height) <= Math.abs(space.heightOf(map, b) - height) ? a : b), null)?.layer ?? 0
+  }
+  /** Squares above or below the ground, with their height. */
+  get raised(): Record<string, number> {
+    const map = this.session.snapshot.shown.encounter?.map
+    if (!map?.heights) return {}
+    if (this.#raised?.map !== map) {
+      const closed = new Set([...map.walls, ...map.obstacles, ...(map.holes ?? [])])
+      this.#raised = { map, squares: Object.fromEntries(Object.entries(map.heights).filter(([key]) => !closed.has(key))) }
+    }
+    return this.#raised.squares
+  }
+  #raised: { map: BattleMap; squares: Record<string, number> } | null = null
   #commandFor(targets: string[] | null, at: Point | null): AnyCommand | null {
     const { armed, actor } = this
     if (!actor || !armed) return null
@@ -240,18 +259,20 @@ export class Commander {
   // ---- pointing without a mouse ----
 
   /** What stands on a place on the ground. Whoever is on their feet comes before the fallen. */
-  hitAt(point: { x: number; y: number }): Hit {
+  hitAt(point: Point2): Hit {
     const [x, y] = [Math.floor(point.x), Math.floor(point.y)]
     const [width, height] = this.session.scene.size
     const inside = x >= 0 && y >= 0 && x < width && y < height
-    const there = this.#read((w) => w.present().filter((id) => space.squaresOf(w, id).some((s) => s.x === x && s.y === y)).sort((a, b) => Number(w.isUp(b)) - Number(w.isUp(a))))
+    const there = this.#read((w) => w.present().filter((id) => space.squaresOf(w, id).some((s) => s.x === x && s.y === y && Math.abs(space.heightOf(space.map(w), s) - (point.height ?? 0)) < 4)).sort((a, b) => Number(w.isUp(b)) - Number(w.isUp(a))))
     return { point, square: inside ? { x, y } : null, actor: there[0] ?? null, thing: null }
   }
-  middleOf(id: string): { x: number; y: number } | null {
-    const at = this.session.snapshot.state.encounter?.positions[id]
+  middleOf(id: string): Point2 | null {
+    const { encounter } = this.session.snapshot.state
+    const at = encounter?.positions[id]
     if (!at) return null
     const half = this.#read((w) => space.sideOf(w, id)) / 2
-    return { x: at.x + half, y: at.y + half }
+    const height = space.heightOf(encounter.map, at)
+    return { x: at.x + half, y: at.y + half, ...(height ? { height } : {}) }
   }
   /** Whom the armed thing can be aimed at, otherwise the enemies on their feet. The nearest come first. */
   targets(): string[] {
@@ -304,11 +325,12 @@ export class Commander {
     if (armed && moving === 'move') return null
     if (!hit.square) return null
     const { x, y } = hit.square
+    const layer = this.#layerAt(hit, hit.square)
     if (moving === 'step') {
-      const to = options.steps.find((s) => s.x === x && s.y === y)
+      const to = options.steps.find((s) => s.x === x && s.y === y && s.layer === layer)
       return to ? { command: { type: 'step', actor, to } } : { problem: 'not a 5-foot step' }
     }
-    const move = options.moves.find((m) => m.at.x === x && m.at.y === y)
+    const move = options.moves.find((m) => m.at.x === x && m.at.y === y && m.at.layer === layer)
     if (!move) return null
     return { command: { type: moving, actor, path: move.path } }
   }
@@ -379,11 +401,11 @@ export class Commander {
     const { state, shown } = this.session.snapshot
     const zones = Object.values(shown.zones).flatMap((zone) => zone.squares)
     const found = Object.values(shown.secrets).filter((s) => s.found !== null).map((s) => space.keyOf(s.at))
-    const { options, actor, armed, hit } = this
+    const { options, actor, armed, hit, raised } = this
     const current = shown.encounter && shown.encounter.winner === null ? currentActor(shown.encounter) : null
-    if (!options || !actor) return { active: current, squares: { zone: zones, found } }
+    if (!options || !actor) return { active: current, squares: { zone: zones, found }, raised }
     const squares: NonNullable<Overlays['squares']> = { zone: zones, found }
-    const result: Overlays = { active: actor, squares, marked: [] }
+    const result: Overlays = { active: actor, squares, marked: [], raised }
     const intent = this.intent(hit, stepping)
     const aim = this.aiming()
     if (aim) {
@@ -391,24 +413,24 @@ export class Commander {
       else {
         const at = aim.option.kind === 'self' ? state.encounter!.positions[actor]! : this.#aimAt(hit)
         const area = at ? this.#read((w) => areaPreview(w, actor, aim.id, aim.casterLevel, at)) : []
-        squares.area = area.map((s) => `${s.x},${s.y}`)
+        squares.area = area.map(space.keyOf)
         result.marked = this.#read((w) => this.inside(w, area))
       }
       return result
     }
     if (armed?.kind === 'delay') return { ...result, marked: this.targets() }
     const steppingNow = armed?.kind === 'step' || (stepping && armed === null)
-    if (steppingNow) squares.reach = options.steps.map((s) => `${s.x},${s.y}`)
+    if (steppingNow) squares.reach = options.steps.map(space.keyOf)
     else if (armed === null || armed.kind === 'withdraw') {
-      squares.reach = options.moves.filter((m) => m.actions === 1).map((m) => `${m.at.x},${m.at.y}`)
-      squares.far = options.moves.filter((m) => m.actions > 1).map((m) => `${m.at.x},${m.at.y}`)
+      squares.reach = options.moves.filter((m) => m.actions === 1).map((m) => space.keyOf(m.at))
+      squares.far = options.moves.filter((m) => m.actions > 1).map((m) => space.keyOf(m.at))
     }
     if (intent && 'command' in intent) {
       const { command } = intent
       if ('path' in command || 'to' in command) {
         const path = ('path' in command ? command.path : [command.to]) as Point[]
         const half = this.#read((w) => space.sideOf(w, actor)) / 2
-        result.path = path.map((p) => ({ x: p.x + half, y: p.y + half }))
+        result.path = path.map((p) => ({ x: p.x + half, y: p.y + half, height: space.heightOf(state.encounter!.map, p) }))
         if (command.type === 'move') result.risky = this.risks(path)
         const end = path.at(-1)!
         squares.hover = this.#read((w) => space.squaresAt(space.map(w), end, space.sideOf(w, actor))).map(space.keyOf)

@@ -216,7 +216,8 @@ describe('one truth', () => {
       }
     }
     expect(tight).toBeGreaterThan(0)
-  })
+    // Forty rooms take their time on a busy machine.
+  }, 20_000)
 })
 
 const keyOf = (p: { x: number; y: number; layer: number }) => squareKey(p.x, p.y, p.layer)

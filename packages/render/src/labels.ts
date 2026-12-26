@@ -39,7 +39,7 @@ export class Labels {
     const seen = new Set<string>()
     for (const actor of actors) {
       const { view } = actor
-      if (view.posture === 'dead') continue
+      if (view.posture === 'dead' || actor.hidden) continue
       seen.add(view.id)
       const label = this.#labels.get(view.id) ?? this.#create(view.id)
       const screen = this.#project(this.#point.set(actor.object.position.x, actor.object.position.y + (1 - actor.fallen * 0.75) * actor.height + 0.28, actor.object.position.z), camera, width, height)

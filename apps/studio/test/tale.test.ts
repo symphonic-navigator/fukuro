@@ -1,10 +1,10 @@
 // The tavern as a player meets it: walking, talking, rolling, fighting, saving.
 import { readFileSync } from 'node:fs'
-import { battleMap, chooseCommand, prepare, squaresApart, type Throw } from '@fukuro/crpg'
+import { chooseCommand, groundOf, openStory, prepare, SceneSchema, type Scene, type Throw } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
-import { Catalog, type ActorView, type Cue } from '@fukuro/render'
+import { Catalog, type ActorView, type Cue, type Pose } from '@fukuro/render'
 import { currentActor, saveGame } from '@fukuro/rules'
-import { rulesContent } from '@fukuro/rules-data'
+import { hero, rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
 import { loadFolder } from '@fukuro/story/node'
 import { describe, expect, it } from 'vitest'
@@ -20,24 +20,37 @@ const content = rulesContent(definitions, itemsOfStories(folders, definitions))
 const library = new Library(folders, content)
 const read = readScene(readFileSync(new URL('../../../scenes/dry-cellar-tavern.yaml', import.meta.url), 'utf8'), content)
 if (!read.ok) throw new Error(read.problem)
-const { scene } = read
+const tavern = read.scene
+const plain = openStory(content, { definitions: [] })
 const { footprint } = new Catalog(BASE_ASSETS)
 
-function open({ saved, state, leader = null }: { saved?: SavedTale; state?: Session['snapshot']['state']; leader?: string | null } = {}) {
+function open({ saved, state, leader = null, scene = tavern }: { saved?: SavedTale; state?: Session['snapshot']['state']; leader?: string | null; scene?: Scene } = {}) {
   const prepared = prepare(scene, content, { seed: 5 })
-  const seen = { actors: [] as ActorView[], throws: [] as Throw[], cues: [] as Cue[] }
+  const seen = { actors: [] as ActorView[], throws: [] as Throw[], cues: [] as Cue[], poses: [] as Pose[], states: {} as Record<string, string> }
   let tale: Tale | null = null
   const screen: TaleScreen = {
-    setActors: (views) => { seen.actors = views }, play: async (steps) => { seen.cues.push(...steps.flat()) }, roll: async (throws) => { seen.throws.push(...throws) }, skip() {}, halt() {}, where: () => null,
+    setActors: (views) => { seen.actors = views }, play: async (steps) => { seen.cues.push(...steps.flat()) }, roll: async (throws) => { seen.throws.push(...throws) }, skip() {}, pose: (poses) => { seen.poses = poses }, setStates: (states) => { seen.states = { ...states } },
   }
   const session = new Session(content, { ...screen, setActors: (views: ActorView[]) => { seen.actors = [...views, ...(tale?.watchers() ?? [])] }, roll: undefined } as never, { scene: { ...scene, creatures: [] }, ids: prepared.ids, state: state ?? prepared.state } as never)
-  const story = tale = new Tale({ story: library.find('tavern')!, scene, ids: prepared.ids, map: battleMap(scene, footprint), content, session, screen, leader: () => leader, changed: () => {}, random: () => 0.5, saved })
+  const story = tale = new Tale({ story: scene.story ? library.find(scene.story)! : plain, scene, ids: prepared.ids, ground: groundOf(scene, footprint), content, session, screen, leader: () => leader, changed: () => {}, random: () => 0.5, saved })
   session.subscribe(() => story.follow())
   return { tale: story, session, seen, ids: prepared.ids }
 }
 type Game = ReturnType<typeof open>
-const clickOn = ({ tale }: Game, id: string) => tale.click(tale.hitAt(tale.middleOf(id)!))
-const clickSpot = ({ tale }: Game, key: string) => tale.click({ ...tale.hitAt(tale.spotMiddle(scene.spots.find((s) => s.key === key)!)) })
+/** Time goes by until something is done. */
+async function while_(tale: Tale, work: Promise<unknown>): Promise<void> {
+  let done = false
+  void work.then(() => { done = true })
+  for (let i = 0; i < 2000 && !done; i++) {
+    tale.tick(0.1)
+    for (let j = 0; j < 5; j++) await Promise.resolve()
+  }
+  expect(done).toBe(true)
+}
+const far = ({ tale }: Game, a: string, b: string) => Math.hypot(tale.places[a]!.x - tale.places[b]!.x, tale.places[a]!.y - tale.places[b]!.y)
+const clickOn = ({ tale }: Game, id: string) => while_(tale, tale.click(tale.hitAt(tale.middleOf(id)!)))
+const clickSpot = ({ tale }: Game, key: string) => while_(tale, tale.click(tale.hitAt(tale.spotMiddle(tale.scene.spots.find((s) => s.key === key)!))))
+const clickAt = ({ tale }: Game, x: number, y: number, height = 0) => while_(tale, tale.click(tale.hitAt({ x, y, height })))
 async function say({ tale }: Game, ...options: string[]) {
   const on = async () => { while (tale.talk?.view.options[0]?.id === 'continue') await tale.choose(tale.talk.view.options[0]) }
   await on()
@@ -64,7 +77,9 @@ describe('walking through the tavern', () => {
     const { tale, ids } = game
     expect(game.seen.actors.map((a) => a.label)).toEqual(['Pell', 'Brana', 'Dagna', 'Iselin', 'Hedda', 'Odo', 'Crumb'])
     await clickOn(game, ids['hedda']!)
-    expect(squaresApart(tale.places[ids['pell']!]!, tale.places[ids['hedda']!]!)).toBe(2)
+    // Across the counter.
+    expect(far(game, ids['pell']!, ids['hedda']!)).toBeLessThan(3)
+    expect(tale.places[ids['pell']!]!.y).toBeGreaterThan(3.5)
     expect(tale.talk!.view.voice).toBe('character.innkeeper')
     expect(tale.lines.map((l) => [l.name, l.who])).toEqual([['Hedda', ids['hedda']], ['Odo', ids['odo']]])
     expect(tale.roaming).toBe(false)
@@ -76,14 +91,17 @@ describe('walking through the tavern', () => {
     await game.tale.start()
     await clickOn(game, game.ids['odo']!)
     expect(game.tale.talk!.speaker).toBe('dagna')
-    expect(squaresApart(game.tale.places['dagna']!, game.tale.places[game.ids['odo']!]!)).toBe(1)
+    expect(far(game, 'dagna', game.ids['odo']!)).toBeLessThan(1.7)
   })
   it('nobody stands on somebody else', async () => {
     const game = open()
     await game.tale.start()
-    for (const at of [{ x: 3, y: 5 }, { x: 16, y: 11 }, { x: 8, y: 6 }]) await game.tale.click(game.tale.hitAt(at))
-    const places = game.tale.people.map((id) => JSON.stringify(game.tale.places[id]))
-    expect(new Set(places).size).toBe(places.length)
+    for (const at of [{ x: 3, y: 5 }, { x: 16, y: 11 }, { x: 8, y: 6 }]) {
+      await clickAt(game, at.x, at.y)
+      for (let i = 0; i < 60; i++) game.tale.tick(0.1)
+    }
+    const { people } = game.tale
+    for (const a of people) for (const b of people) if (a < b) expect(far(game, a, b), `${a} ${b}`).toBeGreaterThan(0.6)
   })
 })
 describe('talking', () => {
@@ -209,6 +227,95 @@ describe('from a conversation into a fight', () => {
     await clickOn(game, game.ids['odo']!)
     expect(game.tale.fighting).toBe(true)
     expect(game.session.snapshot.state.creatures[game.ids['odo']!]!.side).toBe('monsters')
+  })
+})
+
+describe('a scene without a story', () => {
+  const cellar = SceneSchema.parse({
+    name: 'Two floors', size: [16, 12], floors: [{ at: [4, 6], size: [8, 12], height: 10 }], stairs: [{ from: [14, 6], to: [8, 6], bottom: 0, top: 10 }],
+    walls: [{ asset: 'wall.stone', from: [10.5, 0], to: [10.5, 2] }], objects: [
+      { kind: 'trapdoor', key: 'hatch', at: [3, 6], size: [2, 2], height: 10 }, { kind: 'lever', key: 'lever', at: [14, 2], does: [{ set: 'hatch', to: 'open' }] },
+    ], links: [{ kind: 'ladder', from: [3, 6, 0], to: [3, 4.4, 10], through: 'hatch' }],
+    creatures: [
+      { key: 'brana', hero: hero('fighter', 5), at: [14, 9] }, { key: 'pell', hero: hero('rogue', 5), at: [14, 10] }, { key: 'gob', monster: 'creature.goblin', at: [2, 2], height: 10 },
+    ],
+  })
+  it('is walked through all the same: up the stairs, with everybody', async () => {
+    const game = open({ scene: cellar })
+    await game.tale.start()
+    await clickAt(game, 5, 9, 10)
+    expect(game.tale.places[game.ids['brana']!]!.height).toBe(10)
+    for (let i = 0; i < 40; i++) game.tale.tick(0.1)
+    expect(game.tale.places[game.ids['pell']!]!.height).toBe(10)
+    expect(game.seen.poses.find((p) => p.id === game.ids['brana'])!.height).toBe(10)
+  })
+  it('a lever opens the hatch, and there is a choice of what to do with it', async () => {
+    const game = open({ scene: cellar })
+    const { tale, ids } = game
+    await tale.start()
+    await clickAt(game, 14, 2)
+    expect(game.seen.states['hatch']).toBe('open')
+    await clickAt(game, 3, 6, 10)
+    expect(tale.offer!.uses).toEqual(['jump', 'close'])
+    tale.use(tale.offer!.object, 'jump')
+    expect(tale.places[ids['brana']!]!.height).toBe(0)
+    expect(tale.offer).toBeNull()
+  })
+  it('a click on an enemy begins the fight where everybody stands, and afterwards one walks on', async () => {
+    const game = open({ scene: cellar })
+    const { tale, session, ids } = game
+    await tale.start()
+    await clickAt(game, 6, 9, 10)
+    await clickOn(game, ids['gob']!)
+    expect(tale.fighting).toBe(true)
+    const { positions } = session.snapshot.state.encounter!
+    expect(positions[ids['gob']!]!.layer).toBe(positions[ids['brana']!]!.layer)
+    expect(positions[ids['gob']!]!.layer).not.toBe(0)
+    await win(game)
+    expect(tale.outcome).toBe('won')
+    await tale.goOn()
+    expect(tale.roaming).toBe(true)
+    expect(tale.places[ids['brana']!]!.height).toBe(10)
+    await clickAt(game, 13, 9)
+    expect(tale.places[ids['brana']!]!.height).toBe(0)
+  })
+  it('a save in the middle of a step goes on there', async () => {
+    const game = open({ scene: cellar })
+    await game.tale.start()
+    void game.tale.click(game.tale.hitAt({ x: 5, y: 9, height: 10 }))
+    for (let i = 0; i < 50; i++) game.tale.tick(0.1)
+    const id = game.ids['brana']!
+    const halfway = game.tale.places[id]!
+    expect(halfway.height).toBeGreaterThan(1)
+    const saved = readSave(game.session.save(undefined, { tale: game.tale.save() }), content)
+    if (!saved.ok) throw new Error(saved.problems[0])
+    const later = open({ scene: cellar, saved: readSavedTale(saved.tale)!, state: saved.state })
+    await later.tale.start()
+    expect(later.tale.places[id]!.x).toBeCloseTo(halfway.x)
+    expect(later.tale.places[id]!.height).toBeCloseTo(halfway.height)
+  })
+  it('with a controller, what is in front can be used, and nothing on another floor', async () => {
+    const game = open({ scene: cellar })
+    await game.tale.start()
+    expect(game.tale.ahead()).toBeNull()
+    await clickAt(game, 13, 2)
+    // A click beside the lever: it is within reach, below and not on the upper floor.
+    expect(game.tale.ahead()!.thing).toEqual({ kind: 'object', index: 1 })
+    await clickAt(game, 3, 8, 0)
+    expect(game.tale.ahead()?.thing ?? null).toBeNull()
+  })
+  it('by hand, with a stick', async () => {
+    const game = open({ scene: cellar })
+    await game.tale.start()
+    const id = game.ids['brana']!
+    const before = game.tale.places[id]!
+    game.tale.steer([0, -1])
+    // Two squares in a second.
+    for (let i = 0; i < 10; i++) game.tale.tick(0.1)
+    expect(before.y - game.tale.places[id]!.y).toBeCloseTo(2, 1)
+    game.tale.steer(null)
+    for (let i = 0; i < 10; i++) game.tale.tick(0.1)
+    expect(before.y - game.tale.places[id]!.y).toBeCloseTo(2, 1)
   })
 })
 

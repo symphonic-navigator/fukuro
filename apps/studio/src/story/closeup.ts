@@ -32,7 +32,7 @@ export class Closeup {
       camera.look(at.x, at.y)
       // On a phone held upright both fit in only from farther away.
       const distance = (b ? 6 + Math.hypot(a.x - b.x, a.y - b.y) : 7.5) * (camera.size.x < camera.size.y ? 1.7 : 1)
-      camera.yaw = angleFor(b ? [Math.atan2(-(b.y - a.y), b.x - a.x), Math.atan2(b.y - a.y, a.x - b.x)] : [camera.yaw], camera.yaw, at, distance * Math.cos(PITCH), new Set(tale.map.walls))
+      camera.yaw = angleFor(b ? [Math.atan2(-(b.y - a.y), b.x - a.x), Math.atan2(b.y - a.y, a.x - b.x)] : [camera.yaw], camera.yaw, at, distance * Math.cos(PITCH), tale.walls)
       camera.pitch = PITCH
       camera.zoom(distance / camera.distance)
     }

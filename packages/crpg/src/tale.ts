@@ -1,6 +1,6 @@
 // A story told in a scene: who is who, who fights when it comes to that, and where everybody stands afterwards.
 import { change, execute, type Content, type GameEvent, type GameState, type Point } from '@fukuro/rules'
-import { cutSquares } from '@fukuro/world'
+import { cutSquares, findWay, WALKER } from '@fukuro/world'
 import { layerSecrets, locationIn, statesOf } from './ground.ts'
 import { freePlace, newRun, placeOfSquare, sideOf, type RunDeps } from './run.ts'
 import type { ObjectState } from './scene.ts'
@@ -68,7 +68,7 @@ export function beginFight(world: StoryWorld, against: readonly string[], { scen
     const corner = { x: Math.max(0, Math.round(at.x - side / 2)), y: Math.max(0, Math.round(at.y - side / 2)) }
     return { ...corner, layer: squareOf({ x: corner.x + 0.5, y: corner.y + 0.5, layer: at.layer })?.layer ?? square.layer }
   }
-  const fighting = alive.filter((id) => ['heroes', 'monsters'].includes(state.creatures[id]!.side))
+  const fighting = alive.filter((id) => state.creatures[id]!.side === 'heroes' || foes.includes(id))
   const positions = Object.fromEntries(fighting.flatMap((id) => { const at = squareFor(id); return at ? [[id, at] as const] : [] }))
   const standing = alive.filter((id) => !positions[id]).flatMap((id) => { const at = squareFor(id); return at ? [at.layer === 0 ? `${at.x},${at.y}` : `${at.x},${at.y},${at.layer}`] : [] })
   const result = execute(state, { type: 'start-combat', map: { ...map, obstacles: [...new Set([...map.obstacles, ...standing])] }, positions, unaware: unaware.filter((id) => positions[id]) }, content)
@@ -92,9 +92,12 @@ export function endFight(before: StoryWorld, fought: GameState, { ground, conten
   return { ...before, game: state, places, walks: {}, march: { ...before.march, trail: [] } }
 }
 /** Creatures without a part in the story who are against the party, and still up. */
-export function foesHere(world: StoryWorld): string[] {
+export function foesHere(world: StoryWorld, { ground }: RunDeps): string[] {
+  const leader = world.places[world.march.leader ?? ''] ?? world.places[world.game.party[0]?.creature ?? '']
+  // Whoever is shut in somewhere hears nothing of it, and nobody could get to them.
+  const near = (id: string) => leader !== undefined && world.places[id] !== undefined && findWay(ground, world.places[id], leader, { objects: world.objects }, { ...WALKER, opens: false }) !== null
   const cast = new Set(Object.values(world.creatures))
-  return visible(world).filter((id) => !cast.has(id) && world.game.creatures[id]!.side === 'monsters' && !world.game.creatures[id]!.dead)
+  return visible(world).filter((id) => !cast.has(id) && world.game.creatures[id]!.side === 'monsters' && !world.game.creatures[id]!.dead && near(id))
 }
 /** Characters who are against the party, awake and on the spot. */
 export function attackers(world: StoryWorld, hostile: readonly string[], fates: Readonly<Record<string, unknown>>): string[] {

@@ -23,7 +23,7 @@ Use this when a button should do something new, or when a new screen needs its o
 
    <!-- from: apps/studio/src/pad/pilot.ts -->
    ```ts
-   y: { words: '', hold: { words: this.#studio.hasStory(editor.scene) ? 'Play' : 'Fight', run: () => this.#studio.play() } },
+   y: { words: '', hold: { words: this.#studio.walks(editor.scene) ? 'Play' : 'Fight', run: () => this.#studio.play() } },
    ```
 4. To take a button away in an upper layer, give it a deed without `run`: `x: { words: '' }`. To keep one out of the hints, add `quiet: true`.
 5. Write the button into `PAD_HELP`.

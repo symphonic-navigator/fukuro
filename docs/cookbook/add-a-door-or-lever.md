@@ -1,0 +1,63 @@
+# Add a door, trapdoor or lever
+
+Use this for everything in a scene that has a state and changes the way: doors, hatches, and levers that open them.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `scenes/<scene>.yaml` | Add an entry to `objects` |
+| your quest or dialogue | Only if the story opens something, or waits for it |
+
+## Steps
+
+1. Put it into the scene.
+
+   ```yaml
+   objects:
+     - { kind: door, key: gate, name: Crooked gate, from: [5, 18], to: [7, 16] }          # any angle
+     - { kind: door, key: strongroom, from: [12, 17.3], to: [12, 19.3], state: locked, dc: 20, key-item: item.brass-key }
+     - { kind: trapdoor, key: hatch, at: [19, 8.25], size: [1.5, 1.5], height: 10 }        # cuts its own hole
+     - { kind: lever, key: lever, at: [18, 5.4], height: 20, does: [{ set: strongroom, to: open }] }
+   ```
+
+   `state` is `closed` unless you say `open` or `locked`. Levers are `up` or `down`. Pulled back, a lever takes back what it did.
+
+2. Leave a gap in the wall for a door. The door fills it.
+
+3. Give a hatch a way up. Down goes by jumping, which hurts; up only goes by a link. `through` closes the ladder together with the hatch.
+
+   ```yaml
+   links:
+     - { kind: ladder, from: [19, 8.25, 0], to: [20.6, 8.25, 10], through: hatch }
+   ```
+
+4. People open closed doors on their way by themselves. Locked ones need the key, a skill check with Disable Device against `dc`, or a lever.
+
+5. A story can do it too, with the effect `set-object`, and hears of every change as the event `object`:
+
+   ```yaml
+   do:
+     - { set-object: { object: gate, to: open } }
+   ```
+
+6. In code: `act(world, { do: 'use', who, object: 'gate', how: 'close' }, deps)`. `usesOf(world, scene, 'gate')` lists what works right now.
+
+## Check
+
+<!-- from: apps/studio/test/watchtower.test.ts -->
+```ts
+  expect(t.order({ do: 'use', who: t.id, object: 'lever', how: 'pull' })).toBeNull()
+  expect(t.world.objects['strongroom']).toBe('open')
+```
+
+```sh
+npx vitest run packages/crpg/test/run.test.ts apps/studio/test/watchtower.test.ts   # all green
+```
+
+## Pitfalls
+
+- A wall with the asset `door.oak` is only a wall that looks like a door. What opens is an entry in `objects`.
+- A closed door stops walking, looks and arrows. Whoever is shut in behind a locked one takes no part in a fight.
+- Nobody can use objects during a fight yet.
+- The Studio shows them but has no button to place them yet. Write them into the file.

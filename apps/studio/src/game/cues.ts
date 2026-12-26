@@ -1,7 +1,7 @@
 // What happened, as a small film: rule events become steps for the stage.
 import { look, type Action, type Content, type GameEvent, type GameState } from '@fukuro/rules'
 import type { Cue } from '@fukuro/render'
-import { actorOf } from './looks.ts'
+import { actorOf, heightAt } from './looks.ts'
 
 const COLORS: Record<string, string> = {
   fire: '#ff7a2a', cold: '#8fdcff', electricity: '#a9a6ff', acid: '#a6e04a', light: '#fff0b0', good: '#fff0b0', force: '#b79bff', healing: '#ffe9a0', fear: '#a05ad6',
@@ -20,14 +20,15 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
   return look(after, content, (w) => {
     const steps: Cue[][] = []
     const add = (...cues: Cue[]) => { if (cues.length > 0) steps.push(cues) }
+    const high = ([key]: string[]) => { const height = after.encounter?.map.heights?.[key!]; return height ? { height } : {} }
     const gone = (id: string) => !after.creatures[id]
     const effect = (who: string, action: Action, targets: string[], squares: string[]) => {
       const color = colorOfAction(action)
       const others = targets.filter((id) => id !== who)
       add({ type: 'cast', who, color })
       if (squares.length > 0) {
-        if (action.target.kind === 'burst' && action.target.range !== 0) add({ type: 'projectile', from: who, to: middle(squares), look: 'orb', color })
-        add({ type: 'burst', squares, color })
+        if (action.target.kind === 'burst' && action.target.range !== 0) add({ type: 'projectile', from: who, to: { ...middle(squares), ...high(squares) }, look: 'orb', color })
+        add({ type: 'burst', squares, color, ...high(squares) })
       } else if (others.length > 0 && (action.attack || action.shots !== undefined || action.damage.length > 0)) {
         const shape = action.attack ? 'ray' : 'orb'
         add(...others.map((to): Cue => ({ type: 'projectile', from: who, to, look: shape, color })))
@@ -39,7 +40,7 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
       switch (event.type) {
         case 'turn': add({ type: 'focus', who: event.who }); break
         case 'moved':
-          add({ type: 'move', who: event.who, to: { x: event.to.x, y: event.to.y }, push: event.kind === 'pushed' || event.kind === 'placed' })
+          add({ type: 'move', who: event.who, to: { x: event.to.x, y: event.to.y, ...heightAt(after, event.to) }, push: event.kind === 'pushed' || event.kind === 'placed' })
           break
         case 'attack': {
           const weapon = after.items[event.weapon]

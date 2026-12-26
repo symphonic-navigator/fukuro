@@ -418,6 +418,7 @@ export function steer(ground: Ground, from: Location, [dx, dy]: readonly [number
   const footing = new Footing(ground, now, walker)
   const angle = Math.atan2(dy, dx)
   const PACE = 1 / CELLS / 2
+  const [wide, deep, RIM] = [ground.width / CELLS, ground.height / CELLS, 0.4]
   let here = from
   let id = ground.surfaceAt(from)
   if (id < 0) return from
@@ -429,6 +430,8 @@ export function steer(ground: Ground, from: Location, [dx, dy]: readonly [number
       // Along a wall one is slower, or it would push around corners.
       const far = pace * Math.cos((turn * Math.PI) / 180)
       const to = { x: here.x + Math.cos(a) * far, y: here.y + Math.sin(a) * far }
+      // Not half over the rim of the world.
+      if ((to.x < RIM && to.x < here.x) || (to.y < RIM && to.y < here.y) || (to.x > wide - RIM && to.x > here.x) || (to.y > deep - RIM && to.y > here.y)) continue
       const cell = ground.cellOf[id]!
       const [sx, sy] = [Math.floor(to.x * CELLS) - (cell % ground.width), Math.floor(to.y * CELLS) - Math.floor(cell / ground.width)]
       const next = sx === 0 && sy === 0 ? id : footing.step(id, sx, sy)

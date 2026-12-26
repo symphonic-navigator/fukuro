@@ -1,4 +1,5 @@
 name: The wolf clearing
+begins: fight
 size: [24, 18]
 floor: floor.meadow
 mood: day

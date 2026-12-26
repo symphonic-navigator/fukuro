@@ -11,6 +11,8 @@ export const BEATS_PER_ROUND = 60
 export const PACE = 12 / BEATS_PER_ROUND
 /** How close one has to be to talk to somebody or to use something, in squares between the middles. */
 export const REACH = 1.6
+/** Over a counter one talks from a little further away. */
+const ACROSS = 2.75
 
 /** Where somebody stands. The height finds the right floor again when a scene has changed; facing counts degrees, 0 toward greater y. */
 export interface Place extends Location { height: number; facing: number }
@@ -44,8 +46,8 @@ export interface RunDeps { scene: Scene; ground: Ground; content: Content }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. */
   | { do: 'pass'; beats: number; unseen?: readonly string[] }
-  /** `near`: it is enough to come close to somebody or something there. `drop`: also over an edge. */
-  | { do: 'go'; who: string; to: Location; near?: boolean; drop?: boolean }
+  /** `near`: it is enough to come close to somebody or something there; to talk, also across a counter. `drop`: also over an edge. */
+  | { do: 'go'; who: string; to: Location; near?: boolean | 'talk'; drop?: boolean }
   /** By hand, for as long as time passes in `beats`. */
   | { do: 'steer'; who: string; direction: readonly [number, number]; beats: number; unseen?: readonly string[] }
   | { do: 'stop'; who?: string }
@@ -346,6 +348,15 @@ function beside(world: StoryWorld, deps: RunDeps, who: string, to: Location, now
   return near ?? placeNear(deps.ground, to, now, walker, { from, toward: from, within: 2 })
 }
 
+/** A way to this side of whatever stands between somebody and the one they want to talk to. */
+function across(deps: RunDeps, from: Location, to: Location, now: Now, walker: Walker): Way | null {
+  const far = Math.hypot(from.x - to.x, from.y - to.y)
+  if (far < REACH) return null
+  const aim = { ...to, x: to.x + ((from.x - to.x) / far) * 2, y: to.y + ((from.y - to.y) / far) * 2 }
+  const spot = placeNear(deps.ground, aim, now, walker, { from, within: 1.5, suits: (at) => Math.hypot(at.x - to.x, at.y - to.y) <= ACROSS && sees(deps.ground, at, to, now) !== 'blocked' })
+  return spot && findWay(deps.ground, from, spot, now, walker)
+}
+
 export function act(world: StoryWorld, order: Order, deps: RunDeps): Acted {
   const { scene, ground, content } = deps
   const draft = new Draft(world, deps)
@@ -396,7 +407,9 @@ export function act(world: StoryWorld, order: Order, deps: RunDeps): Acted {
         draft.events.push({ type: 'arrived', who: order.who })
         return done()
       }
-      const way = findWay(ground, from, to, now, walker)
+      let way = findWay(ground, from, to, now, walker)
+      const over = order.near === 'talk' ? across(deps, from, order.to, now, walker) : null
+      if (over && over.cost + 3 < (way?.cost ?? Infinity)) way = over
       if (!way) return no('there is no way')
       if (mine && !world.march.alone.includes(order.who) && world.march.leader !== order.who) Object.assign(draft.world.march, { leader: order.who, trail: [] })
       draft.world.walks[order.who] = { way, spent: 0 }
@@ -424,7 +437,20 @@ function use(draft: Draft, { who, object: key, how }: Extract<Order, { do: 'use'
   if (!object) return no('there is no such thing')
   if (!inReach(world, who, object)) return no('too far away')
   if (!usesOf(world, scene, key).includes(how)) return no(world.objects[key] === 'locked' ? 'it is locked' : 'that does not work here')
-  if (how === 'open' || how === 'unlock') draft.setObject(key, 'open', who)
+  if (how === 'open' || how === 'unlock') {
+    if (object.kind === 'trapdoor') {
+      // Friends step aside before the hatch goes up. Others may fall.
+      const after = { ...world, objects: { ...world.objects, [key]: 'open' as const } }
+      for (const id of marching(world, draft.deps.content)) {
+        const at = world.places[id]!
+        const surface = ground.surfaceAt(at)
+        if (surface < 0 || ground.open(surface, after.objects)) continue
+        const aside = placeNear(ground, at, nowOf(after, draft.deps.content, [id]), walkerOf(world.game, draft.deps.content, id), { height: at.height, within: 3 })
+        if (aside) { world.places[id] = placeAt(ground, aside, at.facing); delete world.walks[id] }
+      }
+    }
+    draft.setObject(key, 'open', who)
+  }
   if (how === 'close') {
     const inside = Object.values(world.places).some(({ x, y, layer }) => [...gatesBetween(ground, { x: x - 0.25, y, layer }, { x: x + 0.25, y, layer }), ...gatesBetween(ground, { x, y: y - 0.25, layer }, { x, y: y + 0.25, layer })].some((gate) => ground.gates[gate - 1]!.object === key))
     if (inside) return no('somebody stands in it')

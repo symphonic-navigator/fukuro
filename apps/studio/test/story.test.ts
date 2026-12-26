@@ -1,7 +1,7 @@
 // Every scene with a story names only what the story knows, and everybody of the story has a place in it.
 import { readdirSync, readFileSync } from 'node:fs'
 import { BASE_ASSETS } from '@fukuro/assets-base'
-import { battleMap, closedSquares, squareKey } from '@fukuro/crpg'
+import { battleMap } from '@fukuro/crpg'
 import { Catalog } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
@@ -37,8 +37,9 @@ describe.each(scenes)('%s', (_file, scene) => {
   })
   it('has somebody to play', () => expect(scene.creatures.some((c) => c.hero && (c.side ?? 'heroes') === 'heroes' && !c.character)).toBe(true))
   it('puts nobody into a wall or on somebody else', () => {
-    const closed = closedSquares(battleMap(scene, footprint, land))
-    const squares = scene.creatures.map((c) => squareKey({ x: Math.floor(c.at[0]), y: Math.floor(c.at[1]) }))
+    const { walls, obstacles } = battleMap(scene, footprint, land)
+    const closed = new Set([...walls, ...obstacles])
+    const squares = scene.creatures.map((c) => `${Math.floor(c.at[0])},${Math.floor(c.at[1])}`)
     for (const [i, square] of squares.entries()) expect(closed.has(square), scene.creatures[i]!.key).toBe(false)
     expect(new Set(squares).size).toBe(squares.length)
   })

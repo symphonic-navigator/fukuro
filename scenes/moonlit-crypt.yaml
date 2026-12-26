@@ -1,4 +1,5 @@
 name: The moonlit graveyard
+begins: fight
 size: [22, 18]
 floor: floor.meadow
 mood: night

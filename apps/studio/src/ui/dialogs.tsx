@@ -114,7 +114,7 @@ const KEYS: [string, string][] = [
   ['Click', 'Walk there, strike them, or whatever is armed'], ['Shift + click', '5-foot step'], ['1 to 0', 'Upper row of the skill bar; with Shift the lower row'], ['Tab', 'Next hero; whoever can act now takes over'], ['B', 'Book of skills and spells'], ['H, I', 'Numbers of the hero, and gear'], ['L', 'Combat log'], ['Drag a symbol', 'Move it to another slot; outside of the bar it goes away'], ['Space', 'End the turn, or skip what is playing'], ['P', 'Score: write the turn down, then play it. There Space plays, Escape takes the last note back, Delete removes the chosen one'], ['Enter', 'Send off a spell with fewer targets'], ['Escape, right click', 'Take back the last target or put the spell away'], ['F', 'Look at the one whose turn it is'], ['G', 'Show or hide the grid'],
 ]
 const EDIT_KEYS: [string, string][] = [['Click, drag', 'Select and move'], ['R', 'Turn a thing'], ['G', 'Show or hide the grid'], ['Delete', 'Remove'], ['Ctrl + D', 'Duplicate'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + S', 'Save the scene']]
-const STORY_KEYS: [string, string][] = [['Click', 'Walk there, talk to them, have a look at the golden marks'], ['Tab', 'Another hero goes first and does the talking'], ['1 to 0', 'Give this answer'], ['Space', 'Go on, or skip what is playing'], ['Escape', 'Walk away from a conversation'], ['J', 'Journal'], ['X, then click', 'Attack somebody']]
+const STORY_KEYS: [string, string][] = [['Click', 'Walk there, talk to them, use a door or a lever, have a look at the golden marks'], ['Tab', 'Another hero goes first and does the talking'], ['1 to 0', 'Give this answer'], ['Space', 'Go on, or skip what is playing'], ['Escape', 'Walk away from a conversation'], ['J', 'Journal'], ['X, then click', 'Attack somebody']]
 export function Help({ studio, onClose }: { studio: Studio; onClose: () => void }) {
   const list = (keys: [string, string][]) => <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">{keys.map(([key, what]) => <div key={key} className="contents"><dt className="font-bold text-jade">{key}</dt><dd>{what}</dd></div>)}</dl>
   const controller = (
@@ -126,10 +126,10 @@ export function Help({ studio, onClose }: { studio: Studio; onClose: () => void 
   return (
     <Dialog title="How it works" onClose={onClose}>
       {studio.pad.active && controller}
-      <p className="my-3">Pick something on the left and click into the scene. Select a creature to change what it wears, how it fights and who plays it. Then press Fight, or Play if the scene has a story.</p>
+      <p className="my-3">Pick something on the left and click into the scene. Select a creature to change what it wears, how it fights and who plays it. Then press Play and walk around, or Fight if the scene begins with one.</p>
       <h3 className="mb-1 text-lg font-bold">Editing</h3>{list(EDIT_KEYS)}
       <h3 className="mb-1 mt-4 text-lg font-bold">Fighting</h3>{list(KEYS)}
-      <h3 className="mb-1 mt-4 text-lg font-bold">In a story</h3>{list(STORY_KEYS)}
+      <h3 className="mb-1 mt-4 text-lg font-bold">Walking around</h3>{list(STORY_KEYS)}
       {!studio.pad.active && controller}
       <p className="mt-3 text-dim">On a touch screen the first tap shows what would happen, the second one does it.</p>
     </Dialog>

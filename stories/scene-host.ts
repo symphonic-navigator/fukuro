@@ -1,7 +1,7 @@
 // Lets "pnpm story check" play a story with the people of its scene: their skills, their bags.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { itemsForStory, prepare, sceneWorld, storyHost, storyItems, type StoryWords, type StoryWorld } from '@fukuro/crpg'
+import { groundOf, itemsForStory, prepare, sceneWorld, storyHost, storyItems, type StoryWords, type StoryWorld } from '@fukuro/crpg'
 import type { Content } from '@fukuro/rules'
 import { hero, rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions, loadRules } from '@fukuro/rules-data/node'
@@ -24,7 +24,7 @@ export function sceneHost(folder: string, scene: string, { parties = {}, words =
       ...read.scene.creatures.filter((c) => c.character !== undefined || c.monster !== undefined),
     ]
     const it = { ...read.scene, creatures: others }
-    return sceneWorld(it, prepare(it, rules))
+    return sceneWorld({ scene: it, content: rules, ground: groundOf(it, () => ({ blocks: 'none', x: 0, y: 0 })) }, prepare(it, rules))
   }
   return { rules, host: storyHost(rules, words), definitions: itemsForStory(rules), casts: { scene: cast(null), ...Object.fromEntries(Object.entries(parties).map(([name, heroes]) => [name, cast(heroes)])) } }
 }
