@@ -189,7 +189,7 @@ export class Studio {
     if (hit) this.commander?.click(hit, this.stepping)
   }
   /** Takes back the last thing that was said to be done. */
-  takeBack(): boolean { return this.table === this.tale ? (this.tale?.auto ? (this.tale.setAuto(false), true) : this.tale?.armed ? (this.tale.arm(false), true) : false) : (this.commander?.cancel() ?? false) }
+  takeBack(): boolean { return this.table === this.tale ? (this.tale?.armed ? (this.tale.arm(false), true) : false) : (this.commander?.cancel() ?? false) }
   setPad(part: Partial<PadView>): void {
     const old = this.pad
     this.pad = { ...old, ...part }

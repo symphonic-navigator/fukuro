@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { IDLE_PAD, looksSame } from '../src/pad/view.ts'
-import { follow, glide, settle, neighbour } from '../src/pad/steer.ts'
+import { drawn, follow, glide, settle, neighbour } from '../src/pad/steer.ts'
 
 test('the pointer glides as seen on the screen, whichever way the camera looks', () => {
   // Yaw 0 looks toward smaller y: stick up means smaller y, stick right means greater x.
@@ -22,6 +22,12 @@ test('a pointer that rests settles on the creature beside it, or on the square',
   expect(settle({ x: 9.8, y: 6.3 }, [ogre], false)).toEqual({ x: 9.5, y: 6.5 })
   // Bursts are aimed at the corners between squares.
   expect(settle({ x: 9.8, y: 6.3 }, [ogre], true)).toEqual({ x: 10, y: 6 })
+})
+test('while walking around, a pointer that rests is drawn to the closest thing, and otherwise stays where it is', () => {
+  const [door, lever] = [{ x: 6, y: 6, reach: 0.8 }, { x: 7, y: 6, reach: 0.8 }]
+  expect(drawn({ x: 6.6, y: 6 }, [door, lever])).toBe(lever)
+  expect(drawn({ x: 6.4, y: 6.1 }, [door, lever])).toBe(door)
+  expect(drawn({ x: 9.83, y: 6.3 }, [door, lever])).toBeNull()
 })
 test('the shoulder buttons go around the targets', () => {
   expect(neighbour(['a', 'b', 'c'], 'c', 1)).toBe('a')
