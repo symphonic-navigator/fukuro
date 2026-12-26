@@ -7,9 +7,11 @@ import { rollDie } from './dice.ts'
 import { facesOf } from './faces.ts'
 import type { EventBody, GameEvent } from './events.ts'
 import { evalExpr, parseDice, type Expr } from './expr.ts'
+import { syncFeatures } from './build.ts'
+import { alignmentAt, leanOf, movedTo, standingOn } from './leanings.ts'
 import { MOMENTS, type DamagePart, type Moment, type Moments, type Option } from './moments.ts'
 import { lookupName } from './registry.ts'
-import { BANDS, type Ability, type Action, type Duration, type Ends, type Feature, type Json, type Listener, type Skill, type When } from './schema.ts'
+import { BANDS, type Ability, type Action, type Duration, type Ends, type Feature, type Json, type Leaning, type Listener, type Skill, type When } from './schema.ts'
 import { baseParts, baseSpeed, checkKind, saveBase, skillRanks } from './stats.ts'
 import { BAG, type AttackSlot, type CreatureState, type GameState, type Instance, type ItemState, type Point } from './state.ts'
 
@@ -167,11 +169,11 @@ export class World {
   has(id: string, feature: string): boolean {
     return this.actives(id).some((active) => active.feature.id === feature)
   }
-  /** Does it match a creature type, subtype or alignment axis? */
+  /** Does it match a creature type, subtype, alignment axis or step of a leaning? */
   is(id: string, what: string | string[]): boolean {
     const creature = this.creature(id)
     const axes = { L: 'lawful', C: 'chaotic', G: 'good', E: 'evil' } as Record<string, string>
-    const traits = [creature.type, ...creature.subtypes, ...[...creature.alignment].map((letter) => axes[letter] ?? 'neutral')]
+    const traits = [creature.type, ...creature.subtypes, ...[...creature.alignment].map((letter) => axes[letter] ?? 'neutral'), ...this.content.leanings.flatMap((l) => standingOn(creature, l).map((s) => s.id))]
     return asList(what).some((entry) => traits.includes(entry))
   }
   /** The active instance of a feature on a creature, for reading or changing its state. */
@@ -262,6 +264,7 @@ export class World {
       if (family === 'stat') return this.stat(creature, key).total
       if (family === 'rule') return Number(this.rule(creature, key))
       if (family === 'uses') return this.usesLeft(creature, key)
+      if (family === 'leaning') return leanOf(this.creature(creature), this.content.leaning(name)).value
       if (name === 'spell.level') return Number(active?.instance.state['spellLevel'] ?? 0)
       throw new RuleError(`the value "${name}" is not known here`)
     })
@@ -371,6 +374,7 @@ export class World {
       if (!this.holds(active.feature.when, active, query) || !this.holds(listener.when, active, query)) continue
       this.runHandler(moment, listener, active, event)
     }
+    for (const leaning of this.content.leanings) if (leaning.on[moment]) this.runOwn(leaning, moment, event)
     return event
   }
   private listeners(moment: Moment): { active: Active; listener: Listener }[] {
@@ -550,7 +554,7 @@ export class World {
     this.run.unseen ||= options.unseen ?? false
     try {
       const before: Moments['check.before'] = { actor, target, skill: id, dc, bonus: 0, tags, automatic: null }
-      if (skill) this.runSkill(skill, 'check.before', before)
+      if (skill) this.runOwn(skill, 'check.before', before)
       this.emit('check.before', before)
       const stat = this.stat(actor, id, { tags, ...(target === null ? {} : { target }) })
       const roll = before.automatic === null ? this.d20(actor, id, tags) : null
@@ -558,7 +562,7 @@ export class World {
       const total = (roll?.natural ?? 0) + bonus
       const after: Moments['check.after'] = { actor, target, skill: id, dc: before.dc, tags, natural: roll?.natural ?? 0, total, success: before.automatic ?? total >= before.dc }
       this.emit('check.after', after)
-      if (skill) this.runSkill(skill, 'check.after', after)
+      if (skill) this.runOwn(skill, 'check.after', after)
       const parts = before.bonus ? [...stat.parts, { value: before.bonus, type: 'untyped' as const, label: 'situation', source: 'situation', counts: true }] : stat.parts
       const result = { success: after.success, natural: roll?.natural ?? null, bonus, total, dc: before.dc, parts }
       if (!this.run.unseen) this.log({ type: 'check', actor, ...(target === null ? {} : { target }), check: id, ...result, natural: roll?.natural ?? 0, faces: roll ? facesOf({ goal: before.dc, bonus, one: false, twenty: false }) : '' })
@@ -567,18 +571,45 @@ export class World {
       this.run.unseen = wasUnseen
     }
   }
-  /** The skill's own code: it speaks first before a check, and has the last word after it. */
-  private runSkill<M extends 'check.before' | 'check.after'>(skill: Skill, moment: M, event: Moments[M]): void {
-    for (const listener of asList<Listener>(skill.on[moment] ?? [])) {
-      const bearer = listener.as === 'target' ? event.target : event.actor
-      if (bearer === null) continue
-      // A skill has no memory, so writing to its state fails instead of being forgotten.
-      const instance: Instance = { id: skill.id, feature: skill.id, bearer: { kind: 'creature', id: bearer }, source: 'build', ends: [], state: Object.freeze({}) as Record<string, never> }
-      const feature = { id: skill.id, name: skill.name, tags: skill.tags, kind: 'class-feature', modifiers: [], rules: [], reductions: [], actions: [], features: [], attacks: [], resources: {}, state: {}, on: {}, prerequisites: [], worth: 0, stacking: 'ignore' } satisfies Feature
+  /** Code of a definition that nobody carries, such as a skill or a leaning. It works for whoever plays the role. */
+  private runOwn<M extends Moment>(owner: Skill | Leaning, moment: M, event: Moments[M]): void {
+    const { roles } = MOMENTS[moment]
+    const who = event as unknown as Record<string, unknown>
+    for (const listener of asList<Listener>((owner.on as Partial<Record<string, Listener | Listener[]>>)[moment] ?? [])) {
+      const bearer = who[listener.as === undefined || listener.as === 'anyone' ? roles[0]! : listener.as]
+      if (typeof bearer !== 'string' || !this.state.creatures[bearer]) continue
+      // It has no memory, so writing to its state fails instead of being forgotten.
+      const instance: Instance = { id: owner.id, feature: owner.id, bearer: { kind: 'creature', id: bearer }, source: 'build', ends: [], state: Object.freeze({}) as Record<string, never> }
+      const feature = { id: owner.id, name: owner.name, tags: owner.tags, kind: 'class-feature', modifiers: [], rules: [], reductions: [], actions: [], features: [], attacks: [], resources: {}, state: {}, on: {}, prerequisites: [], worth: 0, stacking: 'ignore' } satisfies Feature
       const active: Active = { feature, instance, bearer, owner: bearer, item: null, zone: null }
-      const other = bearer === event.actor ? event.target : event.actor
-      if (this.holds(listener.when, active, { tags: event.tags, ...(other === null ? {} : { target: other }) })) this.runHandler(moment, listener, active, event)
+      const other = roles.map((r) => who[r]).find((id): id is string => typeof id === 'string' && id !== bearer && this.state.creatures[id] !== undefined)
+      if (this.holds(listener.when, active, { tags: (who['tags'] as string[] | undefined) ?? [], ...(other === undefined ? {} : { target: other }) })) this.runHandler(moment, listener, active, event)
     }
+  }
+
+  // ---- leanings ----
+
+  /** Moves somebody along a leaning, such as towards heaven (more) or hell (less). Gives back the new value. */
+  lean(who: string, id: string, by: number, source = who): number {
+    this.mustWrite('lean')
+    const leaning = this.content.leaning(id)
+    const creature = this.creature(who)
+    if (creature.dead) return leanOf(creature, leaning).value
+    const event = this.emit('leaning.changing', { who, source, leaning: id, by })
+    // A listener may have moved it, too.
+    const last = leanOf(creature, leaning)
+    const { entered, left, ...now } = movedTo(leaning, last, last.value + event.by)
+    const moved = now.value - last.value
+    if (moved === 0) return last.value
+    const alignment = alignmentAt(leaning, now.value, creature.alignment)
+    const changed = alignment !== creature.alignment
+    creature.leanings[id] = now
+    creature.alignment = alignment
+    this.touch()
+    if (entered.length + left.length > 0) syncFeatures(this, who)
+    this.log({ type: 'leaning', who, source, leaning: id, by: moved, value: now.value, entered, left, alignment: changed ? alignment : null })
+    this.emit('leaning.changed', { who, source, leaning: id, by: moved, value: now.value, entered, left })
+    return now.value
   }
 
   // ---- saves ----

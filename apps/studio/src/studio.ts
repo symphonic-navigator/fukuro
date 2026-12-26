@@ -28,7 +28,7 @@ import { keep, listScenes, recall, storeScene, storeSave } from './storage.ts'
 import { Closeup } from './story/closeup.ts'
 import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale } from './story/tale.ts'
-import { currentActor, look, type AnyCommand } from '@fukuro/rules'
+import { currentActor, look, looksOf, type AnyCommand } from '@fukuro/rules'
 
 export const content = rulesContent(definitions, itemsOfStories(stories, definitions))
 export const library = new Library(stories, content)
@@ -387,10 +387,11 @@ export class Studio {
   /** The picture of a creature in the fight, as it is now. `whole` without the frame around the face. */
   pictureOf(id: string, health: number, whole = false): Picture | undefined {
     const portrait = this.session?.portraits[id]
-    return portrait && this.pictureFrom(portrait, health, whole)
+    const creature = this.session?.snapshot.shown.creatures[id]
+    return portrait && this.pictureFrom(portrait, health, whole, creature && looksOf(creature, content.leanings))
   }
-  pictureFrom(portrait: Portrait, health = 1, whole = false): Picture | undefined {
-    const src = this.album.find(pictureNow(portrait, { health })) ?? this.album.find(portrait.picture)
+  pictureFrom(portrait: Portrait, health = 1, whole = false, asked: readonly string[] = []): Picture | undefined {
+    const src = this.album.find(pictureNow(portrait, { health, asked })) ?? this.album.find(portrait.picture)
     return src ? { src, ...(whole ? {} : { frame: portrait.frame }) } : undefined
   }
   /** Puts something on, takes it off, picks it up: an order in a fight, done at once between fights. Says why not. */

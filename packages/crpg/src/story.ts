@@ -1,5 +1,5 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, answer, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, whyNot, type Command, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
+import { addItem, answer, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, leanOf, leanOfParty, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, whyNot, type Command, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
 import { createStory, nameOf, readContent, type AnyHook, type Story } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
@@ -36,13 +36,20 @@ const OTHERS = 'bystanders'
 const ROUND = 6
 
 const bare = (id: string) => id.slice(id.indexOf('.') + 1)
+/** Each leaning is a fact by its own name, such as heaven-and-hell. */
+const LEANINGS = (content: Content): NonNullable<StoryWords['facts']> => Object.fromEntries(content.leanings.flatMap((l) => [
+  [bare(l.id), { kind: 'number' as const, doc: `${l.name}: from ${l.min} (${l.low.name}) to ${l.max} (${l.high.name}).`, read: (w: World, who: string) => leanOf(w.creature(who), l).value }],
+  [`party-${bare(l.id)}`, { kind: 'number' as const, doc: `${l.name}: the average of the party.`, from: [bare(l.id)], read: (w: World) => leanOfParty(w, l.id) }],
+]))
 const FACTS = (content: Content): NonNullable<StoryWords['facts']> => ({
+  ...LEANINGS(content),
+  leaning: { kind: 'set', values: content.leanings.flatMap((l) => l.steps.map((s) => s.id)), from: content.leanings.map((l) => bare(l.id)), doc: 'The steps somebody stands on, such as touched-by-heaven.', read: (w, who) => content.leanings.flatMap((l) => standingOn(w.creature(who), l).map((s) => s.id)) },
   level: { kind: 'number', doc: 'Character level, or hit dice.', read: (w, who) => w.stat(who, 'level').total },
   class: { kind: 'set', values: [...content.ofKind('class'), ...content.ofKind('archetype')].map((d) => bare(d.id)), doc: 'Classes and archetypes.', read: (w, who) => w.creature(who).progressions.flatMap((p) => (kindOf(p.id) === 'class' ? [bare(p.id), ...p.archetypes.map(bare)] : [])) },
   trained: { kind: 'set', values: content.ofKind('skill').map((d) => bare(d.id)), doc: 'Skills with at least one rank. Some can only be used with training.', read: (w, who) => content.ofKind('skill').filter((s) => skillRanks(w, who, s.id) > 0).map((s) => bare(s.id)) },
   path: { kind: 'set', values: content.ofKind('path').map((d) => bare(d.id)), doc: 'Mythic paths.', read: (w, who) => w.creature(who).progressions.filter((p) => kindOf(p.id) === 'path').map((p) => bare(p.id)) },
   ancestry: { kind: 'text', values: content.ofKind('ancestry').map((d) => bare(d.id)), doc: 'Such as dwarf.', read: (w, who) => { const { ancestry } = w.creature(who); return ancestry === null ? null : bare(ancestry) } },
-  alignment: { kind: 'text', values: ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'], doc: 'In letters, such as LG.', read: (w, who) => w.creature(who).alignment },
+  alignment: { kind: 'text', values: ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'], doc: 'In letters, such as LG.', from: content.leanings.filter((l) => l.alignment.length > 0).map((l) => bare(l.id)), read: (w, who) => w.creature(who).alignment },
   type: { kind: 'text', doc: 'What kind of creature, such as humanoid or undead.', read: (w, who) => w.creature(who).type },
   money: { kind: 'number', doc: 'What the party has, in gold pieces. The same for everybody in it.', read: (w) => (w.state.containers[BAG]?.money ?? 0) / COPPER },
   feature: { kind: 'set', values: content.ofKind('feature').map((d) => bare(d.id)), doc: 'Feats, class features, spells at work and conditions.', read: (w, who) => content.ofKind('feature').filter((f) => w.has(who, f.id)).map((f) => bare(f.id)) },
@@ -110,10 +117,14 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
   return {
     vocabulary: {
       skills: checkNames(content),
-      facts: docs(facts, 'kind', 'values', 'doc') as Vocabulary['facts'],
+      facts: docs(facts, 'kind', 'values', 'doc', 'from') as Vocabulary['facts'],
       effects: {
         ...(docs(effects, 'params', 'doc') as Vocabulary['effects']),
         join: { params: { character: 'character' }, doc: 'Somebody joins the party.' },
+        ...(content.leanings.length === 0 ? {} : { lean: {
+          params: { ...Object.fromEntries(content.leanings.map((l) => [`${bare(l.id)}?`, 'number' as const])), 'character?': 'character' as const, 'party?': 'flag' as const },
+          doc: `Somebody leans more to one side: ${content.leanings.map((l) => `"${bare(l.id)}" below 0 is towards ${l.low.name}, above towards ${l.high.name}`).join('; ')}. Without a character it is whoever talks, or the main character. "party: true" is everybody.`,
+        } }),
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
         arrive: { params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
         'set-object': { params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down.' },
@@ -170,6 +181,13 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
         case 'join':
           if (creature === undefined) throw new Error(`${character} cannot join: nobody has said which creature of the rules they are.`)
           return edit({ ...world, here: without(world.here, character) }, (w) => { joinParty(w, creature); w.creature(creature).side = HEROES; w.creature(creature).controller = 'player'; w.touch() })
+        case 'lean': {
+          const { present, main } = party(world)
+          const named = effect.with['party'] === true ? present : [String(effect.with['character'] ?? who ?? main)]
+          // Somebody without a sheet leans nowhere.
+          const leaning = named.map((c) => creatureOf(world, c)).filter((c) => c !== undefined && world.game.creatures[c]) as string[]
+          return edit(world, (w) => { for (const c of leaning) for (const l of content.leanings) if (bare(l.id) in effect.with) w.lean(c, l.id, Number(effect.with[bare(l.id)])) })
+        }
         case 'part': return { ...(creature === undefined ? world : edit(world, (w) => { leaveParty(w, creature); w.creature(creature).side = OTHERS; w.touch() })), here: [...without(world.here, character), character] }
         case 'arrive': return { ...world, here: [...without(world.here, character), character] }
         case 'set-object': {

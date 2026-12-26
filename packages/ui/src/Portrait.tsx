@@ -1,5 +1,5 @@
 // A drawn stand-in for a portrait, from the same words that describe the figure on the table. A picture, if there is one, wins.
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 
 export interface Face {
   kind?: 'humanoid' | 'beast' | 'spider'
@@ -7,13 +7,17 @@ export interface Face {
   ears?: 'pointed' | 'big'; nose?: 'long'; tusks?: boolean; beard?: string; bones?: boolean; ghost?: boolean
   hat?: 'wizard' | 'hood' | 'helmet'
   fur?: string; snout?: 'long' | 'short'
+  /** Light on the face, from above or from below, between 0 and 1: what somebody leans to. */
+  glow?: { color: string; from: 'above' | 'below'; strength: number }
+  /** What grows on a drawn face. A painted one has pictures of its own for that. */
+  grown?: 'halo' | 'horns'
 }
 /** A painted portrait, 5 by 7. `frame` is the square over the face: its left and top as shares of the picture, its side as a share of the width. */
 export interface Picture { src: string; frame?: { x: number; y: number; side: number } }
 const shade = (color: string, by: number) => `color-mix(in oklab, ${color}, ${by < 0 ? 'black' : 'white'} ${Math.abs(by)}%)`
 
 export function Portrait({ face, picture, name, back = '#3a262a' }: { face: Face; picture?: Picture | undefined; name: string; back?: string }) {
-  if (picture) return <Painted picture={picture} name={name} />
+  if (picture) return <Painted picture={picture} name={name} glow={face.glow} />
   const { kind = 'humanoid' } = face
   return (
     <svg className="ui-portrait" viewBox="0 0 64 72" preserveAspectRatio="xMidYMid slice" role="img" aria-label={name}>
@@ -21,11 +25,24 @@ export function Portrait({ face, picture, name, back = '#3a262a' }: { face: Face
       <circle cx="32" cy="26" r="30" fill={shade(back, 16)} />
       {kind === 'humanoid' ? <Humanoid {...face} /> : kind === 'spider' ? <Spider {...face} /> : <Beast {...face} />}
       <path d="M0 72V58Q32 68 64 58V72Z" fill="#0005" />
+      {face.grown === 'halo' && <ellipse cx="32" cy="8" rx="15" ry="4" fill="none" stroke="#ffe59a" strokeWidth="2.4" />}
+      {face.grown === 'horns' && <path d="M19 19Q9 14 13 2 16 11 26 13ZM45 19Q55 14 51 2 48 11 38 13Z" fill="#2a1512" stroke="#ff7a45" strokeWidth=".8" />}
+      <Glow glow={face.glow} box={[0, 0, 64, 72]} />
     </svg>
   )
 }
+function Glow({ glow, box: [x, y, width, height] }: { glow: Face['glow']; box: [number, number, number, number] }) {
+  const id = useId()
+  if (!glow || glow.strength <= 0) return null
+  return (
+    <g className="ui-portrait-glow" opacity={Math.min(1, glow.strength)}>
+      <radialGradient id={id} cx=".5" cy={glow.from === 'above' ? 0 : 1} r=".85"><stop offset="0" stopColor={glow.color} stopOpacity=".95" /><stop offset=".55" stopColor={glow.color} stopOpacity=".35" /><stop offset="1" stopColor={glow.color} stopOpacity="0" /></radialGradient>
+      <rect x={x} y={y} width={width} height={height} fill={`url(#${id})`} />
+    </g>
+  )
+}
 /** When the picture changes, for example to a wounded face, the new one fades in over the old one. */
-function Painted({ picture: { src, frame }, name }: { picture: Picture; name: string }) {
+function Painted({ picture: { src, frame }, name, glow }: { picture: Picture; name: string; glow: Face['glow'] }) {
   const last = useRef({ now: src, before: null as string | null })
   if (last.current.now !== src) last.current = { now: src, before: last.current.now }
   const { before } = last.current
@@ -35,6 +52,7 @@ function Painted({ picture: { src, frame }, name }: { picture: Picture; name: st
     <svg className="ui-portrait" viewBox={`${x * 5} ${y * 7} ${side * 5} ${frame ? side * 5 : 7}`} preserveAspectRatio="xMidYMid slice" role="img" aria-label={name}>
       {before && <image href={before} {...box} />}
       <image key={src} href={src} {...box} className={before ? 'ui-portrait-new' : undefined} />
+      <Glow glow={glow} box={[x * 5, y * 7, side * 5, frame ? side * 5 : 7]} />
     </svg>
   )
 }

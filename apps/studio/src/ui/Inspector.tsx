@@ -1,6 +1,6 @@
 // What is selected, and everything about it that can be changed.
 import type { SceneCreature, SceneSecret } from '@fukuro/crpg'
-import { look, SLOTS, type ItemSpec, type Slot } from '@fukuro/rules'
+import { look, looksOf, SLOTS, type ItemSpec, type Slot } from '@fukuro/rules'
 import { Portrait } from '@fukuro/ui'
 import { useState } from 'react'
 import { kinOf } from '../game/kin.ts'
@@ -158,7 +158,7 @@ function CreatureSheet({ studio, entry }: { studio: Studio; entry: SceneCreature
       <input id="creature-name" key={creature.name} aria-label="Name" className="title w-full rounded border border-transparent bg-transparent py-1 text-3xl hover:border-line focus:border-line" defaultValue={creature.name}
         onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== creature.name) change((c) => { c.name = name; if (c.hero) c.hero.name = name }) }} />
       <button className="flex items-center gap-3 rounded text-left hover:bg-raised" onClick={() => setPainting(true)}>
-        <span className="size-20 flex-none overflow-hidden rounded"><Portrait face={face} picture={entry.portrait && studio.pictureFrom(entry.portrait)} name="" /></span>
+        <span className="size-20 flex-none overflow-hidden rounded"><Portrait face={face} picture={entry.portrait && studio.pictureFrom(entry.portrait, 1, false, looksOf(creature, content.leanings))} name="" /></span>
         <span className="text-jade underline">{entry.portrait ? 'Change the portrait' : 'Give a portrait'}</span>
       </button>
       {painting && (

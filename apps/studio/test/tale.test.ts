@@ -160,6 +160,20 @@ describe('talking', () => {
     expect(game.tale.news.at(-1)).toMatchObject({ title: 'You have now', text: 'Cellar key' })
   })
 })
+describe('heaven and hell', () => {
+  it('whoever threatens Odo comes closer to hell, and everybody hears of it', async () => {
+    const game = open({ leader: 'pell' })
+    await clickOn(game, 'hedda')
+    await say(game, 'ask-cellar', 'promise', 'bye')
+    await clickOn(game, 'odo')
+    await say(game, 'ask-key', 'press-odo')
+    const { creatures } = game.tale.now.world.game
+    expect([creatures['pell']!.leanings['leaning.heaven-and-hell']?.value, creatures['brana']!.leanings]).toEqual([-10, {}])
+    if (game.tale.talk) { game.tale.talk.view.options.some((o) => o.id.startsWith('no-beer')) && await say(game, 'no-beer') }
+    expect(game.tale.news.filter((n) => n.kind === 'leaning').map((n) => [n.title, n.text])).toEqual([['Closer to hell', 'Pell']])
+  })
+})
+
 describe('breaking in', () => {
   it('is a matter of strength, and has consequences', async () => {
     const game = open()
