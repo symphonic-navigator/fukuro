@@ -3,6 +3,7 @@
 A browser CRPG engine. Design: `docs/specs`. How to write content (weapons, spells, classes, monsters, mythic paths): **read `docs/authoring/README.md` first**, `docs/authoring/reference.md` lists every hook. **Step-by-step recipes for agents: `docs/cookbook/README.md`.**
 
 - Quests and dialogues: `packages/story`, recipes in the cookbook, every field in `docs/authoring/story.md`. After writing any: `pnpm story stamp <folder>` and `pnpm story check <folder>`. `packages/story` imports nothing of ours and never names content.
+- Find story content by meaning, in any language: `shiori search "…"`. Run `shiori sync` before you commit changed stories. How, and how to install it: `docs/cookbook/search-the-story.md`.
 - **Agentic first.** Every place where the engine can be extended has a recipe in `docs/cookbook` that an agent can follow without reading the engine. A pull request that adds or changes such a place adds or updates its recipe. Without it the work is not finished.
 - `pnpm check` is what the CI runs. While you work: `pnpm validate`, `npx vitest run packages/rules-data`, `pnpm typecheck`. After changing handlers, stats, rules, moments or the schemas of the story: `pnpm reference`.
 - `packages/rules` imports nothing and never names content. Content never needs a line in `packages/rules` that mentions it; if a hook is missing, add a general one.
