@@ -1,0 +1,6 @@
+id: feature.in-debt
+name: In Debt
+text: One entry in the ledger. When the Bailiff collects, each one costs 1d6 hit points. Settle up in time, or stop hitting him.
+kind: condition
+stacking: stack
+actions: [action.settle-up]

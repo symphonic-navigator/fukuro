@@ -1,0 +1,12 @@
+id: feature.demon-traits
+name: Demon
+text: Immune to electricity and poison, hard to burn, freeze or corrode. Its claws and weapons are evil.
+kind: monster-ability
+tags: [counts-as-evil, counts-as-chaotic]
+modifiers:
+  - { stat: resist.acid, value: 10 }
+  - { stat: resist.cold, value: 10 }
+  - { stat: resist.fire, value: 10 }
+rules:
+  - { rule: immune.electricity, set: true }
+  - { rule: immune.poison, set: true }

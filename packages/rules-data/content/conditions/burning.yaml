@@ -1,0 +1,9 @@
+id: feature.burning
+name: Burning
+text: On fire. Hurts at the start of each turn. Rolling on the ground can put it out.
+kind: condition
+tags: [fire]
+state: { sides: 4 }
+actions: [action.put-out-flames]
+on:
+  turn.started: { handler: suffer, params: { sides: state.sides, type: fire } }

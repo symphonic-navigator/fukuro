@@ -1,8 +1,10 @@
 // Every asset on one table, to look at. Open /gallery.html, with ?gl for WebGL 2 and ?mood=day.
+// ?monsters shows every creature that has a look, ?monsters=devil,wolf those with these words in their names.
 // ?poses=figure.brana&weapon=greatsword shows one figure frozen in all its poses.
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { HERO_ASSETS } from '@fukuro/assets-heroes'
 import { Catalog, Stage, type ActorView, type FigureAsset, type Look, type Mood, type PoseName, type QualityChoice } from '@fukuro/render'
+import { MONSTERS } from './game/looks.ts'
 
 const query = new URLSearchParams(location.search)
 const without = (part: string) => query.get('without')?.split(',').includes(part) ?? false
@@ -57,6 +59,13 @@ if (query.has('poses')) {
       const look: Look = { asset: 'figure.frozen', pose, t: i / (pose === 'walk' ? 10 : 7), weapon: query.get('weapon') ?? 'greatsword' }
       actors.push({ id: `${pose} ${i}`, label: '', look, space: 1, at: { x: 1 + i * 2, y: 1 + row * 2 }, color: '#4aa3ff', posture: 'standing', facing: Number(query.get('facing') ?? 45) })
     }
+  })
+}
+if (query.has('monsters')) {
+  actors.length = 0
+  const words = query.get('monsters')!.split(',')
+  Object.entries(MONSTERS).filter(([id]) => words.some((word) => id.includes(word))).forEach(([id, look], i) => {
+    actors.push({ id, label: id.replace('creature.', ''), look, space: 1, at: { x: 1 + (i % 6) * 2.4, y: 3 + Math.floor(i / 6) * 2.4 }, color: '#e0523f', posture: 'standing', facing: 45 })
   })
 }
 const only = query.get('only')?.split(',')

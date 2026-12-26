@@ -1,0 +1,18 @@
+id: creature.small-water-elemental
+name: Small Water Elemental
+text: A wave that does not break. You might.
+cr: 1
+type: outsider
+subtypes: [water, elemental, extraplanar]
+alignment: N
+size: small
+speed: 20
+scores: { str: 14, dex: 10, con: 13, int: 4, wis: 11, cha: 11 }
+hitDice: 2
+hitDie: 10
+bab: 2
+saves: { fort: 3, ref: 3, will: 0 }
+naturalArmor: 6
+attacks: [{ name: Slam, damage: 1d6, types: [bludgeoning] }]
+features: [feature.darkvision, feature.natural-weapons, feature.elemental-traits, feature.power-attack]
+skills: { perception: 4, stealth: 4, swim: 12 }

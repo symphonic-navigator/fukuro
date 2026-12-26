@@ -1,0 +1,6 @@
+id: feature.whirlwind
+name: Whirlwind
+text: Once per fight it turns into a small storm.
+kind: monster-ability
+actions: [action.whirlwind]
+resources: { whirlwind: { max: 1, per: combat } }

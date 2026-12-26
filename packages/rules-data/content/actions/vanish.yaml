@@ -1,0 +1,5 @@
+id: action.vanish
+name: Vanish
+text: Turns invisible until it attacks.
+target: { kind: self }
+apply: [{ feature: feature.invisible, duration: { minutes: 6 } }]

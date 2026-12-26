@@ -1,0 +1,8 @@
+id: action.whirlwind
+name: Whirlwind
+text: Every enemy within 5 feet needs a Reflex save, or takes 1d6 and more and lands on the ground.
+target: { kind: burst, size: 5, who: enemies }
+uses: whirlwind
+save: { type: ref, dc: "10 + floor(level / 2) + mod.str", effect: negates }
+damage: [{ dice: 1d6, bonus: mod.str, type: bludgeoning }]
+apply: [{ feature: feature.prone }]

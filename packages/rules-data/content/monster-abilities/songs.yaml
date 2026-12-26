@@ -1,0 +1,8 @@
+id: feature.songs
+name: Songs
+text: Knows two songs. One mends, the other one breaks.
+kind: monster-ability
+actions: [action.mending-note, action.shattering-note]
+resources: { mending: { max: 3, per: rest }, shattering: { max: 1, per: combat } }
+state: { wait: 0 }
+on: { turn.started: { handler: recharge, params: { uses: shattering, dice: 1d4 } } }

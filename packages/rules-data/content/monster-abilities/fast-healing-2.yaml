@@ -1,0 +1,5 @@
+id: feature.fast-healing-2
+name: Fast Healing 2
+text: Regains 2 hit points at the start of each turn.
+kind: monster-ability
+modifiers: [{ stat: fast-healing, value: 2 }]

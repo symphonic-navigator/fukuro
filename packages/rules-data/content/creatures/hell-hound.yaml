@@ -1,0 +1,18 @@
+id: creature.hell-hound
+name: Hell Hound
+text: Fetches souls. Do not throw sticks, they catch fire.
+cr: 3
+type: outsider
+subtypes: [extraplanar, fire]
+alignment: LE
+size: medium
+speed: 40
+scores: { str: 13, dex: 13, con: 15, int: 6, wis: 10, cha: 6 }
+hitDice: 4
+hitDie: 10
+bab: 4
+saves: { fort: 4, ref: 4, will: 1 }
+naturalArmor: 5
+attacks: [{ name: Bite, damage: 1d8, types: [piercing, slashing, bludgeoning], features: [feature.fire-bite] }]
+features: [feature.darkvision, feature.natural-weapons, feature.four-legs, feature.fire-body, feature.fire-breath, feature.improved-initiative]
+skills: { acrobatics: 7, perception: 7, stealth: 12, survival: 7 }

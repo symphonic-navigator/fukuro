@@ -1,0 +1,6 @@
+id: feature.aura-of-menace
+name: Aura of Menace
+text: Enemies within 20 feet need a Will save, or lose 2 on attacks, armor class and saves until they manage to hit it.
+kind: monster-ability
+on:
+  turn.started: { as: anyone, handler: daunt, params: { feature: feature.menaced, feet: 20, save: will, dc: "12 + floor(level / 2) + mod.cha", duration: combat } }

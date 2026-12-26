@@ -1,0 +1,5 @@
+id: feature.reduction-10-evil
+name: Damage Reduction 10/evil
+text: The first 10 points of each hit are ignored, unless the weapon is evil.
+kind: monster-ability
+reductions: [{ amount: 10, bypass: [evil] }]

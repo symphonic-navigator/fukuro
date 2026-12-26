@@ -1,0 +1,6 @@
+id: feature.imp-sting
+name: Poisonous Sting
+text: Fortitude save, or the poison takes 1d2 Dexterity now and for up to five more rounds. One save ends it.
+kind: monster-ability
+on:
+  damage.dealt: { as: source, handler: apply-on-hit, params: { feature: feature.imp-poison, duration: { rounds: 6 }, save: { type: fort, dc: "10 + floor(level / 2) + mod.con + 2" } }, when: { using: this-item } }

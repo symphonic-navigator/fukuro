@@ -1,0 +1,5 @@
+id: feature.spell-resistance-6
+name: Spell Resistance 6
+text: Spells need a caster level check of 6 to touch it.
+kind: monster-ability
+modifiers: [{ stat: spell-resistance, value: 6 }]

@@ -1,0 +1,7 @@
+id: feature.flight
+name: Flight
+text: Hovers above the ground. Cannot be tripped, and rough ground does not matter.
+kind: monster-ability
+rules:
+  - { rule: immune.trip, set: true }
+  - { rule: ignores-difficult-terrain, set: true }

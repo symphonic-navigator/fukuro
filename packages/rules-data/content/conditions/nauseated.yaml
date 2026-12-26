@@ -1,0 +1,5 @@
+id: feature.nauseated
+name: Nauseated
+text: Only one move action per turn.
+kind: condition
+rules: [{ rule: move-only, set: true }]

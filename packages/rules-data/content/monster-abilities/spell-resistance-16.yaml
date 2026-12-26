@@ -1,0 +1,5 @@
+id: feature.spell-resistance-16
+name: Spell Resistance 16
+text: Spells need a caster level check of 16 to touch it.
+kind: monster-ability
+modifiers: [{ stat: spell-resistance, value: 16 }]

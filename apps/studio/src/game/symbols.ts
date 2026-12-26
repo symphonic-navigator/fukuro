@@ -3,6 +3,7 @@ import type { Ability } from '@fukuro/crpg'
 import type { Look } from '@fukuro/render'
 import type { Action, Content, GameState, World } from '@fukuro/rules'
 import type { Face, GlyphName, Mark } from '@fukuro/ui'
+import { ELEMENT_COLORS } from '@fukuro/assets-base'
 import { colorOfAction } from './cues.ts'
 import { lookOf, shapeOf } from './looks.ts'
 
@@ -15,7 +16,7 @@ const ACTIONS: Record<string, GlyphName> = {
   'action.cure-light-wounds': 'heal', 'action.cure-moderate-wounds': 'heal', 'action.cure-serious-wounds': 'heal', 'action.daze': 'spiral', 'action.deadly-aim': 'aim', 'action.dispel-magic': 'unravel', 'action.divine-favor': 'star',
   'action.enlarge-person': 'grow', 'action.fight-defensively': 'guard', 'action.fire-bolt': 'flame', 'action.fireball': 'fireball', 'action.force-missile': 'missiles', 'action.hand-of-the-apprentice': 'throw', 'action.haste': 'wing',
   'action.hold-person': 'lock', 'action.invisibility': 'unseen', 'action.lightning-bolt': 'bolt', 'action.mage-armor': 'armor', 'action.magic-missile': 'missiles', 'action.mirror-image': 'mirror', 'action.power-attack': 'power',
-  'action.prayer': 'bless', 'action.ray-of-frost': 'frost', 'action.rebuke-death': 'heart', 'action.scorching-ray': 'ray', 'action.searing-light': 'ray', 'action.shield': 'shield', 'action.shield-of-faith': 'ward',
+  'action.prayer': 'bless', 'action.put-out-flames': 'flame', 'action.settle-up': 'scroll', 'action.ray-of-frost': 'frost', 'action.rebuke-death': 'heart', 'action.scorching-ray': 'ray', 'action.searing-light': 'ray', 'action.shield': 'shield', 'action.shield-of-faith': 'ward',
   'action.sleep': 'sleep', 'action.slow': 'snail', 'action.spiritual-weapon': 'spirit', 'action.stabilize': 'drop', 'action.strength-surge': 'fist', 'action.summon-monster-1': 'paw', 'action.wake': 'rise',
   'action.web': 'web',
 }
@@ -57,15 +58,16 @@ export const markOf = (cost: Ability['cost']): Mark => (cost === 'full-round' ||
 
 /** Symbols for what lies on a creature. */
 const EFFECTS: [RegExp, GlyphName][] = [
-  [/bless|prayer/, 'bless'], [/bane|shaken|fright|fear/, 'skull'], [/asleep|unconscious|knocked/, 'sleep'], [/prone/, 'trip'], [/web|entangled/, 'web'], [/held|halted|paraly|stun/, 'lock'], [/daze|confus/, 'spiral'], [/blind/, 'unseen'],
-  [/bleed|poison|dying/, 'drop'], [/haste/, 'wing'], [/slow/, 'snail'], [/invisib/, 'unseen'], [/mirror/, 'mirror'], [/faith|shield/, 'shield'], [/armor/, 'armor'], [/bull/, 'bull'], [/enlarge/, 'grow'], [/rage/, 'rage'], [/favor/, 'star'], [/defen/, 'guard'], [/power/, 'power'],
+  [/burning/, 'flame'], [/in-debt/, 'scroll'], [/bless|prayer|smiting/, 'bless'], [/bane|shaken|fright|fear|menace/, 'skull'], [/asleep|unconscious|knocked/, 'sleep'], [/prone/, 'trip'], [/web|entangled/, 'web'], [/held|halted|paraly|stun/, 'lock'], [/daze|confus/, 'spiral'], [/blind/, 'unseen'],
+  [/bleed|poison|dying|infernal-wound/, 'drop'], [/haste/, 'wing'], [/slow/, 'snail'], [/invisib/, 'unseen'], [/mirror/, 'mirror'], [/faith|shield/, 'shield'], [/armor/, 'armor'], [/bull/, 'bull'], [/enlarge/, 'grow'], [/rage/, 'rage'], [/favor/, 'star'], [/defen/, 'guard'], [/power/, 'power'],
 ]
 export const symbolOfEffect = (feature: string, harms: boolean): Symbol => ({ glyph: EFFECTS.find(([pattern]) => pattern.test(feature))?.[1] ?? 'star', color: harms ? '#ff8a75' : '#8fe0c8' })
 
 export function faceFrom(look: Look): Face {
   if (look.asset === 'figure.spider') return { kind: 'spider' }
-  if (look.asset === 'figure.beast') return { kind: 'beast', fur: String(look['fur'] ?? '#6f6a66'), snout: look['kind'] === 'dog' || look['kind'] === 'wolf' ? 'long' : 'short' }
-  const { skin, hair, cloth, trim, eyes, ears, nose, tusks, beard, bones, ghost, hat } = look as Face
-  return Object.fromEntries(Object.entries({ skin, hair, cloth, trim, eyes, ears, nose, tusks, beard, bones, ghost, hat }).filter(([, value]) => value !== undefined)) as Face
+  if (look.asset === 'figure.elemental' || look.asset === 'figure.light') return { kind: 'element', skin: String(look['color'] ?? (ELEMENT_COLORS as Record<string, string>)[String(look['kind'])] ?? '#ffe9a0'), eyes: look['kind'] === 'earth' ? '#ffc24a' : '#ffffff' }
+  if (look.asset === 'figure.beast') return { kind: 'beast', fur: String(look['fur'] ?? '#6f6a66'), snout: look['kind'] === 'dog' || look['kind'] === 'wolf' ? 'long' : 'short', ...(look['eyes'] ? { eyes: String(look['eyes']) } : {}) }
+  const { skin, hair, cloth, trim, eyes, ears, nose, tusks, beard, bones, ghost, hat, halo } = look as Face
+  return Object.fromEntries(Object.entries({ skin, hair, cloth, trim, eyes, ears, nose, tusks, beard, bones, ghost, hat, halo, horns: look['horns'] ? true : undefined }).filter(([, value]) => value !== undefined)) as Face
 }
 export const faceOf = (w: World, id: string): Face => faceFrom(lookOf(w, id))

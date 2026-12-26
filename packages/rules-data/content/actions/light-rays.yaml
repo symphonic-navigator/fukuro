@@ -1,0 +1,7 @@
+id: action.light-rays
+name: Light Rays
+text: Two rays, each a ranged touch attack for 1d6. No skin is thick enough.
+target: { kind: creature, who: enemies, range: 30 }
+attack: ranged-touch
+shots: 2
+damage: [{ dice: 1d6, type: untyped }]

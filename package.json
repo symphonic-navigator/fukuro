@@ -17,6 +17,7 @@
     "new": "node scripts/new.ts",
     "explain": "node scripts/explain.ts",
     "sim": "node scripts/sim.ts",
+    "balance": "node scripts/balance.ts",
     "story": "node scripts/story.ts",
     "game": "node scripts/game.ts",
     "test": "vitest run"

@@ -1,0 +1,7 @@
+id: action.fire-breath
+name: Fire Breath
+text: 2d6 fire damage in a 10-foot cone, half after a Reflex save.
+target: { kind: cone, size: 10 }
+uses: breath
+save: { type: ref, dc: "10 + floor(level / 2) + mod.con", effect: half }
+damage: [{ dice: 2d6, type: fire }]

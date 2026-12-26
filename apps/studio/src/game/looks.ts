@@ -4,7 +4,7 @@ import type { ActorView, Look } from '@fukuro/render'
 
 const HUMANOID = 'figure.humanoid'
 /** Size of the figure as the stat block has it; growing makes it bigger. */
-const MONSTERS: Record<string, Look> = {
+export const MONSTERS: Record<string, Look> = {
   'creature.goblin': { asset: HUMANOID, height: 0.66, head: 1.45, hunch: 0.5, ears: 'big', nose: 'long', skin: '#7d9444', eyes: '#ffdf4a', cloth: '#6b4a2a' },
   'creature.orc': { asset: HUMANOID, height: 1.08, bulk: 1.3, hunch: 0.25, skin: '#6f8a5b', tusks: true, cloth: '#6a4632', hair: '#181412' },
   'creature.ogre': { asset: HUMANOID, height: 1.75, bulk: 1.65, head: 0.85, hunch: 0.3, arms: 1.15, skin: '#b08a5a', cloth: '#6b5236', tusks: true },
@@ -18,6 +18,28 @@ const MONSTERS: Record<string, Look> = {
   'creature.dire-rat': { asset: 'figure.beast', kind: 'rat', size: 0.42, fur: '#54483e' },
   'creature.fire-beetle': { asset: 'figure.beast', kind: 'beetle', size: 0.5, fur: '#5b2c18' },
   'creature.giant-spider': { asset: 'figure.spider', size: 0.7 },
+  // Hell
+  'creature.lemure': { asset: HUMANOID, height: 0.85, bulk: 1.7, head: 0.8, hunch: 0.9, arms: 1.2, skin: '#b98a72', cloth: '#a87862', trim: '#a87862', eyes: '#f4e6b0', claws: true },
+  'creature.imp': { asset: HUMANOID, height: 0.48, head: 1.35, bulk: 0.85, skin: '#a8322a', cloth: '#3a1c1c', eyes: '#ffe04a', nose: 'long', ears: 'pointed', horns: 'small', tail: true, wings: 'bat', wingColor: '#6d1f1c' },
+  'creature.dretch': { asset: HUMANOID, height: 0.72, head: 1.25, bulk: 1.6, arms: 1.3, hunch: 0.6, skin: '#a9a58a', cloth: '#7d7a5e', trim: '#8d8a70', eyes: '#ff5a3a', ears: 'big', claws: true },
+  'creature.hell-hound': { asset: 'figure.beast', kind: 'wolf', size: 0.6, fur: '#2a1512', belly: '#5a2016', eyes: '#ff7a2a', flames: '#ff6a1a' },
+  'creature.bearded-devil': { asset: HUMANOID, height: 1.12, bulk: 1.15, skin: '#7a3a34', cloth: '#26201e', eyes: '#ffd24a', horns: 'big', tail: true, claws: true, beard: '#4f7a3a' },
+  'creature.fiendish-wolf': { asset: 'figure.beast', kind: 'wolf', size: 0.55, fur: '#3a2426', belly: '#5a2c2a', eyes: '#ff4a2a' },
+  'creature.bailiff': { asset: HUMANOID, height: 1.85, bulk: 1.1, skin: '#8a3b34', cloth: '#1f1d26', trim: '#c9a13b', robe: true, cloak: '#4a1520', eyes: '#ffb02a', horns: 'big', tail: true, beard: '#1a1414', weapon: 'flail', weaponGlow: '#ff7a2a', arms: 1.15 },
+  // Heaven
+  'creature.lantern-archon': { asset: 'figure.light', size: 0.55, color: '#ffe9a0' },
+  'creature.hound-archon': { asset: HUMANOID, height: 1.12, bulk: 1.2, skin: '#c79a5a', cloth: '#e8e0cc', trim: '#c9a13b', metal: '#d9c27a', eyes: '#9fe0ff', muzzle: true, cloak: '#3f6fa8', armor: 'medium' },
+  'creature.choir-voice': { asset: HUMANOID, height: 0.7, head: 1.15, skin: '#e9d3bd', cloth: '#f0ead8', trim: '#c9a13b', robe: true, hair: '#e6c26a', wings: 'feather', halo: '#ffe08a' },
+  'creature.celestial-wolf': { asset: 'figure.beast', kind: 'wolf', size: 0.55, fur: '#d9dde2', belly: '#f2efe6', eyes: '#8fe0ff' },
+  // Elementals
+  'creature.small-air-elemental': { asset: 'figure.elemental', kind: 'air', height: 0.7 },
+  'creature.medium-air-elemental': { asset: 'figure.elemental', kind: 'air', height: 1.15 },
+  'creature.small-earth-elemental': { asset: 'figure.elemental', kind: 'earth', height: 0.65 },
+  'creature.medium-earth-elemental': { asset: 'figure.elemental', kind: 'earth', height: 1.05 },
+  'creature.small-fire-elemental': { asset: 'figure.elemental', kind: 'fire', height: 0.7 },
+  'creature.medium-fire-elemental': { asset: 'figure.elemental', kind: 'fire', height: 1.15 },
+  'creature.small-water-elemental': { asset: 'figure.elemental', kind: 'water', height: 0.65 },
+  'creature.medium-water-elemental': { asset: 'figure.elemental', kind: 'water', height: 1.05 },
 }
 const ANCESTRIES: Record<string, Partial<Look>> = {
   'ancestry.dwarf': { height: 0.8, bulk: 1.3, head: 1.15, beard: '#a85a2a' },
@@ -81,6 +103,7 @@ function gear(w: World, creature: CreatureState): Partial<Look> {
 function guess(type: string): Look {
   if (type === 'animal' || type === 'magical beast') return { asset: 'figure.beast', kind: 'wolf', size: 0.55, fur: '#7a6248' }
   if (type === 'vermin') return { asset: 'figure.spider', size: 0.7 }
+  if (type === 'outsider') return { asset: HUMANOID, skin: '#9a7a8a', eyes: '#ffe08a', cloth: '#3a3444' }
   if (type === 'undead') return { asset: HUMANOID, hunch: 0.4, skin: '#93a08a', eyes: '#d6ff6a', cloth: '#4f4a40' }
   return { asset: HUMANOID, skin: '#a5836a', cloth: '#6a5a44' }
 }
@@ -95,12 +118,13 @@ export function lookOf(w: World, id: string): Look {
   }
   if (base.asset === HUMANOID) {
     const worn = gear(w, creature)
-    base = { ...base, ...worn, ...(base['hat'] === 'wizard' ? { hat: 'wizard' } : {}) }
+    // What the drawing holds stays there, unless the creature wears something else.
+    base = { ...base, ...Object.fromEntries(Object.entries(worn).filter(([key, value]) => value !== null && !(value === 'none' && key in base))), ...(base['hat'] === 'wizard' ? { hat: 'wizard' } : {}) }
   }
   const natural = creature.definition ? w.content.creature(creature.definition).size : creature.size
   const steps = SIZE_ORDER.indexOf(sizeOf(w, id)) - SIZE_ORDER.indexOf(natural)
   if (steps !== 0) {
-    const key = base.asset === HUMANOID ? 'height' : 'size'
+    const key = base.asset === HUMANOID || base.asset === 'figure.elemental' ? 'height' : 'size'
     base[key] = Number(base[key] ?? (key === 'height' ? 1 : 0.55)) * 1.65 ** steps
   }
   const own = person(creature)

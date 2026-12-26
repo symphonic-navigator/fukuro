@@ -1,0 +1,18 @@
+id: creature.small-earth-elemental
+name: Small Earth Elemental
+text: A piece of the mountain that has noticed you.
+cr: 1
+type: outsider
+subtypes: [earth, elemental, extraplanar]
+alignment: N
+size: small
+speed: 20
+scores: { str: 16, dex: 8, con: 13, int: 4, wis: 11, cha: 11 }
+hitDice: 2
+hitDie: 10
+bab: 2
+saves: { fort: 3, ref: 0, will: 3 }
+naturalArmor: 7
+attacks: [{ name: Slam, damage: 1d6, types: [bludgeoning] }]
+features: [feature.darkvision, feature.natural-weapons, feature.elemental-traits, feature.earth-mastery, feature.improved-bull-rush, feature.power-attack]
+skills: { perception: 4, climb: 4, stealth: 4 }

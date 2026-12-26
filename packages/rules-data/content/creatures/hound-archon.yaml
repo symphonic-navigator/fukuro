@@ -1,0 +1,21 @@
+id: creature.hound-archon
+name: Hound Archon
+text: Heaven's watchdog walks upright and carries a greatsword. Loyal, just, and not to be argued with.
+cr: 4
+type: outsider
+subtypes: [archon, extraplanar]
+alignment: LG
+size: medium
+speed: 40
+scores: { str: 15, dex: 10, con: 13, int: 10, wis: 13, cha: 12 }
+hitDice: 6
+hitDie: 10
+bab: 6
+saves: { fort: 5, ref: 5, will: 2 }
+naturalArmor: 9
+attacks:
+  - { name: Bite, damage: 1d8, types: [piercing, slashing, bludgeoning] }
+  - { name: Slam, damage: 1d4, types: [bludgeoning], strength: 0.5 }
+features: [feature.darkvision, feature.low-light-vision, feature.natural-weapons, feature.archon-traits, feature.reduction-10-evil, feature.spell-resistance-15, feature.aura-of-menace, feature.improved-initiative, feature.iron-will, feature.power-attack]
+skills: { acrobatics: 9, intimidate: 9, perception: 9, sense-motive: 9, stealth: 13, survival: 13 }
+equipment: [{ item: item.greatsword, masterwork: true }]

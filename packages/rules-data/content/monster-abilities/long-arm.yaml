@@ -1,0 +1,5 @@
+id: feature.long-arm
+name: Long Arm of the Law
+text: Up to three attacks of opportunity each round.
+kind: monster-ability
+rules: [{ rule: opportunity-attacks, set: 3 }]

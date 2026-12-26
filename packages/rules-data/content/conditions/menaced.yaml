@@ -1,0 +1,10 @@
+id: feature.menaced
+name: Menaced
+text: "-2 on attacks, armor class and saves. Ends with a hit on an archon."
+kind: condition
+modifiers:
+  - { stat: attack, value: -2 }
+  - { stat: ac, value: -2 }
+  - { stat: save.all, value: -2 }
+on:
+  attack.hit: { as: attacker, handler: end-feature, params: { reason: struck back }, when: { target-has: feature.aura-of-menace } }

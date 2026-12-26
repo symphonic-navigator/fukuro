@@ -1,0 +1,17 @@
+id: creature.lemure
+name: Lemure
+text: What hell makes of people it has no plans for. Slow, shapeless, and there are always more.
+cr: 1
+type: outsider
+subtypes: [devil, extraplanar]
+alignment: LE
+size: medium
+speed: 20
+scores: { str: 11, dex: 10, con: 12, int: null, wis: 11, cha: 5 }
+hitDice: 2
+hitDie: 10
+bab: 2
+saves: { fort: 3, ref: 3, will: 0 }
+naturalArmor: 4
+attacks: [{ name: Claw, damage: 1d4, types: [slashing, bludgeoning], count: 2 }]
+features: [feature.darkvision, feature.natural-weapons, feature.mindless, feature.devil-traits, feature.reduction-5-good-silver]

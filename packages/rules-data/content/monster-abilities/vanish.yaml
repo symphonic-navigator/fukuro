@@ -1,0 +1,5 @@
+id: feature.vanish
+name: Vanish
+text: Can turn invisible whenever it likes, until it attacks.
+kind: monster-ability
+actions: [action.vanish]

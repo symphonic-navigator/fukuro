@@ -40,6 +40,14 @@ export interface HumanoidLook extends Look {
   weaponGlow?: string | null
   offHand?: string | null
   shield?: 'round' | 'heater' | 'tower' | null
+  /** Folded behind the back. */
+  wings?: 'bat' | 'feather'
+  wingColor?: string
+  horns?: 'small' | 'big'
+  tail?: boolean
+  /** The head of an animal. */
+  muzzle?: boolean
+  halo?: string | null
 }
 export interface BeastLook extends Look {
   asset: 'figure.beast'
@@ -48,17 +56,21 @@ export interface BeastLook extends Look {
   size?: number
   fur?: string
   belly?: string
+  /** They glow. */
+  eyes?: string
+  /** A burning mane and tail, in this color. */
+  flames?: string
 }
 export interface SpiderLook extends Look { asset: 'figure.spider'; size?: number; color?: string; mark?: string }
 
-const joint = (x: number, y: number, z: number, parent: Object3D) => {
+export const joint = (x: number, y: number, z: number, parent: Object3D) => {
   const group = new Group()
   group.userData['joint'] = true
   group.position.set(x, y, z)
   parent.add(group)
   return group
 }
-const put = (geometry: BufferGeometry, material: Material, parent: Object3D, x = 0, y = 0, z = 0) => {
+export const put = (geometry: BufferGeometry, material: Material, parent: Object3D, x = 0, y = 0, z = 0) => {
   const mesh = new Mesh(geometry, material)
   mesh.position.set(x, y, z)
   parent.add(mesh)
@@ -68,7 +80,7 @@ const limb = (length: number, top: number, bottom: number) => new CylinderGeomet
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const smooth = (t: number) => t * t * (3 - 2 * t)
 /** Goes through key values at even or given times. */
-const keys = (t: number, ...points: [number, number][]) => {
+export const keys = (t: number, ...points: [number, number][]) => {
   for (let i = 1; i < points.length; i++) {
     const [[t0, a], [t1, b]] = [points[i - 1]!, points[i]!]
     if (t <= t1) return mix(a, b, smooth((t - t0) / (t1 - t0)))
@@ -151,6 +163,22 @@ function humanoid(raw: Look): Figure {
       ear.rotation.z = -side * (look.ears === 'big' ? 1.25 : 0.75)
     }
   }
+  if (look.muzzle) {
+    put(new CylinderGeometry(0.036, 0.062, 0.13, 9).rotateX(Math.PI / 2), skin, skull, 0, -0.03, 0.13)
+    put(new SphereGeometry(0.021, 8, 6), paint('#14100e', { rough: 0.4 }), skull, 0, -0.018, 0.2)
+    for (const side of [-1, 1]) put(new ConeGeometry(0.036, 0.13, 5), skin, skull, side * 0.06, 0.13, -0.01).rotation.z = -side * 0.2
+  }
+  if (look.horns) {
+    const [long, thick] = look.horns === 'big' ? [0.2, 0.03] : [0.09, 0.018]
+    const horn = paint('#2b211c', { rough: 0.5 })
+    for (const side of [-1, 1]) {
+      const root = put(new ConeGeometry(thick * 1.1, long, 7), horn, skull, side * (0.07 + long * 0.22), 0.07 + long * 0.25, 0.02)
+      root.rotation.z = -side * 0.95
+      const tip = put(new ConeGeometry(thick * 0.62, long * 0.8, 7), horn, skull, side * (0.07 + long * 0.55), 0.07 + long * 0.7, 0.02)
+      tip.rotation.z = -side * 0.05
+    }
+  }
+  if (look.halo) put(new TorusGeometry(0.105, 0.009, 6, 26).rotateX(Math.PI / 2 - 0.25), paint(look.halo, { glow: 5, noise: 0 }), skull, 0, 0.19, -0.03)
   if (look.tusks) for (const side of [-1, 1]) put(new ConeGeometry(0.012, 0.05, 6), paint('#e9e1c8'), skull, side * 0.035, -0.045, 0.092)
   if (look.hair && hat !== 'helmet' && hat !== 'hood') {
     const hair = paint(look.hair, { rough: 1, noise: 0.35, scale: 40 })
@@ -170,6 +198,28 @@ function humanoid(raw: Look): Figure {
     const cone = put(new ConeGeometry(0.118, 0.32, 14), cloth, skull, 0, 0.21, -0.015)
     cone.rotation.x = -0.14
     put(new CylinderGeometry(0.119, 0.121, 0.03, 16), trim, skull, 0, 0.075)
+  }
+
+  // Wings and tail
+  const wings = look.wings ? [-1, 1].map((side) => {
+    const wing = joint(side * 0.05, 0.38, -wide * 0.75, spine)
+    const skinned = look.wings === 'bat'
+    const color = paint(look.wingColor ?? (skinned ? '#5a2320' : '#f2ecdc'), { rough: 0.85, noise: 0.3 })
+    // Bones and membrane, or three rows of feathers: long blades that hang from the arm of the wing.
+    const count = skinned ? 5 : 9
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1)
+      const long = skinned ? mix(0.62, 0.34, t) : mix(0.66, 0.24, t)
+      const blade = put(new ConeGeometry(skinned ? 0.085 : 0.045, long, 4).rotateX(Math.PI).translate(0, -long / 2, 0).scale(1, 1, 0.16), color, wing, side * mix(0.4, 0.04, t), mix(0.2, 0.02, t), -0.03 - 0.05 * t)
+      blade.rotation.z = side * mix(0.5, 0.08, t)
+    }
+    const arm = put(new CylinderGeometry(0.014, 0.022, 0.46, 6), skinned ? paint('#2b1512') : color, wing, side * 0.2, 0.1, -0.03)
+    arm.rotation.z = -side * 1.12
+    return { wing, side }
+  }) : []
+  if (look.tail) {
+    put(new ConeGeometry(0.026, 0.46, 7).rotateX(-Math.PI / 2 - 0.55), skin, hips, 0, -0.16, -0.27)
+    put(new ConeGeometry(0.04, 0.09, 4).rotateX(-Math.PI / 2).scale(1, 0.4, 1), skin, hips, 0, -0.28, -0.5)
   }
 
   // Arms
@@ -212,6 +262,7 @@ function humanoid(raw: Look): Figure {
     root.rotation.set(0, 0, 0)
     hips.rotation.set(0, 0, 0)
     spine.rotation.set(hunch * 0.55, 0, 0)
+    for (const { wing, side } of wings) wing.rotation.set(0, side * 0.35, 0)
     skull.rotation.set(-hunch * 0.45, 0, 0)
     for (const { hip, knee } of legs) { hip.rotation.set(0, 0, 0); knee.rotation.set(0, 0, 0) }
     main.shoulder.rotation.set(both ? -0.55 : -0.2, both ? 0.35 : 0, -0.14)
@@ -233,6 +284,8 @@ function humanoid(raw: Look): Figure {
         other.shoulder.rotation.x -= breath * 0.03
         if (ghost) root.position.y = 0.05 + Math.sin(t * 1.3) * 0.035
       }
+      const beat = name === 'walk' ? Math.sin(t * 13) * 0.5 : name === 'idle' ? Math.sin(t * 1.9) * 0.07 : 0.35
+      for (const { wing, side } of wings) wing.rotation.y = side * (0.35 + beat)
       if (name === 'walk') {
         const stride = Math.sin(t * 11)
         legs.forEach(({ hip, knee }, i) => {
@@ -291,7 +344,7 @@ function humanoid(raw: Look): Figure {
 }
 
 function beast(raw: Look): Figure {
-  const { kind, size = 0.5, fur = '#6f6a63', belly = '#8b857b' } = raw as BeastLook
+  const { kind, size = 0.5, fur = '#6f6a63', belly = '#8b857b', eyes, flames } = raw as BeastLook
   const object = new Group()
   const root = joint(0, 0, 0, object)
   root.scale.setScalar(size / 0.5)
@@ -325,14 +378,19 @@ function beast(raw: Look): Figure {
     put(new CylinderGeometry(0.034, 0.062, 0.15, 9).rotateX(Math.PI / 2), under, neck, 0, 0.045, 0.17)
     put(new SphereGeometry(0.023, 8, 6), rat ? paint('#c98b86') : dark, neck, 0, 0.055, 0.25)
     for (const side of [-1, 1]) {
-      put(new SphereGeometry(0.014, 8, 6), kind === 'wolf' ? paint('#ffcf4a', { glow: 1.5, noise: 0 }) : dark, neck, side * 0.045, 0.1, 0.125)
+      put(new SphereGeometry(0.014, 8, 6), eyes ? paint(eyes, { glow: 4, noise: 0 }) : kind === 'wolf' ? paint('#ffcf4a', { glow: 1.5, noise: 0 }) : dark, neck, side * 0.045, 0.1, 0.125)
       if (rat) put(new SphereGeometry(0.05, 10, 8).scale(1, 1, 0.3), paint('#b98d84'), neck, side * 0.075, 0.15, 0.02)
       else put(new ConeGeometry(0.036, 0.11, 5), coat, neck, side * 0.055, 0.185, 0.01).rotation.z = -side * (kind === 'dog' ? 0.7 : 0.15)
     }
   }
   const tail = joint(0, beetle ? 0 : 0.05, -0.3, body)
   if (rat) put(new ConeGeometry(0.02, 0.5, 6).rotateX(-Math.PI / 2 - 0.15), paint('#b98d84'), tail, 0, -0.04, -0.24)
-  else if (!beetle) put(new ConeGeometry(0.05, 0.34, 8).rotateX(-Math.PI / 2 - 0.7), coat, tail, 0, -0.1, -0.12)
+  if (flames) {
+    const fire = paint(flames, { glow: 3.5, noise: 0.3 })
+    for (let i = 0; i < 7; i++) put(new ConeGeometry(0.035, 0.17 - Math.abs(i - 1) * 0.013, 5), fire, body, i % 2 ? 0.03 : -0.03, 0.2 - i * 0.008, 0.24 - i * 0.075).rotation.x = -0.6
+    for (let i = 0; i < 3; i++) put(new ConeGeometry(0.03, 0.14, 5), fire, tail, i % 2 ? 0.02 : -0.02, -0.02 - i * 0.05, -0.1 - i * 0.07).rotation.x = -1
+  }
+  if (!rat && !beetle) put(new ConeGeometry(0.05, 0.34, 8).rotateX(-Math.PI / 2 - 0.7), coat, tail, 0, -0.1, -0.12)
   const spots: [number, number][] = beetle ? [[-0.17, 0.15], [0.17, 0.15], [-0.2, -0.04], [0.2, -0.04], [-0.17, -0.22], [0.17, -0.22]] : [[-0.085, 0.17], [0.085, 0.17], [-0.085, -0.19], [0.085, -0.19]]
   const legs = spots.map(([x, z], i) => {
     const hip = joint(x, beetle ? 0 : -0.02, z, body)

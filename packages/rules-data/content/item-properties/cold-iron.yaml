@@ -1,0 +1,5 @@
+id: feature.cold-iron
+name: Cold Iron
+text: Forged without heat, and demons hate it.
+kind: item-property
+tags: [counts-as-cold-iron]

@@ -1,0 +1,18 @@
+id: creature.medium-air-elemental
+name: Medium Air Elemental
+text: The wind has got up, and it has got up angry.
+cr: 3
+type: outsider
+subtypes: [air, elemental, extraplanar]
+alignment: N
+size: medium
+speed: 100
+scores: { str: 14, dex: 21, con: 14, int: 4, wis: 11, cha: 11 }
+hitDice: 4
+hitDie: 10
+bab: 4
+saves: { fort: 4, ref: 4, will: 1 }
+naturalArmor: 3
+attacks: [{ name: Slam, damage: 1d6, types: [bludgeoning] }]
+features: [feature.darkvision, feature.natural-weapons, feature.elemental-traits, feature.flight, feature.air-mastery, feature.whirlwind, feature.improved-initiative, feature.weapon-finesse, feature.dodge]
+skills: { perception: 7, acrobatics: 6, stealth: 5 }

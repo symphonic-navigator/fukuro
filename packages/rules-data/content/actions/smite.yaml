@@ -1,0 +1,7 @@
+id: action.smite
+name: Smite
+text: Until the end of the fight, adds its Charisma to attacks and its hit dice to damage. Heavenly creatures smite the evil, hellish ones the good.
+cost: swift
+target: { kind: self }
+uses: smite
+apply: [{ feature: feature.smiting, duration: combat }]

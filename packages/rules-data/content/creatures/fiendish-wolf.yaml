@@ -1,0 +1,19 @@
+id: creature.fiendish-wolf
+name: Fiendish Wolf
+text: Eyes like coals. It does not howl, it laughs.
+cr: 1
+type: magical beast
+subtypes: [extraplanar]
+alignment: NE
+size: medium
+speed: 50
+scores: { str: 13, dex: 15, con: 15, int: 2, wis: 12, cha: 6 }
+hitDice: 2
+hitDie: 8
+bab: 1
+saves: { fort: 3, ref: 3, will: 0 }
+naturalArmor: 2
+attacks:
+  - { name: Bite, damage: 1d6, types: [piercing, slashing, bludgeoning], features: [feature.tripping-bite] }
+features: [feature.darkvision, feature.low-light-vision, feature.natural-weapons, feature.four-legs, feature.fiendish, feature.spell-resistance-6]
+skills: { perception: 4, stealth: 4 }

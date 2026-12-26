@@ -1,0 +1,11 @@
+id: feature.archon-traits
+name: Archon
+text: Immune to electricity, and +4 against poison. Better protected against evil. Its weapons are good.
+kind: monster-ability
+tags: [counts-as-good, counts-as-lawful]
+modifiers:
+  - { stat: save.all, value: 4, type: racial, when: { tag: poison } }
+  - { stat: ac, value: 2, type: deflection, when: { target-is: evil } }
+  - { stat: save.all, value: 2, type: resistance, when: { target-is: evil } }
+rules:
+  - { rule: immune.electricity, set: true }

@@ -1,0 +1,6 @@
+id: feature.infernal-wound
+name: Infernal Wound
+text: Wounds from its glaive bleed for 2 hit points a round until they are healed.
+kind: monster-ability
+on:
+  damage.dealt: { as: source, handler: apply-on-hit, params: { feature: feature.bleeding, state: { amount: 2 } }, when: { tag: item.glaive } }

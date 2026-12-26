@@ -1,0 +1,9 @@
+id: feature.final-notice
+name: Final Notice
+text: At half of his hit points he loses his patience. He is faster and strikes once more.
+kind: monster-ability
+when: { at-least: ["floor(stat.hp / 2)", hp] }
+modifiers:
+  - { stat: speed, value: 10 }
+  - { stat: resource.clerks, value: 1 }
+on: { attacks.assembling: { handler: extra-attack } }

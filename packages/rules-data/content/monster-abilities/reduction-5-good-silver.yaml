@@ -1,0 +1,5 @@
+id: feature.reduction-5-good-silver
+name: Damage Reduction 5/good or silver
+text: The first 5 points of each hit are ignored, unless the weapon is good or silver.
+kind: monster-ability
+reductions: [{ amount: 5, bypass: [good, silver] }]

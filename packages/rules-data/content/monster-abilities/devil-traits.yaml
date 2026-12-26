@@ -1,0 +1,11 @@
+id: feature.devil-traits
+name: Devil
+text: Immune to fire and poison, hard to freeze or corrode. Its claws and weapons are evil.
+kind: monster-ability
+tags: [counts-as-evil, counts-as-lawful]
+modifiers:
+  - { stat: resist.acid, value: 10 }
+  - { stat: resist.cold, value: 10 }
+rules:
+  - { rule: immune.fire, set: true }
+  - { rule: immune.poison, set: true }
