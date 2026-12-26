@@ -1,0 +1,65 @@
+id: character.brana
+summary: Goes first, and does not stay at a fire while there are wolves.
+name: Brana
+---
+id: character.iselin
+summary: Waits at the fire with her books.
+name: Iselin
+dialogue: dialogue.iselin
+---
+id: character.tam
+summary: Has seen the fire from the other bank, and comes in the first night.
+name: Tam
+dialogue: dialogue.tam
+---
+id: state.nights
+summary: How often the party has slept.
+name: Nights
+owner: world
+kind: number
+range: [0, 30]
+---
+id: reaction.nights
+summary: Every night counts, wherever it was.
+when: { happened: rested }
+again: true
+effects: [{ change: state.nights, by: 1 }]
+---
+id: reaction.tam-comes
+summary: Whoever sleeps at the fire does not wake up alone.
+when: { happened: rested, with: { camp: fire } }
+effects:
+  - { do: arrive, with: { character: character.tam } }
+  - { start: dialogue.tam }
+---
+id: contribution.brana-comes-along
+summary: Brana does not stay at home.
+preflight: { on: swap, with: character.brana, forbid: "Brana: I'm not staying behind while there are wolves." }
+---
+id: dialogue.iselin
+summary: What Iselin has to say when she is left at the fire.
+voice: character.iselin
+start: [{ to: rested, when: { state: state.nights, at-least: 1 } }, { to: hello }]
+nodes:
+  - id: hello~fxx0dh
+    text: Two wolves over there, and only one of you can count past ten.
+    options:
+      - { id: come~lpfkq0, text: Come along then., summary: She closes her books and comes along., effects: [{ do: bring-along, with: { who: character.iselin } }], leave: true }
+      - { id: stay~uymyqk, text: Stay here and keep the fire going., leave: true }
+  - id: rested~v8qdps
+    text: You snore. All of you.
+    options:
+      - { id: come~ya29zb, text: Come along anyway., summary: She closes her books and comes along., effects: [{ do: bring-along, with: { who: character.iselin } }], leave: true }
+      - { id: bye~nto9an, text: Good morning to you too., leave: true }
+---
+id: dialogue.tam
+summary: A guest at the fire, the morning after.
+voice: character.tam
+start: [{ to: morning }]
+nodes:
+  - id: morning~1xet4v
+    text: Don't get up. I only wanted to be near something warm.
+    options:
+      - { id: stay~gu8jl2, text: There's room., leave: true }
+      - { id: who~s1fot2, text: And who are you?, to: name }
+  - { id: name~h5vyxw, text: "Tam. I saw your fire from the other bank.", to: end }

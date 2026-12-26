@@ -627,11 +627,11 @@ export const COMMANDS = {
     run: (w, c) => combat.fall(w, c.actor, c.feet, c.skill),
   }),
   rest: command({
-    doc: 'Sleep for eight hours.',
-    schema: z.strictObject({ type: z.literal('rest'), creatures: z.array(z.string()).min(1) }),
+    doc: 'Sleep for eight hours. That heals everything, or by the rulebook 1 hit point per level.',
+    schema: z.strictObject({ type: z.literal('rest'), creatures: z.array(z.string()).min(1), heals: z.enum(['all', 'rulebook']).default('all') }),
     turn: false,
     problem: (w, c) => firstProblem(w.state.encounter ? 'not during a fight' : null, c.creatures.every((id) => w.state.creatures[id]) ? null : 'someone in the list does not exist'),
-    run: (w, c) => rest(w, c.creatures),
+    run: (w, c) => rest(w, c.creatures, { heals: c.heals }),
   }),
 } as const satisfies Record<string, CommandType<any>>
 
