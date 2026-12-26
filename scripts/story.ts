@@ -7,7 +7,7 @@ import { loadProject, stampFolder, type Project } from '../packages/story/src/no
 import { Player } from '../packages/story/src/play.ts'
 import { allDefinitions, sitesOf } from '../packages/story/src/sites.ts'
 
-const EXAMPLES = new URL('../packages/story/examples/', import.meta.url).pathname
+const EXAMPLES = ['story', 'crpg'].map((name) => new URL(`../packages/${name}/examples/`, import.meta.url).pathname)
 const HELP = `pnpm story <command>
 
   check [folder] [--json]            find mistakes, play everything through, run the playthroughs
@@ -19,12 +19,12 @@ const HELP = `pnpm story <command>
   stamp [folder]                     add permanent IDs, correct references
 
 A folder is one story: settings.yaml, any other YAML, and hooks.ts if it needs code.
-Without a folder: all of packages/story/examples.`
+Without a folder: all of packages/story/examples and packages/crpg/examples.`
 
 const args = process.argv.slice(2)
 const json = args.includes('--json')
 const [command, ...rest] = args.filter((a) => !a.startsWith('--'))
-const folders = (folder: string | undefined): string[] => (folder ? [resolve(folder)] : readdirSync(EXAMPLES).map((name) => join(EXAMPLES, name)))
+const folders = (folder: string | undefined): string[] => (folder ? [resolve(folder)] : EXAMPLES.flatMap((dir) => readdirSync(dir).map((name) => join(dir, name))))
 const fail = (message: string): never => {
   console.error(message)
   process.exit(1)

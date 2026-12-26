@@ -1,0 +1,172 @@
+// Real heroes in a story: numbers come from the rulebook, not from the code.
+import { describe, expect, it } from 'vitest'
+import { addHero, buildContent, change, CORE, defineHandler, execute, look, scriptedDice, type HeroSpec } from '@fukuro/rules'
+import { HANDLERS, hero, rulesPack } from '@fukuro/rules-data'
+import { loadDefinitions } from '@fukuro/rules-data/node'
+import { checkStory, createStory, type CheckRequest, type Game, type Step, type Story } from '@fukuro/story'
+import { loadProject } from '@fukuro/story/node'
+import { afterFight, joinParty, playOut, storyHost, type StoryWorld } from '../src/index.ts'
+import { casts, host, party, rules } from '../examples/tollgate/host.ts'
+
+const folder = new URL('../examples/tollgate', import.meta.url).pathname
+const { content } = await loadProject(folder)
+const story: Story<StoryWorld> = createStory({ content, host })
+const WARDEN = 'character.warden'
+const ask = (more: Partial<CheckRequest> = {}): CheckRequest => ({ check: 'x~xxxxxx', skill: 'diplomacy', dc: 15, tags: [], roller: 'pell', against: WARDEN, attempt: 1, seed: null, ...more })
+const start = (world: StoryWorld, seed = 1): Game<StoryWorld> => story.start(world, { seed }).game
+const say = (step: Step<StoryWorld>, ...options: string[]): Step<StoryWorld> => options.reduce((s, name) => {
+  if (s.status !== 'talking') throw new Error(`cannot say ${name}: ${JSON.stringify(s.status)}`)
+  return story.choose(s.talk, s.talk.view.options.find((o) => o.id.split('~')[0] === name)!.id)
+}, step)
+const over = (step: Step<StoryWorld>): Game<StoryWorld> => {
+  if (step.status !== 'ended' && step.status !== 'paused') throw new Error(`still ${step.status}`)
+  return step.commit.game
+}
+const isOpen = (game: Game<StoryWorld>) => Object.values(game.story.values).some((v) => v['state.bridge-open'] === true)
+/** Offers to win any check before it is rolled. */
+const ASK = defineHandler({
+  name: 'ask-first', on: 'check.before', doc: 'For this test.',
+  run(ctx, event) { if (ctx.askYesNo('ask-first', ctx.self, 'Win without a roll?')) event.automatic = true },
+})
+const order = ['carried', 'stored', 'equipped']
+const byWhere = (a: { where: string }, b: { where: string }) => order.indexOf(a.where) - order.indexOf(b.where)
+const swords = (world: StoryWorld) => host.holdings(world).filter((h) => h.item === 'item.greatsword').sort(byWhere).map((h) => [h.where, h.count])
+const count = (world: StoryWorld, item: string) => host.holdings(world).filter((h) => h.item === item).reduce((n, h) => n + h.count, 0)
+
+describe('real heroes', () => {
+  it('the tollgate is proven with three parties', () => {
+    const report = checkStory(content, { host, casts })
+    expect(report.problems).toEqual([])
+    expect(report.quests.map((q) => q.verdict)).toEqual(['proven', 'proven', 'proven'])
+    expect(report.playthroughs.every((p) => p.ok)).toBe(true)
+  })
+  it('their own skills decide', () => {
+    // Pell, rogue 3: Bluff 3 ranks, +3 class skill, Charisma 12 after the ancestry: +1.
+    expect(host.outlook(casts.smooth, ask({ skill: 'bluff', dc: 14 }))).toEqual({ possible: true, bonus: 7, chance: 14 / 20 })
+    // Dagna, dwarf: Diplomacy without ranks, Charisma 15 - 2: +1. Brana: Charisma 8.
+    expect(host.outlook(casts.smooth, ask({ roller: 'dagna' }))).toMatchObject({ bonus: 1 })
+    expect(host.outlook(casts.blunt, ask({ roller: 'brana' }))).toMatchObject({ bonus: -1, chance: 5 / 20 })
+    // Nobody without training knows more than common knowledge.
+    expect(host.outlook(casts.blunt, ask({ roller: 'brana', skill: 'knowledge-history' }))).toEqual({ possible: false, because: 'needs training in Knowledge (History)' })
+  })
+  it('a feature that helps only in dialogues shows in the chance and in the roll', () => {
+    const tongue = { data: { id: 'feature.silver-tongue', name: 'Silver Tongue', text: '+2 on Bluff in dialogues.', kind: 'feat', tags: ['dialogue'], modifiers: [{ stat: 'skill.all', value: 2, when: { all: [{ tag: 'skill.bluff' }, { tag: 'dialogue' }] } }] } }
+    const own = buildContent([CORE, rulesPack([...loadDefinitions(), tongue])])
+    const spec: HeroSpec = { ...hero('rogue', 3), feats: [...(hero('rogue', 3).feats ?? []), 'feature.silver-tongue'] }
+    const { state } = change({ ...casts.smooth.game, creatures: {}, items: {}, instances: {}, party: [], dice: scriptedDice([10]) }, own, (w) => joinParty(w, addHero(w, spec)))
+    const world: StoryWorld = { game: state, creatures: {}, here: [], stash: {} }
+    const mine = storyHost(own)
+    expect(mine.outlook(world, ask({ skill: 'bluff', against: null }))).toMatchObject({ bonus: 9 })
+    expect(mine.check(world, ask({ skill: 'bluff', against: null }), [])).toMatchObject({ status: 'rolled', natural: 10, total: 19, success: true })
+  })
+  it('a roll that asks something first goes on with the answer', () => {
+    const lucky = { data: { id: 'feature.lucky', name: 'Lucky', text: 'Once more.', kind: 'feat', on: { 'check.before': { handler: 'ask-first' } } } }
+    const own = buildContent([CORE, { ...rulesPack([...loadDefinitions(), lucky]), handlers: [...HANDLERS, ASK] }])
+    const spec: HeroSpec = { ...hero('rogue', 3), feats: [...(hero('rogue', 3).feats ?? []), 'feature.lucky'] }
+    const { state } = change({ ...casts.smooth.game, creatures: {}, items: {}, instances: {}, party: [] }, own, (w) => joinParty(w, addHero(w, spec)))
+    const world: StoryWorld = { game: state, creatures: {}, here: [WARDEN], stash: {} }
+    const theirs: Story<StoryWorld> = createStory({ content, host: storyHost(own) })
+    const first = theirs.talk(theirs.start(world, { seed: 1 }).game, { with: WARDEN })
+    if (first.status !== 'talking') throw new Error(first.status)
+    const asked = theirs.choose(first.talk, first.talk.view.options.find((o) => o.id.startsWith('bluff'))!.id)
+    if (asked.status !== 'question') throw new Error(asked.status)
+    expect([asked.question.text, asked.question.options.length]).toEqual(['Win without a roll?', 2])
+    const won = theirs.answer(asked.talk, asked.question.options[0]!.id)
+    expect(won.status === 'talking' && won.talk.view.lines.map((l) => l.text)).toEqual(['Fine. Go. But quietly.'])
+  })
+  it('fixed dice give the same result after loading, and leave those of the fights alone', () => {
+    const roll = (world: StoryWorld) => host.check(world, ask({ seed: 99 }), [])
+    const once = roll(casts.smooth)
+    const again = roll(host.load(host.save(casts.smooth)))
+    expect(once).toEqual(again)
+    expect(once.status === 'rolled' && once.world.game.dice).toEqual(casts.smooth.game.dice)
+  })
+})
+
+describe('the world of the rules', () => {
+  it('items of the story lie in the bags of the heroes', () => {
+    const world = host.give(casts.blunt, 'item.sealed-letter', 1)
+    expect(Object.values(world.game.items).find((i) => i.base === 'item.sealed-letter')?.where).toEqual({ at: 'carried', creature: 'brana' })
+    const game = over(say(story.talk(start(world), { with: WARDEN }), 'show-letter', 'continue'))
+    expect([count(game.world, 'item.sealed-letter'), Object.values(game.world.game.items).some((i) => i.base === 'item.sealed-letter')]).toEqual([0, false])
+  })
+  it('gives real potions, to the one party that has a rogue', () => {
+    const before = count(casts.smooth, 'item.potion-of-cure-light-wounds')
+    const game = over(say(story.talk(start(casts.smooth), { with: WARDEN }), 'know-the-trade', 'continue'))
+    expect(count(game.world, 'item.potion-of-cure-light-wounds')).toBe(before + 1)
+    const blunt = story.talk(start(casts.blunt), { with: WARDEN })
+    expect(blunt.status === 'talking' && blunt.talk.view.options.map((o) => o.id.split('~')[0])).not.toContain('know-the-trade')
+  })
+  it('sees what is worn, what is carried, and what is at home; and takes in that order', () => {
+    // Brana wears her greatsword already.
+    let world = host.give(host.give(casts.blunt, 'item.greatsword', 1), 'item.greatsword', 2, 'stored')
+    expect(swords(world)).toEqual([['carried', 1], ['stored', 2], ['equipped', 1]])
+    world = host.take(world, 'item.greatsword', 2)
+    expect(swords(world)).toEqual([['stored', 1], ['equipped', 1]])
+    expect(count(host.take(world, 'item.greatsword', 2), 'item.greatsword')).toBe(0)
+  })
+  it('knows the facts of a sheet', () => {
+    const fact = (name: string, who = 'pell') => host.fact(casts.smooth, name, who)
+    expect([fact('level'), fact('class'), fact('ancestry'), fact('alignment'), fact('path')]).toEqual([3, ['rogue'], 'halfling', 'CN', []])
+    expect(fact('feature')).toContain('weapon-finesse')
+    expect(fact('level', 'character.nobody')).toBeNull()
+  })
+  it('lets time pass by the clock of the rules', () => {
+    const later = host.apply(casts.smooth, { do: 'advance-clock', with: { hours: 1 } }, null)
+    // A round is 6 seconds.
+    expect([later.game.clock - casts.smooth.game.clock, host.clock(later)]).toEqual([600, 3600])
+    expect(host.clock(host.apply(later, { do: 'rest', with: {} }, null))).toBe(9 * 3600)
+  })
+  it('somebody joins, leaves and comes back', () => {
+    let world = host.apply(casts.blunt, { do: 'join', with: { character: WARDEN } }, null)
+    expect([host.party(world).present, world.here, world.game.creatures['warden']!.side]).toEqual([['brana', WARDEN], [], 'heroes'])
+    world = host.apply(world, { do: 'part', with: { character: WARDEN } }, null)
+    expect([host.party(world).present, world.here]).toEqual([['brana'], [WARDEN]])
+    expect(host.here(host.apply(world, { do: 'walk-off', with: { character: WARDEN } }, null))).toEqual(['brana'])
+  })
+  it('creatures follow their fates', () => {
+    const isUp = (world: StoryWorld) => look(world.game, rules, (w) => w.isUp('warden') && Boolean(w.rule('warden', 'can-act')))
+    const out = host.setFate(casts.blunt, WARDEN, 'unconscious')
+    expect([isUp(casts.blunt), isUp(out), host.witnesses(out, 'brana')]).toEqual([true, false, []])
+    expect(isUp(host.setFate(out, WARDEN, 'alive'))).toBe(true)
+    const dead = host.setFate(casts.blunt, WARDEN, 'dead')
+    expect([dead.game.creatures['warden']!.dead, isUp(host.setFate(dead, WARDEN, 'alive'))]).toEqual([true, true])
+  })
+})
+
+describe('words of a game', () => {
+  it('read and change the rules', () => {
+    const host = storyHost(rules, {
+      facts: { wounded: { kind: 'flag', doc: 'Below half of the hit points.', read: (w, who) => w.hp(who) * 2 < w.stat(who, 'hp').total } },
+      effects: { bless: { params: {}, doc: 'A blessing until the next rest.', run: (w, params, who) => { if (who) w.applyFeature(who, 'feature.bless', { source: who, ends: [{ on: 'rest' }] }) } } },
+    })
+    const world = casts.smooth
+    const hurt = { ...world, game: change(world.game, rules, (w) => { w.creature('pell').damage = w.hp('pell') - 1 }).state }
+    expect([world, hurt].map((w) => host.fact(w, 'wounded', 'pell'))).toEqual([false, true])
+    const blessed = host.apply(world, { do: 'bless', with: {} }, 'pell')
+    expect([world, blessed, host.apply(blessed, { do: 'rest', with: {} }, null)].map((w) => (host.fact(w, 'feature', 'pell') as string[]).includes('bless'))).toEqual([false, true, false])
+    expect(host.vocabulary.effects['bless']).toEqual({ params: {}, doc: 'A blessing until the next rest.' })
+  })
+})
+
+describe('a fight that a dialogue starts', () => {
+  it('is fought by the rules, and the story hears who fell', () => {
+    // Level 5 against one orc: the fighter wins.
+    const strong = party(5, 'fighter')
+    const paused = over(say(story.talk(start(strong), { with: WARDEN }), 'attack-warden'))
+    const { action, game } = story.next(paused)
+    expect(action).toMatchObject({ start: 'fight', with: { against: WARDEN } })
+    expect(game.world.game.creatures['warden']!.side).toBe('monsters')
+
+    const map = { width: 10, height: 10, walls: [], obstacles: [], difficult: [] }
+    const begun = execute(game.world.game, { type: 'start-combat', map, positions: { brana: { x: 2, y: 2, elevation: 0 }, warden: { x: 6, y: 2, elevation: 0 } }, unaware: [] }, rules)
+    if (begun.status !== 'done') throw new Error(JSON.stringify(begun))
+    const { state: fought } = playOut(begun.state, rules)
+    const after = afterFight(game.world, fought, rules)
+    expect(after.events.at(-1)).toEqual({ type: 'action', action: 'fight', outcome: 'won' })
+    const reported = story.report(game, after)
+    expect(reported.game.story.fates[WARDEN]?.is).toBe(fought.creatures['warden']!.dead ? 'dead' : 'unconscious')
+    const end = over(say(story.resume(reported.game)!, 'continue'))
+    expect(isOpen(end)).toBe(true)
+  })
+})

@@ -53,7 +53,7 @@ export async function loadCode(folder: string, file: string): Promise<Record<str
 export interface Project { folder: string; content: StoryContent; problems: Problem[]; host: Host<any>; casts: Record<string, any> }
 /**
  * Reads all YAML of a folder, "hooks" from its hooks.ts, and its host: the module that the settings name,
- * which exports "host" and "casts", or the reference host with the words and casts of the settings.
+ * which exports "host", "casts" and, if it likes, "definitions", or the reference host with the words and casts of the settings.
  */
 export async function loadProject(folder: string): Promise<Project> {
   const definitions = loadFolder(folder)
@@ -61,16 +61,20 @@ export async function loadProject(folder: string): Promise<Project> {
   const hooks = ((await loadCode(folder, 'hooks.ts'))['hooks'] ?? []) as AnyHook[]
   let host: Host<any>
   let casts: Record<string, any>
+  let known: RawDefinition[] = []
   if (settings?.host !== undefined) {
     const code = await loadCode(folder, settings.host)
     if (!code['host'] || !code['casts']) throw new Error(`${join(folder, settings.host)} has to export "host" and "casts".`)
     host = code['host'] as Host<any>
     casts = code['casts'] as Record<string, any>
+    // What the game brings along, such as the items of its rules. The folder may say more about one of them.
+    const mine = new Set(definitions.map((d) => (d.data as { id?: string } | null)?.id))
+    known = ((code['definitions'] ?? []) as RawDefinition[]).filter((d) => !mine.has((d.data as { id?: string }).id))
   } else {
     host = referenceHost(settings?.vocabulary)
     casts = Object.fromEntries(Object.entries(settings?.casts ?? { default: {} }).map(([name, input]) => [name, newWorld(input)]))
   }
-  const { content, problems } = readContent({ definitions, vocabulary: host.vocabulary, hooks })
+  const { content, problems } = readContent({ definitions: [...known, ...definitions], vocabulary: host.vocabulary, hooks })
   return { folder, content, problems, host, casts }
 }
 

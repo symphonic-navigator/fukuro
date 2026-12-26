@@ -10,11 +10,11 @@ const allowed: Record<string, string[]> = {
   'packages/rules-data': ['@fukuro/rules'],
   'packages/portraits': [],
   'packages/story': [],
-  'packages/crpg': ['@fukuro/rules', '@fukuro/portraits'],
+  'packages/crpg': ['@fukuro/rules', '@fukuro/portraits', '@fukuro/story'],
   'assets/base': ['@fukuro/render'],
   'assets/heroes': ['@fukuro/render', '@fukuro/assets-base'],
 }
-/** Tests may use the real content, and the rules that read a landscape. */
+/** Tests and examples may use the real content, and the rules that read a landscape. */
 const allowedInTests: Record<string, string[]> = { 'packages/crpg': ['@fukuro/rules-data'], 'assets/base': ['@fukuro/crpg'] }
 
 const problems: string[] = []
@@ -23,7 +23,7 @@ for (const [dir, names] of Object.entries(allowed)) {
   for (const entry of readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })) {
     if (entry.includes('node_modules') || !/\.tsx?$/.test(entry)) continue
     const file = join(root, dir, entry)
-    const extra = entry.startsWith('test') ? (allowedInTests[dir] ?? []) : []
+    const extra = /^(test|examples)\b/.test(entry) ? (allowedInTests[dir] ?? []) : []
     const self = JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8')).name as string
     for (const match of readFileSync(file, 'utf8').matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
       const spec = match[1]!

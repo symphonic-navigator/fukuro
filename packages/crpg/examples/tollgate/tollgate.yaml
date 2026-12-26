@@ -1,0 +1,124 @@
+id: character.warden
+summary: The warden of the bridge, who takes a toll that nobody ever set.
+name: The warden
+dialogue: dialogue.warden
+---
+id: item.sealed-letter
+summary: A letter with the seal of the county. It says that the bridge is free.
+name: Sealed letter
+story: true
+sources: [{ where: in a hollow tree on this side of the river }]
+---
+id: place.far-bank
+summary: The road on the other side of the river.
+name: The far bank
+when: { state: state.bridge-open }
+---
+id: state.bridge-open
+summary: The party may cross the bridge.
+name: The bridge is open
+owner: world
+---
+id: quest.cross-the-river
+summary: The party wants to get to the other side of the river.
+name: Across the River
+start: { state: state.bridge-open, is: false }
+stages:
+  - id: get-past~b4unq5
+    journal: A warden bars the bridge and asks for a toll.
+    objectives:
+      - { id: be-let-through~nmodme, text: Get past the warden, done: { state: state.bridge-open } }
+  - id: cross~xqpder
+    journal: The bridge is free.
+    objectives:
+      - { id: reach-far-bank~492y55, text: Cross the bridge, done: { happened: entered, with: { place: place.far-bank } } }
+outcomes: [{ id: crossed, text: You are on the other side. }]
+---
+id: reaction.nobody-guards
+summary: Without a warden, nobody bars the bridge.
+when: { fate: character.warden, is: [dead, departed] }
+effects: [{ set: state.bridge-open, to: true }]
+---
+id: dialogue.warden
+summary: The warden asks for the toll.
+voice: character.warden
+start:
+  - { to: go-on, when: { state: state.bridge-open } }
+  - { to: halt }
+nodes:
+  - id: halt~9ipmqz
+    text: Halt! Whoever crosses pays.
+    options:
+      - id: persuade~y0spf7
+        text: This bridge belongs to everybody.
+        summary: The player asks the warden to let them pass for nothing.
+        check: { skill: diplomacy, dc: 15, success: let-through, failure: unmoved }
+      - id: bluff~futtcr
+        text: We are the tax inspectors.
+        summary: The player pretends to be a tax inspector.
+        check: { skill: bluff, dc: 14, success: let-through, failure: unmoved }
+      - id: recite-law~3u1hvr
+        text: The charter of the county says otherwise. It was settled after the war.
+        summary: The player quotes an old charter.
+        check: { skill: knowledge-history, dc: 12, success: let-through, failure: unmoved }
+      - id: know-the-trade~8kt7tu
+        text: Wink like one who knows how this trade works.
+        summary: A rogue lets the warden know that they see through him.
+        when: { fact: class, of: anyone, includes: rogue }
+        unavailable: hide
+        to: colleague
+      - id: show-letter~d0hu5f
+        text: Can you read seals?
+        summary: The player shows the sealed letter, and the warden keeps it.
+        when: { held: item.sealed-letter }
+        unavailable: hide
+        effects: [{ take: item.sealed-letter }]
+        to: let-through
+      - id: attack-warden~72qkb3
+        text: Then we fight.
+        summary: The player attacks the warden.
+        effects: [{ hostile: character.warden }, { start: fight, with: { against: character.warden } }]
+        then: { won: beaten, lost: end }
+      - { id: turn-back~grh9zy, text: Another time., leave: true }
+  - { id: unmoved~l2z213, text: Nice try., to: halt }
+  - id: let-through~aa3wao
+    text: Fine. Go. But quietly.
+    effects: [{ set: state.bridge-open, to: true }]
+    to: end
+  - id: colleague~k1xi2t
+    text: Ah. A colleague. Take this for the road.
+    effects: [{ set: state.bridge-open, to: true }, { give: item.potion-of-cure-light-wounds }]
+    to: end
+  - id: beaten~4iqu7g
+    lines: [{ id: the-river~hsuhc8, text: Only the river can be heard. }]
+    effects: [{ set: state.bridge-open, to: true }]
+    to: end
+  - { id: go-on~5bhrop, text: What are you waiting for?, to: end }
+---
+id: playthrough.kind-words
+summary: Even without training in Diplomacy, a good roll opens the bridge.
+cast: smooth
+do:
+  - { talk: character.warden, choose: [persuade~y0spf7], rolls: [13] }
+  - { enter: place.far-bank }
+expect: [{ quest: quest.cross-the-river, outcome: crossed }]
+---
+id: playthrough.letter-first
+summary: Whoever has found the letter before needs no words.
+cast: blunt
+do:
+  - { get: item.sealed-letter }
+  - { talk: character.warden, choose: [show-letter~d0hu5f] }
+  - { expect: [{ state: state.bridge-open }, { none: [{ held: item.sealed-letter }] }] }
+  - { reload: true }
+  - { enter: place.far-bank }
+expect: [{ quest: quest.cross-the-river, outcome: crossed }]
+---
+id: playthrough.swords-out
+summary: After a fight nobody bars the bridge.
+cast: blunt
+do:
+  - { talk: character.warden, choose: [attack-warden~72qkb3] }
+  - { finish: fight, outcome: won, dead: [character.warden] }
+  - { enter: place.far-bank }
+expect: [{ quest: quest.cross-the-river, outcome: crossed }, { fate: character.warden, is: dead }]

@@ -21,6 +21,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Bring options into dialogues from outside, or decide who talks to whom | [change-a-dialogue-from-outside.md](change-a-dialogue-from-outside.md) |
 | Add a story hook in code | [add-a-story-hook.md](add-a-story-hook.md) |
 | Add an effect, fact, event or action of your game to stories | [add-a-story-effect.md](add-a-story-effect.md) |
+| Connect a story to the heroes, items and skills of the rules | [connect-a-story-to-real-heroes.md](connect-a-story-to-real-heroes.md) |
 | Find out why an option is missing, a flag is set, or a quest is stuck | [find-out-why.md](find-out-why.md) |
 | Add a weapon, item, feature, spell, class, archetype, monster, path or handler | no recipe yet: [the authoring guide](../authoring/README.md) |
 

@@ -73,6 +73,8 @@ export class Player<W> {
     const first = story.start(simOf(world), { seed })
     const player = new Player(story, first.game)
     player.problems.push(...first.problems)
+    // Nothing can come before a quest that is there from the beginning.
+    for (const e of first.events) if (e.type === 'quest' && e['is'] === 'active') player.early.add(String(e['quest']))
     return player
   }
   #report(...events: Parameters<Story<Sim<W>>['report']>[1]['events']): void {
