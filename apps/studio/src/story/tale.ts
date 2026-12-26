@@ -99,11 +99,11 @@ export class Tale {
     if (saved) {
       this.game = story.load(saved.story).game
       this.places = saved.places
-      this.fighting = saved.fighting && session.snapshot.state.encounter !== null
+      this.fighting = saved.fighting && session.real.state.encounter !== null
       if (saved.calm) this.#calm = { game: story.load(saved.calm.story).game, places: saved.calm.places }
     } else {
       this.places = scenePlaces(scene, ids, map)
-      this.game = story.start(sceneWorld(scene, { state: session.snapshot.state, ids }), { seed: Math.floor((options.random ?? Math.random)() * 1e9) }).game
+      this.game = story.start(sceneWorld(scene, { state: session.real.state, ids }), { seed: Math.floor((options.random ?? Math.random)() * 1e9) }).game
     }
     this.#seen = this.game.story.log.at(-1)?.n ?? 0
   }
@@ -157,7 +157,7 @@ export class Tale {
   /** Those who only watch a fight. */
   watchers(): ActorView[] {
     if (!this.fighting) return []
-    const fighters = this.session.snapshot.state.encounter?.positions ?? {}
+    const fighters = this.session.real.state.encounter?.positions ?? {}
     return this.#views(this.people.filter((id) => !fighters[id]))
   }
   /** Gives places to those who came, and lets the others go. */
@@ -443,7 +443,7 @@ export class Tale {
 
   /** What the player has changed by other means, such as who plays whom, belongs to the story too. */
   #sync(): void {
-    const { state } = this.session.snapshot
+    const { state } = this.session.real
     if (this.fighting || state === this.game.world.game) return
     this.game = { ...this.game, world: { ...this.game.world, game: state } }
   }
@@ -502,20 +502,22 @@ export class Tale {
   }
   /** After every change of the fight: is it over? */
   follow(): void {
-    const { busy, state } = this.session.snapshot
+    // Busy also while a score plays its last beat. But only what has really happened decides, never what a score hopes for.
+    const { busy } = this.session.snapshot
+    const { state } = this.session.real
     if (!this.fighting || this.outcome || busy || !state.encounter || state.encounter.winner === null) return
     this.outcome = state.encounter.winner === 'heroes' ? 'won' : 'lost'
   }
   /** Whether the story knows what comes after losing. */
   get mayLose(): boolean {
-    const { party, creatures } = this.session.snapshot.state
+    const { party, creatures } = this.session.real.state
     const to = this.game.story.open?.waiting?.then['lost']
     return to !== undefined && to !== 'end' && party.some((m) => !creatures[m.creature]!.dead)
   }
   /** Goes on after the fight. */
   async goOn(): Promise<void> {
     if (!this.fighting || !this.outcome) return
-    const ended = endFight(this.session.snapshot.state, this.places, this.#o.content)
+    const ended = endFight(this.session.real.state, this.places, this.#o.content)
     const { world, events } = afterFight(this.game.world, ended.state, this.#o.content)
     this.places = ended.places
     this.fighting = false

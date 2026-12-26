@@ -18,7 +18,7 @@ import { readSave, Session, type Beginning } from './game/session.ts'
 import { Speaker } from './game/speaker.ts'
 import { Tray, type DiceShown } from './game/tray.ts'
 import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
-import { playDie, playFile } from './sound.ts'
+import { playDie, playFile, playScore } from './sound.ts'
 import { fileName, readScene, writeScene } from './scene-file.ts'
 import { keep, listScenes, recall, storeScene, storeSave } from './storage.ts'
 import { Closeup } from './story/closeup.ts'
@@ -221,11 +221,13 @@ export class Studio {
     this.inspected = null
     this.#shownScene = null
     const session = new Session(content, {
-      setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: async (steps) => { await this.stage?.play(steps) }, skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (throws) => this.tray.roll(throws),
+      setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: async (steps) => { await this.stage?.play(steps) }, skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (...lanes) => this.tray.roll(...lanes),
     }, beginning)
     // What the save brings counts more than what this browser remembers.
     session.bars = { ...this.#oldBars(), ...session.bars }
     this.commander = new Commander(session)
+    session.score.linger = 900
+    session.score.heard = (what) => { if (this.settings.volume > 0) playScore(what, this.settings.volume) }
     const desk = new Desk(this.commander, () => this.#changed(), (bars) => keep('bars', { ...this.#oldBars(), ...bars, ...Object.fromEntries(desk.party.filter((id) => !bars[id]).map((id) => [id, undefined])) }))
     this.desk = desk
     this.#unwatch = this.commander.subscribe(() => {
@@ -293,7 +295,7 @@ export class Studio {
     look(state, content, (w) => Object.values(state.creatures).filter((c) => c.side === 'heroes' && w.isUp(c.id)).map((c) => c.id)).some((id) => this.speaker.say(id, moment))
   }
   #cheer(session: Session): void {
-    const { state, busy } = session.snapshot
+    const { state, busy } = session.real
     if (busy || this.#won === session || state.encounter?.winner !== 'heroes') return
     this.#won = session
     this.#someone(session, 'won')

@@ -75,6 +75,7 @@ export const GLYPHS = {
   scroll: ['f M8 4h18v6h-4v14c0 3-2 4-4 4H6c2-1 2-3 2-5Z', 'h M12 10h6M12 14h6M12 18h6'],
   camera: ['f M4 10h6l3-4h6l3 4h6v16H4Z', 'h M16 13a5 5 0 1 0 .01 0Z'],
   gear: ['f M13 3h6l1 4 3 2 4-1 3 5-3 3v2l3 3-3 5-4-1-3 2-1 4h-6l-1-4-3-2-4 1-3-5 3-3v-2l-3-3 3-5 4 1 3-2Z', 'h M16 12a4.5 4.5 0 1 0 .01 0Z'],
+  notes: ['f M12 24a4.6 3.8 0 1 1-9.2 0a4.6 3.8 0 1 1 9.2 0Z', 'f M28 20a4.6 3.8 0 1 1-9.2 0a4.6 3.8 0 1 1 9.2 0Z', 'o M11 24V8l16-4v16', 'o M11 13l16-4'],
   done: ['o M5 17l8 8L27 7'],
   star: ['f M16 3l3.5 9H29l-7.5 6L24 28l-8-6-8 6 2.5-10L3 12h9.500Z'],
 } as const satisfies Record<string, readonly string[]>

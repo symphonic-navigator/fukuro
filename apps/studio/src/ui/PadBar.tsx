@@ -6,7 +6,7 @@ export const PAD_HELP: [Control[], string][] = [
   [['left-stick'], 'Point: at a place, a creature, a button, a piece of a wheel'], [['right-stick'], 'Turn the camera; forward and back for closer and farther. In a window: scroll'],
   [['a'], 'Walk there, strike them, use the skill, press the button, take and put down'], [['b'], 'Take back, put away, close'],
   [['x', 'dpad'], 'Into the skill bar. X again: the book. In the book, X puts something on the bar'],
-  [['y'], 'Hold: end the turn, or begin the fight. Short: send off a spell with fewer targets, skip what is playing. With the book open: empty a slot. Between the fights: the journal'],
+  [['y'], 'Hold: end the turn, or begin the fight. Short: play the score, send off a spell with fewer targets, skip what is playing. With the book open: empty a slot. Between the fights: the journal'],
   [['lb', 'rb'], 'Previous and next target, or the next one to talk to; in the bar, hero; in a window, page; while editing, turn a thing'],
   [['lt'], 'Short: next hero. Hold: the whole party on a wheel'], [['rt'], 'Short: numbers of the creature. Hold: pages and panels on a wheel. In a window LT and RT change the hero'],
   [['rs'], '5-foot step'], [['ls'], 'Back to the one whose turn it is'], [['start'], 'To the buttons at the top'], [['back'], 'This help'],
