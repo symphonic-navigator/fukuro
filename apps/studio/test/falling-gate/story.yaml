@@ -1,0 +1,27 @@
+id: state.gate-shut
+summary: The gate has fallen shut.
+owner: world
+kind: flag
+start: false
+---
+id: character.warden
+summary: The warden of the gate.
+name: Warden
+---
+id: dialogue.rope
+summary: A rope beside the gate that one should not pull.
+thing: true
+start:
+  - { to: too-late, when: { state: state.gate-shut } }
+  - { to: rope }
+nodes:
+  - id: rope
+    text: (A rope. Somebody has tied a note to it that says NO.)
+    options:
+      - id: pull
+        text: (Pull it.)
+        summary: The player lets the gate fall shut.
+        effects: [{ set: state.gate-shut, to: true }, { start: gate-falls, with: { slowly: false } }]
+        then: { done: too-late }
+      - { id: leave, text: (Better not.), leave: true }
+  - { id: too-late, text: "(The gate is shut. The note was right.)", to: end }

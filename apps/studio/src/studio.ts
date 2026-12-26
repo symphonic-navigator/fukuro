@@ -100,6 +100,8 @@ export class Studio {
   #broken = new Set<string>()
   /** Time goes by, in seconds. */
   tick(seconds: number): void { this.tale?.tick(seconds) }
+  /** A sequence had the camera when the table was drawn last. */
+  #showing = false
   /** The fight of a story that is on the screen. */
   #fighting = false
 
@@ -132,6 +134,8 @@ export class Studio {
   cover(left: number, right: number, top: number, bottom: number): void {
     this.#cover = { left, right, top, bottom }
     this.stage?.setCover(this.#cover)
+    // The table is fitted in when the camera is free again.
+    if (this.stage?.camera.held) return
     if (this.#refit) this.stage?.camera.frame(this.editor.scene.size)
     if (this.#refit && this.session) this.#lookAtTurn()
     if (this.#refit && this.tale && this.stage) this.stage.camera.zoom(19 / this.stage.camera.distance)
@@ -174,6 +178,13 @@ export class Studio {
     stage.setOverlays({ ...overlays, grid: this.settings.showGrid && (!commander || commander.actor !== null) })
     stage.hover((table ?? editor).hit?.actor ?? null)
     this.#closeup.follow(this.tale, stage, () => this.#limit())
+    const showing = this.tale?.showing ?? false
+    const over = this.#showing && !showing
+    this.#showing = showing
+    if (!over) return
+    this.#limit()
+    const { left, right, top, bottom } = this.#cover
+    this.cover(left, right, top, bottom)
   }
   setStepping(on: boolean): void {
     if (on === this.stepping) return
@@ -269,10 +280,10 @@ export class Studio {
     if (story) {
       const silent = Promise.resolve()
       this.tale = new Tale({
-        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, tell: (lines) => this.teller.tell(lines), changed: () => { desk.follow(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, tell: (lines) => this.teller.tell(lines), sequences: stories[beginning.scene.story ?? '']?.sequences ?? {}, changed: () => { desk.follow(); this.#changed() },
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.stage?.play(steps) ?? silent, roll: (throws) => this.tray.roll(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
-          pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states),
+          pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
         },
       })
       this.#fighting = this.tale.fighting
@@ -296,6 +307,8 @@ export class Studio {
     this.#fighting = fighting
     if (!fighting) return
     this.#won = null
+    // The conversation gives the camera back before the fight takes it.
+    if (this.stage) this.#closeup.follow(this.tale, this.stage, () => this.#limit())
     this.#lookAtTurn()
     this.#someone(session, 'start')
   }
