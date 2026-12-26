@@ -81,7 +81,7 @@ export function createStory<W>({ content, host }: Engine<W>): Story<W> {
       if (running?.start !== name) return
       draft.story.running = null
       if (open?.waiting?.staged !== running.id) return
-      const to = open.waiting.then[outcome]
+      const to = open.waiting.then[outcome] ?? open.waiting.then[known.otherwise?.[outcome] ?? outcome]
       if (to === undefined) draft.problem('unknown-outcome', `The conversation at ${open.node} does not say what comes after "${outcome}".`, open.dialogue)
       if (to !== undefined && to !== 'end') draft.story.open = { ...open, node: to, waiting: null }
       else {

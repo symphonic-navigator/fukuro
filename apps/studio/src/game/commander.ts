@@ -10,7 +10,7 @@ import type { Session } from './session.ts'
 export type Armed =
   | { kind: 'attack'; weapon: string; thrown: boolean }
   | { kind: 'full-attack'; style: string[] }
-  | { kind: 'charge' } | { kind: 'trip' } | { kind: 'disarm' }
+  | { kind: 'charge' } | { kind: 'trip' } | { kind: 'disarm' } | { kind: 'bull-rush' }
   | { kind: 'step' } | { kind: 'withdraw' } | { kind: 'delay' }
   | { kind: 'spell'; spell: string; book: string; level: number }
   | { kind: 'action'; action: string }
@@ -128,7 +128,7 @@ export class Commander {
     switch (shortcut.kind) {
       case 'attack': this.arm({ kind: 'attack', weapon: ability.weapon!, thrown: shortcut.thrown }); break
       case 'full-attack': this.arm({ kind: 'full-attack', style: shortcut.style }); break
-      case 'order': this.order(shortcut.order === 'total-defense' || shortcut.order === 'search' ? { type: shortcut.order, actor } : { type: 'ready', actor, trigger: shortcut.order }); break
+      case 'order': this.order(shortcut.order === 'escape' || shortcut.order === 'escape-all' ? { type: 'escape', actor, all: shortcut.order === 'escape-all' } : shortcut.order === 'total-defense' || shortcut.order === 'search' ? { type: shortcut.order, actor } : { type: 'ready', actor, trigger: shortcut.order }); break
       case 'spell': {
         const { spell, book, level } = shortcut
         if (aimless(spell)) this.order({ type: 'cast', actor, book, spell, level, defensive: this.defensive })
@@ -279,7 +279,7 @@ export class Commander {
     const { options, actor, armed } = this
     if (!options || !actor) return []
     const aim = this.aiming()
-    const list = aim?.option.kind === 'creatures' ? aim.option.targets : armed?.kind === 'charge' || armed?.kind === 'trip' || armed?.kind === 'disarm' ? options[armed.kind] : null
+    const list = aim?.option.kind === 'creatures' ? aim.option.targets : armed?.kind === 'charge' || armed?.kind === 'trip' || armed?.kind === 'disarm' || armed?.kind === 'bull-rush' ? options[armed.kind] : null
     if (armed?.kind === 'delay') return delayTargets(this.session.snapshot.state)
     const ids = list ? list.filter((t) => t.problem === null).map((t) => t.target) : this.#read((w) => w.present().filter((id) => w.isUp(id) && !w.isAlly(actor, id)))
     const from = this.middleOf(actor)!
@@ -336,11 +336,11 @@ export class Commander {
   }
   #attack(target: string, options: Options, armed: Armed | null): Intent | null {
     const { actor } = options
-    const from = (list: { target: string; problem: string | null }[], type: 'charge' | 'trip' | 'disarm') => {
+    const from = (list: { target: string; problem: string | null }[], type: 'charge' | 'trip' | 'disarm' | 'bull-rush') => {
       const problem = list.find((t) => t.target === target)?.problem
       return problem === null ? { command: { type, actor, target } as AnyCommand } : { problem: problem ?? 'cannot be a target' }
     }
-    if (armed?.kind === 'charge' || armed?.kind === 'trip' || armed?.kind === 'disarm') return from(options[armed.kind], armed.kind)
+    if (armed?.kind === 'charge' || armed?.kind === 'trip' || armed?.kind === 'disarm' || armed?.kind === 'bull-rush') return from(options[armed.kind], armed.kind)
     if (armed?.kind === 'full-attack' || (options.fullAttack.running && options.fullAttack.problem === null && armed === null)) {
       if (options.fullAttack.problem) return { problem: options.fullAttack.problem }
       const index = this.#slotAgainst(target, options, armed?.kind === 'full-attack' ? armed.style : [])
@@ -502,9 +502,9 @@ export class Commander {
     }
     if (command.type === 'attack' || command.type === 'full-attack') return this.#attackHint(command as AnyCommand & { target: string }, options)
     if ('target' in command && command.target) {
-      const title = { charge: 'Charge', trip: 'Trip', disarm: 'Disarm' }[command.type as 'charge'] ?? command.type
+      const title = { charge: 'Charge', trip: 'Trip', disarm: 'Disarm', 'bull-rush': 'Bull rush' }[command.type as 'charge'] ?? command.type
       const { type, target } = command
-      if (type !== 'trip' && type !== 'disarm') return { title: `${title}: ${name(target)}`, lines: [], sums: [] }
+      if (type !== 'trip' && type !== 'disarm' && type !== 'bull-rush') return { title: `${title}: ${name(target)}`, lines: [], sums: [] }
       const { roll, parts, goalParts } = this.#read((w) => maneuverRoll(w, actor, target, type))
       return {
         title: `${title}: ${name(target)}`, chance: goodFaces(facesOf(roll)) * 5, coats: coats(parts, roll), lines: [`${signed(roll.bonus)} against CMD ${roll.goal}`],

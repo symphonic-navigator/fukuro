@@ -14,5 +14,5 @@ saves: { fort: 3, ref: 3, will: 0 }
 naturalArmor: 2
 attacks:
   - { name: Bite, damage: 1d6, types: [piercing, slashing, bludgeoning], features: [feature.tripping-bite] }
-features: [feature.natural-weapons, feature.four-legs]
+features: [feature.low-light-vision, feature.natural-weapons, feature.four-legs]
 skills: { perception: 4, stealth: 4 }

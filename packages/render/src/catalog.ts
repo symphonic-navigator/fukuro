@@ -4,7 +4,7 @@ import type { Quality } from './stage.ts'
 import type { Look, Mood } from './view.ts'
 
 /** The room an asset takes up: how it blocks, and its half width and depth in squares. Round shapes use `x` as radius. */
-export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y: number; round?: boolean }
+export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y: number; round?: boolean; /** Feet of normal light around it. */ light?: number }
 export interface LampInfo { color: string; intensity: number; distance: number; height: number; flicker: number }
 
 export type PoseName = 'idle' | 'walk' | 'swing' | 'shoot' | 'bite' | 'cast' | 'hurt' | 'dodge' | 'talk'
@@ -85,6 +85,8 @@ export class Catalog {
   land = (id: string): LandAsset | undefined => this.get(id, 'land')
   footprint = (id: string): Footprint => {
     const asset = this.assets.get(id)
-    return asset && 'footprint' in asset ? asset.footprint : { blocks: 'none', x: 0, y: 0 }
+    if (!asset || !('footprint' in asset)) return { blocks: 'none', x: 0, y: 0 }
+    // What shines in the picture shines for the rules. A lamp fades out long before its reach ends.
+    return 'lamp' in asset && asset.lamp ? { ...asset.footprint, light: Math.round(asset.lamp.distance * 0.36) * 5 } : asset.footprint
   }
 }

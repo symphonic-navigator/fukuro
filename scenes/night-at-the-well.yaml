@@ -1,0 +1,69 @@
+name: Night at the well
+size: [40, 26]
+floor: floor.meadow
+mood: night
+factions:
+  raiders: { name: The raiders, as: foe, toward: { hungry: extreme } }
+  hungry: { name: The hungry dead, as: extreme }
+groups:
+  # Whoever of them hears a fight comes to it.
+  - { key: gang, faction: raiders, members: [ulf, sten, chief, r1, r2, look1, look2], leader: chief }
+  - { key: pack, faction: hungry, members: [gh1, gh2] }
+patrols:
+  # From the gate to the well and to the hut, and back again.
+  - key: night-watch
+    who: [ulf, sten]
+    points:
+      - { at: [14, 11], wait: 8, do: look-around }
+      - { at: [24, 11.5], wait: 12, do: look-around }
+      - { at: [30, 11], wait: 6 }
+walls:
+  - { asset: wall.palisade, from: [12, 2], to: [38, 2] }
+  - { asset: wall.palisade, from: [38, 3], to: [38, 20] }
+  - { asset: wall.palisade, from: [12, 3], to: [12, 9] }
+  - { asset: wall.palisade, from: [12, 13], to: [12, 20] }
+  - { asset: wall.palisade, from: [13, 20], to: [23, 20] }
+  # Two boards are missing here.
+  - { asset: wall.palisade, from: [26, 20], to: [37, 20] }
+  # The hut.
+  - { asset: wall.timber, from: [30, 4], to: [30, 8] }
+  - { asset: wall.timber, from: [31, 8], to: [32, 8] }
+  - { asset: wall.timber, from: [35, 8], to: [36, 8] }
+  - { asset: wall.timber, from: [30, 4], to: [37, 4] }
+  - { asset: wall.timber, from: [37, 4], to: [37, 8] }
+objects:
+  - { kind: door, key: hut, name: Door of the hut, from: [32.5, 8], to: [34.5, 8] }
+props:
+  - { asset: light.brazier, at: [13.6, 8.2] }
+  - { asset: light.standing, at: [31, 9.6] }
+  - { asset: light.candles, at: [36, 5] }
+  - { asset: prop.pillar, at: [24, 10], scale: 1.4 }
+  - { asset: prop.crate, at: [19, 14.5], turn: 12 }
+  - { asset: prop.crate, at: [20.2, 14.6], turn: 40 }
+  - { asset: prop.barrel, at: [18.2, 15.4] }
+  - { asset: prop.table, at: [28, 16] }
+  - { asset: prop.barrel, at: [35.5, 11] }
+  - { asset: tree.pine, at: [15.5, 17.5] }
+  - { asset: tree.oak, at: [22, 6] }
+  - { asset: tree.pine, at: [8, 9] }
+  - { asset: tree.pine, at: [9.5, 15.5] }
+  - { asset: tree.dead, at: [31, 23] }
+  - { asset: tree.oak, at: [3, 14] }
+  - { asset: prop.rock, at: [17.5, 22.5], turn: 30 }
+  - { asset: prop.rock, at: [35, 23.5] }
+creatures:
+  - { key: pell, hero: rogue 4, at: [4, 21] }
+  - { key: brana, hero: fighter 4, at: [3, 22] }
+  - { key: dagna, hero: cleric 4, at: [5, 22] }
+  - { key: iselin, hero: wizard 4, at: [4, 23] }
+  - { key: ulf, name: Ulf, hero: fighter 2, side: monsters, at: [14, 11] }
+  - { key: sten, name: Sten, hero: rogue 2, side: monsters, at: [14, 12] }
+  - { key: chief, name: Raider chief, hero: fighter 4, side: monsters, at: [33, 6] }
+  - { key: r1, name: Raider, hero: fighter 1, side: monsters, at: [35, 6] }
+  - { key: r2, name: Raider, hero: rogue 1, side: monsters, at: [28, 14] }
+  # They wait beside the path to the gate.
+  - { key: look1, name: Lookout, hero: rogue 1, side: monsters, at: [8, 10], hides: true }
+  - { key: look2, name: Lookout, hero: rogue 1, side: monsters, at: [9, 14], hides: true }
+  # Behind the fence. The noise of a fight brings them through the gate.
+  - { key: gh1, monster: creature.ghoul, at: [24, 0.8] }
+  - { key: gh2, monster: creature.ghoul, at: [26, 0.8] }

@@ -15,5 +15,5 @@ naturalArmor: 2
 attacks:
   - { name: Bite, damage: 1d6, types: [piercing, slashing, bludgeoning], features: [feature.ghoul-touch] }
   - { name: Claw, damage: 1d6, types: [slashing, bludgeoning], count: 2, features: [feature.ghoul-touch] }
-features: [feature.natural-weapons, feature.undead-traits, feature.channel-resistance-2, feature.weapon-finesse]
+features: [feature.darkvision, feature.natural-weapons, feature.undead-traits, feature.channel-resistance-2, feature.weapon-finesse]
 skills: { stealth: 5, perception: 5 }

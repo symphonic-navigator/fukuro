@@ -30,6 +30,7 @@ export const definitions: object[] = [
     on: { 'creature.dropped': { as: 'by', handler: 'count', params: { key: 'kills' }, when: { using: 'this-item' } }, rest: { handler: 'reset' } } },
   { id: 'feature.shaky', name: 'Shaky', kind: 'condition', tags: ['fear'], modifiers: [{ stat: 'attack', value: -2 }, { stat: 'save.all', value: -2 }] },
   { id: 'feature.frozen', name: 'Frozen', kind: 'condition', rules: [{ rule: 'can-act', set: false }, { rule: 'helpless', set: true }] },
+  { id: 'feature.night-eyes', name: 'Night Eyes', kind: 'racial-trait', rules: [{ rule: 'darkvision', set: 60 }] },
   { id: 'feature.brave', name: 'Brave', kind: 'racial-trait', rules: [{ rule: 'immune.fear', set: true }] },
   { id: 'feature.banner', name: 'Banner', kind: 'class-feature', aura: { feature: 'feature.inspired', affects: 'allies', radius: 10 } },
   { id: 'feature.inspired', name: 'Inspired', kind: 'class-feature', modifiers: [{ stat: 'attack', value: 'max(1, mod.cha)', type: 'morale' }] },

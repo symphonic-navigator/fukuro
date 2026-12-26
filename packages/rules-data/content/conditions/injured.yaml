@@ -1,0 +1,9 @@
+id: feature.injured
+name: Injured
+text: Carried off the field. It hurts until the next rest.
+kind: condition
+modifiers:
+  - { stat: attack, value: -2 }
+  - { stat: save.fort, value: -1 }
+  - { stat: save.ref, value: -1 }
+  - { stat: save.will, value: -1 }

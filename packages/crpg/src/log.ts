@@ -9,6 +9,9 @@ export interface LogLine {
   details: { title: string; parts: CountedPart[]; note?: string }[]
 }
 const signed = (n: number): string => (n < 0 ? `−${-n}` : `+${n}`)
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+/** "faction.old-guard" → "the old guard". */
+export const sideName = (side: string): string => `the ${side.slice(side.indexOf('.') + 1).replaceAll('-', ' ')}`
 const REASONS: Record<string, string> = { attack: 'attack', confirm: 'to confirm', stabilize: 'to stabilize' }
 export const SAVE_NAMES: Record<string, string> = { fort: 'Fortitude', ref: 'Reflex', will: 'Will' }
 
@@ -71,9 +74,13 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     case 'zone': return line('quiet', event.gone ? `${event.name} is gone.` : `${event.name} covers ${event.squares.length} squares.`)
     case 'item': return event.creature === null ? null : line('quiet', `${name(event.creature)}: ${itemName(event.item)} ${event.change.replace('-', ' ')}.`)
     case 'joined': return event.who === event.by ? null : line('plain', `${name(event.who)} appears.`)
-    case 'left': return line('quiet', `${name(event.who)} is gone.`)
+    case 'left': return line('quiet', event.how === 'escaped' ? `${name(event.who)} gets away.` : `${name(event.who)} is gone.`)
+    case 'truce': {
+      const [a, b] = event.sides.map(sideName) as [string, string]
+      return line('turn', { made: `${capital(a)} and ${b} stop fighting each other: there is a worse enemy.`, ending: `Their common enemy has fallen. After this round ${a} and ${b} are enemies again.`, over: `${capital(a)} and ${b} are enemies again.`, broken: event.by === null ? '' : `${name(event.by)} turns against ${sideName(state.creatures[event.by]?.side === event.sides[0] ? event.sides[1] : event.sides[0])}.` }[event.change])
+    }
     case 'initiative': return line('quiet', `Initiative: ${event.order.map((e) => `${name(e.creature)} ${e.initiative}`).join(', ')}.`)
-    case 'combat-ended': return line('turn', `The fight is over. ${event.winner === 'nobody' ? 'Nobody is left standing.' : `The ${event.winner} win.`}`)
+    case 'combat-ended': return line('turn', event.outcome === 'fled' ? 'The party has got away.' : event.outcome === 'parted' ? 'The fight is over. They have lost sight of each other.' : `The fight is over. ${event.winner === 'nobody' ? 'Nobody is left standing.' : `${capital(sideName(event.winner))} win.`}`)
     case 'rested': return line('good', `${event.who.map(name).join(', ')} slept for eight hours.`)
     case 'note': return line('quiet', `${name(event.who)}: ${what(event.feature)} ${event.text}.`)
     case 'spent': return null

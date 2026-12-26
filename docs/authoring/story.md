@@ -130,6 +130,8 @@ A name for several characters or items, which list it in their `groups`.
 |---|---|---|---|
 | `name` | needed | text |  |
 | `aggro` |  | yes or no | Its members take offence for each other. Without it, the setting aggro decides. |
+| `as` |  | ally, neutral, foe, extreme | What they think of the party, if nothing has happened yet. |
+| `toward` |  | object | And of other groups. |
 
 ## Item: `item.`
 
