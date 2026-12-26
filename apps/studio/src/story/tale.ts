@@ -1,15 +1,16 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, act, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, fightRound, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
+  SEQUENCE_OUTCOME, act, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, fightRound, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
 } from '@fukuro/crpg'
-import { cutSquares, type Ground, type Location } from '@fukuro/world'
+import { cutSquares, rememberWay, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
 import { checkKind, execute, facesOf, look, progressOf, seededDice, type AnyCommand, type Content, type GameState, leanOf, type Lean } from '@fukuro/rules'
 import type { CheckView, Effect, Game, Json, JournalEntry, OptionView, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
 import { actorOf, SIDE_COLORS } from '../game/looks.ts'
+import type { FindsWays } from '../game/minds.ts'
 import type { Session } from '../game/session.ts'
 import { Showing, type SequenceCamera } from './showing.ts'
 import { Counter, type Beside } from './goods.ts'
@@ -44,6 +45,8 @@ export type Aim =
 type World = StoryWorld
 /** Beats of the clock in one second, at ordinary speed. */
 const BEATS = 10
+/** From this many squares on, looking for a way takes long enough to be seen. */
+const FAR = 12
 export const USE_WORDS: Record<Use, string> = { open: 'Open', close: 'Close', unlock: 'Unlock', pick: 'Pick the lock', pull: 'Pull', look: 'Look inside', jump: 'Jump down' }
 export interface TaleOptions {
   story: Story<World>
@@ -63,6 +66,8 @@ export interface TaleOptions {
   speed?: () => number
   /** How long a won fight stays on the screen before the story goes on by itself, in milliseconds. Without it somebody calls goOn(). */
   linger?: number
+  /** Looks for long ways somewhere else, so that the picture doesn't wait. Without it they are found here. */
+  ways?: FindsWays
   /** For new dice after a lost fight. */
   random?: () => number
   saved?: SavedTale | undefined
@@ -115,6 +120,8 @@ export class Tale {
   /** Whoever waits for somebody to arrive. */
   #journey: { who: string; done(arrived: boolean): void } | null = null
   #steering: [number, number] | null = null
+  /** How often somebody has been told to go somewhere, or to do something else instead. */
+  #walks = 0
   /** Beats that have not been played yet, and where everybody was before the last one. */
   #spare = 0
   #before: Places = {}
@@ -639,19 +646,36 @@ export class Tale {
   steer(direction: [number, number] | null): void {
     if (direction && !this.roaming) return
     if (direction && !this.#steering) { this.#arrive(false); this.offer = null }
+    if (direction) this.#walks++
     this.#steering = direction
   }
   /** Says whether they arrived. Another order in between means they did not. */
-  #walk(to: Location, near: boolean | 'talk' = false, who = this.leader, object?: SceneObject): Promise<boolean> {
+  async #walk(to: Location, near: boolean | 'talk' = false, who = this.leader, object?: SceneObject): Promise<boolean> {
     this.#arrive(false)
     this.#steering = null
-    if (!who) return Promise.resolve(false)
+    const walk = ++this.#walks
+    if (!who) return false
     this.#sync()
-    if (object && inReach(this.game.world, who, object)) return Promise.resolve(true)
-    if (!this.#order({ do: 'go', who, to, near })) return Promise.resolve(false)
-    if (!this.game.world.walks[who]) return Promise.resolve(true)
+    if (object && inReach(this.game.world, who, object)) return true
+    const order = { do: 'go', who, to, near } as const
+    if (this.#isFar(order) && !(await this.#lookAhead(order, walk))) return false
+    if (!this.#order(order)) return false
+    if (!this.game.world.walks[who]) return true
     this.#o.changed()
     return new Promise((resolve) => { this.#journey = { who, done: resolve } })
+  }
+  #isFar({ who, to }: { who: string; to: Location }): boolean {
+    const from = this.places[who]
+    return this.#o.ways !== undefined && from !== undefined && Math.hypot(from.x - to.x, from.y - to.y) >= FAR
+  }
+  /** Has a long way looked for elsewhere. If the world has changed meanwhile, the order finds its own. False: somebody wants something else by now. */
+  async #lookAhead(order: Extract<Order, { do: 'go' }>, walk: number): Promise<boolean> {
+    const query = wayAheadOf(this.game.world, order, this.deps)
+    if (!query) return true
+    const way = await this.#o.ways!(this.deps.ground, query)
+    if (walk !== this.#walks || this.#closed || !this.roaming) return false
+    rememberWay(this.deps.ground, query, way)
+    return true
   }
   #arrive(arrived: boolean): void {
     const journey = this.#journey

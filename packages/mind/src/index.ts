@@ -4,5 +4,4 @@ export { checkManners, dialsOf, explain, kindOf, kindsAbove, layersOf, type Extr
 export { canBeJudged } from './judge.ts'
 export { EARSHOT, healthOf, imagine, perceive, usual } from './perceive.ts'
 export * from './run.ts'
-export { decide, finish, mindOf, muse, plan, think, thinking, witness, type Glance, type Musing, type Table, type Thinking } from './think.ts'
-export { brainApart, brainHere, ponder, serve, type Brain, type BrainApart, type Line } from './apart.ts'
+export { brainHere, decide, finish, mindOf, muse, plan, ponder, think, thinking, witness, type Brain, type Glance, type Musing, type Table, type Thinking } from './think.ts'

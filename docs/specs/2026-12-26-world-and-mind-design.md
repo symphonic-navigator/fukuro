@@ -255,3 +255,11 @@ Stage 3:
 - Tripping, disarming and pushing are not among the deeds yet. Neither are marked ways to flee (stage 4): somebody who flees goes where it is furthest from everybody.
 - Every hero hears what enemies shout. Creatures have no languages in the rules yet.
 - The old simple mind stays for comparing: `pnpm sim --simple heroes`.
+
+The worker, after stage 3:
+
+- Minds think in a web worker, and long ways are looked for there. No memory is shared, so no page needs special headers for it.
+- The main thread looks around for a creature (`perceive`, `imagine`) and sends a `Glance`: the picture this creature has, plain data of about 30 kB. The true state never leaves. Back comes a `Musing`: what it wants to do, and its mind afterwards. The main thread carries it out.
+- Thinking is a generator that hands out glances and goes on with musings. `think` finishes it here, `ponder` finishes it with a worker. So there is one way of thinking and two places for it.
+- With 12 creatures at the table a thought kept the main thread busy for about 35 ms. Now it is about 3 ms, and 0.3 ms for the copy.
+- Without a worker, or if it breaks or stays silent for four seconds, everything goes on here, with the same result.

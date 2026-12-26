@@ -489,6 +489,16 @@ export function muse(seen: Glance, rules: Content): Musing {
 }
 /** Thinking as a game asks for it: it hands out glances, and goes on when it is given what came of them. So it is the same wherever `muse` runs. */
 export type Thinking<T> = Generator<Glance, T, Musing>
+/** Something that makes a musing of a glance, here or elsewhere. Wherever it does, it comes to the same. */
+export interface Brain { muse(seen: Glance): Promise<Musing> }
+/** On the same thread as whoever asks. */
+export const brainHere = (content: Content): Brain => ({ muse: async (seen) => muse(seen, content) })
+/** Runs a train of thought with a brain. */
+export async function ponder<T>(thinking: Thinking<T>, brain: Brain): Promise<T> {
+  let step = thinking.next()
+  while (!step.done) step = thinking.next(await brain.muse(step.value))
+  return step.value
+}
 /** Thinks here and now. */
 export function finish<T>(thinking: Thinking<T>, content: Content): T {
   let step = thinking.next()

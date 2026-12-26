@@ -1,5 +1,5 @@
-// Where enemies think while the picture goes on: gets the rules once, then one glance after the other.
-import { serve, type Line } from '@fukuro/mind'
-import { contentOf, type GameRules } from './rules.ts'
+// The inside of the worker.
+import { serve, type Line } from './helper.ts'
+import { tasks } from './minds.ts'
 
-serve<GameRules>(self as unknown as Line, contentOf)
+serve(self as unknown as Line, tasks())
