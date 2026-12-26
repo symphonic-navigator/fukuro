@@ -75,7 +75,7 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 
 **Your own weapons, spells, classes, monsters and mythic paths:** [docs/authoring](docs/authoring/README.md).
 
-**Quests and dialogues:** a story is a folder of YAML files. `pnpm story talk character.innkeeper packages/story/examples/tavern` plays a conversation in the terminal, `pnpm story check` plays every quest through in every order and shows the way into each trap. [Begin here](docs/cookbook/start-a-story.md), [every condition and effect](docs/authoring/story.md).
+**Quests and dialogues:** a story is a folder of YAML files. `pnpm story talk character.innkeeper packages/story/examples/tavern` plays a conversation in the terminal, `pnpm story check` plays every quest through in every order and shows the way into each trap. With real heroes, their own skills and their own bags: `packages/crpg/examples`. [Begin here](docs/cookbook/start-a-story.md), [every condition and effect](docs/authoring/story.md).
 
 **Working with an AI agent:** Fukuro is agentic first. [docs/cookbook](docs/cookbook/README.md) has a recipe for each thing that can be added, written so that an agent can follow it.
 

@@ -10,7 +10,7 @@ Use this when there is no folder yet that your quest or dialogue belongs to.
 | `<folder>/*.yaml` | Everything else. File names are free |
 | `<folder>/hooks.ts` | Only if code is needed: [add-a-story-hook.md](add-a-story-hook.md) |
 
-Folders in `packages/story/examples` are checked by `pnpm check` without further ado.
+Folders in `packages/story/examples` and `packages/crpg/examples` are checked by `pnpm check` without further ado.
 
 ## Steps
 

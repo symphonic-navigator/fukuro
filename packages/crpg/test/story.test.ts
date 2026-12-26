@@ -108,6 +108,8 @@ describe('the world of the rules', () => {
   it('knows the facts of a sheet', () => {
     const fact = (name: string, who = 'pell') => host.fact(casts.smooth, name, who)
     expect([fact('level'), fact('class'), fact('ancestry'), fact('alignment'), fact('path')]).toEqual([3, ['rogue'], 'halfling', 'CN', []])
+    expect(fact('trained')).toEqual(expect.arrayContaining(['bluff', 'stealth']))
+    expect(fact('trained')).not.toContain('diplomacy')
     expect(fact('feature')).toContain('weapon-finesse')
     expect(fact('level', 'character.nobody')).toBeNull()
   })

@@ -96,6 +96,14 @@ describe('played through', () => {
     expect(heard(false)).toEqual(['What can I get you?', 'Not the stew.'])
     expect(heard(true)).toEqual(['What can I get you?', 'Not the stew.', "It's quiet without her bell. I miss it already."])
   })
+  it('a thing that is no person can be turned to, and stays out of fights', () => {
+    const yaml = `${PEOPLE.replace(', dialogue: dialogue.ann', '')}---\n{ id: state.lit, summary: Lit., owner: world }\n---\nid: dialogue.lamp\nsummary: A lamp.\nthing: true\nstart: [{ to: dark, when: { state: state.lit, is: false } }]\nnodes: [{ id: dark~darkaa, text: Dark., options: [{ id: light~lighta, text: Light it., summary: Lights it., effects: [{ set: state.lit, to: true }], to: end }, { id: no~nooooo, text: No., leave: true }] }]\n${quest('start: { state: state.lit, is: false }\nstages: [{ id: s~stage1, objectives: [{ id: o~objec1, text: Light, done: { state: state.lit } }] }]\noutcomes: [{ id: ok }]\n')}`
+    const { problems, quests } = check(`${yaml}---\nid: playthrough.p\nsummary: P.\ndo: [{ talk: dialogue.lamp, choose: [light] }]\nexpect: [{ quest: quest.q, is: completed }]\n`)
+    expect([errors(problems), quests[0]!.verdict]).toEqual([[], 'proven'])
+  })
+  it('a state of the party that is asked with "of:"', () => {
+    expect(codes(`${PEOPLE.replace(', dialogue: dialogue.ann', '')}---\n{ id: state.gold, summary: Gold., owner: party }\n---\n{ id: reaction.r, summary: R., when: { state: state.gold, of: main }, effects: [] }`)).toEqual(['needless-of'])
+  })
   it('a node in "happened: said" that does not exist', () => {
     expect(codes(`${story(FETCH)}---\n{ id: reaction.r, summary: R., when: { happened: said, with: { node: helo~zzzzzz } }, effects: [] }`)).toEqual(['unknown-node'])
   })

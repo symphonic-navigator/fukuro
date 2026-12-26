@@ -63,6 +63,8 @@ Use this when somebody has something to say, or when the player should persuade,
 
 4. Decide what the player sees while `when:` is not met: `unavailable: hide`, `grey`, or `explain` (with the reason). Hide what would give something away.
 
+   A lamp, a lever or a notice board is a dialogue with `thing: true` and no `voice`. It needs no character, and a playthrough begins it with `{ talk: dialogue.lamp }`. `packages/crpg/examples/lighthouse` has one.
+
 5. Let people remember. These cost no state at all, because everything said is in the log:
 
    | Condition | Is met if |
@@ -90,5 +92,6 @@ The people who are present in the terminal and in the check are those listed in 
 - An option with a check can be tried once in the whole game. `once: no` changes that; then the player can roll until it works.
 - What follows from a success goes into the `effects` of the node it leads to, not into those of the option: those happen in any case.
 - A node without options shows a lone "Continue". In a playthrough it is picked by itself; writing `continue` is allowed.
+- Somebody with `killable: false` can still be knocked out or become hostile, and then nobody can talk to them.
 - A node with `options` has no `to`, and the other way round.
 - Texts with `: ` or ` #` in them need quotes, also inside of `{ }` a comma does.

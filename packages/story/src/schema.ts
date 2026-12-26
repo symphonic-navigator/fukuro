@@ -229,6 +229,8 @@ export const DialogueSchema = z.strictObject({
   voice: idOf('character').optional(),
   /** Contributions find it by them. */
   tags: z.array(z.string()).default([]),
+  /** It is about a lamp, a lever or a notice board, not with a person. The player can turn to it at any time. */
+  thing: z.boolean().default(false),
   /** The nodes it can begin with. The first whose condition is met. */
   start: z.array(z.strictObject({ to: z.string(), when: ConditionSchema.optional() })).min(1),
   /** What else happens when somebody walks away early. */

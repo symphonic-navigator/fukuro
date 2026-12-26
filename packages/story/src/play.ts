@@ -97,7 +97,7 @@ export class Player<W> {
     const wanted = [...choose]
     for (let guard = 0; step; guard++) {
       if (step.status === 'rejected') throw new CannotPlay(step.because)
-      if (step.status === 'question') { step = story.answer(step.talk, step.question.options[0]!.id); continue }
+      if (step.status === 'question') { step = story.answer(step.talk, step.question.options[0]!.id); this.#tellRolls(step, 0); continue }
       if (step.status !== 'talking') { this.#took(step.commit); break }
       this.problems.push(...step.problems)
       if (step.commit) this.#took(step.commit)
@@ -109,9 +109,17 @@ export class Player<W> {
       if (next === undefined || guard > 1000) { step = story.leave(step.talk); continue }
       const option = view.options.find((o) => o.id === next || o.id.split('~')[0] === next || o.id.split('~')[1] === next.split('~')[1])
       if (option && !only) this.heard.push(`  > ${option.text}`)
+      const before = step.talk.draft.story.log.length
       step = story.choose(step.talk, next)
+      this.#tellRolls(step, before)
     }
     if (wanted.length > 0) throw new CannotPlay(`the conversation is over, but these are left to say: ${wanted.join(', ')}`)
+  }
+  /** Somebody who reads a playthrough wants to know why a roll went wrong. */
+  #tellRolls(step: Step<Sim<W>>, since: number): void {
+    const log = step.status === 'talking' ? step.talk.draft.story.log : step.status === 'ended' || step.status === 'paused' ? step.commit.game.story.log : []
+    const roll = log.slice(since).findLast((e) => e.type === 'check')
+    if (roll) this.heard.push(`    ${roll['roller']} rolls ${roll['skill']}: ${roll['natural'] ?? '-'} + ${roll['bonus']} = ${roll['total']} against ${roll['dc']}, ${roll['success'] ? 'success' : 'failure'}`)
   }
   perform(step: PlayStep): void {
     const { story } = this

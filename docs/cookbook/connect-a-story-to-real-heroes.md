@@ -11,7 +11,7 @@ Use this when the skills, classes and bags of the rules engine should count in d
 | your game | `storyHost()`, `storyWorld()`, and `afterFight()` after a fight |
 | nothing in `packages/story/src` or `packages/rules/src` | |
 
-A complete one is `packages/crpg/examples/tollgate`.
+Complete ones are `packages/crpg/examples/tollgate` (small) and `packages/crpg/examples/lighthouse`.
 
 ## Steps
 
@@ -25,7 +25,7 @@ A complete one is `packages/crpg/examples/tollgate`.
    export const definitions = itemsForStory(rules)
    ```
 
-2. Make the parties. `creatures` says which creature of the rules a character is. Whoever has none can talk, but has no sheet and cannot fight.
+2. Make the parties. `creatures` says which creature of the rules a character is. Whoever has none can talk, but has no sheet and cannot fight. `addMonster()` takes creatures of the rules, `addHero()` any person: `hero('rogue', 1)` is a ready-made one, and `side: 'bystanders'` keeps them out of the party's fights. To give somebody other skills: `{ ...hero('wizard', 3), skills: { 'knowledge-engineering': 3 } }`, in ranks.
 
    <!-- from: packages/crpg/examples/tollgate/host.ts -->
    ```ts
@@ -39,6 +39,7 @@ A complete one is `packages/crpg/examples/tollgate`.
    | `{ fact: class, of: anyone, includes: rogue }` | somebody in the party is a rogue. Archetypes count, too |
    | `{ fact: level, of: main, at-least: 5 }` | |
    | `{ fact: ancestry, of: speaker, is: dwarf }` | also `alignment` and `type` |
+   | `{ fact: trained, of: anyone, includes: knowledge-engineering }` | somebody has a rank in it |
    | `{ fact: path, of: speaker, includes: … }` | a mythic path |
    | `{ fact: feature, of: speaker, includes: … }` | a feat, a class feature, a spell at work, a condition |
 
@@ -85,4 +86,5 @@ npx vitest run packages/crpg/test/story.test.ts
 - A feature may ask something before or after a roll. Then `story.choose()` returns `question`; go on with `story.answer()`.
 - The dice of a conversation are its own as long as the setting `dice` is `fixed`. Those of the fights do not move.
 - The chance shown does not know what a feature does only at the moment of the roll.
+- The rules do not know money yet. Use a state with `owner: party`, as the lighthouse does.
 - "never-reached" often means that none of your parties can do it. An option that asks for training needs a cast with training.

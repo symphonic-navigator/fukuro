@@ -1,5 +1,5 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, answer, change, equip, execute, kindOf, loadGame, look, removeItem, rest, saveGame, seededDice, slotsFor, whyNot, type Command, type Content, type ContentPack, type GameState, type ItemState, type World } from '@fukuro/rules'
+import { addItem, answer, change, equip, execute, kindOf, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, whyNot, type Command, type Content, type ContentPack, type GameState, type ItemState, type World } from '@fukuro/rules'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { joinParty, leaveParty } from './party.ts'
 
@@ -37,6 +37,7 @@ const bare = (id: string) => id.slice(id.indexOf('.') + 1)
 const FACTS = (content: Content): NonNullable<StoryWords['facts']> => ({
   level: { kind: 'number', doc: 'Character level, or hit dice.', read: (w, who) => w.stat(who, 'level').total },
   class: { kind: 'set', values: [...content.ofKind('class'), ...content.ofKind('archetype')].map((d) => bare(d.id)), doc: 'Classes and archetypes.', read: (w, who) => w.creature(who).progressions.flatMap((p) => (kindOf(p.id) === 'class' ? [bare(p.id), ...p.archetypes.map(bare)] : [])) },
+  trained: { kind: 'set', values: content.ofKind('skill').map((d) => bare(d.id)), doc: 'Skills with at least one rank. Some can only be used with training.', read: (w, who) => content.ofKind('skill').filter((s) => skillRanks(w, who, s.id) > 0).map((s) => bare(s.id)) },
   path: { kind: 'set', values: content.ofKind('path').map((d) => bare(d.id)), doc: 'Mythic paths.', read: (w, who) => w.creature(who).progressions.filter((p) => kindOf(p.id) === 'path').map((p) => bare(p.id)) },
   ancestry: { kind: 'text', values: content.ofKind('ancestry').map((d) => bare(d.id)), doc: 'Such as dwarf.', read: (w, who) => { const { ancestry } = w.creature(who); return ancestry === null ? null : bare(ancestry) } },
   alignment: { kind: 'text', values: ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'], doc: 'In letters, such as LG.', read: (w, who) => w.creature(who).alignment },

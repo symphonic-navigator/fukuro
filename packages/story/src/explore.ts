@@ -262,6 +262,9 @@ class Search<W> {
     for (const c of content.all('character')) if (dialoguesWith(content, c).some((d) => tokens.has(d))) {
       for (const by of this.#speakers(game)) moves.push(() => ({ first: story.talk(game, { with: c.id, by }), toStep: (choose, rolls) => ({ talk: c.id, ...(by === main ? {} : { by }), choose, rolls }) }))
     }
+    for (const d of content.all('dialogue')) if (d.thing && tokens.has(d.id)) {
+      for (const by of this.#speakers(game)) moves.push(() => ({ first: story.talk(game, { with: d.id, by }), toStep: (choose, rolls) => ({ talk: d.id, ...(by === main ? {} : { by }), choose, rolls }) }))
+    }
     for (const c of this.#characters) {
       if (fateOf(game.story, c.id) !== 'alive' || !host.here(world).includes(c.id) || host.party(world).present.includes(c.id)) continue
       const others = c.groups.some((g) => content.members(g).length > 1)

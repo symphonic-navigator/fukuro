@@ -153,6 +153,7 @@ A name for several characters or items, which list it in their `groups`.
 |---|---|---|---|
 | `voice` |  | character.… | Who talks to the player. Lines can have other voices. |
 | `tags` |  | list of text | Contributions find it by them. |
+| `thing` |  | yes or no | It is about a lamp, a lever or a notice board, not with a person. The player can turn to it at any time. Normally false. |
 | `start` | needed | list of { to: text, when } | The nodes it can begin with. The first whose condition is met. |
 | `early` |  | { effects } | What else happens when somebody walks away early. |
 | `nodes` | needed | list of nodes |  |

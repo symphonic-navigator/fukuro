@@ -1,0 +1,92 @@
+id: playthrough.persuaded
+summary: A good word is enough, and the keeper has something to say to the cleric.
+cast: smooth
+do:
+  - { talk: character.keeper, choose: [continue, ask-reason~csiib3, continue, persuade-keeper~8yw0h4], rolls: [14] }
+  - { wait: { days: 3 } }
+  - { talk: character.keeper, choose: [leave-bright-keeper~c8ynnu] }
+expect:
+  - { quest: quest.light-the-lamp, outcome: lit-by-keeper }
+  - { none: [{ state: state.ship-lost }] }
+  - { objective: hear-reason~2tmly5, is: done }
+---
+id: playthrough.mended
+summary: Somebody trained in engineering needs no keeper.
+cast: learned
+do:
+  - { talk: dialogue.lamp, choose: [mend-lamp~n4etsu], rolls: [5] }
+expect: [{ quest: quest.light-the-lamp, outcome: lit-by-party }]
+---
+id: playthrough.mended-for-the-dead
+summary: With the keeper dead, the engineer can still light the lamp.
+cast: learned
+do:
+  - { kill: character.keeper }
+  - { expect: [{ quest: quest.light-the-lamp, is: active }] }
+  - { talk: dialogue.lamp, choose: [mend-lamp~n4etsu], rolls: [5] }
+expect: [{ quest: quest.light-the-lamp, outcome: lit-by-party }]
+---
+id: playthrough.last-hope-snaps
+summary: With the keeper dead and the lamp broken for good, the journal says that it is over.
+cast: learned
+do:
+  - { talk: dialogue.lamp, choose: [mend-lamp~n4etsu], rolls: [4] }
+  - { expect: [{ quest: quest.light-the-lamp, is: active }] }
+  - { kill: character.keeper }
+expect: [{ quest: quest.light-the-lamp, is: failed }]
+---
+id: playthrough.bought
+summary: Persuading fails, but the smuggler sells the logbook, and the keeper lights the lamp for it.
+cast: blunt
+do:
+  - { talk: character.keeper, choose: [continue, persuade-keeper~8yw0h4, continue, leave-keeper~95bb1u], rolls: [15] }
+  - { talk: character.smuggler, choose: [buy-logbook~i7zsn2] }
+  - { expect: [{ held: item.logbook }, { state: state.party-gold, is: 20 }] }
+  - { reload: true }
+  - { talk: character.keeper, choose: [return-logbook~so2szs] }
+expect:
+  - { quest: quest.light-the-lamp, outcome: lit-by-keeper }
+  - { none: [{ held: item.logbook }] }
+---
+id: playthrough.threatened-first
+summary: Whoever has the logbook before meeting the keeper can give it back at once.
+cast: blunt
+do:
+  - { talk: character.smuggler, choose: [threaten-smuggler~ib067t], rolls: [10] }
+  - { expect: [{ state: state.party-gold, is: 50 }] }
+  - { talk: character.keeper, choose: [continue, return-logbook~so2szs] }
+expect: [{ quest: quest.light-the-lamp, outcome: lit-by-keeper }]
+---
+id: playthrough.fought
+summary: After a fight the logbook lies in the boat.
+cast: blunt
+do:
+  - { talk: character.smuggler, choose: [attack-smuggler~59d2yf] }
+  - { finish: fight, outcome: won, dead: [character.smuggler] }
+  - { expect: [{ held: item.logbook }, { fate: character.smuggler, is: dead }] }
+  - { talk: character.keeper, choose: [continue, return-logbook~so2szs] }
+expect: [{ quest: quest.light-the-lamp, outcome: lit-by-keeper }]
+---
+id: playthrough.too-late
+summary: After two days without a light the ship is lost, and the keeper says so.
+cast: smooth
+do:
+  - { talk: character.keeper, choose: [continue, leave-keeper~95bb1u] }
+  - { wait: { hours: 47 } }
+  - { expect: [{ quest: quest.light-the-lamp, is: active }] }
+  - { wait: { hours: 1 } }
+  - { talk: character.keeper, choose: [] }
+expect:
+  - { quest: quest.light-the-lamp, is: failed }
+  - { state: state.ship-lost }
+  - { happened: said, with: { dialogue: dialogue.keeper, node: ship-went-down~w9togc } }
+---
+id: playthrough.dead-keeper
+summary: Without the keeper, and without anybody who knows engineering, the lamp stays dark.
+cast: blunt
+do:
+  - { talk: character.keeper, choose: [continue, leave-keeper~95bb1u] }
+  - { kill: character.keeper }
+expect:
+  - { quest: quest.light-the-lamp, is: failed }
+  - { fate: character.keeper, is: dead }

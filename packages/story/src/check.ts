@@ -73,7 +73,10 @@ export function checkContent(content: StoryContent): Problem[] {
 
   // ---- values and owners ----
   function checkOwner(def: Definition, path: Path, state: StateDef, of: string | undefined, where: Where): void {
-    if (state.owner === 'world' || state.owner === 'party') return
+    if (state.owner === 'world' || state.owner === 'party') {
+      if (of !== undefined) say(def, path, 'error', 'needless-of', `${state.id} belongs to the ${state.owner}. There is only one of it.`, 'Leave out "of:".')
+      return
+    }
     if (of === undefined) say(def, path, 'error', 'missing-of', `${state.id} belongs to a ${state.owner}. It has to be said whose is meant.`, `Add "of: ${state.owner === 'player' ? 'player' : state.owner === 'faction' ? 'group.…' : where === 'talk' ? 'speaker' : where === 'derived' ? 'owner' : 'main'}".`)
   }
   function checkWho(def: Definition, path: Path, of: string | undefined, where: Where): void {
@@ -205,6 +208,7 @@ export function checkContent(content: StoryContent): Problem[] {
   }
   const seenTags = new Set(content.all('dialogue').flatMap((d) => [...d.tags, ...d.nodes.flatMap((n) => n.tags)]))
   const checkDialogue = (d: DialogueDef) => {
+    if (d.thing && d.voice !== undefined) say(d, ['thing'], 'error', 'thing-with-voice', `${d.id} is about a thing, but has the voice of a character.`, 'Leave out "thing:", or "voice:". Single lines can have voices.')
     if (d.voice !== undefined) checkRef(d, { kind: 'character', id: d.voice, path: ['voice'], writes: false }, [])
     d.start.forEach((s, i) => checkTarget(d, s.to, ['start', i, 'to'], { dialogue: d, contribution: null }))
     d.nodes.forEach((node, i) => checkNode(d, node, ['nodes', i], { dialogue: d, contribution: null }))
