@@ -249,6 +249,7 @@ Exactly one way on: `to`, `leave: true`, `check` or `then`.
 | `when` | needed | condition |  |
 | `because` | needed | text | What the journal says. |
 | `warned` |  | yes or no | Is the player told beforehand? Normally false. |
+| `effects` |  | list of effects | What else happens then, such as somebody travelling on. |
 
 ## Reaction: `reaction.`
 
@@ -269,6 +270,7 @@ Changes dialogues without touching their files, or decides whether an interactio
 | `when` |  | condition |  |
 | `to` |  | { node: text } or { tag: text } | Where the options go: one node, or every node (or dialogue) with a tag. |
 | `priority` |  | number | The highest has the last word. Normally 0. |
+| `lines` |  | list of { id: text, voice: character.…, text: text, when } | What is said there as well, after the lines of the node. |
 | `add` |  | list of options | New options. They come before the way out. |
 | `remove` |  | list of text |  |
 | `lock` |  | list of { option: text, because: text } |  |

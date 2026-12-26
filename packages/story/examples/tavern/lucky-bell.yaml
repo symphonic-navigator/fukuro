@@ -1,0 +1,235 @@
+id: character.tinker
+summary: A tinker on her way through, without the bell that brings her luck.
+name: The tinker
+dialogue: dialogue.tinker
+---
+id: item.lucky-bell
+summary: The tinker's lucky bell, lost in the old mill.
+name: Lucky bell
+story: true
+sources: [{ where: under the floorboards of the old mill, when: { happened: entered, with: { place: place.old-mill } } }]
+---
+id: place.old-mill
+summary: The old mill, where nobody has ground anything for years.
+name: The old mill
+---
+id: state.tinker-travels-on
+summary: A day has passed since the tinker asked for her bell, and nothing kept her here.
+name: The tinker travels on
+owner: world
+when:
+  all:
+    - { since: { happened: said, with: { dialogue: dialogue.tinker, node: asks~e8ng0p } }, at-least: { days: 1 } }
+    - none:
+        - { happened: said, with: { dialogue: dialogue.tinker, node: stays~witfjl } }
+        - { option: return-bell~3excp0, was: chosen }
+        - { option: deny-bell~016ldr, was: chosen }
+---
+id: quest.lucky-bell
+summary: The tinker has lost her lucky bell in the old mill and wants it back before she travels on.
+name: For Whom Nothing Tolls
+needs: [{ character: character.tinker, because: The tinker has no more use for a bell. }]
+stages:
+  - id: search-mill~5xahc9
+    journal: The tinker lost her lucky bell in the old mill. She travels on a day after she asked, unless somebody talks her into staying.
+    objectives:
+      - { id: find-bell~n7p8vi, text: Find the bell in the old mill, done: { obtained: item.lucky-bell } }
+  - id: answer-her~q6auv6
+    journal: You have found the bell. The tinker is waiting for it, but not for longer than a day, unless she agreed to stay.
+    objectives:
+      - id: tell-tinker~smghho
+        text: Go back to the tinker
+        done: { any: [{ option: return-bell~3excp0, was: chosen }, { option: deny-bell~016ldr, was: chosen }] }
+    then:
+      - { outcome: bell-kept, when: { option: deny-bell~016ldr, was: chosen } }
+      - { outcome: bell-returned }
+outcomes:
+  - { id: bell-returned, text: The tinker jingles again. }
+  - { id: bell-kept, text: You told the tinker that her bell is gone. It is not., status: failed }
+lock-outs:
+  - id: tinker-gone~fsb6c3
+    when: { state: state.tinker-travels-on }
+    because: The day is over. The tinker has travelled on without her bell.
+    warned: true
+    effects: [{ fate: character.tinker, becomes: departed }]
+---
+id: dialogue.tinker
+summary: The tinker asks for her bell, waits for it, and remembers what became of it.
+voice: character.tinker
+start:
+  - { to: remembers-truth, when: { option: own-up~lzinex, was: chosen } }
+  - { to: remembers-lie, when: { option: deny-bell~016ldr, was: chosen } }
+  - { to: remembers-help, when: { option: return-bell~3excp0, was: chosen } }
+  - { to: waits, when: { happened: said, with: { dialogue: dialogue.tinker, node: asks~e8ng0p } } }
+  - { to: asks }
+nodes:
+  - id: asks~e8ng0p
+    lines:
+      - { id: you-buzz~v3txd1, text: You buzz. I like that in a person., when: { fact: body, of: speaker, is: swarm } }
+      - { id: lost-my-bell~iiq669, text: "I lost my lucky bell in the old mill. Would you bring it back? This time tomorrow I travel on, bell or no bell." }
+    to: waits
+  - id: waits~2xwrz1
+    lines:
+      - { id: no-hurry~e13bru, text: "Take your time. I'm not going anywhere.", when: { happened: said, with: { dialogue: dialogue.tinker, node: stays~witfjl } } }
+      - { id: one-day~8tyu7w, text: "One day, and not an hour more.", when: { none: [{ happened: said, with: { dialogue: dialogue.tinker, node: stays~witfjl } }] } }
+    options:
+      - id: promise-bell~eyxkf8
+        text: I'll find your bell.
+        summary: The player promises to look for the bell.
+        when: { quest: quest.lucky-bell, is: unknown }
+        unavailable: hide
+        effects: [{ quest: quest.lucky-bell, do: start }]
+        to: hopeful
+      - id: ask-to-stay~mebkus
+        text: Stay a while. The road will still be there next week.
+        summary: The player tries to talk the tinker into staying until the bell is found.
+        check: { skill: diplomacy, dc: 13, success: stays, failure: must-go }
+      - id: return-bell~3excp0
+        text: (Ring the bell.) Is this yours?
+        summary: The player gives the bell back.
+        when: { all: [{ quest: quest.lucky-bell, is: active }, { held: item.lucky-bell }] }
+        unavailable: hide
+        effects: [{ take: item.lucky-bell }]
+        to: overjoyed
+      - id: deny-bell~016ldr
+        text: I looked everywhere. The bell is gone.
+        summary: The player has found the bell, and lies about it.
+        when: { all: [{ quest: quest.lucky-bell, is: active }, { obtained: item.lucky-bell }] }
+        unavailable: hide
+        label: Lie
+        to: downcast
+      - { id: leave-tinker~iajebn, text: See you., leave: true }
+  - id: hopeful~qz3oiv
+    lines:
+      - { id: hear-it~y7mbdy, text: "Wait. Did your bag just jingle?", when: { held: item.lucky-bell } }
+      - { id: mind-the-floor~as8a9g, text: "Mind the floor of the mill. It is mostly holes.", when: { none: [{ held: item.lucky-bell }] } }
+    to: waits
+  - { id: stays~witfjl, text: "Next week, then. The pots will keep.", to: waits }
+  - { id: must-go~4jbk4v, text: "Roads don't wait, and neither do I.", to: waits }
+  - { id: overjoyed~tr30jm, text: "That's her! I'll stay another night and drink to you.", to: end }
+  - { id: downcast~vtqs1c, text: "Gone? Then I have no reason to hurry, and no luck to travel with.", to: end }
+  - { id: remembers-help~c8tflk, text: "Hear that? (She jingles.) That's your doing.", to: end }
+  - id: remembers-lie~hai0f5
+    text: You told me that you looked everywhere. I have been thinking about that.
+    options:
+      - id: own-up~lzinex
+        text: I lied. Here is your bell.
+        summary: The player admits the lie and gives the bell back.
+        when: { held: item.lucky-bell }
+        unavailable: hide
+        effects: [{ take: item.lucky-bell }]
+        to: cold-thanks
+      - { id: keep-lying~jsz178, text: Everywhere., leave: true }
+  - { id: cold-thanks~5tgvz6, text: "She rings the same. You don't.", to: end }
+  - { id: remembers-truth~14mwry, text: "First you lied, then you didn't. I remember both.", to: end }
+---
+id: contribution.innkeeper-on-the-tinker
+summary: While the quest is active, the innkeeper has something to say about the tinker.
+when: { quest: quest.lucky-bell, is: active }
+to: { node: counter~kmexfq }
+lines:
+  - { id: she-jingles-no-more~s3ay9t, text: "It's quiet without her bell. I miss it already." }
+add:
+  - { id: ask-about-tinker~90spth, text: What do you know about the tinker?, to: about-the-tinker }
+nodes:
+  - id: about-the-tinker~bm5e30
+    lines:
+      - { id: mended-my-kettle~vqtb4w, text: "She mended my kettle. Now it whistles hymns." }
+      - { id: staying-on~5ppm0a, text: "And she is staying on, I hear. Somebody has a way with words.", when: { happened: said, with: { dialogue: dialogue.tinker, node: stays~witfjl } } }
+      - { id: paid-until-tomorrow~up1vtu, text: "She won't stay. If you have something for her, don't dawdle.", when: { none: [{ happened: said, with: { dialogue: dialogue.tinker, node: stays~witfjl } }] } }
+    to: counter
+---
+id: playthrough.bell-returned
+summary: The player finds the bell in time and brings it back.
+do:
+  - { talk: character.tinker, choose: [continue, promise-bell~eyxkf8, continue, leave-tinker~iajebn] }
+  - { talk: character.innkeeper, choose: [ask-about-tinker~90spth, continue, good-night~vu68jm] }
+  - { enter: place.old-mill }
+  - { get: item.lucky-bell }
+  - { wait: { hours: 23 } }
+  - { talk: character.tinker, choose: [return-bell~3excp0] }
+  - { wait: { days: 2 } }
+  - { talk: character.tinker, choose: [] }
+expect:
+  - { quest: quest.lucky-bell, outcome: bell-returned }
+  - { happened: said, with: { dialogue: dialogue.tinker, node: remembers-help~c8tflk } }
+  - { fate: character.tinker, is: alive }
+  - { none: [{ held: item.lucky-bell }] }
+---
+id: playthrough.bell-found-first
+summary: Whoever has the bell before they meet the tinker can give it back at once.
+do:
+  - { enter: place.old-mill }
+  - { get: item.lucky-bell }
+  - { talk: character.tinker, choose: [continue, promise-bell~eyxkf8, continue, return-bell~3excp0] }
+expect: [{ quest: quest.lucky-bell, outcome: bell-returned }]
+---
+id: playthrough.bell-too-late
+summary: The player fails to talk the tinker into staying. After a day she is gone, even if they asked her again in between.
+cast: charming
+do:
+  - { talk: character.tinker, choose: [continue, promise-bell~eyxkf8, continue, ask-to-stay~mebkus], rolls: [6] }
+  - { wait: { hours: 20 } }
+  - { talk: character.tinker, choose: [leave-tinker~iajebn] }
+  - { expect: [{ quest: quest.lucky-bell, is: active }] }
+  - { wait: { hours: 4 } }
+expect:
+  - { quest: quest.lucky-bell, is: failed }
+  - { fate: character.tinker, is: departed }
+---
+id: playthrough.tinker-stays
+summary: The tinker agrees to stay, and the bell may take its time.
+cast: charming
+do:
+  - { talk: character.tinker, choose: [continue, promise-bell~eyxkf8, continue, ask-to-stay~mebkus, continue, leave-tinker~iajebn], rolls: [7] }
+  - { wait: { days: 5 } }
+  - { expect: [{ quest: quest.lucky-bell, is: active }] }
+  - { enter: place.old-mill }
+  - { get: item.lucky-bell }
+  - { talk: character.tinker, choose: [return-bell~3excp0] }
+expect: [{ quest: quest.lucky-bell, outcome: bell-returned }]
+---
+id: playthrough.bell-kept
+summary: The player keeps the bell and lies. The tinker remembers it.
+do:
+  - { talk: character.tinker, choose: [continue, promise-bell~eyxkf8, continue, leave-tinker~iajebn] }
+  - { enter: place.old-mill }
+  - { get: item.lucky-bell }
+  - { talk: character.tinker, choose: [deny-bell~016ldr] }
+  - { wait: { days: 2 } }
+  - { talk: character.tinker, choose: [keep-lying~jsz178] }
+expect:
+  - { quest: quest.lucky-bell, outcome: bell-kept }
+  - { held: item.lucky-bell }
+  - { happened: said, with: { dialogue: dialogue.tinker, node: remembers-lie~hai0f5 } }
+---
+id: playthrough.bell-confessed
+summary: Owning up gives the tinker her bell, but does not undo the lie.
+do:
+  - { enter: place.old-mill }
+  - { get: item.lucky-bell }
+  - { talk: character.tinker, choose: [continue, promise-bell~eyxkf8, continue, deny-bell~016ldr] }
+  - { talk: character.tinker, choose: [own-up~lzinex] }
+  - { talk: character.tinker, choose: [] }
+expect:
+  - { quest: quest.lucky-bell, outcome: bell-kept }
+  - { none: [{ held: item.lucky-bell }] }
+  - { happened: said, with: { dialogue: dialogue.tinker, node: remembers-truth~14mwry } }
+---
+id: playthrough.dead-tinker
+summary: Killing the tinker ends the quest, and the journal says so.
+do:
+  - { talk: character.tinker, choose: [continue, promise-bell~eyxkf8] }
+  - { kill: character.tinker }
+expect:
+  - { quest: quest.lucky-bell, is: failed }
+  - { fate: character.tinker, is: dead }
+---
+id: playthrough.bell-refused
+summary: Whoever promises nothing has missed the quest after a day.
+do:
+  - { talk: character.tinker, choose: [continue, leave-tinker~iajebn] }
+  - { wait: { days: 1 } }
+expect:
+  - { quest: quest.lucky-bell, is: missed }
+  - { fate: character.tinker, is: departed }

@@ -257,7 +257,8 @@ export class Conversations<W> {
       options.push({ id: LEAVE, text: 'Leave', state: 'open', because: null, leave: true })
     }
     const voice = node.voice ?? dialogue.voice ?? null
-    const lines = [...(node.text === undefined ? [] : [{ id: node.id, voice, text: node.text }]), ...node.lines.filter((l) => !l.when || evaluate(l.when, reader).met).map((l) => ({ id: l.id, voice: l.voice ?? voice, text: l.text }))]
+    const said = [...node.lines, ...this.#touching(dialogue, home).filter((c) => c.lines.length > 0 && (!c.when || evaluate(c.when, reader).met)).flatMap((c) => c.lines)]
+    const lines = [...(node.text === undefined ? [] : [{ id: node.id, voice, text: node.text }]), ...said.filter((l) => !l.when || evaluate(l.when, reader).met).map((l) => ({ id: l.id, voice: l.voice ?? voice, text: l.text }))]
     return {
       view: { dialogue: dialogue.id, node: node.id, speaker: thread.speaker, voice, lines, options }, trace,
       extra: list.filter((c) => c.generated || c.contribution).map((c) => ({ option: c.option, contribution: c.contribution?.id ?? null })),

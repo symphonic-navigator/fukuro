@@ -38,7 +38,7 @@ export function checkContent(content: StoryContent): Problem[] {
   const written = new Set<string>()
   function checkRef(def: Definition, ref: Ref, base: Path): void {
     const path = [...base, ...ref.path]
-    const inner = (what: 'option' | 'objective', found: string | undefined, all: () => string[]) => {
+    const inner = (what: 'node' | 'option' | 'objective', found: string | undefined, all: () => string[]) => {
       if (found === undefined) return unknown(def, path, what, ref.id, all())
       if (found !== ref.id) say(def, path, 'warning', 'old-name', `"${ref.id}" is called "${found}" now.`, 'Run "pnpm story stamp".')
     }
@@ -51,6 +51,7 @@ export function checkContent(content: StoryContent): Problem[] {
         if (retired.has(keyOf(ref.id)) || [...content.hooks.keys()].some((h) => ref.id.startsWith(`${h}:`))) return
         return inner('option', content.option(ref.id)?.option.id, () => content.optionIds())
       }
+      case 'node': return inner('node', content.node(ref.id)?.node.id, () => content.nodes().map((n) => n.node.id))
       case 'objective': return inner('objective', content.objective(ref.id)?.objective.id, () => content.objectiveIds())
       default:
         if (!content.has(ref.id)) return unknown(def, path, ref.kind, ref.id, content.ids().filter((id) => kindOf(id) === kindOf(ref.id)))
@@ -187,12 +188,15 @@ export function checkContent(content: StoryContent): Problem[] {
     if (tagged.length > 1 && tagged.some((d) => targetOf(content, d, contribution, ref) !== null)) return say(def, path, 'error', 'unknown-node', `There is no node "${ref}" in ${missing!.id}, where these options go, too.`, 'Lead to a node of your own, or to the full ID of one, with its stamp.')
     unknown(def, path, 'node', ref, [...(contribution?.nodes ?? []), ...(missing?.nodes ?? [])].flatMap((n) => [nameOf(n.id), n.id]))
   }
-  function checkNode(def: DialogueDef | ContributionDef, node: NodeDef, path: Path, home: { dialogue: DialogueDef | null; contribution: ContributionDef | null }): void {
-    inner(def, node.id, path)
-    node.lines.forEach((l, i) => {
+  function checkLines(def: Definition, lines: NodeDef['lines'], path: Path): void {
+    lines.forEach((l, i) => {
       inner(def, l.id, [...path, 'lines', i])
       if (l.voice !== undefined) checkRef(def, { kind: 'character', id: l.voice, path: ['lines', i, 'voice'], writes: false }, path)
     })
+  }
+  function checkNode(def: DialogueDef | ContributionDef, node: NodeDef, path: Path, home: { dialogue: DialogueDef | null; contribution: ContributionDef | null }): void {
+    inner(def, node.id, path)
+    checkLines(def, node.lines, path)
     if (node.voice !== undefined) checkRef(def, { kind: 'character', id: node.voice, path: ['voice'], writes: false }, path)
     if (node.to !== undefined) checkTarget(def, node.to, [...path, 'to'], home)
     if (node.to !== undefined && node.options.length > 0) say(def, path, 'error', 'two-ways-on', `"${node.id}" has options and "to". Only one of them can be meant.`)
@@ -220,10 +224,11 @@ export function checkContent(content: StoryContent): Problem[] {
   function checkContribution(c: ContributionDef): void {
     const target: NodeHome | undefined = c.to && 'node' in c.to ? content.node(c.to.node) : undefined
     const home = { dialogue: target?.dialogue ?? null, contribution: c }
-    const changes = c.add.length + c.remove.length + c.lock.length + c.reword.length + c.replace.length + c.hooks.length
+    const changes = c.lines.length + c.add.length + c.remove.length + c.lock.length + c.reword.length + c.replace.length + c.hooks.length
     if (c.to && 'node' in c.to && !target) unknown(c, ['to', 'node'], 'node', c.to.node, content.nodes().map((n) => n.node.id))
     if (c.to && 'tag' in c.to && !seenTags.has(c.to.tag)) unknown(c, ['to', 'tag'], 'tag', c.to.tag, seenTags)
     if (changes > 0 && !c.to) say(c, [], 'error', 'missing-to', 'It does not say where its changes go.', 'Add "to: { node: … }" or "to: { tag: … }".')
+    checkLines(c, c.lines, [])
     c.add.forEach((o, i) => checkOption(c, o, ['add', i], home))
     c.replace.forEach((r, i) => checkOption(c, r.by, ['replace', i, 'by'], home))
     c.nodes.forEach((n, i) => checkNode(c, n, ['nodes', i], home))

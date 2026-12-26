@@ -553,3 +553,6 @@ File layout, internal names, the wording of messages, colors in the terminal, th
 - **Who talks in the search:** the main character, and everybody in the party who differs from them in a fact that this part of the story asks for. Rapport of others is not played through.
 - **Facts stay as the cast has them.** What depends on a level needs a cast of that level.
 - **`finish:` in a playthrough** ends a fight, with `dead:` for those who fell and `choose:` for the conversation that goes on.
+- **Contributions can add `lines:`, lock-outs have `effects:`.** The first agent that wrote a quest from the recipes alone missed both.
+- **Two quests at one place do not multiply each other.** A contribution counts for a quest only if it takes something away from it, or changes what the quest asks for. Before, a harmless option of a second quest made the first one too large to prove. Such a quest now gets the warning `not-proven`, with the list of what it depends on.
+- **A game can bring definitions along:** the host module may export `definitions`, so a story can give away every item of the rules without describing it.

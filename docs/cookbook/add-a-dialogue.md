@@ -70,6 +70,7 @@ Use this when somebody has something to say, or when the player should persuade,
    | `{ option: accuse, was: chosen }` | the player said it |
    | `{ option: accuse, was: refused }` | they could have said it, and did not |
    | `{ option: accuse, was: never-offered }` | they never had the choice |
+   | `{ happened: said, with: { node: admits } }` | this node was reached, so for example a check succeeded |
 
 6. `pnpm story stamp <folder>`.
 
@@ -88,5 +89,6 @@ The people who are present in the terminal and in the check are those listed in 
 - `speaker` in a condition is the character of the player who talks. Who talks to them is the `voice`.
 - An option with a check can be tried once in the whole game. `once: no` changes that; then the player can roll until it works.
 - What follows from a success goes into the `effects` of the node it leads to, not into those of the option: those happen in any case.
+- A node without options shows a lone "Continue". In a playthrough it is picked by itself; writing `continue` is allowed.
 - A node with `options` has no `to`, and the other way round.
 - Texts with `: ` or ` #` in them need quotes, also inside of `{ }` a comma does.

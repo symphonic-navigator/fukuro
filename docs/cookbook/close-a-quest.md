@@ -24,48 +24,56 @@ Use this when time runs out, when something can be destroyed, or when `pnpm stor
 
    <!-- story: tavern -->
    ```yaml
-   id: quest.night-watch
-   summary: Somebody should keep an eye on the barn before morning.
-   name: Night Watch
-   start: { state: state.barn-is-free }
+   id: quest.lost-goat
+   summary: The goat has left the barn, and wolves come out at night.
+   name: Goat at Large
+   start: { happened: entered, with: { place: place.barn } }
    stages:
-     - id: watch
-       journal: The innkeeper lets you sleep in the barn. Have a look around before eight hours are over.
+     - id: find-goat
+       journal: The barn is open and the goat is gone. In eight hours it is dark, and there are wolves about.
        objectives:
-         - { id: look-around, text: Look around in the barn, done: { happened: entered, with: { place: place.barn } } }
-   outcomes: [{ id: quiet-night, text: Nothing but goats. }]
+         - { id: look-on-meadow, text: Find the goat, done: { happened: entered, with: { place: place.meadow } } }
+   outcomes: [{ id: goat-is-safe, text: The goat has not even noticed that it was lost. }]
    lock-outs:
-     - id: nobody-to-ask
-       when: { all: [{ quest: quest.night-watch, is: unknown }, { any: [{ fate: character.innkeeper, is: dead }, { hostile: character.innkeeper }, { option: ask-for-barn, was: chosen }] }, { state: state.barn-is-free, is: false }] }
-       because: Nobody will let you sleep in the barn.
-       warned: true
-     - id: morning
-       when: { since: { happened: quest, with: { quest: quest.night-watch, is: active } }, at-least: { hours: 8 } }
-       because: It is morning.
+     - id: nightfall
+       when: { since: { happened: quest, with: { quest: quest.lost-goat, is: active } }, at-least: { hours: 8 } }
+       because: It is dark. Something howls, and nothing bleats.
        warned: true
    ---
    id: place.barn
    summary: The barn behind the tavern.
    name: Barn
    ---
-   id: playthrough.overslept
-   summary: Whoever sleeps through the night misses it, and the journal says why.
-   cast: charming
-   do:
-     - { talk: character.innkeeper, choose: [ask-for-barn], rolls: [20] }
-     - { wait: { hours: 8 } }
-   expect: [{ quest: quest.night-watch, is: failed }]
+   id: place.meadow
+   summary: The meadow by the river, with the best grass.
+   name: Meadow
    ---
-   id: playthrough.barn-first
-   summary: Whoever has been in the barn before has nothing left to do.
-   cast: charming
+   id: playthrough.goat-forgotten
+   summary: Whoever lets eight hours pass has lost the goat, and the journal says why.
    do:
      - { enter: place.barn }
-     - { talk: character.innkeeper, choose: [ask-for-barn], rolls: [20] }
-   expect: [{ quest: quest.night-watch, outcome: quiet-night }]
+     - { wait: { hours: 8 } }
+     - { enter: place.meadow }
+   expect: [{ quest: quest.lost-goat, is: failed }]
+   ---
+   id: playthrough.meadow-first
+   summary: Whoever has seen the goat on the meadow before knows where it is.
+   do:
+     - { enter: place.meadow }
+     - { enter: place.barn }
+   expect: [{ quest: quest.lost-goat, outcome: goat-is-safe }]
    ```
 
-3. Tell the player beforehand, in the journal or in a line of a dialogue. Then write `warned: true`. Without it the validator reminds you.
+3. If something happens at that moment, such as somebody travelling on, add `effects` to the lock-out. They also work if nobody ever took up the quest.
+
+   <!-- from: packages/story/examples/tavern/lucky-bell.yaml -->
+   ```yaml
+   because: The day is over. The tinker has travelled on without her bell.
+   warned: true
+   effects: [{ fate: character.tinker, becomes: departed }]
+   ```
+
+4. Tell the player beforehand, in the journal or in a line of a dialogue. Then write `warned: true`. Without it the validator reminds you.
 
 ## Check
 
@@ -73,9 +81,16 @@ Use this when time runs out, when something can be destroyed, or when `pnpm stor
 pnpm story check <folder>     # no "stuck", no "silently-lost", no "no-warning"
 ```
 
+If the check says `not-proven`: it tries every situation in which the quest can be, and `only sampled` means that there were too many, and that a trap could be left. The warning names what the quest depends on. Look for what does not belong there:
+
+- A condition about another quest, state or item, on an option or a lock-out of this quest, multiplies its situations with those of the other. Ask for the one thing that matters.
+- A contribution that removes, locks or replaces an option of this quest does the same with its `when:`. One that only adds lines or options does not.
+- `happened:` without `with:` can come from everywhere.
+- A number with a wide range counts every value.
+
 ## Pitfalls
 
 - A quest that is completed in the same moment as its lock-out is completed. Success comes first.
 - A deadline counts from an event (`since: { happened: … }`) or from a state of the kind `time`, set with `to: now`. If neither has happened yet, no time has passed.
-- `since` looks at the **last** time the event happened. Name enough fields in `with:` that only the right one fits.
+- `since` looks at the **last** time the event happened. Name enough fields in `with:` that only the right one fits. A node that can be said again starts the time again. Count from one that is entered only once, or from the start of the quest as above. `packages/story/examples/tavern/lucky-bell.yaml` shows how.
 - Do not close a quest with `{ quest: …, do: fail }` in every place where it might go wrong. One lock-out sees them all.

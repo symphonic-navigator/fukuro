@@ -41,6 +41,7 @@ export function checkStory<W>(content: StoryContent, { host, casts, budget = DEF
   const nodes = new Set<string>()
   const options = new Set<string>()
   const reactions = new Set<string>()
+  const needs = (quest: string) => [...sliceOf(playable, [quest]).tokens].filter((t) => t !== quest && ['quest', 'state', 'item', 'character'].includes(kindOf(t) ?? '')).sort()
   const play = (cast: string, world: W, tokens: readonly string[], goal?: string, wanted?: Wanted): Explored => {
     const result = explore(playable, host, world, sliceOf(playable, tokens), budget, goal, wanted)
     for (const [mine, theirs] of [[nodes, result.nodes], [options, result.options], [reactions, result.reactions]] as const) theirs.forEach((x) => mine.add(x))
@@ -55,6 +56,7 @@ export function checkStory<W>(content: StoryContent, { host, casts, budget = DEF
       if (status === 'active') add({ code: 'stuck', severity: 'error', id: quest.id, message: `The quest can no longer be completed, but it stays open.${way}`, fix: 'Give another way, make the item "story: true", or say with "needs" or "lock-outs" when it is over.' })
       else add({ code: 'silently-lost', severity: 'error', id: quest.id, message: `The quest can no longer be completed or even begun, and nobody says so.${way}`, fix: 'Say with "needs" or "lock-outs" when it is too late.' })
     }
+    if (!result.complete) add({ code: 'not-proven', severity: 'warning', id: quest.id, message: `There are too many situations to try them all: more than ${result.situations}. The quest depends on ${needs(quest.id).join(', ')}.\n    (cast: ${cast})`, fix: 'Look for what need not be there. A condition on a quest, state or item that has nothing to do with this one multiplies the situations. See close-a-quest.md.' })
     report.quests.push({ quest: quest.id, cast, verdict: result.complete ? 'proven' : 'sampled', situations: result.situations, samples: result.samples, problems: stuck.length })
   }
   // The rest of the story, as far as no quest has led there.

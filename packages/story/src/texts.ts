@@ -15,6 +15,7 @@ export function textsOf(content: StoryContent): { id: string; text: string; voic
   for (const d of content.all('dialogue')) for (const n of d.nodes) node(n, d.voice)
   for (const c of content.all('contribution')) {
     ;[...c.add, ...c.replace.map((r) => r.by)].forEach(option)
+    for (const l of c.lines) add(l.id, l.text, l.voice)
     for (const n of c.nodes) node(n)
     for (const { option: id, because } of c.lock) add(`${c.id}.lock.${id}`, because)
     for (const { option: id, text } of c.reword) add(`${c.id}.reword.${id}`, text)

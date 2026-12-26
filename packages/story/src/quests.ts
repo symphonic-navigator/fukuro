@@ -13,8 +13,10 @@ export interface Verdict {
   start?: { stage: string }
   objectives: Record<string, 'done' | 'passed' | 'open'>
   stage?: string
-  close?: { status: QuestStatus; outcome: string | null; because: string | null }
+  close?: Closing
 }
+/** "effects" are those of a lock-out. An outcome has its own. */
+interface Closing { status: QuestStatus; outcome: string | null; because: string | null; effects?: readonly Effect[] | undefined }
 const FINAL: readonly QuestStatus[] = ['completed', 'failed', 'abandoned', 'missed']
 export const isFinal = (status: QuestStatus): boolean => FINAL.includes(status)
 
@@ -47,7 +49,7 @@ export function judge<W>(r: Reader<W>, quest: QuestDef): Verdict | null {
   if (now.status === 'unknown') {
     const missing = gone(r, quest, null)
     const locked = lockOut()
-    if ((missing && missing.otherwise === undefined) || locked) return { ...verdict, close: { status: 'missed', outcome: null, because: locked?.because ?? missing!.because } }
+    if ((missing && missing.otherwise === undefined) || locked) return { ...verdict, close: { status: 'missed', outcome: null, because: locked?.because ?? missing!.because, effects: locked?.effects } }
     if (quest.start && evaluate(quest.start, r).met) return { ...verdict, start: { stage: missing?.otherwise ?? quest.stages[0]!.id } }
     return null
   }
@@ -96,7 +98,7 @@ export function judge<W>(r: Reader<W>, quest: QuestDef): Verdict | null {
     }
   }
   const locked = lockOut()
-  if (locked) return { ...verdict, close: { status: 'failed', outcome: null, because: locked.because } }
+  if (locked) return { ...verdict, close: { status: 'failed', outcome: null, because: locked.because, effects: locked.effects } }
   if (keyOf(current.id) !== keyOf(at.id) || now.stage === null) verdict.stage = current.id
   return verdict.stage !== undefined || Object.keys(verdict.objectives).length > 0 ? verdict : null
 }
@@ -121,13 +123,13 @@ function begin<W>(draft: Draft<W>, def: QuestDef, stage: string): void {
   draft.log('quest', { quest: def.id, is: 'active', outcome: null })
 }
 let depth = 0
-function close<W>(draft: Draft<W>, def: QuestDef, end: { status: QuestStatus; outcome: string | null; because: string | null }): void {
+function close<W>(draft: Draft<W>, def: QuestDef, { effects: more = [], ...end }: Closing): void {
   const quest = stateOf(draft, def.id)
   Object.assign(quest, end)
   // A surprise reveals itself when it succeeds, at the latest.
   if (def.visibility === 'surprise' && end.status === 'completed') quest.known = true
   draft.log('quest', { quest: def.id, is: end.status, outcome: end.outcome })
-  const effects = end.outcome === null ? [] : (pick(def.outcomes, end.outcome)?.effects ?? [])
+  const effects = end.outcome === null ? more : (pick(def.outcomes, end.outcome)?.effects ?? [])
   if (depth > 20) return draft.problem('quest-loop', `The outcomes of quests around ${def.id} start each other without end.`, def.id)
   depth++
   try {

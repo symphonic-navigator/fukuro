@@ -36,6 +36,7 @@ export function sitesOf(def: Definition): Site[] {
         ...q.stages.flatMap((s, i) => [...s.objectives.flatMap((o, j) => condition(o.done, ['stages', i, 'objectives', j, 'done'], 'world')), ...(s.then ?? []).flatMap((b, j) => condition(b.when, ['stages', i, 'then', j, 'when'], 'world'))]),
         ...q.outcomes.flatMap((o, i) => effects(o.effects, ['outcomes', i, 'effects'], 'world')),
         ...q['lock-outs'].flatMap((l, i) => condition(l.when, ['lock-outs', i, 'when'], 'world')),
+        ...q['lock-outs'].flatMap((l, i) => effects(l.effects, ['lock-outs', i, 'effects'], 'world')),
       ]
     }
     case 'reaction': {
@@ -45,7 +46,7 @@ export function sitesOf(def: Definition): Site[] {
     case 'contribution': {
       const c = def as ContributionDef
       return [
-        ...condition(c.when, ['when'], 'talk'), ...c.add.flatMap((o, i) => optionSites(o, ['add', i])), ...c.replace.flatMap((r, i) => optionSites(r.by, ['replace', i, 'by'])),
+        ...condition(c.when, ['when'], 'talk'), ...c.lines.flatMap((l, i) => condition(l.when, ['lines', i, 'when'], 'talk')), ...c.add.flatMap((o, i) => optionSites(o, ['add', i])), ...c.replace.flatMap((r, i) => optionSites(r.by, ['replace', i, 'by'])),
         ...c.nodes.flatMap((n, i) => nodeSites(n, ['nodes', i])), ...hooks(c.hooks, ['hooks']),
         ...(c.preflight?.hook ? [{ is: 'hook' as const, value: c.preflight.hook, path: ['preflight', 'hook'], at: 'preflight' as const }] : []),
       ]

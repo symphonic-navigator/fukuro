@@ -66,5 +66,6 @@ pnpm story check <folder>
 ## Pitfalls
 
 - People who are not in `here` of any cast are never met, and everything about them is `never-reached`.
+- A folder with `hooks.ts` or `host.ts` has to lie where `@fukuro/story` can be found: inside of a package that depends on it, or in its `examples`.
 - If content asks for a fact, have a cast for each answer that matters.
 - In a browser, import from `@fukuro/story`; `@fukuro/story/node` reads files and is for Node only.

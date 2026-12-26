@@ -12,7 +12,7 @@ Use this when an item, a companion, a mythic path or an add-on should bring new 
 
 1. Pick where it goes: one node (`to: { node: counter }`), or every node and dialogue with a tag (`to: { tag: small-talk }`). `pnpm story list tags <folder>` shows the tags.
 
-2. Say when, and what changes. New options can lead to nodes of the dialogue, or to new `nodes` of your own.
+2. Say when, and what changes. `lines` are said there as well, after those of the node. New options can lead to nodes of the dialogue, or to new `nodes` of your own.
 
    <!-- story: tavern -->
    ```yaml
@@ -20,6 +20,8 @@ Use this when an item, a companion, a mythic path or an add-on should bring new 
    summary: Whoever has the glass eye can put it on the counter and wait.
    when: { held: item.glass-eye }
    to: { tag: small-talk }
+   lines:
+     - { id: it-blinks, text: Did it just blink? }
    add:
      - id: stare
        text: (Put the glass eye on the counter.)

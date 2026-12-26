@@ -59,7 +59,7 @@ async function check(folder: string | undefined): Promise<void> {
       console.log(`${q.problems > 0 ? '✗' : q.verdict === 'proven' ? '✓' : '~'} ${q.quest} (${q.cast}): ${q.problems > 0 ? 'can get stuck' : how}`)
     }
     const passed = report.playthroughs.filter((p) => p.ok).length
-    console.log(`${path.split('/').at(-1)}: ${project.content.ids().length} definitions, ${passed} of ${report.playthroughs.length} playthroughs pass, ${errors === 0 ? 'no errors' : `${errors} errors`}, ${problems.filter((p) => p.severity === 'warning').length} warnings.\n`)
+    console.log(`${path.split('/').at(-1)}: ${project.content.ids().length} definitions, ${report.playthroughs.length === 0 && errors > 0 ? 'playthroughs not run' : `${passed} of ${report.playthroughs.length} playthroughs pass`}, ${errors === 0 ? 'no errors' : `${errors} errors`}, ${problems.filter((p) => p.severity === 'warning').length} warnings.\n`)
   }
   if (json) console.log(JSON.stringify(out, null, 2))
   if (bad) process.exitCode = 1

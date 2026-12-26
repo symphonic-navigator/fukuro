@@ -1,7 +1,7 @@
 // What the validator must catch, and what it must let pass.
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { checkStory, KINDS, readContent, TEMPLATES, type AnyHook, type Problem } from '../src/index.ts'
+import { checkStory, createStory, KINDS, readContent, TEMPLATES, type AnyHook, type Problem } from '../src/index.ts'
 import { loadProject, parseDefinitions, stamp } from '../src/node.ts'
 import { newWorld, referenceHost, type RefWorld } from '../src/testing.ts'
 import { host, WORDS } from './helper.ts'
@@ -74,6 +74,35 @@ describe('played through', () => {
     const second = '---\nid: dialogue.two\nsummary: Two.\ntags: [t]\nstart: [{ to: hi }]\nnodes: [{ id: hi~twotwo, text: Hi., to: end }]\n'
     expect([codes(more('hello')), codes(more('helo'))]).toEqual([[], ['unknown-node']])
     expect(codes(more('hello') + second)).toEqual(['unknown-node'])
+  })
+  it('a quest is not multiplied by another one that only adds something at the same place', () => {
+    const yaml = story(FETCH)
+    const other = (what: string) => `---\n{ id: state.other, summary: Other., owner: world }\n---\n{ id: reaction.other, summary: R., when: { happened: entered, with: { place: place.crypt } }, effects: [{ set: state.other, to: true }] }\n---\nid: contribution.c\nsummary: C.\nwhen: { state: state.other }\nto: { node: hello~aaaaaa }\n${what}\n`
+    const count = (more: string) => { const r = check(yaml + more); return [errors(r.problems).map((p) => p.code), r.quests[0]!.situations] as const }
+    const alone = count('')
+    expect(count(other('add: [{ id: x~xxxxxx, text: X, to: hello }]\nlines: [{ id: l~llllll, text: Psst. }]'))).toEqual(alone)
+    // What takes away an option of the quest does count, and shows the trap.
+    expect(count(other('remove: [here~give01]'))[0]).toEqual(['stuck', 'silently-lost'])
+  })
+  it('lines of a contribution come after those of the node, while its condition is met', async () => {
+    const { content, host, casts } = await loadProject(`${EXAMPLES}tavern`)
+    const story = createStory({ content, host })
+    const heard = (setup: boolean) => {
+      const { game } = story.start(casts['gruff'], { seed: 1 })
+      const now = setup ? story.report(game, { world: game.world, events: [], effects: [{ quest: 'quest.lucky-bell', do: 'start' }] }).game : game
+      const step = story.talk(now, { with: 'character.innkeeper' })
+      return step.status === 'talking' ? step.talk.view.lines.map((l) => l.text) : []
+    }
+    expect(heard(false)).toEqual(['What can I get you?', 'Not the stew.'])
+    expect(heard(true)).toEqual(['What can I get you?', 'Not the stew.', "It's quiet without her bell. I miss it already."])
+  })
+  it('a node in "happened: said" that does not exist', () => {
+    expect(codes(`${story(FETCH)}---\n{ id: reaction.r, summary: R., when: { happened: said, with: { node: helo~zzzzzz } }, effects: [] }`)).toEqual(['unknown-node'])
+  })
+  it('a lock-out can do something, whether the quest was begun or not', () => {
+    const yaml = story(`${FETCH}lock-outs: [{ id: late~late01, when: { happened: entered, with: { place: place.crypt } }, because: Too late., warned: true, effects: [{ fate: character.ann, becomes: departed }] }]\n`)
+    const p = (first: string) => `---\nid: playthrough.p\nsummary: P.\ndo: [${first}{ enter: place.crypt }]\nexpect: [{ fate: character.ann, is: departed }]\n`
+    for (const first of ['', '{ talk: character.ann, choose: [yes] }, ']) expect(codes(yaml + p(first))).toEqual([])
   })
   it('an active quest whose deadline is not declared is found, and its declared version is fine', () => {
     const late = `stages: [{ id: s~stage1, objectives: [{ id: o~objec1, text: Go, done: { all: [{ happened: entered, with: { place: place.crypt } }, { quest: quest.q, is: active }, { none: [{ since: { happened: quest, with: { quest: quest.q } }, at-least: { days: 1 } }] }] } }] }]\noutcomes: [{ id: ok }]\n${NEEDS}`

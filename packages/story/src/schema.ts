@@ -256,7 +256,10 @@ export const StageSchema = z.strictObject({
   then: z.union([Branch.transform((b) => [b]), z.array(Branch)]).optional(),
 })
 export type StageDef = z.infer<typeof StageSchema>
-export const LockOutSchema = z.strictObject({ id: Inner, when: ConditionSchema, /** What the journal says. */ because: z.string(), /** Is the player told beforehand? */ warned: z.boolean().default(false) })
+export const LockOutSchema = z.strictObject({ id: Inner, when: ConditionSchema, /** What the journal says. */ because: z.string(), /** Is the player told beforehand? */ warned: z.boolean().default(false),
+  /** What else happens then, such as somebody travelling on. */
+  effects: Effects,
+})
 export type LockOutDef = z.infer<typeof LockOutSchema>
 export const QuestSchema = z.strictObject({
   id: idOf('quest'), ...Common, name: z.string(),
@@ -288,6 +291,8 @@ export const ContributionSchema = z.strictObject({
   to: z.union([z.strictObject({ node: Inner }), z.strictObject({ tag: z.string() })]).optional(),
   /** The highest has the last word. */
   priority: z.number().default(0),
+  /** What is said there as well, after the lines of the node. */
+  lines: z.array(LineSchema).default([]),
   /** New options. They come before the way out. */
   add: z.array(OptionSchema).default([]),
   remove: z.array(Inner).default([]),
@@ -312,7 +317,7 @@ export type ContributionDef = z.infer<typeof ContributionSchema>
 // ---- tests as content ----
 
 export const PlayStepSchema = z.union([
-  z.strictObject({ talk: z.union([idOf('character'), idOf('dialogue')]), by: z.string().optional(), choose: z.array(z.string()), rolls: z.array(z.number().int()).default([]) }),
+  z.strictObject({ talk: z.union([idOf('character'), idOf('dialogue')]), by: z.string().optional(), choose: z.array(z.string()).default([]), rolls: z.array(z.number().int()).default([]) }),
   z.strictObject({ get: idOf('item'), count: z.number().int().default(1), into: z.enum(['carried', 'stored', 'equipped']).default('carried') }),
   z.strictObject({ lose: idOf('item'), count: z.number().int().default(1) }),
   z.strictObject({ kill: idOf('character'), seen: z.boolean().default(true) }),

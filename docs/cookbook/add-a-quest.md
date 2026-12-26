@@ -120,6 +120,7 @@ pnpm story play mug-first <folder>
 
 ## Pitfalls
 
+- An outcome with `status: failed` is an end, but no way out for the check: as long as a quest is active, completing it has to stay possible. So an item that the player may keep, and lie about, still is `story: true`.
 - `obtained` is "ever had it", `held` is "has it now". Finding something is `obtained`. Handing it over needs `held`.
 - The last objective is about the option that was chosen, not about the item being gone: it could be gone for other reasons.
 - Without `start:` something has to start the quest: an option or a reaction with `{ quest: …, do: start }`.

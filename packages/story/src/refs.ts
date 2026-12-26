@@ -2,7 +2,7 @@
 import { kindOf, type Json } from './names.ts'
 import type { Condition, Effect, EventQuery } from './schema.ts'
 
-export type RefKind = 'state' | 'character' | 'group' | 'item' | 'place' | 'dialogue' | 'quest' | 'option' | 'objective' | 'fact' | 'event' | 'action' | 'effect' | 'unknown'
+export type RefKind = 'state' | 'character' | 'group' | 'item' | 'place' | 'dialogue' | 'quest' | 'node' | 'option' | 'objective' | 'fact' | 'event' | 'action' | 'effect' | 'unknown'
 export interface Ref { kind: RefKind; id: string; path: PropertyKey[]; writes: boolean }
 type Path = readonly PropertyKey[]
 const words = new Set(['speaker', 'roller', 'main', 'anyone', 'everyone', 'owner', 'player'])
@@ -16,7 +16,9 @@ function inside(value: Json | undefined, path: Path): Ref[] {
   return value !== null && typeof value === 'object' ? Object.entries(value).flatMap(([k, v]) => inside(v, [...path, k])) : []
 }
 function query(q: EventQuery, path: Path): Ref[] {
-  const inner = q.happened === 'chosen' && typeof q.with?.['option'] === 'string' ? [{ kind: 'option' as const, id: q.with['option'], path: [...path, 'with', 'option'], writes: false }] : []
+  const named = q.happened === 'chosen' ? 'option' as const : q.happened === 'said' ? 'node' as const : null
+  const id = named && q.with?.[named]
+  const inner: Ref[] = named && typeof id === 'string' ? [{ kind: named, id, path: [...path, 'with', named], writes: false }] : []
   return [{ kind: 'event', id: q.happened, path: [...path, 'happened'], writes: false }, ...inner, ...inside(q.with ?? {}, [...path, 'with'])]
 }
 export function refsOf(c: Condition, path: Path = []): Ref[] {
