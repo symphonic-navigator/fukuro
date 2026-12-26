@@ -431,9 +431,9 @@ export class World {
     return `${prefix}-${++this.state.counter}`
   }
   /** One plain die, without anybody interfering. */
-  die(sides: number): number {
+  die(sides: number, roller: string | null = null): number {
     this.mustWrite('dice')
-    return rollDie(this.state.dice, sides)
+    return rollDie(this.state.dice, sides, roller === null ? null : (this.state.creatures[roller]?.side ?? null))
   }
   /** Rolls something like 2d6+3 and logs it. */
   roll(dice: string, roller: string, purpose: string, times = 1): number {
@@ -446,7 +446,7 @@ export class World {
   /** A d20 roll that features may replace, repeat or reinterpret. */
   d20(roller: string, purpose: string, tags: string[] = []): { natural: number; bonus: number } {
     const before = this.emit('roll.before', { roller, purpose, tags, count: 1, keep: 'high', forced: null })
-    const rolled = before.forced === null ? Array.from({ length: Math.max(1, before.count) }, () => this.die(20)) : [before.forced]
+    const rolled = before.forced === null ? Array.from({ length: Math.max(1, before.count) }, () => this.die(20, roller)) : [before.forced]
     const natural = before.keep === 'high' ? Math.max(...rolled) : Math.min(...rolled)
     const after = this.emit('roll.after', { roller, purpose, tags, natural, countsAs: natural, bonus: 0 })
     return { natural: after.countsAs, bonus: after.bonus }

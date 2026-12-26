@@ -140,7 +140,7 @@ export function Table({ studio }: { studio: Studio }) {
         }
         held.add(key)
         if (studio.tale && taleKey(studio, studio.tale, event)) return event.preventDefault()
-        if (key === 'escape') commander ? (desk!.lay(null) || desk!.close() || commander.cancel()) : editor.select(null)
+        if (key === 'escape') commander ? (desk!.lay(null) || desk!.close() || commander.cancel() || commander.session.score.undo()) : editor.select(null)
         if (key === 'g' && !event.repeat) studio.set({ showGrid: !studio.settings.showGrid })
         if (key === 'c' && !event.repeat) studio.set({ showCamera: !studio.settings.showCamera })
         if (commander && desk) {
@@ -160,10 +160,15 @@ export function Table({ studio }: { studio: Studio }) {
           if (key === 'h' && !event.repeat) desk.toggle('hero')
           if (key === 'i' && !event.repeat) desk.toggle('gear')
           if (key === 'l' && !event.repeat) studio.showSide(studio.side === 'log' ? null : 'log')
+          const { score } = commander.session
+          if (key === 'p' && !event.repeat) score.toggle()
+          if ((key === 'delete' || key === 'backspace') && score.selected !== null) score.remove(score.selected)
           if (key === 'enter') commander.confirm()
-          if (key === ' ' && (event.target as HTMLElement).tagName !== 'BUTTON') {
+          // A button that was clicked keeps the focus, but only whoever walks with the Tab key means it.
+          if (key === ' ' && (byMouse || (event.target as HTMLElement).tagName !== 'BUTTON')) {
             event.preventDefault()
-            if (actor && !event.repeat) commander.order({ type: 'end-turn', actor })
+            if (score.open && !score.playing) { if (!event.repeat) void score.play() }
+            else if (actor && !event.repeat) commander.order({ type: 'end-turn', actor })
             else if (!actor) commander.session.skip()
           }
           if (key === 'f' && actor) stage.focus(actor)

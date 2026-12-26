@@ -4,18 +4,19 @@ import {
   type AnyCommand, type Content, type GameEvent, type GameState, type Question, type Result,
 } from '@fukuro/rules'
 import { packed, PortraitSchema, readPictures, type Pictures, type Portrait } from '@fukuro/portraits'
-import { BarSchema, chooseCommand, decide, describeAll, SceneSchema, throwsOf, type Bar, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
+import { BarSchema, chooseCommand, decide, describeAll, handOver, refit, SceneSchema, wentWell, throwsOf, type Bar, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
 import { actorsOf } from './looks.ts'
+import { Score } from './score.ts'
 
 /** The part of the stage a fight needs; tests use a silent one. */
 export interface Screen {
   setActors(views: ActorView[]): void
   play(steps: Cue[][]): Promise<void>
-  /** Shows dice before what they decide. Without it, nobody waits for dice. */
-  roll?(throws: Throw[]): Promise<void>
+  /** Shows dice before what they decide: one list for each deed that happens now. Without it, nobody waits for dice. */
+  roll?(...lanes: Throw[][]): Promise<void>
   skip(): void
 }
 export interface Snapshot {
@@ -29,6 +30,7 @@ export interface Snapshot {
   notice: string | null
 }
 const LONGEST = 5000
+interface Film { events: GameEvent[]; after: GameState }
 
 export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, Bar>; portraits?: Record<string, Portrait> }
 
@@ -50,6 +52,10 @@ export class Session {
   #standing: { creature: string; kind: string; choice: string }[] = []
   #closed = false
   #lineId = 0
+  /** The turn that is being written down, if any. While it is, the snapshot shows how things would stand then. */
+  readonly score: Score
+  /** Waits for the end of an action that asks the player something. */
+  #finished: ((events: GameEvent[]) => void) | null = null
 
   constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {}, portraits = {} }: Beginning) {
     this.bars = bars
@@ -61,6 +67,11 @@ export class Session {
     this.#lineId = log.length
     this.#now = { state, shown: state, log, question: null, busy: false, notice: null }
     this.#screen.setActors(actorsOf(state, content))
+    this.score = new Score(this, () => {
+      const { shown } = this.snapshot
+      if (!this.#now.busy) this.#screen.setActors(actorsOf(shown, this.content))
+      this.#tell()
+    })
     this.#say(events, state)
   }
   /** Lets the first creature act, or puts the open question of a loaded game. */
@@ -72,30 +83,37 @@ export class Session {
     this.#set({ shown: open.preview })
     return this.#asked(open).then(() => this.#go())
   }
-  get snapshot(): Snapshot { return this.#now }
+  get snapshot(): Snapshot { return this.score?.view(this.#now) ?? this.#now }
+  /** How things really stand, whatever is being planned. */
+  get real(): Snapshot { return this.#now }
   subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener)
     return () => this.#listeners.delete(listener)
   }
   #set(part: Partial<Snapshot>): void {
     this.#now = { ...this.#now, ...part }
-    for (const listener of this.#listeners) listener()
+    this.#tell()
   }
   /** A story puts the world in its place: between the fights, or at the beginning of one. */
   put(state: GameState, events: GameEvent[] = []): void {
+    this.score.stop()
     this.#told = 0
     this.#standing = []
     this.#set({ state, shown: state, question: null, busy: false, notice: null })
+    this.score.close()
     this.#say(events, state)
   }
+  #tell(): void { for (const listener of this.#listeners) listener() }
   close(): void {
     this.#closed = true
+    this.score.stop()
     this.#screen.skip()
   }
 
   /** An order for the creature whose turn it is. */
   async order(command: AnyCommand): Promise<void> {
     if (this.#now.busy || this.#now.question) return
+    if (this.score.open) return this.score.write(command)
     await this.#take(execute(this.#now.state, command, this.content))
     await this.#go()
   }
@@ -154,32 +172,104 @@ export class Session {
     }
     return scenes
   }
+  /** Shows what happened. Several films run together: their dice fall at the same time, and so do their blows. */
+  async #show(films: Film[]): Promise<void> {
+    const reels = films.map(({ events, after }) => {
+      const scenes = this.#scenes(events, after).map((scene) => ({ ...scene, after }))
+      // Dice of deeds that happen together fall together. Only a walk that leads up to a die is seen before it.
+      if (films.length > 1 && scenes.length > 1 && !scenes[0]!.events.some((e) => e.type === 'moved')) scenes.splice(0, 2, { ...scenes[1]!, events: [...scenes[0]!.events, ...scenes[1]!.events] })
+      return scenes
+    })
+    for (let i = 0; i < Math.max(...reels.map((r) => r.length)); i++) {
+      const now = reels.flatMap((r) => (r[i] ? [r[i]!] : []))
+      // Neither the log nor a figure may give a result away before its die lies.
+      const lanes = now.map((s) => s.throws).filter((t) => t.length > 0)
+      if (lanes.length > 0 && !this.#skipped) await this.#screen.roll!(...lanes)
+      if (this.#closed) return
+      for (const { events, after } of now) this.#say(events, after)
+      const cues = now.map(({ events, after }) => cuesFor(events, after, this.content).filter((step) => films.length === 1 || step[0]!.type !== 'focus'))
+      const steps = Array.from({ length: Math.max(0, ...cues.map((c) => c.length)) }, (_, k) => cues.flatMap((c) => c[k] ?? []))
+      if (!this.#skipped) await this.#screen.play(steps)
+      if (this.#closed) return
+    }
+  }
+  /** Deeds of several creatures on one beat: the rules do them one after the other, the screen shows them as one. Says of each whether it went well, or why it couldn't be done. */
+  async perform(commands: (AnyCommand & { actor: string })[]): Promise<{ well: boolean; problem: string | null }[]> {
+    const results: { well: boolean; problem: string | null }[] = []
+    let films: Film[] = []
+    this.#skipped = false
+    const project = async () => {
+      const last = films.at(-1)
+      if (!last) return
+      await this.#show(films)
+      films = []
+      if (this.#closed) return
+      this.#screen.setActors(actorsOf(last.after, this.content))
+      this.#set({ shown: last.after })
+    }
+    for (const command of commands) {
+      if (this.#closed) break
+      const side = this.#now.state.creatures[command.actor]?.side ?? ''
+      const ready = handOver(this.#now.state, command.actor, this.content)
+      let result: Result = ready ? execute(ready, refit(command, ready, this.content), this.content) : { status: 'rejected', reason: 'does not act now' }
+      while (result.status === 'question') {
+        const choice = this.#choiceFor(result.question, result.preview)
+        if (choice === null) break
+        result = answer(result.state, choice, this.content)
+      }
+      if (result.status === 'rejected') {
+        results.push({ well: false, problem: result.reason })
+        continue
+      }
+      this.#set({ busy: true, notice: null })
+      let { events } = result
+      if (result.status === 'question') {
+        // Everybody else finishes first. Then the player has the word, and the deed goes on after the answer.
+        await project()
+        if (this.#closed) break
+        const finished = new Promise<GameEvent[]>((resolve) => { this.#finished = resolve })
+        await this.#take(result)
+        events = await finished
+        this.#finished = null
+        this.#set({ busy: true })
+      } else {
+        this.#set({ state: result.state })
+        films.push({ events, after: result.state })
+      }
+      results.push({ well: wentWell(events, this.#now.state, this.content, side), problem: null })
+    }
+    await project()
+    if (!this.#closed) this.#set({ shown: this.#now.state, busy: false })
+    return results
+  }
   /** Shows a result; questions for the AI are answered on the way. */
   async #take(result: Result): Promise<void> {
-    if (result.status === 'rejected') return this.#set({ notice: `Not possible: ${result.reason}.`, busy: false })
+    if (result.status === 'rejected') {
+      this.#finished?.([])
+      return this.#set({ notice: `Not possible: ${result.reason}.`, busy: false })
+    }
     const after = result.status === 'question' ? result.preview : result.state
     const fresh = result.events.slice(this.#told)
     this.#told = result.status === 'question' ? result.events.length : 0
     this.#set({ state: result.state, busy: true, notice: null })
     this.#skipped = false
-    // Neither the log nor a figure may give a result away before its die lies.
-    for (const { throws, events } of this.#scenes(fresh, after)) {
-      if (throws.length > 0 && !this.#skipped) await this.#screen.roll!(throws)
-      if (this.#closed) return
-      this.#say(events, after)
-      if (!this.#skipped) await this.#screen.play(cuesFor(events, after, this.content))
-      if (this.#closed) return
-    }
+    await this.#show([{ events: fresh, after }])
+    if (this.#closed) return
     this.#screen.setActors(actorsOf(after, this.content))
     // Someone may have changed hands meanwhile, so the newest state counts.
     this.#set({ shown: result.status === 'question' ? after : this.#now.state, busy: false })
     if (result.status === 'question') return this.#asked(result)
+    this.#finished?.(result.events)
     const standing = this.#standing.splice(0)
     if (standing.length > 0) this.#change((state) => { for (const s of standing) if (state.creatures[s.creature]) state.creatures[s.creature]!.policies[s.kind] = s.choice })
   }
-  async #asked({ question, preview }: { question: Question; preview: GameState }): Promise<void> {
+  /** What is answered without the player: standing answers, and whatever the AI has to say. */
+  #choiceFor(question: Question, preview: GameState): string | null {
     const standing = this.#standing.find((s) => s.creature === question.decider && s.kind === question.kind && question.options.some((o) => o.id === s.choice))
-    const choice = standing?.choice ?? (preview.creatures[question.decider]?.controller === 'ai' ? decide(question, preview, this.content) : null)
+    return standing?.choice ?? (preview.creatures[question.decider]?.controller === 'ai' ? decide(question, preview, this.content) : null)
+  }
+  async #asked({ question, preview }: { question: Question; preview: GameState }): Promise<void> {
+    const choice = this.#choiceFor(question, preview)
     if (choice !== null) return this.#take(answer(this.#now.state, choice, this.content))
     this.#set({ question })
   }

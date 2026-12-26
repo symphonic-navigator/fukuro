@@ -32,6 +32,7 @@ export function Dock({ studio }: { studio: Studio }) {
   const desk = studio.desk!
   const { session, options, actor, armed } = commander
   const { state, shown, busy } = session.snapshot
+  const { score } = session
   const { selected, complaint, carried } = desk
   const [pointed, setPointed] = useState<{ slot: number; place: DOMRect } | null>(null)
   useEffect(() => {
@@ -75,7 +76,7 @@ export function Dock({ studio }: { studio: Studio }) {
             <b className="title text-2xl">{person.name}</b>
             {mine && options
               ? <span className="flex items-center gap-2.5">{PIPS.map(([cost, name]) => <span key={cost} title={`${name}${options.turn[cost] >= 1 ? '' : ', used'}`} className="scale-150"><CostMark cost={cost} spent={options.turn[cost] < 1} /></span>)}</span>
-              : <span className="text-dim">{current === selected ? 'acting' : `${current ? shown.creatures[current]?.name : 'Nobody'} acts`}</span>}
+              : <span className="text-dim">{score.playing ? 'The score plays' : current === selected ? 'acting' : `${current ? shown.creatures[current]?.name : 'Nobody'} acts`}</span>}
           </div>
           {mine && options?.standUp === null && <button className="btn" title="Move action, provokes" onClick={() => commander.order({ type: 'stand-up', actor: selected })}>Stand up</button>}
         </div>
@@ -84,10 +85,11 @@ export function Dock({ studio }: { studio: Studio }) {
         </div>
         <div className="dock-side">
           <button className="btn" aria-pressed={desk.page !== null} title="Skills, spells, numbers and gear (B)" onClick={() => desk.toggle()}>Book</button>
-          {actor ? <button className="btn btn-main" title="Space" onClick={() => commander.order({ type: 'end-turn', actor })}>End turn</button> : busy && <button className="btn" onClick={() => session.skip()}>Skip</button>}
+          {actor && !score.open && <button className="btn" title="Write down what everybody does, then play it as one (P)" onClick={() => score.begin()}>Score</button>}
+          {score.open && !score.playing ? <button className="btn btn-main" title="Space" disabled={!score.ready} onClick={() => void score.play()}>Play</button> : actor ? <button className="btn btn-main" title="Space" onClick={() => commander.order({ type: 'end-turn', actor })}>End turn</button> : busy && <button className="btn" onClick={() => session.skip()}>Skip</button>}
         </div>
       </div>
-      <div className="dock-party" role="group" aria-label="Party">
+      {!score.open && <div className="dock-party" role="group" aria-label="Party">
         {desk.party.map((id) => {
           const p = personOf(shown, id)
           const share = p.hp / Math.max(1, p.max)
@@ -101,7 +103,7 @@ export function Dock({ studio }: { studio: Studio }) {
             />
           )
         })}
-      </div>
+      </div>}
       {about && pointed && !carried && (
         <div className="panel pointer-events-none fixed z-30 w-72 p-3" style={{ left: Math.max(6, Math.min(innerWidth - 294, pointed.place.left + pointed.place.width / 2 - 144)), bottom: innerHeight - pointed.place.top + 14 + (pointed.slot >= BAR_SIZE / 2 ? pointed.place.height + 3 : 0) }}>
           {desk.page ? <p><b>{about.name}</b>{about.problem && <span className="text-dim">, {about.problem}</span>}</p> : <AbilityFacts ability={about} state={state} id={selected} />}

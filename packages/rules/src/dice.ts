@@ -6,8 +6,10 @@ const Seeded = z.object({ kind: z.literal('seeded'), s: z.array(z.number()).leng
 const Karmic = z.object({ kind: z.literal('karmic'), s: z.array(z.number()).length(4), recent: z.array(z.number()) })
 /** For tests: the listed results come first, then the seeded generator takes over. */
 const Scripted = z.object({ kind: z.literal('scripted'), s: z.array(z.number()).length(4), next: z.array(z.number()) })
+/** For looking ahead, never for playing: every d20 of one side shows `us`, all others show `them`, other dice their middle. */
+const Hoped = z.object({ kind: z.literal('hoped'), side: z.string(), us: z.number(), them: z.number() })
 
-export const DiceState = z.discriminatedUnion('kind', [Seeded, Karmic, Scripted])
+export const DiceState = z.discriminatedUnion('kind', [Seeded, Karmic, Scripted, Hoped])
 export type DiceState = z.infer<typeof DiceState>
 
 function seedState(seed: number): number[] {
@@ -26,6 +28,7 @@ function seedState(seed: number): number[] {
 export const seededDice = (seed: number): DiceState => ({ kind: 'seeded', s: seedState(seed) })
 export const karmicDice = (seed: number): DiceState => ({ kind: 'karmic', s: seedState(seed), recent: [] })
 export const scriptedDice = (next: number[], seed = 1): DiceState => ({ kind: 'scripted', s: seedState(seed), next: [...next] })
+export const hopedDice = (side: string, us: number, them = 2): DiceState => ({ kind: 'hoped', side, us, them })
 
 /** sfc32, a small public-domain generator with 128 bits of state. */
 function nextUint(s: number[]): number {
@@ -48,8 +51,9 @@ function uniform(s: number[], sides: number): number {
 
 const KARMA_WINDOW = 4
 
-/** Rolls one die and advances the dice state in place. */
-export function rollDie(dice: DiceState, sides: number): number {
+/** Rolls one die and advances the dice state in place. `side` is who rolls, where that is known. */
+export function rollDie(dice: DiceState, sides: number, side: string | null = null): number {
+  if (dice.kind === 'hoped') return sides === 20 && side !== null ? (side === dice.side ? dice.us : dice.them) : Math.ceil((sides + 1) / 2)
   if (dice.kind === 'scripted' && dice.next.length > 0) {
     const value = dice.next.shift()!
     if (value < 1 || value > sides) throw new Error(`scripted dice: ${value} is not possible on a d${sides}`)

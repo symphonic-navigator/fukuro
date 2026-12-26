@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { battleMap, chooseCommand, prepare, squaresApart, type Throw } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog, type ActorView, type Cue } from '@fukuro/render'
-import { currentActor } from '@fukuro/rules'
+import { currentActor, saveGame } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
 import { loadFolder } from '@fukuro/story/node'
@@ -162,6 +162,45 @@ describe('from a conversation into a fight', () => {
     expect(later.tale.roaming).toBe(true)
     expect(later.tale.spots.map((s) => s.key)).toContain('cellar-door')
     expect(later.tale.people.map((id) => later.tale.nameOf(id))).not.toContain('Fat rat')
+  })
+  it('what a score hopes for decides nothing, and a fight can end in the middle of one', async () => {
+    const game = open()
+    const { tale, session } = game
+    const { score } = session
+    await toTheRats(game)
+    await say(game, 'fight-rats')
+    let last = ''
+    for (let i = 0; i < 400 && !tale.outcome; i++) {
+      const { state, question } = session.snapshot
+      if (question) { await session.reply(question.options[0]!.id); continue }
+      const command = chooseCommand(state, currentActor(state.encounter!)!, content)
+      if (command.type !== 'end-turn') score.begin()
+      last = score.open ? 'score' : 'order'
+      await session.order(command)
+      if (!score.open) continue
+      expect(tale.outcome).toBeNull()
+      expect(JSON.parse(session.save()).game.state).toEqual(JSON.parse(saveGame(state)).state)
+      if (score.ready) await score.play()
+      score.close()
+    }
+    expect([tale.outcome, last]).toEqual(['won', 'score'])
+    await tale.goOn()
+    expect(score.open).toBe(false)
+    expect(tale.talk!.view.lines[0]!.text).toContain('Barrels')
+  })
+  it('a score that is still open is put away when the story takes the fight back', async () => {
+    const game = open()
+    await toTheRats(game)
+    await say(game, 'fight-rats')
+    const { session, tale } = game
+    for (let i = 0; i < 40 && !session.score.open; i++) {
+      session.score.begin()
+      if (!session.score.open) await session.order({ type: 'end-turn', actor: currentActor(session.real.state.encounter!)! })
+    }
+    expect(session.score.open).toBe(true)
+    await tale.back()
+    expect(session.score.open).toBe(false)
+    expect(tale.roaming).toBe(true)
   })
   it('whoever is attacked defends themselves', async () => {
     const game = open()
