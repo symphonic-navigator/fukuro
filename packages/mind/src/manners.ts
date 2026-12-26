@@ -38,7 +38,7 @@ export function callingOf(w: World, id: string): string | null {
 export function layersOf(w: World, id: string, extras: readonly Extra[] = []): Layer[] {
   const { content } = w
   const { definition } = w.creature(id)
-  const calling = extras.some((e) => (e.manners.traits?.length ?? 0) > 0) ? null : callingOf(w, id)
+  const calling = callingOf(w, id)
   const kind = extras.findLast((e) => e.manners.kind !== undefined)?.manners.kind ?? kindOf(w, id)
   return [
     ...kindsAbove(content, kind).flatMap((k) => level(content, k, content.kind(k))),

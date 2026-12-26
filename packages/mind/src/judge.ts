@@ -40,6 +40,8 @@ export interface Deed {
   range: { min: number; max: number } | null
   base: number
   because: Reason[]
+  /** Where a charge runs along. */
+  run?: Point[]
 }
 const clamp = (x: number, low: number, high: number): number => Math.min(high, Math.max(low, x))
 export const averageOf = (dice: string): number => { const { count, sides, bonus } = parseDice(dice); return (count * (sides + 1)) / 2 + bonus }
@@ -89,7 +91,7 @@ export function harm(j: Judge, id: string, damage: number, about: readonly strin
   const ends = falls * outputOf(j, id) * (0.4 + dials.foresight)
   if (falls > 0.4) because.push({ why: 'could-fall', about: id, points: ends / unit })
   const { factor, why } = merit(j, id)
-  let points = ((dealt + ends) * factor * (w.rule(id, 'can-act') ? 1 : 0.6)) / unit
+  let points = ((dealt + ends) * factor * (w.rule(id, 'can-act') ? 1 : 0.85)) / unit
   if (why) because.push({ why, about: id, points: points * (1 - 1 / factor) })
   if (points > 0 && group?.target === id && dials.teamwork > 0) {
     const more = 0.6 * dials.teamwork * Math.min(1, believed / unit + 0.3)
@@ -135,13 +137,24 @@ export function attackWorth(j: Judge, deed: Deed): { points: number; because: Re
 // ---- spells and other abilities ----
 
 /** What a feature takes from an enemy per round, as a share of its turn. */
-function grip(w: World, feature: string): number {
+function grip(w: World, feature: string, id?: string): number {
   const { rules, modifiers } = w.content.feature(feature)
   if (rules.some((r) => (r.rule === 'can-act' && r.set === false) || (r.rule === 'helpless' && r.set === true))) return 1
   if (rules.some((r) => ['can-attack', 'can-cast', 'move-only'].includes(r.rule) && r.set !== true)) return 0.7
-  if (rules.some((r) => ['can-move', 'single-action', 'move-only', 'blind'].includes(r.rule))) return 0.5
+  if (rules.some((r) => ['single-action', 'blind'].includes(r.rule))) return 0.5
+  if (rules.some((r) => r.rule === 'can-move' && r.set === false)) {
+    if (id === undefined) return 0.5
+    // Being stuck is nothing to somebody who shoots or casts, and everything to somebody who has to walk to their enemies.
+    const caster = Object.values(w.creature(id).spellbooks).some((b) => b.known.length + b.prepared.length > 0)
+    const near = w.present().some((other) => w.isUp(other) && !w.isAlly(other, id) && w.distance(id, other) <= w.stat(id, 'reach').total)
+    return near ? 0.2 : caster || profile(w, id, mainWeapon(w, id)).ranged ? 0.15 : 0.6
+  }
   const drop = modifiers.reduce((sum, m) => sum + (typeof m.value === 'number' ? Math.max(0, -m.value) : m.value.startsWith('-') ? 2 : 0), 0)
   return Math.min(0.5, drop * 0.06)
+}
+const roundsOf = (duration: unknown, value: (expr: number | string | undefined, fallback: number) => number): number => {
+  const rounds = typeof duration === 'object' && duration !== null && 'rounds' in duration ? (duration as { rounds: number | string }).rounds : undefined
+  return rounds === undefined ? Infinity : value(rounds, 1)
 }
 /** What a feature gives to a friend per round, as a share of a turn. */
 function lift(w: World, feature: string): number {
@@ -155,9 +168,11 @@ const features = (action: Action): string[] => [
   // Handlers say in their params which features they hand out.
   ...(action.handler === 'end-features' ? [] : Object.values(action.params).filter((v): v is string => typeof v === 'string' && v.startsWith('feature.'))),
 ]
+/** Works as far as the weapon reaches: it is a blow with it, and maybe more. */
+const strikes = (action: Action): boolean => action.target.kind === 'creature' && action.target.range === 'weapon' && action.target.who === 'enemies'
 /** Whether anything in its data tells what it does. If not, its author has to say what it is `worth`. */
 export function canBeJudged(action: Action, w: Pick<World, 'content'>): boolean {
-  if (action.worth !== undefined || action.toggle !== undefined || action.damage.length > 0 || action.heal !== undefined || Array.isArray(action.params['features'])) return true
+  if (action.worth !== undefined || action.toggle !== undefined || action.damage.length > 0 || action.heal !== undefined || Array.isArray(action.params['features']) || strikes(action)) return true
   return features(action).some((f) => grip(w as World, f) > 0 || lift(w as World, f) > 0)
 }
 export interface Use { option: AimedOption | SpellOption; aim: { targets?: string[]; at?: Point } }
@@ -181,14 +196,20 @@ function effectOn(j: Judge, use: Use, id: string): { hurt: number; hold: number;
   const kind = action.save?.type ?? (typeof action.params['save'] === 'string' ? (action.params['save'] as 'will') : null)
   const dc = isSpell(use.option) ? use.option.dc : value(action.save?.dc, 12)
   const fails = kind === null || action.save?.harmless ? 1 : clamp((dc - 1 - w.stat(id, `save.${kind}`).total) / 20, 0.05, 0.95)
+  if (strikes(action) && canReach(w, me, id, mainWeapon(w, me)) === null) {
+    const { damage: struck, types } = blow(j, id, { ...EMPTY, weapon: mainWeapon(w, me) })
+    // There is a little more to it than to a plain blow, if there is anybody beside the target.
+    const beside = j.foes.some((x) => x !== id && space.distanceOf(space.map(w), space.squaresOf(w, x), space.squaresOf(w, id)) <= 5)
+    return { hurt: struck * (beside ? 1.4 : 0.98), hold: 0, about: [...types, action.id] }
+  }
   let hits = 1
   if (action.attack) {
     const touch = 10 + (w.rule(id, 'helpless') ? -5 : w.mod(id, 'dex'))
     hits = clamp((21 - (touch - w.stat(me, 'attack', { tags: [action.attack === 'ranged-touch' ? 'ranged' : 'melee', 'touch'], ability: action.attack === 'ranged-touch' ? 'dex' : 'str' }).total)) / 20, 0.05, 0.95)
   }
   const fresh = features(action).filter((f) => !w.has(id, f))
-  const strongest = fresh.reduce((best, f) => Math.max(best, grip(w, f)), 0)
-  const lasts = action.cost === '1-round' ? 2 : 2.5
+  const strongest = fresh.reduce((best, f) => Math.max(best, grip(w, f, id)), 0)
+  const lasts = Math.min(2.5, ...action.apply.map((a) => roundsOf(a.duration, value)), ...(action.handler === undefined ? [] : [action.params['duration'] === undefined ? 1 : roundsOf(action.params['duration'], value)]))
   return {
     hurt: hits * damage * (action.save?.effect === 'negates' ? fails : action.save?.effect === 'half' ? (1 + fails) / 2 : 1) * (action.shots === undefined || (use.aim.targets?.length ?? 1) > 1 ? 1 : use.option.count),
     hold: hits * strongest * (w.rule(id, 'can-act') ? 1 : 0) * (action.save?.effect === 'partial' ? 1 : fails) * lasts, about: [...parts.map((d) => d.type), ...tags, action.id],
@@ -219,11 +240,11 @@ export function useWorth(j: Judge, use: Use): { points: number; because: Reason[
       const share = w.hp(id) / Math.max(1, w.stat(id, 'hp').total)
       if (!own.includes(id)) { add('heals-enemies', -gets / unit, id); continue }
       // Somebody who is up again acts again. A scratch can wait.
-      const urgent = !w.isUp(id) ? 1.6 : share < 0.35 ? 1.4 : share < 0.6 ? 0.7 : 0.25
-      add('heals', ((gets * urgent + (!w.isUp(id) && amount > -w.hp(id) ? outputOf(j, id) * 0.8 : 0)) / unit) * (id === me ? Math.max(1, dials.heal) : dials.heal), id)
+      const urgent = !w.isUp(id) ? 1.2 : share < 0.35 ? 1.3 : share < 0.6 ? 0.7 : 0.2
+      add('heals', ((gets * urgent + (!w.isUp(id) && amount > -w.hp(id) ? outputOf(j, id) * 0.5 : 0)) / unit) * (id === me ? Math.max(1, dials.heal) : dials.heal), id)
     }
   }
-  const harmful = action.damage.length > 0 || features(action).some((f) => grip(w, f) > 0)
+  const harmful = action.damage.length > 0 || strikes(action) || features(action).some((f) => grip(w, f) > 0)
   if (harmful) {
     const allowance = typeof action.params['pool'] === 'number' ? 2 : Infinity
     let count = 0
@@ -248,7 +269,7 @@ export function useWorth(j: Judge, use: Use): { points: number; because: Reason[
   }
   const ends = Array.isArray(action.params['features']) ? (action.params['features'] as string[]) : []
   if (ends.length > 0) for (const id of hit) if (own.includes(id) && ends.some((f) => w.has(id, f))) add('frees', (outputOf(j, id) * 1.5) / unit, id)
-  if (action.worth !== undefined) {
+  if (action.worth !== undefined && !features(action).some((f) => w.has(me, f))) {
     const worth = w.value(action.worth, undefined, { casterLevel }, me)
     const target = hit[0]
     if (use.aim.targets === undefined || (target !== undefined && own.includes(target) === (action.target.who !== 'enemies'))) add('useful', (worth / unit) * (action.handler === undefined ? 1 : dials.cast), target)
@@ -271,7 +292,7 @@ export function aims(j: Judge, option: AimedOption | SpellOption): { targets?: s
   const action = actionOf(j, option)
   if (option.kind === 'self') return [{}]
   const helps = action.heal !== undefined || action.target.who === 'allies' || Array.isArray(action.params['features'])
-  const harms = action.damage.length > 0 || features(action).some((f) => grip(w, f) > 0) || action.target.who === 'enemies'
+  const harms = action.damage.length > 0 || strikes(action) || features(action).some((f) => grip(w, f) > 0) || action.target.who === 'enemies'
   if (option.kind === 'creatures') {
     const pool = [...(helps || !harms ? [me, ...friends] : []), ...(harms ? foes : []), ...(harms && j.dials.cruelty > 0 ? fallen : [])]
       .filter((id) => !w.is(id, action.target.except) && (action.target.only.length === 0 || w.is(id, action.target.only)) && (!action.tags.includes('only-dying') || w.has(id, 'feature.dying')))
@@ -305,7 +326,7 @@ export function zones(w: World): Set<string> {
   return marked
 }
 /** How much it is likely to get hurt on each square until its next turn. One map for the whole turn. */
-export interface Danger { at(square: Point): number; nearest(square: Point): number; threat(square: Point): number }
+export interface Danger { at(square: Point): number; nearest(square: Point): number; threat(square: Point): number; blows(path: readonly Point[]): number }
 export function dangerMap(j: Judge): Danger {
   const { w, me, foes, friends, guess, unit } = j
   const m = space.map(w)
@@ -329,7 +350,7 @@ export function dangerMap(j: Judge): Danger {
     for (const foe of all) {
       const d = space.distanceOf(m, own, foe.squares)
       nearest = Math.min(nearest, d)
-      if (foe.reach > 0 && d <= foe.reach) threat += foe.out * 0.5
+      if (foe.reach > 0 && d <= foe.reach) threat += foe.out
       danger += foe.out * (foe.far ? 0.7 : d <= foe.reach ? 1 : d <= foe.speed + foe.reach ? 0.75 : d <= 2 * foe.speed + foe.reach ? 0.3 : 0.05)
     }
     const near = beside.filter((squares) => space.distanceOf(m, own, squares) <= 20).length
@@ -337,14 +358,19 @@ export function dangerMap(j: Judge): Danger {
     cache.set(key, found)
     return found
   }
-  return { at: (s) => at(s).danger, nearest: (s) => at(s).nearest, threat: (s) => at(s).threat }
+  // Whoever leaves a square somebody can strike invites one blow from each of them.
+  const blows = (path: readonly Point[]) => {
+    const left = path.slice(0, -1).map((p) => space.squaresAt(m, p, side))
+    return all.reduce((sum, foe) => sum + (foe.reach > 0 && left.some((own) => space.distanceOf(m, own, foe.squares) <= foe.reach) ? foe.out : 0), 0) / unit
+  }
+  return { blows, at: (s) => at(s).danger, nearest: (s) => at(s).nearest, threat: (s) => at(s).threat }
 }
 /** The worth of a place by itself: danger, distance it likes, and cover. */
 export function placeWorth(j: Judge, danger: Danger, at: Point, closely: boolean): { points: number; because: Reason[] } {
   const { w, me, dials, foes } = j
   const because: Reason[] = []
   const share = Math.max(0.1, w.hp(me) / Math.max(1, w.stat(me, 'hp').total))
-  let risk = danger.at(at) * dials.caution * 0.35 * (share < 0.5 ? 1.5 : 1)
+  let risk = danger.at(at) * dials.caution * 0.12 * (share < 0.5 ? 1.5 : 1)
   if (closely && dials.tactics > 0) {
     const m = space.map(w)
     const from = space.squaresAt(m, at, space.sideOf(w, me))

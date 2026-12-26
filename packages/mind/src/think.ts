@@ -16,6 +16,7 @@ export interface Table {
 }
 interface Candidate { deed: Deed; how: 'stay' | 'step' | 'move'; at: Point; path: Point[]; points: number; because: Reason[] }
 
+const clamp = (x: number, low: number, high: number): number => Math.min(high, Math.max(low, x))
 const copy = (minds: Minds): Minds => structuredClone(minds)
 export const mindOf = (minds: Minds, id: string): MindState => (minds.by[id] ??= newMind(hash(id, minds.seed)))
 const allies = (w: World, me: string) => w.present().filter((id) => id !== me && w.isAlly(id, me) && !w.creature(id).dead)
@@ -43,7 +44,10 @@ function deedsOf(j: Judge, o: Options, fresh: boolean): Deed[] {
     }
   }
   if (standard && !fresh) for (const { target, problem } of o.charge) if (problem === null && foes.includes(target)) deed({ kind: 'charge', key: `strike ${target}`, label: 'Charge', target, weapon: mainWeapon(w, me), takes: 'full', range: null })
-  for (const option of [...o.spells, ...o.actions.filter((a) => a.toggled === null && a.cost !== 'free')]) {
+  // Tearing loose is worth something to whoever wants to get somewhere.
+  const free = o.actions.find((a) => a.problem === null && w.content.action(a.id).handler === 'break-free')
+  if (free) deed({ kind: 'use', key: free.id, label: free.name, option: free, aim: {}, takes: 'standard', range: null })
+  for (const option of [...o.spells, ...o.actions.filter((a) => a !== free).filter((a) => a.toggled === null && a.cost !== 'free')]) {
     if (option.problem !== null || option.cost === 'immediate') continue
     const takes = option.cost === 'full-round' || option.cost === '1-round' ? 'full' : option.cost === 'standard' ? 'standard' : 'less'
     for (const aim of aims(j, option)) {
@@ -70,6 +74,7 @@ const rangeFits = (j: Judge, deed: Deed, at: Point, side: number): boolean => {
 function worthOf(j: Judge, deed: Deed): { points: number; because: Reason[] } {
   const { w, me } = j
   if (deed.kind === 'attack' || deed.kind === 'full-attack' || deed.kind === 'charge') return attackWorth(j, deed)
+  if (deed.kind === 'use' && w.content.action(deed.option!.id).handler === 'break-free') return { points: 0.3, because: [{ why: 'stuck', points: 0.3 }] }
   if (deed.kind === 'cast' || deed.kind === 'use') return useWorth(j, { option: deed.option!, aim: deed.aim! })
   if (deed.kind === 'item') {
     const missing = w.stat(me, 'hp').total - w.hp(me)
@@ -99,11 +104,11 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
   const place = (at: Point) => placeWorth(j, danger, at, false).points
   const marked = zones(w)
   const webs = (path: readonly Point[]) => (marked.size === 0 ? 0 : path.filter((p) => marked.has(space.keyOf(p))).length > 0 ? 0.6 * Math.max(0.3, dials.tactics) : 0)
-  const leaving = Math.min(1.5, danger.threat(start)) * (0.3 + 0.5 * dials.tactics) * Math.max(0.3, dials.caution * 1.4)
+  const leaving = (path: readonly Point[]) => (path.length === 0 ? 0 : danger.blows([start, ...path])) * (0.3 + 0.9 * dials.tactics) * clamp(0.5 + dials.caution, 0.6, 1.2)
   const spots = ([
     { how: 'stay', at: start, path: [], cost: 0, provokes: false, place: place(start) },
     ...o.steps.map((at): Spot => ({ how: 'step', at, path: [at], cost: 5, provokes: false, place: place(at) - 0.01 })),
-    ...(o.turn.move >= 1 ? o.moves.filter((m) => m.actions === 1).map((m): Spot => ({ how: 'move', at: m.at, path: m.path, cost: m.cost, provokes: m.provokes, place: place(m.at) - 0.01 - m.cost * 0.0005 - (m.provokes ? leaving : 0) - webs(m.path) })) : []),
+    ...(o.turn.move >= 1 ? o.moves.filter((m) => m.actions === 1).map((m): Spot => ({ how: 'move', at: m.at, path: m.path, cost: m.cost, provokes: m.provokes, place: place(m.at) - 0.01 - m.cost * 0.0005 - (m.provokes ? leaving(m.path) : 0) - webs(m.path) })) : []),
   ] as Spot[]).sort((a, b) => b.place - a.place)
   const deeds = deedsOf(j, o, fresh)
   for (const deed of deeds) Object.assign(deed, { base: worthOf(j, deed).points })
@@ -144,11 +149,14 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
       let sum = points + there.points - spot.cost * 0.0005
       const caught = webs(spot.path)
       if (caught > 0) { sum -= caught; reasons.push({ why: 'walks-into-it', points: -caught }) }
-      if (spot.provokes) { sum -= leaving; reasons.push({ why: 'open-to-blows', points: -leaving }) }
+      const open = leaving(Array.isArray(run) ? run : spot.provokes ? spot.path : [])
+      if (open > 0) { sum -= open; reasons.push({ why: 'open-to-blows', points: -open }) }
       if (threatened(spot.at)) {
         if (deed.kind === 'cast') { const less = 0.25 * points; sum -= less; reasons.push({ why: 'casts-under-blades', points: -less }) }
-        else if (deed.range !== null && deed.range.max > 15) { const less = Math.min(1, danger.threat(spot.at)) * (0.2 + 0.4 * dials.tactics); sum -= less; reasons.push({ why: 'shoots-under-blades', points: -less }) }
+        else if (deed.range !== null && deed.range.max > 15) { const less = Math.min(1, danger.threat(spot.at)) * (0.2 + 0.7 * dials.tactics); sum -= less; reasons.push({ why: 'shoots-under-blades', points: -less }) }
       }
+      // Danger makes a fighter choose better, it does not make them stand around.
+      if (['attack', 'full-attack', 'charge'].includes(deed.kind) && dials.distance === 0) sum = Math.max(sum, 0.4 * points)
       if (points > 0) found.push({ deed, how: spot.how, at: spot.at, path: spot.path, points: sum, because: reasons })
     }
   }
@@ -157,7 +165,7 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
 
   // Nothing to hit from here: come closer to whom it would hit, or where it saw somebody last.
   const reachable = found.some((c) => c.points > 0 && c.deed.kind !== 'defend' && (c.deed.kind !== 'cast' || dials.strike < 1))
-  if ((o.turn.move >= 1 || o.turn.standard >= 1) && !o.turn.moved && o.moves.length > 0 && (!reachable || found.every((c) => c.points < 0.25)) && w.rule(me, 'can-move')
+  if ((o.turn.move >= 1 || o.turn.standard >= 1) && !o.turn.moved && o.moves.length > 0 && (!reachable || (dials.distance > 0 && found.every((c) => c.points < 0.25))) && w.rule(me, 'can-move')
     // Whoever fights from afar has done enough for this turn.
     && (o.turn.standard >= 1 || (dials.distance === 0 && !profile(w, me, mainWeapon(w, me)).ranged && !o.spells.some((s) => s.level > 0 && s.left > 0)))) found.push(...approaches(j, o, danger))
   // Those who like it far away use what is left of their turn to get there.
@@ -176,6 +184,9 @@ function approaches(j: Judge, o: Options, danger: Danger): Candidate[] {
   const p = profile(w, me, mainWeapon(w, me))
   const lost = Object.entries(mind.known).filter(([id, k]) => k.at !== null && !foes.includes(id) && k.health !== 'down').map(([id]) => id)
   if (foes.length + lost.length === 0) return []
+  // Somebody is already within reach: there is nothing to come closer to.
+  const here = space.squaresOf(w, me)
+  if (foes.some((id) => canReach(w, me, id, mainWeapon(w, me)) === null && space.distanceOf(m, here, space.squaresOf(w, id)) <= (p.ranged ? 30 : 15))) return []
   const ways = [...space.reachable(w, me, 600).values()].filter((r) => r.canStop && r.cost > 0)
   const stops = new Map(o.moves.map((move) => [space.keyOf(move.at), move]))
   const speed = Math.max(5, w.stat(me, 'speed').total)
@@ -196,7 +207,7 @@ function approaches(j: Judge, o: Options, danger: Danger): Candidate[] {
     if (!goal || !move) continue
     const turns = Math.max(1, Math.ceil(goal.cost / speed))
     const worth = (0.6 * merit(j, id).factor + (j.group?.target === id ? 0.4 * dials.teamwork : 0) + (dials.hunts === 'nearest' ? 0.4 / turns : 0) + (mind.intention?.what.target === id ? 0.1 : 0)) * (0.5 + 0.5 * dials.foresight) * 0.8 ** (turns - 1) * (blocked ? 0.3 : 1)
-    const points = Math.max(0.05, worth - danger.at(move.at) * dials.caution * 0.1)
+    const points = Math.max(0.05, worth - danger.at(move.at) * dials.caution * 0.1 - (move.provokes ? danger.blows([w.state.encounter!.positions[me]!, ...move.path]) : 0))
     found.push({ deed: { kind: 'go', key: `strike ${id}`, label: 'Comes closer', target: id, takes: 'full', range: null, base: points, because: [] }, how: 'move', at: move.at, path: move.path, points, because: [{ why: 'comes-closer', about: id, points }] })
   }
   if (found.length === 0) for (const id of lost) {
@@ -356,8 +367,6 @@ export function think(state: GameState, me: string, before: Minds, table: Table)
     const scared = moodOf(truth, j, o, said)
     if (scared) return end(scared)
     if (o.standUp === null) return end({ type: 'stand-up', actor: me })
-    const free = o.actions.find((a) => a.problem === null && w.content.action(a.id).target.kind === 'self' && w.content.action(a.id).handler === 'break-free')
-    if (free) return end({ type: 'use', actor: me, action: free.id })
     if (o.fullAttack.running && o.fullAttack.problem === null) {
       const next = goOn(j, o)
       if (next) return end(next)
@@ -383,7 +392,7 @@ export function think(state: GameState, me: string, before: Minds, table: Table)
     if (!chosen || chosen.points <= (o.turn.standard >= 1 ? 0 : 0.05)) return end({ type: 'end-turn', actor: me }, all, dropped)
     if (o.turn.standard >= 1 || !held) mind.intention = { ...intend(chosen, j.round), ...(held && chosen.deed.key === held.what.key ? { since: held.since } : {}) }
     mind.occasions = []
-    return end(commandFor(j, chosen), all, dropped)
+    return end((o.turn.standard >= 1 ? stance(j, o, chosen) : null) ?? commandFor(j, chosen), all, dropped)
   })
 }
 /** The next blow of a running full attack: whoever it was, else whoever is closest to falling. */
@@ -498,6 +507,29 @@ export function witness(state: GameState, events: readonly GameEvent[], before: 
     }
   })
   return { minds, said }
+}
+
+/** Stances cost nothing. It takes one up, or drops it, if the blow it is about to strike gets better by it. */
+function stance(j: Judge, o: Options, c: Candidate): AnyCommand | null {
+  const { w, me, dials } = j
+  if (!['attack', 'full-attack', 'charge'].includes(c.deed.kind) || dials.tactics < 0.15) return null
+  const positions = w.state.encounter!.positions
+  const start = positions[me]!
+  let best: { command: AnyCommand; points: number } | null = null
+  const now = () => { w.touch(); positions[me] = c.at; w.touch(); const { points } = attackWorth(j, c.deed); positions[me] = start; w.touch(); return points }
+  const before = now()
+  for (const a of o.actions) {
+    if (a.toggled === null || a.problem !== null || a.cost !== 'free') continue
+    const feature = w.content.action(a.id).toggle!
+    const kept = { ...w.state.instances }
+    if (a.toggled) for (const [id, i] of Object.entries(w.state.instances)) { if (i.feature === feature && i.bearer.kind === 'creature' && i.bearer.id === me) delete w.state.instances[id] }
+    else w.state.instances['stance'] = { id: 'stance', feature, bearer: { kind: 'creature', id: me }, source: me, ends: [], state: {} }
+    const points = now()
+    w.state.instances = kept
+    w.touch()
+    if (points > before * 1.04 && points > (best?.points ?? 0)) best = { command: { type: 'use', actor: me, action: a.id }, points }
+  }
+  return best?.command ?? null
 }
 
 /** Answers a question of the rules for somebody who thinks. */
