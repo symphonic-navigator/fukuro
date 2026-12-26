@@ -6,6 +6,7 @@ import { FORMATIONS, nameOfObject } from '@fukuro/crpg'
 import { USE_WORDS, type Tale } from '../story/tale.ts'
 import { DiceTray } from './Dice.tsx'
 import { FightWheel } from './FightWheel.tsx'
+import { HeldItem } from './item.tsx'
 import { HeroWindow } from './HeroWindow.tsx'
 import { Journal, Objectives } from './Journal.tsx'
 import { PadBar } from './PadBar.tsx'
@@ -36,6 +37,7 @@ export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
       {!talking && !tale.journalOpen && !desk.page && <Tracker tale={tale} />}
       <NewsList tale={tale} />
       {desk.page && !talking && <HeroWindow studio={studio} />}
+      <HeldItem desk={desk} />
       {tale.journalOpen && <Journal tale={tale} />}
       {!talking && <PointerHint studio={studio} hint={tale.hint()} />}
       <DiceTray studio={studio} />

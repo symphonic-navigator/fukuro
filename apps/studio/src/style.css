@@ -127,3 +127,27 @@
 .score > header { min-height: 40px; flex-wrap: wrap; } .score-words { flex: 1 1 0; min-width: 0; font-size: 15px; line-height: 1.15; }
 @media (max-width: 640px) { .score > header > h2 { margin-right: auto; } .score-words { order: 9; flex: 1 0 100%; min-height: 36px; } .score-names button span { display: none; } .score-names button { padding-right: 3px; } }
 @media (prefers-reduced-motion: reduce) { .note[data-fate=now] { animation: none; } }
+
+/* Gear: the hero in the middle of their things, the backpack, and the card. */
+.gear { display: grid; grid-template-columns: 372px minmax(0, 1fr) minmax(240px, 1fr); gap: 18px; align-items: start; }
+.gear > .ui-facts { position: sticky; top: 0; padding: 12px; border-radius: 6px; background: var(--ui-ground); }
+.doll { display: grid; grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr) auto; gap: 6px; }
+.doll-side { display: grid; gap: 6px; align-content: start; }
+.doll-below { grid-column: 1 / -1; display: flex; justify-content: center; gap: 26px; }
+.mirror { position: relative; overflow: hidden; border-radius: 8px; background: radial-gradient(ellipse at 50% 45%, color-mix(in oklab, var(--ui-raised) 80%, #a8805c 20%), var(--ui-ground) 75%); }
+.pack { border-radius: 8px; }
+.pack[data-wanting] { outline: 2px solid var(--ui-good); outline-offset: 5px; }
+.pack-grid { --ui-item: 54px; display: grid; grid-template-columns: repeat(auto-fill, var(--ui-item)); gap: 6px; }
+.strip-numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 0; }
+.strip-numbers > div { padding: 3px 7px 4px; border-radius: 5px; background: var(--ui-ground); min-width: 0; }
+.strip-numbers dt { font-size: 13px; line-height: 1.2; color: var(--ui-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip-numbers dd { margin: 0; font: 700 19px/1.1 var(--ui-text); white-space: nowrap; }
+.strip-numbers [data-change=up] dd { color: var(--ui-good); } .strip-numbers [data-change=down] dd { color: var(--ui-hot); }
+@media (max-width: 960px) { .gear { grid-template-columns: 372px minmax(0, 1fr); } .gear > .ui-facts { grid-column: 1 / -1; } }
+/* On a phone the card is a low strip: name, buttons and what changes come first, the rest can be scrolled to. */
+@media (max-width: 720px) {
+  .gear { grid-template-columns: minmax(0, 1fr); }
+  .gear > .ui-facts { top: auto; bottom: -14px; max-height: 158px; overflow-y: auto; padding: 8px 10px; gap: 6px; box-shadow: 0 -10px 20px #000a; }
+  .gear > .ui-facts > * { order: 3; } .gear > .ui-facts > .ui-facts-head { order: 0; } .gear > .ui-facts > .flex { order: 1; } .gear > .ui-facts > .ui-changes { order: 2; }
+  .gear .ui-item-large { width: 46px; height: 46px; padding: 2px; }
+}
