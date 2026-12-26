@@ -117,13 +117,15 @@ export function applyVerdict<W>(draft: Draft<W>, v: Verdict): void {
 
 function begin<W>(draft: Draft<W>, def: QuestDef, stage: string): void {
   const quest = stateOf(draft, def.id)
-  Object.assign(quest, { status: 'active', known: quest.known || def.visibility !== 'secret', stage, outcome: null, because: null })
+  Object.assign(quest, { status: 'active', known: quest.known || def.visibility === 'normal', stage, outcome: null, because: null })
   draft.log('quest', { quest: def.id, is: 'active', outcome: null })
 }
 let depth = 0
 function close<W>(draft: Draft<W>, def: QuestDef, end: { status: QuestStatus; outcome: string | null; because: string | null }): void {
   const quest = stateOf(draft, def.id)
   Object.assign(quest, end)
+  // A surprise reveals itself when it succeeds, at the latest.
+  if (def.visibility === 'surprise' && end.status === 'completed') quest.known = true
   draft.log('quest', { quest: def.id, is: end.status, outcome: end.outcome })
   const effects = end.outcome === null ? [] : (pick(def.outcomes, end.outcome)?.effects ?? [])
   if (depth > 20) return draft.problem('quest-loop', `The outcomes of quests around ${def.id} start each other without end.`, def.id)

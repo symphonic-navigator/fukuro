@@ -91,7 +91,7 @@ export function applyEffect<W>(draft: Draft<W>, e: Effect, ctx: EffectContext): 
     const key = `${e.set} ${ownersOf(draft.reader(ctx.asker), draft.content.get('state', e.set), e.of).join()}`
     const before = draft.writes.get(key)
     const value = canonical(e.to)
-    if (before && before.value !== value) draft.problem('conflict', `${before.source} and ${ctx.source} set ${e.set} to different values at the same moment. The later one wins.`, ctx.source, 'warning')
+    if (before && before.value !== value && before.source !== ctx.source) draft.problem('conflict', `${before.source} and ${ctx.source} set ${e.set} to different values at the same moment. The later one wins.`, ctx.source, 'warning')
     draft.writes.set(key, { value, source: ctx.source })
   } else if ('change' in e) write(draft, e.change, e.of, ctx, (now) => (typeof now === 'number' ? now + e.by : undefined))
   else if ('add' in e) write(draft, e.add, e.of, ctx, (now) => (Array.isArray(now) ? [...new Set([...(now as string[]), e.value])].sort() : [e.value]))

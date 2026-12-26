@@ -29,6 +29,7 @@ export const EVENTS: Record<string, { params: ParamsOf; doc: string }> = {
 export class LogIndex {
   #below: LogIndex | null
   #depth: number
+  /** Under the type, and under the type with each of its words, such as "entered place place.crypt". */
   #byType = new Map<string, StoryEvent[]>()
   #chosen = new Set<string>()
   #offered = new Set<string>()
@@ -52,12 +53,23 @@ export class LogIndex {
     }
   }
   add(event: StoryEvent): void {
-    const list = this.#byType.get(event.type)
-    if (list) list.push(event)
-    else this.#byType.set(event.type, [event])
+    this.#file(event.type, event)
+    for (const [field, value] of Object.entries(event)) {
+      if (field === 'type') continue
+      for (const word of new Set([value].flat())) if (typeof word === 'string') this.#file(`${event.type} ${field} ${keyOf(word)}`, event)
+    }
     if (event.type === 'chosen') this.#chosen.add(keyOf(String(event['option'])))
     if (event.type === 'said') for (const id of event['open'] as string[]) this.#offered.add(keyOf(id))
     if (event.type === 'gained') this.#most.set(String(event['item']), Math.max(Number(event['have']), this.#most.get(String(event['item'])) ?? 0))
+  }
+  #file(under: string, event: StoryEvent): void {
+    const list = this.#byType.get(under)
+    if (list) list.push(event)
+    else this.#byType.set(under, [event])
+  }
+  /** Entries of a type with a word in a field, oldest first. */
+  with(type: string, field: string, word: string): StoryEvent[] {
+    return this.ofType(`${type} ${field} ${keyOf(word)}`)
   }
   chosen(option: string): boolean {
     return this.#chosen.has(keyOf(option)) || (this.#below?.chosen(option) ?? false)

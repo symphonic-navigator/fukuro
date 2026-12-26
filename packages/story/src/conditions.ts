@@ -91,7 +91,11 @@ export function eventsLike<W>(r: Reader<W>, query: EventQuery): StoryEvent[] {
     const values = typeof wanted !== 'string' ? [wanted] : ['speaker', 'main', 'owner', 'anyone'].includes(wanted) ? subjects(r, wanted) : r.content.members(wanted)
     return [name, values.map((v) => (typeof v === 'string' ? keyOf(v) : v))] as const
   })
-  return r.index.ofType(query.happened).filter((event) => fields.every(([name, values]) => {
+  const words = fields.find(([, values]) => values.every((v) => typeof v === 'string'))
+  const found = words ? words[1].flatMap((word) => r.index.with(query.happened, words[0], word as string)) : r.index.ofType(query.happened)
+  // One entry can hold several of the words.
+  const candidates = words && words[1].length > 1 ? [...new Set(found)].sort((a, b) => a.n - b.n) : found
+  return candidates.filter((event) => fields.every(([name, values]) => {
     const value = event[name] ?? null
     if (Array.isArray(value)) return value.some((v) => values.includes(typeof v === 'string' ? keyOf(v) : v))
     return values.includes(typeof value === 'string' ? keyOf(value) : value)
