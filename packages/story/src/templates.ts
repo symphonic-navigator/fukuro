@@ -53,6 +53,17 @@ outcomes:
   - { id: done, text: How it ended. }
 ---
 ${TEMPLATES.place(n)}`,
+  merchant: (n) => `id: merchant.${n}
+summary: Who sells what, in one sentence.
+name: ${title(n)}
+stock:
+  - { id: first, item: item.${n}, count: 3 }
+---
+id: item.${n}
+summary: What it is, in one sentence.
+name: ${title(n)}
+price: 10
+`,
   reaction: (n) => `id: reaction.${n}
 summary: When what happens, in one sentence.
 when: { happened: entered, with: { place: place.${n} } }

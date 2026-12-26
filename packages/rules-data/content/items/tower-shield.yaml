@@ -3,3 +3,4 @@ name: Tower Shield
 slot: shield
 armor: { kind: shield, bonus: 4, maxDex: 2, checkPenalty: -10, spellFailure: 50 }
 price: 30
+weight: 45

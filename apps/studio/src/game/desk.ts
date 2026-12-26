@@ -7,6 +7,15 @@ export const PAGES = ['hero', 'skills', 'spells', 'gear'] as const
 export type PageId = (typeof PAGES)[number]
 export type WheelKind = 'party' | 'menu'
 
+/** An item as anybody can describe it, whether it is somebody's already or stands on a shelf. */
+export interface ItemLike { base: string; name?: string | null; enhancement?: number; masterwork?: boolean; properties?: string[] }
+export interface Held { item: ItemLike; /** Its id in the game, if it has one. */ id: string | null; count: number; from: string }
+export interface ItemPlace {
+  /** Why it can't be put there, or null. `to` is the whole name of the place. */
+  problem(held: Held, to: string): string | null
+  put(held: Held, to: string): void
+}
+
 export class Desk {
   readonly commander: Commander
   /** Whose bar and pages are shown. */
@@ -20,6 +29,10 @@ export class Desk {
   chosen: string | null = null
   /** The thing in the hand, and the slot it was taken from. */
   carried: { shortcut: Shortcut; from: number | null } | null = null
+  /** The item in the hand, and where it was taken from. */
+  held: Held | null = null
+  /** What takes items, by the first part of its name: "worn" for "worn:armor". Every window brings its own. */
+  readonly itemPlaces = new Map<string, ItemPlace>()
   wheel: { kind: WheelKind; picked: number | null } | null = null
   /** Why something didn't work, until something else happens. */
   complaint: string | null = null
@@ -154,6 +167,24 @@ export class Desk {
     return true
   }
 
+  /** Takes an item in the hand, or lets it go. */
+  hold(held: Held | null): void {
+    this.held = held
+    if (held) this.complaint = null
+    this.#changed()
+  }
+  /** Whether the item in the hand could go there. */
+  welcomes(to: string): boolean { return this.held !== null && this.held.from !== to && this.itemPlaces.get(to.split(':')[0]!)?.problem(this.held, to) === null }
+  /** Puts an item where it was dropped. Outside of all places nothing happens. */
+  putDown(held: Held, to: string | null): void {
+    this.held = null
+    const place = to === null || to === held.from ? undefined : this.itemPlaces.get(to.split(':')[0]!)
+    const problem = place?.problem(held, to!)
+    if (problem) return this.complain(`Not possible: ${problem}.`)
+    place?.put(held, to!)
+    this.#changed()
+  }
+
   // ---- using ----
 
   complain(text: string): void {
@@ -194,6 +225,7 @@ export class Desk {
     if (this.page === null) return false
     this.page = null
     this.carried = null
+    this.held = null
     this.chosen = null
     this.#changed()
     return true

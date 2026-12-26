@@ -1,0 +1,47 @@
+import { expect, test, vi } from 'vitest'
+
+vi.mock('@fukuro/assets-heroes', () => ({ lineFile: (id: string) => (id.startsWith('mute') ? null : `line-${id}.mp3`) }))
+const { Teller } = await import('../src/game/teller.ts')
+
+function open(silent = false) {
+  const seen = { log: [] as string[], speaking: null as string | null, end: () => {} }
+  const teller = new Teller({
+    play: (file, done) => { if (silent) return null; seen.log.push(file); seen.end = done; return () => seen.log.push('stop') },
+    wait: (seconds, done) => { seen.log.push(`wait ${seconds.toFixed(2)}`); seen.end = done; return () => seen.log.push('forget') },
+    speaking: (who) => { seen.speaking = who },
+  })
+  return { teller, seen }
+}
+const lines = [{ id: 'come-in', who: 'hedda', text: 'Come in.' }, { id: 'water', who: 'odo', text: 'Water.' }]
+
+test('lines come one after the other, and whoever speaks is known', () => {
+  const { teller, seen } = open()
+  teller.tell(lines)
+  expect(seen).toMatchObject({ log: ['line-come-in.mp3'], speaking: 'hedda' })
+  seen.end()
+  expect(seen.speaking).toBeNull()
+  seen.end()
+  expect(seen.log).toEqual(['line-come-in.mp3', 'wait 0.35', 'line-water.mp3'])
+  expect(seen.speaking).toBe('odo')
+  seen.end()
+  expect(seen.speaking).toBeNull()
+})
+test('a choice cuts off what is being said', () => {
+  const { teller, seen } = open()
+  teller.tell(lines)
+  const late = seen.end
+  teller.tell([{ id: 'fine', who: null, text: 'Fine.' }])
+  expect(seen.log).toEqual(['line-come-in.mp3', 'stop', 'line-fine.mp3'])
+  late()
+  expect(seen.log).toHaveLength(3)
+  teller.hush()
+  expect(seen.log.at(-1)).toBe('stop')
+})
+test('a line that nobody has recorded, or nobody can hear, takes as long as reading it', () => {
+  const { teller, seen } = open()
+  teller.tell([{ id: 'mute', who: 'hedda', text: 'x'.repeat(30) }])
+  expect(seen).toMatchObject({ log: ['wait 2.00'], speaking: 'hedda' })
+  const quiet = open(true)
+  quiet.teller.tell(lines)
+  expect(quiet.seen.log).toEqual(['wait 0.53'])
+})

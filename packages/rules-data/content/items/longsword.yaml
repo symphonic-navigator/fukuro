@@ -5,3 +5,4 @@ tags: [heavy-blades]
 weapon:
   { training: martial, hands: one, damage: 1d8, types: [slashing], crit: [19, 2] }
 price: 15
+weight: 4

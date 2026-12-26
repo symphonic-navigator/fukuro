@@ -30,6 +30,16 @@ export interface PreflightContext<P> extends HookReader<P> {
   readonly on: string
   readonly with: string | null
 }
+export interface Offer { /** Has to stay the same for the same thing: what is sold is counted by it. */ key: string; item: string; count?: number; price?: number; asks?: number; ratio?: number; as?: Record<string, Json> }
+export interface StockContext<P> extends HookReader<P> {
+  readonly merchant: string
+  /** Puts something on the shelf. "writes" has to list the item, so that the validator knows that one can get it here. */
+  offer(offer: Offer): void
+  /** Takes it from the shelf: an entry by its ID, or an item. */
+  withdraw(entry: string): void
+  /** Other terms, for buying and for selling: an item or a group. */
+  terms(of: string, terms: { price?: number; asks?: number; ratio?: number; refuses?: string }): void
+}
 interface Base<P extends z.ZodType> {
   name: string
   doc: string
@@ -41,6 +51,7 @@ interface Base<P extends z.ZodType> {
 export type StoryHook<P extends z.ZodType = z.ZodType> = Base<P> & (
   | { at: 'options'; run(ctx: OptionsContext<z.infer<P>>): void }
   | { at: 'chosen'; run(ctx: ChosenContext<z.infer<P>>): void }
+  | { at: 'stock'; run(ctx: StockContext<z.infer<P>>): void }
   | { at: 'preflight'; run(ctx: PreflightContext<z.infer<P>>): VerdictInput }
 )
 export type AnyHook = StoryHook<any>
@@ -49,6 +60,7 @@ const NoParams = z.strictObject({})
 type Input<P extends z.ZodType, At, Ctx, R> = { name: string; at: At; doc: string; params?: P; reads?: string[]; writes?: string[]; run(ctx: Ctx): R }
 export function defineStoryHook<P extends z.ZodType = typeof NoParams>(hook: Input<P, 'options', OptionsContext<z.infer<P>>, void>): AnyHook
 export function defineStoryHook<P extends z.ZodType = typeof NoParams>(hook: Input<P, 'chosen', ChosenContext<z.infer<P>>, void>): AnyHook
+export function defineStoryHook<P extends z.ZodType = typeof NoParams>(hook: Input<P, 'stock', StockContext<z.infer<P>>, void>): AnyHook
 export function defineStoryHook<P extends z.ZodType = typeof NoParams>(hook: Input<P, 'preflight', PreflightContext<z.infer<P>>, VerdictInput>): AnyHook
 export function defineStoryHook(hook: Input<z.ZodType, any, any, any>): AnyHook {
   return { params: NoParams, reads: [], writes: [], ...hook } as AnyHook

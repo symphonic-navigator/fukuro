@@ -2,7 +2,8 @@
 import type { GameState } from '@fukuro/rules'
 import { locationIn, statesOf } from './ground.ts'
 import { setOut } from './meet.ts'
-import { freePlace, newRun, type RunDeps } from './run.ts'
+import { layBodies } from './loot.ts'
+import { fillChests, freePlace, newRun, type RunDeps } from './run.ts'
 import type { ObjectState } from './scene.ts'
 import type { StoryWorld } from './story.ts'
 
@@ -12,10 +13,10 @@ export function sceneWorld({ scene, ground, content }: RunDeps, prepared: { stat
   const cast = scene.creatures.filter((c) => c.character !== undefined && ids[c.key])
   const members = new Set(state.party.map((m) => m.creature))
   const world: StoryWorld = {
-    ...newRun(), ids, game: state, stash: {}, creatures: Object.fromEntries(cast.map((c) => [c.character!, ids[c.key]!])),
+    ...newRun(), ids, game: state, creatures: Object.fromEntries(cast.map((c) => [c.character!, ids[c.key]!])),
     here: cast.filter((c) => !c.away && !members.has(ids[c.key]!)).map((c) => c.character!), objects: statesOf(scene) as Record<string, ObjectState>,
   }
-  const full = arrivals({ ...world, places: {} }, { scene, ground, content }, ids, scene.creatures.filter((c) => !c.away).map((c) => c.key))
+  const full = arrivals(fillChests({ ...world, places: {} }, { scene, content }), { scene, ground, content }, ids, scene.creatures.filter((c) => !c.away).map((c) => c.key))
   setOut(full, { scene, ground, content })
   return full
 }
@@ -31,6 +32,7 @@ export function arrivals(world: StoryWorld, { scene, ground, content }: RunDeps,
     next.places[id] = freePlace(next, { ground, content }, id, entry ? locationIn(ground, entry) : (beside ?? { x: 0.5, y: 0.5, layer: 0 }), Math.round((Math.atan2(dx, dy) * 180) / Math.PI))
   }
   if (keys) return next
+  Object.assign(next, layBodies(next, content))
   const staying = new Set(Object.values(world.creatures).filter((id) => !visible(world).includes(id)))
   for (const id of staying) if (!world.game.creatures[id]?.dead) { delete next.places[id] }
   return next

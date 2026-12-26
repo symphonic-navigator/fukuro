@@ -3,3 +3,4 @@ name: Padded Armor
 slot: armor
 armor: { kind: light, bonus: 1, maxDex: 8, checkPenalty: 0, spellFailure: 5 }
 price: 5
+weight: 10

@@ -1,6 +1,6 @@
 // Furniture, lamps and trees.
 import { BoxGeometry, ConeGeometry, CylinderGeometry, DodecahedronGeometry, Group, IcosahedronGeometry, Mesh, MeshStandardNodeMaterial, SphereGeometry, TorusGeometry, type BufferGeometry, type Material, type Object3D } from 'three/webgpu'
-import { dissolving, type PropAsset } from '@fukuro/render'
+import { dissolving, swinging, type PropAsset } from '@fukuro/render'
 import { mergeByMaterial } from './merge.ts'
 import { paint, wood } from './materials.ts'
 
@@ -124,8 +124,11 @@ const RAW: PropAsset[] = [
   } },
   { id: 'prop.chest', name: 'Chest', group: 'prop', height: 0.55, footprint: { blocks: 'movement', x: 0.42, y: 0.3 }, build() {
     const gold = paint('#c08f35', { metal: 0.8, rough: 0.35 })
-    const lid = mesh(new CylinderGeometry(0.24, 0.24, 0.78, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), wood('#5d3a1d', 'x'), 0, 0.32, 0)
-    return group(box(0.78, 0.32, 0.48, wood('#6b4423', 'x'), 0, 0.16, 0), lid, ...[-0.28, 0.28].map((x) => box(0.06, 0.34, 0.5, gold, x, 0.17, 0)), box(0.12, 0.14, 0.03, gold, 0, 0.3, 0.25))
+    // The lid turns around its rear edge, if the chest is one that can be opened.
+    const lid = swinging(group(mesh(new CylinderGeometry(0.24, 0.24, 0.78, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), wood('#5d3a1d', 'x'), 0, 0, 0.24)), 'x', -105)
+    lid.position.set(0, 0.32, -0.24)
+    const inside = box(0.68, 0.01, 0.38, paint('#1c120b', { rough: 1 }), 0, 0.323, 0)
+    return group(box(0.78, 0.32, 0.48, wood('#6b4423', 'x'), 0, 0.16, 0), inside, lid, ...[-0.28, 0.28].map((x) => box(0.06, 0.34, 0.5, gold, x, 0.17, 0)), box(0.12, 0.14, 0.03, gold, 0, 0.3, 0.25))
   } },
   { id: 'prop.pillar', name: 'Pillar', group: 'prop', height: 2.4, footprint: { blocks: 'sight', x: 0.55, y: 0.55, round: true }, build() {
     const stone = () => soft(paint('#8a8378', { rough: 0.9, noise: 0.25, scale: 6 }))

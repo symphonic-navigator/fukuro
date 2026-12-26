@@ -54,6 +54,8 @@ class Search<W> {
   readonly #waits: number[]
   readonly #reports: { report: string; with: Record<string, never> }[]
   readonly #facts: string[]
+  /** What merchants may have. */
+  readonly #sold: string[]
   readonly #timed: Condition[] = []
   readonly #counted: Extract<Condition, { happened: string }>[] = []
   readonly #offered: string[] = []
@@ -89,6 +91,7 @@ class Search<W> {
     slice.conditions.forEach(visit)
     this.#chosen = [...chosen]
     this.#facts = [...facts]
+    this.#sold = content.all('merchant').flatMap((m) => [...m.stock.map((s) => s.item), ...m.hooks.flatMap((u) => content.hooks.get(u.hook)?.writes ?? []).flatMap((id) => content.members(id))])
     this.#waits = [...waits].sort((a, b) => a - b)
     this.#reports = [...reports.values()]
   }
@@ -280,6 +283,15 @@ class Search<W> {
         moves.push(outside({ get: i.id, count: 1, into: 'carried' }, { world: host.give(world, i.id, 1), events: [] }))
       }
       if (has > 0 && !i.story) moves.push(outside({ lose: i.id, count: 1 }, { world: host.take(world, i.id, 1), events: [] }))
+    }
+    const wantedItems = new Set(this.#items.map((i) => i.id))
+    if (this.#sold.some((id) => wantedItems.has(id))) for (const m of content.all('merchant')) {
+      const visit = story.shop(game, m.id)
+      if (!visit.open) continue
+      for (const id of new Set(visit.shop.shelf.filter((s) => wantedItems.has(s.item)).map((s) => s.item))) {
+        const most = Math.max(...visit.shop.shelf.filter((s) => s.item === id).map((s) => s.count ?? Infinity))
+        if ((held.get(id) ?? 0) <= (this.#needs.get(id) ?? 1) && reader.index.most(id) < most) moves.push(outside({ get: id, count: 1, into: 'carried' }, { world: host.give(world, id, 1), events: [] }))
+      }
     }
     for (const p of content.all('place')) if (tokens.has(p.id) && (!p.when || evaluate(p.when, reader).met)) moves.push(outside({ enter: p.id }, { world, events: [{ type: 'entered', place: p.id }] }))
     for (const r of this.#reports) moves.push(outside(r, { world, events: [{ ...r.with, type: r.report }] }))

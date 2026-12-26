@@ -92,7 +92,7 @@ describe('real heroes', () => {
 describe('the world of the rules', () => {
   it('items of the story lie in the bags of the heroes', () => {
     const world = host.give(casts.blunt, 'item.sealed-letter', 1)
-    expect(Object.values(world.game.items).find((i) => i.base === 'item.sealed-letter')?.where).toEqual({ at: 'carried', creature: 'brana' })
+    expect(Object.values(world.game.items).find((i) => i.base === 'item.sealed-letter')?.where).toEqual({ at: 'in', container: 'bag' })
     const game = over(say(story.talk(start(world), { with: WARDEN }), 'show-letter', 'continue'))
     expect([count(game.world, 'item.sealed-letter'), Object.values(game.world.game.items).some((i) => i.base === 'item.sealed-letter')]).toEqual([0, false])
   })

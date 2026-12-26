@@ -5,3 +5,4 @@ tags: [polearms]
 weapon:
   { training: martial, hands: two, trip: true, damage: 1d10, types: [piercing, slashing], crit: [20, 3] }
 price: 10
+weight: 12

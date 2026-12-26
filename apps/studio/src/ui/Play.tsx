@@ -6,6 +6,7 @@ import type { Hint } from '../game/commander.ts'
 import type { Studio } from '../studio.ts'
 import { Dock } from './Dock.tsx'
 import { HeroWindow } from './HeroWindow.tsx'
+import { HeldItem } from './item.tsx'
 import { describeItem } from './items.ts'
 import { PadBar } from './PadBar.tsx'
 import { Numbers } from './Numbers.tsx'
@@ -51,6 +52,7 @@ export function Play({ studio }: { studio: Studio }) {
       </aside>
       {side === null && <button className={`btn absolute right-2 top-36 ${session.score.open ? 'max-sm:hidden' : ''}`} onClick={() => setSide('log')}>Combat log</button>}
       {desk.page && !over && <HeroWindow studio={studio} />}
+      <HeldItem desk={desk} />
       {studio.tale && <NewsList tale={studio.tale} />}
       {studio.tale?.journalOpen && <Journal tale={studio.tale} />}
       <PointerHint studio={studio} hint={commander.hint(studio.stepping)} />

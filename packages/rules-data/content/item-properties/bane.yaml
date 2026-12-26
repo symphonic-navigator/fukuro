@@ -2,6 +2,7 @@ id: feature.bane
 name: Bane
 text: Made to kill one kind of creature. +2 on attack and damage rolls and 2d6 more damage against it.
 kind: item-property
+worth: 1
 tags: [needs-creature-type]
 modifiers:
   - { stat: attack, value: 2, when: { all: [{ using: this-item }, { target-is: $choice }] } }

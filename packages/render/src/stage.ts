@@ -30,6 +30,7 @@ const MOODS: Record<Mood, { sky: string; ground: string; ambient: number; sun: s
   cellar: { sky: '#7f95c4', ground: '#33291f', ambient: 0.75, sun: '#9fb6e6', sunLevel: 0.9, sunFrom: [-7, 16, 5], fog: '#0a0c12', lamps: 1, exposure: 1.15 },
   night: { sky: '#5b78b8', ground: '#1c2420', ambient: 0.6, sun: '#a9c3ff', sunLevel: 1.3, sunFrom: [-10, 13, -6], fog: '#080d18', lamps: 1, exposure: 1.1 },
   cave: { sky: '#6f86c4', ground: '#2a3448', ambient: 0.75, sun: '#8fa8e8', sunLevel: 0.35, sunFrom: [-4, 16, 5], fog: '#000000', lamps: 1, exposure: 1.5 },
+  tavern: { sky: '#8f7f86', ground: '#5a3a24', ambient: 0.62, sun: '#8fb0ff', sunLevel: 0.4, sunFrom: [-4, 11, -9], fog: '#050403', lamps: 1, exposure: 1.25 },
   day: { sky: '#bcd6ff', ground: '#6b5f45', ambient: 1.3, sun: '#ffe9c4', sunLevel: 3.6, sunFrom: [9, 15, 6], fog: '#a9bfd8', lamps: 0.25, exposure: 0.85 },
 }
 /** What each level spends. `scale` is pixels drawn per pixel shown, at most what the screen has. With FSR 1 the canvas gets at least one
@@ -83,7 +84,7 @@ export class Stage {
   #sky = new HemisphereLight()
   #view: SceneView | null = null
   /** The landscape stays while only things on it change. */
-  #land: { asset: LandAsset; quality: Quality; scape: LandScape } | null = null
+  #land: { asset: LandAsset; quality: Quality; scape: LandScape; parts: string } | null = null
   #clock = new Timer()
   #tweens = new Set<{ t: number; length: number; step(t: number): void; done(): void }>()
   #hovered: string | null = null
@@ -189,6 +190,7 @@ export class Stage {
     this.#setEnvironment(mood)
 
     this.#setLand(view.land)
+    this.setParts(view.parts ?? {})
     const floor = this.#land ? undefined : this.#catalog.get(view.floor, 'floor') ?? (this.#catalog.list('floor')[0] as { build(): Material } | undefined)
     if (floor) {
       const slab = new Mesh(new BoxGeometry(width, 0.4, height).translate(width / 2, -0.2, height / 2), floor.build())
@@ -225,6 +227,7 @@ export class Stage {
       if (asset.lamp) object.traverse((child) => { child.castShadow = false })
       if (asset.lamp) lamps.push({ x: prop.at[0], y: prop.at[1], info: { ...asset.lamp, height: ground + asset.lamp.height * prop.scale } })
     })
+    for (const { at: [x, y], info } of [...(this.#land?.asset.lamps ?? [])].reverse()) lamps.unshift({ x, y, info })
     lamps.slice(0, LEVELS[this.#quality].lamps).forEach(({ x, y, info }, i) => {
       const light = new PointLight(info.color, info.intensity * mood.lamps, info.distance, 1.8)
       light.position.set(x, info.height, y)
@@ -244,9 +247,17 @@ export class Stage {
     this.#overlay.set(this.#overlays)
     this.camera.setBounds(view.size)
     if (fresh) {
+      this.camera.yaw = MathUtils.degToRad(view.rotation ?? 45)
       this.camera.frame(view.size)
       this.camera.jump()
     }
+  }
+  /** A door opens, a table falls over: only that part of the land is made anew. */
+  setParts(parts: Record<string, string>): void {
+    const [land, key] = [this.#land, JSON.stringify(parts)]
+    if (!land || land.parts === key) return
+    land.parts = key
+    land.scape.setParts?.(parts)
   }
   #setStoreys({ floors = [], stairs = [] }: SceneView): void {
     floors.forEach((floor, index) => {
@@ -307,7 +318,7 @@ export class Stage {
     }
     const asset = id === undefined ? undefined : this.#catalog.land(id)
     if (!asset) return
-    this.#land = { asset, quality: this.#quality, scape: asset.build(this.#quality) }
+    this.#land = { asset, quality: this.#quality, scape: asset.build(this.#quality), parts: '{}' }
     this.#scene.add(this.#land.scape.object)
   }
   setActors(views: ActorView[]): void {
@@ -364,6 +375,10 @@ export class Stage {
     if (along) this.#leading = actor
     this.camera.loose = false
     this.camera.look(found.center.x, found.center.y)
+  }
+  /** Who says something right now. */
+  setTalking(actor: string | null): void {
+    for (const [id, other] of this.#actors) other.talking = id === actor
   }
   /** Back to whoever has the turn, as soon as they do something. */
   #accompany(actor: string): void {
@@ -794,9 +809,11 @@ export class Stage {
     const gone = this.#storeys.filter((s) => s.solid < 0.6)
     const onGone = (x: number, y: number, z: number) => leading !== undefined && gone.some((s) => Math.abs(y - heightOn(s, x, z)) < 0.7 && inside(s, x, z) && y > leading.object.position.y + 0.8)
     for (const wall of this.#walls) {
-      const low = looks.some((position) => hides(position, wall.bottom, wall.bottom + wall.height, (from, to) => segmentsClose(from, to, wall.from, wall.to) < wall.half + 0.15))
+      const low = looks.some((position) => !isBehind(b.set(position.x, position.z), eye, wall.from, wall.to, wall.half) && hides(position, wall.bottom, wall.bottom + wall.height, (from, to) => segmentsClose(from, to, wall.from, wall.to) < wall.half + 0.15))
       const away = wall.bottom > 0 && gone.length > 0 && onGone((wall.from.x + wall.to.x) / 2, wall.bottom, (wall.from.y + wall.to.y) / 2)
-      wall.cut += ((away ? 0 : low ? 0.45 : wall.height + 0.05) - Math.min(wall.cut, wall.height + 0.05)) * soft
+      const whole = wall.height + 0.05
+      wall.cut = Math.min(wall.cut, whole)
+      wall.cut += ((away ? 0 : low ? 0.45 : whole) - wall.cut) * soft
       if (wall.object.userData['cut'] !== wall.cut) setOnAll(wall.object, 'cut', wall.cut)
       for (const cap of wall.caps) cap.position.y = Math.min(wall.cut, wall.height) - 0.002
     }
@@ -804,7 +821,7 @@ export class Stage {
       const away = prop.bottom > 0.2 && gone.length > 0 && onGone(prop.at.x, prop.bottom, prop.at.y)
       prop.object.visible = !away
       if (prop.height < 1.6) continue
-      const hidden = looks.some((position) => hides(position, prop.bottom, prop.bottom + prop.height, (from, to) => segmentsClose(from, to, prop.at, prop.at) < prop.radius))
+      const hidden = looks.some((position) => (prop.at.x - position.x) * (eye.x - position.x) + (prop.at.y - position.z) * (eye.y - position.z) > 0 && hides(position, prop.bottom, prop.bottom + prop.height, (from, to) => segmentsClose(from, to, prop.at, prop.at) < prop.radius))
       prop.solid += ((hidden ? 0.3 : 1) - prop.solid) * soft
       if (Math.abs((prop.object.userData['solid'] ?? 1) - prop.solid) > 0.001) setOnAll(prop.object, 'solid', prop.solid)
     }
@@ -868,7 +885,8 @@ export class Stage {
     this.#overlay.update(dt)
     this.#pointer.update(dt, this.#height)
     this.#clearView(dt)
-    this.#land?.scape.update(now, this.camera.camera, this.#lamps.map((lamp) => lamp.light))
+    this.#land?.scape.update(now, this.camera.camera, this.#lamps.map((lamp) => lamp.light),
+      [...this.#actors.values()].map((actor) => ({ ...actor.center, height: actor.height * (1 - actor.fallen * 0.7) })))
     // Figures that only breathe need no new shadow every time.
     if (this.#tweens.size > 0 || this.#frames % 3 === 0) for (const light of [this.#sun, ...this.#lamps.map((lamp) => lamp.light)]) light.shadow.needsUpdate = true
     this.#pipeline?.render()
@@ -913,6 +931,13 @@ export function covers(storey: Storey, { x, y, z }: Vector3, eye: Vector3): bool
   return false
 }
 /** Smallest distance between two segments on the ground. */
+/** Whether somebody stands in front of a wall, on the same side of it as the camera. Then it can't hide them, even if they touch it. */
+export function isBehind(who: Vector2, eye: Vector2, from: Vector2, to: Vector2, half: number): boolean {
+  const long = Math.hypot(to.x - from.x, to.y - from.y) || 1
+  const side = (at: Vector2) => ((to.x - from.x) * (at.y - from.y) - (to.y - from.y) * (at.x - from.x)) / long
+  const [mine, camera] = [side(who), side(eye)]
+  return Math.min(Math.abs(mine), Math.abs(camera)) > half * 0.8 && mine * camera > 0
+}
 export function segmentsClose(a: Vector2, b: Vector2, c: Vector2, d: Vector2): number {
   const cross = (o: Vector2, p: Vector2, q: Vector2) => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x)
   if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) return 0

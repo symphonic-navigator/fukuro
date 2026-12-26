@@ -4,3 +4,4 @@ text: +1 armor bonus to AC without armor.
 slot: hands
 features: [feature.bracers-of-armor]
 price: 1000
+weight: 1

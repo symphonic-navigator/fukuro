@@ -6,26 +6,22 @@ const CLOSE: Limits = { near: 3.5, far: 14, pitch: [(10 * Math.PI) / 180, (70 * 
 const PITCH = (24 * Math.PI) / 180
 
 export class Closeup {
-  #on: { key: string; back: { yaw: number; pitch: number; distance: number } } | null = null
+  #on: { key: string; back: () => void } | null = null
   follow(tale: Tale | null, stage: Stage, limit: () => void): void {
     const { camera } = stage
     const talk = tale && !tale.fighting ? tale.talk : null
     if (!talk || !tale) {
       if (!this.#on) return
-      const { back } = this.#on
+      this.#on.back()
       this.#on = null
-      limit()
-      Object.assign(camera, back)
-      camera.zoom(1)
-      camera.rotate(0, 0)
-      return
+      return limit()
     }
     const [mine, other] = [talk.speaker, talk.view.voice].map((c) => (c ? tale.creatureOf(c) : null))
     const a = mine ? tale.middleOf(mine) : null
     const b = other && other !== mine ? tale.middleOf(other) : tale.thing
     const key = `${mine} ${b ? other ?? 'thing' : ''}`
     if (!a || this.#on?.key === key) return
-    const back = this.#on?.back ?? { yaw: camera.yaw, pitch: camera.pitch, distance: camera.distance }
+    const back = this.#on?.back ?? camera.push()
     if (!this.#on || b) {
       camera.setLimits(CLOSE)
       const at = b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : a

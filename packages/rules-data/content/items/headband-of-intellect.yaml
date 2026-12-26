@@ -4,3 +4,4 @@ text: +2 Intelligence.
 slot: head
 features: [feature.headband-of-intellect]
 price: 4000
+weight: 1

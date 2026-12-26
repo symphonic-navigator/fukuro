@@ -7,7 +7,7 @@ import type { ParamsOf } from './host.ts'
 import { INTERACTIONS } from './preflight.ts'
 import type { Problem } from './problems.ts'
 import { refsOf, refsOfEffect, type Ref } from './refs.ts'
-import type { Condition, ContributionDef, Definition, DialogueDef, Effect, NodeDef, OptionDef, QuestDef, StateDef, Test } from './schema.ts'
+import type { Condition, ContributionDef, Definition, DialogueDef, Effect, MerchantDef, NodeDef, OptionDef, QuestDef, StateDef, Test } from './schema.ts'
 import { allDefinitions, sitesOf, type Where } from './sites.ts'
 
 type Path = readonly PropertyKey[]
@@ -66,7 +66,7 @@ export function checkContent(content: StoryContent): Problem[] {
         continue
       }
       const kind = params[name] ?? params[`${name}?`]
-      if ((kind === 'number' && typeof value !== 'number') || (kind === 'flag' && typeof value !== 'boolean') || (kind && ['text', 'character', 'item', 'place', 'dialogue'].includes(kind) && typeof value !== 'string')) say(def, [...path, name], 'error', 'wrong-parameter', `"${name}" must be a ${kind}, not ${JSON.stringify(value)}.`)
+      if ((kind === 'number' && typeof value !== 'number') || (kind === 'flag' && typeof value !== 'boolean') || (kind && ['text', 'character', 'item', 'place', 'dialogue', 'merchant'].includes(kind) && typeof value !== 'string')) say(def, [...path, name], 'error', 'wrong-parameter', `"${name}" must be a ${kind}, not ${JSON.stringify(value)}.`)
     }
     if (complete) for (const p of Object.keys(params)) if (!p.endsWith('?') && !(p in given)) say(def, path, 'error', 'missing-parameter', `"${p}" is missing.`)
   }
@@ -278,13 +278,35 @@ export function checkContent(content: StoryContent): Problem[] {
     })
   }
 
+  // ---- merchants ----
+  function checkMerchant(m: MerchantDef): void {
+    if (m.character !== undefined) checkRef(m, { kind: 'character', id: m.character, path: ['character'], writes: false }, [])
+    if (m.character === undefined && m.name === undefined) say(m, [], 'error', 'no-name', `${m.id} has neither a name nor a character.`, 'Add "name:" or "character:".')
+    const { trade } = content.settings
+    const priceOf = (id: string) => m.articles.findLast((a) => a.price !== undefined && content.members(a.of).includes(id))?.price ?? content.find('item', id)?.price
+    m.stock.forEach((s, i) => {
+      inner(m, s.id, ['stock', i])
+      checkRef(m, { kind: 'item', id: s.item, path: ['item'], writes: true }, ['stock', i])
+      if (s.as && vocabulary.goods) checkParams(m, ['stock', i, 'as'], s.as, vocabulary.goods, [], false)
+      const item = content.find('item', s.item)
+      if (!item) return
+      if (item.story && s.count !== 1) say(m, ['stock', i], 'warning', 'story-item-twice', `${s.item} matters for the story, but there is more than one of it to buy.`, 'Add "count: 1".')
+      if (s.price === undefined && priceOf(s.item) === undefined) say(m, ['stock', i], 'error', 'no-price', `Nobody says what ${s.item} costs.`, 'Add "price:" here or to the item.')
+    })
+    m.articles.forEach((a, i) => checkRef(m, { kind: kindOf(a.of) as Ref['kind'], id: a.of, path: ['of'], writes: false }, ['articles', i]))
+    // Whoever pays more than they ask can be emptied by buying and selling in turns.
+    for (const [ratio, path] of [[m.ratio ?? trade.ratio, ['ratio']], ...m.stock.map((s, i) => [s.ratio, ['stock', i, 'ratio']]), ...m.articles.map((a, i) => [a.ratio, ['articles', i, 'ratio']])] as [number | undefined, Path][]) {
+      if (ratio !== undefined && ratio > 1) say(m, path, 'warning', 'pays-too-much', `${m.id} pays more than it asks for the same thing. The party can earn without end.`, 'Keep "ratio" at 1 or below.')
+    }
+  }
+
   // ---- everything ----
   for (const def of definitions) {
     for (const site of sitesOf(def)) {
       if (site.is === 'hook') {
         const hook = content.hooks.get(site.value.hook)
         if (!hook) { unknown(def, site.path, 'hook', site.value.hook, content.hooks.keys()); continue }
-        if ((hook.at === 'preflight') !== (site.at === 'preflight')) say(def, site.path, 'error', 'wrong-hook', `The hook "${hook.name}" is made for "${hook.at}".`)
+        if ((site.at === 'options' ? hook.at === 'preflight' || hook.at === 'stock' : hook.at !== site.at)) say(def, site.path, 'error', 'wrong-hook', `The hook "${hook.name}" is made for "${hook.at}".`)
         const params = hook.params.safeParse(site.value.params)
         if (!params.success) for (const issue of params.error.issues) say(def, [...site.path, 'params', ...issue.path], 'error', 'shape', `${hook.name}: ${issue.path.join('.')}: ${issue.message}`)
         continue
@@ -297,6 +319,7 @@ export function checkContent(content: StoryContent): Problem[] {
       case 'dialogue': checkDialogue(def as DialogueDef); break
       case 'contribution': checkContribution(def as ContributionDef); break
       case 'quest': checkQuest(def as QuestDef); break
+      case 'merchant': checkMerchant(def as MerchantDef); break
       case 'state': {
         const s = def as StateDef
         if (s.kind === 'number' && !s.range && !s.when) say(s, [], 'error', 'no-range', `${s.id} is a number without a range.`, 'Add "range: [0, 10]". It keeps the value in bounds and lets the validator finish.')

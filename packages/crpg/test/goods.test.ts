@@ -1,0 +1,256 @@
+// Loot, chests, the shared bag and trade. Prices, weights and what one can carry come from the rulebook.
+import { describe, expect, it } from 'vitest'
+import { addItem, BAG, change, container, itemsIn } from '@fukuro/rules'
+import { hero } from '@fukuro/rules-data'
+import { loadRules } from '@fukuro/rules-data/node'
+import type { Shelf, Shop } from '@fukuro/story'
+import {
+  act, beginFight, bids, buy, chestOf, coins, dropItems, endFight, filled, fits, groundOf, joinParty, load, lootState, measures, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, SceneSchema, sceneWorld, searched, sell,
+  settlePlaces, sortStacks, STASH, stacksOf, storyHost, takeAll, tryOn, usesOf, wares, type StoryWorld,
+} from '../src/index.ts'
+
+const content = loadRules()
+const scene = SceneSchema.parse({
+  name: 'vault', size: [12, 10], creatures: [
+    { key: 'brana', hero: hero('fighter', 3), at: [2, 5], money: 20 }, { key: 'pell', hero: hero('rogue', 3), at: [2, 6] },
+    { key: 'thug', monster: 'creature.goblin', character: 'character.thug', at: [9, 5], money: 3.5, loot: [{ item: 'item.potion-of-cure-light-wounds' }] },
+    { key: 'poor', monster: 'creature.goblin', character: 'character.poor', at: [9, 1], equipment: [] },
+  ],
+  objects: [{ kind: 'chest', key: 'strongbox', at: [6, 3], state: 'closed', money: 12, items: [{ item: 'item.dagger', enhancement: 1 }, { item: 'item.dagger' }, { item: 'item.dagger' }] }],
+})
+const deps = { scene, content, ground: groundOf(scene, () => ({ blocks: 'movement', x: 0.5, y: 0.35 })) }
+const set = () => {
+  const prepared = prepare(scene, content, { seed: 4 })
+  return { ...prepared, world: sceneWorld(deps, prepared) }
+}
+const edit = (world: StoryWorld, run: Parameters<typeof change>[2]): StoryWorld => ({ ...world, game: change(world.game, content, run).state })
+const names = (world: StoryWorld, id: string) => stacksOf(deps, itemsIn(world.game, id)).map((s) => [s.name, s.count])
+
+describe('the shared bag', () => {
+  it('holds the money and the things of everybody, and what they can lift', () => {
+    const { world } = set()
+    expect(moneyIn(world, BAG)).toBe(2000)
+    // Brana: Strength 18, heavy load 300 pounds. Pell, a small halfling with Strength 10: three quarters of 100.
+    expect(load(world, deps).most).toBe(375)
+    expect(load(world, { ...deps, limit: false }).most).toBeNull()
+  })
+  it('takes only what fits, and leaves the rest', () => {
+    let { world } = set()
+    // Full plate weighs 50 pounds.
+    world = edit(world, (w) => { container(w, 'box'); for (let i = 0; i < 9; i++) addItem(w, { item: 'item.full-plate' }, { at: 'in', container: 'box' }) })
+    const before = load(world, deps)
+    const room = Math.floor((before.most! - before.now) / 50)
+    expect(fits(world, deps, 50)).toBe(room)
+    const all = takeAll(world, deps, ['box'])
+    expect(all.left).toBe(9 - room)
+    expect(itemsIn(all.world.game, 'box')).toHaveLength(9 - room)
+    expect(moveItems(all.world, deps, BAG, itemsIn(all.world.game, 'box').map((i) => i.id))).toEqual({ ok: false, because: 'the bag is full' })
+    expect(takeAll(world, { ...deps, limit: false }, ['box']).left).toBe(0)
+  })
+  it('things of a companion who joins lie in it from then on, with their money', () => {
+    const { world, ids } = set()
+    const joined = edit(world, (w) => joinParty(w, ids['thug']!))
+    expect(moneyIn(joined, BAG)).toBe(2350)
+    // Pell has one too.
+    expect(names(joined, BAG)).toContainEqual(['Potion of Cure Light Wounds', 2])
+  })
+  it('what matters for the story does not leave the party', () => {
+    const { world } = set()
+    const with_ = edit(world, (w) => { addItem(w, { item: 'item.dagger' }, { at: 'in', container: BAG }) })
+    const [dagger] = itemsIn(with_.game, BAG).filter((i) => i.base === 'item.dagger')
+    const quest = { ...deps, quest: (base: string) => base === 'item.dagger' }
+    expect(moveItems(with_, quest, chestOf('strongbox'), [dagger!.id]).ok).toBe(false)
+    expect(moveItems(with_, quest, STASH, [dagger!.id]).ok).toBe(true)
+    expect(stacksOf(quest, [dagger!])[0]!.category).toBe('quest')
+  })
+})
+
+describe('stacks', () => {
+  it('only the same things lie together, and magic makes a difference', () => {
+    const { world } = set()
+    const stacks = stacksOf(deps, itemsIn(world.game, chestOf('strongbox')))
+    // A dagger costs 2 gp. As a +1 weapon: + 300 for masterwork + 2,000.
+    expect(stacks.map((s) => [s.name, s.count, s.price])).toEqual([['+1 Dagger', 1, 230200], ['Dagger', 2, 200]])
+    expect([...filled(stacks)]).toEqual(['weapons'])
+  })
+  it('sorts by category, name, price and price of the stack', () => {
+    const { world } = set()
+    const box = edit(world, (w) => { for (const item of ['item.leather', 'item.longsword', 'item.potion-of-cure-light-wounds']) addItem(w, { item }, { at: 'in', container: chestOf('strongbox') }); for (let i = 0; i < 20; i++) addItem(w, { item: 'item.dagger' }, { at: 'in', container: chestOf('strongbox') }) })
+    const stacks = stacksOf(deps, itemsIn(box.game, chestOf('strongbox')))
+    const by = (...a: Parameters<typeof sortStacks> extends [unknown, ...infer R] ? R : never) => sortStacks(stacks, ...a).map((s) => s.name)
+    expect(by('name')).toEqual(['+1 Dagger', 'Dagger', 'Leather Armor', 'Longsword', 'Potion of Cure Light Wounds'].sort())
+    // Potion 50 gp, longsword 15, leather 10, dagger 2; 22 daggers together 44.
+    expect(by('price').slice(1).map((n) => n.split(' ')[0])).toEqual(['Potion', 'Longsword', 'Leather', 'Dagger'])
+    expect(by('stack').slice(1).map((n) => n.split(' ')[0])).toEqual(['Potion', 'Dagger', 'Longsword', 'Leather'])
+    expect(by('price', true).at(-1)).toBe('+1 Dagger')
+    expect(sortStacks(stacks, 'category').map((s) => s.category)).toEqual(['weapons', 'weapons', 'weapons', 'armor', 'usable'])
+  })
+  it('counts money in coins', () => expect([coins(123456), coins(5), coins(0), coins(150)]).toEqual(['1,234 gp 5 sp 6 cp', '5 cp', '0 gp', '1 gp 5 sp']))
+})
+
+describe('a chest', () => {
+  it('is opened, looked into and closed; and stands in the way', () => {
+    const { world, ids } = set()
+    expect(usesOf(world, scene, 'strongbox')).toEqual(['open'])
+    expect(act(world, { do: 'use', who: ids['brana']!, object: 'strongbox', how: 'open' }, deps)).toEqual({ ok: false, because: 'too far away' })
+    let moved = act(world, { do: 'go', who: ids['brana']!, to: { x: 6, y: 3, layer: 0 }, near: true }, deps)
+    if (!moved.ok) throw new Error(moved.because)
+    moved = act(moved.world, { do: 'pass', beats: 60 }, deps)
+    if (!moved.ok) throw new Error(moved.because)
+    const { x, y } = moved.world.places[ids['brana']!]!
+    expect(Math.abs(x - 6) < 0.5 && Math.abs(y - 3) < 0.35).toBe(false)
+    const opened = act(moved.world, { do: 'use', who: ids['brana']!, object: 'strongbox', how: 'open' }, deps)
+    if (!opened.ok) throw new Error(opened.because)
+    expect(opened.events).toContainEqual({ type: 'looks', container: 'chest:strongbox', who: ids['brana'] })
+    expect(usesOf(opened.world, scene, 'strongbox')).toEqual(['look', 'close'])
+    const { world: rich } = takeAll(opened.world, deps, ['chest:strongbox'])
+    expect(moneyIn(rich, BAG)).toBe(3200)
+    // An empty chest stays empty, also after loading.
+    expect(itemsIn(settlePlaces(rich, deps).game, 'chest:strongbox')).toEqual([])
+  })
+  it('that is new in the scene is filled in an older save too', () => {
+    const { world } = set()
+    const { [chestOf('strongbox')]: _, ...containers } = world.game.containers
+    const old = { ...world, game: { ...world.game, containers, items: Object.fromEntries(Object.entries(world.game.items).filter(([, i]) => i.where.at !== 'in' || i.where.container !== 'chest:strongbox')) } }
+    expect(names(settlePlaces(old, deps), 'chest:strongbox')).toEqual([['+1 Dagger', 1], ['Dagger', 2]])
+  })
+})
+
+describe('the fallen', () => {
+  const beaten = () => {
+    const { world, ids } = set()
+    const begun = beginFight(world, ['character.thug', 'character.poor'], deps)
+    if (!begun.ok) throw new Error(begun.reason)
+    const { state } = playOut(begun.state, content)
+    expect(state.encounter!.winner).toBe('heroes')
+    const dead = change(state, content, (w) => { for (const key of ['thug', 'poor']) w.creature(ids[key]!).dead = true }).state
+    return { ids, before: world, world: endFight(world, dead, deps) }
+  }
+  it('can be searched where they lie: full, then looted; or empty from the start', () => {
+    const { world, ids } = beaten()
+    const [thug, poor] = [`body:${ids['thug']}`, `body:${ids['poor']}`]
+    expect([lootState(world, thug), lootState(world, poor)]).toEqual(['full', 'empty'])
+    expect(names(world, thug)).toContainEqual(['Potion of Cure Light Wounds', 1])
+    expect(moneyIn(world, thug)).toBe(350)
+    expect(world.piles[thug]).toMatchObject({ x: world.places[ids['thug']!]!.x, of: ids['thug'], name: 'Goblin 1' })
+    const all = takeAll(world, deps, pilesWith(world, thug))
+    const { world: after, found } = searched(all.world, [thug])
+    expect(lootState(after, thug)).toBe('looted')
+    expect(found).toEqual([ids['thug']])
+    expect(searched(after, [thug]).found).toEqual([])
+    expect(moneyIn(after, BAG)).toBe(2350)
+    // Bodies stay, and whoever only looks has not taken anything.
+    expect(lootState(searched(world, [thug]).world, thug)).toBe('full')
+  })
+  it('nothing is left on the grid, and what the party threw is back in the bag', () => {
+    const { world, ids } = set()
+    const armed = edit(world, (w) => { addItem(w, { item: 'item.javelin' }, { at: 'in', container: BAG }) })
+    const javelin = itemsIn(armed.game, BAG).find((i) => i.base === 'item.javelin')!.id
+    const begun = beginFight(armed, ['character.thug'], deps)
+    if (!begun.ok) throw new Error(begun.reason)
+    const thrown = change(begun.state, content, (w) => {
+      w.itemState(javelin).where = { at: 'ground', point: { x: 8, y: 5, layer: 0 } }
+      w.creature(ids['thug']!).dead = true
+      const theirs = Object.values(w.state.items).find((i) => i.where.at === 'worn' && i.where.creature === ids['thug'])!
+      theirs.where = { at: 'ground', point: { x: 3, y: 3, layer: 0 } }
+      w.state.encounter!.winner = 'heroes'
+    }).state
+    const after = endFight(armed, thrown, deps)
+    expect(Object.values(after.game.items).filter((i) => i.where.at === 'ground')).toEqual([])
+    expect(after.game.items[javelin]!.where).toEqual({ at: 'in', container: BAG })
+    expect(Object.keys(after.piles)).toEqual([`body:${ids['thug']}`])
+  })
+  it('one can put things down, and pick them up again', () => {
+    const { world, ids } = set()
+    const with_ = edit(world, (w) => { addItem(w, { item: 'item.longsword' }, { at: 'in', container: BAG }) })
+    const sword = itemsIn(with_.game, BAG).find((i) => i.base === 'item.longsword')!.id
+    const down = dropItems(with_, deps, ids['pell']!, [sword])
+    if (!down.ok) throw new Error(down.because)
+    expect(pileInReach(down.world, ids['pell']!, 'pile:1')).toBe(true)
+    const up = takeAll(down.world, deps, ['pile:1'])
+    expect(up.world.piles).toEqual({})
+    expect(up.world.game.items[sword]!.where).toEqual({ at: 'in', container: BAG })
+  })
+})
+
+it('goods can be tried on before anybody owns them, and nothing stays behind', () => {
+  const { world, ids } = set()
+  const worn = tryOn(world.game, content, ids['pell']!, { spec: { item: 'item.full-plate' } })!
+  const ac = (state: StoryWorld['game']) => measures(state, content, ids['pell']!).find((m) => m.key === 'ac')!.value
+  expect(worn.slot).toBe('armor')
+  expect(ac(worn.state)).not.toBe(ac(world.game))
+  expect(names(world, BAG).map(([name]) => name)).not.toContain('Full Plate')
+})
+
+describe('trade', () => {
+  const entry = (more: Partial<Shelf>): Shelf => ({ id: 'x', item: 'item.longsword', count: null, price: null, asks: null, ratio: null, as: {}, ...more })
+  const shop = (more: Partial<Shop> = {}): Shop => ({ merchant: 'merchant.smith', name: 'Smith', character: null, asks: 1, ratio: 0.5, articles: [], restock: null, shelf: [entry({ id: 'sword', count: 2 }), entry({ id: 'fine', as: { enhancement: 1 } })], ...more })
+  const rich = () => edit(set().world, (w) => { container(w, BAG).money = 1_000_000 })
+  const sword = (world: StoryWorld, s: Shop) => wares(world, deps, s).find((w) => w.entry === 'sword')!
+  const must = (deal: ReturnType<typeof buy>) => { if (!deal.ok) throw new Error(deal.because); return deal }
+
+  it('asks the price of the rulebook and pays half of it', () => {
+    let world = rich()
+    expect(wares(world, deps, shop()).map((w) => [w.name, w.price, w.left])).toEqual([['Longsword', 1500, 2], ['+1 Longsword', 231500, null]])
+    const bought = must(buy(world, deps, shop(), sword(world, shop()), 2))
+    world = bought.world
+    expect(bought.event).toEqual({ type: 'bought', merchant: 'merchant.smith', item: 'item.longsword', count: 2, gold: 30 })
+    expect(moneyIn(world, BAG)).toBe(997000)
+    expect(sword(world, shop())).toBeUndefined()
+    const bid = bids(world, deps, shop()).find((b) => b.name === 'Longsword')!
+    expect(bid.price).toBe(750)
+    const sold = must(sell(world, deps, shop(), bid.key, 1))
+    // Back on the shelf, for the usual price.
+    expect(wares(sold.world, deps, shop()).find((w) => w.entry === null)).toMatchObject({ name: 'Longsword', price: 1500, left: 1 })
+    const again = must(buy(sold.world, deps, shop(), { key: bid.key, entry: null }))
+    expect(itemsIn(again.world.game, 'merchant.smith')).toEqual([])
+  })
+  it('follows the terms of the merchant, of the article, and of the entry', () => {
+    const world = edit(rich(), (w) => { addItem(w, { item: 'item.greataxe' }, { at: 'in', container: BAG }); addItem(w, { item: 'item.dagger' }, { at: 'in', container: BAG }); addItem(w, { item: 'item.leather' }, { at: 'in', container: BAG }) })
+    const s = shop({
+      asks: 1.2, ratio: 0.25, articles: [{ items: ['item.greataxe'], price: null, asks: null, ratio: 0.9, refuses: null }, { items: ['item.dagger'], price: null, asks: null, ratio: null, refuses: 'Too small.' }],
+      shelf: [entry({ id: 'cheap', price: 4 }), entry({ id: 'exact', price: 10, asks: 1 })],
+    })
+    expect(wares(world, deps, s).map((w) => w.price)).toEqual([480, 1000])
+    const bid = (name: string) => bids(world, deps, s).find((b) => b.name === name)!
+    // A greataxe is worth 20 gp, leather armor 10.
+    expect([bid('Greataxe').price, bid('Leather Armor').price, bid('Dagger').price, bid('Dagger').because]).toEqual([2160, 300, null, 'Too small.'])
+  })
+  it('nobody gets rich with something that is on sale', () => {
+    const s = shop({ shelf: [entry({ id: 'sale', price: 1 })] })
+    const { world } = must(buy(rich(), deps, s, { key: wares(rich(), deps, s)[0]!.key, entry: 'sale' }))
+    expect(bids(world, deps, s).find((b) => b.spec.item === 'item.longsword' && b.name === 'Longsword')!.price).toBe(50)
+  })
+  it('fills the shelves again after a while', () => {
+    const s = shop({ restock: 60 })
+    let { world } = must(buy(rich(), deps, s, sword(rich(), s), 2))
+    expect(sword(world, s)).toBeUndefined()
+    world = edit(world, (w) => { w.state.clock += 10 })
+    expect(sword(world, s).left).toBe(2)
+  })
+  it('refuses what cannot be paid, carried or sold', () => {
+    const { world } = set()
+    expect(buy(world, deps, shop(), { key: wares(world, deps, shop())[1]!.key, entry: 'fine' })).toEqual({ ok: false, because: 'there is not enough money' })
+    const quest = { ...deps, quest: () => true }
+    const with_ = edit(world, (w) => { addItem(w, { item: 'item.longsword' }, { at: 'in', container: BAG }) })
+    expect(bids(with_, quest, shop()).every((b) => b.price === null)).toBe(true)
+  })
+})
+
+describe('the story and money', () => {
+  const host = storyHost(content)
+  it('earns, pays and asks', () => {
+    let { world } = set()
+    world = host.apply(world, { do: 'earn', with: { gold: 5.5 } }, null)
+    expect(host.fact(world, 'money', host.party(world).main)).toBe(25.5)
+    world = host.apply(world, { do: 'pay', with: { gold: 100 } }, null)
+    expect(moneyIn(world, BAG)).toBe(0)
+  })
+  it('finds real things in the stash of older saves', () => {
+    const { world } = set()
+    const old = { ...(host.save(world) as Record<string, unknown>), stash: { 'item.greatsword': 2 } }
+    const loaded = host.load(old as never)
+    expect(itemsIn(loaded.game, STASH)).toHaveLength(2)
+    expect('stash' in loaded).toBe(false)
+  })
+})

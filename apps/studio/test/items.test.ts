@@ -1,0 +1,45 @@
+import { loadRules } from '@fukuro/rules-data/node'
+import { ITEM_ART, isGlyph } from '@fukuro/ui'
+import { SLOTS } from '@fukuro/rules'
+import { expect, test } from 'vitest'
+import { Desk, type Held } from '../src/game/desk.ts'
+import { artOf, auraOf, PLACE_GLYPHS, qualityOf } from '../src/game/item-looks.ts'
+
+const content = loadRules()
+
+test('every item of the rules has a picture of its own', () => {
+  const missing = content.ofKind('item').map((i) => i.id).filter((id) => artOf(id, content) !== id.slice('item.'.length))
+  expect(missing).toEqual([])
+})
+test('an item nobody has drawn gets the picture of the closest thing', () => {
+  const like = (base: string, id: string) => ({ ...content, has: () => true, item: () => ({ ...content.item(base), id }) }) as unknown as typeof content
+  expect(artOf('item.moon-hammer', like('item.warhammer', 'item.moon-hammer'))).toBe('warhammer')
+  expect(artOf('item.robe-of-stars', like('item.cloak-of-resistance', 'item.robe-of-stars'))).toBe('cloak-of-resistance')
+  expect(artOf('item.not-in-the-rules', content)).toBe('bag')
+  for (const slot of SLOTS) expect(isGlyph(PLACE_GLYPHS[slot])).toBe(true)
+  expect(ITEM_ART.bag).toBeDefined()
+})
+test('magic shows as an aura, and the frame says how good a thing is', () => {
+  const sword = { base: 'item.longsword' }
+  expect([auraOf(sword), qualityOf(sword, content)]).toEqual([null, 'plain'])
+  expect(qualityOf({ ...sword, masterwork: true }, content)).toBe('fine')
+  expect([auraOf({ ...sword, enhancement: 1 }), qualityOf({ ...sword, enhancement: 1 }, content)]).toEqual(['magic', 'magic'])
+  expect(auraOf({ ...sword, enhancement: 1, properties: ['feature.bane:undead'] })).toBe('bane')
+  expect(qualityOf({ ...sword, enhancement: 2, properties: ['feature.flaming'] }, content)).toBe('great')
+  expect(qualityOf({ base: 'item.ring-of-protection' }, content)).toBe('magic')
+})
+test('an item in the hand lands only where a window takes it', () => {
+  const session = { snapshot: { state: { creatures: {}, encounter: null, party: [] }, busy: false }, bars: {} }
+  const desk = new Desk({ session, actor: null, group: [] } as never)
+  const landed: string[] = []
+  desk.itemPlaces.set('worn', { problem: (held, to) => (to === 'worn:head' ? 'does not go there' : null), put: (_held, to) => landed.push(to) })
+  const held: Held = { item: { base: 'item.longsword' }, id: 'a', count: 1, from: 'bag' }
+  desk.hold(held)
+  expect(['worn:main-hand', 'worn:head', 'bag', 'shop:1'].map((to) => desk.welcomes(to))).toEqual([true, false, false, false])
+  desk.putDown(held, 'worn:head')
+  expect(desk.complaint).toMatch(/does not go there/)
+  desk.putDown(held, null)
+  desk.putDown(held, 'shop:1')
+  desk.putDown(held, 'worn:main-hand')
+  expect([landed, desk.held]).toEqual([['worn:main-hand'], null])
+})

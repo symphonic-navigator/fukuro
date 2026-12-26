@@ -1,12 +1,24 @@
 import { expect, test } from 'vitest'
 import { Vector2 } from 'three/webgpu'
-import { Catalog, TableCamera, segmentsClose, type Asset } from '../src/index.ts'
+import { Catalog, TableCamera, isBehind, segmentsClose, type Asset } from '../src/index.ts'
 
 const v = (x: number, y: number) => new Vector2(x, y)
 test('segments that cross touch, others keep their distance', () => {
   expect(segmentsClose(v(0, 0), v(4, 4), v(0, 4), v(4, 0))).toBe(0)
   expect(segmentsClose(v(0, 0), v(4, 0), v(0, 3), v(4, 3))).toBe(3)
   expect(segmentsClose(v(0, 0), v(1, 0), v(4, 4), v(4, 4))).toBe(5)
+})
+test('a wall somebody stands in front of hides nobody, however close they are', () => {
+  const door = [v(19.5, 9.5), v(19.5, 10.5), 0.1] as const
+  // Seen from inside the room, right at the door.
+  expect(isBehind(v(19.3, 10), v(10, 4), ...door)).toBe(true)
+  // As close to a thick wall as anybody gets.
+  expect(isBehind(v(18.998, 10.7), v(10, 8), v(19.5, 9.5), v(19.5, 10.5), 0.5)).toBe(true)
+  // Somebody on the other side of it is hidden, and so is one who stands in the doorway.
+  expect(isBehind(v(19.8, 10), v(10, 4), ...door)).toBe(false)
+  expect(isBehind(v(19.45, 10), v(10, 4), ...door)).toBe(false)
+  // The camera is outside.
+  expect(isBehind(v(19.3, 10), v(28, 12), ...door)).toBe(false)
 })
 test('the camera stays over the table', () => {
   const camera = new TableCamera()
@@ -131,4 +143,50 @@ test('a catalog finds by id and group, and refuses doubles', () => {
   expect(catalog.get('f', 'floor')).toBe(floor)
   expect(catalog.get('f', 'prop')).toBeUndefined()
   expect(() => new Catalog([floor], [floor])).toThrow('share an id')
+})
+
+test('a camera can be put by and comes back as it was, limits included', () => {
+  const camera = new TableCamera()
+  camera.setLimits({ near: 6, far: 30 })
+  camera.look(4, 5)
+  const before = camera.report()
+  const back = camera.push()
+  camera.setLimits({ near: 2, far: 4 })
+  camera.look(9, 9)
+  camera.rotate(2, 0.2)
+  back()
+  expect(camera.report()).toEqual(before)
+  camera.zoom(100)
+  expect(camera.distance).toBe(30)
+  back()
+  camera.pop()
+  expect(camera.distance).toBe(30)
+})
+test('what was put by first takes along what came later', () => {
+  const camera = new TableCamera()
+  camera.look(1, 1)
+  const first = camera.push()
+  camera.look(2, 2)
+  const second = camera.push(true)
+  first()
+  second()
+  expect([camera.target.x, camera.held]).toEqual([1, false])
+})
+test('while somebody holds the camera, nobody else moves it', () => {
+  const camera = new TableCamera()
+  camera.setLimits({ near: 6, far: 30 })
+  const back = camera.push(true)
+  camera.put({ at: [7, 8], rotation: 90, tilt: 5, zoom: 3 })
+  camera.rotate(1, 1)
+  camera.zoom(5)
+  camera.pan(1, 1)
+  camera.look(0, 0)
+  camera.follow(0, 0)
+  camera.frame([20, 20])
+  camera.setLimits({ near: 9, far: 10 })
+  expect(camera.report()).toMatchObject({ at: [7, 8], rotation: expect.closeTo(90), tilt: expect.closeTo(5), zoom: 3 })
+  expect(camera.shown()).toEqual({ at: [7, 8], rotation: expect.closeTo(90), tilt: expect.closeTo(5), zoom: 3 })
+  back()
+  camera.zoom(0.01)
+  expect([camera.held, camera.distance]).toEqual([false, 6])
 })

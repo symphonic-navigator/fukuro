@@ -25,7 +25,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
    start: first-scene
    ```
 
-3. Write `package.json`, then run `pnpm install`. The links are for the code of stories (`host.ts`, `hooks.ts`, `words.ts`).
+3. Write `package.json`, then run `pnpm install`. The links are for the code of stories (`host.ts`, `hooks.ts`, `words.ts`, `sequences.ts`).
 
    ```json
    {
