@@ -1,3 +1,4 @@
+export { Booth } from './booth.ts'
 export { TableCamera, type CameraReport, type Limits } from './camera.ts'
 export * from './catalog.ts'
 export { SQUARE_COLORS } from './overlays.ts'
