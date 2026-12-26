@@ -108,13 +108,13 @@ export function lookOf(w: World, id: string): Look {
 }
 const SIZE_ORDER = ['fine', 'diminutive', 'tiny', 'small', 'medium', 'large', 'huge', 'gargantuan', 'colossal']
 
-export const SIDE_COLORS = { heroes: '#46b8a6', pet: '#8fd0ff', monsters: '#e0523f' }
+export const SIDE_COLORS = { heroes: '#46b8a6', pet: '#8fd0ff', monsters: '#e0523f', bystanders: '#d9b45f' }
 export function colorOf(creature: CreatureState): string {
   if (creature.side === 'heroes') return creature.link ? SIDE_COLORS.pet : SIDE_COLORS.heroes
-  return SIDE_COLORS.monsters
+  return creature.side === 'bystanders' ? SIDE_COLORS.bystanders : SIDE_COLORS.monsters
 }
 export const postureOf = (w: World, id: string): ActorView['posture'] =>
-  w.creature(id).dead ? 'dead' : !w.isUp(id) || w.has(id, 'feature.asleep') ? 'lying' : w.rule(id, 'prone') ? 'prone' : 'standing'
+  w.creature(id).dead ? 'dead' : !w.isUp(id) || w.has(id, 'feature.asleep') || w.has(id, 'feature.knocked-out') ? 'lying' : w.rule(id, 'prone') ? 'prone' : 'standing'
 export function healthOf(w: World, id: string): number {
   const max = w.stat(id, 'hp').total
   return max <= 0 ? 0 : Math.max(0, Math.min(1, w.hp(id) / max))

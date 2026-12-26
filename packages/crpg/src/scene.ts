@@ -13,7 +13,12 @@ export const SceneCreatureSchema = z.strictObject({
   monster: z.string().optional(),
   name: z.string().optional(),
   at: Where,
-  side: z.enum(['heroes', 'monsters']).optional(),
+  /** Bystanders take no part in a fight. Whoever is a character of the story is one, if nothing else is said. */
+  side: z.enum(['heroes', 'monsters', 'bystanders']).optional(),
+  /** Who this is in the story of the scene, such as "character.innkeeper". */
+  character: z.string().optional(),
+  /** Not there at the beginning. The story lets them come with the effect "arrive". */
+  away: z.boolean().optional(),
   controller: z.enum(['player', 'ai']).optional(),
   /** Replaces the usual equipment of a monster. */
   equipment: z.array(ItemSpecSchema).optional(),
@@ -43,8 +48,20 @@ export const SceneSecretSchema = z.strictObject({
 })
 export type SceneSecret = z.infer<typeof SceneSecretSchema>
 
+/** A place that means something in the story. */
+export const SceneSpotSchema = z.strictObject({
+  key: z.string(),
+  name: z.string().min(1),
+  at: Where,
+  /** The dialogue that begins here, or the place of the story that is entered. */
+  opens: z.string().regex(/^(dialogue|place)\./),
+})
+export type SceneSpot = z.infer<typeof SceneSpotSchema>
+
 export const SceneSchema = z.strictObject({
   name: z.string().min(1),
+  /** The folder in "stories" that this scene tells. */
+  story: z.string().optional(),
   size: z.tuple([z.number().int().min(4).max(80), z.number().int().min(4).max(80)]),
   /** A whole landscape, such as a cave, in place of the floor. It brings its own size. */
   land: z.string().optional(),
@@ -56,6 +73,7 @@ export const SceneSchema = z.strictObject({
   difficult: z.array(z.string().regex(/^\d+,\d+$/)).default([]),
   creatures: z.array(SceneCreatureSchema).default([]),
   secrets: z.array(SceneSecretSchema).default([]),
+  spots: z.array(SceneSpotSchema).default([]),
   /** Things designed for this scene, ready to be handed out. */
   items: z.array(ItemSpecSchema).default([]),
 })
@@ -162,11 +180,13 @@ function place(w: World, scene: Scene, content: Content, ids: Record<string, str
   for (const [index, entry] of scene.creatures.entries()) {
     if (ids[entry.key]) continue
     const name = { name: nameOf[index]! }
+    const side = entry.side ?? (entry.character ? 'bystanders' : undefined)
+    const controller = entry.controller ?? (side === 'bystanders' ? 'ai' : undefined)
     if (entry.hero) {
-      ids[entry.key] = addHero(w, { ...entry.hero, ...name, side: entry.side ?? 'heroes', controller: entry.controller ?? 'player' } as HeroSpec)
-      if ((entry.side ?? 'heroes') === 'heroes') joinParty(w, ids[entry.key]!)
+      ids[entry.key] = addHero(w, { ...entry.hero, ...name, side: side ?? 'heroes', controller: controller ?? 'player' } as HeroSpec)
+      if ((side ?? 'heroes') === 'heroes') joinParty(w, ids[entry.key]!)
     } else if (entry.monster) {
-      ids[entry.key] = addMonster(w, entry.monster, { ...name, side: entry.side ?? 'monsters', controller: entry.controller ?? 'ai', ...(entry.equipment ? { equipment: entry.equipment } : {}) })
+      ids[entry.key] = addMonster(w, entry.monster, { ...name, side: side ?? 'monsters', controller: controller ?? 'ai', ...(entry.equipment ? { equipment: entry.equipment } : {}) })
     }
   }
   for (const entry of scene.creatures) {
@@ -232,7 +252,8 @@ export function begin(scene: Scene, prepared: Prepared, content: Content, footpr
   const unaware: string[] = []
   for (const entry of scene.creatures) {
     const id = prepared.ids[entry.key]
-    if (!id) continue
+    // A fight only ends when one side is left, so whoever takes none has to stay out of it.
+    if (!id || prepared.state.creatures[id]!.side === 'bystanders') continue
     positions[id] = { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]), elevation: 0 }
     if (entry.unaware) unaware.push(id)
   }

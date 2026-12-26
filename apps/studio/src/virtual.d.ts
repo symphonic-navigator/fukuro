@@ -12,3 +12,8 @@ declare module 'virtual:scenes' {
   const scenes: Record<string, string>
   export default scenes
 }
+declare module 'virtual:stories' {
+  /** The folders in "stories", by name. */
+  const stories: Record<string, import('./story/library.ts').StoryFolder>
+  export default stories
+}

@@ -1,0 +1,83 @@
+id: dialogue.innkeeper
+summary: Hedda behind her counter, on a dry evening.
+voice: character.innkeeper
+tags: [tavern]
+start:
+  - { to: free-beer, when: { state: state.beer-on-the-house } }
+  - { to: back-again, when: { happened: talk, with: { dialogue: dialogue.innkeeper } } }
+  - { to: welcome }
+nodes:
+  - id: welcome~lphavu
+    lines:
+      - { id: come-in~qnt0i9, text: "Come in, sit down. There is water, there is sausage, and there is a locked cellar full of beer." }
+      - { id: odo-water~wqfk30, voice: character.regular, text: "The water is terrible.", when: { here: character.regular } }
+    to: counter
+  - { id: back-again~bxf8si, text: "Still thirsty?", to: counter }
+  - id: counter~gray8o
+    text: What will it be?
+    options:
+      - id: ask-cellar~jwd1lf
+        text: Why is the cellar locked?
+        summary: The player asks about the cellar.
+        when: { quest: quest.dry-cellar, is: unknown }
+        unavailable: hide
+        to: key-is-gone
+      - id: report~htpubk
+        text: Your cellar is yours again.
+        summary: The player tells Hedda that the rats are gone.
+        when: { all: [{ quest: quest.dry-cellar, is: active }, { state: state.rats-gone }] }
+        unavailable: hide
+        to: thank-you
+      - id: ask-door~a4rjk7
+        text: There are rats in your cellar.
+        when: { all: [{ state: state.cellar-open }, { state: state.rats-gone, is: false }] }
+        unavailable: hide
+        to: rats-then
+      - id: get-sausage~7bwc0u
+        text: One sausage, please.
+        summary: Hedda gives the player a sausage.
+        when: { none: [{ held: item.sausage }] }
+        unavailable: hide
+        effects: [{ give: item.sausage }]
+        to: here-sausage
+      - id: get-beer~jbhd7e
+        text: Is there really no beer left?
+        summary: The player asks for the last beer and gets it.
+        once: ever
+        effects: [{ give: item.beer }]
+        to: last-mug
+      - id: haggle~m1b8zr
+        text: We open that cellar for you, and we never pay for beer here again.
+        summary: The player wants free beer for opening the cellar.
+        when: { quest: quest.dry-cellar, is: active }
+        unavailable: hide
+        check: { skill: diplomacy, dc: 15, success: deal, failure: no-deal }
+      - { id: bye~uiuh7x, text: "Nothing for now.", leave: true }
+  - id: key-is-gone~65uuk5
+    text: I lay the key beside me, I turn around, it is gone. A week ago. Since then I hear things down there, and they burp.
+    options:
+      - id: promise~igbmam
+        text: We will get it open.
+        summary: The player promises to open the cellar.
+        effects: [{ quest: quest.dry-cellar, do: start }]
+        to: good-luck
+      - { id: not-us~ledzu0, text: "Good luck with that.", to: counter }
+  - id: good-luck~8dt244
+    lines:
+      - { id: ask-odo~9haix9, text: "Ask Odo. He sees everything from that table, and he has not left it since spring." }
+      - { id: already-open~m25ocj, text: "Though I see it is open. You are quick.", when: { state: state.cellar-open } }
+    to: counter
+  - { id: here-sausage~ewtiyd, text: "On the house. Watch the dog, she can hear you thinking about it.", to: counter }
+  - { id: last-mug~rjxbve, text: "One mug. I kept it for a funeral.", to: counter }
+  - { id: rats-then~71p3lq, text: "Rats! They burp? Then throw them out before they start to sing.", to: counter }
+  - id: deal~98crfs
+    text: Never is a long time. Done. Open it.
+    effects: [{ set: state.beer-on-the-house, to: true }]
+    to: end
+  - { id: no-deal~baenf9, text: "You will pay like everybody who does not pay.", to: counter }
+  - { id: thank-you~nb3i5k, text: "I heard. Everybody heard. Sit down, all of you. The first barrel is mine, the second is yours.", to: end }
+  - id: free-beer~4wk8z2
+    lines:
+      - { id: our-heroes~pxp5ja, text: "There they are. Your table, your beer, no money." }
+      - { id: cellar-first~v85vth, text: "As soon as there is some, that is.", when: { quest: quest.dry-cellar, is: active } }
+    to: counter

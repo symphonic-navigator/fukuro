@@ -15,6 +15,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a look (wounded, older) or a style for portraits | [add-a-portrait-look.md](add-a-portrait-look.md) |
 | Give a controller button something to do | [add-a-controller-button.md](add-a-controller-button.md) |
 | Start a new story, or use the story engine in a game | [start-a-story.md](start-a-story.md) |
+| Put a story into a scene and play it in the Studio | [play-a-story-in-the-studio.md](play-a-story-in-the-studio.md) |
 | Add a quest | [add-a-quest.md](add-a-quest.md) |
 | Add a dialogue, also with a skill check | [add-a-dialogue.md](add-a-dialogue.md) |
 | Close a quest when it is too late, or mend one that gets stuck | [close-a-quest.md](close-a-quest.md) |

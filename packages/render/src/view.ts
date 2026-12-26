@@ -70,6 +70,8 @@ export type Cue =
   | { type: 'vanish'; who: string }
   | { type: 'text'; who: string; text: string; tone: 'harm' | 'heal' | 'miss' | 'good' | 'info' | 'critical' }
   | { type: 'focus'; who: string }
+  /** Turns around to look at a place or at somebody. */
+  | { type: 'turn'; who: string; to: string | Point2 }
   | { type: 'wait'; seconds: number }
 
 /** What lies under the pointer. */

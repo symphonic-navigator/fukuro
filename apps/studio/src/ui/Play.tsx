@@ -2,7 +2,7 @@
 import { currentActor, SLOTS } from '@fukuro/rules'
 import type { LogLine } from '@fukuro/crpg'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import type { Commander } from '../game/commander.ts'
+import type { Hint } from '../game/commander.ts'
 import type { Studio } from '../studio.ts'
 import { Dock } from './Dock.tsx'
 import { HeroWindow } from './HeroWindow.tsx'
@@ -14,6 +14,8 @@ import { Strip } from './Strip.tsx'
 import { CoatedDie, DiceTray } from './Dice.tsx'
 import { Die } from '@fukuro/ui'
 import { FightWheel } from './FightWheel.tsx'
+import { Journal } from './Journal.tsx'
+import { NewsList, TaleEnding } from './Roam.tsx'
 
 export function Play({ studio }: { studio: Studio }) {
   const commander = studio.commander!
@@ -44,7 +46,9 @@ export function Play({ studio }: { studio: Studio }) {
       </aside>
       {side === null && <button className="btn absolute right-2 top-36" onClick={() => setSide('log')}>Combat log</button>}
       {desk.page && !over && <HeroWindow studio={studio} />}
-      <PointerHint studio={studio} commander={commander} />
+      {studio.tale && <NewsList tale={studio.tale} />}
+      {studio.tale?.journalOpen && <Journal tale={studio.tale} />}
+      <PointerHint studio={studio} hint={commander.hint(studio.stepping)} />
       <DiceTray studio={studio} />
       <FightWheel studio={studio} />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)] justify-items-center gap-1.5 p-1.5">
@@ -59,7 +63,7 @@ export function Play({ studio }: { studio: Studio }) {
             </div>
           </div>
         )}
-        {over ? <Ending studio={studio} /> : <Dock studio={studio} />}
+        {over ? (studio.tale ? <TaleEnding tale={studio.tale} /> : <Ending studio={studio} />) : <Dock studio={studio} />}
         <PadBar studio={studio} />
       </div>
     </>
@@ -106,7 +110,7 @@ export function Someone({ studio, id }: { studio: Studio; id: string | null }) {
 }
 
 /** Follows the mouse; on touch screens it stands above the actions. */
-function PointerHint({ studio, commander }: { studio: Studio; commander: Commander }) {
+export function PointerHint({ studio, hint }: { studio: Studio; hint: Hint | null }) {
   const ref = useRef<HTMLDivElement>(null)
   const last = useRef({ x: 0, y: 0 })
   const place = () => {
@@ -136,7 +140,6 @@ function PointerHint({ studio, commander }: { studio: Studio; commander: Command
   }, [active, studio])
   // Other words have another size.
   useLayoutEffect(place)
-  const hint = commander.hint(studio.stepping)
   return (
     <div ref={ref} className={`panel pointer-events-none absolute left-0 top-0 z-10 w-max max-w-72 px-3 py-2 ${hint ? '' : 'invisible'}`}>
       {hint && (

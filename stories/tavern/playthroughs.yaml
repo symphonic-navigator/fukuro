@@ -1,0 +1,44 @@
+id: playthrough.beer-key-swords
+summary: A beer for Odo, the key from the straw, and a fight with the rats.
+cast: scene
+do:
+  - { talk: character.innkeeper, choose: [ask-cellar~jwd1lf, promise~igbmam, get-beer~jbhd7e, bye~uiuh7x] }
+  - { talk: character.regular, choose: [ask-key~tlsszd, give-beer~x1iqvs] }
+  - { expect: [{ state: state.dog-digs }] }
+  - { talk: dialogue.straw, choose: [dig~l6uer4] }
+  - { talk: dialogue.cellar-door, choose: [use-key~v618cr, fight-rats~2jsyoy] }
+  - { reload: true }
+  - { finish: fight, outcome: won, dead: [character.fat-rat] }
+  - { talk: character.innkeeper, choose: [report~htpubk] }
+expect: [{ quest: quest.dry-cellar, outcome: open-again }, { state: state.beer-on-the-house }]
+---
+id: playthrough.nobody-bleeds
+summary: A lone fighter gets everything done with two sausages.
+cast: alone
+do:
+  - { talk: character.innkeeper, choose: [ask-cellar~jwd1lf, promise~igbmam, get-sausage~7bwc0u, bye~uiuh7x] }
+  - { talk: character.dog, choose: [scratch~8ja5ln, give-sausage~8ltmp6] }
+  - { talk: dialogue.straw, choose: [dig~l6uer4] }
+  - { talk: character.innkeeper, choose: [get-sausage~7bwc0u, bye~uiuh7x] }
+  - { talk: dialogue.cellar-door, choose: [use-key~v618cr, lure-rats~xoaiws] }
+  - { talk: character.innkeeper, choose: [report~htpubk] }
+expect: [{ quest: quest.dry-cellar, outcome: open-again }]
+---
+id: playthrough.lock-first
+summary: Whoever picks the lock before talking to Hedda has done half of it when she asks.
+cast: scene
+do:
+  - { talk: dialogue.cellar-door, choose: [pick-lock~ontkau, leave-rats~01ee6v], rolls: [20] }
+  - { talk: character.innkeeper, choose: [ask-cellar~jwd1lf, promise~igbmam, bye~uiuh7x] }
+  - { talk: dialogue.cellar-door, choose: [fight-rats~2jsyoy] }
+  - { finish: fight, outcome: won, dead: [character.fat-rat] }
+  - { talk: character.innkeeper, choose: [report~htpubk] }
+expect: [{ quest: quest.dry-cellar, outcome: open-again }]
+---
+id: playthrough.nobody-wants-beer
+summary: Whoever kills Hedda does not get to drink anything either.
+cast: scene
+do:
+  - { talk: character.innkeeper, choose: [ask-cellar~jwd1lf, promise~igbmam, bye~uiuh7x] }
+  - { kill: character.innkeeper }
+expect: [{ quest: quest.dry-cellar, is: failed }]

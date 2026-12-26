@@ -12,7 +12,7 @@ Use this when a button should do something new, or when a new screen needs its o
 
 ## Steps
 
-1. Decide where it counts. Each place has a method that returns a layer: `#table`, `#bar`, `#window`, `#buttons`, `#editing`. Layers lie on each other; the topmost one that knows a button wins.
+1. Decide where it counts. Each place has a method that returns a layer: `#table`, `#bar`, `#window`, `#buttons`, `#editing`, and in a story `#roam` and `#talk`. Layers lie on each other; the topmost one that knows a button wins.
 2. Add the deed. `words` appear in the line of hints, `run` happens on the press:
 
    <!-- from: apps/studio/src/pad/pilot.ts -->
@@ -23,7 +23,7 @@ Use this when a button should do something new, or when a new screen needs its o
 
    <!-- from: apps/studio/src/pad/pilot.ts -->
    ```ts
-   y: { words: '', hold: { words: 'Fight', run: () => this.#studio.play() } },
+   y: { words: '', hold: { words: this.#studio.hasStory(editor.scene) ? 'Play' : 'Fight', run: () => this.#studio.play() } },
    ```
 4. To take a button away in an upper layer, give it a deed without `run`: `x: { words: '' }`. To keep one out of the hints, add `quiet: true`.
 5. Write the button into `PAD_HELP`.

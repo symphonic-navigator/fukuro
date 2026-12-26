@@ -1,8 +1,10 @@
 // The whole application without its looks: the scene being edited, the fight being played, settings, files.
 import definitions from 'virtual:rules-data'
+import stories from 'virtual:stories'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { HERO_ASSETS } from '@fukuro/assets-heroes'
-import { BarSchema, begin, prepare, prepareNext, type Bar, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
+import { BarSchema, battleMap, begin, prepare, prepareNext, type Bar, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import type { Story } from '@fukuro/story'
 import { pictureNow, readCard, type Card, type Portrait } from '@fukuro/portraits'
 import type { Picture } from '@fukuro/ui'
 import { Catalog, Stage, type Hit, type Limits, type Overlays, type Quality, type QualityChoice } from '@fukuro/render'
@@ -19,11 +21,15 @@ import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
 import { playDie, playFile } from './sound.ts'
 import { fileName, readScene, writeScene } from './scene-file.ts'
 import { keep, listScenes, recall, storeScene, storeSave } from './storage.ts'
+import { Closeup } from './story/closeup.ts'
+import { itemsOfStories, Library } from './story/library.ts'
+import { readSavedTale, Tale, type SavedTale } from './story/tale.ts'
 import { currentActor, look } from '@fukuro/rules'
 
-export const content = rulesContent(definitions)
+export const content = rulesContent(definitions, itemsOfStories(stories, definitions))
+export const library = new Library(stories, content)
 export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS)
-const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], items: [] }
+const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], items: [] }
 
 /** In a fight the camera keeps one angle, comes close to a figure, and shows only a part of a large scene. */
 const PLAYING: Limits = { near: 6.5, far: 26, pitch: (48 * Math.PI) / 180 }
@@ -41,6 +47,8 @@ export class Studio {
   readonly editor = new Editor(content, catalog, EMPTY)
   commander: Commander | null = null
   desk: Desk | null = null
+  /** The story that is being played, in scenes that have one. */
+  tale: Tale | null = null
   settings: Settings = { ...DEFAULTS, ...recall<Partial<Settings>>('settings', {}) }
   /** What the automatic quality has settled on. */
   quality: Quality = 'high'
@@ -75,6 +83,11 @@ export class Studio {
   #version = 0
   #shownScene: Scene | null = null
   #unwatch: (() => void) | null = null
+  #closeup = new Closeup()
+  /** Stories that cannot be read. */
+  #broken = new Set<string>()
+  /** The fight of a story that is on the screen. */
+  #fighting = false
 
   constructor() {
     this.editor.subscribe(() => this.#changed())
@@ -90,6 +103,8 @@ export class Studio {
     for (const listener of this.#listeners) listener()
   }
   get session(): Session | null { return this.commander?.session ?? null }
+  /** Whatever the pointer points for: the story while nobody fights, otherwise the fight. */
+  get table(): Tale | Commander | null { return this.tale && !this.tale.fighting ? this.tale : this.commander }
 
   // ---- the stage ----
 
@@ -98,6 +113,7 @@ export class Studio {
     this.stage?.setCover(this.#cover)
     if (this.#refit) this.stage?.camera.frame(this.editor.scene.size)
     if (this.#refit && this.session) this.#lookAtTurn()
+    if (this.#refit && this.tale && this.stage) this.stage.camera.zoom(19 / this.stage.camera.distance)
     this.#refit = false
   }
 
@@ -114,7 +130,7 @@ export class Studio {
     return stage
   }
   #draw(): void {
-    const { stage, editor, commander } = this
+    const { stage, editor, commander, table } = this
     if (!stage) return
     const scene = this.session?.scene ?? editor.scene
     if (this.#shownScene !== scene) {
@@ -127,10 +143,11 @@ export class Studio {
       }
       this.#shownScene = scene
     }
-    const overlays: Overlays = commander ? commander.overlays(this.stepping) : editor.overlays(this.settings.showBlocked)
+    const overlays: Overlays = table ? table.overlays(this.stepping) : editor.overlays(this.settings.showBlocked)
     // In a fight the grid shows only while someone plans a move.
     stage.setOverlays({ ...overlays, grid: this.settings.showGrid && (!commander || commander.actor !== null) })
-    stage.hover(commander ? (commander.hit?.actor ?? null) : (editor.hit?.actor ?? null))
+    stage.hover((table ?? editor).hit?.actor ?? null)
+    this.#closeup.follow(this.tale, stage, () => this.#limit())
   }
   setStepping(on: boolean): void {
     if (on === this.stepping) return
@@ -138,9 +155,15 @@ export class Studio {
     this.#changed()
   }
   point(hit: Hit | null): void {
-    if (this.commander) this.commander.point(hit)
-    else this.editor.point(hit)
+    (this.table ?? this.editor).point(hit)
   }
+  /** A click or a tap on the table while playing. */
+  click(hit: Hit | null): void {
+    if (this.table === this.tale) return void this.tale?.click(hit)
+    if (hit) this.commander?.click(hit, this.stepping)
+  }
+  /** Takes back the last thing that was said to be done. */
+  takeBack(): boolean { return this.table === this.tale ? (this.tale?.armed ? (this.tale.arm(false), true) : false) : (this.commander?.cancel() ?? false) }
   setPad(part: Partial<PadView>): void {
     const old = this.pad
     this.pad = { ...old, ...part }
@@ -183,10 +206,13 @@ export class Studio {
   #begin(prepared: Prepared, scene: Scene, before: Record<string, Portrait> = {}): void {
     const begun = begin(scene, prepared, content, catalog.footprint, catalog.land)
     if (!begun.ok) return this.say(`The fight cannot begin: ${begun.reason}.`, true)
-    this.#open({ scene, ids: prepared.ids, state: begun.state, events: begun.events, portraits: { ...Object.fromEntries(scene.creatures.flatMap((c) => (c.portrait && prepared.ids[c.key] ? [[prepared.ids[c.key]!, c.portrait]] : []))), ...before } })
+    this.#open({ scene, ids: prepared.ids, state: begun.state, events: begun.events, portraits: { ...portraitsOf(scene, prepared.ids), ...before } })
   }
-  #open(beginning: Beginning): void {
+  #open(beginning: Beginning, told: { saved?: SavedTale } | null = null): void {
     this.#unwatch?.()
+    this.tale?.close()
+    this.tale = null
+    this.#fighting = false
     this.session?.close()
     this.tray.clear()
     this.#refit = this.mode === 'edit'
@@ -195,7 +221,7 @@ export class Studio {
     this.inspected = null
     this.#shownScene = null
     const session = new Session(content, {
-      setActors: (views) => this.stage?.setActors(views), play: async (steps) => { await this.stage?.play(steps) }, skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (throws) => this.tray.roll(throws),
+      setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: async (steps) => { await this.stage?.play(steps) }, skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (throws) => this.tray.roll(throws),
     }, beginning)
     // What the save brings counts more than what this browser remembers.
     session.bars = { ...this.#oldBars(), ...session.bars }
@@ -203,16 +229,46 @@ export class Studio {
     const desk = new Desk(this.commander, () => this.#changed(), (bars) => keep('bars', { ...this.#oldBars(), ...bars, ...Object.fromEntries(desk.party.filter((id) => !bars[id]).map((id) => [id, undefined])) }))
     this.desk = desk
     this.#unwatch = this.commander.subscribe(() => {
+      this.tale?.follow()
       desk.follow()
+      this.#beginFight(session)
       this.#cheer(session)
       this.#changed()
     })
+    const story = told && library.find(beginning.scene.story)
+    if (story) {
+      const map = battleMap(beginning.scene, catalog.footprint, catalog.land)
+      const silent = Promise.resolve()
+      this.tale = new Tale({
+        story, scene: beginning.scene, ids: beginning.ids, map, content, session, leader: () => desk.selected, saved: told.saved, changed: () => { desk.follow(); this.#changed() },
+        screen: {
+          setActors: (views) => this.stage?.setActors(views), play: (steps) => this.stage?.play(steps) ?? silent, roll: (throws) => this.tray.roll(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
+          halt: () => this.stage?.halt(), where: (id) => this.stage?.where(id) ?? null,
+        },
+      })
+      this.#fighting = this.tale.fighting
+      this.#changed()
+      this.#limit()
+      void this.tale.start().then(() => this.#lookAtTurn())
+      if (this.tale.fighting) void session.start()
+      return
+    }
     this.#changed()
     this.stage?.setActors(actorsOf(session.snapshot.state, content))
     this.#limit()
     this.#lookAtTurn()
     this.#someone(session, 'start')
     void session.start()
+  }
+  /** A story has come to blows: the camera and the heroes take note. */
+  #beginFight(session: Session): void {
+    const fighting = this.tale?.fighting ?? false
+    if (fighting === this.#fighting) return
+    this.#fighting = fighting
+    if (!fighting) return
+    this.#won = null
+    this.#lookAtTurn()
+    this.#someone(session, 'start')
   }
   /** The bars this browser remembers, without those that can't be read any more. */
   #oldBars(): Record<string, Bar> {
@@ -228,7 +284,7 @@ export class Studio {
   }
   #lookAtTurn(): void {
     const { encounter } = this.session!.snapshot.state
-    const actor = encounter && currentActor(encounter)
+    const actor = encounter ? currentActor(encounter) : this.tale?.leader
     if (actor) this.stage?.focus(actor)
   }
   /** The first hero on their feet who has something to say. */
@@ -246,7 +302,23 @@ export class Studio {
   play(seed = Math.floor(Math.random() * 1e6)): void {
     this.seed = seed
     const { scene } = this.editor
-    this.#begin(prepare(scene, content, { seed, karmic: this.settings.karmic }), scene)
+    const prepared = prepare(scene, content, { seed, karmic: this.settings.karmic })
+    if (!this.hasStory(scene)) return this.#begin(prepared, scene)
+    this.#open({ scene, ids: prepared.ids, state: prepared.state, portraits: portraitsOf(scene, prepared.ids) }, {})
+  }
+  /** Whether a scene is played as a story, and not as one fight. */
+  hasStory(scene: Scene): boolean { return this.storyOf(scene) !== null }
+  storyOf(scene: Scene): Story<StoryWorld> | null {
+    const { story } = scene
+    if (story === undefined || this.#broken.has(story)) return null
+    try {
+      return library.find(story)
+    } catch (error) {
+      this.#broken.add(story)
+      console.error(error)
+      this.notice = { text: `The story "${story}" cannot be read. pnpm story check stories/${story} says why.`, bad: true }
+      return null
+    }
   }
   /** The same enemies again, for the heroes as they are now. */
   playOn(rest: boolean): void {
@@ -290,6 +362,9 @@ export class Studio {
   }
   edit(): void {
     this.#unwatch?.()
+    this.tale?.close()
+    this.tale = null
+    this.#fighting = false
     this.session?.close()
     this.tray.clear()
     this.commander = null
@@ -300,9 +375,13 @@ export class Studio {
     this.#shownScene = null
     this.#changed()
   }
+  /** The game as text. Without `slim` the pictures go along. */
+  saveText(slim = false): string | null {
+    return this.session?.save(slim ? undefined : this.album.find, this.tale ? { tale: this.tale.save() } : {}) ?? null
+  }
   saveFight(name: string): string | null {
     // The pictures are in the album. Only where that forgets them they have to go into the save.
-    const text = this.session?.save(this.album.lasting ? undefined : this.album.find)
+    const text = this.saveText(this.album.lasting)
     if (!text) return null
     const kept = storeSave({ name, at: new Date().toISOString(), text })
     this.say(kept ? `Saved as "${name}".` : 'This browser keeps nothing here. Copy the text of the save instead.', !kept)
@@ -315,7 +394,9 @@ export class Studio {
       if (!save.ok) return this.say(save.problems[0]!, true), false
       await this.album.takeIn(save.pictures)
       this.editor.open(save.scene, null)
-      this.#open(save)
+      const saved = readSavedTale(save.tale)
+      if (saved && !this.hasStory(save.scene)) return this.say(`This game belongs to the story "${save.scene.story ?? '?'}", which is not here.`, true), false
+      this.#open(save, saved ? { saved } : null)
       if (save.notes.length > 0) this.say(save.notes.join(' '))
       return true
     }
@@ -358,3 +439,4 @@ export class Studio {
     this.openScene(last && this.scenes[last] ? last : 'cave-lake' in this.scenes ? 'cave-lake' : (Object.keys(this.scenes)[0] ?? null))
   }
 }
+const portraitsOf = (scene: Scene, ids: Record<string, string>): Record<string, Portrait> => Object.fromEntries(scene.creatures.flatMap((c) => (c.portrait && ids[c.key] ? [[ids[c.key]!, c.portrait]] : [])))

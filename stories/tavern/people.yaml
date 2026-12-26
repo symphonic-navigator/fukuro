@@ -1,0 +1,53 @@
+id: character.innkeeper
+summary: Hedda, who runs the tavern and has not been in her own cellar for a week.
+name: Hedda
+dialogue: dialogue.innkeeper
+---
+id: character.regular
+summary: Odo, a regular who sees everything and says so for a beer.
+name: Odo
+dialogue: dialogue.regular
+---
+id: character.dog
+summary: Crumb, the dog of the tavern. She has buried the key to the cellar.
+name: Crumb
+killable: false
+dialogue: dialogue.dog
+---
+id: character.fat-rat
+summary: The fattest rat in the cellar. The other one does what she does.
+name: Fat rat
+---
+id: item.beer
+summary: A mug of Hedda's last beer.
+name: Mug of beer
+---
+id: item.sausage
+summary: A smoked sausage. Dogs can smell it through a wall.
+name: Smoked sausage
+---
+id: item.cellar-key
+summary: The key to the cellar of the tavern, with marks of teeth on it.
+name: Cellar key
+story: true
+sources: [{ where: in the straw heap beside the hearth }]
+---
+id: state.dog-digs
+summary: The party knows that the dog buries things in the straw.
+name: Crumb buries things
+owner: world
+---
+id: state.cellar-open
+summary: The door to the cellar is open.
+name: The cellar is open
+owner: world
+---
+id: state.rats-gone
+summary: Nothing lives in the cellar anymore that should not.
+name: The rats are gone
+owner: world
+---
+id: state.beer-on-the-house
+summary: Hedda owes the party, and it drinks for nothing.
+name: Beer on the house
+owner: world

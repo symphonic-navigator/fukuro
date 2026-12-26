@@ -1,0 +1,124 @@
+// Between the fights: the party walks around, talks, and has a look at things.
+import { PartyCard } from '@fukuro/ui'
+import { useEffect, useRef } from 'react'
+import type { Studio } from '../studio.ts'
+import type { Tale } from '../story/tale.ts'
+import { DiceTray } from './Dice.tsx'
+import { FightWheel } from './FightWheel.tsx'
+import { HeroWindow } from './HeroWindow.tsx'
+import { Journal, Objectives } from './Journal.tsx'
+import { PadBar } from './PadBar.tsx'
+import { healthColor, personOf, pictureOf } from './people.tsx'
+import { PointerHint } from './Play.tsx'
+import { Talk } from './Talk.tsx'
+import './story.css'
+
+export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
+  const desk = studio.desk!
+  const talking = tale.talk !== null || tale.asking !== null
+  useEffect(() => {
+    if (talking) return
+    const cover = () => studio.cover(0, 0, 60, 150)
+    cover()
+    addEventListener('resize', cover)
+    return () => removeEventListener('resize', cover)
+  }, [studio, talking])
+  const complaint = tale.complaint ?? desk.complaint
+  useEffect(() => {
+    if (!complaint) return
+    const timer = setTimeout(() => { desk.complaint = null; tale.calm() }, 4500)
+    return () => clearTimeout(timer)
+  }, [complaint, desk, tale])
+  return (
+    <>
+      {!talking && <Marks studio={studio} tale={tale} />}
+      {!talking && !tale.journalOpen && !desk.page && <Tracker tale={tale} />}
+      <NewsList tale={tale} />
+      {desk.page && !talking && <HeroWindow studio={studio} />}
+      {tale.journalOpen && <Journal tale={tale} />}
+      {!talking && <PointerHint studio={studio} hint={tale.hint()} />}
+      <DiceTray studio={studio} />
+      <FightWheel studio={studio} />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)] justify-items-center gap-1.5 p-1.5">
+        {complaint && <p role="status" className="panel border-blood px-3 py-1 text-[#ff9d8c]">{complaint}</p>}
+        {talking ? <Talk studio={studio} tale={tale} /> : <Company studio={studio} tale={tale} />}
+        <PadBar studio={studio} />
+      </div>
+    </>
+  )
+}
+function Company({ studio, tale }: { studio: Studio; tale: Tale }) {
+  const desk = studio.desk!
+  const { shown } = studio.session!.snapshot
+  return (
+    <div className="dock pointer-events-none *:pointer-events-auto" data-pad="dock" data-ui-beside>
+      <div className="flex flex-wrap justify-center gap-2" data-pad="bar" role="group" aria-label="What the party can do">
+        <button className="btn" aria-pressed={tale.journalOpen} title="What there is to do (J)" onClick={() => tale.showJournal()}>Journal</button>
+        <button className="btn" aria-pressed={desk.page !== null} title="Skills, spells, numbers and gear (B)" onClick={() => desk.toggle()}>Book</button>
+        <button className="btn" aria-pressed={tale.armed} title="The next one you click is attacked (X)" onClick={() => tale.arm()}>Attack</button>
+      </div>
+      <div className="dock-party" role="group" aria-label="Party">
+        {desk.party.map((id) => {
+          const p = personOf(shown, id)
+          const share = p.hp / Math.max(1, p.max)
+          return (
+            <PartyCard key={id} id={id} name={p.name} face={p.face} picture={pictureOf(studio, p)} back={p.back} health={share} hp={p.dead ? 'dead' : `${p.hp}/${p.max}`} color={healthColor(share)} effects={p.effects}
+              selected={id === tale.leader} down={!p.up} note={id === tale.leader ? `${p.name} goes first and does the talking` : p.name}
+              onPress={() => { if (id === desk.selected) studio.stage?.focus(id); else desk.select(id) }} onOpen={() => desk.open('hero')} />
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+/** The most important open quest, so that nobody has to look it up. */
+function Tracker({ tale }: { tale: Tale }) {
+  const [quest] = tale.journal.filter((q) => q.status === 'active').sort((a, b) => Number(b.main) - Number(a.main))
+  if (!quest) return null
+  return <button type="button" className="tracker" title="Open the journal (J)" onClick={() => tale.showJournal(true)}><b className="title text-2xl">{quest.name}</b><Objectives of={{ ...quest, objectives: quest.objectives.filter((o) => o.status === 'open') }} /></button>
+}
+export function NewsList({ tale }: { tale: Tale }) {
+  return <ul className="news" aria-live="polite">{tale.news.map((n) => <NewsItem key={n.id} tale={tale} id={n.id} kind={n.kind} title={n.title} text={n.text} />)}</ul>
+}
+function NewsItem({ tale, id, kind, title, text }: { tale: Tale; id: number; kind: string; title: string; text: string }) {
+  useEffect(() => {
+    const timer = setTimeout(() => tale.forget(id), 6000)
+    return () => clearTimeout(timer)
+  }, [tale, id])
+  return <li data-kind={kind}><span>{title}</span><b>{text}</b></li>
+}
+/** Places on the table that can be opened: a mark that stays with them while the camera moves. */
+function Marks({ studio, tale }: { studio: Studio; tale: Tale }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const { spots } = tale
+  useEffect(() => {
+    let frame = requestAnimationFrame(function follow() {
+      for (const it of ref.current?.children ?? []) {
+        const spot = spots.find((s) => s.key === (it as HTMLElement).dataset['spot'])
+        const at = spot && studio.stage?.toScreen(tale.spotMiddle(spot))
+        if (at) (it as HTMLElement).style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`
+      }
+      frame = requestAnimationFrame(follow)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [spots, studio, tale])
+  return (
+    <div ref={ref} className="spots">
+      {spots.map((spot) => <button key={spot.key} type="button" data-spot={spot.key} aria-label={spot.name} title={spot.name} onClick={() => { if (tale.armed) tale.arm(false); void tale.turnTo({ do: 'open', spot }) }}><i /><span>{spot.name}</span></button>)}
+    </div>
+  )
+}
+/** How a fight ended that was only a part of the story. */
+export function TaleEnding({ tale }: { tale: Tale }) {
+  const won = tale.outcome === 'won'
+  return (
+    <div data-pad="ending" className="panel pointer-events-auto grid justify-items-center gap-3 px-6 py-4 text-center">
+      <h2 className="title text-4xl">{won ? 'The fight is won' : 'The heroes have fallen'}</h2>
+      <div className="flex flex-wrap justify-center gap-2">
+        {(won || tale.mayLose) && <button className={`btn ${won ? 'btn-main' : ''}`} onClick={() => void tale.goOn()}>{won ? 'Go on' : 'Live with it'}</button>}
+        {!won && <button className="btn btn-main" onClick={() => void tale.again()}>Fight again</button>}
+        {!won && <button className="btn" onClick={() => void tale.back()}>Back to before the fight</button>}
+      </div>
+    </div>
+  )
+}

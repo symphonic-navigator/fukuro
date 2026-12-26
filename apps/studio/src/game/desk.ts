@@ -38,8 +38,9 @@ export class Desk {
 
   /** Everyone on the side of the heroes, and whoever else the player plays. */
   get party(): string[] {
-    const { creatures, encounter } = this.commander.session.snapshot.state
-    return Object.values(creatures).filter((c) => (c.side === 'heroes' || c.controller === 'player') && encounter?.positions[c.id]).map((c) => c.id)
+    const { creatures, encounter, party } = this.commander.session.snapshot.state
+    if (!encounter) return party.filter((m) => m.as !== 'reserve' && creatures[m.creature]).map((m) => m.creature)
+    return Object.values(creatures).filter((c) => (c.side === 'heroes' || c.controller === 'player') && encounter.positions[c.id]).map((c) => c.id)
   }
   /** After every change of the fight: whoever begins a turn is selected, and nobody stays selected who is gone. */
   follow(): void {
@@ -164,6 +165,7 @@ export class Desk {
   useAbility(ability: Ability): boolean {
     const { commander, selected } = this
     const name = (id: string) => commander.session.snapshot.state.creatures[id]!.name
+    if (!commander.session.snapshot.state.encounter) return this.complain(`${ability.name}: only in a fight, for now.`), false
     if (selected && commander.actor !== selected) return this.complain(`It is not the turn of ${name(selected)}.`), false
     const problem = commander.use(ability.shortcut)
     if (problem) return this.complain(`${ability.name}: ${problem}.`), false

@@ -1,0 +1,27 @@
+id: quest.dry-cellar
+summary: The cellar of the tavern is locked, the key is gone, and the beer is on the wrong side of the door.
+name: The Dry Cellar
+needs: [{ character: character.innkeeper, because: Nobody is left who wants the cellar back. }]
+stages:
+  - id: get-in~mj5nz4
+    journal: Hedda's beer is behind a locked door, and the key has been gone for a week. She has sausages left, and opinions.
+    objectives:
+      - { id: open-door~r86rw1, text: Get the cellar open, done: { state: state.cellar-open } }
+      - { id: find-key~njhv7c, text: Find the key, optional: true, done: { obtained: item.cellar-key } }
+  - id: rats~sr4pm6
+    journal: The door is open, and something in there has been drinking for a week. It would rather not share.
+    objectives:
+      - { id: get-rid-of-rats~j3qojb, text: Get rid of the rats, done: { state: state.rats-gone } }
+  - id: tell-her~gvpmoo
+    journal: The cellar is quiet. Hedda should hear about it.
+    objectives:
+      - { id: tell-hedda~nunbn6, text: Tell Hedda, done: { option: report~htpubk, was: chosen } }
+outcomes:
+  - id: open-again
+    text: There is beer again. You will not pay for it here for a while.
+    effects: [{ set: state.beer-on-the-house, to: true }]
+---
+id: reaction.rats-are-gone
+summary: Once the fat rat is down or gone, the cellar is free.
+when: { fate: character.fat-rat, is: [dead, unconscious, departed] }
+effects: [{ set: state.rats-gone, to: true }]

@@ -10,7 +10,7 @@ import { Dialog, Field, Pick } from './parts.tsx'
 
 export function Files({ studio, onClose }: { studio: Studio; onClose: () => void }) {
   const [saves, setSaves] = useState(listSaves)
-  const [name, setName] = useState(`Round ${studio.session?.snapshot.state.encounter?.round ?? 1}`)
+  const [name, setName] = useState(studio.tale ? studio.tale.scene.name : `Round ${studio.session?.snapshot.state.encounter?.round ?? 1}`)
   const [text, setText] = useState('')
   const { editor, session } = studio
   const open = (file: string | null) => {
@@ -54,15 +54,15 @@ export function Files({ studio, onClose }: { studio: Studio; onClose: () => void
           )}
         </section>
         <section className="grid content-start gap-2">
-          <h3 className="text-lg font-bold">Saved fights</h3>
+          <h3 className="text-lg font-bold">Saved games</h3>
           {session && (
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { studio.saveFight(name.trim()); setSaves(listSaves()) } }}>
               <input id="save-name" className="field" aria-label="Name of the save" value={name} onChange={(e) => setName(e.target.value)} />
               <button className="btn btn-main">Save</button>
             </form>
           )}
-          {session && <div className="flex gap-2"><button className="btn flex-1" onClick={() => copy(session.save(studio.album.find))}>Copy as text</button><button className="btn flex-1" onClick={() => download(`${name.trim() || 'fight'}.json`, session.save(studio.album.find))}>Download</button></div>}
-          {saves.length === 0 && <p className="text-dim">Nothing saved yet. A fight can be saved at any moment, even while a question is open.</p>}
+          {session && <div className="flex gap-2"><button className="btn flex-1" onClick={() => copy(studio.saveText()!)}>Copy as text</button><button className="btn flex-1" onClick={() => download(`${name.trim() || 'game'}.json`, studio.saveText()!)}>Download</button></div>}
+          {saves.length === 0 && <p className="text-dim">Nothing saved yet. A game can be saved at any moment, even in the middle of a fight. A conversation begins anew.</p>}
           {saves.map((slot) => (
             <div key={slot.name} className="flex gap-2">
               <button className="btn min-w-0 flex-1 justify-between" onClick={() => void read(slot.text)}><span className="truncate">{slot.name}</span><span className="text-sm text-dim">{new Date(slot.at).toLocaleString()}</span></button>
@@ -73,7 +73,7 @@ export function Files({ studio, onClose }: { studio: Studio; onClose: () => void
       </div>
       <section className="mt-6 grid gap-2">
         <h3 className="text-lg font-bold">From a file or from text</h3>
-        <textarea id="paste" className="field h-28 font-mono text-sm" placeholder="Paste a scene or a saved fight here. As a file, a portrait card works as well." value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea id="paste" className="field h-28 font-mono text-sm" placeholder="Paste a scene or a saved game here. As a file, a portrait card works as well." value={text} onChange={(e) => setText(e.target.value)} />
         <div className="flex flex-wrap items-center gap-2">
           <button className="btn" disabled={!text.trim()} onClick={() => void read(text)}>Open this text</button>
           <input id="file" type="file" accept=".yaml,.yml,.json,.png" aria-label="Open a file" onChange={(e) => { const [file] = e.target.files ?? []; if (file) void readFile(file) }} />
@@ -114,6 +114,7 @@ const KEYS: [string, string][] = [
   ['Click', 'Walk there, strike them, or whatever is armed'], ['Shift + click', '5-foot step'], ['1 to 0', 'Upper row of the skill bar; with Shift the lower row'], ['Tab', 'Next hero; whoever can act now takes over'], ['B', 'Book of skills and spells'], ['H, I', 'Numbers of the hero, and gear'], ['L', 'Combat log'], ['Drag a symbol', 'Move it to another slot; outside of the bar it goes away'], ['Space', 'End the turn, or skip what is playing'], ['Enter', 'Send off a spell with fewer targets'], ['Escape, right click', 'Take back the last target or put the spell away'], ['F', 'Look at the one whose turn it is'], ['G', 'Show or hide the grid'],
 ]
 const EDIT_KEYS: [string, string][] = [['Click, drag', 'Select and move'], ['R', 'Turn a thing'], ['G', 'Show or hide the grid'], ['Delete', 'Remove'], ['Ctrl + D', 'Duplicate'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + S', 'Save the scene']]
+const STORY_KEYS: [string, string][] = [['Click', 'Walk there, talk to them, have a look at the golden marks'], ['Tab', 'Another hero goes first and does the talking'], ['1 to 0', 'Give this answer'], ['Space', 'Go on, or skip what is playing'], ['Escape', 'Walk away from a conversation'], ['J', 'Journal'], ['X, then click', 'Attack somebody']]
 export function Help({ studio, onClose }: { studio: Studio; onClose: () => void }) {
   const list = (keys: [string, string][]) => <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">{keys.map(([key, what]) => <div key={key} className="contents"><dt className="font-bold text-jade">{key}</dt><dd>{what}</dd></div>)}</dl>
   const controller = (
@@ -125,9 +126,10 @@ export function Help({ studio, onClose }: { studio: Studio; onClose: () => void 
   return (
     <Dialog title="How it works" onClose={onClose}>
       {studio.pad.active && controller}
-      <p className="my-3">Pick something on the left and click into the scene. Select a creature to change what it wears, how it fights and who plays it. Then press Fight.</p>
+      <p className="my-3">Pick something on the left and click into the scene. Select a creature to change what it wears, how it fights and who plays it. Then press Fight, or Play if the scene has a story.</p>
       <h3 className="mb-1 text-lg font-bold">Editing</h3>{list(EDIT_KEYS)}
       <h3 className="mb-1 mt-4 text-lg font-bold">Fighting</h3>{list(KEYS)}
+      <h3 className="mb-1 mt-4 text-lg font-bold">In a story</h3>{list(STORY_KEYS)}
       {!studio.pad.active && controller}
       <p className="mt-3 text-dim">On a touch screen the first tap shows what would happen, the second one does it.</p>
     </Dialog>

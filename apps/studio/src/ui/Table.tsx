@@ -4,6 +4,7 @@ import type { Hit } from '@fukuro/render'
 import { Pilot } from '../pad/pilot.ts'
 import type { RawPad } from '@fukuro/ui'
 import type { Studio } from '../studio.ts'
+import { taleKey } from '../story/keys.ts'
 
 interface Finger { x: number; y: number }
 /** All slots, also the empty ones. A page inside a frame may be denied the controllers. */
@@ -87,7 +88,7 @@ export function Table({ studio }: { studio: Studio }) {
         dragging = null
         if (was === 'thing') return studio.editor.release()
         if (was) return
-        if (button === 2) return void studio.commander?.cancel()
+        if (button === 2) return void studio.takeBack()
         if (studio.mode === 'edit') return studio.editor.click(hit)
         // A finger has no hover: the first tap shows what would happen, the second one does it.
         if (event.pointerType === 'touch' && touched !== same(hit)) {
@@ -98,7 +99,7 @@ export function Table({ studio }: { studio: Studio }) {
         }
         touched = null
         if (hit.actor) studio.inspect(hit.actor)
-        studio.commander?.click(hit, studio.stepping)
+        studio.click(hit)
       }
       // Lifting a finger is not leaving: what it pointed at stays.
       const leave = (event: PointerEvent) => { if (event.pointerType !== 'touch' && fingers.size === 0) studio.point(null) }
@@ -138,6 +139,7 @@ export function Table({ studio }: { studio: Studio }) {
           return
         }
         held.add(key)
+        if (studio.tale && taleKey(studio, studio.tale, event)) return event.preventDefault()
         if (key === 'escape') commander ? (desk!.lay(null) || desk!.close() || commander.cancel()) : editor.select(null)
         if (key === 'g' && !event.repeat) studio.set({ showGrid: !studio.settings.showGrid })
         if (key === 'c' && !event.repeat) studio.set({ showCamera: !studio.settings.showCamera })
