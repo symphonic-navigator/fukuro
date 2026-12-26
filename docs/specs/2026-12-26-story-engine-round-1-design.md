@@ -21,7 +21,7 @@ Three reasons shape every decision below:
 
 ### Not in this round
 
-Scene pool, nudges, leads and connections · relationships beyond plain variables · assistance and rerolls · symbols for story items and protection against selling · multiplayer · editor and any other interface · barks · story phases · time of day and dates · custom conditions and effects in code · contributions to quests. None of them may be blocked by what we build now; section 13 says what already prepares them.
+Scene pool, nudges, leads and connections · relationships beyond plain variables · assistance and rerolls · symbols for story items, and letting go of those no longer needed · multiplayer · editor and any other interface · barks · story phases · time of day and dates · custom conditions and effects in code · contributions to quests. None of them may be blocked by what we build now; section 13 says what already prepares them.
 
 ### This would be a failure even if it works
 
@@ -41,7 +41,22 @@ Scene pool, nudges, leads and connections · relationships beyond plain variable
 | 5 | **Hostile** is not a fate but a second axis | Chris, on Claude's proposal | Somebody can be hostile and unconscious at once |
 | 6 | **Real heroes in this round:** `crpg` connects the story to `rules`, so a hero's own Diplomacy decides how the innkeeper reacts | Chris | We see early whether both fit together |
 
-Everything Chris decided in the product spec holds as well and is not repeated here. The rest of this document is a proposal by Claude, with its reason next to it. Approving the document approves those.
+From the product spec, also decided by Chris and binding for this round:
+
+- One state for the whole world; dialogues and quests own no private truth. Parameters first, hooks second. Whatever data can decide, a script should be able to decide too (in this round through the three hooks of section 9).
+- Everything is recorded in an event log by itself. Conditions tell *chosen*, *offered but not chosen* and *never offered* apart.
+- Checks on items look at everything the party carries, stores or wears. Items the story needs cannot be sold or lost. *Obtained* and *held* are two questions.
+- Every change of the world is a transaction. A dialogue is one, unless the game director sets boundaries. Only the net result exists outside.
+- Three settings for options that are not available, and one for showing reasons. The game director chooses who rolls.
+- The world stands still during a dialogue.
+- Objectives are about what was achieved, not how. What was done before counts. Done stays done, unless the objective says otherwise.
+- Whether people can be killed is a project setting with an override per person. The death of somebody a quest needs ends the quest. Content closes only through a declared lock-out.
+- Aggro of those nearby is built in. Everything else that violence causes is written by the author.
+- The journal lists missed quests only if the player knew them; this can be changed per quest. A quest is normal, a surprise, or secret.
+- Generating options and preflight never change anything. Contributions may do anything except to protected options. The higher priority wins.
+- With *fixed* dice the same check gives the same result after loading; with *fresh* dice it does not.
+
+The rest of this document is a proposal by Claude, with its reason next to it. Approving the document approves those.
 
 ## 3. Approaches
 
@@ -85,8 +100,11 @@ story.view(talk): DialogueView                    // speaker, lines, options; ch
 story.choose(talk, optionId, { roller? }): Step<W>
 story.answer(talk, answer): Step<W>               // if the rules asked something during a roll
 story.leave(talk): Step<W>
+story.resume(game): Talk<W> | null                // goes on with an open dialogue: after a fight, or after loading
 story.report(game, { world, events, effects? }): Commit<W>   // something happened outside of a dialogue
 story.next(game): Staged | null                   // the next staged action, if it still applies
+story.mayDie(game, character): boolean            // false: they fall unconscious instead
+story.mayLose(game, item): boolean                // false: it cannot be sold, dropped or destroyed
 story.save(game): string
 story.load(text): Loaded<W>
 
@@ -110,13 +128,15 @@ One narrow interface. The story never looks into the world itself.
 
 ```ts
 interface Host<W> {
-  /** What a condition may ask about a character: level, class, alignment. Name, kind of value, how to read it. */
-  facts: Record<string, Fact<W>>
-  /** Effects the game adds: move the clock, change the alignment, let somebody join. */
-  effects: Record<string, HostEffect<W>>
-  /** Things that take over the screen: "fight" is required; trade, travel and rest as the game likes. */
-  actions: { fight: HostAction } & Record<string, HostAction>
+  /** The words of this game as plain data: skills, facts, effects with their parameters, actions with
+      their outcomes, kinds of interaction. The validator needs nothing else to read content. */
+  vocabulary: Vocabulary
+  fact(world: W, name: string, character: string): Value
+  apply(world: W, effect: HostEffect): W                // effects the game adds: move the clock, let somebody join
   party(world: W): { main: string; present: string[]; reserve: string[] }
+  here(world: W): string[]                              // who is on the spot, party or not
+  setFate(world: W, character: string, fate: Fate): W   // the world follows the story
+  setHostile(world: W, character: string, hostile: boolean): W
   holdings(world: W): { item: string; count: number; where: 'carried' | 'stored' | 'equipped' }[]
   give(world: W, item: string, count: number): W
   take(world: W, item: string, count: number): W        // carried first, then stored, then equipped
@@ -129,8 +149,9 @@ interface Host<W> {
 }
 ```
 
-- `HostAction` declares its outcomes, such as `won, lost, fled, surrendered`. The story learns the outcome through `report`.
-- A host effect has a schema for its parameters, so the validator checks it like a built-in one.
+- Actions take over the screen. `fight` is required; trade, travel and rest are added as the game likes. Each declares its outcomes, such as `won, lost, fled, surrendered`. The story learns the outcome through `report`.
+- **Fate and hostility belong to the story, and the world follows.** The engine calls `setFate` and `setHostile` within the same transaction, also after a report: if a fight reports the death of somebody who cannot die, the world is told that they are unconscious. So the two can never disagree in a save.
+- A folder of content names its host in `settings` (`host: ./host.ts`). The commands load it for checking and playing. Without one they use the reference host.
 - The package brings a **small reference host** (`@fukuro/story/testing`): a party, items, a clock, facts from a table, d20 against a difficulty. The fixtures, the simulation and the tests use it. `take` with too little to take takes what there is, and the engine reports a problem.
 
 ### 4.2 State
@@ -159,7 +180,8 @@ One kind of thing per ID prefix, as in the rules content. A file holds one defin
 |---|---|
 | `state.` | A declared or derived state |
 | `character.` | Somebody with a fate: name, groups, killable or not, the dialogue they start |
-| `item.` | An item the story cares about: name, groups, and **where the player can get it** (for the simulation) |
+| `item.` | An item the story cares about: name, groups, `story: true` if it must not get lost, and **where the player can get it** (for the simulation) |
+| `group.` | A name for several characters or items |
 | `place.` | A place that can be entered |
 | `dialogue.` | A graph of nodes with options |
 | `quest.` | Stages, objectives, lock-outs, outcomes |
@@ -215,6 +237,8 @@ when: { state: state.innkeeper-rapport, of: owner, at-least: 2 }     # derived: 
 | `show-difficulty`, `show-chance` | yes, no | yes |
 | `dice` | fixed, fresh | fixed |
 | `aggro` | yes, no; each group may override it | yes |
+| `unconscious-for` | a time | 8 hours |
+| `host`, `casts` | the file with the host; the parties the simulation plays with | reference host, one hero |
 | `missed-quests` | known, all, none; each quest may override it | known |
 | `priorities` | contribution → number | |
 
@@ -237,13 +261,13 @@ all:
 | `all`, `any`, `none`, `count: [...]` with `at-least` | combinations |
 | `state` with `is`, `at-least`, `at-most`, `includes` | declared and derived states; a flag needs nothing else |
 | `fact` with the same comparisons | what the host knows about a character |
-| `held`, `obtained`, optionally `at-least` | an item or a group: right now, or ever |
+| `held`, `obtained`, optionally `at-least` | an item or a group: right now, or ever. With a number, `obtained` asks for the most ever held at one time, so dropping and picking up counts once |
 | `option` with `was: chosen`, `refused`, `never-offered` | what was said |
 | `happened`, optionally `with`, `before`, `at-least` | any other event in the log, and which came first |
 | `since` with `at-least: { hours: 8 }` | time that has passed after an event |
 | `quest` with `is` or `outcome`; `objective` with `is` | quests |
 | `fate` with `is`; `hostile` | characters |
-| `present` | a character is with the party |
+| `in-party`, `here` | a character travels with the party; a character is on the spot, alive and awake |
 
 - **`refused` means offered, selectable, and never chosen.** An option that was only shown locked counts as never offered. So nobody is blamed for what they could not pick.
 - `held` always looks at everything: carried, stored, equipped. There is no way to ask for one of them.
@@ -273,9 +297,10 @@ Nothing changes the world outside a transaction. A dialogue is one; everything e
 4. If something changed, it goes on with 2. A reaction fires when its condition **becomes** true, at most once per commit.
 5. The working copy becomes the game. The staged actions wait in the state and run one by one: `next` checks whether each still applies, the app carries it out and reports.
 
-- After 32 rounds the engine stops, keeps the result of the last whole round, and reports the reactions that kept each other going.
+- Since every reaction fires at most once, this always ends. A reaction that would have fired again is reported as a loop.
 - Two effects of the same round that write different values to one state: the later one in the fixed order wins, and the validator warns.
-- Inside a dialogue the effects show at once. Quests are only evaluated at the commit, except that `quest: ..., do: start` is visible immediately.
+- **Inside a dialogue everything shows at once.** Conditions read the working copy: a quest just accepted is active, and an objective already met reads as done, so the innkeeper can say "You have it already?" in the same conversation. Only the lasting consequences wait for the commit: *done* sticks, *obtained* is logged, reactions fire. Until then `obtained` is true for whatever was obtained earlier or is held right now.
+- **Story items stay.** An item with `story: true` leaves the player only through an effect; `mayLose` tells the game. In this round that holds for the whole game. The finer rule, that it may go once nothing needs it any more, comes with the symbols. If a host loses one all the same, the engine reports it.
 
 **What the log records:** options offered (selectable and locked, one entry per visit of a node), options chosen, lines entered, checks with their result, items gained and lost, places entered, fates with cause, perpetrator and witnesses, attacks, fights, rests, status of quests and objectives, and whatever the host reports, such as something hidden that was found. Each entry has a number, the time, the character, and the player. A choice is logged even if its effects cancel out.
 
@@ -284,7 +309,10 @@ Nothing changes the world outside a transaction. A dialogue is one; everything e
 - **Fate:** alive, unconscious, dead, departed. **Hostility** is separate and lasts until an effect ends it.
 - **Whoever cannot be killed falls unconscious instead.** This is true for effects and for what the host reports. `story.mayDie(game, character)` lets a fight know beforehand.
 - **Direct aggro:** the host reports an attack or a death with its witnesses. Members of the victim's groups among them become hostile, and a fight is staged. If nobody noticed, nothing happens by itself. For a killing inside a dialogue, the engine asks the host for the witnesses.
-- **A quest names whom it needs.** If one of them dies or departs, the quest ends at that commit, with the reason in the journal. Or it goes on another way, if the author gives one:
+- **Unconscious is temporary:** after eight hours (a setting) the character is alive again, unless an effect wakes them earlier.
+- **Only somebody who is here, awake and not hostile can be talked to.** This is the built-in answer of preflight; a contribution can allow more, for instance speaking with the dead.
+- The victim of an attack becomes hostile as well.
+- **A quest names whom it needs.** If one of them dies, departs or becomes hostile, the quest ends at that commit, with the reason in the journal. With `even-if: [hostile]` the quest waits, and then the simulation demands a way to make peace. Or it goes on another way, if the author gives one. `otherwise` names a stage: the quest jumps there, the stages before it count as passed. If the character is gone before the quest begins, it begins there.
 
   ```yaml
   needs:
@@ -309,7 +337,7 @@ nodes:
     tags: [tavern, small-talk]
     lines:
       - { id: l~b8s0wd, text: "What can I get you?" }
-      - { id: l~c3x7rn, speaker: character.witness, text: Not the stew., when: { present: character.witness } }
+      - { id: l~c3x7rn, speaker: character.witness, text: Not the stew., when: { here: character.witness } }
     options:
       - id: mock-beer~k7f2qd
         text: Is that beer, or is the horse unwell?
@@ -327,7 +355,7 @@ nodes:
 - A node with one way on has `to:` in place of options. `to: end` ends the dialogue.
 - An option can be `once: talk` or `once: ever`. **An option with a check can be tried once ever**, unless it says otherwise.
 - `commit: true` on a node sets a boundary: everything before it is committed when the node is entered.
-- A staged action in the middle commits first. The option says where the dialogue goes on: `then: { won: surrender, lost: end }`. The validator wants an entry for every outcome.
+- A staged action in the middle commits first. The option says where the dialogue goes on: `then: { won: surrender, lost: end }`. The validator wants an entry for every outcome. The commit leaves the dialogue *open* in the state; once the app has reported the outcome, `resume` goes on at the right node. After loading a save from behind a boundary, `resume` goes on at that boundary.
 - **Walking away early** commits what happened so far. If a loaded dialogue no longer has its node, the same rule applies.
 - `summary` is required for options with effects or a check.
 - Every text is found by its permanent ID. `story.texts()` lists them all for translation and voices.
@@ -419,11 +447,11 @@ lock-outs:
 
 **Read:** schema · unknown state, item, skill, fact, option or node, with the closest existing name · missing `of` · missing, doubled or outdated IDs · a node without a way out that is always open · a check without a way on after failure · a fight without an entry for each outcome · derived states that form a circle · protected options under attack · states that are written and never read, or the other way round · `main` quests without another way · lock-outs without a warning.
 
-**Played:** the validator starts the game with the reference host and does everything a player can do: talk to anybody, choose any option, let each roll succeed and fail, get each item from its sources, kill whoever can be killed, end each fight in each way, let the time of each deadline pass. Situations that nothing in the content can tell apart are the same situation, so the search comes to an end. For big stories it looks at one quest at a time, together with everything that quest depends on, directly or not.
+**Played:** the validator starts the game with the host of the content and does everything a player can do: talk to anybody, choose any option, let each roll succeed and fail, get each item from its sources, lose each item that is not a story item, kill whoever can be killed, end each fight in each way, let the time of each deadline pass. It decides the results of rolls itself, so it needs no luck. Situations that nothing in the content can tell apart are the same situation, so the search comes to an end. For big stories it looks at one quest at a time, together with everything that quest depends on, directly or not.
 
 **What counts as stuck:** in every situation where a quest is active, its completion must still be reachable. Otherwise the engine should have closed it with a reason. A quest nobody has taken up must still be reachable or be marked as missed. The message shows the shortest way into the trap.
 
-**Honest report:** per quest *proven* (everything was tried), *sampled* (the budget ran out; the rest are seeded random playthroughs, with their number) or *not covered*, with nodes and options that no way ever reached. Different kinds of heroes come from `settings.casts`: a few parties the simulation plays with.
+**Honest report:** per quest *proven* (everything was tried), *sampled* (the budget ran out; the rest are seeded random playthroughs, with their number) or *not covered*, with nodes and options that no way ever reached. Everything is played with each of the `casts`.
 
 **Playthroughs** are content and run in the CI:
 
@@ -457,6 +485,7 @@ A roll takes `rolls: [15]`; without it the seed decides. The validator warns if 
 - `{ format: 'fukuro-story-save', version, contentFingerprint, story, world }`. The world comes from `host.save`. Migrations lift old versions one at a time.
 - A save during a dialogue holds the last commit. Without a boundary inside, that is the moment before the dialogue.
 - **After an update of the content** the first evaluation is a catch-up: finished quests stay finished, reactions take note without firing, nothing is staged, and lock-outs that already apply mark their quests quietly.
+- After loading, `resume` returns the open dialogue, or nothing.
 - States and quests that no longer exist and are in nobody's `was:` are dropped, and the player is told.
 
 ## 13. What already prepares the later rounds
