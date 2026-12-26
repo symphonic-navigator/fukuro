@@ -82,6 +82,12 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     case 'initiative': return line('quiet', `Initiative: ${event.order.map((e) => `${name(e.creature)} ${e.initiative}`).join(', ')}.`)
     case 'combat-ended': return line('turn', event.outcome === 'fled' ? 'The party has got away.' : event.outcome === 'parted' ? 'The fight is over. They have lost sight of each other.' : `The fight is over. ${event.winner === 'nobody' ? 'Nobody is left standing.' : `${capital(sideName(event.winner))} win.`}`)
     case 'rested': return line('good', `${event.who.map(name).join(', ')} slept for eight hours.`)
+    case 'leaning': {
+      const leaning = content.leaning(event.leaning)
+      if (!leaning.shown) return null
+      const steps = leaning.steps.filter((s) => event.entered.includes(s.id)).map((s) => ` ${s.name}.`).join('')
+      return line(steps ? 'turn' : 'plain', `${name(event.who)} leans towards ${(event.by > 0 ? leaning.high : leaning.low).name} (${signed(event.by)}, now ${event.value}).${steps}${event.alignment ? ` Alignment: ${event.alignment}.` : ''}`)
+    }
     case 'note': return line('quiet', `${name(event.who)}: ${what(event.feature)} ${event.text}.`)
     case 'spent': return null
   }

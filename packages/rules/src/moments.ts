@@ -97,6 +97,8 @@ export interface Moments {
   'actions.listing': { who: string; actions: string[] }
   'action.paying': { who: string; action: string; tags: string[]; cost: Cost }
   'resource.spending': { who: string; resource: string; amount: number }
+  'leaning.changing': { who: string; source: string; leaning: string; by: number }
+  'leaning.changed': { who: string; source: string; leaning: string; by: number; value: number; entered: string[]; left: string[] }
   'spellbooks.assembling': { who: string; books: Book[] }
   'progression.assembling': { who: string; progression: string; level: number; table: Record<string, string[]>; choices: Record<string, Choice> }
   'choices.listing': { who: string; choice: string; options: string[] }
@@ -156,6 +158,8 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'actions.listing': { roles: ['who'], doc: 'The special actions of a creature are listed. Add or remove action ids.', reads: true },
   'action.paying': { roles: ['who'], doc: 'The cost of an action is determined; change `cost`.', reads: true },
   'resource.spending': { roles: ['who'], doc: 'A resource is about to be spent; change `amount`.' },
+  'leaning.changing': { roles: ['who', 'source'], doc: 'Somebody is about to lean more to one side, such as towards heaven. Change `by`; 0 stops it.' },
+  'leaning.changed': { roles: ['who', 'source'], doc: 'Somebody leans differently now. `entered` and `left` are the steps, such as touched-by-heaven.' },
   'spellbooks.assembling': { roles: ['who'], doc: 'The spellbooks of a creature are put together. Add, merge, replace or remove books.', reads: true },
   'progression.assembling': { roles: ['who'], doc: 'The level table of a class or path is put together, after archetypes.', reads: true },
   'choices.listing': { roles: ['who'], doc: 'The options for a choice are listed. Add or remove feature ids.', reads: true },

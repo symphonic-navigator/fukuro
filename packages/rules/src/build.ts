@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { Book } from './moments.ts'
 import { ABILITIES, ALIGNMENTS, SIZES, SLOTS, type Ability, type Choice, type Json, type Slot } from './schema.ts'
 import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } from './state.ts'
+import { alignmentAt, freshLean, standingOn } from './leanings.ts'
 import { placeFor } from './containers.ts'
 import type { World } from './world.ts'
 
@@ -39,6 +40,8 @@ export const HeroSpecSchema = z.strictObject({
   side: z.string().optional(),
   controller: z.enum(['player', 'ai']).optional(),
   link: LinkSchema.nullable().optional(),
+  /** Where they stand when the game begins, by leaning: { leaning.heaven-and-hell: 20 }. Far enough out it changes the alignment, too. */
+  leanings: z.record(z.string(), z.number()).optional(),
 })
 export type HeroSpec = z.infer<typeof HeroSpecSchema>
 
@@ -51,7 +54,7 @@ function freeId(w: World, name: string): string {
   return `${base}-${n}`
 }
 
-const blank = { damage: 0, temporary: 0, abilityDamage: {}, negativeLevels: 0, dead: false, stable: false, resources: {}, policies: {} }
+const blank = { damage: 0, temporary: 0, abilityDamage: {}, negativeLevels: 0, dead: false, stable: false, resources: {}, policies: {}, leanings: {} }
 
 export function addHero(w: World, spec: HeroSpec): string {
   w.mustWrite('add hero')
@@ -60,11 +63,13 @@ export function addHero(w: World, spec: HeroSpec): string {
   const scores = { ...spec.scores }
   for (const [ability, change] of Object.entries(ancestry.scores)) scores[ability as Ability] += change
   if (ancestry.freeScore) scores[spec.freeScore ?? 'str'] += 2
+  const leanings = Object.entries(spec.leanings ?? {}).filter(([leaning]) => w.content.has(leaning)).map(([leaning, value]) => [w.content.leaning(leaning), value] as const)
   w.state.creatures[id] = {
     ...structuredClone(blank), id, name: spec.name, definition: null, ancestry: spec.ancestry, type: ancestry.type, subtypes: [...ancestry.subtypes],
-    alignment: spec.alignment ?? 'N', size: ancestry.size, scores,
+    alignment: leanings.reduce((alignment, [leaning, value]) => alignmentAt(leaning, value, alignment), spec.alignment ?? 'N'), size: ancestry.size, scores,
     progressions: spec.classes.map((c) => ({ id: c.id, level: c.level, archetypes: [...(c.archetypes ?? [])], choices: structuredClone(c.choices ?? {}) })),
     feats: [...(spec.feats ?? [])], skills: { ...spec.skills }, spellbooks: {}, side: spec.side ?? 'heroes', controller: spec.controller ?? 'player', link: spec.link ?? null,
+    leanings: Object.fromEntries(leanings.map(([leaning, value]) => [leaning.id, freshLean(leaning, value)])),
   }
   w.touch()
   syncFeatures(w, id)
@@ -136,6 +141,7 @@ function wantedFeatures(w: World, id: string): { feature: string; state: Record<
     Object.values(entry.choices).flat().forEach((f) => want(f))
   }
   creature.feats.forEach((f) => want(f))
+  for (const leaning of w.content.leanings) for (const step of standingOn(creature, leaning)) step.features.forEach((f) => want(f))
   return wanted
 }
 /** "feature.weapon-focus:item.longsword" → the feature and what was chosen for it. */
