@@ -1,4 +1,4 @@
-// Serves the folder "stories" as "virtual:stories": the YAML as data, and hooks.ts and words.ts where a story has them.
+// Serves the folder "stories" as "virtual:stories": the YAML as data, and hooks.ts, words.ts and sequences.ts where a story has them.
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { loadFolder } from '@fukuro/story/node'
@@ -12,7 +12,7 @@ export const storyNames = (dir: string): string[] => (!existsSync(dir) ? [] : re
 export function storiesModule(dir: string): string {
   const imports: string[] = []
   const entries = storyNames(dir).map((name, i) => {
-    const code = (['hooks', 'words'] as const).filter((part) => existsSync(join(dir, name, `${part}.ts`)))
+    const code = (['hooks', 'words', 'sequences'] as const).filter((part) => existsSync(join(dir, name, `${part}.ts`)))
     for (const part of code) imports.push(`import { ${part} as ${part}${i} } from ${JSON.stringify(join(dir, name, `${part}.ts`))}`)
     return `${JSON.stringify(name)}: { definitions: ${JSON.stringify(loadFolder(join(dir, name), dir))}${code.map((part) => `, ${part}: ${part}${i}`).join('')} }`
   })
@@ -25,7 +25,7 @@ export function stories(dir: string) {
     load: (id: string) => (id === `\0${ID}` ? storiesModule(dir) : undefined),
     configureServer(server: WatchServer) {
       // Changes in code are the business of Vite, but a new hooks.ts has to get into the module.
-      watchFolder(server, ID, dir, (path, event) => /\.ya?ml$/.test(path) || (event !== 'change' && /[\\/](hooks|words)\.ts$/.test(path)))
+      watchFolder(server, ID, dir, (path, event) => /\.ya?ml$/.test(path) || (event !== 'change' && /[\\/](hooks|words|sequences)\.ts$/.test(path)))
     },
   }
 }

@@ -1,16 +1,17 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  act, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, characterOf, coats, endFight, facingTo, factionsOf, fightRound, inReach, inTouch, isFoe, isHidden, middleOf, nameOfObject, partsNow, partsOfCheck, sceneWorld, settlePlaces, sideOf, stanceOf, strideOf, unawareOf, usesOf, visible, watchedSquares,
-  type Coat, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type SceneObject, type StoryWorld, type Throw, type Use,
+  SEQUENCE_OUTCOME, act, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, characterOf, coats, endFight, facingTo, factionsOf, fightRound, inReach, inTouch, isFoe, isHidden, middleOf, nameOfObject, partsNow, partsOfCheck, sceneWorld, settlePlaces, sideOf, stanceOf, strideOf, unawareOf, usesOf, visible, watchedSquares,
+  type Coat, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
 } from '@fukuro/crpg'
 import { cutSquares, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
 import { checkKind, execute, facesOf, look, seededDice, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
-import type { CheckView, Game, JournalEntry, OptionView, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
+import type { CheckView, Game, Json, JournalEntry, OptionView, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
 import { actorOf, SIDE_COLORS } from '../game/looks.ts'
 import type { Session } from '../game/session.ts'
+import { Showing, type SequenceCamera } from './showing.ts'
 import { Counter, type Beside } from './goods.ts'
 
 /** The part of the stage a story needs; tests use a silent one. */
@@ -23,6 +24,8 @@ export interface TaleScreen {
   pose(poses: Pose[]): void
   /** Doors, hatches and levers. */
   setStates(states: Readonly<Record<string, string>>): void
+  /** For sequences. Without one they run unseen. */
+  camera?(): SequenceCamera | null
 }
 export interface Said { id: number; /** The creature, if it is one. */ who: string | null; name: string; text: string; kind: 'said' | 'mine' | 'roll' | 'aside'; good?: boolean }
 export interface News { id: number; kind: 'quest' | 'done' | 'item'; title: string; text: string }
@@ -61,6 +64,8 @@ export interface TaleOptions {
   /** For new dice after a lost fight. */
   random?: () => number
   saved?: SavedTale | undefined
+  /** What the story can show, by the name it starts it with. */
+  sequences?: Readonly<Record<string, Sequence>>
 }
 export interface SavedTale { story: string; fighting: boolean; calm: { story: string } | null; /** Corners of squares, in saves from before people stood on places of their own. */ places?: Record<string, { x: number; y: number }> }
 export function readSavedTale(raw: unknown): SavedTale | undefined {
@@ -109,6 +114,8 @@ export class Tale {
   #before: Places = {}
   #shown: string[] = []
   #closed = false
+  /** The sequence that runs, and the game as it was before it. */
+  #showing: { run: Showing; before: Game<World> } | null = null
   /** Before what led to this fight. */
   #calm: Game<World> | null = null
   /** How the next fight begins, and how this one did: for another try. */
@@ -151,6 +158,7 @@ export class Tale {
   }
   close(): void {
     this.#closed = true
+    this.#showing?.run.close()
     this.#o.tell?.([])
     this.#arrive(false)
   }
@@ -167,8 +175,10 @@ export class Tale {
     if (this.talk) this.talk = { ...this.talk, draft: { ...this.talk.draft, world: change(this.talk.draft.world) } }
     this.game = { ...this.game, world: change(this.game.world) }
   }
+  /** The story has the camera. The player can only skip. */
+  get showing(): boolean { return this.#showing !== null }
   /** People walk around, and nobody talks or fights. */
-  get roaming(): boolean { return !this.fighting && !this.talk && !this.asking && !this.busy && !this.goods }
+  get roaming(): boolean { return !this.showing && !this.fighting && !this.talk && !this.asking && !this.busy && !this.goods }
   /** The squares nobody looks through, for the camera. */
   get walls(): ReadonlySet<string> { return new Set(cutSquares(this.deps.ground, { objects: this.now.world.objects }).map.walls) }
   get walking(): boolean { return this.#journey !== null }
@@ -321,7 +331,7 @@ export class Tale {
   overlays(): Overlays {
     const aim = this.aim(this.hit)
     return {
-      active: this.talk ? null : this.leader, marked: aim && 'id' in aim && aim.do !== 'nothing' ? [aim.id] : [],
+      active: this.talk || this.showing ? null : this.leader, marked: aim && 'id' in aim && aim.do !== 'nothing' ? [aim.id] : [],
       squares: this.#gaze(), path: aim?.do === 'walk' && !this.hit?.actor ? [{ x: aim.to.x, y: aim.to.y, height: this.deps.ground.heightAt(aim.to) }] : [], grid: false,
     }
   }
@@ -580,6 +590,7 @@ export class Tale {
   /** Lets time go by, in seconds. While somebody talks or fights it stands still here. */
   tick(seconds: number): void {
     if (this.#closed || this.fighting) return
+    this.#showing?.run.tick(seconds)
     const speed = this.#o.speed?.() ?? 1
     if (this.roaming) {
       this.#spare += Math.min(0.25, seconds) * BEATS * (Number.isFinite(speed) ? speed : 20)
@@ -765,6 +776,7 @@ export class Tale {
   }
   async #go(): Promise<void> {
     for (let i = 0; i < 100 && !this.#closed; i++) {
+      const before = this.game
       // Somebody saved in the middle of a deal.
       const { running } = this.game.story
       if (running?.start === 'trade' && this.#shop(String(running.with['merchant']), true)) return
@@ -785,6 +797,11 @@ export class Tale {
         const against = [action.with['against'] ?? []].flat().flatMap((id) => this.story.content.members(String(id)))
         return this.#fight([...new Set([...against, ...game.story.hostile])].filter((c) => game.world.here.includes(c) && !game.story.fates[c]))
       }
+      const sequence = this.#o.sequences?.[action.start]
+      if (sequence) {
+        await this.#perform(action.start, action.with, sequence, before)
+        continue
+      }
       if (action.start === 'trade' && this.#shop(String(action.with['merchant']), true)) return
       const [outcome] = this.story.host.vocabulary.actions[action.start]?.outcomes ?? []
       if (action.start !== 'trade') this.#complain(`The Studio cannot show "${action.start}" yet. The story goes on as if it had ended with "${outcome}".`)
@@ -793,6 +810,58 @@ export class Tale {
       this.#tell(done.events)
       this.#settle()
     }
+  }
+  /** The show may break off or be skipped, and the effects happen all the same. Only an effect that fails takes everything back. */
+  async #perform(name: string, params: Record<string, Json>, sequence: Sequence, before: Game<World>): Promise<void> {
+    const begun = this.game
+    const left = [...(sequence.effects ?? [])]
+    const events: StoryEvent[] = []
+    let failed: { error: unknown } | null = null
+    const next = () => {
+      const effect = left.shift()
+      if (!effect) throw new Error('It has no further effect.')
+      try {
+        const done = this.story.report(this.game, { world: this.game.world, events: [], effects: [effect] })
+        const fault = done.problems.find((p) => p.severity === 'error')
+        if (fault) throw new Error(fault.message)
+        this.game = done.game
+        events.push(...done.events)
+      } catch (error) {
+        failed = { error }
+        throw error
+      }
+    }
+    // Whatever else has the camera, such as a conversation, gives it back first.
+    this.#o.changed()
+    const placeOf = (key: string): [number, number] | null => {
+      const [who, spot, object] = [this.creatureOf(key), this.scene.spots.find((s) => s.key === key), this.scene.objects.find((o) => o.key === key)]
+      const at = who !== null && this.places[who] ? this.middleOf(who) : spot ? this.spotMiddle(spot) : object ? this.objectMiddle(object) : null
+      return at && [at.x, at.y]
+    }
+    const run = new Showing(sequence, { camera: this.#o.screen.camera?.() ?? null, with: params, placeOf, next: () => { next(); this.#settle() } })
+    this.#showing = { run, before }
+    this.#o.changed()
+    const end = await run.ended
+    this.#showing = null
+    if (end.how === 'closed') return
+    if (end.how === 'broken' && !failed) {
+      console.error(end.error)
+      this.#complain(`The sequence "${name}" broke off. The story goes on. (${wordsOf(end.error)})`)
+    }
+    try {
+      while (left.length > 0 && !failed) next()
+    } catch { /* It is in "failed". */ }
+    const { error } = (failed ?? {}) as { error?: unknown }
+    if (failed) {
+      console.error(error)
+      this.#complain(`The sequence "${name}" went wrong, and nothing of it has happened. (${wordsOf(error)})`)
+      this.game = this.story.giveUp(begun)
+      return this.#settle()
+    }
+    const done = this.story.report(this.game, { world: this.game.world, events: [{ type: 'action', action: name, outcome: SEQUENCE_OUTCOME }] })
+    this.game = done.game
+    this.#tell([...events, ...done.events])
+    this.#settle()
   }
   /** Between two rounds of the fight: the world around it moves on. */
   #around(state: GameState): AnyCommand[] {
@@ -910,6 +979,7 @@ export class Tale {
   }
   /** Ends the show: the die lies, whoever walks has arrived. */
   skip(): void {
+    if (this.#showing) return this.#showing.run.skip()
     this.#o.screen.skip()
     for (let i = 0; i < 3000 && this.#journey && this.roaming; i++) this.#beat()
     this.#before = this.places
@@ -917,11 +987,13 @@ export class Tale {
 
   // ---- saving ----
 
-  /** Of an open conversation, its beginning is saved: it has not happened yet. */
+  /** Of an open conversation or a sequence, its beginning is saved: it has not happened yet. */
   save(): SavedTale {
+    if (this.#showing) return { story: this.story.save(this.#showing.before), fighting: false, calm: null }
     if (!this.talk) this.#sync()
     const calm = this.fighting ? this.#calm : null
     return { story: this.story.save(this.game), fighting: this.fighting, calm: calm && { story: this.story.save(calm) } }
   }
 }
+const wordsOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 const QUEST_WORDS: Record<string, string> = { active: 'New in the journal', completed: 'Quest completed', failed: 'Quest failed', missed: 'Quest missed' }
