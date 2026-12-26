@@ -79,6 +79,8 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 | [`packages/ui`](packages/ui) | The interface library: symbols, portraits, slots, windows, wheels, and controller input. Knows no rules. | nothing of ours |
 | [`assets/base`](assets/base) | Placeholder walls, props, figures, a cave and a tavern, all made by code. | `render` |
 | [`assets/heroes`](assets/heroes) | People and creatures from model files, with animations, voices and music. The files are not in the repository; without them a figure made by code stands in. | `render`, `assets/base` |
+| [`packages/game`](packages/game) | Code of a game: the interface for shows, panels, looks and screens, and everything that runs them. | `crpg`, `render`, `story` |
+| [`code`](code) | Example code of a game: fire to music, an old film, the bar of a boss, title and credits. | `game` |
 | [`music`](music) | Lists of tracks, and scripts that choose the music. The recordings are not in the repository. | `crpg` |
 | [`apps/studio`](apps/studio) | Editor and sandbox. `pnpm build` in there makes a static page. | everything |
 | [`apps/desktop`](apps/desktop) | The Studio as a desktop program. | the built `studio` |
@@ -106,7 +108,9 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 
 **Quests and dialogues:** a story is a folder of YAML files. `pnpm story talk character.innkeeper packages/story/examples/tavern` plays a conversation in the terminal, `pnpm story check` plays every quest through in every order and shows the way into each trap. With real heroes, their own skills and their own bags: `packages/crpg/examples`. **In the Studio:** open "The Dry Cellar", press Play, and click the innkeeper. With recordings in `assets/heroes/files` she speaks her lines. Everything about it: [the recipe](docs/cookbook/play-a-story-in-the-studio.md). Find something by what it is about: `shiori search "petting an animal"`, see [the recipe](docs/cookbook/search-the-story.md). [Begin here](docs/cookbook/start-a-story.md), [every condition and effect](docs/authoring/story.md).
 
-**Your own game:** it lives in a folder or repository of its own, beside the engine, with `game.yaml`, `scenes`, `stories` and `content`. The Studio opens it, and `check` looks through all of it: [recipe](docs/cookbook/start-a-game.md).
+**Code of your own:** the folder `code` of a game brings shaders, shows, panels, looks for the whole picture, and screens such as the title and the credits. The Studio runs it, and finished games will run the same folder. Open `scenes/burning-hall.yaml`, press Fight, and wear the boss down to half its life: fire on every beat. **Look** in the settings turns any scene into a hand-drawn comic. **Screens of the game** in the panel of a scene plays title and credits. [Begin here](docs/cookbook/add-game-code.md), [the design](docs/specs/2026-12-26-game-code-design.md).
+
+**Your own game:** it lives in a folder or repository of its own, beside the engine, with `game.yaml`, `scenes`, `stories`, `code` and `content`. The Studio opens it, and `check` looks through all of it: [recipe](docs/cookbook/start-a-game.md).
 
 **Working with an AI agent:** Fukuro is agentic first. [docs/cookbook](docs/cookbook/README.md) has a recipe for each thing that can be added, written so that an agent can follow it.
 

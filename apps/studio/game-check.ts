@@ -3,12 +3,13 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { existsSync } from 'node:fs'
 import { BASE_ASSETS } from '@fukuro/assets-base'
-import { factionsOf, groundOf, mannerFaults, runaways, musicFaults, sceneFaults, squareAt, statesOf, type Scene } from '@fukuro/crpg'
+import { factionsOf, groundOf, mannerFaults, runaways, musicFaults, sceneFaults, squareAt, showFaults, statesOf, type Scene } from '@fukuro/crpg'
 import { Catalog } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
 import { loadFolder } from '@fukuro/story/node'
 import { cutSquares, squareKey } from '@fukuro/world'
+import { codeIn } from './code-folder.ts'
 import type { GameFolder } from './game-folder.ts'
 import { musicFolderProblems, scriptsIn } from './music-folder.ts'
 import { readScenes } from './scenes-folder.ts'
@@ -36,13 +37,18 @@ export async function sceneProblems(game: GameFolder): Promise<string[]> {
   const definitions = [...loadDefinitions(), ...game.content.flatMap((dir) => loadDefinitions(dir))]
   const content = rulesContent(definitions, itemsOfStories(folders, definitions))
   const library = new Library(folders, content)
-  const catalog = new Catalog(BASE_ASSETS)
-  const assets = new Set(BASE_ASSETS.map((asset) => asset.id))
+  const code = await codeIn(game.code)
+  const engine = new Set(BASE_ASSETS.map((asset) => asset.id))
+  const own = code.assets.filter(({ id }, i, all) => !engine.has(id) && all.findIndex((it) => it.id === id) === i)
+  const catalog = new Catalog(BASE_ASSETS, own)
+  const assets = new Set([...engine, ...own.map((asset) => asset.id)])
+  const codeProblems = [...code.problems, ...code.assets.filter(({ id }) => engine.has(id)).map(({ id }) => `code: the engine has an asset "${id}" already.`)]
 
   const scripts = await scriptsIn(game.music)
 
   const checkScene = (scene: Scene): string[] => {
-    const problems = musicFaults(scene, scripts)
+    const problems = [...musicFaults(scene, scripts), ...showFaults(scene, code)]
+    if (scene.story === undefined) for (const { show, when } of scene.shows) if (when) problems.push(`the show "${show}" asks for "${when.state}", but the scene has no story.`)
     const nameless = [scene.floor, ...(scene.land ? [scene.land] : []), ...scene.walls.map((w) => w.asset), ...scene.props.map((p) => p.asset), ...scene.floors.map((f) => f.asset), ...scene.stairs.map((f) => f.asset), ...scene.objects.map((o) => o.asset)].filter((id) => !assets.has(id))
     for (const id of new Set(nameless)) problems.push(`there is no "${id}" to put down.${among([...assets].filter((known) => known.split('.')[0] === id.split('.')[0]))}`)
     if (nameless.length === 0) {
@@ -85,12 +91,15 @@ export async function sceneProblems(game: GameFolder): Promise<string[]> {
     const [characters, things] = [charactersOf(story).map((c) => c.value), thingsOf(story).map((t) => t.value)]
     for (const { key, character } of scene.creatures) if (character && !character.startsWith('hero:') && !characters.includes(character)) problems.push(`${key} is "${character}", whom the story does not know.${among(characters)}`)
     const states = story!.content.all('state').map((state) => state.id)
+    for (const { show, when } of scene.shows) if (when && !states.includes(when.state)) problems.push(`the show "${show}" asks for "${when.state}", which the story does not know.${among(states)}`)
     for (const [part, rules] of Object.entries(scene.parts ?? {})) for (const { state } of rules) if (!states.includes(state)) problems.push(`the part ${part} asks for "${state}", which the story does not know.${among(states)}`)
     for (const { key, opens } of scene.spots) if (!things.includes(opens)) problems.push(`the spot ${key} opens "${opens}", which is no place of the story and no dialogue with "thing: true".${among(things)}`)
     if (!scene.creatures.some((c) => c.hero && (c.side ?? 'heroes') === 'heroes' && !c.character)) problems.push('nobody is there to play. It needs a creature with "hero" and without "character".')
     return problems
   }
-  return [...musicFolderProblems(game.music, scripts), ...Object.entries(readScenes(game.scenes)).flatMap(([name, text]) => {
+  const scenes = Object.keys(readScenes(game.scenes))
+  for (const screen of code.screens) if (screen.scene !== undefined && !scenes.includes(screen.scene)) codeProblems.push(`code: the screen "${screen.name}" wants the scene "${screen.scene}", which is not there.${among(scenes)}`)
+  return [...codeProblems, ...musicFolderProblems(game.music, scripts), ...Object.entries(readScenes(game.scenes)).flatMap(([name, text]) => {
     const read = readScene(text, content)
     return (read.ok ? checkScene(read.scene) : [read.problem]).map((problem) => `scenes/${name}.yaml: ${problem}`)
   })]

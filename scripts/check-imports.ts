@@ -13,6 +13,7 @@ const allowed: Record<string, string[]> = {
   'packages/world': [],
   'packages/mind': ['@fukuro/rules'],
   'packages/crpg': ['@fukuro/rules', '@fukuro/mind', '@fukuro/portraits', '@fukuro/story', '@fukuro/world'],
+  'packages/game': ['@fukuro/crpg', '@fukuro/render', '@fukuro/story'],
   'assets/base': ['@fukuro/render'],
   'assets/heroes': ['@fukuro/render', '@fukuro/assets-base'],
 }

@@ -1,0 +1,34 @@
+name: The burning hall
+begins: fight
+size: [24, 20]
+floor: floor.flagstones
+mood: cellar
+rotation: 45
+walls:
+  - { asset: wall.stone, from: [0.5, 0.5], to: [23.5, 0.5] }
+  - { asset: wall.stone, from: [0.5, 1.5], to: [0.5, 18.5] }
+  - { asset: wall.stone, from: [0.5, 19.5], to: [23.5, 19.5] }
+  - { asset: wall.stone, from: [23.5, 1.5], to: [23.5, 18.5] }
+props:
+  - { asset: light.standing, at: [2.5, 2.5] }
+  - { asset: light.standing, at: [21.5, 2.5] }
+  - { asset: light.standing, at: [2.5, 17.5] }
+  - { asset: light.standing, at: [21.5, 17.5] }
+  - { asset: prop.fire-pillar, at: [14.8, 15.7] }
+  - { asset: prop.fire-pillar, at: [18.7, 12.4] }
+  - { asset: prop.fire-pillar, at: [18.7, 7.6] }
+  - { asset: prop.fire-pillar, at: [14.8, 4.3] }
+  - { asset: prop.fire-pillar, at: [9.2, 4.3] }
+  - { asset: prop.fire-pillar, at: [5.3, 7.6] }
+  - { asset: prop.fire-pillar, at: [5.3, 12.4] }
+  - { asset: prop.fire-pillar, at: [9.2, 15.7] }
+creatures:
+  - { key: brana, hero: fighter 5, at: [11, 14] }
+  - { key: iselin, hero: wizard 5, at: [13, 16] }
+  - { key: healer, hero: cleric 5, at: [10, 16] }
+  - { key: knife, hero: rogue 5, at: [14, 14] }
+  - { key: boss, monster: creature.troll, name: The Pyre Keeper, at: [11, 6] }
+  - { key: stagehand, monster: creature.orc, name: Stagehand, at: [8, 8] }
+  - { key: roadie, monster: creature.orc, name: Roadie, at: [15, 8] }
+shows:
+  - { show: fire-show, with: { boss: boss, share: 0.5 } }

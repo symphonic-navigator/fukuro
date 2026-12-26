@@ -1,0 +1,237 @@
+// What the code of a game may contain, and what it gets to work with. It names neither the Studio nor any other host.
+import type { MusicList, Params, ParamValue, Scene, ShowMode } from '@fukuro/crpg'
+import type { Asset, Cue, PictureLook, Quality, Shot } from '@fukuro/render'
+import type { Effect, Json } from '@fukuro/story'
+import type { ComponentType } from 'react'
+import type { Group, PointLight } from 'three/webgpu'
+
+export type { Asset, Effect, MusicList, Params, ParamValue, PictureLook, Shot, ShowMode }
+
+// ---- what everybody sees ----
+
+export interface Person {
+  /** The creature in the rules. Another one in every game. */
+  id: string
+  /** The key in the scene, if the scene brought them. */
+  key: string | null
+  /** Who they are in the story, such as "character.innkeeper". */
+  character: string | null
+  name: string
+  side: string
+  /** Belongs to the party. */
+  mine: boolean
+  hp: number
+  maxHp: number
+  /** 0 to 1. */
+  health: number
+  /** On their feet and awake. */
+  up: boolean
+}
+/** The game at one moment, for looking at. */
+export interface GameView {
+  /** The name of the scene. */
+  scene: string
+  mode: ShowMode
+  /** Of the fight, beginning with 1. Null while nobody fights. */
+  round: number | null
+  /** Whose turn it is, as an ID. */
+  turn: string | null
+  /** 0 to 24, with fractions, and the day, beginning with 1. */
+  hour: number
+  day: number
+  people: readonly Person[]
+  /** The value of a state of the story, undefined if there is none. */
+  state(id: string): Json | undefined
+}
+/** Somebody by the key in the scene, by the story, or by ID. */
+export const personIn = (game: GameView, name: string): Person | null => game.people.find((p) => p.key === name || p.character === name || p.id === name) ?? null
+
+// ---- shows ----
+
+export interface Tempo { /** Beats per minute. */ bpm: number; /** Where the first beat is, in seconds. */ first: number }
+export interface TakeOptions {
+  /** Where to begin, in seconds of the recording. */
+  from?: number
+  /** Once it gets to the second place, it goes on from the first one. */
+  loop?: readonly [number, number]
+  /** Without it, what the game says in `tempos`. */
+  tempo?: Tempo
+  /** 0 to 1, on top of what the player has set. */
+  volume?: number
+  /** Seconds to fade in, and out at the end. */
+  fade?: number
+}
+/** Music that a show plays. The music of the scene waits meanwhile. */
+export interface Take {
+  /** Where in the recording it is, in seconds. */
+  readonly time: number
+  /** Beats since the first one, with fractions. It counts on through loops. Null without a tempo, negative before the first beat. */
+  readonly beat: number | null
+  /** False: there is no recording or no sound. The time goes on all the same. */
+  readonly heard: boolean
+  /** Goes on somewhere else, at once. */
+  to(from: number, loop?: readonly [number, number]): void
+  stop(): void
+}
+export interface ShowEvents {
+  /** A fight begins, and nobody fights any more. */
+  fight: { game: GameView }
+  peace: { game: GameView }
+  round: { round: number }
+  turn: { who: Person | null }
+  health: { who: Person; before: number }
+  down: { who: Person }
+  /** Something happens on the table: a strike, an arrow, a spell. */
+  cue: Cue
+  /** A beat of the music. `of`: 0 to 3 in its bar. */
+  beat: { beat: number; bar: number; of: number }
+  /** The program waits, such as an app in the background. Time and music of shows stand still by themselves. */
+  pause: object
+  resume: object
+  /** Anything may have changed. */
+  change: { game: GameView; before: GameView | null }
+}
+/** What a show has while it runs. Whatever it does here is undone when it ends. */
+export interface ShowStage {
+  /** The parameters, with the defaults filled in. */
+  readonly with: Readonly<Record<string, ParamValue>>
+  readonly game: GameView
+  /** Somebody tries the show out while editing. Nobody fights, so begin with the interesting part. */
+  readonly preview: boolean
+  /** Seconds this show had run already when the picture had to be built anew, as after a lost graphics device. As a rule 0. */
+  readonly ran: number
+  /** What stands on the table, as the scene file says it: its size, walls, props and so on. Only for reading. */
+  readonly scene: Readonly<Scene>
+  /** When the show began. */
+  readonly quality: Quality
+  /** The player has asked the system for less motion. Flashes and shaking are nearly off already. */
+  readonly calm: boolean
+  /** It aborts when the show ends. For everything of your own that is not made here. */
+  readonly signal: AbortSignal
+  /** Your meshes. Squares as units: scene (x, y) is (x, z) here, and y points up. */
+  readonly group: Group
+  /** Before every picture. Gives back how to stop it. */
+  every(step: (dt: number, now: number) => void): () => void
+  wait(seconds: number): Promise<void>
+  on<Name extends keyof ShowEvents>(event: Name, tell: (event: ShowEvents[Name]) => void): () => void
+  /** Where somebody or something is at this moment: a creature, a spot or an object of the scene by its key. In squares, height in squares too. */
+  place(name: string): { x: number; y: number; height: number } | null
+  /** Only at the beginning: a new light later makes the picture stutter. Set its `intensity` and `position`. The quality limits how many shine. */
+  light(color: string, reach?: number): PointLight
+  /** The lights of the scene. 1 is as usual. */
+  dim(level: number, seconds?: number): void
+  /** The whole picture lights up once. */
+  flash(color?: string, strength?: number, seconds?: number): void
+  shake(strength?: number, seconds?: number): void
+  /** Another look for the whole picture. Null: as before. */
+  look(name: string | null): void
+  /** Holds the camera until release(), or until the show ends. Without seconds it is a cut. */
+  camera: { look(shot: Shot & { on?: string }, seconds?: number): Promise<void>; release(): void; /** Where it looks at this moment, whoever holds it. */ now(): Required<Shot> }
+  /** A file in "code/files". Nothing happens if it is missing. */
+  sound(file: string, options?: { volume?: number; rate?: number }): void
+  /** For sounds that are worked out on the spot. Null: nobody can hear anything, or not yet. */
+  readonly audio: { context: AudioContext; out: AudioNode } | null
+  music: {
+    take(track: string, options?: TakeOptions): Promise<Take>
+    /** Beats of what plays right now, whoever plays it. */
+    readonly beat: number | null
+  }
+  /** The show is over. It begins again only after it was not wanted for a while. */
+  end(): void
+}
+export interface Show {
+  name: string
+  doc: string
+  params?: Params
+  /** Sets everything up. The show runs until it is not wanted any more, or until it calls end(). */
+  run(stage: ShowStage): void | Promise<void>
+}
+
+// ---- panels ----
+
+export type Clock = (step: (dt: number) => void) => () => void
+export type PanelPlace = 'top' | 'left' | 'right' | 'bottom' | 'middle' | 'full'
+export interface PanelProps {
+  game: GameView
+  /** Changes the game, with the effects a story has too. Says why not. */
+  change(effects: Effect[]): string | null
+  /** The clock of the program, before every picture. It stands still in a pause. Gives back how to stop it. */
+  every: Clock
+}
+export interface Panel {
+  name: string
+  doc: string
+  place: PanelPlace
+  /** Without it: always. */
+  during?: ShowMode
+  show: ComponentType<PanelProps>
+}
+
+// ---- screens ----
+
+/** The places in a game where a host looks for a screen. A game may leave out any of them, and add others that its own screens lead to. */
+export const HOOK_POINTS = {
+  title: 'When the program starts, and after a game is over',
+  intro: 'After "new game", before the first scene',
+  loading: 'While something is being loaded',
+  pause: 'When the player stops for a moment',
+  'game-over': 'When the party has lost',
+  credits: 'At the end of the game',
+} as const
+/** What a screen can ask of its host. Ask `can` first: hosts differ, and more may come. */
+export type ScreenAction = 'new-game' | 'continue' | 'load' | 'settings' | 'quit' | (string & {})
+export interface ScreenPowers {
+  readonly name: string
+  can(action: ScreenAction): boolean
+  do(action: ScreenAction): void
+  /** To another screen. done() leads back here. */
+  go(screen: string): void
+  /** The clock of the program, before every picture. It stands still in a pause. Gives back how to stop it. */
+  every: Clock
+  /** This screen is over. The host decides what comes next, or the one before it shows again. */
+  done(): void
+}
+export interface Screen {
+  /** One of HOOK_POINTS, or a name of your own. */
+  name: string
+  doc: string
+  /** A file in "scenes", without ".yaml", as background. */
+  scene?: string
+  /** Where the camera begins. */
+  shot?: Shot
+  shows?: readonly { show: string; with?: Readonly<Record<string, ParamValue>> }[]
+  look?: string
+  /** A track, a list, or "silence". Without it the music of the scene. */
+  music?: string
+  show?: ComponentType<{ screen: ScreenPowers }>
+}
+
+// ---- all of it ----
+
+export interface GameCode {
+  assets?: Asset[]
+  shows?: Show[]
+  panels?: Panel[]
+  looks?: PictureLook[]
+  screens?: Screen[]
+  /** Beats of recordings, by track. */
+  tempos?: Record<string, Tempo>
+  /** Styles for panels and screens. The colors of the interface are there as variables, such as var(--ui-panel). */
+  css?: string
+}
+/** What the code of a game gets when it is loaded. */
+export interface Engine {
+  /** Counts up when something is added or changed here. */
+  readonly version: number
+  /** The bytes of a file in "code/files". */
+  file(name: string): Promise<ArrayBuffer>
+  has(name: string): boolean
+}
+export const ENGINE_VERSION = 1
+export type CodeOfGame = (engine: Engine) => GameCode
+/** The default export of "code/index.ts". */
+export const defineCode = (make: CodeOfGame): CodeOfGame => make
+export const defineShow = (show: Show): Show => show
+export const definePanel = (panel: Panel): Panel => panel
+export const defineLook = (look: PictureLook): PictureLook => look
+export const defineScreen = (screen: Screen): Screen => screen

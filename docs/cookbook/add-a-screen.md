@@ -1,0 +1,73 @@
+# Add a title screen, credits or another screen
+
+Use this for what a player sees before, between and after the scenes: title, intro, loading, pause, game over, credits, or a chapter page. A screen is a scene as background with shows, a look and music, and a component on top. Each of them may be left out.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `code/screens/<name>.tsx` in the folder of the game | The screen |
+| `code/index.ts` | Lists it in `screens`: [add-game-code.md](add-game-code.md) |
+| `scenes/<scene>.yaml` | The background. Any scene does |
+
+## Steps
+
+1. Choose the name. At these the program looks for a screen by itself, and shows its own if there is none:
+
+   | Name | When |
+   |---|---|
+   | `title` | When the program starts, and after a game is over |
+   | `intro` | After "new game", before the first scene |
+   | `loading` | While something is being loaded |
+   | `pause` | When the player stops for a moment |
+   | `game-over` | When the party has lost |
+   | `credits` | At the end of the game |
+
+   Any other name works too. Another screen has to lead there with `screen.go(name)`.
+
+2. Write it:
+
+   <!-- from: code/screens/title.tsx -->
+   ```tsx
+   export const TITLE = defineScreen({
+     name: 'title',
+     doc: 'The hall with its fires, and the menu.',
+     scene: 'burning-hall',
+     shot: { rotation: 30, tilt: 22, zoom: 18 },
+     shows: [{ show: 'fire-show', with: { quiet: true } }, { show: 'slow-turn', with: { zoom: 18 } }],
+   ```
+
+   `look` and `music` go beside them. Everything that moves behind the text is [a show](add-a-show.md).
+
+3. The component gets `screen`. Ask before you offer something, because not every program can do everything:
+
+   <!-- from: code/screens/title.tsx -->
+   ```tsx
+   {screen.can('continue') && <button onClick={() => screen.do('continue')}>Continue</button>}
+   ```
+
+   The actions are `new-game`, `continue`, `load`, `settings` and `quit`. `screen.go('credits')` opens another screen, `screen.done()` ends this one: back to the one before it, or on in the game.
+
+4. Let text roll with the clock of the program, as `code/screens/credits.tsx` does:
+
+   <!-- from: code/screens/credits.tsx -->
+   ```tsx
+   return screen.every((dt) => {
+   ```
+
+## Check
+
+```sh
+npx vitest run packages/game apps/studio/test/code.test.ts   # in a game: pnpm check
+pnpm dev    # panel of the scene, "Screens of the game", press one. Escape leads back
+```
+
+The check says when a screen names a scene, show or look that is not there.
+
+## Pitfalls
+
+- Begin the file with `/** @jsxImportSource @fukuro/game */`, as in [add-a-panel.md](add-a-panel.md).
+- Creatures of the scene stand there as in a picture, without rings and health bars. Nobody acts.
+- Shows on a screen run with `stage.preview` true, so one that waits for a fight begins at once.
+- Browsers play no sound before the first click or key. A title is often silent at first, so do not build it on music alone.
+- The camera belongs to the screen. For a slow movement add `slow-turn`, or write a show.

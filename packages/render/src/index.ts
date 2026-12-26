@@ -1,6 +1,8 @@
 export { Booth } from './booth.ts'
 export { TableCamera, type CameraReport, type Limits, type Shot } from './camera.ts'
 export * from './catalog.ts'
+export { Guest, GUEST_LIGHTS } from './guest.ts'
+export type { Picture, PictureLook } from './looks.ts'
 export { SQUARE_COLORS } from './overlays.ts'
 export { clipTime, modelFigure, modelOf, readModel, type ClipUse, type Grip, type Model, type ModelInfo } from './model.ts'
 export { cuttable, dissolving, landGlow, landGlowFrom, swinging } from './shared.ts'
