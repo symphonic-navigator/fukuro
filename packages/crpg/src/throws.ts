@@ -1,5 +1,5 @@
 // Rolls of the d20 as something to look at: what was thrown, what it had to beat, and what every face was worth.
-import { facesOf, type Content, type CountedPart, type Faces, type GameEvent, type GameState, type Roll } from '@fukuro/rules'
+import { checkKind, facesOf, type Content, type CountedPart, type Faces, type GameEvent, type GameState, type Roll } from '@fukuro/rules'
 import { SAVE_NAMES } from './log.ts'
 
 export interface Throw {
@@ -37,7 +37,7 @@ export function throwsOf(event: GameEvent, state: GameState, content: Content): 
     return [{ who: event.saver, target: null, kind: 'save', title: `${SAVE_NAMES[event.save] ?? event.save} save`, natural: event.natural, bonus: event.bonus, goal: event.dc, against: 'DC', faces: event.faces, good: event.success, word: event.success ? 'Resisted' : 'Failed' }]
   }
   if (event.type === 'check' && event.natural > 0) {
-    const named = content.has(event.check) ? (content.skill(event.check)?.name ?? event.check) : event.check
+    const named = checkKind(content, event.check)?.name ?? event.check
     return [{ who: event.actor, target: event.target && state.creatures[event.target] ? event.target : null, kind: 'check', title: named.charAt(0).toUpperCase() + named.slice(1), natural: event.natural, bonus: event.total - event.natural, goal: event.dc, against: 'DC', faces: event.faces, good: event.success, word: event.success ? 'Success' : 'Failure' }]
   }
   return []

@@ -34,7 +34,7 @@ export const STATS: Record<string, NameInfo> = {
   'save.ref': { doc: 'Reflex saves.' },
   'save.will': { doc: 'Will saves.' },
   'skill.all': { doc: 'All skills. Narrow it with the id of a skill or one of its tags.' },
-  'ability-check.': { doc: 'Checks with a bare ability.' },
+  'ability-check.': { doc: 'Checks with a bare ability, such as ability-check.str to break down a door.' },
   'score.': { doc: 'An ability score, such as score.str.' },
   'skill.': { doc: 'One skill, such as skill.acrobatics.' },
   'resist.': { doc: 'Energy resistance, such as resist.fire; the highest counts.' },
@@ -148,5 +148,6 @@ export const TAGS: Record<string, string> = {
   light: 'light weapon, or light armor on armor-slows', 'one-handed': 'one-handed weapon', 'two-handed': 'two-handed weapon', medium: 'medium armor on armor-slows', heavy: 'heavy armor on armor-slows', shield: 'shield',
   maneuver: 'any combat maneuver', trip: 'trip', disarm: 'disarm', sunder: 'breaking things', spell: 'comes from a spell', defensive: 'concentration to cast defensively', casting: 'casting', shooting: 'shooting',
   skill: 'check with a skill; its id and tags are there too', noticing: 'on a check: catching sight of something hidden in passing', searching: 'on a check: looking for something hidden on purpose',
+  'ability-check': 'check with a bare ability; so is its stat, such as ability-check.str',
   fort: 'Fortitude save', ref: 'Reflex save', will: 'Will save',
 }

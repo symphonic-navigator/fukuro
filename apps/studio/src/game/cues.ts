@@ -1,5 +1,5 @@
 // What happened, as a small film: rule events become steps for the stage.
-import { look, type Action, type Content, type GameEvent, type GameState } from '@fukuro/rules'
+import { checkKind, look, type Action, type Content, type GameEvent, type GameState } from '@fukuro/rules'
 import type { Cue } from '@fukuro/render'
 import { actorOf } from './looks.ts'
 
@@ -59,7 +59,7 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
           if (event.amount > 0) add({ type: 'flash', who: event.target, color: COLORS['healing']! }, word(event.target, `+${event.amount}`, 'heal'), { type: 'health', who: event.target, health: share(event.hp, event.target) })
           break
         case 'save': add(word(event.saver, event.success ? 'saved' : 'fails to resist', event.success ? 'good' : 'info')); break
-        case 'check': add(word(event.actor, `${content.skill(event.check)?.name ?? event.check} ${event.success ? 'succeeds' : 'fails'}`, event.success ? 'good' : 'miss')); break
+        case 'check': add(word(event.actor, `${checkKind(content, event.check)?.name ?? event.check} ${event.success ? 'succeeds' : 'fails'}`, event.success ? 'good' : 'miss')); break
         case 'found': add(word(event.who, `finds: ${event.name}`, 'good')); break
         case 'searched': if (event.found.length === 0) add(word(event.who, 'finds nothing', 'miss')); break
         case 'applied': if (content.feature(event.feature).kind === 'condition') add(word(event.target, content.feature(event.feature).name.toLowerCase(), 'info'))

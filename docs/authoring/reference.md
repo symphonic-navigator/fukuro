@@ -98,7 +98,7 @@ Use them as `stat:` in a modifier.
 | `save.ref` | Reflex saves. |
 | `save.will` | Will saves. |
 | `skill.all` | All skills. Narrow it with the id of a skill or one of its tags. |
-| `ability-check.` | Checks with a bare ability. |
+| `ability-check.` | Checks with a bare ability, such as ability-check.str to break down a door. |
 | `score.` | An ability score, such as score.str. |
 | `skill.` | One skill, such as skill.acrobatics. |
 | `resist.` | Energy resistance, such as resist.fire; the highest counts. |
@@ -150,6 +150,7 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `skill` | check with a skill; its id and tags are there too |
 | `noticing` | on a check: catching sight of something hidden in passing |
 | `searching` | on a check: looking for something hidden on purpose |
+| `ability-check` | check with a bare ability; so is its stat, such as ability-check.str |
 | `fort` | Fortitude save |
 | `ref` | Reflex save |
 | `will` | Will save |
@@ -247,8 +248,8 @@ Use them as `rule:` with `set:` or `add:`.
 | `ability-damage.applying` | `target`, `source` | Ability damage is about to be taken; change `amount`. |
 | `save.before` | `saver`, `source` | Before a saving throw. Set `automatic` to decide it without a roll. |
 | `save.after` | `saver`, `source` | After a saving throw. `success` can still be changed. |
-| `check.before` | `actor`, `target` | Before a check with a skill. Change `dc`, add to `bonus`, or set `automatic` to decide it without a roll. |
-| `check.after` | `actor`, `target` | After a check with a skill. `success` can still be changed. |
+| `check.before` | `actor`, `target` | Before a check with a skill or a bare ability. Change `dc`, add to `bonus`, or set `automatic` to decide it without a roll. |
+| `check.after` | `actor`, `target` | After a check with a skill or a bare ability. `success` can still be changed. |
 | `secret.found` | `who` | Something hidden has been found. |
 | `maneuver.before` | `actor`, `target` | Before a combat maneuver check; add to `bonus`. |
 | `maneuver.after` | `actor`, `target` | After a combat maneuver check, before its effect. |

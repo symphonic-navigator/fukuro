@@ -77,8 +77,17 @@ nodes:
         text: (Try it without a key.)
         summary: The player tries to pick the lock of the cellar.
         check: { skill: disable-device, dc: 18, success: lock-gives-in, failure: lock-stays }
+      - id: kick-door~ajskuh
+        text: (Kick it in.)
+        summary: The player tries to break down the door of the cellar.
+        check: { skill: strength, dc: 18, success: door-breaks, failure: door-holds }
       - { id: leave-door~959p4t, text: "(Leave it shut.)", leave: true }
   - { id: lock-stays~xzzsit, text: "(The lock has seen better hands.)", to: locked }
+  - { id: door-holds~amlfhw, text: "(The door has not moved. The whole tavern has looked up, and your leg will remember this.)", to: locked }
+  - id: door-breaks~gcyvju
+    text: (The lock holds. The door does not. It lands on the cellar stairs, and from below it somebody burps, deeply offended. Two rats climb over the pieces, each the size of a dog and drunk for a week.)
+    effects: [{ set: state.door-broken, to: true }, { set: state.cellar-open, to: true }, { do: arrive, with: { character: character.fat-rat } }]
+    to: they-look-at-you
   - id: lock-gives-in~677x2h
     text: (Click. The nicest sound of the evening.)
     effects: [{ set: state.cellar-open, to: true }, { do: arrive, with: { character: character.fat-rat } }]
