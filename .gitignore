@@ -7,5 +7,11 @@ playwright-report/
 *.log
 .env
 .claude/settings.local.json
+# Recordings have licenses of their own.
+music/*
+!music/*.yaml
+!music/*.ts
+!music/*.md
+!music/package.json
 assets/heroes/files/*
 !assets/heroes/files/README.md
