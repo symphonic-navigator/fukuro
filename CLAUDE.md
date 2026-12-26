@@ -1,7 +1,8 @@
 # Fukuro
 
-A browser CRPG engine. Design: `docs/specs`. How to write content (weapons, spells, classes, monsters, mythic paths): **read `docs/authoring/README.md` first**, `docs/authoring/reference.md` lists every hook.
+A browser CRPG engine. Design: `docs/specs`. How to write content (weapons, spells, classes, monsters, mythic paths): **read `docs/authoring/README.md` first**, `docs/authoring/reference.md` lists every hook. **Step-by-step recipes for agents: `docs/cookbook/README.md`.**
 
+- **Agentic first.** Every place where the engine can be extended has a recipe in `docs/cookbook` that an agent can follow without reading the engine. A pull request that adds or changes such a place adds or updates its recipe. Without it the work is not finished.
 - `pnpm check` is what the CI runs. While you work: `pnpm validate`, `npx vitest run packages/rules-data`, `pnpm typecheck`. After changing handlers, stats, rules or moments: `pnpm reference`.
 - `packages/rules` imports nothing and never names content. Content never needs a line in `packages/rules` that mentions it; if a hook is missing, add a general one.
 - State is plain JSON. No `Math.random()`, no clock, nothing kept outside the state: commands run again when a question is answered.
