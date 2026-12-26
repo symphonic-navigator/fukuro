@@ -14,6 +14,7 @@ Use them under `on:` in a feature.
 | `bleed-below-zero` | `turn.started` | Loses 1 hit point at the start of each turn below 0 hit points. |  |
 | `book-conversions` | `spellbooks.assembling` | Any prepared spell of at least the given level can be turned into these. | `book`: string, `spells`: map to number |
 | `book-spells` | `spellbooks.assembling` | Bonus spells for a spellbook, each as soon as there are slots of its level. Without `book` they go into the first one. | `book?`: string, `spells`: map to number |
+| `change-night` | `rest.before` | Changes what a night gives back to the bearer. `heals` is the share of the hit points, 0.5 for half. `keeps` stays although it would be gone in the morning, `ends` goes although it would stay. | `heals?`: number, `keeps?`: list of feature id, `ends?`: list of feature id, `spells?`: boolean, `uses?`: boolean |
 | `count` | any where something happens | Adds 1 to a value in the state of the feature. | `key`: string, `max?`: number |
 | `count-roll-as` | `roll.after` | One number on the d20 counts as another, such as a natural 1 as 20. `purpose` is the beginning of the kind of roll ("attack", "save"). | `from`: number, `to`: number, `purpose?`: string |
 | `end-feature` | any where something happens | Ends the feature. | `reason?`: string |
@@ -22,6 +23,7 @@ Use them under `on:` in a feature.
 | `follow-up-trip` | `damage.dealt` | After a hit, tries to trip the target as a free action that does not provoke. |  |
 | `gain` | any where something happens | Adds uses to a resource, up to its maximum. With `empty: true` the resource begins at 0. | `uses`: string, `amount?`: number,string |
 | `hurt-bearer` | any where something happens | The bearer loses hit points, past all resistances. | `dice?`: string, `amount?`: number,string |
+| `lean` | any where something happens | Moves the bearer along a leaning, such as towards heaven (more than 0) or hell (less than 0). | `leaning`: leaning id, `by`: number,string |
 | `limit-tag` | `feature.applying` | While this feature is there, no other one with the tag takes hold. Listen with `as: target`. | `tag`: string |
 | `mirror-image` | `attack.hit` | The hit may strike one of state.images doubles instead. |  |
 | `offer-action` | `actions.listing` | Everyone else within reach may use an action on the bearer, such as waking it. Listen with `as: anyone`. | `action`: string, `feet?`: number,string |
@@ -34,6 +36,7 @@ Use them under `on:` in a feature.
 | `reveal` | `spell.cast` | Ends the feature when a spell is aimed at an enemy. |  |
 | `roll-state` | any where something happens | Rolls dice into a value in the state of the feature. | `key`: string, `dice`: string, `bonus?`: number,string, `max?`: number |
 | `save-to-end` | `turn.started`, `turn.ended` | A save ends the feature. With `costs-turn` a success takes the rest of the turn. | `save`: fort or ref or will, `dc`: number,string, `tags?`: list of string, `costs-turn?`: boolean |
+| `scale-leaning` | `leaning.changing` | Every move of a leaning in one direction counts so many times. 0: that way is closed. | `leaning`: leaning id, `towards?`: low or high or both, `times`: number,string |
 | `set-roll` | `roll.before` | A kind of d20 roll always shows the same number. | `purpose`: string, `to`: number |
 | `spiritual-weapon` | `turn.started` | The weapon strikes state.target, or the nearest enemy once that one is down. |  |
 | `sticky-zone` | `movement.entered-square` | Whoever enters the zone needs a maneuver or Escape Artist check, or gets stuck. | `feature`: feature id |
@@ -271,6 +274,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `round.started` | `who` | A new round begins; runs for each creature in it. |
 | `turn.started` | `who` | A creature begins its turn. |
 | `turn.ended` | `who` | A creature ends its turn. |
+| `rest.before` | `who` | A creature lies down for the night, before anything heals. Change what the night gives back: `hp`, `ability`, `levels`, `spells`, `uses`; `ends` lists the features that will be gone, so take one out to keep it. |
 | `rest` | `who` | A creature has rested for the night. Also reaches items it only carries. |
 | `movement.leaving-square` | `mover` | A creature is about to leave a square. `provokes` can be switched off. |
 | `movement.entered-square` | `mover` | A creature has entered a square. |
@@ -283,6 +287,8 @@ Use them as `rule:` with `set:` or `add:`.
 | `actions.listing` | `who` | The special actions of a creature are listed. Add or remove action ids. |
 | `action.paying` | `who` | The cost of an action is determined; change `cost`. |
 | `resource.spending` | `who` | A resource is about to be spent; change `amount`. |
+| `leaning.changing` | `who`, `source` | Somebody is about to lean more to one side, such as towards heaven. Change `by`; 0 stops it. |
+| `leaning.changed` | `who`, `source` | Somebody leans differently now. `entered` and `left` are the steps, such as touched-by-heaven. |
 | `spellbooks.assembling` | `who` | The spellbooks of a creature are put together. Add, merge, replace or remove books. |
 | `progression.assembling` | `who` | The level table of a class or path is put together, after archetypes. |
 | `choices.listing` | `who` | The options for a choice are listed. Add or remove feature ids. |

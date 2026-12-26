@@ -1,6 +1,6 @@
 // What is selected, and everything about it that can be changed.
 import type { SceneCreature, SceneSecret } from '@fukuro/crpg'
-import { look, SLOTS, type ItemSpec, type Slot } from '@fukuro/rules'
+import { look, looksOf, SLOTS, type ItemSpec, type Slot } from '@fukuro/rules'
 import { Portrait } from '@fukuro/ui'
 import { useState } from 'react'
 import { kinOf } from '../game/kin.ts'
@@ -10,6 +10,7 @@ import { catalog, content, library, type Studio } from '../studio.ts'
 import { Designer } from './Designer.tsx'
 import { HeroSheet } from './HeroSheet.tsx'
 import { describeItem, fitsInto, itemsFor, SLOT_NAMES } from './items.ts'
+import { AreaSheet, MusicSection } from './music.tsx'
 import { Numbers } from './Numbers.tsx'
 import { Field, Pick, Section } from './parts.tsx'
 import { PortraitWindow } from './PortraitWindow.tsx'
@@ -21,6 +22,7 @@ export function Inspector({ studio }: { studio: Studio }) {
   if (selection?.kind === 'prop' || selection?.kind === 'wall') return <ThingSheet studio={studio} kind={selection.kind} index={selection.index} />
   if (selection?.kind === 'secret') return <SecretSheet key={editor.scene.secrets[selection.index]!.key} studio={studio} index={selection.index} />
   if (selection?.kind === 'spot') return <SpotSheet key={editor.scene.spots[selection.index]!.key} studio={studio} index={selection.index} />
+  if (selection?.kind === 'music') return <AreaSheet key={editor.area!.key} studio={studio} area={editor.area!} index={selection.index} />
   return <SceneSheet studio={studio} />
 }
 function SceneSheet({ studio }: { studio: Studio }) {
@@ -57,6 +59,7 @@ function SceneSheet({ studio }: { studio: Studio }) {
       <Field label="Light"><Pick label="Light" value={scene.mood} onPick={(mood) => editor.edit((s) => { s.mood = mood as typeof s.mood })} options={[{ value: 'cellar', label: 'Cellar' }, { value: 'night', label: 'Moonlit night' }, { value: 'day', label: 'Day' }, { value: 'cave', label: 'Deep cave' }, { value: 'tavern', label: 'Firelight' }]} /></Field>
       <Field label="Begins with"><Pick label="Begins with" value={scene.begins} onPick={(begins) => editor.edit((s) => { s.begins = begins as typeof s.begins })} options={[{ value: 'walking', label: 'Walking around' }, { value: 'fight', label: 'The fight' }]} /></Field>
       <Field label="Story"><Pick label="Story" value={scene.story ?? ''} empty="None" onPick={(story) => editor.edit((s) => { if (story) s.story = story; else delete s.story })} options={library.names.map((name) => ({ value: name, label: name }))} /></Field>
+      <MusicSection studio={studio} />
       <Section title={`On the table (${scene.creatures.length})`}>
         {scene.creatures.map((c) => {
           const { state, ids } = editor.prepared
@@ -158,7 +161,7 @@ function CreatureSheet({ studio, entry }: { studio: Studio; entry: SceneCreature
       <input id="creature-name" key={creature.name} aria-label="Name" className="title w-full rounded border border-transparent bg-transparent py-1 text-3xl hover:border-line focus:border-line" defaultValue={creature.name}
         onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== creature.name) change((c) => { c.name = name; if (c.hero) c.hero.name = name }) }} />
       <button className="flex items-center gap-3 rounded text-left hover:bg-raised" onClick={() => setPainting(true)}>
-        <span className="size-20 flex-none overflow-hidden rounded"><Portrait face={face} picture={entry.portrait && studio.pictureFrom(entry.portrait)} name="" /></span>
+        <span className="size-20 flex-none overflow-hidden rounded"><Portrait face={face} picture={entry.portrait && studio.pictureFrom(entry.portrait, 1, false, looksOf(creature, content.leanings))} name="" /></span>
         <span className="text-jade underline">{entry.portrait ? 'Change the portrait' : 'Give a portrait'}</span>
       </button>
       {painting && (
@@ -172,6 +175,7 @@ function CreatureSheet({ studio, entry }: { studio: Studio; entry: SceneCreature
       <Field label="Played by"><Pick label="Played by" value={creature.controller} onPick={(v) => change((c) => { c.controller = v as 'ai' })} options={[{ value: 'player', label: 'Me' }, { value: 'ai', label: 'The computer' }]} /></Field>
       <Field label="Belongs to"><Pick label="Belongs to" value={entry.belongsTo ?? ''} empty="Nobody" onPick={(v) => change((c) => { if (v) c.belongsTo = v; else delete c.belongsTo })} options={others.map((c) => ({ value: c.key, label: nameOf(c.key) }))} /></Field>
       <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={entry.unaware ?? false} onChange={(e) => change((c) => { if (e.target.checked) c.unaware = true; else delete c.unaware })} />Does not see the fight coming</label>
+      {entry.hero && side === 'heroes' && <label className="flex items-center gap-2" title="In the reserve. The player can bring them along at a camp"><input type="checkbox" className="size-5 accent-jade" checked={entry.reserve ?? false} onChange={(e) => change((c) => { if (e.target.checked) c.reserve = true; else delete c.reserve })} />Waits at home</label>}
       {story && <Field label="In the story"><Pick label="In the story" value={entry.character ?? ''} empty="Nobody special" onPick={(v) => change((c) => { if (v) c.character = v; else { delete c.character; delete c.away } })} options={charactersOf(story)} /></Field>}
       {story && entry.character && <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={entry.away ?? false} onChange={(e) => change((c) => { if (e.target.checked) c.away = true; else delete c.away })} />Not there yet: the story lets them arrive</label>}
       <Section title="Equipment"><Equipment studio={studio} entry={entry} /></Section>

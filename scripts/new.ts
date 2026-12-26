@@ -17,6 +17,7 @@ const TEMPLATES: Record<string, { folder: string; prefix: string; body: string }
   archetype: { folder: 'archetypes', prefix: 'archetype', body: 'of: class.fighter\nremoves: [feature.bravery]\nadds:\n  2: []\n' },
   ancestry: { folder: 'ancestries', prefix: 'ancestry', body: 'size: medium\nspeed: 30\nsubtypes: []\nscores: { str: 2, wis: 2, int: -2 }\nfeatures: []\n' },
   skill: { folder: 'skills', prefix: 'skill', body: 'ability: wis\narmor: false\nuntrained: true\n' },
+  leaning: { folder: 'leanings', prefix: 'leaning', body: 'low: { name: Chaos }\nhigh: { name: Law }\nsteps:\n  - { id: bound-by-law, name: Bound by law, from: 60, until: 40 }\n' },
   creature: { folder: 'creatures', prefix: 'creature', body: 'cr: 1\ntype: animal\nalignment: N\nsize: medium\nspeed: 30\nscores: { str: 13, dex: 13, con: 13, int: 2, wis: 10, cha: 6 }\nhitDice: 2\nhitDie: 8\nbab: 1\nsaves: { fort: 3, ref: 3, will: 0 }\nnaturalArmor: 1\nattacks: [{ name: Bite, damage: 1d6, types: [piercing, slashing, bludgeoning] }]\nfeatures: [feature.natural-weapons]\n' },
   ...Object.fromEntries(Object.entries(FEATURE_FOLDERS).map(([kind, folder]) => [kind, { folder, prefix: 'feature', body: `kind: ${kind}\n${kind === 'choice' ? 'tags: [the-tag-of-the-choice]\n' : ''}modifiers:\n  - { stat: attack, value: 1${kind === 'item-property' ? ', when: { using: this-item }' : ''} }\n` }])),
 }

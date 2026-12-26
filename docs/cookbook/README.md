@@ -5,12 +5,15 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | You want to | Recipe |
 |---|---|
 | Add, drop, merge or replace a skill, also with code of its own | [add-a-skill.md](add-a-skill.md) |
+| Let decisions and deeds move heroes towards heaven or hell, or another such pair | [add-a-leaning.md](add-a-leaning.md) |
 | Ask for a skill check from a dialogue, a quest or a handler | [ask-for-a-skill-check.md](ask-for-a-skill-check.md) |
 | Hide something that the heroes have to find | [hide-something.md](hide-something.md) |
 | Build bridges, storeys, stairs and ladders | [build-on-several-floors.md](build-on-several-floors.md) |
 | Add a door, trapdoor or lever | [add-a-door-or-lever.md](add-a-door-or-lever.md) |
 | Add a chest, loot on an enemy, or the stash at home | [add-loot.md](add-loot.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
+| Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
+| Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
 | Let guards walk a round | [add-a-patrol.md](add-a-patrol.md) |
 | Say who belongs together and who hates whom, truces included | [add-a-faction.md](add-a-faction.md) |
 | Light a scene, let somebody hide or lie in wait | [let-somebody-hide.md](let-somebody-hide.md) |
@@ -31,7 +34,8 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Put a story into a scene and play it in the Studio | [play-a-story-in-the-studio.md](play-a-story-in-the-studio.md) |
 | Take the camera and show something: a sequence | [show-a-sequence.md](show-a-sequence.md) |
 | Let people speak their lines aloud | [give-a-story-voices.md](give-a-story-voices.md) |
-| Give a scene music, for calm and for fights | [add-music-to-a-scene.md](add-music-to-a-scene.md) |
+| Give a scene music: areas, lists of tracks, fights, day and night | [add-music-to-a-scene.md](add-music-to-a-scene.md) |
+| Let code choose the music | [add-a-music-script.md](add-a-music-script.md) |
 | Give a person or a creature a 3D model with movements | [add-a-creature-model.md](add-a-creature-model.md) |
 | Design a whole place: a cave, a room, with doors that follow the story | [design-a-place.md](design-a-place.md) |
 | Add a quest | [add-a-quest.md](add-a-quest.md) |

@@ -32,7 +32,7 @@ const absurd = pack('absurd', [
     }
   } }),
 ])
-const content = contentOf(pack('test', definitions, handlers), absurd)
+const content = contentOf(pack('test', [...definitions, { id: 'leaning.mood', name: 'Mood', low: { name: 'Low' }, high: { name: 'High' } }], handlers), absurd)
 
 describe('the Path of the Absurd', () => {
   it('meets every moment in one evening, and bends the rules on the way', () => {
@@ -83,6 +83,8 @@ describe('the Path of the Absurd', () => {
     t.do({ type: 'check', actor: fool, skill: 'climb', dc: 5 })
     t.edit((w) => { hide(w, { id: 'coin', name: 'Coin', text: '', at: at(1, 1), side: 'heroes', skill: 'spot', dc: 15, range: 0 }); reveal(w, 'coin', fool) })
     t.edit((w) => { syncFeatures(w, fool); w.emit('choices.listing', { who: fool, choice: 'trick', options: [] }) })
+
+    t.edit((w) => w.lean(fool, 'leaning.mood', 1))
 
     expect(all.filter((m) => !heard.has(m))).toEqual([])
   })

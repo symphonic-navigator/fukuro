@@ -85,6 +85,20 @@ export interface Moments {
   'round.started': { who: string; round: number }
   'turn.started': { who: string }
   'turn.ended': { who: string }
+  'rest.before': {
+    who: string
+    /** Hit points that come back. */
+    hp: number
+    /** Points of ability damage that heal, for each ability. */
+    ability: number
+    /** Negative levels that go. */
+    levels: number
+    /** Features that end tonight: conditions, and whatever lasts until a rest. */
+    ends: string[]
+    /** Do the spells and the daily uses come back? */
+    spells: boolean
+    uses: boolean
+  }
   rest: { who: string }
   'movement.leaving-square': { mover: string; from: string; to: string; provokes: boolean }
   'movement.entered-square': { mover: string; from: string; to: string }
@@ -97,6 +111,8 @@ export interface Moments {
   'actions.listing': { who: string; actions: string[] }
   'action.paying': { who: string; action: string; tags: string[]; cost: Cost }
   'resource.spending': { who: string; resource: string; amount: number }
+  'leaning.changing': { who: string; source: string; leaning: string; by: number }
+  'leaning.changed': { who: string; source: string; leaning: string; by: number; value: number; entered: string[]; left: string[] }
   'spellbooks.assembling': { who: string; books: Book[] }
   'progression.assembling': { who: string; progression: string; level: number; table: Record<string, string[]>; choices: Record<string, Choice> }
   'choices.listing': { who: string; choice: string; options: string[] }
@@ -144,6 +160,7 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'round.started': { roles: ['who'], doc: 'A new round begins; runs for each creature in it.' },
   'turn.started': { roles: ['who'], doc: 'A creature begins its turn.' },
   'turn.ended': { roles: ['who'], doc: 'A creature ends its turn.' },
+  'rest.before': { roles: ['who'], doc: 'A creature lies down for the night, before anything heals. Change what the night gives back: `hp`, `ability`, `levels`, `spells`, `uses`; `ends` lists the features that will be gone, so take one out to keep it.' },
   rest: { roles: ['who'], doc: 'A creature has rested for the night. Also reaches items it only carries.' },
   'movement.leaving-square': { roles: ['mover'], doc: 'A creature is about to leave a square. `provokes` can be switched off.' },
   'movement.entered-square': { roles: ['mover'], doc: 'A creature has entered a square.' },
@@ -156,6 +173,8 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'actions.listing': { roles: ['who'], doc: 'The special actions of a creature are listed. Add or remove action ids.', reads: true },
   'action.paying': { roles: ['who'], doc: 'The cost of an action is determined; change `cost`.', reads: true },
   'resource.spending': { roles: ['who'], doc: 'A resource is about to be spent; change `amount`.' },
+  'leaning.changing': { roles: ['who', 'source'], doc: 'Somebody is about to lean more to one side, such as towards heaven. Change `by`; 0 stops it.' },
+  'leaning.changed': { roles: ['who', 'source'], doc: 'Somebody leans differently now. `entered` and `left` are the steps, such as touched-by-heaven.' },
   'spellbooks.assembling': { roles: ['who'], doc: 'The spellbooks of a creature are put together. Add, merge, replace or remove books.', reads: true },
   'progression.assembling': { roles: ['who'], doc: 'The level table of a class or path is put together, after archetypes.', reads: true },
   'choices.listing': { roles: ['who'], doc: 'The options for a choice are listed. Add or remove feature ids.', reads: true },

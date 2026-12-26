@@ -1,8 +1,9 @@
 // Puts creatures together: classes, archetypes, choices, feats, stat blocks, equipment, spellbooks.
 import { z } from 'zod'
-import type { Book } from './moments.ts'
+import type { Book, Moments } from './moments.ts'
 import { ABILITIES, ALIGNMENTS, SIZES, SLOTS, type Ability, type Choice, type Json, type Slot } from './schema.ts'
 import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } from './state.ts'
+import { alignmentAt, freshLean, standingOn } from './leanings.ts'
 import { placeFor } from './containers.ts'
 import type { World } from './world.ts'
 
@@ -39,6 +40,8 @@ export const HeroSpecSchema = z.strictObject({
   side: z.string().optional(),
   controller: z.enum(['player', 'ai']).optional(),
   link: LinkSchema.nullable().optional(),
+  /** Where they stand when the game begins, by leaning: { leaning.heaven-and-hell: 20 }. Far enough out it changes the alignment, too. */
+  leanings: z.record(z.string(), z.number()).optional(),
 })
 export type HeroSpec = z.infer<typeof HeroSpecSchema>
 
@@ -51,7 +54,7 @@ function freeId(w: World, name: string): string {
   return `${base}-${n}`
 }
 
-const blank = { damage: 0, temporary: 0, abilityDamage: {}, negativeLevels: 0, dead: false, stable: false, resources: {}, policies: {} }
+const blank = { damage: 0, temporary: 0, abilityDamage: {}, negativeLevels: 0, dead: false, stable: false, resources: {}, policies: {}, leanings: {} }
 
 export function addHero(w: World, spec: HeroSpec): string {
   w.mustWrite('add hero')
@@ -60,11 +63,13 @@ export function addHero(w: World, spec: HeroSpec): string {
   const scores = { ...spec.scores }
   for (const [ability, change] of Object.entries(ancestry.scores)) scores[ability as Ability] += change
   if (ancestry.freeScore) scores[spec.freeScore ?? 'str'] += 2
+  const leanings = Object.entries(spec.leanings ?? {}).filter(([leaning]) => w.content.has(leaning)).map(([leaning, value]) => [w.content.leaning(leaning), value] as const)
   w.state.creatures[id] = {
     ...structuredClone(blank), id, name: spec.name, definition: null, ancestry: spec.ancestry, type: ancestry.type, subtypes: [...ancestry.subtypes],
-    alignment: spec.alignment ?? 'N', size: ancestry.size, scores,
+    alignment: leanings.reduce((alignment, [leaning, value]) => alignmentAt(leaning, value, alignment), spec.alignment ?? 'N'), size: ancestry.size, scores,
     progressions: spec.classes.map((c) => ({ id: c.id, level: c.level, archetypes: [...(c.archetypes ?? [])], choices: structuredClone(c.choices ?? {}) })),
     feats: [...(spec.feats ?? [])], skills: { ...spec.skills }, spellbooks: {}, side: spec.side ?? 'heroes', controller: spec.controller ?? 'player', link: spec.link ?? null,
+    leanings: Object.fromEntries(leanings.map(([leaning, value]) => [leaning.id, freshLean(leaning, value)])),
   }
   w.touch()
   syncFeatures(w, id)
@@ -136,6 +141,7 @@ function wantedFeatures(w: World, id: string): { feature: string; state: Record<
     Object.values(entry.choices).flat().forEach((f) => want(f))
   }
   creature.feats.forEach((f) => want(f))
+  for (const leaning of w.content.leanings) for (const step of standingOn(creature, leaning)) step.features.forEach((f) => want(f))
   return wanted
 }
 /** "feature.weapon-focus:item.longsword" → the feature and what was chosen for it. */
@@ -350,29 +356,67 @@ const describeValue = (value: string): string => value === 'bab' ? 'a base attac
 
 // ---- time off ----
 
-/** A night's rest for the given creatures: hit points, ability damage, spells and daily uses come back. */
-export function rest(w: World, creatures: string[]): void {
+/** What a night is going to do for one creature. Whoever listens to rest.before can change it. */
+export type Night = Moments['rest.before']
+export interface RestOptions {
+  /** Everything, or by the rulebook: 1 hit point per level and 1 point of each ability. */
+  heals?: 'all' | 'rulebook'
+  /** The word of the game about each creature, before anything heals and after. */
+  before?(w: World, who: string, night: Night): void
+  after?(w: World, who: string): void
+}
+/** They come and go with the hit points and the scores. */
+const FOLLOWS = ['feature.dying', 'feature.disabled', 'feature.collapsed']
+
+/** Eight hours of sleep for the given creatures. One night heals everything but death and what is tagged "lasting". */
+export function rest(w: World, creatures: readonly string[], { heals = 'all', before, after }: RestOptions = {}): void {
   w.mustWrite('rest')
-  w.state.clock += 8 * 600
-  w.countDown(8 * 600, () => true)
-  w.removeWhere((ends) => ends.on === 'rest' || ends.on === 'concentration' || (ends.on === 'clock' && ends.at <= w.state.clock), 'rested')
+  const nights = new Map<string, Night>()
+  const kept = new Set<string>()
   for (const id of creatures) {
     const creature = w.creature(id)
     if (creature.dead) continue
-    w.heal(id, Math.max(1, w.stat(id, 'level').total), id)
-    for (const ability of Object.keys(creature.abilityDamage) as Ability[]) {
-      creature.abilityDamage[ability] = Math.max(0, creature.abilityDamage[ability]! - 1)
+    const all = heals === 'all'
+    const own = Object.values(w.state.instances).filter((i) => i.bearer.kind === 'creature' && i.bearer.id === id && i.source !== 'build' && !i.id.includes('>') && !FOLLOWS.includes(i.feature))
+    const ending = own.filter((i) => i.ends.some((e) => e.on === 'rest') || (all && isCondition(w, i.feature)))
+    const night = w.emit('rest.before', {
+      who: id, hp: all ? creature.damage : Math.max(1, w.stat(id, 'level').total), ability: all ? Math.max(0, ...Object.values(creature.abilityDamage)) : 1,
+      levels: all ? creature.negativeLevels : 0, ends: [...new Set(ending.map((i) => i.feature))], spells: true, uses: true,
+    })
+    before?.(w, id, night)
+    nights.set(id, night)
+    for (const i of own) if (!night.ends.includes(i.feature)) kept.add(i.id)
+  }
+  w.state.clock += 8 * 600
+  w.countDown(8 * 600, () => true)
+  w.removeWhere((ends, { id }) => (ends.on === 'rest' && !kept.has(id)) || ends.on === 'concentration' || (ends.on === 'clock' && ends.at <= w.state.clock), 'rested')
+  for (const [id, night] of nights) {
+    const creature = w.creature(id)
+    creature.negativeLevels = Math.max(0, creature.negativeLevels - night.levels)
+    for (const [ability, lost] of Object.entries(creature.abilityDamage) as [Ability, number][]) {
+      if (lost > night.ability) creature.abilityDamage[ability] = lost - night.ability
+      else delete creature.abilityDamage[ability]
     }
-    if (w.stat(id, 'score.str').total > 0) w.removeFeature(id, 'feature.collapsed', 'rested')
+    w.touch()
+    for (const feature of night.ends) w.removeFeature(id, feature, 'rested')
+    w.heal(id, night.hp, id)
+    if (Object.keys(creature.scores).every((a) => creature.scores[a as Ability] === null || w.stat(id, `score.${a}`).total > 0)) w.removeFeature(id, 'feature.collapsed', 'rested')
     creature.temporary = 0
-    refresh(w, id, 'rest')
-    for (const book of Object.values(creature.spellbooks)) {
+    if (night.uses) refresh(w, id, 'rest')
+    if (night.spells) for (const book of Object.values(creature.spellbooks)) {
       book.prepared.forEach((p) => { p.used = false })
       book.spent = []
     }
-    w.emit('rest', { who: id })
   }
-  w.log({ type: 'rested', who: creatures })
+  for (const id of nights.keys()) {
+    w.emit('rest', { who: id })
+    after?.(w, id)
+  }
+  w.log({ type: 'rested', who: [...creatures] })
+}
+function isCondition(w: World, id: string): boolean {
+  const { kind, tags } = w.content.feature(id)
+  return kind === 'condition' && !tags.includes('lasting')
 }
 /** Resets uses. A rest also resets everything with a shorter rhythm. */
 export function refresh(w: World, id: string, per: 'rest' | 'combat' | 'round'): void {
