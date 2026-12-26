@@ -4,7 +4,7 @@ import { BASE_ASSETS } from '@fukuro/assets-base'
 import { HERO_ASSETS } from '@fukuro/assets-heroes'
 import { BarSchema, begin, prepare, prepareNext, type Bar, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
 import { pictureNow, readCard, type Card, type Portrait } from '@fukuro/portraits'
-import type { Button, Hint, Picture } from '@fukuro/ui'
+import type { Picture } from '@fukuro/ui'
 import { Catalog, Stage, type Hit, type Limits, type Overlays, type Quality, type QualityChoice } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
 import { Album, browserStore } from './album.ts'
@@ -15,6 +15,7 @@ import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import { readSave, Session, type Beginning } from './game/session.ts'
 import { Speaker } from './game/speaker.ts'
 import { Tray, type DiceShown } from './game/tray.ts'
+import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
 import { playDie, playFile } from './sound.ts'
 import { fileName, readScene, writeScene } from './scene-file.ts'
 import { keep, listScenes, recall, storeScene, storeSave } from './storage.ts'
@@ -31,20 +32,6 @@ const EDITING: Limits = { near: 5, far: 80 }
 const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Math.PI) / 180] }
 
 /** The controller, as far as the screen shows it. */
-export interface PadView {
-  /** It was used last, not the mouse. */
-  active: boolean
-  type: 'xbox' | 'ps'
-  /** It walks through the buttons on the screen; otherwise it points at the table. */
-  hud: boolean
-  /** About the marked button. */
-  words: { text: string; bad: boolean } | null
-  holding: Button | null
-  /** What the buttons do right now. */
-  hints: Hint[]
-  /** Where it points, in pixels of the window. Changes without a notice. */
-  at: { x: number; y: number } | null
-}
 export type Side = 'log' | 'numbers' | null
 export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; showCamera: boolean; follow: boolean; dice: DiceShown }
 const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, showCamera: false, follow: true, dice: 'mine' }
@@ -65,7 +52,7 @@ export class Studio {
   stepping = false
   /** The camera has no limits for now. */
   freeCamera = false
-  pad: PadView = { active: false, type: 'xbox', hud: false, words: null, holding: null, hints: [], at: null }
+  pad: PadView = IDLE_PAD
   /** The panel beside the fight. */
   side: Side = matchMedia('(min-width: 900px)').matches ? 'log' : null
   stage: Stage | null = null
@@ -157,8 +144,7 @@ export class Studio {
   setPad(part: Partial<PadView>): void {
     const old = this.pad
     this.pad = { ...old, ...part }
-    const shown = ({ active, type, hud, words, holding, hints }: PadView) => JSON.stringify([active, type, hud, words, holding, hints])
-    if (shown(old) !== shown(this.pad)) this.#changed()
+    if (!looksSame(old, this.pad)) this.#changed()
   }
   showSide(side: Side): void {
     this.side = side

@@ -64,7 +64,7 @@ export class Pilot {
     if (now.released.has('a')) this.#drop()
     this.#show()
     // After a press other things may be possible already.
-    this.#studio.setPad({ hints: hintsOf(resolve(this.#layers())), holding: this.#runner.holding === 'y' ? 'y' : null, words: this.#studio.pad.hud && (this.#slot() === null || this.#studio.desk?.page) ? this.#focus.words : null })
+    this.#studio.setPad({ hints: hintsOf(resolve(this.#layers())), holding: this.#runner.holding === 'y' ? 'y' : null, slot: this.#studio.pad.hud ? this.#slot() : null, words: this.#studio.pad.hud && (this.#slot() === null || this.#studio.desk?.page) ? this.#focus.words : null })
   }
   /** Somebody took the mouse. */
   #rest(): void {
@@ -72,7 +72,7 @@ export class Pilot {
     this.#stage.setPointer(null)
     this.#focus.mark(null)
     this.#studio.desk?.setWheel(null)
-    this.#studio.setPad({ hud: false, words: null, at: null, holding: null, hints: [] })
+    this.#studio.setPad({ hud: false, slot: null, words: null, at: null, holding: null, hints: [] })
     this.#drop()
     this.#runner.forget()
   }
@@ -313,7 +313,7 @@ export class Pilot {
   }
   #leave(): void {
     this.#focus.mark(null)
-    this.#studio.setPad({ hud: false, words: null })
+    this.#studio.setPad({ hud: false, slot: null, words: null })
   }
   #walk(now: PadState): void {
     this.#focus.keep(ENDING, BAR)

@@ -2,7 +2,7 @@
 import { currentActor } from '@fukuro/rules'
 import { BAR_SIZE, keyOf, type Ability, type Shortcut } from '@fukuro/crpg'
 import { Carrier, CostMark, Ghost, PartyCard, Slot, type Mark } from '@fukuro/ui'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import type { Desk } from '../game/desk.ts'
 import { markOf, symbolOf } from '../game/symbols.ts'
 import { content, type Studio } from '../studio.ts'
@@ -40,14 +40,11 @@ export function Dock({ studio }: { studio: Studio }) {
     return () => clearTimeout(timer)
   }, [complaint, desk, studio])
   // The controller marks a slot without the mouse being there.
-  const { hud, active } = studio.pad
-  useEffect(() => {
-    if (!active) return
-    if (!hud) return setPointed(null)
-    const it = document.querySelector<HTMLElement>('.dock [data-pad-on][data-slot]')
-    const slot = it ? Number(it.dataset['slot']) : null
-    setPointed((old) => (slot === null ? null : old?.slot === slot ? old : { slot, place: it!.getBoundingClientRect() }))
-  })
+  const { slot: marked } = studio.pad
+  useLayoutEffect(() => {
+    const it = marked === null ? null : document.querySelector(`.dock [data-slot="${marked}"]`)
+    setPointed(it && marked !== null ? { slot: marked, place: it.getBoundingClientRect() } : null)
+  }, [marked])
   if (!selected || !state.creatures[selected]) return null
   const person = personOf(shown, selected)
   const mine = actor === selected
