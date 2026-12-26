@@ -41,3 +41,15 @@ test('skipping ends the fall at once and shows no other die', async () => {
   await rolling
   expect(seen).toEqual(['me …', 'me 20'])
 })
+test('deeds of one beat throw together, and the tray waits for the last die', async () => {
+  const { tray } = made('all')
+  let done = false
+  void tray.roll([one('me', 4)], [one('orc', 9), one('orc', 17)]).then(() => { done = true })
+  expect(tray.dice.map((d) => [d.who, d.lies])).toEqual([['me', false], ['orc', false]])
+  await vi.advanceTimersByTimeAsync(1300)
+  expect(done).toBe(false)
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(done).toBe(true)
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(tray.dice).toEqual([])
+})

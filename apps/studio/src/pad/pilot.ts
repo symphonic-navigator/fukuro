@@ -192,8 +192,10 @@ export class Pilot {
         if (this.#hit?.actor) this.#studio.inspect(this.#hit.actor)
         commander!.click(this.#hit)
       } },
-      b: { words: armed ? 'Take back' : '', run: () => void commander!.cancel() },
-      y: { words: chosen.length > 0 ? 'Do it' : '', run: () => { if (chosen.length > 0) commander!.confirm() }, hold: end },
+      b: { words: armed || session.score.open ? 'Take back' : '', run: () => void (commander!.cancel() || session.score.undo()) },
+      y: session.score.open
+        ? { words: chosen.length > 0 ? 'Do it' : 'Play', run: () => { if (chosen.length > 0) commander!.confirm(); else void session.score.play() } }
+        : { words: chosen.length > 0 ? 'Do it' : '', run: () => { if (chosen.length > 0) commander!.confirm() }, hold: end },
       lb: target(-1), rb: target(1),
       rs: { words: '5-foot step', run: () => commander!.arm({ kind: 'step' }) },
     } }

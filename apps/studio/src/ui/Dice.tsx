@@ -36,24 +36,24 @@ export function CoatedDie({ coats }: { coats: Coat[] }) {
 }
 
 /** Where the die comes to lie: beside whom it is about, but never under the panels. */
-function placeFor(studio: Studio, die: Falling): { x: number; y: number; from: { x: number; y: number }; size: number } {
+function placeFor(studio: Studio, die: Falling, lane: number): { x: number; y: number; from: { x: number; y: number }; size: number } {
   const [w, h] = [innerWidth, innerHeight]
   const size = Math.round(Math.max(92, Math.min(150, Math.min(w, h) * 0.17)))
   const about = studio.stage?.screen(die.target ?? die.who) ?? { x: w / 2, y: h * 0.4 }
-  const left = about.x > w * 0.6 ? -1 : 1
+  // Several at once lie on both sides, then in rows.
+  const left = (about.x > w * 0.6 ? -1 : 1) * (lane % 2 ? -1 : 1)
   const x = Math.max(size, Math.min(w - size, about.x + left * size * 1.25))
-  const y = Math.max(size * 1.3 + 40, Math.min(h - 270 - size * 0.6, about.y - size * 0.35))
+  const y = Math.max(size * 1.3 + 40, Math.min(h - 270 - size * 0.6, about.y + (Math.floor(lane / 2) * 1.35 - 0.35) * size))
   // My dice come from my hand at the lower edge, those of the others from beyond the table.
   const mine = studio.session?.snapshot.shown.creatures[die.who]?.side === 'heroes'
   return { x, y, size, from: { x: (w / 2 - x) * 0.7 - left * 120, y: mine ? h - y + size : -y - size } }
 }
 export function DiceTray({ studio }: { studio: Studio }) {
-  const die = studio.tray.current
-  return die && <OneDie key={die.id} studio={studio} die={die} />
+  return studio.tray.dice.map((die, lane) => <OneDie key={die.id} studio={studio} die={die} lane={lane} />)
 }
-function OneDie({ studio, die }: { studio: Studio; die: Falling }) {
+function OneDie({ studio, die, lane }: { studio: Studio; die: Falling; lane: number }) {
   // The camera may move on; the die stays where it fell.
-  const { x, y, size, from } = useRef(placeFor(studio, die)).current
+  const { x, y, size, from } = useRef(placeFor(studio, die, lane)).current
   const names = studio.session!.snapshot.shown.creatures
   const great = die.natural === 20 && die.good
   const total = die.natural + die.bonus

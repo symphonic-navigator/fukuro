@@ -22,57 +22,77 @@ const FALL = 1
 const LINGER = 1500
 
 export class Tray {
-  current: Falling | null = null
+  /** One die for each lane: several deeds at once have several dice. */
+  #dice: (Falling | null)[] = []
+  /** Lanes of the roll that goes on, to tell it from an older one. */
+  #turn = 0
   #options: TrayOptions
   #count = 0
   #last = -Infinity
-  #hurry: (() => void) | null = null
+  #hurry = new Set<() => void>()
   #clear: ReturnType<typeof setTimeout> | undefined
   /** Skipped: the rest of this film comes without dice. */
   #skipped = false
 
   constructor(options: TrayOptions) { this.#options = options }
 
-  /** Comes back when the last die lies and its number has been seen. */
-  async roll(throws: Throw[]): Promise<void> {
-    const { shown, speed, isMine, changed, heard } = this.#options
-    const wanted = throws.filter((t) => shown() === 'all' || (shown() === 'mine' && isMine(t.who)))
+  /** What lies or falls on the table now. */
+  get dice(): Falling[] { return this.#dice.filter((d) => d !== null) }
+  /** The first of them. */
+  get current(): Falling | null { return this.dice[0] ?? null }
+
+  /** Comes back when the last die lies and its number has been seen. The dice of a lane fall one after the other, the lanes together. */
+  async roll(...lanes: Throw[][]): Promise<void> {
+    const { shown, speed, isMine } = this.#options
+    const wanted = lanes.map((throws) => throws.filter((t) => shown() === 'all' || (shown() === 'mine' && isMine(t.who)))).filter((throws) => throws.length > 0)
     this.#skipped = false
-    for (const [i, one] of wanted.entries()) {
-      if (this.#skipped) break
+    if (wanted.length === 0) return
+    clearTimeout(this.#clear)
+    this.#dice = []
+    const turn = ++this.#turn
+    await Promise.all(wanted.map((throws, lane) => this.#lane(throws, lane)))
+    if (this.#dice.length > 0) this.#clear = setTimeout(() => { if (this.#turn === turn) this.clear() }, LINGER / Math.max(0.5, speed()))
+  }
+  async #lane(throws: Throw[], lane: number): Promise<void> {
+    const { speed, isMine, changed, heard } = this.#options
+    for (const [i, one] of throws.entries()) {
+      if (this.#skipped && i > 0) break
       const pace = Math.max(0.1, speed())
-      // The second die in a row falls faster, and so do those of others.
-      const seconds = (FALL * (i > 0 || performance.now() - this.#last < 4000 ? 0.7 : 1) * (isMine(one.who) ? 1 : 0.75)) / pace
-      clearTimeout(this.#clear)
-      this.current = { ...one, id: ++this.#count, seconds, lies: false }
-      heard?.(this.current)
+      // The second die in a row falls faster, and so do those of others. Several at once don't land on the same beat.
+      const seconds = (FALL * (i > 0 || performance.now() - this.#last < 4000 ? 0.7 : 1) * (isMine(one.who) ? 1 : 0.75) + lane * 0.13) / pace
+      const die = { ...one, id: ++this.#count, seconds, lies: false }
+      this.#dice[lane] = die
+      heard?.(die)
       changed()
       await this.#wait(seconds)
-      this.current = { ...this.current, lies: true }
+      this.#dice[lane] = { ...die, lies: true }
       this.#last = performance.now()
       changed()
       const special = one.natural === 20 || one.natural === 1 || one.kind === 'confirm'
-      await this.#wait((i < wanted.length - 1 ? 0.6 : special ? 0.75 : 0.28) / pace)
+      await this.#wait((i < throws.length - 1 ? 0.6 : special ? 0.75 : 0.28) / pace)
     }
-    const { current } = this
-    if (current) this.#clear = setTimeout(() => { if (this.current === current) this.clear() }, LINGER / Math.max(0.5, speed()))
   }
   /** The die lies at once, and no other one follows. */
   skip(): void {
     this.#skipped = true
-    this.#hurry?.()
+    for (const hurry of [...this.#hurry]) hurry()
   }
   clear(): void {
     clearTimeout(this.#clear)
-    if (!this.current) return
-    this.current = null
+    if (this.#dice.length === 0) return
+    this.#dice = []
     this.#options.changed()
   }
   #wait(seconds: number): Promise<void> {
     if (this.#skipped) return Promise.resolve()
     return new Promise((resolve) => {
-      const timer = setTimeout(resolve, seconds * 1000)
-      this.#hurry = () => { clearTimeout(timer); resolve() }
+      const hurry = () => {
+        clearTimeout(timer)
+        this.#hurry.delete(hurry)
+        resolve()
+      }
+      const timer = setTimeout(hurry, seconds * 1000)
+      this.#hurry.add(hurry)
     })
   }
 }
