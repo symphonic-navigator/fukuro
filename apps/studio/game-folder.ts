@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
+import { ExperienceSchema } from '@fukuro/rules'
 import { z } from 'zod'
 
 export const ENGINE = fileURLToPath(new URL('../../', import.meta.url))
@@ -12,6 +13,8 @@ const GameSchema = z.strictObject({
   name: z.string().min(1),
   /** The scene that opens first: a file in "scenes", without ".yaml". */
   start: z.string().optional(),
+  /** The curve of the levels, and what is worth how much. docs/cookbook/set-the-pace-of-levels.md */
+  experience: ExperienceSchema.optional(),
 })
 export type GameInfo = z.infer<typeof GameSchema>
 export interface GameFolder extends GameInfo {

@@ -29,6 +29,7 @@ export const STATS: Record<string, NameInfo> = {
   'fast-healing': { doc: 'Hit points regained at the start of each turn.' },
   level: { doc: 'Character level or hit dice, negative levels included.' },
   bab: { doc: 'Base attack bonus.' },
+  challenge: { doc: 'Challenge rating, which decides how much experience it is worth to beat this creature. By the stat block, or by class levels and half the mythic tier.' },
   'mythic.tier': { doc: 'Sum of all mythic tiers.' },
   'save.all': { doc: 'All three saves.' },
   'save.fort': { doc: 'Fortitude saves.' },

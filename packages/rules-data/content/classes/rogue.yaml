@@ -5,6 +5,7 @@ hitDie: 8
 bab: three-quarters
 goodSaves: [ref]
 skills: [acrobatics, appraise, bluff, climb, craft, diplomacy, disable-device, disguise, escape-artist, intimidate, knowledge-dungeoneering, knowledge-local, linguistics, perception, perform, profession, sense-motive, sleight-of-hand, stealth, swim, use-magic-device]
+skillPoints: 8
 table:
   1: [feature.simple-weapons, feature.rogue-weapons, feature.light-armor, feature.sneak-attack]
   2: [feature.evasion]

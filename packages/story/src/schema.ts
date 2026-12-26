@@ -192,6 +192,8 @@ export const CheckSchema = z.strictObject({
   failure: z.string(),
   /** Who rolls. Without it, the setting who-rolls decides. */
   who: z.enum(['main', 'speaker', 'best', 'player']).optional(),
+  /** What a success is worth to the game, such as in experience. 1 is the usual, 0 nothing. */
+  worth: z.number().min(0).default(1),
 })
 export type CheckDef = z.infer<typeof CheckSchema>
 export const UNAVAILABLE = ['hide', 'grey', 'explain'] as const
@@ -281,7 +283,7 @@ export const QuestSchema = z.strictObject({
   needs: z.array(z.strictObject({ character: idOf('character'), because: z.string().optional(), otherwise: z.string().optional(), 'even-if': z.array(z.enum(['hostile'])).default([]) })).default([]),
   stages: z.array(StageSchema).min(1),
   /** The ways it can end. */
-  outcomes: z.array(z.strictObject({ id: Inner, text: z.string().default(''), status: z.enum(['completed', 'failed']).default('completed'), effects: Effects })).min(1),
+  outcomes: z.array(z.strictObject({ id: Inner, text: z.string().default(''), status: z.enum(['completed', 'failed']).default('completed'), effects: Effects, /** What it is worth to the game, such as in experience. 1 is the usual, 0 nothing. */ worth: z.number().min(0).default(1) })).min(1),
   'lock-outs': z.array(LockOutSchema).default([]),
   /** An effect may open it again after its end. */
   reopens: z.boolean().default(false),
