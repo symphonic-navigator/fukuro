@@ -56,8 +56,10 @@ export class Editor {
   get canUndo(): boolean { return this.#past.length > 0 }
   get canRedo(): boolean { return this.#future.length > 0 }
 
-  open(scene: Scene, file: string | null): void {
-    this.scene = this.saved = scene
+  /** `saved`: how the scene is in the file, if it has changes already. */
+  open(scene: Scene, file: string | null, saved = scene): void {
+    this.scene = scene
+    this.saved = saved
     this.file = file
     this.#past = []
     this.#future = []

@@ -76,7 +76,7 @@ npx vitest run packages/game apps/studio/test/code.test.ts   # in a game: pnpm c
 pnpm dev    # open the scene, "Look and shows", press ▶ beside the show
 ```
 
-▶ runs it without a fight, with `stage.preview` true. A mistake ends the show, and the Studio says what it was. To test what happens on which beat, keep that part free of three.js, as `code/shows/score.ts` does.
+▶ runs it without a fight, with `stage.preview` true. A mistake ends the show, and the Studio says what it was. The whole report is under Settings, Error reports. To test what happens on which beat, keep that part free of three.js, as `code/shows/score.ts` does.
 
 ## Pitfalls
 

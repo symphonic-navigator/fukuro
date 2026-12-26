@@ -4,6 +4,7 @@ import gameCode from 'virtual:game-code'
 import definitions from 'virtual:rules-data'
 import ownMusic from 'virtual:music'
 import stories from 'virtual:stories'
+import { pageStore, PictureGuard, Recorder, type Report, type Store } from '@fukuro/blackbox'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS } from '@fukuro/assets-heroes'
 import { BarSchema, begin, groundOf, openStory, partsNow, prepare, prepareNext, type Bar, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
@@ -45,6 +46,8 @@ export const code = openCode(gameCode.code, {
 const ENGINE_IDS = new Set([...BASE_ASSETS, ...HERO_ASSETS].map((asset) => asset.id))
 /** Things of the game may not take the place of those of the engine, or of each other. */
 export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS, code.assets.filter(({ id }, i, all) => !ENGINE_IDS.has(id) && all.findIndex((it) => it.id === id) === i))
+/** Tells this page apart from others that are open. */
+export const PAGE = Math.random().toString(36).slice(2, 10)
 const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], 'music-areas': [], shows: [] }
 
 /** While playing, the tilt goes along with the zoom: flat beside a figure, steep from afar. Only a part of a large scene shows. */
@@ -113,8 +116,38 @@ export class Studio {
   #closeup = new Closeup()
   /** Stories that cannot be read. */
   #broken = new Set<string>()
+  /** Notes errors and hangs. The reports stay in this browser until somebody copies them. */
+  readonly recorder: Recorder
+  /** A report nobody has seen yet. */
+  news: Report | null = null
+  /** Counts the pictures: another number, and the table is made anew. */
+  picture = 0
+  /** Whether a lost picture could be written down to go on with after a reload. */
+  safe = true
+  readonly guard = new PictureGuard({
+    changed: () => this.#changed(),
+    rebuild: () => {
+      this.#old = this.stage
+      this.picture++
+      this.#changed()
+    },
+    ended: (how, losses) => {
+      if (this.#loss) this.recorder.amend(this.#loss, { ended: how === 'back' ? 'the picture came back' : 'the picture did not come back', losses })
+      this.#loss = null
+      clearInterval(this.#timer)
+      if (how === 'broken') return
+      keep('resume', null)
+      this.say('The picture is back.')
+    },
+  })
+  #loss: Report | null = null
+  #old: Stage | null = null
+  #timer: ReturnType<typeof setInterval> | undefined
+  /** Whoever waits for a picture. */
+  #waiting: (() => void)[] = []
   /** Time goes by, in seconds. */
   tick(seconds: number): void {
+    if (!this.guard.ok) return
     this.tale?.tick(seconds)
     this.backstage.tick(seconds)
     // The party walks into another area, or night falls, without anything else changing on the screen.
@@ -127,9 +160,13 @@ export class Studio {
   /** The fight of a story that is on the screen. */
   #fighting = false
 
-  constructor() {
+  /** `notes`: where error reports are kept. `about`: more lines for each report. */
+  constructor({ notes = pageStore, about }: { notes?: Store; about?(): Record<string, unknown> } = {}) {
+    this.recorder = new Recorder({ store: notes, id: PAGE, now: () => performance.now(), date: () => new Date(), about: () => ({ ...this.#about(), ...about?.() }), game: () => this.#opened()?.text ?? null })
     this.backstage = new Backstage(this, content, code, gameCode.files)
     this.editor.subscribe(() => this.#changed())
+    // Later: whatever went wrong may have been in the middle of telling everybody.
+    this.recorder.heard = (report) => { if (report.kind !== 'graphics') queueMicrotask(() => { this.news = report; this.#changed() }) }
   }
   subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener)
@@ -198,10 +235,61 @@ export class Studio {
     this.#refit = false
   }
 
+  /** The browser took the graphics chip away. The game stands still until there is a new picture. */
+  lost(why: string): void {
+    if (this.guard.state === 'lost' || this.guard.state === 'broken') return
+    this.#loss ??= this.recorder.graphics(why || 'The browser gave no reason')
+    // The page itself may not live much longer either.
+    this.safe = keep('resume', this.#opened())
+    clearInterval(this.#timer)
+    this.#timer = setInterval(() => { if (!document.hidden) this.guard.tick(0.25) }, 250)
+    this.guard.lost()
+  }
+  /** Everything that is open, as text. */
+  #opened(): { text: string; file: string | null } | null {
+    const { editor, session } = this
+    if (session) return { text: this.saveText(this.album.lasting)!, file: editor.file }
+    return { text: writeScene(editor.scene, this.album.lasting ? () => undefined : this.album.find), file: editor.file }
+  }
+  /** What a report says about the program. No names of people, no keys. */
+  #about(): Record<string, unknown> {
+    const { session, tale, stage, settings, editor } = this
+    const encounter = session?.snapshot.state.encounter
+    const { memory } = performance as { memory?: { usedJSHeapSize: number } }
+    return {
+      game: game.id, engine: __ENGINE__, scene: (session?.scene ?? editor.scene).name,
+      doing: this.mode === 'edit' ? 'building' : encounter && (!tale || tale.fighting) ? `fighting, round ${encounter.round}` : tale?.talk ? 'talking' : 'walking',
+      seed: this.mode === 'play' ? this.seed : undefined,
+      picture: stage ? `${stage.drawn.width} × ${stage.drawn.height}, ${stage.quality}${settings.quality === 'auto' ? ' (automatic)' : ''}${settings.upscale ? ', FSR' : ''}, ${stage.backend}` : 'none',
+      'graphics chip': this.#chip ?? undefined, window: `${innerWidth} × ${innerHeight} at ${devicePixelRatio}`, browser: navigator.userAgent,
+      memory: memory ? `${Math.round(memory.usedJSHeapSize / 2 ** 20)} MB` : undefined, 'open for': `${Math.round(performance.now() / 1000)} s`,
+    }
+  }
+  #chip: string | null = null
+  /** Goes on when there is a picture to see it in. */
+  async #seen(): Promise<void> {
+    while (!this.stage || !this.guard.ok) await new Promise<void>((resolve) => this.#waiting.push(resolve))
+  }
+  async #film(steps: Parameters<Stage['play']>[0]): Promise<void> {
+    if (!this.stage || !this.guard.ok) await this.#seen()
+    await this.stage?.play(steps)
+  }
+  async #dice(work: () => Promise<void>): Promise<void> {
+    if (!this.stage || !this.guard.ok) await this.#seen()
+    await work()
+  }
+
   async attach(element: HTMLElement): Promise<Stage> {
     const forceWebGL = new URLSearchParams(location.search).has('gl')
-    const stage = await Stage.create(element, catalog, { quality: this.settings.quality, upscale: this.settings.upscale, forceWebGL, onCue: (cue) => { this.speaker.heard(cue); this.backstage.cue(cue) }, onProblem: (text) => queueMicrotask(() => this.say(text, true)), onQuality: (quality) => { this.quality = quality; this.#changed() } })
+    const after = this.#old
+    const make = Stage.create(element, catalog, { after, onLost: (why) => this.lost(why), run: (part, work) => this.recorder.run(part, work), quality: this.settings.quality, upscale: this.settings.upscale, forceWebGL, onCue: (cue) => { this.speaker.heard(cue); this.backstage.cue(cue) }, onProblem: (text) => queueMicrotask(() => this.say(text, true)), onQuality: (quality) => { this.quality = quality; this.#changed() } })
+    const stage = await make.catch((error: unknown) => {
+      this.guard.failed()
+      throw error
+    })
+    this.#old = null
     this.stage = stage
+    this.#chip = stage.chip
     this.#built = ''
     this.#shownScene = null
     this.backstage.rebuild()
@@ -211,6 +299,10 @@ export class Studio {
     this.quality = stage.quality
     stage.speed = this.settings.speed
     this.#changed()
+    // A game that is being played draws its figures only when something changes.
+    ;(this.tale ?? this.session)?.redraw()
+    this.guard.built()
+    for (const go of this.#waiting.splice(0)) go()
     return stage
   }
   #draw(): void {
@@ -271,8 +363,10 @@ export class Studio {
   }
   /** A click or a tap on the table while playing. */
   click(hit: Hit | null): void {
-    if (this.table === this.tale) return void this.tale?.click(hit)
-    if (hit) this.commander?.click(hit, this.stepping)
+    this.recorder.during('click', () => {
+      if (this.table === this.tale) return void this.tale?.click(hit)
+      if (hit) this.commander?.click(hit, this.stepping)
+    })
   }
   /** Takes back the last thing that was said to be done. */
   takeBack(): boolean { return this.table === this.tale ? (this.tale?.armed ? (this.tale.arm(false), true) : false) : (this.commander?.cancel() ?? false) }
@@ -336,8 +430,13 @@ export class Studio {
     this.inspected = null
     this.#shownScene = null
     const session = new Session(content, {
-      setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: async (steps) => { await this.stage?.play(steps) }, skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (...lanes) => this.tray.roll(...lanes),
+      setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: (steps) => this.#film(steps), skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (...lanes) => this.#dice(() => this.tray.roll(...lanes)),
     }, beginning)
+    session.watch = (command, work) => {
+      if (command.type !== 'think') this.recorder.crumb(JSON.stringify(command).slice(0, 200))
+      return this.recorder.during(`rules: ${command.type}`, work)
+    }
+    this.recorder.crumb(`Play: ${beginning.scene.name}`)
     // What the save brings counts more than what this browser remembers.
     session.bars = { ...this.#oldBars(), ...session.bars }
     this.commander = new Commander(session)
@@ -357,11 +456,10 @@ export class Studio {
     // Without a story of its own, a scene has one in which nothing happens. So there is only one way to walk around.
     const story = told && (this.storyOf(beginning.scene) ?? (this.#plain ??= openStory(content, { definitions: [] })))
     if (story) {
-      const silent = Promise.resolve()
       this.tale = new Tale({
         story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, tell: (lines) => this.teller.tell(lines), sequences: stories[beginning.scene.story ?? '']?.sequences ?? {}, changed: () => { desk.follow(); this.#changed() },
         screen: {
-          setActors: (views) => this.stage?.setActors(views), play: (steps) => this.stage?.play(steps) ?? silent, roll: (throws) => this.tray.roll(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
+          setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
         },
       })
@@ -564,6 +662,7 @@ export class Studio {
     await this.album.takeIn(read.pictures)
     if (this.mode === 'play') this.edit()
     this.editor.open(read.scene, file)
+    this.recorder.crumb(`Open: ${read.scene.name}`)
     keep('last', file)
   }
   async saveScene(): Promise<void> {
@@ -580,8 +679,23 @@ export class Studio {
     await album.open()
     this.album = album
     await this.refresh()
+    const resume = recall<{ text: string; file: string | null } | null>('resume', null)
+    // Only once: if it is the game that breaks the page, the next start has to go another way.
+    keep('resume', null)
+    if (resume && (await this.#resume(resume))) return
     const last = recall<string | null>('last', null)
     this.openScene(last && this.scenes[last] ? last : game.start !== undefined && game.start in this.scenes ? game.start : (Object.keys(this.scenes)[0] ?? null))
+  }
+  /** Goes on where a page ended that had lost its picture. */
+  async #resume({ text, file }: { text: string; file: string | null }): Promise<boolean> {
+    const filed = file === null ? null : readScene(this.scenes[file] ?? '', content)
+    if (!(await this.loadText(text))) return false
+    const { scene } = this.editor
+    const same = filed?.ok && writeScene(filed.scene, this.album.find) === writeScene(scene, this.album.find)
+    // In a game the scene keeps its file; while building, what was not saved yet still has to be.
+    this.editor.open(scene, file, same || this.mode === 'play' ? scene : filed?.ok ? filed.scene : EMPTY)
+    this.say('Back where the picture was lost.')
+    return true
   }
 }
 const portraitsOf = (scene: Scene, ids: Record<string, string>): Record<string, Portrait> => Object.fromEntries(scene.creatures.flatMap((c) => (c.portrait && ids[c.key] ? [[ids[c.key]!, c.portrait]] : [])))

@@ -85,7 +85,7 @@ export function Files({ studio, onClose }: { studio: Studio; onClose: () => void
   )
 }
 
-export function Settings({ studio, onClose, onHelp }: { studio: Studio; onClose: () => void; onHelp: () => void }) {
+export function Settings({ studio, onClose, onHelp, onReports }: { studio: Studio; onClose: () => void; onHelp: () => void; onReports: () => void }) {
   const { settings, stage, quality } = studio
   return (
     <Dialog title="Settings" onClose={onClose}>
@@ -105,6 +105,7 @@ export function Settings({ studio, onClose, onHelp }: { studio: Studio; onClose:
         <label className="flex items-start gap-3"><input id="grid" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showGrid} onChange={(e) => studio.set({ showGrid: e.target.checked })} /><span>Show the grid<br /><span className="text-dim">In a fight it shows while you plan. Squares you can walk to or aim at light up either way.</span></span></label>
         <label className="flex items-start gap-3"><input id="blocked" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showBlocked} onChange={(e) => studio.set({ showBlocked: e.target.checked })} /><span>Show closed squares while editing<br /><span className="text-dim">Where walls and furniture leave no room to stand.</span></span></label>
         <button className="btn sm:hidden" onClick={onHelp}>How to play</button>
+        <button className="btn" onClick={onReports}>Error reports{studio.recorder.reports.length > 0 && ` (${studio.recorder.reports.length})`}</button>
         <details className="border-t border-line pt-3"><summary className="font-bold">Rules and license</summary>
           <p className="py-2">The program is free software under the MPL 2.0. The rules it plays by are Open Game Content under the license below.</p>
           <pre className="max-h-72 overflow-auto whitespace-pre-wrap text-sm text-dim">{license}</pre>
