@@ -14,6 +14,8 @@ export const OpenSchema = z.strictObject({
   dialogue: z.string(), node: z.string(), speaker: z.string(), player: z.string(),
   /** Options picked so far in this conversation. */
   picked: z.array(z.string()),
+  /** Who rolled last. */
+  roller: z.string().nullable(),
   /** The staged action it waits for, and where each outcome leads. */
   waiting: z.strictObject({ staged: z.number().int(), then: z.record(z.string(), z.string()) }).nullable(),
 })

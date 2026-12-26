@@ -1,0 +1,62 @@
+id: state.innkeeper-rapport
+summary: How much the innkeeper likes this character.
+name: Rapport with the innkeeper
+owner: character
+kind: number
+range: [-5, 5]
+---
+id: state.innkeeper-helps
+summary: He would do the character a favor.
+owner: character
+when: { state: state.innkeeper-rapport, of: owner, at-least: 2 }
+---
+id: state.barn-is-free
+summary: The party may sleep in the barn without paying.
+owner: party
+---
+id: group.townsfolk
+summary: Everybody who lives in the village.
+name: Townsfolk
+---
+id: group.trinkets
+summary: Small things the innkeeper collects.
+name: Trinkets
+---
+id: character.innkeeper
+summary: The innkeeper of the tavern.
+name: The innkeeper
+groups: [group.townsfolk]
+dialogue: dialogue.innkeeper
+---
+id: character.witness
+summary: A regular who sits at the counter every evening.
+name: The regular
+groups: [group.townsfolk]
+dialogue: dialogue.witness
+---
+id: item.beer
+summary: A mug of the innkeeper's own beer.
+name: Beer
+---
+id: item.cellar-key
+summary: The key to the cellar, lost by the river.
+name: Cellar key
+story: true
+sources: [{ where: in the reeds by the river }]
+---
+id: item.bottomless-mug
+summary: A mug that never runs dry.
+name: Bottomless mug
+sources: [{ where: at the market }]
+---
+id: item.brass-button
+summary: A brass button.
+name: a brass button
+groups: [group.trinkets]
+sources: [{ where: in a drawer }]
+---
+id: item.glass-eye
+summary: A glass eye.
+name: a glass eye
+groups: [group.trinkets]
+sources: [{ where: under a table }]

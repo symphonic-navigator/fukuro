@@ -219,7 +219,7 @@ export function say(e: Explanation, content: StoryContent, reader: 'player' | 'a
       return words.length === 1 && reader === 'player' ? words[0]! : reader === 'player' ? words.join(e.code === 'any' ? ', or ' : ', and ') : `${mark}${e.code}(${words.join('; ')})`
     }
     case 'state': {
-      const title = `${name(v['state'])}${'of' in v ? ` of ${name(v['of'])}` : ''}`
+      const title = `${name(v['state'])}${'of' in v && !(reader === 'player' && ['speaker', 'owner'].includes(String(v['of']))) ? ` of ${name(v['of'])}` : ''}`
       if (reader === 'player' && e.parts) return say(e.parts[0]!, content, reader)
       return `${mark}${title}: needs ${range()}, is ${JSON.stringify(v['value'])}${e.parts ? ` because ${say(e.parts[0]!, content, reader)}` : ''}`
     }

@@ -29,6 +29,12 @@ export class Draft<W> {
     this.world = game.world
     this.#index = new LogIndex(indexOf(log))
   }
+  /** A draft that has come far already: everything since "base" counts as part of it. */
+  static over<W>(engine: Engine<W>, base: Game<W>, now: Game<W>): Draft<W> {
+    const draft = new Draft(engine, now)
+    const since = now.story.log.slice(base.story.log.length)
+    return Object.assign(draft, { base, events: since }) as Draft<W>
+  }
   get content(): StoryContent {
     return this.engine.content
   }

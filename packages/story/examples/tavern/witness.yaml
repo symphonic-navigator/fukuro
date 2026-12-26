@@ -1,0 +1,40 @@
+id: dialogue.witness
+summary: The regular has an opinion about how the player treated the innkeeper.
+voice: character.witness
+start: [{ to: opinion }]
+nodes:
+  - id: opinion~9k41lg
+    lines:
+      - { id: that-joke~s8l92y, text: That joke about the horse. I laughed., when: { option: mock-beer~yyqayb, was: chosen } }
+      - { id: held-your-tongue~ewlpm2, text: You wanted to say something about the beer. I saw it., when: { option: mock-beer~yyqayb, was: refused } }
+      - { id: try-the-beer~76ctoe, text: Try the beer. Or don't., when: { option: mock-beer~yyqayb, was: never-offered } }
+    options:
+      - { id: nod-and-go~pybfae, text: Hm., leave: true }
+---
+id: dialogue.panic
+summary: What people say to a creature made of insects.
+start: [{ to: scream }]
+nodes:
+  - id: scream~37tc1j
+    text: It's full of bees! Run!
+    to: end
+---
+id: contribution.swarm-is-feared
+summary: Nobody chats with a creature made of insects.
+when: { fact: body, of: speaker, is: swarm }
+preflight: { on: talk, with: group.townsfolk, redirect: dialogue.panic }
+---
+id: contribution.bottomless-mug
+summary: Whoever carries the bottomless mug can offer a drink in return.
+when: { held: item.bottomless-mug }
+to: { node: counter~kmexfq }
+add:
+  - id: offer-mug~8rddmf
+    text: Try mine.
+    summary: The player lets the innkeeper drink from the bottomless mug.
+    once: ever
+    effects: [{ change: state.innkeeper-rapport, of: speaker, by: 2 }]
+    to: impressed
+remove: [order-beer~oa1lbu]
+nodes:
+  - { id: impressed~ez6yy8, text: By all the barrels., to: counter }

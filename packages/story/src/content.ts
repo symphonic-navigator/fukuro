@@ -13,6 +13,7 @@ export interface RawDefinition {
 }
 interface ByKind { state: StateDef; character: CharacterDef; group: GroupDef; item: ItemDef; place: PlaceDef; dialogue: DialogueDef; quest: QuestDef; reaction: ReactionDef; contribution: ContributionDef; playthrough: PlaythroughDef }
 export interface OptionHome { option: OptionDef; node: NodeDef | null; dialogue: DialogueDef | null; contribution: ContributionDef | null }
+export interface NodeHome { node: NodeDef; dialogue: DialogueDef | null; contribution: ContributionDef | null }
 export interface ObjectiveHome { quest: QuestDef; stage: StageDef; objective: ObjectiveDef }
 
 export class StoryContent {
@@ -26,6 +27,7 @@ export class StoryContent {
   readonly #defs = new Map<string, Definition>()
   readonly #kinds = new Map<Kind, Definition[]>()
   readonly #options = new Map<string, OptionHome>()
+  readonly #nodes = new Map<string, NodeHome>()
   readonly #objectives = new Map<string, ObjectiveHome>()
   readonly #members = new Map<string, string[]>()
 
@@ -42,10 +44,16 @@ export class StoryContent {
       for (const old of def.was) renamed.set(old, def.id)
     }
     this.renamed = renamed
-    for (const dialogue of this.all('dialogue')) for (const node of dialogue.nodes) for (const option of node.options) this.#options.set(keyOf(option.id), { option, node, dialogue, contribution: null })
+    for (const dialogue of this.all('dialogue')) for (const node of dialogue.nodes) {
+      this.#nodes.set(keyOf(node.id), { node, dialogue, contribution: null })
+      for (const option of node.options) this.#options.set(keyOf(option.id), { option, node, dialogue, contribution: null })
+    }
     for (const contribution of this.all('contribution')) {
       for (const option of [...contribution.add, ...contribution.replace.map((r) => r.by)]) this.#options.set(keyOf(option.id), { option, node: null, dialogue: null, contribution })
-      for (const node of contribution.nodes) for (const option of node.options) this.#options.set(keyOf(option.id), { option, node, dialogue: null, contribution })
+      for (const node of contribution.nodes) {
+        this.#nodes.set(keyOf(node.id), { node, dialogue: null, contribution })
+        for (const option of node.options) this.#options.set(keyOf(option.id), { option, node, dialogue: null, contribution })
+      }
     }
     for (const quest of this.all('quest')) for (const stage of quest.stages) for (const objective of stage.objectives) this.#objectives.set(keyOf(objective.id), { quest, stage, objective })
     for (const def of [...this.all('character'), ...this.all('item')]) for (const group of def.groups) this.#members.set(group, [...(this.#members.get(group) ?? []), def.id])
@@ -72,6 +80,12 @@ export class StoryContent {
   option(id: string): OptionHome | undefined {
     return this.#options.get(keyOf(id))
   }
+  node(id: string): NodeHome | undefined {
+    return this.#nodes.get(keyOf(id))
+  }
+  nodes(): NodeHome[] {
+    return [...this.#nodes.values()]
+  }
   optionIds(): string[] {
     return [...this.#options.values()].map((home) => home.option.id)
   }
@@ -93,6 +107,10 @@ export class StoryContent {
   }
   priority(contribution: ContributionDef): number {
     return this.settings.priorities[contribution.id] ?? contribution.priority
+  }
+  /** From the lowest to the highest, so that the highest has the last word. */
+  ranked(): ContributionDef[] {
+    return [...this.all('contribution')].sort((a, b) => this.priority(a) - this.priority(b) || (a.id < b.id ? -1 : 1))
   }
   /** What people call it. */
   nameOf(id: string): string {

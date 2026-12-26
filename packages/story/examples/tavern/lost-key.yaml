@@ -1,0 +1,18 @@
+id: quest.lost-key
+summary: The innkeeper has lost the key to his cellar.
+name: The Dry Cellar
+needs: [{ character: character.innkeeper, because: Nobody is left to return the key to. }]
+stages:
+  - id: search~afmww2
+    journal: The innkeeper last had the key by the river.
+    objectives:
+      - { id: find-key~l6g44o, text: Find the key, done: { obtained: item.cellar-key } }
+  - id: bring-back~fjo5vx
+    journal: The innkeeper is waiting for his key.
+    objectives:
+      - { id: hand-over~rlw2si, text: Give him the key, done: { option: hand-over-key~9tpa2k, was: chosen } }
+    then: { outcome: returned }
+outcomes:
+  - id: returned
+    text: The cellar is open again.
+    effects: [{ change: state.innkeeper-rapport, of: main, by: 2 }]

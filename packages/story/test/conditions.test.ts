@@ -120,7 +120,7 @@ describe('explanations', () => {
     const b = bench({ bags: { carried: { 'item.brass': 1 } } })
     const why = b.asks({ all: [{ held: 'item.brass' }, { state: 'state.rapport', of: 'speaker', 'at-least': 2 }] })
     expect(why).toMatchObject({ met: false, code: 'all', parts: [{ met: true, code: 'held' }, { met: false, code: 'state', values: { value: 0, 'at-least': 2 } }] })
-    expect(say(why, b.content)).toBe('Rapport of the one who talks: needs at least 2, is 0')
+    expect(say(why, b.content)).toBe('Rapport: needs at least 2, is 0')
     expect(say(why, b.content, 'author')).toContain('✓ needs item.brass')
   })
   it('hide secrets from players, not from authors', () => {

@@ -1,6 +1,6 @@
 # Story engine, round 1
 
-*Status: waiting for Chris's approval. Written on 2026-12-26 from his brief, the approved product spec for quests and dialogues, and his answers of the same day.*
+*Status: approved by Chris on 2026-12-26, being built. Where the code taught us better, this document was corrected; the list is at the end. Written on 2026-12-26 from his brief, the approved product spec for quests and dialogues, and his answers of the same day.*
 
 ## 1. What we are building and why
 
@@ -95,25 +95,26 @@ type Game<W> = { story: StoryState; world: W }    // two plain values, always fr
 
 story.start(world, { seed }): Commit<W>
 story.preflight(game, interaction): Verdict       // changes nothing; the interface may ask at any time
-story.talk(game, interaction): Talk<W> | Refused  // preflight, then the entry of the dialogue
-story.view(talk): DialogueView                    // speaker, lines, options; changes nothing
+story.talk(game, { with, by? }): Step<W>          // preflight, then the entry of the dialogue; `with` is a character or a dialogue
+story.why(talk): OptionTrace[]                    // for authors: what became of every option, and why
 story.choose(talk, optionId, { roller? }): Step<W>
 story.answer(talk, answer): Step<W>               // if the rules asked something during a roll
 story.leave(talk): Step<W>
-story.resume(game): Talk<W> | null                // goes on with an open dialogue: after a fight, or after loading
+story.resume(game): Step<W> | null                // goes on with an open dialogue: after a fight, or after loading
 story.report(game, { world, events, effects? }): Commit<W>   // something happened outside of a dialogue
-story.next(game): Staged | null                   // the next staged action, if it still applies
+story.next(game): { action: Staged | null; game }  // takes the next staged action from the queue; drops what no longer applies
 story.mayDie(game, character): boolean            // false: they fall unconscious instead
 story.mayLose(game, item): boolean                // false: it cannot be sold, dropped or destroyed
 story.save(game): string
 story.load(text): Loaded<W>
 
-type Talk<W> = { base: Game<W>; draft: Game<W>; at: NodeRef; pending: Pending | null }
+type Talk<W> = { base: Game<W>; draft: Game<W>; at; view: DialogueView; pending; … }   // view: speaker, voice, lines, options
 type Step<W> =
   | { status: 'talking';  talk: Talk<W>; commit?: Commit<W> }   // commit: a boundary inside was passed
   | { status: 'question'; talk: Talk<W>; question: Question }
+  | { status: 'paused';   commit: Commit<W> }                    // a fight or the like comes first: next, report, resume
   | { status: 'ended';    commit: Commit<W> }
-  | { status: 'rejected'; reason: Explanation }
+  | { status: 'rejected'; reason: Explanation; because: string }
 type Commit<W> = { game: Game<W>; events: StoryEvent[]; problems: Problem[] }
 ```
 
@@ -327,7 +328,7 @@ Nothing changes the world outside a transaction. A dialogue is one; everything e
 ```yaml
 id: dialogue.innkeeper
 summary: The innkeeper of the tavern, on an ordinary evening.
-speaker: character.innkeeper
+voice: character.innkeeper
 start:
   - { to: grudge, when: { state: state.innkeeper-rapport, of: speaker, at-most: -2 } }
   - { to: counter }
@@ -337,7 +338,7 @@ nodes:
     tags: [tavern, small-talk]
     lines:
       - { id: l~b8s0wd, text: "What can I get you?" }
-      - { id: l~c3x7rn, speaker: character.witness, text: Not the stew., when: { here: character.witness } }
+      - { id: l~c3x7rn, voice: character.witness, text: Not the stew., when: { here: character.witness } }
     options:
       - id: mock-beer~k7f2qd
         text: Is that beer, or is the horse unwell?
@@ -536,3 +537,14 @@ TypeScript, Zod for schemas, `yaml` for reading files (only in the entry for Nod
 ## 17. Left to the builder
 
 File layout, internal names, the wording of messages, colors in the terminal, the content of both fixtures within the brief, the size of the search budget, and the order inside a milestone.
+
+## 18. Corrected while building
+
+- **`voice:` in place of `speaker:`** on dialogues, nodes and lines. In conditions `speaker` is the character of the player, so one word meant two people.
+- **The view is part of `Talk`** and is worked out once when a node is entered. Worked out later, an option that depends on "never offered" would vanish because it was just shown.
+- **`talk` and `resume` return a `Step`** like everything else: a first node can already have a boundary or be the end.
+- **`paused`** is a status of its own: the conversation waits for a fight.
+- **`next` returns the game too**, because taking an action from the queue changes it.
+- **States of a faction** belong to a `group.` and are asked with `of: group.x`. Characters and items list their `groups:`.
+- **Preflight has `even-if:`** (`dead`, `unconscious`, `departed`, `hostile`, `away`). Only a rule that names what the engine refuses for can lift it. Otherwise any general "allow" would let the dead talk.
+- **`story: true` is checked at every report.** The engine cannot stop a host from losing an item, but it says so.

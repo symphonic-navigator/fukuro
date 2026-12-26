@@ -1,0 +1,31 @@
+import type { StoryContent } from './content.ts'
+import type { NodeDef, OptionDef } from './schema.ts'
+
+/** Every text a player can read, by its permanent ID: for translation and voices. */
+export function textsOf(content: StoryContent): { id: string; text: string; voice?: string }[] {
+  const out: { id: string; text: string; voice?: string }[] = []
+  const add = (id: string, text: string | undefined, voice?: string) => void (text && out.push({ id, text, ...(voice === undefined ? {} : { voice }) }))
+  const option = (o: OptionDef) => { add(o.id, o.text); if (o.label) add(`${o.id}.label`, o.label) }
+  const node = (n: NodeDef, voice?: string) => {
+    add(n.id, n.text, n.voice ?? voice)
+    for (const l of n.lines) add(l.id, l.text, l.voice ?? n.voice ?? voice)
+    n.options.forEach(option)
+  }
+  for (const kind of ['character', 'group', 'item', 'place', 'state'] as const) for (const def of content.all(kind)) { add(`${def.id}.name`, def.name); if ('hint' in def && def.secret) add(`${def.id}.hint`, def.hint) }
+  for (const d of content.all('dialogue')) for (const n of d.nodes) node(n, d.voice)
+  for (const c of content.all('contribution')) {
+    ;[...c.add, ...c.replace.map((r) => r.by)].forEach(option)
+    for (const n of c.nodes) node(n)
+    for (const { option: id, because } of c.lock) add(`${c.id}.lock.${id}`, because)
+    for (const { option: id, text } of c.reword) add(`${c.id}.reword.${id}`, text)
+    add(`${c.id}.forbid`, c.preflight?.forbid)
+  }
+  for (const q of content.all('quest')) {
+    add(`${q.id}.name`, q.name)
+    for (const n of q.needs) add(`${q.id}.needs.${n.character}`, n.because)
+    for (const s of q.stages) { add(s.id, s.journal); for (const o of s.objectives) add(o.id, o.text) }
+    for (const o of q.outcomes) add(`${q.id}.${o.id}`, o.text)
+    for (const l of q['lock-outs']) add(l.id, l.because)
+  }
+  return out
+}

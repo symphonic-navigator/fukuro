@@ -1,0 +1,242 @@
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { createStory, defineStoryHook, type AnyHook, type Host, type Step } from '../src/index.ts'
+import type { RefWorld, WorldInput } from '../src/testing.ts'
+import { contentOf, host as plain, world } from './helper.ts'
+
+const BASE = `
+{ id: state.x, summary: X., owner: world, kind: number, range: [0, 9] }
+---
+{ id: state.curse, summary: Secret., owner: world, secret: true, hint: Something is off. }
+---
+{ id: character.ann, summary: Ann., name: Ann, dialogue: dialogue.d, groups: [group.folk] }
+---
+{ id: group.folk, summary: Folk., name: Folk }
+---
+{ id: item.key, summary: Key., name: Key }
+`
+const D = (nodes: string, more = '') => `${BASE}---\nid: dialogue.d\nsummary: D.\nvoice: character.ann\n${more}start: [{ to: a }]\nnodes:\n${nodes}`
+const play = (yaml: string, input: WorldInput = {}, hooks: AnyHook[] = [], host: Host<RefWorld> = plain) => {
+  const story = createStory({ content: contentOf(yaml, hooks), host })
+  const game = story.start(world({ here: ['character.ann'], ...input }), { seed: 3 }).game
+  return { story, game, talk: () => story.talk(game, { with: 'character.ann' }) }
+}
+const talkOf = (step: Step<RefWorld>) => {
+  if (!('talk' in step)) throw new Error(JSON.stringify(step))
+  return step.talk
+}
+const endOf = (step: Step<RefWorld>) => {
+  if (step.status !== 'ended') throw new Error(JSON.stringify(step))
+  return step.commit.game
+}
+
+describe('options', () => {
+  it('"once" per conversation, and once ever', () => {
+    const { story, talk } = play(D(`
+  - id: a
+    options:
+      - { id: t, text: T, once: talk, to: a }
+      - { id: e, text: E, once: ever, to: a }
+      - { id: bye, text: Bye, leave: true }`))
+    let step = story.choose(talkOf(story.choose(talkOf(talk()), 't')), 'e')
+    expect(talkOf(step).view.options.map((o) => o.id)).toEqual(['bye'])
+    const after = endOf(story.choose(talkOf(step), 'bye'))
+    step = story.talk(after, { with: 'character.ann' })
+    expect(talkOf(step).view.options.map((o) => o.id)).toEqual(['t', 'bye'])
+  })
+  it('that are locked, or do not exist, are rejected with a reason', () => {
+    const { story, talk } = play(D(`  - { id: a, options: [{ id: l, text: L, when: { held: item.key }, to: end }, { id: bye, text: Bye, leave: true }] }`))
+    expect(story.choose(talkOf(talk()), 'l')).toMatchObject({ status: 'rejected', reason: { code: 'locked' }, because: 'needs Key' })
+    expect(story.choose(talkOf(talk()), 'zzz')).toMatchObject({ status: 'rejected', reason: { code: 'no-such-option' } })
+  })
+  it('do not give a secret away', () => {
+    const { talk } = play(D(`  - { id: a, options: [{ id: l, text: L, when: { state: state.curse }, to: end }, { id: bye, text: Bye, leave: true }] }`))
+    expect(JSON.stringify(talkOf(talk()).view)).not.toContain('curse')
+    expect(talkOf(talk()).view.options[0]!.because).toBe('Something is off.')
+  })
+  it('there is always a way out, and its absence is reported', () => {
+    const { story, talk } = play(D(`  - { id: a, options: [{ id: l, text: L, when: { held: item.key }, to: end }] }`))
+    const step = talk()
+    expect(step).toMatchObject({ problems: [{ code: 'no-way-out' }] })
+    expect(talkOf(step).view.options.at(-1)).toMatchObject({ id: 'leave', leave: true })
+    expect(story.choose(talkOf(step), 'leave').status).toBe('ended')
+  })
+  it('say for the author why each one is there or not', () => {
+    const { story, talk } = play(D(`  - { id: a, options: [{ id: h, text: H, unavailable: hide, when: { state: state.curse }, to: end }, { id: bye, text: Bye, leave: true }] }`))
+    expect(story.why(talkOf(talk()))).toMatchObject([{ option: 'h', is: 'hidden', reasons: [{ code: 'state', met: false }] }, { option: 'bye', is: 'open' }])
+  })
+})
+
+describe('a conversation', () => {
+  it('that is left early keeps what happened, and does what the author wants', () => {
+    const { story, talk } = play(D(`  - { id: a, effects: [{ change: state.x, by: 1 }], options: [{ id: bye, text: Bye, leave: true }] }`, 'early: { effects: [{ change: state.x, by: 5 }] }\n'))
+    const game = endOf(story.leave(talkOf(talk())))
+    expect(game.story.values).toEqual({ world: { 'state.x': 6 } })
+    expect(game.story.log.at(-1)).toMatchObject({ type: 'left', early: true })
+    expect(endOf(story.choose(talkOf(talk()), 'bye')).story.values).toEqual({ world: { 'state.x': 1 } })
+  })
+  it('with a boundary commits there, and goes on there after loading', () => {
+    const { story, talk } = play(D(`
+  - { id: a, options: [{ id: go, text: Go, effects: [{ change: state.x, by: 1 }], to: b }] }
+  - { id: b, commit: true, effects: [{ change: state.x, by: 1 }], options: [{ id: bye, text: Bye, leave: true }] }`))
+    const step = story.choose(talkOf(talk()), 'go')
+    expect(step.status === 'talking' && step.commit?.game.story.values).toEqual({ world: { 'state.x': 1 } })
+    const loaded = story.load(story.save(talkOf(step).base)).game
+    expect(story.talk(loaded, { with: 'character.ann' })).toMatchObject({ status: 'rejected', reason: { code: 'busy' } })
+    const [a, b] = [step, story.resume(loaded)!].map((s) => endOf(story.choose(talkOf(s), 'bye')))
+    expect(a!.story.values).toEqual({ world: { 'state.x': 2 } })
+    expect(b).toEqual(a)
+    expect(a!.story.open).toBeNull()
+  })
+  it('whose node is gone after an update ends as if the player had left', () => {
+    const nodes = (b: string) => D(`
+  - { id: a, options: [{ id: go, text: Go, to: ${b} }] }
+  - { id: ${b}, commit: true, options: [{ id: bye, text: Bye, leave: true }] }`)
+    const { story, talk } = play(nodes('b'))
+    const text = story.save(talkOf(story.choose(talkOf(talk()), 'go')).base)
+    const { game } = play(nodes('c')).story.load(text)
+    expect(game.story.open).toBeNull()
+    expect(game.story.log.at(-1)).toMatchObject({ type: 'left', early: true })
+  })
+  it('changes nothing until it is over', () => {
+    const { story, game, talk } = play(D(`  - { id: a, options: [{ id: go, text: Go, effects: [{ change: state.x, by: 1 }], to: a }, { id: bye, text: Bye, leave: true }] }`))
+    const before = JSON.stringify(game)
+    const first = talkOf(talk())
+    const firstText = JSON.stringify(first)
+    story.choose(talkOf(story.choose(first, 'go')), 'bye')
+    expect(JSON.stringify(game)).toBe(before)
+    expect(JSON.stringify(first)).toBe(firstText)
+  })
+  it('is plain JSON at every point', () => {
+    const { story, talk } = play(D(`  - { id: a, options: [{ id: go, text: Go, effects: [{ change: state.x, by: 1 }], to: a }, { id: bye, text: Bye, leave: true }] }`))
+    const direct = story.choose(talkOf(story.choose(talkOf(talk()), 'go')), 'bye')
+    const copied = story.choose(JSON.parse(JSON.stringify(story.choose(JSON.parse(JSON.stringify(talkOf(talk()))), 'go'))).talk, 'bye')
+    expect(copied).toEqual(direct)
+  })
+})
+
+describe('checks', () => {
+  const CHECK = (more = '') => D(`
+  - { id: a, options: [{ id: c, text: C, check: { skill: charm, dc: 11, success: yes, failure: no-way${more} } }, { id: bye, text: Bye, leave: true }] }
+  - { id: yes, effects: [{ change: state.x, by: 1 }], to: end }
+  - { id: no-way, to: end }`).replace('success: yes', 'success: well').replace('id: yes', 'id: well')
+  const skills = { hero: { charm: 1 }, friend: { charm: 5 } }
+  it('the best one rolls, unless the author or the player decides otherwise', () => {
+    const roller = (more: string, input: WorldInput = {}) => talkOf(play(CHECK(more), { skills, ...input }).talk()).view.options[0]!.check
+    expect(roller('')).toMatchObject({ roller: 'friend', dc: 11, bonus: 5, chance: 0.75 })
+    expect(roller(', who: speaker')).toMatchObject({ roller: 'hero', bonus: 1, chance: 0.55 })
+    expect(roller(', who: player')).toMatchObject({ roller: 'hero', choices: [{ roller: 'hero', chance: 0.55 }, { roller: 'friend', chance: 0.75 }] })
+    const { story, talk } = play(CHECK(', who: player'), { skills, rolls: [7] })
+    const step = story.choose(talkOf(talk()), 'c', { roller: 'friend' })
+    expect(talkOf(step).draft.story.log.find((e) => e.type === 'check')).toMatchObject({ roller: 'friend', success: true, natural: 7, total: 12 })
+    expect(story.choose(talkOf(talk()), 'c', { roller: 'character.ann' })).toMatchObject({ status: 'rejected' })
+  })
+  it('that nobody can try are locked with the reason', () => {
+    const { talk } = play(CHECK(), { skills: { hero: { charm: null }, friend: { charm: null } } })
+    expect(talkOf(talk()).view.options[0]).toMatchObject({ state: 'locked', because: 'needs training in charm' })
+  })
+  it('difficulty and chance can be kept from the player', () => {
+    const { talk } = play(`${CHECK()}\n---\n{ id: settings, show-difficulty: false, show-chance: false }`)
+    expect(talkOf(talk()).view.options[0]!.check).toEqual({ skill: 'charm', roller: 'hero' })
+  })
+  it('fixed dice ask neither who rolls nor what was rolled before; fresh dice are the game’s own', () => {
+    const natural = (yaml: string, input: WorldInput) => {
+      const { story, talk } = play(yaml, { skills, ...input })
+      return talkOf(story.choose(talkOf(talk()), 'c')).draft.story.log.find((e) => e.type === 'check')!['natural']
+    }
+    expect(natural(CHECK(', who: speaker'), { dice: 1 })).toBe(natural(CHECK(), { dice: 99 }))
+    const fresh = `${CHECK()}\n---\n{ id: settings, dice: fresh }`
+    expect(new Set([1, 2, 3, 4, 5, 6].map((dice) => natural(fresh, { dice }))).size).toBeGreaterThan(1)
+  })
+  it('the rules may ask something in the middle of a roll', () => {
+    const asking: Host<RefWorld> = {
+      ...plain,
+      check: (w, c, answers) => (answers.length === 0 ? { status: 'question', question: { id: 'reroll', text: 'Spend a point?', options: [{ id: 'yes', text: 'Yes' }, { id: 'no', text: 'No' }] } } : plain.check({ ...w, rolls: [answers[0] === 'yes' ? 20 : 1] }, c, answers)),
+    }
+    const { story, talk } = play(CHECK(), { skills }, [], asking)
+    const step = story.choose(talkOf(talk()), 'c')
+    expect(step).toMatchObject({ status: 'question', question: { id: 'reroll' } })
+    expect(talkOf(story.answer(talkOf(step), 'yes')).view.node).toBe('well')
+    expect(talkOf(story.answer(talkOf(step), 'no')).view.node).toBe('no-way')
+    expect(story.choose(talkOf(step), 'bye')).toMatchObject({ status: 'rejected', reason: { code: 'question-open' } })
+  })
+})
+
+describe('contributions', () => {
+  const NODE = `  - { id: a, tags: [hub], options: [{ id: one, text: One, to: end }, { id: two, text: Two, protected: true, to: end }, { id: bye, text: Bye, leave: true }] }`
+  const texts = (more: string, input: WorldInput = {}) => talkOf(play(`${D(NODE)}\n---\n${more}`, input).talk()).view.options.map((o) => `${o.text}${o.state === 'locked' ? ` (${o.because})` : ''}`)
+  it('reword, lock and replace', () => {
+    expect(texts('{ id: contribution.a, summary: A., to: { tag: hub }, reword: [{ option: one, text: Uno }] }')).toEqual(['Uno', 'Two', 'Bye'])
+    expect(texts('{ id: contribution.a, summary: A., to: { node: a }, lock: [{ option: one, because: Not today. }] }')).toEqual(['One (Not today.)', 'Two', 'Bye'])
+    expect(texts('{ id: contribution.a, summary: A., to: { node: a }, replace: [{ option: one, by: { id: new, text: New, to: end } }] }')).toEqual(['New', 'Two', 'Bye'])
+  })
+  it('the higher priority has the last word, and the settings decide in the end', () => {
+    const two = '{ id: contribution.a, summary: A., priority: 5, to: { tag: hub }, reword: [{ option: one, text: A }] }\n---\n{ id: contribution.b, summary: B., priority: 1, to: { tag: hub }, reword: [{ option: one, text: B }] }'
+    expect(texts(two)[0]).toBe('A')
+    expect(texts(`${two}\n---\n{ id: settings, priorities: { contribution.b: 9 } }`)[0]).toBe('B')
+  })
+  it('only while their condition is met', () => {
+    const c = '{ id: contribution.a, summary: A., when: { held: item.key }, to: { tag: hub }, remove: [one] }'
+    expect(texts(c)).toEqual(['One', 'Two', 'Bye'])
+    expect(texts(c, { bags: { stored: { 'item.key': 1 } } })).toEqual(['Two', 'Bye'])
+  })
+})
+
+describe('preflight', () => {
+  const NODE = `  - { id: a, options: [{ id: bye, text: Bye, leave: true }] }`
+  const verdict = (more: string, input: WorldInput = {}, on = 'talk') => {
+    const p = play(`${D(NODE)}${more === '' ? '' : `\n---\n${more}`}`, input)
+    return p.story.preflight(p.game, { on, with: 'character.ann' })
+  }
+  it('by itself allows whoever is here', () => {
+    expect(verdict('')).toEqual({ verdict: 'allow' })
+    expect(verdict('', { here: [] })).toMatchObject({ verdict: 'forbid', reason: { code: 'away' } })
+  })
+  it('the highest priority decides, groups count, and only the right kind of interaction', () => {
+    const no = '{ id: contribution.no, summary: No., preflight: { on: talk, with: group.folk, forbid: Not now. } }'
+    expect(verdict(no)).toMatchObject({ verdict: 'forbid', because: 'Not now.', by: 'contribution.no' })
+    expect(verdict(no, {}, 'trade')).toEqual({ verdict: 'allow' })
+    expect(verdict(`${no}\n---\n{ id: contribution.yes, priority: 1, summary: Yes., preflight: { on: talk, allow: true } }`)).toMatchObject({ verdict: 'allow' })
+  })
+  it('the dead talk only to those who are meant to', () => {
+    const p = play(`${D(NODE)}\n---\n{ id: contribution.seance, summary: S., when: { held: item.key }, preflight: { on: talk, with: character.ann, allow: true, even-if: [dead] } }`)
+    const dead = (item: boolean) => p.story.report(p.game, { world: item ? plain.give(p.game.world, 'item.key', 1) : p.game.world, events: [{ type: 'fate', character: 'character.ann', is: 'dead' }] }).game
+    expect(p.story.preflight(dead(false), { on: 'talk', with: 'character.ann' })).toMatchObject({ verdict: 'forbid', reason: { code: 'dead' } })
+    expect(p.story.talk(dead(true), { with: 'character.ann' }).status).toBe('talking')
+  })
+})
+
+describe('hooks in code', () => {
+  const NODE = (use: string) => D(`  - { id: a, hooks: [${use}], options: [{ id: go, text: Go, to: end }, { id: bye, text: Bye, leave: true }] }`)
+  const hook = (run: (ctx: any) => void, at: 'options' | 'chosen' = 'options', more: object = {}): AnyHook => defineStoryHook({ name: 'h', at: at as 'options', doc: 'H.', ...more, run })
+  it('may only touch what they declare, and are skipped as a whole otherwise', () => {
+    const peek = hook((ctx) => { ctx.offer({ key: 'k', text: 'K', to: 'end' }); ctx.state('state.x') })
+    const { talk } = play(NODE('{ hook: h }'), {}, [peek])
+    const step = talk()
+    expect(step).toMatchObject({ problems: [{ code: 'hook-failed' }] })
+    expect(talkOf(step).view.options.map((o) => o.id)).toEqual(['go', 'bye'])
+    expect(talkOf(play(NODE('{ hook: h }'), {}, [{ ...peek, reads: ['state.x'] }]).talk()).view.options.map((o) => o.id)).toEqual(['go', 'h:k', 'bye'])
+  })
+  it('hear that an option was chosen, and answer with effects they declared', () => {
+    const run = (ctx: any) => { if (ctx.option === 'go') ctx.effect({ change: 'state.x', by: 2 }) }
+    const after = (writes: string[]) => {
+      const { story, talk } = play(NODE('{ hook: h }'), {}, [hook(run, 'chosen', { writes })])
+      return story.choose(talkOf(talk()), 'go')
+    }
+    expect(endOf(after(['state.x'])).story.values).toEqual({ world: { 'state.x': 2 } })
+    expect(after([])).toMatchObject({ commit: { problems: [{ code: 'hook-failed' }], game: { story: { values: {} } } } })
+  })
+  it('get their parameters checked, and can decide a preflight', () => {
+    const picky = defineStoryHook({ name: 'picky', at: 'preflight', doc: 'P.', params: z.strictObject({ only: z.string() }), run: (ctx) => (ctx.speaker === ctx.params.only ? null : { forbid: 'Not you.' }) })
+    const yaml = (only: string) => `${NODE('')}\n---\n{ id: contribution.p, summary: P., preflight: { on: talk, hook: { hook: picky, params: { only: ${only} } } } }`
+    const ask = (only: string) => { const p = play(yaml(only), {}, [picky]); return p.story.preflight(p.game, { on: 'talk', with: 'character.ann' }).verdict }
+    expect([ask('hero'), ask('friend')]).toEqual(['allow', 'forbid'])
+  })
+})
+it('a staged conversation can be started by a reaction', () => {
+  const p = play(`${D('  - { id: a, options: [{ id: bye, text: Bye, leave: true }] }')}\n---\n{ id: reaction.r, summary: R., when: { held: item.key }, effects: [{ start: dialogue.d }] }`)
+  const { game } = p.story.report(p.game, { world: plain.give(p.game.world, 'item.key', 1), events: [] })
+  const next = p.story.next(game)
+  expect(next.action).toMatchObject({ start: 'dialogue.d' })
+  expect(p.story.talk(next.game, { with: next.action!.start }).status).toBe('talking')
+})

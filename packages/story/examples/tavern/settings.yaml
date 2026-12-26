@@ -1,0 +1,11 @@
+id: settings
+vocabulary:
+  skills: [diplomacy, bluff]
+  facts:
+    level: { kind: number, doc: How experienced somebody is. }
+    body: { kind: text, values: [person, swarm] }
+  actions:
+    fight: { params: { against: any }, outcomes: [won, lost, fled, surrendered], doc: A fight. }
+casts:
+  charming: { party: [hero, friend], facts: { hero: { level: 3, body: person } }, skills: { hero: { diplomacy: 6 } }, here: [character.innkeeper, character.witness] }
+  gruff: { party: [hero], facts: { hero: { level: 1, body: person } }, skills: { hero: { diplomacy: null } }, here: [character.innkeeper, character.witness] }

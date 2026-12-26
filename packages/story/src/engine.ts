@@ -2,14 +2,17 @@
 import { commit, type Commit } from './commit.ts'
 import { isHere } from './conditions.ts'
 import type { StoryContent } from './content.ts'
+import { Conversations, type OptionTrace, type Step, type Talk } from './dialogue.ts'
 import { Draft, type Engine } from './draft.ts'
 import { applyEffect, setFate, takeOffence } from './effects.ts'
 import type { Host } from './host.ts'
 import { journal, type JournalEntry } from './journal.ts'
 import { closest, kindOf, type Json } from './names.ts'
+import { decide, type Interaction, type Verdict } from './preflight.ts'
 import type { Problem } from './problems.ts'
 import { loadGame, saveGame } from './save.ts'
 import { FATES, type Effect, type FateName } from './schema.ts'
+import { textsOf } from './texts.ts'
 import { newStory, type Game, type Staged } from './state.ts'
 
 /** Something that happened outside of a dialogue. The type is one of entered, attacked, fate, hostile, action, or an event of the game. */
@@ -22,6 +25,18 @@ export interface Story<W> {
   readonly host: Host<W>
   start(world: W, options: { seed: number }): Commit<W>
   report(game: Game<W>, report: Report<W>): Commit<W>
+  /** May they? Changes nothing, so an interface may ask at any time. */
+  preflight(game: Game<W>, interaction: Interaction): Verdict
+  /** With a character, or a dialogue by its ID. */
+  talk(game: Game<W>, it: { with: string; by?: string; player?: string }): Step<W>
+  /** An option by its ID, or by the name in front of the stamp. */
+  choose(talk: Talk<W>, option: string, how?: { roller?: string }): Step<W>
+  answer(talk: Talk<W>, answer: string): Step<W>
+  /** Walks away in the middle. What happened so far stays. */
+  leave(talk: Talk<W>): Step<W>
+  resume(game: Game<W>): Step<W> | null
+  /** For authors: what became of every option at this point, and why. */
+  why(talk: Talk<W>): OptionTrace[]
   /** Takes the next staged action from the queue. What no longer makes sense is dropped on the way. */
   next(game: Game<W>): Next<W>
   /** False: they fall unconscious instead. */
@@ -29,6 +44,8 @@ export interface Story<W> {
   /** False: it cannot be sold, dropped or destroyed. */
   mayLose(game: Game<W>, item: string): boolean
   journal(game: Game<W>): JournalEntry[]
+  /** Every text a player can read, by its permanent ID. */
+  texts(): { id: string; text: string; voice?: string }[]
   save(game: Game<W>): string
   load(text: string): { game: Game<W>; notes: Problem[] }
 }
@@ -36,6 +53,7 @@ const REPORTED = ['entered', 'attacked', 'fate', 'hostile', 'action']
 
 export function createStory<W>({ content, host }: Engine<W>): Story<W> {
   const engine: Engine<W> = { content, host }
+  const talks = new Conversations(engine)
 
   function hear(draft: Draft<W>, event: OutsideEvent): void {
     const { type, ...fields } = event
@@ -57,7 +75,17 @@ export function createStory<W>({ content, host }: Engine<W>): Story<W> {
       const known = host.vocabulary.actions[name]
       if (!known?.outcomes.includes(outcome)) return draft.problem('unknown-outcome', known ? `${name} cannot end with "${outcome}". Possible: ${known.outcomes.join(', ')}.` : `There is no action "${name}".`)
       draft.log('action', { ...fields, action: name, outcome })
-      if (draft.story.running?.start === name) draft.story.running = null
+      const { running, open } = draft.story
+      if (running?.start !== name) return
+      draft.story.running = null
+      if (open?.waiting?.staged !== running.id) return
+      const to = open.waiting.then[outcome]
+      if (to === undefined) draft.problem('unknown-outcome', `The conversation at ${open.node} does not say what comes after "${outcome}".`, open.dialogue)
+      if (to !== undefined && to !== 'end') draft.story.open = { ...open, node: to, waiting: null }
+      else {
+        draft.story.open = null
+        draft.log('left', { dialogue: open.dialogue, early: false })
+      }
       return
     }
     if (type !== 'entered' && !(type in host.vocabulary.events)) {
@@ -96,21 +124,37 @@ export function createStory<W>({ content, host }: Engine<W>): Story<W> {
       return commit(draft)
     },
     next(game) {
-      if (game.story.running || game.story.staged.length === 0) return { action: null, game }
+      // An open conversation goes on first.
+      if (game.story.running || game.story.staged.length === 0 || (game.story.open && !game.story.open.waiting)) return { action: null, game }
       const queue = [...game.story.staged]
       let action: Staged | null = null
       while (!action && queue.length > 0) {
         const first = queue.shift()!
         if (applies(game, first)) action = first
       }
-      return { action, game: { ...game, story: { ...game.story, staged: queue, running: action } } }
+      // Conversations are started with talk(), and nobody reports their end.
+      const running = action && kindOf(action.start) === 'dialogue' ? null : action
+      let after: Game<W> = { ...game, story: { ...game.story, staged: queue, running } }
+      const waiting = after.story.open?.waiting
+      if (waiting && running?.id !== waiting.staged && !queue.some((s) => s.id === waiting.staged)) after = talks.abandon(after)
+      return { action, game: after }
     },
+    preflight: (game, interaction) => decide(new Draft(engine, game), interaction),
+    talk: (game, it) => talks.talk(game, it),
+    choose: (talk, option, how) => talks.choose(talk, option, how),
+    answer: (talk, answer) => talks.answer(talk, answer),
+    leave: (talk) => talks.leave(talk),
+    resume: (game) => talks.resume(game),
+    why: (talk) => talk.trace,
     mayDie: (_, character) => content.killable(character),
     mayLose: (_, item) => !(content.find('item', item)?.story ?? false),
     journal: (game) => journal(new Draft(engine, game).reader()),
+    texts: () => textsOf(content),
     save: (game) => saveGame(game, host),
     load(text) {
-      const { game, notes, changed } = loadGame(text, content, host)
+      const { game: saved, notes, changed } = loadGame(text, content, host)
+      const { open } = saved.story
+      const game = open && !talks.exists(open.dialogue, open.node) ? talks.abandon(saved) : saved
       return { game: changed ? commit(new Draft(engine, game), true).game : game, notes }
     },
   }
