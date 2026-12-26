@@ -1,0 +1,17 @@
+{
+  "name": "@fukuro/story",
+  "version": "0.1.0",
+  "description": "Headless engine for quests and dialogues. Knows no rules and no particular game",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts",
+    "./node": "./src/node.ts"
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  }
+}
