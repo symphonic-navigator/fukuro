@@ -1,0 +1,37 @@
+// An ability in words, for the card beside a slot and for the book.
+import type { Ability } from '@fukuro/crpg'
+import { look, profile, type Cost, type GameState } from '@fukuro/rules'
+import { Facts } from '@fukuro/ui'
+import type { ReactNode } from 'react'
+import { markOf, symbolOf } from '../game/symbols.ts'
+import { content } from '../studio.ts'
+import { signed } from './parts.tsx'
+
+export const COST: Record<Cost, string> = { free: 'Free', swift: 'Swift action', immediate: 'Immediate action', move: 'Move action', standard: 'Standard action', 'full-round': 'Whole turn', '1-round': 'A full round' }
+const SAVES = { fort: 'Fortitude', ref: 'Reflex', will: 'Will' }
+const EFFECTS = { negates: 'negates', half: 'for half', partial: 'partly' }
+
+function facts(ability: Ability, state: GameState, id: string): [string, ReactNode][] {
+  const list: [string, ReactNode][] = []
+  if (ability.weapon) {
+    const weapon = ability.weapon
+    look(state, content, (w) => {
+      const p = profile(w, id, weapon, { thrown: ability.shortcut.kind === 'attack' && ability.shortcut.thrown })
+      const query = { tags: p.tags, weapon: p.ref, ability: p.ability, strength: p.strength }
+      const damage = w.stat(id, 'damage.weapon', query).total
+      list.push(['Attack', signed(w.stat(id, 'attack', query).total)], ['Damage', `${p.dice}${damage ? ` ${signed(damage)}` : ''}, ×${p.crit[1]}`])
+    })
+  }
+  const action = ability.action && content.has(ability.action) ? content.action(ability.action) : null
+  if (action?.save && ability.spell) list.push([action.save.harmless ? 'Save (harmless)' : 'Save', `${SAVES[action.save.type]} ${ability.spell.dc} ${EFFECTS[action.save.effect]}`])
+  if (action?.attack) list.push(['Aim', 'Touch attack'])
+  if (ability.range > 0) list.push(['Range', `${ability.range} feet`])
+  if (ability.left !== null) list.push(['Left', String(ability.left)])
+  if (ability.spell && ability.spell.failure > 0) list.push(['Fails in this armor', `${ability.spell.failure}%`])
+  return list
+}
+export function AbilityFacts({ ability, state, id, children }: { ability: Ability; state: GameState; id: string; children?: ReactNode }) {
+  const { glyph, color } = symbolOf(ability, state, content)
+  const line = [ability.spell ? `${ability.spell.level === 0 ? 'Cantrip' : `Level ${ability.spell.level}`}` : '', COST[ability.cost]].filter(Boolean).join(', ')
+  return <Facts glyph={glyph} color={color} name={ability.name} line={line} cost={markOf(ability.cost)} text={ability.text} facts={facts(ability, state, id)} problem={ability.problem}>{children}</Facts>
+}

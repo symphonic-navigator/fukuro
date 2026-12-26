@@ -1,0 +1,71 @@
+// Which symbol and which colour stands for what a hero can do, and the drawn face of a creature.
+import type { Ability } from '@fukuro/crpg'
+import type { Look } from '@fukuro/render'
+import type { Action, Content, GameState, World } from '@fukuro/rules'
+import type { Face, GlyphName, Mark } from '@fukuro/ui'
+import { colorOfAction } from './cues.ts'
+import { lookOf, shapeOf } from './looks.ts'
+
+export interface Symbol { glyph: GlyphName; color: string }
+
+/** Symbols for single spells and abilities. Whatever is missing here gets one from what it does. */
+const ACTIONS: Record<string, GlyphName> = {
+  'action.bane': 'skull', 'action.battle-rage': 'rage', 'action.bless': 'bless', 'action.break-free': 'lock', 'action.bulls-strength': 'bull', 'action.burning-hands': 'fan', 'action.channel-destruction': 'skull',
+  'action.channel-healing': 'sun', 'action.channel-healing-selective': 'sun', 'action.cleave': 'cleave', 'action.color-spray': 'prism', 'action.combat-expertise': 'duel', 'action.command': 'word',
+  'action.cure-light-wounds': 'heal', 'action.cure-moderate-wounds': 'heal', 'action.cure-serious-wounds': 'heal', 'action.daze': 'spiral', 'action.deadly-aim': 'aim', 'action.dispel-magic': 'unravel', 'action.divine-favor': 'star',
+  'action.enlarge-person': 'grow', 'action.fight-defensively': 'guard', 'action.fire-bolt': 'flame', 'action.fireball': 'fireball', 'action.force-missile': 'missiles', 'action.hand-of-the-apprentice': 'throw', 'action.haste': 'wing',
+  'action.hold-person': 'lock', 'action.invisibility': 'unseen', 'action.lightning-bolt': 'bolt', 'action.mage-armor': 'armor', 'action.magic-missile': 'missiles', 'action.mirror-image': 'mirror', 'action.power-attack': 'power',
+  'action.prayer': 'bless', 'action.ray-of-frost': 'frost', 'action.rebuke-death': 'heart', 'action.scorching-ray': 'ray', 'action.searing-light': 'ray', 'action.shield': 'shield', 'action.shield-of-faith': 'ward',
+  'action.sleep': 'sleep', 'action.slow': 'snail', 'action.spiritual-weapon': 'spirit', 'action.stabilize': 'drop', 'action.strength-surge': 'fist', 'action.summon-monster-1': 'paw', 'action.wake': 'rise',
+  'action.web': 'web',
+}
+const BY_DAMAGE: Record<string, GlyphName> = { fire: 'flame', cold: 'frost', electricity: 'bolt', acid: 'drop', force: 'missiles', negative: 'skull', positive: 'sun' }
+const BY_SCHOOL: Record<string, GlyphName> = { abjuration: 'ward', conjuration: 'star', divination: 'eye', enchantment: 'spiral', evocation: 'ray', illusion: 'mirror', necromancy: 'skull', transmutation: 'grow' }
+const WEAPONS: Record<string, GlyphName> = {
+  greatsword: 'greatsword', falchion: 'sword', dagger: 'dagger', greataxe: 'greataxe', axe: 'axe', sword: 'sword', hammer: 'hammer', club: 'mace', mace: 'mace', flail: 'mace', glaive: 'spear', spear: 'spear', staff: 'staff', crossbow: 'crossbow', bow: 'bow', sling: 'sling',
+}
+const MOVES: Record<string, GlyphName> = {
+  charge: 'charge', step: 'step', withdraw: 'withdraw', trip: 'trip', disarm: 'disarm', delay: 'hourglass', 'total-defense': 'guard', 'enemy-approaches': 'eye-near', 'enemy-casts': 'eye-spell', 'enemy-attacks': 'eye-blade', search: 'search',
+}
+const STEEL = '#e8dcc4', MOVE = '#f0c35a', TACTIC = '#9fbce0', STANCE = '#f09a5e', POTION = '#ff86a5'
+
+export function symbolOfAction(action: Action): Symbol {
+  const guess = action.damage.map((d) => BY_DAMAGE[d.type]).find(Boolean) ?? (action.heal ? 'heal' : BY_SCHOOL[action.spell?.school ?? '']) ?? 'star'
+  return { glyph: ACTIONS[action.id] ?? guess, color: colorOfAction(action) }
+}
+export function symbolOf({ shortcut, weapon, on }: Ability, state: GameState, content: Content): Symbol {
+  switch (shortcut.kind) {
+    case 'attack': {
+      const item = weapon ? state.items[weapon] : undefined
+      if (item) return { glyph: shortcut.thrown ? 'throw' : (WEAPONS[shapeOf(item.base, content)] ?? 'sword'), color: STEEL }
+      return { glyph: /bite/.test(shortcut.hand) ? 'bite' : /claw/.test(shortcut.hand) ? 'claw' : 'fist', color: STEEL }
+    }
+    case 'full-attack': return { glyph: shortcut.style.length === 0 ? 'flurry' : /shot|bow/.test(shortcut.style[0]!) ? 'volley' : 'blades', color: STEEL }
+    case 'order': return { glyph: MOVES[shortcut.order]!, color: TACTIC }
+    case 'delay': return { glyph: 'hourglass', color: TACTIC }
+    case 'potion': return { glyph: 'potion', color: POTION }
+    case 'spell': case 'action': {
+      const id = shortcut.kind === 'spell' ? shortcut.spell : shortcut.action
+      if (!content.has(id)) return { glyph: 'star', color: STEEL }
+      const symbol = symbolOfAction(content.action(id))
+      return on === null || shortcut.kind === 'spell' ? symbol : { ...symbol, color: STANCE }
+    }
+    default: return { glyph: MOVES[shortcut.kind]!, color: MOVE }
+  }
+}
+export const markOf = (cost: Ability['cost']): Mark => (cost === 'full-round' || cost === '1-round' ? 'whole' : cost === 'immediate' ? 'swift' : cost)
+
+/** Symbols for what lies on a creature. */
+const EFFECTS: [RegExp, GlyphName][] = [
+  [/bless|prayer/, 'bless'], [/bane|shaken|fright|fear/, 'skull'], [/asleep|unconscious|knocked/, 'sleep'], [/prone/, 'trip'], [/web|entangled/, 'web'], [/held|halted|paraly|stun/, 'lock'], [/daze|confus/, 'spiral'], [/blind/, 'unseen'],
+  [/bleed|poison|dying/, 'drop'], [/haste/, 'wing'], [/slow/, 'snail'], [/invisib/, 'unseen'], [/mirror/, 'mirror'], [/faith|shield/, 'shield'], [/armor/, 'armor'], [/bull/, 'bull'], [/enlarge/, 'grow'], [/rage/, 'rage'], [/favor/, 'star'], [/defen/, 'guard'], [/power/, 'power'],
+]
+export const symbolOfEffect = (feature: string, harms: boolean): Symbol => ({ glyph: EFFECTS.find(([pattern]) => pattern.test(feature))?.[1] ?? 'star', color: harms ? '#ff8a75' : '#8fe0c8' })
+
+export function faceFrom(look: Look): Face {
+  if (look.asset === 'figure.spider') return { kind: 'spider' }
+  if (look.asset === 'figure.beast') return { kind: 'beast', fur: String(look['fur'] ?? '#6f6a66'), snout: look['kind'] === 'dog' || look['kind'] === 'wolf' ? 'long' : 'short' }
+  const { skin, hair, cloth, trim, eyes, ears, nose, tusks, beard, bones, ghost, hat } = look as Face
+  return Object.fromEntries(Object.entries({ skin, hair, cloth, trim, eyes, ears, nose, tusks, beard, bones, ghost, hat }).filter(([, value]) => value !== undefined)) as Face
+}
+export const faceOf = (w: World, id: string): Face => faceFrom(lookOf(w, id))

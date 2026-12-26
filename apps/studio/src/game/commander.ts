@@ -1,8 +1,9 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
 import {
-  areaPreview, canReach, currentActor, fullAttack, hitChance, lengthOf, look, mainWeapon, optionsFor, previewAttack, profile, space, threatenedSquares, threatLow,
+  areaPreview, canReach, currentActor, fullAttack, hitChance, lengthOf, look, mainWeapon, optionsFor, previewAttack, profile, space, threatenedSquares, threatLow, together,
   type AimedOption, type AnyCommand, type AttackSlot, type CountedPart, type GameState, type Options, type Point, type SpellOption, type World,
 } from '@fukuro/rules'
+import { delayTargets, kit, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays } from '@fukuro/render'
 import type { Session } from './session.ts'
 
@@ -10,7 +11,7 @@ export type Armed =
   | { kind: 'attack'; weapon: string; thrown: boolean }
   | { kind: 'full-attack'; style: string[] }
   | { kind: 'charge' } | { kind: 'trip' } | { kind: 'disarm' }
-  | { kind: 'step' } | { kind: 'withdraw' }
+  | { kind: 'step' } | { kind: 'withdraw' } | { kind: 'delay' }
   | { kind: 'spell'; spell: string; book: string; level: number }
   | { kind: 'action'; action: string }
 export interface Hint {
@@ -32,6 +33,7 @@ export class Commander {
   defensive = false
   hit: Hit | null = null
   #listeners = new Set<() => void>()
+  #kits: { state: GameState; of: Map<string, Ability[]> } | null = null
   #cache: { state: GameState; options: Options | null; threatened: Set<string>; walks: Map<string, Options['moves'][number] | null> } | null = null
   #version = 0
   /** The strike at the end of a walk. */
@@ -90,6 +92,79 @@ export class Commander {
     this.armed = JSON.stringify(armed) === JSON.stringify(this.armed) ? null : armed
     this.chosen = []
     this.#changed()
+  }
+  /** Everything a creature can do, also when it isn't its turn. */
+  kitOf(id: string): Ability[] {
+    const { state } = this.session.snapshot
+    if (this.#kits?.state !== state) this.#kits = { state, of: new Map() }
+    const old = this.#kits.of.get(id)
+    if (old) return old
+    const abilities = kit(state, this.session.content, id)
+    this.#kits.of.set(id, abilities)
+    return abilities
+  }
+  /** Who can act right now and may take over from each other. */
+  get group(): string[] { return this.actor ? this.#read((w) => together(w)) : [] }
+  /** Lets another one of the group go on. */
+  switchTo(id: string): boolean {
+    const { actor, group } = this
+    if (!actor || id === actor || !group.includes(id)) return false
+    this.order({ type: 'switch', actor, to: id })
+    return true
+  }
+  /** Does what lies in a slot, or gets it ready to be aimed. Says what is in the way. */
+  use(shortcut: Shortcut): string | null {
+    const { actor } = this
+    if (!actor) return 'nobody waits for an order'
+    const key = JSON.stringify(shortcut)
+    const ability = this.kitOf(actor).find((a) => JSON.stringify(a.shortcut) === key)
+    if (!ability) return 'not there now'
+    if (ability.problem !== null) return ability.problem
+    const { content } = this.session
+    // What works around the one who does it has nothing to aim at.
+    const aimless = (id: string) => { const { kind } = content.action(id).target; return kind === 'self' }
+    switch (shortcut.kind) {
+      case 'attack': this.arm({ kind: 'attack', weapon: ability.weapon!, thrown: shortcut.thrown }); break
+      case 'full-attack': this.arm({ kind: 'full-attack', style: shortcut.style }); break
+      case 'order': this.order(shortcut.order === 'total-defense' || shortcut.order === 'search' ? { type: shortcut.order, actor } : { type: 'ready', actor, trigger: shortcut.order }); break
+      case 'spell': {
+        const { spell, book, level } = shortcut
+        if (aimless(spell)) this.order({ type: 'cast', actor, book, spell, level, defensive: this.defensive })
+        else this.arm({ kind: 'spell', spell, book, level })
+        break
+      }
+      case 'action':
+        if (ability.on !== null || aimless(shortcut.action)) this.order({ type: 'use', actor, action: shortcut.action })
+        else this.arm({ kind: 'action', action: shortcut.action })
+        break
+      case 'potion': this.order({ type: 'use-item', actor, item: ability.item! }); break
+      default: this.arm({ kind: shortcut.kind })
+    }
+    return null
+  }
+  /** Is this what is being aimed? */
+  isArmed({ shortcut, weapon }: Ability): boolean {
+    const { armed } = this
+    if (!armed || armed.kind !== shortcut.kind) return false
+    switch (shortcut.kind) {
+      case 'attack': return armed.kind === 'attack' && armed.weapon === weapon && armed.thrown === shortcut.thrown
+      case 'full-attack': return armed.kind === 'full-attack' && armed.style.join() === shortcut.style.join()
+      case 'spell': return armed.kind === 'spell' && armed.spell === shortcut.spell && armed.book === shortcut.book && armed.level === shortcut.level
+      case 'action': return armed.kind === 'action' && armed.action === shortcut.action
+      default: return true
+    }
+  }
+  /** Whether a click on a portrait means this creature as a target. */
+  aimsAt(id: string): boolean {
+    if (this.armed?.kind !== 'delay' && this.aiming()?.option.kind !== 'creatures') return false
+    const intent = this.intent(this.#on(id))
+    return intent !== null && !('problem' in intent)
+  }
+  clickOn(id: string): void { this.click(this.#on(id)) }
+  pointAt(id: string): void { this.point(this.#on(id)) }
+  #on(id: string): Hit {
+    const at = this.middleOf(id)
+    return { point: at, square: at && { x: Math.floor(at.x), y: Math.floor(at.y) }, actor: id, thing: null }
   }
   setDefensive(on: boolean): void {
     this.defensive = on
@@ -182,6 +257,7 @@ export class Commander {
     if (!options || !actor) return []
     const aim = this.aiming()
     const list = aim?.option.kind === 'creatures' ? aim.option.targets : armed?.kind === 'charge' || armed?.kind === 'trip' || armed?.kind === 'disarm' ? options[armed.kind] : null
+    if (armed?.kind === 'delay') return delayTargets(this.session.snapshot.state)
     const ids = list ? list.filter((t) => t.problem === null).map((t) => t.target) : this.#read((w) => w.present().filter((id) => w.isUp(id) && !w.isAlly(actor, id)))
     const from = this.middleOf(actor)!
     const far = (id: string) => { const at = this.middleOf(id); return at ? Math.hypot(at.x - from.x, at.y - from.y) : Infinity }
@@ -215,6 +291,10 @@ export class Commander {
       if (!repeats && this.chosen.includes(hit.actor)) return { problem: 'already chosen' }
       const all = [...this.chosen, hit.actor]
       return all.length >= aim.option.count ? { command: this.#commandFor(all, null)! } : { choose: hit.actor }
+    }
+    if (armed?.kind === 'delay') {
+      if (!hit.actor) return null
+      return this.targets().includes(hit.actor) ? { command: { type: 'delay', actor, after: hit.actor } } : { problem: 'does not act later this round' }
     }
     const moving = armed?.kind === 'step' || (stepping && armed === null) ? 'step' : armed?.kind === 'withdraw' ? 'withdraw' : 'move'
     const enemy = hit.actor && hit.actor !== actor && !this.#read((w) => w.isAlly(actor, hit.actor!) || w.creature(hit.actor!).dead) ? hit.actor : null
@@ -314,6 +394,7 @@ export class Commander {
       }
       return result
     }
+    if (armed?.kind === 'delay') return { ...result, marked: this.targets() }
     const steppingNow = armed?.kind === 'step' || (stepping && armed === null)
     if (steppingNow) squares.reach = options.steps.map((s) => `${s.x},${s.y}`)
     else if (armed === null || armed.kind === 'withdraw') {
@@ -382,6 +463,7 @@ export class Commander {
     }
     if (!('command' in intent)) return null
     const { command } = intent
+    if (command.type === 'delay') return { title: `Act after ${name(command.after)}`, lines: ['Ends this turn for now'], sums: [] }
     if (intent.then && command.type === 'move') {
       const path = command.path as Point[]
       const hint = this.#attackHint(intent.then, options, this.#standingAt(path.at(-1)!))

@@ -45,6 +45,11 @@ const SHAPES: [RegExp, string][] = [
 ]
 const GLOWS: Record<string, string> = { 'feature.flaming': '#ff8a3a', 'feature.frost': '#8fe0ff', 'feature.shock': '#b9a6ff', 'feature.holy': '#fff0b0', 'feature.vicious': '#ff3a5a' }
 
+export const shapeOf = (item: string, content: Content): string => {
+  const weapon = content.item(item).weapon
+  return SHAPES.find(([pattern]) => pattern.test(item))?.[1] ?? (weapon?.melee ? (weapon.hands === 'two' ? 'greatsword' : 'sword') : 'bow')
+}
+
 /** A number that depends only on the text, to give every hero a face of their own. */
 function hash(text: string): number {
   let h = 7
@@ -64,7 +69,7 @@ function gear(w: World, creature: CreatureState): Partial<Look> {
     if (definition.armor?.kind === 'shield') result['shield'] = /tower/.test(item.base) ? 'tower' : /heavy/.test(item.base) ? 'heater' : 'round'
     if (slot === 'cloak') result['cloak'] = '#5a2f6a'
     if (!definition.weapon) continue
-    const shape = SHAPES.find(([pattern]) => pattern.test(item.base))?.[1] ?? (definition.weapon.melee ? (definition.weapon.hands === 'two' ? 'greatsword' : 'sword') : 'bow')
+    const shape = shapeOf(item.base, w.content)
     result[slot === 'main-hand' ? 'weapon' : 'offHand'] = shape
     const magic = item.properties.map((p) => GLOWS[p.split(':')[0]!]).find(Boolean) ?? (item.enhancement >= 2 ? '#7aa2ff' : undefined)
     if (slot === 'main-hand' && magic) result['weaponGlow'] = magic

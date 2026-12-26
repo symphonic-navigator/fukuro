@@ -25,9 +25,14 @@ export function nearest(from: Box, boxes: Box[], way: Direction): number | null 
 
 const MARK = 'data-pad-on'
 const WALKABLE = 'button, select, summary, input[type=checkbox], input[type=range]'
-/** Where the buttons are that count now: an open dialog, then a question, then everything. */
-const area = (): ParentNode => [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.querySelector('[role=alertdialog]') ?? document
-const walkable = (root: ParentNode): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(WALKABLE)].filter((it) => it.checkVisibility({ visibilityProperty: true }))
+/** Where the buttons are that count now: an open dialog, then a question, then a window with what belongs to it, then everything. */
+function areas(): ParentNode[] {
+  const asked = PadFocus.asked
+  if (asked) return [asked]
+  const open = document.querySelector('[data-ui-window]')
+  return open ? [open, ...document.querySelectorAll('[data-ui-beside]')] : [document]
+}
+const walkable = (roots: ParentNode[]): HTMLElement[] => roots.flatMap((root) => [...root.querySelectorAll<HTMLElement>(WALKABLE)]).filter((it) => !it.closest('[data-ui-skip]') && it.checkVisibility({ visibilityProperty: true }))
 
 export class PadFocus {
   #on: HTMLElement | null = null
@@ -36,11 +41,11 @@ export class PadFocus {
   /** What the marked button does, or why it can't. */
   get words(): { text: string; bad: boolean } | null {
     if (!this.#on) return null
-    const text = this.#on.title || this.#on.closest('label')?.innerText.split('\n').at(-1) || ''
-    return { text, bad: (this.#on as HTMLButtonElement).disabled === true }
+    const text = this.#on.title || this.#on.closest('label')?.innerText.split('\n').at(-1) || this.#on.getAttribute('aria-label') || ''
+    return { text, bad: (this.#on as HTMLButtonElement).disabled === true || this.#on.ariaDisabled === 'true' }
   }
   /** Something to be answered now. */
-  static get asked(): HTMLElement | null { return document.querySelector<HTMLElement>('dialog[open]') ?? document.querySelector<HTMLElement>('[role=alertdialog]') }
+  static get asked(): HTMLElement | null { return [...document.querySelectorAll<HTMLElement>('dialog[open]')].at(-1) ?? document.querySelector<HTMLElement>('[role=alertdialog]') }
 
   mark(element: HTMLElement | null): void {
     if (element === this.#on) return
@@ -52,10 +57,10 @@ export class PadFocus {
   }
   /** Marks the first button that can be pressed inside the first of these places that has one. */
   enter(...places: string[]): boolean {
-    const root = area()
+    const roots = areas()
     for (const place of [...places, null]) {
-      const inside = place === null ? root : root.querySelector(place)
-      const all = inside ? walkable(inside) : []
+      const inside = place === null ? roots : roots.flatMap((root) => [...(root instanceof Element && root.matches(place) ? [root] : []), ...root.querySelectorAll(place)])
+      const all = walkable(inside)
       const open = all.filter((it) => !(it as HTMLButtonElement).disabled)
       const first = open.find((it) => it instanceof HTMLButtonElement) ?? open[0] ?? all[0]
       if (!first) continue
@@ -66,23 +71,23 @@ export class PadFocus {
   }
   /** React may have taken the marked button away, or a dialog lies above it: the closest one takes over. */
   keep(...places: string[]): void {
-    const root = area()
-    if (this.#on?.isConnected && root.contains(this.#on) && this.#on.checkVisibility({ visibilityProperty: true })) {
+    const roots = areas()
+    if (this.#on?.isConnected && roots.some((root) => root.contains(this.#on)) && this.#on.checkVisibility({ visibilityProperty: true })) {
       this.#box = this.#on.getBoundingClientRect()
       return
     }
-    const all = walkable(root)
+    const all = walkable(roots)
     const old = this.#box
     const gone = this.#on
     this.#on = null
     gone?.removeAttribute(MARK)
-    if (root !== document || !old || all.length === 0) return void this.enter(...places)
+    if (PadFocus.asked || !old || all.length === 0) return void this.enter(...places)
     const far = (it: HTMLElement) => { const b = it.getBoundingClientRect(); return Math.hypot(b.left - old.left, b.top - old.top) }
     this.mark(all.reduce((a, b) => (far(b) < far(a) ? b : a)))
   }
   move(way: Direction): void {
     if (!this.#on) return
-    const all = walkable(area())
+    const all = walkable(areas())
     const boxes: Box[] = all.map((it) => it.getBoundingClientRect())
     const from = boxes[all.indexOf(this.#on)]
     const next = from ? nearest(from, boxes, way) : null

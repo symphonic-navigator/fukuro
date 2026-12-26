@@ -1,35 +1,38 @@
-// The fight: who comes when, the log, and what the one whose turn it is can do.
-import { currentActor, look, SLOTS, type AnyCommand, type Cost } from '@fukuro/rules'
+// The fight on the screen: order of turns, log, questions, dock and pages.
+import { currentActor, SLOTS } from '@fukuro/rules'
 import type { LogLine } from '@fukuro/crpg'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { SIDE_COLORS } from '../game/looks.ts'
-import type { Armed, Commander } from '../game/commander.ts'
-import { content, type Studio } from '../studio.ts'
-import { describeItem, fitsInto, SLOT_NAMES } from './items.ts'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import type { Commander } from '../game/commander.ts'
+import type { Studio } from '../studio.ts'
+import { Dock } from './Dock.tsx'
+import { HeroWindow } from './HeroWindow.tsx'
+import { describeItem } from './items.ts'
 import { PadBar } from './PadBar.tsx'
 import { Numbers } from './Numbers.tsx'
 import { Parts, Pick } from './parts.tsx'
+import { Strip } from './Strip.tsx'
+import { FightWheel } from './FightWheel.tsx'
 
 export function Play({ studio }: { studio: Studio }) {
   const commander = studio.commander!
   const { session } = commander
   const { shown, question, log, busy, notice } = session.snapshot
   const { side } = studio
+  const desk = studio.desk!
   const setSide = studio.showSide.bind(studio)
-  const withPad = studio.pad.active
   const encounter = shown.encounter!
   const over = encounter.winner !== null && !busy
   const { inspected } = studio
   useEffect(() => {
-    const cover = () => studio.cover(0, side && innerWidth >= 900 ? 376 : 0, 120, withPad ? 150 : 110)
+    const cover = () => studio.cover(0, side && innerWidth >= 900 ? 376 : 0, 130, innerHeight <= 820 ? 190 : 230)
     cover()
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)
-  }, [side, studio, withPad])
+  }, [side, studio])
   return (
     <>
-      <Order studio={studio} />
-      <aside className={`panel absolute bottom-40 right-2 top-32 flex w-[min(360px,calc(100vw-16px))] flex-col p-2 sm:bottom-36 ${side === null ? 'hidden' : ''}`}>
+      <Strip studio={studio} />
+      <aside className={`panel absolute bottom-60 right-2 top-36 flex w-[min(360px,calc(100vw-16px))] flex-col p-2 ${side === null ? 'hidden' : ''}`}>
         <div className="mb-2 flex gap-2" role="tablist">
           <button role="tab" className="btn flex-1" aria-selected={side === 'log'} onClick={() => setSide('log')}>Combat log</button>
           <button role="tab" className="btn flex-1" aria-selected={side === 'numbers'} onClick={() => setSide('numbers')}>Creature</button>
@@ -37,12 +40,14 @@ export function Play({ studio }: { studio: Studio }) {
         </div>
         {side === 'log' ? <Log lines={log} /> : <Someone studio={studio} id={(inspected && shown.creatures[inspected] ? inspected : null) ?? currentActor(encounter)} />}
       </aside>
-      {side === null && <button className="btn absolute right-2 top-32" onClick={() => setSide('log')}>Combat log</button>}
+      {side === null && <button className="btn absolute right-2 top-36" onClick={() => setSide('log')}>Combat log</button>}
+      {desk.page && !over && <HeroWindow studio={studio} />}
       <PointerHint studio={studio} commander={commander} />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)] justify-items-center gap-2 p-2 *:pointer-events-auto">
-        {notice && <button role="status" className="panel border-blood px-4 py-1.5" onClick={() => session.dismiss()}>{notice}</button>}
+      <FightWheel studio={studio} />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)] justify-items-center gap-1.5 p-1.5">
+        {notice && <button role="status" className="panel pointer-events-auto border-blood px-4 py-1.5" onClick={() => session.dismiss()}>{notice}</button>}
         {question && (
-          <div role="alertdialog" aria-label="Question" className="panel grid max-w-xl gap-2 border-jade p-4">
+          <div role="alertdialog" aria-label="Question" className="panel pointer-events-auto grid max-w-xl gap-2 border-jade p-4">
             <p className="text-lg font-bold">{question.prompt}</p>
             {typeof question.about['chance'] === 'number' && <p className="text-dim">{question.about['chance']}% to hit</p>}
             <div className="flex flex-wrap gap-2">
@@ -51,36 +56,10 @@ export function Play({ studio }: { studio: Studio }) {
             </div>
           </div>
         )}
-        {over ? <Ending studio={studio} /> : <Actions commander={commander} />}
+        {over ? <Ending studio={studio} /> : <Dock studio={studio} />}
         <PadBar studio={studio} />
       </div>
     </>
-  )
-}
-
-function Order({ studio }: { studio: Studio }) {
-  const { shown } = studio.session!.snapshot
-  const encounter = shown.encounter!
-  const current = currentActor(encounter)
-  const health = look(shown, content, (w) => Object.fromEntries(encounter.order.filter((e) => shown.creatures[e.creature]).map(({ creature: id }) => [id, { hp: w.hp(id), max: w.stat(id, 'hp').total, up: w.isUp(id) }])))
-  return (
-    <div className="absolute inset-x-2 top-16 flex justify-center">
-      <ol className="panel flex max-w-full items-stretch gap-1 overflow-x-auto p-1" aria-label="Order of turns">
-        <li className="title grid flex-none place-items-center px-3 text-xl">{encounter.surprise ? 'Surprise' : `Round ${encounter.round}`}</li>
-        {encounter.order.filter((e) => shown.creatures[e.creature]).map(({ creature: id }) => {
-          const creature = shown.creatures[id]!
-          const { hp, max, up } = health[id]!
-          return (
-            <li key={id} className="flex-none">
-              <button className={`relative grid min-w-20 rounded px-2.5 pb-2 pt-0.5 text-left ${id === current ? 'bg-bone text-ground' : 'hover:bg-raised'} ${up ? '' : 'opacity-50'}`} onClick={() => { studio.inspect(id); studio.stage?.focus(id) }} aria-current={id === current}>
-                <span className="font-bold">{creature.name}</span><span className="text-sm opacity-75">{creature.dead ? 'dead' : `${hp} HP`}{creature.controller === 'ai' ? '' : ' · me'}</span>
-                <span className="absolute inset-x-2 bottom-1 h-1 overflow-hidden rounded bg-ground/40"><i className="block h-full rounded" style={{ width: `${Math.max(0, Math.min(1, hp / Math.max(1, max))) * 100}%`, background: creature.side === 'heroes' ? SIDE_COLORS.heroes : SIDE_COLORS.monsters }} /></span>
-              </button>
-            </li>
-          )
-        })}
-      </ol>
-    </div>
   )
 }
 
@@ -103,7 +82,7 @@ function Log({ lines }: { lines: LogLine[] }) {
   )
 }
 
-function Someone({ studio, id }: { studio: Studio; id: string | null }) {
+export function Someone({ studio, id }: { studio: Studio; id: string | null }) {
   const session = studio.session!
   const { shown } = session.snapshot
   if (!id || !shown.creatures[id]) return null
@@ -169,102 +148,11 @@ function PointerHint({ studio, commander }: { studio: Studio; commander: Command
   )
 }
 
-const COST: Record<Cost, string> = { free: 'free', swift: 'swift', immediate: 'immediate', move: 'move', standard: 'standard', 'full-round': 'whole turn', '1-round': 'a full round' }
-type Menu = 'spells' | 'more' | null
-function Actions({ commander }: { commander: Commander }) {
-  const { options, armed, session } = commander
-  const [menu, setMenu] = useState<Menu>(null)
-  const actor = options?.actor
-  useEffect(() => setMenu(null), [actor])
-  if (!options || !actor) {
-    const { shown, busy } = session.snapshot
-    const current = shown.encounter ? currentActor(shown.encounter) : null
-    return <div className="panel flex items-center gap-3 px-4 py-2"><span>{current ? `${shown.creatures[current]?.name} acts` : ''}</span>{busy && <button className="btn" onClick={() => session.skip()}>Skip</button>}</div>
-  }
-  const { state } = session.snapshot
-  const creature = state.creatures[actor]!
-  const { turn } = options
-  const button = (key: string, label: string, act: Armed | (() => void), problem: string | null, note?: string) => (
-    <button key={key} className="btn" disabled={problem !== null} title={problem ?? note} aria-pressed={typeof act !== 'function' && JSON.stringify(armed) === JSON.stringify(act)} onClick={() => { setMenu(null); if (typeof act === 'function') act(); else commander.arm(act) }}>{label}</button>
-  )
-  const order = (command: AnyCommand) => () => commander.order(command)
-  const none = (list: { problem: string | null }[], otherwise: string) => (list.some((t) => t.problem === null) ? null : (list[0]?.problem ?? otherwise))
-  const hands = Object.values(state.items).filter((i) => i.where.at === 'carried' && i.where.creature === actor && (fitsInto(i.base, 'main-hand') || fitsInto(i.base, 'off-hand')))
-  const here = state.encounter!.positions[actor]!
-  const lying = Object.values(state.items).filter((i) => i.where.at === 'ground' && i.where.point && Math.max(Math.abs(i.where.point.x - here.x), Math.abs(i.where.point.y - here.y)) <= 2)
-  const nameOf = (i: (typeof hands)[number]) => describeItem({ item: i.base, ...(i.name ? { name: i.name } : {}), enhancement: i.enhancement, masterwork: i.masterwork, properties: i.properties })
-  const aim = commander.aiming()
-  const later = state.encounter!.order.slice(state.encounter!.current + 1).filter((e) => state.creatures[e.creature] && !state.creatures[e.creature]!.dead)
-  const stances = options.actions.filter((a) => a.toggled !== null)
-  const spellLevels = [...new Set(options.spells.map((s) => s.level))].sort()
-  return (
-    <>
-      {menu && (
-        <div data-pad="menu" className="panel grid max-h-[45dvh] w-[min(720px,calc(100vw-16px))] gap-3 overflow-y-auto p-3">
-          {menu === 'spells' && (
-            <>
-              <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={commander.defensive} onChange={(e) => commander.setDefensive(e.target.checked)} />Cast defensively: no attacks of opportunity, but a concentration check</label>
-              {spellLevels.map((level) => (
-                <div key={level} className="grid gap-1.5"><h3 className="font-bold">Level {level}</h3>
-                  <div className="flex flex-wrap gap-1.5">{options.spells.filter((s) => s.level === level).map((s) => button(`${s.book}${s.spell}`, `${s.name}${Number.isFinite(s.left) && s.left !== 1 ? ` ×${s.left}` : ''}`, s.kind === 'self' && content.action(s.spell).target.kind === 'self' ? order({ type: 'cast', actor, book: s.book, spell: s.spell, level: s.level, defensive: commander.defensive }) : { kind: 'spell', spell: s.spell, book: s.book, level: s.level }, s.problem, `${s.text} (${COST[s.cost]}${s.range > 0 ? `, ${s.range} feet` : ''})`))}</div></div>
-              ))}
-            </>
-          )}
-          {menu === 'more' && (
-            <>
-              <div className="flex flex-wrap gap-1.5">
-                {button('trip', 'Trip', { kind: 'trip' }, none(options.trip, 'nobody there'))}
-                {button('disarm', 'Disarm', { kind: 'disarm' }, none(options.disarm, 'nobody there'))}
-                {button('withdraw', 'Withdraw', { kind: 'withdraw' }, turn.standard >= 1 && turn.move >= 1 && !turn.moved && !turn.stepped && options.moves.length > 0 ? null : 'needs a whole turn', 'Leave a fight: the first square does not provoke')}
-                {button('defense', 'Total defense', order({ type: 'total-defense', actor }), options.totalDefense, '+4 to AC until the next turn')}
-                {button('search', 'Search', order({ type: 'search', actor }), options.search, 'Look for hidden things within 10 feet. Move action')}
-                {([['enemy-approaches', 'Strike who comes close'], ['enemy-casts', 'Strike who casts'], ['enemy-attacks', 'Strike who attacks']] as const).map(([trigger, label]) => button(trigger, label, order({ type: 'ready', actor, trigger }), options.totalDefense, 'Wait with an attack until it happens; ends the turn'))}
-              </div>
-              {later.length > 0 && turn.standard >= 1 && !turn.moved && !turn.stepped && <label className="flex items-center gap-2"><span className="flex-none">Act later, after</span><Pick label="Act after" value="" empty="Choose" onPick={(after) => { if (after) commander.order({ type: 'delay', actor, after }) }} options={later.map((e) => ({ value: e.creature, label: state.creatures[e.creature]!.name }))} /></label>}
-              {(options.potions.length > 0 || hands.length > 0 || lying.length > 0) && (
-                <div className="flex flex-wrap gap-1.5">
-                  {options.potions.map((p) => button(p.item, `Drink ${p.name}`, order({ type: 'use-item', actor, item: p.item }), p.problem, 'Standard action, provokes'))}
-                  {hands.flatMap((i) => (['main-hand', 'off-hand'] as const).filter((slot) => fitsInto(i.base, slot) && !(slot === 'off-hand' && content.item(i.base).weapon)).map((slot) => button(`${i.id}${slot}`, `Draw ${nameOf(i)}`, order({ type: 'equip', actor, item: i.id, slot }), turn.move >= 1 || turn.standard >= 1 ? null : 'no move action left', `Into the ${SLOT_NAMES[slot].toLowerCase()}, a move action`)))}
-                  {lying.map((i) => button(i.id, `Pick up ${nameOf(i)}`, order({ type: 'pick-up', actor, item: i.id }), turn.move >= 1 || turn.standard >= 1 ? null : 'no move action left', 'Move action, provokes'))}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
-      <div data-pad="actions" className="panel w-max max-w-full p-2">
-        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-          <b className="title text-2xl">{creature.name}</b>
-          <span className="flex gap-3 text-[15px]">{([['Standard', turn.standard], ['Move', turn.move], ['Swift', turn.swift]] as const).map(([name, left]) => <span key={name} className={left >= 1 ? '' : 'text-dim line-through'}><span className={left >= 1 ? 'text-jade' : ''}>{left >= 1 ? '●' : '○'}</span> {name}</span>)}</span>
-          {aim ? (
-            <span className="flex items-center gap-2 text-jade">{aim.option.name}{aim.option.kind === 'creatures' && aim.option.count > 1 ? `: ${commander.chosen.length} of ${aim.option.count}` : ''}
-              {(aim.option.kind === 'self' || commander.chosen.length > 0) && <button className="btn btn-main" onClick={() => commander.confirm()}>Do it</button>}
-              <button className="btn" onClick={() => commander.arm(null)}>Cancel</button></span>
-          ) : armed && <button className="btn" onClick={() => commander.arm(null)}>Cancel</button>}
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {options.standUp === null && button('stand', 'Stand up', order({ type: 'stand-up', actor }), null, 'Move action, provokes')}
-          {options.attacks.map((a) => button(`${a.weapon}${a.thrown}`, `${a.thrown ? 'Throw ' : ''}${a.name}`, { kind: 'attack', weapon: a.weapon, thrown: a.thrown }, a.problem, 'One attack, standard action'))}
-          {(options.fullAttack.running || options.fullAttack.slots.length > 1 || options.styles.length > 0) && button('full', options.fullAttack.running ? `Next attack (${options.fullAttack.slots.length} left)` : `Full attack ×${options.fullAttack.slots.length}`, { kind: 'full-attack', style: [] }, options.fullAttack.problem, 'All attacks, needs a whole turn')}
-          {!options.fullAttack.running && options.styles.map((s) => button(s.id, s.name, { kind: 'full-attack', style: [s.id] }, options.fullAttack.problem, 'A full attack in this style'))}
-          {button('charge', 'Charge', { kind: 'charge' }, none(options.charge, 'nobody there'), '+2 to hit, −2 to AC, needs a whole turn')}
-          {button('step', '5-foot step', { kind: 'step' }, options.steps.length > 0 ? null : 'not now', 'Does not provoke. Also: Shift and click')}
-          {options.actions.filter((a) => a.toggled === null).map((a) => button(a.id, `${a.name}${a.uses === null ? '' : ` ×${a.uses}`}`, a.kind === 'self' && content.action(a.id).target.kind === 'self' ? order({ type: 'use', actor, action: a.id }) : { kind: 'action', action: a.id }, a.problem, `${a.text} (${COST[a.cost]})`))}
-          {stances.map((a) => <button key={a.id} className="btn" aria-pressed={a.toggled!} disabled={a.problem !== null} title={a.problem ?? a.text} onClick={order({ type: 'use', actor, action: a.id })}>{a.name}</button>)}
-          {options.spells.length > 0 && <button className="btn" aria-expanded={menu === 'spells'} onClick={() => setMenu(menu === 'spells' ? null : 'spells')}>Spells</button>}
-          <button className="btn" aria-expanded={menu === 'more'} onClick={() => setMenu(menu === 'more' ? null : 'more')}>More</button>
-          <button className="btn btn-main" onClick={order({ type: 'end-turn', actor })}>End turn</button>
-        </div>
-      </div>
-    </>
-  )
-}
-
 function Ending({ studio }: { studio: Studio }) {
   const { shown } = studio.session!.snapshot
   const { winner, round } = shown.encounter!
   return (
-    <div data-pad="ending" className="panel grid justify-items-center gap-3 px-6 py-4 text-center">
+    <div data-pad="ending" className="panel pointer-events-auto grid justify-items-center gap-3 px-6 py-4 text-center">
       <h2 className="title text-4xl">{winner === 'heroes' ? 'The heroes win' : winner === 'monsters' ? 'The monsters win' : 'Nobody is left standing'}</h2>
       <p className="text-dim">After {round} {round === 1 ? 'round' : 'rounds'}.</p>
       <div className="flex flex-wrap justify-center gap-2">

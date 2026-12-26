@@ -469,8 +469,20 @@ export const COMMANDS = {
       entry!.initiative = encounter.order[index]!.initiative
       encounter.order.splice(index + 1, 0, entry!)
       encounter.current--
-      combat.endTurn(w)
+      encounter.waiting.push(c.actor)
+      combat.passTurn(w)
     },
+  }),
+  switch: command({
+    doc: 'Let a friend act in the middle of the turn. Possible among creatures of one side that follow each other in the order and are played by the same hand. The turn waits and goes on later.',
+    schema: z.strictObject({ type: z.literal('switch'), actor, to: z.string() }),
+    turn: true,
+    problem: (w, c) => firstProblem(
+      c.to === c.actor ? 'acts already' : null, w.state.creatures[c.to] ? null : 'no such creature',
+      () => (w.isUp(c.to) && w.rule(c.to, 'can-act') ? null : 'cannot act now'),
+      () => (combat.together(w).includes(c.to) ? null : `does not act together with ${w.name(c.actor)}`),
+    ),
+    run: (w, c) => combat.switchTurn(w, c.to),
   }),
   'end-turn': command({
     doc: 'Finish the turn.',

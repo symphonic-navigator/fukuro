@@ -3,7 +3,7 @@ import {
   answer, currentActor, execute, loadGame, openQuestion, saveGame,
   type AnyCommand, type Content, type GameEvent, type GameState, type Question, type Result,
 } from '@fukuro/rules'
-import { chooseCommand, decide, describeAll, SceneSchema, type LogLine, type Scene } from '@fukuro/crpg'
+import { BarSchema, chooseCommand, decide, describeAll, SceneSchema, type Bar, type LogLine, type Scene } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
@@ -27,13 +27,15 @@ export interface Snapshot {
 }
 const LONGEST = 5000
 
-export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[] }
+export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, Bar> }
 
 export class Session {
   readonly scene: Scene
   /** Entry of the scene → creature. */
   readonly ids: Record<string, string>
   readonly content: Content
+  /** Skill bars the player has changed, by creature. They are saved with the fight. */
+  bars: Record<string, Bar>
   #screen: Screen
   #now: Snapshot
   #listeners = new Set<() => void>()
@@ -44,7 +46,8 @@ export class Session {
   #closed = false
   #lineId = 0
 
-  constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [] }: Beginning) {
+  constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {} }: Beginning) {
+    this.bars = bars
     this.ids = ids
     this.scene = scene
     this.content = content
@@ -158,13 +161,13 @@ export class Session {
   // ---- saving ----
 
   save(): string {
-    return JSON.stringify({ format: 'fukuro-studio-save', scene: this.scene, ids: this.ids, log: this.#now.log.slice(-300), game: JSON.parse(saveGame(this.#now.state)) })
+    return JSON.stringify({ format: 'fukuro-studio-save', scene: this.scene, ids: this.ids, bars: this.bars, log: this.#now.log.slice(-300), game: JSON.parse(saveGame(this.#now.state)) })
   }
 }
 
 export type LoadedSession = ({ ok: true; notes: string[] } & Beginning) | { ok: false; problems: string[] }
 export function readSave(text: string, content: Content): LoadedSession {
-  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; game?: unknown }
+  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; game?: unknown }
   try {
     raw = JSON.parse(text)
   } catch {
@@ -174,7 +177,8 @@ export function readSave(text: string, content: Content): LoadedSession {
   const scene = SceneSchema.safeParse(raw.scene)
   if (!scene.success) return { ok: false, problems: ['The scene inside this save cannot be read.'] }
   const known = z.record(z.string(), z.string()).safeParse(raw.ids ?? {})
+  const bars = z.record(z.string(), BarSchema).safeParse(raw.bars ?? {})
   const game = loadGame(JSON.stringify(raw.game), content)
   if (!game.ok) return game
-  return { ok: true, scene: scene.data, ids: known.data ?? {}, state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: game.notes }
+  return { ok: true, scene: scene.data, ids: known.data ?? {}, bars: bars.data ?? {}, state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: game.notes }
 }

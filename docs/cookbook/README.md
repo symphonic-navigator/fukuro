@@ -7,6 +7,10 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add, drop, merge or replace a skill, also with code of its own | [add-a-skill.md](add-a-skill.md) |
 | Ask for a skill check from a dialogue, a quest or a handler | [ask-for-a-skill-check.md](ask-for-a-skill-check.md) |
 | Hide something that the heroes have to find | [hide-something.md](hide-something.md) |
+| Draw a new symbol for a skill, spell or condition | [add-a-symbol.md](add-a-symbol.md) |
+| Add a part to the interface library | [add-a-ui-component.md](add-a-ui-component.md) |
+| Add a page to the book of a hero | [add-a-hero-page.md](add-a-hero-page.md) |
+| Give a controller button something to do | [add-a-controller-button.md](add-a-controller-button.md) |
 | Add a weapon, item, feature, spell, class, archetype, monster, path or handler | no recipe yet: [the authoring guide](../authoring/README.md) |
 
 Every stat, tag, rule, moment and handler: [the reference](../authoring/reference.md).

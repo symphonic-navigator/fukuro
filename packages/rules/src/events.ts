@@ -37,7 +37,7 @@ export type EventBody =
   | { type: 'left'; who: string }
   | { type: 'initiative'; order: { creature: string; initiative: number }[] }
   | { type: 'round'; round: number; surprise: boolean }
-  | { type: 'turn'; who: string }
+  | { type: 'turn'; who: string; again?: boolean }
   | { type: 'combat-ended'; winner: string }
   | { type: 'rested'; who: string[] }
   | { type: 'note'; who: string; feature: string; text: string; data: Record<string, Json> }

@@ -23,7 +23,7 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
 
   switch (event.type) {
     case 'round': return line('turn', event.surprise ? 'Surprise round' : `Round ${event.round}`)
-    case 'turn': return line('quiet', `${name(event.who)} acts.`)
+    case 'turn': return line('quiet', `${name(event.who)} ${event.again ? 'goes on' : 'acts'}.`)
     case 'attack': {
       const verb = { hit: 'hits', critical: 'scores a critical hit against', miss: 'misses', concealed: 'strikes past', negated: 'would hit, but not' }[event.outcome]
       const how = event.opportunity ? 'takes the opening and ' : ''

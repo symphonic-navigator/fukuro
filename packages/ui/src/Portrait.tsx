@@ -1,0 +1,75 @@
+// A drawn stand-in for a portrait, from the same words that describe the figure on the table. A picture, if there is one, wins.
+export interface Face {
+  kind?: 'humanoid' | 'beast' | 'spider'
+  skin?: string; hair?: string; cloth?: string; trim?: string; eyes?: string
+  ears?: 'pointed' | 'big'; nose?: 'long'; tusks?: boolean; beard?: string; bones?: boolean; ghost?: boolean
+  hat?: 'wizard' | 'hood' | 'helmet'
+  fur?: string; snout?: 'long' | 'short'
+}
+/** A painted portrait, 5 by 7. `frame` is the square over the face: its left and top as shares of the picture, its side as a share of the width. */
+export interface Picture { src: string; frame?: { x: number; y: number; side: number } }
+const shade = (color: string, by: number) => `color-mix(in oklab, ${color}, ${by < 0 ? 'black' : 'white'} ${Math.abs(by)}%)`
+
+export function Portrait({ face, picture, name, back = '#3a262a' }: { face: Face; picture?: Picture | undefined; name: string; back?: string }) {
+  if (picture) {
+    const { x, y, side } = picture.frame ?? { x: 0, y: 0, side: 1 }
+    return <svg className="ui-portrait" viewBox={`${x * 5} ${y * 7} ${side * 5} ${picture.frame ? side * 5 : 7}`} preserveAspectRatio="xMidYMid slice" role="img" aria-label={name}><image href={picture.src} width="5" height="7" preserveAspectRatio="xMidYMid slice" /></svg>
+  }
+  const { kind = 'humanoid' } = face
+  return (
+    <svg className="ui-portrait" viewBox="0 0 64 72" preserveAspectRatio="xMidYMid slice" role="img" aria-label={name}>
+      <rect width="64" height="72" fill={back} />
+      <circle cx="32" cy="26" r="30" fill={shade(back, 16)} />
+      {kind === 'humanoid' ? <Humanoid {...face} /> : kind === 'spider' ? <Spider {...face} /> : <Beast {...face} />}
+      <path d="M0 72V58Q32 68 64 58V72Z" fill="#0005" />
+    </svg>
+  )
+}
+function Humanoid({ skin = '#d9a07a', hair = '#4a2d1c', cloth = '#6a5a44', trim = '#c9a13b', eyes = '#231712', ears, nose, tusks, beard, bones, ghost, hat }: Face) {
+  const dark = shade(skin, -28)
+  return (
+    <g opacity={ghost ? 0.75 : 1}>
+      {hat === 'hood' && <path d="M10 60Q8 8 32 6 56 8 54 60Z" fill={shade(cloth, -25)} />}
+      {!hat && !bones && <path d="M15 40Q12 10 32 10 52 10 49 40Z" fill={hair} />}
+      <path d={bones ? 'M26 44h12v28H26Z' : 'M24 44h16v14H24Z'} fill={dark} />
+      <path d="M4 72Q6 54 24 53L32 61 40 53Q58 54 60 72Z" fill={cloth} />
+      <path d="M24 53 32 61 40 53" fill="none" stroke={trim} strokeWidth="2.5" />
+      {ears === 'big' && <path d="M18 30 3 22 17 40ZM46 30 61 22 47 40Z" fill={dark} />}
+      {ears === 'pointed' && <path d="M18 32 9 20 18 40ZM46 32 55 20 46 40Z" fill={skin} />}
+      <path d="M18 26Q18 13 32 13 46 13 46 26 46 40 39 46 32 51 25 46 18 40 18 26Z" fill={skin} />
+      <path d="M32 13Q46 13 46 26 46 40 39 46 35 49 32 49Q41 34 32 13Z" fill={dark} opacity=".45" />
+      {bones ? <path d="M22 26a4.5 5 0 1 0 9 0 4.5 5 0 1 0-9 0ZM33 26a4.5 5 0 1 0 9 0 4.5 5 0 1 0-9 0ZM32 34l2.5 4h-5Z" fill="#1a1210" /> : <path d="M22 24.500q4-2.5 8 0M34 24.500q4-2.5 8 0" stroke={shade(hair, -20)} strokeWidth="2" fill="none" />}
+      <circle cx="26.5" cy="28.5" r="2.1" fill={eyes} /><circle cx="37.5" cy="28.5" r="2.1" fill={eyes} />
+      {!bones && <path d={nose === 'long' ? 'M32 28 38 39 31 38Z' : 'M32 29l2.5 6h-4Z'} fill={dark} />}
+      <path d={bones ? 'M25 42h14M28 40v5M32 40v5M36 40v5' : 'M28 41q4 2 8 0'} stroke="#4a2018" strokeWidth="1.8" fill="none" />
+      {tusks && <path d="M26 42l1-6 2.5 6ZM38 42l-1-6-2.5 6Z" fill="#efe6cf" />}
+      {beard && <path d="M18 30Q20 38 26 38 32 35 38 38 44 38 46 30 48 52 32 60 16 52 18 30Z" fill={beard} />}
+      {!hat && !bones && <path d="M18 27Q19 15 34 14 46 15 46 27 41 19 32 19 23 19 18 27Z" fill={hair} />}
+      {hat === 'hood' && <path d="M17 34Q15 12 32 11 49 12 47 34 44 19 32 18 20 19 17 34Z" fill={cloth} />}
+      {hat === 'helmet' && <><path d="M15 30Q14 8 32 7 50 8 49 30L45 32Q44 22 32 21 20 22 19 32Z" fill="#9aa3ad" /><path d="M30 7h4v27h-4Z" fill="#c9d0d6" /></>}
+      {hat === 'wizard' && <><path d="M18 20 36-6 47 20Z" fill={cloth} /><path d="M6 22Q32 12 58 22 32 30 6 22Z" fill={shade(cloth, -18)} /><path d="M18 19Q32 14 46 19" stroke={trim} strokeWidth="3" fill="none" /></>}
+    </g>
+  )
+}
+function Beast({ fur = '#7a6248', eyes = '#ffd86a', snout = 'long' }: Face) {
+  const dark = shade(fur, -30)
+  return (
+    <>
+      <path d="M6 72Q8 46 32 44 56 46 58 72Z" fill={dark} />
+      <path d="M14 28 12 6 27 17ZM50 28 52 6 37 17Z" fill={dark} />
+      <path d="M12 28Q14 14 32 14 50 14 52 28 50 38 42 42L38 56Q32 60 26 56L22 42Q14 38 12 28Z" fill={fur} />
+      <path d="M26 34h12l-1 20q-5 4-10 0Z" fill={shade(fur, 25)} />
+      <path d={snout === 'long' ? 'M27 50h10l-3 5h-4Z' : 'M28 46h8l-2 4h-4Z'} fill="#1a1210" />
+      <path d="M19 28l8 3-6 2ZM45 28l-8 3 6 2Z" fill={eyes} />
+    </>
+  )
+}
+function Spider({ eyes = '#ff6a4a' }: Face) {
+  return (
+    <>
+      <path d="M24 34 8 16 2 40M24 40 8 40 4 62M40 34 56 16 62 40M40 40 56 40 60 62" fill="none" stroke="#1d1517" strokeWidth="4" strokeLinejoin="round" />
+      <circle cx="32" cy="26" r="15" fill="#2c2023" /><circle cx="32" cy="44" r="12" fill="#1d1517" />
+      {[[26, 42], [38, 42], [30, 47], [34, 47], [22, 47], [42, 47]].map(([x, y]) => <circle key={`${x},${y}`} cx={x} cy={y} r="2" fill={eyes} />)}
+    </>
+  )
+}
