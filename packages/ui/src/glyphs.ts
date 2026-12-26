@@ -77,6 +77,12 @@ export const GLYPHS = {
   camera: ['f M4 10h6l3-4h6l3 4h6v16H4Z', 'h M16 13a5 5 0 1 0 .01 0Z'],
   gear: ['f M13 3h6l1 4 3 2 4-1 3 5-3 3v2l3 3-3 5-4-1-3 2-1 4h-6l-1-4-3-2-4 1-3-5 3-3v-2l-3-3 3-5 4 1 3-2Z', 'h M16 12a4.5 4.5 0 1 0 .01 0Z'],
   notes: ['f M12 24a4.6 3.8 0 1 1-9.2 0a4.6 3.8 0 1 1 9.2 0Z', 'f M28 20a4.6 3.8 0 1 1-9.2 0a4.6 3.8 0 1 1 9.2 0Z', 'o M11 24V8l16-4v16', 'o M11 13l16-4'],
+  head: ['f M5 19C5 8 10 4 16 4s11 4 11 15v7h-6v-7h-3v9h-4v-9h-3v7H5Z', 'h M16 5v9'],
+  necklace: ['o M5 4c1 11 6 15 11 15S26 15 27 4', 'f M16 18l5 5-5 6-5-6Z', 'h M16 21v4'],
+  cloak: ['f M12 5h8l2 4 6 18c-3 1-5-1-6 1-2-2-4 0-6 0s-4-2-6 0c-1-2-3 0-6-1l6-18Z', 'h M16 10v16M12 12l-2 13M20 12l2 13'],
+  belt: ['f M2 11h28v10H2Z', 'h M11 9h10v14H11ZM16 16h5M25 16h.1M7 16h.1'],
+  glove: ['f M10 28V18l-5-5 3-3 4 4V4h3v8h1V3h3v9h1V5h3v8h1V8h3v12l-3 8Z', 'h M11 24h13'],
+  ring: ['o M16 12a8.5 8.5 0 1 0 .01 0Z', 'f M11 3h10l2 4-7 6-7-6Z', 'h M10 7h12'],
   done: ['o M5 17l8 8L27 7'],
   star: ['f M16 3l3.5 9H29l-7.5 6L24 28l-8-6-8 6 2.5-10L3 12h9.500Z'],
 } as const satisfies Record<string, readonly string[]>

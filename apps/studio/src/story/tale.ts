@@ -5,7 +5,7 @@ import {
 } from '@fukuro/crpg'
 import { cutSquares, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { checkKind, facesOf, look, seededDice, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
+import { checkKind, execute, facesOf, look, seededDice, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import type { CheckView, Game, JournalEntry, OptionView, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
@@ -643,6 +643,18 @@ export class Tale {
 
   // ---- what the story starts ----
 
+  /** Somebody puts something on or takes it off. Says why not, if it can't be done. */
+  dress(command: AnyCommand): string | null {
+    if (!this.roaming) return 'not now'
+    this.#sync()
+    const done = execute(this.game.world.game, command, this.#o.content)
+    if (done.status !== 'done') return done.status === 'rejected' ? done.reason : 'not now'
+    this.game = { ...this.game, world: { ...this.game.world, game: done.state } }
+    this.session.put(done.state, done.events)
+    this.#o.screen.setActors(this.#views(this.people))
+    this.#o.changed()
+    return null
+  }
   /** What the player has changed by other means, such as who plays whom, belongs to the story too. */
   #sync(): void {
     const { state } = this.session.real

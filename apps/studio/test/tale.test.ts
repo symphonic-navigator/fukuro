@@ -86,6 +86,20 @@ describe('walking through the tavern', () => {
     await tale.leave()
     expect(tale.roaming).toBe(true)
   })
+  it('between talks and fights the party can dress, and the story keeps it', async () => {
+    const game = open()
+    const { tale, ids, session, seen } = game
+    const pell = ids['pell']!
+    const armor = () => Object.values(session.snapshot.state.items).find((i) => i.base === 'item.chain-shirt' && i.where.at !== 'ground' && i.where.creature === pell)!
+    await tale.start()
+    expect(tale.dress({ type: 'stow', actor: pell, item: armor().id })).toBeNull()
+    expect(armor().where.at).toBe('carried')
+    expect(tale.game.world.game.items[armor().id]!.where.at).toBe('carried')
+    expect(seen.actors.find((a) => a.id === pell)!.look['armor']).toBe('none')
+    expect(tale.dress({ type: 'stow', actor: pell, item: armor().id })).toBe('is not worn')
+    await clickOn(game, ids['hedda']!)
+    expect(tale.dress({ type: 'equip', actor: pell, item: armor().id, slot: 'armor' })).toBe('not now')
+  })
   it('whoever is selected goes first and speaks', async () => {
     const game = open({ leader: 'dagna' })
     await game.tale.start()

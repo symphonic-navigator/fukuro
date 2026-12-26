@@ -26,7 +26,7 @@ import { keep, listScenes, recall, storeScene, storeSave } from './storage.ts'
 import { Closeup } from './story/closeup.ts'
 import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale } from './story/tale.ts'
-import { currentActor, look } from '@fukuro/rules'
+import { currentActor, look, type AnyCommand } from '@fukuro/rules'
 
 export const content = rulesContent(definitions, itemsOfStories(stories, definitions))
 export const library = new Library(stories, content)
@@ -364,6 +364,12 @@ export class Studio {
   pictureFrom(portrait: Portrait, health = 1, whole = false): Picture | undefined {
     const src = this.album.find(pictureNow(portrait, { health })) ?? this.album.find(portrait.picture)
     return src ? { src, ...(whole ? {} : { frame: portrait.frame }) } : undefined
+  }
+  /** Puts something on, takes it off, picks it up: an order in a fight, done at once between fights. Says why not. */
+  dress(command: AnyCommand): string | null {
+    if (this.tale && !this.commander?.session.snapshot.state.encounter) return this.tale.dress(command)
+    this.commander?.order(command)
+    return null
   }
   /** Changes the portrait in the fight, and in the scene, so that the next fight has it too. */
   setPortrait(id: string, portrait: Portrait | null): void {
