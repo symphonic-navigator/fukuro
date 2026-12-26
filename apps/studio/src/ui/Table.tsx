@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Hit } from '@fukuro/render'
 import { Pilot } from '../pad/pilot.ts'
-import type { RawPad } from '../pad/read.ts'
+import type { RawPad } from '@fukuro/ui'
 import type { Studio } from '../studio.ts'
 
 interface Finger { x: number; y: number }
@@ -122,12 +122,13 @@ export function Table({ studio }: { studio: Studio }) {
       canvas.addEventListener('contextmenu', menu)
 
       const held = new Set<string>()
+      let byMouse = false
       const typing = (event: KeyboardEvent) => /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)
       const keydown = (event: KeyboardEvent) => {
         if (event.key === 'Shift') studio.setStepping(true)
         if (typing(event) || document.querySelector('dialog[open]')) return
         const key = event.key.toLowerCase()
-        const { editor, commander } = studio
+        const { editor, commander, desk } = studio
         if (event.ctrlKey || event.metaKey) {
           if (studio.mode !== 'edit') return
           if (key === 'z') (event.preventDefault(), event.shiftKey ? editor.redo() : editor.undo())
@@ -137,11 +138,26 @@ export function Table({ studio }: { studio: Studio }) {
           return
         }
         held.add(key)
-        if (key === 'escape') commander ? commander.cancel() : editor.select(null)
+        if (key === 'escape') commander ? (desk!.lay(null) || desk!.close() || commander.cancel()) : editor.select(null)
         if (key === 'g' && !event.repeat) studio.set({ showGrid: !studio.settings.showGrid })
         if (key === 'c' && !event.repeat) studio.set({ showCamera: !studio.settings.showCamera })
-        if (commander) {
+        if (commander && desk) {
           const { actor } = commander
+          const digit = /^Digit(\d)$/.exec(event.code)?.[1]
+          if (digit && !event.repeat && !document.querySelector('[role=alertdialog]')) {
+            const slot = ((Number(digit) + 9) % 10) + (event.shiftKey ? 10 : 0)
+            // In the book a number puts what is pointed at there. Elsewhere it uses what lies there.
+            const chosen = desk.page && desk.selected ? commander.kitOf(desk.selected).find((a) => a.key === desk.chosen) : undefined
+            if (chosen) desk.put(slot, chosen.shortcut)
+            else if (!desk.page) desk.use(slot)
+          }
+          // Whoever walks through the buttons with the Tab key can go on doing so.
+          if (key === 'tab' && (byMouse || event.target === document.body)) (event.preventDefault(), desk.next(event.shiftKey ? -1 : 1))
+          else if (key === 'tab') byMouse = false
+          if (key === 'b' && !event.repeat) desk.toggle()
+          if (key === 'h' && !event.repeat) desk.toggle('hero')
+          if (key === 'i' && !event.repeat) desk.toggle('gear')
+          if (key === 'l' && !event.repeat) studio.showSide(studio.side === 'log' ? null : 'log')
           if (key === 'enter') commander.confirm()
           if (key === ' ' && (event.target as HTMLElement).tagName !== 'BUTTON') {
             event.preventDefault()
@@ -163,7 +179,7 @@ export function Table({ studio }: { studio: Studio }) {
       addEventListener('keyup', keyup)
       addEventListener('blur', blur)
       // Whoever takes the mouse or taps gets it back. A nudge of the table is not enough.
-      const mouse = (event: PointerEvent) => { if (studio.pad.active && (event.type === 'pointerdown' || Math.abs(event.movementX) + Math.abs(event.movementY) > 2)) studio.setPad({ active: false }) }
+      const mouse = (event: PointerEvent) => { byMouse ||= event.type === 'pointerdown'; if (studio.pad.active && (event.type === 'pointerdown' || Math.abs(event.movementX) + Math.abs(event.movementY) > 2)) studio.setPad({ active: false }) }
       addEventListener('pointermove', mouse, true)
       addEventListener('pointerdown', mouse, true)
       const pilot = new Pilot(studio, stage)

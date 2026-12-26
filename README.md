@@ -18,7 +18,9 @@ pnpm dev                       # the same in the browser, at http://localhost:51
 
 In Studio, pick a creature or a wall on the left and click into the scene. Everything about the selected thing is on the right: equipment, designed items, builds, numbers that unfold. **Fight** starts the fight. Drag with the left button to move the view, with the right button to turn it; the wheel zooms. **Grid** (or G) hides the lines between the squares; in a fight they show only while you plan. There the camera also keeps one angle, shows only a part of a large scene, and goes along with whoever has the turn, until you move it yourself. **Camera** (or C) shows its position, rotation, tilt and zoom, and can lift its limits.
 
-**With a controller:** press any button and the Studio changes over, touch the mouse and it changes back. The left stick points, the right stick turns the view (left and right) and zooms (forward and back). A walks or strikes, B takes back, X opens the actions, LB and RB go from target to target, LT held makes a 5-foot step, RT shows the numbers, Y held ends the turn. The line at the bottom always says what the buttons do. All connected devices are read, because the dongles of some keyboards and mice also call themselves controllers.
+**In a fight** the party stands at the bottom, and above it the skill bar of the hero who is selected. A symbol that is dim says why when you point at it. Heroes who follow each other in the order of turns are joined at the top and can act in any order: click another portrait in the middle of a turn, and the first one goes on later. **Book** (B) has the pages of every hero: numbers, skills, spells, gear. Drag a symbol onto the bar, or point at it and press a number. 1 to 0 use the upper row, with Shift the lower one; Tab goes to the next hero. Bars are remembered and saved with the fight.
+
+**With a controller:** press any button and the Studio changes over, touch the mouse and it changes back. The left stick points, the right stick turns the view (left and right) and zooms (forward and back). A walks, strikes or uses, B takes back, X goes into the skill bar and from there into the book. LB and RB go from target to target, LT to the next hero, Y held ends the turn. LT or RT held opens a wheel: the party, or pages and panels. The right stick pressed makes a 5-foot step. The line at the bottom always says what the buttons do. All connected devices are read, because the dongles of some keyboards and mice also call themselves controllers.
 
 Settings has the picture quality; Low is made for weak graphics chips, and FSR 1 (on by default) draws fewer pixels at any quality and enlarges them; **Show pictures per second** tells whether it helps. Under **Place** a scene can sit in a whole landscape instead of on a flat floor: `scenes/cave-lake.yaml` is a cave with a lake, where the shore, the rocks and the jetty decide which squares are open.
 
@@ -38,8 +40,9 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 |---|---|---|
 | [`packages/rules`](packages/rules) | The rules engine. One pure function: state and command in, new state and events out. | nothing |
 | [`packages/rules-data`](packages/rules-data) | The content: classes, spells, monsters, items as YAML, plus handlers. | `rules` |
-| [`packages/crpg`](packages/crpg) | Party, scenes, simple enemy AI, combat log, simulator. | `rules` |
+| [`packages/crpg`](packages/crpg) | Party, scenes, simple enemy AI, combat log, simulator, and the list of what a hero can do. | `rules` |
 | [`packages/render`](packages/render) | The stage: light, figures, effects, overlays, camera. WebGPU, or WebGL 2 where that is missing. | nothing of ours |
+| [`packages/ui`](packages/ui) | The interface library: symbols, portraits, slots, windows, wheels, and controller input. Knows no rules. | nothing of ours |
 | [`assets/base`](assets/base) | Placeholder walls, props, figures and a cave landscape, all made by code. | `render` |
 | [`assets/heroes`](assets/heroes) | Heroes from model files, with animations and voices. The files are not in the repository; without them a figure made by code stands in. | `render`, `assets/base` |
 | [`apps/studio`](apps/studio) | Editor and sandbox. `pnpm build` in there makes a static page. | everything |
@@ -59,6 +62,8 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 | `pnpm explain` | What a definition does, who uses it, where a number comes from |
 | `pnpm reference` | Writes the list of all hooks after you changed some |
 | `pnpm sim` | Simulates fights |
+
+**The interface:** [design](docs/specs/2026-12-26-gui-design.md); recipes for symbols, parts, pages and controller buttons are in [docs/cookbook](docs/cookbook).
 
 **Your own weapons, spells, classes, monsters and mythic paths:** [docs/authoring](docs/authoring/README.md).
 

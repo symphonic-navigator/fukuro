@@ -52,13 +52,13 @@ The house rules come first: a button means the same everywhere, and nothing the 
 | A | go, strike | use | press, take, put |
 | B | take back | back to the table | put back, close |
 | X | into the bar | open the book here | put on the bar |
-| Y | hold: end the turn | empty the slot | empty the slot |
+| Y | hold: end the turn | hold: end the turn | use now; on a slot: empty it |
 | LB, RB | previous, next target | previous, next hero | previous, next page |
 | LT | tap: next hero; hold: wheel of the party | same | previous hero |
-| RT | hold: wheel of the pages and panels | same | next hero |
+| RT | tap: numbers of the creature; hold: wheel of the pages and panels | same | next hero |
 | Right stick press | 5-foot step | | |
 
-Holding a trigger opens a wheel, the left stick points into it, letting go chooses. **(call)** The 5-foot step moved from LT to the right stick, and the numbers of a creature from RT into the wheel.
+Holding a trigger opens a wheel, the left stick points into it, letting go chooses. **(call)** Slots are emptied only while a page is open: at the table Y ends the turn, and nobody should lose a slot by letting go too early. The 5-foot step moved from LT to the right stick, and the numbers of a creature from RT into the wheel.
 
 ## The library: three ways, one choice
 

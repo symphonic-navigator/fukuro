@@ -1,0 +1,217 @@
+// What the player has in front of them during a fight: the party, the skill bars, the open page, and what is being carried.
+// Knows nothing about React and nothing about pixels, so mouse, keys and controller all go through here.
+import { clearSlot, defaultBar, freeSlot, keyOf, putInBar, type Ability, type Bar, type Shortcut } from '@fukuro/crpg'
+import type { Commander } from './commander.ts'
+
+export const PAGES = ['hero', 'skills', 'spells', 'gear'] as const
+export type PageId = (typeof PAGES)[number]
+export type WheelKind = 'party' | 'menu'
+
+export class Desk {
+  readonly commander: Commander
+  /** Whose bar and pages are shown. */
+  selected: string | null = null
+  page: PageId | null = null
+  /** The page that opens next time. */
+  #last: PageId = 'skills'
+  /** What the pages show closely. */
+  chosen: string | null = null
+  /** The thing in the hand, and the slot it was taken from. */
+  carried: { shortcut: Shortcut; from: number | null } | null = null
+  wheel: { kind: WheelKind; picked: number | null } | null = null
+  /** Why something didn't work, until something else happens. */
+  complaint: string | null = null
+  #auto = new Map<string, { bar: Bar; known: Set<string> }>()
+  #seen = new Map<string, Ability>()
+  #actor: string | null = null
+  #changed: () => void
+  #kept: (bars: Record<string, Bar>) => void
+
+  constructor(commander: Commander, changed: () => void = () => {}, kept: (bars: Record<string, Bar>) => void = () => {}) {
+    this.commander = commander
+    this.#changed = changed
+    this.#kept = kept
+    this.follow()
+  }
+
+  // ---- the party ----
+
+  /** Everyone on the side of the heroes, and whoever else the player plays. */
+  get party(): string[] {
+    const { creatures, encounter } = this.commander.session.snapshot.state
+    return Object.values(creatures).filter((c) => (c.side === 'heroes' || c.controller === 'player') && encounter?.positions[c.id]).map((c) => c.id)
+  }
+  /** After every change of the fight: whoever begins a turn is selected, and nobody stays selected who is gone. */
+  follow(): void {
+    const { actor } = this.commander
+    if (actor && actor !== this.#actor) {
+      this.selected = actor
+      this.complaint = null
+      this.carried = null
+    }
+    // While something plays nobody has an order to give, but it is still the same turn.
+    if (!this.commander.session.snapshot.busy) this.#actor = actor
+    const { party } = this
+    if (!this.selected || !party.includes(this.selected)) this.selected = party[0] ?? null
+  }
+  /** Selects a hero. If they can act right now, they take over. */
+  select(id: string): void {
+    this.complaint = null
+    this.carried = null
+    this.selected = id
+    this.chosen = null
+    if (!this.commander.switchTo(id)) this.#changed()
+  }
+  /** The next hero; while some of them share the time, the next one of these. */
+  next(way: 1 | -1 = 1): void {
+    const { group } = this.commander
+    const list = group.length > 1 && this.selected && group.includes(this.selected) && this.page === null ? this.party.filter((id) => group.includes(id)) : this.party
+    const index = list.indexOf(this.selected ?? '')
+    const id = list[(index + way + list.length) % list.length]
+    if (id && id !== this.selected) this.select(id)
+  }
+
+  // ---- the bar ----
+
+  bar(id: string): Bar {
+    const own = this.commander.session.bars[id]
+    if (own) return own
+    const abilities = this.commander.kitOf(id)
+    let auto = this.#auto.get(id)
+    if (!auto) {
+      if (abilities.length === 0) return defaultBar([])
+      auto = { bar: defaultBar(abilities), known: new Set(abilities.map((a) => a.key)) }
+      this.#auto.set(id, auto)
+    }
+    // A bar nobody has touched takes in what is new, but nothing in it changes its place.
+    for (const ability of abilities) {
+      if (auto.known.has(ability.key)) continue
+      auto.known.add(ability.key)
+      const slot = freeSlot(auto.bar)
+      if (slot !== null) auto.bar = putInBar(auto.bar, slot, ability.shortcut)
+    }
+    return auto.bar
+  }
+  isOwn(id: string): boolean { return this.commander.session.bars[id] !== undefined }
+  /** What lies in the slots. What the hero no longer has stays in its place and says so. */
+  slots(id: string): (Ability | null)[] {
+    const abilities = new Map(this.commander.kitOf(id).map((a) => [a.key, a]))
+    for (const [key, ability] of abilities) this.#seen.set(`${id} ${key}`, ability)
+    return this.bar(id).map((shortcut) => {
+      if (!shortcut) return null
+      const key = keyOf(shortcut)
+      const known = abilities.get(key)
+      if (known) return known
+      const old = this.#seen.get(`${id} ${key}`)
+      const base = { key, shortcut, group: 'ability', name: nameOf(shortcut, this.commander.session.content), text: '', cost: 'free', on: null, range: 0, action: null, weapon: null, item: null, spell: null } as const
+      return { ...base, ...old, left: 0, problem: 'not there now' }
+    })
+  }
+  #setBar(id: string, bar: Bar | null): void {
+    const { session } = this.commander
+    const { [id]: _, ...others } = session.bars
+    session.bars = bar ? { ...others, [id]: bar } : others
+    if (!bar) this.#auto.delete(id)
+    this.#kept(session.bars)
+    this.#changed()
+  }
+  put(slot: number, shortcut: Shortcut, from: number | null = null): void {
+    if (this.selected) this.#setBar(this.selected, putInBar(this.bar(this.selected), slot, shortcut, from))
+  }
+  /** Puts something into the first empty slot. Says whether there was one. */
+  add(shortcut: Shortcut): boolean {
+    if (!this.selected) return false
+    const bar = this.bar(this.selected)
+    if (bar.some((s) => s && keyOf(s) === keyOf(shortcut))) return this.complain('already on the bar'), false
+    const slot = freeSlot(bar)
+    if (slot === null) return this.complain('the bar is full'), false
+    this.put(slot, shortcut)
+    return true
+  }
+  clear(slot: number): void {
+    if (this.selected && this.bar(this.selected)[slot]) this.#setBar(this.selected, clearSlot(this.bar(this.selected), slot))
+  }
+  reset(): void { if (this.selected) this.#setBar(this.selected, null) }
+
+  // ---- carrying ----
+
+  take(shortcut: Shortcut, from: number | null = null): void {
+    this.carried = { shortcut, from }
+    this.complaint = null
+    this.#changed()
+  }
+  /** Lays down what is carried. Without a slot it goes back to where it was. */
+  lay(slot: number | null): boolean {
+    const { carried } = this
+    if (!carried) return false
+    this.carried = null
+    if (slot === null) this.#changed()
+    else this.put(slot, carried.shortcut, carried.from)
+    return true
+  }
+
+  // ---- using ----
+
+  complain(text: string): void {
+    this.complaint = text
+    this.#changed()
+  }
+  /** Uses what lies in a slot. Says whether it worked. */
+  use(slot: number): boolean {
+    const ability = this.selected ? this.slots(this.selected)[slot] : null
+    return ability ? this.useAbility(ability) : false
+  }
+  useAbility(ability: Ability): boolean {
+    const { commander, selected } = this
+    const name = (id: string) => commander.session.snapshot.state.creatures[id]!.name
+    if (selected && commander.actor !== selected) return this.complain(`It is not the turn of ${name(selected)}.`), false
+    const problem = commander.use(ability.shortcut)
+    if (problem) return this.complain(`${ability.name}: ${problem}.`), false
+    this.complaint = null
+    this.page = null
+    this.#changed()
+    return true
+  }
+
+  // ---- pages ----
+
+  open(page: PageId = this.#last, chosen: string | null = null): void {
+    this.page = page
+    this.chosen = chosen
+    if (page === 'skills' || page === 'spells') this.#last = page
+    this.#changed()
+  }
+  toggle(page?: PageId): void {
+    if (this.page !== null && (page === undefined || page === this.page)) this.close()
+    else this.open(page)
+  }
+  close(): boolean {
+    if (this.page === null) return false
+    this.page = null
+    this.carried = null
+    this.chosen = null
+    this.#changed()
+    return true
+  }
+  turn(way: 1 | -1): void {
+    if (this.page) this.open(PAGES[(PAGES.indexOf(this.page) + way + PAGES.length) % PAGES.length]!)
+  }
+  /** The page an ability stands on. */
+  openAt(ability: Ability): void { this.open(ability.group === 'spell' ? 'spells' : 'skills', ability.key) }
+  choose(key: string | null): void {
+    if (this.chosen === key) return
+    this.chosen = key
+    this.#changed()
+  }
+
+  setWheel(wheel: Desk['wheel']): void {
+    if (JSON.stringify(wheel) === JSON.stringify(this.wheel)) return
+    this.wheel = wheel
+    this.#changed()
+  }
+}
+const nameOf = (s: Shortcut, content: { action(id: string): { name: string }; item(id: string): { name: string } }): string => {
+  try {
+    return s.kind === 'spell' ? content.action(s.spell).name : s.kind === 'action' ? content.action(s.action).name : s.kind === 'potion' ? content.item(s.base).name : s.kind === 'attack' ? 'Attack' : s.kind
+  } catch { return 'Unknown' }
+}

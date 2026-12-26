@@ -2,11 +2,13 @@
 import definitions from 'virtual:rules-data'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { HERO_ASSETS } from '@fukuro/assets-heroes'
-import { begin, prepare, prepareNext, type Prepared, type Scene } from '@fukuro/crpg'
+import { BarSchema, begin, prepare, prepareNext, type Bar, type Prepared, type Scene } from '@fukuro/crpg'
+import type { Button, Hint } from '@fukuro/ui'
 import { Catalog, Stage, type Hit, type Limits, type Overlays, type Quality, type QualityChoice } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
 import { Editor } from './editor.ts'
 import { Commander } from './game/commander.ts'
+import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import { readSave, Session, type Beginning } from './game/session.ts'
 import { Speaker } from './game/speaker.ts'
@@ -34,7 +36,9 @@ export interface PadView {
   hud: boolean
   /** About the marked button. */
   words: { text: string; bad: boolean } | null
-  holding: boolean
+  holding: Button | null
+  /** What the buttons do right now. */
+  hints: Hint[]
   /** Where it points, in pixels of the window. Changes without a notice. */
   at: { x: number; y: number } | null
 }
@@ -46,6 +50,7 @@ export class Studio {
   mode: 'edit' | 'play' = 'edit'
   readonly editor = new Editor(content, catalog, EMPTY)
   commander: Commander | null = null
+  desk: Desk | null = null
   settings: Settings = { ...DEFAULTS, ...recall<Partial<Settings>>('settings', {}) }
   /** What the automatic quality has settled on. */
   quality: Quality = 'high'
@@ -57,7 +62,7 @@ export class Studio {
   stepping = false
   /** The camera has no limits for now. */
   freeCamera = false
-  pad: PadView = { active: false, type: 'xbox', hud: false, words: null, holding: false, at: null }
+  pad: PadView = { active: false, type: 'xbox', hud: false, words: null, holding: null, hints: [], at: null }
   /** The panel beside the fight. */
   side: Side = matchMedia('(min-width: 900px)').matches ? 'log' : null
   stage: Stage | null = null
@@ -143,7 +148,7 @@ export class Studio {
   setPad(part: Partial<PadView>): void {
     const old = this.pad
     this.pad = { ...old, ...part }
-    const shown = ({ active, type, hud, words, holding }: PadView) => JSON.stringify([active, type, hud, words, holding])
+    const shown = ({ active, type, hud, words, holding, hints }: PadView) => JSON.stringify([active, type, hud, words, holding, hints])
     if (shown(old) !== shown(this.pad)) this.#changed()
   }
   showSide(side: Side): void {
@@ -196,8 +201,13 @@ export class Studio {
     const session = new Session(content, {
       setActors: (views) => this.stage?.setActors(views), play: async (steps) => { await this.stage?.play(steps) }, skip: () => this.stage?.skip(),
     }, beginning)
+    // What the save brings counts more than what this browser remembers.
+    session.bars = { ...this.#oldBars(), ...session.bars }
     this.commander = new Commander(session)
+    const desk = new Desk(this.commander, () => this.#changed(), (bars) => keep('bars', { ...this.#oldBars(), ...bars, ...Object.fromEntries(desk.party.filter((id) => !bars[id]).map((id) => [id, undefined])) }))
+    this.desk = desk
     this.#unwatch = this.commander.subscribe(() => {
+      desk.follow()
       this.#cheer(session)
       this.#changed()
     })
@@ -207,6 +217,10 @@ export class Studio {
     this.#lookAtTurn()
     this.#someone(session, 'start')
     void session.start()
+  }
+  /** The bars this browser remembers, without those that can't be read any more. */
+  #oldBars(): Record<string, Bar> {
+    return Object.fromEntries(Object.entries(recall<Record<string, unknown>>('bars', {})).flatMap(([id, bar]) => { const read = BarSchema.safeParse(bar); return read.success ? [[id, read.data]] : [] }))
   }
   #limit(): void {
     this.stage?.camera.setLimits(this.freeCamera ? FREE : this.commander ? PLAYING : EDITING)
@@ -248,6 +262,7 @@ export class Studio {
     this.#unwatch?.()
     this.session?.close()
     this.commander = null
+    this.desk = null
     this.#limit()
     this.#refit = this.mode === 'play'
     this.mode = 'edit'

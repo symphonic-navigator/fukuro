@@ -6,6 +6,7 @@ const root = new URL('..', import.meta.url).pathname
 const allowed: Record<string, string[]> = {
   'packages/rules': [],
   'packages/render': [],
+  'packages/ui': [],
   'packages/rules-data': ['@fukuro/rules'],
   'packages/crpg': ['@fukuro/rules'],
   'assets/base': ['@fukuro/render'],

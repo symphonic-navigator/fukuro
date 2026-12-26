@@ -1,0 +1,20 @@
+// The wheel of pages and panels. An entry here is on the wheel of the controller; nothing else has to know.
+import type { GlyphName } from '@fukuro/ui'
+import type { Studio } from '../studio.ts'
+
+export interface MenuItem { id: string; name: string; glyph: GlyphName; note?: string; run: () => void }
+/** `pointed` is the creature under the pointer. */
+export function menuItems(studio: Studio, pointed: string | null = studio.commander?.hit?.actor ?? null): MenuItem[] {
+  const desk = studio.desk!
+  const { creatures } = studio.session!.snapshot.shown
+  return [
+    { id: 'skills', name: 'Skills', glyph: 'fist', run: () => desk.open('skills') },
+    { id: 'spells', name: 'Spells', glyph: 'book', run: () => desk.open('spells') },
+    { id: 'hero', name: 'Hero', glyph: 'person', run: () => desk.open('hero') },
+    { id: 'gear', name: 'Gear', glyph: 'bag', run: () => desk.open('gear') },
+    { id: 'numbers', name: 'Creature', glyph: 'eye', note: pointed ? creatures[pointed]?.name ?? '' : 'The one acting', run: () => { if (pointed) studio.inspect(pointed); studio.showSide(studio.side === 'numbers' ? null : 'numbers') } },
+    { id: 'log', name: 'Combat log', glyph: 'scroll', run: () => studio.showSide(studio.side === 'log' ? null : 'log') },
+    { id: 'camera', name: 'Find the acting one', glyph: 'camera', run: () => { const { actor } = studio.commander!; if (actor) studio.stage?.focus(actor) } },
+    { id: 'grid', name: 'Grid', glyph: 'web', note: studio.settings.showGrid ? 'On' : 'Off', run: () => studio.set({ showGrid: !studio.settings.showGrid }) },
+  ]
+}

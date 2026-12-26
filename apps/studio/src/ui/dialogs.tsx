@@ -4,7 +4,8 @@ import { writeScene } from '../scene-file.ts'
 import { readScene } from '../scene-file.ts'
 import { download, dropSave, listSaves } from '../storage.ts'
 import { content, type Studio } from '../studio.ts'
-import { Glyph, PAD_HELP } from './PadBar.tsx'
+import { Keycap } from '@fukuro/ui'
+import { PAD_HELP } from './PadBar.tsx'
 import { Dialog, Field, Pick } from './parts.tsx'
 
 export function Files({ studio, onClose }: { studio: Studio; onClose: () => void }) {
@@ -100,7 +101,7 @@ export function Settings({ studio, onClose, onHelp }: { studio: Studio; onClose:
 
 const KEYS: [string, string][] = [
   ['Drag, W A S D', 'Move the camera'], ['Right drag, Q E', 'Turn the camera'], ['C', 'Show where the camera is, in numbers'], ['Wheel, pinch', 'Closer and farther'],
-  ['Click', 'Walk there, strike them, or whatever is armed'], ['Shift + click', '5-foot step'], ['Space', 'End the turn, or skip what is playing'], ['Enter', 'Send off a spell with fewer targets'], ['Escape, right click', 'Take back the last target or put the spell away'], ['F', 'Look at the one whose turn it is'], ['G', 'Show or hide the grid'],
+  ['Click', 'Walk there, strike them, or whatever is armed'], ['Shift + click', '5-foot step'], ['1 to 0', 'Upper row of the skill bar; with Shift the lower row'], ['Tab', 'Next hero; whoever can act now takes over'], ['B', 'Book of skills and spells'], ['H, I', 'Numbers of the hero, and gear'], ['L', 'Combat log'], ['Drag a symbol', 'Move it to another slot; outside of the bar it goes away'], ['Space', 'End the turn, or skip what is playing'], ['Enter', 'Send off a spell with fewer targets'], ['Escape, right click', 'Take back the last target or put the spell away'], ['F', 'Look at the one whose turn it is'], ['G', 'Show or hide the grid'],
 ]
 const EDIT_KEYS: [string, string][] = [['Click, drag', 'Select and move'], ['R', 'Turn a thing'], ['G', 'Show or hide the grid'], ['Delete', 'Remove'], ['Ctrl + D', 'Duplicate'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + S', 'Save the scene']]
 export function Help({ studio, onClose }: { studio: Studio; onClose: () => void }) {
@@ -108,7 +109,7 @@ export function Help({ studio, onClose }: { studio: Studio; onClose: () => void 
   const controller = (
     <>
       <h3 className="mb-1 mt-4 text-lg font-bold">Controller</h3>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1">{PAD_HELP.map(([names, what]) => <div key={names.join()} className="contents"><dt className="flex gap-1">{names.map((n) => <Glyph key={n} name={n} type={studio.pad.type} />)}</dt><dd>{what}</dd></div>)}</dl>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1">{PAD_HELP.map(([names, what]) => <div key={names.join()} className="contents"><dt className="flex gap-1">{names.map((n) => <Keycap key={n} name={n} type={studio.pad.type} />)}</dt><dd>{what}</dd></div>)}</dl>
     </>
   )
   return (

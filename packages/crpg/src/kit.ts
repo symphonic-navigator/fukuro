@@ -1,0 +1,127 @@
+// Everything a creature can do, as one list with one form, for skill bars, books and whoever else wants to offer it.
+import { currentActor, look, newTurn, optionsFor, type AimedOption, type Content, type Cost, type GameState } from '@fukuro/rules'
+import { z } from 'zod'
+
+const MANEUVERS = ['charge', 'step', 'withdraw', 'trip', 'disarm', 'delay'] as const
+const ORDERS = ['total-defense', 'enemy-approaches', 'enemy-casts', 'enemy-attacks'] as const
+/** Something that can lie in a slot. It names no single thing of the game, so it stays good when a weapon changes hands or a potion is gone. */
+export const ShortcutSchema = z.discriminatedUnion('kind', [
+  /** `hand` is the slot of the weapon, or a natural or unarmed attack. */
+  z.strictObject({ kind: z.literal('attack'), hand: z.string(), thrown: z.boolean() }),
+  z.strictObject({ kind: z.literal('full-attack'), style: z.array(z.string()) }),
+  z.strictObject({ kind: z.enum(MANEUVERS) }),
+  z.strictObject({ kind: z.literal('order'), order: z.enum(ORDERS) }),
+  z.strictObject({ kind: z.literal('spell'), book: z.string(), spell: z.string(), level: z.number().int() }),
+  z.strictObject({ kind: z.literal('action'), action: z.string() }),
+  z.strictObject({ kind: z.literal('potion'), base: z.string() }),
+])
+export type Shortcut = z.infer<typeof ShortcutSchema>
+export const keyOf = (s: Shortcut): string => JSON.stringify(Object.entries(s).sort(([a], [b]) => (a < b ? -1 : 1)))
+
+export type Group = 'attack' | 'maneuver' | 'tactic' | 'ability' | 'stance' | 'spell' | 'potion'
+export interface Ability {
+  key: string
+  shortcut: Shortcut
+  group: Group
+  name: string
+  text: string
+  cost: Cost
+  /** Uses left; null where nobody counts. */
+  left: number | null
+  /** Why not now. Without a turn: why not at the beginning of the next one. */
+  problem: string | null
+  /** For stances: on or off. */
+  on: boolean | null
+  /** In feet, 0 where it doesn't matter. */
+  range: number
+  /** The definition of the spell or action behind it. */
+  action: string | null
+  /** The weapon in question, as the rules name it. */
+  weapon: string | null
+  /** The item in question: for a potion the next one to drink. */
+  item: string | null
+  spell: { book: string; level: number; dc: number; failure: number } | null
+}
+
+const first = (list: { problem: string | null }[], otherwise: string): string | null => (list.some((t) => t.problem === null) ? null : (list[0]?.problem ?? otherwise))
+
+export function kit(state: GameState, content: Content, id: string): Ability[] {
+  const { encounter } = state
+  if (!encounter || !state.creatures[id] || state.creatures[id].dead || !encounter.positions[id]) return []
+  // Turns that have ended leave nothing behind that says what the next one brings.
+  const running = currentActor(encounter) === id || encounter.waiting.includes(id)
+  const seen = running ? state : { ...state, encounter: { ...encounter, turns: { ...encounter.turns, [id]: look(state, content, (w) => newTurn(w, id, encounter.surprise)) } } }
+  const o = look(seen, content, (w) => optionsFor(w, id))
+  const abilities: Ability[] = []
+  const add = (group: Group, shortcut: Shortcut, name: string, text: string, cost: Cost, problem: string | null, more: Partial<Ability> = {}) =>
+    abilities.push({ key: keyOf(shortcut), shortcut, group, name, text, cost, problem, left: null, on: null, range: 0, action: null, weapon: null, item: null, spell: null, ...more })
+  const aimed = (a: AimedOption): Partial<Ability> => ({ left: a.uses, on: a.toggled, range: a.range, action: a.id })
+
+  for (const a of o.attacks) {
+    const where = state.items[a.weapon]?.where
+    const hand = where?.at === 'worn' ? where.slot : a.weapon
+    add('attack', { kind: 'attack', hand, thrown: a.thrown }, a.thrown ? `Throw ${a.name}` : a.name, a.thrown ? 'One throw. The weapon lies where it lands.' : 'One attack.', 'standard', a.problem, { weapon: a.weapon })
+  }
+  const slots = o.fullAttack.slots.length
+  if (o.fullAttack.running || slots > 1) add('attack', { kind: 'full-attack', style: [] }, o.fullAttack.running ? `Next attack (${slots} left)` : 'Full attack', o.fullAttack.running ? 'Goes on with the full attack.' : `All ${slots} attacks, for the whole turn.`, 'full-round', o.fullAttack.problem)
+  for (const s of o.styles) add('attack', { kind: 'full-attack', style: [s.id] }, s.name, 'A full attack in this style, for the whole turn.', 'full-round', o.fullAttack.running ? 'a full attack is running' : o.fullAttack.problem)
+  const { turn } = o
+  const whole = turn.standard >= 1 && turn.move >= 1 && !turn.moved && !turn.stepped
+  add('maneuver', { kind: 'charge' }, 'Charge', 'Run at least 10 feet in a straight line and strike: +2 to hit, −2 to AC.', 'full-round', first(o.charge, 'nobody there'))
+  add('maneuver', { kind: 'step' }, '5-foot step', 'One square without an attack of opportunity, if you do not move otherwise.', 'free', o.steps.length > 0 ? null : 'not now')
+  add('maneuver', { kind: 'withdraw' }, 'Withdraw', 'Leave a fight at twice your speed. The first square does not provoke.', 'full-round', whole && o.moves.length > 0 ? null : 'needs a whole turn')
+  add('maneuver', { kind: 'trip' }, 'Trip', 'Bring an enemy to the ground, instead of an attack.', 'standard', first(o.trip, 'nobody there'))
+  add('maneuver', { kind: 'disarm' }, 'Disarm', 'Strike the weapon from an enemy\'s hand, instead of an attack.', 'standard', first(o.disarm, 'nobody there'))
+  add('tactic', { kind: 'order', order: 'total-defense' }, 'Total defense', 'Only defend: +4 to AC until your next turn.', 'standard', o.totalDefense)
+  add('tactic', { kind: 'order', order: 'enemy-approaches' }, 'Strike who comes close', 'Wait with an attack until an enemy comes into reach. Ends the turn.', 'standard', o.totalDefense)
+  add('tactic', { kind: 'order', order: 'enemy-casts' }, 'Strike who casts', 'Wait with an attack until an enemy in reach casts a spell. Ends the turn.', 'standard', o.totalDefense)
+  add('tactic', { kind: 'order', order: 'enemy-attacks' }, 'Strike who attacks', 'Wait with an attack until an enemy in reach attacks. Ends the turn.', 'standard', o.totalDefense)
+  const later = delayTargets(state)
+  add('tactic', { kind: 'delay' }, 'Act later', 'Choose someone who acts later this round. From now on you act right after them.', 'free', turn.standard >= 1 && !turn.moved && !turn.stepped ? (later.length > 0 || !running ? null : 'nobody acts later this round') : 'has already acted')
+  for (const a of o.actions) add(a.toggled === null ? 'ability' : 'stance', { kind: 'action', action: a.id }, a.name, a.text, a.cost, a.problem, aimed(a))
+  for (const s of o.spells) {
+    add('spell', { kind: 'spell', book: s.book, spell: s.spell, level: s.level }, s.name, s.text, s.cost, s.problem, {
+      ...aimed(s), left: Number.isFinite(s.left) ? s.left : null, spell: { book: s.book, level: s.level, dc: s.dc, failure: s.failure },
+    })
+  }
+  for (const base of new Set(o.potions.map((p) => state.items[p.item]!.base))) {
+    const same = o.potions.filter((p) => state.items[p.item]!.base === base)
+    add('potion', { kind: 'potion', base }, content.item(base).name, content.item(base).text ?? 'Drink it.', 'standard', same[0]!.problem, { left: same.length, item: same[0]!.item, action: same[0]!.action })
+  }
+  return abilities
+}
+/** Whom the acting creature can act after, this round. */
+export function delayTargets({ encounter, creatures }: GameState): string[] {
+  return encounter ? encounter.order.slice(encounter.current + 1).map((e) => e.creature).filter((id) => creatures[id] && !creatures[id].dead) : []
+}
+
+// ---- the bar ----
+
+export const BAR_SIZE = 20
+export type Bar = (Shortcut | null)[]
+export const BarSchema = z.array(ShortcutSchema.nullable()).length(BAR_SIZE)
+
+/** What a hero needs often comes first: attacks and own abilities above, spells below, the strongest first. */
+export function defaultBar(abilities: Ability[], size = BAR_SIZE): Bar {
+  const row = size / 2
+  const of = (...groups: Group[]) => abilities.filter((a) => groups.includes(a.group))
+  const named = (...kinds: Shortcut['kind'][]) => abilities.filter((a) => a.group === 'maneuver' && kinds.includes(a.shortcut.kind))
+  const spells = [...of('spell')].sort((a, b) => b.spell!.level - a.spell!.level).filter((a, i, all) => all.findIndex((b) => b.action === a.action) === i)
+  const above = [...of('attack'), ...named('charge', 'step'), ...of('ability'), ...of('stance').filter((a) => a.action !== 'action.fight-defensively'), ...of('potion')]
+  const rest = [...named('trip', 'withdraw', 'disarm'), ...of('tactic').slice(0, 2)]
+  const upper = above.slice(0, row)
+  const lower = [...spells, ...above.slice(row), ...rest].slice(0, row)
+  const fill = (list: Ability[]): Bar => Array.from({ length: row }, (_, i) => list[i]?.shortcut ?? null)
+  return [...fill(upper), ...fill(lower)]
+}
+/** Puts something into a slot. If it comes from another slot, the two change places. */
+export function putInBar(bar: Bar, slot: number, shortcut: Shortcut, from: number | null = null): Bar {
+  if (slot < 0 || slot >= bar.length) return bar
+  const next = [...bar]
+  if (from !== null) next[from] = bar[slot] ?? null
+  next[slot] = shortcut
+  return next
+}
+export const clearSlot = (bar: Bar, slot: number): Bar => bar.map((s, i) => (i === slot ? null : s))
+/** Where something goes without a place being named: the first empty slot. */
+export const freeSlot = (bar: Bar): number | null => { const i = bar.indexOf(null); return i < 0 ? null : i }
