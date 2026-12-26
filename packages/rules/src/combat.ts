@@ -439,7 +439,7 @@ export function newTurn(w: World, id: string, surprise: boolean): Turn {
 export function startCombat(w: World, positions: Record<string, Point>, map: Encounter['map'], unaware: string[]): void {
   const ids = Object.keys(positions)
   w.state.encounter = {
-    map, positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware, acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], casting: {}, winner: null,
+    map, positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware, acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], waiting: [], casting: {}, winner: null,
   }
   const encounter = w.state.encounter
   // The figures walk to their squares; where two want the same one, the later one takes the next free.
@@ -524,6 +524,8 @@ export function finishAttacks(w: World, id: string): void {
   turn.attacks = []
   w.emit('attacks.finished', { attacker: id, hits })
 }
+/** The next one acts, without the end of anybody's turn. */
+export const passTurn = (w: World): void => nextTurn(w)
 function nextTurn(w: World): void {
   const encounter = fight(w)
   for (let guard = 0; guard < 2000; guard++) {
@@ -541,15 +543,55 @@ function nextTurn(w: World): void {
     }
     const actor = currentActor(encounter)
     if (actor === null) throw new RuleError('nobody is left to act')
-    if (startTurn(w, actor)) return
+    if (encounter.waiting.includes(actor) ? resumeTurn(w, actor) : startTurn(w, actor)) return
     if (checkVictory(w)) return
   }
   throw new RuleError('nobody has been able to act for a very long time')
+}
+/**
+ * Who can act right now, one after another or in turns: the acting creature and those that follow it without anybody in between,
+ * if they are on its side and played by the same hand. The acting creature comes first.
+ */
+export function together(w: World): string[] {
+  const { encounter, creatures } = w.state
+  const actor = encounter && encounter.winner === null ? currentActor(encounter) : null
+  if (!encounter || !actor) return []
+  const { side, controller } = w.creature(actor)
+  const group = [actor]
+  for (const { creature: id } of encounter.order.slice(encounter.current + 1)) {
+    const creature = creatures[id]
+    if (!creature || creature.dead) continue
+    if (creature.side !== side || creature.controller !== controller) break
+    if (w.isUp(id) && !(encounter.surprise && encounter.unaware.includes(id))) group.push(id)
+  }
+  return group
+}
+/** Lets another one of the group go on. The turn of the first one waits. */
+export function switchTurn(w: World, to: string): void {
+  const encounter = fight(w)
+  encounter.waiting.push(currentActor(encounter)!)
+  const index = encounter.order.findIndex((entry) => entry.creature === to)
+  const [entry] = encounter.order.splice(index, 1)
+  encounter.order.splice(encounter.current, 0, entry!)
+  w.touch()
+  if (!(encounter.waiting.includes(to) ? resumeTurn(w, to) : startTurn(w, to)) && !checkVictory(w)) nextTurn(w)
+}
+function resumeTurn(w: World, id: string): boolean {
+  const encounter = fight(w)
+  encounter.waiting = encounter.waiting.filter((other) => other !== id)
+  if (!w.state.creatures[id] || w.creature(id).dead) return false
+  if (!w.isUp(id) || !w.rule(id, 'can-act')) {
+    w.emit('turn.ended', { who: id })
+    return false
+  }
+  w.log({ type: 'turn', who: id, again: true })
+  return true
 }
 /** False if the creature cannot do anything and its turn is over at once. */
 function startTurn(w: World, id: string): boolean {
   const encounter = fight(w)
   const creature = w.creature(id)
+  encounter.waiting = encounter.waiting.filter((other) => other !== id)
   w.countDown(1, (caster) => caster === id)
   if (creature.dead || !w.state.creatures[id]) return false
   finishCast(w, id)

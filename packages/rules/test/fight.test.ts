@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkBuild, defineHandler, equip, fullAttack, giveItem, optionsFor, space, spellbooks, takeImmediate, whyNot } from '../src/index.ts'
+import { checkBuild, currentActor, defineHandler, equip, fullAttack, giveItem, optionsFor, space, spellbooks, takeImmediate, together, whyNot } from '../src/index.ts'
 import { contentOf, openField, pack, Table } from '../src/testing.ts'
 import { definitions, handlers, soldier, table } from './fixtures.ts'
 
@@ -346,5 +346,76 @@ describe('what features can bring along', () => {
     expect(t.edit((w) => [takeImmediate(w, mira), takeImmediate(w, mira)])).toEqual([true, false])
     t.do({ type: 'end-turn', actor: brute })
     expect(t.state.encounter!.turns[mira]!.swift).toBe(0)
+  })
+})
+
+describe('heroes who act one after another', () => {
+  const three = (map: Record<string, [number, number]> = {}) => {
+    const t = table()
+    const [mira, tarn, vex] = ['Mira', 'Tarn', 'Vex'].map((name) => t.hero(soldier(name))) as [string, string, string]
+    const brute = t.monster('creature.brute')
+    t.fight({ [mira]: [2, 2], [tarn]: [2, 5], [vex]: [2, 8], [brute]: [15, 5], ...map })
+    return { t, mira, tarn, vex, brute, now: () => currentActor(t.state.encounter!) }
+  }
+  it('can hand the turn to each other in the middle of it, and nothing is lost or gained', () => {
+    const { t, mira, tarn, vex, brute, now } = three()
+    expect(t.look(together)).toEqual([mira, tarn, vex])
+    t.do({ type: 'move', actor: mira, path: [{ x: 3, y: 2 }] })
+    t.do({ type: 'switch', actor: mira, to: vex })
+    expect(now()).toBe(vex)
+    expect(t.look(together)).toEqual([vex, mira, tarn])
+    t.do({ type: 'total-defense', actor: vex })
+    t.do({ type: 'switch', actor: vex, to: mira })
+    // The move action is spent, the standard action is still there.
+    expect(t.state.encounter!.turns[mira]).toMatchObject({ move: 0, standard: 1, moved: true })
+    t.do({ type: 'end-turn', actor: mira })
+    expect(now()).toBe(vex)
+    expect(t.state.encounter!.turns[vex]).toMatchObject({ move: 1, standard: 0 })
+    t.do({ type: 'end-turn', actor: vex })
+    expect(now()).toBe(tarn)
+    t.do({ type: 'end-turn', actor: tarn })
+    expect(now()).toBe(brute)
+    expect(t.state.encounter!.round).toBe(1)
+    t.do({ type: 'end-turn', actor: brute })
+    expect(t.state.encounter!.round).toBe(2)
+    expect(t.state.encounter!.waiting).toEqual([])
+  })
+  it('begin each turn once, so that durations run down once per round', () => {
+    const { t, mira, tarn, now } = three()
+    t.edit((w) => { w.applyFeature(tarn, 'feature.total-defense', { source: tarn, duration: { rounds: 2 } }) })
+    t.do({ type: 'switch', actor: mira, to: tarn })
+    t.do({ type: 'switch', actor: tarn, to: mira })
+    t.do({ type: 'end-turn', actor: mira })
+    expect(now()).toBe(tarn)
+    expect(t.has(tarn, 'feature.total-defense')).toBe(true)
+  })
+  it('are parted by an enemy, by the computer, and by the end of their turn', () => {
+    const { t, mira, tarn, vex, brute } = three()
+    t.edit((w) => { w.creature(tarn).controller = 'ai' })
+    expect(t.look(together)).toEqual([mira])
+    expect(t.refused({ type: 'switch', actor: mira, to: vex })).toBe('does not act together with Mira')
+    t.edit((w) => { w.creature(tarn).controller = 'player' })
+    expect(t.refused({ type: 'switch', actor: mira, to: brute })).toBe('does not act together with Mira')
+    t.do({ type: 'end-turn', actor: mira })
+    expect(t.look(together)).toEqual([tarn, vex])
+    expect(t.refused({ type: 'switch', actor: tarn, to: mira })).toBe('does not act together with Tarn')
+  })
+  it('lose a turn that waits if they are brought down meanwhile', () => {
+    const { t, mira, tarn, vex, now } = three()
+    t.do({ type: 'switch', actor: mira, to: tarn })
+    t.edit((w) => { w.creature(mira).damage = 14; w.checkDown(mira, tarn, null) })
+    expect(t.look(together)).toEqual([tarn, vex])
+    expect(t.refused({ type: 'switch', actor: tarn, to: mira })).toBe('cannot act now')
+    t.do({ type: 'end-turn', actor: tarn })
+    expect(now()).toBe(vex)
+    expect(t.state.encounter!.waiting).toEqual([])
+  })
+  it('goes on with the turn of one who has delayed, instead of beginning it again', () => {
+    const { t, mira, tarn, now } = three()
+    t.edit((w) => { w.applyFeature(mira, 'feature.total-defense', { source: mira, duration: { rounds: 1 } }) })
+    t.do({ type: 'delay', actor: mira, after: tarn })
+    t.do({ type: 'end-turn', actor: tarn })
+    expect(now()).toBe(mira)
+    expect(t.has(mira, 'feature.total-defense')).toBe(true)
   })
 })
