@@ -16,3 +16,7 @@ creatures:
   - { key: gh2, monster: creature.ghoul, at: [28, 14] }
   - { key: sk1, monster: creature.skeleton, at: [25, 13] }
   - { key: sk2, monster: creature.skeleton, at: [22, 7] }
+secrets:
+  - { key: rune, name: Carved rune, text: "An old hand has scratched a warning into the rock: do not wake what is counting.", at: [23, 19], dc: 18 }
+  - { key: cache, name: Fisherman's cache, text: "Wrapped in oilcloth: hooks, twine, eleven silver pieces and half a sausage.", at: [13, 21], dc: 15 }
+  - { key: bell, name: Buried bell, text: A bronze bell without a clapper. Somebody took it out on purpose., at: [31, 17], dc: 20 }

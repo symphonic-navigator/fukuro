@@ -68,6 +68,9 @@ export interface Moments {
   'ability-damage.applying': { target: string; source: string; ability: string; amount: number }
   'save.before': { saver: string; source: string; type: 'fort' | 'ref' | 'will'; dc: number; tags: string[]; automatic: boolean | null }
   'save.after': { saver: string; source: string; type: 'fort' | 'ref' | 'will'; dc: number; tags: string[]; total: number; success: boolean }
+  'check.before': { actor: string; target: string | null; skill: string; dc: number; bonus: number; tags: string[]; automatic: boolean | null }
+  'check.after': { actor: string; target: string | null; skill: string; dc: number; tags: string[]; natural: number; total: number; success: boolean }
+  'secret.found': { who: string; secret: string }
   'maneuver.before': { actor: string; target: string; maneuver: string; bonus: number }
   'maneuver.after': { actor: string; target: string; maneuver: string; success: boolean; margin: number }
   'concentration.before': { caster: string; dc: number; reason: string; automatic: boolean | null }
@@ -124,6 +127,9 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'ability-damage.applying': { roles: ['target', 'source'], doc: 'Ability damage is about to be taken; change `amount`.' },
   'save.before': { roles: ['saver', 'source'], doc: 'Before a saving throw. Set `automatic` to decide it without a roll.' },
   'save.after': { roles: ['saver', 'source'], doc: 'After a saving throw. `success` can still be changed.' },
+  'check.before': { roles: ['actor', 'target'], doc: 'Before a check with a skill. Change `dc`, add to `bonus`, or set `automatic` to decide it without a roll.' },
+  'check.after': { roles: ['actor', 'target'], doc: 'After a check with a skill. `success` can still be changed.' },
+  'secret.found': { roles: ['who'], doc: 'Something hidden has been found.' },
   'maneuver.before': { roles: ['actor', 'target'], doc: 'Before a combat maneuver check; add to `bonus`.' },
   'maneuver.after': { roles: ['actor', 'target'], doc: 'After a combat maneuver check, before its effect.' },
   'concentration.before': { roles: ['caster'], doc: 'Before a concentration check. Set `automatic` to decide it without a roll.' },

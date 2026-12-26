@@ -1,0 +1,5 @@
+id: skill.climb
+name: Climb
+text: Get up a wall, and preferably down again the slow way.
+ability: str
+armor: true

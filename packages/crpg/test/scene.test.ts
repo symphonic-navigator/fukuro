@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
-import { change } from '@fukuro/rules'
-import { activeParty, battleMap, begin, joinParty, playOut, prepare, prepareNext, SceneSchema, type FootprintOf } from '../src/index.ts'
+import { change, execute, reveal } from '@fukuro/rules'
+import { activeParty, battleMap, begin, describeAll, joinParty, playOut, prepare, prepareNext, SceneSchema, type FootprintOf } from '../src/index.ts'
 
 const content = loadRules()
 const footprint: FootprintOf = (asset) => ({ blocks: asset === 'table' ? 'movement' : asset === 'rug' ? 'none' : 'sight', x: 0.5, y: 0.5 })
@@ -90,5 +90,39 @@ describe('the next fight', () => {
     expect(prepareNext(s, hurt, ids, content, { rest: true }).state.creatures[ids['a']!]!.damage).toBe(15)
     const again = begin(s, next, content, footprint)
     expect(again.ok).toBe(true)
+  })
+})
+describe('hidden things in a scene', () => {
+  const s = scene({
+    size: [14, 10],
+    creatures: [{ key: 'a', hero: hero('rogue', 3), at: [2, 2] }, { key: 'g', monster: 'creature.goblin', at: [12, 8] }],
+    secrets: [{ key: 'door', name: 'Secret door', at: [4.5, 2.5], dc: 60 }, { key: 'coin', name: 'Coin', text: 'Not much.', at: [3, 2], dc: -20, range: 0 }],
+  })
+  const start = () => {
+    const prepared = prepare(s, content, { seed: 3 })
+    const begun = begin(s, prepared, content, footprint)
+    if (!begun.ok) throw new Error(begun.reason)
+    return { ...begun, ids: prepared.ids }
+  }
+  it('wait for the heroes', () => {
+    const { state, ids } = start()
+    expect(state.secrets['door']).toEqual({ id: 'door', name: 'Secret door', text: '', at: { x: 4, y: 2, elevation: 0 }, side: 'heroes', skill: 'perception', dc: 60, range: 30, found: null, tried: { [ids['a']!]: 1 } })
+    expect(state.secrets['coin']).toMatchObject({ found: null, tried: {} })
+  })
+  it('are told in words once they are found', () => {
+    const { state, ids } = start()
+    const ready = change(state, content, (w) => { w.state.encounter!.current = w.state.encounter!.order.findIndex((e) => e.creature === ids['a']); w.state.encounter!.turns[ids['a']!] = { standard: 1, move: 1, swift: 1, moved: false, stepped: false, attacks: [], hits: [], started: true } }).state
+    const done = execute(ready, { type: 'search', actor: ids['a']! }, content)
+    if (done.status !== 'done') throw new Error(JSON.stringify(done))
+    const lines = describeAll(done.events, done.state, content).map((l) => l.text)
+    expect(lines[0]).toMatch(/^Pell finds something: Coin \(Perception: \d+ \+8 = \d+ vs -20\)\.$/)
+    expect(lines[1]).toBe('Pell searches the surroundings.')
+  })
+  it('stay found in the next fight, and the others get a new chance', () => {
+    const { state, ids } = start()
+    const known = change(state, content, (w) => reveal(w, 'coin', ids['a']!)).state
+    const next = prepareNext(s, known, ids, content).state
+    expect(next.secrets['coin']!.found).toBe(ids['a'])
+    expect(next.secrets['door']).toMatchObject({ found: null, tried: {} })
   })
 })

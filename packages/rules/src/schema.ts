@@ -5,7 +5,7 @@ import { parseDice, parseExpr } from './expr.ts'
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
-export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature'] as const
+export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill'] as const
 export type Kind = (typeof KINDS)[number]
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const
@@ -410,9 +410,29 @@ export const CreatureSchema = z.strictObject({
 })
 export type CreatureDef = z.infer<typeof CreatureSchema>
 
-export type Definition = Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef
+/** Something a creature can be good at. Everywhere else a skill goes by the last part of its id: "climb" for skill.climb. */
+export const SkillSchema = z.strictObject({
+  id: idOf('skill'),
+  ...Named,
+  /** Added to every check. A skill can also do without one. */
+  ability: z.enum(ABILITIES).optional(),
+  /** Worn armor gets in the way. */
+  armor: z.boolean().default(false),
+  /** Can someone without ranks try? A number: only up to this DC. */
+  untrained: z.union([z.boolean(), z.number().int()]).default(true),
+  /**
+   * Takes the place of these skills. Their ranks, class skills and modifiers count for this one from now on,
+   * and a check with one of them becomes a check with this one.
+   */
+  replaces: z.array(idOf('skill')).default([]),
+  /** Code of its own, at the moments check.before and check.after of every check with this skill. */
+  on: z.partialRecord(z.enum(['check.before', 'check.after']), oneOrMany(ListenerSchema)).default({}),
+})
+export type Skill = z.infer<typeof SkillSchema>
+
+export type Definition = Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill
 export const SCHEMAS: Record<Kind, z.ZodType> = {
   feature: FeatureSchema, action: ActionSchema, item: ItemSchema, class: ProgressionSchema, path: ProgressionSchema,
-  archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema,
+  archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema,
 }
 export const kindOf = (id: string): Kind | undefined => KINDS.find((kind) => id.startsWith(`${kind}.`))

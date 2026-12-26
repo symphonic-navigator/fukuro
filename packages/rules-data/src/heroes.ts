@@ -42,7 +42,7 @@ export const HEROES: Record<string, { name: string; about: string; build: Build 
       ancestry: 'ancestry.halfling', alignment: 'CN', scores: { str: 12, dex: 17, con: 14, int: 12, wis: 10, cha: 10 },
       classes: [{ id: 'class.rogue', level, choices: { talent: upTo(level, [[2, 'feature.bleeding-attack'], [4, 'feature.slow-reactions']]) } }],
       feats: upTo(level, [[1, 'feature.weapon-finesse'], [3, 'feature.two-weapon-fighting'], [5, 'feature.improved-initiative']]),
-      skills: { acrobatics: level, stealth: level, perception: level, 'escape-artist': level, bluff: level },
+      skills: { acrobatics: level, stealth: level, perception: level, 'escape-artist': level, bluff: level, 'disable-device': level, 'sleight-of-hand': level, 'sense-motive': level },
       equipment: [
         better(level, 'item.short-sword'), ...(level >= 3 ? [{ item: 'item.short-sword', slot: 'off-hand' as const, masterwork: true }] : []),
         { item: level >= 2 ? 'item.chain-shirt' : 'item.studded-leather' }, { item: 'item.shortbow' }, { item: 'item.potion-of-cure-light-wounds' },
@@ -66,7 +66,7 @@ export const HEROES: Record<string, { name: string; about: string; build: Build 
       ancestry: 'ancestry.human', alignment: 'N', freeScore: 'int', scores: { str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10 },
       classes: [{ id: 'class.wizard', level, choices: { school: ['feature.evoker'], 'bonus-feat': upTo(level, [[5, 'feature.spell-focus:evocation']]) } }],
       feats: upTo(level, [[1, 'feature.improved-initiative'], [1, 'feature.dodge'], [3, 'feature.toughness']]),
-      skills: { spellcraft: level },
+      skills: { spellcraft: level, 'knowledge-arcana': level, 'knowledge-dungeoneering': level, 'knowledge-history': level, perception: level },
       spells: { 'class.wizard': { prepared: prepare([['ray-of-frost'], ['magic-missile', 'mage-armor', 'sleep', 'burning-hands', 'shield'], ['scorching-ray', 'web', 'mirror-image'], ['fireball', 'haste']], fullCaster(level)) } },
       equipment: [{ item: 'item.quarterstaff' }, { item: 'item.light-crossbow' }],
     }),

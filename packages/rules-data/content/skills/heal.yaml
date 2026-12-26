@@ -1,0 +1,4 @@
+id: skill.heal
+name: Heal
+text: Stop bleeding, treat wounds, recognize what is killing someone.
+ability: wis

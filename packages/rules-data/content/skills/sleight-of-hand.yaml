@@ -1,0 +1,6 @@
+id: skill.sleight-of-hand
+name: Sleight of Hand
+text: Take, hide and palm small things without anyone noticing.
+ability: dex
+armor: true
+untrained: false

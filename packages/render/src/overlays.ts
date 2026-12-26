@@ -4,9 +4,9 @@ import { abs, float, fract, fwidth, max, min, mix, positionWorld, smoothstep, st
 import type { Overlays, SquareKind } from './view.ts'
 
 export const SQUARE_COLORS: Record<SquareKind, string> = {
-  reach: '#4aa8ff', far: '#ffc04a', zone: '#b9a3ff', area: '#ff7a2f', danger: '#ff3b3b', target: '#ff5a4a', blocked: '#d02040', hover: '#ffffff',
+  reach: '#4aa8ff', far: '#ffc04a', zone: '#b9a3ff', area: '#ff7a2f', danger: '#ff3b3b', target: '#ff5a4a', blocked: '#d02040', hover: '#ffffff', found: '#5ce0b8',
 }
-const ORDER: SquareKind[] = ['reach', 'far', 'zone', 'area', 'danger', 'target', 'blocked', 'hover']
+const ORDER: SquareKind[] = ['reach', 'far', 'zone', 'found', 'area', 'danger', 'target', 'blocked', 'hover']
 const FAINT: SquareKind[] = ['reach', 'far', 'zone', 'blocked']
 const STEPS = 200
 /** Uneven ground: where the sheets lie, and which squares show the grid. */
@@ -45,7 +45,7 @@ export class SquareOverlay {
     this.object.clear()
     this.object.add(this.#dots, this.#lines = this.#gridMesh())
     // Two layers, so that an area of effect shows above the squares in reach.
-    this.#layers = [['reach', 'far', 'zone'] as SquareKind[], ['area', 'danger', 'target', 'blocked', 'hover'] as SquareKind[]].map((kinds, i) => {
+    this.#layers = [['reach', 'far', 'zone', 'found'] as SquareKind[], ['area', 'danger', 'target', 'blocked', 'hover'] as SquareKind[]].map((kinds, i) => {
       const map = new DataTexture(new Uint8Array(size[0] * size[1] * 4), size[0], size[1], RGBAFormat, UnsignedByteType)
       map.minFilter = map.magFilter = NearestFilter
       map.needsUpdate = true

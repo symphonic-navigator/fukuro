@@ -4,7 +4,7 @@ text: Prepares arcane spells from a spellbook and studies one school of magic, o
 hitDie: 6
 bab: half
 goodSaves: [will]
-skills: [spellcraft]
+skills: [appraise, craft, fly, knowledge-arcana, knowledge-dungeoneering, knowledge-engineering, knowledge-geography, knowledge-history, knowledge-local, knowledge-nature, knowledge-nobility, knowledge-planes, knowledge-religion, linguistics, profession, spellcraft]
 table:
   1: [feature.wizard-weapons]
 choices:

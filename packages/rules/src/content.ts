@@ -5,7 +5,7 @@ import { MOMENTS, type Moment, type Moments } from './moments.ts'
 import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo } from './registry.ts'
 import {
   ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type Feature,
-  type Item, type Kind, type Listener, type Progression, type When,
+  type Item, type Kind, type Listener, type Progression, type Skill, type When,
   DAMAGE_TYPES, SCHOOLS,
 } from './schema.ts'
 import type { ActionContext, HandlerContext } from './world.ts'
@@ -58,6 +58,8 @@ export interface ContentPack {
   handlers?: AnyHandler[]
   stats?: Record<string, NameInfo>
   rules?: Record<string, RuleInfo>
+  /** Ids of definitions from earlier packs that this one leaves out. It may define the same id again in its own way. */
+  without?: string[]
 }
 export interface Issue {
   source: string
@@ -82,9 +84,13 @@ export interface Content {
   archetype(id: string): Archetype
   ancestry(id: string): Ancestry
   creature(id: string): CreatureDef
+  /** The skill that counts under this name ("climb" or "skill.climb"): itself or the one that replaces it. Null if this game does without it. */
+  skill(name: string): Skill | null
+  /** The names of a skill and of all it replaces, such as ["athletics", "climb", "swim"]. */
+  skillNames(id: string): readonly string[]
 }
 export type DefinitionOf<K extends Kind> = K extends 'feature' ? Feature : K extends 'action' ? Action : K extends 'item' ? Item
-  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : CreatureDef
+  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : CreatureDef
 
 export class ContentError extends Error {
   readonly issues: Issue[]
@@ -105,8 +111,15 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
   const handlers = new Map<string, AnyHandler>()
   const stats = Object.assign({}, STATS, ...packs.map((pack) => pack.stats ?? {})) as Record<string, NameInfo>
   const rules = Object.assign({}, RULES, ...packs.map((pack) => pack.rules ?? {})) as Record<string, RuleInfo>
+  /** Every skill there ever was, also those left out: content may go on naming them. */
+  const skills = new Set<string>()
 
   for (const pack of packs) {
+    for (const id of pack.without ?? []) {
+      if (definitions.delete(id)) continue
+      const guess = closest(id, definitions.keys())
+      issues.push({ source: pack.name, id, path: 'without', message: `there is nothing to leave out here${guess ? `, did you mean "${guess}"?` : ''}` })
+    }
     for (const handler of pack.handlers ?? []) {
       if (handlers.has(handler.name)) issues.push({ source: pack.name, id: handler.name, path: '', message: 'this handler name is already taken' })
       handlers.set(handler.name, handler)
@@ -126,19 +139,45 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
       if (definitions.has(id)) issues.push({ source, id, path: 'id', message: `already defined in ${sources.get(id)}` })
       definitions.set(id, result.data as Definition)
       sources.set(id, source)
+      if (kind === 'skill') skills.add(id)
+      if (id === 'skill.all') issues.push({ source, id, path: 'id', message: 'this name stands for all skills together' })
     }
   }
 
-  const names = gatherNames(definitions)
+  const names = gatherNames(definitions, skills)
   for (const definition of definitions.values()) {
     const report = (path: string, message: string) =>
       issues.push({ source: sources.get(definition.id)!, id: definition.id, path, message })
     if (definition.text?.startsWith('Say in one or two short sentences')) report('text', 'still has the placeholder from "pnpm new"')
-    checkReferences(definition, definitions, report)
+    checkReferences(definition, (id) => definitions.has(id) || skills.has(id), definitions.keys(), report)
     checkMeaning(definition, { handlers, stats, rules, ...names }, report)
   }
+  const replaced = replacedSkills(definitions, (id, message) => issues.push({ source: sources.get(id)!, id, path: 'replaces', message }))
   if (issues.length > 0) return { content: null, issues }
-  return { content: makeContent(definitions, handlers, stats, rules), issues }
+  for (const id of replaced.keys()) definitions.delete(id)
+  return { content: makeContent(definitions, handlers, stats, rules, replaced), issues }
+}
+
+/** Which skill has taken the place of which, followed to the end. */
+function replacedSkills(definitions: Map<string, Definition>, report: (id: string, message: string) => void): Map<string, string> {
+  const direct = new Map<string, string>()
+  for (const definition of definitions.values()) {
+    if (kindOf(definition.id) !== 'skill') continue
+    for (const old of (definition as Skill).replaces) {
+      if (direct.has(old)) report(definition.id, `"${old}" is already replaced by "${direct.get(old)}"`)
+      direct.set(old, definition.id)
+    }
+  }
+  const final = new Map<string, string>()
+  for (const old of direct.keys()) {
+    let id = old
+    for (let steps = 0; direct.has(id); steps++) {
+      if (steps > direct.size) { report(direct.get(old)!, 'skills replace each other in a circle'); return final }
+      id = direct.get(id)!
+    }
+    final.set(old, id)
+  }
+  return final
 }
 
 export function buildContent(packs: ContentPack[]): Content {
@@ -160,12 +199,12 @@ function explain(issue: z.core.$ZodIssue, kind: Kind): string {
 }
 
 const REFERENCE = new RegExp(`^(?:${KINDS.join('|')})\\.[a-z0-9][a-z0-9-]*$`)
-function checkReferences(definition: Definition, all: Map<string, Definition>, report: (path: string, message: string) => void): void {
+function checkReferences(definition: Definition, exists: (id: string) => boolean, all: Iterable<string>, report: (path: string, message: string) => void): void {
   const walk = (value: unknown, path: string): void => {
     if (typeof value === 'string') {
       for (const id of value.split(':')) {
-        if (!REFERENCE.test(id) || all.has(id)) continue
-        const guess = closest(id, all.keys())
+        if (!REFERENCE.test(id) || exists(id)) continue
+        const guess = closest(id, all)
         report(path, `"${id}" does not exist${guess ? `, did you mean "${guess}"?` : ''}`)
       }
     } else if (Array.isArray(value)) value.forEach((entry, index) => walk(entry, `${path}.${index}`))
@@ -183,11 +222,11 @@ function checkReferences(definition: Definition, all: Map<string, Definition>, r
 const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell.level', 'speed.base']
 const VALUE_FAMILIES = ['class.', 'path.', 'mod.', 'score.', 'state.', 'stat.', 'rule.', 'uses.', 'param.']
 
-interface Names { resources: Set<string>; tags: Set<string>; states: Map<string, Set<string>> }
+interface Names { resources: Set<string>; tags: Set<string>; states: Map<string, Set<string>>; skills: Set<string> }
 /** Names that content makes up itself and uses in other places. */
-function gatherNames(definitions: Map<string, Definition>): Names {
+function gatherNames(definitions: Map<string, Definition>, skillIds: Set<string>): Names {
   const resources = new Set<string>()
-  const tags = new Set([...Object.keys(TAGS), ...DAMAGE_TYPES, ...SCHOOLS])
+  const tags = new Set([...Object.keys(TAGS), ...DAMAGE_TYPES, ...SCHOOLS, ...skillIds])
   const states = new Map<string, Set<string>>()
   const addState = (id: string, keys: string[]) => keys.forEach((key) => states.set(id, (states.get(id) ?? new Set()).add(key)))
   for (const definition of definitions.values()) {
@@ -206,8 +245,9 @@ function gatherNames(definitions: Map<string, Definition>): Names {
       action.apply.forEach(({ feature, state }) => addState(feature, Object.keys(state)))
     }
   }
-  return { resources, tags, states }
+  return { resources, tags, states, skills: new Set([...skillIds].map(bareSkill)) }
 }
+const bareSkill = (id: string): string => id.slice('skill.'.length)
 /** What actions put into the state of the features they apply. */
 const GIVEN_STATE = ['casterLevel', 'spellLevel', 'dc', 'spell', 'choice']
 
@@ -230,6 +270,7 @@ function checkMeaning(
       if (family === 'state.') { oneOf(name.slice(6), ownState, path, 'state in this feature called'); continue }
       const fine = VALUE_NAMES.includes(name)
         || (family === 'mod.' || family === 'score.' ? (ABILITIES as readonly string[]).includes(name.slice(family.length)) : family === 'stat.' ? lookupName(known.stats, name.slice(5)) !== undefined : family !== undefined)
+      if (fine && name.startsWith('stat.skill.') && name !== 'stat.skill.all') oneOf(name.slice('stat.skill.'.length), known.skills, path, 'skill')
       if (!fine) {
         const guess = closest(name, [...VALUE_NAMES, ...ABILITIES.map((a) => `mod.${a}`)])
         report(path, `the value "${name}" is not known${guess ? `, did you mean "${guess}"?` : `; known: ${[...VALUE_NAMES, ...VALUE_FAMILIES.map((f) => `${f}…`)].join(', ')}`}`)
@@ -261,9 +302,29 @@ function checkMeaning(
     when['at-least']?.forEach((v) => value(v, `${path}.at-least`))
   }
   const statName = (name: string, path: string) => {
+    if (name.startsWith('skill.') && name !== 'skill.all') return oneOf(bareSkill(name), known.skills, path, 'skill')
     if (lookupName(known.stats, name)) return
     const guess = closest(name, Object.keys(known.stats))
     report(path, `there is no stat "${name}"${guess ? `, did you mean "${guess}"?` : ''}`)
+  }
+
+  const listenersOf = (on: Partial<Record<string, Listener | Listener[]>>) => {
+    for (const [moment, listeners] of Object.entries(on)) {
+      if (!listeners) continue
+      const info = (MOMENTS as Record<string, (typeof MOMENTS)[Moment] | undefined>)[moment]
+      if (!info) {
+        const guess = closest(moment, Object.keys(MOMENTS))
+        report(`on.${moment}`, `there is no moment "${moment}"${guess ? `, did you mean "${guess}"?` : ''}`)
+        continue
+      }
+      for (const listener of asList(listeners)) {
+        if (listener.as !== undefined && listener.as !== 'anyone' && !info.roles.includes(listener.as)) {
+          report(`on.${moment}.as`, `"${listener.as}" is no role here; possible: ${[...info.roles, 'anyone'].join(', ')}`)
+        }
+        condition(listener.when, `on.${moment}.when`)
+        handler(listener.handler, `on.${moment}.handler`, listener.params, moment)
+      }
+    }
   }
 
   switch (kindOf(definition.id)) {
@@ -294,23 +355,19 @@ function checkMeaning(
         value(feature.aura.radius, 'aura.radius')
         condition(feature.aura.when, 'aura.when')
       }
-      for (const [moment, listeners] of Object.entries(feature.on)) {
-        const info = (MOMENTS as Record<string, (typeof MOMENTS)[Moment] | undefined>)[moment]
-        if (!info) {
-          const guess = closest(moment, Object.keys(MOMENTS))
-          report(`on.${moment}`, `there is no moment "${moment}"${guess ? `, did you mean "${guess}"?` : ''}`)
-          continue
-        }
-        for (const listener of asList(listeners)) {
-          if (listener.as !== undefined && listener.as !== 'anyone' && !info.roles.includes(listener.as)) {
-            report(`on.${moment}.as`, `"${listener.as}" is no role here; possible: ${[...info.roles, 'anyone'].join(', ')}`)
-          }
-          condition(listener.when, `on.${moment}.when`)
-          handler(listener.handler, `on.${moment}.handler`, listener.params, moment)
-        }
-      }
+      listenersOf(feature.on)
       break
     }
+    case 'class':
+    case 'path':
+      (definition as Progression).skills.forEach((name, i) => oneOf(name, known.skills, `skills.${i}`, 'skill'))
+      break
+    case 'creature':
+      Object.keys((definition as CreatureDef).skills).forEach((name) => oneOf(name, known.skills, `skills.${name}`, 'skill'))
+      break
+    case 'skill':
+      listenersOf((definition as Skill).on)
+      break
     case 'action': {
       const action = definition as Action
       if (action.target.range !== 'touch' && action.target.range !== 'weapon') value(action.target.range, 'target.range')
@@ -339,7 +396,7 @@ function checkMeaning(
 export const asList = <T>(value: T | T[]): T[] => (Array.isArray(value) ? value : [value])
 export type { Listener }
 
-function makeContent(definitions: Map<string, Definition>, handlers: Map<string, AnyHandler>, stats: Record<string, NameInfo>, rules: Record<string, RuleInfo>): Content {
+function makeContent(definitions: Map<string, Definition>, handlers: Map<string, AnyHandler>, stats: Record<string, NameInfo>, rules: Record<string, RuleInfo>, replaced: Map<string, string>): Content {
   const get = (id: string, ...kinds: Kind[]): Definition => {
     const found = definitions.get(id)
     if (!found || !kinds.includes(kindOf(id)!)) throw new Error(`there is no ${kinds.join(' or ')} "${id}"`)
@@ -350,6 +407,9 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
     if (kindOf(definition.id) !== 'feature') continue
     for (const tag of definition.tags) byTag.set(tag, [...(byTag.get(tag) ?? []), definition as Feature])
   }
+  const names = new Map<string, string[]>()
+  for (const id of definitions.keys()) if (kindOf(id) === 'skill') names.set(id, [bareSkill(id)])
+  for (const [old, id] of replaced) names.get(id)!.push(bareSkill(old))
   return {
     fingerprint: fingerprint(definitions, handlers),
     handlers, stats, rules,
@@ -364,6 +424,11 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
     archetype: (id) => get(id, 'archetype') as Archetype,
     ancestry: (id) => get(id, 'ancestry') as Ancestry,
     creature: (id) => get(id, 'creature') as CreatureDef,
+    skill(name) {
+      const id = name.startsWith('skill.') ? name : `skill.${name}`
+      return (definitions.get(replaced.get(id) ?? id) as Skill | undefined) ?? null
+    },
+    skillNames: (id) => names.get(id) ?? [],
   }
 }
 

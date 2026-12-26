@@ -6,7 +6,10 @@ import { FORMAT_VERSION, GameStateSchema, type GameState } from './state.ts'
 
 /** Turns the state of one version into the next. The key is the version it starts from. */
 export type Migration = (state: Record<string, any>) => Record<string, any>
-export const MIGRATIONS: Record<number, Migration> = {}
+export const MIGRATIONS: Record<number, Migration> = {
+  // Hidden things came in.
+  1: (state) => ({ ...state, secrets: {} }),
+}
 
 const SaveSchema = z.object({ format: z.literal('fukuro-save'), version: z.number().int(), contentFingerprint: z.string(), savedAt: z.string(), state: z.record(z.string(), z.any()) })
 export type SaveFile = z.infer<typeof SaveSchema>

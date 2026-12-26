@@ -1,0 +1,4 @@
+id: skill.appraise
+name: Appraise
+text: Say what a thing is worth, before its owner does.
+ability: int

@@ -1,0 +1,5 @@
+id: skill.fly
+name: Fly
+text: Turn, hover and stay up there in bad weather. Being able to fly is not included.
+ability: dex
+armor: true

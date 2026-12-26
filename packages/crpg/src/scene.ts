@@ -1,6 +1,6 @@
 // A scene as data: what stands where. Coordinates count squares, (0, 0) is the outer corner of the first one,
 // and nothing has to sit on the grid. The grid for the fight is worked out from the shapes.
-import { addHero, addMonster, change, execute, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, seededDice, karmicDice, type BattleMap, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type World } from '@fukuro/rules'
+import { addHero, addMonster, change, execute, hide, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, seededDice, karmicDice, type BattleMap, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type World } from '@fukuro/rules'
 import { z } from 'zod'
 import { joinParty, leaveParty } from './party.ts'
 
@@ -23,6 +23,21 @@ export const SceneCreatureSchema = z.strictObject({
 })
 export type SceneCreature = z.infer<typeof SceneCreatureSchema>
 
+/** Something the heroes don't know of until they notice it in passing or search for it. */
+export const SceneSecretSchema = z.strictObject({
+  key: z.string(),
+  name: z.string().min(1),
+  /** What it is, for those who have found it. */
+  text: z.string().default(''),
+  at: Where,
+  /** How hard it is to find up close. Every 10 feet make it harder by 1. */
+  dc: z.number().int().default(20),
+  /** From how far away it can be noticed in passing, in feet. 0: only by searching. */
+  range: z.number().min(0).default(30),
+  skill: z.string().default('perception'),
+})
+export type SceneSecret = z.infer<typeof SceneSecretSchema>
+
 export const SceneSchema = z.strictObject({
   name: z.string().min(1),
   size: z.tuple([z.number().int().min(4).max(80), z.number().int().min(4).max(80)]),
@@ -35,6 +50,7 @@ export const SceneSchema = z.strictObject({
   /** Rough ground, as "x,y". */
   difficult: z.array(z.string().regex(/^\d+,\d+$/)).default([]),
   creatures: z.array(SceneCreatureSchema).default([]),
+  secrets: z.array(SceneSecretSchema).default([]),
   /** Things designed for this scene, ready to be handed out. */
   items: z.array(ItemSpecSchema).default([]),
 })
@@ -155,6 +171,13 @@ function place(w: World, scene: Scene, content: Content, ids: Record<string, str
       w.creature(id).link = { to: master, as: 'pet' }
       w.creature(id).side = w.creature(master).side
     }
+  }
+  // What has been found stays found. For everything else there is a new chance.
+  const before = w.state.secrets
+  w.state.secrets = {}
+  for (const { key, at, ...secret } of scene.secrets) {
+    hide(w, { ...secret, id: key, at: { x: Math.floor(at[0]), y: Math.floor(at[1]), elevation: 0 }, side: 'heroes' })
+    w.state.secrets[key]!.found = before[key]?.found ?? null
   }
   return ids
 }

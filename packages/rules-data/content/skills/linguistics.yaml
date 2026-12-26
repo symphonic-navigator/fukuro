@@ -1,0 +1,5 @@
+id: skill.linguistics
+name: Linguistics
+text: Decipher old writing, forge new writing, learn languages.
+ability: int
+untrained: false
