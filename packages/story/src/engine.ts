@@ -41,6 +41,8 @@ export interface Story<W> {
   why(talk: Talk<W>): OptionTrace[]
   /** Takes the next staged action from the queue. What no longer makes sense is dropped on the way. */
   next(game: Game<W>): Next<W>
+  /** The running action went wrong: as if nobody had asked for it. A conversation that waits for it is over. */
+  giveUp(game: Game<W>): Game<W>
   /** False: they fall unconscious instead. */
   mayDie(game: Game<W>, character: string): boolean
   /** False: it cannot be sold, dropped or destroyed. */
@@ -140,6 +142,11 @@ export function createStory<W>({ content, host }: Engine<W>): Story<W> {
       const waiting = after.story.open?.waiting
       if (waiting && running?.id !== waiting.staged && !queue.some((s) => s.id === waiting.staged)) after = talks.abandon(after)
       return { action, game: after }
+    },
+    giveUp(game) {
+      const { running, open } = game.story
+      const after = { ...game, story: { ...game.story, running: null } }
+      return running && open?.waiting?.staged === running.id ? talks.abandon(after) : after
     },
     preflight: (game, interaction) => decide(new Draft(engine, game), interaction),
     talk: (game, it) => talks.talk(game, it),

@@ -1,0 +1,95 @@
+# Show a sequence
+
+Use this when the game shall take the camera for a moment: a gate falls, somebody arrives, a place introduces itself. Afterwards the camera is back where the player had it.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `stories/<name>/sequences.ts` | The sequences: what each one changes, and what it shows |
+| `stories/<name>/host.ts` | Hands them over, so that `pnpm story check` knows their names |
+| `stories/<name>/*.yaml` | Starts them |
+
+## Steps
+
+1. Write the sequence. `effects` is what changes, `show` is what there is to see. Keep the two apart.
+
+   <!-- from: apps/studio/test/falling-gate/sequences.ts -->
+   ```ts
+   import type { Sequence } from '@fukuro/crpg'
+
+   export const sequences: Record<string, Sequence> = {
+     'gate-falls': {
+       doc: 'The gate falls shut, and somebody stands in front of it.',
+       params: { slowly: 'flag' },
+       // What changes, in this order. Everybody gets all of it, whether they watch or not.
+       effects: [
+         { do: 'set-object', with: { object: 'gate', to: 'closed' } },
+         { do: 'arrive', with: { character: 'character.warden' } },
+       ],
+       // What there is to see.
+       async show(stage) {
+         await stage.look({ on: 'gate', rotation: 30, tilt: 25, zoom: 12 }, stage.with['slowly'] ? 3 : 1.5)
+         stage.next() // The gate.
+         await stage.wait(0.6)
+         stage.next() // The warden.
+         await stage.look({ on: 'character.warden', zoom: 5 }, 2)
+         await stage.wait(1)
+       },
+     },
+   }
+   ```
+
+   | On the stage | What it does |
+   |---|---|
+   | `look({ on, rotation, tilt, zoom }, seconds)` | Moves the camera. `on` is a character, the key of a spot or an object, or `[x, y]`. What you leave out stays. Without seconds it is a cut |
+   | `wait(seconds)` | Holds the picture |
+   | `next()` | The next one of `effects` happens now. Those without a `next()` happen at the end |
+   | `with` | What the story said |
+   | `signal` | An `AbortSignal` for sounds of your own. It aborts when the sequence is over, however it ended |
+
+   The button **Camera** (key C) shows rotation, tilt and zoom of what you see, in the same numbers.
+
+2. Hand them to the host of the story:
+
+   ```ts
+   import { sceneHost } from '@fukuro/stories'
+   import { sequences } from './sequences.ts'
+
+   export const { host, casts, definitions } = sceneHost(import.meta.url, 'first-scene', { sequences })
+   ```
+
+3. Start it where the story can start something: in the effects of an option, a node or a reaction. Its outcome is always `done`.
+
+   <!-- from: apps/studio/test/falling-gate/story.yaml -->
+   ```yaml
+   effects: [{ set: state.gate-shut, to: true }, { start: gate-falls, with: { slowly: false } }]
+   then: { done: too-late }
+   ```
+
+You never put the camera by or fetch it back. The engine does (`camera.push(true)` and its counterpart in `packages/render/src/camera.ts`), however the sequence ends:
+
+| How it ends | What the player has then |
+|---|---|
+| Watched to the end | All effects |
+| Skipped: Space, Enter, Escape, A or B on a controller, the button | All effects, at once |
+| `show` throws an error | All effects, and a message |
+| An effect fails | The game as it was before the sequence, and a message. A conversation that waited for it is over |
+| The player leaves or loads another game | Nothing of it |
+
+## Check
+
+```sh
+npx tsc --noEmit                # the types of sequences.ts
+pnpm story check stories/<name>
+pnpm check                      # in a game: says which effects speak of something that does not exist
+pnpm dev                        # watch it once, and skip it once
+```
+
+## Pitfalls
+
+- What the story needs belongs into `effects`, never into code in `show`. Whoever skips does not see `show`.
+- `pnpm story check` plays the story without the effects of sequences. So set states in the option that starts the sequence, as above, or in the node after it. Otherwise it warns that nothing ever changes them. `effects` of a sequence can be any effect, but it is the place for what one sees happen.
+- Import only types and your own files in `sequences.ts`. The check reads it without a browser, so touch `document` or `Audio` only inside of `show`.
+- Time stands still for everybody while a sequence runs, and nobody can start a fight in it. Let `{ start: fight, … }` follow it.
+- A game saved in the middle begins the sequence anew.

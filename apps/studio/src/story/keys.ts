@@ -6,6 +6,8 @@ import type { Tale } from './tale.ts'
 export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, repeat, shiftKey, target }: KeyboardEvent): boolean {
   const key = raw.toLowerCase()
   const once = (run: () => void) => { if (!repeat) run(); return true }
+  // A sequence has the camera: one can skip it, and nothing else.
+  if (tale.showing) return [' ', 'enter', 'escape'].includes(key) ? once(() => tale.skip()) : !/^(tab|shift|f\d+)$/.test(key)
   if (key === 'j') return once(() => tale.showJournal())
   if (key === 'escape' && tale.journalOpen) return once(() => tale.showJournal(false))
   if (tale.fighting) return false

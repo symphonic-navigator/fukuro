@@ -240,3 +240,16 @@ it('a staged conversation can be started by a reaction', () => {
   expect(next.action).toMatchObject({ start: 'dialogue.d' })
   expect(p.story.talk(next.game, { with: next.action!.start }).status).toBe('talking')
 })
+
+it('an action that went wrong is given up: nothing runs, and nobody waits for it', () => {
+  const host = { ...plain, vocabulary: { ...plain.vocabulary, actions: { ...plain.vocabulary.actions, show: { params: {}, outcomes: ['done'] } } } }
+  const p = play(D('  - { id: a, options: [{ id: go, text: Go, effects: [{ change: state.x, by: 1 }, { start: show }], then: { done: a } }, { id: bye, text: Bye, leave: true }] }'), {}, [], host)
+  const step = p.story.choose(talkOf(p.talk()), 'go')
+  if (step.status !== 'paused') throw new Error(step.status)
+  const { action, game } = p.story.next(step.commit.game)
+  expect(action).toMatchObject({ start: 'show' })
+  const after = p.story.giveUp(game)
+  expect(after.story).toMatchObject({ running: null, open: null, staged: [], values: { world: { 'state.x': 1 } } })
+  expect(p.story.resume(after)).toBeNull()
+  expect(p.story.giveUp(p.game).story).toEqual(p.game.story)
+})

@@ -77,5 +77,5 @@ pnpm dev                                      # open the scene, press Play
 - `lost: end` means there is no going on after a defeat: the player can only fight again or go back to before the fight. Any other node offers "Live with it".
 - An option whose check nobody in a party is trained for can never be chosen by them. The check says so.
 - Whoever has said nothing about their `side` and has no `character` is a monster. A story then has them standing around as nobody it knows.
-- Of all actions that a story can `start:`, the Studio shows dialogues and fights. Others, such as `trade`, are skipped with a notice and count as their first outcome.
+- Of all actions that a story can `start:`, the Studio shows dialogues, fights and [sequences](show-a-sequence.md). Others, such as `trade`, are skipped with a notice and count as their first outcome.
 - During a conversation everything happens on a copy. A saved game begins the open conversation anew.
