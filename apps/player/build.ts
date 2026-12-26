@@ -45,9 +45,11 @@ function beside(files: Files): Plugin {
 async function oneScript(entry: string, plugins: InlineConfig['plugins']): Promise<{ js: string; css: string }> {
   const made = await bundle({
     configFile: false, root: HERE, base: './', logLevel: 'warn', publicDir: false, plugins: plugins ?? [],
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: { 'process.env.NODE_ENV': '"production"', __ENGINE__: JSON.stringify(engineVersion()) },
     resolve: { dedupe: ['react', 'react-dom', 'three'] },
-    build: { write: false, target: 'es2022', assetsInlineLimit: Number.MAX_SAFE_INTEGER, cssCodeSplit: false, modulePreload: false, chunkSizeWarningLimit: 1e6, rolldownOptions: { input: join(HERE, entry), output: { format: 'es', codeSplitting: false } } },
+    build: { write: false, target: 'es2022', assetsInlineLimit: Number.MAX_SAFE_INTEGER, cssCodeSplit: false, modulePreload: false, chunkSizeWarningLimit: 1e6, rolldownOptions: { input: join(HERE, entry), output: { format: 'es', codeSplitting: false,
+      // As in the Studio: reports say where something went wrong.
+      minify: { compress: { keepNames: { function: true, class: true } }, mangle: false, codegen: { removeWhitespace: true } } } } },
   })
   const parts = (Array.isArray(made) ? made : [made]).flatMap((it) => ('output' in it ? it.output : []))
   const scripts = parts.filter((it) => it.type === 'chunk')

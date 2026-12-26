@@ -1,4 +1,6 @@
 /// <reference types="vite/client" />
+/** The commit of the engine this was built from. */
+declare const __ENGINE__: string
 declare module 'virtual:game' {
   const game: import('../game-folder.ts').GameInfo
   export default game

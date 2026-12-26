@@ -5,7 +5,7 @@ import { Installer, isSafari, thisDevice } from './install.ts'
 import { BrowserPainter } from './painter.ts'
 import { browserStore, databaseOf, memoryStore } from './store.ts'
 import { Updates } from './updates.ts'
-import { watchdog } from './watchdog.ts'
+import { Visit, watchdog, type LastWords } from './watchdog.ts'
 import { allowPainting, askForKey, installGuide, make, openWindow, showProblem } from './windows.ts'
 import './shell.css'
 
@@ -38,6 +38,16 @@ function download(name: string, content: string | ArrayBuffer): void {
 /** Asks the game to save, and waits for it, but not forever. */
 let leave: () => Promise<void> = async () => {}
 let gone: (() => void) | null = null
+/** This page no longer counts as one that is played on. */
+let ended: () => void = () => {}
+/** Inside of a strange page even asking for it may fail. */
+function localStorageOf(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
+  try {
+    return localStorage
+  } catch {
+    return { getItem: () => null, setItem() {}, removeItem() {} }
+  }
+}
 
 async function begin(): Promise<void> {
   const store = await browserStore(game.id)
@@ -54,11 +64,14 @@ async function begin(): Promise<void> {
   if (store.keeps) void navigator.storage?.persist?.().then((yes) => { if (yes) { lasting = 'yes'; changed() } }).catch(() => {})
   const installer = new Installer(changed)
   const updates = new Updates(changed)
+  const visit = new Visit(localStorageOf(), game.id)
+  const words = (await store.get('notes', 'alive')) as LastWords | undefined
+  const last = visit.begin() && words ? words : null
+  void store.change({ table: 'notes', key: 'alive', value: undefined })
   const dog = watchdog(databaseOf(game.id))
-  const notes = (await store.all('notes')).map(([, it]) => { const { at, text } = it as { at: string; text: string }; return `${at} ${text}` })
-  void store.change({ table: 'notes', key: 'freeze', value: undefined })
+  ended = () => visit.end()
   function facts(): Facts {
-    return { install: installer.state, update: updates.waiting, lasting, offline: updates.offline, installed: thisDevice().standalone, notes }
+    return { install: installer.state, update: updates.waiting, lasting, offline: updates.offline, installed: thisDevice().standalone, isolated: globalThis.crossOriginIsolated }
   }
 
   const painter = new BrowserPainter({
@@ -80,7 +93,7 @@ async function begin(): Promise<void> {
     download,
     install: () => void (installer.state === 'guide' ? guide() : installer.prompt().then(changed)),
     update: () => updates.go(),
-    sign: () => dog.sign(),
+    restart: () => location.reload(),
     saved: () => gone?.(),
     playing(on) {
       playing = on
@@ -94,7 +107,10 @@ async function begin(): Promise<void> {
     send({ news: 'back' })
   })
   addEventListener('resize', () => send({ news: 'insets', insets: insets() }))
-  document.addEventListener('visibilitychange', () => { if (document.hidden) dog.rest() })
+  // A phone may end a page in the background at any time. That is no mistake.
+  document.addEventListener('visibilitychange', () => { if (port) document.hidden ? visit.end() : visit.begin() })
+  addEventListener('pagehide', () => { if (port) visit.end() })
+  addEventListener('pageshow', (event) => { if (event.persisted && port) visit.begin() })
 
   const frame = make('iframe', { title: game.name, allow: 'fullscreen *; gamepad *; autoplay *; clipboard-write *; screen-wake-lock *' })
   // Never "allow-same-origin": the game could then reach the keys and take the sandbox away. Forms are only for the pages of the game itself, its policy sends none.
@@ -114,8 +130,8 @@ async function begin(): Promise<void> {
       clerk.answer(ask).then((value) => reply({ id, ok: true, value }), (error: Error) => reply({ id, ok: false, problem: error.message || 'This did not work.' }))
     }
     code.then(([js, css, shelf]) => {
-      const start: Start = { game, shelf: Object.fromEntries(shelf.map(([key, text]) => [key, String(text)])), insets: insets(), facts: facts(), webgl: new URLSearchParams(location.search).has('gl') }
-      frame.contentWindow!.postMessage({ js, css, start }, '*', [line.port2])
+      const start: Start = { game, shelf: Object.fromEntries(shelf.map(([key, text]) => [key, String(text)])), insets: insets(), facts: facts(), webgl: new URLSearchParams(location.search).has('gl'), last }
+      frame.contentWindow!.postMessage({ js, css, start }, '*', [line.port2, dog])
     }, (error: Error) => showProblem('The game cannot begin', error.message, report(error)))
   })
   frame.srcdoc = boot
@@ -133,7 +149,7 @@ function alone(run: () => Promise<void>): void {
   if (!navigator.locks) return void start()
   const name = `fukuro-${game.id}`
   const door = new BroadcastChannel(name)
-  const taken = () => { document.getElementById('stage')!.replaceChildren(); void openWindow<void>(game.name, () => [make('p', {}, 'The game goes on in another window.'), make('button', { class: 'main', onclick: () => location.reload() }, 'Play here instead')], undefined) }
+  const taken = () => { ended(); document.getElementById('stage')!.replaceChildren(); void openWindow<void>(game.name, () => [make('p', {}, 'The game goes on in another window.'), make('button', { class: 'main', onclick: () => location.reload() }, 'Play here instead')], undefined) }
   const inside = () => {
     void start()
     return new Promise<void>((release) => { door.onmessage = () => void leave().then(() => { taken(); release() }) })

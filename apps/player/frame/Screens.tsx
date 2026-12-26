@@ -4,6 +4,7 @@ import { GameStyles, ScreenView } from '@fukuro/game/view'
 import { Hud, Pace } from '../../studio/src/ui/App.tsx'
 import { Play } from '../../studio/src/ui/Play.tsx'
 import { Roam } from '../../studio/src/ui/Roam.tsx'
+import { LostPicture, News, Reports } from '../../studio/src/ui/Reports.tsx'
 import { Table } from '../../studio/src/ui/Table.tsx'
 import { code, type Studio } from '../../studio/src/studio.ts'
 import type { GameInfo, SaveInfo } from '../wire.ts'
@@ -22,6 +23,8 @@ export function Screens(all: Shown) {
   useSyncExternalStore(studio.subscribe, studio.version)
   useSyncExternalStore(around.subscribe, around.version)
   const { notice, mode } = studio
+  const [reports, setReports] = useState(false)
+  const showReports = () => { studio.news = null; setReports(true) }
   const { page } = player
   const { screens, calls } = studio.backstage
   useEffect(() => { document.documentElement.toggleAttribute('data-pad-active', studio.pad.active) }, [studio, studio.pad.active])
@@ -41,7 +44,7 @@ export function Screens(all: Shown) {
   return (
     <div className="game" data-playing={player.playing || undefined}>
       <GameStyles css={code.css} />
-      <Table studio={studio} />
+      <Table key={studio.picture} studio={studio} />
       <Hud studio={studio} />
       {mode === 'play' && (studio.tale && !studio.tale.fighting ? <Roam studio={studio} tale={studio.tale} /> : <Play studio={studio} />)}
       {mode === 'play' && !studio.tale?.showing && (
@@ -51,9 +54,9 @@ export function Screens(all: Shown) {
         </div>
       )}
       {screens.now && <ScreenView screens={screens} calls={calls} />}
-      {page === 'title' && !screens.now && <Title {...all} />}
+      {page === 'title' && !screens.now && <Title {...all} onReports={showReports} />}
       {page === 'pause' && !screens.now && <Pause {...all} />}
-      {page === 'options' && <Options {...all} />}
+      {page === 'options' && <Options {...all} onReports={showReports} />}
       {page === 'saves' && <Saves {...all} />}
       {page === 'confirm' && player.question && (
         <Sheet studio={studio} name="confirm" title={player.question.title} kind="menu" onBack={null}>
@@ -64,6 +67,10 @@ export function Screens(all: Shown) {
           </div>
         </Sheet>
       )}
+      {reports && <Reports studio={studio} onClose={() => setReports(false)} />}
+      {/* Nobody could press it below a page of the menus. The title has a line of its own for it. */}
+      {!page || (page === 'title' && screens.now) ? <News studio={studio} onShow={showReports} /> : null}
+      {!studio.guard.ok && <LostPicture studio={studio} />}
       {/* A window of the browser lies above everything, so the words have to be inside of one too. */}
       {notice && <Words key={page ?? 'play'} text={notice.text} bad={notice.bad} onClose={() => studio.say(null)} />}
     </div>
@@ -73,7 +80,7 @@ function Words({ text, bad, onClose }: { text: string; bad: boolean; onClose: ()
   return <button ref={(it) => { if (it && !it.matches(':popover-open')) it.showPopover?.() }} popover="manual" role="status" className={`words panel ${bad ? 'border-blood' : ''}`} onClick={onClose}>{text}</button>
 }
 
-function Title({ studio, player, around, game }: Shown) {
+function Title({ studio, player, around, game, onReports }: Shown & { onReports: () => void }) {
   const { latest } = player
   const { install, update } = around.facts
   // The table turns slowly, unless somebody would rather have it still.
@@ -97,6 +104,7 @@ function Title({ studio, player, around, game }: Shown) {
         <button className="btn" onClick={() => player.open('options')}>Options</button>
         {code.screens.some((it) => it.name === 'credits') && <button className="btn" onClick={() => studio.backstage.screens.open('credits')}>Credits</button>}
         {install !== 'none' && <button className="btn" onClick={() => around.link.tell({ do: 'install' })}>{install === 'button' ? 'Install' : 'Put it on the home screen'}</button>}
+        {studio.news && <button className="btn" onClick={onReports}><span>Show the error report</span><small>{studio.news.kind === 'error' ? 'Something went wrong' : 'The last visit ended badly'}</small></button>}
         {update && <button className="btn" onClick={() => around.link.tell({ do: 'update' })}>Start the new version</button>}
       </nav>
       <p className="turn-hint">Turn your device sideways for more room.</p>

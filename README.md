@@ -44,6 +44,8 @@ Painting uses [NanoGPT](https://nano-gpt.com), where you pay a few cents for a p
 
 Settings has the picture quality; Low is made for weak graphics chips, and FSR 1 (on by default) draws fewer pixels at any quality and enlarges them; **Show pictures per second** tells whether it helps. Under **Place** a scene can sit in a whole landscape instead of on a flat floor: `scenes/cave-lake.yaml` is a cave with a lake, where the shore, the rocks and the jetty decide which squares are open, and `scenes/dry-cellar-tavern.yaml` is a tavern with an open fire, moonlight in the windows, and a cellar door that looks the way the story left it. Settings also has the volume of voices and of music; music steps back while people talk. **Music:** draw areas into a scene, and each has music of its own: a track, a list that plays in turn or shuffled, or a script that chooses, such as another one by night. Recordings lie in `music/`, which git ignores. `scenes/festival-green.yaml` shows it: [the recipe](docs/cookbook/add-music-to-a-scene.md).
 
+**When something goes wrong:** an error is noted, and the game goes on if it can. **Settings, Error reports** shows what happened, with **Copy report** and, on phones, **Share**; the saved game can go along. If the page hung or vanished, the next start says where. Reports stay in your browser, nothing is sent. Browsers sometimes take the graphics chip away from a page, on phones above all: then the game stands still, the picture is built anew, and everything is where it was. Under **Try it out** you can make both happen.
+
 Fights also run without graphics:
 
 ```sh
@@ -73,6 +75,7 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 | [`packages/crpg`](packages/crpg) | Party, scenes, walking around, simple enemy AI, combat log, simulator, and the list of what a hero can do. Connects stories to real heroes. | `rules`, `portraits`, `story`, `world` |
 | [`packages/story`](packages/story) | The story engine: states, conditions, effects, quests, dialogues. Headless, knows no rules and no game. [design](docs/specs/2026-12-26-story-engine-round-1-design.md). | nothing of ours |
 | [`packages/render`](packages/render) | The stage: light, figures, effects, overlays, camera. WebGPU, or WebGL 2 where that is missing. | nothing of ours |
+| [`packages/blackbox`](packages/blackbox) | Error reports, and what to do when the graphics chip is lost. | nothing |
 | [`packages/ui`](packages/ui) | The interface library: symbols, portraits, slots, windows, wheels, and controller input. Knows no rules. | nothing of ours |
 | [`assets/base`](assets/base) | Placeholder walls, props, figures, a cave and a tavern, all made by code. | `render` |
 | [`assets/heroes`](assets/heroes) | People and creatures from model files, with animations, voices and music. The files are not in the repository; without them a figure made by code stands in. | `render`, `assets/base` |
@@ -80,6 +83,7 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 | [`code`](code) | Example code of a game: fire to music, an old film, the bar of a boss, title and credits. | `game` |
 | [`music`](music) | Lists of tracks, and scripts that choose the music. The recordings are not in the repository. | `crpg` |
 | [`apps/studio`](apps/studio) | Editor and sandbox. `pnpm build` in there makes a static page. | everything |
+| [`apps/player`](apps/player) | Plays a finished game: a shell that keeps saves and keys, and the game in a sandbox. Packs it into static files. | the play part of `studio` |
 | [`apps/desktop`](apps/desktop) | The Studio as a desktop program. | the built `studio` |
 
 ## Work on it
@@ -96,6 +100,7 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 | `pnpm explain` | What a definition does, who uses it, where a number comes from |
 | `pnpm reference` | Writes the list of all hooks after you changed some |
 | `pnpm sim` | Simulates fights |
+| `pnpm play` | The finished game without the Studio, at http://localhost:4180. `pnpm player` only packs it, into `player` |
 | `pnpm balance` | Measures how many of each creature a party can take. `--write` updates the table, which takes a while |
 | `pnpm game <folder> <command>` | All of this for a game in a folder of its own: `dev`, `studio`, `build`, `check`, `story`, `new` … |
 
@@ -105,9 +110,11 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 
 **Quests and dialogues:** a story is a folder of YAML files. `pnpm story talk character.innkeeper packages/story/examples/tavern` plays a conversation in the terminal, `pnpm story check` plays every quest through in every order and shows the way into each trap. With real heroes, their own skills and their own bags: `packages/crpg/examples`. **In the Studio:** open "The Dry Cellar", press Play, and click the innkeeper. With recordings in `assets/heroes/files` she speaks her lines. Everything about it: [the recipe](docs/cookbook/play-a-story-in-the-studio.md). Find something by what it is about: `shiori search "petting an animal"`, see [the recipe](docs/cookbook/search-the-story.md). [Begin here](docs/cookbook/start-a-story.md), [every condition and effect](docs/authoring/story.md).
 
-**Code of your own:** the folder `code` of a game brings shaders, shows, panels, looks for the whole picture, and screens such as the title and the credits. The Studio runs it, and finished games will run the same folder. Open `scenes/burning-hall.yaml`, press Fight, and wear the boss down to half its life: fire on every beat. **Look** in the settings turns any scene into a hand-drawn comic. **Screens of the game** in the panel of a scene plays title and credits. [Begin here](docs/cookbook/add-game-code.md), [the design](docs/specs/2026-12-26-game-code-design.md).
+**Code of your own:** the folder `code` of a game brings shaders, shows, panels, looks for the whole picture, and screens such as the title and the credits. The Studio and finished games run the same folder. Open `scenes/burning-hall.yaml`, press Fight, and wear the boss down to half its life: fire on every beat. **Look** in the settings turns any scene into a hand-drawn comic. **Screens of the game** in the panel of a scene plays title and credits. [Begin here](docs/cookbook/add-game-code.md), [the design](docs/specs/2026-12-26-game-code-design.md).
 
-**Your own game:** it lives in a folder or repository of its own, beside the engine, with `game.yaml`, `scenes`, `stories`, `code` and `content`. The Studio opens it, and `check` looks through all of it: [recipe](docs/cookbook/start-a-game.md).
+**Finished games:** `pnpm play` packs a game into a folder of static files and serves it: title, saves, options, touch and controller, playing offline, a place on the home screen, and the game itself in a sandbox. [Put a game online](docs/cookbook/put-a-game-online.md), [the design](docs/specs/2026-12-26-runtime-design.md).
+
+**Your own game:** `node scripts/new-game.ts ../my-game "My Game"` begins one; agents have the skill `new-game` for it. It lives in a folder or repository of its own, beside the engine, with `game.yaml`, `scenes`, `stories`, `code` and `content`. The Studio opens it, and `check` looks through all of it: [recipe](docs/cookbook/start-a-game.md).
 
 **Working with an AI agent:** Fukuro is agentic first. [docs/cookbook](docs/cookbook/README.md) has a recipe for each thing that can be added, written so that an agent can follow it.
 

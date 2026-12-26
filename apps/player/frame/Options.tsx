@@ -1,6 +1,7 @@
 // The options every game has. They count at once and are kept.
 import license from 'virtual:rules-license'
 import { useState, type ReactNode } from 'react'
+import { restart } from '../../studio/src/storage.ts'
 import { DEFAULTS, type Settings } from '../../studio/src/studio.ts'
 import { Controls } from '../../studio/src/ui/dialogs.tsx'
 import { Field, Pick } from '../../studio/src/ui/parts.tsx'
@@ -11,8 +12,8 @@ const TABS = ['Picture', 'Sound', 'Game', 'Controls', 'About'] as const
 type Tab = (typeof TABS)[number]
 let lastTab: Tab = 'Picture'
 
-export function Options(all: Shown) {
-  const { studio, player, around, game } = all
+export function Options(all: Shown & { onReports: () => void }) {
+  const { studio, player, around, game, onReports } = all
   const [tab, setTab] = useState<Tab>(lastTab)
   const { settings, quality, stage } = studio
   const check = (key: { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings], label: string, words: ReactNode) => (
@@ -46,6 +47,14 @@ export function Options(all: Shown) {
         {tab === 'About' && (
           <>
             <p><b>{game.name}</b>, version {game.version}.<br /><span className="text-dim">Made with Fukuro {game.engine}. {around.facts.offline ? 'Everything is on this device: the game also runs without a network.' : ''}</span></p>
+            <div className="flex flex-wrap gap-2"><button className="btn" onClick={onReports}>Error reports{studio.recorder.reports.length > 0 ? ` (${studio.recorder.reports.length})` : ''}</button></div>
+            <details><summary className="btn">For testers</summary>
+              <p className="py-2 text-dim">What a phone does to a game by itself now and then, at the press of a button. Nothing gets lost. More of it is under "Error reports", "Try it out".</p>
+              <div className="flex flex-wrap gap-2">
+                <button className="btn" disabled={player.busy} onClick={() => void player.auto().then((saved) => { if (saved) restart() })}>Save and start anew</button>
+                <button className="btn" onClick={() => { void player.hide(true); setTimeout(() => void player.hide(document.hidden), 5000) }}>Five seconds in the background</button>
+              </div>
+            </details>
             <details><summary className="btn">Rules and licenses</summary>
               <p className="py-2">The engine is free software under the MPL 2.0. The rules it plays by are Open Game Content under the license below. The fonts Alegreya Sans and Grenze Gotisch are under the SIL Open Font License 1.1.</p>
               <pre>{license}</pre>

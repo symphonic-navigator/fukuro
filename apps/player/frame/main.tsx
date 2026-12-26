@@ -1,12 +1,15 @@
 // The page inside the sandbox: the play of the Studio with the menus of a finished game around it. Whatever lasts goes through the link to the shell.
 import { fetchFilesWith } from '@fukuro/assets-heroes'
+import { watchPage } from '@fukuro/blackbox'
 import { createRoot } from 'react-dom/client'
 import { z } from 'zod'
 import { useDesk } from '../../studio/src/painter.ts'
-import { useDownload, useShelf } from '../../studio/src/storage.ts'
-import { drawing, Studio } from '../../studio/src/studio.ts'
+import { useDownload, useRestart, useShelf } from '../../studio/src/storage.ts'
+import { drawing, PAGE, Studio } from '../../studio/src/studio.ts'
+import { Net } from '../../studio/src/ui/Reports.tsx'
 import type { Facts, Insets } from '../wire.ts'
 import { begun, Link } from './link.ts'
+import { notesIn } from './notes.ts'
 import { Player } from './player.ts'
 import { OwnScreens } from './screens.ts'
 import { tableOf } from './table.ts'
@@ -15,10 +18,12 @@ import './style.css'
 
 // The policy of this page forbids programs made from text, so nobody need try.
 z.config({ jitless: true })
-const { start, port } = begun
+const { start, port, dog } = begun
 const link = new Link(port)
 const shelf = new Map(Object.entries(start.shelf))
-useShelf({ get: (key) => shelf.get(key) ?? null, set: (key, text) => { shelf.set(key, text); link.tell({ do: 'shelf', key, text }) } })
+const kept = { get: (key: string) => shelf.get(key) ?? null, set: (key: string, text: string) => { shelf.set(key, text); link.tell({ do: 'shelf', key, text }) } }
+useShelf(kept)
+useRestart(() => link.tell({ do: 'restart' }))
 fetchFilesWith((name) => link.ask({ do: 'file', name }))
 useDownload((name, content) => void (typeof content === 'string' ? Promise.resolve(content) : content.arrayBuffer()).then((it) => link.tell({ do: 'download', name: name.replace(/[^\w .()-]/g, '-').slice(0, 120), content: it })))
 useDesk({
@@ -29,7 +34,14 @@ useDesk({
 })
 drawing.webgl = start.webgl
 
-const studio = new Studio()
+const studio = new Studio({
+  notes: notesIn(kept, (word) => dog.postMessage(word), start.last),
+  about: () => {
+    const { lasting, offline, installed, isolated } = around.facts
+    return { version: start.game.version, engine: start.game.engine, build: start.game.built, menu: player.page ?? undefined, saves: `${player.saves.length}, kept ${lasting === 'yes' ? 'for good' : lasting === 'maybe' ? 'as long as the browser likes' : 'until the page is closed'}`, app: `${installed ? 'on the home screen' : 'in the browser'}${offline ? ', stored for playing offline' : ''}${isolated ? ', isolated' : ''}` }
+  },
+})
+await watchPage(studio.recorder, PAGE)
 /** What the menus show beside the game itself. */
 export interface Around { link: Link; facts: Facts; subscribe(listener: () => void): () => void; version(): number }
 let version = 0
@@ -49,7 +61,16 @@ const player: Player = new Player(tableOf(studio, { intro: () => own.between('in
 const own = new OwnScreens(studio.backstage.screens, player)
 studio.backstage.hands = own
 studio.leave = () => void player.leave()
-studio.menu = { get showing() { return player.pages.length > 0 || own.showing }, toggle: () => player.toggle(), back: () => (own.showing && player.pages.length <= 1 ? own.back() : player.back()) }
+// The graphics chip is gone, and the page may follow it.
+studio.rescue = () => { void player.auto(); return around.facts.lasting !== 'no' }
+/** Windows that are no page of the menus, such as the reports, lie above them. */
+function closeExtra(): boolean {
+  const top = [...document.querySelectorAll('dialog[open]')].at(-1)
+  if (!top || top.matches('[data-page]')) return false
+  ;(top as HTMLDialogElement).close()
+  return true
+}
+studio.menu = { get showing() { return player.pages.length > 0 || own.showing }, toggle: () => player.toggle(), back: () => (closeExtra() ? undefined : own.showing && player.pages.length <= 1 ? own.back() : player.back()) }
 
 const fit = ({ top, right, bottom, left }: Insets) => { for (const [side, n] of Object.entries({ top, right, bottom, left })) document.documentElement.style.setProperty(`--inset-${side}`, `${n}px`) }
 fit(start.insets)
@@ -73,7 +94,6 @@ addEventListener('keydown', (event) => {
 })
 setInterval(() => {
   if (document.hidden) return
-  link.tell({ do: 'sign' })
   player.tick(1)
 }, 1000)
 
@@ -81,5 +101,4 @@ await studio.start({ all: (table) => link.ask({ do: 'store.all', table }), put: 
 await player.refresh()
 own.follow()
 Object.assign(globalThis, { studio, player })
-createRoot(document.getElementById('root')!).render(<Screens studio={studio} player={player} around={around} game={start.game} />)
-link.tell({ do: 'sign' })
+createRoot(document.getElementById('root')!).render(<Net recorder={studio.recorder}><Screens studio={studio} player={player} around={around} game={start.game} /></Net>)

@@ -30,4 +30,4 @@ export class Link {
     return () => this.#listeners.delete(listener)
   }
 }
-export const begun = (globalThis as unknown as { fukuroStart: { start: Start; port: MessagePort } }).fukuroStart
+export const begun = (globalThis as unknown as { fukuroStart: { start: Start; port: MessagePort; dog: MessagePort } }).fukuroStart

@@ -49,7 +49,10 @@ export class Backstage {
     this.#studio = studio
     this.#content = content
     this.code = code
-    this.calls = new Calls((text) => queueMicrotask(() => studio.say(text, true)))
+    this.calls = new Calls((text, name, error) => {
+      studio.recorder.error(error, name)
+      queueMicrotask(() => studio.say(text, true))
+    })
     this.shows = new Shows(code.shows, {
       guest: () => studio.stage?.guest() ?? null, quality: () => studio.stage?.quality ?? 'high', scene: () => this.scene, camera: () => studio.stage?.camera ?? null,
       place: (name) => this.#place(name),
@@ -156,10 +159,11 @@ export class Backstage {
     this.#camera = camera.push(true)
     if (now.shot) camera.put(now.shot)
   }
-  /** The stage is another one, and nothing of the old one counts any more. */
+  /** The stage is another one, and nothing of the old one counts any more. Its camera may still be the same, so it is given back first. */
   rebuild(): void {
-    this.#camera = null
     this.shows.rebuild()
+    this.#camera?.()
+    this.#camera = null
   }
   /** The music of the screen. Null: that of the scene. */
   get music(): string | null { return this.screens.now?.music ?? null }

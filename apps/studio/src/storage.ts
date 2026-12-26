@@ -74,6 +74,10 @@ export async function storeMusic(name: string, text: string | null): Promise<boo
   return keep('music', { ...recall<Record<string, string | null>>('music', {}), [name]: text })
 }
 
+/** Loads the page anew. A frame leaves that to the page around it. */
+export let restart = (): void => location.reload()
+export const useRestart = (other: () => void): void => { restart = other }
+
 export interface SaveSlot { name: string; at: string; text: string }
 export const listSaves = (): SaveSlot[] => recall<SaveSlot[]>('saves', [])
 export const storeSave = (slot: SaveSlot): boolean => keep('saves', [slot, ...listSaves().filter((s) => s.name !== slot.name)].slice(0, 12))

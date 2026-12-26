@@ -1,6 +1,6 @@
 # The runtime: a game without the Studio
 
-Status: decided by Chris on 2026-12-26 in a talk. Reviewed for gaps before building; what the review changed is in the last section.
+Status: built. Decided by Chris on 2026-12-26 in a talk, reviewed for gaps before building. Where the text and the last section differ, the last section counts.
 
 ## Why
 
@@ -55,7 +55,9 @@ apps/player/
   shell/      index.html, the shell. Plain TypeScript, no engine, no game code
   frame/      the game's page inside the sandbox: engine, game code, screens
   wire.ts     the messages between both, as zod schemas
-  sw.ts       the service worker
+  sw.js       the service worker
+  serve.ts    serves a player on this computer
+  icon.ts     draws an icon for games that have none
   build.ts    packs a game folder into a folder of static files
 ```
 
@@ -70,41 +72,28 @@ What the Studio reaches directly today, gets a seam with today's behaviour as th
 | `fetch('/__painter')` in `painter.ts` | a desk: one function `(method, painter, what, body)` |
 | recordings and models as text in scripts | files by name. The player asks the shell for them |
 | `download()` | the shell does it |
+| `location.reload()` | the shell does it |
 
 ### Shell
 
-1. Reads `game.json`: ID, name, version, files with their sizes and hashes.
+1. Reads what the page says about the game: ID, name, version, names of the files.
 2. Opens the store, asks the browser to keep it (`navigator.storage.persist`).
-3. Makes the frame (`srcdoc`, `sandbox="allow-scripts"`, a strict policy inside) and hands it code and style as text, and the small values.
+3. Makes the frame (`srcdoc`, `sandbox="allow-scripts allow-forms allow-pointer-lock"`, a strict policy inside) and hands it code and style as text, and the small values.
 4. Answers messages. It checks each one against the schemas, and takes only those whose source is its frame.
-5. Runs a watchdog in a worker: the frame gives a sign every second while it is visible. Ten seconds without one are noted in the store and shown in the next report.
+5. Runs a watchdog in a worker. The frame has a line of its own to it and says which part of the program is running. Three seconds of silence are written down; if the visit then ends without a goodbye, the next start has a report with the name of that part.
 
 It can do nothing that a message does not name. There is no message "fetch this address".
 
 ### Messages
 
-Frame to shell, each with a number, answered or refused with a sentence:
-
-| Message | What it does |
-|---|---|
-| `ready`, `sign` | began; still alive |
-| `shelf.set` | a small value. At most 1 MB each |
-| `saves.list`, `saves.read`, `saves.write`, `saves.drop` | saves. At most 50 MB each |
-| `store.all`, `store.put`, `store.drop` | pictures |
-| `file` | the bytes of a file of the game, by name from `game.json` |
-| `painter` | the painter's desk: state, credit, paint, connect, disconnect |
-| `download` | gives the player a file |
-| `report` | hands over notes about errors, so that they outlast a crash |
-| `update` | starts the new version |
-
-Shell to frame: `start`, `hidden`, `shown`, `new-version`, and the answers.
+`apps/player/wire.ts` lists them all as schemas, with the largest size of each. The frame asks: small values, saves, pictures, files of the game by name, the painter, giving the player a file, installing, updating, starting anew. Each has a number and is answered, or refused with a sentence. The shell tells: how things are (installed, offline, a new version), where the notch is, "back" was pressed, another window takes over.
 
 ### Network and the painter
 
-- Only the shell talks to the network, and only to the hosts of the painters in `@fukuro/portraits`.
+- Only the shell talks to the network, and its code only to the painters in `@fukuro/portraits`. Their pictures may lie at any address, so its policy allows `https:`.
 - The key is entered in a window of the shell, above the frame. The frame hears whether there is a connection, never the key.
-- The shell asks before a game paints for the first time after a start, with the price, and again after every ten pictures. Game code can't spend money in silence.
-- Signing in leads to NanoGPT and back to the page. The game is saved before. Where that fails, a key can be pasted.
+- The shell asks before a game paints for the first time after a start, with the price, and again when the agreed sum is spent. Game code can't spend money in silence.
+- The player pastes a key. Signing in at NanoGPT from the page may come later.
 
 ## Saves
 
@@ -133,8 +122,9 @@ A save is one text with four versions inside: rules, story, envelope (the scene,
 | Pause | Continue, Save, Load, Settings, Title. Escape, Start on a controller, a button on touch |
 | Loading | what is being loaded |
 | Lost | what the Studio has now |
+| Reports | errors to copy, under Options, About |
 
-A game can bring its own ones through `@fukuro/game`: `title`, `intro`, `loading`, `pause`, `game-over`, `credits`. The runtime shows its own where a game has none. That package is being built at the same time; the player uses it as soon as it is on master.
+A game can bring its own ones through `@fukuro/game`: `title`, `intro`, `loading`, `pause`, `game-over`, `credits`. The runtime shows its own where a game has none. `loading` is not used yet.
 
 In the background the game pauses and is silent.
 
@@ -188,16 +178,15 @@ Chris wants work taken off the main thread (2026-12-26).
 
 ## Devtools in the player
 
-Off until switched on in the settings under "Testing". Nothing is sent by itself.
+Under Options, in "About" and "Picture". Nothing is sent by itself.
 
 | Tool | |
 |---|---|
-| Overlay | pictures per second, worst frame, script time, pixels, backend, quality |
-| Measuring run | the start scene, the same camera path for 20 seconds. A result to copy |
-| Lifecycle | save and start anew, act as if in the background, lose the graphics |
-| Report | version, device, settings, errors, the last measuring run. Copy or download |
+| Pictures per second | with quality, pixels, backend and time for scripts |
+| Error reports | version, device, settings, what happened before, on request the game itself. Copy or share |
+| Lifecycle | save and start anew, five seconds in the background, lose the graphics, make an error |
 
-Losing the graphics, recovering from it, and the recorder of errors are built in the thread about devtools. The player uses them and adds what the shell knows.
+A fixed measuring run is not built.
 
 ## Building a player
 
@@ -216,9 +205,31 @@ New fields in `game.yaml`: `version` (default `0.1.0`), shown and written into r
 
 - `wire.ts`: every message accepted and refused. Frames that lie: wrong source, unknown file, too large, a foreign host.
 - Save steps with stored examples; a newer save; a step that throws leaves the old save.
-- The build: no address outside, one script, every file in `game.json` with the right hash.
+- The build: no address outside, one script, every file known to the service worker.
 - In a real browser, by hand with Playwright: title, new game, walk, talk, save, reload, continue, offline, a new version, a phone held sideways.
 
 ## Left to the builder
 
 Names, wording, the look of title and pause (the same as the Studio's panels), how files travel inside the build.
+
+## What the review changed
+
+A second agent looked for gaps before the building began. What came of it:
+
+| Gap | Now |
+|---|---|
+| The frame could go to another address and take data along | `frame-src 'none'` in the shell; the frame loses WebRTC before the game begins. What this promises: the keys are safe, and nothing is sent the easy ways |
+| Steps of a game saw the story as text | It is opened for them. They get `rename` (an ID, everywhere) and `scene` (a scene as it is now) |
+| A save that cannot be read ended the running game | It is checked before |
+| A save from the moment after a victory hung | Goes on |
+| An iPhone keeps the saves of the home screen apart from those of the page | The guide offers to take the latest one along as a file |
+| Several games at one address, and games inside of other pages | Keys are only remembered until the page is closed when the game runs in a strange page |
+| "Older copy" relied on the version, which people forget to raise | It goes by the build |
+| Two windows with the same game | One at a time. The other saves first, then gives way |
+| Pause let the clocks of conversations and victories run on | They stand still |
+| When to save | also before a fight and after a conversation, and only if something changed |
+| Forms, pointer lock, full screen, gamepad, wake lock | allowed to the frame by name, nothing else |
+
+## Not tried
+
+A real phone, Safari, WebGPU in the sandbox with a whole game, a real NanoGPT key in the player, a real controller. All tests ran in Chromium with a simulated phone and controller.

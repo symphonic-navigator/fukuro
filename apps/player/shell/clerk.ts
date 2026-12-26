@@ -14,7 +14,7 @@ export interface Around {
   download(name: string, content: string | ArrayBuffer): void
   install(): void
   update(): void
-  sign(): void
+  restart(): void
   saved(): void
   playing(on: boolean): void
   facts(): Facts
@@ -68,7 +68,7 @@ export class Clerk {
       case 'download': return this.#around.download(ask.name, ask.content)
       case 'install': return this.#around.install()
       case 'update': return this.#around.update()
-      case 'sign': return this.#around.sign()
+      case 'restart': return this.#around.restart()
       case 'saved': return this.#around.saved()
       case 'playing': return this.#around.playing(ask.on)
       case 'facts': return this.#around.facts()

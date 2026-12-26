@@ -9,6 +9,7 @@
     "@fontsource/alegreya-sans": "6.0.0",
     "@fontsource/grenze-gotisch": "6.0.0",
     "@fukuro/assets-heroes": "workspace:*",
+    "@fukuro/blackbox": "workspace:*",
     "@fukuro/game": "workspace:*",
     "@fukuro/portraits": "workspace:*",
     "@fukuro/rules-data": "workspace:*",
