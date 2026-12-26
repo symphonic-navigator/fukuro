@@ -2,7 +2,7 @@
 import { currentActor, look, newTurn, optionsFor, type AimedOption, type Content, type Cost, type GameState } from '@fukuro/rules'
 import { z } from 'zod'
 
-const MANEUVERS = ['charge', 'step', 'withdraw', 'trip', 'disarm', 'delay'] as const
+const MANEUVERS = ['charge', 'step', 'withdraw', 'trip', 'disarm', 'bull-rush', 'delay'] as const
 const ORDERS = ['total-defense', 'enemy-approaches', 'enemy-casts', 'enemy-attacks', 'search'] as const
 /** Something that can lie in a slot. It names no single thing of the game, so it stays good when a weapon changes hands or a potion is gone. */
 export const ShortcutSchema = z.discriminatedUnion('kind', [
@@ -72,6 +72,7 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   add('maneuver', { kind: 'withdraw' }, 'Withdraw', 'Leave a fight at twice your speed. The first square does not provoke.', 'full-round', whole && o.moves.length > 0 ? null : 'needs a whole turn')
   add('maneuver', { kind: 'trip' }, 'Trip', 'Bring an enemy to the ground, instead of an attack.', 'standard', first(o.trip, 'nobody there'))
   add('maneuver', { kind: 'disarm' }, 'Disarm', 'Strike the weapon from an enemy\'s hand, instead of an attack.', 'standard', first(o.disarm, 'nobody there'))
+  add('maneuver', { kind: 'bull-rush' }, 'Bull rush', 'Push an enemy straight back: 5 feet, or more if it goes well. Over an edge they fall.', 'standard', first(o['bull-rush'], 'nobody there'))
   add('tactic', { kind: 'order', order: 'total-defense' }, 'Total defense', 'Only defend: +4 to AC until your next turn.', 'standard', o.totalDefense)
   add('tactic', { kind: 'order', order: 'enemy-approaches' }, 'Strike who comes close', 'Wait with an attack until an enemy comes into reach. Ends the turn.', 'standard', o.totalDefense)
   add('tactic', { kind: 'order', order: 'enemy-casts' }, 'Strike who casts', 'Wait with an attack until an enemy in reach casts a spell. Ends the turn.', 'standard', o.totalDefense)
@@ -109,7 +110,7 @@ export function defaultBar(abilities: Ability[], size = BAR_SIZE): Bar {
   const named = (...kinds: Shortcut['kind'][]) => abilities.filter((a) => a.group === 'maneuver' && kinds.includes(a.shortcut.kind))
   const spells = [...of('spell')].sort((a, b) => b.spell!.level - a.spell!.level).filter((a, i, all) => all.findIndex((b) => b.action === a.action) === i)
   const above = [...of('attack'), ...named('charge', 'step'), ...of('ability'), ...of('stance').filter((a) => a.action !== 'action.fight-defensively'), ...of('potion')]
-  const rest = [...named('trip', 'withdraw', 'disarm'), ...of('tactic').slice(0, 2)]
+  const rest = [...named('trip', 'withdraw', 'disarm', 'bull-rush'), ...of('tactic').slice(0, 2)]
   const upper = above.slice(0, row)
   const lower = [...spells, ...above.slice(row), ...rest].slice(0, row)
   const fill = (list: Ability[]): Bar => Array.from({ length: row }, (_, i) => list[i]?.shortcut ?? null)

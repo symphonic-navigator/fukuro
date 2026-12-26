@@ -8,6 +8,7 @@ import { parseDice } from './expr.ts'
 import { facesOf, goodFaces, type Roll } from './faces.ts'
 import { SIZES, type Ability, type DamageType, type NaturalAttack, type Weapon } from './schema.ts'
 import { notice } from './secrets.ts'
+import { endTruces, enmityOf, makeTruces, setEnmity, standing, watchTruces, type Enmity } from './sides.ts'
 import * as space from './space.ts'
 import type { AttackSlot, Encounter, Point, Turn } from './state.ts'
 import { resizeDamage, sizeOf } from './stats.ts'
@@ -400,6 +401,20 @@ export function walk(w: World, id: string, path: Point[], kind: 'move' | 'step' 
   }
   return true
 }
+/** Pushes somebody straight away from `by`, up to so many squares, and over an edge if there is one. */
+export function push(w: World, id: string, by: string, squares: number): void {
+  const encounter = fight(w)
+  const { path, falls } = space.pushPath(w, id, by, squares)
+  for (const to of falls ? [...path, falls.to] : path) {
+    const from = { ...encounter.positions[id]! }
+    encounter.positions[id] = { ...to }
+    w.touch()
+    w.log({ type: 'moved', who: id, from, to: { ...to }, kind: 'pushed' })
+    if (falls && to === falls.to) fall(w, id, falls.feet)
+    if (w.creature(id).dead) return
+    w.emit('movement.entered-square', { mover: id, from: space.keyOf(from), to: space.keyOf(to) })
+  }
+}
 /** What the ground does to somebody who comes down on it. `skill`: they jumped, and know how to land. */
 export function fall(w: World, id: string, feet: number, skill?: string): number {
   const eased = skill !== undefined && feet >= 10 && !w.skillProblem(id, skill, 15) && w.skillCheck(id, skill, 15, { tags: ['falling'] }).success
@@ -458,12 +473,13 @@ export function newTurn(w: World, id: string, surprise: boolean): Turn {
     moved: false, stepped: false, attacks: [], hits: [], started: true,
   }
 }
-export function startCombat(w: World, positions: Record<string, Point>, map: Encounter['map'], unaware: string[]): void {
+export function startCombat(w: World, positions: Record<string, Point>, map: Encounter['map'], unaware: string[], more: { enmity?: Enmity[]; first?: string | undefined } = {}): void {
   const ids = Object.keys(positions)
   w.state.encounter = {
-    map, positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware, acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], waiting: [], casting: {}, winner: null,
+    map, outcome: null, enmity: [], truces: [], gone: [], first: null, positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware, acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], waiting: [], casting: {}, winner: null,
   }
   const encounter = w.state.encounter
+  setEnmity(encounter, more.enmity ?? [])
   // The figures walk to their squares; where two want the same one, the later one takes the next free.
   for (const id of ids) {
     w.creature(id)
@@ -477,16 +493,70 @@ export function startCombat(w: World, positions: Record<string, Point>, map: Enc
     refresh(w, id, 'combat')
     w.emit('combat.started', { who: id })
   }
-  for (const id of ids) {
-    const { total } = w.stat(id, 'initiative')
-    const roll = w.d20(id, 'initiative', ['initiative'])
-    encounter.order.push({ creature: id, initiative: roll.natural + total + roll.bonus })
-  }
+  for (const id of ids) encounter.order.push({ creature: id, initiative: rollInitiative(w, id) })
   const bonus = new Map(ids.map((id) => [id, w.stat(id, 'initiative').total]))
   encounter.order.sort((a, b) => b.initiative - a.initiative || bonus.get(b.creature)! - bonus.get(a.creature)! || (a.creature < b.creature ? -1 : 1))
+  // Whoever strikes the first blow does so in the surprise round. Afterwards the dice count.
+  if (encounter.surprise && more.first !== undefined && encounter.positions[more.first] && !unaware.includes(more.first)) {
+    encounter.first = more.first
+    encounter.order.sort((a, b) => Number(b.creature === more.first) - Number(a.creature === more.first))
+  }
   w.log({ type: 'initiative', order: structuredClone(encounter.order) })
+  makeTruces(w)
   for (const id of ids) notice(w, id)
   nextTurn(w)
+}
+function rollInitiative(w: World, id: string): number {
+  const { total } = w.stat(id, 'initiative')
+  const roll = w.d20(id, 'initiative', ['initiative'])
+  return roll.natural + total + roll.bonus
+}
+/** Whoever has heard of it and comes running: they roll, and act when the order comes to them. */
+export function comeLate(w: World, creatures: Record<string, Point>, enmity: Enmity[] = []): void {
+  const encounter = fight(w)
+  setEnmity(encounter, enmity)
+  for (const [id, at] of Object.entries(creatures)) {
+    const place = space.nearestFree(w, id, at)
+    if (!place) throw new RuleError(`there is no room for ${w.name(id)}`)
+    encounter.positions[id] = place
+    encounter.gone = encounter.gone.filter((other) => other !== id)
+    w.touch()
+    refresh(w, id, 'combat')
+    w.emit('combat.started', { who: id })
+    const initiative = rollInitiative(w, id)
+    const found = encounter.order.findIndex((entry) => entry.initiative < initiative)
+    const index = found < 0 ? encounter.order.length : found
+    encounter.order.splice(index, 0, { creature: id, initiative })
+    if (index <= encounter.current) encounter.current++
+    // They come running: nobody catches them unprepared.
+    encounter.acted.push(id)
+    w.log({ type: 'joined', who: id, by: id, at: { ...place } })
+    notice(w, id)
+  }
+  makeTruces(w)
+}
+/** Why somebody cannot get away from here, or null. */
+export function escapeProblem(w: World, id: string): { by: string; feet: number } | null {
+  const feet = Number(w.rule(id, 'escape-distance'))
+  const by = w.present().find((other) => w.isUp(other) && !w.isAlly(id, other) && space.distanceBetween(w, id, other) < feet)
+  return by === undefined ? null : { by, feet }
+}
+/** Out of the fight, alive. */
+export function escape(w: World, ids: string[]): void {
+  const encounter = fight(w)
+  const acting = currentActor(encounter)
+  for (const id of ids) {
+    const index = encounter.order.findIndex((entry) => entry.creature === id)
+    if (index >= 0) encounter.order.splice(index, 1)
+    if (index >= 0 && index < encounter.current) encounter.current--
+    for (const list of [encounter.positions, encounter.turns, encounter.casting, encounter.ready, encounter.opportunities]) delete list[id]
+    encounter.waiting = encounter.waiting.filter((other) => other !== id)
+    encounter.gone.push(id)
+    w.touch()
+    w.log({ type: 'left', who: id, how: 'escaped' })
+  }
+  if (acting !== null && ids.includes(acting)) encounter.current--
+  if (!checkVictory(w) && acting !== null && ids.includes(acting)) nextTurn(w)
 }
 /** Puts a creature into the running fight, acting right after `by`. */
 export function joinCombat(w: World, id: string, by: string, at: Point): boolean {
@@ -561,6 +631,13 @@ function nextTurn(w: World): void {
       encounter.round++
       w.state.clock++
       if (encounter.round > 1) encounter.surprise = false
+      if (encounter.round > 1 && encounter.first !== null) {
+        const [entry] = encounter.order.splice(encounter.order.findIndex((e) => e.creature === encounter.first), 1)
+        const found = encounter.order.findIndex((e) => e.initiative < entry!.initiative)
+        encounter.order.splice(found < 0 ? encounter.order.length : found, 0, entry!)
+        encounter.first = null
+      }
+      endTruces(w)
       w.log({ type: 'round', round: encounter.round, surprise: encounter.surprise })
       // Effects of creatures that are not in the fight still run out.
       w.countDown(1, (creature) => !encounter.order.some((entry) => entry.creature === creature))
@@ -660,18 +737,27 @@ function bleed(w: World, id: string): void {
     w.checkDown(id, id, null)
   }
 }
-/** Ends the fight when only one side still has someone standing. */
+/** Ends the fight when nobody is left who is against somebody else, or when the party has got away. */
 export function checkVictory(w: World): boolean {
   const encounter = fight(w)
   if (encounter.winner !== null) return true
-  const standing = new Set(Object.keys(encounter.positions).filter((id) => w.isUp(id) && !w.has(id, 'feature.collapsed')).map((id) => w.creature(id).side))
-  if (standing.size > 1) return false
-  encounter.winner = [...standing][0] ?? 'nobody'
-  const everyone = Object.keys(encounter.positions)
-  w.log({ type: 'combat-ended', winner: encounter.winner })
+  const sides = standing(w)
+  watchTruces(w)
+  const party = w.state.party.map((m) => m.creature).find((id) => encounter.positions[id] || encounter.gone.includes(id))
+  const ours = party === undefined ? null : w.creature(party).side
+  const fled = ours !== null && !sides.includes(ours) && encounter.gone.some((id) => w.creature(id).side === ours)
+  if (!fled && sides.some((a) => sides.some((b) => enmityOf(encounter, a, b) > 0))) return false
+  closeCombat(w, ours !== null && sides.includes(ours) ? ours : (sides[0] ?? 'nobody'), fled ? 'fled' : 'victory')
+  return true
+}
+/** The end, for whatever reason. */
+export function closeCombat(w: World, winner: string, outcome: NonNullable<Encounter['outcome']>): void {
+  const encounter = fight(w)
+  Object.assign(encounter, { winner, outcome })
+  const everyone = [...Object.keys(encounter.positions), ...encounter.gone]
+  w.log({ type: 'combat-ended', winner, outcome })
   for (const id of everyone) if (!w.creature(id).dead) w.emit('combat.ended', { who: id })
   w.removeWhere((ends) => ends.on === 'combat-end', 'combat over')
-  return true
 }
 
 /** Whether an immediate action is still available. In the turns of others it borrows the next swift action. */

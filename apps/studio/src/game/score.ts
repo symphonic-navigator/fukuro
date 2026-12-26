@@ -273,7 +273,7 @@ export function shortcutOf(command: Note['command'], state: GameState): Shortcut
       return { kind: 'attack', hand: where?.at === 'worn' ? where.slot : String(c['weapon']), thrown: c['thrown'] === true }
     }
     case 'full-attack': return { kind: 'full-attack', style: (c['style'] as string[] | undefined) ?? [] }
-    case 'charge': case 'trip': case 'disarm': case 'step': case 'withdraw': return { kind: c.type }
+    case 'charge': case 'trip': case 'disarm': case 'bull-rush': case 'step': case 'withdraw': return { kind: c.type }
     case 'total-defense': case 'search': return { kind: 'order', order: c.type }
     case 'cast': return { kind: 'spell', book: String(c['book']), spell: String(c['spell']), level: Number(c['level']) }
     case 'use': return { kind: 'action', action: String(c['action']) }
