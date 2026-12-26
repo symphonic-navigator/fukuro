@@ -123,13 +123,14 @@ export function swap(world: StoryWorld, deps: RunDeps, who: string): StoryWorld 
   return comeAlong(settleHome(next, deps), deps, theirs(next.game, who))
 }
 const theirs = (game: GameState, who: string): string[] => [who, ...Object.values(game.creatures).filter((c) => c.link?.to === who && !c.dead).map((c) => c.id)]
-/** Whoever comes along from far away stands beside the leader. */
+/** At the same camp they get up and come along by themselves. From anywhere else they are put beside the leader. */
 function comeAlong(world: StoryWorld, deps: RunDeps, ids: string[]): StoryWorld {
   const leader = world.places[marching(world, deps.content).find((id) => !ids.includes(id)) ?? '']
+  const camp = campAt(deps, leader)
   for (const id of ids) {
     if (staysHome(world.game, id) || !leader) continue
     const at = world.places[id]
-    if (at && Math.hypot(at.x - leader.x, at.y - leader.y) <= 12) continue
+    if (at && camp && campAt(deps, at) === camp) continue
     delete world.places[id]
     world.places[id] = freePlace(world, deps, id, leader, leader.facing)
   }

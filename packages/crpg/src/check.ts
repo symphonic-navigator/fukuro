@@ -24,6 +24,10 @@ export function sceneFaults(scene: Scene, ground: Ground, factions: Readonly<Rec
     if (group.faction !== undefined && !known.has(nameOf(group.faction))) faults.push(`${where}: nobody has described the faction "${group.faction}".`)
   }
   for (const [name, { toward }] of Object.entries(scene.factions)) for (const other of Object.keys(toward)) if (!known.has(nameOf(other))) faults.push(`Faction "${name}": nobody has described the faction "${other}".`)
+  if (scene.camps.filter((c) => c.home).length > 1) faults.push('Camps: more than one camp is home. Those at home stand at the first one.')
+  if (scene.rest === 'camps' && scene.camps.length === 0) faults.push('Camps: the party can rest only at camps, but there is none. Add one to "camps".')
+  if (scene.camps.length === 0 && scene.swap !== 'anywhere') for (const c of scene.creatures) if (c.reserve) faults.push(`Creature "${c.key}" stays at home, but there is no camp to fetch them from. Add one to "camps", or "swap: anywhere".`)
+  for (const c of scene.creatures) if (c.reserve && (!c.hero || (c.side ?? (c.character ? 'bystanders' : 'heroes')) !== 'heroes')) faults.push(`Creature "${c.key}" is no hero of the party, so it cannot stay at home. Give it a "hero" and "side: heroes".`)
   const walking = new Set<string>()
   const objects = Object.fromEntries(scene.objects.map((o) => [o.key, o.state]))
   for (const patrol of scene.patrols) {

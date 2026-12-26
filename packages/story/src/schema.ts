@@ -289,7 +289,7 @@ export const QuestSchema = z.strictObject({
   missed: z.enum(['known', 'all', 'none']).optional(),
 })
 export type QuestDef = z.infer<typeof QuestSchema>
-export const ReactionSchema = z.strictObject({ id: idOf('reaction'), ...Common, when: ConditionSchema, effects: Effects, /** Only the first time in the whole game. */ once: z.boolean().default(false) })
+export const ReactionSchema = z.strictObject({ id: idOf('reaction'), ...Common, when: ConditionSchema, effects: Effects, /** Only the first time in the whole game. */ once: z.boolean().default(false), /** Every time something the condition asks for with `happened` happens, as long as the rest of it is met. Not only when it becomes true. */ again: z.boolean().default(false) })
 export type ReactionDef = z.infer<typeof ReactionSchema>
 
 export const ContributionSchema = z.strictObject({

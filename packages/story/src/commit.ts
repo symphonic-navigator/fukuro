@@ -1,10 +1,11 @@
 // The end of a transaction: the working copy becomes the game, and everything that follows from it happens.
-import { evaluate, totals } from './conditions.ts'
+import { evaluate, eventsLike, totals } from './conditions.ts'
 import type { Draft } from './draft.ts'
 import { applyEffect, setFate } from './effects.ts'
 import type { Problem } from './problems.ts'
 import { applyVerdict, judge } from './quests.ts'
 import { secondsOf, type ReactionDef } from './schema.ts'
+import { queriesOf } from './slice.ts'
 import type { Game, StoryEvent } from './state.ts'
 
 /** "problems" are faults of the content that the engine survived. Players need not see them. */
@@ -29,6 +30,7 @@ export function commit<W>(draft: Draft<W>, quiet = false): Commit<W> {
   count()
 
   const staged = story.staged.length
+  const last = draft.base.story.log.length
   const held = new Set(story.held)
   const fired = new Set<string>()
   const looping = new Set<string>()
@@ -39,6 +41,10 @@ export function commit<W>(draft: Draft<W>, quiet = false): Commit<W> {
     const due: ReactionDef[] = []
     for (const reaction of content.all('reaction')) {
       const met = evaluate(reaction.when, reader).met
+      if (reaction.again) {
+        if (met && !quiet && !fired.has(reaction.id) && queriesOf(reaction.when).some((q) => (eventsLike(reader, q).at(-1)?.n ?? 0) > last)) due.push(reaction)
+        continue
+      }
       const before = held.has(reaction.id)
       if (met) held.add(reaction.id)
       else held.delete(reaction.id)

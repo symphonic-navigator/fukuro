@@ -145,7 +145,7 @@ export function sliceOf(content: StoryContent, wanted: readonly string[]): Slice
   return slice
 }
 /** What a condition asks the log, in all its parts. */
-function queriesOf(c: Condition): EventQuery[] {
+export function queriesOf(c: Condition): EventQuery[] {
   const parts = ['all', 'any', 'none', 'count'].flatMap((head) => { const list = (c as Record<string, unknown>)[head]; return Array.isArray(list) ? (list as Condition[]) : [] })
   return [...parts.flatMap(queriesOf), ...('happened' in c ? [c, ...(c.before ? [c.before] : [])] : []), ...('since' in c && typeof c.since !== 'string' ? [c.since] : [])]
 }
