@@ -79,8 +79,12 @@ export const listSaves = (): SaveSlot[] => recall<SaveSlot[]>('saves', [])
 export const storeSave = (slot: SaveSlot): boolean => keep('saves', [slot, ...listSaves().filter((s) => s.name !== slot.name)].slice(0, 12))
 export const dropSave = (name: string): boolean => keep('saves', listSaves().filter((s) => s.name !== name))
 
+/** A finished game may not start downloads. The page around it does. */
+let giveFile: ((name: string, content: string | Blob) => void) | null = null
+export const useDownload = (give: typeof giveFile): void => { giveFile = give }
 /** Works where pages may start downloads; elsewhere the text can be copied. */
 export function download(name: string, content: string | Blob): void {
+  if (giveFile) return giveFile(name, content)
   const link = document.createElement('a')
   link.href = URL.createObjectURL(typeof content === 'string' ? new Blob([content], { type: 'text/plain' }) : content)
   link.download = name

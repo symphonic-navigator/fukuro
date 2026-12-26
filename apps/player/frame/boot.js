@@ -1,3 +1,5 @@
+// Ways out that no policy closes.
+for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCIceTransport', 'RTCDtlsTransport']) delete globalThis[name]
 addEventListener('message', async (event) => {
   if (event.source !== parent) return
   const { js, css, start } = event.data

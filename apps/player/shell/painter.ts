@@ -3,12 +3,15 @@ import { isPicture, modelOf, PAINTERS, type Painter, type Request as Ask } from 
 import { Refusal } from './clerk.ts'
 import type { Store } from './store.ts'
 
-const [PATIENCE, LARGEST, AGAIN] = [240_000, 30_000_000, 10]
+const [PATIENCE, LARGEST] = [240_000, 30_000_000]
+/** With one yes, as much may be spent as this many pictures of the asked kind cost. */
+const AGAIN = 10
 export interface PainterOptions {
-  store: Store
+  /** Where the key lies. */
+  store: Pick<Store, 'get' | 'change'>
   fetch: typeof fetch
   /** Asks the player in a window of the shell. The game can't press these buttons. */
-  allow(painter: Painter, price: number, count: number): Promise<boolean>
+  allow(painter: Painter, price: number, limit: number): Promise<boolean>
   /** Opens the window for the key. Resolves when it is closed. */
   askForKey(painter: Painter, take: (key: string) => Promise<void>): Promise<void>
 }
@@ -16,7 +19,7 @@ export interface Connection { connected: 'kept' | null; waiting: false; problem:
 
 export class BrowserPainter {
   #options: PainterOptions
-  /** Pictures that may still be painted without asking again. */
+  /** Money that may still be spent without asking again, in dollars. */
   #left = 0
   constructor(options: PainterOptions) { this.#options = options }
 
@@ -49,11 +52,13 @@ export class BrowserPainter {
     const { after } = order
     if (!model || !order.words.trim() || (after !== undefined && (!isPicture(after) || model.priceAfter === null))) throw new Refusal('This order cannot be read.')
     const key = await this.#key(painter)
-    if (this.#left <= 0) {
-      if (!(await this.#options.allow(painter, after === undefined ? model.price : model.priceAfter!, AGAIN))) throw new Refusal('Nothing was painted.')
-      this.#left = AGAIN
+    const price = after === undefined ? model.price : model.priceAfter!
+    // The last hair is what adding up fractions leaves behind.
+    if (this.#left + 1e-9 < price) {
+      if (!(await this.#options.allow(painter, price, price * AGAIN))) throw new Refusal('Nothing was painted.')
+      this.#left = price * AGAIN
     }
-    this.#left--
+    this.#left -= price
     const reply = await this.#ask(painter, painter.request({ model: model.id, words: order.words, ...(after === undefined ? {} : { after }) }), key)
     let painted
     try {

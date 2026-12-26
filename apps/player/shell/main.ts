@@ -1,19 +1,17 @@
 // The page around a finished game. It keeps what has to last, fetches files, and is the only one that talks to the network. The game runs in a sandbox and asks (../wire.ts).
-import { PAINTERS } from '@fukuro/portraits'
 import { CallSchema, type Facts, type GameInfo, type Insets, type News, type Reply, type Start } from '../wire.ts'
 import { Clerk, Refusal } from './clerk.ts'
 import { Installer, isSafari, thisDevice } from './install.ts'
 import { BrowserPainter } from './painter.ts'
-import { browserStore, databaseOf } from './store.ts'
+import { browserStore, databaseOf, memoryStore } from './store.ts'
 import { Updates } from './updates.ts'
 import { watchdog } from './watchdog.ts'
 import { allowPainting, askForKey, installGuide, make, openWindow, showProblem } from './windows.ts'
 import './shell.css'
 
-interface Manifest { game: GameInfo; code: string; style: string; files: string[] }
+interface Manifest { game: GameInfo; code: string; style: string; files: string[]; /** The page of the frame, as text. */ boot: string }
 const manifest = JSON.parse(document.getElementById('game')!.textContent!) as Manifest
-const boot = document.getElementById('frame')!.textContent!
-const { game } = manifest
+const { game, boot } = manifest
 
 /** Where the notch and the bar at the bottom are. A frame cannot find that out by itself. */
 function insets(): Insets {
@@ -32,11 +30,25 @@ async function bytes(name: string): Promise<Response> {
   return response
 }
 
+function download(name: string, content: string | ArrayBuffer): void {
+  const link = make('a', { href: URL.createObjectURL(new Blob([content], { type: name.endsWith('.png') ? 'image/png' : typeof content === 'string' ? 'application/json' : '' })), download: name })
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
+}
+/** Asks the game to save, and waits for it, but not forever. */
+let leave: () => Promise<void> = async () => {}
+let gone: (() => void) | null = null
+
 async function begin(): Promise<void> {
   const store = await browserStore(game.id)
   let port: MessagePort | null = null
   let playing = false
   const send = (news: News) => port?.postMessage(news)
+  leave = () => new Promise((resolve) => {
+    gone = resolve
+    setTimeout(resolve, 2000)
+    send({ news: 'leave' })
+  })
   const changed = () => send({ news: 'facts', facts: facts() })
   let lasting: Facts['lasting'] = store.keeps ? 'maybe' : 'no'
   if (store.keeps) void navigator.storage?.persist?.().then((yes) => { if (yes) { lasting = 'yes'; changed() } }).catch(() => {})
@@ -49,25 +61,27 @@ async function begin(): Promise<void> {
     return { install: installer.state, update: updates.waiting, lasting, offline: updates.offline, installed: thisDevice().standalone, notes }
   }
 
-  const signIn = await returning(store)
   const painter = new BrowserPainter({
-    store, fetch: (...args) => fetch(...args), allow: allowPainting,
-    askForKey: (who, take) => askForKey(who, take, who.signIn && isSecureContext ? () => void leaveFor(who.id) : null),
+    // Inside of somebody else's page the address belongs to many games, and each of them could read what this one keeps.
+    store: thisDevice().framed ? memoryStore() : store,
+    fetch: (...args) => fetch(...args), allow: allowPainting, askForKey,
   })
-  if (signIn) await signIn(painter)
 
+  /** On an iPhone the game on the home screen has a store of its own, so whoever has played already takes the save along. */
+  async function guide(): Promise<void> {
+    const [latest] = (await store.all('about')).map(([slot, it]) => ({ slot, at: (it as { at: string }).at })).filter(({ slot }) => !slot.startsWith('older ')).sort((a, b) => (a.at < b.at ? 1 : -1))
+    const text = latest && (await store.get('saves', latest.slot))
+    await installGuide(game.name, isSafari(thisDevice()), typeof text === 'string' ? () => download(`${game.id}-save.json`, text) : null)
+  }
   const files = new Set(manifest.files)
   const clerk = new Clerk({
-    store, files, painter, facts, now: () => new Date().toISOString(),
+    store, files, painter, facts, built: game.built, now: () => new Date().toISOString(),
     fetchFile: async (name) => (await bytes(name)).arrayBuffer(),
-    download(name, text) {
-      const link = make('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name })
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
-    },
-    install: () => void (installer.state === 'guide' ? installGuide(game.name, isSafari(thisDevice())) : installer.prompt().then(changed)),
+    download,
+    install: () => void (installer.state === 'guide' ? guide() : installer.prompt().then(changed)),
     update: () => updates.go(),
     sign: () => dog.sign(),
+    saved: () => gone?.(),
     playing(on) {
       playing = on
       if (on && !(history.state as { inside?: boolean } | null)?.inside) history.pushState({ inside: true }, '')
@@ -82,7 +96,7 @@ async function begin(): Promise<void> {
   addEventListener('resize', () => send({ news: 'insets', insets: insets() }))
   document.addEventListener('visibilitychange', () => { if (document.hidden) dog.rest() })
 
-  const frame = make('iframe', { title: game.name, allow: 'fullscreen; gamepad; autoplay; clipboard-write; screen-wake-lock' })
+  const frame = make('iframe', { title: game.name, allow: 'fullscreen *; gamepad *; autoplay *; clipboard-write *; screen-wake-lock *; web-share *' })
   // Never "allow-same-origin": the game could then reach the keys and take the sandbox away. Forms are only for the pages of the game itself, its policy sends none.
   frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-pointer-lock')
   const code = Promise.all([bytes(manifest.code).then((r) => r.text()), bytes(manifest.style).then((r) => r.text()), store.all('shelf')])
@@ -100,7 +114,7 @@ async function begin(): Promise<void> {
       clerk.answer(ask).then((value) => reply({ id, ok: true, value }), (error: Error) => reply({ id, ok: false, problem: error.message || 'This did not work.' }))
     }
     code.then(([js, css, shelf]) => {
-      const start: Start = { game, shelf: Object.fromEntries(shelf.map(([key, text]) => [key, String(text)])), insets: insets(), facts: facts() }
+      const start: Start = { game, shelf: Object.fromEntries(shelf.map(([key, text]) => [key, String(text)])), insets: insets(), facts: facts(), webgl: new URLSearchParams(location.search).has('gl') }
       frame.contentWindow!.postMessage({ js, css, start }, '*', [line.port2])
     }, (error: Error) => showProblem('The game cannot begin', error.message, report(error)))
   })
@@ -111,54 +125,25 @@ async function begin(): Promise<void> {
 }
 const report = (error: Error) => `${game.name} ${game.version}\n${navigator.userAgent}\n${error.message}\n${error.stack ?? ''}`
 
-// ---- signing in at a painter: away and back ----
-
-const TRIP = `fukuro-sign-in-${game.id}`
-const url64 = (data: Uint8Array) => btoa(String.fromCharCode(...data)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
-const here = () => `${location.origin}${location.pathname}`
-async function leaveFor(id: string): Promise<void> {
-  const { signIn } = PAINTERS.find((p) => p.id === id)!
-  const [verifier, state] = [url64(crypto.getRandomValues(new Uint8Array(48))), url64(crypto.getRandomValues(new Uint8Array(24)))]
-  const challenge = url64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))))
-  sessionStorage.setItem(TRIP, JSON.stringify({ id, verifier, state }))
-  location.assign(signIn!.authorize({ callback: here(), challenge, state }))
-}
-/** Back from the service with a code. Says what to do with it. */
-async function returning(_store: unknown): Promise<((painter: BrowserPainter) => Promise<void>) | null> {
-  const query = new URLSearchParams(location.search)
-  const trip = JSON.parse(sessionStorage.getItem(TRIP) ?? 'null') as { id: string; verifier: string; state: string } | null
-  sessionStorage.removeItem(TRIP)
-  const [code, state] = [query.get('code'), query.get('state')]
-  if (!state && !code) return null
-  history.replaceState(history.state, '', here())
-  if (!trip || !code || state !== trip.state) return null
-  return async (painter) => {
-    const { host, signIn } = PAINTERS.find((p) => p.id === trip.id)!
-    try {
-      const { path, body } = signIn!.exchange({ code, verifier: trip.verifier })
-      const response = await fetch(new URL(path, host), { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-      await painter.take(trip.id, signIn!.key(await response.json()))
-    } catch {
-      await openWindow<void>('Not connected', (close) => [make('p', {}, 'Signing in did not work. You can try again, or use a key.'), make('button', { onclick: () => close() }, 'Close')], undefined)
-    }
-  }
-}
-
 // ---- only once at a time ----
 
-/** Two pages with the same game would overwrite each other's saves. */
+/** Two pages with the same game would overwrite each other's saves. The one that is there saves before the other one takes over. */
 function alone(run: () => Promise<void>): void {
   const start = () => run().catch((error: Error) => showProblem('The game cannot begin', error.message, report(error)))
   if (!navigator.locks) return void start()
   const name = `fukuro-${game.id}`
-  const forever = () => new Promise<void>(() => {})
+  const door = new BroadcastChannel(name)
   const taken = () => { document.getElementById('stage')!.replaceChildren(); void openWindow<void>(game.name, () => [make('p', {}, 'The game goes on in another window.'), make('button', { class: 'main', onclick: () => location.reload() }, 'Play here instead')], undefined) }
-  const hold = (options: LockOptions) => navigator.locks.request(name, options, (lock) => {
-    if (!lock) return ask()
+  const inside = () => {
     void start()
-    return forever()
-  }).catch(taken)
-  const ask = () => { void openWindow<boolean>(game.name, (close) => [make('p', {}, 'The game is open in another window already.'), make('button', { class: 'main', onclick: () => close(true) }, 'Play here instead')], true).then(() => hold({ steal: true })) }
-  void hold({ ifAvailable: true })
+    return new Promise<void>((release) => { door.onmessage = () => void leave().then(() => { taken(); release() }) })
+  }
+  const knock = () => {
+    door.postMessage('knock')
+    // A page that does not answer any more has to give way as well.
+    navigator.locks.request(name, { signal: AbortSignal.timeout(4000) }, inside).catch(() => navigator.locks.request(name, { steal: true }, inside)).catch(taken)
+  }
+  const ask = () => void openWindow<void>(game.name, (close) => [make('p', {}, 'The game is open in another window already.'), make('button', { class: 'main', onclick: () => close() }, 'Play here instead')], undefined).then(knock)
+  navigator.locks.request(name, { ifAvailable: true }, (lock) => (lock ? inside() : ask())).catch(taken)
 }
 alone(begin)

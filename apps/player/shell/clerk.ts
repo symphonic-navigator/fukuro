@@ -7,18 +7,21 @@ export interface Around {
   /** Names of the files that belong to the game. */
   files: ReadonlySet<string>
   now(): string
+  /** Which build of the game this is. */
+  built: string
   fetchFile(name: string): Promise<ArrayBuffer>
   painter: { state(id: string): Promise<unknown>; check(id: string): Promise<unknown>; connect(id: string): Promise<unknown>; disconnect(id: string): Promise<unknown>; paint(id: string, order: { model: string; words: string; after?: string | undefined }): Promise<unknown> }
-  download(name: string, text: string): void
+  download(name: string, content: string | ArrayBuffer): void
   install(): void
   update(): void
   sign(): void
+  saved(): void
   playing(on: boolean): void
   facts(): Facts
 }
 /** A sentence for the player. */
 export class Refusal extends Error {}
-type About = AboutSave & { at: string }
+type About = AboutSave & { at: string; built: string }
 
 export class Clerk {
   #around: Around
@@ -42,10 +45,10 @@ export class Clerk {
       case 'saves.write': {
         const old = (await store.get('about', ask.slot)) as About | undefined
         const text = await store.get('saves', ask.slot)
-        // What an earlier version of the game has written stays as a copy, in case the new one spoils it.
-        const outdated = old !== undefined && old.version !== ask.about.version && typeof text === 'string'
+        // What an earlier build of the game has written stays as a copy, in case the new one spoils it. Its version may be the same: not everybody raises it.
+        const outdated = old !== undefined && old.built !== this.#around.built && typeof text === 'string'
         return store.change(
-          { table: 'saves', key: ask.slot, value: ask.text }, { table: 'about', key: ask.slot, value: { ...ask.about, at: this.#around.now() } },
+          { table: 'saves', key: ask.slot, value: ask.text }, { table: 'about', key: ask.slot, value: { ...ask.about, at: this.#around.now(), built: this.#around.built } },
           ...(outdated ? [{ table: 'older', key: ask.slot, value: text } as const, { table: 'about', key: `older ${ask.slot}`, value: old } as const] : []),
         )
       }
@@ -62,16 +65,17 @@ export class Clerk {
       }
       case 'painter': return painter[ask.what](ask.painter)
       case 'paint': return painter.paint(ask.painter, ask.order)
-      case 'download': return this.#around.download(ask.name, ask.text)
+      case 'download': return this.#around.download(ask.name, ask.content)
       case 'install': return this.#around.install()
       case 'update': return this.#around.update()
       case 'sign': return this.#around.sign()
+      case 'saved': return this.#around.saved()
       case 'playing': return this.#around.playing(ask.on)
       case 'facts': return this.#around.facts()
     }
   }
   async #saves(): Promise<SaveInfo[]> {
     const about = new Map((await this.#around.store.all('about')) as [string, About][])
-    return [...about].filter(([key]) => !key.startsWith('older ')).map(([slot, it]) => ({ ...it, slot, older: about.get(`older ${slot}`)?.version ?? null })).sort((a, b) => (a.at < b.at ? 1 : -1))
+    return [...about].filter(([key]) => !key.startsWith('older ')).map(([slot, { built: _, ...it }]) => ({ ...it, slot, older: about.get(`older ${slot}`)?.version ?? null })).sort((a, b) => (a.at < b.at ? 1 : -1))
   }
 }

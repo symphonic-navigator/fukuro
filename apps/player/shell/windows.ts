@@ -23,14 +23,14 @@ export function openWindow<T>(title: string, fill: (close: (value: T) => void) =
 const row = (...children: Child[]) => make('div', { class: 'row' }, ...children)
 const dollars = (n: number) => `$${n.toFixed(n < 0.1 ? 3 : 2).replace(/0$/, '')}`
 
-export const allowPainting = (painter: Painter, price: number, count: number): Promise<boolean> =>
+export const allowPainting = (painter: Painter, price: number, limit: number): Promise<boolean> =>
   openWindow<boolean>('Paint pictures?', (close) => [
     make('p', {}, `The game wants to have a picture painted by ${painter.name}. One costs about ${dollars(price)} of your credit there.`),
-    make('p', { class: 'dim' }, `If you agree, up to ${count} pictures are painted before this question comes again. ${painter.privacy}`),
+    make('p', { class: 'dim' }, `If you agree, up to ${dollars(limit)} may be spent before this question comes again. ${painter.privacy}`),
     row(make('button', { class: 'main', onclick: () => close(true) }, 'Agree'), make('button', { onclick: () => close(false) }, 'No')),
   ], false)
 
-export const askForKey = (painter: Painter, take: (key: string) => Promise<void>, signIn: (() => void) | null): Promise<void> =>
+export const askForKey = (painter: Painter, take: (key: string) => Promise<void>): Promise<void> =>
   openWindow<void>(`Connect with ${painter.name}`, (close) => {
     const field = make('input', { type: 'password', autocomplete: 'off', placeholder: 'Your key', ariaLabel: `Key of ${painter.name}` })
     const problem = make('p', { role: 'alert' })
@@ -45,7 +45,7 @@ export const askForKey = (painter: Painter, take: (key: string) => Promise<void>
     return [
       make('p', {}, `The key stays on this device, outside of the game: the game never sees it. You get one at `, make('a', { href: painter.site, target: '_blank', rel: 'noreferrer' }, new URL(painter.site).host), '.'),
       field, problem,
-      row(button, ...(signIn ? [make('button', { onclick: signIn }, `Sign in at ${painter.name}`)] : []), make('button', { onclick: () => close() }, 'Cancel')),
+      row(button, make('button', { onclick: () => close() }, 'Cancel')),
     ]
   }, undefined)
 
@@ -61,7 +61,7 @@ const PLUS = ['M10 6h28a4 4 0 0 1 4 4v28a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V10a4 4 0
 const DONE = ['M9 25l10 10 20-22']
 
 /** An iPhone lets no page install itself. The player has to do it, in three steps. */
-export const installGuide = (name: string, inSafari: boolean): Promise<void> =>
+export const installGuide = (name: string, inSafari: boolean, takeAlong: (() => void) | null): Promise<void> =>
   openWindow<void>(`Put ${name} on your home screen`, (close) => {
     const step = (paths: string[], title: string, text: string) => make('li', {}, drawing(paths), make('div', {}, make('b', {}, title), make('p', {}, text)))
     return [
@@ -69,8 +69,11 @@ export const installGuide = (name: string, inSafari: boolean): Promise<void> =>
       make('ol', { class: 'steps' },
         step(SHARE, 'Tap Share', inSafari ? 'The square with the arrow, at the edge of the screen. If you do not see it, tap the three dots first.' : 'The square with the arrow, in the address bar or in the menu of your browser. If there is none, open this page in Safari.'),
         step(PLUS, 'Tap "Add to Home Screen"', 'It is further down in the list. "View more" or "Edit actions" shows it if it is missing.'),
-        step(DONE, 'Tap "Add"', `Leave "Open as Web App" on. From now on open ${name} from there.`)),
-      make('p', { class: 'dim' }, 'The game on the home screen has saves of its own. To take a save along, export it here in the menu and import it there.'),
+        step(DONE, 'Tap "Add"', `Leave "Open as Web App" on, if you see it. From now on open ${name} from there.`)),
+      ...(takeAlong ? [
+        make('p', {}, 'The game on the home screen begins without your saves. Take the latest one along: keep the file now, and open it there under "Load", "From a file".'),
+        make('button', { onclick: takeAlong }, 'Keep my latest save as a file'),
+      ] : []),
       row(make('button', { class: 'main', onclick: () => close() }, 'Got it')),
     ]
   }, undefined)

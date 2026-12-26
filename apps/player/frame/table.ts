@@ -1,0 +1,27 @@
+// The play of the Studio, as the menus around it see it.
+import type { Studio } from '../../studio/src/studio.ts'
+import type { Table } from './player.ts'
+
+/** The moment of saving is no news: the same game gives the same text. */
+const timeless = (text: string): string => text.replace(/"savedAt":"[^"]*"/g, '"savedAt":""')
+
+export function tableOf(studio: Studio): Table {
+  return {
+    text: () => { const text = studio.mode === 'play' ? studio.saveText(studio.album.lasting) : null; return text && timeless(text) },
+    load: (text) => studio.loadText(text),
+    async begin() {
+      // Whatever a loaded save has put on the table goes away: a new game begins where the game begins.
+      await studio.openStart()
+      studio.play()
+      if (studio.mode !== 'play') throw new Error(studio.notice?.text ?? 'The game cannot begin.')
+    },
+    end() {
+      studio.edit()
+      void studio.openStart()
+    },
+    pause: (on) => studio.pause(on),
+    place: () => studio.session?.scene.name ?? '',
+    moment: () => (studio.tale ? (studio.tale.fighting ? 'fight' : studio.tale.talk || studio.tale.asking || studio.tale.showing ? 'talk' : 'walk') : studio.session?.snapshot.state.encounter?.winner === null ? 'fight' : 'walk'),
+    say: (text, bad) => studio.say(text, bad),
+  }
+}

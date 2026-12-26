@@ -3,6 +3,8 @@ import type { AboutSave, SaveInfo } from '../wire.ts'
 
 export type Page = 'title' | 'pause' | 'options' | 'saves' | 'confirm'
 export interface Question { title: string; text: string; yes: string; act: () => void | Promise<void>; /** The harmless way that is offered beside. */ also?: { label: string; act: () => void | Promise<void> } }
+/** What is going on. The game saves itself when one ends or a fight begins. */
+export type Moment = 'walk' | 'talk' | 'fight'
 /** The game that is being played, as far as this has to know it. */
 export interface Table {
   /** The game as text, or null while nothing is played. The same game gives the same text. */
@@ -12,7 +14,7 @@ export interface Table {
   end(): void
   pause(on: boolean): void
   place(): string
-  fighting(): boolean
+  moment(): Moment
   say(text: string, bad?: boolean): void
 }
 export interface Saves {
@@ -38,7 +40,7 @@ export class Player {
   /** What was saved last, by hand or by itself. */
   #kept: string | null = null
   #since = 0
-  #fought = false
+  #moment: Moment = 'walk'
   #hidden = false
   #writing: Promise<unknown> = Promise.resolve()
   constructor(table: Table, saves: Saves, version: string, changed: () => void) {
@@ -136,7 +138,7 @@ export class Player {
     this.pages = []
     this.#kept = this.#table.text()
     this.#since = 0
-    this.#fought = this.#table.fighting()
+    this.#moment = this.#table.moment()
     this.#rest()
   }
   async #run(work: () => Promise<void>): Promise<void> {
@@ -192,13 +194,12 @@ export class Player {
   drop({ slot, name }: SaveInfo): void {
     this.ask({ title: 'Delete this save?', text: `"${name}" cannot be brought back.`, yes: 'Delete', act: async () => { await this.#saves.drop(slot); await this.refresh() } })
   }
-  /** Time goes by while the game is played, in seconds. Saves now and then, and after every fight. */
+  /** Time goes by while the game is played, in seconds. Saves now and then, before and after every fight, and after every conversation. */
   tick(seconds: number): void {
     if (!this.playing || this.busy || this.pages.length > 0) return
     this.#since += seconds
-    const fighting = this.#table.fighting()
-    const over = this.#fought && !fighting
-    this.#fought = fighting
-    if (over || this.#since >= EVERY) { this.#since = 0; void this.auto() }
+    const [before, now] = [this.#moment, this.#table.moment()]
+    this.#moment = now
+    if ((now !== before && now !== 'talk') || this.#since >= EVERY) { this.#since = 0; void this.auto() }
   }
 }

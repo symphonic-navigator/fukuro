@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Held } from '../game/desk.ts'
 import { PLACE_GLYPHS } from '../game/item-looks.ts'
 import { lookOf } from '../game/looks.ts'
-import { catalog, content, type Studio } from '../studio.ts'
+import { catalog, content, drawing, type Studio } from '../studio.ts'
 import { changesFor, ItemCard, ItemTile, likeOf, nameOfItem, takeItem } from './item.tsx'
 import { SLOT_NAMES } from './items.ts'
 import { personOf, pictureOf } from './people.tsx'
@@ -141,7 +141,7 @@ function Strip({ now, then }: { now: Measure[]; then: Measure[] }) {
 
 /** One booth for all heroes: a second picture on the graphics chip is not for free. */
 let booth: Promise<Booth> | null = null
-const boothOf = () => (booth ??= Booth.create(catalog, { forceWebGL: new URLSearchParams(location.search).has('gl') }))
+const boothOf = () => (booth ??= Booth.create(catalog, { forceWebGL: drawing.webgl }))
 function Mirror({ studio, id, state }: { studio: Studio; id: string; state: GameState }) {
   const ref = useRef<HTMLDivElement>(null)
   const [stage, setStage] = useState<Booth | null>(null)

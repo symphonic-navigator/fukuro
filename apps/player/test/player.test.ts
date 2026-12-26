@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { EVERY, Player, type Saves, type Table } from '../frame/player.ts'
+import { EVERY, Player, type Moment, type Saves, type Table } from '../frame/player.ts'
 import { Clerk, type Around } from '../shell/clerk.ts'
 import { memoryStore } from '../shell/store.ts'
 import type { Ask } from '../wire.ts'
@@ -7,13 +7,13 @@ import type { Ask } from '../wire.ts'
 /** The real clerk of the shell, so both halves are tried together. */
 function setup(version = '0.1.0', store = memoryStore()) {
   let clock = 0
-  const clerk = new Clerk({ store, files: new Set(), now: () => new Date(++clock * 1000).toISOString() } as unknown as Around)
+  const clerk = new Clerk({ store, files: new Set(), built: version, now: () => new Date(++clock * 1000).toISOString() } as unknown as Around)
   const ask = (it: Ask) => clerk.answer(it) as Promise<any>
   const saves: Saves = { list: () => ask({ do: 'saves.list' }), read: (slot, older) => ask({ do: 'saves.read', slot, ...(older ? { older } : {}) }), write: (slot, about, text) => ask({ do: 'saves.write', slot, about, text }), drop: (slot) => ask({ do: 'saves.drop', slot }) }
-  const world = { now: null as string | null, paused: false, fighting: false, said: [] as string[] }
+  const world = { now: null as string | null, paused: false, moment: 'walk' as Moment, said: [] as string[] }
   const table: Table = {
     text: () => world.now, load: async (text) => { if (text === 'bad') { world.said.push('cannot be read'); return false } world.now = text; return true }, begin: () => { world.now = 'start' }, end: () => { world.now = null },
-    pause: (on) => { world.paused = on }, place: () => 'The Landing', fighting: () => world.fighting, say: (text) => { world.said.push(text) },
+    pause: (on) => { world.paused = on }, place: () => 'The Landing', moment: () => world.moment, say: (text) => { world.said.push(text) },
   }
   const player = new Player(table, saves, version, () => {})
   return { player, world, saves, store, clerk }
@@ -85,14 +85,17 @@ test('a name that exists is not overwritten without asking', async () => {
   expect(player.saves).toHaveLength(1)
   expect(await saves.read(player.saves[0]!.slot)).toBe('behind the door')
 })
-test('saves by itself after a fight, now and then, and in the background', async () => {
+test('saves by itself before and after a fight, now and then, and in the background', async () => {
   const { player, world, saves } = setup()
   player.newGame()
   await settled()
-  world.fighting = true
+  world.now = 'the first blow'
+  world.moment = 'fight'
   player.tick(1)
+  await settled()
+  expect(await saves.read('auto')).toBe('the first blow')
   world.now = 'after the fight'
-  world.fighting = false
+  world.moment = 'walk'
   player.tick(1)
   await settled()
   expect(await saves.read('auto')).toBe('after the fight')

@@ -310,6 +310,13 @@ export class Session {
   }
 }
 
+/** Puts the pictures of the portraits into a save that was written without them. */
+export function withPictures(text: string, find: (id: string) => string | undefined): string {
+  const save = JSON.parse(text)
+  const portraits = [...Object.values((save.portraits ?? {}) as Record<string, Portrait>), ...((save.scene?.creatures ?? []) as { portrait?: Portrait }[]).flatMap((c) => (c.portrait ? [c.portrait] : []))]
+  return JSON.stringify({ ...save, pictures: { ...packed(portraits, find), ...save.pictures } })
+}
+
 export type LoadedSession = ({ ok: true; notes: string[]; pictures: Pictures; /** What a story has saved along. */ tale?: unknown } & Beginning) | { ok: false; problems: string[] }
 export function readSave(text: string, content: Content, played: PlayedGame = NO_GAME): LoadedSession {
   let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; portraits?: unknown; pictures?: unknown; game?: unknown; tale?: unknown }

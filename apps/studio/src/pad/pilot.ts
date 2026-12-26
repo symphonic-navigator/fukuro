@@ -171,6 +171,13 @@ export class Pilot {
   // ---- what the buttons do ----
 
   #layers(): Layer[] {
+    const { menu } = this.#studio
+    if (!menu) return this.#play()
+    const start = { words: 'Menu', quiet: true, run: () => menu.toggle() }
+    if (menu.showing) return [{ name: 'menu', stops: true, deeds: { ...this.#buttons().deeds, start: { ...start, words: 'Play' }, b: { words: 'Back', run: () => menu.back() } } }]
+    return [...this.#play(), { name: 'around', deeds: { start } }]
+  }
+  #play(): Layer[] {
     const { desk, commander } = this.#studio
     const common: Layer = { name: 'everywhere', deeds: {
       start: { words: 'Top', quiet: true, run: () => this.#enter('header') },

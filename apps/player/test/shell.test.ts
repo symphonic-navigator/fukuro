@@ -5,11 +5,11 @@ import { installState, isApple, isSafari, type Device } from '../shell/install.t
 import { BrowserPainter } from '../shell/painter.ts'
 import { memoryStore } from '../shell/store.ts'
 
-const clerkWith = (more: Partial<Around> = {}) => new Clerk({ store: memoryStore(), files: new Set(['files/a.mp3']), now: () => 'now', fetchFile: async (name: string) => new TextEncoder().encode(name).buffer, ...more } as unknown as Around)
+const clerkWith = (more: Partial<Around> = {}) => new Clerk({ store: memoryStore(), files: new Set(['files/a.mp3']), built: 'b1', now: () => 'now', fetchFile: async (name: string) => new TextEncoder().encode(name).buffer, ...more } as unknown as Around)
 
 test('refuses whatever is not on the list', async () => {
   const clerk = clerkWith()
-  for (const ask of [null, {}, { do: 'fetch', url: 'https://example.org' }, { do: 'keys' }, { do: 'store.all', table: 'keys' }, { do: 'store.all', table: 'notes' }, { do: 'saves.read', slot: '../x' }, { do: 'shelf', key: 'a', text: 'x'.repeat(1_000_001) }, { do: 'sign', more: 1 }, { do: 'download', name: '../../evil.exe/', text: '' }]) await expect(clerk.answer(ask), JSON.stringify(ask)?.slice(0, 60)).rejects.toThrow('does not exist or is too large')
+  for (const ask of [null, {}, { do: 'fetch', url: 'https://example.org' }, { do: 'keys' }, { do: 'store.all', table: 'keys' }, { do: 'store.all', table: 'notes' }, { do: 'saves.read', slot: '../x' }, { do: 'shelf', key: 'a', text: 'x'.repeat(1_000_001) }, { do: 'sign', more: 1 }, { do: 'download', name: '../../evil.exe/', content: '' }]) await expect(clerk.answer(ask), JSON.stringify(ask)?.slice(0, 60)).rejects.toThrow('does not exist or is too large')
 })
 test('gives only files of the game', async () => {
   const clerk = clerkWith()
@@ -35,7 +35,7 @@ test('the key goes to the painter and never to the game', async () => {
   expect(JSON.stringify(answers)).not.toContain(KEY)
   expect(sent.every(({ url, key }) => url.startsWith('https://nano-gpt.com/') && key === `Bearer ${KEY}`)).toBe(true)
 })
-test('no money is spent without asking, and it asks again after ten pictures', async () => {
+test('no money is spent without asking, and it asks again after the money for ten pictures is spent', async () => {
   const { painter, asked, sent } = painterWith([false, true, false])
   await painter.connect('nanogpt')
   sent.length = 0

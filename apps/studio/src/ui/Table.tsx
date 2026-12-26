@@ -32,6 +32,7 @@ export function Table({ studio }: { studio: Studio }) {
       let pinch: { distance: number; angle: number } | null = null
       let touched: string | null = null
       let turnedAt = -Infinity
+      let holding: ReturnType<typeof setTimeout> | undefined
       const pick = (event: PointerEvent) => stage.pick(event.clientX, event.clientY, studio.mode === 'edit' || studio.table === studio.tale)
       /** Two hits are the same for a finger if they mean the same thing. */
       const same = (hit: Hit) => JSON.stringify([hit.actor, hit.actor ? null : hit.square, hit.thing?.kind === 'object' ? hit.thing.index : null])
@@ -52,6 +53,14 @@ export function Table({ studio }: { studio: Studio }) {
         const hit = pick(event)
         start = { x: event.clientX, y: event.clientY, button: event.button === 0 && event.ctrlKey ? 1 : event.button, hit }
         dragging = null
+        // A finger that stays opens the numbers, as pointing with a mouse shows them.
+        clearTimeout(holding)
+        if (event.pointerType === 'touch' && studio.mode === 'play' && hit.actor) holding = setTimeout(() => {
+          if (!start || dragging || fingers.size !== 1) return
+          start = null
+          studio.inspect(hit.actor)
+          if (studio.side !== 'numbers') studio.showSide('numbers')
+        }, 500)
         if (studio.mode === 'edit' && start.button === 0 && studio.editor.press(hit, hit.actor)) dragging = 'thing'
       }
       const move = (event: PointerEvent) => {
@@ -84,6 +93,7 @@ export function Table({ studio }: { studio: Studio }) {
         }
       }
       const up = (event: PointerEvent) => {
+        clearTimeout(holding)
         fingers.delete(event.pointerId)
         if (!start || fingers.size > 0) return
         const { hit, button } = start
@@ -153,9 +163,12 @@ export function Table({ studio }: { studio: Studio }) {
         }
         held.add(key)
         if (studio.tale && taleKey(studio, studio.tale, event)) return event.preventDefault()
-        if (key === 'escape') commander ? (desk!.lay(null) || desk!.close() || commander.cancel() || commander.session.score.undo()) : editor.select(null)
+        if (key === 'escape') {
+          if (!commander) editor.select(null)
+          else if (!(desk!.lay(null) || desk!.close() || commander.cancel() || commander.session.score.undo()) && !event.repeat) studio.menu?.toggle()
+        }
         if (key === 'g' && !event.repeat) studio.set({ showGrid: !studio.settings.showGrid })
-        if (key === 'c' && !event.repeat) studio.set({ showCamera: !studio.settings.showCamera })
+        if (key === 'c' && !event.repeat && !studio.leave) studio.set({ showCamera: !studio.settings.showCamera })
         if (commander && desk) {
           const { actor } = commander
           const digit = /^Digit(\d)$/.exec(event.code)?.[1]

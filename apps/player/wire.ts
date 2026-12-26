@@ -24,10 +24,12 @@ export const AskSchema = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('file'), name: z.string().max(200) }),
   z.strictObject({ do: z.literal('painter'), painter: line, what: z.enum(['state', 'check', 'connect', 'disconnect']) }),
   z.strictObject({ do: z.literal('paint'), painter: line, order: z.strictObject({ model: line, words: z.string().min(1).max(LARGEST.words), after: z.string().max(LARGEST.picture).optional() }) }),
-  z.strictObject({ do: z.literal('download'), name: z.string().regex(/^[\w .()-]{1,120}$/), text: z.string().max(LARGEST.download) }),
+  z.strictObject({ do: z.literal('download'), name: z.string().regex(/^[\w .()-]{1,120}$/), content: z.union([z.string().max(LARGEST.download), z.instanceof(ArrayBuffer).refine((it) => it.byteLength <= LARGEST.download)]) }),
   z.strictObject({ do: z.literal('install') }),
   z.strictObject({ do: z.literal('update') }),
   z.strictObject({ do: z.literal('sign') }),
+  /** Everything is saved: another window may take over. */
+  z.strictObject({ do: z.literal('saved') }),
   /** Whether a game is being played. Then "back" on a phone leads into the menu, and not out of the page. */
   z.strictObject({ do: z.literal('playing'), on: z.boolean() }),
   z.strictObject({ do: z.literal('facts') }),
@@ -41,6 +43,6 @@ export interface Facts { install: InstallState; update: boolean; lasting: 'yes' 
 export interface GameInfo { id: string; name: string; version: string; engine: string; built: string }
 export interface Insets { top: number; right: number; bottom: number; left: number }
 /** What the frame gets when it begins. */
-export interface Start { game: GameInfo; shelf: Record<string, string>; insets: Insets; facts: Facts }
-export type News = { news: 'facts'; facts: Facts } | { news: 'back' } | { news: 'insets'; insets: Insets }
+export interface Start { game: GameInfo; shelf: Record<string, string>; insets: Insets; facts: Facts; /** Draw with WebGL, even where WebGPU is there. */ webgl: boolean }
+export type News = { news: 'facts'; facts: Facts } | { news: 'back' } | /** Another window wants to go on with the game. */ { news: 'leave' } | { news: 'insets'; insets: Insets }
 export type Reply = { id: number; ok: true; value: unknown } | { id: number; ok: false; problem: string }

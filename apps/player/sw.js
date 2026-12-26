@@ -31,8 +31,10 @@ self.addEventListener('message', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE)
     // One after the other, so that the game itself comes first.
-    for (const path of REST) if (!(await cache.match(path))) await store(cache, path)
-    event.source?.postMessage('filled')
+    // A file that is gone (a newer version has come) does not keep the others away.
+    let missing = 0
+    for (const path of REST) if (!(await cache.match(path))) await store(cache, path).catch(() => { missing++ })
+    if (missing === 0) event.source?.postMessage('filled')
   })())
 })
 self.addEventListener('fetch', (event) => {
