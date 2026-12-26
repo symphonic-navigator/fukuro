@@ -133,7 +133,7 @@ export function imagine(truth: GameState, content: Content, me: string, mind: Mi
   const strangers = new Set(here.filter((id) => truth.creatures[id]!.side !== side))
   const creatures = Object.fromEntries(Object.entries(truth.creatures).filter(([id, c]) => here.includes(id) || (c.side === side && c.link)))
   const thin: GameState = {
-    ...truth, creatures, secrets: {}, party: [], pending: null, dice: seededDice(1),
+    ...truth, creatures, secrets: {}, party: [], containers: {}, pending: null, dice: seededDice(1),
     items: Object.fromEntries(Object.entries(truth.items).flatMap(([id, i]): [string, ItemState][] => {
       if ((i.where.at !== 'worn' && i.where.at !== 'carried') || !creatures[i.where.creature]) return []
       if (!strangers.has(i.where.creature)) return [[id, i]]

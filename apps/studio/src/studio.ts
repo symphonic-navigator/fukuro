@@ -14,7 +14,7 @@ import { sceneView } from './game/scene-view.ts'
 import { pictureNow, readCard, type Card, type Portrait } from '@fukuro/portraits'
 import type { Picture } from '@fukuro/ui'
 import { Catalog, Stage, type ActorView, type Hit, type Limits, type Overlays, type Quality, type QualityChoice } from '@fukuro/render'
-import { rulesContent } from '@fukuro/rules-data'
+import { brainApart, brainHere, type BrainApart, type Line } from '@fukuro/mind'
 import { Album, browserStore } from './album.ts'
 import { Editor } from './editor.ts'
 import { Backstage } from './game/backstage.ts'
@@ -22,6 +22,8 @@ import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import { readSave, Session, type Beginning } from './game/session.ts'
+import MindWorker from './game/mind-worker.ts?worker&inline'
+import { contentOf, type GameRules } from './game/rules.ts'
 import { readLists, writeList } from './game/lists.ts'
 import { Music } from './game/music.ts'
 import { Speaker } from './game/speaker.ts'
@@ -37,7 +39,11 @@ import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale } from './story/tale.ts'
 import { currentActor, look, looksOf, type AnyCommand } from '@fukuro/rules'
 
-export const content = rulesContent(definitions, itemsOfStories(stories, definitions), { name: 'game.yaml', definitions: [], ...(game.experience ? { experience: game.experience } : {}) })
+const rules: GameRules = { definitions, items: itemsOfStories(stories, definitions), experience: game.experience }
+export const content = contentOf(rules)
+let brain: BrainApart | null = null
+/** Those whom nobody leads think in a worker, so that the picture never waits for them. Where there are none, they think here. */
+const minds = (): BrainApart => (brain ??= brainApart(() => new MindWorker() as Line, rules, brainHere(content), { gone: (why) => console.warn(`The minds think on the main thread: ${why}.`) }))
 export const library = new Library(stories, content)
 export const code = openCode(gameCode.code, {
   has: (name) => Object.hasOwn(gameCode.files, name),
@@ -431,7 +437,7 @@ export class Studio {
     this.#shownScene = null
     const session = new Session(content, {
       setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: (steps) => this.#film(steps), skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (...lanes) => this.#dice(() => this.tray.roll(...lanes)),
-    }, beginning)
+    }, { brain: minds(), ...beginning })
     session.watch = (command, work) => {
       if (command.type !== 'think') this.recorder.crumb(JSON.stringify(command).slice(0, 200))
       return this.recorder.during(`rules: ${command.type}`, work)
