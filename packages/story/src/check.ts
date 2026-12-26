@@ -180,7 +180,12 @@ export function checkContent(content: StoryContent): Problem[] {
     for (const outcome of Object.keys(o.then)) if (!outcomes.includes(outcome)) unknown(def, [...path, 'then', outcome], 'outcome', outcome, outcomes)
   }
   function checkTarget(def: Definition, ref: string, path: Path, { dialogue, contribution }: { dialogue: DialogueDef | null; contribution: ContributionDef | null }): void {
-    if (targetOf(content, dialogue, contribution, ref) === null) unknown(def, path, 'node', ref, [...(contribution?.nodes ?? []), ...(dialogue?.nodes ?? [])].flatMap((n) => [nameOf(n.id), n.id]))
+    // With a tag, a contribution goes to several dialogues. Its ways on have to exist in all of them.
+    const tagged = !dialogue && contribution?.to && 'tag' in contribution.to ? content.all('dialogue').filter((d) => d.nodes.some((node) => touches(contribution, d, { node, dialogue: d, contribution: null }))) : []
+    const missing = (tagged.length > 0 ? tagged : [dialogue]).find((d) => targetOf(content, d, contribution, ref) === null)
+    if (missing === undefined) return
+    if (tagged.length > 1 && tagged.some((d) => targetOf(content, d, contribution, ref) !== null)) return say(def, path, 'error', 'unknown-node', `There is no node "${ref}" in ${missing!.id}, where these options go, too.`, 'Lead to a node of your own, or to the full ID of one, with its stamp.')
+    unknown(def, path, 'node', ref, [...(contribution?.nodes ?? []), ...(missing?.nodes ?? [])].flatMap((n) => [nameOf(n.id), n.id]))
   }
   function checkNode(def: DialogueDef | ContributionDef, node: NodeDef, path: Path, home: { dialogue: DialogueDef | null; contribution: ContributionDef | null }): void {
     inner(def, node.id, path)

@@ -1,7 +1,7 @@
 // Dialogues as graphs, contributions included.
 import { pick, type NodeHome, type StoryContent } from './content.ts'
-import { keyOf, sameId } from './names.ts'
-import type { ContributionDef, DialogueDef, OptionDef } from './schema.ts'
+import { keyOf, kindOf, sameId } from './names.ts'
+import type { CharacterDef, ContributionDef, DialogueDef, OptionDef } from './schema.ts'
 
 export interface Edge { from: NodeHome; /** "end" leaves; null leads nowhere we know. */ to: NodeHome | 'end' | null; ref: string; option: OptionDef | null; contribution: ContributionDef | null }
 
@@ -16,6 +16,16 @@ export const touches = (c: ContributionDef, dialogue: DialogueDef, { node }: Nod
   c.to !== undefined && ('node' in c.to ? sameId(c.to.node, node.id) : node.tags.includes(c.to.tag) || dialogue.tags.includes(c.to.tag))
 /** Where an option leads, in every case. */
 export const refsFrom = (o: OptionDef): string[] => [...(o.to === undefined ? [] : [o.to]), ...(o.check ? [o.check.success, o.check.failure] : []), ...Object.values(o.then ?? {}), ...(o.leave ? ['end'] : [])]
+
+/** Dialogues that begin when somebody talks to a character: their own, and wherever contributions send them instead. A hook says it in "writes". */
+export function dialoguesWith(content: StoryContent, character: CharacterDef): string[] {
+  const about = [character.id, ...character.groups]
+  const elsewhere = content.all('contribution').flatMap(({ preflight: rule }) => {
+    if (rule?.on !== 'talk' || (rule.with !== undefined && !about.includes(rule.with) && rule.with !== character.dialogue)) return []
+    return rule.redirect !== undefined ? [rule.redirect] : rule.hook ? (content.hooks.get(rule.hook.hook)?.writes ?? []).filter((id) => kindOf(id) === 'dialogue') : []
+  })
+  return [...new Set([...(character.dialogue === undefined ? [] : [character.dialogue]), ...elsewhere])]
+}
 
 /** All ways through a dialogue, whatever the conditions say. */
 export function edgesOf(content: StoryContent, dialogue: DialogueDef): Edge[] {

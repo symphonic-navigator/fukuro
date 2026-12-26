@@ -1,6 +1,6 @@
 // What a part of the story depends on. The search tells two situations apart only by this.
 import { pick, type StoryContent } from './content.ts'
-import { edgesOf, reach, touches, type Edge } from './graph.ts'
+import { dialoguesWith, edgesOf, reach, touches, type Edge } from './graph.ts'
 import { keyOf, kindOf } from './names.ts'
 import { refsOf, refsOfEffect, type Ref } from './refs.ts'
 import type { Condition, ContributionDef, DialogueDef, Effect, HookUse } from './schema.ts'
@@ -79,7 +79,7 @@ export function sliceOf(content: StoryContent, wanted: readonly string[]): Slice
     if (nodes.has(key)) return
     nodes.add(key)
     add(dialogue.id)
-    for (const c of content.all('character')) if (c.dialogue === dialogue.id || c.id === dialogue.voice) add(c.id)
+    for (const c of content.all('character')) if (dialoguesWith(content, c).includes(dialogue.id) || c.id === dialogue.voice) add(c.id)
     for (const s of dialogue.start) if (s.when) ask(s.when)
     for (const c of content.all('contribution')) if (c.preflight?.on === 'talk') { if (c.when) ask(c.when); if (c.preflight.hook) hookTokens([c.preflight.hook], false).forEach(add) }
     if (node === '') return

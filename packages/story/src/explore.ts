@@ -4,6 +4,7 @@ import type { StoryContent } from './content.ts'
 import type { Step, Talk } from './dialogue.ts'
 import { readerOf } from './draft.ts'
 import { createStory, type Story } from './engine.ts'
+import { dialoguesWith } from './graph.ts'
 import type { Host } from './host.ts'
 import { canonical, hash, keyOf, kindOf } from './names.ts'
 import { simHost, simOf, stepText, type Sim } from './play.ts'
@@ -258,7 +259,7 @@ class Search<W> {
     const held = totals(reader)
     const main = host.party(world).main
     const moves: Move<W>[] = []
-    for (const c of content.all('character')) if (c.dialogue !== undefined && tokens.has(c.dialogue)) {
+    for (const c of content.all('character')) if (dialoguesWith(content, c).some((d) => tokens.has(d))) {
       for (const by of this.#speakers(game)) moves.push(() => ({ first: story.talk(game, { with: c.id, by }), toStep: (choose, rolls) => ({ talk: c.id, ...(by === main ? {} : { by }), choose, rolls }) }))
     }
     for (const c of this.#characters) {

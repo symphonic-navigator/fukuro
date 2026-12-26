@@ -64,6 +64,17 @@ describe('played through', () => {
   it('a quest giver who dies without a word is found', () => {
     expect(codes(story(FETCH.replace(NEEDS, '')))).toEqual(['stuck', 'silently-lost'])
   })
+  it('a quest whose dialogue is only reached by a redirect is played through', () => {
+    const yaml = story(FETCH).replaceAll('dialogue.ann', 'dialogue.other').replace(', dialogue: dialogue.other', '')
+    const { problems, quests } = check(`${yaml}---\nid: contribution.c\nsummary: C.\npreflight: { on: talk, with: character.ann, redirect: dialogue.other }\n`)
+    expect([errors(problems), quests[0]!.verdict]).toEqual([[], 'proven'])
+  })
+  it('options that go wherever a tag is can lead to nodes that exist everywhere there', () => {
+    const more = (to: string) => `${story(FETCH).replace('voice: character.ann', 'voice: character.ann\ntags: [t]')}---\nid: contribution.c\nsummary: C.\nto: { tag: t }\nadd: [{ id: x~xxxxxx, text: X, to: ${to} }]\n`
+    const second = '---\nid: dialogue.two\nsummary: Two.\ntags: [t]\nstart: [{ to: hi }]\nnodes: [{ id: hi~twotwo, text: Hi., to: end }]\n'
+    expect([codes(more('hello')), codes(more('helo'))]).toEqual([[], ['unknown-node']])
+    expect(codes(more('hello') + second)).toEqual(['unknown-node'])
+  })
   it('an active quest whose deadline is not declared is found, and its declared version is fine', () => {
     const late = `stages: [{ id: s~stage1, objectives: [{ id: o~objec1, text: Go, done: { all: [{ happened: entered, with: { place: place.crypt } }, { quest: quest.q, is: active }, { none: [{ since: { happened: quest, with: { quest: quest.q } }, at-least: { days: 1 } }] }] } }] }]\noutcomes: [{ id: ok }]\n${NEEDS}`
     // Entering does not end by itself here: what counts is whether it was done in time.

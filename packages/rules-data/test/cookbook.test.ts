@@ -16,7 +16,7 @@ const flat = (text: string) => {
   const depth = /^ */.exec(lines[0]!)![0].length
   return lines.map((line) => line.slice(Math.min(depth, /^ */.exec(line)![0].length))).join('\n').trim()
 }
-const blocks = (text: string) => [...text.matchAll(/(?:<!-- from: (\S+) -->\n)?^ *```(\w+)\n([\s\S]*?)^ *```$/gm)].map(([, from, language, code]) => ({ from, language, code: flat(code!) }))
+const blocks = (text: string) => [...text.matchAll(/(?:<!-- (from|story): (\S+) -->\n)?^ *```(\w+)\n([\s\S]*?)^ *```$/gm)].map(([, how, where, language, code]) => ({ from: how === 'from' ? where : undefined, story: how === 'story' ? where : undefined, language, code: flat(code!) }))
 
 describe.each(recipes)('%s', (name) => {
   const text = read(name)
@@ -42,7 +42,7 @@ describe.each(recipes)('%s', (name) => {
   })
 })
 it('the content in the recipes is valid', () => {
-  const examples = recipes.flatMap((name) => blocks(read(name)).filter((b) => b.language === 'yaml' && b.code.startsWith('id:')).map((b) => ({ data: parse(b.code) as unknown, source: name })))
+  const examples = recipes.flatMap((name) => blocks(read(name)).filter((b) => b.language === 'yaml' && !b.story && b.code.startsWith('id:')).map((b) => ({ data: parse(b.code) as unknown, source: name })))
   expect(examples.length).toBeGreaterThan(2)
   expect(checkContent([CORE, rulesPack([...loadDefinitions(), ...examples])]).issues.map(formatIssue)).toEqual([])
 })

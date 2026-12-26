@@ -133,17 +133,20 @@ export const StateSchema = z.strictObject({
   id: idOf('state'), ...Common,
   /** How the player's explanation calls it. */
   name: z.string().optional(),
+  /** Who has it: one for the world or the party, or one per faction, character or player. */
   owner: z.enum(OWNERS),
   kind: z.enum(STATE_KINDS).default('flag'),
   /** Numbers stay inside. */
   range: z.tuple([z.number(), z.number()]).optional(),
   /** The stages of a stage, or everything a set may hold. */
   values: z.array(z.string()).optional(),
+  /** What it is in the beginning. Without it: false, 0, the first stage, an empty set. */
   start: JsonValue.optional(),
   /** Makes it a derived state: always worked out, never stored. */
   when: ConditionSchema.optional(),
   /** Players don't see that it matters. They read the hint instead. */
   secret: z.boolean().default(false),
+  /** What players read in its place. */
   hint: z.string().default('Something is missing.'),
 })
 export type StateDef = z.infer<typeof StateSchema>
@@ -157,7 +160,7 @@ export const CharacterSchema = z.strictObject({
   dialogue: idOf('dialogue').optional(),
 })
 export type CharacterDef = z.infer<typeof CharacterSchema>
-export const GroupSchema = z.strictObject({ id: idOf('group'), ...Common, name: z.string(), aggro: z.boolean().optional() })
+export const GroupSchema = z.strictObject({ id: idOf('group'), ...Common, name: z.string(), /** Its members take offence for each other. Without it, the setting aggro decides. */ aggro: z.boolean().optional() })
 export type GroupDef = z.infer<typeof GroupSchema>
 export const ItemSchema = z.strictObject({
   id: idOf('item'), ...Common, name: z.string(), groups: z.array(idOf('group')).default([]),
@@ -177,7 +180,11 @@ export type Line = z.infer<typeof LineSchema>
 export const CheckSchema = z.strictObject({
   /** A word of the game. */
   skill: z.string(), dc: z.number(), tags: z.array(z.string()).default([]),
-  success: z.string(), failure: z.string(),
+  /** The node it goes on with. */
+  success: z.string(),
+  /** The node it goes on with. A failure has to lead somewhere too. */
+  failure: z.string(),
+  /** Who rolls. Without it, the setting who-rolls decides. */
   who: z.enum(['main', 'speaker', 'best', 'player']).optional(),
 })
 export type CheckDef = z.infer<typeof CheckSchema>
@@ -187,24 +194,29 @@ export const OptionSchema = z.strictObject({
   /** Needed for options with effects or a check. */
   summary: z.string().optional(),
   when: ConditionSchema.optional(),
+  /** What happens to it while its condition is not met: hidden, shown grey, or grey with the reason. Without it, the setting unavailable-options decides. */
   unavailable: z.enum(UNAVAILABLE).optional(),
   /** A word shown with the option, such as "Lawful". */
   label: z.string().optional(),
-  /** Can be picked once per conversation, or once in the whole game. */
+  /** Can be picked once per conversation, or once in the whole game. Without it: options with a check once ever, others as often as one likes. */
   once: z.enum(['talk', 'ever', 'no']).optional(),
   check: CheckSchema.optional(),
   effects: Effects, hooks: z.array(HookUse).default([]),
+  /** The node that comes next, by its name, or end. */
   to: z.string().optional(),
   /** Outcome of the staged action → where the dialogue goes on. */
   then: z.record(z.string(), z.string()).optional(),
   /** Ends the dialogue. The engine protects it. */
   leave: z.boolean().default(false),
+  /** No contribution can change it. */
   protected: z.boolean().default(false),
 })
 export type OptionDef = z.infer<typeof OptionSchema>
 export const NodeSchema = z.strictObject({
-  id: Inner, tags: z.array(z.string()).default([]),
-  text: z.string().optional(), lines: z.array(LineSchema).default([]), voice: idOf('character').optional(),
+  id: Inner, /** Contributions find it by them. */ tags: z.array(z.string()).default([]),
+  /** What is said. Use lines if it depends, or if several people talk. */
+  text: z.string().optional(), lines: z.array(LineSchema).default([]), /** Who says it, if it is not the voice of the dialogue. */ voice: idOf('character').optional(),
+  /** What happens when the node is entered. */
   effects: Effects, options: z.array(OptionSchema).default([]), hooks: z.array(HookUse).default([]),
   to: z.string().optional(),
   /** Everything before this node is committed when it is entered. */
@@ -215,7 +227,9 @@ export const DialogueSchema = z.strictObject({
   id: idOf('dialogue'), ...Common,
   /** Who talks to the player. Lines can have other voices. */
   voice: idOf('character').optional(),
+  /** Contributions find it by them. */
   tags: z.array(z.string()).default([]),
+  /** The nodes it can begin with. The first whose condition is met. */
   start: z.array(z.strictObject({ to: z.string(), when: ConditionSchema.optional() })).min(1),
   /** What else happens when somebody walks away early. */
   early: z.strictObject({ effects: Effects }).default({ effects: [] }),
@@ -228,31 +242,39 @@ export type DialogueDef = z.infer<typeof DialogueSchema>
 const Branch = z.strictObject({ stage: z.string().optional(), outcome: z.string().optional(), when: ConditionSchema.optional() }).refine((b) => (b.stage === undefined) !== (b.outcome === undefined), 'needs either a stage or an outcome')
 export const ObjectiveSchema = z.strictObject({
   id: Inner, text: z.string(), done: ConditionSchema,
-  optional: z.boolean().default(false), hidden: z.boolean().default(false),
+  /** The stage is done without it. */
+  optional: z.boolean().default(false),
+  /** Shown in the journal only once it is done. */
+  hidden: z.boolean().default(false),
   /** Checked anew at every commit, until its stage is closed. */
   'must-hold': z.boolean().default(false),
 })
 export type ObjectiveDef = z.infer<typeof ObjectiveSchema>
 export const StageSchema = z.strictObject({
-  id: Inner, journal: z.string().default(''), objectives: z.array(ObjectiveSchema).min(1),
+  id: Inner, /** What the journal says at this point. */ journal: z.string().default(''), objectives: z.array(ObjectiveSchema).min(1),
   /** Where the quest goes when the stage is done. The first that fits; without it the next stage. */
   then: z.union([Branch.transform((b) => [b]), z.array(Branch)]).optional(),
 })
 export type StageDef = z.infer<typeof StageSchema>
-export const LockOutSchema = z.strictObject({ id: Inner, when: ConditionSchema, because: z.string(), /** Is the player told beforehand? */ warned: z.boolean().default(false) })
+export const LockOutSchema = z.strictObject({ id: Inner, when: ConditionSchema, /** What the journal says. */ because: z.string(), /** Is the player told beforehand? */ warned: z.boolean().default(false) })
 export type LockOutDef = z.infer<typeof LockOutSchema>
 export const QuestSchema = z.strictObject({
   id: idOf('quest'), ...Common, name: z.string(),
+  /** Must stay possible, whoever dies. The validator insists. */
   main: z.boolean().default(false),
+  /** surprise: shows itself when it is completed. secret: only when an effect reveals it. */
   visibility: z.enum(['normal', 'surprise', 'secret']).default('normal'),
   /** The quest begins by itself. Otherwise an effect starts it. */
   start: ConditionSchema.optional(),
   /** Characters it cannot do without. Dead, departed or hostile ends the quest, unless there is another way. */
   needs: z.array(z.strictObject({ character: idOf('character'), because: z.string().optional(), otherwise: z.string().optional(), 'even-if': z.array(z.enum(['hostile'])).default([]) })).default([]),
   stages: z.array(StageSchema).min(1),
+  /** The ways it can end. */
   outcomes: z.array(z.strictObject({ id: Inner, text: z.string().default(''), status: z.enum(['completed', 'failed']).default('completed'), effects: Effects })).min(1),
   'lock-outs': z.array(LockOutSchema).default([]),
+  /** An effect may open it again after its end. */
   reopens: z.boolean().default(false),
+  /** Whether the journal lists it if it was missed. Without it, the setting missed-quests decides. */
   missed: z.enum(['known', 'all', 'none']).optional(),
 })
 export type QuestDef = z.infer<typeof QuestSchema>
@@ -264,14 +286,18 @@ export const ContributionSchema = z.strictObject({
   when: ConditionSchema.optional(),
   /** Where the options go: one node, or every node (or dialogue) with a tag. */
   to: z.union([z.strictObject({ node: Inner }), z.strictObject({ tag: z.string() })]).optional(),
+  /** The highest has the last word. */
   priority: z.number().default(0),
+  /** New options. They come before the way out. */
   add: z.array(OptionSchema).default([]),
   remove: z.array(Inner).default([]),
   lock: z.array(z.strictObject({ option: Inner, because: z.string() })).default([]),
   reword: z.array(z.strictObject({ option: Inner, text: z.string() })).default([]),
   replace: z.array(z.strictObject({ option: Inner, by: OptionSchema })).default([]),
+  /** New nodes, for its own options to lead to. */
   nodes: z.array(NodeSchema).default([]),
   hooks: z.array(HookUse).default([]),
+  /** Decides whether an interaction may happen: one of allow, forbid (with the reason), redirect (to another dialogue) and hook. */
   preflight: z.strictObject({
     on: z.string(),
     /** Whom or what it is about. Without it, everything. */
@@ -301,23 +327,32 @@ export const PlayStepSchema = z.union([
 ])
 export type PlayStep = z.infer<typeof PlayStepSchema>
 export const PlaythroughSchema = z.strictObject({
-  id: idOf('playthrough'), ...Common, cast: z.string().optional(), seed: z.number().int().default(1),
+  id: idOf('playthrough'), ...Common, /** One of the casts of the settings. Without it, the first. */ cast: z.string().optional(), seed: z.number().int().default(1),
   do: z.array(PlayStepSchema).default([]), expect: z.array(ConditionSchema).default([]),
 })
 export type PlaythroughDef = z.infer<typeof PlaythroughSchema>
 
 export const SettingsSchema = z.strictObject({
   id: z.literal('settings'),
+  /** Characters may say otherwise for themselves. */
   'npcs-killable': z.boolean().default(true),
+  /** Options whose condition is not met: hidden, grey, or grey with the reason. */
   'unavailable-options': z.enum(UNAVAILABLE).default('explain'),
+  /** Shows the label of an option. */
   'show-reasons': z.boolean().default(true),
+  /** In checks: the main character, whoever talks, the best of the party, or whom the player picks. */
   'who-rolls': z.enum(['main', 'speaker', 'best', 'player']).default('best'),
   'show-difficulty': z.boolean().default(true),
   'show-chance': z.boolean().default(true),
+  /** fixed: the same check gives the same result after loading. */
   dice: z.enum(['fixed', 'fresh']).default('fixed'),
+  /** Witnesses of an attack take offence for members of their groups. */
   aggro: z.boolean().default(true),
+  /** After that they wake up by themselves. */
   'unconscious-for': DurationSchema.default({ hours: 8 }),
+  /** Which missed quests the journal lists. */
   'missed-quests': z.enum(['known', 'all', 'none']).default('known'),
+  /** Contribution → priority. Overrules what the contribution says itself. */
   priorities: z.record(z.string(), z.number()).default({}),
   /** A module that exports "host" and "casts". Without it the reference host is used. */
   host: z.string().optional(),
