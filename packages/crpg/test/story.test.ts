@@ -5,7 +5,7 @@ import { HANDLERS, hero, rulesPack } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
 import { checkStory, createStory, type CheckRequest, type Game, type Step, type Story } from '@fukuro/story'
 import { loadProject } from '@fukuro/story/node'
-import { afterFight, joinParty, playOut, storyHost, type StoryWorld } from '../src/index.ts'
+import { afterFight, joinParty, playOut, storyHost, storyWorld, type StoryWorld } from '../src/index.ts'
 import { casts, host, party, rules } from '../examples/tollgate/host.ts'
 
 const folder = new URL('../examples/tollgate', import.meta.url).pathname
@@ -54,7 +54,7 @@ describe('real heroes', () => {
     const own = buildContent([CORE, rulesPack([...loadDefinitions(), tongue])])
     const spec: HeroSpec = { ...hero('rogue', 3), feats: [...(hero('rogue', 3).feats ?? []), 'feature.silver-tongue'] }
     const { state } = change({ ...casts.smooth.game, creatures: {}, items: {}, instances: {}, party: [], dice: scriptedDice([10]) }, own, (w) => joinParty(w, addHero(w, spec)))
-    const world: StoryWorld = { game: state, creatures: {}, here: [], stash: {} }
+    const world: StoryWorld = storyWorld(state)
     const mine = storyHost(own)
     expect(mine.outlook(world, ask({ skill: 'bluff', against: null }))).toMatchObject({ bonus: 9 })
     expect(mine.check(world, ask({ skill: 'bluff', against: null }), [])).toMatchObject({ status: 'rolled', natural: 10, total: 19, success: true })
@@ -64,7 +64,7 @@ describe('real heroes', () => {
     const own = buildContent([CORE, { ...rulesPack([...loadDefinitions(), lucky]), handlers: [...HANDLERS, ASK] }])
     const spec: HeroSpec = { ...hero('rogue', 3), feats: [...(hero('rogue', 3).feats ?? []), 'feature.lucky'] }
     const { state } = change({ ...casts.smooth.game, creatures: {}, items: {}, instances: {}, party: [] }, own, (w) => joinParty(w, addHero(w, spec)))
-    const world: StoryWorld = { game: state, creatures: {}, here: [WARDEN], stash: {} }
+    const world: StoryWorld = storyWorld(state, { here: [WARDEN] })
     const theirs: Story<StoryWorld> = createStory({ content, host: storyHost(own) })
     const first = theirs.talk(theirs.start(world, { seed: 1 }).game, { with: WARDEN })
     if (first.status !== 'talking') throw new Error(first.status)

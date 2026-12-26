@@ -533,6 +533,13 @@ export const COMMANDS = {
     ),
     run: (w, c) => void w.skillCheck(c.actor, c.skill, c.dc, { tags: c.tags, ...(c.target === undefined ? {} : { target: c.target }) }),
   }),
+  fall: command({
+    doc: 'Falls or jumps down: 1d6 for each full 10 feet, at most 20d6, and whoever gets hurt lies on the ground. Whoever jumps on purpose may lessen it by 10 feet with a skill, DC 15.',
+    schema: z.strictObject({ type: z.literal('fall'), actor, feet: z.number().min(0), skill: z.string().optional() }),
+    turn: false,
+    problem: (w, c) => (w.state.creatures[c.actor] ? null : 'someone in the list does not exist'),
+    run: (w, c) => combat.fall(w, c.actor, c.feet, c.skill),
+  }),
   rest: command({
     doc: 'Sleep for eight hours.',
     schema: z.strictObject({ type: z.literal('rest'), creatures: z.array(z.string()).min(1) }),

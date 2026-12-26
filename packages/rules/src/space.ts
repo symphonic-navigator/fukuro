@@ -186,6 +186,8 @@ function crosses(ax: number, ay: number, bx: number, by: number, x: number, y: n
   }
   return t1 - t0 > 1e-6
 }
+/** The greatest number that divides both. */
+const common = (a: number, b: number): number => (b === 0 ? a : common(b, a % b))
 function lineBlocked(ax: number, ay: number, bx: number, by: number, blocked: Set<string>): boolean {
   const x0 = Math.floor(Math.min(ax, bx)) - 1
   const x1 = Math.ceil(Math.max(ax, bx))
@@ -203,14 +205,12 @@ function lineBlocked(ax: number, ay: number, bx: number, by: number, blocked: Se
     }
   }
   // Two walls that only touch at a corner still leave no gap to look through.
-  if (Math.abs(bx - ax) === Math.abs(by - ay)) {
-    const steps = Math.abs(bx - ax)
-    const sx = Math.sign(bx - ax)
-    const sy = Math.sign(by - ay)
+  const [dx, dy] = [bx - ax, by - ay]
+  if (dx !== 0 && dy !== 0 && [ax, ay, bx, by].every(Number.isInteger)) {
+    const steps = common(Math.abs(dx), Math.abs(dy))
     for (let i = 1; i < steps; i++) {
-      const cx = ax + sx * i
-      const cy = ay + sy * i
-      if (Number.isInteger(cx) && Number.isInteger(cy) && blocked.has(key(sx > 0 ? cx : cx - 1, sy > 0 ? cy - 1 : cy)) && blocked.has(key(sx > 0 ? cx - 1 : cx, sy > 0 ? cy : cy - 1))) return true
+      const [cx, cy] = [ax + (dx / steps) * i, ay + (dy / steps) * i]
+      if (blocked.has(key(dx > 0 ? cx : cx - 1, dy > 0 ? cy - 1 : cy)) && blocked.has(key(dx > 0 ? cx - 1 : cx, dy > 0 ? cy : cy - 1))) return true
     }
   }
   return false

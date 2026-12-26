@@ -1,11 +1,15 @@
 // A scene as data: what stands where. Coordinates count squares, (0, 0) is the outer corner of the first one,
-// and nothing has to sit on the grid. The grid for the fight is worked out from the shapes.
-import { addHero, addMonster, change, execute, hide, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, karmicDice, type BattleMap, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type World } from '@fukuro/rules'
+// heights count feet, and nothing has to sit on the grid. The ground and the squares of a fight are worked out from the shapes.
+import { addHero, addMonster, change, execute, hide, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, karmicDice, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type World } from '@fukuro/rules'
 import { PortraitSchema } from '@fukuro/portraits'
 import { z } from 'zod'
+import { cutSquares } from '@fukuro/world'
+import { groundOf, layerSecrets, squareAt, statesOf, type FootprintOf, type LandOf } from './ground.ts'
 import { joinParty, leaveParty } from './party.ts'
 
 const Where = z.tuple([z.number(), z.number()])
+/** Feet above the ground. Whatever says nothing stands on the lowest floor. */
+const Height = z.number().optional()
 export const SceneCreatureSchema = z.strictObject({
   /** Name of this entry inside the scene. */
   key: z.string(),
@@ -13,6 +17,7 @@ export const SceneCreatureSchema = z.strictObject({
   monster: z.string().optional(),
   name: z.string().optional(),
   at: Where,
+  height: Height,
   /** Bystanders take no part in a fight. Whoever is a character of the story is one, if nothing else is said. */
   side: z.enum(['heroes', 'monsters', 'bystanders']).optional(),
   /** Who this is in the story of the scene, such as "character.innkeeper". */
@@ -38,6 +43,7 @@ export const SceneSecretSchema = z.strictObject({
   /** What it is, for those who have found it. */
   text: z.string().default(''),
   at: Where,
+  height: Height,
   /** How hard it is to find up close. Every 10 feet make it harder by 1. */
   dc: z.number().int().default(20),
   /** From how far away it can be noticed in passing, in feet. 0: only by searching. */
@@ -53,13 +59,45 @@ export const SceneSpotSchema = z.strictObject({
   key: z.string(),
   name: z.string().min(1),
   at: Where,
+  height: Height,
   /** The dialogue that begins here, or the place of the story that is entered. */
   opens: z.string().regex(/^(dialogue|place)\./),
 })
 export type SceneSpot = z.infer<typeof SceneSpotSchema>
 
+/** A floor above the ground, or a bridge. `at` is its middle. */
+export const SceneFloorSchema = z.strictObject({ key: z.string().optional(), asset: z.string().default('deck.planks'), at: Where, size: Where, height: z.number(), turn: z.number().default(0), /** Of the slab, in feet. */ thickness: z.number().min(0.2).max(10).default(1) })
+export type SceneFloor = z.infer<typeof SceneFloorSchema>
+/** Stairs or a ramp, from the lower end to the upper end. A floor above gets the hole it needs. */
+export const SceneStairsSchema = z.strictObject({ asset: z.string().default('stairs.stone'), from: Where, to: Where, width: z.number().min(0.5).max(20).default(2), bottom: z.number().default(0), top: z.number() })
+export type SceneStairs = z.infer<typeof SceneStairsSchema>
+const DOOR_STATES = ['open', 'closed', 'locked'] as const
+const LEVER_STATES = ['up', 'down'] as const
+export const OBJECT_STATES = [...DOOR_STATES, ...LEVER_STATES] as const
+export type ObjectState = (typeof OBJECT_STATES)[number]
+const Thing = {
+  key: z.string(), name: z.string().optional(), height: Height,
+  /** The item that opens it. */
+  'key-item': z.string().optional(),
+  /** How hard the lock is to pick. Without it nobody can. */
+  dc: z.number().int().optional(),
+}
+/** Something with a state: it can be used, and the state is saved with the game. */
+export const SceneObjectSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('door'), ...Thing, asset: z.string().default('door.oak'), from: Where, to: Where, thickness: z.number().min(0.2).max(3).default(0.4), state: z.enum(DOOR_STATES).default('closed') }),
+  z.strictObject({ kind: z.literal('trapdoor'), ...Thing, asset: z.string().default('door.hatch'), at: Where, size: Where.default([1, 1]), turn: z.number().default(0), state: z.enum(DOOR_STATES).default('closed') }),
+  z.strictObject({ kind: z.literal('lever'), ...Thing, asset: z.string().default('prop.lever'), at: Where, turn: z.number().default(0), state: z.enum(LEVER_STATES).default('up'), does: z.array(z.strictObject({ set: z.string(), to: z.enum(OBJECT_STATES) })).default([]) }),
+])
+export type SceneObject = z.infer<typeof SceneObjectSchema>
+const Spot = z.tuple([z.number(), z.number(), z.number()])
+/** What the engine cannot find by itself. Places are [x, y, height]. */
+export const SceneLinkSchema = z.strictObject({ kind: z.enum(['ladder', 'rope', 'climb', 'jump', 'teleport']), from: Spot, to: Spot, oneWay: z.boolean().optional(), /** The key of a trapdoor or door that has to be open. */ through: z.string().optional() })
+export type SceneLink = z.infer<typeof SceneLinkSchema>
+
 export const SceneSchema = z.strictObject({
   name: z.string().min(1),
+  /** What Play begins with. Walking: until somebody attacks or notices the party. */
+  begins: z.enum(['walking', 'fight']).default('walking'),
   /** The folder in "stories" that this scene tells. */
   story: z.string().optional(),
   size: z.tuple([z.number().int().min(4).max(80), z.number().int().min(4).max(80)]),
@@ -67,100 +105,21 @@ export const SceneSchema = z.strictObject({
   land: z.string().optional(),
   floor: z.string().default('floor.flagstones'),
   mood: z.enum(['cellar', 'night', 'day', 'cave']).default('cellar'),
-  walls: z.array(z.strictObject({ asset: z.string(), from: Where, to: Where, thickness: z.number().min(0.2).max(3).default(1) })).default([]),
-  props: z.array(z.strictObject({ asset: z.string(), at: Where, turn: z.number().default(0), scale: z.number().min(0.2).max(5).default(1) })).default([]),
+  walls: z.array(z.strictObject({ asset: z.string(), from: Where, to: Where, thickness: z.number().min(0.2).max(3).default(1), height: Height })).default([]),
+  props: z.array(z.strictObject({ asset: z.string(), at: Where, height: Height, turn: z.number().default(0), scale: z.number().min(0.2).max(5).default(1) })).default([]),
   /** Rough ground, as "x,y". */
   difficult: z.array(z.string().regex(/^\d+,\d+$/)).default([]),
   creatures: z.array(SceneCreatureSchema).default([]),
   secrets: z.array(SceneSecretSchema).default([]),
   spots: z.array(SceneSpotSchema).default([]),
+  floors: z.array(SceneFloorSchema).default([]),
+  stairs: z.array(SceneStairsSchema).default([]),
+  objects: z.array(SceneObjectSchema).default([]),
+  links: z.array(SceneLinkSchema).default([]),
   /** Things designed for this scene, ready to be handed out. */
   items: z.array(ItemSpecSchema).default([]),
 })
 export type Scene = z.infer<typeof SceneSchema>
-
-/** The room an asset takes up: how it blocks, and its half width and depth in squares. Round shapes use `x` as radius. */
-export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y: number; round?: boolean }
-export type FootprintOf = (asset: string) => Footprint
-
-/** What a landscape means for a fight. The shapes can be anything; coordinates count squares. */
-export interface Land { blocks(x: number, y: number): 'none' | 'movement' | 'sight'; rough(x: number, y: number): boolean }
-export type LandOf = (id: string) => Land | undefined
-
-const SAMPLES = 10
-const known = new WeakMap<Land, BattleMap>()
-/** The squares of a landscape, by the same rule: at least half of a square, and its middle, have to be free. */
-function landMap(land: Land, width: number, height: number): BattleMap {
-  const old = known.get(land)
-  if (old && old.width === width && old.height === height) return old
-  const map: BattleMap = { width, height, walls: [], obstacles: [], difficult: [] }
-  for (let x = 0; x < width; x++) for (let y = 0; y < height; y++) {
-    let [sight, closed, rough] = [0, 0, 0]
-    for (let i = 0; i < SAMPLES; i++) for (let j = 0; j < SAMPLES; j++) {
-      const at = [x + (i + 0.5) / SAMPLES, y + (j + 0.5) / SAMPLES] as const
-      const what = land.blocks(...at)
-      if (what === 'sight') sight++
-      if (what !== 'none') closed++
-      else if (land.rough(...at)) rough++
-    }
-    const [half, middle] = [(SAMPLES * SAMPLES) / 2, land.blocks(x + 0.5, y + 0.5)]
-    if (sight > half || middle === 'sight') map.walls.push(`${x},${y}`)
-    else if (closed > half || middle !== 'none') map.obstacles.push(`${x},${y}`)
-    else if (rough > half / 2) map.difficult.push(`${x},${y}`)
-  }
-  known.set(land, map)
-  return map
-}
-/** A square is open if at least half of it, and its middle, is free. */
-export function battleMap(scene: Scene, footprintOf: FootprintOf, landOf: LandOf = () => undefined): BattleMap {
-  const [width, height] = scene.size
-  type Shape = { blocks: 'movement' | 'sight'; covers(x: number, y: number): boolean; x0: number; x1: number; y0: number; y1: number }
-  const shapes: Shape[] = []
-  const box = (cx: number, cy: number, hx: number, hy: number, angle: number, round: boolean, blocks: Shape['blocks']) => {
-    const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
-    const far = Math.hypot(hx, hy) + 0.01
-    shapes.push({
-      blocks, x0: cx - far, x1: cx + far, y0: cy - far, y1: cy + far,
-      covers(x, y) {
-        const dx = x - cx
-        const dy = y - cy
-        if (round) return dx * dx + dy * dy < hx * hx
-        return Math.abs(dx * cos + dy * sin) < hx && Math.abs(-dx * sin + dy * cos) < hy
-      },
-    })
-  }
-  for (const wall of scene.walls) {
-    const { blocks } = footprintOf(wall.asset)
-    if (blocks === 'none') continue
-    const [dx, dy] = [wall.to[0] - wall.from[0], wall.to[1] - wall.from[1]]
-    box((wall.from[0] + wall.to[0]) / 2, (wall.from[1] + wall.to[1]) / 2, (Math.hypot(dx, dy) + wall.thickness) / 2, wall.thickness / 2, Math.atan2(dy, dx), false, blocks)
-  }
-  for (const prop of scene.props) {
-    const { blocks, x, y, round } = footprintOf(prop.asset)
-    if (blocks !== 'none') box(prop.at[0], prop.at[1], x * prop.scale, y * prop.scale, (prop.turn * Math.PI) / 180, round ?? false, blocks)
-  }
-  const land = scene.land === undefined ? undefined : landOf(scene.land)
-  const under = land ? landMap(land, width, height) : { walls: [], obstacles: [], difficult: [] }
-  const taken = new Set([...under.walls, ...under.obstacles])
-  const map: BattleMap = { width, height, walls: [...under.walls], obstacles: [...under.obstacles], difficult: [...new Set([...under.difficult, ...scene.difficult])] }
-  for (let x = 0; x < width; x++) {
-    for (let y = 0; y < height; y++) {
-      const near = shapes.filter((s) => s.x0 < x + 1 && s.x1 > x && s.y0 < y + 1 && s.y1 > y)
-      if (near.length === 0 || taken.has(`${x},${y}`)) continue
-      const closed = (among: Shape[]): boolean => {
-        if (among.some((s) => s.covers(x + 0.5, y + 0.5))) return true
-        let covered = 0
-        for (let i = 0; i < SAMPLES; i++) {
-          for (let j = 0; j < SAMPLES; j++) if (among.some((s) => s.covers(x + (i + 0.5) / SAMPLES, y + (j + 0.5) / SAMPLES))) covered++
-        }
-        return covered > (SAMPLES * SAMPLES) / 2
-      }
-      if (closed(near.filter((s) => s.blocks === 'sight'))) map.walls.push(`${x},${y}`)
-      else if (closed(near)) map.obstacles.push(`${x},${y}`)
-    }
-  }
-  return map
-}
 
 export interface Prepared {
   state: GameState
@@ -200,7 +159,7 @@ function place(w: World, scene: Scene, content: Content, ids: Record<string, str
   // What has been found stays found. For everything else there is a new chance.
   const before = w.state.secrets
   w.state.secrets = {}
-  for (const { key, at, ...secret } of scene.secrets) {
+  for (const { key, at, height: _, ...secret } of scene.secrets) {
     hide(w, { ...secret, id: key, at: { x: Math.floor(at[0]), y: Math.floor(at[1]), layer: 0 }, side: 'heroes' })
     w.state.secrets[key]!.found = before[key]?.found ?? null
   }
@@ -246,18 +205,21 @@ function numberDuplicates(names: string[]): string[] {
     return `${name} ${seen.get(name)}`
   })
 }
-/** Starts the fight of a scene: everyone walks to the nearest free square and rolls initiative. */
+/** Starts the fight of a scene right away: everyone walks to the nearest free square and rolls initiative. */
 export function begin(scene: Scene, prepared: Prepared, content: Content, footprintOf: FootprintOf, landOf?: LandOf): { ok: true; state: GameState; events: GameEvent[] } | { ok: false; reason: string } {
+  const ground = groundOf(scene, footprintOf, landOf)
+  const { map, squareOf } = cutSquares(ground, { objects: statesOf(scene) })
   const positions: Record<string, Point> = {}
   const unaware: string[] = []
   for (const entry of scene.creatures) {
     const id = prepared.ids[entry.key]
     // A fight only ends when one side is left, so whoever takes none has to stay out of it.
     if (!id || prepared.state.creatures[id]!.side === 'bystanders') continue
-    positions[id] = { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]), layer: 0 }
+    positions[id] = squareAt(ground, squareOf, entry)
     if (entry.unaware) unaware.push(id)
   }
-  const result = execute(prepared.state, { type: 'start-combat', map: battleMap(scene, footprintOf, landOf), positions, unaware }, content)
+  const { state } = change(prepared.state, content, (w) => layerSecrets(w, scene, ground, squareOf))
+  const result = execute(state, { type: 'start-combat', map, positions, unaware }, content)
   if (result.status === 'rejected') return { ok: false, reason: result.reason }
   return { ok: true, state: result.state, events: result.events }
 }

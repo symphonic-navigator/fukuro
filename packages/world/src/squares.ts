@@ -3,7 +3,7 @@
 import type { Ground, Location } from './grid.ts'
 import { CELLS } from './shapes.ts'
 import { sees } from './sight.ts'
-import { Footing, WALKER, type Now } from './ways.ts'
+import { Footing, linkIs, WALKER, type Now } from './ways.ts'
 
 /** "x,y" on layer 0, "x,y,layer" on the others. */
 export const squareKey = (x: number, y: number, layer = 0): string => (layer === 0 ? `${x},${y}` : `${x},${y},${layer}`)
@@ -20,6 +20,8 @@ export interface SquareMap {
   origin?: [number, number]
   /** In feet. A square on a higher layer only exists if it stands here; on layer 0 everything without a height lies at 0. */
   heights?: Record<string, number>
+  /** How high walls reach, where it is not 10 feet above their ground. */
+  tops?: Record<string, number>
   /** No floor, but nothing in the way of a look. */
   holes?: string[]
   /** "3,4|4,4": between these two neighbours stands a thin wall. */
@@ -97,6 +99,7 @@ export function cutSquares(ground: Ground, now: Now, window?: { at: [number, num
   const map: SquareMap = { width: x1 - x0, height: y1 - y0, walls: [], obstacles: [], difficult: [] }
   if (x0 !== 0 || y0 !== 0) map.origin = [x0, y0]
   const heights: Record<string, number> = {}
+  const tops: Record<string, number> = {}
   const [holes, edges, ledges]: [string[], string[], string[]] = [[], [], []]
   const links: NonNullable<SquareMap['links']> = []
   const spots = new Map<string, Location>()
@@ -114,7 +117,7 @@ export function cutSquares(ground: Ground, now: Now, window?: { at: [number, num
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) for (let layer = 0; layer < layers; layer++) {
     const key = squareKey(x, y, layer)
     if (spots.has(key)) continue
-    let [floor, sight, middle, low] = [0, 0, false, 0]
+    let [floor, sight, middle, low, base, top] = [0, 0, false, 0, NaN, -Infinity]
     for (const { cell, middle: isMiddle } of cellsOf(x, y)) {
       let height = layer === 0 ? 0 : NaN
       for (let s = ground.first[cell]!; s < ground.first[cell + 1]!; s++) if (ground.layers[s] === layer && ground.there(s, now.objects)) { height = ground.heights[s]!; floor++ }
@@ -122,12 +125,19 @@ export function cutSquares(ground: Ground, now: Now, window?: { at: [number, num
       for (const b of ground.blocksOf(cell)) {
         if (b.bottom >= height + 5 || b.top <= height + 2 || (b.gate > 0 && !ground.gateIs(b.gate, now.objects))) continue
         if (b.sight && b.top > height + 5) { sight++; middle ||= isMiddle } else low++
+        base = Number.isNaN(base) ? height : Math.min(base, height)
+        top = Math.max(top, b.top)
         break
       }
     }
-    if (sight > (CELLS * CELLS) / 2 || middle) map.walls.push(key)
+    const wall = sight > (CELLS * CELLS) / 2 || middle
+    if (wall) map.walls.push(key)
     else if (layer === 0) (floor === 0 && low === 0 ? holes : map.obstacles).push(key)
-    else if (low > 0) map.obstacles.push(key)
+    else if (low > 0 || floor > 0) map.obstacles.push(key)
+    else continue
+    const lowest = Number.isNaN(base) ? 0 : base
+    if (layer > 0 || Math.abs(lowest) >= 0.5) heights[key] = lowest
+    if (wall && Math.abs(top - lowest - 10) >= 0.5) tops[key] = Math.min(top, 1e4)
   }
   for (const patch of usable) {
     const near = neighbours(patch)
@@ -154,12 +164,14 @@ export function cutSquares(ground: Ground, now: Now, window?: { at: [number, num
     return best && { x: best.x, y: best.y, layer: best.layer }
   }
   for (const link of ground.plan.links ?? []) {
+    if (!linkIs(link, now.objects)) continue
     const [a, b] = [link.from, link.to].map(([x, y, h]) => { const at = ground.locate(x, y, h); return at && squareOf(at) })
     if (!a || !b) continue
     const climb = Math.abs(link.from[2] - link.to[2])
     links.push({ from: squareKey(a.x, a.y, a.layer), to: squareKey(b.x, b.y, b.layer), kind: link.kind, cost: link.kind === 'teleport' ? 5 : Math.max(5, link.kind === 'jump' ? 5 : climb * 4), ...(link.oneWay ? { oneWay: true } : {}) })
   }
   if (Object.keys(heights).length > 0) map.heights = heights
+  if (Object.keys(heights).length > 0 && Object.keys(tops).length > 0) map.tops = tops
   for (const [name, list] of Object.entries({ holes, edges, ledges, tight: [...tight].map((p) => p.key) })) if (list.length > 0) Object.assign(map, { [name]: list })
   if (links.length > 0) map.links = links
   return { map, spots, squareOf }

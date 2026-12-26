@@ -145,7 +145,7 @@ export function roomsFrom(footing: Footing, start: number): Map<number, number> 
   for (const room of queue) for (const index of net.of[room]!) {
     const { rooms: [a, b], from, to, clear, link } = net.passages[index]!
     const other = a === room ? b : a
-    if (reached.has(other) || clear < walker.tight || (link?.oneWay && a !== room)) continue
+    if (reached.has(other) || clear < walker.tight || (link && ((link.oneWay && a !== room) || !linkIs(link, footing.now.objects)))) continue
     if (footing.cost(from) === 0 && footing.cost(to) === 0) continue
     if (!enterable(footing, other)) continue
     reached.set(other, index)
@@ -179,7 +179,7 @@ function corridor(footing: Footing, start: number, goal: number): Set<number> | 
     for (const index of net.of[room]!) {
       const p = net.passages[index]!
       const forth = p.rooms[0] === room
-      if (p.clear < walker.tight || (p.link?.oneWay && !forth)) continue
+      if (p.clear < walker.tight || (p.link && ((p.link.oneWay && !forth) || !linkIs(p.link, footing.now.objects)))) continue
       const [near, over] = forth ? [p.from, p.to] : [p.to, p.from]
       const other = forth ? p.rooms[1] : p.rooms[0]
       if (!enterable(footing, other)) continue
@@ -223,7 +223,7 @@ function cellWay(footing: Footing, start: number, goal: number, rooms: Set<numbe
   const links = new Map<number, { to: number; cost: number }[]>()
   let teleports = false
   for (const p of net.passages) {
-    if (!p.link) continue
+    if (!p.link || !linkIs(p.link, footing.now.objects)) continue
     if (p.link.kind === 'teleport') teleports = true
     const cost = linkCost(ground, p.link, p.from, p.to) * CELLS
     links.set(p.from, [...(links.get(p.from) ?? []), { to: p.to, cost }])
@@ -267,6 +267,8 @@ function cellWay(footing: Footing, start: number, goal: number, rooms: Set<numbe
   }
   return null
 }
+/** Can the link be used right now? */
+export const linkIs = ({ needs }: Link, objects: ObjectStates): boolean => !needs || needs.states.includes(objects[needs.object] ?? '')
 function linkCost(ground: Ground, link: Link, from: number, to: number): number {
   if (link.kind === 'teleport') return 0
   const [a, b] = [ground.spot(from), ground.spot(to)]
@@ -382,7 +384,7 @@ export function along(way: Way, spent: number): { at: Location; by?: WayPoint['b
   return { at: { x, y, layer }, share: 1, next: way.points.length, done: true }
 }
 /** The closest place to stand, by the straight line. `from`: only where this one can get to. */
-export function placeNear(ground: Ground, to: Location, now: Now, walker: Walker = WALKER, options: { from?: Location; within?: number; height?: number; suits?: (at: Location) => boolean } = {}): Location | null {
+export function placeNear(ground: Ground, to: Location, now: Now, walker: Walker = WALKER, options: { from?: Location; within?: number; height?: number; /** Of places about equally close, the one nearer to here. */ toward?: Location; suits?: (at: Location) => boolean } = {}): Location | null {
   const footing = new Footing(ground, now, walker)
   const start = options.from ? ground.surfaceAt(options.from) : -1
   const net = netOf(ground)
@@ -391,14 +393,14 @@ export function placeNear(ground: Ground, to: Location, now: Now, walker: Walker
   const [cx, cy] = [Math.floor(to.x * CELLS), Math.floor(to.y * CELLS)]
   const limit = Math.ceil((options.within ?? Math.hypot(ground.width, ground.height) / CELLS) * CELLS)
   let [best, least] = [null as Location | null, Infinity]
-  for (let ring = 0; ring <= limit && ring <= least + 1; ring++) {
+  for (let ring = 0; ring <= limit && ring <= least + (options.toward ? 4 : 1); ring++) {
     for (let dy = -ring; dy <= ring; dy++) for (let dx = -ring; dx <= ring; dx += Math.abs(dy) === ring || ring === 0 ? 1 : 2 * ring) {
       const [x, y] = [cx + dx, cy + dy]
       if (x < 0 || y < 0 || x >= ground.width || y >= ground.height) continue
       const cell = y * ground.width + x
       for (let s = ground.first[cell]!; s < ground.first[cell + 1]!; s++) {
         // Another floor is further away than it looks.
-        const far = Math.hypot(dx, dy) + Math.abs(ground.heights[s]! - wanted) * 2
+        const far = Math.hypot(dx, dy) + Math.abs(ground.heights[s]! - wanted) * 2 + (options.toward ? 0.2 * CELLS * Math.hypot((x + 0.5) / CELLS - options.toward.x, (y + 0.5) / CELLS - options.toward.y) : 0)
         if (far >= least || footing.cost(s) === 0 || (rooms && !rooms.has(net.roomOf[s]!))) continue
         if (ground.wallGate[s]! > 0 || ground.clear[s]! < walker.wide) continue
         const spot = dx === 0 && dy === 0 ? { x: to.x, y: to.y, layer: ground.layers[s]! } : ground.spot(s)

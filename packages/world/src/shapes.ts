@@ -19,7 +19,7 @@ export interface Gate { object: string; shape: Extract<Shape, { kind: 'floor' | 
 export type Spot = [x: number, y: number, height: number]
 export const LINKS = ['ladder', 'rope', 'climb', 'jump', 'teleport'] as const
 /** What no shape gives away. */
-export interface Link { kind: (typeof LINKS)[number]; from: Spot; to: Spot; oneWay?: boolean }
+export interface Link { kind: (typeof LINKS)[number]; from: Spot; to: Spot; oneWay?: boolean; /** Only while this object is in one of these states: a ladder under a hatch. */ needs?: { object: string; states: string[] } }
 /** A landscape, sampled: one value for each cell, row by row. `blocks`: 0 nothing, 1 movement, 2 sight. */
 export interface Terrain { height: ArrayLike<number>; blocks: ArrayLike<number>; rough: ArrayLike<number> }
 export interface GroundPlan { size: [number, number]; shapes: Shape[]; terrain?: Terrain; gates?: Gate[]; links?: Link[] }

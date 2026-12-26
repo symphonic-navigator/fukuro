@@ -13,17 +13,28 @@ function trace(ground: Ground, a: Location & { z: number }, b: Location & { z: n
   const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * CELLS * 3))
   let met: 'nothing' | 'low' = 'nothing'
   let before = a.z
+  const inCell = (cell: number, z: number): 'nothing' | 'low' | 'wall' => {
+    let found: 'nothing' | 'low' = 'nothing'
+    for (const block of ground.blocksOf(cell)) {
+      if (z <= block.bottom || z >= block.top || (block.gate > 0 && !ground.gateIs(block.gate, now.objects))) continue
+      if (block.sight) return 'wall'
+      found = 'low'
+    }
+    return found
+  }
+  let [ox, oy] = [Math.floor(a.x * CELLS), Math.floor(a.y * CELLS)]
   for (let i = 0; i <= steps; i++) {
     const share = i / steps
     const [cx, cy] = [Math.floor((a.x + (b.x - a.x) * share) * CELLS), Math.floor((a.y + (b.y - a.y) * share) * CELLS)]
     const z = a.z + (b.z - a.z) * share
-    if (cx < 0 || cy < 0 || cx >= ground.width || cy >= ground.height) { before = z; continue }
+    if (cx < 0 || cy < 0 || cx >= ground.width || cy >= ground.height) { [before, ox, oy] = [z, cx, cy]; continue }
     const cell = cy * ground.width + cx
-    for (const block of ground.blocksOf(cell)) {
-      if (z <= block.bottom || z >= block.top || (block.gate > 0 && !ground.gateIs(block.gate, now.objects))) continue
-      if (block.sight) return 'wall'
-      met = 'low'
-    }
+    const here = inCell(cell, z)
+    if (here === 'wall') return 'wall'
+    if (here === 'low') met = 'low'
+    // Two walls that only touch at a corner still leave no gap to look through.
+    if (cx !== ox && cy !== oy && inCell(oy * ground.width + cx, z) === 'wall' && inCell(cy * ground.width + ox, z) === 'wall') return 'wall'
+    ;[ox, oy] = [cx, cy]
     for (let s = ground.first[cell]!; s < ground.first[cell + 1]!; s++) {
       const top = ground.heights[s]!
       if (((z < top && z > top - ground.thick[s]!) || (before - top) * (z - top) < 0) && ground.there(s, now.objects)) return 'wall'

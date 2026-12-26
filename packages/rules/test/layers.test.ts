@@ -109,3 +109,18 @@ describe('older saves', () => {
     expect(loaded.ok && loaded.state.encounter!.positions[mira]).toEqual(at(3, 3))
   })
 })
+
+describe('falling', () => {
+  const drop = (feet: number, dice: number[]) => {
+    const t = table()
+    const mira = t.hero(soldier('Mira'))
+    const before = t.hp(mira)
+    t.dice(...dice).do({ type: 'fall', actor: mira, feet })
+    return { lost: before - t.hp(mira), prone: t.has(mira, 'feature.prone') }
+  }
+  it('costs 1d6 for each full 10 feet, and throws to the ground', () => {
+    expect(drop(9, [6])).toEqual({ lost: 0, prone: false })
+    expect(drop(10, [4])).toEqual({ lost: 4, prone: true })
+    expect(drop(25, [2, 3])).toEqual({ lost: 5, prone: true })
+  })
+})

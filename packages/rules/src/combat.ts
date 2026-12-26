@@ -400,6 +400,15 @@ export function walk(w: World, id: string, path: Point[], kind: 'move' | 'step' 
   }
   return true
 }
+/** What the ground does to somebody who comes down on it. `skill`: they jumped, and know how to land. */
+export function fall(w: World, id: string, feet: number, skill?: string): number {
+  const eased = skill !== undefined && feet >= 10 && !w.skillProblem(id, skill, 15) && w.skillCheck(id, skill, 15, { tags: ['falling'] }).success
+  const dice = Math.min(20, Math.floor((feet - (eased ? 10 : 0)) / 10))
+  if (dice <= 0) return 0
+  const amount = w.damage({ target: id, source: id, tags: ['falling'], parts: [{ amount: w.roll('1d6', id, 'falling', dice), type: 'bludgeoning', label: `a fall of ${feet} feet` }] })
+  if (amount > 0 && w.isUp(id) && !w.rule(id, 'prone')) w.applyFeature(id, 'feature.prone', { source: id })
+  return amount
+}
 /** The straight run of a charge, or the reason why there is none. */
 export function chargePath(w: World, id: string, target: string): Point[] | string {
   const speed = w.stat(id, 'speed').total
