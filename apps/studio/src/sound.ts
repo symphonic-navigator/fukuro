@@ -1,29 +1,108 @@
 // Plays recordings. Decoded by the browser itself, without the network.
-import { fileBytes } from '@fukuro/assets-heroes'
+import { fileBytes, musicFile } from '@fukuro/assets-heroes'
 import { BOUNCES } from '@fukuro/ui'
 
 let context: AudioContext | null = null
-let speaking: AudioBufferSourceNode | null = null
 const known = new Map<string, Promise<AudioBuffer>>()
+/** The browser stays silent until somebody has clicked. */
+async function awake(): Promise<AudioContext> {
+  context ??= new AudioContext()
+  if (context.state === 'suspended') await context.resume()
+  return context
+}
+function decoded(own: AudioContext, name: string): Promise<AudioBuffer> {
+  let buffer = known.get(name)
+  if (!buffer) known.set(name, buffer = fileBytes(name).then((bytes) => own.decodeAudioData(bytes)))
+  return buffer
+}
 
-/** One voice at a time; a new line cuts off the old one. Without sound the game goes on in silence. */
-export async function playFile(name: string, volume: number): Promise<void> {
-  try {
-    context ??= new AudioContext()
-    const own = context
-    if (own.state === 'suspended') await own.resume()
-    let buffer = known.get(name)
-    if (!buffer) known.set(name, buffer = fileBytes(name).then((bytes) => own.decodeAudioData(bytes)))
-    const [source, gain] = [own.createBufferSource(), own.createGain()]
-    source.buffer = await buffer
-    gain.gain.value = volume
-    source.connect(gain).connect(own.destination)
-    speaking?.stop()
-    speaking = source
-    source.start()
-  } catch (reason) {
-    console.warn('No sound:', reason)
+let hushed: (() => void) | null = null
+/** One voice at a time; a new line cuts off the old one. Without sound the game goes on in silence. Gives back how to stop it. */
+export function playFile(name: string, volume: number, done?: () => void): () => void {
+  hushed?.()
+  let [source, over]: [AudioBufferSourceNode | null, boolean] = [null, false]
+  const stop = () => {
+    over = true
+    source?.stop()
+    if (hushed === stop) hushed = null
   }
+  hushed = stop
+  void (async () => {
+    const own = await awake()
+    const buffer = await decoded(own, name)
+    if (over) return
+    const gain = own.createGain()
+    gain.gain.value = volume
+    source = own.createBufferSource()
+    source.buffer = buffer
+    source.connect(gain).connect(own.destination)
+    source.onended = () => {
+      if (over) return
+      over = true
+      if (hushed === stop) hushed = null
+      done?.()
+    }
+    source.start()
+  })().catch((reason: unknown) => {
+    console.warn('No sound:', reason)
+    if (!over) done?.()
+  })
+  return stop
+}
+
+/** Seconds in which one music goes over into another, and the end of a piece into its beginning. */
+const FADE = 1.4
+const LOOP = 2.5
+interface Track { gain: GainNode; level: number; again: ReturnType<typeof setTimeout> | null; playing: AudioBufferSourceNode[]; gone: ReturnType<typeof setTimeout> | null }
+const tracks = new Map<string, Track>()
+/** Plays exactly this music, by name with its loudness. What is not named fades out, and what sounds already goes on. */
+export function playMusic(mix: Record<string, number>): void {
+  const wanted = Object.entries(mix).filter(([name]) => musicFile(name) !== null)
+  if (wanted.length === 0 && tracks.size === 0) return
+  void awake().then((own) => {
+    for (const [name, track] of tracks) if (!wanted.some(([other]) => other === name)) fade(own, name, track, 0)
+    for (const [name, level] of wanted) {
+      const track = tracks.get(name) ?? begin(own, name)
+      if (track.level !== level) fade(own, name, track, level)
+    }
+  }).catch((reason: unknown) => console.warn('No music:', reason))
+}
+function fade(own: AudioContext, name: string, track: Track, level: number): void {
+  if (track.level === level && (level > 0 || track.gone)) return
+  track.level = level
+  track.gain.gain.setTargetAtTime(level, own.currentTime, FADE / 4)
+  if (track.gone) clearTimeout(track.gone)
+  track.gone = level > 0 ? null : setTimeout(() => {
+    if (track.again) clearTimeout(track.again)
+    for (const source of track.playing) source.stop()
+    track.gain.disconnect()
+    tracks.delete(name)
+  }, FADE * 1600)
+}
+function begin(own: AudioContext, name: string): Track {
+  const gain = own.createGain()
+  gain.gain.value = 0
+  gain.connect(own.destination)
+  const track: Track = { gain, level: 0, again: null, playing: [], gone: null }
+  tracks.set(name, track)
+  // The end of a piece fades into its beginning.
+  const round = (buffer: AudioBuffer, first: boolean) => {
+    if (tracks.get(name) !== track) return
+    const [source, own1, now] = [own.createBufferSource(), own.createGain(), own.currentTime]
+    const loop = Math.min(LOOP, buffer.duration / 4)
+    source.buffer = buffer
+    own1.gain.setValueAtTime(first ? 1 : 0, now)
+    if (!first) own1.gain.linearRampToValueAtTime(1, now + loop)
+    own1.gain.setValueAtTime(1, now + buffer.duration - loop)
+    own1.gain.linearRampToValueAtTime(0, now + buffer.duration)
+    source.connect(own1).connect(gain)
+    source.onended = () => { track.playing = track.playing.filter((other) => other !== source) }
+    source.start()
+    track.playing.push(source)
+    track.again = setTimeout(() => round(buffer, false), (buffer.duration - loop) * 1000)
+  }
+  decoded(own, musicFile(name)!).then((buffer) => round(buffer, true)).catch((reason: unknown) => console.warn('No music:', reason))
+  return track
 }
 
 /** Tones that are worked out on the spot. */

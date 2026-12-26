@@ -38,7 +38,7 @@ Painting uses [NanoGPT](https://nano-gpt.com), where you pay a few cents for a p
 
 **With a controller:** press any button and the Studio changes over, touch the mouse and it changes back. The left stick walks, and points in a fight; the right stick turns the view (left and right) and zooms (forward and back). A walks, strikes or uses, B takes back, X goes into the skill bar and from there into the book. LB and RB go from target to target, LT to the next hero, Y held ends the turn. LT or RT held opens a wheel: the party, or pages and panels. The right stick pressed makes a 5-foot step. The line at the bottom always says what the buttons do. All connected devices are read, because the dongles of some keyboards and mice also call themselves controllers.
 
-Settings has the picture quality; Low is made for weak graphics chips, and FSR 1 (on by default) draws fewer pixels at any quality and enlarges them; **Show pictures per second** tells whether it helps. Under **Place** a scene can sit in a whole landscape instead of on a flat floor: `scenes/cave-lake.yaml` is a cave with a lake, where the shore, the rocks and the jetty decide which squares are open.
+Settings has the picture quality; Low is made for weak graphics chips, and FSR 1 (on by default) draws fewer pixels at any quality and enlarges them; **Show pictures per second** tells whether it helps. Under **Place** a scene can sit in a whole landscape instead of on a flat floor: `scenes/cave-lake.yaml` is a cave with a lake, where the shore, the rocks and the jetty decide which squares are open, and `scenes/dry-cellar-tavern.yaml` is a tavern with an open fire, moonlight in the windows, and a cellar door that looks the way the story left it. Settings also has the volume of voices and of music; music steps back while people talk.
 
 Fights also run without graphics:
 
@@ -62,8 +62,8 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 | [`packages/story`](packages/story) | The story engine: states, conditions, effects, quests, dialogues. Headless, knows no rules and no game. [design](docs/specs/2026-12-26-story-engine-round-1-design.md). | nothing of ours |
 | [`packages/render`](packages/render) | The stage: light, figures, effects, overlays, camera. WebGPU, or WebGL 2 where that is missing. | nothing of ours |
 | [`packages/ui`](packages/ui) | The interface library: symbols, portraits, slots, windows, wheels, and controller input. Knows no rules. | nothing of ours |
-| [`assets/base`](assets/base) | Placeholder walls, props, figures and a cave landscape, all made by code. | `render` |
-| [`assets/heroes`](assets/heroes) | Heroes from model files, with animations and voices. The files are not in the repository; without them a figure made by code stands in. | `render`, `assets/base` |
+| [`assets/base`](assets/base) | Placeholder walls, props, figures, a cave and a tavern, all made by code. | `render` |
+| [`assets/heroes`](assets/heroes) | People and creatures from model files, with animations, voices and music. The files are not in the repository; without them a figure made by code stands in. | `render`, `assets/base` |
 | [`apps/studio`](apps/studio) | Editor and sandbox. `pnpm build` in there makes a static page. | everything |
 | [`apps/desktop`](apps/desktop) | The Studio as a desktop program. | the built `studio` |
 
@@ -87,7 +87,7 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 
 **Your own weapons, spells, classes, monsters and mythic paths:** [docs/authoring](docs/authoring/README.md).
 
-**Quests and dialogues:** a story is a folder of YAML files. `pnpm story talk character.innkeeper packages/story/examples/tavern` plays a conversation in the terminal, `pnpm story check` plays every quest through in every order and shows the way into each trap. With real heroes, their own skills and their own bags: `packages/crpg/examples`. **In the Studio:** open "The Dry Cellar", press Play, and click the innkeeper. Everything about it: [the recipe](docs/cookbook/play-a-story-in-the-studio.md). Find something by what it is about: `shiori search "petting an animal"`, see [the recipe](docs/cookbook/search-the-story.md). [Begin here](docs/cookbook/start-a-story.md), [every condition and effect](docs/authoring/story.md).
+**Quests and dialogues:** a story is a folder of YAML files. `pnpm story talk character.innkeeper packages/story/examples/tavern` plays a conversation in the terminal, `pnpm story check` plays every quest through in every order and shows the way into each trap. With real heroes, their own skills and their own bags: `packages/crpg/examples`. **In the Studio:** open "The Dry Cellar", press Play, and click the innkeeper. With recordings in `assets/heroes/files` she speaks her lines. Everything about it: [the recipe](docs/cookbook/play-a-story-in-the-studio.md). Find something by what it is about: `shiori search "petting an animal"`, see [the recipe](docs/cookbook/search-the-story.md). [Begin here](docs/cookbook/start-a-story.md), [every condition and effect](docs/authoring/story.md).
 
 **Your own game:** it lives in a folder or repository of its own, beside the engine, with `game.yaml`, `scenes`, `stories` and `content`. The Studio opens it, and `check` looks through all of it: [recipe](docs/cookbook/start-a-game.md).
 

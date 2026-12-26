@@ -6,6 +6,10 @@ export interface SceneView {
   floor: string
   /** A landscape in place of the floor. */
   land?: string | undefined
+  /** How the parts of the land look, by name. */
+  parts?: Record<string, string>
+  /** From where the camera looks at first, in degrees. 45 is from the lower right. */
+  rotation?: number
   mood: Mood
   walls: WallView[]
   props: PropView[]
@@ -17,7 +21,7 @@ export interface SceneView {
   /** Rough ground, as "x,y". */
   difficult: string[]
 }
-export type Mood = 'cellar' | 'night' | 'day' | 'cave'
+export type Mood = 'cellar' | 'night' | 'day' | 'cave' | 'tavern'
 /** Heights are feet above the ground: five of them are as high as a square is wide. */
 export interface WallView { asset: string; from: [number, number]; to: [number, number]; thickness: number; height?: number | undefined }
 export interface PropView { asset: string; at: [number, number]; turn: number; scale: number; height?: number | undefined }

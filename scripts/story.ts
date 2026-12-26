@@ -6,6 +6,7 @@ import { checkContent, checkStory, closest, CONDITIONS, EFFECTS, EVENTS, formatP
 import { gameFolder } from '../apps/studio/game-folder.ts'
 import { loadProject, stampFolder, type Project } from '../packages/story/src/node.ts'
 import { Player } from '../packages/story/src/play.ts'
+import { linesOf } from '../packages/story/src/texts.ts'
 import { allDefinitions, sitesOf } from '../packages/story/src/sites.ts'
 
 const FOLDERS = process.env['FUKURO_GAME'] ? [`${gameFolder().stories}/`] : ['packages/story/examples', 'packages/crpg/examples', 'stories'].map((name) => new URL(`../${name}/`, import.meta.url).pathname)
@@ -18,11 +19,13 @@ const HELP = `pnpm story <command>
   list <kind> [folder]               ${[...KINDS, 'conditions', 'effects', 'events', 'words', 'tags', 'hooks'].join(', ')}
   new <kind> <name> <folder>         write a small valid file
   stamp [folder]                     add permanent IDs, correct references
+  lines [folder] [--missing]         every line that is said aloud, by speaker, and whether it is recorded
 
 A folder is one story: settings.yaml, any other YAML, and hooks.ts if it needs code.
 Without a folder: everything in stories; in the engine also the examples of packages/story and packages/crpg.`
 
 const args = process.argv.slice(2)
+const RECORDINGS = new URL('../assets/heroes/files/', import.meta.url).pathname
 const json = args.includes('--json')
 const [command, ...rest] = args.filter((a) => !a.startsWith('--'))
 const folders = (folder: string | undefined): string[] => (folder ? [resolve(folder)] : FOLDERS.filter((dir) => existsSync(dir)).flatMap((dir) => readdirSync(dir, { withFileTypes: true }).filter((it) => it.isDirectory() && it.name !== 'node_modules').map((it) => join(dir, it.name))))
@@ -183,7 +186,24 @@ function create(kind: string | undefined, name: string | undefined, folder: stri
   console.log(`Wrote ${path}. Change it, then run "pnpm story check ${folder}".`)
 }
 
+/** Speakers one after the other, because one voice is recorded in one go. */
+async function lines(folder: string | undefined): Promise<void> {
+  for (const path of folders(folder)) {
+    const { content } = await loadProject(path)
+    const all = linesOf(content).map((line) => ({ ...line, recorded: existsSync(join(RECORDINGS, `line-${line.id}.mp3`)) }))
+    const wanted = args.includes('--missing') ? all.filter((line) => !line.recorded) : all
+    if (json) { console.log(JSON.stringify(wanted, null, 2)); continue }
+    console.log(`# ${path.split('/').at(-1)}: ${all.filter((line) => line.recorded).length} of ${all.length} lines are recorded`)
+    for (const voice of new Set(wanted.map((line) => line.voice))) {
+      console.log(`\n${voice ? `${content.nameOf(voice)} (${voice})` : 'Narrator'}`)
+      for (const line of wanted) if (line.voice === voice) console.log(`  ${line.recorded ? '✓' : '·'} ${line.id}  ${line.text}`)
+    }
+    console.log()
+  }
+}
+
 switch (command) {
+  case 'lines': await lines(rest[0]); break
   case 'check': await check(rest[0]); break
   case 'play': await play(rest[0], rest[1]); break
   case 'talk': await talk(rest[0], rest[1]); break
