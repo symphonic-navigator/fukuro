@@ -256,7 +256,7 @@ export class Studio {
         const { state, ids } = backdrop ?? editor.prepared
         stage.setActors(look(state, content, (w) => scene.creatures.map((entry) => {
           const actor: ActorView = { ...actorOf(w, ids[entry.key]!, { x: 0, y: 0 }), at: { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]), height: entry.height ?? 0 } }
-          if (!backdrop) return actor
+          if (!backdrop && !this.leave) return actor
           // Behind a title they are people, not pieces of a game.
           const { color: _color, health: _health, signs: _signs, ...person } = actor
           return person

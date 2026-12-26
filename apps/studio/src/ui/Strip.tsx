@@ -19,7 +19,7 @@ export function Strip({ studio }: { studio: Studio }) {
     else if (id === entries.find((e) => group.includes(e.creature))!.creature) blocks.push(joined.map((e) => e.creature))
   }
   return (
-    <div className="absolute inset-x-2 top-16 flex justify-center">
+    <div className="strip-place absolute inset-x-2 top-16 flex justify-center">
       <ol className="panel flex max-w-full items-center gap-1 overflow-x-auto p-1" aria-label="Order of turns">
         <li className="title grid flex-none place-items-center px-3 text-xl">{encounter.surprise ? 'Surprise' : `Round ${encounter.round}`}</li>
         {blocks.map((ids) => (

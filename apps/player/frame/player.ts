@@ -11,7 +11,7 @@ export interface Table {
   text(): string | null
   load(text: string): Promise<boolean>
   begin(): Promise<void> | void
-  end(): void
+  end(): Promise<void> | void
   pause(on: boolean): void
   place(): string
   moment(): Moment
@@ -123,13 +123,13 @@ export class Player {
   /** To the title. The game is saved before, so nothing has to be asked, unless that fails. */
   async leave(): Promise<void> {
     if (!this.playing) return
-    const out = () => {
-      this.#table.end()
+    const out = () => this.#run(async () => {
       this.playing = false
       this.pages = ['title']
       this.#kept = null
       this.#rest()
-    }
+      await this.#table.end()
+    })
     if (await this.auto()) return out()
     this.ask({ title: 'Leave without saving?', text: 'The game could not be saved. What happened since the last save is lost.', yes: 'Leave', act: out })
   }

@@ -5,19 +5,24 @@ import type { Table } from './player.ts'
 /** The moment of saving is no news: the same game gives the same text. */
 const timeless = (text: string): string => text.replace(/"savedAt":"[^"]*"/g, '"savedAt":""')
 
-export function tableOf(studio: Studio): Table {
+/** Screens of the game that come in between: each goes on when the player has seen it. */
+export interface Between { intro(): Promise<void>; over(): Promise<void> }
+export function tableOf(studio: Studio, between: Between): Table {
   return {
     text: () => { const text = studio.mode === 'play' ? studio.saveText(studio.album.lasting) : null; return text && timeless(text) },
     load: (text) => studio.loadText(text),
     async begin() {
       // Whatever a loaded save has put on the table goes away: a new game begins where the game begins.
       await studio.openStart()
+      await between.intro()
       studio.play()
       if (studio.mode !== 'play') throw new Error(studio.notice?.text ?? 'The game cannot begin.')
     },
-    end() {
+    async end() {
+      const lost = studio.tale?.outcome === 'lost'
       studio.edit()
-      void studio.openStart()
+      if (lost) await between.over()
+      await studio.openStart()
     },
     pause: (on) => studio.pause(on),
     place: () => studio.session?.scene.name ?? '',

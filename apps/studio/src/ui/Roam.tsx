@@ -23,7 +23,7 @@ export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
   const { showing } = tale
   useEffect(() => {
     if (talking) return
-    const cover = () => (showing ? studio.cover(0, 0, 0, 0) : studio.cover(0, 0, 60, 150))
+    const cover = () => (showing ? studio.cover(0, 0, 0, 0) : innerHeight <= 500 ? studio.cover(60, 0, 8, 56) : studio.cover(0, 0, studio.leave ? 16 : 60, 150))
     cover()
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)

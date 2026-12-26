@@ -167,7 +167,11 @@ export function Table({ studio }: { studio: Studio }) {
         if (studio.tale && taleKey(studio, studio.tale, event)) return event.preventDefault()
         if (key === 'escape') {
           if (!commander) editor.select(null)
-          else if (!(desk!.lay(null) || desk!.close() || commander.cancel() || commander.session.score.undo()) && !event.repeat) studio.menu?.toggle()
+          else if (!(desk!.lay(null) || desk!.close() || commander.cancel() || commander.session.score.undo()) && !event.repeat && studio.menu) {
+            // Otherwise the same press would close the window of the menu again.
+            event.preventDefault()
+            studio.menu.toggle()
+          }
         }
         if (key === 'g' && !event.repeat) studio.set({ showGrid: !studio.settings.showGrid })
         if (key === 'c' && !event.repeat && !studio.leave) studio.set({ showCamera: !studio.settings.showCamera })

@@ -96,7 +96,7 @@ async function begin(): Promise<void> {
   addEventListener('resize', () => send({ news: 'insets', insets: insets() }))
   document.addEventListener('visibilitychange', () => { if (document.hidden) dog.rest() })
 
-  const frame = make('iframe', { title: game.name, allow: 'fullscreen *; gamepad *; autoplay *; clipboard-write *; screen-wake-lock *; web-share *' })
+  const frame = make('iframe', { title: game.name, allow: 'fullscreen *; gamepad *; autoplay *; clipboard-write *; screen-wake-lock *' })
   // Never "allow-same-origin": the game could then reach the keys and take the sandbox away. Forms are only for the pages of the game itself, its policy sends none.
   frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-pointer-lock')
   const code = Promise.all([bytes(manifest.code).then((r) => r.text()), bytes(manifest.style).then((r) => r.text()), store.all('shelf')])

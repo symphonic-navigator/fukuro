@@ -44,6 +44,9 @@ importers:
       '@fukuro/assets-heroes':
         specifier: workspace:*
         version: link:../../assets/heroes
+      '@fukuro/game':
+        specifier: workspace:*
+        version: link:../../packages/game
       '@fukuro/portraits':
         specifier: workspace:*
         version: link:../../packages/portraits

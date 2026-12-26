@@ -1,10 +1,11 @@
 // Everything on the screen of a finished game: the table, the panels of the play, and the menus around them.
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { Pace } from '../../studio/src/ui/App.tsx'
+import { GameStyles, ScreenView } from '@fukuro/game/view'
+import { Hud, Pace } from '../../studio/src/ui/App.tsx'
 import { Play } from '../../studio/src/ui/Play.tsx'
 import { Roam } from '../../studio/src/ui/Roam.tsx'
 import { Table } from '../../studio/src/ui/Table.tsx'
-import type { Studio } from '../../studio/src/studio.ts'
+import { code, type Studio } from '../../studio/src/studio.ts'
 import type { GameInfo, SaveInfo } from '../wire.ts'
 import type { Around } from './main.tsx'
 import { Options } from './Options.tsx'
@@ -22,6 +23,7 @@ export function Screens(all: Shown) {
   useSyncExternalStore(around.subscribe, around.version)
   const { notice, mode } = studio
   const { page } = player
+  const { screens, calls } = studio.backstage
   useEffect(() => { document.documentElement.toggleAttribute('data-pad-active', studio.pad.active) }, [studio, studio.pad.active])
   useEffect(() => {
     if (!notice) return
@@ -31,14 +33,16 @@ export function Screens(all: Shown) {
   // Behind the title nothing covers the table but the menu at its side.
   useEffect(() => {
     if (mode !== 'edit') return
-    const cover = () => studio.cover(innerWidth > innerHeight ? Math.min(380, innerWidth * 0.4) : 0, 0, 0, 0)
+    const cover = () => screens.now ? studio.cover(0, 0, 0, 0) : studio.cover(innerWidth > innerHeight ? Math.min(380, innerWidth * 0.4) : 0, 0, 0, 0)
     cover()
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)
-  }, [mode, studio])
+  }, [mode, studio, screens, screens.now])
   return (
     <div className="game" data-playing={player.playing || undefined}>
+      <GameStyles css={code.css} />
       <Table studio={studio} />
+      <Hud studio={studio} />
       {mode === 'play' && (studio.tale && !studio.tale.fighting ? <Roam studio={studio} tale={studio.tale} /> : <Play studio={studio} />)}
       {mode === 'play' && !studio.tale?.showing && (
         <div className="corner">
@@ -46,8 +50,9 @@ export function Screens(all: Shown) {
           <button className="btn menu-button" onClick={() => player.toggle()} title="Menu (Escape)" aria-label="Menu" data-pad="menu" data-ui-skip><i /><i /><i /></button>
         </div>
       )}
-      {page === 'title' && <Title {...all} />}
-      {page === 'pause' && <Pause {...all} />}
+      {screens.now && <ScreenView screens={screens} calls={calls} />}
+      {page === 'title' && !screens.now && <Title {...all} />}
+      {page === 'pause' && !screens.now && <Pause {...all} />}
       {page === 'options' && <Options {...all} />}
       {page === 'saves' && <Saves {...all} />}
       {page === 'confirm' && player.question && (
@@ -90,6 +95,7 @@ function Title({ studio, player, around, game }: Shown) {
         <button className={`btn ${latest ? '' : 'btn-main'}`} disabled={player.busy} onClick={() => player.newGame()}>New game</button>
         <button className="btn" onClick={() => player.open('saves')}>Load</button>
         <button className="btn" onClick={() => player.open('options')}>Options</button>
+        {code.screens.some((it) => it.name === 'credits') && <button className="btn" onClick={() => studio.backstage.screens.open('credits')}>Credits</button>}
         {install !== 'none' && <button className="btn" onClick={() => around.link.tell({ do: 'install' })}>{install === 'button' ? 'Install' : 'Put it on the home screen'}</button>}
         {update && <button className="btn" onClick={() => around.link.tell({ do: 'update' })}>Start the new version</button>}
       </nav>

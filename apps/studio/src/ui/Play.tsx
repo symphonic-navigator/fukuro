@@ -31,7 +31,7 @@ export function Play({ studio }: { studio: Studio }) {
   const { inspected } = studio
   const writing = session.score.open
   useEffect(() => {
-    const cover = () => studio.cover(0, side && innerWidth >= 900 ? 376 : 0, writing ? 124 + 42 * session.score.voices.length : 130, writing ? 120 : innerHeight <= 820 ? 190 : 230)
+    const cover = () => studio.cover(0, side && innerWidth >= 900 ? 376 : 0, writing ? 124 + 42 * session.score.voices.length : innerHeight <= 500 ? 56 : studio.leave ? 76 : 130, writing ? 120 : innerHeight <= 500 ? 110 : innerHeight <= 820 ? 190 : 230)
     cover()
     // The paper takes room at the top; whoever acts comes out from under it.
     if (writing && commander.actor) studio.stage?.focus(commander.actor)
@@ -42,7 +42,7 @@ export function Play({ studio }: { studio: Studio }) {
     <>
       {session.score.open && !session.score.playing && <div className="score-dream" aria-hidden />}
       {session.score.open ? <ScorePaper studio={studio} /> : <Strip studio={studio} />}
-      <aside className={`panel absolute bottom-60 right-2 top-36 flex w-[min(360px,calc(100vw-16px))] flex-col p-2 ${side === null ? 'hidden' : ''}`}>
+      <aside className={`side-panel panel absolute bottom-60 right-2 top-36 flex w-[min(360px,calc(100vw-16px))] flex-col p-2 ${side === null ? 'hidden' : ''}`}>
         <div className="mb-2 flex gap-2" role="tablist">
           <button role="tab" className="btn flex-1" aria-selected={side === 'log'} onClick={() => setSide('log')}>Combat log</button>
           <button role="tab" className="btn flex-1" aria-selected={side === 'numbers'} onClick={() => setSide('numbers')}>Creature</button>
@@ -50,7 +50,7 @@ export function Play({ studio }: { studio: Studio }) {
         </div>
         {side === 'log' ? <Log lines={log} /> : <Someone studio={studio} id={(inspected && shown.creatures[inspected] ? inspected : null) ?? currentActor(encounter)} />}
       </aside>
-      {side === null && <button className={`btn absolute right-2 top-36 ${session.score.open ? 'max-sm:hidden' : ''}`} onClick={() => setSide('log')}>Combat log</button>}
+      {side === null && <button className={`side-button btn absolute right-2 top-36 ${session.score.open ? 'max-sm:hidden' : ''}`} onClick={() => setSide('log')}>Combat log</button>}
       {desk.page && !over && <HeroWindow studio={studio} />}
       <HeldItem desk={desk} />
       {studio.tale && <NewsList tale={studio.tale} />}

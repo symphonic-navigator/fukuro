@@ -8,6 +8,7 @@ import { drawing, Studio } from '../../studio/src/studio.ts'
 import type { Facts, Insets } from '../wire.ts'
 import { begun, Link } from './link.ts'
 import { Player } from './player.ts'
+import { OwnScreens } from './screens.ts'
 import { tableOf } from './table.ts'
 import { Screens } from './Screens.tsx'
 import './style.css'
@@ -37,15 +38,18 @@ const changed = () => { version++; for (const listener of listeners) listener() 
 const around: Around = { link, facts: start.facts, subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener) }, version: () => version }
 
 let told = false
-const player: Player = new Player(tableOf(studio), {
+const player: Player = new Player(tableOf(studio, { intro: () => own.between('intro'), over: () => own.between('game-over') }), {
   list: () => link.ask({ do: 'saves.list' }), read: (slot, older) => link.ask({ do: 'saves.read', slot, ...(older ? { older } : {}) }),
   write: (slot, about, text) => link.ask({ do: 'saves.write', slot, about, text }), drop: (slot) => link.ask({ do: 'saves.drop', slot }),
 }, start.game.version, () => {
   if (player.playing !== told) link.tell({ do: 'playing', on: told = player.playing })
+  own.follow()
   changed()
 })
+const own = new OwnScreens(studio.backstage.screens, player)
+studio.backstage.hands = own
 studio.leave = () => void player.leave()
-studio.menu = { get showing() { return player.pages.length > 0 }, toggle: () => player.toggle(), back: () => player.back() }
+studio.menu = { get showing() { return player.pages.length > 0 }, toggle: () => player.toggle(), back: () => (own.showing && player.pages.length <= 1 ? own.back() : player.back()) }
 
 const fit = ({ top, right, bottom, left }: Insets) => { for (const [side, n] of Object.entries({ top, right, bottom, left })) document.documentElement.style.setProperty(`--inset-${side}`, `${n}px`) }
 fit(start.insets)
@@ -61,6 +65,7 @@ link.listen((news) => {
 document.addEventListener('visibilitychange', () => void player.hide(document.hidden))
 addEventListener('keydown', (event) => {
   if (event.key === 'F5') void player.quickSave()
+  else if (event.key === 'Escape' && own.showing && !document.querySelector('dialog[open]')) own.back()
   else if (event.key === 'F9') { if (!player.pages.length || player.page === 'title') player.quickLoad() }
   else return
   // F5 would load the page anew.
@@ -74,6 +79,7 @@ setInterval(() => {
 
 await studio.start({ all: (table) => link.ask({ do: 'store.all', table }), put: (table, key, value) => link.ask({ do: 'store.put', table, key, value }), drop: (table, key) => link.ask({ do: 'store.drop', table, key }) })
 await player.refresh()
+own.follow()
 Object.assign(globalThis, { studio, player })
 createRoot(document.getElementById('root')!).render(<Screens studio={studio} player={player} around={around} game={start.game} />)
 link.tell({ do: 'sign' })

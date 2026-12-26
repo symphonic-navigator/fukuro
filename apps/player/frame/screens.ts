@@ -1,0 +1,60 @@
+// The screens a game brings itself: its title, intro, pause and game over take the place of those of the player.
+import type { Screens } from '@fukuro/game'
+import type { Player } from './player.ts'
+
+export class OwnScreens {
+  #screens: Screens
+  #player: Player
+  /** The page whose screen is open: the title or the pause menu. */
+  #base: 'title' | 'pause' | null = null
+  /** What waits for the end of a screen that comes in between. */
+  #after: (() => void) | null = null
+  constructor(screens: Screens, player: Player) {
+    this.#screens = screens
+    this.#player = player
+  }
+  /** Something of the game itself is on the screen, so the page below it is not drawn by the player. */
+  get showing(): boolean { return this.#screens.now !== null }
+  /** Shows a screen and goes on when it is over. Without such a screen it goes on at once. */
+  between(name: string): Promise<void> {
+    return new Promise((resolve) => {
+      this.#base = null
+      if (this.#screens.open(name)) this.#after = resolve
+      else resolve()
+    })
+  }
+  /** After every change of the pages. */
+  follow(): void {
+    if (this.#after) return
+    const { playing, pages } = this.#player
+    const base = playing ? (pages.includes('pause') ? 'pause' : null) : 'title'
+    if (base === this.#base && (base === null || this.#screens.now !== null)) return
+    this.#base = base
+    if (base === null || !this.#screens.open(base)) this.#screens.close()
+  }
+  can = (action: string): boolean => {
+    const { playing, latest } = this.#player
+    return action === 'continue' ? playing || latest !== null : action === 'quit' ? playing : ['new-game', 'load', 'settings'].includes(action)
+  }
+  do = (action: string): void => {
+    const player = this.#player
+    if (action === 'new-game') player.newGame()
+    else if (action === 'continue') void player.resume()
+    else if (action === 'load') player.open('saves')
+    else if (action === 'settings') player.open('options')
+    else if (action === 'quit') void player.leave()
+  }
+  over = (): void => {
+    const after = this.#after
+    this.#after = null
+    if (after) return after()
+    if (this.#base === 'pause') return this.#player.back()
+    this.#base = null
+    queueMicrotask(() => this.follow())
+  }
+  /** Escape, or B on a controller: out of the credits, past the intro, out of the pause menu. The title stays. */
+  back(): void {
+    const { now } = this.#screens
+    if (now && now.name !== 'title') this.#screens.powers(now).done()
+  }
+}
