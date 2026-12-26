@@ -1,0 +1,172 @@
+// The story takes the camera and gives it back: watched to the end, skipped, broken, or left behind.
+import { fileURLToPath } from 'node:url'
+import { groundOf, openStory, prepare, SceneSchema, sequenceActions, type Sequence } from '@fukuro/crpg'
+import { BASE_ASSETS } from '@fukuro/assets-base'
+import { Catalog, TableCamera, type Cue } from '@fukuro/render'
+import { hero, rulesContent } from '@fukuro/rules-data'
+import { loadDefinitions } from '@fukuro/rules-data/node'
+import { loadFolder } from '@fukuro/story/node'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { Session } from '../src/game/session.ts'
+import { Library, sequenceFaults } from '../src/story/library.ts'
+import { between } from '../src/story/showing.ts'
+import { Tale, type SavedTale } from '../src/story/tale.ts'
+import { sequences as example } from './falling-gate/sequences.ts'
+
+const content = rulesContent(loadDefinitions())
+// The example of the cookbook, and one effect more that only the story knows.
+const definitions = [...loadFolder(fileURLToPath(new URL('./falling-gate', import.meta.url))), { data: { id: 'state.alarm', summary: 'The bell has rung.', owner: 'world', kind: 'flag', start: false } }]
+const good: Record<string, Sequence> = { 'gate-falls': { ...example['gate-falls']!, effects: [...example['gate-falls']!.effects!, { set: 'state.alarm', to: true }] } }
+const { footprint, land } = new Catalog(BASE_ASSETS)
+const scene = SceneSchema.parse({
+  name: 'Gate', size: [16, 12], story: 'falling-gate',
+  objects: [{ kind: 'door', key: 'gate', name: 'Gate', from: [8, 5], to: [10, 5], state: 'open' }],
+  creatures: [{ key: 'a', hero: hero('fighter', 3), at: [4, 8] }, { key: 'w', character: 'character.warden', monster: 'creature.goblin', name: 'Warden', away: true, at: [9, 7] }],
+  spots: [{ key: 'rope', name: 'Rope', at: [5, 8], opens: 'dialogue.rope' }],
+})
+const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }
+
+function open(sequences: Record<string, Sequence> = good, saved?: SavedTale) {
+  const story = new Library({ 'falling-gate': { definitions, sequences } }, content).find('falling-gate')!
+  const prepared = prepare(scene, content, { seed: 5 })
+  const camera = new TableCamera()
+  camera.setBounds([16, 12])
+  camera.setLimits({ near: 6, far: 30 })
+  camera.look(4, 8)
+  const seen = { states: {} as Readonly<Record<string, string>>, actors: [] as string[] }
+  const screen = { setActors: (views: { label: string }[]) => { seen.actors = views.map((v) => v.label) }, play: async (steps: Cue[][]) => { for (const cue of steps.flat()) if (cue.type === 'appear') seen.actors.push(cue.actor.label) }, roll: async () => {}, skip() {}, pose() {}, setStates: (states: Readonly<Record<string, string>>) => { seen.states = states }, camera: () => camera }
+  const session = new Session(content, screen as never, { scene, ids: prepared.ids, state: prepared.state } as never)
+  const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint, land), content, session, screen: screen as never, leader: () => null, changed: () => {}, random: () => 0.5, sequences, saved })
+  const go = async (seconds: number) => { for (let i = 0; i < seconds * 20; i++) { tale.tick(0.05); await settle() } }
+  const pull = async () => {
+    void tale.start()
+    void tale.click(tale.hitAt(tale.spotMiddle(scene.spots[0]!)))
+    for (let i = 0; i < 100 && !tale.talk; i++) await go(0.1)
+    void tale.choose(tale.talk!.view.options.find((o) => o.id === 'pull')!)
+    await settle()
+  }
+  const said = () => tale.talk?.view.lines.map((l) => l.text).join() ?? null
+  /** What counts for the rest of the game. */
+  const kept = () => ({ gate: tale.game.world.objects['gate'], here: tale.game.world.here, values: tale.game.story.values, open: tale.game.story.open?.node, running: tale.game.story.running })
+  return { tale, camera, seen, go, pull, said, kept }
+}
+const with_ = (change: Partial<Sequence>): Record<string, Sequence> => ({ 'gate-falls': { ...good['gate-falls']!, ...change } })
+let complained: ReturnType<typeof vi.spyOn>
+beforeEach(() => { complained = vi.spyOn(console, 'error').mockImplementation(() => {}) })
+afterEach(() => complained.mockRestore())
+
+it('shows what it has to show, lets the effects happen on the way, and gives the camera back', async () => {
+  const { tale, camera, seen, go, pull, said, kept } = open()
+  await pull()
+  expect([tale.showing, tale.roaming, camera.held]).toEqual([true, false, true])
+  camera.pan(5, 5)
+  await go(1.55)
+  expect(camera.report()).toMatchObject({ at: [9, 5], rotation: expect.closeTo(30), tilt: expect.closeTo(25), zoom: 12 })
+  expect(seen.states['gate']).toBe('closed')
+  expect(seen.actors).not.toContain('Warden')
+  await go(0.7)
+  expect(seen.actors).toContain('Warden')
+  await go(2)
+  // Closer than a player may go.
+  expect(camera.report()).toMatchObject({ zoom: 5 })
+  await go(1.1)
+  expect([tale.showing, camera.held]).toEqual([false, false])
+  expect(camera.report()).toMatchObject({ at: [4, 8], zoom: 26, rotation: 45 })
+  expect(said()).toContain('The note was right')
+  expect(kept()).toMatchObject({ gate: 'closed', values: { world: { 'state.gate-shut': true, 'state.alarm': true } }, running: null })
+  expect(tale.complaint).toBeNull()
+})
+it('whoever skips it, at whatever moment, has the same game as whoever watched it', async () => {
+  const watched = open()
+  await watched.pull()
+  await watched.go(8)
+  for (const seconds of [0, 1, 1.8, 3]) {
+    const skipped = open()
+    await skipped.pull()
+    await skipped.go(seconds)
+    skipped.tale.skip()
+    // At once, not only when everything else is done.
+    expect(skipped.camera.held).toBe(false)
+    await settle()
+    expect(skipped.kept()).toEqual(watched.kept())
+    expect(skipped.said()).toBe(watched.said())
+    expect(skipped.camera.report()).toEqual(watched.camera.report())
+    expect(skipped.tale.complaint).toBeNull()
+    // What the show still had in mind reaches nobody any more.
+    await skipped.go(5)
+    expect(skipped.camera.report()).toEqual(watched.camera.report())
+  }
+})
+it('a show that breaks off is a skip nobody asked for, with a word about it', async () => {
+  const watched = open()
+  await watched.pull()
+  await watched.go(8)
+  for (const show of [() => { throw new Error('No such model') }, async (stage) => { stage.next(); await stage.look({ on: 'character.nobody' }) }, async (stage) => { for (;;) stage.next() }] satisfies Sequence['show'][]) {
+    const broken = open(with_({ show }))
+    await broken.pull()
+    await broken.go(0.1)
+    expect(broken.kept()).toEqual(watched.kept())
+    expect(broken.camera.held).toBe(false)
+    expect(broken.tale.complaint).toMatch(/"gate-falls" broke off. The story goes on/)
+  }
+})
+it('an effect that fails takes back the whole sequence, whether during the show or after it', async () => {
+  const effects: Sequence['effects'] = [...good['gate-falls']!.effects!, { do: 'set-object', with: { object: 'gate', to: 'purple' } }]
+  const shows: Sequence['show'][] = [() => {}, (stage) => { for (let i = 0; i < 4; i++) stage.next() }, async (stage) => { try { for (let i = 0; i < 4; i++) stage.next() } catch { await stage.wait(1) } }]
+  for (const show of shows) {
+    const { tale, camera, seen, go, pull, kept } = open(with_({ effects, show }))
+    await pull()
+    await go(1.2)
+    expect(kept()).toMatchObject({ gate: 'open', values: { world: { 'state.gate-shut': true } }, running: null })
+    expect(kept().here).not.toContain('character.warden')
+    expect(seen.states['gate']).toBe('open')
+    expect(seen.actors).not.toContain('Warden')
+    expect(camera.held).toBe(false)
+    expect(tale.complaint).toMatch(/went wrong, and nothing of it has happened.*purple/)
+    // Nobody is stuck.
+    expect(tale.roaming).toBe(true)
+  }
+})
+it('a show without an end can be skipped, and leaving the game gives the camera back', async () => {
+  let signal: AbortSignal | null = null
+  const endless = with_({ show: async (stage) => { signal = stage.signal; for (;;) await stage.wait(1) } })
+  const one = open(endless)
+  await one.pull()
+  await one.go(30)
+  expect([one.tale.showing, signal!.aborted]).toEqual([true, false])
+  one.tale.skip()
+  await settle()
+  expect([one.tale.showing, signal!.aborted, one.kept().gate]).toEqual([false, true, 'closed'])
+  const other = open(endless)
+  await other.pull()
+  other.tale.close()
+  expect(other.camera.held).toBe(false)
+  await settle()
+  expect(other.kept().gate).toBe('open')
+})
+it('a game saved in the middle begins the sequence anew', async () => {
+  const first = open()
+  await first.pull()
+  await first.go(2)
+  const again = open(good, first.tale.save())
+  expect(again.kept().gate).toBe('open')
+  void again.tale.start()
+  await settle()
+  expect(again.tale.showing).toBe(true)
+  await again.go(8)
+  expect(again.kept().gate).toBe('closed')
+  expect(again.said()).toContain('The note was right')
+})
+it('the effects of a sequence are checked before anybody plays it', () => {
+  const faults = (sequence: Partial<Sequence>) => { const sequences = with_(sequence); return sequenceFaults(openStory(content, { definitions, words: { actions: sequenceActions(sequences) } }), sequences) }
+  expect(faults({})).toEqual([])
+  expect(faults({ effects: [{ set: 'state.alarms', to: true }] })).toEqual(['effect 1 of the sequence "gate-falls" speaks of "state.alarms", which does not exist.'])
+  expect(faults({ effects: [{ do: 'explode', with: {} }] }).join()).toContain('"explode", which does not exist')
+  expect(faults({ effects: [{ set: 'state.alarm' } as never] })).toHaveLength(1)
+})
+it('the camera takes the shorter way round, softly', () => {
+  const a = { at: [0, 0] as [number, number], rotation: 350, tilt: 20, zoom: 10 }
+  expect(between(a, { rotation: 10 }, 0.5)).toEqual({ ...a, rotation: 360 })
+  expect(between(a, { at: [4, 8], zoom: 20 }, 1)).toEqual({ ...a, at: [4, 8], zoom: 20 })
+  expect(between(a, { zoom: 20 }, 0.1).zoom).toBeLessThan(11)
+})
