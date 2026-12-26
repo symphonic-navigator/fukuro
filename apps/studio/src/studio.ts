@@ -19,7 +19,7 @@ import { currentActor, look } from '@fukuro/rules'
 
 export const content = rulesContent(definitions)
 export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS)
-const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], items: [] }
+const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], items: [] }
 
 /** In a fight the camera keeps one angle, comes close to a figure, and shows only a part of a large scene. */
 const PLAYING: Limits = { near: 6.5, far: 26, pitch: (48 * Math.PI) / 180 }

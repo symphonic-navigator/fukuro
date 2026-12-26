@@ -1,0 +1,5 @@
+id: skill.spellcraft
+name: Spellcraft
+text: Recognize a spell while it is being cast, and magic in things.
+ability: int
+untrained: false

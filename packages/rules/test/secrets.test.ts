@@ -1,0 +1,108 @@
+// Hidden things: noticed in passing, found by searching, shown by a story.
+import { describe, expect, it } from 'vitest'
+import { defineHandler, hide, loadGame, reveal, saveGame, type BattleMap, type Secret } from '../src/index.ts'
+import { contentOf, openField, pack, Table } from '../src/testing.ts'
+import { content, definitions, handlers, soldier, table } from './fixtures.ts'
+
+const door = (x: number, y: number, more: Partial<Secret> = {}) => ({ id: 'door', name: 'Secret door', text: 'It smells of cheese.', at: { x, y, elevation: 0 }, side: 'heroes', skill: 'spot', dc: 15, range: 30, ...more })
+/** A hero at (2,2) whose bonus is 0, an enemy far away, and a hidden door. */
+function scene(secret: ReturnType<typeof door>, options: { map?: BattleMap; hero?: object; t?: Table; dice?: number[] } = {}) {
+  const { t = table(), map = openField(40, 20) } = options
+  const a = t.hero(soldier('A', options.hero))
+  const b = t.monster('creature.brute')
+  t.edit((w) => hide(w, secret))
+  t.dice(20, 1, ...(options.dice ?? []))
+  t.do({ type: 'start-combat', map, unaware: [], positions: { [a]: { x: 2, y: 2, elevation: 0 }, [b]: { x: 35, y: 18, elevation: 0 } } })
+  return { t, a, b, found: () => t.state.secrets['door']!.found, step: (...xs: number[]) => t.do({ type: 'move', actor: a, path: xs.map((x) => ({ x, y: 2, elevation: 0 })) }) }
+}
+
+describe('noticing something in passing', () => {
+  it('rolls when it comes into range; every 10 feet make it harder by 1', () => {
+    // 30 feet away: DC 15 + 3.
+    const { t, a, found } = scene(door(8, 2), { dice: [18] })
+    expect(found()).toBe(a)
+    expect(t.happened('found')).toEqual([expect.objectContaining({ who: a, secret: 'door', name: 'Secret door', at: { x: 8, y: 2, elevation: 0 }, check: expect.objectContaining({ skill: 'skill.spot', natural: 18, total: 18, dc: 18 }) })])
+    expect(scene(door(8, 2), { dice: [17] }).found()).toBeNull()
+  })
+  it('says nothing about a failure', () => {
+    const { t } = scene(door(8, 2), { dice: [2] })
+    expect([...t.happened('found'), ...t.happened('check'), ...t.happened('roll')]).toEqual([])
+  })
+  it('rolls again each time 10 feet are gained, and not in between or on the way back', () => {
+    const { t, a, step, found } = scene(door(8, 2), { dice: [1, 2, 3, 4] })
+    const tried = () => t.state.secrets['door']!.tried[a]
+    expect(tried()).toBe(3)
+    step(3)
+    expect(tried()).toBe(2)
+    const dice = JSON.stringify(t.state.dice)
+    step(4)
+    expect([tried(), JSON.stringify(t.state.dice)]).toEqual([2, dice])
+    t.turnOf(a)
+    step(3, 2)
+    expect(JSON.stringify(t.state.dice)).toBe(dice)
+    t.turnOf(a).dice(16)
+    step(3, 4, 5)
+    // 15 feet away: DC 16.
+    expect(found()).toBe(a)
+  })
+  it('needs range, a free line of sight and open eyes', () => {
+    const wall = { ...openField(40, 20), walls: Array.from({ length: 20 }, (_, y) => `5,${y}`) }
+    expect(scene(door(9, 2), { dice: [20] }).found()).toBeNull()
+    expect(scene(door(8, 2), { dice: [20], map: wall }).found()).toBeNull()
+    expect(scene(door(8, 2, { range: 0 }), { dice: [20] }).found()).toBeNull()
+    const blind = new Table(contentOf(pack('test', definitions, handlers), pack('x', [{ id: 'feature.dark', name: 'Dark', kind: 'feat', rules: [{ rule: 'blind', set: true }] }])))
+    expect(scene(door(3, 2), { dice: [20], t: blind, hero: { feats: ['feature.dark'] } }).found()).toBeNull()
+  })
+  it('is only for the side that does not know of it', () => {
+    const { t, found } = scene(door(35, 17), { dice: [20, 20] })
+    expect(found()).toBeNull()
+    expect(t.state.secrets['door']!.tried).toEqual({})
+  })
+  it('never asks a question, which would give the secret away', () => {
+    const { t, found } = scene(door(8, 2), { dice: [2], hero: { feats: ['feature.reroll'] }, t: new Table(contentOf(pack('test', definitions, [
+      ...handlers.filter((h) => h.name !== 'offer-reroll'),
+      defineHandler({ name: 'offer-reroll', on: 'roll.after', doc: 'x', run(ctx, event) { if (event.purpose !== 'initiative' && ctx.askYesNo('reroll', ctx.self, 'Again?')) event.countsAs = 20 } }),
+    ]))) })
+    expect(t.last?.status).toBe('done')
+    expect(found()).toBeNull()
+  })
+  it('happens in games without the skill too: then only a story can show it', () => {
+    const t = new Table(contentOf(pack('test', definitions, handlers), pack('x', [], [], { without: ['skill.spot'] })))
+    const { a, found } = scene(door(8, 2), { dice: [20], t })
+    expect(found()).toBeNull()
+    t.edit((w) => reveal(w, 'door', a))
+    expect(t.happened('found')).toMatchObject([{ secret: 'door', check: null }])
+    t.edit((w) => reveal(w, 'door', a))
+    expect(t.happened('found')).toEqual([])
+  })
+  it('is remembered in a saved game', () => {
+    const { t } = scene(door(8, 2), { dice: [2] })
+    const loaded = loadGame(saveGame(t.state), content)
+    expect(loaded.ok && loaded.state.secrets).toEqual(t.state.secrets)
+  })
+})
+
+describe('searching', () => {
+  it('is a move action, reaches 10 feet, and can be repeated', () => {
+    const { t, a, found } = scene(door(4, 2, { range: 0 }))
+    t.dice(15).do({ type: 'search', actor: a })
+    expect(t.happened('searched')).toEqual([expect.objectContaining({ who: a, found: [] })])
+    expect(t.state.encounter!.turns[a]).toMatchObject({ standard: 1, move: 0 })
+    // 10 feet away: DC 16.
+    t.dice(16).do({ type: 'search', actor: a })
+    expect(found()).toBe(a)
+    expect(t.refused({ type: 'search', actor: a })).toBe('no move action left')
+  })
+  it('does not reach farther', () => {
+    const { t, a, found } = scene(door(5, 2, { range: 0 }))
+    t.dice(20).do({ type: 'search', actor: a })
+    expect(found()).toBeNull()
+  })
+  it('tells features and stories', () => {
+    const t = new Table(contentOf(pack('test', definitions, handlers), pack('x', [{ id: 'feature.curious', name: 'Curious', kind: 'feat', on: { 'secret.found': { handler: 'rejoice' } } }],
+      [defineHandler({ name: 'rejoice', on: 'secret.found', doc: 'x', run(ctx) { ctx.note('knew it') } })])))
+    const { a } = scene(door(3, 2, { range: 0 }), { t, hero: { feats: ['feature.curious'] } })
+    t.dice(15).do({ type: 'search', actor: a })
+    expect(t.happened('note')).toMatchObject([{ who: a, text: 'knew it' }])
+  })
+})

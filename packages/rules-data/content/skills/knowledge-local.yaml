@@ -1,0 +1,6 @@
+id: skill.knowledge-local
+name: Knowledge (Local)
+text: Rumors, laws, customs, and the people everybody here knows.
+tags: [knowledge]
+ability: int
+untrained: 10

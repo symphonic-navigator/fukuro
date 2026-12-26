@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answer, execute, loadGame, openQuestion, saveGame } from '../src/index.ts'
+import { answer, execute, FORMAT_VERSION, loadGame, openQuestion, saveGame } from '../src/index.ts'
 import { contentOf, pack } from '../src/testing.ts'
 import { content, definitions, handlers, soldier, table } from './fixtures.ts'
 
@@ -60,13 +60,20 @@ describe('saved games', () => {
     const { t } = waiting()
     const old = JSON.parse(saveGame(t.state))
     old.state.purse = 5
-    const migrations = { 1: ({ purse, ...state }: Record<string, any>) => ({ ...state, clock: state['clock'] + purse }) }
-    const loaded = loadGame(JSON.stringify(old), content, { version: 2, migrations })
-    expect(loaded).toMatchObject({ ok: true, state: { clock: t.state.clock + 5 }, notes: ['Converted from format 1 to 2.'] })
+    const migrations = { [FORMAT_VERSION]: ({ purse, ...state }: Record<string, any>) => ({ ...state, clock: state['clock'] + purse }) }
+    const loaded = loadGame(JSON.stringify(old), content, { version: FORMAT_VERSION + 1, migrations })
+    expect(loaded).toMatchObject({ ok: true, state: { clock: t.state.clock + 5 }, notes: [`Converted from format ${FORMAT_VERSION} to ${FORMAT_VERSION + 1}.`] })
+  })
+  it('of format 1 know of nothing hidden', () => {
+    const { t } = waiting()
+    const old = JSON.parse(saveGame(t.state))
+    old.version = old.state.formatVersion = 1
+    delete old.state.secrets
+    expect(loadGame(JSON.stringify(old), content)).toMatchObject({ ok: true, state: { secrets: {} }, notes: ['Converted from format 1 to 2.'] })
   })
   it('refuse nonsense and saves from the future', () => {
     const { t } = waiting()
     expect(loadGame('hello', content)).toEqual({ ok: false, problems: ['This is not a saved game.'] })
-    expect(loadGame(saveGame(t.state).replace('"version":1', '"version":9'), content)).toMatchObject({ ok: false })
+    expect(loadGame(saveGame(t.state).replace(`"version":${FORMAT_VERSION}`, '"version":9'), content)).toMatchObject({ ok: false })
   })
 })

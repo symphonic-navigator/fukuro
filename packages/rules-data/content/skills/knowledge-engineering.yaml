@@ -1,0 +1,6 @@
+id: skill.knowledge-engineering
+name: Knowledge (Engineering)
+text: Buildings, bridges, fortifications, and where their weak spots are.
+tags: [knowledge]
+ability: int
+untrained: 10

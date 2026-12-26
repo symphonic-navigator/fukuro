@@ -26,3 +26,6 @@ creatures:
   - { key: iselin, hero: wizard 3, at: [2, 8] }
   - { key: ogre, monster: creature.ogre, at: [13, 4] }
   - { key: goblin, monster: creature.goblin, at: [12, 8] }
+secrets:
+  - { key: loose-stone, name: Loose stone, text: "Behind it: 34 silver pieces and a love letter that was never sent.", at: [8, 0], dc: 15 }
+  - { key: tunnel, name: Smugglers' tunnel, text: A narrow passage. It smells of the sea and of fraud., at: [17, 10], dc: 20 }

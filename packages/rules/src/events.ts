@@ -3,7 +3,10 @@ import type { DamageWork } from './moments.ts'
 import type { Json } from './schema.ts'
 import type { Point } from './state.ts'
 
-/** Everything that happens, in order. Log, animation and sound are all derived from these. */
+/**
+ * Everything that happens, in order. Log, animation and sound are all derived from these.
+ * In a `check`, the field `check` is a word such as "trip" or the id of a skill.
+ */
 export type EventBody =
   | { type: 'roll'; roller: string; purpose: string; die: string; results: number[]; bonus: number; total: number; parts?: CountedPart[]; note?: string }
   | { type: 'attack'; attacker: string; target: string; weapon: string; label: string; ranged: boolean; touch: boolean; opportunity: boolean
@@ -14,6 +17,10 @@ export type EventBody =
   | { type: 'ability-damage'; target: string; source: string; ability: string; amount: number }
   | { type: 'save'; saver: string; source: string; save: string; natural: number; bonus: number; total: number; dc: number; success: boolean; against: string; parts: CountedPart[] }
   | { type: 'check'; actor: string; target?: string; check: string; natural: number; bonus: number; total: number; dc: number; success: boolean; parts: CountedPart[] }
+  | { type: 'found'; who: string; secret: string; name: string; at: Point
+      /** The roll behind it; null if it was simply shown. */
+      check: { skill: string; natural: number; bonus: number; total: number; dc: number; parts: CountedPart[] } | null }
+  | { type: 'searched'; who: string; found: string[] }
   | { type: 'applied'; target: string; source: string; feature: string; instance: string }
   | { type: 'removed'; target: string; feature: string; reason: string }
   | { type: 'immune'; target: string; to: string }

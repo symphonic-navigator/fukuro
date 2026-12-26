@@ -1,0 +1,5 @@
+id: skill.handle-animal
+name: Handle Animal
+text: Teach an animal, and get it to do what it was taught.
+ability: cha
+untrained: false

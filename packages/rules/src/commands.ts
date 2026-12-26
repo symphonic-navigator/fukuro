@@ -7,6 +7,7 @@ import * as combat from './combat.ts'
 import type { Content } from './content.ts'
 import type { GameEvent } from './events.ts'
 import { SLOTS, type Cost, type Json } from './schema.ts'
+import { search } from './secrets.ts'
 import * as space from './space.ts'
 import { BattleMapSchema, PointSchema, type Command, type GameState, type Turn } from './state.ts'
 import { QuestionSignal, Refusal, RuleError, World, type Question } from './world.ts'
@@ -428,6 +429,16 @@ export const COMMANDS = {
       w.log({ type: 'item', item: c.item, creature: c.actor, change: 'picked-up' })
     },
   }),
+  search: command({
+    doc: 'Search everything within 10 feet for hidden things. A move action.',
+    schema: z.strictObject({ type: z.literal('search'), actor }),
+    turn: true,
+    problem: (w, c) => firstProblem(w.rule(c.actor, 'blind') ? 'cannot see anything' : null, costProblem(w, c.actor, 'move')),
+    run(w, c) {
+      pay(w, c.actor, 'move')
+      search(w, c.actor)
+    },
+  }),
   ready: command({
     doc: 'Wait with an attack until an enemy comes close, casts or attacks.',
     schema: z.strictObject({ type: z.literal('ready'), actor, trigger: z.enum(combat.TRIGGERS) }),
@@ -500,6 +511,16 @@ export const COMMANDS = {
       w.state.encounter = null
       w.touch()
     },
+  }),
+  check: command({
+    doc: 'A check with a skill against a DC, in a fight or outside. For dialogues, quests and everything else that asks for one.',
+    schema: z.strictObject({ type: z.literal('check'), actor, skill: z.string(), dc: z.number().int(), target: z.string().optional(), tags: z.array(z.string()).default([]) }),
+    turn: false,
+    problem: (w, c) => firstProblem(
+      w.state.creatures[c.actor] && (c.target === undefined || w.state.creatures[c.target]) ? null : 'someone in the check does not exist',
+      () => w.skillProblem(c.actor, c.skill, c.dc),
+    ),
+    run: (w, c) => void w.skillCheck(c.actor, c.skill, c.dc, { tags: c.tags, ...(c.target === undefined ? {} : { target: c.target }) }),
   }),
   rest: command({
     doc: 'Sleep for eight hours.',

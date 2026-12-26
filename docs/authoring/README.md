@@ -1,6 +1,6 @@
 # Writing content
 
-Everything a player can have, do or meet is a small YAML file in `packages/rules-data/content`. Most ideas need nothing else. This page shows how, from a sword to a path that breaks the rules.
+Everything a player can have, do or meet is a small YAML file in `packages/rules-data/content`. Most ideas need nothing else. This page shows how, from a sword to a path that breaks the rules. Step-by-step recipes, made for agents: [the cookbook](../cookbook/README.md).
 
 ```sh
 pnpm new weapon "Moon Sickle"      # writes a small valid file to start from; without arguments it lists all kinds
@@ -32,6 +32,7 @@ The first part of the id says what it is. One definition per file, the file is n
 | `archetype.` | Removes and adds features of a class or path | `archetypes/two-handed-fighter` |
 | `ancestry.` | Peoples | `ancestries/dwarf` |
 | `creature.` | Monsters | `creatures/ghoul` |
+| `skill.` | Skills. A game can drop, merge and replace them: [recipe](../cookbook/add-a-skill.md) | `skills/perception` |
 
 ## Features
 
@@ -110,7 +111,7 @@ Content uses it with `on: { damage.dealt: { as: source, handler: steal-life } }`
 - `ctx.self` is the bearer, `ctx.instance.state` the memory of the feature. After you change it, call `ctx.touch()`.
 - Some moments only tell, others can be bent by changing the event: `roll.after` has `countsAs`, `damage.reducing` the parts. The types in [`moments.ts`](../../packages/rules/src/moments.ts) show which.
 - Dice only through `ctx.roll()` and `ctx.d20()`, questions only through `ctx.ask()` and `ctx.askYesNo()`. **When a question comes up, the command runs again from the start with the answer.** So never keep anything outside the state, and never use `Math.random()` or the clock.
-- `ctx.damage`, `ctx.heal`, `ctx.applyFeature`, `ctx.removeFeature`, `ctx.kill`, `ctx.stat`, `ctx.rule`, `ctx.distance`, `ctx.note` (a line in the log) are all on [`World`](../../packages/rules/src/world.ts).
+- `ctx.damage`, `ctx.heal`, `ctx.applyFeature`, `ctx.removeFeature`, `ctx.kill`, `ctx.stat`, `ctx.skillCheck`, `ctx.rule`, `ctx.distance`, `ctx.note` (a line in the log) are all on [`World`](../../packages/rules/src/world.ts).
 - An action handler that cannot go ahead calls `ctx.refuse('why not')`: the whole command is called off, and nothing is spent.
 - After adding or changing a handler run `pnpm reference`.
 

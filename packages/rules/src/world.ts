@@ -1,14 +1,14 @@
 // One command's view of the game: reads state, asks features for their say, and records what happens.
 // Handlers receive it as `ctx`, with a few extra fields that say whose feature is running.
-import { stack, type Part, type Total } from './bonus.ts'
+import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import { asList, type Content } from './content.ts'
 import { rollDie } from './dice.ts'
 import type { EventBody, GameEvent } from './events.ts'
 import { evalExpr, parseDice, type Expr } from './expr.ts'
 import { MOMENTS, type DamagePart, type Moment, type Moments, type Option } from './moments.ts'
 import { lookupName } from './registry.ts'
-import { BANDS, type Ability, type Action, type Duration, type Ends, type Feature, type Json, type Listener, type When } from './schema.ts'
-import { baseParts, baseSpeed, saveBase } from './stats.ts'
+import { BANDS, type Ability, type Action, type Duration, type Ends, type Feature, type Json, type Listener, type Skill, type When } from './schema.ts'
+import { baseParts, baseSpeed, saveBase, skillRanks } from './stats.ts'
 import type { AttackSlot, CreatureState, GameState, Instance, ItemState, Point } from './state.ts'
 
 export interface Query {
@@ -83,6 +83,16 @@ export interface ActionContext<P = unknown> extends World {
   note(text: string, data?: Record<string, Json>): void
 }
 
+export interface CheckResult {
+  success: boolean
+  /** Null if there was no roll, because it was decided without one or the creature could not even try. */
+  natural: number | null
+  bonus: number
+  total: number
+  dc: number
+  parts: CountedPart[]
+}
+
 interface Run {
   events: GameEvent[]
   answers: { question: string; choice: string }[]
@@ -97,6 +107,8 @@ interface Run {
   ending: Set<string>
   /** Damage taken since the command began, for concentration. */
   damageTaken: Record<string, number>
+  /** A roll nobody at the table knows of. It asks nobody anything. */
+  unseen: boolean
   /** Who has exerted itself at 0 hit points during this command. */
   strained: Set<string>
 }
@@ -113,7 +125,7 @@ export class World {
     this.content = content
     this.run = {
       events: [], answers: options.answers ?? [], asked: 0, question: null, depth: [], version: 0,
-      cache: { version: -1, actives: new Map(), listeners: new Map() }, statDepth: [], readOnly: options.readOnly ?? false, ending: new Set(), damageTaken: {}, strained: new Set(),
+      cache: { version: -1, actives: new Map(), listeners: new Map() }, statDepth: [], readOnly: options.readOnly ?? false, ending: new Set(), damageTaken: {}, strained: new Set(), unseen: false,
     }
   }
 
@@ -282,7 +294,8 @@ export class World {
   }
 
   /** Any number of a creature, with its breakdown. */
-  stat(id: string, name: string, query: Query = {}): Total {
+  stat(id: string, asked: string, query: Query = {}): Total {
+    const name = asked.startsWith('skill.') ? (this.content.skill(asked)?.id ?? asked) : asked
     const { statDepth } = this.run
     const step = `${name} of ${id}`
     if (statDepth.length >= MAX_DEPTH) throw new RuleError(`values depend on each other in a circle: ${statDepth.slice(-6).join(' → ')}`)
@@ -295,12 +308,14 @@ export class World {
   }
   modifiers(id: string, name: string, query: Query = {}): Part[] {
     const family = name.startsWith('save.') ? 'save.all' : name.startsWith('skill.') ? 'skill.all' : null
+    // What helps a skill also helps the one that has taken its place.
+    const names = family === 'skill.all' ? this.content.skillNames(name).map((n) => `skill.${n}`) : []
     const parts: Part[] = []
     for (const active of this.actives(id)) {
       const { feature } = active
       if (feature.modifiers.length === 0) continue
       for (const modifier of feature.modifiers) {
-        if (modifier.stat !== name && modifier.stat !== family) continue
+        if (modifier.stat !== name && modifier.stat !== family && !names.includes(modifier.stat)) continue
         if (!this.holds(feature.when, active, query) || !this.holds(modifier.when, active, query)) continue
         const separate = feature.stacking === 'stack' ? `/${active.instance.id}` : ''
         parts.push({ value: this.value(modifier.value, active, query), type: modifier.type, label: feature.name, source: feature.id + separate })
@@ -442,6 +457,8 @@ export class World {
   ask(question: { kind: string; decider: string; prompt: string; options: Option[]; about?: Record<string, Json> }): string {
     this.mustWrite('question')
     if (question.options.length === 0) throw new RuleError('a question needs options')
+    // A question would give the secret away. The last option is the one that does nothing.
+    if (this.run.unseen) return question.options.at(-1)!.id
     const standing = this.creature(question.decider).policies[question.kind]
     if (standing !== undefined && question.options.some((o) => o.id === standing)) return standing
     const id = `${this.run.asked++}:${question.kind}`
@@ -497,6 +514,60 @@ export class World {
     const left = this.usesLeft(id, resource)
     this.log({ type: 'spent', who: id, resource, left: Number.isFinite(left) ? left : -1 })
     return true
+  }
+
+  // ---- skills ----
+
+  /** Why a creature cannot even try a skill, or null. Without a DC: whether it could try something easy. */
+  skillProblem(id: string, name: string, dc = -Infinity): string | null {
+    const skill = this.content.skill(name)
+    if (!skill) return `this game has no skill "${name}"`
+    if (!this.isUp(id) || !this.rule(id, 'can-act')) return 'cannot do anything now'
+    if (skill.untrained === true || skillRanks(this, id, name) > 0) return null
+    return skill.untrained === false || dc > skill.untrained ? `needs training in ${skill.name}` : null
+  }
+  /**
+   * A check with a skill against a DC. Unlike with saves, a natural 20 is no automatic success and a 1 no failure.
+   * Whoever cannot even try fails without a roll. `unseen`: writes nothing to the log and asks nothing.
+   */
+  skillCheck(actor: string, name: string, dc: number, options: { target?: string; tags?: string[]; unseen?: boolean } = {}): CheckResult {
+    const skill = this.content.skill(name)
+    if (!skill || this.skillProblem(actor, name, dc)) return { success: false, natural: null, bonus: 0, total: 0, dc, parts: [] }
+    const target = options.target ?? null
+    const tags = ['skill', ...this.content.skillNames(skill.id).map((n) => `skill.${n}`), ...skill.tags, ...(options.tags ?? [])]
+    const wasUnseen = this.run.unseen
+    this.run.unseen ||= options.unseen ?? false
+    try {
+      const before: Moments['check.before'] = { actor, target, skill: skill.id, dc, bonus: 0, tags, automatic: null }
+      this.runSkill(skill, 'check.before', before)
+      this.emit('check.before', before)
+      const stat = this.stat(actor, skill.id, { tags, ...(target === null ? {} : { target }) })
+      const roll = before.automatic === null ? this.d20(actor, skill.id, tags) : null
+      const bonus = stat.total + before.bonus + (roll?.bonus ?? 0)
+      const total = (roll?.natural ?? 0) + bonus
+      const after: Moments['check.after'] = { actor, target, skill: skill.id, dc: before.dc, tags, natural: roll?.natural ?? 0, total, success: before.automatic ?? total >= before.dc }
+      this.emit('check.after', after)
+      this.runSkill(skill, 'check.after', after)
+      const parts = before.bonus ? [...stat.parts, { value: before.bonus, type: 'untyped' as const, label: 'situation', source: 'situation', counts: true }] : stat.parts
+      const result = { success: after.success, natural: roll?.natural ?? null, bonus, total, dc: before.dc, parts }
+      if (!this.run.unseen) this.log({ type: 'check', actor, ...(target === null ? {} : { target }), check: skill.id, ...result, natural: roll?.natural ?? 0 })
+      return result
+    } finally {
+      this.run.unseen = wasUnseen
+    }
+  }
+  /** The skill's own code: it speaks first before a check, and has the last word after it. */
+  private runSkill<M extends 'check.before' | 'check.after'>(skill: Skill, moment: M, event: Moments[M]): void {
+    for (const listener of asList<Listener>(skill.on[moment] ?? [])) {
+      const bearer = listener.as === 'target' ? event.target : event.actor
+      if (bearer === null) continue
+      // A skill has no memory, so writing to its state fails instead of being forgotten.
+      const instance: Instance = { id: skill.id, feature: skill.id, bearer: { kind: 'creature', id: bearer }, source: 'build', ends: [], state: Object.freeze({}) as Record<string, never> }
+      const feature = { id: skill.id, name: skill.name, tags: skill.tags, kind: 'class-feature', modifiers: [], rules: [], reductions: [], actions: [], features: [], attacks: [], resources: {}, state: {}, on: {}, prerequisites: [], stacking: 'ignore' } satisfies Feature
+      const active: Active = { feature, instance, bearer, owner: bearer, item: null, zone: null }
+      const other = bearer === event.actor ? event.target : event.actor
+      if (this.holds(listener.when, active, { tags: event.tags, ...(other === null ? {} : { target: other }) })) this.runHandler(moment, listener, active, event)
+    }
   }
 
   // ---- saves ----

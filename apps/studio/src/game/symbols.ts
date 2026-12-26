@@ -16,7 +16,8 @@ const ACTIONS: Record<string, GlyphName> = {
   'action.enlarge-person': 'grow', 'action.fight-defensively': 'guard', 'action.fire-bolt': 'flame', 'action.fireball': 'fireball', 'action.force-missile': 'missiles', 'action.hand-of-the-apprentice': 'throw', 'action.haste': 'wing',
   'action.hold-person': 'lock', 'action.invisibility': 'unseen', 'action.lightning-bolt': 'bolt', 'action.mage-armor': 'armor', 'action.magic-missile': 'missiles', 'action.mirror-image': 'mirror', 'action.power-attack': 'power',
   'action.prayer': 'bless', 'action.ray-of-frost': 'frost', 'action.rebuke-death': 'heart', 'action.scorching-ray': 'ray', 'action.searing-light': 'ray', 'action.shield': 'shield', 'action.shield-of-faith': 'ward',
-  'action.sleep': 'sleep', 'action.slow': 'snail', 'action.spiritual-weapon': 'spirit', 'action.stabilize': 'drop', 'action.strength-surge': 'fist', 'action.summon-monster-1': 'paw', 'action.wake': 'rise', 'action.web': 'web',
+  'action.sleep': 'sleep', 'action.slow': 'snail', 'action.spiritual-weapon': 'spirit', 'action.stabilize': 'drop', 'action.strength-surge': 'fist', 'action.summon-monster-1': 'paw', 'action.wake': 'rise',
+  'action.web': 'web',
 }
 const BY_DAMAGE: Record<string, GlyphName> = { fire: 'flame', cold: 'frost', electricity: 'bolt', acid: 'drop', force: 'missiles', negative: 'skull', positive: 'sun' }
 const BY_SCHOOL: Record<string, GlyphName> = { abjuration: 'ward', conjuration: 'star', divination: 'eye', enchantment: 'spiral', evocation: 'ray', illusion: 'mirror', necromancy: 'skull', transmutation: 'grow' }
@@ -24,7 +25,7 @@ const WEAPONS: Record<string, GlyphName> = {
   greatsword: 'greatsword', falchion: 'sword', dagger: 'dagger', greataxe: 'greataxe', axe: 'axe', sword: 'sword', hammer: 'hammer', club: 'mace', mace: 'mace', flail: 'mace', glaive: 'spear', spear: 'spear', staff: 'staff', crossbow: 'crossbow', bow: 'bow', sling: 'sling',
 }
 const MOVES: Record<string, GlyphName> = {
-  charge: 'charge', step: 'step', withdraw: 'withdraw', trip: 'trip', disarm: 'disarm', delay: 'hourglass', 'total-defense': 'guard', 'enemy-approaches': 'eye-near', 'enemy-casts': 'eye-spell', 'enemy-attacks': 'eye-blade',
+  charge: 'charge', step: 'step', withdraw: 'withdraw', trip: 'trip', disarm: 'disarm', delay: 'hourglass', 'total-defense': 'guard', 'enemy-approaches': 'eye-near', 'enemy-casts': 'eye-spell', 'enemy-attacks': 'eye-blade', search: 'search',
 }
 const STEEL = '#e8dcc4', MOVE = '#f0c35a', TACTIC = '#9fbce0', STANCE = '#f09a5e', POTION = '#ff86a5'
 

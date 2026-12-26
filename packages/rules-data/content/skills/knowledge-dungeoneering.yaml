@@ -1,0 +1,6 @@
+id: skill.knowledge-dungeoneering
+name: Knowledge (Dungeoneering)
+text: Caves, what grows in them, and what else lives there.
+tags: [knowledge]
+ability: int
+untrained: 10

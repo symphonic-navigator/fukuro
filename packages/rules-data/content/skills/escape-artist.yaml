@@ -1,0 +1,5 @@
+id: skill.escape-artist
+name: Escape Artist
+text: Slip out of ropes, grips and windows that are too small.
+ability: dex
+armor: true

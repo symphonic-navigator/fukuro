@@ -126,7 +126,7 @@ export class Commander {
     switch (shortcut.kind) {
       case 'attack': this.arm({ kind: 'attack', weapon: ability.weapon!, thrown: shortcut.thrown }); break
       case 'full-attack': this.arm({ kind: 'full-attack', style: shortcut.style }); break
-      case 'order': this.order(shortcut.order === 'total-defense' ? { type: 'total-defense', actor } : { type: 'ready', actor, trigger: shortcut.order }); break
+      case 'order': this.order(shortcut.order === 'total-defense' || shortcut.order === 'search' ? { type: shortcut.order, actor } : { type: 'ready', actor, trigger: shortcut.order }); break
       case 'spell': {
         const { spell, book, level } = shortcut
         if (aimless(spell)) this.order({ type: 'cast', actor, book, spell, level, defensive: this.defensive })
@@ -376,10 +376,11 @@ export class Commander {
   overlays(stepping = false): Overlays {
     const { state, shown } = this.session.snapshot
     const zones = Object.values(shown.zones).flatMap((zone) => zone.squares)
+    const found = Object.values(shown.secrets).filter((s) => s.found !== null).map((s) => space.key(s.at.x, s.at.y))
     const { options, actor, armed, hit } = this
     const current = shown.encounter && shown.encounter.winner === null ? currentActor(shown.encounter) : null
-    if (!options || !actor) return { active: current, squares: { zone: zones } }
-    const squares: NonNullable<Overlays['squares']> = { zone: zones }
+    if (!options || !actor) return { active: current, squares: { zone: zones, found } }
+    const squares: NonNullable<Overlays['squares']> = { zone: zones, found }
     const result: Overlays = { active: actor, squares, marked: [] }
     const intent = this.intent(hit, stepping)
     const aim = this.aiming()
@@ -433,7 +434,10 @@ export class Commander {
   /** Words beside the pointer: what a click does and how likely it works. */
   hint(stepping = false): Hint | null {
     const { hit, options, actor } = this
-    if (!hit || !options || !actor) return null
+    if (!hit) return null
+    const secret = !hit.actor && !this.armed && hit.square ? Object.values(this.session.snapshot.shown.secrets).find((s) => s.found !== null && s.at.x === hit.square!.x && s.at.y === hit.square!.y) : undefined
+    if (secret) return { title: secret.name, lines: secret.text ? [secret.text] : [], sums: [] }
+    if (!options || !actor) return null
     const intent = this.intent(hit, stepping)
     const { state } = this.session.snapshot
     const name = (id: string) => state.creatures[id]!.name

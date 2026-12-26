@@ -24,7 +24,7 @@ Use this when a screen needs something that `packages/ui` doesn't have yet, and 
 
    <!-- from: packages/ui/src/style.css -->
    ```css
-   .ui-meter { display: block; height: 4px; border-radius: 2px; background: #0009; overflow: hidden; }
+   .ui-meter { display: block; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--ui-ink) 18%, #0009); overflow: hidden; }
    ```
 3. Whatever can be pressed is a real `<button>`. The controller then finds it by its place on the screen, without another line. If it can't be used now, set `aria-disabled` and say why in `aria-label` or `title`; don't leave it out.
 4. Fill it with content in `apps/studio/src/ui`, where rules and library meet.

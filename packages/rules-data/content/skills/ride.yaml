@@ -1,0 +1,5 @@
+id: skill.ride
+name: Ride
+text: Stay in the saddle when it matters.
+ability: dex
+armor: true

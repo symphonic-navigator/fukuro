@@ -4,7 +4,7 @@ text: Carries the power of a deity into battle, heals friends and burns the unde
 hitDie: 8
 bab: three-quarters
 goodSaves: [fort, will]
-skills: [diplomacy, heal, sense-motive, spellcraft]
+skills: [appraise, craft, diplomacy, heal, knowledge-arcana, knowledge-history, knowledge-nobility, knowledge-planes, knowledge-religion, linguistics, profession, sense-motive, spellcraft]
 table:
   1: [feature.simple-weapons, feature.light-armor, feature.medium-armor, feature.shields, feature.channel-energy, feature.spontaneous-healing, feature.domain-slots]
 choices:

@@ -1,5 +1,5 @@
 // The numbers of a creature, each of which opens into its parts, and what is going on with it.
-import { currentActor, look, mainWeapon, profile, type CountedPart, type GameState } from '@fukuro/rules'
+import { currentActor, look, mainWeapon, profile, skillRanks, type CountedPart, type GameState } from '@fukuro/rules'
 import { useMemo } from 'react'
 import { content } from '../studio.ts'
 import { signed, Sum } from './parts.tsx'
@@ -15,6 +15,7 @@ export function Numbers({ state, id }: { state: GameState; id: string }) {
       saves: ([['Fortitude', 'fort'], ['Reflex', 'ref'], ['Will', 'will']] as const).map(([name, key]) => ({ name, sum: w.stat(id, `save.${key}`) })),
       attack: w.stat(id, 'attack', query), damage: w.stat(id, 'damage.weapon', query), weapon, speed: w.stat(id, 'speed'), initiative: w.stat(id, 'initiative'),
       scores: (['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((s) => ({ name: s.toUpperCase(), sum: w.creature(id).scores[s] === null ? null : w.stat(id, `score.${s}`) })),
+      skills: content.ofKind('skill').map((s) => ({ name: s.name, sum: w.stat(id, s.id), problem: s.untrained === false && skillRanks(w, id, s.id) === 0 })).sort((a, b) => (a.name < b.name ? -1 : 1)),
       effects, traits: w.actives(id).filter((a) => a.owner === id && a.instance.source === 'build' && a.feature.text).map((a) => a.feature),
     }
   }), [state, id])
@@ -38,6 +39,9 @@ export function Numbers({ state, id }: { state: GameState; id: string }) {
         <Sum name="Speed" total={`${n.speed.total} ft`} parts={n.speed.parts} />
       </div>
       <div className="grid grid-cols-3 gap-1.5">{n.scores.map(({ name, sum }) => <Sum key={name} name={name} total={sum ? sum.total : '–'} plain parts={sum?.parts ?? ([] as CountedPart[])} />)}</div>
+      <details><summary className="py-1 text-dim">Skills ({n.skills.length})</summary>
+        <div className="grid gap-1.5">{n.skills.map(({ name, sum, problem }) => problem ? <div key={name} className="flex justify-between gap-2 px-2 text-dim"><span>{name}</span><span>needs training</span></div> : <Sum key={name} name={name} total={sum.total} parts={sum.parts} />)}</div>
+      </details>
       <details><summary className="py-1 text-dim">What it can do ({n.traits.length})</summary>
         <ul className="grid gap-1.5 text-[15px]">{[...new Map(n.traits.map((f) => [f.id, f])).values()].map((f) => <li key={f.id}><b>{f.name}.</b> {f.text}</li>)}</ul>
       </details>

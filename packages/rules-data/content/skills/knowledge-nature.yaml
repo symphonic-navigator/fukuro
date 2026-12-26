@@ -1,0 +1,6 @@
+id: skill.knowledge-nature
+name: Knowledge (Nature)
+text: Animals, plants, seasons and weather.
+tags: [knowledge]
+ability: int
+untrained: 10

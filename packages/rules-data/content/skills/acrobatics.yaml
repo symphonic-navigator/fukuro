@@ -1,0 +1,5 @@
+id: skill.acrobatics
+name: Acrobatics
+text: Keep your balance, tumble, and jump farther than looks healthy.
+ability: dex
+armor: true

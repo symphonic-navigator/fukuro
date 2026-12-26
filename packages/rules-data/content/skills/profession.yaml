@@ -1,0 +1,5 @@
+id: skill.profession
+name: Profession
+text: Know a trade and make a living from it.
+ability: wis
+untrained: false

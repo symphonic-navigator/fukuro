@@ -42,6 +42,15 @@ test('one who waits for the turn sees what the next turn brings, not what the la
   state = ended.state
   expect(defend(actor).problem).toBeNull()
 })
+test('searching is a tactic that costs a move action', () => {
+  const state = party()
+  const actor = currentActor(state.encounter!)!
+  const search = () => kit(state, content, actor).find((a) => a.name === 'Search')!
+  expect(search()).toMatchObject({ group: 'tactic', cost: 'move', problem: null, shortcut: { kind: 'order', order: 'search' } })
+  // Without a move action and without a standard action to give up for one, there is no time left.
+  Object.assign(state.encounter!.turns[actor]!, { move: 0, standard: 0 })
+  expect(search().problem).toMatch(/move action/)
+})
 test('a shortcut to the main hand means whatever is in it', () => {
   const state = party()
   const attack = kit(state, content, 'brana').find((a) => a.name === 'Greatsword')!
