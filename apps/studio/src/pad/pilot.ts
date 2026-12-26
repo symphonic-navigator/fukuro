@@ -38,6 +38,8 @@ export class Pilot {
   #picked: Hit | null = null
   #seen: unknown[] = []
   #calm = 0
+  /** What was open before the controller was picked up. Whoever presses then has seen it already. */
+  #idle: Element | null = null
   /** Between the fights the left stick walks, or moves the pointer. Pressing it changes over. */
   #stick: 'move' | 'pointer' = 'move'
   /** How high the ground below the pointer is: on a bridge or below it. */
@@ -78,8 +80,10 @@ export class Pilot {
   }
   /** Somebody took the mouse. */
   #rest(): void {
+    this.#idle = PadFocus.asked
     this.#roaming?.steer(null)
     if (!this.#stage.pointing) return
+    this.#before.popped = null
     this.#stage.setPointer(null)
     this.#focus.mark(null)
     this.#studio.desk?.setWheel(null)
@@ -132,8 +136,9 @@ export class Pilot {
     }
     if (popped !== before.popped) {
       before.popped = popped
-      this.#calm = STARTLED
-      if (popped) this.#enter(ENDING)
+      this.#calm = popped && popped === this.#idle ? 0 : STARTLED
+      this.#idle = null
+      if (popped) this.#enter('[data-first]', ENDING)
       else if (!desk?.page && !tale?.journalOpen && !tale?.goods && !tale?.company) this.#leave()
     }
     const page = document.querySelector(WINDOW) ? `${tale?.goods ? 'goods' : tale?.company ? 'company' : tale?.journalOpen ? 'journal' : desk?.page} ${desk?.selected}` : null
@@ -174,7 +179,7 @@ export class Pilot {
     const { menu } = this.#studio
     if (!menu) return this.#play()
     const start = { words: 'Menu', quiet: true, run: () => menu.toggle() }
-    if (menu.showing) return [{ name: 'menu', stops: true, deeds: { ...this.#buttons().deeds, start: { ...start, words: 'Play' }, b: { words: 'Back', run: () => menu.back() } } }]
+    if (menu.showing) return [{ name: 'menu', stops: true, deeds: { ...this.#buttons().deeds, ...(PadFocus.asked ? {} : { a: { words: 'Go on', run: () => { if (this.#calm === 0) menu.back() } } }), start: { ...start, words: 'Play' }, b: { words: 'Back', run: () => menu.back() } } }]
     return [...this.#play(), { name: 'around', deeds: { start } }]
   }
   #play(): Layer[] {

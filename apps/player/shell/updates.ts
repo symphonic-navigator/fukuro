@@ -18,8 +18,10 @@ export class Updates {
       const look = () => { if (registration.waiting && registration.active) { this.waiting = true; this.#changed() } }
       look()
       registration.addEventListener('updatefound', () => registration.installing?.addEventListener('statechange', look))
-      // A game on the home screen may stay open for days.
-      setInterval(() => void registration.update().catch(() => {}), 3_600_000)
+      // Registering a worker that is known already looks for nothing new, and a game on the home screen may stay open for days.
+      const ask = () => void registration.update().catch(() => {})
+      if (registration.active) ask()
+      setInterval(ask, 3_600_000)
       const ready = await serviceWorker.ready
       ready.active?.postMessage('fill')
     }).catch((error: unknown) => console.warn('Not available offline:', error))

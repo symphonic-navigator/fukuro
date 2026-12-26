@@ -49,7 +49,7 @@ const player: Player = new Player(tableOf(studio, { intro: () => own.between('in
 const own = new OwnScreens(studio.backstage.screens, player)
 studio.backstage.hands = own
 studio.leave = () => void player.leave()
-studio.menu = { get showing() { return player.pages.length > 0 }, toggle: () => player.toggle(), back: () => (own.showing && player.pages.length <= 1 ? own.back() : player.back()) }
+studio.menu = { get showing() { return player.pages.length > 0 || own.showing }, toggle: () => player.toggle(), back: () => (own.showing && player.pages.length <= 1 ? own.back() : player.back()) }
 
 const fit = ({ top, right, bottom, left }: Insets) => { for (const [side, n] of Object.entries({ top, right, bottom, left })) document.documentElement.style.setProperty(`--inset-${side}`, `${n}px`) }
 fit(start.insets)
