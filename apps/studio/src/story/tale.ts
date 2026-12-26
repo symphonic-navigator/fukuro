@@ -1,15 +1,15 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  act, afterFight, arrivals, beginFight, characterOf, coats, endFight, facingTo, foesHere, inReach, middleOf, nameOfObject, partsOfCheck, sceneWorld, settlePlaces, sideOf, usesOf, visible,
-  type Coat, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type SceneObject, type StoryWorld, type Throw, type Use,
+  act, afterFight, arrivals, beginFight, characterOf, coats, endFight, facingTo, factionsOf, fightRound, inReach, inTouch, isFoe, isHidden, middleOf, nameOfObject, partsOfCheck, sceneWorld, settlePlaces, sideOf, stanceOf, strideOf, unawareOf, usesOf, visible, watchedSquares,
+  type Coat, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type SceneObject, type StoryWorld, type Throw, type Use,
 } from '@fukuro/crpg'
 import { cutSquares, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { checkKind, facesOf, look, seededDice, type Content } from '@fukuro/rules'
+import { checkKind, facesOf, look, seededDice, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import type { CheckView, Game, JournalEntry, OptionView, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
-import { actorOf } from '../game/looks.ts'
+import { actorOf, SIDE_COLORS } from '../game/looks.ts'
 import type { Session } from '../game/session.ts'
 
 /** The part of the stage a story needs; tests use a silent one. */
@@ -84,7 +84,7 @@ export class Tale {
   journalOpen = false
   fighting = false
   /** How the fight ended, until somebody has taken note of it. */
-  outcome: 'won' | 'lost' | null = null
+  outcome: 'won' | 'lost' | 'fled' | 'parted' | null = null
   /** Dice fall: nobody can choose right now. */
   busy = false
   complaint: string | null = null
@@ -111,6 +111,10 @@ export class Tale {
   #closed = false
   /** Before what led to this fight. */
   #calm: Game<World> | null = null
+  /** How the next fight begins, and how this one did: for another try. */
+  #opening: Opening = {}
+  #entry: { game: Game<World>; against: string[]; opening: Opening } | null = null
+  #watched: { at: number; world: World; squares: { watched: string[]; glimpsed: string[] } } | null = null
   /** Who shall roll, where the player has said so. */
   #hands = new Map<string, string>()
   #open: { game: Game<World>; keys: Set<string> } | null = null
@@ -125,9 +129,10 @@ export class Tale {
       const { game } = story.load(text)
       const old = Object.entries(saved?.places ?? {}).filter(([id]) => !game.world.places[id] && game.world.game.creatures[id])
       const places = Object.fromEntries(old.map(([id, { x, y }]) => { const half = sideOf(game.world.game, content, id) / 2; return [id, { x: x + half, y: y + half, layer: 0, height: 0, facing: 0 }] }))
-      return { ...game, world: settlePlaces({ ...game.world, places: { ...game.world.places, ...places } }, this.deps) }
+      return { ...game, world: settlePlaces({ ...game.world, ids: { ...ids, ...game.world.ids }, places: { ...game.world.places, ...places } }, this.deps) }
     }
-    this.deps = { scene, ground, content }
+    this.deps = { scene, ground, content, factions: factionsOf(story) }
+    session.around = (state) => this.#around(state)
     if (saved) {
       this.game = load(saved.story)
       this.fighting = saved.fighting && session.real.state.encounter !== null
@@ -165,7 +170,7 @@ export class Tale {
   get walls(): ReadonlySet<string> { return new Set(cutSquares(this.deps.ground, { objects: this.now.world.objects }).map.walls) }
   get walking(): boolean { return this.#journey !== null }
   #read<T>(read: Parameters<typeof look<T>>[2]): T { return look(this.now.world.game, this.#o.content, read) }
-  get people(): string[] { return visible(this.now.world, this.now.story.fates).filter((id) => this.places[id]) }
+  get people(): string[] { return visible(this.now.world, this.now.story.fates).filter((id) => this.places[id] && !isHidden(this.now.world, this.deps, id)) }
   #active(): string[] {
     const { party } = this.now.world.game
     return party.filter((m) => m.as !== 'reserve').map((m) => m.creature).filter((id) => this.#read((w) => w.isUp(id)))
@@ -188,7 +193,9 @@ export class Tale {
       view.at = { x: x - view.space / 2, y: y - view.space / 2, height }
       // Bars over everybody's head belong to fights. Between them only wounds count.
       const { health: _, ...calm } = view
-      return (w.creature(id).side === 'bystanders' || view.health === 1) ? calm : view
+      const stance = this.fighting ? null : stanceOf(this.now.world, this.deps, id)
+      if (stance !== null && !this.now.world.game.party.some((m) => m.creature === id)) calm.color = view.color = stance === 'ally' ? SIDE_COLORS.friends : stance === 'neutral' ? SIDE_COLORS.bystanders : SIDE_COLORS.monsters
+      return (stance === 'neutral' || view.health === 1) ? calm : view
     }))
   }
   /** Those who only watch a fight. */
@@ -265,7 +272,7 @@ export class Tale {
       if (fate) return { do: 'nothing', id: actor, because: fate === 'dead' ? 'dead' : fate }
       const known = character !== id
       if (!known && this.game.world.game.creatures[id]!.dead) return to ? { do: 'walk', to } : null
-      if (!known && (this.armed || this.game.world.game.creatures[id]!.side === 'monsters')) return { do: 'attack', id, character: null }
+      if (!known && (this.armed || isFoe(this.game.world, this.deps, id))) return { do: 'attack', id, character: null }
       if (this.armed) return { do: 'attack', id, character }
       if (!known) return { do: 'nothing', id: actor, because: 'has nothing to say' }
       const verdict = this.story.preflight(this.game, { on: 'talk', with: character })
@@ -291,16 +298,26 @@ export class Tale {
     if (aim.do === 'nothing') return { title: this.nameOf(aim.id), lines: [], problem: aim.because, sums: [] }
     if (aim.do === 'use') return { title: nameOfObject(aim.object), lines: aim.uses.map((use) => USE_WORDS[use]), sums: [], ...(aim.uses.length === 0 ? { problem: 'locked' } : {}) }
     if (aim.do === 'open') return { title: aim.spot.name, lines: ['Have a look'], sums: [] }
-    return { title: this.nameOf(aim.id), lines: [aim.do === 'talk' ? 'Talk' : aim.character === null ? 'Attack' : 'Attack. There is no way back.'], sums: [] }
+    if (aim.do === 'talk') return { title: this.nameOf(aim.id), lines: ['Talk'], sums: [] }
+    const surprised = unawareOf(this.game.world, [aim.id]).length > 0
+    return { title: this.nameOf(aim.id), lines: [`Attack. ${this.nameOf(this.leader ?? '')} strikes first.`, surprised ? 'They have noticed nothing: everybody who knows of it gets one action before they do.' : 'They are on their guard: the initiative decides.', ...(aim.character === null ? [] : ['There is no way back.'])], sums: [] }
   }
   overlays(): Overlays {
     const aim = this.aim(this.hit)
     return {
       active: this.talk ? null : this.leader, marked: aim && 'id' in aim && aim.do !== 'nothing' ? [aim.id] : [],
-      squares: {}, path: aim?.do === 'walk' && !this.hit?.actor ? [{ x: aim.to.x, y: aim.to.y, height: this.deps.ground.heightAt(aim.to) }] : [], grid: false,
+      squares: this.#gaze(), path: aim?.do === 'walk' && !this.hit?.actor ? [{ x: aim.to.x, y: aim.to.y, height: this.deps.ground.heightAt(aim.to) }] : [], grid: false,
     }
   }
-  /** People and places one can turn to, for a pointer without a mouse. From left to right. */
+  /** Where one would be seen, as long as somebody sneaks. */
+  #gaze(): Overlays['squares'] {
+    const { world } = this.game
+    const { leader } = this
+    if (!this.roaming || leader === null || !world.sneaking.includes(leader)) return {}
+    const at = Math.floor((world.game.clock * 60 + world.beat) / 5)
+    if (this.#watched?.at !== at || (world.rounds && this.#watched.world !== world)) this.#watched = { at, world, squares: watchedSquares(world, this.deps, leader) }
+    return this.#watched.squares
+  }
   /** Everything one can turn to: people, places and things. */
   marks(): Hit[] {
     const people = this.targets().map((id): Hit => ({ actor: id, point: this.middleOf(id), square: null, thing: null }))
@@ -363,14 +380,15 @@ export class Tale {
       return this.#report([{ type: 'entered', place: opens }])
     }
     if (aim.do === 'attack' && aim.character === null) {
-      if (!foesHere(this.game.world, this.deps).includes(aim.id)) return void this.#complain('No way leads to them yet')
+      if (!inTouch(this.game.world, this.deps, aim.id)) return void this.#complain('No way leads to them yet')
       this.#calm = this.game
-      return this.#fight([aim.id])
+      return this.#fight([aim.id], this.leader ? { first: this.leader } : {})
     }
     if (!(await this.#walk(this.places[aim.id]!, aim.do === 'talk' ? 'talk' : true))) return
     if (aim.do === 'talk') return this.#talkWith(aim.character)
     this.#calm = this.game
     const by = this.leader
+    this.#opening = by ? { first: by } : {}
     return this.#report([{ type: 'attacked', character: aim.character!, ...(by ? { by: characterOf(this.game.world, by) } : {}) }])
   }
   /** The one who is best with locks. */
@@ -394,6 +412,34 @@ export class Tale {
   stay(who: string, on: boolean): void { this.#order({ do: 'stay', who, on }); this.#o.changed() }
   isAlone(who: string): boolean { return this.game.world.march.alone.includes(who) }
   get formation(): string { return this.game.world.march.formation }
+  /** The whole party on tiptoe, or not any more. */
+  get sneaking(): boolean { return this.leader !== null && this.game.world.sneaking.includes(this.leader) }
+  sneak(on = !this.sneaking): void {
+    if (!this.roaming) return
+    this.#watched = null
+    this.#order({ do: 'sneak', on })
+    this.#o.changed()
+  }
+  /** Round by round without a fight. */
+  get inRounds(): boolean { return this.game.world.rounds !== null }
+  setRounds(on = !this.inRounds): void {
+    if (!this.roaming) return
+    this.#arrive(false)
+    this.#order({ do: 'rounds', on })
+    this.#o.changed()
+  }
+  endRound(): void {
+    if (!this.roaming || !this.inRounds) return
+    this.#arrive(false)
+    this.#before = this.places
+    this.#order({ do: 'end-round' })
+    this.#o.changed()
+  }
+  /** Feet a hero has left in this round. */
+  leftOf(who: string): number {
+    const { world } = this.game
+    return Math.max(0, Math.round((strideOf(world, this.#o.content, who) - (world.rounds?.gone[who] ?? 0)) * 5))
+  }
   form(formation: string): void { this.#order({ do: 'form', formation }); this.#o.changed() }
   /** Walks by hand, in a direction on the ground, until told otherwise. */
   steer(direction: [number, number] | null): void {
@@ -472,6 +518,16 @@ export class Tale {
     const changed = events.filter((e) => e.type === 'object')
     if (changed.length > 0) screen.setStates(world.objects)
     if (events.some((e) => e.type === 'fell')) { this.#before = world.places; screen.setActors(this.#views(this.people)) }
+    for (const e of events) {
+      if (e.type === 'suspects') this.#complain(`${this.nameOf(e.by)} has heard something`)
+      if (e.type === 'spotted') { this.#complain(`${this.nameOf(e.by)} notices ${this.nameOf(e.who)} lying in wait`); this.#show() }
+    }
+    const noticed = events.find((e) => e.type === 'noticed')
+    if (noticed && this.roaming) {
+      this.#complain(noticed.ambush ? 'An ambush!' : `${this.nameOf(noticed.by)} has noticed ${this.nameOf(noticed.who)}`)
+      this.#calm = this.game
+      return void this.#fight([noticed.by], noticed.ambush ? { first: noticed.by, unaware: this.#active() } : {})
+    }
     const { who } = this.#journey ?? {}
     if (who !== undefined && events.some((e) => e.type === 'arrived' && e.who === who)) this.#arrive(true)
     if (changed.length > 0) void this.#report(changed.map((e) => ({ type: 'object', object: e.object, state: e.state })))
@@ -491,6 +547,8 @@ export class Tale {
     this.#pose()
   }
   #beat(): void {
+    // The marks of what guards see move with them.
+    if (this.sneaking && this.game.world.beat % 5 === 0) this.#o.changed()
     const { leader } = this
     this.#before = this.places
     const direction = this.#steering ?? (this.auto && leader ? this.#autoMove(leader) : null)
@@ -678,18 +736,30 @@ export class Tale {
       this.#settle()
     }
   }
-  async #fight(against: string[]): Promise<void> {
+  /** Between two rounds of the fight: the world around it moves on. */
+  #around(state: GameState): AnyCommand[] {
+    if (!this.fighting) return []
+    const { world, commands, events } = fightRound(this.game.world, state, this.deps)
+    if (world === this.game.world) return []
+    this.game = { ...this.game, world }
+    if (events.some((e) => e.type === 'object')) this.#o.screen.setStates(world.objects)
+    return commands
+  }
+  async #fight(against: string[], opening = this.#opening): Promise<void> {
+    this.#opening = {}
     const { changed } = this.#o
     this.setAuto(false)
     this.#arrive(false)
     this.#steering = null
     this.offer = null
     const { world } = this.game
-    const begun = beginFight(world, [...new Set([...against, ...foesHere(world, this.deps)])], this.deps)
+    const begun = beginFight(world, against, this.deps, opening)
     if (!begun.ok) {
       this.#complain(`The fight cannot begin: ${begun.reason}.`)
       return this.#report([{ type: 'action', action: 'fight', outcome: 'won' }])
     }
+    this.#entry = { game: this.game, against, opening }
+    this.game = { ...this.game, world: begun.world }
     this.fighting = true
     this.outcome = null
     this.hit = null
@@ -703,9 +773,10 @@ export class Tale {
     const { busy } = this.session.snapshot
     const { state } = this.session.real
     if (!this.fighting || this.outcome || busy || !state.encounter || state.encounter.winner === null) return
-    this.outcome = state.encounter.winner === 'heroes' ? 'won' : 'lost'
+    const { winner, outcome } = state.encounter
+    this.outcome = outcome === 'fled' || outcome === 'parted' ? outcome : winner === 'heroes' ? 'won' : 'lost'
     // Nobody has to confirm a victory. After a defeat there is something to decide.
-    if (this.outcome === 'won' && this.#o.linger !== undefined) setTimeout(() => { if (!this.#closed) void this.goOn() }, this.#o.linger)
+    if (this.outcome !== 'lost' && this.#o.linger !== undefined) setTimeout(() => { if (!this.#closed) void this.goOn() }, this.#o.linger)
   }
   /** Whether the story knows what comes after losing. */
   get mayLose(): boolean {
@@ -720,15 +791,17 @@ export class Tale {
     const { world, events } = afterFight(this.game.world, ended.game, this.#o.content)
     this.fighting = false
     this.outcome = null
+    this.#entry = null
     this.#shown = this.#shown.filter((id) => ended.places[id])
     await this.#report(events, { ...ended, game: world.game })
   }
   /** The same fight with other dice. */
   async again(): Promise<void> {
     if (!this.fighting) return
-    const { game } = this
+    const game = this.#entry?.game ?? this.game
     const dice = seededDice(Math.floor((this.#o.random ?? Math.random)() * 1e9))
     this.game = { ...game, world: { ...game.world, game: { ...game.world.game, dice } } }
+    if (this.#entry) return this.#fight(this.#entry.against, this.#entry.opening)
     const { running, hostile } = game.story
     const against = [running?.with['against'] ?? hostile].flat().flatMap((id) => this.story.content.members(String(id)))
     await this.#fight([...new Set([...against, ...hostile])].filter((c) => game.world.here.includes(c) && !game.story.fates[c]))

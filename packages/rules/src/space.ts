@@ -30,6 +30,8 @@ interface Board {
   borders: Set<string>
   /** Thin walls, which also stop a look. */
   thin: Set<string>
+  dim: Set<string>
+  dark: Set<string>
   links: Map<string, { to: Point; cost: number; kind: string }[]>
   /** The floors above each other on a square, for squares above layer 0. */
   higher: Map<string, number[]>
@@ -44,7 +46,7 @@ function boardOf(m: BattleMap): Board {
   const both = (list: string[]) => new Set(list.flatMap((pair) => { const [a, b] = pair.split('|'); return [pair, `${b}|${a}`] }))
   const board: Board = {
     walls: new Set(m.walls), obstacles: new Set(m.obstacles), holes: new Set(m.holes), tight: new Set(m.tight),
-    borders: both([...(m.edges ?? []), ...(m.ledges ?? [])]), thin: both(m.edges ?? []), links: new Map(), higher: new Map(),
+    borders: both([...(m.edges ?? []), ...(m.ledges ?? [])]), thin: both(m.edges ?? []), dim: new Set(m.dim), dark: new Set(m.dark), links: new Map(), higher: new Map(),
     flat: !m.heights && !m.holes && !m.edges && !m.ledges && !m.links,
   }
   const add = (from: string, to: string, cost: number, kind: string) => board.links.set(from, [...(board.links.get(from) ?? []), { to: fromKey(to), cost, kind }])
@@ -320,6 +322,14 @@ export function coverFor(w: World, attacker: string, target: string, ranged: boo
   return coverBetween(m, from, to, softer)
 }
 
+/** Whether somebody stands in little light or in none. One square that is lit is enough. */
+export function lightOn(w: World, id: string): 'dim' | 'dark' | null {
+  const { dim, dark } = boardOf(map(w))
+  if (dim.size + dark.size === 0) return null
+  const squares = squaresOf(w, id).map(keyOf)
+  return squares.some((k) => !dim.has(k) && !dark.has(k)) ? null : squares.some((k) => dim.has(k)) ? 'dim' : 'dark'
+}
+
 // ---- who is where ----
 
 export function occupants(w: World, square: Point, except?: string): string[] {
@@ -502,6 +512,36 @@ export function pathCost(w: World, id: string, path: Point[]): number | null {
     at = next
   }
   return cost
+}
+
+/**
+ * Where somebody ends up who is pushed straight away from another creature: the squares on the way, and the fall if
+ * it goes over an edge. A wall or another creature stops it.
+ */
+export function pushPath(w: World, id: string, by: string, squares: number): { path: Point[]; falls: { to: Point; feet: number } | null } {
+  const m = map(w)
+  const side = sideOf(w, id)
+  const middle = (who: string): [number, number] => { const { x, y } = w.state.encounter!.positions[who]!; const half = sideOf(w, who) / 2; return [x + half, y + half] }
+  const [a, b] = [middle(by), middle(id)]
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
+  const long = Math.max(Math.abs(dx), Math.abs(dy)) || 1
+  const step = [Math.round(dx / long), Math.round(dy / long)] as const
+  const path: Point[] = []
+  let at = w.state.encounter!.positions[id]!
+  for (let i = 0; i < squares; i++) {
+    const next = stepFrom(m, at, step[0], step[1])
+    if (next && fits(w, id, next)) { path.push(next); at = next; continue }
+    // No floor on this height, no wall either: down it goes.
+    const beyond = { x: at.x + step[0], y: at.y + step[1], layer: at.layer }
+    const [here, there] = [keyOf(at), keyOf(beyond)]
+    const wall = boardOf(m).walls.has(there) || boardOf(m).thin.has(`${here}|${there}`)
+    const height = heightOf(m, at)
+    const below = wall || next ? undefined : floorsAt(m, beyond.x, beyond.y).filter((p) => heightOf(m, p) <= height - FEET).sort((p, q) => heightOf(m, q) - heightOf(m, p))[0]
+    if (!below || side > 1 && !room(m, below, side)) break
+    const landing = fits(w, id, below) ? below : nearestFree(w, id, below)
+    return { path, falls: landing ? { to: landing, feet: height - heightOf(m, landing) } : null }
+  }
+  return { path, falls: null }
 }
 
 // ---- areas ----

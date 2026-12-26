@@ -13,7 +13,7 @@ export interface Vocabulary {
   facts: Record<string, { kind: 'flag' | 'number' | 'text' | 'set'; values?: string[]; doc?: string }>
   effects: Record<string, { params: ParamsOf; doc?: string }>
   /** What takes over the screen, with the ways it can end. "fight" is required. */
-  actions: Record<string, { params: ParamsOf; outcomes: string[]; doc?: string }>
+  actions: Record<string, { params: ParamsOf; outcomes: string[]; /** Outcomes a dialogue does not have to mention, and the one that stands for them there. */ otherwise?: Record<string, string>; doc?: string }>
   /** Events the game reports, beyond those the engine knows. */
   events: Record<string, { params: ParamsOf; doc?: string }>
   /** Kinds of interaction beyond talk, open, pick-up, use, trade and enter. */

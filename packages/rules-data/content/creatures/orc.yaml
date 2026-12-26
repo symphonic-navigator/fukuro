@@ -12,5 +12,5 @@ hitDice: 1
 hitDie: 10
 bab: 1
 saves: { fort: 2, ref: 0, will: 0 }
-features: [feature.natural-weapons, feature.ferocity, "feature.weapon-focus:item.falchion"]
+features: [feature.darkvision, feature.natural-weapons, feature.ferocity, "feature.weapon-focus:item.falchion"]
 equipment: [{ item: item.falchion }, { item: item.studded-leather }, { item: item.javelin }]

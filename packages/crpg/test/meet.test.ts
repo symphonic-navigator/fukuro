@@ -1,0 +1,341 @@
+// Who notices whom, who walks their rounds, and who comes to a fight. The distances come from the scene, the rest from the rulebook.
+import { describe, expect, it } from 'vitest'
+import { change, currentActor, execute, look, type AnyCommand } from '@fukuro/rules'
+import { hero } from '@fukuro/rules-data'
+import { loadRules } from '@fukuro/rules-data/node'
+import { act, beginFight, endFight, fightRound, groundOf, isFoe, prepare, roundOf, SceneSchema, sceneWorld, stanceOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
+
+const content = loadRules()
+const footprint = (asset: string): Footprint => ({ blocks: asset === 'wall' ? 'sight' : asset === 'crate' ? 'movement' : 'none', x: 0.5, y: 0.5, ...(asset === 'lamp' ? { light: 20 } : {}) })
+const wall = (from: [number, number], to: [number, number]) => ({ asset: 'wall', from, to })
+const play = (raw: object, more: Partial<RunDeps> = {}, seed = 4) => {
+  const scene = SceneSchema.parse({ name: 'test', size: [30, 20], ...raw })
+  const deps: RunDeps = { scene, ground: groundOf(scene, footprint), content, ...more }
+  const prepared = prepare(scene, content, { seed })
+  let world: StoryWorld = sceneWorld(deps, prepared)
+  let events: RunEvent[] = []
+  const t = {
+    deps, id: (key: string) => prepared.ids[key]!, get world() { return world }, set world(next) { world = next }, get events() { return events },
+    at: (key: string) => world.places[prepared.ids[key]!]!,
+    order(order: Order): string | null {
+      const done = act(world, order, deps)
+      if (!done.ok) return done.because
+      ;[world, events] = [done.world, [...events, ...done.events]]
+      return null
+    },
+    pass(beats: number) { for (let i = 0; i < beats; i++) t.order({ do: 'pass', beats: 1 }) },
+    seen: () => events.filter((e) => e.type === 'noticed'),
+    fight(against: string[], opening: Opening = {}) {
+      const begun = beginFight(world, against.map((k) => prepared.ids[k]!), deps, opening)
+      if (!begun.ok) throw new Error(begun.reason)
+      world = begun.world
+      let state = begun.state
+      const f = {
+        get state() { return state }, set state(s) { state = s },
+        inside: () => Object.keys(state.encounter!.positions).map((id) => Object.keys(prepared.ids).find((k) => prepared.ids[k] === id)!).sort(),
+        run(command: AnyCommand) { const r = execute(state, command, content); if (r.status !== 'done') throw new Error(JSON.stringify(r)); state = r.state },
+        /** Everybody waits until the next round begins. */
+        round() {
+          const { round } = state.encounter!
+          while (state.encounter!.winner === null && state.encounter!.round === round) f.run({ type: 'end-turn', actor: currentActor(state.encounter!)! })
+          const next = fightRound(world, state, deps)
+          world = next.world
+          for (const c of next.commands) if (state.encounter!.winner === null) f.run(c)
+        },
+      }
+      return f
+    },
+  }
+  return t
+}
+const mira = (at: [number, number]) => ({ key: 'mira', hero: hero('fighter', 3), at })
+const pell = (at: [number, number]) => ({ key: 'pell', hero: hero('rogue', 5), at })
+const goblin = (key: string, at: [number, number], more = {}) => ({ key, monster: 'creature.goblin', at, ...more })
+const orc = (key: string, at: [number, number], more = {}) => ({ key, monster: 'creature.orc', at, ...more })
+
+describe('noticing', () => {
+  const far = { creatures: [mira([2, 10]), goblin('gob', [25, 10])] }
+  it('somebody who does not hide is seen from 60 feet, and that ends the peace', () => {
+    const t = play(far)
+    t.pass(20)
+    expect(t.seen()).toEqual([])
+    t.order({ do: 'go', who: t.id('mira'), to: t.deps.ground.locate(20, 10, 0)! })
+    for (let i = 0; i < 90 && t.seen().length === 0; i++) t.pass(1)
+    expect(t.seen()).toMatchObject([{ by: t.id('gob'), who: t.id('mira'), ambush: false }])
+    // 60 feet are 12 squares; within half a second one walks one more.
+    expect(25 - t.at('mira').x).toBeLessThanOrEqual(12)
+    expect(25 - t.at('mira').x).toBeGreaterThan(10.5)
+  })
+  it('a wall hides, and a neutral creature does not care', () => {
+    const walled = play({ walls: [wall([12, 0], [12, 20])], creatures: [mira([8, 10]), goblin('gob', [18, 10])] })
+    walled.pass(60)
+    expect(walled.seen()).toEqual([])
+    const neutral = play({ creatures: [mira([8, 10]), goblin('gob', [14, 10], { as: 'neutral' })] })
+    neutral.pass(60)
+    expect(neutral.seen()).toEqual([])
+    expect(isFoe(neutral.world, neutral.deps, neutral.id('gob'))).toBe(false)
+  })
+  it('behind the back of a guard nobody is seen, unless the game says otherwise', () => {
+    // A creature of the scene looks at the middle: from the left edge to the right.
+    const creatures = [pell([1, 10]), orc('guard', [9, 10])]
+    const t = play({ creatures })
+    t.pass(60)
+    expect(t.seen()).toEqual([])
+    const strict = play({ creatures }, { settings: { backs: false } })
+    strict.pass(10)
+    expect(strict.seen().length).toBe(1)
+  })
+  it('steps are heard close by, and the guard goes to look and calms down again', () => {
+    const t = play({ creatures: [mira([2, 10]), orc('guard', [9, 10])] })
+    const post = { ...t.at('guard') }
+    t.order({ do: 'go', who: t.id('mira'), to: t.deps.ground.locate(7.6, 10, 0)! })
+    for (let i = 0; i < 60 && !t.events.some((e) => e.type === 'suspects'); i++) t.pass(1)
+    expect(t.events.find((e) => e.type === 'suspects')).toMatchObject({ by: t.id('guard') })
+    // Now she is far away at once, and the guard finds nobody.
+    t.world = { ...t.world, places: { ...t.world.places, [t.id('mira')]: { ...t.at('mira'), x: 29, y: 1 } }, walks: Object.fromEntries(Object.entries(t.world.walks).filter(([id]) => id !== t.id('mira'))) }
+    t.pass(40)
+    expect(t.at('guard').x).toBeLessThan(8.5)
+    t.pass(300)
+    expect(t.seen()).toEqual([])
+    expect(t.at('guard')).toEqual(post)
+    expect(t.world.notices).toEqual({})
+    expect(t.world.errands).toEqual({})
+  })
+})
+
+describe('the corner by day and by night', () => {
+  // The guard at the right looks to the middle, so to the left. The way leads through its view.
+  const corner = (light: string) => ({ light, creatures: [pell([14, 4]), { ...orc('guard', [22, 10]) }] })
+  const tries = (light: string) => Array.from({ length: 20 }, (_, seed) => {
+    const t = play(corner(light), {}, seed + 1)
+    t.order({ do: 'sneak', on: true })
+    t.pass(10)
+    return t.seen().length
+  }).reduce((a, b) => a + b, 0)
+  it('hides a rogue at night, but not by day', () => {
+    // Goblins and orcs see in the dark; this guard is no orc.
+    const human = (light: string) => ({ ...corner(light), creatures: [pell([14, 4]), { key: 'guard', hero: hero('fighter', 1), side: 'monsters', at: [18, 6] }] })
+    const count = (light: string) => Array.from({ length: 20 }, (_, seed) => { const t = play(human(light), {}, seed + 1); t.order({ do: 'sneak', on: true }); t.pass(10); return t.seen().length }).reduce((a, b) => a + b, 0)
+    expect(count('normal')).toBe(20)
+    expect(count('dim')).toBeLessThan(6)
+    // Darkvision sees through it.
+    expect(tries('dim')).toBe(20)
+  })
+  it('the dice are kept: trying again at once changes nothing', () => {
+    const t = play({ light: 'dim', creatures: [pell([14, 4]), { key: 'guard', hero: hero('fighter', 1), side: 'monsters', at: [18, 6] }] })
+    t.order({ do: 'sneak', on: true })
+    t.pass(10)
+    const { rolls } = t.world
+    expect(Object.keys(rolls).length).toBe(2)
+    for (let i = 0; i < 5; i++) { t.order({ do: 'sneak', on: false }); t.order({ do: 'sneak', on: true }); t.pass(5) }
+    expect(t.world.rolls).toEqual(rolls)
+  })
+  it('on tiptoe everybody goes at half the pace', () => {
+    const way = (sneak: boolean) => { const t = play({ creatures: [pell([2, 2])] }); t.order({ do: 'sneak', on: sneak }); t.order({ do: 'go', who: t.id('pell'), to: t.deps.ground.locate(28, 2, 0)! }); t.pass(60); return t.at('pell').x - 2 }
+    expect(way(false)).toBeCloseTo(12)
+    expect(way(true)).toBeCloseTo(6)
+  })
+})
+
+describe('a patrol', () => {
+  const rounds = { creatures: [mira([2, 18]), orc('guard', [4, 2], { as: 'neutral' })], patrols: [{ key: 'watch', who: ['guard'], points: [{ at: [4, 2] }, { at: [16, 2], wait: 12, do: 'look-around' }, { at: [16, 14], wait: 6 }] }] }
+  it('walks from the gate to the well and back, with a rest on the way', () => {
+    const t = play(rounds)
+    // 12 squares at 6 squares in a round: two rounds.
+    t.pass(120)
+    expect(t.at('guard')).toMatchObject({ y: 2 })
+    expect(t.at('guard').x).toBeCloseTo(16, 0)
+    t.pass(110)
+    expect(t.at('guard').y).toBeCloseTo(2, 0)
+    t.pass(130)
+    expect(t.at('guard').y).toBeCloseTo(14, 0)
+  })
+  it('is where it would be if it had really walked, however long one was away', () => {
+    const [walked, waited] = [play(rounds), play(rounds)]
+    walked.pass(60 * 23)
+    waited.world = { ...waited.world, game: { ...waited.world.game, clock: waited.world.game.clock + 23 }, beat: 0 }
+    waited.pass(1)
+    walked.pass(1)
+    expect(waited.at('guard').x).toBeCloseTo(walked.at('guard').x, 5)
+    expect(waited.at('guard').y).toBeCloseTo(walked.at('guard').y, 5)
+  })
+  it('waits when somebody stands in the way, and goes on without a jump', () => {
+    const t = play(rounds)
+    t.world = { ...t.world, places: { ...t.world.places, [t.id('mira')]: { x: 10, y: 2, layer: 0, height: 0, facing: 0 } } }
+    let last = t.at('guard')
+    let most = 0
+    for (let i = 0; i < 200; i++) { t.pass(1); most = Math.max(most, Math.hypot(t.at('guard').x - last.x, t.at('guard').y - last.y)); last = t.at('guard') }
+    expect(last.x).toBeLessThan(9.5)
+    t.world = { ...t.world, places: { ...t.world.places, [t.id('mira')]: { x: 2, y: 18, layer: 0, height: 0, facing: 0 } } }
+    for (let i = 0; i < 90; i++) { t.pass(1); most = Math.max(most, Math.hypot(t.at('guard').x - last.x, t.at('guard').y - last.y)); last = t.at('guard') }
+    expect(last.x).toBeGreaterThan(14)
+    expect(most).toBeLessThan(0.2)
+  })
+  it('opens doors, and stops at a locked one', () => {
+    const door = (state: string) => ({ ...rounds, walls: [wall([10, 0], [10, 1]), wall([10, 3], [10, 20])], objects: [{ key: 'gate', kind: 'door', from: [10, 1], to: [10, 3], state }] })
+    const open = play(door('closed'))
+    open.pass(130)
+    expect(open.world.objects['gate']).toBe('open')
+    expect(open.at('guard').x).toBeCloseTo(16, 0)
+    const shut = play(door('locked'))
+    shut.pass(130)
+    expect(shut.at('guard').x).toBeLessThan(9.9)
+    // The same after a long time without anybody watching.
+    const long = play(door('locked'))
+    long.world = { ...long.world, game: { ...long.world.game, clock: long.world.game.clock + 200 } }
+    long.pass(2)
+    expect(long.at('guard').x).toBeLessThan(9.9)
+  })
+  it('knows no way across a chasm', () => {
+    const t = play({ ...rounds, walls: [wall([10, 0], [10, 20])] })
+    expect(roundOf(t.deps, t.deps.scene.patrols[0]!)).toBeNull()
+  })
+})
+
+describe('who comes to a fight', () => {
+  // Three rooms in a row. The guard stands in the last one.
+  const rooms = (state: string) => ({
+    size: [40, 10], walls: [wall([12, 0], [12, 4]), wall([12, 6], [12, 10]), wall([26, 0], [26, 7]), wall([26, 9], [26, 10])],
+    objects: [{ key: 'door', kind: 'door', from: [26, 7], to: [26, 9], state }],
+    creatures: [mira([4, 5]), goblin('gob', [9, 5]), goblin('far', [30, 6])], groups: [{ key: 'gang', members: ['gob', 'far'] }],
+  })
+  it('a guard three rooms away hears it and arrives later, but not through a closed door', () => {
+    const t = play(rooms('open'))
+    const f = t.fight(['gob'])
+    expect(f.inside()).toEqual(['gob', 'mira'])
+    expect(t.world.brawl!.coming).toEqual([t.id('far')])
+    let round = 0
+    while (!f.inside().includes('far') && round < 8) { f.round(); round = f.state.encounter!.round }
+    // 21 squares away, 12 squares in a round, and it is in the fight as soon as it sees it from 30 feet.
+    expect(round).toBe(3)
+    const shut = play({ ...rooms('closed'), size: [40, 10] }, { settings: { fight: 120 } })
+    const g = shut.fight(['gob'])
+    for (let i = 0; i < 5; i++) g.round()
+    expect(g.inside()).toEqual(['gob', 'mira'])
+  })
+  it('the whole party is in it, wherever they stand', () => {
+    const t = play({ ...rooms('open'), creatures: [mira([4, 5]), pell([38, 8]), goblin('gob', [9, 5])] })
+    expect(t.fight(['gob']).inside()).toEqual(['gob', 'mira', 'pell'])
+  })
+  it('allies come to help, and strangers stay out of it', () => {
+    const t = play({
+      creatures: [mira([4, 5]), goblin('gob', [9, 5]), orc('friend', [8, 9]), orc('stranger', [7, 9])],
+      factions: { band: { as: 'ally' } }, groups: [{ key: 'band', faction: 'band', members: ['friend'] }, { key: 'x', as: 'neutral', members: ['stranger'] }],
+    })
+    const f = t.fight(['gob'])
+    expect(f.inside()).toEqual(['friend', 'gob', 'mira'])
+    const allies = look(f.state, content, (w) => [w.isAlly(t.id('mira'), t.id('friend')), w.isAlly(t.id('gob'), t.id('friend'))])
+    expect(allies).toEqual([true, false])
+  })
+  it('bandits stand with the party against the ghouls, because both hate them more', () => {
+    const scene = (ghouls: string) => ({
+      creatures: [mira([4, 5]), goblin('b1', [9, 5]), goblin('b2', [9, 6]), { key: 'g1', monster: 'creature.ghoul', at: [6, 9] }],
+      factions: { bandits: { as: 'foe', toward: { ghouls } }, ghouls: { as: ghouls } }, groups: [{ key: 'b', faction: 'bandits', members: ['b1', 'b2'] }, { key: 'g', faction: 'ghouls', members: ['g1'] }],
+    })
+    const t = play(scene('extreme'))
+    const f = t.fight(['b1'])
+    expect(f.inside()).toEqual(['b1', 'b2', 'g1', 'mira'])
+    const ally = (s: typeof f, k: typeof t, a: string, b: string) => look(s.state, content, (w) => w.isAlly(k.id(a), k.id(b)))
+    expect(ally(f, t, 'mira', 'b1')).toBe(true)
+    expect(ally(f, t, 'mira', 'g1')).toBe(false)
+    // Equal hatred: everybody for themselves.
+    const three = play(scene('foe'))
+    const g = three.fight(['b1'])
+    expect(['b1', 'g1'].map((k) => ally(g, three, 'mira', k))).toEqual([false, false])
+    expect(ally(g, three, 'b1', 'g1')).toBe(false)
+  })
+  it('whoever attacks a neutral one makes an enemy of it, and it does not forget', () => {
+    const t = play({ creatures: [mira([4, 5]), goblin('gob', [5, 5], { as: 'neutral' })] })
+    const f = t.fight(['gob'], { first: t.id('mira') })
+    // Neutral creatures are not on the watch: it is surprised, and Mira has the first blow.
+    expect(f.state.encounter).toMatchObject({ surprise: true, unaware: [t.id('gob')] })
+    expect(currentActor(f.state.encounter!)).toBe(t.id('mira'))
+    f.run({ type: 'end-combat', winner: 'nobody', outcome: 'parted' })
+    t.world = endFight(t.world, f.state, t.deps)
+    expect(stanceOf(t.world, t.deps, t.id('gob'))).toBe('foe')
+  })
+})
+
+describe('surprise', () => {
+  it('whoever was suspicious acts in the surprise round, whoever knew nothing does not', () => {
+    const t = play({ creatures: [pell([1, 10]), orc('one', [9, 10]), orc('two', [9, 12])], groups: [{ key: 'g', members: ['one', 'two'] }] })
+    t.world = { ...t.world, notices: { [t.id('two')]: { [t.id('pell')]: { level: 'suspicious', at: { x: 1, y: 10, layer: 0 }, since: 0 } } } }
+    const f = t.fight(['one'], { first: t.id('pell') })
+    expect(f.state.encounter!.unaware).toEqual([t.id('one')])
+  })
+  it('those who lie in wait surprise the party, unless somebody notices them', () => {
+    const scene = { creatures: [mira([4, 10]), goblin('gob', [15, 10], { hides: true })] }
+    const results = Array.from({ length: 20 }, (_, seed) => {
+      const t = play(scene, {}, seed + 1)
+      t.order({ do: 'go', who: t.id('mira'), to: t.deps.ground.locate(14, 10, 0)! })
+      for (let i = 0; i < 80 && t.seen().length === 0; i++) t.pass(1)
+      expect(t.seen().length).toBe(1)
+      const spotted = t.events.some((e) => e.type === 'spotted')
+      expect(t.seen()[0]).toMatchObject({ ambush: !spotted })
+      return spotted
+    })
+    expect(new Set(results).size).toBe(2)
+  })
+})
+
+describe('how it ends', () => {
+  it('after three rounds without anybody in sight it is over, and the enemies look for the party', () => {
+    const t = play({ creatures: [mira([4, 5]), goblin('gob', [9, 5]), ] , walls: [wall([15, 0], [15, 8]), wall([15, 10], [15, 20])] })
+    const f = t.fight(['gob'])
+    const state = structuredClone(f.state)
+    state.encounter!.positions[t.id('mira')] = { x: 20, y: 2, layer: 0 }
+    f.state = state
+    f.round()
+    f.round()
+    expect(f.state.encounter!.winner).toBeNull()
+    f.round()
+    expect(f.state.encounter).toMatchObject({ winner: 'nobody', outcome: 'parted' })
+    t.world = endFight(t.world, f.state, t.deps)
+    expect(t.world.brawl).toBeNull()
+    expect(t.world.errands[t.id('gob')]).toBeDefined()
+    expect(t.world.places[t.id('mira')]).toMatchObject({ x: 20.5, y: 2.5 })
+  })
+  it('a party that flees carries its fallen away, and they are injured until they have rested', () => {
+    const t = play({ size: [40, 20], creatures: [mira([4, 5]), pell([30, 5]), goblin('gob', [6, 5])] })
+    const f = t.fight(['gob'])
+    f.state = change(f.state, content, (w) => {
+      w.creature(t.id('mira')).damage = w.stat(t.id('mira'), 'hp').total + 2
+      w.applyFeature(t.id('mira'), 'feature.dying', { source: t.id('gob') })
+    }).state
+    for (let i = 0; i < 6 && currentActor(f.state.encounter!) !== t.id('pell'); i++) f.run({ type: 'end-turn', actor: currentActor(f.state.encounter!)! })
+    f.run({ type: 'escape', actor: t.id('pell') })
+    if (f.state.encounter!.winner === null) f.round()
+    expect(f.state.encounter!.outcome).toBe('fled')
+    t.world = endFight(t.world, f.state, t.deps)
+    expect(look(t.world.game, content, (w) => [w.isUp(t.id('mira')), w.has(t.id('mira'), 'feature.injured'), w.has(t.id('pell'), 'feature.injured')])).toEqual([true, true, false])
+  })
+})
+
+describe('round by round without a fight', () => {
+  const t = () => play({ creatures: [mira([2, 4]), pell([2, 6]), orc('guard', [4, 15], { as: 'neutral' })], patrols: [{ key: 'w', who: ['guard'], points: [{ at: [4, 15] }, { at: [28, 15] }] }] })
+  it('everybody has two moves, the world waits, and then it has its six seconds', () => {
+    const g = t()
+    g.order({ do: 'rounds', on: true })
+    g.order({ do: 'go', who: g.id('mira'), to: g.deps.ground.locate(28, 4, 0)! })
+    g.pass(200)
+    const speed = look(g.world.game, content, (w) => w.stat(g.id('mira'), 'speed').total)
+    expect(g.at('mira').x - 2).toBeCloseTo((2 * speed) / 5, 1)
+    expect(g.at('pell')).toMatchObject({ x: 2, y: 6 })
+    expect(g.at('guard').x).toBeCloseTo(4, 1)
+    expect(g.world.beat).toBe(0)
+    g.order({ do: 'end-round' })
+    expect(g.at('guard').x).toBeCloseTo(10, 1)
+    expect(g.world.rounds).toEqual({ gone: {} })
+  })
+  it('going back to free time in the middle of a round, the world gets what is owed to it', () => {
+    const g = t()
+    g.order({ do: 'rounds', on: true })
+    const speed = look(g.world.game, content, (w) => w.stat(g.id('mira'), 'speed').total)
+    g.order({ do: 'go', who: g.id('mira'), to: g.deps.ground.locate(2 + speed / 5, 4, 0)! })
+    g.pass(100)
+    g.order({ do: 'rounds', on: false })
+    // Half of her way: half a round.
+    expect(g.world.beat).toBe(30)
+    expect(g.at('guard').x).toBeCloseTo(7, 1)
+  })
+})

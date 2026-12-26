@@ -39,11 +39,12 @@ export type EventBody =
   | { type: 'spent'; who: string; resource: string; left: number }
   | { type: 'item'; item: string; creature: string | null; change: 'equipped' | 'unequipped' | 'dropped' | 'picked-up' | 'used-up' }
   | { type: 'joined'; who: string; by: string; at: Point | null }
-  | { type: 'left'; who: string }
+  | { type: 'left'; who: string; how?: 'escaped' }
+  | { type: 'truce'; sides: [string, string]; change: 'made' | 'ending' | 'over' | 'broken'; by: string | null }
   | { type: 'initiative'; order: { creature: string; initiative: number }[] }
   | { type: 'round'; round: number; surprise: boolean }
   | { type: 'turn'; who: string; again?: boolean }
-  | { type: 'combat-ended'; winner: string }
+  | { type: 'combat-ended'; winner: string; outcome: 'victory' | 'fled' | 'parted' }
   | { type: 'rested'; who: string[] }
   | { type: 'note'; who: string; feature: string; text: string; data: Record<string, Json> }
 

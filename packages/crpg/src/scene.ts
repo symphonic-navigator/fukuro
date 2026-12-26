@@ -3,13 +3,16 @@
 import { addHero, addMonster, change, execute, hide, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, karmicDice, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type World } from '@fukuro/rules'
 import { PortraitSchema } from '@fukuro/portraits'
 import { z } from 'zod'
-import { cutSquares } from '@fukuro/world'
+import { cutSquares, LIGHTS } from '@fukuro/world'
 import { groundOf, layerSecrets, squareAt, statesOf, type FootprintOf, type LandOf } from './ground.ts'
 import { joinParty, leaveParty } from './party.ts'
 
 const Where = z.tuple([z.number(), z.number()])
 /** Feet above the ground. Whatever says nothing stands on the lowest floor. */
 const Height = z.number().optional()
+/** What a faction, a group or a creature thinks of the party, or of another faction. */
+export const STANCES = ['ally', 'neutral', 'foe', 'extreme'] as const
+export type Stance = (typeof STANCES)[number]
 export const SceneCreatureSchema = z.strictObject({
   /** Name of this entry inside the scene. */
   key: z.string(),
@@ -29,6 +32,10 @@ export const SceneCreatureSchema = z.strictObject({
   equipment: z.array(ItemSpecSchema).optional(),
   /** Key of the creature this one belongs to, as its pet. */
   belongsTo: z.string().optional(),
+  /** What it thinks of the party, whatever its group and its faction say. */
+  as: z.enum(STANCES).optional(),
+  /** Lies in wait. The heroes can notice it; if they don't, it jumps out when they are close. */
+  hides: z.boolean().optional(),
   /** Does not know that a fight is coming. */
   unaware: z.boolean().optional(),
   /** The rules know nothing about it. The pictures themselves lie beside the scene. */
@@ -90,6 +97,31 @@ export const SceneObjectSchema = z.discriminatedUnion('kind', [
 ])
 export type SceneObject = z.infer<typeof SceneObjectSchema>
 const Spot = z.tuple([z.number(), z.number(), z.number()])
+/** Creatures who belong together. If one of them fights, the others do too as soon as they hear of it. */
+export const SceneGroupSchema = z.strictObject({
+  key: z.string(),
+  /** A group of the story, such as "group.bandits", or a faction of this scene. */
+  faction: z.string().optional(),
+  as: z.enum(STANCES).optional(),
+  members: z.array(z.string()).min(1),
+  leader: z.string().optional(),
+})
+export type SceneGroup = z.infer<typeof SceneGroupSchema>
+/** For scenes without a story. A story describes the same things in its groups. */
+export const FactionSchema = z.strictObject({ name: z.string().optional(), as: z.enum(STANCES).default('foe'), toward: z.record(z.string(), z.enum(STANCES)).default({}) })
+export type Faction = z.infer<typeof FactionSchema>
+/** People who walk their round while nothing happens. */
+export const ScenePatrolSchema = z.strictObject({
+  key: z.string(),
+  /** Keys of creatures. The first one leads. */
+  who: z.array(z.string()).min(1),
+  route: z.enum(['there-and-back', 'circle']).default('there-and-back'),
+  /** Feet per round. */
+  pace: z.number().min(5).max(60).default(30),
+  /** `wait` counts seconds. */
+  points: z.array(z.strictObject({ at: Where, height: Height, wait: z.number().min(0).default(0), do: z.enum(['stand', 'look-around']).default('stand') })).min(2),
+})
+export type ScenePatrol = z.infer<typeof ScenePatrolSchema>
 /** What the engine cannot find by itself. Places are [x, y, height]. */
 export const SceneLinkSchema = z.strictObject({ kind: z.enum(['ladder', 'rope', 'climb', 'jump', 'teleport']), from: Spot, to: Spot, oneWay: z.boolean().optional(), /** The key of a trapdoor or door that has to be open. */ through: z.string().optional() })
 export type SceneLink = z.infer<typeof SceneLinkSchema>
@@ -105,6 +137,8 @@ export const SceneSchema = z.strictObject({
   land: z.string().optional(),
   floor: z.string().default('floor.flagstones'),
   mood: z.enum(['cellar', 'night', 'day', 'cave']).default('cellar'),
+  /** How bright it is away from all lamps. Without it the mood decides. */
+  light: z.enum(LIGHTS).optional(),
   walls: z.array(z.strictObject({ asset: z.string(), from: Where, to: Where, thickness: z.number().min(0.2).max(3).default(1), height: Height })).default([]),
   props: z.array(z.strictObject({ asset: z.string(), at: Where, height: Height, turn: z.number().default(0), scale: z.number().min(0.2).max(5).default(1) })).default([]),
   /** Rough ground, as "x,y". */
@@ -116,6 +150,9 @@ export const SceneSchema = z.strictObject({
   stairs: z.array(SceneStairsSchema).default([]),
   objects: z.array(SceneObjectSchema).default([]),
   links: z.array(SceneLinkSchema).default([]),
+  factions: z.record(z.string(), FactionSchema).default({}),
+  groups: z.array(SceneGroupSchema).default([]),
+  patrols: z.array(ScenePatrolSchema).default([]),
   /** Things designed for this scene, ready to be handed out. */
   items: z.array(ItemSpecSchema).default([]),
 })

@@ -1,9 +1,10 @@
 // Runs actions and spells from their building blocks.
 import { bookState, spellbooks, spellLevelIn } from './build.ts'
-import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady } from './combat.ts'
+import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, shade } from './combat.ts'
 import type { Book, DamagePart } from './moments.ts'
 import { facesOf, type Roll } from './faces.ts'
 import { DAMAGE_TYPES, type Action, type Cost, type Json } from './schema.ts'
+import { breakPeace } from './sides.ts'
 import * as space from './space.ts'
 import type { Point } from './state.ts'
 import { stack, type Part, type Total } from './bonus.ts'
@@ -54,7 +55,7 @@ export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' 
   if (!w.state.creatures[id]) return 'does not exist'
   if (w.creature(id).dead && !p.action.tags.includes('targets-dead')) return 'already dead'
   if (target.who === 'allies' && !w.isAlly(p.actor, id)) return 'only for allies'
-  if (target.who === 'enemies' && w.isAlly(p.actor, id)) return 'only against enemies'
+  if (target.who === 'enemies' && w.isOwn(p.actor, id)) return 'only against enemies'
   if (target.only.length > 0 && !w.is(id, target.only)) return `only affects ${target.only.join(', ')}`
   if (w.is(id, target.except)) return `does not affect ${target.except.join(', ')}`
   if (target.maxHitDice !== undefined && w.stat(id, 'level').total > target.maxHitDice) return `only affects creatures with up to ${target.maxHitDice} hit dice`
@@ -112,6 +113,8 @@ export const tagsOf = (action: Action): string[] => [...action.tags, ...(action.
 export function perform(w: World, p: Performance): void {
   const { actor, action, aim } = p
   const inFight = w.state.encounter !== null
+  // Meant for enemies, or it hurts and is aimed: whoever gets it from a friend is one no longer.
+  if (inFight && action.target.kind.startsWith('creature') && (action.target.who === 'enemies' || action.damage.length > 0)) for (const id of new Set(aim.targets ?? [])) breakPeace(w, actor, id)
   const area = inFight && ['burst', 'cone', 'line', 'square'].includes(action.target.kind) ? areaOf(w, p, aim.at) : []
   const squares = area.map(space.keyOf)
   const caught = action.target.kind === 'self'
@@ -237,7 +240,7 @@ export function previewTouch(w: World, p: Pick<Performance, 'actor' | 'action'>,
   const ac = w.stat(target, 'ac', { tags: [...attackTags, ...(attackTags.includes('denied-dex') ? ['flat-footed'] : [])], target: p.actor })
   const cover = ranged && w.state.encounter && space.coverFor(w, p.actor, target, true) === 1 && !w.rule(p.actor, 'ignores-cover', query) ? 4 : 0
   const immune = p.action.damage.length === 0 || w.rule(target, 'crit-immune', { tags: attackTags, target: p.actor })
-  const missChance = w.rule(p.actor, 'ignores-concealment', query) ? 0 : Math.max(0, ...w.modifiers(target, 'miss-chance', { tags: attackTags, target: p.actor }).map((m) => m.value))
+  const missChance = w.rule(p.actor, 'ignores-concealment', query) ? 0 : Math.max(w.state.encounter ? shade(w, p.actor, target) : 0, ...w.modifiers(target, 'miss-chance', { tags: attackTags, target: p.actor }).map((m) => m.value))
   return { attack, ac, missChance, tags: attackTags, ranged, roll: { goal: ac.total + cover, bonus: attack.total, threat: immune ? 21 : 20 } }
 }
 function touchAttack(w: World, p: Performance, target: string, tags: string[]): 'hit' | 'critical' | 'miss' {
