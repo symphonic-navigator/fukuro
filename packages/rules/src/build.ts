@@ -1,6 +1,6 @@
 // Puts creatures together: classes, archetypes, choices, feats, stat blocks, equipment, spellbooks.
 import { z } from 'zod'
-import type { Book } from './moments.ts'
+import type { Book, Moments } from './moments.ts'
 import { ABILITIES, ALIGNMENTS, SIZES, SLOTS, type Ability, type Choice, type Json, type Slot } from './schema.ts'
 import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } from './state.ts'
 import { alignmentAt, freshLean, standingOn } from './leanings.ts'
@@ -32,6 +32,10 @@ export const HeroSpecSchema = z.strictObject({
   })),
   /** Feature ids; what was chosen for them follows after a colon: "feature.weapon-focus:item.longsword". */
   feats: z.array(chosen).optional(),
+  /** Abilities raised by levels, one for every four. They come on top of the scores. */
+  raised: z.array(z.enum(ABILITIES)).optional(),
+  /** Without it: exactly what the level asks for. */
+  experience: z.number().min(0).optional(),
   skills: z.record(z.string(), z.number()).optional(),
   spells: z.record(z.string(), z.strictObject({
     known: z.array(z.string()).optional(), prepared: z.array(z.strictObject({ spell: z.string(), level: z.number().int().min(0) })).optional(),
@@ -54,7 +58,7 @@ function freeId(w: World, name: string): string {
   return `${base}-${n}`
 }
 
-const blank = { damage: 0, temporary: 0, abilityDamage: {}, negativeLevels: 0, dead: false, stable: false, resources: {}, policies: {}, leanings: {} }
+const blank = { experience: 0, raised: [], damage: 0, temporary: 0, abilityDamage: {}, negativeLevels: 0, dead: false, stable: false, resources: {}, policies: {}, leanings: {} }
 
 export function addHero(w: World, spec: HeroSpec): string {
   w.mustWrite('add hero')
@@ -63,12 +67,13 @@ export function addHero(w: World, spec: HeroSpec): string {
   const scores = { ...spec.scores }
   for (const [ability, change] of Object.entries(ancestry.scores)) scores[ability as Ability] += change
   if (ancestry.freeScore) scores[spec.freeScore ?? 'str'] += 2
+  for (const ability of spec.raised ?? []) scores[ability] += 1
   const leanings = Object.entries(spec.leanings ?? {}).filter(([leaning]) => w.content.has(leaning)).map(([leaning, value]) => [w.content.leaning(leaning), value] as const)
   w.state.creatures[id] = {
     ...structuredClone(blank), id, name: spec.name, definition: null, ancestry: spec.ancestry, type: ancestry.type, subtypes: [...ancestry.subtypes],
     alignment: leanings.reduce((alignment, [leaning, value]) => alignmentAt(leaning, value, alignment), spec.alignment ?? 'N'), size: ancestry.size, scores,
     progressions: spec.classes.map((c) => ({ id: c.id, level: c.level, archetypes: [...(c.archetypes ?? [])], choices: structuredClone(c.choices ?? {}) })),
-    feats: [...(spec.feats ?? [])], skills: { ...spec.skills }, spellbooks: {}, side: spec.side ?? 'heroes', controller: spec.controller ?? 'player', link: spec.link ?? null,
+    feats: [...(spec.feats ?? [])], skills: { ...spec.skills }, raised: [...(spec.raised ?? [])], experience: spec.experience ?? 0, spellbooks: {}, side: spec.side ?? 'heroes', controller: spec.controller ?? 'player', link: spec.link ?? null,
     leanings: Object.fromEntries(leanings.map(([leaning, value]) => [leaning.id, freshLean(leaning, value)])),
   }
   w.touch()
@@ -278,28 +283,75 @@ export function spellLevelIn(w: World, book: Book, spell: string): number | null
 
 // ---- checking a build ----
 
+/** Something about a character that doesn't follow the rules. */
+export interface BuildFault {
+  /** The same for the same fault, even if its numbers change. */
+  key: string
+  text: string
+  /** By how much there is too much of something. */
+  by: number
+  /** Only something that has not been chosen yet. */
+  missing: boolean
+}
 /** Everything about a character that doesn't follow the rules, in sentences. The sandbox shows it but allows it. */
-export function checkBuild(w: World, id: string): string[] {
-  const creature = w.creature(id)
-  const problems: string[] = []
-  const name = (feature: string) => w.content.feature(feature).name
-  const level = creature.progressions.filter((p) => p.id.startsWith('class.')).reduce((sum, p) => sum + p.level, 0)
-  const cap = Number(w.rule(id, 'level-cap'))
-  if (level > cap) problems.push(`Level ${level} is above the limit of ${cap}.`)
+export const checkBuild = (w: World, id: string): string[] => buildFaults(w, id).map((fault) => fault.text)
 
-  let featSlots = creature.ancestry ? Math.ceil(level / 2) + w.content.ancestry(creature.ancestry).bonusFeats : Infinity
-  if (level === 0) featSlots = Infinity
-  if (creature.feats.length > featSlots) problems.push(`${creature.feats.length} feats chosen, but only ${featSlots} available.`)
+/** The levels of all classes together. Unlike the stat "level", negative levels and hit dice don't count. */
+export const classLevel = (creature: CreatureState): number => creature.progressions.reduce((sum, p) => sum + (p.id.startsWith('class.') ? p.level : 0), 0)
+/** How many feats a character has room for. Creatures without a class are not counted. */
+export function featRoom(w: World, creature: CreatureState): number {
+  const level = classLevel(creature)
+  return creature.ancestry && level > 0 ? Math.ceil(level / 2) + w.content.ancestry(creature.ancestry).bonusFeats : Infinity
+}
+/** Skill points of all levels together. Intelligence counts with its lasting score. */
+export function skillRoom(w: World, creature: CreatureState): number {
+  const level = classLevel(creature)
+  if (!creature.ancestry || level === 0) return Infinity
+  const int = Math.floor(((creature.scores.int ?? 10) - 10) / 2)
+  const classes = creature.progressions.filter((p) => p.id.startsWith('class.'))
+  return classes.reduce((sum, p) => sum + p.level * Math.max(1, w.content.progression(p.id).skillPoints + int), 0) + level * w.content.ancestry(creature.ancestry).bonusSkills
+}
+/** One ability score goes up by 1 every four levels. */
+export const raiseRoom = (creature: CreatureState): number => Math.floor(classLevel(creature) / 4)
+/** The highest level somebody can reach: by their own rule, and by the game. */
+export const levelCap = (w: World, id: string): number => Math.min(Number(w.rule(id, 'level-cap')), w.content.experience['highest-level'] ?? Infinity)
+/** What one feature needs that this character lacks, in sentences. */
+export function unmet(w: World, id: string, pick: string): string[] {
+  const name = (feature: string) => w.content.feature(feature).name
+  return w.content.feature(pick).prerequisites.flatMap((needed) => {
+    if ('feature' in needed) return w.has(id, needed.feature) ? [] : [`${name(pick)} needs ${name(needed.feature)}.`]
+    return w.value(needed.value, undefined, {}, id) < needed.min ? [`${name(pick)} needs ${describeValue(String(needed.value))} ${needed.min}.`] : []
+  })
+}
+
+export function buildFaults(w: World, id: string): BuildFault[] {
+  const creature = w.creature(id)
+  const faults: BuildFault[] = []
+  const fault = (key: string, text: string, by = 1, missing = false) => { faults.push({ key, text, by, missing }) }
+  const name = (feature: string) => w.content.feature(feature).name
+  const level = classLevel(creature)
+  const cap = Number(w.rule(id, 'level-cap'))
+  if (level > cap) fault('level', `Level ${level} is above the limit of ${cap}.`, level - cap)
+
+  const feats = featRoom(w, creature)
+  if (creature.feats.length > feats) fault('feats', `${creature.feats.length} feats chosen, but only ${feats} available.`, creature.feats.length - feats)
+  const ranks = Object.values(creature.skills).reduce((sum, n) => sum + n, 0)
+  const points = skillRoom(w, creature)
+  if (ranks > points) fault('skills', `${ranks} skill ranks bought, but only ${points} available.`, ranks - points)
+  if (points < Infinity) for (const [skill, n] of Object.entries(creature.skills)) {
+    if (n > level) fault(`skill ${skill}`, `${w.content.skill(skill)?.name ?? skill}: ${n} ranks, but at level ${level} no more than ${level}.`, n - level)
+  }
+  if (level > 0 && creature.raised.length > raiseRoom(creature)) fault('raised', `${creature.raised.length} ability scores raised, but only ${raiseRoom(creature)} allowed.`, creature.raised.length - raiseRoom(creature))
 
   for (const entry of creature.progressions) {
     const progression = w.content.progression(entry.id)
     const touched = new Map<string, string>()
     for (const archetypeId of entry.archetypes) {
       const archetype = w.content.archetype(archetypeId)
-      if (archetype.of !== entry.id) problems.push(`${archetype.name} is not an archetype of ${progression.name}.`)
+      if (archetype.of !== entry.id) fault(`${entry.id} ${archetypeId}`, `${archetype.name} is not an archetype of ${progression.name}.`)
       for (const feature of archetype.removes) {
         const other = touched.get(feature)
-        if (other && !w.rule(id, 'archetypes-overlap')) problems.push(`${archetype.name} and ${other} both replace ${name(feature)}.`)
+        if (other && !w.rule(id, 'archetypes-overlap')) fault(`${entry.id} ${feature} overlap`, `${archetype.name} and ${other} both replace ${name(feature)}.`)
         touched.set(feature, archetype.name)
       }
     }
@@ -307,22 +359,16 @@ export function checkBuild(w: World, id: string): string[] {
     for (const [key, choice] of Object.entries(choices)) {
       const picks = entry.choices[key] ?? []
       const allowed = choice.at.filter((n) => n <= entry.level).length
-      if (picks.length !== allowed) problems.push(`${progression.name}: ${picks.length} of ${allowed} picks made for "${key}".`)
+      if (picks.length !== allowed) fault(`${entry.id} ${key} ${picks.length < allowed ? 'open' : 'over'}`, `${progression.name}: ${picks.length} of ${allowed} picks made for "${key}".`, Math.abs(picks.length - allowed), picks.length < allowed)
       const options = choiceOptions(w, id, key, choice)
-      for (const pick of picks) if (!options.includes(splitChoice(pick)[0])) problems.push(`${name(splitChoice(pick)[0])} cannot be chosen for "${key}".`)
+      for (const pick of picks) if (!options.includes(splitChoice(pick)[0])) fault(`${entry.id} ${key} ${pick}`, `${name(splitChoice(pick)[0])} cannot be chosen for "${key}".`)
     }
-    for (const key of Object.keys(entry.choices)) if (!choices[key]) problems.push(`${progression.name} has no choice "${key}".`)
+    for (const key of Object.keys(entry.choices)) if (!choices[key]) fault(`${entry.id} ${key} unknown`, `${progression.name} has no choice "${key}".`)
   }
 
   if (!w.rule(id, 'ignores-prerequisites')) {
     const picks = [...creature.feats, ...creature.progressions.flatMap((p) => Object.values(p.choices).flat())].map((f) => splitChoice(f)[0])
-    for (const pick of new Set(picks)) {
-      for (const needed of w.content.feature(pick).prerequisites) {
-        if ('feature' in needed) {
-          if (!w.has(id, needed.feature)) problems.push(`${name(pick)} needs ${name(needed.feature)}.`)
-        } else if (w.value(needed.value, undefined, {}, id) < needed.min) problems.push(`${name(pick)} needs ${describeValue(String(needed.value))} ${needed.min}.`)
-      }
-    }
+    for (const pick of new Set(picks)) for (const text of unmet(w, id, pick)) fault(text, text)
   }
 
   const books = spellbooks(w, id)
@@ -333,52 +379,90 @@ export function checkBuild(w: World, id: string): string[] {
       const count = book.slots.map(() => 0)
       for (const spell of state.known) {
         const needs = spellLevelIn(w, book, spell)
-        if (needs === null) problems.push(`${w.content.action(spell).name} is not on the spell list.`)
+        if (needs === null) fault(`${book.id} ${spell}`, `${w.content.action(spell).name} is not on the spell list.`)
         else count[needs] = (count[needs] ?? 0) + 1
       }
       count.forEach((n, spellLevel) => {
         const allowed = book.knows![spellLevel] ?? 0
-        if (n > allowed) problems.push(`${w.content.has(book.id) ? w.content.progression(book.id).name : book.id}: ${n} spells of level ${spellLevel} known, but only ${allowed} allowed.`)
+        if (n > allowed) fault(`${book.id} known ${spellLevel}`, `${w.content.has(book.id) ? w.content.progression(book.id).name : book.id}: ${n} spells of level ${spellLevel} known, but only ${allowed} allowed.`, n - allowed)
       })
     }
     const perLevel = new Map<number, number>()
     for (const { spell, level: slot } of state.prepared) {
       perLevel.set(slot, (perLevel.get(slot) ?? 0) + 1)
       const needs = spellLevelIn(w, book, spell)
-      if (needs === null) problems.push(`${w.content.action(spell).name} is not on the spell list.`)
-      else if (needs > slot) problems.push(`${w.content.action(spell).name} does not fit into a slot of level ${slot}.`)
+      if (needs === null) fault(`${book.id} ${spell}`, `${w.content.action(spell).name} is not on the spell list.`)
+      else if (needs > slot) fault(`${book.id} ${spell} ${slot}`, `${w.content.action(spell).name} does not fit into a slot of level ${slot}.`)
     }
-    for (const [slot, count] of perLevel) if (count > (book.slots[slot] ?? 0)) problems.push(`${count} spells of level ${slot} prepared, but only ${book.slots[slot] ?? 0} slots.`)
+    for (const [slot, count] of perLevel) if (count > (book.slots[slot] ?? 0)) fault(`${book.id} slots ${slot}`, `${count} spells of level ${slot} prepared, but only ${book.slots[slot] ?? 0} slots.`, count - (book.slots[slot] ?? 0))
   }
-  return problems
+  return faults
 }
 const describeValue = (value: string): string => value === 'bab' ? 'a base attack bonus of' : value.startsWith('score.') ? value.slice(6).toUpperCase() : value
 
 // ---- time off ----
 
-/** A night's rest for the given creatures: hit points, ability damage, spells and daily uses come back. */
-export function rest(w: World, creatures: string[]): void {
+/** What a night is going to do for one creature. Whoever listens to rest.before can change it. */
+export type Night = Moments['rest.before']
+export interface RestOptions {
+  /** Everything, or by the rulebook: 1 hit point per level and 1 point of each ability. */
+  heals?: 'all' | 'rulebook'
+  /** The word of the game about each creature, before anything heals and after. */
+  before?(w: World, who: string, night: Night): void
+  after?(w: World, who: string): void
+}
+/** They come and go with the hit points and the scores. */
+const FOLLOWS = ['feature.dying', 'feature.disabled', 'feature.collapsed']
+
+/** Eight hours of sleep for the given creatures. One night heals everything but death and what is tagged "lasting". */
+export function rest(w: World, creatures: readonly string[], { heals = 'all', before, after }: RestOptions = {}): void {
   w.mustWrite('rest')
-  w.state.clock += 8 * 600
-  w.countDown(8 * 600, () => true)
-  w.removeWhere((ends) => ends.on === 'rest' || ends.on === 'concentration' || (ends.on === 'clock' && ends.at <= w.state.clock), 'rested')
+  const nights = new Map<string, Night>()
+  const kept = new Set<string>()
   for (const id of creatures) {
     const creature = w.creature(id)
     if (creature.dead) continue
-    w.heal(id, Math.max(1, w.stat(id, 'level').total), id)
-    for (const ability of Object.keys(creature.abilityDamage) as Ability[]) {
-      creature.abilityDamage[ability] = Math.max(0, creature.abilityDamage[ability]! - 1)
+    const all = heals === 'all'
+    const own = Object.values(w.state.instances).filter((i) => i.bearer.kind === 'creature' && i.bearer.id === id && i.source !== 'build' && !i.id.includes('>') && !FOLLOWS.includes(i.feature))
+    const ending = own.filter((i) => i.ends.some((e) => e.on === 'rest') || (all && isCondition(w, i.feature)))
+    const night = w.emit('rest.before', {
+      who: id, hp: all ? creature.damage : Math.max(1, w.stat(id, 'level').total), ability: all ? Math.max(0, ...Object.values(creature.abilityDamage)) : 1,
+      levels: all ? creature.negativeLevels : 0, ends: [...new Set(ending.map((i) => i.feature))], spells: true, uses: true,
+    })
+    before?.(w, id, night)
+    nights.set(id, night)
+    for (const i of own) if (!night.ends.includes(i.feature)) kept.add(i.id)
+  }
+  w.state.clock += 8 * 600
+  w.countDown(8 * 600, () => true)
+  w.removeWhere((ends, { id }) => (ends.on === 'rest' && !kept.has(id)) || ends.on === 'concentration' || (ends.on === 'clock' && ends.at <= w.state.clock), 'rested')
+  for (const [id, night] of nights) {
+    const creature = w.creature(id)
+    creature.negativeLevels = Math.max(0, creature.negativeLevels - night.levels)
+    for (const [ability, lost] of Object.entries(creature.abilityDamage) as [Ability, number][]) {
+      if (lost > night.ability) creature.abilityDamage[ability] = lost - night.ability
+      else delete creature.abilityDamage[ability]
     }
-    if (w.stat(id, 'score.str').total > 0) w.removeFeature(id, 'feature.collapsed', 'rested')
+    w.touch()
+    for (const feature of night.ends) w.removeFeature(id, feature, 'rested')
+    w.heal(id, night.hp, id)
+    if (Object.keys(creature.scores).every((a) => creature.scores[a as Ability] === null || w.stat(id, `score.${a}`).total > 0)) w.removeFeature(id, 'feature.collapsed', 'rested')
     creature.temporary = 0
-    refresh(w, id, 'rest')
-    for (const book of Object.values(creature.spellbooks)) {
+    if (night.uses) refresh(w, id, 'rest')
+    if (night.spells) for (const book of Object.values(creature.spellbooks)) {
       book.prepared.forEach((p) => { p.used = false })
       book.spent = []
     }
-    w.emit('rest', { who: id })
   }
-  w.log({ type: 'rested', who: creatures })
+  for (const id of nights.keys()) {
+    w.emit('rest', { who: id })
+    after?.(w, id)
+  }
+  w.log({ type: 'rested', who: [...creatures] })
+}
+function isCondition(w: World, id: string): boolean {
+  const { kind, tags } = w.content.feature(id)
+  return kind === 'condition' && !tags.includes('lasting')
 }
 /** Resets uses. A rest also resets everything with a shorter rhythm. */
 export function refresh(w: World, id: string, per: 'rest' | 'combat' | 'round'): void {

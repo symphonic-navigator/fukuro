@@ -1,0 +1,9 @@
+id: feature.celestial
+name: Celestial
+text: Touched by heaven. Resists acid, cold and electricity, and spells as well.
+kind: monster-ability
+features: [feature.smite]
+modifiers:
+  - { stat: resist.acid, value: 5 }
+  - { stat: resist.cold, value: 5 }
+  - { stat: resist.electricity, value: 5 }

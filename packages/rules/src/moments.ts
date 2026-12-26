@@ -3,6 +3,7 @@
 import type { DamageType, Cost, Choice, Casting } from './schema.ts'
 import type { CountedPart } from './bonus.ts'
 import type { AttackSlot } from './state.ts'
+import type { ExperienceReason } from './experience.ts'
 
 export interface DamagePart {
   amount: number
@@ -85,6 +86,20 @@ export interface Moments {
   'round.started': { who: string; round: number }
   'turn.started': { who: string }
   'turn.ended': { who: string }
+  'rest.before': {
+    who: string
+    /** Hit points that come back. */
+    hp: number
+    /** Points of ability damage that heal, for each ability. */
+    ability: number
+    /** Negative levels that go. */
+    levels: number
+    /** Features that end tonight: conditions, and whatever lasts until a rest. */
+    ends: string[]
+    /** Do the spells and the daily uses come back? */
+    spells: boolean
+    uses: boolean
+  }
   rest: { who: string }
   'movement.leaving-square': { mover: string; from: string; to: string; provokes: boolean }
   'movement.entered-square': { mover: string; from: string; to: string }
@@ -102,6 +117,9 @@ export interface Moments {
   'spellbooks.assembling': { who: string; books: Book[] }
   'progression.assembling': { who: string; progression: string; level: number; table: Record<string, string[]>; choices: Record<string, Choice> }
   'choices.listing': { who: string; choice: string; options: string[] }
+  'level.costing': { who: string; level: number; experience: number }
+  'experience.gaining': { who: string; amount: number; reason: ExperienceReason; about: string | null }
+  'level.gained': { who: string; level: number; into: string }
 }
 export type Moment = keyof Moments
 
@@ -146,6 +164,7 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'round.started': { roles: ['who'], doc: 'A new round begins; runs for each creature in it.' },
   'turn.started': { roles: ['who'], doc: 'A creature begins its turn.' },
   'turn.ended': { roles: ['who'], doc: 'A creature ends its turn.' },
+  'rest.before': { roles: ['who'], doc: 'A creature lies down for the night, before anything heals. Change what the night gives back: `hp`, `ability`, `levels`, `spells`, `uses`; `ends` lists the features that will be gone, so take one out to keep it.' },
   rest: { roles: ['who'], doc: 'A creature has rested for the night. Also reaches items it only carries.' },
   'movement.leaving-square': { roles: ['mover'], doc: 'A creature is about to leave a square. `provokes` can be switched off.' },
   'movement.entered-square': { roles: ['mover'], doc: 'A creature has entered a square.' },
@@ -163,6 +182,9 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'spellbooks.assembling': { roles: ['who'], doc: 'The spellbooks of a creature are put together. Add, merge, replace or remove books.', reads: true },
   'progression.assembling': { roles: ['who'], doc: 'The level table of a class or path is put together, after archetypes.', reads: true },
   'choices.listing': { roles: ['who'], doc: 'The options for a choice are listed. Add or remove feature ids.', reads: true },
+  'level.costing': { roles: ['who'], doc: 'How much experience a level asks for in all, by the curve of the game. Change `experience`.', reads: true },
+  'experience.gaining': { roles: ['who'], doc: 'A hero is about to get experience; change `amount`. `reason` is fight, check, discovery, quest or story, `about` says which.' },
+  'level.gained': { roles: ['who'], doc: 'A hero has gone up a level, choices included. `into` is the class.' },
 }
 /** All moments in which something really happens: for handlers that work anywhere. */
 export const HAPPENINGS = (Object.keys(MOMENTS) as Moment[]).filter((moment) => !MOMENTS[moment].reads)

@@ -1,0 +1,5 @@
+id: feature.fire-bite
+name: Burning Bite
+text: +1d6 fire damage with the teeth.
+kind: monster-ability
+on: { damage.building: { as: source, handler: extra-damage, params: { dice: 1d6, type: fire }, when: { using: this-item } } }

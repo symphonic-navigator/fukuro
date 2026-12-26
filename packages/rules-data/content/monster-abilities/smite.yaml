@@ -1,0 +1,6 @@
+id: feature.smite
+name: Smite
+text: Once per rest it turns on its opposite with everything it has.
+kind: monster-ability
+actions: [action.smite]
+resources: { smite: { max: 1, per: rest } }

@@ -1,6 +1,6 @@
 # Add a page to the heroes' window
 
-Use this for a new page beside Hero, Skills, Spells and Gear, such as a journal or a level-up.
+Use this for a new page beside Hero, Level, Skills, Spells and Gear, such as a diary.
 
 ## Files
 
@@ -17,7 +17,7 @@ Use this for a new page beside Hero, Skills, Spells and Gear, such as a journal 
 
    <!-- from: apps/studio/src/game/desk.ts -->
    ```ts
-   export const PAGES = ['hero', 'skills', 'spells', 'gear'] as const
+   export const PAGES = ['hero', 'level', 'skills', 'spells', 'gear'] as const
    ```
 2. Add a line to `PAGES_SHOWN`, in the same order:
 
@@ -33,7 +33,7 @@ Use this for a new page beside Hero, Skills, Spells and Gear, such as a journal 
      return <p>{shown.creatures[id]!.name} has written nothing yet.</p>
    }
    ```
-4. Orders go through the commander, never into the state: `studio.commander!.order({ type: 'stand-up', actor: id })`. Putting something on and taking it off also works between fights, with `studio.dress(command)`; more in [show-items.md](show-items.md). Whether somebody may act is `studio.commander!.actor === id`.
+4. Orders go through the commander, never into the state: `studio.commander!.order({ type: 'stand-up', actor: id })`. Putting something on and taking it off also also works between fights, with `studio.dress(command)`, and so does going up a level (`LevelPage.tsx`, with its thinking in `game/level.ts`);, with `studio.dress(command)`; more in [show-items.md](show-items.md). Whether somebody may act is `studio.commander!.actor === id`.
 5. Add it to `menuItems` in `menu.ts`:
 
    <!-- from: apps/studio/src/game/menu.ts -->

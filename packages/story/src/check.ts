@@ -9,6 +9,7 @@ import type { Problem } from './problems.ts'
 import { refsOf, refsOfEffect, type Ref } from './refs.ts'
 import type { Condition, ContributionDef, Definition, DialogueDef, Effect, MerchantDef, NodeDef, OptionDef, QuestDef, StateDef, Test } from './schema.ts'
 import { allDefinitions, sitesOf, type Where } from './sites.ts'
+import { queriesOf } from './slice.ts'
 
 type Path = readonly PropertyKey[]
 const LOGGED = ['who', 'player', 'node', 'open', 'locked', 'lines', 'witnesses', 'natural', 'total', 'bonus', 'dc', 'attempt', 'have', 'was', 'by', 'cause']
@@ -255,6 +256,7 @@ export function checkContent(content: StoryContent): Problem[] {
   }
 
   // ---- quests ----
+  for (const r of content.all('reaction')) if (r.again && (r.once || queriesOf(r.when).length === 0)) say(r, ['again'], 'error', 'never-again', r.once ? `${r.id} cannot be "once" and "again".` : `${r.id} shall fire again, but its condition does not ask for anything with "happened".`, 'Take "again" away, or ask for an event.')
   function checkQuest(q: QuestDef): void {
     const stage = (ref: string, path: Path) => { if (!pick(q.stages, ref)) unknown(q, path, 'stage', ref, q.stages.map((s) => nameOf(s.id))) }
     q.stages.forEach((s, i) => {

@@ -1,0 +1,18 @@
+id: creature.medium-earth-elemental
+name: Medium Earth Elemental
+text: A piece of the mountain that has noticed you.
+cr: 3
+type: outsider
+subtypes: [earth, elemental, extraplanar]
+alignment: N
+size: medium
+speed: 20
+scores: { str: 20, dex: 8, con: 17, int: 4, wis: 11, cha: 11 }
+hitDice: 4
+hitDie: 10
+bab: 4
+saves: { fort: 4, ref: 1, will: 4 }
+naturalArmor: 9
+attacks: [{ name: Slam, damage: 1d8, types: [bludgeoning] }]
+features: [feature.darkvision, feature.natural-weapons, feature.elemental-traits, feature.earth-mastery, feature.improved-bull-rush, feature.power-attack, feature.cleave]
+skills: { perception: 7, climb: 5, stealth: 4 }

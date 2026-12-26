@@ -1,0 +1,5 @@
+id: feature.reduction-5-good-cold-iron
+name: Damage Reduction 5/good or cold iron
+text: The first 5 points of each hit are ignored, unless the weapon is good or cold iron.
+kind: monster-ability
+reductions: [{ amount: 5, bypass: [good, cold-iron] }]

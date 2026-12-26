@@ -211,6 +211,7 @@ Exactly one way on: `to`, `leave: true`, `check` or `then`.
 | `success` | needed | text | The node it goes on with. |
 | `failure` | needed | text | The node it goes on with. A failure has to lead somewhere too. |
 | `who` |  | main, speaker, best, player | Who rolls. Without it, the setting who-rolls decides. |
+| `worth` |  | number | What a success is worth to the game, such as in experience. 1 is the usual, 0 nothing. Normally 1. |
 
 ## Quest: `quest.`
 
@@ -222,7 +223,7 @@ Exactly one way on: `to`, `leave: true`, `check` or `then`.
 | `start` |  | condition | The quest begins by itself. Otherwise an effect starts it. |
 | `needs` |  | list of { character: character.…, because: text, otherwise: text, even-if: list of hostile } | Characters it cannot do without. Dead, departed or hostile ends the quest, unless there is another way. |
 | `stages` | needed | list of stages |  |
-| `outcomes` | needed | list of { id: text, text: text, status: completed, failed, effects } | The ways it can end. |
+| `outcomes` | needed | list of { id: text, text: text, status: completed, failed, effects, worth: number } | The ways it can end. |
 | `lock-outs` |  | list of lock-outs |  |
 | `reopens` |  | yes or no | An effect may open it again after its end. Normally false. |
 | `missed` |  | known, all, none | Whether the journal lists it if it was missed. Without it, the setting missed-quests decides. |
@@ -266,6 +267,7 @@ Fires when its condition becomes true, at most once per commit.
 | `when` | needed | condition |  |
 | `effects` |  | list of effects |  |
 | `once` |  | yes or no | Only the first time in the whole game. Normally false. |
+| `again` |  | yes or no | Every time something the condition asks for with `happened` happens, as long as the rest of it is met. Not only when it becomes true. Normally false. |
 
 ## Contribution: `contribution.`
 
@@ -365,6 +367,10 @@ Who buys and sells. Terms go from the general to the particular, and the last wo
 | `missed-quests` |  | known, all, none | Which missed quests the journal lists. Normally "known". |
 | `trade` |  | { asks: number, ratio: number } | What merchants ask and pay, if they say nothing else: "asks" is a factor on the worth, "ratio" the share of their own price that they pay. Normally {"asks":1,"ratio":0.5}. |
 | `bag-limit` |  | yes or no | For the game: whether the party can carry only so much. Normally true. |
+| `night` |  | all, rulebook | For the game: what a night gives back. "all" is everything, "rulebook" 1 hit point per level. Normally "all". |
+| `rest` |  | anywhere, camps, nowhere | For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. Normally "anywhere". |
+| `swap` |  | anywhere, camps, nowhere | Normally "camps". |
+| `party-size` |  | number | For the game: how many companions come along at once. Without it, as many as there are. |
 | `priorities` |  | object | Contribution → priority. Overrules what the contribution says itself. |
 | `host` |  | text | A module that exports "host" and "casts". Without it the reference host is used. |
 | `vocabulary` |  | object | For the reference host: the words of the game, and the parties the simulation plays with. |

@@ -1,0 +1,19 @@
+id: creature.bearded-devil
+name: Bearded Devil
+text: A soldier of hell. The glaive keeps you at a distance, and that is the better place to be.
+cr: 5
+type: outsider
+subtypes: [devil, extraplanar]
+alignment: LE
+size: medium
+speed: 40
+scores: { str: 19, dex: 15, con: 19, int: 6, wis: 12, cha: 10 }
+hitDice: 6
+hitDie: 10
+bab: 6
+saves: { fort: 5, ref: 5, will: 2 }
+naturalArmor: 7
+attacks: [{ name: Claw, damage: 1d6, types: [slashing, bludgeoning], count: 2 }]
+features: [feature.darkvision, feature.natural-weapons, feature.devil-traits, feature.reduction-5-good-silver, feature.spell-resistance-16, feature.infernal-wound, feature.thorny-beard, feature.improved-initiative, feature.power-attack, "feature.weapon-focus:item.glaive"]
+skills: { climb: 9, intimidate: 7, perception: 9, sense-motive: 5, stealth: 9 }
+equipment: [{ item: item.glaive }]

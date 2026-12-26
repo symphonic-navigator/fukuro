@@ -14,6 +14,7 @@ import type { Game } from './state.ts'
 /** The world of a game with a clock that can be put forward, and with dice that can be decided. */
 export interface Sim<W> { world: W; late: number; rolls: number[]; force: boolean | null }
 export const simOf = <W>(world: W): Sim<W> => ({ world, late: 0, rolls: [], force: null })
+/** What a deed earns is left out: no condition of a story sees it, and the search would take twice as long. */
 export function simHost<W>(host: Host<W>): Host<Sim<W>> {
   const inside = (sim: Sim<W>, world: W): Sim<W> => (world === sim.world ? sim : { ...sim, world })
   return {

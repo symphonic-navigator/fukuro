@@ -1,0 +1,8 @@
+id: action.call-a-clerk
+name: Call a Clerk
+text: A lemure appears within 30 feet. It has brought no pen.
+cost: swift
+target: { kind: square, range: 30 }
+uses: clerks
+handler: summon
+params: { creatures: [creature.lemure], rounds: 20 }

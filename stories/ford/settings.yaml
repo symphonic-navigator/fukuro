@@ -1,0 +1,5 @@
+id: settings
+# The words and the people come from the rules and from the scene.
+host: ./host.ts
+# How many come along. The others wait at the fire.
+party-size: 3

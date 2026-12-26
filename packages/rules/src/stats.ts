@@ -172,6 +172,13 @@ export function baseParts(w: World, creature: CreatureState, name: string, query
         ...(creature.definition ? [part(w.content.creature(creature.definition).bab, 'hit dice')] : []),
         ...creature.progressions.map((p) => part(Math.floor(BAB[w.content.progression(p.id).bab] * p.level), w.content.progression(p.id).name)),
       ]
+    case 'challenge': {
+      const levels = creature.progressions.filter((p) => p.id.startsWith('class.')).reduce((sum, p) => sum + p.level, 0)
+      const tiers = creature.progressions.filter((p) => p.id.startsWith('path.')).reduce((sum, p) => sum + p.level, 0)
+      // Somebody with nothing but class levels counts one less than their level, and 1/2 at the first.
+      const own = creature.definition ? w.content.creature(creature.definition).cr + levels : Math.max(0.5, levels - 1)
+      return [part(own, 'challenge rating'), part(Math.floor(tiers / 2), 'mythic')]
+    }
     case 'attack': {
       const item = query.weapon ? w.state.items[query.weapon] : undefined
       return [

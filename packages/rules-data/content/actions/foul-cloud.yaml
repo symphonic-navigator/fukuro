@@ -1,0 +1,8 @@
+id: action.foul-cloud
+name: Foul Cloud
+text: Everyone within 10 feet needs a Fortitude save, or can only stagger about for a round. Demons think it smells of home.
+tags: [poison]
+target: { kind: burst, size: 10 }
+uses: cloud
+save: { type: fort, dc: "13 + mod.cha", effect: negates }
+apply: [{ feature: feature.nauseated, duration: { rounds: 1 } }]

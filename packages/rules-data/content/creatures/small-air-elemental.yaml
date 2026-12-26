@@ -1,0 +1,18 @@
+id: creature.small-air-elemental
+name: Small Air Elemental
+text: The wind has got up, and it has got up angry.
+cr: 1
+type: outsider
+subtypes: [air, elemental, extraplanar]
+alignment: N
+size: small
+speed: 100
+scores: { str: 12, dex: 17, con: 12, int: 4, wis: 11, cha: 11 }
+hitDice: 2
+hitDie: 10
+bab: 2
+saves: { fort: 3, ref: 3, will: 0 }
+naturalArmor: 3
+attacks: [{ name: Slam, damage: 1d4, types: [bludgeoning] }]
+features: [feature.darkvision, feature.natural-weapons, feature.elemental-traits, feature.flight, feature.air-mastery, feature.whirlwind, feature.improved-initiative, feature.weapon-finesse]
+skills: { perception: 4, acrobatics: 4, stealth: 4 }

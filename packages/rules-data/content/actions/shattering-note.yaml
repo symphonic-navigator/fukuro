@@ -1,0 +1,7 @@
+id: action.shattering-note
+name: Shattering Note
+text: 2d6 sonic damage in a 15-foot cone, half after a Fortitude save. Glasses and eardrums go first.
+target: { kind: cone, size: 15 }
+uses: shattering
+save: { type: fort, dc: "10 + floor(level / 2) + mod.cha", effect: half }
+damage: [{ dice: 2d6, type: sonic }]
