@@ -1,5 +1,6 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import type { Studio } from '../studio.ts'
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { GamePanels, GameStyles, ScreenView } from '@fukuro/game/view'
+import { code, type Studio } from '../studio.ts'
 import { CameraPanel } from './CameraPanel.tsx'
 import { Files, Help, Settings } from './dialogs.tsx'
 import { Inspector } from './Inspector.tsx'
@@ -24,12 +25,38 @@ export function Pace({ studio }: { studio: Studio }) {
   const { stage } = studio
   return <span className="whitespace-nowrap px-1 text-sm tabular-nums text-dim">{pace === null ? '…' : pace < 10 ? pace.toFixed(1) : Math.round(pace)} fps, {studio.quality}{stage && <span className="max-sm:hidden">, {stage.drawn.width} × {stage.drawn.height}{studio.settings.upscale && ' with FSR'}, {stage.backend}, {stage.effort.toFixed(1)} ms script</span>}</span>
 }
+/** What the game itself puts over the picture while somebody plays. */
+export function Hud({ studio }: { studio: Studio }) {
+  const { backstage, mode, tale } = studio
+  if (mode !== 'play' || !studio.session || tale?.showing || code.panels.length === 0) return null
+  // The strip of a fight is higher than the bar above a walk.
+  const room = { '--game-top': !tale || tale.fighting ? '144px' : '68px', '--game-bottom': '150px' } as CSSProperties
+  return <div className="pointer-events-none absolute inset-0" style={room}><GamePanels panels={code.panels} game={backstage.view()} change={backstage.change} every={backstage.every} calls={backstage.calls} /></div>
+}
+/** The title, the credits: nothing of the Studio but the way back. */
+function OnScreen({ studio }: { studio: Studio }) {
+  const { screens, calls } = studio.backstage
+  useEffect(() => {
+    studio.cover(0, 0, 0, 0)
+    const leave = (event: KeyboardEvent) => { if (event.key === 'Escape') screens.close() }
+    addEventListener('keydown', leave)
+    return () => removeEventListener('keydown', leave)
+  }, [studio, screens])
+  return (
+    <div className="absolute inset-0" data-screen-of-game>
+      <ScreenView screens={screens} calls={calls} />
+      <button className="btn absolute right-2 top-2 opacity-60 hover:opacity-100" title="Back to the Studio (Escape)" onClick={() => screens.close()}>Back to the Studio</button>
+    </div>
+  )
+}
 export function App({ studio }: { studio: Studio }) {
   useSyncExternalStore(studio.subscribe, studio.version)
   const [dialog, setDialog] = useState<'files' | 'settings' | 'help' | null>(null)
   /** On small screens only one side panel is open at a time. */
   const [side, setSide] = useState<'palette' | 'inspector' | null>(null)
   const { editor, mode, notice } = studio
+  const { screens } = studio.backstage
+  const onScreen = screens.now !== null
   const { selection } = editor
   useEffect(() => { document.documentElement.toggleAttribute('data-pad-active', studio.pad.active) }, [studio, studio.pad.active])
   useEffect(() => { if (selection) setSide((now) => (now === 'palette' ? null : now)) }, [selection])
@@ -40,17 +67,19 @@ export function App({ studio }: { studio: Studio }) {
   }, [notice, studio])
 
   useEffect(() => {
-    if (mode !== 'edit') return
+    if (mode !== 'edit' || onScreen) return
     const wide = matchMedia('(min-width: 64rem)')
     const cover = () => (wide.matches ? studio.cover(256, 356, 0, 0) : studio.cover(0, 0, 56, 56))
     cover()
     wide.addEventListener('change', cover)
     return () => wide.removeEventListener('change', cover)
-  }, [mode, studio])
+  }, [mode, studio, onScreen])
 
   return (
     <div className="relative h-full overflow-hidden">
+      <GameStyles css={code.css} />
       <Table studio={studio} />
+      {screens.now ? <OnScreen studio={studio} /> : <><Hud studio={studio} />
       <header className="pointer-events-none absolute inset-x-0 top-0 z-[1] flex items-center gap-2 p-2 *:pointer-events-auto">
         <div className="panel flex min-w-0 items-center gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-3">
           <h1 className="title hidden text-2xl sm:block">Fukuro</h1>
@@ -83,6 +112,7 @@ export function App({ studio }: { studio: Studio }) {
           <div className="pointer-events-none absolute inset-x-0 bottom-16 flex justify-center px-2 lg:bottom-2 lg:left-64 lg:right-[356px]"><PadBar studio={studio} /></div>
         </>
       ) : studio.tale && !studio.tale.fighting ? <Roam studio={studio} tale={studio.tale} /> : <Play studio={studio} />}
+      </>}
       {studio.settings.showCamera && <CameraPanel studio={studio} />}
 
       {notice && (

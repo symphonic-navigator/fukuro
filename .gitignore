@@ -16,3 +16,5 @@ music/*
 assets/heroes/files/*
 !assets/heroes/files/README.md
 /player/
+code/files/*
+!code/files/README.md

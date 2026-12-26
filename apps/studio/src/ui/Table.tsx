@@ -150,6 +150,8 @@ export function Table({ studio }: { studio: Studio }) {
       const typing = (event: KeyboardEvent) => /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)
       const keydown = (event: KeyboardEvent) => {
         if (event.key === 'Shift') studio.setStepping(true)
+        // A screen of the game has the keys for itself.
+        if (studio.backstage.screens.now) return
         if (typing(event) || closed() || document.querySelector('dialog[open]')) return
         const key = event.key.toLowerCase()
         const { editor, commander, desk } = studio
