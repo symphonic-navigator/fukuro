@@ -1,22 +1,24 @@
 // Lets "pnpm story check" play a story with the people of its scene: their skills, their bags.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { itemsForStory, prepare, sceneWorld, storyHost, storyItems, type StoryWords, type StoryWorld } from '@fukuro/crpg'
 import type { Content } from '@fukuro/rules'
 import { hero, rulesContent } from '@fukuro/rules-data'
-import { loadDefinitions, loadRules } from '@fukuro/rules-data/node'
+import { loadDefinitions } from '@fukuro/rules-data/node'
 import type { Host, RawDefinition } from '@fukuro/story'
 import { loadFolder } from '@fukuro/story/node'
 import { readScene } from '../apps/studio/src/scene-file.ts'
 
 export interface SceneHost { rules: Content; host: Host<StoryWorld>; definitions: RawDefinition[]; casts: Record<string, StoryWorld> }
 /**
- * `folder`: import.meta.url of the host.ts. `scene`: a file in "scenes", without ".yaml".
+ * `folder`: import.meta.url of the host.ts, in "stories/<name>" of a game. `scene`: a file in "scenes" of the same game, without ".yaml".
  * `parties`: heroes in place of those in the scene, such as ["fighter 1"]. The validator plays the story with each of them.
  */
 export function sceneHost(folder: string, scene: string, { parties = {}, words = {} }: { parties?: Record<string, string[]>; words?: StoryWords } = {}): SceneHost {
-  const rules = rulesContent(loadDefinitions(), storyItems(loadFolder(fileURLToPath(new URL('.', folder))), loadRules()))
-  const read = readScene(readFileSync(new URL(`../scenes/${scene}.yaml`, import.meta.url), 'utf8'), rules)
+  const own = fileURLToPath(new URL('../../content', folder))
+  const definitions = existsSync(own) ? [...loadDefinitions(), ...loadDefinitions(own)] : loadDefinitions()
+  const rules = rulesContent(definitions, storyItems(loadFolder(fileURLToPath(new URL('.', folder))), rulesContent(definitions)))
+  const read = readScene(readFileSync(new URL(`../../scenes/${scene}.yaml`, folder), 'utf8'), rules)
   if (!read.ok) throw new Error(`scenes/${scene}.yaml: ${read.problem}`)
   const cast = (heroes: string[] | null): StoryWorld => {
     const others = heroes === null ? read.scene.creatures : [

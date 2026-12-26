@@ -1,4 +1,5 @@
 // The whole application without its looks: the scene being edited, the fight being played, settings, files.
+import game from 'virtual:game'
 import definitions from 'virtual:rules-data'
 import stories from 'virtual:stories'
 import { BASE_ASSETS } from '@fukuro/assets-base'
@@ -438,7 +439,7 @@ export class Studio {
     this.album = album
     await this.refresh()
     const last = recall<string | null>('last', null)
-    this.openScene(last && this.scenes[last] ? last : 'cave-lake' in this.scenes ? 'cave-lake' : (Object.keys(this.scenes)[0] ?? null))
+    this.openScene(last && this.scenes[last] ? last : game.start !== undefined && game.start in this.scenes ? game.start : (Object.keys(this.scenes)[0] ?? null))
   }
 }
 const portraitsOf = (scene: Scene, ids: Record<string, string>): Record<string, Portrait> => Object.fromEntries(scene.creatures.flatMap((c) => (c.portrait && ids[c.key] ? [[ids[c.key]!, c.portrait]] : [])))

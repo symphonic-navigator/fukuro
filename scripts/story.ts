@@ -3,11 +3,12 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { checkContent, checkStory, closest, CONDITIONS, EFFECTS, EVENTS, formatProblem, INTERACTIONS, KINDS, keyOf, refsOf, refsOfEffect, runPlaythrough, TEMPLATES, type Kind, type Step } from '../packages/story/src/index.ts'
+import { gameFolder } from '../apps/studio/game-folder.ts'
 import { loadProject, stampFolder, type Project } from '../packages/story/src/node.ts'
 import { Player } from '../packages/story/src/play.ts'
 import { allDefinitions, sitesOf } from '../packages/story/src/sites.ts'
 
-const EXAMPLES = ['packages/story/examples', 'packages/crpg/examples', 'stories'].map((name) => new URL(`../${name}/`, import.meta.url).pathname)
+const FOLDERS = process.env['FUKURO_GAME'] ? [`${gameFolder().stories}/`] : ['packages/story/examples', 'packages/crpg/examples', 'stories'].map((name) => new URL(`../${name}/`, import.meta.url).pathname)
 const HELP = `pnpm story <command>
 
   check [folder] [--json]            find mistakes, play everything through, run the playthroughs
@@ -19,12 +20,12 @@ const HELP = `pnpm story <command>
   stamp [folder]                     add permanent IDs, correct references
 
 A folder is one story: settings.yaml, any other YAML, and hooks.ts if it needs code.
-Without a folder: everything in stories, and the examples of packages/story and packages/crpg.`
+Without a folder: everything in stories; in the engine also the examples of packages/story and packages/crpg.`
 
 const args = process.argv.slice(2)
 const json = args.includes('--json')
 const [command, ...rest] = args.filter((a) => !a.startsWith('--'))
-const folders = (folder: string | undefined): string[] => (folder ? [resolve(folder)] : EXAMPLES.flatMap((dir) => readdirSync(dir, { withFileTypes: true }).filter((it) => it.isDirectory() && it.name !== 'node_modules').map((it) => join(dir, it.name))))
+const folders = (folder: string | undefined): string[] => (folder ? [resolve(folder)] : FOLDERS.filter((dir) => existsSync(dir)).flatMap((dir) => readdirSync(dir, { withFileTypes: true }).filter((it) => it.isDirectory() && it.name !== 'node_modules').map((it) => join(dir, it.name))))
 const fail = (message: string): never => {
   console.error(message)
   process.exit(1)

@@ -1,4 +1,8 @@
 /// <reference types="vite/client" />
+declare module 'virtual:game' {
+  const game: import('../game-folder.ts').GameInfo
+  export default game
+}
 declare module 'virtual:rules-data' {
   const definitions: import('@fukuro/rules-data').RawDefinition[]
   export default definitions

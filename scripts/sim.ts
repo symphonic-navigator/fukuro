@@ -4,13 +4,13 @@
 import { parseArgs } from 'node:util'
 import { begin, describeAll, playOut, prepare, SceneSchema, type Scene } from '../packages/crpg/src/index.ts'
 import { hero } from '../packages/rules-data/src/index.ts'
-import { loadRules } from '../packages/rules-data/src/node.ts'
+import { loadAll } from './content.ts'
 
 const { values } = parseArgs({ options: {
   heroes: { type: 'string', default: 'fighter:1,wizard:1' }, monsters: { type: 'string', default: 'goblin*3' },
   seed: { type: 'string', default: '1' }, runs: { type: 'string', default: '1' }, karmic: { type: 'boolean', default: false },
 } })
-const content = loadRules()
+const content = loadAll()
 const expand = (list: string) => list.split(',').flatMap((entry) => {
   const [name, count] = entry.trim().split('*')
   return Array.from({ length: Number(count ?? 1) }, () => name!)
