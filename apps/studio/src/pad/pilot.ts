@@ -6,7 +6,7 @@ import type { WheelKind } from '../game/desk.ts'
 import { menuItems } from '../game/menu.ts'
 import type { Studio } from '../studio.ts'
 import { USE_WORDS, type Tale } from '../story/tale.ts'
-import { follow, glide, neighbour, settle, type Spot } from './steer.ts'
+import { drawn, follow, glide, neighbour, settle, type Spot } from './steer.ts'
 
 const TURN = 2.4
 const ZOOM = 1.5
@@ -37,8 +37,10 @@ export class Pilot {
   #picked: Hit | null = null
   #seen: unknown[] = []
   #calm = 0
-  /** The way auto move goes on in, as seen on the screen. */
-  #heading: Spot = { x: 0, y: 1 }
+  /** Between the fights the left stick walks, or moves the pointer. Pressing it changes over. */
+  #stick: 'move' | 'pointer' = 'move'
+  /** How high the ground below the pointer is: on a bridge or below it. */
+  #height = 0
   #dragging = false
   /** Where in the book something was taken, to go back there. */
   #taken: HTMLElement | null = null
@@ -119,7 +121,7 @@ export class Pilot {
     if (roaming?.roaming && before.turn !== `roaming ${roaming.leader}`) {
       before.turn = `roaming ${roaming.leader}`
       const at = roaming.leader && roaming.middleOf(roaming.leader)
-      if (at && !this.#inBar() && !desk?.page) this.#jump(at)
+      if (at && !this.#inBar() && !desk?.page) this.#home(roaming)
     }
     const armed = JSON.stringify(roaming ? roaming.armed || null : commander?.armed ?? null)
     if (armed !== before.armed) {
@@ -195,20 +197,21 @@ export class Pilot {
       const id = neighbour(marks.map((_, i) => String(i)), here < 0 ? null : String(here), way)
       if (id === null) return
       this.#picked = marks[Number(id)]!
+      this.#height = this.#picked.point!.height ?? 0
       this.#jump(this.#picked.point!)
     } })
     const use = aim?.do === 'use' && aim.uses.length > 0 ? USE_WORDS[aim.uses[0]!] : 'Look at it'
     return { name: 'roaming', deeds: {
-      'left-stick': { words: tale.auto ? 'Steer' : 'Walk' },
+      'left-stick': { words: this.#stick === 'move' ? 'Walk' : 'Point' },
       a: { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
-      b: { words: tale.auto ? 'Stop' : tale.armed || this.#picked ? 'Never mind' : '', run: () => { if (tale.auto) return tale.setAuto(false); tale.arm(false); this.#picked = null; const at = tale.leader && tale.middleOf(tale.leader); if (at) this.#jump(at) } },
+      b: { words: tale.armed || this.#picked ? 'Never mind' : '', run: () => { tale.arm(false); this.#home(tale) } },
       x: { words: 'Party', run: enter.run }, up: { words: tale.inRounds ? 'Time runs again' : 'Round by round', run: () => tale.setRounds() }, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', run: () => tale.sneak() }, left: enter, right: enter,
       y: tale.inRounds ? { words: 'End round', run: () => tale.endRound() } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: 'Journal', run: () => tale.showJournal(true) },
       lb: next(-1), rb: next(1),
       lt: { words: 'Next hero', run: () => desk.next(), hold: { words: 'Party', after: WHEEL, run: () => desk.setWheel({ kind: 'party', picked: null }) } },
       rt: { words: '', hold: { words: 'Menu', after: WHEEL, run: () => desk.setWheel({ kind: 'menu', picked: null }) } },
-      ls: { words: tale.auto ? 'Stop' : 'Auto move', run: () => this.#autoMove(tale) },
-      rs: { words: 'Back to the party', quiet: true, run: () => { this.#picked = null; const at = tale.leader && tale.middleOf(tale.leader); if (at) this.#jump(at) } },
+      ls: { words: this.#stick === 'move' ? 'Pointer' : 'Move', run: () => this.#changeStick(tale) },
+      rs: { words: 'Back to the party', quiet: true, run: () => this.#home(tale) },
     } }
   }
   /** Answers in a conversation. */
@@ -386,8 +389,11 @@ export class Pilot {
   #point(now: PadState, dt: number): void {
     const { commander, editor } = this.#studio
     const { camera } = this.#stage
-    if (this.#roaming) return this.#lead(this.#roaming, now)
+    const roaming = this.#roaming
+    if (roaming && this.#stick === 'move') return this.#lead(roaming, now)
+    roaming?.steer(null)
     if (now.left.x || now.left.y) {
+      this.#picked = null
       camera.loose = true
       // The camera went somewhere else meanwhile: go on from what is in the picture.
       const middle = this.#middle()
@@ -395,6 +401,9 @@ export class Pilot {
       const size = (this.#studio.session?.scene ?? editor.scene).size
       this.#at = glide(this.#at, now.left, camera.yaw, dt * camera.distance * GLIDE * (this.#hit?.actor ? 0.6 : 1), size)
       this.#pull()
+    } else if (roaming) {
+      const thing = drawn(this.#at, roaming.marks().map(({ point }) => ({ ...point!, reach: 0.8 })))
+      if (thing) this.#settleOn({ x: thing.x, y: thing.y }, dt)
     } else if (commander) {
       const { encounter, creatures } = commander.session.snapshot.state
       const around = Object.keys(encounter?.positions ?? {}).filter((id) => creatures[id] && !creatures[id].dead).flatMap((id) => {
@@ -404,21 +413,41 @@ export class Pilot {
       })
       this.#settleOn(settle(this.#at, around, commander.aimsAtCorner()), dt)
     }
+    if (roaming) return this.#aimAt(roaming)
     this.#pick()
+  }
+  /** The pointer between the fights. It stays on its floor, and goes up a stair with it. */
+  #aimAt(tale: Tale): void {
+    if (!tale.roaming) return
+    const { ground } = tale.deps
+    const place = ground.locate(this.#at.x, this.#at.y, this.#height)
+    if (place) this.#height = ground.heightAt(place)
+    this.#hit = this.#picked ?? tale.hitAt({ ...this.#at, height: this.#height })
+    if (JSON.stringify(tale.hit) !== JSON.stringify(this.#hit)) this.#studio.point(this.#hit)
+  }
+  #changeStick(tale: Tale): void {
+    this.#stick = this.#stick === 'move' ? 'pointer' : 'move'
+    tale.steer(null)
+    this.#home(tale)
+  }
+  /** The pointer and the camera go back to whoever walks in front. */
+  #home(tale: Tale): void {
+    this.#picked = null
+    const at = tale.leader && tale.middleOf(tale.leader)
+    if (!at) return
+    this.#height = at.height ?? 0
+    this.#at = { x: at.x, y: at.y }
+    this.#stage.focus(tale.leader!)
   }
   /** While nobody fights, the stick walks. What is in front of the leader can be used. */
   #lead(tale: Tale, now: PadState): void {
     const { x, y } = now.left
     const strength = Math.hypot(x, y)
-    if (strength > 0) this.#picked = null
-    // With auto move the stick only says where to; they walk on after it was let go.
-    if (tale.auto && strength > 0.3) this.#heading = { x: x / strength, y: y / strength }
-    const way = tale.auto ? this.#heading : strength > 0 ? { x, y } : null
-    tale.head(null)
-    if (way) {
+    if (strength > 0) {
+      this.#picked = null
       const { yaw } = this.#stage.camera
       const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)]
-      tale.steer([way.x * cos + way.y * sin, way.y * cos - way.x * sin])
+      tale.steer([x * cos + y * sin, y * cos - x * sin])
       this.#stage.camera.loose = false
     } else tale.steer(null)
     if (!tale.roaming) return
@@ -426,15 +455,6 @@ export class Pilot {
     const at = this.#hit?.point ?? (tale.leader && tale.middleOf(tale.leader))
     if (at) this.#at = { x: at.x, y: at.y }
     if (JSON.stringify(tale.hit) !== JSON.stringify(this.#hit)) this.#studio.point(this.#hit)
-  }
-  /** Without a push of the stick they go on the way the leader looks. */
-  #autoMove(tale: Tale): void {
-    const at = tale.places[tale.leader ?? '']
-    if (at) {
-      const angle = (at.facing * Math.PI) / 180 - this.#stage.camera.yaw
-      this.#heading = { x: Math.sin(angle), y: Math.cos(angle) }
-    }
-    tale.setAuto()
   }
   #settleOn(goal: Spot, dt: number): void {
     const f = 1 - Math.exp(-dt * 14)
