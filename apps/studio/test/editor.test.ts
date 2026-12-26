@@ -159,3 +159,58 @@ test('marks of the story are placed, moved and removed like everything else', ()
   editor.remove()
   expect(editor.scene.spots).toEqual([])
 })
+
+const drag = (editor: Editor, from: [number, number], ...to: [number, number][]) => {
+  const pressed = editor.press(at(...from), null)
+  for (const point of to) editor.point(at(...point))
+  if (pressed) editor.release()
+  return pressed
+}
+test('a music area is drawn, gets another piece, and is moved and stretched', () => {
+  const editor = make()
+  editor.use({ type: 'music' })
+  drag(editor, [1.1, 0.9], [3, 3], [5.1, 4.2])
+  expect(editor.scene['music-areas']).toEqual([{ key: 'music', shapes: [{ at: [3, 2.5], size: [4, 3] }], music: {} }])
+  expect(editor.area?.key).toBe('music')
+  expect(editor.tool).toEqual({ type: 'select' })
+  expect(editor.overlays(false).squares!.target).toHaveLength(12)
+
+  editor.use({ type: 'music', area: 'music' })
+  drag(editor, [8, 6], [7, 5])
+  expect(editor.area!.shapes[1]).toEqual({ at: [7.5, 5.5], size: [1, 1] })
+
+  expect(drag(editor, [3, 2.5], [4, 2.5])).toBe(true)
+  expect(editor.area!.shapes[0]!.at).toEqual([4, 2.5])
+  // The corner at [6, 4] goes out, the one across from it stays.
+  drag(editor, [6.1, 4.1], [8, 5])
+  expect(editor.area!.shapes[0]).toEqual({ at: [5, 3], size: [6, 4] })
+  for (let i = 0; i < 4; i++) editor.undo()
+  expect(editor.scene['music-areas']).toEqual([])
+  expect(editor.canUndo).toBe(false)
+})
+test('music areas are not in the way of anything else', () => {
+  const editor = make()
+  editor.use({ type: 'music' })
+  drag(editor, [0, 0], [12, 10])
+  // Whoever stands inside can still be picked, and without a selected area the ground belongs to the camera.
+  editor.press(at(2.5, 4.5), editor.prepared.ids['brana']!)
+  editor.release()
+  expect(editor.creature?.key).toBe('brana')
+  editor.select(null)
+  expect(drag(editor, [6, 6], [7, 7])).toBe(false)
+  expect(editor.overlays(false).squares!.zone).toEqual([])
+  editor.use({ type: 'music' })
+  drag(editor, [6, 6], [6, 6])
+  expect(editor.scene['music-areas']).toHaveLength(1)
+  editor.select({ kind: 'music', index: 0 })
+  editor.remove()
+  expect(editor.scene['music-areas']).toEqual([])
+})
+test('music areas survive being saved', () => {
+  const editor = make()
+  editor.use({ type: 'music' })
+  drag(editor, [0, 0], [4, 4])
+  editor.edit((scene) => { scene.hour = 21; scene['music-areas'][0]!.music.calm = { script: 'by-hour', params: { day: 'a', night: 'b' } } })
+  const read = readScene(writeScene(editor.scene), content)
+  expect(read.ok && read.scene).toEqual(editor.scene)
+})

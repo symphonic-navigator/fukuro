@@ -1,10 +1,11 @@
 // The whole application without its looks: the scene being edited, the fight being played, settings, files.
 import game from 'virtual:game'
 import definitions from 'virtual:rules-data'
+import ownMusic from 'virtual:music'
 import stories from 'virtual:stories'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { HERO_ASSETS } from '@fukuro/assets-heroes'
-import { BarSchema, begin, groundOf, openStory, partsNow, prepare, prepareNext, type Bar, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { BarSchema, begin, groundOf, openStory, partsNow, prepare, prepareNext, type Bar, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import type { Story } from '@fukuro/story'
 import { sceneView } from './game/scene-view.ts'
 import { pictureNow, readCard, type Card, type Portrait } from '@fukuro/portraits'
@@ -17,14 +18,16 @@ import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import { readSave, Session, type Beginning } from './game/session.ts'
-import { mixOf } from './game/music.ts'
+import { readLists, writeList } from './game/lists.ts'
+import { Music } from './game/music.ts'
 import { Speaker } from './game/speaker.ts'
 import { Teller } from './game/teller.ts'
 import { Tray, type DiceShown } from './game/tray.ts'
 import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
-import { playDie, playFile, playMusic, playScore } from './sound.ts'
+import { hasTrack } from './recordings.ts'
+import { forgetMusic, playDie, playFile, playMusic, playScore } from './sound.ts'
 import { fileName, readScene, writeScene } from './scene-file.ts'
-import { keep, listScenes, recall, storeScene, storeSave } from './storage.ts'
+import { keep, listMusic, listScenes, recall, storeMusic, storeScene, storeSave } from './storage.ts'
 import { Closeup } from './story/closeup.ts'
 import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale } from './story/tale.ts'
@@ -33,11 +36,13 @@ import { currentActor, look, type AnyCommand } from '@fukuro/rules'
 export const content = rulesContent(definitions, itemsOfStories(stories, definitions))
 export const library = new Library(stories, content)
 export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS)
-const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [] }
+const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], 'music-areas': [] }
 
 /** While playing, the tilt goes along with the zoom: flat beside a figure, steep from afar. Only a part of a large scene shows. */
 const PLAYING: Limits = { near: 6, far: 30, pitch: { near: (20 * Math.PI) / 180, far: (50 * Math.PI) / 180 } }
 const EDITING: Limits = { near: 5, far: 80 }
+/** Seconds in a round, the unit in which the rules count time. */
+const ROUND = 6
 /** For finding out what the limits should be. */
 const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Math.PI) / 180] }
 
@@ -99,7 +104,13 @@ export class Studio {
   /** Stories that cannot be read. */
   #broken = new Set<string>()
   /** Time goes by, in seconds. */
-  tick(seconds: number): void { this.tale?.tick(seconds) }
+  tick(seconds: number): void {
+    this.tale?.tick(seconds)
+    // The party walks into another area, or night falls, without anything else changing on the screen.
+    if (this.mode === 'play' && (this.#unheard += seconds) > 0.25) this.#sound()
+  }
+  #unheard = 0
+  readonly music = new Music(ownMusic.scripts, { has: hasTrack, warn: (text) => this.say(text, true) })
   /** The fight of a story that is on the screen. */
   #fighting = false
 
@@ -121,7 +132,32 @@ export class Studio {
   #sound(): void {
     const { session, tale, settings } = this
     const fighting = tale ? tale.fighting && !tale.outcome : session?.snapshot.state.encounter?.winner === null
-    playMusic(mixOf({ music: this.mode === 'play' ? session?.scene.music : undefined, fighting, talking: Boolean(tale?.talk || tale?.asking), volume: settings.volume * settings.music }))
+    this.#unheard = 0
+    const [volume, state] = [settings.volume * settings.music, tale && !tale.fighting ? tale.now.world.game : session?.snapshot.state]
+    if (this.mode !== 'play' || !session || !state) return playMusic(this.music.mix(null, volume), this.music.box)
+    playMusic(this.music.mix({
+      scene: session.scene, clock: state.clock * ROUND, fighting, talking: Boolean(tale?.talk || tale?.asking), place: this.#whereabouts(session),
+      state: (id) => tale?.story.value(tale.now, id),
+    }, volume), this.music.box)
+  }
+  /** Where the leader is. A fight without a story keeps to where its heroes began. */
+  #whereabouts({ scene }: Session): { x: number; y: number; height?: number } | null {
+    if (this.tale) return this.tale.leader === null ? null : this.tale.middleOf(this.tale.leader)
+    const first = scene.creatures.find((c) => (c.side ?? (c.hero ? 'heroes' : 'monsters')) === 'heroes')
+    return first ? { x: first.at[0] + 0.5, y: first.at[1] + 0.5, height: first.height ?? 0 } : null
+  }
+  /** Plays a track or a list while editing. The same one again, or null: silence. */
+  listen(name: string | null): void {
+    this.music.heard = name === this.music.heard ? null : name
+    this.#changed()
+  }
+  /** Changes a list of tracks or adds one. Null deletes it. */
+  async setList(name: string, list: MusicList | null): Promise<void> {
+    const { [name]: _, ...others } = this.music.lists
+    this.music.box.lists = list ? { ...others, [name]: list } : others
+    if (!list && this.music.heard === name) this.music.heard = null
+    this.#changed()
+    if (!(await storeMusic(name, list && writeList(list)))) this.say('This browser keeps nothing here. The list is gone when the page closes.', true)
   }
   get session(): Session | null { return this.commander?.session ?? null }
   /** Whatever the pointer points for: the story while nobody fights, otherwise the fight. */
@@ -242,6 +278,8 @@ export class Studio {
     this.session?.close()
     this.tray.clear()
     this.#refit = this.mode === 'edit'
+    this.music.begin()
+    forgetMusic()
     this.mode = 'play'
     this.notice = null
     this.inspected = null
@@ -460,6 +498,9 @@ export class Studio {
 
   async refresh(): Promise<void> {
     this.scenes = await listScenes()
+    const { lists, problems } = readLists(await listMusic())
+    this.music.box.lists = lists
+    for (const problem of problems) console.warn(`music/${problem}`)
     this.#changed()
   }
   async openScene(file: string | null): Promise<void> {

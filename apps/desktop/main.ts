@@ -10,6 +10,7 @@ import { answer } from '../studio/scenes-folder.ts'
 
 const PAGES = fileURLToPath(new URL('../studio/dist', import.meta.url))
 const SCENES = process.env['FUKURO_SCENES'] ?? gameFolder().scenes
+const MUSIC = gameFolder().music
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }
 
 // An address of its own, so that saves and settings have a home and nothing listens on the network.
@@ -27,6 +28,10 @@ async function serve(request: Request): Promise<Response> {
   const path = decodeURIComponent(new URL(request.url).pathname)
   if (path === '/__scenes' || path.startsWith('/__scenes/')) {
     const { status, body } = answer(SCENES, request.method, path.slice('/__scenes/'.length), request.method === 'PUT' ? await request.text() : '')
+    return json(status, body)
+  }
+  if (path === '/__music' || path.startsWith('/__music/')) {
+    const { status, body } = answer(MUSIC, request.method, path.slice('/__music/'.length), request.method === 'PUT' ? await request.text() : '', true)
     return json(status, body)
   }
   if (path.startsWith('/__painter/')) {

@@ -1,0 +1,37 @@
+name: The festival green
+size: [36, 22]
+floor: floor.meadow
+mood: day
+begins: walking
+# Two camps with music of their own, and quiet ground between them. By night both play something else.
+hour: 18
+music: { calm: silence }
+music-areas:
+  - key: west-camp
+    name: The camp in the west
+    shapes: [{ at: [8, 11], size: [14, 18] }]
+    music: { calm: { script: by-hour, params: { day: green-by-day, night: green-by-night } } }
+  - key: east-camp
+    name: The camp in the east
+    shapes: [{ at: [28, 11], size: [14, 18] }]
+    music: { calm: { script: by-hour, params: { day: green-by-night, night: green-by-day } } }
+  - key: fire
+    name: By the fire
+    shapes: [{ at: [18, 5], size: [5, 5], round: true }]
+    music: { around: hearth }
+walls:
+  - { asset: wall.palisade, from: [2, 2], to: [14, 2] }
+  - { asset: wall.palisade, from: [22, 2], to: [34, 2] }
+props:
+  - { asset: light.brazier, at: [18, 5] }
+  - { asset: prop.table, at: [7, 7] }
+  - { asset: prop.barrel, at: [10, 7.5] }
+  - { asset: prop.barrel, at: [5, 14] }
+  - { asset: prop.table, at: [29, 7] }
+  - { asset: prop.crate, at: [32, 13], turn: 20 }
+  - { asset: prop.crate, at: [26, 15], turn: 50 }
+  - { asset: tree.oak, at: [3, 19] }
+  - { asset: tree.oak, at: [33, 19] }
+creatures:
+  - { key: brana, hero: fighter 3, at: [18, 12] }
+  - { key: pell, hero: rogue 3, at: [17, 13] }

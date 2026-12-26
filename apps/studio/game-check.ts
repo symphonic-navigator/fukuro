@@ -3,13 +3,14 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { existsSync } from 'node:fs'
 import { BASE_ASSETS } from '@fukuro/assets-base'
-import { factionsOf, groundOf, sceneFaults, squareAt, statesOf, type Scene } from '@fukuro/crpg'
+import { factionsOf, groundOf, musicFaults, sceneFaults, squareAt, statesOf, type Scene } from '@fukuro/crpg'
 import { Catalog } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
 import { loadFolder } from '@fukuro/story/node'
 import { cutSquares, squareKey } from '@fukuro/world'
 import type { GameFolder } from './game-folder.ts'
+import { musicFolderProblems, scriptsIn } from './music-folder.ts'
 import { readScenes } from './scenes-folder.ts'
 import { readScene } from './src/scene-file.ts'
 import { itemsOfStories, Library, type StoryFolder } from './src/story/library.ts'
@@ -38,8 +39,10 @@ export async function sceneProblems(game: GameFolder): Promise<string[]> {
   const catalog = new Catalog(BASE_ASSETS)
   const assets = new Set(BASE_ASSETS.map((asset) => asset.id))
 
+  const scripts = await scriptsIn(game.music)
+
   const checkScene = (scene: Scene): string[] => {
-    const problems: string[] = []
+    const problems = musicFaults(scene, scripts)
     const nameless = [scene.floor, ...(scene.land ? [scene.land] : []), ...scene.walls.map((w) => w.asset), ...scene.props.map((p) => p.asset), ...scene.floors.map((f) => f.asset), ...scene.stairs.map((f) => f.asset), ...scene.objects.map((o) => o.asset)].filter((id) => !assets.has(id))
     for (const id of new Set(nameless)) problems.push(`there is no "${id}" to put down.${among([...assets].filter((known) => known.split('.')[0] === id.split('.')[0]))}`)
     if (nameless.length === 0) {
@@ -84,8 +87,8 @@ export async function sceneProblems(game: GameFolder): Promise<string[]> {
     if (!scene.creatures.some((c) => c.hero && (c.side ?? 'heroes') === 'heroes' && !c.character)) problems.push('nobody is there to play. It needs a creature with "hero" and without "character".')
     return problems
   }
-  return Object.entries(readScenes(game.scenes)).flatMap(([name, text]) => {
+  return [...musicFolderProblems(game.music, scripts), ...Object.entries(readScenes(game.scenes)).flatMap(([name, text]) => {
     const read = readScene(text, content)
     return (read.ok ? checkScene(read.scene) : [read.problem]).map((problem) => `scenes/${name}.yaml: ${problem}`)
-  })
+  })]
 }

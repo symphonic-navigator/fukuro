@@ -1,6 +1,8 @@
 // Plays recordings. Decoded by the browser itself, without the network.
-import { fileBytes, musicFile } from '@fukuro/assets-heroes'
+import { fileBytes } from '@fukuro/assets-heroes'
+import type { Jukebox } from '@fukuro/crpg'
 import { BOUNCES } from '@fukuro/ui'
+import { giveUpOn, trackBytes } from './recordings.ts'
 
 let context: AudioContext | null = null
 const known = new Map<string, Promise<AudioBuffer>>()
@@ -50,59 +52,93 @@ export function playFile(name: string, volume: number, done?: () => void): () =>
   return stop
 }
 
-/** Seconds in which one music goes over into another, and the end of a piece into its beginning. */
+/** Seconds in which one music goes over into another, and the end of a piece into the beginning of the next. */
 const FADE = 1.4
 const LOOP = 2.5
-interface Track { gain: GainNode; level: number; again: ReturnType<typeof setTimeout> | null; playing: AudioBufferSourceNode[]; gone: ReturnType<typeof setTimeout> | null }
-const tracks = new Map<string, Track>()
-/** Plays exactly this music, by name with its loudness. What is not named fades out, and what sounds already goes on. */
-export function playMusic(mix: Record<string, number>): void {
-  const wanted = Object.entries(mix).filter(([name]) => musicFile(name) !== null)
-  if (wanted.length === 0 && tracks.size === 0) return
+/** The next piece is made ready this many seconds before it is needed. */
+const AHEAD = 15
+interface Channel { gain: GainNode; level: number; again: ReturnType<typeof setTimeout> | null; playing: AudioBufferSourceNode[]; gone: ReturnType<typeof setTimeout> | null; /** What plays, and when its first note was or would have been. */ now: { track: string; since: number } | null }
+const channels = new Map<string, Channel>()
+/** Where a music was when it went silent. It goes on there. */
+const left = new Map<string, { track: string; at: number }>()
+export const forgetMusic = (): void => left.clear()
+/** Plays exactly this music: tracks and lists by name, with their loudness. What is not named fades out, and what sounds already goes on. */
+export function playMusic(mix: Record<string, number>, box: Jukebox): void {
+  const wanted = Object.entries(mix).filter(([name]) => box.now(name) !== null)
+  if (wanted.length === 0 && channels.size === 0) return
   void awake().then((own) => {
-    for (const [name, track] of tracks) if (!wanted.some(([other]) => other === name)) fade(own, name, track, 0)
+    for (const [name, channel] of channels) if (!wanted.some(([other]) => other === name)) fade(own, name, channel, 0)
     for (const [name, level] of wanted) {
-      const track = tracks.get(name) ?? begin(own, name)
-      if (track.level !== level) fade(own, name, track, level)
+      const channel = channels.get(name) ?? begin(own, name, box)
+      if (channel.level !== level) fade(own, name, channel, level)
     }
   }).catch((reason: unknown) => console.warn('No music:', reason))
 }
-function fade(own: AudioContext, name: string, track: Track, level: number): void {
-  if (track.level === level && (level > 0 || track.gone)) return
-  track.level = level
-  track.gain.gain.setTargetAtTime(level, own.currentTime, FADE / 4)
-  if (track.gone) clearTimeout(track.gone)
-  track.gone = level > 0 ? null : setTimeout(() => {
-    if (track.again) clearTimeout(track.again)
-    for (const source of track.playing) source.stop()
-    track.gain.disconnect()
-    tracks.delete(name)
+function fade(own: AudioContext, name: string, channel: Channel, level: number): void {
+  if (channel.level === level && (level > 0 || channel.gone)) return
+  channel.level = level
+  channel.gain.gain.setTargetAtTime(level, own.currentTime, FADE / 4)
+  if (channel.gone) clearTimeout(channel.gone)
+  channel.gone = level > 0 ? null : setTimeout(() => {
+    if (channel.again) clearTimeout(channel.again)
+    if (channel.now) left.set(name, { track: channel.now.track, at: own.currentTime - channel.now.since })
+    for (const source of channel.playing) source.stop()
+    channel.gain.disconnect()
+    channels.delete(name)
   }, FADE * 1600)
 }
-function begin(own: AudioContext, name: string): Track {
+function begin(own: AudioContext, name: string, box: Jukebox): Channel {
   const gain = own.createGain()
   gain.gain.value = 0
   gain.connect(own.destination)
-  const track: Track = { gain, level: 0, again: null, playing: [], gone: null }
-  tracks.set(name, track)
-  // The end of a piece fades into its beginning.
-  const round = (buffer: AudioBuffer, first: boolean) => {
-    if (tracks.get(name) !== track) return
+  const channel: Channel = { gain, level: 0, again: null, playing: [], gone: null, now: null }
+  channels.set(name, channel)
+  const over = () => channels.get(name) !== channel
+  // Whole songs are large once they are decoded, so nothing is kept that does not play. What cannot be read is passed over.
+  const ready = async (choose: () => string | null, had?: { track: string; buffer: AudioBuffer }): Promise<{ track: string; buffer: AudioBuffer } | null> => {
+    for (let track = choose(); track !== null; track = choose()) {
+      if (track === had?.track) return had
+      try {
+        return { track, buffer: await own.decodeAudioData(await trackBytes(track)) }
+      } catch (reason) {
+        giveUpOn(track, reason)
+      }
+    }
+    return null
+  }
+  const wait = (seconds: number, then: () => void) => { channel.again = setTimeout(then, Math.max(0, seconds) * 1000) }
+  const round = (piece: { track: string; buffer: AudioBuffer }, first: boolean, from = 0) => {
+    if (over()) return
+    const { track, buffer } = piece
     const [source, own1, now] = [own.createBufferSource(), own.createGain(), own.currentTime]
     const loop = Math.min(LOOP, buffer.duration / 4)
+    const end = now + buffer.duration - from
     source.buffer = buffer
     own1.gain.setValueAtTime(first ? 1 : 0, now)
     if (!first) own1.gain.linearRampToValueAtTime(1, now + loop)
-    own1.gain.setValueAtTime(1, now + buffer.duration - loop)
-    own1.gain.linearRampToValueAtTime(0, now + buffer.duration)
+    own1.gain.setValueAtTime(1, end - loop)
+    own1.gain.linearRampToValueAtTime(0, end)
     source.connect(own1).connect(gain)
-    source.onended = () => { track.playing = track.playing.filter((other) => other !== source) }
-    source.start()
-    track.playing.push(source)
-    track.again = setTimeout(() => round(buffer, false), (buffer.duration - loop) * 1000)
+    source.onended = () => { channel.playing = channel.playing.filter((other) => other !== source) }
+    source.start(0, from)
+    channel.playing.push(source)
+    channel.now = { track, since: now - from }
+    wait(end - loop - AHEAD - now, () => {
+      const coming = ready(() => box.peek(name), piece)
+      wait(end - loop - own.currentTime, () => void coming.then((next) => {
+        if (over() || !next) return
+        box.next(name)
+        round(next, false)
+      }))
+    })
   }
-  decoded(own, musicFile(name)!).then((buffer) => round(buffer, true)).catch((reason: unknown) => console.warn('No music:', reason))
-  return track
+  void ready(() => box.now(name)).then((piece) => {
+    if (!piece) return
+    const was = left.get(name)
+    const from = was?.track === piece.track && was.at < piece.buffer.duration - 2 * LOOP ? was.at : 0
+    round(piece, true, from)
+  })
+  return channel
 }
 
 /** Tones that are worked out on the spot. */

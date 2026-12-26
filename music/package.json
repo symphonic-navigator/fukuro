@@ -1,0 +1,9 @@
+{
+  "name": "@fukuro/music",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lists of tracks, and scripts that choose the music",
+  "license": "MPL-2.0",
+  "type": "module",
+  "dependencies": { "@fukuro/crpg": "workspace:*" }
+}

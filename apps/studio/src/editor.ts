@@ -1,9 +1,9 @@
 // The scene being built: every change is one step that can be undone. Knows nothing about React or the stage.
-import { battleMap, prepare, type Scene, type SceneCreature } from '@fukuro/crpg'
+import { battleMap, inMusicArea, prepare, type MusicArea, type Scene, type SceneCreature } from '@fukuro/crpg'
 import { inSlot, look, SLOTS, type BattleMap, type Content, type GameState, type ItemSpec, type Slot } from '@fukuro/rules'
 import type { Catalog, Hit, Overlays } from '@fukuro/render'
 
-export type Selection = { kind: 'creature'; key: string } | { kind: 'wall' | 'prop' | 'secret' | 'spot'; index: number } | null
+export type Selection = { kind: 'creature'; key: string } | { kind: 'wall' | 'prop' | 'secret' | 'spot' | 'music'; index: number } | null
 export type Tool =
   | { type: 'select' }
   | { type: 'creature'; entry: Omit<SceneCreature, 'key' | 'at'> }
@@ -11,6 +11,8 @@ export type Tool =
   | { type: 'wall'; asset: string }
   | { type: 'rough' }
   | { type: 'secret' }
+  /** Draws a new area, or another piece of the area with this key. */
+  | { type: 'music'; area?: string }
   | { type: 'spot'; /** A dialogue or a place of the story. */ opens: string }
 type At = [number, number]
 const near = (value: number, step: number) => Math.round(value / step) * step
@@ -32,7 +34,7 @@ export class Editor {
   #prepared: { scene: Scene; state: GameState; ids: Record<string, string> } | null = null
   #map: { scene: Scene; map: BattleMap } | null = null
   /** A running drag: the scene before it, and where it began. */
-  #drag: { before: Scene; from: { x: number; y: number }; what: 'move' | 'wall' | 'rough'; clear?: boolean; origin?: At } | null = null
+  #drag: { before: Scene; from: { x: number; y: number }; what: 'move' | 'wall' | 'rough' | 'music' | 'corner'; clear?: boolean; origin?: At; /** Which piece of an area. */ piece?: number } | null = null
 
   constructor(content: Content, catalog: Catalog, scene: Scene, file: string | null = null) {
     this.content = content
@@ -91,8 +93,8 @@ export class Editor {
     if (!selection) return true
     return selection.kind === 'creature' ? this.scene.creatures.some((c) => c.key === selection.key) : selection.index < this.#listOf(this.scene, selection.kind).length
   }
-  #listOf(scene: Scene, kind: 'wall' | 'prop' | 'secret' | 'spot'): unknown[] {
-    return { wall: scene.walls, prop: scene.props, secret: scene.secrets, spot: scene.spots }[kind]
+  #listOf(scene: Scene, kind: 'wall' | 'prop' | 'secret' | 'spot' | 'music'): unknown[] {
+    return { wall: scene.walls, prop: scene.props, secret: scene.secrets, spot: scene.spots, music: scene['music-areas'] }[kind]
   }
   select(selection: Selection): void {
     this.selection = selection
@@ -218,6 +220,10 @@ export class Editor {
       this.#drag = { before: this.scene, from, what: 'wall', origin }
       return true
     }
+    if (tool.type === 'music') {
+      this.#drag = { before: this.scene, from, what: 'music', origin: [near(from.x, 0.5), near(from.y, 0.5)] }
+      return true
+    }
     if (tool.type === 'rough' && hit.square) {
       this.#drag = { before: this.scene, from, what: 'rough', clear: this.scene.difficult.includes(`${hit.square.x},${hit.square.y}`) }
       this.#dragTo(hit)
@@ -226,14 +232,39 @@ export class Editor {
     }
     if (tool.type !== 'select') return false
     const key = creatureId ? Object.entries(this.prepared.ids).find(([, id]) => id === creatureId)?.[0] : undefined
+    // Areas are large. They can only be taken hold of while one of them is selected; otherwise the camera would stick to them.
+    const drawing = this.selection?.kind === 'music' ? this.selection : null
     // A secret lies in or under something else, so it comes first.
     const here = (list: { at: At }[]) => (hit.square ? list.findIndex(({ at }) => Math.floor(at[0]) === hit.square!.x && Math.floor(at[1]) === hit.square!.y) : -1)
     const [secret, spot] = [here(this.scene.secrets), here(this.scene.spots)]
     this.selection = key ? { kind: 'creature', key } : secret >= 0 ? { kind: 'secret', index: secret } : spot >= 0 ? { kind: 'spot', index: spot } : hit.thing && (hit.thing.kind === 'wall' || hit.thing.kind === 'prop') ? { kind: hit.thing.kind, index: hit.thing.index } : null
+    if (!this.selection && drawing) {
+      this.selection = drawing
+      return this.#grab(from)
+    }
     if (this.selection) this.#drag = { before: this.scene, from, what: 'move' }
     this.#changed()
     return this.selection !== null
   }
+  /** Takes a corner or the whole of a piece of a music area. */
+  #grab(from: { x: number; y: number }): boolean {
+    const areas = this.scene['music-areas']
+    const { area } = this
+    const corner = area ? area.shapes.flatMap(({ at: [cx, cy], size: [w, h], turn, round }, piece) => (turn || round ? [] : [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => ({ piece, far: Math.hypot(cx + (i! * w) / 2 - from.x, cy + (j! * h) / 2 - from.y), origin: [cx - (i! * w) / 2, cy - (j! * h) / 2] as At })))).sort((a, b) => a.far - b.far)[0] : undefined
+    const index = area && inMusicArea(area, from.x, from.y) ? areas.indexOf(area) : areas.findIndex((it) => inMusicArea(it, from.x, from.y))
+    if (corner && corner.far < 0.8) {
+      this.selection = { kind: 'music', index: areas.indexOf(area!) }
+      this.#drag = { before: this.scene, from, what: 'corner', piece: corner.piece, origin: corner.origin }
+    } else if (index >= 0) {
+      this.selection = { kind: 'music', index }
+      this.#drag = { before: this.scene, from, what: 'move', piece: areas[index]!.shapes.findIndex((shape) => inMusicArea({ ...areas[index]!, shapes: [shape] }, from.x, from.y)) }
+    } else this.selection = null
+    this.#changed()
+    return this.selection !== null
+  }
+  /** The selected music area. */
+  get area(): MusicArea | null { return this.selection?.kind === 'music' ? (this.scene['music-areas'][this.selection.index] ?? null) : null }
+  #within(at: At): At { return [Math.max(0, Math.min(this.scene.size[0], at[0])), Math.max(0, Math.min(this.scene.size[1], at[1]))] }
   #dragTo(hit: Hit): void {
     const drag = this.#drag!
     const { x, y } = hit.point!
@@ -255,6 +286,21 @@ export class Editor {
       this.scene = next
       return
     }
+    if (drag.what === 'music' || drag.what === 'corner') {
+      const [a, b] = [this.#within(drag.origin!), this.#within([near(x, 0.5), near(y, 0.5)])]
+      const size: At = [Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])]
+      // Less than a square is a slip of the hand.
+      if (size[0] < 1 || size[1] < 1) return
+      const shape = { at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as At, size }
+      const areas = next['music-areas']
+      const wanted = this.tool.type === 'music' ? this.tool.area : undefined
+      const old = drag.what === 'corner' ? this.area : areas.find((area) => area.key === wanted)
+      if (drag.what === 'corner') areas.find((area) => area.key === old!.key)!.shapes[drag.piece!] = shape
+      else if (old) old.shapes.push(shape)
+      else areas.push({ key: this.#freeKey('music', areas), shapes: [shape], music: {} })
+      this.scene = next
+      return
+    }
     const [dx, dy] = [x - drag.from.x, y - drag.from.y]
     const { selection } = this
     if (selection?.kind === 'creature') {
@@ -266,6 +312,9 @@ export class Editor {
     } else if (selection?.kind === 'secret' || selection?.kind === 'spot') {
       const secret = (selection.kind === 'spot' ? next.spots : next.secrets)[selection.index]!
       secret.at = this.#inside([Math.round(secret.at[0] + dx), Math.round(secret.at[1] + dy)])
+    } else if (selection?.kind === 'music') {
+      const shape = next['music-areas'][selection.index]!.shapes[drag.piece!]!
+      shape.at = this.#within([shape.at[0] + near(dx, 0.5), shape.at[1] + near(dy, 0.5)])
     } else if (selection?.kind === 'wall') {
       const wall = next.walls[selection.index]!
       const by: At = [near(dx, 0.5), near(dy, 0.5)]
@@ -283,6 +332,12 @@ export class Editor {
     }
     this.#past = [...this.#past.slice(-99), drag.before]
     this.#future = []
+    if (drag.what === 'music') {
+      const areas = this.scene['music-areas']
+      const { tool } = this
+      const index = tool.type === 'music' && tool.area !== undefined ? areas.findIndex((area) => area.key === tool.area) : areas.length - 1
+      return this.select({ kind: 'music', index })
+    }
     this.#changed()
   }
   /** A click that dragged nothing: puts down what the tool holds. */
@@ -314,13 +369,19 @@ export class Editor {
   }
 
   overlays(showBlocked: boolean): Overlays {
-    const { hit, tool } = this
+    const { hit, tool, area } = this
+    const zone = tool.type === 'music' || area ? this.#squaresOf(this.scene['music-areas']) : []
     const hover = tool.type !== 'select' && hit?.square ? [`${hit.square.x},${hit.square.y}`] : []
     const creature = this.creature
     return {
       active: creature ? this.prepared.ids[creature.key]! : null,
-      squares: { hover, found: [...this.scene.secrets, ...this.scene.spots].map(({ at }) => `${Math.floor(at[0])},${Math.floor(at[1])}`), ...(showBlocked ? { blocked: this.map.walls, danger: this.map.obstacles } : {}), ...(tool.type === 'rough' ? { far: this.scene.difficult } : {}), target: this.#outline() },
+      squares: { hover, zone, found: [...this.scene.secrets, ...this.scene.spots].map(({ at }) => `${Math.floor(at[0])},${Math.floor(at[1])}`), ...(showBlocked ? { blocked: this.map.walls, danger: this.map.obstacles } : {}), ...(tool.type === 'rough' ? { far: this.scene.difficult } : {}), target: this.#outline() },
     }
+  }
+  /** Squares whose middle lies in one of these areas. */
+  #squaresOf(areas: readonly MusicArea[]): string[] {
+    const [width, height] = this.scene.size
+    return Array.from({ length: width * height }, (_, i) => [i % width, Math.floor(i / width)] as const).filter(([x, y]) => areas.some((area) => inMusicArea(area, x + 0.5, y + 0.5))).map(([x, y]) => `${x},${y}`)
   }
   /** Squares of the selected wall or prop. */
   #outline(): string[] {
@@ -328,6 +389,7 @@ export class Editor {
     if (!selection || selection.kind === 'creature') return []
     if (selection.kind === 'secret') return [scene.secrets[selection.index]!.at.map(Math.floor).join(',')]
     if (selection.kind === 'spot') return [scene.spots[selection.index]!.at.map(Math.floor).join(',')]
+    if (selection.kind === 'music') return this.#squaresOf([scene['music-areas'][selection.index]!])
     const { land: _land, ...open } = scene
     const alone: Scene = { ...open, walls: selection.kind === 'wall' ? [scene.walls[selection.index]!] : [], props: selection.kind === 'prop' ? [scene.props[selection.index]!] : [] }
     const map = battleMap(alone, (asset) => ({ ...this.catalog.footprint(asset), blocks: 'movement' }))
