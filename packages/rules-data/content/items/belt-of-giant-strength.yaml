@@ -4,3 +4,4 @@ text: +2 Strength.
 slot: belt
 features: [feature.belt-of-giant-strength]
 price: 4000
+weight: 1

@@ -2,7 +2,8 @@
 import { change, execute, type Content, type GameEvent, type GameState, type Point } from '@fukuro/rules'
 import { cutSquares, findWay, WALKER } from '@fukuro/world'
 import { layerSecrets, locationIn, statesOf } from './ground.ts'
-import { freePlace, newRun, placeOfSquare, sideOf, type RunDeps } from './run.ts'
+import { layBodies, layLoot } from './loot.ts'
+import { fillChests, freePlace, newRun, placeOfSquare, sideOf, type RunDeps } from './run.ts'
 import type { ObjectState } from './scene.ts'
 import type { StoryWorld } from './story.ts'
 
@@ -12,10 +13,10 @@ export function sceneWorld({ scene, ground, content }: RunDeps, prepared: { stat
   const cast = scene.creatures.filter((c) => c.character !== undefined && ids[c.key])
   const members = new Set(state.party.map((m) => m.creature))
   const world: StoryWorld = {
-    ...newRun(), game: state, stash: {}, creatures: Object.fromEntries(cast.map((c) => [c.character!, ids[c.key]!])),
+    ...newRun(), game: state, creatures: Object.fromEntries(cast.map((c) => [c.character!, ids[c.key]!])),
     here: cast.filter((c) => !c.away && !members.has(ids[c.key]!)).map((c) => c.character!), objects: statesOf(scene) as Record<string, ObjectState>,
   }
-  return arrivals({ ...world, places: {} }, { scene, ground, content }, ids, scene.creatures.filter((c) => !c.away).map((c) => c.key))
+  return arrivals(fillChests({ ...world, places: {} }, { scene, content }), { scene, ground, content }, ids, scene.creatures.filter((c) => !c.away).map((c) => c.key))
 }
 /** Whoever has come without having a place yet gets the one of the scene, or one beside the party. Those who left lose theirs. */
 export function arrivals(world: StoryWorld, { scene, ground, content }: RunDeps, ids: Readonly<Record<string, string>>, keys?: readonly string[]): StoryWorld {
@@ -29,6 +30,7 @@ export function arrivals(world: StoryWorld, { scene, ground, content }: RunDeps,
     next.places[id] = freePlace(next, { ground, content }, id, entry ? locationIn(ground, entry) : (beside ?? { x: 0.5, y: 0.5, layer: 0 }), Math.round((Math.atan2(dx, dy) * 180) / Math.PI))
   }
   if (keys) return next
+  Object.assign(next, layBodies(next, content))
   const staying = new Set(Object.values(world.creatures).filter((id) => !visible(world).includes(id)))
   for (const id of staying) if (!world.game.creatures[id]?.dead) { delete next.places[id] }
   return next
@@ -75,21 +77,19 @@ export function beginFight(world: StoryWorld, against: readonly string[], { scen
   if (result.status !== 'done') return { ok: false, reason: result.status === 'rejected' ? result.reason : 'the rules ask something first' }
   return { ok: true, state: result.state, events: result.events }
 }
-/** After a fight: the world with everybody where it left them. The heroes who are left pick up what lies around, and help up those who only fell. */
+/** After a fight: the world with everybody where it left them. Those who only fell get up, and what the fallen had lies there for whoever wants it. */
 export function endFight(before: StoryWorld, fought: GameState, { ground, content }: RunDeps): StoryWorld {
   const places = { ...before.places }
   const { map, positions } = fought.encounter ?? { map: null, positions: {} }
   if (map) for (const [id, at] of Object.entries(positions)) places[id] = placeOfSquare(ground, map, at, sideOf(fought, content, id), places[id]?.facing)
   const { state } = change(fought, content, (w) => {
-    const finder = w.state.party.map((m) => m.creature).find((id) => w.isUp(id))
-    if (finder) for (const item of Object.values(w.state.items)) if (item.where.at === 'ground') item.where = { at: 'carried', creature: finder }
     if (w.state.encounter?.winner === 'heroes') for (const { creature } of w.state.party) if (!w.creature(creature).dead && w.hp(creature) < 1) w.heal(creature, 1 - w.hp(creature), creature)
     w.state.pending = null
     w.state.zones = {}
     for (const instance of Object.values(w.state.instances)) if (instance.bearer.kind === 'zone') delete w.state.instances[instance.id]
     w.touch()
   })
-  return { ...before, game: state, places, walks: {}, march: { ...before.march, trail: [] } }
+  return layLoot(before, { ...before, game: state, places, walks: {}, march: { ...before.march, trail: [] } }, map, { ground, content })
 }
 /** Creatures without a part in the story who are against the party, and still up. */
 export function foesHere(world: StoryWorld, { ground }: RunDeps): string[] {

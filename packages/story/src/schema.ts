@@ -166,6 +166,10 @@ export const ItemSchema = z.strictObject({
   id: idOf('item'), ...Common, name: z.string(), groups: z.array(idOf('group')).default([]),
   /** Must not get lost: only an effect takes it away. */
   story: z.boolean().default(false),
+  /** For the game, in the coin its prices are in. Without it nobody buys or sells it, unless a merchant names a price. */
+  price: z.number().min(0).optional(),
+  /** For the game. */
+  weight: z.number().min(0).optional(),
   /** Ways to get it in the world, other than by an effect. The simulation uses them. */
   sources: z.array(z.strictObject({ where: z.string(), when: ConditionSchema.optional(), again: z.boolean().default(false) })).default([]),
 })
@@ -316,6 +320,57 @@ export const ContributionSchema = z.strictObject({
 })
 export type ContributionDef = z.infer<typeof ContributionSchema>
 
+// ---- trade ----
+
+const Terms = {
+  /** The price is so many times the worth. */
+  asks: z.number().min(0).optional(),
+  /** What the merchant pays, as a share of what the same merchant would ask. */
+  ratio: z.number().min(0).optional(),
+}
+export const StockSchema = z.strictObject({
+  id: Inner, item: idOf('item'),
+  /** How many there are. Without it there is no end. */
+  count: z.number().int().min(1).optional(),
+  /** In place of what it is worth. */
+  price: z.number().min(0).optional(),
+  ...Terms,
+  /** Only on the shelf while this is met. */
+  when: ConditionSchema.optional(),
+  /** For the game: what is special about this one, such as { enhancement: 1 }. */
+  as: Params.optional(),
+})
+export type StockDef = z.infer<typeof StockSchema>
+export const ArticleSchema = z.strictObject({
+  /** An item, or a group of them. */
+  of: idOf('item', 'group'),
+  /** In place of what it is worth. */
+  price: z.number().min(0).optional(),
+  ...Terms,
+  /** The merchant does not buy it, and says why. */
+  refuses: z.string().optional(),
+  /** Only while this is met. */
+  when: ConditionSchema.optional(),
+})
+export type ArticleDef = z.infer<typeof ArticleSchema>
+export const MerchantSchema = z.strictObject({
+  id: idOf('merchant'), ...Common,
+  /** What the shop is called. Without it, the name of the character. */
+  name: z.string().optional(),
+  /** Who sells. Whoever is dead, gone or hostile does not. Without it nobody has to be there. */
+  character: idOf('character').optional(),
+  ...Terms,
+  /** What is on the shelf. */
+  stock: z.array(StockSchema).default([]),
+  /** Other terms for single items and groups, also for what the merchant only buys. The last one that fits has the last word, but an entry in the stock knows better. */
+  articles: z.array(ArticleSchema).default([]),
+  /** The shelves are full again after so much time. */
+  restock: DurationSchema.optional(),
+  /** Code that has its say each time before the shop opens. */
+  hooks: z.array(HookUse).default([]),
+})
+export type MerchantDef = z.infer<typeof MerchantSchema>
+
 // ---- tests as content ----
 
 export const PlayStepSchema = z.union([
@@ -359,6 +414,10 @@ export const SettingsSchema = z.strictObject({
   'unconscious-for': DurationSchema.default({ hours: 8 }),
   /** Which missed quests the journal lists. */
   'missed-quests': z.enum(['known', 'all', 'none']).default('known'),
+  /** What merchants ask and pay, if they say nothing else: "asks" is a factor on the worth, "ratio" the share of their own price that they pay. */
+  trade: z.strictObject({ asks: z.number().min(0).default(1), ratio: z.number().min(0).default(0.5) }).default({ asks: 1, ratio: 0.5 }),
+  /** For the game: whether the party can carry only so much. */
+  'bag-limit': z.boolean().default(true),
   /** Contribution → priority. Overrules what the contribution says itself. */
   priorities: z.record(z.string(), z.number()).default({}),
   /** A module that exports "host" and "casts". Without it the reference host is used. */
@@ -369,9 +428,9 @@ export const SettingsSchema = z.strictObject({
 })
 export type Settings = z.infer<typeof SettingsSchema>
 
-export type Definition = StateDef | CharacterDef | GroupDef | ItemDef | PlaceDef | DialogueDef | QuestDef | ReactionDef | ContributionDef | PlaythroughDef
+export type Definition = StateDef | CharacterDef | GroupDef | ItemDef | PlaceDef | DialogueDef | QuestDef | ReactionDef | ContributionDef | MerchantDef | PlaythroughDef
 export const SCHEMAS: Record<Kind, z.ZodType> = {
   state: StateSchema, character: CharacterSchema, group: GroupSchema, item: ItemSchema, place: PlaceSchema, dialogue: DialogueSchema,
-  quest: QuestSchema, reaction: ReactionSchema, contribution: ContributionSchema, playthrough: PlaythroughSchema,
+  quest: QuestSchema, reaction: ReactionSchema, contribution: ContributionSchema, merchant: MerchantSchema, playthrough: PlaythroughSchema,
 }
 export const isKind = (text: string): text is Kind => (KINDS as readonly string[]).includes(text)

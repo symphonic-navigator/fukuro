@@ -7,6 +7,7 @@ export {
   asList, buildContent, checkContent, ContentError, defineActionHandler, defineHandler, formatIssue,
   type ActionHandler, type AnyHandler, type Content, type ContentPack, type Handler, type Issue,
 } from './content.ts'
+export * from './containers.ts'
 export { CORE } from './core.ts'
 export { DiceState, hopedDice, karmicDice, rollDie, scriptedDice, seededDice } from './dice.ts'
 export type { EventBody, EventOf, GameEvent } from './events.ts'
@@ -20,5 +21,5 @@ export * from './schema.ts'
 export * from './secrets.ts'
 export * as space from './space.ts'
 export * from './state.ts'
-export { armorCheckPenalty, checkKind, checkNames, type CheckKind, resizeDamage, sizeOf, skillRanks, SPACE } from './stats.ts'
+export { armorCheckPenalty, checkKind, checkNames, type CheckKind, heavyLoad, resizeDamage, sizeOf, skillRanks, SPACE } from './stats.ts'
 export { QuestionSignal, Refusal, RuleError, World, type Active, type ActionContext, type CheckResult, type HandlerContext, type Query, type Question } from './world.ts'

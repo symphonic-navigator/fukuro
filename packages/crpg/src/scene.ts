@@ -1,11 +1,11 @@
 // A scene as data: what stands where. Coordinates count squares, (0, 0) is the outer corner of the first one,
 // heights count feet, and nothing has to sit on the grid. The ground and the squares of a fight are worked out from the shapes.
-import { addHero, addMonster, change, execute, hide, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, karmicDice, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type World } from '@fukuro/rules'
+import { addHero, addItem, addMonster, BAG, change, container, COPPER, execute, hide, placeFor, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, karmicDice, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type World } from '@fukuro/rules'
 import { PortraitSchema } from '@fukuro/portraits'
 import { z } from 'zod'
 import { cutSquares } from '@fukuro/world'
 import { groundOf, layerSecrets, squareAt, statesOf, type FootprintOf, type LandOf } from './ground.ts'
-import { joinParty, leaveParty } from './party.ts'
+import { joinParty, leaveParty, purseOf } from './party.ts'
 
 const Where = z.tuple([z.number(), z.number()])
 /** Feet above the ground. Whatever says nothing stands on the lowest floor. */
@@ -27,6 +27,10 @@ export const SceneCreatureSchema = z.strictObject({
   controller: z.enum(['player', 'ai']).optional(),
   /** Replaces the usual equipment of a monster. */
   equipment: z.array(ItemSpecSchema).optional(),
+  /** Things it has with it but does not use. Whoever beats it finds them. */
+  loot: z.array(ItemSpecSchema).optional(),
+  /** In gold pieces. */
+  money: z.number().min(0).optional(),
   /** Key of the creature this one belongs to, as its pet. */
   belongsTo: z.string().optional(),
   /** Does not know that a fight is coming. */
@@ -86,6 +90,13 @@ const Thing = {
 export const SceneObjectSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('door'), ...Thing, asset: z.string().default('door.oak'), from: Where, to: Where, thickness: z.number().min(0.2).max(3).default(0.4), state: z.enum(DOOR_STATES).default('closed') }),
   z.strictObject({ kind: z.literal('trapdoor'), ...Thing, asset: z.string().default('door.hatch'), at: Where, size: Where.default([1, 1]), turn: z.number().default(0), state: z.enum(DOOR_STATES).default('closed') }),
+  z.strictObject({
+    kind: z.literal('chest'), ...Thing, asset: z.string().default('prop.chest'), at: Where, turn: z.number().default(0), state: z.enum(DOOR_STATES).default('closed'),
+    /** What lies in it at the beginning. */
+    items: z.array(ItemSpecSchema).default([]),
+    /** In gold pieces. */
+    money: z.number().min(0).default(0),
+  }),
   z.strictObject({ kind: z.literal('lever'), ...Thing, asset: z.string().default('prop.lever'), at: Where, turn: z.number().default(0), state: z.enum(LEVER_STATES).default('up'), does: z.array(z.strictObject({ set: z.string(), to: z.enum(OBJECT_STATES) })).default([]) }),
 ])
 export type SceneObject = z.infer<typeof SceneObjectSchema>
@@ -125,20 +136,24 @@ export interface Prepared {
   state: GameState
   /** Scene key → creature id. */
   ids: Record<string, string>
+  /** Scene key → the items it was given, in the order of its equipment. */
+  gear: Record<string, string[]>
 }
 /** Puts all creatures of a scene into a new game. The fight has not begun yet. */
 export function prepare(scene: Scene, content: Content, options: { seed?: number; karmic?: boolean } = {}): Prepared {
   const seed = options.seed ?? 1
   const start = newGame({ fingerprint: content.fingerprint, dice: options.karmic ? karmicDice(seed) : seededDice(seed) })
   const { state, result } = change(start, content, (w) => place(w, scene, content, {}))
-  return { state, ids: result }
+  return { state, ...result }
 }
 /** Adds everyone who isn't there yet. */
-function place(w: World, scene: Scene, content: Content, ids: Record<string, string>): Record<string, string> {
+function place(w: World, scene: Scene, content: Content, ids: Record<string, string>): Omit<Prepared, 'state'> {
+  const gear: Prepared['gear'] = {}
   const nameOf = numberDuplicates(scene.creatures.map((entry) => entry.name ?? entry.hero?.name ?? (entry.monster ? content.creature(entry.monster).name : entry.key)))
   for (const [index, entry] of scene.creatures.entries()) {
     if (ids[entry.key]) continue
     const name = { name: nameOf[index]! }
+    const had = new Set(Object.keys(w.state.items))
     const side = entry.side ?? (entry.character ? 'bystanders' : undefined)
     const controller = entry.controller ?? (side === 'bystanders' ? 'ai' : undefined)
     if (entry.hero) {
@@ -147,6 +162,11 @@ function place(w: World, scene: Scene, content: Content, ids: Record<string, str
     } else if (entry.monster) {
       ids[entry.key] = addMonster(w, entry.monster, { ...name, side: side ?? 'monsters', controller: controller ?? 'ai', ...(entry.equipment ? { equipment: entry.equipment } : {}) })
     }
+    const id = ids[entry.key]
+    if (id === undefined) continue
+    gear[entry.key] = Object.keys(w.state.items).filter((item) => !had.has(item))
+    for (const { slot: _, ...item } of entry.loot ?? []) addItem(w, item, placeFor(w, id))
+    if (entry.money) container(w, w.state.party.some((m) => m.creature === id) ? BAG : purseOf(id)).money += Math.round(entry.money * COPPER)
   }
   for (const entry of scene.creatures) {
     const master = entry.belongsTo === undefined ? undefined : ids[entry.belongsTo]
@@ -163,7 +183,7 @@ function place(w: World, scene: Scene, content: Content, ids: Record<string, str
     hide(w, { ...secret, id: key, at: { x: Math.floor(at[0]), y: Math.floor(at[1]), layer: 0 }, side: 'heroes' })
     w.state.secrets[key]!.found = before[key]?.found ?? null
   }
-  return ids
+  return { ids, gear }
 }
 /**
  * The next fight in the same scene: the living heroes stay as they are, or rest first, and everyone else is new.
@@ -181,20 +201,20 @@ export function prepareNext(scene: Scene, before: GameState, ids: Record<string,
     }))
     const party = new Set(Object.values(staying))
     // Whatever lies around is picked up by those who are left.
-    const [finder] = party
-    for (const item of Object.values(w.state.items)) if (item.where.at === 'ground' && finder) item.where = { at: 'carried', creature: finder }
+    if (party.size > 0) for (const item of Object.values(w.state.items)) if (item.where.at === 'ground') item.where = { at: 'in', container: BAG }
     for (const id of Object.keys(w.state.creatures)) {
       if (party.has(id)) continue
-      for (const item of Object.values(w.state.items)) if (item.where.at !== 'ground' && item.where.creature === id) removeItem(w, item.id)
+      for (const item of Object.values(w.state.items)) if ((item.where.at === 'worn' || item.where.at === 'carried') && item.where.creature === id) removeItem(w, item.id)
       for (const instance of Object.values(w.state.instances)) if (instance.bearer.kind === 'creature' && instance.bearer.id === id) delete w.state.instances[instance.id]
       delete w.state.creatures[id]
+      delete w.state.containers[purseOf(id)]
       leaveParty(w, id)
     }
     w.touch()
     if (options.rest && party.size > 0) rest(w, [...party])
     return place(w, scene, content, staying)
   })
-  return { state, ids: result }
+  return { state, ...result }
 }
 /** Two goblins become "Goblin 1" and "Goblin 2". */
 function numberDuplicates(names: string[]): string[] {

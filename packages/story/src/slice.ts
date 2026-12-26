@@ -56,6 +56,10 @@ export function sliceOf(content: StoryContent, wanted: readonly string[]): Slice
   for (const r of content.all('reaction')) units.push({ conditions: [r.when], writes: new Set([r.id, ...written(content, r.effects)]), reads: [] })
   for (const s of content.all('state')) if (s.when) units.push({ conditions: [s.when], writes: new Set([s.id]), reads: [] })
   for (const i of content.all('item')) units.push({ conditions: i.sources.flatMap((s) => s.when ?? []), writes: new Set([i.id]), reads: [] })
+  for (const m of content.all('merchant')) {
+    const conditions = [...m.stock, ...m.articles].flatMap((s) => s.when ?? [])
+    units.push({ conditions, writes: new Set([...m.stock.map((s) => s.item), ...hookTokens(m.hooks, true)]), reads: [...hookTokens(m.hooks, false), ...(m.character ? [m.character] : [])] })
+  }
   for (const p of content.all('place')) units.push({ conditions: p.when ? [p.when] : [], writes: new Set([p.id]), reads: [] })
   for (const q of content.all('quest')) {
     const sites = sitesOf(q)

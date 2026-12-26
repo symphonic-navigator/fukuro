@@ -1,7 +1,8 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, answer, change, checkKind, checkNames, equip, execute, kindOf, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, whyNot, type Command, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
+import { addItem, answer, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, whyNot, type Command, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
 import { createStory, readContent, type AnyHook, type Story } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
+import { belongsToParty, STASH } from './goods.ts'
 import { joinParty, leaveParty } from './party.ts'
 import { newRun, type RunState } from './run.ts'
 import { OBJECT_STATES, type ObjectState } from './scene.ts'
@@ -13,10 +14,8 @@ export interface StoryWorld extends RunState {
   creatures: Record<string, string>
   /** Characters of the story who are on the spot, without the party. */
   here: string[]
-  /** What the party has left at home, by item. */
-  stash: Record<string, number>
 }
-export const storyWorld = (game: GameState, more: Partial<Omit<StoryWorld, 'game'>> = {}): StoryWorld => ({ creatures: {}, here: [], stash: {}, ...newRun(), ...more, game })
+export const storyWorld = (game: GameState, more: Partial<Omit<StoryWorld, 'game'>> = {}): StoryWorld => ({ creatures: {}, here: [], ...newRun(), ...more, game })
 
 /** What the story calls a creature. Heroes that it does not know go by the ID of their sheet. */
 export const characterOf = (world: StoryWorld, creature: string): string => Object.keys(world.creatures).find((c) => world.creatures[c] === creature) ?? creature
@@ -45,6 +44,7 @@ const FACTS = (content: Content): NonNullable<StoryWords['facts']> => ({
   ancestry: { kind: 'text', values: content.ofKind('ancestry').map((d) => bare(d.id)), doc: 'Such as dwarf.', read: (w, who) => { const { ancestry } = w.creature(who); return ancestry === null ? null : bare(ancestry) } },
   alignment: { kind: 'text', values: ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'], doc: 'In letters, such as LG.', read: (w, who) => w.creature(who).alignment },
   type: { kind: 'text', doc: 'What kind of creature, such as humanoid or undead.', read: (w, who) => w.creature(who).type },
+  money: { kind: 'number', doc: 'What the party has, in gold pieces. The same for everybody in it.', read: (w) => (w.state.containers[BAG]?.money ?? 0) / COPPER },
   feature: { kind: 'set', values: content.ofKind('feature').map((d) => bare(d.id)), doc: 'Feats, class features, spells at work and conditions.', read: (w, who) => content.ofKind('feature').filter((f) => w.has(who, f.id)).map((f) => bare(f.id)) },
 })
 const EFFECTS: NonNullable<StoryWords['effects']> = {
@@ -57,6 +57,11 @@ const EFFECTS: NonNullable<StoryWords['effects']> = {
       w.countDown(rounds, () => true)
       w.removeWhere((ends) => ends.on === 'clock' && ends.at <= w.state.clock, 'over')
     },
+  },
+  earn: { params: { gold: 'number' }, doc: 'The party gets money.', run: (w, p) => { container(w, BAG).money += Math.max(0, Math.round(Number(p['gold']) * COPPER)) } },
+  pay: {
+    params: { gold: 'number' }, doc: 'The party pays. Ask with { fact: money, of: main, at-least: … } first: it never pays more than it has.',
+    run(w, p) { const bag = container(w, BAG); bag.money = Math.max(0, bag.money - Math.max(0, Math.round(Number(p['gold']) * COPPER))) },
   },
   rest: { params: {}, doc: 'The party sleeps for eight hours, and gets back what a night gives back.', run: (w) => rest(w, w.state.party.map((m) => m.creature)) },
 }
@@ -92,9 +97,11 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
   const owned = (world: StoryWorld): { item: ItemState; where: Holding['where'] }[] => {
     const role = new Map(world.game.party.map((m) => [m.creature, m.as]))
     const order = ['carried', 'stored', 'equipped']
-    return Object.values(world.game.items).flatMap((item) => {
-      if (item.where.at === 'ground' || !role.has(item.where.creature)) return []
-      return [{ item, where: role.get(item.where.creature) === 'reserve' ? 'stored' as const : item.where.at === 'worn' ? 'equipped' as const : 'carried' as const }]
+    return Object.values(world.game.items).flatMap((item): { item: ItemState; where: Holding['where'] }[] => {
+      if (!belongsToParty(world.game, item)) return []
+      const { where } = item
+      if (where.at === 'in') return [{ item, where: where.container === BAG ? 'carried' : 'stored' }]
+      return [{ item, where: 'creature' in where && role.get(where.creature) === 'reserve' ? 'stored' : 'equipped' }]
     }).sort((a, b) => order.indexOf(a.where) - order.indexOf(b.where))
   }
   const without = (list: string[], character: string) => list.filter((c) => c !== character)
@@ -112,8 +119,15 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
         'set-object': { params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down.' },
         'walk-off': { params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
       },
-      actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost'], doc: 'A fight.' }, ...words.actions },
-      events: { object: { params: { object: 'any', state: 'any' }, doc: 'A door, trapdoor or lever of the scene has a new state.' }, ...words.events }, interactions: words.interactions ?? [],
+      actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost'], doc: 'A fight.' }, trade: { params: { merchant: 'merchant' }, outcomes: ['done'], doc: 'The shop of a merchant opens.' }, ...words.actions },
+      events: { object: { params: { object: 'any', state: 'any' }, doc: 'A door, trapdoor or lever of the scene has a new state.' },
+        bought: { params: { merchant: 'merchant', item: 'item', count: 'number', gold: 'number' }, doc: 'The party has bought something. "gold" is what it paid for all of it.' },
+        sold: { params: { merchant: 'merchant', item: 'item', count: 'number', gold: 'number' }, doc: 'The party has sold something.' },
+        looted: { params: { who: 'text' }, doc: 'The party has searched somebody who has fallen: a character, or a creature of the rules.' },
+        ...words.events,
+      },
+      goods: { name: 'text', enhancement: 'number', masterwork: 'flag', properties: 'any' },
+      interactions: words.interactions ?? [],
     },
     party,
     here: (world) => [...world.here, ...party(world).present],
@@ -130,29 +144,21 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
         else counted.set(`${where} ${item}`, { item, count, where })
       }
       for (const { item, where } of owned(world)) add(item.base, where, 1)
-      for (const [item, count] of Object.entries(world.stash)) add(item, 'stored', count)
       return [...counted.values()]
     },
     give(world, item, count, where = 'carried') {
-      if (where === 'stored') return { ...world, stash: { ...world.stash, [item]: (world.stash[item] ?? 0) + count } }
       const creature = creatureOf(world, party(world).main)
-      if (creature === undefined) throw new Error('There is no party to give anything to.')
       return edit(world, (w) => {
+        // A story always finds room for what it gives.
         for (let i = 0; i < count; i++) {
-          const id = addItem(w, { item }, { at: 'carried', creature })
-          const slot = where === 'equipped' ? slotsFor(w, id)[0] : undefined
-          if (slot) equip(w, creature, id, slot)
+          container(w, where === 'stored' ? STASH : BAG)
+          const id = addItem(w, { item }, { at: 'in', container: where === 'stored' ? STASH : BAG })
+          const slot = where === 'equipped' && creature !== undefined ? slotsFor(w, id)[0] : undefined
+          if (slot) equip(w, creature!, id, slot)
         }
       })
     },
-    take(world, item, count) {
-      const mine = owned(world).filter((o) => o.item.base === item)
-      const taken = mine.filter((o) => o.where === 'carried').slice(0, count)
-      const { [item]: stashed = 0, ...stash } = world.stash
-      const fromStash = Math.min(stashed, count - taken.length)
-      taken.push(...mine.filter((o) => o.where !== 'carried').slice(0, count - taken.length - fromStash))
-      return edit({ ...world, stash: stashed > fromStash ? { ...stash, [item]: stashed - fromStash } : stash }, (w) => taken.forEach((o) => removeItem(w, o.item.id)))
-    },
+    take: (world, item, count) => edit(world, (w) => owned(world).filter((o) => o.item.base === item).slice(0, count).forEach((o) => removeItem(w, o.item.id))),
     clock: (world) => world.game.clock * ROUND,
     apply(world, effect, who) {
       const own = effects[effect.do]
@@ -216,10 +222,15 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
     },
     save: ({ game, ...rest }) => ({ ...rest, game: JSON.parse(saveGame(game, '')) as Json }) as unknown as Json,
     load(json) {
-      const { game, ...rest } = json as unknown as Omit<StoryWorld, 'game'> & { game: Json }
+      // Older saves knew only the names of what lies at home.
+      const { game, stash = {}, ...rest } = json as unknown as Omit<StoryWorld, 'game'> & { game: Json; stash?: Record<string, number> }
       const loaded = loadGame(JSON.stringify(game), content)
       if (!loaded.ok) throw new Error(loaded.problems.join(' '))
-      return { ...newRun(), ...structuredClone(rest), game: loaded.state }
+      const state = Object.keys(stash).length === 0 ? loaded.state : change(loaded.state, content, (w) => {
+        container(w, STASH)
+        for (const [item, count] of Object.entries(stash)) if (content.has(item)) for (let i = 0; i < count; i++) addItem(w, { item }, { at: 'in', container: STASH })
+      }).state
+      return { ...newRun(), ...structuredClone(rest), game: state }
     },
   }
 }
@@ -262,15 +273,15 @@ export function afterFight(before: StoryWorld, fought: GameState, content: Conte
 
 /** All items of the rules for a story, so that it can give away a longsword without describing it. For readContent(). */
 export const itemsForStory = (content: Content): { data: Json }[] =>
-  content.ofKind('item').map((item) => ({ data: { id: item.id, name: item.name, summary: item.text || item.name } }))
+  content.ofKind('item').map((item) => ({ data: { id: item.id, name: item.name, summary: item.text || item.name, ...(item.price === undefined ? {} : { price: item.price }), weight: item.weight } }))
 
 /** Items of a story as items of the rules, for buildContent(). Those the rules know already stay as they are. */
 export const storyItems = (definitions: readonly { data: unknown; source?: string }[], known: Pick<Content, 'has'>): ContentPack => ({
   name: 'story', handlers: [],
   definitions: definitions.flatMap(({ data, source }) => {
-    const item = data as { id?: unknown; name?: unknown; summary?: unknown } | null
+    const item = data as { id?: unknown; name?: unknown; summary?: unknown; price?: unknown; weight?: unknown } | null
     if (typeof item?.id !== 'string' || kindOf(item.id) !== 'item' || known.has(item.id)) return []
-    return [{ data: { id: item.id, name: item.name, text: item.summary, slot: 'none' }, ...(source === undefined ? {} : { source }) }]
+    return [{ data: { id: item.id, name: item.name, text: item.summary, slot: 'none', ...(item.price === undefined ? {} : { price: item.price }), ...(item.weight === undefined ? {} : { weight: item.weight }) }, ...(source === undefined ? {} : { source }) }]
   }),
 })
 

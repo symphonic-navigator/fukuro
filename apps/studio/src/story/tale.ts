@@ -36,7 +36,7 @@ export type Aim =
 type World = StoryWorld
 /** Beats of the clock in one second, at ordinary speed. */
 const BEATS = 10
-export const USE_WORDS: Record<Use, string> = { open: 'Open', close: 'Close', unlock: 'Unlock', pick: 'Pick the lock', pull: 'Pull', jump: 'Jump down' }
+export const USE_WORDS: Record<Use, string> = { open: 'Open', close: 'Close', unlock: 'Unlock', pick: 'Pick the lock', pull: 'Pull', look: 'Look inside', jump: 'Jump down' }
 export interface TaleOptions {
   story: Story<World>
   scene: Scene

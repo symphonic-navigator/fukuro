@@ -4,6 +4,7 @@ import { actionsOf, aimProblem, cast, castable, costOf, perform, type Aim } from
 import { equip, inSlot, rest, slotsFor, unequip } from './build.ts'
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import * as combat from './combat.ts'
+import { isAtHand, placeFor } from './containers.ts'
 import type { Content } from './content.ts'
 import type { GameEvent } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
@@ -83,8 +84,7 @@ const firstProblem = (...problems: (string | null | (() => string | null))[]): s
   return null
 }
 const owns = (w: World, id: string, item: string): string | null => {
-  const where = w.state.items[item]?.where
-  return where && where.at !== 'ground' && where.creature === id ? null : 'does not have this item'
+  return w.state.items[item] && isAtHand(w, id, w.itemState(item)) ? null : 'does not have this item'
 }
 const attackShape = { target: z.string(), weapon: z.string().optional(), thrown: z.boolean().default(false) }
 
@@ -410,7 +410,7 @@ export const COMMANDS = {
     },
   }),
   equip: command({
-    doc: 'Take something from the backpack into its slot. Weapons and shields take a move action, everything else is not possible in a fight.',
+    doc: 'Take something out of the bag into its slot. Weapons and shields take a move action, everything else is not possible in a fight.',
     schema: z.strictObject({ type: z.literal('equip'), actor, item: z.string(), slot: z.enum(SLOTS) }),
     turn: true,
     problem: (w, c) => firstProblem(
@@ -435,7 +435,7 @@ export const COMMANDS = {
       pay(w, c.actor, 'move')
       combat.provoke(w, c.actor, 'item')
       if (!w.isUp(c.actor)) return
-      w.itemState(c.item).where = { at: 'carried', creature: c.actor }
+      w.itemState(c.item).where = placeFor(w, c.actor)
       w.touch()
       w.log({ type: 'item', item: c.item, creature: c.actor, change: 'picked-up' })
     },

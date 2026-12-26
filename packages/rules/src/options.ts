@@ -2,6 +2,7 @@
 import { actionsOf, areaOf, castable, costOf, maxTargets, rangeOf, spellFailure, targetProblem, type CastOption } from './actions.ts'
 import { spellbooks } from './build.ts'
 import * as combat from './combat.ts'
+import { atHand } from './containers.ts'
 import { COMMANDS, costProblem, moveSpeed, tripProblem } from './commands.ts'
 import type { Cost } from './schema.ts'
 import * as space from './space.ts'
@@ -120,7 +121,7 @@ export function optionsFor(w: World, actor: string): Options {
     charge: simple('charge'), trip: simple('trip'), disarm: simple('disarm'),
     actions: actionsOf(w, actor).map((id) => aimed(id, w.stat(actor, 'level').total)),
     spells,
-    potions: Object.values(w.state.items).filter((item) => item.where.at !== 'ground' && item.where.creature === actor).flatMap((item) => {
+    potions: atHand(w, actor).flatMap((item) => {
       const definition = w.content.item(item.base)
       return definition.use ? [{ item: item.id, name: item.name ?? definition.name, action: definition.use, problem: costProblem(w, actor, 'standard') }] : []
     }),

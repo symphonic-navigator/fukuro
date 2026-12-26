@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { DiceState, seededDice } from './dice.ts'
 import { ABILITIES, ALIGNMENTS, EndsSchema, PASSIVE, SIZES, SLOTS, type Json } from './schema.ts'
 
-export const FORMAT_VERSION = 3
+export const FORMAT_VERSION = 4
 
 const Data = z.record(z.string(), z.json())
 export const PointSchema = z.strictObject({ x: z.number().int(), y: z.number().int(), layer: z.number().int().min(0).default(0) })
@@ -66,9 +66,20 @@ export const ItemStateSchema = z.strictObject({
     z.strictObject({ at: z.literal('worn'), creature: z.string(), slot: z.enum(SLOTS) }),
     z.strictObject({ at: z.literal('carried'), creature: z.string() }),
     z.strictObject({ at: z.literal('ground'), point: PointSchema.nullable() }),
+    /** In a container, such as the bag of the party. */
+    z.strictObject({ at: z.literal('in'), container: z.string() }),
   ]),
 })
 export type ItemState = z.infer<typeof ItemStateSchema>
+
+/** Anything that things can lie in: the bag of the party, a chest, a heap on the ground. Its items say so themselves. */
+export const ContainerSchema = z.strictObject({
+  /** In copper pieces. */
+  money: z.number().int().min(0),
+})
+export type ContainerState = z.infer<typeof ContainerSchema>
+/** What the party shares. It is always there. */
+export const BAG = 'bag'
 
 export const InstanceSchema = z.strictObject({
   id: z.string(),
@@ -201,6 +212,7 @@ export const GameStateSchema = z.strictObject({
   party: z.array(z.strictObject({ creature: z.string(), as: z.enum(['active', 'reserve', 'temporary']) })),
   creatures: z.record(z.string(), CreatureStateSchema),
   items: z.record(z.string(), ItemStateSchema),
+  containers: z.record(z.string(), ContainerSchema),
   instances: z.record(z.string(), InstanceSchema),
   zones: z.record(z.string(), ZoneSchema),
   secrets: z.record(z.string(), SecretSchema),
@@ -218,6 +230,7 @@ export const newGame = (options: { seed?: number; dice?: DiceState; fingerprint?
   party: [],
   creatures: {},
   items: {},
+  containers: { [BAG]: { money: 0 } },
   instances: {},
   zones: {},
   secrets: {},
