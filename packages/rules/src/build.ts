@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { Book } from './moments.ts'
 import { ABILITIES, ALIGNMENTS, SIZES, SLOTS, type Ability, type Choice, type Json, type Slot } from './schema.ts'
 import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } from './state.ts'
+import { placeFor } from './containers.ts'
 import type { World } from './world.ts'
 
 const chosen = z.string().regex(/^feature\.[a-z0-9-]+(:[a-z0-9.-]+)?$/)
@@ -183,7 +184,7 @@ export function addItem(w: World, spec: ItemSpec, where: ItemState['where']): st
   return id
 }
 export function giveItem(w: World, creature: string, spec: ItemSpec): string {
-  const id = addItem(w, spec, { at: 'carried', creature })
+  const id = addItem(w, spec, placeFor(w, creature))
   const slot = spec.slot ?? defaultSlot(w, creature, id)
   if (slot) equip(w, creature, id, slot)
   return id
@@ -209,14 +210,14 @@ function defaultSlot(w: World, creature: string, id: string): Slot | null {
 }
 export const isTwoHanded = (w: World, item: ItemState | undefined): boolean => item !== undefined && w.content.item(item.base).weapon?.hands === 'two'
 
-/** Puts an item on. Whatever is in the way goes into the backpack. */
+/** Puts an item on. Whatever is in the way is put away. */
 export function equip(w: World, creature: string, id: string, slot: Slot): void {
   w.mustWrite('equip')
   if (!slotsFor(w, id).includes(slot)) throw new Error(`${w.content.item(w.itemState(id).base).name} does not go into the slot ${slot}`)
   const inTheWay = [inSlot(w, creature, slot)]
   if (slot === 'main-hand' && isTwoHanded(w, w.itemState(id))) inTheWay.push(inSlot(w, creature, 'off-hand'))
   if (slot === 'off-hand' && isTwoHanded(w, inSlot(w, creature, 'main-hand'))) inTheWay.push(inSlot(w, creature, 'main-hand'))
-  for (const item of inTheWay) if (item && item.id !== id) item.where = { at: 'carried', creature }
+  for (const item of inTheWay) if (item && item.id !== id) item.where = placeFor(w, creature)
   w.itemState(id).where = { at: 'worn', creature, slot }
   w.touch()
   w.log({ type: 'item', item: id, creature, change: 'equipped' })
@@ -225,7 +226,7 @@ export function unequip(w: World, id: string): void {
   const item = w.itemState(id)
   if (item.where.at !== 'worn') return
   const { creature } = item.where
-  item.where = { at: 'carried', creature }
+  item.where = placeFor(w, creature)
   w.touch()
   w.log({ type: 'item', item: id, creature, change: 'unequipped' })
 }

@@ -3,7 +3,7 @@ import type { Vocabulary } from './host.ts'
 import type { AnyHook } from './hooks.ts'
 import { canonical, closest, hash, keyOf, kindOf, KINDS, nameOf, type Kind } from './names.ts'
 import type { Problem } from './problems.ts'
-import { SCHEMAS, SettingsSchema, type CharacterDef, type ContributionDef, type Definition, type DialogueDef, type GroupDef, type ItemDef, type NodeDef, type ObjectiveDef, type OptionDef, type PlaceDef, type PlaythroughDef, type QuestDef, type ReactionDef, type Settings, type StageDef, type StateDef } from './schema.ts'
+import { SCHEMAS, SettingsSchema, type CharacterDef, type ContributionDef, type Definition, type DialogueDef, type GroupDef, type ItemDef, type MerchantDef, type NodeDef, type ObjectiveDef, type OptionDef, type PlaceDef, type PlaythroughDef, type QuestDef, type ReactionDef, type Settings, type StageDef, type StateDef } from './schema.ts'
 
 export interface RawDefinition {
   data: unknown
@@ -11,7 +11,7 @@ export interface RawDefinition {
   /** The line of something inside, for messages. */
   line?: (path: readonly PropertyKey[]) => number | undefined
 }
-interface ByKind { state: StateDef; character: CharacterDef; group: GroupDef; item: ItemDef; place: PlaceDef; dialogue: DialogueDef; quest: QuestDef; reaction: ReactionDef; contribution: ContributionDef; playthrough: PlaythroughDef }
+interface ByKind { state: StateDef; character: CharacterDef; group: GroupDef; item: ItemDef; place: PlaceDef; dialogue: DialogueDef; quest: QuestDef; reaction: ReactionDef; contribution: ContributionDef; merchant: MerchantDef; playthrough: PlaythroughDef }
 export interface OptionHome { option: OptionDef; node: NodeDef | null; dialogue: DialogueDef | null; contribution: ContributionDef | null }
 export interface NodeHome { node: NodeDef; dialogue: DialogueDef | null; contribution: ContributionDef | null }
 export interface ObjectiveHome { quest: QuestDef; stage: StageDef; objective: ObjectiveDef }

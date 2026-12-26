@@ -5,3 +5,4 @@ tags: [axes, thrown]
 weapon:
   { training: martial, hands: light, range: 10, damage: 1d6, types: [slashing], crit: [20, 2] }
 price: 8
+weight: 2

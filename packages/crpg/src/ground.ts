@@ -45,6 +45,10 @@ export function planOf(scene: Scene, footprintOf: FootprintOf, landOf: LandOf = 
   for (const object of scene.objects) {
     const bottom = object.height ?? 0
     if (object.kind === 'door') gates.push({ object: object.key, shape: { kind: 'solid', area: between(object.from, object.to, object.thickness), bottom, top: bottom + WALL, blocks: 'sight' }, when: CLOSED, opens: ['closed'] })
+    if (object.kind === 'chest') {
+      const { x, y } = footprintOf(object.asset)
+      shapes.push({ kind: 'solid', area: { at: object.at, size: [2 * x, 2 * y], turn: object.turn }, bottom, top: bottom + LOW, blocks: 'movement' })
+    }
     if (object.kind === 'trapdoor') {
       const area: Area = { at: object.at, size: object.size, turn: object.turn }
       shapes.push({ kind: 'hole', area, height: bottom })

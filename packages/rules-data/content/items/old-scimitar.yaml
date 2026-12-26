@@ -6,3 +6,5 @@ tags: [heavy-blades]
 weapon:
   { training: martial, hands: one, damage: 1d6, types: [slashing], crit: [20, 2] }
 features: [feature.broken]
+price: 7
+weight: 4

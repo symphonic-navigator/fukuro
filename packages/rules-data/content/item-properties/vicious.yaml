@@ -2,6 +2,7 @@ id: feature.vicious
 name: Vicious
 text: +2d6 damage, but 1d6 of pain for the wielder with every hit.
 kind: item-property
+worth: 1
 on:
   damage.building: { as: source, handler: extra-damage, params: { dice: 2d6, type: untyped }, when: { using: this-item } }
   attack.hit: { handler: hurt-bearer, params: { dice: 1d6 }, when: { all: [{ using: this-item }, { tag: melee }] } }

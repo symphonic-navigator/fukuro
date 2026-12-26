@@ -3,6 +3,7 @@ import { change, execute, look, space, type AnyCommand, type BattleMap, type Con
 import { cutSquares, findWay, hearing, LIGHTS, lightAt, sees, WALKER, type Location } from '@fukuro/world'
 import { layerSecrets, locationIn } from './ground.ts'
 import { goAndSee, isHidden, keepWatch, lightOf, settingsOf, unawareOf } from './meet.ts'
+import { layLoot } from './loot.ts'
 import { leaveParty } from './party.ts'
 import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { Draft, freePlace, marching, placeOfSquare, sideOf, walkerOf, type Brawl, type RunDeps, type RunEvent } from './run.ts'
@@ -194,7 +195,7 @@ export function onTheWay(state: GameState, actor: string, content: Content): boo
 
 /** What happens to heroes who lie on the ground when the others flee. */
 export const LEFT_BEHIND = ['carried', 'captured', 'dead'] as const
-/** After a fight: the world with everybody where it left them. The heroes who are left pick up what lies around, and help up those who only fell. */
+/** After a fight: the world with everybody where it left them. Those who only fell get up, and what the fallen had lies there for whoever wants it. */
 export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): StoryWorld {
   const { ground, content, scene } = deps
   const { brawl } = before
@@ -204,8 +205,6 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
   const party = before.game.party.map((m) => m.creature)
   const { leftBehind } = settingsOf(deps)
   const { state } = change(fought, content, (w) => {
-    const finder = outcome === 'fled' ? undefined : party.find((id) => w.isUp(id))
-    if (finder) for (const item of Object.values(w.state.items)) if (item.where.at === 'ground') item.where = { at: 'carried', creature: finder }
     const down = party.filter((id) => w.state.creatures[id] && !w.creature(id).dead && w.hp(id) < 1)
     if (w.state.encounter?.winner === HEROES || outcome === 'parted') for (const id of down) w.heal(id, 1 - w.hp(id), id)
     if (outcome === 'fled') for (const id of down) {
@@ -220,7 +219,7 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
     for (const instance of Object.values(w.state.instances)) if (instance.bearer.kind === 'zone') delete w.state.instances[instance.id]
     w.touch()
   })
-  const world: StoryWorld = { ...before, game: state, places, walks: {}, march: { ...before.march, trail: [] }, notices: {}, errands: {}, rolls: {}, sneaking: [], brawl: null, watched: state.clock * BEATS_PER_ROUND, beat: 0 }
+  const world: StoryWorld = layLoot(before, fought, { ...before, game: state, places, walks: {}, march: { ...before.march, trail: [] }, notices: {}, errands: {}, rolls: {}, sneaking: [], brawl: null, watched: state.clock * BEATS_PER_ROUND, beat: 0 }, deps)
   const draft = new Draft(world, deps)
   const left = [...Object.keys(brawl?.sides ?? {}), ...(brawl?.coming ?? [])].filter((id) => state.creatures[id] && !state.creatures[id].dead && !party.includes(id) && world.places[id] && isFoe(world, deps, id) && look(state, content, (w) => w.isUp(id)))
   if (outcome === 'fled') {

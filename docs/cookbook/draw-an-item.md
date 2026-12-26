@@ -1,6 +1,6 @@
 # Draw an item
 
-Use this when a new item should have its own picture in the backpack, or a new magic property should show on every picture.
+Use this when a new item should have its own picture in the bag, or a new magic property should show on every picture.
 
 ## Files
 
@@ -38,5 +38,5 @@ Use this when a new item should have its own picture in the backpack, or a new m
 ## Pitfalls
 
 - An item without a picture gets the one of the closest thing: by the shape of the weapon, the kind of armor, or the place where it is worn. Items of a game need not be drawn to work.
-- Two or three materials are enough. Fine detail vanishes in the backpack, where a picture is 50 pixels wide.
+- Two or three materials are enough. Fine detail vanishes in the bag, where a picture is 50 pixels wide.
 - How good an item is belongs to the frame, not to the picture. `qualityOf` in `apps/studio/src/game/item-looks.ts` finds it out.

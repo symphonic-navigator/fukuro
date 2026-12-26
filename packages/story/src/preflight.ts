@@ -25,9 +25,9 @@ export function decide<W>(draft: Draft<W>, it: Interaction): Verdict {
   const { content, host, story, world } = draft
   const speaker = it.by ?? host.party(world).main
   const reader = draft.reader({ speaker, player: it.player ?? null })
-  const other = kindOf(it.with) === 'dialogue' ? (content.find('dialogue', it.with)?.voice ?? null) : it.with
+  const other = kindOf(it.with) === 'dialogue' ? (content.find('dialogue', it.with)?.voice ?? null) : kindOf(it.with) === 'merchant' ? (content.find('merchant', it.with)?.character ?? null) : it.with
   const refused: { code: string; because: string }[] = []
-  if (it.on === 'talk' && other !== null && kindOf(other) === 'character') {
+  if ((it.on === 'talk' || it.on === 'trade') && other !== null && kindOf(other) === 'character') {
     const name = content.nameOf(other)
     const fate = fateOf(story, other)
     if (fate !== 'alive') refused.push({ code: fate, because: fate === 'departed' ? `${name} is gone.` : `${name} is ${fate}.` })

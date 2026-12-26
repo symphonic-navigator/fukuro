@@ -5,3 +5,4 @@ tags: [light-blades, thrown]
 weapon:
   { training: simple, hands: light, range: 10, damage: 1d4, types: [piercing, slashing], crit: [19, 2] }
 price: 2
+weight: 1

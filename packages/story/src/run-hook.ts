@@ -7,7 +7,7 @@ import { keyOf } from './names.ts'
 import { refsOf, refsOfEffect } from './refs.ts'
 import type { Effect, HookUse } from './schema.ts'
 
-const covers = (content: StoryContent, declared: readonly string[], id: string): boolean =>
+export const covers = (content: StoryContent, declared: readonly string[], id: string): boolean =>
   declared.some((d) => d === id || keyOf(d) === keyOf(id) || content.members(d).includes(id))
 
 function readerFor<W>(hook: AnyHook, params: unknown, r: Reader<W>): HookReader<any> {

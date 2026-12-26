@@ -7,7 +7,7 @@ Use this when options depend on something that YAML cannot list, such as one opt
 | File | What you do there |
 |---|---|
 | `hooks.ts` in the folder of the story | The hook. It exports `hooks`, a list |
-| the `.yaml` that uses it | `hooks: [{ hook: name, params: { … } }]` on a node, an option or a contribution, or `preflight: { hook: … }` |
+| the `.yaml` that uses it | `hooks: [{ hook: name, params: { … } }]` on a node, an option or a contribution, on a merchant, or `preflight: { hook: … }` |
 
 ## Steps
 
@@ -17,6 +17,7 @@ Use this when options depend on something that YAML cannot list, such as one opt
    |---|---|---|
    | `options` | a node shows its options | `ctx.offer({ key, text, … })`, `ctx.withdraw(option)`, `ctx.lock(option, because)` |
    | `chosen` | an option was picked | `ctx.effect({ … })`, with the same effects as in YAML; `ctx.option` is its ID |
+   | `stock` | a shop opens, and after each deal | `ctx.offer({ key, item, count?, price?, … })`, `ctx.withdraw(entry or item)`, `ctx.terms(item or group, { ratio, refuses, … })` |
    | `preflight` | before an interaction | return `{ allow: true }`, `{ forbid: reason }`, `{ redirect: dialogue }` or `null` for "no opinion" |
 
    All of them read with `ctx.state(id, of?)`, `ctx.test(condition)`, `ctx.held(item or group)`, `ctx.name(id)`, `ctx.speaker` and `ctx.params`.
@@ -47,6 +48,25 @@ Use this when options depend on something that YAML cannot list, such as one opt
    hooks:
      - { hook: offer-each-trinket, params: { group: group.trinkets, to: thanks } }
    ```
+
+5. A hook for a shop works in the same way. This one sells powder of whoever has been beaten:
+
+   <!-- from: stories/tavern/hooks.ts -->
+   ```ts
+   run(ctx) {
+     for (const [beaten, powder] of Object.entries(ctx.params.from)) {
+       if (ctx.test({ fate: beaten, is: 'dead' })) ctx.offer({ key: beaten, item: powder, count: 3 })
+     }
+   },
+   ```
+
+   <!-- from: stories/tavern/shop.yaml -->
+   ```yaml
+   hooks:
+     - { hook: sell-powder-of, params: { from: { character.fat-rat: item.rat-powder } } }
+   ```
+
+   `writes` lists what it can put on the shelf. For a single thing, `when:` on an entry of the stock is enough: [add-a-merchant.md](add-a-merchant.md).
 
 ## Check
 
