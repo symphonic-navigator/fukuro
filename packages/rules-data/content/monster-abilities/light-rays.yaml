@@ -1,0 +1,5 @@
+id: feature.light-rays
+name: Light Rays
+text: Shoots two rays of light at once.
+kind: monster-ability
+actions: [action.light-rays]

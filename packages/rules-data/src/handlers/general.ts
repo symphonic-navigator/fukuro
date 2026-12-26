@@ -26,6 +26,18 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     run(ctx) { ctx.removeInstance(ctx.instance.id, ctx.params.reason) },
   }),
   defineHandler({
+    name: 'change-night', on: 'rest.before',
+    doc: 'Changes what a night gives back to the bearer. `heals` is the share of the hit points, 0.5 for half. `keeps` stays although it would be gone in the morning, `ends` goes although it would stay.',
+    params: z.strictObject({ heals: z.number().min(0).max(1).default(1), keeps: z.array(FeatureId).default([]), ends: z.array(FeatureId).default([]), spells: z.boolean().default(true), uses: z.boolean().default(true) }),
+    run(ctx, night) {
+      const { heals, keeps, ends, spells, uses } = ctx.params
+      night.hp = Math.floor(night.hp * heals)
+      night.ends = [...night.ends.filter((f) => !keeps.includes(f)), ...ends]
+      if (!spells) night.spells = false
+      if (!uses) night.uses = false
+    },
+  }),
+  defineHandler({
     name: 'offer-action', on: 'actions.listing',
     doc: 'Everyone else within reach may use an action on the bearer, such as waking it. Listen with `as: anyone`.', params: z.strictObject({ action: z.string(), feet: Amount.default(5) }),
     run(ctx, event) {
@@ -274,6 +286,19 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
       if (escapes(ctx, mover, dc)) return
       ctx.applyFeature(mover, ctx.params.feature, { source: ctx.instance.source, ends: structuredClone(ctx.instance.ends), state: { dc } })
     },
+  }),
+  defineHandler({
+    name: 'more-experience', on: 'experience.gaining',
+    doc: 'Changes the experience the bearer gets: times `factor`, then plus `add`. `reasons` limits it to some of fight, check, discovery, quest and story.',
+    params: z.strictObject({ factor: z.number().min(0).default(1), add: Amount.default(0), reasons: z.array(z.enum(['fight', 'check', 'discovery', 'quest', 'story'])).optional() }),
+    run(ctx, event) {
+      const { factor, add, reasons } = ctx.params
+      if (!reasons || reasons.includes(event.reason)) event.amount = event.amount * factor + ctx.value(add)
+    },
+  }),
+  defineHandler({
+    name: 'other-pace', on: 'level.costing', doc: 'The bearer needs more or less experience for each level: times `factor`.', params: z.strictObject({ factor: z.number().positive() }),
+    run(ctx, event) { event.experience *= ctx.params.factor },
   }),
 ]
 

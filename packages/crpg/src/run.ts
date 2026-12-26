@@ -6,7 +6,8 @@ import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { statesOf } from './ground.ts'
 import { belongsToParty, containerOf } from './goods.ts'
 import { keepWatch, looksNow, watch } from './meet.ts'
-import type { Faction, ObjectState, Scene, SceneObject, Stance } from './scene.ts'
+import { countDiscoveries, earn } from './experience.ts'
+import type { Faction, ObjectState, Scene, SceneObject, Stance, Whereabouts } from './scene.ts'
 import type { StoryWorld } from './story.ts'
 
 /** How close one has to be to talk to somebody or to use something, in squares between the middles. */
@@ -101,6 +102,10 @@ export interface RunState {
   /** Round by round, without a fight: how many squares each hero has gone in this round. Null: time runs freely. */
   rounds: { gone: Record<string, number> } | null
   brawl: Brawl | null
+  /** What the party has had its experience for: "foe:goblin", "quest:quest.lost-key". */
+  awarded: string[]
+  /** The party has gone to a camp for the night, and this is where it goes back to. */
+  visit: { camp: string; places: Places; trail: Location[] } | null
 }
 export interface Pile extends Place {
   name: string
@@ -109,7 +114,7 @@ export interface Pile extends Place {
   /** Somebody has been through it. */
   searched: boolean
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null })
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null })
 
 /** Numbers a game can change. */
 export interface RunSettings {
@@ -125,8 +130,15 @@ export interface RunSettings {
   ambush: number
   /** What becomes of heroes who lie on the ground when the others flee: carried off with an injury, captured, or dead. */
   leftBehind: 'carried' | 'captured' | 'dead'
+  /** Where the party can rest, and where the player chooses who comes along. A scene can say otherwise. */
+  rest: Whereabouts
+  swap: Whereabouts
+  /** Nobody lies down while an enemy is this close, in feet. */
+  calm: number
+  /** How many can come along, those who belong to them not counted. Null: as many as they like. */
+  party: number | null
 }
-export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried' }
+export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', rest: 'anywhere', swap: 'camps', calm: 60, party: null }
 export interface RunDeps { scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings> }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. */
@@ -527,6 +539,10 @@ function worldsTurn(draft: Draft, beats: number): void {
 }
 
 export function act(world: StoryWorld, order: Order, deps: RunDeps): Acted {
+  const acted = carryOut(world, order, deps)
+  return acted.ok ? { ...acted, world: countDiscoveries(acted.world, deps.content) } : acted
+}
+function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
   const { scene, ground, content } = deps
   const draft = new Draft(world, deps)
   const done = (): Acted => ({ ok: true, world: draft.world, events: draft.events })
@@ -658,7 +674,10 @@ function use(draft: Draft, { who, object: key, how }: Extract<Order, { do: 'use'
     draft.run({ type: 'check', actor: who, skill: 'disable-device', dc, tags: ['lock'] })
     const rolled = draft.events.findLast((e) => e.type === 'rules' && e.event.type === 'check')
     if (!rolled) return no('it takes training to pick a lock')
-    if (rolled.type === 'rules' && rolled.event.type === 'check' && rolled.event.success) draft.setObject(key, 'closed', who)
+    if (rolled.type === 'rules' && rolled.event.type === 'check' && rolled.event.success) {
+      draft.setObject(key, 'closed', who)
+      draft.world = earn(draft.world, draft.deps.content, `lock:${key}`, { reason: 'discovery', about: key, fights: draft.deps.content.experience.discoveries })
+    }
   }
   if (how === 'pull' && object.kind === 'lever') {
     draft.setObject(key, world.objects[key] === 'up' ? 'down' : 'up', who)

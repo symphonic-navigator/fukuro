@@ -1,0 +1,6 @@
+id: feature.thorny-beard
+name: Thorny Beard
+text: If both claws hit, the beard joins in for another 1d8+2.
+kind: monster-ability
+on:
+  attacks.finished: { handler: rend, params: { label: claw, hits: 2, dice: 1d8, bonus: "floor(mod.str / 2)" } }

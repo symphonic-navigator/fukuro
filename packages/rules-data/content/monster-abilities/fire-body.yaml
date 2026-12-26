@@ -1,0 +1,7 @@
+id: feature.fire-body
+name: Fire
+text: Immune to fire. Cold does half as much damage again.
+kind: monster-ability
+rules:
+  - { rule: immune.fire, set: true }
+  - { rule: vulnerable.cold, set: true }

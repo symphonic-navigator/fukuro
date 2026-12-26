@@ -1,0 +1,17 @@
+id: creature.lantern-archon
+name: Lantern Archon
+text: A soul that has become all light. Friendly, as long as you are.
+cr: 2
+type: outsider
+subtypes: [archon, extraplanar]
+alignment: LG
+size: small
+speed: 60
+scores: { str: 1, dex: 11, con: 12, int: 6, wis: 11, cha: 10 }
+hitDice: 2
+hitDie: 10
+bab: 2
+saves: { fort: 3, ref: 3, will: 0 }
+naturalArmor: 4
+features: [feature.darkvision, feature.low-light-vision, feature.natural-weapons, feature.flight, feature.archon-traits, feature.reduction-10-evil, feature.aura-of-menace, feature.light-rays, feature.improved-initiative]
+skills: { diplomacy: 5, perception: 4, sense-motive: 5, knowledge-planes: 5 }

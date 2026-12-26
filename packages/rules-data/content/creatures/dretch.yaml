@@ -1,0 +1,20 @@
+id: creature.dretch
+name: Dretch
+text: A demon nobody respects, the other demons least of all. You smell it first.
+cr: 2
+type: outsider
+subtypes: [demon, extraplanar]
+alignment: CE
+size: small
+speed: 20
+scores: { str: 12, dex: 10, con: 14, int: 5, wis: 11, cha: 11 }
+hitDice: 2
+hitDie: 10
+bab: 2
+saves: { fort: 3, ref: 0, will: 3 }
+naturalArmor: 3
+attacks:
+  - { name: Claw, damage: 1d4, types: [slashing, bludgeoning], count: 2 }
+  - { name: Bite, damage: 1d4, types: [piercing, slashing, bludgeoning] }
+features: [feature.darkvision, feature.natural-weapons, feature.demon-traits, feature.reduction-5-good-cold-iron, feature.toughness, feature.foul-cloud]
+skills: { escape-artist: 5, perception: 5, stealth: 5 }

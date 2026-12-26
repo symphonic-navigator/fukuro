@@ -5,6 +5,7 @@ hitDie: 6
 bab: half
 goodSaves: [will]
 skills: [appraise, craft, fly, knowledge-arcana, knowledge-dungeoneering, knowledge-engineering, knowledge-geography, knowledge-history, knowledge-local, knowledge-nature, knowledge-nobility, knowledge-planes, knowledge-religion, linguistics, profession, spellcraft]
+skillPoints: 2
 table:
   1: [feature.wizard-weapons]
 choices:

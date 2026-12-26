@@ -11,11 +11,13 @@ export function menuItems(studio: Studio, pointed: string | null = studio.comman
   const { tale } = studio
   const story: MenuItem[] = tale ? [{ id: 'journal', name: 'Journal', glyph: 'scroll', run: () => tale.showJournal(true) }] : []
   if (tale && !tale.fighting) story.push({ id: 'bag', name: 'Bag', glyph: 'bag', note: 'What everybody shares', run: () => tale.showBag(true) })
+  if (tale && !tale.fighting) story.push({ id: 'company', name: 'Company', glyph: 'hourglass', note: 'Rest, and who comes along', run: () => tale.showCompany(true) })
   if (tale && !tale.fighting) story.push({ id: 'attack', name: 'Attack', glyph: 'duel', note: 'Then point at somebody', run: () => tale.arm() })
   const items: MenuItem[] = [
     { id: 'skills', name: 'Skills', glyph: 'fist', run: () => desk.open('skills') },
     { id: 'spells', name: 'Spells', glyph: 'book', run: () => desk.open('spells') },
     { id: 'hero', name: 'Hero', glyph: 'person', run: () => desk.open('hero') },
+    { id: 'level', name: 'Level', glyph: 'grow', run: () => desk.open('level') },
     { id: 'gear', name: 'Gear', glyph: 'armor', run: () => desk.open('gear') },
     { id: 'score', name: 'Score', glyph: 'notes', note: 'Write a turn', run: () => studio.session!.score.toggle() },
     { id: 'numbers', name: 'Creature', glyph: 'eye', note: pointed ? creatures[pointed]?.name ?? '' : 'The one acting', run: () => { if (pointed) studio.inspect(pointed); studio.showSide(studio.side === 'numbers' ? null : 'numbers') } },

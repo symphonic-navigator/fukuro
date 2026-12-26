@@ -1,0 +1,9 @@
+id: feature.earth-mastery
+name: Earth Mastery
+text: +1 on attacks and damage while its enemy stands on the ground, -4 if that one flies.
+kind: monster-ability
+modifiers:
+  - { stat: attack, value: 1, when: { not: { target-has: feature.flight } } }
+  - { stat: damage.weapon, value: 1, when: { not: { target-has: feature.flight } } }
+  - { stat: attack, value: -4, when: { target-has: feature.flight } }
+  - { stat: damage.weapon, value: -4, when: { target-has: feature.flight } }

@@ -1,0 +1,20 @@
+id: creature.bailiff
+name: The Bailiff
+text: Hell's debt collector, twice as tall as you and extremely correct. He writes down every blow, and he always collects.
+cr: 6
+type: outsider
+subtypes: [devil, extraplanar]
+alignment: LE
+size: large
+speed: 30
+scores: { str: 18, dex: 12, con: 18, int: 14, wis: 14, cha: 14 }
+hitDice: 8
+hitDie: 10
+bab: 8
+saves: { fort: 6, ref: 2, will: 6 }
+naturalArmor: 8
+attacks:
+  - { name: Chain, damage: 1d8, types: [bludgeoning] }
+  - { name: Seal, damage: 1d6, types: [bludgeoning], secondary: true, features: [feature.hot-seal] }
+features: [feature.darkvision, feature.natural-weapons, feature.devil-traits, feature.the-ledger, feature.final-notice, feature.long-arm, feature.clerks]
+skills: { intimidate: 11, perception: 11, sense-motive: 11 }

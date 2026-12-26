@@ -1,0 +1,18 @@
+id: creature.medium-fire-elemental
+name: Medium Fire Elemental
+text: It only wants to hug you.
+cr: 3
+type: outsider
+subtypes: [fire, elemental, extraplanar]
+alignment: N
+size: medium
+speed: 50
+scores: { str: 12, dex: 17, con: 14, int: 4, wis: 11, cha: 11 }
+hitDice: 4
+hitDie: 10
+bab: 4
+saves: { fort: 4, ref: 4, will: 1 }
+naturalArmor: 3
+attacks: [{ name: Slam, damage: 1d6, types: [bludgeoning], features: [feature.greater-burn] }]
+features: [feature.darkvision, feature.natural-weapons, feature.elemental-traits, feature.fire-body, feature.dodge, feature.improved-initiative, feature.weapon-finesse, feature.mobility]
+skills: { perception: 7, acrobatics: 5, climb: 4 }

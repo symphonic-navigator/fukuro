@@ -1,9 +1,9 @@
 // Tells the Studio which game it has open, as "virtual:game", and names the page after it. "virtual:saves" holds the steps for old saves.
 import type { GameFolder } from './game-folder.ts'
 
-export function game({ id, name, start, version, saves }: GameFolder) {
+export function game({ id, name, start, version, saves, experience }: GameFolder) {
   const texts: Record<string, string> = {
-    'virtual:game': `export default ${JSON.stringify({ id, name, start, version })}`,
+    'virtual:game': `export default ${JSON.stringify({ id, name, start, version, experience })}`,
     'virtual:saves': saves ? `export { saves as default } from ${JSON.stringify(saves)}` : 'export default []',
   }
   return {
