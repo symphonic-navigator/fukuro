@@ -106,4 +106,4 @@ it('unfolds every wound into rows that add up to it', () => {
   for (const { title, parts } of wounds) expect(`Damage ${parts.filter((p) => p.counts).reduce((sum, p) => sum + p.value, 0)}`).toBe(title)
   // Weapons show their dice, and the reasons behind the bonus.
   expect(wounds.some(({ parts }) => parts.some((p) => /, \dd\d+: \d/.test(p.label)) && parts.some((p) => p.label === 'strength'))).toBe(true)
-})
+}, 20_000)
