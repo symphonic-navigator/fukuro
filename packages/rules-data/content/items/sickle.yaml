@@ -5,3 +5,4 @@ tags: [light-blades]
 weapon:
   { training: simple, hands: light, trip: true, damage: 1d6, types: [slashing], crit: [20, 2] }
 price: 6
+weight: 2

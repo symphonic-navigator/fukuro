@@ -3,3 +3,4 @@ name: Scale Mail
 slot: armor
 armor: { kind: medium, bonus: 5, maxDex: 3, checkPenalty: -4, spellFailure: 25, slows: true }
 price: 50
+weight: 30

@@ -1,0 +1,34 @@
+id: merchant.innkeeper
+summary: What Hedda sells over the counter. Beer only once there is some, and rat powder only if there is a rat to grind.
+name: Hedda's counter
+character: character.innkeeper
+asks: 1.1
+stock:
+  - { id: healing~xanjub, item: item.potion-of-cure-light-wounds, count: 3 }
+  - { id: club~2nhch2, item: item.club, price: 0.1 }
+  - { id: light-mace~zi88xb, item: item.light-mace, count: 1, as: { enhancement: 1 } }
+  - { id: beer~0y21j2, item: item.fresh-beer, when: { all: [{ state: state.rats-gone }, { state: state.beer-on-the-house, is: false }] } }
+  - { id: free-beer~ghgzww, item: item.fresh-beer, price: 0, when: { all: [{ state: state.rats-gone }, { state: state.beer-on-the-house }] } }
+articles:
+  - { of: item.rat-tail, ratio: 0.9 }
+  - { of: item.club, refuses: "I have one. It is under the counter." }
+hooks:
+  - { hook: sell-powder-of, params: { from: { character.fat-rat: item.rat-powder } } }
+restock: { days: 1 }
+---
+id: item.fresh-beer
+summary: A mug from the first barrel out of the cellar.
+name: Mug of fresh beer
+price: 0.04
+weight: 1
+---
+id: item.rat-tail
+summary: The tail of a rat that drank for a week. Hedda pays well for proof.
+name: Rat tail
+price: 2
+sources: [{ where: on the rats in the cellar }]
+---
+id: item.rat-powder
+summary: Ground from what is left of the fat rat. Good against something, says Hedda.
+name: Powder of fat rat
+price: 5

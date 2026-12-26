@@ -4,3 +4,4 @@ text: +2 Constitution.
 slot: belt
 features: [feature.belt-of-constitution]
 price: 4000
+weight: 1

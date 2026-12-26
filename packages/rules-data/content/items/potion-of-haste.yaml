@@ -6,3 +6,4 @@ tags: [potion]
 use: action.haste
 useLevel: 5
 price: 750
+weight: 0.1

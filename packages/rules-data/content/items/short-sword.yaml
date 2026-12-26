@@ -5,3 +5,4 @@ tags: [light-blades]
 weapon:
   { training: martial, hands: light, damage: 1d6, types: [piercing], crit: [19, 2] }
 price: 10
+weight: 2

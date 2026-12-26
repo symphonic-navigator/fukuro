@@ -6,3 +6,4 @@ tags: [potion]
 use: action.mage-armor
 useLevel: 1
 price: 50
+weight: 0.1

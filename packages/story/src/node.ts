@@ -80,11 +80,11 @@ export async function loadProject(folder: string): Promise<Project> {
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789'
 const randomStamp = (): string => Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('')
-const STAMPED = ['nodes', 'options', 'lines', 'objectives', 'stages', 'lock-outs', 'add', 'by']
+const STAMPED = ['nodes', 'options', 'lines', 'objectives', 'stages', 'lock-outs', 'add', 'by', 'stock']
 const REFERS = ['option', 'objective', 'node', 'remove', 'choose']
 
 /**
- * Gives every node, option, line, objective, stage and lock-out its permanent ID, and corrects references to them:
+ * Gives every node, option, line, objective, stage, lock-out and entry in a stock its permanent ID, and corrects references to them:
  * those without a stamp, if the name is unique, and those whose name is out of date. Leaves everything else as it is.
  */
 export function stamp(files: TextFile[], random: () => string = randomStamp): TextFile[] {
