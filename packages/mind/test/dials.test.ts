@@ -10,7 +10,7 @@ describe('dials along the chain', () => {
     expect(talks.from).toHaveLength(1)
   })
   it('difficulty multiplies how clever somebody is, and nothing else', () => {
-    const easy = resolve([{ from: 'x', values: { focus: 0.7, stubbornness: 0.3, courage: 0.7 } }], { difficulty: DIFFICULTIES.easy })
+    const easy = resolve([{ from: 'x', values: { focus: 0.7, stubbornness: 0.3, courage: 0.7 } }], { difficulty: { name: 'easy', cleverness: 0.6 } })
     expect(easy.focus.value).toBeCloseTo(0.42)
     // 0.7 of cleverness becomes 0.42, so it is more stubborn.
     expect(easy.stubbornness.value).toBeCloseTo(0.58)

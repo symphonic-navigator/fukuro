@@ -56,7 +56,7 @@ export type Combine = (cleverness: number, multiplier: number) => number
 /** Below 1 the plain product. Above it comes closer and closer to 1 and never gets there; 0 stays 0. */
 export const combine: Combine = (cleverness, multiplier) => (multiplier <= 1 ? cleverness * Math.max(0, multiplier) : 1 - (1 - cleverness) ** multiplier)
 export interface Difficulty { name: string; cleverness: number; combine?: Combine }
-export const DIFFICULTIES = { easy: { name: 'easy', cleverness: 0.6 }, normal: { name: 'normal', cleverness: 1 }, hard: { name: 'hard', cleverness: 1.5 } } as const satisfies Record<string, Difficulty>
+export const DIFFICULTIES = { easy: { name: 'easy', cleverness: 0.35 }, normal: { name: 'normal', cleverness: 1 }, hard: { name: 'hard', cleverness: 1.8 } } as const satisfies Record<string, Difficulty>
 
 /** Why a value does not fit its dial, or null. */
 export function dialProblem(id: string, value: unknown): string | null {

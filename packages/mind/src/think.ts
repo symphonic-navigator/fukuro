@@ -104,7 +104,7 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
   const place = (at: Point) => placeWorth(j, danger, at, false).points
   const marked = zones(w)
   const webs = (path: readonly Point[]) => (marked.size === 0 ? 0 : path.filter((p) => marked.has(space.keyOf(p))).length > 0 ? 0.6 * Math.max(0.3, dials.tactics) : 0)
-  const leaving = (path: readonly Point[]) => (path.length === 0 ? 0 : danger.blows([start, ...path])) * (0.3 + 0.9 * dials.tactics) * clamp(0.5 + dials.caution, 0.6, 1.2)
+  const leaving = (path: readonly Point[]) => (path.length === 0 ? 0 : danger.blows([start, ...path])) * (0.1 + 1.1 * dials.tactics) * clamp(0.5 + dials.caution, 0.6, 1.2)
   const spots = ([
     { how: 'stay', at: start, path: [], cost: 0, provokes: false, place: place(start) },
     ...o.steps.map((at): Spot => ({ how: 'step', at, path: [at], cost: 5, provokes: false, place: place(at) - 0.01 })),
@@ -163,6 +163,10 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
       }
       // Danger makes a fighter choose better, it does not make them stand around.
       if (['attack', 'full-attack', 'charge'].includes(deed.kind) && dials.distance === 0) sum = Math.max(sum, 0.4 * points - Math.max(0, open))
+      // Whoever has nothing better to do tears loose, however dangerous it is.
+      if (because[0]?.why === 'stuck') sum = Math.max(sum, 0.05)
+      // Danger is no reason to do nothing.
+      if (spot.how === 'stay' && points > 0.02 && deed.kind !== 'defend') sum = Math.max(sum, 0.02 + 0.01 * points)
       // To defend against nobody is a waste of time.
       if (deed.kind === 'defend' && danger.threat(spot.at) === 0) sum = Math.min(sum, 0.01)
       if (points > 0) found.push({ deed, how: spot.how, at: spot.at, path: spot.path, points: sum, because: reasons })
@@ -198,8 +202,10 @@ function approaches(j: Judge, o: Options, danger: Danger): Candidate[] {
   const ways = [...space.reachable(w, me, 600).values()].filter((r) => r.canStop && r.cost > 0)
   const stops = new Map(o.moves.map((move) => [space.keyOf(move.at), move]))
   const speed = Math.max(5, w.stat(me, 'speed').total)
-  const charged = o.spells.some((s) => s.level > 0 && s.left > 0)
-  const far = p.ranged ? p.range * 2 : dials.distance > 30 ? (charged ? 60 : 25) : 0
+  // It has nothing to do from here, although it is near enough: then it has to go nearer still.
+  const start = w.state.encounter!.positions[me]!
+  const near = Math.min(Infinity, ...foes.filter((id) => space.hasLine(m, space.squaresAt(m, start, side), space.squaresOf(w, id))).map((id) => w.distance(me, id)))
+  const far = p.ranged && near > p.range * 2 ? p.range * 2 : dials.distance > 30 ? [60, 25].find((f) => near > f) ?? 0 : 0
   const found: Candidate[] = []
   for (const id of foes) {
     const goalSquares = space.squaresOf(w, id)
@@ -238,9 +244,9 @@ function pick(j: Judge, all: readonly Candidate[]): Candidate | null {
   const deeds = new Map<string, Candidate[]>()
   for (const c of all) deeds.set(c.deed.key, [...(deeds.get(c.deed.key) ?? []), c])
   const heads = [...deeds.values()].map((list) => list[0]!).filter((c) => c.points > 0 && c.points >= best.points * 0.5)
-  const what = soft(heads, dials.temperature * 0.6, mind)
+  const what = soft(heads, dials.temperature * 0.6 * Math.max(0.5, best.points), mind)
   const ways = deeds.get(what.deed.key)!
-  return soft(ways.filter((c) => c.points >= what.points - 0.1 && c.points >= what.points * 0.7), dials.temperature * 0.1, mind)
+  return soft(ways.filter((c) => c.points >= what.points - 0.1 && c.points >= what.points * 0.7), dials.temperature * 0.2, mind)
 }
 function soft(list: readonly Candidate[], temperature: number, mind: MindState): Candidate {
   const top = list[0]!
