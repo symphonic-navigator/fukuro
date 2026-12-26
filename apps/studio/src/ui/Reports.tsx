@@ -1,6 +1,7 @@
 // What went wrong, in words that can be handed on, and what is shown while there is no picture.
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
 import { reportText, type Recorder, type Report } from '@fukuro/blackbox'
+import { restart } from '../storage.ts'
 import type { Studio } from '../studio.ts'
 import { Dialog } from './parts.tsx'
 
@@ -99,7 +100,7 @@ export function LostPicture({ studio }: { studio: Studio }) {
         <div className="grid gap-3">
           <p>The browser took the graphics chip away three times in a row, most likely because its memory is full. Close other tabs, or choose a lower picture quality in the settings.</p>
           {studio.safe ? <p>Everything that is open has been kept. It is there again when the page has been loaded anew.</p> : <p className="rounded border border-blood p-2">This browser keeps nothing here. Copy the report with the game before you load the page anew, or the game is lost.</p>}
-          <button className="btn btn-main" onClick={() => location.reload()}>Load the page anew</button>
+          <button className="btn btn-main" onClick={() => restart()}>Load the page anew</button>
           {report && <ReportBox recorder={studio.recorder} report={report} />}
         </div>
       )}
@@ -119,7 +120,7 @@ export class Net extends Component<{ recorder: Recorder; children: ReactNode }, 
         <div className="panel grid w-full max-w-2xl gap-3 p-5">
           <h1 className="title text-3xl">The interface broke</h1>
           <p>Load the page anew to go on. A saved game is still there.</p>
-          <button className="btn btn-main" onClick={() => location.reload()}>Load the page anew</button>
+          <button className="btn btn-main" onClick={() => restart()}>Load the page anew</button>
           {report && <ReportBox recorder={this.props.recorder} report={report} />}
         </div>
       </div>

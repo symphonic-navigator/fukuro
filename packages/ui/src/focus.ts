@@ -44,8 +44,8 @@ export class PadFocus {
     const text = this.#on.title || this.#on.closest('label')?.innerText.split('\n').at(-1) || this.#on.getAttribute('aria-label') || ''
     return { text, bad: (this.#on as HTMLButtonElement).disabled === true || this.#on.ariaDisabled === 'true' }
   }
-  /** Something to be answered now. */
-  static get asked(): HTMLElement | null { return [...document.querySelectorAll<HTMLElement>('dialog[open]')].at(-1) ?? document.querySelector<HTMLElement>('[role=alertdialog]') }
+  /** Something to be answered now. A screen of the game with buttons counts as well. */
+  static get asked(): HTMLElement | null { return [...document.querySelectorAll<HTMLElement>('dialog[open]')].at(-1) ?? document.querySelector<HTMLElement>('[role=alertdialog], [data-game-screen]:has(button)') }
 
   mark(element: HTMLElement | null): void {
     if (element === this.#on) return

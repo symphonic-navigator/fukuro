@@ -86,7 +86,7 @@ export function Dock({ studio }: { studio: Studio }) {
         <div className="dock-side">
           {studio.tale && session.runs && !mine && current && desk.party.includes(current) && onTheWay(state, current, content) && <button className="btn" title="Heroes who are far away run to the fight by themselves. Stop that, and lead them yourself." onClick={() => session.setRuns(false)}>Lead them myself</button>}
           {studio.tale && !session.runs && <button className="btn" title="Heroes who are far away run to the fight by themselves" onClick={() => session.setRuns(true)}>Let them run</button>}
-          {shown.encounter?.surprise && <span className="panel px-3 py-1.5 text-jade" title="Whoever knew of the fight has one standard or move action before the others notice">Surprise: one action each</span>}
+          {shown.encounter?.surprise && <span className="dock-word panel px-3 py-1.5 text-jade" title="Whoever knew of the fight has one standard or move action before the others notice">Surprise: one action each</span>}
           <button className="btn" aria-pressed={desk.page !== null} title="Skills, spells, numbers and gear (B)" onClick={() => desk.toggle()}>Book</button>
           {actor && !score.open && <button className="btn" title="Write down what everybody does, then play it as one (P)" onClick={() => score.begin()}>Score</button>}
           {score.open && !score.playing ? <button className="btn btn-main" title="Space" disabled={!score.ready} onClick={() => void score.play()}>Play</button> : actor ? <button className="btn btn-main" title="Space" onClick={() => commander.order({ type: 'end-turn', actor })}>End turn</button> : busy && <button className="btn" onClick={() => session.skip()}>Skip</button>}

@@ -119,25 +119,37 @@ const KEYS: [string, string][] = [
   ['Drag, W A S D', 'Move the camera'], ['Right drag, middle drag, Ctrl + drag, Q E', 'Turn the camera. If your browser has mouse gestures, the right button belongs to them: use one of the others'], ['C', 'Show where the camera is, in numbers'], ['Wheel, pinch', 'Closer and farther'],
   ['Click', 'Walk there, strike them, or whatever is armed'], ['Shift + click', '5-foot step'], ['1 to 0', 'Upper row of the skill bar; with Shift the lower row'], ['Tab', 'Next hero; whoever can act now takes over'], ['B', 'Book of skills and spells'], ['H, I, K', 'Numbers of the hero, gear, and levels'], ['L', 'Combat log'], ['Drag an item', 'Put it on, or back into the backpack. Pointing at it tries it on'], ['Drag a symbol', 'Move it to another slot; outside of the bar it goes away'], ['Space', 'End the turn, or skip what is playing'], ['P', 'Score: write the turn down, then play it. There Space plays, Escape takes the last note back, Delete removes the chosen one'], ['Enter', 'Send off a spell with fewer targets'], ['Escape, right click', 'Take back the last target or put the spell away'], ['F', 'Look at the one whose turn it is'], ['G', 'Show or hide the grid'],
 ]
+const TOUCH: [string, string][] = [['Tap', 'Shows what would happen. A second tap on the same place does it'], ['Hold', 'Opens the numbers of whoever is under your finger'], ['Drag', 'Move the camera'], ['Two fingers', 'Turn the camera, closer and farther']]
 const EDIT_KEYS: [string, string][] = [['Click, drag', 'Select and move'], ['R', 'Turn a thing'], ['G', 'Show or hide the grid'], ['Delete', 'Remove'], ['Ctrl + D', 'Duplicate'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + S', 'Save the scene']]
 const STORY_KEYS: [string, string][] = [['Click', 'Walk there, talk to them, use a door or a lever, open a chest, search the fallen, have a look at the golden marks'], ['Tab', 'Another hero goes first and does the talking'], ['1 to 0', 'Give this answer'], ['Space', 'Go on, or skip what is playing'], ['Escape', 'Walk away from a conversation'], ['J', 'Journal'], ['H, I, K', 'Numbers of the hero, gear, and levels'], ['U', 'The bag. In a shop, Z takes the last deal back'], ['N', 'The company: rest, and choose who comes along'], ['X, then click', 'Attack somebody']]
+const Keys = ({ keys }: { keys: [string, string][] }) => <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">{keys.map(([key, what]) => <div key={key} className="contents"><dt className="font-bold text-jade">{key}</dt><dd>{what}</dd></div>)}</dl>
+const PadKeys = ({ studio }: { studio: Studio }) => (
+  <>
+    <h3 className="mb-1 mt-4 text-lg font-bold">Controller</h3>
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1">{PAD_HELP.map(([names, what]) => <div key={names.join()} className="contents"><dt className="flex gap-1">{names.map((n) => <Keycap key={n} name={n} type={studio.pad.type} />)}</dt><dd>{what}</dd></div>)}</dl>
+  </>
+)
+/** How the play is steered, without the editor. */
+export const Controls = ({ studio }: { studio: Studio }) => (
+  <div>
+    {studio.pad.active && <PadKeys studio={studio} />}
+    <h3 className="mb-1 text-lg font-bold">On a touch screen</h3>
+    <Keys keys={TOUCH} />
+    <h3 className="mb-1 mt-4 text-lg font-bold">Walking around</h3><Keys keys={STORY_KEYS} />
+    <h3 className="mb-1 mt-4 text-lg font-bold">Fighting</h3><Keys keys={KEYS.filter(([key]) => key !== 'C')} />
+    {!studio.pad.active && <PadKeys studio={studio} />}
+  </div>
+)
 export function Help({ studio, onClose }: { studio: Studio; onClose: () => void }) {
-  const list = (keys: [string, string][]) => <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">{keys.map(([key, what]) => <div key={key} className="contents"><dt className="font-bold text-jade">{key}</dt><dd>{what}</dd></div>)}</dl>
-  const controller = (
-    <>
-      <h3 className="mb-1 mt-4 text-lg font-bold">Controller</h3>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1">{PAD_HELP.map(([names, what]) => <div key={names.join()} className="contents"><dt className="flex gap-1">{names.map((n) => <Keycap key={n} name={n} type={studio.pad.type} />)}</dt><dd>{what}</dd></div>)}</dl>
-    </>
-  )
   return (
     <Dialog title="How it works" onClose={onClose}>
-      {studio.pad.active && controller}
+      {studio.pad.active && <PadKeys studio={studio} />}
       <p className="my-3">Pick something on the left and click into the scene. Select a creature to change what it wears, how it fights and who plays it. Then press Play and walk around, or Fight if the scene begins with one.</p>
-      <h3 className="mb-1 text-lg font-bold">Editing</h3>{list(EDIT_KEYS)}
-      <h3 className="mb-1 mt-4 text-lg font-bold">Fighting</h3>{list(KEYS)}
-      <h3 className="mb-1 mt-4 text-lg font-bold">Walking around</h3>{list(STORY_KEYS)}
-      {!studio.pad.active && controller}
-      <p className="mt-3 text-dim">On a touch screen the first tap shows what would happen, the second one does it.</p>
+      <h3 className="mb-1 text-lg font-bold">Editing</h3><Keys keys={EDIT_KEYS} />
+      <h3 className="mb-1 mt-4 text-lg font-bold">Fighting</h3><Keys keys={KEYS} />
+      <h3 className="mb-1 mt-4 text-lg font-bold">Walking around</h3><Keys keys={STORY_KEYS} />
+      {!studio.pad.active && <PadKeys studio={studio} />}
+      <h3 className="mb-1 mt-4 text-lg font-bold">On a touch screen</h3><Keys keys={TOUCH} />
     </Dialog>
   )
 }

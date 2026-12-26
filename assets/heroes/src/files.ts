@@ -10,8 +10,12 @@ export async function fileBytes(name: string): Promise<ArrayBuffer> {
   if (!load) throw new Error(`there is no file "${name}"`)
   return bytesOf(await load())
 }
-/** The bytes in a data address. */
-export function bytesOf(text: string): ArrayBuffer {
+/** A finished game has its files beside the page and not inside of scripts. Their addresses begin with "file:", and this says how to get them. */
+let fetchBytes: (name: string) => Promise<ArrayBuffer> = (name) => Promise.reject(new Error(`nobody can fetch "${name}"`))
+export const fetchFilesWith = (get: typeof fetchBytes): void => { fetchBytes = get }
+/** The bytes in a data address, or those of a file. */
+export async function bytesOf(text: string): Promise<ArrayBuffer> {
+  if (text.startsWith('file:')) return fetchBytes(text.slice(5))
   const raw = atob(text.slice(text.indexOf(',') + 1))
   return Uint8Array.from(raw, (char) => char.charCodeAt(0)).buffer
 }

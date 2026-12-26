@@ -3,8 +3,10 @@ import game from 'virtual:game'
 import gameCode from 'virtual:game-code'
 import definitions from 'virtual:rules-data'
 import ownMusic from 'virtual:music'
+import steps from 'virtual:saves'
+import ownScenes from 'virtual:scenes'
 import stories from 'virtual:stories'
-import { pageStore, PictureGuard, Recorder, type Report, type Store } from '@fukuro/blackbox'
+import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } from '@fukuro/blackbox'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS } from '@fukuro/assets-heroes'
 import { BarSchema, begin, groundOf, openStory, partsNow, prepare, prepareNext, type Bar, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
@@ -14,13 +16,14 @@ import { sceneView } from './game/scene-view.ts'
 import { pictureNow, readCard, type Card, type Portrait } from '@fukuro/portraits'
 import type { Picture } from '@fukuro/ui'
 import { Catalog, Stage, type ActorView, type Hit, type Limits, type Overlays, type Quality, type QualityChoice } from '@fukuro/render'
-import { Album, browserStore } from './album.ts'
+import { Album, browserStore, type Store } from './album.ts'
 import { Editor } from './editor.ts'
 import { Backstage } from './game/backstage.ts'
 import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
-import { readSave, Session, type Beginning } from './game/session.ts'
+import type { PlayedGame } from './game/save-steps.ts'
+import { readSave, Session, withPictures, type Beginning } from './game/session.ts'
 import { helper, type Helper, type Line } from './game/helper.ts'
 import MindWorker from './game/mind-worker.ts?worker&inline'
 import { brainOf, waysOf } from './game/minds.ts'
@@ -32,7 +35,7 @@ import { Teller } from './game/teller.ts'
 import { Tray, type DiceShown } from './game/tray.ts'
 import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
 import { hasTrack } from './recordings.ts'
-import { forgetMusic, playDie, playFile, playMusic, playScore, volumeOfShows } from './sound.ts'
+import { forgetMusic, playDie, playFile, playMusic, playScore, restSound, volumeOfShows } from './sound.ts'
 import { fileName, readScene, writeScene } from './scene-file.ts'
 import { keep, listMusic, listScenes, recall, storeMusic, storeScene, storeSave } from './storage.ts'
 import { Closeup } from './story/closeup.ts'
@@ -68,9 +71,32 @@ const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Mat
 /** The controller, as far as the screen shows it. */
 export type Side = 'log' | 'numbers' | null
 export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** How clever those are who stand against the party. */ difficulty: 'easy' | 'normal' | 'hard'; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string }
-const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', difficulty: 'normal', look: '' }
+export const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', difficulty: 'normal', look: '' }
+
+/** The game that is open, as its saves know it. */
+const PLAYED: PlayedGame = {
+  id: game.id, version: game.version, steps,
+  scene(file) {
+    const read = readScene(ownScenes[file] ?? '', content)
+    if (!read.ok) throw new Error(`the scene "${file}": ${read.problem}`)
+    return read.scene
+  },
+}
+
+/** What stands around the play: a title, a pause menu. */
+export interface Menu { /** One of them is on the screen. */ readonly showing: boolean; toggle(): void; back(): void }
+/** WebGL even where WebGPU could draw: with "?gl" in the address. */
+export const drawing = { webgl: new URLSearchParams(location.search).has('gl') }
 
 export class Studio {
+  /** In a finished game nothing can be edited. This leads out of the play, back to the title. */
+  leave: (() => void) | null = null
+  /** Keeps the game that is being played, if the graphics chip is gone. In a finished game the player does it. */
+  rescue: (() => boolean) | null = null
+  /** The menus around the play, in a finished game. */
+  menu: Menu | null = null
+  /** Time stands still: a menu is open, or the page is in the background. */
+  paused = false
   mode: 'edit' | 'play' = 'edit'
   readonly editor = new Editor(content, catalog, EMPTY)
   commander: Commander | null = null
@@ -99,7 +125,7 @@ export class Studio {
   })
   readonly teller = new Teller({
     play: (file, done) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done) : null),
-    wait: (seconds, done) => { const timer = setTimeout(done, seconds * 1000); return () => clearTimeout(timer) },
+    wait: (seconds, done) => { const it = { left: seconds, done }; this.#pauses.add(it); return () => this.#pauses.delete(it) },
     speaking: (who) => this.stage?.setTalking(who),
   })
   readonly tray = new Tray({
@@ -154,13 +180,16 @@ export class Studio {
   #waiting: (() => void)[] = []
   /** Time goes by, in seconds. */
   tick(seconds: number): void {
-    if (!this.guard.ok) return
+    if (this.paused || !this.guard.ok) return
+    for (const it of [...this.#pauses]) if ((it.left -= seconds) <= 0) (this.#pauses.delete(it), it.done())
     this.tale?.tick(seconds)
     this.backstage.tick(seconds)
     // The party walks into another area, or night falls, without anything else changing on the screen.
     if (this.mode === 'play' && (this.#unheard += seconds) > 0.25) this.#sound()
   }
   #unheard = 0
+  /** What happens after a while. A pause holds it back. */
+  #pauses = new Set<{ left: number; done(): void }>()
   readonly music = new Music(ownMusic.scripts, { has: hasTrack, warn: (text) => this.say(text, true) })
   /** A sequence had the camera when the table was drawn last. */
   #showing = false
@@ -168,7 +197,7 @@ export class Studio {
   #fighting = false
 
   /** `notes`: where error reports are kept. `about`: more lines for each report. */
-  constructor({ notes = pageStore, about }: { notes?: Store; about?(): Record<string, unknown> } = {}) {
+  constructor({ notes = pageStore, about }: { notes?: Notes; about?(): Record<string, unknown> } = {}) {
     this.recorder = new Recorder({ store: notes, id: PAGE, now: () => performance.now(), date: () => new Date(), about: () => ({ ...this.#about(), ...about?.() }), game: () => this.#opened()?.text ?? null })
     this.backstage = new Backstage(this, content, code, gameCode.files)
     this.editor.subscribe(() => this.#changed())
@@ -247,7 +276,7 @@ export class Studio {
     if (this.guard.state === 'lost' || this.guard.state === 'broken') return
     this.#loss ??= this.recorder.graphics(why || 'The browser gave no reason')
     // The page itself may not live much longer either.
-    this.safe = keep('resume', this.#opened())
+    this.safe = this.rescue ? this.rescue() : keep('resume', this.#opened())
     clearInterval(this.#timer)
     this.#timer = setInterval(() => { if (!document.hidden) this.guard.tick(0.25) }, 250)
     this.guard.lost()
@@ -287,9 +316,8 @@ export class Studio {
   }
 
   async attach(element: HTMLElement): Promise<Stage> {
-    const forceWebGL = new URLSearchParams(location.search).has('gl')
     const after = this.#old
-    const make = Stage.create(element, catalog, { after, onLost: (why) => this.lost(why), run: (part, work) => this.recorder.run(part, work), quality: this.settings.quality, upscale: this.settings.upscale, forceWebGL, onCue: (cue) => { this.speaker.heard(cue); this.backstage.cue(cue) }, onProblem: (text) => queueMicrotask(() => this.say(text, true)), onQuality: (quality) => { this.quality = quality; this.#changed() } })
+    const make = Stage.create(element, catalog, { after, onLost: (why) => this.lost(why), run: (part, work) => this.recorder.run(part, work), quality: this.settings.quality, upscale: this.settings.upscale, forceWebGL: drawing.webgl, autoFrom: matchMedia('(pointer: coarse)').matches ? 'medium' : 'high', onCue: (cue) => { this.speaker.heard(cue); this.backstage.cue(cue) }, onProblem: (text) => queueMicrotask(() => this.say(text, true)), onQuality: (quality) => { this.quality = quality; this.#changed() } })
     const stage = await make.catch((error: unknown) => {
       this.guard.failed()
       throw error
@@ -304,7 +332,7 @@ export class Studio {
     this.#limit()
     stage.follow = this.settings.follow
     this.quality = stage.quality
-    stage.speed = this.settings.speed
+    stage.speed = this.paused ? 0 : this.settings.speed
     this.#changed()
     // A game that is being played draws its figures only when something changes.
     ;(this.tale ?? this.session)?.redraw()
@@ -328,7 +356,7 @@ export class Studio {
         const { state, ids } = backdrop ?? editor.prepared
         stage.setActors(look(state, content, (w) => scene.creatures.map((entry) => {
           const actor: ActorView = { ...actorOf(w, ids[entry.key]!, { x: 0, y: 0 }), at: { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]), height: entry.height ?? 0 } }
-          if (!backdrop) return actor
+          if (!backdrop && !this.leave) return actor
           // Behind a title they are people, not pieces of a game.
           const { color: _color, health: _health, signs: _signs, ...person } = actor
           return person
@@ -349,7 +377,7 @@ export class Studio {
     if (scene.parts) stage.setParts(this.tale?.parts ?? partsNow(scene, () => undefined))
     const overlays: Overlays = table ? table.overlays(this.stepping) : editor.overlays(this.settings.showBlocked)
     // In a fight the grid shows only while someone plans a move.
-    stage.setOverlays({ ...overlays, grid: this.settings.showGrid && (!commander || commander.actor !== null) })
+    stage.setOverlays({ ...overlays, grid: this.settings.showGrid && (commander ? commander.actor !== null : !this.leave) })
     stage.hover((table ?? editor).hit?.actor ?? null)
     this.#closeup.follow(this.tale, stage, () => this.#limit())
     const showing = this.tale?.showing ?? false
@@ -359,6 +387,15 @@ export class Studio {
     this.#limit()
     const { left, right, top, bottom } = this.#cover
     this.cover(left, right, top, bottom)
+  }
+  /** Stops time and sound, and lets them go on. */
+  pause(on: boolean): void {
+    if (on === this.paused) return
+    this.paused = on
+    restSound(on)
+    this.backstage.shows.pause(on)
+    if (this.stage) this.stage.speed = on ? 0 : this.settings.speed
+    this.#changed()
   }
   setStepping(on: boolean): void {
     if (on === this.stepping) return
@@ -406,7 +443,7 @@ export class Studio {
     }
     if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
     if (part.difficulty !== undefined && this.session) this.session.difficulty = part.difficulty
-    if (part.speed !== undefined && this.stage) this.stage.speed = part.speed
+    if (part.speed !== undefined && this.stage && !this.paused) this.stage.speed = part.speed
     if (part.follow !== undefined && this.stage) this.stage.follow = part.follow
     this.#changed()
   }
@@ -460,8 +497,7 @@ export class Studio {
       this.#cheer(session)
       this.#changed()
     })
-    // Without a story of its own, a scene has one in which nothing happens. So there is only one way to walk around.
-    const story = told && (this.storyOf(beginning.scene) ?? (this.#plain ??= openStory(content, { definitions: [] })))
+    const story = told && this.#storyFor(beginning.scene)
     if (story) {
       this.tale = new Tale({
         story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, ways: waysOf(helping()), speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, tell: (lines) => this.teller.tell(lines), sequences: stories[beginning.scene.story ?? '']?.sequences ?? {}, changed: () => { desk.follow(); this.#changed() },
@@ -547,6 +583,8 @@ export class Studio {
   /** Whether Play begins with walking around, and not with initiative. */
   walks(scene: Scene): boolean { return scene.begins === 'walking' || this.hasStory(scene) }
   hasStory(scene: Scene): boolean { return this.storyOf(scene) !== null }
+  /** Without a story of its own, a scene has one in which nothing happens. So there is only one way to walk around. */
+  #storyFor(scene: Scene): Story<StoryWorld> { return this.storyOf(scene) ?? (this.#plain ??= openStory(content, { definitions: [] })) }
   storyOf(scene: Scene): Story<StoryWorld> | null {
     const { story } = scene
     if (story === undefined || this.#broken.has(story)) return null
@@ -623,8 +661,10 @@ export class Studio {
   }
   /** The game as text. Without `slim` the pictures go along. */
   saveText(slim = false): string | null {
-    return this.session?.save(slim ? undefined : this.album.find, this.tale ? { tale: this.tale.save() } : {}) ?? null
+    return this.session?.save(slim ? undefined : this.album.find, this.tale ? { tale: this.tale.save() } : {}, PLAYED) ?? null
   }
+  /** A stored save with its pictures, to be taken elsewhere. */
+  completeSave(text: string): string { return withPictures(text, this.album.find) }
   saveFight(name: string): string | null {
     // The pictures are in the album. Only where that forgets them they have to go into the save.
     const text = this.saveText(this.album.lasting)
@@ -636,12 +676,18 @@ export class Studio {
   /** Takes a saved fight or a scene, whatever the text is. */
   async loadText(text: string): Promise<boolean> {
     if (text.trimStart().startsWith('{') && text.includes('fukuro-studio-save')) {
-      const save = readSave(text, content)
+      const save = readSave(text, content, PLAYED)
       if (!save.ok) return this.say(save.problems[0]!, true), false
-      await this.album.takeIn(save.pictures)
-      this.editor.open(save.scene, null)
       const saved = readSavedTale(save.tale)
       if (saved && save.scene.story !== undefined && !this.hasStory(save.scene)) return this.say(`This game belongs to the story "${save.scene.story ?? '?'}", which is not here.`, true), false
+      // Everything that can fail comes before the game that is being played is put away.
+      try {
+        if (saved) for (const text of [saved.story, ...(saved.calm ? [saved.calm.story] : [])]) this.#storyFor(save.scene).load(text)
+      } catch (error) {
+        return this.say(`The story inside this save cannot be read. ${(error as Error).message}`, true), false
+      }
+      await this.album.takeIn(save.pictures)
+      this.editor.open(save.scene, null)
       this.#open(save, saved ? { saved } : null)
       if (save.notes.length > 0) this.say(save.notes.join(' '))
       return true
@@ -680,18 +726,25 @@ export class Studio {
     this.say(place ? `Scene saved in ${place}.` : 'This browser keeps nothing here. Copy the text of the scene instead.', !place)
     await this.refresh()
   }
-  async start(): Promise<void> {
+  /** `store`: where pictures lie, when it is not the browser itself that keeps them. */
+  async start(store?: Store): Promise<void> {
     if (code.problems.length > 0) this.say(code.problems[0]!, true)
-    const album = new Album(await browserStore())
+    const album = new Album(store ?? await browserStore())
     await album.open()
     this.album = album
     await this.refresh()
+    if (this.leave) return this.openStart()
     const resume = recall<{ text: string; file: string | null } | null>('resume', null)
     // Only once: if it is the game that breaks the page, the next start has to go another way.
     keep('resume', null)
     if (resume && (await this.#resume(resume))) return
     const last = recall<string | null>('last', null)
-    this.openScene(last && this.scenes[last] ? last : game.start !== undefined && game.start in this.scenes ? game.start : (Object.keys(this.scenes)[0] ?? null))
+    if (last && this.scenes[last]) await this.openScene(last)
+    else await this.openStart()
+  }
+  /** The scene the game begins with. */
+  async openStart(): Promise<void> {
+    await this.openScene(game.start !== undefined && game.start in this.scenes ? game.start : (Object.keys(this.scenes)[0] ?? null))
   }
   /** Goes on where a page ended that had lost its picture. */
   async #resume({ text, file }: { text: string; file: string | null }): Promise<boolean> {

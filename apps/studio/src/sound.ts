@@ -5,12 +5,18 @@ import { BOUNCES } from '@fukuro/ui'
 import { giveUpOn, trackBytes } from './recordings.ts'
 
 let context: AudioContext | null = null
+let resting = false
 const known = new Map<string, Promise<AudioBuffer>>()
 /** The browser stays silent until somebody has clicked. */
 async function awake(): Promise<AudioContext> {
   context ??= new AudioContext()
-  if (context.state === 'suspended') await context.resume()
+  if (context.state !== 'running' && !resting) await context.resume()
   return context
+}
+/** Holds every sound where it is, or lets all of them go on. Phones also stop the sound by themselves when the page is hidden. */
+export function restSound(on: boolean): void {
+  resting = on
+  if (context) void (on ? context.suspend() : context.resume()).catch(() => {})
 }
 function decoded(own: AudioContext, name: string): Promise<AudioBuffer> {
   let buffer = known.get(name)
@@ -197,7 +203,7 @@ export function playDie(seconds: number, ending: 'plain' | 'great' | 'awful', vo
   try {
     context ??= new AudioContext()
     const own = context
-    if (own.state === 'suspended') void own.resume()
+    if (own.state !== 'running' && !resting) void own.resume()
     if (!noise) {
       noise = own.createBuffer(1, own.sampleRate / 10, own.sampleRate)
       const data = noise.getChannelData(0)
@@ -233,7 +239,7 @@ export function playScore({ kind, voices, beat, linked }: { kind: 'beat' | 'brea
   try {
     context ??= new AudioContext()
     const own = context
-    if (own.state === 'suspended') void own.resume()
+    if (own.state !== 'running' && !resting) void own.resume()
     const { start, tone } = instrument(own, volume)
     for (const [i, voice] of voices.entries()) {
       const at = start + i * 0.04

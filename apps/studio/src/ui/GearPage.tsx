@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Held } from '../game/desk.ts'
 import { PLACE_GLYPHS } from '../game/item-looks.ts'
 import { lookOf } from '../game/looks.ts'
-import { catalog, content, type Studio } from '../studio.ts'
+import { catalog, content, drawing, type Studio } from '../studio.ts'
 import { changesFor, ItemCard, ItemTile, likeOf, nameOfItem, takeItem } from './item.tsx'
 import { SLOT_NAMES } from './items.ts'
 import { personOf, pictureOf } from './people.tsx'
@@ -149,7 +149,7 @@ function boothOf(studio: Studio): Promise<Booth> {
     booth = null
     built = studio.picture
   }
-  return (booth ??= Booth.create(catalog, { forceWebGL: new URLSearchParams(location.search).has('gl'), onLost: (why) => studio.lost(why) }))
+  return (booth ??= Booth.create(catalog, { forceWebGL: drawing.webgl, onLost: (why) => studio.lost(why) }))
 }
 function Mirror({ studio, id, state }: { studio: Studio; id: string; state: GameState }) {
   const ref = useRef<HTMLDivElement>(null)

@@ -26,7 +26,7 @@ interface Storey { object: Object3D; at: Vector2; along: Vector2; half: [number,
 export type Quality = 'low' | 'medium' | 'high'
 /** auto begins high and steps down whenever the picture stutters. */
 export type QualityChoice = Quality | 'auto'
-export interface StageOptions { quality?: QualityChoice; upscale?: boolean; onQuality?(quality: Quality): void; /** Called when a cue begins, for sounds. */ onCue?(cue: Cue): void; forceWebGL?: boolean
+export interface StageOptions { quality?: QualityChoice; upscale?: boolean; /** Where the automatic quality begins. High, unless the device is known to be weak. */ autoFrom?: Quality; onQuality?(quality: Quality): void; /** Called when a cue begins, for sounds. */ onCue?(cue: Cue): void; forceWebGL?: boolean
   /** A look or a guest went wrong. */
   onProblem?(text: string): void
   /** The browser has taken the graphics chip away. Nothing moves here any more: dispose this stage and make a new one. */
@@ -64,6 +64,7 @@ export class Stage {
   #catalog: Catalog
   #quality: Quality
   #choice: QualityChoice
+  #autoFrom: Quality
   #onQuality: ((quality: Quality) => void) | undefined
   #onCue: ((cue: Cue) => void) | undefined
   #pace = { time: 0, frames: 0, slow: 0, gaps: 0 }
@@ -149,7 +150,8 @@ export class Stage {
       options.onLost?.([message, reason].filter(Boolean).join(', '))
     }
     this.#choice = options.quality ?? 'auto'
-    this.#quality = this.#choice === 'auto' ? 'high' : this.#choice
+    this.#autoFrom = options.autoFrom ?? 'high'
+    this.#quality = this.#choice === 'auto' ? this.#autoFrom : this.#choice
     this.#onQuality = options.onQuality
     this.#onCue = options.onCue
     this.#upscale = options.upscale ?? false
@@ -187,7 +189,7 @@ export class Stage {
   setQuality(choice: QualityChoice): void {
     this.#choice = choice
     this.#pace = { time: 0, frames: 0, slow: 0, gaps: 0 }
-    this.#useQuality(choice === 'auto' ? 'high' : choice)
+    this.#useQuality(choice === 'auto' ? this.#autoFrom : choice)
   }
   /** FSR 1: the scene is drawn with fewer pixels and enlarged with sharp edges. */
   setUpscale(on: boolean): void {

@@ -1,0 +1,86 @@
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { idOf, newGame } from '../../../scripts/new-game.ts'
+import { ENGINE, gameFolder } from '../../studio/game-folder.ts'
+import { pack, write, type Built } from '../build.ts'
+import { drawIcon, sizeOf } from '../icon.ts'
+
+const place = mkdtempSync(join(tmpdir(), 'fukuro-'))
+const game = join(place, 'game')
+let built: Built
+const text = (name: string) => String(built.files.get(name))
+const manifest = () => JSON.parse(/<script type="application\/json" id="game">(.*?)<\/script>/.exec(text('index.html'))![1]!)
+beforeAll(async () => {
+  mkdirSync(game)
+  writeFileSync(join(game, 'README.md'), 'Mine')
+  newGame(game, 'The Göbel & <Sons>')
+  // What "pnpm install" does.
+  mkdirSync(join(game, 'node_modules/@fukuro'), { recursive: true })
+  for (const [name, to] of Object.entries({ crpg: 'packages/crpg', game: 'packages/game', rules: 'packages/rules', story: 'packages/story', stories: 'stories' })) symlinkSync(join(ENGINE, to), join(game, 'node_modules/@fukuro', name), 'dir')
+  built = await pack(gameFolder(game))
+}, 120_000)
+afterAll(() => rmSync(place, { recursive: true, force: true }))
+
+test('a new game keeps what is there, passes its checks, and is not written twice', () => {
+  expect(readFileSync(join(game, 'README.md'), 'utf8')).toBe('Mine')
+  expect(existsSync(join(game, '.gitignore'))).toBe(true)
+  expect(gameFolder(game)).toMatchObject({ id: 'the-gobel-sons', name: 'The Göbel & <Sons>', version: '0.1.0', start: 'first-scene' })
+  expect(readFileSync(join(game, 'package.json'), 'utf8')).not.toMatch(/__[A-Z]+__/)
+  const { status, stdout, stderr } = spawnSync(process.execPath, [join(ENGINE, 'scripts/game.ts'), game, 'check'], { encoding: 'utf8' })
+  expect([status, stderr]).toEqual([0, ''])
+  expect(stdout).toContain('no errors, 0 warnings')
+  expect(() => newGame(game, 'Again')).toThrow(/is a game already/)
+  expect(() => newGame(join(ENGINE, 'games/inside'), 'Inside')).toThrow(/outside of the engine/)
+}, 60_000)
+test('an ID can be made from any name with letters', () => {
+  expect(['Brână’s Ferry', '  42! '].map(idOf)).toEqual(['branas-ferry', '42'])
+})
+test('the player is one script, one style, and names that change with what is in them', () => {
+  const names = [...built.files.keys()]
+  expect(names.filter((name) => /^game-.*\.js$/.test(name))).toHaveLength(1)
+  for (const name of names) if (!['index.html', 'sw.js'].includes(name)) expect(name).toMatch(/-[0-9a-f]{10}\.\w+$|^manifest\.webmanifest$/)
+  const { code, style, files } = manifest()
+  for (const name of [code, style, ...files]) expect(names).toContain(name)
+})
+test('the page allows nothing it does not need', () => {
+  const page = text('index.html')
+  const policy = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(page)![1]!
+  expect(policy).toContain("default-src 'none'")
+  expect(policy).toContain("frame-src 'none'")
+  expect(policy).not.toMatch(/unsafe-eval|script-src[^;]*unsafe-inline/)
+  // The frame must not reach the network at all.
+  const boot: string = manifest().boot
+  expect(/connect-src ([^;]*)/.exec(boot)![1]).toBe('blob: data:')
+  expect(page).toContain('<title>The Göbel &amp; &lt;Sons></title>')
+  // No address of somebody else in what the browser loads by itself.
+  expect(page).not.toMatch(/(src|href)="(https?:)?\/\//)
+  expect(String(text(manifest().style))).not.toMatch(/url\(["']?https?:/)
+})
+test('the frame never gets the origin of the page', () => {
+  const shell = text([...built.files.keys()].find((name) => /^shell-.*\.js$/.test(name))!)
+  const allowed = [...shell.matchAll(/["'`](allow-scripts[^"'`]*)["'`]/g)].map(([, it]) => it)
+  expect(allowed).toEqual(['allow-scripts allow-forms allow-pointer-lock'])
+})
+test('the worker knows every file, so that everything is there without a network', () => {
+  const worker = text('sw.js')
+  for (const name of built.files.keys()) if (!['index.html', 'sw.js'].includes(name)) expect(worker).toContain(`"${name}"`)
+  expect(worker).not.toMatch(/__[A-Z]+__/)
+  expect(worker).toContain('fukuro|the-gobel-sons|')
+})
+test('for the home screen there is a picture, drawn if the game has none', () => {
+  const it = JSON.parse(text('manifest.webmanifest'))
+  expect(it).toMatchObject({ name: 'The Göbel & <Sons>', start_url: './', orientation: 'landscape' })
+  for (const { src, sizes } of it.icons) expect(sizeOf(Buffer.from(built.files.get(src) as Uint8Array))!.join('x')).toBe(sizes)
+  expect(drawIcon('one', 64)).not.toEqual(drawIcon('two', 64))
+})
+test('writes only over a player', () => {
+  const to = join(place, 'player')
+  write(built, to)
+  write(built, to)
+  expect(existsSync(join(to, 'index.html'))).toBe(true)
+  expect(() => write(built, game)).toThrow(/something else than a player/)
+  expect(existsSync(join(game, 'game.yaml'))).toBe(true)
+})

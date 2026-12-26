@@ -20,6 +20,8 @@
     "balance": "node scripts/balance.ts",
     "story": "node scripts/story.ts",
     "game": "node scripts/game.ts",
+    "player": "node scripts/game.ts . player",
+    "play": "node scripts/game.ts . play",
     "test": "vitest run"
   },
   "devDependencies": {

@@ -11,6 +11,8 @@ const HELP = `node scripts/game.ts <folder of the game> <command>
   dev                 the Studio in the browser, with this game. Changed files show at once
   studio              the Studio in a window of its own, with this game
   build               a static page of the Studio with this game, in <folder>/dist
+  player              the finished game without the Studio, in <folder>/player. Put it online as it is
+  play                the same, and opens it to be played on this computer
   check               everything: content, scenes, stories
   ${FORWARDED.join(', ')}   the same as "pnpm ..." in the engine, for this game`
 
@@ -42,10 +44,30 @@ async function check(): Promise<boolean> {
   // Both, so that one run tells everything.
   return script('story', ['check']) && problems.length === 0
 }
+async function player(play: boolean): Promise<boolean> {
+  const { pack, write } = await import('../apps/player/build.ts')
+  const to = join(game.dir, 'player')
+  try {
+    const built = await pack(game)
+    write(built, to)
+    const all = [...built.files.values()].reduce((sum, it) => sum + Buffer.byteLength(it), 0)
+    console.log(`${game.name} ${game.version}: ${to}\n${built.files.size} files, ${(all / 1e6).toFixed(1)} MB, ${(built.first / 1e6).toFixed(1)} MB of them before the title shows (the network packs them smaller).`)
+    if (!play) return true
+    const { serve } = await import('../apps/player/serve.ts')
+    const port = Number(rest[0] ?? 4180)
+    await serve(to, port)
+    console.log(`Play at http://localhost:${port}   (Ctrl + C ends it)`)
+    return true
+  } catch (error) {
+    console.error((error as Error).message)
+    return false
+  }
+}
 let ok: boolean
 if (command === 'dev') ok = run('pnpm', ['dev', ...rest], ENGINE)
 else if (command === 'studio') ok = run('pnpm', ['studio'], ENGINE)
 else if (command === 'build') ok = run('pnpm', ['exec', 'vite', 'build', '--outDir', join(game!.dir, 'dist'), '--emptyOutDir'], join(ENGINE, 'apps/studio'))
+else if (command === 'player' || command === 'play') ok = await player(command === 'play')
 else if (command === 'check') ok = await check()
 else if (FORWARDED.includes(command!)) ok = script(command!, rest)
 else ok = quit(`There is no "${command}".\n\n${HELP}`)
