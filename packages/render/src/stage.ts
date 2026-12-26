@@ -30,6 +30,7 @@ const MOODS: Record<Mood, { sky: string; ground: string; ambient: number; sun: s
   cellar: { sky: '#7f95c4', ground: '#33291f', ambient: 0.75, sun: '#9fb6e6', sunLevel: 0.9, sunFrom: [-7, 16, 5], fog: '#0a0c12', lamps: 1, exposure: 1.15 },
   night: { sky: '#5b78b8', ground: '#1c2420', ambient: 0.6, sun: '#a9c3ff', sunLevel: 1.3, sunFrom: [-10, 13, -6], fog: '#080d18', lamps: 1, exposure: 1.1 },
   cave: { sky: '#6f86c4', ground: '#2a3448', ambient: 0.75, sun: '#8fa8e8', sunLevel: 0.35, sunFrom: [-4, 16, 5], fog: '#000000', lamps: 1, exposure: 1.5 },
+  tavern: { sky: '#8f7f86', ground: '#5a3a24', ambient: 0.62, sun: '#8fb0ff', sunLevel: 0.4, sunFrom: [-4, 11, -9], fog: '#050403', lamps: 1, exposure: 1.25 },
   day: { sky: '#bcd6ff', ground: '#6b5f45', ambient: 1.3, sun: '#ffe9c4', sunLevel: 3.6, sunFrom: [9, 15, 6], fog: '#a9bfd8', lamps: 0.25, exposure: 0.85 },
 }
 /** What each level spends. `scale` is pixels drawn per pixel shown, at most what the screen has. With FSR 1 the canvas gets at least one
@@ -83,7 +84,7 @@ export class Stage {
   #sky = new HemisphereLight()
   #view: SceneView | null = null
   /** The landscape stays while only things on it change. */
-  #land: { asset: LandAsset; quality: Quality; scape: LandScape } | null = null
+  #land: { asset: LandAsset; quality: Quality; scape: LandScape; parts: string } | null = null
   #clock = new Timer()
   #tweens = new Set<{ t: number; length: number; step(t: number): void; done(): void }>()
   #hovered: string | null = null
@@ -189,6 +190,7 @@ export class Stage {
     this.#setEnvironment(mood)
 
     this.#setLand(view.land)
+    this.setParts(view.parts ?? {})
     const floor = this.#land ? undefined : this.#catalog.get(view.floor, 'floor') ?? (this.#catalog.list('floor')[0] as { build(): Material } | undefined)
     if (floor) {
       const slab = new Mesh(new BoxGeometry(width, 0.4, height).translate(width / 2, -0.2, height / 2), floor.build())
@@ -225,6 +227,7 @@ export class Stage {
       if (asset.lamp) object.traverse((child) => { child.castShadow = false })
       if (asset.lamp) lamps.push({ x: prop.at[0], y: prop.at[1], info: { ...asset.lamp, height: ground + asset.lamp.height * prop.scale } })
     })
+    for (const { at: [x, y], info } of [...(this.#land?.asset.lamps ?? [])].reverse()) lamps.unshift({ x, y, info })
     lamps.slice(0, LEVELS[this.#quality].lamps).forEach(({ x, y, info }, i) => {
       const light = new PointLight(info.color, info.intensity * mood.lamps, info.distance, 1.8)
       light.position.set(x, info.height, y)
@@ -244,9 +247,17 @@ export class Stage {
     this.#overlay.set(this.#overlays)
     this.camera.setBounds(view.size)
     if (fresh) {
+      this.camera.yaw = MathUtils.degToRad(view.rotation ?? 45)
       this.camera.frame(view.size)
       this.camera.jump()
     }
+  }
+  /** A door opens, a table falls over: only that part of the land is made anew. */
+  setParts(parts: Record<string, string>): void {
+    const [land, key] = [this.#land, JSON.stringify(parts)]
+    if (!land || land.parts === key) return
+    land.parts = key
+    land.scape.setParts?.(parts)
   }
   #setStoreys({ floors = [], stairs = [] }: SceneView): void {
     floors.forEach((floor, index) => {
@@ -307,7 +318,7 @@ export class Stage {
     }
     const asset = id === undefined ? undefined : this.#catalog.land(id)
     if (!asset) return
-    this.#land = { asset, quality: this.#quality, scape: asset.build(this.#quality) }
+    this.#land = { asset, quality: this.#quality, scape: asset.build(this.#quality), parts: '{}' }
     this.#scene.add(this.#land.scape.object)
   }
   setActors(views: ActorView[]): void {
@@ -364,6 +375,10 @@ export class Stage {
     if (along) this.#leading = actor
     this.camera.loose = false
     this.camera.look(found.center.x, found.center.y)
+  }
+  /** Who says something right now. */
+  setTalking(actor: string | null): void {
+    for (const [id, other] of this.#actors) other.talking = id === actor
   }
   /** Back to whoever has the turn, as soon as they do something. */
   #accompany(actor: string): void {
@@ -870,7 +885,8 @@ export class Stage {
     this.#overlay.update(dt)
     this.#pointer.update(dt, this.#height)
     this.#clearView(dt)
-    this.#land?.scape.update(now, this.camera.camera, this.#lamps.map((lamp) => lamp.light))
+    this.#land?.scape.update(now, this.camera.camera, this.#lamps.map((lamp) => lamp.light),
+      [...this.#actors.values()].map((actor) => ({ ...actor.center, height: actor.height * (1 - actor.fallen * 0.7) })))
     // Figures that only breathe need no new shadow every time.
     if (this.#tweens.size > 0 || this.#frames % 3 === 0) for (const light of [this.#sun, ...this.#lamps.map((lamp) => lamp.light)]) light.shadow.needsUpdate = true
     this.#pipeline?.render()

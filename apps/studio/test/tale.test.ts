@@ -12,7 +12,7 @@ import { Session, readSave } from '../src/game/session.ts'
 import { readScene } from '../src/scene-file.ts'
 import { angleFor } from '../src/story/closeup.ts'
 import { itemsOfStories, Library } from '../src/story/library.ts'
-import { readSavedTale, Tale, type SavedTale, type TaleScreen } from '../src/story/tale.ts'
+import { readSavedTale, Tale, type SavedTale, type TaleOptions, type TaleScreen } from '../src/story/tale.ts'
 
 const definitions = loadDefinitions()
 const folders = { tavern: { definitions: loadFolder(new URL('../../../stories/tavern', import.meta.url).pathname) } }
@@ -22,9 +22,9 @@ const read = readScene(readFileSync(new URL('../../../scenes/dry-cellar-tavern.y
 if (!read.ok) throw new Error(read.problem)
 const tavern = read.scene
 const plain = openStory(content, { definitions: [] })
-const { footprint } = new Catalog(BASE_ASSETS)
+const { footprint, land } = new Catalog(BASE_ASSETS)
 
-function open({ saved, state, leader = null, scene = tavern, linger }: { saved?: SavedTale; state?: Session['snapshot']['state']; leader?: string | null; scene?: Scene; linger?: number } = {}) {
+function open({ saved, state, leader = null, scene = tavern, linger, tell }: { tell?: TaleOptions['tell']; saved?: SavedTale; state?: Session['snapshot']['state']; leader?: string | null; scene?: Scene; linger?: number } = {}) {
   const prepared = prepare(scene, content, { seed: 5 })
   const seen = { actors: [] as ActorView[], throws: [] as Throw[], cues: [] as Cue[], poses: [] as Pose[], states: {} as Record<string, string> }
   let tale: Tale | null = null
@@ -32,7 +32,7 @@ function open({ saved, state, leader = null, scene = tavern, linger }: { saved?:
     setActors: (views) => { seen.actors = views }, play: async (steps) => { seen.cues.push(...steps.flat()) }, roll: async (throws) => { seen.throws.push(...throws) }, skip() {}, pose: (poses) => { seen.poses = poses }, setStates: (states) => { seen.states = { ...states } },
   }
   const session = new Session(content, { ...screen, setActors: (views: ActorView[]) => { seen.actors = [...views, ...(tale?.watchers() ?? [])] }, roll: undefined } as never, { scene: { ...scene, creatures: [] }, ids: prepared.ids, state: state ?? prepared.state } as never)
-  const story = tale = new Tale({ story: scene.story ? library.find(scene.story)! : plain, scene, ids: prepared.ids, ground: groundOf(scene, footprint), content, session, screen, leader: () => leader, changed: () => {}, random: () => 0.5, saved, ...(linger === undefined ? {} : { linger }) })
+  const story = tale = new Tale({ story: scene.story ? library.find(scene.story)! : plain, scene, ids: prepared.ids, ground: groundOf(scene, footprint, land), content, session, screen, leader: () => leader, changed: () => {}, random: () => 0.5, saved, ...(linger === undefined ? {} : { linger }), ...(tell ? { tell } : {}) })
   session.subscribe(() => story.follow())
   return { tale: story, session, seen, ids: prepared.ids }
 }
@@ -85,6 +85,16 @@ describe('walking through the tavern', () => {
     expect(tale.roaming).toBe(false)
     await tale.leave()
     expect(tale.roaming).toBe(true)
+  })
+  it('every line is handed over with its permanent name, to be read aloud', async () => {
+    const told: string[][] = []
+    const game = open({ tell: (lines) => told.push(lines.map((l) => `${l.who ?? 'narrator'}: ${l.id}`)) })
+    await game.tale.start()
+    await clickOn(game, game.ids['hedda']!)
+    expect(told.at(-1)!.length).toBeGreaterThan(0)
+    expect(told.at(-1)![0]).toMatch(new RegExp(`^${game.ids['hedda']}: .+~[a-z0-9]+$`))
+    await game.tale.leave()
+    expect(told.at(-1)).toEqual([])
   })
   it('between talks and fights the party can dress, and the story keeps it', async () => {
     const game = open()
@@ -163,6 +173,8 @@ describe('breaking in', () => {
     tale.setRoller(kick, best.roller)
     await tale.choose(kick)
     expect(seen.throws.at(-1)).toMatchObject({ title: 'Strength', goal: 18, bonus: 4 })
+    // The door on the screen looks like the door in the story.
+    expect(tale.parts).toEqual(seen.throws.at(-1)!.good ? { 'cellar-door': 'broken' } : {})
   })
 })
 describe('from a conversation into a fight', () => {

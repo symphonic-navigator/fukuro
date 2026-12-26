@@ -1,22 +1,27 @@
 // The catalog: every asset by id. Today most are built by code; one day an entry loads a model, and no scene notices.
 import type { Material, Object3D, PerspectiveCamera, PointLight } from 'three/webgpu'
 import type { Quality } from './stage.ts'
-import type { Look } from './view.ts'
+import type { Look, Mood } from './view.ts'
 
 /** The room an asset takes up: how it blocks, and its half width and depth in squares. Round shapes use `x` as radius. */
 export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y: number; round?: boolean; /** Feet of normal light around it. */ light?: number }
 export interface LampInfo { color: string; intensity: number; distance: number; height: number; flicker: number }
 
-export type PoseName = 'idle' | 'walk' | 'swing' | 'shoot' | 'bite' | 'cast' | 'hurt' | 'dodge'
+export type PoseName = 'idle' | 'walk' | 'swing' | 'shoot' | 'bite' | 'cast' | 'hurt' | 'dodge' | 'talk'
+/** Poses that go on for as long as they are needed. */
+export const LASTING: ReadonlySet<PoseName> = new Set(['idle', 'walk', 'talk'])
 /** A figure that can move. It stands on the origin and looks toward +z. */
 export interface Figure {
   object: Object3D
   /** Height in units, for labels and effects. */
   height: number
-  /** Sets the joints. `t` runs from 0 to 1 through a pose; for idle and walk it is the time in seconds. */
+  /** Sets the joints. `t` runs from 0 to 1 through a pose; for idle, walk and talk it is the time in seconds.
+   *  A figure that does not know a pose takes the one for idle. */
   pose(name: PoseName, t: number): void
   /** Poses that take another time than usual, in seconds. For walk it is the time for one square. */
   seconds?: Partial<Record<PoseName, number>>
+  /** Which way it falls when it goes down. Without it: on its back. */
+  falls?: 'back' | 'side'
 }
 interface Common { id: string; name: string }
 export interface WallAsset extends Common { group: 'wall' | 'door'; footprint: Footprint; build(length: number, thickness: number): Object3D }
@@ -43,12 +48,20 @@ export interface LandAsset extends Common {
   height(x: number, y: number): number
   /** Steady light at a place that no lamp gives, for the creatures there: how much, and from where. */
   glow?(x: number, y: number): { light: [number, number, number]; from: [number, number, number] }
+  /** The light that belongs to it. Without it the scene decides. */
+  mood?: Mood
+  /** Lamps for whoever stands on it. The land itself may bring its light along in its materials. */
+  lamps?: { at: [number, number]; info: LampInfo }[]
+  /** Things on it that can look different, and how: a door is closed, open or broken. The first one is how it begins. */
+  parts?: Record<string, string[]>
   build(quality: Quality): LandScape
 }
 export interface LandScape {
   object: Object3D
-  /** Called before each picture, with the lamps that stand in the scene. */
-  update(now: number, camera: PerspectiveCamera, lamps: PointLight[]): void
+  /** Called before each picture, with the lamps that stand in the scene, and with everybody on it. */
+  update(now: number, camera: PerspectiveCamera, lamps: PointLight[], people?: { x: number; y: number; height: number }[]): void
+  /** How its parts look from now on. */
+  setParts?(parts: Record<string, string>): void
   dispose(): void
 }
 export type Asset = LandAsset | DeckAsset | StairsAsset | WallAsset | PropAsset | FloorAsset | FigureAsset

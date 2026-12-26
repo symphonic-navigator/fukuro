@@ -52,7 +52,11 @@ it('says what is wrong with a scene', async () => {
   expect(await problems('story: tavern', 'story: pub')).toMatch(/no story "pub". There are: tavern/)
   expect(await problems('at: [13, 11]', 'at: [12, 10]')).toMatch(/brana stands where pell stands/)
   expect(await problems('at: [13, 11]', 'at: [0, 5]')).toMatch(/brana stands in a wall/)
-  expect(await problems('prop.crate', 'prop.sofa')).toMatch(/no "prop.sofa" to put down/)
+  expect(await problems('parts:', 'props: [{ asset: prop.sofa, at: [3, 3] }]\nparts:')).toMatch(/no "prop.sofa" to put down/)
+  expect(await problems('land.tavern', 'land.moon')).toMatch(/no "land.moon" to put down/)
+  expect(await problems('cellar-door:', 'trapdoor:')).toMatch(/no part "trapdoor". There are: cellar-door/)
+  expect(await problems('shows: open', 'shows: ajar')).toMatch(/cellar-door cannot look "ajar"/)
+  expect(await problems('state.cellar-open', 'state.cellar-ajar')).toMatch(/asks for "state.cellar-ajar"/)
 })
 it('says what is wrong with floors and levers', async () => {
   const check = async (more: string) => (await sceneProblems(gameFolder(elsewhere({ scene: (text) => `${text}${more}` })))).join('\n')

@@ -17,5 +17,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["packages/*/src", "packages/*/test", "packages/*/examples", "packages/*/handlers", "apps/*/src", "apps/*/test", "apps/*/*.ts", "assets/*/src", "scripts", "stories", "*.ts"]
+  "include": ["packages/*/src", "packages/*/test", "packages/*/examples", "packages/*/handlers", "apps/*/src", "apps/*/test", "apps/*/*.ts", "assets/*/src", "assets/*/tools", "scripts", "stories", "*.ts"]
 }

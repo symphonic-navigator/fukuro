@@ -30,3 +30,10 @@ export function textsOf(content: StoryContent): { id: string; text: string; voic
   }
   return out
 }
+
+/** Everything that is said aloud: what people say, and what the narrator tells. Without a `voice` it is the narrator. */
+export function linesOf(content: StoryContent): { id: string; text: string; voice?: string }[] {
+  const nodes = [...content.all('dialogue'), ...content.all('contribution')].flatMap((def) => [...def.nodes.flatMap((n) => [n.id, ...n.lines.map((l) => l.id)]), ...('lines' in def ? def.lines.map((l) => l.id) : [])])
+  const spoken = new Set(nodes)
+  return textsOf(content).filter((text) => spoken.has(text.id))
+}

@@ -1,6 +1,6 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  act, afterFight, arrivals, beginFight, characterOf, coats, endFight, facingTo, factionsOf, fightRound, inReach, inTouch, isFoe, isHidden, middleOf, nameOfObject, partsOfCheck, sceneWorld, settlePlaces, sideOf, stanceOf, strideOf, unawareOf, usesOf, visible, watchedSquares,
+  act, afterFight, arrivals, beginFight, characterOf, coats, endFight, facingTo, factionsOf, fightRound, inReach, inTouch, isFoe, isHidden, middleOf, nameOfObject, partsNow, partsOfCheck, sceneWorld, settlePlaces, sideOf, stanceOf, strideOf, unawareOf, usesOf, visible, watchedSquares,
   type Coat, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type SceneObject, type StoryWorld, type Throw, type Use,
 } from '@fukuro/crpg'
 import { cutSquares, type Ground, type Location } from '@fukuro/world'
@@ -46,6 +46,8 @@ export interface TaleOptions {
   content: Content
   session: Session
   screen: TaleScreen
+  /** New lines of a conversation, to be read aloud; none when it is over. */
+  tell?: (lines: { id: string; who: string | null; text: string }[]) => void
   /** Whom the player has selected. */
   leader: () => string | null
   changed: () => void
@@ -151,6 +153,7 @@ export class Tale {
   }
   close(): void {
     this.#closed = true
+    this.#o.tell?.([])
     this.#arrive(false)
   }
 
@@ -158,6 +161,8 @@ export class Tale {
 
   /** The story as it stands on the screen: within a conversation the working copy counts. */
   get now(): Game<World> { return this.talk?.draft ?? this.game }
+  /** How the things of the place look by now: whether a door is open. */
+  get parts(): Record<string, string> { return partsNow(this.scene, (state) => this.story.value(this.now, state)) }
   get places(): Places { return this.now.world.places }
   /** Changes the world of whatever counts right now. */
   #change(change: (world: World) => World): void {
@@ -651,7 +656,9 @@ export class Tale {
       if (step.commit) this.#tell(step.commit.events)
       this.game = step.talk.base
       this.talk = step.talk
-      for (const line of step.talk.view.lines) {
+      const { lines } = step.talk.view
+      this.#o.tell?.(lines.map((line) => ({ id: line.id, who: line.voice ? this.creatureOf(line.voice) : null, text: line.text })))
+      for (const line of lines) {
         const id = line.voice ? this.creatureOf(line.voice) : null
         this.#say({ who: id, name: line.voice ? this.story.content.nameOf(line.voice) : '', text: line.text, kind: line.voice === null ? 'aside' : 'said' })
       }
@@ -659,6 +666,7 @@ export class Tale {
       return changed()
     }
     this.talk = null
+    this.#o.tell?.([])
     this.game = step.commit.game
     this.#tell(step.commit.events)
     this.#settle()
