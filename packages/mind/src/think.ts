@@ -96,7 +96,7 @@ interface Spot { how: 'stay' | 'step' | 'move'; at: Point; path: Point[]; cost: 
 
 /** All it could do from everywhere it could go in this turn, the best first. */
 function consider(j: Judge, o: Options, fresh = false): Candidate[] {
-  const { w, me, dials } = j
+  const { w, me, dials, friends } = j
   const positions = w.state.encounter!.positions
   const start = positions[me]!
   const side = space.sideOf(w, me)
@@ -120,7 +120,13 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
     if (deed.base <= 0 && deed.kind !== 'full-attack') continue
     const shy = deed.kind === 'cast' || (deed.range !== null && deed.range.max > 15)
     let taken = 0
-    for (const spot of spots) {
+    // Beside somebody the best place is opposite a friend.
+    const strikes = deed.range !== null && deed.range.max <= 15 && deed.target !== undefined && dials.tactics > 0
+    const goal = strikes ? positions[deed.target!]! : null
+    const beside = goal ? friends.filter((id) => w.isUp(id) && w.distance(id, deed.target!) <= 5).map((id) => positions[id]!) : []
+    const flank = (at: Point) => (goal !== null && beside.some((f) => f.x + at.x === 2 * goal.x && f.y + at.y === 2 * goal.y) ? (0.2 + 0.3 * deed.base) * dials.tactics : 0)
+    const order = beside.length > 0 ? spots.map((spot) => ({ ...spot, place: spot.place + flank(spot.at) })).sort((a, b) => b.place - a.place) : spots
+    for (const spot of order) {
       if (deed.takes === 'full' && spot.how === 'move') continue
       if (deed.kind === 'charge' && spot.how !== 'stay') continue
       if (!rangeFits(j, deed, spot.at, side)) continue
@@ -156,7 +162,9 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
         else if (deed.range !== null && deed.range.max > 15) { const less = Math.min(1, danger.threat(spot.at)) * (0.2 + 0.7 * dials.tactics); sum -= less; reasons.push({ why: 'shoots-under-blades', points: -less }) }
       }
       // Danger makes a fighter choose better, it does not make them stand around.
-      if (['attack', 'full-attack', 'charge'].includes(deed.kind) && dials.distance === 0) sum = Math.max(sum, 0.4 * points)
+      if (['attack', 'full-attack', 'charge'].includes(deed.kind) && dials.distance === 0) sum = Math.max(sum, 0.4 * points - Math.max(0, open))
+      // To defend against nobody is a waste of time.
+      if (deed.kind === 'defend' && danger.threat(spot.at) === 0) sum = Math.min(sum, 0.01)
       if (points > 0) found.push({ deed, how: spot.how, at: spot.at, path: spot.path, points: sum, because: reasons })
     }
   }
@@ -190,7 +198,8 @@ function approaches(j: Judge, o: Options, danger: Danger): Candidate[] {
   const ways = [...space.reachable(w, me, 600).values()].filter((r) => r.canStop && r.cost > 0)
   const stops = new Map(o.moves.map((move) => [space.keyOf(move.at), move]))
   const speed = Math.max(5, w.stat(me, 'speed').total)
-  const far = p.ranged ? p.range * 2 : dials.distance > 30 ? 60 : 0
+  const charged = o.spells.some((s) => s.level > 0 && s.left > 0)
+  const far = p.ranged ? p.range * 2 : dials.distance > 30 ? (charged ? 60 : 25) : 0
   const found: Candidate[] = []
   for (const id of foes) {
     const goalSquares = space.squaresOf(w, id)
@@ -285,7 +294,7 @@ function judgeOf(truth: World, me: string, minds: Minds, table: Table, dials: Di
   return {
     w, me, dials, mind, guess, group: hears && (dials.talks || dials.pack) ? plan : null, round: truth.state.encounter!.round,
     foes: hostile.filter((id) => w.isUp(id)), fallen: hostile.filter((id) => !w.isUp(id)), friends: others.filter((id) => !hostile.includes(id) && w.isAlly(id, me)),
-    unit: usual(w.stat(me, 'level').total),
+    unit: usual(w.stat(me, 'level').total), added: new Map(),
   }
 }
 const freshTurn = (w: World, me: string): void => {
@@ -381,7 +390,7 @@ export function think(state: GameState, me: string, before: Minds, table: Table)
       const ways = all.filter((c) => c.deed.key === held.what.key)
       const lost = held.what.target !== undefined && !j.foes.includes(held.what.target) && !j.friends.includes(held.what.target) && held.what.target !== me && !j.fallen.includes(held.what.target)
       const still = !lost && ways[0] && ways[0].points > 0 ? ways[0] : null
-      const reasons = [...mind.occasions, ...(still && still.points < held.points * 0.5 ? ['worth-less'] : [])]
+      const reasons = [...mind.occasions, ...(still && still.points < held.points * 0.5 ? ['worth-less'] : []), ...(still && all[0]!.points > still.points * (1.4 + dials.stubbornness) + 0.1 ? ['a-better-chance'] : [])]
       const better = all[0] && (!still || (reasons.length > 0 && all[0].points > still.points * (1 + dials.stubbornness * 1.5) + 0.03))
       if (still && !better) chosen = soft(ways.filter((c) => c.points >= still.points - 0.1 && c.points >= still.points * 0.7), dials.temperature * 0.1, mind)
       else {

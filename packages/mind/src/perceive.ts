@@ -166,7 +166,7 @@ export function imagine(truth: GameState, content: Content, me: string, mind: Mi
     if (kept.lost > 0 && share < 1) full = Math.max(full, kept.lost / Math.max(0.15, 1 - share), kept.lost + 1)
     const seen = kept.blows > 0 ? kept.dealt / kept.blows : null
     const expected = usual(level) * (worn.some((i) => i.weapon?.hands === 'two') ? 1.2 : 1) * (kept.casts || (!armor && !lore) ? 1.2 : 1)
-    const perRound = seen === null ? expected : (expected * 2 + seen * kept.blows) / (2 + kept.blows)
+    const perRound = seen === null ? expected : Math.min(expected * 1.8, (expected * 2 + seen * kept.blows) / (2 + kept.blows))
     creatures[id] = {
       ...c, progressions: [], feats: [], skills: {}, resources: {}, spellbooks: {}, abilityDamage: {}, negativeLevels: 0, temporary: 0, policies: {}, damage: 0,
       scores: lore ? { ...lore.scores } : { str: 12, dex: 12, con: 12, int: 10, wis: 10, cha: 10 },

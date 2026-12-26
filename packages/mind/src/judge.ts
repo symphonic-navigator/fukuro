@@ -1,8 +1,8 @@
 // What a deed is worth to somebody: hit points gained or saved, as a share of what a creature of their level does in a usual round.
 // Deeds are judged by what their data says they do, never by their names.
 import {
-  aimProblem, areaPreview, canReach, fullAttack, hitChance, mainWeapon, parseDice, previewAttack, profile, space, tagsOf,
-  type Action, type AimedOption, type AnyCommand, type AttackSlot, type Options, type Point, type SpellOption, type World,
+  aimProblem, areaPreview, canReach, change, fullAttack, hitChance, mainWeapon, parseDice, previewAttack, profile, space, tagsOf,
+  type Action, type AimedOption, type AnyCommand, type AttackSlot, type DamagePart, type Options, type Point, type SpellOption, type World,
 } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
 import { trust, usual, type Guess } from './perceive.ts'
@@ -22,6 +22,8 @@ export interface Judge {
   fallen: string[]
   friends: string[]
   unit: number
+  /** What features add to a blow, asked once per target and kind of blow. */
+  added: Map<string, number>
 }
 export type DeedKind = 'attack' | 'full-attack' | 'charge' | 'cast' | 'use' | 'item' | 'defend' | 'go' | 'wait'
 export interface Deed {
@@ -106,6 +108,20 @@ export function harm(j: Judge, id: string, damage: number, about: readonly strin
 
 // ---- weapons ----
 
+/** What its features put on top of a blow like this, such as the strike at somebody who is flanked. It tries it out in its head. */
+function addedTo(j: Judge, target: string, weapon: string, tags: string[], type: string): number {
+  const { w, me } = j
+  if (!w.actives(me).some((a) => a.feature.on['damage.building'] !== undefined && a.instance.bearer.kind === 'creature')) return 0
+  const key = [target, weapon, ...[...tags].sort()].join(' ')
+  const known = j.added.get(key)
+  if (known !== undefined) return known
+  const part = { amount: 0, type, label: '' } as DamagePart
+  const tries = 4
+  const { result } = change(w.state, w.content, (inside) => Array.from({ length: tries }, () => inside.emit('damage.building', { source: me, target, parts: [{ ...part }], tags: [...tags], weapon, critical: false }).parts
+    .reduce((sum, p) => sum + p.amount, 0)).reduce((a, b) => a + b, 0) / tries)
+  j.added.set(key, result)
+  return result
+}
 function blow(j: Judge, target: string, slot: AttackSlot, tags: string[] = [], thrown = false): { damage: number; flanks: boolean; types: string[] } {
   const { w, me } = j
   const preview = previewAttack(w, { attacker: me, target, slot, tags, thrown })
@@ -113,7 +129,7 @@ function blow(j: Judge, target: string, slot: AttackSlot, tags: string[] = [], t
   const chance = hitChance(w, preview, me) / 100
   const each = (p.dice === '0' ? 4 : averageOf(p.dice)) + w.stat(me, 'damage.weapon', { tags: preview.tags, target, weapon: slot.weapon, ability: p.ability, strength: p.strength }).total
   const crit = 1 + ((21 - p.crit[0]) / 20) * (p.crit[1] - 1) * 0.6
-  return { damage: chance * Math.max(1, each) * crit, flanks: preview.tags.includes('flanking'), types: p.types }
+  return { damage: chance * (Math.max(1, each) * crit + addedTo(j, target, slot.weapon, preview.tags, p.types[0] ?? 'untyped')), flanks: preview.tags.includes('flanking'), types: p.types }
 }
 /** The worth of an attack from where it stands now. */
 export function attackWorth(j: Judge, deed: Deed): { points: number; because: Reason[] } {
@@ -200,7 +216,7 @@ function effectOn(j: Judge, use: Use, id: string): { hurt: number; hold: number;
     const { damage: struck, types } = blow(j, id, { ...EMPTY, weapon: mainWeapon(w, me) })
     // There is a little more to it than to a plain blow, if there is anybody beside the target.
     const beside = j.foes.some((x) => x !== id && space.distanceOf(space.map(w), space.squaresOf(w, x), space.squaresOf(w, id)) <= 5)
-    return { hurt: struck * (beside ? 1.4 : 0.98), hold: 0, about: [...types, action.id] }
+    return { hurt: struck * (beside ? 1.4 : 0.9), hold: 0, about: [...types, action.id] }
   }
   let hits = 1
   if (action.attack) {
