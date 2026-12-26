@@ -1,0 +1,176 @@
+// Going up a level: what there is to choose, whether the choice fits, and what it changes.
+import { z } from 'zod'
+import { assembleProgression, bookState, buildFaults, choiceOptions, classLevel, featRoom, levelCap, raiseRoom, skillRoom, spellbooks, spellLevelIn, splitChoice, syncFeatures, unmet } from './build.ts'
+import { progressOf } from './experience.ts'
+import { ABILITIES, type Ability } from './schema.ts'
+import type { GameState } from './state.ts'
+import { skillRanks } from './stats.ts'
+import type { Content } from './content.ts'
+import { World } from './world.ts'
+
+const chosen = z.string().regex(/^feature\.[a-z0-9-]+(:[a-z0-9.-]+)?$/)
+export const LevelUpShape = {
+  /** The class that goes up; one the hero does not have yet begins at 1. */
+  into: z.string().regex(/^class\.[a-z0-9-]+$/).optional(),
+  /** Only with the first level in a class. */
+  archetypes: z.array(z.string()).optional(),
+  /** Class or path → choice → what is picked, on top of what was picked before. */
+  choices: z.record(z.string(), z.record(z.string(), z.array(chosen))).optional(),
+  feats: z.array(chosen).optional(),
+  /** Ability scores that go up by 1. */
+  raise: z.array(z.enum(ABILITIES)).optional(),
+  /** New ranks. */
+  skills: z.record(z.string(), z.number().int().min(1)).optional(),
+  /** Spellbook → spells to learn, and spells for slots that are still empty. */
+  spells: z.record(z.string(), z.strictObject({ known: z.array(z.string()).optional(), prepared: z.array(z.strictObject({ spell: z.string(), level: z.number().int().min(0) })).optional() })).optional(),
+}
+export const LevelUpSchema = z.strictObject(LevelUpShape)
+export type LevelUp = z.input<typeof LevelUpSchema>
+
+/** What somebody can still choose. */
+export interface OpenPicks {
+  raises: number
+  feats: number
+  skills: number
+  choices: { progression: string; choice: string; count: number }[]
+  spells: { book: string; kind: 'known' | 'prepared'; level: number; count: number }[]
+}
+export function openPicks(w: World, id: string): OpenPicks {
+  const creature = w.creature(id)
+  const left = (room: number, used: number) => (room === Infinity ? 0 : Math.max(0, room - used))
+  const spells: OpenPicks['spells'] = []
+  for (const book of spellbooks(w, id)) {
+    const state = creature.spellbooks[book.id]
+    const kind = book.knows ? 'known' as const : 'prepared' as const
+    const room = book.knows ?? book.slots
+    room.forEach((n, level) => {
+      const used = kind === 'known' ? (state?.known ?? []).filter((spell) => spellLevelIn(w, book, spell) === level).length : (state?.prepared ?? []).filter((p) => p.level === level).length
+      if (n > used) spells.push({ book: book.id, kind, level, count: n - used })
+    })
+  }
+  // Nobody can have more ranks in a skill than levels, so some points may find no place.
+  const level = classLevel(creature)
+  const places = w.content.ofKind('skill').reduce((sum, s) => sum + Math.max(0, level - skillRanks(w, id, s.id)), 0)
+  return {
+    raises: left(raiseRoom(creature), creature.raised.length),
+    feats: left(featRoom(w, creature), creature.feats.length),
+    skills: Math.min(places, left(skillRoom(w, creature), Object.values(creature.skills).reduce((sum, n) => sum + n, 0))),
+    choices: creature.progressions.flatMap((entry) => Object.entries(assembleProgression(w, id, entry).choices).flatMap(([choice, { at }]) => {
+      const count = at.filter((n) => n <= entry.level).length - (entry.choices[choice]?.length ?? 0)
+      return count > 0 ? [{ progression: entry.id, choice, count }] : []
+    })),
+    spells,
+  }
+}
+export const isOpen = (picks: OpenPicks): boolean => picks.raises + picks.feats + picks.skills + picks.choices.length + picks.spells.length > 0
+
+/** Does this feature want to know what it is for, such as the weapon of a weapon feat? */
+export const asksWhatFor = (content: Content, feature: string): boolean => JSON.stringify({ ...content.feature(feature), text: '' }).includes('$choice')
+
+export interface FeatureOption { id: string; name: string; text: string; /** What is missing for it, in sentences. */ because: string[]; taken: boolean }
+/** Everything one can pick for a choice of a class or path, or as a feat. What does not fit yet says why. */
+export function featureOptions(w: World, id: string, of: { progression: string; choice: string } | 'feat'): FeatureOption[] {
+  const creature = w.creature(id)
+  const had = new Set([...creature.feats, ...creature.progressions.flatMap((p) => Object.values(p.choices).flat())].map((f) => splitChoice(f)[0]))
+  const ids = (): string[] => {
+    if (of === 'feat') return w.content.ofKind('feature').filter((f) => f.kind === 'feat').map((f) => f.id)
+    const entry = creature.progressions.find((p) => p.id === of.progression)
+    const choice = entry && assembleProgression(w, id, entry).choices[of.choice]
+    return choice ? choiceOptions(w, id, of.choice, choice) : []
+  }
+  const free = Boolean(w.rule(id, 'ignores-prerequisites'))
+  return ids().map((option) => {
+    const { name, text = '' } = w.content.feature(option)
+    return { id: option, name, text, because: free ? [] : unmet(w, id, option), taken: had.has(option) && !asksWhatFor(w.content, option) }
+  }).sort((a, b) => (a.name < b.name ? -1 : 1))
+}
+
+/** Puts the choice into the build, without asking whether it fits. */
+function apply(w: World, id: string, { into, archetypes = [], choices = {}, feats = [], raise = [], skills = {}, spells = {} }: LevelUp): void {
+  const creature = w.creature(id)
+  if (into !== undefined) {
+    // From now on they have what the level costs, even if it was given to them.
+    creature.experience = progressOf(w, id).experience
+    const entry = creature.progressions.find((p) => p.id === into)
+    if (entry) entry.level++
+    else creature.progressions.push({ id: into, level: 1, archetypes: [...archetypes], choices: {} })
+  }
+  for (const [progression, picks] of Object.entries(choices)) {
+    const entry = creature.progressions.find((p) => p.id === progression)!
+    for (const [choice, features] of Object.entries(picks)) entry.choices[choice] = [...(entry.choices[choice] ?? []), ...features]
+  }
+  creature.feats.push(...feats)
+  for (const ability of raise) {
+    creature.raised.push(ability)
+    creature.scores[ability] = (creature.scores[ability] ?? 0) + 1
+  }
+  for (const [skill, ranks] of Object.entries(skills)) creature.skills[skill] = (creature.skills[skill] ?? 0) + ranks
+  w.touch()
+  syncFeatures(w, id)
+  for (const [book, { known = [], prepared = [] }] of Object.entries(spells)) {
+    const state = bookState(creature, book)
+    state.known.push(...known)
+    state.prepared.push(...prepared.map((p) => ({ ...p, used: false })))
+    state.prepared.sort((a, b) => a.level - b.level)
+  }
+  w.touch()
+}
+
+/** What is wrong with a choice, or null. Faults the build had before don't count. */
+export function levelProblem(w: World, id: string, up: LevelUp): string | null {
+  const { content } = w
+  const creature = w.creature(id)
+  if (creature.dead) return `${creature.name} is dead`
+  if (up.into === undefined && !Object.entries(up).some(([key, value]) => key !== 'type' && key !== 'actor' && value !== undefined && Object.keys(value).length > 0)) return 'nothing is chosen'
+  if (classLevel(creature) === 0) return `${creature.name} has no class`
+  if (up.into !== undefined) {
+    if (!content.has(up.into)) return `there is no class "${up.into}"`
+    if (classLevel(creature) >= levelCap(w, id)) return `level ${levelCap(w, id)} is the highest there is`
+    const { ready, next, experience } = progressOf(w, id)
+    if (ready < 1) return `not enough experience: ${experience} of ${next}`
+  }
+  if (up.archetypes?.length) {
+    if (up.into === undefined || creature.progressions.some((p) => p.id === up.into)) return 'an archetype is chosen with the first level in a class'
+    for (const archetype of up.archetypes) if (!content.has(archetype)) return `there is no archetype "${archetype}"`
+  }
+  const picked = [...(up.feats ?? []), ...Object.values(up.choices ?? {}).flatMap((c) => Object.values(c).flat())]
+  for (const pick of picked) {
+    const [feature, whatFor] = splitChoice(pick)
+    if (!content.has(feature)) return `there is no "${feature}"`
+    if (whatFor === null && asksWhatFor(content, feature)) return `${content.feature(feature).name} has to say what it is for`
+  }
+  for (const feat of up.feats ?? []) if (content.feature(splitChoice(feat)[0]).kind !== 'feat') return `${content.feature(splitChoice(feat)[0]).name} is no feat`
+  for (const [progression] of Object.entries(up.choices ?? {})) {
+    if (progression !== up.into && !creature.progressions.some((p) => p.id === progression)) return `${creature.name} does not have "${progression}"`
+  }
+  for (const skill of Object.keys(up.skills ?? {})) if (!content.skill(skill)) return `there is no skill "${skill}"`
+  for (const ability of up.raise ?? []) if (creature.scores[ability as Ability] === null) return `${creature.name} has no ${ability.toUpperCase()}`
+  for (const { known = [], prepared = [] } of Object.values(up.spells ?? {})) for (const spell of [...known, ...prepared.map((p) => p.spell)]) if (!content.has(spell)) return `there is no spell "${spell}"`
+
+  const trial = new World(structuredClone(w.state), content)
+  const had = [...creature.feats, ...creature.progressions.flatMap((p) => Object.values(p.choices).flat())]
+  for (const [i, pick] of picked.entries()) {
+    const again = had.includes(pick) || picked.indexOf(pick) !== i
+    if (again) return `${content.feature(splitChoice(pick)[0]).name} is there already`
+  }
+  apply(trial, id, up)
+  const books = spellbooks(trial, id).map((b) => b.id)
+  for (const book of Object.keys(up.spells ?? {})) if (!books.includes(book)) return `${creature.name} has no spellbook "${book}"`
+  const before = new Map(buildFaults(w, id).map((f) => [f.key, f.by]))
+  const fresh = buildFaults(trial, id).find((f) => !f.missing && f.by > (before.get(f.key) ?? 0))
+  return fresh?.text ?? null
+}
+export function levelUp(w: World, id: string, up: LevelUp): void {
+  w.mustWrite('level up')
+  apply(w, id, up)
+  if (up.into === undefined) return
+  const level = classLevel(w.creature(id))
+  w.log({ type: 'level', who: id, level, into: up.into })
+  w.emit('level.gained', { who: id, level, into: up.into })
+}
+/** The game as it would be after a choice, whether it fits or not. For a window that shows what will change. */
+export function levelPreview(state: GameState, content: Content, id: string, up: LevelUp): GameState {
+  const trial = new World(structuredClone(state), content)
+  apply(trial, id, up)
+  return trial.state
+}

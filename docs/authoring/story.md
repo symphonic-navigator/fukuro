@@ -211,6 +211,7 @@ Exactly one way on: `to`, `leave: true`, `check` or `then`.
 | `success` | needed | text | The node it goes on with. |
 | `failure` | needed | text | The node it goes on with. A failure has to lead somewhere too. |
 | `who` |  | main, speaker, best, player | Who rolls. Without it, the setting who-rolls decides. |
+| `worth` |  | number | What a success is worth to the game, such as in experience. 1 is the usual, 0 nothing. Normally 1. |
 
 ## Quest: `quest.`
 
@@ -222,7 +223,7 @@ Exactly one way on: `to`, `leave: true`, `check` or `then`.
 | `start` |  | condition | The quest begins by itself. Otherwise an effect starts it. |
 | `needs` |  | list of { character: character.…, because: text, otherwise: text, even-if: list of hostile } | Characters it cannot do without. Dead, departed or hostile ends the quest, unless there is another way. |
 | `stages` | needed | list of stages |  |
-| `outcomes` | needed | list of { id: text, text: text, status: completed, failed, effects } | The ways it can end. |
+| `outcomes` | needed | list of { id: text, text: text, status: completed, failed, effects, worth: number } | The ways it can end. |
 | `lock-outs` |  | list of lock-outs |  |
 | `reopens` |  | yes or no | An effect may open it again after its end. Normally false. |
 | `missed` |  | known, all, none | Whether the journal lists it if it was missed. Without it, the setting missed-quests decides. |

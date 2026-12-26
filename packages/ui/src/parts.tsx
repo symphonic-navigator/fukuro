@@ -75,16 +75,19 @@ export interface CardProps {
   /** Could take over right now. */
   ready?: boolean
   down?: boolean
+  /** Something waits for this one, such as a level: a symbol, and what it is. */
+  waiting?: { glyph: GlyphName; name: string } | undefined
   note?: string
   onPress?: () => void
   onOpen?: () => void
 }
 /** A member of the party at the bottom of the screen. */
-export function PartyCard({ id, name, face, picture, health, hp, color, back, left, effects = [], selected, acting, ready, down, note, onPress, onOpen }: CardProps) {
+export function PartyCard({ id, name, face, picture, health, hp, color, back, left, effects = [], selected, acting, ready, down, waiting, note, onPress, onOpen }: CardProps) {
   return (
     <button type="button" className="ui-card" data-person={id} data-selected={selected || undefined} data-acting={acting || undefined} data-ready={ready || undefined} data-down={down || undefined} onClick={onPress} onDoubleClick={onOpen} title={note} aria-pressed={selected ?? false} aria-label={`${name}, ${hp}${acting ? ', acting' : ready ? ', can act now' : ''}`}>
       <Portrait face={face} picture={picture} name="" {...(back ? { back } : {})} />
       {effects.length > 0 && <span className="ui-card-effects">{effects.slice(0, 4).map((e, i) => <Glyph key={i} name={e.glyph} color={e.color} title={e.name} size={15} />)}</span>}
+      {waiting && <span className="ui-card-waiting"><Glyph name={waiting.glyph} title={waiting.name} size={17} /></span>}
       {left && <span className="ui-card-left">{left.map((l, i) => <CostMark key={i} cost={l.cost} spent={l.spent} />)}</span>}
       <span className="ui-card-foot"><b>{name}</b><small>{hp}</small><Meter value={health} {...(color ? { color } : {})} /></span>
     </button>

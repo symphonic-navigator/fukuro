@@ -5,7 +5,7 @@ import {
 } from '@fukuro/crpg'
 import { cutSquares, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { checkKind, execute, facesOf, leanOf, look, seededDice, type AnyCommand, type Content, type GameState, type Lean } from '@fukuro/rules'
+import { checkKind, execute, facesOf, look, progressOf, seededDice, type AnyCommand, type Content, type GameState, leanOf, type Lean } from '@fukuro/rules'
 import type { CheckView, Game, Json, JournalEntry, OptionView, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
@@ -28,7 +28,7 @@ export interface TaleScreen {
   camera?(): SequenceCamera | null
 }
 export interface Said { id: number; /** The creature, if it is one. */ who: string | null; name: string; text: string; kind: 'said' | 'mine' | 'roll' | 'aside'; good?: boolean }
-export interface News { id: number; kind: 'quest' | 'done' | 'item' | 'leaning'; title: string; text: string }
+export interface News { id: number; kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning'; title: string; text: string }
 export type Aim =
   | { do: 'talk'; id: string; character: string }
   /** Without a character: somebody who is against the party anyway. */
@@ -130,10 +130,13 @@ export class Tale {
   #watched: { at: number; world: World; squares: { watched: string[]; glimpsed: string[] } } | null = null
   /** Who shall roll, where the player has said so. */
   #hands = new Map<string, string>()
+  /** The experience of everybody when it was last looked at. */
+  #earned: { state: GameState; of: Record<string, { experience: number; ready: number }> } | null = null
   #open: { game: Game<World>; keys: Set<string> } | null = null
 
   constructor(options: TaleOptions) {
-    this.#o = options
+    // Whatever changes the game is looked through for experience, so nobody who gives some has to say so.
+    this.#o = { ...options, changed: () => { this.#counted(); options.changed() } }
     const { story, scene, ids, session, saved, ground, content } = options
     this.story = story
     this.scene = scene
@@ -1057,9 +1060,25 @@ export class Tale {
     this.journalOpen = on
     this.#o.changed()
   }
+  #add(kind: News['kind'], title: string, text: string): void { this.news = [...this.news, { id: ++this.#count, kind, title, text }].slice(-6) }
+  /** What the party has learned since the last time, and who can go up a level now. */
+  #counted(): void {
+    const { game: state } = this.game.world
+    if (this.fighting || this.#earned?.state === state) return
+    const party = state.party.filter((m) => m.as !== 'reserve' && state.creatures[m.creature])
+    const of = look(state, this.#o.content, (w) => Object.fromEntries(party.map(({ creature: id }) => { const { experience, ready } = progressOf(w, id); return [id, { experience, ready }] })))
+    const before = this.#earned?.of
+    this.#earned = { state, of }
+    if (!before) return
+    const known = party.map((m) => m.creature).filter((id) => before[id])
+    const most = Math.max(0, ...known.map((id) => of[id]!.experience - before[id]!.experience))
+    if (most > 0) this.#add('experience', 'Experience', `+${most.toLocaleString('en')}`)
+    const risen = known.filter((id) => of[id]!.ready > before[id]!.ready)
+    if (risen.length > 0) this.#add('level', 'A new level', risen.map((id) => this.nameOf(id)).join(', '))
+  }
   #tell(events: readonly StoryEvent[]): void {
     const { content } = this.story
-    const add = (kind: News['kind'], title: string, text: string) => { this.news = [...this.news, { id: ++this.#count, kind, title, text }].slice(-6) }
+    const add = this.#add.bind(this)
     const known = new Set(this.story.journal(this.game).map((e) => e.quest))
     const leant = this.#leant
     this.#leant = this.#leanings()

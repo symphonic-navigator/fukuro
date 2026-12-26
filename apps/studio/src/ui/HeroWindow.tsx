@@ -8,6 +8,7 @@ import { content, type Studio } from '../studio.ts'
 import { AbilityFacts, COST } from './ability.tsx'
 import { carrierOf, landOn } from './Dock.tsx'
 import { GearPage } from './GearPage.tsx'
+import { LevelPage, Progress } from './LevelPage.tsx'
 import { Numbers } from './Numbers.tsx'
 import { Pick } from './parts.tsx'
 import { kinOf } from '../game/kin.ts'
@@ -17,6 +18,7 @@ import { personOf, pictureOf } from './people.tsx'
 interface PageProps { studio: Studio; id: string }
 const PAGES_SHOWN: (Page & { id: PageId; view: ComponentType<PageProps> })[] = [
   { id: 'hero', name: 'Hero', glyph: 'person', view: HeroPage },
+  { id: 'level', name: 'Level', glyph: 'grow', view: LevelPage },
   { id: 'skills', name: 'Skills', glyph: 'fist', view: (props) => <Book {...props} chapters={skillChapters} /> },
   { id: 'spells', name: 'Spells', glyph: 'book', view: (props) => <Book {...props} chapters={spellChapters} /> },
   { id: 'gear', name: 'Gear', glyph: 'bag', view: GearPage },
@@ -119,6 +121,7 @@ function HeroPage({ studio, id }: PageProps) {
           />
         )}
         <p className="text-lg"><b>{kin}</b>{classes && <span className="block">{classes}</span>}</p>
+        {classes && <button type="button" className="text-left" title="Experience and levels (K)" onClick={() => studio.desk!.open('level')}><Progress state={shown} id={id} /></button>}
         {person.effects.length > 0 && <ul className="grid gap-1">{person.effects.map((e, i) => <li key={i} className="flex items-center gap-2"><Glyph name={e.glyph} color={e.color} size={20} />{e.name}</li>)}</ul>}
         <div className="flex gap-1" role="group" aria-label="Played by">{(['player', 'ai'] as const).map((c) => <button key={c} className="btn flex-1 px-1" aria-pressed={creature.controller === c} onClick={() => session.setController(id, c)}>{c === 'ai' ? 'Computer' : 'I play'}</button>)}</div>
         <label className="grid gap-1"><span className="text-dim">Attacks of opportunity</span><Pick label="Attacks of opportunity" value={creature.policies['opportunity'] ?? ''} empty="Ask me" onPick={(v) => session.setPolicy(id, 'opportunity', v || null)} options={[{ value: 'yes', label: 'Always' }, { value: 'no', label: 'Never' }]} /></label>

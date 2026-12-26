@@ -88,7 +88,7 @@ A spell is an action with `spell:`; putting a class into `lists` is all it takes
 
 ## Classes, paths, archetypes
 
-The number in `table` is the level (or tier), and everything listed there is gained at it. A feature that grows does so by itself: Sneak Attack is one feature with `floor((class.rogue + 1) / 2)`. `choices` are picks by tag: `talent: { at: [2, 4], tag: rogue-talent }`. So a new talent only needs that tag. A hero takes a path like a class: `classes: [{ id: class.fighter, level: 5 }, { id: path.moon, level: 2 }]`.
+The number in `table` is the level (or tier), and everything listed there is gained at it. A feature that grows does so by itself: Sneak Attack is one feature with `floor((class.rogue + 1) / 2)`. `choices` are picks by tag: `talent: { at: [2, 4], tag: rogue-talent }`. So a new talent only needs that tag. `skillPoints` is what a level gives before Intelligence; an ancestry can add `bonusSkills` and `bonusFeats`. A hero takes a path like a class: `classes: [{ id: class.fighter, level: 5 }, { id: path.moon, level: 2 }]`.
 
 Archetypes fit together as long as they don't remove the same feature.
 

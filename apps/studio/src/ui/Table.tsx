@@ -169,6 +169,7 @@ export function Table({ studio }: { studio: Studio }) {
           if (key === 'b' && !event.repeat) desk.toggle()
           if (key === 'h' && !event.repeat) desk.toggle('hero')
           if (key === 'i' && !event.repeat) desk.toggle('gear')
+          if (key === 'k' && !event.repeat) desk.toggle('level')
           if (key === 'l' && !event.repeat) studio.showSide(studio.side === 'log' ? null : 'log')
           const { score } = commander.session
           if (key === 'p' && !event.repeat) score.toggle()

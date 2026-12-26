@@ -33,7 +33,7 @@ import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale } from './story/tale.ts'
 import { currentActor, look, looksOf, type AnyCommand } from '@fukuro/rules'
 
-export const content = rulesContent(definitions, itemsOfStories(stories, definitions))
+export const content = rulesContent(definitions, itemsOfStories(stories, definitions), { name: 'game.yaml', definitions: [], ...(game.experience ? { experience: game.experience } : {}) })
 export const library = new Library(stories, content)
 export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS)
 const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], 'music-areas': [] }

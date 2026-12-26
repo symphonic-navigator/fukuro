@@ -43,6 +43,17 @@ export type CheckOutcome<W> =
   | { status: 'rolled'; world: W; success: boolean; natural: number | null; bonus: number; total: number }
   | { status: 'question'; question: Question }
 
+/** Something the player has achieved: a check that succeeded, or a quest that was completed. */
+export interface Deed {
+  what: 'check' | 'quest'
+  /** The permanent ID of the option, or the quest. */
+  id: string
+  /** How a quest ended. */
+  outcome: string | null
+  /** What the author says it is worth. 1 is the usual, 0 nothing. */
+  worth: number
+}
+
 /** W is the state of the world: plain data that is never changed in place. Every method that changes something returns a new one. */
 export interface Host<W> {
   vocabulary: Vocabulary
@@ -66,6 +77,8 @@ export interface Host<W> {
   outlook(world: W, check: CheckRequest): Outlook
   /** The same check runs again with the answers so far, from the same world, if it asked a question. */
   check(world: W, check: CheckRequest, answers: string[]): CheckOutcome<W>
+  /** Once for every deed, at the end of its commit: for games that give something for it, such as experience. The validator does not call it. */
+  follow?(world: W, deed: Deed): W
   save(world: W): Json
   load(json: Json): W
 }

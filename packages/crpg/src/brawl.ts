@@ -3,6 +3,7 @@ import { change, execute, look, space, type AnyCommand, type BattleMap, type Con
 import { cutSquares, findWay, hearing, LIGHTS, lightAt, sees, WALKER, type Location } from '@fukuro/world'
 import { layerSecrets, locationIn } from './ground.ts'
 import { goAndSee, isHidden, keepWatch, lightOf, settingsOf, unawareOf } from './meet.ts'
+import { countFight } from './experience.ts'
 import { layLoot } from './loot.ts'
 import { leaveParty, staysHome } from './party.ts'
 import { BEATS_PER_ROUND, PACE } from './beats.ts'
@@ -219,7 +220,7 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
     for (const instance of Object.values(w.state.instances)) if (instance.bearer.kind === 'zone') delete w.state.instances[instance.id]
     w.touch()
   })
-  const world: StoryWorld = layLoot(before, fought, { ...before, game: state, places, walks: {}, march: { ...before.march, trail: [] }, notices: {}, errands: {}, rolls: {}, sneaking: [], brawl: null, watched: state.clock * BEATS_PER_ROUND, beat: 0 }, deps)
+  const world: StoryWorld = countFight(fought, layLoot(before, fought, { ...before, game: state, places, walks: {}, march: { ...before.march, trail: [] }, notices: {}, errands: {}, rolls: {}, sneaking: [], brawl: null, watched: state.clock * BEATS_PER_ROUND, beat: 0 }, deps), deps)
   const draft = new Draft(world, deps)
   const left = [...Object.keys(brawl?.sides ?? {}), ...(brawl?.coming ?? [])].filter((id) => state.creatures[id] && !state.creatures[id].dead && !party.includes(id) && world.places[id] && isFoe(world, deps, id) && look(state, content, (w) => w.isUp(id)))
   if (outcome === 'fled') {
