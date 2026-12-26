@@ -15,5 +15,10 @@ export default defineConfig({
   assetsInclude: ['**/*.glb'],
   plugins: [react(), tailwind(), game(open), rulesData(open.content), scenes(open.scenes), stories(open.stories), painter()],
   server: { fs: { allow: [ENGINE, open.dir] } },
-  build: { target: 'es2022', chunkSizeWarningLimit: 4000 },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 4000,
+    // The IDs of texts hold a tilde, and some places that take files refuse it in a name.
+    rolldownOptions: { output: { chunkFileNames: (chunk) => `assets/${chunk.name.replace(/[^\w-]/g, '-')}-[hash].js` } },
+  },
 })

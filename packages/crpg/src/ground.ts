@@ -23,7 +23,7 @@ const between = (from: readonly [number, number], to: readonly [number, number],
 const CLOSED = ['closed', 'locked']
 /** Under the sky, and with something overhead. */
 const MOOD_LIGHT: Record<Scene['mood'], { open: Light; roofed: Light }> = {
-  day: { open: 'bright', roofed: 'normal' }, night: { open: 'dim', roofed: 'dark' }, cellar: { open: 'normal', roofed: 'normal' }, cave: { open: 'normal', roofed: 'normal' },
+  day: { open: 'bright', roofed: 'normal' }, night: { open: 'dim', roofed: 'dark' }, cellar: { open: 'normal', roofed: 'normal' }, cave: { open: 'normal', roofed: 'normal' }, tavern: { open: 'normal', roofed: 'normal' },
 }
 export const ambientOf = (scene: Scene): { open: Light; roofed: Light } => (scene.light ? { open: scene.light, roofed: scene.light } : MOOD_LIGHT[scene.mood])
 

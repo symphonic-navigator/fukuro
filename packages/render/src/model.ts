@@ -3,7 +3,7 @@ import { AnimationClip, Group, MathUtils, Matrix4, Mesh, MeshStandardMaterial, M
 import { abs, dot, float, max, mix, normalView, normalWorld, normalize, positionView, texture, vec3, vertexColor } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import type { Figure, PoseName } from './catalog.ts'
+import { LASTING, type Figure, type PoseName } from './catalog.ts'
 import { dissolving, landGlow, landGlowFrom } from './shared.ts'
 
 /** Which piece of which clip a pose is, in seconds. A blow lands at `hit`, halfway through the pose. */
@@ -11,6 +11,8 @@ export interface ClipUse { clip: string; from?: number; hit?: number; to?: numbe
 export interface ModelInfo {
   /** Height the figure gets, in units. */
   height: number
+  /** Which way it falls when it goes down. Beasts fall on their side. */
+  falls?: 'back' | 'side'
   poses: Partial<Record<PoseName, ClipUse>> & { idle: ClipUse }
   /** How long poses take, in seconds. */
   seconds?: Partial<Record<PoseName, number>>
@@ -29,7 +31,7 @@ export interface Model { scene: Object3D; scale: number; clips: Map<string, Samp
 
 export function clipTime(use: ClipUse, duration: number, name: PoseName, t: number): number {
   const { from = 0, to = duration, rate = 1 } = use
-  if (name === 'idle' || name === 'walk') return from + ((t * rate) % (to - from))
+  if (LASTING.has(name)) return from + ((t * rate) % (to - from))
   const hit = use.hit ?? (from + to) / 2
   const at = Math.min(1, Math.max(0, t))
   return at < 0.5 ? from + (hit - from) * at * 2 : hit + (to - hit) * (at - 0.5) * 2
@@ -170,10 +172,11 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
     object,
     height: figureHeight,
     ...(info.seconds ? { seconds: info.seconds } : {}),
+    ...(info.falls ? { falls: info.falls } : {}),
     pose(name, t) {
       const use = info.poses[name] ?? info.poses.idle
       const clip = model.clips.get(use.clip)!
-      const seconds = name === 'idle' || name === 'walk' ? t : t * (info.seconds?.[name] ?? 0.5)
+      const seconds = LASTING.has(name) ? t : t * (info.seconds?.[name] ?? 0.5)
       if (name !== last || seconds < since) {
         if (last !== null) {
           for (const joint of bones.values()) before.set(joint, joint.quaternion.clone())
