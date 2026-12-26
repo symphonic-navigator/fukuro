@@ -34,7 +34,7 @@ Use this for secret doors, traps, treasures and clues: anything the heroes must 
    <!-- from: packages/rules-data/test/cookbook/ask-for-a-skill-check.test.ts -->
    ```ts
    let state = change(t.state, content, (w) => hide(w, {
-     id: 'cellar-door', name: 'Cellar door', text: 'Under the carpet, of course.', at: { x: 4, y: 7, elevation: 0 },
+     id: 'cellar-door', name: 'Cellar door', text: 'Under the carpet, of course.', at: { x: 4, y: 7, layer: 0 },
      side: 'heroes', skill: 'perception', dc: 20, range: 30,
    })).state
    ```

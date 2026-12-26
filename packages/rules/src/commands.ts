@@ -429,7 +429,7 @@ export const COMMANDS = {
     problem(w, c) {
       const where = w.state.items[c.item]?.where
       if (where?.at !== 'ground' || !where.point) return 'is not on the ground'
-      return firstProblem(space.isAdjacent(space.squaresOf(w, c.actor), [where.point]) ? null : 'too far away', costProblem(w, c.actor, 'move'))
+      return firstProblem(space.isAdjacent(space.map(w), space.squaresOf(w, c.actor), [where.point]) ? null : 'too far away', costProblem(w, c.actor, 'move'))
     },
     run(w, c) {
       pay(w, c.actor, 'move')

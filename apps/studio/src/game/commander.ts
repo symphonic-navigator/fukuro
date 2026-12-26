@@ -217,10 +217,10 @@ export class Commander {
     const under = hit.actor ? this.session.snapshot.state.encounter?.positions[hit.actor] : undefined
     if (target.kind === 'burst') {
       const at = under ?? corner(hit)
-      return at ? { x: at.x, y: at.y, elevation: 0 } : null
+      return at ? { x: at.x, y: at.y, layer: 0 } : null
     }
     const square = target.kind === 'square' ? hit.square : (under ?? hit.square)
-    return square ? { x: square.x, y: square.y, elevation: 0 } : null
+    return square ? { x: square.x, y: square.y, layer: 0 } : null
   }
   #commandFor(targets: string[] | null, at: Point | null): AnyCommand | null {
     const { armed, actor } = this
@@ -378,7 +378,7 @@ export class Commander {
   overlays(stepping = false): Overlays {
     const { state, shown } = this.session.snapshot
     const zones = Object.values(shown.zones).flatMap((zone) => zone.squares)
-    const found = Object.values(shown.secrets).filter((s) => s.found !== null).map((s) => space.key(s.at.x, s.at.y))
+    const found = Object.values(shown.secrets).filter((s) => s.found !== null).map((s) => space.keyOf(s.at))
     const { options, actor, armed, hit } = this
     const current = shown.encounter && shown.encounter.winner === null ? currentActor(shown.encounter) : null
     if (!options || !actor) return { active: current, squares: { zone: zones, found } }
@@ -411,7 +411,7 @@ export class Commander {
         result.path = path.map((p) => ({ x: p.x + half, y: p.y + half }))
         if (command.type === 'move') result.risky = this.risks(path)
         const end = path.at(-1)!
-        squares.hover = this.#read((w) => space.squaresAt(end, space.sideOf(w, actor))).map((s) => `${s.x},${s.y}`)
+        squares.hover = this.#read((w) => space.squaresAt(space.map(w), end, space.sideOf(w, actor))).map(space.keyOf)
       }
       const target = intent.then?.target ?? ('target' in command ? command.target : undefined)
       if (target) result.marked = [target]
@@ -425,12 +425,12 @@ export class Commander {
     return this.#read((w) => {
       if (!w.rule(this.actor!, 'provokes-by-moving')) return []
       const side = space.sideOf(w, this.actor!)
-      return path.flatMap((_, i) => (space.squaresAt(i === 0 ? start : path[i - 1]!, side).some((s) => threatened.has(space.key(s.x, s.y))) ? [i] : []))
+      return path.flatMap((_, i) => (space.squaresAt(space.map(w), i === 0 ? start : path[i - 1]!, side).some((s) => threatened.has(space.keyOf(s))) ? [i] : []))
     })
   }
   inside(w: World, area: Point[]): string[] {
-    const keys = new Set(area.map((s) => space.key(s.x, s.y)))
-    return w.present().filter((id) => !w.creature(id).dead && space.squaresOf(w, id).some((s) => keys.has(space.key(s.x, s.y))))
+    const keys = new Set(area.map(space.keyOf))
+    return w.present().filter((id) => !w.creature(id).dead && space.squaresOf(w, id).some((s) => keys.has(space.keyOf(s))))
   }
 
   /** Words beside the pointer: what a click does and how likely it works. */

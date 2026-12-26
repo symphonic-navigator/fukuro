@@ -161,7 +161,7 @@ describe('a fight that a dialogue starts', () => {
     expect(game.world.game.creatures['warden']!.side).toBe('monsters')
 
     const map = { width: 10, height: 10, walls: [], obstacles: [], difficult: [] }
-    const begun = execute(game.world.game, { type: 'start-combat', map, positions: { brana: { x: 2, y: 2, elevation: 0 }, warden: { x: 6, y: 2, elevation: 0 } }, unaware: [] }, rules)
+    const begun = execute(game.world.game, { type: 'start-combat', map, positions: { brana: { x: 2, y: 2, layer: 0 }, warden: { x: 6, y: 2, layer: 0 } }, unaware: [] }, rules)
     if (begun.status !== 'done') throw new Error(JSON.stringify(begun))
     const { state: fought } = playOut(begun.state, rules)
     const after = afterFight(game.world, fought, rules)

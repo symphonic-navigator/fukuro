@@ -16,7 +16,7 @@ export const ACTIONS: ActionHandler<any>[] = [
       const beside = space.squaresOf(ctx, first)
       const outcome = resolveAttack(ctx, { attacker: ctx.self, target: first, slot })
       if (outcome !== 'hit' && outcome !== 'critical') return
-      const next = ctx.present().filter((id) => id !== first && !ctx.isAlly(id, ctx.self) && ctx.isUp(id) && space.isAdjacent(beside, space.squaresOf(ctx, id)) && !canReach(ctx, ctx.self, id, weapon))
+      const next = ctx.present().filter((id) => id !== first && !ctx.isAlly(id, ctx.self) && ctx.isUp(id) && space.isAdjacent(space.map(ctx), beside, space.squaresOf(ctx, id)) && !canReach(ctx, ctx.self, id, weapon))
       if (next.length === 0) return
       const target = next.length === 1 ? next[0]! : ctx.ask({ kind: 'cleave', decider: ctx.self, prompt: 'Cleave: whom to strike next?', options: next.map((id) => ({ id, label: ctx.name(id) })) })
       resolveAttack(ctx, { attacker: ctx.self, target, slot })

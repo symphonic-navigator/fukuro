@@ -45,7 +45,7 @@ export function beginFight(world: StoryWorld, against: readonly string[], places
   })
   const alive = visible(world).filter((id) => !state.creatures[id]!.dead && places[id])
   const fighting = alive.filter((id) => ['heroes', 'monsters'].includes(state.creatures[id]!.side))
-  const positions: Record<string, Point> = Object.fromEntries(fighting.map((id) => [id, { x: places[id]!.x, y: places[id]!.y, elevation: 0 }]))
+  const positions: Record<string, Point> = Object.fromEntries(fighting.map((id) => [id, { x: places[id]!.x, y: places[id]!.y, layer: 0 }]))
   const standing = alive.filter((id) => !positions[id]).map((id) => squareKey(places[id]!))
   const result = execute(state, { type: 'start-combat', map: { ...map, obstacles: [...new Set([...map.obstacles, ...standing])] }, positions }, content)
   if (result.status !== 'done') return { ok: false, reason: result.status === 'rejected' ? result.reason : 'the rules ask something first' }

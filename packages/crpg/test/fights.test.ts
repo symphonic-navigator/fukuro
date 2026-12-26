@@ -44,7 +44,7 @@ describe('fights', () => {
   it('the log tells of every step, in one line per move, and why a threat was no critical hit', () => {
     const begun = start(randomScene(3), 3)
     const { state, events } = playOut(begun, content)
-    const at = { x: 1, y: 1, elevation: 0 }
+    const at = { x: 1, y: 1, layer: 0 }
     const who = state.party[0]!.creature
     const step = (to: object, kind: string) => ({ seq: 0, type: 'moved', who, from: at, to: { ...at, ...to }, kind }) as never
     const texts = (list: never[]) => describeAll(list, state, content).map((l) => l.text.replace(state.creatures[who]!.name, 'X'))

@@ -42,7 +42,7 @@ it('from a handler', () => {
 it('hiding things and showing them', () => {
   const { t, speaker } = start()
   let state = change(t.state, content, (w) => hide(w, {
-    id: 'cellar-door', name: 'Cellar door', text: 'Under the carpet, of course.', at: { x: 4, y: 7, elevation: 0 },
+    id: 'cellar-door', name: 'Cellar door', text: 'Under the carpet, of course.', at: { x: 4, y: 7, layer: 0 },
     side: 'heroes', skill: 'perception', dc: 20, range: 30,
   })).state
   expect(state.secrets['cellar-door']!.found).toBeNull()

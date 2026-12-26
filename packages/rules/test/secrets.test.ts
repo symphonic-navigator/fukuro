@@ -4,7 +4,7 @@ import { defineHandler, hide, loadGame, reveal, saveGame, type BattleMap, type S
 import { contentOf, openField, pack, Table } from '../src/testing.ts'
 import { content, definitions, handlers, soldier, table } from './fixtures.ts'
 
-const door = (x: number, y: number, more: Partial<Secret> = {}) => ({ id: 'door', name: 'Secret door', text: 'It smells of cheese.', at: { x, y, elevation: 0 }, side: 'heroes', skill: 'spot', dc: 15, range: 30, ...more })
+const door = (x: number, y: number, more: Partial<Secret> = {}) => ({ id: 'door', name: 'Secret door', text: 'It smells of cheese.', at: { x, y, layer: 0 }, side: 'heroes', skill: 'spot', dc: 15, range: 30, ...more })
 /** A hero at (2,2) whose bonus is 0, an enemy far away, and a hidden door. */
 function scene(secret: ReturnType<typeof door>, options: { map?: BattleMap; hero?: object; t?: Table; dice?: number[] } = {}) {
   const { t = table(), map = openField(40, 20) } = options
@@ -12,8 +12,8 @@ function scene(secret: ReturnType<typeof door>, options: { map?: BattleMap; hero
   const b = t.monster('creature.brute')
   t.edit((w) => hide(w, secret))
   t.dice(20, 1, ...(options.dice ?? []))
-  t.do({ type: 'start-combat', map, unaware: [], positions: { [a]: { x: 2, y: 2, elevation: 0 }, [b]: { x: 35, y: 18, elevation: 0 } } })
-  return { t, a, b, found: () => t.state.secrets['door']!.found, step: (...xs: number[]) => t.do({ type: 'move', actor: a, path: xs.map((x) => ({ x, y: 2, elevation: 0 })) }) }
+  t.do({ type: 'start-combat', map, unaware: [], positions: { [a]: { x: 2, y: 2, layer: 0 }, [b]: { x: 35, y: 18, layer: 0 } } })
+  return { t, a, b, found: () => t.state.secrets['door']!.found, step: (...xs: number[]) => t.do({ type: 'move', actor: a, path: xs.map((x) => ({ x, y: 2, layer: 0 })) }) }
 }
 
 describe('noticing something in passing', () => {
@@ -21,7 +21,7 @@ describe('noticing something in passing', () => {
     // 30 feet away: DC 15 + 3.
     const { t, a, found } = scene(door(8, 2), { dice: [18] })
     expect(found()).toBe(a)
-    expect(t.happened('found')).toEqual([expect.objectContaining({ who: a, secret: 'door', name: 'Secret door', at: { x: 8, y: 2, elevation: 0 }, check: expect.objectContaining({ skill: 'skill.spot', natural: 18, total: 18, dc: 18 }) })])
+    expect(t.happened('found')).toEqual([expect.objectContaining({ who: a, secret: 'door', name: 'Secret door', at: { x: 8, y: 2, layer: 0 }, check: expect.objectContaining({ skill: 'skill.spot', natural: 18, total: 18, dc: 18 }) })])
     expect(scene(door(8, 2), { dice: [17] }).found()).toBeNull()
   })
   it('shows that somebody looked in vain, but not what was there or how near they came', () => {

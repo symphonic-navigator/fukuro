@@ -201,7 +201,7 @@ function place(w: World, scene: Scene, content: Content, ids: Record<string, str
   const before = w.state.secrets
   w.state.secrets = {}
   for (const { key, at, ...secret } of scene.secrets) {
-    hide(w, { ...secret, id: key, at: { x: Math.floor(at[0]), y: Math.floor(at[1]), elevation: 0 }, side: 'heroes' })
+    hide(w, { ...secret, id: key, at: { x: Math.floor(at[0]), y: Math.floor(at[1]), layer: 0 }, side: 'heroes' })
     w.state.secrets[key]!.found = before[key]?.found ?? null
   }
   return ids
@@ -254,7 +254,7 @@ export function begin(scene: Scene, prepared: Prepared, content: Content, footpr
     const id = prepared.ids[entry.key]
     // A fight only ends when one side is left, so whoever takes none has to stay out of it.
     if (!id || prepared.state.creatures[id]!.side === 'bystanders') continue
-    positions[id] = { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]), elevation: 0 }
+    positions[id] = { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]), layer: 0 }
     if (entry.unaware) unaware.push(id)
   }
   const result = execute(prepared.state, { type: 'start-combat', map: battleMap(scene, footprintOf, landOf), positions, unaware }, content)

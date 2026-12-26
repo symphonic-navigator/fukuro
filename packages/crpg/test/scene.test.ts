@@ -106,7 +106,7 @@ describe('hidden things in a scene', () => {
   }
   it('wait for the heroes', () => {
     const { state, ids } = start()
-    expect(state.secrets['door']).toEqual({ id: 'door', name: 'Secret door', text: '', at: { x: 4, y: 2, elevation: 0 }, side: 'heroes', skill: 'perception', dc: 60, range: 30, found: null, tried: { [ids['a']!]: 1 } })
+    expect(state.secrets['door']).toEqual({ id: 'door', name: 'Secret door', text: '', at: { x: 4, y: 2, layer: 0 }, side: 'heroes', skill: 'perception', dc: 60, range: 30, found: null, tried: { [ids['a']!]: 1 } })
     expect(state.secrets['coin']).toMatchObject({ found: null, tried: {} })
   })
   it('are told in words once they are found', () => {

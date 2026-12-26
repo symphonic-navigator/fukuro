@@ -15,7 +15,7 @@ function duel(who: HeroSpec, enemy = 'creature.orc', at: [number, number] = [3, 
   t.fight({ [a]: [2, 2], [b]: at }).turnOf(a)
   const wound = (id: string, amount: number, type = 'slashing') => t.edit((w) => w.damage({ target: id, source: id === a ? b : a, parts: [{ amount, type: type as 'fire', label: 'x' }] }))
   const cast = (spell: string, level: number, targets?: string[], place?: [number, number], ...answers: string[]) =>
-    t.do({ type: 'cast', actor: a, book: Object.keys(t.state.creatures[a]!.spellbooks)[0]!, spell: `action.${spell}`, level, ...(targets ? { targets } : {}), ...(place ? { at: { x: place[0], y: place[1], elevation: 0 } } : {}) }, ...answers)
+    t.do({ type: 'cast', actor: a, book: Object.keys(t.state.creatures[a]!.spellbooks)[0]!, spell: `action.${spell}`, level, ...(targets ? { targets } : {}), ...(place ? { at: { x: place[0], y: place[1], layer: 0 } } : {}) }, ...answers)
   return { t, a, b, wound, cast, feat: (id: string, f: string) => t.edit((w) => w.applyFeature(id, `feature.${f}`, { source: id })) }
 }
 const wielding = (kind: string, level: number, ...equipment: ItemSpec[]): HeroSpec => ({ ...hero(kind, level), equipment })
@@ -49,7 +49,7 @@ describe('rogue', () => {
     const friend = t.hero(hero('fighter', 1))
     const strike = () => { t.turnOf(a).dice(15, 1, 1, 1).do({ type: 'attack', actor: a, target: b }); return t.happened('damage')[0]!.parts.map((p) => p.label) }
     expect(strike()).toEqual(['Short Sword'])
-    t.edit((w) => { w.state.encounter!.positions[friend] = { x: 4, y: 2, elevation: 0 } })
+    t.edit((w) => { w.state.encounter!.positions[friend] = { x: 4, y: 2, layer: 0 } })
     expect(strike()).toEqual(['Short Sword', 'Sneak Attack'])
     expect(t.has(b, 'feature.bleeding')).toBe(true)
   })
@@ -65,7 +65,7 @@ describe('rogue', () => {
   it('evasion: a good save against fire means no damage', () => {
     const { t, b, cast } = duel(ready('wizard', 5, 'fireball', 3), 'creature.orc', [9, 2])
     const rogue = t.hero({ ...hero('rogue', 2), side: 'monsters' })
-    t.edit((w) => { w.state.encounter!.positions[rogue] = { x: 10, y: 2, elevation: 0 } })
+    t.edit((w) => { w.state.encounter!.positions[rogue] = { x: 10, y: 2, layer: 0 } })
     t.dice(1, 1, 1, 1, 1, 20, 20)
     cast('fireball', 3, undefined, [10, 3])
     expect(t.happened('damage').map((e) => e.target)).toEqual([b])
@@ -80,7 +80,7 @@ describe('cleric', () => {
   it('selective channeling heals friends only', () => {
     const { t, a, b, wound } = duel(hero('cleric', 3))
     const friend = t.hero(hero('fighter', 1))
-    t.edit((w) => { w.state.encounter!.positions[friend] = { x: 4, y: 4, elevation: 0 } })
+    t.edit((w) => { w.state.encounter!.positions[friend] = { x: 4, y: 4, layer: 0 } })
     wound(a, 9)
     wound(friend, 9)
     wound(b, 9)
@@ -133,7 +133,7 @@ describe('spells', () => {
     cast('mirror-image', 2)
     const images = () => Object.values(t.state.instances).find((i) => i.feature === 'feature.mirror-image')?.state['images']
     expect(images()).toBe(2)
-    t.edit((w) => { w.state.encounter!.positions[b] = { x: 3, y: 2, elevation: 0 } })
+    t.edit((w) => { w.state.encounter!.positions[b] = { x: 3, y: 2, layer: 0 } })
     t.turnOf(b).dice(19, 1, 3).do({ type: 'attack', actor: b, target: a })
     expect(t.happened('attack')[0]!.outcome).toBe('negated')
     expect(images()).toBe(1)
@@ -216,7 +216,7 @@ describe('spells', () => {
   it('stabilize keeps the dying alive', () => {
     const { t, a, wound, cast } = duel(ready('cleric', 1, 'stabilize', 0), 'creature.orc', [12, 2])
     const friend = t.hero(hero('fighter', 1))
-    t.edit((w) => { w.state.encounter!.positions[friend] = { x: 4, y: 4, elevation: 0 } })
+    t.edit((w) => { w.state.encounter!.positions[friend] = { x: 4, y: 4, layer: 0 } })
     expect(t.refused({ type: 'cast', actor: a, book: 'class.cleric', spell: 'action.stabilize', level: 0, targets: [friend] })).toMatch(/not dying/)
     wound(friend, t.hp(friend) + 3)
     cast('stabilize', 0, [friend])
@@ -322,7 +322,7 @@ describe('items and feats', () => {
     const { t, a, b, feat } = duel(archer, 'creature.orc', [6, 2])
     expect(t.look((w) => fullAttack(w, a, ['feature.rapid-shot']).map((s) => s.penalty))).toEqual([-2, -2])
     const friend = t.hero(hero('fighter', 1))
-    t.edit((w) => { w.state.encounter!.positions[friend] = { x: 7, y: 2, elevation: 0 } })
+    t.edit((w) => { w.state.encounter!.positions[friend] = { x: 7, y: 2, layer: 0 } })
     expect(preview(t, a, b).parts.map((p) => p.label)).not.toContain('into melee')
     const before = preview(t, a, b).bonus
     feat(a, 'deadly-aim-stance')

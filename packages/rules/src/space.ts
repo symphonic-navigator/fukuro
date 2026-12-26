@@ -4,10 +4,12 @@ import { SPACE, sizeOf } from './stats.ts'
 import type { BattleMap, Point } from './state.ts'
 
 export const FEET = 5
-export const key = (x: number, y: number): string => `${x},${y}`
+/** "x,y" on layer 0, "x,y,layer" on the others. */
+export const key = (x: number, y: number, layer = 0): string => (layer === 0 ? `${x},${y}` : `${x},${y},${layer}`)
+export const keyOf = (p: Point): string => key(p.x, p.y, p.layer)
 export const fromKey = (text: string): Point => {
-  const [x, y] = text.split(',').map(Number)
-  return { x: x!, y: y!, elevation: 0 }
+  const [x, y, layer] = text.split(',').map(Number)
+  return { x: x!, y: y!, layer: layer ?? 0 }
 }
 /** Every second diagonal counts double: 5, 10, 5, 10. */
 export function gridDistance(dx: number, dy: number): number {
@@ -17,39 +19,151 @@ export function gridDistance(dx: number, dy: number): number {
   return (Math.max(a, b) - diagonal + diagonal + Math.floor(diagonal / 2)) * FEET
 }
 
-export function squaresAt(at: Point, side: number): Point[] {
+// ---- the map ----
+
+interface Board {
+  walls: Set<string>
+  obstacles: Set<string>
+  holes: Set<string>
+  tight: Set<string>
+  /** Borders nobody steps across, in both directions. */
+  borders: Set<string>
+  /** Thin walls, which also stop a look. */
+  thin: Set<string>
+  links: Map<string, { to: Point; cost: number; kind: string }[]>
+  /** The floors above each other on a square, for squares above layer 0. */
+  higher: Map<string, number[]>
+  /** Nothing lies above anything, and nothing is thin. */
+  flat: boolean
+}
+// A map never changes; whoever opens a door puts a new one into the state.
+const boards = new WeakMap<BattleMap, Board>()
+function boardOf(m: BattleMap): Board {
+  const old = boards.get(m)
+  if (old) return old
+  const both = (list: string[]) => new Set(list.flatMap((pair) => { const [a, b] = pair.split('|'); return [pair, `${b}|${a}`] }))
+  const board: Board = {
+    walls: new Set(m.walls), obstacles: new Set(m.obstacles), holes: new Set(m.holes), tight: new Set(m.tight),
+    borders: both([...(m.edges ?? []), ...(m.ledges ?? [])]), thin: both(m.edges ?? []), links: new Map(), higher: new Map(),
+    flat: !m.heights && !m.holes && !m.edges && !m.ledges && !m.links,
+  }
+  const add = (from: string, to: string, cost: number, kind: string) => board.links.set(from, [...(board.links.get(from) ?? []), { to: fromKey(to), cost, kind }])
+  for (const { from, to, cost, kind, oneWay } of m.links ?? []) {
+    add(from, to, cost, kind)
+    if (!oneWay) add(to, from, cost, kind)
+  }
+  for (const k of Object.keys(m.heights ?? {})) {
+    const { x, y, layer } = fromKey(k)
+    if (layer > 0) board.higher.set(key(x, y), [...(board.higher.get(key(x, y)) ?? []), layer].sort((a, b) => a - b))
+  }
+  boards.set(m, board)
+  return board
+}
+export const wallsOf = (m: BattleMap): Set<string> => boardOf(m).walls
+export const obstaclesOf = (m: BattleMap): Set<string> => boardOf(m).obstacles
+export const heightOf = (m: BattleMap, p: Point): number => m.heights?.[keyOf(p)] ?? 0
+const topOf = (m: BattleMap, k: string): number => m.tops?.[k] ?? (m.heights?.[k] ?? 0) + 10
+
+const inside = (m: BattleMap, x: number, y: number): boolean => {
+  const [x0, y0] = m.origin ?? [0, 0]
+  return x >= x0 && y >= y0 && x < x0 + m.width && y < y0 + m.height
+}
+/** Is this corner of the grid on the map, its rim included? */
+export const contains = (m: BattleMap, p: Point): boolean => { const [x0, y0] = m.origin ?? [0, 0]; return p.x >= x0 && p.y >= y0 && p.x <= x0 + m.width && p.y <= y0 + m.height }
+/** There is a floor, and no wall on it. Something low may stand there. */
+function isFloor(m: BattleMap, p: Point): boolean {
+  const board = boardOf(m)
+  const k = keyOf(p)
+  return inside(m, p.x, p.y) && !board.walls.has(k) && (p.layer === 0 ? !board.holes.has(k) : m.heights?.[k] !== undefined)
+}
+export const isOpen = (m: BattleMap, p: Point): boolean => isFloor(m, p) && !boardOf(m).obstacles.has(keyOf(p))
+export const isTight = (m: BattleMap, p: Point): boolean => boardOf(m).tight.has(keyOf(p))
+/** All floors above each other on a square, the lowest layer first. */
+export function floorsAt(m: BattleMap, x: number, y: number): Point[] {
+  const higher = boardOf(m).higher.get(key(x, y))
+  return [0, ...(higher ?? [])].map((layer) => ({ x, y, layer })).filter((p) => isFloor(m, p))
+}
+/** Every floor of the map, column by column. */
+export function* allFloors(m: BattleMap): Generator<Point> {
+  const [x0, y0] = m.origin ?? [0, 0]
+  for (let x = x0; x < x0 + m.width; x++) for (let y = y0; y < y0 + m.height; y++) yield* floorsAt(m, x, y)
+}
+/** The square one step further, on whatever floor the step leads to, or null. Nobody cuts a corner. */
+export function stepFrom(m: BattleMap, at: Point, dx: number, dy: number, open: (m: BattleMap, p: Point) => boolean = isOpen): Point | null {
+  if (dx !== 0 && dy !== 0) {
+    const [a, b] = [stepFrom(m, at, dx, 0, open), stepFrom(m, at, 0, dy, open)]
+    if (!a || !b) return null
+    const [c, d] = [stepFrom(m, a, 0, dy, open), stepFrom(m, b, dx, 0, open)]
+    return c && d && c.layer === d.layer ? c : null
+  }
+  const board = boardOf(m)
+  const to = { x: at.x + dx, y: at.y + dy, layer: at.layer }
+  if (open(m, to) && (board.borders.size === 0 || !board.borders.has(`${keyOf(at)}|${keyOf(to)}`))) return to
+  const link = board.links.get(keyOf(at))?.find((l) => l.kind === 'step' && l.to.x === to.x && l.to.y === to.y && open(m, l.to))
+  return link ? { ...link.to } : null
+}
+/** The squares a creature covers. On stairs they lie on different floors. Null: they do not hang together. */
+function footprint(m: BattleMap, at: Point, side: number, open: (m: BattleMap, p: Point) => boolean): Point[] | null {
+  if (side === 1) return [at]
   const squares: Point[] = []
-  for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) squares.push({ x: at.x + x, y: at.y + y, elevation: at.elevation })
+  for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
+    const [left, above] = [x > 0 ? squares[y * side + x - 1]! : null, y > 0 ? squares[(y - 1) * side + x]! : null]
+    const [a, b] = [left && stepFrom(m, left, 1, 0, open), above && stepFrom(m, above, 0, 1, open)]
+    if ((left && !a) || (above && !b) || (a && b && a.layer !== b.layer)) return null
+    squares.push(a ?? b ?? at)
+  }
   return squares
+}
+export function squaresAt(m: BattleMap, at: Point, side: number): Point[] {
+  const found = side > 1 && !boardOf(m).flat ? footprint(m, at, side, isFloor) : null
+  if (found) return found
+  const squares: Point[] = []
+  for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) squares.push({ x: at.x + x, y: at.y + y, layer: at.layer })
+  return squares
+}
+/** The squares if something of this size can be here at all, never mind who stands there. */
+function room(m: BattleMap, at: Point, side: number): Point[] | null {
+  if (side === 1) return isOpen(m, at) ? [at] : null
+  const squares = boardOf(m).flat ? squaresAt(m, at, side) : isOpen(m, at) ? footprint(m, at, side, isOpen) : null
+  return squares?.every((p) => isOpen(m, p) && !isTight(m, p)) ? squares : null
 }
 export const sideOf = (w: World, id: string): number => SPACE[sizeOf(w, id)]
 export function squaresOf(w: World, id: string, at = w.state.encounter?.positions[id]): Point[] {
-  return at ? squaresAt(at, sideOf(w, id)) : []
+  return at ? squaresAt(map(w), at, sideOf(w, id)) : []
 }
 export const map = (w: World): BattleMap => {
   if (!w.state.encounter) throw new Error('there is no fight going on')
   return w.state.encounter.map
 }
+/** Stuck in a gap that is too narrow for it. */
+export const isSqueezing = (w: World, id: string): boolean => boardOf(map(w)).tight.size > 0 && squaresOf(w, id).some((p) => isTight(map(w), p))
 
+// ---- distance ----
+
+/** Full steps of 5 feet between the heights of two squares. */
+const rise = (m: BattleMap, p: Point, q: Point): number => (m.heights ? Math.floor(Math.abs(heightOf(m, p) - heightOf(m, q)) / FEET + 1e-6) : 0)
+/** Up and down counts like one more direction, with diagonals as on the map. */
+const slanted = (flat: number, steps: number): number => (steps === 0 ? flat : gridDistance(flat / FEET, steps))
 /** Closest distance between two groups of squares; neighbours are 5 feet apart. */
-export function distanceOf(a: Point[], b: Point[]): number {
+export function distanceOf(m: BattleMap, a: Point[], b: Point[]): number {
   let best = Infinity
-  for (const p of a) for (const q of b) best = Math.min(best, gridDistance(p.x - q.x, p.y - q.y))
+  for (const p of a) for (const q of b) best = Math.min(best, slanted(gridDistance(p.x - q.x, p.y - q.y), rise(m, p, q)))
   return best
 }
 export function distanceBetween(w: World, a: string, b: string): number {
   if (!w.state.encounter) return 0
-  return distanceOf(squaresOf(w, a), squaresOf(w, b))
+  return distanceOf(map(w), squaresOf(w, a), squaresOf(w, b))
 }
-export const isAdjacent = (a: Point[], b: Point[]): boolean => a.some((p) => b.some((q) => Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)) <= 1))
+export const isAdjacent = (m: BattleMap, a: Point[], b: Point[]): boolean => a.some((p) => b.some((q) => Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)) <= 1 && rise(m, p, q) <= 1))
 
 /** Can something with this reach touch the target? Reach 10 includes the second diagonal, as an exception to the counting. */
-export function withinReach(from: Point[], to: Point[], reach: number): boolean {
-  if (reach <= FEET) return reach > 0 ? isAdjacent(from, to) : from.some((p) => to.some((q) => p.x === q.x && p.y === q.y))
+export function withinReach(m: BattleMap, from: Point[], to: Point[], reach: number): boolean {
+  if (reach <= FEET) return reach > 0 ? isAdjacent(m, from, to) : from.some((p) => to.some((q) => keyOf(p) === keyOf(q)))
   return from.some((p) => to.some((q) => {
     const dx = Math.abs(p.x - q.x)
     const dy = Math.abs(p.y - q.y)
-    return gridDistance(dx, dy) <= reach || (reach === 10 && dx === 2 && dy === 2)
+    const up = rise(m, p, q)
+    return slanted(gridDistance(dx, dy), up) <= reach || (reach === 10 && dx === 2 && dy === 2 && up <= 1)
   }))
 }
 
@@ -103,24 +217,17 @@ function lineBlocked(ax: number, ay: number, bx: number, by: number, blocked: Se
 }
 const corners = (p: Point): [number, number][] => [[p.x, p.y], [p.x + 1, p.y], [p.x, p.y + 1], [p.x + 1, p.y + 1]]
 
-const wallCache = new WeakMap<string[], Set<string>>()
-function setOf(list: string[]): Set<string> {
-  let set = wallCache.get(list)
-  if (!set) wallCache.set(list, (set = new Set(list)))
-  return set
-}
-export const wallsOf = (m: BattleMap): Set<string> => setOf(m.walls)
-export const obstaclesOf = (m: BattleMap): Set<string> => setOf(m.obstacles)
-
 /** 0: open, 1: cover, 2: nothing can pass. The attacker picks the best corner. */
-export function coverBetween(from: Point[], to: Point[], blocking: Set<string>, softer: Set<string> = new Set()): 0 | 1 | 2 {
-  if (blocking.size === 0 && softer.size === 0) return 0
+export function coverBetween(m: BattleMap, from: Point[], to: Point[], softer: Set<string> = new Set()): 0 | 1 | 2 {
+  const { flat, walls } = boardOf(m)
+  if (!flat) return coverAbove(m, from, to, softer)
+  if (walls.size === 0 && softer.size === 0) return 0
   let best: 0 | 1 | 2 = 2
   for (const p of from) {
     for (const [ax, ay] of corners(p)) {
       for (const q of to) {
         const target = corners(q)
-        const open = target.filter(([bx, by]) => !lineBlocked(ax, ay, bx, by, blocking)).length
+        const open = target.filter(([bx, by]) => !lineBlocked(ax, ay, bx, by, walls)).length
         if (open === 0) continue
         if (open === 4 && (softer.size === 0 || target.every(([bx, by]) => !lineBlocked(ax, ay, bx, by, softer)))) return 0
         best = 1
@@ -129,57 +236,121 @@ export function coverBetween(from: Point[], to: Point[], blocking: Set<string>, 
   }
   return best
 }
+
+type Pillar = { bottom: number; top: number }
+/** Where eyes and arrows are, in feet above the ground. */
+const EYES = 4
+/** The corners of a square, a little inside of it, so that it is clear on which side of a border they lie. */
+const INSET = 0.01
+const innerCorners = (p: { x: number; y: number }): [number, number][] => [[p.x + INSET, p.y + INSET], [p.x + 1 - INSET, p.y + INSET], [p.x + INSET, p.y + 1 - INSET], [p.x + 1 - INSET, p.y + 1 - INSET]]
+/** Does something stop a line through the room? Walls, thin walls, and the floors between the storeys. */
+function lineStops(m: BattleMap, a: [number, number, number], b: [number, number, number], soft?: Map<string, Pillar[]>): boolean {
+  const { thin, walls } = boardOf(m)
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
+  let [x, y] = [Math.floor(a[0]), Math.floor(a[1])]
+  const [ex, ey] = [Math.floor(b[0]), Math.floor(b[1])]
+  const z = (t: number) => a[2] + (b[2] - a[2]) * t
+  let t = 0
+  for (let guard = 0; guard < 4000; guard++) {
+    const tx = dx === 0 ? Infinity : ((dx > 0 ? x + 1 : x) - a[0]) / dx
+    const ty = dy === 0 ? Infinity : ((dy > 0 ? y + 1 : y) - a[1]) / dy
+    const last = x === ex && y === ey
+    const out = last ? 1 : Math.min(1, tx, ty)
+    const [low, high] = [Math.min(z(t), z(out)), Math.max(z(t), z(out))]
+    if (soft) {
+      if (soft.get(key(x, y))?.some((s) => low < s.top && high > s.bottom)) return true
+    } else for (const layer of [0, ...(boardOf(m).higher.get(key(x, y)) ?? [])]) {
+      const p = { x, y, layer }
+      const k = keyOf(p)
+      if (walls.has(k)) { if (low < topOf(m, k) && high > heightOf(m, p)) return true }
+      else if (isFloor(m, p) && low < heightOf(m, p) - 1e-6 && high > heightOf(m, p) + 1e-6) return true
+    }
+    if (last || out >= 1) return false
+    const next = tx < ty ? { x: x + Math.sign(dx), y } : { x, y: y + Math.sign(dy) }
+    if (!soft && thin.size > 0) {
+      const here = z(out)
+      for (const p of floorsAt(m, x, y)) for (const q of floorsAt(m, next.x, next.y)) {
+        const base = Math.max(heightOf(m, p), heightOf(m, q))
+        if (here >= base && here < base + 10 && thin.has(`${keyOf(p)}|${keyOf(q)}`)) return true
+      }
+    }
+    ;[x, y, t] = [next.x, next.y, out]
+  }
+  return false
+}
+function coverAbove(m: BattleMap, from: Point[], to: Point[], softer: Set<string>): 0 | 1 | 2 {
+  const { thin } = boardOf(m)
+  const soft = new Map<string, Pillar[]>()
+  for (const k of softer) {
+    const p = fromKey(k)
+    const bottom = heightOf(m, p)
+    soft.set(key(p.x, p.y), [...(soft.get(key(p.x, p.y)) ?? []), { bottom, top: bottom + 5 }])
+  }
+  let best: 0 | 1 | 2 = 2
+  for (const p of from) for (const q of to) {
+    // Two sides of a thin wall inside one square.
+    if (p.x === q.x && p.y === q.y && thin.has(`${keyOf(p)}|${keyOf(q)}`)) continue
+    const [az, bz] = [heightOf(m, p) + EYES, heightOf(m, q) + EYES]
+    const target = innerCorners(q)
+    for (const [ax, ay] of innerCorners(p)) {
+      const open = target.filter(([bx, by]) => !lineStops(m, [ax, ay, az], [bx, by, bz])).length
+      if (open === 0) continue
+      if (open === 4 && (soft.size === 0 || target.every(([bx, by]) => !lineStops(m, [ax, ay, az], [bx, by, bz], soft)))) return 0
+      best = 1
+    }
+  }
+  return best
+}
 export function hasLine(m: BattleMap, from: Point[], to: Point[]): boolean {
-  return coverBetween(from, to, wallsOf(m)) < 2
+  return coverBetween(m, from, to) < 2
 }
 /** Cover for an attack: walls and obstacles, and for ranged attacks also creatures in between. */
 export function coverFor(w: World, attacker: string, target: string, ranged: boolean): 0 | 1 | 2 {
   const m = map(w)
   const from = squaresOf(w, attacker)
   const to = squaresOf(w, target)
-  const own = new Set([...from, ...to].map((p) => key(p.x, p.y)))
+  const own = new Set([...from, ...to].map(keyOf))
   const softer = new Set([...obstaclesOf(m)].filter((k) => !own.has(k)))
   if (ranged) {
     for (const id of w.present()) {
       if (id === attacker || id === target || w.creature(id).dead || w.rule(id, 'prone')) continue
-      for (const p of squaresOf(w, id)) softer.add(key(p.x, p.y))
+      for (const p of squaresOf(w, id)) softer.add(keyOf(p))
     }
   }
-  return coverBetween(from, to, wallsOf(m), softer)
+  return coverBetween(m, from, to, softer)
 }
 
 // ---- who is where ----
 
 export function occupants(w: World, square: Point, except?: string): string[] {
-  return w.present().filter((id) => id !== except && !w.creature(id).dead && squaresOf(w, id).some((p) => p.x === square.x && p.y === square.y))
-}
-const inside = (m: BattleMap, x: number, y: number): boolean => x >= 0 && y >= 0 && x < m.width && y < m.height
-export function isOpen(m: BattleMap, x: number, y: number): boolean {
-  return inside(m, x, y) && !wallsOf(m).has(key(x, y)) && !obstaclesOf(m).has(key(x, y))
+  return w.present().filter((id) => id !== except && !w.creature(id).dead && squaresOf(w, id).some((p) => p.x === square.x && p.y === square.y && p.layer === square.layer))
 }
 /** Could the creature stand here? */
 export function fits(w: World, id: string, at: Point): boolean {
-  const m = map(w)
-  return squaresOf(w, id, at).every((p) => isOpen(m, p.x, p.y) && occupants(w, p, id).length === 0)
+  return room(map(w), at, sideOf(w, id))?.every((p) => occupants(w, p, id).length === 0) ?? false
 }
 /** Nearest free place, for figures walking to their squares and for summoned creatures. */
 export function nearestFree(w: World, id: string, at: Point, maxDistance = Infinity): Point | null {
   const m = map(w)
-  const start = key(at.x, at.y)
+  const { flat, walls } = boardOf(m)
   const queue = [at]
-  const seen = new Set([start])
+  const seen = new Set([keyOf(at)])
   while (queue.length > 0) {
     const p = queue.shift()!
     if (fits(w, id, p)) return p
     for (const [dx, dy] of NEIGHBOURS) {
-      const next = { x: p.x + dx, y: p.y + dy, elevation: p.elevation }
-      const k = key(next.x, next.y)
-      if (seen.has(k) || !inside(m, next.x, next.y) || wallsOf(m).has(k) || gridDistance(next.x - at.x, next.y - at.y) > maxDistance) continue
+      const next = flat ? { x: p.x + dx, y: p.y + dy, layer: p.layer } : stepFrom(m, p, dx, dy, isFloor)
+      if (!next) continue
+      const k = keyOf(next)
+      if (seen.has(k) || !inside(m, next.x, next.y) || walls.has(k) || gridDistance(next.x - at.x, next.y - at.y) > maxDistance) continue
       seen.add(k)
       queue.push(next)
     }
   }
-  return null
+  if (flat) return null
+  // On an island: whatever is closest, wherever it is.
+  const far = (p: Point) => slanted(gridDistance(p.x - at.x, p.y - at.y), rise(m, p, at))
+  return [...allFloors(m)].filter((p) => far(p) <= maxDistance).sort((a, b) => far(a) - far(b)).find((p) => fits(w, id, p)) ?? null
 }
 
 /** The reach a creature threatens with: [from, to] in feet, or null if it threatens nothing. */
@@ -189,9 +360,10 @@ export type ThreatOf = (w: World, id: string) => ThreatRange
 export function threatens(w: World, id: string, squares: Point[], range: ThreatRange): boolean {
   if (!range) return false
   const own = squaresOf(w, id)
-  if (!withinReach(own, squares, range.max)) return false
-  if (range.min > 0 && isAdjacent(own, squares)) return false
-  return coverBetween(own, squares, wallsOf(map(w))) === 0 || hasLine(map(w), own, squares)
+  const m = map(w)
+  if (!withinReach(m, own, squares, range.max)) return false
+  if (range.min > 0 && isAdjacent(m, own, squares)) return false
+  return hasLine(m, own, squares)
 }
 
 // ---- movement ----
@@ -205,6 +377,25 @@ function difficultSquares(w: World): Set<string> {
 }
 export interface Reached { at: Point; cost: number; path: Point[]; threats: number; canStop: boolean }
 
+/** Every way to leave a square on foot, by a ladder or by a jump: where it leads and what it costs on easy ground. */
+function* exits(m: BattleMap, at: Point, side: number): Generator<{ at: Point; squares: Point[]; diagonal: boolean; cost: number | null }> {
+  const board = boardOf(m)
+  const near = NEIGHBOURS.slice(0, 4).map(([dx, dy]) => { const to = board.flat ? { x: at.x + dx, y: at.y + dy, layer: at.layer } : stepFrom(m, at, dx, dy); return to && room(m, to, side) })
+  const beside = (dx: number, dy: number) => near[dx === 1 ? 0 : dx === -1 ? 1 : dy === 1 ? 2 : 3]
+  for (const [dx, dy] of NEIGHBOURS) {
+    const diagonal = dx !== 0 && dy !== 0
+    if (diagonal && !(beside(dx, 0) && beside(0, dy))) continue
+    if (!diagonal) { const squares = beside(dx, dy); if (squares) yield { at: squares[0]!, squares, diagonal, cost: null }; continue }
+    const to = board.flat ? { x: at.x + dx, y: at.y + dy, layer: at.layer } : stepFrom(m, at, dx, dy)
+    const squares = to && room(m, to, side)
+    if (squares) yield { at: to, squares, diagonal, cost: null }
+  }
+  for (const link of board.links.get(keyOf(at)) ?? []) {
+    if (link.kind === 'step') continue
+    const squares = room(m, link.to, side)
+    if (squares) yield { at: { ...link.to }, squares, diagonal: false, cost: link.cost }
+  }
+}
 /**
  * All squares within `feet`, with the cheapest path to each; of equally short paths the one that leaves the
  * fewest threatened squares. Allies can be passed, enemies and corners of walls cannot.
@@ -219,51 +410,82 @@ export function reachable(w: World, id: string, feet: number, threatened: Set<st
   for (const other of w.present()) {
     if (other === id || w.creature(other).dead) continue
     for (const p of squaresOf(w, other)) {
-      taken.add(key(p.x, p.y))
-      if (!w.isAlly(other, id) && !w.rule(other, 'helpless')) enemies.add(key(p.x, p.y))
+      taken.add(keyOf(p))
+      if (!w.isAlly(other, id) && !w.rule(other, 'helpless')) enemies.add(keyOf(p))
     }
   }
-  const every = (at: Point, test: (k: string, x: number, y: number) => boolean) => squaresAt(at, side).every((p) => test(key(p.x, p.y), p.x, p.y))
-  const open = (at: Point) => every(at, (k, x, y) => isOpen(m, x, y) && !enemies.has(k))
-  interface Step { at: Point; cost: number; odd: 0 | 1; threats: number; from: Step | null }
+  interface Step { at: Point; squares: Point[]; cost: number; odd: 0 | 1; threats: number; from: Step | null; order: number }
   const best = new Map<string, Step>()
-  const queue: Step[] = [{ at: start, cost: 0, odd: 0, threats: 0, from: null }]
-  best.set(`${key(start.x, start.y)}/0`, queue[0]!)
-  const better = (a: Step, b: Step) => a.cost < b.cost || (a.cost === b.cost && a.threats < b.threats)
-  while (queue.length > 0) {
-    let index = 0
-    for (let i = 1; i < queue.length; i++) if (better(queue[i]!, queue[index]!)) index = i
-    const step = queue.splice(index, 1)[0]!
-    if (best.get(`${key(step.at.x, step.at.y)}/${step.odd}`) !== step) continue
-    for (const [dx, dy] of NEIGHBOURS) {
-      const at = { x: step.at.x + dx, y: step.at.y + dy, elevation: step.at.elevation }
-      if (!open(at)) continue
-      const diagonal = dx !== 0 && dy !== 0
-      if (diagonal && !(every({ ...step.at, x: at.x }, (_, x, y) => isOpen(m, x, y)) && every({ ...step.at, y: at.y }, (_, x, y) => isOpen(m, x, y)))) continue
-      const rough = squaresAt(at, side).some((p) => difficult.has(key(p.x, p.y)))
-      const cost = step.cost + (diagonal && step.odd === 1 ? 2 : 1) * (rough ? 2 : 1) * FEET
+  const first: Step = { at: start, squares: squaresAt(m, start, side), cost: 0, odd: 0, threats: 0, from: null, order: 0 }
+  const queue = new Heap<Step>((a, b) => a.cost - b.cost || a.threats - b.threats || a.order - b.order)
+  let order = 0
+  queue.push(first)
+  best.set(`${keyOf(start)}/0`, first)
+  for (let step = queue.pop(); step; step = queue.pop()) {
+    if (best.get(`${keyOf(step.at)}/${step.odd}`) !== step) continue
+    for (const exit of exits(m, step.at, side)) {
+      if (enemies.size > 0 && exit.squares.some((p) => enemies.has(keyOf(p)))) continue
+      const cost = step.cost + (exit.cost ?? stepCost(m, exit.squares, difficult, exit.diagonal && step.odd === 1))
       if (cost > feet) continue
-      const next: Step = {
-        at, cost, odd: diagonal ? ((1 - step.odd) as 0 | 1) : step.odd, from: step,
-        threats: step.threats + (threatened.has(key(step.at.x, step.at.y)) ? 1 : 0),
-      }
-      const k = `${key(at.x, at.y)}/${next.odd}`
+      const threats = step.threats + (threatened.has(keyOf(step.at)) ? 1 : 0)
+      const odd = exit.diagonal ? ((1 - step.odd) as 0 | 1) : step.odd
+      const k = `${keyOf(exit.at)}/${odd}`
       const known = best.get(k)
-      if (known && !better(next, known)) continue
+      if (known && (known.cost < cost || (known.cost === cost && known.threats <= threats))) continue
+      const next: Step = { at: exit.at, squares: exit.squares, cost, odd, from: step, threats, order: ++order }
       best.set(k, next)
       queue.push(next)
     }
   }
   const result = new Map<string, Reached>()
   for (const step of best.values()) {
-    const k = key(step.at.x, step.at.y)
+    const k = keyOf(step.at)
     const known = result.get(k)
     if (known && (known.cost < step.cost || (known.cost === step.cost && known.threats <= step.threats))) continue
     const path: Point[] = []
     for (let s: Step | null = step; s?.from; s = s.from) path.unshift(s.at)
-    result.set(k, { at: step.at, cost: step.cost, path, threats: step.threats, canStop: step.cost === 0 || every(step.at, (square) => !taken.has(square)) })
+    result.set(k, { at: step.at, cost: step.cost, path, threats: step.threats, canStop: step.cost === 0 || !step.squares.some((p) => taken.has(keyOf(p))) })
   }
   return result
+}
+/** Feet for one step. Difficult ground counts double, squeezing too, and every second diagonal. */
+function stepCost(m: BattleMap, squares: Point[], difficult: Set<string>, second: boolean): number {
+  const rough = squares.some((p) => difficult.has(keyOf(p)))
+  const tight = squares.some((p) => isTight(m, p))
+  return (second ? 2 : 1) * (rough ? 2 : 1) * (tight ? 2 : 1) * FEET
+}
+class Heap<T> {
+  #items: T[] = []
+  #compare: (a: T, b: T) => number
+  constructor(compare: (a: T, b: T) => number) { this.#compare = compare }
+  push(item: T): void {
+    const items = this.#items
+    let i = items.length
+    for (; i > 0; ) {
+      const up = (i - 1) >> 1
+      if (this.#compare(items[up]!, item) <= 0) break
+      items[i] = items[up]!
+      i = up
+    }
+    items[i] = item
+  }
+  pop(): T | undefined {
+    const items = this.#items
+    const top = items[0]
+    const last = items.pop()
+    if (items.length === 0 || last === undefined) return top
+    let i = 0
+    for (;;) {
+      let child = 2 * i + 1
+      if (child >= items.length) break
+      if (child + 1 < items.length && this.#compare(items[child + 1]!, items[child]!) < 0) child++
+      if (this.#compare(last, items[child]!) <= 0) break
+      items[i] = items[child]!
+      i = child
+    }
+    items[i] = last
+    return top
+  }
 }
 /** Cost of walking exactly this path, or null if it isn't possible. */
 export function pathCost(w: World, id: string, path: Point[]): number | null {
@@ -274,15 +496,9 @@ export function pathCost(w: World, id: string, path: Point[]): number | null {
   let cost = 0
   let diagonals = 0
   for (const next of path) {
-    const dx = next.x - at.x
-    const dy = next.y - at.y
-    if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1) return null
-    const squares = squaresAt(next, side)
-    if (!squares.every((p) => isOpen(m, p.x, p.y) && occupants(w, p, id).every((o) => w.isAlly(o, id) || w.rule(o, 'helpless')))) return null
-    const diagonal = dx !== 0 && dy !== 0
-    if (diagonal && ![{ ...at, x: next.x }, { ...at, y: next.y }].every((c) => squaresAt(c, side).every((p) => isOpen(m, p.x, p.y)))) return null
-    const rough = squares.some((p) => difficult.has(key(p.x, p.y)))
-    cost += (diagonal && diagonals++ % 2 === 1 ? 2 : 1) * (rough ? 2 : 1) * FEET
+    const exit = [...exits(m, at, side)].find((e) => keyOf(e.at) === keyOf(next))
+    if (!exit || !exit.squares.every((p) => occupants(w, p, id).every((o) => w.isAlly(o, id) || w.rule(o, 'helpless')))) return null
+    cost += exit.cost ?? stepCost(m, exit.squares, difficult, exit.diagonal && diagonals++ % 2 === 1)
     at = next
   }
   return cost
@@ -294,35 +510,35 @@ export function pathCost(w: World, id: string, path: Point[]): number | null {
  * Squares of a burst around a grid intersection (the corner with the lowest coordinates of `corner`),
  * counted by the book: a 20-foot radius covers 44 squares.
  */
-export function burst(m: BattleMap, corner: { x: number; y: number }, radius: number): Point[] {
+export function burst(m: BattleMap, corner: Point, radius: number): Point[] {
   const reach = Math.ceil(radius / FEET)
   const squares: Point[] = []
+  const height = heightOf(m, around(corner).find((p) => isFloor(m, p)) ?? corner)
   for (let dx = -reach; dx < reach; dx++) {
     for (let dy = -reach; dy < reach; dy++) {
       const far = gridDistance(dx >= 0 ? dx + 1 : -dx, dy >= 0 ? dy + 1 : -dy)
-      const x = corner.x + dx
-      const y = corner.y + dy
-      if (far <= radius && inside(m, x, y) && !wallsOf(m).has(key(x, y)) && openFrom(m, corner, x, y)) squares.push({ x, y, elevation: 0 })
+      if (far > radius) continue
+      for (const p of floorsAt(m, corner.x + dx, corner.y + dy)) {
+        const up = m.heights ? Math.floor(Math.abs(heightOf(m, p) - height) / FEET + 1e-6) : 0
+        if (slanted(far, up) <= radius && openFrom(m, corner, height, p)) squares.push(p)
+      }
     }
   }
   return squares
 }
-function openFrom(m: BattleMap, corner: { x: number; y: number }, x: number, y: number): boolean {
-  const walls = wallsOf(m)
-  return walls.size === 0 || corners({ x, y, elevation: 0 }).some(([bx, by]) => !lineBlocked(corner.x, corner.y, bx, by, walls))
+/** The four squares that meet in a corner. */
+export const around = (corner: Point): Point[] => [[-1, -1], [0, -1], [-1, 0], [0, 0]].map(([dx, dy]) => ({ x: corner.x + dx!, y: corner.y + dy!, layer: corner.layer }))
+function openFrom(m: BattleMap, corner: Point, height: number, to: Point): boolean {
+  const { flat, walls } = boardOf(m)
+  if (flat) return walls.size === 0 || corners(to).some(([bx, by]) => !lineBlocked(corner.x, corner.y, bx, by, walls))
+  const starts = around(corner).filter((p) => isFloor(m, p)).map((p): [number, number, number] => [corner.x + (p.x === corner.x ? INSET : -INSET), corner.y + (p.y === corner.y ? INSET : -INSET), height + EYES])
+  return starts.some((a) => innerCorners(to).some(([bx, by]) => !lineStops(m, a, [bx, by, heightOf(m, to) + EYES])))
 }
 /** A burst around a creature reaches as far beyond its own squares as the radius says. */
 export function burstAround(w: World, id: string, radius: number): Point[] {
   const m = map(w)
   const own = squaresOf(w, id)
-  const squares: Point[] = []
-  for (let x = 0; x < m.width; x++) {
-    for (let y = 0; y < m.height; y++) {
-      const p = { x, y, elevation: 0 }
-      if (!wallsOf(m).has(key(x, y)) && distanceOf(own, [p]) <= radius && hasLine(m, own, [p])) squares.push(p)
-    }
-  }
-  return squares
+  return [...allFloors(m)].filter((p) => distanceOf(m, own, [p]) <= radius && hasLine(m, own, [p]))
 }
 /** A quarter circle from the edge of the caster's space towards `at`, in one of eight directions. */
 export function cone(w: World, id: string, at: Point, length: number): Point[] {
@@ -335,16 +551,14 @@ export function cone(w: World, id: string, at: Point, length: number): Point[] {
   const dx = Math.round(Math.cos(turn * Math.PI / 4))
   const dy = Math.round(Math.sin(turn * Math.PI / 4))
   const squares: Point[] = []
-  for (let x = 0; x < m.width; x++) {
-    for (let y = 0; y < m.height; y++) {
-      const p = { x, y, elevation: 0 }
-      if (wallsOf(m).has(key(x, y)) || own.some((o) => o.x === x && o.y === y) || distanceOf(own, [p]) > length) continue
-      // Position relative to the nearest edge of the caster's space.
-      const rx = x < from.x ? x - from.x : x >= from.x + side ? x - (from.x + side - 1) : 0
-      const ry = y < from.y ? y - from.y : y >= from.y + side ? y - (from.y + side - 1) : 0
-      const within = dx !== 0 && dy !== 0 ? rx * dx > 0 && ry * dy > 0 : dx !== 0 ? rx * dx > 0 && Math.abs(ry) < Math.max(1, Math.abs(rx)) : ry * dy > 0 && Math.abs(rx) < Math.max(1, Math.abs(ry))
-      if (within && hasLine(m, own, [p])) squares.push(p)
-    }
+  for (const p of allFloors(m)) {
+    const { x, y } = p
+    if (own.some((o) => o.x === x && o.y === y) || distanceOf(m, own, [p]) > length) continue
+    // Position relative to the nearest edge of the caster's space.
+    const rx = x < from.x ? x - from.x : x >= from.x + side ? x - (from.x + side - 1) : 0
+    const ry = y < from.y ? y - from.y : y >= from.y + side ? y - (from.y + side - 1) : 0
+    const within = dx !== 0 && dy !== 0 ? rx * dx > 0 && ry * dy > 0 : dx !== 0 ? rx * dx > 0 && Math.abs(ry) < Math.max(1, Math.abs(rx)) : ry * dy > 0 && Math.abs(rx) < Math.max(1, Math.abs(ry))
+    if (within && hasLine(m, own, [p])) squares.push(p)
   }
   return squares
 }
@@ -357,14 +571,17 @@ export function line(w: World, id: string, at: Point, length: number): Point[] {
   const span = Math.hypot(at.x + 0.5 - sx, at.y + 0.5 - sy) || 1
   const ux = (at.x + 0.5 - sx) / span
   const uy = (at.y + 0.5 - sy) / span
+  const [low, high] = [heightOf(m, own[0]!), heightOf(m, at)]
   const squares = new Map<string, Point>()
   for (let t = 0; t <= (length / FEET + side) * 10; t++) {
     const x = Math.floor(sx + (ux * t) / 10)
     const y = Math.floor(sy + (uy * t) / 10)
     if (own.some((o) => o.x === x && o.y === y)) continue
-    const p = { x, y, elevation: 0 }
-    if (!inside(m, x, y) || wallsOf(m).has(key(x, y)) || distanceOf(own, [p]) > length) break
-    squares.set(key(x, y), p)
+    // Whoever stands where the line passes, on whatever floor.
+    const height = low + (high - low) * Math.min(1, t / 10 / span)
+    const p = floorsAt(m, x, y).find((f) => Math.abs(heightOf(m, f) - height) <= FEET)
+    if (!inside(m, x, y) || wallsOf(m).has(key(x, y, own[0]!.layer)) || (p && (distanceOf(m, own, [p]) > length || !(boardOf(m).flat || hasLine(m, own, [p]))))) break
+    if (p) squares.set(keyOf(p), p)
   }
   return [...squares.values()]
 }

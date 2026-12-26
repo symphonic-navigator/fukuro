@@ -256,7 +256,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     run(ctx, event) {
       const zone = ctx.zone ? ctx.state.zones[ctx.zone] : undefined
       const { mover } = event
-      if (!zone || !ctx.isUp(mover) || !space.squaresOf(ctx, mover).some((s) => zone.squares.includes(space.key(s.x, s.y)))) return
+      if (!zone || !ctx.isUp(mover) || !space.squaresOf(ctx, mover).some((s) => zone.squares.includes(space.keyOf(s)))) return
       const dc = Number(ctx.instance.state['dc'] ?? 10)
       if (escapes(ctx, mover, dc)) return
       ctx.applyFeature(mover, ctx.params.feature, { source: ctx.instance.source, ends: structuredClone(ctx.instance.ends), state: { dc } })

@@ -29,7 +29,7 @@ function inSight(w: World, who: string, from: Point[], map: BattleMap): { secret
   if (w.rule(who, 'blind')) return []
   const { side } = w.creature(who)
   return Object.values(w.state.secrets).filter((s) => s.found === null && s.side === side).flatMap((secret) => {
-    const distance = space.distanceOf(from, [secret.at])
+    const distance = space.distanceOf(map, from, [secret.at])
     return space.hasLine(map, from, [secret.at]) ? [{ secret, distance }] : []
   })
 }
