@@ -42,3 +42,23 @@ do:
   - { talk: character.innkeeper, choose: [ask-cellar~jwd1lf, promise~igbmam, bye~uiuh7x] }
   - { kill: character.innkeeper }
 expect: [{ quest: quest.dry-cellar, is: failed }]
+---
+id: playthrough.boots-first
+summary: Whoever kicks the door in and shrugs gets beer, but has to pay for it.
+cast: scene
+do:
+  - { talk: character.innkeeper, choose: [ask-cellar~jwd1lf, promise~igbmam, bye~uiuh7x] }
+  - { talk: dialogue.cellar-door, choose: [kick-door~ajskuh, fight-rats~2jsyoy], by: brana, rolls: [14] }
+  - { finish: fight, outcome: won, dead: [character.fat-rat] }
+  - { talk: character.innkeeper, choose: [report-broken~s1dqir, wanted-open~o2h0ez] }
+expect: [{ quest: quest.dry-cellar, outcome: open-for-good }, { none: [{ state: state.beer-on-the-house }] }]
+---
+id: playthrough.boots-and-manners
+summary: Whoever breaks the door can still talk their way back to free beer.
+cast: scene
+do:
+  - { talk: character.innkeeper, choose: [ask-cellar~jwd1lf, promise~igbmam, bye~uiuh7x] }
+  - { talk: dialogue.cellar-door, choose: [kick-door~ajskuh, fight-rats~2jsyoy], by: brana, rolls: [14] }
+  - { finish: fight, outcome: won, dead: [character.fat-rat] }
+  - { talk: character.innkeeper, choose: [report-broken~s1dqir, stand-guard~9ztaux], rolls: [20] }
+expect: [{ quest: quest.dry-cellar, outcome: open-again }, { state: state.beer-on-the-house }]

@@ -1,6 +1,7 @@
 // The starting point of every number, before features add their modifiers.
 import type { Part, BonusType } from './bonus.ts'
-import { SIZES, type Ability, type Size } from './schema.ts'
+import { ABILITIES, SIZES, type Ability, type Size, type Skill } from './schema.ts'
+import type { Content } from './content.ts'
 import type { CreatureState } from './state.ts'
 import type { Query, World } from './world.ts'
 
@@ -71,8 +72,31 @@ function maxHp(w: World, creature: CreatureState): Part[] {
 }
 
 const part = (value: number, label: string, key = label, type: BonusType = 'untyped'): Part => ({ value, type, label, source: `base/${key}` })
-const ABILITY_NAMES: Record<Ability, string> = { str: 'strength', dex: 'dexterity', con: 'constitution', int: 'intelligence', wis: 'wisdom', cha: 'charisma' }
+export const ABILITY_NAMES: Record<Ability, string> = { str: 'strength', dex: 'dexterity', con: 'constitution', int: 'intelligence', wis: 'wisdom', cha: 'charisma' }
 const SAVE_ABILITY = { fort: 'con', ref: 'dex', will: 'wis' } as const
+
+/** What a check can be made with: a skill of this game, or a bare ability. */
+export interface CheckKind {
+  /** Also the name of its stat: "skill.climb" or "ability-check.str". */
+  id: string
+  name: string
+  skill: Skill | null
+  tags: string[]
+}
+/** What counts under a name such as "climb" or "strength". Skills go first. Null if there is nothing like it. */
+export function checkKind(content: Content, name: string): CheckKind | null {
+  const skill = content.skill(name)
+  if (skill) return { id: skill.id, name: skill.name, skill, tags: ['skill', ...content.skillNames(skill.id).map((n) => `skill.${n}`), ...skill.tags] }
+  const ability = ABILITIES.find((a) => ABILITY_NAMES[a] === name || `ability-check.${a}` === name)
+  if (!ability) return null
+  const id = `ability-check.${ability}`
+  const word = ABILITY_NAMES[ability]
+  return { id, name: word.charAt(0).toUpperCase() + word.slice(1), skill: null, tags: ['ability-check', id] }
+}
+/** Everything a check can be made with in this game, also under the names of skills that others have replaced. */
+export const checkNames = (content: Content): string[] =>
+  [...new Set([...content.ofKind('skill').flatMap((s) => content.skillNames(s.id)), ...Object.values(ABILITY_NAMES)])]
+
 /** Ranks in a skill. If it replaces several, the best of them counts. */
 export const skillRanks = (w: World, id: string, skill: string): number => {
   const found = w.content.skill(skill)
