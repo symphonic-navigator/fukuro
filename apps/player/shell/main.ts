@@ -22,7 +22,8 @@ function insets(): Insets {
 async function bytes(name: string): Promise<Response> {
   let response: Response
   try {
-    response = await fetch(name, { credentials: 'omit' })
+    // With cookies: a game may lie behind a login.
+    response = await fetch(name, { credentials: 'same-origin' })
   } catch {
     throw new Refusal(`"${name}" cannot be fetched. Are you online?`)
   }
