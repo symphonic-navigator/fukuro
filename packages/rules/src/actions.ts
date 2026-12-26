@@ -64,7 +64,7 @@ export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' 
   if (target.range === 'weapon') return w.rule(p.actor, 'can-attack') ? canReach(w, p.actor, id, mainWeapon(w, p.actor)) : 'cannot attack now'
   const from = space.squaresOf(w, p.actor)
   const to = space.squaresOf(w, id)
-  if (target.range === 'touch' ? !space.withinReach(from, to, rangeOf(w, p)) : space.distanceOf(from, to) > rangeOf(w, p)) return 'out of range'
+  if (target.range === 'touch' ? !space.withinReach(space.map(w), from, to, rangeOf(w, p)) : space.distanceOf(space.map(w), from, to) > rangeOf(w, p)) return 'out of range'
   return space.hasLine(space.map(w), from, to) ? null : 'no line of effect'
 }
 export function areaOf(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, at: Point | undefined): Point[] {
@@ -75,7 +75,7 @@ export function areaOf(w: World, p: Pick<Performance, 'actor' | 'action' | 'cast
     if (target.range === 0) return space.burstAround(w, p.actor, size)
     return at ? space.burst(m, at, size) : []
   }
-  if (target.kind === 'square') return at ? space.squaresAt(at, 1) : []
+  if (target.kind === 'square') return at ? space.squaresAt(m, at, 1) : []
   if (!at) return []
   return target.kind === 'cone' ? space.cone(w, p.actor, at, size) : target.kind === 'line' ? space.line(w, p.actor, at, size) : []
 }
@@ -96,13 +96,13 @@ export function aimProblem(w: World, p: Pick<Performance, 'actor' | 'action' | '
   if (!aim.at) return 'needs a place'
   if (target.kind === 'cone' || target.kind === 'line') return null
   const m = space.map(w)
-  if (aim.at.x < 0 || aim.at.y < 0 || aim.at.x > m.width || aim.at.y > m.height) return 'outside of the map'
+  if (!space.contains(m, aim.at)) return 'outside of the map'
   const from = space.squaresOf(w, p.actor)
   const near = target.kind === 'burst'
-    ? [[-1, -1], [0, -1], [-1, 0], [0, 0]].map(([dx, dy]) => ({ ...aim.at!, x: aim.at!.x + dx!, y: aim.at!.y + dy! })).filter((s) => space.isOpen(m, s.x, s.y))
+    ? space.around(aim.at).filter((s) => space.isOpen(m, s))
     : [aim.at]
   if (near.length === 0) return 'inside a wall'
-  if (space.distanceOf(from, near) > rangeOf(w, p)) return 'out of range'
+  if (space.distanceOf(m, from, near) > rangeOf(w, p)) return 'out of range'
   return near.some((s) => space.hasLine(m, from, [s])) ? null : 'no line of effect'
 }
 
@@ -113,11 +113,11 @@ export function perform(w: World, p: Performance): void {
   const { actor, action, aim } = p
   const inFight = w.state.encounter !== null
   const area = inFight && ['burst', 'cone', 'line', 'square'].includes(action.target.kind) ? areaOf(w, p, aim.at) : []
-  const squares = area.map((s) => space.key(s.x, s.y))
+  const squares = area.map(space.keyOf)
   const caught = action.target.kind === 'self'
     ? [actor]
     : area.length > 0
-      ? w.present().filter((id) => affected(w, p, id) && space.squaresOf(w, id).some((s) => squares.includes(space.key(s.x, s.y))))
+      ? w.present().filter((id) => affected(w, p, id) && space.squaresOf(w, id).some((s) => squares.includes(space.keyOf(s))))
       : [...(aim.targets ?? [])]
   if (action.spell) w.log({ type: 'cast', caster: actor, spell: action.id, at: aim.at ?? null, targets: [...new Set(caught)], squares })
   else w.log({ type: 'used', actor, action: action.id, targets: [...new Set(caught)], squares })

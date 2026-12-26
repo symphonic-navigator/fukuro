@@ -9,6 +9,17 @@ export type Migration = (state: Record<string, any>) => Record<string, any>
 export const MIGRATIONS: Record<number, Migration> = {
   // Hidden things came in.
   1: (state) => ({ ...state, secrets: {} }),
+  // Places are told apart by layers now. Nothing had a height before.
+  2: (state) => flatten(state) as Record<string, any>,
+}
+
+/** Wherever a point is written down, also in a command that waits for an answer. */
+function flatten(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(flatten)
+  if (value === null || typeof value !== 'object') return value
+  const { elevation, ...rest } = value as Record<string, unknown>
+  const entries = Object.entries(rest).map(([k, v]) => [k, flatten(v)])
+  return Object.fromEntries(typeof elevation === 'number' && 'x' in rest && 'y' in rest ? [...entries, ['layer', 0]] : elevation === undefined ? entries : [...entries, ['elevation', elevation]])
 }
 
 const SaveSchema = z.object({ format: z.literal('fukuro-save'), version: z.number().int(), contentFingerprint: z.string(), savedAt: z.string(), state: z.record(z.string(), z.any()) })

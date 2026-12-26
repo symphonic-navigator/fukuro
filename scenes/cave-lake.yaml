@@ -1,4 +1,5 @@
 name: The cave with the lake
+begins: fight
 size: [38, 30]
 land: land.cave-lake
 floor: floor.flagstones
@@ -15,7 +16,7 @@ creatures:
   - { key: gh1, monster: creature.ghoul, at: [13, 11] }
   - { key: gh2, monster: creature.ghoul, at: [28, 14] }
   - { key: sk1, monster: creature.skeleton, at: [25, 13] }
-  - { key: sk2, monster: creature.skeleton, at: [22, 7] }
+  - { key: sk2, monster: creature.skeleton, at: [23, 7] }
 secrets:
   - { key: rune, name: Carved rune, text: "An old hand has scratched a warning into the rock: do not wake what is counting.", at: [23, 19], dc: 18 }
   - { key: cache, name: Fisherman's cache, text: "Wrapped in oilcloth: hooks, twine, eleven silver pieces and half a sausage.", at: [13, 21], dc: 15 }

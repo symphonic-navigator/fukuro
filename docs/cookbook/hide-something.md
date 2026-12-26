@@ -34,7 +34,7 @@ Use this for secret doors, traps, treasures and clues: anything the heroes must 
    <!-- from: packages/rules-data/test/cookbook/ask-for-a-skill-check.test.ts -->
    ```ts
    let state = change(t.state, content, (w) => hide(w, {
-     id: 'cellar-door', name: 'Cellar door', text: 'Under the carpet, of course.', at: { x: 4, y: 7, elevation: 0 },
+     id: 'cellar-door', name: 'Cellar door', text: 'Under the carpet, of course.', at: { x: 4, y: 7, layer: 0 },
      side: 'heroes', skill: 'perception', dc: 20, range: 30,
    })).state
    ```
@@ -62,5 +62,5 @@ In the Studio hidden things are green squares while you build. In a fight they a
 ## Pitfalls
 
 - Finding a trap only shows it. Traps don't go off yet.
-- Heroes only look around in a fight, because walking freely does not exist yet. `notice(w, who, squares, map)` is ready for it.
+- Heroes only look around in a fight; outside of it nothing is noticed in passing yet. `notice(w, who, squares, map)` is ready for it.
 - With a skill that the game has dropped, a thing can only be shown by a story.

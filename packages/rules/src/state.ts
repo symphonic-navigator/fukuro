@@ -3,11 +3,11 @@ import { z } from 'zod'
 import { DiceState, seededDice } from './dice.ts'
 import { ABILITIES, ALIGNMENTS, EndsSchema, PASSIVE, SIZES, SLOTS, type Json } from './schema.ts'
 
-export const FORMAT_VERSION = 2
+export const FORMAT_VERSION = 3
 
 const Data = z.record(z.string(), z.json())
-export const PointSchema = z.strictObject({ x: z.number().int(), y: z.number().int(), elevation: z.number().default(0) })
-/** A square on the grid; for large creatures the one with the lowest coordinates. */
+export const PointSchema = z.strictObject({ x: z.number().int(), y: z.number().int(), layer: z.number().int().min(0).default(0) })
+/** A square on the grid; for large creatures the one with the lowest coordinates. Layers tell floors apart that lie above each other. */
 export type Point = z.infer<typeof PointSchema>
 
 export const SpellbookState = z.strictObject({
@@ -139,10 +139,26 @@ export type Turn = z.infer<typeof TurnSchema>
 export const BattleMapSchema = z.strictObject({
   width: z.number().int().min(1),
   height: z.number().int().min(1),
-  /** Squares as "x,y". Walls stop movement and sight, obstacles only movement (and they give cover). */
+  /** Squares as "x,y", or "x,y,layer" above layer 0. Walls stop movement and sight, obstacles only movement (and they give cover). */
   walls: z.array(z.string()),
   obstacles: z.array(z.string()),
   difficult: z.array(z.string()),
+  /** The map is a window into something larger: its corner with the lowest numbers. Without it: 0, 0. */
+  origin: z.tuple([z.number().int(), z.number().int()]).optional(),
+  /** Heights in feet. A square above layer 0 only exists if it has one; on layer 0 everything else lies at 0. */
+  heights: z.record(z.string(), z.number()).optional(),
+  /** How high walls and obstacles reach, where it is not 10 feet above their ground. */
+  tops: z.record(z.string(), z.number()).optional(),
+  /** No floor, but nothing that stops a look. */
+  holes: z.array(z.string()).optional(),
+  /** "3,4|4,4": a thin wall between two squares. */
+  edges: z.array(z.string()).optional(),
+  /** The same, but one can look across: a railing, the edge of a cliff. */
+  ledges: z.array(z.string()).optional(),
+  /** Only by squeezing: every step counts double, and -4 on attacks and AC. */
+  tight: z.array(z.string()).optional(),
+  /** Steps between layers, ladders, jumps. The cost is in feet. */
+  links: z.array(z.strictObject({ from: z.string(), to: z.string(), kind: z.string(), cost: z.number(), oneWay: z.boolean().optional() })).optional(),
 })
 export type BattleMap = z.infer<typeof BattleMapSchema>
 

@@ -31,9 +31,12 @@ export function Table({ studio }: { studio: Studio }) {
       let dragging: 'camera' | 'turn' | 'thing' | null = null
       let pinch: { distance: number; angle: number } | null = null
       let touched: string | null = null
-      const pick = (event: PointerEvent) => stage.pick(event.clientX, event.clientY, studio.mode === 'edit')
+      /** Where the mouse is over the picture, for auto move. */
+      let mouseAt: Finger | null = null
+      let turnedAt = -Infinity
+      const pick = (event: PointerEvent) => stage.pick(event.clientX, event.clientY, studio.mode === 'edit' || studio.table === studio.tale)
       /** Two hits are the same for a finger if they mean the same thing. */
-      const same = (hit: Hit) => JSON.stringify([hit.actor, hit.actor ? null : hit.square])
+      const same = (hit: Hit) => JSON.stringify([hit.actor, hit.actor ? null : hit.square, hit.thing?.kind === 'object' ? hit.thing.index : null])
 
       const down = (event: PointerEvent) => {
         canvas.setPointerCapture(event.pointerId)
@@ -46,18 +49,19 @@ export function Table({ studio }: { studio: Studio }) {
           return
         }
         const hit = pick(event)
-        start = { x: event.clientX, y: event.clientY, button: event.button, hit }
+        start = { x: event.clientX, y: event.clientY, button: event.button === 0 && event.ctrlKey ? 1 : event.button, hit }
         dragging = null
-        if (studio.mode === 'edit' && event.button === 0 && studio.editor.press(hit, hit.actor)) dragging = 'thing'
+        if (studio.mode === 'edit' && start.button === 0 && studio.editor.press(hit, hit.actor)) dragging = 'thing'
       }
       const move = (event: PointerEvent) => {
+        if (event.pointerType !== 'touch') mouseAt = { x: event.clientX, y: event.clientY }
         const last = fingers.get(event.pointerId)
         if (last && fingers.size === 2) {
           fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
           const [a, b] = [...fingers.values()] as [Finger, Finger]
           const now = { distance: Math.hypot(a.x - b.x, a.y - b.y), angle: Math.atan2(b.y - a.y, b.x - a.x) }
           if (pinch) {
-            camera.zoom(pinch.distance / Math.max(1, now.distance))
+            studio.zoom(pinch.distance / Math.max(1, now.distance))
             const turn = now.angle - pinch.angle
             if (Math.abs(turn) < 1) camera.rotate(-turn, 0)
           }
@@ -87,8 +91,10 @@ export function Table({ studio }: { studio: Studio }) {
         const was = dragging
         dragging = null
         if (was === 'thing') return studio.editor.release()
+        if (was === 'turn') turnedAt = performance.now()
         if (was) return
         if (button === 2) return void studio.takeBack()
+        if (button === 1) return
         if (studio.mode === 'edit') return studio.editor.click(hit)
         // A finger has no hover: the first tap shows what would happen, the second one does it.
         if (event.pointerType === 'touch' && touched !== same(hit)) {
@@ -102,7 +108,7 @@ export function Table({ studio }: { studio: Studio }) {
         studio.click(hit)
       }
       // Lifting a finger is not leaving: what it pointed at stays.
-      const leave = (event: PointerEvent) => { if (event.pointerType !== 'touch' && fingers.size === 0) studio.point(null) }
+      const leave = (event: PointerEvent) => { if (event.pointerType === 'touch') return; mouseAt = null; if (fingers.size === 0) studio.point(null) }
       const lost = (event: PointerEvent) => {
         fingers.delete(event.pointerId)
         if (dragging === 'thing') studio.editor.release()
@@ -111,9 +117,13 @@ export function Table({ studio }: { studio: Studio }) {
       }
       const wheel = (event: WheelEvent) => {
         event.preventDefault()
-        camera.zoom(Math.exp(event.deltaY * 0.0012))
+        studio.zoom(Math.exp(event.deltaY * 0.0012))
       }
       const menu = (event: Event) => event.preventDefault()
+      // On some systems the menu opens when the button is let go, and by then the pointer may be over a panel.
+      const lateMenu = (event: Event) => { if (dragging === 'turn' || performance.now() - turnedAt < 300) event.preventDefault() }
+      // The middle button would scroll or paste.
+      const middle = (event: MouseEvent) => { if (event.button === 1) event.preventDefault() }
       canvas.addEventListener('pointerdown', down)
       canvas.addEventListener('pointermove', move)
       canvas.addEventListener('pointerup', up)
@@ -121,6 +131,9 @@ export function Table({ studio }: { studio: Studio }) {
       canvas.addEventListener('pointerleave', leave)
       canvas.addEventListener('wheel', wheel, { passive: false })
       canvas.addEventListener('contextmenu', menu)
+      canvas.addEventListener('mousedown', middle)
+      canvas.addEventListener('auxclick', middle)
+      addEventListener('contextmenu', lateMenu)
 
       const held = new Set<string>()
       let byMouse = false
@@ -190,6 +203,16 @@ export function Table({ studio }: { studio: Studio }) {
       addEventListener('pointermove', mouse, true)
       addEventListener('pointerdown', mouse, true)
       const pilot = new Pilot(studio, stage)
+      /** With auto move the ground goes by below a mouse that lies still. */
+      let looked = 0
+      const autoMove = (now: number) => {
+        const { tale } = studio
+        if (!tale?.auto || studio.pad.active || fingers.size > 0 || now - looked < 100) return
+        looked = now
+        const hit = mouseAt && stage.pick(mouseAt.x, mouseAt.y, true)
+        studio.point(hit)
+        tale.head(hit?.point ?? null)
+      }
       let last = performance.now()
       let frame = requestAnimationFrame(function walk(now) {
         const dt = Math.min(0.1, (now - last) / 1000)
@@ -199,6 +222,8 @@ export function Table({ studio }: { studio: Studio }) {
         if (x || y) camera.pan(x * dt * camera.distance * 0.45, y * dt * camera.distance * 0.45)
         if (turn) camera.rotate(turn * dt * 1.8, 0)
         pilot.step(pads(), dt)
+        autoMove(now)
+        studio.tick(dt)
         frame = requestAnimationFrame(walk)
       })
       dispose = () => {
@@ -206,6 +231,7 @@ export function Table({ studio }: { studio: Studio }) {
         removeEventListener('keydown', keydown)
         removeEventListener('keyup', keyup)
         removeEventListener('blur', blur)
+        removeEventListener('contextmenu', lateMenu)
         removeEventListener('pointermove', mouse, true)
         removeEventListener('pointerdown', mouse, true)
         studio.stage = null

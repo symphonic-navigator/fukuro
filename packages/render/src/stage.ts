@@ -7,7 +7,7 @@ import { float, max, mix, pass, renderOutput, rtt, screenUV, smoothstep, vec3, v
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
-import { Actor } from './actors.ts'
+import { Actor, FOOT } from './actors.ts'
 import { TableCamera, type Cover } from './camera.ts'
 import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalog.ts'
 import { beam, burst, disposeAll, motes, projectile } from './effects.ts'
@@ -16,7 +16,10 @@ import { SquareOverlay } from './overlays.ts'
 import { GroundPointer } from './pointer.ts'
 import { smoothWay } from './walk.ts'
 import { setOnAll } from './shared.ts'
-import type { ActorView, Cue, Hit, Mood, Overlays, SceneView } from './view.ts'
+import type { ActorView, Cue, Hit, Mood, Overlays, Point2, Pose, SceneView, ThingKind } from './view.ts'
+
+/** A floor above the ground, or stairs: a rectangle along its own axes, with a height that may rise along the first one. */
+interface Storey { object: Object3D; at: Vector2; along: Vector2; half: [number, number]; low: number; high: number; solid: number }
 
 export type Quality = 'low' | 'medium' | 'high'
 /** auto begins high and steps down whenever the picture stutters. */
@@ -64,8 +67,14 @@ export class Stage {
   pointing = false
   #world = new Group()
   #effects = new Group()
-  #walls: { object: Object3D; from: Vector2; to: Vector2; half: number; height: number; cut: number }[] = []
-  #props: { object: Object3D; at: Vector2; radius: number; height: number; solid: number }[] = []
+  #walls: { object: Object3D; caps: Object3D[]; from: Vector2; to: Vector2; half: number; bottom: number; height: number; cut: number }[] = []
+  #props: { object: Object3D; at: Vector2; radius: number; bottom: number; height: number; solid: number }[] = []
+  #storeys: Storey[] = []
+  /** Parts of objects that turn, and how far they have. */
+  #swings: { key: string; parts: Object3D[]; share: number }[] = []
+  #states: Record<string, string> = {}
+  /** Where the camera looks at, above the ground. */
+  #level = 0
   #lamps: { light: PointLight; info: LampInfo; phase: number }[] = []
   #actors = new Map<string, Actor>()
   /** The camera goes along with whoever has the turn. */
@@ -165,6 +174,9 @@ export class Stage {
     for (const child of [...this.#world.children]) disposeAll(child)
     this.#walls = []
     this.#props = []
+    this.#storeys = []
+    this.#swings = []
+    this.#states = {}
     this.#lamps = []
     const [width, height] = view.size
 
@@ -191,22 +203,26 @@ export class Stage {
       if (!asset) return
       const [from, to] = [new Vector2(...wall.from), new Vector2(...wall.to)]
       const object = asset.build(Math.max(0.2, from.distanceTo(to)) + wall.thickness, wall.thickness)
-      object.position.set((from.x + to.x) / 2, 0, (from.y + to.y) / 2)
+      const height = new Box3().setFromObject(object).max.y
+      const bottom = (wall.height ?? 0) * FOOT
+      object.position.set((from.x + to.x) / 2, bottom, (from.y + to.y) / 2)
       object.rotation.y = -Math.atan2(to.y - from.y, to.x - from.x)
       this.#own(object, 'wall', index)
-      this.#walls.push({ object, from, to, half: wall.thickness / 2, height: new Box3().setFromObject(object).max.y, cut: 99 })
+      this.#walls.push({ object, caps: capsOf(object), from, to, half: wall.thickness / 2, bottom, height, cut: 99 })
     })
+    this.#setStoreys(view)
+    this.#setObjects(view)
     const lamps: { x: number; y: number; info: LampInfo }[] = []
     view.props.forEach((prop, index) => {
       const asset = this.#catalog.get(prop.asset, 'prop', 'light', 'tree')
       if (!asset) return
       const object = asset.build()
-      const ground = this.#height(...prop.at)
+      const ground = Math.max((prop.height ?? 0) * FOOT, prop.height ? 0 : -9, this.#height(...prop.at))
       object.position.set(prop.at[0], ground, prop.at[1])
       object.rotation.y = -MathUtils.degToRad(prop.turn)
       object.scale.setScalar(prop.scale)
       this.#own(object, 'prop', index)
-      this.#props.push({ object, at: new Vector2(...prop.at), radius: (asset.group === 'tree' ? 1 : asset.footprint.x) * prop.scale, height: asset.height * prop.scale, solid: 1 })
+      this.#props.push({ object, at: new Vector2(...prop.at), radius: (asset.group === 'tree' ? 1 : asset.footprint.x) * prop.scale, bottom: ground, height: asset.height * prop.scale, solid: 1 })
       // A lamp does not stand in its own light.
       if (asset.lamp) object.traverse((child) => { child.castShadow = false })
       if (asset.lamp) lamps.push({ x: prop.at[0], y: prop.at[1], info: { ...asset.lamp, height: ground + asset.lamp.height * prop.scale } })
@@ -243,6 +259,55 @@ export class Stage {
     land.parts = key
     land.scape.setParts?.(parts)
   }
+  #setStoreys({ floors = [], stairs = [] }: SceneView): void {
+    floors.forEach((floor, index) => {
+      const asset = this.#catalog.get(floor.asset, 'deck')
+      if (!asset) return
+      const object = asset.build(floor.size, floor.thickness * FOOT, floor.height * FOOT)
+      object.position.set(floor.at[0], floor.height * FOOT, floor.at[1])
+      object.rotation.y = -MathUtils.degToRad(floor.turn)
+      this.#own(object, 'floor', index)
+      const a = MathUtils.degToRad(floor.turn)
+      this.#storeys.push({ object, at: new Vector2(...floor.at), along: new Vector2(Math.cos(a), Math.sin(a)), half: [floor.size[0] / 2, floor.size[1] / 2], low: floor.height * FOOT, high: floor.height * FOOT, solid: 1 })
+    })
+    stairs.forEach((flight, index) => {
+      const asset = this.#catalog.get(flight.asset, 'stairs')
+      if (!asset) return
+      const [from, to] = [new Vector2(...flight.from), new Vector2(...flight.to)]
+      const long = Math.max(0.05, from.distanceTo(to))
+      const object = asset.build(long, flight.width, (flight.top - flight.bottom) * FOOT)
+      const along = long > 0.06 ? to.clone().sub(from).normalize() : new Vector2(0, 1)
+      object.position.set((from.x + to.x) / 2, flight.bottom * FOOT, (from.y + to.y) / 2)
+      object.rotation.y = -Math.atan2(along.y, along.x)
+      this.#own(object, 'stairs', index)
+      this.#storeys.push({ object, at: from.add(to).multiplyScalar(0.5), along, half: [long / 2, flight.width / 2], low: flight.bottom * FOOT, high: flight.top * FOOT, solid: 1 })
+    })
+  }
+  #setObjects({ objects = [] }: SceneView): void {
+    objects.forEach((thing, index) => {
+      const wall = this.#catalog.get(thing.asset, 'wall', 'door')
+      const asset = wall ?? this.#catalog.get(thing.asset, 'thing', 'prop')
+      if (!asset) return
+      const object = 'height' in asset ? asset.build() : asset.build(thing.size[0], thing.size[1])
+      const bottom = thing.height * FOOT
+      const a = MathUtils.degToRad(thing.turn)
+      if (wall) {
+        const [dx, dy] = [(Math.cos(a) * thing.size[0]) / 2, (Math.sin(a) * thing.size[0]) / 2]
+        const [x, y] = thing.at
+        this.#walls.push({ object, caps: capsOf(object), from: new Vector2(x - dx, y - dy), to: new Vector2(x + dx, y + dy), half: thing.size[1] / 2, bottom, height: new Box3().setFromObject(object).max.y, cut: 99 })
+      } else object.scale.set(thing.size[0], 1, thing.size[1])
+      object.position.set(thing.at[0], bottom, thing.at[1])
+      object.rotation.y = -a
+      this.#own(object, 'object', index)
+      const parts: Object3D[] = []
+      object.traverse((child) => { if (child.userData['swing']) parts.push(child) })
+      this.#states[thing.key] = thing.state
+      this.#swings.push({ key: thing.key, parts, share: ajar(thing.state) })
+      swing(parts, ajar(thing.state))
+    })
+  }
+  /** Doors open and close softly. */
+  setStates(states: Readonly<Record<string, string>>): void { this.#states = { ...this.#states, ...states } }
   #height = (x: number, y: number): number => this.#land?.asset.height(x, y) ?? 0
   #setLand(id: string | undefined): void {
     if (this.#land && this.#land.asset.id === id && this.#land.quality === this.#quality) return
@@ -267,12 +332,27 @@ export class Stage {
       const actor = this.#actors.get(view.id)
       if (actor) {
         actor.apply(view)
-        actor.place(view.at.x, view.at.y)
+        actor.place(view.at)
         if (view.facing !== undefined) actor.yaw = MathUtils.degToRad(view.facing)
       } else this.#addActor(view)
     }
     this.#highlight()
   }
+  /** Puts figures where they are at this moment, for walking that is not planned ahead. */
+  pose(poses: readonly Pose[]): void {
+    for (const { id, x, y, height, facing, pace } of poses) {
+      const actor = this.#actors.get(id)
+      if (!actor) continue
+      actor.object.position.x = x
+      actor.object.position.z = y
+      actor.lift = height
+      actor.pace = pace
+      actor.yaw = MathUtils.degToRad(facing)
+      if (this.follow && id === this.#leading) this.camera.follow(x, y)
+    }
+  }
+  /** How high the floors are, for squares that lie on them. In feet. */
+  setFloors(floorAt: (x: number, y: number, near: number) => number): void { this.#overlay.floorAt = floorAt }
   setOverlays(overlays: Overlays): void {
     this.#overlays = overlays
     if (this.#view) this.#overlay.set(overlays)
@@ -284,14 +364,15 @@ export class Stage {
     this.#highlight()
   }
   /** A ring on the ground, for whoever points without a mouse. */
-  setPointer(at: { x: number; y: number } | null): void {
+  setPointer(at: Point2 | null): void {
     this.#pointer.set(at)
     if (!at) this.pointing = false
   }
-  focus(actor: string): void {
+  /** Looks at somebody. `along`: and goes along with them from now on. */
+  focus(actor: string, along = true): void {
     const found = this.#actors.get(actor)
     if (!found) return
-    this.#leading = actor
+    if (along) this.#leading = actor
     this.camera.loose = false
     this.camera.look(found.center.x, found.center.y)
   }
@@ -325,9 +406,9 @@ export class Stage {
     }
   }
   /** Where a figure is on the ground at this moment, by its middle. */
-  where(actor: string): { x: number; y: number } | null {
+  where(actor: string): Point2 | null {
     const found = this.#actors.get(actor)
-    return found ? { x: found.center.x, y: found.center.y } : null
+    return found ? { x: found.center.x, y: found.center.y, height: found.lift } : null
   }
   #tween(seconds: number, step: (t: number) => void): Promise<void> {
     return new Promise((resolve) => {
@@ -361,7 +442,7 @@ export class Stage {
     if (Number.isFinite(this.speed)) this.#onCue?.(cue)
     if (cue.type === 'wait') return this.#tween(cue.seconds, () => {})
     if (cue.type === 'burst') {
-      const light = burst(cue.squares, cue.color, this.#height)
+      const light = burst(cue.squares, cue.color, (x, y) => Math.max((cue.height ?? 0) * FOOT, this.#height(x, y)))
       this.#effects.add(light.object)
       await this.#tween(0.75, light.set)
       return disposeAll(light.object)
@@ -388,11 +469,17 @@ export class Stage {
       case 'move': {
         const half = actor.view.space / 2
         const { x, z } = actor.object.position
-        const way = smoothWay([{ x, y: z }, ...[...(cue.through ?? []), cue.to].map((p) => ({ x: p.x + half, y: p.y + half }))])
+        const steps = [...(cue.through ?? []), cue.to]
+        const way = smoothWay([{ x, y: z }, ...steps.map((p) => ({ x: p.x + half, y: p.y + half }))])
+        const heights = [actor.lift, ...steps.map((p) => p.height ?? 0)]
+        actor.pace = null
         actor.walking = !cue.push
         await this.#tween(way.length * (cue.push ? 0.09 : (actor.figure.seconds?.walk ?? 0.16)), (t) => {
           const here = way.at(t * way.length)
           actor.object.position.set(here.x, actor.object.position.y, here.y)
+          const at = t * (heights.length - 1)
+          const [low, high] = [heights[Math.floor(at)]!, heights[Math.min(heights.length - 1, Math.floor(at) + 1)]!]
+          actor.lift = low + (high - low) * (at - Math.floor(at))
           if (!cue.push) actor.face(here.dx, here.dy)
           if (this.follow && cue.who === this.#leading) this.camera.follow(here.x, here.y)
         })
@@ -404,7 +491,7 @@ export class Stage {
         if (target) actor.turnTo(target.center.x, target.center.y)
         if (cue.style === 'shoot' || !target) return this.#act(actor, cue.style, 0.55)
         const from = actor.object.position.clone()
-        const toward = target.object.position.clone().sub(from)
+        const toward = target.object.position.clone().sub(from).setY(0)
         const lunge = toward.normalize().multiplyScalar(0.22)
         const swing = this.#act(actor, cue.style, 0.5)
         await this.#tween(actor.figure.seconds?.[cue.style] ?? 0.5, (t) => actor.object.position.copy(from).addScaledVector(lunge, Math.sin(Math.PI * Math.min(1, t * 1.15))))
@@ -453,7 +540,7 @@ export class Stage {
     const target = typeof cue.to === 'string' ? this.#actors.get(cue.to) : null
     const from = new Vector3(shooter.object.position.x, shooter.object.position.y + shooter.height * 0.65, shooter.object.position.z)
     const to = target ? new Vector3(target.object.position.x, target.object.position.y + target.height * 0.55 * (1 - target.fallen * 0.7), target.object.position.z)
-      : typeof cue.to === 'string' ? from.clone() : new Vector3(cue.to.x, 0.4 + this.#height(cue.to.x, cue.to.y), cue.to.y)
+      : typeof cue.to === 'string' ? from.clone() : new Vector3(cue.to.x, 0.4 + Math.max((cue.to.height ?? 0) * FOOT, this.#height(cue.to.x, cue.to.y)), cue.to.y)
     if (cue.look === 'ray') {
       const ray = beam(from, to, cue.color)
       this.#effects.add(ray.object)
@@ -479,15 +566,16 @@ export class Stage {
     const box = this.canvas.getBoundingClientRect()
     this.#ray.setFromCamera(new Vector2(((clientX - box.left) / box.width) * 2 - 1, -((clientY - box.top) / box.height) * 2 + 1), this.camera.camera)
     const hit: Hit = { square: null, point: null, actor: null, thing: null }
-    const ground = this.#onGround()
+    const ground = this.#onStorey(this.#onGround())
     if (ground && this.#view) {
-      hit.point = { x: ground.x, y: ground.z }
+      hit.point = ground.y > 0.05 && !this.#land ? { x: ground.x, y: ground.z, height: ground.y / FOOT } : { x: ground.x, y: ground.z }
       if (ground.x >= 0 && ground.z >= 0 && ground.x < this.#view.size[0] && ground.z < this.#view.size[1]) hit.square = { x: Math.floor(ground.x), y: Math.floor(ground.z) }
     }
     let nearest = Infinity
     const bounds = new Box3()
     const at = new Vector3()
     for (const actor of this.#actors.values()) {
+      if (actor.hidden) continue
       const { x, y, z } = actor.object.position
       const r = actor.view.space * 0.36
       const h = Math.max(0.35, actor.height * (1 - actor.fallen * 0.75))
@@ -500,16 +588,25 @@ export class Stage {
       }
     }
     if (things) {
-      const objects = [...this.#walls.map((w) => w.object), ...this.#props.map((p) => p.object)]
+      const objects = [...new Set([...this.#walls.map((w) => w.object), ...this.#props.map((p) => p.object), ...this.#storeys.filter((s) => s.solid > 0.6).map((s) => s.object), ...this.#world.children.filter((c) => (c.userData['thing'] as Hit['thing'] | undefined)?.kind === 'object')])]
       for (const { object, point } of this.#ray.intersectObjects(objects, true)) {
         let owner: Object3D | null = object
         while (owner && !owner.userData['thing']) owner = owner.parent
-        if (!owner || point.y > ((object.userData['cut'] as number | undefined) ?? 99)) continue
+        if (!owner || point.y - owner.position.y > ((object.userData['cut'] as number | undefined) ?? 99)) continue
         hit.thing = owner.userData['thing'] as Hit['thing']
         break
       }
     }
     return hit
+  }
+  /** The floor that is hit first, if it is not one that has made way. */
+  #onStorey(ground: Vector3 | null): Vector3 | null {
+    const { ray } = this.#ray
+    let best = ground
+    for (const [hit] of this.#storeys.filter((s) => s.solid > 0.6).map((s) => this.#ray.intersectObject(s.object, true).filter((h) => (h.face?.normal.y ?? 0) > 0.5))) {
+      if (hit && (!best || hit.point.distanceTo(ray.origin) < best.distanceTo(ray.origin))) best = hit.point
+    }
+    return best
   }
   /** Where the ray meets the ground. On hilly land it walks along the ray until it is below. */
   #onGround(): Vector3 | null {
@@ -543,8 +640,8 @@ export class Stage {
     return { x: box.left + ((at.x + 1) / 2) * box.width, y: box.top + ((1 - at.y) / 2) * box.height }
   }
   /** Where a place on the ground is in the window, in pixels. */
-  toScreen({ x, y }: { x: number; y: number }): { x: number; y: number } {
-    const at = new Vector3(x, Math.max(0, this.#height(x, y)), y).project(this.camera.camera)
+  toScreen({ x, y, height = 0 }: Point2): { x: number; y: number } {
+    const at = new Vector3(x, Math.max(0, height * FOOT, this.#height(x, y)), y).project(this.camera.camera)
     const box = this.canvas.getBoundingClientRect()
     return { x: box.left + ((at.x + 1) / 2) * box.width, y: box.top + ((1 - at.y) / 2) * box.height }
   }
@@ -567,7 +664,7 @@ export class Stage {
 
   // ---- inside ----
 
-  #own(object: Object3D, kind: 'wall' | 'prop', index: number): void {
+  #own(object: Object3D, kind: ThingKind, index: number): void {
     object.userData['thing'] = { kind, index }
     object.traverse((child) => { child.castShadow = child.receiveShadow = true })
     this.#world.add(object)
@@ -689,28 +786,47 @@ export class Stage {
     const looks = [...this.#actors.values()].map((a) => a.object.position)
     if (looks.length === 0) looks.push(target)
     const soft = 1 - Math.exp(-dt * 8)
-    const [eye, a, b] = [new Vector2(camera.position.x, camera.position.z), new Vector2(), new Vector2()]
-    const rise = camera.position.y
-    const hides = (position: Vector3, height: number, test: (from: Vector2, to: Vector2) => boolean): boolean => {
+    const [eye, a, b, c] = [new Vector2(camera.position.x, camera.position.z), new Vector2(), new Vector2(), new Vector2()]
+    /** The part of the line of sight, from the chest up to the camera, that passes between two heights. */
+    const hides = (position: Vector3, bottom: number, top: number, test: (from: Vector2, to: Vector2) => boolean): boolean => {
       a.set(position.x, position.z)
-      const away = eye.distanceTo(a)
-      if (away < 0.01) return false
-      // The line of sight to the chest passes below the top of the wall only this far.
-      const reach = Math.max(0, (away * (height - 0.35)) / rise)
-      b.copy(eye).sub(a).multiplyScalar(Math.min(1, reach / away)).add(a)
-      return test(a, b)
+      const chest = position.y + 0.35
+      const rise = camera.position.y - chest
+      if (rise < 0.01 || top <= chest) return false
+      b.copy(eye).sub(a)
+      c.copy(b).multiplyScalar(Math.min(1, (top - chest) / rise)).add(a)
+      a.addScaledVector(b, Math.max(0, Math.min(1, (bottom - chest) / rise)))
+      return test(a, c)
     }
+    // Floors above whoever the camera follows make way, with all that stands on them.
+    const leading = this.#actors.get(this.#leading ?? this.#overlays.active ?? '')
+    const eyes = camera.position
+    for (const storey of this.#storeys) {
+      const hidden = leading !== undefined && covers(storey, leading.object.position, eyes)
+      storey.solid += ((hidden ? 0.16 : 1) - storey.solid) * soft
+      if (Math.abs((storey.object.userData['solid'] ?? 1) - storey.solid) > 0.001) setOnAll(storey.object, 'solid', storey.solid)
+    }
+    const gone = this.#storeys.filter((s) => s.solid < 0.6)
+    const onGone = (x: number, y: number, z: number) => leading !== undefined && gone.some((s) => Math.abs(y - heightOn(s, x, z)) < 0.7 && inside(s, x, z) && y > leading.object.position.y + 0.8)
     for (const wall of this.#walls) {
-      const low = looks.some((position) => hides(position, wall.height, (from, to) => segmentsClose(from, to, wall.from, wall.to) < wall.half + 0.15))
-      wall.cut += ((low ? 0.45 : wall.height + 0.05) - Math.min(wall.cut, wall.height + 0.05)) * soft
+      const low = looks.some((position) => hides(position, wall.bottom, wall.bottom + wall.height, (from, to) => segmentsClose(from, to, wall.from, wall.to) < wall.half + 0.15))
+      const away = wall.bottom > 0 && gone.length > 0 && onGone((wall.from.x + wall.to.x) / 2, wall.bottom, (wall.from.y + wall.to.y) / 2)
+      wall.cut += ((away ? 0 : low ? 0.45 : wall.height + 0.05) - Math.min(wall.cut, wall.height + 0.05)) * soft
       if (wall.object.userData['cut'] !== wall.cut) setOnAll(wall.object, 'cut', wall.cut)
-      for (const child of wall.object.children) if (child.userData['cap']) child.position.y = Math.min(wall.cut, wall.height) - 0.002
+      for (const cap of wall.caps) cap.position.y = Math.min(wall.cut, wall.height) - 0.002
     }
     for (const prop of this.#props) {
+      const away = prop.bottom > 0.2 && gone.length > 0 && onGone(prop.at.x, prop.bottom, prop.at.y)
+      prop.object.visible = !away
       if (prop.height < 1.6) continue
-      const hidden = looks.some((position) => hides(position, prop.height, (from, to) => segmentsClose(from, to, prop.at, prop.at) < prop.radius))
+      const hidden = looks.some((position) => hides(position, prop.bottom, prop.bottom + prop.height, (from, to) => segmentsClose(from, to, prop.at, prop.at) < prop.radius))
       prop.solid += ((hidden ? 0.3 : 1) - prop.solid) * soft
       if (Math.abs((prop.object.userData['solid'] ?? 1) - prop.solid) > 0.001) setOnAll(prop.object, 'solid', prop.solid)
+    }
+    for (const actor of this.#actors.values()) {
+      const { x, y, z } = actor.object.position
+      actor.hidden = actor !== leading && gone.length > 0 && onGone(x, y, z)
+      actor.object.visible = !actor.hidden
     }
   }
   /** Automatic quality: two slow stretches in a row, and it steps down. Very slow, and it goes to low at once.
@@ -754,7 +870,15 @@ export class Stage {
       light.intensity = info.intensity * level * (1 + flicker * info.flicker)
     }
     // On a hill the camera looks at the hill, not at what is inside it.
-    this.camera.target.y = Math.max(0, this.#height(this.camera.target.x, this.camera.target.z))
+    const leading = this.#actors.get(this.#leading ?? '')
+    if (leading && !this.camera.loose) this.#level = leading.lift * FOOT
+    this.camera.target.y = Math.max(0, this.#level, this.#height(this.camera.target.x, this.camera.target.z))
+    for (const it of this.#swings) {
+      const goal = ajar(this.#states[it.key] ?? '')
+      if (Math.abs(goal - it.share) < 0.001) continue
+      it.share += (goal - it.share) * (1 - Math.exp(-dt * 7))
+      swing(it.parts, it.share)
+    }
     this.camera.update(dt)
     this.#overlay.update(dt)
     this.#pointer.update(dt, this.#height)
@@ -771,6 +895,39 @@ export class Stage {
   }
 }
 
+const capsOf = (object: Object3D): Object3D[] => { const caps: Object3D[] = []; object.traverse((child) => { if (child.userData['cap']) caps.push(child) }); return caps }
+/** 0: shut, 1: open. A lever that is down counts as open. */
+const ajar = (state: string): number => (state === 'open' || state === 'down' ? 1 : 0)
+function swing(parts: Object3D[], share: number): void {
+  for (const part of parts) {
+    const { axis, shut, open } = part.userData['swing'] as { axis: 'x' | 'y' | 'z'; shut: number; open: number }
+    part.rotation[axis] = shut + (open - shut) * share
+  }
+}
+const inside = ({ at, along, half }: Storey, x: number, z: number): boolean => {
+  const [dx, dz] = [x - at.x, z - at.y]
+  return Math.abs(dx * along.x + dz * along.y) <= half[0] + 0.01 && Math.abs(dz * along.x - dx * along.y) <= half[1] + 0.01
+}
+const heightOn = ({ at, along, half, low, high }: Storey, x: number, z: number): number =>
+  low + (high - low) * MathUtils.clamp(((x - at.x) * along.x + (z - at.y) * along.y) / (2 * half[0]) + 0.5, 0, 1)
+/** Whether a floor lies between somebody below it and the camera. */
+export function covers(storey: Storey, { x, y, z }: Vector3, eye: Vector3): boolean {
+  const steps = 32
+  const most = Math.min(1, (storey.high + 0.1 - y) / Math.max(0.01, eye.y - y))
+  if (most <= 0) return false
+  for (const chest of [0.3, 1]) {
+    let before = 1
+    for (let i = 0; i <= steps; i++) {
+      const t = (i / steps) * most
+      const [px, py, pz] = [x + (eye.x - x) * t, y + chest + (eye.y - y - chest) * t, z + (eye.z - z) * t]
+      const above = py - heightOn(storey, px, pz)
+      // Whoever stands on it has it below the knees.
+      if (above >= 0 && before < 0 && inside(storey, px, pz)) return true
+      before = above
+    }
+  }
+  return false
+}
 /** Smallest distance between two segments on the ground. */
 export function segmentsClose(a: Vector2, b: Vector2, c: Vector2, d: Vector2): number {
   const cross = (o: Vector2, p: Vector2, q: Vector2) => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x)

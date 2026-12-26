@@ -69,7 +69,7 @@ describe('saved games', () => {
     const old = JSON.parse(saveGame(t.state))
     old.version = old.state.formatVersion = 1
     delete old.state.secrets
-    expect(loadGame(JSON.stringify(old), content)).toMatchObject({ ok: true, state: { secrets: {} }, notes: ['Converted from format 1 to 2.'] })
+    expect(loadGame(JSON.stringify(old), content)).toMatchObject({ ok: true, state: { secrets: {} }, notes: ['Converted from format 1 to 2.', 'Converted from format 2 to 3.'] })
   })
   it('refuse nonsense and saves from the future', () => {
     const { t } = waiting()

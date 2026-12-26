@@ -5,7 +5,7 @@ import { HANDLERS, hero, rulesPack } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
 import { checkStory, createStory, type CheckRequest, type Game, type Step, type Story } from '@fukuro/story'
 import { loadProject } from '@fukuro/story/node'
-import { afterFight, joinParty, playOut, storyHost, type StoryWorld } from '../src/index.ts'
+import { afterFight, joinParty, playOut, storyHost, storyWorld, type StoryWorld } from '../src/index.ts'
 import { casts, host, party, rules } from '../examples/tollgate/host.ts'
 
 const folder = new URL('../examples/tollgate', import.meta.url).pathname
@@ -60,7 +60,7 @@ describe('real heroes', () => {
     const own = buildContent([CORE, rulesPack([...loadDefinitions(), tongue])])
     const spec: HeroSpec = { ...hero('rogue', 3), feats: [...(hero('rogue', 3).feats ?? []), 'feature.silver-tongue'] }
     const { state } = change({ ...casts.smooth.game, creatures: {}, items: {}, instances: {}, party: [], dice: scriptedDice([10]) }, own, (w) => joinParty(w, addHero(w, spec)))
-    const world: StoryWorld = { game: state, creatures: {}, here: [], stash: {} }
+    const world: StoryWorld = storyWorld(state)
     const mine = storyHost(own)
     expect(mine.outlook(world, ask({ skill: 'bluff', against: null }))).toMatchObject({ bonus: 9 })
     expect(mine.check(world, ask({ skill: 'bluff', against: null }), [])).toMatchObject({ status: 'rolled', natural: 10, total: 19, success: true })
@@ -70,7 +70,7 @@ describe('real heroes', () => {
     const own = buildContent([CORE, { ...rulesPack([...loadDefinitions(), lucky]), handlers: [...HANDLERS, ASK] }])
     const spec: HeroSpec = { ...hero('rogue', 3), feats: [...(hero('rogue', 3).feats ?? []), 'feature.lucky'] }
     const { state } = change({ ...casts.smooth.game, creatures: {}, items: {}, instances: {}, party: [] }, own, (w) => joinParty(w, addHero(w, spec)))
-    const world: StoryWorld = { game: state, creatures: {}, here: [WARDEN], stash: {} }
+    const world: StoryWorld = storyWorld(state, { here: [WARDEN] })
     const theirs: Story<StoryWorld> = createStory({ content, host: storyHost(own) })
     const first = theirs.talk(theirs.start(world, { seed: 1 }).game, { with: WARDEN })
     if (first.status !== 'talking') throw new Error(first.status)
@@ -167,7 +167,7 @@ describe('a fight that a dialogue starts', () => {
     expect(game.world.game.creatures['warden']!.side).toBe('monsters')
 
     const map = { width: 10, height: 10, walls: [], obstacles: [], difficult: [] }
-    const begun = execute(game.world.game, { type: 'start-combat', map, positions: { brana: { x: 2, y: 2, elevation: 0 }, warden: { x: 6, y: 2, elevation: 0 } }, unaware: [] }, rules)
+    const begun = execute(game.world.game, { type: 'start-combat', map, positions: { brana: { x: 2, y: 2, layer: 0 }, warden: { x: 6, y: 2, layer: 0 } }, unaware: [] }, rules)
     if (begun.status !== 'done') throw new Error(JSON.stringify(begun))
     const { state: fought } = playOut(begun.state, rules)
     const after = afterFight(game.world, fought, rules)

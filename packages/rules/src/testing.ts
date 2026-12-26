@@ -50,7 +50,7 @@ export class Table {
   fight(positions: Record<string, [number, number]>, map = openField(), unaware: string[] = []): this {
     const ids = Object.keys(positions)
     this.dice(...ids.map((_, i) => Math.max(1, 20 - i)))
-    this.do({ type: 'start-combat', map, unaware, positions: Object.fromEntries(ids.map((id) => [id, { x: positions[id]![0], y: positions[id]![1], elevation: 0 }])) })
+    this.do({ type: 'start-combat', map, unaware, positions: Object.fromEntries(ids.map((id) => [id, { x: positions[id]![0], y: positions[id]![1], layer: 0 }])) })
     const order = this.state.encounter!.order
     order.sort((a, b) => ids.indexOf(a.creature) - ids.indexOf(b.creature))
     return this

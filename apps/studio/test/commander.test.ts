@@ -139,7 +139,7 @@ test('without a mouse: what stands on a place, and who can be aimed at, the near
 })
 test('something hidden shows on the ground only once it is found', async () => {
   const { session } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [12, 3] }])
-  const door = { id: 'door', name: 'Secret door', text: 'It creaks.', at: { x: 5, y: 5, elevation: 0 }, side: 'heroes', skill: 'perception', dc: 90, range: 30 }
+  const door = { id: 'door', name: 'Secret door', text: 'It creaks.', at: { x: 5, y: 5, layer: 0 }, side: 'heroes', skill: 'perception', dc: 90, range: 30 }
   const show = async (found: boolean) => {
     const { state } = change(session.snapshot.state, content, (w) => { hide(w, door); if (found) reveal(w, 'door', 'brana') })
     const commander = new Commander(new Session(content, quiet, { scene: SceneSchema.parse({ name: 'T', size: [16, 12] }), ids: {}, state }))

@@ -1,6 +1,7 @@
 // Colored squares on the ground: one texture pixel per square, and a shader that draws fills with soft borders.
 import { BufferGeometry, DataTexture, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, NearestFilter, PlaneGeometry, CircleGeometry, RGBAFormat, UnsignedByteType, Color, Group, type Node } from 'three/webgpu'
-import { abs, float, fract, fwidth, max, min, mix, positionWorld, smoothstep, step, texture, uniform, vec2, vec4, length } from 'three/tsl'
+import { abs, attribute, float, fract, fwidth, max, min, mix, positionWorld, smoothstep, step, texture, uniform, uv, vec2, vec4, length } from 'three/tsl'
+import { FOOT } from './actors.ts'
 import type { Overlays, SquareKind } from './view.ts'
 
 export const SQUARE_COLORS: Record<SquareKind, string> = {
@@ -24,6 +25,11 @@ export class SquareOverlay {
   #grid = uniform(0)
   #gridGoal = 0
   #lines: Mesh | null = null
+  /** Squares on floors above the ground: colors, and the grid. */
+  #raised: { fill: Mesh; grid: Mesh } | null = null
+  #raisedKey = ''
+  /** Height of the floor closest to a height, in feet. Stairs are not flat. */
+  floorAt: (x: number, y: number, near: number) => number = (_x, _y, near) => near
 
   constructor() {
     const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
@@ -43,6 +49,8 @@ export class SquareOverlay {
       layer.texture.dispose()
     }
     this.object.clear()
+    this.#raised = null
+    this.#raisedKey = ''
     this.object.add(this.#dots, this.#lines = this.#gridMesh())
     // Two layers, so that an area of effect shows above the squares in reach.
     this.#layers = [['reach', 'far', 'zone', 'found'] as SquareKind[], ['area', 'danger', 'target', 'blocked', 'hover'] as SquareKind[]].map((kinds, i) => {
@@ -77,6 +85,44 @@ export class SquareOverlay {
     }
     return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(positions, 3)).setIndex(index)
   }
+  #setRaised(squares: NonNullable<Overlays['squares']>, raised: Record<string, number>): void {
+    const kinds = new Map<string, SquareKind>()
+    for (const kind of ORDER) for (const key of squares[kind] ?? []) if (raised[key] !== undefined) kinds.set(key, kind)
+    const wanted = JSON.stringify([[...kinds], Object.keys(raised).length])
+    if (wanted === this.#raisedKey) return
+    this.#raisedKey = wanted
+    if (this.#raised) for (const mesh of [this.#raised.fill, this.#raised.grid]) { mesh.removeFromParent(); mesh.geometry.dispose(); (mesh.material as MeshBasicNodeMaterial).dispose() }
+    this.#raised = null
+    const all = Object.keys(raised)
+    if (all.length === 0) return
+    const make = (keys: string[], colorOf: (key: string) => [number, number, number, number], node: (inside: Node<'vec4'>) => Node<'vec4'>, lift: number) => {
+      const [positions, colors, uvs, index]: [number[], number[], number[], number[]] = [[], [], [], []]
+      for (const key of keys) {
+        const [x, y] = key.split(',').map(Number) as [number, number]
+        const color = colorOf(key)
+        const first = positions.length / 3
+        for (const v of [0, 0.5, 1]) for (const u of [0, 0.5, 1]) {
+          const at = (n: number) => Math.min(0.96, Math.max(0.04, n))
+          positions.push(x + u, this.floorAt(x + at(u), y + at(v), raised[key]!) * FOOT + lift, y + v)
+          colors.push(...color)
+          uvs.push(u, v)
+        }
+        for (const a of [0, 1, 3, 4]) index.push(first + a, first + a + 3, first + a + 1, first + a + 1, first + a + 3, first + a + 4)
+      }
+      const geometry = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(positions, 3)).setAttribute('tint', new Float32BufferAttribute(colors, 4)).setAttribute('uv', new Float32BufferAttribute(uvs, 2)).setIndex(index)
+      const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, ...LIFTED })
+      material.colorNode = node(attribute('tint', 'vec4') as unknown as Node<'vec4'>)
+      const mesh = new Mesh(geometry, material)
+      mesh.renderOrder = 2
+      this.object.add(mesh)
+      return mesh
+    }
+    const near = min(min(uv().x, float(1).sub(uv().x)), min(uv().y, float(1).sub(uv().y)))
+    this.#raised = {
+      fill: make([...kinds.keys()], (key) => { const c = new Color(SQUARE_COLORS[kinds.get(key)!]); return [c.r, c.g, c.b, FAINT.includes(kinds.get(key)!) ? 0.6 : 1] }, (tint) => vec4(tint.rgb, tint.a.mul(mix(float(0.7), float(0.24), smoothstep(0.02, 0.09, near)))), 0.04),
+      grid: make(all, () => [0.75, 0.82, 0.95, 0.14], (tint) => vec4(tint.rgb, tint.a.mul(this.#grid).mul(float(1).sub(smoothstep(0.01, 0.03, near)))), 0.03),
+    }
+  }
   #gridMesh(): Mesh {
     // At least as wide as a pixel, or the lines fall apart into dashes when few pixels are drawn. Wider means fainter.
     const wide = max(fwidth(positionWorld.xz), 0.02)
@@ -93,8 +139,10 @@ export class SquareOverlay {
     const far = this.#gridGoal - this.#grid.value
     this.#grid.value = Math.abs(far) < 0.01 ? this.#gridGoal : this.#grid.value + far * (1 - Math.exp(-dt * 7))
     if (this.#lines) this.#lines.visible = this.#grid.value > 0
+    if (this.#raised) this.#raised.grid.visible = this.#grid.value > 0
   }
-  set({ squares = {}, path = [], risky = [], grid = true }: Overlays): void {
+  set({ squares = {}, path = [], risky = [], grid = true, raised = {} }: Overlays): void {
+    this.#setRaised(squares, raised)
     this.#gridGoal = grid ? 1 : 0
     const [width, height] = this.#size
     for (const { mesh, texture: map, kinds } of this.#layers) {
@@ -106,8 +154,9 @@ export class SquareOverlay {
         const color = new Color(SQUARE_COLORS[kind])
         const alpha = FAINT.includes(kind) ? 150 : 255
         for (const key of squares[kind] ?? []) {
-          const [x, y] = key.split(',').map(Number) as [number, number]
-          if (x < 0 || y < 0 || x >= width || y >= height) continue
+          if (raised[key] !== undefined) continue
+          const [x, y, layer] = key.split(',').map(Number) as [number, number, number?]
+          if (layer || x < 0 || y < 0 || x >= width || y >= height) continue
           data.set([color.r * 255, color.g * 255, color.b * 255, alpha], (y * width + x) * 4)
           mesh.visible = true
         }
@@ -118,9 +167,9 @@ export class SquareOverlay {
     const plain = new Color('#e8f4ff')
     const danger = new Color('#ff4a3a')
     this.#dots.count = Math.min(STEPS, path.length)
-    path.slice(0, STEPS).forEach(({ x, y }, i) => {
+    path.slice(0, STEPS).forEach(({ x, y, height = 0 }, i) => {
       const last = i === path.length - 1
-      this.#dots.setMatrixAt(i, matrix.makeScale(last ? 1.8 : 1, 1, last ? 1.8 : 1).setPosition(x, this.#ground ? Math.max(0, this.#ground.height(x, y)) : 0, y))
+      this.#dots.setMatrixAt(i, matrix.makeScale(last ? 1.8 : 1, 1, last ? 1.8 : 1).setPosition(x, Math.max(0, height * FOOT, this.#ground?.height(x, y) ?? 0), y))
       this.#dots.setColorAt(i, risky.includes(i) ? danger : plain)
     })
     this.#dots.instanceMatrix.needsUpdate = true

@@ -7,6 +7,9 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add, drop, merge or replace a skill, also with code of its own | [add-a-skill.md](add-a-skill.md) |
 | Ask for a skill check from a dialogue, a quest or a handler | [ask-for-a-skill-check.md](ask-for-a-skill-check.md) |
 | Hide something that the heroes have to find | [hide-something.md](hide-something.md) |
+| Build bridges, storeys, stairs and ladders | [build-on-several-floors.md](build-on-several-floors.md) |
+| Add a door, trapdoor or lever | [add-a-door-or-lever.md](add-a-door-or-lever.md) |
+| Draw a floor, stairs, or a thing that moves | [draw-a-floor-or-stairs.md](draw-a-floor-or-stairs.md) |
 | Draw a new symbol for a skill, spell or condition | [add-a-symbol.md](add-a-symbol.md) |
 | Add a part to the interface library | [add-a-ui-component.md](add-a-ui-component.md) |
 | Add a page to the book of a hero | [add-a-hero-page.md](add-a-hero-page.md) |
@@ -29,6 +32,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a story hook in code | [add-a-story-hook.md](add-a-story-hook.md) |
 | Add an effect, fact, event or action of your game to stories | [add-a-story-effect.md](add-a-story-effect.md) |
 | Connect a story to the heroes, items and skills of the rules | [connect-a-story-to-real-heroes.md](connect-a-story-to-real-heroes.md) |
+| Find a quest, dialogue, person or thing by what it is about | [search-the-story.md](search-the-story.md) |
 | Find out why an option is missing, a flag is set, or a quest is stuck | [find-out-why.md](find-out-why.md) |
 | Add a weapon, item, feature, spell, class, archetype, monster, path or handler | no recipe yet: [the authoring guide](../authoring/README.md) |
 

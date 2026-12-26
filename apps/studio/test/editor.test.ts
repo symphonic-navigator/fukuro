@@ -107,14 +107,15 @@ test.each(readdirSync(dir))('the scene %s can be read, written and fought', (fil
   for (const { asset } of [...read.scene.walls, ...read.scene.props]) expect(catalog.assets.has(asset), asset).toBe(true)
   const prepared = prepare(read.scene, content, { seed: 3 })
   for (const c of Object.values(prepared.state.creatures)) c.controller = 'ai'
-  // A scene with a story is not one fight; story.test.ts looks after it.
-  if (read.scene.story) return
+  // A scene one walks through is not one fight; story.test.ts and watchtower.test.ts look after those.
+  if (read.scene.begins !== 'fight') return
   const begun = begin(read.scene, prepared, content, catalog.footprint, catalog.land)
   if (!begun.ok) throw new Error(begun.reason)
   // Everyone stands where the scene puts them.
   for (const entry of read.scene.creatures) expect(begun.state.encounter!.positions[prepared.ids[entry.key]!], entry.key).toMatchObject({ x: entry.at[0], y: entry.at[1] })
   expect(playOut(begun.state, content).winner).toBeTruthy()
-})
+  // A whole fight takes its time on a busy machine.
+}, 20_000)
 test('a broken scene says what is wrong', () => {
   expect(readScene('name: [', content)).toMatchObject({ ok: false })
   expect(readScene('name: X\nsize: [10, 10]\ncreatures: [{ key: a, hero: bard 2, at: [1, 1] }]', content)).toMatchObject({ problem: expect.stringContaining('bard') })

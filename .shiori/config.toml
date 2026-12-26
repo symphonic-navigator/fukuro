@@ -1,0 +1,19 @@
+# Shiori: semantic search over the stories. https://github.com/symphonic-navigator/shiori
+# How to use it: docs/cookbook/search-the-story.md
+version = 1
+
+[model]
+id = "qwen3-embedding-8b"
+dimensions = 1024
+query_instruction = "Given a question about the story of a role-playing game, retrieve the quests, dialogues, people and things that answer it"
+
+# This repository is public, so the questions stay on the machine of whoever asks.
+[query_cache]
+enabled = true
+commit = false
+limit = 500
+
+[[source]]
+paths = ["stories/**/*.yaml"]
+exclude = ["**/settings.yaml", "**/playthroughs.yaml"]
+chunker = "story.py"

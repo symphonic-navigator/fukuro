@@ -4,8 +4,9 @@ import definitions from 'virtual:rules-data'
 import stories from 'virtual:stories'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { HERO_ASSETS } from '@fukuro/assets-heroes'
-import { BarSchema, battleMap, begin, partsNow, prepare, prepareNext, type Bar, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { BarSchema, begin, groundOf, openStory, partsNow, prepare, prepareNext, type Bar, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import type { Story } from '@fukuro/story'
+import { sceneView } from './game/scene-view.ts'
 import { pictureNow, readCard, type Card, type Portrait } from '@fukuro/portraits'
 import type { Picture } from '@fukuro/ui'
 import { Catalog, Stage, type Hit, type Limits, type Overlays, type Quality, type QualityChoice } from '@fukuro/render'
@@ -32,10 +33,10 @@ import { currentActor, look } from '@fukuro/rules'
 export const content = rulesContent(definitions, itemsOfStories(stories, definitions))
 export const library = new Library(stories, content)
 export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS)
-const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], items: [] }
+const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [] }
 
-/** In a fight the camera keeps one angle, comes close to a figure, and shows only a part of a large scene. */
-const PLAYING: Limits = { near: 6.5, far: 26, pitch: (48 * Math.PI) / 180 }
+/** While playing, the tilt goes along with the zoom: flat beside a figure, steep from afar. Only a part of a large scene shows. */
+const PLAYING: Limits = { near: 6, far: 30, pitch: { near: (20 * Math.PI) / 180, far: (50 * Math.PI) / 180 } }
 const EDITING: Limits = { near: 5, far: 80 }
 /** For finding out what the limits should be. */
 const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Math.PI) / 180] }
@@ -90,10 +91,15 @@ export class Studio {
   #listeners = new Set<() => void>()
   #version = 0
   #shownScene: Scene | null = null
+  /** What the stage was built from. */
+  #built = ''
+  #plain: Story<StoryWorld> | null = null
   #unwatch: (() => void) | null = null
   #closeup = new Closeup()
   /** Stories that cannot be read. */
   #broken = new Set<string>()
+  /** Time goes by, in seconds. */
+  tick(seconds: number): void { this.tale?.tick(seconds) }
   /** The fight of a story that is on the screen. */
   #fighting = false
 
@@ -136,6 +142,8 @@ export class Studio {
     const forceWebGL = new URLSearchParams(location.search).has('gl')
     const stage = await Stage.create(element, catalog, { quality: this.settings.quality, upscale: this.settings.upscale, forceWebGL, onCue: (cue) => this.speaker.heard(cue), onQuality: (quality) => { this.quality = quality; this.#changed() } })
     this.stage = stage
+    this.#built = ''
+    this.#shownScene = null
     stage.setCover(this.#cover)
     this.#limit()
     stage.follow = this.settings.follow
@@ -149,12 +157,14 @@ export class Studio {
     if (!stage) return
     const scene = this.session?.scene ?? editor.scene
     if (this.#shownScene !== scene) {
-      const old = this.#shownScene
-      const { floor, land, mood, size, walls, props, difficult, rotation } = scene
-      if (!old || JSON.stringify([old.floor, old.land, old.mood, old.size, old.walls, old.props, old.difficult]) !== JSON.stringify([floor, land, mood, size, walls, props, difficult])) stage.setScene({ floor, ...(land ? { land } : {}), mood, size, walls, props, difficult, ...(rotation === undefined ? {} : { rotation }) })
+      const view = sceneView(scene)
+      const built = JSON.stringify(view)
+      if (built !== this.#built) stage.setScene(view)
+      this.#built = built
+      stage.setFloors((x, y, near) => { const ground = groundOf(scene, catalog.footprint, catalog.land); const at = ground.locate(x, y, near); return at ? ground.heightAt(at) : near })
       if (!commander) {
         const { state, ids } = editor.prepared
-        stage.setActors(look(state, content, (w) => scene.creatures.map((entry) => actorOf(w, ids[entry.key]!, { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]) }))))
+        stage.setActors(look(state, content, (w) => scene.creatures.map((entry) => ({ ...actorOf(w, ids[entry.key]!, { x: 0, y: 0 }), at: { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]), height: entry.height ?? 0 } }))))
       }
       this.#shownScene = scene
     }
@@ -179,7 +189,7 @@ export class Studio {
     if (hit) this.commander?.click(hit, this.stepping)
   }
   /** Takes back the last thing that was said to be done. */
-  takeBack(): boolean { return this.table === this.tale ? (this.tale?.armed ? (this.tale.arm(false), true) : false) : (this.commander?.cancel() ?? false) }
+  takeBack(): boolean { return this.table === this.tale ? (this.tale?.auto ? (this.tale.setAuto(false), true) : this.tale?.armed ? (this.tale.arm(false), true) : false) : (this.commander?.cancel() ?? false) }
   setPad(part: Partial<PadView>): void {
     const old = this.pad
     this.pad = { ...old, ...part }
@@ -246,6 +256,7 @@ export class Studio {
     session.score.heard = (what) => { if (this.settings.volume > 0) playScore(what, this.settings.volume) }
     const desk = new Desk(this.commander, () => this.#changed(), (bars) => keep('bars', { ...this.#oldBars(), ...bars, ...Object.fromEntries(desk.party.filter((id) => !bars[id]).map((id) => [id, undefined])) }))
     this.desk = desk
+    desk.picked = (id) => this.#lookAt(id)
     this.#unwatch = this.commander.subscribe(() => {
       this.tale?.follow()
       desk.follow()
@@ -253,15 +264,15 @@ export class Studio {
       this.#cheer(session)
       this.#changed()
     })
-    const story = told && library.find(beginning.scene.story)
+    // Without a story of its own, a scene has one in which nothing happens. So there is only one way to walk around.
+    const story = told && (this.storyOf(beginning.scene) ?? (this.#plain ??= openStory(content, { definitions: [] })))
     if (story) {
-      const map = battleMap(beginning.scene, catalog.footprint, catalog.land)
       const silent = Promise.resolve()
       this.tale = new Tale({
-        story, scene: beginning.scene, ids: beginning.ids, map, content, session, linger: 1800, leader: () => desk.selected, saved: told.saved, tell: (lines) => this.teller.tell(lines), changed: () => { desk.follow(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, tell: (lines) => this.teller.tell(lines), changed: () => { desk.follow(); this.#changed() },
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.stage?.play(steps) ?? silent, roll: (throws) => this.tray.roll(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
-          halt: () => this.stage?.halt(), where: (id) => this.stage?.where(id) ?? null,
+          pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states),
         },
       })
       this.#fighting = this.tale.fighting
@@ -295,6 +306,17 @@ export class Studio {
   #limit(): void {
     this.stage?.camera.setLimits(this.freeCamera ? FREE : this.commander ? PLAYING : EDITING)
   }
+  /** The camera goes to whomever the player picks. It goes along with them, unless it is somebody else's turn. */
+  #lookAt(id: string): void {
+    if (this.tale?.talk) return
+    this.stage?.focus(id, this.table === this.tale || this.commander?.actor === id)
+  }
+  /** Closer or farther. After somebody has moved the view away, coming closer leads back to the selected one. */
+  zoom(factor: number): void {
+    const camera = this.stage?.camera
+    const id = this.mode === 'play' && camera?.loose && !this.tale?.talk ? (this.table === this.tale ? this.tale?.leader : this.desk?.selected) : null
+    camera?.zoom(factor, (id && this.table?.middleOf(id)) || undefined)
+  }
   setFreeCamera(on: boolean): void {
     this.freeCamera = on
     this.#limit()
@@ -321,10 +343,12 @@ export class Studio {
     this.seed = seed
     const { scene } = this.editor
     const prepared = prepare(scene, content, { seed, karmic: this.settings.karmic })
-    if (!this.hasStory(scene)) return this.#begin(prepared, scene)
+    if (!this.walks(scene)) return this.#begin(prepared, scene)
     this.#open({ scene, ids: prepared.ids, state: prepared.state, portraits: portraitsOf(scene, prepared.ids) }, {})
   }
   /** Whether a scene is played as a story, and not as one fight. */
+  /** Whether Play begins with walking around, and not with initiative. */
+  walks(scene: Scene): boolean { return scene.begins === 'walking' || this.hasStory(scene) }
   hasStory(scene: Scene): boolean { return this.storyOf(scene) !== null }
   storyOf(scene: Scene): Story<StoryWorld> | null {
     const { story } = scene
@@ -413,7 +437,7 @@ export class Studio {
       await this.album.takeIn(save.pictures)
       this.editor.open(save.scene, null)
       const saved = readSavedTale(save.tale)
-      if (saved && !this.hasStory(save.scene)) return this.say(`This game belongs to the story "${save.scene.story ?? '?'}", which is not here.`, true), false
+      if (saved && save.scene.story !== undefined && !this.hasStory(save.scene)) return this.say(`This game belongs to the story "${save.scene.story ?? '?'}", which is not here.`, true), false
       this.#open(save, saved ? { saved } : null)
       if (save.notes.length > 0) this.say(save.notes.join(' '))
       return true

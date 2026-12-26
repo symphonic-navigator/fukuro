@@ -3,11 +3,12 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { existsSync } from 'node:fs'
 import { BASE_ASSETS } from '@fukuro/assets-base'
-import { battleMap, closedSquares, squareKey, type Scene } from '@fukuro/crpg'
+import { groundOf, squareAt, statesOf, type Scene } from '@fukuro/crpg'
 import { Catalog } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
 import { loadFolder } from '@fukuro/story/node'
+import { cutSquares, squareKey } from '@fukuro/world'
 import type { GameFolder } from './game-folder.ts'
 import { readScenes } from './scenes-folder.ts'
 import { readScene } from './src/scene-file.ts'
@@ -39,17 +40,19 @@ export async function sceneProblems(game: GameFolder): Promise<string[]> {
 
   const checkScene = (scene: Scene): string[] => {
     const problems: string[] = []
-    const nameless = [scene.floor, ...(scene.land ? [scene.land] : []), ...scene.walls.map((w) => w.asset), ...scene.props.map((p) => p.asset)].filter((id) => !assets.has(id))
+    const nameless = [scene.floor, ...(scene.land ? [scene.land] : []), ...scene.walls.map((w) => w.asset), ...scene.props.map((p) => p.asset), ...scene.floors.map((f) => f.asset), ...scene.stairs.map((f) => f.asset), ...scene.objects.map((o) => o.asset)].filter((id) => !assets.has(id))
     for (const id of new Set(nameless)) problems.push(`there is no "${id}" to put down.${among([...assets].filter((known) => known.split('.')[0] === id.split('.')[0]))}`)
     if (nameless.length === 0) {
-      const closed = closedSquares(battleMap(scene, catalog.footprint, catalog.land))
+      const ground = groundOf(scene, catalog.footprint, catalog.land)
+      const { spots, squareOf } = cutSquares(ground, { objects: statesOf(scene) })
       const taken = new Map<string, string>()
       const [width, height] = scene.size
-      for (const { key, at } of scene.creatures) {
+      for (const { key, at, height: up } of scene.creatures) {
         const [x, y] = [Math.floor(at[0]), Math.floor(at[1])]
-        const square = squareKey({ x, y })
+        const place = squareAt(ground, squareOf, { at, height: up })
+        const square = squareKey(place.x, place.y, place.layer)
         if (x < 0 || y < 0 || x >= width || y >= height) problems.push(`${key} stands outside of the scene.`)
-        else if (closed.has(square)) problems.push(`${key} stands in a wall or in furniture, at [${at.join(', ')}].`)
+        else if (!spots.has(square)) problems.push(`${key} stands in a wall or in furniture, at [${at.join(', ')}].`)
         if (taken.has(square)) problems.push(`${key} stands where ${taken.get(square)} stands, at [${at.join(', ')}].`)
         taken.set(square, key)
       }
@@ -59,6 +62,9 @@ export async function sceneProblems(game: GameFolder): Promise<string[]> {
       if (!parts[part]) problems.push(`the place has no part "${part}".${among(Object.keys(parts))}`)
       else for (const { shows } of rules) if (!parts[part].includes(shows)) problems.push(`the part ${part} cannot look "${shows}".${among(parts[part])}`)
     }
+    const objects = scene.objects.map((o) => o.key)
+    for (const o of scene.objects) if (o.kind === 'lever') for (const { set } of o.does) if (!objects.includes(set)) problems.push(`${o.key} sets off "${set}", which is not among the objects.${among(objects)}`)
+    for (const { through } of scene.links) if (through !== undefined && !objects.includes(through)) problems.push(`a link leads through "${through}", which is not among the objects.${among(objects)}`)
     if (scene.story === undefined) return problems
     if (!folders[scene.story]) return [...problems, `there is no story "${scene.story}".${among(library.names)}`]
     let story

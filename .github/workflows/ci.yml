@@ -15,3 +15,6 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      # Are the vectors for the search up to date? Needs no key. If not: `shiori sync`.
+      - run: curl -fsSL https://raw.githubusercontent.com/symphonic-navigator/shiori/v0.1.0/install.sh | sh
+      - run: shiori check

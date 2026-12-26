@@ -2,7 +2,8 @@
 import { PartyCard } from '@fukuro/ui'
 import { useEffect, useRef } from 'react'
 import type { Studio } from '../studio.ts'
-import type { Tale } from '../story/tale.ts'
+import { FORMATIONS, nameOfObject } from '@fukuro/crpg'
+import { USE_WORDS, type Tale } from '../story/tale.ts'
 import { DiceTray } from './Dice.tsx'
 import { FightWheel } from './FightWheel.tsx'
 import { HeroWindow } from './HeroWindow.tsx'
@@ -40,6 +41,7 @@ export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
       <DiceTray studio={studio} />
       <FightWheel studio={studio} />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)] justify-items-center gap-1.5 p-1.5">
+        {tale.offer && !talking && <Offer tale={tale} />}
         {complaint && <p role="status" className="panel border-blood px-3 py-1 text-[#ff9d8c]">{complaint}</p>}
         {talking ? <Talk studio={studio} tale={tale} /> : <Company studio={studio} tale={tale} />}
         <PadBar studio={studio} />
@@ -47,15 +49,31 @@ export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
     </>
   )
 }
+/** What can be done with a thing, when it is more than one. */
+function Offer({ tale }: { tale: Tale }) {
+  const { object, uses } = tale.offer!
+  return (
+    <div role="alertdialog" aria-label={nameOfObject(object)} className="panel pointer-events-auto flex flex-wrap items-center gap-2 border-jade p-3">
+      <b className="title px-1 text-2xl">{nameOfObject(object)}</b>
+      {uses.map((use, i) => <button key={use} className={`btn ${i === 0 ? 'btn-main' : ''}`} onClick={() => tale.use(object, use)}>{USE_WORDS[use]}</button>)}
+      <button className="btn" onClick={() => tale.decline()}>Leave it</button>
+    </div>
+  )
+}
 function Company({ studio, tale }: { studio: Studio; tale: Tale }) {
   const desk = studio.desk!
   const { shown } = studio.session!.snapshot
+  const waits = tale.leader !== null && tale.isAlone(tale.leader)
+  const shapes = Object.keys(FORMATIONS)
   return (
     <div className="dock pointer-events-none *:pointer-events-auto" data-pad="dock" data-ui-beside>
       <div className="flex flex-wrap justify-center gap-2" data-pad="bar" role="group" aria-label="What the party can do">
         <button className="btn" aria-pressed={tale.journalOpen} title="What there is to do (J)" onClick={() => tale.showJournal()}>Journal</button>
         <button className="btn" aria-pressed={desk.page !== null} title="Skills, spells, numbers and gear (B)" onClick={() => desk.toggle()}>Book</button>
         <button className="btn" aria-pressed={tale.armed} title="The next one you click is attacked (X)" onClick={() => tale.arm()}>Attack</button>
+        <button className="btn pointer-coarse:hidden" aria-pressed={tale.auto} title="The party keeps walking towards the pointer, without a button held (R)" onClick={() => tale.setAuto()}>Auto move</button>
+        {tale.leader && desk.party.length > 1 && <button className="btn" aria-pressed={waits} title={waits ? 'Walks with the others again' : 'The others go on without them'} onClick={() => tale.stay(tale.leader!, !waits)}>{waits ? 'Come along' : 'Wait here'}</button>}
+        {desk.party.length > 2 && <button className="btn" title="How the others walk behind whoever goes first" onClick={() => tale.form(shapes[(shapes.indexOf(tale.formation) + 1) % shapes.length]!)}>{FORMATIONS[tale.formation]?.name ?? 'Wedge'}</button>}
       </div>
       <div className="dock-party" role="group" aria-label="Party">
         {desk.party.map((id) => {
@@ -63,7 +81,7 @@ function Company({ studio, tale }: { studio: Studio; tale: Tale }) {
           const share = p.hp / Math.max(1, p.max)
           return (
             <PartyCard key={id} id={id} name={p.name} face={p.face} picture={pictureOf(studio, p)} back={p.back} health={share} hp={p.dead ? 'dead' : `${p.hp}/${p.max}`} color={healthColor(share)} effects={p.effects}
-              selected={id === tale.leader} down={!p.up} note={id === tale.leader ? `${p.name} goes first and does the talking` : p.name}
+              selected={id === tale.leader} down={!p.up} note={tale.isAlone(id) ? `${p.name} waits here` : id === tale.leader ? `${p.name} goes first and does the talking` : p.name}
               onPress={() => { if (id === desk.selected) studio.stage?.focus(id); else desk.select(id) }} onOpen={() => desk.open('hero')} />
           )
         })}

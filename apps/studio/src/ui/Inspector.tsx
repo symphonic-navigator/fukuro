@@ -55,7 +55,8 @@ function SceneSheet({ studio }: { studio: Studio }) {
       <Field label="Floor"><Pick label="Floor" value={scene.floor} onPick={(floor) => editor.edit((s) => { s.floor = floor })} options={catalog.list('floor').map((f) => ({ value: f.id, label: f.name }))} /></Field>
       </>}
       <Field label="Light"><Pick label="Light" value={scene.mood} onPick={(mood) => editor.edit((s) => { s.mood = mood as typeof s.mood })} options={[{ value: 'cellar', label: 'Cellar' }, { value: 'night', label: 'Moonlit night' }, { value: 'day', label: 'Day' }, { value: 'cave', label: 'Deep cave' }, { value: 'tavern', label: 'Firelight' }]} /></Field>
-      <Field label="Story"><Pick label="Story" value={scene.story ?? ''} empty="None, just a fight" onPick={(story) => editor.edit((s) => { if (story) s.story = story; else delete s.story })} options={library.names.map((name) => ({ value: name, label: name }))} /></Field>
+      <Field label="Begins with"><Pick label="Begins with" value={scene.begins} onPick={(begins) => editor.edit((s) => { s.begins = begins as typeof s.begins })} options={[{ value: 'walking', label: 'Walking around' }, { value: 'fight', label: 'The fight' }]} /></Field>
+      <Field label="Story"><Pick label="Story" value={scene.story ?? ''} empty="None" onPick={(story) => editor.edit((s) => { if (story) s.story = story; else delete s.story })} options={library.names.map((name) => ({ value: name, label: name }))} /></Field>
       <Section title={`On the table (${scene.creatures.length})`}>
         {scene.creatures.map((c) => {
           const { state, ids } = editor.prepared

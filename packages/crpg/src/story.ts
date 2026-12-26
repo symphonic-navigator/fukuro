@@ -3,9 +3,11 @@ import { addItem, answer, change, checkKind, checkNames, equip, execute, kindOf,
 import { createStory, readContent, type AnyHook, type Story } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { joinParty, leaveParty } from './party.ts'
+import { newRun, type RunState } from './run.ts'
+import { OBJECT_STATES, type ObjectState } from './scene.ts'
 
-/** The game of the rules, and what only the story asks for. Plain data. */
-export interface StoryWorld {
+/** The running game: the rules, what only the story asks for, and who stands where. Plain data, and one save. */
+export interface StoryWorld extends RunState {
   game: GameState
   /** Character of the story → creature of the rules. Whoever has none can talk, but has no sheet. */
   creatures: Record<string, string>
@@ -14,7 +16,7 @@ export interface StoryWorld {
   /** What the party has left at home, by item. */
   stash: Record<string, number>
 }
-export const storyWorld = (game: GameState, more: Partial<Omit<StoryWorld, 'game'>> = {}): StoryWorld => ({ creatures: {}, here: [], stash: {}, ...more, game })
+export const storyWorld = (game: GameState, more: Partial<Omit<StoryWorld, 'game'>> = {}): StoryWorld => ({ creatures: {}, here: [], stash: {}, ...newRun(), ...more, game })
 
 /** What the story calls a creature. Heroes that it does not know go by the ID of their sheet. */
 export const characterOf = (world: StoryWorld, creature: string): string => Object.keys(world.creatures).find((c) => world.creatures[c] === creature) ?? creature
@@ -107,10 +109,11 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
         join: { params: { character: 'character' }, doc: 'Somebody joins the party.' },
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
         arrive: { params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
+        'set-object': { params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down.' },
         'walk-off': { params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
       },
       actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost'], doc: 'A fight.' }, ...words.actions },
-      events: words.events ?? {}, interactions: words.interactions ?? [],
+      events: { object: { params: { object: 'any', state: 'any' }, doc: 'A door, trapdoor or lever of the scene has a new state.' }, ...words.events }, interactions: words.interactions ?? [],
     },
     party,
     here: (world) => [...world.here, ...party(world).present],
@@ -162,6 +165,11 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
           return edit({ ...world, here: without(world.here, character) }, (w) => { joinParty(w, creature); w.creature(creature).side = HEROES; w.creature(creature).controller = 'player'; w.touch() })
         case 'part': return { ...(creature === undefined ? world : edit(world, (w) => { leaveParty(w, creature); w.creature(creature).side = OTHERS; w.touch() })), here: [...without(world.here, character), character] }
         case 'arrive': return { ...world, here: [...without(world.here, character), character] }
+        case 'set-object': {
+          const [object, to] = [String(effect.with['object']), String(effect.with['to']) as ObjectState]
+          if (!OBJECT_STATES.includes(to)) throw new Error(`"${to}" is no state of an object. Possible: ${OBJECT_STATES.join(', ')}.`)
+          return { ...world, objects: { ...world.objects, [object]: to } }
+        }
         case 'walk-off': return { ...world, here: without(world.here, character) }
         default: throw new Error(`Nobody has said what "${effect.do}" does.`)
       }
@@ -211,7 +219,7 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
       const { game, ...rest } = json as unknown as Omit<StoryWorld, 'game'> & { game: Json }
       const loaded = loadGame(JSON.stringify(game), content)
       if (!loaded.ok) throw new Error(loaded.problems.join(' '))
-      return { ...structuredClone(rest), game: loaded.state }
+      return { ...newRun(), ...structuredClone(rest), game: loaded.state }
     },
   }
 }

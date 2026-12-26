@@ -3,8 +3,8 @@ import { MathUtils, PerspectiveCamera, Vector2, Vector3 } from 'three/webgpu'
 
 export interface Cover { left: number; right: number; top: number; bottom: number }
 
-/** How close and how far. `pitch` is one fixed angle, or the lowest and the highest. */
-export interface Limits { near: number; far: number; pitch?: number | [number, number] }
+/** How close and how far. `pitch` is one fixed angle, or the lowest and the highest, or one that goes along with the zoom: `near` up close, `far` from afar. */
+export interface Limits { near: number; far: number; pitch?: number | [number, number] | { near: number; far: number } }
 /** Where the camera is. Places in squares: `at` is what it looks at, `eye` is itself, with its height last. Angles in degrees. */
 export interface CameraReport { at: [number, number]; eye: [number, number, number]; rotation: number; tilt: number; zoom: number }
 
@@ -43,11 +43,24 @@ export class TableCamera {
   }
   rotate(dx: number, dy: number): void {
     this.yaw -= dx
-    const { pitch = [0.35, 1.45] } = this.#limits
-    this.pitch = typeof pitch === 'number' ? pitch : MathUtils.clamp(this.pitch + dy, ...pitch)
+    this.#tilt(dy)
   }
-  zoom(factor: number): void {
-    this.distance = MathUtils.clamp(this.distance * factor, this.#limits.near, this.#limits.far)
+  #tilt(by = 0): void {
+    const { near, far, pitch = [0.35, 1.45] } = this.#limits
+    if (typeof pitch === 'number') this.pitch = pitch
+    else if (Array.isArray(pitch)) this.pitch = MathUtils.clamp(this.pitch + by, ...pitch)
+    else this.pitch = MathUtils.mapLinear(this.distance, near, far, pitch.near, pitch.far)
+  }
+  /** Closer or farther. Whoever comes closer also comes closer to `about`, and is there when no closer is possible. */
+  zoom(factor: number, about?: { x: number; y: number }): void {
+    const { near, far } = this.#limits
+    const before = this.distance
+    this.distance = MathUtils.clamp(before * factor, near, far)
+    this.#tilt()
+    if (!about || factor >= 1) return
+    const share = before > near ? (before - this.distance) / (before - near) : 1
+    this.look(MathUtils.lerp(this.target.x, about.x, share), MathUtils.lerp(this.target.z, about.y, share))
+    if (share === 1) this.loose = false
   }
   /** Moves along the ground as seen on the screen, in squares. */
   pan(right: number, forward: number): void {
@@ -78,6 +91,7 @@ export class TableCamera {
     this.look(size[0] / 2, size[1] / 2)
     const tall = Math.tan(MathUtils.degToRad(this.camera.fov / 2))
     this.distance = MathUtils.clamp((Math.hypot(...size) * 0.42) / (tall * Math.min(1.25, this.#free.x / this.#free.y)) * (this.size.y / this.#free.y), this.#limits.near, this.#limits.far)
+    this.#tilt()
   }
   jump(): void {
     this.#now = { target: this.target.clone(), yaw: this.yaw, pitch: this.pitch, distance: this.distance }

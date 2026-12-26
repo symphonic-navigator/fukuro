@@ -1,6 +1,6 @@
 // Walls, doors and floors.
 import { BoxGeometry, Group, Mesh, MeshStandardNodeMaterial, type Material, type Object3D } from 'three/webgpu'
-import { cuttable, type FloorAsset, type WallAsset } from '@fukuro/render'
+import { cuttable, swinging, type FloorAsset, type WallAsset } from '@fukuro/render'
 import { brickWall, flagstones, floorboards, meadow, paint, plaster, stoneWall, wood } from './materials.ts'
 
 const HEIGHT = 2.4
@@ -49,10 +49,14 @@ export const WALLS: WallAsset[] = [
     id: 'door.oak', name: 'Oak Door', group: 'door', footprint: solid,
     build(l, t) {
       const [oak, iron] = [cuttable(wood('#6d4524').clone() as MeshStandardNodeMaterial), cuttable(paint('#2f3338', { metal: 0.6, rough: 0.45 }).clone() as MeshStandardNodeMaterial)]
-      const result = group(...block(l, HEIGHT, t * 0.3, oak, '#3f2814'))
-      for (const x of [-l / 2 + 0.09, l / 2 - 0.09]) result.add(box(0.18, HEIGHT, t, x, HEIGHT / 2, 0, cuttable(wood('#43290f').clone() as MeshStandardNodeMaterial)))
-      for (const y of [0.45, 1.75]) result.add(box(l * 0.86, 0.1, t * 0.36, 0, y, 0, iron))
-      result.add(box(0.07, 0.2, t * 0.55, l * 0.32, 1.05, 0, iron))
+      const [wide, post] = [l - 0.2, wood('#43290f').clone() as MeshStandardNodeMaterial]
+      // The leaf turns around its left edge; the posts stay.
+      const leaf = swinging(group(...block(wide, HEIGHT, t * 0.3, oak, '#3f2814', wide / 2)), 'y', 100)
+      for (const y of [0.45, 1.75]) leaf.add(box(l * 0.86, 0.1, t * 0.36, wide / 2, y, 0, iron))
+      leaf.add(box(0.07, 0.2, t * 0.55, wide * 0.88, 1.05, 0, iron))
+      leaf.position.x = -wide / 2
+      const result = group(leaf)
+      for (const x of [-l / 2 + 0.09, l / 2 - 0.09]) result.add(box(0.18, HEIGHT, t, x, HEIGHT / 2, 0, cuttable(post)))
       return result
     },
   },

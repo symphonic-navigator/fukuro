@@ -48,6 +48,38 @@ test('a tilt can have two limits, too', () => {
   camera.setLimits({ near: 5, far: 24, pitch: [0.7, 0.9] })
   expect(camera.pitch).toBe(0.7)
 })
+test('a tilt can go along with the zoom: flat up close, steep from afar', () => {
+  const degrees = (n: number) => (n * Math.PI) / 180
+  const camera = new TableCamera()
+  camera.setLimits({ near: 6, far: 30, pitch: { near: degrees(20), far: degrees(50) } })
+  camera.zoom(100)
+  expect([camera.report().zoom, camera.report().tilt]).toEqual([30, expect.closeTo(50)])
+  camera.zoom(18 / 30)
+  expect(camera.report().tilt).toBeCloseTo(35)
+  // Nobody tilts it by hand.
+  camera.rotate(1, 3)
+  expect(camera.report().tilt).toBeCloseTo(35)
+  camera.zoom(0.01)
+  expect([camera.report().zoom, camera.report().tilt]).toEqual([6, expect.closeTo(20)])
+  camera.setPicture(1600, 900, { left: 0, right: 0, top: 0, bottom: 0 })
+  camera.frame([90, 90])
+  expect(camera.report().tilt).toBeCloseTo(50)
+})
+test('whoever comes closer comes closer to somebody, and is there when no closer is possible', () => {
+  const camera = new TableCamera()
+  camera.setBounds([60, 60])
+  camera.setLimits({ near: 6, far: 30 })
+  camera.zoom(100)
+  camera.look(10, 20)
+  camera.loose = true
+  camera.zoom(0.6, { x: 30, y: 20 })
+  // Half of the way in is half of the way there.
+  expect([camera.distance, camera.target.x, camera.loose]).toEqual([18, 20, true])
+  camera.zoom(2, { x: 30, y: 20 })
+  expect(camera.target.x).toBe(20)
+  camera.zoom(0.01, { x: 30, y: 20 })
+  expect([camera.target.x, camera.target.z, camera.loose]).toEqual([30, 20, false])
+})
 test('the camera follows until somebody moves it, and again after it was called back', () => {
   const camera = new TableCamera()
   camera.setBounds([40, 40])

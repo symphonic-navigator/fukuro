@@ -121,7 +121,7 @@ function useIdeas(w: World, actor: string, o: Options, enemies: string[]): Idea[
 }
 const inDanger = (w: World, actor: string): boolean => {
   const at = w.state.encounter!.positions[actor]!
-  return threatenedSquares(w, actor).has(space.key(at.x, at.y))
+  return threatenedSquares(w, actor).has(space.keyOf(at))
 }
 
 function ideasFor(w: World, actor: string, option: Pick<SpellOption, 'spell' | 'kind' | 'targets' | 'count' | 'casterLevel' | 'range'>, enemies: string[], command: (aim: { targets?: string[]; at?: Point }) => AnyCommand): Idea[] {
@@ -154,9 +154,9 @@ function ideasFor(w: World, actor: string, option: Pick<SpellOption, 'spell' | '
   if (action.heal) {
     if (action.save && !action.save.harmless) return []
     if (option.kind === 'self') {
-      const squares = new Set(areaPreview(w, actor, option.spell, option.casterLevel, w.state.encounter!.positions[actor]!).map((s) => space.key(s.x, s.y)))
+      const squares = new Set(areaPreview(w, actor, option.spell, option.casterLevel, w.state.encounter!.positions[actor]!).map((s) => space.keyOf(s)))
       const each = average(action.heal.dice) * value(action.heal.times, 1)
-      const worth = w.present().filter((id) => !w.creature(id).dead && !w.is(id, action.target.except) && (action.target.who === 'anyone' || w.isAlly(actor, id)) && space.squaresOf(w, id).some((s) => squares.has(space.key(s.x, s.y))))
+      const worth = w.present().filter((id) => !w.creature(id).dead && !w.is(id, action.target.except) && (action.target.who === 'anyone' || w.isAlly(actor, id)) && space.squaresOf(w, id).some((s) => squares.has(space.keyOf(s))))
         .reduce((sum, id) => sum + (w.isAlly(actor, id) ? (w.isUp(id) ? 1 : 2) : -1) * Math.min(each, w.creature(id).damage), 0)
       return [{ command: command({}), worth }]
     }
@@ -170,7 +170,7 @@ function ideasFor(w: World, actor: string, option: Pick<SpellOption, 'spell' | '
   }
   const here = w.state.encounter!.positions[actor]!
   if (action.handler === 'summon') {
-    const near = enemies.flatMap((id) => space.NEIGHBOURS.map(([dx, dy]) => ({ x: w.state.encounter!.positions[id]!.x + dx, y: w.state.encounter!.positions[id]!.y + dy, elevation: 0 })))
+    const near = enemies.flatMap((id) => space.NEIGHBOURS.map(([dx, dy]) => ({ x: w.state.encounter!.positions[id]!.x + dx, y: w.state.encounter!.positions[id]!.y + dy, layer: 0 })))
       .find((at) => aimProblem(w, { actor, action, casterLevel: option.casterLevel }, { at }) === null)
     return near ? [{ command: command({ at: near }), worth: 5 }] : []
   }
@@ -181,8 +181,8 @@ function ideasFor(w: World, actor: string, option: Pick<SpellOption, 'spell' | '
     if (w.state.encounter!.round > 2) return []
     const gain = (id: string): number => action.apply.filter((a) => a.to === 'target' && !w.has(id, a.feature)).reduce((sum, a) => sum + boost(w, a.feature), 0)
     if (option.kind === 'self') {
-      const squares = new Set(areaPreview(w, actor, option.spell, option.casterLevel, here).map((s) => space.key(s.x, s.y)))
-      const touched = action.target.kind === 'self' ? [actor] : w.present().filter((id) => w.isAlly(actor, id) && w.isUp(id) && space.squaresOf(w, id).some((s) => squares.has(space.key(s.x, s.y))))
+      const squares = new Set(areaPreview(w, actor, option.spell, option.casterLevel, here).map((s) => space.keyOf(s)))
+      const touched = action.target.kind === 'self' ? [actor] : w.present().filter((id) => w.isAlly(actor, id) && w.isUp(id) && space.squaresOf(w, id).some((s) => squares.has(space.keyOf(s))))
       return [{ command: command({}), worth: touched.reduce((sum, id) => sum + gain(id), 0) }]
     }
     if (option.kind !== 'creatures') return []
@@ -198,17 +198,17 @@ function ideasFor(w: World, actor: string, option: Pick<SpellOption, 'spell' | '
   }
   const judge = (at: Point | null): number => {
     const from = w.state.encounter!.positions[actor]!
-    const squares = new Set(areaPreview(w, actor, option.spell, option.casterLevel, at ?? from).map((s) => space.key(s.x, s.y)))
+    const squares = new Set(areaPreview(w, actor, option.spell, option.casterLevel, at ?? from).map((s) => space.keyOf(s)))
     if (squares.size === 0) return 0
     // Friends weigh double, and those who are down could die from it.
     const friend = (id: string): number => (action.target.who === 'enemies' ? 0 : w.isUp(id) ? -2 * hurt(id) : damage > 0 ? -30 : -2)
-    return w.present().filter((id) => !w.creature(id).dead && space.squaresOf(w, id).some((s) => squares.has(space.key(s.x, s.y))))
+    return w.present().filter((id) => !w.creature(id).dead && space.squaresOf(w, id).some((s) => squares.has(space.keyOf(s))))
       .reduce((sum, id) => sum + (enemies.includes(id) ? hurt(id) : w.isAlly(actor, id) ? friend(id) : 0), 0)
   }
   if (option.kind === 'self') return action.target.kind === 'burst' ? [{ command: command({}), worth: judge(null) }] : []
   const places = enemies.flatMap((id) => {
     const at = w.state.encounter!.positions[id]!
-    return [[0, 0], [1, 0], [0, 1], [1, 1], [-1, -1], [2, 2]].map(([dx, dy]) => ({ x: at.x + dx!, y: at.y + dy!, elevation: 0 }))
+    return [[0, 0], [1, 0], [0, 1], [1, 1], [-1, -1], [2, 2]].map(([dx, dy]) => ({ x: at.x + dx!, y: at.y + dy!, layer: 0 }))
   }).filter((at) => aimProblem(w, { actor, action, casterLevel: option.casterLevel }, { at }) === null)
   return places.map((at) => ({ command: command({ at }), worth: judge(at) }))
 }
@@ -218,7 +218,7 @@ function stepBack(w: World, actor: string, o: Options, best: Idea): AnyCommand |
   const shooting = best.command.type === 'cast' || ((best.command.type === 'attack' || best.command.type === 'full-attack') && profile(w, actor, mainWeapon(w, actor)).ranged)
   if (!shooting || o.steps.length === 0 || !inDanger(w, actor)) return null
   const threatened = threatenedSquares(w, actor)
-  const safe = o.steps.find((s) => space.squaresAt(s, space.sideOf(w, actor)).every((q) => !threatened.has(space.key(q.x, q.y))))
+  const safe = o.steps.find((s) => space.squaresAt(space.map(w), s, space.sideOf(w, actor)).every((q) => !threatened.has(space.keyOf(q))))
   return safe ? { type: 'step', actor, to: safe } : null
 }
 
@@ -228,12 +228,12 @@ function approach(w: World, actor: string, o: Options, enemies: string[]): AnyCo
   const side = space.sideOf(w, actor)
   const m = space.map(w)
   const reaches = (at: Point): boolean => {
-    const from = space.squaresAt(at, side)
+    const from = space.squaresAt(m, at, side)
     return enemies.some((id) => {
       const to = space.squaresOf(w, id)
-      if (p.ranged) return space.distanceOf(from, to) <= p.range * 2 && space.hasLine(m, from, to)
+      if (p.ranged) return space.distanceOf(m, from, to) <= p.range * 2 && space.hasLine(m, from, to)
       const reach = p.reach ?? { min: 0, max: w.stat(actor, 'reach').total }
-      return space.withinReach(from, to, reach.max) && !(reach.min > 0 && space.isAdjacent(from, to))
+      return space.withinReach(m, from, to, reach.max) && !(reach.min > 0 && space.isAdjacent(m, from, to))
     })
   }
   if (enemies.some((id) => canReach(w, actor, id, mainWeapon(w, actor)) === null)) return null
@@ -243,11 +243,11 @@ function approach(w: World, actor: string, o: Options, enemies: string[]): AnyCo
   if (near) return { type: 'move', actor, path: near.path }
   // Too far for this turn: look for the way there and go as far as the legs carry.
   const goal = [...space.reachable(w, actor, 1000).values()].filter((r) => r.canStop && reaches(r.at)).sort((a, b) => a.cost - b.cost)[0]
-  const stops = new Map(o.moves.map((move) => [space.key(move.at.x, move.at.y), move]))
-  const along = goal ? [...goal.path].reverse().map((at) => stops.get(space.key(at.x, at.y))).find((move) => move !== undefined) : undefined
+  const stops = new Map(o.moves.map((move) => [space.keyOf(move.at), move]))
+  const along = goal ? [...goal.path].reverse().map((at) => stops.get(space.keyOf(at))).find((move) => move !== undefined) : undefined
   if (along) return { type: 'move', actor, path: along.path }
   const start = w.state.encounter!.positions[actor]!
-  const distance = (at: Point) => Math.min(...enemies.map((id) => space.distanceOf(space.squaresAt(at, side), space.squaresOf(w, id))))
+  const distance = (at: Point) => Math.min(...enemies.map((id) => space.distanceOf(m, space.squaresAt(m, at, side), space.squaresOf(w, id))))
   const closest = [...o.moves].sort((a, b) => distance(a.at) - distance(b.at) || a.cost - b.cost)[0]!
   return distance(closest.at) < distance(start) ? { type: 'move', actor, path: closest.path } : null
 }

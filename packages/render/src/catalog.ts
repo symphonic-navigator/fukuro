@@ -25,7 +25,11 @@ export interface Figure {
 }
 interface Common { id: string; name: string }
 export interface WallAsset extends Common { group: 'wall' | 'door'; footprint: Footprint; build(length: number, thickness: number): Object3D }
-export interface PropAsset extends Common { group: 'prop' | 'light' | 'tree'; footprint: Footprint; height: number; lamp?: LampInfo; build(): Object3D }
+export interface PropAsset extends Common { group: 'prop' | 'light' | 'tree' | 'thing'; footprint: Footprint; height: number; lamp?: LampInfo; build(): Object3D }
+/** A storey or a bridge, with its top at 0. `below`: how far down the ground is. Everything in units. */
+export interface DeckAsset extends Common { group: 'deck'; build(size: [number, number], thickness: number, below: number): Object3D }
+/** Goes up along x, from the ground at -length / 2 to the full rise at length / 2. Ladders too. */
+export interface StairsAsset extends Common { group: 'stairs'; build(length: number, width: number, rise: number): Object3D }
 export interface FloorAsset extends Common { group: 'floor'; build(): Material }
 export interface FigureAsset extends Common {
   group: 'figure'
@@ -60,9 +64,9 @@ export interface LandScape {
   setParts?(parts: Record<string, string>): void
   dispose(): void
 }
-export type Asset = LandAsset | WallAsset | PropAsset | FloorAsset | FigureAsset
+export type Asset = LandAsset | DeckAsset | StairsAsset | WallAsset | PropAsset | FloorAsset | FigureAsset
 
-type AssetOf<G extends Asset['group']> = G extends 'wall' | 'door' ? WallAsset : G extends 'floor' ? FloorAsset : G extends 'figure' ? FigureAsset : G extends 'land' ? LandAsset : PropAsset
+type AssetOf<G extends Asset['group']> = G extends 'wall' | 'door' ? WallAsset : G extends 'floor' ? FloorAsset : G extends 'figure' ? FigureAsset : G extends 'land' ? LandAsset : G extends 'deck' ? DeckAsset : G extends 'stairs' ? StairsAsset : PropAsset
 
 export class Catalog {
   readonly assets: ReadonlyMap<string, Asset>
