@@ -23,7 +23,7 @@ Heroes should notice things when they enter a room, by a roll. Quests and dialog
 - **A name** such as "climb" is looked up once, in `content.skill()`. It leads to the skill, to the one that replaced it, or to null.
 - **A check** is `skillCheck()` on the world: the skill's code, the features, the roll, the features, the skill's code.
 - **A secret** is a part of the saved state, not of the scene: what has been found stays found.
-- **Noticing** never writes about a failure and never asks a question, because both would give the secret away.
+- **Noticing** never asks a question, because that would give the secret away. A failed roll is shown by default, without what was missed (decided by Chris on 2026-12-26). Each skill, and each hidden thing, can keep its rolls hidden: `passive: hidden`.
 
 ## Left out
 

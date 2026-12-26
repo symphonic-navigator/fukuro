@@ -36,13 +36,17 @@ function inSight(w: World, who: string, from: Point[], map: BattleMap): { secret
 /** Every 10 feet make it harder by 1. */
 const look = (w: World, who: string, secret: Secret, distance: number, how: 'noticing' | 'searching'): boolean => {
   const check = w.skillCheck(who, secret.skill, secret.dc + Math.floor(distance / 10), { tags: [how], unseen: true })
-  if (check.success) reveal(w, secret.id, who, check)
+  const skill = w.content.skill(secret.skill)
+  const shown = how === 'searching' || (secret.passive ?? skill?.passive) === 'shown'
+  if (check.success) reveal(w, secret.id, who, shown ? check : null)
+  else if (how === 'noticing' && shown && skill && check.natural !== null) w.log({ type: 'noticed-nothing', who, skill: skill.id, natural: check.natural, bonus: check.bonus, total: check.total, parts: check.parts })
   return check.success
 }
 
 /**
  * Looks around in passing. It rolls when something hidden comes into view, and again each time the creature
- * gets 10 feet nearer than ever before. Nobody hears of a failure.
+ * gets 10 feet nearer than ever before. A failure is shown without a word about what was missed, unless the
+ * skill or the secret keeps it hidden.
  */
 export function notice(w: World, who: string, from = space.squaresOf(w, who), map = w.state.encounter?.map): void {
   if (!map) return

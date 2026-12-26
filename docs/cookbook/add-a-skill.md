@@ -23,6 +23,7 @@ Use this when a game needs a skill of its own, or wants fewer or other skills th
    ability: wis        # leave it out for a skill without an ability
    armor: false        # true: the armor check penalty counts
    untrained: false    # true: everyone may try; a number: up to this DC
+   passive: shown      # hidden: players don't see the rolls made in passing
    ```
 
 2. Everywhere else the skill is called `dreaming`, without `skill.`: in the `skills` of classes, heroes and monsters, and in the command `check`. Only as a stat (`stat: skill.dreaming`) and as a tag (`tag: skill.dreaming`) it keeps the full name. A bonus from a feature:
