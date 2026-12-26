@@ -1,0 +1,75 @@
+# Four kinds of enemies who differ only in how they think. Fight one camp after the other.
+name: Four camps
+size: [80, 60]
+floor: floor.meadow
+mood: day
+factions:
+  gang: { name: Old Scar's gang, as: foe }
+  pack: { name: The wolves, as: foe }
+  walkers: { name: The walkers, as: foe }
+  grey: { name: The Grey Reader, as: foe }
+groups:
+  # They run if it goes badly, and one of them may beg for all. Old Scar says whom to strike.
+  - { key: gang, faction: gang, members: [scar, b1, b2, b3, b4], leader: scar, traits: [trait.coward], values: { courage: 0.3, teamwork: 0.8 } }
+  # No leader, no words, no fear.
+  - { key: pack, faction: pack, members: [w1, w2, w3, w4], values: { flees: false } }
+  # They walk up to whoever is next to them, on every difficulty.
+  - { key: walkers, faction: walkers, members: [z1, z2, z3] }
+  # Learns after one try that something does not work.
+  - { key: grey, faction: grey, members: [reader, g1, g2], leader: reader }
+walls:
+  # The gang, in the south-west.
+  - { asset: wall.timber, from: [2, 36], to: [16, 36] }
+  - { asset: wall.timber, from: [17, 37], to: [17, 43] }
+  - { asset: wall.timber, from: [17, 48], to: [17, 56] }
+  # The walkers, in the north-west.
+  - { asset: wall.stone, from: [2, 19], to: [9, 19] }
+  - { asset: wall.stone, from: [14, 19], to: [20, 19] }
+  - { asset: wall.stone, from: [21, 3], to: [21, 18] }
+  # The ruin of the Reader, in the north-east.
+  - { asset: wall.stone, from: [58, 3], to: [58, 10] }
+  - { asset: wall.stone, from: [58, 15], to: [58, 20] }
+  - { asset: wall.stone, from: [59, 20], to: [78, 20] }
+  # The hollow of the wolves, in the south-east.
+  - { asset: wall.timber, from: [62, 37], to: [78, 37] }
+  - { asset: wall.timber, from: [61, 38], to: [61, 50] }
+  - { asset: wall.timber, from: [61, 55], to: [61, 58] }
+props:
+  - { asset: light.brazier, at: [8, 46] }
+  - { asset: prop.crate, at: [11, 42], turn: 20 }
+  - { asset: prop.barrel, at: [12, 42.4] }
+  - { asset: prop.table, at: [6, 50] }
+  - { asset: tree.oak, at: [4, 40] }
+  - { asset: tree.pine, at: [14, 53] }
+  - { asset: tree.dead, at: [6, 8] }
+  - { asset: tree.dead, at: [17, 6] }
+  - { asset: prop.rubble, at: [11, 11] }
+  - { asset: prop.pillar, at: [64, 8], scale: 1.4 }
+  - { asset: prop.pillar, at: [64, 16], scale: 1.4 }
+  - { asset: prop.pillar, at: [71, 8], scale: 1.4 }
+  - { asset: prop.throne, at: [76, 12], turn: 270 }
+  - { asset: prop.rock, at: [68, 42], turn: 40 }
+  - { asset: prop.rock, at: [72, 52], turn: 90 }
+  - { asset: tree.pine, at: [76, 40] }
+  - { asset: tree.pine, at: [65, 54] }
+  - { asset: tree.oak, at: [39, 20] }
+creatures:
+  - { key: brana, hero: fighter 5, at: [39, 52], loot: [{ item: item.salamander-cloak }] }
+  - { key: pell, hero: rogue 5, at: [41, 52] }
+  - { key: dagna, hero: cleric 5, at: [39, 54] }
+  - { key: iselin, hero: wizard 5, at: [41, 54] }
+  - { key: scar, name: Old Scar, hero: fighter 3, side: monsters, at: [6, 46] }
+  - { key: b1, name: Bandit, hero: fighter 2, side: monsters, at: [10, 45] }
+  - { key: b2, name: Bandit, hero: rogue 2, side: monsters, at: [10, 48] }
+  - { key: b3, name: Bandit, hero: rogue 2, side: monsters, at: [8, 50] }
+  - { key: b4, name: Archer, hero: rogue 2, side: monsters, at: [4, 48], traits: [trait.archer] }
+  - { key: w1, monster: creature.wolf, at: [69, 45] }
+  - { key: w2, monster: creature.wolf, at: [70, 48] }
+  - { key: w3, monster: creature.wolf, at: [73, 46] }
+  - { key: w4, monster: creature.wolf, at: [71, 43] }
+  - { key: z1, monster: creature.zombie, at: [9, 7] }
+  - { key: z2, monster: creature.zombie, at: [12, 6] }
+  - { key: z3, monster: creature.zombie, at: [14, 9] }
+  - { key: reader, name: The Grey Reader, hero: wizard 5, side: monsters, at: [74, 12], kind: kind.undead, traits: [trait.caster, trait.cunning], values: { favourites: [action.fireball] } }
+  - { key: g1, name: Bones, monster: creature.skeleton, at: [69, 10] }
+  - { key: g2, name: Bones, monster: creature.skeleton, at: [69, 14] }

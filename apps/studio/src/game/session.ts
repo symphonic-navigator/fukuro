@@ -304,6 +304,7 @@ export class Session {
       const { state, question } = this.#now
       const actor = state.encounter && state.encounter.winner === null ? currentActor(state.encounter) : null
       if (this.#closed || question || this.#now.busy || !actor) return
+      this.#mindful(state)
       const news = this.around?.(state) ?? []
       if (news.length > 0) {
         for (const command of news) if (this.#now.state.encounter?.winner === null) await this.#take(execute(this.#now.state, command, this.content))

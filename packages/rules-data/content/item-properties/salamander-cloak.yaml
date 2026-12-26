@@ -1,0 +1,4 @@
+id: feature.salamander-cloak
+name: Salamander Cloak
+kind: item-property
+rules: [{ rule: immune.fire, set: true }]
