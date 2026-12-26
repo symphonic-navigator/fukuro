@@ -411,6 +411,8 @@ export const CreatureSchema = z.strictObject({
 export type CreatureDef = z.infer<typeof CreatureSchema>
 
 /** Something a creature can be good at. Everywhere else a skill goes by the last part of its id: "climb" for skill.climb. */
+/** Whether a roll made in passing is told to the players. */
+export const PASSIVE = ['shown', 'hidden'] as const
 export const SkillSchema = z.strictObject({
   id: idOf('skill'),
   ...Named,
@@ -420,6 +422,8 @@ export const SkillSchema = z.strictObject({
   armor: z.boolean().default(false),
   /** Can someone without ranks try? A number: only up to this DC. */
   untrained: z.union([z.boolean(), z.number().int()]).default(true),
+  /** Do players see the rolls that are made in passing, failures included? One hidden thing can decide otherwise. */
+  passive: z.enum(PASSIVE).default('shown'),
   /**
    * Takes the place of these skills. Their ranks, class skills and modifiers count for this one from now on,
    * and a check with one of them becomes a check with this one.

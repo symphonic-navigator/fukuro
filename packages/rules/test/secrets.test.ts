@@ -24,9 +24,17 @@ describe('noticing something in passing', () => {
     expect(t.happened('found')).toEqual([expect.objectContaining({ who: a, secret: 'door', name: 'Secret door', at: { x: 8, y: 2, elevation: 0 }, check: expect.objectContaining({ skill: 'skill.spot', natural: 18, total: 18, dc: 18 }) })])
     expect(scene(door(8, 2), { dice: [17] }).found()).toBeNull()
   })
-  it('says nothing about a failure', () => {
-    const { t } = scene(door(8, 2), { dice: [2] })
+  it('shows that somebody looked in vain, but not what was there or how near they came', () => {
+    const { t, a } = scene(door(8, 2), { dice: [2] })
+    expect(t.happened('noticed-nothing')).toEqual([{ type: 'noticed-nothing', seq: expect.any(Number), who: a, skill: 'skill.spot', natural: 2, bonus: 0, total: 2, parts: expect.any(Array) }])
     expect([...t.happened('found'), ...t.happened('check'), ...t.happened('roll')]).toEqual([])
+  })
+  it('keeps the roll to itself if the skill says so, and one thing can decide otherwise', () => {
+    const quiet = () => new Table(contentOf(pack('test', definitions, handlers), pack('x', [{ id: 'skill.spot', name: 'Spot', ability: 'wis', tags: ['senses'], passive: 'hidden' }], [], { without: ['skill.spot'] })))
+    expect(scene(door(8, 2), { dice: [2], t: quiet() }).t.happened('noticed-nothing')).toEqual([])
+    expect(scene(door(8, 2), { dice: [18], t: quiet() }).t.happened('found')).toMatchObject([{ secret: 'door', check: null }])
+    expect(scene(door(8, 2, { passive: 'shown' }), { dice: [2], t: quiet() }).t.happened('noticed-nothing')).toHaveLength(1)
+    expect(scene(door(8, 2, { passive: 'hidden' }), { dice: [2] }).t.happened('noticed-nothing')).toEqual([])
   })
   it('rolls again each time 10 feet are gained, and not in between or on the way back', () => {
     const { t, a, step, found } = scene(door(8, 2), { dice: [1, 2, 3, 4] })
@@ -87,6 +95,7 @@ describe('searching', () => {
     const { t, a, found } = scene(door(4, 2, { range: 0 }))
     t.dice(15).do({ type: 'search', actor: a })
     expect(t.happened('searched')).toEqual([expect.objectContaining({ who: a, found: [] })])
+    expect(t.happened('noticed-nothing')).toEqual([])
     expect(t.state.encounter!.turns[a]).toMatchObject({ standard: 1, move: 0 })
     // 10 feet away: DC 16.
     t.dice(16).do({ type: 'search', actor: a })
