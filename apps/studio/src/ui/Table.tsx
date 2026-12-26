@@ -31,8 +31,6 @@ export function Table({ studio }: { studio: Studio }) {
       let dragging: 'camera' | 'turn' | 'thing' | null = null
       let pinch: { distance: number; angle: number } | null = null
       let touched: string | null = null
-      /** Where the mouse is over the picture, for auto move. */
-      let mouseAt: Finger | null = null
       let turnedAt = -Infinity
       const pick = (event: PointerEvent) => stage.pick(event.clientX, event.clientY, studio.mode === 'edit' || studio.table === studio.tale)
       /** Two hits are the same for a finger if they mean the same thing. */
@@ -54,7 +52,6 @@ export function Table({ studio }: { studio: Studio }) {
         if (studio.mode === 'edit' && start.button === 0 && studio.editor.press(hit, hit.actor)) dragging = 'thing'
       }
       const move = (event: PointerEvent) => {
-        if (event.pointerType !== 'touch') mouseAt = { x: event.clientX, y: event.clientY }
         const last = fingers.get(event.pointerId)
         if (last && fingers.size === 2) {
           fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -108,7 +105,7 @@ export function Table({ studio }: { studio: Studio }) {
         studio.click(hit)
       }
       // Lifting a finger is not leaving: what it pointed at stays.
-      const leave = (event: PointerEvent) => { if (event.pointerType === 'touch') return; mouseAt = null; if (fingers.size === 0) studio.point(null) }
+      const leave = (event: PointerEvent) => { if (event.pointerType !== 'touch' && fingers.size === 0) studio.point(null) }
       const lost = (event: PointerEvent) => {
         fingers.delete(event.pointerId)
         if (dragging === 'thing') studio.editor.release()
@@ -203,16 +200,6 @@ export function Table({ studio }: { studio: Studio }) {
       addEventListener('pointermove', mouse, true)
       addEventListener('pointerdown', mouse, true)
       const pilot = new Pilot(studio, stage)
-      /** With auto move the ground goes by below a mouse that lies still. */
-      let looked = 0
-      const autoMove = (now: number) => {
-        const { tale } = studio
-        if (!tale?.auto || studio.pad.active || fingers.size > 0 || now - looked < 100) return
-        looked = now
-        const hit = mouseAt && stage.pick(mouseAt.x, mouseAt.y, true)
-        studio.point(hit)
-        tale.head(hit?.point ?? null)
-      }
       let last = performance.now()
       let frame = requestAnimationFrame(function walk(now) {
         const dt = Math.min(0.1, (now - last) / 1000)
@@ -222,7 +209,6 @@ export function Table({ studio }: { studio: Studio }) {
         if (x || y) camera.pan(x * dt * camera.distance * 0.45, y * dt * camera.distance * 0.45)
         if (turn) camera.rotate(turn * dt * 1.8, 0)
         pilot.step(pads(), dt)
-        autoMove(now)
         studio.tick(dt)
         frame = requestAnimationFrame(walk)
       })
