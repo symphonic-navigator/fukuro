@@ -1,16 +1,24 @@
 // The bag, and what lies beside it: a chest, a fallen enemy, a shop. Both sides have the same filters and the same order.
 import { CATEGORIES, coins, SORTS, type Category, type Sort } from '@fukuro/crpg'
-import { Glyph, Slot, type GlyphName } from '@fukuro/ui'
+import { Glyph, ItemIcon, type GlyphName } from '@fukuro/ui'
+import type { ItemLike } from '../game/desk.ts'
+import { artOf, auraOf, qualityOf } from '../game/item-looks.ts'
 import type { Counter, Line, Side } from '../story/goods.ts'
 import { content, type Studio } from '../studio.ts'
+import { ItemCard } from './item.tsx'
 import './goods.css'
 
 const GLYPHS: Record<Category, GlyphName> = { weapons: 'sword', armor: 'shield', worn: 'star', usable: 'potion', quest: 'scroll', other: 'bag' }
+const likeOf = ({ spec: { item, ...rest } }: Line): ItemLike => ({ base: item, ...rest })
+const keyOf = (side: Side, line: Line) => `goods:${side}:${line.entry ?? ''}:${line.key}`
 const pounds = (n: number) => `${Math.round(n * 10) / 10} lb`
 
 export function GoodsWindow({ studio, goods }: { studio: Studio; goods: Counter }) {
   const { beside, weight } = goods
   const alone = beside.kind === 'nothing'
+  const desk = studio.desk!
+  const about = (['there', 'bag'] as const).flatMap((side) => goods.lines(side).filter((line) => keyOf(side, line) === desk.chosen))[0]
+  const { state } = studio.session!.snapshot
   const share = weight.most === null ? 0 : weight.now / Math.max(1, weight.most)
   return (
     <div className="hero-window">
@@ -26,6 +34,11 @@ export function GoodsWindow({ studio, goods }: { studio: Studio; goods: Counter 
             {goods.there > 0 && <button type="button" className="goods-money" onClick={() => goods.takeMoney()}><Glyph name="star" color="#e3b96a" size={20} /><b>{coins(goods.there)}</b><span>Take</span></button>}
           </SideList>}
           <SideList studio={studio} goods={goods} side="bag" title={alone ? 'Shared by everybody' : 'The bag'} empty="Nothing in it." />
+          <aside className="goods-about">
+            {about
+              ? <ItemCard item={likeOf(about)} compare={desk.selected && state.creatures[desk.selected] ? { state, who: desk.selected } : undefined} facts={[...(about.price === null ? [] : [['Price', coins(about.price)] as [string, string]]), ...(about.weight > 0 ? [['Weight', pounds(about.weight)] as [string, string]] : [])]}>{about.because && <p className="ui-problem">{about.because}</p>}</ItemCard>
+              : <p className="goods-empty">Point at something to see what it does, and what it would change.</p>}
+          </aside>
         </div>
         <footer className="goods-foot">
           <span><b className="text-bone">{goods.money}</b> in the purse</span>
@@ -62,8 +75,9 @@ function SideList({ studio, goods, side, title, empty, children }: { studio: Stu
     </section>
   )
 }
-function Row({ goods, side, line }: { studio: Studio; goods: Counter; side: Side; line: Line }) {
+function Row({ studio, goods, side, line }: { studio: Studio; goods: Counter; side: Side; line: Line }) {
   const shop = goods.beside.kind === 'shop'
+  const item = likeOf(line)
   const { text } = content.item(line.spec.item)
   const count = line.left === null ? null : line.count > 1 ? line.count : null
   const about = [text, line.weight > 0 ? line.count > 1 ? `${pounds(line.weight)} each.` : `${pounds(line.weight)}.` : ''].filter(Boolean).join(' ')
@@ -72,10 +86,10 @@ function Row({ goods, side, line }: { studio: Studio; goods: Counter; side: Side
   return (
     <div className="goods-row" role="listitem">
       <button
-        type="button" className="goods-line" aria-disabled={line.does === null || undefined} title={line.because ?? `${line.does}. ${about}`}
+        type="button" className="goods-line" data-about={keyOf(side, line)} onPointerEnter={() => studio.desk!.choose(keyOf(side, line))} aria-disabled={line.does === null || undefined} title={line.because ?? `${line.does}. ${about}`}
         onClick={(e) => goods.press(side, line, e.shiftKey ? line.most : line.one)}
       >
-        <Slot glyph={GLYPHS[line.category]} color={line.spec.enhancement || line.spec.properties ? '#8fb7ff' : undefined} count={count} size={42} />
+        <span className="goods-icon" data-quality={qualityOf(item, content)}><ItemIcon art={artOf(item.base, content)} aura={auraOf(item)} />{count !== null && <i>{count}</i>}</span>
         <span className="goods-name"><b>{line.name}</b><small>{line.because ?? about}</small></span>
         <span className="goods-price">{line.price === null ? '–' : coins(line.price)}{line.count > 1 && line.left !== null && line.price !== null && !shop && <small>{coins(line.price * line.count)} together</small>}</span>
       </button>

@@ -17,6 +17,8 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Start a fight, let others join it, flee, and end it | [start-and-end-a-fight.md](start-and-end-a-fight.md) |
 | Draw a floor, stairs, or a thing that moves | [draw-a-floor-or-stairs.md](draw-a-floor-or-stairs.md) |
 | Draw a new symbol for a skill, spell or condition | [add-a-symbol.md](add-a-symbol.md) |
+| Draw an item, or how a magic property looks | [draw-an-item.md](draw-an-item.md) |
+| Show items in a window: tiles, comparison, dragging | [show-items.md](show-items.md) |
 | Add a part to the interface library | [add-a-ui-component.md](add-a-ui-component.md) |
 | Add a page to the book of a hero | [add-a-hero-page.md](add-a-hero-page.md) |
 | Show a roll of the d20 as a painted die | [show-a-roll.md](show-a-roll.md) |

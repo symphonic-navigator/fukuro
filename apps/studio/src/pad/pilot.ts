@@ -309,6 +309,11 @@ export class Pilot {
       lb: { words: 'Page', run: () => desk.turn(-1) }, rb: { words: 'Page', run: () => desk.turn(1) },
       lt: { words: 'Hero', run: () => desk.next(-1) }, rt: { words: 'Hero', run: () => desk.next(1) },
     }
+    // Tiles of items say themselves what a press does, and a card may offer a second thing.
+    const deed = this.#focus.element?.dataset['deed']
+    const second = document.querySelector<HTMLButtonElement>('.ui-window [data-ui-second]:not(:disabled)')
+    if (deed !== undefined) deeds['a'] = { ...deeds['a']!, words: deed }
+    if (second && deed !== undefined) deeds['y'] = { words: second.textContent ?? '', run: () => second.click() }
     if (desk.carried) {
       deeds['b'] = { words: 'Put back', run: back }
       deeds['a'] = slot === null ? { words: '' } : { words: 'Put here', run: () => { desk.lay(slot); if (this.#taken?.isConnected) this.#focus.mark(this.#taken); this.#taken = null } }
@@ -386,7 +391,7 @@ export class Pilot {
   #walk(now: PadState): void {
     this.#focus.keep(ENDING, BAR)
     if (now.nav) this.#focus.move(now.nav)
-    const about = this.#focus.element?.dataset['ability']
+    const about = this.#focus.element?.dataset['ability'] ?? this.#focus.element?.dataset['about']
     if (about) this.#studio.desk?.choose(about)
   }
 

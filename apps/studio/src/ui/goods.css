@@ -1,8 +1,12 @@
 /* The bag and what lies beside it. */
 .goods { max-height: 100%; align-self: start; width: 100%; }
-.goods[data-alone] { max-width: 620px; justify-self: center; }
-.goods-sides { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
-.goods[data-alone] .goods-sides { grid-template-columns: minmax(0, 1fr); }
+.goods { grid-column: 1; }
+.hero-window:has(> .goods) { grid-template-columns: minmax(0, 1240px); }
+.goods[data-alone] { max-width: 860px; justify-self: center; }
+.goods-sides { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) 290px; grid-template-rows: minmax(0, 1fr); }
+.goods[data-alone] .goods-sides { grid-template-columns: minmax(0, 1fr) 290px; }
+.goods-about { min-height: 300px; overflow-y: auto; padding: 12px; border-left: 1px solid var(--color-line); }
+@media (max-width: 1100px) { .goods-about { display: none; } .goods-sides { grid-template-columns: repeat(2, minmax(0, 1fr)); } .goods[data-alone] .goods-sides { grid-template-columns: minmax(0, 1fr); } }
 .goods-side { display: flex; flex-direction: column; min-height: 0; padding: 10px 12px 0; }
 .goods-side + .goods-side { border-left: 1px solid var(--color-line); }
 .goods-head { display: flex; align-items: center; gap: 6px; }
@@ -16,9 +20,10 @@
 .goods-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px 12px; display: grid; align-content: start; gap: 2px; }
 .goods-row { display: flex; align-items: stretch; gap: 2px; }
 .goods-line { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 3px 8px 3px 3px; border-radius: 5px; text-align: left; line-height: 1.15; }
-.goods-line .ui-slot { pointer-events: none; }
+.goods-icon { position: relative; width: 44px; height: 44px; padding: 3px; border-radius: 6px; border: 1.5px solid color-mix(in oklab, var(--ui-quality, var(--color-line)) 70%, var(--color-line)); background: radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--ui-quality, var(--color-raised)) 30%, var(--color-raised)), var(--color-ground) 80%); }
+.goods-icon i { position: absolute; left: 3px; bottom: 0; font: 800 14px/1.1 var(--ui-text); color: var(--color-bone); text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 0 #000; }
 .goods-line[aria-disabled] { color: var(--color-dim); }
-.goods-line[aria-disabled] .ui-slot { opacity: .5; }
+.goods-line[aria-disabled] .goods-icon { opacity: .5; }
 .goods-name { min-width: 0; }
 .goods-name b { display: block; }
 .goods-name small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--color-dim); font-size: 14px; }

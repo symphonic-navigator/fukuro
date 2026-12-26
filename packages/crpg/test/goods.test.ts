@@ -5,8 +5,8 @@ import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import type { Shelf, Shop } from '@fukuro/story'
 import {
-  act, beginFight, bids, buy, chestOf, coins, dropItems, endFight, filled, fits, groundOf, joinParty, load, lootState, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, SceneSchema, sceneWorld, searched, sell,
-  settlePlaces, sortStacks, STASH, stacksOf, storyHost, takeAll, usesOf, wares, type StoryWorld,
+  act, beginFight, bids, buy, chestOf, coins, dropItems, endFight, filled, fits, groundOf, joinParty, load, lootState, measures, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, SceneSchema, sceneWorld, searched, sell,
+  settlePlaces, sortStacks, STASH, stacksOf, storyHost, takeAll, tryOn, usesOf, wares, type StoryWorld,
 } from '../src/index.ts'
 
 const content = loadRules()
@@ -171,6 +171,15 @@ describe('the fallen', () => {
     expect(up.world.piles).toEqual({})
     expect(up.world.game.items[sword]!.where).toEqual({ at: 'in', container: BAG })
   })
+})
+
+it('goods can be tried on before anybody owns them, and nothing stays behind', () => {
+  const { world, ids } = set()
+  const worn = tryOn(world.game, content, ids['pell']!, { spec: { item: 'item.full-plate' } })!
+  const ac = (state: StoryWorld['game']) => measures(state, content, ids['pell']!).find((m) => m.key === 'ac')!.value
+  expect(worn.slot).toBe('armor')
+  expect(ac(worn.state)).not.toBe(ac(world.game))
+  expect(names(world, BAG).map(([name]) => name)).not.toContain('Full Plate')
 })
 
 describe('trade', () => {

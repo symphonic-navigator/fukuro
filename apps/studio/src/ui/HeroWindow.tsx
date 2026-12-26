@@ -1,6 +1,5 @@
 // The pages of a hero: numbers, skills, spells, gear. To add a page: its id in game/desk.ts, a line in PAGES_SHOWN, and a component.
 import type { Ability, Group } from '@fukuro/crpg'
-import { BAG, SLOTS } from '@fukuro/rules'
 import { Glyph, Keycap, Pages, Portrait, Slot, type Page } from '@fukuro/ui'
 import { useState, type ComponentType } from 'react'
 import type { PageId } from '../game/desk.ts'
@@ -8,7 +7,7 @@ import { markOf, symbolOf } from '../game/symbols.ts'
 import { content, type Studio } from '../studio.ts'
 import { AbilityFacts, COST } from './ability.tsx'
 import { carrierOf, landOn } from './Dock.tsx'
-import { describeItem, fitsInto, SLOT_NAMES } from './items.ts'
+import { GearPage } from './GearPage.tsx'
 import { Numbers } from './Numbers.tsx'
 import { Pick } from './parts.tsx'
 import { kinOf } from '../game/kin.ts'
@@ -125,37 +124,6 @@ function HeroPage({ studio, id }: PageProps) {
         <label className="grid gap-1"><span className="text-dim">Attacks of opportunity</span><Pick label="Attacks of opportunity" value={creature.policies['opportunity'] ?? ''} empty="Ask me" onPick={(v) => session.setPolicy(id, 'opportunity', v || null)} options={[{ value: 'yes', label: 'Always' }, { value: 'no', label: 'Never' }]} /></label>
       </div>
       <Numbers state={shown} id={id} />
-    </div>
-  )
-}
-function GearPage({ studio, id }: PageProps) {
-  const commander = studio.commander!
-  const { state } = commander.session.snapshot
-  const items = Object.values(state.items)
-  const nameOf = (i: (typeof items)[number]) => describeItem({ item: i.base, ...(i.name ? { name: i.name } : {}), enhancement: i.enhancement, masterwork: i.masterwork, properties: i.properties })
-  const worn = items.filter((i) => i.where.at === 'worn' && i.where.creature === id)
-  const carried = items.filter((i) => (i.where.at === 'carried' && i.where.creature === id) || (i.where.at === 'in' && i.where.container === BAG && state.party.some((m) => m.creature === id)))
-  const here = state.encounter?.positions[id]
-  const lying = items.filter((i) => here && i.where.at === 'ground' && i.where.point && Math.max(Math.abs(i.where.point.x - here.x), Math.abs(i.where.point.y - here.y)) <= 2)
-  const mine = commander.actor === id
-  const turn = commander.options?.turn
-  const problem = !mine ? 'Not their turn' : turn!.move >= 1 || turn!.standard >= 1 ? null : 'No move action left'
-  const act = (key: string, words: string, run: () => void) => <button key={key} className="btn" disabled={problem !== null} title={problem ?? 'Move action'} onClick={run}>{words}</button>
-  return (
-    <div className="grid items-start gap-6 md:grid-cols-2">
-      <section><h3 className="mb-1.5 text-lg font-bold">Worn</h3>
-        <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1">{SLOTS.map((slot) => { const item = worn.find((i) => i.where.at === 'worn' && i.where.slot === slot); return <div key={slot} className="contents"><dt className="text-dim">{SLOT_NAMES[slot]}</dt><dd className={item ? 'font-bold' : 'text-dim'}>{item ? nameOf(item) : 'empty'}</dd></div> })}</dl>
-      </section>
-      <section className="grid gap-2"><h3 className="text-lg font-bold">In the bag</h3>
-        {carried.length === 0 && <p className="text-dim">Nothing.</p>}
-        {carried.map((i) => (
-          <div key={i.id} className="flex flex-wrap items-center gap-2"><span className="mr-auto">{nameOf(i)}</span>
-            {(['main-hand', 'off-hand'] as const).filter((slot) => fitsInto(i.base, slot) && !(slot === 'off-hand' && content.item(i.base).weapon)).map((slot) => act(slot, `Take in the ${SLOT_NAMES[slot].toLowerCase()}`, () => commander.order({ type: 'equip', actor: id, item: i.id, slot })))}
-          </div>
-        ))}
-        {lying.length > 0 && <h3 className="pt-2 text-lg font-bold">On the ground, close by</h3>}
-        {lying.map((i) => <div key={i.id} className="flex items-center gap-2"><span className="mr-auto">{nameOf(i)}</span>{act('up', 'Pick up', () => commander.order({ type: 'pick-up', actor: id, item: i.id }))}</div>)}
-      </section>
     </div>
   )
 }

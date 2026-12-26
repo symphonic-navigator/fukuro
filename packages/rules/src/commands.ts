@@ -8,7 +8,7 @@ import { isAtHand, placeFor } from './containers.ts'
 import type { Content } from './content.ts'
 import type { GameEvent } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
-import { SLOTS, type Cost, type Json } from './schema.ts'
+import { SLOTS, type Cost, type Json, type Slot } from './schema.ts'
 import { search } from './secrets.ts'
 import { breakPeace } from './sides.ts'
 import * as space from './space.ts'
@@ -24,8 +24,8 @@ export type Result =
 interface CommandType<S extends z.ZodType> {
   doc: string
   schema: S
-  /** Does it need to be the actor's turn? */
-  turn: boolean
+  /** Does it need to be the actor's turn? With 'fight' it does in a fight, and at any other time it is free. */
+  turn: boolean | 'fight'
   problem(w: World, command: z.output<S>): string | null
   run(w: World, command: z.output<S>): void
 }
@@ -87,6 +87,7 @@ const firstProblem = (...problems: (string | null | (() => string | null))[]): s
 const owns = (w: World, id: string, item: string): string | null => {
   return w.state.items[item] && isAtHand(w, id, w.itemState(item)) ? null : 'does not have this item'
 }
+const inHands = (slot: Slot): string | null => (slot === 'main-hand' || slot === 'off-hand' ? null : 'takes too long in a fight')
 const attackShape = { target: z.string(), weapon: z.string().optional(), thrown: z.boolean().default(false) }
 
 function strike(w: World, id: string, target: string, slot: combat.AttackOptions['slot'], options: { thrown?: boolean; tags?: string[] } = {}): void {
@@ -432,16 +433,35 @@ export const COMMANDS = {
     },
   }),
   equip: command({
-    doc: 'Take something out of the bag into its slot. Weapons and shields take a move action, everything else is not possible in a fight.',
+    doc: 'Take something out of the bag into its slot. In a fight weapons and shields take a move action, and everything else is not possible. Otherwise it is free.',
     schema: z.strictObject({ type: z.literal('equip'), actor, item: z.string(), slot: z.enum(SLOTS) }),
-    turn: true,
+    turn: 'fight',
     problem: (w, c) => firstProblem(
       owns(w, c.actor, c.item), () => (slotsFor(w, c.item).includes(c.slot) ? null : 'does not go there'),
-      c.slot === 'main-hand' || c.slot === 'off-hand' ? null : 'takes too long in a fight', costProblem(w, c.actor, w.rule(c.actor, 'draws-freely') ? 'free' : 'move'),
+      () => { const { where } = w.itemState(c.item); return where.at === 'worn' && where.slot === c.slot ? 'is there already' : null },
+      () => (w.state.encounter ? firstProblem(inHands(c.slot), costProblem(w, c.actor, w.rule(c.actor, 'draws-freely') ? 'free' : 'move')) : null),
     ),
     run(w, c) {
-      pay(w, c.actor, w.rule(c.actor, 'draws-freely') ? 'free' : 'move')
+      if (w.state.encounter) pay(w, c.actor, w.rule(c.actor, 'draws-freely') ? 'free' : 'move')
       equip(w, c.actor, c.item, c.slot)
+    },
+  }),
+  stow: command({
+    doc: 'Take something off, or put it away. In a fight it has to be in a hand and takes a move action; sheathing a weapon provokes. Otherwise it is free.',
+    schema: z.strictObject({ type: z.literal('stow'), actor, item: z.string() }),
+    turn: 'fight',
+    problem(w, c) {
+      const where = w.state.items[c.item]?.where
+      if (where?.at !== 'worn' || where.creature !== c.actor) return 'is not worn'
+      return w.state.encounter ? firstProblem(inHands(where.slot), costProblem(w, c.actor, 'move')) : null
+    },
+    run(w, c) {
+      if (w.state.encounter) {
+        pay(w, c.actor, 'move')
+        if (w.content.item(w.itemState(c.item).base).weapon) combat.provoke(w, c.actor, 'item')
+        if (!w.isUp(c.actor)) return
+      }
+      unequip(w, c.item)
     },
   }),
   'pick-up': command({
@@ -644,7 +664,7 @@ function problemWith(w: World, name: CommandName, parsed: { actor?: string }): s
   const type = COMMANDS[name] as CommandType<any>
   if (type.turn) {
     const { encounter } = w.state
-    if (!encounter) return 'there is no fight going on'
+    if (!encounter) return type.turn === 'fight' ? type.problem(w, parsed) : 'there is no fight going on'
     if (encounter.winner !== null) return 'the fight is over'
     if (combat.currentActor(encounter) !== parsed.actor) return `it is ${w.name(combat.currentActor(encounter) ?? '')}'s turn`
   }

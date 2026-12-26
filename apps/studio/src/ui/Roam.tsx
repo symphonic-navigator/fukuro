@@ -7,6 +7,7 @@ import { USE_WORDS, type Tale } from '../story/tale.ts'
 import { DiceTray } from './Dice.tsx'
 import { FightWheel } from './FightWheel.tsx'
 import { GoodsWindow } from './Goods.tsx'
+import { HeldItem } from './item.tsx'
 import { HeroWindow } from './HeroWindow.tsx'
 import { Journal, Objectives } from './Journal.tsx'
 import { PadBar } from './PadBar.tsx'
@@ -37,6 +38,7 @@ export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
       {!talking && !tale.journalOpen && !tale.goods && !desk.page && <Tracker tale={tale} />}
       <NewsList tale={tale} />
       {desk.page && !talking && <HeroWindow studio={studio} />}
+      <HeldItem desk={desk} />
       {tale.journalOpen && <Journal tale={tale} />}
       {tale.goods && <GoodsWindow studio={studio} goods={tale.goods} />}
       {!talking && <PointerHint studio={studio} hint={tale.hint()} />}

@@ -33,7 +33,7 @@ Use this for a new page beside Hero, Skills, Spells and Gear, such as a journal 
      return <p>{shown.creatures[id]!.name} has written nothing yet.</p>
    }
    ```
-4. Orders go through the commander, never into the state: `studio.commander!.order({ type: 'equip', actor: id, item, slot })`. Whether somebody may act is `studio.commander!.actor === id`.
+4. Orders go through the commander, never into the state: `studio.commander!.order({ type: 'stand-up', actor: id })`. Putting something on and taking it off also works between fights, with `studio.dress(command)`; more in [show-items.md](show-items.md). Whether somebody may act is `studio.commander!.actor === id`.
 5. Add it to `menuItems` in `menu.ts`:
 
    <!-- from: apps/studio/src/game/menu.ts -->
