@@ -5,10 +5,10 @@ import { PortraitSchema } from '@fukuro/portraits'
 import { z } from 'zod'
 import { cutSquares, LIGHTS } from '@fukuro/world'
 import { groundOf, layerSecrets, squareAt, statesOf, type FootprintOf, type LandOf } from './ground.ts'
+import { MusicAreaSchema, SceneMusicSchema } from './music.ts'
 import { joinParty, leaveParty, purseOf } from './party.ts'
 
 const Where = z.tuple([z.number(), z.number()])
-const Track = z.string().regex(/^[a-z0-9-]+$/)
 /** Feet above the ground. Whatever says nothing stands on the lowest floor. */
 const Height = z.number().optional()
 /** What a faction, a group or a creature thinks of the party, or of another faction. */
@@ -155,8 +155,12 @@ export const SceneSchema = z.strictObject({
   rotation: z.number().min(0).max(360).optional(),
   /** Things of the landscape that look different when the story says so, such as a door. The first rule that holds wins. */
   parts: z.record(z.string(), z.array(z.strictObject({ state: z.string(), is: z.union([z.boolean(), z.number(), z.string()]).default(true), shows: z.string() }))).optional(),
-  /** Recordings `music-<name>.mp3`: while nobody fights, in a fight, and what the place itself sounds like. */
-  music: z.strictObject({ calm: Track.optional(), fight: Track.optional(), around: Track.optional() }).optional(),
+  /** Tracks, lists of tracks or scripts: while nobody fights, in a fight, and what the place itself sounds like. */
+  music: SceneMusicSchema.optional(),
+  /** Places inside the scene with music of their own. */
+  'music-areas': z.array(MusicAreaSchema).default([]),
+  /** What time it is when the game begins, 0 to 24. Without it noon, and in the mood "night" 23. */
+  hour: z.number().min(0).max(24).optional(),
   /** How bright it is away from all lamps. Without it the mood decides. */
   light: z.enum(LIGHTS).optional(),
   walls: z.array(z.strictObject({ asset: z.string(), from: Where, to: Where, thickness: z.number().min(0.2).max(3).default(1), height: Height })).default([]),
