@@ -218,5 +218,5 @@ A test scene with a bridge, a path below it, a spiral staircase, a hatch and a c
 
 ## 12. Questions for Chris
 
-1. **How fast does a party walk outside of fights?** The rulebook's walk is 30 feet in 6 seconds, which feels like crawling. *Recommended:* everyone moves at double pace, 60 feet per round, and all at the same speed. In round-based mode and in fights each hero has their own.
-2. **Does a scene begin with walking?** *Recommended:* yes for new scenes. The four arenas we have keep beginning with the fight, so quick trials stay quick.
+1. **How fast does a party walk outside of fights?** Decided by Chris on 2026-12-26: double pace, 60 feet per round, the same for everyone. The rulebook's walk would feel like crawling. In round-based mode and in fights each hero has their own speed.
+2. **Does a scene begin with walking?** *Recommended:* yes for new scenes: Play starts with walking around, until somebody notices the party or attacks. `begins: fight` changes it per scene. The four arenas we have keep beginning with the fight, so quick trials stay quick.
