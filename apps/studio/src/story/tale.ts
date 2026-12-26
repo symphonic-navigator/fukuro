@@ -1,6 +1,6 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, act, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, fightRound, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
+  SEQUENCE_OUTCOME, act, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, fightRound, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
 } from '@fukuro/crpg'
 import { cutSquares, type Ground, type Location } from '@fukuro/world'
@@ -148,7 +148,8 @@ export class Tale {
       return { ...game, world: settlePlaces({ ...game.world, ids: { ...ids, ...game.world.ids }, places: { ...game.world.places, ...places } }, this.deps) }
     }
     const { rest, swap: swapping, 'party-size': party } = story.content.settings
-    this.deps = { scene, ground, content, factions: factionsOf(story), settings: { rest, swap: swapping, party: party ?? null } }
+    const matter = itemsThatMatter(story)
+    this.deps = { scene, ground, content, factions: factionsOf(story), settings: { rest, swap: swapping, party: party ?? null }, matters: (item) => matter.has(item) }
     session.around = (state) => this.#around(state)
     if (saved) {
       this.game = load(saved.story)

@@ -60,8 +60,8 @@ const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Mat
 
 /** The controller, as far as the screen shows it. */
 export type Side = 'log' | 'numbers' | null
-export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string }
-const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', look: '' }
+export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** How clever those are who stand against the party. */ difficulty: 'easy' | 'normal' | 'hard'; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string }
+const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', difficulty: 'normal', look: '' }
 
 export class Studio {
   mode: 'edit' | 'play' = 'edit'
@@ -398,6 +398,7 @@ export class Studio {
       this.quality = this.stage.quality
     }
     if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
+    if (part.difficulty !== undefined && this.session) this.session.difficulty = part.difficulty
     if (part.speed !== undefined && this.stage) this.stage.speed = part.speed
     if (part.follow !== undefined && this.stage) this.stage.follow = part.follow
     this.#changed()
@@ -439,6 +440,7 @@ export class Studio {
     // What the save brings counts more than what this browser remembers.
     session.bars = { ...this.#oldBars(), ...session.bars }
     this.commander = new Commander(session)
+    session.difficulty = this.settings.difficulty
     session.score.linger = 900
     session.score.heard = (what) => { if (this.settings.volume > 0) playScore(what, this.settings.volume) }
     const desk = new Desk(this.commander, () => this.#changed(), (bars) => keep('bars', { ...this.#oldBars(), ...bars, ...Object.fromEntries(desk.party.filter((id) => !bars[id]).map((id) => [id, undefined])) }))

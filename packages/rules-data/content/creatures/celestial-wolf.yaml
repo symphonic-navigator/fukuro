@@ -17,3 +17,6 @@ attacks:
   - { name: Bite, damage: 1d6, types: [piercing, slashing, bludgeoning], features: [feature.tripping-bite] }
 features: [feature.darkvision, feature.low-light-vision, feature.natural-weapons, feature.four-legs, feature.celestial, feature.spell-resistance-6]
 skills: { perception: 4, stealth: 4 }
+kind: kind.celestial
+traits: [trait.pack-hunter]
+values: { talks: false }

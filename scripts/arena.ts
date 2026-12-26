@@ -1,5 +1,6 @@
 // An empty field where heroes and monsters fight it out, for sim.ts and balance.ts.
-import { begin, playOut, prepare, SceneSchema, type Scene } from '../packages/crpg/src/index.ts'
+import { begin, plainTable, playOut, prepare, SceneSchema, type Scene, type SimulateOptions } from '../packages/crpg/src/index.ts'
+import type { Difficulty } from '../packages/mind/src/index.ts'
 import type { Content } from '../packages/rules/src/index.ts'
 import { hero } from '../packages/rules-data/src/index.ts'
 
@@ -20,8 +21,12 @@ export function arena(heroes: string[], monsters: string[]): Scene {
   })
 }
 const open = () => ({ blocks: 'none' as const, x: 0, y: 0 })
-export function fightOut(scene: Scene, content: Content, seed: number, karmic = false) {
+export function fightOut(scene: Scene, content: Content, seed: number, karmic = false, more: { difficulty?: Difficulty; /** This side thinks with the simple mind of the first days. */ simple?: string; onStep?: SimulateOptions['onStep'] } = {}) {
   const started = begin(scene, prepare(scene, content, { seed, karmic }), content, open)
   if (!started.ok) throw new Error(started.reason)
-  return { started, fought: playOut(started.state, content) }
+  const { difficulty, simple, onStep } = more
+  return { started, fought: playOut(started.state, content, {
+    table: plainTable(content, difficulty ? { difficulty } : {}),
+    ...(simple ? { simple: (id) => started.state.creatures[id]?.side === simple } : {}), ...(onStep ? { onStep } : {}),
+  }) }
 }

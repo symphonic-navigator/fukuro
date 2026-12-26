@@ -15,6 +15,17 @@ const Height = z.number().optional()
 /** What a faction, a group or a creature thinks of the party, or of another faction. */
 export const STANCES = ['ally', 'neutral', 'foe', 'extreme'] as const
 export type Stance = (typeof STANCES)[number]
+/** How somebody behaves in a fight. What the creature says counts more than what its group says, and that more than its stat block. */
+const Manners = {
+  /** Such as "kind.goblin". */
+  kind: z.string().optional(),
+  /** Such as "trait.coward". */
+  traits: z.array(z.string()).optional(),
+  /** Single dials, such as { courage: 0.8 }. `docs/authoring/reference.md` lists them. */
+  values: z.record(z.string(), z.union([z.number(), z.boolean(), z.string(), z.array(z.string())])).optional(),
+  /** Dials that no difficulty changes. */
+  pinned: z.array(z.string()).optional(),
+}
 export const SceneCreatureSchema = z.strictObject({
   /** Name of this entry inside the scene. */
   key: z.string(),
@@ -42,6 +53,7 @@ export const SceneCreatureSchema = z.strictObject({
   as: z.enum(STANCES).optional(),
   /** Lies in wait. The heroes can notice it; if they don't, it jumps out when they are close. */
   hides: z.boolean().optional(),
+  ...Manners,
   /** Stays at home at the beginning, in the reserve of the party. It stands where `at` says. */
   reserve: z.boolean().optional(),
   /** Does not know that a fight is coming. */
@@ -138,7 +150,9 @@ export const SceneGroupSchema = z.strictObject({
   faction: z.string().optional(),
   as: z.enum(STANCES).optional(),
   members: z.array(z.string()).min(1),
+  /** Says whom to strike. Without one it is whoever can do it best. */
   leader: z.string().optional(),
+  ...Manners,
 })
 export type SceneGroup = z.infer<typeof SceneGroupSchema>
 /** For scenes without a story. A story describes the same things in its groups. */

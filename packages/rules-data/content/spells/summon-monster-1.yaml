@@ -3,6 +3,7 @@ name: Summon Monster I
 text: Calls a small beast that fights for a round per level.
 cost: 1-round
 target: { kind: square, range: "25 + 5 * floor(caster.level / 2)" }
+worth: "3 * min(3, caster.level)"
 handler: summon
 params: { creatures: [creature.dog, creature.dire-rat, creature.fire-beetle], rounds: caster.level }
 spell: { lists: { wizard: 1, cleric: 1 }, school: conjuration, descriptors: [summoning] }

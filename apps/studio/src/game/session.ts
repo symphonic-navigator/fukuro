@@ -4,7 +4,8 @@ import {
   type AnyCommand, type Content, type GameEvent, type GameState, type Question, type Result,
 } from '@fukuro/rules'
 import { packed, PortraitSchema, readPictures, type Pictures, type Portrait } from '@fukuro/portraits'
-import { BarSchema, chooseCommand, decide, describeAll, handOver, onTheWay, refit, runUp, SceneSchema, wentWell, throwsOf, type Bar, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
+import { decide, DIFFICULTIES, goOnThinking, makeUpMinds, think, type Minds, type Said, type Thought } from '@fukuro/mind'
+import { BarSchema, describeAll, describeSaid, handOver, onTheWay, readMinds, refit, runUp, SceneSchema, tableOf, wentWell, throwsOf, type SceneTable, type Bar, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
@@ -32,7 +33,7 @@ export interface Snapshot {
 const LONGEST = 5000
 interface Film { events: GameEvent[]; after: GameState }
 
-export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, Bar>; portraits?: Record<string, Portrait> }
+export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, Bar>; portraits?: Record<string, Portrait>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null }
 
 export class Session {
   readonly scene: Scene
@@ -58,12 +59,19 @@ export class Session {
   around: ((state: GameState) => AnyCommand[]) | null = null
   /** Heroes who are far from the fight run there by themselves. */
   runs = true
+  /** What everybody thinks whom nobody leads. Null: there is no fight, or they still have to make up their minds. */
+  #minds: Minds | null
+  #table: SceneTable
+  /** The last thought of the mind that acts now, for whoever wants to know why. */
+  thought: Thought | null = null
   /** Goes around every piece of work of the rules, so that a hang or an error can be traced to it. `think`: the AI chooses. */
   watch: <T>(command: { type: string; actor?: string }, work: () => T) => T = (_, work) => work()
   /** Waits for the end of an action that asks the player something. */
   #finished: ((events: GameEvent[]) => void) | null = null
 
-  constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {}, portraits = {} }: Beginning) {
+  constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {}, portraits = {}, minds = null }: Beginning) {
+    this.#minds = minds
+    this.#table = tableOf(scene, ids, content)
     this.bars = bars
     this.portraits = portraits
     this.ids = ids
@@ -105,6 +113,8 @@ export class Session {
     this.score.stop()
     this.#told = 0
     this.#standing = []
+    this.#minds = null
+    this.thought = null
     this.#set({ state, shown: state, question: null, busy: false, notice: null })
     this.score.close()
     this.#say(events, state)
@@ -209,6 +219,7 @@ export class Session {
   async perform(commands: (AnyCommand & { actor: string })[]): Promise<{ well: boolean; problem: string | null }[]> {
     const results: { well: boolean; problem: string | null }[] = []
     let films: Film[] = []
+    const said: Said[] = []
     this.#skipped = false
     const project = async () => {
       const last = films.at(-1)
@@ -216,6 +227,7 @@ export class Session {
       await this.#show(films)
       films = []
       if (this.#closed) return
+      this.#hear(said.splice(0), last.after)
       this.#screen.setActors(actorsOf(last.after, this.content))
       this.#set({ shown: last.after })
     }
@@ -245,7 +257,9 @@ export class Session {
         this.#finished = null
         this.#set({ busy: true })
       } else {
+        this.#mindful(this.#now.state)
         this.#set({ state: result.state })
+        said.push(...this.#ponder(events, result.state, command.actor))
         films.push({ events, after: result.state })
       }
       results.push({ well: wentWell(events, this.#now.state, this.content, side), problem: null })
@@ -261,12 +275,16 @@ export class Session {
       return this.#set({ notice: `Not possible: ${result.reason}.`, busy: false })
     }
     const after = result.status === 'question' ? result.preview : result.state
+    const before = this.#now.state
+    const minds = before.encounter && before.encounter.winner === null ? this.#mindful(before) : null
     const fresh = result.events.slice(this.#told)
     this.#told = result.status === 'question' ? result.events.length : 0
     this.#set({ state: result.state, busy: true, notice: null })
+    const said = result.status === 'done' && minds ? this.#ponder(result.events, result.state, currentActor(before.encounter!)) : []
     this.#skipped = false
     await this.#show([{ events: fresh, after }])
     if (this.#closed) return
+    this.#hear(said, after)
     this.#screen.setActors(actorsOf(after, this.content))
     // Someone may have changed hands meanwhile, so the newest state counts.
     this.#set({ shown: result.status === 'question' ? after : this.#now.state, busy: false })
@@ -278,7 +296,7 @@ export class Session {
   /** What is answered without the player: standing answers, and whatever the AI has to say. */
   #choiceFor(question: Question, preview: GameState): string | null {
     const standing = this.#standing.find((s) => s.creature === question.decider && s.kind === question.kind && question.options.some((o) => o.id === s.choice))
-    return standing?.choice ?? (preview.creatures[question.decider]?.controller === 'ai' ? decide(question, preview, this.content) : null)
+    return standing?.choice ?? (preview.creatures[question.decider]?.controller === 'ai' ? decide(question, preview, this.#mindful(preview), this.#table) : null)
   }
   async #asked({ question, preview }: { question: Question; preview: GameState }): Promise<void> {
     const choice = this.#choiceFor(question, preview)
@@ -292,6 +310,7 @@ export class Session {
       const { state, question } = this.#now
       const actor = state.encounter && state.encounter.winner === null ? currentActor(state.encounter) : null
       if (this.#closed || question || this.#now.busy || !actor) return
+      this.#mindful(state)
       const news = this.around?.(state) ?? []
       if (news.length > 0) {
         for (const command of news) if (this.#now.state.encounter?.winner === null) await this.#take(this.#execute(this.#now.state, command))
@@ -299,11 +318,47 @@ export class Session {
       }
       const alone = state.creatures[actor]!.controller !== 'ai'
       if (alone && !(this.runs && this.around && onTheWay(state, actor, this.content))) return
-      const before = state
-      await this.#take(this.#execute(state, this.watch({ type: 'think', actor }, () => (alone ? runUp : chooseCommand)(state, actor, this.content))))
-      // A rejected order would come again and again.
-      if (this.#now.state === before) return void (await this.#take(this.#execute(before, { type: 'end-turn', actor })))
+      let result = this.#execute(state, this.watch({ type: 'think', actor }, () => (alone ? runUp(state, actor, this.content) : this.#next(state, actor))))
+      // What it believed was wrong, or somebody runs into a wall: a refused order would come again and again.
+      if (result.status === 'rejected') result = this.#execute(state, { type: 'end-turn', actor })
+      await this.#take(result)
+      if (this.#now.state === state) return
     }
+  }
+
+  // ---- those whom nobody leads ----
+
+  /** How clever they are: "easy", "normal" or "hard". Counts from their next thought on. */
+  get difficulty(): string { return this.#table.difficulty.name }
+  set difficulty(name: string) {
+    if (name !== this.difficulty) this.#table = tableOf(this.scene, this.ids, this.content, (DIFFICULTIES as Record<string, SceneTable['difficulty']>)[name] ?? DIFFICULTIES.normal)
+  }
+  get minds(): Minds | null { return this.#minds }
+  get table(): SceneTable { return this.#table }
+  #thinks = (id: string): boolean => this.#now.state.creatures[id]?.controller === 'ai'
+  /** Before anything happens in a fight, everybody has a plan. */
+  #mindful(state: GameState): Minds {
+    if (this.#minds) return this.#minds
+    const told = makeUpMinds(state, this.#table, this.#thinks, seedOf(state))
+    this.#hear(told.said, state)
+    return (this.#minds = told.minds)
+  }
+  #next(state: GameState, actor: string): AnyCommand {
+    this.thought = think(state, actor, this.#mindful(state), this.#table)
+    this.#minds = this.thought.minds
+    this.#hear(this.thought.said, state)
+    return this.thought.command
+  }
+  /** Something has happened: they see it, learn from it, and make new plans. */
+  #ponder(events: GameEvent[], state: GameState, acted: string | null): Said[] {
+    if (!state.encounter || !this.#minds) return []
+    const told = goOnThinking(state, events, this.#minds, this.#table, this.#thinks, acted)
+    this.#minds = told.minds
+    return told.said
+  }
+  #hear(said: Said[], state: GameState): void {
+    const lines = describeSaid(said, state, this.content).map((line) => ({ ...line, seq: this.#lineId++ }))
+    if (lines.length > 0) this.#set({ log: [...this.#now.log, ...lines].slice(-LONGEST) })
   }
 
   // ---- saving ----
@@ -311,13 +366,16 @@ export class Session {
   /** With `find`, the pictures of the portraits are written along, so the text is complete by itself. */
   save(find: (id: string) => string | undefined = () => undefined, more: Record<string, unknown> = {}): string {
     const pictures = packed([...Object.values(this.portraits), ...this.scene.creatures.flatMap((c) => (c.portrait ? [c.portrait] : []))], find)
-    return JSON.stringify({ format: 'fukuro-studio-save', scene: this.scene, ids: this.ids, bars: this.bars, portraits: this.portraits, pictures, log: this.#now.log.slice(-300), game: JSON.parse(saveGame(this.#now.state)), ...more })
+    return JSON.stringify({ format: 'fukuro-studio-save', scene: this.scene, ids: this.ids, bars: this.bars, portraits: this.portraits, pictures, log: this.#now.log.slice(-300), minds: this.#minds, game: JSON.parse(saveGame(this.#now.state)), ...more })
   }
 }
 
+/** The minds have dice of their own. Where they begin says nothing about those of the fight. */
+const seedOf = (state: GameState): number => [...JSON.stringify([state.clock, state.encounter?.positions])].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 0x01000193), 0x811c9dc5)
+
 export type LoadedSession = ({ ok: true; notes: string[]; pictures: Pictures; /** What a story has saved along. */ tale?: unknown } & Beginning) | { ok: false; problems: string[] }
 export function readSave(text: string, content: Content): LoadedSession {
-  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; portraits?: unknown; pictures?: unknown; game?: unknown; tale?: unknown }
+  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; portraits?: unknown; pictures?: unknown; game?: unknown; tale?: unknown; minds?: unknown }
   try {
     raw = JSON.parse(text)
   } catch {
@@ -331,5 +389,5 @@ export function readSave(text: string, content: Content): LoadedSession {
   const portraits = z.record(z.string(), PortraitSchema).safeParse(raw.portraits ?? {})
   const game = loadGame(JSON.stringify(raw.game), content)
   if (!game.ok) return game
-  return { ok: true, scene: scene.data, ids: known.data ?? {}, bars: bars.data ?? {}, portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: game.notes, tale: raw.tale }
+  return { ok: true, scene: scene.data, ids: known.data ?? {}, bars: bars.data ?? {}, portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: game.notes, tale: raw.tale, minds: readMinds(raw.minds) }
 }

@@ -1,0 +1,4 @@
+id: kind.undead
+name: Undead
+text: Fears nothing, for the worst has already happened.
+values: { courage: 1, flees: false, begs: false }

@@ -16,3 +16,4 @@ attacks:
   - { name: Bite, damage: 1d6, types: [piercing, slashing, bludgeoning], features: [feature.tripping-bite] }
 features: [feature.low-light-vision, feature.natural-weapons, feature.four-legs]
 skills: { perception: 4, stealth: 4 }
+traits: [trait.pack-hunter]

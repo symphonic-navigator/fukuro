@@ -18,3 +18,6 @@ attacks:
   - { name: Bite, damage: 1d4, types: [piercing, slashing, bludgeoning] }
 features: [feature.darkvision, feature.natural-weapons, feature.demon-traits, feature.reduction-5-good-cold-iron, feature.toughness, feature.foul-cloud]
 skills: { escape-artist: 5, perception: 5, stealth: 5 }
+kind: kind.fiend
+traits: [trait.brute]
+values: { courage: 0.4, comradeship: 0.2, teamwork: 0.2 }

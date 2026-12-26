@@ -6,3 +6,4 @@ target: { kind: square, range: 30 }
 uses: clerks
 handler: summon
 params: { creatures: [creature.lemure], rounds: 20 }
+worth: 12

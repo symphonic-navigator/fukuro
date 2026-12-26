@@ -548,7 +548,7 @@ export function escapeProblem(w: World, id: string): { by: string; feet: number 
   return by === undefined ? null : { by, feet }
 }
 /** Out of the fight, alive. */
-export function escape(w: World, ids: string[]): void {
+export function escape(w: World, ids: string[], how: 'escaped' | 'spared' = 'escaped'): void {
   const encounter = fight(w)
   const acting = currentActor(encounter)
   for (const id of ids) {
@@ -559,7 +559,7 @@ export function escape(w: World, ids: string[]): void {
     encounter.waiting = encounter.waiting.filter((other) => other !== id)
     encounter.gone.push(id)
     w.touch()
-    w.log({ type: 'left', who: id, how: 'escaped' })
+    w.log({ type: 'left', who: id, how })
   }
   if (acting !== null && ids.includes(acting)) encounter.current--
   if (!checkVictory(w) && acting !== null && ids.includes(acting)) nextTurn(w)

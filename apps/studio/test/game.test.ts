@@ -153,9 +153,9 @@ test('a walk over many squares is one cue, so that the figure can round its corn
 })
 test('the log keeps quiet until the die lies, and says the same in the end', async () => {
   const s = scene()
-  const plain = open(s, 6)
+  const plain = open(s, 7)
   await plain.session.start()
-  const { session, screen } = open(s, 6)
+  const { session, screen } = open(s, 7)
   let rolls = 0
   Object.assign(screen, { async roll(throws: { natural: number; bonus: number }[]) {
     rolls += throws.length
@@ -187,4 +187,40 @@ test('skipping ends all dice and films of one action, and nothing is lost', asyn
   expect(session.snapshot.log.map((l) => l.text)).toEqual(plain.session.snapshot.log.map((l) => l.text))
   expect(screen.actors).toEqual(plain.screen.actors)
   expect(screen.cues.some((c) => c.type === 'strike')).toBe(false)
+})
+test('those whom nobody leads have a plan before they act, and a saved fight keeps it', async () => {
+  const s = scene({ creatures: [{ key: 'a', hero: hero('fighter', 3), at: [2, 4] }, { key: 'c', monster: 'creature.ogre', at: [9, 4] }] as Scene['creatures'] })
+  const { session } = open(s, 4)
+  await session.start()
+  const ogre = session.ids['c']!
+  if (session.snapshot.question) await session.reply('no')
+  expect(session.minds!.by[ogre]!.intention).toMatchObject({ what: { key: expect.any(String) } })
+  const saved = readSave(session.save(), content)
+  if (!saved.ok) throw new Error('unreadable')
+  expect(saved.minds).toEqual(session.minds)
+  expect(new Session(content, new Quiet(), saved).minds).toEqual(session.minds)
+  // A save from before there were minds.
+  const old = JSON.parse(session.save()) as Record<string, unknown>
+  delete old['minds']
+  expect(readSave(JSON.stringify(old), content)).toMatchObject({ ok: true, minds: null })
+})
+test('a coward without a way out begs, and the player decides', async () => {
+  const s = scene({ size: [6, 6], creatures: [{ key: 'a', hero: hero('fighter', 5), at: [1, 1] }, { key: 'c', monster: 'creature.orc', at: [0, 0], traits: ['trait.coward'], values: { courage: 0 } }, { key: 'd', monster: 'creature.orc', at: [3, 3], traits: ['trait.coward'], values: { courage: 0 } }] as Scene['creatures'] })
+  const { session } = open(s, 4)
+  await session.start()
+  const hero1 = session.ids['a']!
+  let asked = 0
+  for (let i = 0; i < 40 && session.real.state.encounter!.winner === null; i++) {
+    const { question, state } = session.real
+    if (question?.kind === 'mercy') { asked++; expect(question.options.map((o) => o.id)).toEqual(['spare', 'refuse']); await session.reply('spare') }
+    else if (question) await session.reply(question.options.at(-1)!.id)
+    else {
+      const target = Object.keys(state.encounter!.positions).find((id) => id !== hero1)!
+      await session.order({ type: 'attack', actor: hero1, target, weapon: Object.values(state.items).find((it) => it.where.at === 'worn' && it.where.creature === hero1 && it.where.slot === 'main-hand')!.id })
+      if (session.real.state === state) await session.order({ type: 'end-turn', actor: hero1 })
+    }
+  }
+  expect(asked).toBeGreaterThan(0)
+  expect(session.real.state.encounter!.winner).toBe('heroes')
+  expect(session.real.log.map((l) => l.text).join('\n')).toMatch(/begs for mercy, and is spared/)
 })
