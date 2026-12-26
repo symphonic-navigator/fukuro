@@ -1,5 +1,5 @@
 // What somebody notices, and how it becomes the picture they think with. This is the only place that reads the truth.
-import { change, FeatureSchema, look, seededDice, sees, space, type Content, type Feature, type GameEvent, type GameState, type Point, type World } from '@fukuro/rules'
+import { change, FeatureSchema, look, seededDice, sees, space, type Content, type Feature, type GameEvent, type GameState, type ItemState, type Point, type World } from '@fukuro/rules'
 import { type Health, type Known, type MindState } from './state.ts'
 import type { Dials } from './dials.ts'
 
@@ -134,8 +134,11 @@ export function imagine(truth: GameState, content: Content, me: string, mind: Mi
   const creatures = Object.fromEntries(Object.entries(truth.creatures).filter(([id, c]) => here.includes(id) || (c.side === side && c.link)))
   const thin: GameState = {
     ...truth, creatures, secrets: {}, party: [], pending: null, dice: seededDice(1),
-    items: Object.fromEntries(Object.entries(truth.items).filter(([, i]) => i.where.at !== 'ground' && creatures[i.where.creature] && (!strangers.has(i.where.creature) || i.where.at === 'worn')).map(([id, i]) =>
-      [id, i.where.at !== 'ground' && strangers.has(i.where.creature) ? { ...i, name: null, enhancement: 0, properties: [], masterwork: false } : i])),
+    items: Object.fromEntries(Object.entries(truth.items).flatMap(([id, i]): [string, ItemState][] => {
+      if ((i.where.at !== 'worn' && i.where.at !== 'carried') || !creatures[i.where.creature]) return []
+      if (!strangers.has(i.where.creature)) return [[id, i]]
+      return i.where.at === 'worn' ? [[id, { ...i, name: null, enhancement: 0, properties: [], masterwork: false }]] : []
+    })),
     encounter: {
       ...encounter, ready: {}, positions: Object.fromEntries(here.map((id) => [id, strangers.has(id) ? { ...mind.known[id]!.at! } : encounter.positions[id]!])),
       order: encounter.order.filter((e) => here.includes(e.creature)), current: Math.max(0, encounter.order.filter((e) => here.includes(e.creature)).findIndex((e) => e.creature === me)),

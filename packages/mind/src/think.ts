@@ -139,8 +139,15 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
   // Each deed gets one close look before any gets a second.
   const seen = new Map<string, number>()
   const limit = Math.max(1, Math.round(dials.breadth))
-  const chosen = rough.map((r) => { const key = `${r.deed.kind} ${r.deed.key} ${r.deed.option ? space.keyOf(r.deed.aim!.at ?? start) : r.deed.weapon}`; const n = seen.get(key) ?? 0; seen.set(key, n + 1); return { ...r, order: r.points - 0.15 * n } })
-    .sort((a, b) => b.order - a.order).slice(0, limit)
+  const count = (key: string) => { const n = seen.get(key) ?? 0; seen.set(key, n + 1); return n }
+  const chosen = rough.map((r) => {
+    const { deed } = r
+    const same = `${deed.kind} ${deed.key}`
+    const again = count(`${same} ${deed.option ? space.keyOf(deed.aim!.at ?? start) : deed.weapon}`)
+    // Twenty ways to aim one spell are still one idea.
+    const ways = again === 0 ? count(same) : seen.get(same)!
+    return { ...r, order: r.points * 0.88 ** ways - 0.15 * again }
+  }).sort((a, b) => b.order - a.order).slice(0, limit)
 
   const found: Candidate[] = []
   for (const { deed, spot } of chosen) {
@@ -243,7 +250,8 @@ function pick(j: Judge, all: readonly Candidate[]): Candidate | null {
   if (!best || best.points <= 0) return best ?? null
   const deeds = new Map<string, Candidate[]>()
   for (const c of all) deeds.set(c.deed.key, [...(deeds.get(c.deed.key) ?? []), c])
-  const heads = [...deeds.values()].map((list) => list[0]!).filter((c) => c.points > 0 && c.points >= best.points * 0.5)
+  // The more erratic, the wilder the ideas that stay in.
+  const heads = [...deeds.values()].map((list) => list[0]!).filter((c) => c.points > 0 && c.points >= best.points * (0.55 - 0.4 * dials.temperature))
   const what = soft(heads, dials.temperature * 0.6 * Math.max(0.5, best.points), mind)
   const ways = deeds.get(what.deed.key)!
   return soft(ways.filter((c) => c.points >= what.points - 0.1 && c.points >= what.points * 0.7), dials.temperature * 0.2, mind)
@@ -379,7 +387,7 @@ export function think(state: GameState, me: string, before: Minds, table: Table)
     })
     lead(truth, me, minds, table, j, said)
 
-    const scared = moodOf(truth, j, o, said)
+    const scared = moodOf(truth, j, o, said, minds, table)
     if (scared) return end(scared)
     if (o.standUp === null) return end({ type: 'stand-up', actor: me })
     if (o.fullAttack.running && o.fullAttack.problem === null) {
@@ -422,7 +430,7 @@ function goOn(j: Judge, o: Options): AnyCommand | null {
   return null
 }
 /** Running, begging, or fighting on in a corner. Null: it fights. */
-function moodOf(truth: World, j: Judge, o: Options, said: Said[]): AnyCommand | null {
+function moodOf(truth: World, j: Judge, o: Options, said: Said[], minds: Minds, table: Table): AnyCommand | null {
   const { w, me, dials, mind, foes } = j
   if (!dials.flees && !dials.begs) return null
   if (mind.mood === 'fights') {
@@ -450,7 +458,14 @@ function moodOf(truth: World, j: Judge, o: Options, said: Said[]): AnyCommand | 
   if (mind.mood !== 'cornered') { mind.mood = 'cornered'; said.push({ who: me, what: 'cornered' }) }
   if (dials.begs && !mind.begged) {
     const to = [...foes].filter((id) => truth.state.encounter!.positions[id]).sort((a, b) => w.distance(me, a) - w.distance(me, b) || (a < b ? -1 : 1))[0]
-    if (to) { mind.begged = true; return { type: 'beg', actor: me, to } }
+    if (to) {
+      // One may speak for all who have had enough as well. A leader speaks for everybody who wants to live.
+      const { key } = membership(truth, me, table)
+      const leads = minds.groups[key]?.leader === me
+      const others = allies(truth, me).filter((id) => truth.isOwn(id, me) && truth.isUp(id) && truth.state.encounter!.positions[id] && membership(truth, id, table).key === key && table.dials(truth, id).begs && !mindOf(minds, id).begged && (leads || mindOf(minds, id).mood !== 'fights'))
+      for (const id of [me, ...others]) mindOf(minds, id).begged = true
+      return { type: 'beg', actor: me, to, for: others }
+    }
   }
   return null
 }

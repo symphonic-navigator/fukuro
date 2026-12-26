@@ -1,6 +1,6 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, act, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, characterOf, coats, endFight, facingTo, factionsOf, fightRound, inReach, inTouch, isFoe, isHidden, middleOf, nameOfObject, partsNow, partsOfCheck, sceneWorld, settlePlaces, sideOf, stanceOf, strideOf, unawareOf, usesOf, visible, watchedSquares,
+  SEQUENCE_OUTCOME, act, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, characterOf, coats, endFight, facingTo, factionsOf, fightRound, itemsThatMatter, inReach, inTouch, isFoe, isHidden, middleOf, nameOfObject, partsNow, partsOfCheck, sceneWorld, settlePlaces, sideOf, stanceOf, strideOf, unawareOf, usesOf, visible, watchedSquares,
   type Coat, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
 } from '@fukuro/crpg'
 import { cutSquares, type Ground, type Location } from '@fukuro/world'
@@ -138,7 +138,8 @@ export class Tale {
       const places = Object.fromEntries(old.map(([id, { x, y }]) => { const half = sideOf(game.world.game, content, id) / 2; return [id, { x: x + half, y: y + half, layer: 0, height: 0, facing: 0 }] }))
       return { ...game, world: settlePlaces({ ...game.world, ids: { ...ids, ...game.world.ids }, places: { ...game.world.places, ...places } }, this.deps) }
     }
-    this.deps = { scene, ground, content, factions: factionsOf(story) }
+    const matter = itemsThatMatter(story)
+    this.deps = { scene, ground, content, factions: factionsOf(story), matters: (item) => matter.has(item) }
     session.around = (state) => this.#around(state)
     if (saved) {
       this.game = load(saved.story)

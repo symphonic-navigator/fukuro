@@ -3,7 +3,7 @@ import { BAG, change, container, itemsIn, look, type Content, type GameState, ty
 import type { Ground, Location } from '@fukuro/world'
 import { belongsToParty, moneyIn, moveItems, type GoodsDeps, type Moved } from './goods.ts'
 import { purseOf } from './party.ts'
-import { placeAt, placeOfSquare, REACH, type Pile } from './run.ts'
+import { placeAt, placeOfSquare, REACH, type Pile, type RunDeps } from './run.ts'
 import type { StoryWorld } from './story.ts'
 
 /** One click opens everything this close to what was clicked, in squares. */
@@ -59,6 +59,19 @@ export function layLoot(before: StoryWorld, fought: GameState, after: StoryWorld
     if (ours.includes(item.id) || item.where.at !== 'ground') continue
     const at = map && item.where.point ? placeOfSquare(ground, map, item.where.point as Point, 1) : leader
     if (at) world = layDown(world, content, ground, at, [item.id], Infinity)
+  }
+  return world
+}
+
+/** Whoever got away is gone for good. What the story still needs of theirs lies where they were seen last. */
+export function letGo(before: StoryWorld, gone: readonly string[], { ground, content, matters = () => false }: Pick<RunDeps, 'ground' | 'content' | 'matters'>): StoryWorld {
+  let world = before
+  for (const id of gone) {
+    const at = world.places[id]
+    const dropped = Object.values(world.game.items).filter((i) => (i.where.at === 'worn' || i.where.at === 'carried') && i.where.creature === id && matters(i.base)).map((i) => i.id)
+    if (at && dropped.length > 0) world = layDown(world, content, ground, at, dropped, Infinity)
+    const { [id]: _, ...places } = world.places
+    world = { ...world, places }
   }
   return world
 }

@@ -1,6 +1,6 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
 import { addItem, answer, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, whyNot, type Command, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
-import { createStory, nameOf, readContent, type AnyHook, type Story } from '@fukuro/story'
+import { createStory, nameOf, readContent, type AnyHook, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
 import { joinParty, leaveParty } from './party.ts'
@@ -271,12 +271,20 @@ export function afterFight(before: StoryWorld, fought: GameState, content: Conte
   const fates = Object.entries(before.creatures).flatMap(([character, creature]): OutsideEvent[] => {
     const [was, now] = [before.game.creatures[creature], fought.creatures[creature]]
     if (!was || !now || was.dead) return []
+    // Whoever has got away, or was spared, does not come back.
+    if (fought.encounter?.gone.includes(creature) && now.side !== HEROES && !before.game.party.some((m) => m.creature === creature)) return [{ type: 'fate', character, is: 'departed', ...(main === undefined ? {} : { by: characterOf(before, main) }) }]
     const down = now.dead ? 'dead' : look(fought, content, (w) => w.isUp(creature)) ? null : 'unconscious'
     return down === null ? [] : [{ type: 'fate', character, is: down, ...(main === undefined ? {} : { by: characterOf(before, main) }) }]
   })
   const { winner, outcome } = fought.encounter ?? {}
   const how = outcome === 'fled' || outcome === 'parted' ? outcome : winner === HEROES ? 'won' : 'lost'
   return { world: { ...before, game: { ...fought, encounter: null } }, events: [...fates, { type: 'action', action: 'fight', outcome: how }] }
+}
+
+/** The items that quests, dialogues and rules of a story ask about or take. */
+export function itemsThatMatter(story: { content: StoryContent }): Set<string> {
+  const text = JSON.stringify((['quest', 'dialogue', 'contribution'] as const).flatMap((kind) => story.content.all(kind) as unknown[]))
+  return new Set([...text.matchAll(/"((?:item|group)\.[a-z0-9-]+)"/g)].flatMap((m) => story.content.members(m[1]!)))
 }
 
 /** All items of the rules for a story, so that it can give away a longsword without describing it. For readContent(). */
