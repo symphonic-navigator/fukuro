@@ -1,0 +1,19 @@
+id: dialogue.gatekeeper
+summary: The gatekeeper at night. The party wants to go through.
+voice: character.gatekeeper
+start:
+  - { to: open, when: { state: state.gate-open } }
+  - { to: halt }
+nodes:
+  - id: halt~g1a7ke
+    text: "Halt. This is a gate."
+    options:
+      - id: open-up~g2b8mw
+        text: Would you open it?
+        to: asked
+      - { id: later~g3c9nx, text: "So it is. Good night.", leave: true }
+  - id: asked~g4d2py
+    text: "You are the first to ask. The others all climb over."
+    effects: [{ set: state.gate-open, to: true }]
+    to: end
+  - { id: open~g5e3qz, text: "It is open. The rest of the story you have to write yourself.", to: end }

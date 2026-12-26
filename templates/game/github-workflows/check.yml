@@ -1,0 +1,25 @@
+name: Check
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: game }
+    steps:
+      - uses: actions/checkout@v5
+        with: { path: game }
+      - uses: actions/checkout@v5
+        with: { repository: symphonic-navigator/fukuro, path: fukuro }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: game/package.json }
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: node setup.ts
+      - run: pnpm check
+      # Does it pack into a player as well?
+      - run: pnpm player

@@ -1,0 +1,61 @@
+# Bring old saves up to date
+
+Use this before you release a version of a game in which something has another name or is gone that a save knows: a state, a character, an item, a place, a scene.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `saves.ts` in the folder of the game | One step for each change, the oldest first |
+| `game.yaml` | A higher `version` |
+
+## Steps
+
+1. Look whether a step is needed at all. New people, quests, items and scenes need none. A step is needed for:
+
+   | What changed | Tool |
+   |---|---|
+   | An ID has another name | `rename('state.old', 'state.new')`. It goes through the whole save: the story, the bags, the scene |
+   | A scene that was begun already shall look as it does now | `save.scene = scene('first-scene')`, with the name of the file. A save carries the scene it was made in |
+   | Something else has to be different | Change the save itself |
+
+2. Write the step at the **end** of the list:
+
+   ```ts
+   // saves.ts
+   import type { SaveStep } from '@fukuro/game'
+
+   export const saves: SaveStep[] = [
+     // 0.2.0: the ferry became a bridge.
+     (save, { rename }) => {
+       rename('state.ferry-paid', 'state.toll-paid')
+       return save
+     },
+     // 0.3.0: the gate has a second lamp.
+     (save, { scene }) => {
+       if (save.scene.name === 'At the Gate') save.scene = scene('first-scene')
+       return save
+     },
+   ]
+   ```
+
+3. Raise `version` in `game.yaml`.
+
+A save remembers how many steps it has behind it. When it is loaded, it goes through the others, one after the other. Before a new version writes over a save for the first time, the player keeps a copy of the old one, and offers it beside the save.
+
+## Check
+
+```sh
+pnpm check
+pnpm play   # load a save of the old version: under "Load", "From a file"
+```
+
+It loads and says "The save was brought up to date for this version of the game." Without a save of the old version you have checked nothing: keep one of every release, `Save and load` writes it into a file.
+
+## Pitfalls
+
+- Never change, remove or reorder a step that was released. Only new ones at the end.
+- From old to new only. A save of a newer version is refused, with a sentence that says so.
+- A step gets the save as plain data and has to return it. If it throws, the save stays as it is, and the player reads what went wrong.
+- People who are new in a scene do not come by themselves when a step puts the new scene into the save: whoever stands there is part of the state of the rules. They are there in new games.
+- Changes in the rules and in the engine bring their own steps. You need none for those.

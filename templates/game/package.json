@@ -1,0 +1,29 @@
+{
+  "name": "__ID__",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "setup": "node setup.ts",
+    "dev": "node __ENGINE__/scripts/game.ts . dev",
+    "studio": "node __ENGINE__/scripts/game.ts . studio",
+    "build": "node __ENGINE__/scripts/game.ts . build",
+    "play": "node __ENGINE__/scripts/game.ts . play",
+    "player": "node __ENGINE__/scripts/game.ts . player",
+    "check": "tsc -p . && node __ENGINE__/scripts/game.ts . check",
+    "story": "node __ENGINE__/scripts/game.ts . story",
+    "new": "node __ENGINE__/scripts/game.ts . new",
+    "explain": "node __ENGINE__/scripts/game.ts . explain",
+    "validate": "node __ENGINE__/scripts/game.ts . validate",
+    "sim": "node __ENGINE__/scripts/game.ts . sim"
+  },
+  "dependencies": {
+    "@fukuro/crpg": "link:__ENGINE__/packages/crpg",
+    "@fukuro/game": "link:__ENGINE__/packages/game",
+    "@fukuro/rules": "link:__ENGINE__/packages/rules",
+    "@fukuro/stories": "link:__ENGINE__/stories",
+    "@fukuro/story": "link:__ENGINE__/packages/story"
+  },
+  "devDependencies": { "@types/node": "26.6.12", "typescript": "7.1.2" }
+}

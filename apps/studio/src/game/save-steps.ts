@@ -1,13 +1,7 @@
 // The envelope of a save: scene, bars, portraits, and which game it belongs to. The rules and the story inside of it have versions of their own.
-/** What a step of a game gets beside the save. */
-export interface StepTools {
-  /** A scene as this version of the game has it, by the name of its file. A save carries the scene it was made in. */
-  scene(file: string): Record<string, any>
-  /** Gives a thing another ID, wherever it stands in the save: as a value, as a name of a field, in the rules and in the story. */
-  rename(old: string, now: string): void
-}
-/** Turns what one version has saved into what the next one would have. It gets a copy and may change it. */
-export type SaveStep = (save: Record<string, any>, tools: StepTools) => Record<string, any>
+import type { SaveStep, StepTools } from '@fukuro/game'
+
+export type { SaveStep, StepTools }
 export interface PlayedGame { id: string; /** For people. What counts for steps is how many there are. */ version: string; steps: readonly SaveStep[]; /** The scenes of the game as it is now. */ scene?: StepTools['scene'] }
 
 /** The step at n lifts an envelope of version n. Before there were versions, it was 0. */

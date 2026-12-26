@@ -1,0 +1,5 @@
+# What makes this folder a game. Every field: __ENGINE__/docs/cookbook/start-a-game.md
+id: __ID__
+name: __NAME__
+version: 0.1.0
+start: first-scene

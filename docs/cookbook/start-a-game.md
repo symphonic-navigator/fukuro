@@ -4,19 +4,30 @@ Use this when a game shall live outside of this repository, with its own scenes,
 
 ## Files
 
+`node scripts/new-game.ts ../my-game "My Game"` in the engine writes all of this at once, with a first scene, a conversation, a check for the CI and a guide for agents. Files that are there already stay as they are, so it also works in a repository that was just made.
+
 | File | What you do there |
 |---|---|
-| `game.yaml` | The name of the game and its first scene. It makes a folder a game |
+| `game.yaml` | The name of the game, its version and its first scene. It makes a folder a game |
 | `package.json` | Links to the packages of the engine, and short names for its tools |
 | `scenes/*.yaml` | The scenes: [play-a-story-in-the-studio.md](play-a-story-in-the-studio.md) |
 | `stories/<name>/` | The stories: [start-a-story.md](start-a-story.md) |
 | `music/` | Recordings, lists of tracks and scripts that choose: [add-music-to-a-scene.md](add-music-to-a-scene.md). Not needed at the beginning |
 | `code/` | Shaders, shows, looks, panels and screens of its own: [add-game-code.md](add-game-code.md). Not needed at the beginning |
+| `saves.ts` | Steps for old saves: [bring-old-saves-up-to-date.md](bring-old-saves-up-to-date.md). Not before the second release |
+| `icon.png` | The picture on the home screen: [put-a-game-online.md](put-a-game-online.md). Not needed |
 | `content/**/*.yaml` | Weapons, monsters, feats and so on that only this game has, on top of those of the engine. Not needed at the beginning |
 
 ## Steps
 
-1. Put the folder beside the engine, so that `../fukuro` leads to it from there, and install the engine once: `pnpm install` in `fukuro`.
+1. Install the engine once: `pnpm install` in `fukuro`. Then, in there:
+
+   ```sh
+   node scripts/new-game.ts ../my-game "My Game"
+   cd ../my-game && node setup.ts
+   ```
+
+   The folder may lie elsewhere too; the way to the engine is written into its files. The rest of the steps says what is in them, and helps with a game that has only a part of it.
 
 2. Write `game.yaml`. The `id` keeps the saves of several games apart, so never change it once somebody plays.
 
@@ -24,6 +35,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
    # game.yaml
    id: my-game
    name: My Game
+   version: 0.1.0
    start: first-scene
    ```
 
@@ -40,6 +52,8 @@ Use this when a game shall live outside of this repository, with its own scenes,
        "dev": "node ../fukuro/scripts/game.ts . dev",
        "studio": "node ../fukuro/scripts/game.ts . studio",
        "build": "node ../fukuro/scripts/game.ts . build",
+       "play": "node ../fukuro/scripts/game.ts . play",
+       "player": "node ../fukuro/scripts/game.ts . player",
        "check": "node ../fukuro/scripts/game.ts . check",
        "story": "node ../fukuro/scripts/game.ts . story",
        "new": "node ../fukuro/scripts/game.ts . new"
@@ -70,7 +84,8 @@ Use this when a game shall live outside of this repository, with its own scenes,
 pnpm check   # content, scenes and stories, with sentences about what is wrong
 pnpm dev     # the Studio with this game. Files that change on the disk show at once
 pnpm studio  # the same in a window of its own. Stories and content are read when it starts
-pnpm build   # a static page in dist
+pnpm play    # the finished game, without the Studio
+pnpm build   # the Studio with this game as a static page, in dist
 ```
 
 `pnpm check` says `Scenes: first-scene. All fine.`, and one line for each story that ends with `no errors, 0 warnings.`
