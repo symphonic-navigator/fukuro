@@ -108,9 +108,15 @@ export function lookOf(w: World, id: string): Look {
 }
 const SIZE_ORDER = ['fine', 'diminutive', 'tiny', 'small', 'medium', 'large', 'huge', 'gargantuan', 'colossal']
 
-export const SIDE_COLORS = { heroes: '#46b8a6', pet: '#8fd0ff', monsters: '#e0523f', bystanders: '#d9b45f' }
-export function colorOf(creature: CreatureState): string {
+export const SIDE_COLORS = { heroes: '#46b8a6', pet: '#8fd0ff', monsters: '#e0523f', bystanders: '#d9b45f', friends: '#9ad46a' }
+/** Friends of the party, also for a while: a truce, a faction that helps. */
+export function isFriend(w: World, id: string): boolean {
+  const hero = w.state.party.map((m) => m.creature).find((it) => w.state.encounter?.positions[it])
+  return hero !== undefined && w.creature(id).side !== w.creature(hero).side && w.state.encounter!.positions[id] !== undefined && w.isAlly(hero, id)
+}
+export function colorOf(w: World, creature: CreatureState): string {
   if (creature.side === 'heroes') return creature.link ? SIDE_COLORS.pet : SIDE_COLORS.heroes
+  if (isFriend(w, creature.id)) return SIDE_COLORS.friends
   return creature.side === 'bystanders' ? SIDE_COLORS.bystanders : SIDE_COLORS.monsters
 }
 export const postureOf = (w: World, id: string): ActorView['posture'] =>
@@ -122,7 +128,7 @@ export function healthOf(w: World, id: string): number {
 export function actorOf(w: World, id: string, at: { x: number; y: number; layer?: number }): ActorView {
   const creature = w.creature(id)
   return {
-    id, look: lookOf(w, id), at: { x: at.x, y: at.y, ...heightAt(w.state, at) }, space: SPACE[sizeOf(w, id)], color: colorOf(creature), label: creature.name,
+    id, look: lookOf(w, id), at: { x: at.x, y: at.y, ...heightAt(w.state, at) }, space: SPACE[sizeOf(w, id)], color: colorOf(w, creature), label: creature.name,
     health: healthOf(w, id), posture: postureOf(w, id), faint: Boolean(w.rule(id, 'invisible')),
   }
 }

@@ -1,6 +1,6 @@
 // The fight on the screen: order of turns, log, questions, dock and pages.
 import { currentActor, SLOTS } from '@fukuro/rules'
-import type { LogLine } from '@fukuro/crpg'
+import { sideName, type LogLine } from '@fukuro/crpg'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { Hint } from '../game/commander.ts'
 import type { Studio } from '../studio.ts'
@@ -165,7 +165,7 @@ function Ending({ studio }: { studio: Studio }) {
   const { winner, round } = shown.encounter!
   return (
     <div data-pad="ending" className="panel pointer-events-auto grid justify-items-center gap-3 px-6 py-4 text-center">
-      <h2 className="title text-4xl">{winner === 'heroes' ? 'The heroes win' : winner === 'monsters' ? 'The monsters win' : 'Nobody is left standing'}</h2>
+      <h2 className="title text-4xl">{winner === 'heroes' ? 'The heroes win' : winner === 'nobody' || winner === null ? 'Nobody is left standing' : winner === 'monsters' ? 'The monsters win' : `${sideName(winner)} win`.replace(/^the/, 'The')}</h2>
       <p className="text-dim">After {round} {round === 1 ? 'round' : 'rounds'}.</p>
       <div className="flex flex-wrap justify-center gap-2">
         <button className="btn btn-main" onClick={() => studio.play()}>Again, new dice</button>

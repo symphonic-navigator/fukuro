@@ -1,7 +1,7 @@
 // The scene that shows walking on floors: over the bridge and below it, up to the roof, through the hatch, the gate and the lever.
 import { readFileSync } from 'node:fs'
 import { BASE_ASSETS } from '@fukuro/assets-base'
-import { act, beginFight, foesHere, groundOf, prepare, sceneWorld, type Order, type StoryWorld } from '@fukuro/crpg'
+import { act, beginFight, groundOf, inTouch, prepare, sceneWorld, type Order, type StoryWorld } from '@fukuro/crpg'
 import { Catalog } from '@fukuro/render'
 import { loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
@@ -39,11 +39,11 @@ test('below the bridge, and over it', () => {
 })
 test('whoever is shut in takes no part in a fight', () => {
   const t = play()
-  expect(foesHere(t.world, deps)).toEqual([])
-  t.go(9, 18)
-  const near = foesHere(t.world, deps)
-  expect(near.length).toBe(3)
-  const begun = beginFight(t.world, near, deps)
+  const [goblin, skeleton] = ['g1', 'sk'].map((key) => t.world.ids[key]!)
+  expect(inTouch(t.world, deps, skeleton!)).toBe(false)
+  t.go(9, 15)
+  expect(inTouch(t.world, deps, goblin!)).toBe(true)
+  const begun = beginFight(t.world, [goblin!], deps)
   if (!begun.ok) throw new Error(begun.reason)
   expect(begun.state.encounter!.order.length).toBe(4 + 3)
 })

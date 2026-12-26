@@ -128,7 +128,7 @@ export class Commander {
     switch (shortcut.kind) {
       case 'attack': this.arm({ kind: 'attack', weapon: ability.weapon!, thrown: shortcut.thrown }); break
       case 'full-attack': this.arm({ kind: 'full-attack', style: shortcut.style }); break
-      case 'order': this.order(shortcut.order === 'total-defense' || shortcut.order === 'search' ? { type: shortcut.order, actor } : { type: 'ready', actor, trigger: shortcut.order }); break
+      case 'order': this.order(shortcut.order === 'escape' || shortcut.order === 'escape-all' ? { type: 'escape', actor, all: shortcut.order === 'escape-all' } : shortcut.order === 'total-defense' || shortcut.order === 'search' ? { type: shortcut.order, actor } : { type: 'ready', actor, trigger: shortcut.order }); break
       case 'spell': {
         const { spell, book, level } = shortcut
         if (aimless(spell)) this.order({ type: 'cast', actor, book, spell, level, defensive: this.defensive })

@@ -25,7 +25,7 @@ const WEAPONS: Record<string, GlyphName> = {
   greatsword: 'greatsword', falchion: 'sword', dagger: 'dagger', greataxe: 'greataxe', axe: 'axe', sword: 'sword', hammer: 'hammer', club: 'mace', mace: 'mace', flail: 'mace', glaive: 'spear', spear: 'spear', staff: 'staff', crossbow: 'crossbow', bow: 'bow', sling: 'sling',
 }
 const MOVES: Record<string, GlyphName> = {
-  charge: 'charge', step: 'step', withdraw: 'withdraw', trip: 'trip', disarm: 'disarm', 'bull-rush': 'shove', delay: 'hourglass', 'total-defense': 'guard', 'enemy-approaches': 'eye-near', 'enemy-casts': 'eye-spell', 'enemy-attacks': 'eye-blade', search: 'search',
+  charge: 'charge', step: 'step', withdraw: 'withdraw', trip: 'trip', disarm: 'disarm', 'bull-rush': 'shove', delay: 'hourglass', 'total-defense': 'guard', 'enemy-approaches': 'eye-near', 'enemy-casts': 'eye-spell', 'enemy-attacks': 'eye-blade', search: 'search', escape: 'withdraw', 'escape-all': 'wing',
 }
 const STEEL = '#e8dcc4', MOVE = '#f0c35a', TACTIC = '#9fbce0', STANCE = '#f09a5e', POTION = '#ff86a5'
 

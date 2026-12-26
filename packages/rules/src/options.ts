@@ -56,6 +56,9 @@ export interface Options {
   potions: { item: string; name: string; action: string; problem: string | null }[]
   standUp: string | null
   totalDefense: string | null
+  /** Getting out of the fight: alone, or everybody together. */
+  escape: string | null
+  escapeAll: string | null
   search: string | null
 }
 
@@ -127,6 +130,7 @@ export function optionsFor(w: World, actor: string): Options {
     }),
     standUp: w.has(actor, 'feature.prone') ? costProblem(w, actor, 'move') : 'is not on the ground',
     totalDefense: costProblem(w, actor, 'standard'),
+    escape: tooClose(w, actor, [actor]), escapeAll: tooClose(w, actor, w.present().filter((id) => w.isUp(id) && w.isOwn(id, actor))),
     search: COMMANDS.search.problem(w, { type: 'search', actor }),
   }
 }
@@ -147,4 +151,12 @@ function movement(w: World, actor: string, turn: Turn): Pick<Options, 'moves' | 
 /** The squares an area would cover, for the preview under the pointer. */
 export function areaPreview(w: World, actor: string, actionId: string, casterLevel: number, at: Point): Point[] {
   return areaOf(w, { actor, action: w.content.action(actionId), casterLevel }, at)
+}
+
+function tooClose(w: World, actor: string, leaving: string[]): string | null {
+  for (const id of leaving) {
+    const near = combat.escapeProblem(w, id)
+    if (near) return `${w.name(near.by)} is too close${id === actor ? '' : ` to ${w.name(id)}`}: it takes ${near.feet} feet`
+  }
+  return null
 }

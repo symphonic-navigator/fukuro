@@ -285,3 +285,25 @@ export function goAndSee(draft: Draft, id: string, to: Location, startled = true
 export const looksNow = (draft: Draft): boolean => draft.time % GLANCE === 0
 /** What the light is like where somebody stands, for the display. */
 export const lightWhere = (world: StoryWorld, deps: RunDeps, id: string): Light => (world.places[id] ? lightAt(deps.ground, world.places[id], lightOf(world, deps), { objects: world.objects }) : LIGHTS[2])
+/** Squares guards look at, for a hero who sneaks. Watched: plainly in sight. Glimpsed: one can stay hidden there, with luck. */
+export function watchedSquares(world: StoryWorld, deps: RunDeps, near: string, feet = 80): { watched: string[]; glimpsed: string[] } {
+  const middle = world.places[near]
+  if (!middle) return { watched: [], glimpsed: [] }
+  const { ground, content, scene } = deps
+  const lighting = lightOf(world, deps)
+  const seen = new Map<string, 'plain' | 'hidden'>()
+  const guards = gazes(world, deps, [near], feet)
+  const r = Math.ceil(feet / 5 / 2)
+  look(world.game, content, (w) => {
+    for (const { id } of guards) for (let y = Math.max(0, Math.floor(middle.y) - r); y <= Math.min(scene.size[1] - 1, Math.floor(middle.y) + r); y++) for (let x = Math.max(0, Math.floor(middle.x) - r); x <= Math.min(scene.size[0] - 1, Math.floor(middle.x) + r); x++) {
+      const at = ground.locate(x + 0.5, y + 0.5, middle.height)
+      if (!at) continue
+      const key = at.layer === 0 ? `${x},${y}` : `${x},${y},${at.layer}`
+      if (seen.get(key) === 'plain') continue
+      const { sight } = regard(w, world, deps, id, at, lighting, world.errands[id]?.do === 'search')
+      if (sight !== 'none') seen.set(key, sight)
+    }
+  })
+  const of = (what: 'plain' | 'hidden') => [...seen].filter(([, s]) => s === what).map(([key]) => key)
+  return { watched: of('plain'), glimpsed: of('hidden') }
+}

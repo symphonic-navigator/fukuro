@@ -4,7 +4,7 @@ import {
   type AnyCommand, type Content, type GameEvent, type GameState, type Question, type Result,
 } from '@fukuro/rules'
 import { packed, PortraitSchema, readPictures, type Pictures, type Portrait } from '@fukuro/portraits'
-import { BarSchema, chooseCommand, decide, describeAll, handOver, refit, SceneSchema, wentWell, throwsOf, type Bar, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
+import { BarSchema, chooseCommand, decide, describeAll, handOver, onTheWay, refit, runUp, SceneSchema, wentWell, throwsOf, type Bar, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
@@ -54,6 +54,10 @@ export class Session {
   #lineId = 0
   /** The turn that is being written down, if any. While it is, the snapshot shows how things would stand then. */
   readonly score: Score
+  /** The world around the fight: what happens there at the end of a round. */
+  around: ((state: GameState) => AnyCommand[]) | null = null
+  /** Heroes who are far from the fight run there by themselves. */
+  runs = true
   /** Waits for the end of an action that asks the player something. */
   #finished: ((events: GameEvent[]) => void) | null = null
 
@@ -156,6 +160,8 @@ export class Session {
     this.#screen.skip()
   }
   #skipped = false
+  /** The player leads the heroes who are far away, or lets them run. */
+  setRuns(on: boolean): void { this.runs = on; this.#set({}); void this.#go() }
   dismiss(): void { this.#set({ notice: null }) }
 
   #say(events: GameEvent[], state: GameState): void {
@@ -279,9 +285,16 @@ export class Session {
     for (;;) {
       const { state, question } = this.#now
       const actor = state.encounter && state.encounter.winner === null ? currentActor(state.encounter) : null
-      if (this.#closed || question || this.#now.busy || !actor || state.creatures[actor]!.controller !== 'ai') return
+      if (this.#closed || question || this.#now.busy || !actor) return
+      const news = this.around?.(state) ?? []
+      if (news.length > 0) {
+        for (const command of news) if (this.#now.state.encounter?.winner === null) await this.#take(execute(this.#now.state, command, this.content))
+        continue
+      }
+      const alone = state.creatures[actor]!.controller !== 'ai'
+      if (alone && !(this.runs && this.around && onTheWay(state, actor, this.content))) return
       const before = state
-      await this.#take(execute(state, chooseCommand(state, actor, this.content), this.content))
+      await this.#take(execute(state, alone ? runUp(state, actor, this.content) : chooseCommand(state, actor, this.content), this.content))
       // A rejected order would come again and again.
       if (this.#now.state === before) return void (await this.#take(execute(before, { type: 'end-turn', actor }, this.content)))
     }

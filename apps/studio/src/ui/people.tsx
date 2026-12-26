@@ -1,7 +1,7 @@
 // Faces, health and conditions of the creatures in a fight, as the parts of the interface want them.
 import { look, type GameState } from '@fukuro/rules'
 import type { Face, Picture } from '@fukuro/ui'
-import { SIDE_COLORS } from '../game/looks.ts'
+import { colorOf } from '../game/looks.ts'
 import { faceOf, symbolOfEffect, type Symbol } from '../game/symbols.ts'
 import { content, type Studio } from '../studio.ts'
 
@@ -15,7 +15,7 @@ export function personOf(state: GameState, id: string): Person {
   const creature = state.creatures[id]!
   const hero = creature.side === 'heroes'
   const person = look(state, content, (w): Person => ({
-    id, name: creature.name, face: faceOf(w, id), hp: w.hp(id), max: w.stat(id, 'hp').total, up: w.isUp(id), dead: creature.dead, hero, color: SIDE_COLORS[creature.side as 'heroes'] ?? SIDE_COLORS.monsters, back: hero ? '#24403c' : creature.side === 'bystanders' ? '#4a3a1c' : '#4a2320',
+    id, name: creature.name, face: faceOf(w, id), hp: w.hp(id), max: w.stat(id, 'hp').total, up: w.isUp(id), dead: creature.dead, hero, color: colorOf(w, creature), back: hero ? '#24403c' : creature.side === 'bystanders' ? '#4a3a1c' : '#4a2320',
     effects: Object.values(state.instances).filter((i) => i.bearer.kind === 'creature' && i.bearer.id === id && i.source !== 'build').map((i) => content.feature(i.feature)).filter((f) => f.kind === 'condition' || f.kind === 'spell-effect' || f.kind === 'stance')
       .map((f) => ({ name: f.name, ...symbolOfEffect(f.id, f.kind === 'condition') })),
   }))

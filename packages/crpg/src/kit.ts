@@ -3,7 +3,7 @@ import { currentActor, look, newTurn, optionsFor, type AimedOption, type Content
 import { z } from 'zod'
 
 const MANEUVERS = ['charge', 'step', 'withdraw', 'trip', 'disarm', 'bull-rush', 'delay'] as const
-const ORDERS = ['total-defense', 'enemy-approaches', 'enemy-casts', 'enemy-attacks', 'search'] as const
+const ORDERS = ['total-defense', 'enemy-approaches', 'enemy-casts', 'enemy-attacks', 'search', 'escape', 'escape-all'] as const
 /** Something that can lie in a slot. It names no single thing of the game, so it stays good when a weapon changes hands or a potion is gone. */
 export const ShortcutSchema = z.discriminatedUnion('kind', [
   /** `hand` is the slot of the weapon, or a natural or unarmed attack. */
@@ -77,6 +77,8 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   add('tactic', { kind: 'order', order: 'enemy-approaches' }, 'Strike who comes close', 'Wait with an attack until an enemy comes into reach. Ends the turn.', 'standard', o.totalDefense)
   add('tactic', { kind: 'order', order: 'enemy-casts' }, 'Strike who casts', 'Wait with an attack until an enemy in reach casts a spell. Ends the turn.', 'standard', o.totalDefense)
   add('tactic', { kind: 'order', order: 'enemy-attacks' }, 'Strike who attacks', 'Wait with an attack until an enemy in reach attacks. Ends the turn.', 'standard', o.totalDefense)
+  add('tactic', { kind: 'order', order: 'escape' }, 'Leave the fight', 'Get away, and stay out of it until it is over. No enemy may be near.', 'free', o.escape)
+  add('tactic', { kind: 'order', order: 'escape-all' }, 'Flee together', 'Everybody who still stands gets away, and the fight is over. Those who lie on the ground are carried off with an injury.', 'free', o.escapeAll)
   add('tactic', { kind: 'order', order: 'search' }, 'Search', 'Look for hidden things within 10 feet.', 'move', o.search)
   const later = delayTargets(state)
   add('tactic', { kind: 'delay' }, 'Act later', 'Choose someone who acts later this round. From now on you act right after them.', 'free', turn.standard >= 1 && !turn.moved && !turn.stepped ? (later.length > 0 || !running ? null : 'nobody acts later this round') : 'has already acted')

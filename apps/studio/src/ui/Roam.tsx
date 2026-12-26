@@ -70,7 +70,10 @@ function Company({ studio, tale }: { studio: Studio; tale: Tale }) {
       <div className="flex flex-wrap justify-center gap-2" data-pad="bar" role="group" aria-label="What the party can do">
         <button className="btn" aria-pressed={tale.journalOpen} title="What there is to do (J)" onClick={() => tale.showJournal()}>Journal</button>
         <button className="btn" aria-pressed={desk.page !== null} title="Skills, spells, numbers and gear (B)" onClick={() => desk.toggle()}>Book</button>
-        <button className="btn" aria-pressed={tale.armed} title="The next one you click is attacked (X)" onClick={() => tale.arm()}>Attack</button>
+        <button className="btn" aria-pressed={tale.armed} title="The next one you click is attacked, and whoever is selected strikes first (X)" onClick={() => tale.arm()}>Attack</button>
+        <button className="btn" aria-pressed={tale.sneaking} title="Everybody on tiptoe, at half the pace. The squares show where you would be seen (V)" onClick={() => tale.sneak()}>Sneak</button>
+        <button className="btn" aria-pressed={tale.inRounds} title="Hero by hero, in rounds of six seconds, without a fight (T)" onClick={() => tale.setRounds()}>Round by round</button>
+        {tale.inRounds && <button className="btn btn-main" title="Now everybody else has six seconds (Enter)" onClick={() => tale.endRound()}>End round{tale.leader ? `, ${tale.leftOf(tale.leader)} feet left` : ''}</button>}
         {tale.leader && desk.party.length > 1 && <button className="btn" aria-pressed={waits} title={waits ? 'Walks with the others again' : 'The others go on without them'} onClick={() => tale.stay(tale.leader!, !waits)}>{waits ? 'Come along' : 'Wait here'}</button>}
         {desk.party.length > 2 && <button className="btn" title="How the others walk behind whoever goes first" onClick={() => tale.form(shapes[(shapes.indexOf(tale.formation) + 1) % shapes.length]!)}>{FORMATIONS[tale.formation]?.name ?? 'Wedge'}</button>}
       </div>
@@ -127,7 +130,7 @@ function Marks({ studio, tale }: { studio: Studio; tale: Tale }) {
 }
 /** How a fight ended that was only a part of the story. After a victory the story goes on by itself. */
 export function TaleEnding({ tale }: { tale: Tale }) {
-  if (tale.outcome === 'won') return <div role="status" className="panel px-6 py-4 text-center"><h2 className="title text-4xl">The fight is won</h2></div>
+  if (tale.outcome !== 'lost') return <div role="status" className="panel px-6 py-4 text-center"><h2 className="title text-4xl">{tale.outcome === 'fled' ? 'The heroes got away' : tale.outcome === 'parted' ? 'They have lost sight of each other' : 'The fight is won'}</h2></div>
   return (
     <div data-pad="ending" className="panel pointer-events-auto grid justify-items-center gap-3 px-6 py-4 text-center">
       <h2 className="title text-4xl">The heroes have fallen</h2>

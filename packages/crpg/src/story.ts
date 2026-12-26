@@ -113,7 +113,7 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
         'set-stance': { params: { faction: 'any', to: 'any' }, doc: 'What a faction thinks of the party from now on: ally, neutral, foe or extreme.' },
         'walk-off': { params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
       },
-      actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost'], doc: 'A fight.' }, ...words.actions },
+      actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost', 'fled', 'parted'], otherwise: { fled: 'lost', parted: 'lost' }, doc: 'A fight. Fled: the party got away. Parted: the two sides lost sight of each other, or somebody ended it. Both count as lost if nothing is said about them.' }, ...words.actions },
       events: { object: { params: { object: 'any', state: 'any' }, doc: 'A door, trapdoor or lever of the scene has a new state.' }, ...words.events }, interactions: words.interactions ?? [],
     },
     party,
@@ -263,8 +263,9 @@ export function afterFight(before: StoryWorld, fought: GameState, content: Conte
     const down = now.dead ? 'dead' : look(fought, content, (w) => w.isUp(creature)) ? null : 'unconscious'
     return down === null ? [] : [{ type: 'fate', character, is: down, ...(main === undefined ? {} : { by: characterOf(before, main) }) }]
   })
-  const won = fought.encounter?.winner === HEROES
-  return { world: { ...before, game: { ...fought, encounter: null } }, events: [...fates, { type: 'action', action: 'fight', outcome: won ? 'won' : 'lost' }] }
+  const { winner, outcome } = fought.encounter ?? {}
+  const how = outcome === 'fled' || outcome === 'parted' ? outcome : winner === HEROES ? 'won' : 'lost'
+  return { world: { ...before, game: { ...fought, encounter: null } }, events: [...fates, { type: 'action', action: 'fight', outcome: how }] }
 }
 
 /** All items of the rules for a story, so that it can give away a longsword without describing it. For readContent(). */
