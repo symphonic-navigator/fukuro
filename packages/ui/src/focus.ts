@@ -32,7 +32,7 @@ function areas(): ParentNode[] {
   const open = document.querySelector('[data-ui-window]')
   return open ? [open, ...document.querySelectorAll('[data-ui-beside]')] : [document]
 }
-const walkable = (roots: ParentNode[]): HTMLElement[] => roots.flatMap((root) => [...root.querySelectorAll<HTMLElement>(WALKABLE)]).filter((it) => !it.closest('[data-ui-skip]') && it.checkVisibility({ visibilityProperty: true }))
+const walkable = (roots: ParentNode[]): HTMLElement[] => roots.flatMap((root) => [...(root instanceof HTMLElement && root.matches(WALKABLE) ? [root] : []), ...root.querySelectorAll<HTMLElement>(WALKABLE)]).filter((it) => !it.closest('[data-ui-skip]') && it.checkVisibility({ visibilityProperty: true }))
 
 export class PadFocus {
   #on: HTMLElement | null = null

@@ -28,7 +28,11 @@ function tokensOf(content: StoryContent, ref: Ref): string[] {
     default: return [ref.id]
   }
 }
-const written = (content: StoryContent, effects: readonly Effect[]): string[] => effects.flatMap((e) => refsOfEffect(e)).filter((r) => r.writes).flatMap((r) => tokensOf(content, r))
+const written = (content: StoryContent, effects: readonly Effect[]): string[] => [
+  ...effects.flatMap((e) => refsOfEffect(e)).filter((r) => r.writes).flatMap((r) => tokensOf(content, r)),
+  // Somebody may speak up only because something begins the conversation.
+  ...effects.flatMap((e) => ('start' in e && kindOf(e.start) === 'dialogue' ? [e.start] : [])),
+]
 
 export function sliceOf(content: StoryContent, wanted: readonly string[]): Slice {
   const hookTokens = (uses: readonly HookUse[], write: boolean) => uses.flatMap((u) => { const h = content.hooks.get(u.hook); return h ? [...h.reads, ...h.writes] : [] })
@@ -145,7 +149,7 @@ export function sliceOf(content: StoryContent, wanted: readonly string[]): Slice
   return slice
 }
 /** What a condition asks the log, in all its parts. */
-function queriesOf(c: Condition): EventQuery[] {
+export function queriesOf(c: Condition): EventQuery[] {
   const parts = ['all', 'any', 'none', 'count'].flatMap((head) => { const list = (c as Record<string, unknown>)[head]; return Array.isArray(list) ? (list as Condition[]) : [] })
   return [...parts.flatMap(queriesOf), ...('happened' in c ? [c, ...(c.before ? [c.before] : [])] : []), ...('since' in c && typeof c.since !== 'string' ? [c.since] : [])]
 }

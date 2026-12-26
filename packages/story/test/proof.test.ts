@@ -140,6 +140,11 @@ describe('played through', () => {
     expect(small.quests).toMatchObject([{ verdict: 'sampled', samples: expect.any(Number) }])
     expect(small.quests[0]!.samples).toBeGreaterThan(0)
   })
+  it('a conversation that only a reaction begins is not lost', () => {
+    // Whoever walks up to Ann hears something else.
+    const yaml = `${PEOPLE}---\n{ id: reaction.a, summary: She speaks up., when: { held: item.key }, effects: [{ start: dialogue.late }] }\n---\n{ id: dialogue.late, summary: A word., voice: character.ann, start: [{ to: hello~cccccc }], nodes: [{ id: hello~cccccc, text: Hm., to: end }] }\n${talk('      - { id: a~bbbbbb, text: A, to: hello }')}`
+    expect(check(yaml).problems).toEqual([])
+  })
   it('names options that no way ever reaches', () => {
     const { problems } = check(`${PEOPLE}---\n{ id: state.never, summary: N., owner: world }\n${talk('      - { id: a~bbbbbb, text: A, when: { state: state.never }, to: hello }')}`)
     expect(problems.filter((p) => p.severity === 'warning').map((p) => [p.code, p.message.includes('a~bbbbbb')])).toContainEqual(['never-reached', true])
