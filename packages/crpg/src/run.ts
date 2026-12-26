@@ -6,7 +6,7 @@ import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { statesOf } from './ground.ts'
 import { belongsToParty, containerOf } from './goods.ts'
 import { keepWatch, looksNow, watch } from './meet.ts'
-import type { Faction, ObjectState, Scene, SceneObject, Stance } from './scene.ts'
+import type { Faction, ObjectState, Scene, SceneObject, Stance, Whereabouts } from './scene.ts'
 import type { StoryWorld } from './story.ts'
 
 /** How close one has to be to talk to somebody or to use something, in squares between the middles. */
@@ -101,6 +101,8 @@ export interface RunState {
   /** Round by round, without a fight: how many squares each hero has gone in this round. Null: time runs freely. */
   rounds: { gone: Record<string, number> } | null
   brawl: Brawl | null
+  /** The party has gone to a camp for the night, and this is where it goes back to. */
+  visit: { camp: string; places: Places; trail: Location[] } | null
 }
 export interface Pile extends Place {
   name: string
@@ -109,7 +111,7 @@ export interface Pile extends Place {
   /** Somebody has been through it. */
   searched: boolean
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null })
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, visit: null })
 
 /** Numbers a game can change. */
 export interface RunSettings {
@@ -125,8 +127,15 @@ export interface RunSettings {
   ambush: number
   /** What becomes of heroes who lie on the ground when the others flee: carried off with an injury, captured, or dead. */
   leftBehind: 'carried' | 'captured' | 'dead'
+  /** Where the party can rest, and where the player chooses who comes along. A scene can say otherwise. */
+  rest: Whereabouts
+  swap: Whereabouts
+  /** Nobody lies down while an enemy is this close, in feet. */
+  calm: number
+  /** How many can come along, those who belong to them not counted. Null: as many as they like. */
+  party: number | null
 }
-export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried' }
+export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', rest: 'anywhere', swap: 'camps', calm: 60, party: null }
 export interface RunDeps { scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings> }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. */

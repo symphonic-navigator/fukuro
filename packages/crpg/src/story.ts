@@ -1,9 +1,9 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, answer, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, whyNot, type Command, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
+import { addItem, answer, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, whyNot, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
 import { createStory, nameOf, readContent, type AnyHook, type Story } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
-import { joinParty, leaveParty } from './party.ts'
+import { isFull, joinParty, leaveParty, sleepers } from './party.ts'
 import { newRun, type RunState } from './run.ts'
 import { OBJECT_STATES, STANCES, type Faction, type ObjectState, type Stance } from './scene.ts'
 
@@ -23,10 +23,20 @@ export const characterOf = (world: StoryWorld, creature: string): string => Obje
 /** Words of a game on top of what the rules know. "who" is a creature. */
 export interface StoryWords {
   facts?: Record<string, Vocabulary['facts'][string] & { read(w: World, who: string): Json }>
-  effects?: Record<string, { params: ParamsOf; doc?: string; run(w: World, params: Record<string, Json>, who: string | null): void }>
+  effects?: Record<string, { params: ParamsOf; doc?: string; tells?: string; run(w: World, params: Record<string, Json>, who: string | null): void }>
   actions?: Vocabulary['actions']
   events?: Vocabulary['events']
   interactions?: string[]
+  /** The word of the game about every night, for each creature. "before" can change what the night gives back. */
+  night?: Pick<RestOptions, 'before' | 'after'>
+}
+/** What the settings of a story say about nights and the party. */
+export interface HouseRules { night: 'all' | 'rulebook'; party: number | null }
+export const HOUSE_RULES: HouseRules = { night: 'all', party: null }
+export function houseRulesOf(definitions: readonly { data: unknown }[]): HouseRules {
+  const settings = definitions.map((d) => d.data as Record<string, unknown> | null).find((d) => d?.['id'] === 'settings')
+  const size = settings?.['party-size']
+  return { night: settings?.['night'] === 'rulebook' ? 'rulebook' : 'all', party: typeof size === 'number' ? size : null }
 }
 
 /** The sides of the rules: enemies in a fight are those of another one. */
@@ -47,7 +57,7 @@ const FACTS = (content: Content): NonNullable<StoryWords['facts']> => ({
   money: { kind: 'number', doc: 'What the party has, in gold pieces. The same for everybody in it.', read: (w) => (w.state.containers[BAG]?.money ?? 0) / COPPER },
   feature: { kind: 'set', values: content.ofKind('feature').map((d) => bare(d.id)), doc: 'Feats, class features, spells at work and conditions.', read: (w, who) => content.ofKind('feature').filter((f) => w.has(who, f.id)).map((f) => bare(f.id)) },
 })
-const EFFECTS: NonNullable<StoryWords['effects']> = {
+const EFFECTS = (night: RestOptions): NonNullable<StoryWords['effects']> => ({
   'advance-clock': {
     params: { 'days?': 'number', 'hours?': 'number', 'minutes?': 'number', 'seconds?': 'number' }, doc: 'Time passes, and what lasts only for a while ends.',
     run(w, p) {
@@ -63,8 +73,8 @@ const EFFECTS: NonNullable<StoryWords['effects']> = {
     params: { gold: 'number' }, doc: 'The party pays. Ask with { fact: money, of: main, at-least: … } first: it never pays more than it has.',
     run(w, p) { const bag = container(w, BAG); bag.money = Math.max(0, bag.money - Math.max(0, Math.round(Number(p['gold']) * COPPER))) },
   },
-  rest: { params: {}, doc: 'The party sleeps for eight hours, and gets back what a night gives back.', run: (w) => rest(w, w.state.party.map((m) => m.creature)) },
-}
+  rest: { params: {}, doc: 'The party sleeps for eight hours, those at home too. One night heals everything, if nothing says otherwise.', tells: 'rested', run: (w) => rest(w, sleepers(w.state), night) },
+})
 
 type Ask = Command & { actor: string; target?: string; tags: string[]; skill: string }
 /** The bonus of a check before it is rolled. */
@@ -81,9 +91,9 @@ const commandOf = (world: StoryWorld, check: Pick<CheckRequest, 'skill' | 'dc' |
 /** What the bonus of a check is made of, for whoever wants to show it. */
 export const partsOfCheck = (world: StoryWorld, content: Content, check: Pick<CheckRequest, 'skill' | 'dc' | 'tags' | 'roller' | 'against'>): Total => numbersOf(commandOf(world, check), world.game, content)
 
-export function storyHost(content: Content, words: StoryWords = {}): Host<StoryWorld> {
+export function storyHost(content: Content, words: StoryWords = {}, house: HouseRules = HOUSE_RULES): Host<StoryWorld> {
   const facts = { ...FACTS(content), ...words.facts }
-  const effects = { ...EFFECTS, ...words.effects }
+  const effects = { ...EFFECTS({ heals: house.night, ...words.night }), ...words.effects }
   const edit = (world: StoryWorld, run: (w: World) => void): StoryWorld => ({ ...world, game: change(world.game, content, run).state })
   const creatureOf = creatureIn
   const party = (world: StoryWorld) => {
@@ -112,8 +122,10 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
       skills: checkNames(content),
       facts: docs(facts, 'kind', 'values', 'doc') as Vocabulary['facts'],
       effects: {
-        ...(docs(effects, 'params', 'doc') as Vocabulary['effects']),
-        join: { params: { character: 'character' }, doc: 'Somebody joins the party.' },
+        ...(docs(effects, 'params', 'doc', 'tells') as Vocabulary['effects']),
+        join: { params: { character: 'character' }, doc: 'Somebody joins the party. If it is full, they wait at home.' },
+        'send-home': { params: { who: 'character' }, doc: 'A companion stays at home from now on, in the reserve. The last one cannot.', tells: 'stays-home' },
+        'bring-along': { params: { who: 'character' }, doc: 'A companion from the reserve comes along, even if the party is full.', tells: 'comes-along' },
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
         arrive: { params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
         'set-object': { params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down.' },
@@ -125,13 +137,17 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
         bought: { params: { merchant: 'merchant', item: 'item', count: 'number', gold: 'number' }, doc: 'The party has bought something. "gold" is what it paid for all of it.' },
         sold: { params: { merchant: 'merchant', item: 'item', count: 'number', gold: 'number' }, doc: 'The party has sold something.' },
         looted: { params: { who: 'text' }, doc: 'The party has searched somebody who has fallen: a character, or a creature of the rules.' },
+        rested: { params: { 'camp?': 'any' }, doc: 'The party has slept for eight hours. "camp" is the one of the scene, if it was at one.' },
+        'comes-along': { params: { who: 'text' }, doc: 'Somebody from the reserve comes along from now on: a character, or a creature of the rules.' },
+        'stays-home': { params: { who: 'text' }, doc: 'Somebody stays at home from now on.' },
         ...words.events,
       },
       goods: { name: 'text', enhancement: 'number', masterwork: 'flag', properties: 'any' },
-      interactions: words.interactions ?? [],
+      interactions: ['rest', 'swap', ...(words.interactions ?? [])],
     },
     party,
-    here: (world) => [...world.here, ...party(world).present],
+    // Those at home can be met where they stand.
+    here: (world) => { const { present, reserve } = party(world); return [...world.here, ...present, ...reserve.filter((c) => world.places[creatureOf(world, c) ?? ''])] },
     fact(world, name, character) {
       const creature = creatureOf(world, character)
       const fact = facts[name]
@@ -164,12 +180,19 @@ export function storyHost(content: Content, words: StoryWords = {}): Host<StoryW
     apply(world, effect, who) {
       const own = effects[effect.do]
       if (own) return edit(world, (w) => own.run(w, effect.with, who === null ? null : (creatureOf(world, who) ?? null)))
-      const character = String(effect.with['character'] ?? who)
+      const character = String(effect.with['character'] ?? effect.with['who'] ?? who)
       const creature = creatureOf(world, character)
       switch (effect.do) {
         case 'join':
           if (creature === undefined) throw new Error(`${character} cannot join: nobody has said which creature of the rules they are.`)
-          return edit({ ...world, here: without(world.here, character) }, (w) => { joinParty(w, creature); w.creature(creature).side = HEROES; w.creature(creature).controller = 'player'; w.touch() })
+          return edit({ ...world, here: without(world.here, character) }, (w) => { joinParty(w, creature, isFull(w.state, house.party) ? 'reserve' : 'active'); w.creature(creature).side = HEROES; w.creature(creature).controller = 'player'; w.touch() })
+        case 'send-home':
+        case 'bring-along': {
+          const as = effect.do === 'send-home' ? 'reserve' : 'active'
+          const last = as === 'reserve' && party(world).present.every((c) => c === character)
+          if (creature === undefined || last || !world.game.party.some((m) => m.creature === creature)) return world
+          return edit(world, (w) => joinParty(w, creature, as))
+        }
         case 'part': return { ...(creature === undefined ? world : edit(world, (w) => { leaveParty(w, creature); w.creature(creature).side = OTHERS; w.touch() })), here: [...without(world.here, character), character] }
         case 'arrive': return { ...world, here: [...without(world.here, character), character] }
         case 'set-object': {
@@ -295,7 +318,7 @@ export const storyItems = (definitions: readonly { data: unknown; source?: strin
 
 /** A story that is played with the rules: `rules` already has its items, see storyItems(). */
 export function openStory(rules: Content, { definitions, hooks = [], words = {} }: { definitions: { data: unknown; source?: string }[]; hooks?: AnyHook[]; words?: StoryWords }): Story<StoryWorld> {
-  const host = storyHost(rules, words)
+  const host = storyHost(rules, words, houseRulesOf(definitions))
   // The folder may say more about an item than the rules do.
   const mine = new Set(definitions.map((d) => (d.data as { id?: string } | null)?.id))
   const known = itemsForStory(rules).filter((d) => !mine.has((d.data as { id: string }).id))

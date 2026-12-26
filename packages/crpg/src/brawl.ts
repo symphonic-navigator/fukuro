@@ -4,7 +4,7 @@ import { cutSquares, findWay, hearing, LIGHTS, lightAt, sees, WALKER, type Locat
 import { layerSecrets, locationIn } from './ground.ts'
 import { goAndSee, isHidden, keepWatch, lightOf, settingsOf, unawareOf } from './meet.ts'
 import { layLoot } from './loot.ts'
-import { leaveParty } from './party.ts'
+import { leaveParty, staysHome } from './party.ts'
 import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { Draft, freePlace, marching, placeOfSquare, sideOf, walkerOf, type Brawl, type RunDeps, type RunEvent } from './run.ts'
 import { enmities, fellows, fightSide, HEROES, isFoe, isOurs, joins } from './sides.ts'
@@ -68,7 +68,7 @@ export function beginFight(before: StoryWorld, against: readonly string[], deps:
   // Whoever is attacked is an enemy from now on, whatever they were before.
   world.grudges = [...new Set([...world.grudges, ...called.filter((id) => !isFoe(world, deps, id))])]
   const alive = visible(world).filter((id) => !world.game.creatures[id]!.dead && world.places[id])
-  const ours = alive.filter((id) => isOurs(world, id))
+  const ours = alive.filter((id) => isOurs(world, id) && !staysHome(world.game, id))
   const foes = called.filter((id) => alive.includes(id))
   const centre = world.places[foes[0] ?? ''] ?? world.places[ours[0] ?? '']
   if (!centre) return { ok: false, reason: 'nobody is here' }
@@ -202,7 +202,7 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
   const { places } = withPositions(before, fought, deps)
   const outcome = fought.encounter?.outcome ?? null
   const gone = fought.encounter?.gone ?? []
-  const party = before.game.party.map((m) => m.creature)
+  const party = before.game.party.filter((m) => m.as !== 'reserve').map((m) => m.creature)
   const { leftBehind } = settingsOf(deps)
   const { state } = change(fought, content, (w) => {
     const down = party.filter((id) => w.state.creatures[id] && !w.creature(id).dead && w.hp(id) < 1)

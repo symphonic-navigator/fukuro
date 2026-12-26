@@ -111,7 +111,12 @@ export function applyEffect<W>(draft: Draft<W>, e: Effect, ctx: EffectContext): 
   else if ('quest' in e) doQuest(draft, e, ctx)
   else if ('objective' in e) completeObjective(draft, e.objective)
   else if ('start' in e) stage(draft, e.start, resolved(draft, e.with, ctx))
-  else draft.world = draft.host.apply(draft.world, { do: e.do, with: resolved(draft, e.with, ctx) }, ctx.asker.speaker ?? null)
+  else {
+    const params = resolved(draft, e.with, ctx)
+    draft.world = draft.host.apply(draft.world, { do: e.do, with: params }, ctx.asker.speaker ?? null)
+    const tells = draft.host.vocabulary.effects[e.do]?.tells
+    if (tells !== undefined) draft.log(tells, params)
+  }
 }
 /** Words such as "speaker" stand for somebody, in parameters too. */
 const resolved = <W>(draft: Draft<W>, params: Record<string, Json>, ctx: EffectContext): Record<string, Json> =>

@@ -1,6 +1,7 @@
 // A story told in a scene: who is who, who fights when it comes to that, and where everybody stands afterwards.
 import type { GameState } from '@fukuro/rules'
 import { locationIn, statesOf } from './ground.ts'
+import { settleHome } from './camp.ts'
 import { setOut } from './meet.ts'
 import { layBodies } from './loot.ts'
 import { fillChests, freePlace, newRun, type RunDeps } from './run.ts'
@@ -31,6 +32,7 @@ export function arrivals(world: StoryWorld, { scene, ground, content }: RunDeps,
     const [dx, dy] = entry ? [scene.size[0] / 2 - entry.at[0], scene.size[1] / 2 - entry.at[1]] : [0, 1]
     next.places[id] = freePlace(next, { ground, content }, id, entry ? locationIn(ground, entry) : (beside ?? { x: 0.5, y: 0.5, layer: 0 }), Math.round((Math.atan2(dx, dy) * 180) / Math.PI))
   }
+  settleHome(next, { scene, ground, content })
   if (keys) return next
   Object.assign(next, layBodies(next, content))
   const staying = new Set(Object.values(world.creatures).filter((id) => !visible(world).includes(id)))
@@ -40,7 +42,8 @@ export function arrivals(world: StoryWorld, { scene, ground, content }: RunDeps,
 /** The creatures that can be seen: the party, whoever is on the spot, those who have fallen here, and whoever belongs to one of them. Creatures without a part in the story are there as long as they have a place. */
 export function visible(world: StoryWorld, fates: Readonly<Record<string, { is: string }>> = {}): string[] {
   const { creatures, party } = world.game
-  const ours = party.filter((m) => m.as !== 'reserve').map((m) => m.creature)
+  // Those at home are there if the camp is.
+  const ours = party.filter((m) => m.as !== 'reserve' || (world.places[m.creature] && !creatures[m.creature]?.dead)).map((m) => m.creature)
   const [cast, members] = [new Set(Object.values(world.creatures)), new Set(party.map((m) => m.creature))]
   const others = Object.entries(world.creatures).filter(([character, id]) => world.here.includes(character) || (fates[character]?.is === 'dead' && !ours.includes(id))).map(([, id]) => id)
   const extras = Object.keys(world.places).filter((id) => creatures[id] && !creatures[id].link && !cast.has(id) && !members.has(id))

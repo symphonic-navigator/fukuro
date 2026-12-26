@@ -41,6 +41,8 @@ export const SceneCreatureSchema = z.strictObject({
   as: z.enum(STANCES).optional(),
   /** Lies in wait. The heroes can notice it; if they don't, it jumps out when they are close. */
   hides: z.boolean().optional(),
+  /** Stays at home at the beginning, in the reserve of the party. It stands where `at` says. */
+  reserve: z.boolean().optional(),
   /** Does not know that a fight is coming. */
   unaware: z.boolean().optional(),
   /** The rules know nothing about it. The pictures themselves lie beside the scene. */
@@ -76,6 +78,23 @@ export const SceneSpotSchema = z.strictObject({
   opens: z.string().regex(/^(dialogue|place)\./),
 })
 export type SceneSpot = z.infer<typeof SceneSpotSchema>
+
+/** Where the party can rest or choose who comes along, if the scene asks for a camp. */
+export const SceneCampSchema = z.strictObject({
+  key: z.string(),
+  name: z.string().min(1).default('Camp'),
+  /** Its middle, such as the fire. */
+  at: Where,
+  height: Height,
+  /** In feet: whoever is this close is at the camp. */
+  radius: z.number().min(5).max(200).default(20),
+  /** Here they stand who stay at home. Without any such camp it is the first one. */
+  home: z.boolean().default(false),
+})
+export type SceneCamp = z.infer<typeof SceneCampSchema>
+/** Where something is allowed. */
+export const WHEREABOUTS = ['anywhere', 'camps', 'nowhere'] as const
+export type Whereabouts = (typeof WHEREABOUTS)[number]
 
 /** A floor above the ground, or a bridge. `at` is its middle. */
 export const SceneFloorSchema = z.strictObject({ key: z.string().optional(), asset: z.string().default('deck.planks'), at: Where, size: Where, height: z.number(), turn: z.number().default(0), /** Of the slab, in feet. */ thickness: z.number().min(0.2).max(10).default(1) })
@@ -166,6 +185,11 @@ export const SceneSchema = z.strictObject({
   creatures: z.array(SceneCreatureSchema).default([]),
   secrets: z.array(SceneSecretSchema).default([]),
   spots: z.array(SceneSpotSchema).default([]),
+  camps: z.array(SceneCampSchema).default([]),
+  /** Where the party can rest. With "camps" it can go to the camp from anywhere, and back. Without it the settings decide: anywhere. */
+  rest: z.enum(WHEREABOUTS).optional(),
+  /** Where the player chooses who comes along. Without it the settings decide: at camps. */
+  swap: z.enum(WHEREABOUTS).optional(),
   floors: z.array(SceneFloorSchema).default([]),
   stairs: z.array(SceneStairsSchema).default([]),
   objects: z.array(SceneObjectSchema).default([]),
@@ -212,7 +236,7 @@ function place(w: World, scene: Scene, content: Content, ids: Record<string, str
     const controller = entry.controller ?? (side === 'bystanders' ? 'ai' : undefined)
     if (entry.hero) {
       ids[entry.key] = addHero(w, { ...entry.hero, ...name, side: side ?? 'heroes', controller: controller ?? 'player' } as HeroSpec)
-      if ((side ?? 'heroes') === 'heroes') joinParty(w, ids[entry.key]!)
+      if ((side ?? 'heroes') === 'heroes') joinParty(w, ids[entry.key]!, entry.reserve ? 'reserve' : 'active')
     } else if (entry.monster) {
       ids[entry.key] = addMonster(w, entry.monster, { ...name, side: side ?? 'monsters', controller: controller ?? 'ai', ...(entry.equipment ? { equipment: entry.equipment } : {}) })
     }

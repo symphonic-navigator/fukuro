@@ -11,7 +11,8 @@ export type ParamsOf = Record<string, ParamKind>
 export interface Vocabulary {
   skills: string[]
   facts: Record<string, { kind: 'flag' | 'number' | 'text' | 'set'; values?: string[]; doc?: string }>
-  effects: Record<string, { params: ParamsOf; doc?: string }>
+  /** `tells`: the event that is written down with it, with the same fields. */
+  effects: Record<string, { params: ParamsOf; doc?: string; tells?: string }>
   /** What takes over the screen, with the ways it can end. "fight" is required. */
   actions: Record<string, { params: ParamsOf; outcomes: string[]; /** Outcomes a dialogue does not have to mention, and the one that stands for them there. */ otherwise?: Record<string, string>; doc?: string }>
   /** Events the game reports, beyond those the engine knows. */

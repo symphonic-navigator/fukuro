@@ -18,6 +18,18 @@ export function joinParty(w: World, creature: string, as: PartyRole = 'active'):
 export function leaveParty(w: World, creature: string): void {
   w.state.party = w.state.party.filter((m) => m.creature !== creature)
 }
+/** Is the party as large as it may be? Temporary companions come on top. */
+export const isFull = (state: GameState, most: number | null): boolean => most !== null && state.party.filter((m) => m.as === 'active' && !state.creatures[m.creature]?.dead).length >= most
+/** Stays at home: a member of the reserve, or whoever belongs to one. */
+export function staysHome(state: GameState, id: string): boolean {
+  const as = (who: string | undefined) => state.party.find((m) => m.creature === who)?.as
+  return (as(id) ?? as(state.creatures[id]?.link?.to)) === 'reserve'
+}
+/** Everybody who sleeps when the party rests: also those at home, and pets. */
+export function sleepers(state: GameState): string[] {
+  const members = state.party.map((m) => m.creature)
+  return [...members, ...Object.values(state.creatures).filter((c) => c.link && members.includes(c.link.to) && !members.includes(c.id)).map((c) => c.id)].filter((id) => state.creatures[id])
+}
 /** Everyone who comes along: active and temporary members, and what belongs to them. */
 export function activeParty(state: GameState): string[] {
   const members = state.party.filter((m) => m.as !== 'reserve').map((m) => m.creature)
