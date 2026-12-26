@@ -1,0 +1,50 @@
+/* The bag and what lies beside it. */
+.goods { max-height: 100%; align-self: start; width: 100%; }
+.goods { grid-column: 1; }
+.hero-window:has(> .goods) { grid-template-columns: minmax(0, 1240px); }
+.goods[data-alone] { max-width: 860px; justify-self: center; }
+.goods-sides { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) 290px; grid-template-rows: minmax(0, 1fr); }
+.goods[data-alone] .goods-sides { grid-template-columns: minmax(0, 1fr) 290px; }
+.goods-about { min-height: 300px; overflow-y: auto; padding: 12px; border-left: 1px solid var(--color-line); }
+@media (max-width: 1100px) { .goods-about { display: none; } .goods-sides { grid-template-columns: repeat(2, minmax(0, 1fr)); } .goods[data-alone] .goods-sides { grid-template-columns: minmax(0, 1fr); } }
+.goods-side { display: flex; flex-direction: column; min-height: 0; padding: 10px 12px 0; }
+.goods-side + .goods-side { border-left: 1px solid var(--color-line); }
+.goods-head { display: flex; align-items: center; gap: 6px; }
+.goods-head h3 { flex: 1; font-size: 18px; font-weight: 700; }
+.goods-head select { min-height: 34px; padding: 2px 8px; border-radius: 4px; background: var(--color-ground); color: var(--color-bone); }
+.goods-turn { width: 34px; height: 34px; border-radius: 4px; font-size: 18px; font-weight: 700; background: var(--color-ground); }
+.goods-filters { display: flex; flex-wrap: wrap; gap: 3px; margin: 8px 0; }
+.goods-filters button { display: grid; place-items: center; min-width: 38px; height: 38px; padding: 0 7px; border-radius: 4px; font-weight: 700; color: var(--color-bone); }
+.goods-filters button[aria-pressed=true] { background: var(--color-jade); color: var(--color-ground); --ui-hollow: var(--color-jade); }
+.goods-filters button:disabled { opacity: .28; filter: grayscale(1); }
+.goods-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px 12px; display: grid; align-content: start; gap: 2px; }
+.goods-row { display: flex; align-items: stretch; gap: 2px; }
+.goods-line { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 3px 8px 3px 3px; border-radius: 5px; text-align: left; line-height: 1.15; }
+.goods-icon { position: relative; width: 44px; height: 44px; padding: 3px; border-radius: 6px; border: 1.5px solid color-mix(in oklab, var(--ui-quality, var(--color-line)) 70%, var(--color-line)); background: radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--ui-quality, var(--color-raised)) 30%, var(--color-raised)), var(--color-ground) 80%); }
+.goods-icon i { position: absolute; left: 3px; bottom: 0; font: 800 14px/1.1 var(--ui-text); color: var(--color-bone); text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 0 #000; }
+.goods-line[aria-disabled] { color: var(--color-dim); }
+.goods-line[aria-disabled] .goods-icon { opacity: .5; }
+.goods-name { min-width: 0; }
+.goods-name b { display: block; }
+.goods-name small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--color-dim); font-size: 14px; }
+.goods-price { text-align: right; font-weight: 700; color: #e3b96a; font-variant-numeric: tabular-nums; }
+.goods-price small { display: block; font-weight: 500; font-size: 13px; color: var(--color-dim); }
+.goods-more { min-width: 40px; border-radius: 5px; font-weight: 700; color: var(--color-dim); }
+.goods-money { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 5px; text-align: left; }
+.goods-money b { flex: 1; color: #e3b96a; }
+.goods-empty { padding: 18px 6px; color: var(--color-dim); }
+@media (hover: hover) { .goods-line:hover:not([aria-disabled]), .goods-more:hover, .goods-money:hover, .goods-turn:hover, .goods-filters button:hover:not(:disabled, [aria-pressed=true]) { background: var(--color-raised); color: var(--color-bone); } }
+.goods-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.goods-foot .ui-meter { flex: 1; min-width: 80px; }
+.goods-foot [data-full] { color: #ff9d8c; font-weight: 700; }
+@media (max-width: 720px) {
+  .goods-sides { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .goods[data-alone] .goods-sides { grid-template-rows: minmax(0, 1fr); }
+  .goods-side + .goods-side { border-left: 0; border-top: 1px solid var(--color-line); }
+}
+
+/* Marks on whatever lies around. */
+.spots [data-loot] b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #e3b96a; background: #17100fd9; box-shadow: 0 0 0 1.5px #e3b96a, 0 0 14px #e3b96a66; --ui-hollow: #17100f; transition: scale .12s; }
+.spots [data-loot]:is([data-loot=empty], [data-loot=looted]) b { width: 22px; height: 22px; color: var(--color-dim); box-shadow: 0 0 0 1px var(--color-line); opacity: .75; }
+.spots [data-loot]:is(:hover, :focus-visible) b { scale: 1.2; }
+.spots .loot-state { width: auto; height: auto; rotate: 0deg; margin-left: 7px; background: none; border: 0; box-shadow: none; color: var(--color-dim); font-style: italic; }

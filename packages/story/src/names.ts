@@ -2,7 +2,7 @@
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
-export const KINDS = ['state', 'character', 'group', 'item', 'place', 'dialogue', 'quest', 'reaction', 'contribution', 'playthrough'] as const
+export const KINDS = ['state', 'character', 'group', 'item', 'place', 'dialogue', 'quest', 'reaction', 'contribution', 'merchant', 'playthrough'] as const
 export type Kind = (typeof KINDS)[number]
 export const kindOf = (id: string): Kind | undefined => KINDS.find((kind) => id.startsWith(`${kind}.`))
 

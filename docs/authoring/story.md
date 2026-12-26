@@ -76,6 +76,7 @@ The game adds effects for `do:` and actions for `start:`. The reference game has
 | `do: arrive` | character: character | Somebody comes to where the party is. |
 | `do: walk-off` | character: character | Somebody goes away, and can come back. |
 | `start: fight` | against: any | A fight. Ends with won, lost, fled. |
+| `start: trade` | merchant: merchant | The shop of a merchant opens. Ends with done. |
 
 ## Events
 
@@ -140,6 +141,8 @@ A name for several characters or items, which list it in their `groups`.
 | `name` | needed | text |  |
 | `groups` |  | list of group.… |  |
 | `story` |  | yes or no | Must not get lost: only an effect takes it away. Normally false. |
+| `price` |  | number | For the game, in the coin its prices are in. Without it nobody buys or sells it, unless a merchant names a price. |
+| `weight` |  | number | For the game. |
 | `sources` |  | list of { where: text, when, again: yes or no } | Ways to get it in the world, other than by an effect. The simulation uses them. |
 
 ## Place: `place.`
@@ -283,6 +286,45 @@ Changes dialogues without touching their files, or decides whether an interactio
 | `hooks` |  | list of { hook, params } |  |
 | `preflight` |  | { on: text, with: text, allow: true, forbid: text, redirect: dialogue.…, hook: { hook: text, params: object }, even-if: list of dead, unconscious, departed, hostile, away } | Decides whether an interaction may happen: one of allow, forbid (with the reason), redirect (to another dialogue) and hook. |
 
+## Merchant: `merchant.`
+
+Who buys and sells. Terms go from the general to the particular, and the last word counts: `trade` in the settings, the merchant, its articles, the entry in the stock. An effect `{ start: trade, with: { merchant: merchant.… } }` opens the shop.
+
+| Field | | Value | What it is |
+|---|---|---|---|
+| `name` |  | text | What the shop is called. Without it, the name of the character. |
+| `character` |  | character.… | Who sells. Whoever is dead, gone or hostile does not. Without it nobody has to be there. |
+| `asks` |  | number |  |
+| `ratio` |  | number |  |
+| `stock` |  | list of entries | What is on the shelf. |
+| `articles` |  | list of articles | Other terms for single items and groups, also for what the merchant only buys. The last one that fits has the last word, but an entry in the stock knows better. |
+| `restock` |  | { seconds: number, minutes: number, hours: number, days: number } | The shelves are full again after so much time. |
+| `hooks` |  | list of { hook, params } | Code that has its say each time before the shop opens. |
+
+### Entry in the stock
+
+| Field | | Value | What it is |
+|---|---|---|---|
+| `id` | needed | text |  |
+| `item` | needed | item.… |  |
+| `count` |  | number | How many there are. Without it there is no end. |
+| `price` |  | number | In place of what it is worth. |
+| `asks` |  | number |  |
+| `ratio` |  | number |  |
+| `when` |  | condition | Only on the shelf while this is met. |
+| `as` |  | object | For the game: what is special about this one, such as { enhancement: 1 }. |
+
+### Article
+
+| Field | | Value | What it is |
+|---|---|---|---|
+| `of` | needed | item.… or group.… | An item, or a group of them. |
+| `price` |  | number | In place of what it is worth. |
+| `asks` |  | number |  |
+| `ratio` |  | number |  |
+| `refuses` |  | text | The merchant does not buy it, and says why. |
+| `when` |  | condition | Only while this is met. |
+
 ## Playthrough: `playthrough.`
 
 | Field | | Value | What it is |
@@ -321,6 +363,8 @@ Changes dialogues without touching their files, or decides whether an interactio
 | `aggro` |  | yes or no | Witnesses of an attack take offence for members of their groups. Normally true. |
 | `unconscious-for` |  | { seconds: number, minutes: number, hours: number, days: number } | After that they wake up by themselves. Normally {"hours":8}. |
 | `missed-quests` |  | known, all, none | Which missed quests the journal lists. Normally "known". |
+| `trade` |  | { asks: number, ratio: number } | What merchants ask and pay, if they say nothing else: "asks" is a factor on the worth, "ratio" the share of their own price that they pay. Normally {"asks":1,"ratio":0.5}. |
+| `bag-limit` |  | yes or no | For the game: whether the party can carry only so much. Normally true. |
 | `priorities` |  | object | Contribution → priority. Overrules what the contribution says itself. |
 | `host` |  | text | A module that exports "host" and "casts". Without it the reference host is used. |
 | `vocabulary` |  | object | For the reference host: the words of the game, and the parties the simulation plays with. |

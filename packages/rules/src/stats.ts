@@ -115,6 +115,14 @@ export function armorCheckPenalty(w: World, id: string): number {
 export const baseSpeed = (w: World, creature: CreatureState): number =>
   creature.definition ? w.content.creature(creature.definition).speed : creature.ancestry ? w.content.ancestry(creature.ancestry).speed : 30
 
+/** The heaviest load by Strength, in pounds, from the rulebook. Every 10 points make it four times as much. */
+const LOADS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 115, 130, 150, 175, 200, 230, 260, 300, 350, 400, 460, 520, 600, 700, 800, 920, 1040, 1200, 1400]
+export function heavyLoad(strength: number): number {
+  const score = Math.max(0, Math.floor(strength))
+  return score < LOADS.length ? LOADS[score]! : heavyLoad(score - 10) * 4
+}
+const LIFTS: Record<Size, number> = { fine: 1 / 8, diminutive: 1 / 4, tiny: 1 / 2, small: 3 / 4, medium: 1, large: 2, huge: 4, gargantuan: 8, colossal: 16 }
+
 export function baseParts(w: World, creature: CreatureState, name: string, query: Query): Part[] {
   const { id } = creature
   const negative = part(-creature.negativeLevels, 'negative levels', 'negative')
@@ -201,6 +209,7 @@ export function baseParts(w: World, creature: CreatureState, name: string, query
       })
       return [part(base, 'base'), part(slowed ? -(Math.floor(base / 15) * 5) : 0, 'armor')]
     }
+    case 'carry': return [part(heavyLoad(w.stat(id, 'score.str').total) * LIFTS[sizeOf(w, id)], 'heavy load')]
     case 'reach': {
       const own = creature.definition ? w.content.creature(creature.definition).reach : undefined
       return [part(own ?? REACH[sizeOf(w, id)], 'base')]

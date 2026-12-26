@@ -1,6 +1,6 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, act, afterFight, arrivals, beginFight, characterOf, coats, endFight, facingTo, factionsOf, fightRound, inReach, inTouch, isFoe, isHidden, middleOf, nameOfObject, partsNow, partsOfCheck, sceneWorld, settlePlaces, sideOf, stanceOf, strideOf, unawareOf, usesOf, visible, watchedSquares,
+  SEQUENCE_OUTCOME, act, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, characterOf, coats, endFight, facingTo, factionsOf, fightRound, inReach, inTouch, isFoe, isHidden, middleOf, nameOfObject, partsNow, partsOfCheck, sceneWorld, settlePlaces, sideOf, stanceOf, strideOf, unawareOf, usesOf, visible, watchedSquares,
   type Coat, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
 } from '@fukuro/crpg'
 import { cutSquares, type Ground, type Location } from '@fukuro/world'
@@ -12,6 +12,7 @@ import { cuesFor } from '../game/cues.ts'
 import { actorOf, SIDE_COLORS } from '../game/looks.ts'
 import type { Session } from '../game/session.ts'
 import { Showing, type SequenceCamera } from './showing.ts'
+import { Counter, type Beside } from './goods.ts'
 
 /** The part of the stage a story needs; tests use a silent one. */
 export interface TaleScreen {
@@ -34,12 +35,14 @@ export type Aim =
   | { do: 'attack'; id: string; character: string | null }
   | { do: 'use'; object: SceneObject; uses: Use[] }
   | { do: 'open'; spot: Scene['spots'][number] }
+  /** Somebody who has fallen, or things on the ground. */
+  | { do: 'search'; pile: string }
   | { do: 'walk'; to: Location }
   | { do: 'nothing'; id: string; because: string }
 type World = StoryWorld
 /** Beats of the clock in one second, at ordinary speed. */
 const BEATS = 10
-export const USE_WORDS: Record<Use, string> = { open: 'Open', close: 'Close', unlock: 'Unlock', pick: 'Pick the lock', pull: 'Pull', jump: 'Jump down' }
+export const USE_WORDS: Record<Use, string> = { open: 'Open', close: 'Close', unlock: 'Unlock', pick: 'Pick the lock', pull: 'Pull', look: 'Look inside', jump: 'Jump down' }
 export interface TaleOptions {
   story: Story<World>
   scene: Scene
@@ -89,6 +92,8 @@ export class Tale {
   /** The next click attacks. */
   armed = false
   journalOpen = false
+  /** The window with the bag, a chest or a shop. */
+  goods: Counter | null = null
   fighting = false
   /** How the fight ended, until somebody has taken note of it. */
   outcome: 'won' | 'lost' | 'fled' | 'parted' | null = null
@@ -170,10 +175,10 @@ export class Tale {
     if (this.talk) this.talk = { ...this.talk, draft: { ...this.talk.draft, world: change(this.talk.draft.world) } }
     this.game = { ...this.game, world: change(this.game.world) }
   }
-  /** People walk around, and nobody talks or fights. */
   /** The story has the camera. The player can only skip. */
   get showing(): boolean { return this.#showing !== null }
-  get roaming(): boolean { return !this.showing && !this.fighting && !this.talk && !this.asking && !this.busy }
+  /** People walk around, and nobody talks or fights. */
+  get roaming(): boolean { return !this.showing && !this.fighting && !this.talk && !this.asking && !this.busy && !this.goods }
   /** The squares nobody looks through, for the camera. */
   get walls(): ReadonlySet<string> { return new Set(cutSquares(this.deps.ground, { objects: this.now.world.objects }).map.walls) }
   get walking(): boolean { return this.#journey !== null }
@@ -277,6 +282,11 @@ export class Tale {
       const character = characterOf(this.game.world, id)
       if (party.includes(link ?? '')) return to ? { do: 'walk', to } : null
       const fate = this.game.story.fates[character]?.is
+      const pile = bodyOf(actor)
+      if (this.game.world.piles[pile]) {
+        const state = lootState(this.game.world, pile)
+        return state === 'full' ? { do: 'search', pile } : { do: 'nothing', id: actor, because: state }
+      }
       if (fate) return { do: 'nothing', id: actor, because: fate === 'dead' ? 'dead' : fate }
       const known = character !== id
       if (!known && this.game.world.game.creatures[id]!.dead) return to ? { do: 'walk', to } : null
@@ -288,10 +298,17 @@ export class Tale {
     }
     const spot = point && this.spots.map((s) => ({ s, far: Math.hypot(this.spotMiddle(s).x - point.x, this.spotMiddle(s).y - point.y) })).filter(({ far }) => far < 0.85).sort((a, b) => a.far - b.far)[0]?.s
     if (spot && !this.armed) return { do: 'open', spot }
+    const pile = point && !this.armed && this.piles.filter((p) => p.state === 'full').map((p) => ({ p, far: Math.hypot(p.at.x - point.x, p.at.y - point.y) + Math.abs(p.at.height - (point.height ?? 0)) / 3 })).filter(({ far }) => far < 0.7).sort((a, b) => a.far - b.far)[0]?.p
+    if (pile) return { do: 'search', pile: pile.id }
     const object = this.armed ? null : this.#objectAt(hit)
     const uses = object ? usesOf(this.game.world, this.scene, object.key) : []
     if (object && (uses.length > 0 || this.game.world.objects[object.key] === 'locked')) return { do: 'use', object, uses }
     return to && !this.armed ? { do: 'walk', to } : null
+  }
+  /** What lies around, and whether there is still something in it. */
+  get piles(): { id: string; name: string; state: 'full' | 'empty' | 'looted'; at: Point2 & { height: number } }[] {
+    const { world } = this.now
+    return Object.entries(world.piles).filter(([, p]) => p.of === null || this.places[p.of]).map(([id, p]) => ({ id, name: p.name, state: lootState(world, id), at: { x: p.x, y: p.y, height: p.height } }))
   }
   point(hit: Hit | null): void {
     const key = (h: Hit | null) => JSON.stringify(h && [h.actor, h.point && [Math.round(h.point.x * 5), Math.round(h.point.y * 5)], this.aim(h)?.do])
@@ -306,6 +323,7 @@ export class Tale {
     if (aim.do === 'nothing') return { title: this.nameOf(aim.id), lines: [], problem: aim.because, sums: [] }
     if (aim.do === 'use') return { title: nameOfObject(aim.object), lines: aim.uses.map((use) => USE_WORDS[use]), sums: [], ...(aim.uses.length === 0 ? { problem: 'locked' } : {}) }
     if (aim.do === 'open') return { title: aim.spot.name, lines: ['Have a look'], sums: [] }
+    if (aim.do === 'search') return { title: this.game.world.piles[aim.pile]!.name, lines: ['Search'], sums: [] }
     if (aim.do === 'talk') return { title: this.nameOf(aim.id), lines: ['Talk'], sums: [] }
     const surprised = unawareOf(this.game.world, [aim.id]).length > 0
     return { title: this.nameOf(aim.id), lines: [`Attack. ${this.nameOf(this.leader ?? '')} strikes first.`, surprised ? 'They have noticed nothing: everybody who knows of it gets one action before they do.' : 'They are on their guard: the initiative decides.', ...(aim.character === null ? [] : ['There is no way back.'])], sums: [] }
@@ -331,7 +349,8 @@ export class Tale {
     const people = this.targets().map((id): Hit => ({ actor: id, point: this.middleOf(id), square: null, thing: null }))
     if (this.armed) return people
     const things = this.scene.objects.map((o, index): Hit => ({ actor: null, point: this.objectMiddle(o), square: null, thing: { kind: 'object', index } })).filter((hit) => this.aim(hit)?.do === 'use')
-    return [...people, ...this.spots.map((s): Hit => ({ actor: null, point: this.spotMiddle(s), square: null, thing: null })), ...things]
+    const piles = this.piles.filter((p) => p.state === 'full').map((p): Hit => ({ actor: null, point: p.at, square: null, thing: null }))
+    return [...people, ...piles, ...this.spots.map((s): Hit => ({ actor: null, point: this.spotMiddle(s), square: null, thing: null })), ...things]
   }
   /** What the leader has in front of them, or close beside them. */
   ahead(): Hit | null {
@@ -376,9 +395,14 @@ export class Tale {
       const who = aim.uses.includes('pick') ? this.#handiest() : this.leader
       if (!(await this.#walk(placeOf(this.objectMiddle(aim.object)), true, who, aim.object)) || !who) return
       const uses = usesOf(this.game.world, this.scene, aim.object.key)
-      if (uses.length === 1 || aim.object.kind === 'door' && uses[0] === 'unlock') return this.use(aim.object, uses[0]!, who)
+      if (uses.length === 1 || aim.object.kind === 'chest' && uses[0] === 'look' || aim.object.kind === 'door' && uses[0] === 'unlock') return this.use(aim.object, uses[0]!, who)
       if (uses.length > 1) this.offer = { object: aim.object, uses }
       return this.#o.changed()
+    }
+    if (aim.do === 'search') {
+      const pile = this.game.world.piles[aim.pile]
+      if (pile && (await this.#walk(pile, true)) && this.leader) { this.#face(this.leader, pile); this.#search(aim.pile) }
+      return
     }
     if (aim.do === 'open') {
       const { opens } = aim.spot
@@ -413,6 +437,55 @@ export class Tale {
     this.#order({ do: 'use', who: near ?? who, object: object.key, how })
     if (how === 'pick' && this.game.world.objects[object.key] === 'locked' && this.complaint === null) this.#complain('The lock holds')
     this.#o.changed()
+  }
+  /** Opens everything that lies close together. */
+  #search(pile: string): void {
+    const ids = pilesWith(this.game.world, pile)
+    const { world, found } = searched(this.game.world, ids)
+    const { name } = world.piles[pile]!
+    this.#openGoods({ kind: 'containers', name: ids.length > 1 ? `${name} and what lies beside` : name, ids })
+    if (found.length > 0) this.#hear(found.map((id) => ({ type: 'looted', who: characterOf(world, id) })), world)
+  }
+  /** The bag by itself, or together with something else. */
+  showBag(on = !this.goods): void {
+    if (!on) return this.goods?.close()
+    if (this.roaming) this.#openGoods({ kind: 'nothing' })
+  }
+  #openGoods(beside: Beside): void {
+    this.#arrive(false)
+    this.#steering = null
+    this.offer = null
+    this.armed = false
+    this.journalOpen = false
+    this.#sync()
+    const tale = this
+    this.goods = new Counter({
+      story: this.story, deps: this.deps, get game() { return tale.game }, get leader() { return tale.leader },
+      tell: (events, world) => this.#hear(events, world), put: (game) => { this.game = game; this.#settle() },
+      complain: (because) => this.#complain(because), changed: () => this.#o.changed(), closed: (it) => void this.#closeGoods(it),
+    }, beside)
+    this.#o.changed()
+  }
+  /** The story hears of it at once. What it makes of it waits until the window closes. */
+  #hear(events: Parameters<Story<World>['report']>[1]['events'], world: World): void {
+    const done = this.story.report(this.game, { world, events })
+    this.game = done.game
+    this.#tell(this.goods ? done.events.filter((e) => e.type !== 'gained' && e.type !== 'lost') : done.events)
+    this.#settle()
+  }
+  async #closeGoods(beside: Beside): Promise<void> {
+    this.goods = null
+    if (beside.kind === 'shop' && beside.waited) return this.#report([{ type: 'action', action: 'trade', outcome: 'done' }])
+    this.#o.changed()
+    await this.#go()
+  }
+  /** Opens a shop, if its merchant lets anybody in. */
+  #shop(merchant: string, waited: boolean): boolean {
+    const by = this.leader && characterOf(this.game.world, this.leader)
+    const visit = this.story.shop(this.game, merchant, by ?? undefined)
+    if (!visit.open) { this.#complain(visit.because); return false }
+    this.#openGoods({ kind: 'shop', merchant, by, waited })
+    return true
   }
   decline(): void { this.offer = null; this.#o.changed() }
   /** Somebody stays where they are while the others go on, or comes along again. */
@@ -503,10 +576,16 @@ export class Tale {
       this.#calm = this.game
       return void this.#fight([noticed.by], noticed.ambush ? { first: noticed.by, unaware: this.#active() } : {})
     }
+    const looks = events.find((e) => e.type === 'looks')
+    if (looks) this.#openGoods({ kind: 'containers', name: this.#nameOfContainer(looks.container), ids: [looks.container] })
     const { who } = this.#journey ?? {}
     if (who !== undefined && events.some((e) => e.type === 'arrived' && e.who === who)) this.#arrive(true)
     if (changed.length > 0) void this.#report(changed.map((e) => ({ type: 'object', object: e.object, state: e.state })))
     else if (news) this.#o.changed()
+  }
+  #nameOfContainer(id: string): string {
+    const object = this.scene.objects.find((o) => o.kind === 'chest' && containerOf(o) === id)
+    return object ? nameOfObject(object) : 'Chest'
   }
   /** Lets time go by, in seconds. While somebody talks or fights it stands still here. */
   tick(seconds: number): void {
@@ -555,6 +634,9 @@ export class Tale {
     if (at || (other && other !== leader)) this.#face(leader, at ?? this.middleOf(other!) ?? middle!)
     if (other && other !== leader && middle) this.#face(other, middle)
     const step = this.story.talk(this.game, { with: id, by: characterOf(this.game.world, leader) })
+    const merchant = this.story.merchantOf(id)
+    // Whoever has a shop and nothing to say gets down to business.
+    if (merchant && step.status === 'rejected' && step.reason.code === 'nothing-to-say') return void this.#shop(merchant, false)
     this.lines = []
     this.thing = at ?? null
     this.#hands.clear()
@@ -695,6 +777,9 @@ export class Tale {
   async #go(): Promise<void> {
     for (let i = 0; i < 100 && !this.#closed; i++) {
       const before = this.game
+      // Somebody saved in the middle of a deal.
+      const { running } = this.game.story
+      if (running?.start === 'trade' && this.#shop(String(running.with['merchant']), true)) return
       const on = this.story.resume(this.game)
       if (on) return this.#take(on)
       const { action, game } = this.story.next(this.game)
@@ -717,8 +802,9 @@ export class Tale {
         await this.#perform(action.start, action.with, sequence, before)
         continue
       }
+      if (action.start === 'trade' && this.#shop(String(action.with['merchant']), true)) return
       const [outcome] = this.story.host.vocabulary.actions[action.start]?.outcomes ?? []
-      this.#complain(`The Studio cannot show "${action.start}" yet. The story goes on as if it had ended with "${outcome}".`)
+      if (action.start !== 'trade') this.#complain(`The Studio cannot show "${action.start}" yet. The story goes on as if it had ended with "${outcome}".`)
       const done = this.story.report(this.game, { world: this.game.world, events: [{ type: 'action', action: action.start, outcome: outcome ?? 'done' }] })
       this.game = done.game
       this.#tell(done.events)

@@ -13,6 +13,7 @@ import type { Problem } from './problems.ts'
 import { loadGame, saveGame } from './save.ts'
 import { FATES, type Effect, type FateName } from './schema.ts'
 import { textsOf } from './texts.ts'
+import { openShop, type Shop } from './shop.ts'
 import { newStory, type Game, type Staged } from './state.ts'
 
 /** Something that happened outside of a dialogue. The type is one of entered, attacked, fate, hostile, action, or an event of the game. */
@@ -27,6 +28,10 @@ export interface Story<W> {
   report(game: Game<W>, report: Report<W>): Commit<W>
   /** May they? Changes nothing, so an interface may ask at any time. */
   preflight(game: Game<W>, interaction: Interaction): Verdict
+  /** What a merchant has on the shelf right now, and by which numbers. Changes nothing. "by" is who trades. */
+  shop(game: Game<W>, merchant: string, by?: string): { open: true; shop: Shop } | { open: false; because: string }
+  /** The merchant a character is, if they are one. */
+  merchantOf(character: string): string | null
   /** With a character, or a dialogue by its ID. */
   talk(game: Game<W>, it: { with: string; by?: string; player?: string }): Step<W>
   /** An option by its ID, or by the name in front of the stamp. */
@@ -149,6 +154,14 @@ export function createStory<W>({ content, host }: Engine<W>): Story<W> {
       return running && open?.waiting?.staged === running.id ? talks.abandon(after) : after
     },
     preflight: (game, interaction) => decide(new Draft(engine, game), interaction),
+    shop(game, merchant, by) {
+      if (!content.has(merchant)) return { open: false, because: `There is no ${merchant}.` }
+      const verdict = decide(new Draft(engine, game), { on: 'trade', with: merchant, ...(by === undefined ? {} : { by }) })
+      if (verdict.verdict === 'forbid') return { open: false, because: verdict.because }
+      if (verdict.verdict === 'redirect') return { open: false, because: content.get('dialogue', verdict.dialogue).summary }
+      return { open: true, shop: openShop(new Draft(engine, game), merchant, by) }
+    },
+    merchantOf: (character) => content.all('merchant').find((m) => m.character === character)?.id ?? null,
     talk: (game, it) => talks.talk(game, it),
     choose: (talk, option, how) => talks.choose(talk, option, how),
     answer: (talk, answer) => talks.answer(talk, answer),

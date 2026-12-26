@@ -32,8 +32,8 @@ export function readScene(text: string, content: Content): ReadScene {
   const twice = keys.find((key, i) => keys.indexOf(key) !== i)
   if (twice) return { ok: false, problem: `Two creatures have the key "${twice}".` }
   const unknown = scene.creatures.flatMap((c) => [
-    ...(c.monster ? [c.monster] : []), ...(c.equipment ?? []).map((e) => e.item), ...(c.hero ? [c.hero.ancestry, ...c.hero.classes.flatMap((p) => [p.id, ...(p.archetypes ?? [])]), ...(c.hero.feats ?? []).map((f) => f.split(':')[0]!), ...(c.hero.equipment ?? []).map((e) => e.item)] : []),
-  ]).concat(scene.items.map((i) => i.item)).find((id) => !content.has(id))
+    ...(c.monster ? [c.monster] : []), ...[...(c.equipment ?? []), ...(c.loot ?? [])].map((e) => e.item), ...(c.hero ? [c.hero.ancestry, ...c.hero.classes.flatMap((p) => [p.id, ...(p.archetypes ?? [])]), ...(c.hero.feats ?? []).map((f) => f.split(':')[0]!), ...(c.hero.equipment ?? []).map((e) => e.item)] : []),
+  ]).concat(scene.items.map((i) => i.item), scene.objects.flatMap((o) => (o.kind === 'chest' ? o.items.map((i) => i.item) : []))).find((id) => !content.has(id))
   if (unknown) return { ok: false, problem: `The scene uses ${unknown}, which does not exist here.` }
   return { ok: true, scene, pictures }
 }

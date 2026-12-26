@@ -40,7 +40,7 @@ export const REFERENCE_WORDS: Vocabulary = {
     arrive: { params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
     'walk-off': { params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
   },
-  actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost', 'fled'], doc: 'A fight.' } },
+  actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost', 'fled'], doc: 'A fight.' }, trade: { params: { merchant: 'merchant' }, outcomes: ['done'], doc: 'The shop of a merchant opens.' } },
 }
 const bagsIn = ['carried', 'stored', 'equipped'] as const
 const put = (bag: Bag, item: string, count: number): Bag => {

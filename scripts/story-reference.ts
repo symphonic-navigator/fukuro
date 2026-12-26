@@ -1,7 +1,7 @@
 // The second half of pnpm reference: writes docs/authoring/story.md from the schemas of the story engine.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { z } from 'zod'
-import { CharacterSchema, CONDITIONS, ContributionSchema, DialogueSchema, EFFECTS, EVENTS, GroupSchema, INTERACTIONS, ItemSchema, LockOutSchema, NodeSchema, ObjectiveSchema, OptionSchema, PlaceSchema, PlaythroughSchema, QuestSchema, ReactionSchema, SettingsSchema, StageSchema, StateSchema, SUBJECTS, CheckSchema } from '../packages/story/src/index.ts'
+import { CharacterSchema, CONDITIONS, ContributionSchema, DialogueSchema, EFFECTS, EVENTS, GroupSchema, INTERACTIONS, ItemSchema, LockOutSchema, MerchantSchema, StockSchema, ArticleSchema, NodeSchema, ObjectiveSchema, OptionSchema, PlaceSchema, PlaythroughSchema, QuestSchema, ReactionSchema, SettingsSchema, StageSchema, StateSchema, SUBJECTS, CheckSchema } from '../packages/story/src/index.ts'
 import { REFERENCE_WORDS } from '../packages/story/src/testing.ts'
 
 const source = readFileSync(new URL('../packages/story/src/schema.ts', import.meta.url), 'utf8')
@@ -169,6 +169,20 @@ ${fields('ReactionSchema', ReactionSchema)}
 Changes dialogues without touching their files, or decides whether an interaction may happen. Interactions: ${INTERACTIONS.map(code).join(', ')}, and those of the game.
 
 ${fields('ContributionSchema', ContributionSchema, { replace: 'list of { option, by: an option }' })}
+
+## Merchant: \`merchant.\`
+
+Who buys and sells. Terms go from the general to the particular, and the last word counts: \`trade\` in the settings, the merchant, its articles, the entry in the stock. An effect \`{ start: trade, with: { merchant: merchant.… } }\` opens the shop.
+
+${fields('MerchantSchema', MerchantSchema, { stock: 'list of entries', articles: 'list of articles' })}
+
+### Entry in the stock
+
+${fields('StockSchema', StockSchema)}
+
+### Article
+
+${fields('ArticleSchema', ArticleSchema)}
 
 ## Playthrough: \`playthrough.\`
 

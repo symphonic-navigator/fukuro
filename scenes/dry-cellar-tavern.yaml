@@ -10,7 +10,7 @@ parts:
     - { state: state.door-broken, shows: broken }
     - { state: state.cellar-open, shows: open }
 creatures:
-  - { key: pell, hero: rogue 3, at: [12, 10] }
+  - { key: pell, hero: rogue 3, at: [12, 10], money: 60 }
   - { key: brana, hero: fighter 3, at: [13, 11] }
   - { key: dagna, hero: cleric 3, at: [11, 11] }
   - { key: iselin, hero: wizard 3, at: [12, 12] }
@@ -23,8 +23,8 @@ creatures:
     at: [15, 6]
     hero: { name: Odo, ancestry: ancestry.human, scores: { str: 9, dex: 12, con: 11, int: 12, wis: 13, cha: 10 }, classes: [{ id: class.rogue, level: 1 }], equipment: [] }
   - { key: crumb, character: character.dog, monster: creature.dog, name: Crumb, at: [16, 3] }
-  - { key: fat-rat, character: character.fat-rat, monster: creature.dire-rat, name: Fat rat, away: true, at: [18, 9] }
-  - { key: fast-rat, belongsTo: fat-rat, monster: creature.dire-rat, name: Fast rat, at: [18, 10] }
+  - { key: fat-rat, character: character.fat-rat, monster: creature.dire-rat, name: Fat rat, away: true, at: [18, 9], loot: [{ item: item.rat-tail }] }
+  - { key: fast-rat, belongsTo: fat-rat, monster: creature.dire-rat, name: Fast rat, at: [18, 10], loot: [{ item: item.rat-tail }] }
 spots:
   - { key: straw, name: Straw heap, at: [15, 2], opens: dialogue.straw }
   - { key: cellar-door, name: Cellar door, at: [19, 10], opens: dialogue.cellar-door }

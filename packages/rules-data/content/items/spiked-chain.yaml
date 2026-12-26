@@ -5,3 +5,4 @@ tags: [flails]
 weapon:
   { training: exotic, hands: two, finesse: true, trip: true, disarm: true, damage: 2d4, types: [piercing], crit: [20, 2] }
 price: 25
+weight: 10

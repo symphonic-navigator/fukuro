@@ -38,7 +38,7 @@ Use this for a new page beside Hero, Skills, Spells and Gear, such as a journal 
 
    <!-- from: apps/studio/src/game/menu.ts -->
    ```ts
-   { id: 'gear', name: 'Gear', glyph: 'bag', run: () => desk.open('gear') },
+   { id: 'gear', name: 'Gear', glyph: 'armor', run: () => desk.open('gear') },
    ```
 6. In `Table.tsx`, a key is one line beside the others, and the help in `dialogs.tsx` gets its words in `KEYS`:
 

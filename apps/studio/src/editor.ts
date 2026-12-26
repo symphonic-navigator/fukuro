@@ -1,5 +1,5 @@
 // The scene being built: every change is one step that can be undone. Knows nothing about React or the stage.
-import { battleMap, prepare, type Scene, type SceneCreature } from '@fukuro/crpg'
+import { battleMap, prepare, type Scene, type SceneCreature, type Prepared } from '@fukuro/crpg'
 import { inSlot, look, SLOTS, type BattleMap, type Content, type GameState, type ItemSpec, type Slot } from '@fukuro/rules'
 import type { Catalog, Hit, Overlays } from '@fukuro/render'
 
@@ -29,7 +29,7 @@ export class Editor {
   #future: Scene[] = []
   #listeners = new Set<() => void>()
   #version = 0
-  #prepared: { scene: Scene; state: GameState; ids: Record<string, string> } | null = null
+  #prepared: ({ scene: Scene } & Prepared) | null = null
   #map: { scene: Scene; map: BattleMap } | null = null
   /** A running drag: the scene before it, and where it began. */
   #drag: { before: Scene; from: { x: number; y: number }; what: 'move' | 'wall' | 'rough'; clear?: boolean; origin?: At } | null = null
@@ -112,7 +112,7 @@ export class Editor {
     return selection?.kind === 'creature' ? (this.scene.creatures.find((c) => c.key === selection.key) ?? null) : null
   }
   /** The creatures as the rules see them, for looks and numbers. */
-  get prepared(): { state: GameState; ids: Record<string, string> } {
+  get prepared(): Prepared {
     if (this.#prepared?.scene !== this.scene) this.#prepared = { scene: this.scene, ...prepare(this.scene, this.content) }
     return this.#prepared!
   }
@@ -138,10 +138,10 @@ export class Editor {
     const id = this.prepared.ids[entry.key]!
     return look(this.prepared.state, this.content, (w) => {
       // Items get their ids in the order in which they are handed out.
-      const own = Object.values(w.state.items).filter((item) => item.where.at !== 'ground' && item.where.creature === id)
+      const own = this.prepared.gear[entry.key] ?? []
       return Object.fromEntries(SLOTS.flatMap((slot) => {
         const item = inSlot(w, id, slot)
-        return item ? [[slot, own.indexOf(item)]] : []
+        return item ? [[slot, own.indexOf(item.id)]] : []
       }))
     })
   }

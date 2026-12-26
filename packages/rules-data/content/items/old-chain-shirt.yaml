@@ -3,3 +3,5 @@ name: Rusty Chain Shirt
 text: Broken; protects half as well.
 slot: armor
 armor: { kind: light, bonus: 2, maxDex: 4, checkPenalty: -4, spellFailure: 20 }
+price: 50
+weight: 25
