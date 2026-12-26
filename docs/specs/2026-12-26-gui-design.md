@@ -83,3 +83,12 @@ What a hero can do, and what stands in the bar, is game logic and lives in `pack
 ## Left to the builder
 
 Sizes, wording, the drawing of the symbols, how the panels move on small screens.
+
+## The painted die
+
+Before a roll the hint shows a d20 whose sides are painted with what they would mean; every bonus paints some more. After the click the same die falls beside the target.
+
+- The rules decide first. An event of a roll carries `natural` and `faces` (20 letters: miss, hit, may be critical), and everything on the screen comes from these two. A test plays whole fights and compares the paint with the outcome.
+- `packages/crpg/src/throws.ts` turns events into throws, `apps/studio/src/game/tray.ts` lets them fall one after the other, `Die` in `packages/ui` draws. The session waits for the tray before it writes the log and plays the film, so nothing gives the number away.
+- Own dice take about a second, those of others less, a second one in a row less again. Skipping ends all of them at once. With reduced motion the die just lies there.
+- Recipe: [show a roll](../cookbook/show-a-roll.md).

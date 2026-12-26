@@ -10,6 +10,7 @@ export {
 export { CORE } from './core.ts'
 export { DiceState, karmicDice, rollDie, scriptedDice, seededDice } from './dice.ts'
 export type { EventBody, EventOf, GameEvent } from './events.ts'
+export * from './faces.ts'
 export { evalExpr, parseDice, parseExpr, type Expr } from './expr.ts'
 export * from './moments.ts'
 export * from './options.ts'

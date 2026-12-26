@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { IDLE_PAD, looksSame } from '../src/pad/view.ts'
 import { follow, glide, settle, neighbour } from '../src/pad/steer.ts'
 
 test('the pointer glides as seen on the screen, whichever way the camera looks', () => {
@@ -27,4 +28,10 @@ test('the shoulder buttons go around the targets', () => {
   expect(neighbour(['a', 'b', 'c'], 'a', -1)).toBe('c')
   expect(neighbour(['a', 'b', 'c'], null, 1)).toBe('a')
   expect(neighbour([], null, 1)).toBeNull()
+})
+test('the screen hears of another marked slot, even if the buttons do the same there', () => {
+  const first = { ...IDLE_PAD, active: true, hud: true, slot: 0 }
+  expect(looksSame(first, { ...first, slot: 1 })).toBe(false)
+  // Pointing goes on in every frame and must not draw everything anew.
+  expect(looksSame(first, { ...first, at: { x: 3, y: 4 } })).toBe(true)
 })

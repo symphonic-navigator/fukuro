@@ -109,3 +109,13 @@
 .ui-slot[data-pad-on] { clip-path: none; outline-offset: 1px; z-index: 2; }
 @media (prefers-reduced-motion: reduce) { .ui-portrait-new { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .ui-card, .ui-wheel > button, .ui-meter i { transition: none; } }
+
+/* The die. The canvas is larger than its place, so that sparks have room. */
+.ui-die { position: relative; display: inline-block; flex: none; }
+.ui-die canvas { position: absolute; max-width: none; pointer-events: none; }
+.ui-faces { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 1px; font: 700 10px/1 var(--ui-text); }
+.ui-faces i { display: grid; place-items: center; height: 17px; font-style: normal; transition: background .18s, color .18s; border-radius: 2px; }
+.ui-faces [data-face=m] { background: color-mix(in oklab, var(--ui-hot) 45%, #1d0a0c); color: #ffe4d4; }
+.ui-faces [data-face=h] { background: var(--ui-good); color: #0d211d; }
+.ui-faces [data-face=c] { background: #ffbe46; color: #2a1605; }
+.ui-faces [data-top] { outline: 2px solid var(--ui-ink); z-index: 1; }

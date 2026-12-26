@@ -1,4 +1,5 @@
 import type { CountedPart } from './bonus.ts'
+import type { Faces } from './faces.ts'
 import type { DamageWork } from './moments.ts'
 import type { Json } from './schema.ts'
 import type { Point } from './state.ts'
@@ -11,12 +12,14 @@ export type EventBody =
   | { type: 'roll'; roller: string; purpose: string; die: string; results: number[]; bonus: number; total: number; parts?: CountedPart[]; note?: string }
   | { type: 'attack'; attacker: string; target: string; weapon: string; label: string; ranged: boolean; touch: boolean; opportunity: boolean
       natural: number; bonus: number; total: number; ac: number; outcome: 'hit' | 'critical' | 'miss' | 'concealed' | 'negated'
-      confirm: { natural: number; total: number } | null; parts: CountedPart[]; acParts: CountedPart[] }
+      confirm: { natural: number; total: number } | null; parts: CountedPart[]; acParts: CountedPart[]
+      /** What every face of the die would have meant. */
+      faces: Faces }
   | { type: 'damage'; target: string; source: string; amount: number; taken: number; hp: number; parts: { label: string; type: string; rolled: number; taken: number; note?: string; work?: DamageWork }[]; critical: boolean }
   | { type: 'heal'; target: string; source: string; amount: number; hp: number }
   | { type: 'ability-damage'; target: string; source: string; ability: string; amount: number }
-  | { type: 'save'; saver: string; source: string; save: string; natural: number; bonus: number; total: number; dc: number; success: boolean; against: string; parts: CountedPart[] }
-  | { type: 'check'; actor: string; target?: string; check: string; natural: number; bonus: number; total: number; dc: number; success: boolean; parts: CountedPart[] }
+  | { type: 'save'; saver: string; source: string; save: string; natural: number; bonus: number; total: number; dc: number; success: boolean; against: string; parts: CountedPart[]; faces: Faces }
+  | { type: 'check'; actor: string; target?: string; check: string; natural: number; bonus: number; total: number; dc: number; success: boolean; parts: CountedPart[]; faces: Faces }
   | { type: 'found'; who: string; secret: string; name: string; at: Point
       /** The roll behind it; null if it was simply shown. */
       check: { skill: string; natural: number; bonus: number; total: number; dc: number; parts: CountedPart[] } | null }

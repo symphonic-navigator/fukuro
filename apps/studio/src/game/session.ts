@@ -4,7 +4,7 @@ import {
   type AnyCommand, type Content, type GameEvent, type GameState, type Question, type Result,
 } from '@fukuro/rules'
 import { packed, PortraitSchema, readPictures, type Pictures, type Portrait } from '@fukuro/portraits'
-import { BarSchema, chooseCommand, decide, describeAll, SceneSchema, type Bar, type LogLine, type Scene } from '@fukuro/crpg'
+import { BarSchema, chooseCommand, decide, describeAll, SceneSchema, throwsOf, type Bar, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
@@ -14,6 +14,8 @@ import { actorsOf } from './looks.ts'
 export interface Screen {
   setActors(views: ActorView[]): void
   play(steps: Cue[][]): Promise<void>
+  /** Shows dice before what they decide. Without it, nobody waits for dice. */
+  roll?(throws: Throw[]): Promise<void>
   skip(): void
 }
 export interface Snapshot {
@@ -123,12 +125,27 @@ export class Session {
     this.portraits = portrait ? { ...rest, [id]: portrait } : rest
     this.#set({})
   }
-  skip(): void { this.#screen.skip() }
+  /** Ends the show of this action: no more dice, no more film. The log still tells everything. */
+  skip(): void {
+    this.#skipped = true
+    this.#screen.skip()
+  }
+  #skipped = false
   dismiss(): void { this.#set({ notice: null }) }
 
   #say(events: GameEvent[], state: GameState): void {
     const lines = describeAll(events, state, this.content).map((line) => ({ ...line, seq: this.#lineId++ }))
     if (lines.length > 0) this.#set({ log: [...this.#now.log, ...lines].slice(-LONGEST) })
+  }
+  /** Cuts what happened into pieces, each beginning with its dice. */
+  #scenes(events: GameEvent[], after: GameState): { throws: Throw[]; events: GameEvent[] }[] {
+    const scenes: { throws: Throw[]; events: GameEvent[] }[] = [{ throws: [], events: [] }]
+    for (const event of events) {
+      const throws = this.#screen.roll ? throwsOf(event, after, this.content) : []
+      if (throws.length > 0) scenes.push({ throws, events: [event] })
+      else scenes.at(-1)!.events.push(event)
+    }
+    return scenes
   }
   /** Shows a result; questions for the AI are answered on the way. */
   async #take(result: Result): Promise<void> {
@@ -137,9 +154,15 @@ export class Session {
     const fresh = result.events.slice(this.#told)
     this.#told = result.status === 'question' ? result.events.length : 0
     this.#set({ state: result.state, busy: true, notice: null })
-    this.#say(fresh, after)
-    await this.#screen.play(cuesFor(fresh, after, this.content))
-    if (this.#closed) return
+    this.#skipped = false
+    // Neither the log nor a figure may give a result away before its die lies.
+    for (const { throws, events } of this.#scenes(fresh, after)) {
+      if (throws.length > 0 && !this.#skipped) await this.#screen.roll!(throws)
+      if (this.#closed) return
+      this.#say(events, after)
+      if (!this.#skipped) await this.#screen.play(cuesFor(events, after, this.content))
+      if (this.#closed) return
+    }
     this.#screen.setActors(actorsOf(after, this.content))
     // Someone may have changed hands meanwhile, so the newest state counts.
     this.#set({ shown: result.status === 'question' ? after : this.#now.state, busy: false })

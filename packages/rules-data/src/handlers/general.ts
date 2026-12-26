@@ -1,5 +1,5 @@
 // Handlers that many definitions share. Look here before writing a new one.
-import { defineHandler, HAPPENINGS, knockProne, mainWeapon, maneuver, previewAttack, resolveAttack, space, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
+import { defineHandler, facesOf, HAPPENINGS, knockProne, mainWeapon, maneuver, previewAttack, resolveAttack, space, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
 import { z } from 'zod'
 import { AbilityName, ActionId, Amount, FeatureId, Lasting } from './params.ts'
 
@@ -64,7 +64,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
       const { purpose, below, uses } = ctx.params
       if (event.natural >= below || !event.purpose.startsWith(purpose) || !ctx.isAlly(ctx.self, event.roller) || ctx.usesLeft(ctx.self, uses) < 1) return
       const whose = event.roller === ctx.self ? '' : `${ctx.name(event.roller)}: `
-      if (ctx.askYesNo(ctx.feature.id, ctx.self, `${whose}${ctx.feature.name}: rolled ${event.natural}. Roll again?`) && ctx.spend(ctx.self, uses)) event.countsAs = ctx.die(20)
+      if (ctx.askYesNo(ctx.feature.id, ctx.self, `${whose}${ctx.feature.name}: rolled ${event.natural}. Roll again?`, { natural: event.natural }) && ctx.spend(ctx.self, uses)) event.countsAs = ctx.die(20)
     },
   }),
   defineHandler({
@@ -91,7 +91,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
       const roll = ctx.d20(ctx.self, 'parry', mine.tags)
       const bonus = mine.bonus + roll.bonus
       event.negated = roll.natural + bonus > event.total
-      ctx.log({ type: 'check', actor: ctx.self, target: event.attacker, check: 'parry', natural: roll.natural, bonus, total: roll.natural + bonus, dc: event.total + 1, success: event.negated, parts: mine.parts })
+      ctx.log({ type: 'check', actor: ctx.self, target: event.attacker, check: 'parry', natural: roll.natural, bonus, total: roll.natural + bonus, dc: event.total + 1, success: event.negated, parts: mine.parts, faces: facesOf({ goal: event.total + 1, bonus, one: false, twenty: false }) })
     },
   }),
   defineHandler({
@@ -271,6 +271,6 @@ export function escapes(w: Parameters<typeof resolveAttack>[0], who: string, dc:
   const best = cmb.total >= artist.total ? cmb : artist
   const roll = w.d20(who, 'escape', ['escape'])
   const total = roll.natural + roll.bonus + best.total
-  w.log({ type: 'check', actor: who, check: 'escape', natural: roll.natural, bonus: best.total + roll.bonus, total, dc, success: total >= dc, parts: best.parts })
+  w.log({ type: 'check', actor: who, check: 'escape', natural: roll.natural, bonus: best.total + roll.bonus, total, dc, success: total >= dc, parts: best.parts, faces: facesOf({ goal: dc, bonus: total - roll.natural, one: false, twenty: false }) })
   return total >= dc
 }

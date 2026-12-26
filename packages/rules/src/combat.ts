@@ -5,6 +5,7 @@ import { stack } from './bonus.ts'
 import { addMonster, inSlot, refresh } from './build.ts'
 import type { DamagePart } from './moments.ts'
 import { parseDice } from './expr.ts'
+import { facesOf, goodFaces, type Roll } from './faces.ts'
 import { SIZES, type Ability, type DamageType, type NaturalAttack, type Weapon } from './schema.ts'
 import { notice } from './secrets.ts'
 import * as space from './space.ts'
@@ -201,10 +202,15 @@ export function previewAttack(w: World, options: AttackOptions): Preview {
 }
 /** Chance to hit in percent, from what is known. Abilities that step in after the roll are not included. */
 export function hitChance(w: World, preview: Preview, attacker: string): number {
-  const always = w.rule(attacker, 'natural-twenty-hits') ? 1 : 0
-  const never = w.rule(attacker, 'natural-one-misses') ? 1 : 0
-  const faces = Math.max(always, Math.min(20 - never, 21 - (preview.ac - preview.bonus)))
-  return Math.round((faces / 20) * (100 - preview.missChance))
+  return Math.round((goodFaces(facesOf(attackRoll(w, preview, attacker))) / 20) * (100 - preview.missChance))
+}
+/** An attack as the die sees it. `query` names the target, `bonus` is what the roll itself added. */
+export function attackRoll(w: World, preview: Preview, attacker: string, query: Query = {}, bonus = 0): Roll {
+  const immune = query.target !== undefined && w.rule(query.target, 'crit-immune', { tags: preview.tags, target: attacker })
+  return {
+    goal: preview.ac, bonus: preview.bonus + bonus, one: Boolean(w.rule(attacker, 'natural-one-misses', query)), twenty: Boolean(w.rule(attacker, 'natural-twenty-hits', query)),
+    threat: immune ? 21 : threatLow(w, attacker, preview.profile, query),
+  }
 }
 /** Is anyone hostile to it close enough to be in melee with it? */
 function engaged(w: World, target: string, shooter: string): boolean {
@@ -255,7 +261,7 @@ export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critic
   const outcome = negated ? 'negated' : critical ? 'critical' : hit ? 'hit' : concealed ? 'concealed' : 'miss'
   w.log({
     type: 'attack', attacker, target, weapon: slot.weapon, label: p.profile.name, ranged: p.profile.ranged, touch: p.profile.touch, opportunity: options.opportunity ?? false,
-    natural: roll.natural, bonus, total, ac: p.ac, outcome, confirm, parts: p.parts, acParts: p.acParts,
+    natural: roll.natural, bonus, total, ac: p.ac, outcome, confirm, parts: p.parts, acParts: p.acParts, faces: facesOf(attackRoll(w, p, attacker, query, roll.bonus)),
   })
   if (!hit || negated) {
     if (!negated) w.emit('attack.missed', { ...facts, tags: p.tags, natural: roll.natural, bonus, total, ac: p.ac })
@@ -633,7 +639,7 @@ function bleed(w: World, id: string): void {
   const mod = w.mod(id, 'con')
   const dc = 10 - Math.min(0, w.hp(id))
   const success = roll.natural === 20 || roll.natural + mod + roll.bonus >= dc
-  w.log({ type: 'check', actor: id, check: 'stabilize', natural: roll.natural, bonus: mod + roll.bonus, total: roll.natural + mod + roll.bonus, dc, success, parts: [] })
+  w.log({ type: 'check', actor: id, check: 'stabilize', natural: roll.natural, bonus: mod + roll.bonus, total: roll.natural + mod + roll.bonus, dc, success, parts: [], faces: facesOf({ goal: dc, bonus: mod + roll.bonus, one: false }) })
   if (success) w.creature(id).stable = true
   else {
     w.creature(id).damage++

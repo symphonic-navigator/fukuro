@@ -1,5 +1,5 @@
 // Handlers for actions and spells.
-import { canReach, defineActionHandler, mainWeapon, profile, provoke, resolveAttack, space, type ActionHandler } from '@fukuro/rules'
+import { canReach, defineActionHandler, facesOf, mainWeapon, profile, provoke, resolveAttack, space, type ActionHandler } from '@fukuro/rules'
 import { z } from 'zod'
 import { escapes } from './general.ts'
 import { Amount, FeatureId, Lasting } from './params.ts'
@@ -82,7 +82,7 @@ export const ACTIONS: ActionHandler<any>[] = [
       for (const instance of spells) {
         const dc = 11 + Number(instance.state['casterLevel'])
         const success = roll.natural + bonus >= dc
-        ctx.log({ type: 'check', actor: ctx.self, target, check: `dispel ${ctx.content.feature(instance.feature).name}`, natural: roll.natural, bonus, total: roll.natural + bonus, dc, success, parts: [] })
+        ctx.log({ type: 'check', actor: ctx.self, target, check: `dispel ${ctx.content.feature(instance.feature).name}`, natural: roll.natural, bonus, total: roll.natural + bonus, dc, success, parts: [], faces: facesOf({ goal: dc, bonus, one: false, twenty: false }) })
         if (success) return ctx.removeInstance(instance.id, 'dispelled')
       }
     },
