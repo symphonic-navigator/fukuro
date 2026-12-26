@@ -357,10 +357,11 @@ export class Stage {
     this.#pointer.set(at)
     if (!at) this.pointing = false
   }
-  focus(actor: string): void {
+  /** Looks at somebody. `along`: and goes along with them from now on. */
+  focus(actor: string, along = true): void {
     const found = this.#actors.get(actor)
     if (!found) return
-    this.#leading = actor
+    if (along) this.#leading = actor
     this.camera.loose = false
     this.camera.look(found.center.x, found.center.y)
   }

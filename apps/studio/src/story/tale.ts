@@ -97,6 +97,13 @@ export class Tale {
   /** Whoever waits for somebody to arrive. */
   #journey: { who: string; done(arrived: boolean): void } | null = null
   #steering: [number, number] | null = null
+  /** Auto move: the party walks without a held button, towards the pointer or in the direction of steer(). */
+  auto = false
+  /** Where the pointer is, and what the leader was last told. */
+  #ahead: Point2 | null = null
+  #told: Point2 | null = null
+  /** Beats in which the leader came no further. */
+  #stuck = 0
   /** Beats that have not been played yet, and where everybody was before the last one. */
   #spare = 0
   #before: Places = {}
@@ -333,6 +340,7 @@ export class Tale {
   async turnTo(aim: Aim): Promise<void> {
     if (!this.roaming) return
     if (aim.do === 'nothing') return this.#complain(aim.because)
+    this.setAuto(false)
     this.armed = false
     this.offer = null
     const { ground } = this.deps
@@ -393,6 +401,38 @@ export class Tale {
     if (direction && !this.#steering) { this.#arrive(false); this.offer = null }
     this.#steering = direction
   }
+  /** Switches auto move on or off. */
+  setAuto(on = !this.auto): void {
+    if (on === this.auto || (on && !this.roaming)) return
+    this.#arrive(false)
+    this.#halt()
+    this.#steering = null
+    this.auto = on
+    if (on) { this.offer = null; this.armed = false }
+    this.#ahead = null
+    this.#stuck = 0
+    this.#o.changed()
+  }
+  /** Where the pointer is on the ground. With auto move they go there; without a pointer they wait. */
+  head(to: Point2 | null): void { this.#ahead = to }
+  #halt(): void {
+    if (this.#told && this.roaming) this.#order({ do: 'stop' })
+    this.#told = null
+  }
+  /** One beat of auto move. Says which way to steer, if no way was found. */
+  #autoMove(who: string): [number, number] | null {
+    const [at, to] = [this.places[who], this.#ahead]
+    if (!at || !to) return this.#halt(), null
+    const [dx, dy] = [to.x - at.x, to.y - at.y]
+    const far = Math.hypot(dx, dy)
+    if (far < 0.6) return this.#halt(), null
+    // The pointer trembles; only when it really moves is a new way worth the search.
+    if (this.#told && this.game.world.walks[who] && Math.hypot(to.x - this.#told.x, to.y - this.#told.y) < 0.4) return null
+    const goal = this.deps.ground.locate(to.x, to.y, to.height ?? 0)
+    if (goal && this.#order({ do: 'go', who, to: goal }, true)) return this.#told = to, null
+    this.#halt()
+    return [dx / far, dy / far]
+  }
   /** Says whether they arrived. Another order in between means they did not. */
   #walk(to: Location, near: boolean | 'talk' = false, who = this.leader, object?: SceneObject): Promise<boolean> {
     this.#arrive(false)
@@ -414,9 +454,9 @@ export class Tale {
     this.#o.changed()
   }
   /** One order to the world. What comes of it is shown and told to the story. */
-  #order(order: Order): boolean {
+  #order(order: Order, quiet = false): boolean {
     const done = act(this.game.world, order, this.deps)
-    if (!done.ok) return this.#complain(done.because), false
+    if (!done.ok) { if (!quiet) this.#complain(done.because); return false }
     const { world, events } = done
     const news = world.game !== this.game.world.game
     this.game = { ...this.game, world }
@@ -453,8 +493,15 @@ export class Tale {
   #beat(): void {
     const { leader } = this
     this.#before = this.places
-    if (this.#steering && leader) this.#order({ do: 'steer', who: leader, direction: this.#steering, beats: 1 })
-    else this.#order({ do: 'pass', beats: 1 })
+    const direction = this.#steering ?? (this.auto && leader ? this.#autoMove(leader) : null)
+    if (!direction || !leader) return void this.#order({ do: 'pass', beats: 1 })
+    const from = this.places[leader]!
+    const done = this.#order({ do: 'steer', who: leader, direction, beats: 1 }, this.auto)
+    if (!done) return this.setAuto(false)
+    if (!this.auto || !this.#steering) return
+    const to = this.places[leader]
+    this.#stuck = to && Math.hypot(to.x - from.x, to.y - from.y) > 0.02 ? 0 : this.#stuck + 1
+    if (this.#stuck > 10) this.setAuto(false)
   }
   #pose(): void {
     const share = this.roaming ? Math.min(1, this.#spare) : 1
@@ -474,6 +521,7 @@ export class Tale {
   async #talkWith(id: string, at?: { x: number; y: number }): Promise<void> {
     const { leader } = this
     if (!leader) return
+    this.setAuto(false)
     this.#sync()
     this.#calm = this.game
     const other = this.creatureOf(id)
@@ -632,6 +680,7 @@ export class Tale {
   }
   async #fight(against: string[]): Promise<void> {
     const { changed } = this.#o
+    this.setAuto(false)
     this.#arrive(false)
     this.#steering = null
     this.offer = null

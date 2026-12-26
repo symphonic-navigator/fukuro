@@ -71,6 +71,7 @@ function Company({ studio, tale }: { studio: Studio; tale: Tale }) {
         <button className="btn" aria-pressed={tale.journalOpen} title="What there is to do (J)" onClick={() => tale.showJournal()}>Journal</button>
         <button className="btn" aria-pressed={desk.page !== null} title="Skills, spells, numbers and gear (B)" onClick={() => desk.toggle()}>Book</button>
         <button className="btn" aria-pressed={tale.armed} title="The next one you click is attacked (X)" onClick={() => tale.arm()}>Attack</button>
+        <button className="btn pointer-coarse:hidden" aria-pressed={tale.auto} title="The party keeps walking towards the pointer, without a button held (R)" onClick={() => tale.setAuto()}>Auto move</button>
         {tale.leader && desk.party.length > 1 && <button className="btn" aria-pressed={waits} title={waits ? 'Walks with the others again' : 'The others go on without them'} onClick={() => tale.stay(tale.leader!, !waits)}>{waits ? 'Come along' : 'Wait here'}</button>}
         {desk.party.length > 2 && <button className="btn" title="How the others walk behind whoever goes first" onClick={() => tale.form(shapes[(shapes.indexOf(tale.formation) + 1) % shapes.length]!)}>{FORMATIONS[tale.formation]?.name ?? 'Wedge'}</button>}
       </div>
