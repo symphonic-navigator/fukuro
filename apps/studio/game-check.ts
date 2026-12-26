@@ -12,7 +12,7 @@ import { cutSquares, squareKey } from '@fukuro/world'
 import type { GameFolder } from './game-folder.ts'
 import { readScenes } from './scenes-folder.ts'
 import { readScene } from './src/scene-file.ts'
-import { itemsOfStories, Library, type StoryFolder } from './src/story/library.ts'
+import { itemsOfStories, Library, sequenceFaults, type StoryFolder } from './src/story/library.ts'
 import { charactersOf, thingsOf } from './src/story/names.ts'
 import { storyNames } from './stories-plugin.ts'
 
@@ -20,7 +20,7 @@ async function readStories(dir: string): Promise<Record<string, StoryFolder>> {
   const folders: Record<string, StoryFolder> = {}
   for (const name of storyNames(dir)) {
     const folder: StoryFolder = { definitions: loadFolder(join(dir, name), dir) }
-    for (const part of ['hooks', 'words'] as const) {
+    for (const part of ['hooks', 'words', 'sequences'] as const) {
       const file = join(dir, name, `${part}.ts`)
       if (existsSync(file)) Object.assign(folder, { [part]: (await import(/* @vite-ignore */ pathToFileURL(file).href) as Record<string, unknown>)[part] })
     }
@@ -76,6 +76,7 @@ export async function sceneProblems(game: GameFolder): Promise<string[]> {
     } catch (error) {
       return [...problems, `the story "${scene.story}" cannot be read: ${(error as Error).message}`]
     }
+    for (const fault of sequenceFaults(story!, folders[scene.story]!.sequences)) problems.push(`the story "${scene.story}": ${fault}`)
     const [characters, things] = [charactersOf(story).map((c) => c.value), thingsOf(story).map((t) => t.value)]
     for (const { key, character } of scene.creatures) if (character && !character.startsWith('hero:') && !characters.includes(character)) problems.push(`${key} is "${character}", whom the story does not know.${among(characters)}`)
     const states = story!.content.all('state').map((state) => state.id)

@@ -19,19 +19,21 @@ import './story.css'
 export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
   const desk = studio.desk!
   const talking = tale.talk !== null || tale.asking !== null
+  const { showing } = tale
   useEffect(() => {
     if (talking) return
-    const cover = () => studio.cover(0, 0, 60, 150)
+    const cover = () => (showing ? studio.cover(0, 0, 0, 0) : studio.cover(0, 0, 60, 150))
     cover()
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)
-  }, [studio, talking])
+  }, [studio, talking, showing])
   const complaint = tale.complaint ?? desk.complaint
   useEffect(() => {
     if (!complaint) return
     const timer = setTimeout(() => { desk.complaint = null; tale.calm() }, 4500)
     return () => clearTimeout(timer)
   }, [complaint, desk, tale])
+  if (showing) return <Curtain studio={studio} tale={tale} />
   return (
     <>
       {!talking && !tale.goods && <Marks studio={studio} tale={tale} />}
@@ -51,6 +53,18 @@ export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
         <PadBar studio={studio} />
       </div>
     </>
+  )
+}
+/** While a sequence has the camera: only the picture, and the way out. */
+function Curtain({ studio, tale }: { studio: Studio; tale: Tale }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 flex flex-col justify-between" data-sequence>
+      <div className="h-[7%] bg-black" />
+      <div className="flex h-[9%] min-h-12 items-center justify-end gap-3 bg-black px-3 *:pointer-events-auto">
+        <PadBar studio={studio} />
+        <button className="btn" title="The story goes on as if you had seen it all (Space)" onClick={() => tale.skip()}>Skip</button>
+      </div>
+    </div>
   )
 }
 /** What can be done with a thing, when it is more than one. */

@@ -1,5 +1,5 @@
 export { Booth } from './booth.ts'
-export { TableCamera, type CameraReport, type Limits } from './camera.ts'
+export { TableCamera, type CameraReport, type Limits, type Shot } from './camera.ts'
 export * from './catalog.ts'
 export { SQUARE_COLORS } from './overlays.ts'
 export { clipTime, modelFigure, modelOf, readModel, type ClipUse, type Grip, type Model, type ModelInfo } from './model.ts'

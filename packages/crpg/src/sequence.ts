@@ -1,0 +1,39 @@
+// A sequence: the game takes the camera, shows something, and gives it back. What it shows and what it changes are two things.
+import type { Effect, Json, Vocabulary } from '@fukuro/story'
+
+/** Where the camera looks, in the numbers of the camera panel. What is left out stays as it is. */
+export interface SequenceShot {
+  /** Somebody of the story, a spot or an object of the scene by its key, or a place in squares. */
+  on?: string | readonly [number, number]
+  /** Degrees. */
+  rotation?: number
+  tilt?: number
+  /** How far away, in squares. */
+  zoom?: number
+}
+/** What a sequence can do while it has the camera. Once it is over, also by a skip, nothing here answers any more. */
+export interface SequenceStage {
+  /** What the story said with "start". */
+  readonly with: Readonly<Record<string, Json>>
+  /** Without seconds it is a cut. */
+  look(shot: SequenceShot, seconds?: number): Promise<void>
+  wait(seconds: number): Promise<void>
+  /** Now the next one of the effects happens. */
+  next(): void
+  /** For sounds and other things of your own: it aborts when the sequence is over, however it ended. */
+  readonly signal: AbortSignal
+}
+/**
+ * `effects` is what changes, in this order. Whoever skips the sequence gets all of them, and so does everybody when the show breaks off.
+ * `show` is only for the eyes. It says with next() when an effect happens; those it leaves out happen at its end.
+ */
+export interface Sequence {
+  doc?: string
+  params?: Vocabulary['actions'][string]['params']
+  effects?: readonly Effect[]
+  show(stage: SequenceStage): Promise<void> | void
+}
+export const SEQUENCE_OUTCOME = 'done'
+/** Every sequence is an action a story can start. */
+export const sequenceActions = (sequences: Readonly<Record<string, Sequence>>): Vocabulary['actions'] =>
+  Object.fromEntries(Object.entries(sequences).map(([name, { doc, params = {} }]) => [name, { params, outcomes: [SEQUENCE_OUTCOME], doc: doc ?? 'A sequence.' }]))

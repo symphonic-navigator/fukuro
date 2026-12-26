@@ -27,7 +27,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
 
    Optional: `experience:` sets how fast heroes go up, and what gives experience: [set-the-pace-of-levels.md](set-the-pace-of-levels.md).
 
-3. Write `package.json`, then run `pnpm install`. The links are for the code of stories (`host.ts`, `hooks.ts`, `words.ts`).
+3. Write `package.json`, then run `pnpm install`. The links are for the code of stories (`host.ts`, `hooks.ts`, `words.ts`, `sequences.ts`).
 
    ```json
    {
