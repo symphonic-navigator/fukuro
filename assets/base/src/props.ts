@@ -6,7 +6,7 @@ import { paint, wood } from './materials.ts'
 
 /** A version of a shared material that dissolves when it is in the way. */
 const softened = new Map<Material, MeshStandardNodeMaterial>()
-const soft = (material: MeshStandardNodeMaterial): MeshStandardNodeMaterial => {
+export const soft = (material: MeshStandardNodeMaterial): MeshStandardNodeMaterial => {
   const old = softened.get(material)
   if (old) return old
   const copy = material.clone()

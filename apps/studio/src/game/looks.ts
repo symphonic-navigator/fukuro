@@ -119,12 +119,17 @@ export function healthOf(w: World, id: string): number {
   const max = w.stat(id, 'hp').total
   return max <= 0 ? 0 : Math.max(0, Math.min(1, w.hp(id) / max))
 }
-export function actorOf(w: World, id: string, at: { x: number; y: number }): ActorView {
+export function actorOf(w: World, id: string, at: { x: number; y: number; layer?: number }): ActorView {
   const creature = w.creature(id)
   return {
-    id, look: lookOf(w, id), at: { x: at.x, y: at.y }, space: SPACE[sizeOf(w, id)], color: colorOf(creature), label: creature.name,
+    id, look: lookOf(w, id), at: { x: at.x, y: at.y, ...heightAt(w.state, at) }, space: SPACE[sizeOf(w, id)], color: colorOf(creature), label: creature.name,
     health: healthOf(w, id), posture: postureOf(w, id), faint: Boolean(w.rule(id, 'invisible')),
   }
+}
+/** How high a square of the fight lies, if it does not lie on the ground. */
+export function heightAt({ encounter }: GameState, { x, y, layer = 0 }: { x: number; y: number; layer?: number }): { height?: number } {
+  const height = encounter?.map.heights?.[layer === 0 ? `${x},${y}` : `${x},${y},${layer}`]
+  return height ? { height } : {}
 }
 /** Everyone in the fight, as the stage wants them. */
 export const actorsOf = (state: GameState, content: Content): ActorView[] =>

@@ -1,12 +1,14 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  afterFight, beginFight, characterOf, coats, endFight, freeNear, partsOfCheck, scenePlaces, sceneWorld, visible, walkTogether,
-  type Coat, type Places, type Scene, type Square, type StoryWorld, type Throw, type Walk,
+  act, afterFight, arrivals, beginFight, characterOf, coats, endFight, facingTo, foesHere, inReach, middleOf, nameOfObject, partsOfCheck, sceneWorld, settlePlaces, sideOf, usesOf, visible,
+  type Coat, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type SceneObject, type StoryWorld, type Throw, type Use,
 } from '@fukuro/crpg'
-import type { ActorView, Cue, Hit, Overlays } from '@fukuro/render'
-import { checkKind, facesOf, look, seededDice, sizeOf, SPACE, type BattleMap, type Content } from '@fukuro/rules'
+import { cutSquares, type Ground, type Location } from '@fukuro/world'
+import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
+import { checkKind, facesOf, look, seededDice, type Content } from '@fukuro/rules'
 import type { CheckView, Game, JournalEntry, OptionView, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
+import { cuesFor } from '../game/cues.ts'
 import { actorOf } from '../game/looks.ts'
 import type { Session } from '../game/session.ts'
 
@@ -16,50 +18,58 @@ export interface TaleScreen {
   play(steps: Cue[][]): Promise<void>
   roll(throws: Throw[]): Promise<void>
   skip(): void
-  /** Everybody stops where they are. */
-  halt(): void
-  where(id: string): { x: number; y: number } | null
+  /** Where everybody is at this moment. */
+  pose(poses: Pose[]): void
+  /** Doors, hatches and levers. */
+  setStates(states: Readonly<Record<string, string>>): void
 }
 export interface Said { id: number; /** The creature, if it is one. */ who: string | null; name: string; text: string; kind: 'said' | 'mine' | 'roll' | 'aside'; good?: boolean }
 export interface News { id: number; kind: 'quest' | 'done' | 'item'; title: string; text: string }
 export type Aim =
-  | { do: 'talk' | 'attack'; id: string; character: string }
+  | { do: 'talk'; id: string; character: string }
+  /** Without a character: somebody who is against the party anyway. */
+  | { do: 'attack'; id: string; character: string | null }
+  | { do: 'use'; object: SceneObject; uses: Use[] }
   | { do: 'open'; spot: Scene['spots'][number] }
-  | { do: 'walk'; to: Square }
+  | { do: 'walk'; to: Location }
   | { do: 'nothing'; id: string; because: string }
 type World = StoryWorld
-interface Moment { game: Game<World>; places: Places }
+/** Beats of the clock in one second, at ordinary speed. */
+const BEATS = 10
+export const USE_WORDS: Record<Use, string> = { open: 'Open', close: 'Close', unlock: 'Unlock', pick: 'Pick the lock', pull: 'Pull', jump: 'Jump down' }
 export interface TaleOptions {
   story: Story<World>
   scene: Scene
   /** Entry of the scene → creature. */
   ids: Record<string, string>
-  map: BattleMap
+  ground: Ground
   content: Content
   session: Session
   screen: TaleScreen
   /** Whom the player has selected. */
   leader: () => string | null
   changed: () => void
+  /** How fast everything goes. */
+  speed?: () => number
   /** How long a won fight stays on the screen before the story goes on by itself, in milliseconds. Without it somebody calls goOn(). */
   linger?: number
   /** For new dice after a lost fight. */
   random?: () => number
   saved?: SavedTale | undefined
 }
-export interface SavedTale { story: string; places: Places; fighting: boolean; calm: { story: string; places: Places } | null }
+export interface SavedTale { story: string; fighting: boolean; calm: { story: string } | null; /** Corners of squares, in saves from before people stood on places of their own. */ places?: Record<string, { x: number; y: number }> }
 export function readSavedTale(raw: unknown): SavedTale | undefined {
   const it = raw as Partial<SavedTale> | null | undefined
-  return it && typeof it.story === 'string' && typeof it.places === 'object' ? { story: it.story, places: it.places!, fighting: it.fighting === true, calm: it.calm ?? null } : undefined
+  return it && typeof it.story === 'string' ? { story: it.story, fighting: it.fighting === true, calm: it.calm ?? null, ...(it.places ? { places: it.places } : {}) } : undefined
 }
 
 export class Tale {
   readonly story: Story<World>
   readonly scene: Scene
   readonly session: Session
+  readonly deps: RunDeps
   /** The last commit of the story. */
   game: Game<World>
-  places: Places
   talk: Talk<World> | null = null
   /** The rules want to know something before they roll. */
   asking: { talk: Talk<World>; question: Question } | null = null
@@ -78,39 +88,49 @@ export class Tale {
   /** Dice fall: nobody can choose right now. */
   busy = false
   complaint: string | null = null
+  /** What can be done with the thing one stands at, if it is more than one. */
+  offer: { object: SceneObject; uses: Use[] } | null = null
   #o: TaleOptions
   #count = 0
   /** Entries of the log whose dice have fallen. */
   #seen = 0
-  #walks: Walk[] | null = null
-  #journey = 0
+  /** Whoever waits for somebody to arrive. */
+  #journey: { who: string; done(arrived: boolean): void } | null = null
+  #steering: [number, number] | null = null
+  /** Beats that have not been played yet, and where everybody was before the last one. */
+  #spare = 0
+  #before: Places = {}
   #shown: string[] = []
   #closed = false
   /** Before what led to this fight. */
-  #calm: Moment | null = null
+  #calm: Game<World> | null = null
   /** Who shall roll, where the player has said so. */
   #hands = new Map<string, string>()
   #open: { game: Game<World>; keys: Set<string> } | null = null
 
   constructor(options: TaleOptions) {
     this.#o = options
-    const { story, scene, ids, map, session, saved } = options
+    const { story, scene, ids, session, saved, ground, content } = options
     this.story = story
     this.scene = scene
     this.session = session
-    if (saved) {
-      this.game = story.load(saved.story).game
-      this.places = saved.places
-      this.fighting = saved.fighting && session.real.state.encounter !== null
-      if (saved.calm) this.#calm = { game: story.load(saved.calm.story).game, places: saved.calm.places }
-    } else {
-      this.places = scenePlaces(scene, ids, map)
-      this.game = story.start(sceneWorld(scene, { state: session.real.state, ids }), { seed: Math.floor((options.random ?? Math.random)() * 1e9) }).game
+    const load = (text: string) => {
+      const { game } = story.load(text)
+      const old = Object.entries(saved?.places ?? {}).filter(([id]) => !game.world.places[id] && game.world.game.creatures[id])
+      const places = Object.fromEntries(old.map(([id, { x, y }]) => { const half = sideOf(game.world.game, content, id) / 2; return [id, { x: x + half, y: y + half, layer: 0, height: 0, facing: 0 }] }))
+      return { ...game, world: settlePlaces({ ...game.world, places: { ...game.world.places, ...places } }, this.deps) }
     }
+    this.deps = { scene, ground, content }
+    if (saved) {
+      this.game = load(saved.story)
+      this.fighting = saved.fighting && session.real.state.encounter !== null
+      if (saved.calm) this.#calm = load(saved.calm.story)
+    } else this.game = story.start(sceneWorld(this.deps, { state: session.real.state, ids }), { seed: Math.floor((options.random ?? Math.random)() * 1e9) }).game
     this.#seen = this.game.story.log.at(-1)?.n ?? 0
   }
   /** Shows everybody, and goes on with what the story is in the middle of. */
   async start(): Promise<void> {
+    this.#o.screen.setStates(this.now.world.objects)
     if (this.fighting) return this.#o.changed()
     this.session.put(this.game.world.game)
     this.#show(true)
@@ -119,18 +139,24 @@ export class Tale {
   }
   close(): void {
     this.#closed = true
-    this.#journey++
-    this.#o.screen.halt()
+    this.#arrive(false)
   }
 
   // ---- who is where ----
 
   /** The story as it stands on the screen: within a conversation the working copy counts. */
   get now(): Game<World> { return this.talk?.draft ?? this.game }
+  get places(): Places { return this.now.world.places }
+  /** Changes the world of whatever counts right now. */
+  #change(change: (world: World) => World): void {
+    if (this.talk) this.talk = { ...this.talk, draft: { ...this.talk.draft, world: change(this.talk.draft.world) } }
+    this.game = { ...this.game, world: change(this.game.world) }
+  }
   /** People walk around, and nobody talks or fights. */
   get roaming(): boolean { return !this.fighting && !this.talk && !this.asking && !this.busy }
-  get map(): BattleMap { return this.#o.map }
-  get walking(): boolean { return this.#walks !== null }
+  /** The squares nobody looks through, for the camera. */
+  get walls(): ReadonlySet<string> { return new Set(cutSquares(this.deps.ground, { objects: this.now.world.objects }).map.walls) }
+  get walking(): boolean { return this.#journey !== null }
   #read<T>(read: Parameters<typeof look<T>>[2]): T { return look(this.now.world.game, this.#o.content, read) }
   get people(): string[] { return visible(this.now.world, this.now.story.fates).filter((id) => this.places[id]) }
   #active(): string[] {
@@ -150,7 +176,9 @@ export class Tale {
   }
   #views(ids: string[]): ActorView[] {
     return this.#read((w) => ids.map((id) => {
-      const view = actorOf(w, id, this.places[id]!)
+      const view = { ...actorOf(w, id, { x: 0, y: 0 }), facing: this.places[id]!.facing }
+      const { x, y, height } = this.places[id]!
+      view.at = { x: x - view.space / 2, y: y - view.space / 2, height }
       // Bars over everybody's head belong to fights. Between them only wounds count.
       const { health: _, ...calm } = view
       return (w.creature(id).side === 'bystanders' || view.health === 1) ? calm : view
@@ -164,36 +192,32 @@ export class Tale {
   }
   /** Gives places to those who came, and lets the others go. */
   #show(atOnce = false): void {
-    const { scene, ids, map, screen } = this.#o
-    const now = visible(this.now.world, this.now.story.fates)
-    for (const id of now) {
-      if (this.places[id]) continue
-      const entry = scene.creatures.find((c) => ids[c.key] === id)
-      const at = entry ? { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]) } : (this.places[this.leader ?? ''] ?? { x: 0, y: 0 })
-      this.places = { ...this.places, [id]: freeNear(map, at, Object.entries(this.places).filter(([other]) => now.includes(other)).map(([, p]) => p)) }
-    }
+    const { ids, screen } = this.#o
+    this.#change((world) => arrivals(world, this.deps, ids))
+    screen.setStates(this.now.world.objects)
+    const now = this.people
     const [came, left] = [now.filter((id) => !this.#shown.includes(id)), this.#shown.filter((id) => !now.includes(id))]
     this.#shown = now
+    this.#before = this.places
     if (atOnce || came.length + left.length === 0) return screen.setActors(this.#views(now))
-    screen.setActors(this.#views([...now.filter((id) => !came.includes(id)), ...left.filter((id) => this.now.world.game.creatures[id])]))
+    screen.setActors(this.#views([...now.filter((id) => !came.includes(id)), ...left.filter((id) => this.places[id])]))
     const step: Cue[] = [...left.map((who): Cue => ({ type: 'vanish', who })), ...this.#views(came).map((actor): Cue => ({ type: 'appear', actor }))]
     void screen.play([step])
   }
 
   // ---- pointing ----
 
-  middleOf(id: string): { x: number; y: number } | null {
+  middleOf(id: string): Point2 | null {
     const at = this.places[id]
-    if (!at || !this.now.world.game.creatures[id]) return null
-    const half = this.#read((w) => SPACE[sizeOf(w, id)]) / 2
-    return { x: at.x + half, y: at.y + half }
+    return at && this.now.world.game.creatures[id] ? { x: at.x, y: at.y, height: at.height } : null
   }
   /** What stands on a place on the ground. Whoever is on their feet comes before the fallen. */
-  hitAt(point: { x: number; y: number }): Hit {
-    const [x, y] = [Math.floor(point.x), Math.floor(point.y)]
+  hitAt(point: Point2): Hit {
     const [width, height] = this.scene.size
-    const there = this.people.filter((id) => { const m = this.middleOf(id)!; const at = this.places[id]!; const side = (m.x - at.x) * 2; return x >= at.x && y >= at.y && x < at.x + side && y < at.y + side })
-    const up = this.#read((w) => there.sort((a, b) => Number(w.isUp(b)) - Number(w.isUp(a))))
+    const far = (id: string) => { const m = this.middleOf(id)!; return Math.hypot(m.x - point.x, m.y - point.y) }
+    const there = this.people.filter((id) => far(id) <= sideOf(this.now.world.game, this.#o.content, id) * 0.55 && Math.abs(this.places[id]!.height - (point.height ?? 0)) < 4)
+    const up = this.#read((w) => there.sort((a, b) => Number(w.isUp(b)) - Number(w.isUp(a)) || far(a) - far(b)))
+    const [x, y] = [Math.floor(point.x), Math.floor(point.y)]
     return { point, square: x >= 0 && y >= 0 && x < width && y < height ? { x, y } : null, actor: up[0] ?? null, thing: null }
   }
   /** Places that mean something right now. */
@@ -208,30 +232,47 @@ export class Tale {
     const place = this.story.content.find('place', opens)
     return place !== undefined && this.story.preflight(this.game, { on: 'enter', with: opens }).verdict !== 'forbid'
   }
-  spotMiddle({ at }: Scene['spots'][number]): { x: number; y: number } { return { x: Math.floor(at[0]) + 0.5, y: Math.floor(at[1]) + 0.5 } }
+  spotMiddle({ at, height = 0 }: Scene['spots'][number]): Point2 { return { x: Math.floor(at[0]) + 0.5, y: Math.floor(at[1]) + 0.5, height } }
+  objectMiddle(object: SceneObject): Point2 { const { at, height } = middleOf(object); return { x: at[0], y: at[1], height } }
+  /** The thing one points at: by its picture, or close to it. */
+  #objectAt({ thing, point }: Hit): SceneObject | null {
+    if (thing?.kind === 'object') return this.scene.objects[thing.index] ?? null
+    if (!point) return null
+    const near = this.scene.objects.map((o) => { const m = this.objectMiddle(o); return { o, far: Math.hypot(m.x - point.x, m.y - point.y) + Math.abs(m.height! - (point.height ?? 0)) / 3 } }).filter(({ far }) => far < 0.7)
+    return near.sort((a, b) => a.far - b.far)[0]?.o ?? null
+  }
   /** What a click there would do. */
   aim(hit: Hit | null): Aim | null {
     if (!hit || !this.roaming) return null
-    const { actor, point, square } = hit
+    const { actor, point } = hit
+    const { ground } = this.deps
+    const to = point && ground.locate(point.x, point.y, point.height ?? 0)
     const party = this.game.world.game.party.map((m) => m.creature)
     if (actor && !party.includes(actor) && this.game.world.game.creatures[actor]) {
       const link = this.game.world.game.creatures[actor].link?.to
       // Whoever belongs to somebody leaves the talking to them.
       const id = link && !party.includes(link) ? link : actor
       const character = characterOf(this.game.world, id)
-      if (party.includes(link ?? '')) return square ? { do: 'walk', to: square } : null
+      if (party.includes(link ?? '')) return to ? { do: 'walk', to } : null
       const fate = this.game.story.fates[character]?.is
       if (fate) return { do: 'nothing', id: actor, because: fate === 'dead' ? 'dead' : fate }
+      const known = character !== id
+      if (!known && this.game.world.game.creatures[id]!.dead) return to ? { do: 'walk', to } : null
+      if (!known && (this.armed || this.game.world.game.creatures[id]!.side === 'monsters')) return { do: 'attack', id, character: null }
       if (this.armed) return { do: 'attack', id, character }
+      if (!known) return { do: 'nothing', id: actor, because: 'has nothing to say' }
       const verdict = this.story.preflight(this.game, { on: 'talk', with: character })
       return verdict.verdict === 'forbid' ? { do: 'nothing', id: actor, because: verdict.because } : { do: 'talk', id, character }
     }
     const spot = point && this.spots.map((s) => ({ s, far: Math.hypot(this.spotMiddle(s).x - point.x, this.spotMiddle(s).y - point.y) })).filter(({ far }) => far < 0.85).sort((a, b) => a.far - b.far)[0]?.s
     if (spot && !this.armed) return { do: 'open', spot }
-    return square && !this.armed ? { do: 'walk', to: square } : null
+    const object = this.armed ? null : this.#objectAt(hit)
+    const uses = object ? usesOf(this.game.world, this.scene, object.key) : []
+    if (object && (uses.length > 0 || this.game.world.objects[object.key] === 'locked')) return { do: 'use', object, uses }
+    return to && !this.armed ? { do: 'walk', to } : null
   }
   point(hit: Hit | null): void {
-    const key = (h: Hit | null) => JSON.stringify(h && [h.actor, h.square, this.aim(h)?.do])
+    const key = (h: Hit | null) => JSON.stringify(h && [h.actor, h.point && [Math.round(h.point.x * 5), Math.round(h.point.y * 5)], this.aim(h)?.do])
     const same = key(hit) === key(this.hit)
     this.hit = hit
     if (!same) this.#o.changed()
@@ -241,19 +282,41 @@ export class Tale {
     const aim = this.aim(this.hit)
     if (!aim || aim.do === 'walk') return this.armed && this.roaming ? { title: 'Attack whom?', lines: [], sums: [] } : null
     if (aim.do === 'nothing') return { title: this.nameOf(aim.id), lines: [], problem: aim.because, sums: [] }
+    if (aim.do === 'use') return { title: nameOfObject(aim.object), lines: aim.uses.map((use) => USE_WORDS[use]), sums: [], ...(aim.uses.length === 0 ? { problem: 'locked' } : {}) }
     if (aim.do === 'open') return { title: aim.spot.name, lines: ['Have a look'], sums: [] }
-    return { title: this.nameOf(aim.id), lines: [aim.do === 'talk' ? 'Talk' : 'Attack. There is no way back.'], sums: [] }
+    return { title: this.nameOf(aim.id), lines: [aim.do === 'talk' ? 'Talk' : aim.character === null ? 'Attack' : 'Attack. There is no way back.'], sums: [] }
   }
   overlays(): Overlays {
     const aim = this.aim(this.hit)
     return {
       active: this.talk ? null : this.leader, marked: aim && 'id' in aim && aim.do !== 'nothing' ? [aim.id] : [],
-      squares: { hover: aim?.do === 'walk' && !this.hit?.actor ? [`${aim.to.x},${aim.to.y}`] : [] },
+      squares: {}, path: aim?.do === 'walk' && !this.hit?.actor ? [{ x: aim.to.x, y: aim.to.y, height: this.deps.ground.heightAt(aim.to) }] : [], grid: false,
     }
   }
   /** People and places one can turn to, for a pointer without a mouse. From left to right. */
+  /** Everything one can turn to: people, places and things. */
+  marks(): Hit[] {
+    const people = this.targets().map((id): Hit => ({ actor: id, point: this.middleOf(id), square: null, thing: null }))
+    if (this.armed) return people
+    const things = this.scene.objects.map((o, index): Hit => ({ actor: null, point: this.objectMiddle(o), square: null, thing: { kind: 'object', index } })).filter((hit) => this.aim(hit)?.do === 'use')
+    return [...people, ...this.spots.map((s): Hit => ({ actor: null, point: this.spotMiddle(s), square: null, thing: null })), ...things]
+  }
+  /** What the leader has in front of them, or close beside them. */
+  ahead(): Hit | null {
+    const at = this.places[this.leader ?? '']
+    if (!at) return null
+    const [dx, dy] = [Math.sin((at.facing * Math.PI) / 180), Math.cos((at.facing * Math.PI) / 180)]
+    const found = this.marks().flatMap((hit) => {
+      const [x, y] = [hit.point!.x - at.x, hit.point!.y - at.y]
+      const far = Math.hypot(x, y)
+      if (far > 2.6 || Math.abs((hit.point!.height ?? 0) - at.height) > 5) return []
+      const front = far < 0.01 ? 1 : (x * dx + y * dy) / far
+      return front < -0.2 && far > 1.3 ? [] : [{ hit, worth: far - front }]
+    })
+    return found.sort((a, b) => a.worth - b.worth)[0]?.hit ?? null
+  }
   targets(): string[] {
-    return this.people.filter((id) => { const aim = this.aim({ actor: id, point: this.middleOf(id), square: this.places[id]!, thing: null }); return aim?.do === 'talk' || aim?.do === 'attack' })
+    return this.people.filter((id) => { const aim = this.aim({ actor: id, point: this.middleOf(id), square: null, thing: null }); return aim?.do === 'talk' || aim?.do === 'attack' })
       .sort((a, b) => this.places[a]!.x - this.places[b]!.x || this.places[a]!.y - this.places[b]!.y)
   }
   arm(on = !this.armed): void {
@@ -271,61 +334,139 @@ export class Tale {
     if (!this.roaming) return
     if (aim.do === 'nothing') return this.#complain(aim.because)
     this.armed = false
-    if (aim.do === 'walk') return void (await this.#walk(aim.to, 0))
+    this.offer = null
+    const { ground } = this.deps
+    const placeOf = (at: Point2) => ground.locate(at.x, at.y, at.height ?? 0) ?? { x: at.x, y: at.y, layer: 0 }
+    if (aim.do === 'walk') return void (await this.#walk(aim.to))
+    if (aim.do === 'use') {
+      if (aim.uses.length === 0) this.#complain('It is locked')
+      // A lock is a task for whoever is good at it.
+      const who = aim.uses.includes('pick') ? this.#handiest() : this.leader
+      if (!(await this.#walk(placeOf(this.objectMiddle(aim.object)), true, who, aim.object)) || !who) return
+      const uses = usesOf(this.game.world, this.scene, aim.object.key)
+      if (uses.length === 1 || aim.object.kind === 'door' && uses[0] === 'unlock') return this.use(aim.object, uses[0]!, who)
+      if (uses.length > 1) this.offer = { object: aim.object, uses }
+      return this.#o.changed()
+    }
     if (aim.do === 'open') {
-      const { at, opens } = aim.spot
-      if (!(await this.#walk({ x: Math.floor(at[0]), y: Math.floor(at[1]) }, 1))) return
+      const { opens } = aim.spot
+      if (!(await this.#walk(placeOf(this.spotMiddle(aim.spot)), aim.spot.opens.startsWith('dialogue.') ? 'talk' : true))) return
       if (opens.startsWith('dialogue.')) return this.#talkWith(opens, this.spotMiddle(aim.spot))
       return this.#report([{ type: 'entered', place: opens }])
     }
-    if (!(await this.#walk(this.places[aim.id]!, 1))) return
+    if (aim.do === 'attack' && aim.character === null) {
+      if (!foesHere(this.game.world, this.deps).includes(aim.id)) return void this.#complain('No way leads to them yet')
+      this.#calm = this.game
+      return this.#fight([aim.id])
+    }
+    if (!(await this.#walk(this.places[aim.id]!, aim.do === 'talk' ? 'talk' : true))) return
     if (aim.do === 'talk') return this.#talkWith(aim.character)
-    this.#calm = { game: this.game, places: this.places }
+    this.#calm = this.game
     const by = this.leader
-    return this.#report([{ type: 'attacked', character: aim.character, ...(by ? { by: characterOf(this.game.world, by) } : {}) }])
+    return this.#report([{ type: 'attacked', character: aim.character!, ...(by ? { by: characterOf(this.game.world, by) } : {}) }])
+  }
+  /** The one who is best with locks. */
+  #handiest(): string | null {
+    const active = this.#active()
+    return this.#read((w) => { const good = (id: string) => (w.skillProblem(id, 'disable-device') ? -99 : w.stat(id, 'skill.disable-device').total); return active.reduce<string | null>((a, b) => (a !== null && good(a) >= good(b) ? a : b), null) })
+  }
+  /** Does something with a thing one stands at. */
+  use(object: SceneObject, how: Use, who = this.leader): void {
+    this.offer = null
+    if (!who) return
+    const near = inReach(this.game.world, who, object) ? who : this.#active().find((id) => inReach(this.game.world, id, object))
+    const { at } = middleOf(object)
+    if (near && how !== 'jump') this.#face(near, { x: at[0], y: at[1] })
+    this.#order({ do: 'use', who: near ?? who, object: object.key, how })
+    if (how === 'pick' && this.game.world.objects[object.key] === 'locked' && this.complaint === null) this.#complain('The lock holds')
+    this.#o.changed()
+  }
+  decline(): void { this.offer = null; this.#o.changed() }
+  /** Somebody stays where they are while the others go on, or comes along again. */
+  stay(who: string, on: boolean): void { this.#order({ do: 'stay', who, on }); this.#o.changed() }
+  isAlone(who: string): boolean { return this.game.world.march.alone.includes(who) }
+  get formation(): string { return this.game.world.march.formation }
+  form(formation: string): void { this.#order({ do: 'form', formation }); this.#o.changed() }
+  /** Walks by hand, in a direction on the ground, until told otherwise. */
+  steer(direction: [number, number] | null): void {
+    if (direction && !this.roaming) return
+    if (direction && !this.#steering) { this.#arrive(false); this.offer = null }
+    this.#steering = direction
   }
   /** Says whether they arrived. Another order in between means they did not. */
-  async #walk(goal: Square, within: number): Promise<boolean> {
-    this.#stop()
-    const { leader } = this
-    if (!leader) return false
-    const { map, screen, changed } = this.#o
-    const active = this.#active()
-    // A pet walks along with its master.
-    const pets = Object.values(this.game.world.game.creatures).filter((c) => c.link && active.includes(c.link.to) && !active.includes(c.id) && !c.dead).map((c) => c.id)
-    const who = [leader, ...active.filter((id) => id !== leader), ...pets].filter((id) => this.places[id])
-    const others = this.people.filter((id) => !who.includes(id) && !this.game.world.game.creatures[id]!.dead).map((id) => this.places[id]!)
-    const walks = walkTogether(map, who.map((id) => ({ id, at: this.places[id]! })), goal, { others, within })
-    if (!walks) return this.#complain('There is no way.'), false
-    const journey = ++this.#journey
-    this.#walks = walks
-    changed()
-    const cues = walks.filter((w) => w.way.length > 0).map((w): Cue => ({ type: 'move', who: w.who, to: w.to, through: w.way.slice(0, -1) }))
-    if (cues.length > 0) await screen.play([[{ type: 'focus', who: leader }], cues])
-    if (this.#closed || journey !== this.#journey) return false
-    this.places = { ...this.places, ...Object.fromEntries(walks.map((w) => [w.who, w.to])) }
-    this.#walks = null
-    changed()
+  #walk(to: Location, near: boolean | 'talk' = false, who = this.leader, object?: SceneObject): Promise<boolean> {
+    this.#arrive(false)
+    this.#steering = null
+    if (!who) return Promise.resolve(false)
+    this.#sync()
+    if (object && inReach(this.game.world, who, object)) return Promise.resolve(true)
+    if (!this.#order({ do: 'go', who, to, near })) return Promise.resolve(false)
+    if (!this.game.world.walks[who]) return Promise.resolve(true)
+    this.#o.changed()
+    return new Promise((resolve) => { this.#journey = { who, done: resolve } })
+  }
+  #arrive(arrived: boolean): void {
+    const journey = this.#journey
+    this.#journey = null
+    if (!journey) return
+    if (!arrived) this.#order({ do: 'stop' })
+    journey.done(arrived && !this.#closed)
+    this.#o.changed()
+  }
+  /** One order to the world. What comes of it is shown and told to the story. */
+  #order(order: Order): boolean {
+    const done = act(this.game.world, order, this.deps)
+    if (!done.ok) return this.#complain(done.because), false
+    const { world, events } = done
+    const news = world.game !== this.game.world.game
+    this.game = { ...this.game, world }
+    if (news) this.session.put(world.game)
+    if (events.length > 0) this.#happened(events, news)
     return true
   }
-  /** Everybody stops at the closest square of their way. */
-  #stop(): void {
-    const walks = this.#walks
-    if (!walks) return
-    this.#journey++
-    this.#walks = null
-    const { screen, map } = this.#o
-    const places = { ...this.places }
-    const taken: Square[] = []
-    for (const { who, way } of walks) {
-      const at = screen.where(who)
-      const far = (s: Square) => (at ? Math.hypot(s.x + 0.5 - at.x, s.y + 0.5 - at.y) : 0)
-      const here = [places[who]!, ...way].reduce((a, b) => (far(b) < far(a) ? b : a))
-      places[who] = freeNear(map, here, taken)
-      taken.push(places[who])
+  #happened(events: RunEvent[], news: boolean): void {
+    const { screen, content } = this.#o
+    const { world } = this.game
+    const rules = events.flatMap((e) => (e.type === 'rules' ? [e.event] : []))
+    if (rules.length > 0) void screen.play(cuesFor(rules, world.game, content).map((step) => step.filter((c) => c.type !== 'posture')))
+    const changed = events.filter((e) => e.type === 'object')
+    if (changed.length > 0) screen.setStates(world.objects)
+    if (events.some((e) => e.type === 'fell')) { this.#before = world.places; screen.setActors(this.#views(this.people)) }
+    const { who } = this.#journey ?? {}
+    if (who !== undefined && events.some((e) => e.type === 'arrived' && e.who === who)) this.#arrive(true)
+    if (changed.length > 0) void this.#report(changed.map((e) => ({ type: 'object', object: e.object, state: e.state })))
+    else if (news) this.#o.changed()
+  }
+  /** Lets time go by, in seconds. While somebody talks or fights it stands still here. */
+  tick(seconds: number): void {
+    if (this.#closed || this.fighting) return
+    const speed = this.#o.speed?.() ?? 1
+    if (this.roaming) {
+      this.#spare += Math.min(0.25, seconds) * BEATS * (Number.isFinite(speed) ? speed : 20)
+      while (this.#spare >= 1 && this.roaming) {
+        this.#spare--
+        this.#beat()
+      }
     }
-    screen.halt()
-    this.places = places
+    this.#pose()
+  }
+  #beat(): void {
+    const { leader } = this
+    this.#before = this.places
+    if (this.#steering && leader) this.#order({ do: 'steer', who: leader, direction: this.#steering, beats: 1 })
+    else this.#order({ do: 'pass', beats: 1 })
+  }
+  #pose(): void {
+    const share = this.roaming ? Math.min(1, this.#spare) : 1
+    const speed = this.#o.speed?.() ?? 1
+    this.#o.screen.pose(this.people.map((id): Pose => {
+      const [now, old] = [this.places[id]!, this.#before[id] ?? this.places[id]!]
+      const far = Math.hypot(now.x - old.x, now.y - old.y, (now.height - old.height) / 5)
+      return { id, x: old.x + (now.x - old.x) * share, y: old.y + (now.y - old.y) * share, height: old.height + (now.height - old.height) * share, facing: now.facing, pace: this.roaming && far > 0.01 && far < 1 ? far * BEATS * (Number.isFinite(speed) ? speed : 1) : 0 }
+    }))
+  }
+  #face(id: string, to: { x: number; y: number }): void {
+    this.#change((world) => { const at = world.places[id]; return at ? { ...world, places: { ...world.places, [id]: { ...at, facing: facingTo(at, to, at.facing) } as Place } } : world })
   }
 
   // ---- talking ----
@@ -334,11 +475,12 @@ export class Tale {
     const { leader } = this
     if (!leader) return
     this.#sync()
-    this.#calm = { game: this.game, places: this.places }
-    const step = this.story.talk(this.game, { with: id, by: characterOf(this.game.world, leader) })
+    this.#calm = this.game
     const other = this.creatureOf(id)
     const middle = this.middleOf(leader)
-    if (step.status !== 'rejected') void this.#o.screen.play([[...(at || other ? [{ type: 'turn', who: leader, to: at ?? other! } as Cue] : []), ...(other && middle ? [{ type: 'turn', who: other, to: middle } as Cue] : [])]])
+    if (at || (other && other !== leader)) this.#face(leader, at ?? this.middleOf(other!) ?? middle!)
+    if (other && other !== leader && middle) this.#face(other, middle)
+    const step = this.story.talk(this.game, { with: id, by: characterOf(this.game.world, leader) })
     this.lines = []
     this.thing = at ?? null
     this.#hands.clear()
@@ -488,9 +630,13 @@ export class Tale {
       this.#settle()
     }
   }
-  async #fight(foes: string[]): Promise<void> {
-    const { map, content, changed } = this.#o
-    const begun = beginFight(this.game.world, foes, this.places, map, content)
+  async #fight(against: string[]): Promise<void> {
+    const { changed } = this.#o
+    this.#arrive(false)
+    this.#steering = null
+    this.offer = null
+    const { world } = this.game
+    const begun = beginFight(world, [...new Set([...against, ...foesHere(world, this.deps)])], this.deps)
     if (!begun.ok) {
       this.#complain(`The fight cannot begin: ${begun.reason}.`)
       return this.#report([{ type: 'action', action: 'fight', outcome: 'won' }])
@@ -521,13 +667,12 @@ export class Tale {
   /** Goes on after the fight. */
   async goOn(): Promise<void> {
     if (!this.fighting || !this.outcome) return
-    const ended = endFight(this.session.real.state, this.places, this.#o.content)
-    const { world, events } = afterFight(this.game.world, ended.state, this.#o.content)
-    this.places = ended.places
+    const ended = endFight(this.game.world, this.session.real.state, this.deps)
+    const { world, events } = afterFight(this.game.world, ended.game, this.#o.content)
     this.fighting = false
     this.outcome = null
-    this.#shown = this.#shown.filter((id) => this.places[id])
-    await this.#report(events, world)
+    this.#shown = this.#shown.filter((id) => ended.places[id])
+    await this.#report(events, { ...ended, game: world.game })
   }
   /** The same fight with other dice. */
   async again(): Promise<void> {
@@ -542,8 +687,7 @@ export class Tale {
   /** Back to before the word or the blow that led to this fight. */
   async back(): Promise<void> {
     if (!this.fighting || !this.#calm) return
-    this.game = this.#calm.game
-    this.places = this.#calm.places
+    this.game = this.#calm
     this.#seen = this.game.story.log.at(-1)?.n ?? 0
     this.fighting = false
     this.outcome = null
@@ -586,16 +730,19 @@ export class Tale {
     this.#o.changed()
   }
   /** Ends the show: the die lies, whoever walks has arrived. */
-  skip(): void { this.#o.screen.skip() }
+  skip(): void {
+    this.#o.screen.skip()
+    for (let i = 0; i < 3000 && this.#journey && this.roaming; i++) this.#beat()
+    this.#before = this.places
+  }
 
   // ---- saving ----
 
   /** Of an open conversation, its beginning is saved: it has not happened yet. */
   save(): SavedTale {
-    this.#stop()
     if (!this.talk) this.#sync()
     const calm = this.fighting ? this.#calm : null
-    return { story: this.story.save(this.game), places: this.places, fighting: this.fighting, calm: calm && { story: this.story.save(calm.game), places: calm.places } }
+    return { story: this.story.save(this.game), fighting: this.fighting, calm: calm && { story: this.story.save(calm) } }
   }
 }
 const QUEST_WORDS: Record<string, string> = { active: 'New in the journal', completed: 'Quest completed', failed: 'Quest failed', missed: 'Quest missed' }

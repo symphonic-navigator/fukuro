@@ -3,8 +3,8 @@ import { HintLine, type Control } from '@fukuro/ui'
 import type { Studio } from '../studio.ts'
 
 export const PAD_HELP: [Control[], string][] = [
-  [['left-stick'], 'Point: at a place, a creature, a button, a piece of a wheel'], [['right-stick'], 'Turn the camera; forward and back for closer and farther. In a window: scroll'],
-  [['a'], 'Walk there, strike them, use the skill, press the button, take and put down'], [['b'], 'Take back, put away, close'],
+  [['left-stick'], 'Between the fights: walk. In a fight, point: at a place, a creature, a button, a piece of a wheel'], [['right-stick'], 'Turn the camera; forward and back for closer and farther. In a window: scroll'],
+  [['a'], 'Use what is in front of you, talk to them, walk there, strike them, use the skill, press the button, take and put down'], [['b'], 'Take back, put away, close'],
   [['x', 'dpad'], 'Into the skill bar. X again: the book. In the book, X puts something on the bar'],
   [['y'], 'Hold: end the turn, or begin the fight. Short: play the score, send off a spell with fewer targets, skip what is playing. With the book open: empty a slot. Between the fights: the journal'],
   [['lb', 'rb'], 'Previous and next target, or the next one to talk to; in the bar, hero; in a window, page; while editing, turn a thing'],

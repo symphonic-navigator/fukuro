@@ -229,7 +229,7 @@ export class Editor {
     // A secret lies in or under something else, so it comes first.
     const here = (list: { at: At }[]) => (hit.square ? list.findIndex(({ at }) => Math.floor(at[0]) === hit.square!.x && Math.floor(at[1]) === hit.square!.y) : -1)
     const [secret, spot] = [here(this.scene.secrets), here(this.scene.spots)]
-    this.selection = key ? { kind: 'creature', key } : secret >= 0 ? { kind: 'secret', index: secret } : spot >= 0 ? { kind: 'spot', index: spot } : hit.thing ? { kind: hit.thing.kind, index: hit.thing.index } : null
+    this.selection = key ? { kind: 'creature', key } : secret >= 0 ? { kind: 'secret', index: secret } : spot >= 0 ? { kind: 'spot', index: spot } : hit.thing && (hit.thing.kind === 'wall' || hit.thing.kind === 'prop') ? { kind: hit.thing.kind, index: hit.thing.index } : null
     if (this.selection) this.#drag = { before: this.scene, from, what: 'move' }
     this.#changed()
     return this.selection !== null

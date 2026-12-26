@@ -4,6 +4,8 @@ import { time, uniform } from 'three/tsl'
 import type { Catalog, Figure, LandAsset, PoseName } from './catalog.ts'
 import type { ActorView } from './view.ts'
 
+/** A foot, where a square is one unit. */
+export const FOOT = 0.2
 const FALLEN = { standing: 0, prone: 1, lying: 1, dead: 1 }
 export class Actor {
   readonly object = new Group()
@@ -16,6 +18,13 @@ export class Actor {
   /** Running pose; idle when null. */
   acting: { name: PoseName; t: number } | null = null
   walking = false
+  /** Feet above the ground, for whoever stands on a floor. */
+  lift = 0
+  /** Squares per second, for whoever is moved from outside. Their steps fit to it. */
+  pace: number | null = null
+  /** On a floor that has made way for the view. */
+  hidden = false
+  #stride = 0
   #lookKey: string
   #catalog: Catalog
   #base: Mesh
@@ -52,7 +61,7 @@ export class Actor {
     this.fallen = FALLEN[view.posture]
     this.yaw = MathUtils.degToRad(view.facing ?? 0)
     this.apply(view)
-    this.place(view.at.x, view.at.y)
+    this.place(view.at)
   }
   #build(): Figure {
     const asset = this.#catalog.get(this.view.look.asset, 'figure')
@@ -66,7 +75,11 @@ export class Actor {
   get center(): { x: number; y: number } { return { x: this.object.position.x, y: this.object.position.z } }
   get height(): number { return this.figure.height }
   /** Puts it on a corner square. */
-  place(x: number, y: number): void { this.object.position.set(x + this.view.space / 2, 0, y + this.view.space / 2) }
+  place({ x, y, height }: ActorView['at']): void {
+    this.object.position.set(x + this.view.space / 2, this.object.position.y, y + this.view.space / 2)
+    this.lift = height ?? 0
+    this.pace = null
+  }
   apply(view: ActorView): void {
     const key = JSON.stringify(view.look)
     this.view = view
@@ -112,6 +125,7 @@ export class Actor {
     this.body.position.x = Math.sin(this.body.rotation.y) * back
     this.body.position.z = Math.cos(this.body.rotation.y) * back
     if (this.acting) this.figure.pose(this.acting.name, this.acting.t)
+    else if (this.pace) this.figure.pose('walk', this.#stride += dt * this.pace * (this.figure.seconds?.walk ?? 0.16))
     else if (this.walking) this.figure.pose('walk', now)
     else this.figure.pose('idle', this.fallen > 0.5 ? 0 : now + this.#offset)
   }
@@ -119,7 +133,8 @@ export class Actor {
   readonly #glowHere = new Vector3()
   readonly #glowFrom = new Vector3(0, 1, 0)
   /** Height of the ground. In shallow water the figure wades, but its stand stays above the surface. */
-  stand(ground: number): void {
+  stand(land: number): void {
+    const ground = this.lift > 0.05 ? Math.max(land, this.lift * FOOT) : land
     this.object.position.y = ground
     for (const part of [this.#base, this.#rim, this.#glow]) part.position.y = Math.max(0, -ground)
   }

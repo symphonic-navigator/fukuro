@@ -4,8 +4,9 @@ import { FLOORS, WALLS } from './architecture.ts'
 import { CAVE } from './cave/scape.ts'
 import { FIGURES } from './figures.ts'
 import { PROPS } from './props.ts'
+import { DECKS, STAIRS, THINGS } from './storeys.ts'
 
-export const BASE_ASSETS: Asset[] = [CAVE, ...WALLS, ...FLOORS, ...PROPS, ...FIGURES]
+export const BASE_ASSETS: Asset[] = [CAVE, ...WALLS, ...FLOORS, ...PROPS, ...DECKS, ...STAIRS, ...THINGS, ...FIGURES]
 export type { BeastLook, HumanoidLook, SpiderLook } from './figures.ts'
 export { TWO_HANDED, WEAPONS, type WeaponShape } from './gear.ts'
 export { heldWeapon } from './figures.ts'

@@ -106,9 +106,9 @@ describe('attacks', () => {
     t.dice(10, 1).do({ type: 'full-attack', actor: mira, target: giant, style: ['two-weapon'] })
     expect(t.happened('attack')[0]!.parts.find((p) => p.label === 'first attack')?.value).toBe(-4)
     expect(t.state.encounter!.turns[mira]!.attacks.map((a) => [a.label, a.penalty])).toEqual([['attack 2', -9], ['off hand', -8]])
-    expect(whyNot(t.state, { type: 'move', actor: mira, path: [{ x: 4, y: 5, elevation: 0 }] }, t.content)).toBeNull()
+    expect(whyNot(t.state, { type: 'move', actor: mira, path: [{ x: 4, y: 5, layer: 0 }] }, t.content)).toBeNull()
     t.dice(1).do({ type: 'full-attack', actor: mira, target: giant })
-    expect(whyNot(t.state, { type: 'move', actor: mira, path: [{ x: 4, y: 5, elevation: 0 }] }, t.content)).toBe('too far')
+    expect(whyNot(t.state, { type: 'move', actor: mira, path: [{ x: 4, y: 5, layer: 0 }] }, t.content)).toBe('too far')
   })
 })
 
@@ -129,7 +129,7 @@ describe('movement', () => {
     const mira = t.hero(soldier('Mira'))
     const brute = t.monster('creature.brute')
     t.fight({ [mira]: [5, 5], [brute]: [6, 5] }).turnOf(mira)
-    const path = [{ x: 5, y: 6, elevation: 0 }, { x: 5, y: 7, elevation: 0 }]
+    const path = [{ x: 5, y: 6, layer: 0 }, { x: 5, y: 7, layer: 0 }]
     t.dice(15, 3).do({ type: 'move', actor: mira, path }, 'yes')
     expect(t.happened('attack')).toHaveLength(1)
     expect(t.happened('attack')[0]).toMatchObject({ attacker: brute, opportunity: true })
@@ -140,9 +140,9 @@ describe('movement', () => {
     const mira = t.hero(soldier('Mira'))
     const brute = t.monster('creature.brute')
     t.fight({ [mira]: [5, 5], [brute]: [6, 5] }).turnOf(mira)
-    t.do({ type: 'step', actor: mira, to: { x: 4, y: 5, elevation: 0 } })
+    t.do({ type: 'step', actor: mira, to: { x: 4, y: 5, layer: 0 } })
     expect(t.happened('attack')).toHaveLength(0)
-    expect(t.refused({ type: 'move', actor: mira, path: [{ x: 3, y: 5, elevation: 0 }] })).toBe('has already taken a 5-foot step')
+    expect(t.refused({ type: 'move', actor: mira, path: [{ x: 3, y: 5, layer: 0 }] })).toBe('has already taken a 5-foot step')
   })
   it('charges in a straight line for +2 to hit and -2 to AC', () => {
     const t = table()
@@ -167,20 +167,21 @@ describe('movement', () => {
 })
 
 describe('areas and lines', () => {
-  it('counts 44 squares for a radius of 20 feet', () => expect(space.burst(openField(), { x: 10, y: 10 }, 20)).toHaveLength(44))
+  it('counts 44 squares for a radius of 20 feet', () => expect(space.burst(openField(), { x: 10, y: 10, layer: 0 }, 20)).toHaveLength(44))
   it('counts 12 squares for a radius of 10 feet and 4 for 5 feet', () => {
-    expect(space.burst(openField(), { x: 10, y: 10 }, 10)).toHaveLength(12)
-    expect(space.burst(openField(), { x: 10, y: 10 }, 5)).toHaveLength(4)
+    expect(space.burst(openField(), { x: 10, y: 10, layer: 0 }, 10)).toHaveLength(12)
+    expect(space.burst(openField(), { x: 10, y: 10, layer: 0 }, 5)).toHaveLength(4)
   })
   it('does not reach through walls', () => {
     const map = { ...openField(), walls: Array.from({ length: 20 }, (_, y) => `12,${y}`) }
-    expect(space.burst(map, { x: 10, y: 10 }, 20).every((p) => p.x < 12)).toBe(true)
+    expect(space.burst(map, { x: 10, y: 10, layer: 0 }, 20).every((p) => p.x < 12)).toBe(true)
   })
   it('gives cover behind a corner and nothing behind a wall', () => {
-    const p = (x: number, y: number) => [{ x, y, elevation: 0 }]
-    expect(space.coverBetween(p(0, 0), p(4, 0), new Set())).toBe(0)
-    expect(space.coverBetween(p(0, 0), p(4, 0), new Set(['2,0']))).toBe(1)
-    expect(space.coverBetween(p(0, 0), p(4, 0), new Set(['2,-2', '2,-1', '2,0', '2,1', '2,2']))).toBe(2)
+    const p = (x: number, y: number) => [{ x, y, layer: 0 }]
+    const walls = (...list: string[]) => ({ ...openField(), walls: list })
+    expect(space.coverBetween(walls(), p(0, 0), p(4, 0))).toBe(0)
+    expect(space.coverBetween(walls('2,0'), p(0, 0), p(4, 0))).toBe(1)
+    expect(space.coverBetween(walls('2,-2', '2,-1', '2,0', '2,1', '2,2'), p(0, 0), p(4, 0))).toBe(2)
   })
 })
 
@@ -216,9 +217,9 @@ describe('spells', () => {
     const vex = mage(t, [['action.blast', 3]])
     const [a, b] = [t.monster('creature.giant'), t.monster('creature.giant')]
     t.fight({ [vex]: [1, 1], [a]: [10, 10], [b]: [12, 10] }).turnOf(vex)
-    t.dice(6, 6, 6, 1, 1, 20, 2).do({ type: 'cast', actor: vex, book: 'class.mage', spell: 'action.blast', level: 3, at: { x: 12, y: 11, elevation: 0 } })
+    t.dice(6, 6, 6, 1, 1, 20, 2).do({ type: 'cast', actor: vex, book: 'class.mage', spell: 'action.blast', level: 3, at: { x: 12, y: 11, layer: 0 } })
     expect(t.happened('damage').map((d) => d.amount)).toEqual([10, 20])
-    expect(t.refused({ type: 'cast', actor: vex, book: 'class.mage', spell: 'action.blast', level: 3, at: { x: 12, y: 11, elevation: 0 } })).toBe('no such spell left today')
+    expect(t.refused({ type: 'cast', actor: vex, book: 'class.mage', spell: 'action.blast', level: 3, at: { x: 12, y: 11, layer: 0 } })).toBe('no such spell left today')
   })
   it('apply effects for a while, unless the target is immune', () => {
     const t = table()
@@ -276,7 +277,7 @@ describe('features', () => {
     t.fight({ [mira]: [5, 5], [friend]: [7, 5], [brute]: [15, 5] })
     expect(t.stat(friend, 'attack')).toBe(4 + 2)
     expect(t.stat(mira, 'attack')).toBe(4)
-    t.edit((w) => { w.state.encounter!.positions[friend] = { x: 9, y: 5, elevation: 0 }; w.touch() })
+    t.edit((w) => { w.state.encounter!.positions[friend] = { x: 9, y: 5, layer: 0 }; w.touch() })
     expect(t.stat(friend, 'attack')).toBe(4)
   })
   it('that trigger each other without end stop with a readable error', () => {

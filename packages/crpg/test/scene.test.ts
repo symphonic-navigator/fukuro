@@ -9,11 +9,12 @@ const footprint: FootprintOf = (asset) => ({ blocks: asset === 'table' ? 'moveme
 const scene = (more: object) => SceneSchema.parse({ name: 'test', size: [10, 10], ...more })
 
 describe('the grid of a scene', () => {
-  it('a straight wall closes its squares, a slanted one only those it covers by half or in the middle', () => {
+  it('a straight wall closes its squares, a slanted one only those nobody could stand in', () => {
     expect(battleMap(scene({ walls: [{ asset: 'wall', from: [2.5, 2.5], to: [4.5, 2.5] }] }), footprint).walls).toEqual(['2,2', '3,2', '4,2'])
     const slanted = battleMap(scene({ walls: [{ asset: 'wall', from: [1.5, 1.5], to: [6.5, 3.5], thickness: 0.6 }] }), footprint).walls
-    expect(slanted).toContain('1,1')
-    expect(slanted).toContain('6,3')
+    expect(slanted).toEqual(expect.arrayContaining(['3,2', '4,2']))
+    // Its ends only reach a little into their squares: there is room beside them.
+    expect(slanted).not.toContain('1,1')
     expect(slanted).not.toContain('1,3')
   })
   it('a prop that takes less than half a square leaves it open', () => {
@@ -106,7 +107,7 @@ describe('hidden things in a scene', () => {
   }
   it('wait for the heroes', () => {
     const { state, ids } = start()
-    expect(state.secrets['door']).toEqual({ id: 'door', name: 'Secret door', text: '', at: { x: 4, y: 2, elevation: 0 }, side: 'heroes', skill: 'perception', dc: 60, range: 30, found: null, tried: { [ids['a']!]: 1 } })
+    expect(state.secrets['door']).toEqual({ id: 'door', name: 'Secret door', text: '', at: { x: 4, y: 2, layer: 0 }, side: 'heroes', skill: 'perception', dc: 60, range: 30, found: null, tried: { [ids['a']!]: 1 } })
     expect(state.secrets['coin']).toMatchObject({ found: null, tried: {} })
   })
   it('are told in words once they are found', () => {

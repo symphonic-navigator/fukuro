@@ -54,6 +54,12 @@ it('says what is wrong with a scene', async () => {
   expect(await problems('at: [13, 11]', 'at: [0, 5]')).toMatch(/brana stands in a wall/)
   expect(await problems('prop.crate', 'prop.sofa')).toMatch(/no "prop.sofa" to put down/)
 })
+it('says what is wrong with floors and levers', async () => {
+  const check = async (more: string) => (await sceneProblems(gameFolder(elsewhere({ scene: (text) => `${text}${more}` })))).join('\n')
+  expect(await check('objects: [{ kind: lever, key: winch, at: [4, 12], does: [{ set: gate, to: open }] }]\n')).toMatch(/winch sets off "gate"/)
+  expect(await check('links: [{ kind: ladder, from: [4, 12, 0], to: [4, 11, 10], through: hatch }]\n')).toMatch(/leads through "hatch"/)
+  expect(await check('floors: [{ asset: deck.glass, at: [4, 12], size: [2, 2], height: 10 }]\n')).toMatch(/no "deck.glass" to put down/)
+})
 it('says what is wrong with game.yaml', () => {
   expect(() => gameFolder(tmpdir())).toThrow(/is no game/)
   expect(() => gameFolder(elsewhere({ game: 'id: Else where\nname: x\n' }))).toThrow(/id: only small letters/)

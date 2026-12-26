@@ -31,9 +31,9 @@ export function Table({ studio }: { studio: Studio }) {
       let dragging: 'camera' | 'turn' | 'thing' | null = null
       let pinch: { distance: number; angle: number } | null = null
       let touched: string | null = null
-      const pick = (event: PointerEvent) => stage.pick(event.clientX, event.clientY, studio.mode === 'edit')
+      const pick = (event: PointerEvent) => stage.pick(event.clientX, event.clientY, studio.mode === 'edit' || studio.table === studio.tale)
       /** Two hits are the same for a finger if they mean the same thing. */
-      const same = (hit: Hit) => JSON.stringify([hit.actor, hit.actor ? null : hit.square])
+      const same = (hit: Hit) => JSON.stringify([hit.actor, hit.actor ? null : hit.square, hit.thing?.kind === 'object' ? hit.thing.index : null])
 
       const down = (event: PointerEvent) => {
         canvas.setPointerCapture(event.pointerId)
@@ -199,6 +199,7 @@ export function Table({ studio }: { studio: Studio }) {
         if (x || y) camera.pan(x * dt * camera.distance * 0.45, y * dt * camera.distance * 0.45)
         if (turn) camera.rotate(turn * dt * 1.8, 0)
         pilot.step(pads(), dt)
+        studio.tick(dt)
         frame = requestAnimationFrame(walk)
       })
       dispose = () => {

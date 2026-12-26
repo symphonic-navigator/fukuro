@@ -1,0 +1,69 @@
+name: The old watchtower
+size: [28, 24]
+floor: floor.meadow
+mood: day
+walls:
+  # The tower: ground floor, with the door in the south.
+  - { asset: wall.stone, from: [16.5, 4.5], to: [23.5, 4.5] }
+  - { asset: wall.stone, from: [23.5, 5.5], to: [23.5, 11.5] }
+  - { asset: wall.stone, from: [16.5, 5.5], to: [16.5, 11.5] }
+  - { asset: wall.stone, from: [17.5, 11.5], to: [18.5, 11.5] }
+  - { asset: wall.stone, from: [21.5, 11.5], to: [22.5, 11.5] }
+  # Above: open to the bridge in the west.
+  - { asset: wall.stone, from: [16.5, 4.5], to: [23.5, 4.5], height: 10 }
+  - { asset: wall.stone, from: [23.5, 5.5], to: [23.5, 11.5], height: 10 }
+  - { asset: wall.stone, from: [16.5, 5.5], to: [16.5, 6.5], height: 10 }
+  - { asset: wall.stone, from: [16.5, 9.5], to: [16.5, 11.5], height: 10 }
+  - { asset: wall.stone, from: [17.5, 11.5], to: [22.5, 11.5], height: 10 }
+  # The yard, with one wall that stands askew.
+  - { asset: wall.brick, from: [3, 20], to: [4.9, 18.1], thickness: 0.6 }
+  - { asset: wall.brick, from: [7.1, 15.9], to: [9, 14], thickness: 0.6 }
+  - { asset: wall.brick, from: [9.6, 14], to: [16, 14], thickness: 0.6 }
+  - { asset: wall.brick, from: [16, 14.6], to: [16, 22], thickness: 0.6 }
+  - { asset: wall.brick, from: [3, 20.6], to: [3, 22], thickness: 0.6 }
+  - { asset: wall.brick, from: [3.6, 22], to: [15.4, 22], thickness: 0.6 }
+  - { asset: wall.brick, from: [12, 14.6], to: [12, 17], thickness: 0.6 }
+  - { asset: wall.brick, from: [12, 19.6], to: [12, 21.4], thickness: 0.6 }
+floors:
+  - { key: bridge, asset: deck.planks, at: [12, 8], size: [8, 2], height: 10 }
+  - { asset: deck.stone, at: [18.75, 9.25], size: [5.5, 5.5], height: 10 }
+  - { asset: deck.stone, at: [17.25, 5.25], size: [2.5, 2.5], height: 10 }
+  - { asset: deck.stone, at: [22.25, 5.75], size: [1.5, 1.5], height: 6 }
+  - { asset: deck.stone, at: [22.25, 10.25], size: [1.5, 1.5], height: 16 }
+  - { asset: deck.stone, at: [18.75, 6.75], size: [5.5, 5.5], height: 20 }
+  - { asset: deck.stone, at: [22.75, 5.25], size: [2.5, 2.5], height: 20 }
+stairs:
+  - { asset: stairs.wood, from: [3.5, 8], to: [8, 8], width: 2, bottom: 0, top: 10 }
+  # Round and round, up to the roof.
+  - { asset: stairs.stone, from: [22.25, 10.5], to: [22.25, 6.5], width: 1.5, bottom: 0, top: 6 }
+  - { asset: stairs.stone, from: [21.5, 5.75], to: [18.5, 5.75], width: 1.5, bottom: 6, top: 10 }
+  - { asset: stairs.stone, from: [17.5, 10.25], to: [21.5, 10.25], width: 1.5, bottom: 10, top: 16 }
+  - { asset: stairs.stone, from: [22.25, 9.5], to: [22.25, 6.5], width: 1.5, bottom: 16, top: 20 }
+objects:
+  - { kind: door, key: tower-door, name: Tower door, from: [19, 11.5], to: [21, 11.5] }
+  - { kind: trapdoor, key: hatch, name: Trapdoor, at: [19, 8.25], size: [1.5, 1.5], height: 10 }
+  - { kind: door, key: gate, name: Crooked gate, from: [5, 18], to: [7, 16] }
+  - { kind: door, key: strongroom, name: Strongroom, from: [12, 17.3], to: [12, 19.3], state: locked, dc: 20 }
+  - { kind: lever, key: lever, name: Rusty lever, at: [18, 5.4], height: 20, does: [{ set: strongroom, to: open }] }
+links:
+  - { kind: ladder, from: [19, 8.25, 0], to: [20.6, 8.25, 10], through: hatch }
+props:
+  - { asset: tree.oak, at: [2.5, 3.5] }
+  - { asset: tree.pine, at: [25.8, 14.5] }
+  - { asset: tree.pine, at: [26, 3], scale: 1.2 }
+  - { asset: tree.dead, at: [20.5, 19.5] }
+  - { asset: prop.rock, at: [9.5, 11.5], turn: 30 }
+  - { asset: prop.crate, at: [17.6, 9.8], turn: 12 }
+  - { asset: light.brazier, at: [10.6, 15.4] }
+  - { asset: prop.barrel, at: [4.4, 21.1] }
+  - { asset: prop.chest, at: [14.5, 20.5] }
+  - { asset: light.moonstone, at: [15, 15.2] }
+creatures:
+  - { key: brana, hero: fighter 4, at: [6, 4] }
+  - { key: pell, hero: rogue 4, at: [5, 3] }
+  - { key: dagna, hero: cleric 4, at: [7, 3] }
+  - { key: iselin, hero: wizard 4, at: [6, 2] }
+  - { key: g1, monster: creature.goblin, at: [9, 17] }
+  - { key: g2, monster: creature.goblin, at: [8, 20] }
+  - { key: g3, monster: creature.goblin, at: [10, 19] }
+  - { key: sk, monster: creature.skeleton, at: [13, 16] }

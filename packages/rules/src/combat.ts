@@ -174,6 +174,7 @@ export function previewAttack(w: World, options: AttackOptions): Preview {
   add(slot.penalty, slot.label)
   if (tags.includes('flanking')) add(2, 'flanking')
   if (!sees(w, target, attacker)) add(2, 'unseen')
+  if (inFight && space.isSqueezing(w, attacker)) add(-4, 'squeezing')
   if (p.ranged) {
     add(-2 * Math.max(0, Math.ceil(distance / Math.max(5, p.range)) - 1), 'range')
     if (inFight && engaged(w, target, attacker)) add(Number(w.rule(attacker, 'into-melee-penalty', query)), 'into melee')
@@ -192,6 +193,7 @@ export function previewAttack(w: World, options: AttackOptions): Preview {
   const addAc = (value: number, label: string) => situation.push({ value, type: 'untyped', label, source: `situation/${label}` })
   const cover = inFight ? space.coverFor(w, attacker, target, p.ranged) : 0
   if (cover === 1 && !w.rule(attacker, 'ignores-cover', query)) addAc(4, 'cover')
+  if (inFight && space.isSqueezing(w, target)) addAc(-4, 'squeezing')
   if (w.rule(target, 'prone')) addAc(p.ranged ? 4 : -4, 'prone')
   else if (w.rule(target, 'helpless') && !p.ranged) addAc(-4, 'helpless')
   const acTotal = stack([...ac.parts, ...situation])
@@ -366,9 +368,9 @@ export function threatenedSquares(w: World, mover: string): Set<string> {
     const at = fight(w).positions[id]!
     const reach = Math.ceil(range.max / 5) + 1
     const side = space.sideOf(w, id)
-    for (let x = Math.max(0, at.x - reach); x < Math.min(m.width, at.x + side + reach); x++) {
-      for (let y = Math.max(0, at.y - reach); y < Math.min(m.height, at.y + side + reach); y++) {
-        if (space.isOpen(m, x, y) && space.threatens(w, id, [{ x, y, elevation: 0 }], range)) set.add(space.key(x, y))
+    for (let x = at.x - reach; x < at.x + side + reach; x++) {
+      for (let y = at.y - reach; y < at.y + side + reach; y++) {
+        for (const p of space.floorsAt(m, x, y)) if (space.isOpen(m, p) && space.threatens(w, id, [p], range)) set.add(space.keyOf(p))
       }
     }
   }
@@ -382,21 +384,30 @@ export function walk(w: World, id: string, path: Point[], kind: 'move' | 'step' 
   for (const [index, to] of path.entries()) {
     const from = encounter.positions[id]!
     const safe = kind === 'step' || (kind === 'withdraw' && index === 0) || !w.rule(id, 'provokes-by-moving')
-    const event = w.emit('movement.leaving-square', { mover: id, from: space.key(from.x, from.y), to: space.key(to.x, to.y), provokes: !safe })
+    const event = w.emit('movement.leaving-square', { mover: id, from: space.keyOf(from), to: space.keyOf(to), provokes: !safe })
     if (event.provokes) {
       const prone = w.rule(id, 'prone')
       provoke(w, id, 'moving', { already })
       if (!w.isUp(id) || !w.rule(id, 'can-act') || !w.rule(id, 'can-move') || (w.rule(id, 'prone') && !prone)) return false
     }
-    encounter.positions[id] = { x: to.x, y: to.y, elevation: to.elevation }
+    encounter.positions[id] = { x: to.x, y: to.y, layer: to.layer }
     w.touch()
     w.log({ type: 'moved', who: id, from: { ...from }, to: { ...encounter.positions[id]! }, kind })
-    w.emit('movement.entered-square', { mover: id, from: space.key(from.x, from.y), to: space.key(to.x, to.y) })
+    w.emit('movement.entered-square', { mover: id, from: space.keyOf(from), to: space.keyOf(to) })
     notice(w, id)
     triggerReady(w, 'enemy-approaches', id)
     if (!w.isUp(id) || !w.rule(id, 'can-act') || !w.rule(id, 'can-move')) return false
   }
   return true
+}
+/** What the ground does to somebody who comes down on it. `skill`: they jumped, and know how to land. */
+export function fall(w: World, id: string, feet: number, skill?: string): number {
+  const eased = skill !== undefined && feet >= 10 && !w.skillProblem(id, skill, 15) && w.skillCheck(id, skill, 15, { tags: ['falling'] }).success
+  const dice = Math.min(20, Math.floor((feet - (eased ? 10 : 0)) / 10))
+  if (dice <= 0) return 0
+  const amount = w.damage({ target: id, source: id, tags: ['falling'], parts: [{ amount: w.roll('1d6', id, 'falling', dice), type: 'bludgeoning', label: `a fall of ${feet} feet` }] })
+  if (amount > 0 && w.isUp(id) && !w.rule(id, 'prone')) w.applyFeature(id, 'feature.prone', { source: id })
+  return amount
 }
 /** The straight run of a charge, or the reason why there is none. */
 export function chargePath(w: World, id: string, target: string): Point[] | string {
@@ -408,22 +419,25 @@ export function chargePath(w: World, id: string, target: string): Point[] | stri
   const reach = profile(w, id, mainWeapon(w, id)).reach ?? { min: 0, max: w.stat(id, 'reach').total }
   let best: Point[] | null = null
   let bestLength = Infinity
-  for (let x = 0; x < m.width; x++) {
-    for (let y = 0; y < m.height; y++) {
-      const to = { x, y, elevation: 0 }
-      const squares = space.squaresAt(to, side)
-      if (!space.withinReach(squares, goal, reach.max) || (reach.min > 0 && space.isAdjacent(squares, goal))) continue
-      const length = space.gridDistance(x - from.x, y - from.y)
-      if (length < 10 && space.fits(w, id, to)) return 'already too close to charge: it takes at least 10 feet'
-      if (length < 10 || length > speed * 2 || length >= bestLength || !space.fits(w, id, to)) continue
-      const steps = Math.max(Math.abs(x - from.x), Math.abs(y - from.y))
-      const path = Array.from({ length: steps }, (_, i) => ({
-        x: Math.round(from.x + ((x - from.x) * (i + 1)) / steps), y: Math.round(from.y + ((y - from.y) * (i + 1)) / steps), elevation: 0,
-      }))
-      if (!path.every((p) => space.fits(w, id, p)) || space.pathCost(w, id, path) !== lengthOf(from, path)) continue
-      best = path
-      bestLength = length
+  for (const to of space.allFloors(m)) {
+    const { x, y } = to
+    const squares = space.squaresAt(m, to, side)
+    if (!space.withinReach(m, squares, goal, reach.max) || (reach.min > 0 && space.isAdjacent(m, squares, goal))) continue
+    const length = space.gridDistance(x - from.x, y - from.y)
+    if (length < 10 && space.fits(w, id, to)) return 'already too close to charge: it takes at least 10 feet'
+    if (length < 10 || length > speed * 2 || length >= bestLength || !space.fits(w, id, to)) continue
+    const steps = Math.max(Math.abs(x - from.x), Math.abs(y - from.y))
+    // Straight on the map; stairs may lead it to another floor.
+    const path: Point[] = []
+    for (let i = 1; i <= steps; i++) {
+      const before = path.at(-1) ?? from
+      const next = space.stepFrom(m, before, Math.round(from.x + ((x - from.x) * i) / steps) - before.x, Math.round(from.y + ((y - from.y) * i) / steps) - before.y)
+      if (!next) break
+      path.push(next)
     }
+    if (path.length < steps || path.at(-1)!.layer !== to.layer || !path.every((p) => space.fits(w, id, p)) || space.pathCost(w, id, path) !== lengthOf(from, path)) continue
+    best = path
+    bestLength = length
   }
   return best ?? 'there is no free, straight line of at least 10 feet'
 }
@@ -499,7 +513,7 @@ export function teleport(w: World, id: string, at: Point): boolean {
   encounter.positions[id] = place
   w.touch()
   w.log({ type: 'moved', who: id, from: { ...from }, to: { ...place }, kind: 'placed' })
-  w.emit('movement.entered-square', { mover: id, from: space.key(from.x, from.y), to: space.key(place.x, place.y) })
+  w.emit('movement.entered-square', { mover: id, from: space.keyOf(from), to: space.keyOf(place) })
   notice(w, id)
   return true
 }
@@ -710,13 +724,13 @@ export function canReach(w: World, attacker: string, target: string, weapon: str
   const from = space.squaresOf(w, attacker)
   const to = space.squaresOf(w, target)
   if (p.ranged) {
-    const distance = space.distanceOf(from, to)
+    const distance = space.distanceOf(space.map(w), from, to)
     if (distance > p.range * (p.tags.includes('thrown') ? 5 : 10)) return 'too far away'
     if (w.rule(attacker, 'prone') && !p.tags.includes('thrown') && !p.tags.includes('crossbow')) return 'not while prone'
   } else {
     const reach = p.reach ?? { min: 0, max: w.stat(attacker, 'reach').total }
-    if (!space.withinReach(from, to, reach.max)) return 'out of reach'
-    if (reach.min > 0 && space.isAdjacent(from, to)) return 'too close for this weapon'
+    if (!space.withinReach(space.map(w), from, to, reach.max)) return 'out of reach'
+    if (reach.min > 0 && space.isAdjacent(space.map(w), from, to)) return 'too close for this weapon'
   }
   return space.coverFor(w, attacker, target, p.ranged) === 2 ? 'no line of effect' : null
 }

@@ -140,7 +140,7 @@ function movement(w: World, actor: string, turn: Turn): Pick<Options, 'moves' | 
     .map((r) => ({ at: r.at, path: r.path, cost: r.cost, actions: Math.ceil(r.cost / speed), provokes: r.threats > 0 }))
   const steps = turn.stepped || turn.moved
     ? []
-    : space.NEIGHBOURS.map(([dx, dy]) => ({ x: start.x + dx, y: start.y + dy, elevation: start.elevation })).filter((to) => COMMANDS.step.problem(w, { type: 'step', actor, to }) === null)
+    : space.NEIGHBOURS.flatMap(([dx, dy]) => space.stepFrom(space.map(w), start, dx, dy) ?? []).filter((to) => COMMANDS.step.problem(w, { type: 'step', actor, to }) === null)
   return { moves, steps }
 }
 /** The squares an area would cover, for the preview under the pointer. */

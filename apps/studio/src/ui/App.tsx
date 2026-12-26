@@ -59,7 +59,7 @@ export function App({ studio }: { studio: Studio }) {
             <>
               <button className="btn px-2.5" disabled={!editor.canUndo} onClick={() => editor.undo()} title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
               <button className="btn hidden px-2.5 sm:inline-flex" disabled={!editor.canRedo} onClick={() => editor.redo()} title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
-              <button className="btn btn-main" onClick={() => studio.play()}>{studio.hasStory(editor.scene) ? 'Play' : 'Fight'}</button>
+              <button className="btn btn-main" onClick={() => studio.play()}>{studio.walks(editor.scene) ? 'Play' : 'Fight'}</button>
             </>
           ) : <button className="btn" onClick={() => studio.edit()}>Edit</button>}
         </div>

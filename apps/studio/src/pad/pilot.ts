@@ -5,7 +5,7 @@ import { DeedRunner, hintsOf, PadFocus, PadReader, resolve, wheelIndex, type Dee
 import type { WheelKind } from '../game/desk.ts'
 import { menuItems } from '../game/menu.ts'
 import type { Studio } from '../studio.ts'
-import type { Tale } from '../story/tale.ts'
+import { USE_WORDS, type Tale } from '../story/tale.ts'
 import { follow, glide, neighbour, settle, type Spot } from './steer.ts'
 
 const TURN = 2.4
@@ -33,6 +33,8 @@ export class Pilot {
   /** The story, while nobody fights in it. */
   get #roaming() { const { tale } = this.#studio; return tale && !tale.fighting ? tale : null }
   #hit: Hit | null = null
+  /** Something farther away that was picked with the shoulder buttons. */
+  #picked: Hit | null = null
   #seen: unknown[] = []
   #calm = 0
   #dragging = false
@@ -71,6 +73,7 @@ export class Pilot {
   }
   /** Somebody took the mouse. */
   #rest(): void {
+    this.#roaming?.steer(null)
     if (!this.#stage.pointing) return
     this.#stage.setPointer(null)
     this.#focus.mark(null)
@@ -185,22 +188,24 @@ export class Pilot {
     const enter = { words: '', quiet: true, run: () => this.#enter(BAR, TOOLS) }
     const aim = tale.aim(this.#hit)
     const next = (way: 1 | -1) => ({ words: 'Next one', run: () => {
-      const spots = tale.spots.map((s) => tale.spotMiddle(s))
-      const places = [...tale.targets().flatMap((id) => tale.middleOf(id) ?? []), ...(tale.armed ? [] : spots)].sort((a, b) => a.x - b.x || a.y - b.y)
-      const names = places.map((_, i) => String(i))
-      const here = places.findIndex((p) => Math.hypot(p.x - this.#at.x, p.y - this.#at.y) < 0.6)
-      const id = neighbour(names, here < 0 ? null : String(here), way)
-      if (id !== null) this.#jump(places[Number(id)]!)
+      const marks = tale.marks().sort((a, b) => a.point!.x - b.point!.x || a.point!.y - b.point!.y)
+      const here = marks.findIndex((m) => m.actor === (this.#hit?.actor ?? null) && Math.hypot(m.point!.x - this.#at.x, m.point!.y - this.#at.y) < 0.6)
+      const id = neighbour(marks.map((_, i) => String(i)), here < 0 ? null : String(here), way)
+      if (id === null) return
+      this.#picked = marks[Number(id)]!
+      this.#jump(this.#picked.point!)
     } })
+    const use = aim?.do === 'use' && aim.uses.length > 0 ? USE_WORDS[aim.uses[0]!] : 'Look at it'
     return { name: 'roaming', deeds: {
-      a: { words: tale.armed ? 'Attack' : aim?.do === 'talk' ? 'Talk' : aim?.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0) void tale.click(this.#hit) } },
-      b: { words: tale.armed ? 'Never mind' : '', run: () => tale.arm(false) },
+      'left-stick': { words: 'Walk' },
+      a: { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
+      b: { words: tale.armed || this.#picked ? 'Never mind' : '', run: () => { tale.arm(false); this.#picked = null; const at = tale.leader && tale.middleOf(tale.leader); if (at) this.#jump(at) } },
       x: { words: 'Party', run: enter.run }, up: enter, down: enter, left: enter, right: enter,
       y: tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: 'Journal', run: () => tale.showJournal(true) },
       lb: next(-1), rb: next(1),
       lt: { words: 'Next hero', run: () => desk.next(), hold: { words: 'Party', after: WHEEL, run: () => desk.setWheel({ kind: 'party', picked: null }) } },
       rt: { words: '', hold: { words: 'Menu', after: WHEEL, run: () => desk.setWheel({ kind: 'menu', picked: null }) } },
-      ls: { words: 'Back to the party', quiet: true, run: () => { const at = tale.leader && tale.middleOf(tale.leader); if (at) this.#jump(at) } },
+      ls: { words: 'Back to the party', quiet: true, run: () => { this.#picked = null; const at = tale.leader && tale.middleOf(tale.leader); if (at) this.#jump(at) } },
     } }
   }
   /** Answers in a conversation. */
@@ -327,7 +332,7 @@ export class Pilot {
       b: { words: 'Put away', run: () => (editor.tool.type === 'select' ? editor.select(null) : editor.use({ type: 'select' })) },
       x: { words: 'Panels', run: enter.run }, up: enter, down: enter, left: enter, right: enter,
       lb: { words: 'Turn', run: () => editor.turn(-15) }, rb: { words: 'Turn', run: () => editor.turn(15) },
-      y: { words: '', hold: { words: this.#studio.hasStory(editor.scene) ? 'Play' : 'Fight', run: () => this.#studio.play() } },
+      y: { words: '', hold: { words: this.#studio.walks(editor.scene) ? 'Play' : 'Fight', run: () => this.#studio.play() } },
     } }
   }
 
@@ -373,6 +378,7 @@ export class Pilot {
   #point(now: PadState, dt: number): void {
     const { commander, editor } = this.#studio
     const { camera } = this.#stage
+    if (this.#roaming) return this.#lead(this.#roaming, now)
     if (now.left.x || now.left.y) {
       camera.loose = true
       // The camera went somewhere else meanwhile: go on from what is in the picture.
@@ -381,10 +387,6 @@ export class Pilot {
       const size = (this.#studio.session?.scene ?? editor.scene).size
       this.#at = glide(this.#at, now.left, camera.yaw, dt * camera.distance * GLIDE * (this.#hit?.actor ? 0.6 : 1), size)
       this.#pull()
-    } else if (this.#roaming) {
-      const tale = this.#roaming
-      const around = [...tale.people.flatMap((id) => { const at = tale.middleOf(id); return at ? [{ ...at, reach: at.x - tale.places[id]!.x + 0.3 }] : [] }), ...tale.spots.map((s) => ({ ...tale.spotMiddle(s), reach: 0.8 }))]
-      this.#settleOn(settle(this.#at, around, false), dt)
     } else if (commander) {
       const { encounter, creatures } = commander.session.snapshot.state
       const around = Object.keys(encounter?.positions ?? {}).filter((id) => creatures[id] && !creatures[id].dead).flatMap((id) => {
@@ -396,6 +398,23 @@ export class Pilot {
     }
     this.#pick()
   }
+  /** While nobody fights, the stick walks. What is in front of the leader can be used. */
+  #lead(tale: Tale, now: PadState): void {
+    const { x, y } = now.left
+    const strength = Math.hypot(x, y)
+    if (strength > 0) {
+      const { yaw } = this.#stage.camera
+      this.#picked = null
+      const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)]
+      tale.steer([x * cos + y * sin, y * cos - x * sin])
+      this.#stage.camera.loose = false
+    } else tale.steer(null)
+    if (!tale.roaming) return
+    this.#hit = this.#picked ?? tale.ahead()
+    const at = this.#hit?.point ?? (tale.leader && tale.middleOf(tale.leader))
+    if (at) this.#at = { x: at.x, y: at.y }
+    if (JSON.stringify(tale.hit) !== JSON.stringify(this.#hit)) this.#studio.point(this.#hit)
+  }
   #settleOn(goal: Spot, dt: number): void {
     const f = 1 - Math.exp(-dt * 14)
     const near = Math.hypot(goal.x - this.#at.x, goal.y - this.#at.y) < 0.01
@@ -403,7 +422,7 @@ export class Pilot {
   }
   #pick(): void {
     const { table } = this.#studio
-    const seen = [this.#at.x, this.#at.y, this.#roaming ? this.#roaming.places : this.#studio.session?.snapshot.state, this.#roaming?.game, this.#studio.mode, table ? null : this.#stage.camera.camera.position.length()]
+    const seen = [this.#at.x, this.#at.y, this.#studio.session?.snapshot.state, this.#studio.mode, table ? null : this.#stage.camera.camera.position.length()]
     if (this.#hit && seen.every((value, i) => value === this.#seen[i])) {
       if (table && table.hit !== this.#hit) table.point(this.#hit)
       return
@@ -423,7 +442,7 @@ export class Pilot {
   #show(): void {
     const { hud } = this.#studio.pad
     // A creature that is pointed at has a ring of its own.
-    this.#stage.setPointer(hud || this.#hit?.actor ? null : this.#at)
+    this.#stage.setPointer(hud || this.#hit?.actor || (this.#roaming && !this.#hit) ? null : this.#hit?.point ?? this.#at)
     this.#stage.pointing = true
     this.#studio.setPad({ at: hud ? null : this.#stage.toScreen(this.#at) })
     // While the buttons are in hand, nothing is pointed at.

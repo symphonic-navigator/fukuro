@@ -40,7 +40,7 @@ describe('the Path of the Absurd', () => {
     const fool = t.hero(soldier('Fool', { feats: ['feature.reroll'], classes: [{ id: 'class.soldier', level: 1, choices: { trick: ['feature.trick-b'] } }, { id: 'path.absurd', level: 3 }], equipment: [{ item: 'item.sword' }, { item: 'item.dagger', slot: 'off-hand' }] }))
     const vex = t.hero({ name: 'Vex', classes: [{ id: 'class.mage', level: 5 }], scores: { str: 10, dex: 14, con: 12, int: 18, wis: 10, cha: 10 }, spells: { 'class.mage': { prepared: [{ spell: 'action.bolt', level: 1 }, { spell: 'action.scare', level: 1 }, { spell: 'action.scare', level: 1 }] } } })
     const [a, b, c] = [t.monster('creature.brute'), t.monster('creature.brute'), t.monster('creature.brute')]
-    const at = (x: number, y: number) => ({ x, y, elevation: 0 })
+    const at = (x: number, y: number) => ({ x, y, layer: 0 })
     t.edit((w) => { w.creature(fool).policies['reroll'] = 'no' })
     t.fight({ [fool]: [5, 5], [vex]: [4, 4], [a]: [6, 5], [b]: [5, 6], [c]: [8, 8] }).turnOf(fool)
 

@@ -9,12 +9,22 @@ export interface SceneView {
   mood: Mood
   walls: WallView[]
   props: PropView[]
+  /** Storeys and bridges above the ground. */
+  floors?: FloorView[]
+  stairs?: StairsView[]
+  /** Doors, hatches and levers. What moves in them follows their state. */
+  objects?: ObjectView[]
   /** Rough ground, as "x,y". */
   difficult: string[]
 }
 export type Mood = 'cellar' | 'night' | 'day' | 'cave'
-export interface WallView { asset: string; from: [number, number]; to: [number, number]; thickness: number }
-export interface PropView { asset: string; at: [number, number]; turn: number; scale: number }
+/** Heights are feet above the ground: five of them are as high as a square is wide. */
+export interface WallView { asset: string; from: [number, number]; to: [number, number]; thickness: number; height?: number | undefined }
+export interface PropView { asset: string; at: [number, number]; turn: number; scale: number; height?: number | undefined }
+export interface FloorView { asset: string; at: [number, number]; size: [number, number]; turn: number; height: number; thickness: number }
+/** From the lower end to the upper one. Ladders too. */
+export interface StairsView { asset: string; from: [number, number]; to: [number, number]; width: number; bottom: number; top: number }
+export interface ObjectView { key: string; asset: string; at: [number, number]; /** Along itself and across. */ size: [number, number]; turn: number; height: number; state: string }
 
 /** The figure asset and everything it wants to know, such as colors and what is in its hands. */
 export interface Look { asset: string; [option: string]: unknown }
@@ -22,7 +32,7 @@ export interface ActorView {
   id: string
   look: Look
   /** Corner square, and how many squares wide. */
-  at: { x: number; y: number }
+  at: { x: number; y: number; /** Feet above the ground. */ height?: number }
   space: number
   /** Color of the base. */
   color: string
@@ -40,10 +50,12 @@ export interface ActorView {
 }
 export type SquareKind = 'reach' | 'far' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found'
 export interface Overlays {
-  /** Squares as "x,y" by kind. Later kinds cover earlier ones. */
+  /** Squares as "x,y" or "x,y,layer" by kind. Later kinds cover earlier ones. */
   squares?: Partial<Record<SquareKind, Iterable<string>>>
+  /** Squares that do not lie on the ground, in feet. */
+  raised?: Record<string, number>
   /** Centers of squares, in order. */
-  path?: { x: number; y: number }[]
+  path?: Point2[]
   /** Steps of the path where someone may strike, by index. */
   risky?: number[]
   /** The creature whose turn it is. */
@@ -53,14 +65,14 @@ export interface Overlays {
   grid?: boolean
 }
 
-export interface Point2 { x: number; y: number }
+export interface Point2 { x: number; y: number; /** Feet above the ground. */ height?: number }
 export type Cue =
   /** `through` are the squares on the way. The figure rounds its corners. */
   | { type: 'move'; who: string; to: Point2; through?: Point2[]; push?: boolean }
   | { type: 'strike'; who: string; target: string; style: 'swing' | 'shoot' | 'bite' }
-  | { type: 'cast'; who: string; color: string; at?: { x: number; y: number } }
-  | { type: 'projectile'; from: string; to: string | { x: number; y: number }; look: 'arrow' | 'bolt' | 'orb' | 'ray'; color: string }
-  | { type: 'burst'; squares: string[]; color: string }
+  | { type: 'cast'; who: string; color: string; at?: Point2 }
+  | { type: 'projectile'; from: string; to: string | Point2; look: 'arrow' | 'bolt' | 'orb' | 'ray'; color: string }
+  | { type: 'burst'; squares: string[]; color: string; /** Feet above the ground. */ height?: number }
   | { type: 'flash'; who: string; color: string }
   | { type: 'hurt'; who: string }
   | { type: 'dodge'; who: string }
@@ -74,12 +86,16 @@ export type Cue =
   | { type: 'turn'; who: string; to: string | Point2 }
   | { type: 'wait'; seconds: number }
 
+/** Where a figure is that somebody moves by themselves, picture by picture. `pace`: squares per second, 0 to stand. */
+export interface Pose { id: string; x: number; y: number; height: number; /** Degrees. */ facing: number; pace: number }
+export type ThingKind = 'wall' | 'prop' | 'floor' | 'stairs' | 'object'
+
 /** What lies under the pointer. */
 export interface Hit {
   square: { x: number; y: number } | null
-  /** Exact place on the ground. */
-  point: { x: number; y: number } | null
+  /** Exact place on the ground, or on a floor above it. */
+  point: Point2 | null
   actor: string | null
-  /** Index into walls or props of the scene. */
-  thing: { kind: 'wall' | 'prop'; index: number } | null
+  /** Index into the lists of the scene. */
+  thing: { kind: ThingKind; index: number } | null
 }

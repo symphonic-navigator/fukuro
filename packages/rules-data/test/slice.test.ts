@@ -138,14 +138,14 @@ describe('wizard', () => {
   })
   it('throws a fireball: 5d6 plus the school, half after a save', () => {
     const { t, iselin, orcs } = setup(5)
-    t.dice(6, 6, 6, 6, 6, 20, 1).do({ type: 'cast', actor: iselin, book: 'class.wizard', spell: 'action.fireball', level: 3, at: { x: 9, y: 3, elevation: 0 } })
+    t.dice(6, 6, 6, 6, 6, 20, 1).do({ type: 'cast', actor: iselin, book: 'class.wizard', spell: 'action.fireball', level: 3, at: { x: 9, y: 3, layer: 0 } })
     expect(t.happened('damage').map((e) => [e.target, e.amount])).toEqual([[orcs[0], 16], [orcs[1], 32]])
     expect(t.happened('save')[0]!.dc).toBe(18)
   })
   describe('sleep takes a round', () => {
     const begin = () => {
       const all = setup(1)
-      all.t.do({ type: 'cast', actor: all.iselin, book: 'class.wizard', spell: 'action.sleep', level: 1, at: { x: 9, y: 3, elevation: 0 } })
+      all.t.do({ type: 'cast', actor: all.iselin, book: 'class.wizard', spell: 'action.sleep', level: 1, at: { x: 9, y: 3, layer: 0 } })
       expect(all.t.happened('cast')).toEqual([])
       return all
     }
@@ -185,14 +185,14 @@ describe('wizard', () => {
   })
   it('fills an area with webs that hold and slow', () => {
     const { t, iselin, orcs } = setup(3)
-    t.dice(1, 20).do({ type: 'cast', actor: iselin, book: 'class.wizard', spell: 'action.web', level: 2, at: { x: 9, y: 3, elevation: 0 } })
+    t.dice(1, 20).do({ type: 'cast', actor: iselin, book: 'class.wizard', spell: 'action.web', level: 2, at: { x: 9, y: 3, layer: 0 } })
     expect(orcs.map((o) => t.has(o, 'feature.webbed'))).toEqual([true, false])
     expect(t.refused({ type: 'end-turn', actor: orcs[0] })).toMatch(/turn/)
     t.turnOf(orcs[0])
-    expect(t.refused({ type: 'move', actor: orcs[0], path: [{ x: 7, y: 2, elevation: 0 }] })).toBe('cannot move now')
+    expect(t.refused({ type: 'move', actor: orcs[0], path: [{ x: 7, y: 2, layer: 0 }] })).toBe('cannot move now')
     t.dice(20).do({ type: 'use', actor: orcs[0], action: 'action.break-free' })
     expect(t.has(orcs[0], 'feature.webbed')).toBe(false)
-    t.turnOf(orcs[1]).dice(2).do({ type: 'move', actor: orcs[1], path: [{ x: 10, y: 2, elevation: 0 }] })
+    t.turnOf(orcs[1]).dice(2).do({ type: 'move', actor: orcs[1], path: [{ x: 10, y: 2, layer: 0 }] })
     expect(t.has(orcs[1], 'feature.webbed')).toBe(true)
   })
   it('haste gives another attack and is dispelled by a good roll', () => {
@@ -200,7 +200,7 @@ describe('wizard', () => {
     const brana = t.hero(hero('fighter', 5))
     t.edit((w) => w.applyFeature(brana, 'feature.haste', { source: iselin, state: { spell: 'action.haste', casterLevel: 5 } }))
     expect(t.stat(brana, 'speed')).toBe(50)
-    t.edit((w) => { w.state.encounter!.positions[brana] = { x: 3, y: 3, elevation: 0 }; w.state.encounter!.order.push({ creature: brana, initiative: 0 }) })
+    t.edit((w) => { w.state.encounter!.positions[brana] = { x: 3, y: 3, layer: 0 }; w.state.encounter!.order.push({ creature: brana, initiative: 0 }) })
     expect(t.look((w) => w.emit('attacks.assembling', { attacker: brana, attacks: [{ weapon: main(t, brana), label: 'x', penalty: 0, offHand: false }], style: [] }).attacks)).toHaveLength(2)
     t.edit((w) => { w.creature(iselin).spellbooks['class.wizard']!.prepared.push({ spell: 'action.dispel-magic', level: 3, used: false }) })
     const cast: AnyCommand = { type: 'cast', actor: iselin, book: 'class.wizard', spell: 'action.dispel-magic', level: 3, targets: [brana] }

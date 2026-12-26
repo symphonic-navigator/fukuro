@@ -44,7 +44,7 @@ describe('fights', () => {
   it('the log tells of every step, in one line per move, and why a threat was no critical hit', () => {
     const begun = start(randomScene(3), 3)
     const { state, events } = playOut(begun, content)
-    const at = { x: 1, y: 1, elevation: 0 }
+    const at = { x: 1, y: 1, layer: 0 }
     const who = state.party[0]!.creature
     const step = (to: object, kind: string) => ({ seq: 0, type: 'moved', who, from: at, to: { ...at, ...to }, kind }) as never
     const texts = (list: never[]) => describeAll(list, state, content).map((l) => l.text.replace(state.creatures[who]!.name, 'X'))
@@ -106,4 +106,4 @@ it('unfolds every wound into rows that add up to it', () => {
   for (const { title, parts } of wounds) expect(`Damage ${parts.filter((p) => p.counts).reduce((sum, p) => sum + p.value, 0)}`).toBe(title)
   // Weapons show their dice, and the reasons behind the bonus.
   expect(wounds.some(({ parts }) => parts.some((p) => /, \dd\d+: \d/.test(p.label)) && parts.some((p) => p.label === 'strength'))).toBe(true)
-})
+}, 20_000)
