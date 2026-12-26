@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { rulesData } from '@fukuro/rules-data/vite'
 import tailwind from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -12,7 +13,17 @@ import { stories } from './stories-plugin.ts'
 
 const open = gameFolder()
 
+/** Which engine this is, for error reports. A downloaded copy without git doesn't know. */
+function commit(): string {
+  try {
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ENGINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  } catch {
+    return 'unknown'
+  }
+}
+
 export default defineConfig({
+  define: { __ENGINE__: JSON.stringify(commit()) },
   base: './',
   assetsInclude: ['**/*.glb'],
   plugins: [react(), tailwind(), game(open), rulesData(open.content), scenes(open.scenes), stories(open.stories), music(open.music), gameCode(open.code), painter()],
@@ -23,6 +34,10 @@ export default defineConfig({
     target: 'es2022',
     chunkSizeWarningLimit: 4000,
     // The IDs of texts hold a tilde, and some places that take files refuse it in a name.
-    rolldownOptions: { output: { chunkFileNames: (chunk) => `assets/${chunk.name.replace(/[^\w-]/g, '-')}-[hash].js` } },
+    rolldownOptions: { output: {
+      // Names stay readable, so that an error report says where something went wrong. The program gets about a sixth larger by it.
+      minify: { compress: { keepNames: { function: true, class: true } }, mangle: false, codegen: { removeWhitespace: true } },
+      chunkFileNames: (chunk) => `assets/${chunk.name.replace(/[^\w-]/g, '-')}-[hash].js`,
+    } },
   },
 })

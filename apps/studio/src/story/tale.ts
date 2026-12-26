@@ -234,6 +234,12 @@ export class Tale {
     const fighters = this.session.real.state.encounter?.positions ?? {}
     return this.#views(this.people.filter((id) => !fighters[id]))
   }
+  /** The screen has been made anew and knows nobody. */
+  redraw(): void {
+    this.#o.screen.setStates(this.now.world.objects)
+    if (this.fighting) this.session.redraw()
+    else this.#o.screen.setActors(this.#views(this.people))
+  }
   /** Gives places to those who came, and lets the others go. */
   #show(atOnce = false): void {
     const { ids, screen } = this.#o
