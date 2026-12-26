@@ -1,5 +1,5 @@
 // Music while editing: what sounds where, areas with music of their own, and lists of tracks.
-import { MUSIC_SCRIPTS, SILENCE, type MusicArea, type MusicChoice, type MusicList, type MusicParam, type MusicSlot, type SceneMusic } from '@fukuro/crpg'
+import { MUSIC_SCRIPTS, SILENCE, type MusicArea, type MusicChoice, type MusicList, type MusicSlot, type Param, type ParamKind, type ParamValue as Value, type SceneMusic } from '@fukuro/crpg'
 import { useState } from 'react'
 import { trackName } from '../game/lists.ts'
 import { allTracks, hasTrack } from '../recordings.ts'
@@ -30,11 +30,13 @@ function NamePick({ studio, label, value, empty, more = [], onPick }: { studio: 
     </div>
   )
 }
-type Value = string | number | boolean
-const START: Record<MusicParam['kind'], Value> = { music: SILENCE, text: '', number: 0, 'yes-no': false }
-function ParamField({ studio, param, value, onChange }: { studio: Studio; param: MusicParam; value: Value; onChange: (value: Value) => void }) {
+export const START: Record<ParamKind, Value> = { music: SILENCE, text: '', number: 0, 'yes-no': false, color: '#ffffff', who: '' }
+/** A field for something that code wants to know. */
+export function ParamField({ studio, param, value, onChange }: { studio: Studio; param: Param; value: Value; onChange: (value: Value) => void }) {
   if (param.kind === 'yes-no') return <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={value === true} onChange={(e) => onChange(e.target.checked)} />{param.doc}</label>
   if (param.kind === 'music') return <Field label={param.doc}><NamePick studio={studio} label={param.doc} value={String(value)} onPick={onChange} /></Field>
+  if (param.kind === 'color') return <Field label={param.doc}><input type="color" className="field p-1" aria-label={param.doc} value={String(value)} onChange={(e) => onChange(e.target.value)} /></Field>
+  if (param.kind === 'who') return <Field label={param.doc}><Pick label={param.doc} value={String(value)} empty="Nobody" options={studio.editor.scene.creatures.map((c) => ({ value: c.key, label: studio.editor.prepared.state.creatures[studio.editor.prepared.ids[c.key] ?? '']?.name ?? c.key }))} onPick={onChange} /></Field>
   const number = param.kind === 'number'
   return <Field label={param.doc}><input key={String(value)} className="field" type={number ? 'number' : 'text'} step="any" defaultValue={String(value)} onBlur={(e) => { const now = number ? e.target.valueAsNumber : e.target.value; if (now !== value && !Number.isNaN(now)) onChange(now) }} /></Field>
 }

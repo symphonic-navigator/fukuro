@@ -1,0 +1,10 @@
+{
+  "name": "@fukuro/code",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shows, looks, panels and screens to try out in the Studio, and to copy from",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": { ".": "./index.ts" },
+  "dependencies": { "@fukuro/game": "workspace:*" }
+}

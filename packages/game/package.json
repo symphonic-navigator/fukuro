@@ -1,0 +1,24 @@
+{
+  "name": "@fukuro/game",
+  "version": "0.1.0",
+  "description": "Code of a game: shaders, shows, panels, looks and screens. The contract, and everything that runs it",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./view": "./src/view.tsx",
+    "./three": "./src/three.ts",
+    "./tsl": "./src/tsl.ts",
+    "./react": "./src/react.ts",
+    "./jsx-runtime": "./src/jsx-runtime.ts",
+    "./jsx-dev-runtime": "./src/jsx-dev-runtime.ts"
+  },
+  "dependencies": {
+    "@fukuro/crpg": "workspace:*",
+    "@fukuro/render": "workspace:*",
+    "@fukuro/story": "workspace:*",
+    "react": "19.3.1",
+    "three": "0.188.0"
+  },
+  "devDependencies": { "@types/react": "19.3.4", "@types/react-dom": "^19", "@types/three": "0.188.0", "react-dom": "19.3.1" }
+}

@@ -6,7 +6,7 @@ import {
 import { cutSquares, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
 import { checkKind, execute, facesOf, look, progressOf, seededDice, type AnyCommand, type Content, type GameState, leanOf, type Lean } from '@fukuro/rules'
-import type { CheckView, Game, Json, JournalEntry, OptionView, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
+import type { CheckView, Effect, Game, Json, JournalEntry, OptionView, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
 import { actorOf, SIDE_COLORS } from '../game/looks.ts'
@@ -873,6 +873,22 @@ export class Tale {
     this.session.put(this.game.world.game)
     this.#show()
     this.#o.changed()
+  }
+  /** Something outside of the story changes it, such as a panel of the game. Says why not. */
+  change(effects: Effect[]): string | null {
+    if (this.fighting || this.talk || this.asking || this.busy || this.showing) return 'Not while something else happens.'
+    try {
+      const done = this.story.report(this.game, { world: this.game.world, events: [], effects })
+      const fault = done.problems.find((p) => p.severity === 'error')
+      if (fault) return fault.message
+      this.game = done.game
+      this.#tell(done.events)
+    } catch (error) {
+      return (error as Error).message
+    }
+    this.#settle()
+    void this.#go()
+    return null
   }
   async #report(events: Parameters<Story<World>['report']>[1]['events'], world = this.game.world): Promise<void> {
     const done = this.story.report(this.game, { world, events })

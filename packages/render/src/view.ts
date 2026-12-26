@@ -38,8 +38,8 @@ export interface ActorView {
   /** Corner square, and how many squares wide. */
   at: { x: number; y: number; /** Feet above the ground. */ height?: number }
   space: number
-  /** Color of the base. */
-  color: string
+  /** Color of the base. Undefined: they stand without one, as in a picture. */
+  color?: string
   label: string
   /** 0 to 1; undefined hides the bar. */
   health?: number

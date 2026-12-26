@@ -1,19 +1,22 @@
 // The whole application without its looks: the scene being edited, the fight being played, settings, files.
 import game from 'virtual:game'
+import gameCode from 'virtual:game-code'
 import definitions from 'virtual:rules-data'
 import ownMusic from 'virtual:music'
 import stories from 'virtual:stories'
 import { BASE_ASSETS } from '@fukuro/assets-base'
-import { HERO_ASSETS } from '@fukuro/assets-heroes'
+import { bytesOf, HERO_ASSETS } from '@fukuro/assets-heroes'
 import { BarSchema, begin, groundOf, openStory, partsNow, prepare, prepareNext, type Bar, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { openCode } from '@fukuro/game'
 import type { Story } from '@fukuro/story'
 import { sceneView } from './game/scene-view.ts'
 import { pictureNow, readCard, type Card, type Portrait } from '@fukuro/portraits'
 import type { Picture } from '@fukuro/ui'
-import { Catalog, Stage, type Hit, type Limits, type Overlays, type Quality, type QualityChoice } from '@fukuro/render'
+import { Catalog, Stage, type ActorView, type Hit, type Limits, type Overlays, type Quality, type QualityChoice } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
 import { Album, browserStore } from './album.ts'
 import { Editor } from './editor.ts'
+import { Backstage } from './game/backstage.ts'
 import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
@@ -25,7 +28,7 @@ import { Teller } from './game/teller.ts'
 import { Tray, type DiceShown } from './game/tray.ts'
 import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
 import { hasTrack } from './recordings.ts'
-import { forgetMusic, playDie, playFile, playMusic, playScore } from './sound.ts'
+import { forgetMusic, playDie, playFile, playMusic, playScore, volumeOfShows } from './sound.ts'
 import { fileName, readScene, writeScene } from './scene-file.ts'
 import { keep, listMusic, listScenes, recall, storeMusic, storeScene, storeSave } from './storage.ts'
 import { Closeup } from './story/closeup.ts'
@@ -35,8 +38,14 @@ import { currentActor, look, looksOf, type AnyCommand } from '@fukuro/rules'
 
 export const content = rulesContent(definitions, itemsOfStories(stories, definitions), { name: 'game.yaml', definitions: [], ...(game.experience ? { experience: game.experience } : {}) })
 export const library = new Library(stories, content)
-export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS)
-const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], 'music-areas': [] }
+export const code = openCode(gameCode.code, {
+  has: (name) => Object.hasOwn(gameCode.files, name),
+  file: async (name) => { if (!Object.hasOwn(gameCode.files, name)) throw new Error(`there is no file "${name}" in code/files`); return bytesOf(await gameCode.files[name]!()) },
+})
+const ENGINE_IDS = new Set([...BASE_ASSETS, ...HERO_ASSETS].map((asset) => asset.id))
+/** Things of the game may not take the place of those of the engine, or of each other. */
+export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS, code.assets.filter(({ id }, i, all) => !ENGINE_IDS.has(id) && all.findIndex((it) => it.id === id) === i))
+const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], 'music-areas': [], shows: [] }
 
 /** While playing, the tilt goes along with the zoom: flat beside a figure, steep from afar. Only a part of a large scene shows. */
 const PLAYING: Limits = { near: 6, far: 30, pitch: { near: (20 * Math.PI) / 180, far: (50 * Math.PI) / 180 } }
@@ -48,8 +57,8 @@ const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Mat
 
 /** The controller, as far as the screen shows it. */
 export type Side = 'log' | 'numbers' | null
-export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown }
-const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine' }
+export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string }
+const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', look: '' }
 
 export class Studio {
   mode: 'edit' | 'play' = 'edit'
@@ -88,6 +97,7 @@ export class Studio {
     isMine: (id) => this.session?.snapshot.shown.creatures[id]?.controller === 'player',
     heard: (die) => { if (this.settings.volume > 0) playDie(die.seconds, die.natural === 20 && die.faces.at(-1) !== 'm' ? 'great' : die.natural === 1 && die.faces.startsWith('m') ? 'awful' : 'plain', this.settings.volume) },
   })
+  readonly backstage: Backstage
   /** The fight whose end has been celebrated. */
   #won: Session | null = null
   /** Playing and editing have different panels, so the table is fitted into the picture anew. */
@@ -106,6 +116,7 @@ export class Studio {
   /** Time goes by, in seconds. */
   tick(seconds: number): void {
     this.tale?.tick(seconds)
+    this.backstage.tick(seconds)
     // The party walks into another area, or night falls, without anything else changing on the screen.
     if (this.mode === 'play' && (this.#unheard += seconds) > 0.25) this.#sound()
   }
@@ -117,6 +128,7 @@ export class Studio {
   #fighting = false
 
   constructor() {
+    this.backstage = new Backstage(this, content, code, gameCode.files)
     this.editor.subscribe(() => this.#changed())
   }
   subscribe = (listener: () => void): (() => void) => {
@@ -124,9 +136,12 @@ export class Studio {
     return () => this.#listeners.delete(listener)
   }
   version = (): number => this.#version
+  /** Something is to be seen differently, without anything having changed in the game. */
+  refreshPicture(): void { this.#changed() }
   #changed(): void {
     this.#version++
     this.#draw()
+    this.backstage.follow()
     this.#sound()
     for (const listener of this.#listeners) listener()
   }
@@ -136,6 +151,11 @@ export class Studio {
     const fighting = tale ? tale.fighting && !tale.outcome : session?.snapshot.state.encounter?.winner === null
     this.#unheard = 0
     const [volume, state] = [settings.volume * settings.music, tale && !tale.fighting ? tale.now.world.game : session?.snapshot.state]
+    volumeOfShows(settings.volume, volume)
+    const { backdrop, music, silent, screens } = this.backstage
+    if (silent) return playMusic({}, this.music.box)
+    if (music !== null) return playMusic({ [music]: volume }, this.music.box)
+    if (screens.now && backdrop) return playMusic(this.music.mix({ scene: backdrop.scene, clock: 0, fighting: false, talking: false, place: null, state: () => undefined }, volume), this.music.box)
     if (this.mode !== 'play' || !session || !state) return playMusic(this.music.mix(null, volume), this.music.box)
     playMusic(this.music.mix({
       scene: session.scene, clock: state.clock * ROUND, fighting, talking: Boolean(tale?.talk || tale?.asking), place: this.#whereabouts(session),
@@ -180,10 +200,11 @@ export class Studio {
 
   async attach(element: HTMLElement): Promise<Stage> {
     const forceWebGL = new URLSearchParams(location.search).has('gl')
-    const stage = await Stage.create(element, catalog, { quality: this.settings.quality, upscale: this.settings.upscale, forceWebGL, onCue: (cue) => this.speaker.heard(cue), onQuality: (quality) => { this.quality = quality; this.#changed() } })
+    const stage = await Stage.create(element, catalog, { quality: this.settings.quality, upscale: this.settings.upscale, forceWebGL, onCue: (cue) => { this.speaker.heard(cue); this.backstage.cue(cue) }, onProblem: (text) => queueMicrotask(() => this.say(text, true)), onQuality: (quality) => { this.quality = quality; this.#changed() } })
     this.stage = stage
     this.#built = ''
     this.#shownScene = null
+    this.backstage.rebuild()
     stage.setCover(this.#cover)
     this.#limit()
     stage.follow = this.settings.follow
@@ -195,18 +216,36 @@ export class Studio {
   #draw(): void {
     const { stage, editor, commander, table } = this
     if (!stage) return
-    const scene = this.session?.scene ?? editor.scene
+    const { backstage } = this
+    backstage.stage((name) => { const read = readScene(this.scenes[name] ?? '', content); return read.ok ? read.scene : null })
+    const { backdrop, scene } = backstage
     if (this.#shownScene !== scene) {
       const view = sceneView(scene)
       const built = JSON.stringify(view)
       if (built !== this.#built) stage.setScene(view)
       this.#built = built
       stage.setFloors((x, y, near) => { const ground = groundOf(scene, catalog.footprint, catalog.land); const at = ground.locate(x, y, near); return at ? ground.heightAt(at) : near })
-      if (!commander) {
-        const { state, ids } = editor.prepared
-        stage.setActors(look(state, content, (w) => scene.creatures.map((entry) => ({ ...actorOf(w, ids[entry.key]!, { x: 0, y: 0 }), at: { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]), height: entry.height ?? 0 } }))))
+      if (!commander || backdrop) {
+        const { state, ids } = backdrop ?? editor.prepared
+        stage.setActors(look(state, content, (w) => scene.creatures.map((entry) => {
+          const actor: ActorView = { ...actorOf(w, ids[entry.key]!, { x: 0, y: 0 }), at: { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]), height: entry.height ?? 0 } }
+          if (!backdrop) return actor
+          // Behind a title they are people, not pieces of a game.
+          const { color: _color, health: _health, signs: _signs, ...person } = actor
+          return person
+        })))
       }
       this.#shownScene = scene
+    }
+    backstage.aim()
+    const { look: wanted } = backstage
+    if (stage.look !== wanted) {
+      stage.setLook(code.looks.find((it) => it.name === wanted) ?? null)
+      if (wanted !== null && stage.look !== wanted) backstage.broken.add(wanted)
+    }
+    if (backdrop) {
+      stage.setOverlays({ grid: false })
+      return stage.hover(null)
     }
     if (scene.parts) stage.setParts(this.tale?.parts ?? partsNow(scene, () => undefined))
     const overlays: Overlays = table ? table.overlays(this.stepping) : editor.overlays(this.settings.showBlocked)
@@ -534,6 +573,7 @@ export class Studio {
     await this.refresh()
   }
   async start(): Promise<void> {
+    if (code.problems.length > 0) this.say(code.problems[0]!, true)
     const album = new Album(await browserStore())
     await album.open()
     this.album = album

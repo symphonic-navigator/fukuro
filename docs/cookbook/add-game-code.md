@@ -1,0 +1,74 @@
+# Add code of your own to a game
+
+Use this first when a game needs something the engine does not have for the eyes and ears: a shader, a show, a part of the interface, a look for the whole picture, a title screen or credits. It sets up the folder `code`. The Studio runs it, and the runtime of finished games takes the same folder.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `code/index.ts` in the folder of the game | Says what the code brings. `index.tsx` works too |
+| `code/shows/`, `code/looks/`, … | One file for each thing. The names of the folders are up to you |
+| `code/files/` | Pictures, sounds and data the code reads |
+| `package.json` | The link to `@fukuro/game`: [start-a-game.md](start-a-game.md) |
+
+## Steps
+
+1. Decide what you need:
+
+   | You want | Part | Recipe |
+   |---|---|---|
+   | Light, fire, sound, camera, to music or in a fight | `shows` | [add-a-show.md](add-a-show.md) |
+   | Something of the interface over the picture | `panels` | [add-a-panel.md](add-a-panel.md) |
+   | Another look for the whole picture | `looks` | [add-a-look.md](add-a-look.md) |
+   | Title, intro, credits, game over | `screens` | [add-a-screen.md](add-a-screen.md) |
+   | A thing to put down, with its own shader | `assets` | Step 3 |
+
+2. Write `code/index.ts` with a default export. Every part may be left out:
+
+   <!-- from: code/index.ts -->
+   ```ts
+   export default defineCode((engine) => ({
+     assets: [firePillar],
+     shows: [fireShow(engine), SLOW_TURN],
+     looks: [OLD_FILM],
+     panels: [BOSS_BAR],
+     screens: [TITLE, CREDITS],
+   ```
+
+3. An asset is what the engine uses itself: an `id`, a `name`, a `group`, what it `blocks`, and `build()`, which gives back a three.js object. Then it stands in the palette of the Studio. A material that glows by a shader:
+
+   <!-- from: code/assets/fire-pillar.ts -->
+   ```ts
+   const coals = new MeshBasicNodeMaterial()
+   const glow = mx_noise_float(vec3(positionLocal.xz.mul(9), time.mul(0.5))).mul(0.5).add(0.5)
+   coals.colorNode = mix(vec3(0.05, 0.015, 0.01), vec3(1, 0.22, 0.03), glow.pow(float(3)))
+   ```
+
+4. Import three.js, its shader language and React from the engine:
+
+   | From | What |
+   |---|---|
+   | `@fukuro/game` | `defineCode`, `defineShow`, `definePanel`, `defineLook`, `defineScreen`, `personIn`, all types |
+   | `@fukuro/game/three` | three.js |
+   | `@fukuro/game/tsl` | The shader language of three.js |
+   | `@fukuro/game/react` | `useState`, `useEffect` and the others |
+
+5. Files lie in `code/files`. `engine.has('rain.png')` says whether one is there, `await engine.file('rain.png')` gives its bytes. In a show, `stage.sound('bell.mp3')` plays one.
+
+## Check
+
+```sh
+pnpm typecheck
+npx vitest run apps/studio/test/code.test.ts apps/studio/test/story.test.ts   # in a game: pnpm check
+pnpm dev    # changes to the code show at once
+```
+
+`pnpm check` runs the code once and says which names in scenes and screens lead nowhere.
+
+## Pitfalls
+
+- Never import `three` or `react` directly. A second copy does not work together with that of the engine.
+- No `fetch`, `localStorage`, workers or addresses on the network: finished games may run where there are none. Everything comes through `engine` and through what a part is given.
+- Nothing may happen while the file is being loaded, except for making constants. The check runs it without a browser, so there is no `document` and no `window`.
+- Shaders are written in the shader language of three.js, not as text in GLSL or WGSL. Then they work on both kinds of graphics.
+- Code cannot change the rules or the state, except with effects of the story in a panel.
