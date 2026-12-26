@@ -40,6 +40,7 @@ The story engine is complete, but only a terminal can play it. We want to walk i
 - Whoever is hostile and awake attacks as soon as a conversation is over. **(call)**
 - A lost fight can be taken back to where it began. If the story says what comes after losing, one can also go on. **(call)**
 - Creatures that belong to a character come, go and fight with them. Bystanders stand in the way during a fight.
+- A won fight ends by itself after a moment, nobody has to confirm it (Chris, after playing). After a defeat the player decides.
 - After a won fight, heroes who only fell get up with 1 hit point, and whatever lies on the ground is picked up. **(call)**, until resting and loot exist.
 - One talks to somebody across a counter without walking around it. The camera of a conversation looks from the side and never through a wall.
 - Everybody of the party can roll for an option; the best one is proposed. **(call)**, `who-rolls: player` in the settings of the story.

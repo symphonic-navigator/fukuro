@@ -74,6 +74,47 @@ describe('a check', () => {
   })
 })
 
+describe('a check with a bare ability', () => {
+  // Like a skill, but there is nothing to learn, and armor does not matter unless somebody says so.
+  const check = (t: Table, actor: string, skill: string, dc: number) => {
+    t.do({ type: 'check', actor, skill, dc })
+    return t.happened('check')[0]!
+  }
+  it('is the die and the ability, without ranks and without the penalty of armor', () => {
+    const t = table()
+    const a = t.hero(soldier('A', { skills: { climb: 1 }, equipment: [{ item: 'item.mail' }] }))
+    expect(check(t.dice(15), a, 'strength', 18)).toMatchObject({ check: 'ability-check.str', natural: 15, bonus: 3, total: 18, success: true })
+    expect(check(t.dice(14), a, 'strength', 18)).toMatchObject({ total: 17, success: false })
+    expect(check(t.dice(10), a, 'charisma', 12)).toMatchObject({ check: 'ability-check.cha', total: 12, success: true })
+  })
+  it('gets help of its own, and none that is meant for skills', () => {
+    const ram = { id: 'feature.ram', name: 'Ram', kind: 'feat', modifiers: [{ stat: 'ability-check.str', value: 2, type: 'circumstance' }, { stat: 'skill.all', value: 9 }] }
+    const t = new Table(with_([ram]))
+    const a = t.hero(soldier('A', { feats: ['feature.ram'] }))
+    expect(check(t.dice(10), a, 'strength', 15)).toMatchObject({ bonus: 5, success: true })
+    expect(check(t.dice(10), a, 'dexterity', 15)).toMatchObject({ bonus: 1 })
+  })
+  it('can be changed at the same moments, by its tags', () => {
+    const t = new Table(with_([{ id: 'feature.sure', name: 'Sure', kind: 'feat', on: { 'check.before': { handler: 'for-sure', when: { tag: 'ability-check.str' } } } }], {}, [
+      defineHandler({ name: 'for-sure', on: 'check.before', doc: 'x', run(_, event) { event.automatic = true } }),
+    ]))
+    const a = t.hero(soldier('A', { feats: ['feature.sure'] }))
+    expect(check(t, a, 'strength', 99).success).toBe(true)
+    expect(check(t.dice(10), a, 'wisdom', 99).success).toBe(false)
+  })
+  it('a skill of the game with the same name goes first', () => {
+    const t = new Table(with_([{ id: 'skill.strength', name: 'Raw Strength', ability: 'str' }]))
+    const a = t.hero(soldier('A', { skills: { strength: 1 } }))
+    expect(check(t.dice(10), a, 'strength', 10)).toMatchObject({ check: 'skill.strength', bonus: 4 })
+  })
+  it('is refused for those who cannot act', () => {
+    const t = table()
+    const a = t.hero(soldier('A'))
+    t.edit((w) => w.applyFeature(a, 'feature.frozen', { source: a }))
+    expect(t.refused({ type: 'check', actor: a, skill: 'strength', dc: 5 })).toBe('cannot do anything now')
+  })
+})
+
 describe('a game with its own skills', () => {
   const athletics = { id: 'skill.athletics', name: 'Athletics', ability: 'str', armor: true, replaces: ['skill.climb', 'skill.swim'] }
   const belt = { id: 'feature.belt', name: 'Belt', kind: 'feat', modifiers: [{ stat: 'skill.climb', value: 2, type: 'competence' }, { stat: 'skill.swim', value: 5, type: 'competence' }] }

@@ -1,5 +1,5 @@
 // The combat log in words. Every line can carry the numbers behind it.
-import type { Content, CountedPart, GameEvent, GameState } from '@fukuro/rules'
+import { checkKind, type Content, type CountedPart, type GameEvent, type GameState } from '@fukuro/rules'
 
 export interface LogLine {
   seq: number
@@ -14,7 +14,7 @@ export const SAVE_NAMES: Record<string, string> = { fort: 'Fortitude', ref: 'Ref
 
 export function describe(event: GameEvent, state: GameState, content: Content): LogLine | null {
   const name = (id: string): string => state.creatures[id]?.name ?? id
-  const what = (id: string): string => (content.has(id) ? content.all().find((d) => d.id === id)!.name : id)
+  const what = (id: string): string => (content.has(id) ? content.all().find((d) => d.id === id)!.name : checkKind(content, id)?.name ?? id)
   const itemName = (id: string): string => state.items[id] ? (state.items[id].name ?? content.item(state.items[id].base).name) : 'an item'
   /** What hurts a hero is bad news, what hurts a monster is good news. */
   const hurts = (id: string): LogLine['tone'] => (state.creatures[id]?.side === 'heroes' ? 'bad' : 'good')

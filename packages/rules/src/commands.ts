@@ -524,7 +524,7 @@ export const COMMANDS = {
     },
   }),
   check: command({
-    doc: 'A check with a skill against a DC, in a fight or outside. For dialogues, quests and everything else that asks for one.',
+    doc: 'A check with a skill or a bare ability ("strength") against a DC, in a fight or outside. For dialogues, quests and everything else that asks for one.',
     schema: z.strictObject({ type: z.literal('check'), actor, skill: z.string(), dc: z.number().int(), target: z.string().optional(), tags: z.array(z.string()).default([]) }),
     turn: false,
     problem: (w, c) => firstProblem(

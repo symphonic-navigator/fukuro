@@ -9,7 +9,7 @@ import { evalExpr, parseDice, type Expr } from './expr.ts'
 import { MOMENTS, type DamagePart, type Moment, type Moments, type Option } from './moments.ts'
 import { lookupName } from './registry.ts'
 import { BANDS, type Ability, type Action, type Duration, type Ends, type Feature, type Json, type Listener, type Skill, type When } from './schema.ts'
-import { baseParts, baseSpeed, saveBase, skillRanks } from './stats.ts'
+import { baseParts, baseSpeed, checkKind, saveBase, skillRanks } from './stats.ts'
 import type { AttackSlot, CreatureState, GameState, Instance, ItemState, Point } from './state.ts'
 
 export interface Query {
@@ -521,37 +521,40 @@ export class World {
 
   /** Why a creature cannot even try a skill, or null. Without a DC: whether it could try something easy. */
   skillProblem(id: string, name: string, dc = -Infinity): string | null {
-    const skill = this.content.skill(name)
-    if (!skill) return `this game has no skill "${name}"`
+    const kind = checkKind(this.content, name)
+    if (!kind) return `this game has no skill "${name}"`
     if (!this.isUp(id) || !this.rule(id, 'can-act')) return 'cannot do anything now'
+    const { skill } = kind
+    if (!skill) return null
     if (skill.untrained === true || skillRanks(this, id, name) > 0) return null
     return skill.untrained === false || dc > skill.untrained ? `needs training in ${skill.name}` : null
   }
   /**
-   * A check with a skill against a DC. Unlike with saves, a natural 20 is no automatic success and a 1 no failure.
+   * A check with a skill or a bare ability against a DC. Unlike with saves, a natural 20 is no automatic success and a 1 no failure.
    * Whoever cannot even try fails without a roll. `unseen`: writes nothing to the log and asks nothing.
    */
   skillCheck(actor: string, name: string, dc: number, options: { target?: string; tags?: string[]; unseen?: boolean } = {}): CheckResult {
-    const skill = this.content.skill(name)
-    if (!skill || this.skillProblem(actor, name, dc)) return { success: false, natural: null, bonus: 0, total: 0, dc, parts: [] }
+    const kind = checkKind(this.content, name)
+    if (!kind || this.skillProblem(actor, name, dc)) return { success: false, natural: null, bonus: 0, total: 0, dc, parts: [] }
     const target = options.target ?? null
-    const tags = ['skill', ...this.content.skillNames(skill.id).map((n) => `skill.${n}`), ...skill.tags, ...(options.tags ?? [])]
+    const { id, skill } = kind
+    const tags = [...kind.tags, ...(options.tags ?? [])]
     const wasUnseen = this.run.unseen
     this.run.unseen ||= options.unseen ?? false
     try {
-      const before: Moments['check.before'] = { actor, target, skill: skill.id, dc, bonus: 0, tags, automatic: null }
-      this.runSkill(skill, 'check.before', before)
+      const before: Moments['check.before'] = { actor, target, skill: id, dc, bonus: 0, tags, automatic: null }
+      if (skill) this.runSkill(skill, 'check.before', before)
       this.emit('check.before', before)
-      const stat = this.stat(actor, skill.id, { tags, ...(target === null ? {} : { target }) })
-      const roll = before.automatic === null ? this.d20(actor, skill.id, tags) : null
+      const stat = this.stat(actor, id, { tags, ...(target === null ? {} : { target }) })
+      const roll = before.automatic === null ? this.d20(actor, id, tags) : null
       const bonus = stat.total + before.bonus + (roll?.bonus ?? 0)
       const total = (roll?.natural ?? 0) + bonus
-      const after: Moments['check.after'] = { actor, target, skill: skill.id, dc: before.dc, tags, natural: roll?.natural ?? 0, total, success: before.automatic ?? total >= before.dc }
+      const after: Moments['check.after'] = { actor, target, skill: id, dc: before.dc, tags, natural: roll?.natural ?? 0, total, success: before.automatic ?? total >= before.dc }
       this.emit('check.after', after)
-      this.runSkill(skill, 'check.after', after)
+      if (skill) this.runSkill(skill, 'check.after', after)
       const parts = before.bonus ? [...stat.parts, { value: before.bonus, type: 'untyped' as const, label: 'situation', source: 'situation', counts: true }] : stat.parts
       const result = { success: after.success, natural: roll?.natural ?? null, bonus, total, dc: before.dc, parts }
-      if (!this.run.unseen) this.log({ type: 'check', actor, ...(target === null ? {} : { target }), check: skill.id, ...result, natural: roll?.natural ?? 0, faces: roll ? facesOf({ goal: before.dc, bonus, one: false, twenty: false }) : '' })
+      if (!this.run.unseen) this.log({ type: 'check', actor, ...(target === null ? {} : { target }), check: id, ...result, natural: roll?.natural ?? 0, faces: roll ? facesOf({ goal: before.dc, bonus, one: false, twenty: false }) : '' })
       return result
     } finally {
       this.run.unseen = wasUnseen
