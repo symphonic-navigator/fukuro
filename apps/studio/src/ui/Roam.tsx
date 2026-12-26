@@ -72,7 +72,7 @@ function Company({ studio, tale }: { studio: Studio; tale: Tale }) {
       <div className="flex flex-wrap justify-center gap-2" data-pad="bar" role="group" aria-label="What the party can do">
         <button className="btn" aria-pressed={tale.journalOpen} title="What there is to do (J)" onClick={() => tale.showJournal()}>Journal</button>
         <button className="btn" aria-pressed={desk.page !== null} title="Skills, spells, numbers and gear (B)" onClick={() => desk.toggle()}>Book</button>
-        <button className="btn" aria-pressed={tale.goods !== null} title="What everybody carries together (I)" onClick={() => tale.showBag()}>Bag</button>
+        <button className="btn" aria-pressed={tale.goods !== null} title="What everybody carries together (U)" onClick={() => tale.showBag()}>Bag</button>
         <button className="btn" aria-pressed={tale.armed} title="The next one you click is attacked, and whoever is selected strikes first (X)" onClick={() => tale.arm()}>Attack</button>
         <button className="btn" aria-pressed={tale.sneaking} title="Everybody on tiptoe, at half the pace. The squares show where you would be seen (V)" onClick={() => tale.sneak()}>Sneak</button>
         <button className="btn" aria-pressed={tale.inRounds} title="Hero by hero, in rounds of six seconds, without a fight (T)" onClick={() => tale.setRounds()}>Round by round</button>

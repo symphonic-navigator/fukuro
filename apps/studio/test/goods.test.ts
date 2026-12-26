@@ -164,9 +164,9 @@ describe('the bag', () => {
   it('opens with a key; what is put down lies there and can be picked up', async () => {
     const { tale } = open()
     await tale.start()
-    press(tale, 'i')
+    press(tale, 'u')
     expect(tale.goods!.beside.kind).toBe('nothing')
-    press(tale, 'i')
+    press(tale, 'u')
     await settle()
     expect(tale.goods).toBeNull()
     await while_(tale, tale.click(tale.hitAt({ x: 5, y: 9, height: 0 })))
