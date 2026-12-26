@@ -39,6 +39,7 @@ export function Palette({ studio }: { studio: Studio }) {
       <Section title="Things and trees">
         {assets('prop', 'tree')}
         {entry('Rough ground', 'Paint squares that cost double to cross', { type: 'rough' })}
+        {entry('Music area', 'Drag a rectangle: inside of it another music plays', { type: 'music' })}
         {entry('Hidden thing', 'A secret door, a trap, a treasure: the heroes have to notice it or search for it', { type: 'secret' })}
       </Section>
       {things.length > 0 && <Section title="Of the story">{things.map((t) => entry(t.label, `A mark that opens ${t.value}`, { type: 'spot', opens: t.value }, 'mark'))}</Section>}

@@ -5,7 +5,7 @@ import { MOMENTS, type Moment, type Moments } from './moments.ts'
 import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo } from './registry.ts'
 import {
   ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type Feature,
-  type Item, type Kind, type Listener, type Progression, type Skill, type When,
+  type Item, type Kind, type Leaning, type Listener, type Progression, type Skill, type When,
   DAMAGE_TYPES, SCHOOLS,
 } from './schema.ts'
 import type { ActionContext, HandlerContext } from './world.ts'
@@ -84,13 +84,15 @@ export interface Content {
   archetype(id: string): Archetype
   ancestry(id: string): Ancestry
   creature(id: string): CreatureDef
+  leaning(id: string): Leaning
+  readonly leanings: readonly Leaning[]
   /** The skill that counts under this name ("climb" or "skill.climb"): itself or the one that replaces it. Null if this game does without it. */
   skill(name: string): Skill | null
   /** The names of a skill and of all it replaces, such as ["athletics", "climb", "swim"]. */
   skillNames(id: string): readonly string[]
 }
 export type DefinitionOf<K extends Kind> = K extends 'feature' ? Feature : K extends 'action' ? Action : K extends 'item' ? Item
-  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : CreatureDef
+  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : CreatureDef
 
 export class ContentError extends Error {
   readonly issues: Issue[]
@@ -220,9 +222,9 @@ function checkReferences(definition: Definition, exists: (id: string) => boolean
 }
 
 const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell.level', 'speed.base']
-const VALUE_FAMILIES = ['class.', 'path.', 'mod.', 'score.', 'state.', 'stat.', 'rule.', 'uses.', 'param.']
+const VALUE_FAMILIES = ['class.', 'path.', 'mod.', 'score.', 'state.', 'stat.', 'rule.', 'uses.', 'param.', 'leaning.']
 
-interface Names { resources: Set<string>; tags: Set<string>; states: Map<string, Set<string>>; skills: Set<string> }
+interface Names { resources: Set<string>; tags: Set<string>; states: Map<string, Set<string>>; skills: Set<string>; leanings: Set<string> }
 /** Names that content makes up itself and uses in other places. */
 function gatherNames(definitions: Map<string, Definition>, skillIds: Set<string>): Names {
   const resources = new Set<string>()
@@ -245,7 +247,7 @@ function gatherNames(definitions: Map<string, Definition>, skillIds: Set<string>
       action.apply.forEach(({ feature, state }) => addState(feature, Object.keys(state)))
     }
   }
-  return { resources, tags, states, skills: new Set([...skillIds].map(bareSkill)) }
+  return { resources, tags, states, skills: new Set([...skillIds].map(bareSkill)), leanings: new Set([...definitions.keys()].filter((id) => kindOf(id) === 'leaning')) }
 }
 const bareSkill = (id: string): string => id.slice('skill.'.length)
 /** What actions put into the state of the features they apply. */
@@ -268,6 +270,7 @@ function checkMeaning(
       const family = VALUE_FAMILIES.find((prefix) => name.startsWith(prefix))
       if (family === 'uses.') { oneOf(name.slice(5), known.resources, path, 'resource'); continue }
       if (family === 'state.') { oneOf(name.slice(6), ownState, path, 'state in this feature called'); continue }
+      if (family === 'leaning.') { oneOf(name, known.leanings, path, 'leaning'); continue }
       const fine = VALUE_NAMES.includes(name)
         || (family === 'mod.' || family === 'score.' ? (ABILITIES as readonly string[]).includes(name.slice(family.length)) : family === 'stat.' ? lookupName(known.stats, name.slice(5)) !== undefined : family !== undefined)
       if (fine && name.startsWith('stat.skill.') && name !== 'stat.skill.all') oneOf(name.slice('stat.skill.'.length), known.skills, path, 'skill')
@@ -368,6 +371,12 @@ function checkMeaning(
     case 'skill':
       listenersOf((definition as Skill).on)
       break
+    case 'leaning': {
+      const leaning = definition as Leaning
+      leaningProblems(leaning, report)
+      listenersOf(leaning.on)
+      break
+    }
     case 'action': {
       const action = definition as Action
       if (action.target.range !== 'touch' && action.target.range !== 'weapon') value(action.target.range, 'target.range')
@@ -393,6 +402,20 @@ function checkMeaning(
   }
 }
 
+function leaningProblems({ min, max, start, steps, alignment }: Leaning, report: (path: string, message: string) => void): void {
+  if (min >= max) report('min', 'has to be less than max')
+  if (start < min || start > max) report('start', `has to lie between ${min} and ${max}`)
+  const reach = (from: number, until: number, path: string) => {
+    if (from === until) report(path, 'from and until are the same, so it would flicker: put them apart')
+    for (const n of [from, until]) if (n < min || n > max) report(path, `${n} is never reached: it has to lie between ${min} and ${max}`)
+  }
+  steps.forEach((s, i) => {
+    reach(s.from, s.until, `steps.${i}`)
+    if (steps.findIndex((o) => o.id === s.id) !== i) report(`steps.${i}.id`, `there is another step "${s.id}"`)
+  })
+  alignment.forEach((a, i) => reach(a.from, a.until, `alignment.${i}`))
+}
+
 export const asList = <T>(value: T | T[]): T[] => (Array.isArray(value) ? value : [value])
 export type { Listener }
 
@@ -407,6 +430,7 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
     if (kindOf(definition.id) !== 'feature') continue
     for (const tag of definition.tags) byTag.set(tag, [...(byTag.get(tag) ?? []), definition as Feature])
   }
+  const leanings = [...definitions.values()].filter((d) => kindOf(d.id) === 'leaning') as Leaning[]
   const names = new Map<string, string[]>()
   for (const id of definitions.keys()) if (kindOf(id) === 'skill') names.set(id, [bareSkill(id)])
   for (const [old, id] of replaced) names.get(id)!.push(bareSkill(old))
@@ -424,6 +448,8 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
     archetype: (id) => get(id, 'archetype') as Archetype,
     ancestry: (id) => get(id, 'ancestry') as Ancestry,
     creature: (id) => get(id, 'creature') as CreatureDef,
+    leaning: (id) => get(id, 'leaning') as Leaning,
+    leanings,
     skill(name) {
       const id = name.startsWith('skill.') ? name : `skill.${name}`
       return (definitions.get(replaced.get(id) ?? id) as Skill | undefined) ?? null

@@ -27,9 +27,10 @@ Use this for a new variant of a hero's face, such as poisoned or crowned, or for
 
    <!-- from: packages/portraits/src/looks.ts -->
    ```ts
-   export interface Condition { /** Share of the hit points that is left. */ health: number }
+   export interface Condition { /** Share of the hit points that is left. */ health: number; /** Looks that something else asks for, such as where the hero leans to. The first one counts most. */ asked?: readonly string[] }
    ```
-4. A style is one line in `STYLES`. Describe technique, light and colours, not the person:
+4. A look that shows because of what a hero has become, such as `heaven` and `hell`, needs no `when`. A step of a leaning names it with `look:` ([add-a-leaning.md](add-a-leaning.md)). It counts more than wounds.
+5. A style is one line in `STYLES`. Describe technique, light and colours, not the person:
 
    <!-- from: packages/portraits/src/words.ts -->
    ```ts

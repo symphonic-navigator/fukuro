@@ -1,5 +1,5 @@
 // Small pieces every panel uses.
-import type { CountedPart } from '@fukuro/rules'
+import type { CountedPart, Leaning } from '@fukuro/rules'
 import { useEffect, useRef, type ReactNode } from 'react'
 
 export const signed = (n: number): string => (n < 0 ? `−${-n}` : `+${n}`)
@@ -56,5 +56,22 @@ export function Dialog({ title, onClose, children, wide = false }: { title: stri
         {children}
       </div>
     </dialog>
+  )
+}
+
+/** Where somebody stands between two ends, such as hell and heaven, with a mark for every step. */
+export function Lean({ leaning, lean, alignment }: { leaning: Leaning; lean: { value: number; steps: string[] }; alignment: string | null }) {
+  const { min, max, low, high, steps } = leaning
+  const at = (value: number) => `${((value - min) / (max - min)) * 100}%`
+  const now = steps.filter((s) => lean.steps.includes(s.id)).map((s) => s.name)
+  return (
+    <div className="grid gap-1 rounded bg-ground/50 px-2 py-1.5" title={leaning.text}>
+      <div className="flex justify-between gap-2"><span className="text-dim">{leaning.name}</span><b>{[...now, signed(Math.round(lean.value)), alignment].filter(Boolean).join(', ')}</b></div>
+      <div className="relative my-1 h-2 rounded-full" role="meter" aria-label={`${leaning.name}, from ${low.name} to ${high.name}`} aria-valuemin={min} aria-valuemax={max} aria-valuenow={lean.value} style={{ background: `linear-gradient(90deg, ${low.color ?? '#8a6a62'}, #3a2a2a 50%, ${high.color ?? '#8a6a62'})` }}>
+        {steps.map((s) => <i key={s.id} title={`${s.name}: ${s.from}`} className="absolute top-0 h-full w-px bg-bone/70" style={{ left: at(s.from) }} />)}
+        <i className="absolute top-1/2 size-3.5 -translate-1/2 rounded-full border-2 border-ground bg-bone transition-[left] duration-700" style={{ left: at(lean.value) }} />
+      </div>
+      <div className="flex justify-between text-sm text-dim"><span>{low.name}</span><span>{high.name}</span></div>
+    </div>
   )
 }

@@ -1,8 +1,8 @@
 // The numbers of a creature, each of which opens into its parts, and what is going on with it.
-import { currentActor, look, mainWeapon, profile, skillRanks, type CountedPart, type GameState } from '@fukuro/rules'
+import { currentActor, leanOf, look, mainWeapon, profile, skillRanks, type CountedPart, type GameState } from '@fukuro/rules'
 import { useMemo } from 'react'
 import { content } from '../studio.ts'
-import { signed, Sum } from './parts.tsx'
+import { Lean, signed, Sum } from './parts.tsx'
 
 export function Numbers({ state, id }: { state: GameState; id: string }) {
   const n = useMemo(() => look(state, content, (w) => {
@@ -39,6 +39,7 @@ export function Numbers({ state, id }: { state: GameState; id: string }) {
         <Sum name="Speed" total={`${n.speed.total} ft`} parts={n.speed.parts} />
       </div>
       <div className="grid grid-cols-3 gap-1.5">{n.scores.map(({ name, sum }) => <Sum key={name} name={name} total={sum ? sum.total : '–'} plain parts={sum?.parts ?? ([] as CountedPart[])} />)}</div>
+      {content.leanings.filter((l) => l.shown).map((l) => <Lean key={l.id} leaning={l} lean={leanOf(state.creatures[id]!, l)} alignment={l.alignment.length > 0 ? state.creatures[id]!.alignment : null} />)}
       <details><summary className="py-1 text-dim">Skills ({n.skills.length})</summary>
         <div className="grid gap-1.5">{n.skills.map(({ name, sum, problem }) => problem ? <div key={name} className="flex justify-between gap-2 px-2 text-dim"><span>{name}</span><span>needs training</span></div> : <Sum key={name} name={name} total={sum.total} parts={sum.parts} />)}</div>
       </details>

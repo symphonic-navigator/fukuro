@@ -1,6 +1,7 @@
 export * from './ai.ts'
 export * from './log.ts'
 export * from './party.ts'
+export * from './music.ts'
 export * from './scene.ts'
 export * from './ground.ts'
 export * from './simulate.ts'
