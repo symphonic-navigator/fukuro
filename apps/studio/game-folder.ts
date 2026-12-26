@@ -12,10 +12,14 @@ const GameSchema = z.strictObject({
   name: z.string().min(1),
   /** The scene that opens first: a file in "scenes", without ".yaml". */
   start: z.string().optional(),
+  /** Shown to players and written into saves and reports. Raise it with every release. */
+  version: z.string().regex(/^\d+\.\d+\.\d+$/, 'three numbers with dots, such as 0.1.0').default('0.1.0'),
 })
 export type GameInfo = z.infer<typeof GameSchema>
 export interface GameFolder extends GameInfo {
   dir: string
+  /** The file with the steps that bring old saves up to date. */
+  saves: string | null
   scenes: string
   stories: string
   /** Recordings, lists of tracks, and scripts that choose. */
@@ -40,5 +44,6 @@ export function gameFolder(folder: string = process.env['FUKURO_GAME'] ?? ENGINE
   const scenes = join(dir, 'scenes')
   if (read.data.start !== undefined && !existsSync(join(scenes, `${read.data.start}.yaml`))) throw new Error(`${file}: start: there is no scenes/${read.data.start}.yaml`)
   const content = join(dir, 'content')
-  return { ...read.data, dir, scenes, stories: join(dir, 'stories'), music: join(dir, 'music'), content: existsSync(content) ? [content] : [] }
+  const saves = join(dir, 'saves.ts')
+  return { ...read.data, dir, saves: existsSync(saves) ? saves : null, scenes, stories: join(dir, 'stories'), music: join(dir, 'music'), content: existsSync(content) ? [content] : [] }
 }

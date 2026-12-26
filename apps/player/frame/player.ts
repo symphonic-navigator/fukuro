@@ -1,0 +1,204 @@
+// What a finished game does around the play: title, pause, saves, one step back at a time. Knows neither the Studio nor the page, so tests can play it.
+import type { AboutSave, SaveInfo } from '../wire.ts'
+
+export type Page = 'title' | 'pause' | 'options' | 'saves' | 'confirm'
+export interface Question { title: string; text: string; yes: string; act: () => void | Promise<void>; /** The harmless way that is offered beside. */ also?: { label: string; act: () => void | Promise<void> } }
+/** The game that is being played, as far as this has to know it. */
+export interface Table {
+  /** The game as text, or null while nothing is played. The same game gives the same text. */
+  text(): string | null
+  load(text: string): Promise<boolean>
+  begin(): Promise<void> | void
+  end(): void
+  pause(on: boolean): void
+  place(): string
+  fighting(): boolean
+  say(text: string, bad?: boolean): void
+}
+export interface Saves {
+  list(): Promise<SaveInfo[]>
+  read(slot: string, older?: boolean): Promise<string>
+  write(slot: string, about: AboutSave, text: string): Promise<unknown>
+  drop(slot: string): Promise<unknown>
+}
+const [AUTO, QUICK] = ['auto', 'quick']
+export const EVERY = 120
+
+export class Player {
+  playing = false
+  /** What is open, the latest last. Empty: the game itself. */
+  pages: Page[] = ['title']
+  saves: SaveInfo[] = []
+  question: Question | null = null
+  busy = false
+  #table: Table
+  #saves: Saves
+  #version: string
+  #changed: () => void
+  /** What was saved last, by hand or by itself. */
+  #kept: string | null = null
+  #since = 0
+  #fought = false
+  #hidden = false
+  #writing: Promise<unknown> = Promise.resolve()
+  constructor(table: Table, saves: Saves, version: string, changed: () => void) {
+    this.#table = table
+    this.#saves = saves
+    this.#version = version
+    this.#changed = changed
+  }
+  get page(): Page | null { return this.pages.at(-1) ?? null }
+  /** The newest one, whoever wrote it. */
+  get latest(): SaveInfo | null { return this.saves[0] ?? null }
+  /** Whether something would be lost if the game ended now. */
+  get unsaved(): boolean { const text = this.#table.text(); return text !== null && text !== this.#kept }
+
+  async refresh(): Promise<void> {
+    this.saves = await this.#saves.list().catch(() => [])
+    this.#changed()
+  }
+
+  // ---- menus ----
+
+  open(page: Page): void {
+    this.pages = [...this.pages, page]
+    this.#rest()
+  }
+  /** One step back: closes what is open, or opens the pause menu. The title is the end of the way. */
+  back(): void {
+    if (this.page === 'title' || this.busy) return
+    if (this.page === 'confirm') this.question = null
+    if (this.page) this.pages = this.pages.slice(0, -1)
+    else if (this.playing) this.pages = ['pause']
+    this.#rest()
+  }
+  /** The button for the menu, and Start on a controller: opens it, or goes straight back into the game. */
+  toggle(): void {
+    if (!this.playing || this.busy) return
+    this.question = null
+    this.pages = this.pages.length > 0 ? [] : ['pause']
+    this.#rest()
+  }
+  ask(question: Question): void {
+    this.question = question
+    this.open('confirm')
+  }
+  async agree(act: () => void | Promise<void>): Promise<void> {
+    this.back()
+    await act()
+  }
+  /** The page went into the background, or came back. */
+  async hide(on: boolean): Promise<void> {
+    this.#hidden = on
+    this.#rest()
+    if (on) await this.auto()
+  }
+  #rest(): void {
+    this.#table.pause(this.#hidden || (this.playing && this.pages.length > 0))
+    this.#changed()
+  }
+
+  // ---- beginning and ending ----
+
+  newGame(): void {
+    const begin = () => this.#run(async () => { await this.#table.begin(); this.#inside() })
+    if (!this.playing || !this.unsaved) return void begin()
+    this.ask({ title: 'Begin a new game?', text: 'What happened since the last save is lost.', yes: 'Begin anew', act: begin })
+  }
+  async resume(): Promise<void> {
+    if (this.playing) return this.toggle()
+    if (this.latest) await this.load(this.latest.slot)
+  }
+  loadSafely(slot: string, older = false): void {
+    if (!this.playing || !this.unsaved) return void this.load(slot, older)
+    this.ask({ title: 'Load this save?', text: 'What happened since the last save is lost.', yes: 'Load', act: () => this.load(slot, older) })
+  }
+  load(slot: string, older = false): Promise<void> {
+    return this.#run(async () => { if (await this.#table.load(await this.#saves.read(slot, older))) this.#inside() })
+  }
+  /** A save from a file. */
+  bringIn(text: string): Promise<void> { return this.#run(async () => { if (await this.#table.load(text)) { this.#inside(); this.#kept = null } }) }
+  /** To the title. The game is saved before, so nothing has to be asked, unless that fails. */
+  async leave(): Promise<void> {
+    if (!this.playing) return
+    const out = () => {
+      this.#table.end()
+      this.playing = false
+      this.pages = ['title']
+      this.#kept = null
+      this.#rest()
+    }
+    if (await this.auto()) return out()
+    this.ask({ title: 'Leave without saving?', text: 'The game could not be saved. What happened since the last save is lost.', yes: 'Leave', act: out })
+  }
+  #inside(): void {
+    this.playing = true
+    this.pages = []
+    this.#kept = this.#table.text()
+    this.#since = 0
+    this.#fought = this.#table.fighting()
+    this.#rest()
+  }
+  async #run(work: () => Promise<void>): Promise<void> {
+    if (this.busy) return
+    this.busy = true
+    this.#changed()
+    try {
+      await work()
+    } catch (error) {
+      this.#table.say((error as Error).message, true)
+    } finally {
+      this.busy = false
+      this.#changed()
+    }
+  }
+
+  // ---- saving ----
+
+  async #write(slot: string, name: string, kind: AboutSave['kind']): Promise<boolean> {
+    const text = this.#table.text()
+    if (text === null) return false
+    const about = { name: name.slice(0, 200), place: this.#table.place().slice(0, 200), kind, version: this.#version }
+    // One after the other, so that an old text never lands on a new one.
+    const turn = this.#writing.then(() => this.#saves.write(slot, about, text))
+    this.#writing = turn.catch(() => {})
+    try {
+      await turn
+      this.#kept = text
+      this.#since = 0
+      await this.refresh()
+      return true
+    } catch (error) {
+      this.#table.say(`Not saved. ${(error as Error).message}`, true)
+      return false
+    }
+  }
+  /** Saves by itself, if there is anything new. True: nothing would be lost now. */
+  async auto(): Promise<boolean> { return !this.playing || !this.unsaved || this.#write(AUTO, 'Automatic save', 'auto') }
+  async quickSave(): Promise<void> { if (this.playing && (await this.#write(QUICK, 'Quick save', 'quick'))) this.#table.say('Saved.') }
+  quickLoad(): void {
+    if (this.saves.some((s) => s.slot === QUICK)) this.loadSafely(QUICK)
+    else this.#table.say('There is no quick save yet. F5 makes one.', true)
+  }
+  save(name: string): void {
+    const clean = name.trim()
+    if (!clean) return
+    const old = this.saves.find((s) => s.kind === 'named' && s.name === clean)
+    const slot = old?.slot ?? `save-${Date.now().toString(36)}`
+    const write = async () => { if (await this.#write(slot, clean, 'named')) this.#table.say(`Saved as "${clean}".`) }
+    if (!old) return void write()
+    this.ask({ title: 'Overwrite this save?', text: `There is a save called "${clean}" already.`, yes: 'Overwrite', act: write })
+  }
+  drop({ slot, name }: SaveInfo): void {
+    this.ask({ title: 'Delete this save?', text: `"${name}" cannot be brought back.`, yes: 'Delete', act: async () => { await this.#saves.drop(slot); await this.refresh() } })
+  }
+  /** Time goes by while the game is played, in seconds. Saves now and then, and after every fight. */
+  tick(seconds: number): void {
+    if (!this.playing || this.busy || this.pages.length > 0) return
+    this.#since += seconds
+    const fighting = this.#table.fighting()
+    const over = this.#fought && !fighting
+    this.#fought = fighting
+    if (over || this.#since >= EVERY) { this.#since = 0; void this.auto() }
+  }
+}

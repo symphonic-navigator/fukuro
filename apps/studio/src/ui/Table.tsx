@@ -36,7 +36,10 @@ export function Table({ studio }: { studio: Studio }) {
       /** Two hits are the same for a finger if they mean the same thing. */
       const same = (hit: Hit) => JSON.stringify([hit.actor, hit.actor ? null : hit.square, hit.thing?.kind === 'object' ? hit.thing.index : null])
 
+      /** In a finished game nobody edits: behind the title the table is only a picture. */
+      const closed = () => studio.paused || (studio.leave !== null && studio.mode === 'edit')
       const down = (event: PointerEvent) => {
+        if (closed()) return
         canvas.setPointerCapture(event.pointerId)
         fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
         if (fingers.size === 2) {
@@ -137,7 +140,7 @@ export function Table({ studio }: { studio: Studio }) {
       const typing = (event: KeyboardEvent) => /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)
       const keydown = (event: KeyboardEvent) => {
         if (event.key === 'Shift') studio.setStepping(true)
-        if (typing(event) || document.querySelector('dialog[open]')) return
+        if (typing(event) || closed() || document.querySelector('dialog[open]')) return
         const key = event.key.toLowerCase()
         const { editor, commander, desk } = studio
         if (event.ctrlKey || event.metaKey) {
@@ -206,6 +209,7 @@ export function Table({ studio }: { studio: Studio }) {
         last = now
         const axis = (plus: string[], minus: string[]) => Number(plus.some((k) => held.has(k))) - Number(minus.some((k) => held.has(k)))
         const [x, y, turn] = [axis(['d', 'arrowright'], ['a', 'arrowleft']), axis(['w', 'arrowup'], ['s', 'arrowdown']), axis(['q'], ['e'])]
+        if (closed()) held.clear()
         if (x || y) camera.pan(x * dt * camera.distance * 0.45, y * dt * camera.distance * 0.45)
         if (turn) camera.rotate(turn * dt * 1.8, 0)
         pilot.step(pads(), dt)

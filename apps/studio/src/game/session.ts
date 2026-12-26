@@ -9,6 +9,7 @@ import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
 import { actorsOf } from './looks.ts'
+import { lift, NO_GAME, stamp, type PlayedGame } from './save-steps.ts'
 import { Score } from './score.ts'
 
 /** The part of the stage a fight needs; tests use a silent one. */
@@ -303,14 +304,14 @@ export class Session {
   // ---- saving ----
 
   /** With `find`, the pictures of the portraits are written along, so the text is complete by itself. */
-  save(find: (id: string) => string | undefined = () => undefined, more: Record<string, unknown> = {}): string {
+  save(find: (id: string) => string | undefined = () => undefined, more: Record<string, unknown> = {}, played: PlayedGame = NO_GAME): string {
     const pictures = packed([...Object.values(this.portraits), ...this.scene.creatures.flatMap((c) => (c.portrait ? [c.portrait] : []))], find)
-    return JSON.stringify({ format: 'fukuro-studio-save', scene: this.scene, ids: this.ids, bars: this.bars, portraits: this.portraits, pictures, log: this.#now.log.slice(-300), game: JSON.parse(saveGame(this.#now.state)), ...more })
+    return JSON.stringify({ format: 'fukuro-studio-save', scene: this.scene, ids: this.ids, bars: this.bars, portraits: this.portraits, pictures, log: this.#now.log.slice(-300), game: JSON.parse(saveGame(this.#now.state)), ...stamp(played), ...more })
   }
 }
 
 export type LoadedSession = ({ ok: true; notes: string[]; pictures: Pictures; /** What a story has saved along. */ tale?: unknown } & Beginning) | { ok: false; problems: string[] }
-export function readSave(text: string, content: Content): LoadedSession {
+export function readSave(text: string, content: Content, played: PlayedGame = NO_GAME): LoadedSession {
   let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; portraits?: unknown; pictures?: unknown; game?: unknown; tale?: unknown }
   try {
     raw = JSON.parse(text)
@@ -318,6 +319,9 @@ export function readSave(text: string, content: Content): LoadedSession {
     return { ok: false, problems: ['This is not a saved game.'] }
   }
   if (raw?.format !== 'fukuro-studio-save') return { ok: false, problems: ['This is not a saved game.'] }
+  const lifted = lift(raw as Record<string, unknown>, played)
+  if (!lifted.ok) return { ok: false, problems: [lifted.problem] }
+  raw = lifted.save
   const scene = SceneSchema.safeParse(raw.scene)
   if (!scene.success) return { ok: false, problems: ['The scene inside this save cannot be read.'] }
   const known = z.record(z.string(), z.string()).safeParse(raw.ids ?? {})
@@ -325,5 +329,5 @@ export function readSave(text: string, content: Content): LoadedSession {
   const portraits = z.record(z.string(), PortraitSchema).safeParse(raw.portraits ?? {})
   const game = loadGame(JSON.stringify(raw.game), content)
   if (!game.ok) return game
-  return { ok: true, scene: scene.data, ids: known.data ?? {}, bars: bars.data ?? {}, portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: game.notes, tale: raw.tale }
+  return { ok: true, scene: scene.data, ids: known.data ?? {}, bars: bars.data ?? {}, portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: [...lifted.notes, ...game.notes], tale: raw.tale }
 }

@@ -10,7 +10,7 @@ import { Roam } from './Roam.tsx'
 import { Table } from './Table.tsx'
 
 /** Pictures per second, counted over the last second, and what they are drawn with. */
-function Pace({ studio }: { studio: Studio }) {
+export function Pace({ studio }: { studio: Studio }) {
   const [pace, setPace] = useState<number | null>(null)
   useEffect(() => {
     let [frames, at] = [studio.stage?.frames ?? 0, performance.now()]

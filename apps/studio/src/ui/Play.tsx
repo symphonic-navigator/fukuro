@@ -173,7 +173,7 @@ function Ending({ studio }: { studio: Studio }) {
         <button className="btn btn-main" onClick={() => studio.play()}>Again, new dice</button>
         <button className="btn" onClick={() => studio.play(studio.seed)}>Again, same dice</button>
         {winner === 'heroes' && <><button className="btn" onClick={() => studio.playOn(true)}>Rest, then the next fight</button><button className="btn" onClick={() => studio.playOn(false)}>Next fight, no rest</button></>}
-        <button className="btn" onClick={() => studio.edit()}>Back to editing</button>
+        {studio.leave ? <button className="btn" onClick={studio.leave}>Back to the title</button> : <button className="btn" onClick={() => studio.edit()}>Back to editing</button>}
       </div>
     </div>
   )

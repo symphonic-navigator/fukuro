@@ -24,7 +24,7 @@ interface Storey { object: Object3D; at: Vector2; along: Vector2; half: [number,
 export type Quality = 'low' | 'medium' | 'high'
 /** auto begins high and steps down whenever the picture stutters. */
 export type QualityChoice = Quality | 'auto'
-export interface StageOptions { quality?: QualityChoice; upscale?: boolean; onQuality?(quality: Quality): void; /** Called when a cue begins, for sounds. */ onCue?(cue: Cue): void; forceWebGL?: boolean }
+export interface StageOptions { quality?: QualityChoice; upscale?: boolean; /** Where the automatic quality begins. High, unless the device is known to be weak. */ autoFrom?: Quality; onQuality?(quality: Quality): void; /** Called when a cue begins, for sounds. */ onCue?(cue: Cue): void; forceWebGL?: boolean }
 
 const MOODS: Record<Mood, { sky: string; ground: string; ambient: number; sun: string; sunLevel: number; sunFrom: [number, number, number]; fog: string; lamps: number; exposure: number }> = {
   cellar: { sky: '#7f95c4', ground: '#33291f', ambient: 0.75, sun: '#9fb6e6', sunLevel: 0.9, sunFrom: [-7, 16, 5], fog: '#0a0c12', lamps: 1, exposure: 1.15 },
@@ -54,6 +54,7 @@ export class Stage {
   #catalog: Catalog
   #quality: Quality
   #choice: QualityChoice
+  #autoFrom: Quality
   #onQuality: ((quality: Quality) => void) | undefined
   #onCue: ((cue: Cue) => void) | undefined
   #pace = { time: 0, frames: 0, slow: 0, gaps: 0 }
@@ -110,7 +111,8 @@ export class Stage {
     this.#catalog = catalog
     this.#renderer = renderer
     this.#choice = options.quality ?? 'auto'
-    this.#quality = this.#choice === 'auto' ? 'high' : this.#choice
+    this.#autoFrom = options.autoFrom ?? 'high'
+    this.#quality = this.#choice === 'auto' ? this.#autoFrom : this.#choice
     this.#onQuality = options.onQuality
     this.#onCue = options.onCue
     this.#upscale = options.upscale ?? false
@@ -147,7 +149,7 @@ export class Stage {
   setQuality(choice: QualityChoice): void {
     this.#choice = choice
     this.#pace = { time: 0, frames: 0, slow: 0, gaps: 0 }
-    this.#useQuality(choice === 'auto' ? 'high' : choice)
+    this.#useQuality(choice === 'auto' ? this.#autoFrom : choice)
   }
   /** FSR 1: the scene is drawn with fewer pixels and enlarged with sharp edges. */
   setUpscale(on: boolean): void {

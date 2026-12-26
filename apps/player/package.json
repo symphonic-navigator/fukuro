@@ -1,0 +1,25 @@
+{
+  "name": "@fukuro/player",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plays a finished Fukuro game: a shell, and the game in a sandbox",
+  "license": "MPL-2.0",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/alegreya-sans": "6.0.0",
+    "@fontsource/grenze-gotisch": "6.0.0",
+    "@fukuro/assets-heroes": "workspace:*",
+    "@fukuro/portraits": "workspace:*",
+    "@fukuro/rules-data": "workspace:*",
+    "@fukuro/ui": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@vitejs/plugin-react": "6.4.0",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.6"
+  }
+}
