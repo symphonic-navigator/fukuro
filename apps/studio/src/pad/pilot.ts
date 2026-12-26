@@ -5,6 +5,7 @@ import { DeedRunner, hintsOf, PadFocus, PadReader, resolve, wheelIndex, type Dee
 import type { WheelKind } from '../game/desk.ts'
 import { menuItems } from '../game/menu.ts'
 import type { Studio } from '../studio.ts'
+import type { Counter, Side } from '../story/goods.ts'
 import { USE_WORDS, type Tale } from '../story/tale.ts'
 import { drawn, follow, glide, neighbour, settle, type Spot } from './steer.ts'
 
@@ -89,7 +90,7 @@ export class Pilot {
   #middle(): Spot { return { x: this.#stage.camera.target.x, y: this.#stage.camera.target.z } }
 
   #look({ right }: PadState, dt: number): void {
-    const scrolling = document.querySelector('dialog[open]') ?? document.querySelector('.ui-window-body') ?? this.#focus.element?.closest('aside')?.querySelector('[role=log], .overflow-y-auto')
+    const scrolling = document.querySelector('dialog[open]') ?? document.querySelector('.ui-window-body, .goods-side:has([data-pad-on]) .goods-list') ?? this.#focus.element?.closest('aside')?.querySelector('[role=log], .overflow-y-auto')
     if (scrolling) return void scrolling.scrollBy(0, right.y * dt * 900)
     const { camera } = this.#stage
     if (right.x) camera.rotate(right.x * TURN * dt, 0)
@@ -133,9 +134,9 @@ export class Pilot {
       before.popped = popped
       this.#calm = STARTLED
       if (popped) this.#enter(ENDING)
-      else if (!desk?.page && !tale?.journalOpen) this.#leave()
+      else if (!desk?.page && !tale?.journalOpen && !tale?.goods) this.#leave()
     }
-    const page = document.querySelector(WINDOW) ? `${tale?.journalOpen ? 'journal' : desk?.page} ${desk?.selected}` : null
+    const page = document.querySelector(WINDOW) ? `${tale?.goods ? 'goods' : tale?.journalOpen ? 'journal' : desk?.page} ${desk?.selected}` : null
     if (page !== before.page) {
       const opened = before.page === null || before.page.split(' ')[0] !== page?.split(' ')[0]
       before.page = page
@@ -183,6 +184,7 @@ export class Pilot {
     if (PadFocus.asked?.dataset['story'] && roaming) return [...table, this.#talk(roaming)]
     if (PadFocus.asked) return [...table, { ...this.#buttons(), stops: true }]
     if (this.#studio.tale?.journalOpen) return [...table, { name: 'journal', stops: true, deeds: { ...this.#buttons().deeds, 'right-stick': { words: 'Scroll' }, b: { words: 'Close', run: () => this.#studio.tale?.showJournal(false) } } }]
+    if (this.#studio.tale?.goods) return [...table, this.#goods(this.#studio.tale.goods)]
     if (desk.page) return [...table, this.#window()]
     return this.#inBar() ? [...table, this.#bar()] : [...table, this.#buttons()]
   }
@@ -203,7 +205,7 @@ export class Pilot {
     const use = aim?.do === 'use' && aim.uses.length > 0 ? USE_WORDS[aim.uses[0]!] : 'Look at it'
     return { name: 'roaming', deeds: {
       'left-stick': { words: this.#stick === 'move' ? 'Walk' : 'Point' },
-      a: { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
+      a: { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
       b: { words: tale.armed || this.#picked ? 'Never mind' : '', run: () => { tale.arm(false); this.#home(tale) } },
       x: { words: 'Party', run: enter.run }, up: { words: tale.inRounds ? 'Time runs again' : 'Round by round', run: () => tale.setRounds() }, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', run: () => tale.sneak() }, left: enter, right: enter,
       y: tale.inRounds ? { words: 'End round', run: () => tale.endRound() } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: 'Journal', run: () => tale.showJournal(true) },
@@ -212,6 +214,18 @@ export class Pilot {
       rt: { words: '', hold: { words: 'Menu', after: WHEEL, run: () => desk.setWheel({ kind: 'menu', picked: null }) } },
       ls: { words: this.#stick === 'move' ? 'Pointer' : 'Move', run: () => this.#changeStick(tale) },
       rs: { words: 'Back to the party', quiet: true, run: () => this.#home(tale) },
+    } }
+  }
+  /** The bag, and what lies beside it. */
+  #goods(goods: Counter): Layer {
+    const on = this.#focus.element?.closest<HTMLElement>('[data-side]')?.dataset['side']
+    const side: Side = on === 'there' ? 'there' : 'bag'
+    const cross = (to: Side) => ({ words: 'Other side', quiet: goods.beside.kind === 'nothing', run: () => void this.#focus.enter(`[data-side=${to}] .goods-list`, `[data-side=${to}]`) })
+    return { name: 'goods', stops: true, deeds: {
+      ...nothing, dpad: { words: 'Choose' }, a: { words: 'Press', run: () => { if (this.#calm === 0) this.#focus.press() } },
+      b: { words: 'Close', run: () => goods.close() }, x: { words: 'Order', run: () => goods.resort(side) },
+      y: goods.beside.kind === 'shop' ? { words: goods.canUndo ? 'Undo' : '', run: () => goods.undo() } : { words: goods.canTakeAll ? 'Take all' : '', run: () => { if (goods.canTakeAll) goods.takeAll() } },
+      lb: cross('there'), rb: cross('bag'),
     } }
   }
   /** Answers in a conversation. */

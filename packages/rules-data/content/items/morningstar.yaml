@@ -5,3 +5,4 @@ tags: [flails]
 weapon:
   { training: simple, hands: one, damage: 1d8, types: [bludgeoning, piercing], crit: [20, 2] }
 price: 8
+weight: 6
