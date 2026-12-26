@@ -434,7 +434,6 @@ export class Studio {
     await this.refresh()
   }
   async start(): Promise<void> {
-    document.title = game.name
     const album = new Album(await browserStore())
     await album.open()
     this.album = album
