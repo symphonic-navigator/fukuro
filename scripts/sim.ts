@@ -2,8 +2,8 @@
 // pnpm sim --heroes fighter:3,wizard:3 --monsters orc*4,wolf --seed 7 --runs 1000  win rates and lengths
 // A mythic path is added with a plus: --heroes fighter:5+path.some-path:2
 import { parseArgs } from 'node:util'
-import { begin, describeAll, playOut, prepare, SceneSchema, type Scene } from '../packages/crpg/src/index.ts'
-import { hero } from '../packages/rules-data/src/index.ts'
+import { describeAll } from '../packages/crpg/src/index.ts'
+import { arena, fightOut } from './arena.ts'
 import { loadAll } from './content.ts'
 
 const { values } = parseArgs({ options: {
@@ -15,25 +15,8 @@ const expand = (list: string) => list.split(',').flatMap((entry) => {
   const [name, count] = entry.trim().split('*')
   return Array.from({ length: Number(count ?? 1) }, () => name!)
 })
-const scene: Scene = SceneSchema.parse({
-  name: 'simulation', size: [24, 20],
-  creatures: [
-    ...expand(values.heroes).map((text, i) => {
-      const [main, ...paths] = text.split('+')
-      const [kind, level] = main!.split(':')
-      const who = hero(kind!, Number(level ?? 1))
-      who.classes.push(...paths.map((path) => ({ id: path.split(':')[0]!, level: Number(path.split(':')[1] ?? 1) })))
-      return { key: `h${i}`, hero: who, at: [6 + Math.floor(i / 5) * -2, 7 + (i % 5) * 2], controller: 'ai' }
-    }),
-    ...expand(values.monsters).map((name, i) => ({ key: `m${i}`, monster: `creature.${name}`, at: [16 + Math.floor(i / 5) * 2, 7 + (i % 5) * 2] })),
-  ],
-})
-const open = () => ({ blocks: 'none' as const, x: 0, y: 0 })
-const fight = (seed: number) => {
-  const started = begin(scene, prepare(scene, content, { seed, karmic: values.karmic }), content, open)
-  if (!started.ok) throw new Error(started.reason)
-  return { started, fought: playOut(started.state, content) }
-}
+const scene = arena(expand(values.heroes), expand(values.monsters))
+const fight = (seed: number) => fightOut(scene, content, seed, values.karmic)
 const seed = Number(values.seed)
 const runs = Number(values.runs)
 if (runs <= 1) {

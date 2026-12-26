@@ -1,0 +1,18 @@
+id: creature.medium-water-elemental
+name: Medium Water Elemental
+text: A wave that does not break. You might.
+cr: 3
+type: outsider
+subtypes: [water, elemental, extraplanar]
+alignment: N
+size: medium
+speed: 20
+scores: { str: 16, dex: 12, con: 15, int: 4, wis: 11, cha: 11 }
+hitDice: 4
+hitDie: 10
+bab: 4
+saves: { fort: 4, ref: 4, will: 1 }
+naturalArmor: 6
+attacks: [{ name: Slam, damage: 1d8, types: [bludgeoning] }]
+features: [feature.darkvision, feature.natural-weapons, feature.elemental-traits, feature.power-attack, feature.cleave]
+skills: { perception: 5, stealth: 5, swim: 13 }

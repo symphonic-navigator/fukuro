@@ -1,0 +1,6 @@
+id: feature.foul-cloud
+name: Foul Cloud
+text: Once per rest it lets go of what it has been keeping in.
+kind: monster-ability
+actions: [action.foul-cloud]
+resources: { cloud: { max: 1, per: rest } }

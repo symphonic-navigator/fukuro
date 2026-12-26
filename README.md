@@ -52,7 +52,15 @@ pnpm sim --heroes fighter:3,wizard:3 --monsters "orc*4,wolf" --seed 7 --runs 500
 pnpm sim --heroes two-handed-fighter:5,rogue:5,cleric:5,wizard:5 --monsters "troll,ghoul*3" --seed 3
 ```
 
-Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`, `wizard`. Monsters: `dire-rat`, `dog`, `fire-beetle`, `ghoul`, `giant-spider`, `goblin`, `ogre`, `orc`, `shadow`, `skeleton`, `troll`, `wolf`, `zombie`.
+Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`, `wizard`. Monsters:
+
+- `dire-rat`, `dog`, `fire-beetle`, `ghoul`, `giant-spider`, `goblin`, `ogre`, `orc`, `shadow`, `skeleton`, `troll`, `wolf`, `zombie`
+- From hell: `lemure`, `imp`, `dretch`, `hell-hound`, `bearded-devil`, `fiendish-wolf`
+- From heaven: `lantern-archon`, `choir-voice`, `hound-archon`, `celestial-wolf`
+- Elementals: `small-` and `medium-` with `air-elemental`, `earth-elemental`, `fire-elemental`, `water-elemental`
+- A boss: `bailiff`, for four heroes of level 4. He waits in `scenes/counting-house.yaml`, writes down every blow, and collects.
+
+How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/balance.md), not looked up. `pnpm balance imp` measures one of them. Your own: [monsters](docs/cookbook/add-a-monster.md), [bosses](docs/cookbook/build-a-boss.md).
 
 ## Packages
 
@@ -86,6 +94,7 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 | `pnpm explain` | What a definition does, who uses it, where a number comes from |
 | `pnpm reference` | Writes the list of all hooks after you changed some |
 | `pnpm sim` | Simulates fights |
+| `pnpm balance` | Measures how many of each creature a party can take. `--write` updates the table, which takes a while |
 | `pnpm game <folder> <command>` | All of this for a game in a folder of its own: `dev`, `studio`, `build`, `check`, `story`, `new` … |
 
 **The interface:** [design](docs/specs/2026-12-26-gui-design.md); recipes for symbols, parts, pages, portraits and controller buttons are in [docs/cookbook](docs/cookbook).

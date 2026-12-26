@@ -1,0 +1,8 @@
+id: feature.smiting
+name: Smiting
+text: Strikes harder against its opposite.
+kind: spell-effect
+when: { any: [{ all: [{ is: good }, { target-is: evil }] }, { all: [{ is: evil }, { target-is: good }] }] }
+modifiers:
+  - { stat: attack, value: "max(0, mod.cha)" }
+  - { stat: damage.weapon, value: level }

@@ -1,0 +1,90 @@
+# Add a monster
+
+Use this for any creature that fights: beasts, the dead, devils, archons, elementals. For the one at the end of the dungeon go on with [build-a-boss.md](build-a-boss.md).
+
+## Files
+
+| File | What to do there |
+|---|---|
+| `packages/rules-data/content/creatures/<name>.yaml` | The creature. In a game of its own: `content/creatures` there |
+| `packages/rules-data/content/monster-abilities/<name>.yaml` | What only it can do, if no existing ability fits |
+| `apps/studio/src/game/looks.ts` | How it looks, in `MONSTERS` |
+| `packages/rules-data/test/bestiary.test.ts` | Its numbers from the rulebook |
+
+## Steps
+
+1. Look for something similar: `ls packages/rules-data/content/creatures`. `pnpm new creature "Marsh Toad"` writes an animal to start from.
+2. Fill it in. Numbers that follow from others are left out:
+
+   ```yaml
+   id: creature.marsh-toad
+   name: Marsh Toad
+   text: As big as a sheep, and it has never been kissed.
+   cr: 1
+   type: animal
+   alignment: N
+   size: medium
+   speed: 30
+   scores: { str: 13, dex: 12, con: 14, int: 2, wis: 10, cha: 6 }
+   hitDice: 2
+   hitDie: 8
+   bab: 1
+   saves: { fort: 3, ref: 3, will: 0 }            # before Constitution, Dexterity and Wisdom
+   naturalArmor: 2
+   attacks: [{ name: Bite, damage: 1d6, types: [piercing, bludgeoning] }]
+   features: [feature.natural-weapons, feature.four-legs, feature.sour-blood]
+   skills: { perception: 4 }                      # before the ability, and before the size bonus on stealth
+   ```
+
+   The rulebook prints totals. Take the ability modifier off saves and skills. Attack, damage, armor class and hit points come by themselves.
+3. Take abilities that exist before you write one. Useful ones: `darkvision`, `four-legs`, `flight`, `improved-initiative`, `weapon-finesse`, `fire-body`, `fast-healing-2`, `spell-resistance-15`, `reduction-5-good-silver`, `devil-traits`, `demon-traits`, `archon-traits`, `elemental-traits`, and `celestial` or `fiendish` for a beast from above or below.
+4. Write what is missing as a `monster-ability`. These handlers are made for creatures:
+
+   | Handler | For |
+   |---|---|
+   | `recharge` | A breath that comes back after 1d4 rounds |
+   | `daunt` | Auras of fear, menace or stench: one save for each enemy |
+   | `apply-on-hit` | Poison, burning and wounds from its attacks |
+   | `apply-to-attacker` | Whoever hurts it gets something back |
+   | `call-in` | Marks first, pain later |
+   | `suffer` | Damage each round, such as fire |
+
+   ```yaml
+   id: feature.sour-blood
+   name: Sour Blood
+   text: Whoever wounds the toad needs a Fortitude save, or feels sick for a round.
+   kind: monster-ability
+   on:
+     damage.dealt: { as: target, handler: apply-to-attacker, params: { feature: feature.nauseated, duration: { rounds: 1 }, max: 1, save: { type: fort, dc: "10 + floor(level / 2) + mod.con" } } }
+   ```
+
+   All of them with their parameters: [the reference](../authoring/reference.md). Something it does on its turn is an action, like `actions/fire-breath`.
+5. Give it a figure in `MONSTERS`. `figure.humanoid` also has `wings`, `horns`, `tail`, `muzzle` and `halo`; `figure.beast` has `kind`, `eyes` and `flames`; `figure.elemental` has `kind`; `figure.light` floats:
+
+   <!-- from: apps/studio/src/game/looks.ts -->
+   ```ts
+   'creature.hell-hound': { asset: 'figure.beast', kind: 'wolf', size: 0.6, fur: '#2a1512', belly: '#5a2016', eyes: '#ff7a2a', flames: '#ff6a1a' },
+   ```
+
+   Without a line there it gets a plain figure for its type.
+6. Test it against the printed stat block: hit points, armor class, saves, attack. Then one test for each ability, with fixed dice.
+7. Measure it. The challenge rating is a hint, the AI and your party decide.
+
+## Check
+
+```sh
+pnpm validate                                                   # all fine
+npx vitest run packages/rules-data/test/bestiary.test.ts        # all green
+pnpm sim --heroes fighter:1,cleric:1 --monsters marsh-toad      # one fight, blow by blow
+pnpm balance marsh-toad                                         # how many of them a party of four can take
+pnpm dev                                                        # /gallery.html?monsters=toad shows its figure
+```
+
+## Pitfalls
+
+- Without `feature.natural-weapons` it counts as unarmed and gives away attacks of opportunity.
+- `secondary: true` belongs to attacks that go along with others. Leave it away for the only attack.
+- A resource is there again in the next fight only with `per: combat`; with `per: rest` it waits for the night.
+- There are no heights in a fight. Creatures that fly have their flying speed as `speed`, and `feature.flight`.
+- Small creatures with damage reduction and fast healing make long fights, because low heroes hardly get through. `pnpm balance` shows only who wins, so read one fight with `pnpm sim` too.
+- Only open game content, and nothing from other games.

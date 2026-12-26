@@ -36,3 +36,14 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Searching | A move action for everything within 10 feet that is in sight, with one roll for each hidden thing. | `packages/rules/test/secrets.test.ts` |
 | Skills with several fields | Craft, Perform and Profession are one skill each. Knowledge has its ten fields. | `packages/rules-data/test/skills.test.ts` |
 | Taking 10 and taking 20, helping others, opposed checks | Later. | |
+| Flying | Fights have no heights. Those who fly have their flying speed as speed, and difficult ground does not slow them. | `packages/rules-data/test/bestiary.test.ts` |
+| Tiny creatures | Imps reach 5 feet, so that they don't have to enter the square of their enemy. | |
+| Devils, demons and archons | Teleporting, summoning each other, most spell-like abilities, diseases and the archons' magic circle: later. | |
+| Aura of menace | One save for each enemy and fight. Hitting the archon ends it. | `packages/rules-data/test/bestiary.test.ts` |
+| Smite of celestial and fiendish beasts | A swift action. It lasts until the end of the fight. | `packages/rules-data/test/bestiary.test.ts` |
+| Light rays of the lantern archon | Both rays are one standard action. | `packages/rules-data/test/bestiary.test.ts` |
+| Burning | A Reflex save when it starts. Putting it out is a full-round action with another one. | `packages/rules-data/test/bestiary.test.ts` |
+| Infernal wounds | Bleeding that any magical healing ends. | `packages/rules-data/test/bestiary.test.ts` |
+| Dretches | A cloud that nauseates nearby enemies stands in for their spells. | `packages/rules-data/test/bestiary.test.ts` |
+| Whirlwind | An action that hurts and knocks down enemies within 5 feet, instead of a shape to take on. | `packages/rules-data/test/bestiary.test.ts` |
+| Elementals of earth and water | Earth glide, drench, vortex and water mastery: later. | |

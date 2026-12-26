@@ -1,0 +1,11 @@
+id: feature.the-ledger
+name: The Ledger
+text: Whoever hurts him goes into the book, up to three entries each. On every third of his turns he collects, and once he is badly hurt on every second. 1d6 per entry, half after a Will save.
+kind: monster-ability
+state: { turns: 0 }
+on:
+  damage.dealt: { handler: apply-to-attacker, params: { feature: feature.in-debt, duration: combat, max: 3 } }
+  turn.started:
+    - { handler: count, params: { key: turns }, band: early }
+    - { handler: call-in, params: { feature: feature.in-debt, dice: 1d6, type: untyped, save: will, dc: "10 + floor(level / 2) + mod.cha" }, when: &due { any: [{ at-least: [state.turns, 3] }, { all: [{ at-least: [state.turns, 2] }, { at-least: ["floor(stat.hp / 2)", hp] }] }] } }
+    - { handler: reset-state, band: late, when: *due }
