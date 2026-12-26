@@ -41,6 +41,9 @@ importers:
       '@fukuro/assets-heroes':
         specifier: workspace:*
         version: link:../../assets/heroes
+      '@fukuro/blackbox':
+        specifier: workspace:*
+        version: link:../../packages/blackbox
       '@fukuro/crpg':
         specifier: workspace:*
         version: link:../../packages/crpg
@@ -149,6 +152,8 @@ importers:
       '@fukuro/crpg':
         specifier: workspace:*
         version: link:../packages/crpg
+
+  packages/blackbox: {}
 
   packages/crpg:
     dependencies:

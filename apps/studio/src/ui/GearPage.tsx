@@ -141,7 +141,16 @@ function Strip({ now, then }: { now: Measure[]; then: Measure[] }) {
 
 /** One booth for all heroes: a second picture on the graphics chip is not for free. */
 let booth: Promise<Booth> | null = null
-const boothOf = () => (booth ??= Booth.create(catalog, { forceWebGL: new URLSearchParams(location.search).has('gl') }))
+/** Which picture the booth belongs to. After a loss there is a new one of both. */
+let built = 0
+function boothOf(studio: Studio): Promise<Booth> {
+  if (built !== studio.picture) {
+    void booth?.then((old) => old.dispose(), () => {})
+    booth = null
+    built = studio.picture
+  }
+  return (booth ??= Booth.create(catalog, { forceWebGL: new URLSearchParams(location.search).has('gl'), onLost: (why) => studio.lost(why) }))
+}
 function Mirror({ studio, id, state }: { studio: Studio; id: string; state: GameState }) {
   const ref = useRef<HTMLDivElement>(null)
   const [stage, setStage] = useState<Booth | null>(null)
@@ -149,9 +158,9 @@ function Mirror({ studio, id, state }: { studio: Studio; id: string; state: Game
   useEffect(() => {
     const element = ref.current!
     let here = true
-    boothOf().then((made) => { if (here) { made.enter(element); setStage(made) } }, () => { if (here) setFailed(true) })
+    boothOf(studio).then((made) => { if (here) { made.enter(element); setStage(made) } }, () => { if (here) setFailed(true) })
     return () => { here = false; void booth?.then((made) => made.leave(element), () => {}) }
-  }, [])
+  }, [studio, studio.picture])
   const shown = useMemo(() => look(state, content, (w) => lookOf(w, id)), [state, id])
   useEffect(() => stage?.show(shown), [stage, shown])
   const person = personOf(state, id)

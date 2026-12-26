@@ -24,7 +24,13 @@ interface Storey { object: Object3D; at: Vector2; along: Vector2; half: [number,
 export type Quality = 'low' | 'medium' | 'high'
 /** auto begins high and steps down whenever the picture stutters. */
 export type QualityChoice = Quality | 'auto'
-export interface StageOptions { quality?: QualityChoice; upscale?: boolean; onQuality?(quality: Quality): void; /** Called when a cue begins, for sounds. */ onCue?(cue: Cue): void; forceWebGL?: boolean }
+export interface StageOptions { quality?: QualityChoice; upscale?: boolean; onQuality?(quality: Quality): void; /** Called when a cue begins, for sounds. */ onCue?(cue: Cue): void; forceWebGL?: boolean
+  /** The browser has taken the graphics chip away. Nothing moves here any more: dispose this stage and make a new one. */
+  onLost?(why: string): void
+  /** Goes around each part of a picture, so that an error in one can be caught and traced. */
+  run?(part: string, work: () => void): void
+  /** The stage that was lost. The new one takes over its camera and whom that follows. */
+  after?: Stage | null }
 
 const MOODS: Record<Mood, { sky: string; ground: string; ambient: number; sun: string; sunLevel: number; sunFrom: [number, number, number]; fog: string; lamps: number; exposure: number }> = {
   cellar: { sky: '#7f95c4', ground: '#33291f', ambient: 0.75, sun: '#9fb6e6', sunLevel: 0.9, sunFrom: [-7, 16, 5], fog: '#0a0c12', lamps: 1, exposure: 1.15 },
@@ -44,7 +50,7 @@ const SLOW = 1 / 38
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 
 export class Stage {
-  readonly camera = new TableCamera()
+  readonly camera: TableCamera
   #cover: Cover = { left: 0, right: 0, top: 0, bottom: 0 }
   /** Playing speed of cues; Infinity skips them. */
   speed = 1
@@ -98,6 +104,10 @@ export class Stage {
   /** The small picture that FSR enlarges, while there is one. */
   #small: { setSize(width: number, height: number): void } | null = null
   #disposed = false
+  #lost = false
+  #run: (part: string, work: () => void) => void
+  /** The camera was there before, so it stays where it is. */
+  #inherited: boolean
 
   /** Builds the renderer; WebGPU if there is any, otherwise WebGL 2. */
   static async create(element: HTMLElement, catalog: Catalog, options: StageOptions = {}): Promise<Stage> {
@@ -109,6 +119,21 @@ export class Stage {
     this.element = element
     this.#catalog = catalog
     this.#renderer = renderer
+    const { after } = options
+    this.camera = after?.camera ?? new TableCamera()
+    this.#inherited = Boolean(after)
+    this.#leading = after ? after.#leading : null
+    this.#run = options.run ?? ((_, work) => work())
+    const usual = renderer.onDeviceLost.bind(renderer)
+    renderer.onDeviceLost = (info) => {
+      const { message, reason } = info
+      usual(info)
+      if (this.#lost || this.#disposed) return
+      this.#lost = true
+      // Otherwise it is a white or grey sheet.
+      this.canvas.style.visibility = 'hidden'
+      options.onLost?.([message, reason].filter(Boolean).join(', '))
+    }
     this.#choice = options.quality ?? 'auto'
     this.#quality = this.#choice === 'auto' ? 'high' : this.#choice
     this.#onQuality = options.onQuality
@@ -246,11 +271,12 @@ export class Stage {
     this.#overlay.setSize(view.size, land ? { height: this.#height, open: (x, y) => land.blocks(x + 0.5, y + 0.5) === 'none' } : null)
     this.#overlay.set(this.#overlays)
     this.camera.setBounds(view.size)
-    if (fresh) {
+    if (fresh && !this.#inherited) {
       this.camera.yaw = MathUtils.degToRad(view.rotation ?? 45)
       this.camera.frame(view.size)
       this.camera.jump()
     }
+    this.#inherited = false
   }
   /** A door opens, a table falls over: only that part of the land is made anew. */
   setParts(parts: Record<string, string>): void {
@@ -650,14 +676,33 @@ export class Stage {
     const until = this.#frames + frames
     while (this.#frames < until && !this.#disposed) await new Promise((resolve) => setTimeout(resolve, 10))
   }
+  /** What draws here, in the words of the driver. Browsers may say little. */
+  get chip(): string | null {
+    const { device, gl } = this.#renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string; description?: string } }; gl?: WebGL2RenderingContext }
+    const { vendor, architecture, description } = device?.adapterInfo ?? {}
+    if (device) return [vendor, architecture, description].filter(Boolean).join(' ') || null
+    return gl ? String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)) : null
+  }
+  /** For trying out what happens then. */
+  loseGraphics(): void {
+    const { gl } = this.#renderer.backend as unknown as { gl?: WebGL2RenderingContext }
+    const lose = gl?.getExtension('WEBGL_lose_context')
+    if (lose) lose.loseContext()
+    else this.#renderer.onDeviceLost({ api: this.backend, message: 'Lost on purpose', reason: null, originalEvent: null } as never)
+  }
   dispose(): void {
     this.#disposed = true
     this.skip()
     void this.#renderer.setAnimationLoop(null)
     this.#observer.disconnect()
-    for (const actor of this.#actors.values()) actor.dispose()
-    this.#land?.scape.dispose()
-    this.#renderer.dispose()
+    try {
+      for (const actor of this.#actors.values()) actor.dispose()
+      this.#land?.scape.dispose()
+      this.#renderer.dispose()
+    } catch (error) {
+      // What was on a lost chip is gone already.
+      if (!this.#lost) throw error
+    }
     this.canvas.remove()
     this.#labels.element.remove()
   }
@@ -852,10 +897,17 @@ export class Stage {
   #frame(): void {
     const start = performance.now()
     this.#clock.update()
+    // Without a picture nothing goes on: nobody would see it.
+    if (this.#lost) return
     const raw = this.#clock.getDelta()
     this.#watchPace(raw)
     const dt = Math.min(0.1, raw)
-    const now = this.#clock.getElapsed()
+    this.#run('move', () => this.#move(dt, this.#clock.getElapsed()))
+    this.#run('draw', () => this.#paint(dt))
+    this.#frames++
+    this.#effort += (performance.now() - start - this.#effort) * 0.1
+  }
+  #move(dt: number, now: number): void {
     for (const tween of [...this.#tweens]) {
       tween.t += (dt * (Number.isFinite(this.speed) ? this.speed : 1000)) / Math.max(0.001, tween.length)
       if (tween.t >= 1) this.#finish(tween)
@@ -889,11 +941,11 @@ export class Stage {
       [...this.#actors.values()].map((actor) => ({ ...actor.center, height: actor.height * (1 - actor.fallen * 0.7) })))
     // Figures that only breathe need no new shadow every time.
     if (this.#tweens.size > 0 || this.#frames % 3 === 0) for (const light of [this.#sun, ...this.#lamps.map((lamp) => lamp.light)]) light.shadow.needsUpdate = true
+  }
+  #paint(dt: number): void {
     this.#pipeline?.render()
     const { active, marked } = this.#overlays
     this.#labels.update(dt, this.#actors.values(), this.camera.camera, this.#size.x, this.#size.y, new Set([this.#hovered, active, ...(marked ?? [])].filter((id) => id != null)))
-    this.#frames++
-    this.#effort += (performance.now() - start - this.#effort) * 0.1
   }
 }
 

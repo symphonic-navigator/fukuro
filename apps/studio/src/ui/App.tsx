@@ -7,6 +7,7 @@ import { PadBar } from './PadBar.tsx'
 import { Palette } from './Palette.tsx'
 import { Play } from './Play.tsx'
 import { Roam } from './Roam.tsx'
+import { LostPicture, News, Reports } from './Reports.tsx'
 import { Table } from './Table.tsx'
 
 /** Pictures per second, counted over the last second, and what they are drawn with. */
@@ -26,7 +27,7 @@ function Pace({ studio }: { studio: Studio }) {
 }
 export function App({ studio }: { studio: Studio }) {
   useSyncExternalStore(studio.subscribe, studio.version)
-  const [dialog, setDialog] = useState<'files' | 'settings' | 'help' | null>(null)
+  const [dialog, setDialog] = useState<'files' | 'settings' | 'help' | 'reports' | null>(null)
   /** On small screens only one side panel is open at a time. */
   const [side, setSide] = useState<'palette' | 'inspector' | null>(null)
   const { editor, mode, notice } = studio
@@ -50,7 +51,7 @@ export function App({ studio }: { studio: Studio }) {
 
   return (
     <div className="relative h-full overflow-hidden">
-      <Table studio={studio} />
+      <Table key={studio.picture} studio={studio} />
       <header className="pointer-events-none absolute inset-x-0 top-0 z-[1] flex items-center gap-2 p-2 *:pointer-events-auto">
         <div className="panel flex min-w-0 items-center gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-3">
           <h1 className="title hidden text-2xl sm:block">Fukuro</h1>
@@ -89,7 +90,10 @@ export function App({ studio }: { studio: Studio }) {
         <button role="status" onClick={() => studio.say(null)} className={`panel absolute left-1/2 top-20 z-20 max-w-[90vw] -translate-x-1/2 px-4 py-2 text-left ${notice.bad ? 'border-blood' : ''}`}>{notice.text}</button>
       )}
       {dialog === 'files' && <Files studio={studio} onClose={() => setDialog(null)} />}
-      {dialog === 'settings' && <Settings studio={studio} onClose={() => setDialog(null)} onHelp={() => setDialog('help')} />}
+      {dialog === 'settings' && <Settings studio={studio} onClose={() => setDialog(null)} onHelp={() => setDialog('help')} onReports={() => setDialog('reports')} />}
+      {dialog === 'reports' && <Reports studio={studio} onClose={() => setDialog(null)} />}
+      <News studio={studio} onShow={() => setDialog('reports')} />
+      {!studio.guard.ok && <LostPicture studio={studio} />}
       {dialog === 'help' && <Help studio={studio} onClose={() => setDialog(null)} />}
     </div>
   )

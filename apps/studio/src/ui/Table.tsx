@@ -24,7 +24,10 @@ export function Table({ studio }: { studio: Studio }) {
     let dispose = () => {}
     let over = false
     studio.attach(element).then((stage) => {
-      if (over) return stage.dispose()
+      if (over) {
+        if (studio.stage === stage) studio.stage = null
+        return stage.dispose()
+      }
       const { canvas, camera } = stage
       const fingers = new Map<number, Finger>()
       let start: { x: number; y: number; button: number; hit: Hit } | null = null
@@ -202,15 +205,17 @@ export function Table({ studio }: { studio: Studio }) {
       const pilot = new Pilot(studio, stage)
       let last = performance.now()
       let frame = requestAnimationFrame(function walk(now) {
+        // First of all, so that no error below can be the last picture.
+        frame = requestAnimationFrame(walk)
         const dt = Math.min(0.1, (now - last) / 1000)
         last = now
         const axis = (plus: string[], minus: string[]) => Number(plus.some((k) => held.has(k))) - Number(minus.some((k) => held.has(k)))
         const [x, y, turn] = [axis(['d', 'arrowright'], ['a', 'arrowleft']), axis(['w', 'arrowup'], ['s', 'arrowdown']), axis(['q'], ['e'])]
         if (x || y) camera.pan(x * dt * camera.distance * 0.45, y * dt * camera.distance * 0.45)
         if (turn) camera.rotate(turn * dt * 1.8, 0)
-        pilot.step(pads(), dt)
-        studio.tick(dt)
-        frame = requestAnimationFrame(walk)
+        if (studio.guard.ok) studio.recorder.run('controller', () => pilot.step(pads(), dt))
+        studio.recorder.run('time', () => studio.tick(dt))
+        studio.recorder.beat()
       })
       dispose = () => {
         cancelAnimationFrame(frame)
@@ -220,7 +225,7 @@ export function Table({ studio }: { studio: Studio }) {
         removeEventListener('contextmenu', lateMenu)
         removeEventListener('pointermove', mouse, true)
         removeEventListener('pointerdown', mouse, true)
-        studio.stage = null
+        if (studio.stage === stage) studio.stage = null
         stage.dispose()
       }
     }).catch((error: Error) => setProblem(error.message))
