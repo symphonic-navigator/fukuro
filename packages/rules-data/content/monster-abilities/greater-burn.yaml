@@ -1,0 +1,8 @@
+id: feature.greater-burn
+name: Greater Burn
+text: Reflex save, or whoever it hits is on fire for 1d4 rounds, 1d6 each. So is whoever hits it with bare hands or teeth.
+kind: monster-ability
+on:
+  damage.dealt:
+    - { as: source, handler: apply-on-hit, params: { feature: feature.burning, rounds: 1d4, save: { type: ref, dc: "10 + floor(level / 2) + mod.con" }, state: { sides: 6 } }, when: { using: this-item } }
+    - { as: target, handler: apply-to-attacker, params: { feature: feature.burning, rounds: 1d4, save: { type: ref, dc: "10 + floor(level / 2) + mod.con" }, state: { sides: 6 } }, when: { tag: [natural, unarmed] } }

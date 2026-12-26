@@ -1,0 +1,5 @@
+id: feature.air-mastery
+name: Air Mastery
+text: Whatever else flies hits it less often.
+kind: monster-ability
+modifiers: [{ stat: ac, value: 1, when: { target-has: feature.flight } }]

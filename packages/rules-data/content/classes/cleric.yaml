@@ -5,6 +5,7 @@ hitDie: 8
 bab: three-quarters
 goodSaves: [fort, will]
 skills: [appraise, craft, diplomacy, heal, knowledge-arcana, knowledge-history, knowledge-nobility, knowledge-planes, knowledge-religion, linguistics, profession, sense-motive, spellcraft]
+skillPoints: 2
 table:
   1: [feature.simple-weapons, feature.light-armor, feature.medium-armor, feature.shields, feature.channel-energy, feature.spontaneous-healing, feature.domain-slots]
 choices:

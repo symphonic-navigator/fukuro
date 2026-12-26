@@ -349,6 +349,8 @@ export const ProgressionSchema = z.strictObject({
   bab: z.enum(['full', 'three-quarters', 'half', 'none']).default('none'),
   goodSaves: z.array(z.enum(['fort', 'ref', 'will'])).default([]),
   skills: z.array(z.string()).default([]),
+  /** Skill points per level, before Intelligence. */
+  skillPoints: z.number().int().min(0).default(2),
   /** Level or tier → features gained. */
   table: z.record(z.string().regex(/^\d+$/), z.array(idOf('feature'))),
   choices: z.record(z.string(), ChoiceSchema).default({}),
@@ -386,6 +388,8 @@ export const AncestrySchema = z.strictObject({
   /** +2 to one score of the player's choice. */
   freeScore: z.boolean().default(false),
   bonusFeats: z.number().int().default(0),
+  /** Extra skill points per level. */
+  bonusSkills: z.number().int().default(0),
   features: z.array(idOf('feature')).default([]),
 })
 export type Ancestry = z.infer<typeof AncestrySchema>

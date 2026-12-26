@@ -1,9 +1,10 @@
 // What the player has in front of them during a fight: the party, the skill bars, the open page, and what is being carried.
 // Knows nothing about React and nothing about pixels, so mouse, keys and controller all go through here.
 import { clearSlot, defaultBar, freeSlot, keyOf, putInBar, type Ability, type Bar, type Shortcut } from '@fukuro/crpg'
+import type { LevelUp } from '@fukuro/rules'
 import type { Commander } from './commander.ts'
 
-export const PAGES = ['hero', 'skills', 'spells', 'gear'] as const
+export const PAGES = ['hero', 'level', 'skills', 'spells', 'gear'] as const
 export type PageId = (typeof PAGES)[number]
 export type WheelKind = 'party' | 'menu'
 
@@ -25,6 +26,8 @@ export class Desk {
   page: PageId | null = null
   /** The page that opens next time. */
   #last: PageId = 'skills'
+  /** Levels somebody is still thinking about, by hero. They wait while the window is closed. */
+  readonly plans = new Map<string, LevelUp>()
   /** What the pages show closely. */
   chosen: string | null = null
   /** The thing in the hand, and the slot it was taken from. */
@@ -235,6 +238,12 @@ export class Desk {
   }
   /** The page an ability stands on. */
   openAt(ability: Ability): void { this.open(ability.group === 'spell' ? 'spells' : 'skills', ability.key) }
+  /** What somebody would choose for their next level. Null: they have, or think again. */
+  plan(id: string, up: LevelUp | null): void {
+    if (up) this.plans.set(id, up)
+    else this.plans.delete(id)
+    this.#changed()
+  }
   choose(key: string | null): void {
     if (this.chosen === key) return
     this.chosen = key

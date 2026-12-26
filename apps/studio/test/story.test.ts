@@ -47,6 +47,12 @@ it('takes definitions of the game on top of those of the engine', async () => {
   writeFileSync(join(dir, 'content/items/owl-feather.yaml'), 'id: item.owl-feather\nname: Owl Feather\ntext: Light.\nslot: neck\nfeatures: []\nprice: 1\n')
   expect(await sceneProblems(gameFolder(dir))).toEqual([])
 })
+it('takes the pace of the levels from the game', () => {
+  const read = (more: string) => gameFolder(elsewhere({ game: `id: elsewhere\nname: Elsewhere\nstart: inn\n${more}` }))
+  expect(read('experience: { fights-per-level: 11, levels: { 2: 500 } }\n').experience).toMatchObject({ 'fights-per-level': 11, levels: { 2: 500 } })
+  // Level 3 may not cost less than level 2.
+  expect(() => read('experience: { levels: { 2: 5000, 3: 1000 } }\n')).toThrow(/level 3 costs 1000/)
+})
 it('says what is wrong with a scene', async () => {
   const problems = async (from: string, to: string) => (await sceneProblems(gameFolder(elsewhere({ scene: (text) => { expect(text).toContain(from); return text.replace(from, to) } })))).join('\n')
   expect(await problems('character.regular', 'character.nobody')).toMatch(/odo is "character.nobody", whom the story does not know/)

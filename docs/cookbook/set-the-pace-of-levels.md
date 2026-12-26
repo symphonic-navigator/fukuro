@@ -1,0 +1,79 @@
+# Set the pace of levels
+
+Use this to say how much experience a level costs, what the party gets experience for, and what changes it for single heroes. A game that says nothing has the medium curve of the rulebook.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `game.yaml` of your game | The numbers, under `experience:` |
+| a feature in `content` | Only if some heroes learn faster or get something with each level |
+| `packages/rules-data/src/handlers` | Only for a new idea in code |
+
+## Steps
+
+1. For a shorter or longer way there is one dial: about how many fights that fit the party make a level. 20 is the rulebook. It is a guide for the steepness; what the party really gets depends on what it does.
+
+   ```yaml
+   # game.yaml
+   experience:
+     fights-per-level: 11
+   ```
+
+2. Or write your own numbers: what each level costs in all. Levels you leave out go on from the last one you named, with the steps of the curve.
+
+   ```yaml
+   experience:
+     levels: { 2: 500, 3: 1500, 4: 4000 }
+     highest-level: 6
+   ```
+
+3. Say what things are worth. 1 is a whole fight that fits the party. These are the defaults:
+
+   ```yaml
+   experience:
+     fights: 1        # what beaten enemies give, times this
+     checks: 0.1      # the first success of each check in a conversation
+     discoveries: 0.1 # something hidden that is found, a lock that is picked
+     quests: 0.5      # a completed quest
+     reserve: 1       # those who wait at home: 1 is as much as the others, 0 nothing
+   ```
+
+   Single quests and checks can be worth more or less, and a story can give experience itself: [give-experience.md](give-experience.md).
+
+4. For one hero, use the moments `experience.gaining` and `level.costing`. Two handlers are there already, so this needs no code:
+
+   <!-- from: packages/rules-data/test/cookbook/set-the-pace-of-levels.test.ts -->
+   ```ts
+   on: { 'experience.gaining': { as: 'who', handler: 'more-experience', params: { factor: 2, reasons: ['discovery'] } } },
+   ```
+   <!-- from: packages/rules-data/test/cookbook/set-the-pace-of-levels.test.ts -->
+   ```ts
+   on: { 'level.costing': { as: 'who', handler: 'other-pace', params: { factor: 0.5 } } },
+   ```
+
+   In YAML it is the same: `on: { experience.gaining: { as: who, handler: more-experience, params: { factor: 2 } } }`.
+
+5. To let something happen with every level, listen to `level.gained`:
+
+   <!-- from: packages/rules-data/test/cookbook/set-the-pace-of-levels.test.ts -->
+   ```ts
+   const secondWind = defineHandler({
+     name: 'heal-on-level', on: 'level.gained',
+     doc: 'Whoever goes up a level is whole again.',
+     run(ctx) { ctx.heal(ctx.self, ctx.stat(ctx.self, 'hp').total, ctx.self) },
+   })
+   ```
+
+6. What there is to choose at a level stands in the class: `skillPoints`, `choices` and `table` ([the authoring guide](../authoring/README.md)). The window reads it from there and needs no change.
+
+## Check
+
+- `pnpm check` in your game. It says so if a level costs no more than the one before.
+- In the Studio press Play, then K: the page "Level" shows how much the next level costs.
+
+## Pitfalls
+
+- Experience stays with the heroes. If you change the curve later, heroes in old saves keep their points and may have a level more or less waiting. Nobody loses a level.
+- What is shared is divided among the living who walk with the party. A larger party gets less for each.
+- The classes of the engine are written up to level 5 so far. Nobody goes higher, whatever the numbers say.

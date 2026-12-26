@@ -3,9 +3,9 @@
 // --simple heroes|monsters: this side thinks with the simple mind of the first days. --difficulty easy|normal|hard. --why shows what they thought.
 // A mythic path is added with a plus: --heroes fighter:5+path.some-path:2
 import { parseArgs } from 'node:util'
-import { begin, describeAll, plainTable, playOut, prepare, SceneSchema, type Scene } from '../packages/crpg/src/index.ts'
+import { describeAll } from '../packages/crpg/src/index.ts'
 import { DIFFICULTIES, type Difficulty } from '../packages/mind/src/index.ts'
-import { hero } from '../packages/rules-data/src/index.ts'
+import { arena, fightOut } from './arena.ts'
 import { loadAll } from './content.ts'
 
 const { values } = parseArgs({ options: {
@@ -18,36 +18,21 @@ const expand = (list: string) => list.split(',').flatMap((entry) => {
   const [name, count] = entry.trim().split('*')
   return Array.from({ length: Number(count ?? 1) }, () => name!)
 })
-const scene: Scene = SceneSchema.parse({
-  name: 'simulation', size: [24, 20],
-  creatures: [
-    ...expand(values.heroes).map((text, i) => {
-      const [main, ...paths] = text.split('+')
-      const [kind, level] = main!.split(':')
-      const who = hero(kind!, Number(level ?? 1))
-      who.classes.push(...paths.map((path) => ({ id: path.split(':')[0]!, level: Number(path.split(':')[1] ?? 1) })))
-      return { key: `h${i}`, hero: who, at: [6 + Math.floor(i / 5) * -2, 7 + (i % 5) * 2], controller: 'ai' }
-    }),
-    ...expand(values.monsters).map((name, i) => ({ key: `m${i}`, monster: `creature.${name}`, at: [16 + Math.floor(i / 5) * 2, 7 + (i % 5) * 2] })),
-  ],
-})
-const open = () => ({ blocks: 'none' as const, x: 0, y: 0 })
+const scene = arena(expand(values.heroes), expand(values.monsters))
 const difficulty: Difficulty | undefined = (DIFFICULTIES as Record<string, Difficulty>)[values.difficulty]
 if (!difficulty) throw new Error(`--difficulty is one of ${Object.keys(DIFFICULTIES).join(', ')}`)
 const fight = (seed: number) => {
-  const started = begin(scene, prepare(scene, content, { seed, karmic: values.karmic }), content, open)
-  if (!started.ok) throw new Error(started.reason)
   let rejected = 0
-  const fought = playOut(started.state, content, {
-    table: plainTable(content, { difficulty }), simple: (id) => started.state.creatures[id]?.side === values.simple,
+  const played = fightOut(scene, content, seed, values.karmic, {
+    difficulty, simple: values.simple,
     onStep(state, command, events, thought) {
       if (events.length === 0) rejected++
       if (!values.why || !thought || runs > 1) return
-      console.log(`\n${state.creatures[thought.considered.length ? command.type && (command as { actor?: string }).actor! : '']?.name ?? ''} ${command.type}${events.length === 0 ? ' (refused)' : ''}`)
+      console.log(`\n${state.creatures[(command as { actor?: string }).actor ?? '']?.name ?? ''} ${command.type}${events.length === 0 ? ' (refused)' : ''}`)
       for (const c of thought.considered.slice(0, 3)) console.log(`     ${c.points.toFixed(2)}  ${c.label} at ${c.from.x},${c.from.y}: ${c.because.map((r) => `${r.why} ${r.points.toFixed(2)}`).join(', ')}`)
     },
   })
-  return { started, fought, rejected }
+  return { ...played, rejected }
 }
 const seed = Number(values.seed)
 const runs = Number(values.runs)

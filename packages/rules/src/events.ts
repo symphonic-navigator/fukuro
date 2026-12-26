@@ -1,4 +1,5 @@
 import type { CountedPart } from './bonus.ts'
+import type { ExperienceReason } from './experience.ts'
 import type { Faces } from './faces.ts'
 import type { DamageWork } from './moments.ts'
 import type { Json } from './schema.ts'
@@ -48,6 +49,9 @@ export type EventBody =
   | { type: 'turn'; who: string; again?: boolean }
   | { type: 'combat-ended'; winner: string; outcome: 'victory' | 'fled' | 'parted' }
   | { type: 'rested'; who: string[] }
+  /** `reached`: with this, a new level is there for the taking. */
+  | { type: 'experience'; who: string; amount: number; total: number; reason: ExperienceReason; about: string | null; reached: number | null }
+  | { type: 'level'; who: string; level: number; into: string }
   | { type: 'leaning'; who: string; source: string; leaning: string; by: number; value: number; entered: string[]; left: string[]
       /** Only if it is another one now. */
       alignment: string | null }

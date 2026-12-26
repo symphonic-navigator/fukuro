@@ -1,0 +1,13 @@
+id: feature.elemental-traits
+name: Elemental Traits
+text: Has no vital spots, cannot be flanked, and is immune to poison, sleep, paralysis, stunning and bleeding.
+kind: monster-ability
+rules:
+  - { rule: crit-immune, set: true }
+  - { rule: precision-immune, set: true }
+  - { rule: cannot-be-flanked, set: true }
+  - { rule: immune.bleed, set: true }
+  - { rule: immune.paralysis, set: true }
+  - { rule: immune.poison, set: true }
+  - { rule: immune.sleep, set: true }
+  - { rule: immune.stun, set: true }

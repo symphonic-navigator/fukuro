@@ -154,10 +154,11 @@ export function attackWorth(j: Judge, deed: Deed): { points: number; because: Re
 
 /** What a feature takes from an enemy per round, as a share of its turn. */
 function grip(w: World, feature: string, id?: string): number {
-  const { rules, modifiers } = w.content.feature(feature)
+  const { rules, modifiers, on } = w.content.feature(feature)
   if (rules.some((r) => (r.rule === 'can-act' && r.set === false) || (r.rule === 'helpless' && r.set === true))) return 1
-  if (rules.some((r) => ['can-attack', 'can-cast', 'move-only'].includes(r.rule) && r.set !== true)) return 0.7
+  if (rules.some((r) => (['can-attack', 'can-cast'].includes(r.rule) && r.set !== true) || (r.rule === 'move-only' && r.set === true))) return 0.7
   if (rules.some((r) => ['single-action', 'blind'].includes(r.rule))) return 0.5
+  if ([on['turn.started'] ?? []].flat().some((h) => h.handler === 'suffer')) return 0.3
   if (rules.some((r) => r.rule === 'can-move' && r.set === false)) {
     if (id === undefined) return 0.5
     // Being stuck is nothing to somebody who shoots or casts, and everything to somebody who has to walk to their enemies.
@@ -178,17 +179,19 @@ function lift(w: World, feature: string): number {
   const gain = modifiers.reduce((sum, m) => sum + (typeof m.value === 'number' ? Math.max(0, m.value) * (m.stat.startsWith('skill') ? 0 : m.stat === 'speed' ? 0.05 : 1) : m.value.startsWith('-') ? 0 : 2), 0)
   return Math.min(1, gain * 0.05 + (on['attacks.assembling'] ? 0.45 : 0) + (on['attack.hit'] ? 0.3 : 0) + (rules.some((r) => r.rule === 'invisible') ? 0.4 : 0) + (reductions.length > 0 ? 0.2 : 0))
 }
+/** What it puts an end to, on whoever it is used on. */
+const cures = (action: Action): string[] => (action.handler === 'end-features' ? [action.params['features']].flat() : action.handler === 'shake-off' ? [action.params['feature']] : []).filter((f): f is string => typeof f === 'string')
 const features = (action: Action): string[] => [
   ...action.apply.filter((a) => a.to === 'target').map((a) => a.feature),
   ...(action.zone ? [action.zone.feature] : []),
   // Handlers say in their params which features they hand out.
-  ...(action.handler === 'end-features' ? [] : Object.values(action.params).filter((v): v is string => typeof v === 'string' && v.startsWith('feature.'))),
+  ...(cures(action).length > 0 ? [] : Object.values(action.params).filter((v): v is string => typeof v === 'string' && v.startsWith('feature.'))),
 ]
 /** Works as far as the weapon reaches: it is a blow with it, and maybe more. */
 const strikes = (action: Action): boolean => action.target.kind === 'creature' && action.target.range === 'weapon' && action.target.who === 'enemies'
 /** Whether anything in its data tells what it does. If not, its author has to say what it is `worth`. */
 export function canBeJudged(action: Action, w: Pick<World, 'content'>): boolean {
-  if (action.worth !== undefined || action.toggle !== undefined || action.damage.length > 0 || action.heal !== undefined || Array.isArray(action.params['features']) || strikes(action)) return true
+  if (action.worth !== undefined || action.toggle !== undefined || action.damage.length > 0 || action.heal !== undefined || cures(action).length > 0 || strikes(action)) return true
   return features(action).some((f) => grip(w as World, f) > 0 || lift(w as World, f) > 0)
 }
 export interface Use { option: AimedOption | SpellOption; aim: { targets?: string[]; at?: Point } }
@@ -267,7 +270,7 @@ export function useWorth(j: Judge, use: Use): { points: number; because: Reason[
     for (const id of hit) {
       const { hurt, hold, about } = effectOn(j, use, id)
       if (hurt === 0 && hold === 0) continue
-      if (own.includes(id)) { add('hits-friends', (-dials.comradeship * (2 * Math.min(hurt, w.hp(id) + 5) + hold * outputOf(j, id) * 1.5)) / unit, id); continue }
+      if (own.includes(id)) { add('hits-friends', (-(id === me && action.target.kind === 'self' ? 0.5 : dials.comradeship) * (2 * Math.min(hurt, w.hp(id) + 5) + hold * outputOf(j, id) * 1.5)) / unit, id); continue }
       if (++count > allowance) continue
       if (!w.isUp(id)) { add('cruel', (Math.min(hurt, unit) / unit) * dials.cruelty * 0.5, id); continue }
       if (hurt > 0) { const h = harm(j, id, hurt, about); add('damage', h.points * dials.cast, id); because.push(...h.because) }
@@ -283,9 +286,13 @@ export function useWorth(j: Judge, use: Use): { points: number; because: Reason[
       add('strengthens', ((gain * outputOf(j, id) * early * 0.6) / unit) * dials.boost, id)
     }
   }
-  const ends = Array.isArray(action.params['features']) ? (action.params['features'] as string[]) : []
-  if (ends.length > 0) for (const id of hit) if (own.includes(id) && ends.some((f) => w.has(id, f))) add('frees', (outputOf(j, id) * 1.5) / unit, id)
-  if (action.worth !== undefined && !features(action).some((f) => w.has(me, f))) {
+  // Its author can say what each of them is worth, for what looks harmless.
+  const ends = new Set(cures(action))
+  if (ends.size > 0) for (const id of hit) if (own.includes(id)) {
+    const bad = Object.values(w.state.instances).filter((i) => i.bearer.kind === 'creature' && i.bearer.id === id && ends.has(i.feature))
+    if (bad.length > 0) add('frees', (action.worth !== undefined ? w.value(action.worth, undefined, { casterLevel }, me) * bad.length : outputOf(j, id) * 1.5 * Math.max(...bad.map((i) => grip(w, i.feature))) * (action.params['save'] ? 0.6 : 1)) / unit, id)
+  }
+  if (action.worth !== undefined && ends.size === 0 && !features(action).some((f) => w.has(me, f))) {
     const worth = w.value(action.worth, undefined, { casterLevel }, me)
     const target = hit[0]
     if (use.aim.targets === undefined || (target !== undefined && own.includes(target) === (action.target.who !== 'enemies'))) add('useful', (worth / unit) * (action.handler === undefined ? 1 : dials.cast), target)

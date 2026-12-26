@@ -1,0 +1,6 @@
+id: feature.silver
+name: Silver
+text: Cuts devils and werewolves. Soft, so 1 point less damage, unless the weapon is blunt.
+kind: item-property
+tags: [counts-as-silver]
+modifiers: [{ stat: damage.weapon, value: -1, when: { all: [{ using: this-item }, { tag: [slashing, piercing] }, { not: { tag: bludgeoning } }] } }]

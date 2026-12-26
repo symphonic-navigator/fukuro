@@ -8,6 +8,7 @@ import {
   type Item, type Kind, type KindDef, type Leaning, type Listener, type Progression, type Skill, type TraitDef, type When,
   DAMAGE_TYPES, SCHOOLS,
 } from './schema.ts'
+import { ExperienceSchema, type Experience, type ExperienceSettings } from './experience.ts'
 import type { ActionContext, HandlerContext } from './world.ts'
 
 export interface Handler<M extends Moment = Moment, P extends z.ZodType = z.ZodType> {
@@ -60,6 +61,8 @@ export interface ContentPack {
   rules?: Record<string, RuleInfo>
   /** Ids of definitions from earlier packs that this one leaves out. It may define the same id again in its own way. */
   without?: string[]
+  /** The curve and the awards of a game. Later packs win, setting by setting. */
+  experience?: ExperienceSettings
 }
 export interface Issue {
   source: string
@@ -73,6 +76,7 @@ export interface Content {
   readonly handlers: ReadonlyMap<string, AnyHandler>
   readonly stats: Record<string, NameInfo>
   readonly rules: Record<string, RuleInfo>
+  readonly experience: Experience
   has(id: string): boolean
   all(): Definition[]
   ofKind<K extends Kind>(kind: K): DefinitionOf<K>[]
@@ -157,9 +161,11 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
     checkMeaning(definition, { definitions, handlers, stats, rules, ...names }, report)
   }
   const replaced = replacedSkills(definitions, (id, message) => issues.push({ source: sources.get(id)!, id, path: 'replaces', message }))
-  if (issues.length > 0) return { content: null, issues }
+  const experience = ExperienceSchema.safeParse(Object.assign({}, ...packs.map((pack) => pack.experience ?? {})))
+  for (const issue of experience.error?.issues ?? []) issues.push({ source: 'experience', id: issue.path.join('.') || 'the curve', path: '', message: issue.message })
+  if (issues.length > 0 || !experience.success) return { content: null, issues }
   for (const id of replaced.keys()) definitions.delete(id)
-  return { content: makeContent(definitions, handlers, stats, rules, replaced), issues }
+  return { content: makeContent(definitions, handlers, stats, rules, replaced, experience.data), issues }
 }
 
 /** Which skill has taken the place of which, followed to the end. */
@@ -430,7 +436,7 @@ function leaningProblems({ min, max, start, steps, alignment }: Leaning, report:
 export const asList = <T>(value: T | T[]): T[] => (Array.isArray(value) ? value : [value])
 export type { Listener }
 
-function makeContent(definitions: Map<string, Definition>, handlers: Map<string, AnyHandler>, stats: Record<string, NameInfo>, rules: Record<string, RuleInfo>, replaced: Map<string, string>): Content {
+function makeContent(definitions: Map<string, Definition>, handlers: Map<string, AnyHandler>, stats: Record<string, NameInfo>, rules: Record<string, RuleInfo>, replaced: Map<string, string>, experience: Experience): Content {
   const get = (id: string, ...kinds: Kind[]): Definition => {
     const found = definitions.get(id)
     if (!found || !kinds.includes(kindOf(id)!)) throw new Error(`there is no ${kinds.join(' or ')} "${id}"`)
@@ -446,8 +452,8 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
   for (const id of definitions.keys()) if (kindOf(id) === 'skill') names.set(id, [bareSkill(id)])
   for (const [old, id] of replaced) names.get(id)!.push(bareSkill(old))
   return {
-    fingerprint: fingerprint(definitions, handlers),
-    handlers, stats, rules,
+    fingerprint: fingerprint(definitions, handlers, experience),
+    handlers, stats, rules, experience,
     has: (id) => definitions.has(id),
     all: () => [...definitions.values()],
     ofKind: (kind) => [...definitions.values()].filter((d) => kindOf(d.id) === kind) as never[],
@@ -472,7 +478,7 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
 }
 
 /** Changes whenever content or handler code changes, so that an open question is not replayed with different rules. */
-function fingerprint(definitions: Map<string, Definition>, handlers: Map<string, AnyHandler>): string {
+function fingerprint(definitions: Map<string, Definition>, handlers: Map<string, AnyHandler>, experience: Experience): string {
   let a = 0x811c9dc5
   let b = 0x1b873593
   const feed = (text: string) => {
@@ -484,6 +490,7 @@ function fingerprint(definitions: Map<string, Definition>, handlers: Map<string,
   }
   for (const id of [...definitions.keys()].sort()) feed(JSON.stringify(definitions.get(id)))
   for (const name of [...handlers.keys()].sort()) feed(name + String(handlers.get(name)!.run))
+  feed(JSON.stringify(experience))
   return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0')
 }
 

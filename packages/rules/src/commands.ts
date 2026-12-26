@@ -5,6 +5,7 @@ import { equip, inSlot, rest, slotsFor, unequip } from './build.ts'
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import * as combat from './combat.ts'
 import { isAtHand, placeFor } from './containers.ts'
+import { LevelUpShape, levelProblem, levelUp } from './level.ts'
 import type { Content } from './content.ts'
 import type { GameEvent } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
@@ -643,6 +644,13 @@ export const COMMANDS = {
     turn: false,
     problem: (w, c) => (w.state.creatures[c.actor] ? null : 'someone in the list does not exist'),
     run: (w, c) => combat.fall(w, c.actor, c.feet, c.skill),
+  }),
+  'level-up': command({
+    doc: 'Takes the next level in a class, with everything to be chosen for it. Without "into" it only makes up for choices that were left open. Whatever is not chosen can be chosen later.',
+    schema: z.strictObject({ type: z.literal('level-up'), actor, ...LevelUpShape }),
+    turn: false,
+    problem: (w, c) => firstProblem(w.state.creatures[c.actor] ? null : 'someone in the list does not exist', w.state.encounter ? 'not during a fight' : null, () => levelProblem(w, c.actor, c)),
+    run: (w, c) => levelUp(w, c.actor, c),
   }),
   rest: command({
     doc: 'Sleep for eight hours. That heals everything, or by the rulebook 1 hit point per level.',

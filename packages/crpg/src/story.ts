@@ -1,8 +1,9 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, answer, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, leanOf, leanOfParty, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, whyNot, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
+import { addItem, answer, award, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, leanOf, leanOfParty, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, whyNot, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
 import { createStory, nameOf, readContent, type AnyHook, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
+import { earn, overcome } from './experience.ts'
 import { isFull, joinParty, leaveParty, sleepers } from './party.ts'
 import { newRun, type RunState } from './run.ts'
 import { OBJECT_STATES, STANCES, type Faction, type ObjectState, type Stance } from './scene.ts'
@@ -80,6 +81,10 @@ const EFFECTS = (night: RestOptions): NonNullable<StoryWords['effects']> => ({
     params: { gold: 'number' }, doc: 'The party pays. Ask with { fact: money, of: main, at-least: … } first: it never pays more than it has.',
     run(w, p) { const bag = container(w, BAG); bag.money = Math.max(0, bag.money - Math.max(0, Math.round(Number(p['gold']) * COPPER))) },
   },
+  experience: {
+    params: { 'fights?': 'number', 'each?': 'number' }, doc: 'The party gets experience. "fights": as much as for so many fights that fit it, such as 0.5. "each": so many points for every hero.',
+    run: (w, p) => award(w, { reason: 'story', fights: Number(p['fights'] ?? 0), each: Number(p['each'] ?? 0) }),
+  },
   rest: { params: {}, doc: 'The party sleeps for eight hours, those at home too. One night heals everything, if nothing says otherwise.', tells: 'rested', run: (w) => rest(w, sleepers(w.state), night) },
 })
 
@@ -140,6 +145,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
         arrive: { params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
         'set-object': { params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down.' },
+        overcome: { params: { character: 'character', 'times?': 'number' }, doc: 'The party has got the better of somebody without a fight. It is worth as much experience as beating them, and only once. "times": as if there were so many of them.' },
         'set-stance': { params: { faction: 'any', to: 'any' }, doc: 'What a faction thinks of the party from now on: ally, neutral, foe or extreme.' },
         'walk-off': { params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
       },
@@ -213,6 +219,9 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
         }
         case 'part': return { ...(creature === undefined ? world : edit(world, (w) => { leaveParty(w, creature); w.creature(creature).side = OTHERS; w.touch() })), here: [...without(world.here, character), character] }
         case 'arrive': return { ...world, here: [...without(world.here, character), character] }
+        case 'overcome':
+          if (creature === undefined) throw new Error(`${character} cannot be overcome: nobody has said which creature of the rules they are.`)
+          return overcome(world, content, [creature], 'story', Number(effect.with['times'] ?? 1))
         case 'set-object': {
           const [object, to] = [String(effect.with['object']), String(effect.with['to']) as ObjectState]
           if (!OBJECT_STATES.includes(to)) throw new Error(`"${to}" is no state of an object. Possible: ${OBJECT_STATES.join(', ')}.`)
@@ -267,6 +276,11 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
       if (rolled?.type !== 'check') throw new Error('The rules rolled no check.')
       const { success, natural, bonus, total } = rolled
       return { status: 'rolled', world: { ...world, game: check.seed === null ? result.state : { ...result.state, dice } }, success, natural: natural || null, bonus, total }
+    },
+    follow(world, deed) {
+      const { checks, quests } = content.experience
+      const fights = (deed.what === 'check' ? checks : quests) * deed.worth
+      return fights > 0 ? earn(world, content, `${deed.what}:${deed.id}`, { reason: deed.what, about: deed.id, fights }) : world
     },
     save: ({ game, ...rest }) => ({ ...rest, game: JSON.parse(saveGame(game, '')) as Json }) as unknown as Json,
     load(json) {

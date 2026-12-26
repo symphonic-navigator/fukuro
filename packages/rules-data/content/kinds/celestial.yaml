@@ -1,0 +1,4 @@
+id: kind.celestial
+name: Celestial
+text: Does not strike those who are down, does not leave its friends, and does not run.
+values: { cruelty: 0, courage: 0.9, comradeship: 2, teamwork: 0.8, flees: false, begs: false }

@@ -39,6 +39,10 @@ export const CreatureStateSchema = z.strictObject({
   })),
   feats: z.array(z.string()),
   skills: z.record(z.string(), z.number()),
+  /** What has been earned. Whoever begins at a higher level counts as having earned that level, see experienceOf(). */
+  experience: z.number().min(0).default(0),
+  /** Ability scores raised by levels, in order. The scores above hold them already. */
+  raised: z.array(z.enum(ABILITIES)).default([]),
   damage: z.number(),
   temporary: z.number(),
   abilityDamage: z.partialRecord(z.enum(ABILITIES), z.number()),

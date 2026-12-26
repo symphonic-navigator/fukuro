@@ -31,7 +31,7 @@ The first part of the id says what it is. One definition per file, the file is n
 | `class.` and `path.` | A table of levels (or mythic tiers) with features and choices | `classes/rogue` |
 | `archetype.` | Removes and adds features of a class or path | `archetypes/two-handed-fighter` |
 | `ancestry.` | Peoples | `ancestries/dwarf` |
-| `creature.` | Monsters | `creatures/ghoul` |
+| `creature.` | Monsters: [recipe](../cookbook/add-a-monster.md), [bosses](../cookbook/build-a-boss.md) | `creatures/ghoul`, `creatures/hell-hound` |
 | `kind.` and `trait.` | How creatures think in a fight, whom nobody leads: [recipe](../cookbook/say-how-enemies-think.md) | `kinds/goblin`, `traits/coward` |
 | `leaning.` | A number between two ends that heroes move along, such as from hell to heaven: [recipe](../cookbook/add-a-leaning.md) | `leanings/heaven-and-hell` |
 | `skill.` | Skills. A game can drop, merge and replace them: [recipe](../cookbook/add-a-skill.md) | `skills/perception` |
@@ -89,7 +89,7 @@ A spell is an action with `spell:`; putting a class into `lists` is all it takes
 
 ## Classes, paths, archetypes
 
-The number in `table` is the level (or tier), and everything listed there is gained at it. A feature that grows does so by itself: Sneak Attack is one feature with `floor((class.rogue + 1) / 2)`. `choices` are picks by tag: `talent: { at: [2, 4], tag: rogue-talent }`. So a new talent only needs that tag. A hero takes a path like a class: `classes: [{ id: class.fighter, level: 5 }, { id: path.moon, level: 2 }]`.
+The number in `table` is the level (or tier), and everything listed there is gained at it. A feature that grows does so by itself: Sneak Attack is one feature with `floor((class.rogue + 1) / 2)`. `choices` are picks by tag: `talent: { at: [2, 4], tag: rogue-talent }`. So a new talent only needs that tag. `skillPoints` is what a level gives before Intelligence; an ancestry can add `bonusSkills` and `bonusFeats`. A hero takes a path like a class: `classes: [{ id: class.fighter, level: 5 }, { id: path.moon, level: 2 }]`.
 
 Archetypes fit together as long as they don't remove the same feature.
 
@@ -130,7 +130,7 @@ t.dice(15, 4, 5).do({ type: 'attack', actor: a, target: b })  // the next dice; 
 expect(t.happened('damage')[0]?.amount).toBe(16)
 ```
 
-[`content.test.ts`](../../packages/rules-data/test/content.test.ts) has an example for almost every kind of thing. `pnpm sim --heroes fighter:3 --monsters "orc*2" --seed 7` tells a whole fight, `--heroes fighter:5+path.moon:2` adds a path.
+[`content.test.ts`](../../packages/rules-data/test/content.test.ts) has an example for almost every kind of thing. `pnpm sim --heroes fighter:3 --monsters "orc*2" --seed 7` tells a whole fight, `--heroes fighter:5+path.moon:2` adds a path. How many of each creature a party can take: [balance.md](balance.md), measured with `pnpm balance`.
 
 ## House rules for content
 

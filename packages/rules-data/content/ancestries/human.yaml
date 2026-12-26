@@ -1,8 +1,9 @@
 id: ancestry.human
 name: Human
-text: Adaptable and ambitious. One extra feat and a bonus to one ability of choice.
+text: Adaptable and ambitious. One extra feat, more skills and a bonus to one ability of choice.
 size: medium
 speed: 30
 subtypes: [human]
 freeScore: true
 bonusFeats: 1
+bonusSkills: 1

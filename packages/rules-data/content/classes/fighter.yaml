@@ -5,6 +5,7 @@ hitDie: 10
 bab: full
 goodSaves: [fort]
 skills: [climb, craft, handle-animal, intimidate, knowledge-dungeoneering, knowledge-engineering, profession, ride, survival, swim]
+skillPoints: 2
 table:
   1: [feature.simple-weapons, feature.martial-weapons, feature.light-armor, feature.medium-armor, feature.heavy-armor, feature.shields, feature.tower-shields]
   2: [feature.bravery]

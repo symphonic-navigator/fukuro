@@ -107,7 +107,7 @@ nodes:
         text: (Throw the sausage out into the night.)
         summary: The player lures the rats away with a sausage.
         when: { held: item.sausage }
-        effects: [{ take: item.sausage }, { fate: character.fat-rat, becomes: departed }]
+        effects: [{ take: item.sausage }, { do: overcome, with: { character: character.fat-rat, times: 2 } }, { fate: character.fat-rat, becomes: departed }]
         to: rats-leave
       - { id: leave-rats~01ee6v, text: "(Step back slowly.)", leave: true }
   - { id: rats-leave~4ygt5l, text: "(They think about it. Then they are gone, in a wide curve and not quite around the table.)", to: end }

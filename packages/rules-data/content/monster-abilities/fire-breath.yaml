@@ -1,0 +1,8 @@
+id: feature.fire-breath
+name: Fire Breath
+text: Breathes a cone of fire, once every 2d4 rounds.
+kind: monster-ability
+actions: [action.fire-breath]
+resources: { breath: { max: 1, per: combat } }
+state: { wait: 0 }
+on: { turn.started: { handler: recharge, params: { uses: breath, dice: 2d4 } } }
