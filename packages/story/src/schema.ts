@@ -291,7 +291,7 @@ export const QuestSchema = z.strictObject({
   missed: z.enum(['known', 'all', 'none']).optional(),
 })
 export type QuestDef = z.infer<typeof QuestSchema>
-export const ReactionSchema = z.strictObject({ id: idOf('reaction'), ...Common, when: ConditionSchema, effects: Effects, /** Only the first time in the whole game. */ once: z.boolean().default(false) })
+export const ReactionSchema = z.strictObject({ id: idOf('reaction'), ...Common, when: ConditionSchema, effects: Effects, /** Only the first time in the whole game. */ once: z.boolean().default(false), /** Every time something the condition asks for with `happened` happens, as long as the rest of it is met. Not only when it becomes true. */ again: z.boolean().default(false) })
 export type ReactionDef = z.infer<typeof ReactionSchema>
 
 export const ContributionSchema = z.strictObject({
@@ -422,6 +422,13 @@ export const SettingsSchema = z.strictObject({
   trade: z.strictObject({ asks: z.number().min(0).default(1), ratio: z.number().min(0).default(0.5) }).default({ asks: 1, ratio: 0.5 }),
   /** For the game: whether the party can carry only so much. */
   'bag-limit': z.boolean().default(true),
+  /** For the game: what a night gives back. "all" is everything, "rulebook" 1 hit point per level. */
+  night: z.enum(['all', 'rulebook']).default('all'),
+  /** For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. */
+  rest: z.enum(['anywhere', 'camps', 'nowhere']).default('anywhere'),
+  swap: z.enum(['anywhere', 'camps', 'nowhere']).default('camps'),
+  /** For the game: how many companions come along at once. Without it, as many as there are. */
+  'party-size': z.number().int().min(1).optional(),
   /** Contribution → priority. Overrules what the contribution says itself. */
   priorities: z.record(z.string(), z.number()).default({}),
   /** A module that exports "host" and "casts". Without it the reference host is used. */

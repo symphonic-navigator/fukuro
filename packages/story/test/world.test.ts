@@ -87,6 +87,19 @@ describe('reactions', () => {
     const p = new Play(COUNTING.replace('summary', 'once: true, summary')).get('item.key').lose('item.key').get('item.key')
     expect(p.count()).toBe(1)
   })
+  it('"again" means every time it happens, as long as the rest is met', () => {
+    const p = new Play('{ id: reaction.a, summary: Counts., again: true, when: { all: [{ happened: entered, with: { place: place.crypt } }, { held: item.key }] }, effects: [{ change: state.count, by: 1 }] }')
+    const enter = (place = 'place.crypt') => p.report({ type: 'entered', place })
+    enter()
+    expect(p.count()).toBe(0)
+    // The key alone is not enough: nobody has entered just now.
+    p.get('item.key')
+    expect(p.count()).toBe(0)
+    enter()
+    enter()
+    enter('place.tower')
+    expect(p.count()).toBe(2)
+  })
   it('all see the same picture, and what they cause is seen in the next round', () => {
     const p = new Play(`
 { id: reaction.a, summary: First., when: { held: item.key }, effects: [{ set: state.alarm, to: true }] }
