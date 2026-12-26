@@ -262,6 +262,19 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
       ctx.applyFeature(mover, ctx.params.feature, { source: ctx.instance.source, ends: structuredClone(ctx.instance.ends), state: { dc } })
     },
   }),
+  defineHandler({
+    name: 'more-experience', on: 'experience.gaining',
+    doc: 'Changes the experience the bearer gets: times `factor`, then plus `add`. `reasons` limits it to some of fight, check, discovery, quest and story.',
+    params: z.strictObject({ factor: z.number().min(0).default(1), add: Amount.default(0), reasons: z.array(z.enum(['fight', 'check', 'discovery', 'quest', 'story'])).optional() }),
+    run(ctx, event) {
+      const { factor, add, reasons } = ctx.params
+      if (!reasons || reasons.includes(event.reason)) event.amount = event.amount * factor + ctx.value(add)
+    },
+  }),
+  defineHandler({
+    name: 'other-pace', on: 'level.costing', doc: 'The bearer needs more or less experience for each level: times `factor`.', params: z.strictObject({ factor: z.number().positive() }),
+    run(ctx, event) { event.experience *= ctx.params.factor },
+  }),
 ]
 
 /** Tears itself loose: the better of combat maneuver bonus and Escape Artist against the DC. */

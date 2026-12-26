@@ -3,24 +3,17 @@ import type { SceneCreature } from '@fukuro/crpg'
 import { ABILITIES, ALIGNMENTS, assembleProgression, checkBuild, choiceOptions, look, spellbooks, spellLevelIn, splitChoice, type HeroSpec } from '@fukuro/rules'
 import { hero, HEROES } from '@fukuro/rules-data'
 import { useMemo, useState } from 'react'
+import { optionsAfter } from '../game/level.ts'
 import { content, type Studio } from '../studio.ts'
-import { Field, Pick, Section, type Choice } from './parts.tsx'
+import { Field, Pick, Section } from './parts.tsx'
 
 const byName = <T extends { name: string }>(list: T[]): T[] => [...list].sort((a, b) => (a.name < b.name ? -1 : 1))
-const SCHOOLS = ['abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation']
-/** What has to be named for a feat, such as the weapon of Weapon Focus. */
-function optionsAfter(feature: string): Choice[] | null {
-  const { tags } = content.feature(feature)
-  if (tags.includes('needs-weapon')) return byName(content.ofKind('item').filter((i) => i.weapon)).map((i) => ({ value: i.id, label: i.name }))
-  if (tags.includes('needs-school')) return SCHOOLS.map((s) => ({ value: s, label: s }))
-  return null
-}
 function FeaturePick({ value, options, onPick, label }: { value: string; options: string[]; onPick: (value: string) => void; label: string }) {
   const [id, choice] = value ? splitChoice(value) : ['', null]
-  const after = id ? optionsAfter(id) : null
+  const after = id ? optionsAfter(content, id) : null
   return (
     <span className="grid min-w-0 gap-1">
-      <Pick label={label} value={id} empty="Not chosen" onPick={(v) => onPick(v === '' ? '' : optionsAfter(v) ? `${v}:${optionsAfter(v)![0]!.value}` : v)} options={byName(options.map((o) => content.feature(o))).map((f) => ({ value: f.id, label: f.name, title: f.text ?? '' }))} />
+      <Pick label={label} value={id} empty="Not chosen" onPick={(v) => onPick(v === '' ? '' : optionsAfter(content, v) ? `${v}:${optionsAfter(content, v)![0]!.value}` : v)} options={byName(options.map((o) => content.feature(o))).map((f) => ({ value: f.id, label: f.name, title: f.text ?? '' }))} />
       {after && <Pick label={`${label}: for what`} value={choice ?? ''} onPick={(v) => onPick(`${id}:${v}`)} options={after} />}
     </span>
   )
@@ -84,7 +77,7 @@ export function HeroSheet({ studio, entry, id }: { studio: Studio; entry: SceneC
         <p className="text-[15px] text-dim">Before the changes of the ancestry.</p>
         {free && <Field label="+2 goes to"><Pick label="Free bonus" value={spec.freeScore ?? 'str'} onPick={(v) => change((h) => { h.freeScore = v as 'str' })} options={ABILITIES.map((a) => ({ value: a, label: a.toUpperCase() }))} /></Field>}
         {(spec.feats ?? []).map((feat, i) => <FeaturePick key={i} label={`Feat ${i + 1}`} value={feat} options={feats} onPick={(v) => change((h) => { if (v) h.feats![i] = v; else h.feats!.splice(i, 1) })} />)}
-        <Pick label="Add a feat" value="" empty="Add a feat" onPick={(v) => { if (v) change((h) => { h.feats = [...(h.feats ?? []), optionsAfter(v) ? `${v}:${optionsAfter(v)![0]!.value}` : v] }) }} options={byName(feats.map((f) => content.feature(f))).map((f) => ({ value: f.id, label: f.name, title: f.text ?? '' }))} />
+        <Pick label="Add a feat" value="" empty="Add a feat" onPick={(v) => { if (v) change((h) => { h.feats = [...(h.feats ?? []), optionsAfter(content, v) ? `${v}:${optionsAfter(content, v)![0]!.value}` : v] }) }} options={byName(feats.map((f) => content.feature(f))).map((f) => ({ value: f.id, label: f.name, title: f.text ?? '' }))} />
       </Section>
       {facts.books.map(({ book, name, spells }) => {
         const own = spec.spells?.[book.id] ?? {}

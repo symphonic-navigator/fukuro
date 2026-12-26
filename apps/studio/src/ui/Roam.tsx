@@ -88,8 +88,8 @@ function Company({ studio, tale }: { studio: Studio; tale: Tale }) {
           const share = p.hp / Math.max(1, p.max)
           return (
             <PartyCard key={id} id={id} name={p.name} face={p.face} picture={pictureOf(studio, p)} back={p.back} health={share} hp={p.dead ? 'dead' : `${p.hp}/${p.max}`} color={healthColor(share)} effects={p.effects}
-              selected={id === tale.leader} down={!p.up} note={tale.isAlone(id) ? `${p.name} waits here` : id === tale.leader ? `${p.name} goes first and does the talking` : p.name}
-              onPress={() => { if (id === desk.selected) studio.stage?.focus(id); else desk.select(id) }} onOpen={() => desk.open('hero')} />
+              selected={id === tale.leader} down={!p.up} waiting={p.level ? { glyph: 'grow', name: p.level } : undefined} note={p.level ? `${p.name}: ${p.level} (K)` : tale.isAlone(id) ? `${p.name} waits here` : id === tale.leader ? `${p.name} goes first and does the talking` : p.name}
+              onPress={() => { if (id === desk.selected) studio.stage?.focus(id); else desk.select(id) }} onOpen={() => desk.open(p.level ? 'level' : 'hero')} />
           )
         })}
       </div>

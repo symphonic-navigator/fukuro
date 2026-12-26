@@ -24,7 +24,9 @@ Use them under `on:` in a feature.
 | `hurt-bearer` | any where something happens | The bearer loses hit points, past all resistances. | `dice?`: string, `amount?`: number,string |
 | `limit-tag` | `feature.applying` | While this feature is there, no other one with the tag takes hold. Listen with `as: target`. | `tag`: string |
 | `mirror-image` | `attack.hit` | The hit may strike one of state.images doubles instead. |  |
+| `more-experience` | `experience.gaining` | Changes the experience the bearer gets: times `factor`, then plus `add`. `reasons` limits it to some of fight, check, discovery, quest and story. | `factor?`: number, `add?`: number,string, `reasons?`: list of fight or check or discovery or quest or story |
 | `offer-action` | `actions.listing` | Everyone else within reach may use an action on the bearer, such as waking it. Listen with `as: anyone`. | `action`: string, `feet?`: number,string |
+| `other-pace` | `level.costing` | The bearer needs more or less experience for each level: times `factor`. | `factor`: number |
 | `parry` | `attack.hit` | Offers an attack roll against the one that has just hit in melee; a higher result turns the hit into a miss. Costs one use of a resource. Listen with `as: target`. | `uses`: string |
 | `poison` | `feature.applied`, `turn.started` | Ability damage to the bearer. A save against state.dc ends it; `first` is the dose right after the bite, which has already had its save. | `ability`: str or dex or con or int or wis or cha, `dice`: string, `first?`: boolean |
 | `regeneration` | `creature.dying` | Cannot die unless state.burned is set. |  |
@@ -93,6 +95,7 @@ Use them as `stat:` in a modifier.
 | `fast-healing` | Hit points regained at the start of each turn. |
 | `level` | Character level or hit dice, negative levels included. |
 | `bab` | Base attack bonus. |
+| `challenge` | Challenge rating, which decides how much experience it is worth to beat this creature. By the stat block, or by class levels and half the mythic tier. |
 | `mythic.tier` | Sum of all mythic tiers. |
 | `save.all` | All three saves. |
 | `save.fort` | Fortitude saves. |
@@ -286,3 +289,6 @@ Use them as `rule:` with `set:` or `add:`.
 | `spellbooks.assembling` | `who` | The spellbooks of a creature are put together. Add, merge, replace or remove books. |
 | `progression.assembling` | `who` | The level table of a class or path is put together, after archetypes. |
 | `choices.listing` | `who` | The options for a choice are listed. Add or remove feature ids. |
+| `level.costing` | `who` | How much experience a level asks for in all, by the curve of the game. Change `experience`. |
+| `experience.gaining` | `who` | A hero is about to get experience; change `amount`. `reason` is fight, check, discovery, quest or story, `about` says which. |
+| `level.gained` | `who` | A hero has gone up a level, choices included. `into` is the class. |

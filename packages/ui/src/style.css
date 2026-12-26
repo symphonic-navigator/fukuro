@@ -58,6 +58,7 @@
 .ui-card-foot small { font-size: 12px; color: #c3ada4; }
 .ui-card-foot .ui-meter { grid-column: 1 / -1; margin-top: 3px; }
 .ui-card-left { position: absolute; top: 4px; right: 4px; display: flex; gap: 3px; padding: 3px 4px; border-radius: 8px; background: #120b0bcc; }
+.ui-card-waiting { position: absolute; top: 4px; right: 4px; display: grid; padding: 3px; border-radius: 50%; color: #241503; background: #f0c35a; box-shadow: 0 0 0 1.5px #120b0b; }
 .ui-card-effects { position: absolute; top: 4px; left: 4px; display: grid; gap: 2px; --ui-hollow: #120b0b; filter: drop-shadow(0 0 2px #000); }
 
 .ui-wheel { position: relative; width: min(400px, 88vmin); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--ui-ground) 95%, transparent) 0 30%, color-mix(in srgb, var(--ui-panel) 93%, transparent) 31% 68%, transparent 71%); color: var(--ui-ink); }

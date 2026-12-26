@@ -95,6 +95,8 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 
 **Skills:** all 35 of the rulebook are there. A game can drop some, merge several into one, and add its own, with code if need be: [recipe](docs/cookbook/add-a-skill.md). Dialogues and quests can [ask for a check](docs/cookbook/ask-for-a-skill-check.md).
 
+**Experience and levels:** fights, quests, checks and discoveries give experience, and a page in the heroes' window takes the choices. The curve has one dial, or takes your own numbers: [recipe](docs/cookbook/set-the-pace-of-levels.md), [design](docs/specs/2026-12-26-experience-and-levels-design.md).
+
 Where the rules are ambiguous, [docs/rulings](docs/rulings/README.md) says what we chose.
 
 What the engine can bend and how: [docs/stress-test.md](docs/stress-test.md).
