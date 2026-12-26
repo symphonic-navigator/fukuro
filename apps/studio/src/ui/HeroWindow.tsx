@@ -2,7 +2,7 @@
 import type { Ability, Group } from '@fukuro/crpg'
 import { SLOTS } from '@fukuro/rules'
 import { Glyph, Keycap, Pages, Portrait, Slot, type Page } from '@fukuro/ui'
-import type { ComponentType } from 'react'
+import { useState, type ComponentType } from 'react'
 import type { PageId } from '../game/desk.ts'
 import { markOf, symbolOf } from '../game/symbols.ts'
 import { content, type Studio } from '../studio.ts'
@@ -11,7 +11,9 @@ import { carrierOf, landOn } from './Dock.tsx'
 import { describeItem, fitsInto, SLOT_NAMES } from './items.ts'
 import { Numbers } from './Numbers.tsx'
 import { Pick } from './parts.tsx'
-import { personOf } from './people.tsx'
+import { kinOf } from '../game/kin.ts'
+import { PortraitWindow } from './PortraitWindow.tsx'
+import { personOf, pictureOf } from './people.tsx'
 
 interface PageProps { studio: Studio; id: string }
 const PAGES_SHOWN: (Page & { id: PageId; view: ComponentType<PageProps> })[] = [
@@ -31,7 +33,7 @@ export function HeroWindow({ studio }: { studio: Studio }) {
   return (
     <div className="hero-window">
       <Pages
-        title={shown.creatures[selected]!.name} pages={PAGES_SHOWN} page={page} onPage={(id) => desk.open(id as PageId)} people={party.map((id) => { const p = personOf(shown, id); return { id, name: p.name, face: p.face } })} person={selected} onPerson={(id) => desk.select(id)} onClose={() => desk.close()}
+        title={shown.creatures[selected]!.name} pages={PAGES_SHOWN} page={page} onPage={(id) => desk.open(id as PageId)} people={party.map((id) => { const p = personOf(shown, id); return { id, name: p.name, face: p.face, picture: pictureOf(studio, p) } })} person={selected} onPerson={(id) => desk.select(id)} onClose={() => desk.close()}
         keys={active ? { pages: [cap('lb'), cap('rb')], people: [cap('lt'), cap('rt')] } : undefined}
       ><View studio={studio} id={selected} /></Pages>
     </div>
@@ -99,14 +101,24 @@ function Book({ studio, id, chapters }: PageProps & { chapters: (kit: Ability[])
 function HeroPage({ studio, id }: PageProps) {
   const session = studio.session!
   const { shown } = session.snapshot
+  const [painting, setPainting] = useState(false)
   const creature = shown.creatures[id]!
   const person = personOf(shown, id)
   const classes = creature.progressions.filter((p) => p.id.startsWith('class.')).map((p) => `${content.progression(p.id).name} ${p.level}`).join(', ')
+  const picture = studio.pictureOf(id, person.hp / Math.max(1, person.max), true)
+  const entry = session.scene.creatures.find((c) => session.ids[c.key] === id)
   const kin = creature.ancestry ? content.ancestry(creature.ancestry).name : creature.definition ? content.creature(creature.definition).type : ''
   return (
     <div className="grid items-start gap-5 sm:grid-cols-[220px_minmax(0,1fr)]">
       <div className="grid gap-3">
-        <div className="aspect-[5/6] overflow-hidden rounded"><Portrait face={person.face} name={person.name} back={person.back} /></div>
+        <div className={`overflow-hidden rounded ${picture ? 'aspect-[5/7]' : 'aspect-[5/6]'}`}><Portrait face={person.face} picture={picture} name={person.name} back={person.back} /></div>
+        <button className="btn" onClick={() => setPainting(true)}>{picture ? 'Change the portrait' : 'Give a portrait'}</button>
+        {painting && (
+          <PortraitWindow
+            studio={studio} name={person.name} kin={kinOf(shown, id, content)} face={person.face} back={person.back} portrait={session.portraits[id] ?? null} character={entry}
+            onDone={(portrait) => { studio.setPortrait(id, portrait); setPainting(false) }} onClose={() => setPainting(false)}
+          />
+        )}
         <p className="text-lg"><b>{kin}</b>{classes && <span className="block">{classes}</span>}</p>
         {person.effects.length > 0 && <ul className="grid gap-1">{person.effects.map((e, i) => <li key={i} className="flex items-center gap-2"><Glyph name={e.glyph} color={e.color} size={20} />{e.name}</li>)}</ul>}
         <div className="flex gap-1" role="group" aria-label="Played by">{(['player', 'ai'] as const).map((c) => <button key={c} className="btn flex-1 px-1" aria-pressed={creature.controller === c} onClick={() => session.setController(id, c)}>{c === 'ai' ? 'Computer' : 'I play'}</button>)}</div>

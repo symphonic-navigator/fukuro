@@ -134,7 +134,7 @@ test('hidden things are placed, moved, changed and removed like everything else'
   editor.remove()
   expect(editor.scene.secrets.map((s) => s.key)).toEqual(['secret-2'])
   editor.undo()
-  expect(readScene(writeScene(editor.scene), content)).toEqual({ ok: true, scene: editor.scene })
+  expect(readScene(writeScene(editor.scene), content)).toMatchObject({ ok: true, scene: editor.scene })
 })
 test('every scene of the repository hides things with skills that exist', () => {
   const folder = new URL('../../../scenes/', import.meta.url)

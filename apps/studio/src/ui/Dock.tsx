@@ -7,7 +7,7 @@ import type { Desk } from '../game/desk.ts'
 import { markOf, symbolOf } from '../game/symbols.ts'
 import { content, type Studio } from '../studio.ts'
 import { AbilityFacts } from './ability.tsx'
-import { healthColor, personOf } from './people.tsx'
+import { healthColor, personOf, pictureOf } from './people.tsx'
 
 /** Dragging with the mouse ends in the same place as taking and putting with a controller: on the desk. */
 const carriers = new WeakMap<Desk, Carrier<Shortcut>>()
@@ -97,7 +97,7 @@ export function Dock({ studio }: { studio: Studio }) {
           const target = commander.aimsAt(id)
           return (
             <PartyCard
-              key={id} id={id} name={p.name} face={p.face} back={p.back} health={share} hp={p.dead ? 'dead' : `${p.hp}/${p.max}`} color={healthColor(share)} effects={p.effects} left={turnOf(id)}
+              key={id} id={id} name={p.name} face={p.face} picture={pictureOf(studio, p)} back={p.back} health={share} hp={p.dead ? 'dead' : `${p.hp}/${p.max}`} color={healthColor(share)} effects={p.effects} left={turnOf(id)}
               selected={id === selected} acting={id === actor || (busy && id === current)} ready={group.includes(id) && id !== actor} down={!p.up}
               note={target ? `Aim at ${p.name}` : group.includes(id) && id !== actor ? `${p.name} can act now` : p.name}
               onPress={() => { if (target) commander.clickOn(id); else if (id === selected) studio.stage?.focus(id); else desk.select(id) }} onOpen={() => { if (!target) desk.open('hero') }}

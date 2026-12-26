@@ -2,8 +2,8 @@
 import bundled from 'virtual:scenes'
 
 /** With the development server and in the desktop program, scenes are files in the folder. */
-const FOLDER = import.meta.env.DEV || location.protocol === 'fukuro:'
-const HEADERS = { 'x-fukuro': 'studio' }
+export const FOLDER = import.meta.env.DEV || location.protocol === 'fukuro:'
+export const HEADERS = { 'x-fukuro': 'studio' }
 
 /** The browser's store may be missing or refuse, for example inside a frame. Then nothing is kept, and nothing breaks. */
 export function recall<T>(key: string, fallback: T): T {
@@ -49,9 +49,9 @@ export const storeSave = (slot: SaveSlot): boolean => keep('saves', [slot, ...li
 export const dropSave = (name: string): boolean => keep('saves', listSaves().filter((s) => s.name !== name))
 
 /** Works where pages may start downloads; elsewhere the text can be copied. */
-export function download(name: string, text: string): void {
+export function download(name: string, content: string | Blob): void {
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
+  link.href = URL.createObjectURL(typeof content === 'string' ? new Blob([content], { type: 'text/plain' }) : content)
   link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)

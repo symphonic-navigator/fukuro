@@ -1,4 +1,6 @@
 // A drawn stand-in for a portrait, from the same words that describe the figure on the table. A picture, if there is one, wins.
+import { useRef } from 'react'
+
 export interface Face {
   kind?: 'humanoid' | 'beast' | 'spider'
   skin?: string; hair?: string; cloth?: string; trim?: string; eyes?: string
@@ -11,10 +13,7 @@ export interface Picture { src: string; frame?: { x: number; y: number; side: nu
 const shade = (color: string, by: number) => `color-mix(in oklab, ${color}, ${by < 0 ? 'black' : 'white'} ${Math.abs(by)}%)`
 
 export function Portrait({ face, picture, name, back = '#3a262a' }: { face: Face; picture?: Picture | undefined; name: string; back?: string }) {
-  if (picture) {
-    const { x, y, side } = picture.frame ?? { x: 0, y: 0, side: 1 }
-    return <svg className="ui-portrait" viewBox={`${x * 5} ${y * 7} ${side * 5} ${picture.frame ? side * 5 : 7}`} preserveAspectRatio="xMidYMid slice" role="img" aria-label={name}><image href={picture.src} width="5" height="7" preserveAspectRatio="xMidYMid slice" /></svg>
-  }
+  if (picture) return <Painted picture={picture} name={name} />
   const { kind = 'humanoid' } = face
   return (
     <svg className="ui-portrait" viewBox="0 0 64 72" preserveAspectRatio="xMidYMid slice" role="img" aria-label={name}>
@@ -22,6 +21,20 @@ export function Portrait({ face, picture, name, back = '#3a262a' }: { face: Face
       <circle cx="32" cy="26" r="30" fill={shade(back, 16)} />
       {kind === 'humanoid' ? <Humanoid {...face} /> : kind === 'spider' ? <Spider {...face} /> : <Beast {...face} />}
       <path d="M0 72V58Q32 68 64 58V72Z" fill="#0005" />
+    </svg>
+  )
+}
+/** When the picture changes, for example to a wounded face, the new one fades in over the old one. */
+function Painted({ picture: { src, frame }, name }: { picture: Picture; name: string }) {
+  const last = useRef({ now: src, before: null as string | null })
+  if (last.current.now !== src) last.current = { now: src, before: last.current.now }
+  const { before } = last.current
+  const { x, y, side } = frame ?? { x: 0, y: 0, side: 1 }
+  const box = { width: 5, height: 7, preserveAspectRatio: 'xMidYMid slice' }
+  return (
+    <svg className="ui-portrait" viewBox={`${x * 5} ${y * 7} ${side * 5} ${frame ? side * 5 : 7}`} preserveAspectRatio="xMidYMid slice" role="img" aria-label={name}>
+      {before && <image href={before} {...box} />}
+      <image key={src} href={src} {...box} className={before ? 'ui-portrait-new' : undefined} />
     </svg>
   )
 }

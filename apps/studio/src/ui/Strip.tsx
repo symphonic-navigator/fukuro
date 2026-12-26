@@ -2,7 +2,7 @@
 import { currentActor } from '@fukuro/rules'
 import { Meter, Portrait } from '@fukuro/ui'
 import type { Studio } from '../studio.ts'
-import { personOf } from './people.tsx'
+import { personOf, pictureOf } from './people.tsx'
 
 export function Strip({ studio }: { studio: Studio }) {
   const commander = studio.commander!
@@ -32,7 +32,7 @@ export function Strip({ studio }: { studio: Studio }) {
                   key={id} className="strip-one" aria-current={id === current} data-target={target || undefined} data-out={!person.up || undefined} title={`${person.name}, ${person.dead ? 'dead' : `${person.hp} of ${person.max} hit points`}`} aria-label={person.name}
                   onPointerEnter={(e) => { if (e.pointerType !== 'touch') commander.pointAt(id) }} onPointerLeave={() => commander.point(null)}
                   onClick={() => { if (target) commander.clickOn(id); else { studio.inspect(id); studio.stage?.focus(id) } }}
-                ><Portrait face={person.face} name="" back={person.back} /><Meter value={person.hp / Math.max(1, person.max)} color={person.color} /></button>
+                ><Portrait face={person.face} picture={pictureOf(studio, person)} name="" back={person.back} /><Meter value={person.hp / Math.max(1, person.max)} color={person.color} /></button>
               )
             })}
           </li>

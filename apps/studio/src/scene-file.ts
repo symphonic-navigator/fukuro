@@ -1,10 +1,11 @@
 // Scenes as YAML files. A hero may be written out, or named as a ready-made one with a level: "fighter 3".
 import { SceneSchema, type Scene } from '@fukuro/crpg'
+import { packed, readPictures, type Pictures } from '@fukuro/portraits'
 import type { Content } from '@fukuro/rules'
 import { hero, HEROES } from '@fukuro/rules-data'
 import { parse, stringify } from 'yaml'
 
-export type ReadScene = { ok: true; scene: Scene } | { ok: false; problem: string }
+export type ReadScene = { ok: true; scene: Scene; pictures: Pictures } | { ok: false; problem: string }
 export function readScene(text: string, content: Content): ReadScene {
   let raw: any
   try {
@@ -18,6 +19,9 @@ export function readScene(text: string, content: Content): ReadScene {
     if (!HEROES[kind]) return { ok: false, problem: `There is no ready-made hero "${kind}". There are: ${Object.keys(HEROES).join(', ')}.` }
     entry.hero = hero(kind, Number(level) || 1)
   }
+  // The pictures of the portraits lie at the end of the file and are not a part of the scene.
+  const pictures = readPictures(raw?.pictures)
+  if (typeof raw === 'object' && raw !== null) delete raw.pictures
   const result = SceneSchema.safeParse(raw)
   if (!result.success) {
     const [issue] = result.error.issues
@@ -31,7 +35,14 @@ export function readScene(text: string, content: Content): ReadScene {
     ...(c.monster ? [c.monster] : []), ...(c.equipment ?? []).map((e) => e.item), ...(c.hero ? [c.hero.ancestry, ...c.hero.classes.flatMap((p) => [p.id, ...(p.archetypes ?? [])]), ...(c.hero.feats ?? []).map((f) => f.split(':')[0]!), ...(c.hero.equipment ?? []).map((e) => e.item)] : []),
   ]).concat(scene.items.map((i) => i.item)).find((id) => !content.has(id))
   if (unknown) return { ok: false, problem: `The scene uses ${unknown}, which does not exist here.` }
-  return { ok: true, scene }
+  return { ok: true, scene, pictures }
 }
-export const writeScene = (scene: Scene): string => stringify(scene, { lineWidth: 140, aliasDuplicateObjects: false })
+export const portraitsIn = (scene: Scene) => scene.creatures.flatMap((c) => (c.portrait ? [c.portrait] : []))
+/** With `find`, the pictures of the portraits are written along. */
+export function writeScene(scene: Scene, find: (id: string) => string | undefined = () => undefined): string {
+  const text = stringify(scene, { lineWidth: 140, aliasDuplicateObjects: false })
+  const pictures = packed(portraitsIn(scene), find)
+  // Not with `stringify`: it would look through megabytes for places to break the line.
+  return Object.keys(pictures).length === 0 ? text : `${text}pictures:\n${Object.entries(pictures).map(([id, picture]) => `  "${id}": ${picture}\n`).join('')}`
+}
 export const fileName = (name: string): string => name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^the-|^-|-$/g, '') || 'scene'

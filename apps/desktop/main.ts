@@ -2,7 +2,9 @@
 import { readFile } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, protocol, shell } from 'electron'
+import { app, BrowserWindow, net, protocol, safeStorage, shell } from 'electron'
+import { DESK_LIMIT, PainterDesk } from '../studio/painter-desk.ts'
+import { keysIn } from '../studio/painter-keys.ts'
 import { answer } from '../studio/scenes-folder.ts'
 
 const PAGES = fileURLToPath(new URL('../studio/dist', import.meta.url))
@@ -13,10 +15,23 @@ const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javas
 protocol.registerSchemesAsPrivileged([{ scheme: 'fukuro', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+/** Holds the key of the painter, encrypted by the system where it can do that. */
+let desk: PainterDesk | null = null
+function painterDesk(): PainterDesk {
+  const safe = safeStorage.isEncryptionAvailable()
+  const locks = safe ? { lock: (text: string) => safeStorage.encryptString(text).toString('base64'), unlock: (text: string) => safeStorage.decryptString(Buffer.from(text, 'base64')) } : {}
+  return (desk ??= new PainterDesk({ keys: keysIn(join(app.getPath('userData'), safe ? 'painters.json' : 'painters-open.json'), locks), fetch: ((url, init) => net.fetch(String(url), init)) as typeof fetch }))
+}
 async function serve(request: Request): Promise<Response> {
   const path = decodeURIComponent(new URL(request.url).pathname)
   if (path === '/__scenes' || path.startsWith('/__scenes/')) {
     const { status, body } = answer(SCENES, request.method, path.slice('/__scenes/'.length), request.method === 'PUT' ? await request.text() : '')
+    return json(status, body)
+  }
+  if (path.startsWith('/__painter/')) {
+    const text = request.method === 'GET' ? '' : await request.text()
+    if (text.length > DESK_LIMIT) return json(413, { problem: 'This is too large for the painter.' })
+    const { status, body } = await painterDesk().answer(request.method, path.slice('/__painter/'.length), text)
     return json(status, body)
   }
   const file = normalize(join(PAGES, path === '/' ? 'index.html' : path))
