@@ -1,6 +1,6 @@
 // What the player has in front of them during a fight: the party, the skill bars, the open page, and what is being carried.
 // Knows nothing about React and nothing about pixels, so mouse, keys and controller all go through here.
-import { clearSlot, defaultBar, freeSlot, keyOf, putInBar, type Ability, type Bar, type Category, type Shortcut } from '@fukuro/crpg'
+import { clearSlot, defaultBar, freeSlot, keyOf, putInBar, WHEEL_SIZE, type Ability, type Bar, type Category, type Shortcut } from '@fukuro/crpg'
 import type { LevelUp } from '@fukuro/rules'
 import type { Press } from '@fukuro/ui'
 import type { Commander } from './commander.ts'
@@ -8,8 +8,7 @@ import type { Commander } from './commander.ts'
 export const PAGES = ['hero', 'level', 'gear', 'skills'] as const
 export type PageId = (typeof PAGES)[number]
 export type WheelKind = 'party' | 'menu' | 'skills'
-/** The first slots of the bar are the wheel of skills: one flick for each of them. */
-export const WHEEL_SIZE = 8
+export { WHEEL_SIZE } from '@fukuro/crpg'
 
 /** An item as anybody can describe it, whether it is somebody's already or stands on a shelf. */
 export interface ItemLike { base: string; name?: string | null; enhancement?: number; masterwork?: boolean; properties?: string[] }

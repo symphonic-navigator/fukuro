@@ -389,8 +389,8 @@ export class Pilot {
     const wheel = (kind: WheelKind) => () => desk!.setWheel({ kind, picked: null })
     const name = this.#hit?.actor ? session.snapshot.shown.creatures[this.#hit.actor]?.name : null
     const panels: Deeds = {
-      lt: { words: desk!.party.length > 1 ? 'Other hero' : '', run: () => desk!.next(-1), hold: { words: '', after: WHEEL, run: wheel('party') } },
-      rt: { words: name ? `Look at ${name}` : '', run: () => this.#studio.toggleDetails(this.#hit?.actor ?? null), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
+      lt: { words: desk!.party.length > 1 ? 'Other hero' : '', quiet: true, run: () => desk!.next(-1), hold: { words: '', after: WHEEL, run: wheel('party') } },
+      rt: { words: name ? 'Look closer' : '', run: () => this.#studio.toggleDetails(this.#hit?.actor ?? null), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
       x: { words: '', run: wheel('skills'), hold: { words: 'Skills', after: WHEEL, run: wheel('skills') } }, up: enter, down: enter, left: enter, right: enter,
       back: { words: 'Combat log', quiet: true, run: () => this.#studio.showSide(this.#studio.side === 'log' ? null : 'log') },
       ls: { words: 'Back to the acting one', quiet: true, run: () => { if (actor) (this.#at = commander!.middleOf(actor) ?? this.#at, this.#stage.camera.look(this.#at.x, this.#at.y)) } },
@@ -403,9 +403,9 @@ export class Pilot {
     } })
     const end = { words: 'End turn', run: () => commander!.order({ type: 'end-turn', actor }) }
     const ready = desk!.ready !== null && !armed && desk!.selected ? desk!.slots(desk!.selected)[desk!.ready] : null
-    const skill = (way: 1 | -1) => ({ words: 'Other skill', run: () => desk!.turnSkill(way) })
+    const skill = (way: 1 | -1) => ({ words: 'Skill', run: () => desk!.turnSkill(way) })
     return { name: 'table', deeds: {
-      ...panels, dpad: { words: 'Next target' },
+      ...panels, dpad: { words: 'Next target', quiet: true },
       a: { words: ready ? ready.name : armed ? 'There' : 'Go or strike', run: () => {
         if (this.#calm > 0) return
         if (ready) return void desk!.use(desk!.ready!)
@@ -417,7 +417,7 @@ export class Pilot {
         ? { words: chosen.length > 0 ? 'Do it' : 'Play', run: () => { if (chosen.length > 0) commander!.confirm(); else void session.score.play() } }
         : { words: chosen.length > 0 ? 'Do it' : '', run: () => { if (chosen.length > 0) commander!.confirm() }, hold: end },
       lb: skill(-1), rb: skill(1), left: target(-1), right: target(1),
-      rs: { words: '5-foot step', run: () => commander!.arm({ kind: 'step' }) },
+      rs: { words: '5-foot step', quiet: true, run: () => commander!.arm({ kind: 'step' }) },
     } }
   }
   #slot(): number | null {

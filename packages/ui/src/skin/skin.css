@@ -88,10 +88,11 @@ span.ui-frame { display: block; }
 .ui-line { margin: calc(0.7 * var(--u)) 0; }
 
 /* ---- the wheel ---- */
-.ui-spokes { width: min(calc(37 * var(--u)), 92vw, 88vh); aspect-ratio: 1; flex: none; font-size: min(calc(1 * var(--u)), 2.4vh); }
+.ui-spokes { width: min(calc(37 * var(--u)), 92vw, 88vh); aspect-ratio: 1; flex: none; container-type: inline-size; font-size: min(calc(1 * var(--u)), 2.4vh); }
 .ui-spokes > .ui-skin > .ui-side > .lit { -webkit-mask-image: radial-gradient(circle, transparent 68%, #000 70%); mask-image: radial-gradient(circle, transparent 68%, #000 70%); }
 .ui-slice { position: absolute; inset: 4.5%; border-radius: 50%; background: conic-gradient(from calc(var(--share) / -2), #ffcf7a66 var(--share), transparent 0); -webkit-mask: radial-gradient(circle, transparent 39%, #000 39.5%); mask: radial-gradient(circle, transparent 39%, #000 39.5%); transition: transform .08s; }
-.ui-spoke { position: absolute; left: 50%; top: 50%; width: 21%; height: 21%; margin: -10.5%; padding: 0; border: 0; background: none; color: inherit; transform: rotate(var(--a)) translateY(-157%) rotate(calc(var(--a) * -1)); display: grid; place-items: center; align-content: center; gap: .1em; text-align: center; font: 700 1.05em / 1.05 var(--ui-text); cursor: pointer; }
+.ui-spoke { position: absolute; left: 50%; top: 50%; width: 21%; height: 21%; margin: -10.5%; padding: 0; border: 0; background: none; color: inherit; transform: rotate(var(--a)) translateY(-152%) rotate(calc(var(--a) * -1)); display: grid; place-items: center; align-content: center; gap: .1em; text-align: center; font: 700 max(2.8cqw, .84em) / 1.05 var(--ui-text); cursor: pointer; }
+.ui-spoke > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 100%; }
 .ui-spoke[data-on] { color: #fff; } .ui-spoke[data-off] { opacity: .5; }
 .ui-spoke[data-pad-on]::before { content: ''; position: absolute; inset: -8%; border-radius: 50%; border: calc(0.18 * var(--u)) solid var(--lamp); background: #ffcf7a30; }
 .ui-hub { position: absolute; inset: 33%; display: grid; place-content: center; justify-items: center; gap: .3em; text-align: center; line-height: 1.15; pointer-events: none; } .ui-hub b { font: 500 1.7em / 1 var(--title); } .ui-hub [data-bad] { color: var(--bad); }

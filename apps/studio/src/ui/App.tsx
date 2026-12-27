@@ -41,8 +41,9 @@ export function Pace({ studio }: { studio: Studio }) {
 export function Hud({ studio }: { studio: Studio }) {
   const { backstage, mode, tale } = studio
   if (mode !== 'play' || !studio.session || tale?.showing || code.panels.length === 0) return null
-  // The strip of a fight is higher than the bar above a walk.
-  const room = { '--game-top': !tale || tale.fighting ? '144px' : '68px', '--game-bottom': '150px' } as CSSProperties
+  // In a fight the order of turns stands above it, and the belt below it.
+  const own = studio.leave ? '0px' : '60px'
+  const room = { '--game-top': `calc(${own} + ${!tale || tale.fighting ? 6.9 : 0.8} * var(--unit))`, '--game-bottom': 'calc(12 * var(--unit))' } as CSSProperties
   return <div className="pointer-events-none absolute inset-0" style={room}><GamePanels panels={code.panels} game={backstage.view()} change={backstage.change} every={backstage.every} calls={backstage.calls} /></div>
 }
 function ProblemsButton({ studio, open, onClick }: { studio: Studio; open: boolean; onClick: () => void }) {
