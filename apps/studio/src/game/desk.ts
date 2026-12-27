@@ -273,9 +273,6 @@ export class Desk {
     this.#changed()
     return true
   }
-  turn(way: 1 | -1): void {
-    if (this.page) this.open(PAGES[(PAGES.indexOf(this.page) + way + PAGES.length) % PAGES.length]!)
-  }
   /** The page an ability stands on. */
   openAt(ability: Ability): void { this.open('skills', ability.key) }
   /** What somebody would choose for their next level. Null: they have, or think again. */

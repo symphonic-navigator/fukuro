@@ -30,7 +30,7 @@ export function JournalPage({ studio }: { studio: Studio }) {
     const followed = following?.quest === q.quest
     const next = q.objectives.find((o) => o.status === 'open')
     return (
-      <Row key={q.quest} on={q.quest === quest?.quest} data-about={q.quest} data-ui-start={q.quest === quest?.quest ? '' : undefined} title={q.status !== 'active' ? OVER[q.status] : followed ? 'You follow this one' : 'A press follows it'}
+      <Row key={q.quest} on={q.quest === quest?.quest} data-about={q.quest} data-deed={q.status !== 'active' ? '' : followed ? 'Stop following' : 'Follow'} data-ui-start={q.quest === quest?.quest ? '' : undefined} title={q.status !== 'active' ? OVER[q.status] : followed ? 'You follow this one' : 'A press follows it'}
         onClick={() => { if (desk.chosen === q.quest && q.status === 'active' && studio.pad.active) follow(q.quest); else desk.choose(q.quest) }} onDoubleClick={() => { if (q.status === 'active') follow(q.quest) }}>
         <span className="g-sign">{q.status === 'active' ? <Float on={followed} /> : <Glyph name={q.status === 'completed' ? 'done' : 'way'} size={24} />}</span>
         <span className="words"><b>{q.name}</b><small>{OVER[q.status] ?? next?.text ?? ''}</small></span>
@@ -49,7 +49,7 @@ export function JournalPage({ studio }: { studio: Studio }) {
           {quest.status === 'active' && (
             <div className="to" data-ui-skip={studio.pad.active || undefined}>
               <Plank aria-pressed={following?.quest === quest.quest} title="A small needle at the feet of whoever goes first shows the way" onClick={() => follow(quest.quest)}><Float on={following?.quest === quest.quest} />{following?.quest === quest.quest ? 'Stop following' : 'Follow'}</Plank>
-              {known && !tale.fighting ? <Plank glyph="map" onClick={() => showOnMap(studio, quest.quest)}>On the map</Plank> : !known && <span className="g-soft">Nobody knows where this goes on.</span>}
+              {known && !tale.fighting ? <Plank glyph="map" data-ui-key="y" onClick={() => showOnMap(studio, quest.quest)}>On the map</Plank> : !known && <span className="g-soft">Nobody knows where this goes on.</span>}
             </div>
           )}
         </article>

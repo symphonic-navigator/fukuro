@@ -7,7 +7,6 @@ import { content, type Studio } from '../studio.ts'
 import { Pick, signed } from '../ui/parts.tsx'
 import { Foot } from './parts.tsx'
 import { Who } from './Who.tsx'
-import './level.css'
 
 const NOTHING: LevelUp = {}
 const number = (n: number): string => n.toLocaleString('en')
@@ -82,8 +81,8 @@ export function LevelPage({ studio, id }: { studio: Studio; id: string }) {
         {wrong && <p className="g-bad" role="status">{wrong}</p>}
         {!nothing && (
           <div className="g-acts">
-            <Plank disabled={!started || wrong !== null} title={wrong ?? ''} onClick={take}>{up.into ? `Take level ${progress.level + 1}` : 'Keep these choices'}</Plank>
-            {started && <button type="button" className="btn" onClick={() => plan(NOTHING)}>Start over</button>}
+            <Plank data-ui-key="y" disabled={!started || wrong !== null} title={wrong ?? ''} onClick={take}>{up.into ? `Take level ${progress.level + 1}` : 'Keep these choices'}</Plank>
+            {started && <button type="button" className="btn" data-ui-key="x" onClick={() => plan(NOTHING)}>Start over</button>}
           </div>
         )}
       </aside>

@@ -32,7 +32,7 @@ export function Goods({ studio, goods }: { studio: Studio; goods: Counter }) {
                   {found.line.because && <p className="g-bad">{found.line.because}</p>}
                   <div className="g-acts" data-ui-skip={studio.pad.active || undefined}>
                     {found.line.does && <Plank onClick={() => goods.press(found.side, found.line)}>{found.line.does}</Plank>}
-                    {found.line.does && found.line.most > 1 && (shop ? <button type="button" className="btn" data-ui-second title={coins((found.line.price ?? 0) * found.line.most)} onClick={() => goods.press(found.side, found.line, found.line.most)}>{found.line.does} {found.line.most}</button> : <button type="button" className="btn" data-ui-second onClick={() => goods.press(found.side, found.line, 1)}>Only one</button>)}
+                    {found.line.does && found.line.most > 1 && (shop ? <button type="button" className="btn" data-ui-key="rs" title={coins((found.line.price ?? 0) * found.line.most)} onClick={() => goods.press(found.side, found.line, found.line.most)}>{found.line.does} {found.line.most}</button> : <button type="button" className="btn" data-ui-key="rs" onClick={() => goods.press(found.side, found.line, 1)}>Only one</button>)}
                   </div>
                 </ItemCard>
                 : <p className="g-soft">{studio.pad.active ? 'Go to something' : 'Point at something'} to see what it does, and what it would change.</p>}

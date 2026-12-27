@@ -8,6 +8,7 @@ import { loadDefinitions } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { parseAllDocuments } from 'yaml'
 import { Session } from '../src/game/session.ts'
+import { bookKey } from '../src/game/book.ts'
 import { taleKey } from '../src/story/keys.ts'
 import { Tale, type TaleScreen } from '../src/story/tale.ts'
 
@@ -74,7 +75,8 @@ async function while_(tale: Tale, work: Promise<unknown>) {
   expect(done).toBe(true)
 }
 const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve() }
-const press = (tale: Tale, key: string) => taleKey({} as never, tale, { key, code: '', repeat: false, shiftKey: false, target: null } as never)
+/** The book has the letters first, as in Table.tsx. */
+const press = (tale: Tale, key: string) => bookKey({ tale, desk: { page: null } as never }, key) || taleKey({} as never, tale, { key, code: '', repeat: false, shiftKey: false, target: null } as never)
 const as = (tale: Tale, id: string) => tale.game.world.game.party.find((m) => m.creature === id)!.as
 const value = (tale: Tale, id: string) => tale.game.story.values['world']?.[id]
 function hurt({ tale, session }: ReturnType<typeof open>, id: string, damage: number) {

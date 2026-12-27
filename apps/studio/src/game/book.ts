@@ -45,6 +45,15 @@ export function goTo(play: Play, id: ChapterId | null): boolean {
 }
 /** For a key or a button of its own: opens it, or closes the book when it is open there. */
 export const toggle = (play: Play, id: ChapterId): boolean => goTo(play, openChapter(play) === id ? null : id)
+/** What the letters do, with the book open or closed. Says whether the key was meant for it. */
+export function bookKey(play: Play, key: string): boolean {
+  const { tale, desk } = play
+  if (!desk || (tale && (tale.goods || tale.night || tale.talk || tale.asking || tale.showing))) return false
+  if (key === 'b') return openChapter(play) ? goTo(play, null) : (desk.open(), true)
+  const id = key === 'u' ? 'gear' : CHAPTERS.find((it) => it.key.toLowerCase() === key)?.id
+  if (id) toggle(play, id)
+  return id !== undefined
+}
 export function turnPage(play: Play, way: 1 | -1): void {
   const list = chaptersOf(play)
   const now = openChapter(play)

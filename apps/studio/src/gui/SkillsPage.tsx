@@ -52,7 +52,7 @@ export function SkillsPage({ studio, id }: PageProps) {
               const symbol = symbolOf(a, state, content)
               const slot = slots.findIndex((s) => s?.key === a.key)
               return (
-                <Row key={a.key} className="g-skill" data-ability={a.key} data-off={a.problem ? '' : undefined} data-ui-start={a.key === about.key ? '' : undefined} data-ui-skip={carried && studio.pad.active ? '' : undefined} on={a.key === about.key}
+                <Row key={a.key} className="g-skill" data-ability={a.key} data-deed="Put on the wheel" data-off={a.problem ? '' : undefined} data-ui-start={a.key === about.key ? '' : undefined} data-ui-skip={carried && studio.pad.active ? '' : undefined} on={a.key === about.key}
                   onPointerDown={(e) => carrierOf(desk).press(e, a.shortcut, null, landOn(desk))} onPointerEnter={(e) => { if (e.pointerType !== 'touch' && !desk.carried && !studio.pad.active) desk.choose(a.key) }}
                   onClick={() => { if (studio.pad.active) desk.take(a.shortcut); else desk.choose(a.key) }} onDoubleClick={() => desk.add(a.shortcut)}>
                   <Glyph name={symbol.glyph} color={symbol.color} size={30} /><span className="words"><b>{a.name}</b></span><small>{a.left === null ? COST[a.cost].replace(' action', '') : `${a.left} left`}</small>
@@ -66,7 +66,7 @@ export function SkillsPage({ studio, id }: PageProps) {
         </div>
       </section>
       <section className="g-wheel-side" data-put={carried ? '' : undefined}>
-        <SpokeWheel title="The wheel of skills" spokes={slots.slice(0, WHEEL_SIZE).map((a) => spokeOf(a, state))} picked={!carried && at >= 0 && at < WHEEL_SIZE ? at : null} start={carried ? carried.from !== null && carried.from < WHEEL_SIZE ? carried.from : 0 : undefined} onPick={lay} onTake={(e, i) => { const a = slots[i]; if (a && !desk.carried) carrierOf(desk).press(e, a.shortcut, i, landOn(desk)) }}>
+        <SpokeWheel title="The wheel of skills" spokes={slots.slice(0, WHEEL_SIZE).map((a) => spokeOf(a, state))} picked={!carried && at >= 0 && at < WHEEL_SIZE ? at : null} start={carried ? carried.from !== null && carried.from < WHEEL_SIZE ? carried.from : 0 : undefined} onPick={lay} deed={carried ? 'Put here' : 'Take'} onTake={(e, i) => { const a = slots[i]; if (a && !desk.carried) carrierOf(desk).press(e, a.shortcut, i, landOn(desk)) }}>
           {carried ? <span>Where should <b>{about.name}</b> go?</span> : studio.pad.active && !studio.pad.keys ? <span>Hold <Cap name="x" type={studio.pad.type} /> in a fight</span> : <span>Hold C in a fight</span>}
         </SpokeWheel>
         <div className="g-belt" data-small role="group" aria-label="Second row">{Array.from({ length: BAR_SIZE - WHEEL_SIZE }, (_, i) => <BarSlot key={i} studio={studio} index={WHEEL_SIZE + i} ability={slots[WHEEL_SIZE + i] ?? null} mine={false} onPress={() => lay(WHEEL_SIZE + i)} />)}</div>
@@ -75,8 +75,8 @@ export function SkillsPage({ studio, id }: PageProps) {
         <AbilityFacts ability={about} state={state} id={id}>
           <div className="g-acts" data-ui-skip={studio.pad.active || undefined}>
             {carried ? <Plank onClick={() => desk.lay(null)}>Never mind</Plank> : <Plank onClick={() => desk.take(about.shortcut)}>Put on the wheel</Plank>}
-            {mine && !carried && <button type="button" className="btn" disabled={about.problem !== null} onClick={() => desk.useAbility(about)}>Use now</button>}
-            {at >= 0 && !carried && <button type="button" className="btn" onClick={() => desk.clear(at)}>{at < WHEEL_SIZE ? 'Off the wheel' : 'Out of the row'}</button>}
+            {mine && !carried && <button type="button" className="btn" data-ui-key="y" disabled={about.problem !== null} onClick={() => desk.useAbility(about)}>Use now</button>}
+            {at >= 0 && !carried && <button type="button" className="btn" data-ui-key="x" onClick={() => desk.clear(at)}>{at < WHEEL_SIZE ? 'Off the wheel' : 'Out of the row'}</button>}
           </div>
           {!carried && !studio.pad.active && <p className="g-soft">Or drag it there.</p>}
         </AbilityFacts>

@@ -1,6 +1,7 @@
 export * from './carry.ts'
 export * from './deeds.ts'
 export * from './focus.ts'
+export * from './keypad.ts'
 export { Glyph, sized } from './Glyph.tsx'
 export * from './glyphs.ts'
 export { ItemIcon, readPiece } from './ItemIcon.tsx'

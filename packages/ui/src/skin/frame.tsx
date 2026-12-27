@@ -94,7 +94,7 @@ export function Hints({ hints, type, holding, words, onPress }: { hints: Hint[];
 
 export interface Spoke { id: string; name: string; /** Something else than a glyph, such as a face. */ picture?: ReactNode; glyph?: GlyphName | undefined; color?: string | undefined; note?: string | undefined; problem?: string | null | undefined }
 /** Eight places in a circle that never change: hold, flick, let go. Empty ones stay where they are. */
-export function SpokeWheel({ spokes, picked, title, empty = '', onPick, onHover, onTake, start, className = '', children }: { spokes: readonly (Spoke | null)[]; picked: number | null; title: string; empty?: ReactNode; onPick: (index: number) => void; onHover?: ((index: number | null) => void) | undefined; /** Things can be dragged out of the places, and into them. */ onTake?: (event: PointerEvent, index: number) => void; start?: number | undefined; className?: string; children?: ReactNode }) {
+export function SpokeWheel({ spokes, picked, title, empty = '', onPick, onHover, onTake, start, deed, className = '', children }: { spokes: readonly (Spoke | null)[]; picked: number | null; title: string; empty?: ReactNode; onPick: (index: number) => void; onHover?: ((index: number | null) => void) | undefined; /** Things can be dragged out of the places, and into them. */ onTake?: (event: PointerEvent, index: number) => void; start?: number | undefined; /** What a press does, for the line of hints. */ deed?: string | undefined; className?: string; children?: ReactNode }) {
   useEffect(() => stir(), [picked])
   const here = picked === null ? null : spokes[picked]
   const share = 360 / spokes.length
@@ -102,7 +102,7 @@ export function SpokeWheel({ spokes, picked, title, empty = '', onPick, onHover,
     <Frame kind="wheel" className={`ui-spokes ${className}`} role="menu" aria-label={title} style={{ '--share': `${share}deg` } as CSSProperties}>
       {picked !== null && <i className="ui-slice" style={{ transform: `rotate(${picked * share}deg)` }} />}
       {spokes.map((it, i) => (
-        <button key={i} type="button" role="menuitem" className="ui-spoke" data-slot={onTake ? i : undefined} onPointerDown={onTake && ((event) => onTake(event, i))} data-on={i === picked || undefined} data-off={it?.problem ? '' : undefined} data-ui-start={i === start ? '' : undefined} style={{ '--a': `${i * share}deg` } as CSSProperties} onPointerEnter={(event) => { if (event.pointerType !== 'touch') onHover?.(i) }} onClick={() => onPick(i)} aria-label={it ? it.name : `Empty place ${i + 1}`}>
+        <button key={i} type="button" role="menuitem" className="ui-spoke" data-slot={onTake ? i : undefined} data-deed={deed === undefined ? undefined : it || deed !== 'Take' ? deed : ''} onPointerDown={onTake && ((event) => onTake(event, i))} data-on={i === picked || undefined} data-off={it?.problem ? '' : undefined} data-ui-start={i === start ? '' : undefined} style={{ '--a': `${i * share}deg` } as CSSProperties} onPointerEnter={(event) => { if (event.pointerType !== 'touch') onHover?.(i) }} onClick={() => onPick(i)} aria-label={it ? it.name : `Empty place ${i + 1}`}>
           {it && <>{it.picture ?? null}{it.glyph && <Glyph name={it.glyph} size="2.3em" color={it.color} />}<span>{it.name}</span></>}
         </button>
       ))}

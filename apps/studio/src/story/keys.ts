@@ -33,12 +33,8 @@ export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, r
     // The keys for the camera move the map.
     return !['w', 'a', 's', 'd', 'q', 'e', 'enter', ' ', 'shift'].includes(key) && !key.startsWith('arrow')
   }
-  if (key === 'j') return once(() => tale.showJournal())
   if (key === 'escape' && tale.journalOpen) return once(() => tale.showJournal(false))
   if (tale.fighting) return false
-  if (key === 'u' && tale.roaming) return once(() => tale.showBag(true))
-  if (key === 'm' && tale.roaming) return once(() => tale.showMap(true))
-  if (key === 'n' && tale.roaming) return once(() => tale.showCompany(true))
   const onButton = (target as HTMLElement | null)?.tagName === 'BUTTON' && !(target as HTMLElement).closest('.no-keys')
   const { talk, asking } = tale
   if (talk || asking) {

@@ -1,3 +1,4 @@
+import { turnPage } from '../src/game/book.ts'
 import { begin, prepare, SceneSchema, type Bar, type SceneCreature } from '@fukuro/crpg'
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
@@ -123,11 +124,12 @@ test('opening the book at an ability, turning pages, closing', async () => {
   const { desk } = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
   desk.openAt(desk.slots('brana')[0]!)
   expect([desk.page, desk.chosen !== null]).toEqual(['skills', true])
-  desk.turn(1)
-  expect(desk.page).toBe('spells')
+  // Without a story the book has the three pages about the heroes, and the last one is followed by the first.
+  turnPage({ desk, tale: null }, 1)
+  expect(desk.page).toBe('hero')
   desk.close()
   desk.toggle()
-  expect(desk.page).toBe('spells')
+  expect(desk.page).toBe('hero')
   desk.toggle()
   expect(desk.page).toBeNull()
 })

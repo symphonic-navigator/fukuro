@@ -13,7 +13,7 @@ export function BarSlot({ studio, index, ability, mine, onPress, onLook }: { stu
   const on = ability !== null && mine && (studio.commander!.isArmed(ability) || desk.ready === index)
   return (
     <button
-      type="button" className="g-slot" data-slot={index} data-ability={ability?.key} data-on={on || undefined} data-off={ability?.problem ? '' : undefined} data-active={ability?.on === true || undefined} data-wanting={desk.carried !== null || undefined}
+      type="button" className="g-slot" data-slot={index} data-deed={studio.desk!.page === 'skills' ? (desk.carried ? 'Put here' : ability ? 'Take' : '') : undefined} data-ability={ability?.key} data-on={on || undefined} data-off={ability?.problem ? '' : undefined} data-active={ability?.on === true || undefined} data-wanting={desk.carried !== null || undefined}
       aria-label={ability ? `${ability.name}${ability.problem ? `, ${ability.problem}` : ''}` : `Empty place ${index + 1}`} aria-pressed={on} onClick={onPress} onContextMenu={(e) => { e.preventDefault(); if (ability) desk.openAt(ability) }}
       onPointerDown={(e) => { if (ability && !desk.carried) carrierOf(desk).press(e, ability.shortcut, index, landOn(desk)) }} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(e.currentTarget.getBoundingClientRect()) }} onPointerLeave={() => onLook?.(null)} onDragStart={(e) => e.preventDefault()}
     >

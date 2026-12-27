@@ -132,6 +132,7 @@ export function GearPage({ studio, id }: PageProps) {
         <div className="g-kinds" role="group" aria-label="Show" data-ui-skip>
           <button type="button" tabIndex={-1} data-on={kind === null || undefined} onClick={() => desk.sift(null)}>All</button>
           {CATEGORIES.map((c) => <button key={c.id} type="button" tabIndex={-1} data-on={kind === c.id || undefined} disabled={!kinds.has(c.id)} title={c.name} aria-label={c.name} onClick={() => desk.sift(kind === c.id ? null : c.id)}><Glyph name={KIND_GLYPHS[c.id]} size={22} />{kind === c.id && c.name}</button>)}
+          <button type="button" hidden data-ui-key="x" data-ui-words="Kind" onClick={() => { const list = [null, ...CATEGORIES.map((c) => c.id).filter((c) => kinds.has(c))]; desk.sift(list[(list.indexOf(kind) + 1) % list.length]!) }} />
         </div>
         <div className="g-tiles">
           {carried.map((i, n) => tile(i, 'bag', { start: item ? i.id === chosen : n === 0, ...(countOf(i) > 1 ? { count: countOf(i) } : {}) }))}
@@ -146,8 +147,8 @@ export function GearPage({ studio, id }: PageProps) {
             <p className="g-soft">{whereOf(item)}</p>
             <div className="g-acts" data-ui-skip={studio.pad.active || undefined}>
               {commandFor(item) && <Plank disabled={problem !== null} onClick={() => run(commandFor(item))}>{wordsFor(item)}</Plank>}
-              {second && <button type="button" className="btn" data-ui-second disabled={problemOf(commandFor(item, second)) !== null} onClick={() => run(commandFor(item, second))}>{second === 'off-hand' ? 'Into the off hand' : 'On the other hand'}</button>}
-              {leave && <button type="button" className="btn" data-ui-third disabled={tale!.keeps(item.base) !== null} title={tale!.keeps(item.base) ?? 'It stays here on the ground'} onClick={leave}>Put down</button>}
+              {second && <button type="button" className="btn" data-ui-key="y" disabled={problemOf(commandFor(item, second)) !== null} onClick={() => run(commandFor(item, second))}>{second === 'off-hand' ? 'Into the off hand' : 'On the other hand'}</button>}
+              {leave && <button type="button" className="btn" data-ui-key="rs" disabled={tale!.keeps(item.base) !== null} title={tale!.keeps(item.base) ?? 'It stays here on the ground'} onClick={leave}>Put down</button>}
             </div>
             {commandFor(item) && (problem ? <p className="g-bad">Not possible: {problem}.</p> : state.encounter && <p className="g-soft">Takes a move action.</p>)}
           </ItemCard>

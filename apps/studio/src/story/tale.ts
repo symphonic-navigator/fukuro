@@ -617,11 +617,6 @@ export class Tale {
     this.#hear([], done.world)
     return null
   }
-  /** The bag by itself, or together with something else. */
-  showBag(on = !this.goods): void {
-    if (!on) return this.goods?.close()
-    if (this.roaming) this.#openGoods({ kind: 'nothing' })
-  }
   #openGoods(beside: Beside): void {
     this.#halt()
     const tale = this

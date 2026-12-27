@@ -1,9 +1,11 @@
-// Plays with a controller: the left stick points, the right one turns and zooms, the buttons act.
-// What a button does stands in the tables of deeds below, and the line of hints is made from the same tables.
+// Plays with a controller: the left stick walks or points, the right one turns and zooms, the buttons act. In a window the keyboard goes through the same tables.
+// What a button does stands in the tables of deeds below, and the line at the bottom of the screen is made from them. A page of the book or a dialog adds
+// buttons of its own with `data-ui-key` in its markup: docs/cookbook/add-a-controller-button.md.
 import type { Hit, Stage } from '@fukuro/render'
-import { DeedRunner, hintsOf, PadFocus, PadReader, resolve, wheelIndex, type Deeds, type Layer, type PadState, type RawPad } from '@fukuro/ui'
-import type { WheelKind } from '../game/desk.ts'
-import { menuItems } from '../game/menu.ts'
+import { DeedRunner, hintsOf, isField, keyed, KeyPad, PadFocus, PadReader, resolve, together, wheelIndex, type Control, type Deeds, type Layer, type PadState, type RawPad } from '@fukuro/ui'
+import { goTo, openChapter, toggle, turnPage, type ChapterId } from '../game/book.ts'
+import { WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
+import { pickWheel } from '../game/menu.ts'
 import type { Studio } from '../studio.ts'
 import type { Atlas } from '../story/atlas.ts'
 import type { Counter, Side } from '../story/goods.ts'
@@ -18,17 +20,25 @@ const GLIDE = 0.42
 const STARTLED = 0.3
 /** How long a trigger is held until its wheel opens. */
 const WHEEL = 0.22
+/** A wheel that was only tapped open stays, so that nobody has to hold it. */
+const TAPPED = 0.3
 const BAR = '[data-pad=bar]'
-const TOOLS = '[data-pad=dock]'
 const WINDOW = '[data-ui-window]'
 const ENDING = '[data-pad=ending]'
 const WAYS = ['up', 'down', 'left', 'right'] as const
+/** What opens a wheel also closes it, by letting go. */
+const HOLDS = { party: 'lt', menu: 'rt', skills: 'x' } as const satisfies Record<WheelKind, Control>
 const nothing = Object.fromEntries(WAYS.map((way) => [way, { words: '', quiet: true }])) as Deeds
 
 export class Pilot {
   #studio: Studio
   #stage: Stage
   #reader = new PadReader()
+  /** What is typed while a window is open. Table.tsx hands the keys over. */
+  readonly keys = new KeyPad()
+  #byKeys = false
+  /** How long the wheel has been open. */
+  #spun = 0
   #focus = new PadFocus()
   #runner = new DeedRunner()
   #at: Spot
@@ -46,66 +56,118 @@ export class Pilot {
   /** How high the ground below the pointer is: on a bridge or below it. */
   #height = 0
   #dragging = false
-  /** Where in the book something was taken, to go back there. */
-  #taken: HTMLElement | null = null
-  #before = { turn: '', armed: 'null', page: null as string | null, popped: null as Element | null, mode: '' }
+  #before = { turn: '', armed: 'null', page: null as string | null, popped: null as Element | null, mode: '', carried: false }
 
   constructor(studio: Studio, stage: Stage) {
     this.#studio = studio
     this.#stage = stage
     this.#at = this.#middle()
+    // A press on the line of hints does what the button would do.
+    studio.press = (control, hold) => {
+      const deed = resolve(this.#layers())[control]
+      this.#calm = 0
+      if (hold) deed?.hold?.run()
+      else deed?.run?.()
+    }
+  }
+  /** Something lies above the table, and the keys are for that. */
+  get opens(): boolean { return Boolean(this.#studio.desk?.wheel) || PadFocus.asked !== null || document.querySelector(`${WINDOW}, ${ENDING}`) !== null }
+  /** A key was pressed. Says whether it is meant for what is open. */
+  type(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'repeat' | 'target'>): boolean {
+    const taken = this.opens && this.keys.press(event, isField(event.target as Element | null))
+    this.#byKeys ||= taken
+    return taken
+  }
+  /** Opens a wheel that stays as long as the key is held. */
+  wheel(kind: WheelKind, key: string): void {
+    this.keys.hold(key, HOLDS[kind])
+    this.#studio.desk?.setWheel({ kind, picked: null })
   }
   step(pads: readonly (RawPad | null)[], dt: number): void {
-    const now = this.#reader.read(pads, dt)
+    const [own, typed] = [this.#reader.read(pads, dt), this.keys.read(dt)]
     const { pad } = this.#studio
-    if (now.used) {
+    const now = together(own, typed)
+    if (own.used) this.#byKeys = false
+    const byKeys = this.#byKeys && this.opens
+    let fresh = false
+    if (own.used || (byKeys && !pad.active)) {
       if (!pad.active) this.#before.turn = ''
-      this.#studio.setPad({ active: true, type: now.type })
+      fresh = !pad.active && byKeys
+      this.#studio.setPad({ active: true, keys: byKeys, type: own.used ? own.type : pad.type })
+    } else if (pad.keys && !byKeys) this.#studio.setPad({ active: false, keys: false })
+    const wheel = this.#studio.desk?.wheel
+    this.#spun = wheel ? this.#spun + dt : 0
+    if (!this.#studio.pad.active) {
+      if (wheel) this.#spin(wheel.kind, now)
+      return this.#rest()
     }
-    if (!this.#studio.pad.active) return this.#rest()
     this.#calm = Math.max(0, this.#calm - dt)
     this.#notice()
-    const wheel = this.#studio.desk?.wheel
+    // The first key only shows where one is, unless there is just one thing to do.
+    if (fresh) this.#calm = this.#oneWay ? 0 : STARTLED
     if (wheel) this.#spin(wheel.kind, now)
     else {
       const { tale } = this.#studio
-      if (tale?.map) this.#chart(tale.map, now, dt)
-      else this.#look(now, dt)
-      if (tale?.map) tale.steer(null)
-      else if (this.#studio.pad.hud) this.#walk(now)
-      else this.#point(now, dt)
+      if (tale?.map && !PadFocus.asked) {
+        this.#chart(tale.map, now, dt)
+        tale.steer(null)
+      } else {
+        this.#look(now, dt)
+        if (this.#studio.pad.hud) this.#walk(fresh ? { ...now, nav: null } : now)
+        else this.#point(now, dt)
+      }
     }
     const deeds = resolve(this.#layers())
     this.#runner.step(deeds, now, dt)
     if (now.released.has('a')) this.#drop()
     this.#show()
     // After a press other things may be possible already.
-    this.#studio.setPad({ hints: hintsOf(resolve(this.#layers())), holding: this.#runner.holding === 'y' ? 'y' : null, slot: this.#studio.pad.hud ? this.#slot() : null, words: this.#studio.pad.hud && (this.#slot() === null || this.#studio.desk?.page) ? this.#focus.words : null })
+    this.#studio.setPad({ hints: hintsOf(resolve(this.#layers())), holding: this.#runner.holding === 'y' ? 'y' : null, slot: this.#studio.pad.hud ? this.#slot() : null, words: this.#studio.pad.hud && this.#slot() === null ? this.#focus.words : null })
+  }
+  /** In a conversation: something to skip, to read on, or a single answer. */
+  get #oneWay(): boolean {
+    const tale = this.#studio.tale
+    return Boolean(tale?.talk && (tale.busy || tale.readOn || tale.talk.view.options.length === 1))
   }
   /** Somebody took the mouse. */
   #rest(): void {
     this.#idle = PadFocus.asked
     this.#roaming?.steer(null)
+    // Whoever has the mouse can press the hints of a window too.
+    this.#studio.setPad({ hints: this.opens ? hintsOf(resolve(this.#layers())) : [] })
     if (!this.#stage.pointing) return
     this.#before.popped = null
+    this.#before.page = null
+    this.#stage.pointing = false
     this.#stage.setPointer(null)
     this.#focus.mark(null)
-    this.#studio.desk?.setWheel(null)
-    this.#studio.setPad({ hud: false, slot: null, words: null, at: null, holding: null, hints: [] })
+    this.#studio.setPad({ hud: false, slot: null, words: null, at: null, holding: null })
     this.#drop()
     this.#runner.forget()
   }
   #middle(): Spot { return { x: this.#stage.camera.target.x, y: this.#stage.camera.target.z } }
 
   #look({ right }: PadState, dt: number): void {
-    const scrolling = document.querySelector('dialog[open]') ?? document.querySelector('.talk-said') ?? document.querySelector('.ui-window-body, .goods-side:has([data-pad-on]) .goods-list') ?? this.#focus.element?.closest('aside')?.querySelector('[role=log], .overflow-y-auto')
-    if (scrolling) return void scrolling.scrollBy(0, right.y * dt * 900)
     const { camera } = this.#stage
+    if (this.#studio.making && PadFocus.asked?.matches('[data-page=hero]')) {
+      if (right.x) this.#studio.turnHero(right.x * TURN * dt)
+      if (right.y) camera.zoom(Math.exp(right.y * ZOOM * dt))
+      return
+    }
+    if (!right.x && !right.y) return
+    const asked = PadFocus.asked
+    const area = (asked?.dataset['story'] ? asked.closest('[role=region]') : asked) ?? document.querySelector(WINDOW) ?? this.#focus.element?.closest('aside')
+    if (area) return void this.#scroller(area)?.scrollBy(0, right.y * dt * 900)
     if (right.x) camera.rotate(right.x * TURN * dt, 0)
     if (!right.y) return
     camera.zoom(Math.exp(right.y * ZOOM * dt))
     // Coming closer means closer to what is pointed at.
     this.#pull()
+  }
+  /** The light scrolls the list it is in by itself. So the stick is for what stands beside it, if there is more to read. */
+  #scroller(area: Element): Element | null {
+    const long = [area, ...area.querySelectorAll('*')].filter((it) => it.scrollHeight > it.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(it).overflowY))
+    return long.find((it) => !it.contains(this.#focus.element)) ?? long[0] ?? null
   }
 
   /** The map: the left stick moves the pointer, and the view comes along. The right one comes closer. */
@@ -150,15 +212,22 @@ export class Pilot {
       this.#calm = popped && popped === this.#idle ? 0 : STARTLED
       this.#idle = null
       if (popped) this.#enter('[data-first]', ENDING)
-      else if (!desk?.page && !tale?.journalOpen && !tale?.goods && !tale?.map && !tale?.company) this.#leave()
+      else if (!openChapter(this.#studio) && !tale?.goods) this.#leave()
     }
-    const page = document.querySelector(WINDOW) ? `${tale?.goods ? 'goods' : tale?.map ? 'map' : tale?.company ? 'company' : tale?.journalOpen ? 'journal' : desk?.page} ${desk?.selected}` : null
-    if (page !== before.page) {
+    const chapter = openChapter(this.#studio)
+    const page = tale?.goods ? 'goods' : chapter ? `${chapter}${desk?.page === 'level' ? ' level' : ''} ${desk?.selected}` : null
+    if (page !== before.page && (page === null || document.querySelector(WINDOW))) {
       const opened = before.page === null || before.page.split(' ')[0] !== page?.split(' ')[0]
       before.page = page
       // The map has a pointer of its own.
-      if (page === null || tale?.map) this.#leave()
-      else if (opened || !this.#focus.element?.isConnected) this.#enter('[data-ui-start]', '.ui-window-body', WINDOW)
+      if (page === null || chapter === 'map') { if (!popped) this.#leave() }
+      else if (!popped && (opened || !this.#focus.element?.isConnected)) this.#enter('[data-ui-start]', '.g-page', WINDOW)
+    }
+    // What was taken wants a place, and afterwards one goes on where one was.
+    const carried = Boolean(desk?.carried)
+    if (carried !== before.carried) {
+      before.carried = carried
+      if (chapter === 'skills') this.#enter('[data-ui-start]')
     }
   }
   /** Something new is armed: the pointer goes to the closest one it can be aimed at. */
@@ -191,7 +260,10 @@ export class Pilot {
     const { menu } = this.#studio
     if (!menu) return this.#play()
     const start = { words: 'Menu', quiet: true, run: () => menu.toggle() }
-    if (menu.showing) return [{ name: 'menu', stops: true, deeds: { ...this.#buttons().deeds, ...(PadFocus.asked ? {} : { a: { words: 'Go on', run: () => { if (this.#calm === 0) menu.back() } } }), start: { ...start, words: 'Play' }, b: { words: 'Back', run: () => menu.back() } } }]
+    if (menu.showing) {
+      const page = this.#buttons()
+      return [{ name: 'menu', stops: true, deeds: { ...page.deeds, ...(PadFocus.asked ? {} : { a: { words: 'Go on', run: () => { if (this.#calm === 0) menu.back() } } }), start: page.deeds.start ?? { ...start, words: 'Play' }, b: { words: page.deeds.b?.words === 'Never mind' ? 'Never mind' : 'Back', run: () => menu.back() } } }]
+    }
     return [...this.#play(), { name: 'around', deeds: { start } }]
   }
   #play(): Layer[] {
@@ -200,26 +272,27 @@ export class Pilot {
       start: { words: 'Top', quiet: true, run: () => this.#enter('header') },
       back: { words: 'Help', quiet: true, run: () => document.querySelector<HTMLElement>('[data-pad=help]')?.click() },
     } }
-    if (desk?.wheel) return [{ name: 'wheel', stops: true, deeds: { 'left-stick': { words: 'Choose' }, a: { words: 'Take it', run: () => this.#choose() }, b: { words: 'Never mind', run: () => desk.setWheel(null) } } }]
-    if (!commander || !desk) return this.#studio.pad.hud ? [common, this.#editing(), this.#buttons()] : [common, this.#editing()]
+    if (desk?.wheel) return [{ name: 'wheel', stops: true, deeds: { 'left-stick': { words: 'Choose' }, a: { words: 'Take it', run: () => pickWheel(this.#studio, desk.wheel?.picked ?? null) }, b: { words: 'Never mind', run: () => desk.setWheel(null) } } }]
+    if (!commander || !desk) return this.#studio.pad.hud || PadFocus.asked ? [common, this.#editing(), this.#buttons()] : [common, this.#editing()]
     const roaming = this.#roaming
     if (roaming?.showing) return [{ name: 'sequence', stops: true, deeds: { ...nothing, a: { words: 'Skip', run: () => { if (this.#calm === 0) roaming.skip() } }, b: { words: 'Skip', quiet: true, run: () => roaming.skip() } } }]
     const table = [common, roaming ? this.#roam(roaming) : this.#table()]
     if (roaming?.night) return [...table, { name: 'night', stops: true, deeds: { ...nothing, 'left-stick': { words: '', quiet: true }, a: { words: 'Get up', run: () => { if (this.#calm === 0) void roaming.wake() } }, b: { words: '', run: () => void roaming.wake() } } }]
-    if (roaming?.map && !PadFocus.asked) return [...table, this.#mapped(roaming, roaming.map)]
+    const { asked } = PadFocus
+    if (asked?.dataset['story'] && roaming) return [...table, this.#talk(roaming)]
+    if (asked) return [...table, { ...this.#buttons(), stops: true }]
+    const { tale } = this.#studio
+    if (tale?.goods) return [...table, this.#goods(tale.goods)]
+    const chapter = openChapter(this.#studio)
+    if (chapter === 'map') return [...table, this.#mapped(tale!, tale!.map!)]
+    if (chapter) return [...table, this.#page(chapter)]
     if (!this.#studio.pad.hud) return table
-    if (PadFocus.asked?.dataset['story'] && roaming) return [...table, this.#talk(roaming)]
-    if (PadFocus.asked) return [...table, { ...this.#buttons(), stops: true }]
-    if (this.#studio.tale?.journalOpen) return [...table, { name: 'journal', stops: true, deeds: { ...this.#buttons().deeds, 'right-stick': { words: 'Scroll' }, b: { words: 'Close', run: () => this.#studio.tale?.showJournal(false) } } }]
-    if (this.#studio.tale?.company) return [...table, { name: 'company', stops: true, deeds: { ...this.#buttons().deeds, 'right-stick': { words: 'Scroll', quiet: true }, b: { words: 'Close', run: () => this.#studio.tale?.showCompany(false) } } }]
-    if (this.#studio.tale?.goods) return [...table, this.#goods(this.#studio.tale.goods)]
-    if (desk.page) return [...table, this.#window()]
     return this.#inBar() ? [...table, this.#bar()] : [...table, this.#buttons()]
   }
   /** Between the fights: walk, talk, open. */
   #roam(tale: Tale): Layer {
     const desk = this.#studio.desk!
-    const enter = { words: '', quiet: true, run: () => this.#enter(BAR, TOOLS) }
+    const enter = { words: '', quiet: true, run: () => this.#enter(BAR, '.g-party') }
     const aim = tale.aim(this.#hit)
     const next = (way: 1 | -1) => ({ words: 'Next one', run: () => {
       const marks = tale.marks().sort((a, b) => a.point!.x - b.point!.x || a.point!.y - b.point!.y)
@@ -232,83 +305,118 @@ export class Pilot {
     } })
     const use = aim?.do === 'use' && aim.uses.length > 0 ? USE_WORDS[aim.uses[0]!] : 'Look at it'
     return { name: 'roaming', deeds: {
-      back: { words: 'Map', run: () => tale.showMap(true) },
+      back: { words: 'Map', run: () => { goTo(this.#studio, 'map') } },
       'left-stick': { words: this.#stick === 'move' ? 'Walk' : 'Point' },
       a: { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
       b: { words: tale.armed || this.#picked ? 'Never mind' : '', run: () => { tale.arm(false); this.#home(tale) } },
-      x: { words: 'Party', run: enter.run }, up: { words: tale.inRounds ? 'Time runs again' : 'Round by round', run: () => tale.setRounds() }, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', run: () => tale.sneak() }, left: enter, right: enter,
-      y: tale.inRounds ? { words: 'End round', run: () => tale.endRound() } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: 'Journal', run: () => tale.showJournal(true) },
+      x: { words: tale.armed ? '' : 'Attack', run: () => tale.arm() }, up: enter, down: enter, left: enter, right: enter,
+      y: tale.inRounds ? { words: 'End round', run: () => tale.endRound() } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.sneaking ? 'Walk upright' : 'Sneak', run: () => tale.sneak() },
       lb: next(-1), rb: next(1),
-      lt: { words: 'Next hero', run: () => desk.next(), hold: { words: 'Party', after: WHEEL, run: () => desk.setWheel({ kind: 'party', picked: null }) } },
-      rt: { words: '', hold: { words: 'Menu', after: WHEEL, run: () => desk.setWheel({ kind: 'menu', picked: null }) } },
+      lt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(-1) },
+      rt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: () => desk.setWheel({ kind: 'menu', picked: null }) } },
       ls: { words: this.#stick === 'move' ? 'Pointer' : 'Move', run: () => this.#changeStick(tale) },
       rs: { words: 'Back to the party', quiet: true, run: () => this.#home(tale) },
     } }
   }
-  /** The shoulder buttons do nothing here: they are kept for going from page to page. */
+  /** The map has a pointer of its own. The shoulder buttons turn the page, as everywhere in the book. */
   #mapped(tale: Tale, map: Atlas): Layer {
     const { chosen, floor, map: { floors } } = map
     const quest = chosen?.quest ?? null
-    const close = () => tale.showMap(false)
+    const close = () => void goTo(this.#studio, null)
     const climb = (by: 1 | -1) => ({ words: '', quiet: true, run: () => map.climb(by) })
     return { name: 'map', stops: true, deeds: {
-      ...nothing, 'left-stick': { words: 'Point' }, 'right-stick': { words: 'Closer' }, dpad: { words: floors.length > 1 ? 'Places, floors' : 'Places' },
+      ...nothing, 'left-stick': { words: 'Point' }, 'right-stick': { words: 'Closer' }, dpad: { words: floors.length > 1 ? 'Places, floors' : '' },
+      ...this.#leaves(), lt: { words: 'Places', run: () => map.step(-1) }, rt: { words: 'Places', run: () => map.step(1) },
       left: { words: '', quiet: true, run: () => map.step(-1) }, right: { words: '', quiet: true, run: () => map.step(1) }, up: floors[floor + 1] ? climb(1) : { words: '', quiet: true }, down: floor > 0 ? climb(-1) : { words: '', quiet: true },
       a: { words: chosen || map.place ? 'Walk there' : '', run: () => { if (this.#calm === 0) void tale.goOnMap() } },
       y: { words: quest === null ? '' : tale.following?.quest === quest ? 'No arrow' : 'Show the way', run: () => tale.followMark() },
       b: { words: 'Close', run: close }, back: { words: 'Close', quiet: true, run: close },
     } }
   }
+  /** Left and right through the book. */
+  #leaves(): Deeds { return { lb: { words: 'Page', run: () => turnPage(this.#studio, -1) }, rb: { words: 'Page', run: () => turnPage(this.#studio, 1) } } }
+  /** What the markup of the open window wants for buttons of its own, and what the marked thing says about itself. */
+  #own(area: ParentNode | null): Deeds {
+    const deeds: Deeds = {}
+    for (const { control, words, press } of keyed(area)) deeds[control] = { words, run: () => { if (this.#calm === 0) press() } }
+    const deed = this.#focus.element?.dataset['deed']
+    if (deed !== undefined) deeds['a'] = { words: deed, run: () => { if (this.#calm === 0) this.#focus.press() } }
+    if (this.#focus.element?.matches('[data-ui-turn], select, input[type=range]')) deeds['dpad'] = { words: 'Choose, change' }
+    return deeds
+  }
+  /** A page of the book. */
+  #page(chapter: ChapterId): Layer {
+    const desk = this.#studio.desk!
+    const people = chapter === 'hero' || chapter === 'gear' || chapter === 'skills'
+    const close = () => void goTo(this.#studio, null)
+    const deeds: Deeds = {
+      ...nothing, 'left-stick': { words: '', quiet: true }, 'right-stick': { words: 'Scroll', quiet: true }, dpad: { words: 'Choose' },
+      a: { words: 'Press', run: () => { if (this.#calm === 0) this.#focus.press() } }, x: { words: '' }, y: { words: '' }, ls: { words: '' }, rs: { words: '' },
+      ...this.#leaves(), ...(people && desk.party.length > 1 ? { lt: { words: 'Hero', run: () => desk.next(-1) }, rt: { words: 'Hero', run: () => desk.next(1) } } : { lt: { words: '' }, rt: { words: '' } }),
+      back: { words: 'Map', quiet: true, run: () => void toggle(this.#studio, 'map') }, b: { words: 'Close', run: close },
+      ...this.#own(document.querySelector(WINDOW)),
+    }
+    if (desk.carried) deeds['b'] = { words: 'Put back', run: () => void desk.lay(null) }
+    else if (desk.page === 'level') deeds['b'] = { words: 'Back', run: () => desk.open('hero') }
+    return { name: chapter, deeds, stops: true }
+  }
   /** The bag, and what lies beside it. */
   #goods(goods: Counter): Layer {
     const on = this.#focus.element?.closest<HTMLElement>('[data-side]')?.dataset['side']
     const side: Side = on === 'there' ? 'there' : 'bag'
-    const cross = (to: Side) => ({ words: 'Other side', quiet: goods.beside.kind === 'nothing', run: () => void this.#focus.enter(`[data-side=${to}] .goods-list`, `[data-side=${to}]`) })
+    const cross = (to: Side) => ({ words: 'Other side', run: () => void this.#focus.enter(`[data-side=${to}] .goods-list`, `[data-side=${to}]`) })
+    const sift = (way: 1 | -1) => ({ words: 'Kind', run: () => goods.sift(side, way) })
     return { name: 'goods', stops: true, deeds: {
-      ...nothing, dpad: { words: 'Choose' }, a: { words: 'Press', run: () => { if (this.#calm === 0) this.#focus.press() } },
-      b: { words: 'Close', run: () => goods.close() }, x: { words: 'Order', run: () => goods.resort(side) },
+      ...nothing, 'left-stick': { words: '', quiet: true }, dpad: { words: 'Choose' }, a: { words: 'Press', run: () => { if (this.#calm === 0) this.#focus.press() } },
+      b: { words: goods.beside.kind === 'shop' ? 'Leave' : 'Close', run: () => goods.close() }, x: { words: 'Order', run: () => goods.resort(side) },
       y: goods.beside.kind === 'shop' ? { words: goods.canUndo ? 'Undo' : '', run: () => goods.undo() } : { words: goods.canTakeAll ? 'Take all' : '', run: () => { if (goods.canTakeAll) goods.takeAll() } },
-      lb: cross('there'), rb: cross('bag'),
+      lb: cross('there'), rb: cross('bag'), lt: sift(-1), rt: sift(1), ls: { words: '' }, rs: { words: '' }, back: { words: '' }, ...this.#own(document.querySelector(WINDOW)),
     } }
   }
   /** Answers in a conversation. */
   #talk(tale: Tale): Layer {
     return { name: 'talk', stops: true, deeds: {
       ...nothing, dpad: { words: 'Choose' },
-      a: tale.busy ? { words: 'Skip', run: () => tale.skip() } : { words: 'Say it', run: () => { if (this.#calm === 0) this.#focus.press() } },
+      'left-stick': { words: '', quiet: true }, 'right-stick': { words: 'Read back', quiet: !tale.readOn && tale.lines.length < 4 },
+      a: tale.busy ? { words: 'Skip', run: () => tale.skip() } : tale.readOn ? { words: 'Read on', run: () => { if (this.#calm === 0) tale.readOn?.() } } : { words: 'Say it', run: () => { if (this.#calm === 0) this.#focus.press() } },
       b: { words: tale.asking ? '' : 'Walk away', run: () => void tale.leave() },
     } }
   }
   #table(): Layer {
     const { desk, commander } = this.#studio
     const { actor, armed, chosen, session } = commander!
-    const enter = { words: '', quiet: true, run: () => this.#enter(BAR, 'aside', TOOLS, ENDING) }
+    const enter = { words: '', quiet: true, run: () => this.#enter(ENDING, BAR, 'aside') }
+    const wheel = (kind: WheelKind) => () => desk!.setWheel({ kind, picked: null })
     const name = this.#hit?.actor ? session.snapshot.shown.creatures[this.#hit.actor]?.name : null
     const panels: Deeds = {
-      lt: { words: 'Next hero', run: () => desk!.next(), hold: { words: 'Party', after: WHEEL, run: () => desk!.setWheel({ kind: 'party', picked: null }) } },
-      rt: { words: name ? `Look at ${name}` : '', run: () => this.#studio.toggleDetails(this.#hit?.actor ?? null), hold: { words: 'Menu', after: WHEEL, run: () => desk!.setWheel({ kind: 'menu', picked: null }) } },
-      x: { words: 'Skills', run: enter.run }, up: enter, down: enter, left: enter, right: enter,
+      lt: { words: desk!.party.length > 1 ? 'Other hero' : '', run: () => desk!.next(-1), hold: { words: '', after: WHEEL, run: wheel('party') } },
+      rt: { words: name ? `Look at ${name}` : '', run: () => this.#studio.toggleDetails(this.#hit?.actor ?? null), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
+      x: { words: '', run: wheel('skills'), hold: { words: 'Skills', after: WHEEL, run: wheel('skills') } }, up: enter, down: enter, left: enter, right: enter,
+      back: { words: 'Combat log', quiet: true, run: () => this.#studio.showSide(this.#studio.side === 'log' ? null : 'log') },
       ls: { words: 'Back to the acting one', quiet: true, run: () => { if (actor) (this.#at = commander!.middleOf(actor) ?? this.#at, this.#stage.camera.look(this.#at.x, this.#at.y)) } },
     }
     if (!actor) return { name: 'watching', deeds: { ...panels, y: { words: session.snapshot.busy ? 'Skip' : '', run: () => session.skip() } } }
-    const target = (way: 1 | -1) => ({ words: 'Next target', run: () => {
+    const target = (way: 1 | -1) => ({ words: '', quiet: true, run: () => {
       const next = neighbour(commander!.targets(), commander!.hitAt(this.#at).actor, way)
       const at = next && commander!.middleOf(next)
       if (at) this.#jump(at)
     } })
     const end = { words: 'End turn', run: () => commander!.order({ type: 'end-turn', actor }) }
+    const ready = desk!.ready !== null && !armed && desk!.selected ? desk!.slots(desk!.selected)[desk!.ready] : null
+    const skill = (way: 1 | -1) => ({ words: 'Other skill', run: () => desk!.turnSkill(way) })
     return { name: 'table', deeds: {
-      ...panels,
-      a: { words: armed ? 'There' : 'Go or strike', run: () => {
+      ...panels, dpad: { words: 'Next target' },
+      a: { words: ready ? ready.name : armed ? 'There' : 'Go or strike', run: () => {
         if (this.#calm > 0) return
+        if (ready) return void desk!.use(desk!.ready!)
         if (this.#hit?.actor) this.#studio.inspect(this.#hit.actor)
         commander!.click(this.#hit)
       } },
-      b: { words: armed || session.score.open ? 'Take back' : '', run: () => void (commander!.cancel() || session.score.undo()) },
+      b: { words: armed || ready || session.score.open ? 'Never mind' : '', run: () => void (desk!.unready() || commander!.cancel() || session.score.undo()) },
       y: session.score.open
         ? { words: chosen.length > 0 ? 'Do it' : 'Play', run: () => { if (chosen.length > 0) commander!.confirm(); else void session.score.play() } }
         : { words: chosen.length > 0 ? 'Do it' : '', run: () => { if (chosen.length > 0) commander!.confirm() }, hold: end },
-      lb: target(-1), rb: target(1),
+      lb: skill(-1), rb: skill(1), left: target(-1), right: target(1),
       rs: { words: '5-foot step', run: () => commander!.arm({ kind: 'step' }) },
     } }
   }
@@ -316,12 +424,13 @@ export class Pilot {
     const slot = this.#focus.element?.dataset['slot']
     return slot === undefined ? null : Number(slot)
   }
-  #inBar(): boolean { return this.#studio.pad.hud && this.#focus.element?.closest(TOOLS) != null }
-  /** Below the table: the bar and what stands beside it. */
+  #inBar(): boolean { return this.#studio.pad.hud && this.#focus.element?.closest(BAR) != null }
+  /** What stands below the table: the skills in a fight, the orders for the party on the road. */
   #bar(): Layer {
     const desk = this.#studio.desk!
     const slot = this.#slot()
     const about = slot !== null && desk.selected ? desk.slots(desk.selected)[slot] : null
+    const many = desk.party.length > 1
     return { name: 'bar', deeds: {
       ...nothing,
       'left-stick': { words: '', quiet: true }, dpad: { words: 'Choose' },
@@ -331,62 +440,28 @@ export class Pilot {
         else if (desk.use(slot)) this.#leave()
       } },
       b: { words: 'Back', run: () => this.#leave() },
-      x: { words: 'Book', run: () => (about ? desk.openAt(about) : desk.open()) },
-      lb: { words: 'Other hero', run: () => desk.next(-1) }, rb: { words: 'Other hero', run: () => desk.next(1) },
-      rt: { words: '', hold: { words: 'Menu', after: WHEEL, run: () => desk.setWheel({ kind: 'menu', picked: null }) } },
+      x: { words: about ? 'Look it up' : '', run: () => { if (about) desk.openAt(about) } },
+      lb: { words: '', run: () => {} }, rb: { words: '', run: () => {} },
+      lt: { words: many ? 'Other hero' : '', run: () => desk.next(-1) }, rt: { words: many ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: () => desk.setWheel({ kind: 'menu', picked: null }) } },
     } }
   }
-  #window(): Layer {
-    const desk = this.#studio.desk!
-    const slot = this.#slot()
-    const key = this.#focus.element?.dataset['ability']
-    const ability = key && desk.selected ? this.#studio.commander!.kitOf(desk.selected).find((a) => a.key === key) : undefined
-    const filled = slot !== null && desk.selected ? desk.slots(desk.selected)[slot] : null
-    const back = () => {
-      desk.lay(null)
-      if (this.#taken?.isConnected) this.#focus.mark(this.#taken)
-      this.#taken = null
-    }
-    const deeds: Deeds = {
-      ...nothing,
-      dpad: { words: 'Choose' }, 'right-stick': { words: 'Scroll', quiet: true },
-      a: { words: 'Press', run: () => { if (this.#calm === 0) this.#focus.press() } },
-      b: { words: 'Close', run: () => void desk.close() },
-      lb: { words: 'Page', run: () => desk.turn(-1) }, rb: { words: 'Page', run: () => desk.turn(1) },
-      lt: { words: 'Hero', run: () => desk.next(-1) }, rt: { words: 'Hero', run: () => desk.next(1) },
-    }
-    // Tiles of items say themselves what a press does, and a card may offer a second thing.
-    const deed = this.#focus.element?.dataset['deed']
-    const second = document.querySelector<HTMLButtonElement>('.ui-window [data-ui-second]:not(:disabled)')
-    if (deed !== undefined) deeds['a'] = { ...deeds['a']!, words: deed }
-    if (second && deed !== undefined) deeds['y'] = { words: second.textContent ?? '', run: () => second.click() }
-    if (desk.carried) {
-      deeds['b'] = { words: 'Put back', run: back }
-      deeds['a'] = slot === null ? { words: '' } : { words: 'Put here', run: () => { desk.lay(slot); if (this.#taken?.isConnected) this.#focus.mark(this.#taken); this.#taken = null } }
-    } else if (filled) {
-      deeds['a'] = { words: 'Take', run: () => desk.take(filled.shortcut, slot) }
-      deeds['y'] = { words: 'Empty', run: () => desk.clear(slot!) }
-      deeds['x'] = { words: 'Look it up', run: () => { desk.openAt(filled); this.#before.page = null } }
-    } else if (ability) {
-      deeds['a'] = { words: 'Take', run: () => {
-        this.#taken = this.#focus.element
-        desk.take(ability.shortcut)
-        const free = desk.bar(desk.selected!).indexOf(null)
-        this.#focus.mark(document.querySelector<HTMLElement>(`${BAR} [data-slot="${Math.max(0, free)}"]`))
-      } }
-      deeds['x'] = { words: 'Put on the bar', run: () => void desk.add(ability.shortcut) }
-      if (desk.commander.actor === desk.selected) deeds['y'] = { words: 'Use now', run: () => { if (desk.useAbility(ability)) this.#leave() } }
-    }
-    return { name: 'window', deeds, stops: true }
-  }
-  /** Any other buttons on the screen. */
+  /** Any other buttons on the screen: a question, a dialog, a page of the menus. Tabs are turned with the shoulder buttons. */
   #buttons(): Layer {
     const { asked } = PadFocus
     const deeds: Deeds = { ...nothing, x: { words: '' }, y: { words: '' }, lb: { words: '' }, rb: { words: '' }, dpad: { words: 'Choose' }, a: { words: 'Press', run: () => { if (this.#calm === 0) this.#focus.press() } } }
-    if (asked instanceof HTMLDialogElement) deeds['b'] = { words: 'Close', run: () => asked.close() }
-    else deeds['b'] = asked ? { words: '' } : { words: 'Back', run: () => this.#leave() }
-    if (!asked) deeds['x'] = { words: '', run: () => this.#leave() }
-    return { name: 'buttons', deeds }
+    if (asked) {
+      const tabs = [...asked.querySelectorAll<HTMLElement>('[role=tab]')].filter((it) => it.checkVisibility())
+      const turn = (way: 1 | -1) => ({ words: 'Page', run: () => {
+        const now = tabs.findIndex((it) => it.ariaSelected === 'true')
+        tabs[(now + way + tabs.length) % tabs.length]!.click()
+        // The new page is drawn first, then the light goes there.
+        requestAnimationFrame(() => { if (this.#studio.pad.active) this.#enter('[data-first]', '[role=tabpanel]') })
+      } })
+      if (tabs.length > 1) Object.assign(deeds, { lb: turn(-1), rb: turn(1) })
+      Object.assign(deeds, this.#scroller(asked) ? { 'right-stick': { words: 'Scroll', quiet: true } } : {}, { b: { words: asked instanceof HTMLDialogElement ? 'Close' : '', run: () => { if (asked instanceof HTMLDialogElement) asked.close() } } }, this.#own(asked))
+      return { name: 'buttons', deeds }
+    }
+    return { name: 'buttons', deeds: { ...deeds, b: { words: 'Back', run: () => this.#leave() }, x: { words: '', run: () => this.#leave() }, ...this.#own(null) } }
   }
   #editing(): Layer {
     const { editor } = this.#studio
@@ -408,19 +483,12 @@ export class Pilot {
 
   #spin(kind: WheelKind, now: PadState): void {
     const desk = this.#studio.desk!
-    const count = kind === 'party' ? desk.party.length : menuItems(this.#studio).length
-    const picked = wheelIndex(now.left, count)
+    const picked = wheelIndex(now.left, kind === 'party' ? desk.party.length : WHEEL_SIZE)
     if (picked !== null) desk.setWheel({ kind, picked })
-    // Letting go chooses; without a choice nothing happens.
-    if (now.released.has(kind === 'party' ? 'lt' : 'rt')) this.#choose()
-  }
-  #choose(): void {
-    const desk = this.#studio.desk!
-    const { wheel } = desk
-    desk.setWheel(null)
-    if (wheel?.picked == null) return
-    if (wheel.kind === 'party') desk.select(desk.party[wheel.picked]!)
-    else menuItems(this.#studio, this.#hit?.actor ?? null)[wheel.picked]?.run()
+    if (!now.released.has(HOLDS[kind])) return
+    // Letting go chooses. Without a choice it closes, unless somebody only tapped it to look at it.
+    const chosen = desk.wheel?.picked ?? null
+    if (chosen !== null || this.#spun > TAPPED || (kind !== 'skills' && !this.#byKeys)) pickWheel(this.#studio, chosen)
   }
 
   // ---- buttons on the screen ----
@@ -428,17 +496,29 @@ export class Pilot {
   #enter(...places: string[]): void {
     this.#drop()
     this.#runner.forget()
-    if (this.#focus.enter(...places)) this.#studio.setPad({ hud: true })
+    // Whoever is writing goes on writing.
+    const field = document.activeElement
+    if (this.#byKeys && isField(field) && !field!.closest('[data-ui-skip]') && (PadFocus.asked ?? document).contains(field)) this.#focus.mark(field as HTMLElement)
+    else if (!this.#focus.enter(...places)) return
+    this.#studio.setPad({ hud: true })
+    this.#write()
   }
   #leave(): void {
     this.#focus.mark(null)
     this.#studio.setPad({ hud: false, slot: null, words: null })
   }
   #walk(now: PadState): void {
-    this.#focus.keep(ENDING, BAR)
+    this.#focus.keep('[data-first]', '[data-ui-start]', ENDING, BAR)
     if (now.nav) this.#focus.move(now.nav)
+    this.#write()
     const about = this.#focus.element?.dataset['ability'] ?? this.#focus.element?.dataset['about']
     if (about) this.#studio.desk?.choose(about)
+  }
+  /** With the keyboard one writes in a field as soon as the light is on it, and no longer when it is gone. */
+  #write(): void {
+    const [on, field] = [this.#focus.element, document.activeElement]
+    if (isField(field) && field !== on) (field as HTMLElement).blur()
+    if (this.#byKeys && isField(on) && field !== on) on!.focus({ preventScroll: true })
   }
 
   // ---- the table ----

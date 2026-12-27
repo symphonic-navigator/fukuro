@@ -29,7 +29,7 @@ export function HeroPage({ studio, id }: PageProps) {
   const policy = creature.policies['opportunity'] ?? null
   const about = [...n.main, ...n.scores, ...n.skills].find((f) => f.key === desk.chosen) ?? n.main[0]!
   const cell = (f: Figure, i: number, list: Figure[]) => (
-    <button key={f.key} type="button" className="g-cell" data-about={f.key} data-ui-start={list === n.main && i === 0 ? '' : undefined} data-on={f.key === about.key || undefined} data-dim={f.dim || undefined} onPointerEnter={(e) => { if (e.pointerType !== 'touch' && !studio.pad.active) desk.choose(f.key) }} onClick={() => desk.choose(f.key)}>
+    <button key={f.key} type="button" className="g-cell" data-deed="" data-about={f.key} data-ui-start={list === n.main && i === 0 ? '' : undefined} data-on={f.key === about.key || undefined} data-dim={f.dim || undefined} onPointerEnter={(e) => { if (e.pointerType !== 'touch' && !studio.pad.active) desk.choose(f.key) }} onClick={() => desk.choose(f.key)}>
       <span>{f.name}</span><b>{f.value}</b>{f.note && <small>{f.note}</small>}
     </button>
   )
@@ -52,7 +52,7 @@ export function HeroPage({ studio, id }: PageProps) {
       <section className="g-numbers">
         <Who studio={studio} />
         <Heading sub={n.dead ? 'Dead' : n.acting ? 'Acting right now' : undefined}>{person.name}</Heading>
-        {classes && <button type="button" className="g-level-way" title="Experience and levels" onClick={() => desk.open('level')}><Progress state={shown} id={id} /></button>}
+        {classes && <button type="button" className="g-level-way" data-ui-key="x" data-ui-words="Levels" data-deed="Levels" title="Experience and levels" onClick={() => desk.open('level')}><Progress state={shown} id={id} /></button>}
         {person.effects.length > 0 && <div className="g-conditions">{person.effects.map((e, i) => <span key={i} title={n.effects.find((f) => f.name === e.name)?.text}><Glyph name={e.glyph} color={e.color} size={20} />{e.name}</span>)}</div>}
         {cells(n.main, 4)}
         <h3>Scores</h3>{cells(n.scores, 6)}

@@ -18,7 +18,7 @@ export function CampPage({ studio }: { studio: Studio }) {
     const along = as !== 'reserve'
     const why = swapProblem !== null ? null : because
     return (
-      <button key={id} type="button" data-person={id} data-with={along || undefined} aria-disabled={swapProblem !== null || because !== null || undefined} title={why ? upper(why) : `${along ? 'Send home' : 'Bring along'}: ${p.name}`} onClick={() => { if (swapProblem === null) tale.swap(id) }}>
+      <button key={id} type="button" data-person={id} data-with={along || undefined} data-deed={swapProblem !== null || because !== null ? '' : along ? 'Send home' : 'Bring along'} aria-disabled={swapProblem !== null || because !== null || undefined} title={why ? upper(why) : `${along ? 'Send home' : 'Bring along'}: ${p.name}`} onClick={() => { if (swapProblem === null) tale.swap(id) }}>
         <Frame kind="small" as="span" lean={leanIn(studio, id)}><FaceOf studio={studio} person={p} /></Frame>
         <b>{p.name}</b>
         <Bar value={p.hp / Math.max(1, p.max)} color={p.hp / Math.max(1, p.max) > 0.5 ? undefined : healthColor(p.hp / Math.max(1, p.max))} />
@@ -37,9 +37,9 @@ export function CampPage({ studio }: { studio: Studio }) {
       <aside className="g-rest">
         <Heading>The night</Heading>
         <p>{restProblem === null ? 'Eight hours of sleep. Wounds close, and spells come back.' : `No rest now: ${restProblem}.`}</p>
-        <Plank data-ui-start glyph="sleep" disabled={restProblem !== null} onClick={() => tale.rest()}>Sleep</Plank>
-        {tale.mayVisit && <Plank glyph="flame" title="Everybody goes there, and can come back to this place" onClick={() => tale.visit(true)}>To the camp</Plank>}
-        {tale.visiting && <Plank glyph="way" title="Back to where you came from" onClick={() => tale.visit(false)}>Go back</Plank>}
+        <Plank data-ui-start data-deed="Sleep" data-ui-key="y" glyph="sleep" disabled={restProblem !== null} onClick={() => tale.rest()}>Sleep</Plank>
+        {tale.mayVisit && <Plank glyph="flame" data-ui-key="x" title="Everybody goes there, and can come back to this place" onClick={() => tale.visit(true)}>To the camp</Plank>}
+        {tale.visiting && <Plank glyph="way" data-ui-key="x" title="Back to where you came from" onClick={() => tale.visit(false)}>Go back</Plank>}
       </aside>
       <Foot studio={studio} plain />
     </div>
@@ -59,7 +59,7 @@ export function NightOver({ studio, tale }: { studio: Studio; tale: Tale }) {
             return <li key={id} className="g-own-face"><FaceOf studio={studio} person={p} /><span><b className="g-name">{p.name}</b><br />{lines.length > 0 ? upper(lines.join(', ')) : p.dead ? 'Dead' : 'Slept well'}</span></li>
           })}
         </ul>
-        <div className="to"><Plank>Get up</Plank></div>
+        <div className="to"><Plank data-first>Get up</Plank></div>
       </Frame>
     </div>
   )
