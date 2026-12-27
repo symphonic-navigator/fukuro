@@ -4,29 +4,37 @@ import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RG
 import { smooth } from './shape.ts'
 
 const SIDE = 512
-const wrap = (n: number, p: number) => ((n % p) + p) % p
 const lattice = new Float32Array(65536).map((_, i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) })
-/** Place in the table of random numbers for a cell. These two functions run millions of times, so they make no objects. */
-const cell = (x: number, y: number, period: number, salt: number) => (Math.imul(wrap(x, period) + salt * 57, 1597) + Math.imul(wrap(y, period) + salt * 131, 51749)) & 65535
+// These functions run millions of times while a place is built. So they make no objects, and they count in whole numbers:
+// a remainder of fractions costs many times as much.
+/** Place in the table of random numbers for a cell that has been wrapped already. */
+const cell = (x: number, y: number, salt: number) => (Math.imul(x + salt * 57, 1597) + Math.imul(y + salt * 131, 51749)) & 65535
 /** Tiling gradient noise. */
 export function swirl(x: number, y: number, period: number, salt = 0): number {
-  const i = Math.floor(x * period)
-  const j = Math.floor(y * period)
+  const i = Math.floor(x * period) | 0
+  const j = Math.floor(y * period) | 0
   const a = x * period - i
   const b = y * period - j
   const u = a * a * a * (a * (a * 6 - 15) + 10)
   const v = b * b * b * (b * (b * 6 - 15) + 10)
-  const p = cell(i, j, period, salt)
-  const q = cell(i + 1, j, period, salt)
-  const r = cell(i, j + 1, period, salt)
-  const s = cell(i + 1, j + 1, period, salt)
+  const [side, turn] = [period | 0, salt | 0]
+  let left = (i % side) | 0
+  if (left < 0) left = (left + side) | 0
+  let top = (j % side) | 0
+  if (top < 0) top = (top + side) | 0
+  const right = left + 1 === side ? 0 : left + 1
+  const below = top + 1 === side ? 0 : top + 1
+  const p = cell(left, top, turn)
+  const q = cell(right, top, turn)
+  const r = cell(left, below, turn)
+  const s = cell(right, below, turn)
   const n00 = (lattice[p]! * 2 - 1) * a + (lattice[(p + 7919) & 65535]! * 2 - 1) * b
   const n10 = (lattice[q]! * 2 - 1) * (a - 1) + (lattice[(q + 7919) & 65535]! * 2 - 1) * b
   const n01 = (lattice[r]! * 2 - 1) * a + (lattice[(r + 7919) & 65535]! * 2 - 1) * (b - 1)
   const n11 = (lattice[s]! * 2 - 1) * (a - 1) + (lattice[(s + 7919) & 65535]! * 2 - 1) * (b - 1)
-  const top = n00 + (n10 - n00) * u
+  const up = n00 + (n10 - n00) * u
   const low = n01 + (n11 - n01) * u
-  return top + (low - top) * v
+  return up + (low - up) * v
 }
 export function cloudy(x: number, y: number, period: number, octaves = 5): number {
   let sum = 0
@@ -43,21 +51,29 @@ function ridges(x: number, y: number, period: number): number {
 export function pebbles(x: number, y: number, period: number, salt = 0): [number, number, number] {
   x *= period
   y *= period
-  const [i, j] = [Math.floor(x), Math.floor(y)]
+  const i = Math.floor(x) | 0
+  const j = Math.floor(y) | 0
+  const side = period | 0
   let a = 81
   let b = 81
   let id = 0
-  for (let q = j - 1; q < j + 2; q++) for (let p = i - 1; p < i + 2; p++) {
-    const k = cell(p, q, period, salt + 9)
-    const r = lattice[k]!
-    const dx = p + r - x
-    const dy = q + lattice[(k + 7919) & 65535]! - y
-    const d = dx * dx + dy * dy
-    if (d < a) {
-      b = a
-      a = d
-      id = r
-    } else if (d < b) b = d
+  for (let q = j - 1; q < j + 2; q++) {
+    let row = (q % side) | 0
+    if (row < 0) row = (row + side) | 0
+    for (let p = i - 1; p < i + 2; p++) {
+      let column = (p % side) | 0
+      if (column < 0) column = (column + side) | 0
+      const k = cell(column, row, (salt + 9) | 0)
+      const r = lattice[k]!
+      const dx = p + r - x
+      const dy = q + lattice[(k + 7919) & 65535]! - y
+      const d = dx * dx + dy * dy
+      if (d < a) {
+        b = a
+        a = d
+        id = r
+      } else if (d < b) b = d
+    }
   }
   return [Math.sqrt(a), Math.sqrt(b), id]
 }

@@ -15,7 +15,7 @@ import type { Story } from '@fukuro/story'
 import { sceneView } from './game/scene-view.ts'
 import { pictureNow, readCard, type Card, type Portrait } from '@fukuro/portraits'
 import type { Picture } from '@fukuro/ui'
-import { Catalog, Stage, type ActorView, type Hit, type Limits, type Overlays, type Quality, type QualityChoice } from '@fukuro/render'
+import { Catalog, Stage, type ActorView, type Hit, type Limits, type Level, type Overlays, type QualityChoice } from '@fukuro/render'
 import { Album, browserStore, type Store } from './album.ts'
 import { Editor } from './editor.ts'
 import { Backstage } from './game/backstage.ts'
@@ -70,8 +70,8 @@ const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Mat
 
 /** The controller, as far as the screen shows it. */
 export type Side = 'log' | 'numbers' | null
-export interface Settings { quality: QualityChoice; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** How clever those are who stand against the party. */ difficulty: 'easy' | 'normal' | 'hard'; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string }
-export const DEFAULTS: Settings = { quality: 'auto', karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', difficulty: 'normal', look: '' }
+export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** How clever those are who stand against the party. */ difficulty: 'easy' | 'normal' | 'hard'; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string }
+export const DEFAULTS: Settings = { quality: 'auto', limit: 0, karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', difficulty: 'normal', look: '' }
 
 /** The game that is open, as its saves know it. */
 const PLAYED: PlayedGame = {
@@ -105,7 +105,7 @@ export class Studio {
   tale: Tale | null = null
   settings: Settings = { ...DEFAULTS, ...recall<Partial<Settings>>('settings', {}) }
   /** What the automatic quality has settled on. */
-  quality: Quality = 'high'
+  quality: Level = 'high'
   scenes: Record<string, string> = {}
   notice: { text: string; bad: boolean } | null = null
   seed = 1
@@ -317,7 +317,7 @@ export class Studio {
 
   async attach(element: HTMLElement): Promise<Stage> {
     const after = this.#old
-    const make = Stage.create(element, catalog, { after, onLost: (why) => this.lost(why), run: (part, work) => this.recorder.run(part, work), quality: this.settings.quality, upscale: this.settings.upscale, forceWebGL: drawing.webgl, autoFrom: matchMedia('(pointer: coarse)').matches ? 'medium' : 'high', onCue: (cue) => { this.speaker.heard(cue); this.backstage.cue(cue) }, onProblem: (text) => queueMicrotask(() => this.say(text, true)), onQuality: (quality) => { this.quality = quality; this.#changed() } })
+    const make = Stage.create(element, catalog, { after, onLost: (why) => this.lost(why), run: (part, work) => this.recorder.run(part, work), quality: this.settings.quality, upscale: this.settings.upscale, limit: this.settings.limit, forceWebGL: drawing.webgl, autoFrom: matchMedia('(pointer: coarse)').matches ? 'medium' : 'high', onCue: (cue) => { this.speaker.heard(cue); this.backstage.cue(cue) }, onProblem: (text) => queueMicrotask(() => this.say(text, true)), onQuality: (quality) => { this.quality = quality; this.#changed() } })
     const stage = await make.catch((error: unknown) => {
       this.guard.failed()
       throw error
@@ -441,6 +441,7 @@ export class Studio {
       this.stage.setQuality(part.quality)
       this.quality = this.stage.quality
     }
+    if (part.limit !== undefined && this.stage) this.stage.limit = part.limit
     if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
     if (part.difficulty !== undefined && this.session) this.session.difficulty = part.difficulty
     if (part.speed !== undefined && this.stage && !this.paused) this.stage.speed = part.speed

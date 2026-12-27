@@ -1,11 +1,10 @@
 // The stage: everything you see, and a way to ask what is under the pointer.
 import {
-  ACESFilmicToneMapping, Box3, Timer, Color, DirectionalLight, Fog, Group, HemisphereLight, MathUtils, Mesh, MeshBasicNodeMaterial, BoxGeometry, PCFShadowMap, Plane,
-  PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Vector2, Vector3, WebGPURenderer, type Material, type Node, type Object3D, type Texture,
+  ACESFilmicToneMapping, Box3, Timer, Color, DirectionalLight, Fog, Frustum, Group, HemisphereLight, MathUtils, Matrix4, Mesh, MeshBasicNodeMaterial, BoxGeometry, PCFShadowMap, Plane,
+  PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Sphere, Vector2, Vector3, WebGPURenderer, type Material, type Node, type Object3D, type RenderTarget,
 } from 'three/webgpu'
-import { float, max, mix, pass, perspectiveDepthToViewZ, renderOutput, rtt, screenUV, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl'
+import { float, max, mix, pass, perspectiveDepthToViewZ, renderOutput, screenUV, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
-import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Actor, FOOT } from './actors.ts'
 import { TableCamera, type Cover } from './camera.ts'
@@ -15,18 +14,17 @@ import { Guest, GUEST_LIGHTS, together } from './guest.ts'
 import { Labels } from './labels.ts'
 import type { PictureLook } from './looks.ts'
 import { SquareOverlay } from './overlays.ts'
+import { artOf, Pace, type Level, type Quality, type QualityChoice } from './pace.ts'
 import { GroundPointer } from './pointer.ts'
 import { smoothWay } from './walk.ts'
 import { setOnAll } from './shared.ts'
+import { upscale, type Small } from './upscale.ts'
 import type { ActorView, Cue, Hit, Mood, Overlays, Point2, Pose, SceneView, ThingKind } from './view.ts'
 
 /** A floor above the ground, or stairs: a rectangle along its own axes, with a height that may rise along the first one. */
 interface Storey { object: Object3D; at: Vector2; along: Vector2; half: [number, number]; low: number; high: number; solid: number }
 
-export type Quality = 'low' | 'medium' | 'high'
-/** auto begins high and steps down whenever the picture stutters. */
-export type QualityChoice = Quality | 'auto'
-export interface StageOptions { quality?: QualityChoice; upscale?: boolean; /** Where the automatic quality begins. High, unless the device is known to be weak. */ autoFrom?: Quality; onQuality?(quality: Quality): void; /** Called when a cue begins, for sounds. */ onCue?(cue: Cue): void; forceWebGL?: boolean
+export interface StageOptions { quality?: QualityChoice; upscale?: boolean; /** Where the automatic quality begins. High, unless the device is known to be weak. */ autoFrom?: Level; onQuality?(quality: Level): void; /** Pictures a second at most. 0 or nothing: as many as the screen shows. */ limit?: number; /** Called when a cue begins, for sounds. */ onCue?(cue: Cue): void; forceWebGL?: boolean
   /** A look or a guest went wrong. */
   onProblem?(text: string): void
   /** The browser has taken the graphics chip away. Nothing moves here any more: dispose this stage and make a new one. */
@@ -44,13 +42,16 @@ const MOODS: Record<Mood, { sky: string; ground: string; ambient: number; sun: s
   day: { sky: '#bcd6ff', ground: '#6b5f45', ambient: 1.3, sun: '#ffe9c4', sunLevel: 3.6, sunFrom: [9, 15, 6], fog: '#a9bfd8', lamps: 0.25, exposure: 0.85 },
 }
 /** What each level spends. `scale` is pixels drawn per pixel shown, at most what the screen has. With FSR 1 the canvas gets at least one
- *  pixel per pixel, and the scene is drawn at the share `upscale` of it on each side. `corners` is the same for soft corners. */
-const LEVELS: Record<Quality, { scale: number; lamps: number; lampShadows: number; sunShadow: number; corners: number; cornerSamples: number; bloom: boolean; upscale: number }> = {
-  low: { scale: 0.7, lamps: 5, lampShadows: 0, sunShadow: 1024, corners: 0.5, cornerSamples: 8, bloom: false, upscale: 0.59 },
-  medium: { scale: 1, lamps: 8, lampShadows: 0, sunShadow: 2048, corners: 0.5, cornerSamples: 16, bloom: false, upscale: 0.67 },
-  high: { scale: 1.5, lamps: 14, lampShadows: 2, sunShadow: 2048, corners: 0.5, cornerSamples: 16, bloom: true, upscale: 0.77 },
+ *  pixel per pixel, and the scene is drawn at the share `upscale` of it on each side. `corners` is the same for soft corners.
+ *  `every` is how many pictures a shadow of the sun serves, while somebody in the picture moves and while nobody does. `slim`: colors with half the bytes. */
+const LEVELS: Record<Level, { scale: number; lamps: number; lampShadows: number; sunShadow: number; corners: number; cornerSamples: number; bloom: boolean; upscale: number; every: [moving: number, still: number]; slim: boolean }> = {
+  frugal: { scale: 0.6, lamps: 3, lampShadows: 0, sunShadow: 1024, corners: 0.5, cornerSamples: 6, bloom: false, upscale: 0.5, every: [2, 6], slim: true },
+  low: { scale: 0.7, lamps: 5, lampShadows: 0, sunShadow: 1024, corners: 0.5, cornerSamples: 8, bloom: false, upscale: 0.59, every: [2, 4], slim: true },
+  medium: { scale: 1, lamps: 8, lampShadows: 0, sunShadow: 2048, corners: 0.5, cornerSamples: 16, bloom: false, upscale: 0.67, every: [1, 3], slim: false },
+  high: { scale: 1.5, lamps: 14, lampShadows: 2, sunShadow: 2048, corners: 0.5, cornerSamples: 16, bloom: true, upscale: 0.77, every: [1, 3], slim: false },
 }
-const SLOW = 1 / 38
+/** For the shadows: what the camera sees. */
+const [seen, sight, room] = [new Frustum(), new Matrix4(), new Sphere()]
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
 
 export class Stage {
@@ -62,14 +63,24 @@ export class Stage {
   readonly element: HTMLElement
   #renderer: WebGPURenderer
   #catalog: Catalog
-  #quality: Quality
+  #quality: Level
   #choice: QualityChoice
-  #autoFrom: Quality
-  #onQuality: ((quality: Quality) => void) | undefined
+  #autoFrom: Level
+  #onQuality: ((quality: Level) => void) | undefined
   #onCue: ((cue: Cue) => void) | undefined
-  #pace = { time: 0, frames: 0, slow: 0, gaps: 0 }
+  #pace: Pace
+  /** The automatic quality makes the picture smaller by this before it takes anything away. */
+  #fit = 1
+  /** Pictures a second at most; 0 is no limit. */
+  limit: number
+  #drawnAt = -Infinity
   #scene = new Scene()
   #pipeline: RenderPipeline | null = null
+  /** What belongs to the pipeline and holds memory of the graphics chip. three.js lets go of none of it by itself. */
+  #held: { dispose(): void }[] = []
+  /** Sets how many pixels are drawn, without building anything anew. */
+  #setShare: (share: number) => void = () => {}
+  #share = 1
   #labels = new Labels()
   #overlay = new SquareOverlay()
   #overlays: Overlays = {}
@@ -102,12 +113,17 @@ export class Stage {
   #ray = new Raycaster()
   #size = new Vector2(1, 1)
   #observer: ResizeObserver
-  #environment: Texture | null = null
+  /** Somebody or something has left the scene since the last picture. */
+  #left = false
+  /** What metal mirrors, by mood. */
+  #rooms = new Map<Mood, RenderTarget>()
   #frames = 0
   #effort = 0
   #upscale = false
   /** The small picture that FSR enlarges, while there is one. */
-  #small: { setSize(width: number, height: number): void } | null = null
+  #small: Small | null = null
+  /** Pictures since the shadows were drawn, and whose lamp is next. */
+  #shade = { age: 0, lamp: 0, all: true }
   #guests = new Set<Guest>()
   /** Lights of guests that are in the scene. */
   #guestLights = 0
@@ -151,7 +167,9 @@ export class Stage {
     }
     this.#choice = options.quality ?? 'auto'
     this.#autoFrom = options.autoFrom ?? 'high'
+    this.#pace = new Pace(this.#autoFrom)
     this.#quality = this.#choice === 'auto' ? this.#autoFrom : this.#choice
+    this.limit = options.limit ?? 0
     this.#onQuality = options.onQuality
     this.#onCue = options.onCue
     this.#upscale = options.upscale ?? false
@@ -172,10 +190,12 @@ export class Stage {
   }
   get canvas(): HTMLCanvasElement { return this.#renderer.domElement }
   get frames(): number { return this.#frames }
-  get quality(): Quality { return this.#quality }
+  get quality(): Level { return this.#quality }
+  /** The quality for assets and guests, who only know three. */
+  get art(): Quality { return artOf(this.#quality) }
   /** How many pixels the scene is drawn with, before it is enlarged to the window. */
   get drawn(): { width: number; height: number } {
-    const share = this.#small ? LEVELS[this.#quality].upscale : 1
+    const share = this.#small ? LEVELS[this.#quality].upscale * this.#fit : 1
     const { width, height } = this.canvas
     return { width: Math.round(width * share), height: Math.round(height * share) }
   }
@@ -188,8 +208,8 @@ export class Stage {
   }
   setQuality(choice: QualityChoice): void {
     this.#choice = choice
-    this.#pace = { time: 0, frames: 0, slow: 0, gaps: 0 }
-    this.#useQuality(choice === 'auto' ? this.#autoFrom : choice)
+    this.#pace = new Pace(this.#autoFrom)
+    this.#useQuality(choice === 'auto' ? this.#autoFrom : choice, 1)
   }
   /** FSR 1: the scene is drawn with fewer pixels and enlarged with sharp edges. */
   setUpscale(on: boolean): void {
@@ -214,7 +234,7 @@ export class Stage {
     let mine = 0
     const guest: Guest = new Guest({
       lights: () => {
-        if (this.#guestLights >= GUEST_LIGHTS[this.#quality]) return false
+        if (this.#guestLights >= GUEST_LIGHTS[this.art]) return false
         this.#guestLights++
         mine++
         return true
@@ -244,8 +264,13 @@ export class Stage {
     this.#flash.color.value.set(flash.color)
     this.#flash.level.value = flash.level
   }
-  #useQuality(quality: Quality): void {
-    if (quality === this.#quality) return
+  #useQuality(quality: Level, fit: number): void {
+    const smaller = fit !== this.#fit
+    this.#fit = fit
+    if (quality === this.#quality) {
+      if (smaller) this.#resize()
+      return
+    }
     this.#quality = quality
     this.#onQuality?.(quality)
     this.#buildPipeline()
@@ -260,6 +285,7 @@ export class Stage {
     this.#view = structuredClone(view)
     const mood = MOODS[view.mood]
     for (const child of [...this.#world.children]) disposeAll(child)
+    this.#shade.all = this.#left = true
     this.#walls = []
     this.#props = []
     this.#storeys = []
@@ -275,7 +301,7 @@ export class Stage {
     this.#sky.groundColor.set(mood.ground)
     this.#sky.intensity = mood.ambient
     this.#setSun(mood, width, height)
-    this.#setEnvironment(mood)
+    this.#setEnvironment(view.mood)
 
     this.#setLand(view.land)
     this.setParts(view.parts ?? {})
@@ -399,7 +425,7 @@ export class Stage {
   setStates(states: Readonly<Record<string, string>>): void { this.#states = { ...this.#states, ...states } }
   #height = (x: number, y: number): number => this.#land?.asset.height(x, y) ?? 0
   #setLand(id: string | undefined): void {
-    if (this.#land && this.#land.asset.id === id && this.#land.quality === this.#quality) return
+    if (this.#land && this.#land.asset.id === id && this.#land.quality === this.art) return
     if (this.#land) {
       this.#land.scape.object.removeFromParent()
       this.#land.scape.dispose()
@@ -407,13 +433,15 @@ export class Stage {
     }
     const asset = id === undefined ? undefined : this.#catalog.land(id)
     if (!asset) return
-    this.#land = { asset, quality: this.#quality, scape: asset.build(this.#quality), parts: '{}' }
+    this.#land = { asset, quality: this.art, scape: asset.build(this.art), parts: '{}' }
+    this.#land.scape.resize?.(this.#share)
     this.#scene.add(this.#land.scape.object)
   }
   setActors(views: ActorView[]): void {
     const wanted = new Set(views.map((view) => view.id))
     for (const [id, actor] of this.#actors) {
       if (wanted.has(id)) continue
+      this.#left = true
       actor.dispose()
       this.#actors.delete(id)
     }
@@ -537,6 +565,7 @@ export class Stage {
       return disposeAll(light.object)
     }
     if (cue.type === 'appear') {
+      this.#left = true
       this.#actors.get(cue.actor.id)?.dispose()
       const actor = this.#addActor(cue.actor)
       return this.#tween(0.5, (t) => actor.object.scale.setScalar(Math.max(0.01, ease(t))))
@@ -617,6 +646,7 @@ export class Stage {
       case 'vanish':
         await this.#tween(0.5, (t) => actor.object.scale.setScalar(Math.max(0.01, 1 - ease(t))))
         this.#actors.delete(cue.who)
+        this.#left = true
         return actor.dispose()
       case 'text':
         if (Number.isFinite(this.speed)) this.#labels.say(new Vector3(actor.object.position.x, actor.object.position.y + actor.height + 0.2, actor.object.position.z), cue.text, cue.tone, this.speed)
@@ -762,6 +792,8 @@ export class Stage {
     try {
       for (const actor of this.#actors.values()) actor.dispose()
       this.#land?.scape.dispose()
+      this.#letGo()
+      for (const room of this.#rooms.values()) room.dispose()
       this.#renderer.dispose()
     } catch (error) {
       // What was on a lost chip is gone already.
@@ -795,7 +827,7 @@ export class Stage {
     this.#sun.target.position.set(width / 2, 0, height / 2)
     this.#sun.position.set(...mood.sunFrom).normalize().multiplyScalar(reach + 25).add(this.#sun.target.position)
     // In the dim light of a cave the sun hardly throws a shadow, but it costs as much as in bright day.
-    this.#sun.castShadow = this.#quality !== 'low' || mood.sunLevel > 0.5
+    this.#sun.castShadow = this.art !== 'low' || mood.sunLevel > 0.5
     this.#sun.shadow.autoUpdate = false
     this.#sun.shadow.mapSize.setScalar(LEVELS[this.#quality].sunShadow)
     this.#sun.shadow.map?.dispose()
@@ -807,7 +839,13 @@ export class Stage {
     this.#sun.shadow.radius = 3
   }
   /** A small room of glowing panels, so that metal has something to reflect. */
-  #setEnvironment(mood: (typeof MOODS)[Mood]): void {
+  #setEnvironment(name: Mood): void {
+    const known = this.#rooms.get(name) ?? this.#makeRoom(MOODS[name])
+    this.#rooms.set(name, known)
+    this.#scene.environment = known.texture
+    this.#scene.environmentIntensity = 0.45
+  }
+  #makeRoom(mood: (typeof MOODS)[Mood]): RenderTarget {
     const room = new Scene()
     const panel = (color: string, level: number, x: number, y: number, z: number, size: number) => {
       const material = new MeshBasicNodeMaterial({ side: 2 })
@@ -825,12 +863,9 @@ export class Stage {
     panel(mood.sky, 2, 0, 3, -9, 6)
     const generator = new PMREMGenerator(this.#renderer)
     const target = generator.fromScene(room, 0.05)
-    this.#environment?.dispose()
-    this.#environment = target.texture
-    this.#scene.environment = target.texture
-    this.#scene.environmentIntensity = 0.45
     generator.dispose()
     room.traverse((child) => { if (child instanceof Mesh) (child.geometry.dispose(), (child.material as Material).dispose()) })
+    return target
   }
   #roughGround(squares: string[]): Group {
     const group = new Group()
@@ -848,27 +883,49 @@ export class Stage {
   }
   /** One pass for the scene; everything else works on the finished picture. A second pass for the corners would make three.js
    *  build the shadows anew twice per picture, because the two would draw them in different contexts. */
-  #buildPipeline(): void {
+  /** Colors with half the bytes, where the graphics chip can draw into them. */
+  get #slim(): { internalFormat?: string } {
+    if (this.backend === 'WebGL 2') return { internalFormat: 'R11F_G11F_B10F' }
+    const { device } = this.#renderer.backend as unknown as { device?: { features?: { has(name: string): boolean } } }
+    return device?.features?.has('rg11b10ufloat-renderable') ? { internalFormat: 'rg11b10ufloat' } : {}
+  }
+  #letGo(): void {
     this.#pipeline?.dispose()
+    this.#pipeline = null
     this.#small = null
+    for (const it of this.#held.splice(0)) it.dispose()
+  }
+  #buildPipeline(): void {
+    this.#letGo()
     const { camera } = this.camera
     const level = LEVELS[this.#quality]
-    const share = this.#upscale ? level.upscale : 1
     const plain = this.#look?.plain ?? false
-    const picture = pass(this.#scene, camera, { samples: 4 })
-    picture.setResolutionScale(share)
+    // Eleven, eleven and ten bits. Four samples of each pixel are a lot to carry around, and on weak chips that is what takes time.
+    // Asked for by its own name: with a format that has no alpha, three.js would drop the alpha before anything is blended.
+    const picture = pass(this.#scene, camera, { samples: 4, ...(level.slim ? this.#slim : {}) } as never)
+    this.#held.push(picture)
+    let corners: { resolutionScale: number } | null = null
+    this.#setShare = (share) => {
+      picture.setResolutionScale(share)
+      if (corners) corners.resolutionScale = level.corners * share
+    }
     const drawn = picture.getTextureNode() as unknown as Node<'vec4'>
     let color = drawn.rgb as Node<'vec3'>
     if (!plain) {
       const occlusion = ao(picture.getTextureNode('depth') as never, null as never, camera)
-      occlusion.resolutionScale = level.corners * share
+      corners = occlusion
+      this.#held.push(occlusion)
       occlusion.radius.value = 0.6
       occlusion.samples.value = level.cornerSamples
       const open = (occlusion.getTextureNode() as unknown as { sample(uv: unknown): { r: Node<'float'> } }).sample(screenUV).r
       // What shines does not get darker in a corner.
       const shine = smoothstep(0.25, 0.9, max(drawn.r, max(drawn.g, drawn.b)))
       color = color.mul(mix(open, float(1), shine)) as Node<'vec3'>
-      if (level.bloom) color = color.add((bloom(drawn as never, 0.35, 0.5, 1.1) as unknown as Node<'vec4'>).rgb) as Node<'vec3'>
+      if (level.bloom) {
+        const shining = bloom(drawn as never, 0.35, 0.5, 1.1)
+        this.#held.push(shining)
+        color = color.add((shining as unknown as Node<'vec4'>).rgb) as Node<'vec3'>
+      }
       // Darker corners of the picture pull the eye to the table.
       color = color.mul(float(1).sub(screenUV.sub(0.5).length().mul(1.15).pow(3).mul(0.55))) as Node<'vec3'>
     }
@@ -878,10 +935,11 @@ export class Stage {
     const output = vec4(mix(finished, this.#flash.color, this.#flash.level), 1)
     const pipeline = new RenderPipeline(this.#renderer)
     pipeline.outputColorTransform = false
-    if (this.#upscale && share < 1) {
-      const small = rtt(output as never, 1, 1)
-      pipeline.outputNode = fsr1(small as never, 0.6 as never) as never
-      this.#small = small as unknown as { setSize(width: number, height: number): void }
+    if (this.#upscale) {
+      const larger = upscale(output as unknown as Node<'vec4'>, 0.6)
+      pipeline.outputNode = larger.node as never
+      this.#small = larger.small
+      this.#held.push(larger)
     } else pipeline.outputNode = output
     this.#pipeline = pipeline
   }
@@ -907,8 +965,12 @@ export class Stage {
     this.#size.set(width, height)
     const level = LEVELS[this.#quality]
     const scale = Math.min(globalThis.devicePixelRatio || 1, this.#small ? Math.max(1, level.scale) : level.scale)
-    this.#renderer.setPixelRatio(scale)
-    this.#small?.setSize(Math.max(1, Math.round(width * scale * level.upscale)), Math.max(1, Math.round(height * scale * level.upscale)))
+    this.#renderer.setPixelRatio(this.#small ? scale : scale * this.#fit)
+    const share = this.#small ? level.upscale * this.#fit : 1
+    this.#share = share
+    this.#setShare(share)
+    this.#land?.scape.resize?.(share)
+    this.#small?.setSize(Math.max(1, Math.round(width * scale * share)), Math.max(1, Math.round(height * scale * share)))
     this.#renderer.setSize(width, height, false)
     this.camera.setPicture(width, height, this.#cover)
     // Never thinner than a pixel that is really drawn.
@@ -966,31 +1028,16 @@ export class Stage {
       actor.object.visible = !actor.hidden
     }
   }
-  /** Automatic quality: two slow stretches in a row, and it steps down. Very slow, and it goes to low at once.
-   *  One long gap comes from a hidden tab or from loading and does not count; three in a row are a machine out of breath. */
-  #watchPace(raw: number): void {
-    if (this.#choice !== 'auto' || this.#quality === 'low') return
-    const pace = this.#pace
-    pace.gaps = raw > 1 ? pace.gaps + 1 : 0
-    if (pace.gaps >= 3) return this.#useQuality('low')
-    if (raw > 1) return
-    pace.time += raw
-    pace.frames++
-    if (pace.time < 1.5) return
-    const mean = pace.time / pace.frames
-    pace.slow = mean > SLOW ? pace.slow + 1 : 0
-    pace.time = pace.frames = 0
-    if (pace.slow < 2) return
-    pace.slow = 0
-    this.#useQuality(this.#quality === 'high' && mean < SLOW * 2.5 ? 'medium' : 'low')
-  }
   #frame(): void {
     const start = performance.now()
+    // A little early is in time: the screen asks at its own pace, and waiting for its next turn would halve the rate.
+    if (this.limit > 0 && start - this.#drawnAt < 1000 / this.limit - 4) return
+    this.#drawnAt = start
     this.#clock.update()
     // Without a picture nothing goes on: nobody would see it.
     if (this.#lost) return
     const raw = this.#clock.getDelta()
-    this.#watchPace(raw)
+    if (this.#choice === 'auto' && this.#pace.seen(raw, this.limit)) this.#useQuality(this.#pace.now.level, this.#pace.now.fit)
     const dt = Math.min(0.1, raw)
     this.#run('move', () => this.#move(dt, this.#clock.getElapsed()))
     this.#run('draw', () => this.#draw(dt))
@@ -1030,8 +1077,39 @@ export class Stage {
     this.#clearView(dt)
     this.#land?.scape.update(now, this.camera.camera, this.#lamps.map((lamp) => lamp.light),
       [...this.#actors.values()].map((actor) => ({ ...actor.center, height: actor.height * (1 - actor.fallen * 0.7) })))
-    // Figures that only breathe need no new shadow every time.
-    if (this.#tweens.size > 0 || this.#frames % 3 === 0) for (const light of [this.#sun, ...this.#lamps.map((lamp) => lamp.light)]) light.shadow.needsUpdate = true
+    if (this.#left) this.#forget()
+    this.#shadows()
+  }
+  /** three.js keeps buffers for everything it has ever drawn, until its shape or its material is thrown away. Many figures share both, and
+   *  those stay for the next scene. So what is no longer in the scene is let go here. It would only be made again if it came back. */
+  #forget(): void {
+    this.#left = false
+    const drawn = (this.#renderer as unknown as { _objects?: { _renderObjects?: Set<{ object: Object3D; dispose(): void }> } | null })._objects?._renderObjects
+    for (const it of [...(drawn ?? [])]) {
+      if ((it.object as { isQuadMesh?: boolean }).isQuadMesh) continue
+      let top = it.object
+      while (top.parent) top = top.parent
+      if (top !== this.#scene) it.dispose()
+    }
+  }
+  /** Which shadows are drawn anew. Those of the sun whenever somebody moves; figures that only breathe need no new one every time.
+   *  A lamp throws hers in six directions, so the lamps take turns, and no single picture has to pay for all of them. */
+  #shadows(): void {
+    const shade = this.#shade
+    const lights = this.#lamps.filter(({ light }) => light.castShadow).map(({ light }) => light)
+    const { camera } = this.camera
+    seen.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    // Whoever walks out of sight throws no shadow into the picture.
+    const moving = this.#tweens.size > 0 || [...this.#actors.values()].some((actor) => actor.moving && seen.intersectsSphere(room.set(actor.object.position, 4)))
+    const every = LEVELS[this.#quality].every[moving ? 0 : 1]
+    if (shade.all) {
+      for (const light of [this.#sun, ...lights]) light.shadow.needsUpdate = true
+      this.#shade = { age: 0, lamp: 0, all: false }
+      return
+    }
+    shade.age++
+    if (shade.age % every === 0) this.#sun.shadow.needsUpdate = true
+    if (lights.length > 0 && shade.age % every === 1 % every) lights[shade.lamp++ % lights.length]!.shadow.needsUpdate = true
   }
   #draw(dt: number): void {
     this.#lens.near.value = this.camera.camera.near

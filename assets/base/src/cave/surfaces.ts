@@ -162,8 +162,12 @@ export interface Water {
   material: MeshBasicNodeMaterial
   /** Has to lie on the water: the reflection is taken from there. */
   mirror: Object3D
-  /** Called before a picture; says whether the reflection is drawn anew for it. */
-  setMirror(due: () => boolean): void
+  /** `due` is asked before a picture whether the reflection is drawn anew for it. `only` is seen in the reflection and nowhere else,
+   *  `never` everywhere but there. */
+  setMirror(due: () => boolean, only: Object3D[], never: Object3D[]): void
+  /** The size of the reflection, as a share of the canvas on each side. */
+  resize(share: number): void
+  dispose(): void
   /** Lamps of the scene: place in meters, and light. */
   fires: { at: Vector3; light: Color }[]
   /** Rings on the water: place, and seconds since the drop fell. */
@@ -237,7 +241,25 @@ export function waterMaterial(glows: Glow[], options: { mirror: number; samples:
     const below = (viewportSharedTexture(screenUV.add(bent.mul(vec2(1, -1)))) as unknown as V4).rgb.mul(clear).add(murk)
     material.colorNode = vec4(below.mul(fresnel.oneMinus()).add(above), shore)
   }
-  const base = mirror.reflector as unknown as { updateBefore(frame: unknown): unknown }
+  const base = mirror.reflector as unknown as { updateBefore(frame: unknown): unknown; resolutionScale: number }
   const draw = base.updateBefore.bind(base)
-  return { material, mirror: mirror.target, fires, drips, setMirror(due) { base.updateBefore = (frame) => (due() ? draw(frame) : undefined) } }
+  return { material, mirror: mirror.target, fires, drips,
+    setMirror(due, only, never) {
+      const show = (mirrored: boolean) => {
+        for (const it of only) it.visible = mirrored
+        for (const it of never) it.visible = !mirrored
+      }
+      show(false)
+      base.updateBefore = (frame) => {
+        if (!due()) return undefined
+        show(true)
+        try { return draw(frame) } finally { show(false) }
+      }
+    },
+    resize(share) { base.resolutionScale = share },
+    dispose() {
+      mirror.dispose()
+      material.dispose()
+    },
+  }
 }

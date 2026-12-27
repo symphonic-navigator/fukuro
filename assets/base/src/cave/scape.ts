@@ -1,6 +1,6 @@
 // The cave with a lake, after a study by Chris: fungi light the rock, and the water shows the ceiling nobody else sees.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, Material, Mesh, MeshBasicNodeMaterial, Sprite, SpriteNodeMaterial, Vector3 } from 'three/webgpu'
-import { cameraPosition, float, instancedBufferAttribute, instanceIndex, length, positionWorld, select, sin, smoothstep, texture, time, uv, vec2, vec3 } from 'three/tsl'
+import { float, instancedBufferAttribute, instanceIndex, length, positionWorld, sin, smoothstep, texture, time, uv, vec2, vec3 } from 'three/tsl'
 import type { LandAsset, LandScape, Quality } from '@fukuro/render'
 import { bakeGlow, ceilingGeometry, fungi, lightAt, onSquares, partsOf, rockGeometry, shellGeometry, skirtGeometry, type Glow, type Part } from './geometry.ts'
 import { AROUND, blocks, ceiling, caveShell, ground, height, inCave, METERS, random, rim, rough, SIZE, toMeters, toSquares } from './shape.ts'
@@ -10,11 +10,12 @@ import { boatGeometry, jettyGeometry } from './wood.ts'
 
 /** What each level spends: size and smoothness of the reflection, the second layer of relief, sharpness at flat angles,
  *  corners (every how manyeth of the shell, and what share on round things), sheets of mist, floating lights.
+ *  `mirror` is a share of the canvas at most, and of the picture of the scene, which may be smaller.
  *  `every` is how many pictures one reflection serves, while the camera moves and while it rests. */
-const SPEND: Record<Quality, { mirror: number; samples: number; fine: boolean; sharp: number; step: number; detail: number; lean: boolean; every: [moving: number, still: number]; mist: number; spores: number }> = {
-  low: { mirror: 0.35, samples: 0, fine: false, sharp: 1, step: 2, detail: 0.6, lean: true, every: [2, 4], mist: 1, spores: 120 },
-  medium: { mirror: 0.6, samples: 0, fine: true, sharp: 2, step: 1, detail: 1, lean: false, every: [1, 2], mist: 3, spores: 260 },
-  high: { mirror: 1, samples: 4, fine: true, sharp: 4, step: 1, detail: 1, lean: false, every: [1, 1], mist: 5, spores: 420 },
+const SPEND: Record<Quality, { mirror: [canvas: number, picture: number]; samples: number; fine: boolean; sharp: number; step: number; detail: number; lean: boolean; every: [moving: number, still: number]; mist: number; spores: number }> = {
+  low: { mirror: [0.35, 0.6], samples: 0, fine: false, sharp: 1, step: 2, detail: 0.6, lean: true, every: [2, 4], mist: 1, spores: 120 },
+  medium: { mirror: [0.6, 0.9], samples: 0, fine: true, sharp: 2, step: 1, detail: 1, lean: false, every: [1, 2], mist: 3, spores: 260 },
+  high: { mirror: [1, 1], samples: 4, fine: true, sharp: 4, step: 1, detail: 1, lean: false, every: [1, 1], mist: 5, spores: 420 },
 }
 let grown: ReturnType<typeof fungi> | null = null
 const glows = (): Glow[] => (grown ??= fungi()).glows
@@ -34,7 +35,7 @@ function lakeGeometry(beyond = 0.12): BufferGeometry {
 }
 const additive = { transparent: true, depthWrite: false, blending: AdditiveBlending } as const
 /** Soft round lights at many places, drawn at once. */
-function lightsAt(places: { at: [number, number, number]; color: Color }[], size: number, options: { drift?: boolean; mirrored?: boolean } = {}): Sprite {
+function lightsAt(places: { at: [number, number, number]; color: Color }[], size: number, options: { drift?: boolean; twinkle?: boolean } = {}): Sprite {
   const material = new SpriteNodeMaterial(additive)
   const [at, color] = [new Float32Array(places.length * 3), new Float32Array(places.length * 3)]
   places.forEach((place, i) => {
@@ -47,9 +48,8 @@ function lightsAt(places: { at: [number, number, number]; color: Color }[], size
   material.positionNode = options.drift ? from.add(vec3(sin(time.mul(0.13).add(phase)), sin(time.mul(0.21).add(phase.mul(3))).mul(0.4), sin(time.mul(0.11).add(phase.mul(2)))).mul(0.5)) : from
   material.scaleNode = float(size)
   const soft = float(1).sub(length(uv().sub(0.5)).mul(2)).clamp(0, 1)
-  const twinkle = options.drift || options.mirrored ? sin(time.mul(0.9).add(phase.mul(5))).mul(0.45).add(0.55) : float(1)
-  const shown = options.mirrored ? select(cameraPosition.y.lessThan(0), float(1), float(0)) : float(1)
-  material.colorNode = instancedBufferAttribute<'vec3'>(new InstancedBufferAttribute(color, 3), 'vec3').mul(soft.pow(options.drift ? 2 : 3)).mul(twinkle).mul(shown)
+  const twinkle = options.drift || options.twinkle ? sin(time.mul(0.9).add(phase.mul(5))).mul(0.45).add(0.55) : float(1)
+  material.colorNode = instancedBufferAttribute<'vec3'>(new InstancedBufferAttribute(color, 3), 'vec3').mul(soft.pow(options.drift ? 2 : 3)).mul(twinkle)
   const sprite = new Sprite(material)
   sprite.count = places.length
   sprite.frustumCulled = false
@@ -64,7 +64,7 @@ function mist(sheets: number): Mesh[] {
     const a = texture(map, p.mul(0.021).add(vec2(time.mul(0.0032), time.mul(0.0013))).add(y * 0.31)).b
     const b = texture(map, p.mul(0.055).add(vec2(time.mul(-0.005), time.mul(0.0037))).add(y * 0.7)).b
     const thick = smoothstep(0.42, 1.05, a.mul(0.75).add(b.mul(0.45))).mul(float(1).sub(smoothstep(7, 15, length(p.add(vec2(6, 4)).mul(vec2(0.8, 1))))))
-    material.colorNode = vec3(0.035, 0.055, 0.085).mul(thick).mul(select(cameraPosition.y.lessThan(0), float(0), float([0, 1.6, 1.2, 1, 0.8, 0.7][sheets]!)))
+    material.colorNode = vec3(0.035, 0.055, 0.085).mul(thick).mul([0, 1.6, 1.2, 1, 0.8, 0.7][sheets]!)
     const mesh = new Mesh(lakeGeometry(1.5).translate(0, y, 0), material)
     onSquares(mesh.geometry)
     return mesh
@@ -84,15 +84,13 @@ function build(quality: Quality): LandScape {
   const shell = (Object.keys(parts) as Part[]).map((part) => new Mesh(parts[part], rockMaterial({ fine, lean, part, hollow: true })))
   const stones = new Mesh(lit(rockGeometry(detail)), rockMaterial({ fine, lean, hollow: false }))
   const above = new Mesh(lit(ceilingGeometry(detail)), rockMaterial({ fine: false, lean, hollow: false }))
-  // Hanging stones exist only in the reflection.
-  above.material.maskNode = cameraPosition.y.lessThan(0)
   const skirt = new Mesh(onSquares(skirtGeometry()), new MeshBasicNodeMaterial({ color: 0, side: 2 }))
   const wood = woodMaterial(lean)
   const jetty = new Mesh(onSquares(bakeGlow(jettyGeometry(), glows())), wood)
   const boat = new Mesh(bakeGlow(boatGeometry(), [{ at: new Vector3(4, 3, -3), color: new Color('#6a8cff'), power: 9 }]).scale(1 / METERS, 1 / METERS, 1 / METERS), wood)
   const [bx, by] = [18.6, 18.75]
   const fungus = new Mesh(onSquares(fungi(detail).geometry), glowMaterial())
-  const water = waterMaterial(glows(), spend)
+  const water = waterMaterial(glows(), { ...spend, mirror: spend.mirror[0] })
   const lake = new Mesh(onSquares(lakeGeometry()), water.material)
   // The floor comes last: figures and stones already hide a part of it.
   for (const part of shell) Object.assign(part, { receiveShadow: true, renderOrder: 1 })
@@ -114,18 +112,22 @@ function build(quality: Quality): LandScape {
     const [x, z] = [Math.cos(a) * r * rim(a), Math.sin(a) * r * rim(a)]
     return { at: [x, ceiling(x, z) - 0.7 - next() * 1.9, z] as [number, number, number], color: color(0.48 + next() * 0.1, 0.62, 2 + next() * 4) }
   })
+  const crawling = lightsAt(worms, 0.09, { twinkle: true })
+  const sheets = mist(spend.mist)
   object.add(...shell, stones, above, skirt, jetty, boat, fungus, lake, water.mirror,
     lightsAt(glows().map((g) => ({ at: g.at.toArray(), color: g.color.clone().multiplyScalar(g.power * 0.006) })), 4.4),
-    lightsAt(spores, 0.05, { drift: true }), lightsAt(worms, 0.09, { mirrored: true }), ...mist(spend.mist))
+    lightsAt(spores, 0.05, { drift: true }), crawling, ...sheets)
   for (const child of object.children) child.frustumCulled = false
   water.mirror.position.set(SIZE[0] / 2, 0, SIZE[1] / 2)
 
   const waiting = water.drips.map((_, i) => 1 + i * 0.9)
   let last = 0
   const eye = { seen: new Array<number>(20).fill(0), age: 99, due: true }
-  water.setMirror(() => eye.due)
+  // Hanging stones and what glows between them are only in the reflection. The mist lies on the water, not over it.
+  water.setMirror(() => eye.due, [above, crawling], sheets)
   return {
     object,
+    resize(share) { water.resize(Math.min(spend.mirror[0], spend.mirror[1] * share)) },
     update(now, camera, lamps) {
       const dt = Math.min(0.1, Math.max(0, now - last))
       last = now
@@ -157,6 +159,7 @@ function build(quality: Quality): LandScape {
       })
     },
     dispose() {
+      water.dispose()
       object.traverse((child) => {
         if (!(child instanceof Mesh || child instanceof Sprite)) return
         if (child instanceof Mesh) child.geometry.dispose()

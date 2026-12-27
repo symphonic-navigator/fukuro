@@ -1,5 +1,5 @@
 // Short-lived things: projectiles, bursts of light, sparks. Everything is a mesh that glows and goes.
-import { AdditiveBlending, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, Object3D, SphereGeometry, Vector3 } from 'three/webgpu'
+import { AdditiveBlending, Color, ConeGeometry, CylinderGeometry, Group, Light, Mesh, MeshBasicNodeMaterial, Object3D, SphereGeometry, Vector3 } from 'three/webgpu'
 import { float, mx_noise_float, normalView, positionViewDirection, positionWorld, time, uniform, vec3 } from 'three/tsl'
 
 const glowing = (color: string, strength = 3) => {
@@ -84,6 +84,8 @@ export function motes(color: string): { object: Object3D; set(t: number): void }
 export function disposeAll(object: Object3D): void {
   object.removeFromParent()
   object.traverse((child) => {
+    // A light holds the map of its shadow.
+    if (child instanceof Light) return child.dispose()
     if (!(child instanceof Mesh)) return
     child.geometry.dispose()
     for (const material of [child.material].flat()) if (!material.userData['shared']) material.dispose()
