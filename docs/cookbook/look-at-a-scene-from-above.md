@@ -30,7 +30,7 @@ Use this to see a scene without a picture: walls, floors, light, places, what so
 
    `--settings --of champion` lists every dial of its mind and who has set it.
 
-3. The same picture for people: `--picture map.svg`, or **Map** (M) in the Studio, where you can also draw floors, places and patrols.
+3. The same picture for people: `--picture map.svg`, or **Map** (M) in the Studio, where you can also draw floors, places and patrols. Shift + drag there draws a frame around several things, to move, copy or remove them together. A new kind of part of a scene needs a place in `apps/studio/src/several.ts`: in `FRAMED`, and in `ON_SQUARES` if it stands on whole squares.
 
 4. Ask what is wrong. Faults stop `pnpm check`, hints are only worth a look.
 
