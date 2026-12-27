@@ -1,5 +1,5 @@
 // A small world of its own: enough to try out content, to test and to simulate. A real game brings its own host.
-import type { CheckRequest, Host, Holding, Outlook, Vocabulary } from './host.ts'
+import { PRONOUNS, type CheckRequest, type Host, type Holding, type Outlook, type Pronoun, type Vocabulary } from './host.ts'
 import { hash, type Json } from './names.ts'
 import { secondsOf, type Duration, type FateName } from './schema.ts'
 
@@ -10,6 +10,7 @@ export interface RefWorld {
   party: string[]
   reserve: string[]
   bags: { carried: Bag; stored: Bag; equipped: Bag }
+  /** Character → fact → value. "name" and "pronoun" are what texts call them. */
   facts: Record<string, Record<string, Json>>
   /** Character → skill → bonus. A skill that is not listed counts as 0, null means it cannot be used at all. */
   skills: Record<string, Record<string, number | null>>
@@ -32,7 +33,8 @@ export function newWorld(input: WorldInput = {}): RefWorld {
 }
 
 export const REFERENCE_WORDS: Vocabulary = {
-  skills: [], facts: {}, events: {}, interactions: [],
+  skills: [], events: {}, interactions: [],
+  facts: { pronoun: { kind: 'text', values: [...PRONOUNS], doc: 'What texts call them: she, he or they.' } },
   effects: {
     'advance-clock': { params: { 'days?': 'number', 'hours?': 'number', 'minutes?': 'number', 'seconds?': 'number' }, doc: 'Time passes.' },
     join: { params: { character: 'character' }, doc: 'Somebody joins the party.' },
@@ -56,12 +58,16 @@ export function referenceHost(words: Partial<Vocabulary> = {}): Host<RefWorld> {
   }
   return {
     vocabulary: {
-      skills: words.skills ?? [], facts: words.facts ?? {}, events: words.events ?? {}, interactions: words.interactions ?? [],
+      skills: words.skills ?? [], facts: { ...REFERENCE_WORDS.facts, ...words.facts }, events: words.events ?? {}, interactions: words.interactions ?? [],
       effects: { ...REFERENCE_WORDS.effects, ...words.effects }, actions: { ...REFERENCE_WORDS.actions, ...words.actions },
     },
     party: (world) => ({ main: world.main, present: world.party, reserve: world.reserve }),
     here: (world) => [...world.here, ...world.party],
     fact: (world, name, character) => world.facts[character]?.[name] ?? null,
+    person(world, character) {
+      const { name, pronoun } = world.facts[character] ?? {}
+      return { ...(typeof name === 'string' ? { name } : {}), ...(PRONOUNS.includes(pronoun as Pronoun) ? { pronoun: pronoun as Pronoun } : {}) }
+    },
     holdings: (world) => bagsIn.flatMap((where) => Object.entries(world.bags[where]).map(([item, count]): Holding => ({ item, count, where }))),
     give: (world, item, count, where = 'carried') => ({ ...world, bags: { ...world.bags, [where]: put(world.bags[where], item, count) } }),
     take(world, item, count) {

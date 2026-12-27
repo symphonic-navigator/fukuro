@@ -46,6 +46,7 @@ pnpm dev                                      # open the scene, press Play, talk
 ## Pitfalls
 
 - A line keeps its recording when you move it, and also when you change its text. After a change of the text record it again.
+- A line with `<name>` or `<she/he/they>` in it changes with the hero, and there is only one recording per line. `pnpm story lines` marks them. Put the name into a line of its own that stays silent, or into an option.
 - One voice speaks at a time. A choice of the player cuts off whoever is speaking.
 - Restart `pnpm dev` after you add files: the list of files is made when it starts.
 - Whoever has a model with a clip for `talk` moves while they speak ([recipe](add-a-creature-model.md)). All others stand still.

@@ -40,6 +40,7 @@ Complete ones are `packages/crpg/examples/tollgate` (small) and `packages/crpg/e
    | `{ fact: level, of: main, at-least: 5 }` | |
    | `{ fact: ancestry, of: speaker, is: dwarf }` | also `alignment` and `type` |
    | `{ fact: trained, of: anyone, includes: knowledge-engineering }` | somebody has a rank in it |
+   | `{ fact: pronoun, of: main, is: she }` | she, he or they. `pronoun` in the hero says it; without it: they |
    | `{ fact: path, of: speaker, includes: … }` | a mythic path |
    | `{ fact: feature, of: speaker, includes: … }` | a feat, a class feature, a spell at work, a condition |
    | `{ fact: heaven-and-hell, of: speaker, at-least: 40 }` | where they lean to: [add-a-leaning.md](add-a-leaning.md) |

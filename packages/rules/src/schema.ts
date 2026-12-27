@@ -14,6 +14,7 @@ export const SIZES = ['fine', 'diminutive', 'tiny', 'small', 'medium', 'large', 
 export type Size = (typeof SIZES)[number]
 export const SLOTS = ['main-hand', 'off-hand', 'armor', 'head', 'neck', 'cloak', 'belt', 'hands', 'feet', 'ring-1', 'ring-2'] as const
 export type Slot = (typeof SLOTS)[number]
+export const PRONOUNS = ['she', 'he', 'they'] as const
 export const ALIGNMENTS = ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'] as const
 
 const idOf = (...kinds: Kind[]) =>

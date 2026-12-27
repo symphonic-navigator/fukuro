@@ -40,6 +40,19 @@ describe('real heroes', () => {
     expect(report.quests.map((q) => q.verdict)).toEqual(['proven', 'proven', 'proven'])
     expect(report.playthroughs.every((p) => p.ok)).toBe(true)
   })
+  it('texts know their names and pronouns', () => {
+    const named = (pronoun?: 'she') => {
+      const { state, result } = change(casts.blunt.game, rules, (w) => addHero(w, { ...hero('fighter', 1), name: 'Mira', ...(pronoun ? { pronoun } : {}) }))
+      return { ...casts.blunt, game: state, id: result }
+    }
+    const [she, they] = [named('she'), named()]
+    expect(host.person!(she, she.id)).toEqual({ name: 'Mira', pronoun: 'she' })
+    expect(host.person!(they, they.id)).toEqual({ name: 'Mira' })
+    expect([host.fact(she, 'pronoun', she.id), host.fact(they, 'pronoun', they.id)]).toEqual(['she', 'they'])
+    expect(host.person!(she, 'character.nobody')).toEqual({})
+    // It survives a save.
+    expect(host.person!(host.load(host.save(she)), she.id)).toEqual({ name: 'Mira', pronoun: 'she' })
+  })
   it('their own skills decide', () => {
     // Pell, rogue 3: Bluff 3 ranks, +3 class skill, Charisma 12 after the ancestry: +1.
     expect(host.outlook(casts.smooth, ask({ skill: 'bluff', dc: 14 }))).toEqual({ possible: true, bonus: 7, chance: 14 / 20 })

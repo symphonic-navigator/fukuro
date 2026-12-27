@@ -5,6 +5,7 @@ import { pick, type NodeHome, type StoryContent } from './content.ts'
 import { Draft, type Engine } from './draft.ts'
 import { applyEffect, type EffectContext } from './effects.ts'
 import type { CheckRequest, Outlook, Question } from './host.ts'
+import { filler } from './fill.ts'
 import { hash, keyOf, kindOf, nameOf, sameId } from './names.ts'
 import { decide } from './preflight.ts'
 import type { Problem } from './problems.ts'
@@ -229,6 +230,7 @@ export class Conversations<W> {
       runHooks(c.hooks, c)
     }
 
+    const told = filler(this.engine.host, this.content, draft.world, thread.speaker)
     const options: OptionView[] = []
     const trace: OptionTrace[] = []
     for (const { option, text, lock, removed, by } of list) {
@@ -245,9 +247,9 @@ export class Conversations<W> {
       if (failed.length > 0 && how === 'hide') { note('hidden', ...reasons); continue }
       note(failed.length > 0 ? 'locked' : 'open', ...reasons)
       options.push({
-        id: option.id, text, state: failed.length > 0 ? 'locked' : 'open', leave: option.leave,
-        because: failed.length > 0 && how === 'explain' ? failed.map((f) => say(f, this.content)).join(', and ') : null,
-        ...(option.label !== undefined && settings['show-reasons'] ? { label: option.label } : {}),
+        id: option.id, text: told(text), state: failed.length > 0 ? 'locked' : 'open', leave: option.leave,
+        because: failed.length > 0 && how === 'explain' ? told(failed.map((f) => say(f, this.content)).join(', and ')) : null,
+        ...(option.label !== undefined && settings['show-reasons'] ? { label: told(option.label) } : {}),
         ...(check && !('because' in check) ? { check } : {}),
       })
     }
@@ -258,7 +260,7 @@ export class Conversations<W> {
     }
     const voice = node.voice ?? dialogue.voice ?? null
     const said = [...node.lines, ...this.#touching(dialogue, home).filter((c) => c.lines.length > 0 && (!c.when || evaluate(c.when, reader).met)).flatMap((c) => c.lines)]
-    const lines = [...(node.text === undefined ? [] : [{ id: node.id, voice, text: node.text }]), ...said.filter((l) => !l.when || evaluate(l.when, reader).met).map((l) => ({ id: l.id, voice: l.voice ?? voice, text: l.text }))]
+    const lines = [...(node.text === undefined ? [] : [{ id: node.id, voice, text: told(node.text) }]), ...said.filter((l) => !l.when || evaluate(l.when, reader).met).map((l) => ({ id: l.id, voice: l.voice ?? voice, text: told(l.text) }))]
     return {
       view: { dialogue: dialogue.id, node: node.id, speaker: thread.speaker, voice, lines, options }, trace,
       extra: list.filter((c) => c.generated || c.contribution).map((c) => ({ option: c.option, contribution: c.contribution?.id ?? null })),

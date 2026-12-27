@@ -1,7 +1,7 @@
 // Puts creatures together: classes, archetypes, choices, feats, stat blocks, equipment, spellbooks.
 import { z } from 'zod'
 import type { Book, Moments } from './moments.ts'
-import { ABILITIES, ALIGNMENTS, SIZES, SLOTS, type Ability, type Choice, type Json, type Slot } from './schema.ts'
+import { ABILITIES, ALIGNMENTS, PRONOUNS, SIZES, SLOTS, type Ability, type Choice, type Json, type Slot } from './schema.ts'
 import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } from './state.ts'
 import { alignmentAt, freshLean, standingOn } from './leanings.ts'
 import { placeFor } from './containers.ts'
@@ -46,6 +46,8 @@ export const HeroSpecSchema = z.strictObject({
   link: LinkSchema.nullable().optional(),
   /** Where they stand when the game begins, by leaning: { leaning.heaven-and-hell: 20 }. Far enough out it changes the alignment, too. */
   leanings: z.record(z.string(), z.number()).optional(),
+  /** What texts call them. Without it: they. */
+  pronoun: z.enum(PRONOUNS).optional(),
 })
 export type HeroSpec = z.infer<typeof HeroSpecSchema>
 
@@ -75,6 +77,7 @@ export function addHero(w: World, spec: HeroSpec): string {
     progressions: spec.classes.map((c) => ({ id: c.id, level: c.level, archetypes: [...(c.archetypes ?? [])], choices: structuredClone(c.choices ?? {}) })),
     feats: [...(spec.feats ?? [])], skills: { ...spec.skills }, raised: [...(spec.raised ?? [])], experience: spec.experience ?? 0, spellbooks: {}, side: spec.side ?? 'heroes', controller: spec.controller ?? 'player', link: spec.link ?? null,
     leanings: Object.fromEntries(leanings.map(([leaning, value]) => [leaning.id, freshLean(leaning, value)])),
+    ...(spec.pronoun ? { pronoun: spec.pronoun } : {}),
   }
   w.touch()
   syncFeatures(w, id)
