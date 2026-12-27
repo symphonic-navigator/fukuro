@@ -1,6 +1,6 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, INJURED, act, activeParty, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
+  SEQUENCE_OUTCOME, INJURED, act, activeParty, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, load, moneyIn, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
 } from '@fukuro/crpg'
@@ -226,7 +226,7 @@ export class Tale {
   }
   /** Shows everybody, and goes on with what the story is in the middle of. */
   async start(): Promise<void> {
-    this.#o.screen.setStates(this.now.world.objects)
+    this.#o.screen.setStates(statesShown(this.now.world, this.scene))
     if (this.fighting) {
       this.#o.changed()
       // Saved after the last blow, but before the story went on.
@@ -312,7 +312,7 @@ export class Tale {
   }
   /** The screen has been made anew and knows nobody. */
   redraw(): void {
-    this.#o.screen.setStates(this.now.world.objects)
+    this.#o.screen.setStates(statesShown(this.now.world, this.scene))
     if (this.fighting) this.session.redraw()
     else this.#o.screen.setActors(this.#views(this.people))
   }
@@ -320,7 +320,7 @@ export class Tale {
   #show(atOnce = false): void {
     const { screen } = this.#o
     this.#change((world) => arrivals(world, this.deps, world.ids))
-    screen.setStates(this.now.world.objects)
+    screen.setStates(statesShown(this.now.world, this.scene))
     const now = this.people
     const [came, left] = [now.filter((id) => !this.#shown.includes(id)), this.#shown.filter((id) => !now.includes(id))]
     this.#shown = now
@@ -362,9 +362,10 @@ export class Tale {
   objectMiddle(object: SceneObject): Point2 { const { at, height } = middleOf(object); return { x: at[0], y: at[1], height } }
   /** The thing one points at: by its picture, or close to it. */
   #objectAt({ thing, point }: Hit): SceneObject | null {
-    if (thing?.kind === 'object') return this.scene.objects[thing.index] ?? null
+    const shown = (o: SceneObject) => objectShown(o, this.game.world.game)
+    if (thing?.kind === 'object') { const it = this.scene.objects[thing.index]; return it && shown(it) ? it : null }
     if (!point) return null
-    const near = this.scene.objects.map((o) => { const m = this.objectMiddle(o); return { o, far: Math.hypot(m.x - point.x, m.y - point.y) + Math.abs(m.height! - (point.height ?? 0)) / 3 } }).filter(({ far }) => far < 0.7)
+    const near = this.scene.objects.filter(shown).map((o) => { const m = this.objectMiddle(o); return { o, far: Math.hypot(m.x - point.x, m.y - point.y) + Math.abs(m.height! - (point.height ?? 0)) / 3 } }).filter(({ far }) => far < 0.7)
     return near.sort((a, b) => a.far - b.far)[0]?.o ?? null
   }
   /** What a click there would do. */
@@ -516,10 +517,10 @@ export class Tale {
     if (aim.do === 'use') {
       if (aim.uses.length === 0) this.#complain('It is locked')
       // A lock is a task for whoever is good at it.
-      const who = aim.uses.includes('pick') ? this.#handiest() : this.leader
+      const who = aim.uses[0] === 'pick' ? this.#handiest() : this.leader
       if (!(await this.#walk(placeOf(this.objectMiddle(aim.object)), true, who, aim.object)) || !who) return
       const uses = usesOf(this.game.world, this.scene, aim.object.key)
-      if (uses.length === 1 || aim.object.kind === 'chest' && uses[0] === 'look' || aim.object.kind === 'door' && uses[0] === 'unlock') return this.use(aim.object, uses[0]!, who)
+      if (uses.length === 1 || aim.object.kind === 'chest' && uses[0] === 'look' || uses[0] === 'unlock' && aim.object.kind !== 'trapdoor') return this.use(aim.object, uses[0]!, who)
       if (uses.length > 1) this.offer = { object: aim.object, uses }
       return this.#o.changed()
     }
@@ -822,7 +823,7 @@ export class Tale {
     const rules = events.flatMap((e) => (e.type === 'rules' ? [e.event] : []))
     if (rules.length > 0) void screen.play(cuesFor(rules, world.game, content).map((step) => step.filter((c) => c.type !== 'posture')))
     const changed = events.filter((e) => e.type === 'object')
-    if (changed.length > 0) screen.setStates(world.objects)
+    if (changed.length > 0 || rules.some((e) => e.type === 'found')) screen.setStates(statesShown(world, this.scene))
     if (events.some((e) => e.type === 'fell')) { this.#before = world.places; screen.setActors(this.#views(this.people)) }
     for (const e of events) {
       if (e.type === 'suspects') this.#complain(`${this.nameOf(e.by)} has heard something`)
@@ -1160,7 +1161,7 @@ export class Tale {
     this.game = { ...this.game, world }
     this.session.narrate(said)
     this.#proclaim(said)
-    if (events.some((e) => e.type === 'object')) this.#o.screen.setStates(world.objects)
+    if (events.some((e) => e.type === 'object')) this.#o.screen.setStates(statesShown(world, this.scene))
     if (effects.length > 0) this.#meanwhile(state, effects as Effect[])
     return commands
   }
@@ -1250,12 +1251,13 @@ export class Tale {
   /** Doors, levers and barrels look the way the picture has come to, not the way the rules are already. */
   #look(): void {
     if (!this.fighting) return
-    const { encounter } = this.session.snapshot.shown
+    const { encounter, secrets } = this.session.snapshot.shown
+    const states = statesShown({ ...this.game.world, game: { ...this.game.world.game, secrets } }, this.scene)
     const things = Object.fromEntries(Object.entries(encounter?.fixtures ?? {}).map(([key, { state }]) => [key, state]))
-    const key = JSON.stringify([this.game.world.objects, things])
+    const key = JSON.stringify([states, things])
     if (key === this.#looked) return
     this.#looked = key
-    this.#o.screen.setStates({ ...this.game.world.objects, ...things })
+    this.#o.screen.setStates({ ...states, ...things })
   }
   #looked = ''
   /** Whether the story knows what comes after losing. */

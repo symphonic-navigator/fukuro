@@ -104,7 +104,7 @@ export function optionsFor(w: World, actor: string): Options {
     const p = { actor, action, casterLevel }
     const { kind } = action.target
     const cost = costOf(w, actor, action)
-    const uses = action.uses ? w.usesLeft(actor, action.uses) : null
+    const uses = action.uses ? Math.max(0, w.usesLeft(actor, action.uses)) : null
     const choosing = kind === 'creature' || kind === 'creatures' || action.shots !== undefined
     return {
       id, name: action.name, text: action.text ?? '', cost, uses, count: maxTargets(w, p), range: rangeOf(w, p),

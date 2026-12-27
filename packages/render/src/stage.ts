@@ -351,7 +351,7 @@ export class Stage {
       const asset = this.#catalog.get(prop.asset, 'prop', 'light', 'tree')
       if (!asset) return
       const object = asset.build()
-      const ground = Math.max((prop.height ?? 0) * FOOT, prop.height ? 0 : -9, this.#height(...prop.at))
+      const ground = this.#standsAt(prop.at, prop.height)
       object.position.set(prop.at[0], ground, prop.at[1])
       object.rotation.y = -MathUtils.degToRad(prop.turn)
       object.scale.setScalar(prop.scale)
@@ -427,7 +427,7 @@ export class Stage {
       const asset = wall ?? this.#catalog.get(thing.asset, 'thing', 'prop')
       if (!asset) return
       const object = 'height' in asset ? asset.build() : asset.build(thing.size[0], thing.size[1])
-      const bottom = thing.height * FOOT
+      const bottom = wall ? thing.height * FOOT : this.#standsAt(thing.at, thing.height)
       const a = MathUtils.degToRad(thing.turn)
       if (wall) {
         const [dx, dy] = [(Math.cos(a) * thing.size[0]) / 2, (Math.sin(a) * thing.size[0]) / 2]
@@ -444,7 +444,7 @@ export class Stage {
       swing(parts, ajar(thing.state))
     })
   }
-  /** Doors open and close softly. */
+  /** Doors open and close softly. "broken" leaves rubble, "unseen" nothing at all. */
   setStates(states: Readonly<Record<string, string>>): void { this.#states = { ...this.#states, ...states } }
   /** How much a hill rises here for each square, to the right and down. Cliffs do not count. */
   #lean(x: number, y: number): readonly [number, number] {
@@ -452,6 +452,8 @@ export class Stage {
     const rise = (dx: number, dy: number) => { const it = (this.#height(x + dx, y + dy) - this.#height(x - dx, y - dy)) / 0.3; return Math.abs(it) > 1.3 ? 0 : it }
     return [rise(0.15, 0), rise(0, 0.15)]
   }
+  /** Where something stands: on the ground, however high the land is there, or higher up at its own height in feet. */
+  #standsAt([x, y]: readonly [number, number], height = 0): number { return Math.max(height * FOOT, height ? 0 : -9, this.#height(x, y)) }
   #height = (x: number, y: number): number => this.#land?.asset.height(x, y) ?? 0
   /** A wall without a height of its own follows the ground. Where that is uneven it goes up in steps. */
   #pieces(wall: WallView): (WallView & { longer: number })[] {
@@ -1202,8 +1204,9 @@ export class Stage {
     this.camera.target.y = Math.max(0, this.#level, this.#height(this.camera.target.x, this.camera.target.z))
     for (const it of this.#swings) {
       const broken = this.#states[it.key] === 'broken'
-      if (broken === it.object.visible) {
-        it.object.visible = !broken
+      const seen = !broken && this.#states[it.key] !== 'unseen'
+      if (seen !== it.object.visible) {
+        it.object.visible = seen
         if (broken && !it.rubble) {
           it.rubble = this.#catalog.get('prop.rubble', 'thing', 'prop')?.build() ?? new Group()
           it.rubble.position.copy(it.object.position)

@@ -1,6 +1,6 @@
 // Experience and levels. The numbers are those of the rulebook.
 import { describe, expect, it } from 'vitest'
-import { award, checkBuild, defineHandler, experienceOf, featureOptions, levelCost, levelPreview, loadGame, openPicks, progressOf, saveGame, whyNot, worthOfChallenge, worthOfCreature, ExperienceSchema, type ExperienceSettings } from '../src/index.ts'
+import { award, castable, checkBuild, defineHandler, equip, experienceOf, featureOptions, levelCost, levelPreview, loadGame, openPicks, progressOf, rest, saveGame, unequip, whyNot, worthOfChallenge, worthOfCreature, ExperienceSchema, type ExperienceSettings } from '../src/index.ts'
 import { contentOf, pack, Table } from '../src/testing.ts'
 import { content, definitions, handlers, soldier, table } from './fixtures.ts'
 
@@ -169,6 +169,30 @@ describe('going up a level', () => {
     expect(t.refused({ type: 'level-up', actor: a, into: 'class.mage', spells: blast })).toBe('Blast does not fit into a slot of level 2.')
     t.do({ type: 'level-up', actor: a, into: 'class.mage', spells: { 'class.mage': { prepared: [{ spell: 'action.scare', level: 2 }] } } })
     expect(t.state.creatures[a]!.spellbooks['class.mage']!.prepared).toContainEqual({ spell: 'action.scare', level: 2, used: false })
+  })
+  it('lends a slot only as long as whatever gives it is worn', () => {
+    const lending = game({}, [
+      { id: 'item.lens', name: 'Lens', slot: 'ring', features: ['feature.lens'] },
+      { id: 'feature.lens', name: 'Lens', kind: 'item-property', modifiers: [{ stat: 'slots.1', value: 1, when: { tag: 'class.mage' } }] },
+    ])
+    const t = new Table(lending)
+    const bolt = { spell: 'action.bolt', level: 1 }
+    // Level 1 and intelligence 14: two spells of level 1. The lens makes it three.
+    const a = t.hero({ ...mage, spells: { 'class.mage': { prepared: [bolt, bolt] } }, equipment: [{ item: 'item.lens' }] })
+    const lens = Object.values(t.state.items).find((i) => i.base === 'item.lens')!.id
+    const left = () => t.look((w) => castable(w, a)).find((o) => o.spell === 'action.bolt')!.left
+    const use = () => t.edit((w) => { w.creature(a).spellbooks['class.mage']!.prepared.find((p) => !p.used)!.used = true })
+    expect(left()).toBe(2)
+    t.do({ type: 'level-up', actor: a, spells: { 'class.mage': { prepared: [bolt] } } })
+    expect(left()).toBe(3)
+    t.edit((w) => unequip(w, lens))
+    expect(left()).toBe(2)
+    use(); use()
+    expect(left()).toBe(0)
+    t.edit((w) => equip(w, a, lens, 'ring-1'))
+    expect(left()).toBe(1)
+    t.edit((w) => rest(w, [a]))
+    expect(left()).toBe(3)
   })
   it('gives at least one skill point per level, however low the intelligence', () => {
     const { t, a } = ready(1, { scores: { str: 10, dex: 10, con: 10, int: 3, wis: 10, cha: 10 } })
