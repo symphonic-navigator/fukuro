@@ -213,7 +213,7 @@ export const placeAt = (ground: Ground, at: Location, facing = 0): Place => ({ x
 export const sideOf = (game: GameState, content: Content, id: string): number => look(game, content, (w) => SPACE[sizeOf(w, id)])
 export function walkerOf(game: GameState, content: Content, id: string, more: Partial<Walker> = {}): Walker {
   const side = sideOf(game, content, id)
-  return side <= 1 ? { ...WALKER, ...more } : { ...WALKER, wide: 2 * side, tight: side + 1, tall: 4 * side, ...more }
+  return side <= 1 ? { ...WALKER, ...more } : { ...WALKER, wide: 2 * side, tight: side + 1, apart: 2 * side + 1, tall: 4 * side, ...more }
 }
 /** Doors the party has the key for. */
 function keysOf(world: StoryWorld, scene: Scene): string[] {

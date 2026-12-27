@@ -167,9 +167,50 @@ describe('walking', () => {
     expect(place.y).toBeLessThan(4)
     expect(place.y).toBeGreaterThan(3)
   })
+  // The ring under a figure has a radius of 0.4. The next cell that is in the way may begin a little before the thing itself.
+  const BODY = 0.4
+  // Cells are square, so diagonally past a corner it is a little less.
+  const ROUND = 0.05
+  const off = (p: Location) => Math.hypot(Math.max(0, Math.abs(p.x - 6) - 2), Math.max(0, Math.abs(p.y - 6) - 2))
+  it('nobody has a shoulder in the wall on the way', () => {
+    for (const [from, to] of [[[6, 2], [6, 10]], [[2, 2], [10, 10]], [[3, 9], [9, 3]]] as const) {
+      const way = findWay(g, at(g, from[0], from[1]), at(g, to[0], to[1]), NOW)!
+      for (let spent = 0; spent <= way.cost; spent += 0.1) expect(off(along(way, spent).at)).toBeGreaterThanOrEqual(BODY)
+    }
+  })
+  it('nor by hand, whichever way one pushes', () => {
+    for (let a = 0; a < 360; a += 5) {
+      const push = [Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180)] as const
+      for (const from of [[2, 6], [6, 2.5], [9, 9], [3, 3]] as const) {
+        let here = at(g, from[0], from[1])
+        for (let i = 0; i < 40; i++) { here = steer(g, here, push, 0.2, NOW); expect(off(here), `${a} from ${from}`).toBeGreaterThanOrEqual(BODY - ROUND) }
+      }
+    }
+  })
+  it('nor where somebody comes to stand', () => {
+    expect(off(placeNear(g, { x: 6, y: 3.9, layer: 0 }, NOW)!)).toBeGreaterThanOrEqual(BODY)
+    // The middle of a square next to a wall is far enough on every side.
+    for (const [x, y] of [[3.5, 6], [8.5, 6], [6, 3.5], [6, 8.5]] as const) expect(placeNear(g, { x, y, layer: 0 }, NOW)).toMatchObject({ x, y })
+  })
+  it('a narrow door is still a door, for a way and by hand', () => {
+    for (const wide of [0.6, 0.8, 1, 1.4]) {
+      const door = buildGround({ size: [12, 8], shapes: [floor([12, 8]), wall([6, 0], [6, 4 - wide / 2], 0.5), wall([6, 4 + wide / 2], [6, 8], 0.5)] })
+      expect(findWay(door, at(door, 2, 4), at(door, 10, 4), NOW), `way ${wide}`).not.toBeNull()
+      expect(steer(door, at(door, 3, 4.05), [1, 0], 6, NOW).x, `by hand ${wide}`).toBeGreaterThan(8)
+      // Not aimed well: a little beside it.
+      if (wide >= 1) for (const y of [-0.4, 0.4]) expect(steer(door, at(door, 5, 4 - y), [1, y], 6, NOW).x, `askew ${wide}`).toBeGreaterThan(6.5)
+      if (wide >= 1) expect(steer(door, at(door, 3, 4.3), [1, 0], 8, NOW).x, `beside ${wide}`).toBeGreaterThan(7)
+    }
+  })
+  it('who already stands at a wall gets away from it', () => {
+    for (const push of [[-1, 0], [0, 1], [0, -1], [-1, 1]] as const) expect(Math.hypot(steer(g, { x: 3.95, y: 6, layer: 0 }, push, 1, NOW).x - 3.95, steer(g, { x: 3.95, y: 6, layer: 0 }, push, 1, NOW).y - 6)).toBeGreaterThan(0.8)
+  })
+  it('and drifts off while walking along it', () => {
+    expect(off(steer(g, { x: 3.95, y: 4.5, layer: 0 }, [0, 1], 2, NOW))).toBeGreaterThanOrEqual(BODY - ROUND)
+  })
   it('is too narrow for some', () => {
     const gap = buildGround({ size: [12, 8], shapes: [floor([12, 8]), wall([6, 0], [6, 3], 0.5), wall([6, 4], [6, 8], 0.5)] })
-    const ogre = { ...WALKER, wide: 4, tight: 3, tall: 9 }
+    const ogre = { ...WALKER, wide: 4, tight: 3, apart: 5, tall: 9 }
     expect(findWay(gap, at(gap, 2, 4), at(gap, 10, 4), NOW)).not.toBeNull()
     expect(findWay(gap, at(gap, 2, 4), at(gap, 10, 4), NOW, ogre)).toBeNull()
   })
