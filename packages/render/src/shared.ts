@@ -1,6 +1,6 @@
 // Shader pieces that assets and stage share.
 import { bool, float, positionLocal, screenCoordinate, interleavedGradientNoise, uniform } from 'three/tsl'
-import { Vector3, type MeshStandardNodeMaterial, type Object3D } from 'three/webgpu'
+import { Matrix4, SkinnedMesh, Sphere, Vector3, type MeshStandardNodeMaterial, type Object3D } from 'three/webgpu'
 
 /** Walls between camera and creatures are cut at this height. The stage sets userData.cut on each wall. */
 const cut = uniform(99).onObjectUpdate(({ object }) => (object?.userData['cut'] as number | undefined) ?? 99)
@@ -30,4 +30,15 @@ export function swinging<T extends Object3D>(object: T, axis: 'x' | 'y' | 'z', d
 }
 export function setOnAll(object: Object3D, key: 'cut' | 'solid', value: number): void {
   object.traverse((child) => { child.userData[key] = value })
+}
+/** The size of a figure for the camera and for every lamp, so that they leave out whoever they do not see. three.js would measure the
+ *  bones once and never again. A sphere with room for a stretched arm and a long weapon does for all poses. */
+export function boundFigure(object: Object3D, height: number): void {
+  object.updateMatrixWorld(true)
+  const inverse = new Matrix4()
+  object.traverse((child) => {
+    if (!(child instanceof SkinnedMesh)) return
+    child.boundingSphere = new Sphere(new Vector3(0, height * 0.5, 0), height * 0.9 + 0.7).applyMatrix4(inverse.copy(child.matrixWorld).invert())
+    child.frustumCulled = true
+  })
 }

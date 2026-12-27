@@ -1,6 +1,6 @@
 // The catalog: every asset by id. Today most are built by code; one day an entry loads a model, and no scene notices.
 import type { Material, Object3D, PerspectiveCamera, PointLight } from 'three/webgpu'
-import type { Quality } from './stage.ts'
+import type { Quality } from './pace.ts'
 import type { Look, Mood } from './view.ts'
 
 /** The room an asset takes up: how it blocks, and its half width and depth in squares. Round shapes use `x` as radius. */
@@ -60,6 +60,9 @@ export interface LandScape {
   object: Object3D
   /** Called before each picture, with the lamps that stand in the scene, and with everybody on it. */
   update(now: number, camera: PerspectiveCamera, lamps: PointLight[], people?: { x: number; y: number; height: number }[]): void
+  /** How large the picture of the scene is drawn: its share of the canvas on each side. Pictures of your own, such as a reflection,
+   *  need not be finer. Called once before the first picture, and whenever it changes. */
+  resize?(share: number): void
   /** How its parts look from now on. */
   setParts?(parts: Record<string, string>): void
   dispose(): void

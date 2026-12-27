@@ -1,0 +1,137 @@
+// Counts what the graphics chip is asked to do in each scene, and whether anything stays behind when scenes change.
+//   pnpm measure [scenes|all] [--quality=medium] [--passes] [--draw=<folder for pictures>] [--leaks]
+// Times on a machine without a graphics chip say nothing about one that has it. Counts do.
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { createRequire } from 'node:module'
+import { extname, join, resolve } from 'node:path'
+
+interface Count { draws: number; triangles: number }
+interface Counted { frames: number; effort: number; uploads: number; passes: [string, Count][]; memory: number; textures: number }
+interface Page {
+  addInitScript(script: string): Promise<void>
+  goto(url: string): Promise<unknown>
+  waitForFunction(script: string, arg: null, options: { timeout: number }): Promise<unknown>
+  waitForTimeout(ms: number): Promise<void>
+  evaluate<T>(script: string): Promise<T>
+  screenshot(options: { path: string }): Promise<unknown>
+  on(event: 'pageerror', heard: (error: Error) => void): void
+}
+interface Chromium { launch(options: { args: string[] }): Promise<{ newPage(options: object): Promise<Page>; close(): Promise<void> }> }
+
+const args = process.argv.slice(2)
+const option = (name: string): string | undefined => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3)
+const named = args.find((arg) => !arg.startsWith('--')) ?? 'all'
+const quality = option('quality') ?? 'medium'
+const pictures = option('draw')
+const dist = resolve(option('dist') ?? 'apps/studio/dist')
+if (!existsSync(join(dist, 'index.html'))) stop(`There is no build in ${dist}. First: pnpm --filter @fukuro/studio build`)
+
+function stop(text: string): never {
+  console.error(text)
+  process.exit(1)
+}
+function browser(): Chromium {
+  for (const from of [join(process.cwd(), 'package.json'), '/']) {
+    try { return (createRequire(from)('playwright') as { chromium: Chromium }).chromium } catch { /* Not there. */ }
+  }
+  stop('This needs Playwright and its Chromium, which are not part of the repository: pnpm dlx playwright install chromium, and the package playwright where Node finds it.')
+}
+
+/** Runs in the page, before anything else: puts a counter in front of WebGL. Without `drawing` nothing is really drawn, which is much faster. */
+const counter = (drawing: boolean) => `(() => {
+  const P = WebGL2RenderingContext.prototype
+  const C = globalThis.__count = { on: false, passes: new Map(), uploads: 0, textures: new Map(), buffers: new Map(), alive: {} }
+  let frame = null, view = [0, 0, 0, 0], bound = {}, buffer = null, n = 0
+  const ids = new WeakMap()
+  const id = (it) => { if (!it) return 'screen'; if (!ids.has(it)) ids.set(it, 'target ' + ++n); return ids.get(it) }
+  const before = (name, heard, skip) => { const old = P[name]; P[name] = function (...a) { heard(a); return skip ? undefined : old.apply(this, a) } }
+  before('bindFramebuffer', (a) => { frame = a[1] })
+  before('viewport', (a) => { view = a })
+  before('bindTexture', (a) => { bound[a[0]] = a[1] })
+  before('bindRenderbuffer', (a) => { buffer = a[1] })
+  const draw = (mode, count, times) => {
+    if (!C.on) return
+    const key = id(frame) + ' ' + view[2] + 'x' + view[3]
+    const pass = C.passes.get(key) ?? { draws: 0, triangles: 0 }
+    C.passes.set(key, pass)
+    pass.draws++
+    pass.triangles += (mode === 4 ? count / 3 : mode === 5 ? count - 2 : 0) * times
+  }
+  before('drawElements', (a) => draw(a[0], a[1], 1), ${!drawing})
+  before('drawArrays', (a) => draw(a[0], a[2], 1), ${!drawing})
+  before('drawElementsInstanced', (a) => draw(a[0], a[1], a[4]), ${!drawing})
+  before('drawArraysInstanced', (a) => draw(a[0], a[2], a[3]), ${!drawing})
+  before('blitFramebuffer', () => {}, ${!drawing})
+  before('bufferData', () => { if (C.on) C.uploads++ })
+  before('bufferSubData', () => { if (C.on) C.uploads++ })
+  before('texStorage2D', (a) => { C.textures.set(bound[a[0]], a[3] * a[4] * 4 * (a[1] > 1 ? 1.33 : 1)) })
+  before('deleteTexture', (a) => { C.textures.delete(a[0]) })
+  before('renderbufferStorageMultisample', (a) => { C.buffers.set(buffer, a[3] * a[4] * 4 * a[1]) })
+  before('deleteRenderbuffer', (a) => { C.buffers.delete(a[0]) })
+  for (const kind of ['Buffer', 'Texture', 'Renderbuffer', 'Framebuffer', 'VertexArray', 'Program']) {
+    C.alive[kind] = 0
+    before('create' + kind, () => { C.alive[kind]++ })
+    before('delete' + kind, (a) => { if (a[0]) C.alive[kind]-- })
+  }
+})()`
+const COUNT = `(async () => {
+  const C = __count, from = studio.stage.frames
+  C.passes.clear(); C.uploads = 0; C.on = true
+  await studio.stage.settle(12)
+  C.on = false
+  const sum = (map) => [...map.values()].reduce((a, b) => a + b, 0)
+  return { frames: studio.stage.frames - from, effort: studio.stage.effort, uploads: C.uploads, passes: [...C.passes], memory: (sum(C.textures) + sum(C.buffers)) / 2 ** 20, textures: C.textures.size }
+})()`
+const open = (scene: string) => `(async () => { await studio.openScene(${JSON.stringify(scene)}); studio.play(7); await studio.stage.settle(4) })()`
+
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
+const server = createServer((request, response) => {
+  const file = join(dist, decodeURIComponent(request.url!.split('?')[0]!).replace(/\/$/, '/index.html'))
+  if (!file.startsWith(dist) || !existsSync(file)) return void response.writeHead(404).end()
+  response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file))
+}).listen(0, '127.0.0.1')
+await new Promise((done) => server.once('listening', done))
+const chrome = await browser().launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const page = await chrome.newPage({ viewport: { width: 1280, height: 720 } })
+page.on('pageerror', (error) => console.error('Error in the page:', error.message))
+await page.addInitScript(counter(pictures !== undefined))
+await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?gl`)
+await page.waitForFunction('globalThis.studio?.stage', null, { timeout: 120_000 })
+await page.evaluate(`studio.set({ quality: ${JSON.stringify(quality)}, volume: 0, upscale: true })`)
+const known = await page.evaluate<string[]>('Object.keys(studio.scenes)')
+const scenes = named === 'all' ? known : named.split(',')
+for (const scene of scenes) if (!known.includes(scene)) stop(`There is no scene "${scene}". There are: ${known.join(', ')}.`)
+
+let failed = false
+if (args.includes('--leaks')) {
+  const alive = () => page.evaluate<Record<string, number>>('({ ...__count.alive })')
+  const round = async () => { for (const scene of scenes) (await page.evaluate(open(scene)), await page.waitForTimeout(300)) }
+  await round()
+  await round()
+  const first = await alive()
+  for (let i = 0; i < 4; i++) await round()
+  const last = await alive()
+  console.log(`After 2 rounds through ${scenes.length} scenes, and after 6:`)
+  for (const kind of Object.keys(first)) {
+    // A few come and go with whoever happens to be in the picture.
+    const grown = last[kind]! > first[kind]! * 1.15 + 4
+    failed ||= grown
+    console.log(`  ${kind.padEnd(14)} ${String(first[kind]).padStart(5)} ${String(last[kind]).padStart(5)}${grown ? '   grows: something is not thrown away' : ''}`)
+  }
+} else for (const scene of scenes) {
+  await page.evaluate(open(scene))
+  await page.waitForTimeout(1500)
+  const it = await page.evaluate<Counted>(COUNT)
+  const each = (value: number) => (value / it.frames).toFixed(0)
+  const all = (key: keyof Count) => it.passes.reduce((sum, [, pass]) => sum + pass[key], 0)
+  console.log(`${scene.padEnd(22)} ${quality}: ${each(all('draws')).padStart(4)} draws, ${each(all('triangles') / 1000).padStart(5)}k triangles, ${each(it.uploads).padStart(4)} uploads, about ${it.memory.toFixed(0)} MB in ${it.textures} textures, ${it.effort.toFixed(1)} ms for scripts`)
+  if (args.includes('--passes')) for (const [name, pass] of it.passes) console.log(`   ${name.padEnd(24)} ${(pass.draws / it.frames).toFixed(1).padStart(6)} draws ${(pass.triangles / it.frames / 1000).toFixed(1).padStart(8)}k triangles`)
+  if (pictures !== undefined) {
+    mkdirSync(pictures, { recursive: true })
+    await page.screenshot({ path: join(pictures, `${scene}-${quality}.png`) })
+  }
+}
+await chrome.close()
+server.close()
+process.exit(failed ? 1 : 0)

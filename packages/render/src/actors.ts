@@ -1,12 +1,16 @@
 // One creature on the stage: a figure on a round base, like a miniature on a board.
-import { CylinderGeometry, Color, Group, MathUtils, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RingGeometry, TorusGeometry, Vector3, type Object3D } from 'three/webgpu'
+import { CylinderGeometry, Color, Group, MathUtils, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RingGeometry, SkinnedMesh, TorusGeometry, Vector3, type Object3D } from 'three/webgpu'
 import { time, uniform } from 'three/tsl'
 import type { Catalog, Figure, LandAsset, PoseName } from './catalog.ts'
+import { boundFigure } from './shared.ts'
 import type { ActorView } from './view.ts'
 
 /** A foot, where a square is one unit. */
 export const FOOT = 0.2
 const FALLEN = { standing: 0, prone: 1, lying: 1, dead: 1 }
+/** The stand is the same for all. */
+const DARK = new MeshStandardNodeMaterial({ color: '#2a2d35', roughness: 0.55 })
+
 export class Actor {
   readonly object = new Group()
   view: ActorView
@@ -45,14 +49,13 @@ export class Actor {
     this.#catalog = catalog
     this.#lookKey = JSON.stringify(view.look)
     this.figure = this.#build()
-    const dark = new MeshStandardNodeMaterial({ color: '#2a2d35', roughness: 0.55 })
     const rim = new MeshStandardNodeMaterial({ roughness: 0.4 })
     rim.colorNode = this.#rimColor
     rim.emissiveNode = this.#rimColor.mul(this.#rimLevel)
     const glow = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
     glow.colorNode = this.#glowColor.mul(1.6)
     glow.opacityNode = this.#glowLevel.mul(time.mul(3.5).sin().mul(0.2).add(0.8))
-    this.#base = new Mesh(new CylinderGeometry(0.4, 0.42, 0.06, 40).translate(0, 0.03, 0), dark)
+    this.#base = new Mesh(new CylinderGeometry(0.4, 0.42, 0.06, 40).translate(0, 0.03, 0), DARK)
     this.#rim = new Mesh(new TorusGeometry(0.405, 0.022, 8, 48).rotateX(Math.PI / 2).translate(0, 0.05, 0), rim)
     this.#glow = new Mesh(new RingGeometry(0.44, 0.52, 48).rotateX(-Math.PI / 2).translate(0, 0.045, 0), glow)
     this.#base.receiveShadow = this.#base.castShadow = true
@@ -72,6 +75,7 @@ export class Actor {
     asset.loading?.()?.then(() => { if (!this.#gone && this.#lookKey === key) this.#replace() }, (reason: unknown) => console.warn(`${asset.id} stays a stand-in:`, reason))
     const figure = asset.build(this.view.look)
     figure.object.traverse((child: Object3D) => { child.castShadow = child.receiveShadow = true })
+    boundFigure(figure.object, figure.height)
     return figure
   }
   get center(): { x: number; y: number } { return { x: this.object.position.x, y: this.object.position.z } }
@@ -94,7 +98,8 @@ export class Actor {
       const wide = Math.max(0.6, view.space)
       for (const part of [this.#base, this.#rim, this.#glow]) part.scale.set(wide, 1, wide)
     }
-    for (const part of [this.#base, this.#rim, this.#glow]) part.visible = view.color !== undefined
+    for (const part of [this.#base, this.#rim]) part.visible = view.color !== undefined
+    this.#showGlow()
     ;(this.#rimColor.value as Color).set(view.posture === 'dead' ? '#444444' : view.color ?? '#444444')
     this.#fade()
   }
@@ -111,7 +116,13 @@ export class Actor {
     this.#glowLevel.value = marked ? 1 : active ? 0.9 : hovered ? 0.55 : 0
     ;(this.#glowColor.value as Color).set(marked ? '#ff5a4a' : '#fff0b8')
     this.#rimLevel.value = active || hovered || marked ? 0.9 : 0.3
+    this.#showGlow()
   }
+  /** What does not glow is not drawn. */
+  #showGlow(): void { this.#glow.visible = this.view.color !== undefined && this.#glowLevel.value > 0 }
+  /** Its shadow changes from picture to picture, more than by breathing. */
+  get moving(): boolean { return this.acting !== null || this.walking || Boolean(this.pace) || this.talking || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
+  #turning = 0
   turnTo(x: number, y: number): void {
     const { x: cx, y: cy } = this.center
     if (Math.hypot(x - cx, y - cy) > 0.01) this.yaw = Math.atan2(x - cx, y - cy)
@@ -119,6 +130,7 @@ export class Actor {
   face(dx: number, dy: number): void { if (dx !== 0 || dy !== 0) this.yaw = Math.atan2(dx, dy) }
   update(dt: number, now: number): void {
     const far = MathUtils.euclideanModulo(this.yaw - this.body.rotation.y + Math.PI, Math.PI * 2) - Math.PI
+    this.#turning = far
     this.body.rotation.y += far * (1 - Math.exp(-dt * 12))
     this.fallen += (FALLEN[this.view.posture] - this.fallen) * (1 - Math.exp(-dt * 7))
     const aside = this.figure.falls === 'side'
@@ -158,8 +170,13 @@ export class Actor {
     this.#gone = true
     this.object.removeFromParent()
     dispose(this.object)
+    for (const { material } of [this.#rim, this.#glow]) (material as MeshBasicNodeMaterial).dispose()
   }
 }
 function dispose(object: Object3D): void {
-  object.traverse((child) => { if (child instanceof Mesh && child.geometry.userData['shared'] !== true) child.geometry.dispose() })
+  object.traverse((child) => {
+    // The places of the bones lie in a texture of their own.
+    if (child instanceof SkinnedMesh) child.skeleton.dispose()
+    if (child instanceof Mesh && child.geometry.userData['shared'] !== true) child.geometry.dispose()
+  })
 }

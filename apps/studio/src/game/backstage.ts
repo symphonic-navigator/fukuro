@@ -54,7 +54,7 @@ export class Backstage {
       queueMicrotask(() => studio.say(text, true))
     })
     this.shows = new Shows(code.shows, {
-      guest: () => studio.stage?.guest() ?? null, quality: () => studio.stage?.quality ?? 'high', scene: () => this.scene, camera: () => studio.stage?.camera ?? null,
+      guest: () => studio.stage?.guest() ?? null, quality: () => studio.stage?.art ?? 'high', scene: () => this.scene, camera: () => studio.stage?.camera ?? null,
       place: (name) => this.#place(name),
       audio: () => soundForShows(), track: (name) => (hasTrack(name) ? trackBytes(name) : null),
       file: (name) => (Object.hasOwn(files, name) ? files[name]!().then(bytesOf) : null),

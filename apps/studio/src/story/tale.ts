@@ -215,10 +215,13 @@ export class Tale {
   get walking(): boolean { return this.#journey !== null }
   #read<T>(read: Parameters<typeof look<T>>[2]): T { return look(this.now.world.game, this.#o.content, read) }
   get people(): string[] { return visible(this.now.world, this.now.story.fates).filter((id) => this.places[id] && !isHidden(this.now.world, this.deps, id)) }
+  /** Who of the party is up. Asked in every picture, while the game changes ten times a second at most. */
   #active(): string[] {
-    const { party } = this.now.world.game
-    return party.filter((m) => m.as !== 'reserve').map((m) => m.creature).filter((id) => this.#read((w) => w.isUp(id)))
+    const { game } = this.now.world
+    if (this.#up?.of !== game) this.#up = { of: game, ids: this.#read((w) => game.party.filter((m) => m.as !== 'reserve' && w.isUp(m.creature)).map((m) => m.creature)) }
+    return this.#up.ids
   }
+  #up: { of: World['game']; ids: string[] } | null = null
   /** Who walks in front and does the talking. */
   get leader(): string | null {
     const active = this.#active()

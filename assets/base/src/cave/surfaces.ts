@@ -162,8 +162,12 @@ export interface Water {
   material: MeshBasicNodeMaterial
   /** Has to lie on the water: the reflection is taken from there. */
   mirror: Object3D
-  /** Called before a picture; says whether the reflection is drawn anew for it. */
-  setMirror(due: () => boolean): void
+  /** `due` is asked before a picture whether the reflection is drawn anew for it. `only` is seen in the reflection and nowhere else,
+   *  `never` everywhere but there. */
+  setMirror(due: () => boolean, only: Object3D[], never: Object3D[]): void
+  /** The size of the reflection, as a share of the canvas on each side. */
+  resize(share: number): void
+  dispose(): void
   /** Lamps of the scene: place in meters, and light. */
   fires: { at: Vector3; light: Color }[]
   /** Rings on the water: place, and seconds since the drop fell. */
@@ -181,7 +185,8 @@ export function waterMaterial(glows: Glow[], options: { mirror: number; samples:
   }
   const chop = (at: V2) => texture(map, at).xy.mul(2).sub(1)
   const small = chop(p.mul(0.11).add(vec2(time.mul(0.011), time.mul(0.007))) as V2).mul(0.075).add(chop(p.yx.mul(0.27).add(vec2(time.mul(-0.017), time.mul(0.013))) as V2).yx.mul(0.055)).add(chop(p.mul(0.7).add(vec2(time.mul(0.02), time.mul(-0.03))) as V2).mul(0.022))
-  const bed = texture(bedMap(glows), positionWorld.xz.div(vec2(...SIZE))) as V4
+  const beneath = bedMap(glows)
+  const bed = texture(beneath, positionWorld.xz.div(vec2(...SIZE))) as V4
   const deep = max(bed.w.negate(), 0) as F
   slope = slope.mul(1.1).sub(small).mul(mix(float(0.45), float(1), smoothstep(0, 0.6, deep))) as V2
   // Rings where drops fell.
@@ -237,7 +242,26 @@ export function waterMaterial(glows: Glow[], options: { mirror: number; samples:
     const below = (viewportSharedTexture(screenUV.add(bent.mul(vec2(1, -1)))) as unknown as V4).rgb.mul(clear).add(murk)
     material.colorNode = vec4(below.mul(fresnel.oneMinus()).add(above), shore)
   }
-  const base = mirror.reflector as unknown as { updateBefore(frame: unknown): unknown }
+  const base = mirror.reflector as unknown as { updateBefore(frame: unknown): unknown; resolutionScale: number }
   const draw = base.updateBefore.bind(base)
-  return { material, mirror: mirror.target, fires, drips, setMirror(due) { base.updateBefore = (frame) => (due() ? draw(frame) : undefined) } }
+  return { material, mirror: mirror.target, fires, drips,
+    setMirror(due, only, never) {
+      const show = (mirrored: boolean) => {
+        for (const it of only) it.visible = mirrored
+        for (const it of never) it.visible = !mirrored
+      }
+      show(false)
+      base.updateBefore = (frame) => {
+        if (!due()) return undefined
+        show(true)
+        try { return draw(frame) } finally { show(false) }
+      }
+    },
+    resize(share) { base.resolutionScale = share },
+    dispose() {
+      mirror.dispose()
+      beneath.dispose()
+      material.dispose()
+    },
+  }
 }

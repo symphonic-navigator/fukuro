@@ -104,7 +104,7 @@ interface Run {
   question: Question | null
   depth: string[]
   version: number
-  cache: { version: number; actives: Map<string, Active[]>; listeners: Map<string, { active: Active; listener: Listener }[]> }
+  cache: { version: number; actives: Map<string, Active[]>; borne?: Map<string, Instance[]>; listeners: Map<string, { active: Active; listener: Listener }[]> }
   statDepth: string[]
   readOnly: boolean
   /** Features that are just ending, so that none ends twice. */
@@ -201,10 +201,10 @@ export class World {
     const key = `own ${id}`
     const known = cache.actives.get(key)
     if (known) return known
-    const worn = new Map(this.worn(id).map((item) => [item.id, item]))
+    // Sorted by bearer once, because everybody is asked in turn and most instances belong to somebody else.
+    const borne = (cache.borne ??= this.borne())
     const result: Active[] = []
-    for (const instance of Object.values(this.state.instances)) {
-      if (instance.bearer.kind === 'creature' ? instance.bearer.id !== id : instance.bearer.kind !== 'item' || !worn.has(instance.bearer.id)) continue
+    for (const instance of borne.get(id) ?? []) {
       const feature = this.content.feature(instance.feature)
       const natural = instance.state['$weapon'] ?? (feature.attacks.length > 0 ? naturalRef(instance.feature) : undefined)
       result.push({
@@ -213,6 +213,21 @@ export class World {
       })
     }
     cache.actives.set(key, result)
+    return result
+  }
+  /** Instances by the creature they work for, in the order of the state. */
+  private borne(): Map<string, Instance[]> {
+    const { instances, items } = this.state
+    const result = new Map<string, Instance[]>()
+    for (const instance of Object.values(instances)) {
+      const { kind, id } = instance.bearer
+      const where = kind === 'item' ? items[id]?.where : undefined
+      const creature = kind === 'creature' ? id : where?.at === 'worn' ? where.creature : null
+      if (creature === null) continue
+      const list = result.get(creature)
+      if (list) list.push(instance)
+      else result.set(creature, [instance])
+    }
     return result
   }
   /** All features working for a creature: its own, those of worn items, and auras of others. */

@@ -33,7 +33,7 @@ Use this when walls and furniture from the palette are not enough: a cave, a tav
    | `lamps` | Real lamps for the figures. The landscape itself does not have to use them |
    | `mood` | The light that the editor chooses with it. Moods are in `MOODS` in `packages/render/src/stage.ts` |
    | `parts` | Things that can change, with every way they can look: `{ 'cellar-door': ['closed', 'open', 'broken'] }` |
-   | `build(quality)` | Gives `object`, `update(now, camera, lamps, people)`, `setParts(parts)` and `dispose()` |
+   | `build(quality)` | Gives `object`, `update(now, camera, lamps, people)`, `setParts(parts)` and `dispose()`. With pictures of your own, such as a reflection, also `resize(share)` |
 
 4. Use it in a scene. `rotation` is where the camera begins. `parts` ties a thing to the story: the first rule that holds wins, and without one the part looks as it did at first.
 

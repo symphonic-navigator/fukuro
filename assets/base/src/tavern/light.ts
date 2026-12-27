@@ -6,22 +6,32 @@ import { hash } from '../cave/shape.ts'
 export type Lit = [fire: number, candle: number, moon: number, open: number]
 type P = readonly [number, number, number]
 
-/** Is anything between a place and what lies `dx, dy, dz` away from it? `far` is the share of the way that counts. */
+// This is asked millions of times while a tavern is built. So the boxes lie in one flat list, and before the rays of a bundle
+// are followed, `near` picks the boxes that any of them could meet.
+const SIDES = Float64Array.from(SHADE.flatMap(({ x, y, z }) => [...x, ...y, ...z]))
+const close = new Int32Array(SHADE.length)
+let count = 0
+/** Picks the boxes between the lowest and the highest corner of a region. */
+function near(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): void {
+  count = 0
+  for (let i = 0; i < SIDES.length; i += 6) if (SIDES[i]! <= x1 && SIDES[i + 1]! >= x0 && SIDES[i + 2]! <= y1 && SIDES[i + 3]! >= y0 && SIDES[i + 4]! <= z1 && SIDES[i + 5]! >= z0) close[count++] = i
+}
+/** Is anything between a place and what lies `dx, dy, dz` away from it? `far` is the share of the way that counts. Only looks at what `near` has picked. */
 function hidden(x: number, y: number, z: number, dx: number, dy: number, dz: number, far = 0.98): boolean {
-  for (const { x: [x0, x1], y: [y0, y1], z: [z0, z1] } of SHADE) {
+  for (let i = 0; i < count; i++) {
+    const at = close[i]!
+    const x0 = SIDES[at]!, x1 = SIDES[at + 1]!, y0 = SIDES[at + 2]!, y1 = SIDES[at + 3]!, z0 = SIDES[at + 4]!, z1 = SIDES[at + 5]!
     // A place on or in a thing is not in the shadow of that thing.
     if (x > x0 - 0.02 && x < x1 + 0.02 && y > y0 - 0.02 && y < y1 + 0.02 && z > z0 - 0.02 && z < z1 + 0.02) continue
-    let [near, end] = [0.01, far]
     const a = (x0 - x) / dx, b = (x1 - x) / dx
-    near = Math.max(near, Math.min(a, b))
-    end = Math.min(end, Math.max(a, b))
-    if (near >= end) continue
+    let begin = Math.max(0.01, Math.min(a, b)), end = Math.min(far, Math.max(a, b))
+    if (begin >= end) continue
     const c = (z0 - z) / dz, d = (z1 - z) / dz
-    near = Math.max(near, Math.min(c, d))
+    begin = Math.max(begin, Math.min(c, d))
     end = Math.min(end, Math.max(c, d))
-    if (near >= end) continue
+    if (begin >= end) continue
     const e = (y0 - y) / dy, f = (y1 - y) / dy
-    if (Math.max(near, Math.min(e, f)) < Math.min(end, Math.max(e, f))) return true
+    if (Math.max(begin, Math.min(e, f)) < Math.min(end, Math.max(e, f))) return true
   }
   return false
 }
@@ -37,6 +47,7 @@ function moon(x: number, y: number, z: number, n: P): number {
     if (u < 0 || u > 1 || v < 0 || v > 1) continue
     const bar = (t: number, parts: number, width: number) => { const s = t * parts; return Math.abs(s - Math.round(s)) < width * parts }
     if (bar(u, 3, 0.025) || bar(v, 2, 0.04)) return 0
+    near(Math.min(x, wx), Math.max(x, wx), Math.min(y, wy), Math.max(y, wy), 0, z)
     return hidden(x, y, z, tiny(-MOON[0] * back), tiny(-MOON[1] * back), tiny(-MOON[2] * back)) ? 0 : facing
   }
   return 0
@@ -46,6 +57,7 @@ const REACH = 1.3
 /** How much of its surroundings a place sees. */
 function open(x: number, y: number, z: number, n: P): number {
   let free = 0
+  near(x - REACH, x + REACH, y - REACH, y + REACH, z - REACH, z + REACH)
   for (const [a, up, b] of ROUND) {
     // Any frame around the normal will do.
     const [tx, ty, tz] = Math.abs(n[1]) > 0.7 ? [1, 0, 0] : [0, 1, 0]
@@ -73,8 +85,10 @@ function from({ at, power, size }: Light, x: number, y: number, z: number, n: P,
   // A little light also comes around from the side, thrown back by the room.
   const facing = Math.max(0, (n[0] * lx + n[1] * ly + n[2] * lz) / Math.sqrt(d2 + 1e-6))
   let seen = 0
+  if (facing > 0) near(Math.min(x, at[0] - size), Math.max(x, at[0] + size), Math.min(y, at[1] - size), Math.max(y, at[1] + size), Math.min(z, at[2] - size), Math.max(z, at[2] + size))
   if (facing > 0) for (let i = 0; i < samples; i++) {
-    const [a, b, c] = samples === 1 ? [0.5, 0.5, 0.5] : [hash(salt, i, 1), hash(salt, i, 2), hash(salt, i, 3)]
+    const one = samples === 1
+    const a = one ? 0.5 : hash(salt, i, 1), b = one ? 0.5 : hash(salt, i, 2), c = one ? 0.5 : hash(salt, i, 3)
     if (!hidden(x, y, z, tiny(lx + (a - 0.5) * 2 * size), tiny(ly + (b - 0.5) * size), tiny(lz + (c - 0.5) * 2 * size))) seen++
   }
   return level * (facing * (seen / samples) * 0.9 + 0.1)

@@ -140,7 +140,7 @@ Chris, 2026-12-26: the runtime brings the basics that players know from every ga
 
 | Page | Holds |
 |---|---|
-| Picture | quality (automatic, high, medium, low), FSR on and off, full screen, pictures per second |
+| Picture | quality (automatic, high, medium, low, frugal), pictures per second at most, FSR on and off, full screen, pictures per second |
 | Sound | voices and effects, music, silent in the background |
 | Game | speed, dice shown, karmic dice, camera follows, grid |
 | Controls | keys, mouse, touch and controller, as a list |
@@ -165,7 +165,7 @@ New:
 - A button for the pause menu, and "Cancel" wherever Escape would be the only way out.
 - Everything can be reached on 740 × 360 pixels, a phone held sideways, and no button there is smaller than 40 pixels. In portrait it works too, with a hint to turn the device.
 - No text selection, no page zoom, no pull to refresh; room for notches (`safe-area-inset`).
-- On touch devices the automatic quality begins at Medium instead of High, and still steps down.
+- On touch devices the automatic quality begins at Medium instead of High, and still steps down. It first makes the picture a little smaller, then takes the level that should be fast enough at once.
 
 ## Work beside the picture
 
