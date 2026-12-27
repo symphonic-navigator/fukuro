@@ -45,7 +45,7 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
   const walker = (key: string) => walkerOf(world.game, content, world.ids[key]!, { keys, opens: true })
   const rooms = netOf(ground).roomOf
   if (party.length > 0) {
-    const reached = atlas.roomsFrom(party, { wide: 2, tight: 1, tall: 5, opens: true, keys, drops: true, careful: 0 })
+    const reached = atlas.roomsFrom(party, { wide: 2, tight: 1, apart: 2, tall: 5, opens: true, keys, drops: true, careful: 0 })
     const lost = new Map<number, { squares: number; at: Location }>()
     for (const at of squaresWith(ground, atlas.objects).spots.values()) {
       const s = ground.surfaceAt(at)
