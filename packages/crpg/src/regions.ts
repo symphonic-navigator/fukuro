@@ -1,0 +1,127 @@
+// Several scene files that lie side by side and are played as one, without a seam. Out of them comes a plain scene:
+// fights, ways, stories and saves never hear of regions.
+import type { MusicArea } from './music.ts'
+import { ownParty, type Scene } from './scene.ts'
+
+/** Reads the file of another scene, just as it is written. Null: it is not there, or cannot be read. */
+export type FindScene = (file: string) => Scene | null
+/** The ground of a joined scene, for whoever draws it. As a text, `joined` and then this as JSON, it is the `land` of that scene. */
+export interface JoinedGround { floor: string; size: [number, number]; regions: { at: [number, number]; size: [number, number]; floor: string; land?: string }[] }
+type At = [number, number]
+
+/** What is known by its key. Stories and saves use these names, so nobody gets another one. */
+const KEYED = ['creatures', 'objects', 'secrets', 'groups', 'patrols', 'places', 'fights', 'music-areas'] as const
+/** One name among all of these: the ends of ways. */
+const ENDS = ['passages', 'spots', 'camps'] as const
+
+/** Why these files cannot be played as one, as sentences. */
+export function regionFaults(scene: Scene, find: FindScene): string[] {
+  if (scene.regions.length === 0) return []
+  const faults: string[] = []
+  if (scene.land !== undefined) faults.push('Regions: a scene of several regions has no "land" of its own. The regions bring theirs.')
+  const seen = new Set<string>()
+  const there: { name: string; scene: Scene; at: At }[] = []
+  for (const { scene: name, at } of scene.regions) {
+    const where = `Region "${name}"`
+    if (seen.has(name)) faults.push(`${where} is there twice. Nobody would know which of its people is meant.`)
+    if (seen.has(name)) continue
+    seen.add(name)
+    const region = find(name)
+    if (!region) { faults.push(`${where}: there is no such scene, or it cannot be read.`); continue }
+    if (region.regions.length > 0) { faults.push(`${where} has regions of its own. Name them here instead.`); continue }
+    if (region.story !== undefined && region.story !== scene.story) faults.push(`${where} tells the story "${region.story}", but the scene ${scene.story === undefined ? 'has none' : `tells "${scene.story}"`}.`)
+    const end = [at[0] + region.size[0], at[1] + region.size[1]]
+    if (end[0]! > scene.size[0] || end[1]! > scene.size[1]) faults.push(`${where} reaches to [${end.join(', ')}], but the scene ends at [${scene.size.join(', ')}].`)
+    for (const other of there) if (at[0] < other.at[0] + other.scene.size[0] && other.at[0] < end[0]! && at[1] < other.at[1] + other.scene.size[1] && other.at[1] < end[1]!) faults.push(`${where} and region "${other.name}" lie on top of each other.`)
+    there.push({ name, scene: region, at })
+  }
+  const parties = partyOf(scene, there.map((it) => it.scene))
+  const all = [{ name: '', scene }, ...there]
+  const twice = (kinds: readonly (typeof KEYED | typeof ENDS)[number][], what: string) => {
+    const known = new Map<string, string>()
+    for (const [i, it] of all.entries()) for (const kind of kinds) for (const { key } of it.scene[kind] as { key: string }[]) {
+      if (kind === 'creatures' && parties[i]!.has(key)) continue
+      const other = known.get(key)
+      // The same name twice in one file is said where that file is checked.
+      if (other !== undefined && other !== it.name) faults.push(`Regions: "${key}" is the key of ${what} in ${other === '' ? 'this scene' : `"${other}"`} and in "${it.name}". Rename one of them.`)
+      known.set(key, it.name)
+    }
+  }
+  for (const kind of KEYED) twice([kind], `one of the ${kind}`)
+  twice(ENDS, 'a passage, spot or camp')
+  for (const it of there) for (const [name, faction] of Object.entries(it.scene.factions)) {
+    const other = all.find((one) => one !== it && one.scene.factions[name] !== undefined && JSON.stringify(one.scene.factions[name]) !== JSON.stringify(faction))
+    if (other) faults.push(`Regions: the faction "${name}" is described in two ways. Describe it once, or the same way everywhere.`)
+  }
+  return [...new Set(faults)]
+}
+
+/** For each file the heroes who stay out. The party is that of the scene itself, or of the first region that has one. */
+function partyOf(scene: Scene, regions: readonly Scene[]): Set<string>[] {
+  const parties = [scene, ...regions].map(ownParty)
+  const first = parties.findIndex((party) => party.size > 0)
+  return parties.map((party, i) => (i === first ? new Set() : party))
+}
+
+const made = new WeakMap<Scene, { from: (Scene | null)[]; whole: Scene }>()
+/** The scene with everything of its regions in it. A scene without regions is the same as before. Throws if they do not fit together. */
+export function joined(scene: Scene, find: FindScene): Scene {
+  if (scene.regions.length === 0) return scene
+  const from = scene.regions.map((region) => find(region.scene))
+  const old = made.get(scene)
+  if (old && old.from.every((it, i) => it === from[i])) return old.whole
+  const [fault] = regionFaults(scene, find)
+  if (fault !== undefined) throw new Error(fault)
+  const whole = join(scene, from as Scene[])
+  made.set(scene, { from, whole })
+  return whole
+}
+
+function join(scene: Scene, regions: Scene[]): Scene {
+  const names = new Set(scene.regions.map((region) => region.scene))
+  const out = partyOf(scene, regions)
+  const parts = [scene, ...regions].map((it, i) => moved(it, i === 0 ? [0, 0] : scene.regions[i - 1]!.at, out[i]!, names, i > 0))
+  const every = <K extends keyof Scene>(key: K): Scene[K] => parts.flatMap((part) => part[key] as unknown[]) as Scene[K]
+  const land = groundIn(scene, regions)
+  const looks = parts.flatMap((part) => Object.entries(part.parts ?? {}))
+  const factions = Object.assign({}, ...parts.map((part) => part.factions)) as Scene['factions']
+  return {
+    ...scene, regions: [], ...(land === undefined ? {} : { land }), ...(looks.length > 0 ? { parts: Object.fromEntries(looks) } : {}), factions,
+    'music-areas': every('music-areas'), walls: every('walls'), props: every('props'), difficult: every('difficult'), creatures: every('creatures'), secrets: every('secrets'), spots: every('spots'), camps: every('camps'),
+    passages: every('passages'), floors: every('floors'), stairs: every('stairs'), objects: every('objects'), links: every('links'), groups: every('groups'), patrols: every('patrols'), places: every('places'), fights: every('fights'), items: every('items'),
+  }
+}
+
+/** Undefined where one floor does for all of it. */
+function groundIn({ floor, size, regions: places }: Scene, regions: readonly Scene[]): string | undefined {
+  if (regions.every((it) => it.land === undefined && it.floor === floor)) return undefined
+  const ground: JoinedGround = { floor, size, regions: regions.map((it, i) => ({ at: places[i]!.at, size: it.size, floor: it.floor, ...(it.land === undefined ? {} : { land: it.land }) })) }
+  return `joined ${JSON.stringify(ground)}`
+}
+
+/** A scene as a piece of a larger one. `gone`: who stays out. `within`: the files that ways do not need to lead to any more. */
+function moved(scene: Scene, [dx, dy]: At, gone: ReadonlySet<string>, within: ReadonlySet<string>, region: boolean): Scene {
+  const to = ([x, y]: readonly [number, number]): At => [x + dx, y + dy]
+  const spot = ([x, y, height]: readonly [number, number, number]): [number, number, number] => [x + dx, y + dy, height]
+  const at = <T extends { at: At }>(it: T): T => ({ ...it, at: to(it.at) })
+  const span = <T extends { from: At; to: At }>(it: T): T => ({ ...it, from: to(it.from), to: to(it.to) })
+  const here = (keys: string[]) => keys.filter((key) => !gone.has(key))
+  const creatures = scene.creatures.filter((c) => !gone.has(c.key)).map(at)
+  const { music, size: [width, height] } = scene
+  const around: MusicArea[] = region && music ? [{ key: `region ${dx} ${dy}`, shapes: [{ at: [dx + width / 2, dy + height / 2], size: [width, height] }], music }] : []
+  return {
+    ...scene, creatures,
+    walls: scene.walls.map(span), stairs: scene.stairs.map(span),
+    props: scene.props.map(at), secrets: scene.secrets.map(at), spots: scene.spots.map(at), camps: scene.camps.map(at), floors: scene.floors.map(at),
+    difficult: scene.difficult.map((key) => to(key.split(',').map(Number) as At).join()),
+    passages: scene.passages.filter((p) => !region || !within.has(p.to)).map(at),
+    objects: scene.objects.map((it) => ({ ...('from' in it ? span(it) : at(it)), ...('target' in it && it.target ? { target: spot(it.target) } : {}) }) as typeof it),
+    links: scene.links.map((it) => ({ ...it, from: spot(it.from), to: spot(it.to) })),
+    groups: scene.groups.map((it) => ({ ...it, members: here(it.members) })).filter((it) => it.members.length > 0),
+    patrols: scene.patrols.map((it) => ({ ...it, who: here(it.who), points: it.points.map(at) })).filter((it) => it.who.length > 0),
+    places: scene.places.map((it) => ({ ...at(it), post: here(it.post) })),
+    // "Always" means here, and not in every fight of the whole country.
+    fights: region ? scene.fights.map((it) => ({ ...it, with: it.with ?? creatures.map((c) => c.key) })) : scene.fights,
+    'music-areas': [...around, ...scene['music-areas'].map((it) => ({ ...it, shapes: it.shapes.map(at) }))],
+  }
+}

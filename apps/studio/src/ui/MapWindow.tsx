@@ -31,7 +31,7 @@ const whole = ({ size: [w, h] }: Scene) => { const size = Math.max(w, h) + 2; re
 export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => void }) {
   const { editor } = studio
   const { scene, tool } = editor
-  const settled = useSettled(scene)
+  const settled = useSettled(editor.shown)
   const atlas = useMemo(() => {
     let factions = {}
     try { const story = studio.storyOf(settled); factions = story ? factionsOf(story) : {} } catch { /* The story says it itself. */ }

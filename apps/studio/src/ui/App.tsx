@@ -132,7 +132,7 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
   }, [editing])
   const makeAndPlay = () => void studio.make().then((scene) => { if (scene) studio.play(undefined, scene) })
   const commands = [
-    ...(chosenIn(editor.scene) ? [{ name: 'Make the hero, then play', act: makeAndPlay }] : []),
+    ...(chosenIn(editor.shown) ? [{ name: 'Make the hero, then play', act: makeAndPlay }] : []),
     { name: studio.walks(editor.scene) ? 'Play this scene' : 'Fight in this scene', act: () => studio.play() },
     { name: 'Save the scene', keys: 'Ctrl + S', act: () => void studio.saveScene() }, { name: 'Save a copy of the scene', act: () => void studio.copyScene() },
     { name: 'Files of the game', keys: 'Ctrl + E', act: () => void studio.files?.show() }, { name: 'Quests of the game', act: () => studio.showQuests() }, { name: 'This scene as text', act: () => studio.showText() },
@@ -156,7 +156,7 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
               <button className="btn hidden px-2.5 sm:inline-flex" disabled={!editor.canRedo} onClick={() => editor.redo()} title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
               <button className="btn hidden sm:inline-flex" disabled={!editor.dirty} onClick={() => void studio.saveScene()} title="Save the scene (Ctrl+S)">Save</button>
               <button className="btn btn-main" onClick={() => studio.play()}>{studio.walks(editor.scene) ? 'Play' : 'Fight'}</button>
-              {chosenIn(editor.scene) && <button className="btn" title="Play as players do: they make the hero first" onClick={makeAndPlay}>Make the hero</button>}
+              {chosenIn(editor.shown) && <button className="btn" title="Play as players do: they make the hero first" onClick={makeAndPlay}>Make the hero</button>}
             </>
           ) : <button className="btn" onClick={() => studio.edit()}>Edit</button>}
           {mode === 'play' && studio.tale && <button className="btn" aria-pressed={insight} title="Everything the story remembers, and how to change it (F2)" onClick={() => setInsight(!insight)}>Story</button>}

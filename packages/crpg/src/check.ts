@@ -68,10 +68,12 @@ export function sceneFaults(scene: Scene, ground: Ground, factions: Readonly<Rec
 }
 
 /** The other scenes of a game, for whoever wants to know where a way leads. */
-export interface OtherScenes { names: readonly string[]; /** Null: it cannot be read. */ find(file: string): Scene | null }
+export interface OtherScenes { names: readonly string[]; /** Null: it cannot be read. */ find(file: string): Scene | null; /** The joined scene this file is a part of. */ within?(file: string): string | null }
 /** Where one goes, and whether one arrives. `from`: the file of the scene the way begins in, if there is one. */
 function wayFault(others: OtherScenes, to: string, arrive: string | null, from: string | null): string | null {
   if (!others.names.includes(to)) return `leads to the scene "${to}", which is not there. There are: ${others.names.join(', ')}.`
+  const part = others.within?.(to)
+  if (part) return `leads to "${to}", which is a part of the scene "${part}". Write "${part}".`
   const there = others.find(to)
   // Whoever looks at that scene hears why it cannot be read.
   if (!there || arrivalIn(there, arrive, from)) return null
@@ -80,8 +82,12 @@ function wayFault(others: OtherScenes, to: string, arrive: string | null, from: 
 }
 /** Ways that lead nowhere. `file`: the name of this scene's own file, if it has one yet. */
 export function passageFaults(scene: Scene, others: OtherScenes, file: string | null): string[] {
+  // Others lead back to the whole, not to this part of it.
+  const whole = (file === null ? null : others.within?.(file)) ?? file
   return scene.passages.flatMap((p) => {
-    const fault = wayFault(others, p.to, p.arrive ?? null, file)
+    // A neighbour. One walks there as soon as both are joined.
+    if (whole !== file && others.within?.(p.to) === whole) return []
+    const fault = wayFault(others, p.to, p.arrive ?? null, whole)
     if (fault) return [`Passage "${p.key}" ${fault}`]
     const there = others.find(p.to)
     return there?.story !== undefined && there.story !== scene.story ? [`Passage "${p.key}" leads into the story "${there.story}", but this scene ${scene.story === undefined ? 'has none' : `tells "${scene.story}"`}. One story runs through all scenes that are joined.`] : []
@@ -100,6 +106,7 @@ export function journeyFaults(value: unknown, others: OtherScenes, of: string): 
   if (does === 'set-object' && typeof given['object'] === 'string' && given['object'].includes('/')) {
     const [file, key] = given['object'].split('/', 2) as [string, string]
     if (!others.names.includes(file)) own.push(`${of}: "${given['object']}" lies in the scene "${file}", which is not there.`)
+    else if (others.within?.(file)) own.push(`${of}: "${file}" is a part of the scene "${others.within(file)}". Write "${others.within(file)}/${key}".`)
     else if (others.find(file)?.objects.every((o) => o.key !== key)) own.push(`${of}: the scene "${file}" has no object "${key}".`)
   }
   return [...own, ...Object.values(value).flatMap((it) => journeyFaults(it, others, of))]

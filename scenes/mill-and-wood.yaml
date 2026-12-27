@@ -1,0 +1,10 @@
+name: The mill and the wood
+# Two files, one scene: nobody notices where the one ends and the other begins.
+size: [64, 24]
+floor: floor.meadow
+mood: day
+begins: walking
+hour: 16
+regions:
+  - { scene: mill-yard, at: [0, 0] }
+  - { scene: mill-wood, at: [30, 0] }

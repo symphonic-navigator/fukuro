@@ -300,13 +300,17 @@ export type SceneFight = z.infer<typeof SceneFightSchema>
 export const SceneLinkSchema = z.strictObject({ kind: z.enum(['ladder', 'rope', 'climb', 'jump', 'teleport']), from: Spot, to: Spot, oneWay: z.boolean().optional(), /** The key of a trapdoor or door that has to be open. */ through: z.string().optional() })
 export type SceneLink = z.infer<typeof SceneLinkSchema>
 
+/** Squares on a side. Above 80 a scene should be built out of regions: nobody finds their way in such a file. */
+const MOST = 240
 export const SceneSchema = z.strictObject({
   name: z.string().min(1),
   /** What Play begins with. Walking: until somebody attacks or notices the party. */
   begins: z.enum(['walking', 'fight']).default('walking'),
   /** The folder in "stories" that this scene tells. */
   story: z.string().optional(),
-  size: z.tuple([z.number().int().min(4).max(80), z.number().int().min(4).max(80)]),
+  size: z.tuple([z.number().int().min(4).max(MOST), z.number().int().min(4).max(MOST)]),
+  /** Other scene files that lie in this one and are played with it as one, without a seam. `at` is their outer corner. See `joined`. */
+  regions: z.array(z.strictObject({ scene: z.string().min(1), at: z.tuple([z.number().int().min(0), z.number().int().min(0)]) })).default([]),
   /** A whole landscape, such as a cave, in place of the floor. It brings its own size. */
   land: z.string().optional(),
   floor: z.string().default('floor.flagstones'),

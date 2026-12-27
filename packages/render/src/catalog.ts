@@ -1,5 +1,6 @@
 // The catalog: every asset by id. Today most are built by code; one day an entry loads a model, and no scene notices.
 import type { Material, Object3D, PerspectiveCamera, PointLight } from 'three/webgpu'
+import { JOINED, joinedLand } from './joined.ts'
 import type { Quality } from './pace.ts'
 import type { Look, Mood } from './view.ts'
 
@@ -54,7 +55,11 @@ export interface LandAsset extends Common {
   lamps?: { at: [number, number]; info: LampInfo }[]
   /** Things on it that can look different, and how: a door is closed, open or broken. The first one is how it begins. */
   parts?: Record<string, string[]>
-  build(quality: Quality): LandScape
+  /** It can lie anywhere in a scene of several regions, because its shaders ask for the place it is told. Without it: only at [0, 0]. */
+  anywhere?: boolean
+  /** `at`: where its corner lies in the world, in squares. The object is put there, and what `update` hears is counted from there.
+   *  Only shaders see the whole world: `positionWorld` and `cameraPosition` minus `at` is what they had before. */
+  build(quality: Quality, at?: readonly [number, number]): LandScape
 }
 export interface LandScape {
   object: Object3D
@@ -85,7 +90,13 @@ export class Catalog {
     const asset = this.assets.get(id)
     return asset && (groups as string[]).includes(asset.group) ? (asset as AssetOf<G>) : undefined
   }
-  land = (id: string): LandAsset | undefined => this.get(id, 'land')
+  /** Also the ground of several regions, which has a description in place of a name. */
+  land = (id: string): LandAsset | undefined => {
+    if (!id.startsWith(JOINED)) return this.get(id, 'land')
+    if (!this.#joined.has(id)) this.#joined.set(id, joinedLand(id, this))
+    return this.#joined.get(id)
+  }
+  #joined = new Map<string, LandAsset | undefined>()
   footprint = (id: string): Footprint => {
     const asset = this.assets.get(id)
     if (!asset || !('footprint' in asset)) return { blocks: 'none', x: 0, y: 0 }

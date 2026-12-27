@@ -82,7 +82,7 @@ export class Backstage {
   }
   tick(seconds: number): void { for (const step of [...this.#steps]) step(seconds) }
   /** What is on the stage. */
-  get scene(): Scene { return this.backdrop?.scene ?? this.#studio.session?.scene ?? this.#studio.editor.scene }
+  get scene(): Scene { return this.backdrop?.scene ?? this.#studio.session?.scene ?? this.#studio.editor.shown }
   /** The look for the whole picture: a show comes first, then a screen, then what the player has chosen, then the scene. */
   get look(): string | null {
     const { settings } = this.#studio
