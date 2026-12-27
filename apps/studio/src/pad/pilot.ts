@@ -262,7 +262,7 @@ export class Pilot {
     const start = { words: 'Menu', quiet: true, run: () => menu.toggle() }
     if (menu.showing) {
       const page = this.#buttons()
-      return [{ name: 'menu', stops: true, deeds: { ...page.deeds, ...(PadFocus.asked ? {} : { a: { words: 'Go on', run: () => { if (this.#calm === 0) menu.back() } } }), start: page.deeds.start ?? { ...start, words: 'Play' }, b: { words: page.deeds.b?.words === 'Never mind' ? 'Never mind' : 'Back', run: () => menu.back() } } }]
+      return [{ name: 'menu', stops: true, deeds: { ...page.deeds, ...(PadFocus.asked ? {} : { a: { words: 'Go on', run: () => { if (this.#calm === 0) menu.back() } } }), start: page.deeds.start ?? { ...start, words: 'Play' }, b: { words: PadFocus.asked?.dataset['uiRoot'] !== undefined ? '' : 'Back', run: () => menu.back() } } }]
     }
     return [...this.#play(), { name: 'around', deeds: { start } }]
   }

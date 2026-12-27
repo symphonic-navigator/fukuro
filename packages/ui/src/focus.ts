@@ -108,7 +108,8 @@ export class PadFocus {
   /** Presses what is marked. Lists and sliders go on to their next value, and a field wants to be written in. */
   press(): void {
     const it = this.#on
-    if (isField(it)) it!.focus()
+    // Whoever is done writing presses once more: that sends what the field belongs to.
+    if (isField(it)) { if (document.activeElement === it) (it as HTMLInputElement).form?.requestSubmit(); else it!.focus() }
     else if (it instanceof HTMLSelectElement || (it instanceof HTMLInputElement && it.type === 'range')) turn(it, 1, true)
     else it?.click()
   }

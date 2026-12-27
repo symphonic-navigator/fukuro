@@ -1,5 +1,5 @@
 // Everything on the screen of a finished game: the table, the panels of the play, and the menus around them.
-import { uiWidth } from '@fukuro/ui'
+import { Plank, Row } from '@fukuro/ui'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { GameStyles, ScreenView } from '@fukuro/game/view'
 import { Hud, Pace } from '../../studio/src/ui/App.tsx'
@@ -36,14 +36,8 @@ export function Screens(all: Shown) {
     const timer = setTimeout(() => studio.say(null), notice.bad ? 9000 : 3500)
     return () => clearTimeout(timer)
   }, [notice, studio])
-  // Behind the title nothing covers the table but the menu at its side.
-  useEffect(() => {
-    if (mode !== 'edit' || making) return
-    const cover = () => screens.now ? studio.cover(0, 0, 0, 0) : studio.cover(innerWidth > innerHeight ? Math.min(380, uiWidth() * 0.4) : 0, 0, 0, 0)
-    cover()
-    addEventListener('resize', cover)
-    return () => removeEventListener('resize', cover)
-  }, [mode, studio, screens, screens.now, making])
+  // Behind the title nothing covers the table but the menu below its middle.
+  useEffect(() => { if (mode === 'edit' && !making) studio.cover(0, 0, 0, 0) }, [mode, studio, making])
   return (
     <div className="game" data-playing={player.playing || undefined}>
       <GameStyles css={code.css} />
@@ -63,11 +57,11 @@ export function Screens(all: Shown) {
       {page === 'options' && <Options {...all} onReports={showReports} />}
       {page === 'saves' && <Saves {...all} />}
       {page === 'confirm' && player.question && (
-        <Sheet studio={studio} name="confirm" title={player.question.title} kind="menu" onBack={null}>
-          <p>{player.question.text}</p>
-          <div className="choices">
-            <button className="btn" data-first onClick={() => player.back()}>No, go back</button>
-            <button className="btn btn-main" onClick={() => void player.agree(player.question!.act)}>{player.question.yes}</button>
+        <Sheet studio={studio} name="confirm" title={player.question.title} wide={32} onBack={() => player.back()}>
+          <p className="g-words">{player.question.text}</p>
+          <div className="g-acts">
+            <Plank data-first="" onClick={() => player.back()}>No, go back</Plank>
+            <Plank onClick={() => void player.agree(player.question!.act)}>{player.question.yes}</Plank>
           </div>
         </Sheet>
       )}
@@ -81,7 +75,7 @@ export function Screens(all: Shown) {
   )
 }
 function Words({ text, bad, onClose }: { text: string; bad: boolean; onClose: () => void }) {
-  return <button ref={(it) => { if (it && !it.matches(':popover-open')) it.showPopover?.() }} popover="manual" role="status" className={`words panel ${bad ? 'border-blood' : ''}`} onClick={onClose}>{text}</button>
+  return <button ref={(it) => { if (it && !it.matches(':popover-open')) it.showPopover?.() }} popover="manual" role="status" className="notice" data-bad={bad || undefined} onClick={onClose}>{text}</button>
 }
 
 function Title({ studio, player, around, game, onReports }: Shown & { onReports: () => void }) {
@@ -98,39 +92,41 @@ function Title({ studio, player, around, game, onReports }: Shown & { onReports:
     })
     return () => cancelAnimationFrame(frame)
   }, [studio])
+  const line = (name: string, act: () => void, note?: string, first?: true) => <Row data-first={first ? '' : undefined} disabled={player.busy} onClick={act}><span className="words"><b>{name}</b>{note && <small>{note}</small>}</span></Row>
   return (
     <Sheet key="title" studio={studio} name="title" kind="title" onBack={null}>
-      <h1 className="title">{game.name}</h1>
-      <nav className="menu">
-        {latest && <button className="btn btn-main" disabled={player.busy} onClick={() => void player.resume()}><span>Continue</span><small>{saveTitle(latest)}, {when(latest.at)}</small></button>}
-        <button className={`btn ${latest ? '' : 'btn-main'}`} disabled={player.busy} onClick={() => player.newGame()}>New game</button>
-        <button className="btn" onClick={() => player.open('saves')}>Load</button>
-        <button className="btn" onClick={() => player.open('options')}>Options</button>
-        {code.screens.some((it) => it.name === 'credits') && <button className="btn" onClick={() => studio.backstage.screens.open('credits')}>Credits</button>}
-        {install !== 'none' && <button className="btn" onClick={() => around.link.tell({ do: 'install' })}>{install === 'button' ? 'Install' : 'Put it on the home screen'}</button>}
-        {studio.news && <button className="btn" onClick={onReports}><span>Show the error report</span><small>{studio.news.kind === 'error' ? 'Something went wrong' : 'The last visit ended badly'}</small></button>}
-        {update && <button className="btn" onClick={() => around.link.tell({ do: 'update' })}>Start the new version</button>}
+      <h1>{game.name}</h1>
+      <nav>
+        {latest && line('Continue', () => void player.resume(), `${saveTitle(latest)}, ${when(latest.at)}`, true)}
+        {line('New game', () => player.newGame(), undefined, latest ? undefined : true)}
+        {line('Load', () => player.open('saves'))}
+        {line('Options', () => player.open('options'))}
+        {code.screens.some((it) => it.name === 'credits') && line('Credits', () => { studio.backstage.screens.open('credits') })}
+        {install !== 'none' && line(install === 'button' ? 'Install' : 'Put it on the home screen', () => around.link.tell({ do: 'install' }))}
+        {studio.news && line('Show the error report', onReports, studio.news.kind === 'error' ? 'Something went wrong' : 'The last visit ended badly')}
+        {update && line('Start the new version', () => around.link.tell({ do: 'update' }))}
       </nav>
-      <p className="turn-hint">Turn your device sideways for more room.</p>
-      <p className="small">Version {game.version}</p>
+      <p className="g-version">Version {game.version}</p>
     </Sheet>
   )
 }
 function Pause({ studio, player }: Shown) {
+  const full = useFullScreen()
+  const line = (name: string, act: () => void, note?: string, first?: true) => <Row data-first={first ? '' : undefined} onClick={act}><span className="words"><b>{name}</b>{note && <small>{note}</small>}</span></Row>
   return (
-    <Sheet key="pause" studio={studio} name="pause" title="Paused" kind="menu" onBack={() => player.back()}>
-      <nav className="menu">
-        <button className="btn btn-main" data-first onClick={() => player.back()}>Go on</button>
-        <button className="btn" onClick={() => player.open('saves')}>Save and load</button>
-        <button className="btn" onClick={() => player.open('options')}>Options</button>
-        <FullScreen />
-        <button className="btn" onClick={() => void player.leave()}><span>Back to the title</span><small>Saves by itself</small></button>
+    <Sheet key="pause" studio={studio} name="pause" title="Pause" onBack={() => player.back()}>
+      <nav className="g-menu-rows" data-large>
+        {line('Go on', () => player.back(), undefined, true)}
+        {line('Save and load', () => player.open('saves'))}
+        {line('Options', () => player.open('options'))}
+        {full && line(full.on ? 'Leave full screen' : 'Full screen', full.turn)}
+        {line('Back to the title', () => void player.leave(), 'Saves by itself')}
       </nav>
     </Sheet>
   )
 }
-/** Not every phone has it. */
-export function FullScreen() {
+/** Not every phone has it: then this is null. */
+export function useFullScreen(): { on: boolean; turn: () => void } | null {
   const [on, setOn] = useState(document.fullscreenElement !== null)
   useEffect(() => {
     const look = () => setOn(document.fullscreenElement !== null)
@@ -138,5 +134,5 @@ export function FullScreen() {
     return () => document.removeEventListener('fullscreenchange', look)
   }, [])
   if (!document.fullscreenEnabled) return null
-  return <button className="btn" aria-pressed={on} onClick={() => void (on ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}>{on ? 'Leave full screen' : 'Full screen'}</button>
+  return { on, turn: () => void (on ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}) }
 }

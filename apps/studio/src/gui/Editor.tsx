@@ -23,7 +23,7 @@ export function Editor({ studio, making }: PageProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('looks')
-  useEffect(() => { if (!dialog.current!.open) dialog.current!.showModal() }, [])
+  useEffect(() => { if (!dialog.current!.open) { dialog.current!.showModal(); dialog.current!.focus({ preventScroll: true }) } }, [])
   // The hero stands in the middle of what the frame leaves free.
   useEffect(() => {
     const cover = () => {
@@ -42,7 +42,7 @@ export function Editor({ studio, making }: PageProps) {
   const { type } = studio.pad
   return (
     <Gui studio={studio}>
-      <dialog ref={dialog} className="g-editor" aria-label="Your hero" data-page="hero" data-ui-window="editor"
+      <dialog ref={dialog} tabIndex={-1} className="g-editor" aria-label="Your hero" data-page="hero" data-ui-window="editor"
         onCancel={(event) => { if (event.target !== dialog.current) return; event.preventDefault(); making.cancel() }}
         onClose={(event) => { if (event.target === dialog.current && dialog.current?.isConnected) dialog.current.showModal() }}>
         <div className="g-editor-view" onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)} onPointerMove={drag} />
