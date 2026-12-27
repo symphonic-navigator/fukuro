@@ -1,4 +1,4 @@
-import { prepare, SceneSchema, type Scene } from '@fukuro/crpg'
+import { prepare, SceneSchema, type Scene, type SceneCreature } from '@fukuro/crpg'
 import { look } from '@fukuro/rules'
 import { hero, HERO_KINDS } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
@@ -9,11 +9,11 @@ import { CLOTHS, chosenIn, Making } from '../src/game/making.ts'
 import { readScene, writeScene } from '../src/scene-file.ts'
 
 const content = loadRules()
-const scene = (chosen: boolean | string[] = true): Scene => SceneSchema.parse({ name: 'Jetty', size: [8, 8], creatures: [
+const scene = (chosen: SceneCreature['chosen'] = true): Scene => SceneSchema.parse({ name: 'Jetty', size: [8, 8], creatures: [
   { key: 'guard', hero: hero('fighter', 2, 'Guard'), side: 'bystanders', at: [1, 1] },
   { key: 'me', hero: { ...hero('fighter', 1, 'Nobody'), ancestry: 'ancestry.human' }, chosen, at: [3, 3], money: 5 },
 ] })
-function start(chosen?: boolean | string[]) {
+function start(chosen?: SceneCreature['chosen']) {
   const ends: (Scene | null)[] = []
   const making = new Making(scene(chosen), { content, kinds: HERO_KINDS, changed: () => {}, done: (it) => ends.push(it) })
   return { making, ends }
@@ -94,6 +94,17 @@ describe('the player makes a hero', () => {
     expect(ends).toEqual([])
     making.cancel()
     expect(ends).toEqual([null])
+  })
+  it('what the scene gives them is in their hands, and the things of the class are there too', () => {
+    const { making } = start({ kinds: ['fighter', 'wizard', 'cleric', 'rogue'], with: [{ item: 'item.club' }] })
+    for (const { id, equipment } of making.kinds) {
+      making.kind(id)
+      const { state, ids } = making.prepared
+      const items = Object.values(state.items)
+      const hands = items.filter((it) => it.where.at === 'worn' && it.where.creature === ids['me'] && it.where.slot === 'main-hand')
+      expect(hands.map((it) => it.base)).toEqual(['item.club'])
+      for (const { item } of equipment) expect(items.map((it) => it.base)).toContain(item)
+    }
   })
   it('a scene can allow only some classes', () => {
     const { making } = start(['rogue', 'cleric'])

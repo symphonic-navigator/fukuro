@@ -21,9 +21,11 @@ export interface Choice { name: string; pronoun: NonNullable<HeroSpec['pronoun']
 
 /** The hero of this scene whom the player makes, if there is one. */
 export const chosenIn = (scene: Scene): SceneCreature | null => scene.creatures.find((c) => c.hero && c.chosen) ?? null
+/** What the scene says about them: which ways to begin, and what they carry in any case. */
+const wishes = ({ chosen }: SceneCreature) => (Array.isArray(chosen) ? { kinds: chosen } : typeof chosen === 'object' ? chosen : {})
 export function kindsFor(entry: SceneCreature, all: readonly HeroKind[]): HeroKind[] {
-  const { chosen } = entry
-  const some = Array.isArray(chosen) ? all.filter((kind) => chosen.includes(kind.id)) : []
+  const { kinds = [] } = wishes(entry)
+  const some = all.filter((kind) => kinds.includes(kind.id))
   // Names that nobody knows allow everything, rather than nothing.
   return some.length > 0 ? some : [...all]
 }
@@ -130,7 +132,8 @@ export class Making {
   #build(): { choice: Choice; scene: Scene; prepared: Prepared } {
     if (this.#shown?.choice === this.choice) return this.#shown
     const { looks, portrait, pronoun } = this.choice
-    const hero: HeroSpec = { ...this.made.spec, name: this.#name, pronoun, looks: Object.fromEntries(Object.entries(looks).filter(([, value]) => value !== '')) }
+    const { spec } = this.made
+    const hero: HeroSpec = { ...spec, equipment: [...(wishes(this.#entry).with ?? []), ...spec.equipment ?? []], name: this.#name, pronoun, looks: Object.fromEntries(Object.entries(looks).filter(([, value]) => value !== '')) }
     const { name: _name, portrait: _portrait, ...rest } = this.#entry
     const scene = { ...this.#scene, creatures: this.#scene.creatures.map((c) => (c.key === this.key ? { ...rest, hero, ...(portrait ? { portrait } : {}) } : c)) }
     return (this.#shown = { choice: this.choice, scene, prepared: prepare(scene, this.#content) })

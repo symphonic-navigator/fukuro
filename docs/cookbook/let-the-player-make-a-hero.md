@@ -23,7 +23,7 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
 
    The editor opens after **New game** and after an intro. The scene is its background, so the hero already stands where the game begins. Name, class and looks of the scene are what it begins with. In the Studio, **Play** begins at once with the hero of the scene, and **Make the hero** opens the editor.
 
-2. To allow only some ways to begin, list them: `chosen: [fighter, rogue]`.
+2. To allow only some ways to begin, list them: `chosen: [fighter, rogue]`. The hero gets the things of the class, not those of the scene. What they shall carry whatever they choose stands in `with`, and goes into their hands first: `chosen: { with: [{ item: item.club }] }`, with `kinds: [fighter, rogue]` if you like.
 
 3. Texts name the hero with `<name>` and fit the pronouns the player has chosen with `<she/he/they>`: see [the story reference](../authoring/story.md).
 
