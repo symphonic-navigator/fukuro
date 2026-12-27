@@ -5,6 +5,7 @@ import { DeedRunner, hintsOf, PadFocus, PadReader, resolve, wheelIndex, type Dee
 import type { WheelKind } from '../game/desk.ts'
 import { menuItems } from '../game/menu.ts'
 import type { Studio } from '../studio.ts'
+import type { Atlas } from '../story/atlas.ts'
 import type { Counter, Side } from '../story/goods.ts'
 import { USE_WORDS, type Tale } from '../story/tale.ts'
 import { drawn, follow, glide, neighbour, settle, type Spot } from './steer.ts'
@@ -67,8 +68,11 @@ export class Pilot {
     const wheel = this.#studio.desk?.wheel
     if (wheel) this.#spin(wheel.kind, now)
     else {
-      this.#look(now, dt)
-      if (this.#studio.pad.hud) this.#walk(now)
+      const { tale } = this.#studio
+      if (tale?.map) this.#chart(tale.map, now, dt)
+      else this.#look(now, dt)
+      if (tale?.map) tale.steer(null)
+      else if (this.#studio.pad.hud) this.#walk(now)
       else this.#point(now, dt)
     }
     const deeds = resolve(this.#layers())
@@ -104,6 +108,13 @@ export class Pilot {
     this.#pull()
   }
 
+  /** The map: the left stick moves the pointer, and the view comes along. The right one comes closer. */
+  #chart(map: Atlas, { left, right }: PadState, dt: number): void {
+    if (right.y) map.zoomBy(Math.exp(-right.y * ZOOM * dt), map.pointer)
+    if (!left.x && !left.y) return
+    const pace = (dt * Math.max(...map.map.size) * 0.45) / map.view.zoom
+    map.move(left.x * pace, left.y * pace)
+  }
   /** What changed without the controller: a new turn, a question, a window, the end of the fight. */
   #notice(): void {
     const { commander, desk, mode, tale } = this.#studio
@@ -139,13 +150,14 @@ export class Pilot {
       this.#calm = popped && popped === this.#idle ? 0 : STARTLED
       this.#idle = null
       if (popped) this.#enter('[data-first]', ENDING)
-      else if (!desk?.page && !tale?.journalOpen && !tale?.goods && !tale?.company) this.#leave()
+      else if (!desk?.page && !tale?.journalOpen && !tale?.goods && !tale?.map && !tale?.company) this.#leave()
     }
-    const page = document.querySelector(WINDOW) ? `${tale?.goods ? 'goods' : tale?.company ? 'company' : tale?.journalOpen ? 'journal' : desk?.page} ${desk?.selected}` : null
+    const page = document.querySelector(WINDOW) ? `${tale?.goods ? 'goods' : tale?.map ? 'map' : tale?.company ? 'company' : tale?.journalOpen ? 'journal' : desk?.page} ${desk?.selected}` : null
     if (page !== before.page) {
       const opened = before.page === null || before.page.split(' ')[0] !== page?.split(' ')[0]
       before.page = page
-      if (page === null) this.#leave()
+      // The map has a pointer of its own.
+      if (page === null || tale?.map) this.#leave()
       else if (opened || !this.#focus.element?.isConnected) this.#enter('[data-ui-start]', '.ui-window-body', WINDOW)
     }
   }
@@ -194,6 +206,7 @@ export class Pilot {
     if (roaming?.showing) return [{ name: 'sequence', stops: true, deeds: { ...nothing, a: { words: 'Skip', run: () => { if (this.#calm === 0) roaming.skip() } }, b: { words: 'Skip', quiet: true, run: () => roaming.skip() } } }]
     const table = [common, roaming ? this.#roam(roaming) : this.#table()]
     if (roaming?.night) return [...table, { name: 'night', stops: true, deeds: { ...nothing, 'left-stick': { words: '', quiet: true }, a: { words: 'Get up', run: () => { if (this.#calm === 0) void roaming.wake() } }, b: { words: '', run: () => void roaming.wake() } } }]
+    if (roaming?.map && !PadFocus.asked) return [...table, this.#mapped(roaming, roaming.map)]
     if (!this.#studio.pad.hud) return table
     if (PadFocus.asked?.dataset['story'] && roaming) return [...table, this.#talk(roaming)]
     if (PadFocus.asked) return [...table, { ...this.#buttons(), stops: true }]
@@ -219,6 +232,7 @@ export class Pilot {
     } })
     const use = aim?.do === 'use' && aim.uses.length > 0 ? USE_WORDS[aim.uses[0]!] : 'Look at it'
     return { name: 'roaming', deeds: {
+      back: { words: 'Map', run: () => tale.showMap(true) },
       'left-stick': { words: this.#stick === 'move' ? 'Walk' : 'Point' },
       a: { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
       b: { words: tale.armed || this.#picked ? 'Never mind' : '', run: () => { tale.arm(false); this.#home(tale) } },
@@ -229,6 +243,20 @@ export class Pilot {
       rt: { words: '', hold: { words: 'Menu', after: WHEEL, run: () => desk.setWheel({ kind: 'menu', picked: null }) } },
       ls: { words: this.#stick === 'move' ? 'Pointer' : 'Move', run: () => this.#changeStick(tale) },
       rs: { words: 'Back to the party', quiet: true, run: () => this.#home(tale) },
+    } }
+  }
+  /** The shoulder buttons do nothing here: they are kept for going from page to page. */
+  #mapped(tale: Tale, map: Atlas): Layer {
+    const { chosen, floor, map: { floors } } = map
+    const quest = chosen?.quest ?? null
+    const close = () => tale.showMap(false)
+    const climb = (by: 1 | -1) => ({ words: '', quiet: true, run: () => map.climb(by) })
+    return { name: 'map', stops: true, deeds: {
+      ...nothing, 'left-stick': { words: 'Point' }, 'right-stick': { words: 'Closer' }, dpad: { words: floors.length > 1 ? 'Places, floors' : 'Places' },
+      left: { words: '', quiet: true, run: () => map.step(-1) }, right: { words: '', quiet: true, run: () => map.step(1) }, up: floors[floor + 1] ? climb(1) : { words: '', quiet: true }, down: floor > 0 ? climb(-1) : { words: '', quiet: true },
+      a: { words: chosen || map.place ? 'Walk there' : '', run: () => { if (this.#calm === 0) void tale.goOnMap() } },
+      y: { words: quest === null ? '' : tale.following?.quest === quest ? 'No arrow' : 'Show the way', run: () => tale.followMark() },
+      b: { words: 'Close', run: close }, back: { words: 'Close', quiet: true, run: close },
     } }
   }
   /** The bag, and what lies beside it. */

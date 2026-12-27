@@ -241,6 +241,8 @@ outcomes: [{ id: by-b }, { id: by-c, status: failed }]
     const hidden = QUEST.replace('text: Ask around', 'hidden: true, text: Ask around')
     const p = go(started(hidden))
     expect(p.story.journal(p.game)).toEqual([{ quest: 'quest.key', name: 'The Key', main: false, status: 'active', text: 'Search.', because: null, objectives: [{ id: 'find', text: 'Find the key', status: 'open', optional: false }] }])
+    const placed = go(started(QUEST.replace('text: Ask around', 'where: character.ann, text: Ask around')))
+    expect(placed.story.journal(placed.game)[0]!.objectives.map((o) => o.where)).toEqual([undefined, ['character.ann']])
     const surprise = go(started(hidden.replace('name:', 'visibility: surprise\nname:')))
     expect(surprise.story.journal(surprise.game)).toEqual([])
     surprise.report({ type: 'entered', place: 'place.crypt' })

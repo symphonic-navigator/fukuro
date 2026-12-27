@@ -11,7 +11,7 @@ export interface JournalEntry {
   /** What the stage or the outcome says. */
   text: string
   because: string | null
-  objectives: { id: string; text: string; status: 'open' | 'done' | 'passed'; optional: boolean }[]
+  objectives: { id: string; text: string; status: 'open' | 'done' | 'passed'; optional: boolean; /** Where it can be done, as the author says. Only while it is open. */ where?: string[] }[]
 }
 /** What the player knows of quests: a view, which holds nothing. */
 export function journal<W>(r: Reader<W>): JournalEntry[] {
@@ -26,9 +26,9 @@ export function journal<W>(r: Reader<W>): JournalEntry[] {
     const shown = quest.status === 'active' ? def.stages.slice(0, def.stages.indexOf(stage!) + 1).filter((s) => s === stage || s.objectives.some((o) => objectiveStatus(r, o.id) !== 'open')) : def.stages
     return [{
       quest: def.id, name: def.name, main: def.main, status: quest.status, text: told(outcome?.text ?? stage?.journal ?? ''), because: quest.because === null ? null : told(quest.because),
-      objectives: shown.flatMap((s) => s.objectives).map((o) => ({ id: o.id, text: told(o.text), status: objectiveStatus(r, o.id), optional: o.optional, hidden: o.hidden }))
+      objectives: shown.flatMap((s) => s.objectives).map((o) => ({ id: o.id, text: told(o.text), status: objectiveStatus(r, o.id), optional: o.optional, hidden: o.hidden, where: o.where }))
         // Of a quest that is over, only what was done; hidden ones never before.
-        .filter((o) => o.status === 'done' || (quest.status === 'active' && !o.hidden)).map(({ hidden: _, ...o }) => o),
+        .filter((o) => o.status === 'done' || (quest.status === 'active' && !o.hidden)).map(({ hidden: _, where, ...o }) => (where && o.status === 'open' ? { ...o, where } : o)),
     }]
   })
 }

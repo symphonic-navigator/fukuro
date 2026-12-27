@@ -42,6 +42,7 @@ import { Teller } from './game/teller.ts'
 import { Tray, type DiceShown } from './game/tray.ts'
 import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
 import { hasTrack } from './recordings.ts'
+import { sheetsOf, type Sheet } from './maps.ts'
 import { forgetMusic, playDie, playFile, playMusic, playScore, restSound, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
@@ -69,7 +70,7 @@ export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS, code.assets.filter(
 export const isOwn = (asset: string): boolean => !ENGINE_IDS.has(asset)
 /** Tells this page apart from others that are open. */
 export const PAGE = Math.random().toString(36).slice(2, 10)
-const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], passages: [], hills: [], regions: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], shows: [] }
+const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], landmarks: [], map: 'known', passages: [], hills: [], regions: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], shows: [] }
 
 /** While playing, the tilt goes along with the zoom: flat beside a figure, steep from afar. Only a part of a large scene shows. */
 const PLAYING: Limits = { near: 6, far: 30, pitch: { near: (20 * Math.PI) / 180, far: (50 * Math.PI) / 180 } }
@@ -430,7 +431,10 @@ export class Studio {
     for (const go of this.#waiting.splice(0)) go()
     return stage
   }
+  /** Somebody takes a picture for a map. */
+  #posing = false
   #draw(): void {
+    if (this.#posing) return
     const { stage, editor, commander, table } = this
     if (!stage) return
     const { backstage } = this
@@ -652,7 +656,7 @@ export class Studio {
     const story = told && this.#storyFor()
     if (story) {
       this.tale = new Tale({
-        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, ways: waysOf(helping()), speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), tell: (lines) => this.teller.tell(lines), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { desk.follow(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), tell: (lines) => this.teller.tell(lines), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { desk.follow(); this.#changed() },
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
@@ -785,6 +789,21 @@ export class Studio {
   }
   /** The same for the sheets: null if there is none. */
   sceneAt(file: string): Scene | null { return this.game.scenes.find(file) }
+  /** The pictures below the map of a scene. */
+  sheets(file: string | null): Promise<Sheet[]> { return sheetsOf(file, this.game.scenes) }
+  /** A scene from above, as the address of a picture. Tools ask for it: what is on the stage is gone afterwards. `scale`: pixels for each square, but `most` on a side. */
+  async mapPicture(file: string, scale: number, most: number): Promise<string> {
+    const [scene, stage] = [this.sceneAt(file), this.stage]
+    if (!scene || !stage) throw new Error(`There is no scene "${file}", or nothing to draw it on.`)
+    // The title goes on drawing otherwise.
+    this.#posing = true
+    stage.setQuality('high')
+    stage.setLook(null)
+    stage.setActors([])
+    stage.setScene({ ...sceneView(scene), mood: scene.mood === 'night' || scene.mood === 'dusk' ? 'day' : scene.mood })
+    await stage.settle(4)
+    return (await stage.fromAbove(Math.min(scale, most / Math.max(...scene.size)))).toDataURL('image/webp', 0.82)
+  }
   #after(seconds: number): Promise<void> { return new Promise((done) => this.#pauses.add({ left: seconds, done })) }
   /** The party leaves the scene and arrives in another one. The picture is dark meanwhile. Says why it cannot be done, or null. */
   async #travel(journey: Journey): Promise<string | null> {

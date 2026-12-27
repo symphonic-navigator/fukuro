@@ -266,6 +266,11 @@ export const ObjectiveSchema = z.strictObject({
   hidden: z.boolean().default(false),
   /** Checked anew at every commit, until its stage is closed. */
   'must-hold': z.boolean().default(false),
+  /**
+   * Where the player finds it: on the map, and by the arrow for the quest they follow. IDs of characters, places or dialogues of the story, or the key of
+   * something in a scene, "scene/key" if it is in another one. Several, if any of them will do. Without it nobody is shown the way.
+   */
+  where: z.union([z.string().min(1).transform((it) => [it]), z.array(z.string().min(1)).min(1)]).optional(),
 })
 export type ObjectiveDef = z.infer<typeof ObjectiveSchema>
 export const StageSchema = z.strictObject({

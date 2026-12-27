@@ -1,8 +1,10 @@
 // What the party has seen of a scene, for the player's map. It never hands out what they do not know.
-import { findWay, lightAt, sees, squareKey, WALKER, type Location, type Way } from '@fukuro/world'
+import { space } from '@fukuro/rules'
+import { findWay, lightAt, sees, squareKey, WALKER, type Ground, type Location, type ObjectStates, type Way } from '@fukuro/world'
 import { storeyAt, storeysOf } from './atlas.ts'
 import { placeShown, squaresWith } from './fixtures.ts'
-import { lightOf, settingsOf } from './meet.ts'
+import { isHidden, lightOf, settingsOf } from './meet.ts'
+import { isOurs } from './sides.ts'
 import { marching, nameOfObject, type Draft, type RunDeps } from './run.ts'
 import type { StoryWorld } from './story.ts'
 import { passageShown } from './elsewhere.ts'
@@ -54,53 +56,102 @@ export function explore(draft: Draft): void {
   if (any || !world.explored) world.explored = { ...world.explored, ...Object.fromEntries([...layers].map(([layer, digits]) => [layer, digits.map((d) => d.toString(16)).join('')])) }
 }
 
-export interface MapSpot { kind: 'hero' | 'object' | 'camp' | 'place' | 'secret' | 'pile' | 'story' | 'passage'; key: string; name: string; at: Location }
+// ---- how the land lies ----
+
+const lands = new WeakMap<Ground, { key: string; known: Set<string> }[]>()
+/** Every square somebody could walk to from here if all doors were open. A room nobody has found a way into is not among them. */
+function landAround(ground: Ground, objects: ObjectStates, doors: readonly string[], from: Location): ReadonlySet<string> {
+  const states = { ...objects, ...Object.fromEntries(doors.map((key) => [key, 'open'])) }
+  const { map, squareOf } = squaresWith(ground, states)
+  const start = squareOf(from)
+  if (!start) return new Set()
+  const key = JSON.stringify(Object.entries(states).sort(([a], [b]) => (a < b ? -1 : 1)))
+  const old = lands.get(ground) ?? []
+  const found = old.find((it) => it.key === key && it.known.has(space.keyOf(start)))
+  if (found) return found.known
+  const links = new Map<string, string[]>()
+  for (const { from: a, to: b, oneWay } of map.links ?? []) for (const [x, y] of oneWay ? [[a, b]] : [[a, b], [b, a]]) links.set(x!, [...(links.get(x!) ?? []), y!])
+  // A Set hands out what is added while it is read.
+  const known = new Set([space.keyOf(start)])
+  const usable = (m: typeof map, p: Parameters<typeof space.isOpen>[1]) => space.isOpen(m, p) || space.isTight(m, p)
+  for (const here of known) {
+    const at = space.fromKey(here)
+    for (const [dx, dy] of space.NEIGHBOURS.slice(0, 4)) { const next = space.stepFrom(map, at, dx, dy, usable); if (next) known.add(space.keyOf(next)) }
+    for (const next of links.get(here) ?? []) known.add(next)
+  }
+  lands.set(ground, [{ key, known }, ...old].slice(0, 4))
+  return known
+}
+
+export interface MapSpot { kind: 'hero' | 'person' | 'object' | 'camp' | 'place' | 'secret' | 'pile' | 'story' | 'passage' | 'landmark'; key: string; name: string; at: Location; /** Of a landmark: its symbol. */ sign?: string }
 export interface PlayerMap {
   size: [number, number]
-  floors: { name: string; height: number; /** `wall`: something one cannot walk through, next to what is known. */ squares: { x: number; y: number; layer: number; kind: 'floor' | 'wall' }[]; spots: MapSpot[] }[]
+  floors: { name: string; height: number; /** `wall`: something one cannot walk through, next to what is known. `seen`: the party has been close enough to look. */ squares: { x: number; y: number; layer: number; kind: 'floor' | 'wall'; seen: boolean }[]; spots: MapSpot[]; /** Where one can stand, and the party knows nothing of it. A picture of the scene has to be covered there. */ hidden: { x: number; y: number }[] }[]
   /** Index of the floor the leader is on. */
   here: number
 }
-/** Everything for drawing the player's map. Only what the party has seen or found is in it. */
+/** Everything for drawing the player's map. Only what the party has seen or found is in it, and how the land lies, if the scene tells that from the beginning. */
 export function playerMap(world: StoryWorld, deps: RunDeps): PlayerMap {
   const { scene, ground, content } = deps
   const [width, height] = scene.size
   const storeys = storeysOf(scene)
   const { map, spots } = squaresWith(ground, world.objects)
-  const known = (at: Location) => isExplored(world.explored, width, Math.floor(at.x), Math.floor(at.y), at.layer)
-  const floors: PlayerMap['floors'] = storeys.map(({ name, height: up }) => ({ name, height: up, squares: [], spots: [] }))
+  const leader = world.places[marching(world, content)[0] ?? '']
+  const land = scene.map === 'known' && leader ? landAround(ground, world.objects, scene.objects.filter((o) => o.kind === 'door').map((o) => o.key), leader) : null
+  const seenAt = (x: number, y: number, layer: number) => x >= 0 && y >= 0 && x < width && y < height && isExplored(world.explored, width, x, y, layer)
+  const floors: PlayerMap['floors'] = storeys.map(({ name, height: up }) => ({ name, height: up, squares: [], spots: [], hidden: [] }))
   const floorOf = (at: Location) => floors[storeyAt(storeys, ground.heightAt(at))]!
-  const seen = new Set<string>()
-  for (const [key, at] of spots) if (known(at)) { seen.add(key); floorOf(at).squares.push({ x: Math.floor(at.x), y: Math.floor(at.y), layer: at.layer, kind: 'floor' }) }
+  /** Square → has somebody seen it? */
+  const known = new Map<string, boolean>()
+  for (const [key, at] of spots) {
+    const [x, y] = [Math.floor(at.x), Math.floor(at.y)]
+    const seen = seenAt(x, y, at.layer)
+    if (!seen && !land?.has(key)) { floorOf(at).hidden.push({ x, y }); continue }
+    known.set(key, seen)
+    floorOf(at).squares.push({ x, y, layer: at.layer, kind: 'floor', seen })
+  }
+  const beside = (x: number, y: number, layer: number) => [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => known.get(squareKey(x + dx, y + dy, layer))))
   const solid = new Set([...map.walls, ...map.obstacles])
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     if (!solid.has(squareKey(x, y))) continue
-    if ([-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => seen.has(squareKey(x + dx, y + dy))))) floors[0]!.squares.push({ x, y, layer: 0, kind: 'wall' })
+    const near = beside(x, y, 0)
+    if (near.some((it) => it !== undefined)) floors[0]!.squares.push({ x, y, layer: 0, kind: 'wall', seen: near.includes(true) })
   }
   const near = (at: readonly [number, number], up = 0): Location => ground.locate(at[0], at[1], up) ?? { x: at[0], y: at[1], layer: 0 }
-  /** Things stand in walls and on squares nobody can stand on: it is enough to know what is beside them. */
-  const around = (at: Location) => [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => { const [x, y] = [Math.floor(at.x) + dx, Math.floor(at.y) + dy]; return x >= 0 && y >= 0 && x < width && y < height && isExplored(world.explored, width, x, y, at.layer) }))
-  const put = (kind: MapSpot['kind'], key: string, name: string, at: Location) => { if (around(at)) floorOf(at).spots.push({ kind, key, name, at }) }
-  for (const id of marching(world, content)) put('hero', id, world.game.creatures[id]!.name, world.places[id]!)
+  /** Things stand in walls and on squares nobody can stand on: it is enough to know what is beside them. `far`: it is enough to know that there is something. */
+  const put = (kind: MapSpot['kind'], key: string, name: string, at: Location, far = false, sign?: string) => {
+    const [x, y] = [Math.floor(at.x), Math.floor(at.y)]
+    const about = beside(x, y, at.layer)
+    if (about.includes(true) || (far && land && (kind === 'landmark' || about.some((it) => it !== undefined)))) floorOf(at).spots.push({ kind, key, name, at, ...(sign === undefined ? {} : { sign }) })
+  }
+  const middle = ([x, y]: readonly [number, number]) => [Math.floor(x) + 0.5, Math.floor(y) + 0.5] as const
+  for (const l of scene.landmarks) put('landmark', l.key, l.name, near(l.at, l.height), true, l.sign)
   for (const o of scene.objects) {
     const [secret] = ['hidden' in o ? o.hidden : undefined]
     if (secret === true || (typeof secret === 'string' && (world.game.secrets[secret]?.found ?? null) === null)) continue
     put('object', o.key, nameOfObject(o), near(o.kind === 'door' ? [(o.from[0] + o.to[0]) / 2, (o.from[1] + o.to[1]) / 2] : o.at, o.height))
   }
-  for (const c of scene.camps) put('camp', c.key, c.name, near(c.at, c.height))
+  for (const c of scene.camps) put('camp', c.key, c.name, near(c.at, c.height), true)
   for (const p of scene.places) if (p.name !== undefined && placeShown(p, world.game)) put('place', p.key, p.name, near(p.at, p.height))
-  for (const s of scene.secrets) if ((world.game.secrets[s.key]?.found ?? null) !== null) put('secret', s.key, s.name, near([Math.floor(s.at[0]) + 0.5, Math.floor(s.at[1]) + 0.5], s.height))
-  for (const s of scene.spots) put('story', s.key, s.name, near([Math.floor(s.at[0]) + 0.5, Math.floor(s.at[1]) + 0.5], s.height))
-  for (const p of scene.passages) if (passageShown(p, world.game)) put('passage', p.key, p.name, near(p.at, p.height))
+  for (const s of scene.secrets) if ((world.game.secrets[s.key]?.found ?? null) !== null) put('secret', s.key, s.name, near(middle(s.at), s.height))
+  for (const s of scene.spots) put('story', s.key, s.name, near(middle(s.at), s.height), true)
+  for (const p of scene.passages) if (passageShown(p, world.game)) put('passage', p.key, p.name, near(p.at, p.height), true)
   for (const [key, pile] of Object.entries(world.piles)) put('pile', key, pile.name, pile)
-  const leader = world.places[marching(world, content)[0] ?? '']
+  const heroes = marching(world, content)
+  for (const [character, id] of Object.entries(world.creatures)) {
+    const [one, at] = [world.game.creatures[id], world.places[id]]
+    if (one && !one.dead && at && world.here.includes(character) && !heroes.includes(id) && !isOurs(world, id) && !isHidden(world, deps, id)) put('person', id, one.name, at)
+  }
+  for (const id of heroes) put('hero', id, world.game.creatures[id]!.name, world.places[id]!, true)
   return { size: [width, height], floors, here: leader ? storeyAt(storeys, leader.height) : 0 }
 }
-/** The way the leader would take to a spot on the map. Null: there is none, or nobody knows the place. */
+/** The way the leader would take to a spot on the map. Null: there is none, or nobody knows of it. */
 export function wayOnMap(world: StoryWorld, deps: RunDeps, to: Location): Way | null {
+  const { scene, ground } = deps
   const from = world.places[marching(world, deps.content)[0] ?? '']
-  if (!from || !isExplored(world.explored, deps.scene.size[0], Math.floor(to.x), Math.floor(to.y), to.layer)) return null
-  const way = findWay(deps.ground, from, to, { objects: world.objects }, WALKER)
+  const seen = (p: Location) => isExplored(world.explored, scene.size[0], Math.floor(p.x), Math.floor(p.y), p.layer)
+  if (!from || (scene.map === 'explored' && !seen(to))) return null
+  const way = findWay(ground, from, to, { objects: world.objects }, WALKER)
   // Through a part nobody has seen: they would not know of it.
-  return way?.points.every((p) => isExplored(world.explored, deps.scene.size[0], Math.floor(p.x), Math.floor(p.y), p.layer)) ? way : null
+  return way && (scene.map === 'known' || way.points.every(seen)) ? way : null
 }

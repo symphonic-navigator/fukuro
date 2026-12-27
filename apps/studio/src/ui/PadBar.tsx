@@ -9,7 +9,7 @@ export const PAD_HELP: [Control[], string][] = [
   [['y'], 'Hold: end the turn, or begin the fight. Short: play the score, send off a spell with fewer targets, skip what is playing. With the book open: empty a slot. Between the fights: the journal. At a chest: take all; in a shop: undo'],
   [['lb', 'rb'], 'Previous and next target, or the next one to talk to; in the bar, hero; in a window, page; while editing, turn a thing'],
   [['lt'], 'Short: next hero. Hold: the whole party on a wheel'], [['rt'], 'Short: numbers of the creature. Hold: pages and panels on a wheel. In a window LT and RT change the hero'],
-  [['rs'], '5-foot step. Between the fights: back to the party'], [['ls'], 'Between the fights: change between walking and pointing. With the pointer, A sends the party there. In a fight: back to the one whose turn it is'], [['start'], 'To the buttons at the top'], [['back'], 'This help'],
+  [['rs'], '5-foot step. Between the fights: back to the party'], [['ls'], 'Between the fights: change between walking and pointing. With the pointer, A sends the party there. In a fight: back to the one whose turn it is'], [['start'], 'To the buttons at the top'], [['back'], 'Between the fights: the map. There the left stick points, the right one comes closer, the D-pad goes from place to place, A walks there and Y shows the way to a quest. Otherwise: this help, which is also on the wheel of RT'],
 ]
 export function PadBar({ studio }: { studio: Studio }) {
   const { pad } = studio

@@ -452,6 +452,41 @@ describe('a scene without a story', () => {
   })
 })
 
+describe('the map and the way to a quest', () => {
+  async function withQuest(): Promise<Game> {
+    const game = open()
+    await game.tale.start()
+    await clickOn(game, game.ids['hedda']!)
+    await say(game, 'ask-cellar', 'promise', 'bye')
+    return game
+  }
+  it('shows the way to the quest, until one is there or does not want it', async () => {
+    const { tale, ids } = await withQuest()
+    const pointer = tale.pointer!
+    expect(pointer).toMatchObject({ who: ids['pell'], goal: { quest: 'quest.dry-cellar', name: 'Cellar door' } })
+    // The door is to the right.
+    expect(pointer.toward[0]).toBeGreaterThan(0.7)
+    tale.followQuest(null)
+    expect([tale.pointer, tale.following]).toEqual([null, null])
+    tale.followQuest('quest.dry-cellar')
+    expect(tale.pointer!.left).toBeCloseTo(pointer.left)
+  })
+  it('everybody stands still while the map is open, and walks to what is picked', async () => {
+    const { tale, ids } = await withQuest()
+    tale.showMap()
+    expect(tale.roaming).toBe(false)
+    expect(tale.pointer).toBeNull()
+    const map = tale.map!
+    // The goal of the quest is picked from the beginning.
+    expect(map.chosen).toMatchObject({ kind: 'goal', name: 'Cellar door' })
+    map.choose(map.marks.find((m) => m.key === 'hearth')!)
+    await while_(tale, tale.goOnMap())
+    expect(tale.map).toBeNull()
+    const { x, y } = tale.places[ids['pell']!]!
+    expect(Math.hypot(x - 17.4, y - 1.5)).toBeLessThan(3)
+  })
+})
+
 describe('the camera of a conversation', () => {
   it('sees both from the side, from where it is anyway', () => {
     // Two people beside each other on the x axis: seen from the front or from the back.

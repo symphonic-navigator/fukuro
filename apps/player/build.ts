@@ -10,6 +10,7 @@ import { build as bundle, type InlineConfig, type Plugin } from 'vite'
 import { gameCode } from '../studio/code-plugin.ts'
 import { ENGINE, type GameFolder } from '../studio/game-folder.ts'
 import { game as gameModule } from '../studio/game-plugin.ts'
+import { maps } from '../studio/maps-plugin.ts'
 import { music } from '../studio/music-plugin.ts'
 import { scenes } from '../studio/scenes-plugin.ts'
 import { stories } from '../studio/stories-plugin.ts'
@@ -77,7 +78,7 @@ export interface Built { files: Files; game: GameInfo; /** Bytes of what is fetc
 export async function pack(open: GameFolder): Promise<Built> {
   const files: Files = new Map()
   const media: Files = new Map()
-  const frame = await oneScript('frame/main.tsx', [beside(media), react(), tailwind(), gameModule(open), rulesData(open.content), scenes(open.scenes), stories(open.stories), music(open.music), gameCode(open.code)])
+  const frame = await oneScript('frame/main.tsx', [beside(media), react(), tailwind(), gameModule(open), rulesData(open.content), scenes(open.scenes), stories(open.stories), music(open.music), maps(open.maps), gameCode(open.code)])
   const shell = await oneScript('shell/main.ts', [])
   const add = (name: string, data: string | Uint8Array): string => { files.set(name, data); return name }
   const named = (name: string, data: string | Uint8Array): string => add(name.replace('*', hash(data)), data)

@@ -264,8 +264,15 @@ export function Table({ studio }: { studio: Studio }) {
         const axis = (plus: string[], minus: string[]) => Number(plus.some((k) => held.has(k))) - Number(minus.some((k) => held.has(k)))
         const [x, y, turn] = [axis(['d', 'arrowright'], ['a', 'arrowleft']), axis(['w', 'arrowup'], ['s', 'arrowdown']), axis(['q'], ['e'])]
         if (closed()) held.clear()
-        if (x || y) camera.pan(x * dt * camera.distance * 0.45, y * dt * camera.distance * 0.45)
-        if (turn) camera.rotate(turn * dt * 1.8, 0)
+        const map = studio.tale?.map
+        if (map) {
+          const pace = (dt * Math.max(...map.map.size) * 0.5) / map.view.zoom
+          if (x || y) map.pan(x * pace, -y * pace)
+          if (turn) map.zoomBy(Math.exp(turn * dt * 1.5))
+        } else {
+          if (x || y) camera.pan(x * dt * camera.distance * 0.45, y * dt * camera.distance * 0.45)
+          if (turn) camera.rotate(turn * dt * 1.8, 0)
+        }
         if (studio.guard.ok) studio.recorder.run('controller', () => pilot.step(pads(), dt))
         studio.recorder.run('time', () => studio.tick(dt))
         studio.recorder.beat()

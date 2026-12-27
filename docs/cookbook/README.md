@@ -19,7 +19,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Direct a fight: waves, phases, rituals, goals | [direct-a-fight.md](direct-a-fight.md) |
 | Let a script have a say in what an enemy does | [add-a-fight-script.md](add-a-fight-script.md) |
 | Show players what enemies have in mind | [let-heroes-read-minds.md](let-heroes-read-minds.md) |
-| Show players a map of what they have explored | [show-a-map-to-the-player.md](show-a-map-to-the-player.md) |
+| Put names on the players' map, show the way to a quest, lay a picture under the map | [show-a-map-to-the-player.md](show-a-map-to-the-player.md) |
 | Build a boss | [build-a-boss.md](build-a-boss.md) |
 | Add a chest, loot on an enemy, or the stash at home | [add-loot.md](add-loot.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |

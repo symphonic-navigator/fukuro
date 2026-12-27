@@ -27,6 +27,8 @@ export interface GameFolder extends GameInfo {
   stories: string
   /** Recordings, lists of tracks, and scripts that choose. */
   music: string
+  /** Pictures of scenes from above, for the player's map. */
+  maps: string
   /** Shaders, shows, panels, looks and screens. */
   code: string
   /** Folders with definitions of the game, on top of those of the engine. */
@@ -54,5 +56,5 @@ export function gameFolder(folder: string = process.env['FUKURO_GAME'] ?? ENGINE
   if (info.start !== undefined && !existsSync(join(scenes, `${info.start}.yaml`))) throw new Error(`${file}: start: there is no scenes/${info.start}.yaml`)
   const content = join(dir, 'content')
   const saves = join(dir, 'saves.ts')
-  return { ...info, dir, saves: existsSync(saves) ? saves : null, scenes, stories: join(dir, 'stories'), music: join(dir, 'music'), code: join(dir, 'code'), content: existsSync(content) ? [content] : [] }
+  return { ...info, dir, saves: existsSync(saves) ? saves : null, scenes, stories: join(dir, 'stories'), music: join(dir, 'music'), maps: join(dir, 'maps'), code: join(dir, 'code'), content: existsSync(content) ? [content] : [] }
 }

@@ -115,6 +115,8 @@ export interface RunState {
   visit: { camp: string; places: Places; trail: Location[] } | null
   /** What the party has seen of the scene, for the player's map. Null: they have not looked around yet. */
   explored: Explored | null
+  /** The quest whose way the player wants to see. Null: the first one of the journal. "none": no way at all. */
+  following: string | null
   /** The scene the party is in, by the name of its file. Null: it has none. */
   scene: string | null
   /** Scenes the party has left, as they were then. */
@@ -130,7 +132,7 @@ export interface Pile extends Place {
   /** Somebody has been through it. */
   searched: boolean
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, explored: null, scene: null, left: {}, journey: null })
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, explored: null, following: null, scene: null, left: {}, journey: null })
 
 /** Numbers a game can change. */
 export interface RunSettings {

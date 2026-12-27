@@ -32,7 +32,7 @@ it('a passage needs a place to stand, a door that is one, and a name of its own'
   expect(faults({ objects, spots: [{ key: 'out', name: 'Well', at: [3, 3], opens: 'place.well' }], passages: [
     { key: 'out', name: 'Out', at: [18, 5], to: 'sea', through: 'lever', secret: 'crack' }, { key: 'far', name: 'Far', at: [40, 5], to: 'sea', through: 'door' },
   ] })).toEqual([
-    'Passages: "out" is the name of two passages, spots or camps. Nobody would know where to arrive.',
+    'Passages: "out" is the name of two passages, spots, camps or landmarks. Nobody would know which one is meant.',
     'Passage "out" leads through "lever", which is no door and no trapdoor.', 'Passage "out" is hidden behind "crack", which is not among the secrets.',
     'Passage "far" leads through "door", which is not among the objects.', 'Passage "far": nobody can stand at [40, 5] or close to it.',
   ])

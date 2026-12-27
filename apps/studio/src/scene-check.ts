@@ -1,8 +1,10 @@
 // Does a scene fit its game, and can one play it? The Studio asks this while somebody builds, and "pnpm check" asks it for every scene.
-import { Atlas, factionsOf, groundOf, inspectScene, joined, lifted, journeyFaults, mannerFaults, musicFaults, ownParty, passageFaults, regionFaults, runaways, sceneFaults, showFaults, squareAt, standIn, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type OtherScenes, type Scene } from '@fukuro/crpg'
+import { Atlas, factionsOf, groundOf, inspectScene, joined, lifted, journeyFaults, goalKeys, mannerFaults, musicFaults, ownParty, passageFaults, regionFaults, runaways, sceneFaults, showFaults, squareAt, standIn, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type OtherScenes, type Scene } from '@fukuro/crpg'
 import type { Catalog } from '@fukuro/render'
+import { GLYPHS, isGlyph } from '@fukuro/ui/glyphs'
 import type { Content } from '@fukuro/rules'
 import { cutSquares, findWay, squareKey, WALKER } from '@fukuro/world'
+import type { QuestDef } from '@fukuro/story'
 import { effectFaults, sequenceFaults, type Library } from './story/library.ts'
 import { charactersOf, thingsOf } from './story/names.ts'
 
@@ -90,6 +92,21 @@ function cutOff({ regions }: Scene, whole: Scene, { scenes, catalog }: Game): Sc
     return [{ severity: 'hint', code: 'no-way-across', where: '', text, line: text }]
   })
 }
+/** Places a quest names that are in no scene. Only the first scene of a story complains, or one would read it many times. */
+function goalFaults(story: string, quests: readonly QuestDef[], scenes: GameScenes, file: string): string[] {
+  const told = scenes.names.filter((name) => scenes.within(name) === null && scenes.raw(name)?.story === story).sort()
+  if (told[0] !== file) return []
+  const keys = new Map(told.map((name) => [name, goalKeys(scenes.find(name) ?? scenes.raw(name)!)]))
+  return quests.flatMap((quest) => quest.stages.flatMap((stage) => stage.objectives.flatMap((objective) => (objective.where ?? []).flatMap((where) => {
+    const cut = where.lastIndexOf('/')
+    const [name, key] = [where.slice(0, Math.max(0, cut)), where.slice(cut + 1)]
+    // Names with a kind in front belong to the story, which looks after them itself.
+    if (key.includes('.')) return []
+    const there = cut < 0 ? [...keys.values()].flat() : keys.get(name)
+    if (!there) return [`the objective ${objective.id} of ${quest.id} is at "${where}", but there is no such scene in this story.${among(told)}`]
+    return there.includes(key) ? [] : [`the objective ${objective.id} of ${quest.id} is at "${where}", and no scene of this story has that key.${among([...new Set(there)])}`]
+  }))))
+}
 function checkOne(scene: Scene, { content, library, catalog, scripts, code, scenes }: Game, file: string | null): SceneProblem[] {
   const problems: SceneProblem[] = []
   const say = (text: string, where = '') => problems.push({ severity: 'fault', code: 'other', where, text, line: text })
@@ -127,6 +144,7 @@ function checkOne(scene: Scene, { content, library, catalog, scripts, code, scen
     if (!parts[part]) say(`the place has no part "${part}".${among(Object.keys(parts))}`)
     else for (const { shows } of rules) if (!parts[part].includes(shows)) say(`the part ${part} cannot look "${shows}".${among(parts[part])}`)
   }
+  for (const { key, sign } of scene.landmarks) if (sign !== undefined && !isGlyph(sign)) say(`the landmark ${key} has the sign "${sign}", which nobody has drawn.${among(Object.keys(GLYPHS))}`, `landmarks.${key}`)
   const objects = scene.objects.map((o) => o.key)
   for (const o of scene.objects) if (o.kind === 'lever') for (const { set } of o.does) if (!objects.includes(set)) say(`${o.key} sets off "${set}", which is not among the objects.${among(objects)}`, `objects.${o.key}`)
   for (const [i, { through }] of scene.links.entries()) if (through !== undefined && !objects.includes(through)) say(`a link leads through "${through}", which is not among the objects.${among(objects)}`, `links.${i + 1}`)
@@ -152,6 +170,7 @@ function checkOne(scene: Scene, { content, library, catalog, scripts, code, scen
   for (const { show, when } of scene.shows) if (when && !states.includes(when.state)) say(`the show "${show}" asks for "${when.state}", which the story does not know.${among(states)}`)
   for (const [part, rules] of Object.entries(scene.parts ?? {})) for (const { state } of rules) if (!states.includes(state)) say(`the part ${part} asks for "${state}", which the story does not know.${among(states)}`)
   for (const { key, opens } of scene.spots) if (!things.includes(opens)) say(`the spot ${key} opens "${opens}", which is no place of the story and no dialogue with "thing: true".${among(things)}`, `spots.${key}`)
+  if (scenes && file !== null) for (const text of goalFaults(scene.story, story.content.all('quest'), scenes, file)) say(text)
   if (!scene.creatures.some((c) => c.hero && (c.side ?? 'heroes') === 'heroes' && !c.character)) say('nobody is there to play. It needs a creature with "hero" and without "character".')
   return problems
 }

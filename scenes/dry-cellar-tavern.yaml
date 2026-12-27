@@ -25,6 +25,8 @@ creatures:
   - { key: crumb, character: character.dog, monster: creature.dog, name: Crumb, at: [16, 3] }
   - { key: fat-rat, character: character.fat-rat, monster: creature.dire-rat, name: Fat rat, away: true, at: [18, 9], loot: [{ item: item.rat-tail }] }
   - { key: fast-rat, belongsTo: fat-rat, monster: creature.dire-rat, name: Fast rat, at: [18, 10], loot: [{ item: item.rat-tail }] }
+landmarks:
+  - { key: hearth, name: Hearth, at: [17.4, 1.5], sign: flame }
 spots:
   - { key: straw, name: Straw heap, at: [15, 2], opens: dialogue.straw }
   - { key: cellar-door, name: Cellar door, at: [19, 10], opens: dialogue.cellar-door }

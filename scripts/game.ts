@@ -15,6 +15,7 @@ const HELP = `node scripts/game.ts <folder of the game> <command>
   player              the finished game without the Studio, in <folder>/player. Put it online as it is
   play                the same, and opens it to be played on this computer
   title-picture       takes title.jpg, which shows while the game loads, from its own title
+  map-picture         takes maps/<scene>.webp, which lies under the player's map. With names of scenes: only those
   check               everything: content, scenes, stories. --json: what the scenes lack, for a program to read
   ${FORWARDED.join(', ')}   the same as "pnpm ..." in the engine, for this game`
 
@@ -87,6 +88,12 @@ else if (command === 'player' || command === 'play') ok = await player(command =
 else if (command === 'title-picture') {
   const { titlePicture } = await import('./title-picture.ts')
   ok = await titlePicture(game!).then((file) => { console.log(`${file}: look at it. "pnpm play" shows it while the game loads.`); return true }, (error: Error) => { console.error(error.message); return false })
+} else if (command === 'map-picture') {
+  const all = Object.keys(readScenes(game!.scenes))
+  const unknown = rest.filter((name) => !all.includes(name))
+  if (unknown.length > 0) quit(`There is no scene "${unknown.join('", "')}". There are: ${all.join(', ')}.`)
+  const { mapPictures } = await import('./map-picture.ts')
+  ok = await mapPictures(game!, rest.length > 0 ? rest : all, (file) => console.log(`${file}: look at it.`)).then(() => true, (error: Error) => { console.error(error.message); return false })
 } else if (command === 'check') ok = await check()
 else if (FORWARDED.includes(command!)) ok = script(command!, rest)
 else ok = quit(`There is no "${command}".\n\n${HELP}`)

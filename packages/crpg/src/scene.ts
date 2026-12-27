@@ -116,6 +116,19 @@ export const ScenePassageSchema = z.strictObject({
 })
 export type ScenePassage = z.infer<typeof ScenePassageSchema>
 
+/** Something people find their way by, such as a chapel, a well or a crossroads. It has a name on the player's map, and nothing else. */
+export const SceneLandmarkSchema = z.strictObject({
+  key: z.string().min(1),
+  name: z.string().min(1),
+  at: Where,
+  height: Height,
+  /** The symbol on the map, by its name in "docs/cookbook/add-a-symbol.md", such as "bag" for a shop. Without it, a dot. */
+  sign: z.string().optional(),
+})
+export type SceneLandmark = z.infer<typeof SceneLandmarkSchema>
+/** What the player's map shows from the beginning: how the land lies, or only what they have seen. */
+export const MAPS = ['known', 'explored'] as const
+
 /** Where the party can rest or choose who comes along, if the scene asks for a camp. */
 export const SceneCampSchema = z.strictObject({
   key: z.string(),
@@ -353,6 +366,13 @@ export const SceneSchema = z.strictObject({
   secrets: z.array(SceneSecretSchema).default([]),
   spots: z.array(SceneSpotSchema).default([]),
   camps: z.array(SceneCampSchema).default([]),
+  /** Names on the player's map. */
+  landmarks: z.array(SceneLandmarkSchema).default([]),
+  /**
+   * known: the player's map shows from the beginning where one can walk, with landmarks, story spots, camps and ways out. What nobody has seen yet is dim,
+   * and what lies behind a secret is left out. explored: only what the party has seen, for a maze or a dungeon.
+   */
+  map: z.enum(MAPS).default('known'),
   /** Ways to other scenes. */
   passages: z.array(ScenePassageSchema).default([]),
   /** Where the party can rest. With "camps" it can go to the camp from anywhere, and back. Without it the settings decide: anywhere. */

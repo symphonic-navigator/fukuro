@@ -1,7 +1,7 @@
 // The stage: everything you see, and a way to ask what is under the pointer.
 import {
-  ACESFilmicToneMapping, Box3, Timer, Color, DirectionalLight, Fog, Frustum, Group, HemisphereLight, MathUtils, Matrix4, Mesh, MeshBasicNodeMaterial, BoxGeometry, PCFShadowMap, Plane,
-  PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Sphere, Vector2, Vector3, WebGPURenderer, type BufferGeometry, type Material, type Node, type Object3D, type RenderTarget,
+  ACESFilmicToneMapping, Box3, Timer, Color, DataUtils, DirectionalLight, Fog, Frustum, Group, HalfFloatType, HemisphereLight, MathUtils, Matrix4, Mesh, MeshBasicNodeMaterial, BoxGeometry, OrthographicCamera, PCFShadowMap, Plane,
+  PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Sphere, Vector2, Vector3, WebGPURenderer, type BufferGeometry, type Material, type Node, type Object3D, RenderTarget,
 } from 'three/webgpu'
 import { float, max, mix, pass, perspectiveDepthToViewZ, renderOutput, screenUV, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
@@ -818,6 +818,38 @@ export class Stage {
     const until = this.#frames + frames
     while (this.#frames < until && !this.#disposed) await new Promise((resolve) => setTimeout(resolve, 10))
   }
+  /** The whole scene straight from above, without people, `scale` pixels for each square. North is up. For the player's map. */
+  async fromAbove(scale = 24): Promise<HTMLCanvasElement> {
+    if (!this.#view) throw new Error('There is no scene.')
+    const [wide, deep] = this.#view.size
+    const [width, height] = [Math.round(wide * scale), Math.round(deep * scale)]
+    const camera = new OrthographicCamera(-wide / 2, wide / 2, deep / 2, -deep / 2, 1, 200)
+    // Not so high that the fog gets in between.
+    const eye = Math.min(55, this.#sunny.top + 20)
+    camera.up.set(0, 0, -1)
+    camera.position.set(wide / 2, eye, deep / 2)
+    camera.lookAt(wide / 2, 0, deep / 2)
+    camera.updateMatrixWorld()
+    const target = new RenderTarget(width, height, { type: HalfFloatType, samples: 4 })
+    const hidden = [...[...this.#actors.values()].map((actor) => actor.object), this.#effects, this.#overlay.object, this.#pointer.object].filter((it) => it.visible)
+    await this.#renderer.setAnimationLoop(null)
+    try {
+      for (const it of hidden) it.visible = false
+      this.#aimSun(this.#sunny.whole)
+      // What makes way for the camera takes a moment.
+      for (let i = 0; i < 20; i++) this.#land?.scape.update(this.#clock.getElapsed() + i / 10, camera as never, [], [])
+      this.#renderer.setRenderTarget(target)
+      this.#renderer.render(this.#scene, camera)
+      this.#renderer.setRenderTarget(null)
+      const light = (await this.#renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height)) as unknown as Uint16Array
+      return developed(light, width, height, this.backend === 'WebGL 2')
+    } finally {
+      for (const it of hidden) it.visible = true
+      this.#sunny.now = null
+      target.dispose()
+      void this.#renderer.setAnimationLoop(() => this.#frame())
+    }
+  }
   /** What draws here, in the words of the driver. Browsers may say little. */
   get chip(): string | null {
     const { device, gl } = this.#renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string; description?: string } }; gl?: WebGL2RenderingContext }
@@ -1279,6 +1311,24 @@ export function covers(storey: Storey, { x, y, z }: Vector3, eye: Vector3): bool
     }
   }
   return false
+}
+/** Light as half floats, exposed so that a map is neither dark nor pale, whatever time of day it is. */
+function developed(light: Uint16Array, width: number, height: number, upsideDown: boolean): HTMLCanvasElement {
+  const pixels = width * height
+  const color = Float32Array.from(light, (it) => Math.max(0, DataUtils.fromHalfFloat(it)))
+  const bright = Float32Array.from({ length: pixels }, (_, i) => 0.21 * color[i * 4]! + 0.72 * color[i * 4 + 1]! + 0.07 * color[i * 4 + 2]!).sort()
+  const gain = 0.24 / Math.max(1e-4, bright[pixels >> 1]!)
+  const canvas = Object.assign(document.createElement('canvas'), { width, height })
+  const picture = new ImageData(width, height)
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const from = ((upsideDown ? height - 1 - y : y) * width + x) * 4
+    const to = (y * width + x) * 4
+    // Bright spots, such as a fire, are kept from burning out.
+    for (let c = 0; c < 3; c++) { const it = color[from + c]! * gain; picture.data[to + c] = 255 * Math.min(1, (it * (1 + it / 9)) / (1 + it)) ** (1 / 2.2) }
+    picture.data[to + 3] = 255
+  }
+  canvas.getContext('2d')!.putImageData(picture, 0, 0)
+  return canvas
 }
 /** Smallest distance between two segments on the ground. */
 /** Whether somebody stands in front of a wall, on the same side of it as the camera. Then it can't hide them, even if they touch it. */
