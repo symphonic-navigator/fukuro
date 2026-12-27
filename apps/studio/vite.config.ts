@@ -25,6 +25,8 @@ function commit(): string {
 export default defineConfig({
   define: { __ENGINE__: JSON.stringify(commit()) },
   base: './',
+  // Each game has its own, so that two of them can be open at once.
+  cacheDir: `node_modules/.vite/${open.id}`,
   assetsInclude: ['**/*.glb'],
   plugins: [react(), tailwind(), game(open), rulesData(open.content), scenes(open.scenes), stories(open.stories), music(open.music), gameCode(open.code), painter()],
   // The code of a game lives in another folder and has to get the same React.

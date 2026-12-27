@@ -163,3 +163,22 @@ export function forget(scene: Scene, key: string): void {
   }
   for (const object of scene.objects) if (object.kind === 'lever') object.does = object.does.filter((d) => d.set !== key)
 }
+
+/** What "creatures.odo", "objects.gate", "links.2" or "at 3,5" means: what to select, and where to look. */
+export function placeOf(scene: Scene, where: string): { selection?: { kind: 'creature'; key: string } | { kind: 'secret' | 'spot' | BlockKind; index: number }; at?: At } | null {
+  const spot = /^at (-?\d+),(-?\d+)/.exec(where)
+  if (spot) return { at: [Number(spot[1]) + 0.5, Number(spot[2]) + 0.5] }
+  const [list, key] = where.split('.')
+  if (list === 'creatures') {
+    const it = scene.creatures.find((c) => c.key === key)
+    return it ? { selection: { kind: 'creature', key: it.key }, at: [it.at[0] + 0.5, it.at[1] + 0.5] } : null
+  }
+  const kind = (Object.entries({ ...BLOCKS, secret: 'secrets', spot: 'spots' }) as [BlockKind | 'secret' | 'spot', 'objects'][]).find(([, name]) => name === list)
+  if (!kind) return null
+  const items = scene[kind[1]] as unknown as { key?: string; at?: At; from?: number[]; points?: { at: At }[] }[]
+  const index = kind[0] === 'link' ? Number(key) - 1 : items.findIndex((it) => it.key === key)
+  const it = items[index]
+  if (!it) return null
+  const at = it.at ?? it.points?.[0]?.at ?? it.from
+  return { selection: { kind: kind[0], index }, ...(at ? { at: [at[0]!, at[1]!] as At } : {}) }
+}

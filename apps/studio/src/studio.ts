@@ -17,7 +17,10 @@ import { pictureNow, readCard, type Card, type Portrait } from '@fukuro/portrait
 import type { Picture } from '@fukuro/ui'
 import { Catalog, Stage, type ActorView, type Hit, type Limits, type Level, type Overlays, type QualityChoice } from '@fukuro/render'
 import { Album, browserStore, type Store } from './album.ts'
+import { freeKey, placeOf } from './blocks.ts'
+import { Draft, markOf, readDraft } from './draft.ts'
 import { Editor } from './editor.ts'
+import { Review } from './review.ts'
 import { Backstage } from './game/backstage.ts'
 import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
@@ -36,8 +39,8 @@ import { Tray, type DiceShown } from './game/tray.ts'
 import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
 import { hasTrack } from './recordings.ts'
 import { forgetMusic, playDie, playFile, playMusic, playScore, restSound, volumeOfShows } from './sound.ts'
-import { fileName, readScene, writeScene } from './scene-file.ts'
-import { keep, listMusic, listScenes, recall, storeMusic, storeScene, storeSave } from './storage.ts'
+import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
+import { dropScene, keep, listMusic, listScenes, recall, storeMusic, storeScene, storeSave } from './storage.ts'
 import { Closeup } from './story/closeup.ts'
 import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale } from './story/tale.ts'
@@ -199,10 +202,21 @@ export class Studio {
   #fighting = false
 
   /** `notes`: where error reports are kept. `about`: more lines for each report. */
+  /** Keeps what is not saved yet, so that a page that loads anew loses nothing. */
+  readonly draft = new Draft(this.editor, {
+    keep: (draft) => keep('draft', draft), later: (work) => { setTimeout(work, 800) },
+    write: (scene) => writeScene(scene, this.album.lasting ? () => undefined : this.album.find),
+  })
+  readonly review = new Review({ content, library, catalog, scripts: ownMusic.scripts, code }, () => this.#changed())
+  /** Somebody else has written the file since it was opened, and now it would be overwritten. */
+  conflict: string | null = null
   constructor({ notes = pageStore, about }: { notes?: Notes; about?(): Record<string, unknown> } = {}) {
     this.recorder = new Recorder({ store: notes, id: PAGE, now: () => performance.now(), date: () => new Date(), about: () => ({ ...this.#about(), ...about?.() }), game: () => this.#opened()?.text ?? null })
     this.backstage = new Backstage(this, content, code, gameCode.files)
-    this.editor.subscribe(() => this.#changed())
+    this.editor.subscribe(() => {
+      if (!this.leave) this.draft.follow()
+      this.#changed()
+    })
     // Later: whatever went wrong may have been in the middle of telling everybody.
     this.recorder.heard = (report) => { if (report.kind !== 'graphics') queueMicrotask(() => { this.news = report; this.#changed() }) }
   }
@@ -215,6 +229,7 @@ export class Studio {
   refreshPicture(): void { this.#changed() }
   #changed(): void {
     this.#version++
+    if (this.mode === 'edit' && !this.leave) this.review.follow(this.editor.scene)
     this.#draw()
     this.backstage.follow()
     this.#sound()
@@ -697,7 +712,7 @@ export class Studio {
         return this.say(`The story inside this save cannot be read. ${(error as Error).message}`, true), false
       }
       await this.album.takeIn(save.pictures)
-      this.editor.open(save.scene, null)
+      this.#openInEditor(save.scene, null)
       this.#open(save, saved ? { saved } : null)
       if (save.notes.length > 0) this.say(save.notes.join(' '))
       return true
@@ -706,7 +721,7 @@ export class Studio {
     if (!read.ok) return this.say(read.problem, true), false
     await this.album.takeIn(read.pictures)
     this.edit()
-    this.editor.open(read.scene, null)
+    this.#openInEditor(read.scene, null)
     return true
   }
 
@@ -724,17 +739,75 @@ export class Studio {
     if (!read.ok) return this.say(read.problem, true)
     await this.album.takeIn(read.pictures)
     if (this.mode === 'play') this.edit()
-    this.editor.open(read.scene, file)
+    this.#openInEditor(read.scene, file)
     this.recorder.crumb(`Open: ${read.scene.name}`)
     keep('last', file)
   }
-  async saveScene(): Promise<void> {
+  /** `saved` and `base`: how the scene is in its file, if there are changes already. */
+  #openInEditor(scene: Scene, file: string | null, saved = scene, base = file === null ? null : this.#markOf(file)): void {
+    this.draft.base = base
+    this.conflict = null
+    this.editor.open(scene, file, saved)
+  }
+  #markOf(file: string): string | null { return this.scenes[file] === undefined ? null : markOf(this.scenes[file]) }
+  /** Asks first if somebody else has written the file meanwhile. `anyway`: writes over it. `copy`: into a file of its own. */
+  async saveScene(how: 'ask' | 'anyway' | 'copy' = 'ask'): Promise<void> {
     const { editor } = this
-    const file = editor.file ?? fileName(editor.scene.name)
-    const place = await storeScene(file, writeScene(editor.scene, this.album.find))
-    if (place) editor.markSaved(file)
+    const files = await listScenes()
+    // A scene without a file never takes the place of another one with the same name.
+    const file = editor.file !== null && how !== 'copy' ? editor.file : freeKey(fileName(editor.scene.name), Object.keys(files).map((key) => ({ key })))
+    if (how === 'ask' && editor.file !== null && files[file] !== undefined && markOf(files[file]) !== this.draft.base) {
+      this.scenes = files
+      this.conflict = file
+      return this.#changed()
+    }
+    this.conflict = null
+    const text = writeScene(editor.scene, this.album.find)
+    const place = await storeScene(file, text)
+    if (place) {
+      this.draft.base = markOf(text)
+      editor.markSaved(file)
+      keep('last', file)
+    }
     this.say(place ? `Scene saved in ${place}.` : 'This browser keeps nothing here. Copy the text of the scene instead.', !place)
     await this.refresh()
+  }
+  /** The same scene once more, under another name. */
+  async copyScene(): Promise<void> {
+    const names = Object.values(this.scenes).map(nameIn)
+    const base = this.editor.scene.name.replace(/ \(copy( \d+)?\)$/, '')
+    let [name, n] = [`${base} (copy)`, 1]
+    while (names.includes(name)) name = `${base} (copy ${++n})`
+    this.editor.edit((scene) => { scene.name = name })
+    await this.saveScene('copy')
+  }
+  async deleteScene(file: string): Promise<void> {
+    if (!(await dropScene(file))) return this.say('This browser keeps nothing here, so nothing can be deleted either.', true)
+    const name = nameIn(this.scenes[file] ?? '') || file
+    await this.refresh()
+    if (this.editor.file === file) await this.openStart()
+    this.say(`"${name}" is deleted.`)
+  }
+  /** The scene as it is in its file. */
+  async revertScene(): Promise<void> {
+    await this.refresh()
+    await this.openScene(this.editor.file)
+  }
+  /** Shows a part of the scene, such as "creatures.odo", "objects.gate" or "at 3,5". */
+  show(where: string): void {
+    const place = placeOf(this.editor.scene, where)
+    if (!place) return
+    if (place.selection) this.editor.select(place.selection)
+    if (place.at && this.stage) {
+      this.stage.camera.loose = true
+      this.stage.camera.look(place.at[0], place.at[1])
+    }
+  }
+  /** The page is about to load anew, because somebody has changed a file. The game that is being played goes on afterwards. */
+  hold(): void {
+    if (this.leave) return
+    this.draft.flush()
+    if (this.mode === 'play') keep('resume', { ...this.#opened(), why: 'reload' })
   }
   /** `store`: where pictures lie, when it is not the browser itself that keeps them. */
   async start(store?: Store): Promise<void> {
@@ -744,10 +817,11 @@ export class Studio {
     this.album = album
     await this.refresh()
     if (this.leave) return this.openStart()
-    const resume = recall<{ text: string; file: string | null } | null>('resume', null)
+    const resume = recall<{ text: string; file: string | null; why?: 'reload' } | null>('resume', null)
     // Only once: if it is the game that breaks the page, the next start has to go another way.
     keep('resume', null)
     if (resume && (await this.#resume(resume))) return
+    if (await this.#takeUp()) return
     const last = recall<string | null>('last', null)
     if (last && this.scenes[last]) await this.openScene(last)
     else await this.openStart()
@@ -756,15 +830,44 @@ export class Studio {
   async openStart(): Promise<void> {
     await this.openScene(game.start !== undefined && game.start in this.scenes ? game.start : (Object.keys(this.scenes)[0] ?? null))
   }
-  /** Goes on where a page ended that had lost its picture. */
-  async #resume({ text, file }: { text: string; file: string | null }): Promise<boolean> {
-    const filed = file === null ? null : readScene(this.scenes[file] ?? '', content)
+  /** Goes on where a page ended that had lost its picture, or was loaded anew. */
+  async #resume({ text, file, why }: { text: string; file: string | null; why?: 'reload' }): Promise<boolean> {
     if (!(await this.loadText(text))) return false
     const { scene } = this.editor
+    if (this.mode === 'play') {
+      // The save holds the scene as it was played. What is being built is in the draft, or in the file.
+      const draft = readDraft(recall('draft', null))
+      if (!(draft && draft.file === file && (await this.#takeUp())) && file !== null) {
+        const filed = readScene(this.scenes[file] ?? '', content)
+        this.#openInEditor(filed.ok ? filed.scene : scene, file)
+      }
+    } else if (!(await this.#takeUp())) this.#takeOver(scene, file, file === null ? null : this.#markOf(file))
+    this.say(why === 'reload' ? 'A file has changed, so the page was loaded anew. The game goes on.' : 'Back where the picture was lost.')
+    return true
+  }
+  /** A scene with changes, over how it is in its file. */
+  #takeOver(scene: Scene, file: string | null, base: string | null): void {
+    const filed = file === null ? null : readScene(this.scenes[file] ?? '', content)
     const same = filed?.ok && writeScene(filed.scene, this.album.find) === writeScene(scene, this.album.find)
-    // In a game the scene keeps its file; while building, what was not saved yet still has to be.
-    this.editor.open(scene, file, same || this.mode === 'play' ? scene : filed?.ok ? filed.scene : EMPTY)
-    this.say('Back where the picture was lost.')
+    if (same) return this.#openInEditor(scene, file)
+    this.#openInEditor(scene, file, filed?.ok ? filed.scene : EMPTY, base)
+    this.draft.follow()
+  }
+  /** Goes on building where the page was closed or loaded anew. */
+  async #takeUp(): Promise<boolean> {
+    const draft = readDraft(recall('draft', null))
+    if (!draft) return false
+    const read = readScene(draft.text, content)
+    if (!read.ok) {
+      // It stays where it is: perhaps a definition is missing only for now.
+      this.say(`Your unsaved changes cannot be read at the moment: ${read.problem}`, true)
+      return false
+    }
+    await this.album.takeIn(read.pictures)
+    this.#takeOver(read.scene, draft.file, draft.base)
+    if (!this.editor.dirty) keep('draft', null)
+    else if (draft.file !== null && this.#markOf(draft.file) !== draft.base) this.say(`Your unsaved changes are back. The file scenes/${draft.file}.yaml was changed meanwhile: saving will ask you which one counts.`, true)
+    else this.say('Your unsaved changes are back.')
     return true
   }
 }

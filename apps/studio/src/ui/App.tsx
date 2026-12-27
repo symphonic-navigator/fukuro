@@ -2,12 +2,14 @@ import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'r
 import { GamePanels, GameStyles, ScreenView } from '@fukuro/game/view'
 import { code, type Studio } from '../studio.ts'
 import { CameraPanel } from './CameraPanel.tsx'
-import { Files, Help, Settings } from './dialogs.tsx'
+import { Help, Settings } from './dialogs.tsx'
+import { Conflict, Files } from './Files.tsx'
 import { MapWindow } from './MapWindow.tsx'
 import { Inspector } from './Inspector.tsx'
 import { PadBar } from './PadBar.tsx'
 import { Palette } from './Palette.tsx'
 import { Play } from './Play.tsx'
+import { faultsIn, Problems } from './Problems.tsx'
 import { Roam } from './Roam.tsx'
 import { LostPicture, News, Reports } from './Reports.tsx'
 import { Table } from './Table.tsx'
@@ -35,6 +37,12 @@ export function Hud({ studio }: { studio: Studio }) {
   const room = { '--game-top': !tale || tale.fighting ? '144px' : '68px', '--game-bottom': '150px' } as CSSProperties
   return <div className="pointer-events-none absolute inset-0" style={room}><GamePanels panels={code.panels} game={backstage.view()} change={backstage.change} every={backstage.every} calls={backstage.calls} /></div>
 }
+function ProblemsButton({ studio, open, onClick }: { studio: Studio; open: boolean; onClick: () => void }) {
+  const { problems } = studio.review
+  const [faults, all] = [faultsIn(problems), problems?.length ?? 0]
+  const title = problems === null ? 'Looks through the scene' : all === 0 ? 'Nothing is wrong with this scene' : `${faults} that do not work, ${all - faults} to think about`
+  return <button className="btn" aria-pressed={open} title={title} onClick={onClick}><i className={`size-2.5 rounded-full ${faults > 0 ? 'bg-blood' : all > 0 ? 'bg-[#d9b45f]' : 'bg-jade'}`} /><span className="max-sm:hidden">Problems</span>{all > 0 && ` ${all}`}</button>
+}
 /** The title, the credits: nothing of the Studio but the way back. */
 function OnScreen({ studio }: { studio: Studio }) {
   const { screens, calls } = studio.backstage
@@ -54,6 +62,7 @@ function OnScreen({ studio }: { studio: Studio }) {
 export function App({ studio }: { studio: Studio }) {
   useSyncExternalStore(studio.subscribe, studio.version)
   const [dialog, setDialog] = useState<'files' | 'settings' | 'help' | 'reports' | null>(null)
+  const [problems, setProblems] = useState(false)
   /** On small screens only one side panel is open at a time. */
   const [side, setSide] = useState<'palette' | 'inspector' | null>(null)
   const { editor, mode, notice } = studio
@@ -90,10 +99,12 @@ export function App({ studio }: { studio: Studio }) {
             <>
               <button className="btn px-2.5" disabled={!editor.canUndo} onClick={() => editor.undo()} title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
               <button className="btn hidden px-2.5 sm:inline-flex" disabled={!editor.canRedo} onClick={() => editor.redo()} title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+              <button className="btn hidden sm:inline-flex" disabled={!editor.dirty} onClick={() => void studio.saveScene()} title="Save the scene (Ctrl+S)">Save</button>
               <button className="btn btn-main" onClick={() => studio.play()}>{studio.walks(editor.scene) ? 'Play' : 'Fight'}</button>
             </>
           ) : <button className="btn" onClick={() => studio.edit()}>Edit</button>}
           {mode === 'edit' && <button className="btn" aria-pressed={studio.mapOpen} title="The scene from above, floor by floor (M)" onClick={() => studio.showMap(!studio.mapOpen)}>Map</button>}
+          {mode === 'edit' && <ProblemsButton studio={studio} open={problems} onClick={() => setProblems(!problems)} />}
         </div>
         <div className="panel ml-auto flex flex-none items-center gap-2 px-2 py-1.5">
           {studio.settings.showPace && <Pace studio={studio} />}
@@ -109,6 +120,7 @@ export function App({ studio }: { studio: Studio }) {
           <aside className={`panel absolute bottom-16 left-2 top-16 w-60 overflow-y-auto p-3 lg:bottom-2 lg:block ${side === 'palette' ? '' : 'hidden'}`}><Palette studio={studio} /></aside>
           <aside className={`panel absolute bottom-16 right-2 top-16 w-[min(340px,calc(100vw-16px))] overflow-y-auto p-3 lg:bottom-2 lg:block ${side === 'inspector' ? '' : 'hidden'}`}><Inspector studio={studio} /></aside>
           {studio.mapOpen && <MapWindow studio={studio} onClose={() => studio.showMap(false)} />}
+          {problems && <Problems studio={studio} onClose={() => setProblems(false)} />}
           <nav className="absolute inset-x-0 bottom-2 flex justify-center gap-2 lg:hidden">
             <button className="btn" aria-pressed={side === 'palette'} onClick={() => setSide(side === 'palette' ? null : 'palette')}>Add things</button>
             <button className="btn" aria-pressed={side === 'inspector'} onClick={() => setSide(side === 'inspector' ? null : 'inspector')}>{selection ? 'Change this' : 'Scene'}</button>
@@ -125,6 +137,7 @@ export function App({ studio }: { studio: Studio }) {
       {dialog === 'files' && <Files studio={studio} onClose={() => setDialog(null)} />}
       {dialog === 'settings' && <Settings studio={studio} onClose={() => setDialog(null)} onHelp={() => setDialog('help')} onReports={() => setDialog('reports')} />}
       {dialog === 'reports' && <Reports studio={studio} onClose={() => setDialog(null)} />}
+      {studio.conflict && <Conflict studio={studio} file={studio.conflict} />}
       <News studio={studio} onShow={() => setDialog('reports')} />
       {!studio.guard.ok && <LostPicture studio={studio} />}
       {dialog === 'help' && <Help studio={studio} onClose={() => setDialog(null)} />}

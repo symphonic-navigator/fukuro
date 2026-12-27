@@ -48,6 +48,8 @@ Use this to see a scene without a picture: walls, floors, light, places, what so
 
    It says "Never ends" with the seed of such a fight, and "Too slow" if the enemies think longer than `--budget` milliseconds in a round.
 
+In the Studio the button **Problems** shows the same findings for the open scene, a moment after every change, and a click leads there. **Check all scenes** looks through the others. The rules for both are in one file, `apps/studio/src/scene-check.ts`: a new check goes in there, or into `inspectScene` in `packages/crpg` if it needs only the scene.
+
 ## Check
 
 - `pnpm game . check --json` prints `[]`, or only hints you agree with.

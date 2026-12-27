@@ -7,7 +7,7 @@ import { watchFolder, type WatchServer } from './watch.ts'
 
 export function scenes(dir: string) {
   /** What the Studio itself has saved last, by file name. */
-  const saved = new Map<string, string>()
+  const saved = new Map<string, string | null>()
   return {
     name: 'fukuro-scenes',
     resolveId: (id: string) => (id === 'virtual:scenes' ? '\0virtual:scenes' : undefined),
@@ -15,10 +15,11 @@ export function scenes(dir: string) {
     configureServer(server: DevServer & WatchServer) {
       serveLocally(server, '/__scenes', LIMIT, (method, name, text) => {
         if (method === 'PUT') saved.set(`${name}.yaml`, text)
-        return answer(dir, method, name, text)
+        if (method === 'DELETE') saved.set(`${name}.yaml`, null)
+        return answer(dir, method, name, text, true)
       })
       // Somebody else has written a scene, such as an agent. What the Studio has saved is on the screen already.
-      watchFolder(server, 'virtual:scenes', dir, (path) => path.endsWith('.yaml') && !(existsSync(path) && saved.get(basename(path)) === readFileSync(path, 'utf8')))
+      watchFolder(server, 'virtual:scenes', dir, (path) => path.endsWith('.yaml') && saved.get(basename(path)) !== (existsSync(path) ? readFileSync(path, 'utf8') : null))
     },
   }
 }

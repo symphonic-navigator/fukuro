@@ -27,7 +27,7 @@ function painterDesk(): PainterDesk {
 async function serve(request: Request): Promise<Response> {
   const path = decodeURIComponent(new URL(request.url).pathname)
   if (path === '/__scenes' || path.startsWith('/__scenes/')) {
-    const { status, body } = answer(SCENES, request.method, path.slice('/__scenes/'.length), request.method === 'PUT' ? await request.text() : '')
+    const { status, body } = answer(SCENES, request.method, path.slice('/__scenes/'.length), request.method === 'PUT' ? await request.text() : '', true)
     return json(status, body)
   }
   if (path === '/__music' || path.startsWith('/__music/')) {

@@ -33,6 +33,8 @@ export function keep(key: string, value: unknown): boolean {
   }
 }
 
+/** In the browser null stands for a scene that was deleted. */
+const ownScenes = () => recall<Record<string, string | null>>('scenes', {})
 export async function listScenes(): Promise<Record<string, string>> {
   if (FOLDER) {
     try {
@@ -40,7 +42,7 @@ export async function listScenes(): Promise<Record<string, string>> {
       if (response.ok) return (await response.json()) as Record<string, string>
     } catch { /* then those that were there at the start */ }
   }
-  return { ...bundled, ...recall<Record<string, string>>('scenes', {}) }
+  return Object.fromEntries(Object.entries({ ...bundled, ...ownScenes() }).filter((entry): entry is [string, string] => entry[1] !== null))
 }
 /** Says where the scene went, or null if it could not be kept. */
 export async function storeScene(file: string, text: string): Promise<string | null> {
@@ -50,7 +52,16 @@ export async function storeScene(file: string, text: string): Promise<string | n
       if (response.ok) return `scenes/${file}.yaml`
     } catch { /* then the browser */ }
   }
-  return keep('scenes', { ...recall<Record<string, string>>('scenes', {}), [file]: text }) ? 'this browser' : null
+  return keep('scenes', { ...ownScenes(), [file]: text }) ? 'this browser' : null
+}
+/** Says whether it is gone. */
+export async function dropScene(file: string): Promise<boolean> {
+  if (FOLDER) {
+    try {
+      if ((await fetch(`/__scenes/${file}`, { method: 'DELETE', headers: HEADERS })).ok) return true
+    } catch { /* then the browser */ }
+  }
+  return keep('scenes', { ...ownScenes(), [file]: null })
 }
 
 /** Lists of tracks, one text per list. In the browser null stands for one that was deleted. */
