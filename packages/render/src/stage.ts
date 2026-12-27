@@ -8,6 +8,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Actor, FOOT } from './actors.ts'
 import { TableCamera, type Cover } from './camera.ts'
+import { groundSeen, nearestLamps, sunRound, type Ray, type Round } from './nearby.ts'
 import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalog.ts'
 import { beam, burst, disposeAll, motes, projectile } from './effects.ts'
 import { Guest, GUEST_LIGHTS, together } from './guest.ts'
@@ -56,6 +57,9 @@ interface Drawn {
   _objects?: { _renderObjects?: Set<{ object: Object3D & { isQuadMesh?: boolean }; geometry: BufferGeometry | null; vertexBuffers: object[] | null; dispose(): void }> } | null
   _attributes?: { delete(list: object): unknown } | null
 }
+/** How far past the edge of a scene the sun still throws shadows. */
+const EDGE = 4
+const corner = new Vector3()
 /** For the shadows: what the camera sees. */
 const [seen, sight, room] = [new Frustum(), new Matrix4(), new Sphere()]
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
@@ -103,7 +107,12 @@ export class Stage {
   #states: Record<string, string> = {}
   /** Where the camera looks at, above the ground. */
   #level = 0
-  #lamps: { light: PointLight; info: LampInfo; phase: number }[] = []
+  /** The lights that shine. `at`: the number of the lamp, `share`: how much of it, while one goes out and another one on. */
+  #lamps: { light: PointLight; info: LampInfo; phase: number; at: number; share: number }[] = []
+  /** Every lamp of the scene. Only the nearest have a light. */
+  #allLamps: { x: number; y: number; info: LampInfo }[] = []
+  /** Where the sun throws shadows, and how high the scene is there. */
+  #sunny: { now: Round | null; whole: Round; top: number; from: [number, number, number] } = { now: null, whole: { x: 0, y: 0, reach: 1 }, top: 0, from: [0, 1, 0] }
   #actors = new Map<string, Actor>()
   /** The camera goes along with whoever has the turn. */
   follow = true
@@ -350,6 +359,7 @@ export class Stage {
       if (asset.lamp) lamps.push({ x: prop.at[0], y: prop.at[1], info: { ...asset.lamp, height: ground + asset.lamp.height * prop.scale } })
     })
     for (const { at: [x, y], info } of [...(this.#land?.asset.lamps ?? [])].reverse()) lamps.unshift({ x, y, info })
+    this.#allLamps = lamps
     lamps.slice(0, LEVELS[this.#quality].lamps).forEach(({ x, y, info }, i) => {
       const light = new PointLight(info.color, info.intensity * mood.lamps, info.distance, 1.8)
       light.position.set(x, info.height, y)
@@ -362,8 +372,10 @@ export class Stage {
         light.shadow.normalBias = 0.03
       }
       this.#world.add(light)
-      this.#lamps.push({ light, info, phase: i * 7.3 })
+      // Out, until the first picture knows which ones are near.
+      this.#lamps.push({ light, info, phase: i * 7.3, at: i, share: lamps.length > LEVELS[this.#quality].lamps ? 0 : 1 })
     })
+    this.#sunny.top = Math.max(3, ...[...this.#walls, ...this.#props].map((it) => it.bottom + it.height))
     const land = this.#land?.asset
     this.#overlay.setSize(view.size, land ? { height: this.#height, open: (x, y) => land.blocks(x + 0.5, y + 0.5) === 'none' } : null)
     this.#overlay.set(this.#overlays)
@@ -832,19 +844,64 @@ export class Stage {
     const reach = Math.hypot(width, height) / 2 + 2
     this.#sun.color.set(mood.sun)
     this.#sun.intensity = mood.sunLevel
-    this.#sun.target.position.set(width / 2, 0, height / 2)
-    this.#sun.position.set(...mood.sunFrom).normalize().multiplyScalar(reach + 25).add(this.#sun.target.position)
     // In the dim light of a cave the sun hardly throws a shadow, but it costs as much as in bright day.
     this.#sun.castShadow = this.art !== 'low' || mood.sunLevel > 0.5
     this.#sun.shadow.autoUpdate = false
     this.#sun.shadow.mapSize.setScalar(LEVELS[this.#quality].sunShadow)
     this.#sun.shadow.map?.dispose()
     this.#sun.shadow.map = null
-    Object.assign(this.#sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: reach * 2 + 50 })
-    this.#sun.shadow.camera.updateProjectionMatrix()
     this.#sun.shadow.bias = -0.0005
     this.#sun.shadow.normalBias = 0.04
     this.#sun.shadow.radius = 3
+    this.#sunny = { ...this.#sunny, now: null, whole: { x: width / 2, y: height / 2, reach }, from: mood.sunFrom }
+    this.#aimSun(this.#sunny.whole)
+  }
+  /** Points the sun at a round piece of ground. Only what is in it, or above it, throws a shadow. */
+  #aimSun(round: Round): void {
+    const { whole, from, top } = this.#sunny
+    this.#sunny.now = round
+    // In the middle between the ground and the roofs. Of the whole scene there is no more to see anyway.
+    const [lift, reach] = round === whole ? [0, whole.reach] : [top / 2, round.reach + top / 2]
+    this.#sun.target.position.set(round.x, lift, round.y)
+    this.#sun.position.set(...from).normalize().multiplyScalar(reach + 25).add(this.#sun.target.position)
+    this.#sun.target.updateMatrixWorld()
+    Object.assign(this.#sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: reach * 2 + 50 })
+    this.#sun.shadow.camera.updateProjectionMatrix()
+    // The old picture of the shadows belongs to another piece of ground.
+    this.#sun.shadow.needsUpdate = true
+  }
+  /** The sun goes along with the camera, so that a large scene costs no more than what is seen of it. */
+  #followSun(): void {
+    if (!this.#view || !this.#sun.castShadow) return
+    const { camera } = this.camera
+    camera.updateMatrixWorld()
+    const { x, y: height, z } = camera.position
+    // Somewhat past the edge of the scene, where a landscape goes on.
+    const rays = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]): Ray => { const { x: dx, y: dy, z: dz } = corner.set(i!, j!, 0.5).unproject(camera).sub(camera.position); return { from: [x + EDGE, height, z + EDGE], along: [dx, dy, dz] } })
+    const seen = groundSeen(rays, [this.#view.size[0] + 2 * EDGE, this.#view.size[1] + 2 * EDGE], this.#sunny.top).map(([a, b]): [number, number] => [a - EDGE, b - EDGE])
+    const round = sunRound(seen, this.#sunny.now, this.#sunny.whole)
+    if (round !== this.#sunny.now) this.#aimSun(round)
+  }
+  /** Lights go to the lamps that are near. A light goes out, changes places, and comes up again. */
+  #moveLamps(dt: number): void {
+    const all = this.#allLamps
+    if (all.length <= this.#lamps.length) return
+    const first = this.#lamps.every((it) => it.share === 0)
+    const wanted = nearestLamps(all, this.#lamps.map((it) => it.at), { x: this.camera.target.x, y: this.camera.target.z }, this.#lamps.length)
+    this.#lamps.forEach((it, i) => {
+      const next = wanted[i]!
+      if (next !== it.at) {
+        it.share = Math.max(0, it.share - dt * 3)
+        if (it.share > 0) return
+        const { x, y, info } = all[next]!
+        Object.assign(it, { at: next, info })
+        it.light.color.set(info.color)
+        it.light.distance = info.distance
+        it.light.position.set(x, info.height, y)
+        if (it.light.castShadow) it.light.shadow.needsUpdate = true
+      }
+      it.share = first ? 1 : Math.min(1, it.share + dt * 3)
+    })
   }
   /** A small room of glowing panels, so that metal has something to reflect. */
   #setEnvironment(name: Mood): void {
@@ -988,7 +1045,10 @@ export class Stage {
   /** Which walls and trees hide a creature or the place we look at. */
   #clearView(dt: number): void {
     const { camera, target } = this.camera
-    const looks = [...this.#actors.values()].map((a) => a.object.position)
+    camera.updateMatrixWorld()
+    seen.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    // Whoever is not in the picture can't be hidden in it.
+    const looks = [...this.#actors.values()].map((a) => a.object.position).filter((at) => seen.intersectsSphere(room.set(at, 2)))
     if (looks.length === 0) looks.push(target)
     const soft = 1 - Math.exp(-dt * 8)
     const [eye, a, b, c] = [new Vector2(camera.position.x, camera.position.z), new Vector2(), new Vector2(), new Vector2()]
@@ -1013,8 +1073,12 @@ export class Stage {
     }
     const gone = this.#storeys.filter((s) => s.solid < 0.6)
     const onGone = (x: number, y: number, z: number) => leading !== undefined && gone.some((s) => Math.abs(y - heightOn(s, x, z)) < 0.7 && inside(s, x, z) && y > leading.object.position.y + 0.8)
+    // What is not between them and the camera hides nobody. In a large scene that is nearly everything.
+    const between = [...looks.map((it) => [it.x, it.z] as const), [eye.x, eye.y] as const]
+    const [west, east, north, south] = [Math.min(...between.map((it) => it[0])), Math.max(...between.map((it) => it[0])), Math.min(...between.map((it) => it[1])), Math.max(...between.map((it) => it[1]))]
+    const amid = (p: Vector2, q: Vector2, wide: number) => Math.max(p.x, q.x) + wide >= west && Math.min(p.x, q.x) - wide <= east && Math.max(p.y, q.y) + wide >= north && Math.min(p.y, q.y) - wide <= south
     for (const wall of this.#walls) {
-      const low = looks.some((position) => !isBehind(b.set(position.x, position.z), eye, wall.from, wall.to, wall.half) && hides(position, wall.bottom, wall.bottom + wall.height, (from, to) => segmentsClose(from, to, wall.from, wall.to) < wall.half + 0.15))
+      const low = amid(wall.from, wall.to, wall.half + 0.15) && looks.some((position) => !isBehind(b.set(position.x, position.z), eye, wall.from, wall.to, wall.half) && hides(position, wall.bottom, wall.bottom + wall.height, (from, to) => segmentsClose(from, to, wall.from, wall.to) < wall.half + 0.15))
       const away = wall.bottom > 0 && gone.length > 0 && onGone((wall.from.x + wall.to.x) / 2, wall.bottom, (wall.from.y + wall.to.y) / 2)
       const whole = wall.height + 0.05
       wall.cut = Math.min(wall.cut, whole)
@@ -1026,7 +1090,7 @@ export class Stage {
       const away = prop.bottom > 0.2 && gone.length > 0 && onGone(prop.at.x, prop.bottom, prop.at.y)
       prop.object.visible = !away
       if (prop.height < 1.6) continue
-      const hidden = looks.some((position) => (prop.at.x - position.x) * (eye.x - position.x) + (prop.at.y - position.z) * (eye.y - position.z) > 0 && hides(position, prop.bottom, prop.bottom + prop.height, (from, to) => segmentsClose(from, to, prop.at, prop.at) < prop.radius))
+      const hidden = amid(prop.at, prop.at, prop.radius) && looks.some((position) => (prop.at.x - position.x) * (eye.x - position.x) + (prop.at.y - position.z) * (eye.y - position.z) > 0 && hides(position, prop.bottom, prop.bottom + prop.height, (from, to) => segmentsClose(from, to, prop.at, prop.at) < prop.radius))
       prop.solid += ((hidden ? 0.3 : 1) - prop.solid) * soft
       if (Math.abs((prop.object.userData['solid'] ?? 1) - prop.solid) > 0.001) setOnAll(prop.object, 'solid', prop.solid)
     }
@@ -1065,9 +1129,10 @@ export class Stage {
     }
     this.#host(dt, now)
     const level = (this.#view ? MOODS[this.#view.mood].lamps : 1) * this.#house
-    for (const { light, info, phase } of this.#lamps) {
+    this.#moveLamps(dt)
+    for (const { light, info, phase, share } of this.#lamps) {
       const flicker = Math.sin(now * 9 + phase) * 0.5 + Math.sin(now * 17.3 + phase * 2) * 0.3 + Math.sin(now * 4.1 + phase) * 0.4
-      light.intensity = info.intensity * level * (1 + flicker * info.flicker)
+      light.intensity = info.intensity * level * share * (1 + flicker * info.flicker)
     }
     // On a hill the camera looks at the hill, not at what is inside it.
     const leading = this.#actors.get(this.#leading ?? '')
@@ -1096,6 +1161,7 @@ export class Stage {
     this.#land?.scape.update(now, this.camera.camera, this.#lamps.map((lamp) => lamp.light),
       [...this.#actors.values()].map((actor) => ({ ...actor.center, height: actor.height * (1 - actor.fallen * 0.7) })))
     if (this.#left) this.#forget()
+    this.#followSun()
     this.#shadows()
   }
   /** three.js keeps buffers for everything it has ever drawn, until its shape or its material is thrown away. Many figures share both, and
@@ -1127,8 +1193,6 @@ export class Stage {
   #shadows(): void {
     const shade = this.#shade
     const lights = this.#lamps.filter(({ light }) => light.castShadow).map(({ light }) => light)
-    const { camera } = this.camera
-    seen.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     // Whoever walks out of sight throws no shadow into the picture.
     const moving = this.#tweens.size > 0 || [...this.#actors.values()].some((actor) => actor.moving && seen.intersectsSphere(room.set(actor.object.position, 4)))
     const every = LEVELS[this.#quality].every[moving ? 0 : 1]

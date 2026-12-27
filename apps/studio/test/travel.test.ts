@@ -1,7 +1,8 @@
 // A party that leaves a scene, as a player does it.
 import { BASE_ASSETS } from '@fukuro/assets-base'
-import { groundOf, openStory, prepare, SceneSchema, travel, type Journey, type Scene } from '@fukuro/crpg'
+import { chooseCommand, groundOf, openStory, prepare, SceneSchema, travel, type Journey, type Scene } from '@fukuro/crpg'
 import { Catalog } from '@fukuro/render'
+import { currentActor } from '@fukuro/rules'
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
@@ -21,12 +22,13 @@ const scenes: Record<string, Scene> = { yard, field }
 /** A game that can go from scene to scene, like the Studio. */
 function open({ told = [], lost = false }: { told?: object[]; lost?: boolean } = {}) {
   const story = openStory(content, { definitions: told.map((data) => ({ data })) })
-  const all: { tale: Tale | null } = { tale: null }
+  const all: { tale: Tale | null; session: Session | null } = { tale: null, session: null }
   const start = (place: string, { ids, state }: { ids: Record<string, string>; state: unknown }, more: Partial<TaleOptions>) => {
     const scene = scenes[place]!
     let tale: Tale | null = null
     const screen = { setActors() {}, play: async () => {}, roll: async () => {}, skip() {}, pose() {}, setStates() {} }
     const session = new Session(content, screen as never, { scene: { ...scene, creatures: [] }, ids, state } as never)
+    all.session = session
     const go = async (journey: Journey) => {
       if (lost) return 'The bridge is gone'
       const there = scenes[journey.to]!
@@ -99,4 +101,31 @@ test('what was saved over there goes on over there, and knows the way back', asy
   game.start('field', { ids: world.ids, state: world.game }, { saved, renewed: true })
   await leave(game, 'in')
   expect(game.all.tale!.scene.name).toBe('Yard')
+})
+test('after a won fight they leave, and the dead lie there when they return', async () => {
+  const game = open()
+  await leave(game, 'out')
+  const tale = game.all.tale!
+  const goblin = tale.game.world.ids['goblin']!
+  void tale.click(tale.hitAt(tale.middleOf(goblin)!))
+  await until(game.all, () => tale.fighting)
+  expect(tale.fighting).toBe(true)
+  for (let i = 0; i < 200 && !tale.outcome; i++) {
+    const { session } = game.all
+    const { state, question } = session!.snapshot
+    if (question) await session!.reply(question.options[0]!.id)
+    else await session!.order(chooseCommand(state, currentActor(state.encounter!)!, content))
+  }
+  expect(tale.outcome).toBe('won')
+  await tale.goOn()
+  await until(game.all, () => tale.roaming)
+  await leave(game, 'in')
+  expect(game.all.tale!.scene.name).toBe('Yard')
+  expect(game.all.tale!.game.world.game.creatures[goblin]).toBeUndefined()
+  await leave(game, 'out')
+  const back = game.all.tale!
+  expect(back.scene.name).toBe('Field')
+  await until(game.all, () => back.fighting)
+  expect(back.fighting).toBe(false)
+  expect(back.game.world.ids['goblin']).toBe(goblin)
 })

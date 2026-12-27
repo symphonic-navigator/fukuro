@@ -8,6 +8,7 @@ Use this when a scene stutters, takes long to open, or when you have built somet
 |---|---|
 | `scripts/measure.ts` | Counts draws, triangles, uploads and memory for each scene, and finds what is never thrown away |
 | `packages/render/src/stage.ts` | `LEVELS`: what each level of quality spends. `#shadows`: which shadows are drawn anew |
+| `packages/render/src/nearby.ts` | What a large scene does only near the camera: the round piece of ground on which the sun throws shadows, and which lamps shine |
 | `packages/render/src/pace.ts` | `RUNGS`: the steps of the automatic quality |
 | `assets/base/src/<place>/scape.ts` | `SPEND`: what a place spends at each level |
 
@@ -38,6 +39,7 @@ Use this when a scene stutters, takes long to open, or when you have built somet
    | Something is drawn that nobody sees | `visible = false`. In a reflection: `setMirror(due, only, never)` in `cave/surfaces.ts` |
    | A picture of your own, such as a reflection, is finer than the scene | Give your `LandScape` a `resize(share)`. The stage calls it whenever the picture gets smaller or larger |
    | Every third picture takes longer | Work that comes in one lump. Let the parts take turns, as the lamps do in `#shadows` |
+   | It costs more the larger the scene is, though the picture shows the same | Something goes through all of the scene. Ask first what is in the picture, as `#clearView` and `#followSun` do in the stage |
    | Opening a scene takes long | Loops over pixels in scripts. Sort out what cannot matter before the inner loop, and check that the result stays the same bit by bit |
 
 ## Check

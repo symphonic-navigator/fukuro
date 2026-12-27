@@ -104,7 +104,7 @@ interface Run {
   question: Question | null
   depth: string[]
   version: number
-  cache: { version: number; actives: Map<string, Active[]>; borne?: Map<string, Instance[]>; listeners: Map<string, { active: Active; listener: Listener }[]> }
+  cache: { version: number; actives: Map<string, Active[]>; borne?: Map<string, Instance[]>; auras?: { other: string; active: Active }[]; listeners: Map<string, { active: Active; listener: Listener }[]> }
   statDepth: string[]
   readOnly: boolean
   /** Features that are just ending, so that none ends twice. */
@@ -237,16 +237,16 @@ export class World {
     if (known) return known
     const result = [...this.own(id)]
     cache.actives.set(id, result)
-    for (const other of this.present()) {
-      for (const active of this.own(other)) {
-        const { aura } = active.feature
-        if (!aura || (other === id ? !aura.self : !this.auraReaches(aura.affects, other, id))) continue
-        if (this.creature(other).dead || !this.holds(active.feature.when, active, {})) continue
-        const radius = aura.radius === undefined ? Infinity : this.value(aura.radius, active)
-        if (other !== id && this.distance(other, id) > radius) continue
-        const lent: Active = { ...active, feature: this.content.feature(aura.feature), bearer: id, owner: other, item: null }
-        if (this.holds(aura.when, lent, {})) result.push(lent)
-      }
+    // Who has an aura is found once for all: few have, and everybody is asked.
+    const auras = (cache.auras ??= this.present().flatMap((other) => this.own(other).filter((active) => active.feature.aura).map((active) => ({ other, active }))))
+    for (const { other, active } of auras) {
+      const aura = active.feature.aura!
+      if (other === id ? !aura.self : !this.auraReaches(aura.affects, other, id)) continue
+      if (this.creature(other).dead || !this.holds(active.feature.when, active, {})) continue
+      const radius = aura.radius === undefined ? Infinity : this.value(aura.radius, active)
+      if (other !== id && this.distance(other, id) > radius) continue
+      const lent: Active = { ...active, feature: this.content.feature(aura.feature), bearer: id, owner: other, item: null }
+      if (this.holds(aura.when, lent, {})) result.push(lent)
     }
     return result
   }
