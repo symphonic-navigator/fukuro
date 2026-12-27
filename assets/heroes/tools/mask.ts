@@ -41,6 +41,8 @@ const boneOf = points.map((_, i) => { const w = weights.getElement(i, [] as numb
 const inside = (range: Range | undefined, n: number) => !range || (n >= range[0] && n <= range[1])
 const PARTS = ['keep', 'hair', 'skin', 'cloth'] as const
 const mask = new Uint8Array(SIZE * SIZE * 3)
+/** Where the picture lies on the body. */
+const covered = new Uint8Array(SIZE * SIZE)
 const indices = primitive.getIndices()!.getArray()!
 for (let f = 0; f < indices.length; f += 3) {
   const corners = [indices[f]!, indices[f + 1]!, indices[f + 2]!]
@@ -53,8 +55,7 @@ for (let f = 0; f < indices.length; f += 3) {
     const u = ((b[1]! - c[1]!) * (x + 0.5 - c[0]!) + (c[0]! - b[0]!) * (y + 0.5 - c[1]!)) / area
     const v = ((c[1]! - a[1]!) * (x + 0.5 - c[0]!) + (a[0]! - c[0]!) * (y + 0.5 - c[1]!)) / area
     const share = [u, v, 1 - u - v]
-    // A little over the edge, or seams would show the old color.
-    if (Math.min(...share) < -0.2) continue
+    if (Math.min(...share) < -0.001) continue
     const place = [0, 1, 2].map((k) => corners.reduce((sum, corner, i) => sum + at[corner]![k]! * share[i]!, 0))
     const bone = boneOf[corners[share.indexOf(Math.max(...share))]!]!
     const pixel = (y * SIZE + x) * 3
@@ -65,6 +66,7 @@ for (let f = 0; f < indices.length; f += 3) {
     const holds = (rule: Rule) => (!rule.bones || rule.bones.includes(bone)) && inside(rule.x, place[0]!) && inside(rule.y, place[1]!) && inside(rule.z, place[2]!) && inside(rule.hue, hue) && inside(rule.sat, sat) && inside(rule.light, light)
     const part = PARTS.findIndex((name) => rules[name]?.some(holds))
     for (let k = 0; k < 3; k++) mask[pixel + k] = part === k + 1 ? 255 : 0
+    covered[pixel / 3] = 1
   }
 }
 /** Spots smaller than this many pixels inside another part belong to it: a shadow or a seam, not a patch of cloth on the skin. */
@@ -86,6 +88,19 @@ for (let start = 0; start < seen.length; start++) {
   const other = 5 - part
   if (spot.length >= SPOT || around[other]! < around[0]! + around[1]!) continue
   for (const i of spot) { mask[i * 3 + part - 1] = 0; mask[i * 3 + other - 1] = 255 }
+}
+// Between the pieces of the picture everything belongs to the nearest one. From afar the picture is read in smaller sizes, where its pieces run into what is beside them, and every seam would show the old color.
+let edge = [...covered.keys()].filter((i) => covered[i])
+while (edge.length > 0) {
+  const next: number[] = []
+  for (const i of edge) for (const step of [1, -1, SIZE, -SIZE]) {
+    const to = i + step
+    if (to < 0 || to >= covered.length || covered[to]) continue
+    covered[to] = 1
+    for (let k = 0; k < 3; k++) mask[to * 3 + k] = mask[i * 3 + k]!
+    next.push(to)
+  }
+  edge = next
 }
 const png = await sharp(Buffer.from(mask), { raw: { width: SIZE, height: SIZE, channels: 3 } }).median(5).blur(0.8).png().toBuffer()
 if (picture) await sharp(png).toFile(picture)
