@@ -1,3 +1,4 @@
+import { setUiScale } from '@fukuro/ui'
 import { watchPage } from '@fukuro/blackbox'
 import { lazy } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -12,6 +13,7 @@ import { Net } from './ui/Reports.tsx'
 
 const studio = new Studio()
 Object.assign(globalThis, { studio })
+setUiScale(studio.settings.size)
 studio.files = new OpenFiles(fileWays({ rules, stories, game: studio.game }, () => studio.refreshPicture()), readKept(recall('files', null)))
 /** Only whoever opens the files loads the editor for them. */
 const Project = lazy(() => import('./ui/Project.tsx'))

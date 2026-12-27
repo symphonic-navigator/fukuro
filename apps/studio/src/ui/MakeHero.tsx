@@ -1,7 +1,7 @@
 // The player makes a hero. The first scene of the game is the background, and the hero already stands in it. All thinking is done in game/making.ts.
 import { heroVoices, takesOf } from '@fukuro/assets-heroes'
 import { looksOf, look, ABILITIES, ABILITY_NAMES, picksOf } from '@fukuro/rules'
-import { Portrait } from '@fukuro/ui'
+import { Portrait, toUi } from '@fukuro/ui'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { BEARD_STYLES, CLOTHS, FIGURES, HAIRS, HIGHEST, LONGEST_NAME, LOWEST, POINTS, SKINS, STYLES, type Making } from '../game/making.ts'
 import { faceOf } from '../game/symbols.ts'
@@ -25,8 +25,8 @@ export function MakeHero({ studio, making }: { studio: Studio; making: Making })
   useEffect(() => {
     const cover = () => {
       const { width, height } = panel.current!.getBoundingClientRect()
-      if (innerWidth > innerHeight) studio.cover(0, width, 0, 0)
-      else studio.cover(0, 0, 0, height)
+      if (innerWidth > innerHeight) studio.cover(0, toUi(width), 0, 0)
+      else studio.cover(0, 0, 0, toUi(height))
     }
     cover()
     const watch = new ResizeObserver(cover)

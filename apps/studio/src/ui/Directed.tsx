@@ -1,4 +1,5 @@
 // What a fight is about besides blows: its goals, work that takes rounds, places that are good for something, and what enemies have in mind.
+import { toUi } from '@fukuro/ui'
 import { currentActor } from '@fukuro/rules'
 import { sentenceText, type Reading } from '@fukuro/crpg'
 import type { Point2 } from '@fukuro/render'
@@ -17,7 +18,7 @@ function Pinned({ className, where, children }: { className: string; where: (key
       for (const it of ref.current?.children ?? []) {
         const at = ask.current((it as HTMLElement).dataset['pin']!)
         ;(it as HTMLElement).style.visibility = at ? '' : 'hidden'
-        if (at) (it as HTMLElement).style.translate = `${at.x.toFixed(1)}px ${at.y.toFixed(1)}px`
+        if (at) (it as HTMLElement).style.translate = `${toUi(at.x).toFixed(1)}px ${toUi(at.y).toFixed(1)}px`
       }
       frame = requestAnimationFrame(follow)
     })

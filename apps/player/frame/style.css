@@ -1,6 +1,7 @@
 /* The looks of the Studio, with fonts of its own instead of those from the web, and the menus of a finished game. */
 @import '@fontsource/alegreya-sans/latin-400.css';
 @import '@fontsource/alegreya-sans/latin-500.css';
+@import '@fontsource/alegreya-sans/latin-500-italic.css';
 @import '@fontsource/alegreya-sans/latin-700.css';
 @import '@fontsource/alegreya-sans/latin-800.css';
 @import '@fontsource/grenze-gotisch/latin-500.css';

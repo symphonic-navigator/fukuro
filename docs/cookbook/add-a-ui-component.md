@@ -27,12 +27,22 @@ Use this when a screen needs something that `packages/ui` doesn't have yet, and 
    .ui-meter { display: block; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--ui-ink) 18%, #0009); overflow: hidden; }
    ```
 3. Whatever can be pressed is a real `<button>`. The controller then finds it by its place on the screen, without another line. If it can't be used now, set `aria-disabled` and say why in `aria-label` or `title`; don't leave it out.
-4. Fill it with content in `apps/studio/src/ui`, where rules and library meet.
+4. The player can enlarge the whole interface (**Settings, Size**). Styles need nothing for it: write `px`, `vw`, `vh` and `@media` as always, they count in the room that is left. Only code that measures the window has to convert, with the functions from `@fukuro/ui`:
+
+   | Instead of | Write |
+   |---|---|
+   | `innerWidth`, `innerHeight` | `uiWidth()`, `uiHeight()` |
+   | `event.clientX`, `getBoundingClientRect()`, `stage.toScreen()`, when it becomes a `left` or a `translate` | `toUi(…)` |
+   | `matchMedia('(min-width: …)')` | `uiWidth() >= …` and a listener for `resize`. It also comes when the size changes |
+
+   Two rectangles compared with each other need no conversion. A canvas gets its pixels from `getBoundingClientRect()`, not from `clientWidth`, or it is blurred when enlarged.
+5. Fill it with content in `apps/studio/src/ui`, where rules and library meet.
 
 ## Check
 
 - `pnpm typecheck` and `pnpm check:imports` pass. The second one fails if the library imports the rules.
 - Try it with a controller: walk onto it with the D-pad and press A.
+- Set **Settings, Size** to 150 and 200 %. Nothing may leave the window, and what follows the pointer has to stay beside it.
 
 ## Pitfalls
 

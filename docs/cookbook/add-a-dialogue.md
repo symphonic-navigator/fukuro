@@ -111,6 +111,8 @@ The people who are present in the terminal and in the check are those listed in 
 
 ## Pitfalls
 
+- The name stands beside everything that somebody says in a row. What has no voice is told: without a name and in italics. So do not write what somebody does into their lines: "She looks away." under the voice of the miller reads as if the miller said it.
+- Inside a dialogue with a `voice` every line has a voice. For something that is only told use a dialogue with `thing: true`; single lines there can have a `voice`.
 - Everything in a conversation happens on a copy, and becomes real when it ends. Something given and taken back was never there. `commit: true` on a node makes everything before it real.
 - `speaker` in a condition is the character of the player who talks. Who talks to them is the `voice`.
 - An option with a check can be tried once in the whole game. `once: no` changes that; then the player can roll until it works.

@@ -2,7 +2,7 @@
 // An item is described by what it is, so goods on a shelf that nobody owns yet work as well as the sword in a hand.
 import { differences, measures, tryOn, without, type Difference } from '@fukuro/crpg'
 import type { GameState, Item, ItemState } from '@fukuro/rules'
-import { Carrier, Changes, ItemFacts, ItemIcon, ItemSlot, type ItemSlotProps } from '@fukuro/ui'
+import { Carrier, Changes, ItemFacts, ItemIcon, ItemSlot, type ItemSlotProps, toUi } from '@fukuro/ui'
 import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
 import type { Desk, Held, ItemLike } from '../game/desk.ts'
 import { artOf, auraOf, qualityOf } from '../game/item-looks.ts'
@@ -84,7 +84,7 @@ export function HeldItem({ desk }: { desk: Desk }) {
   const ref = useRef<HTMLDivElement>(null)
   const { held } = desk
   useEffect(() => {
-    const move = (e: globalThis.PointerEvent) => { if (ref.current) { ref.current.style.transform = `translate(${e.clientX - 31}px, ${e.clientY - 31}px)`; ref.current.style.opacity = '1' } }
+    const move = (e: globalThis.PointerEvent) => { if (ref.current) { ref.current.style.transform = `translate(${toUi(e.clientX) - 31}px, ${toUi(e.clientY) - 31}px)`; ref.current.style.opacity = '1' } }
     addEventListener('pointermove', move)
     return () => removeEventListener('pointermove', move)
   }, [])

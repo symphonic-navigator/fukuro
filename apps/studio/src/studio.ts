@@ -1,4 +1,5 @@
 // The whole application without its looks: the scene being edited, the fight being played, settings, files.
+import { setUiScale, uiHeight, uiScale } from '@fukuro/ui'
 import game from 'virtual:game'
 import gameCode from 'virtual:game-code'
 import definitions from 'virtual:rules-data'
@@ -82,8 +83,8 @@ const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Mat
 
 /** The controller, as far as the screen shows it. */
 export type Side = 'log' | 'numbers' | null
-export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; karmic: boolean; speed: number; showBlocked: boolean; /** While building a region: what lies beside it. */ showAround: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** How clever those are who stand against the party. */ difficulty: 'easy' | 'normal' | 'hard'; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string }
-export const DEFAULTS: Settings = { quality: 'auto', limit: 0, karmic: false, speed: 1, showBlocked: false, showAround: true, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', difficulty: 'normal', look: '' }
+export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; karmic: boolean; speed: number; showBlocked: boolean; /** While building a region: what lies beside it. */ showAround: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** How clever those are who stand against the party. */ difficulty: 'easy' | 'normal' | 'hard'; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string; /** How large the interface is. 1: as it was drawn. */ size: number }
+export const DEFAULTS: Settings = { quality: 'auto', limit: 0, karmic: false, speed: 1, showBlocked: false, showAround: true, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', difficulty: 'normal', look: '', size: 1 }
 
 /** The game that is open, as its saves know it. */
 const PLAYED = { id: game.id, version: game.version, steps }
@@ -155,6 +156,8 @@ export class Studio {
   /** Playing and editing have different panels, so the table is fitted into the picture anew. */
   #refit = false
   #cover = { left: 0, right: 0, top: 0, bottom: 0 }
+  /** The same on the picture, which is never zoomed. */
+  get #covered() { const { left, right, top, bottom } = this.#cover; const by = uiScale(); return { left: left * by, right: right * by, top: top * by, bottom: bottom * by } }
   #listeners = new Set<() => void>()
   #version = 0
   #shownScene: Scene | null = null
@@ -343,9 +346,10 @@ export class Studio {
 
   // ---- the stage ----
 
+  /** What the interface covers at each edge, in the pixels of the styles. */
   cover(left: number, right: number, top: number, bottom: number): void {
     this.#cover = { left, right, top, bottom }
-    this.stage?.setCover(this.#cover)
+    this.stage?.setCover(this.#covered)
     // The table is fitted in when the camera is free again.
     if (this.stage?.camera.held) return
     if (this.#refit) this.stage?.camera.frame(this.editor.scene.size)
@@ -380,7 +384,7 @@ export class Studio {
       doing: this.mode === 'edit' ? 'building' : encounter && (!tale || tale.fighting) ? `fighting, round ${encounter.round}` : tale?.talk ? 'talking' : 'walking',
       seed: this.mode === 'play' ? this.seed : undefined,
       picture: stage ? `${stage.drawn.width} × ${stage.drawn.height}, ${stage.quality}${settings.quality === 'auto' ? ' (automatic)' : ''}${settings.upscale ? ', FSR' : ''}, ${stage.backend}` : 'none',
-      'graphics chip': this.#chip ?? undefined, window: `${innerWidth} × ${innerHeight} at ${devicePixelRatio}`, browser: navigator.userAgent,
+      'graphics chip': this.#chip ?? undefined, window: `${innerWidth} × ${innerHeight} at ${devicePixelRatio}, interface ${Math.round(uiScale() * 100)}%`, browser: navigator.userAgent,
       memory: memory ? `${Math.round(memory.usedJSHeapSize / 2 ** 20)} MB` : undefined, 'open for': `${Math.round(performance.now() / 1000)} s`,
     }
   }
@@ -414,7 +418,7 @@ export class Studio {
     this.#built = ''
     this.#shownScene = null
     this.backstage.rebuild()
-    stage.setCover(this.#cover)
+    stage.setCover(this.#covered)
     this.#limit()
     stage.follow = this.settings.follow
     this.quality = stage.quality
@@ -495,7 +499,7 @@ export class Studio {
       return this.#limit()
     }
     // The figure fills the height that the panel leaves free.
-    const share = Math.min(1, Math.max(0.2, 1 - (this.#cover.top + this.#cover.bottom) / innerHeight))
+    const share = Math.min(1, Math.max(0.2, 1 - (this.#cover.top + this.#cover.bottom) / uiHeight()))
     const near = `${making.near} ${share.toFixed(2)}`
     if (on?.stage === stage && on.near === near) return
     const { camera } = stage
@@ -586,6 +590,7 @@ export class Studio {
       this.stage.setQuality(part.quality)
       this.quality = this.stage.quality
     }
+    if (part.size !== undefined) setUiScale(part.size)
     if (part.limit !== undefined && this.stage) this.stage.limit = part.limit
     if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
     if (part.difficulty !== undefined && this.session) this.session.difficulty = part.difficulty

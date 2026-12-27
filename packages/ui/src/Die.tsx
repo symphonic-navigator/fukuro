@@ -1,6 +1,7 @@
 // The twenty-sided die as a part: every side painted by what it would mean.
 import { useEffect, useRef } from 'react'
 import { drawDie, falling, idle, showing, type Paint, type Rgb } from './die.ts'
+import { uiScale } from './scale.ts'
 
 /** One letter for each side from 1 to 20: `m` fails, `h` works, `c` works better than that. Without letters the die is plain. */
 export type Faces = string
@@ -43,7 +44,7 @@ export function Die({ faces, size = 120, value, fall, label }: DieProps) {
     const begin = performance.now()
     let before = begin
     let frame = requestAnimationFrame(function draw(time) {
-      const pixels = Math.round(size * ROOM * Math.min(2, devicePixelRatio))
+      const pixels = Math.round(size * ROOM * uiScale() * Math.min(2, devicePixelRatio))
       if (canvas.width !== pixels) canvas.width = canvas.height = pixels
       const step = Math.min(1, ((time - before) / 1000) * 9)
       before = time

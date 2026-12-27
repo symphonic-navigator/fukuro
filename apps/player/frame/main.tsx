@@ -1,4 +1,5 @@
 // The page inside the sandbox: the play of the Studio with the menus of a finished game around it. Whatever lasts goes through the link to the shell.
+import { setUiScale } from '@fukuro/ui'
 import { fetchFilesWith } from '@fukuro/assets-heroes'
 import { watchPage } from '@fukuro/blackbox'
 import { createRoot } from 'react-dom/client'
@@ -42,6 +43,7 @@ const studio = new Studio({
     return { version: start.game.version, engine: start.game.engine, build: start.game.built, menu: player.page ?? undefined, saves: `${player.saves.length}, kept ${lasting === 'yes' ? 'for good' : lasting === 'maybe' ? 'as long as the browser likes' : 'until the page is closed'}`, app: `${installed ? 'on the home screen' : 'in the browser'}${offline ? ', stored for playing offline' : ''}${isolated ? ', isolated' : ''}` }
   },
 })
+setUiScale(studio.settings.size)
 await watchPage(studio.recorder, PAGE)
 /** What the menus show beside the game itself. */
 export interface Around { link: Link; facts: Facts; subscribe(listener: () => void): () => void; version(): number }
@@ -74,7 +76,7 @@ function closeExtra(): boolean {
 }
 studio.menu = { get showing() { return player.pages.length > 0 || own.showing }, toggle: () => player.toggle(), back: () => (closeExtra() ? undefined : studio.making ? studio.making.cancel() : own.showing && player.pages.length <= 1 ? own.back() : player.back()) }
 
-const fit = ({ top, right, bottom, left }: Insets) => { for (const [side, n] of Object.entries({ top, right, bottom, left })) document.documentElement.style.setProperty(`--inset-${side}`, `${n}px`) }
+const fit = ({ top, right, bottom, left }: Insets) => { for (const [side, n] of Object.entries({ top, right, bottom, left })) document.documentElement.style.setProperty(`--inset-${side}`, `calc(${n}px / var(--ui-scale, 1))`) }
 fit(start.insets)
 link.listen((news) => {
   if (news.news === 'back') { if (studio.making) studio.making.cancel(); else player.back() }

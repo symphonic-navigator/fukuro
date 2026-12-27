@@ -5,13 +5,14 @@ import type { Actor } from './actors.ts'
 const STYLE = `
 .fk-labels{position:absolute;inset:0;overflow:hidden;pointer-events:none;font:600 12px/1.2 system-ui,sans-serif;user-select:none}
 .fk-label{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:2px;will-change:transform}
+.fk-label>*{zoom:var(--ui-scale,1)}
 .fk-name{color:#f3efe4;text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap;opacity:0;transition:opacity .15s}
 .fk-label.is-named .fk-name{opacity:1}
 .fk-bar{width:44px;height:5px;border-radius:3px;background:#0b0d12cc;box-shadow:0 0 0 1px #000a;overflow:hidden}
 .fk-bar>i{display:block;height:100%;border-radius:3px;transition:width .3s,background .3s}
 .fk-signs{font-size:11px;letter-spacing:1px;text-shadow:0 1px 2px #000;min-height:0}
-.fk-word{position:absolute;left:0;top:0;font-weight:800;font-size:19px;white-space:nowrap;text-shadow:0 2px 3px #000,0 0 8px #000b}
-.fk-harm{color:#ff6b57}.fk-critical{color:#ffb02e;font-size:27px}.fk-heal{color:#7fe08a}.fk-miss{color:#c9ced8;font-size:15px}.fk-good{color:#ffe08a;font-size:15px}.fk-info{color:#a9d4ff;font-size:15px}
+.fk-word{position:absolute;left:0;top:0;font-weight:800;font-size:calc(19px*var(--ui-scale,1));white-space:nowrap;text-shadow:0 2px 3px #000,0 0 8px #000b}
+.fk-harm{color:#ff6b57}.fk-critical{color:#ffb02e;font-size:calc(27px*var(--ui-scale,1))}.fk-heal{color:#7fe08a}.fk-miss{color:#c9ced8}.fk-good{color:#ffe08a}.fk-info{color:#a9d4ff}.fk-miss,.fk-good,.fk-info{font-size:calc(15px*var(--ui-scale,1))}
 `
 export type Tone = 'harm' | 'heal' | 'miss' | 'good' | 'info' | 'critical'
 
@@ -70,7 +71,7 @@ export class Labels {
       }
       if (screen) {
         const pop = t < 0.12 ? 0.6 + (t / 0.12) * 0.6 : Math.max(1, 1.2 - (t - 0.12) * 2)
-        word.node.style.transform = `translate(${screen.x}px,${screen.y - 14 - t * 42 - word.lane * 22}px) translate(-50%,-100%) scale(${pop})`
+        word.node.style.transform = `translate(${screen.x}px,calc(${screen.y - 14 - t * 42}px - ${word.lane * 1.15}em)) translate(-50%,-100%) scale(${pop})`
         word.node.style.opacity = String(t < 0.7 ? 1 : (1 - t) / 0.3)
       }
       return true

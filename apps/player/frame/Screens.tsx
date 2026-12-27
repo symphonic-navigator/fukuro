@@ -1,4 +1,5 @@
 // Everything on the screen of a finished game: the table, the panels of the play, and the menus around them.
+import { uiWidth } from '@fukuro/ui'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { GameStyles, ScreenView } from '@fukuro/game/view'
 import { Hud, Pace } from '../../studio/src/ui/App.tsx'
@@ -38,7 +39,7 @@ export function Screens(all: Shown) {
   // Behind the title nothing covers the table but the menu at its side.
   useEffect(() => {
     if (mode !== 'edit' || making) return
-    const cover = () => screens.now ? studio.cover(0, 0, 0, 0) : studio.cover(innerWidth > innerHeight ? Math.min(380, innerWidth * 0.4) : 0, 0, 0, 0)
+    const cover = () => screens.now ? studio.cover(0, 0, 0, 0) : studio.cover(innerWidth > innerHeight ? Math.min(380, uiWidth() * 0.4) : 0, 0, 0, 0)
     cover()
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)
