@@ -10,7 +10,7 @@ import { SIZES, type Ability, type DamageType, type NaturalAttack, type Weapon }
 import { notice } from './secrets.ts'
 import { endTruces, enmityOf, makeTruces, setEnmity, standing, watchTruces, type Enmity } from './sides.ts'
 import * as space from './space.ts'
-import type { AttackSlot, Encounter, Point, Turn } from './state.ts'
+import type { AttackSlot, Encounter, Fixture, Point, Turn } from './state.ts'
 import { resizeDamage, sizeOf } from './stats.ts'
 import { naturalRef, RuleError, type Query, type World } from './world.ts'
 
@@ -421,6 +421,28 @@ export function push(w: World, id: string, by: string, squares: number): void {
     w.emit('movement.entered-square', { mover: id, from: space.keyOf(from), to: space.keyOf(to) })
   }
 }
+/** The map is another one now. Whoever has lost the ground under their feet falls, and whoever stands in a wall is pushed out of it. */
+export function changeMap(w: World, map: Encounter['map']): void {
+  const encounter = fight(w)
+  const before = encounter.map
+  encounter.map = map
+  w.touch()
+  for (const id of w.present()) {
+    const at = encounter.positions[id]!
+    const gone = space.squaresAt(before, at, space.sideOf(w, id)).filter((p) => !space.isOpen(map, p))
+    if (gone.length === 0 || w.creature(id).dead) continue
+    const height = space.heightOf(before, at)
+    // With one foot still on it, they jump back.
+    const below = gone.length < space.sideOf(w, id) ** 2 ? undefined : space.floorsAt(map, at.x, at.y).filter((p) => space.heightOf(map, p) < height).sort((p, q) => space.heightOf(map, q) - space.heightOf(map, p))[0]
+    const to = space.nearestFree(w, id, below ?? at)
+    if (!to) continue
+    encounter.positions[id] = to
+    w.touch()
+    w.log({ type: 'moved', who: id, from: { ...at }, to: { ...to }, kind: 'pushed' })
+    const feet = height - space.heightOf(map, to)
+    if (feet > 0) fall(w, id, feet)
+  }
+}
 /** What the ground does to somebody who comes down on it. `skill`: they jumped, and know how to land. */
 export function fall(w: World, id: string, feet: number, skill?: string): number {
   const eased = skill !== undefined && feet >= 10 && !w.skillProblem(id, skill, 15) && w.skillCheck(id, skill, 15, { tags: ['falling'] }).success
@@ -479,10 +501,10 @@ export function newTurn(w: World, id: string, surprise: boolean): Turn {
     moved: false, stepped: false, attacks: [], hits: [], started: true,
   }
 }
-export function startCombat(w: World, positions: Record<string, Point>, map: Encounter['map'], unaware: string[], more: { enmity?: Enmity[]; first?: string | undefined } = {}): void {
+export function startCombat(w: World, positions: Record<string, Point>, map: Encounter['map'], unaware: string[], more: { enmity?: Enmity[]; first?: string | undefined; fixtures?: Record<string, Fixture>; coming?: string[]; together?: readonly (readonly string[])[] } = {}): void {
   const ids = Object.keys(positions)
   w.state.encounter = {
-    map, outcome: null, enmity: [], truces: [], gone: [], first: null, positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware, acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], waiting: [], casting: {}, winner: null,
+    map, outcome: null, enmity: [], truces: [], gone: [], first: null, positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware, acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], finished: [], fixtures: more.fixtures ?? {}, coming: more.coming ?? [], waiting: [], casting: {}, winner: null,
   }
   const encounter = w.state.encounter
   setEnmity(encounter, more.enmity ?? [])
@@ -499,9 +521,16 @@ export function startCombat(w: World, positions: Record<string, Point>, map: Enc
     refresh(w, id, 'combat')
     w.emit('combat.started', { who: id })
   }
-  for (const id of ids) encounter.order.push({ creature: id, initiative: rollInitiative(w, id) })
+  const lead = new Map((more.together ?? []).flatMap((group) => { const here = group.filter((id) => ids.includes(id)); return here.map((id) => [id, here[0]!] as const) }))
+  const rolled = new Map<string, number>()
+  for (const id of ids) {
+    const by = lead.get(id) ?? id
+    if (!rolled.has(by)) rolled.set(by, rollInitiative(w, by))
+    encounter.order.push({ creature: id, initiative: rolled.get(by)! })
+  }
   const bonus = new Map(ids.map((id) => [id, w.stat(id, 'initiative').total]))
-  encounter.order.sort((a, b) => b.initiative - a.initiative || bonus.get(b.creature)! - bonus.get(a.creature)! || (a.creature < b.creature ? -1 : 1))
+  const group = (id: string) => lead.get(id) ?? id
+  encounter.order.sort((a, b) => b.initiative - a.initiative || bonus.get(b.creature)! - bonus.get(a.creature)! || (group(a.creature) === group(b.creature) ? (a.creature < b.creature ? -1 : 1) : group(a.creature) < group(b.creature) ? -1 : 1))
   // Whoever strikes the first blow does so in the surprise round. Afterwards the dice count.
   if (encounter.surprise && more.first !== undefined && encounter.positions[more.first] && !unaware.includes(more.first)) {
     encounter.first = more.first
@@ -526,6 +555,7 @@ export function comeLate(w: World, creatures: Record<string, Point>, enmity: Enm
     if (!place) throw new RuleError(`there is no room for ${w.name(id)}`)
     encounter.positions[id] = place
     encounter.gone = encounter.gone.filter((other) => other !== id)
+    encounter.coming = encounter.coming.filter((other) => other !== id)
     w.touch()
     refresh(w, id, 'combat')
     w.emit('combat.started', { who: id })
@@ -729,6 +759,8 @@ function startTurn(w: World, id: string): boolean {
   const turn = encounter.turns[id]!
   turn.standard = Math.min(turn.standard, limits.standard)
   turn.move = Math.min(turn.move, limits.move)
+  // Still at it: this turn goes into the work, too.
+  if (encounter.casting[id]) Object.assign(turn, { standard: Math.min(0, turn.standard), move: Math.min(0, turn.move) })
   return true
 }
 function bleed(w: World, id: string): void {

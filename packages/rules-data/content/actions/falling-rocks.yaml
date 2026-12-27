@@ -1,0 +1,6 @@
+id: action.falling-rocks
+name: Falling Rocks
+text: Something heavy comes down from above, because somebody let go of a rope.
+target: { kind: burst, range: 200, size: 5 }
+save: { type: ref, dc: 15, effect: half }
+damage: [{ dice: 1d6, times: 5, type: bludgeoning }]

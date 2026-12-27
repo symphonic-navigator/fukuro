@@ -78,6 +78,7 @@ export function Dock({ studio }: { studio: Studio }) {
               ? <span className="flex items-center gap-2.5">{PIPS.map(([cost, name]) => <span key={cost} title={`${name}${options.turn[cost] >= 1 ? '' : ', used'}`} className="scale-150"><CostMark cost={cost} spent={options.turn[cost] < 1} /></span>)}</span>
               : <span className="text-dim">{score.playing ? 'The score plays' : current === selected ? 'acting' : `${current ? shown.creatures[current]?.name : 'Nobody'} acts`}</span>}
           </div>
+          {mine && options?.work && options.work.of > 1 && <button className="btn" title="What you have done so far is lost" onClick={() => commander.order({ type: 'let-go', actor: selected })}>Break it off</button>}
           {mine && options?.standUp === null && <button className="btn" title="Move action, provokes" onClick={() => commander.order({ type: 'stand-up', actor: selected })}>Stand up</button>}
         </div>
         <div className="dock-bar" data-pad="bar" role="group" aria-label={`Skills of ${person.name}`}>

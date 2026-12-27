@@ -131,7 +131,7 @@ describe('the corner by day and by night', () => {
     expect(t.world.rolls).toEqual(rolls)
   })
   it('on tiptoe everybody goes at half the pace', () => {
-    const way = (sneak: boolean) => { const t = play({ creatures: [pell([2, 2])] }); t.order({ do: 'sneak', on: sneak }); t.order({ do: 'go', who: t.id('pell'), to: t.deps.ground.locate(28, 2, 0)! }); t.pass(60); return t.at('pell').x - 2 }
+    const way = (sneak: boolean) => { const t = play({ creatures: [pell([2, 2])] }); t.order({ do: 'sneak', on: sneak }); t.order({ do: 'go', who: t.id('pell'), to: t.deps.ground.locate(28, 2.5, 0)! }); t.pass(60); return t.at('pell').x - 2.5 }
     expect(way(false)).toBeCloseTo(12)
     expect(way(true)).toBeCloseTo(6)
   })
@@ -143,12 +143,12 @@ describe('a patrol', () => {
     const t = play(rounds)
     // 12 squares at 6 squares in a round: two rounds.
     t.pass(120)
-    expect(t.at('guard')).toMatchObject({ y: 2 })
-    expect(t.at('guard').x).toBeCloseTo(16, 0)
+    expect(t.at('guard')).toMatchObject({ y: 2.5 })
+    expect(t.at('guard').x).toBeCloseTo(16.5, 0)
     t.pass(110)
-    expect(t.at('guard').y).toBeCloseTo(2, 0)
+    expect(t.at('guard').y).toBeCloseTo(2.5, 0)
     t.pass(130)
-    expect(t.at('guard').y).toBeCloseTo(14, 0)
+    expect(t.at('guard').y).toBeCloseTo(14.5, 0)
   })
   it('is where it would be if it had really walked, however long one was away', () => {
     const [walked, waited] = [play(rounds), play(rounds)]
@@ -176,7 +176,7 @@ describe('a patrol', () => {
     const open = play(door('closed'))
     open.pass(130)
     expect(open.world.objects['gate']).toBe('open')
-    expect(open.at('guard').x).toBeCloseTo(16, 0)
+    expect(open.at('guard').x).toBeCloseTo(16.5, 0)
     const shut = play(door('locked'))
     shut.pass(130)
     expect(shut.at('guard').x).toBeLessThan(9.9)
@@ -316,26 +316,26 @@ describe('round by round without a fight', () => {
   it('everybody has two moves, the world waits, and then it has its six seconds', () => {
     const g = t()
     g.order({ do: 'rounds', on: true })
-    g.order({ do: 'go', who: g.id('mira'), to: g.deps.ground.locate(28, 4, 0)! })
+    g.order({ do: 'go', who: g.id('mira'), to: g.deps.ground.locate(28.5, 4.5, 0)! })
     g.pass(200)
     const speed = look(g.world.game, content, (w) => w.stat(g.id('mira'), 'speed').total)
-    expect(g.at('mira').x - 2).toBeCloseTo((2 * speed) / 5, 1)
-    expect(g.at('pell')).toMatchObject({ x: 2, y: 6 })
-    expect(g.at('guard').x).toBeCloseTo(4, 1)
+    expect(g.at('mira').x - 2.5).toBeCloseTo((2 * speed) / 5, 1)
+    expect(g.at('pell')).toMatchObject({ x: 2.5, y: 6.5 })
+    expect(g.at('guard').x).toBeCloseTo(4.5, 1)
     expect(g.world.beat).toBe(0)
     g.order({ do: 'end-round' })
-    expect(g.at('guard').x).toBeCloseTo(10, 1)
+    expect(g.at('guard').x).toBeCloseTo(10.5, 1)
     expect(g.world.rounds).toEqual({ gone: {} })
   })
   it('going back to free time in the middle of a round, the world gets what is owed to it', () => {
     const g = t()
     g.order({ do: 'rounds', on: true })
     const speed = look(g.world.game, content, (w) => w.stat(g.id('mira'), 'speed').total)
-    g.order({ do: 'go', who: g.id('mira'), to: g.deps.ground.locate(2 + speed / 5, 4, 0)! })
+    g.order({ do: 'go', who: g.id('mira'), to: g.deps.ground.locate(2.5 + speed / 5, 4.5, 0)! })
     g.pass(100)
     g.order({ do: 'rounds', on: false })
     // Half of her way: half a round.
     expect(g.world.beat).toBe(30)
-    expect(g.at('guard').x).toBeCloseTo(7, 1)
+    expect(g.at('guard').x).toBeCloseTo(7.5, 1)
   })
 })

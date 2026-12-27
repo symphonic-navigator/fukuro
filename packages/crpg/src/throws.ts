@@ -33,6 +33,10 @@ export function throwsOf(event: GameEvent, state: GameState, content: Content): 
     const good = faces[confirm.natural - 1] === 'c'
     return [{ ...first, word: 'Critical?' }, { who, target, kind: 'confirm', title: 'To confirm', natural: confirm.natural, bonus, goal, against, faces, good, word: good ? 'Critical hit' : 'Only a hit' }]
   }
+  if (event.type === 'smashed') {
+    const { who, natural, bonus, ac: goal, faces, hit: good, label, name } = event
+    return [{ who, target: null, kind: 'attack', title: `${label}: ${name}`, natural, bonus, goal, against: 'AC', faces, good, word: good ? 'Hit' : 'Miss' }]
+  }
   if (event.type === 'save' && event.natural > 0) {
     return [{ who: event.saver, target: null, kind: 'save', title: `${SAVE_NAMES[event.save] ?? event.save} save`, natural: event.natural, bonus: event.bonus, goal: event.dc, against: 'DC', faces: event.faces, good: event.success, word: event.success ? 'Resisted' : 'Failed' }]
   }

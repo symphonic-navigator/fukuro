@@ -1,6 +1,6 @@
 // Everything a creature can be told to do in a fight. Each command first says whether it is possible.
 import { z } from 'zod'
-import { actionsOf, aimProblem, cast, castable, costOf, perform, type Aim } from './actions.ts'
+import { actionsOf, aimProblem, begin, cast, castable, costOf, lose, perform, useAction, type Aim } from './actions.ts'
 import { equip, inSlot, rest, slotsFor, unequip } from './build.ts'
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import * as combat from './combat.ts'
@@ -9,11 +9,12 @@ import { LevelUpShape, levelProblem, levelUp } from './level.ts'
 import type { Content } from './content.ts'
 import type { GameEvent } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
+import { operate, operateProblem, smash, smashProblem } from './fixtures.ts'
 import { SLOTS, type Cost, type Json, type Slot } from './schema.ts'
 import { search } from './secrets.ts'
 import { breakPeace } from './sides.ts'
 import * as space from './space.ts'
-import { BattleMapSchema, EnmitySchema, OUTCOMES, PointSchema, type Command, type GameState, type Turn } from './state.ts'
+import { BattleMapSchema, EnmitySchema, FixtureSchema, OUTCOMES, PointSchema, type Command, type GameState, type Turn } from './state.ts'
 import { QuestionSignal, Refusal, RuleError, World, type Question } from './world.ts'
 
 export type Result =
@@ -403,9 +404,51 @@ export const COMMANDS = {
       if (action.uses && !w.spend(c.actor, action.uses)) return
       if (action.provokes) combat.provoke(w, c.actor, 'casting')
       if (!w.isUp(c.actor)) return
-      const casterLevel = w.stat(c.actor, 'level').total
-      const dc = action.save?.dc === undefined ? 10 : w.value(action.save.dc, undefined, { casterLevel }, c.actor)
-      perform(w, { actor: c.actor, action, aim: c, casterLevel, dc, tags: [], level: 0 })
+      if (action.cost === '1-round') begin(w, c, action.rounds)
+      else useAction(w, c.actor, action, c)
+    },
+  }),
+  operate: command({
+    doc: 'Use a thing on a neighbouring square: throw a lever, turn a wheel, load and shoot a catapult. What it costs and does stands with the thing.',
+    schema: z.strictObject({ type: z.literal('operate'), actor, thing: z.string(), ...AimShape }),
+    turn: true,
+    problem: (w, c) => firstProblem(operateProblem(w, c as { actor: string; thing: string } & Aim), () => costProblem(w, c.actor, combat.fight(w).fixtures[c.thing]!.use!.cost)),
+    run(w, c) {
+      const { cost, action } = combat.fight(w).fixtures[c.thing]!.use!
+      pay(w, c.actor, cost)
+      if (cost === '1-round') begin(w, c, action ? w.content.action(action).rounds : 1)
+      else operate(w, c as { actor: string; thing: string } & Aim)
+    },
+  }),
+  smash: command({
+    doc: 'Strike or shoot at a thing, as a standard action. Its hardness takes a part of the damage. What breaks may go off.',
+    schema: z.strictObject({ type: z.literal('smash'), actor, thing: z.string(), weapon: z.string().optional(), thrown: z.boolean().default(false) }),
+    turn: true,
+    problem: (w, c) => firstProblem(free(w, c.actor, 'can-attack'), costProblem(w, c.actor, 'standard'), () => smashProblem(w, c.actor, c.thing, c.weapon ?? combat.mainWeapon(w, c.actor), c.thrown)),
+    run(w, c) {
+      const weapon = c.weapon ?? combat.mainWeapon(w, c.actor)
+      pay(w, c.actor, 'standard')
+      combat.triggerReady(w, 'enemy-attacks', c.actor)
+      if (w.isUp(c.actor)) smash(w, c.actor, c.thing, weapon, c.thrown)
+      if (c.thrown && w.state.items[weapon]) {
+        w.itemState(weapon).where = { at: 'ground', point: space.fromKey(combat.fight(w).fixtures[c.thing]!.squares[0]!) }
+        w.touch()
+        w.log({ type: 'item', item: weapon, creature: c.actor, change: 'dropped' })
+      }
+    },
+  }),
+  'let-go': command({
+    doc: 'Break off a work that takes rounds. The turn is free again, the work is lost.',
+    schema: z.strictObject({ type: z.literal('let-go'), actor }),
+    turn: true,
+    problem: (w, c) => (combat.fight(w).casting[c.actor] ? null : 'is not at work on anything'),
+    run(w, c) {
+      const encounter = combat.fight(w)
+      const before = encounter.turns[c.actor]!
+      // In the turn in which it was begun the turn is spent.
+      const fresh = Number((encounter.casting[c.actor] as { left?: number; of?: number }).left ?? 1) < Number((encounter.casting[c.actor] as { of?: number }).of ?? 1)
+      lose(w, c.actor)
+      if (fresh) encounter.turns[c.actor] = { ...combat.newTurn(w, c.actor, encounter.surprise), swift: before.swift }
     },
   }),
   'use-item': command({
@@ -546,15 +589,15 @@ export const COMMANDS = {
     run: (w) => combat.endTurn(w),
   }),
   'start-combat': command({
-    doc: 'Begin a fight: everyone goes to the nearest free square, initiative is rolled. The unaware miss the surprise round, and `first` strikes first in it. `enmity` says which sides are friends (0) or hate each other most (2); the others are enemies.',
-    schema: z.strictObject({ type: z.literal('start-combat'), map: BattleMapSchema, positions: z.record(z.string(), PointSchema), unaware: z.array(z.string()).default([]), enmity: z.array(EnmitySchema).default([]), first: z.string().optional() }),
+    doc: 'Begin a fight: everyone goes to the nearest free square, initiative is rolled. The unaware miss the surprise round, and `first` strikes first in it. `enmity` says which sides are friends (0) or hate each other most (2); the others are enemies. `fixtures`: things to use and to break. `coming`: who is still expected; the fight does not end before they have come. `together`: groups that roll once and act one after another.',
+    schema: z.strictObject({ type: z.literal('start-combat'), map: BattleMapSchema, positions: z.record(z.string(), PointSchema), unaware: z.array(z.string()).default([]), enmity: z.array(EnmitySchema).default([]), first: z.string().optional(), fixtures: z.record(z.string(), FixtureSchema).default({}), coming: z.array(z.string()).default([]), together: z.array(z.array(z.string())).default([]) }),
     turn: false,
     problem: (w, c) => firstProblem(
       w.state.encounter && w.state.encounter.winner === null ? 'a fight is already going on' : null,
       Object.keys(c.positions).every((id) => w.state.creatures[id]) ? null : 'someone in the list does not exist',
       () => (new Set(Object.keys(c.positions).filter((id) => w.isUp(id)).map((id) => w.creature(id).side)).size < 2 ? 'a fight needs two sides' : null),
     ),
-    run: (w, c) => combat.startCombat(w, c.positions, c.map, c.unaware, { enmity: c.enmity, first: c.first }),
+    run: (w, c) => combat.startCombat(w, c.positions, c.map, c.unaware, { enmity: c.enmity, first: c.first, fixtures: c.fixtures, coming: c.coming, together: c.together }),
   }),
   'join-combat': command({
     doc: 'Creatures come into a running fight. They roll initiative and act when the order comes to them. `sides` says on which side they fight, if it is not the one they had.',
@@ -602,20 +645,38 @@ export const COMMANDS = {
     },
   }),
   'end-combat': command({
-    doc: 'The fight is over because somebody says so: a goal has been reached, or the two sides have lost each other.',
-    schema: z.strictObject({ type: z.literal('end-combat'), winner: z.string().default('nobody'), outcome: z.enum(OUTCOMES).default('parted') }),
+    doc: 'The fight is over because somebody says so: a goal has been reached, or the two sides have lost each other. `leaves`: those who get away.',
+    schema: z.strictObject({ type: z.literal('end-combat'), winner: z.string().default('nobody'), outcome: z.enum(OUTCOMES).default('parted'), leaves: z.array(z.string()).default([]) }),
     turn: false,
     problem: (w) => (w.state.encounter && w.state.encounter.winner === null ? null : 'there is no fight going on'),
-    run: (w, c) => combat.closeCombat(w, c.winner, c.outcome),
+    run(w, c) {
+      const encounter = w.state.encounter!
+      encounter.gone.push(...c.leaves.filter((id) => encounter.positions[id] && !encounter.gone.includes(id)))
+      combat.closeCombat(w, c.winner, c.outcome)
+    },
   }),
   'change-map': command({
-    doc: 'The squares are others now: a door has opened, a bridge has come down.',
-    schema: z.strictObject({ type: z.literal('change-map'), map: BattleMapSchema }),
+    doc: 'The squares are others now: a door has opened, a bridge is gone. Whoever stood on it falls. `fixtures`: the things to use and to break, as they are now.',
+    schema: z.strictObject({ type: z.literal('change-map'), map: BattleMapSchema, fixtures: z.record(z.string(), FixtureSchema).optional() }),
     turn: false,
     problem: (w) => (w.state.encounter ? null : 'there is no fight going on'),
     run(w, c) {
-      w.state.encounter!.map = c.map
-      w.touch()
+      if (c.fixtures) w.state.encounter!.fixtures = c.fixtures
+      combat.changeMap(w, c.map)
+    },
+  }),
+  alter: command({
+    doc: 'Somebody is not the same any more: a boss begins its second phase. `gains` and `loses` are features, `heals` hit points. What they gain lasts until the fight is over.',
+    schema: z.strictObject({ type: z.literal('alter'), who: z.string(), gains: z.array(z.string()).default([]), loses: z.array(z.string()).default([]), heals: z.number().int().min(0).default(0) }),
+    turn: false,
+    problem: (w, c) => firstProblem(
+      w.state.creatures[c.who] && !w.creature(c.who).dead ? null : 'there is nobody to change',
+      () => { const missing = [...c.gains, ...c.loses].find((id) => !w.content.has(id)); return missing === undefined ? null : `there is no "${missing}"` },
+    ),
+    run(w, c) {
+      for (const id of c.loses) w.removeFeature(c.who, id, 'over')
+      for (const id of c.gains) if (!w.has(c.who, id)) w.applyFeature(c.who, id, { source: c.who, duration: 'combat' })
+      if (c.heals > 0) w.heal(c.who, c.heals, c.who)
     },
   }),
   'leave-combat': command({

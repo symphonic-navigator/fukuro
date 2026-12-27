@@ -32,6 +32,8 @@ Use this for guards who walk a round while nothing else happens.
 
 2. Nothing more. Doors on the way are opened. After a fight, or after looking for a noise, they go on with their round. Where they are depends only on the time that has passed, so after an hour away they stand where they would have walked to.
 
+3. In the Studio: select a creature, **Send on a round**, and click the points on the map.
+
 ## Check
 
 ```sh

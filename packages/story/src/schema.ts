@@ -429,6 +429,12 @@ export const SettingsSchema = z.strictObject({
   swap: z.enum(['anywhere', 'camps', 'nowhere']).default('camps'),
   /** For the game: how many companions come along at once. Without it, as many as there are. */
   'party-size': z.number().int().min(1).optional(),
+  /** For the game: simple creatures of one kind roll initiative once, and act one after another. Large fights go faster that way. */
+  'shared-initiative': z.boolean().default(false),
+  /** For the game: how much every hero sees of what goes on in the heads of enemies. 0: nothing. 1: what they are up to, and against whom. A scene can say otherwise, and heroes can see more by themselves. */
+  'mind-reading': z.number().int().min(0).max(1).default(0),
+  /** For the game: how clearly the party sees places that are good for something. A scene can say otherwise. */
+  'show-places': z.enum(['clear', 'faint', 'off']).default('faint'),
   /** Contribution → priority. Overrules what the contribution says itself. */
   priorities: z.record(z.string(), z.number()).default({}),
   /** A module that exports "host" and "casts". Without it the reference host is used. */

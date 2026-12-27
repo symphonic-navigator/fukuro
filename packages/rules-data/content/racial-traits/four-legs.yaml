@@ -4,3 +4,4 @@ text: +4 against being tripped.
 kind: racial-trait
 modifiers:
   - { stat: cmd, value: 4, when: { tag: trip } }
+rules: [{ rule: uses-things, set: false }]

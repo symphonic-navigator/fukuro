@@ -5,7 +5,7 @@ import { parseDice, parseExpr } from './expr.ts'
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
-export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait'] as const
+export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning'] as const
 export type Kind = (typeof KINDS)[number]
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const
@@ -207,6 +207,8 @@ export const ActionSchema = z.strictObject({
   id: idOf('action'),
   ...Named,
   cost: z.enum(COSTS).default('standard'),
+  /** With the cost "1-round": how many whole turns it takes. It works just before the turn after them. Damage can break it, unless it has the tag "steady". */
+  rounds: z.number().int().min(1).default(1),
   /** Doing this in someone's reach allows an attack of opportunity. */
   provokes: z.boolean().default(false),
   target: z.strictObject({
@@ -433,6 +435,18 @@ export type KindDef = z.infer<typeof KindSchema>
 /** Some manners with a name, to be put on any kind or creature. */
 export const TraitSchema = z.strictObject({ id: idOf('trait'), ...Named, values: JsonRecord.default({}), pinned: z.array(z.string()).default([]) })
 export type TraitDef = z.infer<typeof TraitSchema>
+/** Whom a place can be good for: whoever shoots, casts, strikes; whoever is badly hurt; whoever runs away; everybody. */
+export const ROLES = ['shoot', 'cast', 'strike', 'hurt', 'flee', 'any'] as const
+export type Role = (typeof ROLES)[number]
+/** What a place in a scene is good for. */
+export const MeaningSchema = z.strictObject({
+  id: idOf('meaning'), ...Named,
+  /** How much better it is to stand there, by the role. 1 is as good as everything one does in a usual round. */
+  worth: z.partialRecord(z.enum(ROLES), z.number()).default({}),
+  /** One or two characters for the map. */
+  sign: z.string().min(1).max(2).default('◆'),
+})
+export type MeaningDef = z.infer<typeof MeaningSchema>
 
 /** Something a creature can be good at. Everywhere else a skill goes by the last part of its id: "climb" for skill.climb. */
 /** Whether a roll made in passing is told to the players. */
@@ -493,9 +507,9 @@ export const LeaningSchema = z.strictObject({
 })
 export type Leaning = z.infer<typeof LeaningSchema>
 
-export type Definition = Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef
+export type Definition = Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef
 export const SCHEMAS: Record<Kind, z.ZodType> = {
   feature: FeatureSchema, action: ActionSchema, item: ItemSchema, class: ProgressionSchema, path: ProgressionSchema,
-  archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema, leaning: LeaningSchema, kind: KindSchema, trait: TraitSchema,
+  archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema, leaning: LeaningSchema, kind: KindSchema, trait: TraitSchema, meaning: MeaningSchema,
 }
 export const kindOf = (id: string): Kind | undefined => KINDS.find((kind) => id.startsWith(`${kind}.`))

@@ -184,6 +184,42 @@ export type BattleMap = z.infer<typeof BattleMapSchema>
 
 export type Command = { type: string; actor?: string; [key: string]: Json | undefined }
 
+/** Something in a fight that can be used, broken, or both. */
+export const FixtureSchema = z.strictObject({
+  name: z.string(),
+  /** Where it stands, as "x,y" or "x,y,layer". Whoever uses it stands next to one of them. */
+  squares: z.array(z.string()).min(1),
+  /** A word of its own, such as "up". A broken one is "broken". */
+  state: z.string().default('ready'),
+  use: z.strictObject({
+    cost: z.enum(['swift', 'move', 'standard', 'full-round', '1-round']).default('move'),
+    /** Which state follows on which. A state without an entry is the last one. Without the list it stays as it is, and can be used again. */
+    next: z.record(z.string(), z.string()).optional(),
+    /** What it does, as an action. */
+    action: z.string().optional(),
+    /** Where it does so. Without it, whoever uses it aims. */
+    at: PointSchema.optional(),
+    /** The state in which one can get through. Who cannot reach anybody will think of it. */
+    passage: z.string().optional(),
+    /** How often it can still be used. */
+    uses: z.number().int().optional(),
+    /** By the state it comes into: squares whose floor is gone then, and how many feet it is down from there. */
+    drops: z.record(z.string(), z.record(z.string(), z.number())).optional(),
+  }).nullable().default(null),
+  breaks: z.strictObject({
+    ac: z.number().int(), hp: z.number(), hardness: z.number().default(0),
+    /** Energy only does half to a thing, but not one of these. */
+    weak: z.array(z.string()).default([]),
+    /** What happens when it breaks, from where it stands. */
+    action: z.string().optional(),
+  }).nullable().default(null),
+  /** The sides that know of it. Null: everybody. */
+  sides: z.array(z.string()).nullable().default(null),
+  /** What using it is worth to those who are not controlled by a player, by the side, where nobody can work it out. In hit points. */
+  worth: z.record(z.string(), z.number()).default({}),
+})
+export type Fixture = z.infer<typeof FixtureSchema>
+
 const Sides = z.tuple([z.string(), z.string()])
 /** What two sides think of each other. 0: friends, 1: enemies, 2: they hate each other more than anybody else. */
 export const EnmitySchema = z.strictObject({ sides: Sides, level: z.number().int().min(0).max(2) })
@@ -209,6 +245,12 @@ export const EncounterSchema = z.strictObject({
   waiting: z.array(z.string()).default([]),
   /** Spells that take a round, by caster: they work just before the caster's next turn, unless something breaks them. */
   casting: z.record(z.string(), Data),
+  /** Things that were used, and actions and spells that took rounds, once they were finished. */
+  finished: z.array(z.strictObject({ who: z.string(), what: z.string(), round: z.number() })).default([]),
+  /** Levers, barrels, catapults, by a name of their own. */
+  fixtures: z.record(z.string(), FixtureSchema).default({}),
+  /** Who is still to come. As long as somebody is, the fight goes on. */
+  coming: z.array(z.string()).default([]),
   /** The winning side once it is over, or "nobody". */
   winner: z.string().nullable(),
   /** How it ended. Fled: nobody of the party is left standing here, and somebody got away. Parted: without a winner. */

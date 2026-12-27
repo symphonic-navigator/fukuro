@@ -29,6 +29,8 @@ Use this in code that begins fights, and in stories that have to know how one en
 
 3. Give a way out. The command `escape` takes one creature out, with `all: true` the whole side. The options say why it is not allowed. One gets away with enough distance to every enemy who can see them; the rule `escape-distance` changes how much.
 
+   If the scene plans something for the fight, `aroundFight` does all of this at once, and events, phases, goals and things as well. Call it after every command. `Stage` runs a whole fight of a scene with nobody watching: `new Stage(scene, content, footprint, { seed }).play()`.
+
 4. End it with `endFight`. Those who got away stand there again. Whoever lay on the ground when the others fled is carried off with an injury, or whatever `leftBehind` in the settings says.
 
 5. In a story, say how it goes on. `fled` and `parted` (both sides lost each other) count as `lost` if you leave them out.

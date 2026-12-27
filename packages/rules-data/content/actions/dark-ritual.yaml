@@ -1,0 +1,7 @@
+id: action.dark-ritual
+name: Dark Ritual
+text: Three rounds of murmuring, and everybody sees how far it is. A blow in the middle of it can break it.
+cost: 1-round
+rounds: 3
+target: { kind: self }
+worth: 15

@@ -1,9 +1,11 @@
 // A fight inside the running world: who takes part, who comes later, what everybody else does meanwhile, and what is left afterwards.
-import { change, execute, look, space, type AnyCommand, type BattleMap, type Content, type GameEvent, type GameState, type Point, type World } from '@fukuro/rules'
-import { cutSquares, findWay, hearing, LIGHTS, lightAt, sees, WALKER, type Location } from '@fukuro/world'
-import { layerSecrets, locationIn } from './ground.ts'
+import { change, execute, look, space, type AnyCommand, type BattleMap, type Content, type GameEvent, type GameState, type Json, type Point, type World } from '@fukuro/rules'
+import { type Squares, findWay, hearing, LIGHTS, lightAt, sees, WALKER, type Location } from '@fukuro/world'
+import { layerSecrets, standIn } from './ground.ts'
 import { goAndSee, isHidden, keepWatch, lightOf, settingsOf, unawareOf } from './meet.ts'
 import { countFight } from './experience.ts'
+import { direct, expected, type Said } from './direct.ts'
+import { fixturesOf, squaresWith, thingsAfter } from './fixtures.ts'
 import { layLoot, letGo } from './loot.ts'
 import { leaveParty, staysHome } from './party.ts'
 import { BEATS_PER_ROUND, PACE } from './beats.ts'
@@ -29,9 +31,9 @@ const keyOf = (p: Point): string => (p.layer === 0 ? `${p.x},${p.y}` : `${p.x},$
 const now = (world: StoryWorld) => ({ objects: world.objects })
 
 /** The squares as they are at this moment: doors, light, and those who take no part and stand in the way. */
-function squaresNow(world: StoryWorld, deps: RunDeps, fighting: readonly string[]): { map: BattleMap; squareFor(id: string): Point | null; squareOf: ReturnType<typeof cutSquares>['squareOf'] } {
+function squaresNow(world: StoryWorld, deps: RunDeps, fighting: readonly string[]): { map: BattleMap; squareFor(id: string): Point | null; squareOf: Squares['squareOf'] } {
   const { ground, content } = deps
-  const { map, squareOf, spots } = cutSquares(ground, now(world))
+  const { map, squareOf, spots } = squaresWith(ground, world.objects)
   const squareFor = (id: string): Point | null => {
     const at = world.places[id]
     if (!at) return null
@@ -89,11 +91,21 @@ export function beginFight(before: StoryWorld, against: readonly string[], deps:
   const strikes = opening.first !== undefined && isOurs(world, opening.first)
   const unaware = (opening.unaware ?? (strikes ? unawareOf(world, fighting.filter((id) => sides[id] !== HEROES)) : [])).filter((id) => positions[id])
   const enmity = enmities(world, deps, fighting)
-  const result = execute(state, { type: 'start-combat', map, positions, unaware: [...unaware], enmity, ...(opening.first === undefined ? {} : { first: opening.first }) }, content)
+  const fixtures = fixturesOf(world, deps, strangers(world, deps, fighting))
+  const awaited = expected(scene, world, fighting).filter((id) => !fighting.includes(id))
+  const result = execute(state, { type: 'start-combat', map, positions, unaware: [...unaware], enmity, fixtures, coming: awaited, ...(settingsOf(deps).together ? { together: alike(world, fighting) } : {}), ...(opening.first === undefined ? {} : { first: opening.first }) }, content)
   if (result.status !== 'done') return { ok: false, reason: result.status === 'rejected' ? result.reason : 'the rules ask something first' }
   const brawl: Brawl = { attacked, at: { x: centre.x, y: centre.y, layer: centre.layer }, coming, quiet: 0, round: result.state.encounter!.round, sides: Object.fromEntries(fighting.map((id) => [id, before.game.creatures[id]!.side])) }
   return { ok: true, state: result.state, events: result.events, world: { ...world, brawl } }
 }
+/** Creatures from the same stat block, on the same side. */
+function alike(world: StoryWorld, ids: readonly string[]): string[][] {
+  const kinds = new Map<string, string[]>()
+  for (const id of ids) { const { definition, side } = world.game.creatures[id]!; if (definition !== null && side !== HEROES) kinds.set(`${side} ${definition}`, [...(kinds.get(`${side} ${definition}`) ?? []), id]) }
+  return [...kinds.values()].filter((group) => group.length > 1)
+}
+/** The sides that are not the party's, whoever of them may still come. */
+const strangers = (world: StoryWorld, deps: RunDeps, ids: readonly string[]): string[] => [...new Set([...ids, ...Object.values(world.ids).filter((id) => world.game.creatures[id])].map((id) => fightSide(world, deps, id)))].filter((s) => s !== HEROES).sort()
 /** Who else takes part: those who are close right away, the others have to walk. */
 function comers(world: StoryWorld, deps: RunDeps, known: readonly string[], fighters: readonly string[], centre: Location, attacked: string | null): { here: string[]; coming: string[] } {
   const { ground, content } = deps
@@ -132,11 +144,77 @@ export function withPositions(world: StoryWorld, fought: GameState, { ground, co
 export function fightRound(before: StoryWorld, fought: GameState, deps: RunDeps): { world: StoryWorld; commands: AnyCommand[]; events: RunEvent[] } {
   const { encounter } = fought
   if (!before.brawl || !encounter || encounter.winner !== null || encounter.round <= before.brawl.round) return { world: before, commands: [], events: [] }
+  const { world, arrived, events, parted } = worldsRound(before, fought, deps)
+  return { world: { ...world, game: before.game }, commands: [...refreshed(world, fought, deps, arrived), ...joining(world, fought, deps, arrived), ...(parted ? [{ type: 'end-combat', winner: 'nobody', outcome: 'parted' } as const] : [])], events }
+}
+export interface Around {
+  world: StoryWorld
+  /** What the fight has to know, in this order. */
+  commands: AnyCommand[]
+  events: RunEvent[]
+  /** Somebody says something, or something is told. */
+  said: Said[]
+  /** For the story, as in quests and dialogues. */
+  effects: Record<string, Json>[]
+}
+/**
+ * Everything around a fight, before each turn: what has become of doors and barrels, what the world does once in a round,
+ * and what the scene has planned for this moment.
+ */
+export function aroundFight(before: StoryWorld, fought: GameState, deps: RunDeps): Around {
+  const nothing: Around = { world: before, commands: [], events: [], said: [], effects: [] }
+  const { encounter } = fought
+  if (!before.brawl || !encounter || encounter.winner !== null) return nothing
+  const { world: used, changed } = thingsAfter(before, fought, deps)
+  const events: RunEvent[] = changed.map(({ object, state }) => ({ type: 'object', object, state, by: null }))
+  let world = used
+  const entering: string[] = []
+  let parted = false
+  if (encounter.round > before.brawl.round) {
+    const round = worldsRound(world, fought, deps)
+    world = round.world
+    events.push(...round.events)
+    entering.push(...round.arrived)
+    parted = round.parted
+  }
+  const plan = direct({ ...world, game: fought }, fought, deps)
+  world = plan.world
+  entering.push(...plan.entering)
+  events.push(...plan.events)
+  if (world === before && events.length === 0 && plan.commands.length === 0 && plan.said.length === 0) return nothing
+  const moved = encounter.round > before.brawl.round || events.some((e) => e.type === 'object') || entering.length > 0
+  const commands = [...(moved ? refreshed({ ...world, game: fought }, fought, deps, entering) : []), ...joining({ ...world, game: fought }, fought, deps, entering), ...plan.commands]
+  for (const id of entering) if (world.brawl) world.brawl.sides[id] = before.game.creatures[id]!.side
+  if (parted && entering.length === 0 && expected(deps.scene, world, Object.keys(encounter.positions)).length === 0 && !plan.commands.some((c) => c.type === 'end-combat')) commands.push({ type: 'end-combat', winner: 'nobody', outcome: 'parted' })
+  return { world: { ...world, game: before.game }, commands, events, said: plan.said, effects: plan.effects }
+}
+/** The squares and the things, if they are not what the fight takes them for. */
+function refreshed(world: StoryWorld, fought: GameState, deps: RunDeps, entering: readonly string[]): AnyCommand[] {
+  const { map, positions, fixtures: old } = fought.encounter!
+  const inside = Object.keys(positions)
+  const { map: now } = squaresNow(world, deps, [...inside, ...entering])
+  const fixtures = fixturesOf(world, deps, strangers(world, deps, [...inside, ...entering]))
+  return JSON.stringify(sorted(now)) === JSON.stringify(sorted(map)) && JSON.stringify(inOrder(fixtures)) === JSON.stringify(inOrder(old)) ? [] : [{ type: 'change-map', map: now, fixtures }]
+}
+const inOrder = (value: unknown): unknown => (Array.isArray(value) ? value.map(inOrder) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, inOrder(v)])) : value)
+function joining(world: StoryWorld, fought: GameState, deps: RunDeps, entering: readonly string[]): AnyCommand[] {
+  if (entering.length === 0) return []
+  const fighters = Object.keys(fought.encounter!.positions).filter((id) => !fought.creatures[id]!.dead)
+  const { squareFor } = squaresNow(world, deps, [...fighters, ...entering])
+  const sides = Object.fromEntries(entering.map((id) => [id, fightSide(world, deps, id)]))
+  const there = new Set(fighters.map((id) => fought.creatures[id]!.side))
+  const enmity = entering.flatMap((id) => joins(world, deps, id, fighters, world.brawl!.attacked)?.enmity ?? enmities(world, deps, [...fighters, id]).filter((e) => e.sides.includes(sides[id]!) && !there.has(sides[id]!)))
+  const creatures = Object.fromEntries(entering.flatMap((id) => { const at = squareFor(id); return at ? [[id, at] as const] : [] }))
+  return [{ type: 'join-combat', creatures, enmity, sides }]
+}
+/** The six seconds of the world around a fight. */
+function worldsRound(before: StoryWorld, fought: GameState, deps: RunDeps): { world: StoryWorld; arrived: string[]; events: RunEvent[]; parted: boolean } {
+  const encounter = fought.encounter!
   const { ground, content } = deps
   const inside = new Set(Object.keys(encounter.positions))
   const draft = new Draft({ ...withPositions(before, fought, deps), game: fought }, deps)
   const { world } = draft
-  const brawl: Brawl = { ...before.brawl, round: encounter.round, sides: { ...before.brawl.sides } }
+  const brawl: Brawl = { ...before.brawl!, round: encounter.round, sides: { ...before.brawl!.sides } }
   const fighters = [...inside].filter((id) => !fought.creatures[id]!.dead)
   // Somebody may only now have come within earshot.
   const late = comers(world, deps, [...inside, ...brawl.coming, ...encounter.gone], fighters, brawl.at, brawl.attacked)
@@ -164,18 +242,9 @@ export function fightRound(before: StoryWorld, fought: GameState, deps: RunDeps)
   for (const id of brawl.coming) delete world.walks[id]
   Object.assign(world, { beat: 0, watched: clock * BEATS_PER_ROUND, game: fought })
   brawl.coming = brawl.coming.filter((id) => !arrived.includes(id))
-  const commands: AnyCommand[] = []
-  const { map, squareFor } = squaresNow(world, deps, [...inside, ...arrived])
-  if (JSON.stringify(sorted(map)) !== JSON.stringify(sorted(encounter.map))) commands.push({ type: 'change-map', map })
-  if (arrived.length > 0) {
-    const enmity = arrived.flatMap((id) => joins(world, deps, id, fighters, brawl.attacked)?.enmity ?? [])
-    for (const id of arrived) brawl.sides[id] = before.game.creatures[id]!.side
-    const creatures = Object.fromEntries(arrived.flatMap((id) => { const at = squareFor(id); return at ? [[id, at] as const] : [] }))
-    commands.push({ type: 'join-combat', creatures, enmity, sides: Object.fromEntries(arrived.map((id) => [id, fightSide(world, deps, id)])) })
-  }
+  for (const id of arrived) brawl.sides[id] = before.game.creatures[id]!.side
   brawl.quiet = inContact(fought, content) || arrived.length > 0 ? 0 : brawl.quiet + 1
-  if (brawl.quiet >= QUIET && brawl.coming.length === 0) commands.push({ type: 'end-combat', winner: 'nobody', outcome: 'parted' })
-  return { world: { ...world, game: before.game, brawl }, commands, events: draft.events }
+  return { world: { ...world, brawl }, arrived, events: draft.events, parted: brawl.quiet >= QUIET && brawl.coming.length === 0 }
 }
 const sorted = (map: BattleMap) => ({ ...map, dim: [...(map.dim ?? [])], dark: [...(map.dark ?? [])], obstacles: [...map.obstacles].sort() })
 /** Does anybody see an enemy? */
@@ -199,6 +268,7 @@ export const LEFT_BEHIND = ['carried', 'captured', 'dead'] as const
 /** After a fight: the world with everybody where it left them. Those who only fell get up, and what the fallen had lies there for whoever wants it. */
 export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): StoryWorld {
   const { ground, content, scene } = deps
+  before = thingsAfter(before, fought, deps).world
   const { brawl } = before
   const { places } = withPositions(before, fought, deps)
   const outcome = fought.encounter?.outcome ?? null
@@ -226,7 +296,7 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
   const left = [...Object.keys(brawl?.sides ?? {}), ...(brawl?.coming ?? [])].filter((id) => state.creatures[id] && !state.creatures[id].dead && !party.includes(id) && world.places[id] && isFoe(world, deps, id) && look(state, content, (w) => w.isUp(id)))
   if (outcome === 'fled') {
     // They have run as far as they could: to where they came from.
-    const starts = scene.creatures.filter((c) => party.includes(world.ids[c.key] ?? '')).map((c) => locationIn(ground, c))
+    const starts = scene.creatures.filter((c) => party.includes(world.ids[c.key] ?? '')).map((c) => standIn(ground, c))
     const far = (at: Location) => Math.min(...left.map((id) => Math.hypot(world.places[id]!.x - at.x, world.places[id]!.y - at.y)), Infinity)
     const refuge = [...starts, ...before.march.trail].sort((a, b) => far(b) - far(a))[0]
     if (refuge) for (const id of party) if (!state.creatures[id]!.dead && draft.world.places[id]) {
@@ -248,5 +318,5 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
 /** Where somebody belongs: on their round, or where the scene has put them. */
 function homeOf(world: StoryWorld, deps: RunDeps, id: string) {
   const entry = deps.scene.creatures.find((c) => world.ids[c.key] === id)
-  return entry ? freePlace({ ...world, places: {} }, deps, id, locationIn(deps.ground, entry)) : world.places[id]!
+  return entry ? freePlace({ ...world, places: {} }, deps, id, standIn(deps.ground, entry)) : world.places[id]!
 }

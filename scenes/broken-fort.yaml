@@ -1,0 +1,67 @@
+# Everything a directed fight can have, in one place. The archers come over the wall in round 3, two goblins serve a
+# catapult, and at the altar somebody is busy with something that should not be finished.
+name: The broken fort
+size: [36, 26]
+floor: floor.meadow
+ground-name: The yard
+mood: day
+mind-reading: 1
+show-places: clear
+factions:
+  rite: { name: The people of the rite, as: foe }
+groups:
+  - { key: rite, faction: rite, members: [chief, guard, champion, crew-1, crew-2, climber-1, climber-2], leader: chief }
+walls:
+  - { asset: wall.stone, from: [8, 3.5], to: [35, 3.5] }
+  - { asset: wall.brick, from: [20.5, 4.5], to: [20.5, 8.5] }
+  - { asset: wall.brick, from: [20.5, 17.5], to: [20.5, 25.5] }
+floors:
+  - { key: battlements, name: The battlements, asset: deck.stone, at: [21.5, 2], size: [27, 4], height: 10 }
+links:
+  - { kind: ladder, from: [15.5, 4.5, 0], to: [15.5, 3.5, 10] }
+  - { kind: ladder, from: [26.5, 4.5, 0], to: [26.5, 3.5, 10] }
+props:
+  - { asset: tree.oak, at: [3.5, 4.5] }
+  - { asset: tree.pine, at: [2.5, 22.5], scale: 1.2 }
+  - { asset: prop.rubble, at: [20.5, 9.6] }
+  - { asset: prop.crate, at: [12.5, 18.5], turn: 15 }
+  - { asset: prop.crate, at: [13.6, 18.8], turn: 40 }
+  - { asset: light.brazier, at: [31.5, 10.5] }
+  - { asset: light.brazier, at: [31.5, 16.5] }
+objects:
+  - { kind: device, key: altar, name: Altar, asset: prop.altar, at: [32.5, 13.5], turn: 90, cost: 1-round, action: action.dark-ritual, uses: 1, worth: 40 }
+  - { kind: device, key: catapult, name: Catapult, asset: prop.catapult, at: [31.5, 21.5], turn: 270, cost: 1-round, action: action.catapult-stone, breaks: { ac: 5, hp: 40, hardness: 5 } }
+  - { kind: barrel, key: oil-1, name: Barrel of lamp oil, at: [18.5, 11.5], breaks: { hp: 5, weak: [fire], action: action.barrel-of-fire-oil } }
+  - { kind: barrel, key: oil-2, name: Barrel of lamp oil, at: [27.5, 11.5], breaks: { hp: 5, weak: [fire], action: action.barrel-of-fire-oil } }
+  - { kind: lever, key: winch, name: Winch of the old gate, at: [12.5, 10.5], action: action.falling-rocks, target: [20, 13, 0], uses: 1 }
+places:
+  - { key: at-the-altar, name: Before the altar, means: [work], at: [31, 13.5], size: [2, 3], post: [chief], reach: 5, object: altar }
+  - { key: engine, name: Beside the catapult, means: [work], at: [31.5, 21.5], size: [5, 5], room-for: 2, post: [crew-1, crew-2], object: catapult, reach: 5 }
+  - { key: over-the-wall, name: On the battlements, means: [shoot], at: [20.5, 2], height: 10, size: [10, 2], room-for: 4 }
+  - { key: gap, name: In the gap of the wall, means: [hold], at: [20.5, 13], size: [1, 6], room-for: 3 }
+  - { key: way-out, name: Behind the fort, means: [escape], at: [34, 7], size: [2, 2], room-for: 4, shown: never }
+  - { key: crates, name: Behind the crates, means: [hide, shoot], at: [11.5, 19.5], size: [3, 1], room-for: 2 }
+creatures:
+  - { key: brana, hero: fighter 5, at: [5, 12] }
+  - { key: pell, hero: rogue 5, at: [5, 14] }
+  - { key: dagna, hero: cleric 5, at: [3, 12] }
+  - { key: iselin, hero: wizard 5, at: [3, 14] }
+  - { key: chief, name: Speaker of the Rite, hero: cleric 6, side: monsters, at: [30, 13] }
+  - { key: guard, name: Guard, hero: fighter 3, side: monsters, at: [24, 11] }
+  - { key: champion, name: Champion, hero: fighter 4, side: monsters, at: [24, 15] }
+  - { key: crew-1, name: Gunner, monster: creature.goblin, at: [30, 23] }
+  - { key: crew-2, name: Gunner, monster: creature.goblin, at: [33, 22] }
+  - { key: climber-1, name: Climber, hero: rogue 2, side: monsters, at: [17, 2], height: 10, away: true, traits: [trait.archer] }
+  - { key: climber-2, name: Climber, hero: rogue 2, side: monsters, at: [24, 2], height: 10, away: true, traits: [trait.archer] }
+fights:
+  - key: siege
+    with: [rite]
+    events:
+      - { key: the-wall, when: { round: 3 }, do: [{ say: Ropes fly over the battlements. They are coming over the wall! }, { enter: [climber-1, climber-2], at: over-the-wall }] }
+      - { key: begins, when: { begun: { who: chief, what: altar } }, do: [{ who: chief, say: Hold them off. I need three rounds! }] }
+    phases:
+      - { key: ascended, of: chief, when: { done: { who: chief, what: altar } }, traits: [trait.brute], values: { strike: 1.6 }, gains: [feature.power-of-the-rite], heals: 1, says: Now you will see what we have waited for! }
+    goals:
+      - { key: silence, text: Beat the Speaker of the Rite, when: { fallen: chief }, then: won }
+    orders:
+      - { who: champion, script: duel }

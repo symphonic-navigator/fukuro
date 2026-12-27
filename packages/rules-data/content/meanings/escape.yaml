@@ -1,0 +1,5 @@
+id: meaning.escape
+name: Way out
+text: Whoever runs away runs here.
+worth: { flee: 1 }
+sign: "➜"

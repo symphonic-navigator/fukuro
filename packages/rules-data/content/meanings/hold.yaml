@@ -1,0 +1,5 @@
+id: meaning.hold
+name: Good place to stand your ground
+text: A doorway, the top of the stairs. One can stop many here.
+worth: { strike: 0.25 }
+sign: "▲"

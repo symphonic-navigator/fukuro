@@ -26,7 +26,7 @@ describe('those at home', () => {
   it('stand where the scene says, with their pets, and are not in the way of anything', () => {
     const { world, id, deps } = make()
     expect(world.game.party.map((m) => m.as)).toEqual(['active', 'active', 'reserve'])
-    expect(world.places[id('dagna')]).toMatchObject({ x: 8, y: 6 })
+    expect(world.places[id('dagna')]).toMatchObject({ x: 8.5, y: 6.5 })
     expect(visible(world)).toEqual(expect.arrayContaining([id('dagna'), id('dog')]))
     expect(activeParty(world.game)).toEqual([id('brana'), id('pell')])
     // The leader goes away, and only the party follows.
@@ -36,7 +36,7 @@ describe('those at home', () => {
     on = gone.world
     for (let i = 0; i < 20; i++) { const next = act(on, { do: 'pass', beats: 10 }, deps); if (next.ok) on = next.world }
     expect(far(on, id('brana'), id('pell'))).toBeLessThan(4)
-    expect(on.places[id('dagna')]).toMatchObject({ x: 8, y: 6 })
+    expect(on.places[id('dagna')]).toMatchObject({ x: 8.5, y: 6.5 })
   })
   it('take no part in a fight, not even beside it', () => {
     const { world, deps, id } = make()

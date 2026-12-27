@@ -4,6 +4,7 @@ import { spellbooks } from './build.ts'
 import * as combat from './combat.ts'
 import { atHand } from './containers.ts'
 import { COMMANDS, costProblem, moveSpeed, rushProblem, tripProblem } from './commands.ts'
+import { BROKEN, fixturesFor, operateProblem, pendingWork, smashChance, smashProblem, type Work } from './fixtures.ts'
 import type { Cost } from './schema.ts'
 import * as space from './space.ts'
 import type { AttackSlot, Point, Turn } from './state.ts'
@@ -61,6 +62,10 @@ export interface Options {
   escape: string | null
   escapeAll: string | null
   search: string | null
+  /** Things to use and to break. Null: it is possible from here. `chance` is for breaking, in percent. */
+  things: { thing: string; name: string; state: string; operate: string | null; smash: string | null; chance: number | null; cost: Cost | null; aims: boolean }[]
+  /** Working on something that takes rounds. */
+  work: Work | null
 }
 
 export function optionsFor(w: World, actor: string): Options {
@@ -133,6 +138,19 @@ export function optionsFor(w: World, actor: string): Options {
     totalDefense: costProblem(w, actor, 'standard'),
     escape: tooClose(w, actor, [actor]), escapeAll: tooClose(w, actor, w.present().filter((id) => w.isUp(id) && w.isOwn(id, actor))),
     search: COMMANDS.search.problem(w, { type: 'search', actor }),
+    things: fixturesFor(w, actor).filter(([, thing]) => thing.state !== BROKEN).map(([thing, { name, state, use, breaks }]) => {
+      const action = use?.action ? w.content.action(use.action) : null
+      const aims = Boolean(action && !use?.at && action.target.kind !== 'self' && !(action.target.kind === 'burst' && action.target.range === 0))
+      const weapon = combat.mainWeapon(w, actor)
+      const smash = breaks ? (attackProblem ?? smashProblem(w, actor, thing, weapon, false)) : 'cannot be broken'
+      // Where it is aimed is asked last. Without a place, only that is missing.
+      const problem = operateProblem(w, { actor, thing })
+      return {
+        thing, name, state, aims, smash, chance: smash === null ? smashChance(w, actor, thing, weapon) : null, cost: use?.cost ?? null,
+        operate: (aims && (problem === 'needs a place' || problem === 'needs a target') ? null : problem) ?? costProblem(w, actor, use!.cost),
+      }
+    }),
+    work: pendingWork(w).find(({ who }) => who === actor) ?? null,
   }
 }
 function movement(w: World, actor: string, turn: Turn): Pick<Options, 'moves' | 'steps'> {

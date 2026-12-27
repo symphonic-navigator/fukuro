@@ -2,7 +2,7 @@
 // An enemy who notices the party begins the fight; this file only says so.
 import { change, look, notice as noticeSecrets, type World } from '@fukuro/rules'
 import { cutSquares, findWay, hearing, layRound, LIGHTS, lightAt, roundAt, sees, steer, WALKER, type Light, type Lighting, type LightSource, type Location, type Round } from '@fukuro/world'
-import { ambientOf, lampsOf, locationIn } from './ground.ts'
+import { ambientOf, lampsOf, standIn } from './ground.ts'
 import type { ScenePatrol } from './scene.ts'
 import { BEATS_PER_ROUND } from './beats.ts'
 import { freePlace, marching, placeAt, SETTINGS, walkerOf, type Draft, type Place, type RunDeps, type RunSettings } from './run.ts'
@@ -177,7 +177,7 @@ const laid = new WeakMap<ScenePatrol, Round | null>()
 export function roundOf({ scene, ground }: Pick<RunDeps, 'scene' | 'ground'>, patrol: ScenePatrol): Round | null {
   let round = laid.get(patrol)
   if (round === undefined) {
-    const points = patrol.points.map((p) => ({ at: locationIn(ground, p), wait: p.wait * 10, ...(p.do === 'stand' ? {} : { does: p.do }) }))
+    const points = patrol.points.map((p) => ({ at: standIn(ground, p), wait: p.wait * 10, ...(p.do === 'stand' ? {} : { does: p.do }) }))
     laid.set(patrol, (round = layRound(ground, { route: patrol.route, pace: patrol.pace / 5 / BEATS_PER_ROUND, points }, { objects: Object.fromEntries(scene.objects.map((o) => [o.key, o.state])) })))
   }
   return round

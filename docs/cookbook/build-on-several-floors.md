@@ -26,6 +26,8 @@ Use this for bridges, upper storeys, stairs, ladders, and everything else that l
 
    A spiral staircase is several flights with a small floor at each corner. Leave out the upper floor where somebody on the stairs needs room for the head: 6 feet. `scenes/old-watchtower.yaml` has one.
 
+   Give a floor a `name`, and the ground a `ground-name`. Players read them on their map.
+
 3. Where nobody can walk, add a link. Places are `[x, y, height]`.
 
    ```yaml
@@ -76,4 +78,4 @@ In the Studio, press **Play** and click on the upper floor.
 - "There is no way": the stairs end a little before the floor, or the headroom is less than 6 feet. Let them touch.
 - Heights are feet, places are squares. A floor at `height: 2` is one step high, not one storey.
 - Steeper than about 50 degrees is a wall. Give stairs at least one square for every 5 feet, or use a ladder.
-- The Studio shows floors, stairs and links but has no buttons for them yet. Write them into the file.
+- The Studio puts them down as well: **Floors and ways up** in the palette, best on the **Map** (M). `pnpm map <scene> --floor 1` shows an upper floor as text.

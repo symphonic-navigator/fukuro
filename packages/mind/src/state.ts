@@ -26,7 +26,7 @@ export interface Lesson { about: string; worked: number; failed: number; round: 
 export interface Reason { why: string; about?: string; points: number }
 export interface Intention {
   /** `key` is the deed with its target. */
-  what: { kind: string; key: string; label: string; target?: string }
+  what: { kind: string; key: string; label: string; target?: string; thing?: string }
   from: Point
   points: number
   because: Reason[]
@@ -45,13 +45,33 @@ export interface MindState {
   begged: boolean
   /** Its own dice. They are never those of the fight. */
   seed: number
+  /** How often a script has given it an order in this round. */
+  orders?: { round: number; times: number } | undefined
+}
+/** A spot in the scene that is good for something, as somebody who may use it sees it. */
+export interface PlaceSeen {
+  key: string
+  /** What it is good for, as ids of meanings. */
+  means: string[]
+  /** Its squares, and how many fit there. */
+  squares: string[]
+  room: number
+}
+/** Somebody has a task at a place and does not leave it: neither for a better one nor for fear. */
+export interface Post { squares: string[]; /** How far they go from it, in feet. */ reach: number }
+/** What a script says about somebody's turn: a deed that is worth more or less, or an order. Data, nothing else. */
+export interface Orders {
+  /** Points for deeds: by their kind ("cast"), the id of a spell or action, the target, the thing or the place. */
+  points?: Readonly<Record<string, number>>
+  /** Exactly this, if the rules allow it. */
+  command?: AnyCommand
 }
 /** What a group has agreed on. One mind holds it; if that one falls, it is gone. */
 export interface GroupMind { leader: string | null; target: string | null; since: number; /** The round in which the leader fell. */ broken: number | null }
 export interface Minds { by: Record<string, MindState>; groups: Record<string, GroupMind>; seed: number }
 
 /** Something somebody says or shows, that others at the table can hear and see. */
-export interface Said { who: string; what: 'lesson' | 'target' | 'leader-fell' | 'flees' | 'cornered' | 'changes-mind'; about?: string; target?: string }
+export interface Said { who: string; what: 'lesson' | 'target' | 'leader-fell' | 'flees' | 'cornered' | 'changes-mind' | 'order-refused'; about?: string; target?: string }
 export interface Thought {
   command: AnyCommand
   intention: Intention | null

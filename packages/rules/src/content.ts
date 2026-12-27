@@ -5,7 +5,7 @@ import { MOMENTS, type Moment, type Moments } from './moments.ts'
 import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo } from './registry.ts'
 import {
   ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type Feature,
-  type Item, type Kind, type KindDef, type Leaning, type Listener, type Progression, type Skill, type TraitDef, type When,
+  type Item, type Kind, type KindDef, type Leaning, type Listener, type Progression, type Skill, type MeaningDef, type TraitDef, type When,
   DAMAGE_TYPES, SCHOOLS,
 } from './schema.ts'
 import { ExperienceSchema, type Experience, type ExperienceSettings } from './experience.ts'
@@ -90,6 +90,7 @@ export interface Content {
   creature(id: string): CreatureDef
   kind(id: string): KindDef
   trait(id: string): TraitDef
+  meaning(id: string): MeaningDef
   leaning(id: string): Leaning
   readonly leanings: readonly Leaning[]
   /** The skill that counts under this name ("climb" or "skill.climb"): itself or the one that replaces it. Null if this game does without it. */
@@ -98,7 +99,7 @@ export interface Content {
   skillNames(id: string): readonly string[]
 }
 export type DefinitionOf<K extends Kind> = K extends 'feature' ? Feature : K extends 'action' ? Action : K extends 'item' ? Item
-  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : CreatureDef
+  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'meaning' ? MeaningDef : CreatureDef
 
 export class ContentError extends Error {
   readonly issues: Issue[]
@@ -467,6 +468,7 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
     creature: (id) => get(id, 'creature') as CreatureDef,
     kind: (id) => get(id, 'kind') as KindDef,
     trait: (id) => get(id, 'trait') as TraitDef,
+    meaning: (id) => get(id, 'meaning') as MeaningDef,
     leaning: (id) => get(id, 'leaning') as Leaning,
     leanings,
     skill(name) {

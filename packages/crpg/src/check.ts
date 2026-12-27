@@ -1,7 +1,7 @@
 // What is wrong with a scene that can be read: names nobody has, ways that lead nowhere, groups without a home.
 import { findWay, WALKER, type Ground } from '@fukuro/world'
 import { nameOf } from '@fukuro/story'
-import { locationIn } from './ground.ts'
+import { standIn } from './ground.ts'
 import { roundOf } from './meet.ts'
 import type { Scene } from './scene.ts'
 
@@ -39,7 +39,7 @@ export function sceneFaults(scene: Scene, ground: Ground, factions: Readonly<Rec
     }
     const round = roundOf({ scene, ground }, patrol)
     if (!round) {
-      const at = patrol.points.map((p) => locationIn(ground, p))
+      const at = patrol.points.map((p) => standIn(ground, p))
       const cut = at.findIndex((from, i) => i + 1 < at.length && !findWay(ground, from, at[i + 1]!, { objects }, { ...WALKER, keys: scene.objects.map((o) => o.key) }))
       faults.push(`${where}: there is no way from point ${cut + 1} to point ${cut + 2}.`)
       continue

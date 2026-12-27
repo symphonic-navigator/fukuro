@@ -1,7 +1,7 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, act, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, fightRound, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
-  type Coat, type Companion, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
+  SEQUENCE_OUTCOME, act, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
+  type Coat, type Companion, type FightScript, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
 } from '@fukuro/crpg'
 import { cutSquares, rememberWay, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
@@ -29,7 +29,7 @@ export interface TaleScreen {
   camera?(): SequenceCamera | null
 }
 export interface Said { id: number; /** The creature, if it is one. */ who: string | null; name: string; text: string; kind: 'said' | 'mine' | 'roll' | 'aside'; good?: boolean }
-export interface News { id: number; kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning'; title: string; text: string }
+export interface News { id: number; kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'said'; title: string; text: string }
 export type Aim =
   | { do: 'talk'; id: string; character: string }
   /** Without a character: somebody who is against the party anyway. */
@@ -73,6 +73,8 @@ export interface TaleOptions {
   saved?: SavedTale | undefined
   /** What the story can show, by the name it starts it with. */
   sequences?: Readonly<Record<string, Sequence>>
+  /** Scripts of the game that have a say in what enemies do. */
+  scripts?: readonly FightScript[]
 }
 export interface SavedTale { story: string; fighting: boolean; calm: { story: string } | null; /** Corners of squares, in saves from before people stood on places of their own. */ places?: Record<string, { x: number; y: number }> }
 export function readSavedTale(raw: unknown): SavedTale | undefined {
@@ -156,10 +158,11 @@ export class Tale {
       const places = Object.fromEntries(old.map(([id, { x, y }]) => { const half = sideOf(game.world.game, content, id) / 2; return [id, { x: x + half, y: y + half, layer: 0, height: 0, facing: 0 }] }))
       return { ...game, world: settlePlaces({ ...game.world, ids: { ...ids, ...game.world.ids }, places: { ...game.world.places, ...places } }, this.deps) }
     }
-    const { rest, swap: swapping, 'party-size': party } = story.content.settings
+    const { rest, swap: swapping, 'party-size': party, 'mind-reading': reading, 'show-places': shown, 'shared-initiative': together } = story.content.settings
     const matter = itemsThatMatter(story)
-    this.deps = { scene, ground, content, factions: factionsOf(story), settings: { rest, swap: swapping, party: party ?? null }, matters: (item) => matter.has(item) }
+    this.deps = { scene, ground, content, factions: factionsOf(story), settings: { rest, swap: swapping, party: party ?? null, reading, places: shown, together }, matters: (item) => matter.has(item), ...(options.scripts ? { scripts: options.scripts } : {}) }
     session.around = (state) => this.#around(state)
+    session.live = () => (this.fighting ? { world: this.game.world, deps: this.deps } : null)
     if (saved) {
       this.game = load(saved.story)
       this.fighting = saved.fighting && session.real.state.encounter !== null
@@ -185,6 +188,12 @@ export class Tale {
     this.session.put(this.game.world.game)
     this.#show(true)
     this.#o.changed()
+    // A scene that is one fight begins with it. After a save it is over already.
+    const foes = this.scene.begins === 'fight' && !this.#o.saved && this.scene.story === undefined ? this.people.filter((id) => isFoe(this.game.world, this.deps, id)) : []
+    if (foes.length > 0 && this.leader) {
+      this.#calm = this.game
+      return this.#fight(foes)
+    }
     await this.#go()
   }
   close(): void {
@@ -1031,15 +1040,69 @@ export class Tale {
     this.#tell([...events, ...done.events])
     this.#settle()
   }
-  /** Between two rounds of the fight: the world around it moves on. */
+  /** Before each turn: the world around the fight moves on, and what the scene has planned happens. */
   #around(state: GameState): AnyCommand[] {
     if (!this.fighting) return []
-    const { world, commands, events } = fightRound(this.game.world, state, this.deps)
+    this.session.narrate(this.session.table.troubles().map((text) => ({ who: null, text })))
+    const { world, commands, events, said, effects } = aroundFight(this.game.world, state, this.deps)
     if (world === this.game.world) return []
     this.game = { ...this.game, world }
+    this.session.narrate(said)
+    this.#proclaim(said)
     if (events.some((e) => e.type === 'object')) this.#o.screen.setStates(world.objects)
+    if (effects.length > 0) this.#meanwhile(state, effects as Effect[])
     return commands
   }
+  /** Words that are not only for the log. */
+  #proclaim(said: readonly { who: string | null; text: string }[]): void {
+    for (const { who, text } of said) this.#add('said', who === null ? '' : this.nameOf(who), text)
+  }
+  /** The story changes something while the fight goes on. The state of the fight is the one that counts. */
+  #meanwhile(state: GameState, effects: Effect[]): void {
+    const world = { ...this.game.world, game: state }
+    try {
+      const done = this.story.report({ ...this.game, world }, { world, events: [], effects })
+      const fault = done.problems.find((p) => p.severity === 'error')
+      if (fault) return this.#complain(fault.message)
+      const after = done.game.world.game
+      this.game = { ...done.game, world: { ...done.game.world, game: this.game.world.game } }
+      this.#tell(done.events)
+      if (after !== state) this.session.adopt(after)
+    } catch (error) {
+      this.#complain((error as Error).message)
+    }
+  }
+  /** What the fight is about, if it is not about beating everybody. */
+  get goals(): ReturnType<typeof goalsOf> { return this.fighting ? goalsOf(this.game.world, this.deps, this.session.snapshot.shown) : [] }
+  /** How clearly they are shown. */
+  get placesClear(): boolean { return placesHow(this.deps) === 'clear' }
+  /** What a place is good for, in words. */
+  meaningOf(place: Scene['places'][number]): string { return meaningWords(place, this.#o.content) }
+  signOf(place: Scene['places'][number]): string { const id = meaningId(place.means[0]!); return this.#o.content.has(id) ? this.#o.content.meaning(id).sign : '◆' }
+  squaresOf(place: Scene['places'][number]): string[] { return squaresOfPlace(this.deps.ground, this.now.world.objects, place) }
+  /** The squares of all places the party sees, for the ground. */
+  placeOverlay(): { squares: string[]; raised: Record<string, number> } | null {
+    if (this.showing || this.talk) return null
+    const seen = this.placesSeen
+    const key = `${seen.map((p) => p.key).join()} ${JSON.stringify(this.now.world.objects)}`
+    if (this.#shownPlaces?.key === key) return this.#shownPlaces.of
+    const squares = seen.flatMap((p) => this.squaresOf(p))
+    const { heights = {} } = squaresWith(this.deps.ground, this.now.world.objects).map
+    const of = squares.length === 0 ? null : { squares, raised: Object.fromEntries(squares.filter((s) => heights[s]).map((s) => [s, heights[s]!])) }
+    this.#shownPlaces = { key, of }
+    return of
+  }
+  #shownPlaces: { key: string; of: { squares: string[]; raised: Record<string, number> } | null } | null = null
+  /** What the heroes can read in the heads of the others. */
+  get thoughts(): Record<string, Reading> {
+    if (!this.fighting) return {}
+    const { minds, table, snapshot: { shown } } = this.session
+    if (this.#readings?.minds !== minds || this.#readings.shown !== shown) this.#readings = { minds, shown, all: minds ? readings(shown, minds, this.session.dropped, table, this.deps) : {} }
+    return this.#readings.all
+  }
+  #readings: { minds: unknown; shown: unknown; all: Record<string, Reading> } | null = null
+  /** Places that are good for something, as far as the party knows of them. */
+  get placesSeen(): Scene['places'] { return placesHow(this.deps) === 'off' ? [] : this.scene.places.filter((p) => placeShown(p, this.fighting ? this.session.snapshot.shown : this.game.world.game)) }
   async #fight(against: string[], opening = this.#opening): Promise<void> {
     this.#opening = {}
     const { changed } = this.#o
@@ -1063,6 +1126,7 @@ export class Tale {
   }
   /** After every change of the fight: is it over? */
   follow(): void {
+    this.#look()
     // Busy also while a score plays its last beat. But only what has really happened decides, never what a score hopes for.
     const { busy } = this.session.snapshot
     const { state } = this.session.real
@@ -1072,6 +1136,17 @@ export class Tale {
     // Nobody has to confirm a victory. After a defeat there is something to decide.
     if (this.outcome !== 'lost' && this.#o.linger !== undefined) this.#lingering = this.#o.linger / 1000
   }
+  /** Doors, levers and barrels look the way the picture has come to, not the way the rules are already. */
+  #look(): void {
+    if (!this.fighting) return
+    const { encounter } = this.session.snapshot.shown
+    const things = Object.fromEntries(Object.entries(encounter?.fixtures ?? {}).map(([key, { state }]) => [key, state]))
+    const key = JSON.stringify([this.game.world.objects, things])
+    if (key === this.#looked) return
+    this.#looked = key
+    this.#o.screen.setStates({ ...this.game.world.objects, ...things })
+  }
+  #looked = ''
   /** Whether the story knows what comes after losing. */
   get mayLose(): boolean {
     const { party, creatures } = this.session.real.state

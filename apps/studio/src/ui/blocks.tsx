@@ -1,0 +1,266 @@
+// The sheets of floors, stairs, things, places, patrols, groups, camps and fights, and how somebody thinks.
+import { meaningId, SceneCampSchema, SceneFightSchema, SceneFloorSchema, SceneGroupSchema, SceneLinkSchema, SceneObjectSchema, ScenePatrolSchema, ScenePlaceSchema, SceneStairsSchema, settingsFor, storeysOf, tableOf, type Scene, type SceneCreature, type SceneGroup, type SceneObject } from '@fukuro/crpg'
+import { DIALS, dialProblem, DIFFICULTIES, type Dial } from '@fukuro/mind'
+import { useMemo, useState, type ReactNode } from 'react'
+import { parse, stringify } from 'yaml'
+import { BLOCKS, type BlockKind } from '../blocks.ts'
+import { catalog, content, type Studio } from '../studio.ts'
+import { Field, Pick, Section } from './parts.tsx'
+
+interface Read { safeParse(raw: unknown): { success: boolean; data?: unknown; error?: { issues: { path: PropertyKey[]; message: string }[] } } }
+const SCHEMAS: Record<BlockKind, Read> = { floor: SceneFloorSchema, stairs: SceneStairsSchema, object: SceneObjectSchema, place: ScenePlaceSchema, patrol: ScenePatrolSchema, camp: SceneCampSchema, link: SceneLinkSchema, group: SceneGroupSchema, fight: SceneFightSchema }
+const TITLES: Record<BlockKind, string> = { floor: 'Floor', stairs: 'Stairs', object: 'Thing', place: 'Place', patrol: 'Round', camp: 'Camp', link: 'Way up', group: 'Group', fight: 'Plan of a fight' }
+const ABOUT: Record<BlockKind, string> = {
+  floor: 'Whoever is below it does not get wet. Stairs cut their own hole.', stairs: 'From the lower end to the upper end.', object: 'It has a state, and that is saved with the game.',
+  place: 'Good for something. Enemies whom it suits use it, nobody has to.', patrol: 'They walk this round while nothing happens.', camp: 'Where the party rests and changes who comes along.',
+  link: 'Something to climb, or to jump across.', group: 'They fight together, and know what the others know.', fight: 'What happens in the middle of a fight here.',
+}
+export function Num({ label, value, min, max, step = 1, onChange }: { label: string; value: number; min?: number; max?: number; step?: number; onChange: (value: number) => void }) {
+  return <Field label={label}><input key={value} className="field" type="number" aria-label={label} min={min} max={max} step={step} defaultValue={value} onBlur={(e) => { const now = e.target.valueAsNumber; if (Number.isFinite(now) && now !== value) onChange(Math.max(min ?? -Infinity, Math.min(max ?? Infinity, now))) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} /></Field>
+}
+export function Words({ label, value, empty, onChange }: { label: string; value: string; empty?: string; onChange: (value: string) => void }) {
+  return <Field label={label}><input key={value} className="field" aria-label={label} placeholder={empty} defaultValue={value} onBlur={(e) => { const now = e.target.value.trim(); if (now !== value) onChange(now) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} /></Field>
+}
+/** Some of many, as buttons. */
+function Many({ label, value, options, onChange }: { label: string; value: readonly string[]; options: { value: string; label: string; title?: string | undefined }[]; onChange: (value: string[]) => void }) {
+  return (
+    <div className="grid gap-1" role="group" aria-label={label}>
+      <span className="text-dim">{label}</span>
+      <div className="flex flex-wrap gap-1">{options.map((o) => <button key={o.value} type="button" className="btn px-2 py-0.5 text-sm" title={o.title} aria-pressed={value.includes(o.value)} onClick={() => onChange(value.includes(o.value) ? value.filter((v) => v !== o.value) : [...value, o.value])}>{o.label}</button>)}</div>
+    </div>
+  )
+}
+/** Everything about it as it stands in the file, for what has no field of its own. */
+export function AsText({ value, schema, onChange, open = false }: { value: unknown; schema: Read; onChange: (value: never) => void; open?: boolean }) {
+  const text = stringify(value, { lineWidth: 60 })
+  const [wrong, setWrong] = useState<string | null>(null)
+  return (
+    <Section title="As text" open={open}>
+      <textarea key={text} aria-label="As text" spellCheck={false} className="field min-h-48 font-mono text-[13px] leading-snug" rows={Math.min(24, text.split('\n').length + 1)} defaultValue={text} onBlur={(e) => {
+        if (e.target.value === text) return setWrong(null)
+        let raw: unknown
+        try { raw = parse(e.target.value) } catch (error) { return setWrong((error as Error).message.split('\n')[0]!) }
+        const read = schema.safeParse(raw)
+        if (!read.success) { const issue = read.error!.issues[0]!; return setWrong(`${issue.path.join('.') || 'It'}: ${issue.message}`) }
+        setWrong(null)
+        onChange(read.data as never)
+      }} />
+      {wrong && <p className="text-blood" role="alert">{wrong}</p>}
+    </Section>
+  )
+}
+const people = (studio: Studio) => studio.editor.scene.creatures.map((c) => ({ value: c.key, label: studio.editor.prepared.state.creatures[studio.editor.prepared.ids[c.key]!]?.name ?? c.key, title: c.key }))
+const groupsOf = (scene: Scene) => scene.groups.map((g) => ({ value: g.key, label: `Group ${g.key}` }))
+const named = (kind: 'action' | 'meaning' | 'kind' | 'trait') => content.ofKind(kind).map((d) => ({ value: d.id, label: d.name, title: 'text' in d ? (d.text as string | undefined) : undefined })).sort((a, b) => (a.label < b.label ? -1 : 1))
+
+export function BlockSheet({ studio, kind, index }: { studio: Studio; kind: BlockKind; index: number }) {
+  const { editor } = studio
+  const { scene } = editor
+  const it = scene[BLOCKS[kind]][index]!
+  const change = (edit: (it: never) => void) => editor.edit((s) => edit(s[BLOCKS[kind]][index] as never))
+  const replace = (value: never) => editor.edit((s) => { (s[BLOCKS[kind]] as never[])[index] = value })
+  return (
+    <div className="grid gap-2">
+      <h2 className="title text-2xl">{TITLES[kind]}{'key' in it && it.key !== undefined ? <span className="text-base text-dim"> {it.key}</span> : null}</h2>
+      <p className="text-dim">{ABOUT[kind]}</p>
+      <Fields studio={studio} kind={kind} index={index} change={change as (edit: (it: any) => void) => void} />
+      <AsText key={`${kind}${index}`} value={it} schema={SCHEMAS[kind]} onChange={replace} open={kind === 'fight'} />
+      <div className="flex flex-wrap gap-2"><button className="btn" onClick={() => editor.remove()}>Remove</button><button className="btn" onClick={() => editor.select(null)}>Back to the scene</button></div>
+    </div>
+  )
+}
+function Fields({ studio, kind, index, change }: { studio: Studio; kind: BlockKind; index: number; change: (edit: (it: any) => void) => void }) {
+  const { editor } = studio
+  const { scene } = editor
+  const assets = (...groups: ('deck' | 'stairs' | 'door' | 'prop' | 'thing')[]) => catalog.list(...groups).map((a) => ({ value: a.id, label: a.name }))
+  const looks = (value: string, ...groups: Parameters<typeof assets>) => <Field label="Looks like"><Pick label="Looks like" value={value} options={assets(...groups)} onPick={(asset) => change((x) => { x.asset = asset })} /></Field>
+  const size = (value: readonly number[]) => <>
+    <Num label="Width" value={value[0]!} min={0.5} max={80} step={0.5} onChange={(n) => change((x) => { x.size[0] = n })} />
+    <Num label="Depth" value={value[1]!} min={0.5} max={80} step={0.5} onChange={(n) => change((x) => { x.size[1] = n })} />
+  </>
+  const turn = (value: number) => <Field label="Turned"><input className="field accent-jade" type="range" min={0} max={345} step={15} value={value} aria-valuetext={`${value} degrees`} onChange={(e) => change((x) => { x.turn = Number(e.target.value) })} /></Field>
+  const height = (value: number, field = 'height', label = 'Height (ft)') => <Num label={label} value={value} min={-60} max={200} step={0.5} onChange={(n) => change((x) => { if (n === 0 && field === 'height' && kind !== 'floor') delete x.height; else x[field] = n })} />
+  const name = (value: string | undefined, empty: string) => <Words label="Name" value={value ?? ''} empty={empty} onChange={(v) => change((x) => { if (v) x.name = v; else delete x.name })} />
+  const all = [...groupsOf(scene), ...people(studio)]
+  switch (kind) {
+    case 'floor': { const f = scene.floors[index]!; return <>{name(f.name, `${f.height} ft`)}{looks(f.asset, 'deck')}{height(f.height)}{size(f.size)}{turn(f.turn)}<Num label="Thickness (ft)" value={f.thickness} min={0.2} max={10} step={0.1} onChange={(n) => change((x) => { x.thickness = n })} /></> }
+    case 'stairs': { const s = scene.stairs[index]!; return <>{looks(s.asset, 'stairs')}{height(s.bottom, 'bottom', 'From (ft)')}{height(s.top, 'top', 'Up to (ft)')}<Num label="Width" value={s.width} min={0.5} max={20} step={0.5} onChange={(n) => change((x) => { x.width = n })} /></> }
+    case 'object': return <ObjectFields studio={studio} it={scene.objects[index]!} change={change} looks={looks} name={name} turn={turn} height={height} />
+    case 'place': {
+      const p = scene.places[index]!
+      const own = p.means.filter((m) => !content.has(meaningId(m)))
+      return <>
+        {name(p.name, 'What it is good for')}
+        <Many label="Good for" value={p.means.map((m) => (content.has(meaningId(m)) ? meaningId(m) : m))} options={[...named('meaning'), ...own.map((m) => ({ value: m, label: m }))]} onChange={(v) => { if (v.length > 0) change((x) => { x.means = v.map((m) => (m.startsWith('meaning.') ? m.slice(8) : m)) }) }} />
+        {size(p.size)}{turn(p.turn)}
+        <Num label="Room for" value={p['room-for']} min={1} max={50} onChange={(n) => change((x) => { x['room-for'] = n })} />
+        <Field label="Players see it"><Pick label="Players see it" value={p.shown} options={[{ value: 'open', label: 'Always' }, { value: 'found', label: 'Once they find a secret' }, { value: 'never', label: 'Never' }]} onPick={(v) => change((x) => { x.shown = v; if (v !== 'found') delete x.secret })} /></Field>
+        {p.shown === 'found' && <Field label="Secret"><Pick label="Secret" value={p.secret ?? ''} empty="None yet" options={scene.secrets.map((s) => ({ value: s.key, label: s.name }))} onPick={(v) => change((x) => { if (v) x.secret = v; else delete x.secret })} /></Field>}
+        <Field label="Belongs to"><Pick label="Belongs to" value={p.object ?? ''} empty="Nothing" options={scene.objects.map((o) => ({ value: o.key, label: o.name ?? o.key }))} onPick={(v) => change((x) => { if (v) x.object = v; else delete x.object })} /></Field>
+        <Many label="Post of (they stay here)" value={p.post} options={all} onChange={(v) => change((x) => { x.post = v })} />
+        {p.post.length > 0 && <Num label="Go away up to (ft)" value={p.reach} min={0} max={200} step={5} onChange={(n) => change((x) => { x.reach = n })} />}
+        <Many label={p.who ? 'Only for' : 'For everybody, or only for'} value={p.who ?? []} options={all} onChange={(v) => change((x) => { if (v.length > 0) x.who = v; else delete x.who })} />
+      </>
+    }
+    case 'patrol': {
+      const p = scene.patrols[index]!
+      return <>
+        <Many label="Who walks" value={p.who} options={people(studio)} onChange={(v) => { if (v.length > 0) change((x) => { x.who = v }) }} />
+        <Field label="Way"><Pick label="Way" value={p.route} options={[{ value: 'there-and-back', label: 'There and back' }, { value: 'circle', label: 'In a circle' }]} onPick={(v) => change((x) => { x.route = v })} /></Field>
+        <Num label="Pace (ft)" value={p.pace} min={5} max={60} step={5} onChange={(n) => change((x) => { x.pace = n })} />
+        <h4 className="font-bold">Points</h4>
+        {p.points.map((q, i) => (
+          <div key={i} className="grid grid-cols-[1.4rem_1fr_4.6rem_auto_auto] items-center gap-1.5">
+            <b className="text-dim">{i + 1}</b><span className="tabular-nums">{q.at.join(', ')}{q.height ? ` at ${q.height} ft` : ''}</span>
+            <input key={q.wait} className="field px-1.5" type="number" min={0} max={600} defaultValue={q.wait} aria-label={`Seconds of rest at point ${i + 1}`} title="Seconds of rest" onBlur={(e) => { const n = e.target.valueAsNumber; if (n >= 0 && n !== q.wait) change((x) => { x.points[i].wait = n }) }} />
+            <button className="btn px-2" aria-pressed={q.do === 'look-around'} title="Looks around while resting" onClick={() => change((x) => { x.points[i].do = q.do === 'stand' ? 'look-around' : 'stand' })}>👁</button>
+            <button className="btn px-2" aria-label={`Remove point ${i + 1}`} disabled={p.points.length <= 2} onClick={() => change((x) => { x.points.splice(i, 1) })}>✕</button>
+          </div>
+        ))}
+        <button className="btn" aria-pressed={editor.tool.type === 'patrol'} onClick={() => { editor.use({ type: 'patrol', key: p.key }); if (editor.tool.type !== 'patrol') editor.select({ kind: 'patrol', index }) }}>Add points</button>
+      </>
+    }
+    case 'camp': { const c = scene.camps[index]!; return <>{name(c.name, 'Camp')}<Num label="Around it (ft)" value={c.radius} min={5} max={200} step={5} onChange={(n) => change((x) => { x.radius = n })} /><label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={c.home} onChange={(e) => change((x) => { x.home = e.target.checked })} />Those who stay at home are here</label></> }
+    case 'link': { const l = scene.links[index]!; return <>
+      <Field label="Kind"><Pick label="Kind" value={l.kind} options={[{ value: 'ladder', label: 'Ladder' }, { value: 'rope', label: 'Rope' }, { value: 'climb', label: 'Something to climb' }, { value: 'jump', label: 'A jump' }, { value: 'teleport', label: 'A portal' }]} onPick={(v) => change((x) => { x.kind = v })} /></Field>
+      <Num label="From (ft)" value={l.from[2]} step={0.5} onChange={(n) => change((x) => { x.from[2] = n })} /><Num label="Up to (ft)" value={l.to[2]} step={0.5} onChange={(n) => change((x) => { x.to[2] = n })} />
+      <Field label="Only while open"><Pick label="Only while open" value={l.through ?? ''} empty="Always" options={scene.objects.filter((o) => o.kind === 'door' || o.kind === 'trapdoor').map((o) => ({ value: o.key, label: o.name ?? o.key }))} onPick={(v) => change((x) => { if (v) x.through = v; else delete x.through })} /></Field>
+      <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={l.oneWay ?? false} onChange={(e) => change((x) => { if (e.target.checked) x.oneWay = true; else delete x.oneWay })} />Only this way</label>
+    </> }
+    case 'group': {
+      const g = scene.groups[index]!
+      return <>
+        <Many label="Members" value={g.members} options={people(studio)} onChange={(v) => { if (v.length > 0) change((x) => { x.members = v; if (!v.includes(x.leader)) delete x.leader }) }} />
+        <Field label="Leader"><Pick label="Leader" value={g.leader ?? ''} empty="Whoever can do it best" options={people(studio).filter((p) => g.members.includes(p.value))} onPick={(v) => change((x) => { if (v) x.leader = v; else delete x.leader })} /></Field>
+        <Field label="Towards us"><Pick label="Towards us" value={g.as ?? ''} empty="As its faction says" options={[{ value: 'ally', label: 'Allies' }, { value: 'neutral', label: 'They do not care' }, { value: 'foe', label: 'Enemies' }, { value: 'extreme', label: 'Enemies who hate us' }]} onPick={(v) => change((x) => { if (v) x.as = v; else delete x.as })} /></Field>
+        <MannersFields value={g} onChange={change} />
+      </>
+    }
+    case 'fight': return null
+  }
+}
+function ObjectFields({ studio, it, change, looks, name, turn, height }: { studio: Studio; it: SceneObject; change: (edit: (it: any) => void) => void; looks: (value: string, ...groups: ('door' | 'prop' | 'thing')[]) => ReactNode; name: (value: string | undefined, empty: string) => ReactNode; turn: (value: number) => ReactNode; height: (value: number) => ReactNode }) {
+  const { scene } = studio.editor
+  const states = { door: ['open', 'closed', 'locked'], trapdoor: ['open', 'closed', 'locked'], chest: ['closed', 'locked', 'open'], lever: ['up', 'down'], barrel: ['ready', 'broken'], device: ['ready', 'broken'] }[it.kind]
+  const drop = (field: string, value: unknown) => change((x) => { if (value === '' || value === undefined) delete x[field]; else x[field] = value })
+  const locks = it.kind === 'door' || it.kind === 'trapdoor' || it.kind === 'chest'
+  const others = scene.objects.filter((o) => o.key !== it.key)
+  const items = content.ofKind('item').map((i) => ({ value: i.id, label: i.name })).sort((a, b) => (a.label < b.label ? -1 : 1))
+  return <>
+    {name(it.name, it.key)}
+    {looks(it.asset, ...(it.kind === 'door' ? ['door' as const] : ['prop' as const, 'thing' as const]))}
+    <Field label="At first"><Pick label="At first" value={it.state} options={states.map((s) => ({ value: s, label: s }))} onPick={(v) => change((x) => { x.state = v })} /></Field>
+    {it.kind !== 'door' && turn(it.turn)}{height(it.height ?? 0)}
+    {locks && <>
+      <Field label="Key"><Pick label="Key" value={it['key-item'] ?? ''} empty="No key" options={items} onPick={(v) => drop('key-item', v)} /></Field>
+      <Words label="Pick the lock" value={it.dc === undefined ? '' : String(it.dc)} empty="Nobody can" onChange={(v) => drop('dc', v === '' || !Number.isInteger(Number(v)) ? undefined : Number(v))} />
+    </>}
+    {it.kind === 'chest' && <>
+      <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={it.stash} onChange={(e) => change((x) => { x.stash = e.target.checked })} />Opens what the party has at home</label>
+      <Num label="Money (gp)" value={it.money} min={0} onChange={(n) => change((x) => { x.money = n })} />
+      <h4 className="font-bold">In it</h4>
+      {it.items.map((spec, i) => <div key={i} className="flex items-center justify-between gap-2"><span>{spec.name ?? content.item(spec.item).name}</span><button className="btn px-2" aria-label="Take it out" onClick={() => change((x) => { x.items.splice(i, 1) })}>✕</button></div>)}
+      <Pick label="Put something in" value="" empty="Put something in" options={items} onPick={(v) => { if (v) change((x) => { x.items.push({ item: v }) }) }} />
+    </>}
+    {(it.kind === 'lever' || it.kind === 'device') && <>
+      <Field label="In a fight"><Pick label="In a fight" value={it.action ?? ''} empty={it.kind === 'lever' ? 'Only what it moves' : 'Nothing'} options={named('action')} onPick={(v) => drop('action', v)} /></Field>
+      <Field label="Takes"><Pick label="Takes" value={it.cost ?? ''} empty={it.kind === 'lever' ? 'A move action' : 'A standard action'} options={[{ value: 'swift', label: 'A swift action' }, { value: 'move', label: 'A move action' }, { value: 'standard', label: 'A standard action' }, { value: 'full-round', label: 'The whole turn' }, { value: '1-round', label: 'A whole round' }]} onPick={(v) => drop('cost', v)} /></Field>
+      <Words label="How often" value={it.uses === undefined ? '' : String(it.uses)} empty="As often as they like" onChange={(v) => drop('uses', Number(v) >= 1 ? Math.round(Number(v)) : undefined)} />
+      <Words label="Worth to enemies" value={it.worth === undefined ? '' : String(it.worth)} empty="They work it out" onChange={(v) => drop('worth', v === '' || Number.isNaN(Number(v)) ? undefined : Number(v))} />
+    </>}
+    {it.kind === 'lever' && <>
+      <h4 className="font-bold">When it is pulled</h4>
+      {it.does.map((d, i) => { const other = scene.objects.find((o) => o.key === d.set); return <div key={i} className="flex items-center gap-2"><span className="flex-1">{other?.name ?? d.set}</span><Pick label={`${d.set} becomes`} value={d.to} options={(other?.kind === 'lever' ? ['up', 'down'] : ['open', 'closed', 'locked']).map((s) => ({ value: s, label: s }))} onPick={(v) => change((x) => { x.does[i].to = v })} /><button className="btn px-2" aria-label="Not any more" onClick={() => change((x) => { x.does.splice(i, 1) })}>✕</button></div> })}
+      <Pick label="Moves" value="" empty="It moves something" options={others.map((o) => ({ value: o.key, label: o.name ?? o.key }))} onPick={(v) => { if (v) change((x) => { x.does.push({ set: v, to: 'open' }) }) }} />
+    </>}
+    {(it.kind === 'barrel' || it.kind === 'device') && <>
+      <Num label="Hit points" value={it.breaks?.hp ?? 0} min={0} onChange={(n) => change((x) => { if (n > 0) x.breaks = { ac: 3, hardness: 0, weak: [], ...x.breaks, hp: n }; else if (it.kind === 'device') delete x.breaks })} />
+      {it.breaks && <>
+        <Num label="Hardness" value={it.breaks.hardness} min={0} onChange={(n) => change((x) => { x.breaks.hardness = n })} />
+        <Field label="When it breaks"><Pick label="When it breaks" value={it.breaks.action ?? ''} empty="Nothing happens" options={named('action')} onPick={(v) => change((x) => { if (v) x.breaks.action = v; else delete x.breaks.action })} /></Field>
+      </>}
+    </>}
+    {(it.kind === 'lever' || it.kind === 'device' || it.kind === 'barrel') && <Field label="Who knows it"><Pick label="Who knows it" value={it.hidden === true ? 'hidden' : typeof it.hidden === 'string' ? `secret:${it.hidden}` : ''} empty="Everybody" options={[{ value: 'hidden', label: 'Only the enemies' }, ...scene.secrets.map((s) => ({ value: `secret:${s.key}`, label: `Heroes once they find ${s.name}` }))]} onPick={(v) => drop('hidden', v === '' ? undefined : v === 'hidden' ? true : v.slice(7))} /></Field>}
+  </>
+}
+
+// ---- how somebody thinks ----
+
+/** Kind, traits and settings of a creature or a group. */
+export function MannersFields({ value, onChange }: { value: Pick4; onChange: (edit: (it: any) => void) => void }) {
+  const values = value.values ?? {}
+  const set = (dial: string, now: unknown) => { if (dialProblem(dial, now) === null) onChange((x) => { x.values = { ...x.values, [dial]: now } }) }
+  const without = (dial: string) => onChange((x) => { const { [dial]: _, ...rest } = x.values ?? {}; if (Object.keys(rest).length > 0) x.values = rest; else delete x.values })
+  return (
+    <>
+      <Field label="Behaves like"><Pick label="Behaves like" value={value.kind ?? ''} empty="What it is" options={named('kind')} onPick={(v) => onChange((x) => { if (v) x.kind = v; else delete x.kind })} /></Field>
+      <Many label="Traits" value={value.traits ?? []} options={named('trait')} onChange={(v) => onChange((x) => { if (v.length > 0) x.traits = v; else delete x.traits })} />
+      {Object.entries(values).map(([dial, now]) => {
+        const known = (DIALS as Record<string, Dial>)[dial]
+        return (
+          <div key={dial} className="flex items-center gap-2" title={known?.doc}>
+            <span className="w-24 flex-none text-dim">{dial}</span>
+            {typeof now === 'number' && known?.range ? <><input type="range" className="min-w-0 flex-1 accent-jade" aria-label={dial} min={known.range[0]} max={known.range[1]} step={known.range[1] > 5 ? 1 : 0.05} value={now} onChange={(e) => set(dial, e.target.valueAsNumber)} /><b className="w-9 tabular-nums">{Math.round(now * 100) / 100}</b></>
+              : typeof now === 'boolean' ? <button type="button" className="btn flex-1" aria-pressed={now} onClick={() => set(dial, !now)}>{now ? 'Yes' : 'No'}</button>
+              : <span className="flex-1">{String(now)}</span>}
+            <button type="button" className="btn px-2" aria-label={`Without ${dial}`} onClick={() => without(dial)}>✕</button>
+          </div>
+        )
+      })}
+      <Pick label="Change a setting" value="" empty="Change a setting" options={Object.entries(DIALS as Record<string, Dial>).filter(([dial]) => !(dial in values)).map(([dial, { doc }]) => ({ value: dial, label: dial, title: doc }))} onPick={(dial) => { if (dial) set(dial, (DIALS as Record<string, Dial>)[dial]!.default) }} />
+    </>
+  )
+}
+type Pick4 = globalThis.Pick<SceneCreature & SceneGroup, 'kind' | 'traits' | 'values'>
+
+/** How a creature thinks here: what it is told, what comes of it, and from where. */
+export function MindSection({ studio, entry }: { studio: Studio; entry: SceneCreature }) {
+  const { editor } = studio
+  const { scene, prepared } = editor
+  const id = prepared.ids[entry.key]!
+  const settings = useMemo(() => { try { return settingsFor(tableOf(scene, prepared.ids, content, DIFFICULTIES[studio.settings.difficulty]), prepared.state, id) } catch { return [] } }, [scene, prepared, id, studio.settings.difficulty])
+  const round = scene.patrols.findIndex((p) => p.who.includes(entry.key))
+  const group = scene.groups.findIndex((g) => g.members.includes(entry.key))
+  return (
+    <Section title="Mind" open={false}>
+      <MannersFields value={entry} onChange={(edit) => editor.editCreature(entry.key, edit)} />
+      <div className="flex flex-wrap gap-2">
+        <button className="btn" onClick={() => (round >= 0 ? editor.select({ kind: 'patrol', index: round }) : editor.sendOut(entry.key))}>{round >= 0 ? 'Its round' : 'Send on a round'}</button>
+        <button className="btn" onClick={() => (group >= 0 ? editor.select({ kind: 'group', index: group }) : editor.makeGroup(entry.key))}>{group >= 0 ? `Group ${scene.groups[group]!.key}` : 'Make a group'}</button>
+      </div>
+      <h4 className="font-bold">Where every setting comes from</h4>
+      <div className="origins">{settings.map((s) => (
+        <details key={s.name} open={false}>
+          <summary title={s.doc}><span className={s.from.length > 1 ? '' : 'text-dim'}>{s.name}</span><b>{s.value}</b></summary>
+          <small>{s.doc}</small>
+          <ul>{s.from.map((f, i) => <li key={i}><span>{f.from}</span><span>{f.value}</span></li>)}</ul>
+          {s.pinned && <small>Pinned by {s.pinned}: the difficulty does not change it.</small>}
+        </details>
+      ))}</div>
+    </Section>
+  )
+}
+/** Everything of the scene that has a sheet of its own and is not a creature, to be picked from a list. */
+export function BlockList({ studio }: { studio: Studio }) {
+  const { editor } = studio
+  const { scene } = editor
+  const floors = storeysOf(scene)
+  const list = (kind: BlockKind, title: string, label: (it: any) => string, more?: (it: any) => string) => scene[BLOCKS[kind]].length > 0 && (
+    <Section title={`${title} (${scene[BLOCKS[kind]].length})`} open={false}>
+      {scene[BLOCKS[kind]].map((it, index) => <button key={index} className="btn justify-between" onClick={() => editor.select({ kind, index })}><span className="truncate">{label(it)}</span>{more && <span className="text-sm text-dim">{more(it)}</span>}</button>)}
+    </Section>
+  )
+  return (
+    <>
+      {list('object', 'Doors, chests and engines', (o) => o.name ?? o.key, (o) => o.state)}
+      {list('floor', 'Floors', (f) => f.name ?? floors.find((s) => s.height === f.height)?.name ?? `${f.height} ft`, (f) => `${f.height} ft`)}
+      {list('stairs', 'Stairs', (s) => catalog.assets.get(s.asset)?.name ?? s.asset, (s) => `${s.bottom} to ${s.top} ft`)}
+      {list('link', 'Ways up', (l) => l.kind)}
+      {list('place', 'Places', (p) => p.name ?? p.key, (p) => p.means.join(', '))}
+      {list('patrol', 'Rounds', (p) => p.key, (p) => `${p.points.length} points`)}
+      {list('group', 'Groups', (g) => g.key, (g) => `${g.members.length}`)}
+      {list('camp', 'Camps', (c) => c.name)}
+      {list('fight', 'Plans for fights', (f) => f.key)}
+    </>
+  )
+}

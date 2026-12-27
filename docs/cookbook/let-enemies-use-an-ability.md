@@ -31,6 +31,8 @@ Use this when you add a spell or an action, and want enemies and friends to use 
 
 4. Watch it: `pnpm sim --heroes wizard:3 --monsters "goblin*4" --why`.
 
+5. If somebody should use it at a certain moment, whatever it is worth, a plan of the scene can order it: `orders: [{ who: chief, script: use, with: { action: action.wake, from: 2 } }]`. See [add-a-fight-script.md](add-a-fight-script.md).
+
 ## Check
 
 - `pnpm validate` no longer lists it.

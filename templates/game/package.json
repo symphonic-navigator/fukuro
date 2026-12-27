@@ -16,6 +16,8 @@
     "new": "node __ENGINE__/scripts/game.ts . new",
     "explain": "node __ENGINE__/scripts/game.ts . explain",
     "validate": "node __ENGINE__/scripts/game.ts . validate",
+    "map": "node __ENGINE__/scripts/game.ts . map",
+    "game": "node __ENGINE__/scripts/game.ts",
     "sim": "node __ENGINE__/scripts/game.ts . sim"
   },
   "dependencies": {

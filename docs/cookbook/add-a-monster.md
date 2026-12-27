@@ -14,7 +14,7 @@ Use this for any creature that fights: beasts, the dead, devils, archons, elemen
 ## Steps
 
 1. Look for something similar: `ls packages/rules-data/content/creatures`. `pnpm new creature "Marsh Toad"` writes an animal to start from.
-2. Fill it in. Numbers that follow from others are left out:
+2. Fill it in. Numbers that follow from others are left out. `type` is a word of the rulebook, such as `animal`, `construct`, `dragon`, `humanoid`, `magical beast`, `outsider`, `undead` or `vermin`. If there is a `kind` of that name, it thinks like that unless you say otherwise:
 
    ```yaml
    id: creature.marsh-toad
@@ -85,6 +85,6 @@ pnpm dev                                                        # /gallery.html?
 - Without `feature.natural-weapons` it counts as unarmed and gives away attacks of opportunity.
 - `secondary: true` belongs to attacks that go along with others. Leave it away for the only attack.
 - A resource is there again in the next fight only with `per: combat`; with `per: rest` it waits for the night.
-- There are no heights in a fight. Creatures that fly have their flying speed as `speed`, and `feature.flight`.
+- Creatures cannot leave the ground in a fight, although the scene can have floors above each other. Those that fly have their flying speed as `speed`, and `feature.flight`.
 - Small creatures with damage reduction and fast healing make long fights, because low heroes hardly get through. `pnpm balance` shows only who wins, so read one fight with `pnpm sim` too.
 - Only open game content, and nothing from other games.

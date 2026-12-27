@@ -1,0 +1,5 @@
+id: meaning.shoot
+name: Good place to shoot
+text: A wide view, and nobody comes near quickly.
+worth: { shoot: 0.35, cast: 0.2 }
+sign: "➶"

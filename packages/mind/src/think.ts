@@ -1,10 +1,11 @@
 // How somebody decides. It gathers what can be done from where, judges it roughly, looks closely at the best,
 // throws out nonsense, and draws: first what to do, then from where. An intention holds until something happens.
-import { atPeace, canReach, chargePath, look, mainWeapon, optionsFor, profile, space, weaponsOf, type AnyCommand, type Content, type Feature, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
+import { atPeace, canReach, chargePath, isNextTo, look, mainWeapon, nextState, operateProblem, optionsFor, smashProblem, whyNot, profile, space, weaponsOf, type AnyCommand, type Content, type Feature, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
 import { aims, attackWorth, dangerMap, isCast, merit, outputOf, placeWorth, useProblem, useWorth, zones, type Danger, type Deed, type Judge } from './judge.ts'
+import { atPost, thingDeeds, thingFits, thingWorth, toPost, wayOut } from './places.ts'
 import { EARSHOT, imagine, learn, perceive, usual, type Guess } from './perceive.ts'
-import { draw, hash, newMind, type GroupMind, type Intention, type Minds, type MindState, type Reason, type Said, type Thought } from './state.ts'
+import { draw, hash, newMind, type GroupMind, type Intention, type Minds, type MindState, type Orders, type PlaceSeen, type Post, type Reason, type Said, type Thought } from './state.ts'
 
 /** What is needed to think for the creatures of a game. */
 export interface Table {
@@ -13,8 +14,13 @@ export interface Table {
   dials(w: World, id: string): Dials
   /** Who belongs together, and who leads them. Without it everybody on one side does. */
   groupOf?(id: string): { key: string; leader?: string | null } | null
+  /** The places it may use, and the one it is bound to. */
+  places?(w: World, id: string): PlaceSeen[]
+  postOf?(w: World, id: string): Post | null
+  /** What a script has to say, on the thread of the game. It only gets to read. */
+  orders?(w: World, id: string): Orders | null
 }
-interface Candidate { deed: Deed; how: 'stay' | 'step' | 'move'; at: Point; path: Point[]; points: number; because: Reason[] }
+interface Candidate { deed: Deed; how: 'stay' | 'step' | 'move'; at: Point; path: Point[]; points: number; because: Reason[]; /** There is no way to them at all. */ blocked?: boolean }
 
 const clamp = (x: number, low: number, high: number): number => Math.min(high, Math.max(low, x))
 const copy = (minds: Minds): Minds => structuredClone(minds)
@@ -60,10 +66,12 @@ function deedsOf(j: Judge, o: Options, fresh: boolean): Deed[] {
     const action = w.content.action(potion.action)
     if (potion.problem === null && action.heal && !w.rule(me, 'heals-from-negative')) deed({ kind: 'item', key: potion.item, label: potion.name, target: me, takes: 'standard', range: null, weapon: potion.item })
   }
+  for (const thing of o.things) deeds.push(...thingDeeds(j, thing, o))
   if (standard) deed({ kind: 'defend', key: 'defend', label: 'Defends', takes: 'standard', range: null })
   return deeds
 }
 const rangeFits = (j: Judge, deed: Deed, at: Point, side: number): boolean => {
+  if (deed.thing !== undefined) return thingFits(j, deed, at, side)
   if (!deed.range || deed.target === undefined) return true
   const m = space.map(j.w)
   const [from, to] = [space.squaresAt(m, at, side), space.squaresOf(j.w, deed.target)]
@@ -71,9 +79,10 @@ const rangeFits = (j: Judge, deed: Deed, at: Point, side: number): boolean => {
   return space.distanceOf(m, from, to) <= deed.range.max
 }
 /** The worth of a deed from where the creature stands in its imagination right now. */
-function worthOf(j: Judge, deed: Deed): { points: number; because: Reason[] } {
+function worthOf(j: Judge, deed: Deed, roughly = false): { points: number; because: Reason[] } {
   const { w, me } = j
   if (deed.kind === 'attack' || deed.kind === 'full-attack' || deed.kind === 'charge') return attackWorth(j, deed)
+  if (deed.kind === 'operate' || deed.kind === 'smash') return thingWorth(j, deed, roughly)
   if (deed.kind === 'use' && w.content.action(deed.option!.id).handler === 'break-free') return { points: 0.3, because: [{ why: 'stuck', points: 0.3 }] }
   if (deed.kind === 'cast' || deed.kind === 'use') return useWorth(j, { option: deed.option!, aim: deed.aim! })
   if (deed.kind === 'item') {
@@ -89,6 +98,8 @@ function impossible(j: Judge, deed: Deed): boolean {
   const { w, me } = j
   if (deed.kind === 'attack') return canReach(w, me, deed.target!, deed.weapon!, deed.thrown) !== null
   if (deed.kind === 'full-attack') return !weaponsOf(w, me).some((ref) => canReach(w, me, deed.target!, ref) === null)
+  if (deed.kind === 'operate') return operateProblem(w, { actor: me, thing: deed.thing!, ...deed.aim }) !== null
+  if (deed.kind === 'smash') return smashProblem(w, me, deed.thing!, deed.weapon!, false) !== null
   if (deed.kind === 'cast' || deed.kind === 'use') return useProblem(j, { option: deed.option!, aim: deed.aim! }) !== null
   return false
 }
@@ -101,7 +112,8 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
   const start = positions[me]!
   const side = space.sideOf(w, me)
   const danger = dangerMap(j)
-  const place = (at: Point) => placeWorth(j, danger, at, false).points
+  // Whoever thinks of cover thinks of it before choosing where to go, not only when already there.
+  const place = (at: Point) => placeWorth(j, danger, at, dials.tactics >= 0.5).points
   const marked = zones(w)
   const webs = (path: readonly Point[]) => (marked.size === 0 ? 0 : path.filter((p) => marked.has(space.keyOf(p))).length > 0 ? 0.6 * Math.max(0.3, dials.tactics) : 0)
   const leaving = (path: readonly Point[]) => (path.length === 0 ? 0 : danger.blows([start, ...path])) * (0.1 + 1.1 * dials.tactics) * clamp(0.5 + dials.caution, 0.6, 1.2)
@@ -109,9 +121,9 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
     { how: 'stay', at: start, path: [], cost: 0, provokes: false, place: place(start) },
     ...o.steps.map((at): Spot => ({ how: 'step', at, path: [at], cost: 5, provokes: false, place: place(at) - 0.01 })),
     ...(o.turn.move >= 1 ? o.moves.filter((m) => m.actions === 1).map((m): Spot => ({ how: 'move', at: m.at, path: m.path, cost: m.cost, provokes: m.provokes, place: place(m.at) - 0.01 - m.cost * 0.0005 - (m.provokes ? leaving(m.path) : 0) - webs(m.path) })) : []),
-  ] as Spot[]).sort((a, b) => b.place - a.place)
+  ] as Spot[]).filter((s) => s.how === 'stay' || atPost(j, s.at, side)).sort((a, b) => b.place - a.place)
   const deeds = deedsOf(j, o, fresh)
-  for (const deed of deeds) Object.assign(deed, { base: worthOf(j, deed).points })
+  for (const deed of deeds) Object.assign(deed, { base: worthOf(j, deed, true).points + nudge(j, deed) })
 
   // Roughly: the worth of the deed as if it could be done from here, and the worth of the place.
   const rough: { deed: Deed; spot: Spot; points: number }[] = []
@@ -154,7 +166,10 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
     positions[me] = spot.at
     w.touch()
     if (!impossible(j, deed)) {
-      const { points, because } = worthOf(j, deed)
+      const { points: plain, because } = worthOf(j, deed)
+      const more = nudge(j, deed)
+      const points = plain + more
+      if (more !== 0) because.push({ why: 'script', points: more })
       // A charge ends somewhere else than it begins.
       const run = deed.kind === 'charge' ? chargePath(w, me, deed.target!) : null
       const there = placeWorth(j, danger, Array.isArray(run) ? run.at(-1)! : spot.at, true)
@@ -186,6 +201,7 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
   const reachable = found.some((c) => c.points > 0 && c.deed.kind !== 'defend' && (c.deed.kind !== 'cast' || dials.strike < 1))
   if ((o.turn.move >= 1 || o.turn.standard >= 1) && !o.turn.moved && o.moves.length > 0 && (!reachable || (dials.distance > 0 && found.every((c) => c.points < 0.25))) && w.rule(me, 'can-move')
     // Whoever fights from afar has done enough for this turn.
+    && j.post === null
     && (o.turn.standard >= 1 || (dials.distance === 0 && !profile(w, me, mainWeapon(w, me)).ranged && !o.spells.some((s) => s.level > 0 && s.left > 0)))) found.push(...approaches(j, o, danger))
   // Those who like it far away use what is left of their turn to get there.
   if (o.turn.standard < 1 && !o.turn.stepped && o.turn.move >= 1 && dials.distance > 0) {
@@ -196,6 +212,25 @@ function consider(j: Judge, o: Options, fresh = false): Candidate[] {
   return found.sort((a, b) => b.points - a.points)
 }
 /** Ways towards enemies out of reach. One search for the whole region. */
+/** Whoever can only wait or walk takes the bow out of the bag, and whoever has somebody in front of them the sword. */
+function otherWeapon(j: Judge, o: Options, chosen: Candidate | null): AnyCommand | null {
+  const { w, me, dials, foes } = j
+  if (o.turn.move < 1 || o.turn.standard < 1 || o.work !== null) return null
+  const m = space.map(w)
+  const mine = space.squaresOf(w, me)
+  const inHand = profile(w, me, mainWeapon(w, me))
+  const apart = dials.distance > 30
+  // An archer who gets away from them does not need a sword.
+  const stand = inHand.ranged && chosen ? space.squaresAt(m, chosen.at, space.sideOf(w, me)) : mine
+  if (inHand.ranged ? !foes.some((id) => space.distanceOf(m, stand, space.squaresOf(w, id)) <= 5) : chosen !== null && !(chosen.deed.kind === 'go' && (apart || chosen.blocked))) return null
+  const others = Object.values(w.state.items).filter((it) => it.where.at === 'carried' && it.where.creature === me).flatMap((it) => { const { weapon } = w.content.item(it.base); return weapon ? [{ id: it.id, weapon }] : [] })
+  const fitting = others.filter(({ weapon }) => (inHand.ranged ? weapon.melee : !weapon.melee && foes.some((id) => { const far = space.distanceOf(m, mine, space.squaresOf(w, id)); return far <= (weapon.range ?? 0) * 6 && space.hasLine(m, mine, space.squaresOf(w, id)) })))
+  const mean = (dice: string) => { const [n, sides] = dice.split('d').map(Number); return (n! * ((sides ?? 1) + 1)) / 2 }
+  const [best] = fitting.sort((a, b) => mean(b.weapon.damage) - mean(a.weapon.damage) || (a.id < b.id ? -1 : 1))
+  if (!best) return null
+  const command: AnyCommand = { type: 'equip', actor: me, item: best.id, slot: 'main-hand' }
+  return whyNot(w.state, command, w.content) === null ? command : null
+}
 function approaches(j: Judge, o: Options, danger: Danger): Candidate[] {
   const { w, me, dials, foes, mind } = j
   const m = space.map(w)
@@ -230,7 +265,15 @@ function approaches(j: Judge, o: Options, danger: Danger): Candidate[] {
     const turns = Math.max(1, Math.ceil(goal.cost / speed))
     const worth = (0.6 * merit(j, id).factor + (j.group?.target === id ? 0.4 * dials.teamwork : 0) + (dials.hunts === 'nearest' ? 0.4 / turns : 0) + (mind.intention?.what.target === id ? 0.1 : 0)) * (0.5 + 0.5 * dials.foresight) * 0.8 ** (turns - 1) * (blocked ? 0.3 : 1)
     const points = Math.max(0.05, worth - danger.at(move.at) * dials.caution * 0.1 - (move.provokes ? danger.blows([w.state.encounter!.positions[me]!, ...move.path]) : 0))
-    found.push({ deed: { kind: 'go', key: `strike ${id}`, label: 'Comes closer', target: id, takes: 'full', range: null, base: points, because: [] }, how: 'move', at: move.at, path: move.path, points, because: [{ why: 'comes-closer', about: id, points }] })
+    found.push({ deed: { kind: 'go', key: `strike ${id}`, label: 'Comes closer', target: id, takes: 'full', range: null, base: points, because: [] }, how: 'move', at: move.at, path: move.path, points, because: [{ why: 'comes-closer', about: id, points }] , blocked })
+  }
+  // Nobody can get to them: then through the next door.
+  if (o.turn.standard >= 1 && found.every((c) => c.points <= 0.3)) for (const thing of o.things) {
+    const door = w.state.encounter!.fixtures[thing.thing]!
+    if (!door.use?.passage || nextState(door) !== door.use.passage || thing.operate === null) continue
+    const goal = ways.filter((way) => isNextTo(w, me, door, way.at)).sort((a, b) => a.cost - b.cost)[0]
+    const move = goal && [...goal.path].reverse().map((step) => stops.get(space.keyOf(step))).find((s) => s !== undefined)
+    if (move) found.push({ deed: { kind: 'go', key: `operate ${thing.thing}`, label: 'Goes to', thing: thing.thing, takes: 'full', range: null, base: 0.35, because: [] }, how: 'move', at: move.at, path: move.path, points: 0.35 - goal.cost * 0.001, because: [{ why: 'way-is-shut', points: 0.35 }] })
   }
   if (found.length === 0) for (const id of lost) {
     const at = mind.known[id]!.at!
@@ -264,8 +307,10 @@ function soft(list: readonly Candidate[], temperature: number, mind: MindState):
   for (const [i, weight] of weights.entries()) if ((left -= weight) <= 0) return list[i]!
   return top
 }
+/** What a script puts on top of a deed. */
+const nudge = (j: Judge, d: Deed): number => (Object.keys(j.points).length === 0 ? 0 : [...new Set([d.kind, d.key, d.target, d.thing, d.option && (isCast(d.option) ? d.option.spell : d.option.id)])].reduce((sum: number, key) => sum + (key === undefined ? 0 : (j.points[key] ?? 0)), 0))
 const intend = (c: Candidate, round: number): Intention => ({
-  what: { kind: c.deed.kind, key: c.deed.key, label: c.deed.label, ...(c.deed.target === undefined ? {} : { target: c.deed.target }) },
+  what: { kind: c.deed.kind, key: c.deed.key, label: c.deed.label, ...(c.deed.target === undefined ? {} : { target: c.deed.target }), ...(c.deed.thing === undefined ? {} : { thing: c.deed.thing }) },
   from: { ...c.at }, points: c.points, because: summed(c.because), since: round,
 })
 /** The same reason counts once, with its sum, the weightiest first. */
@@ -287,6 +332,8 @@ function commandFor(j: Judge, c: Candidate): AnyCommand {
     case 'cast': { const o = deed.option!; if (!isCast(o)) break; return { type: 'cast', actor: me, book: o.book, spell: o.spell, level: o.level, defensive: dangerMap(j).threat(c.at) > 0, ...deed.aim } }
     case 'use': return { type: 'use', actor: me, action: deed.option!.id, ...deed.aim }
     case 'item': return { type: 'use-item', actor: me, item: deed.weapon! }
+    case 'operate': return { type: 'operate', actor: me, thing: deed.thing!, ...deed.aim }
+    case 'smash': return { type: 'smash', actor: me, thing: deed.thing!, weapon: deed.weapon! }
     case 'defend': return { type: 'total-defense', actor: me }
   }
   return { type: 'end-turn', actor: me }
@@ -321,6 +368,10 @@ export interface Glance {
   friends: string[]
   /** It thinks about its next turn, not about the one it is in. */
   ahead: boolean
+  places: PlaceSeen[]
+  post: Post | null
+  /** Points from a script. */
+  points: Readonly<Record<string, number>>
 }
 /** What comes of a glance. Plain data as well. */
 export interface Musing {
@@ -336,7 +387,7 @@ export interface Musing {
   said: Said[]
 }
 /** Looks around, and packs up what there is to think about. Null: it can't do anything. `minds` belongs to the caller and changes. */
-function glance(state: GameState, me: string, minds: Minds, table: Table, ahead: boolean): Glance | null {
+function glance(state: GameState, me: string, minds: Minds, table: Table, ahead: boolean, orders: Orders | null = null): Glance | null {
   return look(state, table.content, (truth): Glance | null => {
     if (ahead && (!truth.isUp(me) || !truth.rule(me, 'can-act') || !truth.state.encounter?.positions[me])) return null
     const dials = table.dials(truth, me)
@@ -358,7 +409,7 @@ function glance(state: GameState, me: string, minds: Minds, table: Table, ahead:
       me, state: seen, looks, guess, mind, dials, leads, plan: leads ? { ...minds.groups[key]! } : before, lost: losses(truth, me),
       others: dials.begs ? allies(truth, me).filter((id) => truth.isOwn(id, me) && truth.isUp(id) && truth.state.encounter!.positions[id] && membership(truth, id, table).key === key && table.dials(truth, id).begs && !mindOf(minds, id).begged && (minds.groups[key]?.leader === me || mindOf(minds, id).mood !== 'fights')) : [],
       foes: hostile.filter((id) => w.isUp(id)), fallen: hostile.filter((id) => !w.isUp(id)), friends: around.filter((id) => !hostile.includes(id) && w.isAlly(id, me)),
-      unit: usual(w.stat(me, 'level').total), ahead,
+      unit: usual(w.stat(me, 'level').total), ahead, places: table.places?.(truth, me) ?? [], post: table.postOf?.(truth, me) ?? null, points: orders?.points ?? {},
     }
   })
 }
@@ -429,7 +480,7 @@ export function muse(seen: Glance, rules: Content): Musing {
   const w = look(structuredClone(seen.state), content, (it) => it)
   const j: Judge = {
     w, me, dials, mind, guess: seen.guess, group: seen.plan && { ...seen.plan }, round: seen.state.encounter!.round,
-    foes: seen.foes, fallen: seen.fallen, friends: seen.friends, unit: seen.unit, added: new Map(),
+    foes: seen.foes, fallen: seen.fallen, friends: seen.friends, unit: seen.unit, added: new Map(), places: seen.places, post: seen.post, points: seen.points,
   }
   const said: Said[] = []
   const begged: string[] = []
@@ -465,6 +516,8 @@ export function muse(seen: Glance, rules: Content): Musing {
     if (next) return end(next)
   }
 
+  const back = toPost(j, o)
+  if (back) return end(back)
   const all = consider(j, o)
   const held = mind.intention
   let chosen: Candidate | null = null
@@ -482,6 +535,8 @@ export function muse(seen: Glance, rules: Content): Musing {
       if (chosen && chosen.deed.key !== held.what.key && o.turn.standard >= 1) { dropped = held; said.push({ who: me, what: 'changes-mind', about: held.what.key }) }
     }
   } else chosen = pick(j, all)
+  const other = otherWeapon(j, o, chosen)
+  if (other) return end(other, all, dropped)
   if (!chosen || chosen.points <= (o.turn.standard >= 1 ? 0 : 0.05)) return end({ type: 'end-turn', actor: me }, all, dropped)
   if (o.turn.standard >= 1 || !held) mind.intention = { ...intend(chosen, j.round), ...(held && chosen.deed.key === held.what.key ? { since: held.since } : {}) }
   mind.occasions = []
@@ -506,12 +561,30 @@ export function finish<T>(thinking: Thinking<T>, content: Content): T {
   return step.value
 }
 
+/** So many orders a script can give to somebody in one round. After that they think for themselves. */
+const MOST_ORDERS = 6
 /** Decides what a creature does next in its turn. The world it is given is the true one; only `perceive` looks at it. */
 export function* thinking(state: GameState, me: string, before: Minds, table: Table): Thinking<Thought> {
   const minds = copy(before)
-  const musing: Musing = yield glance(state, me, minds, table, false)!
+  const orders = table.orders ? look(state, table.content, (w) => table.orders!(w, me)) : null
+  const refused: Said[] = []
+  if (orders?.command) {
+    // A script may say what to do, but not what is possible.
+    const mind = mindOf(minds, me)
+    const round = state.encounter?.round ?? 0
+    const times = mind.orders?.round === round ? mind.orders.times : 0
+    const problem = (orders.command as { actor?: string }).actor !== me ? 'it is not their turn' : times >= MOST_ORDERS ? 'too many orders in one round' : whyNot(state, orders.command, table.content)
+    if (problem === null) {
+      mind.orders = { round, times: times + 1 }
+      return { command: orders.command, intention: mind.intention, dropped: null, considered: [{ label: 'A script says so', points: 0, from: { ...state.encounter!.positions[me]! }, because: [{ why: 'script', points: 1 }] }], minds, said: [] }
+    }
+    if (times < MOST_ORDERS) refused.push({ who: me, what: 'order-refused', about: problem })
+    mind.orders = { round, times: MOST_ORDERS }
+  }
+  const musing: Musing = yield glance(state, me, minds, table, false, orders)!
   settle(state, me, minds, table, musing)
-  const { command, mind, dropped, considered, said } = musing
+  const { command, mind, dropped, considered } = musing
+  const said = [...refused, ...musing.said]
   return { command: command!, intention: mind.intention, dropped, considered, minds, said }
 }
 export const think = (state: GameState, me: string, before: Minds, table: Table): Thought => finish(thinking(state, me, before, table), table.content)
@@ -529,7 +602,7 @@ function goOn(j: Judge, o: Options): AnyCommand | null {
 /** Running, begging, or fighting on in a corner. Null: it fights. */
 function moodOf(j: Judge, o: Options, { lost, others }: Glance, said: Said[], begged: string[]): AnyCommand | null {
   const { w, me, dials, mind, foes } = j
-  if (!dials.flees && !dials.begs) return null
+  if ((!dials.flees && !dials.begs) || j.post) return null
   if (mind.mood === 'fights') {
     if (foes.length === 0 || fear(j, lost) <= dials.courage) return null
     mind.mood = 'flees'
@@ -543,6 +616,8 @@ function moodOf(j: Judge, o: Options, { lost, others }: Glance, said: Said[], be
     const side = space.sideOf(w, me)
     const far = (at: Point) => { const own = space.squaresAt(m, at, side); return foes.length === 0 ? 0 : Math.min(...foes.map((id) => space.distanceOf(m, own, space.squaresOf(w, id)))) }
     const here = far(w.state.encounter!.positions[me]!)
+    const out = wayOut(j, o)
+    if (out && out.path.length > 0) return { type: 'move', actor: me, path: out.path }
     const best = o.moves.map((move) => ({ move, far: far(move.at) })).sort((a, b) => b.far - a.far || Number(a.move.provokes) - Number(b.move.provokes) || a.move.cost - b.move.cost)[0]
     if (best && best.far >= here + 5) {
       mind.mood = 'flees'

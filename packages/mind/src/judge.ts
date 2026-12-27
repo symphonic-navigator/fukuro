@@ -1,12 +1,12 @@
 // What a deed is worth to somebody: hit points gained or saved, as a share of what a creature of their level does in a usual round.
 // Deeds are judged by what their data says they do, never by their names.
 import {
-  aimProblem, areaPreview, canReach, change, fullAttack, hitChance, mainWeapon, parseDice, previewAttack, profile, space, tagsOf,
-  type Action, type AimedOption, type AnyCommand, type AttackSlot, type DamagePart, type Options, type Point, type SpellOption, type World,
+  aimProblem, areaPreview, canReach, change, fullAttack, hitChance, mainWeapon, parseDice, pendingWork, previewAttack, profile, space, tagsOf,
+  type Action, type AimedOption, type AnyCommand, type AttackSlot, type DamagePart, type Options, type Point, type Role, type SpellOption, type World,
 } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
 import { trust, usual, type Guess } from './perceive.ts'
-import type { GroupMind, MindState, Reason } from './state.ts'
+import type { GroupMind, MindState, PlaceSeen, Post, Reason } from './state.ts'
 
 /** Everything a judgement needs. `w` is the world as somebody imagines it, never the true one. */
 export interface Judge {
@@ -24,14 +24,22 @@ export interface Judge {
   unit: number
   /** What features add to a blow, asked once per target and kind of blow. */
   added: Map<string, number>
+  places: readonly PlaceSeen[]
+  post: Post | null
+  points: Readonly<Record<string, number>>
+  /** Worked out once. */
+  roles?: Role[]
+  coming?: { squares: Set<string>; blow: number }[]
 }
-export type DeedKind = 'attack' | 'full-attack' | 'charge' | 'cast' | 'use' | 'item' | 'defend' | 'go' | 'wait'
+export type DeedKind = 'attack' | 'full-attack' | 'charge' | 'cast' | 'use' | 'item' | 'operate' | 'smash' | 'defend' | 'go' | 'wait'
 export interface Deed {
   kind: DeedKind
   /** The deed with its target: two ways to do the same have the same key. */
   key: string
   label: string
   target?: string
+  /** A thing it uses or breaks. */
+  thing?: string
   weapon?: string
   thrown?: boolean
   style?: string[]
@@ -94,6 +102,14 @@ export function harm(j: Judge, id: string, damage: number, about: readonly strin
   if (falls > 0.4) because.push({ why: 'could-fall', about: id, points: ends / unit })
   const { factor, why } = merit(j, id)
   let points = ((dealt + ends) * factor * (w.rule(id, 'can-act') ? 1 : 0.85)) / unit
+  // Whoever is at work on something great has to be stopped.
+  const work = points > 0 && dials.tactics > 0 ? w.state.encounter!.casting[id] : undefined
+  if (work) {
+    // Some work is only over when whoever does it is down.
+    const action = work['type'] === 'use' ? work['action'] : work['type'] === 'operate' ? w.state.encounter!.fixtures[String(work['thing'])]?.use?.action : undefined
+    const steady = work['type'] === 'operate' && !action || (typeof action === 'string' && w.content.action(action).tags.includes('steady'))
+    const more = 0.5 * dials.tactics * (steady ? falls : Math.min(1, believed / unit + 0.4))
+    points += more; because.push({ why: 'stops-the-work', about: id, points: more }) }
   if (why) because.push({ why, about: id, points: points * (1 - 1 / factor) })
   if (points > 0 && group?.target === id && dials.teamwork > 0) {
     const more = 0.6 * dials.teamwork * Math.min(1, believed / unit + 0.3)
@@ -194,7 +210,11 @@ export function canBeJudged(action: Action, w: Pick<World, 'content'>): boolean 
   if (action.worth !== undefined || action.toggle !== undefined || action.damage.length > 0 || action.heal !== undefined || cures(action).length > 0 || strikes(action)) return true
   return features(action).some((f) => grip(w as World, f) > 0 || lift(w as World, f) > 0)
 }
-export interface Use { option: AimedOption | SpellOption; aim: { targets?: string[]; at?: Point } }
+export interface Use {
+  option: AimedOption | SpellOption; aim: { targets?: string[]; at?: Point }
+  /** Where it works, if a thing does it and not the creature itself. */
+  squares?: ReadonlySet<string>
+}
 const isSpell = (o: AimedOption | SpellOption): o is SpellOption => 'casterLevel' in o
 const levelOf = (j: Judge, o: AimedOption | SpellOption): number => (isSpell(o) ? o.casterLevel : j.w.stat(j.me, 'level').total)
 const actionOf = (j: Judge, o: AimedOption | SpellOption): Action => j.w.content.action(isSpell(o) ? o.spell : o.id)
@@ -246,6 +266,7 @@ export function useWorth(j: Judge, use: Use): { points: number; because: Reason[
   const touched = (): string[] => {
     if (use.aim.targets) return use.aim.targets
     if (action.target.kind === 'self') return [me]
+    if (use.squares) return [...own, ...foes, ...j.fallen].filter((id) => space.squaresOf(w, id).some((s) => use.squares!.has(space.keyOf(s))))
     const at = use.aim.at ?? w.state.encounter!.positions[me]!
     const squares = new Set(areaPreview(w, me, action.id, casterLevel, at).map(space.keyOf))
     return [...own, ...foes, ...j.fallen].filter((id) => space.squaresOf(w, id).some((s) => squares.has(space.keyOf(s))))
@@ -403,10 +424,49 @@ export function placeWorth(j: Judge, danger: Danger, at: Point, closely: boolean
   }
   let points = -risk
   if (risk > 0.05) because.push({ why: 'danger', points: -risk })
+  const { points: good, because: why } = placesWorth(j, at)
+  points += good
+  because.push(...why)
   if (dials.distance > 0) {
     const near = danger.nearest(at)
     if (near < dials.distance) { const less = -0.35 * (1 - near / dials.distance); points += less; because.push({ why: 'too-close', points: less }) }
   }
   return { points, because }
 }
+/** What somebody is out for at the moment, for the places that suit it. */
+export function rolesOf(j: Judge): Role[] {
+  const { w, me } = j
+  const caster = Object.values(w.creature(me).spellbooks).some((b) => b.known.length > 0 || b.prepared.some((p) => !p.used))
+  return ['any', w.hp(me) < w.stat(me, 'hp').total * 0.5 ? 'hurt' : null, caster ? 'cast' : profile(w, me, mainWeapon(w, me)).ranged ? 'shoot' : 'strike'].filter((r): r is Role => r !== null)
+}
+/** Places that somebody has marked as good, and squares on which something is about to come down. */
+function placesWorth(j: Judge, at: Point): { points: number; because: Reason[] } {
+  const { w, me, dials, places } = j
+  const because: Reason[] = []
+  if (places.length === 0 && Object.keys(w.state.encounter!.casting).length === 0) return { points: 0, because }
+  const own = space.squaresAt(space.map(w), at, space.sideOf(w, me)).map(space.keyOf)
+  const roles = places.length > 0 ? (j.roles ??= rolesOf(j)) : []
+  let points = 0
+  for (const place of places) {
+    if (!own.some((s) => place.squares.includes(s))) continue
+    const others = j.friends.filter((id) => space.squaresOf(w, id).some((s) => place.squares.includes(space.keyOf(s)))).length
+    if (others >= place.room) continue
+    const told = j.points[place.key] ?? 0
+    if (told !== 0) { points += told; because.push({ why: 'script', points: told }) }
+    for (const id of place.means) {
+      const worth = roles.reduce((sum, role) => sum + (w.content.meaning(id).worth[role] ?? 0), 0) * Math.min(1, 0.4 + dials.tactics)
+      if (worth !== 0) { points += worth; because.push({ why: 'good-place', about: id, points: worth }) }
+    }
+  }
+  for (const { squares, blow } of (j.coming ??= blowsToCome(j))) if (own.some((s) => squares.has(s))) {
+    const less = Math.min(2, blow / j.unit) * Math.min(1, 0.2 + dials.tactics) * clamp(0.5 + dials.caution, 0.5, 1.5)
+    points -= less
+    because.push({ why: 'about-to-strike-here', points: -less })
+  }
+  return { points, because }
+}
+const blowsToCome = (j: Judge): { squares: Set<string>; blow: number }[] => pendingWork(j.w).flatMap(({ action, squares }) => {
+  const damage = action ? j.w.content.action(action).damage : []
+  return squares.length > 0 && damage.length > 0 ? [{ squares: new Set(squares), blow: damage.reduce((sum, d) => sum + (d.dice ? averageOf(d.dice) * j.w.value(d.times ?? 1, undefined, { casterLevel: 5 }, j.me) : 5), 0) }] : []
+})
 export type { AnyCommand, Options }

@@ -71,6 +71,15 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
       const feet = distance([event])
       return line('quiet', `${name(event.who)} ${{ pushed: 'makes room', placed: 'is somewhere else', step: 'takes a 5-foot step', move: `moves ${feet} feet`, charge: `charges ${feet} feet`, withdraw: `withdraws ${feet} feet` }[event.kind]}.`)
     }
+    case 'operated': return line('plain', `${name(event.who)} uses the ${event.name.toLowerCase()}${event.from === event.to ? '' : ` (${event.to})`}.`)
+    case 'smashed': return line('plain', `${name(event.who)} ${event.hit ? 'strikes' : 'misses'} the ${event.name.toLowerCase()} (${event.label}: ${event.natural} ${signed(event.bonus)} = ${event.total} vs AC ${event.ac})${event.hit ? event.amount > 0 ? `, ${event.amount} damage` : ', and does not scratch it' : ''}.`, [{ title: `Attack ${signed(event.bonus)}`, parts: event.parts }])
+    case 'broken': return line('turn', `The ${event.name.toLowerCase()} breaks.`)
+    case 'work': {
+      const deed = event.action ? what(event.action) : state.encounter?.fixtures[event.thing ?? '']?.name ?? 'the work'
+      if (event.change === 'done') return null
+      if (event.change === 'lost') return line(helps(event.who) === 'bad' ? 'good' : 'bad', `${name(event.who)}: ${deed} is broken off.`)
+      return line('turn', `${name(event.who)} ${event.change === 'begun' ? 'begins' : 'goes on with'} ${deed}${event.of > 1 ? ` (${event.of - event.left} of ${event.of} rounds)` : ', which takes a round'}.`)
+    }
     case 'zone': return line('quiet', event.gone ? `${event.name} is gone.` : `${event.name} covers ${event.squares.length} squares.`)
     case 'item': return event.creature === null ? null : line('quiet', `${name(event.creature)}: ${itemName(event.item)} ${event.change.replace('-', ' ')}.`)
     case 'joined': return event.who === event.by ? null : line('plain', `${name(event.who)} appears.`)

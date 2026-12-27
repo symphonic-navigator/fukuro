@@ -1,0 +1,25 @@
+/* The scene from above, in the editor. */
+.map { position: absolute; inset: 64px 8px 64px; z-index: 2; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+@media (min-width: 64rem) { .map { inset: 64px 364px 8px 256px; } }
+.map > header, .map > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; }
+.map > header .field { width: auto; }
+.map svg { width: 100%; height: 100%; touch-action: none; background: #0e0d10; cursor: default; }
+.map svg[data-tool] { cursor: crosshair; }
+.map svg text { font-family: system-ui; user-select: none; pointer-events: none; }
+.map .map-place { fill: #5fb8a41f; stroke: #7fd0bd; stroke-width: .05; stroke-dasharray: .18 .12; }
+.map .map-round { fill: none; stroke: #e3b96a; stroke-width: .08; stroke-dasharray: .3 .18; opacity: .8; }
+.map .map-point { fill: #2a2118; stroke: #e3b96a; stroke-width: .07; }
+.map .map-camp { fill: none; stroke: #ff9a4a; stroke-width: .06; opacity: .6; }
+.map [data-on] .map-place, .map [data-on].map-place { stroke: #fff; stroke-width: .09; }
+.map [data-on] .map-round { opacity: 1; stroke-width: .13; }
+.map [data-on] .map-point { stroke: #fff; }
+.map .map-chosen { fill: none; stroke: #fff; stroke-width: .07; }
+.map > footer { min-height: 42px; color: var(--color-dim); }
+.map > footer p { flex: 1; min-width: 160px; }
+.map input[type=range] { flex: 1; min-width: 100px; max-width: 320px; }
+.origins { display: grid; gap: 1px; }
+.origins details { border-radius: 4px; background: #ffffff08; padding: 1px 8px; }
+.origins summary { display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
+.origins small { display: block; color: var(--color-dim); }
+.origins li { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--color-dim); }
+.origins li:last-child { color: inherit; }

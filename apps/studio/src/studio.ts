@@ -9,7 +9,7 @@ import stories from 'virtual:stories'
 import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } from '@fukuro/blackbox'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS } from '@fukuro/assets-heroes'
-import { BarSchema, begin, groundOf, openStory, partsNow, prepare, prepareNext, type Bar, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { BarSchema, begin, groundOf, isDirected, openStory, partsNow, prepare, prepareNext, type Bar, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { openCode } from '@fukuro/game'
 import type { Story } from '@fukuro/story'
 import { sceneView } from './game/scene-view.ts'
@@ -58,7 +58,7 @@ const ENGINE_IDS = new Set([...BASE_ASSETS, ...HERO_ASSETS].map((asset) => asset
 export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS, code.assets.filter(({ id }, i, all) => !ENGINE_IDS.has(id) && all.findIndex((it) => it.id === id) === i))
 /** Tells this page apart from others that are open. */
 export const PAGE = Math.random().toString(36).slice(2, 10)
-const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], 'music-areas': [], shows: [] }
+const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], shows: [] }
 
 /** While playing, the tilt goes along with the zoom: flat beside a figure, steep from afar. Only a part of a large scene shows. */
 const PLAYING: Limits = { near: 6, far: 30, pitch: { near: (20 * Math.PI) / 180, far: (50 * Math.PI) / 180 } }
@@ -99,6 +99,8 @@ export class Studio {
   paused = false
   mode: 'edit' | 'play' = 'edit'
   readonly editor = new Editor(content, catalog, EMPTY)
+  /** The scene from above lies over the picture while somebody builds. */
+  mapOpen = false
   commander: Commander | null = null
   desk: Desk | null = null
   /** The story that is being played, in scenes that have one. */
@@ -255,6 +257,11 @@ export class Studio {
     if (!(await storeMusic(name, list && writeList(list)))) this.say('This browser keeps nothing here. The list is gone when the page closes.', true)
   }
   get session(): Session | null { return this.commander?.session ?? null }
+  showMap(open: boolean): void {
+    this.mapOpen = open
+    if (!open) this.editor.height = 0
+    this.#changed()
+  }
   /** Whatever the pointer points for: the story while nobody fights, otherwise the fight. */
   get table(): Tale | Commander | null { return this.tale && !this.tale.fighting ? this.tale : this.commander }
 
@@ -376,6 +383,8 @@ export class Studio {
     }
     if (scene.parts) stage.setParts(this.tale?.parts ?? partsNow(scene, () => undefined))
     const overlays: Overlays = table ? table.overlays(this.stepping) : editor.overlays(this.settings.showBlocked)
+    const places = this.tale?.placeOverlay() ?? null
+    if (places) Object.assign(overlays, { squares: { ...overlays.squares, place: places.squares }, raised: { ...places.raised, ...overlays.raised } })
     // In a fight the grid shows only while someone plans a move.
     stage.setOverlays({ ...overlays, grid: this.settings.showGrid && (commander ? commander.actor !== null : !this.leave) })
     stage.hover((table ?? editor).hit?.actor ?? null)
@@ -501,7 +510,7 @@ export class Studio {
     const story = told && this.#storyFor(beginning.scene)
     if (story) {
       this.tale = new Tale({
-        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, ways: waysOf(helping()), speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, tell: (lines) => this.teller.tell(lines), sequences: stories[beginning.scene.story ?? '']?.sequences ?? {}, changed: () => { desk.follow(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, ways: waysOf(helping()), speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, tell: (lines) => this.teller.tell(lines), scripts: code.fights, sequences: stories[beginning.scene.story ?? '']?.sequences ?? {}, changed: () => { desk.follow(); this.#changed() },
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
@@ -577,7 +586,7 @@ export class Studio {
     this.seed = seed
     const { scene } = this.editor
     const prepared = prepare(scene, content, { seed, karmic: this.settings.karmic })
-    if (!this.walks(scene)) return this.#begin(prepared, scene)
+    if (!this.walks(scene) && !isDirected(scene)) return this.#begin(prepared, scene)
     this.#open({ scene, ids: prepared.ids, state: prepared.state, portraits: portraitsOf(scene, prepared.ids) }, {})
   }
   /** Whether a scene is played as a story, and not as one fight. */

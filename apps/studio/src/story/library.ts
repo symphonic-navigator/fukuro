@@ -17,16 +17,19 @@ const withSequences = ({ sequences, ...folder }: StoryFolder): StoryFolder => (s
 
 /** What is wrong with the effects of sequences, in sentences. */
 export function sequenceFaults(story: Story<StoryWorld>, sequences: StoryFolder['sequences'] = {}): string[] {
-  const { content, host } = story
-  return Object.entries(sequences).flatMap(([name, { effects = [] }]) => effects.flatMap((effect, i) => {
-    const where = `effect ${i + 1} of the sequence "${name}"`
+  return Object.entries(sequences).flatMap(([name, { effects = [] }]) => effectFaults(story, effects, `the sequence "${name}"`))
+}
+/** Effects that stand outside of the story, in a sequence or in a fight: whether the story can read and do them. */
+export function effectFaults({ content, host }: Story<StoryWorld>, effects: readonly unknown[], of: string): string[] {
+  return effects.flatMap((effect, i) => {
+    const where = `effect ${i + 1} of ${of}`
     const read = EffectSchema.safeParse(effect)
     if (!read.success) return read.error.issues.map((issue) => `${where}: ${issue.path.join('.') || 'the effect'}: ${issue.message}`)
     return refsOfEffect(read.data).flatMap(({ kind, id }) => {
       const known = kind === 'effect' ? id in host.vocabulary.effects : kind === 'action' ? id in host.vocabulary.actions : kind === 'objective' ? content.objective(id) !== undefined : content.find(kind as 'state', id) !== undefined
       return known ? [] : [`${where} speaks of "${id}", which does not exist.`]
     })
-  }))
+  })
 }
 
 export class Library {

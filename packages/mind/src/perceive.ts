@@ -140,7 +140,8 @@ export function imagine(truth: GameState, content: Content, me: string, mind: Mi
       return i.where.at === 'worn' ? [[id, { ...i, name: null, enhancement: 0, properties: [], masterwork: false }]] : []
     })),
     encounter: {
-      ...encounter, ready: {},
+      ...encounter, ready: {}, coming: [],
+      fixtures: Object.fromEntries(Object.entries(encounter.fixtures).filter(([, thing]) => thing.sides === null || thing.sides.includes(side))),
       // Whoever it doesn't know of is in none of the lists either.
       ...Object.fromEntries((['turns', 'opportunities', 'casting'] as const).map((k) => [k, Object.fromEntries(Object.entries(encounter[k]).filter(([id]) => here.includes(id)))])),
       ...Object.fromEntries((['unaware', 'acted', 'delaying', 'waiting', 'gone'] as const).map((k) => [k, encounter[k].filter((id) => here.includes(id))])), positions: Object.fromEntries(here.map((id) => [id, strangers.has(id) ? { ...mind.known[id]!.at! } : encounter.positions[id]!])),

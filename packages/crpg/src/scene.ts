@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { cutSquares, LIGHTS } from '@fukuro/world'
 import { groundOf, layerSecrets, squareAt, statesOf, type FootprintOf, type LandOf } from './ground.ts'
 import { MusicAreaSchema, SceneMusicSchema } from './music.ts'
+import { ParamValuesSchema } from './params.ts'
 import { SceneShowSchema } from './shows.ts'
 import { joinParty, leaveParty, purseOf } from './party.ts'
 
@@ -110,14 +111,16 @@ export const WHEREABOUTS = ['anywhere', 'camps', 'nowhere'] as const
 export type Whereabouts = (typeof WHEREABOUTS)[number]
 
 /** A floor above the ground, or a bridge. `at` is its middle. */
-export const SceneFloorSchema = z.strictObject({ key: z.string().optional(), asset: z.string().default('deck.planks'), at: Where, size: Where, height: z.number(), turn: z.number().default(0), /** Of the slab, in feet. */ thickness: z.number().min(0.2).max(10).default(1) })
+export const SceneFloorSchema = z.strictObject({ key: z.string().optional(), /** What players read on their map. */ name: z.string().optional(), asset: z.string().default('deck.planks'), at: Where, size: Where, height: z.number(), turn: z.number().default(0), /** Of the slab, in feet. */ thickness: z.number().min(0.2).max(10).default(1) })
 export type SceneFloor = z.infer<typeof SceneFloorSchema>
 /** Stairs or a ramp, from the lower end to the upper end. A floor above gets the hole it needs. */
 export const SceneStairsSchema = z.strictObject({ asset: z.string().default('stairs.stone'), from: Where, to: Where, width: z.number().min(0.5).max(20).default(2), bottom: z.number().default(0), top: z.number() })
 export type SceneStairs = z.infer<typeof SceneStairsSchema>
 const DOOR_STATES = ['open', 'closed', 'locked'] as const
 const LEVER_STATES = ['up', 'down'] as const
-export const OBJECT_STATES = [...DOOR_STATES, ...LEVER_STATES] as const
+/** Barrels and engines stand ready, until somebody breaks them. */
+const THING_STATES = ['ready', 'broken'] as const
+export const OBJECT_STATES = [...DOOR_STATES, ...LEVER_STATES, ...THING_STATES] as const
 export type ObjectState = (typeof OBJECT_STATES)[number]
 const Thing = {
   key: z.string(), name: z.string().optional(), height: Height,
@@ -126,6 +129,28 @@ const Thing = {
   /** How hard the lock is to pick. Without it nobody can. */
   dc: z.number().int().optional(),
 }
+/** What a thing does in a fight, apart from its state. */
+const InFight = {
+  /** What it does, such as "action.falling-rocks". */
+  action: z.string().optional(),
+  /** Where it does that, as [x, y, height]. Without it whoever uses it aims, or it happens around the thing. */
+  target: z.tuple([z.number(), z.number(), z.number()]).optional(),
+  /** What it costs to use it in a fight. "1-round" takes the whole turn, and works before the next one. */
+  cost: z.enum(['swift', 'move', 'standard', 'full-round', '1-round']).optional(),
+  /** How often it can be used in all. */
+  uses: z.number().int().min(1).optional(),
+  /** What using it is worth to enemies, in hit points, where that cannot be worked out: a ritual, an alarm. */
+  worth: z.number().optional(),
+  /** Only the enemies know of it. With the key of a secret: until the heroes find that. */
+  hidden: z.union([z.boolean(), z.string()]).optional(),
+}
+const Breaks = z.strictObject({
+  ac: z.number().int().default(3), hp: z.number().positive(), hardness: z.number().min(0).default(0),
+  /** Energy that does it full damage, not half. */
+  weak: z.array(z.string()).default([]),
+  /** What happens then, around it. */
+  action: z.string().optional(),
+})
 /** Something with a state: it can be used, and the state is saved with the game. */
 export const SceneObjectSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('door'), ...Thing, asset: z.string().default('door.oak'), from: Where, to: Where, thickness: z.number().min(0.2).max(3).default(0.4), state: z.enum(DOOR_STATES).default('closed') }),
@@ -139,7 +164,11 @@ export const SceneObjectSchema = z.discriminatedUnion('kind', [
     /** In gold pieces. */
     money: z.number().min(0).default(0),
   }),
-  z.strictObject({ kind: z.literal('lever'), ...Thing, asset: z.string().default('prop.lever'), at: Where, turn: z.number().default(0), state: z.enum(LEVER_STATES).default('up'), does: z.array(z.strictObject({ set: z.string(), to: z.enum(OBJECT_STATES) })).default([]) }),
+  z.strictObject({ kind: z.literal('lever'), ...Thing, asset: z.string().default('prop.lever'), at: Where, turn: z.number().default(0), state: z.enum(LEVER_STATES).default('up'), does: z.array(z.strictObject({ set: z.string(), to: z.enum(OBJECT_STATES) })).default([]), ...InFight }),
+  // Whoever breaks it gets what is in it: oil, powder, bees.
+  z.strictObject({ kind: z.literal('barrel'), ...Thing, asset: z.string().default('prop.barrel'), at: Where, turn: z.number().default(0), state: z.enum(THING_STATES).default('ready'), breaks: Breaks.prefault({ hp: 5 }), hidden: InFight.hidden }),
+  // Something to work with in a fight: a catapult, an altar, a bell.
+  z.strictObject({ kind: z.literal('device'), ...Thing, asset: z.string(), at: Where, turn: z.number().default(0), state: z.enum(THING_STATES).default('ready'), ...InFight, breaks: Breaks.optional() }),
 ])
 export type SceneObject = z.infer<typeof SceneObjectSchema>
 const Spot = z.tuple([z.number(), z.number(), z.number()])
@@ -170,6 +199,83 @@ export const ScenePatrolSchema = z.strictObject({
   points: z.array(z.strictObject({ at: Where, height: Height, wait: z.number().min(0).default(0), do: z.enum(['stand', 'look-around']).default('stand') })).min(2),
 })
 export type ScenePatrol = z.infer<typeof ScenePatrolSchema>
+const Name = z.string().min(1)
+/** A spot that is good for something. Whoever it suits uses it, nobody has to. */
+export const ScenePlaceSchema = z.strictObject({
+  key: Name,
+  /** What it is good for, such as "shoot", "hide", "hold", "escape", "work", "sleep", or a meaning of your own. */
+  means: z.array(Name).min(1),
+  /** What players read. Without it the meaning says it. */
+  name: z.string().optional(),
+  at: Where, height: Height, size: Where.default([1, 1]), turn: z.number().default(0),
+  /** How many fit there. */
+  'room-for': z.number().int().min(1).default(1),
+  /** Who may use it: keys of creatures or groups. Without it everybody. */
+  who: z.array(Name).optional(),
+  /** It belongs to this object, and is worth nothing once that is broken. */
+  object: Name.optional(),
+  /** Those whose task is here: keys of creatures or groups. They stay, whatever happens. */
+  post: z.array(Name).default([]),
+  /** How far they go from it, in feet. */
+  reach: z.number().min(0).default(10),
+  /** Whether players see it. "found": once the heroes have found the secret with the key `secret`. */
+  shown: z.enum(['open', 'found', 'never']).default('open'),
+  secret: Name.optional(),
+})
+export type ScenePlace = z.infer<typeof ScenePlaceSchema>
+const Some = z.union([Name, z.array(Name)])
+/** A question about a running fight. All that is said has to be true. */
+export interface When {
+  /** From this round on. */
+  round?: number | undefined
+  /** After so many whole rounds. */
+  after?: number | undefined
+  /** At or below this share of their hit points. */
+  health?: { of: string; below: number } | undefined
+  /** All of these are dead, down, or gone. With "count" so many of them. */
+  fallen?: string | string[] | { of: string | string[]; count: number } | undefined
+  /** Somebody of them stands at the place: "heroes", or keys. */
+  enters?: { who: string | string[]; place: string } | undefined
+  /** Has used a thing (the key of an object), or finished an action that takes rounds. */
+  done?: { who?: string | undefined; what: string } | undefined
+  /** Is at it right now. Only for what takes a round or more. */
+  begun?: { who?: string | undefined; what: string } | undefined
+  object?: { key: string; is: string } | undefined
+  /** Nobody of the enemies is on their feet here. */
+  cleared?: boolean | undefined
+  /** This event, phase or goal of the fight has happened. */
+  happened?: string | undefined
+  any?: When[] | undefined
+  not?: When | undefined
+}
+export const WhenSchema: z.ZodType<When> = z.lazy(() => z.strictObject({
+  round: z.number().int().min(1).optional(), after: z.number().int().min(1).optional(), health: z.strictObject({ of: Name, below: z.number().min(0).max(1) }).optional(),
+  fallen: z.union([Some, z.strictObject({ of: Some, count: z.number().int().min(1) })]).optional(), enters: z.strictObject({ who: Some, place: Name }).optional(),
+  done: z.strictObject({ who: Name.optional(), what: Name }).optional(), begun: z.strictObject({ who: Name.optional(), what: Name }).optional(),
+  object: z.strictObject({ key: Name, is: z.enum(OBJECT_STATES) }).optional(), cleared: z.boolean().optional(), happened: Name.optional(), any: z.array(WhenSchema).min(1).optional(), not: WhenSchema.optional(),
+}).refine((w) => Object.values(w).some((v) => v !== undefined), 'It has to ask for something.'))
+const DeedSchema = z.union([
+  /** They come into the fight, at the place, or where the scene has put them. */
+  z.strictObject({ enter: z.array(Name).min(1), at: Name.optional() }),
+  z.strictObject({ say: z.string(), who: Name.optional() }),
+  z.strictObject({ set: Name, to: z.enum(OBJECT_STATES) }),
+  z.strictObject({ end: z.enum(['won', 'lost', 'parted']) }),
+  /** Effects of the story, exactly as in quests and dialogues. */
+  z.strictObject({ effects: z.array(z.record(z.string(), z.json())).min(1) }),
+])
+export const SceneFightSchema = z.strictObject({
+  key: Name,
+  /** It counts if one of these fights. Without it always. */
+  with: z.array(Name).optional(),
+  events: z.array(z.strictObject({ key: Name.optional(), when: WhenSchema, do: z.array(DeedSchema).min(1), /** As often as it becomes true, not only once. */ again: z.boolean().default(false) })).default([]),
+  /** Somebody changes in the middle of it. It does not end before the fight does. */
+  phases: z.array(z.strictObject({ key: Name, of: Name, when: WhenSchema, ...Manners, gains: z.array(z.string()).default([]), loses: z.array(z.string()).default([]), /** The share of all hit points it gets back. */ heals: z.number().min(0).max(1).default(0), says: z.string().optional() })).default([]),
+  /** Other ways to win or lose than to beat everybody. */
+  goals: z.array(z.strictObject({ key: Name.optional(), /** What players read. */ text: z.string().optional(), when: WhenSchema, then: z.enum(['won', 'lost', 'parted']) })).default([]),
+  /** Scripts have a say in what somebody does. The last one counts most. */
+  orders: z.array(z.strictObject({ who: Name, script: Name, with: ParamValuesSchema, when: WhenSchema.optional() })).default([]),
+})
+export type SceneFight = z.infer<typeof SceneFightSchema>
 /** What the engine cannot find by itself. Places are [x, y, height]. */
 export const SceneLinkSchema = z.strictObject({ kind: z.enum(['ladder', 'rope', 'climb', 'jump', 'teleport']), from: Spot, to: Spot, oneWay: z.boolean().optional(), /** The key of a trapdoor or door that has to be open. */ through: z.string().optional() })
 export type SceneLink = z.infer<typeof SceneLinkSchema>
@@ -184,6 +290,8 @@ export const SceneSchema = z.strictObject({
   /** A whole landscape, such as a cave, in place of the floor. It brings its own size. */
   land: z.string().optional(),
   floor: z.string().default('floor.flagstones'),
+  /** What players read on their map for the lowest floor. */
+  'ground-name': z.string().optional(),
   mood: z.enum(['cellar', 'night', 'day', 'cave', 'tavern']).default('cellar'),
   /** From where the camera looks at first, in degrees. 45 is from the lower right, 315 from the lower left. */
   rotation: z.number().min(0).max(360).optional(),
@@ -220,6 +328,13 @@ export const SceneSchema = z.strictObject({
   factions: z.record(z.string(), FactionSchema).default({}),
   groups: z.array(SceneGroupSchema).default([]),
   patrols: z.array(ScenePatrolSchema).default([]),
+  places: z.array(ScenePlaceSchema).default([]),
+  /** What happens in the middle of a fight. */
+  fights: z.array(SceneFightSchema).default([]),
+  /** How much the heroes see of what enemies are up to. 0 nothing, 1 what and against whom. Without it the settings of the story decide: 0. */
+  'mind-reading': z.number().int().min(0).max(1).optional(),
+  /** How clearly the party sees the places here. Without it the settings of the story decide: faint. */
+  'show-places': z.enum(['clear', 'faint', 'off']).optional(),
   /** Things designed for this scene, ready to be handed out. */
   items: z.array(ItemSpecSchema).default([]),
 })
@@ -258,7 +373,7 @@ function place(w: World, scene: Scene, content: Content, ids: Record<string, str
     const side = entry.side ?? (entry.character ? 'bystanders' : undefined)
     const controller = entry.controller ?? (side === 'bystanders' ? 'ai' : undefined)
     if (entry.hero) {
-      ids[entry.key] = addHero(w, { ...entry.hero, ...name, side: side ?? 'heroes', controller: controller ?? 'player' } as HeroSpec)
+      ids[entry.key] = addHero(w, { ...entry.hero, ...name, side: side ?? 'heroes', controller: controller ?? ((side ?? 'heroes') === 'heroes' ? 'player' : 'ai') } as HeroSpec)
       if ((side ?? 'heroes') === 'heroes') joinParty(w, ids[entry.key]!, entry.reserve ? 'reserve' : 'active')
     } else if (entry.monster) {
       ids[entry.key] = addMonster(w, entry.monster, { ...name, side: side ?? 'monsters', controller: controller ?? 'ai', ...(entry.equipment ? { equipment: entry.equipment } : {}) })

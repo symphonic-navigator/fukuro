@@ -22,7 +22,7 @@ export function setEnmity(encounter: Encounter, list: readonly Enmity[]): void {
 }
 /** Sides that still have somebody on their feet. */
 export const standing = (w: World): string[] =>
-  [...new Set(Object.keys(w.state.encounter!.positions).filter((id) => w.isUp(id) && !w.has(id, 'feature.collapsed')).map((id) => w.creature(id).side))].sort()
+  [...new Set([...Object.keys(w.state.encounter!.positions).filter((id) => w.isUp(id) && !w.has(id, 'feature.collapsed')), ...w.state.encounter!.coming.filter((id) => w.state.creatures[id] && !w.creature(id).dead)].map((id) => w.creature(id).side))].sort()
 
 /** Somebody both of them are against, and against whom they stand together. */
 const commonFoe = (encounter: Encounter, sides: readonly string[], a: string, b: string, more: number): boolean =>

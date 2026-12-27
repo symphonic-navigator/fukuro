@@ -56,7 +56,9 @@ Use this when somebody should fight like a coward, a pack, a machine or a master
    pinned: [temperature]
    ```
 
-6. Look at the result: `--why` says after every command what was weighed, with points and reasons.
+6. Whoever has a bow in the bag and likes to keep away takes it out by themselves, and the sword again when somebody stands before them.
+
+7. Look at the result: `--why` says after every command what was weighed, with points and reasons.
 
    ```sh
    pnpm sim --heroes fighter:3,wizard:3 --monsters "orc*4" --seed 7 --why
@@ -66,7 +68,7 @@ Use this when somebody should fight like a coward, a pack, a machine or a master
 ## Check
 
 - `pnpm validate` says `all fine`. It knows every dial and its range.
-- For scenes: `npx vitest run apps/studio/test/story.test.ts`.
+- For scenes: `pnpm game . check`, and `pnpm map <scene> --settings --of <key>` shows every dial and who has set it.
 - `npx vitest run packages/mind packages/crpg/test/minds.test.ts` passes.
 
 ## Pitfalls

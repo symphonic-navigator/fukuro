@@ -11,6 +11,14 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Build bridges, storeys, stairs and ladders | [build-on-several-floors.md](build-on-several-floors.md) |
 | Add a door, trapdoor or lever | [add-a-door-or-lever.md](add-a-door-or-lever.md) |
 | Add a monster | [add-a-monster.md](add-a-monster.md) |
+| Build a whole room with a new kind of enemy, from nothing to a tested fight | [build-a-room-with-enemies.md](build-a-room-with-enemies.md) |
+| See a scene from above as text, and find out what is wrong with it | [look-at-a-scene-from-above.md](look-at-a-scene-from-above.md) |
+| Say what a spot is good for: hiding, shooting, a post, a way out | [add-a-place.md](add-a-place.md) |
+| Add barrels that burn, a catapult, an altar, falling rocks | [add-something-to-use-in-a-fight.md](add-something-to-use-in-a-fight.md) |
+| Direct a fight: waves, phases, rituals, goals | [direct-a-fight.md](direct-a-fight.md) |
+| Let a script have a say in what an enemy does | [add-a-fight-script.md](add-a-fight-script.md) |
+| Show players what enemies have in mind | [let-heroes-read-minds.md](let-heroes-read-minds.md) |
+| Show players a map of what they have explored | [show-a-map-to-the-player.md](show-a-map-to-the-player.md) |
 | Build a boss | [build-a-boss.md](build-a-boss.md) |
 | Add a chest, loot on an enemy, or the stash at home | [add-loot.md](add-loot.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
@@ -64,6 +72,8 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Find out why a scene stutters, loads slowly or fills the memory | [find-out-what-is-slow.md](find-out-what-is-slow.md) |
 | Find out why an option is missing, a flag is set, or a quest is stuck | [find-out-why.md](find-out-why.md) |
 | Add a weapon, item, feature, spell, class, archetype, path or handler | no recipe yet: [the authoring guide](../authoring/README.md) |
+
+In a game of its own, `pnpm check`, `pnpm map`, `pnpm sim` and `pnpm game . <command>` work as they do here. Commands with `vitest` belong to the engine; leave them out there.
 
 Every stat, tag, rule, moment and handler: [the reference](../authoring/reference.md). Every condition, effect and field of stories: [the story reference](../authoring/story.md).
 

@@ -136,6 +136,28 @@ const RAW: PropAsset[] = [
   } },
   { id: 'prop.rock', name: 'Rock', group: 'prop', height: 0.8, footprint: { blocks: 'movement', x: 0.55, y: 0.55, round: true }, build: () => group(mesh(new DodecahedronGeometry(0.58, 1).scale(1, 0.75, 0.9), paint('#77726a', { rough: 1, noise: 0.35, scale: 4 }), 0, 0.3, 0), mesh(new DodecahedronGeometry(0.28, 0), paint('#6a665f', { rough: 1 }), 0.45, 0.14, 0.25)) },
   { id: 'prop.rubble', name: 'Rubble', group: 'prop', height: 0.2, footprint: { blocks: 'none', x: 0.45, y: 0.45 }, build: rubble },
+  // Its arm points along the direction it looks in.
+  { id: 'prop.catapult', name: 'Catapult', group: 'prop', height: 1.5, footprint: { blocks: 'movement', x: 0.45, y: 0.9 }, build() {
+    const [beam, plank, metal] = [dark(), oak(), iron()]
+    const arm = group(rod(0.045, 1.5, plank, 0, 0.55, 0), mesh(new CylinderGeometry(0.17, 0.1, 0.12, 12), beam, 0, 1.33, 0), mesh(new DodecahedronGeometry(0.13, 0), paint('#77726a', { rough: 1 }), 0, 1.42, 0))
+    arm.position.set(0, 0.42, 0.1)
+    arm.rotation.x = -0.95
+    const result = group(arm, box(0.86, 0.09, 0.09, beam, 0, 1.08, 0.35), rod(0.05, 0.8, metal, 0, 0.42, 0.1).rotateZ(Math.PI / 2))
+    for (const x of [-1, 1]) {
+      result.add(box(0.1, 0.12, 1.7, beam, x * 0.36, 0.26, 0), box(0.09, 0.9, 0.09, beam, x * 0.36, 0.68, 0.35))
+      const strut = box(0.07, 0.95, 0.07, plank, x * 0.36, 0.66, 0.62)
+      strut.rotation.x = -0.6
+      result.add(strut)
+      for (const z of [-0.6, 0.6]) result.add(mesh(new CylinderGeometry(0.2, 0.2, 0.07, 16).rotateZ(Math.PI / 2), plank, x * 0.45, 0.2, z), mesh(new CylinderGeometry(0.05, 0.05, 0.1, 8).rotateZ(Math.PI / 2), metal, x * 0.45, 0.2, z))
+    }
+    return result
+  } },
+  { id: 'prop.altar', name: 'Altar', group: 'prop', height: 1, footprint: { blocks: 'movement', x: 0.75, y: 0.42 }, build() {
+    const [stone, cloth] = [paint('#5b5660', { rough: 0.95, noise: 0.3, scale: 6 }), paint('#5c1522', { rough: 0.95 })]
+    const candle = (x: number) => { const it = group(rod(0.035, 0.2, paint('#e9dcc0', { rough: 0.5 }), 0, 0.1, 0), flame(0.5, 0.22)[0]!); it.position.set(x, 0.96, -0.2); return it }
+    return group(box(1.5, 0.14, 0.84, stone, 0, 0.07, 0), box(1.2, 0.66, 0.56, stone, 0, 0.47, 0), box(1.46, 0.13, 0.8, stone, 0, 0.87, 0), box(0.5, 0.015, 0.82, cloth, 0, 0.943, 0), box(0.5, 0.42, 0.015, cloth, 0, 0.73, 0.41),
+      mesh(new CylinderGeometry(0.13, 0.07, 0.1, 14), paint('#c79a3a', { metal: 0.8, rough: 0.3 }), 0, 1, 0), candle(-0.55), candle(0.55))
+  } },
   { id: 'light.standing', name: 'Standing Lamp', group: 'light', height: 1.7, footprint: { blocks: 'none', x: 0.2, y: 0.2 }, lamp: { color: '#ffb163', intensity: 26, distance: 11, height: 1.85, flicker: 0.07 }, build() {
     const m = iron()
     const result = group(rod(0.03, 1.5, m, 0, 0.75, 0), rod(0.2, 0.05, m, 0, 0.03, 0), mesh(new CylinderGeometry(0.16, 0.07, 0.12, 12), m, 0, 1.52, 0))

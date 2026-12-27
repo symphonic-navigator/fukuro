@@ -59,5 +59,5 @@ npx vitest run packages/crpg/test/run.test.ts apps/studio/test/watchtower.test.t
 
 - A wall with the asset `door.oak` is only a wall that looks like a door. What opens is an entry in `objects`.
 - A closed door stops walking, looks and arrows. Whoever is shut in behind a locked one takes no part in a fight.
-- Nobody can use objects during a fight yet.
-- The Studio shows them but has no button to place them yet. Write them into the file.
+- In a fight it costs a move action to use one, unless `cost` says otherwise. For things that do more than open and close: [add-something-to-use-in-a-fight.md](add-something-to-use-in-a-fight.md).
+- The Studio puts them down as well: **Doors, chests and engines** in the palette.

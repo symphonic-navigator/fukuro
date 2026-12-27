@@ -1,0 +1,32 @@
+/* Places, thoughts, goals and long work in a fight. */
+.place-marks, .thoughts { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.place-marks > *, .thoughts > * { position: absolute; left: 0; top: 0; }
+.place-marks i { position: absolute; display: grid; place-items: center; width: 26px; height: 26px; margin: -13px; font: 700 17px/1 system-ui; color: #a9e8d4; opacity: .42; text-shadow: 0 0 6px #000, 0 1px 2px #000; pointer-events: auto; transition: opacity .15s, scale .15s; cursor: default; }
+.place-marks [data-clear] i { opacity: 1; }
+.place-marks i:hover { opacity: 1; scale: 1.25; }
+.place-marks b { position: absolute; top: 16px; translate: -50%; width: max-content; max-width: 220px; padding: 3px 10px; border-radius: 5px; background: #17100fe6; text-align: center; line-height: 1.2; opacity: 0; transition: opacity .15s; }
+.place-marks i:hover + b { opacity: 1; }
+.place-marks small { font-weight: 400; color: var(--color-dim); font-size: 14px; }
+.thoughts > * { z-index: 0; }
+.thoughts > [data-now] { z-index: 1; }
+.thought { position: absolute; bottom: 58px; translate: -50%; display: grid; justify-items: center; width: max-content; max-width: 210px; padding: 3px 11px; border-radius: 13px; background: #f1e9d8e8; color: #221714; font: italic 600 14px/1.25 var(--font-title, serif); box-shadow: 0 2px 8px #0007; animation: thought .3s cubic-bezier(.2, 1.4, .4, 1); }
+.thought::after { content: ''; position: absolute; top: calc(100% + 2px); left: 50%; width: 6px; height: 6px; translate: -50%; border-radius: 50%; background: inherit; box-shadow: 3px 8px 0 -1px #f1e9d8e8; }
+.thought s { color: #8c6e62; font-size: 12.5px; text-decoration-color: #b03a2c; text-decoration-thickness: 2px; }
+.thought span { animation: thought .35s; }
+.thought[data-silent] { background: #17100fb0; color: var(--color-dim); }
+.thought[data-silent]::after { box-shadow: 3px 8px 0 -1px #17100fb0; }
+@keyframes thought { from { opacity: 0; scale: .7; } }
+.aims { position: absolute; left: 8px; top: 144px; display: grid; gap: 6px; width: min(270px, 42vw); padding: 8px 12px; pointer-events: auto; }
+.aims p { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.aims p::before { content: '⚑'; color: #e3b96a; }
+.aims p[data-then=lost]::before { color: var(--color-blood); }
+.aims p b { flex: 1; }
+.aims small { color: var(--color-dim); white-space: nowrap; }
+.aims button { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 4px 8px; border-radius: 6px; text-align: left; box-shadow: inset 3px 0 0 var(--color-blood); background: #ffffff08; }
+.aims button[data-side=ours] { box-shadow: inset 3px 0 0 var(--color-jade); }
+.aims button > span:first-child { grid-column: 1 / -1; color: var(--color-dim); font-size: 14px; }
+.aims-pips { display: flex; gap: 4px; align-items: center; }
+.aims-pips i { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #ff7a2f; }
+.aims-pips i[data-done] { background: #ff7a2f; }
+@media (max-width: 640px), (max-height: 500px) { .aims { top: 104px; font-size: 14px; padding: 5px 8px; } .thought { font-size: 12px; max-width: 150px; } }
+@media (prefers-reduced-motion: reduce) { .thought, .thought span { animation: none; } }

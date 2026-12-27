@@ -1,11 +1,12 @@
 // The tools of the engine for a game in a folder of its own: node ../fukuro/scripts/game.ts <folder> <command>
 import { spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { sceneProblems } from '../apps/studio/game-check.ts'
+import { sceneProblems, type Found } from '../apps/studio/game-check.ts'
 import { ENGINE, gameFolder, type GameFolder } from '../apps/studio/game-folder.ts'
 import { readScenes } from '../apps/studio/scenes-folder.ts'
 
-const FORWARDED = ['validate', 'new', 'explain', 'sim', 'story']
+const FORWARDED = ['validate', 'new', 'explain', 'map', 'sim', 'story']
 const HELP = `node scripts/game.ts <folder of the game> <command>
 
   dev                 the Studio in the browser, with this game. Changed files show at once
@@ -13,7 +14,7 @@ const HELP = `node scripts/game.ts <folder of the game> <command>
   build               a static page of the Studio with this game, in <folder>/dist
   player              the finished game without the Studio, in <folder>/player. Put it online as it is
   play                the same, and opens it to be played on this computer
-  check               everything: content, scenes, stories
+  check               everything: content, scenes, stories. --json: what the scenes lack, for a program to read
   ${FORWARDED.join(', ')}   the same as "pnpm ..." in the engine, for this game`
 
 const [folder, command, ...rest] = process.argv.slice(2)
@@ -37,8 +38,22 @@ function run(program: string, args: string[], cwd = process.cwd()): boolean {
 const script = (name: string, args: string[]) => run(process.execPath, [join(ENGINE, 'scripts', `${name}.ts`), ...args])
 
 async function check(): Promise<boolean> {
-  if (!script('validate', [])) return false
-  const problems = await sceneProblems(game)
+  const json = rest.includes('--json')
+  if (!json && !script('validate', [])) return false
+  if (existsSync(join(game.dir, 'package.json')) && !existsSync(join(game.dir, 'node_modules'))) {
+    console.error(`The packages of ${game.name} are not there yet. Run "node setup.ts" in its folder once.`)
+    return false
+  }
+  const hints: string[] = []
+  const findings: Found[] = []
+  const problems = await sceneProblems(game, (text) => hints.push(text), (it) => findings.push(it))
+  if (json) {
+    const known = new Set(findings.map((it) => it.line))
+    const others = problems.filter((line) => !known.has(line)).map((line) => ({ severity: 'fault', code: 'other', line }))
+    console.log(JSON.stringify([...findings, ...others], null, 2))
+    return problems.length === 0
+  }
+  if (hints.length > 0) console.log(`Perhaps you mean it that way:\n${hints.map((text) => `  ${text}`).join('\n')}\n`)
   if (problems.length > 0) console.error(`${problems.join('\n')}\n`)
   else console.log(`Scenes: ${Object.keys(readScenes(game.scenes)).join(', ') || 'none yet'}. All fine.\n`)
   // Both, so that one run tells everything.
