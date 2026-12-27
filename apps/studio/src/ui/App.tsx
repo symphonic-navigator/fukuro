@@ -12,6 +12,7 @@ import { PadBar } from './PadBar.tsx'
 import { Palette } from './Palette.tsx'
 import { Play } from './Play.tsx'
 import { faultsIn, Problems } from './Problems.tsx'
+import { Insight } from './Insight.tsx'
 import { Roam } from './Roam.tsx'
 import { LostPicture, News, Reports } from './Reports.tsx'
 import { Table } from './Table.tsx'
@@ -66,6 +67,8 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
   useSyncExternalStore(studio.subscribe, studio.version)
   const [dialog, setDialog] = useState<'files' | 'settings' | 'help' | 'reports' | null>(null)
   const [problems, setProblems] = useState(false)
+  /** Everything the story remembers, while it is played. */
+  const [insight, setInsight] = useState(false)
   const [finding, setFinding] = useState(false)
   /** The list of things is drawn wide. */
   const [wide, setWide] = useState(false)
@@ -101,6 +104,17 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
     addEventListener('keydown', keys)
     return () => removeEventListener('keydown', keys)
   }, [studio])
+  const telling = mode === 'play' && !onScreen && studio.tale !== null
+  useEffect(() => {
+    if (!telling) return
+    const keys = (event: KeyboardEvent) => {
+      if (event.key !== 'F2' || event.repeat || document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      setInsight((now) => !now)
+    }
+    addEventListener('keydown', keys)
+    return () => removeEventListener('keydown', keys)
+  }, [telling])
   const editing = mode === 'edit' && !onScreen
   useEffect(() => {
     if (!editing) return setFinding(false)
@@ -138,6 +152,7 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
               <button className="btn btn-main" onClick={() => studio.play()}>{studio.walks(editor.scene) ? 'Play' : 'Fight'}</button>
             </>
           ) : <button className="btn" onClick={() => studio.edit()}>Edit</button>}
+          {mode === 'play' && studio.tale && <button className="btn" aria-pressed={insight} title="Everything the story remembers, and how to change it (F2)" onClick={() => setInsight(!insight)}>Story</button>}
           {mode === 'edit' && <button className="btn" aria-pressed={studio.mapOpen} title="The scene from above, floor by floor (M)" onClick={() => studio.showMap(!studio.mapOpen)}>Map</button>}
           {mode === 'edit' && <button className="btn max-sm:hidden" title="Find anything (Ctrl+K)" onClick={() => setFinding(true)}>Find</button>}
           {mode === 'edit' && <ProblemsButton studio={studio} open={problems} onClick={() => setProblems(!problems)} />}
@@ -165,6 +180,7 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
           <div className="pointer-events-none absolute inset-x-0 bottom-16 flex justify-center px-2 lg:bottom-2 lg:left-64 lg:right-[356px]"><PadBar studio={studio} /></div>
         </>
       ) : studio.tale && !studio.tale.fighting ? <Roam studio={studio} tale={studio.tale} /> : <Play studio={studio} />}
+      {mode === 'play' && studio.tale && insight && <Insight studio={studio} tale={studio.tale} onClose={() => setInsight(false)} />}
       </>}
       {studio.settings.showCamera && <CameraPanel studio={studio} />}
 
