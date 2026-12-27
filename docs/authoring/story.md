@@ -371,6 +371,9 @@ Who buys and sells. Terms go from the general to the particular, and the last wo
 | `rest` |  | anywhere, camps, nowhere | For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. Normally "anywhere". |
 | `swap` |  | anywhere, camps, nowhere | Normally "camps". |
 | `party-size` |  | number | For the game: how many companions come along at once. Without it, as many as there are. |
+| `shared-initiative` |  | yes or no | For the game: simple creatures of one kind roll initiative once, and act one after another. Large fights go faster that way. Normally false. |
+| `mind-reading` |  | number | For the game: how much every hero sees of what goes on in the heads of enemies. 0: nothing. 1: what they are up to, and against whom. A scene can say otherwise, and heroes can see more by themselves. Normally 0. |
+| `show-places` |  | clear, faint, off | For the game: how clearly the party sees places that are good for something. A scene can say otherwise. Normally "faint". |
 | `priorities` |  | object | Contribution → priority. Overrules what the contribution says itself. |
 | `host` |  | text | A module that exports "host" and "casts". Without it the reference host is used. |
 | `vocabulary` |  | object | For the reference host: the words of the game, and the parties the simulation plays with. |

@@ -1,0 +1,6 @@
+id: action.barrel-of-fire-oil
+name: Burst of Fire
+text: A barrel of lamp oil goes up. It asks nobody who they are with.
+target: { kind: burst, range: 0, size: 10 }
+save: { type: ref, dc: 14, effect: half }
+damage: [{ dice: 1d6, times: 4, type: fire }]

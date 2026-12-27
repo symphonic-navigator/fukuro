@@ -575,9 +575,8 @@ function openFrom(m: BattleMap, corner: Point, height: number, to: Point): boole
   return starts.some((a) => innerCorners(to).some(([bx, by]) => !lineStops(m, a, [bx, by, heightOf(m, to) + EYES])))
 }
 /** A burst around a creature reaches as far beyond its own squares as the radius says. */
-export function burstAround(w: World, id: string, radius: number): Point[] {
-  const m = map(w)
-  const own = squaresOf(w, id)
+export const burstAround = (w: World, id: string, radius: number): Point[] => burstFrom(map(w), squaresOf(w, id), radius)
+export function burstFrom(m: BattleMap, own: Point[], radius: number): Point[] {
   return [...allFloors(m)].filter((p) => distanceOf(m, own, [p]) <= radius && hasLine(m, own, [p]))
 }
 /** A quarter circle from the edge of the caster's space towards `at`, in one of eight directions. */

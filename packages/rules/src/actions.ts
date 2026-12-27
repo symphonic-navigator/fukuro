@@ -2,7 +2,9 @@
 import { bookState, spellbooks, spellLevelIn } from './build.ts'
 import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, shade } from './combat.ts'
 import type { Book, DamagePart } from './moments.ts'
+import type { EventOf } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
+import { hurtThings, operate, operateProblem, pendingWork } from './fixtures.ts'
 import { DAMAGE_TYPES, type Action, type Cost, type Json } from './schema.ts'
 import { breakPeace } from './sides.ts'
 import * as space from './space.ts'
@@ -23,6 +25,8 @@ export interface Performance {
   tags: string[]
   /** Spell level, for values and dispelling. */
   level: number
+  /** A thing does it, from these squares, and not the actor. */
+  from?: Point[] | undefined
 }
 
 export function costOf(w: World, id: string, action: Action): Cost {
@@ -68,12 +72,13 @@ export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' 
   if (target.range === 'touch' ? !space.withinReach(space.map(w), from, to, rangeOf(w, p)) : space.distanceOf(space.map(w), from, to) > rangeOf(w, p)) return 'out of range'
   return space.hasLine(space.map(w), from, to) ? null : 'no line of effect'
 }
-export function areaOf(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, at: Point | undefined): Point[] {
+export function areaOf(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'from'>, at: Point | undefined): Point[] {
   const { target } = p.action
   const size = actionValue(w, p, target.size)
   const m = space.map(w)
   if (target.kind === 'burst') {
-    if (target.range === 0) return space.burstAround(w, p.actor, size)
+    if (p.from && !at) return space.burstFrom(m, p.from, size)
+    if (target.range === 0 && !p.from) return space.burstAround(w, p.actor, size)
     return at ? space.burst(m, at, size) : []
   }
   if (target.kind === 'square') return at ? space.squaresAt(m, at, 1) : []
@@ -183,6 +188,7 @@ export function perform(w: World, p: Performance): void {
     applyAll(w, p, target, success ? 'succeeded' : 'failed')
   }
 
+  if (shared && squares.length > 0) hurtThings(w, actor, squares, shared)
   if (action.zone && squares.length > 0) createZone(w, p, squares)
   if (action.toggle) toggle(w, actor, action.toggle)
   if (action.handler) {
@@ -410,31 +416,69 @@ export function cast(w: World, command: CastCommand): void {
     }
   }
   if (lost) return w.log({ type: 'note', who: actor, feature: command.spell, text: 'is lost', data: {} })
-  if (w.state.encounter && action.cost === '1-round') {
-    w.state.encounter.casting[actor] = structuredClone(command) as unknown as Record<string, Json>
-    return w.log({ type: 'note', who: actor, feature: command.spell, text: 'takes a round to cast', data: {} })
-  }
+  if (w.state.encounter && action.cost === '1-round') return begin(w, command, action.rounds)
   complete(w, command)
 }
 /** Damage during a spell that takes a round can break it. */
 export function disturbCast(w: World, id: string, damage: number): void {
   const casting = w.state.encounter?.casting
-  const command = casting?.[id] as unknown as CastCommand | undefined
+  const command = casting?.[id] as unknown as Stored | undefined
   if (!casting || !command) return
+  if (command.type !== 'cast') {
+    const name = command.type === 'use' ? command.action : fight(w).fixtures[command.thing]?.use?.action
+    const action = name ? w.content.action(name) : null
+    // Whoever loads a catapult only has to stay on their feet.
+    if (w.isUp(id) && ((command.type === 'operate' && !action) || action?.tags.includes('steady') || concentrate(w, id, null, 10 + damage, 'injured'))) return
+    return lose(w, id)
+  }
   const book = spellbooks(w, id).find((b) => b.id === command.book)
   const level = book ? (spellLevelIn(w, book, command.spell) ?? command.level) : command.level
   if (w.isUp(id) && concentrate(w, id, book ?? null, 10 + damage + level, 'injured')) return
-  delete casting[id]
-  w.log({ type: 'note', who: id, feature: command.spell, text: 'is lost', data: {} })
+  lose(w, id)
+}
+/** What is kept while it is not done: the command itself, and how many rounds are left. Older saves have no numbers. */
+type Stored = ((CastCommand & { type: 'cast' }) | ({ type: 'use'; actor: string; action: string } & Aim) | ({ type: 'operate'; actor: string; thing: string } & Aim)) & { left?: number; of?: number }
+/** Begins something that takes whole turns. */
+export function begin(w: World, command: object, rounds: number): void {
+  const { actor } = command as { actor: string }
+  fight(w).casting[actor] = { ...structuredClone(command), left: rounds, of: rounds } as unknown as Record<string, Json>
+  report(w, actor, 'begun')
+}
+function report(w: World, id: string, change: EventOf<'work'>['change']): void {
+  const work = pendingWork(w).find(({ who }) => who === id)
+  if (work) w.log({ type: 'work', ...work, change })
+}
+/** Broken off, by a blow or by choice. */
+export function lose(w: World, id: string): void {
+  report(w, id, 'lost')
+  delete fight(w).casting[id]
 }
 /** Just before the caster's turn, a spell that takes a round is done. */
 export function finishCast(w: World, id: string): void {
   const casting = w.state.encounter?.casting
-  const command = casting?.[id] as unknown as CastCommand | undefined
+  const command = casting?.[id] as unknown as Stored | undefined
   if (!casting || !command) return
+  const can = w.isUp(id) && w.rule(id, 'can-act') && (command.type === 'cast' ? spellbooks(w, id).some((b) => b.id === command.book) : command.type === 'use' || operateProblem(w, command) === null)
+  if (!can) return lose(w, id)
+  if ((command.left ?? 1) > 1) {
+    casting[id]!['left'] = command.left! - 1
+    return report(w, id, 'goes-on')
+  }
+  report(w, id, 'done')
   delete casting[id]
-  if (w.isUp(id) && w.rule(id, 'can-act') && spellbooks(w, id).some((b) => b.id === command.book)) complete(w, command)
-  else w.log({ type: 'note', who: id, feature: command.spell, text: 'is lost', data: {} })
+  const { round, finished } = fight(w)
+  const what = command.type === 'cast' ? command.spell : command.type === 'use' ? command.action : command.thing
+  // A thing that is used says so itself, however long it took.
+  if (command.type !== 'operate') finished.push({ who: id, what, round })
+  if (command.type === 'cast') complete(w, command)
+  else if (command.type === 'use') useAction(w, id, w.content.action(command.action), command)
+  else operate(w, command)
+}
+/** A special action does what it does, with everything paid. */
+export function useAction(w: World, actor: string, action: Action, aim: Aim): void {
+  const casterLevel = w.stat(actor, 'level').total
+  const dc = action.save?.dc === undefined ? 10 : w.value(action.save.dc, undefined, { casterLevel }, actor)
+  perform(w, { actor, action, aim, casterLevel, dc, tags: [], level: 0 })
 }
 function complete(w: World, command: CastCommand): void {
   const { actor } = command

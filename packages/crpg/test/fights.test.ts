@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { loadGame, saveGame, type AnyCommand, type GameState } from '@fukuro/rules'
 import { hero, HEROES } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
-import { begin, describe as inWords, describeAll, playOut, prepare, SceneSchema, type FootprintOf, type Scene } from '../src/index.ts'
+import { begin, describe as inWords, describeAll, playOut, prepare, SceneSchema, Stage, type FootprintOf, type Scene } from '../src/index.ts'
 
 const content = loadRules()
 const footprint: FootprintOf = (asset) => (asset.startsWith('wall') ? { blocks: 'sight', x: 0.5, y: 0.5 } : asset === 'pillar' ? { blocks: 'sight', x: 0.6, y: 0.6, round: true } : { blocks: 'movement', x: 0.5, y: 0.5 })
@@ -108,3 +108,17 @@ it('unfolds every wound into rows that add up to it', () => {
   // Weapons show their dice, and the reasons behind the bonus.
   expect(wounds.some(({ parts }) => parts.some((p) => /, \dd\d+: \d/.test(p.label)) && parts.some((p) => p.label === 'strength'))).toBe(true)
 }, 20_000)
+
+it('creatures of one kind can share their initiative, and act one after another', () => {
+  const scene = SceneSchema.parse({ name: 'test', size: [30, 20], creatures: [{ key: 'ann', hero: hero('fighter', 3), at: [2, 10] }, ...[4, 7, 10, 13, 16].map((y, i) => ({ key: `g${i}`, monster: 'creature.goblin', at: [20, y] })), { key: 'boss', monster: 'creature.orc', at: [24, 10] }] })
+  const order = (seed: number, together: boolean) => {
+    const g = new Stage(scene, content, () => ({ blocks: 'none', x: 0, y: 0 }), { seed, settings: { together } })
+    const goblins = [0, 1, 2, 3, 4].map((i) => g.ids[`g${i}`]!)
+    const entries = g.state.encounter!.order
+    const at = entries.flatMap((e, i) => (goblins.includes(e.creature) ? [i] : []))
+    return { rolls: new Set(entries.filter((e) => goblins.includes(e.creature)).map((e) => e.initiative)).size, inARow: at.at(-1)! - at[0]! === 4 }
+  }
+  const seeds = [1, 2, 3, 4, 5, 6]
+  expect(seeds.map((seed) => order(seed, true))).toEqual(seeds.map(() => ({ rolls: 1, inARow: true })))
+  expect(seeds.some((seed) => order(seed, false).rolls > 1)).toBe(true)
+})

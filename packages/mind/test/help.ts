@@ -1,7 +1,7 @@
 // A fight for minds: who is there, what they are like, and what happens next.
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
-import { answer, currentActor, execute, type AnyCommand, type BattleMap, type GameEvent, type GameState } from '@fukuro/rules'
+import { answer, currentActor, execute, FixtureSchema, type AnyCommand, type BattleMap, type GameEvent, type GameState } from '@fukuro/rules'
 import { openField, Table as Board } from '@fukuro/rules/testing'
 import { decide, dialsOf, DIFFICULTIES, goOnThinking, makeUpMinds, think, type Difficulty, type Manners, type Minds, type Said, type Table, type Thought } from '../src/index.ts'
 
@@ -25,7 +25,7 @@ export interface Arena {
   /** Hit points gone in front of everybody. */
   hurt(name: string, amount: number): void
 }
-export function arena(fighters: Record<string, Fighter>, { difficulty = DIFFICULTIES.normal as Difficulty, map = openField(24, 20) as BattleMap, seed = 1 } = {}): Arena {
+export function arena(fighters: Record<string, Fighter>, { difficulty = DIFFICULTIES.normal as Difficulty, map = openField(24, 20) as BattleMap, seed = 1, things = {} as Record<string, object>, more = {} as Partial<Table> } = {}): Arena {
   const board = new Board(content)
   const ids: Record<string, string> = {}
   const like: Record<string, Fighter> = {}
@@ -37,11 +37,13 @@ export function arena(fighters: Record<string, Fighter>, { difficulty = DIFFICUL
     like[id] = f
   }
   board.fight(Object.fromEntries(Object.entries(fighters).map(([name, f]) => [ids[name]!, f.at])), map)
+  board.state.encounter!.fixtures = Object.fromEntries(Object.entries(things).map(([key, thing]) => [key, FixtureSchema.parse(thing)]))
   board.turnOf(Object.values(ids)[0]!)
   const table: Table = {
     content,
     dials: (w, id) => dialsOf(w, id, { difficulty, extras: like[id]?.like ? [{ from: 'test', manners: like[id].like }] : [] }),
     groupOf(id) { const group = like[id]?.group; return group === undefined ? null : { key: group, leader: Object.keys(like).find((other) => like[other]!.group === group && like[other]!.leads) ?? null } },
+    ...more,
   }
   const all = () => true
   const game: Arena = {

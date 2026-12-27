@@ -50,7 +50,7 @@ describe('a story in a scene', () => {
     const after = endFight(world, fought, deps)
     expect(look(after.game, content, (w) => [w.hp(pell), w.isUp(pell)])).toEqual([1, true])
     expect(after.places[ids['brana']!]).toMatchObject({ x: fought.encounter!.positions[ids['brana']!]!.x + 0.5, y: fought.encounter!.positions[ids['brana']!]!.y + 0.5 })
-    expect(after.places[ids['host']!]).toMatchObject({ x: 6, y: 2 })
+    expect(after.places[ids['host']!]).toMatchObject({ x: 6.5, y: 2.5 })
     expect(Object.values(after.game.items).filter((i) => i.where.at === 'ground')).toEqual([])
   })
   it('only those attack who are hostile, awake and here', () => {

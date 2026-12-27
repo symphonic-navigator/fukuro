@@ -4,8 +4,8 @@ import {
   type AnyCommand, type Content, type GameEvent, type GameState, type Question, type Result,
 } from '@fukuro/rules'
 import { packed, PortraitSchema, readPictures, type Pictures, type Portrait } from '@fukuro/portraits'
-import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Minds, type Said, type Thought } from '@fukuro/mind'
-import { BarSchema, describeAll, describeSaid, handOver, onTheWay, readMinds, refit, runUp, SceneSchema, tableOf, wentWell, throwsOf, type SceneTable, type Bar, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
+import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Intention, type Minds, type Said, type Thought } from '@fukuro/mind'
+import { BarSchema, describeAll, describeSaid, handOver, onTheWay, readMinds, refit, runUp, SceneSchema, tableOf, wentWell, throwsOf, type SceneTable, type Bar, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
@@ -58,11 +58,15 @@ export class Session {
   readonly score: Score
   /** The world around the fight: what happens there at the end of a round. */
   around: ((state: GameState) => AnyCommand[]) | null = null
+  /** The running world this fight belongs to. Only with it the minds know of places, phases and scripts. */
+  live: () => LiveFight | null = () => null
   /** Heroes who are far from the fight run there by themselves. */
   runs = true
   /** What everybody thinks whom nobody leads. Null: there is no fight, or they still have to make up their minds. */
   #minds: Minds | null
   #table: SceneTable
+  /** What somebody had in mind before they thought better of it, until they act. */
+  dropped: Record<string, Intention> = {}
   readonly #brain: Brain
   /** They are making up their minds right now, about this state. */
   #making: { state: GameState; minds: Promise<Minds | null> } | null = null
@@ -79,7 +83,7 @@ export class Session {
     // What it does on this thread can be traced as well.
     this.#brain = { muse: (seen) => this.watch({ type: 'think', actor: seen.me }, () => brain.muse(seen)) }
     this.#minds = minds
-    this.#table = tableOf(scene, ids, content)
+    this.#table = tableOf(scene, ids, content, DIFFICULTIES.normal, () => this.live())
     this.bars = bars
     this.portraits = portraits
     this.ids = ids
@@ -122,11 +126,20 @@ export class Session {
     this.#told = 0
     this.#standing = []
     this.#minds = null
+    this.dropped = {}
     this.#making = null
     this.thought = null
     this.#set({ state, shown: state, question: null, busy: false, notice: null })
     this.score.close()
     this.#say(events, state)
+  }
+  /** The story has changed something in the middle of a fight, such as the bag. Everything else goes on. */
+  adopt(state: GameState): void { this.#set({ state, shown: state }) }
+  /** Words that nobody in the rules has said. */
+  narrate(lines: { who: string | null; text: string }[]): void {
+    if (lines.length === 0) return
+    const { state, log } = this.#now
+    this.#set({ log: [...log, ...lines.map(({ who, text }): LogLine => ({ seq: this.#lineId++, tone: 'plain', text: who === null ? text : `${state.creatures[who]?.name ?? 'Somebody'}: “${text}”`, details: [] }))].slice(-LONGEST) })
   }
   #tell(): void { for (const listener of this.#listeners) listener() }
   /** The screen has been made anew and knows nobody. */
@@ -340,6 +353,8 @@ export class Session {
         for (const command of news) if (this.#now.state.encounter?.winner === null) await this.#take(this.#execute(this.#now.state, command))
         continue
       }
+      // Without an order there may still be news, from the story.
+      if (this.#now.state !== state) continue
       const alone = state.creatures[actor]!.controller !== 'ai'
       if (alone && !(this.runs && this.around && onTheWay(state, actor, this.content))) return
       const command = alone ? runUp(state, actor, this.content) : await this.#next(state, actor)
@@ -358,7 +373,7 @@ export class Session {
   /** How clever they are: "easy", "normal" or "hard". Counts from their next thought on. */
   get difficulty(): string { return this.#table.difficulty.name }
   set difficulty(name: string) {
-    if (name !== this.difficulty) this.#table = tableOf(this.scene, this.ids, this.content, (DIFFICULTIES as Record<string, SceneTable['difficulty']>)[name] ?? DIFFICULTIES.normal)
+    if (name !== this.difficulty) this.#table = tableOf(this.scene, this.ids, this.content, (DIFFICULTIES as Record<string, SceneTable['difficulty']>)[name] ?? DIFFICULTIES.normal, () => this.live())
   }
   get minds(): Minds | null { return this.#minds }
   get table(): SceneTable { return this.#table }
@@ -385,7 +400,7 @@ export class Session {
     if (this.#closed) return null
     if (this.#now.state !== state) { this.#set({ busy: false }); return null }
     this.thought = thought
-    this.#minds = thought.minds
+    this.#rethink(thought.minds, null)
     this.#hear(thought.said, state)
     return thought.command
   }
@@ -395,8 +410,20 @@ export class Session {
     if (!state.encounter || !minds) return []
     const told = await ponder(goingOn(state, events, minds, this.#table, this.#thinks, acted), this.#brain)
     if (this.#minds !== minds) return []
-    this.#minds = told.minds
+    this.#rethink(told.minds, acted)
     return told.said
+  }
+  /** Whoever wants something else than before crosses out the old. Whoever has just acted begins anew. */
+  #rethink(minds: Minds, acted: string | null): void {
+    const dropped: Record<string, Intention> = {}
+    for (const [id, { intention: now }] of Object.entries(minds.by)) {
+      const [old, older] = [this.#minds?.by[id]?.intention, this.dropped[id]]
+      if (id === acted) continue
+      if (old && now && old.what.key !== now.what.key) dropped[id] = old
+      else if (older && now && older.what.key !== now.what.key) dropped[id] = older
+    }
+    this.dropped = dropped
+    this.#minds = minds
   }
   #hear(said: Said[], state: GameState): void {
     const lines = describeSaid(said, state, this.content).map((line) => ({ ...line, seq: this.#lineId++ }))

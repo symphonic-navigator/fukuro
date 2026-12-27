@@ -1,0 +1,8 @@
+id: action.catapult-stone
+name: Stone from the Catapult
+text: It takes a round to load and to aim. Everybody sees where the stone is going to come down.
+cost: 1-round
+tags: [steady]
+target: { kind: burst, range: 400, size: 5 }
+save: { type: ref, dc: 15, effect: half }
+damage: [{ dice: 1d6, times: 6, type: bludgeoning }]

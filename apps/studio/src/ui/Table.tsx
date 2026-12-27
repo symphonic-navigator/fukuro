@@ -36,7 +36,7 @@ export function Table({ studio }: { studio: Studio }) {
       let touched: string | null = null
       let turnedAt = -Infinity
       let holding: ReturnType<typeof setTimeout> | undefined
-      const pick = (event: PointerEvent) => stage.pick(event.clientX, event.clientY, studio.mode === 'edit' || studio.table === studio.tale)
+      const pick = (event: PointerEvent) => stage.pick(event.clientX, event.clientY, studio.mode === 'edit' || studio.table === studio.tale || (studio.session?.scene.objects.length ?? 0) > 0)
       /** Two hits are the same for a finger if they mean the same thing. */
       const same = (hit: Hit) => JSON.stringify([hit.actor, hit.actor ? null : hit.square, hit.thing?.kind === 'object' ? hit.thing.index : null])
 
@@ -169,13 +169,15 @@ export function Table({ studio }: { studio: Studio }) {
         held.add(key)
         if (studio.tale && taleKey(studio, studio.tale, event)) return event.preventDefault()
         if (key === 'escape') {
-          if (!commander) editor.select(null)
+          if (!commander) editor.tool.type === 'patrol' ? editor.use(editor.tool) : editor.select(null)
           else if (!(desk!.lay(null) || desk!.close() || commander.cancel() || commander.session.score.undo()) && !event.repeat && studio.menu) {
             // Otherwise the same press would close the window of the menu again.
             event.preventDefault()
             studio.menu.toggle()
           }
         }
+        if (key === 'delete' && studio.mode === 'edit' && !event.repeat) editor.remove()
+        if (key === 'm' && studio.mode === 'edit' && !event.repeat) studio.showMap(!studio.mapOpen)
         if (key === 'g' && !event.repeat) studio.set({ showGrid: !studio.settings.showGrid })
         if (key === 'c' && !event.repeat && !studio.leave) studio.set({ showCamera: !studio.settings.showCamera })
         if (commander && desk) {

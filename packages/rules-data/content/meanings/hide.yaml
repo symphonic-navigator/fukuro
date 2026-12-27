@@ -1,0 +1,5 @@
+id: meaning.hide
+name: Good place to hide
+text: Whoever is badly hurt gets their breath back here.
+worth: { hurt: 0.5, shoot: 0.1, cast: 0.1 }
+sign: "◐"

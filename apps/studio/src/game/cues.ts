@@ -34,6 +34,7 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
         add(...others.map((to): Cue => ({ type: 'projectile', from: who, to, look: shape, color })))
       } else if (targets.length > 0) add(...targets.map((id): Cue => ({ type: 'flash', who: id, color })))
     }
+    const placeOf = (thing: string) => { const squares = after.encounter?.fixtures[thing]?.squares ?? ['0,0']; return { ...middle(squares), ...high(squares) } }
     const word = (who: string, text: string, tone: Extract<Cue, { type: 'text' }>['tone']): Cue => ({ type: 'text', who, text, tone })
 
     for (const event of events) {
@@ -83,6 +84,14 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
           const action = content.action(event.action)
           if (action.toggle || action.handler === 'strike') add(word(event.actor, action.name, 'info'))
           else effect(event.actor, action, event.targets, event.squares)
+          break
+        }
+        case 'operated': add({ type: 'turn', who: event.who, to: placeOf(event.thing) }, word(event.who, event.name, 'info')); break
+        case 'smashed': add({ type: 'turn', who: event.who, to: placeOf(event.thing) }); add({ type: 'cast', who: event.who, color: '#d8c7a0', at: placeOf(event.thing) }, word(event.who, event.hit ? event.amount > 0 ? `${event.amount}` : 'no scratch' : 'miss', event.hit && event.amount > 0 ? 'good' : 'miss')); break
+        case 'broken': add({ type: 'burst', squares: after.encounter?.fixtures[event.thing]?.squares ?? [], color: '#c9a36a', ...high(after.encounter?.fixtures[event.thing]?.squares ?? []) }); break
+        case 'work': {
+          const name = event.action ? content.action(event.action).name : after.encounter?.fixtures[event.thing ?? '']?.name ?? 'Work'
+          if (event.change !== 'done') add(word(event.who, event.change === 'lost' ? `${name}: broken off` : `${name}, ${event.of - event.left + 1} of ${event.of}`, event.change === 'lost' ? 'miss' : 'info'))
           break
         }
         default:

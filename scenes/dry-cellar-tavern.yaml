@@ -16,7 +16,7 @@ creatures:
   - { key: iselin, hero: wizard 3, at: [12, 12] }
   - key: hedda
     character: character.innkeeper
-    at: [8, 2]
+    at: [7, 2]
     hero: { name: Hedda, ancestry: ancestry.human, scores: { str: 13, dex: 10, con: 14, int: 11, wis: 14, cha: 13 }, classes: [{ id: class.cleric, level: 2 }], equipment: [{ item: item.light-mace }] }
   - key: odo
     character: character.regular

@@ -98,7 +98,7 @@ export class Stage {
   #props: { object: Object3D; at: Vector2; radius: number; bottom: number; height: number; solid: number }[] = []
   #storeys: Storey[] = []
   /** Parts of objects that turn, and how far they have. */
-  #swings: { key: string; parts: Object3D[]; share: number }[] = []
+  #swings: { key: string; parts: Object3D[]; share: number; object: Object3D; rubble: Object3D | null }[] = []
   #states: Record<string, string> = {}
   /** Where the camera looks at, above the ground. */
   #level = 0
@@ -424,7 +424,7 @@ export class Stage {
       const parts: Object3D[] = []
       object.traverse((child) => { if (child.userData['swing']) parts.push(child) })
       this.#states[thing.key] = thing.state
-      this.#swings.push({ key: thing.key, parts, share: ajar(thing.state) })
+      this.#swings.push({ key: thing.key, parts, share: ajar(thing.state), object, rubble: null })
       swing(parts, ajar(thing.state))
     })
   }
@@ -1073,6 +1073,16 @@ export class Stage {
     if (leading && !this.camera.loose) this.#level = leading.lift * FOOT
     this.camera.target.y = Math.max(0, this.#level, this.#height(this.camera.target.x, this.camera.target.z))
     for (const it of this.#swings) {
+      const broken = this.#states[it.key] === 'broken'
+      if (broken === it.object.visible) {
+        it.object.visible = !broken
+        if (broken && !it.rubble) {
+          it.rubble = this.#catalog.get('prop.rubble', 'thing', 'prop')?.build() ?? new Group()
+          it.rubble.position.copy(it.object.position)
+          this.#world.add(it.rubble)
+        }
+        if (it.rubble) it.rubble.visible = broken
+      }
       const goal = ajar(this.#states[it.key] ?? '')
       if (Math.abs(goal - it.share) < 0.001) continue
       it.share += (goal - it.share) * (1 - Math.exp(-dt * 7))

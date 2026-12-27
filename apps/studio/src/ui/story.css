@@ -60,7 +60,7 @@
 .journal-quest:is([data-status=failed], [data-status=missed]) h3 small { color: var(--color-blood); }
 .journal-quest > p { margin-top: 6px; }
 
-.news { position: absolute; left: 50%; top: 76px; translate: -50%; z-index: 21; display: grid; justify-items: center; gap: 6px; pointer-events: none; }
+.news { position: absolute; left: 50%; top: 144px; translate: -50%; z-index: 21; display: grid; justify-items: center; gap: 6px; pointer-events: none; }
 .news li { display: flex; align-items: baseline; gap: 10px; padding: 5px 16px; border-radius: 6px; background: #17100fe6; box-shadow: inset 0 0 0 1px var(--color-line); animation: news .35s cubic-bezier(.2, 1.4, .4, 1); }
 .news li span { color: var(--color-dim); }
 .news li b { font-size: 17px; }

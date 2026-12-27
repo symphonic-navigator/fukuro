@@ -52,7 +52,8 @@ Use this for an enemy that takes on a whole party alone. One big creature acts o
    ```
 
    Turn one thing at a time: hit points first, then the damage of his idea, then help. Aim for a party that wins nearly always at its level, and loses more often than not one level below. The Bailiff: 95 % at level 4, 35 % at level 3, never at level 2.
-6. Build a scene, such as `scenes/counting-house.yaml`, and play it yourself. The simulator doesn't know if it is fun.
+6. Give the fight a plot in the scene, if it needs one: phases, a ritual, help over the wall, another way to win. [direct-a-fight.md](direct-a-fight.md) has all of it, and `scenes/broken-fort.yaml` shows it.
+7. Build a scene, such as `scenes/counting-house.yaml`, and play it yourself. The simulator doesn't know if it is fun.
 
 ## Check
 
@@ -65,7 +66,7 @@ pnpm dev                                                        # open "The coun
 
 ## Pitfalls
 
-- The simple AI plays both sides. It never settles up, so people do better than the numbers say.
+- The simulator plays both sides. Its heroes see no plan behind his idea, so people do better than the numbers say.
 - Pain that comes later must spare those who are down already, or it kills them without a choice.
 - Things that hold somebody for a whole fight are no fun for the one player it hits. Give a save each round, or an action that ends it.
 - Say in `text` what he does and when. Players need to see it coming.

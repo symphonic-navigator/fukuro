@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import type { Studio } from '../studio.ts'
 import { FORMATIONS, nameOfObject } from '@fukuro/crpg'
 import { USE_WORDS, type Tale } from '../story/tale.ts'
+import { PlaceMarks } from './Directed.tsx'
 import { CompanyWindow, NightOver } from './Company.tsx'
 import { DiceTray } from './Dice.tsx'
 import { FightWheel } from './FightWheel.tsx'
@@ -37,7 +38,7 @@ export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
   if (showing) return <Curtain studio={studio} tale={tale} />
   return (
     <>
-      {!talking && !tale.goods && !tale.company && !tale.night && <Marks studio={studio} tale={tale} />}
+      {!talking && !tale.goods && !tale.company && !tale.night && <><PlaceMarks studio={studio} tale={tale} /><Marks studio={studio} tale={tale} /></>}
       {!talking && !tale.journalOpen && !tale.goods && !tale.company && !tale.night && !desk.page && <Tracker tale={tale} />}
       <NewsList tale={tale} />
       {desk.page && !talking && <HeroWindow studio={studio} />}
@@ -128,7 +129,7 @@ function NewsItem({ tale, id, kind, title, text }: { tale: Tale; id: number; kin
     const timer = setTimeout(() => tale.forget(id), 6000)
     return () => clearTimeout(timer)
   }, [tale, id])
-  return <li data-kind={kind}><span>{title}</span><b>{text}</b></li>
+  return <li data-kind={kind}>{title && <span>{title}</span>}<b>{text}</b></li>
 }
 /** Places on the table that can be opened: a mark that stays with them while the camera moves. */
 function Marks({ studio, tale }: { studio: Studio; tale: Tale }) {

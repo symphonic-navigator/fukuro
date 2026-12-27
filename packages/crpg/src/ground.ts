@@ -49,6 +49,10 @@ export function planOf(scene: Scene, footprintOf: FootprintOf, landOf: LandOf = 
       const { x, y } = footprintOf(object.asset)
       shapes.push({ kind: 'solid', area: { at: object.at, size: [2 * x, 2 * y], turn: object.turn }, bottom, top: bottom + LOW, blocks: 'movement' })
     }
+    if (object.kind === 'barrel' || object.kind === 'device') {
+      const { blocks, x, y, round } = footprintOf(object.asset)
+      if (blocks !== 'none') gates.push({ object: object.key, shape: { kind: 'solid', area: { at: object.at, size: [2 * x, 2 * y], turn: object.turn, ...(round ? { round } : {}) }, bottom, top: bottom + (blocks === 'sight' ? WALL : LOW), blocks }, when: ['ready'] })
+    }
     if (object.kind === 'trapdoor') {
       const area: Area = { at: object.at, size: object.size, turn: object.turn }
       shapes.push({ kind: 'hole', area, height: bottom })
@@ -115,6 +119,8 @@ export const battleMap = (scene: Scene, footprintOf: FootprintOf, landOf?: LandO
 
 /** The place a scene means: on the floor closest to the given height. */
 export const locationIn = (ground: Ground, { at: [x, y], height = 0 }: { at: readonly [number, number]; height?: number | undefined }): Location => ground.locate(x, y, height) ?? { x, y, layer: 0 }
+/** Where somebody stands whom the scene puts there. Whole numbers mean a square, so they stand in the middle of it. */
+export const standIn = (ground: Ground, { at: [x, y], height }: { at: readonly [number, number]; height?: number | undefined }): Location => locationIn(ground, { at: [Number.isInteger(x) ? x + 0.5 : x, Number.isInteger(y) ? y + 0.5 : y], height })
 export function squareAt(ground: Ground, squareOf: Squares['squareOf'], entry: { at: readonly [number, number]; height?: number | undefined }): Point {
   const corner = { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]) }
   // By the middle of its square: creatures are put on squares.

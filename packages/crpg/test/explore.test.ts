@@ -1,0 +1,71 @@
+// What the player's map may show: what the party has seen, and nothing else.
+import { expect, test } from 'vitest'
+import { hero } from '@fukuro/rules-data'
+import { loadRules } from '@fukuro/rules-data/node'
+import { act, groundOf, isExplored, openStory, playerMap, prepare, SceneSchema, sceneWorld, storyHost, wayOnMap, type FootprintOf, type Order, type StoryWorld } from '../src/index.ts'
+
+const content = loadRules()
+const footprint: FootprintOf = (asset) => (asset.startsWith('wall') ? { blocks: 'sight', x: 0.5, y: 0.5 } : { blocks: 'none', x: 0, y: 0 })
+/** Two rooms with a door between them, a loft over the second one, and a hidden chest. */
+const scene = SceneSchema.parse({
+  name: 'Two rooms', size: [20, 8], mood: 'day', 'ground-name': 'Hall',
+  walls: [{ asset: 'wall.brick', from: [9.5, 0], to: [9.5, 3] }, { asset: 'wall.brick', from: [9.5, 5], to: [9.5, 8] }, { asset: 'wall.brick', from: [9.5, 0], to: [9.5, 8], height: 10 }],
+  floors: [{ name: 'Loft', at: [16, 1.5], size: [6, 3], height: 10 }],
+  stairs: [{ from: [12, 1.5], to: [13, 1.5], top: 10 }],
+  objects: [{ kind: 'door', key: 'door', from: [9.5, 3], to: [9.5, 5], state: 'closed' }, { kind: 'barrel', key: 'trap', name: 'Trap', at: [3, 2], hidden: true }],
+  creatures: [{ key: 'mira', hero: hero('fighter', 3), at: [2, 4] }, { key: 'orc', monster: 'creature.orc', at: [17, 7], as: 'neutral' }],
+  places: [{ key: 'near', name: 'By the wall', means: ['hold'], at: [5, 6] }, { key: 'far', name: 'By the window', means: ['shoot'], at: [18, 6] }, { key: 'secret', name: 'A nook', means: ['hide'], at: [6, 1], shown: 'never' }],
+})
+const begin = () => {
+  const ground = groundOf(scene, footprint)
+  const deps = { scene, ground, content }
+  const prepared = prepare(scene, content, { seed: 4 })
+  const t = {
+    deps, id: prepared.ids['mira']!, world: sceneWorld(deps, prepared) as StoryWorld,
+    order(order: Order) { const done = act(t.world, order, deps); if (!done.ok) throw new Error(done.because); t.world = done.world },
+    knows: (x: number, y: number, layer = 0) => isExplored(t.world.explored, 20, x, y, layer),
+  }
+  return t
+}
+const names = (t: ReturnType<typeof begin>) => playerMap(t.world, t.deps).floors.flatMap((f) => f.spots.map((s) => s.name))
+
+test('a room is on the map once somebody has looked into it', () => {
+  const t = begin()
+  expect(playerMap(t.world, t.deps).floors.every((f) => f.squares.length === 0)).toBe(true)
+  t.order({ do: 'pass', beats: 1 })
+  expect([t.knows(2, 4), t.knows(8, 7), t.knows(15, 4)]).toEqual([true, true, false])
+  const map = playerMap(t.world, t.deps)
+  expect(map.floors.map((f) => [f.name, f.squares.some((s) => s.kind === 'floor')])).toEqual([['Hall', true], ['Loft', false]])
+  expect(map.floors[0]!.squares.some((s) => s.kind === 'wall' && s.x === 9)).toBe(true)
+  // The door can be seen from here. Nobody hears of the room behind it, of traps, or of what is never shown.
+  expect(names(t)).toEqual(expect.arrayContaining(['By the wall', 'Door']))
+  expect(names(t)).not.toEqual(expect.arrayContaining(['By the window']))
+  expect(names(t).join()).not.toMatch(/Trap|nook|orc/i)
+})
+test('an open door shows what is behind it, and the way there', () => {
+  const t = begin()
+  t.order({ do: 'pass', beats: 1 })
+  const there = t.deps.ground.locate(15.5, 5.5, 0)!
+  expect(wayOnMap(t.world, t.deps, there)).toBeNull()
+  t.order({ do: 'go', who: t.id, to: t.deps.ground.locate(11.5, 4.5, 0)! })
+  t.order({ do: 'pass', beats: 80 })
+  expect(t.knows(15, 5)).toBe(true)
+  expect(names(t)).toContain('By the window')
+  expect(wayOnMap(t.world, t.deps, there)!.points.length).toBeGreaterThan(1)
+  // One sees the loft from below, but not what lies on it.
+  expect(playerMap(t.world, t.deps).here).toBe(0)
+})
+test('it does not matter in how many steps time goes by, and a saved game knows it all', () => {
+  const [a, b] = [begin(), begin()]
+  for (const t of [a, b]) t.order({ do: 'go', who: t.id, to: t.deps.ground.locate(11.5, 4.5, 0)! })
+  a.order({ do: 'pass', beats: 60 })
+  for (let i = 0; i < 60; i++) b.order({ do: 'pass', beats: 1 })
+  expect(b.world.explored).toEqual(a.world.explored)
+  const host = storyHost(content)
+  const saved = JSON.parse(JSON.stringify(host.save(a.world)))
+  expect(host.load(saved).explored).toEqual(a.world.explored)
+  // Older saves know nothing of it, and the party looks around again.
+  const { explored, ...older } = saved
+  void explored
+  expect(host.load(older).explored).toBeNull()
+})

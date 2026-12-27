@@ -1,6 +1,7 @@
 // What the example game of the engine brings along in code. A game of your own has the same file in its folder.
 import { defineCode } from '@fukuro/game'
 import { firePillar } from './assets/fire-pillar.ts'
+import { DUEL } from './fights/duel.ts'
 import { OLD_FILM } from './looks/old-film.ts'
 import { BOSS_BAR, STYLE as BAR_STYLE } from './panels/boss-bar.tsx'
 import { CREDITS, STYLE as CREDITS_STYLE } from './screens/credits.tsx'
@@ -13,6 +14,7 @@ export default defineCode((engine) => ({
   assets: [firePillar],
   shows: [fireShow(engine), SLOW_TURN],
   looks: [OLD_FILM],
+  fights: [DUEL],
   panels: [BOSS_BAR],
   screens: [TITLE, CREDITS],
   tempos: { bossdark: { bpm: SONG.bpm, first: SONG.drop } },

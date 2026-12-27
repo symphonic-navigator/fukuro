@@ -3,8 +3,8 @@ import { ENGINE_VERSION, type CodeOfGame, type Engine, type GameCode } from './c
 import { LOOKS } from './looks/index.ts'
 
 export type OpenCode = Required<GameCode> & { problems: string[] }
-const PARTS = ['assets', 'shows', 'panels', 'looks', 'screens', 'tempos', 'css'] as const
-const EMPTY: Required<GameCode> = { assets: [], shows: [], panels: [], looks: [], screens: [], tempos: {}, css: '' }
+const PARTS = ['assets', 'shows', 'panels', 'looks', 'screens', 'fights', 'tempos', 'css'] as const
+const EMPTY: Required<GameCode> = { assets: [], shows: [], panels: [], looks: [], screens: [], fights: [], tempos: {}, css: '' }
 /** Never throws. Code that cannot run counts as none. */
 export function openCode(make: unknown, files: Pick<Engine, 'file' | 'has'> = { file: async (name) => { throw new Error(`there is no file "${name}"`) }, has: () => false }): OpenCode {
   const nothing = (problem?: string): OpenCode => ({ ...EMPTY, looks: LOOKS, problems: problem ? [problem] : [] })
@@ -22,7 +22,7 @@ export function openCode(make: unknown, files: Pick<Engine, 'file' | 'has'> = { 
   const open: OpenCode = { ...EMPTY, ...code, looks: [...(code.looks ?? []), ...LOOKS], problems }
   const twice = (what: string, names: string[]) => { for (const name of new Set(names.filter((it, i) => names.indexOf(it) !== i))) problems.push(`code: there are two ${what} "${name}".`) }
   twice('assets', open.assets.map((it) => it.id))
-  for (const part of ['shows', 'panels', 'looks', 'screens'] as const) twice(part, open[part].map((it) => it.name))
+  for (const part of ['shows', 'panels', 'looks', 'screens', 'fights'] as const) twice(part, open[part].map((it) => it.name))
   const known = (list: readonly { name: string }[], name: string) => list.some((it) => it.name === name)
   for (const { name, shows = [], look } of open.screens) {
     for (const { show } of shows) if (!known(open.shows, show)) problems.push(`code: the screen "${name}" wants the show "${show}", which is not there.`)

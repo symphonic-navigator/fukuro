@@ -8,6 +8,8 @@ import { belongsToParty, containerOf } from './goods.ts'
 import { keepWatch, looksNow, watch } from './meet.ts'
 import { countDiscoveries, earn } from './experience.ts'
 import type { Faction, ObjectState, Scene, SceneObject, Stance, Whereabouts } from './scene.ts'
+import { explore, type Explored } from './explore.ts'
+import type { FightScript } from './orders.ts'
 import type { StoryWorld } from './story.ts'
 
 /** How close one has to be to talk to somebody or to use something, in squares between the middles. */
@@ -59,6 +61,8 @@ export interface Brawl {
   round: number
   /** The sides from before the fight, by creature. */
   sides: Record<string, string>
+  /** What has happened of the plans of the scene for this fight, and since which round: "wall:event-1". */
+  happened?: Record<string, number>
 }
 export interface March {
   /** Who goes ahead, and where they came along. The latest place is the last one. */
@@ -74,6 +78,8 @@ export interface RunState {
   /** 0 to 59 within the round of the clock of the rules. */
   beat: number
   objects: Record<string, ObjectState>
+  /** Things that are worn: how much is left of them. */
+  worn: Record<string, { hp?: number; uses?: number }>
   walks: Record<string, Walk>
   march: March
   /** What lies around: fallen enemies, and things on the ground. The things themselves are in the container of the same name. */
@@ -106,6 +112,8 @@ export interface RunState {
   awarded: string[]
   /** The party has gone to a camp for the night, and this is where it goes back to. */
   visit: { camp: string; places: Places; trail: Location[] } | null
+  /** What the party has seen of the scene, for the player's map. Null: they have not looked around yet. */
+  explored: Explored | null
 }
 export interface Pile extends Place {
   name: string
@@ -114,7 +122,7 @@ export interface Pile extends Place {
   /** Somebody has been through it. */
   searched: boolean
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null })
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, explored: null })
 
 /** Numbers a game can change. */
 export interface RunSettings {
@@ -135,11 +143,17 @@ export interface RunSettings {
   swap: Whereabouts
   /** Nobody lies down while an enemy is this close, in feet. */
   calm: number
+  /** How much every hero sees of what goes on in the heads of enemies. */
+  reading: number
+  /** How clearly the party sees places that are good for something. */
+  places: 'clear' | 'faint' | 'off'
+  /** Simple creatures of one kind roll initiative once, and act one after another. */
+  together: boolean
   /** How many can come along, those who belong to them not counted. Null: as many as they like. */
   party: number | null
 }
-export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', rest: 'anywhere', swap: 'camps', calm: 60, party: null }
-export interface RunDeps { scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
+export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, party: null }
+export interface RunDeps { /** Scripts of the game that have a say in what enemies do. */ scripts?: readonly FightScript[]; scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. */
   | { do: 'pass'; beats: number; unseen?: readonly string[] }
@@ -257,13 +271,18 @@ export function usesOf(world: StoryWorld, scene: Scene, key: string): Use[] {
   const object = scene.objects.find((o) => o.key === key)
   if (!object) return []
   if (object.kind === 'lever') return ['pull']
+  // These are for fights.
+  if (object.kind === 'barrel' || object.kind === 'device') return []
   const state = world.objects[key]
   if (state === 'locked') return [...(keysOf(world, scene).includes(key) ? ['unlock' as const] : []), ...(object.dc !== undefined ? ['pick' as const] : [])]
   if (state === 'closed') return ['open']
   if (object.kind === 'chest') return ['look', 'close']
   return object.kind === 'trapdoor' ? ['jump', 'close'] : ['close']
 }
-export const nameOfObject = (object: SceneObject): string => object.name ?? { door: 'Door', trapdoor: 'Trapdoor', lever: 'Lever', chest: 'Chest' }[object.kind]
+/** What else changes when a lever comes into a position. Pulled back, it takes back what it did. */
+export const pulled = (scene: Scene, lever: Extract<SceneObject, { kind: 'lever' }>, to: ObjectState): Record<string, ObjectState> =>
+  Object.fromEntries(lever.does.map(({ set, to: state }) => [set, to === lever.state ? ((scene.objects.find((o) => o.key === set)?.state ?? state) as ObjectState) : state]))
+export const nameOfObject = (object: SceneObject): string => object.name ?? { door: 'Door', trapdoor: 'Trapdoor', lever: 'Lever', chest: 'Chest', barrel: 'Barrel', device: 'Device' }[object.kind]
 /** The middle of a thing. */
 export function middleOf(object: SceneObject): { at: [number, number]; height: number } {
   const at: [number, number] = object.kind === 'door' ? [(object.from[0] + object.to[0]) / 2, (object.from[1] + object.to[1]) / 2] : [object.at[0], object.at[1]]
@@ -281,6 +300,8 @@ export class Draft {
   events: RunEvent[] = []
   /** Where everybody was a beat ago. */
   before: Readonly<Places>
+  /** How many events were there when the party looked around last. */
+  looked = 0
   readonly deps: RunDeps
   constructor(world: StoryWorld, deps: RunDeps) {
     this.world = { ...world, places: { ...world.places }, walks: { ...world.walks }, objects: { ...world.objects }, march: { ...world.march, trail: [...world.march.trail] },
@@ -541,6 +562,7 @@ function walkInRounds(draft: Draft, order: Extract<Order, { do: 'pass' | 'steer'
       const to = world.places[id]!
       gone[id] = (gone[id] ?? 0) + Math.hypot(to.x - from.x, to.y - from.y)
     }
+    explore(draft)
     if (ids.some((id) => world.places[id] !== draft.before[id]) && watch(draft)) break
   }
   return { ok: true, world, events: draft.events }
@@ -552,6 +574,7 @@ function worldsTurn(draft: Draft, beats: number): void {
     draft.world.places = { ...draft.world.places }
     draft.beat()
     keepWatch(draft)
+    explore(draft)
     if (looksNow(draft) && watch(draft)) return
   }
 }
@@ -563,7 +586,7 @@ export function act(world: StoryWorld, order: Order, deps: RunDeps): Acted {
 function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
   const { scene, ground, content } = deps
   const draft = new Draft(world, deps)
-  const done = (): Acted => ({ ok: true, world: draft.world, events: draft.events })
+  const done = (): Acted => { explore(draft); return { ok: true, world: draft.world, events: draft.events } }
   const no = (because: string): Acted => ({ ok: false, because })
   if (world.game.encounter) return no('a fight is going on')
   if ('who' in order && order.who !== undefined && !world.places[order.who]) return no('nobody of that name is here')
@@ -599,6 +622,7 @@ function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
         for (const id of Object.keys(draft.world.walks).sort()) if (id !== steered && (id === leader || !ids.includes(id) || draft.world.march.alone.includes(id)) && !draft.world.errands[id]) draft.walkOn(id, draft.paceOf(id), keys)
         draft.follow(ids, keys, unseen)
         // Whatever happens after somebody was noticed belongs to the fight.
+        explore(draft)
         if (looksNow(draft) && watch(draft)) break
       }
       return done()
@@ -695,9 +719,9 @@ function use(draft: Draft, { who, object: key, how }: Extract<Order, { do: 'use'
     }
   }
   if (how === 'pull' && object.kind === 'lever') {
-    draft.setObject(key, world.objects[key] === 'up' ? 'down' : 'up', who)
-    // Pulled back, a lever takes back what it did.
-    for (const { set, to } of object.does) draft.setObject(set, world.objects[key] === (object.state === 'up' ? 'down' : 'up') ? to : ((scene.objects.find((o) => o.key === set)?.state ?? to) as ObjectState), who)
+    const to = world.objects[key] === 'up' ? 'down' : 'up'
+    draft.setObject(key, to, who)
+    for (const [set, state] of Object.entries(pulled(scene, object, to))) draft.setObject(set, state, who)
   }
   if (how === 'jump') {
     const { at, height } = middleOf(object)

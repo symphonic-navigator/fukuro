@@ -3,6 +3,7 @@ import { GamePanels, GameStyles, ScreenView } from '@fukuro/game/view'
 import { code, type Studio } from '../studio.ts'
 import { CameraPanel } from './CameraPanel.tsx'
 import { Files, Help, Settings } from './dialogs.tsx'
+import { MapWindow } from './MapWindow.tsx'
 import { Inspector } from './Inspector.tsx'
 import { PadBar } from './PadBar.tsx'
 import { Palette } from './Palette.tsx'
@@ -92,6 +93,7 @@ export function App({ studio }: { studio: Studio }) {
               <button className="btn btn-main" onClick={() => studio.play()}>{studio.walks(editor.scene) ? 'Play' : 'Fight'}</button>
             </>
           ) : <button className="btn" onClick={() => studio.edit()}>Edit</button>}
+          {mode === 'edit' && <button className="btn" aria-pressed={studio.mapOpen} title="The scene from above, floor by floor (M)" onClick={() => studio.showMap(!studio.mapOpen)}>Map</button>}
         </div>
         <div className="panel ml-auto flex flex-none items-center gap-2 px-2 py-1.5">
           {studio.settings.showPace && <Pace studio={studio} />}
@@ -106,6 +108,7 @@ export function App({ studio }: { studio: Studio }) {
         <>
           <aside className={`panel absolute bottom-16 left-2 top-16 w-60 overflow-y-auto p-3 lg:bottom-2 lg:block ${side === 'palette' ? '' : 'hidden'}`}><Palette studio={studio} /></aside>
           <aside className={`panel absolute bottom-16 right-2 top-16 w-[min(340px,calc(100vw-16px))] overflow-y-auto p-3 lg:bottom-2 lg:block ${side === 'inspector' ? '' : 'hidden'}`}><Inspector studio={studio} /></aside>
+          {studio.mapOpen && <MapWindow studio={studio} onClose={() => studio.showMap(false)} />}
           <nav className="absolute inset-x-0 bottom-2 flex justify-center gap-2 lg:hidden">
             <button className="btn" aria-pressed={side === 'palette'} onClick={() => setSide(side === 'palette' ? null : 'palette')}>Add things</button>
             <button className="btn" aria-pressed={side === 'inspector'} onClick={() => setSide(side === 'inspector' ? null : 'inspector')}>{selection ? 'Change this' : 'Scene'}</button>

@@ -20,6 +20,7 @@ const TEMPLATES: Record<string, { folder: string; prefix: string; body: string }
   leaning: { folder: 'leanings', prefix: 'leaning', body: 'low: { name: Chaos }\nhigh: { name: Law }\nsteps:\n  - { id: bound-by-law, name: Bound by law, from: 60, until: 40 }\n' },
   kind: { folder: 'kinds', prefix: 'kind', body: 'under: kind.humanoid\ntraits: []\nvalues: { courage: 0.5 }\n' },
   trait: { folder: 'traits', prefix: 'trait', body: 'values: { caution: 0.8, distance: 30 }\n' },
+  meaning: { folder: 'meanings', prefix: 'meaning', body: 'worth: { shoot: 0.3 }\nsign: "◆"\n' },
   creature: { folder: 'creatures', prefix: 'creature', body: 'cr: 1\ntype: animal\nalignment: N\nsize: medium\nspeed: 30\nscores: { str: 13, dex: 13, con: 13, int: 2, wis: 10, cha: 6 }\nhitDice: 2\nhitDie: 8\nbab: 1\nsaves: { fort: 3, ref: 3, will: 0 }\nnaturalArmor: 1\nattacks: [{ name: Bite, damage: 1d6, types: [piercing, slashing, bludgeoning] }]\nfeatures: [feature.natural-weapons]\n' },
   ...Object.fromEntries(Object.entries(FEATURE_FOLDERS).map(([kind, folder]) => [kind, { folder, prefix: 'feature', body: `kind: ${kind}\n${kind === 'choice' ? 'tags: [the-tag-of-the-choice]\n' : ''}modifiers:\n  - { stat: attack, value: 1${kind === 'item-property' ? ', when: { using: this-item }' : ''} }\n` }])),
 }

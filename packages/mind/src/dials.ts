@@ -42,6 +42,7 @@ export const DIALS = {
   heal: taste(1, 'How much it likes to heal others.', [0, 3]),
   boost: taste(1, 'How much it likes to make others stronger.', [0, 3]),
   hinder: taste(1, 'How much it likes to take away the turns of its enemies.', [0, 3]),
+  readable: taste(true, 'Has thoughts that others could read. Without any it still acts, but whoever listens hears silence.'),
   favourites: taste([], 'Ids of spells and actions it likes best.'),
 } as const satisfies Record<string, Dial>
 export type DialId = keyof typeof DIALS

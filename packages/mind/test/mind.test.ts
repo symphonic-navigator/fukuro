@@ -192,3 +192,26 @@ describe('an intention', () => {
     for (let i = 0; i < 6; i++) { expect(b.next().thought.command).toEqual(a.next().thought.command); b.minds = JSON.parse(JSON.stringify(b.minds)) as typeof b.minds }
   })
 })
+describe('the right weapon for it', () => {
+  const inHand = (g: ReturnType<typeof arena>, name: string) => Object.values(g.state.items).find((it) => it.where.at === 'worn' && it.where.creature === g.ids[name] && it.where.slot === 'main-hand')?.base
+  it('an archer takes the bow out of the bag, and shoots with it in the same turn', () => {
+    const g = arena({ hero: { is: 'fighter:5', at: [3, 10] }, archer: { is: 'rogue:3', at: [16, 10], side: 'monsters', like: { traits: ['trait.archer'] } } })
+    expect(inHand(g, 'archer')).toBe('item.short-sword')
+    g.turnOf('archer')
+    expect(g.next().thought.command).toMatchObject({ type: 'equip' })
+    expect(inHand(g, 'archer')).toBe('item.shortbow')
+    // The move action is gone, the standard action is not.
+    const rest = [g.next(), g.next()].map((step) => step.thought.command)
+    expect(rest).toContainEqual(expect.objectContaining({ type: 'attack', target: g.ids['hero'] }))
+  })
+  it('who likes it close walks up, and draws the sword again when somebody stands before them', () => {
+    const g = arena({ hero: { is: 'fighter:5', at: [3, 10] }, thief: { is: 'rogue:3', at: [16, 10], side: 'monsters' } })
+    expect(g.turnOf('thief').ask('thief').command.type).not.toBe('equip')
+    const near = arena({ hero: { is: 'fighter:5', at: [15, 10] }, thief: { is: 'rogue:3', at: [16, 10], side: 'monsters' } })
+    const item = (base: string) => Object.values(near.state.items).find((it) => it.base === base && 'creature' in it.where && it.where.creature === near.ids['thief'])!.id
+    near.turnOf('thief').does({ type: 'equip', actor: near.ids['thief']!, item: item('item.shortbow'), slot: 'main-hand' })
+    near.does({ type: 'end-turn', actor: near.ids['thief']! })
+    near.turnOf('thief')
+    expect(near.next().thought.command).toMatchObject({ type: 'equip', item: item('item.short-sword') })
+  })
+})

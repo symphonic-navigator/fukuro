@@ -2,7 +2,7 @@
 import { look, type Content, type GameState } from '@fukuro/rules'
 import type { Location } from '@fukuro/world'
 import { inTouch } from './brawl.ts'
-import { locationIn } from './ground.ts'
+import { locationIn, standIn } from './ground.ts'
 import { isHidden, settingsOf, watchers } from './meet.ts'
 import { activeParty, isFull, sleepers, staysHome } from './party.ts'
 import { facingTo, freePlace, marching, type Place, type RunDeps } from './run.ts'
@@ -146,7 +146,7 @@ export function settleHome(world: StoryWorld, deps: Pick<RunDeps, 'scene' | 'gro
   for (const id of sleepers(world.game)) {
     if (!staysHome(world.game, id) || world.game.creatures[id]!.dead) continue
     const entry = entryOf(world, deps, id)
-    const own = entry?.reserve && !entry.away ? locationIn(ground, entry) : null
+    const own = entry?.reserve && !entry.away ? standIn(ground, entry) : null
     const at = world.places[id]
     if (at && (own ? Math.hypot(at.x - own.x, at.y - own.y) <= 2 : false)) continue
     if (at && camp && campAt(deps, at)?.key === camp.key) continue

@@ -17,6 +17,7 @@ import { CoatedDie, DiceTray } from './Dice.tsx'
 import { Die } from '@fukuro/ui'
 import { FightWheel } from './FightWheel.tsx'
 import { Journal } from './Journal.tsx'
+import { Aims, FightMarks } from './Directed.tsx'
 import { NewsList, TaleEnding } from './Roam.tsx'
 
 export function Play({ studio }: { studio: Studio }) {
@@ -54,6 +55,8 @@ export function Play({ studio }: { studio: Studio }) {
       {desk.page && !over && <HeroWindow studio={studio} />}
       <HeldItem desk={desk} />
       {studio.tale && <NewsList tale={studio.tale} />}
+      {studio.tale && !over && <FightMarks studio={studio} tale={studio.tale} />}
+      {!over && <Aims studio={studio} />}
       {studio.tale?.journalOpen && <Journal tale={studio.tale} />}
       <PointerHint studio={studio} hint={commander.hint(studio.stepping)} />
       <DiceTray studio={studio} />

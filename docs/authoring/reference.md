@@ -91,6 +91,7 @@ Use them as `stat:` in a modifier.
 | `speed` | Land speed in feet. |
 | `size-steps` | Counts as this many sizes larger (or smaller). |
 | `reach` | Natural reach in feet. |
+| `mind-reading` | How much somebody sees of what goes on in the heads of enemies, on top of what the scene gives everybody. 1: what they are up to, and against whom. |
 | `carry` | How many pounds somebody can carry: the heavy load of the rulebook, by Strength and size. The bag of the party holds the sum. |
 | `cmb` | Combat maneuver bonus. Tags: trip, disarm, bull-rush. |
 | `cmd` | Combat maneuver defense. Tags: trip, disarm, bull-rush. |
@@ -204,6 +205,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `provokes-by-casting` | true | False: spells do not provoke. |
 | `provokes-by-shooting` | true | False: ranged attacks do not provoke. |
 | `provokes-by-maneuver` | true | False: combat maneuvers do not provoke. Tags: trip, disarm, bull-rush. |
+| `uses-things` | true | False: has no hands for levers and catapults. |
 | `escape-distance` | 60 | Feet between somebody and every enemy before they can leave a fight. |
 | `extra-standard-actions` | 0 | Additional standard actions each turn. |
 | `extra-move-actions` | 0 | Additional move actions each turn. |
@@ -336,4 +338,5 @@ Use them under `values:` of a kind, a trait, a creature, or a group or creature 
 | `heal` | 1 | 0 to 3 |  | How much it likes to heal others. |
 | `boost` | 1 | 0 to 3 |  | How much it likes to make others stronger. |
 | `hinder` | 1 | 0 to 3 |  | How much it likes to take away the turns of its enemies. |
+| `readable` | true |  |  | Has thoughts that others could read. Without any it still acts, but whoever listens hears silence. |
 | `favourites` | none |  |  | Ids of spells and actions it likes best. |

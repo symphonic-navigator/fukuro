@@ -21,6 +21,7 @@ Use this first when a game needs something the engine does not have for the eyes
    | Something of the interface over the picture | `panels` | [add-a-panel.md](add-a-panel.md) |
    | Another look for the whole picture | `looks` | [add-a-look.md](add-a-look.md) |
    | Title, intro, credits, game over | `screens` | [add-a-screen.md](add-a-screen.md) |
+   | A say in what an enemy does | `fights` | [add-a-fight-script.md](add-a-fight-script.md) |
    | A thing to put down, with its own shader | `assets` | Step 3 |
 
 2. Write `code/index.ts` with a default export. Every part may be left out:
@@ -31,6 +32,7 @@ Use this first when a game needs something the engine does not have for the eyes
      assets: [firePillar],
      shows: [fireShow(engine), SLOW_TURN],
      looks: [OLD_FILM],
+     fights: [DUEL],
      panels: [BOSS_BAR],
      screens: [TITLE, CREDITS],
    ```
@@ -48,7 +50,7 @@ Use this first when a game needs something the engine does not have for the eyes
 
    | From | What |
    |---|---|
-   | `@fukuro/game` | `defineCode`, `defineShow`, `definePanel`, `defineLook`, `defineScreen`, `personIn`, all types |
+   | `@fukuro/game` | `defineCode`, `defineShow`, `definePanel`, `defineLook`, `defineScreen`, `defineFightScript`, `personIn`, all types |
    | `@fukuro/game/three` | three.js |
    | `@fukuro/game/tsl` | The shader language of three.js |
    | `@fukuro/game/react` | `useState`, `useEffect` and the others |
@@ -71,4 +73,4 @@ pnpm dev    # changes to the code show at once
 - No `fetch`, `localStorage`, workers or addresses on the network: finished games may run where there are none. Everything comes through `engine` and through what a part is given.
 - Nothing may happen while the file is being loaded, except for making constants. The check runs it without a browser, so there is no `document` and no `window`.
 - Shaders are written in the shader language of three.js, not as text in GLSL or WGSL. Then they work on both kinds of graphics.
-- Code cannot change the rules or the state, except with effects of the story in a panel.
+- Code cannot change the rules or the state, except with effects of the story in a panel. A fight script only says what somebody wants; whether it is possible, the rules decide.

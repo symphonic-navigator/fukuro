@@ -1,5 +1,5 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
-import { type BattleMap,
+import { type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
   areaPreview, attackRoll, canReach, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, previewAttack, previewTouch, profile, space, threatenedSquares, threatLow, together,
   tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type CountedPart, type GameState, type Options, type Point, type SpellOption, type World,
 } from '@fukuro/rules'
@@ -14,6 +14,8 @@ export type Armed =
   | { kind: 'step' } | { kind: 'withdraw' } | { kind: 'delay' }
   | { kind: 'spell'; spell: string; book: string; level: number }
   | { kind: 'action'; action: string }
+  /** A thing that has to be aimed. */
+  | { kind: 'thing'; thing: string }
 export interface Hint {
   title: string
   /** Percent to hit. */
@@ -24,7 +26,7 @@ export interface Hint {
   problem?: string
   sums: { title: string; parts: CountedPart[] }[]
 }
-type Intent = { command: AnyCommand; then?: AnyCommand & { target: string } } | { choose: string } | { problem: string }
+type Intent = { arm: Armed } | { command: AnyCommand; then?: AnyCommand & { target?: string } } | { choose: string } | { problem: string }
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`)
 
 export class Commander {
@@ -296,6 +298,55 @@ export class Commander {
     return aim?.option.kind === 'place' && this.session.content.action(aim.id).target.kind === 'burst'
   }
 
+  /** The lever, door or barrel one points at. A thing on a square where one can stand has to be pointed at itself. */
+  thingAt(hit: Hit | null): Options['things'][number] | null {
+    const things = this.options?.things ?? []
+    if (!hit || things.length === 0) return null
+    const { objects } = this.session.scene
+    const key = hit.thing?.kind === 'object' ? objects[hit.thing.index]?.key : undefined
+    const direct = things.find((t) => t.thing === key)
+    if (direct || !hit.square) return direct ?? null
+    const { fixtures, map } = this.session.snapshot.state.encounter!
+    const square = `${hit.square.x},${hit.square.y}`
+    return map.obstacles.includes(square) || map.walls.includes(square) ? (things.find((t) => fixtures[t.thing]?.squares.includes(square)) ?? null) : null
+  }
+  /** Uses a thing, or strikes it if an attack is ready or nothing else can be done with it. Whoever stands too far away goes there first. */
+  #handle(it: Options['things'][number], options: Options, armed: Armed | null): Intent | null {
+    const { actor } = options
+    const { use, breaks } = this.session.snapshot.state.encounter!.fixtures[it.thing]!
+    const strikes = armed?.kind === 'attack' || !use
+    if (armed && armed.kind !== 'attack') return null
+    if (strikes && !breaks) return { problem: 'cannot be broken' }
+    const weapon = armed?.kind === 'attack' ? armed.weapon : this.#read((w) => mainWeapon(w, actor))
+    const thrown = armed?.kind === 'attack' && armed.thrown
+    const command: AnyCommand = strikes ? { type: 'smash', actor, thing: it.thing, weapon, thrown } : { type: 'operate', actor, thing: it.thing }
+    const missing = (problem: string | null) => (it.aims && (problem === 'needs a place' || problem === 'needs a target') ? null : problem)
+    const problem = strikes ? (options.turn.standard < 1 ? (it.smash ?? 'no standard action left') : this.#read((w) => smashProblem(w, actor, it.thing, weapon, thrown))) : it.operate
+    if (problem === null) return !strikes && it.aims ? { arm: { kind: 'thing', thing: it.thing } } : { command }
+    if (!strikes && it.aims) return { problem }
+    // Work that takes the whole turn leaves none for the way.
+    if ((!strikes && (use!.cost === 'full-round' || use!.cost === '1-round')) || (problem !== 'too far away' && problem !== 'out of reach')) return { problem }
+    const walk = options.moves.filter((m) => m.actions === 1).map((move) => ({ move, risk: this.risks(move.path).length })).sort((a, b) => a.risk - b.risk || a.move.cost - b.move.cost)
+      .find(({ move }) => look(this.#standingAt(move.at), this.session.content, (w) => (strikes ? smashProblem(w, actor, it.thing, weapon, thrown) : missing(operateProblem(w, { actor, thing: it.thing })))) === null)?.move
+    return walk ? { command: { type: 'move', actor, path: walk.path }, then: command } : { problem }
+  }
+  /** Where a thing that has to be aimed goes off. */
+  #aimThing(thing: string, hit: Hit, actor: string): Intent | null {
+    const aim = [...(hit.actor ? [{ targets: [hit.actor] }] : []), ...(hit.square ? [{ at: { ...hit.square, layer: this.#layerAt(hit, hit.square) } }] : [])]
+    let because: string | null = null
+    for (const one of aim) {
+      because = this.#read((w) => operateProblem(w, { actor, thing, ...one }))
+      if (because === null) return { command: { type: 'operate', actor, thing, ...one } }
+    }
+    return because === null ? null : { problem: because }
+  }
+  /** Everything that takes rounds and is not done yet. */
+  get work(): Work[] {
+    const { shown } = this.session.snapshot
+    if (this.#work?.of !== shown) this.#work = { of: shown, all: shown.encounter && shown.encounter.winner === null ? look(shown, this.session.content, pendingWork) : [] }
+    return this.#work.all
+  }
+  #work: { of: GameState; all: Work[] } | null = null
   /** What a click there would do. */
   intent(hit: Hit | null, stepping = false): Intent | null {
     const { options, actor, armed } = this
@@ -319,6 +370,9 @@ export class Commander {
       if (!hit.actor) return null
       return this.targets().includes(hit.actor) ? { command: { type: 'delay', actor, after: hit.actor } } : { problem: 'does not act later this round' }
     }
+    if (armed?.kind === 'thing') return this.#aimThing(armed.thing, hit, actor)
+    const thing = hit.actor && hit.actor !== actor ? null : this.thingAt(hit)
+    if (thing && !stepping && (armed === null || armed.kind === 'attack')) return this.#handle(thing, options, armed)
     const moving = armed?.kind === 'step' || (stepping && armed === null) ? 'step' : armed?.kind === 'withdraw' ? 'withdraw' : 'move'
     const enemy = hit.actor && hit.actor !== actor && !this.#read((w) => w.isAlly(actor, hit.actor!) || w.creature(hit.actor!).dead) ? hit.actor : null
     if (enemy && moving === 'move') return this.#attack(enemy, options, armed)
@@ -388,6 +442,7 @@ export class Commander {
       return this.#changed()
     }
     if ('problem' in intent) return
+    if ('arm' in intent) return this.arm(intent.arm)
     const keep = intent.command.type === 'full-attack' ? this.armed : null
     this.chosen = []
     this.armed = keep
@@ -402,9 +457,11 @@ export class Commander {
     const zones = Object.values(shown.zones).flatMap((zone) => zone.squares)
     const found = Object.values(shown.secrets).filter((s) => s.found !== null).map((s) => space.keyOf(s.at))
     const { options, actor, armed, hit, raised } = this
+    // Large blows from afar show where they will strike.
+    const danger = this.work.flatMap((work) => work.squares)
     const current = shown.encounter && shown.encounter.winner === null ? currentActor(shown.encounter) : null
-    if (!options || !actor) return { active: current, squares: { zone: zones, found }, raised }
-    const squares: NonNullable<Overlays['squares']> = { zone: zones, found }
+    if (!options || !actor) return { active: current, squares: { zone: zones, found, danger }, raised }
+    const squares: NonNullable<Overlays['squares']> = { zone: zones, found, danger }
     const result: Overlays = { active: actor, squares, marked: [], raised }
     const intent = this.intent(hit, stepping)
     const aim = this.aiming()
@@ -426,6 +483,13 @@ export class Commander {
       squares.far = options.moves.filter((m) => m.actions > 1).map((m) => space.keyOf(m.at))
     }
     if (intent && 'command' in intent) {
+      const thing = this.#thingOf(intent.then ?? intent.command)
+      if (thing) {
+        const area = this.#areaOfThing(thing.key, thing.strikes, 'at' in intent.command ? (intent.command.at as Point) : undefined)
+        squares.area = area.map(space.keyOf)
+        squares.target = state.encounter!.fixtures[thing.key]!.squares
+        if (area.length > 0) result.marked = this.#read((w) => this.inside(w, area))
+      }
       const { command } = intent
       if ('path' in command || 'to' in command) {
         const path = ('path' in command ? command.path : [command.to]) as Point[]
@@ -436,7 +500,7 @@ export class Commander {
         squares.hover = this.#read((w) => space.squaresAt(space.map(w), end, space.sideOf(w, actor))).map(space.keyOf)
       }
       const target = intent.then?.target ?? ('target' in command ? command.target : undefined)
-      if (target) result.marked = [target]
+      if (target) result.marked = [String(target)]
     }
     return result
   }
@@ -455,6 +519,32 @@ export class Commander {
     return w.present().filter((id) => !w.creature(id).dead && space.squaresOf(w, id).some((s) => keys.has(space.keyOf(s))))
   }
 
+  #thingOf(command: AnyCommand): { key: string; strikes: boolean } | null {
+    return command.type === 'operate' || command.type === 'smash' ? { key: String(command['thing']), strikes: command.type === 'smash' } : null
+  }
+  /** What a thing would cover when it goes off. A barrel only does so when it breaks. */
+  #areaOfThing(key: string, strikes: boolean, at?: Point): Point[] {
+    const thing = this.session.snapshot.state.encounter!.fixtures[key]!
+    const id = strikes ? thing.breaks?.action : thing.use?.action
+    return id ? this.#read((w) => fixtureArea(w, this.actor!, thing, this.session.content.action(id), at)) : []
+  }
+  /** What a lever does nobody writes on it. How well a blow would do stands there. */
+  #thingHint({ key, strikes }: { key: string; strikes: boolean }, actor: string): Hint {
+    const { fixtures } = this.session.snapshot.state.encounter!
+    const { name, state, use, breaks } = fixtures[key]!
+    const { content } = this.session
+    if (strikes) {
+      const chance = this.#read((w) => smashChance(w, actor, key, this.armed?.kind === 'attack' ? this.armed.weapon : undefined, this.armed?.kind === 'attack' && this.armed.thrown))
+      return { title: `Break: ${name}`, chance, lines: [`AC ${breaks!.ac}, ${breaks!.hp} hit points${breaks!.hardness ? `, hardness ${breaks!.hardness}` : ''}`, ...(breaks!.action ? [content.action(breaks!.action).name] : [])], sums: [] }
+    }
+    const action = use!.action ? content.action(use!.action) : null
+    const word = { open: 'Open', closed: 'Close', up: 'Pull', down: 'Pull' }[use!.next?.[state] ?? ''] ?? 'Use'
+    const rounds = use!.cost === '1-round' ? Math.max(1, action?.rounds ?? 1) : 0
+    return { title: `${word}: ${name}`, lines: [
+      rounds > 0 ? `Takes ${rounds === 1 ? 'a round' : `${rounds} rounds`}. Whoever does it can be disturbed.` : { swift: 'Swift action', move: 'Move action', standard: 'Standard action', 'full-round': 'The whole turn' }[use!.cost as 'move'],
+      ...(action ? [action.name] : []), ...(use!.uses === undefined ? [] : [`Can be used ${use!.uses === 1 ? 'once' : `${use!.uses} times`} more`]),
+    ], sums: [] }
+  }
   /** Words beside the pointer: what a click does and how likely it works. */
   hint(stepping = false): Hint | null {
     const { hit, options, actor } = this
@@ -467,6 +557,9 @@ export class Commander {
     const name = (id: string) => state.creatures[id]!.name
     if (!intent) return hit.actor ? { title: name(hit.actor), lines: [], sums: [] } : null
     const aim = this.aiming()
+    const pointed = this.armed?.kind === 'thing' ? null : this.thingAt(hit)
+    if ('problem' in intent && pointed && !hit.actor) return { title: pointed.name, lines: [], problem: intent.problem, sums: [] }
+    if ('arm' in intent) return this.#thingHint({ key: pointed!.thing, strikes: false }, actor)
     if ('problem' in intent) return hit.actor || aim ? { title: hit.actor ? name(hit.actor) : aim!.option.name, lines: [], problem: intent.problem, sums: [] } : null
     if (aim) {
       const { option } = aim
@@ -494,9 +587,11 @@ export class Commander {
     if (!('command' in intent)) return null
     const { command } = intent
     if (command.type === 'delay') return { title: `Act after ${name(command.after)}`, lines: ['Ends this turn for now'], sums: [] }
+    const thing = this.#thingOf(intent.then ?? command)
+    if (thing && command.type !== 'move') return this.#thingHint(thing, actor)
     if (intent.then && command.type === 'move') {
       const path = command.path as Point[]
-      const hint = this.#attackHint(intent.then, options, this.#standingAt(path.at(-1)!))
+      const hint = thing ? this.#thingHint(thing, actor) : this.#attackHint(intent.then as AnyCommand & { target: string }, options, this.#standingAt(path.at(-1)!))
       hint.lines.unshift(`Walks ${options.moves.find((m) => m.path === command.path)?.cost ?? ''} feet first`, ...(this.risks(path).length > 0 ? ['Allows an attack of opportunity'] : []))
       return hint
     }

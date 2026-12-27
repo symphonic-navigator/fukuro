@@ -263,3 +263,28 @@ The worker, after stage 3:
 - Thinking is a generator that hands out glances and goes on with musings. `think` finishes it here, `ponder` finishes it with a worker. So there is one way of thinking and two places for it.
 - With 12 creatures at the table a thought kept the main thread busy for about 35 ms. Now it is about 3 ms, and 0.3 ms for the copy.
 - Without a worker, or if it breaks or stays silent for four seconds, everything goes on here, with the same result.
+
+Stage 4:
+
+- Whole numbers for creatures and points of a patrol mean a square, and they stand in its middle. Decimals are exact. Before, everybody stood on a corner until they took a step.
+- Barrels, devices and levers are one mechanism of the rules: a `Fixture` with a state, a price for using it, and an action. Doors in a fight use it too. Heroes and minds see the same things through the same options.
+- Work that takes rounds is a property of an action (`rounds`), so a ritual needs no code. A blow breaks it off by the rules for concentration, unless the action is `steady`.
+- A place is worth something by role, from the content (`meaning.*`). The engine knows no meaning by name.
+- A plan is data: events, phases, goals and orders. Scripts answer with points or a command. A command goes through the rules like any other, six times in a round at most, so a script that wants to walk through a wall does nothing.
+- Phases are extra layers of manners and features. They end with the fight.
+- Goals that are won send the others away. They do not count as killed.
+- One atlas draws the map for authors, as text and as a picture. The Studio and `pnpm map` use the same code.
+- The inspection has a code for each finding, faults and hints. `pnpm game . check --json` gives them to programs.
+- The simulator plays whole scenes with `Stage`, compares difficulties, measures how long enemies think in a round, and reports fights that never end.
+- Initiative can be shared by creatures from one stat block, a setting that is off. They act one after another, not at the same moment. Those who come later roll for themselves.
+- Minds change weapons. Without it an archer with a sword in hand stood on the battlements and waited.
+- What the party has seen is kept as one digit for every four squares and saved. The map window of the player is not built, only what it needs.
+
+- The gate of this stage was tried out: an agent that was allowed to read only the documentation and the examples built a hall on two floors with a new people, a patrol, a post, a lever, a wave and a goal. The check passed at the first try, and all fights ended. Its complaints led to better messages, to `never-happens` for events that cannot happen, and to a simulator that counts how often each event did.
+
+Not built, on purpose or not yet:
+
+- Overlays for hearing, a tactical view with arrows, levels 2 and 3 of mind reading, a report without words. Section 22 of the product spec stays out as well.
+- Heroes and enemies have no languages, so everybody understands what is shouted.
+- Levers do what their action says only in a fight. Outside of one they set objects.
+- The map as text does not show walls thinner than half a square. The picture does.

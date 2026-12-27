@@ -1,0 +1,60 @@
+# Look at a scene from above, and find out what is wrong with it
+
+Use this to see a scene without a picture: walls, floors, light, places, what somebody sees, and what they would do. Then let the inspection and the simulator look for mistakes.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `scenes/<scene>.yaml` | What you look at. Nothing is written |
+
+## Steps
+
+1. Print the map. Every creature and thing has a letter, with its key below.
+
+   ```sh
+   pnpm map broken-fort
+   pnpm map broken-fort --floor "The battlements"
+   ```
+
+2. Lay something over it:
+
+   | Overlay | Shows |
+   |---|---|
+   | `ground` | Rough and steep ground |
+   | `net` | Which parts hang together: another letter means that nobody can walk there |
+   | `places` | Places, posts and patrols |
+   | `light` | How bright it is. `--light night` for another time |
+   | `sight --of guard` | What this creature overlooks. `--at 30`: after 30 seconds of the patrol |
+   | `mind --of champion` | Where it would like to stand, and what it considers |
+
+   `--settings --of champion` lists every dial of its mind and who has set it.
+
+3. The same picture for people: `--picture map.svg`, or **Map** (M) in the Studio, where you can also draw floors, places and patrols.
+
+4. Ask what is wrong. Faults stop `pnpm check`, hints are only worth a look.
+
+   ```sh
+   pnpm game . check
+   pnpm game . check --json     # [{ severity, code, scene, where, text, line }]
+   ```
+
+5. Let it be fought:
+
+   ```sh
+   pnpm sim --scene broken-fort --seed 1 --why                       # once, with reasons
+   pnpm sim --scene broken-fort --runs 50 --compare easy,normal,hard # who wins, who dies, how long it takes
+   ```
+
+   It says "Never ends" with the seed of such a fight, and "Too slow" if the enemies think longer than `--budget` milliseconds in a round.
+
+## Check
+
+- `pnpm game . check --json` prints `[]`, or only hints you agree with.
+- The simulator prints no "Never ends".
+
+## Pitfalls
+
+- A wall thinner than half a square does not fill a square, so the text does not show it. The picture does.
+- The simulator plays both sides. Its heroes know no tricks of your scene, so people do better.
+- What a creature "would do" in the overlay is its first idea at the beginning of the fight.

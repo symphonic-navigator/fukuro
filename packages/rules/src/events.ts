@@ -36,6 +36,13 @@ export type EventBody =
   | { type: 'moved'; who: string; from: Point; to: Point; kind: 'move' | 'step' | 'charge' | 'withdraw' | 'pushed' | 'placed' }
   | { type: 'cast'; caster: string; spell: string; at: Point | null; targets: string[]; squares: string[] }
   | { type: 'used'; actor: string; action: string; targets: string[]; squares: string[] }
+  /** Somebody has used a thing. */
+  | { type: 'operated'; who: string; thing: string; name: string; from: string; to: string }
+  /** A blow against a thing. */
+  | { type: 'smashed'; who: string; thing: string; name: string; label: string; ranged: boolean; natural: number; bonus: number; total: number; ac: number; hit: boolean; amount: number; left: number; broken: boolean; parts: CountedPart[]; faces: Faces }
+  | { type: 'broken'; thing: string; name: string; from: string; by: string }
+  /** Work that takes rounds: `left` of them are still to go. Lost: something has broken it, or it was let go of. */
+  | { type: 'work'; who: string; action: string | null; thing: string | null; left: number; of: number; squares: string[]; change: 'begun' | 'goes-on' | 'done' | 'lost' }
   | { type: 'zone'; zone: string; name: string; squares: string[]; gone?: boolean }
   | { type: 'spent'; who: string; resource: string; left: number }
   | { type: 'item'; item: string; creature: string | null; change: 'equipped' | 'unequipped' | 'dropped' | 'picked-up' | 'used-up' }
