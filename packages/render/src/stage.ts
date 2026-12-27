@@ -1,7 +1,7 @@
 // The stage: everything you see, and a way to ask what is under the pointer.
 import {
   ACESFilmicToneMapping, Box3, Timer, Color, DirectionalLight, Fog, Frustum, Group, HemisphereLight, MathUtils, Matrix4, Mesh, MeshBasicNodeMaterial, BoxGeometry, PCFShadowMap, Plane,
-  PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Sphere, Vector2, Vector3, WebGPURenderer, type Material, type Node, type Object3D, type RenderTarget,
+  PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RenderPipeline, Scene, Sphere, Vector2, Vector3, WebGPURenderer, type BufferGeometry, type Material, type Node, type Object3D, type RenderTarget,
 } from 'three/webgpu'
 import { float, max, mix, pass, perspectiveDepthToViewZ, renderOutput, screenUV, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
@@ -49,6 +49,11 @@ const LEVELS: Record<Level, { scale: number; lamps: number; lampShadows: number;
   low: { scale: 0.7, lamps: 5, lampShadows: 0, sunShadow: 1024, corners: 0.5, cornerSamples: 8, bloom: false, upscale: 0.59, every: [2, 4], slim: true },
   medium: { scale: 1, lamps: 8, lampShadows: 0, sunShadow: 2048, corners: 0.5, cornerSamples: 16, bloom: false, upscale: 0.67, every: [1, 3], slim: false },
   high: { scale: 1.5, lamps: 14, lampShadows: 2, sunShadow: 2048, corners: 0.5, cornerSamples: 16, bloom: true, upscale: 0.77, every: [1, 3], slim: false },
+}
+/** What the renderer of three.js keeps to itself. If it is called something else one day, nothing is let go, and nothing breaks. */
+interface Drawn {
+  _objects?: { _renderObjects?: Set<{ object: Object3D & { isQuadMesh?: boolean }; geometry: BufferGeometry | null; vertexBuffers: object[] | null; dispose(): void }> } | null
+  _attributes?: { delete(list: object): unknown } | null
 }
 /** For the shadows: what the camera sees. */
 const [seen, sight, room] = [new Frustum(), new Matrix4(), new Sphere()]
@@ -115,6 +120,7 @@ export class Stage {
   #observer: ResizeObserver
   /** Somebody or something has left the scene since the last picture. */
   #left = false
+  #lists = new Map<Object3D, Set<object>>()
   /** What metal mirrors, by mood. */
   #rooms = new Map<Mood, RenderTarget>()
   #frames = 0
@@ -284,8 +290,9 @@ export class Stage {
     const fresh = !this.#view || this.#view.size[0] !== view.size[0] || this.#view.size[1] !== view.size[1]
     this.#view = structuredClone(view)
     const mood = MOODS[view.mood]
+    this.#remember()
     for (const child of [...this.#world.children]) disposeAll(child)
-    this.#shade.all = this.#left = true
+    this.#shade.all = true
     this.#walls = []
     this.#props = []
     this.#storeys = []
@@ -1084,12 +1091,24 @@ export class Stage {
    *  those stay for the next scene. So what is no longer in the scene is let go here. It would only be made again if it came back. */
   #forget(): void {
     this.#left = false
-    const drawn = (this.#renderer as unknown as { _objects?: { _renderObjects?: Set<{ object: Object3D; dispose(): void }> } | null })._objects?._renderObjects
-    for (const it of [...(drawn ?? [])]) {
-      if ((it.object as { isQuadMesh?: boolean }).isQuadMesh) continue
-      let top = it.object
-      while (top.parent) top = top.parent
-      if (top !== this.#scene) it.dispose()
+    const { _objects: objects, _attributes: attributes } = this.#renderer as unknown as Drawn
+    const gone = (object: Object3D): boolean => {
+      while (object.parent) object = object.parent
+      return object !== this.#scene
+    }
+    for (const it of [...(objects?._renderObjects ?? [])]) if (!it.object.isQuadMesh && gone(it.object)) it.dispose()
+    const kept = new Set<object>()
+    for (const [object, lists] of this.#lists) if (!gone(object)) for (const list of lists) kept.add(list)
+    for (const lists of this.#lists.values()) for (const list of lists) if (!kept.has(list)) attributes?.delete(list)
+    this.#lists.clear()
+  }
+  /** Before things are thrown away: which lists of numbers belong to them that are not part of their shape, such as the places of many
+   *  small lights. Whoever throws a shape away takes only its own along. */
+  #remember(): void {
+    this.#left = true
+    for (const { object, geometry, vertexBuffers } of (this.#renderer as unknown as Drawn)._objects?._renderObjects ?? []) {
+      const own = new Set<object>(Object.values(geometry?.attributes ?? {}).map((it) => ('data' in it ? it.data : it)))
+      for (const list of vertexBuffers ?? []) if (!own.has(list)) this.#lists.set(object, (this.#lists.get(object) ?? new Set()).add(list))
     }
   }
   /** Which shadows are drawn anew. Those of the sun whenever somebody moves; figures that only breathe need no new one every time.
