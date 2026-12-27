@@ -55,6 +55,14 @@ test('the last moving cue of a creature ends where the rules say it stands', asy
   for (const [id, to] of last) expect(to).toEqual({ x: positions[id]!.x, y: positions[id]!.y })
 })
 
+test('the stage hears who is one of the party', async () => {
+  const { screen, session } = open(scene())
+  await session.start()
+  const { party } = session.snapshot.state
+  expect(screen.actors.filter((it) => it.ours).map((it) => it.id).sort()).toEqual(party.map((it) => it.creature).sort())
+  expect(screen.actors.filter((it) => !it.ours)).toHaveLength(2)
+})
+
 /** A hero walks past an enemy played by hand, so a question comes up. */
 const provoking = async () => {
   const s = scene({ creatures: [
