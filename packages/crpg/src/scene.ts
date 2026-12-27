@@ -341,7 +341,7 @@ export const SceneSchema = z.strictObject({
   floor: z.string().default('floor.flagstones'),
   /** What players read on their map for the lowest floor. */
   'ground-name': z.string().optional(),
-  mood: z.enum(['cellar', 'night', 'dusk', 'day', 'cave', 'tavern']).default('cellar'),
+  mood: z.enum(['cellar', 'night', 'dusk', 'day', 'cave', 'tavern', 'inferno']).default('cellar'),
   /** From where the camera looks at first, in degrees. 45 is from the lower right, 315 from the lower left. */
   rotation: z.number().min(0).max(360).optional(),
   /** Things of the landscape that look different when the story says so, such as a door. The first rule that holds wins. */

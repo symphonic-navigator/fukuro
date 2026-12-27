@@ -43,6 +43,7 @@ const MOODS: Record<Mood, { sky: string; ground: string; ambient: number; sun: s
   dusk: { sky: '#8d9cc8', ground: '#3b342f', ambient: 0.7, sun: '#ffb283', sunLevel: 0.8, sunFrom: [-12, 7, 5], fog: '#2c3442', lamps: 1, exposure: 1.15 },
   cave: { sky: '#6f86c4', ground: '#2a3448', ambient: 0.75, sun: '#8fa8e8', sunLevel: 0.35, sunFrom: [-4, 16, 5], fog: '#000000', lamps: 1, exposure: 1.5 },
   tavern: { sky: '#8f7f86', ground: '#5a3a24', ambient: 0.62, sun: '#8fb0ff', sunLevel: 0.4, sunFrom: [-4, 11, -9], fog: '#050403', lamps: 1, exposure: 1.25 },
+  inferno: { sky: '#8a5a58', ground: '#ff5a22', ambient: 0.6, sun: '#ff9a63', sunLevel: 0.45, sunFrom: [-5, 14, 7], fog: '#070202', lamps: 1, exposure: 1.3 },
   day: { sky: '#bcd6ff', ground: '#6b5f45', ambient: 1.3, sun: '#ffe9c4', sunLevel: 3.6, sunFrom: [9, 15, 6], fog: '#a9bfd8', lamps: 0.25, exposure: 0.85 },
 }
 /** What each level spends. `scale` is pixels drawn per pixel shown, at most what the screen has. With FSR 1 the canvas gets at least one

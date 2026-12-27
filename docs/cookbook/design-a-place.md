@@ -52,7 +52,7 @@ A game keeps its places in its own folder: the same files under `code/assets/<pl
    | `tiled` | Pieces of a mesh, so that only those in the picture are drawn |
    | `lookedAt` | Where the camera looks on the ground |
 
-   `mood: dusk` is the light of an evening with clouds. It counts as evening for the music, too.
+   `mood: dusk` is the light of an evening with clouds. It counts as evening for the music, too. `mood: inferno` is dark above and red from below, for places with lava.
 
 5. Use it in a scene. `rotation` is where the camera begins. `parts` ties a thing to the story: the first rule that holds wins, and without one the part looks as it did at first.
 

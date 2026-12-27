@@ -23,6 +23,7 @@ describe('stat blocks', () => {
   it.each([
     ['lemure', { hp: 13, ac: 14, touch: 10, flat: 14, fort: 4, ref: 3, will: 0, initiative: 0, cmd: 12 }],
     ['imp', { hp: 16, ac: 17, touch: 16, flat: 13, fort: 1, ref: 6, will: 4, initiative: 3, cmd: 15 }],
+    ['cinder-imp', { hp: 5, ac: 13, touch: 13, flat: 11, fort: 0, ref: 4, will: 2, initiative: 2, cmd: 11 }],
     ['dretch', { hp: 18, ac: 14, touch: 11, flat: 14, fort: 5, ref: 0, will: 3, initiative: 0, cmd: 12 }],
     ['hell-hound', { hp: 30, ac: 16, touch: 11, flat: 15, fort: 6, ref: 5, will: 1, initiative: 5, cmd: 16 }],
     ['bearded-devil', { hp: 57, ac: 19, touch: 12, flat: 17, fort: 9, ref: 7, will: 3, initiative: 6, cmd: 22 }],
@@ -92,6 +93,17 @@ describe('hell', () => {
     expect(t.has(m, 'feature.invisible')).toBe(true)
     t.turnOf(m).dice(2).do({ type: 'attack', actor: m, target: h })
     expect(t.has(m, 'feature.invisible')).toBe(false)
+  })
+  it('a cinder imp throws a ball of fire each turn, and whoever is quick jumps aside', () => {
+    const { t, m, h } = meet('cinder-imp')
+    const throws = (save: number) => t.turnOf(m).dice(save, 4).do({ type: 'use', actor: m, action: 'action.throw-cinders', targets: [h] })
+    throws(2)
+    expect(t.happened('save')[0]).toMatchObject({ save: 'ref', dc: 12, success: false })
+    expect(t.happened('damage')[0]).toMatchObject({ target: h, amount: 4 })
+    const before = t.hp(h)
+    throws(19)
+    expect(t.hp(h)).toBe(before)
+    expect(wound(t, m, h, 20, 'fire')).toBe(0)
   })
   it('a hell hound breathes fire, and then has to catch its breath for 2d4 rounds', () => {
     const { t, m, h } = meet('hell-hound')

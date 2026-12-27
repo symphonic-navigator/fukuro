@@ -71,7 +71,7 @@ pnpm sim --heroes two-handed-fighter:5,rogue:5,cleric:5,wizard:5 --monsters "tro
 Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`, `wizard`. Monsters:
 
 - `dire-rat`, `dog`, `fire-beetle`, `ghoul`, `giant-spider`, `goblin`, `ogre`, `orc`, `shadow`, `skeleton`, `troll`, `wolf`, `zombie`
-- From hell: `lemure`, `imp`, `dretch`, `hell-hound`, `bearded-devil`, `fiendish-wolf`
+- From hell: `lemure`, `imp`, `cinder-imp`, `dretch`, `hell-hound`, `bearded-devil`, `fiendish-wolf`
 - From heaven: `lantern-archon`, `choir-voice`, `hound-archon`, `celestial-wolf`
 - Elementals: `small-` and `medium-` with `air-elemental`, `earth-elemental`, `fire-elemental`, `water-elemental`
 - A boss: `bailiff`, for four heroes of level 4. He waits in `scenes/counting-house.yaml`, writes down every blow, and collects.
