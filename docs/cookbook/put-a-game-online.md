@@ -8,6 +8,7 @@ Use this when somebody shall play a game without the Studio: in the browser, on 
 |---|---|
 | `game.yaml` | `version`: raise it with every release |
 | `icon.png` | A square picture, best 512 × 512, at least 192. Not needed: without it one is drawn |
+| `title.jpg` | What shows at once, while the game loads: a picture of its title without words, 1920 × 1080, at most 0.6 MB. Also `title.webp` or `title.png`. Not needed: without it the name of the game shows |
 | `code/screens/` | Its own title, intro, pause, game over and credits: [add-a-screen.md](add-a-screen.md). Not needed |
 | `player/` | What comes out. It is written anew each time, so never put anything of your own there, and keep it out of git |
 
@@ -15,25 +16,34 @@ Use this when somebody shall play a game without the Studio: in the browser, on 
 
 1. Is there something that old saves know and that has another name now? Then first [bring-old-saves-up-to-date.md](bring-old-saves-up-to-date.md).
 
-2. Try it on this computer. Everything is as it will be online, also offline and on the home screen:
+2. Does the game have a title with a scene behind it? Then take its picture, and take it anew whenever that scene has changed:
+
+   ```sh
+   node ../fukuro/scripts/game.ts . title-picture
+   ```
+
+   It opens the title in a browser of its own, without the words and buttons, and writes `title.jpg`. That takes a minute or two and needs Playwright. A screenshot of your own does as well. Players see this picture from the first moment on, and the living scene fades in over it.
+
+3. Try it on this computer. Everything is as it will be online, also offline and on the home screen:
 
    ```sh
    pnpm play          # packs it, and serves it at http://localhost:4180
    pnpm play 5000     # at another port
    ```
 
-3. Pack it and put the folder `player` online as it is. Any place for static files with `https` does: a page of a repository, a place for browser games, your own server. It may lie in a subfolder.
+4. Pack it and put the folder `player` online as it is. Any place for static files with `https` does: a page of a repository, a place for browser games, your own server. It may lie in a subfolder.
 
    ```sh
    pnpm player
    ```
 
-4. A new version is the same again, to the same address. Whoever has played before sees "Start the new version" on the title.
+5. A new version is the same again, to the same address. Whoever has played before sees "Start the new version" on the title.
 
 What a finished game has without your doing anything:
 
 | Part | What it does |
 |---|---|
+| Loading | The picture or the name, a bar for what is being fetched, and then a light that keeps moving until the first scene is drawn. If the game cannot begin, a window says why, with a report to copy |
 | Title, pause, options | New game, continue, load, quality of the picture, FSR, sound, speed, controls |
 | Saves | By itself before and after fights, after conversations, every two minutes, and when the page goes into the background. By name, and into files |
 | Touch, mouse, keyboard, controller | One tap acts, two fingers turn and zoom, a long press shows numbers |
@@ -52,6 +62,8 @@ Open it, begin a game, go back to the title, load the page anew: "Continue" is t
 
 ## Pitfalls
 
+- The first scene is built in one go, and until then nobody can press anything. If that takes more than a few seconds, make the scene behind the title lighter: assets that work something out while loading are the usual reason. The profiler of the browser names them.
+- The middle of `title.jpg` is what a phone held upright shows. The sides are cut off there.
 - Without `https` there is no playing offline and no installing. `localhost` is the exception.
 - Saves belong to the address and to the browser. If the game moves, they stay behind: tell your players to take them along as files.
 - On an iPhone the game on the home screen has saves of its own. The guide offers to take the latest one along.

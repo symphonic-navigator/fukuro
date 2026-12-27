@@ -8,6 +8,7 @@ import { useDownload, useRestart, useShelf } from '../../studio/src/storage.ts'
 import { drawing, PAGE, Studio } from '../../studio/src/studio.ts'
 import { Net } from '../../studio/src/ui/Reports.tsx'
 import type { Facts, Insets } from '../wire.ts'
+import { whenDrawn } from './drawn.ts'
 import { begun, Link } from './link.ts'
 import { notesIn } from './notes.ts'
 import { Player } from './player.ts'
@@ -103,3 +104,4 @@ await player.refresh()
 own.follow()
 Object.assign(globalThis, { studio, player })
 createRoot(document.getElementById('root')!).render(<Net recorder={studio.recorder}><Screens studio={studio} player={player} around={around} game={start.game} /></Net>)
+void whenDrawn(studio, requestAnimationFrame).then(() => link.tell({ do: 'drawn' }))

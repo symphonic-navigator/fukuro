@@ -3,22 +3,11 @@
 // Times on a machine without a graphics chip say nothing about one that has it. Counts do.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { createRequire } from 'node:module'
 import { extname, join, resolve } from 'node:path'
+import { browser } from './browser.ts'
 
 interface Count { draws: number; triangles: number }
 interface Counted { frames: number; effort: number; uploads: number; passes: [string, Count][]; memory: number; textures: number }
-interface Page {
-  addInitScript(script: string): Promise<void>
-  goto(url: string): Promise<unknown>
-  waitForFunction(script: string, arg: null, options: { timeout: number }): Promise<unknown>
-  waitForTimeout(ms: number): Promise<void>
-  evaluate<T>(script: string): Promise<T>
-  screenshot(options: { path: string }): Promise<unknown>
-  on(event: 'pageerror', heard: (error: Error) => void): void
-}
-interface Chromium { launch(options: { args: string[] }): Promise<{ newPage(options: object): Promise<Page>; close(): Promise<void> }> }
-
 const args = process.argv.slice(2)
 const option = (name: string): string | undefined => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3)
 const named = args.find((arg) => !arg.startsWith('--')) ?? 'all'
@@ -31,13 +20,6 @@ function stop(text: string): never {
   console.error(text)
   process.exit(1)
 }
-function browser(): Chromium {
-  for (const from of [join(process.cwd(), 'package.json'), '/']) {
-    try { return (createRequire(from)('playwright') as { chromium: Chromium }).chromium } catch { /* Not there. */ }
-  }
-  stop('This needs Playwright and its Chromium, which are not part of the repository: pnpm dlx playwright install chromium, and the package playwright where Node finds it.')
-}
-
 /** Runs in the page, before anything else: puts a counter in front of WebGL. Without `drawing` nothing is really drawn, which is much faster. */
 const counter = (drawing: boolean) => `(() => {
   const P = WebGL2RenderingContext.prototype
@@ -92,7 +74,7 @@ const server = createServer((request, response) => {
   response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file))
 }).listen(0, '127.0.0.1')
 await new Promise((done) => server.once('listening', done))
-const chrome = await browser().launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const chrome = await browser()
 const page = await chrome.newPage({ viewport: { width: 1280, height: 720 } })
 page.on('pageerror', (error) => console.error('Error in the page:', error.message))
 await page.addInitScript(counter(pictures !== undefined))

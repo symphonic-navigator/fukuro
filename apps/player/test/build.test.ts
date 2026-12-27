@@ -59,6 +59,25 @@ test('the page allows nothing it does not need', () => {
   expect(page).not.toMatch(/(src|href)="(https?:)?\/\//)
   expect(String(text(manifest().style))).not.toMatch(/url\(["']?https?:/)
 })
+test('until the game has drawn itself there is its name, or its picture, and a sign that something goes on', async () => {
+  const page = text('index.html')
+  expect(page).toContain('<h1>The Göbel &amp; &lt;Sons></h1>')
+  expect(page).toContain('role="progressbar"')
+  const { code, style, size } = manifest()
+  expect(size).toBe(Buffer.byteLength(text(code)) + Buffer.byteLength(text(style)))
+  const own = join(game, 'title.jpg')
+  try {
+    writeFileSync(own, 'a picture')
+    const { files } = await pack(gameFolder(game))
+    const name = /<img src="(title-[0-9a-f]{10}\.jpg)"/.exec(String(files.get('index.html')))![1]!
+    expect(String(files.get(name))).toBe('a picture')
+    // Among the files that are there from the first visit on, and not only later.
+    expect(/const \[CORE, REST\] = \[\[([^\]]*)/.exec(String(files.get('sw.js')))![1]).toContain(name)
+    expect(String(files.get('index.html'))).not.toContain('<h1>')
+    writeFileSync(own, new Uint8Array(700_000))
+    await expect(pack(gameFolder(game))).rejects.toThrow(/too much for what has to show at once/)
+  } finally { rmSync(own) }
+}, 120_000)
 test('the frame never gets the origin of the page', () => {
   const shell = text([...built.files.keys()].find((name) => /^shell-.*\.js$/.test(name))!)
   const allowed = [...shell.matchAll(/["'`](allow-scripts[^"'`]*)["'`]/g)].map(([, it]) => it)

@@ -18,6 +18,7 @@ export interface Around {
   saved(): void
   playing(on: boolean): void
   facts(): Facts
+  drawn(): void
 }
 /** A sentence for the player. */
 export class Refusal extends Error {}
@@ -72,6 +73,7 @@ export class Clerk {
       case 'saved': return this.#around.saved()
       case 'playing': return this.#around.playing(ask.on)
       case 'facts': return this.#around.facts()
+      case 'drawn': return this.#around.drawn()
     }
   }
   async #saves(): Promise<SaveInfo[]> {

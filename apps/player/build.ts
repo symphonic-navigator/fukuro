@@ -91,6 +91,12 @@ export async function pack(open: GameFolder): Promise<Built> {
     ? [readFileSync(own)].map((data) => { const size = sizeOf(data); if (!size || size[0] !== size[1] || size[0] < 192) throw new Error(`${own}: a square PNG with at least 192, better 512 pixels a side.`); return { size: size[0], file: named('icon-*.png', data) } })
     : [512, 192, 180].map((size) => ({ size, file: named('icon-*.png', drawIcon(open.id, size)) }))
   for (const [name, data] of media) add(name, data)
+  const [picture, ...others] = ['webp', 'jpg', 'png'].map((ending) => join(open.dir, `title.${ending}`)).filter(existsSync)
+  if (others.length > 0) throw new Error(`${open.dir}: only one picture of the title is needed, but there are ${others.length + 1}.`)
+  const still = picture && readFileSync(picture)
+  // It is there so that nobody has to wait.
+  if (still && still.length > 600_000) throw new Error(`${picture}: ${(still.length / 1e6).toFixed(1)} MB is too much for what has to show at once. 0.6 MB at most, better 0.2.`)
+  const title = still ? named(`title-*${extname(picture)}`, still) : null
 
   const engine = engineVersion()
   const game: GameInfo = { id: open.id, name: open.name, version: open.version, engine, built: hash(frame.js, frame.css, ...media.keys()) }
@@ -118,17 +124,21 @@ export async function pack(open: GameFolder): Promise<Built> {
 <link rel="stylesheet" href="${shellStyle}">
 </head>
 <body>
-<div id="stage"><p id="loading">${escaped(open.name)}</p></div>
+<div id="stage"></div>
+<div id="opening">
+${title ? `<img src="${title}" alt="" fetchpriority="high">` : `<h1>${escaped(open.name)}</h1>`}
+<div id="waiting"><p id="step" role="status">Loading the game</p><div id="progress" role="progressbar" aria-label="Loading ${escaped(open.name)}"><b></b><i></i></div></div>
+</div>
 <div id="insets"></div>
-<script type="application/json" id="game">${JSON.stringify({ game, code, style, files: [...media.keys()], boot }).replaceAll('<', '\\u003c')}</script>
+<script type="application/json" id="game">${JSON.stringify({ game, code, style, files: [...media.keys()], size: Buffer.byteLength(frame.js) + Buffer.byteLength(frame.css), boot }).replaceAll('<', '\\u003c')}</script>
 <script type="module" src="${shellCode}"></script>
 </body>
 </html>
 `)
-  const core = ['./', shellCode, shellStyle, code, style, manifest, ...icons.map((it) => it.file)]
+  const core = ['./', shellCode, shellStyle, code, style, manifest, ...icons.map((it) => it.file), ...(title ? [title] : [])]
   const list = (names: string[]) => names.map((name) => JSON.stringify(name)).join(', ')
   add('sw.js', readFileSync(join(HERE, 'sw.js'), 'utf8').replace('__VERSION__', hash(...[...files.keys()], String(files.get('index.html')))).replace('__PREFIX__', `fukuro|${open.id}|`).replace("'__CORE__'", () => list(core)).replace("'__REST__'", () => list([...media.keys()])))
-  return { files, game, first: [code, style, shellCode, shellStyle, 'index.html'].reduce((sum, name) => sum + Buffer.byteLength(files.get(name)!), 0) }
+  return { files, game, first: [code, style, shellCode, shellStyle, 'index.html', ...(title ? [title] : [])].reduce((sum, name) => sum + Buffer.byteLength(files.get(name)!), 0) }
 }
 /** Writes the player anew. Only a folder that is empty or holds a player is touched. */
 export function write({ files }: Pick<Built, 'files'>, to: string): void {

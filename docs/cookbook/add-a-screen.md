@@ -23,7 +23,7 @@ Use this for what a player sees before, between and after the scenes: title, int
    | `game-over` | When the party has lost |
    | `credits` | At the end of the game |
 
-   In a [finished game](put-a-game-online.md) all of them count but `loading`. What you leave out is there anyway: a title and a pause menu with everything a player needs, and "Credits" on that title if there are any. In the Studio nothing opens by itself.
+   In a [finished game](put-a-game-online.md) all of them count but `loading`: while it starts, none of its code is there yet, so a picture shows instead, `title.jpg`. [How to take it](put-a-game-online.md). What you leave out is there anyway: a title and a pause menu with everything a player needs, and "Credits" on that title if there are any. In the Studio nothing opens by itself.
 
    Any other name works too. Another screen has to lead there with `screen.go(name)`.
 
