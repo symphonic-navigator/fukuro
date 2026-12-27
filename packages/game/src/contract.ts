@@ -179,7 +179,7 @@ export const HOOK_POINTS = {
   credits: 'At the end of the game',
 } as const
 /** What a screen can ask of its host. Ask `can` first: hosts differ, and more may come. */
-export type ScreenAction = 'new-game' | 'continue' | 'load' | 'settings' | 'quit' | (string & {})
+export type ScreenAction = 'new-game' | 'continue' | 'load' | 'settings' | 'quit' | 'install' | 'update' | (string & {})
 export interface ScreenPowers {
   readonly name: string
   can(action: ScreenAction): boolean
