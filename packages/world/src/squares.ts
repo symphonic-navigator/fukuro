@@ -1,6 +1,7 @@
 // The squares of a fight: a window into the ground, as plain data for whoever knows the rules of moving on it.
 // Whoever can walk through somewhere can also fight through it.
-import type { Ground, Location } from './grid.ts'
+import { FAR, type Ground, type Location } from './grid.ts'
+import { STEEP } from './hills.ts'
 import { CELLS } from './shapes.ts'
 import { sees } from './sight.ts'
 import { Footing, linkIs, WALKER, type Now } from './ways.ts'
@@ -22,6 +23,10 @@ export interface SquareMap {
   heights?: Record<string, number>
   /** How high walls reach, where it is not 10 feet above their ground. */
   tops?: Record<string, number>
+  /** Hills: ground all the way down, so nothing passes below them. */
+  solid?: string[]
+  /** Slopes on which every step up counts double. */
+  steep?: string[]
   /** No floor, but nothing in the way of a look. */
   holes?: string[]
   /** "3,4|4,4": between these two neighbours stands a thin wall. */
@@ -100,7 +105,7 @@ export function cutSquares(ground: Ground, now: Now, window?: { at: [number, num
   if (x0 !== 0 || y0 !== 0) map.origin = [x0, y0]
   const heights: Record<string, number> = {}
   const tops: Record<string, number> = {}
-  const [holes, edges, ledges]: [string[], string[], string[]] = [[], [], []]
+  const [holes, edges, ledges, solid, steep]: string[][] = [[], [], [], [], []] as [string[], string[], string[], string[], string[]]
   const links: NonNullable<SquareMap['links']> = []
   const spots = new Map<string, Location>()
   const usable = patches.filter((p) => p.open || tight.has(p))
@@ -108,6 +113,10 @@ export function cutSquares(ground: Ground, now: Now, window?: { at: [number, num
     const { key, cells, layer, x, y } = patch
     const height = Math.round(cells.reduce((sum, id) => sum + ground.heights[id]!, 0) / cells.length * 2) / 2
     if (layer > 0 || Math.abs(height) >= 0.5) heights[key] = height
+    if (height >= 0.5 && ground.thick[cells[0]!]! >= FAR) {
+      solid.push(key)
+      if (slopeOf(ground, cells) >= STEEP - 1e-3) steep.push(key)
+    }
     if (cells.filter((id) => ground.rough[id] || (now.effects && footing.cost(id) >= 2 && ground.clear[id]! >= WALKER.wide)).length > cells.length / 4) map.difficult.push(key)
     const middle = ground.surfaceAt({ x: x + 0.5, y: y + 0.5, layer: ground.layers[cells[0]!]! })
     const best = cells.reduce((a, b) => (ground.clear[b]! > ground.clear[a]! ? b : a))
@@ -172,9 +181,19 @@ export function cutSquares(ground: Ground, now: Now, window?: { at: [number, num
   }
   if (Object.keys(heights).length > 0) map.heights = heights
   if (Object.keys(heights).length > 0 && Object.keys(tops).length > 0) map.tops = tops
-  for (const [name, list] of Object.entries({ holes, edges, ledges, tight: [...tight].map((p) => p.key) })) if (list.length > 0) Object.assign(map, { [name]: list })
+  for (const [name, list] of Object.entries({ solid, steep, holes, edges, ledges, tight: [...tight].map((p) => p.key) })) if (list.length > 0) Object.assign(map, { [name]: list })
   if (links.length > 0) map.links = links
   return { map, spots, squareOf }
+}
+
+/** How many feet the ground rises over one square, wherever it leans. */
+function slopeOf(ground: Ground, cells: readonly number[]): number {
+  const own = new Set(cells)
+  const [across, down] = ([[1, 0], [0, 1]] as const).map(([dx, dy]) => {
+    const rises = cells.flatMap((id) => { const next = ground.beside(id, dx, dy); return own.has(next) ? [ground.heights[next]! - ground.heights[id]!] : [] })
+    return rises.length === 0 ? 0 : (rises.reduce((a, b) => a + b, 0) / rises.length) * CELLS
+  }) as [number, number]
+  return Math.hypot(across, down)
 }
 
 /**

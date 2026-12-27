@@ -5,7 +5,8 @@ import { join, relative } from 'node:path'
 const root = new URL('..', import.meta.url).pathname
 const allowed: Record<string, string[]> = {
   'packages/rules': [],
-  'packages/render': [],
+  // Only for what is measured the same way on both sides, such as hills. It knows no rules either.
+  'packages/render': ['@fukuro/world'],
   'packages/ui': [],
   'packages/rules-data': ['@fukuro/rules'],
   'packages/portraits': [],

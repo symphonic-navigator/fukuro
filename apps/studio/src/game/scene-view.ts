@@ -1,10 +1,12 @@
 // A scene as the stage wants it: doors, hatches and ladders become things with a place, a size and a direction.
-import type { Scene } from '@fukuro/crpg'
+import { landOfScene, type Scene } from '@fukuro/crpg'
 import type { ObjectView, SceneView, StairsView } from '@fukuro/render'
 
 const turnOf = (from: readonly [number, number], to: readonly [number, number]): number => (Math.atan2(to[1] - from[1], to[0] - from[0]) * 180) / Math.PI
 
-export function sceneView({ floor, land, mood, size, walls, props, difficult, floors, stairs, objects, links, rotation }: Scene): SceneView {
+export function sceneView(scene: Scene): SceneView {
+  const { floor, mood, size, walls, props, difficult, floors, stairs, objects, links, rotation } = scene
+  const land = landOfScene(scene)
   const things = objects.map((o): ObjectView => {
     const common = { key: o.key, asset: o.asset, height: o.height ?? 0, state: o.state }
     if (o.kind === 'door') return { ...common, at: [(o.from[0] + o.to[0]) / 2, (o.from[1] + o.to[1]) / 2], size: [Math.hypot(o.to[0] - o.from[0], o.to[1] - o.from[1]), o.thickness], turn: turnOf(o.from, o.to) }

@@ -2,7 +2,7 @@
 import { battleMap, inMusicArea, prepare, SceneFightSchema, type MusicArea, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
 import { inSlot, look, SLOTS, type BattleMap, type Content, type GameState, type ItemSpec, type Slot } from '@fukuro/rules'
 import type { Catalog, Hit, Overlays } from '@fukuro/render'
-import { blockAt, BLOCKS, draw, freeKey, isBlock, isDrawn, moveBlock, put, sendOut, type BlockKind, type BlockTool, type Handle } from './blocks.ts'
+import { blockAt, BLOCKS, draw, freeKey, hillAt, isBlock, isDrawn, moveBlock, put, sendOut, type BlockKind, type BlockTool, type Handle } from './blocks.ts'
 import { listOf, moveAll, putDown, removeAll, samePick, STAYS, thingOf, within, type Carried, type Copied, type Picked } from './several.ts'
 
 export type Selection = Picked | null
@@ -283,7 +283,7 @@ export class Editor {
     this.copied = before
   }
   turn(degrees: number): void {
-    const turned = this.chosen.filter((it) => ['object', 'place', 'floor', 'prop'].includes(it.kind) && 'turn' in thingOf(this.scene, it)!)
+    const turned = this.chosen.filter((it) => ['object', 'place', 'hill', 'floor', 'prop'].includes(it.kind) && 'turn' in thingOf(this.scene, it)!)
     if (turned.length > 0) this.edit((scene) => { for (const it of turned) { const thing = thingOf(scene, it)!; thing.turn = (thing.turn! + degrees + 360) % 360 } })
   }
   #inside(at: At): At {
@@ -487,6 +487,9 @@ export class Editor {
     const { tool } = this
     if (!hit.point || !hit.square) return
     if (tool.type === 'object' || tool.type === 'camp' || tool.type === 'passage' || tool.type === 'patrol') return this.#put(tool, [hit.point.x, hit.point.y])
+    // Hills are large. A click chooses one, but only on the map can it be taken hold of: otherwise the camera would stick to it.
+    const hill = tool.type === 'select' && this.selection === null && !hit.actor && !hit.thing ? hillAt(this.scene, hit.point.x, hit.point.y) : -1
+    if (hill >= 0) return this.select({ kind: 'hill', index: hill })
     const up = this.height === 0 ? {} : { height: this.height }
     if (tool.type === 'creature') {
       const { x, y } = hit.square

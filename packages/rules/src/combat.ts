@@ -174,12 +174,14 @@ export function previewAttack(w: World, options: AttackOptions): Preview {
   const tags = [...p.tags, 'attack', ...(options.opportunity ? ['opportunity'] : []), ...(options.tags ?? []), ...(slot.offHand ? ['off-hand'] : [])]
   if (distance <= 30) tags.push('within-30')
   if (!p.ranged && inFight && space.flanks(w, attacker, target, threatRange)) tags.push('flanking')
+  if (!p.ranged && inFight && space.isAbove(w, attacker, target)) tags.push('higher-ground')
   if (losesDex(w, target, attacker)) tags.push('denied-dex')
   const query: Query = { tags, target, weapon: slot.weapon, ability: p.ability, strength: p.strength }
   const extra: Part[] = []
   const add = (value: number, label: string) => value !== 0 && extra.push({ value, type: 'untyped', label, source: `situation/${label}` })
   add(slot.penalty, slot.label)
   if (tags.includes('flanking')) add(2, 'flanking')
+  if (tags.includes('higher-ground')) add(1, 'higher ground')
   if (!sees(w, target, attacker)) add(2, 'unseen')
   if (inFight && space.isSqueezing(w, attacker)) add(-4, 'squeezing')
   if (p.ranged) {

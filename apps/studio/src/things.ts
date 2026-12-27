@@ -26,7 +26,7 @@ export interface Thing {
 }
 /** The groups, in the order in which they are shown. The second value: open from the beginning. */
 export const GROUPS = {
-  Heroes: true, Monsters: true, 'Walls and doors': true, 'Floors and ways up': false, 'Doors, chests and engines': false, 'Places for enemies': false,
+  Heroes: true, Monsters: true, 'Walls and doors': true, 'Hills and cliffs': false, 'Floors and ways up': false, 'Doors, chests and engines': false, 'Places for enemies': false,
   Lamps: true, Things: true, Trees: false, 'Areas and secrets': true, 'Of the story': true, 'Ways to other scenes': false,
 } as const
 export type Group = keyof typeof GROUPS
@@ -56,6 +56,11 @@ export function thingsToPlace({ content, catalog, story, level, own = () => fals
     add('Monsters', `monster:${m.id}`, m.name, m.text ?? '', { type: 'creature', entry }, { extra: cr, words: `${cr} ${m.id}`, tags: [m.type, m.size], wish: () => wishFor(entry, content) })
   }
   for (const a of catalog.list('wall', 'door')) asset('Walls and doors', a, 'Drag a line through the scene', { type: 'wall', asset: a.id })
+  for (const [shape, name, about] of [
+    ['hill', 'Hill', 'Drag a rectangle: a hill with a slope on every side'],
+    ['mound', 'Round hill', 'Drag a rectangle: a hill without corners'],
+    ['bluff', 'Bluff', 'Drag a rectangle: a slope on the left, cliffs on the other sides. Then turn it'],
+  ] as const) add('Hills and cliffs', `hill:${shape}`, name, about, { type: 'hill', shape }, { extra: 'ground', words: 'mountain slope rise height cliff' })
   for (const a of catalog.list('deck')) asset('Floors and ways up', a, 'Drag a rectangle: a floor above the ground, on which one can stand and walk', { type: 'floor', asset: a.id }, { extra: 'floor' })
   for (const a of catalog.list('stairs')) if (!/(ladder|rope)$/.test(a.id)) asset('Floors and ways up', a, 'Drag from the lower end to the upper end', { type: 'stairs', asset: a.id })
   add('Floors and ways up', 'link:ladder', 'Ladder', 'Drag from the lower end to the upper end', { type: 'link', kind: 'ladder' }, { wish: () => ({ asset: 'stairs.ladder' }) })

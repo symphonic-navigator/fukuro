@@ -170,6 +170,10 @@ export const BattleMapSchema = z.strictObject({
   heights: z.record(z.string(), z.number()).optional(),
   /** How high walls and obstacles reach, where it is not 10 feet above their ground. */
   tops: z.record(z.string(), z.number()).optional(),
+  /** Hills: ground all the way down, so no look and no arrow passes below their height. */
+  solid: z.array(z.string()).optional(),
+  /** Slopes: every step up counts double. */
+  steep: z.array(z.string()).optional(),
   /** No floor, but nothing that stops a look. */
   holes: z.array(z.string()).optional(),
   /** "3,4|4,4": a thin wall between two squares. */

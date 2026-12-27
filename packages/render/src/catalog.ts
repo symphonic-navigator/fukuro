@@ -31,7 +31,8 @@ export interface PropAsset extends Common { group: 'prop' | 'light' | 'tree' | '
 export interface DeckAsset extends Common { group: 'deck'; build(size: [number, number], thickness: number, below: number): Object3D }
 /** Goes up along x, from the ground at -length / 2 to the full rise at length / 2. Ladders too. */
 export interface StairsAsset extends Common { group: 'stairs'; build(length: number, width: number, rise: number): Object3D }
-export interface FloorAsset extends Common { group: 'floor'; build(): Material }
+/** `cliffs`: what the ground of hills looks like where nobody can walk up. The first such floor of the catalog counts. */
+export interface FloorAsset extends Common { group: 'floor'; cliffs?: boolean; build(): Material }
 export interface FigureAsset extends Common {
   group: 'figure'
   build(look: Look): Figure
@@ -47,6 +48,10 @@ export interface LandAsset extends Common {
   rough(x: number, y: number): boolean
   /** Height of the ground. */
   height(x: number, y: number): number
+  /** Where it is an ordinary floor, which may have hills: walls follow that. */
+  plain?(x: number, y: number): boolean
+  /** How high it reaches, for the shadow of the sun. */
+  top?: number
   /** Steady light at a place that no lamp gives, for the creatures there: how much, and from where. */
   glow?(x: number, y: number): { light: [number, number, number]; from: [number, number, number] }
   /** The light that belongs to it. Without it the scene decides. */

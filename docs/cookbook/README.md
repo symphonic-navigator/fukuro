@@ -8,6 +8,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let decisions and deeds move heroes towards heaven or hell, or another such pair | [add-a-leaning.md](add-a-leaning.md) |
 | Ask for a skill check from a dialogue, a quest or a handler | [ask-for-a-skill-check.md](ask-for-a-skill-check.md) |
 | Hide something that the heroes have to find | [hide-something.md](hide-something.md) |
+| Raise hills, slopes and cliffs | [raise-hills-and-cliffs.md](raise-hills-and-cliffs.md) |
 | Build bridges, storeys, stairs and ladders | [build-on-several-floors.md](build-on-several-floors.md) |
 | Add a door, trapdoor or lever | [add-a-door-or-lever.md](add-a-door-or-lever.md) |
 | Add a monster | [add-a-monster.md](add-a-monster.md) |

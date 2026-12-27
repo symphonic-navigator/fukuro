@@ -1,6 +1,7 @@
 // The sheets of floors, stairs, things, places, patrols, groups, camps and fights, and how somebody thinks.
-import { meaningId, SceneCampSchema, SceneFightSchema, SceneFloorSchema, SceneGroupSchema, SceneLinkSchema, SceneObjectSchema, ScenePassageSchema, ScenePatrolSchema, ScenePlaceSchema, SceneStairsSchema, settingsFor, storeysOf, tableOf, type Scene, type SceneCreature, type SceneGroup, type SceneObject } from '@fukuro/crpg'
+import { meaningId, SceneCampSchema, SceneFightSchema, SceneFloorSchema, SceneGroupSchema, SceneHillSchema, SceneLinkSchema, SceneObjectSchema, ScenePassageSchema, ScenePatrolSchema, ScenePlaceSchema, SceneStairsSchema, settingsFor, storeysOf, tableOf, type Scene, type SceneCreature, type SceneGroup, type SceneHill, type SceneObject } from '@fukuro/crpg'
 import { DIALS, dialProblem, DIFFICULTIES, type Dial } from '@fukuro/mind'
+import { STEEP } from '@fukuro/world'
 import { useMemo, useState, type ReactNode } from 'react'
 import { parse, stringify } from 'yaml'
 import { BLOCKS, type BlockKind } from '../blocks.ts'
@@ -9,9 +10,10 @@ import { catalog, content, type Studio } from '../studio.ts'
 import { Field, Pick, Section } from './parts.tsx'
 
 interface Read { safeParse(raw: unknown): { success: boolean; data?: unknown; error?: { issues: { path: PropertyKey[]; message: string }[] } } }
-const SCHEMAS: Record<BlockKind, Read> = { floor: SceneFloorSchema, stairs: SceneStairsSchema, object: SceneObjectSchema, place: ScenePlaceSchema, patrol: ScenePatrolSchema, camp: SceneCampSchema, passage: ScenePassageSchema, link: SceneLinkSchema, group: SceneGroupSchema, fight: SceneFightSchema }
-const TITLES: Record<BlockKind, string> = { floor: 'Floor', stairs: 'Stairs', object: 'Thing', place: 'Place', patrol: 'Round', camp: 'Camp', passage: 'Way to another scene', link: 'Way up', group: 'Group', fight: 'Plan of a fight' }
+const SCHEMAS: Record<BlockKind, Read> = { hill: SceneHillSchema, floor: SceneFloorSchema, stairs: SceneStairsSchema, object: SceneObjectSchema, place: ScenePlaceSchema, patrol: ScenePatrolSchema, camp: SceneCampSchema, passage: ScenePassageSchema, link: SceneLinkSchema, group: SceneGroupSchema, fight: SceneFightSchema }
+const TITLES: Record<BlockKind, string> = { hill: 'Hill', floor: 'Floor', stairs: 'Stairs', object: 'Thing', place: 'Place', patrol: 'Round', camp: 'Camp', passage: 'Way to another scene', link: 'Way up', group: 'Group', fight: 'Plan of a fight' }
 const ABOUT: Record<BlockKind, string> = {
+  hill: 'Whoever stands higher strikes better. Steep slopes cost double on the way up, and nobody walks up a cliff.',
   floor: 'Whoever is below it does not get wet. Stairs cut their own hole.', stairs: 'From the lower end to the upper end.', object: 'It has a state, and that is saved with the game.',
   place: 'Good for something. Enemies whom it suits use it, nobody has to.', patrol: 'They walk this round while nothing happens.', camp: 'Where the party rests and changes who comes along.',
   passage: 'The party walks there, the picture goes dark, and they arrive in the other scene.',
@@ -73,6 +75,22 @@ export function BlockSheet({ studio, kind, index }: { studio: Studio; kind: Bloc
     </div>
   )
 }
+const SIDES = ['right', 'down', 'left', 'up'] as const
+function HillFields({ it, change, parts }: { it: SceneHill; change: (edit: (it: any) => void) => void; parts: ReactNode }) {
+  const all = Array.isArray(it.slope) ? it.slope : [it.slope, it.slope, it.slope, it.slope]
+  const set = (slope: number[]) => change((x) => { x.slope = slope.every((n) => n === slope[0]) ? slope[0] : slope })
+  /** How a slope of this width feels. */
+  const feels = (wide: number) => (wide === 0 ? 'cliff' : it.height / wide > 6 ? 'too steep to walk' : it.height / wide >= STEEP ? 'steep' : 'easy')
+  return (
+    <>
+      <Num label="Height (ft)" value={it.height} min={0.5} max={200} step={0.5} onChange={(n) => change((x) => { x.height = n })} />
+      {parts}
+      <label className="flex items-center gap-2"><input type="checkbox" checked={it.round} onChange={(e) => change((x) => { x.round = e.target.checked; if (e.target.checked) x.slope = Math.max(...all) })} />Round</label>
+      {it.round ? <Num label={`Slope, squares (${feels(all[0]!)})`} value={all[0]!} min={0} max={60} step={0.5} onChange={(n) => set([n, n, n, n])} />
+        : SIDES.map((side, i) => <Num key={side} label={`Slope ${side}, squares (${feels(all[i]!)})`} value={all[i]!} min={0} max={60} step={0.5} onChange={(n) => set(all.map((old, j) => (j === i ? n : old)))} />)}
+    </>
+  )
+}
 function Fields({ studio, kind, index, change }: { studio: Studio; kind: BlockKind; index: number; change: (edit: (it: any) => void) => void }) {
   const { editor } = studio
   const { scene } = editor
@@ -87,6 +105,7 @@ function Fields({ studio, kind, index, change }: { studio: Studio; kind: BlockKi
   const name = (value: string | undefined, empty: string) => <Words label="Name" value={value ?? ''} empty={empty} onChange={(v) => change((x) => { if (v) x.name = v; else delete x.name })} />
   const all = [...groupsOf(scene), ...people(studio)]
   switch (kind) {
+    case 'hill': return <HillFields it={scene.hills[index]!} change={change} parts={<>{size(scene.hills[index]!.size)}{turn(scene.hills[index]!.turn)}</>} />
     case 'floor': { const f = scene.floors[index]!; return <>{name(f.name, `${f.height} ft`)}{looks(f.asset, 'deck')}{height(f.height)}{size(f.size)}{turn(f.turn)}<Num label="Thickness (ft)" value={f.thickness} min={0.2} max={10} step={0.1} onChange={(n) => change((x) => { x.thickness = n })} /></> }
     case 'stairs': { const s = scene.stairs[index]!; return <>{looks(s.asset, 'stairs')}{height(s.bottom, 'bottom', 'From (ft)')}{height(s.top, 'top', 'Up to (ft)')}<Num label="Width" value={s.width} min={0.5} max={20} step={0.5} onChange={(n) => change((x) => { x.width = n })} /></> }
     case 'object': return <ObjectFields studio={studio} it={scene.objects[index]!} change={change} looks={looks} name={name} turn={turn} height={height} />
@@ -269,6 +288,7 @@ export function BlockList({ studio }: { studio: Studio }) {
   return (
     <>
       {list('object', 'Doors, chests and engines', (o) => o.name ?? o.key, (o) => o.state)}
+      {list('hill', 'Hills', (h) => h.key ?? (h.round ? 'Round hill' : 'Hill'), (h) => `${h.height} ft`)}
       {list('floor', 'Floors', (f) => f.name ?? floors.find((s) => s.height === f.height)?.name ?? `${f.height} ft`, (f) => `${f.height} ft`)}
       {list('stairs', 'Stairs', (s) => catalog.assets.get(s.asset)?.name ?? s.asset, (s) => `${s.bottom} to ${s.top} ft`)}
       {list('link', 'Ways up', (l) => l.kind)}

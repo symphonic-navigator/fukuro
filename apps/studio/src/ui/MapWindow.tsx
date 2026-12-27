@@ -180,7 +180,7 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
   )
 }
 const hint = (tool: string): string | null => ({
-  floor: 'Drag a rectangle for the floor.', stairs: 'Drag from the lower end to the upper end.', door: 'Drag a line for the door.', place: 'Drag a rectangle, or click for a single square.', link: 'Drag from the lower end to the upper end.',
+  hill: 'Drag a rectangle for the hill, with its slopes.', floor: 'Drag a rectangle for the floor.', stairs: 'Drag from the lower end to the upper end.', door: 'Drag a line for the door.', place: 'Drag a rectangle, or click for a single square.', link: 'Drag from the lower end to the upper end.',
   patrol: 'Every click adds a point to the round. Escape when it is complete.', object: 'Click to put it down.', camp: 'Click where the fire is.', passage: 'Click where the party leaves the scene.', several: 'Drag a frame around things. A click adds one or takes it out. Drag one of them to move them all.',
 } as Record<string, string>)[tool] ?? null
 /** Where the chosen thing is: x, y, width, height. */

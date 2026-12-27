@@ -135,6 +135,7 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `full-attack` | part of a full attack |
 | `off-hand` | attack with the off hand |
 | `flanking` | the target is flanked |
+| `higher-ground` | in melee: the attacker stands higher |
 | `denied-dex` | the target cannot dodge |
 | `within-30` | the target is at most 30 feet away |
 | `critical` | on damage: a critical hit |

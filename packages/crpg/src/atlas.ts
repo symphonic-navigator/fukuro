@@ -6,6 +6,7 @@ import { CELLS, Footing, lightAt, netOf, roomsFrom, roundAt, squareKey, WALKER, 
 import { BEATS_PER_ROUND } from './beats.ts'
 import { meaningWords, squaresOfPlace, squaresWith } from './fixtures.ts'
 import { ambientOf, statesOf } from './ground.ts'
+import { groundHeight } from './hills.ts'
 import { lightOf, regard, roundOf } from './meet.ts'
 import { settingsFor, type Setting } from './minds.ts'
 import type { FightScript } from './orders.ts'
@@ -260,6 +261,7 @@ export function drawPicture(atlas: Atlas, options: { storey: number; overlay?: O
   // The floor below shines through, so that one knows where one is.
   if (storey > 0) for (const s of atlas.squares(storey - 1)) if (s.kind !== 'wall') out.push(`<rect x="${s.x}" y="${s.y}" width="1" height="1" fill="#26242a"/>`)
   for (const s of atlas.squares(storey)) out.push(`<rect x="${s.x}" y="${s.y}" width="1.01" height="1.01" fill="${colour[s.kind]}"/>`)
+  out.push(...reliefOf(scene, atlas.squares(storey)))
   if (overlay) for (const m of atlas.overlay(overlay, options)) {
     out.push(`<rect x="${m.x}" y="${m.y}" width="1.01" height="1.01" fill="${PAINT[overlay](m)}" fill-opacity="${overlay === 'places' ? 0.55 : 0.85}"><title>${safe(m.about)}</title></rect>`)
     if (overlay === 'mind' || (overlay === 'net' && m.sign === '!')) out.push(`<text x="${m.x + 0.5}" y="${m.y + 0.72}" font-size="0.6" text-anchor="middle" fill="#fff" pointer-events="none">${m.sign}</text>`)
@@ -293,6 +295,19 @@ export function drawPicture(atlas: Atlas, options: { storey: number; overlay?: O
     }
   }
   return out.join('')
+}
+/** Hills: the higher the brighter, with a line where nobody walks up or down. */
+function reliefOf(scene: Scene, squares: readonly MapSquare[]): string[] {
+  if (!scene.hills || scene.hills.length === 0) return []
+  const at = groundHeight(scene)
+  const open = squares.filter((s) => s.layer === 0 || Math.abs(at(s.x + 0.5, s.y + 0.5) - s.height) < 4)
+  const lines = open.flatMap(({ x, y }) => ([[1, 0], [0, 1]] as const).flatMap(([dx, dy]) => {
+    // Just on both sides of the border, and half a square further in case the cliff stands inside of one.
+    const [low, high] = [at(x + 0.5, y + 0.5), at(x + 0.5 + dx, y + 0.5 + dy)]
+    if (Math.abs(high - low) <= 6.5) return []
+    return [`<line x1="${x + dx}" y1="${y + dy}" x2="${x + 1}" y2="${y + 1}" stroke="#d8b98a" stroke-width="0.14" stroke-linecap="square"/>`]
+  }))
+  return [...open.flatMap(({ x, y, height }) => (height > 0.5 ? [`<rect x="${x}" y="${y}" width="1.01" height="1.01" fill="#e9d3a0" fill-opacity="${Math.min(0.45, 0.06 + height / 60).toFixed(2)}"/>`] : [])), ...lines]
 }
 /** A whole file, for whoever wants to look at it outside of the editor. */
 export function pictureFile(atlas: Atlas, options: Parameters<typeof drawPicture>[1]): string {

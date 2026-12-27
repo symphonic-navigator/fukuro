@@ -14,12 +14,12 @@ export type Spot = [number, number, number]
 /** Stand on whole squares. */
 const ON_SQUARES: Kind[] = ['creature', 'secret', 'spot', 'patrol']
 /** Know their own heights. */
-const BUILT: Kind[] = ['floor', 'stairs', 'link', 'music']
+const BUILT: Kind[] = ['hill', 'floor', 'stairs', 'link', 'music']
 /** Belong to people of their scene and stay there. */
 export const STAYS: Kind[] = ['group', 'fight', 'patrol']
 /** What only the map shows. */
 const DRAWN: Kind[] = ['patrol', 'link', 'camp', 'place']
-const FRAMED: Listed[] = ['wall', 'prop', 'object', 'secret', 'spot', 'floor', 'stairs', 'camp', 'passage', 'place', 'patrol', 'link']
+const FRAMED: Listed[] = ['wall', 'prop', 'object', 'secret', 'spot', 'hill', 'floor', 'stairs', 'camp', 'passage', 'place', 'patrol', 'link']
 
 export function listOf(scene: Scene, kind: Listed): unknown[] {
   if (isBlock(kind)) return scene[BLOCKS[kind]]
@@ -32,13 +32,14 @@ export const samePick = (a: Picked, b: Picked): boolean => a.kind === b.kind && 
 const placesOf = (it: Carried): number[][] => [it.at, it.from, it.to, ...(it.points ?? []).map((p) => p.at), ...(it.shapes ?? []).map((s) => s.at)].filter((at) => at !== undefined)
 /** Where all of it is: both ends of a wall, the corners of a floor. */
 export function spotsOf(kind: Kind, it: Carried): Spot[] {
-  const height = it.height ?? 0
+  // A hill stands on the ground, however high it is.
+  const height = kind === 'hill' ? 0 : it.height ?? 0
   if (kind === 'patrol') return (it.points ?? []).map((p) => [...pointAt(p.at), p.height ?? 0])
   if (kind === 'stairs') return [[it.from![0]!, it.from![1]!, it.bottom ?? 0], [it.to![0]!, it.to![1]!, it.top ?? 0]]
   if (it.from && it.to) return [it.from, it.to].map(([x, y, h]) => [x!, y!, h ?? height])
   if (!it.at) return []
   const [x, y] = kind === 'creature' || kind === 'secret' || kind === 'spot' ? [it.at[0]! + 0.5, it.at[1]! + 0.5] : (it.at as [number, number])
-  if (kind !== 'floor' && kind !== 'place') return [[x, y, height]]
+  if (kind !== 'hill' && kind !== 'floor' && kind !== 'place') return [[x, y, height]]
   const [w, d] = it.size ?? [1, 1]
   const angle = ((it.turn ?? 0) * Math.PI) / 180
   return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => {
@@ -99,7 +100,7 @@ export function putDown(scene: Scene, copied: readonly Copied[], on: { x: number
   const standing = things.filter(({ kind }) => !BUILT.includes(kind)).map(({ thing }) => thing.height ?? 0)
   const lift = on && standing.length > 0 ? height - Math.min(...standing) : 0
   if (lift !== 0) for (const { kind, thing } of things) {
-    if (kind === 'stairs') { thing.bottom! += lift; thing.top! += lift } else if (kind === 'link') { thing.from![2]! += lift; thing.to![2]! += lift } else if (kind !== 'music') {
+    if (kind === 'stairs') { thing.bottom! += lift; thing.top! += lift } else if (kind === 'link') { thing.from![2]! += lift; thing.to![2]! += lift } else if (kind !== 'music' && kind !== 'hill') {
       const now = (thing.height ?? 0) + lift
       if (now === 0 && kind !== 'floor') delete thing.height
       else thing.height = now
