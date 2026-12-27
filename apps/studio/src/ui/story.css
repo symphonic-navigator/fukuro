@@ -1,23 +1,26 @@
 /* Conversations, journal and what the party meets between the fights. */
 .talk { position: relative; width: min(1080px, 100%); pointer-events: auto; }
-.talk-box { display: grid; grid-template: auto minmax(0, 1fr) auto / 150px minmax(0, 1fr); column-gap: 18px; padding: 14px 18px 12px 14px; max-height: min(56vh, 460px); }
+.talk-box { display: grid; grid-template: auto minmax(0, 1fr) auto / 150px minmax(0, 1fr); column-gap: 18px; padding: 14px 18px 12px 14px; max-height: min(max(56vh, min(70vh, 380px)), 460px); }
 .talk-face { grid-row: 1 / -1; align-self: start; width: 150px; aspect-ratio: 5 / 6; overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1.5px var(--color-line), 0 10px 24px #0009; }
-.talk-said { min-height: 84px; max-height: 24vh; overflow-y: auto; padding-right: 8px; font-size: 18px; line-height: 1.4; }
+.talk-said { min-height: 84px; max-height: max(24vh, min(38vh, 200px)); position: relative; overflow-y: auto; padding-right: 8px; font-size: 18px; line-height: 1.4; }
 .talk-box > h2 { padding-bottom: 4px; }
 .talk-option[data-pad-on], .talk-rollers [data-pad-on] { outline-offset: -3px; box-shadow: none; }
-.talk-said p { margin-top: 5px; max-width: 68ch; }
-.talk-said p > b { color: #e3b96a; margin-right: .5em; }
-.talk-said p:not(:last-child) { color: color-mix(in srgb, var(--color-bone) 72%, transparent); }
-.talk-said [data-kind=mine] { color: var(--color-dim) !important; font-style: italic; }
-.talk-said [data-kind=mine] > b { color: var(--color-jade); font-style: normal; }
-.talk-said [data-kind=aside] { color: var(--color-dim); }
-.talk-said [data-kind=roll] { font-size: 16px; color: #ff9d8c !important; }
-.talk-said [data-kind=roll][data-good=true] { color: var(--color-jade) !important; }
+.talk-turn { display: grid; grid-template-columns: 6.6em minmax(0, 1fr); column-gap: .7em; margin-top: 9px; }
+/* The name stays in sight, however long somebody talks. */
+.talk-turn > b { position: sticky; top: 0; align-self: start; color: #e3b96a; line-height: 1.2; padding-top: .1em; overflow-wrap: break-word; }
+.talk-turn > div { max-width: 68ch; }
+.talk-turn p + p { margin-top: 5px; }
+.talk-turn[data-kind=mine] > b { color: var(--color-jade); }
+/* Told, not said. */
+.talk-turn:is([data-kind=aside], [data-kind=roll]) p { font-style: italic; }
+.talk-turn[data-kind=aside] { grid-template-columns: minmax(0, 1fr); }
+.talk-turn[data-kind=roll] > b { color: #ff9d8c; }
+.talk-turn[data-kind=roll][data-good=true] > b { color: var(--color-jade); }
 .talk-options { display: grid; gap: 1px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--color-line); overflow-y: auto; min-height: 0; max-height: 28vh; }
 .talk-line { display: flex; align-items: center; gap: 8px; }
 .talk-option { flex: 1; min-width: 0; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 6px; align-items: baseline; padding: 4px 8px; border-radius: 4px; text-align: left; font-size: 17px; line-height: 1.3; }
 .talk-option[aria-disabled] { color: var(--color-dim); }
-.talk-option[data-plain] { color: var(--color-dim); font-style: italic; }
+.talk-option[data-plain] { color: var(--color-dim); }
 @media (hover: hover) { .talk-option:hover:not([aria-disabled]) { background: #4b3237; color: var(--color-bone); } }
 @media (pointer: coarse) { .talk-option { padding-block: 10px; } }
 .talk-number { font-style: normal; font-weight: 700; font-size: 15px; color: var(--color-dim); }
@@ -33,6 +36,8 @@
 @media (max-width: 720px) {
   .talk-box { grid-template-columns: 68px minmax(0, 1fr); column-gap: 10px; padding: 10px; max-height: 64vh; }
   .talk-face { width: 68px; grid-row: 1 / 3; }
+  .talk-turn { grid-template-columns: minmax(0, 1fr); }
+  .talk-turn > b { z-index: 1; background: var(--color-panel); }
   .talk-options { grid-column: 1 / -1; }
   .talk-line { flex-wrap: wrap; }
   .talk-option { flex-basis: 100%; }

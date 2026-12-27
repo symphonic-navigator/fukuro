@@ -109,6 +109,13 @@ pnpm story talk character.miller <folder>    # play it. "why" shows the reason f
 
 The people who are present in the terminal and in the check are those listed in `here:` of the `casts` in `settings.yaml`. Add your character there.
 
+## How it looks
+
+The name stands beside everything that somebody says in a row, however many paragraphs. What has no voice is told: it stands without a name, in italics, in the same colour. So the player always sees what is said and what happens.
+
+- Do not write what somebody does into their lines. "She looks away." under the voice of the miller reads as if the miller said it.
+- Inside a dialogue with a `voice` every line has a voice. For something that is only told use a dialogue with `thing: true`; single lines there can have a `voice`.
+
 ## Pitfalls
 
 - Everything in a conversation happens on a copy, and becomes real when it ends. Something given and taken back was never there. `commit: true` on a node makes everything before it real.

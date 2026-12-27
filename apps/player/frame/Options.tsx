@@ -3,7 +3,7 @@ import license from 'virtual:rules-license'
 import { useState, type ReactNode } from 'react'
 import { restart } from '../../studio/src/storage.ts'
 import { DEFAULTS, type Settings } from '../../studio/src/studio.ts'
-import { Controls, LIMITS } from '../../studio/src/ui/dialogs.tsx'
+import { Controls, LIMITS, SizeSlider } from '../../studio/src/ui/dialogs.tsx'
 import { Field, Pick } from '../../studio/src/ui/parts.tsx'
 import { Sheet } from './Sheet.tsx'
 import { FullScreen, type Shown } from './Screens.tsx'
@@ -26,6 +26,8 @@ export function Options(all: Shown & { onReports: () => void }) {
       <div className="options" role="tabpanel" aria-label={tab}>
         {tab === 'Picture' && (
           <>
+            <SizeSlider studio={studio} />
+            <p className="text-dim">Letters, buttons and windows. The picture of the game stays as it is.</p>
             <Field label="Quality"><Pick label="Quality" value={settings.quality} onPick={(v) => studio.set({ quality: v as Settings['quality'] })} options={[{ value: 'auto', label: `Automatic${settings.quality === 'auto' ? ` (now ${quality})` : ''}` }, { value: 'high', label: 'High' }, { value: 'medium', label: 'Medium' }, { value: 'low', label: 'Low' }, { value: 'frugal', label: 'Frugal, for tablets' }]} /></Field>
             <p className="text-dim">Low draws fewer pixels, has plainer rock and water, and lamps cast no shadows. Frugal draws still fewer pixels and fewer lamps. Automatic makes the picture a little smaller when it stutters, and only then steps down.</p>
             <Field label="Pace"><Pick label="Pictures per second at most" value={String(settings.limit)} onPick={(v) => studio.set({ limit: Number(v) })} options={LIMITS} /></Field>

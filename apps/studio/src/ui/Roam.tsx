@@ -1,5 +1,5 @@
 // Between the fights: the party walks around, talks, and has a look at things.
-import { Glyph, PartyCard } from '@fukuro/ui'
+import { Glyph, PartyCard, toUi, uiHeight } from '@fukuro/ui'
 import { useEffect, useRef } from 'react'
 import type { Studio } from '../studio.ts'
 import { FORMATIONS, nameOfObject } from '@fukuro/crpg'
@@ -24,7 +24,7 @@ export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
   const { showing } = tale
   useEffect(() => {
     if (talking) return
-    const cover = () => (showing ? studio.cover(0, 0, 0, 0) : innerHeight <= 500 ? studio.cover(60, 0, 8, 56) : studio.cover(0, 0, studio.leave ? 16 : 60, 150))
+    const cover = () => (showing ? studio.cover(0, 0, 0, 0) : uiHeight() <= 500 ? studio.cover(60, 0, 8, 56) : studio.cover(0, 0, studio.leave ? 16 : 60, 150))
     cover()
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)
@@ -149,7 +149,7 @@ function Marks({ studio, tale }: { studio: Studio; tale: Tale }) {
         const passage = passages.find((p) => p.key === (it as HTMLElement).dataset['passage'])
         const middle = passage ? passage.at : camp ? camp.at : spot ? tale.spotMiddle(spot) : pile?.at
         const at = middle && studio.stage?.toScreen(middle)
-        if (at) (it as HTMLElement).style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`
+        if (at) (it as HTMLElement).style.transform = `translate(${toUi(at.x)}px, ${toUi(at.y)}px) translate(-50%, -50%)`
       }
       frame = requestAnimationFrame(follow)
     })

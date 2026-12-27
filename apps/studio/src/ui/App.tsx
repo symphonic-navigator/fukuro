@@ -1,3 +1,4 @@
+import { uiWidth } from '@fukuro/ui'
 import { Suspense, useEffect, useState, useSyncExternalStore, type ComponentType, type CSSProperties } from 'react'
 import { GamePanels, GameStyles, ScreenView } from '@fukuro/game/view'
 import type { OpenFiles } from '../open-files.ts'
@@ -92,11 +93,10 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
 
   useEffect(() => {
     if (mode !== 'edit' || onScreen) return
-    const wide = matchMedia('(min-width: 64rem)')
-    const cover = () => (wide.matches ? studio.cover(256, 356, 0, 0) : studio.cover(0, 0, 56, 56))
+    const cover = () => (uiWidth() >= 1024 ? studio.cover(256, 356, 0, 0) : studio.cover(0, 0, 56, 56))
     cover()
-    wide.addEventListener('change', cover)
-    return () => wide.removeEventListener('change', cover)
+    addEventListener('resize', cover)
+    return () => removeEventListener('resize', cover)
   }, [mode, studio, onScreen])
 
   useEffect(() => {
