@@ -1,7 +1,7 @@
 // The whole game as plain JSON. Definitions are referenced by id, handlers never appear here.
 import { z } from 'zod'
 import { DiceState, seededDice } from './dice.ts'
-import { ABILITIES, ALIGNMENTS, EndsSchema, PASSIVE, SIZES, SLOTS, type Json } from './schema.ts'
+import { ABILITIES, ALIGNMENTS, EndsSchema, PASSIVE, PRONOUNS, SIZES, SLOTS, type Json } from './schema.ts'
 
 export const FORMAT_VERSION = 4
 
@@ -58,6 +58,8 @@ export const CreatureStateSchema = z.strictObject({
   link: LinkSchema.nullable(),
   /** By leaning. Only what has been moved; everybody else stands at its start. Older saves have none. */
   leanings: z.record(z.string(), z.strictObject({ value: z.number(), steps: z.array(z.string()) })).default({}),
+  /** What texts call them. Without it: they. */
+  pronoun: z.enum(PRONOUNS).optional(),
 })
 export type CreatureState = z.infer<typeof CreatureStateSchema>
 

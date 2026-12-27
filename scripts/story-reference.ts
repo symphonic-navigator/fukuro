@@ -65,6 +65,19 @@ pnpm story list conditions                # everything here is also available in
 
 Every definition has an \`id\` and a \`summary\`: what it is, in one plain sentence. Two more fields fit everywhere: \`was\` lists earlier IDs of the same thing, so that old saves still fit, and \`not-built-yet: true\` turns what is still missing in it into notes instead of errors.
 
+## The hero in texts
+
+Texts can speak of the hero of the player, whom the author does not know. Everything between \`<\` and \`>\` is filled in:
+
+| Written | Becomes |
+|---|---|
+| \`<name>\` | the name of the main character |
+| \`<she/he/they>\` | one of three forms, always in this order: for she, for he, for they |
+| \`<is/is/are>\`, \`<sister/brother/friend>\`, \`know<s/s/>\` | any words, also none. Verbs go along with "they" |
+| \`<speaker.name>\`, \`<speaker.she/he/they>\` | the same for whoever of the party talks. Only in dialogues and contributions |
+
+It works in lines, options, labels, reasons, hints, journals, objectives and outcomes, but not in names and summaries. A capital letter is written as it should appear: \`<She/He/They> <has/has/have> gone.\` The validator reports what cannot be filled in. Conditions ask with \`{ fact: pronoun, of: main, is: she }\`.
+
 ## Conditions
 
 Used in \`when:\`, \`done:\` and \`expect:\`. They only read. All of them see everything the party carries, stores and wears.

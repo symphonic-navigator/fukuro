@@ -54,6 +54,9 @@ export interface Deed {
   worth: number
 }
 
+export const PRONOUNS = ['she', 'he', 'they'] as const
+export type Pronoun = (typeof PRONOUNS)[number]
+
 /** W is the state of the world: plain data that is never changed in place. Every method that changes something returns a new one. */
 export interface Host<W> {
   vocabulary: Vocabulary
@@ -61,6 +64,8 @@ export interface Host<W> {
   /** Who is on the spot, party or not. The story itself knows who is dead. */
   here(world: W): string[]
   fact(world: W, name: string, character: string): Json
+  /** What texts call somebody: <name>, and <she/he/they>. What it leaves out comes from the character of the story, and is "they". */
+  person?(world: W, character: string): { name?: string; pronoun?: Pronoun }
   holdings(world: W): Holding[]
   /** "where" is only a wish, for tests. */
   give(world: W, item: string, count: number, where?: Holding['where']): W

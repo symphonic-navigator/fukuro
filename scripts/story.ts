@@ -6,6 +6,7 @@ import { checkContent, checkStory, closest, CONDITIONS, EFFECTS, EVENTS, formatP
 import { gameFolder } from '../apps/studio/game-folder.ts'
 import { loadProject, stampFolder, type Project } from '../packages/story/src/node.ts'
 import { Player } from '../packages/story/src/play.ts'
+import { varies } from '../packages/story/src/fill.ts'
 import { linesOf } from '../packages/story/src/texts.ts'
 import { allDefinitions, sitesOf } from '../packages/story/src/sites.ts'
 
@@ -196,7 +197,7 @@ async function lines(folder: string | undefined): Promise<void> {
     console.log(`# ${path.split('/').at(-1)}: ${all.filter((line) => line.recorded).length} of ${all.length} lines are recorded`)
     for (const voice of new Set(wanted.map((line) => line.voice))) {
       console.log(`\n${voice ? `${content.nameOf(voice)} (${voice})` : 'Narrator'}`)
-      for (const line of wanted) if (line.voice === voice) console.log(`  ${line.recorded ? '✓' : '·'} ${line.id}  ${line.text}`)
+      for (const line of wanted) if (line.voice === voice) console.log(`  ${line.recorded ? '✓' : '·'} ${line.id}  ${line.text}${varies(line.text) ? '  (changes with the hero: one recording cannot fit everybody)' : ''}`)
     }
     console.log()
   }

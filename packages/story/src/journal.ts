@@ -1,5 +1,6 @@
 import { objectiveStatus, type Reader } from './conditions.ts'
 import { pick } from './content.ts'
+import { filler } from './fill.ts'
 import type { QuestStatus } from './schema.ts'
 
 export interface JournalEntry {
@@ -14,6 +15,7 @@ export interface JournalEntry {
 }
 /** What the player knows of quests: a view, which holds nothing. */
 export function journal<W>(r: Reader<W>): JournalEntry[] {
+  const told = filler(r.host, r.content, r.world)
   return r.content.all('quest').flatMap((def): JournalEntry[] => {
     const quest = r.story.quests[def.id]
     if (!quest || quest.status === 'unknown') return []
@@ -23,8 +25,8 @@ export function journal<W>(r: Reader<W>): JournalEntry[] {
     const outcome = quest.outcome === null ? undefined : pick(def.outcomes, quest.outcome)
     const shown = quest.status === 'active' ? def.stages.slice(0, def.stages.indexOf(stage!) + 1).filter((s) => s === stage || s.objectives.some((o) => objectiveStatus(r, o.id) !== 'open')) : def.stages
     return [{
-      quest: def.id, name: def.name, main: def.main, status: quest.status, text: outcome?.text ?? stage?.journal ?? '', because: quest.because,
-      objectives: shown.flatMap((s) => s.objectives).map((o) => ({ id: o.id, text: o.text, status: objectiveStatus(r, o.id), optional: o.optional, hidden: o.hidden }))
+      quest: def.id, name: def.name, main: def.main, status: quest.status, text: told(outcome?.text ?? stage?.journal ?? ''), because: quest.because === null ? null : told(quest.because),
+      objectives: shown.flatMap((s) => s.objectives).map((o) => ({ id: o.id, text: told(o.text), status: objectiveStatus(r, o.id), optional: o.optional, hidden: o.hidden }))
         // Of a quest that is over, only what was done; hidden ones never before.
         .filter((o) => o.status === 'done' || (quest.status === 'active' && !o.hidden)).map(({ hidden: _, ...o }) => o),
     }]
