@@ -3,12 +3,13 @@ import type { BattleMap, Point, World } from '@fukuro/rules'
 import { buildGround, CELLS, cutSquares, type Area, type Gate, type Ground, type GroundPlan, type Light, type LightSource, type Link, type Location, type ObjectStates, type Shape, type Squares } from '@fukuro/world'
 import { groundHeight } from './hills.ts'
 import type { Scene, SceneObject } from './scene.ts'
+import { seatsIn, setSeats, type SeatSpec } from './seats.ts'
 
 /** The room an asset takes up: how it blocks, and its half width and depth in squares. Round shapes use `x` as radius. */
-export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y: number; round?: boolean; /** Feet of normal light around it, if it is a lamp. */ light?: number }
+export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y: number; round?: boolean; /** Feet of normal light around it, if it is a lamp. */ light?: number; seats?: readonly SeatSpec[] }
 export type FootprintOf = (asset: string) => Footprint
 /** What a landscape means for walking and fighting. The shapes can be anything; coordinates count squares. */
-export interface Land { blocks(x: number, y: number): 'none' | 'movement' | 'sight'; rough(x: number, y: number): boolean }
+export interface Land { blocks(x: number, y: number): 'none' | 'movement' | 'sight'; rough(x: number, y: number): boolean; /** Things to sit on, by name. */ seats?: Readonly<Record<string, readonly SeatSpec[]>> }
 export type LandOf = (id: string) => Land | undefined
 
 /** Feet from the floor to the top of a wall, and of something one can look over. */
@@ -126,6 +127,7 @@ export function groundOf(scene: Scene, footprintOf: FootprintOf, landOf?: LandOf
   if (!ground) {
     grounds.set(scene, (ground = buildGround(planOf(scene, footprintOf, landOf))))
     const built = ground
+    setSeats(ground, seatsIn(scene, footprintOf, landOf))
     lamps.set(ground, scene.props.flatMap((prop) => {
       const { light = 0 } = footprintOf(prop.asset)
       return light > 0 ? [{ at: locationIn(built, prop), feet: light }] : []

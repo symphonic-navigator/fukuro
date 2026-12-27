@@ -37,6 +37,9 @@ export const SceneCreatureSchema = z.strictObject({
   name: z.string().optional(),
   at: Where,
   height: Height,
+  /** Sits on a thing until they are needed: on the prop with this "key", or on something of the landscape. Things with several seats count them from 1.
+   *  "at" is the square of the seat; the Studio keeps it that way. Whoever goes along with the party, walks or fights gets up. */
+  sits: z.strictObject({ on: z.string().min(1), seat: z.number().int().min(1).default(1) }).optional(),
   /** Bystanders take no part in a fight. Whoever is a character of the story is one, if nothing else is said. */
   side: z.enum(['heroes', 'monsters', 'bystanders']).optional(),
   /** Who this is in the story of the scene, such as "character.innkeeper". */
@@ -343,7 +346,7 @@ export const SceneSchema = z.strictObject({
   /** How bright it is away from all lamps. Without it the mood decides. */
   light: z.enum(LIGHTS).optional(),
   walls: z.array(z.strictObject({ asset: z.string(), from: Where, to: Where, thickness: z.number().min(0.2).max(3).default(1), height: Height })).default([]),
-  props: z.array(z.strictObject({ asset: z.string(), at: Where, height: Height, turn: z.number().default(0), scale: z.number().min(0.2).max(5).default(1) })).default([]),
+  props: z.array(z.strictObject({ /** Only for things that something else in the scene names, such as a chair on which somebody sits. */ key: z.string().min(1).optional(), asset: z.string(), at: Where, height: Height, turn: z.number().default(0), scale: z.number().min(0.2).max(5).default(1) })).default([]),
   /** Rough ground, as "x,y". */
   difficult: z.array(z.string().regex(/^\d+,\d+$/)).default([]),
   creatures: z.array(SceneCreatureSchema).default([]),

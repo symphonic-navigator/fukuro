@@ -112,9 +112,10 @@ const RAW: PropAsset[] = [
     return group(box(1.9, 0.07, 0.9, wood('#7a532f', 'x'), 0, 0.74, 0), ...[-1, 1].flatMap((x) => [box(0.09, 0.7, 0.7, m, x * 0.75, 0.36, 0)]), box(1.5, 0.08, 0.06, m, 0, 0.3, 0))
   } },
   { id: 'prop.round-table', name: 'Round Table', group: 'prop', tags: ['furniture', 'wood'], height: 0.8, footprint: { blocks: 'movement', x: 0.6, y: 0.6, round: true }, build: () => group(mesh(new CylinderGeometry(0.62, 0.6, 0.07, 28), oak(), 0, 0.74, 0), rod(0.09, 0.7, dark(), 0, 0.36, 0), rod(0.32, 0.06, dark(), 0, 0.03, 0)) },
-  { id: 'prop.chair', name: 'Chair', group: 'prop', tags: ['furniture', 'wood'], height: 0.95, footprint: free, build: () => chair('simple') },
-  { id: 'prop.throne', name: 'Carved Chair', group: 'prop', tags: ['furniture', 'wood', 'noble'], height: 1.4, footprint: free, build: () => chair('carved') },
-  { id: 'prop.stool', name: 'Stool', group: 'prop', tags: ['furniture', 'wood'], height: 0.45, footprint: free, build: () => chair('stool') },
+  { id: 'prop.chair', name: 'Chair', group: 'prop', tags: ['furniture', 'wood'], height: 0.95, footprint: free, seats: [{ at: [0, 0.02], height: 2.3, facing: 0 }], build: () => chair('simple') },
+  { id: 'prop.throne', name: 'Carved Chair', group: 'prop', tags: ['furniture', 'wood', 'noble'], height: 1.4, footprint: free, seats: [{ at: [0, 0.03], height: 2.5, facing: 0 }], build: () => chair('carved') },
+  { id: 'prop.stool', name: 'Stool', group: 'prop', tags: ['furniture', 'wood'], height: 0.45, footprint: free, seats: [{ at: [0, 0], height: 2.2, facing: 0 }], build: () => chair('stool') },
+  { id: 'prop.bench', name: 'Bench', group: 'prop', tags: ['furniture', 'wood'], height: 0.45, footprint: { blocks: 'none', x: 0.95, y: 0.18 }, seats: [-0.6, 0, 0.6].map((x) => ({ at: [x, 0] as const, height: 2.2, facing: 0 })), build: () => group(box(1.9, 0.06, 0.34, oak(), 0, 0.41, 0), ...[-0.78, 0.78].map((x) => box(0.07, 0.39, 0.28, dark(), x, 0.195, 0))) },
   { id: 'prop.barrel', name: 'Barrel', group: 'prop', tags: ['storage', 'wood'], height: 0.85, footprint: { blocks: 'movement', x: 0.45, y: 0.45, round: true }, build: barrel },
   { id: 'prop.crate', name: 'Crate', group: 'prop', tags: ['storage', 'wood'], height: 0.75, footprint: { blocks: 'movement', x: 0.42, y: 0.42 }, build() {
     const [plank, frame] = [wood('#7d5a36', 'x'), dark()]

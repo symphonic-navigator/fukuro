@@ -6,7 +6,7 @@ export type Picked = { kind: 'creature'; key: string } | { kind: 'wall' | 'prop'
 type Kind = Picked['kind']
 type Listed = Exclude<Kind, 'creature'>
 /** A thing on its way: whatever it is, it lies somewhere. */
-export type Carried = { key?: string; at?: number[]; from?: number[]; to?: number[]; size?: number[]; turn?: number; shapes?: { at: number[] }[]; points?: { at: number[]; height?: number }[]; height?: number; bottom?: number; top?: number; belongsTo?: string; who?: string[]; post?: string[]; object?: string; through?: string; does?: { set?: string }[] }
+export type Carried = { key?: string; at?: number[]; from?: number[]; to?: number[]; size?: number[]; turn?: number; shapes?: { at: number[] }[]; points?: { at: number[]; height?: number }[]; height?: number; bottom?: number; top?: number; belongsTo?: string; sits?: { on: string; seat: number }; who?: string[]; post?: string[]; object?: string; through?: string; does?: { set?: string }[] }
 export interface Copied { kind: Kind; thing: Carried }
 /** x, y and the height in feet. */
 export type Spot = [number, number, number]
@@ -106,13 +106,14 @@ export function putDown(scene: Scene, copied: readonly Copied[], on: { x: number
       else thing.height = now
     }
   }
-  const [people, objects] = [new Map<string, string>(), new Map<string, string>()]
+  const [people, objects, seats] = [new Map<string, string>(), new Map<string, string>(), new Map<string, string>()]
   const made = things.map(({ kind, thing }): Picked => {
     const list = (kind === 'creature' ? scene.creatures : listOf(scene, kind)) as Carried[]
     if (thing.key !== undefined) {
       const key = freeKey(thing.key.replace(/-\d+$/, ''), list)
       if (kind === 'creature') people.set(thing.key, key)
       if (kind === 'object') objects.set(thing.key, key)
+      if (kind === 'prop') seats.set(thing.key, key)
       thing.key = key
     }
     list.push(thing)
@@ -123,6 +124,7 @@ export function putDown(scene: Scene, copied: readonly Copied[], on: { x: number
   for (const { thing } of things) {
     if (thing.belongsTo !== undefined) thing.belongsTo = named(people)(thing.belongsTo)
     if (thing.belongsTo !== undefined && !scene.creatures.some((c) => c.key === thing.belongsTo)) delete thing.belongsTo
+    if (thing.sits) thing.sits.on = named(seats)(thing.sits.on)
     if (thing.who) thing.who = thing.who.map(named(people))
     if (thing.post) thing.post = thing.post.map(named(people))
     if (thing.object !== undefined) thing.object = named(objects)(thing.object)

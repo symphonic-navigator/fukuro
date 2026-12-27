@@ -2,7 +2,7 @@
 import {
   BoxGeometry, CapsuleGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, SphereGeometry, TorusGeometry, type BufferGeometry, type Material, type Object3D,
 } from 'three/webgpu'
-import type { Figure, FigureAsset, Look, PoseName } from '@fukuro/render'
+import type { Figure, FigureAsset, Look, PoseName, Sitting } from '@fukuro/render'
 import { shield, TWO_HANDED, weapon } from './gear.ts'
 import { paint } from './materials.ts'
 import { assemble } from './merge.ts'
@@ -242,6 +242,7 @@ function humanoid(raw: Look): Figure {
   const other = right
   const kind = look.weapon ?? null
   const holder = joint(0, 0, 0, kind === 'bow' ? other.hand : main.hand)
+  const carried: Object3D[] = [holder]
   if (kind) holder.add(weapon(kind, look.weaponGlow ?? undefined))
   if (kind === 'bow') holder.rotation.set(Math.PI / 2, 0, 0)
   else if (kind === 'crossbow') holder.rotation.set(Math.PI - 0.5, 0, 0)
@@ -249,10 +250,12 @@ function humanoid(raw: Look): Figure {
   if (look.offHand) {
     const second = joint(0, 0, 0, other.hand)
     second.add(weapon(look.offHand))
+    carried.push(second)
     second.rotation.x = Math.PI / 2 - 0.25
   }
   if (look.shield) {
     const guard = joint(0.05, 0.05, 0.02, other.hand)
+    carried.push(guard)
     guard.add(shield(look.shield, look.cloth ?? '#7a2f2f'))
     guard.rotation.set(Math.PI / 2, 0.35, 0, 'YXZ')
     guard.rotation.set(1.25, 0.4, 0)
@@ -277,7 +280,7 @@ function humanoid(raw: Look): Figure {
   return {
     object,
     height: (1.19 + 0.18 * (headSize - 1)) * height - hunch * 0.12 * height,
-    pose(name: PoseName, t: number) {
+    pose(name: PoseName, t: number, sitting?: Sitting) {
       rest()
       if (name === 'idle' || name === 'walk' || name === 'talk') {
         const breath = Math.sin(t * 1.9)
@@ -346,6 +349,23 @@ function humanoid(raw: Look): Figure {
         root.position.x = -lean * 0.12
         legs[0]!.knee.rotation.x = lean * 0.6
         legs[0]!.hip.rotation.x = -lean * 0.4
+      }
+      const sits = !ghost && (name === 'idle' || name === 'talk') ? sitting?.share ?? 0 : 0
+      // The figure is one mesh, so what it holds can not be switched off, only be too small to see.
+      for (const thing of carried) thing.scale.setScalar(sits < 0.4 ? 1 : 0.001)
+      if (sits === 0) return
+      // Thighs forward, shins down, and as much lower as the seat is.
+      const seat = sitting!.height / height + 0.07
+      const drop = Math.asin(Math.max(-0.25, Math.min(0.6, (seat - 0.3) / 0.25)))
+      root.position.y += (seat - 0.52) * height * sits
+      legs.forEach(({ hip, knee }, i) => {
+        hip.rotation.set((drop - Math.PI / 2) * sits, 0, (i === 0 ? -1 : 1) * 0.16 * sits, 'ZXY')
+        knee.rotation.x = (Math.PI / 2 - drop) * sits
+      })
+      for (const [arm, side] of [[main, -1], [other, 1]] as const) {
+        if (name === 'talk' && arm === other) continue
+        arm.shoulder.rotation.set(mix(arm.shoulder.rotation.x, -0.5, sits), 0, side * 0.12)
+        arm.elbow.rotation.set(mix(arm.elbow.rotation.x, -1.0, sits), 0, 0)
       }
     },
   }

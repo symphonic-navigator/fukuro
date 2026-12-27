@@ -1,7 +1,7 @@
 import { AnimationClip, Bone, BoxGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, QuaternionKeyframeTrack, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3, VectorKeyframeTrack } from 'three/webgpu'
 import { expect, test } from 'vitest'
 import { Actor } from '../src/actors.ts'
-import { Catalog, clipTime, modelFigure, modelOf, type ActorView, type FigureAsset, type ModelInfo } from '../src/index.ts'
+import { Catalog, clipTime, modelFigure, modelOf, type ActorView, type Figure, type FigureAsset, type ModelInfo } from '../src/index.ts'
 
 const INFO: ModelInfo = { height: 1.2, bones: { hips: 'Hips', right: 'Right', left: 'Left' }, poses: { idle: { clip: 'stand' }, swing: { clip: 'chop', from: 0.5, hit: 1.5, to: 2 } }, seconds: { swing: 0.8 } }
 const about = (degrees: number) => new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), (degrees * Math.PI) / 180).toArray()
@@ -146,4 +146,54 @@ test('colors make a material of their own, once for all who wear them', () => {
   const material = (tints: Record<string, string>) => { let found: unknown; modelFigure(model, {}, 1, { tints }).object.traverse((c) => { if (c instanceof Mesh) found = c.material }); return found }
   expect(material({ skin: '#553322' })).toBe(material({ skin: '#553322' }))
   expect(material({ skin: '#553322' })).not.toBe(material({ skin: '#f0c9a8' }))
+})
+test('whoever sits has the hips on the seat, the soles on the ground and nothing in the hands', () => {
+  const scene = new Group()
+  const bone = (name: string, x: number, y: number, z = 0) => Object.assign(new Bone(), { name }).translateX(x).translateY(y).translateZ(z)
+  const hips = bone('Hips', 0, 1)
+  const chain = (parent: Object3D, ...bones: Bone[]) => { for (const it of bones) { parent.add(it); parent = it } }
+  for (const [side, x] of [['L', 0.1], ['R', -0.1]] as const) {
+    chain(hips, bone(`${side}Thigh`, x, 0), bone(`${side}Shin`, 0, -0.48), bone(`${side}Foot`, 0, -0.44))
+    chain(hips, bone(`${side}Arm`, x * 2, 0.5), bone(`${side}Fore`, x, -0.25), bone(`${side}Hand`, 0, -0.25))
+  }
+  const box = new Mesh(new BoxGeometry(1, 2, 1).translate(0, 1, 0))
+  scene.add(hips, box)
+  const limbs = (kind: string, a: string, b: string, c: string) => ({ [kind]: ['L', 'R'].map((s) => [s + a, s + b, s + c]) })
+  const model = modelOf(scene, [new AnimationClip('stand', 1, [new VectorKeyframeTrack('Hips.position', [0, 1], [0, 1, 0, 0, 1, 0])])], {
+    height: 2, bones: { hips: 'Hips', right: 'RHand', left: 'LHand', ...limbs('legs', 'Thigh', 'Shin', 'Foot'), ...limbs('arms', 'Arm', 'Fore', 'Hand') }, poses: { idle: { clip: 'stand' } },
+  } as ModelInfo)
+  const sword = new Mesh(new BoxGeometry())
+  const figure = modelFigure(model, { right: sword })
+  const at = (name: string) => { figure.object.updateMatrixWorld(true); return figure.object.getObjectByName(name)!.getWorldPosition(new Vector3()) }
+  figure.pose('idle', 0)
+  const standing = at('LFoot')
+  figure.pose('idle', 1, { height: 0.42, share: 1 })
+  expect(at('Hips').y).toBeGreaterThan(0.45)
+  expect(at('Hips').y).toBeLessThan(0.7)
+  // Thighs forward, shins down.
+  expect(at('LShin').z).toBeGreaterThan(0.35)
+  expect(at('LFoot').y).toBeCloseTo(standing.y, 0)
+  expect(Math.abs(at('LFoot').z - at('LShin').z)).toBeLessThan(0.1)
+  expect(at('LHand').z).toBeGreaterThan(0.2)
+  expect(sword.visible).toBe(false)
+  figure.pose('idle', 2)
+  expect(sword.visible).toBe(true)
+  figure.pose('idle', 3)
+  expect(at('Hips').y).toBeCloseTo(1, 1)
+})
+test('an actor sits at once where a scene puts it, and glides back to its feet', () => {
+  const seat = { at: [5.2, 6.1] as const, height: 2, facing: 90 }
+  const asked: (number | undefined)[] = []
+  const figure: Figure = { object: new Group(), height: 1, pose: (_name, _t, sitting) => { asked.push(sitting?.share) } }
+  const asset: FigureAsset = { id: 'figure.test', name: 'Test', group: 'figure', build: () => figure }
+  const actor = new Actor({ id: 'a', look: { asset: 'figure.test' }, at: { x: 4, y: 5 }, space: 1, color: '#fff', label: 'A', posture: 'standing', seat }, new Catalog([asset]))
+  actor.place({ x: 4, y: 5 })
+  expect([actor.object.position.x, actor.object.position.z]).toEqual([5.2, 6.1])
+  actor.update(0.1, 1)
+  expect(asked.at(-1)).toBe(1)
+  actor.sitOn(null)
+  for (let i = 0; i < 6; i++) actor.update(0.1, 1.1 + i / 10)
+  actor.settle(5, 6)
+  expect(asked.at(-1)).toBeUndefined()
+  expect([actor.object.position.x, actor.object.position.z]).toEqual([5, 6])
 })

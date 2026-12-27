@@ -5,7 +5,7 @@ import { loadDefinitions } from '@fukuro/rules-data/node'
 import { loadFolder } from '@fukuro/story/node'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { readdirSync, readFileSync } from 'node:fs'
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { begin, playOut, prepare } from '@fukuro/crpg'
 import { look } from '@fukuro/rules'
 import { firePillar } from '../../../code/assets/fire-pillar.ts'
@@ -451,4 +451,40 @@ test('hills are drawn, chosen on their ground, moved and turned', () => {
   editor.release()
   expect(editor.selection).toEqual({ kind: 'creature', key: 'ogre' })
   expect(readScene(writeScene(editor.scene), content)).toMatchObject({ ok: true, scene: editor.scene })
+})
+describe('sitting down', () => {
+  const inn = () => new Editor(content, catalog, SceneSchema.parse({
+    name: 'Inn', size: [12, 10], props: [{ asset: 'prop.bench', at: [6.5, 4.5] }, { asset: 'prop.chair', at: [2.5, 7.5] }],
+    creatures: [{ key: 'brana', hero: hero('fighter', 3), at: [2, 4] }, { key: 'ogre', monster: 'creature.ogre', at: [8, 7] }],
+  }))
+  const drag = (editor: Editor, key: string, x: number, y: number) => {
+    const { at: [fx, fy] } = editor.scene.creatures.find((c) => c.key === key)!
+    editor.press(at(fx + 0.5, fy + 0.5), editor.prepared.ids[key]!)
+    editor.point(at(x, y))
+    editor.release()
+  }
+  const who = (editor: Editor, key: string) => editor.scene.creatures.find((c) => c.key === key)!
+  test('somebody dragged onto a bench takes the closest free seat, and gets up when dragged away', () => {
+    const editor = inn()
+    drag(editor, 'brana', 5.9, 4.5)
+    expect(who(editor, 'brana')).toMatchObject({ at: [5, 4], sits: { on: 'bench', seat: 1 } })
+    expect(editor.scene.props[0]!.key).toBe('bench')
+    drag(editor, 'ogre', 5.95, 4.5)
+    expect(who(editor, 'ogre').sits).toBeUndefined()
+    drag(editor, 'ogre', 7.1, 4.5)
+    expect(who(editor, 'ogre').sits).toEqual({ on: 'bench', seat: 3 })
+    drag(editor, 'brana', 3.5, 2.5)
+    expect(who(editor, 'brana').sits).toBeUndefined()
+    editor.undo()
+    expect(who(editor, 'brana').sits).toEqual({ on: 'bench', seat: 1 })
+  })
+  test('whoever sits comes along with the thing, and stands up when it is taken away', () => {
+    const editor = inn()
+    drag(editor, 'brana', 2.5, 7.5)
+    expect(who(editor, 'brana')).toMatchObject({ at: [2, 7], sits: { on: 'chair', seat: 1 } })
+    editor.edit((scene) => { scene.props[1]!.at = [9.5, 2.5] })
+    expect(who(editor, 'brana').at).toEqual([9, 2])
+    editor.edit((scene) => { scene.props.splice(1, 1) })
+    expect(who(editor, 'brana').sits).toBeUndefined()
+  })
 })

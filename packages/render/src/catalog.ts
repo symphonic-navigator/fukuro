@@ -5,20 +5,24 @@ import type { Quality } from './pace.ts'
 import type { Look, Mood } from './view.ts'
 
 /** The room an asset takes up: how it blocks, and its half width and depth in squares. Round shapes use `x` as radius. */
-export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y: number; round?: boolean; /** Feet of normal light around it. */ light?: number }
+export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y: number; round?: boolean; /** Feet of normal light around it. */ light?: number; /** Places to sit on it. */ seats?: readonly SeatSpec[] }
+/** A place to sit: its middle in squares, seen from the middle of the thing, its height in feet, and where one looks: degrees, 0 toward greater y. */
+export interface SeatSpec { at: readonly [number, number]; height: number; facing: number }
 export interface LampInfo { color: string; intensity: number; distance: number; height: number; flicker: number }
 
 export type PoseName = 'idle' | 'walk' | 'swing' | 'shoot' | 'bite' | 'cast' | 'hurt' | 'dodge' | 'talk'
 /** Poses that go on for as long as they are needed. */
 export const LASTING: ReadonlySet<PoseName> = new Set(['idle', 'walk', 'talk'])
+/** Something to sit on: how high it is, in units, and how far somebody has sat down on it, 0 to 1. */
+export interface Sitting { height: number; share: number }
 /** A figure that can move. It stands on the origin and looks toward +z. */
 export interface Figure {
   object: Object3D
   /** Height in units, for labels and effects. */
   height: number
   /** Sets the joints. `t` runs from 0 to 1 through a pose; for idle, walk and talk it is the time in seconds.
-   *  A figure that does not know a pose takes the one for idle. */
-  pose(name: PoseName, t: number): void
+   *  A figure that does not know a pose takes the one for idle. `sitting` counts for idle and talk: legs bent, hips on the seat, hands free. */
+  pose(name: PoseName, t: number, sitting?: Sitting): void
   /** Poses that take another time than usual, in seconds. For walk it is the time for one square. */
   seconds?: Partial<Record<PoseName, number>>
   /** Which way it falls when it goes down. Without it: on its back. */
@@ -26,7 +30,7 @@ export interface Figure {
 }
 interface Common { id: string; name: string; /** Words to find it by, such as "furniture" or "wood". The Studio makes filters from them. */ tags?: readonly string[] }
 export interface WallAsset extends Common { group: 'wall' | 'door'; footprint: Footprint; build(length: number, thickness: number): Object3D }
-export interface PropAsset extends Common { group: 'prop' | 'light' | 'tree' | 'thing'; footprint: Footprint; height: number; lamp?: LampInfo; build(): Object3D }
+export interface PropAsset extends Common { group: 'prop' | 'light' | 'tree' | 'thing'; footprint: Footprint; height: number; lamp?: LampInfo; /** Whoever sits on it: one entry for each place. A chair has one, a bench has several. */ seats?: readonly SeatSpec[]; build(): Object3D }
 /** A storey or a bridge, with its top at 0. `below`: how far down the ground is. Everything in units. */
 export interface DeckAsset extends Common { group: 'deck'; build(size: [number, number], thickness: number, below: number): Object3D }
 /** Goes up along x, from the ground at -length / 2 to the full rise at length / 2. Ladders too. */
@@ -60,6 +64,8 @@ export interface LandAsset extends Common {
   lamps?: { at: [number, number]; info: LampInfo }[]
   /** Things on it that can look different, and how: a door is closed, open or broken. The first one is how it begins. */
   parts?: Record<string, string[]>
+  /** Things of the landscape to sit on, by name, with places counted from its corner. */
+  seats?: Record<string, readonly SeatSpec[]>
   /** It can lie anywhere in a scene of several regions, because its shaders ask for the place it is told. Without it: only at [0, 0]. */
   anywhere?: boolean
   /** `at`: where its corner lies in the world, in squares. The object is put there, and what `update` hears is counted from there.
@@ -107,6 +113,7 @@ export class Catalog {
     const asset = this.assets.get(id)
     if (!asset || !('footprint' in asset)) return { blocks: 'none', x: 0, y: 0 }
     // What shines in the picture shines for the rules. A lamp fades out long before its reach ends.
-    return 'lamp' in asset && asset.lamp ? { ...asset.footprint, light: Math.round(asset.lamp.distance * 0.36) * 5 } : asset.footprint
+    const lit = 'lamp' in asset && asset.lamp ? { light: Math.round(asset.lamp.distance * 0.36) * 5 } : {}
+    return { ...asset.footprint, ...lit, ...('seats' in asset && asset.seats ? { seats: asset.seats } : {}) }
   }
 }

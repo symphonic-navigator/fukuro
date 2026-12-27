@@ -64,6 +64,7 @@ pnpm dev       # /gallery.html?gl&poses=figure.<name> shows all poses
 
 ## Pitfalls
 
+- Without `legs` and `arms` in `bones` a figure can not sit: [let-somebody-sit.md](let-somebody-sit.md).
 - `height` is the height in squares: 1.12 is a person. For beasts it is the height of the back, not the length.
 - A pose without a clip shows the one for `idle`. `talk` is worth a clip for everybody who says a lot.
 - Beasts need `falls: 'side'`, or they fall onto their tail.

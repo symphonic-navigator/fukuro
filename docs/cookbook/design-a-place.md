@@ -32,6 +32,7 @@ A game keeps its places in its own folder: the same files under `code/assets/<pl
    |---|---|
    | `size`, `blocks`, `rough`, `height` | What the rules and the feet need |
    | `glow(x, y)` | Steady light for whoever stands there, and from where it comes |
+   | `seats` | Benches and stools somebody can sit on, by name: [let-somebody-sit.md](let-somebody-sit.md) |
    | `lamps` | Real lamps for the figures. The landscape itself does not have to use them |
    | `mood` | The light that the editor chooses with it. Moods are in `MOODS` in `packages/render/src/stage.ts` |
    | `parts` | Things that can change, with every way they can look: `{ 'cellar-door': ['closed', 'open', 'broken'] }` |

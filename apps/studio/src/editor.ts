@@ -1,5 +1,5 @@
 // The scene being built: every change is one step that can be undone. Knows nothing about React or the stage.
-import { battleMap, inMusicArea, prepare, SceneFightSchema, type MusicArea, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
+import { battleMap, inMusicArea, prepare, SceneFightSchema, type MusicArea, seatFor, seatsIn, type PlacedSeat, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
 import { inSlot, look, SLOTS, type BattleMap, type Content, type GameState, type ItemSpec, type Slot } from '@fukuro/rules'
 import type { Catalog, Hit, Overlays } from '@fukuro/render'
 import { blockAt, BLOCKS, draw, freeKey, hillAt, isBlock, isDrawn, moveBlock, put, sendOut, type BlockKind, type BlockTool, type Handle } from './blocks.ts'
@@ -91,11 +91,43 @@ export class Editor {
   edit(change: (scene: Scene) => void): void {
     const next = structuredClone(this.scene)
     change(next)
+    this.#seated(next)
     this.#past = [...this.#past.slice(-99), this.scene]
     this.#future = []
     this.scene = next
     this.#changed()
   }
+  #seatsIn(scene: Scene): PlacedSeat[] { return seatsIn(scene, this.catalog.footprint, this.catalog.land) }
+  /** Whoever sits goes where their seat goes. Without it, or if somebody else has it, they stand up. */
+  #seated(scene: Scene): void {
+    if (!scene.creatures.some((c) => c.sits)) return
+    const all = this.#seatsIn(scene)
+    const taken = new Set<PlacedSeat>()
+    for (const c of scene.creatures) {
+      if (!c.sits) continue
+      const seat = seatFor(all, c)
+      if (!seat || taken.has(seat)) { delete c.sits; continue }
+      taken.add(seat)
+      c.at = [Math.floor(seat.at[0]), Math.floor(seat.at[1])]
+    }
+  }
+  /** Sits down on a free seat at this place, if there is one. A thing gets a name with the first one who sits on it. */
+  #sitDown(scene: Scene, key: string, [x, y]: At): boolean {
+    const entry = scene.creatures.find((c) => c.key === key)!
+    delete entry.sits
+    const all = this.#seatsIn(scene)
+    const taken = new Set(scene.creatures.map((c) => seatFor(all, c)))
+    const far = (it: PlacedSeat) => Math.hypot(it.at[0] - x, it.at[1] - y)
+    const seat = all.filter((it) => !taken.has(it) && far(it) < 0.5).sort((a, b) => far(a) - far(b))[0]
+    if (!seat) return false
+    const thing = seat.prop === undefined ? null : scene.props[seat.prop]!
+    if (thing) thing.key ??= freeKey(thing.asset.slice(thing.asset.indexOf('.') + 1), scene.props)
+    entry.sits = { on: thing?.key ?? seat.on!, seat: seat.number }
+    entry.at = [Math.floor(seat.at[0]), Math.floor(seat.at[1])]
+    return true
+  }
+  /** How many can sit on a prop. */
+  seatsOn(index: number): number { return this.catalog.footprint(this.scene.props[index]!.asset).seats?.length ?? 0 }
   undo(): void { this.#travel(this.#past, this.#future) }
   redo(): void { this.#travel(this.#future, this.#past) }
   #travel(from: Scene[], to: Scene[]): void {
@@ -423,6 +455,7 @@ export class Editor {
     const { selection } = this
     if (drag.what === 'several') {
       moveAll(next, this.several, dx, dy)
+      this.#seated(next)
       if (JSON.stringify(next) !== JSON.stringify(this.scene)) this.scene = next
       return
     }
@@ -434,10 +467,11 @@ export class Editor {
     }
     if (selection?.kind === 'creature') {
       const entry = next.creatures.find((c) => c.key === selection.key)!
-      entry.at = this.#inside([Math.round(entry.at[0] + dx), Math.round(entry.at[1] + dy)])
+      if (!this.#sitDown(next, entry.key, [x, y])) entry.at = this.#inside([Math.round(entry.at[0] + dx), Math.round(entry.at[1] + dy)])
     } else if (selection?.kind === 'prop') {
       const prop = next.props[selection.index]!
       prop.at = this.#inside([near(prop.at[0] + dx, 0.25), near(prop.at[1] + dy, 0.25)])
+      this.#seated(next)
     } else if (selection?.kind === 'secret' || selection?.kind === 'spot') {
       const secret = (selection.kind === 'spot' ? next.spots : next.secrets)[selection.index]!
       secret.at = this.#inside([Math.round(secret.at[0] + dx), Math.round(secret.at[1] + dy)])
@@ -494,7 +528,7 @@ export class Editor {
     if (tool.type === 'creature') {
       const { x, y } = hit.square
       const key = this.#freeKey((tool.entry.hero?.name ?? tool.entry.monster!.slice('creature.'.length)).toLowerCase().replace(/[^a-z0-9]+/g, '-'))
-      this.edit((scene) => { scene.creatures.push({ ...structuredClone(tool.entry), key, at: [x, y], ...up }) })
+      this.edit((scene) => { scene.creatures.push({ ...structuredClone(tool.entry), key, at: [x, y], ...up }); this.#sitDown(scene, key, [hit.point!.x, hit.point!.y]) })
       // Heroes are placed one by one, monsters in packs.
       if (tool.entry.hero) this.select({ kind: 'creature', key })
     } else if (tool.type === 'prop') {
