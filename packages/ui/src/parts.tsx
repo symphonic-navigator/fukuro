@@ -1,6 +1,6 @@
 // The parts of the interface. They know looks and behaviour, never what a spell or a hero is.
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { Glyph } from './Glyph.tsx'
+import { Glyph, sized } from './Glyph.tsx'
 import type { GlyphName } from './glyphs.ts'
 import { toUi } from './scale.ts'
 import { Portrait, type Face, type Picture } from './Portrait.tsx'
@@ -43,7 +43,7 @@ export function Slot({ glyph, color, name, label, count, cost, problem, armed, o
   return (
     <Tag
       {...(Tag === 'button' ? { type: 'button' as const } : {})} className="ui-slot" data-slot={index} data-empty={empty || undefined} data-off={problem ? '' : undefined} data-armed={armed || undefined} data-on={on || undefined} data-wanting={wanting || undefined}
-      style={{ '--ui-tint': color, ...(size ? { '--ui-slot': `${size}px` } : {}) } as CSSProperties}
+      style={{ '--ui-tint': color, ...(size ? { '--ui-slot': sized(size) } : {}) } as CSSProperties}
       aria-label={empty ? `Empty slot ${(index ?? 0) + 1}` : [name, count != null ? `${count} left` : '', problem].filter(Boolean).join(', ')} aria-disabled={Boolean(problem) || undefined} aria-pressed={armed || on || undefined}
       onClick={onPress} onPointerDown={onTake} data-about={about} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(e.currentTarget.getBoundingClientRect()) }} onPointerLeave={() => onLook?.(null)} onContextMenu={(e) => { e.preventDefault(); onMore?.() }}
     >

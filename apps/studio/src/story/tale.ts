@@ -2,11 +2,11 @@
 import {
   SEQUENCE_OUTCOME, INJURED, act, activeParty, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
-  seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
+  coins, dropItems, load, moneyIn, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
 } from '@fukuro/crpg'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { checkKind, execute, facesOf, look, progressOf, seededDice, type AnyCommand, type Content, type GameState, leanOf, type Lean } from '@fukuro/rules'
+import { BAG, checkKind, execute, facesOf, look, progressOf, seededDice, type AnyCommand, type Content, type GameState, leanOf, type Lean } from '@fukuro/rules'
 import type { CheckView, Effect, Game, Json, JournalEntry, OptionView, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
@@ -603,6 +603,20 @@ export class Tale {
     this.#openGoods({ kind: 'containers', name: ids.length > 1 ? `${name} and what lies beside` : name, ids })
     if (found.length > 0) this.#hear(found.map((id) => ({ type: 'looted', who: characterOf(world, id) })), world)
   }
+  /** What the party has in its purse and its bag. */
+  get purse(): { money: string; now: number; most: number | null } { return { money: coins(moneyIn(this.game.world, BAG)), ...load(this.game.world, { content: this.deps.content, limit: this.story.content.settings['bag-limit'] }) } }
+  /** Why something may not be put down, or null. */
+  keeps(base: string): string | null { return this.fighting ? 'not in a fight' : this.story.mayLose(this.game, base) ? null : 'this may still be needed' }
+  /** Lays things from the bag on the ground, where whoever goes first stands. */
+  putDown(items: readonly string[]): string | null {
+    const { leader } = this
+    if (leader === null || this.fighting) return 'not now'
+    const deps = { content: this.deps.content, limit: this.story.content.settings['bag-limit'], quest: (base: string) => !this.story.mayLose(this.game, base), ground: this.deps.ground }
+    const done = dropItems(this.game.world, deps, leader, items)
+    if (!done.ok) return done.because
+    this.#hear([], done.world)
+    return null
+  }
   /** The bag by itself, or together with something else. */
   showBag(on = !this.goods): void {
     if (!on) return this.goods?.close()
@@ -643,14 +657,17 @@ export class Tale {
 
   // ---- nights, and who comes along ----
 
-  showCompany(on = !this.company): void {
+  /** `turning`: only to another page of the book. */
+  showCompany(on = !this.company, turning = false): void {
     if (on === this.company || (on && !this.roaming)) return
     if (on) this.#halt()
     this.company = on
     this.#o.changed()
-    // What the story has made of it waits until the window is closed.
-    if (!on) void this.#go()
+    // What the story has made of it waits until the book is closed.
+    if (!on && !turning) void this.#go()
   }
+  /** The book is closed, and nothing keeps the story waiting any more. */
+  bookClosed(): void { if (this.roaming) void this.#go() }
   get roster(): Companion[] { return roster(this.game.world, this.deps) }
   /** Why nobody can change places here, or null. */
   get swapProblem(): string | null { return whyNoSwap(this.game.world, this.deps) }
@@ -1301,7 +1318,7 @@ export class Tale {
   }
   // ---- the map, and the way to the quest ----
 
-  showMap(on = !this.map, quest: string | null = null): void {
+  showMap(on = !this.map, quest: string | null = null, turning = false): void {
     if (on === (this.map !== null) || (on && !this.roaming)) return
     if (on) {
       this.#halt()
@@ -1314,8 +1331,8 @@ export class Tale {
       if (wanted) this.map.show(wanted)
     } else this.map = null
     this.#o.changed()
-    // What the story has made of it waits until the window is closed.
-    if (!on) void this.#go()
+    // What the story has made of it waits until the book is closed.
+    if (!on && !turning) void this.#go()
   }
   /** Goes to what is picked on the map: beside somebody or something, or right there. */
   async goOnMap(): Promise<void> {

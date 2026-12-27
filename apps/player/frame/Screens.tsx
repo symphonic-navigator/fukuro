@@ -4,8 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { GameStyles, ScreenView } from '@fukuro/game/view'
 import { Hud, Pace } from '../../studio/src/ui/App.tsx'
 import { MakeHero } from '../../studio/src/ui/MakeHero.tsx'
-import { Play } from '../../studio/src/ui/Play.tsx'
-import { Roam, Veil } from '../../studio/src/ui/Roam.tsx'
+import { Fight } from '../../studio/src/gui/Fight.tsx'
+import { Gui, Veil, World } from '../../studio/src/gui/World.tsx'
 import { LostPicture, News, Reports } from '../../studio/src/ui/Reports.tsx'
 import { Table } from '../../studio/src/ui/Table.tsx'
 import { code, type Studio } from '../../studio/src/studio.ts'
@@ -49,8 +49,7 @@ export function Screens(all: Shown) {
       <GameStyles css={code.css} />
       <Table key={studio.picture} studio={studio} />
       <Hud studio={studio} />
-      {mode === 'play' && (studio.tale && !studio.tale.fighting ? <Roam studio={studio} tale={studio.tale} /> : <Play studio={studio} />)}
-      {mode === 'play' && <Veil studio={studio} />}
+      {mode === 'play' && <Gui studio={studio}>{studio.tale && !studio.tale.fighting ? <World studio={studio} tale={studio.tale} /> : <Fight studio={studio} />}<Veil studio={studio} /></Gui>}
       {mode === 'play' && !studio.tale?.showing && (
         <div className="corner">
           {studio.settings.showPace && <div className="panel px-2 py-1"><Pace studio={studio} /></div>}

@@ -1,13 +1,15 @@
 // What the player has in front of them during a fight: the party, the skill bars, the open page, and what is being carried.
 // Knows nothing about React and nothing about pixels, so mouse, keys and controller all go through here.
-import { clearSlot, defaultBar, freeSlot, keyOf, putInBar, type Ability, type Bar, type Shortcut } from '@fukuro/crpg'
+import { clearSlot, defaultBar, freeSlot, keyOf, putInBar, type Ability, type Bar, type Category, type Shortcut } from '@fukuro/crpg'
 import type { LevelUp } from '@fukuro/rules'
 import type { Press } from '@fukuro/ui'
 import type { Commander } from './commander.ts'
 
-export const PAGES = ['hero', 'level', 'skills', 'spells', 'gear'] as const
+export const PAGES = ['hero', 'level', 'gear', 'skills'] as const
 export type PageId = (typeof PAGES)[number]
-export type WheelKind = 'party' | 'menu'
+export type WheelKind = 'party' | 'menu' | 'skills'
+/** The first slots of the bar are the wheel of skills: one flick for each of them. */
+export const WHEEL_SIZE = 8
 
 /** An item as anybody can describe it, whether it is somebody's already or stands on a shelf. */
 export interface ItemLike { base: string; name?: string | null; enhancement?: number; masterwork?: boolean; properties?: string[] }
@@ -40,6 +42,10 @@ export class Desk {
   /** What takes items, by the first part of its name: "worn" for "worn:armor". Every window brings its own. */
   readonly itemPlaces = new Map<string, ItemPlace>()
   wheel: { kind: WheelKind; picked: number | null } | null = null
+  /** The slot of the wheel that the shoulder buttons have brought up. What has to be aimed is armed by that; the others wait for the button. */
+  ready: number | null = null
+  /** What the bag shows: one kind of things, or all. */
+  kind: Category | null = null
   /** Why something didn't work, until something else happens. */
   complaint: string | null = null
   #auto = new Map<string, { bar: Bar; known: Set<string> }>()
@@ -68,6 +74,7 @@ export class Desk {
     const { actor } = this.commander
     if (actor && actor !== this.#actor) {
       this.selected = actor
+      this.ready = null
       this.complaint = null
       this.carried = null
     }
@@ -80,6 +87,7 @@ export class Desk {
   select(id: string): void {
     this.complaint = null
     this.carried = null
+    this.ready = null
     this.selected = id
     this.chosen = null
     if (!this.commander.switchTo(id)) this.#changed()
@@ -202,7 +210,34 @@ export class Desk {
     const ability = this.selected ? this.slots(this.selected)[slot] : null
     return ability ? this.useAbility(ability) : false
   }
+  /** Shows only one kind of things in the bag. The kinds that are empty are left out on the way round. */
+  sift(kind: Category | null): void {
+    this.kind = kind
+    this.#changed()
+  }
+  /** The next or the last thing of the wheel that is possible now. Between them stands the plain blow. */
+  turnSkill(way: 1 | -1): void {
+    const { commander, selected } = this
+    if (!selected || commander.actor !== selected) return
+    const slots = this.slots(selected).slice(0, WHEEL_SIZE)
+    const stops = [null, ...slots.flatMap((a, i) => (a && a.problem === null ? [i] : []))]
+    const armed = slots.findIndex((a) => a !== null && commander.isArmed(a))
+    const now = stops.indexOf(armed >= 0 ? armed : this.ready)
+    const next = stops[(Math.max(0, now) + way + stops.length) % stops.length]!
+    commander.arm(null)
+    this.ready = next
+    if (next !== null && commander.aims(slots[next]!)) commander.use(slots[next]!.shortcut)
+    this.#changed()
+  }
+  /** Puts away what the shoulder buttons have brought up. */
+  unready(): boolean {
+    if (this.ready === null) return false
+    this.ready = null
+    this.#changed()
+    return true
+  }
   useAbility(ability: Ability): boolean {
+    this.ready = null
     const { commander, selected } = this
     const name = (id: string) => commander.session.snapshot.state.creatures[id]!.name
     if (!commander.session.snapshot.state.encounter) return this.complain(`${ability.name}: only in a fight, for now.`), false
@@ -221,7 +256,7 @@ export class Desk {
     this.page = page
     this.chosen = chosen
     this.marked = null
-    if (page === 'skills' || page === 'spells') this.#last = page
+    if (page !== 'level') this.#last = page
     this.#changed()
   }
   toggle(page?: PageId): void {
@@ -242,7 +277,7 @@ export class Desk {
     if (this.page) this.open(PAGES[(PAGES.indexOf(this.page) + way + PAGES.length) % PAGES.length]!)
   }
   /** The page an ability stands on. */
-  openAt(ability: Ability): void { this.open(ability.group === 'spell' ? 'spells' : 'skills', ability.key) }
+  openAt(ability: Ability): void { this.open('skills', ability.key) }
   /** What somebody would choose for their next level. Null: they have, or think again. */
   plan(id: string, up: LevelUp | null): void {
     if (up) this.plans.set(id, up)

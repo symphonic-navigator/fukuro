@@ -261,3 +261,10 @@ it('a save keeps every scene, and goes on from there', () => {
   expect(up(loaded).places[id('goblin')]).toEqual(world.places[id('goblin')])
   expect(whyNoSwap(loaded, inCave)).not.toBeUndefined()
 })
+describe('the look of the interface', () => {
+  it('is that of the game until a story changes it, and goes along to the next scene', () => {
+    const { world } = begin()
+    expect(world.skin).toBeNull()
+    expect(down(does(world, 'set-interface', { to: 'wire-and-thorns' })).skin).toBe('wire-and-thorns')
+  })
+})

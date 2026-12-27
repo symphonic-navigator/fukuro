@@ -1,0 +1,66 @@
+// Which look the interface has right now, where its seam lies, and the flicker when a story changes it. Where the pictures come from is up to `find`.
+import { fetchSkin, FLICKER_LENGTH, flickerAt, sidesOf, SKIN_NAMES, skinOf, setScenery, startLamp, stir, watchRoom, wearSkin, type Hand, type SkinName } from '@fukuro/ui'
+import { bytesOf } from '@fukuro/assets-heroes'
+import { leanOf, type CreatureState, type Leaning } from '@fukuro/rules'
+import { content, type Studio } from '../studio.ts'
+
+/** What somebody leans to, from -1 for the low end to 1 for the high one. */
+export function leaningOf(creature: Pick<CreatureState, 'leanings'> | undefined, leaning: Leaning | undefined): number {
+  if (!creature || !leaning) return 0
+  const { value } = leanOf(creature, leaning)
+  return value >= 0 ? value / Math.max(1, leaning.max) : value / Math.max(1, -leaning.min)
+}
+/** What a creature of the running game leans to. The first leaning of the content is the one that shows. */
+export const leanIn = (studio: Studio, id: string | null): number => leaningOf(id === null ? undefined : studio.session?.snapshot.shown.creatures[id], content.leanings[0])
+
+const find = async (address: string): Promise<string> => (address.startsWith('data:') ? address : URL.createObjectURL(new Blob([await bytesOf(address)], { type: 'image/webp' })))
+export const handOf = ({ pad }: Studio): Hand => (!pad.active ? 'mouse' : pad.keys ? 'keys' : 'pad')
+
+/** Keeps the look in step with the game. Once, when the page begins. */
+export function followLook(studio: Studio): void {
+  watchRoom()
+  startLamp()
+  /** Whose look is worn: another game or a loaded one gets its look without any show. */
+  let last: { world: object | null; skin: SkinName } | null = null
+  const problem = (error: unknown) => console.error('The pictures of the interface cannot be loaded.', error)
+  const follow = () => {
+    const { tale, desk } = studio
+    const skin = skinOf(tale?.game.world.skin ?? studio.interface)
+    setScenery({ lean: leanIn(studio, tale?.leader ?? desk?.selected ?? null), hand: handOf(studio) })
+    if (last?.skin === skin) { last.world = studio.session; return }
+    const shown = last !== null && last.world === studio.session && studio.session !== null
+    const before = last?.skin
+    last = { world: studio.session, skin }
+    void fetchSkin(skin, find).catch(problem).then(() => {
+      if (last?.skin !== skin) return
+      if (shown && before) flicker(before, skin)
+      else wearSkin(skin)
+    })
+  }
+  studio.subscribe(follow)
+  follow()
+  // The others are fetched when there is nothing better to do, so that a change does not have to wait.
+  setTimeout(() => { for (const name of SKIN_NAMES) if (sidesOf(name).length > 1) void fetchSkin(name, find).catch(problem) }, 8000)
+}
+
+let running = 0
+/** The lamp goes out a few times, and when it burns again the knots are others. */
+export function flicker(from: SkinName, to: SkinName): void {
+  cancelAnimationFrame(running)
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return wearSkin(to)
+  let dark = document.querySelector<HTMLElement>('.g-dark')
+  if (!dark) {
+    dark = document.createElement('div')
+    dark.className = 'g-dark'
+    document.body.append(dark)
+  }
+  const begun = performance.now()
+  running = requestAnimationFrame(function go(now) {
+    const { dark: how, next } = flickerAt(now - begun)
+    dark.style.opacity = String(how)
+    wearSkin(next ? to : from)
+    stir()
+    if (now - begun < FLICKER_LENGTH) running = requestAnimationFrame(go)
+    else dark.remove()
+  })
+}

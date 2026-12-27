@@ -1,5 +1,6 @@
 // Does a scene fit its game, and can one play it? The Studio asks this while somebody builds, and "pnpm check" asks it for every scene.
 import { Atlas, factionsOf, groundOf, inspectScene, joined, lifted, journeyFaults, goalKeys, mannerFaults, musicFaults, ownParty, passageFaults, regionFaults, runaways, sceneFaults, showFaults, squareAt, standIn, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type OtherScenes, type Scene } from '@fukuro/crpg'
+import { SKIN_NAMES } from '@fukuro/ui/skins'
 import type { Catalog } from '@fukuro/render'
 import { GLYPHS, isGlyph } from '@fukuro/ui/glyphs'
 import type { Content } from '@fukuro/rules'
@@ -40,6 +41,7 @@ export function scenesIn(texts: () => Record<string, string>, read: (text: strin
     return known.get(file)!.scene
   }
   return {
+    skins: SKIN_NAMES,
     get names() { return Object.keys(texts()) },
     raw,
     find(file) {

@@ -15,10 +15,10 @@ import { MapWindow } from './MapWindow.tsx'
 import { Inspector } from './Inspector.tsx'
 import { PadBar } from './PadBar.tsx'
 import { Palette } from './Palette.tsx'
-import { Play } from './Play.tsx'
+import { Fight } from '../gui/Fight.tsx'
 import { faultsIn, Problems } from './Problems.tsx'
 import { Insight } from './Insight.tsx'
-import { Roam, Veil } from './Roam.tsx'
+import { Gui, Veil, World } from '../gui/World.tsx'
 import { LostPicture, News, Reports } from './Reports.tsx'
 import { Table } from './Table.tsx'
 
@@ -190,7 +190,7 @@ export function App({ studio, Project, Projects, begin = null }: { studio: Studi
           </nav>
           <div className="pointer-events-none absolute inset-x-0 bottom-16 flex justify-center px-2 lg:bottom-2 lg:left-64 lg:right-[356px]"><PadBar studio={studio} /></div>
         </>
-      ) : studio.tale && !studio.tale.fighting ? <Roam studio={studio} tale={studio.tale} /> : <Play studio={studio} />}
+      ) : <Gui studio={studio}>{studio.tale && !studio.tale.fighting ? <World studio={studio} tale={studio.tale} /> : <Fight studio={studio} />}</Gui>}
       {mode === 'play' && <Veil studio={studio} />}
       {mode === 'play' && studio.tale && insight && <Insight studio={studio} tale={studio.tale} onClose={() => setInsight(false)} />}
       </>}

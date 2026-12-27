@@ -1,5 +1,5 @@
 // The whole application without its looks: the scene being edited, the fight being played, settings, files.
-import { setUiScale, uiHeight, uiScale } from '@fukuro/ui'
+import { setUiScale, uiHeight, uiScale, type Control } from '@fukuro/ui'
 import game from 'virtual:game'
 import gameCode from 'virtual:game-code'
 import definitions from 'virtual:rules-data'
@@ -133,6 +133,10 @@ export class Studio {
   /** The camera has no limits for now. */
   freeCamera = false
   pad: PadView = IDLE_PAD
+  /** Does what a button of the controller does right now, for whoever clicks its hint. */
+  press: ((control: Control, hold: boolean) => void) | null = null
+  /** The look of the interface until a story changes it. Null: the usual one. */
+  readonly interface: string | null = game.interface ?? null
   /** The panel beside the fight. */
   side: Side = matchMedia('(min-width: 900px)').matches ? 'log' : null
   stage: Stage | null = null

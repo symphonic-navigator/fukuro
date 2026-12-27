@@ -60,3 +60,8 @@ it('effects of a story know the scenes and what stands there', () => {
   const effects = [{ do: 'travel', with: { to: 'cave' } }, { options: [{ effects: [{ do: 'travel', with: { to: 'moon' } }, { do: 'set-object', with: { object: 'cave/lever', state: 'on' } }, { do: 'set-object', with: { object: 'cave/gate', state: 'open' } }] }] }]
   expect(journeyFaults(effects, others, 'x')).toEqual(['x: the journey leads to the scene "moon", which is not there. There are: inn, cave, sea, broken.', 'x: the scene "cave" has no object "gate".'])
 })
+it('a look of the interface that nobody has drawn is a fault, wherever a story asks for it', () => {
+  const others = { names: [], find: () => null, skins: ['driftwood', 'other'] }
+  const effects = [{ do: 'set-interface', with: { to: 'other' } }, { options: [{ effects: [{ do: 'set-interface', with: { to: 'glass' } }] }] }]
+  expect(journeyFaults(effects, others, 'x')).toEqual(['x: the interface has no look "glass". There are: driftwood, other.'])
+})

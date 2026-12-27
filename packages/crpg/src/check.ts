@@ -84,7 +84,7 @@ export function sceneFaults(scene: Scene, ground: Ground, factions: Readonly<Rec
 }
 
 /** The other scenes of a game, for whoever wants to know where a way leads. */
-export interface OtherScenes { names: readonly string[]; /** Null: it cannot be read. */ find(file: string): Scene | null; /** The joined scene this file is a part of. */ within?(file: string): string | null }
+export interface OtherScenes { names: readonly string[]; /** Null: it cannot be read. */ find(file: string): Scene | null; /** The joined scene this file is a part of. */ within?(file: string): string | null; /** The looks the interface can have. */ skins?: readonly string[] }
 /** Where one goes, and whether one arrives. `from`: the file of the scene the way begins in, if there is one. */
 function wayFault(others: OtherScenes, to: string, arrive: string | null, from: string | null): string | null {
   if (!others.names.includes(to)) return `leads to the scene "${to}", which is not there. There are: ${others.names.join(', ')}.`
@@ -125,5 +125,6 @@ export function journeyFaults(value: unknown, others: OtherScenes, of: string): 
     else if (others.within?.(file)) own.push(`${of}: "${file}" is a part of the scene "${others.within(file)}". Write "${others.within(file)}/${key}".`)
     else if (others.find(file)?.objects.every((o) => o.key !== key)) own.push(`${of}: the scene "${file}" has no object "${key}".`)
   }
+  if (does === 'set-interface' && others.skins && !others.skins.includes(String(given['to']))) own.push(`${of}: the interface has no look "${String(given['to'])}". There are: ${others.skins.join(', ')}.`)
   return [...own, ...Object.values(value).flatMap((it) => journeyFaults(it, others, of))]
 }

@@ -1,0 +1,112 @@
+// Boards and rope around something, and the parts that are made of them. The pictures come from the look that is on (skins.ts), the light from the lamp.
+import { useEffect, useRef, type ComponentProps, type CSSProperties, type HTMLAttributes, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { Glyph } from '../Glyph.tsx'
+import type { GlyphName } from '../glyphs.ts'
+import type { Control, Hint } from '../deeds.ts'
+import { COLORS, NAMES, type PadType } from '../Keycap.tsx'
+import { join, stir, type Own } from './lamp.ts'
+import { useHand, useSkin } from './scenery.ts'
+import type { FrameKind } from './skins.ts'
+
+export interface FrameProps extends HTMLAttributes<HTMLDivElement> {
+  kind: FrameKind
+  /** What the one inside leans to, from -1 to 1. Then the frame shows their side and not the one that lies at this place of the screen. */
+  lean?: number | undefined
+  as?: 'div' | 'span'
+  ref?: RefObject<HTMLDivElement | null> | undefined
+}
+/** Something to look at stands inside of it, or nothing at all, as in a plank. */
+export function Frame({ kind, lean = 0, as: Tag = 'div', className = '', children, ref: given, ...rest }: FrameProps) {
+  const { sides } = useSkin()
+  const mine = useRef<HTMLDivElement>(null)
+  const ref = given ?? mine
+  const own: Own = lean > 0 ? 0 : lean < 0 ? 1 : null
+  useEffect(() => join(ref.current!, own), [own, sides])
+  const cloth = kind === 'big' || kind === 'small'
+  return (
+    <Tag ref={ref as never} className={`ui-frame ui-frame-${kind} ${className}`} {...rest}>
+      <span className="ui-skin" aria-hidden>
+        {sides.map((side, i) => <span key={side} className="ui-side" data-side={side} data-half={sides.length > 1 ? i : undefined}>{cloth && <i className="cloth" />}<i className="art dim" /><i className="art lit" /></span>)}
+        {cloth && sides.length > 1 && <i className="ui-seam" />}
+      </span>
+      {children}
+    </Tag>
+  )
+}
+type ButtonProps = Omit<ComponentProps<'button'>, 'type'>
+/** A plank tied at both ends: the one thing to press here. */
+export const Plank = ({ children, glyph, on, className = '', ...rest }: ButtonProps & { glyph?: GlyphName | undefined; on?: boolean | undefined }) => (
+  <button type="button" className={`ui-plank ${className}`} data-on={on || undefined} {...rest}><Frame kind="plank" as="span" /><span className="ui-plank-label">{glyph && <Glyph name={glyph} size="1.35em" />}{children}</span></button>
+)
+/** A line of a list. No box around it: the lamp shows where you are. */
+export const Row = ({ on, className = '', ...rest }: ButtonProps & { on?: boolean | undefined }) => <button type="button" className={`ui-row ${className}`} data-on={on || undefined} {...rest} />
+/** A row with a value that goes on to the left and to the right. A press goes on as well. */
+export function Choice({ name, value, note, turn, children, className = '', ...rest }: Omit<ComponentProps<'div'>, 'onClick'> & { name: string; value?: ReactNode; note?: ReactNode; turn: (by: 1 | -1) => void }) {
+  const arrow = (by: 1 | -1) => <span className="ui-arrow" aria-hidden onClick={(event) => { event.stopPropagation(); turn(by) }}>{by < 0 ? '‹' : '›'}</span>
+  return (
+    <div role="spinbutton" aria-label={name} tabIndex={0} data-ui-turn className={`ui-row ui-choice ${className}`} {...rest} onClick={() => turn(1)} ref={(it) => {
+      if (!it) return
+      const hear = (event: Event) => turn((event as CustomEvent<1 | -1>).detail)
+      it.addEventListener('ui-turn', hear)
+      return () => it.removeEventListener('ui-turn', hear)
+    }}>
+      <span className="ui-choice-name">{name}</span>
+      <span className="ui-choice-value">{arrow(-1)}<span className="ui-choice-shown">{children ?? value}</span>{arrow(1)}</span>
+      {note && <span className="ui-choice-note">{note}</span>}
+    </div>
+  )
+}
+export const Bar = ({ value, kind = 'health', color }: { value: number; kind?: 'health' | 'growth'; color?: string | undefined }) => <span className="ui-bar" data-kind={kind}><i style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%`, background: color }} /></span>
+/** A fishing float: what the player follows. */
+export const Float = ({ on = true }: { on?: boolean }) => <svg className="ui-float" viewBox="0 0 24 24" data-on={on || undefined} aria-hidden><circle cx="12" cy="12" r="8.5" /><path d="M4.6 8.2A8.5 8.5 0 0 1 19.4 8.2L16.8 9.8H7.2Z M4.6 15.8A8.5 8.5 0 0 0 19.4 15.8L16.8 14.2H7.2Z" /></svg>
+/** A needle that points somewhere, in radians. 0 is up on the screen. */
+export const Needle = ({ angle }: { angle: number }) => <svg className="ui-needle" viewBox="-12 -12 24 24" style={{ transform: `rotate(${angle}rad)` }} aria-hidden><path className="to" d="M0-11 4 1 0-1.4-4 1Z" /><path className="from" d="M0 10 2.6 1 0-.6-2.6 1Z" /></svg>
+export const Rule = () => <Frame kind="rule" className="ui-line" />
+export const Heading = ({ children, sub }: { children: ReactNode; sub?: ReactNode }) => <header className="ui-heading"><h2>{children}</h2>{sub && <p>{sub}</p>}</header>
+
+/** The keys of a keyboard that do what a button of a controller does. */
+export const KEY_NAMES: Partial<Record<Control, string>> = { a: 'Enter', b: 'Esc', x: 'X', y: 'Y', lb: 'Q', rb: 'E', lt: '⇧Tab', rt: 'Tab', back: 'M', start: 'Esc', 'left-stick': '← ↑ ↓ →', dpad: '← ↑ ↓ →' }
+/** A button of whatever the player holds right now. `always`: of the controller, whatever they hold. */
+export function Cap({ name, type, held = false, always = false }: { name: Control; type: PadType; held?: boolean; always?: boolean }) {
+  const hand = useHand()
+  if (hand !== 'pad' && !always) {
+    const key = held && name === 'rt' ? 'R' : held && name === 'x' ? 'C' : KEY_NAMES[name]
+    return key ? <kbd className="ui-key">{key}</kbd> : null
+  }
+  return <kbd className="ui-cap" data-wide={(NAMES[type][name] ?? name).length > 1 || undefined} style={{ color: COLORS[type][name] }}>{NAMES[type][name] ?? name}</kbd>
+}
+/** What the buttons do here. Whoever has a mouse can click it. */
+export function Hints({ hints, type, holding, words, onPress }: { hints: Hint[]; type: PadType; holding?: Control | null | undefined; words?: { text: string; bad: boolean } | null | undefined; onPress?: ((control: Control, hold: boolean) => void) | undefined }) {
+  return (
+    <div className="ui-caps" aria-label="What the buttons do" data-ui-skip>
+      {words?.text && <span className="ui-caps-words" data-bad={words.bad || undefined}>{words.text}</span>}
+      {hints.map((h) => {
+        const stick = h.controls.length > 1 || /stick|dpad/.test(h.controls[0]!)
+        return (
+          <button type="button" tabIndex={-1} key={h.controls.join() + h.words} disabled={stick || !onPress} onMouseDown={(event) => event.preventDefault()} onClick={() => onPress?.(h.controls[0]!, h.hold)}>
+            {h.controls.map((c) => <Cap key={c} name={c} type={type} held={h.hold} />)}<span data-holding={(h.hold && holding && h.controls.includes(holding)) || undefined}>{h.hold ? `Hold: ${h.words}` : h.words}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export interface Spoke { id: string; name: string; /** Something else than a glyph, such as a face. */ picture?: ReactNode; glyph?: GlyphName | undefined; color?: string | undefined; note?: string | undefined; problem?: string | null | undefined }
+/** Eight places in a circle that never change: hold, flick, let go. Empty ones stay where they are. */
+export function SpokeWheel({ spokes, picked, title, empty = '', onPick, onHover, onTake, start, className = '', children }: { spokes: readonly (Spoke | null)[]; picked: number | null; title: string; empty?: ReactNode; onPick: (index: number) => void; onHover?: ((index: number | null) => void) | undefined; /** Things can be dragged out of the places, and into them. */ onTake?: (event: PointerEvent, index: number) => void; start?: number | undefined; className?: string; children?: ReactNode }) {
+  useEffect(() => stir(), [picked])
+  const here = picked === null ? null : spokes[picked]
+  const share = 360 / spokes.length
+  return (
+    <Frame kind="wheel" className={`ui-spokes ${className}`} role="menu" aria-label={title} style={{ '--share': `${share}deg` } as CSSProperties}>
+      {picked !== null && <i className="ui-slice" style={{ transform: `rotate(${picked * share}deg)` }} />}
+      {spokes.map((it, i) => (
+        <button key={i} type="button" role="menuitem" className="ui-spoke" data-slot={onTake ? i : undefined} onPointerDown={onTake && ((event) => onTake(event, i))} data-on={i === picked || undefined} data-off={it?.problem ? '' : undefined} data-ui-start={i === start ? '' : undefined} style={{ '--a': `${i * share}deg` } as CSSProperties} onPointerEnter={(event) => { if (event.pointerType !== 'touch') onHover?.(i) }} onClick={() => onPick(i)} aria-label={it ? it.name : `Empty place ${i + 1}`}>
+          {it && <>{it.picture ?? null}{it.glyph && <Glyph name={it.glyph} size="2.3em" color={it.color} />}<span>{it.name}</span></>}
+        </button>
+      ))}
+      <div className="ui-hub">{children ?? (here ? <><b>{here.name}</b>{(here.problem ?? here.note) && <span data-bad={here.problem ? '' : undefined}>{here.problem ?? here.note}</span>}</> : <span>{empty}</span>)}</div>
+    </Frame>
+  )
+}
