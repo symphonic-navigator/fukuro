@@ -2,11 +2,14 @@
 import { battleMap, inMusicArea, prepare, SceneFightSchema, type MusicArea, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
 import { inSlot, look, SLOTS, type BattleMap, type Content, type GameState, type ItemSpec, type Slot } from '@fukuro/rules'
 import type { Catalog, Hit, Overlays } from '@fukuro/render'
-import { blockAt, BLOCKS, draw, forget, freeKey, isBlock, isDrawn, moveBlock, put, sendOut, type BlockKind, type BlockTool, type Handle } from './blocks.ts'
+import { blockAt, BLOCKS, draw, freeKey, isBlock, isDrawn, moveBlock, put, sendOut, type BlockKind, type BlockTool, type Handle } from './blocks.ts'
+import { listOf, moveAll, putDown, removeAll, samePick, STAYS, thingOf, within, type Carried, type Copied, type Picked } from './several.ts'
 
-export type Selection = { kind: 'creature'; key: string } | { kind: 'wall' | 'prop' | 'secret' | 'spot' | 'music' | BlockKind; index: number } | null
+export type Selection = Picked | null
 export type Tool =
   | { type: 'select' }
+  /** Every drag draws a frame, every click adds or takes out. */
+  | { type: 'several' }
   | { type: 'creature'; entry: Omit<SceneCreature, 'key' | 'at'> }
   | { type: 'prop'; asset: string }
   | { type: 'wall'; asset: string }
@@ -17,11 +20,6 @@ export type Tool =
   | BlockTool
   | { type: 'spot'; /** A dialogue or a place of the story. */ opens: string }
 type At = [number, number]
-type Kind = NonNullable<Selection>['kind']
-/** A thing of a scene on its way: whatever it is, it lies somewhere. */
-type Carried = { key?: string; at?: number[]; from?: number[]; to?: number[]; shapes?: { at: number[] }[]; height?: number; belongsTo?: string }
-interface Copied { kind: Kind; thing: Carried }
-const NOT_COPIED: Kind[] = ['group', 'fight', 'patrol']
 const near = (value: number, step: number) => Math.round(value / step) * step
 
 export class Editor {
@@ -31,7 +29,9 @@ export class Editor {
   /** Name of the file it came from. */
   file: string | null
   saved: Scene
-  selection: Selection = null
+  #selection: Selection = null
+  /** Two or more things, chosen together. Then `selection` is empty. */
+  several: readonly Picked[] = []
   tool: Tool = { type: 'select' }
   hit: Hit | null = null
   /** How high the floor is that somebody works on, in feet. What they add goes there. */
@@ -43,7 +43,7 @@ export class Editor {
   #prepared: ({ scene: Scene } & Prepared) | null = null
   #map: { scene: Scene; map: BattleMap } | null = null
   /** A running drag: the scene before it, and where it began. */
-  #drag: { before: Scene; from: { x: number; y: number }; what: 'move' | 'wall' | 'rough' | 'music' | 'corner' | 'draw' | 'block'; clear?: boolean; origin?: At; /** Which piece of an area. */ piece?: number; block?: Handle } | null = null
+  #drag: { before: Scene; from: { x: number; y: number }; what: 'move' | 'wall' | 'rough' | 'music' | 'corner' | 'draw' | 'block' | 'several'; clear?: boolean; origin?: At; /** Which piece of an area. */ piece?: number; block?: Handle; /** The one of several that is held. */ one?: Picked } | null = null
 
   constructor(content: Content, catalog: Catalog, scene: Scene, file: string | null = null) {
     this.content = content
@@ -51,6 +51,11 @@ export class Editor {
     this.scene = scene
     this.saved = scene
     this.file = file
+  }
+  get selection(): Selection { return this.#selection }
+  set selection(selection: Selection) {
+    this.#selection = selection
+    this.several = []
   }
   subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener)
@@ -98,26 +103,59 @@ export class Editor {
     if (!scene) return
     to.push(this.scene)
     this.scene = scene
-    if (!this.#exists(this.selection)) this.selection = null
+    if (this.several.length > 0) this.#choose(this.several.filter((it) => thingOf(scene, it) !== undefined))
+    else if (this.selection && thingOf(scene, this.selection) === undefined) this.selection = null
     this.#changed()
-  }
-  #exists(selection: Selection): boolean {
-    if (!selection) return true
-    return selection.kind === 'creature' ? this.scene.creatures.some((c) => c.key === selection.key) : selection.index < this.#listOf(this.scene, selection.kind).length
-  }
-  #listOf(scene: Scene, kind: Exclude<NonNullable<Selection>['kind'], 'creature'>): unknown[] {
-    if (isBlock(kind)) return scene[BLOCKS[kind]]
-    return { wall: scene.walls, prop: scene.props, secret: scene.secrets, spot: scene.spots, music: scene['music-areas'] }[kind]
   }
   select(selection: Selection): void {
     this.selection = selection
     this.tool = { type: 'select' }
     this.#changed()
   }
+  /** Everything that is chosen, one or many. */
+  get chosen(): readonly Picked[] { return this.selection ? [this.selection] : this.several }
+  #choose(things: readonly Picked[]): void {
+    this.selection = things.length === 1 ? things[0]! : null
+    if (things.length > 1) this.several = things
+  }
+  /** Chooses all of these. The tool stays, for whoever draws one frame after the other. */
+  choose(things: readonly Picked[]): void {
+    this.#choose(things.filter((it, i) => things.findIndex((other) => samePick(it, other)) === i))
+    this.#changed()
+  }
+  /** What lies in a frame, and `also` what was chosen before. `drawn`: seen on the map, with everything that is only drawn there. */
+  frame(inside: (x: number, y: number, height: number) => boolean, { drawn = false, also = [] }: { drawn?: boolean; also?: readonly Picked[] } = {}): void {
+    this.choose([...also, ...within(this.scene, inside, drawn)])
+  }
+  /** Adds what is under the pointer, or takes it out. False: there is nothing. */
+  toggle(hit: Hit, creatureId: string | null, map?: { on: (height: number) => boolean }): boolean {
+    const it = this.#under(hit, creatureId, map)?.it
+    if (!it) return false
+    const { chosen } = this
+    this.choose(chosen.some((other) => samePick(it, other)) ? chosen.filter((other) => !samePick(it, other)) : [...chosen, it])
+    return true
+  }
+  /** Whether one of several chosen things is under the pointer. */
+  holds(hit: Hit, creatureId: string | null, map?: { on: (height: number) => boolean }): boolean {
+    const it = this.#under(hit, creatureId, map)?.it
+    return it !== undefined && this.several.some((other) => samePick(it, other))
+  }
+  /** What the pointer means, and which end of it. */
+  #under(hit: Hit, creatureId: string | null, map?: { on: (height: number) => boolean }): { it: Picked; block?: Handle } | null {
+    const key = creatureId ? Object.entries(this.prepared.ids).find(([, id]) => id === creatureId)?.[0] : undefined
+    // A secret lies in or under something else, so it comes first.
+    const here = (list: { at: At }[]) => (hit.square ? list.findIndex(({ at }) => Math.floor(at[0]) === hit.square!.x && Math.floor(at[1]) === hit.square!.y) : -1)
+    const [secret, spot] = [here(this.scene.secrets), here(this.scene.spots)]
+    const block = !key && secret < 0 && spot < 0 && hit.point ? blockAt(this.scene, hit.point.x, hit.point.y, map?.on ?? (() => true), map !== undefined) : null
+    // Furniture stands on what is only drawn, so it comes before that.
+    if (block && (block.kind === 'object' || !hit.thing)) return { it: { kind: block.kind, index: block.index }, block }
+    const it: Selection = key ? { kind: 'creature', key } : secret >= 0 ? { kind: 'secret', index: secret } : spot >= 0 ? { kind: 'spot', index: spot } : hit.thing && (hit.thing.kind === 'wall' || hit.thing.kind === 'prop') ? { kind: hit.thing.kind, index: hit.thing.index } : null
+    return it && { it }
+  }
   use(tool: Tool): void {
     this.tool = JSON.stringify(tool) === JSON.stringify(this.tool) ? { type: 'select' } : tool
     // The round that grows stays chosen.
-    if (this.tool.type !== 'select' && this.tool.type !== 'patrol') this.selection = null
+    if (!['select', 'patrol', 'several'].includes(this.tool.type)) this.selection = null
     this.#changed()
   }
 
@@ -187,55 +225,38 @@ export class Editor {
 
   // ---- the selected thing ----
 
+  /** Everything that is chosen, in one step. */
   remove(): void {
-    const { selection } = this
-    if (!selection) return
+    const { chosen } = this
+    if (chosen.length === 0) return
     this.selection = null
-    this.edit((scene) => {
-      if (selection.kind === 'creature') {
-        scene.creatures = scene.creatures.filter((c) => c.key !== selection.key)
-        for (const entry of scene.creatures) if (entry.belongsTo === selection.key) delete entry.belongsTo
-        forget(scene, selection.key)
-      } else if (selection.kind === 'object') {
-        const [gone] = scene.objects.splice(selection.index, 1)
-        forget(scene, gone!.key)
-      } else this.#listOf(scene, selection.kind).splice(selection.index, 1)
-    })
+    this.edit((scene) => removeAll(scene, chosen))
   }
   /** What was copied last. It outlives the scene, so that things can be carried from one to another. */
-  copied: Copied | null = null
+  copied: Copied[] | null = null
   /** Says whether there was something to copy. Groups, rounds and plans belong to people of their scene and stay there. */
   copy(): boolean {
-    const { selection, scene } = this
-    if (!selection || NOT_COPIED.includes(selection.kind)) return false
-    const thing = selection.kind === 'creature' ? this.creature : this.#listOf(scene, selection.kind)[selection.index]
-    if (!thing) return false
-    this.copied = { kind: selection.kind, thing: structuredClone(thing) as Carried }
+    const things = this.#copies.map((it) => ({ kind: it.kind, thing: structuredClone(thingOf(this.scene, it)) as Carried }))
+    if (things.length === 0) return false
+    this.copied = things
     return true
   }
+  get #copies(): Picked[] { return this.chosen.filter((it) => !STAYS.includes(it.kind) && thingOf(this.scene, it) !== undefined) }
   cut(): boolean {
+    const gone = this.#copies
     if (!this.copy()) return false
-    this.remove()
+    this.selection = null
+    this.edit((scene) => removeAll(scene, gone))
     return true
   }
   /** Puts it down on a square, or beside where it was. */
   paste(on: { x: number; y: number } | null = this.hit?.square ?? null): void {
-    if (!this.copied) return
-    const { kind, thing } = structuredClone(this.copied)
-    const first = thing.at ?? thing.from ?? thing.shapes?.[0]?.at
-    if (!first) return
-    const [dx, dy] = on ? [on.x - Math.floor(first[0]!), on.y - Math.floor(first[1]!)] : [1, 1]
-    const [width, height] = this.scene.size
-    const last = kind === 'creature' || kind === 'secret' || kind === 'spot' ? 1 : 0
-    const move = (at: number[]) => { at[0] = Math.max(0, Math.min(width - last, at[0]! + dx)); at[1] = Math.max(0, Math.min(height - last, at[1]! + dy)) }
-    for (const at of [thing.at, thing.from, thing.to, ...(thing.shapes ?? []).map((shape) => shape.at)]) if (at) move(at)
-    // On the floor somebody works on. Floors, stairs and ways up know their own heights.
-    if (on && !['floor', 'stairs', 'link', 'music'].includes(kind)) { if (this.height === 0) delete thing.height; else thing.height = this.height }
-    if (thing.belongsTo !== undefined && !this.scene.creatures.some((c) => c.key === thing.belongsTo)) delete thing.belongsTo
-    if (thing.key !== undefined) thing.key = this.#freeKey(thing.key.replace(/-\d+$/, ''), kind === 'creature' ? this.scene.creatures : (this.#listOf(this.scene, kind) as { key: string }[]))
-    const index = kind === 'creature' ? 0 : this.#listOf(this.scene, kind).length
-    this.edit((scene) => { (kind === 'creature' ? scene.creatures : this.#listOf(scene, kind)).push(thing as never) })
-    this.select(kind === 'creature' ? { kind, key: thing.key! } : { kind, index })
+    const { copied } = this
+    if (!copied) return
+    let made: Picked[] = []
+    this.edit((scene) => { made = putDown(scene, copied, on, this.height) })
+    this.tool = { type: 'select' }
+    this.choose(made)
   }
   duplicate(): void {
     const before = this.copied
@@ -243,9 +264,8 @@ export class Editor {
     this.copied = before
   }
   turn(degrees: number): void {
-    const { selection } = this
-    if (selection?.kind === 'object' || selection?.kind === 'place' || selection?.kind === 'floor') return this.edit((scene) => { const it = scene[BLOCKS[selection.kind as 'place']][selection.index]!; if ('turn' in it) it.turn = (it.turn + degrees + 360) % 360 })
-    if (selection?.kind === 'prop') this.edit((scene) => { const prop = scene.props[selection.index]!; prop.turn = (prop.turn + degrees + 360) % 360 })
+    const turned = this.chosen.filter((it) => ['object', 'place', 'floor', 'prop'].includes(it.kind) && 'turn' in thingOf(this.scene, it)!)
+    if (turned.length > 0) this.edit((scene) => { for (const it of turned) { const thing = thingOf(scene, it)!; thing.turn = (thing.turn! + degrees + 360) % 360 } })
   }
   #inside(at: At): At {
     const [width, height] = this.scene.size
@@ -301,22 +321,22 @@ export class Editor {
       this.#changed()
       return true
     }
-    if (tool.type !== 'select') return false
-    const key = creatureId ? Object.entries(this.prepared.ids).find(([, id]) => id === creatureId)?.[0] : undefined
+    if (tool.type !== 'select' && tool.type !== 'several') return false
+    const under = this.#under(hit, creatureId, map)
+    // One of several takes the others along. Let go without a move, it is meant alone.
+    if (under && this.several.some((other) => samePick(under.it, other))) {
+      this.#drag = { before: this.scene, from, what: 'several', one: under.it }
+      return true
+    }
+    if (tool.type === 'several') return false
     // Areas are large. They can only be taken hold of while one of them is selected; otherwise the camera would stick to them.
     const drawing = this.selection?.kind === 'music' ? this.selection : null
-    // A secret lies in or under something else, so it comes first.
-    const here = (list: { at: At }[]) => (hit.square ? list.findIndex(({ at }) => Math.floor(at[0]) === hit.square!.x && Math.floor(at[1]) === hit.square!.y) : -1)
-    const [secret, spot] = [here(this.scene.secrets), here(this.scene.spots)]
-    const block = !key && secret < 0 && spot < 0 ? blockAt(this.scene, from.x, from.y, map?.on ?? (() => true), map !== undefined) : null
-    // Furniture stands on what is only drawn, so it comes before that.
-    if (block && (block.kind === 'object' || !hit.thing)) {
-      this.selection = { kind: block.kind, index: block.index }
-      this.#drag = { before: this.scene, from, what: 'block', block }
+    this.selection = under?.it ?? null
+    if (under?.block) {
+      this.#drag = { before: this.scene, from, what: 'block', block: under.block }
       this.#changed()
       return true
     }
-    this.selection = key ? { kind: 'creature', key } : secret >= 0 ? { kind: 'secret', index: secret } : spot >= 0 ? { kind: 'spot', index: spot } : hit.thing && (hit.thing.kind === 'wall' || hit.thing.kind === 'prop') ? { kind: hit.thing.kind, index: hit.thing.index } : null
     if (!this.selection && drawing) {
       this.selection = drawing
       return this.#grab(from)
@@ -382,6 +402,11 @@ export class Editor {
     }
     const [dx, dy] = [x - drag.from.x, y - drag.from.y]
     const { selection } = this
+    if (drag.what === 'several') {
+      moveAll(next, this.several, dx, dy)
+      if (JSON.stringify(next) !== JSON.stringify(this.scene)) this.scene = next
+      return
+    }
     if (drag.what === 'draw' || drag.what === 'block') {
       if (drag.block) moveBlock(next, drag.block, dx, dy)
       else if (isDrawn(this.tool)) draw(next, this.tool, this.#within([drag.from.x, drag.from.y]), this.#within([x, y]), this.height)
@@ -415,6 +440,7 @@ export class Editor {
     if (drag?.what === 'draw' && drag.before === this.scene && this.tool.type === 'place') return this.#put(this.tool, [drag.from.x, drag.from.y])
     if (!drag || drag.before === this.scene || JSON.stringify(drag.before) === JSON.stringify(this.scene)) {
       if (drag) this.scene = drag.before
+      if (drag?.one) this.#choose(this.tool.type === 'several' ? this.several.filter((it) => !samePick(it, drag.one!)) : [drag.one])
       return this.#changed()
     }
     this.#past = [...this.#past.slice(-99), drag.before]
@@ -470,7 +496,7 @@ export class Editor {
   overlays(showBlocked: boolean): Overlays {
     const { hit, tool, area } = this
     const zone = tool.type === 'music' || area ? this.#squaresOf(this.scene['music-areas']) : []
-    const hover = tool.type !== 'select' && hit?.square ? [`${hit.square.x},${hit.square.y}`] : []
+    const hover = tool.type !== 'select' && tool.type !== 'several' && hit?.square ? [`${hit.square.x},${hit.square.y}`] : []
     const creature = this.creature
     return {
       active: creature ? this.prepared.ids[creature.key]! : null,
@@ -482,24 +508,23 @@ export class Editor {
     const [width, height] = this.scene.size
     return Array.from({ length: width * height }, (_, i) => [i % width, Math.floor(i / width)] as const).filter(([x, y]) => areas.some((area) => inMusicArea(area, x + 0.5, y + 0.5))).map(([x, y]) => `${x},${y}`)
   }
-  /** Squares of the selected wall or prop. */
+  /** Squares of what is chosen. */
   #outline(): string[] {
-    const { selection, scene } = this
-    if (!selection || selection.kind === 'creature') return []
-    if (selection.kind === 'secret') return [scene.secrets[selection.index]!.at.map(Math.floor).join(',')]
-    if (selection.kind === 'spot') return [scene.spots[selection.index]!.at.map(Math.floor).join(',')]
-    if (selection.kind === 'music') return this.#squaresOf([scene['music-areas'][selection.index]!])
-    if (isBlock(selection.kind)) {
-      if (selection.kind === 'group' || selection.kind === 'fight') return []
-      const it = scene[BLOCKS[selection.kind]][selection.index]!
-      const spots = 'points' in it ? it.points.map((p) => p.at) : 'from' in it ? [it.from, it.to] : [it.at]
+    const { scene, chosen, several } = this
+    const squares = chosen.flatMap((it): string[] => {
+      if (it.kind === 'creature') return several.length > 0 ? [scene.creatures.find((c) => c.key === it.key)!.at.map(Math.floor).join(',')] : []
+      if (it.kind === 'secret' || it.kind === 'spot') return [thingOf(scene, it)!.at!.map(Math.floor).join(',')]
+      if (it.kind === 'music') return this.#squaresOf([scene['music-areas'][it.index]!])
+      if (!isBlock(it.kind) || it.kind === 'group' || it.kind === 'fight') return []
+      const block = scene[BLOCKS[it.kind]][it.index]!
+      const spots = 'points' in block ? block.points.map((p) => p.at) : 'from' in block ? [block.from, block.to] : [block.at]
       return spots.map(([x, y]) => `${Math.floor(x!)},${Math.floor(y!)}`)
-    }
+    })
+    const [walls, props] = (['wall', 'prop'] as const).map((kind) => chosen.filter((it) => it.kind === kind).map((it) => thingOf(scene, it)!))
+    if (walls!.length + props!.length === 0) return squares
     const { land: _land, ...open } = scene
-    const alone: Scene = { ...open, walls: selection.kind === 'wall' ? [scene.walls[selection.index]!] : [], props: selection.kind === 'prop' ? [scene.props[selection.index]!] : [] }
-    const map = battleMap(alone, (asset) => ({ ...this.catalog.footprint(asset), blocks: 'movement' }))
-    if (map.obstacles.length > 0) return map.obstacles
-    const at = selection.kind === 'prop' ? scene.props[selection.index]!.at : scene.walls[selection.index]!.from
-    return [`${Math.floor(at[0])},${Math.floor(at[1])}`]
+    const map = battleMap({ ...open, walls: walls as Scene['walls'], props: props as Scene['props'] }, (asset) => ({ ...this.catalog.footprint(asset), blocks: 'movement' }))
+    const own = [...walls!, ...props!].map((it) => (it.at ?? it.from)!).map(([x, y]) => `${Math.floor(x!)},${Math.floor(y!)}`)
+    return [...new Set([...squares, ...map.obstacles, ...(map.obstacles.length === 0 || several.length > 0 ? own : [])])]
   }
 }

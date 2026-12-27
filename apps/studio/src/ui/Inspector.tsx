@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { kinOf } from '../game/kin.ts'
 import { isBlock } from '../blocks.ts'
 import { faceOf } from '../game/symbols.ts'
+import { thingOf, type Picked } from '../several.ts'
 import { charactersOf, thingsOf } from '../story/names.ts'
 import { catalog, content, library, type Studio } from '../studio.ts'
 import { ScreenSection, ShowSection } from './code.tsx'
@@ -21,6 +22,7 @@ import { PortraitWindow } from './PortraitWindow.tsx'
 export function Inspector({ studio }: { studio: Studio }) {
   const { editor } = studio
   const { selection, creature } = editor
+  if (editor.several.length > 0) return <SeveralSheet studio={studio} />
   if (creature) return <CreatureSheet key={creature.key} studio={studio} entry={creature} />
   if (selection?.kind === 'prop' || selection?.kind === 'wall') return <ThingSheet studio={studio} kind={selection.kind} index={selection.index} />
   if (selection?.kind === 'secret') return <SecretSheet key={editor.scene.secrets[selection.index]!.key} studio={studio} index={selection.index} />
@@ -97,6 +99,33 @@ function SceneSheet({ studio }: { studio: Studio }) {
     </div>
   )
 }
+/** What several things are called, and what can be done with all of them. */
+function SeveralSheet({ studio }: { studio: Studio }) {
+  const { editor } = studio
+  const { scene, several } = editor
+  const words = (key: string) => key.replaceAll('-', ' ')
+  const nameOf = (it: Picked): string => {
+    if (it.kind === 'creature') return editor.prepared.state.creatures[editor.prepared.ids[it.key]!]?.name ?? it.key
+    const thing = thingOf(scene, it) as { name?: string; key?: string; asset?: string }
+    return thing.name || (thing.asset && catalog.assets.get(thing.asset)?.name) || (thing.key ? words(thing.key) : it.kind)
+  }
+  return (
+    <div className="grid gap-3">
+      <h2 className="title text-2xl">{several.length} things</h2>
+      <p className="text-dim">Drag one of them to move them all. Shift + click adds one or takes it out.</p>
+      <div className="flex flex-wrap gap-2"><button className="btn" title="Ctrl + D" onClick={() => editor.duplicate()}>Duplicate</button><button className="btn" title="Delete" onClick={() => editor.remove()}>Remove all</button><button className="btn" title="Escape" onClick={() => editor.select(null)}>Select nothing</button></div>
+      <ul className="grid gap-1">
+        {several.map((it) => (
+          <li key={it.kind === 'creature' ? it.key : `${it.kind} ${it.index}`} className="flex gap-1">
+            <button className="btn min-w-0 flex-1 justify-between gap-2" title="Only this one" onClick={() => editor.select(it)}><span className="truncate">{nameOf(it)}</span><span className="text-sm text-dim">{KINDS[it.kind] ?? it.kind}</span></button>
+            <button className="btn px-2.5" aria-label={`Leave out ${nameOf(it)}`} title="Leave this one out" onClick={() => editor.choose(several.filter((other) => other !== it))}>✕</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+const KINDS: Partial<Record<Picked['kind'], string>> = { prop: 'thing', object: 'thing to use', secret: 'hidden', spot: 'mark of the story', patrol: 'round', link: 'way up' }
 function ThingSheet({ studio, kind, index }: { studio: Studio; kind: 'wall' | 'prop'; index: number }) {
   const { editor } = studio
   const thing = (kind === 'wall' ? editor.scene.walls : editor.scene.props)[index]!

@@ -133,7 +133,7 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
     { name: 'Save the scene', keys: 'Ctrl + S', act: () => void studio.saveScene() }, { name: 'Save a copy of the scene', act: () => void studio.copyScene() },
     { name: 'Files of the game', keys: 'Ctrl + E', act: () => void studio.files?.show() }, { name: 'Quests of the game', act: () => studio.showQuests() }, { name: 'This scene as text', act: () => studio.showText() },
     { name: 'New, empty scene', act: () => void studio.go(null) }, { name: 'Scenes and saved games', act: () => setDialog('files') },
-    { name: 'Map of the scene', keys: 'M', act: () => studio.showMap(!studio.mapOpen) }, { name: 'Problems of the scene', act: () => setProblems(true) },
+    { name: 'Select several things', keys: 'Shift + drag', act: () => studio.editor.use({ type: 'several' }) }, { name: 'Map of the scene', keys: 'M', act: () => studio.showMap(!studio.mapOpen) }, { name: 'Problems of the scene', act: () => setProblems(true) },
     { name: 'Settings', act: () => setDialog('settings') }, { name: 'Help and keys', act: () => setDialog('help') }, { name: 'Error reports', act: () => setDialog('reports') },
     { name: 'Show or hide the grid', keys: 'G', act: () => studio.set({ showGrid: !studio.settings.showGrid }) }, { name: 'Camera in numbers', keys: 'C', act: () => studio.set({ showCamera: !studio.settings.showCamera }) },
   ]
@@ -156,6 +156,7 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
           ) : <button className="btn" onClick={() => studio.edit()}>Edit</button>}
           {mode === 'play' && studio.tale && <button className="btn" aria-pressed={insight} title="Everything the story remembers, and how to change it (F2)" onClick={() => setInsight(!insight)}>Story</button>}
           {mode === 'edit' && <button className="btn" aria-pressed={studio.mapOpen} title="The scene from above, floor by floor (M)" onClick={() => studio.showMap(!studio.mapOpen)}>Map</button>}
+          {mode === 'edit' && <button className="btn max-xl:hidden" aria-pressed={editor.tool.type === 'several'} title="Draw a frame around several things, to move or remove them together (Shift + drag)" onClick={() => editor.use({ type: 'several' })}>Select several</button>}
           {mode === 'edit' && <button className="btn max-sm:hidden" title="Find anything (Ctrl+K)" onClick={() => setFinding(true)}>Find</button>}
           {mode === 'edit' && <ProblemsButton studio={studio} open={problems} onClick={() => setProblems(!problems)} />}
         </div>
@@ -178,7 +179,7 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
           {problems && <Problems studio={studio} onClose={() => setProblems(false)} />}
           <nav className="absolute inset-x-0 bottom-2 flex justify-center gap-2 lg:hidden">
             <button className="btn" aria-pressed={side === 'palette'} onClick={() => setSide(side === 'palette' ? null : 'palette')}>Add things</button>
-            <button className="btn" aria-pressed={side === 'inspector'} onClick={() => setSide(side === 'inspector' ? null : 'inspector')}>{selection ? 'Change this' : 'Scene'}</button>
+            <button className="btn" aria-pressed={side === 'inspector'} onClick={() => setSide(side === 'inspector' ? null : 'inspector')}>{selection ? 'Change this' : editor.several.length > 0 ? `${editor.several.length} things` : 'Scene'}</button>
           </nav>
           <div className="pointer-events-none absolute inset-x-0 bottom-16 flex justify-center px-2 lg:bottom-2 lg:left-64 lg:right-[356px]"><PadBar studio={studio} /></div>
         </>

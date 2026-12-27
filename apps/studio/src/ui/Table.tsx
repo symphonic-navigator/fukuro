@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Hit } from '@fukuro/render'
 import { Pilot } from '../pad/pilot.ts'
 import type { RawPad } from '@fukuro/ui'
+import type { Picked } from '../several.ts'
 import type { Studio } from '../studio.ts'
 import { taleKey } from '../story/keys.ts'
 
@@ -18,6 +19,8 @@ function pads(): readonly (RawPad | null)[] {
 export function Table({ studio }: { studio: Studio }) {
   const ref = useRef<HTMLDivElement>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  /** The frame somebody draws around several things, on the screen. */
+  const [frame, setFrame] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
 
   useEffect(() => {
     const element = ref.current!
@@ -31,7 +34,8 @@ export function Table({ studio }: { studio: Studio }) {
       const { canvas, camera } = stage
       const fingers = new Map<number, Finger>()
       let start: { x: number; y: number; button: number; hit: Hit } | null = null
-      let dragging: 'camera' | 'turn' | 'thing' | null = null
+      let dragging: 'camera' | 'turn' | 'thing' | 'frame' | null = null
+      let framing: { also: readonly Picked[] } | null = null
       let pinch: { distance: number; angle: number } | null = null
       let touched: string | null = null
       let turnedAt = -Infinity
@@ -42,12 +46,21 @@ export function Table({ studio }: { studio: Studio }) {
 
       /** In a finished game nobody edits: behind the title the table is only a picture. */
       const closed = () => studio.paused || (studio.leave !== null && studio.mode === 'edit')
+      const stopFrame = () => { framing = null; setFrame(null) }
+      const drawFrame = (event: PointerEvent) => {
+        const box = canvas.getBoundingClientRect()
+        const [left, right] = [Math.min(start!.x, event.clientX), Math.max(start!.x, event.clientX)]
+        const [top, bottom] = [Math.min(start!.y, event.clientY), Math.max(start!.y, event.clientY)]
+        setFrame({ left: left - box.left, top: top - box.top, width: right - left, height: bottom - top })
+        studio.editor.frame((x, y, height) => { const at = stage.toScreen({ x, y, height }); return at.x >= left && at.x <= right && at.y >= top && at.y <= bottom }, framing!)
+      }
       const down = (event: PointerEvent) => {
         if (closed()) return
         canvas.setPointerCapture(event.pointerId)
         fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
         if (fingers.size === 2) {
           if (dragging === 'thing') studio.editor.release()
+          stopFrame()
           dragging = null
           start = null
           pinch = null
@@ -64,7 +77,11 @@ export function Table({ studio }: { studio: Studio }) {
           studio.inspect(hit.actor)
           if (studio.side !== 'numbers') studio.showSide('numbers')
         }, 500)
-        if (studio.mode === 'edit' && start.button === 0 && studio.editor.press(hit, hit.actor)) dragging = 'thing'
+        if (studio.mode !== 'edit' || start.button !== 0) return
+        const { editor } = studio
+        const many = editor.tool.type === 'several'
+        if ((many && !editor.holds(hit, hit.actor)) || (event.shiftKey && (many || editor.tool.type === 'select'))) framing = { also: event.shiftKey ? editor.chosen : [] }
+        else if (editor.press(hit, hit.actor)) dragging = 'thing'
       }
       const move = (event: PointerEvent) => {
         const last = fingers.get(event.pointerId)
@@ -88,7 +105,8 @@ export function Table({ studio }: { studio: Studio }) {
         fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
         if (dragging === 'thing') return studio.point(pick(event))
         if (dragging === null && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) return
-        dragging ??= start.button === 0 ? 'camera' : 'turn'
+        dragging ??= framing ? 'frame' : start.button === 0 ? 'camera' : 'turn'
+        if (dragging === 'frame') return drawFrame(event)
         if (dragging === 'turn') camera.rotate(dx * 0.006, dy * 0.005)
         else {
           const scale = (camera.distance * 0.5) / canvas.clientHeight
@@ -102,12 +120,16 @@ export function Table({ studio }: { studio: Studio }) {
         const { hit, button } = start
         start = null
         const was = dragging
+        const framed = framing
         dragging = null
+        stopFrame()
         if (was === 'thing') return studio.editor.release()
         if (was === 'turn') turnedAt = performance.now()
         if (was) return
         if (button === 2) return void studio.takeBack()
         if (button === 1) return
+        // With the tool a click on nothing starts anew. With Shift it is a slip of the hand.
+        if (framed) return void (studio.editor.toggle(hit, hit.actor) || (framed.also.length === 0 && !event.shiftKey && studio.editor.choose([])))
         if (studio.mode === 'edit') return studio.editor.click(hit)
         // A finger has no hover: the first tap shows what would happen, the second one does it.
         if (event.pointerType === 'touch' && touched !== same(hit)) {
@@ -125,6 +147,7 @@ export function Table({ studio }: { studio: Studio }) {
       const lost = (event: PointerEvent) => {
         fingers.delete(event.pointerId)
         if (dragging === 'thing') studio.editor.release()
+        stopFrame()
         start = null
         dragging = null
       }
@@ -267,6 +290,7 @@ export function Table({ studio }: { studio: Studio }) {
 
   return (
     <div ref={ref} className="absolute inset-0 overflow-hidden">
+      {frame && <div className="pointer-events-none absolute border-2 border-dashed border-jade bg-jade/10" style={frame} />}
       {problem && <p className="absolute inset-0 grid place-items-center p-8 text-center text-lg">This browser cannot draw the table. It needs WebGPU or WebGL 2. ({problem})</p>}
     </div>
   )
