@@ -705,9 +705,10 @@ export class Stage {
     const box = this.canvas.getBoundingClientRect()
     this.#ray.setFromCamera(new Vector2(((clientX - box.left) / box.width) * 2 - 1, -((clientY - box.top) / box.height) * 2 + 1), this.camera.camera)
     const hit: Hit = { square: null, point: null, actor: null, thing: null }
-    const ground = this.#onStorey(this.#onGround())
+    const bare = this.#onGround()
+    const ground = this.#onStorey(bare)
     if (ground && this.#view) {
-      hit.point = ground.y > 0.05 && !this.#land ? { x: ground.x, y: ground.z, height: ground.y / FOOT } : { x: ground.x, y: ground.z }
+      hit.point = ground.y > 0.05 && ground !== bare ? { x: ground.x, y: ground.z, height: ground.y / FOOT } : { x: ground.x, y: ground.z }
       if (ground.x >= 0 && ground.z >= 0 && ground.x < this.#view.size[0] && ground.z < this.#view.size[1]) hit.square = { x: Math.floor(ground.x), y: Math.floor(ground.z) }
     }
     let nearest = Infinity

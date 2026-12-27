@@ -1,5 +1,5 @@
 // Does a scene fit its game, and can one play it? The Studio asks this while somebody builds, and "pnpm check" asks it for every scene.
-import { Atlas, factionsOf, groundOf, inspectScene, journeyFaults, mannerFaults, musicFaults, passageFaults, runaways, sceneFaults, showFaults, squareAt, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type OtherScenes, type Scene } from '@fukuro/crpg'
+import { Atlas, factionsOf, groundOf, inspectScene, joined, journeyFaults, mannerFaults, musicFaults, passageFaults, regionFaults, runaways, sceneFaults, showFaults, squareAt, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type OtherScenes, type Scene } from '@fukuro/crpg'
 import type { Catalog } from '@fukuro/render'
 import type { Content } from '@fukuro/rules'
 import { cutSquares, squareKey } from '@fukuro/world'
@@ -16,23 +16,35 @@ export interface Game {
   /** Scripts that choose the music. */
   scripts: readonly MusicScript[]
   /** The other scenes, for ways that lead there. Without them nobody looks. */
-  scenes?: OtherScenes
+  scenes?: GameScenes
   code: { fights: readonly FightScript[] } & Parameters<typeof showFaults>[1]
 }
 /** `where`: the part of the scene, such as "creatures.odo" or "at 3,5", or empty. `line` is how people read it. */
 export interface SceneProblem extends Finding { line: string }
 
+export interface GameScenes extends OtherScenes {
+  /** A scene just as its file says it, without what lies in its regions. */
+  raw(file: string): Scene | null
+  within(file: string): string | null
+}
 /** The scenes of a game out of their files. Each is read once, until its text changes. */
-export function scenesIn(texts: () => Record<string, string>, read: (text: string) => Scene | null): OtherScenes {
+export function scenesIn(texts: () => Record<string, string>, read: (text: string) => Scene | null): GameScenes {
   const known = new Map<string, { text: string; scene: Scene | null }>()
+  const raw = (file: string): Scene | null => {
+    const text = texts()[file]
+    if (text === undefined) return null
+    if (known.get(file)?.text !== text) known.set(file, { text, scene: read(text) })
+    return known.get(file)!.scene
+  }
   return {
     get names() { return Object.keys(texts()) },
+    raw,
     find(file) {
-      const text = texts()[file]
-      if (text === undefined) return null
-      if (known.get(file)?.text !== text) known.set(file, { text, scene: read(text) })
-      return known.get(file)!.scene
+      const scene = raw(file)
+      try { return scene && joined(scene, raw) } catch { return null }
     },
+    // Most files have no regions, and one sees that without reading them.
+    within: (file) => Object.entries(texts()).find(([name, text]) => /^["']?regions["']?:(?! *\[\] *$)/m.test(text) && raw(name)?.regions.some((region) => region.scene === file))?.[0] ?? null,
   }
 }
 
@@ -41,13 +53,26 @@ export function factionsIn(scene: Scene, library: Library): Record<string, Facti
   try { return scene.story !== undefined && library.folders[scene.story] ? factionsOf(library.find(scene.story)!) : {} } catch { return {} }
 }
 
-export function checkScene(scene: Scene, { content, library, catalog, scripts, code, scenes }: Game, file: string | null = null): SceneProblem[] {
+export function checkScene(scene: Scene, game: Game, file: string | null = null): SceneProblem[] {
+  const { scenes, catalog } = game
+  if (scene.regions.length === 0 || !scenes) return checkOne(scene, game, file)
+  const faults = regionFaults(scene, scenes.raw)
+  for (const { scene: name, at } of scene.regions) {
+    const land = scenes.raw(name)?.land
+    if (land !== undefined && (at[0] !== 0 || at[1] !== 0) && catalog.land(land)?.anywhere !== true) faults.push(`Region "${name}" lies at [${at.join(', ')}], but its landscape "${land}" can only be drawn at [0, 0]. See "anywhere" in docs/cookbook/join-scenes-without-a-seam.md.`)
+  }
+  if (faults.length > 0) return faults.map((text) => ({ severity: 'fault', code: 'other', where: '', text, line: text }))
+  // What may be meant that way is said where the file of the region is checked.
+  const own = new Set([...scene.creatures, ...scene.objects, ...scene.places, ...scene.groups, ...scene.fights].map((it) => it.key))
+  return checkOne(joined(scene, scenes.raw), game, file).filter((it) => it.severity === 'fault' || own.has(it.where.slice(it.where.indexOf('.') + 1)))
+}
+function checkOne(scene: Scene, { content, library, catalog, scripts, code, scenes }: Game, file: string | null): SceneProblem[] {
   const problems: SceneProblem[] = []
   const say = (text: string, where = '') => problems.push({ severity: 'fault', code: 'other', where, text, line: text })
 
   for (const text of [...musicFaults(scene, scripts), ...showFaults(scene, code)]) say(text)
   if (scene.story === undefined) for (const { show, when } of scene.shows) if (when) say(`the show "${show}" asks for "${when.state}", but the scene has no story.`)
-  const nameless = [scene.floor, ...(scene.land ? [scene.land] : []), ...scene.walls.map((w) => w.asset), ...scene.props.map((p) => p.asset), ...scene.floors.map((f) => f.asset), ...scene.stairs.map((f) => f.asset), ...scene.objects.map((o) => o.asset)].filter((id) => !catalog.assets.has(id))
+  const nameless = [scene.floor, ...scene.walls.map((w) => w.asset), ...scene.props.map((p) => p.asset), ...scene.floors.map((f) => f.asset), ...scene.stairs.map((f) => f.asset), ...scene.objects.map((o) => o.asset)].filter((id) => !catalog.assets.has(id)).concat(scene.land !== undefined && !catalog.land(scene.land) ? [scene.land] : [])
   for (const id of new Set(nameless)) say(`there is no "${id}" to put down.${among([...catalog.assets.keys()].filter((known) => known.split('.')[0] === id.split('.')[0]))}`)
   if (nameless.length === 0) {
     const ground = groundOf(scene, catalog.footprint, catalog.land)

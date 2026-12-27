@@ -1,7 +1,7 @@
 // Lets "pnpm story check" play a story with the people of its scene: their skills, their bags.
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { groundOf, houseRulesOf, itemsForStory, prepare, sceneWorld, sequenceActions, storyHost, storyItems, type Sequence, type StoryWords, type StoryWorld } from '@fukuro/crpg'
+import { groundOf, houseRulesOf, itemsForStory, joined, prepare, sceneWorld, sequenceActions, storyHost, storyItems, type Scene, type Sequence, type StoryWords, type StoryWorld } from '@fukuro/crpg'
 import type { Content } from '@fukuro/rules'
 import { hero, rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
@@ -20,14 +20,18 @@ export function sceneHost(folder: string, scene: string, { parties = {}, words =
   const own = fileURLToPath(new URL('../../content', folder))
   const definitions = existsSync(own) ? [...loadDefinitions(), ...loadDefinitions(own)] : loadDefinitions()
   const rules = rulesContent(definitions, storyItems(told, rulesContent(definitions)))
-  const read = readScene(readFileSync(new URL(`../../scenes/${scene}.yaml`, folder), 'utf8'), rules)
-  if (!read.ok) throw new Error(`scenes/${scene}.yaml: ${read.problem}`)
+  const read = (name: string): Scene => {
+    const file = readScene(readFileSync(new URL(`../../scenes/${name}.yaml`, folder), 'utf8'), rules)
+    if (!file.ok) throw new Error(`scenes/${name}.yaml: ${file.problem}`)
+    return file.scene
+  }
+  const whole = joined(read(scene), read)
   const cast = (heroes: string[] | null): StoryWorld => {
-    const others = heroes === null ? read.scene.creatures : [
+    const others = heroes === null ? whole.creatures : [
       ...heroes.map((text, i) => { const [kind = '', level = '1'] = text.split(' '); return { key: `hero-${i}`, hero: hero(kind, Number(level)), at: [0, 0] as [number, number] } }),
-      ...read.scene.creatures.filter((c) => c.character !== undefined || c.monster !== undefined),
+      ...whole.creatures.filter((c) => c.character !== undefined || c.monster !== undefined),
     ]
-    const it = { ...read.scene, creatures: others }
+    const it = { ...whole, creatures: others }
     return sceneWorld({ scene: it, content: rules, ground: groundOf(it, () => ({ blocks: 'none', x: 0, y: 0 })) }, prepare(it, rules))
   }
   return { rules, host: storyHost(rules, { ...words, actions: { ...words.actions, ...sequenceActions(sequences) } }, houseRulesOf(told)), definitions: itemsForStory(rules), casts: { scene: cast(null), ...Object.fromEntries(Object.entries(parties).map(([name, heroes]) => [name, cast(heroes)])) } }

@@ -52,8 +52,8 @@ export function AsText({ value, schema, onChange, open = false }: { value: unkno
   )
 }
 const people = (studio: Studio) => studio.editor.scene.creatures.map((c) => ({ value: c.key, label: studio.editor.prepared.state.creatures[studio.editor.prepared.ids[c.key]!]?.name ?? c.key, title: c.key }))
-/** The other scenes of the game, by file. */
-export const scenesToGo = (studio: Studio, chosen?: string) => Object.entries(studio.scenes).filter(([file]) => file !== studio.editor.file || file === chosen).map(([file, text]) => ({ value: file, label: nameIn(text) || file }))
+/** The other scenes of the game, by file. Nobody travels into a part of a joined scene. */
+export const scenesToGo = (studio: Studio, chosen?: string) => Object.entries(studio.scenes).filter(([file]) => file === chosen || (file !== studio.editor.file && studio.game.scenes.within(file) === null)).map(([file, text]) => ({ value: file, label: nameIn(text) || file }))
 const groupsOf = (scene: Scene) => scene.groups.map((g) => ({ value: g.key, label: `Group ${g.key}` }))
 const named = (kind: 'action' | 'meaning' | 'kind' | 'trait') => content.ofKind(kind).map((d) => ({ value: d.id, label: d.name, title: 'text' in d ? (d.text as string | undefined) : undefined })).sort((a, b) => (a.label < b.label ? -1 : 1))
 

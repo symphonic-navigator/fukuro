@@ -150,7 +150,8 @@ export class Editor {
     // Furniture stands on what is only drawn, so it comes before that.
     if (block && (block.kind === 'object' || block.kind === 'passage' || !hit.thing)) return { it: { kind: block.kind, index: block.index }, block }
     const it: Selection = key ? { kind: 'creature', key } : secret >= 0 ? { kind: 'secret', index: secret } : spot >= 0 ? { kind: 'spot', index: spot } : hit.thing && (hit.thing.kind === 'wall' || hit.thing.kind === 'prop') ? { kind: hit.thing.kind, index: hit.thing.index } : null
-    return it && { it }
+    // It lies in one of the regions, and is changed in the file of that.
+    return it && thingOf(this.scene, it) !== undefined ? { it } : null
   }
   use(tool: Tool): void {
     this.tool = JSON.stringify(tool) === JSON.stringify(this.tool) ? { type: 'select' } : tool
@@ -165,13 +166,22 @@ export class Editor {
     const { selection } = this
     return selection?.kind === 'creature' ? (this.scene.creatures.find((c) => c.key === selection.key) ?? null) : null
   }
+  /** Puts the regions into a scene that has some. Without the other files it stays as it is. */
+  whole: (scene: Scene) => Scene = (scene) => scene
+  /** What is on the table: the scene with its regions. Only what the scene itself says can be changed here. */
+  get shown(): Scene {
+    // As long as the regions do not fit together, the problems say why, and the scene is there without them.
+    try { return this.whole(this.scene) } catch { return this.scene }
+  }
   /** The creatures as the rules see them, for looks and numbers. */
   get prepared(): Prepared {
-    if (this.#prepared?.scene !== this.scene) this.#prepared = { scene: this.scene, ...prepare(this.scene, this.content) }
+    const { shown } = this
+    if (this.#prepared?.scene !== shown) this.#prepared = { scene: shown, ...prepare(shown, this.content) }
     return this.#prepared!
   }
   get map(): BattleMap {
-    if (this.#map?.scene !== this.scene) this.#map = { scene: this.scene, map: battleMap(this.scene, this.catalog.footprint, this.catalog.land) }
+    const { shown } = this
+    if (this.#map?.scene !== shown) this.#map = { scene: shown, map: battleMap(shown, this.catalog.footprint, this.catalog.land) }
     return this.#map!.map
   }
   editCreature(key: string, change: (entry: SceneCreature) => void): void {

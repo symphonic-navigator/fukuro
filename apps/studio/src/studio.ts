@@ -9,7 +9,7 @@ import stories from 'virtual:stories'
 import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } from '@fukuro/blackbox'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS } from '@fukuro/assets-heroes'
-import { BarSchema, begin, groundOf, isDirected, itemsForStory, openStory, partsNow, prepare, prepareNext, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { BarSchema, begin, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { openCode } from '@fukuro/game'
 import type { Story } from '@fukuro/story'
 import { sceneView } from './game/scene-view.ts'
@@ -66,7 +66,7 @@ export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS, code.assets.filter(
 export const isOwn = (asset: string): boolean => !ENGINE_IDS.has(asset)
 /** Tells this page apart from others that are open. */
 export const PAGE = Math.random().toString(36).slice(2, 10)
-const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], passages: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], shows: [] }
+const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], passages: [], regions: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], shows: [] }
 
 /** While playing, the tilt goes along with the zoom: flat beside a figure, steep from afar. Only a part of a large scene shows. */
 const PLAYING: Limits = { near: 6, far: 30, pitch: { near: (20 * Math.PI) / 180, far: (50 * Math.PI) / 180 } }
@@ -214,6 +214,8 @@ export class Studio {
   })
   /** Everything a scene can name. */
   readonly game = { content, library, catalog, scripts: ownMusic.scripts, code, scenes: scenesIn(() => this.scenes, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }) }
+  /** The scene with its regions in it. */
+  #whole = (scene: Scene): Scene => joined(scene, this.game.scenes.raw)
   readonly review = new Review(this.game, () => this.#changed())
   /** The files of the game as text. A finished game has none. */
   files: OpenFiles | null = null
@@ -224,6 +226,7 @@ export class Studio {
   constructor({ notes = pageStore, about }: { notes?: Notes; about?(): Record<string, unknown> } = {}) {
     this.recorder = new Recorder({ store: notes, id: PAGE, now: () => performance.now(), date: () => new Date(), about: () => ({ ...this.#about(), ...about?.() }), game: () => this.#opened()?.text ?? null })
     this.backstage = new Backstage(this, content, code, gameCode.files)
+    this.editor.whole = this.#whole
     this.editor.subscribe(() => {
       if (!this.leave) this.draft.follow()
       this.#changed()
@@ -405,7 +408,7 @@ export class Studio {
     const { stage, editor, commander, table } = this
     if (!stage) return
     const { backstage } = this
-    backstage.stage((name) => { const read = readScene(this.scenes[name] ?? '', content); return read.ok ? read.scene : null })
+    backstage.stage((name) => this.game.scenes.find(name))
     const { backdrop, scene } = backstage
     if (this.#shownScene !== scene) {
       const view = sceneView(scene)
@@ -639,7 +642,8 @@ export class Studio {
   /** Begins the fight. The same seed gives the same dice. */
   play(seed = Math.floor(Math.random() * 1e6)): void {
     this.seed = seed
-    const { scene } = this.editor
+    let scene: Scene
+    try { scene = this.#whole(this.editor.scene) } catch (error) { return this.say((error as Error).message, true) }
     const prepared = prepare(scene, content, { seed, karmic: this.settings.karmic })
     // A scene one can leave goes on after its fight.
     if (!this.walks(scene) && !isDirected(scene) && scene.passages.length === 0) return this.#begin(prepared, scene)
@@ -675,7 +679,7 @@ export class Studio {
 
   /** Says in which file the scene lies that is about to be played. */
   #at(scene: Scene): void {
-    this.place = this.editor.scene === scene ? this.editor.file : this.#fileOf(scene)
+    this.place = this.editor.shown === scene ? this.editor.file : this.#fileOf(scene)
     this.told = scene.story
     this.curtain = null
   }
@@ -685,9 +689,10 @@ export class Studio {
     return files.length === 1 ? files[0]! : null
   }
   /** A scene of the game, as somebody who builds it has it in front of them right now. */
-  #sceneIn(file: string): Scene { return !this.leave && this.editor.file === file ? this.editor.scene : this.#sceneOf(file) }
-  /** A scene as it lies in its file. */
-  #sceneOf(file: string): Scene {
+  #sceneIn(file: string): Scene { return !this.leave && this.editor.file === file ? this.#whole(this.editor.scene) : this.#sceneOf(file) }
+  /** A scene as it lies in its file, with its regions. */
+  #sceneOf(file: string): Scene { return this.#whole(this.#written(file)) }
+  #written(file: string): Scene {
     const text = this.scenes[file] ?? ownScenes[file]
     if (text === undefined) throw new Error(`there is no scene "${file}"`)
     const read = readScene(text, content)
@@ -808,8 +813,10 @@ export class Studio {
     if (!session || place === null || !tale || tale.fighting) return false
     const text = this.scenes[place]
     if (this.#compared?.scene !== session.scene || this.#compared.text !== text) {
-      const read = text === undefined ? null : readScene(text, content)
-      this.#compared = { scene: session.scene, text, same: read?.ok === true && writeScene(read.scene, () => undefined) === writeScene(session.scene, () => undefined) }
+      let filed: Scene | null = null
+      // A file that cannot be read any more, or that has lost a region, is not the one that is being played.
+      try { filed = this.#sceneOf(place) } catch { /* The save keeps the scene itself. */ }
+      this.#compared = { scene: session.scene, text, same: filed !== null && writeScene(filed, () => undefined) === writeScene(session.scene, () => undefined) }
     }
     return this.#compared.same
   }
@@ -839,7 +846,9 @@ export class Studio {
         return this.say(`The story inside this save cannot be read. ${(error as Error).message}`, true), false
       }
       await this.album.takeIn(save.pictures)
-      this.#openInEditor(save.scene, save.filed ? save.place : null)
+      // What is built is the file. A scene with regions is played as something larger.
+      if (save.filed && save.place !== null) this.#openInEditor(this.#written(save.place), save.place)
+      else this.#openInEditor(save.scene, null)
       // Older saves do not say where they were made.
       this.place = save.place ?? this.#fileOf(save.scene)
       this.told = told

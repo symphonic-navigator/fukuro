@@ -1,6 +1,6 @@
 # Lead to another scene
 
-Use this when the party shall leave a scene and arrive in another one: down into a cave, through a gate, into a dream.
+Use this when the party shall leave a scene and arrive in another one: down into a cave, through a gate, into a dream. To walk across without a dark picture: [join-scenes-without-a-seam.md](join-scenes-without-a-seam.md).
 
 ## Files
 

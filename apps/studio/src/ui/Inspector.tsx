@@ -48,8 +48,9 @@ function SceneSheet({ studio }: { studio: Studio }) {
       s.size = [...land.size]
     })
   }
+  const most = scene.regions.length > 0 ? 240 : 80
   const size = (axis: 0 | 1, value: number) => {
-    if (!Number.isInteger(value) || value < 4 || value > 80) return
+    if (!Number.isInteger(value) || value < 4 || value > most) return
     editor.edit((s) => { s.size[axis] = value })
   }
   return (
@@ -58,8 +59,8 @@ function SceneSheet({ studio }: { studio: Studio }) {
       <Field label="Name"><input id="scene-name" key={scene.name} className="field" defaultValue={scene.name} onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== scene.name) editor.edit((s) => { s.name = name }) }} /></Field>
       <Field label="Place"><Pick label="Place" value={scene.land ?? ''} onPick={settle} options={[{ value: '', label: 'Open ground' }, ...lands.map((it) => ({ value: it.id, label: it.name }))]} /></Field>
       {!scene.land && <>
-      <Field label="Width"><input id="scene-width" key={`w${scene.size[0]}`} className="field" type="number" min={4} max={80} defaultValue={scene.size[0]} onBlur={(e) => { if (Number(e.target.value) !== scene.size[0]) size(0, Number(e.target.value)) }} /></Field>
-      <Field label="Depth"><input id="scene-depth" key={`d${scene.size[1]}`} className="field" type="number" min={4} max={80} defaultValue={scene.size[1]} onBlur={(e) => { if (Number(e.target.value) !== scene.size[1]) size(1, Number(e.target.value)) }} /></Field>
+      <Field label="Width"><input id="scene-width" key={`w${scene.size[0]}`} className="field" type="number" min={4} max={most} defaultValue={scene.size[0]} onBlur={(e) => { if (Number(e.target.value) !== scene.size[0]) size(0, Number(e.target.value)) }} /></Field>
+      <Field label="Depth"><input id="scene-depth" key={`d${scene.size[1]}`} className="field" type="number" min={4} max={most} defaultValue={scene.size[1]} onBlur={(e) => { if (Number(e.target.value) !== scene.size[1]) size(1, Number(e.target.value)) }} /></Field>
       <Field label="Floor"><Pick label="Floor" value={scene.floor} onPick={(floor) => editor.edit((s) => { s.floor = floor })} options={catalog.list('floor').map((f) => ({ value: f.id, label: f.name }))} /></Field>
       </>}
       <Field label="Light"><Pick label="Light" value={scene.mood} onPick={(mood) => editor.edit((s) => { s.mood = mood as typeof s.mood })} options={[{ value: 'cellar', label: 'Cellar' }, { value: 'night', label: 'Moonlit night' }, { value: 'dusk', label: 'Dusk, warm in the west' }, { value: 'day', label: 'Day' }, { value: 'cave', label: 'Deep cave' }, { value: 'tavern', label: 'Firelight' }]} /></Field>
@@ -68,6 +69,7 @@ function SceneSheet({ studio }: { studio: Studio }) {
       {scene.story && studio.files && <div className="grid grid-cols-2 gap-1.5"><button className="btn" onClick={() => studio.showQuests()}>Quests</button><button className="btn" onClick={() => { studio.files!.shelf = 'files'; void studio.files!.show(`stories/${scene.story}/settings.yaml`) }}>Files of the story</button></div>}
       <Field label="Thoughts"><Pick label="Thoughts" value={scene['mind-reading'] === undefined ? '' : String(scene['mind-reading'])} empty="As the story says" onPick={(v) => editor.edit((s) => { if (v === '') delete s['mind-reading']; else s['mind-reading'] = Number(v) })} options={[{ value: '0', label: 'Nobody can read them' }, { value: '1', label: 'Heroes read what and whom' }]} /></Field>
       <Field label="Places"><Pick label="Places" value={scene['show-places'] ?? ''} empty="As the story says" onPick={(v) => editor.edit((s) => { if (v === '') delete s['show-places']; else s['show-places'] = v as 'faint' })} options={[{ value: 'clear', label: 'Shown clearly' }, { value: 'faint', label: 'Shown faintly' }, { value: 'off', label: 'Not shown' }]} /></Field>
+      <RegionSection studio={studio} />
       <MusicSection studio={studio} />
       <ShowSection studio={studio} />
       <Section title={`On the table (${scene.creatures.length})`}>
@@ -97,6 +99,43 @@ function SceneSheet({ studio }: { studio: Studio }) {
       )}
       <ScreenSection studio={studio} />
     </div>
+  )
+}
+/** Other scenes that lie in this one, and are played with it as one. */
+function RegionSection({ studio }: { studio: Studio }) {
+  const { editor, game: { scenes } } = studio
+  const { regions, size } = editor.scene
+  const within = editor.file === null ? null : scenes.within(editor.file)
+  const nameOf = (file: string) => scenes.raw(file)?.name ?? file
+  if (within !== null) return (
+    <Section title="Part of a larger scene">
+      <button className="btn" title={`Open scenes/${within}.yaml`} onClick={() => void studio.go(within)}><span className="truncate">{nameOf(within)}</span></button>
+    </Section>
+  )
+  const free = Object.keys(studio.scenes).filter((file) => file !== editor.file && !regions.some((it) => it.scene === file) && scenes.raw(file)?.regions.length === 0)
+  /** Beside those that are there. The scene grows if it has to. */
+  const add = (file: string) => editor.edit((s) => {
+    const { size: [width, height] } = scenes.raw(file)!
+    const x = s.regions.reduce((end, it) => Math.max(end, it.at[0] + (scenes.raw(it.scene)?.size[0] ?? 0)), 0)
+    s.regions.push({ scene: file, at: [x, 0] })
+    s.size = [Math.min(240, Math.max(s.size[0], x + width)), Math.max(s.size[1], height)]
+  })
+  const move = (i: number, axis: 0 | 1, value: number) => { if (Number.isInteger(value) && value >= 0 && value < size[axis]) editor.edit((s) => { s.regions[i]!.at[axis] = value }) }
+  return (
+    <Section title={`Regions (${regions.length})`}>
+      {regions.map(({ scene: file, at }, i) => (
+        <div key={file} className="grid gap-1.5">
+          <div className="flex gap-1">
+            <button className="btn min-w-0 flex-1" title={`Open scenes/${file}.yaml to change what lies there`} onClick={() => void studio.go(file)}><span className="truncate">{nameOf(file)}</span></button>
+            <button className="btn px-2.5" aria-label={`Take out ${nameOf(file)}`} title="Take it out of this scene. Its file stays." onClick={() => editor.edit((s) => { s.regions.splice(i, 1) })}>✕</button>
+          </div>
+          <div className="flex gap-3">
+            {([0, 1] as const).map((axis) => <label key={axis} className="flex min-w-0 flex-1 items-center gap-2 text-dim">{axis === 0 ? 'Across' : 'Down'}<input className="field min-w-0 flex-1 text-bone" type="number" min={0} max={240} key={at[axis]} defaultValue={at[axis]} aria-label={`${axis === 0 ? 'Across' : 'Down'}, ${nameOf(file)}`} onBlur={(e) => { if (Number(e.target.value) !== at[axis]) move(i, axis, Number(e.target.value)) }} /></label>)}
+          </div>
+        </div>
+      ))}
+      {free.length > 0 && <Pick label="Add a scene as a region" value="" empty="Add a scene, without a seam" options={free.map((file) => ({ value: file, label: nameOf(file) }))} onPick={(file) => { if (file) add(file) }} />}
+    </Section>
   )
 }
 /** What several things are called, and what can be done with all of them. */

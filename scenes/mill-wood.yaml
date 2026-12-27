@@ -1,0 +1,30 @@
+name: The mill wood
+size: [34, 24]
+floor: floor.meadow
+mood: day
+begins: walking
+hour: 16
+music: { calm: silence }
+passages:
+  - { key: path, name: To the mill, at: [0.5, 12], to: mill-yard }
+props:
+  - { asset: tree.pine, at: [4, 3] }
+  - { asset: tree.pine, at: [7, 7], scale: 1.1 }
+  - { asset: tree.oak, at: [6, 19] }
+  - { asset: tree.pine, at: [12, 4] }
+  - { asset: tree.dead, at: [13, 17] }
+  - { asset: tree.oak, at: [18, 7] }
+  - { asset: tree.pine, at: [19, 20] }
+  - { asset: tree.pine, at: [25, 3] }
+  - { asset: tree.oak, at: [30, 6] }
+  - { asset: tree.pine, at: [29, 19] }
+  - { asset: prop.rock, at: [22, 12], turn: 40 }
+  - { asset: prop.rock, at: [23.5, 14.5], scale: 0.8 }
+difficult: ["10,11", "10,12", "11,11", "11,12", "11,13"]
+creatures:
+  # Only for playing the wood by itself. Joined with the yard, the party of the yard walks in.
+  - { key: brana, hero: fighter 3, at: [2, 12] }
+  - { key: gray, name: Gray wolf, monster: creature.wolf, at: [27, 11] }
+  - { key: lean, name: Lean wolf, monster: creature.wolf, at: [28, 13] }
+groups:
+  - { key: pack, as: foe, members: [gray, lean] }

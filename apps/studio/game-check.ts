@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { existsSync } from 'node:fs'
 import { BASE_ASSETS } from '@fukuro/assets-base'
-import { journeyFaults, type Finding, type Scene } from '@fukuro/crpg'
+import { joined, journeyFaults, type Finding, type Scene } from '@fukuro/crpg'
 import { Catalog } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
@@ -44,7 +44,8 @@ export async function openGame(game: GameFolder) {
   const factions = (scene: Scene) => factionsIn(scene, library)
   const scenes = readScenes(game.scenes)
   /** A scene by the name of its file, ready to be looked at from above or fought through. */
-  const scene = (name: string): Scene => {
+  const scene = (name: string): Scene => joined(written(name), written)
+  const written = (name: string): Scene => {
     if (scenes[name] === undefined) throw new Error(`There is no scene "${name}".${among(Object.keys(scenes))}`)
     const read = readScene(scenes[name], content)
     if (!read.ok) throw new Error(`scenes/${name}.yaml: ${read.problem}`)

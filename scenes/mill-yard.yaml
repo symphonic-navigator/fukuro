@@ -1,0 +1,31 @@
+name: The mill yard
+size: [30, 24]
+floor: floor.meadow
+mood: day
+begins: walking
+hour: 16
+music: { around: hearth }
+passages:
+  - { key: road, name: To the wood, at: [29.5, 12], to: mill-wood }
+walls:
+  - { asset: wall.palisade, from: [29, 1], to: [29, 9] }
+  - { asset: wall.palisade, from: [29, 15], to: [29, 23] }
+  - { asset: wall.stone, from: [4, 4], to: [12, 4] }
+  - { asset: wall.stone, from: [4, 4], to: [4, 10] }
+  - { asset: wall.stone, from: [12, 4], to: [12, 10] }
+  - { asset: wall.stone, from: [4, 10], to: [7, 10] }
+  - { asset: wall.stone, from: [9, 10], to: [12, 10] }
+props:
+  - { asset: prop.table, at: [7.5, 6.5] }
+  - { asset: prop.barrel, at: [11, 5.2] }
+  - { asset: prop.crate, at: [14, 6], turn: 20 }
+  - { asset: prop.crate, at: [15, 7.2], turn: 50 }
+  - { asset: light.brazier, at: [17, 15] }
+  - { asset: tree.oak, at: [5, 19] }
+  - { asset: tree.oak, at: [24, 4] }
+creatures:
+  - { key: brana, hero: fighter 3, at: [18, 12] }
+  - { key: pell, hero: rogue 3, at: [17, 11] }
+  - { key: miller, name: The miller, hero: cleric 1, side: bystanders, at: [10, 13] }
+objects:
+  - { kind: chest, key: flour-chest, at: [5.5, 8.5], items: [{ item: item.dagger }], money: 4 }
