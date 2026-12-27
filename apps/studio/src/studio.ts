@@ -244,11 +244,16 @@ export class Studio {
   }
   /** What the things of a story are called, for a file of it. */
   readonly namesFor = (path: string): ((id: string) => string) => namesIn([...definitions, ...(library.folders[path.split('/')[1] ?? '']?.definitions ?? [])])
-  /** The file with a definition of the open story, at the line with these words. */
-  showStory(id: string, words = `id: ${id}`): void {
+  /** The file of the open story that defines this. Undefined if it comes from the rules, or if there are no files here. */
+  sourceOf(id: string): string | undefined {
     const name = (this.session?.scene ?? this.editor.scene).story
-    const found = name === undefined ? undefined : library.folders[name]?.definitions.find((it) => (it.data as { id?: unknown } | null)?.id === id)
-    if (found?.source) void this.files?.show(`stories/${found.source.replaceAll('\\', '/')}`, words)
+    const found = name === undefined || !this.files ? undefined : library.folders[name]?.definitions.find((it) => (it.data as { id?: unknown } | null)?.id === id)
+    return found?.source && `stories/${found.source.replaceAll('\\', '/')}`
+  }
+  /** Opens it at the line with these words. */
+  showStory(id: string, words = `id: ${id}`): void {
+    const file = this.sourceOf(id)
+    if (file) void this.files?.show(file, words)
   }
   #changed(): void {
     this.#version++
