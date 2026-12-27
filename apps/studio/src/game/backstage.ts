@@ -115,7 +115,9 @@ export class Backstage {
     const who = this.view().people.find((p) => p.key === name || p.character === name || p.id === name)
     const at = who && this.#studio.stage?.where(who.id)
     if (at) return { x: at.x, y: at.y, height: (at.height ?? 0) * FOOT }
-    const { spots, objects } = this.scene
+    const { spots, passages, objects } = this.scene
+    const way = passages.find((it) => it.key === name)
+    if (way) return { x: way.at[0], y: way.at[1], height: (way.height ?? 0) * FOOT }
     const spot = spots.find((it) => it.key === name)
     if (spot) return { x: spot.at[0], y: spot.at[1], height: (spot.height ?? 0) * FOOT }
     const object = objects.find((it) => it.key === name)

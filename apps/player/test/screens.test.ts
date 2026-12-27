@@ -73,7 +73,7 @@ test('credits opened from our title end there', async () => {
 test('who would rather go back than make a hero is at the title again, not in the game', async () => {
   let choose!: (go: boolean) => void
   const { player, now, press, own, table } = setup('title')
-  table.begin = async () => { await own.between('intro'); return new Promise<boolean>((resolve) => { choose = resolve }) }
+  table.begin = async () => { await own.between('intro'); own.clear(); return new Promise<boolean>((resolve) => { choose = resolve }) }
   press('new-game')
   await settled()
   // While the hero is made, the title of the game stays away.
@@ -82,4 +82,21 @@ test('who would rather go back than make a hero is at the title again, not in th
   choose(false)
   await settled()
   expect([now(), player.busy, player.playing]).toEqual(['title', false, false])
+})
+test('a title of its own can offer to install the game and to start a new version, but only when that is possible', () => {
+  const { own, screens } = setup('title')
+  const told: string[] = []
+  const powers = () => screens.powers(screens.now!)
+  expect([powers().can('install'), powers().can('update')]).toEqual([false, false])
+  own.outside = { install: () => true, update: () => false, tell: (what) => told.push(what) }
+  expect([powers().can('install'), powers().can('update')]).toEqual([true, false])
+  powers().do('install')
+  powers().do('update')
+  expect(told).toEqual(['install'])
+})
+test('a title without an intro is gone once the game has begun', async () => {
+  const { own, player, now, press } = setup('title')
+  press('new-game')
+  await settled()
+  expect([now(), own.showing, player.playing]).toEqual([null, false, true])
 })

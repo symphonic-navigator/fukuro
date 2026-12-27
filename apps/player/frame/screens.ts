@@ -2,7 +2,10 @@
 import type { Screens } from '@fukuro/game'
 import type { Player } from './player.ts'
 
+/** What the page around the game can do for it. */
+export interface Outside { install(): boolean; update(): boolean; tell(what: 'install' | 'update'): void }
 export class OwnScreens {
+  outside: Outside | null = null
   #screens: Screens
   #player: Player
   /** The page whose screen is open: the title or the pause menu. */
@@ -15,16 +18,18 @@ export class OwnScreens {
   }
   /** Something of the game itself is on the screen, so the page below it is not drawn by the player. */
   get showing(): boolean { return this.#screens.now !== null }
-  /** Shows a screen and goes on when it is over. Without such a screen it goes on at once, and the title goes away. */
+  /** Shows a screen and goes on when it is over. Without such a screen it goes on at once. */
   between(name: string): Promise<void> {
     return new Promise((resolve) => {
+      if (!this.#screens.open(name)) return resolve()
       this.#base = null
-      if (this.#screens.open(name)) this.#after = resolve
-      else {
-        this.#screens.close()
-        resolve()
-      }
+      this.#after = resolve
     })
+  }
+  /** Nothing of its own on the screen, for as long as something else is there. */
+  clear(): void {
+    this.#base = null
+    this.#screens.close()
   }
   /** After every change of the pages. While a game begins, the title does not come back. */
   follow(): void {
@@ -37,6 +42,7 @@ export class OwnScreens {
   }
   can = (action: string): boolean => {
     const { playing, latest } = this.#player
+    if (action === 'install' || action === 'update') return this.outside?.[action]() ?? false
     return action === 'continue' ? playing || latest !== null : action === 'quit' ? playing : ['new-game', 'load', 'settings'].includes(action)
   }
   do = (action: string): void => {
@@ -46,6 +52,7 @@ export class OwnScreens {
     else if (action === 'load') player.open('saves')
     else if (action === 'settings') player.open('options')
     else if (action === 'quit') void player.leave()
+    else if (action === 'install' || action === 'update') this.outside?.tell(action)
   }
   over = (): void => {
     const after = this.#after

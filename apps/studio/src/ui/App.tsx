@@ -17,7 +17,7 @@ import { Palette } from './Palette.tsx'
 import { Play } from './Play.tsx'
 import { faultsIn, Problems } from './Problems.tsx'
 import { Insight } from './Insight.tsx'
-import { Roam } from './Roam.tsx'
+import { Roam, Veil } from './Roam.tsx'
 import { LostPicture, News, Reports } from './Reports.tsx'
 import { Table } from './Table.tsx'
 
@@ -189,6 +189,7 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
           <div className="pointer-events-none absolute inset-x-0 bottom-16 flex justify-center px-2 lg:bottom-2 lg:left-64 lg:right-[356px]"><PadBar studio={studio} /></div>
         </>
       ) : studio.tale && !studio.tale.fighting ? <Roam studio={studio} tale={studio.tale} /> : <Play studio={studio} />}
+      {mode === 'play' && <Veil studio={studio} />}
       {mode === 'play' && studio.tale && insight && <Insight studio={studio} tale={studio.tale} onClose={() => setInsight(false)} />}
       </>}
       {studio.settings.showCamera && <CameraPanel studio={studio} />}

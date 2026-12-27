@@ -6,6 +6,7 @@ import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
 import { isFull, joinParty, leaveParty, sleepers } from './party.ts'
 import { newRun, type RunState } from './run.ts'
+import { fetched, isElsewhere, leftThere, setElsewhere } from './elsewhere.ts'
 import { OBJECT_STATES, STANCES, type Faction, type ObjectState, type Stance } from './scene.ts'
 
 /** The running game: the rules, what only the story asks for, and who stands where. Plain data, and one save. */
@@ -112,7 +113,8 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
   const party = (world: StoryWorld) => {
     const { party: members, creatures } = world.game
     const living = members.filter((m) => creatures[m.creature] && !creatures[m.creature]!.dead)
-    const names = (reserve: boolean) => living.filter((m) => (m.as === 'reserve') === reserve).map((m) => characterOf(world, m.creature))
+    // Whoever waits in another scene is of the party, but not here.
+    const names = (reserve: boolean) => living.filter((m) => (m.as === 'reserve' || isElsewhere(world, m.creature)) === reserve).map((m) => characterOf(world, m.creature))
     const present = names(false)
     return { main: present[0] ?? (members[0] ? characterOf(world, members[0].creature) : ''), present, reserve: names(true) }
   }
@@ -145,10 +147,11 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
         } }),
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
         arrive: { params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
-        'set-object': { params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down.' },
+        'set-object': { params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down. One of another scene is called by its file and its key, such as mill/gate.' },
         overcome: { params: { character: 'character', 'times?': 'number' }, doc: 'The party has got the better of somebody without a fight. It is worth as much experience as beating them, and only once. "times": as if there were so many of them.' },
         'set-stance': { params: { faction: 'any', to: 'any' }, doc: 'What a faction thinks of the party from now on: ally, neutral, foe or extreme.' },
         'walk-off': { params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
+        travel: { params: { to: 'any', 'arrive?': 'any' }, doc: 'The party goes to another scene, as soon as nobody talks any more. "to" is the name of its file, "arrive" the key of a passage, a spot or a camp over there. Without it they arrive at the passage that leads back.' },
       },
       actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost', 'fled', 'parted'], otherwise: { fled: 'lost', parted: 'lost' }, doc: 'A fight. Fled: the party got away. Parted: the two sides lost sight of each other, or somebody ended it. Both count as lost if nothing is said about them.' }, trade: { params: { merchant: 'merchant' }, outcomes: ['done'], doc: 'The shop of a merchant opens.' }, ...words.actions },
       events: { object: { params: { object: 'any', state: 'any' }, doc: 'A door, trapdoor or lever of the scene has a new state.' },
@@ -158,10 +161,11 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
         rested: { params: { 'camp?': 'any' }, doc: 'The party has slept for eight hours. "camp" is the one of the scene, if it was at one.' },
         'comes-along': { params: { who: 'text' }, doc: 'Somebody from the reserve comes along from now on: a character, or a creature of the rules.' },
         'stays-home': { params: { who: 'text' }, doc: 'Somebody stays at home from now on.' },
+        travelled: { params: { to: 'any', 'from?': 'any' }, doc: 'The party has come to another scene, called by the name of its file.' },
         ...words.events,
       },
       goods: { name: 'text', enhancement: 'number', masterwork: 'flag', properties: 'any' },
-      interactions: ['rest', 'swap', ...(words.interactions ?? [])],
+      interactions: ['rest', 'swap', 'travel', ...(words.interactions ?? [])],
     },
     party,
     // Those at home can be met where they stand.
@@ -207,13 +211,13 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
       switch (effect.do) {
         case 'join':
           if (creature === undefined) throw new Error(`${character} cannot join: nobody has said which creature of the rules they are.`)
-          return edit({ ...world, here: without(world.here, character) }, (w) => { joinParty(w, creature, isFull(w.state, house.party) ? 'reserve' : 'active'); w.creature(creature).side = HEROES; w.creature(creature).controller = 'player'; w.touch() })
+          return edit({ ...fetched(world, character, creature), here: without(world.here, character) }, (w) => { joinParty(w, creature, isFull(w.state, house.party) ? 'reserve' : 'active'); w.creature(creature).side = HEROES; w.creature(creature).controller = 'player'; w.touch() })
         case 'send-home':
         case 'bring-along': {
           const as = effect.do === 'send-home' ? 'reserve' : 'active'
           const last = as === 'reserve' && party(world).present.every((c) => c === character)
           if (creature === undefined || last || !world.game.party.some((m) => m.creature === creature)) return world
-          return edit(world, (w) => joinParty(w, creature, as))
+          return edit(fetched(world, character, creature), (w) => joinParty(w, creature, as))
         }
         case 'lean': {
           const { present, main } = party(world)
@@ -222,28 +226,33 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
           const leaning = named.map((c) => creatureOf(world, c)).filter((c) => c !== undefined && world.game.creatures[c]) as string[]
           return edit(world, (w) => { for (const c of leaning) for (const l of content.leanings) if (bare(l.id) in effect.with) w.lean(c, l.id, Number(effect.with[bare(l.id)])) })
         }
-        case 'part': return { ...(creature === undefined ? world : edit(world, (w) => { leaveParty(w, creature); w.creature(creature).side = OTHERS; w.touch() })), here: [...without(world.here, character), character] }
-        case 'arrive': return { ...world, here: [...without(world.here, character), character] }
+        case 'part': {
+          const next = creature === undefined ? world : edit(world, (w) => { leaveParty(w, creature); w.creature(creature).side = OTHERS; w.touch() })
+          return isElsewhere(world, creature ?? '') ? leftThere(next, character, creature!) : { ...next, here: [...without(world.here, character), character] }
+        }
+        case 'arrive': return { ...fetched(world, character, creature), here: [...without(world.here, character), character] }
         case 'overcome':
           if (creature === undefined) throw new Error(`${character} cannot be overcome: nobody has said which creature of the rules they are.`)
           return overcome(world, content, [creature], 'story', Number(effect.with['times'] ?? 1))
         case 'set-object': {
           const [object, to] = [String(effect.with['object']), String(effect.with['to']) as ObjectState]
           if (!OBJECT_STATES.includes(to)) throw new Error(`"${to}" is no state of an object. Possible: ${OBJECT_STATES.join(', ')}.`)
-          return { ...world, objects: { ...world.objects, [object]: to } }
+          const [scene, key] = object.includes('/') ? object.split('/', 2) as [string, string] : [world.scene, object]
+          return scene === null || scene === world.scene ? { ...world, objects: { ...world.objects, [key]: to } } : setElsewhere(world, scene, key, to)
         }
         case 'set-stance': {
           const [faction, to] = [String(effect.with['faction']), String(effect.with['to']) as Stance]
           if (!STANCES.includes(to)) throw new Error(`"${to}" is no stance. Possible: ${STANCES.join(', ')}.`)
           return { ...world, stances: { ...world.stances, [nameOf(faction)]: to } }
         }
-        case 'walk-off': return { ...world, here: without(world.here, character) }
+        case 'walk-off': return { ...fetched(world, character, creature), here: without(world.here, character) }
+        case 'travel': return { ...world, journey: { to: String(effect.with['to']), arrive: effect.with['arrive'] === undefined ? null : String(effect.with['arrive']) } }
         default: throw new Error(`Nobody has said what "${effect.do}" does.`)
       }
     },
     setFate(world, character, fate) {
       const creature = creatureOf(world, character)
-      const next = fate === 'departed' ? { ...world, here: without(world.here, character) } : world
+      const next = fate === 'departed' ? { ...fetched(world, character, creature), here: without(world.here, character) } : world
       if (creature === undefined || !next.game.creatures[creature]) return next
       return edit(next, (w) => become(w, creature, fate))
     },

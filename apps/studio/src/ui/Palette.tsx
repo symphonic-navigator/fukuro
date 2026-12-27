@@ -4,6 +4,7 @@ import { find } from '../find.ts'
 import { keep, recall } from '../storage.ts'
 import { catalog, content, isOwn, type Studio } from '../studio.ts'
 import { GROUPS, thingsToPlace, type Group, type Thing } from '../things.ts'
+import { scenesToGo } from './blocks.tsx'
 import { Section } from './parts.tsx'
 import { Snapshot } from './Snapshot.tsx'
 
@@ -22,7 +23,7 @@ export function Palette({ studio, wide, onWide }: { studio: Studio; wide: boolea
   const [lately, setLately] = useState(() => names('lately'))
   const [more, setMore] = useState<Partial<Record<string, number>>>({})
   const story = studio.storyOf(editor.scene)
-  const things = useMemo(() => thingsToPlace({ content, catalog, story, level, own: isOwn }), [story, level])
+  const things = useMemo(() => thingsToPlace({ content, catalog, story, level, own: isOwn, scenes: scenesToGo(studio).map(({ value, label }) => ({ file: value, name: label })) }), [story, level, studio.scenes, studio.editor.file])
   const tags = useMemo(() => {
     const count = new Map<string, number>()
     for (const it of things) for (const name of it.tags) count.set(name, (count.get(name) ?? 0) + 1)

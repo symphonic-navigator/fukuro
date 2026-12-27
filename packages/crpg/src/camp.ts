@@ -9,6 +9,7 @@ import { facingTo, freePlace, marching, type Place, type RunDeps } from './run.t
 import type { Scene, SceneCamp, Whereabouts } from './scene.ts'
 import { entryOf } from './sides.ts'
 import type { StoryWorld } from './story.ts'
+import { isElsewhere } from './elsewhere.ts'
 
 export const homeCamp = (scene: Scene): SceneCamp | null => scene.camps.find((c) => c.home) ?? scene.camps[0] ?? null
 /** The camp a place belongs to. */
@@ -103,11 +104,11 @@ export function whyNoSwap(world: StoryWorld, deps: RunDeps): string | null {
 export function roster(world: StoryWorld, deps: RunDeps): Companion[] {
   const { party, creatures } = world.game
   const general = whyNoSwap(world, deps)
-  const along = party.filter((m) => m.as !== 'reserve' && creatures[m.creature] && !creatures[m.creature]!.dead)
+  const along = party.filter((m) => m.as !== 'reserve' && creatures[m.creature] && !creatures[m.creature]!.dead && !isElsewhere(world, m.creature))
   const full = isFull(world.game, settingsOf(deps).party)
   return party.filter((m) => creatures[m.creature]).map(({ creature, as }) => ({
     id: creature, as,
-    because: creatures[creature]!.dead ? 'dead' : general ?? (as === 'temporary' ? 'goes their own way' : as === 'reserve' ? (full ? 'the party is full' : null) : along.length < 2 ? 'somebody has to go' : null),
+    because: creatures[creature]!.dead ? 'dead' : isElsewhere(world, creature) ? 'waits somewhere else' : general ?? (as === 'temporary' ? 'goes their own way' : as === 'reserve' ? (full ? 'the party is full' : null) : along.length < 2 ? 'somebody has to go' : null),
   }))
 }
 /** Sends somebody home, or brings them along. The world stays as it is if that is not possible. */

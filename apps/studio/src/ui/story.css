@@ -70,3 +70,11 @@
 @keyframes news { from { opacity: 0; transform: translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) { .news li { animation: none; } }
 .ui-window[data-ui-window=journal] { align-self: start; max-height: 100%; }
+
+/* The way to another scene, and the dark in between. */
+.spots button[data-passage] b { display: grid; place-items: center; width: 36px; height: 36px; color: #e3b96a; background: #17100fcc; border: 1.5px solid #e3b96a99; border-radius: 50%; transition: scale .12s; }
+.spots button[data-passage]:is(:hover, :focus-visible) b { scale: 1.15; }
+.veil { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; background: #0b0706; opacity: 0; pointer-events: none; transition: opacity .7s ease-out; }
+.veil[data-dark] { opacity: 1; pointer-events: auto; transition: opacity .4s ease-in; }
+.veil p { padding: 0 24px; font-size: clamp(30px, 6vw, 56px); text-align: center; color: #efe2cf; }
+@media (prefers-reduced-motion: reduce) { .veil { transition: none; } }

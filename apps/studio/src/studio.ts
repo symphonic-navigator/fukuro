@@ -10,7 +10,7 @@ import stories from 'virtual:stories'
 import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } from '@fukuro/blackbox'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS } from '@fukuro/assets-heroes'
-import { BarSchema, begin, groundOf, isDirected, itemsForStory, openStory, partsNow, prepare, prepareNext, type Bar, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { BarSchema, begin, groundOf, isDirected, itemsForStory, openStory, partsNow, prepare, prepareNext, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { openCode } from '@fukuro/game'
 import type { Story } from '@fukuro/story'
 import { sceneView } from './game/scene-view.ts'
@@ -29,7 +29,6 @@ import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import { chosenIn, Making } from './game/making.ts'
-import type { PlayedGame } from './game/save-steps.ts'
 import { readSave, Session, withPictures, type Beginning } from './game/session.ts'
 import { helper, type Helper, type Line } from './game/helper.ts'
 import MindWorker from './game/mind-worker.ts?worker&inline'
@@ -43,11 +42,12 @@ import { Tray, type DiceShown } from './game/tray.ts'
 import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
 import { hasTrack } from './recordings.ts'
 import { forgetMusic, playDie, playFile, playMusic, playScore, restSound, volumeOfShows } from './sound.ts'
+import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
 import { dropScene, keep, listMusic, listScenes, recall, storeMusic, storeScene, storeSave } from './storage.ts'
 import { Closeup } from './story/closeup.ts'
 import { itemsOfStories, Library } from './story/library.ts'
-import { readSavedTale, Tale, type SavedTale } from './story/tale.ts'
+import { readSavedTale, Tale, type SavedTale, type TaleOptions } from './story/tale.ts'
 import { currentActor, look, looksOf, type AnyCommand } from '@fukuro/rules'
 
 export const rules: GameRules = { definitions, items: itemsOfStories(stories, definitions), experience: game.experience }
@@ -68,11 +68,13 @@ export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS, code.assets.filter(
 export const isOwn = (asset: string): boolean => !ENGINE_IDS.has(asset)
 /** Tells this page apart from others that are open. */
 export const PAGE = Math.random().toString(36).slice(2, 10)
-const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], shows: [] }
+const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], passages: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], shows: [] }
 
 /** While playing, the tilt goes along with the zoom: flat beside a figure, steep from afar. Only a part of a large scene shows. */
 const PLAYING: Limits = { near: 6, far: 30, pitch: { near: (20 * Math.PI) / 180, far: (50 * Math.PI) / 180 } }
 const EDITING: Limits = { near: 5, far: 80 }
+/** Seconds until the picture is dark. */
+const CURTAIN = 0.45
 /** Seconds in a round, the unit in which the rules count time. */
 const ROUND = 6
 /** For finding out what the limits should be. */
@@ -84,14 +86,7 @@ export interface Settings { quality: QualityChoice; /** Pictures a second at mos
 export const DEFAULTS: Settings = { quality: 'auto', limit: 0, karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', difficulty: 'normal', look: '' }
 
 /** The game that is open, as its saves know it. */
-const PLAYED: PlayedGame = {
-  id: game.id, version: game.version, steps,
-  scene(file) {
-    const read = readScene(ownScenes[file] ?? '', content)
-    if (!read.ok) throw new Error(`the scene "${file}": ${read.problem}`)
-    return read.scene
-  },
-}
+const PLAYED = { id: game.id, version: game.version, steps }
 
 /** What stands around the play: a title, a pause menu. */
 export interface Menu { /** One of them is on the screen. */ readonly showing: boolean; toggle(): void; back(): void }
@@ -115,6 +110,11 @@ export class Studio {
   desk: Desk | null = null
   /** The story that is being played, in scenes that have one. */
   tale: Tale | null = null
+  /** The file of the scene that is being played, and the folder of the story that is told. */
+  place: string | null = null
+  told: string | undefined
+  /** The picture goes dark while the party is on the way to another scene. */
+  curtain: { name: string; dark: boolean } | null = null
   settings: Settings = { ...DEFAULTS, ...recall<Partial<Settings>>('settings', {}) }
   /** What the automatic quality has settled on. */
   quality: Level = 'high'
@@ -198,7 +198,7 @@ export class Studio {
   tick(seconds: number): void {
     if (this.paused || !this.guard.ok) return
     for (const it of [...this.#pauses]) if ((it.left -= seconds) <= 0) (this.#pauses.delete(it), it.done())
-    this.tale?.tick(seconds)
+    if (!this.curtain?.dark) this.tale?.tick(seconds)
     this.backstage.tick(seconds)
     // The party walks into another area, or night falls, without anything else changing on the screen.
     if (this.mode === 'play' && (this.#unheard += seconds) > 0.25) this.#sound()
@@ -219,7 +219,7 @@ export class Studio {
     write: (scene) => writeScene(scene, this.album.lasting ? () => undefined : this.album.find),
   })
   /** Everything a scene can name. */
-  readonly game = { content, library, catalog, scripts: ownMusic.scripts, code }
+  readonly game = { content, library, catalog, scripts: ownMusic.scripts, code, scenes: scenesIn(() => this.scenes, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }) }
   readonly review = new Review(this.game, () => this.#changed())
   /** The files of the game as text. A finished game has none. */
   files: OpenFiles | null = null
@@ -254,7 +254,7 @@ export class Studio {
   readonly namesFor = (path: string): ((id: string) => string) => namesIn([...definitions, ...(library.folders[path.split('/')[1] ?? '']?.definitions ?? [])])
   /** The file of the open story that defines this. Undefined if it comes from the rules, or if there are no files here. */
   sourceOf(id: string): string | undefined {
-    const name = (this.session?.scene ?? this.editor.scene).story
+    const name = this.session ? this.told : this.editor.scene.story
     const found = name === undefined || !this.files ? undefined : library.folders[name]?.definitions.find((it) => (it.data as { id?: unknown } | null)?.id === id)
     return found?.source && `stories/${found.source.replaceAll('\\', '/')}`
   }
@@ -274,7 +274,7 @@ export class Studio {
   }
   #changed(): void {
     this.#version++
-    if (this.mode === 'edit' && !this.leave) this.review.follow(this.editor.scene)
+    if (this.mode === 'edit' && !this.leave) this.review.follow(this.editor.scene, this.editor.file)
     this.#draw()
     this.backstage.follow()
     this.#sound()
@@ -583,9 +583,10 @@ export class Studio {
   #begin(prepared: Prepared, scene: Scene, before: Record<string, Portrait> = {}): void {
     const begun = begin(scene, prepared, content, catalog.footprint, catalog.land, { partyCanDie: false })
     if (!begun.ok) return this.say(`The fight cannot begin: ${begun.reason}.`, true)
+    this.#at(scene)
     this.#open({ scene, ids: prepared.ids, state: begun.state, events: begun.events, portraits: { ...portraitsOf(scene, prepared.ids), ...before } })
   }
-  #open(beginning: Beginning, told: { saved?: SavedTale } | null = null): void {
+  #open(beginning: Beginning, told: { saved?: SavedTale; renewed?: boolean; arrived?: TaleOptions['arrived'] } | null = null): void {
     this.#unwatch?.()
     this.tale?.close()
     this.tale = null
@@ -623,10 +624,10 @@ export class Studio {
       this.#cheer(session)
       this.#changed()
     })
-    const story = told && this.#storyFor(beginning.scene)
+    const story = told && this.#storyFor()
     if (story) {
       this.tale = new Tale({
-        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, ways: waysOf(helping()), speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, tell: (lines) => this.teller.tell(lines), scripts: code.fights, sequences: stories[beginning.scene.story ?? '']?.sequences ?? {}, changed: () => { desk.follow(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, ways: waysOf(helping()), speed: () => this.settings.speed, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), tell: (lines) => this.teller.tell(lines), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { desk.follow(); this.#changed() },
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
@@ -701,7 +702,9 @@ export class Studio {
   play(seed = Math.floor(Math.random() * 1e6), scene = this.editor.scene): void {
     this.seed = seed
     const prepared = prepare(scene, content, { seed, karmic: this.settings.karmic })
-    if (!this.walks(scene) && !isDirected(scene)) return this.#begin(prepared, scene)
+    // A scene one can leave goes on after its fight.
+    if (!this.walks(scene) && !isDirected(scene) && scene.passages.length === 0) return this.#begin(prepared, scene)
+    this.#at(scene)
     this.#open({ scene, ids: prepared.ids, state: prepared.state, portraits: portraitsOf(scene, prepared.ids) }, {})
   }
   /** Whether a scene is played as a story, and not as one fight. */
@@ -709,9 +712,9 @@ export class Studio {
   walks(scene: Scene): boolean { return scene.begins === 'walking' || this.hasStory(scene) }
   hasStory(scene: Scene): boolean { return this.storyOf(scene) !== null }
   /** Without a story of its own, a scene has one in which nothing happens. So there is only one way to walk around. */
-  #storyFor(scene: Scene): Story<StoryWorld> { return this.storyOf(scene) ?? (this.#plain ??= openStory(content, { definitions: [] })) }
-  storyOf(scene: Scene): Story<StoryWorld> | null {
-    const { story } = scene
+  #storyFor(told = this.told): Story<StoryWorld> { return this.storyNamed(told) ?? (this.#plain ??= openStory(content, { definitions: [] })) }
+  storyOf(scene: Scene): Story<StoryWorld> | null { return this.storyNamed(scene.story) }
+  storyNamed(story: string | undefined): Story<StoryWorld> | null {
     if (story === undefined || this.#broken.has(story)) return null
     try {
       return library.find(story)
@@ -727,6 +730,76 @@ export class Studio {
     const { session } = this
     if (!session) return
     this.#begin(prepareNext(session.scene, session.snapshot.state, session.ids, content, { rest }), session.scene, session.portraits)
+  }
+
+  // ---- from scene to scene ----
+
+  /** Says in which file the scene lies that is about to be played. */
+  #at(scene: Scene): void {
+    this.place = this.editor.scene === scene ? this.editor.file : this.#fileOf(scene)
+    this.told = scene.story
+    this.curtain = null
+  }
+  /** The only file with a scene of this name, or null. */
+  #fileOf({ name }: Scene): string | null {
+    const files = Object.keys(this.scenes).filter((file) => nameIn(this.scenes[file]!) === name)
+    return files.length === 1 ? files[0]! : null
+  }
+  /** A scene of the game, as somebody who builds it has it in front of them right now. */
+  #sceneIn(file: string): Scene { return !this.leave && this.editor.file === file ? this.editor.scene : this.#sceneOf(file) }
+  /** A scene as it lies in its file. */
+  #sceneOf(file: string): Scene {
+    const text = this.scenes[file] ?? ownScenes[file]
+    if (text === undefined) throw new Error(`there is no scene "${file}"`)
+    const read = readScene(text, content)
+    if (!read.ok) throw new Error(`the scene "${file}": ${read.problem}`)
+    return read.scene
+  }
+  /** The same for the sheets: null if there is none. */
+  sceneAt(file: string): Scene | null { return this.game.scenes.find(file) }
+  #after(seconds: number): Promise<void> { return new Promise((done) => this.#pauses.add({ left: seconds, done })) }
+  /** The party leaves the scene and arrives in another one. The picture is dark meanwhile. Says why it cannot be done, or null. */
+  async #travel(journey: Journey): Promise<string | null> {
+    const { tale, session, desk } = this
+    if (!tale || !session) return null
+    if (tale.game.world.scene === null) return 'This scene has no file yet, so nobody would find the way back. Save it first'
+    let scene: Scene
+    try {
+      scene = this.#sceneIn(journey.to)
+      if (scene.story !== undefined && scene.story !== this.told) throw new Error(`"${scene.name}" belongs to another story`)
+    } catch (error) {
+      return `They cannot go there: ${(error as Error).message}.`
+    }
+    this.curtain = { name: scene.name, dark: true }
+    this.#changed()
+    await this.#after(CURTAIN)
+    // Somebody has loaded another game, or stopped playing.
+    if (this.tale !== tale) return null
+    try {
+      const { game } = tale
+      const ground = groundOf(scene, catalog.footprint, catalog.land)
+      const world = travel(game.world, tale.deps, { ...tale.deps, scene, ground }, journey, game.story.fates)
+      const { selected } = desk ?? {}
+      const from = this.place
+      this.place = journey.to
+      this.#open({ scene, ids: world.ids, state: world.game, log: session.real.log, bars: session.bars, portraits: { ...portraitsOf(scene, world.ids), ...session.portraits } }, { arrived: { game: { ...game, world }, from } })
+      if (selected && world.places[selected] && this.desk) this.desk.selected = selected
+    } catch (error) {
+      if (this.tale === tale) { this.curtain = null; this.place = tale.game.world.scene }
+      console.error(error)
+      return `They cannot go there: ${(error as Error).message}.`
+    }
+    this.recorder.crumb(`Travel: ${scene.name}`)
+    // Not before there is something to see.
+    await this.#seen()
+    await this.#after(0.35)
+    const curtain = this.curtain
+    if (!curtain) return null
+    this.curtain = { name: scene.name, dark: false }
+    this.#changed()
+    await this.#after(1.6)
+    if (this.curtain?.dark === false) { this.curtain = null; this.#changed() }
+    return null
   }
 
   // ---- portraits ----
@@ -771,6 +844,7 @@ export class Studio {
   }
   edit(): void {
     this.#unwatch?.()
+    this.curtain = null
     this.tale?.close()
     this.tale = null
     this.#fighting = false
@@ -786,8 +860,21 @@ export class Studio {
   }
   /** The game as text. Without `slim` the pictures go along. */
   saveText(slim = false): string | null {
-    return this.session?.save(slim ? undefined : this.album.find, this.tale ? { tale: this.tale.save() } : {}, PLAYED) ?? null
+    const { session, tale, told, place } = this
+    return session?.save(slim ? undefined : this.album.find, tale ? { tale: tale.save(), ...(told === undefined ? {} : { told }) } : {}, PLAYED, { place, filed: this.#filed() }) ?? null
   }
+  /** Whether the scene that is being played lies in its file just like that. During a fight the save keeps it anyway: every square counts. */
+  #filed(): boolean {
+    const { session, place, tale } = this
+    if (!session || place === null || !tale || tale.fighting) return false
+    const text = this.scenes[place]
+    if (this.#compared?.scene !== session.scene || this.#compared.text !== text) {
+      const read = text === undefined ? null : readScene(text, content)
+      this.#compared = { scene: session.scene, text, same: read?.ok === true && writeScene(read.scene, () => undefined) === writeScene(session.scene, () => undefined) }
+    }
+    return this.#compared.same
+  }
+  #compared: { scene: Scene; text: string | undefined; same: boolean } | null = null
   /** A stored save with its pictures, to be taken elsewhere. */
   completeSave(text: string): string { return withPictures(text, this.album.find) }
   saveFight(name: string): string | null {
@@ -801,19 +888,24 @@ export class Studio {
   /** Takes a saved fight or a scene, whatever the text is. */
   async loadText(text: string): Promise<boolean> {
     if (text.trimStart().startsWith('{') && text.includes('fukuro-studio-save')) {
-      const save = readSave(text, content, PLAYED)
+      const save = readSave(text, content, { ...PLAYED, scene: (file) => this.#sceneOf(file) })
       if (!save.ok) return this.say(save.problems[0]!, true), false
       const saved = readSavedTale(save.tale)
-      if (saved && save.scene.story !== undefined && !this.hasStory(save.scene)) return this.say(`This game belongs to the story "${save.scene.story ?? '?'}", which is not here.`, true), false
+      const told = save.told ?? save.scene.story
+      if (saved && told !== undefined && !this.storyNamed(told)) return this.say(`This game belongs to the story "${told}", which is not here.`, true), false
       // Everything that can fail comes before the game that is being played is put away.
       try {
-        if (saved) for (const text of [saved.story, ...(saved.calm ? [saved.calm.story] : [])]) this.#storyFor(save.scene).load(text)
+        if (saved) for (const text of [saved.story, ...(saved.calm ? [saved.calm.story] : [])]) this.#storyFor(told).load(text)
       } catch (error) {
         return this.say(`The story inside this save cannot be read. ${(error as Error).message}`, true), false
       }
       await this.album.takeIn(save.pictures)
-      this.#openInEditor(save.scene, null)
-      this.#open(save, saved ? { saved } : null)
+      this.#openInEditor(save.scene, save.filed ? save.place : null)
+      // Older saves do not say where they were made.
+      this.place = save.place ?? this.#fileOf(save.scene)
+      this.told = told
+      this.curtain = null
+      this.#open(save, saved ? { saved, renewed: save.filed && !saved.fighting } : null)
       if (save.notes.length > 0) this.say(save.notes.join(' '))
       return true
     }

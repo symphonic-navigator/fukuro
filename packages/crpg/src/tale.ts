@@ -7,6 +7,7 @@ import { layBodies } from './loot.ts'
 import { fillChests, freePlace, newRun, type RunDeps } from './run.ts'
 import type { ObjectState } from './scene.ts'
 import type { StoryWorld } from './story.ts'
+import { isElsewhere } from './elsewhere.ts'
 
 /** The world of a story as a scene describes it, with everybody in it. `prepared` comes from prepare(). */
 export function sceneWorld({ scene, ground, content }: RunDeps, prepared: { state: GameState; ids: Record<string, string> }): StoryWorld {
@@ -43,7 +44,7 @@ export function arrivals(world: StoryWorld, { scene, ground, content }: RunDeps,
 export function visible(world: StoryWorld, fates: Readonly<Record<string, { is: string }>> = {}): string[] {
   const { creatures, party } = world.game
   // Those at home are there if the camp is.
-  const ours = party.filter((m) => m.as !== 'reserve' || (world.places[m.creature] && !creatures[m.creature]?.dead)).map((m) => m.creature)
+  const ours = party.filter((m) => !isElsewhere(world, m.creature)).filter((m) => m.as !== 'reserve' || (world.places[m.creature] && !creatures[m.creature]?.dead)).map((m) => m.creature)
   const [cast, members] = [new Set(Object.values(world.creatures)), new Set(party.map((m) => m.creature))]
   const others = Object.entries(world.creatures).filter(([character, id]) => world.here.includes(character) || (fates[character]?.is === 'dead' && !ours.includes(id))).map(([, id]) => id)
   const extras = Object.keys(world.places).filter((id) => creatures[id] && !creatures[id].link && !cast.has(id) && !members.has(id))

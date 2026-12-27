@@ -6,7 +6,7 @@ import type { Table } from './player.ts'
 const timeless = (text: string): string => text.replace(/"savedAt":"[^"]*"/g, '"savedAt":""')
 
 /** Screens of the game that come in between: each goes on when the player has seen it. */
-export interface Between { intro(): Promise<void>; over(): Promise<void> }
+export interface Between { intro(): Promise<void>; over(): Promise<void>; /** The title goes away, because the player makes a hero. */ clear(): void }
 export function tableOf(studio: Studio, between: Between): Table {
   return {
     text: () => { const text = studio.mode === 'play' ? studio.saveText(studio.album.lasting) : null; return text && timeless(text) },
@@ -15,7 +15,9 @@ export function tableOf(studio: Studio, between: Between): Table {
       // Whatever a loaded save has put on the table goes away: a new game begins where the game begins.
       await studio.openStart()
       await between.intro()
-      const scene = await studio.make()
+      const making = studio.make()
+      if (studio.making) between.clear()
+      const scene = await making
       if (!scene) return false
       studio.play(undefined, scene)
       if (studio.mode !== 'play') throw new Error(studio.notice?.text ?? 'The game cannot begin.')
@@ -29,7 +31,7 @@ export function tableOf(studio: Studio, between: Between): Table {
     },
     pause: (on) => studio.pause(on),
     place: () => studio.session?.scene.name ?? '',
-    moment: () => (studio.tale ? (studio.tale.fighting ? 'fight' : studio.tale.talk || studio.tale.asking || studio.tale.showing ? 'talk' : 'walk') : studio.session?.snapshot.state.encounter?.winner === null ? 'fight' : 'walk'),
+    moment: () => (studio.tale ? (studio.tale.fighting ? 'fight' : studio.tale.talk || studio.tale.asking || studio.tale.showing || studio.curtain?.dark ? 'talk' : 'walk') : studio.session?.snapshot.state.encounter?.winner === null ? 'fight' : 'walk'),
     say: (text, bad) => studio.say(text, bad),
   }
 }

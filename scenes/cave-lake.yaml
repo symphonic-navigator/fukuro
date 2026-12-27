@@ -7,6 +7,8 @@ mood: cave
 props:
   - { asset: light.brazier, at: [21.5, 18.5] }
   - { asset: light.brazier, at: [26.5, 8.5] }
+passages:
+  - { key: up, name: Up to the old cellar, at: [19.5, 25.5], to: old-cellar }
 creatures:
   - { key: brana, hero: fighter 4, at: [19, 20] }
   - { key: pell, hero: rogue 4, at: [20, 21] }

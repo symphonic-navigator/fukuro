@@ -59,6 +59,11 @@ export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
     </>
   )
 }
+/** Dark while the party is on the way to another scene, with the name of the place they come to. */
+export function Veil({ studio }: { studio: Studio }) {
+  const { curtain } = studio
+  return <div className="veil" data-dark={curtain?.dark || undefined} role="status" aria-live="polite">{curtain && <p className="title">{curtain.name}</p>}</div>
+}
 /** While a sequence has the camera: only the picture, and the way out. */
 function Curtain({ studio, tale }: { studio: Studio; tale: Tale }) {
   return (
@@ -107,7 +112,7 @@ function Dock({ studio, tale }: { studio: Studio; tale: Tale }) {
           const share = p.hp / Math.max(1, p.max)
           return (
             <PartyCard key={id} id={id} name={p.name} face={p.face} picture={pictureOf(studio, p)} back={p.back} health={share} hp={p.dead ? 'dead' : `${p.hp}/${p.max}`} color={healthColor(share)} effects={p.effects}
-              selected={id === tale.leader} down={!p.up} waiting={p.level ? { glyph: 'grow', name: p.level } : undefined} note={p.level ? `${p.name}: ${p.level} (K)` : tale.isAlone(id) ? `${p.name} waits here` : id === tale.leader ? `${p.name} goes first and does the talking` : p.name}
+              selected={id === tale.leader} down={!p.up} waiting={p.level ? { glyph: 'grow', name: p.level } : undefined} note={p.level ? `${p.name}: ${p.level} (K)` : tale.isAway(id) ? `${p.name} waits somewhere else` : tale.isAlone(id) ? `${p.name} waits here` : id === tale.leader ? `${p.name} goes first and does the talking` : p.name}
               onPress={() => { if (id === desk.selected) studio.stage?.focus(id); else desk.select(id) }} onOpen={() => desk.open(p.level ? 'level' : 'hero')} />
           )
         })}
@@ -134,25 +139,27 @@ function NewsItem({ tale, id, kind, title, text }: { tale: Tale; id: number; kin
 /** Places on the table that can be opened: a mark that stays with them while the camera moves. */
 function Marks({ studio, tale }: { studio: Studio; tale: Tale }) {
   const ref = useRef<HTMLDivElement>(null)
-  const { spots, piles, camps } = tale
+  const { spots, piles, camps, passages } = tale
   useEffect(() => {
     let frame = requestAnimationFrame(function follow() {
       for (const it of ref.current?.children ?? []) {
         const spot = spots.find((s) => s.key === (it as HTMLElement).dataset['spot'])
         const pile = piles.find((p) => p.id === (it as HTMLElement).dataset['pile'])
         const camp = camps.find((c) => c.key === (it as HTMLElement).dataset['camp'])
-        const middle = camp ? camp.at : spot ? tale.spotMiddle(spot) : pile?.at
+        const passage = passages.find((p) => p.key === (it as HTMLElement).dataset['passage'])
+        const middle = passage ? passage.at : camp ? camp.at : spot ? tale.spotMiddle(spot) : pile?.at
         const at = middle && studio.stage?.toScreen(middle)
         if (at) (it as HTMLElement).style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`
       }
       frame = requestAnimationFrame(follow)
     })
     return () => cancelAnimationFrame(frame)
-  }, [spots, piles, camps, studio, tale])
+  }, [spots, piles, camps, passages, studio, tale])
   return (
     <div ref={ref} className="spots">
       {spots.map((spot) => <button key={spot.key} type="button" data-spot={spot.key} aria-label={spot.name} title={spot.name} onClick={() => { if (tale.armed) tale.arm(false); void tale.turnTo({ do: 'open', spot }) }}><i /><span>{spot.name}</span></button>)}
       {camps.map((camp) => <button key={camp.key} type="button" data-camp={camp.key} aria-label={camp.name} title={`${camp.name}: rest, and choose who comes along`} onClick={() => { if (tale.armed) tale.arm(false); void tale.click(tale.hitAt(camp.at)) }}><b><Glyph name="flame" size={24} /></b><span>{camp.name}</span></button>)}
+      {passages.map((p) => <button key={p.key} type="button" data-passage={p.key} aria-label={p.name} title={p.name} onClick={() => { if (tale.armed) tale.arm(false); void tale.turnTo({ do: 'leave', passage: p.passage }) }}><b><Glyph name="way" size={24} /></b><span>{p.name}</span></button>)}
       {piles.map((pile) => (
         <button key={pile.id} type="button" data-pile={pile.id} data-loot={pile.state} aria-disabled={pile.state !== 'full'} aria-label={pile.state === 'full' ? `Search ${pile.name}` : `${pile.name}, ${pile.state}`} onClick={() => { if (pile.state === 'full') { if (tale.armed) tale.arm(false); void tale.turnTo({ do: 'search', pile: pile.id }) } }}>
           <b><Glyph name={pile.state === 'full' ? 'bag' : pile.state === 'looted' ? 'done' : 'skull'} size={pile.state === 'full' ? 24 : 15} /></b><span>{pile.name}{pile.state === 'full' ? '' : <i className="loot-state">{pile.state}</i>}</span>

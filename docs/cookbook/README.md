@@ -76,6 +76,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Find a quest, dialogue, person or thing by what it is about | [search-the-story.md](search-the-story.md) |
 | Let new code show up in error reports, and survive a lost graphics chip | [note-what-goes-wrong.md](note-what-goes-wrong.md) |
 | Find out why a scene stutters, loads slowly or fills the memory | [find-out-what-is-slow.md](find-out-what-is-slow.md) |
+| Lead the party to another scene and back, through a gate or down a hole | [lead-to-another-scene.md](lead-to-another-scene.md) |
 | Find out why an option is missing, a flag is set, or a quest is stuck | [find-out-why.md](find-out-why.md) |
 | Add a weapon, item, feature, spell, class, archetype, path or handler | no recipe yet: [the authoring guide](../authoring/README.md) |
 

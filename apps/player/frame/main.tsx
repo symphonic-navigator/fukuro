@@ -50,7 +50,7 @@ const changed = () => { version++; for (const listener of listeners) listener() 
 const around: Around = { link, facts: start.facts, subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener) }, version: () => version }
 
 let told = false
-const player: Player = new Player(tableOf(studio, { intro: () => own.between('intro'), over: () => own.between('game-over') }), {
+const player: Player = new Player(tableOf(studio, { intro: () => own.between('intro'), over: () => own.between('game-over'), clear: () => own.clear() }), {
   list: () => link.ask({ do: 'saves.list' }), read: (slot, older) => link.ask({ do: 'saves.read', slot, ...(older ? { older } : {}) }),
   write: (slot, about, text) => link.ask({ do: 'saves.write', slot, about, text }), drop: (slot) => link.ask({ do: 'saves.drop', slot }),
 }, start.game.version, () => {
@@ -59,6 +59,7 @@ const player: Player = new Player(tableOf(studio, { intro: () => own.between('in
   changed()
 })
 const own = new OwnScreens(studio.backstage.screens, player)
+own.outside = { install: () => around.facts.install !== 'none', update: () => around.facts.update, tell: (what) => link.tell({ do: what }) }
 studio.backstage.hands = own
 studio.leave = () => void player.leave()
 // The graphics chip is gone, and the page may follow it.

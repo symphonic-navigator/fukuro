@@ -1,6 +1,6 @@
 // Scenes that can be read and still make no sense.
 import { expect, it } from 'vitest'
-import { groundOf, sceneFaults, SceneSchema } from '../src/index.ts'
+import { groundOf, journeyFaults, passageFaults, sceneFaults, SceneSchema } from '../src/index.ts'
 
 const faults = (raw: object) => { const scene = SceneSchema.parse({ name: 'x', size: [20, 10], creatures: [{ key: 'a', monster: 'creature.goblin', at: [2, 2] }, { key: 'b', monster: 'creature.goblin', at: [3, 2] }], ...raw }); return sceneFaults(scene, groundOf(scene, () => ({ blocks: 'sight', x: 0, y: 0 })), { 'group.bandits': {} }) }
 it('groups need members, a home and a leader of their own', () => {
@@ -25,4 +25,38 @@ it('the player makes one hero, and no monster', () => {
   expect(faults({ creatures: [creatures[0], { ...creatures[1], chosen: ['fighter'] }, { key: 'c', monster: 'creature.goblin', chosen: true, at: [5, 5] }] })).toEqual([
     '"c" has "chosen", but the player can only make a hero.', 'The player can only make one hero, but "a" and "b" have "chosen". Only "a" is asked for.',
   ])
+})
+it('a passage needs a place to stand, a door that is one, and a name of its own', () => {
+  const objects = [{ kind: 'door', key: 'gate', from: [10, 1], to: [10, 3.5] }, { kind: 'lever', key: 'lever', at: [5, 5] }]
+  expect(faults({ objects, passages: [{ key: 'out', name: 'Out', at: [18, 5], to: 'sea', through: 'gate' }] })).toEqual([])
+  expect(faults({ objects, spots: [{ key: 'out', name: 'Well', at: [3, 3], opens: 'place.well' }], passages: [
+    { key: 'out', name: 'Out', at: [18, 5], to: 'sea', through: 'lever', secret: 'crack' }, { key: 'far', name: 'Far', at: [40, 5], to: 'sea', through: 'door' },
+  ] })).toEqual([
+    'Passages: "out" is the name of two passages, spots or camps. Nobody would know where to arrive.',
+    'Passage "out" leads through "lever", which is no door and no trapdoor.', 'Passage "out" is hidden behind "crack", which is not among the secrets.',
+    'Passage "far" leads through "door", which is not among the objects.', 'Passage "far": nobody can stand at [40, 5] or close to it.',
+  ])
+})
+
+const scene = (name: string, more: object) => SceneSchema.parse({ name, size: [10, 10], ...more })
+const way = (key: string, to: string, more = {}) => ({ key, name: key, at: [5, 5], to, ...more })
+const all: Record<string, ReturnType<typeof scene>> = {
+  inn: scene('Inn', { story: 'tale', passages: [way('down', 'cave')] }),
+  cave: scene('Cave', { story: 'tale', passages: [way('up', 'inn')], objects: [{ kind: 'lever', key: 'lever', at: [2, 2] }] }),
+  sea: scene('Sea', { story: 'other', spots: [{ key: 'pier', name: 'Pier', at: [1, 1], opens: 'place.pier' }] }),
+}
+const others = { names: [...Object.keys(all), 'broken'], find: (file: string) => all[file] ?? null }
+it('a passage leads to a scene of the same story that leads back, or says where one arrives', () => {
+  expect(passageFaults(all['inn']!, others, 'inn')).toEqual([])
+  const odd = scene('Odd', { story: 'tale', passages: [way('a', 'moon'), way('b', 'cave'), way('c', 'cave', { arrive: 'well' }), way('d', 'sea', { arrive: 'pier' }), way('e', 'broken'), way('f', 'cave', { arrive: 'up' })] })
+  expect(passageFaults(odd, others, 'odd')).toEqual([
+    'Passage "a" leads to the scene "moon", which is not there. There are: inn, cave, sea, broken.',
+    'Passage "b" leads to "cave", but no passage leads back from there. Add one, or say with "arrive" where they come out.',
+    'Passage "c" arrives at "well", which is no passage, spot or camp of "cave".',
+    'Passage "d" leads into the story "other", but this scene tells "tale". One story runs through all scenes that are joined.',
+  ])
+})
+it('effects of a story know the scenes and what stands there', () => {
+  const effects = [{ do: 'travel', with: { to: 'cave' } }, { options: [{ effects: [{ do: 'travel', with: { to: 'moon' } }, { do: 'set-object', with: { object: 'cave/lever', state: 'on' } }, { do: 'set-object', with: { object: 'cave/gate', state: 'open' } }] }] }]
+  expect(journeyFaults(effects, others, 'x')).toEqual(['x: the journey leads to the scene "moon", which is not there. There are: inn, cave, sea, broken.', 'x: the scene "cave" has no object "gate".'])
 })
