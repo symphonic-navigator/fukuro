@@ -23,6 +23,8 @@ const WHEEL = 0.22
 /** A wheel that was only tapped open stays, so that nobody has to hold it. */
 const TAPPED = 0.3
 const BAR = '[data-pad=bar]'
+/** The first row of skills: the light begins there, not in the small one above it. */
+const ROW = `${BAR} .g-belt:not([data-small])`
 const WINDOW = '[data-ui-window]'
 const ENDING = '[data-pad=ending]'
 const WAYS = ['up', 'down', 'left', 'right'] as const
@@ -201,11 +203,12 @@ export class Pilot {
       const at = roaming.leader && roaming.middleOf(roaming.leader)
       if (at && !this.#inBar() && !desk?.page) this.#home(roaming)
     }
-    const armed = JSON.stringify(roaming ? roaming.armed || null : commander?.armed ?? null)
+    const armed = JSON.stringify(roaming ? roaming.deed ? [roaming.deed.who, roaming.deed.ability.key, roaming.deed.chosen.length] : roaming.armed || null : commander?.armed ?? null)
     if (armed !== before.armed) {
       before.armed = armed
       if (armed !== 'null' && this.#inBar()) this.#leave()
       if (!roaming) this.#aim()
+      else if (roaming.deed) this.#choose(roaming.targets()[0] ?? null)
     }
     if (popped !== before.popped) {
       before.popped = popped
@@ -243,6 +246,14 @@ export class Pilot {
     if (placed ? own && Math.hypot(own.x - this.#at.x, own.y - this.#at.y) > 1.5 : targets.includes(commander.hitAt(this.#at).actor ?? '')) return
     const at = targets[0] ? commander.middleOf(targets[0]) : null
     if (at) this.#jump(at)
+  }
+  /** On the road the light goes to somebody a deed is meant for. */
+  #choose(id: string | null): void {
+    const point = id && this.#roaming?.middleOf(id)
+    if (!point) return
+    this.#picked = { actor: id, point, square: null, thing: null }
+    this.#height = point.height ?? 0
+    this.#jump(point)
   }
   #jump(to: Spot): void {
     this.#at = { ...to }
@@ -292,7 +303,9 @@ export class Pilot {
   /** Between the fights: walk, talk, open. */
   #roam(tale: Tale): Layer {
     const desk = this.#studio.desk!
-    const enter = { words: '', quiet: true, run: () => this.#enter(BAR, '.g-party') }
+    const enter = { words: '', quiet: true, run: () => this.#enter(ROW, BAR, '.g-party') }
+    const { deed } = tale
+    const wheel = (kind: WheelKind) => () => desk.setWheel({ kind, picked: null })
     const aim = tale.aim(this.#hit)
     const next = (way: 1 | -1) => ({ words: 'Next one', run: () => {
       const marks = tale.marks().sort((a, b) => a.point!.x - b.point!.x || a.point!.y - b.point!.y)
@@ -306,15 +319,16 @@ export class Pilot {
     const use = aim?.do === 'use' && aim.uses.length > 0 ? useWords(aim.object, aim.uses[0]!) : 'Look at it'
     return { name: 'roaming', deeds: {
       back: { words: 'Map', run: () => { goTo(this.#studio, 'map') } },
-      'left-stick': { words: this.#stick === 'move' ? 'Walk' : 'Point' },
-      a: { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
-      b: { words: tale.armed || this.#picked ? 'Never mind' : '', run: () => { tale.arm(false); this.#home(tale) } },
-      x: { words: tale.armed ? '' : 'Attack', run: () => tale.arm() }, up: enter, down: enter, left: enter, right: enter,
-      y: tale.inRounds ? { words: 'End round', run: () => tale.endRound() } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.sneaking ? 'Walk upright' : 'Sneak', run: () => tale.sneak() },
+      'left-stick': { words: this.#stick === 'move' ? 'Walk' : 'Point', quiet: true },
+      a: { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
+      b: { words: tale.armed || deed || this.#picked ? 'Never mind' : '', run: () => { tale.cancel(); if (!tale.deed) this.#home(tale) } },
+      x: { words: tale.armed || deed ? '' : 'Attack', run: () => tale.arm(), hold: { words: 'Skills', after: WHEEL, run: wheel('skills') } },
+      up: enter, left: enter, right: enter, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', run: () => tale.sneak() },
+      y: deed && deed.chosen.length > 0 ? { words: 'Do it', run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound() } : { words: tale.busy || tale.walking ? 'Skip' : '', run: () => tale.skip() },
       lb: next(-1), rb: next(1),
       lt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(-1) },
-      rt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: () => desk.setWheel({ kind: 'menu', picked: null }) } },
-      ls: { words: this.#stick === 'move' ? 'Pointer' : 'Move', run: () => this.#changeStick(tale) },
+      rt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
+      ls: { words: this.#stick === 'move' ? 'Pointer' : 'Move', quiet: this.#stick === 'move', run: () => this.#changeStick(tale) },
       rs: { words: 'Back to the party', quiet: true, run: () => this.#home(tale) },
     } }
   }
@@ -385,7 +399,7 @@ export class Pilot {
   #table(): Layer {
     const { desk, commander } = this.#studio
     const { actor, armed, chosen, session } = commander!
-    const enter = { words: '', quiet: true, run: () => this.#enter(ENDING, BAR, 'aside') }
+    const enter = { words: '', quiet: true, run: () => this.#enter(ENDING, ROW, BAR, 'aside') }
     const wheel = (kind: WheelKind) => () => desk!.setWheel({ kind, picked: null })
     const name = this.#hit?.actor ? session.snapshot.shown.creatures[this.#hit.actor]?.name : null
     const panels: Deeds = {
@@ -425,7 +439,7 @@ export class Pilot {
     return slot === undefined ? null : Number(slot)
   }
   #inBar(): boolean { return this.#studio.pad.hud && this.#focus.element?.closest(BAR) != null }
-  /** What stands below the table: the skills in a fight, the orders for the party on the road. */
+  /** What stands below the table: the skills, and on the road the orders for the party. */
   #bar(): Layer {
     const desk = this.#studio.desk!
     const slot = this.#slot()

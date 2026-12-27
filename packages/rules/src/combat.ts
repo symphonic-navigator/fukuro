@@ -12,10 +12,10 @@ import { endTruces, enmityOf, makeTruces, setEnmity, standing, watchTruces, type
 import * as space from './space.ts'
 import type { AttackSlot, Encounter, Fixture, Point, Turn } from './state.ts'
 import { resizeDamage, sizeOf } from './stats.ts'
-import { naturalRef, RuleError, type Query, type World } from './world.ts'
+import { naturalRef, Refusal, RuleError, type Query, type World } from './world.ts'
 
 export function fight(w: World): Encounter {
-  if (!w.state.encounter) throw new RuleError('there is no fight going on')
+  if (!w.state.encounter) throw new Refusal('there is no fight going on')
   return w.state.encounter
 }
 
@@ -308,7 +308,8 @@ export function mayTakeOpportunity(w: World, id: string, against: string, square
 }
 /** Offers an attack of opportunity to everyone who threatens the squares. */
 export function provoke(w: World, provoker: string, reason: 'moving' | 'casting' | 'shooting' | 'maneuver' | 'standing-up' | 'item', options: { squares?: Point[]; already?: Set<string>; only?: string } = {}): void {
-  const encounter = fight(w)
+  const { encounter } = w.state
+  if (!encounter) return
   const squares = options.squares ?? space.squaresOf(w, provoker)
   for (const { creature: id } of [...encounter.order]) {
     if (id === provoker || options.already?.has(id) || (options.only !== undefined && options.only !== id)) continue

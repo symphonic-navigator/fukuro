@@ -27,6 +27,8 @@ export interface Figure {
   seconds?: Partial<Record<PoseName, number>>
   /** Which way it falls when it goes down. Without it: on its back. */
   falls?: 'back' | 'side'
+  /** Called before each picture with how many pixels high the figure is in it, so that it can have fewer triangles from afar. */
+  seen?(pixels: number): void
 }
 interface Common { id: string; name: string; /** Words to find it by, such as "furniture" or "wood". The Studio makes filters from them. */ tags?: readonly string[] }
 export interface WallAsset extends Common { group: 'wall' | 'door'; footprint: Footprint; build(length: number, thickness: number): Object3D }
@@ -41,7 +43,7 @@ export interface FigureAsset extends Common {
   group: 'figure'
   build(look: Look): Figure
   /** Brings what `build` needs, such as a model file. Until it is there, `build` gives a stand-in. Null when nothing is missing. */
-  loading?(): Promise<void> | null
+  loading?(look: Look): Promise<void> | null
 }
 /** A whole landscape in place of the floor: a cave, a hillside. It has one size, and ground that rises and falls. */
 export interface LandAsset extends Common {

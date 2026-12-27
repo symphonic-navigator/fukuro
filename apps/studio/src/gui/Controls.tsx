@@ -5,8 +5,8 @@ import type { Studio } from '../studio.ts'
 export const BUTTONS: { on: Control[]; what: string; keys: string }[] = [
   { on: ['a'], what: 'Do it: talk, open, walk there, strike, press', keys: 'Click, Enter' },
   { on: ['b'], what: 'Never mind, back, close', keys: 'Esc' },
-  { on: ['x'], what: 'Attack somebody. Hold it in a fight: the wheel of skills', keys: 'X, hold C' },
-  { on: ['y'], what: 'Sneak, or skip what is playing. Hold it in a fight: end the turn', keys: 'V, Space' },
+  { on: ['x'], what: 'Attack somebody. Hold it: the wheel of skills', keys: 'X, hold C' },
+  { on: ['y'], what: 'Skip what is playing. Hold it in a fight: end the turn', keys: 'Space' },
   { on: ['lb', 'rb'], what: 'The next one to talk to or to use. In a fight another skill, in the book another page', keys: 'Q, E' },
   { on: ['lt', 'rt'], what: 'Another hero', keys: 'Tab' },
   { on: ['rt'], what: 'Hold it: the wheel of the menu, with every page of the book. In a fight, short: look closer at somebody', keys: 'Hold R' },
@@ -14,7 +14,8 @@ export const BUTTONS: { on: Control[]; what: string; keys: string }[] = [
   { on: ['start'], what: 'Pause', keys: 'Esc' },
   { on: ['left-stick'], what: 'Walk, point, move the light, choose from a wheel', keys: 'Arrows' },
   { on: ['right-stick'], what: 'Turn the camera, come closer. In a window: scroll', keys: 'Ctrl + drag, wheel' },
-  { on: ['dpad'], what: 'Small orders for the party. In a fight another target, or the row of skills', keys: '1 to 0' },
+  { on: ['down'], what: 'Sneak, or walk upright again', keys: 'V' },
+  { on: ['dpad'], what: 'The other three ways: the row of skills, and orders for the party. In a fight left and right: another target', keys: '1 to 0' },
   { on: ['ls'], what: 'Point instead of walking. In a fight: back to whoever acts', keys: 'F' },
   { on: ['rs'], what: 'Back to the party. In a fight: a 5-foot step', keys: 'Shift + click' },
 ]

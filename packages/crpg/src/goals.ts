@@ -4,6 +4,7 @@ import type { JournalEntry } from '@fukuro/story'
 import type { OtherScenes } from './check.ts'
 import { passageShown, whereabouts } from './elsewhere.ts'
 import { locationIn } from './ground.ts'
+import { objectShown } from './run.ts'
 import { isHidden } from './meet.ts'
 import { marching, type RunDeps } from './run.ts'
 import type { Scene, ScenePassage } from './scene.ts'
@@ -62,7 +63,8 @@ function here(world: StoryWorld, deps: RunDeps, where: string): Found | null {
   const it = placed(scene, where)
   if (!it) return null
   const passage = scene.passages.find((p) => p.key === where)
-  return passage && !passageShown(passage, world.game) ? null : { name: it.name, at: locationIn(ground, it), who: null }
+  const object = scene.objects.find((o) => o.key === where)
+  return (passage && !passageShown(passage, world.game)) || (object && !objectShown(object, world.game)) ? null : { name: it.name, at: locationIn(ground, it), who: null }
 }
 /** Is it in this other scene, as far as one can tell from here? */
 function there(world: StoryWorld, scene: Scene, file: string, where: string): boolean {

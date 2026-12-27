@@ -508,14 +508,16 @@ export class Studio {
     }
     // The figure fills the height that the panel leaves free.
     const share = Math.min(1, Math.max(0.2, 1 - (this.#cover.top + this.#cover.bottom) / uiHeight()))
-    const near = `${making.near} ${share.toFixed(2)}`
+    // Eyes are where the height of the hero has them.
+    const taller = making.shape['height']! / 172
+    const near = `${making.near} ${share.toFixed(2)} ${taller}`
     if (on?.stage === stage && on.near === near) return
     const { camera } = stage
     const first = on?.stage !== stage
     const back = first ? camera.push() : on.back
     this.#portrayed = { stage, near, back }
     const { at } = making.scene.creatures.find((c) => c.key === making.key)!
-    const [distance, eye, raise] = making.near === 'face' ? [1.5 / share, 0.95, 0.09] : [3.9 / share ** 0.9, 0.78, -0.24]
+    const [distance, eye, raise] = making.near === 'face' ? [1.25 / share, 0.95 * taller, 0.09 + (taller - 1) * 1.05] : [(3.9 * Math.max(1, taller)) / share ** 0.9, 0.78, -0.24 + (taller - 1) * 0.3]
     camera.setLimits({ near: distance, far: distance, pitch: Math.asin(eye / distance) })
     camera.zoom(1)
     camera.raise = raise
@@ -570,7 +572,7 @@ export class Studio {
     })
   }
   /** Takes back the last thing that was said to be done. */
-  takeBack(): boolean { return this.table === this.tale ? (this.tale?.armed ? (this.tale.arm(false), true) : false) : (this.commander?.cancel() ?? false) }
+  takeBack(): boolean { return this.table === this.tale ? (this.tale?.cancel() ?? false) : (this.commander?.cancel() ?? false) }
   setPad(part: Partial<PadView>): void {
     const old = this.pad
     this.pad = { ...old, ...part }
@@ -666,6 +668,7 @@ export class Studio {
           pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
         },
       })
+      if (this.desk) this.desk.road = this.tale
       this.#fighting = this.tale.fighting
       this.#changed()
       this.#limit()

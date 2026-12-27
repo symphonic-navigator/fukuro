@@ -29,6 +29,15 @@ Use this for secret doors, traps, treasures and clues: anything the heroes must 
 
 2. That is all. Each hero rolls when the thing comes into range and sight, and again each time they get 10 feet nearer. The log shows a failed roll too, but never what was missed. Searching is a move action, reaches 10 feet and can be repeated.
 
+   Something to take goes into a chest with `hidden`. Nobody sees or opens it before the secret is found:
+
+   ```yaml
+   secrets:
+     - { key: digging, name: Fresh earth, text: Somebody has buried something here., at: [12, 5], dc: 8, range: 30 }
+   objects:
+     - { kind: chest, key: buried-box, name: Buried box, at: [12.5, 5.5], money: 40, hidden: digging }
+   ```
+
 3. A story can also do it by itself, without a roll:
 
    <!-- from: packages/rules-data/test/cookbook/ask-for-a-skill-check.test.ts -->
@@ -62,5 +71,6 @@ In the Studio hidden things are green squares while you build. In a fight they a
 ## Pitfalls
 
 - Finding a trap only shows it. Traps don't go off yet.
-- Heroes only look around in a fight; outside of it nothing is noticed in passing yet. `notice(w, who, squares, map)` is ready for it.
+- Heroes notice things in passing while they walk and while they fight. Outside of a fight nobody can search: whoever fails every roll on the way there never finds it. Give things that matter a low `dc`.
+- A chest that nobody has found yet is in the way all the same. Put it beside a tree or a wall, not into a passage.
 - With a skill that the game has dropped, a thing can only be shown by a story.

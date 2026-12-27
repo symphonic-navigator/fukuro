@@ -79,17 +79,19 @@ function hairOn(model: Model, style: (typeof HAIR)[number], color: string): Mesh
   return new Mesh(shapes.get(style.id)!, hairs.get(color)!)
 }
 /** On the outside of the left arm, its top toward the elbow. */
-function shieldOn(model: Model, kind: 'round' | 'heater' | 'tower', color: string): Object3D {
-  const place = (name: string) => new Vector3().setFromMatrixPosition(model.scene.getObjectByName(name)!.matrixWorld)
-  const [elbow, wrist] = [place('LeftForeArm'), place('LeftHand')]
+export function shieldAt(elbow: Vector3, wrist: Vector3, scale: number, kind: 'round' | 'heater' | 'tower', color: string): Object3D {
   const up = elbow.clone().sub(wrist).normalize()
   const side = new Vector3().crossVectors(up, new Vector3(1, 0.4, 0)).normalize()
   const out = new Vector3().crossVectors(side, up)
   const holder = new Group()
-  holder.applyMatrix4(new Matrix4().makeBasis(side, up, out).setPosition(elbow.lerp(wrist, 0.65).addScaledVector(out, 0.09)))
-  holder.scale.setScalar(1 / model.scale)
+  holder.applyMatrix4(new Matrix4().makeBasis(side, up, out).setPosition(elbow.clone().lerp(wrist, 0.65).addScaledVector(out, 0.09)))
+  holder.scale.setScalar(1 / scale)
   holder.add(heldShield(kind, color))
   return holder
+}
+function shieldOn(model: Model, kind: 'round' | 'heater' | 'tower', color: string): Object3D {
+  const place = (name: string) => new Vector3().setFromMatrixPosition(model.scene.getObjectByName(name)!.matrixWorld)
+  return shieldAt(place('LeftForeArm'), place('LeftHand'), model.scale, kind, color)
 }
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 /** Colors, hair and shield as the look asks for them. */

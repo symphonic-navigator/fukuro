@@ -37,6 +37,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Move slow work off the main thread | [let-a-worker-help.md](let-a-worker-help.md) |
 | Add furniture, a lamp or a tree, and make it easy to find | [add-an-asset.md](add-an-asset.md) |
 | Draw a floor, stairs, or a thing that moves | [draw-a-floor-or-stairs.md](draw-a-floor-or-stairs.md) |
+| Let heroes heal, bless and drink potions while nobody fights | [let-heroes-use-abilities-on-the-road.md](let-heroes-use-abilities-on-the-road.md) |
 | Draw a new symbol for a skill, spell or condition | [add-a-symbol.md](add-a-symbol.md) |
 | Draw an item, or how a magic property looks | [draw-an-item.md](draw-an-item.md) |
 | Show items in a window: tiles, comparison, dragging | [show-items.md](show-items.md) |
@@ -71,6 +72,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let code choose the music | [add-a-music-script.md](add-a-music-script.md) |
 | Give a person or a creature a 3D model with movements | [add-a-creature-model.md](add-a-creature-model.md) |
 | Let the player make a hero: classes, looks, hairstyles, voices | [let-the-player-make-a-hero.md](let-the-player-make-a-hero.md) |
+| Add a slider, clothes, a hairstyle or a kind of face for people made of one body | [shape-people-from-one-body.md](shape-people-from-one-body.md) |
 | Design a whole place: a cave, a room, with doors that follow the story | [design-a-place.md](design-a-place.md) |
 | Add a quest | [add-a-quest.md](add-a-quest.md) |
 | See and change a quest in the Studio, with clicks instead of YAML | [write-a-quest-in-the-studio.md](write-a-quest-in-the-studio.md) |

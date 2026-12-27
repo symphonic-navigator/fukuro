@@ -43,6 +43,8 @@ const turnOf = (w: World, id: string): Turn => {
 }
 /** Why the cost can't be paid, or null. A standard action can be used as a move action. */
 export function costProblem(w: World, id: string, cost: Cost): string | null {
+  // Between fights there is time enough.
+  if (!w.state.encounter) return w.isUp(id) && w.rule(id, 'can-act') ? null : 'cannot act now'
   const turn = turnOf(w, id)
   if (turn.attacks.length > 0 && turn.standard < 1 && cost === 'standard') return 'the standard action is used'
   switch (cost) {
@@ -66,16 +68,18 @@ function strain(w: World): void {
 }
 export function pay(w: World, id: string, asked: Cost): void {
   const cost = asked === '1-round' ? 'full-round' : asked
+  const tires = cost === 'standard' || cost === 'full-round'
+  if (tires && w.has(id, 'feature.disabled')) w.run.strained.add(id)
+  if (!w.state.encounter) return
   const turn = turnOf(w, id)
   if (cost === 'swift' || cost === 'immediate') turn.swift--
   if (cost === 'move') turn.move >= 1 ? turn.move-- : turn.standard--
-  if (cost === 'standard' || cost === 'full-round') turn.standard--
+  if (tires) turn.standard--
   if (cost === 'full-round') turn.move--
   if (cost !== 'free' && cost !== 'swift' && cost !== 'immediate') {
     combat.finishAttacks(w, id)
     turn.attacks = []
   }
-  if ((cost === 'standard' || cost === 'full-round') && w.has(id, 'feature.disabled')) w.run.strained.add(id)
 }
 const free = (w: World, id: string, rule: 'can-attack' | 'can-cast' | 'can-move'): string | null =>
   w.rule(id, rule) ? null : { 'can-attack': 'cannot attack now', 'can-cast': 'cannot cast now', 'can-move': 'cannot move now' }[rule]
@@ -370,9 +374,9 @@ export const COMMANDS = {
     },
   }),
   cast: command({
-    doc: 'Cast a spell from a spellbook. Casting defensively avoids attacks of opportunity but needs a concentration check.',
+    doc: 'Cast a spell from a spellbook. Without a fight only what is meant for oneself or for friends. Casting defensively avoids attacks of opportunity but needs a concentration check.',
     schema: z.strictObject({ type: z.literal('cast'), actor, book: z.string(), spell: z.string(), level: z.number().int().min(0), defensive: z.boolean().default(false), ...AimShape }),
-    turn: true,
+    turn: 'fight',
     problem(w, c) {
       const option = castable(w, c.actor).find((o) => o.book === c.book && o.spell === c.spell && o.level === c.level)
       if (!option) return 'does not have this spell ready'
@@ -386,9 +390,9 @@ export const COMMANDS = {
     },
   }),
   use: command({
-    doc: 'Use a special action that comes from a feature.',
+    doc: 'Use a special action that comes from a feature. Without a fight only what is meant for oneself or for friends.',
     schema: z.strictObject({ type: z.literal('use'), actor, action: z.string(), ...AimShape }),
-    turn: true,
+    turn: 'fight',
     problem(w, c) {
       if (!actionsOf(w, c.actor).includes(c.action)) return 'does not have this ability'
       const action = w.content.action(c.action)
@@ -404,7 +408,7 @@ export const COMMANDS = {
       if (action.uses && !w.spend(c.actor, action.uses)) return
       if (action.provokes) combat.provoke(w, c.actor, 'casting')
       if (!w.isUp(c.actor)) return
-      if (action.cost === '1-round') begin(w, c, action.rounds)
+      if (w.state.encounter && action.cost === '1-round') begin(w, c, action.rounds)
       else useAction(w, c.actor, action, c)
     },
   }),
@@ -452,9 +456,9 @@ export const COMMANDS = {
     },
   }),
   'use-item': command({
-    doc: 'Drink a potion or activate an item. A standard action that provokes; the item is used up.',
+    doc: 'Drink a potion or activate an item. A standard action that provokes, or no matter without a fight; the item is used up.',
     schema: z.strictObject({ type: z.literal('use-item'), actor, item: z.string(), ...AimShape }),
-    turn: true,
+    turn: 'fight',
     problem(w, c) {
       const use = w.state.items[c.item] ? w.content.item(w.itemState(c.item).base).use : undefined
       if (!use) return 'cannot be used like that'

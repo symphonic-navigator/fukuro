@@ -227,6 +227,7 @@ function ObjectFields({ studio, it, change, looks, name, turn, height }: { studi
         <Field label="When it breaks"><Pick label="When it breaks" value={it.breaks.action ?? ''} empty="Nothing happens" options={named('action')} onPick={(v) => change((x) => { if (v) x.breaks.action = v; else delete x.breaks.action })} /></Field>
       </>}
     </>}
+    {it.kind === 'chest' && <Field label="Hidden until found"><Pick label="Hidden until found" value={it.hidden ?? ''} empty="Everybody sees it" options={scene.secrets.map((s) => ({ value: s.key, label: s.name }))} onPick={(v) => drop('hidden', v)} /></Field>}
     {(it.kind === 'lever' || it.kind === 'device' || it.kind === 'barrel') && <Field label="Who knows it"><Pick label="Who knows it" value={it.hidden === true ? 'hidden' : typeof it.hidden === 'string' ? `secret:${it.hidden}` : ''} empty="Everybody" options={[{ value: 'hidden', label: 'Only the enemies' }, ...scene.secrets.map((s) => ({ value: `secret:${s.key}`, label: `Heroes once they find ${s.name}` }))]} onPick={(v) => drop('hidden', v === '' ? undefined : v === 'hidden' ? true : v.slice(7))} /></Field>}
   </>
 }
