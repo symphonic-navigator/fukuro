@@ -16,7 +16,7 @@ The rulebook calls groups of the same challenge equally hard. They are not. Mixe
 | Skeleton | 0.33 | 6+ | 6+ | 6+ | 6+ |
 | Zombie | 0.5 | 5 | 6+ | 6+ | 6+ |
 | Celestial Wolf | 1 | 4 to 5 | 6+ | 6+ | 6+ |
-| Fiendish Wolf | 1 | 3 to 5 | 5 to 6+ | 6+ | 6+ |
+| Fiendish Wolf | 1 | 4 to 5 | 5 to 6+ | 6+ | 6+ |
 | Ghoul | 1 | 2 to 3 | 2 to 4 | 5 to 6+ | 6+ |
 | Giant Spider | 1 | 5 to 6+ | 6+ | 6+ | 6+ |
 | Lemure | 1 | 4 to 6+ | 6+ | 6+ | 6+ |
@@ -29,7 +29,7 @@ The rulebook calls groups of the same challenge equally hard. They are not. Mixe
 | Dretch | 2 | 2 | 3 to 5 | 5 to 6+ | 6+ |
 | Imp | 2 | 5 | 5 to 6+ | 6+ | 6+ |
 | Lantern Archon | 2 | 1 to 2 | 2 to 3 | 5 to 6+ | 6+ |
-| Hell Hound | 3 | 1 to 2 | 2 to 3 | 5 to 6+ | 6+ |
+| Hell Hound | 3 | 1 to 2 | 2 to 3 | 5 | 6+ |
 | Medium Air Elemental | 3 | 1 | 1 to 2 | 3 to 4 | 3 to 5 |
 | Medium Earth Elemental | 3 | 0 to 1 | 1 | 2 | 3 to 4 |
 | Medium Fire Elemental | 3 | 1 to 2 | 2 to 3 | 3 to 5 | 6+ |
