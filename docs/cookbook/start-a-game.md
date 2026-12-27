@@ -10,6 +10,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
 |---|---|
 | `game.yaml` | The name of the game, its version and its first scene. It makes a folder a game |
 | `package.json` | Links to the packages of the engine, and short names for its tools |
+| `pnpm-workspace.yaml` | `packages: []`. It keeps the packages of the game apart from those of the engine, in case it lies in `games/` |
 | `scenes/*.yaml` | The scenes: [play-a-story-in-the-studio.md](play-a-story-in-the-studio.md) |
 | `stories/<name>/` | The stories: [start-a-story.md](start-a-story.md) |
 | `music/` | Recordings, lists of tracks and scripts that choose: [add-music-to-a-scene.md](add-music-to-a-scene.md). Not needed at the beginning |
@@ -28,7 +29,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
    cd ../my-game && node setup.ts
    ```
 
-   The folder may lie elsewhere too; the way to the engine is written into its files. The rest of the steps says what is in them, and helps with a game that has only a part of it.
+   The folder may lie elsewhere too; the way to the engine is written into its files. In `games/<name>` inside the engine it works as it does beside the engine, and the Studio has it in its list of [projects](manage-projects-in-the-studio.md). The rest of the steps says what is in them, and helps with a game that has only a part of it.
 
 2. Write `game.yaml`. The `id` keeps the saves of several games apart, so never change it once somebody plays.
 

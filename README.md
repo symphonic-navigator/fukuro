@@ -131,7 +131,9 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 
 **The story while you play:** **Story** (F2) shows everything a running story remembers, says what a quest waits for, and lets you jump ahead: set a state, tick off an objective, hand out an item. [How](docs/cookbook/play-from-the-middle.md).
 
-**Your own game:** `node scripts/new-game.ts ../my-game "My Game"` begins one; agents have the skill `new-game` for it. It lives in a folder or repository of its own, beside the engine, with `game.yaml`, `scenes`, `stories`, `code` and `content`. The Studio opens it, and `check` looks through all of it: [recipe](docs/cookbook/start-a-game.md).
+**Projects in the Studio:** the button **Projects** fetches a game from its repository, opens another one, gets the newest version of a game or of the engine, and sends your changes, all without a terminal. If two have changed the same place, it asks whose version counts, and nothing is lost. Fetched games lie in `games/`, which Git ignores. It works with `pnpm dev` and `pnpm studio`. [How](docs/cookbook/manage-projects-in-the-studio.md).
+
+**Your own game:** `node scripts/new-game.ts ../my-game "My Game"` begins one; agents have the skill `new-game` for it. It lives in a folder or repository of its own, beside the engine or in its folder `games`, with `game.yaml`, `scenes`, `stories`, `code` and `content`. The Studio opens it, and `check` looks through all of it: [recipe](docs/cookbook/start-a-game.md).
 
 **Working with an AI agent:** Fukuro is agentic first. [docs/cookbook](docs/cookbook/README.md) has a recipe for each thing that can be added, written so that an agent can follow it.
 

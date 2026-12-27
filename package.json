@@ -9,7 +9,7 @@
   "scripts": {
     "check": "pnpm typecheck && pnpm check:imports && pnpm validate && pnpm reference --check && pnpm story check && pnpm test",
     "dev": "pnpm --filter @fukuro/studio dev",
-    "studio": "pnpm --filter @fukuro/studio build && pnpm --filter @fukuro/desktop start",
+    "studio": "node scripts/studio.ts",
     "typecheck": "tsc -p tsconfig.json",
     "check:imports": "node scripts/check-imports.ts",
     "validate": "node scripts/validate.ts",
