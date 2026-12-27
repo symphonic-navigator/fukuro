@@ -64,7 +64,7 @@ export function HeroPage({ studio, id }: PageProps) {
         <h3>{about.name}</h3>
         <b className="g-great">{about.value}</b>
         {about.text && <p>{about.text}</p>}
-        {about.parts.length > 0 && <dl>{about.parts.map((part, i) => <div key={i} data-unused={part.counts ? undefined : ''} title={part.counts ? undefined : 'Something better of its kind is there already'}><dt>{part.label}{part.type !== 'untyped' && ` (${part.type})`}</dt><dd>{signed(part.value)}</dd></div>)}</dl>}
+        {about.parts.length > 0 && <dl>{about.parts.filter((it) => it.value !== 0).map((part, i) => <div key={i} data-unused={part.counts ? undefined : ''} title={part.counts ? undefined : 'Something better of its kind is there already'}><dt>{part.label}{part.type !== 'untyped' && ` (${part.type})`}</dt><dd>{signed(part.value)}</dd></div>)}</dl>}
       </aside>
       <Foot studio={studio} plain />
     </div>
