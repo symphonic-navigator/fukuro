@@ -276,7 +276,15 @@ export function checkContent(content: StoryContent): Problem[] {
     const stage = (ref: string, path: Path) => { if (!pick(q.stages, ref)) unknown(q, path, 'stage', ref, q.stages.map((s) => nameOf(s.id))) }
     q.stages.forEach((s, i) => {
       inner(q, s.id, ['stages', i])
-      s.objectives.forEach((o, j) => inner(q, o.id, ['stages', i, 'objectives', j]))
+      s.objectives.forEach((o, j) => {
+        inner(q, o.id, ['stages', i, 'objectives', j])
+        o.where?.forEach((id) => {
+          const [kind, path] = [kindOf(id), ['stages', i, 'objectives', j, 'where']]
+          // Everything else is the key of something in a scene, and only the game knows those.
+          if (kind === 'character' || kind === 'place' || kind === 'dialogue') checkRef(q, { kind, id, path, writes: false }, [])
+          else if (kind) say(q, path, 'error', 'no-place', `"${id}" is nowhere: it is no character, place or dialogue.`, 'Name who or what the player has to walk to, or a key of the scene.')
+        })
+      })
       if (s.objectives.every((o) => o.optional)) say(q, ['stages', i], 'error', 'nothing-required', `The stage "${s.id}" is done before it begins, because all its objectives are optional.`)
       s.then?.forEach((b, j) => {
         if (b.stage !== undefined) stage(b.stage, ['stages', i, 'then', j, 'stage'])

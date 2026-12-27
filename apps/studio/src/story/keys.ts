@@ -21,10 +21,23 @@ export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, r
     if (key === 'escape' || key === 'n') return once(() => tale.showCompany(false))
     return !['w', 'a', 's', 'd', 'q', 'e', 'enter', ' ', 'tab', 'shift'].includes(key) && !key.startsWith('arrow')
   }
+  if (tale.map) {
+    const { map } = tale
+    const onButton = (target as HTMLElement | null)?.tagName === 'BUTTON'
+    if (key === 'escape' || key === 'm') return once(() => tale.showMap(false))
+    if (key === 'tab') return (map.step(shiftKey ? -1 : 1), true)
+    if (key === 'enter' && !onButton) return once(() => void tale.goOnMap())
+    if (key === 'y') return once(() => tale.followMark())
+    if (key === '+' || key === '-') return (map.zoomBy(key === '+' ? 1.25 : 0.8), true)
+    if (key === 'pageup' || key === 'pagedown') return once(() => map.climb(key === 'pageup' ? 1 : -1))
+    // The keys for the camera move the map.
+    return !['w', 'a', 's', 'd', 'q', 'e', 'enter', ' ', 'shift'].includes(key) && !key.startsWith('arrow')
+  }
   if (key === 'j') return once(() => tale.showJournal())
   if (key === 'escape' && tale.journalOpen) return once(() => tale.showJournal(false))
   if (tale.fighting) return false
   if (key === 'u' && tale.roaming) return once(() => tale.showBag(true))
+  if (key === 'm' && tale.roaming) return once(() => tale.showMap(true))
   if (key === 'n' && tale.roaming) return once(() => tale.showCompany(true))
   const onButton = (target as HTMLElement | null)?.tagName === 'BUTTON' && !(target as HTMLElement).closest('.no-keys')
   const { talk, asking } = tale

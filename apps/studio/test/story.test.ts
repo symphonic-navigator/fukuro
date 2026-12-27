@@ -57,6 +57,9 @@ it('says what is wrong with a scene', async () => {
   const problems = async (from: string, to: string) => (await sceneProblems(gameFolder(elsewhere({ scene: (text) => { expect(text).toContain(from); return text.replace(from, to) } })))).join('\n')
   expect(await problems('character.regular', 'character.nobody')).toMatch(/odo is "character.nobody", whom the story does not know/)
   expect(await problems('dialogue.straw', 'dialogue.hay')).toMatch(/straw opens "dialogue.hay"/)
+  expect(await problems('sign: flame', 'sign: inferno')).toMatch(/landmark hearth has the sign "inferno", which nobody has drawn/)
+  // The quest says where the cellar is.
+  expect(await problems('key: cellar-door, name', 'key: trapdoor, name')).toMatch(/open-door~\w+ of quest.dry-cellar is at "cellar-door", and no scene of this story has that key/)
   expect(await problems('story: tavern', 'story: pub')).toMatch(/no story "pub". There are: tavern/)
   expect(await problems('at: [13, 11]', 'at: [12, 10]')).toMatch(/brana stands where pell stands/)
   expect(await problems('at: [13, 11]', 'at: [0, 5]')).toMatch(/brana stands in a wall/)

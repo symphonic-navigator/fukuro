@@ -7,6 +7,7 @@ import { gameCode } from './code-plugin.ts'
 import { files } from './files-plugin.ts'
 import { ENGINE, gameFolder } from './game-folder.ts'
 import { game } from './game-plugin.ts'
+import { maps } from './maps-plugin.ts'
 import { music } from './music-plugin.ts'
 import { painter } from './painter-plugin.ts'
 import { scenes } from './scenes-plugin.ts'
@@ -29,7 +30,7 @@ export default defineConfig({
   // Each game has its own, so that two of them can be open at once.
   cacheDir: `node_modules/.vite/${open.id}`,
   assetsInclude: ['**/*.glb'],
-  plugins: [react(), tailwind(), game(open), rulesData(open.content), scenes(open.scenes), files(open), stories(open.stories), music(open.music), gameCode(open.code), painter()],
+  plugins: [react(), tailwind(), game(open), rulesData(open.content), scenes(open.scenes), files(open), stories(open.stories), music(open.music), maps(open.maps), gameCode(open.code), painter()],
   // The code of a game lives in another folder and has to get the same React.
   resolve: { dedupe: ['react', 'react-dom'] },
   server: { fs: { allow: [ENGINE, open.dir] } },

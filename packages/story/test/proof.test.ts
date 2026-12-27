@@ -189,6 +189,8 @@ describe('read', () => {
     ['derived-written', option('summary: S, effects: [{ set: state.d, to: true }], to: hello').concat('---\n{ id: state.d, summary: D., owner: world, when: { held: item.key } }')],
     ['protected', option('to: hello').concat('---\n{ id: contribution.c, summary: C., to: { node: hello~aaaaaa }, remove: [bye~zzzzzz] }')],
     ['unknown-hook', option('hooks: [{ hook: nope }], to: hello')],
+    ['unknown-character', option('to: hello').concat(quest('stages: [{ id: s~stage1, objectives: [{ id: o~objec1, text: O, where: character.nobody, done: { held: item.key } }] }]\noutcomes: [{ id: ok }]\n'))],
+    ['no-place', option('to: hello').concat(quest('stages: [{ id: s~stage1, objectives: [{ id: o~objec1, text: O, where: [a-key, item.key], done: { held: item.key } }] }]\noutcomes: [{ id: ok }]\n'))],
     ['nothing-required', option('to: hello').concat(quest('stages: [{ id: s~stage1, objectives: [{ id: o~objec1, text: O, optional: true, done: { held: item.key } }] }]\noutcomes: [{ id: ok }]\n'))],
     ['main-can-end', option('to: hello').concat(quest(`main: true\n${FETCH}`).replace('here~give01', 'a~bbbbbb'))],
   ])('%s', (code, yaml) => {

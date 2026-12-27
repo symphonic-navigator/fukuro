@@ -11,7 +11,7 @@ type At = [number, number]
 /** What is known by its key. Stories and saves use these names, so nobody gets another one. */
 const KEYED = ['creatures', 'objects', 'secrets', 'groups', 'patrols', 'places', 'fights', 'music-areas'] as const
 /** One name among all of these: the ends of ways. */
-const ENDS = ['passages', 'spots', 'camps'] as const
+const ENDS = ['passages', 'spots', 'camps', 'landmarks'] as const
 
 /** Why these files cannot be played as one, as sentences. */
 export function regionFaults(scene: Scene, find: FindScene): string[] {
@@ -47,7 +47,7 @@ export function regionFaults(scene: Scene, find: FindScene): string[] {
     }
   }
   for (const kind of KEYED) twice([kind], `one of the ${kind}`)
-  twice(ENDS, 'a passage, spot or camp')
+  twice(ENDS, 'a passage, spot, camp or landmark')
   for (const it of there) for (const [name, faction] of Object.entries(it.scene.factions)) {
     const other = all.find((one) => one !== it && one.scene.factions[name] !== undefined && JSON.stringify(one.scene.factions[name]) !== JSON.stringify(faction))
     if (other) faults.push(`Regions: the faction "${name}" is described in two ways. Describe it once, or the same way everywhere.`)
@@ -86,7 +86,7 @@ function join(scene: Scene, regions: Scene[]): Scene {
   const factions = Object.assign({}, ...parts.map((part) => part.factions)) as Scene['factions']
   return {
     ...scene, regions: [], ...(land === undefined ? {} : { land }), ...(looks.length > 0 ? { parts: Object.fromEntries(looks) } : {}), factions,
-    'music-areas': every('music-areas'), walls: every('walls'), props: every('props'), difficult: every('difficult'), creatures: every('creatures'), secrets: every('secrets'), spots: every('spots'), camps: every('camps'),
+    'music-areas': every('music-areas'), walls: every('walls'), props: every('props'), difficult: every('difficult'), creatures: every('creatures'), secrets: every('secrets'), spots: every('spots'), camps: every('camps'), landmarks: every('landmarks'),
     passages: every('passages'), hills: every('hills'), floors: every('floors'), stairs: every('stairs'), objects: every('objects'), links: every('links'), groups: every('groups'), patrols: every('patrols'), places: every('places'), fights: every('fights'), items: every('items'),
   }
 }
@@ -111,7 +111,7 @@ function moved(scene: Scene, [dx, dy]: At, gone: ReadonlySet<string>, within: Re
   return {
     ...scene, creatures,
     walls: scene.walls.map(span), stairs: scene.stairs.map(span),
-    props: scene.props.map(at), secrets: scene.secrets.map(at), spots: scene.spots.map(at), camps: scene.camps.map(at), hills: scene.hills.map(at), floors: scene.floors.map(at),
+    props: scene.props.map(at), secrets: scene.secrets.map(at), spots: scene.spots.map(at), camps: scene.camps.map(at), landmarks: scene.landmarks.map(at), hills: scene.hills.map(at), floors: scene.floors.map(at),
     difficult: scene.difficult.map((key) => to(key.split(',').map(Number) as At).join()),
     passages: scene.passages.filter((p) => !region || !within.has(p.to)).map(at),
     objects: scene.objects.map((it) => ({ ...('from' in it ? span(it) : at(it)), ...('target' in it && it.target ? { target: spot(it.target) } : {}) }) as typeof it),

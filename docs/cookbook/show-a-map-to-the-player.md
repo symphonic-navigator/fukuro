@@ -1,47 +1,85 @@
-# Show a map to the player
+# Show players the map, and the way to a quest
 
-Use this to build a map window or a minimap. The engine remembers what the party has seen and hands out only that.
+Use this to put names on the map of a scene, to say where a quest goes on, to lay a picture under the map, or to change how map and arrow look. Between the fights the map opens with **Map**, with M, or with Back on a controller.
 
 ## Files
 
 | File | What you do there |
 |---|---|
-| your panel or window | `playerMap`, `wayOnMap` from `@fukuro/crpg` |
-| `scenes/<scene>.yaml` | `ground-name`, and `name` on floors, places and objects |
+| `scenes/<scene>.yaml` | `landmarks`, `map`, `ground-name`, and `name` on floors, places and objects |
+| `stories/<name>/*.yaml` | `where` at the objectives of a quest |
+| `maps/<scene>.webp` | The picture under the map. `pnpm game . map-picture` takes it |
+| `apps/studio/src/ui/PlayerMap.tsx`, `QuestPointer.tsx`, `player-map.css` | Only for another look |
 
 ## Steps
 
-1. Name the floors, so that the map can say where one is:
+1. Name what one would ask the way to. A landmark is only a name and a sign on the map; nothing in the scene changes.
+
+   <!-- from: scenes/dry-cellar-tavern.yaml -->
+   ```yaml
+   landmarks:
+     - { key: hearth, name: Hearth, at: [17.4, 1.5], sign: flame }
+   ```
+
+   `sign` is a symbol of `packages/ui/src/glyphs.ts`, for example `house`, `temple`, `tower`, `well`, `boat`, `tree`, `grave`, `mug`. Without one it is a pin. Another symbol: [add-a-symbol.md](add-a-symbol.md). People the party knows of, golden marks, camps, passages, chests and piles come onto the map by themselves.
+
+2. Say how much of it the party knows. `map: known` is the default: the lie of the land is there from the beginning, darker where nobody has been, and only what lies behind something secret stays covered. With `map: explored` one sees what one has walked past, as in a dungeon.
+
+3. Say where an objective can be done. It becomes a golden star on the map, and a small arrow at the feet of whoever goes first shows the way.
+
+   <!-- from: stories/tavern/dry-cellar.yaml -->
+   ```yaml
+   - { id: open-door~r86rw1, text: Get the cellar open, where: cellar-door, done: { state: state.cellar-open } }
+   ```
+
+   | `where` | Meaning |
+   |---|---|
+   | `character.innkeeper` | That person, wherever they are right now. Nobody is shown who hides or is not there |
+   | `cellar-door` | A spot, landmark, passage, camp, place, object or creature of a scene, by its key |
+   | `old-cellar/ladder` | The same, in this one scene, if several have the key |
+   | `[a, b]` | Several. The arrow takes the nearest |
+
+   If it is in another scene, the map shows the way there. Leave `where` out if the player shall search: then the journal says that nobody knows.
+
+4. Take the picture. It shows the scene straight from above, by day and without people. Take it again when the scene changes much.
+
+   ```sh
+   pnpm game . map-picture my-scene     # writes maps/my-scene.webp. Without a name: all scenes
+   ```
+
+   Without a picture the map is drawn from the squares. Any picture works, a painted one too: it has to show the whole scene, north up. Scenes that are [joined](join-scenes-without-a-seam.md) use the pictures of their regions, unless the joined scene has one of its own.
+
+5. Name the floors, if there are several. The map has a tab for each.
 
    <!-- from: scenes/broken-fort.yaml -->
    ```yaml
    ground-name: The yard
    ```
 
-2. Ask for the map. `floors` has the squares that are known, with walls beside them, and `spots`: heroes, things, camps, places, secrets that were found, piles of loot. `here` is the floor of whoever leads.
+6. Only for another look, or a window of your own: `playerMap` has everything that may be drawn: `floors` with `squares` (known ones, and `seen` if somebody has been there), `hidden` squares that a picture has to cover, and `spots`.
 
    <!-- from: packages/crpg/test/explore.test.ts -->
    ```ts
    const map = playerMap(t.world, t.deps)
    ```
 
-3. Let the player click on it. `wayOnMap` is null if there is no way, or if nobody knows of it. Then walk with the order `go`.
+   Where to go is a question without any drawing in it. `tale.pointer` says who is shown the way, in which direction it goes on (`toward`, one square long, along the real way around houses and over bridges), and how many squares are `left`. An arrow, a needle or a line of words can be made of it. `QuestPointer.tsx` is the arrow. The quest the player has picked is saved in `world.following`; the first main quest counts until they pick one.
 
-   <!-- from: packages/crpg/test/explore.test.ts -->
-   ```ts
-   expect(wayOnMap(t.world, t.deps, there)).toBeNull()
-   ```
-
-4. Nothing has to be saved. What is explored lies in the state of the running game, `world.explored`, one digit for every four squares.
+   What the map does (looking around, coming closer, stepping from mark to mark) is in `apps/studio/src/story/atlas.ts`, for all three ways of steering it.
 
 ## Check
 
 ```sh
-npx vitest run packages/crpg/test/explore.test.ts
+pnpm check                    # says if a landmark has an unknown sign, or a quest a place that is in no scene
+npx vitest run packages/crpg/test/explore.test.ts packages/crpg/test/goals.test.ts apps/studio/test/atlas.test.ts
+pnpm dev                      # Play, get a quest, press M and J
 ```
 
 ## Pitfalls
 
 - Never draw the map from the scene itself: it would show secret doors, hidden traps and rooms nobody has entered.
-- `Atlas` is for authors. It knows everything.
+- A landmark is on the map from the beginning, if the scene is `known`. Do not name what shall be a surprise.
+- Put a landmark beside the place where people of a quest stand, not on top of them. Their names would lie over each other.
+- `where` gives away where somebody is. The journal should say as much.
+- `Atlas` of `@fukuro/crpg` is for authors and knows everything. The one in `apps/studio/src/story` is the open map of the player.
 - The party explores while it walks. What happens in a fight is added when it takes its next step.

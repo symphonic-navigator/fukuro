@@ -12,6 +12,8 @@ import { GoodsWindow } from './Goods.tsx'
 import { HeldItem } from './item.tsx'
 import { HeroWindow } from './HeroWindow.tsx'
 import { Journal, Objectives } from './Journal.tsx'
+import { MapWindow as PlayerMap } from './PlayerMap.tsx'
+import { QuestPointer } from './QuestPointer.tsx'
 import { PadBar } from './PadBar.tsx'
 import { healthColor, personOf, pictureOf } from './people.tsx'
 import { PointerHint } from './Play.tsx'
@@ -29,6 +31,9 @@ export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)
   }, [studio, talking, showing])
+  // The picture for the map is there when somebody opens it.
+  const { scene } = tale.game.world
+  useEffect(() => { void studio.sheets(scene) }, [studio, scene])
   const complaint = tale.complaint ?? desk.complaint
   useEffect(() => {
     if (!complaint) return
@@ -38,13 +43,14 @@ export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
   if (showing) return <Curtain studio={studio} tale={tale} />
   return (
     <>
-      {!talking && !tale.goods && !tale.company && !tale.night && <><PlaceMarks studio={studio} tale={tale} /><Marks studio={studio} tale={tale} /></>}
-      {!talking && !tale.journalOpen && !tale.goods && !tale.company && !tale.night && !desk.page && <Tracker tale={tale} />}
+      {!talking && !tale.goods && !tale.map && !tale.company && !tale.night && <><PlaceMarks studio={studio} tale={tale} /><Marks studio={studio} tale={tale} />{!tale.journalOpen && !desk.page && <QuestPointer studio={studio} tale={tale} />}</>}
+      {!talking && !tale.journalOpen && !tale.goods && !tale.map && !tale.company && !tale.night && !desk.page && <Tracker tale={tale} />}
       <NewsList tale={tale} />
       {desk.page && !talking && <HeroWindow studio={studio} />}
       <HeldItem desk={desk} />
       {tale.journalOpen && <Journal tale={tale} />}
       {tale.goods && <GoodsWindow studio={studio} goods={tale.goods} />}
+      {tale.map && <PlayerMap studio={studio} tale={tale} map={tale.map} />}
       {tale.company && <CompanyWindow studio={studio} tale={tale} />}
       {tale.night && <NightOver studio={studio} tale={tale} />}
       {!talking && !tale.night && <PointerHint studio={studio} hint={tale.hint()} />}
@@ -53,7 +59,7 @@ export function Roam({ studio, tale }: { studio: Studio; tale: Tale }) {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)] justify-items-center gap-1.5 p-1.5">
         {tale.offer && !talking && <Offer tale={tale} />}
         {complaint && <p role="status" className="panel border-blood px-3 py-1 text-[#ff9d8c]">{complaint}</p>}
-        {talking ? <Talk studio={studio} tale={tale} /> : <Dock studio={studio} tale={tale} />}
+        {talking ? <Talk studio={studio} tale={tale} /> : !tale.map && <Dock studio={studio} tale={tale} />}
         <PadBar studio={studio} />
       </div>
     </>
@@ -96,6 +102,7 @@ function Dock({ studio, tale }: { studio: Studio; tale: Tale }) {
     <div className="dock pointer-events-none *:pointer-events-auto" data-pad="dock" data-ui-beside>
       <div className="flex flex-wrap justify-center gap-2" data-pad="bar" role="group" aria-label="What the party can do">
         <button className="btn" aria-pressed={tale.journalOpen} title="What there is to do (J)" onClick={() => tale.showJournal()}>Journal</button>
+        <button className="btn" title="Where everything is, and where the quests go on (M)" onClick={() => tale.showMap()}>Map</button>
         <button className="btn" aria-pressed={desk.page !== null} title="Skills, spells, numbers and gear (B)" onClick={() => desk.toggle()}>Book</button>
         <button className="btn" aria-pressed={tale.goods !== null} title="What everybody carries together (U)" onClick={() => tale.showBag()}>Bag</button>
         <button className="btn" aria-pressed={tale.company} title="Rest, and choose who comes along (N)" onClick={() => tale.showCompany()}>Company</button>
@@ -120,9 +127,9 @@ function Dock({ studio, tale }: { studio: Studio; tale: Tale }) {
     </div>
   )
 }
-/** The most important open quest, so that nobody has to look it up. */
+/** The quest the player follows, or else the most important open one, so that nobody has to look it up. */
 function Tracker({ tale }: { tale: Tale }) {
-  const [quest] = tale.journal.filter((q) => q.status === 'active').sort((a, b) => Number(b.main) - Number(a.main))
+  const quest = tale.following ?? tale.journal.filter((q) => q.status === 'active').sort((a, b) => Number(b.main) - Number(a.main))[0]
   if (!quest) return null
   return <button type="button" className="tracker" title="Open the journal (J)" onClick={() => tale.showJournal(true)}><b className="title text-2xl">{quest.name}</b><Objectives of={{ ...quest, objectives: quest.objectives.filter((o) => o.status === 'open') }} /></button>
 }

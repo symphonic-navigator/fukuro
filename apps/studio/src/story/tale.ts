@@ -2,9 +2,9 @@
 import {
   SEQUENCE_OUTCOME, INJURED, act, activeParty, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
-  seatOf,
+  seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
 } from '@fukuro/crpg'
-import { cutSquares, rememberWay, type Ground, type Location } from '@fukuro/world'
+import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
 import { checkKind, execute, facesOf, look, progressOf, seededDice, type AnyCommand, type Content, type GameState, leanOf, type Lean } from '@fukuro/rules'
 import type { CheckView, Effect, Game, Json, JournalEntry, OptionView, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
@@ -14,6 +14,7 @@ import { actorOf, SIDE_COLORS } from '../game/looks.ts'
 import type { FindsWays } from '../game/minds.ts'
 import type { Session } from '../game/session.ts'
 import { Showing, type SequenceCamera } from './showing.ts'
+import { Atlas, marksOf, type MapMark } from './atlas.ts'
 import { Counter, type Beside } from './goods.ts'
 
 /** The part of the stage a story needs; tests use a silent one. */
@@ -94,9 +95,25 @@ export interface TaleOptions {
   travel?: (journey: Journey) => Promise<string | null>
   /** What the story can show, by the name it starts it with. */
   sequences?: Readonly<Record<string, Sequence>>
+  /** The other scenes of the game, for quests that go on there. */
+  others?: OtherScenes
   /** Scripts of the game that have a say in what enemies do. */
   scripts?: readonly FightScript[]
 }
+/** Where the quest goes on that the player follows. An arrow, a needle or a line of words can be made of it; how it looks is not said here. */
+export interface Pointer {
+  goal: QuestGoal
+  /** Who is shown the way, and where they are in the picture. */
+  who: string
+  from: Point2
+  /** The way on from here, one square long. Along the real way, around houses and over bridges. */
+  toward: [number, number]
+  /** Squares left to walk. */
+  left: number
+}
+const onward = (way: Guide['way'], from: { x: number; y: number }) => { const { toward, left } = bearing(way, from); return { toward, left } }
+/** Seconds after which the way is looked at again, and squares one may stray from it. */
+const [LOOK_AGAIN, STRAYED] = [1, 1.5]
 export interface SavedTale { story: string; fighting: boolean; calm: { story: string } | null; /** Corners of squares, in saves from before people stood on places of their own. */ places?: Record<string, { x: number; y: number }> }
 export function readSavedTale(raw: unknown): SavedTale | undefined {
   const it = raw as Partial<SavedTale> | null | undefined
@@ -124,6 +141,8 @@ export class Tale {
   journalOpen = false
   /** The window with the bag, a chest or a shop. */
   goods: Counter | null = null
+  /** The map, while it is open. */
+  map: Atlas | null = null
   /** The window in which one rests and says who comes along. */
   company = false
   /** The night that is just over, until somebody gets up. */
@@ -246,7 +265,7 @@ export class Tale {
   /** The story has the camera. The player can only skip. */
   get showing(): boolean { return this.#showing !== null }
   /** People walk around, and nobody talks or fights. */
-  get roaming(): boolean { return !this.showing && !this.fighting && !this.talk && !this.asking && !this.busy && !this.goods && !this.company && !this.night && !this.leaving }
+  get roaming(): boolean { return !this.showing && !this.fighting && !this.talk && !this.asking && !this.busy && !this.goods && !this.map && !this.company && !this.night && !this.leaving }
   /** The squares nobody looks through, for the camera. */
   get walls(): ReadonlySet<string> { return new Set(cutSquares(this.deps.ground, { objects: this.now.world.objects }).map.walls) }
   get walking(): boolean { return this.#journey !== null }
@@ -821,6 +840,7 @@ export class Tale {
     }
     if (this.fighting) return
     this.#showing?.run.tick(seconds)
+    this.#sinceLook += seconds
     const speed = this.#o.speed?.() ?? 1
     if (this.roaming) {
       this.#spare += Math.min(0.25, seconds) * BEATS * (Number.isFinite(speed) ? speed : 20)
@@ -840,13 +860,18 @@ export class Tale {
     else this.#order({ do: 'pass', beats: 1 })
   }
   #pose(): void {
-    const share = this.roaming ? Math.min(1, this.#spare) : 1
     const speed = this.#o.speed?.() ?? 1
     this.#o.screen.pose(this.people.map((id): Pose => {
       const [now, old] = [this.places[id]!, this.#before[id] ?? this.places[id]!]
       const far = Math.hypot(now.x - old.x, now.y - old.y, (now.height - old.height) / 5)
-      return { id, x: old.x + (now.x - old.x) * share, y: old.y + (now.y - old.y) * share, height: old.height + (now.height - old.height) * share, facing: now.facing, pace: this.roaming && far > 0.01 && far < 1 ? far * BEATS * (Number.isFinite(speed) ? speed : 1) : 0, ...this.#seat(id) }
+      return { id, ...this.#between(id), facing: now.facing, pace: this.roaming && far > 0.01 && far < 1 ? far * BEATS * (Number.isFinite(speed) ? speed : 1) : 0, ...this.#seat(id) }
     }))
+  }
+  /** Where somebody is in the picture, between two beats. */
+  #between(id: string): { x: number; y: number; height: number } {
+    const share = this.roaming ? Math.min(1, this.#spare) : 1
+    const [now, old] = [this.places[id]!, this.#before[id] ?? this.places[id]!]
+    return { x: old.x + (now.x - old.x) * share, y: old.y + (now.y - old.y) * share, height: old.height + (now.height - old.height) * share }
   }
   #seat(id: string): Pick<ActorView, 'seat'> { const seat = this.fighting ? null : seatOf(this.now.world, this.scene, this.deps.ground, id); return seat ? { seat } : {} }
   #face(id: string, to: { x: number; y: number }): void {
@@ -1271,6 +1296,81 @@ export class Tale {
   showJournal(on = !this.journalOpen): void {
     this.journalOpen = on
     this.#o.changed()
+  }
+  // ---- the map, and the way to the quest ----
+
+  showMap(on = !this.map, quest: string | null = null): void {
+    if (on === (this.map !== null) || (on && !this.roaming)) return
+    if (on) {
+      this.#halt()
+      const { world } = this.game
+      const storeys = storeysOf(this.scene)
+      const map = playerMap(world, this.deps)
+      const marks = marksOf(map, this.questGoals, (at) => storeyAt(storeys, this.deps.ground.heightAt(at)))
+      this.map = new Atlas(map, marks, this.places[this.leader ?? ''] ?? { x: map.size[0] / 2, y: map.size[1] / 2 }, () => this.#o.changed())
+      const wanted = quest ?? this.following?.quest
+      if (wanted) this.map.show(wanted)
+    } else this.map = null
+    this.#o.changed()
+    // What the story has made of it waits until the window is closed.
+    if (!on) void this.#go()
+  }
+  /** Goes to what is picked on the map: beside somebody or something, or right there. */
+  async goOnMap(): Promise<void> {
+    const { map } = this
+    const at: { x: number; y: number; layer?: number } | null = map?.chosen?.at ?? map?.place ?? null
+    if (!map || !at) return
+    const { ground } = this.deps
+    const from = this.places[this.leader ?? '']
+    const layer = at.layer ?? map.map.floors[map.floor]!.squares.find((s) => s.x === Math.floor(at.x) && s.y === Math.floor(at.y))?.layer ?? 0
+    const to = from && placeNear(ground, { x: at.x, y: at.y, layer }, { objects: this.game.world.objects }, WALKER, { from, within: 6 })
+    this.showMap(false)
+    if (!to) return this.#complain('No way leads there yet')
+    await this.turnTo({ do: 'walk', to })
+  }
+  /** Follows the quest of the goal that is picked on the map, or lets go of it. */
+  followMark(): void {
+    const quest = this.map?.chosen?.quest
+    if (quest) this.followQuest(this.following?.quest === quest ? null : quest)
+  }
+  /** The quest the player follows, or null if they want to find everything on their own. */
+  get following(): JournalEntry | null { return followed(this.now.world, this.journal) }
+  /** Follows a quest from now on. Null: none. */
+  followQuest(quest: string | null): void {
+    this.#change((world) => ({ ...world, following: quest ?? NO_QUEST }))
+    this.#guide = null
+    this.#o.changed()
+  }
+  /** Where the open quests go on. */
+  get questGoals(): QuestGoal[] { return questGoals(this.now.world, this.deps, this.journal, this.#o.others) }
+  /** The way to the quest, as it was last looked for. Looking for it takes time, so it is done once in a while and not in every picture. */
+  #guide: { guide: Guide | null; leader: string; about: string } | null = null
+  #sinceLook: number = 0
+  #lookForWay(leader: string, at: Place): Guide | null {
+    if (this.#guide === null || this.#guide.leader !== leader || this.#sinceLook >= LOOK_AGAIN) {
+      this.#sinceLook = 0
+      const quest = this.following
+      const goals = quest ? questGoals(this.game.world, this.deps, [quest], this.#o.others) : []
+      // Nobody needs a new way as long as they walk along the old one and it still leads there.
+      const about = JSON.stringify(goals.map((g) => [g.objective, Math.round(g.at.x), Math.round(g.at.y), g.at.layer]))
+      const { guide: old, leader: who, about: before } = this.#guide ?? {}
+      if (who !== leader || before !== about || (old && bearing(old.way, at).off > STRAYED)) this.#guide = { guide: guideTo(this.game.world, this.deps, goals), leader, about }
+    }
+    return this.#guide!.guide
+  }
+  /** The whole way to the quest, for the map. */
+  get route(): Guide['way'] | null {
+    const at = this.leader === null ? undefined : this.places[this.leader]
+    return at ? (this.#lookForWay(this.leader!, at)?.way ?? null) : null
+  }
+  /** Which way the quest goes on. Null: nobody knows, or this is not the moment. */
+  get pointer(): Pointer | null {
+    const { leader } = this
+    const at = leader === null ? undefined : this.places[leader]
+    const guide = this.roaming && at ? this.#lookForWay(leader!, at) : null
+    if (!guide) return null
+    const from = this.#between(leader!)
+    return { goal: guide.goal, who: leader!, from, ...onward(guide.way, from) }
   }
   #add(kind: News['kind'], title: string, text: string): void { this.news = [...this.news, { id: ++this.#count, kind, title, text }].slice(-6) }
   /** What the party has learned since the last time, and who can go up a level now. */

@@ -6,16 +6,16 @@ stages:
   - id: get-in~mj5nz4
     journal: Hedda's beer is behind a locked door, and the key has been gone for a week. She has sausages left, and opinions.
     objectives:
-      - { id: open-door~r86rw1, text: Get the cellar open, done: { state: state.cellar-open } }
+      - { id: open-door~r86rw1, text: Get the cellar open, where: cellar-door, done: { state: state.cellar-open } }
       - { id: find-key~njhv7c, text: Find the key, optional: true, done: { obtained: item.cellar-key } }
   - id: rats~sr4pm6
     journal: The door is open, and something in there has been drinking for a week. It would rather not share.
     objectives:
-      - { id: get-rid-of-rats~j3qojb, text: Get rid of the rats, done: { state: state.rats-gone } }
+      - { id: get-rid-of-rats~j3qojb, text: Get rid of the rats, where: character.fat-rat, done: { state: state.rats-gone } }
   - id: tell-her~gvpmoo
     journal: The cellar is quiet. Hedda should hear about it.
     objectives:
-      - { id: tell-hedda~nunbn6, text: Tell Hedda, done: { any: [{ option: report~htpubk, was: chosen }, { option: report-broken~s1dqir, was: chosen }] } }
+      - { id: tell-hedda~nunbn6, text: Tell Hedda, where: character.innkeeper, done: { any: [{ option: report~htpubk, was: chosen }, { option: report-broken~s1dqir, was: chosen }] } }
     then:
       - { outcome: open-for-good, when: { all: [{ state: state.door-broken }, { state: state.door-forgiven, is: false }, { state: state.beer-on-the-house, is: false }] } }
       - { outcome: open-again }

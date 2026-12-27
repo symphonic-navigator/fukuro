@@ -50,8 +50,8 @@ export function sceneFaults(scene: Scene, ground: Ground, factions: Readonly<Rec
     }
   }
   const ends = new Set<string>()
-  for (const { key } of [...scene.passages, ...scene.spots, ...scene.camps]) {
-    if (ends.has(key)) faults.push(`Passages: "${key}" is the name of two passages, spots or camps. Nobody would know where to arrive.`)
+  for (const { key } of [...scene.passages, ...scene.spots, ...scene.camps, ...scene.landmarks]) {
+    if (ends.has(key)) faults.push(`Passages: "${key}" is the name of two passages, spots, camps or landmarks. Nobody would know which one is meant.`)
     ends.add(key)
   }
   for (const p of scene.passages) {

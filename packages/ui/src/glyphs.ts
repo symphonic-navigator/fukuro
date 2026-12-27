@@ -86,6 +86,16 @@ export const GLYPHS = {
   ring: ['o M16 12a8.5 8.5 0 1 0 .01 0Z', 'f M11 3h10l2 4-7 6-7-6Z', 'h M10 7h12'],
   done: ['o M5 17l8 8L27 7'],
   way: ['f M4 28V13a9 9 0 0 1 18 0v15h-4V13a5 5 0 0 0-10 0v15z', 'o M11 20h17M23 14l6 6-6 6'],
+  map: ['f M3 7l8-3v21l-8 3ZM12 4l8 3v21l-8-3ZM21 7l8-3v21l-8 3Z'],
+  pin: ['f M16 3a9 9 0 0 1 9 9c0 7-9 17-9 17S7 19 7 12a9 9 0 0 1 9-9Z', 'h M16 8a4 4 0 1 0 .01 0Z'],
+  house: ['f M16 4 30 16h-4v12H6V16H2Z', 'h M13 19h6v9h-6Z'],
+  tower: ['f M7 4h4v4h3V4h4v4h3V4h4v9h-3v15H10V13H7Z', 'h M14 20h4v8h-4Z'],
+  temple: ['f M15 2h2v3h3v2h-3v4l9 7v10H6V18l9-7V7h-3V5h3Z', 'h M14 21h4v7h-4Z'],
+  grave: ['f M8 28V13a8 8 0 0 1 16 0v15Z', 'h M16 10v9M12.5 13.500h7'],
+  tree: ['f M16 2a8 8 0 0 1 8 8 7 7 0 0 1-3 12h-3v7h-4v-7h-3A7 7 0 0 1 8 10a8 8 0 0 1 8-8Z'],
+  well: ['o M7 15V6h18v9M16 6v8', 'f M5 16h22l-2 12H7Z', 'f M13 11h6v4h-6Z'],
+  boat: ['f M3 20h26l-5 8H8ZM15 3v15H5ZM17 6l8 12h-8Z'],
+  mug: ['f M6 9h15v19H6Z', 'o M22 13h3c3 0 3 9 0 9h-3', 'f M5 9c0-6 6-6 7-3 3-3 9-1 9 3Z'],
   star: ['f M16 3l3.5 9H29l-7.5 6L24 28l-8-6-8 6 2.5-10L3 12h9.500Z'],
 } as const satisfies Record<string, readonly string[]>
 export type GlyphName = keyof typeof GLYPHS

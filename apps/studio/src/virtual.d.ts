@@ -28,6 +28,11 @@ declare module 'virtual:music' {
   }
   export default music
 }
+declare module 'virtual:maps' {
+  /** Pictures of scenes from above as data addresses, by the file of the scene. */
+  const pictures: Record<string, () => Promise<string>>
+  export default pictures
+}
 declare module 'virtual:game-code' {
   const game: {
     /** The default export of "code/index.ts", if there is one. */

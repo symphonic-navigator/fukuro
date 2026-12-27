@@ -36,7 +36,7 @@ A story is a folder with a `settings.yaml`. These recipes use `packages/story/ex
      - id: give-it
        journal: You have the mug. The regular is waiting at the counter.
        objectives:
-         - { id: gave-mug, text: Give it to him, done: { option: give-mug, was: chosen } }
+         - { id: gave-mug, text: Give it to him, where: character.witness, done: { option: give-mug, was: chosen } }
    outcomes:
      - { id: happy-regular, text: He has not put it down since. }
    ---
@@ -75,6 +75,8 @@ A story is a folder with a `settings.yaml`. These recipes use `packages/story/ex
    summary: Whoever talks to the regular hears about the mug.
    preflight: { on: talk, with: character.witness, redirect: dialogue.mug-talk }
    ```
+
+   `where` puts a star on the map and lets a small arrow show the way: [show-a-map-to-the-player.md](show-a-map-to-the-player.md). Leave it out if the player shall search.
 
 3. Think about how it can become impossible. The item can be sold, unless it is `story: true`. People can die: `needs` ends the quest with a reason, `otherwise: some-stage` goes on another way. Everything else is a lock-out: [close-a-quest.md](close-a-quest.md).
 

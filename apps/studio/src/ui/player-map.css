@@ -1,0 +1,44 @@
+/* The player's map, and the small arrow that shows the way. */
+.hero-window:has(> .player-map) { grid-template-columns: minmax(0, 1500px); bottom: 12px; }
+[data-pad-active] .hero-window:has(> .player-map) { bottom: 56px; }
+.player-map > header h2 { flex: 1; }
+.player-map > header nav { margin: 0; }
+.player-map > footer { display: flex; align-items: center; gap: 10px; min-height: 68px; }
+.player-map > footer b { color: var(--ui-ink); }
+.player-map-world { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--ui-ground); cursor: grab; touch-action: none; user-select: none; }
+.player-map-world:active { cursor: grabbing; }
+.player-map-land { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.player-map-land > * { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; }
+.player-map-land canvas[data-plain] { image-rendering: pixelated; }
+.player-map-land canvas[data-fog] { filter: blur(6px); }
+.player-map-land img[data-above] { opacity: .3; }
+.player-map-land polyline { fill: none; stroke: #ffd98a; stroke-width: 2.5px; vector-effect: non-scaling-stroke; stroke-dasharray: 1 7; stroke-linecap: round; opacity: .85; }
+.player-map-signs { position: absolute; inset: 0; pointer-events: none; }
+.player-map-signs button { position: absolute; left: -20px; top: -20px; display: grid; place-items: center; width: 40px; height: 40px; pointer-events: auto; cursor: pointer; }
+.player-map-signs button:is(:hover, [data-on]) { z-index: 3; }
+.player-map-signs b { display: grid; place-items: center; width: 28px; height: 28px; color: var(--ui-ink); background: #17100fd9; border: 1.5px solid var(--ui-line); border-radius: 50%; transition: scale .12s; }
+.player-map-signs button:is(:hover, [data-on]) :is(b, i) { scale: 1.25; }
+.player-map-signs [data-on] b { border-color: var(--ui-ink); }
+.player-map-signs i { width: 9px; height: 9px; background: var(--ui-tint); border: 2px solid var(--ui-ground); box-shadow: 0 0 0 1px var(--ui-tint); border-radius: 50%; transition: scale .12s; }
+.player-map-signs [data-kind=story] i { width: 12px; height: 12px; rotate: 45deg; border-radius: 0; background: #e3b96a; box-shadow: 0 0 0 1.5px #e3b96a; }
+.player-map-signs [data-kind=object] i { width: 6px; height: 6px; border-width: 1px; opacity: .7; }
+.player-map-signs [data-kind=hero] { z-index: 1; }
+.player-map-signs [data-kind=hero] i { background: var(--ui-good); box-shadow: 0 0 0 1.5px var(--ui-ink); }
+.player-map-signs [data-leads] { z-index: 2; }
+.player-map-signs [data-leads] i { width: 15px; height: 15px; box-shadow: 0 0 0 2px var(--ui-ink), 0 0 14px 3px var(--ui-good); }
+.player-map-signs [data-kind=passage] b { color: #e3b96a; border-color: #e3b96a99; }
+.player-map-signs [data-kind=goal] { z-index: 2; }
+.player-map-signs [data-kind=goal] b { width: 32px; height: 32px; color: #e3b96a; border-color: #e3b96a; }
+.player-map-signs [data-followed] b { color: var(--ui-ground); background: #ffd98a; box-shadow: 0 0 16px 2px #e3b96acc; }
+.player-map-signs span { position: absolute; top: calc(50% + 15px); width: max-content; max-width: 170px; padding: 0 5px; font: 700 14px/1.2 var(--ui-text); text-align: center; color: var(--ui-ink); text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 8px #000; opacity: 0; pointer-events: none; }
+.player-map-signs :is([data-kind=landmark], [data-kind=goal], [data-kind=passage], [data-kind=story], [data-on], :hover) span, .player-map-signs[data-close=true] button:not([data-kind=object], [data-kind=hero]) span { opacity: 1; }
+.player-map-pointer { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border: 2px solid var(--ui-ink); border-radius: 50%; box-shadow: 0 0 0 1.5px #000a, inset 0 0 0 1.5px #000a; pointer-events: none; }
+@media (max-width: 720px) { .player-map > footer { flex-wrap: wrap; } }
+
+.quest-pointer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.quest-pointer > div { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .5s; }
+.quest-pointer > [data-on=true] { opacity: .85; }
+.quest-pointer svg { display: block; margin: -13px; fill: #ffd98a; stroke: #17100f; stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; }
+.quest-pointer i { display: block; width: 11px; height: 11px; margin: -6px; rotate: 45deg; background: #ffd98a; border: 1.5px solid #17100f; box-shadow: 0 0 10px #e3b96a; animation: quest-mark 1.8s ease-in-out infinite alternate; }
+@keyframes quest-mark { from { translate: 0 -3px; } to { translate: 0 3px; } }
+@media (prefers-reduced-motion: reduce) { .quest-pointer i { animation: none; } }
