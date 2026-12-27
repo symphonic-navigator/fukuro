@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { KeyPad, PadReader, together } from '../src/index.ts'
+import { KEY_NAMES } from '../src/skin/frame.tsx'
 
 test('keys are the buttons of a window, once for each press', () => {
   const keys = new KeyPad()
@@ -56,4 +57,14 @@ test('a controller and the keys can be used together', () => {
   keys.press({ key: 'ArrowLeft' })
   const now = together(new PadReader().read([], 0.02), keys.read(0.02))
   expect([[...now.pressed], now.left.x, now.nav]).toEqual([['lb'], -1, 'left'])
+})
+
+test('every button that a window names has a key', () => {
+  const said = (['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'rs'] as const).map((button) => {
+    const name = KEY_NAMES[button]!
+    const keys = new KeyPad()
+    keys.press({ key: { Esc: 'Escape', '⇧Tab': 'Tab' }[name] ?? name, shiftKey: name.startsWith('⇧') })
+    return [...keys.read(0.02).pressed]
+  })
+  expect(said).toEqual([['a'], ['b'], ['x'], ['y'], ['lb'], ['rb'], ['lt'], ['rt'], ['rs']])
 })

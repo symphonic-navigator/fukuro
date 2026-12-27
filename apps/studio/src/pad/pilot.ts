@@ -103,8 +103,8 @@ export class Pilot {
     }
     this.#calm = Math.max(0, this.#calm - dt)
     this.#notice()
-    // The first key only shows where one is, unless there is just one thing to do.
-    if (fresh) this.#calm = this.#oneWay ? 0 : STARTLED
+    // The first Enter only shows where one is, unless there is just one thing to do. Keys that stand in the line below mean what they say at once.
+    if (fresh) this.#calm = now.pressed.has('a') && !this.#oneWay ? STARTLED : 0
     if (wheel) this.#spin(wheel.kind, now)
     else {
       const { tale } = this.#studio

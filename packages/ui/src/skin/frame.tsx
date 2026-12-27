@@ -65,7 +65,7 @@ export const Rule = () => <Frame kind="rule" className="ui-line" />
 export const Heading = ({ children, sub }: { children: ReactNode; sub?: ReactNode }) => <header className="ui-heading"><h2>{children}</h2>{sub && <p>{sub}</p>}</header>
 
 /** The keys of a keyboard that do what a button of a controller does. */
-export const KEY_NAMES: Partial<Record<Control, string>> = { a: 'Enter', b: 'Esc', x: 'X', y: 'Y', lb: 'Q', rb: 'E', lt: '⇧Tab', rt: 'Tab', back: 'M', start: 'Esc', 'left-stick': '← ↑ ↓ →', dpad: '← ↑ ↓ →' }
+export const KEY_NAMES: Partial<Record<Control, string>> = { a: 'Enter', b: 'Esc', x: 'X', y: 'Y', lb: 'Q', rb: 'E', lt: '⇧Tab', rt: 'Tab', rs: 'C', back: 'M', start: 'Esc', 'left-stick': '← ↑ ↓ →', dpad: '← ↑ ↓ →' }
 /** A button of whatever the player holds right now. `always`: of the controller, whatever they hold. */
 export function Cap({ name, type, held = false, always = false }: { name: Control; type: PadType; held?: boolean; always?: boolean }) {
   const hand = useHand()
@@ -86,7 +86,7 @@ export function Hints({ hints, type, holding, words, onPress }: { hints: Hint[];
         // Nothing to press, and no key that does it: then it says nothing.
         if (hand !== 'pad' && stick && !h.controls.some((c) => KEY_NAMES[c])) return null
         return (
-          <button type="button" tabIndex={-1} key={h.controls.join() + h.words} disabled={stick || !onPress} onMouseDown={(event) => event.preventDefault()} onClick={() => onPress?.(h.controls[0]!, h.hold)}>
+          <button type="button" tabIndex={-1} data-stick={stick || undefined} key={h.controls.join() + h.words} disabled={stick || !onPress} onMouseDown={(event) => event.preventDefault()} onClick={() => onPress?.(h.controls[0]!, h.hold)}>
             {h.controls.map((c) => <Cap key={c} name={c} type={type} held={h.hold} />)}<span data-holding={(h.hold && holding && h.controls.includes(holding)) || undefined}>{h.hold ? `Hold: ${h.words}` : h.words}</span>
           </button>
         )
