@@ -1,6 +1,6 @@
 // Every asset on one table, to look at. Open /gallery.html, with ?gl for WebGL 2 and ?mood=day.
 // ?monsters shows every creature that has a look, ?monsters=devil,wolf those with these words in their names.
-// ?poses=figure.brana&weapon=greatsword shows one figure frozen in all its poses.
+// ?poses=figure.brana&weapon=greatsword shows one figure frozen in all its poses. &look.<option>=… sets anything a look can say, such as look.shape=weight 1.
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { HERO_ASSETS } from '@fukuro/assets-heroes'
 import { Catalog, Stage, type ActorView, type FigureAsset, type Look, type Mood, type PoseName, type QualityChoice } from '@fukuro/render'
@@ -12,7 +12,7 @@ const assets = [...BASE_ASSETS, ...HERO_ASSETS]
 /** A figure that stands still in the middle of a pose. */
 const frozen: FigureAsset = {
   id: 'figure.frozen', name: 'Frozen', group: 'figure',
-  loading: () => (assets.find((a) => a.id === query.get('poses')) as FigureAsset).loading?.() ?? null,
+  loading: (look) => (assets.find((a) => a.id === query.get('poses')) as FigureAsset).loading?.(look) ?? null,
   build(look) {
     const figure = (assets.find((a) => a.id === query.get('poses')) as FigureAsset).build(look)
     return { ...figure, pose: () => figure.pose(look['pose'] as PoseName, Number(look['t'])) }
@@ -56,7 +56,7 @@ if (query.has('poses')) {
   const poses = (query.get('names')?.split(',') ?? ['idle', 'walk', 'swing', 'shoot', 'hurt', 'dodge']) as PoseName[]
   poses.forEach((pose, row) => {
     for (let i = 0; i < 8; i++) {
-      const look: Look = { asset: 'figure.frozen', pose, t: i / (pose === 'walk' ? 10 : 7), weapon: query.get('weapon') ?? 'greatsword' }
+      const look: Look = { asset: 'figure.frozen', pose, t: i / (pose === 'walk' ? 10 : 7), weapon: query.get('weapon') ?? 'greatsword', ...Object.fromEntries([...query].filter(([key]) => key.startsWith('look.')).map(([key, value]) => [key.slice(5), value])) }
       actors.push({ id: `${pose} ${i}`, label: '', look, space: 1, at: { x: 1 + i * 2, y: 1 + row * 2 }, color: '#4aa3ff', posture: 'standing', facing: Number(query.get('facing') ?? 45) })
     }
   })

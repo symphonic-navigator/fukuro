@@ -39,7 +39,7 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
 
   // ---- who gets where ----
   // Whatever has a lock that can be opened will be opened some time.
-  const keys = scene.objects.filter((o) => o['key-item'] !== undefined || o.dc !== undefined || scene.objects.some((l) => l.kind === 'lever' && l.does.some((d) => d.set === o.key))).map((o) => o.key)
+  const keys = scene.objects.filter((o) => o['key-item'] !== undefined || o.dc !== undefined || scene.objects.some((l) => [...(l.kind === 'lever' ? l.does : []), ...(l['with-item']?.does ?? [])].some((d) => d.set === o.key))).map((o) => o.key)
   const now = { objects: atlas.objects }
   const party = atlas.entrance
   const walker = (key: string) => walkerOf(world.game, content, world.ids[key]!, { keys, opens: true })
@@ -106,9 +106,22 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
     const what = `"${object.key}"`
     if ('hidden' in object && typeof object.hidden === 'string' && !secrets.includes(object.hidden)) say('fault', 'unknown-secret', where, `${what} is known once "${object.hidden}" is found, which is no secret here.${among(secrets)}`)
     if ('breaks' in object && object.breaks) action(where, `${what}, when it breaks,`, object.breaks.action)
+    const { 'key-item': key, 'with-item': put } = object
+    for (const item of new Set([key, put?.item])) {
+      if (item === undefined) continue
+      if (!item.startsWith('item.') || !content.has(item)) { say('fault', 'unknown-item', where, `${what} waits for "${item}", which is no item.`); continue }
+      const { fits, price } = content.item(item)
+      if (item === key && fits === undefined && price !== undefined) say('hint', 'key-for-sale', where, `The key to ${what} is ${item}, and merchants buy it. Give it "fits: one", or "fits: many" if it shall stay.`)
+      if (fits === 'one' && scene.objects.slice(0, scene.objects.indexOf(object)).some((o) => o['key-item'] === item || o['with-item']?.item === item)) say('hint', 'key-for-two', where, `${item} is used up by the first thing it is used on, but ${what} is not the only one that waits for it. Give it "fits: many", or let the party find as many of them.`)
+    }
+    for (const { set, to } of put?.does ?? []) {
+      const other = objects.get(set)
+      if (!other) say('fault', 'unknown-object', where, `${what} sets "${set}", which is not among the objects.${among([...objects.keys()])}`)
+      else if (!STATES[other.kind].includes(to)) say('fault', 'no-such-state', where, `${what} sets ${set} to "${to}". A ${other.kind} is ${STATES[other.kind].join(' or ')}.`)
+    }
     if (object.kind === 'lever') for (const { set, to } of object.does) { const other = objects.get(set); if (other && !STATES[other.kind].includes(to)) say('fault', 'no-such-state', where, `${what} sets ${set} to "${to}". A ${other.kind} is ${STATES[other.kind].join(' or ')}.`) }
     if (object.kind !== 'lever' && object.kind !== 'device') continue
-    if (object.kind === 'device' && object.action === undefined && object.breaks === undefined) say('hint', 'does-nothing', where, `${nameOfObject(object)} ${what} does nothing. Give it an "action", or make it a prop.`)
+    if (object.kind === 'device' && object.action === undefined && object.breaks === undefined && put === undefined) say('hint', 'does-nothing', where, `${nameOfObject(object)} ${what} does nothing. Give it an "action", or make it a prop.`)
     if (action(where, what, object.action) && object.worth === undefined && !canBeJudged(content.action(object.action!), { content })) say('hint', 'cannot-be-judged', where, `No mind can tell what ${what} is good for. Give it a "worth", in hit points.`)
     if (object.target && (object.target[0] < 0 || object.target[1] < 0 || object.target[0] > scene.size[0] || object.target[1] > scene.size[1])) say('fault', 'outside', where, `${what} aims outside of the scene.`)
   }

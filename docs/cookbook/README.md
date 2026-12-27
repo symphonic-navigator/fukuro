@@ -21,6 +21,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Show players what enemies have in mind | [let-heroes-read-minds.md](let-heroes-read-minds.md) |
 | Put names on the players' map, show the way to a quest, lay a picture under the map | [show-a-map-to-the-player.md](show-a-map-to-the-player.md) |
 | Build a boss | [build-a-boss.md](build-a-boss.md) |
+| Let a key open something and vanish, or let an item be put to a thing | [use-an-item-on-a-thing.md](use-an-item-on-a-thing.md) |
 | Add a chest, loot on an enemy, or the stash at home | [add-loot.md](add-loot.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
 | Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
@@ -70,6 +71,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let code choose the music | [add-a-music-script.md](add-a-music-script.md) |
 | Give a person or a creature a 3D model with movements | [add-a-creature-model.md](add-a-creature-model.md) |
 | Let the player make a hero: classes, looks, hairstyles, voices | [let-the-player-make-a-hero.md](let-the-player-make-a-hero.md) |
+| Add a slider, clothes, a hairstyle or a kind of face for people made of one body | [shape-people-from-one-body.md](shape-people-from-one-body.md) |
 | Design a whole place: a cave, a room, with doors that follow the story | [design-a-place.md](design-a-place.md) |
 | Add a quest | [add-a-quest.md](add-a-quest.md) |
 | See and change a quest in the Studio, with clicks instead of YAML | [write-a-quest-in-the-studio.md](write-a-quest-in-the-studio.md) |

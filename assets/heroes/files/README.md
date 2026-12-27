@@ -1,8 +1,8 @@
 # Models, voices and music
 
-Models (`brana.glb`), voices (`brana-strike-1.mp3`, `line-<ID>.mp3`) and music (`music-tavern.mp3`) belong here. They are not in the repository.
+Models (`brana.glb`), voices (`brana-strike-1.mp3`, `line-<ID>.mp3`) people whom sliders can shape (`person.body`, `person-<clothes or hair>.body`) and music (`music-tavern.mp3`) belong here. They are not in the repository.
 
-Everything works without them: a figure built by code stands in, and nothing sounds. Recipes: [models](../../../docs/cookbook/add-a-creature-model.md), [voices](../../../docs/cookbook/give-a-story-voices.md), [music](../../../docs/cookbook/add-music-to-a-scene.md).
+Everything works without them: a figure built by code stands in, and nothing sounds. Recipes: [people from one body](../../../docs/cookbook/shape-people-from-one-body.md), [models](../../../docs/cookbook/add-a-creature-model.md), [voices](../../../docs/cookbook/give-a-story-voices.md), [music](../../../docs/cookbook/add-music-to-a-scene.md).
 
 ## A model
 

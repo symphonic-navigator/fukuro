@@ -65,6 +65,10 @@ span.ui-frame { display: block; }
 .ui-choice { display: grid; grid-template-columns: minmax(calc(8 * var(--u)), 1fr) minmax(0, 1.5fr); user-select: none; }
 .ui-choice-value { display: flex; align-items: center; justify-content: space-between; gap: calc(0.6 * var(--u)); }
 .ui-choice-shown { flex: 1; display: flex; justify-content: center; align-items: baseline; gap: calc(0.6 * var(--u)); text-align: center; font-weight: 700; }
+.ui-slide-track { position: relative; flex: 1; height: calc(2.6 * var(--u)); cursor: pointer; touch-action: pan-y; background: linear-gradient(#ffffff38, #ffffff38) center / 100% calc(0.22 * var(--u)) no-repeat; margin-inline: calc(0.8 * var(--u)); }
+.ui-slide-track i { position: absolute; top: 50%; translate: -50% -50%; pointer-events: none; } .ui-slide-track .usual { width: calc(0.16 * var(--u)); height: calc(0.9 * var(--u)); background: #ffffff70; }
+.ui-slide-track .here { width: calc(1.35 * var(--u)); height: calc(1.35 * var(--u)); border-radius: 50%; background: var(--ink, #e9dcc0); box-shadow: 0 0 0 calc(0.18 * var(--u)) #0b1719, 0 calc(0.1 * var(--u)) calc(0.5 * var(--u)) #000a; } .ui-slide:is([data-pad-on], :focus-visible, :hover) .here { background: var(--lamp); }
+.ui-slide-shown { width: calc(4.4 * var(--u)); text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ui-choice-note { grid-column: 1 / -1; margin-top: calc(-0.5 * var(--u)); font-size: calc(1.05 * var(--u)); color: var(--soft); }
 .ui-arrow { display: grid; place-items: center; width: calc(1.9 * var(--u)); height: calc(2.2 * var(--u)); border-radius: calc(0.3 * var(--u)); font: 700 calc(1.9 * var(--u)) / 1 var(--ui-text); color: var(--soft); }
 .ui-choice[data-pad-on] .ui-arrow { color: var(--lamp); } .ui-arrow:hover { background: #ffffff22; }

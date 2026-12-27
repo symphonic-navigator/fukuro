@@ -69,6 +69,7 @@ hooks: [{ hook: rare-goods }]
 - What the party has sold stays on the shelf and can be bought back. The last deals can be undone until the shop closes. **(call)**
 - Merchants always have enough money. **(call)**
 - Items of the story marked `story: true` cannot be sold or left lying around.
+- What belongs to a thing in the world, such as a key, is used at one click, is used up by that, and cannot be sold. **[Chris, 2026-12-27]** `fits: many` keeps it, for master keys. **(call)** A key whose lock was opened in another way is not carried on either. **(call)**
 - A dialogue opens the shop with `{ start: trade, with: { merchant: merchant.apothecary } }`. Whoever has a shop and no dialogue opens it when one talks to them. `preflight` with `on: trade` can forbid it.
 - Stories pay with `{ do: earn, with: { gold: 50 } }` and `{ do: pay, with: { gold: 5 } }`, and ask with `{ fact: money, of: main, at-least: 5 }`.
 

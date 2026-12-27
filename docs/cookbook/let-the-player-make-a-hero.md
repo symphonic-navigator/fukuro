@@ -8,7 +8,8 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
 |---|---|
 | `scenes/<name>.yaml` | `chosen` at the hero whom the player makes |
 | `packages/rules-data/src/kinds.ts` | The ways to begin: a class with scores, feats, skills, spells and gear |
-| `assets/heroes/src/hair.ts` | Hairstyles and beards |
+| `assets/heroes/src/person.ts` | Clothes, hairstyles, colors of eyes. See [shape-people-from-one-body.md](shape-people-from-one-body.md) |
+| `assets/heroes/src/hair.ts` | Beards, and hair for the older figures |
 | `apps/studio/src/game/making.ts` | Colors, figures, usual names, points for the scores |
 | `assets/heroes/files/hero-<name>-<moment>-1.mp3` | Voices to choose from. Not in the repository |
 
@@ -31,10 +32,12 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
 
    <!-- from: packages/rules-data/src/kinds.ts -->
    ```ts
-       scores: { str: 16, dex: 14, con: 14, int: 10, wis: 12, cha: 8 }, freeScore: 'str', cloth: '#7d2430',
+       scores: { str: 16, dex: 14, con: 14, int: 10, wis: 12, cha: 8 }, freeScore: 'str', cloth: '#7d2430', outfit: 'leather',
    ```
 
-5. A new hairstyle is an entry in `HAIR`, a beard one in `BEARDS`: how many locks, how long and wide, and where they flow. They grow on the head of every figure.
+   `outfit` beside it is the id of the clothes this class begins with.
+
+5. Sliders, clothes, hairstyles and kinds of faces have [a recipe of their own](shape-people-from-one-body.md). A new beard is an entry in `BEARDS`: how many locks, how long and wide, and where they flow. It grows on every face, whatever the sliders say.
 
    <!-- from: assets/heroes/src/hair.ts -->
    ```ts
@@ -46,10 +49,10 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
 7. The looks can be written for any hero of a scene, made by a player or not. They are a field of `hero` where it is written out:
 
    ```yaml
-   looks: { figure: figure.woman, style: bun, hair: '#a5522a', skin: '#c98f66', cloth: '#2f4f43' }
+   looks: { figure: figure.person-woman, shape: 'height 172, weight 0.35', style: topknot, hair: '#a5522a', skin: '#c98f66', outfit: traveller, cloth: '#2f4f43' }
    ```
 
-   `figure.man` can have a `beard` (`short`, `full`). Without `looks`, a hero looks like their class.
+   `figure.person-man` can have a `beard` (`short`, `full`). Without `looks`, a hero looks like their class.
 
 ## Check
 
@@ -58,11 +61,12 @@ npx vitest run packages/rules-data/test/kinds.test.ts assets/heroes apps/studio/
 pnpm dev       # open "The festival green", press "Make the hero"
 ```
 
-All of it works with a controller: LB and RB turn the four pages, left and right change a value, the right stick turns the hero and comes closer.
+All of it works with a controller: LB and RB turn the six pages, left and right change a value, the right stick turns the hero and comes closer.
 
 ## Pitfalls
 
-- The figures `figure.man` and `figure.woman` are model files that are not in the repository. Without them a figure built by code stands there, and hairstyles don't show.
+- The body, clothes and hair are files that are not in the repository. Without them a figure built by code stands there, and sliders don't show.
+- `figure.man` and `figure.woman` are the figures from before there were sliders. Saves with them still load, and the editor turns them into the new ones.
 - The player makes one hero. The check of the scene tells you if there are two.
 - Give the scene a hero of the level at which the game begins: the editor makes heroes of level 1.
 - A game cannot bring ways to begin of its own yet; they are in the engine for all games.

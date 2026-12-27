@@ -1,0 +1,114 @@
+// People whom sliders can shape. One body is everybody; which clothes and hair there are stands here, and their files lie in `files/`.
+import { BASE_ASSETS, heldWeapon, TWO_HANDED } from '@fukuro/assets-base'
+import { BodyFile, carriers, follow, readShape, startShape, type BodyInfo, type Start, type WornInfo } from '@fukuro/body'
+import { figureSkin, personFigure, Wardrobe, type FigureAsset, type Grown, type Look, type ModelInfo, type PersonLook } from '@fukuro/render'
+import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardMaterial, Vector3, type Material } from 'three/webgpu'
+import { MAN, shieldAt } from './figures.ts'
+import { fileBytes, hasFile } from './files.ts'
+import { BEARDS, growHair, scalpOf, type HairStyle } from './hair.ts'
+
+/** Clothes, with the colors they have when nobody chooses others. Each has a file `person-<id>.body`. */
+export const CLOTHES = [
+  { id: 'traveller', name: 'Traveller', main: '#5b6b34', second: '#3a4350' }, { id: 'leather', name: 'Leather armor', main: '#3a2a22', second: '#a9adb3' }, { id: 'mage-coat', name: 'Mage coat', main: '#26407c', second: '#c9ccd2' },
+] as const
+/** Hair, each with a file of its own too. */
+export const PERSON_HAIR = [{ id: 'tousled', name: 'Tousled crop' }, { id: 'wavy', name: 'Wavy bob' }, { id: 'half-up', name: 'Long, half up' }, { id: 'topknot', name: 'Topknot' }] as const
+export const EYES = ['#5a3a20', '#7d6a2e', '#4f7a45', '#3f73a6', '#6f7f8c', '#7b56a8', '#c98a1e'] as const
+/** The two figures to begin with. Both are the same body. */
+export const PEOPLE = { 'figure.person-woman': { name: 'Woman', start: 'woman', clothes: 'traveller', hair: 'half-up' }, 'figure.person-man': { name: 'Man', start: 'man', clothes: 'leather', hair: 'tousled' } } as const satisfies Record<string, { name: string; start: Start; clothes: string; hair: string }>
+export type PersonId = keyof typeof PEOPLE
+export const isPerson = (figure: unknown): figure is PersonId => typeof figure === 'string' && figure in PEOPLE
+
+/** Which piece of which clip a pose is. The clips are in the file of the body. */
+const POSES: Parameters<typeof personFigure>[2] = { poses: MAN.poses, seconds: MAN.seconds!, bones: MAN.bones, carry: MAN.carry! }
+const text = (value: unknown, usual: string): string => (typeof value === 'string' && value !== '' ? value : usual)
+const oneOf = (list: readonly { id: string }[], value: unknown, usual: string): string => (value === 'none' || value === 'shaved' ? '' : list.some((it) => it.id === value) ? value as string : usual)
+
+/** Reads a look, whatever is in it. What is missing or unknown is as usual. */
+export function personOf(look: Readonly<Record<string, unknown>>, id: PersonId): PersonLook & { start: Start; beard: string | null } {
+  const { start, clothes: usualClothes, hair: usualHair } = PEOPLE[id]
+  const clothes = oneOf(CLOTHES, look['clothes'], usualClothes)
+  const usual = CLOTHES.find((it) => it.id === clothes) ?? CLOTHES[0]
+  return {
+    start, shape: readShape(look['shape'], start), clothes, hair: oneOf(PERSON_HAIR, look['style'], usualHair),
+    colors: { skin: text(look['skin'], '#e0ab88'), eyes: text(look['eyes'], EYES[2]), hair: text(look['brows'], text(look['hair'], '#6b3a1e')), main: text(look['cloth'], usual.main), second: text(look['trim'], usual.second) },
+    beard: BEARDS.some((it) => it.id === look['beardStyle']) ? look['beardStyle'] as string : null,
+  }
+}
+
+// Files come once, for whoever needs them first.
+let wardrobe: Wardrobe | null = null
+const coming = new Map<string, Promise<void>>()
+const bodyFile = 'person.body'
+const fileOf = (name: string) => `person-${name}.body`
+function bring(name: string): Promise<void> {
+  const known = coming.get(name)
+  if (known) return known
+  const get = async () => {
+    if (name === '') { wardrobe = await Wardrobe.open(new BodyFile<BodyInfo>(await fileBytes(bodyFile))); return }
+    const [, bytes] = await Promise.all([bring(''), fileBytes(fileOf(name))])
+    await wardrobe!.add(new BodyFile<WornInfo>(bytes))
+  }
+  const promise = get()
+  coming.set(name, promise)
+  return promise
+}
+/** The names of what this look needs and what is not there yet. */
+const missing = ({ clothes, hair }: PersonLook) => [...(wardrobe ? [] : ['']), ...[clothes, hair].filter((name) => name !== '' && hasFile(fileOf(name)) && !wardrobe?.has(name))]
+
+const beards = new Map<string, { geometry: BufferGeometry; near: Uint16Array; share: Uint8Array; from: Float32Array; moved: Float32Array }>()
+const materials = new Map<string, Material>()
+/** A beard grows on the face that a man has to begin with. From there it goes along with the skin below it. */
+function beardOn(clothes: Wardrobe, style: HairStyle, color: string): Grown {
+  if (!beards.has(style.id)) {
+    const { shaper } = clothes
+    const { place, moved, joints } = shaper.shape(startShape('man'))
+    const { info } = shaper.file
+    const [point, corners] = [shaper.file.raw(info.point), shaper.file.raw(info.triangles)]
+    // The bone of the head begins as high as the chin.
+    const chin = joints['Head']![1] + 0.004
+    const at = (corner: number) => new Vector3().fromArray(place, point[corner]! * 3)
+    const head: Vector3[] = []
+    for (let t = 0; t < corners.length; t += 3) { const three = [0, 1, 2].map((k) => at(corners[t + k]!)); if (three.every((p) => p.y > chin)) head.push(...three) }
+    const geometry = growHair(style, scalpOf(head))
+    const from = Float32Array.from(geometry.getAttribute('position').array)
+    beards.set(style.id, { geometry, from, moved, ...carriers(from, place) })
+  }
+  const { geometry, near, share, from, moved: usual } = beards.get(style.id)!
+  if (!materials.has(color)) materials.set(color, figureSkin(new MeshStandardMaterial({ color, roughness: 0.5, vertexColors: true, side: DoubleSide })))
+  return (moved) => {
+    const own = geometry.clone()
+    own.setAttribute('position', new BufferAttribute(follow(from, near, share, moved.map((n, i) => n - usual[i]!)), 3))
+    return { bone: 'Head', thing: new Mesh(own, materials.get(color)!) }
+  }
+}
+
+function person(id: PersonId): FigureAsset {
+  const standIn = BASE_ASSETS.find((asset): asset is FigureAsset => asset.id === 'figure.humanoid' && asset.group === 'figure')!
+  return {
+    id, name: PEOPLE[id].name, group: 'figure',
+    loading(look) {
+      if (!hasFile(bodyFile)) return null
+      const names = missing(personOf(look, id))
+      return names.length === 0 ? null : Promise.all(names.map(bring)).then(() => {})
+    },
+    build(look: Look) {
+      const { colors, beard, ...who } = personOf(look, id)
+      // Nobody stands there undressed while a file is on its way.
+      if (!wardrobe || missing({ ...who, colors }).length > 0) return standIn.build({ ...look, asset: standIn.id, horns: undefined })
+      const kind = (look['weapon'] as string | null | undefined) ?? null
+      const thing = kind ? heldWeapon(kind, (look['weaponGlow'] as string | null | undefined) ?? undefined) : null
+      const held = kind === 'bow' ? { left: thing } : { right: thing, both: kind !== null && TWO_HANDED.has(kind), stands: kind === 'staff' }
+      const shield = look['shield'] as 'round' | null | undefined
+      const chin = BEARDS.find((it) => it.id === beard)
+      return personFigure(wardrobe, { ...who, colors }, POSES, held, Number(look['height'] ?? 1), {
+        ...(look['calm'] ? { calm: 0.12 } : {}), fists: { left: Boolean(shield) },
+        grown: [
+          ...(chin ? [beardOn(wardrobe, chin, text(look['beard'], colors.hair))] : []),
+          ...(shield ? [(_moved: Float32Array, joints: Record<string, [number, number, number]>, scale: number) => ({ bone: 'LeftForeArm', thing: shieldAt(new Vector3(...joints['LeftForeArm']!), new Vector3(...joints['LeftHand']!), scale, shield, colors.main) })] : []),
+        ],
+      })
+    },
+  }
+}
+export const PERSON_ASSETS: FigureAsset[] = [person('figure.person-woman'), person('figure.person-man')]

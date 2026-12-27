@@ -1,5 +1,6 @@
 // How creatures look: from who they are and what they wear to the options of a figure.
 import { look, sizeOf, SPACE, type Content, type CreatureState, type GameState, type World } from '@fukuro/rules'
+import { isPerson } from '@fukuro/assets-heroes'
 import type { ActorView, Look } from '@fukuro/render'
 
 const HUMANOID = 'figure.humanoid'
@@ -58,11 +59,12 @@ const VOICES: Record<string, string> = { 'creature.dire-rat': 'rat' }
 /** People with a figure and a voice of their own, by name. */
 const PEOPLE: Record<string, { figure: string; voice: string }> = { Brana: { figure: 'figure.brana', voice: 'brana' }, Hedda: { figure: 'figure.hedda', voice: 'hedda' } }
 const person = (creature: CreatureState) => (creature.definition ? undefined : creature.looks ? { figure: creature.looks['figure'], voice: creature.looks['voice'] } : PEOPLE[creature.name])
-/** What somebody made in the editor: "figure", "skin", "cloth", "hair" and "style", "beard" and "voice". Beards have the color of the hair. */
-function made({ skin, cloth, hair, style, beard }: Record<string, string> = {}): Partial<Look> {
+/** What somebody made in the editor. Beards and brows have the color of the hair. `eyes`, `trim`, `outfit` and `shape` are for the figures that sliders can shape. */
+function made({ figure, skin, cloth, hair, style, beard, eyes, trim, outfit, shape }: Record<string, string> = {}): Partial<Look> {
   return {
     ...(skin ? { skin } : {}), ...(cloth ? { cloth, hat: 'none', cloak: null } : {}), ...(hair ? { hair: style === 'shaved' ? null : hair } : {}), ...(style ? { style } : {}),
     ...(hair && beard && beard !== 'none' ? { beard: hair, beardStyle: beard } : {}),
+    ...(isPerson(figure) ? Object.fromEntries(Object.entries({ brows: hair, eyes, trim, clothes: outfit, shape }).filter(([, value]) => value)) : {}),
   } as Partial<Look>
 }
 export const voiceOf = (creature: CreatureState | undefined): string | null => (creature && (creature.definition ? VOICES[creature.definition] : person(creature)?.voice)) ?? null

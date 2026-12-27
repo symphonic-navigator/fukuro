@@ -1,0 +1,5 @@
+id: item.brass-key
+name: Brass Key
+text: A small key with a worn bow. It fits one lock, and stays there.
+slot: none
+fits: one

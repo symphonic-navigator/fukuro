@@ -35,6 +35,8 @@ export interface HeroKind {
   equipment: ItemSpec[]
   /** The color of their clothes, for a start. */
   cloth?: string
+  /** What they wear, for a start. Whoever draws them knows the words. */
+  outfit?: string
 }
 export interface Making {
   name: string

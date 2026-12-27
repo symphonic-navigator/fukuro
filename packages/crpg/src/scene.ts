@@ -167,10 +167,21 @@ const LEVER_STATES = ['up', 'down'] as const
 const THING_STATES = ['ready', 'broken'] as const
 export const OBJECT_STATES = [...DOOR_STATES, ...LEVER_STATES, ...THING_STATES] as const
 export type ObjectState = (typeof OBJECT_STATES)[number]
+const Sets = z.strictObject({ set: z.string(), to: z.enum(OBJECT_STATES) })
 const Thing = {
   key: z.string(), name: z.string().optional(), height: Height,
-  /** The item that opens it. */
+  /** The item that unlocks it. It is used up by that, unless the item says "fits: many". */
   'key-item': z.string().optional(),
+  /** An item that can be put to it, such as a ruby into the eye of a statue. It is used up by that, unless the item says "fits: many". */
+  'with-item': z.strictObject({
+    item: z.string(),
+    /** What players read, such as "Put the ruby in". */
+    words: z.string().min(1).optional(),
+    /** What players read as long as they don't have it, such as "An eye is missing". */
+    without: z.string().min(1).optional(),
+    /** What changes then. Once all of it is so, the item is not asked for any more. Without it, only the story hears of it, each time. */
+    does: z.array(Sets).default([]),
+  }).optional(),
   /** How hard the lock is to pick. Without it nobody can. */
   dc: z.number().int().optional(),
 }
@@ -209,7 +220,7 @@ export const SceneObjectSchema = z.discriminatedUnion('kind', [
     /** In gold pieces. */
     money: z.number().min(0).default(0),
   }),
-  z.strictObject({ kind: z.literal('lever'), ...Thing, asset: z.string().default('prop.lever'), at: Where, turn: z.number().default(0), state: z.enum(LEVER_STATES).default('up'), does: z.array(z.strictObject({ set: z.string(), to: z.enum(OBJECT_STATES) })).default([]), ...InFight }),
+  z.strictObject({ kind: z.literal('lever'), ...Thing, asset: z.string().default('prop.lever'), at: Where, turn: z.number().default(0), state: z.enum(LEVER_STATES).default('up'), does: z.array(Sets).default([]), ...InFight }),
   // Whoever breaks it gets what is in it: oil, powder, bees.
   z.strictObject({ kind: z.literal('barrel'), ...Thing, asset: z.string().default('prop.barrel'), at: Where, turn: z.number().default(0), state: z.enum(THING_STATES).default('ready'), breaks: Breaks.prefault({ hp: 5 }), hidden: InFight.hidden }),
   // Something to work with in a fight: a catapult, an altar, a bell.

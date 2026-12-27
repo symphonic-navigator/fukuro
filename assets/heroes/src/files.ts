@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 // Models and recordings. They lie in `files/` and may be missing: they are not part of the repository.
-const found = import.meta.glob<string>('../files/*.{glb,mp3}', { query: '?inline', import: 'default' })
+const found = import.meta.glob<string>('../files/*.{glb,body,mp3}', { query: '?inline', import: 'default' })
 
 export const fileNames = (): string[] => Object.keys(found).map((path) => path.slice('../files/'.length))
 export const hasFile = (name: string): boolean => `../files/${name}` in found

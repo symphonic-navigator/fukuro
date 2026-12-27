@@ -54,7 +54,7 @@ Use this when somebody shall buy and sell, with prices of their own, or with goo
    | `articles` | Other terms for one item or a group, also for things the merchant only buys. `refuses` is what they say instead of buying |
    | `restock` | The shelves are full again after so much time |
 
-2. Things of the rules, such as `item.longsword`, have a price already. A thing of your own needs one, like the tonic above, or nobody buys it.
+2. Things of the rules, such as `item.longsword`, have a price already. A thing of your own needs one, like the tonic above, or nobody buys it. Keys and the like (`fits` on the item) are never bought.
 
 3. Open the shop from a dialogue. `then` says where the conversation goes on once the window closes. A merchant whose character has no dialogue opens the shop at a click, without this step.
 

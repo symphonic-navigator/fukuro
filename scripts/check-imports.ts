@@ -6,7 +6,9 @@ const root = new URL('..', import.meta.url).pathname
 const allowed: Record<string, string[]> = {
   'packages/rules': [],
   // Only for what is measured the same way on both sides, such as hills. It knows no rules either.
-  'packages/render': ['@fukuro/world'],
+  'packages/render': ['@fukuro/world', '@fukuro/body'],
+  // One body for everybody. It neither draws nor knows rules.
+  'packages/body': [],
   'packages/ui': [],
   'packages/rules-data': ['@fukuro/rules'],
   'packages/portraits': [],
@@ -17,7 +19,7 @@ const allowed: Record<string, string[]> = {
   'packages/blackbox': [],
   'packages/game': ['@fukuro/crpg', '@fukuro/render', '@fukuro/story'],
   'assets/base': ['@fukuro/render'],
-  'assets/heroes': ['@fukuro/render', '@fukuro/assets-base'],
+  'assets/heroes': ['@fukuro/render', '@fukuro/assets-base', '@fukuro/body'],
 }
 /** Tests and examples may use the real content, and the rules that read a landscape. */
 const allowedInTests: Record<string, string[]> = { 'packages/mind': ['@fukuro/rules-data'], 'packages/crpg': ['@fukuro/rules-data'], 'assets/base': ['@fukuro/crpg'] }
