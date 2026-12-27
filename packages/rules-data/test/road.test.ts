@@ -28,7 +28,7 @@ describe('without a fight', () => {
   })
   it('a spell that takes a round in a fight is simply done', () => {
     const { t, brana, iselin } = setup()
-    t.edit((w) => { w.creature(iselin).spellbooks['class.wizard']!.prepared.push({ spell: 'action.enlarge-person', level: 1, used: false }); w.touch() })
+    t.edit((w) => { w.creature(iselin).spellbooks['class.wizard']!.prepared.find((p) => p.level === 1)!.spell = 'action.enlarge-person'; w.touch() })
     t.do(spell(iselin, 'enlarge-person', 1, [brana]))
     expect(t.happened('applied').map((e) => e.target)).toContain(brana)
   })
