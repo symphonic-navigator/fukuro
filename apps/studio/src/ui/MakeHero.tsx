@@ -1,6 +1,6 @@
 // The player makes a hero. The first scene of the game is the background, and the hero already stands in it. All thinking is done in game/making.ts.
 import { heroVoices, takesOf } from '@fukuro/assets-heroes'
-import { looksOf, look, ABILITIES, ABILITY_NAMES, picksOf, PRONOUNS } from '@fukuro/rules'
+import { looksOf, look, ABILITIES, ABILITY_NAMES, picksOf } from '@fukuro/rules'
 import { Portrait } from '@fukuro/ui'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { BEARD_STYLES, CLOTHS, FIGURES, HAIRS, HIGHEST, LONGEST_NAME, LOWEST, POINTS, SKINS, STYLES, type Making } from '../game/making.ts'
@@ -8,12 +8,11 @@ import { faceOf } from '../game/symbols.ts'
 import { playFile } from '../sound.ts'
 import { content, type Studio } from '../studio.ts'
 import { PadBar } from './PadBar.tsx'
-import { Pick, signed } from './parts.tsx'
+import { signed } from './parts.tsx'
 import { PortraitWindow } from './PortraitWindow.tsx'
 import './making.css'
 
 const PAGES = [{ id: 'who', name: 'Hero' }, { id: 'looks', name: 'Looks' }, { id: 'scores', name: 'Abilities' }] as const
-const WORDS = { she: 'she, her', he: 'he, him', they: 'they, them' }
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 const modifier = (score: number) => Math.floor((score - 10) / 2)
 
@@ -94,7 +93,6 @@ function Who({ studio, making }: { studio: Studio; making: Making }) {
         <div>
           <label>Name<input className="field title" value={choice.name} maxLength={LONGEST_NAME} autoComplete="off" spellCheck={false} onChange={(event) => making.set({ name: event.target.value })} /></label>
           <div className="making-row" role="group" aria-label="Figure">{FIGURES.map((it) => <button key={it.id} type="button" className="btn" aria-pressed={choice.looks.figure === it.id} onClick={() => making.figure(it.id)}>{it.name}</button>)}</div>
-          <Pick label="Others say" value={choice.pronoun} options={PRONOUNS.map((it) => ({ value: it, label: `Others say ${WORDS[it]}` }))} onPick={(it) => making.set({ pronoun: it as 'she' })} />
         </div>
       </div>
       {painting && (

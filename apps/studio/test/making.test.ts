@@ -13,9 +13,9 @@ const scene = (chosen: SceneCreature['chosen'] = true): Scene => SceneSchema.par
   { key: 'guard', hero: hero('fighter', 2, 'Guard'), side: 'bystanders', at: [1, 1] },
   { key: 'me', hero: { ...hero('fighter', 1, 'Nobody'), ancestry: 'ancestry.human' }, chosen, at: [3, 3], money: 5 },
 ] })
-function start(chosen?: SceneCreature['chosen']) {
+function start(chosen?: SceneCreature['chosen'], from = scene(chosen)) {
   const ends: (Scene | null)[] = []
-  const making = new Making(scene(chosen), { content, kinds: HERO_KINDS, changed: () => {}, done: (it) => ends.push(it) })
+  const making = new Making(from, { content, kinds: HERO_KINDS, changed: () => {}, done: (it) => ends.push(it) })
   return { making, ends }
 }
 
@@ -57,13 +57,19 @@ describe('the player makes a hero', () => {
     look(state, content, (w) => expect(lookOf(w, ids['me']!).asset).toBe('figure.woman'))
     expect(voiceOf(state.creatures[ids['me']!])).not.toBe('brana')
   })
-  it('the words follow the figure until somebody chooses others', () => {
+  it('the pronouns follow the figure, whatever the scene says', () => {
     const { making } = start()
+    const pronoun = () => making.scene.creatures.find((c) => c.key === 'me')!.hero!.pronoun
+    expect(pronoun()).toBe('she')
     making.figure('figure.man')
-    expect(making.choice.pronoun).toBe('he')
-    making.set({ pronoun: 'they' })
+    expect(pronoun()).toBe('he')
     making.figure('figure.woman')
-    expect(making.choice.pronoun).toBe('they')
+    expect(pronoun()).toBe('she')
+    const other = scene()
+    other.creatures.find((c) => c.key === 'me')!.hero!.pronoun = 'they'
+    const { making: theirs } = start(true, other)
+    theirs.figure('figure.man')
+    expect(theirs.scene.creatures.find((c) => c.key === 'me')!.hero!.pronoun).toBe('he')
   })
   it('clothes change with the class until somebody chooses others', () => {
     const { making } = start()
