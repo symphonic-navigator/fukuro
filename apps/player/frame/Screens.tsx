@@ -2,6 +2,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { GameStyles, ScreenView } from '@fukuro/game/view'
 import { Hud, Pace } from '../../studio/src/ui/App.tsx'
+import { MakeHero } from '../../studio/src/ui/MakeHero.tsx'
 import { Play } from '../../studio/src/ui/Play.tsx'
 import { Roam } from '../../studio/src/ui/Roam.tsx'
 import { LostPicture, News, Reports } from '../../studio/src/ui/Reports.tsx'
@@ -23,6 +24,7 @@ export function Screens(all: Shown) {
   useSyncExternalStore(studio.subscribe, studio.version)
   useSyncExternalStore(around.subscribe, around.version)
   const { notice, mode } = studio
+  const making = studio.making !== null
   const [reports, setReports] = useState(false)
   const showReports = () => { studio.news = null; setReports(true) }
   const { page } = player
@@ -35,12 +37,12 @@ export function Screens(all: Shown) {
   }, [notice, studio])
   // Behind the title nothing covers the table but the menu at its side.
   useEffect(() => {
-    if (mode !== 'edit') return
+    if (mode !== 'edit' || making) return
     const cover = () => screens.now ? studio.cover(0, 0, 0, 0) : studio.cover(innerWidth > innerHeight ? Math.min(380, innerWidth * 0.4) : 0, 0, 0, 0)
     cover()
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)
-  }, [mode, studio, screens, screens.now])
+  }, [mode, studio, screens, screens.now, making])
   return (
     <div className="game" data-playing={player.playing || undefined}>
       <GameStyles css={code.css} />
@@ -54,7 +56,8 @@ export function Screens(all: Shown) {
         </div>
       )}
       {screens.now && <ScreenView screens={screens} calls={calls} />}
-      {page === 'title' && !screens.now && <Title {...all} onReports={showReports} />}
+      {studio.making && <MakeHero studio={studio} making={studio.making} />}
+      {page === 'title' && !screens.now && !studio.making && <Title {...all} onReports={showReports} />}
       {page === 'pause' && !screens.now && <Pause {...all} />}
       {page === 'options' && <Options {...all} onReports={showReports} />}
       {page === 'saves' && <Saves {...all} />}

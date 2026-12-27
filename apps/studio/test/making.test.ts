@@ -1,0 +1,102 @@
+import { prepare, SceneSchema, type Scene } from '@fukuro/crpg'
+import { look } from '@fukuro/rules'
+import { hero, HERO_KINDS } from '@fukuro/rules-data'
+import { loadRules } from '@fukuro/rules-data/node'
+import { describe, expect, it } from 'vitest'
+import { faceOf } from '../src/game/symbols.ts'
+import { lookOf, voiceOf } from '../src/game/looks.ts'
+import { CLOTHS, chosenIn, Making } from '../src/game/making.ts'
+import { readScene, writeScene } from '../src/scene-file.ts'
+
+const content = loadRules()
+const scene = (chosen: boolean | string[] = true): Scene => SceneSchema.parse({ name: 'Jetty', size: [8, 8], creatures: [
+  { key: 'guard', hero: hero('fighter', 2, 'Guard'), side: 'bystanders', at: [1, 1] },
+  { key: 'me', hero: { ...hero('fighter', 1, 'Nobody'), ancestry: 'ancestry.human' }, chosen, at: [3, 3], money: 5 },
+] })
+function start(chosen?: boolean | string[]) {
+  const ends: (Scene | null)[] = []
+  const making = new Making(scene(chosen), { content, kinds: HERO_KINDS, changed: () => {}, done: (it) => ends.push(it) })
+  return { making, ends }
+}
+
+describe('the player makes a hero', () => {
+  it('finds the hero who is left to the player', () => {
+    expect(chosenIn(scene())?.key).toBe('me')
+    expect(chosenIn(scene(false))).toBeNull()
+  })
+  it('begins with a complete hero, so that nobody has to choose anything', () => {
+    const { making, ends } = start()
+    expect([making.choice.name, making.choice.kind, making.left, making.wrong]).toEqual(['Nobody', 'fighter', 0, null])
+    making.begin()
+    const me = ends[0]!.creatures.find((c) => c.key === 'me')!
+    // What the scene says about them stays.
+    expect(me).toMatchObject({ at: [3, 3], money: 5, hero: { name: 'Nobody', looks: { figure: 'figure.woman' } } })
+    expect(ends[0]!.creatures[0]).toEqual(scene().creatures[0])
+  })
+  it('puts name, words, class and looks into the scene, and they come back from its file', () => {
+    const { making, ends } = start()
+    making.set({ name: '  Mira ' })
+    making.kind('wizard')
+    making.look({ skin: '#553322', hair: '#16110f', style: 'bun' })
+    making.begin()
+    const text = writeScene(ends[0]!, () => undefined)
+    const read = readScene(text, content)
+    if (!read.ok) throw new Error(read.problem)
+    const { state, ids } = prepare(read.scene, content)
+    const creature = state.creatures[ids['me']!]!
+    expect(creature).toMatchObject({ name: 'Mira', pronoun: 'she', side: 'heroes', controller: 'player', progressions: [{ id: 'class.wizard', level: 1 }] })
+    look(state, content, (w) => {
+      expect(lookOf(w, creature.id)).toMatchObject({ asset: 'figure.woman', skin: '#553322', hair: '#16110f', style: 'bun', weapon: 'staff' })
+      expect(faceOf(w, creature.id)).toMatchObject({ skin: '#553322', hair: '#16110f' })
+    })
+  })
+  it('a hero who is called like somebody else does not look like them', () => {
+    const { making } = start()
+    making.set({ name: 'Brana' })
+    const { state, ids } = making.prepared
+    look(state, content, (w) => expect(lookOf(w, ids['me']!).asset).toBe('figure.woman'))
+    expect(voiceOf(state.creatures[ids['me']!])).not.toBe('brana')
+  })
+  it('the words follow the figure until somebody chooses others', () => {
+    const { making } = start()
+    making.figure('figure.man')
+    expect(making.choice.pronoun).toBe('he')
+    making.set({ pronoun: 'they' })
+    making.figure('figure.woman')
+    expect(making.choice.pronoun).toBe('they')
+  })
+  it('clothes change with the class until somebody chooses others', () => {
+    const { making } = start()
+    making.kind('rogue')
+    expect(making.choice.looks.cloth).toBe('#2f4f43')
+    making.look({ cloth: CLOTHS[7]! })
+    making.kind('cleric')
+    expect(making.choice.looks.cloth).toBe(CLOTHS[7])
+  })
+  it('scores cost points, and there are only 20', () => {
+    const { making } = start()
+    // Fighter: Strength 16, and 18 with the choice of a human. 17 would cost 3 more points.
+    expect([making.total('str'), making.canStep('str', 1)]).toEqual([18, false])
+    making.step('dex', -1)
+    expect(making.left).toBe(2)
+    making.step('dex', -1)
+    expect([making.left, making.canStep('str', 1)]).toEqual([3, true])
+    making.step('str', 1)
+    expect([making.left, making.total('str')]).toEqual([0, 19])
+    making.usual()
+    expect([making.left, making.total('str')]).toEqual([0, 18])
+  })
+  it('does not begin without a name', () => {
+    const { making, ends } = start()
+    making.set({ name: ' ' })
+    expect(making.wrong).toContain('name')
+    making.begin()
+    expect(ends).toEqual([])
+    making.cancel()
+    expect(ends).toEqual([null])
+  })
+  it('a scene can allow only some classes', () => {
+    const { making } = start(['rogue', 'cleric'])
+    expect([making.kinds.map((k) => k.id), making.choice.kind]).toEqual([['rogue', 'cleric'], 'rogue'])
+  })
+})

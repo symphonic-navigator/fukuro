@@ -70,12 +70,12 @@ function closeExtra(): boolean {
   ;(top as HTMLDialogElement).close()
   return true
 }
-studio.menu = { get showing() { return player.pages.length > 0 || own.showing }, toggle: () => player.toggle(), back: () => (closeExtra() ? undefined : own.showing && player.pages.length <= 1 ? own.back() : player.back()) }
+studio.menu = { get showing() { return player.pages.length > 0 || own.showing }, toggle: () => player.toggle(), back: () => (closeExtra() ? undefined : studio.making ? studio.making.cancel() : own.showing && player.pages.length <= 1 ? own.back() : player.back()) }
 
 const fit = ({ top, right, bottom, left }: Insets) => { for (const [side, n] of Object.entries({ top, right, bottom, left })) document.documentElement.style.setProperty(`--inset-${side}`, `${n}px`) }
 fit(start.insets)
 link.listen((news) => {
-  if (news.news === 'back') player.back()
+  if (news.news === 'back') { if (studio.making) studio.making.cancel(); else player.back() }
   else if (news.news === 'insets') fit(news.insets)
   else if (news.news === 'leave') void player.hide(true).finally(() => link.tell({ do: 'saved' }))
   else {

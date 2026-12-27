@@ -12,6 +12,10 @@ export function sceneFaults(scene: Scene, ground: Ground, factions: Readonly<Rec
   const known = new Set([...Object.keys(scene.factions), ...Object.keys(factions)].map(nameOf))
   const nobody = (where: string, key: string) => { if (!keys.has(key)) faults.push(`${where}: there is no creature "${key}" in this scene.`) }
   const homes = new Map<string, string>()
+  const chosen = scene.creatures.filter((c) => c.chosen)
+  for (const { key, hero } of chosen) if (!hero) faults.push(`"${key}" has "chosen", but the player can only make a hero.`)
+  const made = chosen.filter((c) => c.hero).map((c) => `"${c.key}"`)
+  if (made.length > 1) faults.push(`The player can only make one hero, but ${made.slice(0, -1).join(', ')} and ${made.at(-1)} have "chosen". Only ${made[0]} is asked for.`)
   for (const group of scene.groups) {
     const where = `Group "${group.key}"`
     for (const key of group.members) {

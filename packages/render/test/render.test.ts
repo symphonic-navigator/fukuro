@@ -20,6 +20,17 @@ test('a wall somebody stands in front of hides nobody, however close they are', 
   // The camera is outside.
   expect(isBehind(v(19.3, 10), v(28, 12), ...door)).toBe(false)
 })
+test('what the camera looks at can be higher for a while', () => {
+  const camera = new TableCamera()
+  const back = camera.push()
+  camera.jump()
+  const before = camera.camera.position.y
+  camera.raise = 0.5
+  camera.jump()
+  expect(camera.camera.position.y).toBeCloseTo(before + 0.5)
+  back()
+  expect(camera.raise).toBe(0)
+})
 test('the camera stays over the table', () => {
   const camera = new TableCamera()
   camera.setBounds([10, 6])

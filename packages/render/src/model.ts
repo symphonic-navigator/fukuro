@@ -1,6 +1,6 @@
 // Figures from model files: a skinned mesh with clips, moved by the same poses as the figures built by code.
-import { AnimationClip, Group, MathUtils, Matrix4, Mesh, MeshStandardMaterial, MeshStandardNodeMaterial, Object3D, Quaternion, QuaternionKeyframeTrack, SkinnedMesh, Vector3, type Interpolant, type Material } from 'three/webgpu'
-import { abs, dot, float, max, mix, normalView, normalWorld, normalize, positionView, texture, vec3, vertexColor } from 'three/tsl'
+import { AnimationClip, Color, Group, MathUtils, Matrix4, Mesh, MeshStandardMaterial, MeshStandardNodeMaterial, NoColorSpace, Object3D, Quaternion, QuaternionKeyframeTrack, SkinnedMesh, Vector3, type Interpolant, type Material, type Node } from 'three/webgpu'
+import { abs, dot, float, max, mix, normalView, normalWorld, normalize, positionView, smoothstep, texture, uniform, vec3, vertexColor } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { LASTING, type Figure, type PoseName } from './catalog.ts'
@@ -20,14 +20,19 @@ export interface ModelInfo {
   bones: { hips: string; right: string; left: string; feet?: [string, string] }
   /** Where things lie in the hands, measured on the model as it stands in the file. Without it: at the wrist. */
   grips?: { right: Grip; left: Grip }
+  /** The colors of hair, skin and cloth in the picture itself, if the file says where they are (`assets/heroes/tools/mask.ts`). Only then they can get others. */
+  own?: Record<Part, string>
   /** Where a long weapon points while its owner walks, or it would swing with the arm. */
   carry?: Triple
 }
+/** What of a figure can have another color. */
+export type Part = 'hair' | 'skin' | 'cloth'
+export type Tints = Partial<Record<Part, string>>
 /** A place, where a thing held there points, and where the edge of a blade looks. */
 export interface Grip { at: Triple; up: Triple; edge: Triple }
 type Triple = [number, number, number]
-interface Sampled { duration: number; tracks: { bone: string; turn: Interpolant }[]; hips: Interpolant | null; /** Where the hips belong so that the feet stand around the middle. */ stand?: Vector3 }
-export interface Model { scene: Object3D; scale: number; clips: Map<string, Sampled>; info: ModelInfo; /** Grips as seen from their bones. */ grips: { right: Matrix4; left: Matrix4 } }
+interface Sampled { duration: number; tracks: { bone: string; turn: Interpolant }[]; hips: Interpolant | null; /** The most usual pose of the clip, by bone. */ middle?: Map<string, Quaternion>; /** Where the hips belong so that the feet stand around the middle. */ stand?: Vector3 }
+export interface Model { scene: Object3D; scale: number; clips: Map<string, Sampled>; info: ModelInfo; /** Grips as seen from their bones. */ grips: { right: Matrix4; left: Matrix4 }; /** The materials of the file that can get other colors, by mesh, and those made of them. */ files: Map<string, Material>; tinted: Map<string, Material> }
 
 export function clipTime(use: ClipUse, duration: number, name: PoseName, t: number): number {
   const { from = 0, to = duration, rate = 1 } = use
@@ -49,11 +54,14 @@ export async function readModel(bytes: ArrayBuffer, info: ModelInfo): Promise<Mo
 }
 export function modelOf(scene: Object3D, animations: AnimationClip[], info: ModelInfo): Model {
   let [low, high] = [Infinity, -Infinity]
+  const files = new Map<string, Material>()
   scene.updateMatrixWorld(true)
   scene.traverse((child) => {
     if (!(child instanceof Mesh)) return
     child.geometry.userData['shared'] = true
-    child.material = figureSkin(child.material as Material)
+    const old = child.material as MeshStandardMaterial
+    child.material = figureSkin(old)
+    if (info.own && old.emissiveMap) files.set(child.name, old)
     // The bounding box of a skinned mesh follows its bones, so measure the points themselves.
     const [at, place] = [new Vector3(), child.geometry.getAttribute('position')]
     for (let i = 0; i < place.count; i++) {
@@ -76,7 +84,26 @@ export function modelOf(scene: Object3D, animations: AnimationClip[], info: Mode
     const [up, edge] = [new Vector3(...own.up).normalize(), new Vector3(...own.edge)]
     return upright(up, edge).setPosition(...own.at).premultiply(scene.getObjectByName(info.bones[hand])!.matrixWorld.clone().invert())
   }
-  return { scene, scale: info.height / (high - low), clips, info, grips: { right: grip('right'), left: grip('left') } }
+  return { scene, scale: info.height / (high - low), clips, info, grips: { right: grip('right'), left: grip('left') }, files, tinted: new Map() }
+}
+/** The triangles that move with a bone, three corners each, on the model as it stands in the file. Such as the head, for hair to grow on. */
+export function cornersOf(model: Model, bone: string): Vector3[] {
+  const corners: Vector3[] = []
+  model.scene.updateMatrixWorld(true)
+  const top = model.scene.getObjectByName(bone)
+  if (!top) return corners
+  model.scene.traverse((child) => {
+    if (!(child instanceof SkinnedMesh)) return
+    const mine = new Set(child.skeleton.bones.flatMap((it, i) => { let up: Object3D | null = it; while (up && up !== top) up = up.parent; return up ? [i] : [] }))
+    const [place, joints, weights, index] = [child.geometry.getAttribute('position'), child.geometry.getAttribute('skinIndex'), child.geometry.getAttribute('skinWeight'), child.geometry.getIndex()]
+    const moves = (i: number) => [0, 1, 2, 3].reduce((sum, k) => sum + (mine.has(joints.getComponent(i, k)) ? weights.getComponent(i, k) : 0), 0) > 0.5
+    const count = index?.count ?? place.count
+    for (let f = 0; f < count; f += 3) {
+      const three = [0, 1, 2].map((k) => index?.getX(f + k) ?? f + k)
+      if (three.every(moves)) for (const i of three) corners.push(child.applyBoneTransform(i, new Vector3().fromBufferAttribute(place, i)).applyMatrix4(child.matrixWorld))
+    }
+  })
+  return corners
 }
 /** Takes the pose at a moment and measures how far the feet are from under the hips. */
 function standOn(scene: Object3D, clip: Sampled, at: number, { hips: name, feet = ['', ''] }: ModelInfo['bones']): Vector3 {
@@ -102,15 +129,40 @@ function sampled(clip: AnimationClip, hips: string): Sampled {
   }
   return result
 }
+/** The pose of a clip that is most like all its others. The average of them would be none that a body can take. */
+function middleOf(clip: Sampled): Map<string, Quaternion> {
+  if (clip.middle) return clip.middle
+  const poses = Array.from({ length: 24 }, (_, i) => clip.tracks.map(({ turn }) => new Quaternion().fromArray(turn.evaluate((clip.duration * i) / 24) as unknown as number[])))
+  const far = (a: Quaternion[], b: Quaternion[]) => a.reduce((sum, turn, i) => sum + turn.angleTo(b[i]!), 0)
+  const strange = poses.map((pose) => poses.reduce((sum, other) => sum + far(pose, other), 0))
+  const pose = poses[strange.indexOf(Math.min(...strange))]!
+  return (clip.middle = new Map(clip.tracks.map(({ bone }, i) => [bone, pose[i]!])))
+}
 
 /** The material of the file, with what all figures have: a bright edge, the light of the landscape, and dissolving. */
-function figureSkin(old: Material): MeshStandardNodeMaterial {
+export function figureSkin(old: Material, own?: Record<Part, string>, tints: Tints = {}): MeshStandardNodeMaterial {
   const from = old as MeshStandardMaterial
   const material = new MeshStandardNodeMaterial({
     map: from.map, normalMap: from.normalMap, roughnessMap: from.roughnessMap, metalnessMap: from.metalnessMap, color: from.color, roughness: from.roughness, metalness: from.metalness,
     side: from.side, vertexColors: from.vertexColors,
   })
-  const color = (from.map ? texture(from.map).rgb : from.vertexColors ? vertexColor().rgb : vec3(1)).mul(vec3(from.color.r, from.color.g, from.color.b))
+  let color: Node<'vec3'> = (from.map ? texture(from.map).rgb : from.vertexColors ? vertexColor().rgb : vec3(1)).mul(vec3(from.color.r, from.color.g, from.color.b))
+  if (own && from.map && from.emissiveMap) {
+    from.emissiveMap.colorSpace = NoColorSpace
+    const [plain, where] = [color, texture(from.emissiveMap)]
+    // Uniforms, so that every color runs in the same shader.
+    // The light and shade of the picture stay: how much brighter or darker than usual it is there.
+    const part = (name: Part) => plain.div(linear(own[name])).max(0.001).pow(0.9).mul(uniform(new Color(tints[name])))
+    if (tints.cloth) color = mix(color, part('cloth'), where.b)
+    if (tints.skin) color = mix(color, part('skin'), where.g.add(where.r))
+    if (tints.hair) {
+      // Hair in the picture is thin, such as brows. What is brighter than it between the hairs is skin.
+      const bright = dot(plain, vec3(1)).div(dot(linear(own.hair), vec3(1)))
+      const hair = uniform(new Color(tints.hair)).mul(bright.max(0.001).pow(0.25).clamp(0.6, 0.75))
+      color = mix(color, hair, where.r.mul(float(1).sub(smoothstep(0.5, 2.2, bright))).mul(0.8))
+    }
+    material.colorNode = color
+  }
   const rim = float(1).sub(abs(dot(normalView, normalize(positionView)))).pow(3)
   // A cave has no sky for metal to mirror, so a little of its own color stands in for it.
   material.emissiveNode = color.mul(0.07).add(mix(color, vec3(0.5), 0.15).mul(rim).mul(0.3))
@@ -118,9 +170,14 @@ function figureSkin(old: Material): MeshStandardNodeMaterial {
   return dissolving(material)
 }
 
+const linear = (color: string) => { const { r, g, b } = new Color(color); return vec3(r, g, b) }
+
 const BLEND = 0.16
+/** What makes one figure of a model different from the next: other colors, and things that sit on a bone, in the place where they are on the model as it stands in the file. */
+export interface Dress { tints?: Tints; wears?: { bone: string; thing: Object3D }[]; /** Stands more quietly: this share of the movements while idle. */ calm?: number }
 /** A new figure from the model. `right` and `left` are what it holds: grip at the origin, pointing up (+y). */
-export function modelFigure(model: Model, held: { right?: Object3D | null; left?: Object3D | null; both?: boolean } = {}, size = 1): Figure {
+export function modelFigure(model: Model, held: { right?: Object3D | null; left?: Object3D | null; both?: boolean } = {}, size = 1, dress: Dress = {}): Figure {
+  const { tints = {}, wears = [] } = dress
   const { info } = model
   const object = new Group()
   const body = clone(model.scene)
@@ -130,6 +187,19 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
   object.add(body)
   body.traverse((child) => { if (child instanceof SkinnedMesh) child.frustumCulled = false })
   const bone = (name: string) => body.getObjectByName(name)!
+  if (info.own && Object.values(tints).some(Boolean)) body.traverse((child) => {
+    const file = child instanceof Mesh ? model.files.get(child.name) : undefined
+    if (!file) return
+    const key = JSON.stringify([child.name, tints.hair, tints.skin, tints.cloth])
+    if (!model.tinted.has(key)) model.tinted.set(key, figureSkin(file, info.own, tints))
+    ;(child as Mesh).material = model.tinted.get(key)!
+  })
+  for (const { bone: name, thing } of wears) {
+    const holder = new Group()
+    holder.applyMatrix4(model.scene.getObjectByName(name)!.matrixWorld.clone().invert())
+    holder.add(thing)
+    bone(name).add(holder)
+  }
   const [hips, right, left] = [bone(info.bones.hips), bone(info.bones.right), bone(info.bones.left)]
   const bones = new Map<string, Object3D>()
   for (const { tracks } of model.clips.values()) for (const { bone: name } of tracks) {
@@ -188,10 +258,12 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
       const share = before.size === 0 ? 1 : Math.min(1, (seconds - since) / BLEND)
       carried = MathUtils.lerp(carriedBefore, name === 'walk' ? 1 : 0, share)
       const at = clipTime(use, clip.duration, info.poses[name] ? name : 'idle', t)
+      const middle = dress.calm !== undefined && use === info.poses.idle ? middleOf(clip) : null
       for (const track of clip.tracks) {
         const joint = bones.get(track.bone)
         if (!joint) continue
         turn.fromArray(track.turn.evaluate(at) as unknown as number[])
+        if (middle) turn.slerpQuaternions(middle.get(track.bone)!, turn.clone(), dress.calm!)
         const old = before.get(joint)
         if (share < 1 && old) joint.quaternion.copy(old).slerp(turn, share)
         else joint.quaternion.copy(turn)

@@ -5,6 +5,8 @@ export interface Face {
   /** `element`: a face in flames, water, wind or stone, all in the color `skin`. */
   kind?: 'humanoid' | 'beast' | 'spider' | 'element'
   skin?: string; hair?: string; cloth?: string; trim?: string; eyes?: string
+  /** Hair down to the shoulders. */
+  long?: boolean
   ears?: 'pointed' | 'big'; nose?: 'long'; tusks?: boolean; beard?: string; bones?: boolean; ghost?: boolean
   hat?: 'wizard' | 'hood' | 'helmet'
   horns?: boolean; halo?: string
@@ -58,13 +60,13 @@ function Painted({ picture: { src, frame }, name, glow }: { picture: Picture; na
     </svg>
   )
 }
-function Humanoid({ skin = '#d9a07a', hair = '#4a2d1c', cloth = '#6a5a44', trim = '#c9a13b', eyes = '#231712', ears, nose, tusks, beard, bones, ghost, hat, horns, halo }: Face) {
+function Humanoid({ skin = '#d9a07a', hair = '#4a2d1c', long, cloth = '#6a5a44', trim = '#c9a13b', eyes = '#231712', ears, nose, tusks, beard, bones, ghost, hat, horns, halo }: Face) {
   const dark = shade(skin, -28)
   return (
     <g opacity={ghost ? 0.75 : 1}>
       {halo && <ellipse cx="32" cy="6" rx="15" ry="3.5" fill="none" stroke={halo} strokeWidth="2.5" />}
       {hat === 'hood' && <path d="M10 60Q8 8 32 6 56 8 54 60Z" fill={shade(cloth, -25)} />}
-      {!hat && !bones && <path d="M15 40Q12 10 32 10 52 10 49 40Z" fill={hair} />}
+      {!hat && !bones && <path d={long ? 'M12 58Q10 9 32 9 54 9 52 58Z' : 'M15 40Q12 10 32 10 52 10 49 40Z'} fill={hair} />}
       <path d={bones ? 'M26 44h12v28H26Z' : 'M24 44h16v14H24Z'} fill={dark} />
       <path d="M4 72Q6 54 24 53L32 61 40 53Q58 54 60 72Z" fill={cloth} />
       <path d="M24 53 32 61 40 53" fill="none" stroke={trim} strokeWidth="2.5" />

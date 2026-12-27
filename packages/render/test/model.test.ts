@@ -1,4 +1,4 @@
-import { AnimationClip, Bone, BoxGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, QuaternionKeyframeTrack, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3, VectorKeyframeTrack } from 'three/webgpu'
+import { AnimationClip, Bone, BoxGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, QuaternionKeyframeTrack, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3, VectorKeyframeTrack } from 'three/webgpu'
 import { expect, test } from 'vitest'
 import { Actor } from '../src/actors.ts'
 import { Catalog, clipTime, modelFigure, modelOf, type ActorView, type FigureAsset, type ModelInfo } from '../src/index.ts'
@@ -6,7 +6,7 @@ import { Catalog, clipTime, modelFigure, modelOf, type ActorView, type FigureAss
 const INFO: ModelInfo = { height: 1.2, bones: { hips: 'Hips', right: 'Right', left: 'Left' }, poses: { idle: { clip: 'stand' }, swing: { clip: 'chop', from: 0.5, hit: 1.5, to: 2 } }, seconds: { swing: 0.8 } }
 const about = (degrees: number) => new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), (degrees * Math.PI) / 180).toArray()
 /** A box of two meters with hips and two hands. The clip `chop` turns the right hand and walks away. */
-function source(info = INFO) {
+function source(info = INFO, material = new MeshStandardMaterial()) {
   const scene = new Group()
   const bone = (name: string, x: number, y: number) => Object.assign(new Bone(), { name }).translateX(x).translateY(y)
   const [hips, right, left] = [bone('Hips', 0, 1), bone('Right', -0.5, 0), bone('Left', 0.5, 0)]
@@ -15,7 +15,7 @@ function source(info = INFO) {
   const count = box.getAttribute('position').count
   box.setAttribute('skinIndex', new Uint16BufferAttribute(new Uint16Array(count * 4), 4))
   box.setAttribute('skinWeight', new Float32BufferAttribute(Array.from({ length: count * 4 }, (_, i) => (i % 4 === 0 ? 1 : 0)), 4))
-  const mesh = new SkinnedMesh(box, new MeshStandardMaterial())
+  const mesh = new SkinnedMesh(box, material)
   scene.add(hips, mesh)
   scene.updateMatrixWorld(true)
   mesh.bind(new Skeleton([hips, right, left]))
@@ -105,4 +105,33 @@ test('a stand-in is replaced as soon as the model is there, unless the creature 
   await Promise.resolve()
   expect(stays.figure.object.name).toBe('model')
   expect(goes.figure.object.name).toBe('stand-in')
+})
+test('a calm figure moves less while it stands, around the pose it takes most', () => {
+  const scene = source({ ...INFO, poses: { ...INFO.poses, idle: { clip: 'chop' } } })
+  const [calm, usual] = [modelFigure(scene, {}, 1, { calm: 0.1 }), modelFigure(scene)]
+  const swing = (figure: ReturnType<typeof modelFigure>) => {
+    const turns = [0, 0.5, 1, 1.5, 1.99].map((t) => { figure.pose('idle', t); return figure.object.getObjectByName('Right')!.quaternion.clone() })
+    return turns[0]!.angleTo(turns[4]!)
+  }
+  expect(swing(calm)).toBeCloseTo(swing(usual) * 0.1, 1)
+  // A blow is a whole blow.
+  calm.pose('swing', 0)
+  calm.pose('swing', 1)
+  expect(calm.object.getObjectByName('Right')!.quaternion.angleTo(new Quaternion().fromArray(about(90)))).toBeCloseTo(0)
+})
+test('what somebody wears stays on its bone, where it lies on the model', () => {
+  const model = source()
+  const hat = new Mesh(new BoxGeometry(0.1, 0.1, 0.1).translate(-0.5, 1, 0))
+  const figure = modelFigure(model, {}, 1, { wears: [{ bone: 'Right', thing: hat }] })
+  figure.pose('idle', 0)
+  figure.object.updateMatrixWorld(true)
+  const middle = () => { const corners = hat.geometry.getAttribute('position'); const sum = new Vector3(); for (let i = 0; i < corners.count; i++) sum.add(new Vector3().fromBufferAttribute(corners, i).applyMatrix4(hat.matrixWorld)); return sum.divideScalar(corners.count) }
+  const hand = new Vector3().setFromMatrixPosition(figure.object.getObjectByName('Right')!.matrixWorld)
+  expect(middle().distanceTo(hand)).toBeCloseTo(0)
+})
+test('colors make a material of their own, once for all who wear them', () => {
+  const model = source({ ...INFO, own: { hair: '#402010', skin: '#a08060', cloth: '#a0a0a0' } }, new MeshStandardMaterial({ map: new Texture(), emissiveMap: new Texture() }))
+  const material = (tints: Record<string, string>) => { let found: unknown; modelFigure(model, {}, 1, { tints }).object.traverse((c) => { if (c instanceof Mesh) found = c.material }); return found }
+  expect(material({ skin: '#553322' })).toBe(material({ skin: '#553322' }))
+  expect(material({ skin: '#553322' })).not.toBe(material({ skin: '#f0c9a8' }))
 })

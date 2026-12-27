@@ -56,7 +56,14 @@ const CLASSES: Record<string, Partial<Look>> = {
 const VOICES: Record<string, string> = { 'creature.dire-rat': 'rat' }
 /** People with a figure and a voice of their own, by name. */
 const PEOPLE: Record<string, { figure: string; voice: string }> = { Brana: { figure: 'figure.brana', voice: 'brana' }, Hedda: { figure: 'figure.hedda', voice: 'hedda' } }
-const person = (creature: CreatureState) => (creature.definition ? undefined : PEOPLE[creature.name])
+const person = (creature: CreatureState) => (creature.definition ? undefined : creature.looks ? { figure: creature.looks['figure'], voice: creature.looks['voice'] } : PEOPLE[creature.name])
+/** What somebody made in the editor: "figure", "skin", "cloth", "hair" and "style", "beard" and "voice". Beards have the color of the hair. */
+function made({ skin, cloth, hair, style, beard }: Record<string, string> = {}): Partial<Look> {
+  return {
+    ...(skin ? { skin } : {}), ...(cloth ? { cloth, hat: 'none', cloak: null } : {}), ...(hair ? { hair: style === 'shaved' ? null : hair } : {}), ...(style ? { style } : {}),
+    ...(hair && beard && beard !== 'none' ? { beard: hair, beardStyle: beard } : {}),
+  } as Partial<Look>
+}
 export const voiceOf = (creature: CreatureState | undefined): string | null => (creature && (creature.definition ? VOICES[creature.definition] : person(creature)?.voice)) ?? null
 const SKINS = ['#e3b38f', '#c98f66', '#8f5a3a', '#6b4129', '#f0c9a8']
 const HAIRS = ['#6b3a1e', '#1f1712', '#c79a4a', '#8a3b1c', '#d9d5cc', '#3b2a1c']
@@ -116,7 +123,7 @@ export function lookOf(w: World, id: string): Look {
   else {
     const seed = hash(creature.name)
     const main = [...creature.progressions].filter((p) => p.id.startsWith('class.')).sort((a, b) => b.level - a.level)[0]
-    base = { asset: HUMANOID, height: 1, skin: pick(SKINS, seed), hair: pick(HAIRS, seed >> 3), ...ANCESTRIES[creature.ancestry ?? ''], ...CLASSES[main?.id ?? ''] }
+    base = { asset: HUMANOID, height: 1, skin: pick(SKINS, seed), hair: pick(HAIRS, seed >> 3), ...ANCESTRIES[creature.ancestry ?? ''], ...CLASSES[main?.id ?? ''], ...made(creature.looks) }
   }
   if (base.asset === HUMANOID) {
     const worn = gear(w, creature)
@@ -130,7 +137,7 @@ export function lookOf(w: World, id: string): Look {
     base[key] = Number(base[key] ?? (key === 'height' ? 1 : 0.55)) * 1.65 ** steps
   }
   const own = person(creature)
-  return own ? { ...base, asset: own.figure } : base
+  return own?.figure ? { ...base, asset: own.figure } : base
 }
 const SIZE_ORDER = ['fine', 'diminutive', 'tiny', 'small', 'medium', 'large', 'huge', 'gargantuan', 'colossal']
 

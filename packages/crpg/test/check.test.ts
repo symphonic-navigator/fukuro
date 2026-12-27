@@ -18,3 +18,11 @@ it('a patrol needs a way', () => {
   expect(faults(door('closed'))).toEqual([])
   expect(faults(door('locked'))).toEqual(['Patrol "watch" stops at "gate": it is locked.'])
 })
+it('the player makes one hero, and no monster', () => {
+  const hero = { name: 'Ann', ancestry: 'ancestry.human', scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, classes: [{ id: 'class.fighter', level: 1 }] }
+  const creatures = [{ key: 'a', hero, chosen: true, at: [2, 2] }, { key: 'b', hero, at: [3, 2] }]
+  expect(faults({ creatures })).toEqual([])
+  expect(faults({ creatures: [creatures[0], { ...creatures[1], chosen: ['fighter'] }, { key: 'c', monster: 'creature.goblin', chosen: true, at: [5, 5] }] })).toEqual([
+    '"c" has "chosen", but the player can only make a hero.', 'The player can only make one hero, but "a" and "b" have "chosen". Only "a" is asked for.',
+  ])
+})

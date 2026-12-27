@@ -31,6 +31,8 @@ export const SceneCreatureSchema = z.strictObject({
   /** Name of this entry inside the scene. */
   key: z.string(),
   hero: HeroSpecSchema.optional(),
+  /** The player makes this hero before the game begins. `hero` is who it is until then. A list allows only these ways to begin, such as ["fighter", "rogue"]. */
+  chosen: z.union([z.boolean(), z.array(z.string()).min(1)]).optional(),
   monster: z.string().optional(),
   name: z.string().optional(),
   at: Where,

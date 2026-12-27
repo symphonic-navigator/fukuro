@@ -14,3 +14,5 @@ export const musicFile = (name: string): string | null => (hasFile(`music-${name
 /** All tracks among the recordings here. */
 export const musicNames = (): string[] => fileNames().flatMap((file) => /^music-(.+)\.mp3$/.exec(file)?.[1] ?? [])
 export const hasVoice = (voice: string): boolean => MOMENTS.some((moment) => takesOf(voice, moment).length > 0)
+/** Voices a player can choose for a hero of their own: recordings that begin with "hero-", such as hero-calm-strike-1.mp3. */
+export const heroVoices = (): string[] => [...new Set(fileNames().flatMap((file) => /^(hero-[a-z]+)-(?:start|move|strike|hurt|won|down)-\d\.mp3$/.exec(file)?.[1] ?? []))].sort()

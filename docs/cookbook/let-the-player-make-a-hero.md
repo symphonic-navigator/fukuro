@@ -1,0 +1,66 @@
+# Let the player make a hero
+
+Use this when whoever plays shall choose name, class, looks and ability scores of a hero before the game begins, or to add a class, hairstyle, color or voice they can choose from.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `scenes/<name>.yaml` | `chosen` at the hero whom the player makes |
+| `packages/rules-data/src/kinds.ts` | The ways to begin: a class with scores, feats, skills, spells and gear |
+| `assets/heroes/src/hair.ts` | Hairstyles and beards |
+| `apps/studio/src/game/making.ts` | Colors, figures, points for the scores |
+| `assets/heroes/files/hero-<name>-<moment>-1.mp3` | Voices to choose from. Not in the repository |
+
+## Steps
+
+1. Give one hero in the scene where the game begins `chosen: true`. In the Studio it is a check mark on the right: **The player makes this hero**. Everything else about them stays: where they stand, their money, their key in stories.
+
+   ```yaml
+   creatures:
+     - { key: hero, hero: fighter 1, chosen: true, at: [18, 12] }
+   ```
+
+   The editor opens after **New game** and after an intro. The scene is its background, so the hero already stands where the game begins. Name, class and looks of the scene are what it begins with. In the Studio, **Play** begins at once with the hero of the scene, and **Make the hero** opens the editor.
+
+2. To allow only some ways to begin, list them: `chosen: [fighter, rogue]`.
+
+3. Texts name the hero with `<name>` and fit the pronouns the player has chosen with `<she/he/they>`: see [the story reference](../authoring/story.md).
+
+4. A new way to begin is an entry in `HERO_KINDS`. Every wish list is longer than needed: the first that are allowed are taken, so a hero is complete with any scores.
+
+   <!-- from: packages/rules-data/src/kinds.ts -->
+   ```ts
+       scores: { str: 16, dex: 14, con: 14, int: 10, wis: 12, cha: 8 }, freeScore: 'str', cloth: '#7d2430',
+   ```
+
+5. A new hairstyle is an entry in `HAIR`, a beard one in `BEARDS`: how many locks, how long and wide, and where they flow. They grow on the head of every figure.
+
+   <!-- from: assets/heroes/src/hair.ts -->
+   ```ts
+     { id: 'short', name: 'Short beard', locks: 170, long: 0.2, wide: 0.1, lift: 0.025, flow: (at, out) => out.set(at.x * 0.2, -1, at.z * 0.3), line: beardline },
+   ```
+
+6. Voices are recordings named `hero-<name>-<moment>-<n>.mp3`, with the moments `start`, `move`, `strike`, `hurt`, `won` and `down`. As soon as one is there, the editor has a choice of voices.
+
+7. The looks can be written for any hero of a scene, made by a player or not. They are a field of `hero` where it is written out:
+
+   ```yaml
+   looks: { figure: figure.woman, style: bun, hair: '#a5522a', skin: '#c98f66', cloth: '#2f4f43' }
+   ```
+
+   `figure.man` can have a `beard` (`short`, `full`). Without `looks`, a hero looks like their class.
+
+## Check
+
+```sh
+npx vitest run packages/rules-data/test/kinds.test.ts assets/heroes apps/studio/test/making.test.ts
+pnpm dev       # open "The festival green", press "Make the hero"
+```
+
+## Pitfalls
+
+- The figures `figure.man` and `figure.woman` are model files that are not in the repository. Without them a figure built by code stands there, and hairstyles don't show.
+- The player makes one hero. The check of the scene tells you if there are two.
+- Give the scene a hero of the level at which the game begins: the editor makes heroes of level 1.
+- A game cannot bring ways to begin of its own yet; they are in the engine for all games.

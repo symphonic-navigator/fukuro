@@ -15,17 +15,20 @@ export class OwnScreens {
   }
   /** Something of the game itself is on the screen, so the page below it is not drawn by the player. */
   get showing(): boolean { return this.#screens.now !== null }
-  /** Shows a screen and goes on when it is over. Without such a screen it goes on at once. */
+  /** Shows a screen and goes on when it is over. Without such a screen it goes on at once, and the title goes away. */
   between(name: string): Promise<void> {
     return new Promise((resolve) => {
       this.#base = null
       if (this.#screens.open(name)) this.#after = resolve
-      else resolve()
+      else {
+        this.#screens.close()
+        resolve()
+      }
     })
   }
-  /** After every change of the pages. */
+  /** After every change of the pages. While a game begins, the title does not come back. */
   follow(): void {
-    if (this.#after) return
+    if (this.#after || this.#player.busy) return
     const { playing, pages } = this.#player
     const base = playing ? (pages.includes('pause') ? 'pause' : null) : 'title'
     if (base === this.#base && (base === null || this.#screens.now !== null)) return

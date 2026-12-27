@@ -2,6 +2,7 @@
 import game from 'virtual:game'
 import gameCode from 'virtual:game-code'
 import definitions from 'virtual:rules-data'
+import { HERO_KINDS } from '@fukuro/rules-data'
 import ownMusic from 'virtual:music'
 import steps from 'virtual:saves'
 import ownScenes from 'virtual:scenes'
@@ -27,6 +28,7 @@ import { Backstage } from './game/backstage.ts'
 import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
+import { chosenIn, Making } from './game/making.ts'
 import type { PlayedGame } from './game/save-steps.ts'
 import { readSave, Session, withPictures, type Beginning } from './game/session.ts'
 import { helper, type Helper, type Line } from './game/helper.ts'
@@ -122,6 +124,10 @@ export class Studio {
   /** Whose numbers are shown during a fight. */
   inspected: string | null = null
   stepping = false
+  /** The player is making a hero for this scene. */
+  making: Making | null = null
+  /** The camera at the hero who is being made, and how to give it back. */
+  #portrayed: { stage: Stage; near: string; back: () => void } | null = null
   /** The camera has no limits for now. */
   freeCamera = false
   pad: PadView = IDLE_PAD
@@ -406,7 +412,9 @@ export class Studio {
     if (!stage) return
     const { backstage } = this
     backstage.stage((name) => { const read = readScene(this.scenes[name] ?? '', content); return read.ok ? read.scene : null })
-    const { backdrop, scene } = backstage
+    const { backdrop } = backstage
+    const making = this.mode === 'edit' && !backdrop ? this.making : null
+    const scene = making?.scene ?? backstage.scene
     if (this.#shownScene !== scene) {
       const view = sceneView(scene)
       const built = JSON.stringify(view)
@@ -414,10 +422,11 @@ export class Studio {
       this.#built = built
       stage.setFloors((x, y, near) => { const ground = groundOf(scene, catalog.footprint, catalog.land); const at = ground.locate(x, y, near); return at ? ground.heightAt(at) : near })
       if (!commander || backdrop) {
-        const { state, ids } = backdrop ?? editor.prepared
+        const { state, ids } = backdrop ?? making?.prepared ?? editor.prepared
         stage.setActors(look(state, content, (w) => scene.creatures.map((entry) => {
           const actor: ActorView = { ...actorOf(w, ids[entry.key]!, { x: 0, y: 0 }), at: { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]), height: entry.height ?? 0 } }
-          if (!backdrop && !this.leave) return actor
+          if (entry.key === making?.key) Object.assign(actor, { look: { ...actor.look, calm: true }, facing: 20 })
+          if (!backdrop && !making && !this.leave) return actor
           // Behind a title they are people, not pieces of a game.
           const { color: _color, health: _health, signs: _signs, ...person } = actor
           return person
@@ -435,7 +444,12 @@ export class Studio {
       stage.setOverlays({ grid: false })
       return stage.hover(null)
     }
+    this.#portray(making, stage)
     if (scene.parts) stage.setParts(this.tale?.parts ?? partsNow(scene, () => undefined))
+    if (making) {
+      stage.setOverlays({ grid: false })
+      return stage.hover(null)
+    }
     const overlays: Overlays = table ? table.overlays(this.stepping) : editor.overlays(this.settings.showBlocked)
     const places = this.tale?.placeOverlay() ?? null
     if (places) Object.assign(overlays, { squares: { ...overlays.squares, place: places.squares }, raised: { ...places.raised, ...overlays.raised } })
@@ -450,6 +464,54 @@ export class Studio {
     this.#limit()
     const { left, right, top, bottom } = this.#cover
     this.cover(left, right, top, bottom)
+  }
+  /** The camera goes to the hero who is being made, and back when it is over. */
+  #portray(making: Making | null, stage: Stage): void {
+    const on = this.#portrayed
+    if (!making) {
+      if (!on) return
+      this.#portrayed = null
+      on.back()
+      return this.#limit()
+    }
+    // The figure fills the height that the panel leaves free.
+    const share = Math.min(1, Math.max(0.2, 1 - (this.#cover.top + this.#cover.bottom) / innerHeight))
+    const near = `${making.near} ${share.toFixed(2)}`
+    if (on?.stage === stage && on.near === near) return
+    const { camera } = stage
+    const first = on?.stage !== stage
+    const back = first ? camera.push() : on.back
+    this.#portrayed = { stage, near, back }
+    const { at } = making.scene.creatures.find((c) => c.key === making.key)!
+    const [distance, eye, raise] = making.near === 'face' ? [1.5 / share, 0.95, 0.09] : [3.9 / share ** 0.9, 0.78, -0.24]
+    camera.setLimits({ near: distance, far: distance, pitch: Math.asin(eye / distance) })
+    camera.zoom(1)
+    camera.raise = raise
+    camera.look(Math.floor(at[0]) + 0.5, Math.floor(at[1]) + 0.5)
+    if (first) camera.yaw = 0.35
+  }
+  /** Turns around the hero who is being made. */
+  turnHero(by: number): void {
+    if (this.making) this.stage?.camera.rotate(by, 0)
+  }
+  /**
+   * Lets the player make the hero whom this scene leaves to them. Gives the scene with that hero, or null if the player would rather go back.
+   * A scene that leaves nobody to the player is given back at once.
+   */
+  make(): Promise<Scene | null> {
+    const { scene } = this.editor
+    if (this.making || !chosenIn(scene)) return Promise.resolve(this.making ? null : scene)
+    return new Promise((resolve) => {
+      const done = (made: Scene | null) => {
+        this.making = null
+        this.#shownScene = null
+        this.#changed()
+        resolve(made)
+      }
+      this.making = new Making(scene, { content, kinds: HERO_KINDS, changed: () => this.#changed(), done })
+      this.#shownScene = null
+      this.#changed()
+    })
   }
   /** Stops time and sound, and lets them go on. */
   pause(on: boolean): void {
@@ -635,10 +697,9 @@ export class Studio {
     this.#won = session
     this.#someone(session, 'won')
   }
-  /** Begins the fight. The same seed gives the same dice. */
-  play(seed = Math.floor(Math.random() * 1e6)): void {
+  /** Begins the fight. The same seed gives the same dice. `scene`: with the hero whom the player has made. */
+  play(seed = Math.floor(Math.random() * 1e6), scene = this.editor.scene): void {
     this.seed = seed
-    const { scene } = this.editor
     const prepared = prepare(scene, content, { seed, karmic: this.settings.karmic })
     if (!this.walks(scene) && !isDirected(scene)) return this.#begin(prepared, scene)
     this.#open({ scene, ids: prepared.ids, state: prepared.state, portraits: portraitsOf(scene, prepared.ids) }, {})
@@ -804,6 +865,7 @@ export class Studio {
   }
   /** `saved` and `base`: how the scene is in its file, if there are changes already. */
   #openInEditor(scene: Scene, file: string | null, saved = scene, base = file === null ? null : this.#markOf(file)): void {
+    this.making?.cancel()
     this.draft.base = base
     this.conflict = null
     this.editor.open(scene, file, saved)

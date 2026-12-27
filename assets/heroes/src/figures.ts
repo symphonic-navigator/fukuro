@@ -1,7 +1,9 @@
 // Heroes with a model of their own. Without the file, or until it has arrived, the figure built by code stands in.
-import { BASE_ASSETS, heldWeapon, TWO_HANDED } from '@fukuro/assets-base'
-import { modelFigure, readModel, type FigureAsset, type Look, type Model, type ModelInfo } from '@fukuro/render'
+import { BASE_ASSETS, heldShield, heldWeapon, TWO_HANDED } from '@fukuro/assets-base'
+import { cornersOf, figureSkin, modelFigure, readModel, type Dress, type FigureAsset, type Look, type Model, type ModelInfo } from '@fukuro/render'
+import { DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial, Vector3, type BufferGeometry, type Material, type Object3D } from 'three/webgpu'
 import { fileBytes, hasFile } from './files.ts'
+import { BEARDS, growHair, HAIR, scalpOf, type Scalp } from './hair.ts'
 
 /** Pieces of the clips in `brana.glb`. */
 export const BRANA: ModelInfo = {
@@ -28,12 +30,69 @@ export const HEDDA: ModelInfo = {
   },
   seconds: { walk: 0.32, swing: 1, hurt: 0.6, dodge: 0.5 },
 }
+/** Two people in plain clothes, for heroes whom the player makes. Hair, skin and cloth get the colors of the look. */
+const person = (height: number, own: ModelInfo['own'], grips: ModelInfo['grips']): ModelInfo => ({
+  height, own: own!, grips: grips!, carry: BRANA.carry!,
+  bones: BRANA.bones,
+  poses: { ...BRANA.poses, idle: { clip: 'idle' }, talk: { clip: 'talk' }, walk: { clip: 'walk', rate: 2.4 } },
+  seconds: { ...BRANA.seconds, walk: 0.32 },
+})
+export const MAN = person(1.2, { hair: '#492214', skin: '#a77c65', cloth: '#a49788' }, {
+  right: { at: [-0.491, 0.945, 0.124], up: [-0.944, 0.186, 0.272], edge: [-0.089, -0.914, 0.397] }, left: { at: [0.475, 0.943, 0.118], up: [0.977, 0.008, 0.214], edge: [-0.054, -0.921, 0.386] },
+})
+export const WOMAN = person(1.14, { hair: '#582e1d', skin: '#ab8675', cloth: '#b0a194' }, {
+  right: { at: [-0.518, 0.905, 0.114], up: [-0.829, 0.388, 0.402], edge: [-0.253, -0.886, 0.389] }, left: { at: [0.503, 0.897, 0.11], up: [0.918, 0.211, 0.335], edge: [0.107, -0.927, 0.359] },
+})
 /** Clips made by `tools/rig-beast.ts`. */
 export const RAT: ModelInfo = {
   height: 0.45, falls: 'side',
   bones: { hips: 'Hips', right: 'RightHand', left: 'LeftHand' },
   poses: { idle: { clip: 'idle' }, walk: { clip: 'walk' }, bite: { clip: 'bite', hit: 0.5 }, hurt: { clip: 'hurt', hit: 0.3 }, dodge: { clip: 'dodge', hit: 0.45 } },
   seconds: { walk: 0.17, bite: 0.8, hurt: 0.45, dodge: 0.55 },
+}
+
+const scalps = new WeakMap<Model, Scalp>()
+const grown = new WeakMap<Model, Map<string, BufferGeometry>>()
+const hairs = new Map<string, Material>()
+/** Hair or a beard on the head of a model. The shape is kept, the color is only a material. */
+function hairOn(model: Model, style: (typeof HAIR)[number], color: string): Mesh {
+  if (!scalps.has(model)) scalps.set(model, scalpOf(cornersOf(model, 'Head')))
+  const shapes = grown.get(model) ?? new Map<string, BufferGeometry>()
+  grown.set(model, shapes)
+  if (!shapes.has(style.id)) {
+    const geometry = growHair(style, scalps.get(model)!)
+    geometry.userData['shared'] = true
+    shapes.set(style.id, geometry)
+  }
+  if (!hairs.has(color)) hairs.set(color, figureSkin(new MeshStandardMaterial({ color, roughness: 0.5, vertexColors: true, side: DoubleSide })))
+  return new Mesh(shapes.get(style.id)!, hairs.get(color)!)
+}
+/** On the outside of the left arm, its top toward the elbow. */
+function shieldOn(model: Model, kind: 'round' | 'heater' | 'tower', color: string): Object3D {
+  const place = (name: string) => new Vector3().setFromMatrixPosition(model.scene.getObjectByName(name)!.matrixWorld)
+  const [elbow, wrist] = [place('LeftForeArm'), place('LeftHand')]
+  const up = elbow.clone().sub(wrist).normalize()
+  const side = new Vector3().crossVectors(up, new Vector3(1, 0.4, 0)).normalize()
+  const out = new Vector3().crossVectors(side, up)
+  const holder = new Group()
+  holder.applyMatrix4(new Matrix4().makeBasis(side, up, out).setPosition(elbow.lerp(wrist, 0.65).addScaledVector(out, 0.09)))
+  holder.scale.setScalar(1 / model.scale)
+  holder.add(heldShield(kind, color))
+  return holder
+}
+const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
+/** Colors, hair and shield as the look asks for them. */
+function dressed(model: Model, look: Look): Dress {
+  const calm = look['calm'] ? { calm: 0.12 } : {}
+  if (!model.info.own) return calm
+  const [hair, skin, cloth, beard] = ['hair', 'skin', 'cloth', 'beard'].map((key) => text(look[key]))
+  const [style, chin] = [HAIR.find((it) => it.id === look['style']), BEARDS.find((it) => it.id === look['beardStyle'])]
+  const wears: NonNullable<Dress['wears']> = []
+  if (hair && style) wears.push({ bone: 'Head', thing: hairOn(model, style, hair) })
+  if (beard && chin) wears.push({ bone: 'Head', thing: hairOn(model, chin, beard) })
+  const shield = text(look['shield']) as 'round' | undefined
+  if (shield) wears.push({ bone: 'LeftForeArm', thing: shieldOn(model, shield, cloth ?? '#7a2f2f') })
+  return { ...calm, tints: { ...(hair ? { hair } : {}), ...(skin ? { skin } : {}), ...(cloth ? { cloth } : {}) }, wears }
 }
 
 /** Another figure stands in until the model is there. `sizeOf` reads from the look how big it is, 1 is the size of the model. */
@@ -51,12 +110,14 @@ function hero(id: string, name: string, file: string, info: ModelInfo, standInId
       if (!model) return standIn.build({ ...look, asset: standIn.id })
       const kind = (look['weapon'] as string | null | undefined) ?? null
       const thing = kind ? heldWeapon(kind, (look['weaponGlow'] as string | null | undefined) ?? undefined) : null
-      return modelFigure(model, kind === 'bow' ? { left: thing } : { right: thing, both: kind !== null && TWO_HANDED.has(kind) }, sizeOf(look))
+      return modelFigure(model, kind === 'bow' ? { left: thing } : { right: thing, both: kind !== null && TWO_HANDED.has(kind) }, sizeOf(look), dressed(model, look))
     },
   }
 }
 export const HERO_ASSETS: FigureAsset[] = [
   hero('figure.brana', 'Brana', 'brana.glb', BRANA),
   hero('figure.hedda', 'Hedda', 'hedda.glb', HEDDA),
+  hero('figure.man', 'Man', 'man.glb', MAN),
+  hero('figure.woman', 'Woman', 'woman.glb', WOMAN),
   hero('figure.rat', 'Giant rat', 'rat.glb', RAT, 'figure.beast', (look) => Number(look['size'] ?? 0.42) / 0.42),
 ]

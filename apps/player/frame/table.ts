@@ -15,8 +15,11 @@ export function tableOf(studio: Studio, between: Between): Table {
       // Whatever a loaded save has put on the table goes away: a new game begins where the game begins.
       await studio.openStart()
       await between.intro()
-      studio.play()
+      const scene = await studio.make()
+      if (!scene) return false
+      studio.play(undefined, scene)
       if (studio.mode !== 'play') throw new Error(studio.notice?.text ?? 'The game cannot begin.')
+      return true
     },
     async end() {
       const lost = studio.tale?.outcome === 'lost'
