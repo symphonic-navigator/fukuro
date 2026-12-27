@@ -20,6 +20,8 @@ import { Album, browserStore, type Store } from './album.ts'
 import { freeKey, placeOf } from './blocks.ts'
 import { Draft, markOf, readDraft } from './draft.ts'
 import { Editor } from './editor.ts'
+import type { OpenFiles } from './open-files.ts'
+import { namesIn } from './screenplay.ts'
 import { Review } from './review.ts'
 import { Backstage } from './game/backstage.ts'
 import { Commander } from './game/commander.ts'
@@ -46,7 +48,7 @@ import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale } from './story/tale.ts'
 import { currentActor, look, looksOf, type AnyCommand } from '@fukuro/rules'
 
-const rules: GameRules = { definitions, items: itemsOfStories(stories, definitions), experience: game.experience }
+export const rules: GameRules = { definitions, items: itemsOfStories(stories, definitions), experience: game.experience }
 export const content = contentOf(rules)
 let worker: Helper | null = null
 /** A worker thinks and looks for long ways, so that the picture never waits for either. Without one, all of that happens here. */
@@ -208,7 +210,11 @@ export class Studio {
     keep: (draft) => keep('draft', draft), later: (work) => { setTimeout(work, 800) },
     write: (scene) => writeScene(scene, this.album.lasting ? () => undefined : this.album.find),
   })
-  readonly review = new Review({ content, library, catalog, scripts: ownMusic.scripts, code }, () => this.#changed())
+  /** Everything a scene can name. */
+  readonly game = { content, library, catalog, scripts: ownMusic.scripts, code }
+  readonly review = new Review(this.game, () => this.#changed())
+  /** The files of the game as text. A finished game has none. */
+  files: OpenFiles | null = null
   /** Another scene shall be opened, but this one is not saved. */
   leaving: { file: string | null; then?: (() => void) | undefined } | null = null
   /** Somebody else has written the file since it was opened, and now it would be overwritten. */
@@ -230,6 +236,20 @@ export class Studio {
   version = (): number => this.#version
   /** Something is to be seen differently, without anything having changed in the game. */
   refreshPicture(): void { this.#changed() }
+  /** The file of the open scene as text. What is not saved yet is not in it. */
+  showText(): void {
+    const { file } = this.editor
+    if (!file) return this.say('Save the scene first. Then it has a file.', true)
+    void this.files?.show(`scenes/${file}.yaml`)
+  }
+  /** What the things of a story are called, for a file of it. */
+  readonly namesFor = (path: string): ((id: string) => string) => namesIn([...definitions, ...(library.folders[path.split('/')[1] ?? '']?.definitions ?? [])])
+  /** The file with a definition of the open story, at the line with these words. */
+  showStory(id: string, words = `id: ${id}`): void {
+    const name = (this.session?.scene ?? this.editor.scene).story
+    const found = name === undefined ? undefined : library.folders[name]?.definitions.find((it) => (it.data as { id?: unknown } | null)?.id === id)
+    if (found?.source) void this.files?.show(`stories/${found.source.replaceAll('\\', '/')}`, words)
+  }
   #changed(): void {
     this.#version++
     if (this.mode === 'edit' && !this.leave) this.review.follow(this.editor.scene)
@@ -830,6 +850,7 @@ export class Studio {
   hold(): void {
     if (this.leave) return
     this.draft.flush()
+    this.files?.flush()
     if (this.mode === 'play') keep('resume', { ...this.#opened(), why: 'reload' })
   }
   /** `store`: where pictures lie, when it is not the browser itself that keeps them. */

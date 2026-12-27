@@ -50,6 +50,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Put something of your own over the picture, such as the life of a boss | [add-a-panel.md](add-a-panel.md) |
 | Set how much experience a level costs, and what gives it | [set-the-pace-of-levels.md](set-the-pace-of-levels.md) |
 | Give experience for a quest, a conversation, or a fight that was avoided | [give-experience.md](give-experience.md) |
+| Read, search and change the files of a game in the Studio, conversations as a play | [work-on-files-in-the-studio.md](work-on-files-in-the-studio.md) |
 | Start a game in a folder or repository of its own | [start-a-game.md](start-a-game.md) |
 | Put a game online: the player without the Studio, for browsers and phones | [put-a-game-online.md](put-a-game-online.md) |
 | Keep old saves working when something gets another name | [bring-old-saves-up-to-date.md](bring-old-saves-up-to-date.md) |

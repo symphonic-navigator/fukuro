@@ -51,6 +51,7 @@ export function Talk({ studio, tale }: { studio: Studio; tale: Tale }) {
       <section className="panel talk-box" aria-label={person ? `Talking with ${person.name}` : 'Conversation'}>
         {person && <div className="talk-face"><Portrait face={person.face} picture={pictureOf(studio, person)} back={person.back} name="" /></div>}
         <h2 className="title text-3xl">{person?.name}</h2>
+        {talk && studio.files && <button type="button" className="btn absolute right-2 top-2 min-h-7 px-2 text-sm opacity-60 hover:opacity-100" title="The file with this conversation, at this place" onClick={() => studio.showStory(talk.view.dialogue, talk.view.node)}>Text</button>}
         <Transcript lines={tale.lines} title={person?.name ?? ''} />
         <div className="talk-options" key={node} role="alertdialog" aria-label={asking ? asking.question.text : 'Answers'} data-story="talk">
           {asking
