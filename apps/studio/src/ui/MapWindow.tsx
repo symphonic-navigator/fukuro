@@ -31,6 +31,7 @@ const whole = ({ size: [w, h] }: Scene) => { const size = Math.max(w, h) + 2; re
 export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => void }) {
   const { editor } = studio
   const { scene, tool } = editor
+  const { around } = studio
   const settled = useSettled(editor.shown)
   const atlas = useMemo(() => {
     let factions = {}
@@ -136,6 +137,13 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
       </header>
       <svg ref={svg} viewBox={`${view.x} ${view.y} ${view.size} ${view.size}`} {...(tool.type === 'select' ? {} : { 'data-tool': '' })} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { if (grip.current?.what === 'thing') editor.release(); grip.current = null; setFrame(null) }} onPointerLeave={() => { if (!grip.current) editor.point(null) }}>
         <defs><marker id="up" viewBox="0 0 4 4" refX="3" refY="2" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L4 2L0 4z" fill="#d8cdb8" /></marker></defs>
+        {around && (
+          <g opacity={0.55} pointerEvents="none">
+            {around.neighbours.map(({ file, name, at: [x, y], size: [w, h] }) => <g key={file}><rect x={x} y={y} width={w} height={h} fill="#4a4640" stroke="#17100f" strokeWidth={0.1} /><text x={x + w / 2} y={y + h / 2} fontSize={1.4} textAnchor="middle" fill="#f3e9d8">{name}</text></g>)}
+            {around.scene.walls.slice(scene.walls.length).filter((w) => on(w.height ?? 0)).map((w, i) => <line key={i} x1={w.from[0]} y1={w.from[1]} x2={w.to[0]} y2={w.to[1]} stroke="#a59c8f" strokeWidth={Math.min(w.thickness, 0.6)} strokeLinecap="square" />)}
+            {around.scene.props.slice(scene.props.length).filter((p) => on(p.height ?? 0)).map((p, i) => <circle key={i} cx={p.at[0]} cy={p.at[1]} r={0.4} fill="#7d7468" />)}
+          </g>
+        )}
         <g dangerouslySetInnerHTML={{ __html: picture }} />
         {scene.places.map((p, i) => on(p.height ?? 0) && (
           <g key={p.key} {...chosen('place', i)} transform={`translate(${p.at[0]} ${p.at[1]}) rotate(${-p.turn})`}>

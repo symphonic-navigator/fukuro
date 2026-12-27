@@ -1,8 +1,8 @@
 // Does a scene fit its game, and can one play it? The Studio asks this while somebody builds, and "pnpm check" asks it for every scene.
-import { Atlas, factionsOf, groundOf, inspectScene, joined, journeyFaults, mannerFaults, musicFaults, passageFaults, regionFaults, runaways, sceneFaults, showFaults, squareAt, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type OtherScenes, type Scene } from '@fukuro/crpg'
+import { Atlas, factionsOf, groundOf, inspectScene, joined, journeyFaults, mannerFaults, musicFaults, ownParty, passageFaults, regionFaults, runaways, sceneFaults, showFaults, squareAt, standIn, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type OtherScenes, type Scene } from '@fukuro/crpg'
 import type { Catalog } from '@fukuro/render'
 import type { Content } from '@fukuro/rules'
-import { cutSquares, squareKey } from '@fukuro/world'
+import { cutSquares, findWay, squareKey, WALKER } from '@fukuro/world'
 import { effectFaults, sequenceFaults, type Library } from './story/library.ts'
 import { charactersOf, thingsOf } from './story/names.ts'
 
@@ -30,6 +30,7 @@ export interface GameScenes extends OtherScenes {
 /** The scenes of a game out of their files. Each is read once, until its text changes. */
 export function scenesIn(texts: () => Record<string, string>, read: (text: string) => Scene | null): GameScenes {
   const known = new Map<string, { text: string; scene: Scene | null }>()
+  const joins = new Map<string, { text: string; some: boolean }>()
   const raw = (file: string): Scene | null => {
     const text = texts()[file]
     if (text === undefined) return null
@@ -43,8 +44,11 @@ export function scenesIn(texts: () => Record<string, string>, read: (text: strin
       const scene = raw(file)
       try { return scene && joined(scene, raw) } catch { return null }
     },
-    // Most files have no regions, and one sees that without reading them.
-    within: (file) => Object.entries(texts()).find(([name, text]) => /^["']?regions["']?:(?! *\[\] *$)/m.test(text) && raw(name)?.regions.some((region) => region.scene === file))?.[0] ?? null,
+    within: (file) => Object.entries(texts()).find(([name, text]) => {
+      // Most files have no regions, and one sees that without reading them. Pictures can make a file large, so it is looked through once.
+      if (joins.get(name)?.text !== text) joins.set(name, { text, some: /^["']?regions["']?:(?! *\[\] *$)/m.test(text) })
+      return joins.get(name)!.some && raw(name)?.regions.some((region) => region.scene === file)
+    })?.[0] ?? null,
   }
 }
 
@@ -64,7 +68,27 @@ export function checkScene(scene: Scene, game: Game, file: string | null = null)
   if (faults.length > 0) return faults.map((text) => ({ severity: 'fault', code: 'other', where: '', text, line: text }))
   // What may be meant that way is said where the file of the region is checked.
   const own = new Set([...scene.creatures, ...scene.objects, ...scene.places, ...scene.groups, ...scene.fights].map((it) => it.key))
-  return checkOne(joined(scene, scenes.raw), game, file).filter((it) => it.severity === 'fault' || own.has(it.where.slice(it.where.indexOf('.') + 1)))
+  const whole = joined(scene, scenes.raw)
+  return [...checkOne(whole, game, file).filter((it) => it.severity === 'fault' || own.has(it.where.slice(it.where.indexOf('.') + 1))), ...cutOff(scene, whole, game)]
+}
+/** Regions the party cannot walk into. That may be meant: an island, a yard behind a gate. */
+function cutOff({ regions }: Scene, whole: Scene, { scenes, catalog }: Game): SceneProblem[] {
+  const party = ownParty(whole)
+  const first = whole.creatures.find((c) => party.has(c.key))
+  if (!first || (whole.land !== undefined && !catalog.land(whole.land))) return []
+  const ground = groundOf(whole, catalog.footprint, catalog.land)
+  const objects = statesOf(whole)
+  const { spots } = cutSquares(ground, { objects })
+  const walker = { ...WALKER, keys: whole.objects.map((o) => o.key) }
+  const start = standIn(ground, first)
+  return regions.flatMap(({ scene: name, at: [left, top] }): SceneProblem[] => {
+    const [width, height] = scenes!.raw(name)!.size
+    // A few squares away from the edges are enough to know.
+    const inside = [2, 1, 3].flatMap((i) => [2, 1, 3].flatMap((j) => spots.get(squareKey(left + Math.floor((width * i) / 4), top + Math.floor((height * j) / 4), 0)) ?? []))
+    if (inside.length === 0 || inside.some((to) => findWay(ground, start, to, { objects }, walker))) return []
+    const text = `Region "${name}": the party cannot walk there from where it begins. Is that meant?`
+    return [{ severity: 'hint', code: 'no-way-across', where: '', text, line: text }]
+  })
 }
 function checkOne(scene: Scene, { content, library, catalog, scripts, code, scenes }: Game, file: string | null): SceneProblem[] {
   const problems: SceneProblem[] = []

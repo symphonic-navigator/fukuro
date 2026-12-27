@@ -11,6 +11,7 @@ import { TableCamera, type Cover } from './camera.ts'
 import { groundSeen, nearestLamps, sunRound, type Ray, type Round } from './nearby.ts'
 import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalog.ts'
 import { beam, burst, disposeAll, motes, projectile } from './effects.ts'
+import { edgeLine } from './edge.ts'
 import { Guest, GUEST_LIGHTS, together } from './guest.ts'
 import { Labels } from './labels.ts'
 import type { PictureLook } from './looks.ts'
@@ -329,6 +330,7 @@ export class Stage {
       this.#world.add(slab)
     }
     this.#world.add(this.#roughGround(view.difficult))
+    if (view.edge) this.#world.add(edgeLine(view.size, this.#height))
     view.walls.forEach((wall, index) => {
       const asset = this.#catalog.get(wall.asset, 'wall', 'door')
       if (!asset) return
@@ -759,7 +761,16 @@ export class Stage {
     for (let i = 0; i <= steps; i++) {
       at.lerpVectors(from, to, i / steps)
       // The water carries the pointer, and squares are found on its surface.
-      if (at.y <= Math.max(0, this.#height(at.x, at.z))) return at
+      if (at.y > Math.max(0, this.#height(at.x, at.z))) continue
+      // Between this step and the one before it goes in. Halved a few times, that is exact.
+      let [above, below] = [Math.max(0, i - 1) / steps, i / steps]
+      for (let j = 0; j < 7; j++) {
+        const middle = (above + below) / 2
+        at.lerpVectors(from, to, middle)
+        if (at.y <= Math.max(0, this.#height(at.x, at.z))) below = middle
+        else above = middle
+      }
+      return at.lerpVectors(from, to, below)
     }
     return at
   }

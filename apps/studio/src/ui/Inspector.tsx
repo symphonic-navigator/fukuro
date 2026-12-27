@@ -110,6 +110,8 @@ function RegionSection({ studio }: { studio: Studio }) {
   if (within !== null) return (
     <Section title="Part of a larger scene">
       <button className="btn" title={`Open scenes/${within}.yaml`} onClick={() => void studio.go(within)}><span className="truncate">{nameOf(within)}</span></button>
+      {studio.around?.neighbours.map(({ file, name }) => <button key={file} className="btn" title={`Open scenes/${file}.yaml, which lies beside this one`} onClick={() => void studio.go(file)}><span className="truncate">{name}</span></button>)}
+      <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={studio.settings.showAround} onChange={(e) => studio.set({ showAround: e.target.checked })} />Show what lies beside it</label>
     </Section>
   )
   const free = Object.keys(studio.scenes).filter((file) => file !== editor.file && !regions.some((it) => it.scene === file) && scenes.raw(file)?.regions.length === 0)

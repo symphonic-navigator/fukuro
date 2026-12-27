@@ -20,7 +20,7 @@ const open = (more: Record<string, string> = {}) => {
   const scenes = scenesIn(() => files, read)
   const game: Game = { content, catalog, library: new Library({}, content), scripts: MUSIC_SCRIPTS, code: { fights: [], shows: [], looks: [] }, scenes }
   const faults = (file: string) => checkScene(scenes.raw(file)!, game, file).filter((it) => it.severity === 'fault').map((it) => it.line).join('\n')
-  return { files, scenes, faults }
+  return { files, scenes, faults, game }
 }
 
 test('a joined scene is read once, with everything in it', () => {
@@ -49,6 +49,15 @@ test('says what does not fit together', () => {
   expect(wood('land.free').faults('mill-and-wood')).toBe('')
   expect(wood('land.nowhere').faults('mill-and-wood')).toContain('land.nowhere')
   expect(open({ cellar: 'name: Cellar\nsize: [8, 8]\npassages: [{ key: up, name: Up, at: [2, 2], to: mill-yard }]\n' }).faults('cellar')).toContain('Write "mill-and-wood"')
+})
+test('says so when the party cannot walk into a region', () => {
+  const { scenes } = open()
+  const hints = (more: Record<string, string>) => { const it = open(more); return checkScene(it.scenes.raw('mill-and-wood')!, it.game, 'mill-and-wood').filter((one) => one.code === 'no-way-across').map((one) => one.text) }
+  expect(hints({})).toEqual([])
+  const shut = hints({ 'mill-yard': texts['mill-yard']!.replace('from: [29, 1], to: [29, 9]', 'from: [29, 0], to: [29, 24]') })
+  expect(shut).toHaveLength(1)
+  expect(shut[0]).toContain('"mill-wood"')
+  expect(scenes.within('mill-yard')).toBe('mill-and-wood')
 })
 test('the editor shows the regions, and changes only what the scene itself says', () => {
   const { scenes } = open()

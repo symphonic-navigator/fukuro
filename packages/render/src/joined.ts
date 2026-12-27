@@ -24,6 +24,8 @@ export function leftOver([width, height]: readonly [number, number], out: readon
   return rows
 }
 
+/** A landscape that does not know where it lies would be drawn in the wrong place. Then the floor has to do. */
+const drawn = ({ asset, at }: { asset?: LandAsset | undefined; at: At }) => asset !== undefined && (asset.anywhere === true || (at[0] === 0 && at[1] === 0))
 /** Undefined if one of the landscapes is not there. */
 export function joinedLand(id: string, catalog: Catalog): LandAsset | undefined {
   const { floor, size, regions } = JSON.parse(id.slice(JOINED.length)) as { floor: string; size: At; regions: Piece[] }
@@ -45,7 +47,7 @@ export function joinedLand(id: string, catalog: Catalog): LandAsset | undefined 
     build(quality) {
       const [object, plain] = [new Group(), new Group()]
       object.add(plain)
-      const slabs = [...pieces.filter((it) => !it.asset), ...leftOver(size, pieces).map((rect) => ({ ...rect, floor }))]
+      const slabs = [...pieces.filter((it) => !drawn(it)), ...leftOver(size, pieces).map((rect) => ({ ...rect, floor }))]
       for (const { at: [x, y], size: [width, height], floor: name } of slabs) {
         const material = (catalog.get(name, 'floor') ?? catalog.get(catalog.list('floor')[0]?.id ?? '', 'floor'))?.build()
         if (!material) continue
@@ -53,8 +55,9 @@ export function joinedLand(id: string, catalog: Catalog): LandAsset | undefined 
         slab.receiveShadow = true
         plain.add(slab)
       }
-      const scapes = pieces.flatMap(({ asset, at }) => {
-        if (!asset) return []
+      const scapes = pieces.flatMap((piece) => {
+        const { asset, at } = piece
+        if (!asset || !drawn(piece)) return []
         const scape = asset.build(quality, at)
         scape.object.position.x += at[0]
         scape.object.position.z += at[1]
