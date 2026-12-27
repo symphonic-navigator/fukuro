@@ -44,7 +44,7 @@ export const CallSchema = z.strictObject({ id: z.number().int(), ask: z.unknown(
 export type InstallState = 'button' | 'guide' | 'none'
 /** What only the shell knows, for the menu and for reports. */
 export interface Facts { install: InstallState; update: boolean; lasting: 'yes' | 'maybe' | 'no'; offline: boolean; installed: boolean; /** Whether threads could share their memory. */ isolated: boolean }
-export interface GameInfo { id: string; name: string; version: string; engine: string; built: string }
+export interface GameInfo { id: string; name: string; version: string; engine: string; built: string; /** The file with all licenses. */ licenses: string }
 export interface Insets { top: number; right: number; bottom: number; left: number }
 /** What the frame gets when it begins. */
 export interface Start { game: GameInfo; shelf: Record<string, string>; insets: Insets; facts: Facts; /** Draw with WebGL, even where WebGPU is there. */ webgl: boolean; /** The last visit ended without a goodbye. */ last: LastWords | null }

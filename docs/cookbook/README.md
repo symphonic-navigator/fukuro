@@ -58,6 +58,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Start a game in a folder or repository of its own | [start-a-game.md](start-a-game.md) |
 | Fetch, open, update and send games in the Studio, without a terminal | [manage-projects-in-the-studio.md](manage-projects-in-the-studio.md) |
 | Put a game online: the player without the Studio, for browsers and phones | [put-a-game-online.md](put-a-game-online.md) |
+| Say under which licenses a game is given away, AI-made files included | [say-what-may-be-done-with-a-game.md](say-what-may-be-done-with-a-game.md) |
 | Keep old saves working when something gets another name | [bring-old-saves-up-to-date.md](bring-old-saves-up-to-date.md) |
 | Start a new story, or use the story engine in a game | [start-a-story.md](start-a-story.md) |
 | Put a story into a scene and play it in the Studio | [play-a-story-in-the-studio.md](play-a-story-in-the-studio.md) |
