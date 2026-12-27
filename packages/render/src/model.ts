@@ -32,7 +32,7 @@ export type Tints = Partial<Record<Part, string>>
 export interface Grip { at: Triple; up: Triple; edge: Triple }
 type Triple = [number, number, number]
 type Triad = [string, string, string]
-interface Sampled { duration: number; tracks: { bone: string; turn: Interpolant }[]; hips: Interpolant | null; /** The most usual pose of the clip, by bone. */ middle?: Map<string, Quaternion>; /** Where the hips belong so that the feet stand around the middle. */ stand?: Vector3 }
+export interface Sampled { duration: number; tracks: { bone: string; turn: Interpolant }[]; hips: Interpolant | null; /** The most usual pose of the clip, by bone. */ middle?: Map<string, Quaternion>; /** Where the hips belong so that the feet stand around the middle. */ stand?: Vector3 }
 export interface Model { scene: Object3D; scale: number; clips: Map<string, Sampled>; info: ModelInfo; /** Grips as seen from their bones. */ grips: { right: Matrix4; left: Matrix4 }; /** The materials of the file that can get other colors, by mesh, and those made of them. */ files: Map<string, Material>; tinted: Map<string, Material> }
 
 export function clipTime(use: ClipUse, duration: number, name: PoseName, t: number): number {
@@ -116,11 +116,11 @@ function standOn(scene: Object3D, clip: Sampled, at: number, { hips: name, feet 
   return hips.position.clone().sub(hips.parent!.worldToLocal(middle))
 }
 /** Turned so that y goes along `up` and x as near as possible along `edge`. */
-function upright(up: Vector3, edge: Vector3): Matrix4 {
+export function upright(up: Vector3, edge: Vector3): Matrix4 {
   const side = new Vector3().crossVectors(edge, up).normalize()
   return new Matrix4().makeBasis(new Vector3().crossVectors(up, side), up, side)
 }
-function sampled(clip: AnimationClip, hips: string): Sampled {
+export function sampled(clip: AnimationClip, hips: string): Sampled {
   const result: Sampled = { duration: clip.duration, tracks: [], hips: null }
   for (const track of clip.tracks) {
     const [bone, what] = [track.name.slice(0, track.name.lastIndexOf('.')), track.name.slice(track.name.lastIndexOf('.') + 1)]
@@ -164,11 +164,15 @@ export function figureSkin(old: Material, own?: Record<Part, string>, tints: Tin
     }
     material.colorNode = color
   }
+  material.emissiveNode = figureGlow(color)
+  return dissolving(material)
+}
+/** What every figure has besides the lamps: a bright edge, and the light of the landscape. */
+export function figureGlow(color: Node<'vec3'>): Node<'vec3'> {
   const rim = float(1).sub(abs(dot(normalView, normalize(positionView)))).pow(3)
   // A cave has no sky for metal to mirror, so a little of its own color stands in for it.
-  material.emissiveNode = color.mul(0.07).add(mix(color, vec3(0.5), 0.15).mul(rim).mul(0.3))
+  return color.mul(0.07).add(mix(color, vec3(0.5), 0.15).mul(rim).mul(0.3))
     .add(color.mul(landGlow).mul(max(dot(normalWorld, landGlowFrom), 0).mul(0.8).add(0.2)))
-  return dissolving(material)
 }
 
 const linear = (color: string) => { const { r, g, b } = new Color(color); return vec3(r, g, b) }
@@ -212,7 +216,8 @@ function sitDown(object: Object3D, hips: Object3D, { legs = [], arms = [] }: Mod
   })
 }
 /** What makes one figure of a model different from the next: other colors, and things that sit on a bone, in the place where they are on the model as it stands in the file. */
-export interface Dress { tints?: Tints; wears?: { bone: string; thing: Object3D }[]; /** Stands more quietly: this share of the movements while idle. */ calm?: number }
+export interface Dress { tints?: Tints; wears?: { bone: string; thing: Object3D }[]; /** Stands more quietly: this share of the movements while idle. */ calm?: number;
+  /** The model belongs to this figure alone, so it need not be copied. */ single?: boolean; /** Called when the bones have their pose, before the hands take what they hold. */ settle?: (name: PoseName, seconds: number, sits: boolean) => void }
 /** A new figure from the model. `right` and `left` are what it holds: grip at the origin, pointing up (+y). */
 /** Whoever does one of these has a hand free for something that stands beside them. */
 const CALM: ReadonlySet<PoseName> = new Set(['idle', 'talk', 'hurt'])
@@ -220,7 +225,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
   const { tints = {}, wears = [] } = dress
   const { info } = model
   const object = new Group()
-  const body = clone(model.scene)
+  const body = dress.single ? model.scene : clone(model.scene)
   const scale = model.scale * size
   const figureHeight = info.height * size
   body.scale.multiplyScalar(scale)
@@ -317,6 +322,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
       }
       const sits = sitting && sitting.share > 0 && (name === 'idle' || name === 'talk') && info.bones.legs
       if (sits) sitDown(object, hips, info.bones, sitting, figureHeight, name === 'talk' ? t : null)
+      dress.settle?.(name, seconds, Boolean(sits))
       // Nobody sits at a table with a sword in the hand.
       for (const thing of [held.right, held.left]) if (thing) thing.visible = !sits || sitting.share < 0.4
       if (held.right || held.left) holdThings()

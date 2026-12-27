@@ -1,0 +1,8 @@
+{
+  "name": "@fukuro/body",
+  "version": "0.1.0",
+  "description": "One body for everybody: how people look as plain data, and the shape of body, clothes and hair that follows from it. Draws nothing, knows no rules.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" }
+}

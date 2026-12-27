@@ -132,6 +132,9 @@ importers:
       '@fukuro/blackbox':
         specifier: workspace:*
         version: link:../../packages/blackbox
+      '@fukuro/body':
+        specifier: workspace:*
+        version: link:../../packages/body
       '@fukuro/crpg':
         specifier: workspace:*
         version: link:../../packages/crpg
@@ -218,6 +221,9 @@ importers:
       '@fukuro/assets-base':
         specifier: workspace:*
         version: link:../base
+      '@fukuro/body':
+        specifier: workspace:*
+        version: link:../../packages/body
       '@fukuro/render':
         specifier: workspace:*
         version: link:../../packages/render
@@ -237,6 +243,9 @@ importers:
       '@types/three':
         specifier: 0.188.0
         version: 0.188.0
+      meshoptimizer:
+        specifier: 1.3.0
+        version: 1.3.0
       sharp:
         specifier: 0.35.6
         version: 0.35.6(@types/node@26.6.12)
@@ -257,6 +266,8 @@ importers:
         version: link:../packages/crpg
 
   packages/blackbox: {}
+
+  packages/body: {}
 
   packages/crpg:
     dependencies:
@@ -332,6 +343,9 @@ importers:
 
   packages/render:
     dependencies:
+      '@fukuro/body':
+        specifier: workspace:*
+        version: link:../body
       '@fukuro/world':
         specifier: workspace:*
         version: link:../world
@@ -1214,6 +1228,9 @@ packages:
 
   meshoptimizer@1.1.1:
     resolution: {integrity: sha512-oRFNWJRDA/WTrVj7NWvqa5HqE1t9MYDj2VaWirQCzCCrAd2GHrqR/sQezCxiWATPNlKTcRaPRHPJwIRoPBAp5g==}
+
+  meshoptimizer@1.3.0:
+    resolution: {integrity: sha512-2oZqMAcEEiCtXWUjIGtZ71oPx1B0ZxYGTqIKsXB1wzWFhleNsCFxQuUJzgCV706bRcwPWtMGf1odmQvAcqKkIw==}
 
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
@@ -2139,6 +2156,8 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   meshoptimizer@1.1.1: {}
+
+  meshoptimizer@1.3.0: {}
 
   ms@2.1.3: {}
 

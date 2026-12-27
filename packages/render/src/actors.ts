@@ -80,7 +80,7 @@ export class Actor {
     const asset = this.#catalog.get(this.view.look.asset, 'figure')
     if (!asset) throw new Error(`there is no figure "${this.view.look.asset}"`)
     const key = this.#lookKey
-    asset.loading?.()?.then(() => { if (!this.#gone && this.#lookKey === key) this.#replace() }, (reason: unknown) => console.warn(`${asset.id} stays a stand-in:`, reason))
+    asset.loading?.(this.view.look)?.then(() => { if (!this.#gone && this.#lookKey === key) this.#replace() }, (reason: unknown) => console.warn(`${asset.id} stays a stand-in:`, reason))
     const figure = asset.build(this.view.look)
     figure.object.traverse((child: Object3D) => { child.castShadow = child.receiveShadow = true })
     boundFigure(figure.object, figure.height)
