@@ -9,10 +9,11 @@ import { ENGINE, gameFolder } from './game-folder.ts'
 import { game } from './game-plugin.ts'
 import { music } from './music-plugin.ts'
 import { painter } from './painter-plugin.ts'
+import { chosenGame } from './projects-folder.ts'
+import { projects } from './projects-plugin.ts'
 import { scenes } from './scenes-plugin.ts'
 import { stories } from './stories-plugin.ts'
 
-const open = gameFolder()
 
 /** Which engine this is, for error reports. A downloaded copy without git doesn't know. */
 function commit(): string {
@@ -23,24 +24,28 @@ function commit(): string {
   }
 }
 
-export default defineConfig({
-  define: { __ENGINE__: JSON.stringify(commit()) },
-  base: './',
-  // Each game has its own, so that two of them can be open at once.
-  cacheDir: `node_modules/.vite/${open.id}`,
-  assetsInclude: ['**/*.glb'],
-  plugins: [react(), tailwind(), game(open), rulesData(open.content), scenes(open.scenes), files(open), stories(open.stories), music(open.music), gameCode(open.code), painter()],
-  // The code of a game lives in another folder and has to get the same React.
-  resolve: { dedupe: ['react', 'react-dom'] },
-  server: { fs: { allow: [ENGINE, open.dir] } },
-  build: {
-    target: 'es2022',
-    chunkSizeWarningLimit: 4000,
-    // The IDs of texts hold a tilde, and some places that take files refuse it in a name.
-    rolldownOptions: { output: {
-      // Names stay readable, so that an error report says where something went wrong. The program gets about a sixth larger by it.
-      minify: { compress: { keepNames: { function: true, class: true } }, mangle: false, codegen: { removeWhitespace: true } },
-      chunkFileNames: (chunk) => `assets/${chunk.name.replace(/[^\w-]/g, '-')}-[hash].js`,
-    } },
-  },
+export default defineConfig(({ command, isPreview }) => {
+  // The game that was chosen in the Studio, unless somebody names one. Never in a build: that may be put online.
+  const open = gameFolder(process.env['FUKURO_GAME'] ?? (command === 'serve' && !isPreview ? chosenGame() : null) ?? undefined)
+  return {
+    define: { __ENGINE__: JSON.stringify(commit()) },
+    base: './',
+    // Each game has its own, so that two of them can be open at once.
+    cacheDir: `node_modules/.vite/${open.id}`,
+    assetsInclude: ['**/*.glb'],
+    plugins: [react(), tailwind(), game(open), rulesData(open.content), scenes(open.scenes), files(open), stories(open.stories), music(open.music), gameCode(open.code), painter(), projects(open)],
+    // The code of a game lives in another folder and has to get the same React.
+    resolve: { dedupe: ['react', 'react-dom'] },
+    server: { fs: { allow: [ENGINE, open.dir] } },
+    build: {
+      target: 'es2022',
+      chunkSizeWarningLimit: 4000,
+      // The IDs of texts hold a tilde, and some places that take files refuse it in a name.
+      rolldownOptions: { output: {
+        // Names stay readable, so that an error report says where something went wrong. The program gets about a sixth larger by it.
+        minify: { compress: { keepNames: { function: true, class: true } }, mangle: false, codegen: { removeWhitespace: true } },
+        chunkFileNames: (chunk) => `assets/${chunk.name.replace(/[^\w-]/g, '-')}-[hash].js`,
+      } },
+    },
+  }
 })
