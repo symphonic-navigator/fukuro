@@ -21,6 +21,7 @@ pnpm dev        # the Studio: scenes, stories and fights to edit and try out
 | `stories/<name>/` | People, dialogues, quests, as YAML |
 | `content/` | Weapons, monsters and so on that only this game has (comes with the first one) |
 | `code/` | Its own title, shows, panels and looks (comes with the first one) |
+| `title.jpg` | The picture that shows while the game loads. Without it its name shows |
 | `icon.png` | A square picture for the home screen, best 512 × 512. Without it one is drawn |
 
 ## Commands

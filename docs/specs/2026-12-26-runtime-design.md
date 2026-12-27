@@ -124,7 +124,7 @@ A save is one text with four versions inside: rules, story, envelope (the scene,
 | Lost | what the Studio has now |
 | Reports | errors to copy, under Options, About |
 
-A game can bring its own ones through `@fukuro/game`: `title`, `intro`, `loading`, `pause`, `game-over`, `credits`. The runtime shows its own where a game has none. `loading` is not used yet.
+A game can bring its own ones through `@fukuro/game`: `title`, `intro`, `loading`, `pause`, `game-over`, `credits`. The runtime shows its own where a game has none. `loading` is not used: until the first scene is drawn the shell shows `title.jpg` or the name, with a bar.
 
 In the background the game pauses and is silent.
 

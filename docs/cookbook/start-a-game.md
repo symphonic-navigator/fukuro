@@ -15,6 +15,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
 | `music/` | Recordings, lists of tracks and scripts that choose: [add-music-to-a-scene.md](add-music-to-a-scene.md). Not needed at the beginning |
 | `code/` | Shaders, shows, looks, panels and screens of its own: [add-game-code.md](add-game-code.md). Not needed at the beginning |
 | `saves.ts` | Steps for old saves: [bring-old-saves-up-to-date.md](bring-old-saves-up-to-date.md). Not before the second release |
+| `title.jpg` | The picture while the game loads: [put-a-game-online.md](put-a-game-online.md). Not needed |
 | `icon.png` | The picture on the home screen: [put-a-game-online.md](put-a-game-online.md). Not needed |
 | `content/**/*.yaml` | Weapons, monsters, feats and so on that only this game has, on top of those of the engine. Not needed at the beginning |
 

@@ -2,6 +2,7 @@
 import { CallSchema, type Facts, type GameInfo, type Insets, type News, type Reply, type Start } from '../wire.ts'
 import { Clerk, Refusal } from './clerk.ts'
 import { Installer, isSafari, thisDevice } from './install.ts'
+import { Opening, readText } from './opening.ts'
 import { BrowserPainter } from './painter.ts'
 import { browserStore, databaseOf, memoryStore } from './store.ts'
 import { Updates } from './updates.ts'
@@ -9,9 +10,10 @@ import { Visit, watchdog, type LastWords } from './watchdog.ts'
 import { allowPainting, askForKey, installGuide, make, openWindow, showProblem } from './windows.ts'
 import './shell.css'
 
-interface Manifest { game: GameInfo; code: string; style: string; files: string[]; /** The page of the frame, as text. */ boot: string }
+interface Manifest { game: GameInfo; code: string; style: string; files: string[]; /** Bytes of code and style. */ size: number; /** The page of the frame, as text. */ boot: string }
 const manifest = JSON.parse(document.getElementById('game')!.textContent!) as Manifest
 const { game, boot } = manifest
+const opening = new Opening(manifest.size)
 
 /** Where the notch and the bar at the bottom are. A frame cannot find that out by itself. */
 function insets(): Insets {
@@ -89,7 +91,7 @@ async function begin(): Promise<void> {
   }
   const files = new Set(manifest.files)
   const clerk = new Clerk({
-    store, files, painter, facts, built: game.built, now: () => new Date().toISOString(),
+    store, files, painter, facts, drawn: () => opening.end(), built: game.built, now: () => new Date().toISOString(),
     fetchFile: async (name) => (await bytes(name)).arrayBuffer(),
     download,
     install: () => void (installer.state === 'guide' ? guide() : installer.prompt().then(changed)),
@@ -116,11 +118,14 @@ async function begin(): Promise<void> {
   const frame = make('iframe', { title: game.name, allow: 'fullscreen *; gamepad *; autoplay *; clipboard-write *; screen-wake-lock *' })
   // Never "allow-same-origin": the game could then reach the keys and take the sandbox away. Forms are only for the pages of the game itself, its policy sends none.
   frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-pointer-lock')
-  const code = Promise.all([bytes(manifest.code).then((r) => r.text()), bytes(manifest.style).then((r) => r.text()), store.all('shelf')])
+  const code = Promise.all([bytes(manifest.code).then((r) => readText(r, opening.heard)), bytes(manifest.style).then((r) => readText(r, opening.heard)), store.all('shelf')])
   code.catch(() => {})
   addEventListener('message', (event) => {
+    if (event.source !== frame.contentWindow) return
+    const failed: unknown = event.data?.failed
+    if (typeof failed === 'string' && opening.showing) return cannotBegin(Object.assign(new Error('Something in the game itself went wrong.'), { stack: failed.slice(0, 4000) }))
     // One line for one document. Whatever the frame turns into later gets none.
-    if (event.source !== frame.contentWindow || event.data !== 'ready' || port) return
+    if (event.data !== 'ready' || port) return
     const line = new MessageChannel()
     port = line.port1
     line.port1.onmessage = ({ data }) => {
@@ -130,15 +135,20 @@ async function begin(): Promise<void> {
       const reply = (it: Reply) => line.port1.postMessage(it, it.ok && it.value instanceof ArrayBuffer ? [it.value] : [])
       clerk.answer(ask).then((value) => reply({ id, ok: true, value }), (error: Error) => reply({ id, ok: false, problem: error.message || 'This did not work.' }))
     }
-    code.then(([js, css, shelf]) => {
+    code.then(async ([js, css, shelf]) => {
+      await opening.build()
       const start: Start = { game, shelf: Object.fromEntries(shelf.map(([key, text]) => [key, String(text)])), insets: insets(), facts: facts(), webgl: new URLSearchParams(location.search).has('gl'), last }
       frame.contentWindow!.postMessage({ js, css, start }, '*', [line.port2, dog])
-    }, (error: Error) => showProblem('The game cannot begin', error.message, report(error)))
+    }).catch(cannotBegin)
   })
   frame.srcdoc = boot
   document.getElementById('stage')!.append(frame)
   frame.focus()
   updates.begin()
+}
+function cannotBegin(error: Error): void {
+  opening.still(true)
+  showProblem('The game cannot begin', error.message, report(error))
 }
 const report = (error: Error) => `${game.name} ${game.version}\n${navigator.userAgent}\n${error.message}\n${error.stack ?? ''}`
 
@@ -146,11 +156,11 @@ const report = (error: Error) => `${game.name} ${game.version}\n${navigator.user
 
 /** Two pages with the same game would overwrite each other's saves. The one that is there saves before the other one takes over. */
 function alone(run: () => Promise<void>): void {
-  const start = () => run().catch((error: Error) => showProblem('The game cannot begin', error.message, report(error)))
+  const start = () => run().catch(cannotBegin)
   if (!navigator.locks) return void start()
   const name = `fukuro-${game.id}`
   const door = new BroadcastChannel(name)
-  const taken = () => { ended(); document.getElementById('stage')!.replaceChildren(); void openWindow<void>(game.name, () => [make('p', {}, 'The game goes on in another window.'), make('button', { class: 'main', onclick: () => location.reload() }, 'Play here instead')], undefined) }
+  const taken = () => { ended(); opening.end(); document.getElementById('stage')!.replaceChildren(); void openWindow<void>(game.name, () => [make('p', {}, 'The game goes on in another window.'), make('button', { class: 'main', onclick: () => location.reload() }, 'Play here instead')], undefined) }
   const inside = () => {
     void start()
     return new Promise<void>((release) => { door.onmessage = () => void leave().then(() => { taken(); release() }) })
@@ -160,7 +170,7 @@ function alone(run: () => Promise<void>): void {
     // A page that does not answer any more has to give way as well.
     navigator.locks.request(name, { signal: AbortSignal.timeout(4000) }, inside).catch(() => navigator.locks.request(name, { steal: true }, inside)).catch(taken)
   }
-  const ask = () => void openWindow<void>(game.name, (close) => [make('p', {}, 'The game is open in another window already.'), make('button', { class: 'main', onclick: () => close() }, 'Play here instead')], undefined).then(knock)
+  const ask = () => { opening.still(true); void openWindow<void>(game.name, (close) => [make('p', {}, 'The game is open in another window already.'), make('button', { class: 'main', onclick: () => close() }, 'Play here instead')], undefined).then(() => { opening.still(false); knock() }) }
   navigator.locks.request(name, { ifAvailable: true }, (lock) => (lock ? inside() : ask())).catch(taken)
 }
 alone(begin)

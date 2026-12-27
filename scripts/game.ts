@@ -14,6 +14,7 @@ const HELP = `node scripts/game.ts <folder of the game> <command>
   build               a static page of the Studio with this game, in <folder>/dist
   player              the finished game without the Studio, in <folder>/player. Put it online as it is
   play                the same, and opens it to be played on this computer
+  title-picture       takes title.jpg, which shows while the game loads, from its own title
   check               everything: content, scenes, stories. --json: what the scenes lack, for a program to read
   ${FORWARDED.join(', ')}   the same as "pnpm ..." in the engine, for this game`
 
@@ -83,7 +84,10 @@ if (command === 'dev') ok = run('pnpm', ['dev', ...rest], ENGINE)
 else if (command === 'studio') ok = run('pnpm', ['studio'], ENGINE)
 else if (command === 'build') ok = run('pnpm', ['exec', 'vite', 'build', '--outDir', join(game!.dir, 'dist'), '--emptyOutDir'], join(ENGINE, 'apps/studio'))
 else if (command === 'player' || command === 'play') ok = await player(command === 'play')
-else if (command === 'check') ok = await check()
+else if (command === 'title-picture') {
+  const { titlePicture } = await import('./title-picture.ts')
+  ok = await titlePicture(game!).then((file) => { console.log(`${file}: look at it. "pnpm play" shows it while the game loads.`); return true }, (error: Error) => { console.error(error.message); return false })
+} else if (command === 'check') ok = await check()
 else if (FORWARDED.includes(command!)) ok = script(command!, rest)
 else ok = quit(`There is no "${command}".\n\n${HELP}`)
 if (!ok) process.exitCode = 1

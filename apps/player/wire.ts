@@ -35,6 +35,8 @@ export const AskSchema = z.discriminatedUnion('do', [
   /** Whether a game is being played. Then "back" on a phone leads into the menu, and not out of the page. */
   z.strictObject({ do: z.literal('playing'), on: z.boolean() }),
   z.strictObject({ do: z.literal('facts') }),
+  /** The game is on the screen: the picture before it can go. */
+  z.strictObject({ do: z.literal('drawn') }),
 ])
 export type Ask = z.infer<typeof AskSchema>
 export const CallSchema = z.strictObject({ id: z.number().int(), ask: z.unknown() })

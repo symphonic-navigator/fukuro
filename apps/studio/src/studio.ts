@@ -398,11 +398,14 @@ export class Studio {
     await work()
   }
 
+  /** This browser cannot draw the table. The table says so. */
+  unable = false
   async attach(element: HTMLElement): Promise<Stage> {
     const after = this.#old
     const make = Stage.create(element, catalog, { after, onLost: (why) => this.lost(why), run: (part, work) => this.recorder.run(part, work), quality: this.settings.quality, upscale: this.settings.upscale, limit: this.settings.limit, forceWebGL: drawing.webgl, autoFrom: matchMedia('(pointer: coarse)').matches ? 'medium' : 'high', onCue: (cue) => { this.speaker.heard(cue); this.backstage.cue(cue) }, onProblem: (text) => queueMicrotask(() => this.say(text, true)), onQuality: (quality) => { this.quality = quality; this.#changed() } })
     const stage = await make.catch((error: unknown) => {
       this.guard.failed()
+      this.unable = true
       throw error
     })
     this.#old = null
