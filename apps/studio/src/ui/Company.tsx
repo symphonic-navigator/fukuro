@@ -45,7 +45,7 @@ function Group({ studio, tale, title, people, quiet }: { studio: Studio; tale: T
           return (
             <li key={id} data-person={id} data-away={as === 'reserve' || undefined}>
               <span className="company-face"><Portrait face={p.face} picture={pictureOf(studio, p)} name="" back={p.back} /></span>
-              <span className="company-name"><b>{p.name}</b><small style={{ color: p.dead ? undefined : healthColor(p.hp / Math.max(1, p.max)) }}>{p.dead ? 'dead' : `${p.hp}/${p.max}`}</small></span>
+              <span className="company-name"><b>{p.name}</b><small style={{ color: p.dead ? undefined : healthColor(p.hp / Math.max(1, p.max)) }}>{p.dead ? 'dead' : `${p.hp}/${p.max}`}{p.effects.filter((e) => e.harms).map((e, i) => <Glyph key={i} name={e.glyph} color={e.color} title={e.name} size={16} />)}</small></span>
               {!quiet && (because === null
                 ? <button type="button" className="btn" aria-label={`${as === 'reserve' ? 'Bring along' : 'Send home'}: ${p.name}`} onClick={() => tale.swap(id)}>{as === 'reserve' ? 'Bring along' : 'Send home'}</button>
                 : <small className="company-because">{upper(because)}</small>)}

@@ -18,6 +18,14 @@ export function joinParty(w: World, creature: string, as: PartyRole = 'active'):
 export function leaveParty(w: World, creature: string): void {
   w.state.party = w.state.party.filter((m) => m.creature !== creature)
 }
+/** With those who go wherever they go: wolves, dogs, horses. */
+export const withPets = (state: GameState, ids: readonly string[]): string[] => [...ids, ...Object.values(state.creatures).filter((c) => c.link?.as === 'pet' && ids.includes(c.link.to) && !ids.includes(c.id)).map((c) => c.id)]
+/** After a fight: whoever still lies on the ground gets up, and is injured until the next rest. The dead stay where they are. */
+export function helpUp(w: World, ids: readonly string[]): void {
+  for (const id of ids) if (w.state.creatures[id] && w.getUp(id) && w.content.has(INJURED)) w.applyFeature(id, INJURED, { source: id, ends: [{ on: 'rest' }] })
+}
+/** What it does stands in the content. */
+export const INJURED = 'feature.injured'
 /** Is the party as large as it may be? Temporary companions come on top. */
 export const isFull = (state: GameState, most: number | null): boolean => most !== null && state.party.filter((m) => m.as === 'active' && !state.creatures[m.creature]?.dead).length >= most
 /** Stays at home: a member of the reserve, or whoever belongs to one. */

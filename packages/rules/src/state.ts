@@ -263,6 +263,8 @@ export const EncounterSchema = z.strictObject({
   gone: z.array(z.string()).default([]),
   /** Who strikes first in the surprise round, whatever the dice say. */
   first: z.string().nullable().default(null),
+  /** False: whoever is in the party, and their pets, only fall, however hard they are hit. Older saves have no such word. */
+  partyCanDie: z.boolean().default(true),
 })
 export type Encounter = z.infer<typeof EncounterSchema>
 

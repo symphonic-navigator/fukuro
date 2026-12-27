@@ -508,7 +508,7 @@ export class Studio {
   // ---- playing ----
 
   #begin(prepared: Prepared, scene: Scene, before: Record<string, Portrait> = {}): void {
-    const begun = begin(scene, prepared, content, catalog.footprint, catalog.land)
+    const begun = begin(scene, prepared, content, catalog.footprint, catalog.land, { partyCanDie: false })
     if (!begun.ok) return this.say(`The fight cannot begin: ${begun.reason}.`, true)
     this.#open({ scene, ids: prepared.ids, state: begun.state, events: begun.events, portraits: { ...portraitsOf(scene, prepared.ids), ...before } })
   }

@@ -229,6 +229,21 @@ describe('from a conversation into a fight', () => {
     expect(new Set(gained).size).toBe(1)
     expect(tale.news.filter((n) => n.kind === 'experience').length).toBeGreaterThan(0)
   })
+  it('whoever lies there after a won fight gets up with an injury, and the screen says so', async () => {
+    const game = open()
+    const { tale, session, ids } = game
+    await toTheRats(game)
+    await say(game, 'fight-rats')
+    expect(session.real.state.encounter!.partyCanDie).toBe(false)
+    const [pell, rat] = [ids['pell']!, Object.keys(session.real.state.encounter!.positions).find((id) => !tale.game.world.game.party.some((m) => m.creature === id))!]
+    const { state } = change(session.real.state, content, (w) => { w.damage({ target: pell, source: rat, parts: [{ amount: 300, type: 'piercing', label: 'test' }] }) })
+    session.put({ ...state, encounter: { ...state.encounter!, winner: 'heroes', outcome: 'victory' } })
+    tale.follow()
+    await tale.goOn()
+    expect(look(tale.game.world.game, content, (w) => [w.isUp(pell), w.hp(pell), w.has(pell, 'feature.injured')])).toEqual([true, 1, true])
+    expect(tale.game.story.fates).toEqual({})
+    expect(tale.news.filter((n) => n.kind === 'injury').map((n) => n.text)).toEqual(['Pell'])
+  })
   it('a won fight ends by itself, a lost one waits for a decision', async () => {
     const game = open({ linger: 0 })
     const { tale, session } = game

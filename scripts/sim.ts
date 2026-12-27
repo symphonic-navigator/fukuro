@@ -13,6 +13,7 @@ import { openGame } from '../apps/studio/game-check.ts'
 import { gameFolder } from '../apps/studio/game-folder.ts'
 import { arena, fightOut } from './arena.ts'
 import { loadAll } from './content.ts'
+import type { GameState } from '../packages/rules/src/index.ts'
 
 // Mistakes in what one has typed are told in a sentence, mistakes of the engine with the place.
 process.on('uncaughtException', (error) => { console.error(error instanceof TypeError && !('code' in error) ? error.stack : error.message); process.exit(1) })
@@ -41,7 +42,7 @@ const difficultyCalled = (name: string): Difficulty => {
   return found
 }
 /** What one fight has come to, however it was played. */
-interface Played { winner: string; rounds: number; commands: number; refused: number; dead: string[]; /** Milliseconds all enemies have thought, round by round. */ thinking: number[]; log: () => LogLine[]; troubles: string[]; /** Events, phases and goals of the scene that came true. */ happened: string[] }
+interface Played { winner: string; rounds: number; commands: number; refused: number; /** Heroes on the ground when it was over. */ fallen: string[]; /** Milliseconds all enemies have thought, round by round. */ thinking: number[]; log: () => LogLine[]; troubles: string[]; /** Events, phases and goals of the scene that came true. */ happened: string[] }
 type Mind = { difficulty: Difficulty; simple: string }
 const show = (name: string, type: string, refused: boolean, considered: { label: string; points: number; from: { x: number; y: number }; because: { why: string; points: number }[] }[]) => {
   console.log(`\n${name} ${type}${refused ? ' (refused)' : ''}`)
@@ -63,8 +64,10 @@ function inTheField({ difficulty, simple }: Mind, at: number): Played {
       if (why && thought) show(state.creatures[actor]?.name ?? '', command.type, events.length === 0, thought.considered)
     },
   })
-  return { ...fought, refused, dead: Object.values(fought.state.creatures).filter((c) => c.side === 'heroes' && c.dead).map((c) => c.name), thinking, log: () => describeAll([...started.events, ...fought.events], fought.state, content), troubles: [], happened: [] }
+  return { ...fought, refused, fallen: fallenIn(fought.state), thinking, log: () => describeAll([...started.events, ...fought.events], fought.state, content), troubles: [], happened: [] }
 }
+/** Heroes who do not stand any more: dead, or waiting for the end of the fight. */
+const fallenIn = (state: GameState): string[] => Object.values(state.creatures).filter((c) => c.side === 'heroes' && (c.dead || Object.values(state.instances).some((i) => i.feature === 'feature.dying' && i.bearer.id === c.id))).map((c) => c.name)
 const game = values.scene === undefined ? null : await openGame(gameFolder())
 const stage = game?.scene(values.scene!)
 const field = stage ? null : arena(expand(values.heroes), expand(values.monsters))
@@ -87,7 +90,7 @@ function onTheStage({ difficulty }: Mind, at: number): Played {
   const { encounter } = it.state
   const named = (key: string) => { const object = stage!.objects.find((o) => o.key === key); return object ? nameOfObject(object) : key }
   return {
-    winner: encounter?.winner ?? 'timeout', rounds: encounter?.round ?? 0, commands, refused, dead: Object.values(it.state.creatures).filter((c) => c.side === 'heroes' && c.dead).map((c) => c.name), thinking, troubles, happened: [...happened],
+    winner: encounter?.winner ?? 'timeout', rounds: encounter?.round ?? 0, commands, refused, fallen: fallenIn(it.state), thinking, troubles, happened: [...happened],
     log: () => it.steps.flatMap((step) => [...describeAll(step.events, it.state, game!.content), ...step.said.map((s): LogLine => ({ seq: 0, tone: 'plain', text: `“${s.text}”`, details: [] })), ...step.things.flatMap((e): LogLine[] => (e.type === 'object' ? [{ seq: 0, tone: 'plain', text: `${named(e.object)} is ${e.state} now.`, details: [] }] : []))]),
   }
 }
@@ -110,7 +113,7 @@ if (runs <= 1 && !values.compare) {
       const it = play(mind, seed + i)
       wins[it.winner] = (wins[it.winner] ?? 0) + 1
       ;[rounds, commands, refused] = [rounds + it.rounds, commands + it.commands, refused + it.refused]
-      for (const who of it.dead) lost[who] = (lost[who] ?? 0) + 1
+      for (const who of it.fallen) lost[who] = (lost[who] ?? 0) + 1
       for (const ms of it.thinking.filter((n) => n !== undefined)) { all++; if (ms > budget) over++; slowest = Math.max(slowest, ms) }
       if (it.winner === 'timeout') endless.push(seed + i)
       for (const text of it.troubles) troubles.add(text)
@@ -120,7 +123,7 @@ if (runs <= 1 && !values.compare) {
     const tell = (text: string) => console.log(`  ${text}`)
     if (minds.length > 1) console.log(`\n${name}`)
     for (const [side, count] of Object.entries(wins).filter(([side]) => side !== 'timeout').sort((a, b) => b[1] - a[1])) tell(`${side} win ${percent(count)}`)
-    for (const [who, count] of Object.entries(lost)) tell(`${who} dies in ${percent(count)}`)
+    for (const [who, count] of Object.entries(lost)) tell(`${who} lies on the ground at the end in ${percent(count)}`)
     tell(`${(rounds / runs).toFixed(1)} rounds on average, ${((performance.now() - start) / commands).toFixed(2)} ms per command${refused ? `, ${refused} orders refused` : ''}`)
     tell(over > 0 ? `Too slow: in ${over} of ${all} rounds the enemies thought longer than ${budget} ms, ${slowest.toFixed(0)} ms at worst.` : `The enemies never thought longer than ${slowest.toFixed(0)} ms in a round.`)
     for (const [key, times] of happened) tell(times === 0 ? `${key} never happened.` : `${key} happened in ${percent(times)}`)

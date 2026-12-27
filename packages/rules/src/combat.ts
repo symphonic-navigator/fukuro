@@ -501,10 +501,10 @@ export function newTurn(w: World, id: string, surprise: boolean): Turn {
     moved: false, stepped: false, attacks: [], hits: [], started: true,
   }
 }
-export function startCombat(w: World, positions: Record<string, Point>, map: Encounter['map'], unaware: string[], more: { enmity?: Enmity[]; first?: string | undefined; fixtures?: Record<string, Fixture>; coming?: string[]; together?: readonly (readonly string[])[] } = {}): void {
+export function startCombat(w: World, positions: Record<string, Point>, map: Encounter['map'], unaware: string[], more: { enmity?: Enmity[]; first?: string | undefined; fixtures?: Record<string, Fixture>; coming?: string[]; together?: readonly (readonly string[])[]; partyCanDie?: boolean } = {}): void {
   const ids = Object.keys(positions)
   w.state.encounter = {
-    map, outcome: null, enmity: [], truces: [], gone: [], first: null, positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware, acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], finished: [], fixtures: more.fixtures ?? {}, coming: more.coming ?? [], waiting: [], casting: {}, winner: null,
+    map, outcome: null, enmity: [], truces: [], gone: [], first: null, positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware, acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], finished: [], fixtures: more.fixtures ?? {}, coming: more.coming ?? [], waiting: [], casting: {}, winner: null, partyCanDie: more.partyCanDie ?? true,
   }
   const encounter = w.state.encounter
   setEnmity(encounter, more.enmity ?? [])
