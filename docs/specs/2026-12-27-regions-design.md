@@ -17,7 +17,9 @@ The plan had regions that sleep when the party is far away, and ground that is l
 - **The joined scene is the place** that saves, journeys and effects name. A way that leads into a region is a fault.
 - **The ground** of regions with landscapes or different floors is one landscape for the stage. Its `land` is the word `joined` and a description as JSON (`packages/render/src/joined.ts`). So a save in the middle of a fight, which carries its scene, needs nothing else.
 - **Landscapes away from [0, 0]** need `anywhere: true`. Shaders see the world, everything else is counted from the corner of the landscape. The cave and the tavern of the engine stay at [0, 0].
-- **In the editor** the whole is shown, and only what the joined file says itself can be changed there. To change a region, open it. Neighbours that show while a region is built are the next stage.
+- **In the editor** the whole is shown, and only what the joined file says itself can be changed there. To change a region, open it. It is then shown with everything that lies up to 24 squares beyond its edge, behind a golden line, without the people there. On the map from above, too. A setting turns that off.
+
+- **A region nobody can walk into** is a hint and not a fault: it may be an island, or a yard behind a gate.
 
 ## Numbers
 

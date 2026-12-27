@@ -1,6 +1,7 @@
 import { Group, MeshBasicMaterial, PerspectiveCamera, PointLight, Vector3 } from 'three/webgpu'
 import { expect, test, vi } from 'vitest'
 import { Catalog, type LandAsset } from '../src/catalog.ts'
+import { edgeLine } from '../src/edge.ts'
 import { leftOver } from '../src/joined.ts'
 
 const [heard, dispose, setParts] = [vi.fn(), vi.fn(), vi.fn()]
@@ -48,4 +49,11 @@ test('what lies between the regions gets the floor of the scene', () => {
   const area = (rects: { size: [number, number] }[]) => rects.reduce((sum, { size: [w, h] }) => sum + w * h, 0)
   expect(area(leftOver([30, 12], [{ at: [0, 0], size: [12, 12] }, { at: [20, 2], size: [10, 8] }]))).toBe(30 * 12 - 144 - 80)
   expect(leftOver([20, 10], [{ at: [0, 0], size: [10, 10] }, { at: [10, 0], size: [10, 10] }])).toEqual([])
+})
+test('a line runs around the edge, on the ground', () => {
+  const { geometry } = edgeLine([10, 8], (x) => x / 10)
+  geometry.computeBoundingBox()
+  const { min, max } = geometry.boundingBox!
+  expect([min.x, max.x, min.z, max.z].map((n) => Math.abs(Math.round(n)))).toEqual([0, 10, 0, 8])
+  expect(max.y).toBeCloseTo(1.04, 1)
 })

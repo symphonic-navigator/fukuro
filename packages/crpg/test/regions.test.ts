@@ -3,7 +3,7 @@ import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import { findWay, WALKER } from '@fukuro/world'
 import { expect, it } from 'vitest'
-import { groundOf, joined, musicAreaAt, passageFaults, prepare, regionFaults, SceneSchema, standIn, type Scene } from '../src/index.ts'
+import { groundOf, joined, musicAreaAt, passageFaults, prepare, regionFaults, surrounded, SceneSchema, standIn, type Scene } from '../src/index.ts'
 
 const nothing = { blocks: 'none', x: 0, y: 0 } as const
 const yard = SceneSchema.parse({
@@ -100,4 +100,19 @@ it('a way leads to the joined scene and not into a part of it', () => {
   // The yard by itself: its neighbour is a part of the same scene, and the cellar leads back to all of it.
   expect(passageFaults(yard, others, 'yard')).toEqual([])
   expect(passageFaults({ ...cellar, passages: [{ ...cellar.passages[0]!, to: 'yard' }] }, others, 'cellar').join()).toContain('Write "coast"')
+})
+it('whoever builds a region sees what lies around it', () => {
+  const { scene, neighbours } = surrounded(wood, 'wood', coast, find)
+  expect(neighbours).toEqual([{ file: 'yard', name: 'The yard', at: [-20, 0], size: [20, 10] }])
+  // The own things keep their numbers, so that the editor finds them.
+  expect(scene.objects.slice(0, 2)).toEqual(wood.objects)
+  expect(scene.walls.map((w) => [w.from, w.to])).toEqual([[[-15, 0], [-15, 3]]])
+  expect(scene.difficult).toEqual(['1,1', '-17,4'])
+  expect([scene.size, scene.creatures, scene.spots]).toEqual([wood.size, wood.creatures, wood.spots])
+  expect(scene.land).toContain('"at":[-20,0]')
+  // Not all of a wide country.
+  const far = surrounded(wood, 'wood', with_({ size: [100, 10], regions: [{ scene: 'yard', at: [0, 0] }, { scene: 'wood', at: [60, 0] }] }), find)
+  expect(far.neighbours).toEqual([])
+  expect(far.scene.walls).toEqual([])
+  expect(surrounded(yard, 'cellar', coast, find).scene).toBe(yard)
 })

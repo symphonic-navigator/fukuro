@@ -125,3 +125,34 @@ function moved(scene: Scene, [dx, dy]: At, gone: ReadonlySet<string>, within: Re
     'music-areas': [...around, ...scene['music-areas'].map((it) => ({ ...it, shapes: it.shapes.map(at) }))],
   }
 }
+
+/** How far one sees over the edge of a region, in squares. */
+const AROUND = 24
+export interface Neighbour { file: string; name: string; at: At; size: At }
+/**
+ * A region with what lies around it, for whoever builds it. `whole`: the scene that joins them. The things of the neighbours come after those of the
+ * region itself, and may lie below 0. Only for looking at: nobody can walk there.
+ */
+export function surrounded(scene: Scene, file: string, whole: Scene, find: FindScene): { scene: Scene; neighbours: Neighbour[] } {
+  const own = whole.regions.find((region) => region.scene === file)
+  if (!own) return { scene, neighbours: [] }
+  const [width, height] = scene.size
+  const near = ([x, y]: readonly number[], [wide, deep]: readonly number[] = [0, 0]) => x! + wide! > -AROUND && y! + deep! > -AROUND && x! < width + AROUND && y! < height + AROUND
+  const beside = whole.regions.flatMap((region) => {
+    const there = region.scene === file ? null : find(region.scene)
+    const at: At = [region.at[0] - own.at[0], region.at[1] - own.at[1]]
+    return there && near(at, there.size) ? [{ file: region.scene, there, at }] : []
+  })
+  const parts = [...beside.map(({ there, at }) => moved(there, at, new Set(), new Set(), true)), moved(whole, [-own.at[0], -own.at[1]], new Set(), new Set(), false)]
+  const seen = <T extends object>(of: (part: Scene) => T[]): T[] => parts.flatMap(of).filter((it) => ('at' in it ? near(it.at as At) : 'from' in it && 'to' in it && (near(it.from as At) || near(it.to as At))))
+  const ground: JoinedGround = { floor: scene.floor, size: scene.size, regions: [{ at: [0, 0], size: scene.size, floor: scene.floor, ...(scene.land === undefined ? {} : { land: scene.land }) }, ...beside.map(({ there, at }) => ({ at, size: there.size, floor: there.floor, ...(there.land === undefined ? {} : { land: there.land }) }))] }
+  return {
+    neighbours: beside.map(({ file: name, there, at }) => ({ file: name, name: there.name, at, size: there.size })),
+    scene: {
+      ...scene, land: `joined ${JSON.stringify(ground)}`,
+      walls: [...scene.walls, ...seen((p) => p.walls)], props: [...scene.props, ...seen((p) => p.props)], floors: [...scene.floors, ...seen((p) => p.floors)],
+      stairs: [...scene.stairs, ...seen((p) => p.stairs)], objects: [...scene.objects, ...seen((p) => p.objects)], links: [...scene.links, ...seen((p) => p.links)],
+      difficult: [...scene.difficult, ...parts.flatMap((p) => p.difficult).filter((key) => near(key.split(',').map(Number)))],
+    },
+  }
+}

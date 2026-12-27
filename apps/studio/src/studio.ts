@@ -10,7 +10,7 @@ import stories from 'virtual:stories'
 import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } from '@fukuro/blackbox'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS } from '@fukuro/assets-heroes'
-import { BarSchema, begin, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { BarSchema, begin, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { openCode } from '@fukuro/game'
 import type { Story } from '@fukuro/story'
 import { sceneView } from './game/scene-view.ts'
@@ -82,8 +82,8 @@ const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Mat
 
 /** The controller, as far as the screen shows it. */
 export type Side = 'log' | 'numbers' | null
-export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; karmic: boolean; speed: number; showBlocked: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** How clever those are who stand against the party. */ difficulty: 'easy' | 'normal' | 'hard'; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string }
-export const DEFAULTS: Settings = { quality: 'auto', limit: 0, karmic: false, speed: 1, showBlocked: false, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', difficulty: 'normal', look: '' }
+export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; karmic: boolean; speed: number; showBlocked: boolean; /** While building a region: what lies beside it. */ showAround: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** How clever those are who stand against the party. */ difficulty: 'easy' | 'normal' | 'hard'; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string }
+export const DEFAULTS: Settings = { quality: 'auto', limit: 0, karmic: false, speed: 1, showBlocked: false, showAround: true, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', difficulty: 'normal', look: '' }
 
 /** The game that is open, as its saves know it. */
 const PLAYED = { id: game.id, version: game.version, steps }
@@ -222,6 +222,19 @@ export class Studio {
   readonly game = { content, library, catalog, scripts: ownMusic.scripts, code, scenes: scenesIn(() => this.scenes, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }) }
   /** The scene with its regions in it. */
   #whole = (scene: Scene): Scene => joined(scene, this.game.scenes.raw)
+  /** The region that is being built, with its neighbours. Null: it has none, or nobody wants to see them. */
+  get around(): ReturnType<typeof surrounded> | null {
+    const { scenes } = this.game
+    const { file, scene } = this.editor
+    if (this.mode !== 'edit' || this.leave || !this.settings.showAround || file === null || scene.regions.length > 0) return null
+    const within = scenes.within(file)
+    const whole = within === null ? null : scenes.raw(within)
+    if (!whole) return null
+    const from = [scene, whole, ...whole.regions.map((region) => scenes.raw(region.scene))]
+    if (this.#around?.from.length !== from.length || this.#around.from.some((it, i) => it !== from[i])) this.#around = { from, made: surrounded(scene, file, whole, scenes.raw) }
+    return this.#around.made
+  }
+  #around: { from: (Scene | null)[]; made: ReturnType<typeof surrounded> } | null = null
   readonly review = new Review(this.game, () => this.#changed())
   /** The files of the game as text. A finished game has none. */
   files: OpenFiles | null = null
@@ -418,8 +431,9 @@ export class Studio {
     const { backdrop } = backstage
     const making = this.mode === 'edit' && !backdrop ? this.making : null
     const scene = making?.scene ?? backstage.scene
-    if (this.#shownScene !== scene) {
-      const view = sceneView(scene)
+    const seen = backdrop || making ? scene : this.around?.scene ?? scene
+    if (this.#shownScene !== seen) {
+      const view = { ...sceneView(seen), ...(seen === scene ? {} : { edge: true }) }
       const built = JSON.stringify(view)
       if (built !== this.#built) stage.setScene(view)
       this.#built = built
@@ -435,7 +449,7 @@ export class Studio {
           return person
         })))
       }
-      this.#shownScene = scene
+      this.#shownScene = seen
     }
     backstage.aim()
     const { look: wanted } = backstage

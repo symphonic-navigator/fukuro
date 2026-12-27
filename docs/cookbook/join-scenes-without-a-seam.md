@@ -23,7 +23,7 @@ Use this when the party shall walk from one scene into the next without a dark p
      - { scene: mill-wood, at: [30, 0] }
    ```
 
-   `at` is the outer corner of the region in the joined scene, in whole squares. `size` has to hold them all, up to 240 on a side. In the Studio: **Regions** on the right, then **Add a scene, without a seam**. The button with the name of a region opens its file.
+   `at` is the outer corner of the region in the joined scene, in whole squares. `size` has to hold them all, up to 240 on a side. In the Studio: **Regions** on the right, then **Add a scene, without a seam**. The button with the name of a region opens its file. There the regions beside it are shown too, behind a golden line: fit fences, paths and trees to them. **Show what lies beside it** turns that off. Only what the open file says itself can be changed.
 
 3. What comes from where:
 
@@ -69,7 +69,7 @@ Use this when the party shall walk from one scene into the next without a dark p
 
 ```sh
 pnpm map mill-and-wood      # all of it from above: is the way across the edge free?
-pnpm check                  # keys that are there twice, regions on top of each other, ways into a region
+pnpm check                  # a region the party cannot walk into, keys that are there twice, regions on top of each other, ways into a region
 npx vitest run packages/crpg/test/regions.test.ts apps/studio/test/regions.test.ts
 pnpm dev                    # open the joined scene, press Play, walk across
 ```
