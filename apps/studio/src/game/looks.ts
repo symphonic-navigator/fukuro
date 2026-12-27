@@ -22,6 +22,7 @@ export const MONSTERS: Record<string, Look> = {
   // Hell
   'creature.lemure': { asset: HUMANOID, height: 0.85, bulk: 1.7, head: 0.8, hunch: 0.9, arms: 1.2, skin: '#b98a72', cloth: '#a87862', trim: '#a87862', eyes: '#f4e6b0', claws: true },
   'creature.imp': { asset: HUMANOID, height: 0.48, head: 1.35, bulk: 0.85, skin: '#a8322a', cloth: '#3a1c1c', eyes: '#ffe04a', nose: 'long', ears: 'pointed', horns: 'small', tail: true, wings: 'bat', wingColor: '#6d1f1c' },
+  'creature.cinder-imp': { asset: 'figure.imp', height: 0.7, skin: '#b8402a', cloth: '#1d1512', eyes: '#ffd23a', ears: 'pointed', horns: 'small', claws: true, head: 1.35, bulk: 0.9 },
   'creature.dretch': { asset: HUMANOID, height: 0.72, head: 1.25, bulk: 1.6, arms: 1.3, hunch: 0.6, skin: '#a9a58a', cloth: '#7d7a5e', trim: '#8d8a70', eyes: '#ff5a3a', ears: 'big', claws: true },
   'creature.hell-hound': { asset: 'figure.beast', kind: 'wolf', size: 0.6, fur: '#2a1512', belly: '#5a2016', eyes: '#ff7a2a', flames: '#ff6a1a' },
   'creature.bearded-devil': { asset: HUMANOID, height: 1.12, bulk: 1.15, skin: '#7a3a34', cloth: '#26201e', eyes: '#ffd24a', horns: 'big', tail: true, claws: true, beard: '#4f7a3a' },

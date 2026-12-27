@@ -1,6 +1,6 @@
 // Short-lived things: projectiles, bursts of light, sparks. Everything is a mesh that glows and goes.
 import { AdditiveBlending, Color, ConeGeometry, CylinderGeometry, Group, Light, Mesh, MeshBasicNodeMaterial, Object3D, SphereGeometry, Vector3 } from 'three/webgpu'
-import { float, mx_noise_float, normalView, positionViewDirection, positionWorld, time, uniform, vec3 } from 'three/tsl'
+import { float, mx_noise_float, normalView, positionGeometry, positionViewDirection, positionWorld, time, uniform, vec3 } from 'three/tsl'
 
 const glowing = (color: string, strength = 3) => {
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending })
@@ -19,6 +19,12 @@ export function projectile(look: 'arrow' | 'bolt' | 'orb' | 'ray', color: string
     const halo = glowing(color, 1)
     halo.material.opacityNode = normalView.dot(positionViewDirection).clamp(0, 1).pow(2).mul(0.5)
     group.add(new Mesh(new SphereGeometry(0.32, 16, 12), halo.material))
+    // It flies along z and drags a torn tail behind it.
+    const tail = glowing(color, 2.6)
+    const back = positionGeometry.z.negate().div(1.1).clamp(0, 1)
+    const torn = mx_noise_float(positionGeometry.mul(vec3(7, 7, 3.2)).add(vec3(0, 0, time.mul(11)))).mul(0.5).add(0.5)
+    tail.material.opacityNode = torn.smoothstep(back.mul(0.85), back.mul(0.85).add(0.3)).mul(float(1).sub(back)).mul(normalView.dot(positionViewDirection).clamp(0, 1))
+    group.add(new Mesh(new ConeGeometry(0.17, 1.1, 12, 8, true).rotateX(-Math.PI / 2).translate(0, 0, -0.55), tail.material))
   } else if (look === 'arrow' || look === 'bolt') {
     const shaft = new MeshBasicNodeMaterial({ color: '#8a6a42' })
     const tip = new MeshBasicNodeMaterial({ color: '#d5dde6' })

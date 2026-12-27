@@ -1,0 +1,21 @@
+id: creature.cinder-imp
+name: Cinder Imp
+text: Too small for the great wars of hell, so it was given a fire and told to keep it going. It keeps it going in other people's faces.
+cr: 0.5
+type: outsider
+subtypes: [devil, extraplanar, fire]
+alignment: LE
+size: small
+speed: 30
+scores: { str: 8, dex: 15, con: 10, int: 9, wis: 10, cha: 12 }
+hitDice: 1
+hitDie: 10
+bab: 1
+saves: { fort: 0, ref: 2, will: 2 }
+naturalArmor: 0
+attacks: [{ name: Claw, damage: 1d3, types: [slashing] }]
+features: [feature.darkvision, feature.natural-weapons, feature.devil-traits, feature.fireball-in-the-hand]
+skills: { acrobatics: 4, perception: 4, stealth: 4 }
+kind: kind.fiend
+traits: [trait.archer]
+values: { courage: 0.5 }

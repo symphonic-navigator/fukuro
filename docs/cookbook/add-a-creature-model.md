@@ -11,6 +11,7 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
 | `apps/studio/src/game/looks.ts` | Who gets the figure: `PEOPLE` by name, `MONSTERS` by creature |
 | `assets/heroes/tools/merge-clips.ts` | Puts one file per clip together |
 | `assets/heroes/tools/mask.ts`, `person.json` | Says which parts of the picture are hair, skin and cloth, so that they can get other colors |
+| `assets/heroes/tools/hang-bones.ts` | Hangs loose bones onto each other, for models from Blender's Rigify |
 | `assets/heroes/tools/rig-beast.ts`, `rat.json` | A skeleton and clips for beasts on four legs, for which services have none |
 
 ## Steps
@@ -29,6 +30,12 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
 
    ```sh
    node tools/mask.ts idle.glb tools/person.json idle-mask.glb mask.png
+   ```
+
+   **From Blender, rigged with Rigify:** its bones (`DEF-…`) often hang on nothing. The game plays turns only, so arms and legs would stay behind. Hang them first: file, result, size of the picture, the hips, then who hangs on whom; `*` is everybody else without a parent.
+
+   ```sh
+   node tools/hang-bones.ts raw.glb files/imp.glb 1024 DEF-spine '*=DEF-spine' DEF-shoulder.L=DEF-spine.003 DEF-upper_arm.L=DEF-shoulder.L
    ```
 
    **On four legs:** write down where the bones are, as in `tools/rat.json`, in the units of the model. The clips `idle`, `walk`, `bite`, `hurt` and `dodge` are made for you:
