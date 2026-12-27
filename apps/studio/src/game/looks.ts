@@ -13,7 +13,7 @@ export const MONSTERS: Record<string, Look> = {
   'creature.zombie': { asset: HUMANOID, hunch: 0.35, bulk: 1.05, skin: '#8a9a78', eyes: '#d8d8c0', cloth: '#5d5648', hair: '#3a352c' },
   'creature.ghoul': { asset: HUMANOID, hunch: 0.75, bulk: 0.8, arms: 1.25, skin: '#8d9a86', eyes: '#d6ff6a', claws: true, cloth: '#5a5344' },
   'creature.shadow': { asset: HUMANOID, ghost: true, skin: '#1b1430', cloth: '#1b1430', eyes: '#c08bff', arms: 1.2, height: 1.1 },
-  'creature.wolf': { asset: 'figure.beast', kind: 'wolf', size: 0.55 },
+  'creature.wolf': { asset: 'figure.wolf', kind: 'wolf', size: 0.55 },
   'creature.dog': { asset: 'figure.beast', kind: 'dog', size: 0.42, fur: '#8a5a34', belly: '#c9a679' },
   'creature.dire-rat': { asset: 'figure.rat', kind: 'rat', size: 0.42, fur: '#54483e' },
   'creature.fire-beetle': { asset: 'figure.beast', kind: 'beetle', size: 0.5, fur: '#5b2c18' },
@@ -162,7 +162,7 @@ export function actorOf(w: World, id: string, at: { x: number; y: number; layer?
   const creature = w.creature(id)
   return {
     id, look: lookOf(w, id), at: { x: at.x, y: at.y, ...heightAt(w.state, at) }, space: SPACE[sizeOf(w, id)], color: colorOf(w, creature), label: creature.name,
-    health: healthOf(w, id), posture: postureOf(w, id), faint: Boolean(w.rule(id, 'invisible')),
+    health: healthOf(w, id), posture: postureOf(w, id), faint: Boolean(w.rule(id, 'invisible')), ours: w.state.party.some((it) => it.creature === id),
   }
 }
 /** How high a square of the fight lies, if it does not lie on the ground. */

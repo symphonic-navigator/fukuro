@@ -49,6 +49,8 @@ export interface ActorView {
   posture: 'standing' | 'prone' | 'lying' | 'dead'
   /** Half transparent. */
   faint?: boolean
+  /** One of the party. A dark landscape can give them light. */
+  ours?: boolean
   /** Small signs above the head, one or two letters or an emoji each. */
   signs?: string[]
   /** Which way to look, in degrees, 0 is toward greater y. */
