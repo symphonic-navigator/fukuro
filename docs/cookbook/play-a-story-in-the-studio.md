@@ -46,7 +46,7 @@ Use this when people of a story shall stand in a scene, so that one can walk aro
 
    | Field | Meaning |
    |---|---|
-   | `character` | Who this is in the story. Without a `side` they are bystanders and fight only when the story turns them hostile |
+   | `character` | Who this is in the story. Without a `side` they are bystanders and fight only when the story turns them hostile. Heroes go around whoever is no enemy, and past them where there is no other way, so nobody locks the party in |
    | `away: true` | Comes later, with the effect `{ do: arrive, with: { character: … } }` |
    | `belongsTo` | Comes, goes and fights with somebody else, and needs no character |
    | `spots` | A golden mark on the floor. `opens` is a dialogue with `thing: true`, or a `place.…`. It shows only while the story has something to say there |

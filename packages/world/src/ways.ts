@@ -7,7 +7,7 @@ import { CELLS, coverOf, type Area, type Link } from './shapes.ts'
 /** Something that lies on the ground for a while: a web, grease, fire. */
 export interface CellEffect { area: Area; layer: number; rough?: boolean; danger?: number; fog?: boolean; dark?: boolean; light?: number }
 /** Whatever is not the same all the time. */
-export interface Now { objects: ObjectStates; effects?: readonly CellEffect[]; /** Those who stand in the way. */ others?: readonly { at: Location; radius: number }[] }
+export interface Now { objects: ObjectStates; effects?: readonly CellEffect[]; /** Those who stand in the way. */ others?: readonly { at: Location; radius: number; /** Lets the one who walks through where there is no way around. */ yields?: boolean }[] }
 
 /** Who walks. Widths are cells to the wall: `wide` for walking upright, `tight` for squeezing through at half the pace. */
 export interface Walker {
@@ -39,6 +39,8 @@ export interface Way { points: WayPoint[]; cost: number }
 const DIAGONAL = Math.SQRT2
 /** What a cell close to a wall counts more when looking for a way. The way itself does not take longer. */
 const NEAR = 1
+/** The same for a cell where somebody stands who makes room. */
+const CROWD = 6
 const [RIGHT, LEFT, DOWN, UP] = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => WAYS4.findIndex(([dx, dy]) => dx === x && dy === y)) as [number, number, number, number]
 /** Climbing goes at a quarter of the pace. */
 export const CLIMB = 4
@@ -50,6 +52,7 @@ export class Footing {
   readonly walker: Walker
   #effects: Map<number, CellEffect[]> | null = null
   #taken: Set<number> | null = null
+  #polite: Set<number> | null = null
   #gates: Uint8Array
   /** `aside`: with people, or as if nobody were there. */
   constructor(ground: Ground, now: Now, walker: Walker, people = true) {
@@ -68,11 +71,12 @@ export class Footing {
     }
     if (people && now.others?.length) {
       this.#taken = new Set()
-      for (const { at, radius } of now.others) {
+      this.#polite = new Set()
+      for (const { at, radius, yields } of now.others) {
         const height = ground.heightAt(at)
         // Two bodies need room for both.
         const area: Area = { at: [at.x, at.y], size: [2 * (radius + walker.tight / CELLS), 0], round: true }
-        for (const id of surfacesIn(ground, area)) if (Math.abs(ground.heights[id]! - height) < HEIGHT) this.#taken.add(id)
+        for (const id of surfacesIn(ground, area)) if (Math.abs(ground.heights[id]! - height) < HEIGHT) (yields ? this.#polite : this.#taken).add(id)
       }
     }
   }
@@ -99,6 +103,10 @@ export class Footing {
     if (ground.clear[id]! < walker.wide) cost *= 2
     return cost + danger * walker.careful
   }
+  /** Somebody stands here who makes room if need be. Nobody stops here, and nobody comes this way who can go around. */
+  polite(id: number): boolean { return this.#polite?.has(id) ?? false }
+  /** What a step here counts more when looking for a way. The way itself does not take longer. */
+  dislike(id: number): number { return (this.ground.clear[id]! < this.walker.apart ? NEAR : 0) + (this.polite(id) ? CROWD : 0) }
   /** The surface one step in a direction leads to, or -1. Nobody cuts a corner. */
   step(id: number, dx: number, dy: number): number {
     const { ground } = this
@@ -275,8 +283,7 @@ function cellWay(footing: Footing, start: number, goal: number, rooms: Set<numbe
       const to = dy === 0 ? across : dx === 0 ? along : across < 0 || along < 0 ? -1 : footing.meet(across, along, dx, dy)
       if (to < 0 || (rooms && !rooms.has(net.roomOf[to]!))) continue
       // A step away from the wall looks better, and costs next to nothing.
-      const near = ground.clear[to]! < walker.apart ? NEAR : 0
-      reach(to, g[id]! + (dx !== 0 && dy !== 0 ? DIAGONAL : 1) * (footing.cost(to) + near), id)
+      reach(to, g[id]! + (dx !== 0 && dy !== 0 ? DIAGONAL : 1) * (footing.cost(to) + footing.dislike(to)), id)
     }
     for (const { to, cost } of links.get(id) ?? []) if (footing.cost(to) > 0) reach(to, g[id]! + cost, id)
     if (walker.drops) for (const [dx, dy] of WAYS4) {
@@ -329,7 +336,7 @@ function straight(footing: Footing, from: number, to: number, spot: (id: number)
       here = next
     }
     cost += (long / steps) * footing.cost(here)
-    if (ground.clear[here]! < footing.walker.apart) near += long / steps
+    near += (long / steps) * footing.dislike(here)
   }
   return here === to ? { cost, near, turns } : null
 }
@@ -349,7 +356,7 @@ function pullTight(footing: Footing, cells: number[], ends: [Location, Location]
     const foot = Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && footing.step(cells[i - 1]!, dx, dy) === cells[i]
     walked.push(foot)
     along.push(along[i - 1]! + (foot ? long * footing.cost(cells[i]!) : 0))
-    close.push(close[i - 1]! + (ground.clear[cells[i]!]! < footing.walker.apart ? long : 0))
+    close.push(close[i - 1]! + long * footing.dislike(cells[i]!))
   }
   const points: WayPoint[] = [{ ...spot(cells[0]!), cost: 0 }]
   let i = 0
@@ -433,7 +440,7 @@ export function placeNear(ground: Ground, to: Location, now: Now, walker: Walker
       for (let s = ground.first[cell]!; s < ground.first[cell + 1]!; s++) {
         // Another floor is further away than it looks.
         const far = Math.hypot(dx, dy) + Math.abs(ground.heights[s]! - wanted) * 2 + (options.toward ? 0.2 * CELLS * Math.hypot((x + 0.5) / CELLS - options.toward.x, (y + 0.5) / CELLS - options.toward.y) : 0) + (ground.clear[s]! < walker.apart && !(ring === 0 && even(s)) ? 2 : 0)
-        if (far >= least || footing.cost(s) === 0 || (rooms && !rooms.has(net.roomOf[s]!))) continue
+        if (far >= least || footing.cost(s) === 0 || footing.polite(s) || (rooms && !rooms.has(net.roomOf[s]!))) continue
         if (ground.wallGate[s]! > 0 || ground.clear[s]! < walker.wide) continue
         const spot = dx === 0 && dy === 0 ? { x: to.x, y: to.y, layer: ground.layers[s]! } : ground.spot(s)
         if (options.suits && !options.suits(spot)) continue
@@ -446,10 +453,10 @@ export function placeNear(ground: Ground, to: Location, now: Now, walker: Walker
 /** So far ahead somebody looks for a door, and to both sides for its posts. In squares. */
 const AHEAD = 1.5
 /** Goes straight ahead and says which surfaces that leads over, up to the first thing in the way. */
-function ahead(footing: Footing, id: number, from: Location, angle: number): { ids: number[]; free: boolean } {
+function ahead(footing: Footing, id: number, from: Location, angle: number, reach = AHEAD): { ids: number[]; free: boolean } {
   const { ground } = footing
   const ids = [id]
-  for (let far = 1 / CELLS / 2; far <= AHEAD; far += 1 / CELLS / 2) {
+  for (let far = 1 / CELLS / 2; far <= reach; far += 1 / CELLS / 2) {
     const cell = ground.cellOf[id]!
     const [sx, sy] = [Math.floor((from.x + Math.cos(angle) * far) * CELLS) - (cell % ground.width), Math.floor((from.y + Math.sin(angle) * far) * CELLS) - Math.floor(cell / ground.width)]
     if (sx === 0 && sy === 0) continue
@@ -467,6 +474,29 @@ function door(footing: Footing, id: number, from: Location, angle: number): bool
   const least = Math.min(...ids.map((at) => ground.clear[at]!))
   return ids.some((at) => ground.clear[at] === least && [-1, 1].every((side) => !ahead(footing, at, ground.spot(at), angle + (side * Math.PI) / 2).free))
 }
+/** The surface that a short step leads to, or -1. */
+function cellTo(footing: Footing, id: number, to: { x: number; y: number }): number {
+  const { ground } = footing
+  const cell = ground.cellOf[id]!
+  const [sx, sy] = [Math.floor(to.x * CELLS) - (cell % ground.width), Math.floor(to.y * CELLS) - Math.floor(cell / ground.width)]
+  return sx === 0 && sy === 0 ? id : footing.step(id, sx, sy)
+}
+/** Up to a square and a half to the side there is a way on with enough room: a step towards it. */
+function sidestep(footing: Footing, id: number, from: Location, angle: number, pace: number): { x: number; y: number } | null {
+  const { ground, walker } = footing
+  for (let far = 1; far <= 1.5 * CELLS; far++) for (const side of [Math.PI / 2, -Math.PI / 2]) {
+    const { ids, free } = ahead(footing, id, from, angle + side, far / CELLS)
+    const there = ids.at(-1)!
+    if (!free || ground.clear[there]! < walker.apart) continue
+    const on = ahead(footing, there, { x: from.x + (Math.cos(angle + side) * far) / CELLS, y: from.y + (Math.sin(angle + side) * far) / CELLS, layer: ground.layers[there]! }, angle, 0.5)
+    if (!on.free || on.ids.some((at) => ground.clear[at]! < walker.apart || footing.polite(at))) continue
+    // Ahead as well, if that does not lead closer.
+    const steps = [side * (2 / 3), side, side * 1.3].map((turn) => ({ x: from.x + Math.cos(angle + turn) * pace, y: from.y + Math.sin(angle + turn) * pace }))
+    return steps.find((to) => { const next = cellTo(footing, id, to); return next >= 0 && ground.clear[next]! >= ground.clear[id]! }) ?? steps[1]!
+  }
+  return null
+}
+const TURNS = [...[0, 20, -20, 40, -40, 60, -60, 80, -80].map((turn) => [turn, false] as const), ...[0, 20, -20, 40, -40].map((turn) => [turn, true] as const)]
 /** Walks in a direction by hand, and slides along whatever is in the way. */
 export function steer(ground: Ground, from: Location, [dx, dy]: readonly [number, number], distance: number, now: Now, walker: Walker = WALKER): Location {
   const long = Math.hypot(dx, dy)
@@ -480,9 +510,15 @@ export function steer(ground: Ground, from: Location, [dx, dy]: readonly [number
   if (id < 0) return from
   for (let left = distance; left > 1e-9; left -= PACE) {
     let isDoor: boolean | undefined
+    let room: [ReturnType<typeof sidestep>] | undefined
+    const among = footing.polite(id)
     const pace = Math.min(PACE, left)
     let moved = false
-    for (const turn of [0, 20, -20, 40, -40, 60, -60, 80, -80]) {
+    // First around everybody, and only if that does not work, past those who make room.
+    let close = false
+    for (const [turn, past] of TURNS) {
+      // Too close straight on, and room beside it: aside, rather than back and forth along it.
+      if (close && turn === 60 && (room ??= [sidestep(footing, id, here, angle, pace)])[0]) break
       const a = angle + (turn * Math.PI) / 180
       // Along a wall one is slower, or it would push around corners.
       const far = pace * Math.cos((turn * Math.PI) / 180)
@@ -492,20 +528,31 @@ export function steer(ground: Ground, from: Location, [dx, dy]: readonly [number
       const cell = ground.cellOf[id]!
       const [sx, sy] = [Math.floor(to.x * CELLS) - (cell % ground.width), Math.floor(to.y * CELLS) - Math.floor(cell / ground.width)]
       const next = sx === 0 && sy === 0 ? id : footing.step(id, sx, sy)
-      if (next >= 0 && ground.clear[next]! < Math.min(walker.apart, ground.clear[id]!) && !(isDoor ??= door(footing, id, here, angle)) && !(Math.abs(turn) <= 40 && door(footing, id, here, a))) continue
+      if (next >= 0 && footing.polite(next) && !past && !among) continue
+      if (next >= 0 && ground.clear[next]! < walker.apart && (ground.clear[next]! < ground.clear[id]! || (ground.clear[next]! === ground.clear[id]! && (room ??= [sidestep(footing, id, here, angle, pace)])[0] !== null)) && !(isDoor ??= door(footing, id, here, angle)) && !(Math.abs(turn) <= 40 && door(footing, id, here, a))) { close = true; continue }
       if (next < 0 || (next !== id && ground.clear[next]! < walker.wide && ground.clear[id]! >= walker.wide && Math.abs(turn) > 0)) continue
       here = { ...to, layer: ground.layers[next]! }
       id = next
       moved = true
       break
     }
-    if (!moved) break
+    if (!moved) {
+      // Half a step aside there may be room, as beside a tree. If not, the place is as narrow as it is.
+      const aside = (room ?? [sidestep(footing, id, here, angle, pace)])[0]
+      const on = aside ?? (ahead(footing, id, here, angle, 0.75).free ? { x: here.x + Math.cos(angle) * pace, y: here.y + Math.sin(angle) * pace } : null)
+      if (!on || on.x < RIM || on.y < RIM || on.x > wide - RIM || on.y > deep - RIM) break
+      const next = cellTo(footing, id, on)
+      if (next < 0) break
+      here = { ...on, layer: ground.layers[next]! }
+      id = next
+      continue
+    }
     // Whoever is close to a wall, as after a door, drifts away from it while walking along.
     if (ground.clear[id]! >= walker.apart) continue
     for (const side of [Math.PI / 2, -Math.PI / 2]) {
       const [cos, sin] = [Math.cos(angle + side), Math.sin(angle + side)]
       const beside = footing.step(id, Math.round(cos), Math.round(sin))
-      if (beside < 0 || ground.clear[beside]! <= ground.clear[id]!) continue
+      if (beside < 0 || footing.polite(beside) || ground.clear[beside]! <= ground.clear[id]!) continue
       const to = { x: here.x + (cos * pace) / 2, y: here.y + (sin * pace) / 2 }
       const cell = ground.cellOf[id]!
       const [sx, sy] = [Math.floor(to.x * CELLS) - (cell % ground.width), Math.floor(to.y * CELLS) - Math.floor(cell / ground.width)]
