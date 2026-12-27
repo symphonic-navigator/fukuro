@@ -156,6 +156,7 @@ A name for several characters or items, which list it in their `groups`.
 | `story` |  | yes or no | Must not get lost: only an effect takes it away. Normally false. |
 | `price` |  | number | For the game, in the coin its prices are in. Without it nobody buys or sells it, unless a merchant names a price. |
 | `weight` |  | number | For the game. |
+| `fits` |  | one, many | For the game. It belongs to something in the world, such as a key. "one": to one thing, which uses it up. "many": it stays, for the next lock. No merchant buys either of them. |
 | `sources` |  | list of { where: text, when, again: yes or no } | Ways to get it in the world, other than by an effect. The simulation uses them. |
 
 ## Place: `place.`

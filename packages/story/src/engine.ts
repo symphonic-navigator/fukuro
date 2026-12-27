@@ -18,7 +18,7 @@ import { newStory, type Game, type Staged } from './state.ts'
 
 /** Something that happened outside of a dialogue. The type is one of entered, attacked, fate, hostile, action, or an event of the game. */
 export interface OutsideEvent { type: string; [field: string]: Json }
-export interface Report<W> { /** The world after it happened. */ world: W; events: OutsideEvent[]; effects?: Effect[] }
+export interface Report<W> { /** The world after it happened. */ world: W; events: OutsideEvent[]; effects?: Effect[]; /** Items that were used up by what they are there for, such as a key by its lock. Those may be gone although they matter for the story. */ spent?: readonly string[] }
 export interface Next<W> { /** Null: nothing to do right now. */ action: Staged | null; game: Game<W> }
 
 export interface Story<W> {
@@ -121,12 +121,12 @@ export function createStory<W>({ content, host }: Engine<W>): Story<W> {
     start(world, { seed }) {
       return commit(new Draft(engine, { story: newStory(content.fingerprint, seed), world }))
     },
-    report(game, { world, events, effects = [] }) {
+    report(game, { world, events, effects = [], spent = [] }) {
       const draft = new Draft(engine, game)
       draft.world = world
       const count = (w: W, item: string) => host.holdings(w).reduce((sum, h) => sum + (h.item === item ? h.count : 0), 0)
       for (const { id, story } of content.all('item')) {
-        if (story && count(world, id) < count(game.world, id)) draft.problem('story-item-lost', `${id} must not get lost, but the game took it away. Ask mayLose() before.`, id)
+        if (story && !spent.includes(id) && count(world, id) < count(game.world, id)) draft.problem('story-item-lost', `${id} must not get lost, but the game took it away. Ask mayLose() before.`, id)
       }
       for (const event of events) hear(draft, event)
       for (const effect of effects) applyEffect(draft, effect, { source: 'report', asker: {} })

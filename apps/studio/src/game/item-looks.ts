@@ -19,6 +19,7 @@ export function artOf(base: string, content: Content): ItemArtName {
   if (item.weapon) { const shape = shapeOf(base, content); return SHAPES[shape] ?? (known(shape) ? shape : 'longsword') }
   if (item.armor) return ARMOR[item.armor.kind]!
   if (item.tags.includes('potion')) return 'potion-of-invisibility'
+  if (item.fits) return 'brass-key'
   return PLACES[item.slot] ?? 'bag'
 }
 const nameOf = (property: string) => property.replace(/^feature\.|:.*$/g, '')

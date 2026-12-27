@@ -1,6 +1,6 @@
 // The world while nobody fights: who stands where, who walks, what is open. One order comes in, the next world comes out.
 // Time runs in beats, ten to a second. No clock and no chance in here, so the same orders always give the same world.
-import { addItem, change, container, COPPER, execute, look, sizeOf, SPACE, type BattleMap, type Content, type GameEvent, type GameState, type Point } from '@fukuro/rules'
+import { addItem, BAG, change, container, COPPER, execute, itemsIn, look, removeItem, sizeOf, SPACE, type BattleMap, type Content, type GameEvent, type GameState, type Point } from '@fukuro/rules'
 import { MONSTERS } from './sides.ts'
 import { along, CELLS, findWay, placeNear, sees, steer, WALKER, type Ground, type Location, type Now, type ObjectStates, type Walker, type Way, type WayQuery } from '@fukuro/world'
 import { BEATS_PER_ROUND, PACE } from './beats.ts'
@@ -188,6 +188,10 @@ export type Order =
 export type RunEvent =
   | { type: 'arrived'; who: string }
   | { type: 'object'; object: string; state: ObjectState; by: string | null }
+  /** Somebody of the party uses an item on the thing it belongs to. `gone`: it was used up by that. */
+  | { type: 'used-item'; who: string; object: string; item: string; gone: boolean }
+  /** Its lock is open already: the party does not carry it any further. */
+  | { type: 'needless'; object: string; item: string }
   /** Somebody looks into a container. */
   | { type: 'looks'; container: string; who: string }
   | { type: 'fell'; who: string; feet: number }
@@ -218,10 +222,21 @@ export function walkerOf(game: GameState, content: Content, id: string, more: Pa
   const side = sideOf(game, content, id)
   return side <= 1 ? { ...WALKER, ...more } : { ...WALKER, wide: 2 * side, tight: side + 1, apart: 2 * side + 1, tall: 4 * side, ...more }
 }
+/** One of these that the party has, from the bag if there is one in it. */
+const heldOf = (world: StoryWorld, base: string): string | undefined =>
+  (itemsIn(world.game, BAG).find((i) => i.base === base) ?? Object.values(world.game.items).find((i) => i.base === base && belongsToParty(world.game, i)))?.id
 /** Doors the party has the key for. */
-function keysOf(world: StoryWorld, scene: Scene): string[] {
-  const held = new Set(Object.values(world.game.items).filter((i) => belongsToParty(world.game, i)).map((i) => i.base))
-  return scene.objects.filter((o) => o['key-item'] !== undefined && held.has(o['key-item'])).map((o) => o.key)
+const keysOf = (world: StoryWorld, scene: Scene): string[] => scene.objects.filter((o) => o['key-item'] !== undefined && heldOf(world, o['key-item']) !== undefined).map((o) => o.key)
+
+/** What the scene still has to do with an item: a lock it opens, or a thing it can be put to. */
+export function waitsFor(world: Pick<StoryWorld, 'objects'>, object: SceneObject, item: string): boolean {
+  const { 'key-item': key, 'with-item': put } = object
+  return (key === item && world.objects[object.key] === 'locked') || (put?.item === item && canBePut(world, object))
+}
+/** Whether the item of `with-item` would still change something. */
+export function canBePut(world: Pick<StoryWorld, 'objects'>, object: SceneObject): boolean {
+  const put = object['with-item']
+  return put !== undefined && world.objects[object.key] !== 'broken' && (put.does.length === 0 || put.does.some(({ set, to }) => world.objects[set] !== to))
 }
 /** Everybody who can be walked into: `without` are those who walk, and their own. Whoever is no enemy lets heroes through, so nobody ever locks the party in. */
 export function nowOf(world: StoryWorld, content: Content, without: Iterable<string> = []): Now {
@@ -281,12 +296,18 @@ export function fillChests(world: StoryWorld, { scene, content }: Pick<RunDeps, 
 
 // ---- things ----
 
-export const USES = ['open', 'close', 'unlock', 'pick', 'pull', 'jump', 'look'] as const
+export const USES = ['open', 'close', 'unlock', 'put', 'pick', 'pull', 'jump', 'look'] as const
 export type Use = (typeof USES)[number]
 /** What can be done with an object in the state it is in, the obvious thing first. */
 export function usesOf(world: StoryWorld, scene: Scene, key: string): Use[] {
   const object = scene.objects.find((o) => o.key === key)
   if (!object) return []
+  const own = ownUses(world, scene, object)
+  if (!canBePut(world, object) || heldOf(world, object['with-item']!.item) === undefined) return own
+  return own[0] === 'unlock' ? ['unlock', 'put', ...own.slice(1)] : ['put', ...own]
+}
+function ownUses(world: StoryWorld, scene: Scene, object: SceneObject): Use[] {
+  const { key } = object
   if (object.kind === 'lever') return ['pull']
   // These are for fights.
   if (object.kind === 'barrel' || object.kind === 'device') return []
@@ -338,6 +359,8 @@ export class Draft {
     if (!object || world.objects[key] === state) return
     const before = { ...world.objects }
     world.objects[key] = state
+    // An item that is made for one thing is of no use any more once that is done, however it came about.
+    if (by !== null && before[key] === 'locked') this.dropNeedless(object)
     this.events.push({ type: 'object', object: key, state, by })
     if (object.kind !== 'trapdoor' || state !== 'open' || before[key] === 'open') return
     // Whoever stands on it falls.
@@ -347,6 +370,33 @@ export class Draft {
       delete world.walks[id]
       this.fallDown(id, place, false)
     }
+  }
+  /** An item does what it is there for. If it is used up by that, it is gone. */
+  spend(key: string, item: string, who: string): void {
+    const { deps: { content } } = this
+    const id = heldOf(this.world, item)
+    if (id === undefined) return
+    const gone = content.item(item).fits !== 'many'
+    if (gone) this.world.game = change(this.world.game, content, (w) => removeItem(w, id)).state
+    this.events.push({ type: 'used-item', who, object: key, item, gone })
+  }
+  /** Whoever has got in without the key does not carry it any further, unless something else here still waits for it. */
+  dropNeedless(object: SceneObject): void {
+    const { deps: { scene, content } } = this
+    for (const item of new Set([object['key-item'], object['with-item']?.item])) {
+      if (item === undefined || !content.has(item) || content.item(item).fits !== 'one' || scene.objects.some((o) => waitsFor(this.world, o, item))) continue
+      const id = heldOf(this.world, item)
+      if (id === undefined) continue
+      this.world.game = change(this.world.game, content, (w) => removeItem(w, id)).state
+      this.events.push({ type: 'needless', object: object.key, item })
+    }
+  }
+  /** With the key, if it is locked. */
+  open(key: string, who: string): void {
+    const { world, deps: { scene } } = this
+    const item = scene.objects.find((o) => o.key === key)?.['key-item']
+    if (world.objects[key] === 'locked' && item !== undefined) this.spend(key, item, who)
+    this.setObject(key, 'open', who)
   }
   /** Down to the next floor that is there. */
   fallDown(id: string, from: Location, jumped: boolean): void {
@@ -373,8 +423,9 @@ export class Draft {
     for (const gate of gatesBetween(ground, from, to)) {
       if (!ground.gateIs(gate, world.objects)) continue
       const { object, opens } = ground.gates[gate - 1]!
-      if (!opens?.includes(world.objects[object] ?? '') && !keys.includes(object)) return false
-      this.setObject(object, 'open', id)
+      // One key does not open two doors: whoever had it at the beginning of the way may have none left.
+      if (!opens?.includes(world.objects[object] ?? '') && !(keys.includes(object) && keysOf(world, this.deps.scene).includes(object))) return false
+      this.open(object, id)
     }
     return true
   }
@@ -717,7 +768,7 @@ function use(draft: Draft, { who, object: key, how }: Extract<Order, { do: 'use'
         if (aside) { world.places[id] = placeAt(ground, aside, at.facing); delete world.walks[id] }
       }
     }
-    draft.setObject(key, 'open', who)
+    draft.open(key, who)
   }
   if (object.kind === 'chest' && (how === 'open' || how === 'unlock' || how === 'look')) draft.events.push({ type: 'looks', container: containerOf(object), who })
   if (how === 'close') {
@@ -735,6 +786,11 @@ function use(draft: Draft, { who, object: key, how }: Extract<Order, { do: 'use'
       draft.world = earn(draft.world, draft.deps.content, `lock:${keyHere(draft.world, key)}`, { reason: 'discovery', about: key, fights: draft.deps.content.experience.discoveries })
     }
   }
+  const put = object['with-item']
+  if (how === 'put' && put) {
+    draft.spend(key, put.item, who)
+    for (const { set, to } of put.does) draft.setObject(set, to, who)
+  }
   if (how === 'pull' && object.kind === 'lever') {
     const to = world.objects[key] === 'up' ? 'down' : 'up'
     draft.setObject(key, to, who)
@@ -746,6 +802,8 @@ function use(draft: Draft, { who, object: key, how }: Extract<Order, { do: 'use'
     world.places[who] = { ...world.places[who]!, height }
     draft.fallDown(who, { x: at[0], y: at[1], layer: world.places[who]!.layer }, true)
   }
+  // A key that turns up when its chest is open already.
+  draft.dropNeedless(object)
   return done()
 }
 

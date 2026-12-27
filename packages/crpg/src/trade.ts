@@ -70,6 +70,7 @@ export function wares(world: StoryWorld, deps: GoodsDeps, shop: Shop): Ware[] {
 export function bids(world: StoryWorld, deps: GoodsDeps, shop: Shop): Bid[] {
   return stacksOf(deps, itemsIn(world.game, BAG)).map((stack): Bid => {
     if (deps.quest?.(stack.spec.item)) return { ...stack, price: null, because: 'This may still be needed.' }
+    if (deps.content.item(stack.spec.item).fits !== undefined) return { ...stack, price: null, because: 'Nobody would pay for this.' }
     const { refuses } = termsFor(shop, stack.spec.item)
     if (refuses !== null) return { ...stack, price: null, because: refuses }
     const price = pays(deps, shop, stack.spec)
