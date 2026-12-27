@@ -8,6 +8,7 @@ import { makeHero, pointsFor, SCORE_COST, type Ability, type Content, type HeroK
 export const SKINS = ['#f0c9a8', '#e0ab88', '#c98f66', '#a56c47', '#7c4c30', '#553322', '#3b241a']
 export const HAIRS = ['#16110f', '#3b2417', '#6b3a1e', '#a5522a', '#c79a4a', '#e2cb94', '#8d8a86', '#e4e2de']
 export const CLOTHS = ['#7d2430', '#a4622a', '#b59a55', '#5c6b34', '#2f4f43', '#2f4390', '#5a2f6a', '#3a3533', '#cfc6b4']
+/** The pronouns belong to the figure: nobody chooses them on their own. */
 export const FIGURES = [{ id: 'figure.woman', name: 'Woman', pronoun: 'she' }, { id: 'figure.man', name: 'Man', pronoun: 'he' }] as const
 export const STYLES = [...HAIR.map(({ id, name }) => ({ id, name })), { id: 'shaved', name: 'Shaved' }]
 export const BEARD_STYLES = [{ id: 'none', name: 'No beard' }, ...BEARDS.map(({ id, name }) => ({ id, name }))]
@@ -17,7 +18,7 @@ export const [LOWEST, HIGHEST] = [Math.min(...Object.keys(SCORE_COST).map(Number
 export const LONGEST_NAME = 24
 
 export interface Looks { figure: string; skin: string; hair: string; style: string; beard: string; cloth: string; voice: string }
-export interface Choice { name: string; pronoun: NonNullable<HeroSpec['pronoun']>; kind: string; scores: HeroScores; freeScore: Ability; looks: Looks; portrait: Portrait | null }
+export interface Choice { name: string; kind: string; scores: HeroScores; freeScore: Ability; looks: Looks; portrait: Portrait | null }
 
 /** The hero of this scene whom the player makes, if there is one. */
 export const chosenIn = (scene: Scene): SceneCreature | null => scene.creatures.find((c) => c.hero && c.chosen) ?? null
@@ -56,7 +57,7 @@ export class Making {
     const looks: Partial<Looks> = hero.looks ?? {}
     const figure = FIGURES.find((it) => it.id === looks.figure) ?? FIGURES.find((it) => it.pronoun === hero.pronoun) ?? FIGURES[0]
     this.choice = {
-      name: entry.name ?? hero.name, pronoun: hero.pronoun ?? figure.pronoun, kind: kind.id, scores: { ...kind.scores }, freeScore: kind.freeScore, portrait: entry.portrait ?? null,
+      name: entry.name ?? hero.name, kind: kind.id, scores: { ...kind.scores }, freeScore: kind.freeScore, portrait: entry.portrait ?? null,
       looks: { figure: figure.id, skin: SKINS[1]!, hair: HAIRS[2]!, style: figure.id === 'figure.woman' ? 'long' : 'cropped', beard: 'none', cloth: kind.cloth ?? CLOTHS[0]!, voice: heroVoices()[0] ?? '', ...Object.fromEntries(Object.entries(looks).filter(([, value]) => value)) },
     }
   }
@@ -68,11 +69,9 @@ export class Making {
     this.#changed()
   }
   look(part: Partial<Looks>): void { this.set({ looks: { ...this.choice.looks, ...part } }) }
-  /** The words follow the figure, unless somebody has already chosen other ones. */
   figure(id: string): void {
-    const [before, next] = [this.choice.looks.figure, id].map((it) => FIGURES.find((f) => f.id === it))
-    if (!next || before === next) return
-    if (this.choice.pronoun === before?.pronoun) this.choice = { ...this.choice, pronoun: next.pronoun }
+    const next = FIGURES.find((it) => it.id === id)
+    if (!next || id === this.choice.looks.figure) return
     this.look({ figure: id, ...(next.id === 'figure.woman' ? { beard: 'none' } : {}) })
   }
   /** Another class brings its own scores. Clothes that nobody has touched change along. */
@@ -131,9 +130,10 @@ export class Making {
   }
   #build(): { choice: Choice; scene: Scene; prepared: Prepared } {
     if (this.#shown?.choice === this.choice) return this.#shown
-    const { looks, portrait, pronoun } = this.choice
+    const { looks, portrait } = this.choice
+    const pronoun = FIGURES.find((it) => it.id === looks.figure)?.pronoun ?? this.#entry.hero?.pronoun
     const { spec } = this.made
-    const hero: HeroSpec = { ...spec, equipment: [...(wishes(this.#entry).with ?? []), ...spec.equipment ?? []], name: this.#name, pronoun, looks: Object.fromEntries(Object.entries(looks).filter(([, value]) => value !== '')) }
+    const hero: HeroSpec = { ...spec, equipment: [...(wishes(this.#entry).with ?? []), ...spec.equipment ?? []], name: this.#name, ...(pronoun ? { pronoun } : {}), looks: Object.fromEntries(Object.entries(looks).filter(([, value]) => value !== '')) }
     const { name: _name, portrait: _portrait, ...rest } = this.#entry
     const scene = { ...this.#scene, creatures: this.#scene.creatures.map((c) => (c.key === this.key ? { ...rest, hero, ...(portrait ? { portrait } : {}) } : c)) }
     return (this.#shown = { choice: this.choice, scene, prepared: prepare(scene, this.#content) })

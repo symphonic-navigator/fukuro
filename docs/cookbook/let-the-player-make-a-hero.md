@@ -25,7 +25,7 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
 
 2. To allow only some ways to begin, list them: `chosen: [fighter, rogue]`. The hero gets the things of the class, not those of the scene. What they shall carry whatever they choose stands in `with`, and goes into their hands first: `chosen: { with: [{ item: item.club }] }`, with `kinds: [fighter, rogue]` if you like.
 
-3. Texts name the hero with `<name>` and fit the pronouns the player has chosen with `<she/he/they>`: see [the story reference](../authoring/story.md).
+3. Texts name the hero with `<name>` and fit the pronouns with `<she/he/they>`. Those follow the figure: a woman is "she", a man is "he". The player does not choose them on their own. See [the story reference](../authoring/story.md).
 
 4. A new way to begin is an entry in `HERO_KINDS`. Every wish list is longer than needed: the first that are allowed are taken, so a hero is complete with any scores.
 
