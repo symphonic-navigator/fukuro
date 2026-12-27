@@ -18,7 +18,7 @@ import { Wheels } from './Wheels.tsx'
 import '../ui/story.css'
 
 /** Everything of a running game is drawn in here: it gives the letters, the colors and the unit. The Studio keeps a line of its own at the top. */
-export const Gui = ({ studio, children }: { studio: Studio; children: ReactNode }) => <div className="gui contents" style={{ '--g-top': studio.leave ? '0px' : '60px' } as CSSProperties}>{children}</div>
+export const Gui = ({ studio, children }: { studio: Studio; children: ReactNode }) => <div className="gui contents" style={{ '--g-top': studio.leave ? 'var(--inset-top, 0px)' : '60px' } as CSSProperties}>{children}</div>
 
 export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   const desk = studio.desk!
