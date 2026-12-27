@@ -98,3 +98,57 @@ function reader(times: ArrayLike<number>, value: (i: number) => number[], turns:
     return a.map((n, k) => n + (b[k]! - n) * share)
   }
 }
+
+/** The clip for a body whose bones are all unturned at rest, given by where they are. Hips move in shares of their own height. */
+export function toStill(clip: Animation, from: ReadonlyMap<string, Bone>, joints: Readonly<Record<string, Vec>>, hips = 'Hips'): { seconds: number; times: Float32Array; turns: Map<string, Float32Array>; hips: Float32Array } {
+  const channels = new Map<string, ReturnType<typeof reader>>()
+  let seconds = 0
+  for (const channel of clip.listChannels()) {
+    const [bone, path, sampler] = [channel.getTargetNode()!.getName(), channel.getTargetPath(), channel.getSampler()!]
+    if (path !== 'rotation' && !(path === 'translation' && bone === hips)) continue
+    channels.set(`${bone}.${path}`, reader(sampler.getInput()!.getArray()!, (i) => sampler.getOutput()!.getElement(i, []), path === 'rotation'))
+    seconds = Math.max(seconds, sampler.getInput()!.getMax([])[0]!)
+  }
+  const count = Math.max(2, Math.round(seconds / STEP) + 1)
+  const times = Float32Array.from({ length: count }, (_, i) => (i / (count - 1)) * seconds)
+  const order = [...from].filter(([name]) => joints[name]).sort(([, a], [, b]) => depth(a) - depth(b))
+  const next: Record<string, string> = { Arm: 'ForeArm', ForeArm: 'Hand', UpLeg: 'Leg', Leg: 'Foot' }
+  const leans = new Map(order.map(([name, bone]) => {
+    const [, side, part] = /^(Left|Right)(\w+)$/.exec(name) ?? []
+    const child = part && next[part] ? `${side}${next[part]}` : null
+    // A hand goes on where its forearm points.
+    const [start, end] = child ? [name, child] : part === 'Hand' ? [`${side}ForeArm`, name] : [null, null]
+    if (!start || !end) return [name, new Quaternion()] as const
+    const [theirs, ours] = [points(worldTurn(from.get(start)!)), new Vector3(...joints[end]!).sub(new Vector3(...joints[start]!)).normalize()]
+    return [name, new Quaternion().setFromUnitVectors(ours, theirs).normalize()] as const
+  }))
+  const turns = new Map(order.map(([name]) => [name, new Float32Array(count * 4)]))
+  const height = new Vector3().fromArray(from.get(hips)!.getWorldTranslation()).y
+  const move = new Float32Array(count * 3)
+  times.forEach((t, i) => {
+    const [theirs, ours] = [new Map<Bone, Quaternion>(), new Map<string, Quaternion>()]
+    const world = (bone: Bone): Quaternion => {
+      const known = theirs.get(bone)
+      if (known) return known
+      const parent = parentOf(bone)
+      const local = channels.get(`${bone.getName()}.rotation`)?.(t) ?? bone.getRotation()
+      const turn = (parent ? world(parent).clone() : new Quaternion()).multiply(new Quaternion(...local as Quat)).normalize()
+      theirs.set(bone, turn)
+      return turn
+    }
+    for (const [name, bone] of order) {
+      const turn = world(bone).clone().multiply(worldTurn(bone).invert()).multiply(leans.get(name)!).normalize()
+      ours.set(name, turn)
+      let above = parentOf(bone)
+      while (above && !ours.has(above.getName())) above = parentOf(above)
+      const local = (above ? ours.get(above.getName())!.clone().invert() : new Quaternion()).multiply(turn).normalize()
+      const values = turns.get(name)!
+      if (i > 0 && new Quaternion().fromArray(values, (i - 1) * 4).dot(local) < 0) local.set(-local.x, -local.y, -local.z, -local.w)
+      local.toArray(values, i * 4)
+    }
+    const at = channels.get(`${hips}.translation`)?.(t)
+    // Over the ground the stage moves the figure, so only this matters: how high the hips are, compared to standing still.
+    new Vector3(...(at ?? from.get(hips)!.getTranslation()) as Vec).multiplyScalar(1 / height).toArray(move, i * 3)
+  })
+  return { seconds, times, turns, hips: move }
+}

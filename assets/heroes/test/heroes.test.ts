@@ -10,6 +10,6 @@ test.each(HERO_ASSETS.map((a) => [a.id]))('%s has a stand-in while its model is 
   figure.pose('swing', 0.5)
 })
 test('a missing file is no reason to wait', () => {
-  for (const asset of HERO_ASSETS) if (!hasFile(`${asset.id.split('.')[1]}.glb`)) expect(asset.loading?.()).toBeNull()
+  for (const asset of HERO_ASSETS) if (!hasFile(asset.id.startsWith('figure.person') ? 'person.body' : `${asset.id.split('.')[1]}.glb`)) expect(asset.loading?.({ asset: asset.id })).toBeNull()
   expect(takesOf('nobody', 'strike')).toEqual([])
 })

@@ -103,7 +103,7 @@ export class Booth {
     if (key === this.#key) return
     this.#key = key
     this.#build(look)
-    this.#catalog.get(look.asset, 'figure')?.loading?.()?.then(() => { if (this.#key === key) this.#build(look) }, () => {})
+    this.#catalog.get(look.asset, 'figure')?.loading?.(look)?.then(() => { if (this.#key === key) this.#build(look) }, () => {})
   }
   #build(look: Look): void {
     const asset = this.#catalog.get(look.asset, 'figure')
@@ -124,6 +124,7 @@ export class Booth {
     const far = Math.max(tall / 2 / share, wide / 2 / share / this.#camera.aspect)
     this.#camera.position.set(0, this.#height * 0.62, far)
     this.#camera.lookAt(0, this.#height * 0.5, 0)
+    this.#figure?.seen?.((this.canvas.height * this.#figure.height) / (2 * share * far))
   }
   #resize(): void {
     // As it is on the screen: the page around it may be zoomed.
