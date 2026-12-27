@@ -202,6 +202,7 @@ export function Table({ studio }: { studio: Studio }) {
         // Held, as with a trigger: a wheel lies open, and letting go picks.
         if (commander && !event.repeat && !studio.tale?.talk && !studio.tale?.asking) {
           if (key === 'r') return pilot.wheel('menu', key)
+          if (key === 'o' && !pilot.opens) return pilot.wheel(studio.table === studio.tale ? 'orders' : 'party', key)
           if (key === 'c' || (key === 'x' && studio.table !== studio.tale)) return pilot.wheel('skills', key)
         }
         if (studio.tale && taleKey(studio, studio.tale, event)) return event.preventDefault()

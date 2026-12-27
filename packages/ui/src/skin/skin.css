@@ -98,10 +98,10 @@ span.ui-frame { display: block; }
 .ui-spokes > .ui-skin > .ui-side > .lit { -webkit-mask-image: radial-gradient(circle, transparent 68%, #000 70%); mask-image: radial-gradient(circle, transparent 68%, #000 70%); }
 .ui-slice { position: absolute; inset: 4.5%; border-radius: 50%; background: conic-gradient(from calc(var(--share) / -2), #ffcf7a66 var(--share), transparent 0); -webkit-mask: radial-gradient(circle, transparent 39%, #000 39.5%); mask: radial-gradient(circle, transparent 39%, #000 39.5%); transition: transform .08s; }
 .ui-spoke { position: absolute; left: 50%; top: 50%; width: 21%; height: 21%; margin: -10.5%; padding: 0; border: 0; background: none; color: inherit; transform: rotate(var(--a)) translateY(-152%) rotate(calc(var(--a) * -1)); display: grid; place-items: center; align-content: center; gap: .1em; text-align: center; font: 700 max(2.8cqw, .84em) / 1.05 var(--ui-text); cursor: pointer; }
-.ui-spoke > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 100%; }
+.ui-spoke > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 86%; }
 .ui-spoke[data-on] { color: #fff; } .ui-spoke[data-off] { opacity: .5; }
 .ui-spoke[data-pad-on]::before { content: ''; position: absolute; inset: -8%; border-radius: 50%; border: calc(0.18 * var(--u)) solid var(--lamp); background: #ffcf7a30; }
-.ui-hub { position: absolute; inset: 33%; display: grid; place-content: center; justify-items: center; gap: .3em; text-align: center; line-height: 1.15; font-size: max(3.2cqw, 1em); pointer-events: none; } .ui-hub b { font: 500 1.7em / 1 var(--title); } .ui-hub [data-bad] { color: var(--bad); }
+.ui-hub { position: absolute; inset: 33%; display: grid; place-content: center; justify-items: center; gap: .3em; text-align: center; line-height: 1.15; font-size: max(3.2cqw, 1em); pointer-events: none; } .ui-hub > span { max-width: 88%; text-wrap: balance; } .ui-hub b { font: 500 1.7em / 1 var(--title); } .ui-hub [data-bad] { color: var(--bad); }
 
 /* ---- the older parts, in the light of the lamp ---- */
 .gui .btn { min-height: calc(2.6 * var(--u)); padding: calc(0.3 * var(--u)) calc(1 * var(--u)); gap: calc(0.5 * var(--u)); border: 0; border-radius: calc(0.35 * var(--u)); background: #ffffff14; font-weight: 700; font-size: calc(1.1 * var(--u)); }

@@ -6,6 +6,7 @@ import type { Spoke } from '@fukuro/ui'
 import { content, type Studio } from '../studio.ts'
 import { goTo } from './book.ts'
 import { WHEEL_SIZE } from './desk.ts'
+import { orderItems } from './orders.ts'
 import { symbolOf } from './symbols.ts'
 
 export interface MenuItem extends Spoke { run: () => void }
@@ -22,8 +23,7 @@ export function menuItems(studio: Studio, pointed: string | null = studio.comman
   ]
   if (calm) return [
     page('map', 'Map', 'map', 'Where the quests go on', busy), ...pages, page('camp', 'Camp', 'sleep', 'Rest, and who comes along', busy),
-    { id: 'sneak', name: tale.sneaking ? 'Walk upright' : 'Sneak', glyph: 'unseen', note: tale.sneaking ? 'Everybody, at full pace' : 'Everybody on tiptoe', problem: busy, run: () => tale.sneak() },
-    { id: 'rounds', name: tale.inRounds ? 'Time runs again' : 'Round by round', glyph: 'hourglass', note: tale.inRounds ? 'No more rounds' : 'Six seconds at a time', problem: busy, run: () => tale.setRounds() },
+    ...orderItems(tale, studio.desk!).filter((it) => it.id === 'sneak' || it.id === 'rounds'),
   ]
   return [
     { id: 'numbers', name: 'Creature', glyph: 'eye', note: pointed ? creatures[pointed]?.name ?? '' : 'The one acting', run: () => { if (pointed) studio.inspect(pointed); studio.showSide(studio.side === 'numbers' ? null : 'numbers') } }, ...pages,
@@ -49,7 +49,7 @@ export function pickWheel(studio: Studio, index: number | null): void {
   if (!wheel || index === null) return
   if (wheel.kind === 'skills') return void desk.use(index)
   if (wheel.kind === 'party') { const id = desk.party[index]; if (id) desk.select(id); return }
-  const item = menuItems(studio)[index]
+  const item = wheel.kind === 'orders' ? studio.tale && orderItems(studio.tale, desk)[index] : menuItems(studio)[index]
   if (!item) return
   if (item.problem) desk.complain(`${item.name}: ${item.problem.toLowerCase()}.`)
   else item.run()

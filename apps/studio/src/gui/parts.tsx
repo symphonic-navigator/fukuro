@@ -1,4 +1,5 @@
 // What several screens of the game are made of: the faces of the party, and the line at the bottom that says what the buttons do.
+import { FORMATIONS } from '@fukuro/crpg'
 import { Bar, CostMark, Frame, Glyph, Hints, Portrait, type Control, type Hint, type Mark } from '@fukuro/ui'
 import type { ReactNode } from 'react'
 import type { Studio } from '../studio.ts'
@@ -34,9 +35,16 @@ export function HeroCard({ studio, id, on, large, acting, ready, aimed, note, le
   )
 }
 
+/** How the others walk behind whoever goes first, who is the big dot. */
+export function Shape({ formation, on }: { formation: string; on?: boolean }) {
+  const slots = (FORMATIONS[formation] ?? FORMATIONS['wedge']!).slots.slice(0, 5)
+  const deep = Math.max(...slots.map(([back]) => back)) / 2
+  return <svg className="g-shape" data-on={on || undefined} viewBox="-3.4 -3.4 6.8 6.8" aria-hidden><circle cy={-deep} r="0.75" />{slots.map(([back, side], i) => <circle key={i} cx={side} cy={back - deep} r="0.45" />)}</svg>
+}
+
 const WORLD_KEYS: { key: string; words: string; does(studio: Studio): void }[] = [
   { key: 'M', words: 'Map', does: ({ tale }) => tale?.showMap(true) }, { key: 'J', words: 'Journal', does: ({ tale }) => tale?.showJournal(true) }, { key: 'H', words: 'Hero', does: ({ desk }) => desk?.open('hero') },
-  { key: 'R', words: 'Menu', does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) }, { key: 'C', words: 'Skill wheel', does: ({ desk }) => desk?.setWheel({ kind: 'skills', picked: null }) }, { key: 'X', words: 'Attack', does: ({ tale }) => tale?.arm() }, { key: 'V', words: 'Sneak', does: ({ tale }) => tale?.sneak() },
+  { key: 'R', words: 'Menu', does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) }, { key: 'O', words: 'Orders', does: ({ desk }) => desk?.setWheel({ kind: 'orders', picked: null }) }, { key: 'C', words: 'Skill wheel', does: ({ desk }) => desk?.setWheel({ kind: 'skills', picked: null }) }, { key: 'X', words: 'Attack', does: ({ tale }) => tale?.arm() }, { key: 'V', words: 'Sneak', does: ({ tale }) => tale?.sneak() },
 ]
 const FIGHT_KEYS: typeof WORLD_KEYS = [
   { key: '1 … 0', words: 'Skills', does: ({ desk }) => desk?.open('skills') }, { key: 'C', words: 'Skill wheel', does: ({ desk }) => desk?.setWheel({ kind: 'skills', picked: null }) }, { key: 'R', words: 'Menu', does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) },
@@ -55,7 +63,7 @@ export function Foot({ studio, children, plain = false, silent = plain }: { stud
     <div className="g-foot" data-plain={plain || undefined}>
       {children}
       {keys && !studio.tale?.talk && !studio.tale?.asking
-        ? <div className="ui-caps" data-ui-skip>{keys.map(({ key, words, does }) => <button key={key} type="button" data-key={key} tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => does(studio)}><kbd className="ui-key">{key}</kbd><span>{(key === 'R' || key === 'C') && <i>Hold: </i>}{words}</span></button>)}{studio.menu && <button type="button" tabIndex={-1} onClick={() => studio.menu!.toggle()}><kbd className="ui-key">Esc</kbd><span>Pause</span></button>}</div>
+        ? <div className="ui-caps" data-ui-skip>{keys.map(({ key, words, does }) => <button key={key} type="button" data-key={key} tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => does(studio)}><kbd className="ui-key">{key}</kbd><span>{(key === 'R' || key === 'O' || key === 'C') && <i>Hold: </i>}{words}</span></button>)}{studio.menu && <button type="button" tabIndex={-1} onClick={() => studio.menu!.toggle()}><kbd className="ui-key">Esc</kbd><span>Pause</span></button>}</div>
         : <Hints hints={pad.active ? pad.hints : forMouse(pad.hints)} type={pad.type} holding={pad.holding} words={pad.active && pad.hud && !silent ? pad.words : null} onPress={press ? (control: Control, hold) => press(control, hold) : undefined} />}
     </div>
   )

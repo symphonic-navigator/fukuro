@@ -10,6 +10,7 @@ Use this when a button should do something new, or when a new page or dialog nee
 | `apps/studio/src/pad/pilot.ts` | Buttons on the road and in a fight: the deed, in the layer where it counts |
 | `apps/studio/src/gui/Controls.tsx` | Its line in `BUTTONS`, if it means something new for the whole game |
 | `apps/studio/src/game/menu.ts` | Or: a place on the wheel of the menu |
+| `apps/studio/src/game/orders.ts` | Or: an order for the whole party, on the wheel of LT |
 
 ## Steps
 
@@ -49,16 +50,22 @@ Use this when a button should do something new, or when a new page or dialog nee
 5. To take a button away in an upper layer, give it a deed without `run`: `x: { words: '' }`. To keep one out of the line, add `quiet: true`. The line has room for about six.
 6. A letter of the keyboard for the road or a fight is a line in `apps/studio/src/ui/Table.tsx`, and one for the help in `WORLD_KEYS` or `FIGHT_KEYS` of `gui/parts.tsx`. In windows, `packages/ui/src/keypad.ts` says which key is which button.
 7. A place on the wheel of the menu is an entry in `menuItems`. There are eight, and a place never moves, because the thumb learns where it is. Whatever cannot be used now stays there with a `problem`.
+8. An order for the whole party is an entry in `orderItems`. The buttons at the bottom of the screen come from the same list. `on` lights it up while it holds. These are eight places too, and all taken: whoever wants another one replaces one. The four shapes come from `FORMATIONS` in `packages/crpg/src/run.ts`.
+
+   <!-- from: apps/studio/src/game/orders.ts -->
+   ```ts
+   { id: 'attack', name: 'Attack somebody', glyph: 'sword', note: 'Whoever goes first strikes first', on: armed, problem: busy, run: () => tale.arm() },
+   ```
 
 ## Check
 
-- `npx vitest run packages/ui/test/deeds.test.ts packages/ui/test/keypad.test.ts apps/studio/test/pad.test.ts` passes: layers, long presses, hints, keys.
+- `npx vitest run packages/ui/test/deeds.test.ts packages/ui/test/keypad.test.ts apps/studio/test/pad.test.ts apps/studio/test/orders.test.ts` passes: layers, long presses, hints, keys, orders.
 - In the Studio, press the button. The line at the bottom must show its words before you press it.
-- Without a controller: arrows move the light, Enter is A, Esc is B, X and Y are themselves, C is the right stick, Q and E are LB and RB, Tab is RT.
+- Without a controller: arrows move the light, Enter is A, Esc is B, X and Y are themselves, C is the right stick, Q and E are LB and RB, Tab is RT. On the road O held is LT held.
 
 ## Pitfalls
 
-- A button means the same everywhere: A does, B goes back, X is the second deed, Y ends or sends off, the cross goes to the row of skills and down sneaks, shoulders turn pages, triggers go from hero to hero. Don't break that for a single screen.
+- A button means the same everywhere: A does, B goes back, X is the second deed, Y ends or sends off, on the cross down sneaks, left points and the rest goes to the row of skills, shoulders turn pages, triggers go from hero to hero, and held they open a wheel: left the party, right the menu. Don't break that for a single screen.
 - `run` and `hold` on the same button must not harm each other: whoever lets go too early gets `run`.
 - The tables are built anew in every frame. Keep them free of slow work.
 - Two buttons with the same `data-ui-key` in one window: the last one in the markup wins.

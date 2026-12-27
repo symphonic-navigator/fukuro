@@ -29,7 +29,7 @@ const WINDOW = '[data-ui-window]'
 const ENDING = '[data-pad=ending]'
 const WAYS = ['up', 'down', 'left', 'right'] as const
 /** What opens a wheel also closes it, by letting go. */
-const HOLDS = { party: 'lt', menu: 'rt', skills: 'x' } as const satisfies Record<WheelKind, Control>
+const HOLDS = { party: 'lt', orders: 'lt', menu: 'rt', skills: 'x' } as const satisfies Record<WheelKind, Control>
 const nothing = Object.fromEntries(WAYS.map((way) => [way, { words: '', quiet: true }])) as Deeds
 
 export class Pilot {
@@ -316,17 +316,19 @@ export class Pilot {
       this.#height = this.#picked.point!.height ?? 0
       this.#jump(this.#picked.point!)
     } })
+    // Whoever points or counts rounds reads more in the line. What is on a wheel as well makes room.
+    const full = this.#stick === 'pointer' || tale.inRounds
     const use = aim?.do === 'use' && aim.uses.length > 0 ? useWords(aim.object, aim.uses[0]!) : 'Look at it'
     return { name: 'roaming', deeds: {
-      back: { words: 'Map', run: () => { goTo(this.#studio, 'map') } },
+      back: { words: 'Map', quiet: full, run: () => { goTo(this.#studio, 'map') } },
       'left-stick': { words: this.#stick === 'move' ? 'Walk' : 'Point', quiet: true },
       a: { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
       b: { words: tale.armed || deed || this.#picked ? 'Never mind' : '', run: () => { tale.cancel(); if (!tale.deed) this.#home(tale) } },
       x: { words: tale.armed || deed ? '' : 'Attack', run: () => tale.arm(), hold: { words: 'Skills', after: WHEEL, run: wheel('skills') } },
-      up: enter, left: enter, right: enter, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', run: () => tale.sneak() },
+      left: { words: '', quiet: true, run: () => this.#changeStick(tale) }, up: enter, right: enter, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', quiet: full, run: () => tale.sneak() },
       y: deed && deed.chosen.length > 0 ? { words: 'Do it', run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound() } : { words: tale.busy || tale.walking ? 'Skip' : '', run: () => tale.skip() },
       lb: next(-1), rb: next(1),
-      lt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(-1) },
+      lt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(-1), hold: { words: 'Orders', after: WHEEL, run: wheel('orders') } },
       rt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
       ls: { words: this.#stick === 'move' ? 'Pointer' : 'Move', quiet: this.#stick === 'move', run: () => this.#changeStick(tale) },
       rs: { words: 'Back to the party', quiet: true, run: () => this.#home(tale) },
@@ -445,6 +447,7 @@ export class Pilot {
     const slot = this.#slot()
     const about = slot !== null && desk.selected ? desk.slots(desk.selected)[slot] : null
     const many = desk.party.length > 1
+    const wheel = (kind: WheelKind) => () => desk.setWheel({ kind, picked: null })
     return { name: 'bar', deeds: {
       ...nothing,
       'left-stick': { words: '', quiet: true }, dpad: { words: 'Choose' },
@@ -456,7 +459,8 @@ export class Pilot {
       b: { words: 'Back', run: () => this.#leave() },
       x: { words: about ? 'Look it up' : '', run: () => { if (about) desk.openAt(about) } },
       lb: { words: '', run: () => {} }, rb: { words: '', run: () => {} },
-      lt: { words: many ? 'Other hero' : '', run: () => desk.next(-1) }, rt: { words: many ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: () => desk.setWheel({ kind: 'menu', picked: null }) } },
+      lt: { words: many ? 'Other hero' : '', run: () => desk.next(-1), hold: this.#roaming ? { words: 'Orders', after: WHEEL, run: wheel('orders') } : { words: 'Heroes', after: WHEEL, run: wheel('party') } },
+      rt: { words: many ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
     } }
   }
   /** Any other buttons on the screen: a question, a dialog, a page of the menus. Tabs are turned with the shoulder buttons. */
