@@ -33,7 +33,7 @@ export default defineConfig(({ command, isPreview }) => {
     base: './',
     // Each game has its own, so that two of them can be open at once.
     cacheDir: `node_modules/.vite/${open.id}`,
-    assetsInclude: ['**/*.glb'],
+    assetsInclude: ['**/*.glb', '**/*.body'],
     plugins: [react(), tailwind(), game(open), rulesData(open.content), scenes(open.scenes), files(open), stories(open.stories), music(open.music), maps(open.maps), gameCode(open.code), painter(), projects(open)],
     // The code of a game lives in another folder and has to get the same React.
     resolve: { dedupe: ['react', 'react-dom'] },

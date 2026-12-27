@@ -92,7 +92,7 @@ export class Photographer {
     if ('look' in wish) {
       const asset = this.#catalog.get(wish.look.asset, 'figure')
       if (!asset) return null
-      await asset.loading?.()?.catch(() => {})
+      await asset.loading?.(wish.look)?.catch(() => {})
       const figure = asset.build(wish.look)
       figure.pose('idle', 0.6)
       figure.object.rotation.y = 0.4

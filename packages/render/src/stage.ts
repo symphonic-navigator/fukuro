@@ -1155,10 +1155,13 @@ export class Stage {
       prop.solid += ((hidden ? 0.3 : 1) - prop.solid) * soft
       if (Math.abs((prop.object.userData['solid'] ?? 1) - prop.solid) > 0.001) setOnAll(prop.object, 'solid', prop.solid)
     }
+    /** Pixels of a thing that is one high and one away. */
+    const down = this.drawn.height / 2 / Math.tan((camera.fov * Math.PI) / 360)
     for (const actor of this.#actors.values()) {
       const { x, y, z } = actor.object.position
       actor.hidden = actor !== leading && gone.length > 0 && onGone(x, y, z)
       actor.object.visible = !actor.hidden
+      actor.figure.seen?.((down * actor.height) / Math.max(0.1, camera.position.distanceTo(actor.object.position)))
     }
   }
   #frame(): void {

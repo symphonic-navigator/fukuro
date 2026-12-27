@@ -1,0 +1,114 @@
+# Shape people from one body: sliders, clothes, hair
+
+Use this when you want a new slider, new clothes, a new hairstyle or new colors for people whom sliders can shape, or when such a person looks wrong.
+
+How it works:
+
+- There is **one body**. Its points lie twice in the file: where they are on a woman, and where on a man. A person is a mix of both, for body and face apart.
+- A **slider** pushes some points a little further. The file says for each slider which points, and how far at 1.
+- **Clothes and hair have no sizes.** Each of their points knows four points of the skin below it and goes where they go. So one piece fits every body.
+- **Bones** go along with the skin around them. A clip is only turns of bones, so the same walk fits short legs and long ones. The height of the hips is counted in leg lengths.
+- What lies below clothes is **not drawn**, so it cannot come through.
+- **Colors** are masks: red is the first color, green the second. The light and dark of the picture stay.
+- A **look** is one line of plain text for the shape, `height 172, weight 0.35`, and a few words for the rest. It lies in the save. Whatever a reader does not know, it leaves out.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `packages/body/src/form.ts` | `BODY`, `FACE`: the sliders. `FACES`: kinds of faces to begin with |
+| `assets/heroes/src/person.ts` | `CLOTHES`, `PERSON_HAIR`, `EYES`: what there is, and the usual colors. `PEOPLE`: figures to begin with |
+| `apps/studio/src/game/making.ts` | Colors in the editor: `SKINS`, `HAIRS`, `CLOTHS`, `TRIMS` |
+| `packages/rules-data/src/kinds.ts` | `outfit` and `cloth`: what a class wears to begin with |
+| `assets/heroes/files/person.body`, `person-<name>.body` | The body, and one file for each piece. Not in the repository |
+| `assets/heroes/tools/pack-body.ts` | Makes these files from a study |
+| `assets/heroes/tools/check-clothes.ts` | Looks at clothes on six bodies and counts what is wrong |
+| `packages/render/src/person.ts` | Skin, cloth, eyelids, fewer triangles from afar |
+
+## Steps
+
+**A new color.**
+
+Add it to the list in `making.ts`, or to `EYES`. Players can pick any other color too.
+
+**A new slider.**
+
+1. The body file needs a shape with its name: points, and how far each goes at 1, on the woman and on the man. It comes from `shapes` in the study. Without it the slider moves and nothing happens.
+2. Add a line to `BODY` or `FACE`: key, name, least, most, usual, step. The editor shows it, saves keep it, **Surprise me** uses it if it is one of the face.
+
+   <!-- from: packages/body/src/form.ts -->
+   ```ts
+     { name: 'Mouth', sliders: [slider('mouthWidth', 'Width'), slider('lips', 'Lips'), slider('smile', 'Corners')] },
+   ```
+
+3. A key never changes its name: saves know it.
+
+**A new kind of face.**
+
+Add a name and some sliders to `FACES`. All that is not in it stands in the middle.
+
+**New clothes or a new hairstyle.**
+
+1. Bring the piece into the study: fitted to the plain woman of the body file, bound to the skin and to the bones, with the triangles of the body that it hides. That part is no tool of this repository yet. The format is `StudyWorn` in `pack-body.ts`.
+2. Give it a name in `NAMES` there, and pack only this one. It takes about 20 seconds:
+
+   ```sh
+   cd assets/heroes
+   node tools/pack-body.ts <study> files/woman.glb files/man.glb files cloak
+   node tools/pack-body.ts <study> files/woman.glb files/man.glb files body   # the body has to know the pair
+   ```
+
+3. Add a line to `CLOTHES` or `PERSON_HAIR`. The id is the name in the file name.
+
+   <!-- from: assets/heroes/src/person.ts -->
+   ```ts
+   export const PERSON_HAIR = [{ id: 'tousled', name: 'Tousled crop' }, { id: 'wavy', name: 'Wavy bob' }, { id: 'half-up', name: 'Long, half up' }, { id: 'topknot', name: 'Topknot' }] as const
+   ```
+
+4. Check clothes, first by numbers and then by eye:
+
+   ```sh
+   node tools/check-clothes.ts cloak
+   pnpm dev      # open /sheet.html?clothes=cloak
+   ```
+
+   | Number | What it means | Usual |
+   |---|---|---|
+   | skin | Skin in front of cloth | below 1‰ |
+   | layers | A lower layer comes through an upper one | below 5‰ |
+   | stretched | Triangles more than twice as long as on the plain woman | up to 70‰ on the heaviest man |
+   | holes | One sees through where a body should be | below 6‰ |
+
+   If it is good: `node tools/check-clothes.ts cloak --write`. From then on, worse numbers make the check fail.
+
+**A look in a scene.**
+
+```yaml
+looks: { figure: figure.person-man, shape: 'height 176, weight 0.4, jawWidth 0.5', style: topknot, beard: full, hair: '#a5522a', skin: '#c98f66', eyes: '#3f73a6', outfit: leather, cloth: '#3a2a22', trim: '#a9adb3' }
+```
+
+## Check
+
+```sh
+npx vitest run packages/body assets/heroes apps/studio/test/making.test.ts
+pnpm dev       # open "The festival green", press "Make the hero"
+```
+
+What it costs, counted with `pnpm measure` at High, 1280 × 720, on a plain floor. Pictures per second have to come from a real graphics chip.
+
+| Scene | Draws | Triangles | Textures, about |
+|---|---|---|---|
+| Nobody but a simple figure | 22 | 3,000 | 53 MB |
+| One person from the body | 24 | 15,000 | 166 MB |
+| Ten different ones | 79 | 134,000 | 280 MB |
+| Ten of the older models `figure.woman` and `figure.man` | 65 | 526,000 | 323 MB |
+
+A person has three sets of triangles. Close up it is all that can be seen (70,000 to 100,000), while playing about 25,000, and below 190 pixels about 9,000. Who draws figures calls `Figure.seen(pixels)`. A new shape takes 30 to 50 ms in the editor.
+
+## Pitfalls
+
+- Without the files a simple figure stands there, and the editor still works.
+- `packages/body` knows neither three.js nor the rules. Keep it so: tools and tests use it without a window.
+- Never make a material for one person. Colors come from `userData.paint`, so ten people share one shader.
+- Simplifying layers that nearly touch lets the lower one through. The pack tool leaves out what one hardly sees; look at the sheet with `&size=190` and `&size=400`.
+- The model files come from a service that forbids training with them. They never go into this repository.

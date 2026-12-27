@@ -56,6 +56,40 @@ export function Choice({ name, value, note, turn, children, className = '', ...r
     </div>
   )
 }
+/** A row with a slider: somebody drags it, or changes it with left and right. A small mark shows where it was at first. */
+export function Slide({ name, value, least, most, step, usual, shown, onChange, className = '', ...rest }: Omit<ComponentProps<'div'>, 'onChange'> & { name: string; value: number; least: number; most: number; step: number; usual?: number; /** The value in words. */ shown: string; onChange: (value: number) => void }) {
+  const share = (at: number) => `${((at - least) / (most - least)) * 100}%`
+  const put = (to: number) => { const next = Math.min(most, Math.max(least, Math.round(to / step) * step)); if (Math.abs(next - value) > step / 10) onChange(next) }
+  /** Many moves can come between two pictures. Only the last one counts. */
+  const wait = useRef<{ x: number; frame: number } | null>(null)
+  const drag = (event: PointerEvent<HTMLElement>) => {
+    const track = event.currentTarget
+    if (wait.current) { wait.current.x = event.clientX; return }
+    wait.current = { x: event.clientX, frame: requestAnimationFrame(() => {
+      const { left, width } = track.getBoundingClientRect()
+      const x = wait.current!.x
+      wait.current = null
+      put(least + Math.min(1, Math.max(0, (x - left) / width)) * (most - least))
+    }) }
+  }
+  useEffect(() => () => { if (wait.current) cancelAnimationFrame(wait.current.frame) }, [])
+  return (
+    <div role="slider" aria-label={name} aria-valuemin={least} aria-valuemax={most} aria-valuenow={value} aria-valuetext={shown} tabIndex={0} data-ui-turn data-deed="" className={`ui-row ui-choice ui-slide ${className}`} {...rest} ref={(it) => {
+      if (!it) return
+      const hear = (event: Event) => put(value + (event as CustomEvent<1 | -1>).detail * step)
+      it.addEventListener('ui-turn', hear)
+      return () => it.removeEventListener('ui-turn', hear)
+    }}>
+      <span className="ui-choice-name">{name}</span>
+      <span className="ui-choice-value">
+        <span className="ui-slide-track" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); drag(event) }} onPointerMove={(event) => { if (event.buttons) drag(event) }}>
+          {usual !== undefined && <i className="usual" style={{ left: share(usual) }} />}<i className="here" style={{ left: share(value) }} />
+        </span>
+        <span className="ui-slide-shown">{shown}</span>
+      </span>
+    </div>
+  )
+}
 export const Bar = ({ value, kind = 'health', color }: { value: number; kind?: 'health' | 'growth'; color?: string | undefined }) => <span className="ui-bar" data-kind={kind}><i style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%`, background: color }} /></span>
 /** A fishing float: what the player follows. */
 export const Float = ({ on = true }: { on?: boolean }) => <svg className="ui-float" viewBox="0 0 24 24" data-on={on || undefined} aria-hidden><circle cx="12" cy="12" r="8.5" /><path d="M4.6 8.2A8.5 8.5 0 0 1 19.4 8.2L16.8 9.8H7.2Z M4.6 15.8A8.5 8.5 0 0 0 19.4 15.8L16.8 14.2H7.2Z" /></svg>

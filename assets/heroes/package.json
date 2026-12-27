@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@fukuro/assets-base": "workspace:*",
+    "@fukuro/body": "workspace:*",
     "@fukuro/render": "workspace:*",
     "three": "0.188.0"
   },
@@ -17,6 +18,7 @@
     "@gltf-transform/extensions": "4.5.1",
     "@gltf-transform/functions": "4.5.1",
     "@types/three": "0.188.0",
+    "meshoptimizer": "1.3.0",
     "sharp": "0.35.6",
     "vite": "8.4.6"
   }
