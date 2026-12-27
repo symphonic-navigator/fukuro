@@ -11,6 +11,8 @@
 .g-face > * { width: 100%; height: 100% } .g-face[data-down] { filter: grayscale(1) brightness(.6) }
 .g-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: calc(4 * var(--u)) calc(1 * var(--u)) calc(calc(0.55 * var(--u)) + var(--g-bottom)); background: linear-gradient(transparent, #050b0dd9 75%); z-index: 3; pointer-events: none } .g-foot > * { pointer-events: auto }
 .g-foot .ui-caps i { font-style: normal } .g-foot .ui-caps { width: fit-content; max-width: 100%; margin-inline: auto }
+/* What does not fit into one line would lie behind the skills. The most important comes first. */
+[data-hand=pad] .g-deck[data-road] ~ .g-foot > .ui-caps { max-height: calc(1.9 * var(--u)); overflow: hidden }
 .g-foot[data-plain] { position: static; background: none; padding: calc(0.5 * var(--u)) 0 0; margin-top: auto }
 
 /* ---- walking ---- */
@@ -25,6 +27,7 @@
 .g-hero-effects { position: absolute; left: calc(0.25 * var(--u)); bottom: calc(0.25 * var(--u)); display: flex; flex-wrap: wrap; gap: calc(0.1 * var(--u)); filter: drop-shadow(0 0 calc(0.15 * var(--u)) #000) }
 .g-hero-level { position: absolute; right: calc(-0.35 * var(--u)); top: calc(-0.35 * var(--u)); display: grid; place-items: center; width: calc(1.7 * var(--u)); height: calc(1.7 * var(--u)); border-radius: 50%; background: var(--lamp); color: #1b1208 }
 .g-hero-left { position: absolute; right: calc(0.2 * var(--u)); top: calc(0.2 * var(--u)); display: grid; gap: calc(0.1 * var(--u)); padding: calc(0.15 * var(--u)); border-radius: calc(0.3 * var(--u)); background: #0a1517b0 }
+.g-shape { width: 1.7em; height: 1.7em; font-size: calc(1 * var(--u)); fill: currentColor } .ui-spoke .g-shape { width: 2.6em; height: 2.6em; font-size: 1em } .g-shape[data-on] { color: var(--lamp) }
 .g-orders { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(0.3 * var(--u)) } .g-orders button { display: grid; place-items: center; width: calc(2.7 * var(--u)); height: calc(2.7 * var(--u)); padding: 0; border: 0; border-radius: 50%; background: #0a1517b8; color: var(--soft); cursor: pointer } .g-orders button:is(:hover, [aria-pressed=true]) { color: #fff; background: #ffcf7a40; box-shadow: 0 0 0 calc(0.1 * var(--u)) var(--lamp) } .g-orders [data-pad-on] { border-radius: 50% }
 .g-spots { position: absolute; inset: 0; overflow: hidden; pointer-events: none }
 .g-hot { position: absolute; left: 0; top: 0; display: grid; place-items: center; min-width: calc(2.8 * var(--u)); min-height: calc(2.8 * var(--u)); padding: 0; border: 0; background: none; color: var(--text); pointer-events: auto; cursor: pointer }

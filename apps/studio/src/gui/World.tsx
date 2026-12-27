@@ -3,6 +3,7 @@ import { FORMATIONS, nameOfObject } from '@fukuro/crpg'
 import { Frame, Glyph, Heading, Plank, toUi, uiHeight, uiWidth, unitSize, type GlyphName } from '@fukuro/ui'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { openChapter } from '../game/book.ts'
+import { orderItems } from '../game/orders.ts'
 import { useWords, type Tale } from '../story/tale.ts'
 import type { Studio } from '../studio.ts'
 import { DiceTray } from '../ui/Dice.tsx'
@@ -12,7 +13,7 @@ import { Book } from './Book.tsx'
 import { NightOver } from './CampPage.tsx'
 import { Goods } from './Goods.tsx'
 import { PointerHint } from './Hint.tsx'
-import { Foot, HeroCard } from './parts.tsx'
+import { Foot, HeroCard, Shape } from './parts.tsx'
 import { QuestLine, QuestPointer } from './Quest.tsx'
 import { Talk } from './Talk.tsx'
 import { Wheels } from './Wheels.tsx'
@@ -92,10 +93,10 @@ function Offer({ tale }: { tale: Tale }) {
 function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
   const desk = studio.desk!
   const { leader, deed } = tale
-  const waits = leader !== null && tale.isAlone(leader)
   const shapes = Object.keys(FORMATIONS)
+  const shape = `Walk as a ${(FORMATIONS[tale.formation]?.name ?? 'Wedge').toLowerCase()}`
   const wanted = deed ? tale.targets() : []
-  const order = (glyph: GlyphName, words: string, note: string, run: () => void, on?: boolean) => <button key={words} type="button" title={words} aria-label={words} aria-pressed={on} data-note={note} onClick={run}><Glyph name={glyph} size={24} /></button>
+  const orders = orderItems(tale, desk).filter((it) => !it.formation && (it.id !== 'wait' || desk.party.length > 1))
   const card = (id: string) => {
     const aimed = wanted.includes(id)
     const note = aimed ? `${deed!.ability.name} for ${tale.nameOf(id)}` : tale.isAway(id) ? 'Waits somewhere else' : tale.isAlone(id) ? 'Waits here' : id === leader ? 'Goes first, and does the talking' : undefined
@@ -111,11 +112,8 @@ function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
       </Belts>}
       <div className="g-ends">
         <div className="g-orders" data-pad="bar" role="group" aria-label="What the party can do">
-          {order('sword', 'Attack somebody', 'Whoever is selected strikes first', () => tale.arm(), tale.armed)}
-          {order('unseen', tale.sneaking ? 'Walk upright' : 'Sneak', 'Everybody on tiptoe, at half the pace', () => tale.sneak(), tale.sneaking)}
-          {order('hourglass', tale.inRounds ? 'Let time run again' : 'Round by round', 'Hero by hero, six seconds at a time', () => tale.setRounds(), tale.inRounds)}
-          {leader && desk.party.length > 1 && order('pin', waits ? 'Come along again' : 'Wait here', 'The others go on without them', () => tale.stay(leader, !waits), waits)}
-          {desk.party.length > 2 && order('duel', `Walk as a ${(FORMATIONS[tale.formation]?.name ?? 'Wedge').toLowerCase()}`, 'A press for the next shape', () => tale.form(shapes[(shapes.indexOf(tale.formation) + 1) % shapes.length]!))}
+          {orders.map(({ id, name, glyph, note, on, run }) => <button key={id} type="button" title={name} aria-label={name} aria-pressed={on} data-note={note} onClick={run}><Glyph name={glyph!} size={24} /></button>)}
+          {desk.party.length > 2 && <button type="button" title={shape} aria-label={shape} data-note="A press for the next shape" onClick={() => tale.form(shapes[(shapes.indexOf(tale.formation) + 1) % shapes.length]!)}><Shape formation={tale.formation} /></button>}
         </div>
         {tale.inRounds && <Plank data-pad="bar" title="Now everybody else has six seconds" onClick={() => tale.endRound()}>End round{leader ? `, ${tale.leftOf(leader)} ft` : ''}</Plank>}
       </div>

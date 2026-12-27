@@ -7,7 +7,8 @@ import type { Commander } from './commander.ts'
 
 export const PAGES = ['hero', 'level', 'gear', 'skills'] as const
 export type PageId = (typeof PAGES)[number]
-export type WheelKind = 'party' | 'menu' | 'skills'
+/** `party` chooses a hero, `orders` tells all of them what to do. */
+export type WheelKind = 'party' | 'orders' | 'menu' | 'skills'
 export { WHEEL_SIZE } from '@fukuro/crpg'
 
 /** An item as anybody can describe it, whether it is somebody's already or stands on a shelf. */
