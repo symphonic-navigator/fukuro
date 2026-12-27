@@ -219,6 +219,8 @@ export const SceneObjectSchema = z.discriminatedUnion('kind', [
     items: z.array(ItemSpecSchema).default([]),
     /** In gold pieces. */
     money: z.number().min(0).default(0),
+    /** The key of a secret. Nobody sees the chest before the heroes have found that. */
+    hidden: z.string().optional(),
   }),
   z.strictObject({ kind: z.literal('lever'), ...Thing, asset: z.string().default('prop.lever'), at: Where, turn: z.number().default(0), state: z.enum(LEVER_STATES).default('up'), does: z.array(Sets).default([]), ...InFight }),
   // Whoever breaks it gets what is in it: oil, powder, bees.

@@ -97,7 +97,8 @@ const scene = SceneSchema.parse({
     { kind: 'device', key: 'statue', name: 'Statue', asset: 'prop.crate', at: [8, 10], 'with-item': { item: 'item.glass-eye', words: 'Put the eye back', without: 'An eye is missing', does: [{ set: 'safe', to: 'open' }] } }],
 })
 const { footprint } = new Catalog(BASE_ASSETS)
-function open(saved?: SavedTale, state?: Session['snapshot']['state']) {
+function open(saved?: SavedTale, state?: Session['snapshot']['state'], at: typeof scene = scene) {
+  const scene = at
   const prepared = prepare(scene, content, { seed: 5 })
   const states: Record<string, string> = {}
   const screen: TaleScreen = { setActors() {}, play: async () => {}, roll: async () => {}, skip() {}, pose() {}, setStates: (s) => { Object.assign(states, s) } }
@@ -129,7 +130,29 @@ function kill(game: ReturnType<typeof open>) {
   return id
 }
 
+describe('a hidden chest', () => {
+  it('appears as soon as somebody notices it', async () => {
+    // Everybody notices this one, as soon as they come near.
+    const { tale, states } = open(undefined, undefined, { ...scene, secrets: [{ key: 'digging', name: 'Fresh earth', text: '', at: [5, 9], dc: -20, range: 10, skill: 'perception' }], objects: scene.objects.map((o) => (o.key === 'box' ? { ...o, hidden: 'digging' } as typeof o : o)) })
+    await tale.start()
+    expect(states['box']).toBe('unseen')
+    expect(tale.aim(tale.hitAt({ x: 5, y: 9, height: 0 }))?.do).not.toBe('use')
+    await while_(tale, tale.click(tale.hitAt({ x: 5, y: 7, height: 0 })))
+    expect(states['box']).toBe('closed')
+    await while_(tale, tale.click(tale.hitAt({ x: 5, y: 9, height: 0 })))
+    expect(tale.goods!.name).toBe('Old box')
+  })
+})
 describe('a chest', () => {
+  it('opens with its key right away, even if its lock could be picked too', async () => {
+    const carried = Object.values(open().tale.game.world.game.items).find((i) => i.where.at === 'worn' || i.where.at === 'carried')!.base
+    const { tale, states } = open(undefined, undefined, { ...scene, objects: scene.objects.map((o) => (o.key === 'box' ? { ...o, state: 'locked', dc: 20, 'key-item': carried } as typeof o : o)) })
+    await tale.start()
+    await while_(tale, tale.click(tale.hitAt({ x: 5, y: 9, height: 0 })))
+    expect(tale.offer).toBeNull()
+    expect(states['box']).toBe('open')
+    expect(tale.goods!.name).toBe('Old box')
+  })
   it('is walked to, opened and emptied; and its lid is up', async () => {
     const { tale, states } = open()
     await tale.start()
