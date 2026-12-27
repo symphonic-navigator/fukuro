@@ -59,7 +59,8 @@ export class Actor {
     const rim = new MeshStandardNodeMaterial({ roughness: 0.4 })
     rim.colorNode = this.#rimColor
     rim.emissiveNode = this.#rimColor.mul(this.#rimLevel)
-    const glow = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
+    // A little closer to the camera than it is, or uneven ground swallows a part of it.
+    const glow = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -60 })
     glow.colorNode = this.#glowColor.mul(1.6)
     glow.opacityNode = this.#glowLevel.mul(time.mul(3.5).sin().mul(0.2).add(0.8))
     this.#base = new Mesh(new CylinderGeometry(0.4, 0.42, 0.06, 40).translate(0, 0.03, 0), DARK)

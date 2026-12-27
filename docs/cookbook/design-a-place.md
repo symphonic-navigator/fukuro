@@ -25,6 +25,8 @@ A game keeps its places in its own folder: the same files under `code/assets/<pl
      if (x < 1 || y < 1 || x > SIZE[0] - 1 || y > SIZE[1] - 1) return 'sight'
    ```
 
+   Give `blocks` the outline that is drawn, without a margin: figures keep the width of their ring from it by themselves, wherever there is room. Where a way is narrow, such as a door, they still go through. The ground is looked at four times per square each way, so give a thin post a radius of at least 0.18, or it is missed. Something flat that one stands on, such as a doorstep, belongs into `height`, not into `blocks`.
+
 2. Build the meshes from the same numbers. For a room take the `Builder` in `tavern/geometry.ts`: `box`, `lathe` and `stone` collect everything in few meshes, and `build()` puts the steady light on every corner.
 3. Fill in the `LandAsset`:
 
@@ -72,7 +74,7 @@ pnpm dev                                         # look at it in Low, Medium and
 
 ## Pitfalls
 
-- A house in a landscape: cut away the parts between the camera and the one who `leads` among the `people`. The place in the middle of the picture is no good for that: with a flat camera it lies far behind a house, though nobody is hidden. A closed house that hides nobody stays whole. Look at it from close and flat, too, and keep the rain out of the picture of the open room as well. Drops in front of it look like a leaking roof.
+- A house in a landscape: cut away the parts between the camera and the one who `leads` among the `people`. The place in the middle of the picture is no good for that: with a flat camera it lies far behind a house, though nobody is hidden. A closed house that hides nobody stays whole. Ask whether the line from the figure to the camera really goes through walls or roof, without a margin: whoever stands close to the near wall is not hidden. Look at it from close and flat, too, and keep the rain out of the picture of the open room as well. Drops in front of it look like a leaking roof.
 - A reflection draws everything a second time. Leave it out while no water is in the picture, and draw it no finer than it is read.
 - Without tiles all of a landscape is drawn wherever one looks. `tiled` cuts a mesh into pieces that three.js can leave out.
 - What is worked out while loading keeps the page still. Follow a ray of light only where something can be in its way.

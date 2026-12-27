@@ -448,7 +448,7 @@ export class Stage {
   setStates(states: Readonly<Record<string, string>>): void { this.#states = { ...this.#states, ...states } }
   /** How much a hill rises here for each square, to the right and down. Cliffs do not count. */
   #lean(x: number, y: number): readonly [number, number] {
-    if (!this.#land?.asset.top || !this.#land.asset.plain?.(x, y)) return LEVEL
+    if (!this.#land || this.#land.asset.plain?.(x, y) === false) return LEVEL
     const rise = (dx: number, dy: number) => { const it = (this.#height(x + dx, y + dy) - this.#height(x - dx, y - dy)) / 0.3; return Math.abs(it) > 1.3 ? 0 : it }
     return [rise(0.15, 0), rise(0, 0.15)]
   }
