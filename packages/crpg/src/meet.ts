@@ -1,7 +1,8 @@
 // Who notices whom while nobody fights, and what people do who walk their rounds or have heard something.
 // An enemy who notices the party begins the fight; this file only says so.
 import { change, look, notice as noticeSecrets, type World } from '@fukuro/rules'
-import { cutSquares, findWay, hearing, layRound, LIGHTS, lightAt, roundAt, sees, steer, WALKER, type Light, type Lighting, type LightSource, type Location, type Round } from '@fukuro/world'
+import { findWay, hearing, layRound, LIGHTS, lightAt, roundAt, sees, steer, WALKER, type Light, type Lighting, type LightSource, type Location, type Round } from '@fukuro/world'
+import { squaresWith } from './fixtures.ts'
 import { ambientOf, lampsOf, standIn } from './ground.ts'
 import type { ScenePatrol } from './scene.ts'
 import { BEATS_PER_ROUND } from './beats.ts'
@@ -164,7 +165,7 @@ function findSecrets(draft: Draft, heroes: readonly string[]): void {
   if (!Object.values(world.game.secrets).some((s) => s.found === null)) return
   const moved = heroes.filter((id) => moves(draft, id))
   if (moved.length === 0) return
-  const { map, squareOf } = cutSquares(ground, { objects: world.objects })
+  const { map, squareOf } = squaresWith(ground, world.objects)
   const done = change(world.game, content, (w) => { for (const id of moved) { const at = squareOf(world.places[id]!); if (at) noticeSecrets(w, id, [at], map) } })
   world.game = done.state
   for (const event of done.events) draft.events.push({ type: 'rules', event })
