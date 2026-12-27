@@ -3,7 +3,7 @@ import { FORMATIONS, nameOfObject } from '@fukuro/crpg'
 import { Frame, Glyph, Heading, Plank, toUi, uiHeight, unitSize, type GlyphName } from '@fukuro/ui'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { openChapter } from '../game/book.ts'
-import { USE_WORDS, type Tale } from '../story/tale.ts'
+import { useWords, type Tale } from '../story/tale.ts'
 import type { Studio } from '../studio.ts'
 import { DiceTray } from '../ui/Dice.tsx'
 import { PlaceMarks } from '../ui/Directed.tsx'
@@ -83,7 +83,7 @@ function Offer({ tale }: { tale: Tale }) {
   return (
     <Frame kind="small" role="alertdialog" aria-label={nameOfObject(object)} className="g-ask">
       <h3>{nameOfObject(object)}</h3>
-      <div className="to">{uses.map((use) => <Plank key={use} onClick={() => tale.use(object, use)}>{USE_WORDS[use]}</Plank>)}<button type="button" className="btn" onClick={() => tale.decline()}>Leave it</button></div>
+      <div className="to">{uses.map((use) => <Plank key={use} onClick={() => tale.use(object, use)}>{useWords(object, use)}</Plank>)}<button type="button" className="btn" onClick={() => tale.decline()}>Leave it</button></div>
     </Frame>
   )
 }

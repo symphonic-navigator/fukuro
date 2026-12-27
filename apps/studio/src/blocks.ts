@@ -182,7 +182,7 @@ export function forget(scene: Scene, key: string): void {
     else delete place.who
     if (place.object === key) delete place.object
   }
-  for (const object of scene.objects) if (object.kind === 'lever') object.does = object.does.filter((d) => d.set !== key)
+  for (const object of scene.objects) for (const it of [object.kind === 'lever' ? object : null, object['with-item']]) if (it) it.does = it.does.filter((d) => d.set !== key)
 }
 
 /** What "creatures.odo", "objects.gate", "links.2" or "at 3,5" means: what to select, and where to look. */

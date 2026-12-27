@@ -172,6 +172,8 @@ export const ItemSchema = z.strictObject({
   price: z.number().min(0).optional(),
   /** For the game. */
   weight: z.number().min(0).optional(),
+  /** For the game. It belongs to something in the world, such as a key. "one": to one thing, which uses it up. "many": it stays, for the next lock. No merchant buys either of them. */
+  fits: z.enum(['one', 'many']).optional(),
   /** Ways to get it in the world, other than by an effect. The simulation uses them. */
   sources: z.array(z.strictObject({ where: z.string(), when: ConditionSchema.optional(), again: z.boolean().default(false) })).default([]),
 })
