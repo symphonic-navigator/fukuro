@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { GAMES, workingFolder } from '../apps/studio/projects-folder.ts'
 
 const ENGINE = fileURLToPath(new URL('..', import.meta.url))
 const TEMPLATE = join(ENGINE, 'templates/game')
@@ -15,9 +16,12 @@ export function newGame(folder: string, name: string): { id: string; written: st
   const id = idOf(name)
   if (!id) throw new Error(`"${name}" needs at least one letter from a to z or a digit, for the ID of the game.`)
   if (existsSync(join(to, 'game.yaml'))) throw new Error(`${to} is a game already. It stays as it is.`)
-  const engine = relative(to, ENGINE).replaceAll('\\', '/')
   const inside = relative(ENGINE, to)
-  if (!inside.startsWith('..') && !isAbsolute(inside)) throw new Error('The game has to lie outside of the engine, best beside it.')
+  // The working folder of the Studio has a link to the engine, so that a game says the same there as beside the engine.
+  const working = dirname(inside) === GAMES
+  if (!working && !inside.startsWith('..') && !isAbsolute(inside)) throw new Error(`The game has to lie in the folder "${GAMES}" of the engine, or outside of the engine, best beside it.`)
+  if (working) workingFolder()
+  const engine = working ? '../fukuro' : relative(to, ENGINE).replaceAll('\\', '/')
   const [written, kept]: [string[], string[]] = [[], []]
   for (const entry of readdirSync(TEMPLATE, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue

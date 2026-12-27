@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import stories from 'virtual:stories'
 import { fileWays } from './file-ways.ts'
 import { OpenFiles, readKept } from './open-files.ts'
+import { HAS_PROJECTS, projectsWereOpen } from './project-ways.ts'
 import { recall } from './storage.ts'
 import { PAGE, rules, Studio } from './studio.ts'
 import './style.css'
@@ -17,6 +18,7 @@ setUiScale(studio.settings.size)
 studio.files = new OpenFiles(fileWays({ rules, stories, game: studio.game }, () => studio.refreshPicture()), readKept(recall('files', null)))
 /** Only whoever opens the files loads the editor for them. */
 const Project = lazy(() => import('./ui/Project.tsx'))
+const Projects = HAS_PROJECTS ? lazy(() => import('./ui/Projects.tsx')) : undefined
 await watchPage(studio.recorder, PAGE)
 try {
   await studio.start()
@@ -31,4 +33,4 @@ addEventListener('beforeunload', (event) => {
   // Only where the browser keeps nothing. Otherwise everything is there again at the next start.
   if (studio.draft.refused && studio.editor.dirty) event.preventDefault()
 })
-createRoot(document.getElementById('root')!).render(<Net recorder={studio.recorder}><App studio={studio} Project={Project} /></Net>)
+createRoot(document.getElementById('root')!).render(<Net recorder={studio.recorder}><App studio={studio} Project={Project} Projects={Projects} begin={HAS_PROJECTS && projectsWereOpen() ? 'projects' : null} /></Net>)

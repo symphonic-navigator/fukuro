@@ -7,12 +7,31 @@ import { DESK_LIMIT, PainterDesk } from '../studio/painter-desk.ts'
 import { keysIn } from '../studio/painter-keys.ts'
 import { GameFiles } from '../studio/files-folder.ts'
 import { gameFolder } from '../studio/game-folder.ts'
+import { Projects } from '../studio/projects-folder.ts'
+import { Plain, run } from '../studio/projects-git.ts'
 import { answer } from '../studio/scenes-folder.ts'
 
-const PAGES = fileURLToPath(new URL('../studio/dist', import.meta.url))
-const SCENES = process.env['FUKURO_SCENES'] ?? gameFolder().scenes
-const MUSIC = gameFolder().music
-const FILES = new GameFiles(gameFolder())
+const STUDIO = fileURLToPath(new URL('../studio', import.meta.url))
+const PAGES = join(STUDIO, 'dist')
+/** The game that is open. The Studio can change over to another one. */
+let game = gameFolder()
+let files = new GameFiles(game)
+const scenesFolder = () => process.env['FUKURO_SCENES'] ?? game.scenes
+const projects = new Projects({
+  open: () => game.dir,
+  house: {
+    // The pages hold the stories and the code of the game, so they are built anew.
+    async show(dir) {
+      const { code, err } = await run('pnpm', ['exec', 'vite', 'build'], STUDIO, 10 * 60_000, { FUKURO_GAME: dir })
+      if (code !== 0) throw new Plain(`The Studio could not be built with this game. ${err.trim().split('\n').slice(-4).join(' ')}`)
+      process.env['FUKURO_GAME'] = dir
+      game = gameFolder(dir)
+      files = new GameFiles(game)
+      setTimeout(() => BrowserWindow.getAllWindows()[0]?.webContents.reloadIgnoringCache(), 1500)
+    },
+    renewed: async () => 'Please close the Studio and start it again with "pnpm studio", so that it uses the new engine.',
+  },
+})
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }
 
 // An address of its own, so that saves and settings have a home and nothing listens on the network.
@@ -29,16 +48,20 @@ function painterDesk(): PainterDesk {
 async function serve(request: Request): Promise<Response> {
   const path = decodeURIComponent(new URL(request.url).pathname)
   if (path === '/__scenes' || path.startsWith('/__scenes/')) {
-    const { status, body } = answer(SCENES, request.method, path.slice('/__scenes/'.length), request.method === 'PUT' ? await request.text() : '', true)
+    const { status, body } = answer(scenesFolder(), request.method, path.slice('/__scenes/'.length), request.method === 'PUT' ? await request.text() : '', true)
     return json(status, body)
   }
   if (path === '/__files' || path.startsWith('/__files/')) {
     const { pathname, search } = new URL(request.url)
-    const { status, body } = FILES.answer(request.method, pathname.slice('/__files/'.length) + search, request.method === 'PUT' ? await request.text() : '')
+    const { status, body } = files.answer(request.method, pathname.slice('/__files/'.length) + search, request.method === 'PUT' ? await request.text() : '')
     return json(status, body)
   }
   if (path === '/__music' || path.startsWith('/__music/')) {
-    const { status, body } = answer(MUSIC, request.method, path.slice('/__music/'.length), request.method === 'PUT' ? await request.text() : '', true)
+    const { status, body } = answer(game.music, request.method, path.slice('/__music/'.length), request.method === 'PUT' ? await request.text() : '', true)
+    return json(status, body)
+  }
+  if (path.startsWith('/__projects/')) {
+    const { status, body } = await projects.answer(request.method, path.slice('/__projects/'.length), request.method === 'POST' ? await request.text() : '')
     return json(status, body)
   }
   if (path.startsWith('/__painter/')) {

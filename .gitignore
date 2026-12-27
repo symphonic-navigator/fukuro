@@ -16,5 +16,7 @@ music/*
 assets/heroes/files/*
 !assets/heroes/files/README.md
 /player/
+# Games that were fetched in the Studio. Each has a repository of its own.
+/games/
 code/files/*
 !code/files/README.md

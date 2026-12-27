@@ -52,7 +52,7 @@ export function Talk({ studio, tale }: { studio: Studio; tale: Tale }) {
         {person && <div className="talk-face"><Portrait face={person.face} picture={pictureOf(studio, person)} back={person.back} name="" /></div>}
         <h2 className="title text-3xl">{person?.name}</h2>
         {talk && studio.files && <button type="button" className="btn absolute right-2 top-2 min-h-7 px-2 text-sm opacity-60 hover:opacity-100" title="The file with this conversation, at this place" onClick={() => studio.showStory(talk.view.dialogue, talk.view.node)}>Text</button>}
-        <Transcript lines={tale.lines} />
+        <Transcript tale={tale} />
         <div className="talk-options" key={node} role="alertdialog" aria-label={asking ? asking.question.text : 'Answers'} data-story="talk">
           {asking
             ? <><p className="font-bold">{asking.question.text}</p>{asking.question.options.map((o, i) => <button key={o.id} type="button" className="talk-option" onClick={() => void tale.answer(o.id)}><Number at={i} /><span>{o.text}</span></button>)}</>
@@ -102,8 +102,17 @@ function Option({ studio, tale, option, at, nameOf, onLook }: { studio: Studio; 
   )
 }
 /** Whoever goes on talking is named once, and all of it stands beside the name. What nobody says stands alone, in italics. */
-function Transcript({ lines }: { lines: Said[] }) {
+function Transcript({ tale }: { tale: Tale }) {
+  const lines: Said[] = tale.lines
   const ref = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState(false)
+  // How much lies below the edge. A few pixels are only the space under the last line.
+  const look = () => { const it = ref.current; setMore(it !== null && it.scrollHeight - it.scrollTop - it.clientHeight > 8) }
+  useEffect(() => {
+    // One line of what was read stays in sight.
+    tale.readOn = more ? () => { const it = ref.current!; it.scrollBy({ top: it.clientHeight - 50 }) } : null
+    return () => { tale.readOn = null }
+  }, [tale, more])
   const known = useRef(0)
   useEffect(() => {
     const fresh = lines[known.current]?.id
@@ -113,6 +122,7 @@ function Transcript({ lines }: { lines: Said[] }) {
       const it = ref.current!
       const first = it.querySelector<HTMLElement>(`[data-line="${fresh}"]`)
       it.scrollTop = Math.min(it.scrollHeight, first ? first.offsetTop - 12 : Infinity)
+      look()
     }
     show()
     const watch = new ResizeObserver(show)
@@ -120,13 +130,16 @@ function Transcript({ lines }: { lines: Said[] }) {
     return () => watch.disconnect()
   }, [lines.length])
   return (
-    <div className="talk-said" ref={ref} role="log" aria-live="polite">
-      {turnsOf(lines).map(([first, ...more]) => (
-        <div key={first.id} className="talk-turn" data-kind={first.kind} data-good={first.good}>
-          {first.kind !== 'aside' && <b>{first.name}</b>}
-          <div>{[first, ...more].map((line) => <p key={line.id} data-line={line.id}>{line.text}</p>)}</div>
-        </div>
-      ))}
+    <div className="talk-text">
+      <div className="talk-said" ref={ref} role="log" aria-live="polite" onScroll={look}>
+        {turnsOf(lines).map(([first, ...more]) => (
+          <div key={first.id} className="talk-turn" data-kind={first.kind} data-good={first.good}>
+            {first.kind !== 'aside' && <b>{first.name}</b>}
+            <div>{[first, ...more].map((line) => <p key={line.id} data-line={line.id}>{line.text}</p>)}</div>
+          </div>
+        ))}
+      </div>
+      {more && <button type="button" className="talk-more" title="There is more to read (Space)" onClick={() => tale.readOn?.()}><span>More ▾</span></button>}
     </div>
   )
 }

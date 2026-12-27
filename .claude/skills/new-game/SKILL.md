@@ -9,7 +9,7 @@ At the end there is a folder or repository of its own, beside the engine, with a
 
 1. **Find out two things.** Ask for both at once, if they were not said:
    - The name of the game.
-   - Where it shall live: an empty repository that they have already made, or a new folder beside `fukuro`. Do not make a repository without being asked. Recommend a private one while the story shall stay a secret.
+   - Where it shall live: an empty repository that they have already made, or a new folder beside `fukuro` or in `fukuro/games`. Do not make a repository without being asked. Recommend a private one while the story shall stay a secret.
 
    What the game is about you need not know yet.
 

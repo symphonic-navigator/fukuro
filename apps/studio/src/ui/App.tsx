@@ -67,10 +67,10 @@ function OnScreen({ studio }: { studio: Studio }) {
     </div>
   )
 }
-/** `Project`: the window with the files. It comes from outside, so that no finished game carries it along. */
-export function App({ studio, Project }: { studio: Studio; Project?: ComponentType<{ files: OpenFiles; stories: Readonly<Record<string, Told>>; items: readonly RawDefinition[]; names: (path: string) => (id: string) => string; live: boolean; onClose: () => void }> }) {
+/** `Project`: the window with the files. `Projects`: the one with the games on this computer. They come from outside, so that no finished game carries them along. */
+export function App({ studio, Project, Projects, begin = null }: { studio: Studio; Projects?: ComponentType<{ studio: Studio; onClose: () => void }> | undefined; /** The window that is open from the start. */ begin?: 'projects' | null; Project?: ComponentType<{ files: OpenFiles; stories: Readonly<Record<string, Told>>; items: readonly RawDefinition[]; names: (path: string) => (id: string) => string; live: boolean; onClose: () => void }> }) {
   useSyncExternalStore(studio.subscribe, studio.version)
-  const [dialog, setDialog] = useState<'files' | 'settings' | 'help' | 'reports' | null>(null)
+  const [dialog, setDialog] = useState<'files' | 'settings' | 'help' | 'reports' | 'projects' | null>(begin)
   const [problems, setProblems] = useState(false)
   /** Everything the story remembers, while it is played. */
   const [insight, setInsight] = useState(false)
@@ -137,6 +137,7 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
     { name: 'Save the scene', keys: 'Ctrl + S', act: () => void studio.saveScene() }, { name: 'Save a copy of the scene', act: () => void studio.copyScene() },
     { name: 'Files of the game', keys: 'Ctrl + E', act: () => void studio.files?.show() }, { name: 'Quests of the game', act: () => studio.showQuests() }, { name: 'This scene as text', act: () => studio.showText() },
     { name: 'New, empty scene', act: () => void studio.go(null) }, { name: 'Scenes and saved games', act: () => setDialog('files') },
+    ...(Projects ? [{ name: 'Projects: open another game, get and send changes', act: () => setDialog('projects') }] : []),
     { name: 'Select several things', keys: 'Shift + drag', act: () => studio.editor.use({ type: 'several' }) }, { name: 'Map of the scene', keys: 'M', act: () => studio.showMap(!studio.mapOpen) }, { name: 'Problems of the scene', act: () => setProblems(true) },
     { name: 'Settings', act: () => setDialog('settings') }, { name: 'Help and keys', act: () => setDialog('help') }, { name: 'Error reports', act: () => setDialog('reports') },
     { name: 'Show or hide the grid', keys: 'G', act: () => studio.set({ showGrid: !studio.settings.showGrid }) }, { name: 'Camera in numbers', keys: 'C', act: () => studio.set({ showCamera: !studio.settings.showCamera }) },
@@ -166,6 +167,7 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
           {mode === 'edit' && <ProblemsButton studio={studio} open={problems} onClick={() => setProblems(!problems)} />}
         </div>
         <div className="panel ml-auto flex flex-none items-center gap-2 px-2 py-1.5">
+          {Projects && <button className="btn max-[1360px]:hidden" title="The games on this computer: open another one, get the newest version, send your changes" onClick={() => setDialog('projects')}>Projects</button>}
           {studio.files && <button className="btn max-sm:hidden" title="Everything the game is made of, as text (Ctrl+E)" onClick={() => { studio.files!.shelf = 'files'; void studio.files!.show() }}>Files{studio.files.unsaved.length > 0 && ' •'}</button>}
           {studio.files && library.names.length > 0 && <button className="btn max-sm:hidden" title="Every quest with its steps and ends, to look at and to change" onClick={() => studio.showQuests()}>Quests</button>}
           {studio.settings.showPace && <Pace studio={studio} />}
@@ -201,6 +203,7 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
       {dialog === 'settings' && <Settings studio={studio} onClose={() => setDialog(null)} onHelp={() => setDialog('help')} onReports={() => setDialog('reports')} />}
       {dialog === 'reports' && <Reports studio={studio} onClose={() => setDialog(null)} />}
       {Project && studio.files?.open && <Suspense fallback={null}><Project files={studio.files} stories={library.folders} items={storyThings} names={studio.namesFor} live={import.meta.env.DEV} onClose={() => studio.files!.hide()} /></Suspense>}
+      {Projects && dialog === 'projects' && <Suspense fallback={null}><Projects studio={studio} onClose={() => setDialog(null)} /></Suspense>}
       {finding && editing && <Finder studio={studio} commands={commands} onClose={() => setFinding(false)} />}
       {studio.leaving && <Leaving studio={studio} />}
       {studio.conflict && <Conflict studio={studio} file={studio.conflict} />}

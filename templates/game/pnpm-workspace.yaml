@@ -1,0 +1,2 @@
+# The game stands alone, also when its folder lies in "games" inside the engine.
+packages: []
