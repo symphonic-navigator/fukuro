@@ -22,7 +22,7 @@ Use this when there shall be something to take: a chest, money and things on an 
      money: 145
    ```
 
-   Its things stand in `items`, in the way equipment is written: `[{ item: item.longsword, enhancement: 1 }, { item: item.potion-of-haste }]`. `turn` in degrees, `height` in feet, `state: locked` with `dc` and `key-item` work as with [doors](add-a-door-or-lever.md). Whoever has the key opens it with one click, everybody else has to pick the lock.
+   Its things stand in `items`, in the way equipment is written: `[{ item: item.longsword, enhancement: 1 }, { item: item.potion-of-haste }]`. `turn` in degrees, `height` in feet, `state: locked` with `dc` works as with [doors](add-a-door-or-lever.md), and `key-item` is [the key](use-an-item-on-a-thing.md).
 
    `hidden: <key of a secret>` keeps it out of sight until the heroes [find that](hide-something.md).
 

@@ -27,6 +27,26 @@ id: character.thief
 summary: Has something in the pocket.
 name: Thief
 ---
+id: item.box-key
+summary: Opens one old box.
+name: Box key
+fits: one
+story: true
+---
+id: item.glass-eye
+summary: It looks back.
+name: Glass eye
+---
+id: state.box-opened
+summary: Somebody has used the key.
+owner: world
+kind: flag
+---
+id: reaction.box-opened
+summary: The key was used on the box.
+when: { happened: used-item, with: { object: safe, item: item.box-key, gone: true } }
+effects: [{ set: state.box-opened, to: true }]
+---
 id: state.thief-robbed
 summary: Somebody has gone through the pockets of the thief.
 owner: world
@@ -72,7 +92,9 @@ const scene = SceneSchema.parse({
     { key: 'smith', character: 'character.smith', hero: hero('fighter', 1), side: 'bystanders', at: [8, 2] }, { key: 'mute', character: 'character.mute', hero: hero('fighter', 1), side: 'bystanders', at: [12, 2] },
     { key: 'thief', character: 'character.thief', monster: 'creature.goblin', name: 'Thief', at: [10, 9], money: 3, loot: [{ item: 'item.dagger' }] },
   ],
-  objects: [{ kind: 'chest', key: 'box', name: 'Old box', at: [5, 9], money: 12, items: [{ item: 'item.dagger', enhancement: 1 }, { item: 'item.leather' }] }, { kind: 'chest', key: 'home', stash: true, at: [2, 10] }],
+  objects: [{ kind: 'chest', key: 'box', name: 'Old box', at: [5, 9], money: 12, items: [{ item: 'item.dagger', enhancement: 1 }, { item: 'item.leather' }] }, { kind: 'chest', key: 'home', stash: true, at: [2, 10] },
+    { kind: 'chest', key: 'safe', name: 'Safe', at: [13, 9], state: 'locked', dc: 40, 'key-item': 'item.box-key', money: 7 },
+    { kind: 'device', key: 'statue', name: 'Statue', asset: 'prop.crate', at: [8, 10], 'with-item': { item: 'item.glass-eye', words: 'Put the eye back', without: 'An eye is missing', does: [{ set: 'safe', to: 'open' }] } }],
 })
 const { footprint } = new Catalog(BASE_ASSETS)
 function open(saved?: SavedTale, state?: Session['snapshot']['state'], at: typeof scene = scene) {
@@ -170,7 +192,42 @@ describe('a chest', () => {
     await while_(tale, tale.click(tale.hitAt({ x: 5, y: 9, height: 0 })))
     expect(tale.goods!.all('there')).toEqual([])
   })
-  it('can be the one at home', () => expect(scene.objects.map((o) => o.kind === 'chest' && containerOf(o))).toEqual(['chest:box', 'stash']))
+  it('can be the one at home', () => expect(scene.objects.map((o) => o.kind === 'chest' && containerOf(o))).toEqual(['chest:box', 'stash', 'chest:safe', false]))
+})
+
+describe('a thing that waits for an item', () => {
+  const give = ({ tale, session }: ReturnType<typeof open>, item: string) => { tale.game = tale.story.report(tale.game, { world: tale.story.host.give(tale.game.world, item, 1), events: [] }).game; session.put(tale.game.world.game) }
+  const at = (x: number, y: number) => ({ x, y, height: 0 })
+  it('a locked chest opens at one click with the key, and the key is gone', async () => {
+    const game = open()
+    const { tale } = game
+    await tale.start()
+    tale.point(tale.hitAt(at(13, 9)))
+    expect(tale.hint()!.lines).toEqual(['Pick the lock'])
+    give(game, 'item.box-key')
+    expect(tale.hint()!.lines).toEqual(['Unlock', 'Pick the lock'])
+    await while_(tale, tale.click(tale.hitAt(at(13, 9))))
+    expect(tale.offer).toBeNull()
+    expect(tale.goods!.name).toBe('Safe')
+    expect(names(tale, BAG)).not.toContain('Box key')
+    await settle()
+    expect(tale.news.map((n) => [n.title, n.text])).toContainEqual(['Gone', 'Box key'])
+    expect(tale.game.story.values['world']?.['state.box-opened']).toBe(true)
+  })
+  it('says what is missing, and then does it', async () => {
+    const game = open()
+    const { tale } = game
+    await tale.start()
+    const statue = tale.hitAt(at(8, 10))
+    tale.point(statue)
+    expect(tale.hint()).toMatchObject({ title: 'Statue', lines: [], problem: 'An eye is missing' })
+    give(game, 'item.glass-eye')
+    expect(tale.hint()!.lines).toEqual(['Put the eye back'])
+    await while_(tale, tale.click(statue))
+    expect(tale.game.world.objects['safe']).toBe('open')
+    expect(names(tale, BAG)).not.toContain('Glass eye')
+    expect(tale.aim(statue)?.do).not.toBe('use')
+  })
 })
 
 describe('the fallen', () => {

@@ -6,7 +6,7 @@ export type Picked = { kind: 'creature'; key: string } | { kind: 'wall' | 'prop'
 type Kind = Picked['kind']
 type Listed = Exclude<Kind, 'creature'>
 /** A thing on its way: whatever it is, it lies somewhere. */
-export type Carried = { key?: string; at?: number[]; from?: number[]; to?: number[]; size?: number[]; turn?: number; shapes?: { at: number[] }[]; points?: { at: number[]; height?: number }[]; height?: number; bottom?: number; top?: number; belongsTo?: string; sits?: { on: string; seat: number }; who?: string[]; post?: string[]; object?: string; through?: string; does?: { set?: string }[] }
+export type Carried = { key?: string; at?: number[]; from?: number[]; to?: number[]; size?: number[]; turn?: number; shapes?: { at: number[] }[]; points?: { at: number[]; height?: number }[]; height?: number; bottom?: number; top?: number; belongsTo?: string; sits?: { on: string; seat: number }; who?: string[]; post?: string[]; object?: string; through?: string; does?: { set?: string }[]; 'with-item'?: { does: { set?: string }[] } }
 export interface Copied { kind: Kind; thing: Carried }
 /** x, y and the height in feet. */
 export type Spot = [number, number, number]
@@ -129,7 +129,7 @@ export function putDown(scene: Scene, copied: readonly Copied[], on: { x: number
     if (thing.post) thing.post = thing.post.map(named(people))
     if (thing.object !== undefined) thing.object = named(objects)(thing.object)
     if (thing.through !== undefined) thing.through = named(objects)(thing.through)
-    for (const deed of thing.does ?? []) if (deed.set !== undefined) deed.set = named(objects)(deed.set)
+    for (const deed of [...(thing.does ?? []), ...(thing['with-item']?.does ?? [])]) if (deed.set !== undefined) deed.set = named(objects)(deed.set)
   }
   return made
 }

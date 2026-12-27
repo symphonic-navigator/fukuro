@@ -9,7 +9,7 @@ import { pickWheel } from '../game/menu.ts'
 import type { Studio } from '../studio.ts'
 import type { Atlas } from '../story/atlas.ts'
 import type { Counter, Side } from '../story/goods.ts'
-import { USE_WORDS, type Tale } from '../story/tale.ts'
+import { useWords, type Tale } from '../story/tale.ts'
 import { drawn, follow, glide, neighbour, settle, type Spot } from './steer.ts'
 
 const TURN = 2.4
@@ -303,7 +303,7 @@ export class Pilot {
       this.#height = this.#picked.point!.height ?? 0
       this.#jump(this.#picked.point!)
     } })
-    const use = aim?.do === 'use' && aim.uses.length > 0 ? USE_WORDS[aim.uses[0]!] : 'Look at it'
+    const use = aim?.do === 'use' && aim.uses.length > 0 ? useWords(aim.object, aim.uses[0]!) : 'Look at it'
     return { name: 'roaming', deeds: {
       back: { words: 'Map', run: () => { goTo(this.#studio, 'map') } },
       'left-stick': { words: this.#stick === 'move' ? 'Walk' : 'Point' },

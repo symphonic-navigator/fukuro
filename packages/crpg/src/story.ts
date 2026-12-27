@@ -156,6 +156,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
       },
       actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost', 'fled', 'parted'], otherwise: { fled: 'lost', parted: 'lost' }, doc: 'A fight. Fled: the party got away. Parted: the two sides lost sight of each other, or somebody ended it. Both count as lost if nothing is said about them.' }, trade: { params: { merchant: 'merchant' }, outcomes: ['done'], doc: 'The shop of a merchant opens.' }, ...words.actions },
       events: { object: { params: { object: 'any', state: 'any' }, doc: 'A door, trapdoor or lever of the scene has a new state.' },
+        'used-item': { params: { object: 'any', item: 'item', gone: 'flag' }, doc: 'Somebody of the party has used an item on the thing it belongs to: a key in its lock, a ruby in the eye of a statue. "gone": it was used up by that.' },
         bought: { params: { merchant: 'merchant', item: 'item', count: 'number', gold: 'number' }, doc: 'The party has bought something. "gold" is what it paid for all of it.' },
         sold: { params: { merchant: 'merchant', item: 'item', count: 'number', gold: 'number' }, doc: 'The party has sold something.' },
         looted: { params: { who: 'text' }, doc: 'The party has searched somebody who has fallen: a character, or a creature of the rules.' },
@@ -360,15 +361,15 @@ export function itemsThatMatter(story: { content: StoryContent }): Set<string> {
 
 /** All items of the rules for a story, so that it can give away a longsword without describing it. For readContent(). */
 export const itemsForStory = (content: Content): { data: Json }[] =>
-  content.ofKind('item').map((item) => ({ data: { id: item.id, name: item.name, summary: item.text || item.name, ...(item.price === undefined ? {} : { price: item.price }), weight: item.weight } }))
+  content.ofKind('item').map((item) => ({ data: { id: item.id, name: item.name, summary: item.text || item.name, ...(item.price === undefined ? {} : { price: item.price }), weight: item.weight, ...(item.fits === undefined ? {} : { fits: item.fits }) } }))
 
 /** Items of a story as items of the rules, for buildContent(). Those the rules know already stay as they are. */
 export const storyItems = (definitions: readonly { data: unknown; source?: string }[], known: Pick<Content, 'has'>): ContentPack => ({
   name: 'story', handlers: [],
   definitions: definitions.flatMap(({ data, source }) => {
-    const item = data as { id?: unknown; name?: unknown; summary?: unknown; price?: unknown; weight?: unknown } | null
+    const item = data as { id?: unknown; name?: unknown; summary?: unknown; price?: unknown; weight?: unknown; fits?: unknown } | null
     if (typeof item?.id !== 'string' || kindOf(item.id) !== 'item' || known.has(item.id)) return []
-    return [{ data: { id: item.id, name: item.name, text: item.summary, slot: 'none', ...(item.price === undefined ? {} : { price: item.price }), ...(item.weight === undefined ? {} : { weight: item.weight }) }, ...(source === undefined ? {} : { source }) }]
+    return [{ data: { id: item.id, name: item.name, text: item.summary, slot: 'none', ...(item.price === undefined ? {} : { price: item.price }), ...(item.weight === undefined ? {} : { weight: item.weight }), ...(item.fits === undefined ? {} : { fits: item.fits }) }, ...(source === undefined ? {} : { source }) }]
   }),
 })
 

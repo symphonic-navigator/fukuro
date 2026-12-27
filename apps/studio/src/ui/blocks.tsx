@@ -181,6 +181,12 @@ function ObjectFields({ studio, it, change, looks, name, turn, height }: { studi
   const locks = it.kind === 'door' || it.kind === 'trapdoor' || it.kind === 'chest'
   const others = scene.objects.filter((o) => o.key !== it.key)
   const items = content.ofKind('item').map((i) => ({ value: i.id, label: i.name })).sort((a, b) => (a.label < b.label ? -1 : 1))
+  const put = it['with-item']
+  /** What becomes of other things, as a list one can change. */
+  const moves = (does: { set: string; to: string }[], of: (it: any) => { set: string; to: string }[], among: SceneObject[]) => <>
+    {does.map((d, i) => { const other = scene.objects.find((o) => o.key === d.set); return <div key={i} className="flex items-center gap-2"><span className="flex-1">{other?.name ?? d.set}</span><Pick label={`${d.set} becomes`} value={d.to} options={(other?.kind === 'lever' ? ['up', 'down'] : ['open', 'closed', 'locked']).map((s) => ({ value: s, label: s }))} onPick={(v) => change((x) => { of(x)[i]!.to = v })} /><button className="btn px-2" aria-label="Not any more" onClick={() => change((x) => { of(x).splice(i, 1) })}>✕</button></div> })}
+    <Pick label="Moves" value="" empty="It moves something" options={among.map((o) => ({ value: o.key, label: o.name ?? o.key }))} onPick={(v) => { if (v) change((x) => { of(x).push({ set: v, to: scene.objects.find((o) => o.key === v)?.kind === 'lever' ? 'down' : 'open' }) }) }} />
+  </>
   return <>
     {name(it.name, it.key)}
     {looks(it.asset, ...(it.kind === 'door' ? ['door' as const] : ['prop' as const, 'thing' as const]))}
@@ -205,8 +211,14 @@ function ObjectFields({ studio, it, change, looks, name, turn, height }: { studi
     </>}
     {it.kind === 'lever' && <>
       <h4 className="font-bold">When it is pulled</h4>
-      {it.does.map((d, i) => { const other = scene.objects.find((o) => o.key === d.set); return <div key={i} className="flex items-center gap-2"><span className="flex-1">{other?.name ?? d.set}</span><Pick label={`${d.set} becomes`} value={d.to} options={(other?.kind === 'lever' ? ['up', 'down'] : ['open', 'closed', 'locked']).map((s) => ({ value: s, label: s }))} onPick={(v) => change((x) => { x.does[i].to = v })} /><button className="btn px-2" aria-label="Not any more" onClick={() => change((x) => { x.does.splice(i, 1) })}>✕</button></div> })}
-      <Pick label="Moves" value="" empty="It moves something" options={others.map((o) => ({ value: o.key, label: o.name ?? o.key }))} onPick={(v) => { if (v) change((x) => { x.does.push({ set: v, to: 'open' }) }) }} />
+      {moves(it.does, (x) => x.does, others)}
+    </>}
+    <Field label="Waits for"><Pick label="Waits for" value={put?.item ?? ''} empty="No item" options={items} onPick={(v) => change((x) => { if (v) x['with-item'] = { does: [], ...x['with-item'], item: v }; else delete x['with-item'] })} /></Field>
+    {put && <>
+      <Words label="Then one can" value={put.words ?? ''} empty="Use what belongs here" onChange={(v) => change((x) => { if (v) x['with-item'].words = v; else delete x['with-item'].words })} />
+      <Words label="Without it" value={put.without ?? ''} empty="Something is missing here" onChange={(v) => change((x) => { if (v) x['with-item'].without = v; else delete x['with-item'].without })} />
+      <h4 className="font-bold">When it is used</h4>
+      {moves(put.does, (x) => x['with-item'].does, scene.objects.filter((o) => o.kind === 'door' || o.kind === 'trapdoor' || o.kind === 'chest' || o.kind === 'lever'))}
     </>}
     {(it.kind === 'barrel' || it.kind === 'device') && <>
       <Num label="Hit points" value={it.breaks?.hp ?? 0} min={0} onChange={(n) => change((x) => { if (n > 0) x.breaks = { ac: 3, hardness: 0, weak: [], ...x.breaks, hp: n }; else if (it.kind === 'device') delete x.breaks })} />

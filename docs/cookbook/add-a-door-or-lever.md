@@ -32,7 +32,7 @@ Use this for everything in a scene that has a state and changes the way: doors, 
      - { kind: ladder, from: [19, 8.25, 0], to: [20.6, 8.25, 10], through: hatch }
    ```
 
-4. People open closed doors on their way by themselves. Locked ones need the key, a skill check with Disable Device against `dc`, or a lever.
+4. People open closed doors on their way by themselves. Locked ones need the [key](use-an-item-on-a-thing.md), which is used up by that, a skill check with Disable Device against `dc`, or a lever.
 
 5. A story can do it too, with the effect `set-object` (`scene/key` for a thing in [another scene](lead-to-another-scene.md)), and hears of every change as the event `object`:
 
