@@ -1,6 +1,7 @@
 import license from 'virtual:rules-license'
 import { LOOK_CHOICES } from './code.tsx'
 import type { Studio } from '../studio.ts'
+import { useRef, useState, type SyntheticEvent } from 'react'
 import { Keycap } from '@fukuro/ui'
 import { PAD_HELP } from './PadBar.tsx'
 import { Dialog, Field, Pick } from './parts.tsx'
@@ -8,11 +9,31 @@ import { Dialog, Field, Pick } from './parts.tsx'
 /** Pictures a second at most. */
 export const LIMITS = [{ value: '0', label: 'As many as the screen shows' }, { value: '60', label: '60 a second' }, { value: '30', label: '30 a second, quiet and cool' }]
 
+/** How large the interface is. While somebody drags, only the number changes: otherwise the slider would run away from the pointer. */
+export function SizeSlider({ studio }: { studio: Studio }) {
+  const [draft, setDraft] = useState<number | null>(null)
+  const held = useRef(false)
+  const { size } = studio.settings
+  const drop = (event: SyntheticEvent<HTMLInputElement>) => { if (!held.current) return; held.current = false; setDraft(null); studio.set({ size: Number(event.currentTarget.value) }) }
+  return (
+    <Field label="Size">
+      <span className="flex items-center gap-3">
+        <input id="size" type="range" min={0.8} max={2} step={0.1} className="w-full accent-jade" aria-label="Size of the interface" aria-valuetext={`${Math.round((draft ?? size) * 100)} percent`} value={draft ?? size}
+          onPointerDown={() => { held.current = true }} onPointerUp={drop} onPointerCancel={drop} onBlur={drop}
+          onChange={(e) => { const to = Number(e.target.value); if (held.current) setDraft(to); else studio.set({ size: to }) }} />
+        <b className="w-14 flex-none text-right tabular-nums">{Math.round((draft ?? size) * 100)} %</b>
+      </span>
+    </Field>
+  )
+}
+
 export function Settings({ studio, onClose, onHelp, onReports }: { studio: Studio; onClose: () => void; onHelp: () => void; onReports: () => void }) {
   const { settings, stage, quality } = studio
   return (
     <Dialog title="Settings" onClose={onClose}>
       <div className="grid gap-3">
+        <SizeSlider studio={studio} />
+        <p className="text-dim">Letters, buttons and windows of the whole interface. The picture stays as sharp as it is.</p>
         <Field label="Picture"><Pick label="Picture quality" value={settings.quality} onPick={(v) => studio.set({ quality: v as typeof settings.quality })} options={[{ value: 'auto', label: `Automatic${settings.quality === 'auto' ? ` (now ${quality})` : ''}` }, { value: 'high', label: 'High' }, { value: 'medium', label: 'Medium' }, { value: 'low', label: 'Low' }, { value: 'frugal', label: 'Frugal, for tablets' }]} /></Field>
         <p className="text-dim">Low draws fewer pixels and has plainer rock and water and no lamp shadows. Frugal draws still fewer pixels and fewer lamps. Automatic makes the picture a little smaller when it stutters, and only then steps down. Drawn with {stage?.backend ?? 'nothing yet'}.</p>
         <Field label="Pace"><Pick label="Pictures per second at most" value={String(settings.limit)} onPick={(v) => studio.set({ limit: Number(v) })} options={LIMITS} /></Field>

@@ -29,6 +29,16 @@ export interface TaleScreen {
   camera?(): SequenceCamera | null
 }
 export interface Said { id: number; /** The creature, if it is one. */ who: string | null; name: string; text: string; kind: 'said' | 'mine' | 'roll' | 'aside'; good?: boolean }
+/** What was said, one entry for each time somebody takes the word. Every roll stands for itself. */
+export function turnsOf(lines: readonly Said[]): [Said, ...Said[]][] {
+  const turns: [Said, ...Said[]][] = []
+  for (const line of lines) {
+    const last = turns.at(-1)
+    if (last && line.kind !== 'roll' && last[0].kind === line.kind && last[0].who === line.who && last[0].name === line.name) last.push(line)
+    else turns.push([line])
+  }
+  return turns
+}
 export interface News { id: number; kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'said'; title: string; text: string }
 export type Aim =
   | { do: 'talk'; id: string; character: string }

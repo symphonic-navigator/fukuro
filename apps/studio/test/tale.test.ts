@@ -12,7 +12,7 @@ import { Session, readSave } from '../src/game/session.ts'
 import { readScene } from '../src/scene-file.ts'
 import { angleFor } from '../src/story/closeup.ts'
 import { itemsOfStories, Library } from '../src/story/library.ts'
-import { readSavedTale, Tale, type SavedTale, type TaleOptions, type TaleScreen } from '../src/story/tale.ts'
+import { readSavedTale, Tale, turnsOf, type Said, type SavedTale, type TaleOptions, type TaleScreen } from '../src/story/tale.ts'
 
 const definitions = loadDefinitions()
 const folders = { tavern: { definitions: loadFolder(new URL('../../../stories/tavern', import.meta.url).pathname) } }
@@ -461,5 +461,16 @@ describe('the camera of a conversation', () => {
   it('does not look through a wall', () => {
     const wall = new Set(Array.from({ length: 20 }, (_, x) => `${x},8`))
     expect(Math.cos(angleFor([0, Math.PI], 0.3, { x: 5, y: 5 }, 6, wall))).toBeCloseTo(-1)
+  })
+})
+
+describe('who says what', () => {
+  const line = (id: number, kind: Said['kind'], name: string, text = 'x'): Said => ({ id, kind, name, who: name || null, text })
+  it('names somebody once, however many paragraphs they need, and again after every interruption', () => {
+    const turns = turnsOf([line(1, 'said', 'Hedda'), line(2, 'said', 'Hedda'), line(3, 'aside', ''), line(4, 'said', 'Hedda'), line(5, 'mine', 'Brana'), line(6, 'said', 'Hedda')])
+    expect(turns.map((t) => t.map((l) => l.id))).toEqual([[1, 2], [3], [4], [5], [6]])
+  })
+  it('keeps two rolls of the same hero apart, because one may fail', () => {
+    expect(turnsOf([line(1, 'roll', 'Brana'), line(2, 'roll', 'Brana')])).toHaveLength(2)
   })
 })

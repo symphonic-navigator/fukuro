@@ -2,6 +2,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Glyph } from './Glyph.tsx'
 import type { GlyphName } from './glyphs.ts'
+import { toUi } from './scale.ts'
 import { Portrait, type Face, type Picture } from './Portrait.tsx'
 
 /** What something costs, as a small mark: the shape says it without any words. */
@@ -156,7 +157,7 @@ export function Facts({ glyph, color, name, line, cost, text, facts = [], proble
 export function Ghost({ glyph, color }: { glyph: GlyphName; color?: string | undefined }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const move = (e: PointerEvent) => { if (ref.current) { ref.current.style.transform = `translate(${e.clientX - 24}px, ${e.clientY - 24}px)`; ref.current.style.opacity = '1' } }
+    const move = (e: PointerEvent) => { if (ref.current) { ref.current.style.transform = `translate(${toUi(e.clientX) - 24}px, ${toUi(e.clientY) - 24}px)`; ref.current.style.opacity = '1' } }
     addEventListener('pointermove', move)
     return () => removeEventListener('pointermove', move)
   }, [])

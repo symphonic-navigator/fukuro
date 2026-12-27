@@ -1,4 +1,5 @@
 // Tools for whoever builds a landscape. Games get them as '@fukuro/game/land'.
 export * from './numbers.ts'
 export * from './tiles.ts'
+export { tiled } from './pieces.ts'
 export { lookedAt, rainfall, rainRings, type Rain, type RainOptions } from './rain.ts'

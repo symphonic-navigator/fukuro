@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { bakeTiles, cells, cloudy, noise, pebbles, rainfall, random, ridges, smooth, tile } from '../src/land/index.ts'
+import { BufferAttribute, BufferGeometry } from 'three/webgpu'
+import { bakeTiles, cells, cloudy, noise, pebbles, rainfall, random, ridges, smooth, tile, tiled } from '../src/land/index.ts'
 
 const places = Array.from({ length: 200 }, (_, i) => [i * 0.37 - 20, i * 0.91, i * 0.13 - 7] as const)
 
@@ -32,4 +33,20 @@ test('rain is one thing to draw, however many drops there are', () => {
   const rain = rainfall({ drops: 300 })
   expect(rain.object.count).toBe(300)
   rain.dispose()
+})
+test('a mesh in pieces has every triangle once, in the piece where it lies', () => {
+  const [p, index]: [number[], number[]] = [[], []]
+  for (const [x, z] of [[1, 1], [2, 3], [14, 1], [-5, 27]] as const) {
+    index.push(p.length / 3, p.length / 3 + 1, p.length / 3 + 2)
+    p.push(x, 0, z, x + 0.5, 2, z, x, 0, z + 0.5)
+  }
+  const whole = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(p), 3)).setIndex(index)
+  const pieces = tiled(whole, 12, 0.5)
+  expect(pieces).toHaveLength(3)
+  expect(pieces.flatMap((it) => [...it.getIndex()!.array]).sort((a, b) => a - b)).toEqual(index)
+  for (const piece of pieces) {
+    expect(piece.getAttribute('position')).toBe(whole.getAttribute('position'))
+    const { center, radius } = piece.boundingSphere!
+    for (const i of piece.getIndex()!.array) expect(center.distanceTo({ x: p[i * 3]!, y: p[i * 3 + 1]!, z: p[i * 3 + 2]! })).toBeLessThanOrEqual(radius - 0.49)
+  }
 })

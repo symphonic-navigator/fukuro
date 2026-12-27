@@ -1,9 +1,9 @@
 // A conversation: who speaks, what was said, what one can answer, and the die before it falls.
 import type { OptionView } from '@fukuro/story'
-import { Portrait } from '@fukuro/ui'
+import { Portrait, uiHeight } from '@fukuro/ui'
 import { useEffect, useRef, useState } from 'react'
 import type { Studio } from '../studio.ts'
-import type { Said, Tale } from '../story/tale.ts'
+import { turnsOf, type Said, type Tale } from '../story/tale.ts'
 import { CoatedDie } from './Dice.tsx'
 import { personOf, pictureOf } from './people.tsx'
 
@@ -15,7 +15,7 @@ export function Talk({ studio, tale }: { studio: Studio; tale: Tale }) {
   const node = talk ? `${talk.view.dialogue} ${talk.view.node} ${tale.lines.length}` : 'question'
   const [look, setLook] = useState<{ node: string; option: string } | null>(null)
   useEffect(() => {
-    const cover = () => studio.cover(0, 0, 60, Math.min(innerHeight * 0.6, (ref.current?.offsetHeight ?? 0) + 12))
+    const cover = () => studio.cover(0, 0, 60, Math.min(uiHeight() * 0.6, (ref.current?.offsetHeight ?? 0) + 12))
     const watch = new ResizeObserver(cover)
     watch.observe(ref.current!)
     return () => watch.disconnect()
@@ -52,7 +52,7 @@ export function Talk({ studio, tale }: { studio: Studio; tale: Tale }) {
         {person && <div className="talk-face"><Portrait face={person.face} picture={pictureOf(studio, person)} back={person.back} name="" /></div>}
         <h2 className="title text-3xl">{person?.name}</h2>
         {talk && studio.files && <button type="button" className="btn absolute right-2 top-2 min-h-7 px-2 text-sm opacity-60 hover:opacity-100" title="The file with this conversation, at this place" onClick={() => studio.showStory(talk.view.dialogue, talk.view.node)}>Text</button>}
-        <Transcript lines={tale.lines} title={person?.name ?? ''} />
+        <Transcript lines={tale.lines} />
         <div className="talk-options" key={node} role="alertdialog" aria-label={asking ? asking.question.text : 'Answers'} data-story="talk">
           {asking
             ? <><p className="font-bold">{asking.question.text}</p>{asking.question.options.map((o, i) => <button key={o.id} type="button" className="talk-option" onClick={() => void tale.answer(o.id)}><Number at={i} /><span>{o.text}</span></button>)}</>
@@ -101,16 +101,31 @@ function Option({ studio, tale, option, at, nameOf, onLook }: { studio: Studio; 
     </div>
   )
 }
-function Transcript({ lines, title }: { lines: Said[]; title: string }) {
+/** Whoever goes on talking is named once, and all of it stands beside the name. What nobody says stands alone, in italics. */
+function Transcript({ lines }: { lines: Said[] }) {
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => { ref.current!.scrollTop = ref.current!.scrollHeight }, [lines.length])
+  const known = useRef(0)
+  useEffect(() => {
+    const fresh = lines[known.current]?.id
+    known.current = lines.length
+    // Down to the newest, but never past its beginning. Another size of the window or the letters moves it again.
+    const show = () => {
+      const it = ref.current!
+      const first = it.querySelector<HTMLElement>(`[data-line="${fresh}"]`)
+      it.scrollTop = Math.min(it.scrollHeight, first ? first.offsetTop - 12 : Infinity)
+    }
+    show()
+    const watch = new ResizeObserver(show)
+    watch.observe(ref.current!)
+    return () => watch.disconnect()
+  }, [lines.length])
   return (
     <div className="talk-said" ref={ref} role="log" aria-live="polite">
-      {lines.map((line, i) => (
-        <p key={line.id} data-kind={line.kind} data-good={line.good} data-old={i < lines.length - 1 && line.kind === 'mine' || undefined}>
-          {line.name && line.kind !== 'roll' && (lines[i - 1]?.name !== line.name || lines[i - 1]?.kind === 'roll') && (line.name !== title || i > 0) && <b>{line.name}</b>}
-          {line.kind === 'roll' && <b>{line.name}</b>}{line.text}
-        </p>
+      {turnsOf(lines).map(([first, ...more]) => (
+        <div key={first.id} className="talk-turn" data-kind={first.kind} data-good={first.good}>
+          {first.kind !== 'aside' && <b>{first.name}</b>}
+          <div>{[first, ...more].map((line) => <p key={line.id} data-line={line.id}>{line.text}</p>)}</div>
+        </div>
       ))}
     </div>
   )

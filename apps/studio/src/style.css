@@ -29,6 +29,9 @@
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 }
 
+/* The picture keeps the pixels of the window, however large the interface around it is. */
+.screen-size { zoom: calc(1 / var(--ui-scale, 1)); }
+
 @utility panel { background: color-mix(in srgb, var(--color-panel) 95%, transparent); border: 1px solid var(--color-line); border-radius: 6px; box-shadow: 0 8px 24px #0008; }
 @utility btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 4px 12px; border-radius: 4px;
@@ -178,7 +181,7 @@
   [data-pad-active] .hero-window { bottom: 4px; }
   .side-panel { inset: 4px 4px 4px auto; z-index: 17; }
   .side-button { top: 60px; min-height: 40px; }
-  .talk .talk-box { max-height: 62vh; grid-template-columns: 92px minmax(0, 1fr); padding: 8px 10px; }
+  .talk .talk-box { max-height: 70vh; grid-template-columns: 92px minmax(0, 1fr); padding: 8px 10px; }
   .talk .talk-face { width: 92px; }
   .talk .talk-said { min-height: 44px; }
 }

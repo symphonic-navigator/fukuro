@@ -1,7 +1,7 @@
 // The painted die: in the hint before a roll, and on the table when it falls.
 import type { Coat } from '@fukuro/crpg'
 import { goodFaces } from '@fukuro/rules'
-import { Die, FaceBand } from '@fukuro/ui'
+import { Die, FaceBand, toUi, uiHeight, uiWidth } from '@fukuro/ui'
 import { useEffect, useRef, useState } from 'react'
 import type { Falling } from '../game/tray.ts'
 import type { Studio } from '../studio.ts'
@@ -37,9 +37,10 @@ export function CoatedDie({ coats }: { coats: Coat[] }) {
 
 /** Where the die comes to lie: beside whom it is about, but never under the panels. */
 function placeFor(studio: Studio, die: Falling, lane: number): { x: number; y: number; from: { x: number; y: number }; size: number } {
-  const [w, h] = [innerWidth, innerHeight]
+  const [w, h] = [uiWidth(), uiHeight()]
   const size = Math.round(Math.max(92, Math.min(150, Math.min(w, h) * 0.17)))
-  const about = studio.stage?.screen(die.target ?? die.who) ?? { x: w / 2, y: h * 0.4 }
+  const seen = studio.stage?.screen(die.target ?? die.who)
+  const about = seen ? { x: toUi(seen.x), y: toUi(seen.y) } : { x: w / 2, y: h * 0.4 }
   // Several at once lie on both sides, then in rows.
   const left = (about.x > w * 0.6 ? -1 : 1) * (lane % 2 ? -1 : 1)
   const x = Math.max(size, Math.min(w - size, about.x + left * size * 1.25))

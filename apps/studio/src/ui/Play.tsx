@@ -14,7 +14,7 @@ import { Parts, Pick, signed } from './parts.tsx'
 import { ScorePaper } from './ScorePaper.tsx'
 import { Strip } from './Strip.tsx'
 import { CoatedDie, DiceTray } from './Dice.tsx'
-import { Die } from '@fukuro/ui'
+import { Die, toUi, uiHeight, uiWidth } from '@fukuro/ui'
 import { FightWheel } from './FightWheel.tsx'
 import { Journal } from './Journal.tsx'
 import { Aims, FightMarks } from './Directed.tsx'
@@ -32,7 +32,7 @@ export function Play({ studio }: { studio: Studio }) {
   const { inspected } = studio
   const writing = session.score.open
   useEffect(() => {
-    const cover = () => studio.cover(0, side && innerWidth >= 900 ? 376 : 0, writing ? 124 + 42 * session.score.voices.length : innerHeight <= 500 ? 56 : studio.leave ? 76 : 130, writing ? 120 : innerHeight <= 500 ? 110 : innerHeight <= 820 ? 190 : 230)
+    const cover = () => studio.cover(0, side && uiWidth() >= 900 ? 376 : 0, writing ? 124 + 42 * session.score.voices.length : uiHeight() <= 500 ? 56 : studio.leave ? 76 : 130, writing ? 120 : uiHeight() <= 500 ? 110 : uiHeight() <= 820 ? 190 : 230)
     cover()
     // The paper takes room at the top; whoever acts comes out from under it.
     if (writing && commander.actor) studio.stage?.focus(commander.actor)
@@ -126,8 +126,8 @@ export function PointerHint({ studio, hint }: { studio: Studio; hint: Hint | nul
   const place = () => {
     const it = ref.current
     if (!it) return
-    const [w, h, { x, y }] = [it.offsetWidth, it.offsetHeight, last.current]
-    it.style.transform = `translate(${Math.max(4, Math.min(innerWidth - w - 8, x + 20))}px, ${Math.max(4, y + h + 30 > innerHeight ? y - h - 14 : y + 20)}px)`
+    const [w, h, x, y] = [it.offsetWidth, it.offsetHeight, toUi(last.current.x), toUi(last.current.y)]
+    it.style.transform = `translate(${Math.max(4, Math.min(uiWidth() - w - 8, x + 20))}px, ${Math.max(4, y + h + 30 > uiHeight() ? y - h - 14 : y + 20)}px)`
   }
   useEffect(() => {
     const move = (event: PointerEvent) => {

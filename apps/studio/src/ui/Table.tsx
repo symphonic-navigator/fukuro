@@ -289,7 +289,7 @@ export function Table({ studio }: { studio: Studio }) {
   }, [studio])
 
   return (
-    <div ref={ref} className="absolute inset-0 overflow-hidden">
+    <div ref={ref} className="screen-size absolute inset-0 overflow-hidden">
       {frame && <div className="pointer-events-none absolute border-2 border-dashed border-jade bg-jade/10" style={frame} />}
       {problem && <p className="absolute inset-0 grid place-items-center p-8 text-center text-lg">This browser cannot draw the table. It needs WebGPU or WebGL 2. ({problem})</p>}
     </div>

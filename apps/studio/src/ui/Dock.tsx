@@ -1,7 +1,7 @@
 // The bottom of the screen in a fight: who is selected and what is left of the turn, the skill bar, and the party.
 import { currentActor } from '@fukuro/rules'
 import { BAR_SIZE, keyOf, onTheWay, type Ability, type Shortcut } from '@fukuro/crpg'
-import { Carrier, CostMark, Ghost, PartyCard, Slot, type Mark } from '@fukuro/ui'
+import { Carrier, CostMark, Ghost, PartyCard, Slot, type Mark, toUi, uiHeight, uiWidth } from '@fukuro/ui'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import type { Desk } from '../game/desk.ts'
 import { markOf, symbolOf } from '../game/symbols.ts'
@@ -109,7 +109,7 @@ export function Dock({ studio }: { studio: Studio }) {
         })}
       </div>}
       {about && pointed && !carried && (
-        <div className="panel pointer-events-none fixed z-30 w-72 p-3" style={{ left: Math.max(6, Math.min(innerWidth - 294, pointed.place.left + pointed.place.width / 2 - 144)), bottom: innerHeight - pointed.place.top + 14 + (pointed.slot >= BAR_SIZE / 2 ? pointed.place.height + 3 : 0) }}>
+        <div className="panel pointer-events-none fixed z-30 w-72 p-3" style={{ left: Math.max(6, Math.min(uiWidth() - 294, toUi(pointed.place.left + pointed.place.width / 2) - 144)), bottom: uiHeight() - toUi(pointed.place.top) + 14 + (pointed.slot >= BAR_SIZE / 2 ? toUi(pointed.place.height) + 3 : 0) }}>
           {desk.page ? <p><b>{about.name}</b>{about.problem && <span className="text-dim">, {about.problem}</span>}</p> : <AbilityFacts ability={about} state={state} id={selected} />}
         </div>
       )}

@@ -126,7 +126,8 @@ export class Booth {
     this.#camera.lookAt(0, this.#height * 0.5, 0)
   }
   #resize(): void {
-    const { clientWidth: width, clientHeight: height } = this.canvas.parentElement ?? this.canvas
+    // As it is on the screen: the page around it may be zoomed.
+    const { width, height } = (this.canvas.parentElement ?? this.canvas).getBoundingClientRect()
     if (width === 0 || height === 0) return
     this.#renderer.setPixelRatio(Math.min(2, devicePixelRatio))
     this.#renderer.setSize(width, height, false)
