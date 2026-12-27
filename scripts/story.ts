@@ -61,7 +61,8 @@ async function check(folder: string | undefined): Promise<void> {
     for (const p of problems) console.log(formatProblem(p))
     for (const q of report.quests) {
       const how = q.verdict === 'proven' ? `proven, ${q.situations} situations` : q.verdict === 'sampled' ? `only sampled: ${q.situations} situations and ${q.samples} random games. The rest is unknown` : 'not covered: other mistakes come first'
-      console.log(`${q.problems > 0 ? '✗' : q.verdict === 'proven' ? '✓' : '~'} ${q.quest} (${q.cast}): ${q.problems > 0 ? 'can get stuck' : how}`)
+      const later = project.content.get('quest', q.quest)?.['not-built-yet']
+      console.log(`${later ? '·' : q.problems > 0 ? '✗' : q.verdict === 'proven' ? '✓' : '~'} ${q.quest} (${q.cast}): ${later ? 'only planned, ' : ''}${q.problems > 0 ? 'can get stuck' : how}`)
     }
     const passed = report.playthroughs.filter((p) => p.ok).length
     console.log(`${path.split('/').at(-1)}: ${project.content.ids().length} definitions, ${report.playthroughs.length === 0 && errors > 0 ? 'playthroughs not run' : `${passed} of ${report.playthroughs.length} playthroughs pass`}, ${errors === 0 ? 'no errors' : `${errors} errors`}, ${problems.filter((p) => p.severity === 'warning').length} warnings.\n`)

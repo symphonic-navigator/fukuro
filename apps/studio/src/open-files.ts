@@ -20,13 +20,14 @@ export interface FileWays {
 /** `was`: the version one has read. Null: a new file. */
 export interface FileDraft { text: string; was: string | null }
 /** Outlives the page, which loads anew after most saves. */
-export interface KeptFiles { open: boolean; path: string | null; line: number; drafts: Record<string, FileDraft> }
+export type Shelf = 'files' | 'quests'
+export interface KeptFiles { open: boolean; /** What the list beside the file shows. */ shelf?: Shelf; path: string | null; line: number; drafts: Record<string, FileDraft> }
 export const NO_FILES: KeptFiles = { open: false, path: null, line: 1, drafts: {} }
 export function readKept(raw: unknown): KeptFiles {
   const it = raw as Partial<KeptFiles> | null
   if (!it || typeof it !== 'object') return NO_FILES
   const drafts = Object.entries(it.drafts ?? {}).filter(([, d]) => typeof d?.text === 'string' && (d.was === null || typeof d.was === 'string'))
-  return { open: it.open === true, path: typeof it.path === 'string' ? it.path : null, line: typeof it.line === 'number' ? it.line : 1, drafts: Object.fromEntries(drafts) }
+  return { open: it.open === true, shelf: it.shelf === 'quests' ? 'quests' : 'files', path: typeof it.path === 'string' ? it.path : null, line: typeof it.line === 'number' ? it.line : 1, drafts: Object.fromEntries(drafts) }
 }
 
 export interface OpenFile { path: string; fixed: boolean; /** As it is saved. Null: it is new. */ saved: string | null; text: string; version: string | null }
@@ -34,6 +35,7 @@ export interface OpenFile { path: string; fixed: boolean; /** As it is saved. Nu
 export class OpenFiles {
   files: readonly GameFile[] | null = null
   open = false
+  shelf: Shelf = 'files'
   file: OpenFile | null = null
   problems: FileProblem[] = []
   /** What somebody else has made of the open file. */
@@ -55,12 +57,25 @@ export class OpenFiles {
     this.#drafts = { ...kept.drafts }
     this.#wanted = kept.path
     this.line = kept.line
+    this.shelf = kept.shelf ?? 'files'
     if (kept.open) void this.show()
   }
   get canWrite(): boolean { return this.#ways.canWrite }
   get dirty(): boolean { return this.file !== null && this.file.text !== this.file.saved }
   /** Files with changes that are not saved. */
   get unsaved(): string[] { return Object.keys(this.#drafts) }
+  /** Path → text of everything that is not saved. The same object until something changes. */
+  get drafts(): ReadonlyMap<string, string> {
+    const texts = Object.entries(this.#drafts).map(([path, { text }]): [string, string] => [path, text])
+    if (texts.length !== this.#texts.size || texts.some(([path, text]) => this.#texts.get(path) !== text)) this.#texts = new Map(texts)
+    return this.#texts
+  }
+  #texts: ReadonlyMap<string, string> = new Map()
+  /** Shows the list of files or that of the quests. */
+  showShelf(shelf: Shelf): void {
+    this.shelf = shelf
+    this.#tell()
+  }
 
   async load(): Promise<readonly GameFile[]> { return (this.files ??= await this.#ways.list()) }
   async show(path?: string, line: number | string = 1): Promise<void> {
@@ -175,7 +190,7 @@ export class OpenFiles {
   search(words: string): Promise<Hit[]> { return this.#ways.search(words) }
   /** Writes at once what has to outlive the page. */
   flush(): void {
-    this.#ways.keep({ open: this.open, path: this.file?.path ?? this.#wanted, line: this.line, drafts: this.#drafts })
+    this.#ways.keep({ open: this.open, shelf: this.shelf, path: this.file?.path ?? this.#wanted, line: this.line, drafts: this.#drafts })
   }
   #review(): void {
     const { file } = this
