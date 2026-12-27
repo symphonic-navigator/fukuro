@@ -33,5 +33,6 @@ props:
   - { asset: tree.oak, at: [3, 19] }
   - { asset: tree.oak, at: [33, 19] }
 creatures:
-  - { key: brana, hero: fighter 3, at: [18, 12] }
+  # Whoever plays makes this one before the game begins.
+  - { key: brana, hero: fighter 3, at: [18, 12], chosen: true }
   - { key: pell, hero: rogue 3, at: [17, 13] }

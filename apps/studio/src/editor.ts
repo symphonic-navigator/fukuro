@@ -177,6 +177,15 @@ export class Editor {
   editCreature(key: string, change: (entry: SceneCreature) => void): void {
     this.edit((scene) => change(scene.creatures.find((c) => c.key === key)!))
   }
+  /** The player makes this hero before the game begins. There can only be one. */
+  leaveToPlayer(key: string | null): void {
+    this.edit((scene) => {
+      for (const entry of scene.creatures) {
+        if (entry.key === key) entry.chosen ||= true
+        else delete entry.chosen
+      }
+    })
+  }
   #freeKey(base: string, among: { key: string }[] = this.scene.creatures): string { return freeKey(base, among) }
   /** What a creature has, written out: from its entry, or as its stat block says. */
   equipmentOf(entry: SceneCreature): ItemSpec[] {

@@ -97,6 +97,8 @@ function held(object: Object3D): Object3D {
   return holder
 }
 export const heldWeapon = (kind: string, glow?: string): Object3D => held(weapon(kind, glow))
+/** A shield as one mesh. Its middle at the origin, its front toward +z. */
+export const heldShield = (kind: 'round' | 'heater' | 'tower', color: string): Object3D => held(shield(kind, color))
 
 function humanoid(raw: Look): Figure {
   const look = raw as HumanoidLook

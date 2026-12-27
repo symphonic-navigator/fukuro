@@ -60,6 +60,8 @@ export const CreatureStateSchema = z.strictObject({
   leanings: z.record(z.string(), z.strictObject({ value: z.number(), steps: z.array(z.string()) })).default({}),
   /** What texts call them. Without it: they. */
   pronoun: z.enum(PRONOUNS).optional(),
+  /** What somebody made for them to look and sound like. Without it whoever draws them decides. */
+  looks: z.record(z.string(), z.string()).optional(),
 })
 export type CreatureState = z.infer<typeof CreatureStateSchema>
 

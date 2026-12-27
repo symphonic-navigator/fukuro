@@ -7,7 +7,9 @@ import type { Told } from '../quests.ts'
 import { CameraPanel } from './CameraPanel.tsx'
 import { Help, Settings } from './dialogs.tsx'
 import { Conflict, Files, Leaving } from './Files.tsx'
+import { chosenIn } from '../game/making.ts'
 import { Finder } from './Finder.tsx'
+import { MakeHero } from './MakeHero.tsx'
 import { MapWindow } from './MapWindow.tsx'
 import { Inspector } from './Inspector.tsx'
 import { PadBar } from './PadBar.tsx'
@@ -128,7 +130,9 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
     addEventListener('keydown', keys)
     return () => removeEventListener('keydown', keys)
   }, [editing])
+  const makeAndPlay = () => void studio.make().then((scene) => { if (scene) studio.play(undefined, scene) })
   const commands = [
+    ...(chosenIn(editor.scene) ? [{ name: 'Make the hero, then play', act: makeAndPlay }] : []),
     { name: studio.walks(editor.scene) ? 'Play this scene' : 'Fight in this scene', act: () => studio.play() },
     { name: 'Save the scene', keys: 'Ctrl + S', act: () => void studio.saveScene() }, { name: 'Save a copy of the scene', act: () => void studio.copyScene() },
     { name: 'Files of the game', keys: 'Ctrl + E', act: () => void studio.files?.show() }, { name: 'Quests of the game', act: () => studio.showQuests() }, { name: 'This scene as text', act: () => studio.showText() },
@@ -141,7 +145,7 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
     <div className="relative h-full overflow-hidden">
       <GameStyles css={code.css} />
       <Table key={studio.picture} studio={studio} />
-      {screens.now ? <OnScreen studio={studio} /> : <><Hud studio={studio} />
+      {studio.making ? <MakeHero studio={studio} making={studio.making} /> : screens.now ? <OnScreen studio={studio} /> : <><Hud studio={studio} />
       <header className="pointer-events-none absolute inset-x-0 top-0 z-[1] flex items-center gap-2 p-2 *:pointer-events-auto">
         <div className="panel flex min-w-0 items-center gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-3">
           <h1 className="title hidden text-2xl sm:block">Fukuro</h1>
@@ -152,6 +156,7 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
               <button className="btn hidden px-2.5 sm:inline-flex" disabled={!editor.canRedo} onClick={() => editor.redo()} title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
               <button className="btn hidden sm:inline-flex" disabled={!editor.dirty} onClick={() => void studio.saveScene()} title="Save the scene (Ctrl+S)">Save</button>
               <button className="btn btn-main" onClick={() => studio.play()}>{studio.walks(editor.scene) ? 'Play' : 'Fight'}</button>
+              {chosenIn(editor.scene) && <button className="btn" title="Play as players do: they make the hero first" onClick={makeAndPlay}>Make the hero</button>}
             </>
           ) : <button className="btn" onClick={() => studio.edit()}>Edit</button>}
           {mode === 'play' && studio.tale && <button className="btn" aria-pressed={insight} title="Everything the story remembers, and how to change it (F2)" onClick={() => setInsight(!insight)}>Story</button>}

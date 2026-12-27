@@ -14,3 +14,4 @@ export const rulesPack = (definitions: RawDefinition[]): ContentPack => ({ name:
 export const rulesContent = (definitions: RawDefinition[], ...more: ContentPack[]): Content => buildContent([CORE, rulesPack(definitions), ...more])
 export { CONDENSED_SKILLS } from './condensed.ts'
 export { hero, HEROES } from './heroes.ts'
+export { HERO_KINDS } from './kinds.ts'

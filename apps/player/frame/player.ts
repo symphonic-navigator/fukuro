@@ -10,7 +10,8 @@ export interface Table {
   /** The game as text, or null while nothing is played. The same game gives the same text. */
   text(): string | null
   load(text: string): Promise<boolean>
-  begin(): Promise<void> | void
+  /** False if the player would rather go back to the title. */
+  begin(): Promise<boolean | void> | boolean | void
   end(): Promise<void> | void
   pause(on: boolean): void
   place(): string
@@ -103,7 +104,7 @@ export class Player {
   // ---- beginning and ending ----
 
   newGame(): void {
-    const begin = () => this.#run(async () => { await this.#table.begin(); this.#inside() })
+    const begin = () => this.#run(async () => { if ((await this.#table.begin()) !== false) this.#inside() })
     if (!this.playing || !this.unsaved) return void begin()
     this.ask({ title: 'Begin a new game?', text: 'What happened since the last save is lost.', yes: 'Begin anew', act: begin })
   }

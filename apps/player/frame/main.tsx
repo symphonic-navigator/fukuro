@@ -50,7 +50,7 @@ const changed = () => { version++; for (const listener of listeners) listener() 
 const around: Around = { link, facts: start.facts, subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener) }, version: () => version }
 
 let told = false
-const player: Player = new Player(tableOf(studio, { intro: () => own.between('intro'), over: () => own.between('game-over') }), {
+const player: Player = new Player(tableOf(studio, { intro: () => own.between('intro'), over: () => own.between('game-over'), clear: () => own.clear() }), {
   list: () => link.ask({ do: 'saves.list' }), read: (slot, older) => link.ask({ do: 'saves.read', slot, ...(older ? { older } : {}) }),
   write: (slot, about, text) => link.ask({ do: 'saves.write', slot, about, text }), drop: (slot) => link.ask({ do: 'saves.drop', slot }),
 }, start.game.version, () => {
@@ -71,12 +71,12 @@ function closeExtra(): boolean {
   ;(top as HTMLDialogElement).close()
   return true
 }
-studio.menu = { get showing() { return player.pages.length > 0 || own.showing }, toggle: () => player.toggle(), back: () => (closeExtra() ? undefined : own.showing && player.pages.length <= 1 ? own.back() : player.back()) }
+studio.menu = { get showing() { return player.pages.length > 0 || own.showing }, toggle: () => player.toggle(), back: () => (closeExtra() ? undefined : studio.making ? studio.making.cancel() : own.showing && player.pages.length <= 1 ? own.back() : player.back()) }
 
 const fit = ({ top, right, bottom, left }: Insets) => { for (const [side, n] of Object.entries({ top, right, bottom, left })) document.documentElement.style.setProperty(`--inset-${side}`, `${n}px`) }
 fit(start.insets)
 link.listen((news) => {
-  if (news.news === 'back') player.back()
+  if (news.news === 'back') { if (studio.making) studio.making.cancel(); else player.back() }
   else if (news.news === 'insets') fit(news.insets)
   else if (news.news === 'leave') void player.hide(true).finally(() => link.tell({ do: 'saved' }))
   else {

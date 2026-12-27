@@ -63,6 +63,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Give a scene music: areas, lists of tracks, fights, day and night | [add-music-to-a-scene.md](add-music-to-a-scene.md) |
 | Let code choose the music | [add-a-music-script.md](add-a-music-script.md) |
 | Give a person or a creature a 3D model with movements | [add-a-creature-model.md](add-a-creature-model.md) |
+| Let the player make a hero: classes, looks, hairstyles, voices | [let-the-player-make-a-hero.md](let-the-player-make-a-hero.md) |
 | Design a whole place: a cave, a room, with doors that follow the story | [design-a-place.md](design-a-place.md) |
 | Add a quest | [add-a-quest.md](add-a-quest.md) |
 | See and change a quest in the Studio, with clicks instead of YAML | [write-a-quest-in-the-studio.md](write-a-quest-in-the-studio.md) |
