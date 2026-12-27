@@ -7,7 +7,8 @@ Use this when somebody wants to fetch a game, change over to another one, get it
 - **Connect another one** takes the address of a repository, or just `somebody/a-game`. It is cloned into `games/` in the engine, which Git ignores, and its packages are installed.
 - Games in `games/` and games in folders beside the engine are in the list. **Open this game** changes over. The next `pnpm dev` or `pnpm studio` in the engine opens the same one; started in the folder of a game, they open that game.
 - **Get the newest version** fetches and joins. The engine is in the list too, and gets its new packages along with it.
-- **Send my changes** shows the files, makes a commit, joins what is new, and pushes to the branch of the same name. The engine only sends to a branch of its own.
+- **Send my changes** shows the files, gives new texts their permanent IDs, brings the vectors of [Shiori](search-the-story.md) up to date, makes a commit, joins what is new, and pushes to the branch of the same name. The engine only sends to a branch of its own.
+- If the IDs or the search cannot be done, for example because Shiori or its key is missing, the changes are sent all the same, and the window says what was skipped.
 - If two have changed the same place, no file is touched. One chooses for each file, and the own version stays in a branch `before-joining/…`. Or **Send as a branch of its own**, for an agent to join.
 
 ## Files
@@ -17,6 +18,7 @@ Use this when somebody wants to fetch a game, change over to another one, get it
 | `apps/studio/src/projects.ts` | `Wish`: everything the page may ask for. `standing`: how things stand, in words |
 | `apps/studio/projects-folder.ts` | `readWish` checks a request, `#do` carries it out, `BUSY` says what is going on |
 | `apps/studio/projects-git.ts` | `Repository`: the calls of Git. `explained`: what Git says, as a sentence |
+| `apps/studio/projects-tidy.ts` | `tidy`: what is done to a game before it is sent. Add another such step here, and let it fail with a sentence, not with an error |
 | `apps/studio/src/ui/Projects.tsx` | The window |
 | `apps/studio/test/projects.test.ts` | Real repositories in a temporary folder |
 

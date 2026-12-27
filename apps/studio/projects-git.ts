@@ -11,7 +11,11 @@ interface Run { code: number; out: string; err: string }
 
 /** Variables that would lead Git or pnpm to another folder than the one that is meant. */
 const ASTRAY = /^(GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|COMMON_DIR|NAMESPACE|PREFIX)|npm_config_(filter|recursive|dir|workspace_dir))$/i
-export function run(program: 'git' | 'pnpm', args: string[], cwd: string, limit = MINUTE, more: Record<string, string> = {}): Promise<Run> {
+export type Program = 'git' | 'pnpm' | 'node' | 'shiori'
+const NAMES: Record<Program, string> = { git: 'Git', pnpm: 'pnpm', node: 'Node', shiori: 'Shiori' }
+/** Shiori writes the vectors of the search. Nobody has to choose between two of them: it makes them anew from the texts. */
+const MADE = /^\.shiori\/(vectors|queries)\//
+export function run(program: Program, args: string[], cwd: string, limit = MINUTE, more: Record<string, string> = {}): Promise<Run> {
   const env: NodeJS.ProcessEnv = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !ASTRAY.test(name))), LC_ALL: 'C', GIT_TERMINAL_PROMPT: '0', GIT_EDITOR: 'true', GIT_MERGE_AUTOEDIT: 'no', ...(program === 'pnpm' ? { CI: 'true' } : {}), ...more }
   const windows = process.platform === 'win32'
   return new Promise((resolve, reject) => {
@@ -26,11 +30,11 @@ export function run(program: 'git' | 'pnpm', args: string[], cwd: string, limit 
     child.stderr.setEncoding('utf8').on('data', (text: string) => { err += text })
     child.on('error', (error: NodeJS.ErrnoException) => {
       clearTimeout(timer)
-      reject(error.code === 'ENOENT' && existsSync(cwd) ? new Plain(`${program === 'git' ? 'Git' : 'pnpm'} was not found on this computer.`) : error)
+      reject(error.code === 'ENOENT' && existsSync(cwd) ? new Plain(`${NAMES[program]} was not found on this computer.`) : error)
     })
     child.on('close', (code) => {
       clearTimeout(timer)
-      if (late) reject(new Plain(`${program === 'git' ? 'Git' : 'pnpm'} took too long and was stopped. Nothing of yours is lost.`))
+      if (late) reject(new Plain(`${NAMES[program]} took too long and was stopped. Nothing of yours is lost.`))
       else resolve({ code: code ?? 1, out, err })
     })
   })
@@ -46,6 +50,8 @@ export function explained(err: string): string {
   return `Git says: ${lines.slice(-4).join(' ') || 'nothing, but it did not work.'}`
 }
 
+/** Gets a game ready to be sent. It may change files. */
+type Tidy = (files: readonly string[]) => Promise<void>
 export class Repository {
   #dir: string
   constructor(dir: string) { this.#dir = dir }
@@ -105,11 +111,18 @@ export class Repository {
     if (code !== 1) throw new Plain(/usage:|unknown/.test(err) ? 'This needs Git 2.38 or newer.' : explained(err))
     return [...new Set(out.split('\0').slice(1).filter(Boolean))]
   }
+  async #toChoose(ref: string): Promise<string[]> { return (await this.#conflicts(ref)).filter((file) => !MADE.test(file)) }
+  /** What would be sent: files without a commit, and those in commits that only this computer has. */
+  async #going(): Promise<string[]> {
+    const { ref } = await this.#branch()
+    const inCommits = ref ? (await this.#git(['diff', '--name-only', '-z', `${ref}...HEAD`])).split('\0').filter(Boolean) : []
+    return [...new Set([...(await this.#changed()), ...inCommits])]
+  }
   async state(): Promise<GitState> {
     const { branch, remote, ref } = await this.#branch()
     const [address, changed, unfinished] = [remote === null ? null : await this.#value(['remote', 'get-url', remote]), await this.#changed(), await this.#unfinished()]
     const { ahead, behind } = ref ? await this.#distance(ref) : { ahead: 0, behind: 0 }
-    const conflicts = ref && ahead > 0 && behind > 0 && !unfinished ? await this.#conflicts(ref).catch(() => []) : []
+    const conflicts = ref && ahead > 0 && behind > 0 && !unfinished ? await this.#toChoose(ref).catch(() => []) : []
     return { branch, server: address && withoutSecrets(address), changed, ahead, behind, conflicts, unfinished }
   }
   /** Asks the server. Changes no file. */
@@ -137,8 +150,10 @@ export class Repository {
   }
   /** Joins what the server has, or says who has to choose and leaves everything as it is. */
   async #join(ref: string): Promise<void> {
-    if ((await this.#conflicts(ref)).length > 0) throw new Plain('You and somebody else changed the same places. Nothing is lost and nothing was mixed: choose below which version counts.')
+    const conflicts = await this.#conflicts(ref)
+    if (conflicts.some((file) => !MADE.test(file))) throw new Plain('You and somebody else changed the same places. Nothing is lost and nothing was mixed: choose below which version counts.')
     await this.#known()
+    if (conflicts.length > 0) return this.#choose(ref, {})
     const { code, out, err } = await this.#try(['merge', JOINED, ref])
     if (code === 0) return
     await this.#try(['merge', '--abort'])
@@ -164,8 +179,9 @@ export class Repository {
   }
   async #between(before: string): Promise<string[]> { return (await this.#git(['diff', '--name-only', '-z', before, 'HEAD'])).split('\0').filter(Boolean) }
   /** Commits, joins what is new, and pushes to the branch of the same name. */
-  async send(message: string): Promise<{ sent: number; news: number; files: string[] }> {
+  async send(message: string, tidy: Tidy = async () => undefined): Promise<{ sent: number; news: number; files: string[] }> {
     const { branch, remote } = await this.#ready()
+    await this.#tidy(tidy)
     await this.#keep(message)
     const before = (await this.#git(['rev-parse', 'HEAD'])).trim()
     let news = 0
@@ -174,7 +190,12 @@ export class Repository {
       const { ref } = await this.#branch()
       const { ahead, behind } = ref ? await this.#distance(ref) : { ahead: 1, behind: 0 }
       if (ahead === 0) return { sent: 0, news, files: await this.#between(before) }
-      if (behind > 0) await this.#join(ref!)
+      if (behind > 0) {
+        await this.#join(ref!)
+        // What was right for each of the two need not be right for both together.
+        await this.#tidy(tidy)
+        await this.#keep('Bring the search up to date')
+      }
       news += behind
       const { code, err } = await this.#try(['push', '--set-upstream', remote, `HEAD:refs/heads/${branch}`], 10 * MINUTE)
       if (code === 0) return { sent: ahead, news, files: await this.#between(before) }
@@ -183,8 +204,9 @@ export class Repository {
     }
   }
   /** Pushes everything to a new branch, for somebody else to join. */
-  async aside(message: string): Promise<{ name: string; link: string | null }> {
+  async aside(message: string, tidy: Tidy = async () => undefined): Promise<{ name: string; link: string | null }> {
     const { branch, remote } = await this.#ready()
+    await this.#tidy(tidy)
     await this.#keep(message)
     const { ref } = await this.#branch()
     if (ref && (await this.#distance(ref)).ahead === 0) throw new Plain('There is nothing to send.')
@@ -199,14 +221,23 @@ export class Repository {
     await this.#known()
     await this.#keep('Changes from the Studio')
     const { ref } = await this.#branch()
-    const asked = ref ? await this.#conflicts(ref) : []
+    const asked = ref ? await this.#toChoose(ref) : []
     if (asked.length === 0) throw new Plain('There is nothing to choose any more.')
     if (asked.some((file) => !Object.hasOwn(choices, file))) throw new Plain('More has changed meanwhile. Please choose once more.')
     const before = (await this.#git(['rev-parse', 'HEAD'])).trim()
     const kept = `before-joining/${stamp()}`
     await this.#git(['branch', kept])
+    await this.#choose(ref!, choices)
+    return { files: await this.#between(before), kept }
+  }
+  async #tidy(tidy: Tidy): Promise<void> {
+    const files = await this.#going()
+    if (files.length > 0) await tidy(files)
+  }
+  /** Joins file by file. Either all of it works, or everything is as before. */
+  async #choose(ref: string, choices: Readonly<Record<string, Side>>): Promise<void> {
     try {
-      await this.#try(['merge', '--no-commit', '--no-ff', JOINED, ref!])
+      await this.#try(['merge', '--no-commit', '--no-ff', JOINED, ref])
       const open = new Map<string, Set<string>>()
       for (const line of (await this.#git(['ls-files', '--unmerged', '-z'])).split('\0').filter(Boolean)) {
         const [, stage, file] = /^\S+ \S+ (\d)\t([\s\S]+)$/.exec(line)!
@@ -214,7 +245,7 @@ export class Repository {
       }
       if (open.size === 0) throw new Plain('Git joined nothing.')
       for (const [file, stages] of open) {
-        const side = Object.hasOwn(choices, file) ? choices[file]! : null
+        const side = Object.hasOwn(choices, file) ? choices[file]! : MADE.test(file) ? 'mine' : null
         if (side === null) throw new Plain(`Nobody chose for ${file}.`)
         // One side may have deleted the file. Then choosing that side means deleting it.
         if (stages.has(side === 'mine' ? '2' : '3')) {
@@ -227,7 +258,6 @@ export class Repository {
       await this.#try(['merge', '--abort'])
       throw error
     }
-    return { files: await this.#between(before), kept }
   }
 }
 const JOINED = '--message=Join what others have sent'

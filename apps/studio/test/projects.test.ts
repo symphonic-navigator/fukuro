@@ -3,11 +3,12 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { serveLocally } from '../local-api.ts'
 import { addressOf, chosenGame, Projects, workingFolder } from '../projects-folder.ts'
 import { explained, withoutSecrets } from '../projects-git.ts'
+import { tidy } from '../projects-tidy.ts'
 import { standing, type GitState, type Outcome, type Wish } from '../src/projects.ts'
 
 let root: string
@@ -45,10 +46,13 @@ async function house() {
   let open = engine
   const shown: string[] = []
   const installed: string[] = []
+  /** What stands for the stamp and the search: the vectors have to match the texts. */
+  const tidy = { calls: [] as string[][], skipped: [] as string[], work: (_dir: string): void => undefined }
   const all = new Projects({
     engine, open: () => open,
     house: { show: async (dir) => { shown.push(dir); open = dir }, renewed: async (packages) => (packages ? 'start again' : null) },
     install: async (dir) => { installed.push(dir) },
+    tidy: async (dir, _, files) => { tidy.calls.push([...files]); tidy.work(dir); return tidy.skipped },
     address: (typed) => ({ address: typed, name: 'tale' }),
   }, { busy: null, last: null })
   const ask = async (wish: Wish): Promise<Outcome> => {
@@ -61,7 +65,7 @@ async function house() {
   const mine = join(engine, 'games/tale')
   /** Somebody else changes something and sends it. */
   const theirs = (files: Record<string, string | null>) => { git(other, 'pull', '-q'); commit(other, files); git(other, 'push', '-q', 'origin', 'master') }
-  return { engine, server, other, mine, all, ask, state, theirs, shown, installed }
+  return { engine, server, other, mine, all, ask, state, theirs, shown, installed, tidy }
 }
 const id = 'games/tale'
 
@@ -269,6 +273,55 @@ test('says in words how things stand', () => {
   const git: GitState = { branch: 'master', server: 'x', changed: [], ahead: 0, behind: 0, conflicts: [], unfinished: false }
   expect(standing({ engine: false, git })).toBe('Up to date, nothing to send.')
   expect(standing({ engine: false, git: { ...git, behind: 2, changed: ['a'] } })).toBe('2 new versions to get, 1 file changed here.')
+})
+
+test('before sending the game is made ready, and that goes along in the same commit', async () => {
+  const { mine, other, ask, tidy } = await house()
+  tidy.work = (dir) => write(dir, { '.shiori/vectors/inn': read(dir, 'scenes/inn.yaml') })
+  write(mine, { 'scenes/inn.yaml': 'mine\n' })
+  expect((await ask({ do: 'send', id, message: 'Inn' })).text).toBe('Sent.')
+  expect(tidy.calls).toEqual([['scenes/inn.yaml']])
+  git(other, 'pull', '-q')
+  expect(read(other, '.shiori/vectors/inn')).toBe('mine\n')
+  await ask({ do: 'send', id, message: '' })
+  expect(tidy.calls).toHaveLength(1)
+})
+test('nobody is asked about files that a program makes: they are made anew after joining', async () => {
+  const { mine, other, ask, state, theirs, tidy } = await house()
+  tidy.work = (dir) => write(dir, { '.shiori/vectors/inn': `of ${read(dir, 'scenes/inn.yaml')}` })
+  theirs({ 'scenes/inn.yaml': 'ONE\ntwo\nthree\n', '.shiori/vectors/inn': 'of ONE' })
+  write(mine, { 'scenes/inn.yaml': 'one\ntwo\nTHREE\n' })
+  expect(await ask({ do: 'send', id, message: '' })).not.toHaveProperty('bad')
+  git(other, 'pull', '-q')
+  expect(read(other, '.shiori/vectors/inn')).toBe('of ONE\ntwo\nTHREE\n')
+  expect((await state()).git).toMatchObject({ ahead: 0, conflicts: [], changed: [] })
+})
+test('what could not be done is said, once, and the changes are sent all the same', async () => {
+  const { mine, server, ask, theirs, tidy } = await house()
+  tidy.skipped = ['The search was not brought up to date: Shiori was not found on this computer.']
+  theirs({ 'scenes/mill.yaml': 'theirs\n' })
+  write(mine, { 'scenes/inn.yaml': 'mine\n' })
+  const { text, bad } = await ask({ do: 'send', id, message: '' })
+  expect([bad, text.match(/Shiori/g)?.length]).toEqual([undefined, 1])
+  expect(git(server, 'show', 'master:scenes/inn.yaml')).toBe('mine')
+})
+test('the real stamp and a missing or failing search', async () => {
+  const dir = join(root, 'game')
+  const story = { 'settings.yaml': 'id: settings\n', 'talk.yaml': 'id: dialogue.hello\nstart: hi\nnodes:\n  - id: hi\n    text: Hello.\n' }
+  write(dir, { 'game.yaml': 'id: g\nname: G\n', '.shiori/config.toml': 'version = 1\n', 'bin/x': '', ...Object.fromEntries(Object.entries(story).map(([name, text]) => [`stories/inn/${name}`, text])) })
+  vi.stubEnv('HOME', join(root, 'nobody'))
+  vi.stubEnv('PATH', [join(dir, 'bin'), dirname(process.execPath)].join(':'))
+  const files = ['stories/inn/talk.yaml']
+  expect(await tidy(dir, false, files)).toEqual(['The search was not brought up to date: Shiori was not found on this computer.'])
+  expect(read(dir, 'stories/inn/talk.yaml')).toMatch(/hi~[a-z0-9]{6}/)
+  expect(await tidy(dir, false, ['scenes/a.yaml'])).toEqual([])
+  writeFileSync(join(dir, 'bin/shiori'), '#!/bin/sh\n[ "$1" = check ] && exit 1\necho "no key" >&2\nexit 3\n', { mode: 0o755 })
+  expect(await tidy(dir, false, files)).toEqual(['The search was not brought up to date: no key'])
+  writeFileSync(join(dir, 'bin/shiori'), '#!/bin/sh\n[ "$1" = check ] && exit 1\necho x > synced\n', { mode: 0o755 })
+  expect(await tidy(dir, false, files)).toEqual([])
+  expect(existsSync(join(dir, 'synced'))).toBe(true)
+  write(dir, { 'game.yaml': 'id: Not Good\n' })
+  expect((await tidy(dir, false, files))[0]).toContain('permanent IDs')
 })
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => void
