@@ -30,24 +30,24 @@ Use this when a scene stutters, takes long to open, or when you have built somet
    pnpm measure four-camps,old-cellar --leaks
    ```
 
-## What usually costs too much
+5. What usually costs too much:
 
-| Finding | What to do |
-|---|---|
-| The time goes up with the size of the window | Shaders. Fewer pixels, fewer texture reads, fewer lamps. A material with a mask or discard also loses the early depth test |
-| Something is drawn that nobody sees | `visible = false`. In a reflection: `setMirror(due, only, never)` in `cave/surfaces.ts` |
-| A picture of your own, such as a reflection, is finer than the scene | Give your `LandScape` a `resize(share)`. The stage calls it whenever the picture gets smaller or larger |
-| Every third picture takes longer | Work that comes in one lump. Let the parts take turns, as the lamps do in `#shadows` |
-| Opening a scene takes long | Loops over pixels in scripts. Sort out what cannot matter before the inner loop, and check that the result stays the same bit by bit |
+   | Finding | What to do |
+   |---|---|
+   | The time goes up with the size of the window | Shaders. Fewer pixels, fewer texture reads, fewer lamps. A material with a mask or discard also loses the early depth test |
+   | Something is drawn that nobody sees | `visible = false`. In a reflection: `setMirror(due, only, never)` in `cave/surfaces.ts` |
+   | A picture of your own, such as a reflection, is finer than the scene | Give your `LandScape` a `resize(share)`. The stage calls it whenever the picture gets smaller or larger |
+   | Every third picture takes longer | Work that comes in one lump. Let the parts take turns, as the lamps do in `#shadows` |
+   | Opening a scene takes long | Loops over pixels in scripts. Sort out what cannot matter before the inner loop, and check that the result stays the same bit by bit |
 
-## Traps
+## Check
+
+`npx vitest run packages/render` lets machines of different speed run against the automatic quality. `pnpm measure all --leaks` has to end without an error.
+
+## Pitfalls
 
 - Times from a machine without a graphics chip say nothing about one that has it. Counts do.
 - Whoever makes a render target, a pass, an effect or a texture also calls its `dispose()`. three.js never does. Things of the pipeline go into `#held` in the stage.
 - A render target with `format: RGBFormat` loses the alpha of everything that is drawn into it, and all that is transparent disappears without an error. For fewer bytes use `internalFormat`, as `#slim` in the stage does.
 - `quality` for assets and shows is `low`, `medium` or `high`. Frugal is Low for them.
 - A new step in `RUNGS` has to cost less than the one before.
-
-## Test
-
-`packages/render/test/pace.test.ts` lets machines of different speed run against the automatic quality.
