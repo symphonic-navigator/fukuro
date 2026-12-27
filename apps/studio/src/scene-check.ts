@@ -1,0 +1,87 @@
+// Does a scene fit its game, and can one play it? The Studio asks this while somebody builds, and "pnpm check" asks it for every scene.
+import { Atlas, factionsOf, groundOf, inspectScene, mannerFaults, musicFaults, runaways, sceneFaults, showFaults, squareAt, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type Scene } from '@fukuro/crpg'
+import type { Catalog } from '@fukuro/render'
+import type { Content } from '@fukuro/rules'
+import { cutSquares, squareKey } from '@fukuro/world'
+import { effectFaults, sequenceFaults, type Library } from './story/library.ts'
+import { charactersOf, thingsOf } from './story/names.ts'
+
+export const among = (known: readonly string[]) => (known.length > 0 ? ` There are: ${known.join(', ')}.` : ' There are none yet.')
+
+/** Everything of the open game that a scene can name. */
+export interface Game {
+  content: Content
+  library: Library
+  catalog: Catalog
+  /** Scripts that choose the music. */
+  scripts: readonly MusicScript[]
+  code: { fights: readonly FightScript[] } & Parameters<typeof showFaults>[1]
+}
+/** `where`: the part of the scene, such as "creatures.odo" or "at 3,5", or empty. `line` is how people read it. */
+export interface SceneProblem extends Finding { line: string }
+
+/** The factions of the story a scene tells. A story that cannot be read has none. */
+export function factionsIn(scene: Scene, library: Library): Record<string, Faction> {
+  try { return scene.story !== undefined && library.folders[scene.story] ? factionsOf(library.find(scene.story)!) : {} } catch { return {} }
+}
+
+export function checkScene(scene: Scene, { content, library, catalog, scripts, code }: Game): SceneProblem[] {
+  const problems: SceneProblem[] = []
+  const say = (text: string, where = '') => problems.push({ severity: 'fault', code: 'other', where, text, line: text })
+
+  for (const text of [...musicFaults(scene, scripts), ...showFaults(scene, code)]) say(text)
+  if (scene.story === undefined) for (const { show, when } of scene.shows) if (when) say(`the show "${show}" asks for "${when.state}", but the scene has no story.`)
+  const nameless = [scene.floor, ...(scene.land ? [scene.land] : []), ...scene.walls.map((w) => w.asset), ...scene.props.map((p) => p.asset), ...scene.floors.map((f) => f.asset), ...scene.stairs.map((f) => f.asset), ...scene.objects.map((o) => o.asset)].filter((id) => !catalog.assets.has(id))
+  for (const id of new Set(nameless)) say(`there is no "${id}" to put down.${among([...catalog.assets.keys()].filter((known) => known.split('.')[0] === id.split('.')[0]))}`)
+  if (nameless.length === 0) {
+    const ground = groundOf(scene, catalog.footprint, catalog.land)
+    const { spots, squareOf } = cutSquares(ground, { objects: statesOf(scene) })
+    const taken = new Map<string, string>()
+    const [width, height] = scene.size
+    for (const { key, at, height: up } of scene.creatures) {
+      const [x, y] = [Math.floor(at[0]), Math.floor(at[1])]
+      const place = squareAt(ground, squareOf, { at, height: up })
+      const square = squareKey(place.x, place.y, place.layer)
+      const where = `creatures.${key}`
+      if (x < 0 || y < 0 || x >= width || y >= height) say(`${key} stands outside of the scene.`, where)
+      else if (!spots.has(square)) say(`${key} stands in a wall or in furniture, at [${at.join(', ')}].`, where)
+      if (taken.has(square)) say(`${key} stands where ${taken.get(square)} stands, at [${at.join(', ')}].`, where)
+      taken.set(square, key)
+    }
+    const factions = factionsIn(scene, library)
+    for (const text of sceneFaults(scene, ground, factions)) say(text)
+    for (const it of inspectScene(new Atlas(scene, ground, content, catalog.footprint, { landOf: catalog.land, factions, scripts: code.fights }), { scripts: code.fights })) problems.push({ ...it, line: `${it.where}: ${it.text}` })
+  }
+  for (const text of mannerFaults(scene, content)) say(text)
+  const parts = scene.land === undefined ? {} : catalog.land(scene.land)?.parts ?? {}
+  for (const [part, rules] of Object.entries(scene.parts ?? {})) {
+    if (!parts[part]) say(`the place has no part "${part}".${among(Object.keys(parts))}`)
+    else for (const { shows } of rules) if (!parts[part].includes(shows)) say(`the part ${part} cannot look "${shows}".${among(parts[part])}`)
+  }
+  const objects = scene.objects.map((o) => o.key)
+  for (const o of scene.objects) if (o.kind === 'lever') for (const { set } of o.does) if (!objects.includes(set)) say(`${o.key} sets off "${set}", which is not among the objects.${among(objects)}`, `objects.${o.key}`)
+  for (const [i, { through }] of scene.links.entries()) if (through !== undefined && !objects.includes(through)) say(`a link leads through "${through}", which is not among the objects.${among(objects)}`, `links.${i + 1}`)
+  const deeds = scene.fights.flatMap((f) => f.events.flatMap((e, i) => e.do.flatMap((d) => ('effects' in d ? [{ effects: d.effects, where: `fights.${f.key}`, of: `the event ${e.key ?? i + 1} of the fight "${f.key}"` }] : []))))
+  if (scene.story === undefined) {
+    for (const { of, where } of deeds) say(`${of} has effects, but the scene has no story.`, where)
+    return problems
+  }
+  if (!library.folders[scene.story]) return say(`there is no story "${scene.story}".${among(library.names)}`), problems
+  let story
+  try {
+    story = library.find(scene.story)!
+  } catch (error) {
+    return say(`the story "${scene.story}" cannot be read: ${(error as Error).message}`), problems
+  }
+  for (const fault of sequenceFaults(story, library.folders[scene.story]!.sequences)) say(`the story "${scene.story}": ${fault}`)
+  for (const { effects, of, where } of deeds) for (const text of effectFaults(story, effects, of)) say(text, where)
+  for (const text of runaways(scene, content, story.content.all('quest'))) say(text)
+  const [characters, things] = [charactersOf(story).map((c) => c.value), thingsOf(story).map((t) => t.value)]
+  for (const { key, character } of scene.creatures) if (character && !character.startsWith('hero:') && !characters.includes(character)) say(`${key} is "${character}", whom the story does not know.${among(characters)}`, `creatures.${key}`)
+  const states = story.content.all('state').map((state) => state.id)
+  for (const { show, when } of scene.shows) if (when && !states.includes(when.state)) say(`the show "${show}" asks for "${when.state}", which the story does not know.${among(states)}`)
+  for (const [part, rules] of Object.entries(scene.parts ?? {})) for (const { state } of rules) if (!states.includes(state)) say(`the part ${part} asks for "${state}", which the story does not know.${among(states)}`)
+  for (const { key, opens } of scene.spots) if (!things.includes(opens)) say(`the spot ${key} opens "${opens}", which is no place of the story and no dialogue with "thing: true".${among(things)}`, `spots.${key}`)
+  if (!scene.creatures.some((c) => c.hero && (c.side ?? 'heroes') === 'heroes' && !c.character)) say('nobody is there to play. It needs a creature with "hero" and without "character".')
+  return problems
+}

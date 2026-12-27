@@ -45,4 +45,9 @@ export function writeScene(scene: Scene, find: (id: string) => string | undefine
   // Not with `stringify`: it would look through megabytes for places to break the line.
   return Object.keys(pictures).length === 0 ? text : `${text}pictures:\n${Object.entries(pictures).map(([id, picture]) => `  "${id}": ${picture}\n`).join('')}`
 }
+/** The name of a scene, without reading the rest of it. Portraits can make a file large. */
+export function nameIn(text: string): string {
+  const line = /^name:.*$/m.exec(text)?.[0]
+  try { return line ? String((parse(line) as { name: unknown }).name ?? '') : '' } catch { return '' }
+}
 export const fileName = (name: string): string => name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^the-|^-|-$/g, '') || 'scene'

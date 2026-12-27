@@ -13,4 +13,12 @@ try {
 } catch (error) {
   studio.recorder.error(error, 'start')
 }
+// Vite is about to load the page anew, because a file has changed.
+import.meta.hot?.on('vite:beforeFullReload', () => studio.hold())
+addEventListener('pagehide', () => studio.draft.flush())
+addEventListener('beforeunload', (event) => {
+  studio.draft.flush()
+  // Only where the browser keeps nothing. Otherwise everything is there again at the next start.
+  if (studio.draft.refused && studio.editor.dirty) event.preventDefault()
+})
 createRoot(document.getElementById('root')!).render(<Net recorder={studio.recorder}><App studio={studio} /></Net>)
