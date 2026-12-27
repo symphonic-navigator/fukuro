@@ -37,7 +37,7 @@ Use this first when a game needs something the engine does not have for the eyes
      screens: [TITLE, CREDITS],
    ```
 
-3. An asset is what the engine uses itself: an `id`, a `name`, a `group`, what it `blocks`, and `build()`, which gives back a three.js object. Then it stands in the palette of the Studio. A material that glows by a shader:
+3. An asset is what the engine uses itself: an `id`, a `name`, a `group`, what it `blocks`, and `build()`, which gives back a three.js object. `tags` are words to find it by. Then it stands in the palette of the Studio, with a picture. A material that glows by a shader:
 
    <!-- from: code/assets/fire-pillar.ts -->
    ```ts

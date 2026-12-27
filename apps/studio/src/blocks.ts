@@ -182,3 +182,19 @@ export function placeOf(scene: Scene, where: string): { selection?: { kind: 'cre
   const at = it.at ?? it.points?.[0]?.at ?? it.from
   return { selection: { kind: kind[0], index }, ...(at ? { at: [at[0]!, at[1]!] as At } : {}) }
 }
+
+/** Everything in the scene that has a name, with the words `placeOf` understands. */
+export function partsOf(scene: Scene, nameOf: (creature: string) => string): { where: string; name: string; kind: string }[] {
+  const words = (key: string) => key.replaceAll('-', ' ')
+  return [
+    ...scene.creatures.map((c) => ({ where: `creatures.${c.key}`, name: nameOf(c.key), kind: c.hero ? 'hero' : 'creature' })),
+    ...scene.objects.map((o) => ({ where: `objects.${o.key}`, name: o.name ?? words(o.key), kind: o.kind })),
+    ...scene.secrets.map((s) => ({ where: `secrets.${s.key}`, name: s.name, kind: 'hidden' })),
+    ...scene.spots.map((s) => ({ where: `spots.${s.key}`, name: s.name, kind: 'mark of the story' })),
+    ...scene.places.map((p) => ({ where: `places.${p.key}`, name: p.name ?? words(p.key), kind: 'place' })),
+    ...scene.patrols.map((p) => ({ where: `patrols.${p.key}`, name: words(p.key), kind: 'round' })),
+    ...scene.camps.map((c) => ({ where: `camps.${c.key}`, name: c.name, kind: 'camp' })),
+    ...scene.groups.map((g) => ({ where: `groups.${g.key}`, name: words(g.key), kind: 'group' })),
+    ...scene.fights.map((f) => ({ where: `fights.${f.key}`, name: words(f.key), kind: 'plan for a fight' })),
+  ]
+}

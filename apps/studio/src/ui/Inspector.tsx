@@ -111,7 +111,7 @@ function ThingSheet({ studio, kind, index }: { studio: Studio; kind: 'wall' | 'p
       {prop && <Field label="Turned"><input id="prop-turn" className="field accent-jade" type="range" min={0} max={345} step={15} value={prop.turn} aria-valuetext={`${prop.turn} degrees`} onChange={(e) => change<typeof prop>((it) => { it.turn = Number(e.target.value) })} /></Field>}
       {prop && <Field label="Size"><input id="prop-size" className="field accent-jade" type="range" min={0.5} max={2} step={0.1} value={prop.scale} aria-valuetext={`${prop.scale}`} onChange={(e) => change<typeof prop>((it) => { it.scale = Number(e.target.value) })} /></Field>}
       {wall && <Field label="Thickness"><input id="wall-thickness" className="field accent-jade" type="range" min={0.2} max={3} step={0.1} value={wall.thickness} aria-valuetext={`${wall.thickness}`} onChange={(e) => change<typeof wall>((it) => { it.thickness = Number(e.target.value) })} /></Field>}
-      <div className="flex flex-wrap gap-2">{prop && <button className="btn" onClick={() => editor.duplicate()}>Duplicate</button>}<button className="btn" onClick={() => editor.remove()}>Remove</button></div>
+      <div className="flex flex-wrap gap-2"><button className="btn" title="Ctrl + D" onClick={() => editor.duplicate()}>Duplicate</button><button className="btn" onClick={() => editor.remove()}>Remove</button></div>
     </div>
   )
 }

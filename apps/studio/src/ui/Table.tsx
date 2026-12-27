@@ -163,6 +163,10 @@ export function Table({ studio }: { studio: Studio }) {
           if (key === 'z') (event.preventDefault(), event.shiftKey ? editor.redo() : editor.undo())
           if (key === 'y') (event.preventDefault(), editor.redo())
           if (key === 'd') (event.preventDefault(), editor.duplicate())
+          // Marked text is what somebody wants to copy then.
+          if (key === 'c' && !getSelection()?.toString() && editor.copy()) (event.preventDefault(), studio.say('Copied. Ctrl + V puts it down where the pointer is, also in another scene.'))
+          if (key === 'x' && editor.cut()) (event.preventDefault(), studio.say('Cut out. Ctrl + V puts it down where the pointer is.'))
+          if (key === 'v' && editor.copied) (event.preventDefault(), editor.paste())
           if (key === 's') (event.preventDefault(), void studio.saveScene())
           return
         }

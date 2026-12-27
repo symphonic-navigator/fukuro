@@ -19,11 +19,7 @@ export function Files({ studio, onClose }: { studio: Studio; onClose: () => void
   const { scenes } = studio
   const all = useMemo(() => Object.entries(scenes).map(([file, body]) => ({ file, name: nameIn(body) || file, story: /^story: *["']?([\w-]+)/m.exec(body)?.[1] ?? null })), [scenes])
   const shown = all.filter((it) => words(search).every((word) => `${it.name} ${it.file} ${it.story ?? ''}`.toLowerCase().includes(word)))
-  const open = (file: string | null) => {
-    const act = () => studio.openScene(file).then(onClose)
-    if (editor.dirty && studio.mode === 'edit') setSure({ question: `"${editor.scene.name}" has changes that are not saved.`, yes: 'Open the other one and lose them', act })
-    else void act()
-  }
+  const open = (file: string | null) => { void studio.go(file, onClose) }
   const copy = (what: string) => {
     setText(what)
     navigator.clipboard?.writeText(what).then(() => studio.say('Copied.'), () => studio.say('The text is in the box below, ready to be copied.'))
@@ -100,6 +96,20 @@ export function Files({ studio, onClose }: { studio: Studio; onClose: () => void
   )
 }
 
+/** Before another scene is opened over changes that are not saved. */
+export function Leaving({ studio }: { studio: Studio }) {
+  const close = () => { studio.leaving = null; studio.refreshPicture() }
+  return (
+    <Dialog title="Not saved yet" onClose={close}>
+      <p className="mb-4"><b>{studio.editor.scene.name}</b> has changes that are not saved.</p>
+      <div className="grid gap-2">
+        <button autoFocus className="btn btn-main" onClick={() => void studio.leaveNow(true)}>Save it, then open the other one</button>
+        <button className="btn" onClick={() => void studio.leaveNow(false)}>Open the other one and lose the changes</button>
+        <button className="btn" onClick={close}>Stay here</button>
+      </div>
+    </Dialog>
+  )
+}
 /** Two have changed the same scene. Nobody's work gets lost without a word. */
 export function Conflict({ studio, file }: { studio: Studio; file: string }) {
   const close = () => { studio.conflict = null; studio.refreshPicture() }

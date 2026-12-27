@@ -17,6 +17,11 @@ export type Tool =
   | BlockTool
   | { type: 'spot'; /** A dialogue or a place of the story. */ opens: string }
 type At = [number, number]
+type Kind = NonNullable<Selection>['kind']
+/** A thing of a scene on its way: whatever it is, it lies somewhere. */
+type Carried = { key?: string; at?: number[]; from?: number[]; to?: number[]; shapes?: { at: number[] }[]; height?: number; belongsTo?: string }
+interface Copied { kind: Kind; thing: Carried }
+const NOT_COPIED: Kind[] = ['group', 'fight', 'patrol']
 const near = (value: number, step: number) => Math.round(value / step) * step
 
 export class Editor {
@@ -197,17 +202,45 @@ export class Editor {
       } else this.#listOf(scene, selection.kind).splice(selection.index, 1)
     })
   }
+  /** What was copied last. It outlives the scene, so that things can be carried from one to another. */
+  copied: Copied | null = null
+  /** Says whether there was something to copy. Groups, rounds and plans belong to people of their scene and stay there. */
+  copy(): boolean {
+    const { selection, scene } = this
+    if (!selection || NOT_COPIED.includes(selection.kind)) return false
+    const thing = selection.kind === 'creature' ? this.creature : this.#listOf(scene, selection.kind)[selection.index]
+    if (!thing) return false
+    this.copied = { kind: selection.kind, thing: structuredClone(thing) as Carried }
+    return true
+  }
+  cut(): boolean {
+    if (!this.copy()) return false
+    this.remove()
+    return true
+  }
+  /** Puts it down on a square, or beside where it was. */
+  paste(on: { x: number; y: number } | null = this.hit?.square ?? null): void {
+    if (!this.copied) return
+    const { kind, thing } = structuredClone(this.copied)
+    const first = thing.at ?? thing.from ?? thing.shapes?.[0]?.at
+    if (!first) return
+    const [dx, dy] = on ? [on.x - Math.floor(first[0]!), on.y - Math.floor(first[1]!)] : [1, 1]
+    const [width, height] = this.scene.size
+    const last = kind === 'creature' || kind === 'secret' || kind === 'spot' ? 1 : 0
+    const move = (at: number[]) => { at[0] = Math.max(0, Math.min(width - last, at[0]! + dx)); at[1] = Math.max(0, Math.min(height - last, at[1]! + dy)) }
+    for (const at of [thing.at, thing.from, thing.to, ...(thing.shapes ?? []).map((shape) => shape.at)]) if (at) move(at)
+    // On the floor somebody works on. Floors, stairs and ways up know their own heights.
+    if (on && !['floor', 'stairs', 'link', 'music'].includes(kind)) { if (this.height === 0) delete thing.height; else thing.height = this.height }
+    if (thing.belongsTo !== undefined && !this.scene.creatures.some((c) => c.key === thing.belongsTo)) delete thing.belongsTo
+    if (thing.key !== undefined) thing.key = this.#freeKey(thing.key.replace(/-\d+$/, ''), kind === 'creature' ? this.scene.creatures : (this.#listOf(this.scene, kind) as { key: string }[]))
+    const index = kind === 'creature' ? 0 : this.#listOf(this.scene, kind).length
+    this.edit((scene) => { (kind === 'creature' ? scene.creatures : this.#listOf(scene, kind)).push(thing as never) })
+    this.select(kind === 'creature' ? { kind, key: thing.key! } : { kind, index })
+  }
   duplicate(): void {
-    const { selection, creature } = this
-    if (creature) {
-      const key = this.#freeKey(creature.key.replace(/-\d+$/, ''))
-      this.selection = { kind: 'creature', key }
-      this.edit((scene) => { scene.creatures.push({ ...structuredClone(creature), key, at: this.#inside([creature.at[0] + 1, creature.at[1] + 1]) }) })
-    } else if (selection?.kind === 'prop') {
-      const prop = this.scene.props[selection.index]!
-      this.selection = { kind: 'prop', index: this.scene.props.length }
-      this.edit((scene) => { scene.props.push({ ...prop, at: this.#inside([prop.at[0] + 1, prop.at[1]]) }) })
-    }
+    const before = this.copied
+    if (this.copy()) this.paste(null)
+    this.copied = before
   }
   turn(degrees: number): void {
     const { selection } = this

@@ -37,7 +37,7 @@ export function Problems({ studio, onClose }: { studio: Studio; onClose: () => v
       {Array.isArray(all) && all.map(({ file, problems }) => (
         <details key={file} open={faultsIn(problems) > 0}>
           <summary className="font-bold">{nameIn(studio.scenes[file] ?? '') || file} <span className="text-dim">({problems.length})</span></summary>
-          <div className="py-1"><List problems={problems} onShow={(where) => { if (studio.editor.file === file) return studio.show(where); if (studio.editor.dirty) return studio.say('Save this scene first, then the other one can be opened.', true); void studio.openScene(file).then(() => studio.show(where)) }} /></div>
+          <div className="py-1"><List problems={problems} onShow={(where) => { if (studio.editor.file === file) return studio.show(where); void studio.go(file, () => studio.show(where)) }} /></div>
         </details>
       ))}
     </section>

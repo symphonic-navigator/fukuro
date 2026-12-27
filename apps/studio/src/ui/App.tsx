@@ -3,7 +3,8 @@ import { GamePanels, GameStyles, ScreenView } from '@fukuro/game/view'
 import { code, type Studio } from '../studio.ts'
 import { CameraPanel } from './CameraPanel.tsx'
 import { Help, Settings } from './dialogs.tsx'
-import { Conflict, Files } from './Files.tsx'
+import { Conflict, Files, Leaving } from './Files.tsx'
+import { Finder } from './Finder.tsx'
 import { MapWindow } from './MapWindow.tsx'
 import { Inspector } from './Inspector.tsx'
 import { PadBar } from './PadBar.tsx'
@@ -63,6 +64,9 @@ export function App({ studio }: { studio: Studio }) {
   useSyncExternalStore(studio.subscribe, studio.version)
   const [dialog, setDialog] = useState<'files' | 'settings' | 'help' | 'reports' | null>(null)
   const [problems, setProblems] = useState(false)
+  const [finding, setFinding] = useState(false)
+  /** The list of things is drawn wide. */
+  const [wide, setWide] = useState(false)
   /** On small screens only one side panel is open at a time. */
   const [side, setSide] = useState<'palette' | 'inspector' | null>(null)
   const { editor, mode, notice } = studio
@@ -86,6 +90,25 @@ export function App({ studio }: { studio: Studio }) {
     return () => wide.removeEventListener('change', cover)
   }, [mode, studio, onScreen])
 
+  const editing = mode === 'edit' && !onScreen
+  useEffect(() => {
+    if (!editing) return setFinding(false)
+    const keys = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k' || document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      setFinding(true)
+    }
+    addEventListener('keydown', keys)
+    return () => removeEventListener('keydown', keys)
+  }, [editing])
+  const commands = [
+    { name: studio.walks(editor.scene) ? 'Play this scene' : 'Fight in this scene', act: () => studio.play() },
+    { name: 'Save the scene', keys: 'Ctrl + S', act: () => void studio.saveScene() }, { name: 'Save a copy of the scene', act: () => void studio.copyScene() },
+    { name: 'New, empty scene', act: () => void studio.go(null) }, { name: 'Scenes and saved games', act: () => setDialog('files') },
+    { name: 'Map of the scene', keys: 'M', act: () => studio.showMap(!studio.mapOpen) }, { name: 'Problems of the scene', act: () => setProblems(true) },
+    { name: 'Settings', act: () => setDialog('settings') }, { name: 'Help and keys', act: () => setDialog('help') }, { name: 'Error reports', act: () => setDialog('reports') },
+    { name: 'Show or hide the grid', keys: 'G', act: () => studio.set({ showGrid: !studio.settings.showGrid }) }, { name: 'Camera in numbers', keys: 'C', act: () => studio.set({ showCamera: !studio.settings.showCamera }) },
+  ]
   return (
     <div className="relative h-full overflow-hidden">
       <GameStyles css={code.css} />
@@ -104,6 +127,7 @@ export function App({ studio }: { studio: Studio }) {
             </>
           ) : <button className="btn" onClick={() => studio.edit()}>Edit</button>}
           {mode === 'edit' && <button className="btn" aria-pressed={studio.mapOpen} title="The scene from above, floor by floor (M)" onClick={() => studio.showMap(!studio.mapOpen)}>Map</button>}
+          {mode === 'edit' && <button className="btn max-sm:hidden" title="Find anything (Ctrl+K)" onClick={() => setFinding(true)}>Find</button>}
           {mode === 'edit' && <ProblemsButton studio={studio} open={problems} onClick={() => setProblems(!problems)} />}
         </div>
         <div className="panel ml-auto flex flex-none items-center gap-2 px-2 py-1.5">
@@ -117,7 +141,7 @@ export function App({ studio }: { studio: Studio }) {
 
       {mode === 'edit' ? (
         <>
-          <aside className={`panel absolute bottom-16 left-2 top-16 w-60 overflow-y-auto p-3 lg:bottom-2 lg:block ${side === 'palette' ? '' : 'hidden'}`}><Palette studio={studio} /></aside>
+          <aside className={`panel absolute bottom-16 left-2 top-16 ${wide ? 'z-10 w-[min(720px,60vw)]' : 'w-60'} overflow-y-auto p-3 lg:bottom-2 lg:block ${side === 'palette' ? '' : 'hidden'}`}><Palette studio={studio} wide={wide} onWide={setWide} /></aside>
           <aside className={`panel absolute bottom-16 right-2 top-16 w-[min(340px,calc(100vw-16px))] overflow-y-auto p-3 lg:bottom-2 lg:block ${side === 'inspector' ? '' : 'hidden'}`}><Inspector studio={studio} /></aside>
           {studio.mapOpen && <MapWindow studio={studio} onClose={() => studio.showMap(false)} />}
           {problems && <Problems studio={studio} onClose={() => setProblems(false)} />}
@@ -137,6 +161,8 @@ export function App({ studio }: { studio: Studio }) {
       {dialog === 'files' && <Files studio={studio} onClose={() => setDialog(null)} />}
       {dialog === 'settings' && <Settings studio={studio} onClose={() => setDialog(null)} onHelp={() => setDialog('help')} onReports={() => setDialog('reports')} />}
       {dialog === 'reports' && <Reports studio={studio} onClose={() => setDialog(null)} />}
+      {finding && editing && <Finder studio={studio} commands={commands} onClose={() => setFinding(false)} />}
+      {studio.leaving && <Leaving studio={studio} />}
       {studio.conflict && <Conflict studio={studio} file={studio.conflict} />}
       <News studio={studio} onShow={() => setDialog('reports')} />
       {!studio.guard.ok && <LostPicture studio={studio} />}
