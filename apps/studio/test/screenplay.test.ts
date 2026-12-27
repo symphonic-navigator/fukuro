@@ -20,6 +20,11 @@ test('reads like a play', () => {
   expect(beat('counter').answers.find((a) => a.id.startsWith('get-sausage'))!.does[0]).toMatch(/^they get /)
   expect(text.split('\n')[beat('counter').line - 1]).toContain('counter~')
 })
+test('what nobody says is told by the narrator', () => {
+  const [dog, straw] = playsIn(readFileSync(`${folder}/dog-and-doors.yaml`, 'utf8'), name)
+  expect(dog!.beats[0]!.said.map((s) => s.who)).toEqual(['Narrator', 'Narrator'])
+  expect(straw!.beats[0]!.said.map((s) => s.who)).toEqual(['Narrator', 'Narrator'])
+})
 test.each(Object.values(CONDITIONS).map((it) => it.example))('%s has words', (example) => {
   const words = wordsOf(parseDefinitions(example)[0]!.data as Condition, name)
   expect(words).not.toMatch(/undefined|\[object|\w+\.\w/)

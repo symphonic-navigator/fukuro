@@ -43,7 +43,9 @@ Use this when somebody has something to say, or when the player should persuade,
            check: { skill: bluff, dc: 12, success: admits, failure: laughs }
          - { id: bye-miller, text: Good day., leave: true }
      - id: admits
-       text: Who told you? Please. I have debts.
+       lines:
+         - { id: puts-down, voice: narrator, text: "The miller puts the sack down, very slowly." }
+         - { id: who-told, text: "Who told you? Please. I have debts." }
        effects: [{ set: state.miller-caught, to: true }]
        to: end
      - { id: laughs, text: Prove it., to: greeting }
@@ -61,11 +63,27 @@ Use this when somebody has something to say, or when the player should persuade,
 
 3. Options with effects or a check need a `summary`: one sentence about what happens. Log and validator use it.
 
-4. Decide what the player sees while `when:` is not met: `unavailable: hide`, `grey`, or `explain` (with the reason). Hide what would give something away.
+4. Tell what happens in the middle of the talk with `voice: narrator`. Such a line has no name and stands in italics, between what is said:
+
+   ```yaml
+   lines:
+     - { id: not-me, text: "Water? In my flour?" }
+     - { id: looks-away, voice: narrator, text: He looks at the river. The river looks away. }
+     - { id: fine, text: "Fine. A little." }
+   ```
+
+   | Where | What it does |
+   |---|---|
+   | on a line | this line is told |
+   | on a node | its `text` is told, and its lines, too, unless one has a `voice` of its own |
+
+   One line is either said or told. A sentence with both is split: what is said, what happens, what is said. The person stays the one the player talks to: their picture stays, and checks count against them. Told lines are recorded with the voice of the narrator.
+
+5. Decide what the player sees while `when:` is not met: `unavailable: hide`, `grey`, or `explain` (with the reason). Hide what would give something away.
 
    A lamp, a lever or a notice board is a dialogue with `thing: true` and no `voice`. It needs no character, and a playthrough begins it with `{ talk: dialogue.lamp }`. `packages/crpg/examples/lighthouse` has one.
 
-5. Let people remember. These cost no state at all, because everything said is in the log:
+6. Let people remember. These cost no state at all, because everything said is in the log:
 
    | Condition | Is met if |
    |---|---|
@@ -74,7 +92,7 @@ Use this when somebody has something to say, or when the player should persuade,
    | `{ option: accuse, was: never-offered }` | they never had the choice |
    | `{ happened: said, with: { node: admits } }` | this node was reached, so for example a check succeeded |
 
-6. Say the hero's name, and she, he or they. The player decides both, so write a gap. It works in every text except names:
+7. Say the hero's name, and she, he or they. The player decides both, so write a gap. It works in every text except names:
 
    <!-- story: tavern -->
    ```yaml
@@ -98,7 +116,7 @@ Use this when somebody has something to say, or when the player should persuade,
 
    Three forms, always in the order she, he, they. Do not forget the verb: "they pay". Any words fit, also none: `<sister/brother/friend>`, `know<s/s/>`. `<name>` is the main character, whoever talks; `<speaker.name>` and `<speaker.she/he/they>` are the one of the party who talks. For whole sentences of their own ask with `when: { fact: pronoun, of: main, is: she }`.
 
-7. `pnpm story stamp <folder>`.
+8. `pnpm story stamp <folder>`.
 
 ## Check
 
@@ -111,8 +129,8 @@ The people who are present in the terminal and in the check are those listed in 
 
 ## Pitfalls
 
-- The name stands beside everything that somebody says in a row. What has no voice is told: without a name and in italics. So do not write what somebody does into their lines: "She looks away." under the voice of the miller reads as if the miller said it.
-- Inside a dialogue with a `voice` every line has a voice. For something that is only told use a dialogue with `thing: true`; single lines there can have a `voice`.
+- The name stands beside everything that somebody says in a row. So do not write what somebody does into their lines, also not in parentheses: "He looks away." reads as if the miller said it. Write `voice: narrator`.
+- A line without a `voice` belongs to whoever has the node or the dialogue. Only in a dialogue without a `voice`, such as one with `thing: true`, it is told by itself.
 - Everything in a conversation happens on a copy, and becomes real when it ends. Something given and taken back was never there. `commit: true` on a node makes everything before it real.
 - `speaker` in a condition is the character of the player who talks. Who talks to them is the `voice`.
 - An option with a check can be tried once in the whole game. `once: no` changes that; then the player can roll until it works.

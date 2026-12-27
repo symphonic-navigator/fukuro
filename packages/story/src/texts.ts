@@ -1,5 +1,5 @@
 import type { StoryContent } from './content.ts'
-import type { NodeDef, OptionDef } from './schema.ts'
+import { saidBy, type NodeDef, type OptionDef } from './schema.ts'
 
 /** Every text a player can read, by its permanent ID: for translation and voices. */
 export function textsOf(content: StoryContent): { id: string; text: string; voice?: string }[] {
@@ -7,15 +7,15 @@ export function textsOf(content: StoryContent): { id: string; text: string; voic
   const add = (id: string, text: string | undefined, voice?: string) => void (text && out.push({ id, text, ...(voice === undefined ? {} : { voice }) }))
   const option = (o: OptionDef) => { add(o.id, o.text); if (o.label) add(`${o.id}.label`, o.label) }
   const node = (n: NodeDef, voice?: string) => {
-    add(n.id, n.text, n.voice ?? voice)
-    for (const l of n.lines) add(l.id, l.text, l.voice ?? n.voice ?? voice)
+    add(n.id, n.text, saidBy(n.voice, voice))
+    for (const l of n.lines) add(l.id, l.text, saidBy(l.voice, n.voice, voice))
     n.options.forEach(option)
   }
   for (const kind of ['character', 'group', 'item', 'place', 'state'] as const) for (const def of content.all(kind)) { add(`${def.id}.name`, def.name); if ('hint' in def && def.secret) add(`${def.id}.hint`, def.hint) }
   for (const d of content.all('dialogue')) for (const n of d.nodes) node(n, d.voice)
   for (const c of content.all('contribution')) {
     ;[...c.add, ...c.replace.map((r) => r.by)].forEach(option)
-    for (const l of c.lines) add(l.id, l.text, l.voice)
+    for (const l of c.lines) add(l.id, l.text, saidBy(l.voice))
     for (const n of c.nodes) node(n)
     for (const { option: id, because } of c.lock) add(`${c.id}.lock.${id}`, because)
     for (const { option: id, text } of c.reword) add(`${c.id}.reword.${id}`, text)

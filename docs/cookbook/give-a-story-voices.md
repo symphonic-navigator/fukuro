@@ -15,7 +15,7 @@ The folder is not in the repository. Whatever is missing stays silent, and the t
 ## Steps
 
 1. Give every line its ID: `pnpm story stamp stories/<name>`.
-2. List what has to be spoken, by speaker. The answers of the player are not in the list: they are read, not heard.
+2. List what has to be spoken, by speaker. What is told (`voice: narrator`) stands under "Narrator". The answers of the player are not in the list: they are read, not heard.
 
    ```sh
    pnpm story lines stories/<name>

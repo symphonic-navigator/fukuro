@@ -1,5 +1,5 @@
 // Conversations as one reads a play: who says what, what one can answer, and where it leads. For authors who do not want to read YAML.
-import { DialogueSchema, nameOf, type Condition, type Effect, type RawDefinition } from '@fukuro/story'
+import { DialogueSchema, nameOf, saidBy, type Condition, type Effect, type RawDefinition } from '@fukuro/story'
 import { parseDefinitions } from '@fukuro/story/yaml'
 import { isMap, isScalar, isSeq, parseAllDocuments, Scalar, type Node } from 'yaml'
 
@@ -69,12 +69,12 @@ export function playsIn(text: string, name: Names): Play[] {
     if (!read.success) return []
     const d = read.data
     const when = (c: Condition | undefined) => (c ? { when: wordsOf(c, name) } : {})
-    const voice = (id: string | undefined) => (id ?? d.voice ? name((id ?? d.voice)!) : 'Somebody')
+    const voice = (...own: (string | undefined)[]) => { const id = saidBy(...own, d.voice); return id ? name(id) : 'Narrator' }
     return [{
       id: d.id, title: name(d.id), summary: d.summary, begins: d.start.map((s) => ({ to: nameOf(s.to), ...when(s.when) })),
       beats: d.nodes.map((node, i): Beat => ({
         name: nameOf(node.id), line: raw.line?.(['nodes', i]) ?? 1,
-        said: [...(node.text === undefined ? [] : [{ id: node.id, who: voice(node.voice), text: node.text }]), ...node.lines.map((l) => ({ id: l.id, who: voice(l.voice ?? node.voice), text: l.text, ...when(l.when) }))],
+        said: [...(node.text === undefined ? [] : [{ id: node.id, who: voice(node.voice), text: node.text }]), ...node.lines.map((l) => ({ id: l.id, who: voice(l.voice, node.voice), text: l.text, ...when(l.when) }))],
         does: node.effects.map((e) => deedOf(e, name)),
         answers: node.options.map((o): Answer => ({
           id: o.id, text: o.text, ...when(o.when), does: o.effects.map((e) => deedOf(e, name)), leaves: o.leave, once: o.once === 'ever' || (o.check !== undefined && o.once === undefined),
