@@ -1,7 +1,8 @@
 // The jetty and the boat, from planks, in meters.
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, PlaneGeometry } from 'three/webgpu'
 import { matrix, Pile, warp } from './geometry.ts'
-import { DECK, ground, METERS, onDeck, PLANKS, random, toMeters } from './shape.ts'
+import { random } from '@fukuro/render/land'
+import { DECK, ground, METERS, onDeck, PLANKS, toMeters } from './shape.ts'
 
 const WOOD = ['#7a5a3c', '#6a4c32', '#866646', '#5d4530'].map((c) => new Color(c))
 const DARK = new Color('#4a3626')

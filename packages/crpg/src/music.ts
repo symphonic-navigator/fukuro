@@ -49,7 +49,7 @@ export function musicAreaAt(areas: readonly MusicArea[], { x, y, height = 0 }: {
 const DAY = 86400
 /** What time it is. `clock` counts seconds since the game began, and `hour` of the scene says when that was. The first day is 1. */
 export function hourOf(scene: { hour?: number | undefined; mood?: string }, clock: number): { hour: number; day: number } {
-  const time = (scene.hour ?? (scene.mood === 'night' ? 23 : 12)) * 3600 + clock
+  const time = (scene.hour ?? ({ night: 23, dusk: 19 }[scene.mood ?? ''] ?? 12)) * 3600 + clock
   return { hour: (time % DAY) / 3600, day: Math.floor(time / DAY) + 1 }
 }
 

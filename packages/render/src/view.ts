@@ -21,7 +21,7 @@ export interface SceneView {
   /** Rough ground, as "x,y". */
   difficult: string[]
 }
-export type Mood = 'cellar' | 'night' | 'day' | 'cave' | 'tavern'
+export type Mood = 'cellar' | 'night' | 'dusk' | 'day' | 'cave' | 'tavern'
 /** Heights are feet above the ground: five of them are as high as a square is wide. */
 export interface WallView { asset: string; from: [number, number]; to: [number, number]; thickness: number; height?: number | undefined }
 export interface PropView { asset: string; at: [number, number]; turn: number; scale: number; height?: number | undefined }

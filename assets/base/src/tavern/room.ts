@@ -1,6 +1,6 @@
 // What stands in the tavern: floor, walls, bar, hearth, tables and a hundred small things.
 import { Color, Vector3, type Matrix4 } from 'three/webgpu'
-import { random } from '../cave/shape.ts'
+import { random } from '@fukuro/render/land'
 import { Builder, place, type Paint, type Side } from './geometry.ts'
 import { BAR, BARRELS, CELLAR_DOOR, FRONT_DOOR, HEARTH, KEGS, LIGHTS, LONG_TABLE, POSTS, ROUND_TABLES, RUG, SIZE, STAIRS, STRAW, TABLE, WALL, WINDOWS } from './shape.ts'
 

@@ -292,7 +292,7 @@ export const SceneSchema = z.strictObject({
   floor: z.string().default('floor.flagstones'),
   /** What players read on their map for the lowest floor. */
   'ground-name': z.string().optional(),
-  mood: z.enum(['cellar', 'night', 'day', 'cave', 'tavern']).default('cellar'),
+  mood: z.enum(['cellar', 'night', 'dusk', 'day', 'cave', 'tavern']).default('cellar'),
   /** From where the camera looks at first, in degrees. 45 is from the lower right, 315 from the lower left. */
   rotation: z.number().min(0).max(360).optional(),
   /** Things of the landscape that look different when the story says so, such as a door. The first rule that holds wins. */
@@ -305,7 +305,7 @@ export const SceneSchema = z.strictObject({
   shows: z.array(SceneShowSchema).default([]),
   /** A look for the whole picture, by its name. */
   look: z.string().optional(),
-  /** What time it is when the game begins, 0 to 24. Without it noon, and in the mood "night" 23. */
+  /** What time it is when the game begins, 0 to 24. Without it noon, and in the moods "dusk" 19 and "night" 23. */
   hour: z.number().min(0).max(24).optional(),
   /** How bright it is away from all lamps. Without it the mood decides. */
   light: z.enum(LIGHTS).optional(),
