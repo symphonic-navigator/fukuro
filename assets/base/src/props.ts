@@ -107,22 +107,22 @@ function rubble(): Object3D {
 }
 
 const RAW: PropAsset[] = [
-  { id: 'prop.table', name: 'Long Table', group: 'prop', height: 0.8, footprint: { blocks: 'movement', x: 0.95, y: 0.45 }, build() {
+  { id: 'prop.table', name: 'Long Table', group: 'prop', tags: ['furniture', 'wood'], height: 0.8, footprint: { blocks: 'movement', x: 0.95, y: 0.45 }, build() {
     const m = oak()
     return group(box(1.9, 0.07, 0.9, wood('#7a532f', 'x'), 0, 0.74, 0), ...[-1, 1].flatMap((x) => [box(0.09, 0.7, 0.7, m, x * 0.75, 0.36, 0)]), box(1.5, 0.08, 0.06, m, 0, 0.3, 0))
   } },
-  { id: 'prop.round-table', name: 'Round Table', group: 'prop', height: 0.8, footprint: { blocks: 'movement', x: 0.6, y: 0.6, round: true }, build: () => group(mesh(new CylinderGeometry(0.62, 0.6, 0.07, 28), oak(), 0, 0.74, 0), rod(0.09, 0.7, dark(), 0, 0.36, 0), rod(0.32, 0.06, dark(), 0, 0.03, 0)) },
-  { id: 'prop.chair', name: 'Chair', group: 'prop', height: 0.95, footprint: free, build: () => chair('simple') },
-  { id: 'prop.throne', name: 'Carved Chair', group: 'prop', height: 1.4, footprint: free, build: () => chair('carved') },
-  { id: 'prop.stool', name: 'Stool', group: 'prop', height: 0.45, footprint: free, build: () => chair('stool') },
-  { id: 'prop.barrel', name: 'Barrel', group: 'prop', height: 0.85, footprint: { blocks: 'movement', x: 0.45, y: 0.45, round: true }, build: barrel },
-  { id: 'prop.crate', name: 'Crate', group: 'prop', height: 0.75, footprint: { blocks: 'movement', x: 0.42, y: 0.42 }, build() {
+  { id: 'prop.round-table', name: 'Round Table', group: 'prop', tags: ['furniture', 'wood'], height: 0.8, footprint: { blocks: 'movement', x: 0.6, y: 0.6, round: true }, build: () => group(mesh(new CylinderGeometry(0.62, 0.6, 0.07, 28), oak(), 0, 0.74, 0), rod(0.09, 0.7, dark(), 0, 0.36, 0), rod(0.32, 0.06, dark(), 0, 0.03, 0)) },
+  { id: 'prop.chair', name: 'Chair', group: 'prop', tags: ['furniture', 'wood'], height: 0.95, footprint: free, build: () => chair('simple') },
+  { id: 'prop.throne', name: 'Carved Chair', group: 'prop', tags: ['furniture', 'wood', 'noble'], height: 1.4, footprint: free, build: () => chair('carved') },
+  { id: 'prop.stool', name: 'Stool', group: 'prop', tags: ['furniture', 'wood'], height: 0.45, footprint: free, build: () => chair('stool') },
+  { id: 'prop.barrel', name: 'Barrel', group: 'prop', tags: ['storage', 'wood'], height: 0.85, footprint: { blocks: 'movement', x: 0.45, y: 0.45, round: true }, build: barrel },
+  { id: 'prop.crate', name: 'Crate', group: 'prop', tags: ['storage', 'wood'], height: 0.75, footprint: { blocks: 'movement', x: 0.42, y: 0.42 }, build() {
     const [plank, frame] = [wood('#7d5a36', 'x'), dark()]
     const result = group(box(0.72, 0.68, 0.72, plank, 0, 0.36, 0))
     for (const a of [-1, 1]) for (const b of [-1, 1]) result.add(box(0.08, 0.74, 0.08, frame, a * 0.35, 0.37, b * 0.35), box(0.78, 0.08, 0.08, frame, 0, 0.37 + a * 0.33, b * 0.35), box(0.08, 0.08, 0.78, frame, a * 0.35, 0.37 + b * 0.33, 0))
     return result
   } },
-  { id: 'prop.chest', name: 'Chest', group: 'prop', height: 0.55, footprint: { blocks: 'movement', x: 0.42, y: 0.3 }, build() {
+  { id: 'prop.chest', name: 'Chest', group: 'prop', tags: ['storage', 'wood'], height: 0.55, footprint: { blocks: 'movement', x: 0.42, y: 0.3 }, build() {
     const gold = paint('#c08f35', { metal: 0.8, rough: 0.35 })
     // The lid turns around its rear edge, if the chest is one that can be opened.
     const lid = swinging(group(mesh(new CylinderGeometry(0.24, 0.24, 0.78, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), wood('#5d3a1d', 'x'), 0, 0, 0.24)), 'x', -105)
@@ -130,14 +130,14 @@ const RAW: PropAsset[] = [
     const inside = box(0.68, 0.01, 0.38, paint('#1c120b', { rough: 1 }), 0, 0.323, 0)
     return group(box(0.78, 0.32, 0.48, wood('#6b4423', 'x'), 0, 0.16, 0), inside, lid, ...[-0.28, 0.28].map((x) => box(0.06, 0.34, 0.5, gold, x, 0.17, 0)), box(0.12, 0.14, 0.03, gold, 0, 0.3, 0.25))
   } },
-  { id: 'prop.pillar', name: 'Pillar', group: 'prop', height: 2.4, footprint: { blocks: 'sight', x: 0.55, y: 0.55, round: true }, build() {
+  { id: 'prop.pillar', name: 'Pillar', group: 'prop', tags: ['stone', 'ruin'], height: 2.4, footprint: { blocks: 'sight', x: 0.55, y: 0.55, round: true }, build() {
     const stone = () => soft(paint('#8a8378', { rough: 0.9, noise: 0.25, scale: 6 }))
     return group(mesh(new CylinderGeometry(0.34, 0.37, 2.1, 16), stone(), 0, 1.15, 0), box(0.95, 0.16, 0.95, stone(), 0, 0.08, 0), box(0.9, 0.18, 0.9, stone(), 0, 2.29, 0))
   } },
-  { id: 'prop.rock', name: 'Rock', group: 'prop', height: 0.8, footprint: { blocks: 'movement', x: 0.55, y: 0.55, round: true }, build: () => group(mesh(new DodecahedronGeometry(0.58, 1).scale(1, 0.75, 0.9), paint('#77726a', { rough: 1, noise: 0.35, scale: 4 }), 0, 0.3, 0), mesh(new DodecahedronGeometry(0.28, 0), paint('#6a665f', { rough: 1 }), 0.45, 0.14, 0.25)) },
-  { id: 'prop.rubble', name: 'Rubble', group: 'prop', height: 0.2, footprint: { blocks: 'none', x: 0.45, y: 0.45 }, build: rubble },
+  { id: 'prop.rock', name: 'Rock', group: 'prop', tags: ['stone', 'nature'], height: 0.8, footprint: { blocks: 'movement', x: 0.55, y: 0.55, round: true }, build: () => group(mesh(new DodecahedronGeometry(0.58, 1).scale(1, 0.75, 0.9), paint('#77726a', { rough: 1, noise: 0.35, scale: 4 }), 0, 0.3, 0), mesh(new DodecahedronGeometry(0.28, 0), paint('#6a665f', { rough: 1 }), 0.45, 0.14, 0.25)) },
+  { id: 'prop.rubble', name: 'Rubble', group: 'prop', tags: ['stone', 'ruin'], height: 0.2, footprint: { blocks: 'none', x: 0.45, y: 0.45 }, build: rubble },
   // Its arm points along the direction it looks in.
-  { id: 'prop.catapult', name: 'Catapult', group: 'prop', height: 1.5, footprint: { blocks: 'movement', x: 0.45, y: 0.9 }, build() {
+  { id: 'prop.catapult', name: 'Catapult', group: 'prop', tags: ['war', 'wood'], height: 1.5, footprint: { blocks: 'movement', x: 0.45, y: 0.9 }, build() {
     const [beam, plank, metal] = [dark(), oak(), iron()]
     const arm = group(rod(0.045, 1.5, plank, 0, 0.55, 0), mesh(new CylinderGeometry(0.17, 0.1, 0.12, 12), beam, 0, 1.33, 0), mesh(new DodecahedronGeometry(0.13, 0), paint('#77726a', { rough: 1 }), 0, 1.42, 0))
     arm.position.set(0, 0.42, 0.1)
@@ -152,24 +152,24 @@ const RAW: PropAsset[] = [
     }
     return result
   } },
-  { id: 'prop.altar', name: 'Altar', group: 'prop', height: 1, footprint: { blocks: 'movement', x: 0.75, y: 0.42 }, build() {
+  { id: 'prop.altar', name: 'Altar', group: 'prop', tags: ['stone', 'ritual'], height: 1, footprint: { blocks: 'movement', x: 0.75, y: 0.42 }, build() {
     const [stone, cloth] = [paint('#5b5660', { rough: 0.95, noise: 0.3, scale: 6 }), paint('#5c1522', { rough: 0.95 })]
     const candle = (x: number) => { const it = group(rod(0.035, 0.2, paint('#e9dcc0', { rough: 0.5 }), 0, 0.1, 0), flame(0.5, 0.22)[0]!); it.position.set(x, 0.96, -0.2); return it }
     return group(box(1.5, 0.14, 0.84, stone, 0, 0.07, 0), box(1.2, 0.66, 0.56, stone, 0, 0.47, 0), box(1.46, 0.13, 0.8, stone, 0, 0.87, 0), box(0.5, 0.015, 0.82, cloth, 0, 0.943, 0), box(0.5, 0.42, 0.015, cloth, 0, 0.73, 0.41),
       mesh(new CylinderGeometry(0.13, 0.07, 0.1, 14), paint('#c79a3a', { metal: 0.8, rough: 0.3 }), 0, 1, 0), candle(-0.55), candle(0.55))
   } },
-  { id: 'light.standing', name: 'Standing Lamp', group: 'light', height: 1.7, footprint: { blocks: 'none', x: 0.2, y: 0.2 }, lamp: { color: '#ffb163', intensity: 26, distance: 11, height: 1.85, flicker: 0.07 }, build() {
+  { id: 'light.standing', name: 'Standing Lamp', group: 'light', tags: ['furniture', 'fire'], height: 1.7, footprint: { blocks: 'none', x: 0.2, y: 0.2 }, lamp: { color: '#ffb163', intensity: 26, distance: 11, height: 1.85, flicker: 0.07 }, build() {
     const m = iron()
     const result = group(rod(0.03, 1.5, m, 0, 0.75, 0), rod(0.2, 0.05, m, 0, 0.03, 0), mesh(new CylinderGeometry(0.16, 0.07, 0.12, 12), m, 0, 1.52, 0))
     return result.add(...flame(1.4, 1.62))
   } },
-  { id: 'light.brazier', name: 'Brazier', group: 'light', height: 0.9, footprint: { blocks: 'movement', x: 0.42, y: 0.42, round: true }, lamp: { color: '#ff9a4a', intensity: 34, distance: 13, height: 1.25, flicker: 0.12 }, build() {
+  { id: 'light.brazier', name: 'Brazier', group: 'light', tags: ['fire', 'ritual'], height: 0.9, footprint: { blocks: 'movement', x: 0.42, y: 0.42, round: true }, lamp: { color: '#ff9a4a', intensity: 34, distance: 13, height: 1.25, flicker: 0.12 }, build() {
     const m = iron()
     const result = group(mesh(new CylinderGeometry(0.36, 0.2, 0.26, 14), m, 0, 0.62, 0), mesh(new CylinderGeometry(0.32, 0.32, 0.04, 14), paint('#ff7a2a', { glow: 3, noise: 0.6, scale: 20 }), 0, 0.74, 0))
     for (let i = 0; i < 3; i++) result.add(rod(0.03, 0.55, m, Math.cos(i * 2.1) * 0.2, 0.27, Math.sin(i * 2.1) * 0.2))
     return result.add(...flame(2.4, 0.86))
   } },
-  { id: 'light.candles', name: 'Candles', group: 'light', height: 0.35, footprint: { blocks: 'none', x: 0.2, y: 0.2 }, lamp: { color: '#ffc47d', intensity: 9, distance: 6, height: 0.7, flicker: 0.05 }, build() {
+  { id: 'light.candles', name: 'Candles', group: 'light', tags: ['fire', 'ritual'], height: 0.35, footprint: { blocks: 'none', x: 0.2, y: 0.2 }, lamp: { color: '#ffc47d', intensity: 9, distance: 6, height: 0.7, flicker: 0.05 }, build() {
     const wax = paint('#e9dcc0', { rough: 0.5 })
     const result = group(rod(0.17, 0.02, iron(), 0, 0.01, 0))
     for (const [x, z, h] of [[0, 0, 0.26], [0.09, 0.05, 0.17], [-0.07, 0.08, 0.12]] as const) {
@@ -179,7 +179,7 @@ const RAW: PropAsset[] = [
     }
     return result
   } },
-  { id: 'light.moonstone', name: 'Glowing Crystal', group: 'light', height: 0.9, footprint: { blocks: 'movement', x: 0.4, y: 0.4, round: true }, lamp: { color: '#6fd0ff', intensity: 18, distance: 9, height: 0.95, flicker: 0.02 }, build() {
+  { id: 'light.moonstone', name: 'Glowing Crystal', group: 'light', tags: ['stone', 'magic', 'nature'], height: 0.9, footprint: { blocks: 'movement', x: 0.4, y: 0.4, round: true }, lamp: { color: '#6fd0ff', intensity: 18, distance: 9, height: 0.95, flicker: 0.02 }, build() {
     const crystal = paint('#7fd8ff', { glow: 1.3, rough: 0.15, noise: 0.3, scale: 5 })
     const result = group(mesh(new DodecahedronGeometry(0.34, 0).scale(1, 0.4, 1), paint('#4a4d55', { rough: 1 }), 0, 0.08, 0))
     for (const [x, z, h, tilt] of [[0, 0, 0.8, 0.05], [0.16, 0.06, 0.5, 0.35], [-0.13, 0.1, 0.42, -0.4], [0.02, -0.16, 0.36, 0.1]] as const) {
@@ -189,9 +189,9 @@ const RAW: PropAsset[] = [
     }
     return result
   } },
-  { id: 'tree.oak', name: 'Oak', group: 'tree', height: 3.4, footprint: { blocks: 'movement', x: 0.45, y: 0.45, round: true }, build: () => tree('oak') },
-  { id: 'tree.pine', name: 'Pine', group: 'tree', height: 4, footprint: { blocks: 'movement', x: 0.45, y: 0.45, round: true }, build: () => tree('pine') },
-  { id: 'tree.dead', name: 'Dead Tree', group: 'tree', height: 2.6, footprint: { blocks: 'movement', x: 0.45, y: 0.45, round: true }, build: () => tree('dead') },
+  { id: 'tree.oak', name: 'Oak', group: 'tree', tags: ['nature'], height: 3.4, footprint: { blocks: 'movement', x: 0.45, y: 0.45, round: true }, build: () => tree('oak') },
+  { id: 'tree.pine', name: 'Pine', group: 'tree', tags: ['nature'], height: 4, footprint: { blocks: 'movement', x: 0.45, y: 0.45, round: true }, build: () => tree('pine') },
+  { id: 'tree.dead', name: 'Dead Tree', group: 'tree', tags: ['nature', 'ruin'], height: 2.6, footprint: { blocks: 'movement', x: 0.45, y: 0.45, round: true }, build: () => tree('dead') },
 ]
 /** Each prop becomes one mesh per material. */
 export const PROPS: PropAsset[] = RAW.map((asset) => ({ ...asset, build: () => mergeByMaterial(asset.build()) }))

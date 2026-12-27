@@ -4,6 +4,9 @@ import { Catalog, type PoseName } from '@fukuro/render'
 import { BASE_ASSETS } from '../src/index.ts'
 
 const catalog = new Catalog(BASE_ASSETS)
+test('everything that can be put down has words to find it by', () => {
+  expect(catalog.list('prop', 'light', 'tree').filter((asset) => !asset.tags?.length).map((asset) => asset.id)).toEqual([])
+})
 const count = (object: Object3D) => { let n = 0; object.traverse((c) => { if (c instanceof Mesh) n++ }); return n }
 
 test.each(catalog.list('prop', 'light', 'tree').map((a) => [a.id]))('%s stands on the floor, is as tall as it says and cheap to draw', (id) => {

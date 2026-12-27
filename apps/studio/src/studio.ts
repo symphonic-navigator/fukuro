@@ -59,6 +59,7 @@ export const code = openCode(gameCode.code, {
 const ENGINE_IDS = new Set([...BASE_ASSETS, ...HERO_ASSETS].map((asset) => asset.id))
 /** Things of the game may not take the place of those of the engine, or of each other. */
 export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS, code.assets.filter(({ id }, i, all) => !ENGINE_IDS.has(id) && all.findIndex((it) => it.id === id) === i))
+export const isOwn = (asset: string): boolean => !ENGINE_IDS.has(asset)
 /** Tells this page apart from others that are open. */
 export const PAGE = Math.random().toString(36).slice(2, 10)
 const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], shows: [] }
@@ -208,6 +209,8 @@ export class Studio {
     write: (scene) => writeScene(scene, this.album.lasting ? () => undefined : this.album.find),
   })
   readonly review = new Review({ content, library, catalog, scripts: ownMusic.scripts, code }, () => this.#changed())
+  /** Another scene shall be opened, but this one is not saved. */
+  leaving: { file: string | null; then?: (() => void) | undefined } | null = null
   /** Somebody else has written the file since it was opened, and now it would be overwritten. */
   conflict: string | null = null
   constructor({ notes = pageStore, about }: { notes?: Notes; about?(): Record<string, unknown> } = {}) {
@@ -733,6 +736,26 @@ export class Studio {
     this.music.box.lists = lists
     for (const problem of problems) console.warn(`music/${problem}`)
     this.#changed()
+  }
+  /** Opens another scene. Asks first if something would get lost. */
+  async go(file: string | null, then?: () => void): Promise<void> {
+    if (this.editor.dirty && this.mode === 'edit') {
+      this.leaving = { file, then }
+      return this.#changed()
+    }
+    this.leaving = null
+    await this.openScene(file)
+    then?.()
+  }
+  /** The answer to that question. */
+  async leaveNow(save: boolean): Promise<void> {
+    const { leaving } = this
+    this.leaving = null
+    if (save) await this.saveScene()
+    this.#changed()
+    if (!leaving || (save && this.editor.dirty)) return
+    await this.openScene(leaving.file)
+    leaving.then?.()
   }
   async openScene(file: string | null): Promise<void> {
     const read = file === null ? { ok: true as const, scene: EMPTY, pictures: {} } : readScene(this.scenes[file] ?? '', content)

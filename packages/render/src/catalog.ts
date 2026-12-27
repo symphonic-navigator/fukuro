@@ -23,7 +23,7 @@ export interface Figure {
   /** Which way it falls when it goes down. Without it: on its back. */
   falls?: 'back' | 'side'
 }
-interface Common { id: string; name: string }
+interface Common { id: string; name: string; /** Words to find it by, such as "furniture" or "wood". The Studio makes filters from them. */ tags?: readonly string[] }
 export interface WallAsset extends Common { group: 'wall' | 'door'; footprint: Footprint; build(length: number, thickness: number): Object3D }
 export interface PropAsset extends Common { group: 'prop' | 'light' | 'tree' | 'thing'; footprint: Footprint; height: number; lamp?: LampInfo; build(): Object3D }
 /** A storey or a bridge, with its top at 0. `below`: how far down the ground is. Everything in units. */

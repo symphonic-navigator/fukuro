@@ -1,0 +1,81 @@
+// Everything that can be put into a scene, as data: for the list on the left, and for the search over everything.
+import { prepare, SceneSchema, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import type { Asset, Catalog, Wish } from '@fukuro/render'
+import { look, type Content } from '@fukuro/rules'
+import { hero, HEROES } from '@fukuro/rules-data'
+import type { Story } from '@fukuro/story'
+import type { Tool } from './editor.ts'
+import { lookOf } from './game/looks.ts'
+import { thingsOf } from './story/names.ts'
+
+export interface Thing {
+  /** Stays the same, so that it can be remembered. */
+  key: string
+  name: string
+  group: Group
+  about: string
+  /** More to find it by. */
+  words: string
+  /** For filters. */
+  tags: string[]
+  /** A few letters at the end of the line. */
+  extra?: string
+  tool: Tool
+  /** What its picture shows. */
+  wish?: () => Wish | null
+}
+/** The groups, in the order in which they are shown. The second value: open from the beginning. */
+export const GROUPS = {
+  Heroes: true, Monsters: true, 'Walls and doors': true, 'Floors and ways up': false, 'Doors, chests and engines': false, 'Places for enemies': false,
+  Lamps: true, Things: true, Trees: false, 'Areas and secrets': true, 'Of the story': true,
+} as const
+export type Group = keyof typeof GROUPS
+
+export const challenge = (cr: number | undefined): string => `CR ${cr === undefined ? '?' : cr >= 1 ? cr : cr === 0.5 ? '½' : cr === 0.25 ? '¼' : `1/${Math.round(1 / cr)}`}`
+/** How somebody looks with what they carry. */
+export function wishFor(entry: Omit<SceneCreature, 'key' | 'at'>, content: Content): Wish | null {
+  const scene = SceneSchema.parse({ name: 'Picture', size: [4, 4], creatures: [{ ...entry, key: 'one', at: [1, 1] }] })
+  const { state, ids } = prepare(scene, content, { seed: 1 })
+  return { look: look(state, content, (w) => lookOf(w, ids['one']!)) }
+}
+
+/** `level` of the heroes. `own`: whether an asset comes from the game and not from the engine. */
+export function thingsToPlace({ content, catalog, story, level, own = () => false }: { content: Content; catalog: Catalog; story: Story<StoryWorld> | null; level: number; own?: (asset: string) => boolean }): Thing[] {
+  const list: Thing[] = []
+  const add = (group: Group, key: string, name: string, about: string, tool: Tool, more: Partial<Thing> = {}) => list.push({ key, name, group, about, tool, ...more, tags: more.tags ?? [], words: `${more.words ?? ''} ${(more.tags ?? []).join(' ')} ${group} ${about}`.trim() })
+  const asset = (group: Group, a: Asset, about: string, tool: Tool, more: Partial<Thing> = {}) =>
+    add(group, `${tool.type}:${a.id}`, a.name, about, tool, { words: a.id, tags: [...(a.tags ?? []), ...(own(a.id) ? ['this game'] : [])], wish: () => ({ asset: a.id }), ...more })
+
+  for (const [kind, { name, about }] of Object.entries(HEROES)) {
+    const entry = { hero: hero(kind, level) } as Omit<SceneCreature, 'key' | 'at'>
+    add('Heroes', `hero:${kind}`, name, about, { type: 'creature', entry }, { extra: kind === 'two-handed-fighter' ? 'greataxe' : kind, words: kind, wish: () => wishFor(entry, content) })
+  }
+  for (const m of [...content.ofKind('creature')].sort((a, b) => (a.cr ?? 0) - (b.cr ?? 0) || (a.name < b.name ? -1 : 1))) {
+    const entry = { monster: m.id } as Omit<SceneCreature, 'key' | 'at'>
+    const cr = challenge(m.cr)
+    add('Monsters', `monster:${m.id}`, m.name, m.text ?? '', { type: 'creature', entry }, { extra: cr, words: `${cr} ${m.id}`, tags: [m.type, m.size], wish: () => wishFor(entry, content) })
+  }
+  for (const a of catalog.list('wall', 'door')) asset('Walls and doors', a, 'Drag a line through the scene', { type: 'wall', asset: a.id })
+  for (const a of catalog.list('deck')) asset('Floors and ways up', a, 'Drag a rectangle: a floor above the ground, on which one can stand and walk', { type: 'floor', asset: a.id }, { extra: 'floor' })
+  for (const a of catalog.list('stairs')) if (!/(ladder|rope)$/.test(a.id)) asset('Floors and ways up', a, 'Drag from the lower end to the upper end', { type: 'stairs', asset: a.id })
+  add('Floors and ways up', 'link:ladder', 'Ladder', 'Drag from the lower end to the upper end', { type: 'link', kind: 'ladder' }, { wish: () => ({ asset: 'stairs.ladder' }) })
+  add('Floors and ways up', 'link:rope', 'Rope', 'Drag from the lower end to the upper end', { type: 'link', kind: 'rope' }, { wish: () => ({ asset: 'stairs.rope' }) })
+  add('Floors and ways up', 'link:jump', 'A jump', 'Drag from here to there: whoever is told to can jump across', { type: 'link', kind: 'jump' })
+  for (const a of catalog.list('door')) asset('Doors, chests and engines', a, 'Drag a line. It opens, shuts and can be locked', { type: 'door', asset: a.id }, { extra: 'opens' })
+  for (const [kind, id, name, about] of [
+    ['trapdoor', 'door.hatch', 'Trapdoor', 'Click into the scene. Whoever stands on it when it opens falls'],
+    ['chest', 'prop.chest', 'Chest', 'With what you put into it, or with what the party has at home'],
+    ['lever', 'prop.lever', 'Lever', 'Opens or shuts something else, or does something in a fight'],
+    ['barrel', 'prop.barrel', 'Barrel to break', 'Whoever breaks it gets what is in it'],
+    ['device', 'prop.catapult', 'Catapult', 'Whoever stands beside it can use it in a fight'],
+    ['device', 'prop.altar', 'Altar', 'For a ritual that takes several rounds'],
+  ] as const) add('Doors, chests and engines', `object:${id}`, name, about, { type: 'object', kind, asset: id }, { extra: 'works', wish: () => ({ asset: id }) })
+  for (const m of content.ofKind('meaning')) add('Places for enemies', `place:${m.id}`, m.name, m.text ?? '', { type: 'place', means: m.id.slice('meaning.'.length) }, { extra: 'place' })
+  add('Places for enemies', 'camp', 'Camp', 'Where the party rests and changes who comes along', { type: 'camp' })
+  for (const [group, kind] of [['Lamps', 'light'], ['Things', 'prop'], ['Trees', 'tree']] as const) for (const a of catalog.list(kind)) asset(group, a, 'Click into the scene to place it', { type: 'prop', asset: a.id })
+  add('Areas and secrets', 'rough', 'Rough ground', 'Paint squares that cost double to cross', { type: 'rough' })
+  add('Areas and secrets', 'music', 'Music area', 'Drag a rectangle: inside of it another music plays', { type: 'music' })
+  add('Areas and secrets', 'secret', 'Hidden thing', 'A secret door, a trap, a treasure: the heroes have to notice it or search for it', { type: 'secret' })
+  for (const t of thingsOf(story)) add('Of the story', `spot:${t.value}`, t.label, `A mark that opens ${t.value}`, { type: 'spot', opens: t.value }, { extra: 'mark' })
+  return list
+}

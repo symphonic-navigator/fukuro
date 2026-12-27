@@ -1,6 +1,7 @@
 // Small pieces every panel uses.
 import type { CountedPart, Leaning } from '@fukuro/rules'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Chooser } from './Chooser.tsx'
 
 export const signed = (n: number): string => (n < 0 ? `−${-n}` : `+${n}`)
 /** The parts of a number. What doesn't count, because something better of its kind is there, is struck out. */
@@ -35,15 +36,29 @@ export function Section({ title, children, open = true }: { title: ReactNode; ch
     </details>
   )
 }
+/** Longer lists than this get a search. */
+const LONG = 14
 export interface Choice { value: string; label: string; title?: string }
 export function Pick({ value, options, onPick, empty, label }: { value: string; options: Choice[]; onPick: (value: string) => void; empty?: string; label?: string }) {
   const known = options.some((o) => o.value === value)
+  if (options.length > LONG) return <LongPick value={value} options={options} onPick={onPick} empty={empty} label={label} />
   return (
     <select className="field" value={value} aria-label={label} onChange={(e) => onPick(e.target.value)}>
       {empty !== undefined && <option value="">{empty}</option>}
       {!known && value !== '' && <option value={value}>{value}</option>}
       {options.map((o) => <option key={o.value} value={o.value} title={o.title}>{o.label}</option>)}
     </select>
+  )
+}
+function LongPick({ value, options, onPick, empty, label }: { value: string; options: Choice[]; onPick: (value: string) => void; empty: string | undefined; label: string | undefined }) {
+  const [open, setOpen] = useState(false)
+  const now = options.find((o) => o.value === value)?.label ?? (value || empty || '')
+  const entries = [...(empty === undefined ? [] : [{ value: '', label: empty, title: undefined }]), ...options].map((o) => ({ key: o.value, name: o.label, words: `${o.value} ${o.title ?? ''}`, kind: o.value === value && value !== '' ? 'chosen' : '', act: () => { if (o.value !== value) onPick(o.value) } }))
+  return (
+    <>
+      <button type="button" className="field flex items-center justify-between gap-2 text-left" aria-haspopup="dialog" aria-label={`${label ?? 'Choose'}: ${now}`} onClick={() => setOpen(true)}><span className="truncate">{now}</span><span aria-hidden className="text-dim">⌕</span></button>
+      {open && <Chooser title={label ?? 'Choose'} entries={entries} onClose={() => setOpen(false)} />}
+    </>
   )
 }
 export function Dialog({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {

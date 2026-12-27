@@ -6,6 +6,29 @@ import type { Look } from './view.ts'
 
 /** Pictures per second. The stage behind it needs the graphics chip too. */
 const RATE = 30
+/** A room with a warm and a cold light, for a figure or a thing that stands alone, and something for metal to mirror. */
+export function lightRoom(renderer: WebGPURenderer, scene: Scene): void {
+  renderer.toneMapping = ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.25
+  renderer.setClearColor(0x000000, 0)
+  const key = new DirectionalLight('#ffe2b8', 3.4)
+  key.position.set(2.5, 3.5, 4)
+  const rim = new DirectionalLight('#8fb4ff', 3.2)
+  rim.position.set(-3, 3, -3.5)
+  scene.add(key, rim, new HemisphereLight('#a9b8d8', '#4a3428', 1.1))
+  const room = new Scene()
+  room.background = new Color('#2a2028')
+  for (const [color, level, x, y, z, size] of [['#fff0d8', 4, 5, 4, 5, 5], ['#7f9cff', 3, -6, 3, -3, 5], ['#c8d4ff', 2, 0, 8, 0, 8]] as const) {
+    const panel = new Mesh(new PlaneGeometry(size, size), new MeshBasicNodeMaterial({ side: 2, color: new Color(color).multiplyScalar(level) }))
+    panel.position.set(x, y, z)
+    panel.lookAt(0, 0, 0)
+    room.add(panel)
+  }
+  const generator = new PMREMGenerator(renderer)
+  scene.environment = generator.fromScene(room, 0.05).texture
+  scene.environmentIntensity = 0.7
+  generator.dispose()
+}
 export class Booth {
   readonly canvas: HTMLCanvasElement
   #renderer: WebGPURenderer
@@ -37,16 +60,9 @@ export class Booth {
     this.#renderer = renderer
     this.canvas = renderer.domElement
     this.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab'
-    renderer.setClearColor(0x000000, 0)
-    renderer.toneMapping = ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.25
-    const key = new DirectionalLight('#ffe2b8', 3.4)
-    key.position.set(2.5, 3.5, 4)
-    const rim = new DirectionalLight('#8fb4ff', 3.2)
-    rim.position.set(-3, 3, -3.5)
+    lightRoom(renderer, this.#scene)
     const plate = new Mesh(new CylinderGeometry(0.52, 0.58, 0.07, 48).translate(0, -0.035, 0), new MeshStandardNodeMaterial({ color: '#4a3336', roughness: 0.6, metalness: 0.2 }))
-    this.#scene.add(key, rim, new HemisphereLight('#a9b8d8', '#4a3428', 1.1), plate, this.#turntable)
-    this.#light()
+    this.#scene.add(plate, this.#turntable)
     this.#observer = new ResizeObserver(() => this.#resize())
     this.canvas.addEventListener('pointerdown', (e) => {
       let x = e.clientX
@@ -57,21 +73,6 @@ export class Booth {
       this.canvas.addEventListener('pointerup', up)
       this.canvas.addEventListener('pointercancel', up)
     })
-  }
-  /** Something for the metal to mirror. */
-  #light(): void {
-    const room = new Scene()
-    room.background = new Color('#2a2028')
-    for (const [color, level, x, y, z, size] of [['#fff0d8', 4, 5, 4, 5, 5], ['#7f9cff', 3, -6, 3, -3, 5], ['#c8d4ff', 2, 0, 8, 0, 8]] as const) {
-      const panel = new Mesh(new PlaneGeometry(size, size), new MeshBasicNodeMaterial({ side: 2, color: new Color(color).multiplyScalar(level) }))
-      panel.position.set(x, y, z)
-      panel.lookAt(0, 0, 0)
-      room.add(panel)
-    }
-    const generator = new PMREMGenerator(this.#renderer)
-    this.#scene.environment = generator.fromScene(room, 0.05).texture
-    this.#scene.environmentIntensity = 0.7
-    generator.dispose()
   }
   /** Shows the picture inside of an element, until `leave`. */
   enter(element: HTMLElement): void {
