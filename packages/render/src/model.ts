@@ -176,7 +176,9 @@ const BLEND = 0.16
 /** What makes one figure of a model different from the next: other colors, and things that sit on a bone, in the place where they are on the model as it stands in the file. */
 export interface Dress { tints?: Tints; wears?: { bone: string; thing: Object3D }[]; /** Stands more quietly: this share of the movements while idle. */ calm?: number }
 /** A new figure from the model. `right` and `left` are what it holds: grip at the origin, pointing up (+y). */
-export function modelFigure(model: Model, held: { right?: Object3D | null; left?: Object3D | null; both?: boolean } = {}, size = 1, dress: Dress = {}): Figure {
+/** Whoever does one of these has a hand free for something that stands beside them. */
+const CALM: ReadonlySet<PoseName> = new Set(['idle', 'talk', 'hurt'])
+export function modelFigure(model: Model, held: { right?: Object3D | null; left?: Object3D | null; both?: boolean; /** A long thing that stands beside whoever holds it, such as a staff. */ stands?: boolean } = {}, size = 1, dress: Dress = {}): Figure {
   const { tints = {}, wears = [] } = dress
   const { info } = model
   const object = new Group()
@@ -215,7 +217,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
   const hipsBefore = new Vector3()
   const [turn, place] = [new Quaternion(), new Vector3()]
   const [inverse, atRight, atLeft] = [new Matrix4(), new Matrix4(), new Matrix4()]
-  const carry = held.both && info.carry ? new Vector3(...info.carry).normalize() : null
+  const carry = held.stands ? new Vector3(-0.12, 1, 0.1).normalize() : held.both && info.carry ? new Vector3(...info.carry).normalize() : null
   /** How far the weapon has gone over to being carried, and how far it was when the pose changed. */
   let [carried, carriedBefore] = [0, 0]
   const holdThings = () => {
@@ -256,7 +258,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
         ;[last, since] = [name, seconds]
       }
       const share = before.size === 0 ? 1 : Math.min(1, (seconds - since) / BLEND)
-      carried = MathUtils.lerp(carriedBefore, name === 'walk' ? 1 : 0, share)
+      carried = MathUtils.lerp(carriedBefore, name === 'walk' || (held.stands && CALM.has(name)) ? 1 : 0, share)
       const at = clipTime(use, clip.duration, info.poses[name] ? name : 'idle', t)
       const middle = dress.calm !== undefined && use === info.poses.idle ? middleOf(clip) : null
       for (const track of clip.tracks) {

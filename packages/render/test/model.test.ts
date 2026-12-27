@@ -63,6 +63,18 @@ test('a two-handed weapon is carried still while its owner walks, and glides the
     expect(points()).toBeCloseTo(-1)
   }
 })
+test('a staff stands upright beside its owner, except in a blow', () => {
+  const staff = new Object3D()
+  const figure = modelFigure(source(), { right: staff, both: true, stands: true })
+  const up = () => new Vector3(0, 1, 0).applyQuaternion(staff.quaternion).y
+  for (const pose of ['idle', 'walk', 'talk'] as const) {
+    figure.pose(pose, 3)
+    expect(up()).toBeGreaterThan(0.95)
+  }
+  figure.pose('swing', 0)
+  figure.pose('swing', 1)
+  expect(up()).toBeLessThan(0.9)
+})
 test('from one pose to the next the bones glide', () => {
   const figure = modelFigure(source())
   const hand = figure.object.getObjectByName('Right')!

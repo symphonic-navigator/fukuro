@@ -68,8 +68,9 @@ export interface LandAsset extends Common {
 }
 export interface LandScape {
   object: Object3D
-  /** Called before each picture, with the lamps that stand in the scene, and with everybody on it. */
-  update(now: number, camera: PerspectiveCamera, lamps: PointLight[], people?: { x: number; y: number; height: number }[]): void
+  /** Called before each picture, with the lamps that stand in the scene, and with everybody on it. `leads`: whom the player is looking after
+   *  just now. A wall in front of that one makes way, a wall behind stays. */
+  update(now: number, camera: PerspectiveCamera, lamps: PointLight[], people?: { x: number; y: number; height: number; leads?: boolean }[]): void
   /** How large the picture of the scene is drawn: its share of the canvas on each side. Pictures of your own, such as a reflection,
    *  need not be finer. Called once before the first picture, and whenever it changes. */
   resize?(share: number): void

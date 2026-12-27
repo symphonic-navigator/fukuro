@@ -110,7 +110,7 @@ function hero(id: string, name: string, file: string, info: ModelInfo, standInId
       if (!model) return standIn.build({ ...look, asset: standIn.id })
       const kind = (look['weapon'] as string | null | undefined) ?? null
       const thing = kind ? heldWeapon(kind, (look['weaponGlow'] as string | null | undefined) ?? undefined) : null
-      return modelFigure(model, kind === 'bow' ? { left: thing } : { right: thing, both: kind !== null && TWO_HANDED.has(kind) }, sizeOf(look), dressed(model, look))
+      return modelFigure(model, kind === 'bow' ? { left: thing } : { right: thing, both: kind !== null && TWO_HANDED.has(kind), stands: kind === 'staff' }, sizeOf(look), dressed(model, look))
     },
   }
 }
