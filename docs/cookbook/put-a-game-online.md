@@ -9,6 +9,7 @@ Use this when somebody shall play a game without the Studio: in the browser, on 
 | `game.yaml` | `version`: raise it with every release |
 | `icon.png` | A square picture, best 512 × 512, at least 192. Not needed: without it one is drawn |
 | `title.jpg` | What shows at once, while the game loads: a picture of its title without words, 1920 × 1080, at most 0.6 MB. Also `title.webp` or `title.png`. Not needed: without it the name of the game shows |
+| `licenses/*.txt` | What others may do with it: [say-what-may-be-done-with-a-game.md](say-what-may-be-done-with-a-game.md) |
 | `code/screens/` | Its own title, intro, pause, game over and credits: [add-a-screen.md](add-a-screen.md). Not needed |
 | `player/` | What comes out. It is written anew each time, so never put anything of your own there, and keep it out of git |
 
@@ -49,6 +50,7 @@ What a finished game has without your doing anything:
 | Touch, mouse, keyboard, controller | One tap acts, two fingers turn and zoom, a long press shows numbers |
 | Offline | After the first visit it needs no network |
 | Install | A button where the browser can do it. On an iPhone or iPad a guide with pictures |
+| Licenses | Options, About, "Rules and licenses": the texts of the game, then the engine, the rules and all libraries. Also a file beside the page, `licenses-….txt` |
 | Sandbox | The game cannot reach the network, the keys for painters, or other pages. The page around it asks before money is spent |
 
 ## Check

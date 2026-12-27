@@ -78,6 +78,22 @@ test('until the game has drawn itself there is its name, or its picture, and a s
     await expect(pack(gameFolder(game))).rejects.toThrow(/too much for what has to show at once/)
   } finally { rmSync(own) }
 }, 120_000)
+test('all licenses go along: those of the game, the engine, the rules, the fonts and every library in it', async () => {
+  const licenses = async (): Promise<string> => { const { files, game: about } = await pack(gameFolder(game)); expect(about.licenses).toMatch(/^licenses-[0-9a-f]{10}\.txt$/); return String(files.get(about.licenses)) }
+  const plain = text(built.game.licenses)
+  expect(manifest().files).toContain(built.game.licenses)
+  for (const words of ['Mozilla Public License Version 2.0', 'https://github.com/symphonic-navigator/fukuro', 'OPEN GAME LICENSE Version 1.0a', 'SIL OPEN FONT LICENSE']) expect(plain.toLowerCase()).toContain(words.toLowerCase())
+  for (const library of ['three', 'react', 'react-dom', 'zod', '@fontsource/alegreya-sans', '@fontsource/grenze-gotisch', 'tailwindcss']) expect(plain).toMatch(new RegExp(`^${library} \\d[^\\n]*\\(`, 'm'))
+  expect(plain).not.toContain('@fukuro/')
+  mkdirSync(join(game, 'licenses'))
+  writeFileSync(join(game, 'licenses/2-music.txt'), 'Ask the band.')
+  writeFileSync(join(game, 'licenses/1-story-and-dialogues.txt'), 'Share alike.')
+  writeFileSync(join(game, 'licenses/notes.md'), 'Not for players.')
+  const own = await licenses()
+  expect(own.indexOf('The Göbel & <Sons>: story and dialogues')).toBeLessThan(own.indexOf('The Göbel & <Sons>: music'))
+  expect(own).toContain('Ask the band.')
+  expect(own).not.toContain('Not for players.')
+}, 120_000)
 test('the frame never gets the origin of the page', () => {
   const shell = text([...built.files.keys()].find((name) => /^shell-.*\.js$/.test(name))!)
   const allowed = [...shell.matchAll(/["'`](allow-scripts[^"'`]*)["'`]/g)].map(([, it]) => it)

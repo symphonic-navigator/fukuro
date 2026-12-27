@@ -146,3 +146,5 @@ What the engine can bend and how: [docs/stress-test.md](docs/stress-test.md).
 ## License
 
 Engine and app code: [MPL 2.0](LICENSE). The rules content in `packages/rules-data/content`: [Open Game License 1.0a](packages/rules-data/OGL.txt).
+
+A packed game carries all licenses with it, those of its libraries too: [recipe](docs/cookbook/say-what-may-be-done-with-a-game.md).

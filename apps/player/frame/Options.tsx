@@ -1,5 +1,4 @@
 // The options every game has. They count at once and are kept.
-import license from 'virtual:rules-license'
 import { useState, type ReactNode } from 'react'
 import { restart } from '../../studio/src/storage.ts'
 import { DEFAULTS, type Settings } from '../../studio/src/studio.ts'
@@ -60,14 +59,26 @@ export function Options(all: Shown & { onReports: () => void }) {
                 <button className="btn" onClick={() => { void player.hide(true); setTimeout(() => void player.hide(document.hidden), 5000) }}>Five seconds in the background</button>
               </div>
             </details>
-            <details><summary className="btn">Rules and licenses</summary>
-              <p className="py-2">The engine is free software under the MPL 2.0. The rules it plays by are Open Game Content under the license below. The fonts Alegreya Sans and Grenze Gotisch are under the SIL Open Font License 1.1.</p>
-              <pre>{license}</pre>
-            </details>
+            <Licenses read={() => around.link.ask<ArrayBuffer>({ do: 'file', name: game.licenses })} />
           </>
         )}
       </div>
       {['Picture', 'Sound', 'Game'].includes(tab) && <button className="btn reset" onClick={() => studio.set(DEFAULTS)}>Back to the defaults</button>}
     </Sheet>
+  )
+}
+/** Read only when somebody wants to: it is long. */
+function Licenses({ read }: { read: () => Promise<ArrayBuffer> }) {
+  const [text, setText] = useState('Loading')
+  const [asked, setAsked] = useState(false)
+  const open = () => {
+    if (asked) return
+    setAsked(true)
+    read().then((bytes) => setText(new TextDecoder().decode(bytes)), () => { setText('The licenses cannot be reached at the moment. Close this and open it again.'); setAsked(false) })
+  }
+  return (
+    <details onToggle={(event) => { if (event.currentTarget.open) open() }}><summary className="btn">Rules and licenses</summary>
+      <pre aria-live="polite">{text}</pre>
+    </details>
   )
 }
