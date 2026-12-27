@@ -1,6 +1,7 @@
 // The world while nobody fights: who stands where, who walks, what is open. One order comes in, the next world comes out.
 // Time runs in beats, ten to a second. No clock and no chance in here, so the same orders always give the same world.
 import { addItem, change, container, COPPER, execute, look, sizeOf, SPACE, type BattleMap, type Content, type GameEvent, type GameState, type Point } from '@fukuro/rules'
+import { MONSTERS } from './sides.ts'
 import { along, CELLS, findWay, placeNear, sees, steer, WALKER, type Ground, type Location, type Now, type ObjectStates, type Walker, type Way, type WayQuery } from '@fukuro/world'
 import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { statesOf } from './ground.ts'
@@ -222,14 +223,16 @@ function keysOf(world: StoryWorld, scene: Scene): string[] {
   const held = new Set(Object.values(world.game.items).filter((i) => belongsToParty(world.game, i)).map((i) => i.base))
   return scene.objects.filter((o) => o['key-item'] !== undefined && held.has(o['key-item'])).map((o) => o.key)
 }
-/** Everybody who can be walked into: `without` are those who make room. */
+/** Everybody who can be walked into: `without` are those who walk, and their own. Whoever is no enemy lets heroes through, so nobody ever locks the party in. */
 export function nowOf(world: StoryWorld, content: Content, without: Iterable<string> = []): Now {
   const out = new Set(without)
+  const peaceful = (id: string) => world.game.creatures[id]?.side !== MONSTERS
+  const friends = out.size > 0 && [...out].every(peaceful)
   return {
     objects: world.objects,
     others: look(world.game, content, (w) => Object.entries(world.places).flatMap(([id, at]) => {
       const c = world.game.creatures[id]
-      return !c || c.dead || out.has(id) ? [] : [{ at, radius: SPACE[sizeOf(w, id)] * 0.4 }]
+      return !c || c.dead || out.has(id) ? [] : [{ at, radius: SPACE[sizeOf(w, id)] * 0.4, ...(friends && peaceful(id) ? { yields: true } : {}) }]
     })),
   }
 }

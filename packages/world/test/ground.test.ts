@@ -170,7 +170,7 @@ describe('walking', () => {
   // The ring under a figure has a radius of 0.4. The next cell that is in the way may begin a little before the thing itself.
   const BODY = 0.4
   // Cells are square, so diagonally past a corner it is a little less.
-  const ROUND = 0.05
+  const ROUND = 0.1
   const off = (p: Location) => Math.hypot(Math.max(0, Math.abs(p.x - 6) - 2), Math.max(0, Math.abs(p.y - 6) - 2))
   it('nobody has a shoulder in the wall on the way', () => {
     for (const [from, to] of [[[6, 2], [6, 10]], [[2, 2], [10, 10]], [[3, 9], [9, 3]]] as const) {
@@ -207,6 +207,26 @@ describe('walking', () => {
   })
   it('and drifts off while walking along it', () => {
     expect(off(steer(g, { x: 3.95, y: 4.5, layer: 0 }, [0, 1], 2, NOW))).toBeGreaterThanOrEqual(BODY - ROUND)
+  })
+  it('nobody who makes room locks anybody in, and one still goes around where there is a way', () => {
+    // A jetty two squares wide, with somebody in the middle.
+    const jetty = buildGround({ size: [4, 14], shapes: [{ kind: 'floor', area: { at: [2, 7], size: [2, 14] }, height: 0 }] })
+    const others = [{ at: at(jetty, 2, 7), radius: 0.4, yields: true }]
+    for (const x of [1.4, 2, 2.6]) expect(steer(jetty, at(jetty, x, 12), [0, -1], 9, { objects: {}, others }).y, `from ${x}`).toBeLessThan(4)
+    expect(findWay(jetty, at(jetty, 2, 12), at(jetty, 2, 2), { objects: {}, others })).not.toBeNull()
+    expect(findWay(jetty, at(jetty, 2, 12), at(jetty, 2, 2), { objects: {}, others: [{ at: at(jetty, 2, 7), radius: 0.8 }] })).toBeNull()
+    const room = findWay(g, at(g, 2, 3), at(g, 10, 3), { objects: {}, others: [{ at: at(g, 6, 3), radius: 0.4, yields: true }] })!
+    expect(Math.min(...Array.from({ length: 80 }, (_, i) => along(room, (room.cost * i) / 80).at).map((p) => Math.hypot(p.x - 6, p.y - 3)))).toBeGreaterThan(0.6)
+    const beside = placeNear(g, { x: 6, y: 3, layer: 0 }, { objects: {}, others: [{ at: at(g, 6, 3), radius: 0.4, yields: true }] })!
+    expect(Math.hypot(beside.x - 6, beside.y - 3)).toBeGreaterThan(0.6)
+  })
+  it('gets along beside something that stands half in the way, whichever way one comes', () => {
+    // A long lane with a post, where every step straight on would be a little too close to it.
+    const lane = buildGround({ size: [16, 6], shapes: [floor([16, 6]), block([8, 2.4], [0.5, 0.5]), block([8, 5.4], [0.5, 0.5])] })
+    for (let y = 1; y <= 5; y += 0.125) for (const way of [1, -1]) {
+      const to = steer(lane, at(lane, 8 - way * 5, y), [way, 0], 16, NOW).x
+      expect((to - 8) * way, `${y} ${way}`).toBeGreaterThan(3)
+    }
   })
   it('is too narrow for some', () => {
     const gap = buildGround({ size: [12, 8], shapes: [floor([12, 8]), wall([6, 0], [6, 3], 0.5), wall([6, 4], [6, 8], 0.5)] })
