@@ -122,6 +122,8 @@ export class Tale {
   /** The next click attacks. */
   armed = false
   journalOpen = false
+  /** Shows the next piece of a conversation, while more was said than fits. Null: everything is in sight. */
+  readOn: (() => void) | null = null
   /** The window with the bag, a chest or a shop. */
   goods: Counter | null = null
   /** The window in which one rests and says who comes along. */
