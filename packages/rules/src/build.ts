@@ -48,6 +48,8 @@ export const HeroSpecSchema = z.strictObject({
   leanings: z.record(z.string(), z.number()).optional(),
   /** What texts call them. Without it: they. */
   pronoun: z.enum(PRONOUNS).optional(),
+  /** What they look and sound like, for whoever draws them. The rules never read it. */
+  looks: z.record(z.string(), z.string()).optional(),
 })
 export type HeroSpec = z.infer<typeof HeroSpecSchema>
 
@@ -80,7 +82,7 @@ export function addHero(w: World, spec: HeroSpec, taken?: Taken): string {
     progressions: spec.classes.map((c) => ({ id: c.id, level: c.level, archetypes: [...(c.archetypes ?? [])], choices: structuredClone(c.choices ?? {}) })),
     feats: [...(spec.feats ?? [])], skills: { ...spec.skills }, raised: [...(spec.raised ?? [])], experience: spec.experience ?? 0, spellbooks: {}, side: spec.side ?? 'heroes', controller: spec.controller ?? 'player', link: spec.link ?? null,
     leanings: Object.fromEntries(leanings.map(([leaning, value]) => [leaning.id, freshLean(leaning, value)])),
-    ...(spec.pronoun ? { pronoun: spec.pronoun } : {}),
+    ...(spec.pronoun ? { pronoun: spec.pronoun } : {}), ...(spec.looks ? { looks: { ...spec.looks } } : {}),
   }
   w.touch()
   syncFeatures(w, id)

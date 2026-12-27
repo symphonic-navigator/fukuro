@@ -1,0 +1,90 @@
+// A new hero from a few decisions: somebody picks a kind and some scores, and wishes in an order do the rest.
+import { addHero, buildFaults, splitChoice, type HeroSpec, type ItemSpec } from './build.ts'
+import { change } from './commands.ts'
+import type { Content } from './content.ts'
+import { openPicks } from './level.ts'
+import { ABILITIES, type Ability } from './schema.ts'
+import { newGame } from './state.ts'
+import type { World } from './world.ts'
+
+/** What it costs to buy a score, by the usual table. */
+export const SCORE_COST: Readonly<Record<number, number>> = { 7: -4, 8: -2, 9: -1, 10: 0, 11: 1, 12: 2, 13: 3, 14: 5, 15: 7, 16: 10, 17: 13, 18: 17 }
+export type HeroScores = Record<Ability, number>
+/** Infinity if a score cannot be bought at all. */
+export const pointsFor = (scores: HeroScores): number => ABILITIES.reduce((sum, a) => sum + (SCORE_COST[scores[a]] ?? Infinity), 0)
+
+/** A ready-made way to begin. Every list is in the order of the wishes: what does not fit is left out, and the next one moves up. */
+export interface HeroKind {
+  /** Such as "fighter". */
+  id: string
+  name: string
+  /** One sentence for somebody who has never played. */
+  line: string
+  /** What they are good at, in a few words each. */
+  can: string[]
+  class: string
+  scores: HeroScores
+  /** The score a flexible ancestry raises. */
+  freeScore: Ability
+  feats: string[]
+  /** Choice of the class → features. */
+  choices?: Record<string, string[]>
+  skills: string[]
+  /** By spell level. */
+  spells?: string[][]
+  equipment: ItemSpec[]
+  /** The color of their clothes, for a start. */
+  cloth?: string
+}
+export interface Making {
+  name: string
+  ancestry: string
+  scores?: HeroScores
+  freeScore?: Ability
+  alignment?: HeroSpec['alignment']
+  pronoun?: HeroSpec['pronoun']
+  looks?: HeroSpec['looks']
+}
+export interface Made { spec: HeroSpec; /** What is still wrong, in sentences. Empty if the wishes were enough. */ faults: string[] }
+
+/** A hero of level 1 who follows the rules, whatever the scores are. */
+export function makeHero(content: Content, kind: HeroKind, making: Making): Made {
+  const { scores = kind.scores, freeScore = kind.freeScore, ...who } = making
+  const entry = { id: kind.class, level: 1, choices: {} as Record<string, string[]> }
+  const spec = { ...who, scores, freeScore, classes: [entry], feats: [] as string[], skills: {} as Record<string, number>, equipment: kind.equipment } satisfies HeroSpec
+  const ask = <T>(read: (w: World, id: string) => T): T => change(newGame({ fingerprint: content.fingerprint }), content, (w) => read(w, addHero(w, spec))).result
+  const wrong = () => ask((w, id) => buildFaults(w, id).filter((f) => !f.missing).length)
+
+  const taken = new Set<string>()
+  /** Takes wishes as long as there is room and nothing becomes wrong. */
+  const fill = (list: string[], wishes: readonly string[], room: number) => {
+    for (const wish of wishes) {
+      if (room <= 0) return
+      if (taken.has(wish)) continue
+      const before = wrong()
+      list.push(wish)
+      if (wrong() > before) list.pop()
+      else { taken.add(wish); room-- }
+    }
+  }
+  fill(spec.feats, kind.feats, ask(openPicks).feats)
+  for (const { choice, count } of ask(openPicks).choices) fill(entry.choices[choice] = [], kind.choices?.[choice] ?? [], count)
+  // A choice can open the way for a feat that was not possible before.
+  fill(spec.feats, kind.feats, ask(openPicks).feats)
+  for (const skill of kind.skills.slice(0, ask(openPicks).skills)) spec.skills[skill] = 1
+
+  const spells: NonNullable<HeroSpec['spells']> = {}
+  for (const { book, kind: how, level, count } of ask(openPicks).spells) {
+    const wishes = kind.spells?.[level] ?? []
+    if (wishes.length === 0) continue
+    const own = (spells[book] ??= {})
+    if (how === 'known') (own.known ??= []).push(...wishes.slice(0, count))
+    else (own.prepared ??= []).push(...Array.from({ length: count }, (_, i) => ({ spell: wishes[i % wishes.length]!, level })))
+  }
+  const done: HeroSpec = Object.keys(spells).length > 0 ? { ...spec, spells } : spec
+  const faults = change(newGame({ fingerprint: content.fingerprint }), content, (w) => buildFaults(w, addHero(w, done)).map((f) => f.text)).result
+  return { spec: done, faults }
+}
+/** The names of what was picked, such as "Power Attack". */
+export const picksOf = (content: Content, spec: HeroSpec): string[] =>
+  [...(spec.feats ?? []), ...spec.classes.flatMap((c) => Object.values(c.choices ?? {}).flat())].map((pick) => content.feature(splitChoice(pick)[0]).name)

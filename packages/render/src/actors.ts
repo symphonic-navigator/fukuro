@@ -136,7 +136,7 @@ export class Actor {
     const aside = this.figure.falls === 'side'
     this.body.rotation.x = aside ? 0 : (-Math.PI / 2) * this.fallen * 0.98
     this.body.rotation.z = aside ? (Math.PI / 2) * this.fallen * 0.94 : 0
-    this.body.position.y = 0.06 + this.fallen * (aside ? this.figure.height * 0.42 : 0.13 * Math.max(1, this.figure.height))
+    this.body.position.y = (this.view.color === undefined ? 0 : 0.06) + this.fallen * (aside ? this.figure.height * 0.42 : 0.13 * Math.max(1, this.figure.height))
     // Lying down pivots around the feet, so move the body back over its base.
     const back = aside ? 0 : this.fallen * this.figure.height * 0.45
     this.body.position.x = Math.sin(this.body.rotation.y) * back

@@ -166,15 +166,15 @@ export function PointerHint({ studio, hint }: { studio: Studio; hint: Hint | nul
 }
 
 function Ending({ studio }: { studio: Studio }) {
-  const { shown } = studio.session!.snapshot
+  const { scene, snapshot: { shown } } = studio.session!
   const { winner, round } = shown.encounter!
   return (
     <div data-pad="ending" className="panel pointer-events-auto grid justify-items-center gap-3 px-6 py-4 text-center">
       <h2 className="title text-4xl">{winner === 'heroes' ? 'The heroes win' : winner === 'nobody' || winner === null ? 'Nobody is left standing' : winner === 'monsters' ? 'The monsters win' : `${sideName(winner)} win`.replace(/^the/, 'The')}</h2>
       <p className="text-dim">After {round} {round === 1 ? 'round' : 'rounds'}.</p>
       <div className="flex flex-wrap justify-center gap-2">
-        <button className="btn btn-main" onClick={() => studio.play()}>Again, new dice</button>
-        <button className="btn" onClick={() => studio.play(studio.seed)}>Again, same dice</button>
+        <button className="btn btn-main" onClick={() => studio.play(undefined, scene)}>Again, new dice</button>
+        <button className="btn" onClick={() => studio.play(studio.seed, scene)}>Again, same dice</button>
         {winner === 'heroes' && <><button className="btn" onClick={() => studio.playOn(true)}>Rest, then the next fight</button><button className="btn" onClick={() => studio.playOn(false)}>Next fight, no rest</button></>}
         {studio.leave ? <button className="btn" onClick={studio.leave}>Back to the title</button> : <button className="btn" onClick={() => studio.edit()}>Back to editing</button>}
       </div>

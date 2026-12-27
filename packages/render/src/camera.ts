@@ -10,7 +10,7 @@ export interface CameraReport { at: [number, number]; eye: [number, number, numb
 
 /** Where to look, in the numbers of a report. What is left out stays as it is. */
 export type Shot = Partial<Pick<CameraReport, 'at' | 'rotation' | 'tilt' | 'zoom'>>
-interface Kept { x: number; z: number; yaw: number; pitch: number; distance: number; loose: boolean; limits: Limits; hold: boolean }
+interface Kept { x: number; z: number; yaw: number; pitch: number; distance: number; raise: number; loose: boolean; limits: Limits; hold: boolean }
 
 export class TableCamera {
   readonly camera = new PerspectiveCamera(28, 1, 1, 200)
@@ -18,7 +18,9 @@ export class TableCamera {
   yaw = Math.PI / 4
   pitch = MathUtils.degToRad(48)
   distance = 26
-  #now = { target: new Vector3(), yaw: Math.PI / 4, pitch: MathUtils.degToRad(48), distance: 26 }
+  /** Looks this much higher than usual, in squares. Up close: at a face, or at the whole figure. */
+  raise = 0
+  #now = { target: new Vector3(), yaw: Math.PI / 4, pitch: MathUtils.degToRad(48), distance: 26, raise: 0 }
   #bounds: [number, number] = [20, 20]
   /** How far the middle of the free part of the picture is from its real middle, in pixels. */
   readonly shift = new Vector2()
@@ -49,7 +51,7 @@ export class TableCamera {
    * `hold`: until then the camera belongs to one who moves it with put(). Everything else that would move it does nothing.
    */
   push(hold = false): () => void {
-    const kept: Kept = { x: this.target.x, z: this.target.z, yaw: this.yaw, pitch: this.pitch, distance: this.distance, loose: this.loose, limits: this.#limits, hold }
+    const kept: Kept = { x: this.target.x, z: this.target.z, yaw: this.yaw, pitch: this.pitch, distance: this.distance, raise: this.raise, loose: this.loose, limits: this.#limits, hold }
     this.#kept.push(kept)
     return () => this.#restore(kept)
   }
@@ -59,11 +61,11 @@ export class TableCamera {
     const index = kept ? this.#kept.indexOf(kept) : -1
     if (!kept || index < 0) return
     this.#kept.length = index
-    const { x, z, yaw, pitch, distance, loose, limits } = kept
+    const { x, z, yaw, pitch, distance, raise, loose, limits } = kept
     this.target.set(x, this.target.y, z)
     // The shorter way round.
     this.#now.yaw = yaw + MathUtils.euclideanModulo(this.#now.yaw - yaw + Math.PI, Math.PI * 2) - Math.PI
-    Object.assign(this, { yaw, pitch, distance, loose })
+    Object.assign(this, { yaw, pitch, distance, raise, loose })
     this.#limits = limits
   }
   /** Somebody holds the camera, and nobody else moves it. */
@@ -148,7 +150,7 @@ export class TableCamera {
     this.#tilt()
   }
   jump(): void {
-    this.#now = { target: this.target.clone(), yaw: this.yaw, pitch: this.pitch, distance: this.distance }
+    this.#now = { target: this.target.clone(), yaw: this.yaw, pitch: this.pitch, distance: this.distance, raise: this.raise }
     this.#shifted.copy(this.shift)
     this.#apply()
   }
@@ -159,17 +161,18 @@ export class TableCamera {
     now.yaw += (this.yaw - now.yaw) * f
     now.pitch += (this.pitch - now.pitch) * f
     now.distance += (this.distance - now.distance) * f
+    now.raise += (this.raise - now.raise) * f
     this.#shifted.lerp(this.shift, f)
     this.#apply()
   }
   #apply(): void {
-    const { target, yaw, pitch, distance } = this.#now
+    const { target, yaw, pitch, distance, raise } = this.#now
     const flat = Math.cos(pitch) * distance
-    this.camera.position.set(target.x + Math.sin(yaw) * flat, target.y + Math.sin(pitch) * distance, target.z + Math.cos(yaw) * flat)
+    this.camera.position.set(target.x + Math.sin(yaw) * flat, target.y + raise + Math.sin(pitch) * distance, target.z + Math.cos(yaw) * flat)
     this.camera.near = Math.max(0.5, distance - 45)
     this.camera.far = distance + 90
     // From afar at the ground, close up at the chest.
-    this.camera.lookAt(target.x, target.y + 0.4 + 0.45 * MathUtils.clamp((13 - distance) / 6, 0, 1), target.z)
+    this.camera.lookAt(target.x, target.y + raise + 0.4 + 0.45 * MathUtils.clamp((13 - distance) / 6, 0, 1), target.z)
     this.camera.aspect = this.size.x / this.size.y
     this.camera.setViewOffset(this.size.x, this.size.y, this.jolt.x - this.#shifted.x, this.jolt.y - this.#shifted.y, this.size.x, this.size.y)
     this.camera.updateMatrixWorld()

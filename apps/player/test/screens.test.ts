@@ -15,7 +15,7 @@ function setup(...names: string[]) {
   const player: Player = new Player(table, { list: async () => [], read: async () => '', write: async () => {}, drop: async () => {} }, '1.0.0', () => own.follow())
   own = new OwnScreens(screens, player)
   own.follow()
-  return { own, player, screens, now: () => screens.now?.name ?? null, press: (action: 'new-game' | 'continue' | 'quit' | 'load') => screens.powers(screens.now!).do(action) }
+  return { own, player, table, screens, now: () => screens.now?.name ?? null, press: (action: 'new-game' | 'continue' | 'quit' | 'load') => screens.powers(screens.now!).do(action) }
 }
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5))
 
@@ -69,6 +69,19 @@ test('credits opened from our title end there', async () => {
   own.back()
   await settled()
   expect([now(), own.showing]).toEqual([null, false])
+})
+test('who would rather go back than make a hero is at the title again, not in the game', async () => {
+  let choose!: (go: boolean) => void
+  const { player, now, press, own, table } = setup('title')
+  table.begin = async () => { await own.between('intro'); own.clear(); return new Promise<boolean>((resolve) => { choose = resolve }) }
+  press('new-game')
+  await settled()
+  // While the hero is made, the title of the game stays away.
+  own.follow()
+  expect([now(), player.busy, player.playing]).toEqual([null, true, false])
+  choose(false)
+  await settled()
+  expect([now(), player.busy, player.playing]).toEqual(['title', false, false])
 })
 test('a title of its own can offer to install the game and to start a new version, but only when that is possible', () => {
   const { own, screens } = setup('title')

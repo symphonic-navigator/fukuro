@@ -10,16 +10,25 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
 | `assets/heroes/src/figures.ts` | A `ModelInfo` (which clip is which pose) and a line in `HERO_ASSETS` |
 | `apps/studio/src/game/looks.ts` | Who gets the figure: `PEOPLE` by name, `MONSTERS` by creature |
 | `assets/heroes/tools/merge-clips.ts` | Puts one file per clip together |
+| `assets/heroes/tools/mask.ts`, `person.json` | Says which parts of the picture are hair, skin and cloth, so that they can get other colors |
 | `assets/heroes/tools/rig-beast.ts`, `rat.json` | A skeleton and clips for beasts on four legs, for which services have none |
 
 ## Steps
 
 1. Make the model. It stands on the ground, looks toward +z, and closes its fists if it holds weapons. About 25,000 triangles are enough.
-2. **On two legs:** let a service rig it, one file per clip, always from the same model. Then:
+2. **On two legs:** let a service rig it, one file per clip. Then:
 
    ```sh
    cd assets/heroes
    node tools/merge-clips.ts files/hedda.glb 1024 idle=idle.glb walk=walk.glb swing=swing.glb hurt=hurt.glb talk=talk.glb
+   ```
+
+   Clips can come from another person with the same bones, too: the tool notices it and transfers them. The first file has to be the model itself.
+
+   **Other colors:** for people who shall differ in hair, skin and clothes, run this on the first file before you merge. The rules say by bone, place and color what is what; a picture shows you the result. Then name the colors that are in the picture as `own` in the `ModelInfo`.
+
+   ```sh
+   node tools/mask.ts idle.glb tools/person.json idle-mask.glb mask.png
    ```
 
    **On four legs:** write down where the bones are, as in `tools/rat.json`, in the units of the model. The clips `idle`, `walk`, `bite`, `hurt` and `dodge` are made for you:
@@ -59,4 +68,4 @@ pnpm dev       # /gallery.html?gl&poses=figure.<name> shows all poses
 - A pose without a clip shows the one for `idle`. `talk` is worth a clip for everybody who says a lot.
 - Beasts need `falls: 'side'`, or they fall onto their tail.
 - A model that looks toward +x has to be turned before it is rigged.
-- Clips from different models don't fit together, even if they look the same.
+- Clips from a body with other bones don't fit. Clips from another person with the same bones do, but look at the feet and at two-handed blows.

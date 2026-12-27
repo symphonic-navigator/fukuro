@@ -26,9 +26,14 @@ export class OwnScreens {
       this.#after = resolve
     })
   }
-  /** After every change of the pages. */
+  /** Nothing of its own on the screen, for as long as something else is there. */
+  clear(): void {
+    this.#base = null
+    this.#screens.close()
+  }
+  /** After every change of the pages. While a game begins, the title does not come back. */
   follow(): void {
-    if (this.#after) return
+    if (this.#after || this.#player.busy) return
     const { playing, pages } = this.#player
     const base = playing ? (pages.includes('pause') ? 'pause' : null) : 'title'
     if (base === this.#base && (base === null || this.#screens.now !== null)) return

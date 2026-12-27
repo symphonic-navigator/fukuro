@@ -1,0 +1,22 @@
+{
+  "keep": [
+    { "bones": ["Head", "headfront"], "x": [0.009, 0.034], "y": [0.926, 0.9335], "z": [0.03, 1], "sat": [0, 0.36] },
+    { "bones": ["Head", "headfront"], "x": [0.009, 0.034], "y": [0.926, 0.9335], "z": [0.03, 1], "light": [0, 0.3] },
+    { "bones": ["Head", "headfront"], "x": [0, 0.018], "y": [0.884, 0.8935], "z": [0.03, 1], "sat": [0, 0.3] },
+    { "y": [0.5, 0.68], "x": [0, 0.13], "hue": [-20, 34], "sat": [0.36, 1], "light": [0, 0.6] },
+    { "y": [0.5, 0.68], "x": [0, 0.13], "light": [0, 0.22] }
+  ],
+  "hair": [{ "bones": ["Head", "headfront"], "x": [0.005, 0.037], "y": [0.9345, 0.946], "z": [0.02, 1], "light": [0, 0.5] }],
+  "skin": [
+    { "bones": ["Head", "head_end", "headfront", "LeftHand", "RightHand", "LeftHand_End", "RightHand_End"] },
+    { "bones": ["LeftForeArm", "RightForeArm"], "x": [0.225, 1] },
+    { "bones": ["LeftForeArm", "RightForeArm"], "x": [0.19, 1], "hue": [-20, 26], "sat": [0.3, 1], "light": [0.3, 1] },
+    { "bones": ["neck", "Spine", "Spine01", "Spine02", "LeftShoulder", "RightShoulder"], "y": [0.785, 1], "x": [0, 0.085], "hue": [-20, 26], "sat": [0.28, 1] },
+    { "bones": ["neck"], "y": [0.84, 1] }
+  ],
+  "cloth": [
+    { "bones": ["Spine", "Spine01", "Spine02", "neck", "LeftShoulder", "RightShoulder", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm"] },
+    { "bones": ["Hips", "LeftUpLeg", "RightUpLeg"], "y": [0.43, 1], "light": [0.42, 1], "hue": [20, 90] },
+    { "bones": ["Hips", "LeftUpLeg", "RightUpLeg"], "y": [0.43, 1], "sat": [0.22, 1], "light": [0.3, 1], "hue": [28, 90] }
+  ]
+}
