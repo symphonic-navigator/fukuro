@@ -3,6 +3,7 @@ import { Atlas, drawPicture, factionsOf, groundOf, OVERLAYS, storeyAt, storeysOf
 import type { Hit } from '@fukuro/render'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { pointAt } from '../blocks.ts'
+import { listOf, type Picked } from '../several.ts'
 import { catalog, code, content, type Studio } from '../studio.ts'
 import { Pick } from './parts.tsx'
 import './map.css'
@@ -29,7 +30,7 @@ const whole = ({ size: [w, h] }: Scene) => { const size = Math.max(w, h) + 2; re
 
 export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => void }) {
   const { editor } = studio
-  const { scene, tool, selection } = editor
+  const { scene, tool } = editor
   const settled = useSettled(scene)
   const atlas = useMemo(() => {
     let factions = {}
@@ -48,7 +49,9 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
   const about = editor.creature?.key ?? (scene.creatures.some((c) => c.key === asked) ? asked : (scene.creatures.find((c) => !c.hero)?.key ?? scene.creatures[0]?.key ?? ''))
   const [tip, setTip] = useState('')
   const svg = useRef<SVGSVGElement>(null)
-  const grip = useRef<{ x: number; y: number; hit: Hit; what: 'thing' | 'map' | null } | null>(null)
+  const grip = useRef<{ x: number; y: number; hit: Hit; what: 'thing' | 'map' | 'frame' | null; framing?: { also: readonly Picked[] } } | null>(null)
+  /** Two corners of the frame somebody draws around several things. */
+  const [frame, setFrame] = useState<[number, number, number, number] | null>(null)
   const step = Math.round(time * 2) / 2
   useEffect(() => {
     if (!runs) return
@@ -76,6 +79,8 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
   const down = (event: PointerEvent) => {
     event.currentTarget.setPointerCapture(event.pointerId)
     const hit = hitAt(event)
+    const many = tool.type === 'several'
+    if (event.button === 0 && ((many && !editor.holds(hit, hit.actor, { on })) || (event.shiftKey && (many || tool.type === 'select')))) return void (grip.current = { x: event.clientX, y: event.clientY, hit, what: null, framing: { also: event.shiftKey ? editor.chosen : [] } })
     grip.current = { x: event.clientX, y: event.clientY, hit, what: event.button === 0 && editor.press(hit, hit.actor, { on }) ? 'thing' : null }
   }
   const move = (event: PointerEvent) => {
@@ -84,14 +89,23 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
     if (!current) { setTip(hit.square ? `${hit.square.x}, ${hit.square.y}${marks.has(`${hit.square.x},${hit.square.y}`) ? `: ${marks.get(`${hit.square.x},${hit.square.y}`)}` : ''}` : ''); return editor.point(hit) }
     if (current.what === 'thing') return editor.point(hit)
     if (current.what === null && Math.hypot(event.clientX - current.x, event.clientY - current.y) < 5) return
-    current.what = 'map'
     const [x, y] = spot(event)
+    if (current.framing) {
+      current.what = 'frame'
+      const { x: a, y: b } = current.hit.point!
+      const [left, top, right, bottom] = [Math.min(a, x), Math.min(b, y), Math.max(a, x), Math.max(b, y)]
+      setFrame([left, top, right - left, bottom - top])
+      return editor.frame((px, py, height) => px >= left && px <= right && py >= top && py <= bottom && on(height), { drawn: true, also: current.framing.also })
+    }
+    current.what = 'map'
     setView((v) => ({ ...v, x: v.x + current.hit.point!.x - x, y: v.y + current.hit.point!.y - y }))
   }
-  const up = () => {
+  const up = (event: PointerEvent) => {
     const { current } = grip
     grip.current = null
+    setFrame(null)
     if (current?.what === 'thing') editor.release()
+    else if (current?.what === null && current.framing) editor.toggle(current.hit, current.hit.actor, { on }) || (current.framing.also.length === 0 && !event.shiftKey && editor.choose([]))
     else if (current?.what === null) editor.click(current.hit)
   }
   // React listens to the wheel passively, and then the page scrolls along.
@@ -105,8 +119,8 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
     it.addEventListener('wheel', wheel, { passive: false })
     return () => it.removeEventListener('wheel', wheel)
   }, [])
-  const chosen = (kind: string, index: number) => (selection?.kind === kind && 'index' in selection && selection.index === index ? { 'data-on': '' } : {})
-  const mark = selection && 'index' in selection && !['place', 'patrol', 'camp'].includes(selection.kind) ? outlineOf(scene, selection) : null
+  const chosen = (kind: string, index: number) => (editor.chosen.some((it) => it.kind === kind && 'index' in it && it.index === index) ? { 'data-on': '' } : {})
+  const outlines = editor.chosen.flatMap((it) => (['place', 'patrol', 'camp'].includes(it.kind) || (it.kind === 'creature' && editor.several.length === 0) ? [] : [outlineOf(scene, it)])).filter((it) => it !== null)
   const longest = Math.max(60, ...scene.patrols.map((p) => p.points.length * 30))
   const who = scene.creatures.map((c) => ({ value: c.key, label: editor.prepared.state.creatures[editor.prepared.ids[c.key]!]?.name === undefined ? c.key : `${editor.prepared.state.creatures[editor.prepared.ids[c.key]!]!.name} (${c.key})` }))
   return (
@@ -117,9 +131,10 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
         {overlay === 'light' && <Pick label="Light" value={light} options={LIGHT_AT} onPick={setLight} />}
         {(overlay === 'sight' || overlay === 'mind') && <Pick label="Of" value={about} options={who} onPick={(v) => { setAsked(v); editor.select({ kind: 'creature', key: v }) }} />}
         <button className="btn" title="The whole scene" onClick={() => setView(whole(scene))}>All</button>
+        <button className="btn" aria-pressed={tool.type === 'several'} title="Draw a frame around several things (Shift + drag)" onClick={() => editor.use({ type: 'several' })}>Select several</button>
         <button className="btn ml-auto" title="Back to the scene (M)" onClick={onClose}>Close</button>
       </header>
-      <svg ref={svg} viewBox={`${view.x} ${view.y} ${view.size} ${view.size}`} {...(tool.type === 'select' ? {} : { 'data-tool': '' })} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { if (grip.current?.what === 'thing') editor.release(); grip.current = null }} onPointerLeave={() => { if (!grip.current) editor.point(null) }}>
+      <svg ref={svg} viewBox={`${view.x} ${view.y} ${view.size} ${view.size}`} {...(tool.type === 'select' ? {} : { 'data-tool': '' })} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { if (grip.current?.what === 'thing') editor.release(); grip.current = null; setFrame(null) }} onPointerLeave={() => { if (!grip.current) editor.point(null) }}>
         <defs><marker id="up" viewBox="0 0 4 4" refX="3" refY="2" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L4 2L0 4z" fill="#d8cdb8" /></marker></defs>
         <g dangerouslySetInnerHTML={{ __html: picture }} />
         {scene.places.map((p, i) => on(p.height ?? 0) && (
@@ -138,8 +153,9 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
             </g>
           )
         })}
-        {mark && <rect className="map-chosen" x={mark[0]} y={mark[1]} width={mark[2]} height={mark[3]} />}
-        {editor.hit?.square && tool.type !== 'select' && <rect className="map-chosen" x={editor.hit.square.x} y={editor.hit.square.y} width={1} height={1} opacity={0.6} />}
+        {outlines.map(([x, y, width, height], i) => <rect key={i} className="map-chosen" x={x} y={y} width={width} height={height} />)}
+        {frame && <rect className="map-frame" x={frame[0]} y={frame[1]} width={frame[2]} height={frame[3]} />}
+        {editor.hit?.square && tool.type !== 'select' && tool.type !== 'several' && <rect className="map-chosen" x={editor.hit.square.x} y={editor.hit.square.y} width={1} height={1} opacity={0.6} />}
       </svg>
       <footer>
         {scene.patrols.length > 0 && (
@@ -149,21 +165,25 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
             <span className="tabular-nums">{Math.floor(time)} s</span>
           </>
         )}
-        <p>{hint(tool.type) ?? (tip || (overlay ? OVERLAYS[overlay] : 'Drag things to move them. Drag the ground to look elsewhere.'))}</p>
+        <p>{hint(tool.type) ?? (tip || (overlay ? OVERLAYS[overlay] : 'Drag things to move them. Drag the ground to look elsewhere. Shift + drag selects several.'))}</p>
       </footer>
     </section>
   )
 }
 const hint = (tool: string): string | null => ({
   floor: 'Drag a rectangle for the floor.', stairs: 'Drag from the lower end to the upper end.', door: 'Drag a line for the door.', place: 'Drag a rectangle, or click for a single square.', link: 'Drag from the lower end to the upper end.',
-  patrol: 'Every click adds a point to the round. Escape when it is complete.', object: 'Click to put it down.', camp: 'Click where the fire is.',
+  patrol: 'Every click adds a point to the round. Escape when it is complete.', object: 'Click to put it down.', camp: 'Click where the fire is.', several: 'Drag a frame around things. A click adds one or takes it out. Drag one of them to move them all.',
 } as Record<string, string>)[tool] ?? null
 /** Where the chosen thing is: x, y, width, height. */
-function outlineOf(scene: Scene, { kind, index }: { kind: string; index: number }): [number, number, number, number] | null {
-  const it = ({ wall: scene.walls, prop: scene.props, object: scene.objects, floor: scene.floors, stairs: scene.stairs, link: scene.links, secret: scene.secrets, spot: scene.spots } as unknown as Record<string, { at?: number[]; from?: number[]; to?: number[]; size?: number[] }[]>)[kind]?.[index]
+function outlineOf(scene: Scene, picked: Picked): [number, number, number, number] | null {
+  const { kind } = picked
+  if (kind === 'creature') { const at = scene.creatures.find((c) => c.key === picked.key)?.at; return at ? [Math.floor(at[0]), Math.floor(at[1]), 1, 1] : null }
+  if (kind === 'music') return null
+  const it = (listOf(scene, kind) as { at?: number[]; from?: number[]; to?: number[]; size?: number[] }[])[picked.index]
   if (!it) return null
   if (it.from && it.to) return [Math.min(it.from[0]!, it.to[0]!) - 0.3, Math.min(it.from[1]!, it.to[1]!) - 0.3, Math.abs(it.from[0]! - it.to[0]!) + 0.6, Math.abs(it.from[1]! - it.to[1]!) + 0.6]
+  if (!it.at) return null
   const [w, d] = it.size ?? [1, 1]
-  const [x, y] = kind === 'secret' || kind === 'spot' ? pointAt(it.at!) : it.at!
+  const [x, y] = kind === 'secret' || kind === 'spot' ? pointAt(it.at) : it.at
   return [x! - w! / 2, y! - d! / 2, w!, d!]
 }
