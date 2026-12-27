@@ -33,22 +33,26 @@ export interface GameFolder extends GameInfo {
   content: string[]
 }
 
+/** The text of game.yaml. Throws what is wrong with it, one sentence a line. */
+export function readGameInfo(text: string): GameInfo {
+  const read = GameSchema.safeParse(parse(text))
+  if (!read.success) throw new Error(read.error.issues.map((issue) => `${issue.path.join('.') || 'the file'}: ${issue.message}`).join('\n'))
+  return read.data
+}
 /** Without a folder: the game that FUKURO_GAME names, otherwise the repository of the engine. */
 export function gameFolder(folder: string = process.env['FUKURO_GAME'] ?? ENGINE): GameFolder {
   const dir = resolve(folder)
   const file = join(dir, 'game.yaml')
   if (!existsSync(file)) throw new Error(`${dir} is no game: it has no game.yaml. docs/cookbook/start-a-game.md says what belongs into it.`)
-  let raw: unknown
+  let info: GameInfo
   try {
-    raw = parse(readFileSync(file, 'utf8'))
+    info = readGameInfo(readFileSync(file, 'utf8'))
   } catch (error) {
-    throw new Error(`${file}: ${(error as Error).message}`)
+    throw new Error((error as Error).message.split('\n').map((line) => `${file}: ${line}`).join('\n'))
   }
-  const read = GameSchema.safeParse(raw)
-  if (!read.success) throw new Error(read.error.issues.map((issue) => `${file}: ${issue.path.join('.') || 'the file'}: ${issue.message}`).join('\n'))
   const scenes = join(dir, 'scenes')
-  if (read.data.start !== undefined && !existsSync(join(scenes, `${read.data.start}.yaml`))) throw new Error(`${file}: start: there is no scenes/${read.data.start}.yaml`)
+  if (info.start !== undefined && !existsSync(join(scenes, `${info.start}.yaml`))) throw new Error(`${file}: start: there is no scenes/${info.start}.yaml`)
   const content = join(dir, 'content')
   const saves = join(dir, 'saves.ts')
-  return { ...read.data, dir, saves: existsSync(saves) ? saves : null, scenes, stories: join(dir, 'stories'), music: join(dir, 'music'), code: join(dir, 'code'), content: existsSync(content) ? [content] : [] }
+  return { ...info, dir, saves: existsSync(saves) ? saves : null, scenes, stories: join(dir, 'stories'), music: join(dir, 'music'), code: join(dir, 'code'), content: existsSync(content) ? [content] : [] }
 }

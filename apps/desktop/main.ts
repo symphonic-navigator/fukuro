@@ -5,12 +5,14 @@ import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, net, protocol, safeStorage, shell } from 'electron'
 import { DESK_LIMIT, PainterDesk } from '../studio/painter-desk.ts'
 import { keysIn } from '../studio/painter-keys.ts'
+import { GameFiles } from '../studio/files-folder.ts'
 import { gameFolder } from '../studio/game-folder.ts'
 import { answer } from '../studio/scenes-folder.ts'
 
 const PAGES = fileURLToPath(new URL('../studio/dist', import.meta.url))
 const SCENES = process.env['FUKURO_SCENES'] ?? gameFolder().scenes
 const MUSIC = gameFolder().music
+const FILES = new GameFiles(gameFolder())
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }
 
 // An address of its own, so that saves and settings have a home and nothing listens on the network.
@@ -28,6 +30,11 @@ async function serve(request: Request): Promise<Response> {
   const path = decodeURIComponent(new URL(request.url).pathname)
   if (path === '/__scenes' || path.startsWith('/__scenes/')) {
     const { status, body } = answer(SCENES, request.method, path.slice('/__scenes/'.length), request.method === 'PUT' ? await request.text() : '', true)
+    return json(status, body)
+  }
+  if (path === '/__files' || path.startsWith('/__files/')) {
+    const { pathname, search } = new URL(request.url)
+    const { status, body } = FILES.answer(request.method, pathname.slice('/__files/'.length) + search, request.method === 'PUT' ? await request.text() : '')
     return json(status, body)
   }
   if (path === '/__music' || path.startsWith('/__music/')) {

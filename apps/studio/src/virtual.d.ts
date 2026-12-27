@@ -37,6 +37,11 @@ declare module 'virtual:game-code' {
   }
   export default game
 }
+declare module 'virtual:files' {
+  /** The files of the game in a built Studio. */
+  const files: { path: string; text: string }[]
+  export default files
+}
 declare module 'virtual:scenes' {
   /** Scenes of the repository as YAML, by file name. */
   const scenes: Record<string, string>

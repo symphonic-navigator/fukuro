@@ -121,6 +121,8 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 
 **Finished games:** `pnpm play` packs a game into a folder of static files and serves it: title, saves, options, touch and controller, playing offline, a place on the home screen, and the game itself in a sandbox. [Put a game online](docs/cookbook/put-a-game-online.md), [the design](docs/specs/2026-12-26-runtime-design.md).
 
+**The files in the Studio:** **Files** (Ctrl + E) shows everything a game is made of, searches in all of it, and says what is wrong while you write. Conversations read like a play, and a click on a line changes it, also in the middle of a game. [How](docs/cookbook/work-on-files-in-the-studio.md).
+
 **Your own game:** `node scripts/new-game.ts ../my-game "My Game"` begins one; agents have the skill `new-game` for it. It lives in a folder or repository of its own, beside the engine, with `game.yaml`, `scenes`, `stories`, `code` and `content`. The Studio opens it, and `check` looks through all of it: [recipe](docs/cookbook/start-a-game.md).
 
 **Working with an AI agent:** Fukuro is agentic first. [docs/cookbook](docs/cookbook/README.md) has a recipe for each thing that can be added, written so that an agent can follow it.

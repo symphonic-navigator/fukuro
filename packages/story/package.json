@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing.ts",
-    "./node": "./src/node.ts"
+    "./node": "./src/node.ts",
+    "./yaml": "./src/yaml.ts"
   },
   "sideEffects": false,
   "dependencies": {

@@ -1,6 +1,6 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
 import { addItem, answer, award, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, leanOf, leanOfParty, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, whyNot, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
-import { createStory, nameOf, readContent, type AnyHook, type Story, type StoryContent } from '@fukuro/story'
+import { checkContent, createStory, nameOf, readContent, type AnyHook, type Problem, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
@@ -356,13 +356,23 @@ export const storyItems = (definitions: readonly { data: unknown; source?: strin
   }),
 })
 
-/** A story that is played with the rules: `rules` already has its items, see storyItems(). */
-export function openStory(rules: Content, { definitions, hooks = [], words = {} }: { definitions: { data: unknown; source?: string }[]; hooks?: AnyHook[]; words?: StoryWords }): Story<StoryWorld> {
+type StoryParts = { definitions: { data: unknown; source?: string }[]; hooks?: AnyHook[]; words?: StoryWords }
+function readStory(rules: Content, { definitions, hooks = [], words = {} }: StoryParts) {
   const host = storyHost(rules, words, houseRulesOf(definitions))
   // The folder may say more about an item than the rules do.
   const mine = new Set(definitions.map((d) => (d.data as { id?: string } | null)?.id))
   const known = itemsForStory(rules).filter((d) => !mine.has((d.data as { id: string }).id))
-  return createStory({ content: readContent({ definitions: [...known, ...definitions], vocabulary: host.vocabulary, hooks }).content, host })
+  return { host, ...readContent({ definitions: [...known, ...definitions], vocabulary: host.vocabulary, hooks }) }
+}
+/** A story that is played with the rules: `rules` already has its items, see storyItems(). */
+export function openStory(rules: Content, parts: StoryParts): Story<StoryWorld> {
+  const { content, host } = readStory(rules, parts)
+  return createStory({ content, host })
+}
+/** What is wrong with the files of a story: shapes, names and references. It does not play the quests through; "pnpm check" does. */
+export function storyProblems(rules: Content, parts: StoryParts): Problem[] {
+  const { content, problems } = readStory(rules, parts)
+  return [...problems, ...checkContent(content)]
 }
 
 /** The groups of a story as factions, for the scenes it is told in. They go by their names without the stamp. */

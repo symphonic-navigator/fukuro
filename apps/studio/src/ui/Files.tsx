@@ -49,6 +49,7 @@ export function Files({ studio, onClose }: { studio: Studio; onClose: () => void
                 <button className="btn" onClick={() => void studio.copyScene()} title="The same scene once more, in a file of its own">Save a copy</button>
                 {editor.dirty && file && <button className="btn" onClick={() => setSure({ question: 'All changes since the last save will be gone.', yes: 'Throw them away', act: () => studio.revertScene() })}>Back to the file</button>}
                 {file && <button className="btn" disabled={file === game.start} title={file === game.start ? 'The game begins here. Name another scene in game.yaml first: "start"' : undefined} onClick={() => setSure({ question: `scenes/${file}.yaml will be gone.`, yes: 'Delete it', act: () => studio.deleteScene(file) })}>Delete</button>}
+                {file && studio.files && <button className="btn" title="As it is saved" onClick={() => { onClose(); studio.showText() }}>Show as text</button>}
                 <button className="btn" onClick={() => copy(writeScene(editor.scene, studio.album.find))}>Copy as text</button>
                 <button className="btn" onClick={() => download(`${file ?? 'scene'}.yaml`, writeScene(editor.scene, studio.album.find))}>Download</button>
               </div>
