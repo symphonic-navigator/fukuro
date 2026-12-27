@@ -9,6 +9,7 @@
     "./view": "./src/view.tsx",
     "./three": "./src/three.ts",
     "./tsl": "./src/tsl.ts",
+    "./land": "./src/land.ts",
     "./react": "./src/react.ts",
     "./jsx-runtime": "./src/jsx-runtime.ts",
     "./jsx-dev-runtime": "./src/jsx-dev-runtime.ts"

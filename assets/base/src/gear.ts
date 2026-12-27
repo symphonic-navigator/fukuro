@@ -22,7 +22,7 @@ const sword = (length: number, width: number, hilt: number, glow?: string) => [
 ]
 const axeHead = (size: number, glow?: string) => at(flat([[0.01, -0.06], [size * 0.8, -size * 0.75], [size, 0], [size * 0.8, size * 0.75], [0.01, 0.06]], 0.02), steel(glow))
 
-export const WEAPONS = ['sword', 'greatsword', 'falchion', 'dagger', 'axe', 'greataxe', 'hammer', 'club', 'mace', 'flail', 'spear', 'glaive', 'staff', 'bow', 'crossbow', 'sling'] as const
+export const WEAPONS = ['sword', 'greatsword', 'falchion', 'dagger', 'axe', 'greataxe', 'hammer', 'club', 'mace', 'flail', 'spear', 'glaive', 'staff', 'bow', 'crossbow', 'sling', 'fishing-rod'] as const
 export type WeaponShape = (typeof WEAPONS)[number]
 export const TWO_HANDED: ReadonlySet<string> = new Set(['greatsword', 'falchion', 'greataxe', 'spear', 'glaive', 'staff'])
 
@@ -54,6 +54,13 @@ export function weapon(kind: string, glow?: string): Object3D {
     }
     case 'crossbow': group.add(at(new BoxGeometry(0.045, 0.5, 0.045), haft, 0, 0.12), at(new TorusGeometry(0.2, 0.013, 6, 18, 2).rotateZ(0.57), steel(glow), 0, 0.14)); break
     case 'sling': group.add(at(new CylinderGeometry(0.008, 0.008, 0.35, 5), grip(), 0, -0.15), at(new SphereGeometry(0.03, 8, 6), paint('#8a8478'), 0, -0.33)); break
+    case 'fishing-rod': {
+      // The line is hooked to the grip, as one carries it, with a red float.
+      const line = (from: number, to: number) => { const slack = (y: number) => 0.012 + 0.09 * Math.sin(((y + 0.02) / 1.62) * Math.PI); const [a, b] = [slack(from), slack(to)]; return at(new CylinderGeometry(0.0025, 0.0025, Math.hypot(to - from, b - a), 4).rotateZ(Math.atan2(a - b, to - from)), paint('#d8d2c0', { noise: 0 }), (a + b) / 2, (from + to) / 2) }
+      group.add(at(new CylinderGeometry(0.004, 0.015, 1.75, 7), wood('#8a6a3c'), 0, 0.73), shaft(0.24, 0.02, grip(), -0.12), ...Array.from({ length: 8 }, (_, i) => line(-0.02 + i * 0.2025, 0.1825 + i * 0.2025)))
+      group.add(at(new SphereGeometry(0.026, 9, 7).scale(1, 1.4, 1), paint('#b5342a', { rough: 0.4 }), 0.075, 0.42), ...[0.62, 1, 1.32].map((y) => at(new TorusGeometry(0.012, 0.003, 5, 9), steel(), 0.012, y)))
+      break
+    }
     default: group.add(...sword(0.56, 0.026, 0.13, glow))
   }
   return group

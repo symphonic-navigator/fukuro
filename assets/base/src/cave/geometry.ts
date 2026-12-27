@@ -1,6 +1,7 @@
 // Shapes of the cave in meters, collected into few large meshes, and the light of the fungi baked onto them.
 import { BufferAttribute, BufferGeometry, Color, Euler, LatheGeometry, Matrix4, Quaternion, SphereGeometry, CylinderGeometry, Vector2, Vector3 } from 'three/webgpu'
-import { AROUND, caveShell, cells, ceiling, FLOOR_ROWS, ground, innerRadius, inCave, layers, METERS, noise, random, rim, rocks, SIZE } from './shape.ts'
+import { cells, layers, noise, random } from '@fukuro/render/land'
+import { AROUND, caveShell, ceiling, FLOOR_ROWS, ground, innerRadius, inCave, METERS, rim, rocks, SIZE } from './shape.ts'
 
 export interface Glow { at: Vector3; color: Color; power: number }
 type Triple = [number, number, number]

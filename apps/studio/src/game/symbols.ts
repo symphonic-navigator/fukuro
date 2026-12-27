@@ -23,7 +23,7 @@ const ACTIONS: Record<string, GlyphName> = {
 const BY_DAMAGE: Record<string, GlyphName> = { fire: 'flame', cold: 'frost', electricity: 'bolt', acid: 'drop', force: 'missiles', negative: 'skull', positive: 'sun' }
 const BY_SCHOOL: Record<string, GlyphName> = { abjuration: 'ward', conjuration: 'star', divination: 'eye', enchantment: 'spiral', evocation: 'ray', illusion: 'mirror', necromancy: 'skull', transmutation: 'grow' }
 const WEAPONS: Record<string, GlyphName> = {
-  greatsword: 'greatsword', falchion: 'sword', dagger: 'dagger', greataxe: 'greataxe', axe: 'axe', sword: 'sword', hammer: 'hammer', club: 'mace', mace: 'mace', flail: 'mace', glaive: 'spear', spear: 'spear', staff: 'staff', crossbow: 'crossbow', bow: 'bow', sling: 'sling',
+  greatsword: 'greatsword', falchion: 'sword', dagger: 'dagger', greataxe: 'greataxe', axe: 'axe', sword: 'sword', hammer: 'hammer', club: 'mace', mace: 'mace', flail: 'mace', glaive: 'spear', spear: 'spear', staff: 'staff', crossbow: 'crossbow', bow: 'bow', sling: 'sling', 'fishing-rod': 'staff',
 }
 const MOVES: Record<string, GlyphName> = {
   charge: 'charge', step: 'step', withdraw: 'withdraw', trip: 'trip', disarm: 'disarm', 'bull-rush': 'shove', delay: 'hourglass', 'total-defense': 'guard', 'enemy-approaches': 'eye-near', 'enemy-casts': 'eye-spell', 'enemy-attacks': 'eye-blade', search: 'search', escape: 'withdraw', 'escape-all': 'wing',

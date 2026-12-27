@@ -58,7 +58,7 @@ Use this when a place, or only a part of it, shall have its own music, another o
    - The leader of the party decides. Where areas overlap, the smallest one counts.
    - What an area does not say is as in the scene. `calm: silence` makes it quiet.
 
-5. By night another music than by day needs no code. `hour` says what time it is when the game begins; without it noon, and with the mood `night` 23.
+5. By night another music than by day needs no code. `hour` says what time it is when the game begins; without it noon, with the mood `night` 23, and with `dusk` 19.
 
    <!-- from: scenes/festival-green.yaml -->
    ```yaml

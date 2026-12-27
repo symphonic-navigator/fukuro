@@ -1,6 +1,6 @@
 // The steady light of the tavern, worked out once: for every corner of the geometry, and as a map of the floor.
 import { LIGHTS, MOON, SHADE, SIZE, WINDOWS, type Light } from './shape.ts'
-import { hash } from '../cave/shape.ts'
+import { hash } from '@fukuro/render/land'
 
 /** Four kinds of light: the fire, the candles, the moon, and how much of the room can be seen from there. */
 export type Lit = [fire: number, candle: number, moon: number, open: number]

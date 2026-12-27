@@ -1,9 +1,8 @@
 // Tiles for wood, stone, plaster and cloth, in one texture with layers, so that the whole room is one material.
 // Red and green hold the slope of the relief, blue its height, alpha a variation.
-import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three/webgpu'
-import { cloudy, pebbles, swirl, tile, type Relief } from '../cave/textures.ts'
+import type { DataArrayTexture } from 'three/webgpu'
+import { bakeTiles, cloudy, pebbles, sharpenTile, swirl, type Relief } from '@fukuro/render/land'
 
-const SIDE = 256
 /** Fibers run along x: noise that is pulled long in this direction still tiles. */
 const wood: Relief = (x, y) => {
   const bend = swirl(x, y, 2) * 0.03
@@ -22,19 +21,6 @@ const cloth: Relief = (x, y) => [0.5 + 0.22 * Math.sin(x * Math.PI * 2 * 40) * M
 const plain: Relief = () => [0.62, 0.5]
 
 let made: DataArrayTexture | null = null
-export function tavernTextures(): DataArrayTexture {
-  if (made) return made
-  const layers = [wood, stone, plaster, cloth, plain]
-  const data = new Uint8Array(SIDE * SIDE * 4 * layers.length)
-  layers.forEach((relief, i) => data.set(tile(relief, relief === cloth ? 3 : 5, SIDE), i * SIDE * SIDE * 4))
-  const map = new DataArrayTexture(data, SIDE, SIDE, layers.length)
-  Object.assign(map, { format: RGBAFormat, type: UnsignedByteType, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, needsUpdate: true })
-  return (made = map)
-}
+export const tavernTextures = (): DataArrayTexture => (made ??= bakeTiles([[wood, 5], [stone, 5], [plaster, 5], [cloth, 3], [plain, 5]]))
 /** Sharper at flat angles, for a price. */
-export function sharpenTavern(samples: number): void {
-  const map = tavernTextures()
-  if (map.anisotropy === samples) return
-  map.anisotropy = samples
-  map.needsUpdate = true
-}
+export const sharpenTavern = (samples: number): void => sharpenTile(tavernTextures(), samples)

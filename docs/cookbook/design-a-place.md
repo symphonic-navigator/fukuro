@@ -13,6 +13,8 @@ Use this when walls and furniture from the palette are not enough: a cave, a tav
 
 `assets/base/src/tavern` is a room, `assets/base/src/cave` is ground that rises and falls.
 
+A game keeps its places in its own folder: the same files under `code/assets/<place>`, and the `LandAsset` in the `assets` of `code/index.ts` ([add-game-code.md](add-game-code.md)). Then import from `@fukuro/game/three`, `/tsl` and `/land` in place of `three`.
+
 ## Steps
 
 1. Write `shape.ts` first. Everything counts in squares. The rules only ask `blocks`:
@@ -35,7 +37,19 @@ Use this when walls and furniture from the palette are not enough: a cave, a tav
    | `parts` | Things that can change, with every way they can look: `{ 'cellar-door': ['closed', 'open', 'broken'] }` |
    | `build(quality)` | Gives `object`, `update(now, camera, lamps, people)`, `setParts(parts)` and `dispose()`. With pictures of your own, such as a reflection, also `resize(share)` |
 
-4. Use it in a scene. `rotation` is where the camera begins. `parts` ties a thing to the story: the first rule that holds wins, and without one the part looks as it did at first.
+4. For ground, walls and weather take the tools in `packages/render/src/land`. Games import them from `@fukuro/game/land`:
+
+   | Tool | For what |
+   |---|---|
+   | `noise`, `layers`, `cells`, `random`, `smooth` | Shapes that look grown. The same place always gives the same number |
+   | `cloudy`, `ridges`, `pebbles`, `bakeTile`, `bakeTiles` | Textures that repeat without a seam, worked out while loading. `bakeTiles` puts several in one texture, so one material can draw wood, stone and straw |
+   | `rainfall` | Rain around the middle of the picture. `lit` lets drops shine near lamps, `open` keeps them out from under roofs. Call `update(camera)` before each picture |
+   | `rainRings` | Rings of drops on water and puddles, to be added to the normal |
+   | `lookedAt` | Where the camera looks on the ground |
+
+   `mood: dusk` is the light of an evening with clouds. It counts as evening for the music, too.
+
+5. Use it in a scene. `rotation` is where the camera begins. `parts` ties a thing to the story: the first rule that holds wins, and without one the part looks as it did at first.
 
    <!-- from: scenes/dry-cellar-tavern.yaml -->
    ```yaml
@@ -55,6 +69,8 @@ pnpm dev                                         # look at it in Low, Medium and
 
 ## Pitfalls
 
+- A house in a landscape: cut away the parts between the camera and what it looks at, and keep the rain out of the picture of the open room as well. Drops in front of it look like a leaking roof.
+- Leave rain, halos and smoke out of a reflection. Several transparent things over each other become blots in it.
 - A square is open if its middle and at least half of it are free. Stools may stand in the way of the eye, but not of the feet: put them near corners of squares.
 - Walls between the camera and the room have to go down. `update` gets the camera; the tavern cuts each wall the camera looks over.
 - Work out light once and keep it (`tavern/light.ts`). Every real lamp costs each pixel in every picture, and a weak graphics chip feels it.

@@ -65,7 +65,7 @@ const HAIRS = ['#6b3a1e', '#1f1712', '#c79a4a', '#8a3b1c', '#d9d5cc', '#3b2a1c']
 const SHAPES: [RegExp, string][] = [
   [/greatsword|bastard/, 'greatsword'], [/falchion|scimitar|sickle/, 'falchion'], [/dagger/, 'dagger'], [/greataxe|halberd/, 'greataxe'], [/axe/, 'axe'],
   [/sword|rapier/, 'sword'], [/hammer/, 'hammer'], [/club/, 'club'], [/mace|morningstar/, 'mace'], [/flail|chain/, 'flail'], [/glaive|guisarme/, 'glaive'],
-  [/spear|javelin/, 'spear'], [/staff/, 'staff'], [/crossbow/, 'crossbow'], [/bow/, 'bow'], [/sling/, 'sling'],
+  [/spear|javelin/, 'spear'], [/staff/, 'staff'], [/crossbow/, 'crossbow'], [/bow/, 'bow'], [/sling/, 'sling'], [/fishing-rod/, 'fishing-rod'],
 ]
 const GLOWS: Record<string, string> = { 'feature.flaming': '#ff8a3a', 'feature.frost': '#8fe0ff', 'feature.shock': '#b9a6ff', 'feature.holy': '#fff0b0', 'feature.vicious': '#ff3a5a' }
 

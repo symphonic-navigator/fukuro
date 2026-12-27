@@ -30,6 +30,8 @@ function tokensOf(content: StoryContent, ref: Ref): string[] {
 }
 const written = (content: StoryContent, effects: readonly Effect[]): string[] => [
   ...effects.flatMap((e) => refsOfEffect(e)).filter((r) => r.writes).flatMap((r) => tokensOf(content, r)),
+  // Effects of the game can bring somebody along, or send them away.
+  ...effects.flatMap((e) => ('do' in e && 'with' in e ? Object.values(e.with ?? {}).filter((v): v is string => typeof v === 'string' && kindOf(v) === 'character') : [])),
   // Somebody may speak up only because something begins the conversation.
   ...effects.flatMap((e) => ('start' in e && kindOf(e.start) === 'dialogue' ? [e.start] : [])),
 ]

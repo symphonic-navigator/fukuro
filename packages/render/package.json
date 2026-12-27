@@ -4,7 +4,7 @@
   "description": "The Fukuro graphics engine: draws a scene, its actors and what they do. Knows no rules.",
   "license": "MPL-2.0",
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": { ".": "./src/index.ts", "./land": "./src/land/index.ts" },
   "dependencies": { "three": "0.188.0" },
   "devDependencies": { "@types/three": "0.188.0" }
 }

@@ -62,6 +62,18 @@ Use this when people of a story shall stand in a scene, so that one can walk aro
 
    A won fight ends by itself after a moment. After a defeat the player decides.
 
+5. Somebody who stands in the scene comes along with an effect of an option. A choice between two is two such options. What a quest waits for is `in-party`:
+
+   ```yaml
+   effects: [{ do: join, with: { character: character.brana } }]
+   ```
+
+   ```yaml
+   done: { any: [{ in-party: character.brana }, { in-party: character.kit }] }
+   ```
+
+   Who can no longer be asked, needs a way out: a `lock-outs` entry of the quest says why it cannot be done any more.
+
 ## Check
 
 ```sh
