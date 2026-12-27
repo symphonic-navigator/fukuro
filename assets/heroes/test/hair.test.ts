@@ -27,6 +27,9 @@ describe('hair', () => {
     }
     expect(inside / place.count).toBeLessThan(0.02)
     expect(face).toBe(0)
+    // A corner without a direction would shine as a bright dot.
+    const normal = geometry.getAttribute('normal')
+    expect(Array.from({ length: normal.count }, (_, i) => at.fromBufferAttribute(normal, i).length()).filter((long) => !(long > 0.9)).length).toBe(0)
     // One hero may not cost more than a landscape.
     expect(geometry.getIndex()!.count / 3).toBeLessThan(15000)
   })

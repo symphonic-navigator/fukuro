@@ -135,7 +135,7 @@ export function growHair(style: HairStyle, scalp: Scalp): BufferGeometry {
   const fromMiddle = (at: Vector3, into: Vector3) => into.copy(at).setY(at.y < -0.6 ? 0 : at.y).normalize()
 
   // A layer close to the skin, so that nothing shines through between the locks. Its edge is the hairline, a little ragged.
-  const [columns, rows] = [96, 9]
+  const [columns, rows] = [96, 14]
   const first = places.length / 3
   const skin = (a: number, d: number) => {
     const at = new Vector3(Math.sin(a) * Math.sin(d), Math.cos(d), Math.cos(a) * Math.sin(d))
@@ -149,20 +149,22 @@ export function growHair(style: HairStyle, scalp: Scalp): BufferGeometry {
   for (let i = 0; i <= columns; i++) {
     const a = (i / columns) * Math.PI * 2
     const angle = Math.abs(MathUtils.radToDeg(Math.atan2(Math.sin(a), Math.cos(a))))
-    const edge = reaches(a, line(angle) + Math.sin(i * 12.9) * 0.025)
+    const edge = reaches(a, line(angle) + Math.sin((i % columns) * 12.9) * 0.025)
     const bare = beard && angle > 78
     const [from, to] = beard ? [edge, bare ? edge : Math.max(edge, reaches(a, -1))] : [0, edge]
     for (let j = 0; j <= rows; j++) {
       const at = skin(a, MathUtils.lerp(from, to, j / rows))
       // At the edge it lies on the skin.
       const rim = beard ? Math.min(j, rows - j) : rows - j
-      point(at.multiplyScalar(1 + (beard ? 0.006 : 0.02) * Math.min(1, 0.25 + rim * 0.4)), 0.5)
+      point(at.multiplyScalar(1 + (beard ? 0.006 : 0.04) * Math.min(1, 0.25 + rim * 0.4)), 0.5)
     }
   }
   for (let i = 0; i < columns; i++) for (let j = 0; j < rows; j++) {
     const n = first + i * (rows + 1) + j
     faces.push(n, n + 1, n + rows + 1, n + rows + 1, n + 1, n + rows + 2)
   }
+
+  const last = places.length / 3
 
   // Spread evenly over the head, so that there are no gaps.
   const roots: Vector3[] = []
@@ -242,5 +244,11 @@ export function growHair(style: HairStyle, scalp: Scalp): BufferGeometry {
   geometry.setAttribute('color', new BufferAttribute(new Float32Array(shades), 3))
   geometry.setIndex(faces)
   geometry.computeVertexNormals()
+  // The layer is round like the head. Its slivers at the crown and the edges have no direction of their own, and would shine as bright dots.
+  const normals = geometry.getAttribute('normal')
+  for (let i = first; i < last; i++) {
+    tmp.set(places[i * 3]!, places[i * 3 + 1]!, places[i * 3 + 2]!).normalize()
+    normals.setXYZ(i, tmp.x, tmp.y, tmp.z)
+  }
   return geometry
 }
