@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { GameStyles, ScreenView } from '@fukuro/game/view'
 import { Hud, Pace } from '../../studio/src/ui/App.tsx'
 import { Play } from '../../studio/src/ui/Play.tsx'
-import { Roam } from '../../studio/src/ui/Roam.tsx'
+import { Roam, Veil } from '../../studio/src/ui/Roam.tsx'
 import { LostPicture, News, Reports } from '../../studio/src/ui/Reports.tsx'
 import { Table } from '../../studio/src/ui/Table.tsx'
 import { code, type Studio } from '../../studio/src/studio.ts'
@@ -47,6 +47,7 @@ export function Screens(all: Shown) {
       <Table key={studio.picture} studio={studio} />
       <Hud studio={studio} />
       {mode === 'play' && (studio.tale && !studio.tale.fighting ? <Roam studio={studio} tale={studio.tale} /> : <Play studio={studio} />)}
+      {mode === 'play' && <Veil studio={studio} />}
       {mode === 'play' && !studio.tale?.showing && (
         <div className="corner">
           {studio.settings.showPace && <div className="panel px-2 py-1"><Pace studio={studio} /></div>}

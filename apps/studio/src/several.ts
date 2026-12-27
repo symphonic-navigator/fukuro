@@ -6,7 +6,7 @@ export type Picked = { kind: 'creature'; key: string } | { kind: 'wall' | 'prop'
 type Kind = Picked['kind']
 type Listed = Exclude<Kind, 'creature'>
 /** A thing on its way: whatever it is, it lies somewhere. */
-export type Carried = { key?: string; at?: number[]; from?: number[]; to?: number[]; size?: number[]; turn?: number; shapes?: { at: number[] }[]; points?: { at: number[]; height?: number }[]; height?: number; bottom?: number; top?: number; belongsTo?: string; who?: string[]; post?: string[]; object?: string; does?: { set?: string }[] }
+export type Carried = { key?: string; at?: number[]; from?: number[]; to?: number[]; size?: number[]; turn?: number; shapes?: { at: number[] }[]; points?: { at: number[]; height?: number }[]; height?: number; bottom?: number; top?: number; belongsTo?: string; who?: string[]; post?: string[]; object?: string; through?: string; does?: { set?: string }[] }
 export interface Copied { kind: Kind; thing: Carried }
 /** x, y and the height in feet. */
 export type Spot = [number, number, number]
@@ -19,7 +19,7 @@ const BUILT: Kind[] = ['floor', 'stairs', 'link', 'music']
 export const STAYS: Kind[] = ['group', 'fight', 'patrol']
 /** What only the map shows. */
 const DRAWN: Kind[] = ['patrol', 'link', 'camp', 'place']
-const FRAMED: Listed[] = ['wall', 'prop', 'object', 'secret', 'spot', 'floor', 'stairs', 'camp', 'place', 'patrol', 'link']
+const FRAMED: Listed[] = ['wall', 'prop', 'object', 'secret', 'spot', 'floor', 'stairs', 'camp', 'passage', 'place', 'patrol', 'link']
 
 export function listOf(scene: Scene, kind: Listed): unknown[] {
   if (isBlock(kind)) return scene[BLOCKS[kind]]
@@ -125,6 +125,7 @@ export function putDown(scene: Scene, copied: readonly Copied[], on: { x: number
     if (thing.who) thing.who = thing.who.map(named(people))
     if (thing.post) thing.post = thing.post.map(named(people))
     if (thing.object !== undefined) thing.object = named(objects)(thing.object)
+    if (thing.through !== undefined) thing.through = named(objects)(thing.through)
     for (const deed of thing.does ?? []) if (deed.set !== undefined) deed.set = named(objects)(deed.set)
   }
   return made

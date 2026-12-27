@@ -1,0 +1,81 @@
+# Lead to another scene
+
+Use this when the party shall leave a scene and arrive in another one: down into a cave, through a gate, into a dream.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `scenes/<here>.yaml`, `scenes/<there>.yaml` | `passages`, one in each |
+| `stories/<name>/*.yaml` | Only if the story sends them, forbids it, or answers to it |
+
+## Steps
+
+1. Put a passage into both scenes. In the Studio: **Ways to other scenes** in the list on the left, then click where they leave.
+
+   <!-- from: scenes/old-cellar.yaml -->
+   ```yaml
+   passages:
+     - { key: down, name: Down to the cave lake, at: [16.5, 10], to: cave-lake }
+   ```
+
+   <!-- from: scenes/cave-lake.yaml -->
+   ```yaml
+   passages:
+     - { key: up, name: Up to the old cellar, at: [19.5, 25.5], to: old-cellar }
+   ```
+
+   The player sees a golden sign there. A click, and the party walks to it, the picture goes dark, and they stand beside the way back.
+
+   | Field | Meaning |
+   |---|---|
+   | `to` | The file of the other scene, without `.yaml` |
+   | `arrive` | The key of a passage, spot or camp over there. Without it: the passage that leads back |
+   | `through` | The key of a door or trapdoor. The way is open only while that is open. `state: locked` without a `dc` and without a key is a gate that only the story opens |
+   | `secret` | The key of a secret. Nobody sees the way before it is found |
+   | `height` | On which floor, in feet |
+
+2. Both scenes name the same `story`, or the scene they go to names none. The party of the first scene goes on. Heroes in the files of the others are there for trying that scene by itself; they stay out when a party arrives.
+
+3. From a story: send them, forbid it, answer to it, or change something in a scene where nobody is.
+
+   ```yaml
+   effects: [{ do: travel, with: { to: cave-lake, arrive: up } }]
+   ```
+
+   ```yaml
+   preflight: { on: travel, with: down, forbid: Not without a light. }
+   ```
+
+   ```yaml
+   when: { happened: travelled, with: { to: cave-lake } }
+   ```
+
+   ```yaml
+   effects: [{ set-object: { object: old-cellar/gate, to: open } }]
+   ```
+
+   `with` in `preflight` is the key of the passage. The event `travelled` has `to` and `from`. An object of another scene is written `scene/key`.
+
+4. Nothing is needed for what happens over there meanwhile. A scene sleeps while nobody is there, and the time is made up when the party comes back:
+
+   - Who is dead stays dead, what was taken is gone, doors stand as they stood.
+   - Spells run out, guards stand where their round has taken them, merchants have new goods.
+   - After 8 hours the wounded are well again.
+   - Whoever was told to **Wait here** waits there. The company window says so.
+
+## Check
+
+```sh
+pnpm check          # says where a way leads nowhere, and what cannot be reached
+npx vitest run packages/crpg/test/travel.test.ts apps/studio/test/travel.test.ts
+pnpm dev            # open "The old cellar", press Fight, win, and click the golden sign
+```
+
+## Pitfalls
+
+- Nobody leaves in the middle of a fight.
+- The scene has to be saved in a file. A new scene that was never saved cannot be left: nobody would find the way back.
+- Put a passage where the whole party has room beside it, and not in sight of enemies, unless the fight shall begin at once.
+- A key is used once among the passages, spots and camps of a scene. Otherwise nobody knows where to arrive.
+- Never rename a scene file, or a passage somebody may arrive at, after a release: saves know the file. If it has to be, [bring-old-saves-up-to-date.md](bring-old-saves-up-to-date.md).

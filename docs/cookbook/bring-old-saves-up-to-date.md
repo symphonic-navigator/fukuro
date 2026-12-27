@@ -16,7 +16,8 @@ Use this before you release a version of a game in which something has another n
    | What changed | Tool |
    |---|---|
    | An ID has another name | `rename('state.old', 'state.new')`. It goes through the whole save: the story, the bags, the scene |
-   | A scene that was begun already shall look as it does now | `save.scene = scene('first-scene')`, with the name of the file. A save carries the scene it was made in |
+   | The file of a scene has another name | `if (save.place === 'old') save.place = 'new'`, and the same for `to` in passages of other scenes. What was left behind there lies in `save.tale.story.world.left` under the old name |
+   | A scene in a save from before 2026-12-27 shall look as it does now | `save.scene = scene('first-scene')`, with the name of the file. Only those saves always carry their scene. Later ones carry `place`, and take the scene from its file by themselves |
    | Something else has to be different | Change the save itself |
 
 2. Write the step at the **end** of the list:
@@ -33,7 +34,7 @@ Use this before you release a version of a game in which something has another n
      },
      // 0.3.0: the gate has a second lamp.
      (save, { scene }) => {
-       if (save.scene.name === 'At the Gate') save.scene = scene('first-scene')
+       if (save.scene?.name === 'At the Gate') save.scene = scene('first-scene')
        return save
      },
    ]
@@ -57,5 +58,6 @@ It loads and says "The save was brought up to date for this version of the game.
 - Never change, remove or reorder a step that was released. Only new ones at the end.
 - From old to new only. A save of a newer version is refused, with a sentence that says so.
 - A step gets the save as plain data and has to return it. If it throws, the save stays as it is, and the player reads what went wrong.
-- People who are new in a scene do not come by themselves when a step puts the new scene into the save: whoever stands there is part of the state of the rules. They are there in new games.
+- `save.scene` is missing in most saves: write `save.scene?.name`.
+- People, things and secrets that are new in the file of a scene are there after loading. They do not come by themselves when a step puts the new scene into the save: whoever stands there is part of the state of the rules. They are there in new games.
 - Changes in the rules and in the engine bring their own steps. You need none for those.

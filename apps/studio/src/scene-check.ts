@@ -1,5 +1,5 @@
 // Does a scene fit its game, and can one play it? The Studio asks this while somebody builds, and "pnpm check" asks it for every scene.
-import { Atlas, factionsOf, groundOf, inspectScene, mannerFaults, musicFaults, runaways, sceneFaults, showFaults, squareAt, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type Scene } from '@fukuro/crpg'
+import { Atlas, factionsOf, groundOf, inspectScene, journeyFaults, mannerFaults, musicFaults, passageFaults, runaways, sceneFaults, showFaults, squareAt, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type OtherScenes, type Scene } from '@fukuro/crpg'
 import type { Catalog } from '@fukuro/render'
 import type { Content } from '@fukuro/rules'
 import { cutSquares, squareKey } from '@fukuro/world'
@@ -15,17 +15,33 @@ export interface Game {
   catalog: Catalog
   /** Scripts that choose the music. */
   scripts: readonly MusicScript[]
+  /** The other scenes, for ways that lead there. Without them nobody looks. */
+  scenes?: OtherScenes
   code: { fights: readonly FightScript[] } & Parameters<typeof showFaults>[1]
 }
 /** `where`: the part of the scene, such as "creatures.odo" or "at 3,5", or empty. `line` is how people read it. */
 export interface SceneProblem extends Finding { line: string }
+
+/** The scenes of a game out of their files. Each is read once, until its text changes. */
+export function scenesIn(texts: () => Record<string, string>, read: (text: string) => Scene | null): OtherScenes {
+  const known = new Map<string, { text: string; scene: Scene | null }>()
+  return {
+    get names() { return Object.keys(texts()) },
+    find(file) {
+      const text = texts()[file]
+      if (text === undefined) return null
+      if (known.get(file)?.text !== text) known.set(file, { text, scene: read(text) })
+      return known.get(file)!.scene
+    },
+  }
+}
 
 /** The factions of the story a scene tells. A story that cannot be read has none. */
 export function factionsIn(scene: Scene, library: Library): Record<string, Faction> {
   try { return scene.story !== undefined && library.folders[scene.story] ? factionsOf(library.find(scene.story)!) : {} } catch { return {} }
 }
 
-export function checkScene(scene: Scene, { content, library, catalog, scripts, code }: Game): SceneProblem[] {
+export function checkScene(scene: Scene, { content, library, catalog, scripts, code, scenes }: Game, file: string | null = null): SceneProblem[] {
   const problems: SceneProblem[] = []
   const say = (text: string, where = '') => problems.push({ severity: 'fault', code: 'other', where, text, line: text })
 
@@ -53,6 +69,7 @@ export function checkScene(scene: Scene, { content, library, catalog, scripts, c
     for (const it of inspectScene(new Atlas(scene, ground, content, catalog.footprint, { landOf: catalog.land, factions, scripts: code.fights }), { scripts: code.fights })) problems.push({ ...it, line: `${it.where}: ${it.text}` })
   }
   for (const text of mannerFaults(scene, content)) say(text)
+  if (scenes) for (const text of passageFaults(scene, scenes, file)) say(text, `passages.${/"(.+?)"/.exec(text)?.[1] ?? ''}`)
   const parts = scene.land === undefined ? {} : catalog.land(scene.land)?.parts ?? {}
   for (const [part, rules] of Object.entries(scene.parts ?? {})) {
     if (!parts[part]) say(`the place has no part "${part}".${among(Object.keys(parts))}`)
@@ -62,6 +79,7 @@ export function checkScene(scene: Scene, { content, library, catalog, scripts, c
   for (const o of scene.objects) if (o.kind === 'lever') for (const { set } of o.does) if (!objects.includes(set)) say(`${o.key} sets off "${set}", which is not among the objects.${among(objects)}`, `objects.${o.key}`)
   for (const [i, { through }] of scene.links.entries()) if (through !== undefined && !objects.includes(through)) say(`a link leads through "${through}", which is not among the objects.${among(objects)}`, `links.${i + 1}`)
   const deeds = scene.fights.flatMap((f) => f.events.flatMap((e, i) => e.do.flatMap((d) => ('effects' in d ? [{ effects: d.effects, where: `fights.${f.key}`, of: `the event ${e.key ?? i + 1} of the fight "${f.key}"` }] : []))))
+  if (scenes) for (const { effects, of, where } of deeds) for (const text of journeyFaults(effects, scenes, of)) say(text, where)
   if (scene.story === undefined) {
     for (const { of, where } of deeds) say(`${of} has effects, but the scene has no story.`, where)
     return problems

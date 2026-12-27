@@ -1,18 +1,20 @@
 // The sheets of floors, stairs, things, places, patrols, groups, camps and fights, and how somebody thinks.
-import { meaningId, SceneCampSchema, SceneFightSchema, SceneFloorSchema, SceneGroupSchema, SceneLinkSchema, SceneObjectSchema, ScenePatrolSchema, ScenePlaceSchema, SceneStairsSchema, settingsFor, storeysOf, tableOf, type Scene, type SceneCreature, type SceneGroup, type SceneObject } from '@fukuro/crpg'
+import { meaningId, SceneCampSchema, SceneFightSchema, SceneFloorSchema, SceneGroupSchema, SceneLinkSchema, SceneObjectSchema, ScenePassageSchema, ScenePatrolSchema, ScenePlaceSchema, SceneStairsSchema, settingsFor, storeysOf, tableOf, type Scene, type SceneCreature, type SceneGroup, type SceneObject } from '@fukuro/crpg'
 import { DIALS, dialProblem, DIFFICULTIES, type Dial } from '@fukuro/mind'
 import { useMemo, useState, type ReactNode } from 'react'
 import { parse, stringify } from 'yaml'
 import { BLOCKS, type BlockKind } from '../blocks.ts'
+import { nameIn } from '../scene-file.ts'
 import { catalog, content, type Studio } from '../studio.ts'
 import { Field, Pick, Section } from './parts.tsx'
 
 interface Read { safeParse(raw: unknown): { success: boolean; data?: unknown; error?: { issues: { path: PropertyKey[]; message: string }[] } } }
-const SCHEMAS: Record<BlockKind, Read> = { floor: SceneFloorSchema, stairs: SceneStairsSchema, object: SceneObjectSchema, place: ScenePlaceSchema, patrol: ScenePatrolSchema, camp: SceneCampSchema, link: SceneLinkSchema, group: SceneGroupSchema, fight: SceneFightSchema }
-const TITLES: Record<BlockKind, string> = { floor: 'Floor', stairs: 'Stairs', object: 'Thing', place: 'Place', patrol: 'Round', camp: 'Camp', link: 'Way up', group: 'Group', fight: 'Plan of a fight' }
+const SCHEMAS: Record<BlockKind, Read> = { floor: SceneFloorSchema, stairs: SceneStairsSchema, object: SceneObjectSchema, place: ScenePlaceSchema, patrol: ScenePatrolSchema, camp: SceneCampSchema, passage: ScenePassageSchema, link: SceneLinkSchema, group: SceneGroupSchema, fight: SceneFightSchema }
+const TITLES: Record<BlockKind, string> = { floor: 'Floor', stairs: 'Stairs', object: 'Thing', place: 'Place', patrol: 'Round', camp: 'Camp', passage: 'Way to another scene', link: 'Way up', group: 'Group', fight: 'Plan of a fight' }
 const ABOUT: Record<BlockKind, string> = {
   floor: 'Whoever is below it does not get wet. Stairs cut their own hole.', stairs: 'From the lower end to the upper end.', object: 'It has a state, and that is saved with the game.',
   place: 'Good for something. Enemies whom it suits use it, nobody has to.', patrol: 'They walk this round while nothing happens.', camp: 'Where the party rests and changes who comes along.',
+  passage: 'The party walks there, the picture goes dark, and they arrive in the other scene.',
   link: 'Something to climb, or to jump across.', group: 'They fight together, and know what the others know.', fight: 'What happens in the middle of a fight here.',
 }
 export function Num({ label, value, min, max, step = 1, onChange }: { label: string; value: number; min?: number; max?: number; step?: number; onChange: (value: number) => void }) {
@@ -50,6 +52,8 @@ export function AsText({ value, schema, onChange, open = false }: { value: unkno
   )
 }
 const people = (studio: Studio) => studio.editor.scene.creatures.map((c) => ({ value: c.key, label: studio.editor.prepared.state.creatures[studio.editor.prepared.ids[c.key]!]?.name ?? c.key, title: c.key }))
+/** The other scenes of the game, by file. */
+export const scenesToGo = (studio: Studio, chosen?: string) => Object.entries(studio.scenes).filter(([file]) => file !== studio.editor.file || file === chosen).map(([file, text]) => ({ value: file, label: nameIn(text) || file }))
 const groupsOf = (scene: Scene) => scene.groups.map((g) => ({ value: g.key, label: `Group ${g.key}` }))
 const named = (kind: 'action' | 'meaning' | 'kind' | 'trait') => content.ofKind(kind).map((d) => ({ value: d.id, label: d.name, title: 'text' in d ? (d.text as string | undefined) : undefined })).sort((a, b) => (a.label < b.label ? -1 : 1))
 
@@ -121,6 +125,18 @@ function Fields({ studio, kind, index, change }: { studio: Studio; kind: BlockKi
       </>
     }
     case 'camp': { const c = scene.camps[index]!; return <>{name(c.name, 'Camp')}<Num label="Around it (ft)" value={c.radius} min={5} max={200} step={5} onChange={(n) => change((x) => { x.radius = n })} /><label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={c.home} onChange={(e) => change((x) => { x.home = e.target.checked })} />Those who stay at home are here</label></> }
+    case 'passage': {
+      const p = scene.passages[index]!
+      const there = studio.sceneAt(p.to)
+      const ends = there ? [...there.passages, ...there.spots, ...there.camps] : []
+      return <>
+        {name(p.name, 'A way')}
+        <Field label="Leads to"><Pick label="Leads to" value={p.to} options={scenesToGo(studio, p.to)} onPick={(v) => change((x) => { x.to = v; delete x.arrive })} /></Field>
+        <Field label="Arrives at"><Pick label="Arrives at" value={p.arrive ?? ''} empty="The way that leads back" options={ends.map((e) => ({ value: e.key, label: `${e.name} (${e.key})` }))} onPick={(v) => change((x) => { if (v) x.arrive = v; else delete x.arrive })} /></Field>
+        <Field label="Only while open"><Pick label="Only while open" value={p.through ?? ''} empty="Always" options={scene.objects.filter((o) => o.kind === 'door' || o.kind === 'trapdoor').map((o) => ({ value: o.key, label: o.name ?? o.key }))} onPick={(v) => change((x) => { if (v) x.through = v; else delete x.through })} /></Field>
+        <Field label="Hidden until found"><Pick label="Hidden until found" value={p.secret ?? ''} empty="Everybody sees it" options={scene.secrets.map((s) => ({ value: s.key, label: s.name }))} onPick={(v) => change((x) => { if (v) x.secret = v; else delete x.secret })} /></Field>
+      </>
+    }
     case 'link': { const l = scene.links[index]!; return <>
       <Field label="Kind"><Pick label="Kind" value={l.kind} options={[{ value: 'ladder', label: 'Ladder' }, { value: 'rope', label: 'Rope' }, { value: 'climb', label: 'Something to climb' }, { value: 'jump', label: 'A jump' }, { value: 'teleport', label: 'A portal' }]} onPick={(v) => change((x) => { x.kind = v })} /></Field>
       <Num label="From (ft)" value={l.from[2]} step={0.5} onChange={(n) => change((x) => { x.from[2] = n })} /><Num label="Up to (ft)" value={l.to[2]} step={0.5} onChange={(n) => change((x) => { x.to[2] = n })} />
@@ -260,6 +276,7 @@ export function BlockList({ studio }: { studio: Studio }) {
       {list('patrol', 'Rounds', (p) => p.key, (p) => `${p.points.length} points`)}
       {list('group', 'Groups', (g) => g.key, (g) => `${g.members.length}`)}
       {list('camp', 'Camps', (c) => c.name)}
+      {list('passage', 'Ways to other scenes', (p) => p.name, (p) => p.to)}
       {list('fight', 'Plans for fights', (f) => f.key)}
     </>
   )

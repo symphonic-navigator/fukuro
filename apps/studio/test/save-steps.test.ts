@@ -1,11 +1,16 @@
+import { prepare, SceneSchema } from '@fukuro/crpg'
+import { loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { lift, stamp, type PlayedGame } from '../src/game/save-steps.ts'
+import { readSave, Session } from '../src/game/session.ts'
+
+const content = loadRules()
 
 const game = (steps: PlayedGame['steps'], more: Partial<PlayedGame> = {}): PlayedGame => ({ id: 'owl', version: '0.3.0', steps, ...more })
 const steps: PlayedGame['steps'] = [(save) => ({ ...save, trail: [...(save['trail'] ?? []), 'one'] }), (save) => ({ ...save, trail: [...(save['trail'] ?? []), 'two'] })]
 
 test('a save from before versions goes through every step, in order', () => {
-  expect(lift({ format: 'fukuro-studio-save' }, game(steps))).toMatchObject({ ok: true, save: { trail: ['one', 'two'], version: 1, played: { id: 'owl', step: 2 } } })
+  expect(lift({ format: 'fukuro-studio-save' }, game(steps))).toMatchObject({ ok: true, save: { trail: ['one', 'two'], version: 2, played: { id: 'owl', step: 2 } } })
 })
 test('steps it has behind it are not taken again', () => {
   const saved = { ...stamp(game(steps.slice(0, 1))) }
@@ -38,4 +43,20 @@ test('a step can put the new version of a scene into the save', () => {
   const now = { name: 'Landing', walls: [1] }
   const lifted = lift({ scene: { name: 'Landing', walls: [] } }, { ...game([(it, { scene }) => ({ ...it, scene: scene('landing') })]), scene: () => now })
   expect(lifted).toMatchObject({ ok: true, save: { scene: now } })
+})
+
+test('a save knows its place, and takes the scene from the game', () => {
+  const scene = SceneSchema.parse({ name: 'Cave', size: [8, 8], creatures: [{ key: 'a', monster: 'creature.goblin', at: [2, 2] }] })
+  const { state, ids } = prepare(scene, content, { seed: 1 })
+  const session = new Session(content, { setActors() {}, play: async () => {}, skip() {} } as never, { scene, ids, state } as never)
+  const save = (filed: boolean) => session.save(undefined, {}, game([]), { place: 'cave', filed })
+  expect(JSON.parse(save(true)).scene).toBeUndefined()
+  const wider = { ...scene, size: [9, 9] as [number, number] }
+  expect(readSave(save(true), content, game([], { scene: () => wider }))).toMatchObject({ ok: true, place: 'cave', filed: true, scene: { size: [9, 9] } })
+  // A scene that was never written into a file comes along whole.
+  expect(readSave(save(false), content, game([], { scene: () => wider }))).toMatchObject({ ok: true, place: 'cave', filed: false, scene: { size: [8, 8] } })
+  expect(readSave(save(true), content, game([], { scene: () => { throw new Error('there is no scene "cave"') } }))).toEqual({ ok: false, problems: ['This save is in a scene that cannot be opened: there is no scene "cave".'] })
+  // Saves from before places carried the scene and no place.
+  const { place: _, version: __, ...old } = JSON.parse(save(false))
+  expect(readSave(JSON.stringify(old), content, game([]))).toMatchObject({ ok: true, place: null, filed: false, scene: { name: 'Cave' } })
 })

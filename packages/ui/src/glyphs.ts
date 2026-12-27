@@ -85,6 +85,7 @@ export const GLYPHS = {
   glove: ['f M10 28V18l-5-5 3-3 4 4V4h3v8h1V3h3v9h1V5h3v8h1V8h3v12l-3 8Z', 'h M11 24h13'],
   ring: ['o M16 12a8.5 8.5 0 1 0 .01 0Z', 'f M11 3h10l2 4-7 6-7-6Z', 'h M10 7h12'],
   done: ['o M5 17l8 8L27 7'],
+  way: ['f M4 28V13a9 9 0 0 1 18 0v15h-4V13a5 5 0 0 0-10 0v15z', 'o M11 20h17M23 14l6 6-6 6'],
   star: ['f M16 3l3.5 9H29l-7.5 6L24 28l-8-6-8 6 2.5-10L3 12h9.500Z'],
 } as const satisfies Record<string, readonly string[]>
 export type GlyphName = keyof typeof GLYPHS

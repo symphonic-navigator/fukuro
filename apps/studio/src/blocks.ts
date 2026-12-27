@@ -1,15 +1,15 @@
 // The parts of a scene that are more than walls and furniture: floors, stairs, doors, places, patrols. How they are drawn, found and moved.
-import { SceneCampSchema, SceneFloorSchema, SceneLinkSchema, SceneObjectSchema, ScenePlaceSchema, SceneStairsSchema, storeysOf, type Scene, type SceneLink, type SceneObject } from '@fukuro/crpg'
+import { SceneCampSchema, SceneFloorSchema, SceneLinkSchema, SceneObjectSchema, ScenePassageSchema, ScenePlaceSchema, SceneStairsSchema, storeysOf, type Scene, type SceneLink, type SceneObject } from '@fukuro/crpg'
 
 /** Kind of a part → the list of the scene it lies in. */
-export const BLOCKS = { floor: 'floors', stairs: 'stairs', object: 'objects', place: 'places', patrol: 'patrols', camp: 'camps', link: 'links', group: 'groups', fight: 'fights' } as const
+export const BLOCKS = { floor: 'floors', stairs: 'stairs', object: 'objects', place: 'places', patrol: 'patrols', camp: 'camps', passage: 'passages', link: 'links', group: 'groups', fight: 'fights' } as const
 export type BlockKind = keyof typeof BLOCKS
 export const isBlock = (kind: string): kind is BlockKind => kind in BLOCKS
 type At = [number, number]
 type Placed = Exclude<SceneObject['kind'], 'door'>
 /** What is drawn with a line or a rectangle. */
 export type DrawTool = { type: 'floor'; asset: string } | { type: 'stairs'; asset: string } | { type: 'door'; asset: string } | { type: 'place'; means: string } | { type: 'link'; kind: SceneLink['kind'] }
-export type PutTool = { type: 'object'; kind: Placed; asset: string } | { type: 'camp' } | { type: 'patrol'; /** The one that gets another point. */ key: string }
+export type PutTool = { type: 'object'; kind: Placed; asset: string } | { type: 'camp' } | { type: 'passage'; /** The file of the scene it leads to. */ to: string; name: string } | { type: 'patrol'; /** The one that gets another point. */ key: string }
 export type BlockTool = DrawTool | PutTool
 const DRAWN = ['floor', 'stairs', 'door', 'place', 'link']
 export const isDrawn = (tool: { type: string }): tool is DrawTool => DRAWN.includes(tool.type)
@@ -67,6 +67,10 @@ export function put(scene: Scene, tool: BlockTool, [x, y]: At, height: number): 
     scene.camps.push(SceneCampSchema.parse({ key: freeKey('camp', scene.camps), at, ...up(height) }))
     return { kind: 'camp', index: scene.camps.length - 1 }
   }
+  if (tool.type === 'passage') {
+    scene.passages.push(ScenePassageSchema.parse({ key: freeKey(`to-${tool.to}`, scene.passages), name: tool.name, at, ...up(height), to: tool.to }))
+    return { kind: 'passage', index: scene.passages.length - 1 }
+  }
   if (tool.type === 'place') {
     scene.places.push(ScenePlaceSchema.parse({ key: freeKey(tool.means, scene.places), means: [tool.means], at, ...up(height) }))
     return { kind: 'place', index: scene.places.length - 1 }
@@ -105,6 +109,8 @@ export const pointAt = (at: readonly number[]): At => [at[0]!, at[1]!].map((n) =
 export function blockAt(scene: Scene, x: number, y: number, on: (height: number) => boolean, drawn: boolean): Handle | null {
   const object = scene.objects.findIndex((o) => on(o.height ?? 0) && (o.kind === 'door' ? toLine(o.from, o.to, x, y) < 0.4 : o.kind === 'trapdoor' ? inside(o, x, y) : far(o.at, x, y) < 0.55))
   if (object >= 0) return { kind: 'object', index: object }
+  const passage = scene.passages.findIndex((p) => on(p.height ?? 0) && far(p.at, x, y) < 0.6)
+  if (passage >= 0) return { kind: 'passage', index: passage }
   if (!drawn) return null
   for (const [index, patrol] of scene.patrols.entries()) {
     const piece = patrol.points.findIndex((p) => on(p.height ?? 0) && far(pointAt(p.at), x, y) < 0.45)
@@ -194,6 +200,7 @@ export function partsOf(scene: Scene, nameOf: (creature: string) => string): { w
     ...scene.places.map((p) => ({ where: `places.${p.key}`, name: p.name ?? words(p.key), kind: 'place' })),
     ...scene.patrols.map((p) => ({ where: `patrols.${p.key}`, name: words(p.key), kind: 'round' })),
     ...scene.camps.map((c) => ({ where: `camps.${c.key}`, name: c.name, kind: 'camp' })),
+    ...scene.passages.map((p) => ({ where: `passages.${p.key}`, name: p.name, kind: 'way to another scene' })),
     ...scene.groups.map((g) => ({ where: `groups.${g.key}`, name: words(g.key), kind: 'group' })),
     ...scene.fights.map((f) => ({ where: `fights.${f.key}`, name: words(f.key), kind: 'plan for a fight' })),
   ]

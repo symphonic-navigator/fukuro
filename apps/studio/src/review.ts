@@ -19,18 +19,18 @@ export class Review {
     this.#game = game
     this.#changed = changed
   }
-  follow(scene: Scene, wait = 600): void {
+  follow(scene: Scene, file: string | null = null, wait = 600): void {
     if (scene === this.#scene) return
     this.#scene = scene
     clearTimeout(this.#timer)
     this.#timer = setTimeout(() => {
-      this.problems = this.look(scene)
+      this.problems = this.look(scene, file)
       this.#changed()
     }, wait)
   }
-  look(scene: Scene): SceneProblem[] {
+  look(scene: Scene, file: string | null = null): SceneProblem[] {
     try {
-      const found = checkScene(scene, this.#game)
+      const found = checkScene(scene, this.#game, file)
       return [...found.filter((it) => it.severity === 'fault'), ...found.filter((it) => it.severity !== 'fault')]
     } catch (error) {
       return [failed(`The check cannot read this scene: ${(error as Error).message}`)]
@@ -44,7 +44,7 @@ export class Review {
       told(i, files.length)
       await new Promise((resolve) => setTimeout(resolve))
       const read = readScene(text, content)
-      const problems = read.ok ? this.look(read.scene) : [failed(read.problem)]
+      const problems = read.ok ? this.look(read.scene, file) : [failed(read.problem)]
       if (problems.length > 0) out.push({ file, problems })
     }
     return out

@@ -1,7 +1,7 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, INJURED, act, activeParty, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
-  type Coat, type Companion, type FightScript, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
+  SEQUENCE_OUTCOME, INJURED, act, activeParty, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
+  type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
 } from '@fukuro/crpg'
 import { cutSquares, rememberWay, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
@@ -36,6 +36,8 @@ export type Aim =
   | { do: 'attack'; id: string; character: string | null }
   | { do: 'use'; object: SceneObject; uses: Use[] }
   | { do: 'open'; spot: Scene['spots'][number] }
+  /** To another scene. */
+  | { do: 'leave'; passage: ScenePassage }
   /** Somebody who has fallen, or things on the ground. */
   | { do: 'search'; pile: string }
   /** A camp, or somebody who stays at home there: the window with the party opens. */
@@ -71,6 +73,14 @@ export interface TaleOptions {
   /** For new dice after a lost fight. */
   random?: () => number
   saved?: SavedTale | undefined
+  /** The name of the file of this scene. Without one the party cannot leave it. */
+  place?: string | null
+  /** The scene has been changed since the game was saved: who is new in it comes too. */
+  renewed?: boolean
+  /** The game goes on here after the party came from another scene. */
+  arrived?: { game: Game<World>; from: string | null } | undefined
+  /** Takes the party to another scene. This tale is over then, and another one goes on. Says why it cannot be done, or null. */
+  travel?: (journey: Journey) => Promise<string | null>
   /** What the story can show, by the name it starts it with. */
   sequences?: Readonly<Record<string, Sequence>>
   /** Scripts of the game that have a say in what enemies do. */
@@ -113,6 +123,8 @@ export class Tale {
   /** Dice fall: nobody can choose right now. */
   busy = false
   complaint: string | null = null
+  /** They are on their way to another scene. */
+  leaving = false
   /** What can be done with the thing one stands at, if it is more than one. */
   offer: { object: SceneObject; uses: Use[] } | null = null
   #o: TaleOptions
@@ -148,7 +160,7 @@ export class Tale {
   constructor(options: TaleOptions) {
     // Whatever changes the game is looked through for experience, so nobody who gives some has to say so.
     this.#o = { ...options, changed: () => { this.#counted(); options.changed() } }
-    const { story, scene, ids, session, saved, ground, content } = options
+    const { story, scene, ids, session, saved, arrived, ground, content, place = null } = options
     this.story = story
     this.scene = scene
     this.session = session
@@ -156,7 +168,8 @@ export class Tale {
       const { game } = story.load(text)
       const old = Object.entries(saved?.places ?? {}).filter(([id]) => !game.world.places[id] && game.world.game.creatures[id])
       const places = Object.fromEntries(old.map(([id, { x, y }]) => { const half = sideOf(game.world.game, content, id) / 2; return [id, { x: x + half, y: y + half, layer: 0, height: 0, facing: 0 }] }))
-      return { ...game, world: settlePlaces({ ...game.world, ids: { ...ids, ...game.world.ids }, places: { ...game.world.places, ...places } }, this.deps) }
+      const world = settlePlaces(namedWorld({ ...game.world, ids: { ...ids, ...game.world.ids }, places: { ...game.world.places, ...places } }, place), this.deps)
+      return { ...game, world: options.renewed ? caughtUp(world, this.deps, game.story.fates) : world }
     }
     const { rest, swap: swapping, 'party-size': party, 'mind-reading': reading, 'show-places': shown, 'shared-initiative': together, 'heroes-killable': heroesKillable } = story.content.settings
     const matter = itemsThatMatter(story)
@@ -167,7 +180,9 @@ export class Tale {
       this.game = load(saved.story)
       this.fighting = saved.fighting && session.real.state.encounter !== null
       if (saved.calm) this.#calm = load(saved.calm.story)
-    } else this.game = story.start(sceneWorld(this.deps, { state: session.real.state, ids }), { seed: Math.floor((options.random ?? Math.random)() * 1e9) }).game
+    } else if (arrived) this.game = arrived.game
+    else this.game = story.start(namedWorld(sceneWorld(this.deps, { state: session.real.state, ids }), place), { seed: Math.floor((options.random ?? Math.random)() * 1e9) }).game
+    Object.assign(session.ids, this.game.world.ids)
     this.#seen = this.game.story.log.at(-1)?.n ?? 0
     this.#leant = this.#leanings()
   }
@@ -188,6 +203,8 @@ export class Tale {
     this.session.put(this.game.world.game)
     this.#show(true)
     this.#o.changed()
+    const { arrived } = this.#o
+    if (arrived) return this.#report([{ type: 'travelled', to: this.game.world.scene ?? '', ...(arrived.from === null ? {} : { from: arrived.from }) }])
     // A scene that is one fight begins with it. After a save it is over already.
     const foes = this.scene.begins === 'fight' && !this.#o.saved && this.scene.story === undefined ? this.people.filter((id) => isFoe(this.game.world, this.deps, id)) : []
     if (foes.length > 0 && this.leader) {
@@ -218,7 +235,7 @@ export class Tale {
   /** The story has the camera. The player can only skip. */
   get showing(): boolean { return this.#showing !== null }
   /** People walk around, and nobody talks or fights. */
-  get roaming(): boolean { return !this.showing && !this.fighting && !this.talk && !this.asking && !this.busy && !this.goods && !this.company && !this.night }
+  get roaming(): boolean { return !this.showing && !this.fighting && !this.talk && !this.asking && !this.busy && !this.goods && !this.company && !this.night && !this.leaving }
   /** The squares nobody looks through, for the camera. */
   get walls(): ReadonlySet<string> { return new Set(cutSquares(this.deps.ground, { objects: this.now.world.objects }).map.walls) }
   get walking(): boolean { return this.#journey !== null }
@@ -226,11 +243,12 @@ export class Tale {
   get people(): string[] { return visible(this.now.world, this.now.story.fates).filter((id) => this.places[id] && !isHidden(this.now.world, this.deps, id)) }
   /** Who of the party is up. Asked in every picture, while the game changes ten times a second at most. */
   #active(): string[] {
-    const { game } = this.now.world
-    if (this.#up?.of !== game) this.#up = { of: game, ids: this.#read((w) => game.party.filter((m) => m.as !== 'reserve' && w.isUp(m.creature)).map((m) => m.creature)) }
+    const { world } = this.now
+    const { game, left } = world
+    if (this.#up?.of !== game || this.#up.left !== left) this.#up = { of: game, left, ids: this.#read((w) => game.party.filter((m) => m.as !== 'reserve' && w.isUp(m.creature) && !isElsewhere(world, m.creature)).map((m) => m.creature)) }
     return this.#up.ids
   }
-  #up: { of: World['game']; ids: string[] } | null = null
+  #up: { of: World['game']; left: World['left']; ids: string[] } | null = null
   /** Who walks in front and does the talking. */
   get leader(): string | null {
     const active = this.#active()
@@ -268,8 +286,8 @@ export class Tale {
   }
   /** Gives places to those who came, and lets the others go. */
   #show(atOnce = false): void {
-    const { ids, screen } = this.#o
-    this.#change((world) => arrivals(world, this.deps, ids))
+    const { screen } = this.#o
+    this.#change((world) => arrivals(world, this.deps, world.ids))
     screen.setStates(this.now.world.objects)
     const now = this.people
     const [came, left] = [now.filter((id) => !this.#shown.includes(id)), this.#shown.filter((id) => !now.includes(id))]
@@ -354,6 +372,8 @@ export class Tale {
     }
     const camp = point && !this.armed && this.camps.find((c) => Math.hypot(c.at.x - point.x, c.at.y - point.y) < 0.85 && Math.abs(c.at.height - (point.height ?? 0)) < 4)
     if (camp) return { do: 'company', name: camp.name, to: ground.locate(camp.at.x, camp.at.y, camp.at.height) ?? { x: camp.at.x, y: camp.at.y, layer: 0 } }
+    const passage = point && !this.armed && this.passages.find((p) => Math.hypot(p.at.x - point.x, p.at.y - point.y) < 0.85 && Math.abs(p.at.height - (point.height ?? 0)) < 4)
+    if (passage) return { do: 'leave', passage: passage.passage }
     const spot = point && this.spots.map((s) => ({ s, far: Math.hypot(this.spotMiddle(s).x - point.x, this.spotMiddle(s).y - point.y) })).filter(({ far }) => far < 0.85).sort((a, b) => a.far - b.far)[0]?.s
     if (spot && !this.armed) return { do: 'open', spot }
     const pile = point && !this.armed && this.piles.filter((p) => p.state === 'full').map((p) => ({ p, far: Math.hypot(p.at.x - point.x, p.at.y - point.y) + Math.abs(p.at.height - (point.height ?? 0)) / 3 })).filter(({ far }) => far < 0.7).sort((a, b) => a.far - b.far)[0]?.p
@@ -373,6 +393,11 @@ export class Tale {
     const { ground } = this.deps
     return this.scene.camps.map(({ key, name, at: [x, y], height = 0 }) => { const at = ground.locate(x, y, height); return { key, name, at: { x, y, height: at ? ground.heightAt(at) : height } } })
   }
+  /** Ways to other scenes, as far as the party knows of them. */
+  get passages(): { key: string; name: string; at: Point2 & { height: number }; passage: ScenePassage }[] {
+    const { ground } = this.deps
+    return this.scene.passages.filter((p) => passageShown(p, this.now.world.game)).map((passage) => { const { key, name, at: [x, y], height = 0 } = passage; const at = ground.locate(x, y, height); return { key, name, at: { x, y, height: at ? ground.heightAt(at) : height }, passage } })
+  }
   point(hit: Hit | null): void {
     const key = (h: Hit | null) => JSON.stringify(h && [h.actor, h.point && [Math.round(h.point.x * 5), Math.round(h.point.y * 5)], this.aim(h)?.do])
     const same = key(hit) === key(this.hit)
@@ -386,6 +411,7 @@ export class Tale {
     if (aim.do === 'nothing') return { title: this.nameOf(aim.id), lines: [], problem: aim.because, sums: [] }
     if (aim.do === 'use') return { title: nameOfObject(aim.object), lines: aim.uses.map((use) => USE_WORDS[use]), sums: [], ...(aim.uses.length === 0 ? { problem: 'locked' } : {}) }
     if (aim.do === 'open') return { title: aim.spot.name, lines: ['Have a look'], sums: [] }
+    if (aim.do === 'leave') return { title: aim.passage.name, lines: ['Go there'], sums: [], ...(passageOpen(aim.passage, this.game.world) ? {} : { problem: this.#shut(aim.passage) }) }
     if (aim.do === 'search') return { title: this.game.world.piles[aim.pile]!.name, lines: ['Search'], sums: [] }
     if (aim.do === 'company') return { title: aim.name, lines: ['Rest, or see who comes along'], sums: [] }
     if (aim.do === 'talk') return { title: this.nameOf(aim.id), lines: ['Talk'], sums: [] }
@@ -415,7 +441,8 @@ export class Tale {
     const things = this.scene.objects.map((o, index): Hit => ({ actor: null, point: this.objectMiddle(o), square: null, thing: { kind: 'object', index } })).filter((hit) => this.aim(hit)?.do === 'use')
     const piles = this.piles.filter((p) => p.state === 'full').map((p): Hit => ({ actor: null, point: p.at, square: null, thing: null }))
     const camps = this.camps.map((c): Hit => ({ actor: null, point: c.at, square: null, thing: null }))
-    return [...people, ...camps, ...piles, ...this.spots.map((s): Hit => ({ actor: null, point: this.spotMiddle(s), square: null, thing: null })), ...things]
+    const passages = this.passages.map((p): Hit => ({ actor: null, point: p.at, square: null, thing: null }))
+    return [...people, ...camps, ...passages, ...piles, ...this.spots.map((s): Hit => ({ actor: null, point: this.spotMiddle(s), square: null, thing: null })), ...things]
   }
   /** What the leader has in front of them, or close beside them. */
   ahead(): Hit | null {
@@ -468,6 +495,7 @@ export class Tale {
       if (await this.#walk(aim.to, true)) this.showCompany(true)
       return
     }
+    if (aim.do === 'leave') return this.#leave(aim.passage)
     if (aim.do === 'search') {
       const pile = this.game.world.piles[aim.pile]
       if (pile && (await this.#walk(pile, true)) && this.leader) { this.#face(this.leader, pile); this.#search(aim.pile) }
@@ -490,6 +518,34 @@ export class Tale {
     const by = this.leader
     this.#opening = by ? { first: by } : {}
     return this.#report([{ type: 'attacked', character: aim.character!, ...(by ? { by: characterOf(this.game.world, by) } : {}) }])
+  }
+  /** Why nobody gets through. */
+  #shut({ through }: ScenePassage): string {
+    const object = this.scene.objects.find((o) => o.key === through)
+    return `${object ? nameOfObject(object) : 'The way'} is ${this.game.world.objects[through ?? ''] ?? 'shut'}`
+  }
+  async #leave(passage: ScenePassage): Promise<void> {
+    if (!passageOpen(passage, this.game.world)) return this.#complain(this.#shut(passage))
+    const { x, y, height } = this.passages.find((p) => p.key === passage.key)!.at
+    if (!(await this.#walk(this.deps.ground.locate(x, y, height) ?? { x, y, layer: 0 }, true))) return
+    if (!passageOpen(passage, this.game.world)) return this.#complain(this.#shut(passage))
+    const verdict = this.story.preflight(this.game, { on: 'travel', with: passage.key, ...this.#speaker() })
+    if (verdict.verdict === 'forbid') return this.#complain(verdict.because)
+    if (verdict.verdict === 'redirect') return this.#talkWith(verdict.dialogue)
+    this.game = { ...this.game, world: { ...this.game.world, journey: { to: passage.to, arrive: passage.arrive ?? null } } }
+    await this.#go()
+  }
+  /** On to another scene. False: they stay here after all. */
+  async #travel(journey: Journey): Promise<boolean> {
+    this.#halt()
+    this.leaving = true
+    this.#o.changed()
+    const because = this.#o.travel ? await this.#o.travel(journey) : 'Nobody knows the way'
+    if (this.#closed) return true
+    this.leaving = false
+    this.game = { ...this.game, world: { ...this.game.world, journey: null } }
+    this.#complain(because ?? 'Nobody knows the way')
+    return false
   }
   /** The one who is best with locks. */
   #handiest(): string | null {
@@ -629,6 +685,8 @@ export class Tale {
   decline(): void { this.offer = null; this.#o.changed() }
   /** Somebody stays where they are while the others go on, or comes along again. */
   stay(who: string, on: boolean): void { this.#order({ do: 'stay', who, on }); this.#o.changed() }
+  /** They wait in another scene. */
+  isAway(who: string): boolean { return isElsewhere(this.now.world, who) }
   isAlone(who: string): boolean { return this.game.world.march.alone.includes(who) }
   get formation(): string { return this.game.world.march.formation }
   /** The whole party on tiptoe, or not any more. */
@@ -930,7 +988,7 @@ export class Tale {
   }
   /** Something outside of the story changes it, such as a panel of the game. Says why not. */
   change(effects: Effect[]): string | null {
-    if (this.fighting || this.talk || this.asking || this.busy || this.showing) return 'Not while something else happens.'
+    if (this.fighting || this.talk || this.asking || this.busy || this.showing || this.leaving) return 'Not while something else happens.'
     try {
       const done = this.story.report(this.game, { world: this.game.world, events: [], effects })
       const fault = done.problems.find((p) => p.severity === 'error')
@@ -959,6 +1017,8 @@ export class Tale {
       if (running?.start === 'trade' && this.#shop(String(running.with['merchant']), true)) return
       const on = this.story.resume(this.game)
       if (on) return this.#take(on)
+      const { journey } = this.game.world
+      if (journey && (await this.#travel(journey))) return
       const { action, game } = this.story.next(this.game)
       this.game = game
       if (!action) {
@@ -1011,8 +1071,8 @@ export class Tale {
     // Whatever else has the camera, such as a conversation, gives it back first.
     this.#o.changed()
     const placeOf = (key: string): [number, number] | null => {
-      const [who, spot, object] = [this.creatureOf(key), this.scene.spots.find((s) => s.key === key), this.scene.objects.find((o) => o.key === key)]
-      const at = who !== null && this.places[who] ? this.middleOf(who) : spot ? this.spotMiddle(spot) : object ? this.objectMiddle(object) : null
+      const [who, spot, way, object] = [this.creatureOf(key), this.scene.spots.find((s) => s.key === key), this.passages.find((p) => p.key === key), this.scene.objects.find((o) => o.key === key)]
+      const at = who !== null && this.places[who] ? this.middleOf(who) : spot ? this.spotMiddle(spot) : way ? way.at : object ? this.objectMiddle(object) : null
       return at && [at.x, at.y]
     }
     const run = new Showing(sequence, { camera: this.#o.screen.camera?.() ?? null, with: params, placeOf, next: () => { next(); this.#settle() } })
