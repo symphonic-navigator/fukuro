@@ -57,6 +57,11 @@ describe('point 13: the validator finds', () => {
     expect(found.find((p) => p.code === 'stuck')!.message).toContain('lose: item.key')
     expect(errors(check(stuck.replace('name: Key,', 'name: Key, story: true,')).problems)).toEqual([])
   })
+  it('that a quest about a companion can be done, because somebody can join', () => {
+    const join = '      - { id: come~joinme, text: Come along., summary: Ann joins the party., effects: [{ do: join, with: { character: character.ann } }], to: end }'
+    const yaml = `${PEOPLE}${talk(join)}${quest('needs: [{ character: character.ann, because: Ann is gone. }]\nstart: { none: [{ in-party: character.ann }] }\nstages: [{ id: s~stage1, objectives: [{ id: o~objec1, text: Find company, done: { in-party: character.ann } }] }]\noutcomes: [{ id: ok }]\n')}`
+    expect(check(yaml).quests).toMatchObject([{ quest: 'quest.q', verdict: 'proven', problems: 0 }])
+  })
 })
 
 describe('played through', () => {
