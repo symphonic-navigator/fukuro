@@ -1188,8 +1188,9 @@ export class Stage {
     this.#overlay.update(dt)
     this.#pointer.update(dt, this.#height)
     this.#clearView(dt)
+    const ours = this.#actors.get(this.#leading ?? this.#overlays.active ?? '')
     this.#land?.scape.update(now, this.camera.camera, this.#lamps.map((lamp) => lamp.light),
-      [...this.#actors.values()].map((actor) => ({ ...actor.center, height: actor.height * (1 - actor.fallen * 0.7) })))
+      [...this.#actors.values()].map((actor) => ({ ...actor.center, height: actor.height * (1 - actor.fallen * 0.7), leads: actor === ours })))
     if (this.#left) this.#forget()
     this.#followSun()
     this.#shadows()

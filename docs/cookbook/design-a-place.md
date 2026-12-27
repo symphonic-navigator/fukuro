@@ -46,6 +46,7 @@ A game keeps its places in its own folder: the same files under `code/assets/<pl
    | `cloudy`, `ridges`, `pebbles`, `bakeTile`, `bakeTiles` | Textures that repeat without a seam, worked out while loading. `bakeTiles` puts several in one texture, so one material can draw wood, stone and straw |
    | `rainfall` | Rain around the middle of the picture. `lit` lets drops shine near lamps, `open` keeps them out from under roofs. Call `update(camera)` before each picture |
    | `rainRings` | Rings of drops on water and puddles, to be added to the normal |
+   | `tiled` | Pieces of a mesh, so that only those in the picture are drawn |
    | `lookedAt` | Where the camera looks on the ground |
 
    `mood: dusk` is the light of an evening with clouds. It counts as evening for the music, too.
@@ -70,7 +71,10 @@ pnpm dev                                         # look at it in Low, Medium and
 
 ## Pitfalls
 
-- A house in a landscape: cut away the parts between the camera and what it looks at, and keep the rain out of the picture of the open room as well. Drops in front of it look like a leaking roof.
+- A house in a landscape: cut away the parts between the camera and the one who `leads` among the `people`. The place in the middle of the picture is no good for that: with a flat camera it lies far behind a house, though nobody is hidden. A closed house that hides nobody stays whole. Look at it from close and flat, too, and keep the rain out of the picture of the open room as well. Drops in front of it look like a leaking roof.
+- A reflection draws everything a second time. Leave it out while no water is in the picture, and draw it no finer than it is read.
+- Without tiles all of a landscape is drawn wherever one looks. `tiled` cuts a mesh into pieces that three.js can leave out.
+- What is worked out while loading keeps the page still. Follow a ray of light only where something can be in its way.
 - Leave rain, halos and smoke out of a reflection. Several transparent things over each other become blots in it.
 - A square is open if its middle and at least half of it are free. Stools may stand in the way of the eye, but not of the feet: put them near corners of squares.
 - Walls between the camera and the room have to go down. `update` gets the camera; the tavern cuts each wall the camera looks over.
