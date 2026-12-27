@@ -712,7 +712,8 @@ export class Stage {
     const length = from.distanceTo(to)
     const next = new Vector3()
     const at = (t: number, out: Vector3) => out.lerpVectors(from, to, t).setY(MathUtils.lerp(from.y, to.y, t) + Math.sin(Math.PI * t) * arc * Math.min(4, length * 0.4))
-    await this.#tween(Math.max(0.15, length * 0.035), (t) => {
+    // What burns or drips is thrown, not shot: one shall see it come.
+    await this.#tween(Math.max(0.15, length * (cue.look === 'orb' ? 0.065 : 0.035)), (t) => {
       at(t, thing.position)
       if (t < 0.99) thing.lookAt(at(Math.min(1, t + 0.02), next))
     })
