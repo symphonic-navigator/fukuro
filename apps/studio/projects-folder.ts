@@ -3,6 +3,7 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSy
 import { basename, dirname, join, resolve } from 'node:path'
 import { ENGINE, gameFolder, readGameInfo } from './game-folder.ts'
 import { explained, Plain, Repository, run } from './projects-git.ts'
+import { tidy } from './projects-tidy.ts'
 import type { Answer } from './scenes-folder.ts'
 import type { GameProject, Outcome, ProjectsState, Side, Wish, Work } from './src/projects.ts'
 
@@ -78,6 +79,7 @@ interface Ways {
   house: House
   install?: (dir: string, engine: boolean) => Promise<void>
   address?: typeof addressOf
+  tidy?: typeof tidy
 }
 async function install(dir: string, engine: boolean): Promise<void> {
   if (!existsSync(join(dir, 'package.json'))) return
@@ -167,13 +169,16 @@ export class Projects {
       case 'send': {
         const { place, repository } = await this.#repository(wish.id)
         if (place.id === 'engine') throw new Plain('Changes to the engine go into a branch of their own, so that somebody looks at them first.')
-        const { sent, news, files } = await repository.send(wish.message)
+        const { skipped, ready } = this.#tidying(place)
+        const { sent, news, files } = await repository.send(wish.message, ready)
         const more = await this.#renewed(place, files)
-        return { text: sent === 0 ? `There is nothing to send.${more}` : `Sent.${news > 0 ? ` ${plural(news, 'new version')} from others came in and ${news === 1 ? 'is' : 'are'} joined with yours.` : ''}${more}` }
+        return { text: sent === 0 ? `There is nothing to send.${more}` : `Sent.${news > 0 ? ` ${plural(news, 'new version')} from others came in and ${news === 1 ? 'is' : 'are'} joined with yours.` : ''}${more}${skippedWords(skipped)}` }
       }
       case 'aside': {
-        const { name, link } = await (await this.#repository(wish.id)).repository.aside(wish.message)
-        return { text: `Sent as the branch ${name}. Somebody can join it now: tell Claude its name, or make a pull request. Here everything stays as it is.`, ...(link ? { link } : {}) }
+        const { place, repository } = await this.#repository(wish.id)
+        const { skipped, ready } = this.#tidying(place)
+        const { name, link } = await repository.aside(wish.message, ready)
+        return { text: `Sent as the branch ${name}. Somebody can join it now: tell Claude its name, or make a pull request. Here everything stays as it is.${skippedWords(skipped)}`, ...(link ? { link } : {}) }
       }
       case 'settle': {
         const { place, repository } = await this.#repository(wish.id)
@@ -181,6 +186,11 @@ export class Projects {
         return { text: `Both versions are joined, as you chose. Send it when you like. Yours from before stays in the branch ${kept}.${await this.#renewed(place, files)}` }
       }
     }
+  }
+  /** Before something is sent. `skipped` fills with what could not be done. */
+  #tidying({ id, dir }: Place) {
+    const skipped = new Set<string>()
+    return { skipped, ready: async (files: readonly string[]) => { for (const it of await (this.#ways.tidy ?? tidy)(dir, id === 'engine', files)) skipped.add(it) } }
   }
   async #look(): Promise<Outcome> {
     const failed = (await Promise.all(this.#places().map(async ({ dir }) => {
@@ -231,6 +241,7 @@ export class Projects {
     return ''
   }
 }
+const skippedWords = (skipped: ReadonlySet<string>) => (skipped.size === 0 ? '' : `\n\nSkipped, so the checks on the server may complain:\n${[...skipped].join('\n')}`)
 const engineAddress = async (dir: string) => (await run('git', ['remote', 'get-url', 'origin'], dir)).out.trim()
 const BUSY: Record<Wish['do'], string> = { look: 'Asking the server what is new …', connect: 'Fetching the game. The first time takes a while …', open: 'Opening the game …', get: 'Getting the newest version …', send: 'Sending your changes …', aside: 'Sending your changes as a branch …', settle: 'Joining both versions …' }
 
