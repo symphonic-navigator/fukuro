@@ -62,6 +62,15 @@ export const WOLF: ModelInfo = {
   seconds: { walk: 0.2, bite: 0.85, hurt: 0.45, dodge: 0.5 },
 }
 
+/** Clips of a skeleton from Rigify, put together by `tools/hang-bones.ts`. The fire in its left hand belongs to the model. */
+export const IMP: ModelInfo = {
+  height: 0.86,
+  // Dots in the names of bones are lost while the file is read.
+  bones: { hips: 'DEF-spine', right: 'DEF-handR', left: 'DEF-handL' },
+  poses: { idle: { clip: 'idle' }, walk: { clip: 'walk', rate: 1.6 }, bite: { clip: 'attack', hit: 0.47 }, cast: { clip: 'attack', hit: 0.47 }, hurt: { clip: 'hit', hit: 0.15 }, dodge: { clip: 'hit', hit: 0.2 } },
+  seconds: { walk: 0.34, bite: 0.9, cast: 0.95, hurt: 0.45, dodge: 0.5 },
+}
+
 const scalps = new WeakMap<Model, Scalp>()
 const grown = new WeakMap<Model, Map<string, BufferGeometry>>()
 const hairs = new Map<string, Material>()
@@ -132,6 +141,7 @@ export const HERO_ASSETS: FigureAsset[] = [
   hero('figure.hedda', 'Hedda', 'hedda.glb', HEDDA),
   hero('figure.man', 'Man', 'man.glb', MAN),
   hero('figure.woman', 'Woman', 'woman.glb', WOMAN),
+  hero('figure.imp', 'Cinder imp', 'imp.glb', IMP, 'figure.humanoid', (look) => Number(look['height'] ?? 0.7) / 0.7),
   hero('figure.rat', 'Giant rat', 'rat.glb', RAT, 'figure.beast', (look) => Number(look['size'] ?? 0.42) / 0.42),
   hero('figure.wolf', 'Wolf', 'wolf.glb', WOLF, 'figure.beast', (look) => Number(look['size'] ?? 0.55) / 0.55),
 ]

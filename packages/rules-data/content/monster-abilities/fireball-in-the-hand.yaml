@@ -1,0 +1,5 @@
+id: feature.fireball-in-the-hand
+name: Fireball in the Hand
+text: Throws a small ball of fire, and a new one is burning before the first has landed.
+kind: monster-ability
+actions: [action.throw-cinders]
