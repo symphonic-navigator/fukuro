@@ -23,6 +23,7 @@ Use this first when a game needs something the engine does not have for the eyes
    | Title, intro, credits, game over | `screens` | [add-a-screen.md](add-a-screen.md) |
    | A say in what an enemy does | `fights` | [add-a-fight-script.md](add-a-fight-script.md) |
    | A thing to put down, with its own shader | `assets` | Step 3 |
+   | A whole place: a village, a ship | `assets` | [design-a-place.md](design-a-place.md) |
 
 2. Write `code/index.ts` with a default export. Every part may be left out:
 
@@ -53,6 +54,7 @@ Use this first when a game needs something the engine does not have for the eyes
    | `@fukuro/game` | `defineCode`, `defineShow`, `definePanel`, `defineLook`, `defineScreen`, `defineFightScript`, `personIn`, all types |
    | `@fukuro/game/three` | three.js |
    | `@fukuro/game/tsl` | The shader language of three.js |
+   | `@fukuro/game/land` | Noise, textures that repeat, rain: [design-a-place.md](design-a-place.md) |
    | `@fukuro/game/react` | `useState`, `useEffect` and the others |
 
 5. Files lie in `code/files`. `engine.has('rain.png')` says whether one is there, `await engine.file('rain.png')` gives its bytes. In a show, `stage.sound('bell.mp3')` plays one.
