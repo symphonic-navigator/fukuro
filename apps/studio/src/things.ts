@@ -27,7 +27,7 @@ export interface Thing {
 /** The groups, in the order in which they are shown. The second value: open from the beginning. */
 export const GROUPS = {
   Heroes: true, Monsters: true, 'Walls and doors': true, 'Floors and ways up': false, 'Doors, chests and engines': false, 'Places for enemies': false,
-  Lamps: true, Things: true, Trees: false, 'Areas and secrets': true, 'Of the story': true,
+  Lamps: true, Things: true, Trees: false, 'Areas and secrets': true, 'Of the story': true, 'Ways to other scenes': false,
 } as const
 export type Group = keyof typeof GROUPS
 
@@ -40,7 +40,7 @@ export function wishFor(entry: Omit<SceneCreature, 'key' | 'at'>, content: Conte
 }
 
 /** `level` of the heroes. `own`: whether an asset comes from the game and not from the engine. */
-export function thingsToPlace({ content, catalog, story, level, own = () => false }: { content: Content; catalog: Catalog; story: Story<StoryWorld> | null; level: number; own?: (asset: string) => boolean }): Thing[] {
+export function thingsToPlace({ content, catalog, story, level, own = () => false, scenes = [] }: { content: Content; catalog: Catalog; story: Story<StoryWorld> | null; level: number; own?: (asset: string) => boolean; /** The other scenes of the game. */ scenes?: readonly { file: string; name: string }[] }): Thing[] {
   const list: Thing[] = []
   const add = (group: Group, key: string, name: string, about: string, tool: Tool, more: Partial<Thing> = {}) => list.push({ key, name, group, about, tool, ...more, tags: more.tags ?? [], words: `${more.words ?? ''} ${(more.tags ?? []).join(' ')} ${group} ${about}`.trim() })
   const asset = (group: Group, a: Asset, about: string, tool: Tool, more: Partial<Thing> = {}) =>
@@ -77,5 +77,6 @@ export function thingsToPlace({ content, catalog, story, level, own = () => fals
   add('Areas and secrets', 'music', 'Music area', 'Drag a rectangle: inside of it another music plays', { type: 'music' })
   add('Areas and secrets', 'secret', 'Hidden thing', 'A secret door, a trap, a treasure: the heroes have to notice it or search for it', { type: 'secret' })
   for (const t of thingsOf(story)) add('Of the story', `spot:${t.value}`, t.label, `A mark that opens ${t.value}`, { type: 'spot', opens: t.value }, { extra: 'mark' })
+  for (const { file, name } of scenes) add('Ways to other scenes', `passage:${file}`, name, 'Click where the party leaves this scene, and arrives in that one', { type: 'passage', to: file, name }, { extra: 'a way there', words: `way passage scene travel ${file}` })
   return list
 }

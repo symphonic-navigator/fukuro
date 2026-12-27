@@ -19,12 +19,15 @@ export function overcome(world: StoryWorld, content: Content, creatures: readonl
   return { ...world, awarded: [...world.awarded, ...fresh.map((id) => `foe:${id}`)], game }
 }
 
+/** The name of a thing across all scenes: two of them may have a door called "gate". */
+export const keyHere = ({ scene }: Pick<StoryWorld, 'scene'>, key: string): string => (scene === null ? key : `${scene}/${key}`)
+
 /** Hidden things that a hero has found count wherever it was, also in a fight. */
 export function countDiscoveries(world: StoryWorld, content: Content): StoryWorld {
   let next = world
   for (const [key, { found }] of Object.entries(world.game.secrets)) {
-    if (found === null || next.awarded.includes(`secret:${key}`) || !world.game.party.some((m) => m.creature === found)) continue
-    next = earn(next, content, `secret:${key}`, { reason: 'discovery', about: key, fights: content.experience.discoveries })
+    if (found === null || next.awarded.includes(`secret:${keyHere(world, key)}`) || !world.game.party.some((m) => m.creature === found)) continue
+    next = earn(next, content, `secret:${keyHere(world, key)}`, { reason: 'discovery', about: key, fights: content.experience.discoveries })
   }
   return next
 }

@@ -6,11 +6,12 @@ import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { statesOf } from './ground.ts'
 import { belongsToParty, containerOf } from './goods.ts'
 import { keepWatch, looksNow, watch } from './meet.ts'
-import { countDiscoveries, earn } from './experience.ts'
+import { countDiscoveries, earn, keyHere } from './experience.ts'
 import type { Faction, ObjectState, Scene, SceneObject, Stance, Whereabouts } from './scene.ts'
 import { explore, type Explored } from './explore.ts'
 import type { FightScript } from './orders.ts'
 import type { StoryWorld } from './story.ts'
+import type { LeftPlace } from './elsewhere.ts'
 
 /** How close one has to be to talk to somebody or to use something, in squares between the middles. */
 export const REACH = 1.6
@@ -114,7 +115,14 @@ export interface RunState {
   visit: { camp: string; places: Places; trail: Location[] } | null
   /** What the party has seen of the scene, for the player's map. Null: they have not looked around yet. */
   explored: Explored | null
+  /** The scene the party is in, by the name of its file. Null: it has none. */
+  scene: string | null
+  /** Scenes the party has left, as they were then. */
+  left: Record<string, LeftPlace>
+  /** The party is about to go to another scene. */
+  journey: Journey | null
 }
+export interface Journey { to: string; /** Where they arrive: the key of a passage, a spot or a camp. Null: at the way back. */ arrive: string | null }
 export interface Pile extends Place {
   name: string
   /** The creature, if it is a body. Bodies stay, other piles are gone once they are empty. */
@@ -122,7 +130,7 @@ export interface Pile extends Place {
   /** Somebody has been through it. */
   searched: boolean
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, explored: null })
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, explored: null, scene: null, left: {}, journey: null })
 
 /** Numbers a game can change. */
 export interface RunSettings {
@@ -717,7 +725,7 @@ function use(draft: Draft, { who, object: key, how }: Extract<Order, { do: 'use'
     if (!rolled) return no('it takes training to pick a lock')
     if (rolled.type === 'rules' && rolled.event.type === 'check' && rolled.event.success) {
       draft.setObject(key, 'closed', who)
-      draft.world = earn(draft.world, draft.deps.content, `lock:${key}`, { reason: 'discovery', about: key, fights: draft.deps.content.experience.discoveries })
+      draft.world = earn(draft.world, draft.deps.content, `lock:${keyHere(draft.world, key)}`, { reason: 'discovery', about: key, fights: draft.deps.content.experience.discoveries })
     }
   }
   if (how === 'pull' && object.kind === 'lever') {

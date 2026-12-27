@@ -288,3 +288,18 @@ test('nobody asks for somebody who has been removed', () => {
   editor.remove()
   expect(editor.scene).toMatchObject({ patrols: [], groups: [], places: [{ post: [] }] })
 })
+
+test('a way to another scene is put down, moved, and removed again', () => {
+  const editor = make()
+  editor.use({ type: 'passage', to: 'cave', name: 'The cave' })
+  editor.click(at(5.5, 5.5))
+  expect(editor.scene.passages).toEqual([{ key: 'to-cave', name: 'The cave', at: [5.5, 5.5], to: 'cave' }])
+  editor.select({ kind: 'passage', index: 0 })
+  editor.select(null)
+  expect(editor.press(at(5.5, 5.5), null)).toBe(true)
+  editor.point(at(7.5, 6.5))
+  editor.release()
+  expect(editor.scene.passages[0]!.at).toEqual([7.5, 6.5])
+  editor.remove()
+  expect(editor.scene.passages).toEqual([])
+})

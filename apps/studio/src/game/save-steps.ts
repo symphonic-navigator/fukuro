@@ -8,6 +8,8 @@ export interface PlayedGame { id: string; /** For people. What counts for steps 
 const ENVELOPE: SaveStep[] = [
   // The game it belongs to came in.
   (save) => save,
+  // A save names the scene the party is in, and carries it only where the game has another one, or none. Older ones have it with them.
+  (save) => save,
 ]
 export const NO_GAME: PlayedGame = { id: '', version: '', steps: [] }
 

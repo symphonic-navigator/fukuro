@@ -129,6 +129,7 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
           </g>
         ))}
         {scene.camps.map((c, i) => on(c.height ?? 0) && <g key={c.key} {...chosen('camp', i)}><circle className="map-camp" cx={c.at[0]} cy={c.at[1]} r={c.radius / 5} /><text x={c.at[0]} y={c.at[1] + 0.2} fontSize={0.7} textAnchor="middle" fill="#ff9a4a">⛺</text></g>)}
+        {scene.passages.map((p, i) => on(p.height ?? 0) && <g key={p.key} {...chosen('passage', i)}><circle className="map-passage" cx={p.at[0]} cy={p.at[1]} r={0.5} /><text x={p.at[0]} y={p.at[1] + 0.2} fontSize={0.6} textAnchor="middle" fill="#17100f">→</text><title>{p.name}</title></g>)}
         {scene.patrols.map((p, i) => {
           const points = p.points.map((q) => ({ at: pointAt(q.at), shown: on(q.height ?? 0) }))
           return (
@@ -156,11 +157,11 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
 }
 const hint = (tool: string): string | null => ({
   floor: 'Drag a rectangle for the floor.', stairs: 'Drag from the lower end to the upper end.', door: 'Drag a line for the door.', place: 'Drag a rectangle, or click for a single square.', link: 'Drag from the lower end to the upper end.',
-  patrol: 'Every click adds a point to the round. Escape when it is complete.', object: 'Click to put it down.', camp: 'Click where the fire is.',
+  patrol: 'Every click adds a point to the round. Escape when it is complete.', object: 'Click to put it down.', camp: 'Click where the fire is.', passage: 'Click where the party leaves the scene.',
 } as Record<string, string>)[tool] ?? null
 /** Where the chosen thing is: x, y, width, height. */
 function outlineOf(scene: Scene, { kind, index }: { kind: string; index: number }): [number, number, number, number] | null {
-  const it = ({ wall: scene.walls, prop: scene.props, object: scene.objects, floor: scene.floors, stairs: scene.stairs, link: scene.links, secret: scene.secrets, spot: scene.spots } as unknown as Record<string, { at?: number[]; from?: number[]; to?: number[]; size?: number[] }[]>)[kind]?.[index]
+  const it = ({ wall: scene.walls, prop: scene.props, object: scene.objects, floor: scene.floors, stairs: scene.stairs, link: scene.links, secret: scene.secrets, spot: scene.spots, passage: scene.passages } as unknown as Record<string, { at?: number[]; from?: number[]; to?: number[]; size?: number[] }[]>)[kind]?.[index]
   if (!it) return null
   if (it.from && it.to) return [Math.min(it.from[0]!, it.to[0]!) - 0.3, Math.min(it.from[1]!, it.to[1]!) - 0.3, Math.abs(it.from[0]! - it.to[0]!) + 0.6, Math.abs(it.from[1]! - it.to[1]!) + 0.6]
   const [w, d] = it.size ?? [1, 1]

@@ -5,6 +5,7 @@ import { placeShown, squaresWith } from './fixtures.ts'
 import { lightOf, settingsOf } from './meet.ts'
 import { marching, nameOfObject, type Draft, type RunDeps } from './run.ts'
 import type { StoryWorld } from './story.ts'
+import { passageShown } from './elsewhere.ts'
 
 /** Layer of the ground → one hexadecimal digit for every four squares, row by row. */
 export type Explored = Record<string, string>
@@ -53,7 +54,7 @@ export function explore(draft: Draft): void {
   if (any || !world.explored) world.explored = { ...world.explored, ...Object.fromEntries([...layers].map(([layer, digits]) => [layer, digits.map((d) => d.toString(16)).join('')])) }
 }
 
-export interface MapSpot { kind: 'hero' | 'object' | 'camp' | 'place' | 'secret' | 'pile' | 'story'; key: string; name: string; at: Location }
+export interface MapSpot { kind: 'hero' | 'object' | 'camp' | 'place' | 'secret' | 'pile' | 'story' | 'passage'; key: string; name: string; at: Location }
 export interface PlayerMap {
   size: [number, number]
   floors: { name: string; height: number; /** `wall`: something one cannot walk through, next to what is known. */ squares: { x: number; y: number; layer: number; kind: 'floor' | 'wall' }[]; spots: MapSpot[] }[]
@@ -90,6 +91,7 @@ export function playerMap(world: StoryWorld, deps: RunDeps): PlayerMap {
   for (const p of scene.places) if (p.name !== undefined && placeShown(p, world.game)) put('place', p.key, p.name, near(p.at, p.height))
   for (const s of scene.secrets) if ((world.game.secrets[s.key]?.found ?? null) !== null) put('secret', s.key, s.name, near([Math.floor(s.at[0]) + 0.5, Math.floor(s.at[1]) + 0.5], s.height))
   for (const s of scene.spots) put('story', s.key, s.name, near([Math.floor(s.at[0]) + 0.5, Math.floor(s.at[1]) + 0.5], s.height))
+  for (const p of scene.passages) if (passageShown(p, world.game)) put('passage', p.key, p.name, near(p.at, p.height))
   for (const [key, pile] of Object.entries(world.piles)) put('pile', key, pile.name, pile)
   const leader = world.places[marching(world, content)[0] ?? '']
   return { size: [width, height], floors, here: leader ? storeyAt(storeys, leader.height) : 0 }

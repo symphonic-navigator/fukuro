@@ -4,6 +4,7 @@ import { nameOf } from '@fukuro/story'
 import { standIn } from './ground.ts'
 import { roundOf } from './meet.ts'
 import type { Scene } from './scene.ts'
+import { arrivalIn, roomAt } from './travel.ts'
 
 /** Sentences about everything the author should know. `factions`: those of the story the scene tells. */
 export function sceneFaults(scene: Scene, ground: Ground, factions: Readonly<Record<string, unknown>> = {}): string[] {
@@ -28,6 +29,19 @@ export function sceneFaults(scene: Scene, ground: Ground, factions: Readonly<Rec
   if (scene.rest === 'camps' && scene.camps.length === 0) faults.push('Camps: the party can rest only at camps, but there is none. Add one to "camps".')
   if (scene.camps.length === 0 && scene.swap !== 'anywhere') for (const c of scene.creatures) if (c.reserve) faults.push(`Creature "${c.key}" stays at home, but there is no camp to fetch them from. Add one to "camps", or "swap: anywhere".`)
   for (const c of scene.creatures) if (c.reserve && (!c.hero || (c.side ?? (c.character ? 'bystanders' : 'heroes')) !== 'heroes')) faults.push(`Creature "${c.key}" is no hero of the party, so it cannot stay at home. Give it a "hero" and "side: heroes".`)
+  const ends = new Set<string>()
+  for (const { key } of [...scene.passages, ...scene.spots, ...scene.camps]) {
+    if (ends.has(key)) faults.push(`Passages: "${key}" is the name of two passages, spots or camps. Nobody would know where to arrive.`)
+    ends.add(key)
+  }
+  for (const p of scene.passages) {
+    const where = `Passage "${p.key}"`
+    const door = scene.objects.find((o) => o.key === p.through)
+    if (p.through !== undefined && !door) faults.push(`${where} leads through "${p.through}", which is not among the objects.`)
+    else if (door && door.kind !== 'door' && door.kind !== 'trapdoor') faults.push(`${where} leads through "${p.through}", which is no door and no trapdoor.`)
+    if (p.secret !== undefined && !scene.secrets.some((s) => s.key === p.secret)) faults.push(`${where} is hidden behind "${p.secret}", which is not among the secrets.`)
+    if (!roomAt({ ground }, p)) faults.push(`${where}: nobody can stand at [${p.at.join(', ')}] or close to it.`)
+  }
   const walking = new Set<string>()
   const objects = Object.fromEntries(scene.objects.map((o) => [o.key, o.state]))
   for (const patrol of scene.patrols) {
@@ -47,4 +61,42 @@ export function sceneFaults(scene: Scene, ground: Ground, factions: Readonly<Rec
     for (const { object } of round.doors) if (objects[object] === 'locked') { faults.push(`${where} stops at "${object}": it is locked.`); break }
   }
   return faults
+}
+
+/** The other scenes of a game, for whoever wants to know where a way leads. */
+export interface OtherScenes { names: readonly string[]; /** Null: it cannot be read. */ find(file: string): Scene | null }
+/** Where one goes, and whether one arrives. `from`: the file of the scene the way begins in, if there is one. */
+function wayFault(others: OtherScenes, to: string, arrive: string | null, from: string | null): string | null {
+  if (!others.names.includes(to)) return `leads to the scene "${to}", which is not there. There are: ${others.names.join(', ')}.`
+  const there = others.find(to)
+  // Whoever looks at that scene hears why it cannot be read.
+  if (!there || arrivalIn(there, arrive, from)) return null
+  if (arrive !== null) return `arrives at "${arrive}", which is no passage, spot or camp of "${to}".`
+  return from === null ? null : `leads to "${to}", but no passage leads back from there. Add one, or say with "arrive" where they come out.`
+}
+/** Ways that lead nowhere. `file`: the name of this scene's own file, if it has one yet. */
+export function passageFaults(scene: Scene, others: OtherScenes, file: string | null): string[] {
+  return scene.passages.flatMap((p) => {
+    const fault = wayFault(others, p.to, p.arrive ?? null, file)
+    if (fault) return [`Passage "${p.key}" ${fault}`]
+    const there = others.find(p.to)
+    return there?.story !== undefined && there.story !== scene.story ? [`Passage "${p.key}" leads into the story "${there.story}", but this scene ${scene.story === undefined ? 'has none' : `tells "${scene.story}"`}. One story runs through all scenes that are joined.`] : []
+  })
+}
+/** Looks through effects, however deep they lie, for journeys and for things in other scenes. */
+export function journeyFaults(value: unknown, others: OtherScenes, of: string): string[] {
+  if (Array.isArray(value)) return value.flatMap((it) => journeyFaults(it, others, of))
+  if (typeof value !== 'object' || value === null) return []
+  const { do: does, with: given = {} } = value as { do?: unknown; with?: Record<string, unknown> }
+  const own: string[] = []
+  if (does === 'travel' && typeof given['to'] === 'string') {
+    const fault = wayFault(others, given['to'], typeof given['arrive'] === 'string' ? given['arrive'] : null, null)
+    if (fault) own.push(`${of}: the journey ${fault}`)
+  }
+  if (does === 'set-object' && typeof given['object'] === 'string' && given['object'].includes('/')) {
+    const [file, key] = given['object'].split('/', 2) as [string, string]
+    if (!others.names.includes(file)) own.push(`${of}: "${given['object']}" lies in the scene "${file}", which is not there.`)
+    else if (others.find(file)?.objects.every((o) => o.key !== key)) own.push(`${of}: the scene "${file}" has no object "${key}".`)
+  }
+  return [...own, ...Object.values(value).flatMap((it) => journeyFaults(it, others, of))]
 }

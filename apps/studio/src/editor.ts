@@ -310,7 +310,7 @@ export class Editor {
     const [secret, spot] = [here(this.scene.secrets), here(this.scene.spots)]
     const block = !key && secret < 0 && spot < 0 ? blockAt(this.scene, from.x, from.y, map?.on ?? (() => true), map !== undefined) : null
     // Furniture stands on what is only drawn, so it comes before that.
-    if (block && (block.kind === 'object' || !hit.thing)) {
+    if (block && (block.kind === 'object' || block.kind === 'passage' || !hit.thing)) {
       this.selection = { kind: block.kind, index: block.index }
       this.#drag = { before: this.scene, from, what: 'block', block }
       this.#changed()
@@ -441,7 +441,7 @@ export class Editor {
   click(hit: Hit): void {
     const { tool } = this
     if (!hit.point || !hit.square) return
-    if (tool.type === 'object' || tool.type === 'camp' || tool.type === 'patrol') return this.#put(tool, [hit.point.x, hit.point.y])
+    if (tool.type === 'object' || tool.type === 'camp' || tool.type === 'passage' || tool.type === 'patrol') return this.#put(tool, [hit.point.x, hit.point.y])
     const up = this.height === 0 ? {} : { height: this.height }
     if (tool.type === 'creature') {
       const { x, y } = hit.square
@@ -474,7 +474,7 @@ export class Editor {
     const creature = this.creature
     return {
       active: creature ? this.prepared.ids[creature.key]! : null,
-      squares: { hover, zone, found: [...this.scene.secrets, ...this.scene.spots].map(({ at }) => `${Math.floor(at[0])},${Math.floor(at[1])}`), ...(showBlocked ? { blocked: this.map.walls, danger: this.map.obstacles } : {}), ...(tool.type === 'rough' ? { far: this.scene.difficult } : {}), target: this.#outline() },
+      squares: { hover, zone, found: [...this.scene.secrets, ...this.scene.spots, ...this.scene.passages].map(({ at }) => `${Math.floor(at[0])},${Math.floor(at[1])}`), ...(showBlocked ? { blocked: this.map.walls, danger: this.map.obstacles } : {}), ...(tool.type === 'rough' ? { far: this.scene.difficult } : {}), target: this.#outline() },
     }
   }
   /** Squares whose middle lies in one of these areas. */
