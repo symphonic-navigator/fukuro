@@ -1,6 +1,6 @@
 # Show players the map, and the way to a quest
 
-Use this to put names on the map of a scene, to say where a quest goes on, to lay a picture under the map, or to change how map and arrow look. Between the fights the map opens with **Map**, with M, or with Back on a controller.
+Use this to put names on the map of a scene, to say where a quest goes on, to lay a picture under the map, or to change how map and needle look. Between the fights the map is a page of the book: M, or Back on a controller.
 
 ## Files
 
@@ -9,7 +9,7 @@ Use this to put names on the map of a scene, to say where a quest goes on, to la
 | `scenes/<scene>.yaml` | `landmarks`, `map`, `ground-name`, and `name` on floors, places and objects |
 | `stories/<name>/*.yaml` | `where` at the objectives of a quest |
 | `maps/<scene>.webp` | The picture under the map. `pnpm game . map-picture` takes it |
-| `apps/studio/src/ui/PlayerMap.tsx`, `QuestPointer.tsx`, `player-map.css` | Only for another look |
+| `apps/studio/src/ui/PlayerMap.tsx`, `player-map.css`, `apps/studio/src/gui/Quest.tsx` | Only for another look |
 
 ## Steps
 
@@ -25,7 +25,7 @@ Use this to put names on the map of a scene, to say where a quest goes on, to la
 
 2. Say how much of it the party knows. `map: known` is the default: the lie of the land is there from the beginning, darker where nobody has been, and only what lies behind something secret stays covered. With `map: explored` one sees what one has walked past, as in a dungeon.
 
-3. Say where an objective can be done. It becomes a golden star on the map, and a small arrow at the feet of whoever goes first shows the way.
+3. Say where an objective can be done. It becomes a star on the map, or a fishing float if the player follows the quest. Then a small needle beside whoever goes first shows the way.
 
    <!-- from: stories/tavern/dry-cellar.yaml -->
    ```yaml
@@ -37,7 +37,7 @@ Use this to put names on the map of a scene, to say where a quest goes on, to la
    | `character.innkeeper` | That person, wherever they are right now. Nobody is shown who hides or is not there |
    | `cellar-door` | A spot, landmark, passage, camp, place, object or creature of a scene, by its key |
    | `old-cellar/ladder` | The same, in this one scene, if several have the key |
-   | `[a, b]` | Several. The arrow takes the nearest |
+   | `[a, b]` | Several. The needle takes the nearest |
 
    If it is in another scene, the map shows the way there. Leave `where` out if the player shall search: then the journal says that nobody knows.
 
@@ -63,7 +63,7 @@ Use this to put names on the map of a scene, to say where a quest goes on, to la
    const map = playerMap(t.world, t.deps)
    ```
 
-   Where to go is a question without any drawing in it. `tale.pointer` says who is shown the way, in which direction it goes on (`toward`, one square long, along the real way around houses and over bridges), and how many squares are `left`. An arrow, a needle or a line of words can be made of it. `QuestPointer.tsx` is the arrow. The quest the player has picked is saved in `world.following`; the first main quest counts until they pick one.
+   Where to go is a question without any drawing in it. `tale.pointer` says who is shown the way, in which direction it goes on (`toward`, one square long, along the real way around houses and over bridges), and how many squares are `left`. An arrow, a needle or a line of words can be made of it. `Quest.tsx` has the needle on the ground, the float above the goal, and the line in the corner with how far it is. The quest the player has picked is saved in `world.following`; the first main quest counts until they pick one.
 
    What the map does (looking around, coming closer, stepping from mark to mark) is in `apps/studio/src/story/atlas.ts`, for all three ways of steering it.
 

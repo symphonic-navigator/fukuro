@@ -7,7 +7,7 @@ Use this for every window with things in it: a chest, a shop, a reward. It has t
 | File | What to do there |
 |---|---|
 | `apps/studio/src/ui/item.tsx` | Nothing. `ItemTile`, `ItemCard` and `takeItem` are here |
-| Your window, such as `apps/studio/src/ui/GearPage.tsx` | Use them |
+| Your window, such as `apps/studio/src/gui/GearPage.tsx` | Use them |
 | `packages/crpg/src/wear.ts` | A number that `measures` does not know yet |
 
 ## Steps
@@ -23,7 +23,7 @@ Use this for every window with things in it: a chest, a shop, a reward. It has t
 3. Show the card of the chosen one. With `compare` it says what the item would change for a hero. `facts` and children are for prices and buttons:
 
    ```tsx
-   <ItemCard item={goods} compare={{ state, who: desk.selected! }} facts={[['Price', '15 gold']]}><button className="btn">Buy</button></ItemCard>
+   <ItemCard item={goods} compare={{ state, who: desk.selected! }} facts={[['Price', '15 gold']]}><Plank data-ui-key="x">Buy</Plank></ItemCard>
    ```
 4. To let things be dragged, begin with `onTake={(e) => takeItem(desk, e, { item, id, count, from: 'chest' })}`.
 5. To let things land, mark the place with `data-item-place="chest"`, or with something after a colon for one of many, such as `worn:armor`. Then say what it takes, for as long as the window is open. The part before the colon is the name in `itemPlaces`:
@@ -40,7 +40,7 @@ Use this for every window with things in it: a chest, a shop, a reward. It has t
 ## Check
 
 - `npx vitest run apps/studio/test/items.test.ts packages/crpg/test/wear.test.ts` passes.
-- In the Studio: click, double click and drag with the mouse; with a finger touch once to look and once more to use; with a controller walk over the tiles and read the line at the bottom.
+- In the Studio: click, double click and drag with the mouse; with a finger touch once to look and once more to use; with a controller, or the arrow keys, walk over the tiles and read the line at the bottom.
 
 ## Pitfalls
 

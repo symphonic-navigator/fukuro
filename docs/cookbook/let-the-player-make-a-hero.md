@@ -9,7 +9,7 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
 | `scenes/<name>.yaml` | `chosen` at the hero whom the player makes |
 | `packages/rules-data/src/kinds.ts` | The ways to begin: a class with scores, feats, skills, spells and gear |
 | `assets/heroes/src/hair.ts` | Hairstyles and beards |
-| `apps/studio/src/game/making.ts` | Colors, figures, points for the scores |
+| `apps/studio/src/game/making.ts` | Colors, figures, usual names, points for the scores |
 | `assets/heroes/files/hero-<name>-<moment>-1.mp3` | Voices to choose from. Not in the repository |
 
 ## Steps
@@ -23,7 +23,7 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
 
    The editor opens after **New game** and after an intro. The scene is its background, so the hero already stands where the game begins. Name, class and looks of the scene are what it begins with. In the Studio, **Play** begins at once with the hero of the scene, and **Make the hero** opens the editor.
 
-2. To allow only some ways to begin, list them: `chosen: [fighter, rogue]`. The hero gets the things of the class, not those of the scene. What they shall carry whatever they choose stands in `with`, and goes into their hands first: `chosen: { with: [{ item: item.club }] }`, with `kinds: [fighter, rogue]` if you like.
+2. To allow only some ways to begin, list them: `chosen: [fighter, rogue]`. The hero gets the things of the class, not those of the scene. What they shall carry whatever they choose stands in `with`, and goes into their hands first: `chosen: { with: [{ item: item.club }] }`, with `kinds: [fighter, rogue]` if you like. **Another name** goes through a list of usual ones; `names: [Ada, Bram]` there makes it yours.
 
 3. Texts name the hero with `<name>` and fit the pronouns with `<she/he/they>`. Those follow the figure: a woman is "she", a man is "he". The player does not choose them on their own. See [the story reference](../authoring/story.md).
 
@@ -57,6 +57,8 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
 npx vitest run packages/rules-data/test/kinds.test.ts assets/heroes apps/studio/test/making.test.ts
 pnpm dev       # open "The festival green", press "Make the hero"
 ```
+
+All of it works with a controller: LB and RB turn the four pages, left and right change a value, the right stick turns the hero and comes closer.
 
 ## Pitfalls
 

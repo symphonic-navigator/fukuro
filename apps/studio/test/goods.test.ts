@@ -121,6 +121,18 @@ describe('a chest', () => {
     expect(tale.goods!.lines('there').map((l) => l.name)).toEqual(['Leather Armor'])
     tale.goods!.look('there', { filter: null, sort: 'price', turned: true })
     expect(tale.goods!.lines('there').map((l) => l.name)).toEqual(['Leather Armor', '+1 Dagger'])
+    // With a controller one goes through the kinds that are there, and through the orders.
+    tale.goods!.look('there', { filter: null })
+    const kinds = [1, 1, 1].map(() => { tale.goods!.sift('there', 1); return tale.goods!.views.there.filter })
+    expect([...kinds].sort()).toEqual(['armor', 'weapons', null].sort())
+    expect(kinds[2]).toBeNull()
+    tale.goods!.sift('there', -1)
+    expect(tale.goods!.views.there.filter).toBe(kinds[1])
+    tale.goods!.sift('there', 1)
+    const order = tale.goods!.views.there.sort
+    tale.goods!.resort('there')
+    expect(tale.goods!.views.there).toMatchObject({ filter: null, turned: false })
+    expect(tale.goods!.views.there.sort).not.toBe(order)
     tale.goods!.press('there', line(tale, 'there', '+1 Dagger'))
     expect(names(tale, BAG)).toContain('+1 Dagger')
     // And back again.
