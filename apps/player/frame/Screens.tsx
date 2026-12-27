@@ -3,7 +3,7 @@ import { uiWidth } from '@fukuro/ui'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { GameStyles, ScreenView } from '@fukuro/game/view'
 import { Hud, Pace } from '../../studio/src/ui/App.tsx'
-import { MakeHero } from '../../studio/src/ui/MakeHero.tsx'
+import { Editor } from '../../studio/src/gui/Editor.tsx'
 import { Fight } from '../../studio/src/gui/Fight.tsx'
 import { Gui, Veil, World } from '../../studio/src/gui/World.tsx'
 import { LostPicture, News, Reports } from '../../studio/src/ui/Reports.tsx'
@@ -57,7 +57,7 @@ export function Screens(all: Shown) {
         </div>
       )}
       {screens.now && <ScreenView screens={screens} calls={calls} />}
-      {studio.making && <MakeHero studio={studio} making={studio.making} />}
+      {studio.making && <Editor studio={studio} making={studio.making} />}
       {page === 'title' && !screens.now && !studio.making && <Title {...all} onReports={showReports} />}
       {page === 'pause' && !screens.now && <Pause {...all} />}
       {page === 'options' && <Options {...all} onReports={showReports} />}

@@ -44,7 +44,7 @@ export const Row = ({ on, className = '', ...rest }: ButtonProps & { on?: boolea
 export function Choice({ name, value, note, turn, children, className = '', ...rest }: Omit<ComponentProps<'div'>, 'onClick'> & { name: string; value?: ReactNode; note?: ReactNode; turn: (by: 1 | -1) => void }) {
   const arrow = (by: 1 | -1) => <span className="ui-arrow" aria-hidden onClick={(event) => { event.stopPropagation(); turn(by) }}>{by < 0 ? '‹' : '›'}</span>
   return (
-    <div role="spinbutton" aria-label={name} tabIndex={0} data-ui-turn className={`ui-row ui-choice ${className}`} {...rest} onClick={() => turn(1)} ref={(it) => {
+    <div role="spinbutton" aria-label={name} tabIndex={0} data-ui-turn data-deed="" className={`ui-row ui-choice ${className}`} {...rest} onClick={() => turn(1)} ref={(it) => {
       if (!it) return
       const hear = (event: Event) => turn((event as CustomEvent<1 | -1>).detail)
       it.addEventListener('ui-turn', hear)

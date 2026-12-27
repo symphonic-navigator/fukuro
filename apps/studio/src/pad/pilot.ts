@@ -458,7 +458,7 @@ export class Pilot {
         requestAnimationFrame(() => { if (this.#studio.pad.active) this.#enter('[data-first]', '[role=tabpanel]') })
       } })
       if (tabs.length > 1) Object.assign(deeds, { lb: turn(-1), rb: turn(1) })
-      Object.assign(deeds, this.#scroller(asked) ? { 'right-stick': { words: 'Scroll', quiet: true } } : {}, { b: { words: asked instanceof HTMLDialogElement ? 'Close' : '', run: () => { if (asked instanceof HTMLDialogElement) asked.close() } } }, this.#own(asked))
+      Object.assign(deeds, asked.matches('[data-page=hero]') ? { 'right-stick': { words: 'Turn, closer' } } : this.#scroller(asked) ? { 'right-stick': { words: 'Scroll', quiet: true } } : {}, { b: { words: asked instanceof HTMLDialogElement ? 'Close' : '', run: () => { if (asked instanceof HTMLDialogElement) asked.close() } } }, this.#own(asked))
       return { name: 'buttons', deeds }
     }
     return { name: 'buttons', deeds: { ...deeds, b: { words: 'Back', run: () => this.#leave() }, x: { words: '', run: () => this.#leave() }, ...this.#own(null) } }

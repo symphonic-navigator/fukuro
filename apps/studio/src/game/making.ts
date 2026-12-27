@@ -12,6 +12,8 @@ export const CLOTHS = ['#7d2430', '#a4622a', '#b59a55', '#5c6b34', '#2f4f43', '#
 export const FIGURES = [{ id: 'figure.woman', name: 'Woman', pronoun: 'she' }, { id: 'figure.man', name: 'Man', pronoun: 'he' }] as const
 export const STYLES = [...HAIR.map(({ id, name }) => ({ id, name })), { id: 'shaved', name: 'Shaved' }]
 export const BEARD_STYLES = [{ id: 'none', name: 'No beard' }, ...BEARDS.map(({ id, name }) => ({ id, name }))]
+/** What a hero can be called by somebody who has no idea yet. A scene can bring its own: `chosen: { names: [...] }`. */
+export const NAMES = { she: ['Marit', 'Ilse', 'Thea', 'Runa', 'Edda', 'Wilma', 'Hedwig', 'Alva'], he: ['Anselm', 'Jorin', 'Veit', 'Korbin', 'Hauke', 'Ruben', 'Falk', 'Emil'] } as const
 /** Points for the scores of a hero, as in the usual rules for heroic adventures. */
 export const POINTS = 20
 export const [LOWEST, HIGHEST] = [Math.min(...Object.keys(SCORE_COST).map(Number)), Math.max(...Object.keys(SCORE_COST).map(Number))]
@@ -23,7 +25,7 @@ export interface Choice { name: string; kind: string; scores: HeroScores; freeSc
 /** The hero of this scene whom the player makes, if there is one. */
 export const chosenIn = (scene: Scene): SceneCreature | null => scene.creatures.find((c) => c.hero && c.chosen) ?? null
 /** What the scene says about them: which ways to begin, and what they carry in any case. */
-const wishes = ({ chosen }: SceneCreature) => (Array.isArray(chosen) ? { kinds: chosen } : typeof chosen === 'object' ? chosen : {})
+const wishes = ({ chosen }: SceneCreature) => (Array.isArray(chosen) ? { kinds: chosen, names: undefined, with: undefined } : typeof chosen === 'object' ? chosen : { kinds: undefined, names: undefined, with: undefined })
 export function kindsFor(entry: SceneCreature, all: readonly HeroKind[]): HeroKind[] {
   const { kinds = [] } = wishes(entry)
   const some = all.filter((kind) => kinds.includes(kind.id))
@@ -92,6 +94,20 @@ export class Making {
     if (this.canStep(ability, by)) this.set({ scores: { ...this.choice.scores, [ability]: this.choice.scores[ability] + by } })
   }
   usual(): void { this.set({ scores: { ...this.now.scores }, freeScore: this.now.freeScore }) }
+  /** The next name of the list, for whoever has no idea. */
+  anotherName(): void {
+    const { pronoun } = FIGURES.find((it) => it.id === this.choice.looks.figure) ?? FIGURES[0]
+    const names: readonly string[] = wishes(this.#entry).names ?? NAMES[pronoun]
+    this.set({ name: names[(names.indexOf(this.choice.name) + 1) % names.length]! })
+  }
+  /** One more letter, as somebody writes who picks them one by one: large at the beginning of a word. */
+  letter(c: string): void {
+    const { name } = this.choice
+    if (name.length < LONGEST_NAME) this.set({ name: `${name}${this.begins ? c.toUpperCase() : c.toLowerCase()}` })
+  }
+  erase(): void { this.set({ name: this.choice.name.slice(0, -1) }) }
+  /** The next letter begins a word. */
+  get begins(): boolean { return /(^|[ '-])$/.test(this.choice.name) }
   /** Other looks by chance. Name, class and scores stay. `random` gives numbers from 0 to 1. */
   surprise(random: () => number): void {
     const one = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!

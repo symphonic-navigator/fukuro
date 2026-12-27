@@ -83,7 +83,7 @@ function Shelf({ studio, goods, side, title, empty }: { studio: Studio; goods: C
           const item = likeOf(line)
           const key = lineKey(side, line)
           return (
-            <button key={`${line.entry ?? ''}${line.key}`} type="button" role="listitem" className="g-priced" data-about={key} data-ui-start={side === (shop || goods.beside.kind === 'containers' ? 'there' : 'bag') && i === 0 ? '' : undefined} data-on={desk.chosen === key || undefined} aria-disabled={line.does === null || undefined} title={line.because ?? undefined} aria-label={`${line.name}${line.count > 1 && line.left !== null ? `, ${line.count} of them` : ''}${line.price === null ? '' : `, ${coins(line.price)}`}`}
+            <button key={`${line.entry ?? ''}${line.key}`} type="button" role="listitem" className="g-priced" data-about={key} data-deed={line.does ?? ''} data-ui-start={side === (shop || goods.beside.kind === 'containers' ? 'there' : 'bag') && i === 0 ? '' : undefined} data-on={desk.chosen === key || undefined} aria-disabled={line.does === null || undefined} title={line.because ?? undefined} aria-label={`${line.name}${line.count > 1 && line.left !== null ? `, ${line.count} of them` : ''}${line.price === null ? '' : `, ${coins(line.price)}`}`}
               onPointerEnter={(e) => { if (e.pointerType !== 'touch' && !studio.pad.active) desk.choose(key) }} onClick={(e) => goods.press(side, line, e.shiftKey ? line.most : line.one)}>
               <Frame kind="slot" as="span" data-quality={qualityOf(item, content)}><ItemIcon art={artOf(item.base, content)} aura={auraOf(item)} size="80%" />{line.count > 1 && line.left !== null && <em>{line.count}</em>}</Frame>
               {shop && <b>{line.price === null ? '–' : coins(line.price)}</b>}

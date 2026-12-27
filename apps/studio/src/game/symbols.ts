@@ -9,6 +9,9 @@ import { lookOf, shapeOf } from './looks.ts'
 
 export interface Symbol { glyph: GlyphName; color: string }
 
+const CLASSES: Record<string, GlyphName> = { 'class.fighter': 'sword', 'class.rogue': 'dagger', 'class.cleric': 'sun', 'class.wizard': 'book' }
+/** The sign of a class, for whoever chooses one. */
+export const symbolOfClass = (id: string): GlyphName => CLASSES[id] ?? 'star'
 /** Symbols for single spells and abilities. Whatever is missing here gets one from what it does. */
 const ACTIONS: Record<string, GlyphName> = {
   'action.bane': 'skull', 'action.battle-rage': 'rage', 'action.bless': 'bless', 'action.break-free': 'lock', 'action.bulls-strength': 'bull', 'action.burning-hands': 'fan', 'action.channel-destruction': 'skull',

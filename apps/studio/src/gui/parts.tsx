@@ -46,7 +46,7 @@ const FIGHT_KEYS: typeof WORLD_KEYS = [
 /** With the mouse nobody presses what a stick has marked: these hints would only be in the way. */
 const forMouse = (hints: Hint[]): Hint[] => hints.filter((h) => !['a', 'left-stick', 'right-stick', 'dpad'].includes(h.controls[0]!))
 /** The bottom of every screen: what the buttons do, of whatever the player holds. */
-export function Foot({ studio, children, plain = false }: { studio: Studio; children?: ReactNode; /** Without the shade below it, inside a frame. */ plain?: boolean }) {
+export function Foot({ studio, children, plain = false, silent = plain }: { studio: Studio; children?: ReactNode; /** Without the shade below it, inside a frame. */ plain?: boolean; /** Does not say what the light is on: that stands somewhere else already. */ silent?: boolean }) {
   const { pad, press } = studio
   const open = pad.hud || document.querySelector('[data-ui-window]') !== null
   // While somebody walks around or fights, the keyboard has keys of its own.
@@ -56,7 +56,7 @@ export function Foot({ studio, children, plain = false }: { studio: Studio; chil
       {children}
       {keys && !studio.tale?.talk && !studio.tale?.asking
         ? <div className="ui-caps" data-ui-skip>{keys.map(({ key, words, does }) => <button key={key} type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => does(studio)}><kbd className="ui-key">{key}</kbd><span>{key === 'R' || key === 'C' ? `Hold: ${words}` : words}</span></button>)}{studio.menu && <button type="button" tabIndex={-1} onClick={() => studio.menu!.toggle()}><kbd className="ui-key">Esc</kbd><span>Pause</span></button>}</div>
-        : <Hints hints={pad.active ? pad.hints : forMouse(pad.hints)} type={pad.type} holding={pad.holding} words={pad.active && pad.hud ? pad.words : null} onPress={press ? (control: Control, hold) => press(control, hold) : undefined} />}
+        : <Hints hints={pad.active ? pad.hints : forMouse(pad.hints)} type={pad.type} holding={pad.holding} words={pad.active && pad.hud && !silent ? pad.words : null} onPress={press ? (control: Control, hold) => press(control, hold) : undefined} />}
     </div>
   )
 }

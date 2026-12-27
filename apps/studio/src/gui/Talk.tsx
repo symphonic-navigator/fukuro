@@ -67,7 +67,7 @@ export function Talk({ studio, tale }: { studio: Studio; tale: Tale }) {
         </div>
         {talk && studio.files && <button type="button" className="g-source btn" tabIndex={-1} data-ui-skip title="The file with this conversation, at this place" onClick={() => studio.showStory(talk.view.dialogue, talk.view.node)}>Text</button>}
       </Frame>
-      <Foot studio={studio} />
+      <Foot studio={studio} silent />
     </>
   )
 }
