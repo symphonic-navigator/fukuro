@@ -298,10 +298,15 @@ export function fillChests(world: StoryWorld, { scene, content }: Pick<RunDeps, 
 
 export const USES = ['open', 'close', 'unlock', 'put', 'pick', 'pull', 'jump', 'look'] as const
 export type Use = (typeof USES)[number]
+/** False for a chest whose secret nobody has found yet. */
+export const objectShown = (object: SceneObject, game: GameState): boolean => object.kind !== 'chest' || object.hidden === undefined || (game.secrets[object.hidden]?.found ?? null) !== null
+/** The states of all things, for a picture. What nobody has found yet is "unseen". */
+export const statesShown = (world: StoryWorld, scene: Scene): Record<string, string> =>
+  ({ ...world.objects, ...Object.fromEntries(scene.objects.filter((o) => !objectShown(o, world.game)).map((o) => [o.key, 'unseen'])) })
 /** What can be done with an object in the state it is in, the obvious thing first. */
 export function usesOf(world: StoryWorld, scene: Scene, key: string): Use[] {
   const object = scene.objects.find((o) => o.key === key)
-  if (!object) return []
+  if (!object || !objectShown(object, world.game)) return []
   const own = ownUses(world, scene, object)
   if (!canBePut(world, object) || heldOf(world, object['with-item']!.item) === undefined) return own
   return own[0] === 'unlock' ? ['unlock', 'put', ...own.slice(1)] : ['put', ...own]
@@ -753,7 +758,7 @@ function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
 function use(draft: Draft, { who, object: key, how }: Extract<Order, { do: 'use' }>, done: () => Acted, no: (because: string) => Acted): Acted {
   const { world, deps: { scene, ground } } = draft
   const object = scene.objects.find((o) => o.key === key)
-  if (!object) return no('there is no such thing')
+  if (!object || !objectShown(object, world.game)) return no('there is no such thing')
   if (!inReach(world, who, object)) return no('too far away')
   if (!usesOf(world, scene, key).includes(how)) return no(world.objects[key] === 'locked' ? 'it is locked' : 'that does not work here')
   if (how === 'open' || how === 'unlock') {
@@ -780,7 +785,7 @@ function use(draft: Draft, { who, object: key, how }: Extract<Order, { do: 'use'
     const dc = object.dc!
     draft.run({ type: 'check', actor: who, skill: 'disable-device', dc, tags: ['lock'] })
     const rolled = draft.events.findLast((e) => e.type === 'rules' && e.event.type === 'check')
-    if (!rolled) return no('it takes training to pick a lock')
+    if (!rolled) return no(object['key-item'] === undefined ? 'it takes training to pick a lock' : 'it takes a key, or training to pick the lock')
     if (rolled.type === 'rules' && rolled.event.type === 'check' && rolled.event.success) {
       draft.setObject(key, 'closed', who)
       draft.world = earn(draft.world, draft.deps.content, `lock:${keyHere(draft.world, key)}`, { reason: 'discovery', about: key, fights: draft.deps.content.experience.discoveries })

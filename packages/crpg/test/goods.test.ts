@@ -1,12 +1,12 @@
 // Loot, chests, the shared bag and trade. Prices, weights and what one can carry come from the rulebook.
 import { describe, expect, it } from 'vitest'
-import { addItem, BAG, change, container, itemsIn } from '@fukuro/rules'
+import { addItem, BAG, change, container, itemsIn, reveal } from '@fukuro/rules'
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import type { Shelf, Shop } from '@fukuro/story'
 import {
-  act, beginFight, bids, buy, chestOf, coins, dropItems, endFight, filled, fits, groundOf, joinParty, load, lootState, measures, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, SceneSchema, sceneWorld, searched, sell,
-  settlePlaces, sortStacks, STASH, stacksOf, storyHost, takeAll, tryOn, usesOf, wares, type StoryWorld,
+  act, Atlas, beginFight, bids, buy, chestOf, coins, dropItems, endFight, filled, fits, groundOf, inspectScene, joinParty, load, lootState, measures, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, SceneSchema, sceneWorld, searched, sell,
+  settlePlaces, sortStacks, STASH, stacksOf, statesShown, storyHost, takeAll, tryOn, usesOf, wares, type StoryWorld,
 } from '../src/index.ts'
 
 const content = loadRules()
@@ -88,6 +88,29 @@ describe('stacks', () => {
   it('counts money in coins', () => expect([coins(123456), coins(5), coins(0), coins(150)]).toEqual(['1,234 gp 5 sp 6 cp', '5 cp', '0 gp', '1 gp 5 sp']))
 })
 
+describe('a hidden chest', () => {
+  const cache = SceneSchema.parse({
+    ...scene, creatures: scene.creatures.slice(0, 1), objects: [{ kind: 'chest', key: 'cache', at: [3, 5], money: 7, hidden: 'digging' }],
+    secrets: [{ key: 'digging', name: 'Fresh earth', at: [3, 5], dc: 10, range: 30 }],
+  })
+  const there = { ...deps, scene: cache }
+  it('is not there for anybody until its secret is found', () => {
+    const prepared = prepare(cache, content, { seed: 4 })
+    const world = sceneWorld(there, prepared)
+    const who = prepared.ids['brana']!
+    expect(usesOf(world, cache, 'cache')).toEqual([])
+    expect(statesShown(world, cache)).toEqual({ cache: 'unseen' })
+    expect(act(world, { do: 'use', who, object: 'cache', how: 'open' }, there)).toEqual({ ok: false, because: 'there is no such thing' })
+    const found = edit(world, (w) => reveal(w, 'digging', who))
+    expect(statesShown(found, cache)).toEqual({ cache: 'closed' })
+    const opened = act(found, { do: 'use', who, object: 'cache', how: 'open' }, there)
+    if (!opened.ok) throw new Error(opened.because)
+    expect(moneyIn(takeAll(opened.world, there, ['chest:cache']).world, BAG)).toBe(2700)
+  })
+  it('names a secret that exists', () => {
+    expect(inspectScene(new Atlas({ ...cache, secrets: [] }, there.ground, content, () => ({ blocks: 'movement', x: 0.5, y: 0.35 }))).map((f) => f.code)).toContain('unknown-secret')
+  })
+})
 describe('a chest', () => {
   it('is opened, looked into and closed; and stands in the way', () => {
     const { world, ids } = set()

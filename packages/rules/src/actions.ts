@@ -329,12 +329,16 @@ export function castable(w: World, id: string): CastOption[] {
     const add = (spell: string, level: number, left: number) => options.push({ book: book.id, spell, level, left, casterLevel: casterLevel(w, id, book, spell), dc: spellDc(w, id, book, spell, level) })
     if (book.casting.kind === 'prepared') {
       const counted = new Map<string, CastOption>()
+      // Without the ring that gave a slot, the last spell prepared for this level has to wait.
+      const open = book.slots.map((count, level) => Math.max(0, count - state.prepared.filter((p) => p.level === level && p.used).length))
+      const ready = book.slots.map((_, level) => Math.min(open[level]!, state.prepared.filter((p) => p.level === level && !p.used).length))
       for (const { spell, level, used } of state.prepared) {
         if (spellLevelIn(w, book, spell) === null) continue
         const key = `${spell}/${level}`
         const known = counted.get(key)
         // Level 0 spells are never used up.
-        const left = level === 0 ? Infinity : used ? 0 : 1
+        const left = level === 0 ? Infinity : used || !open[level] ? 0 : 1
+        if (left === 1) open[level]!--
         if (known) known.left += left
         else {
           add(spell, level, left)
@@ -344,7 +348,7 @@ export function castable(w: World, id: string): CastOption[] {
       for (const { spell, level: needs } of book.conversions) {
         if (book.forbidden.includes(spell)) continue
         for (let level = needs; level < book.slots.length; level++) {
-          const left = state.prepared.filter((p) => p.level === level && !p.used).length
+          const left = ready[level]!
           if (left > 0 && !counted.has(`${spell}/${level}`)) add(spell, level, left)
         }
       }

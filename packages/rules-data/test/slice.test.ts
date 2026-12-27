@@ -202,11 +202,13 @@ describe('wizard', () => {
     expect(t.stat(brana, 'speed')).toBe(50)
     t.edit((w) => { w.state.encounter!.positions[brana] = { x: 3, y: 3, layer: 0 }; w.state.encounter!.order.push({ creature: brana, initiative: 0 }) })
     expect(t.look((w) => w.emit('attacks.assembling', { attacker: brana, attacks: [{ weapon: main(t, brana), label: 'x', penalty: 0, offHand: false }], style: [] }).attacks)).toHaveLength(2)
-    t.edit((w) => { w.creature(iselin).spellbooks['class.wizard']!.prepared.push({ spell: 'action.dispel-magic', level: 3, used: false }) })
+    // In the place of what was prepared for this level: nobody casts more than they have slots.
+    const ready = () => t.edit((w) => { const book = w.creature(iselin).spellbooks['class.wizard']!; book.prepared = [...book.prepared.filter((p) => p.level !== 3), { spell: 'action.dispel-magic', level: 3, used: false }] })
+    ready()
     const cast: AnyCommand = { type: 'cast', actor: iselin, book: 'class.wizard', spell: 'action.dispel-magic', level: 3, targets: [brana] }
     t.turnOf(iselin).dice(10).do(cast)
     expect(t.has(brana, 'feature.haste')).toBe(true)
-    t.edit((w) => { w.creature(iselin).spellbooks['class.wizard']!.prepared.push({ spell: 'action.dispel-magic', level: 3, used: false }) })
+    ready()
     t.turnOf(iselin).dice(11).do(cast)
     expect(t.has(brana, 'feature.haste')).toBe(false)
   })
