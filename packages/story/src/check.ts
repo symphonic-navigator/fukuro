@@ -8,7 +8,7 @@ import type { ParamsOf } from './host.ts'
 import { INTERACTIONS } from './preflight.ts'
 import type { Problem } from './problems.ts'
 import { refsOf, refsOfEffect, type Ref } from './refs.ts'
-import type { Condition, ContributionDef, Definition, DialogueDef, Effect, MerchantDef, NodeDef, OptionDef, QuestDef, StateDef, Test } from './schema.ts'
+import { saidBy, type Condition, type ContributionDef, type Definition, type DialogueDef, type Effect, type MerchantDef, type NodeDef, type OptionDef, type QuestDef, type StateDef, type Test } from './schema.ts'
 import { allDefinitions, sitesOf, type Where } from './sites.ts'
 import { queriesOf } from './slice.ts'
 
@@ -210,13 +210,13 @@ export function checkContent(content: StoryContent): Problem[] {
   function checkLines(def: Definition, lines: NodeDef['lines'], path: Path): void {
     lines.forEach((l, i) => {
       inner(def, l.id, [...path, 'lines', i])
-      if (l.voice !== undefined) checkRef(def, { kind: 'character', id: l.voice, path: ['lines', i, 'voice'], writes: false }, path)
+      if (saidBy(l.voice)) checkRef(def, { kind: 'character', id: l.voice!, path: ['lines', i, 'voice'], writes: false }, path)
     })
   }
   function checkNode(def: DialogueDef | ContributionDef, node: NodeDef, path: Path, home: { dialogue: DialogueDef | null; contribution: ContributionDef | null }): void {
     inner(def, node.id, path)
     checkLines(def, node.lines, path)
-    if (node.voice !== undefined) checkRef(def, { kind: 'character', id: node.voice, path: ['voice'], writes: false }, path)
+    if (saidBy(node.voice)) checkRef(def, { kind: 'character', id: node.voice!, path: ['voice'], writes: false }, path)
     if (node.to !== undefined) checkTarget(def, node.to, [...path, 'to'], home)
     if (node.to !== undefined && node.options.length > 0) say(def, path, 'error', 'two-ways-on', `"${node.id}" has options and "to". Only one of them can be meant.`)
     if (node.to === undefined && node.options.length === 0 && !content.all('contribution').some((c) => home.dialogue && touches(c, home.dialogue, { node, ...home }))) say(def, path, 'error', 'leads-nowhere', `"${node.id}" has no options and does not say where it leads.`, 'Add "to: some-node" or "to: end".')

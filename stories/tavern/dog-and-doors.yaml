@@ -4,9 +4,10 @@ voice: character.dog
 start: [{ to: looks }]
 nodes:
   - id: looks~kbc9kq
+    voice: narrator
     lines:
-      - { id: tail~irw9v1, text: "(The tail hits the floor. Twice.)" }
-      - { id: smells-it~08radp, text: "(She knows exactly where the sausage is.)", when: { held: item.sausage } }
+      - { id: tail~irw9v1, text: "The tail hits the floor. Twice." }
+      - { id: smells-it~08radp, text: "She knows exactly where the sausage is.", when: { held: item.sausage } }
     options:
       - id: give-sausage~8ltmp6
         text: (Give her the sausage.)
@@ -26,13 +27,14 @@ nodes:
         summary: The player scratches the dog.
         to: happy
       - { id: leave-dog~u1fr62, text: "Good dog.", leave: true }
-  - { id: happy~ouqh9y, text: "(One hind leg starts to run. The rest of the dog stays.)", to: looks }
-  - { id: shows-heap~879w5z, text: "(The sausage is gone. Then she trots to the straw, looks at it, looks at you, and sits down on it.)", to: end }
+  - { id: happy~ouqh9y, voice: narrator, text: "One hind leg starts to run. The rest of the dog stays.", to: looks }
+  - { id: shows-heap~879w5z, voice: narrator, text: "The sausage is gone. Then she trots to the straw, looks at it, looks at you, and sits down on it.", to: end }
   - id: shows-heap-too~z2z0rx
-    text: (At you. At the straw beside the hearth. At you. Very quickly at the ceiling.)
+    voice: narrator
+    text: At you. At the straw beside the hearth. At you. Very quickly at the ceiling.
     effects: [{ set: state.dog-digs, to: true }]
     to: end
-  - { id: rolls-over~k4jzju, text: "(At the sausages. Always at the sausages.)", to: looks }
+  - { id: rolls-over~k4jzju, voice: narrator, text: "At the sausages. Always at the sausages.", to: looks }
 ---
 id: dialogue.straw
 summary: The straw heap beside the hearth, where the dog has buried the key.

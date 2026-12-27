@@ -28,6 +28,7 @@ function words(s: Shape, depth = 0): string {
   if (s.prefixItems) return `[${s.prefixItems.map((x) => words(x, depth)).join(', ')}]`
   if (s.type === 'array') return `list of ${words(s.items ?? {}, depth)}`
   if (s.properties) return depth > 1 ? '{ … }' : `{ ${Object.entries(s.properties).map(([k, v]) => { const w = words(v, depth + 1); return w === '' || k === 'effects' || k === 'when' ? k : `${k}: ${w}` }).join(', ')} }`
+  if (s.pattern?.startsWith('^(narrator|')) return 'character.… or narrator'
   const kinds = s.pattern?.match(/^\^\(([a-z|]+)\)\\\./)?.[1]
   if (kinds) return kinds.split('|').map((k) => `${k}.…`).join(' or ')
   return s.type === 'string' ? 'text' : s.type === 'boolean' ? 'yes or no' : s.type === 'integer' ? 'number' : (s.type ?? '')
@@ -143,7 +144,7 @@ ${fields('DialogueSchema', DialogueSchema)}
 
 Either \`options\`, or \`to\` with one way on. \`end\` ends the conversation.
 
-${fields('NodeSchema', NodeSchema, { lines: 'list of { id, voice, text, when }' })}
+${fields('NodeSchema', NodeSchema, { lines: 'list of { id, voice: character.… or narrator, text, when }' })}
 
 ### Option
 

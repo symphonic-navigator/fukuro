@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { createStory, defineStoryHook, type AnyHook, type Host, type Step } from '../src/index.ts'
+import { checkContent, createStory, defineStoryHook, readContent, type AnyHook, type Host, type Step } from '../src/index.ts'
+import { linesOf } from '../src/texts.ts'
 import type { RefWorld, WorldInput } from '../src/testing.ts'
+import { parseDefinitions } from '../src/node.ts'
 import { contentOf, host as plain, world } from './helper.ts'
 
 const BASE = `
@@ -29,6 +31,39 @@ const endOf = (step: Step<RefWorld>) => {
   if (step.status !== 'ended') throw new Error(JSON.stringify(step))
   return step.commit.game
 }
+
+describe('who says it', () => {
+  const TOLD = D(`
+  - id: a
+    lines:
+      - { id: one, text: "Is it?" }
+      - { id: two, voice: narrator, text: She looks away. }
+      - { id: three, text: "It is." }
+    to: b
+  - { id: b, voice: narrator, text: Nobody speaks., lines: [{ id: four, text: The fire cracks. }, { id: five, voice: character.ann, text: Well. }], to: end }`)
+  it('a line of the narrator stands between those of a person, who stays the one we talk to', () => {
+    const { story, talk } = play(TOLD)
+    const first = talkOf(talk())
+    expect(first.view.lines.map((l) => l.voice)).toEqual(['character.ann', null, 'character.ann'])
+    expect(first.view.voice).toBe('character.ann')
+    const { view } = talkOf(story.choose(first, 'continue'))
+    expect(view.lines.map((l) => l.voice)).toEqual([null, null, 'character.ann'])
+    expect(view.voice).toBe('character.ann')
+  })
+  it('the narrator needs no definition, and is recorded on their own', () => {
+    const content = contentOf(TOLD)
+    expect(checkContent(content).filter((p) => p.severity === 'error' && p.code !== 'no-stamp')).toEqual([])
+    expect(linesOf(content).map((l) => l.voice)).toEqual(['character.ann', undefined, 'character.ann', undefined, undefined, 'character.ann'])
+  })
+  it('a contribution can tell something, too', () => {
+    const { talk } = play(`${TOLD}\n---\n{ id: contribution.c, summary: C., to: { node: a }, lines: [{ id: six, voice: narrator, text: A door slams. }] }`)
+    expect(talkOf(talk()).view.lines.at(-1)).toMatchObject({ text: 'A door slams.', voice: null })
+  })
+  it('a whole dialogue has no narrator for a voice: it leaves the voice out', () => {
+    const definitions = parseDefinitions(TOLD.replace('voice: character.ann', 'voice: narrator'), 'test.yaml')
+    expect(readContent({ definitions, vocabulary: plain.vocabulary, hooks: [] }).problems).toMatchObject([{ path: 'voice', message: 'voice: must look like character.some-name' }])
+  })
+})
 
 describe('options', () => {
   it('"once" per conversation, and once ever', () => {

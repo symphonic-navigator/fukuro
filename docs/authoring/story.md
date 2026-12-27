@@ -169,7 +169,7 @@ A name for several characters or items, which list it in their `groups`.
 
 | Field | | Value | What it is |
 |---|---|---|---|
-| `voice` |  | character.… | Who talks to the player. Lines can have other voices. |
+| `voice` |  | character.… | Who talks to the player. Lines can have other voices, or `voice: narrator`. |
 | `tags` |  | list of text | Contributions find it by them. |
 | `thing` |  | yes or no | It is about a lamp, a lever or a notice board, not with a person. The player can turn to it at any time. Normally false. |
 | `start` | needed | list of { to: text, when } | The nodes it can begin with. The first whose condition is met. |
@@ -186,8 +186,8 @@ Either `options`, or `to` with one way on. `end` ends the conversation.
 | `id` | needed | text |  |
 | `tags` |  | list of text | Contributions find it by them. |
 | `text` |  | text | What is said. Use lines if it depends, or if several people talk. |
-| `lines` |  | list of { id, voice, text, when } |  |
-| `voice` |  | character.… | Who says it, if it is not the voice of the dialogue. |
+| `lines` |  | list of { id, voice: character.… or narrator, text, when } |  |
+| `voice` |  | character.… or narrator | Who says it, if it is not the voice of the dialogue. `narrator` if nobody says it: it is told. |
 | `effects` |  | list of effects | What happens when the node is entered. |
 | `options` |  | list of options |  |
 | `hooks` |  | list of { hook, params } |  |
@@ -291,7 +291,7 @@ Changes dialogues without touching their files, or decides whether an interactio
 | `when` |  | condition |  |
 | `to` |  | { node: text } or { tag: text } | Where the options go: one node, or every node (or dialogue) with a tag. |
 | `priority` |  | number | The highest has the last word. Normally 0. |
-| `lines` |  | list of { id: text, voice: character.…, text: text, when } | What is said there as well, after the lines of the node. |
+| `lines` |  | list of { id: text, voice: character.… or narrator, text: text, when } | What is said there as well, after the lines of the node. |
 | `add` |  | list of options | New options. They come before the way out. |
 | `remove` |  | list of text |  |
 | `lock` |  | list of { option: text, because: text } |  |

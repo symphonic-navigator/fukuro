@@ -10,7 +10,7 @@ import { hash, keyOf, kindOf, nameOf, sameId } from './names.ts'
 import { decide } from './preflight.ts'
 import type { Problem } from './problems.ts'
 import { mayWrite, runHook } from './run-hook.ts'
-import type { ContributionDef, DialogueDef, HookUse, OptionDef } from './schema.ts'
+import { saidBy, type ContributionDef, type DialogueDef, type HookUse, type OptionDef } from './schema.ts'
 import type { Game } from './state.ts'
 
 export interface CheckView {
@@ -258,9 +258,11 @@ export class Conversations<W> {
       draft.problem('no-way-out', `Nothing can be picked at ${node.id}. The engine offers a way out.`, dialogue.id)
       options.push({ id: LEAVE, text: 'Leave', state: 'open', because: null, leave: true })
     }
-    const voice = node.voice ?? dialogue.voice ?? null
+    // Who we talk to stays the same while the narrator tells something.
+    const voice = saidBy(node.voice) ?? dialogue.voice ?? null
+    const by = (own?: string) => saidBy(own, node.voice, dialogue.voice) ?? null
     const said = [...node.lines, ...this.#touching(dialogue, home).filter((c) => c.lines.length > 0 && (!c.when || evaluate(c.when, reader).met)).flatMap((c) => c.lines)]
-    const lines = [...(node.text === undefined ? [] : [{ id: node.id, voice, text: told(node.text) }]), ...said.filter((l) => !l.when || evaluate(l.when, reader).met).map((l) => ({ id: l.id, voice: l.voice ?? voice, text: told(l.text) }))]
+    const lines = [...(node.text === undefined ? [] : [{ id: node.id, voice: by(), text: told(node.text) }]), ...said.filter((l) => !l.when || evaluate(l.when, reader).met).map((l) => ({ id: l.id, voice: by(l.voice), text: told(l.text) }))]
     return {
       view: { dialogue: dialogue.id, node: node.id, speaker: thread.speaker, voice, lines, options }, trace,
       extra: list.filter((c) => c.generated || c.contribution).map((c) => ({ option: c.option, contribution: c.contribution?.id ?? null })),

@@ -181,7 +181,15 @@ export type PlaceDef = z.infer<typeof PlaceSchema>
 
 const HookUse = z.strictObject({ hook: z.string(), params: Params.default({}) })
 export type HookUse = z.infer<typeof HookUse>
-const LineSchema = z.strictObject({ id: Inner, voice: idOf('character').optional(), text: z.string(), when: ConditionSchema.optional() })
+/** Tells what happens, in the middle of a conversation. Nobody says it. */
+export const NARRATOR = 'narrator'
+const Voice = z.string().regex(/^(narrator|character\.[a-z0-9][a-z0-9-]*)$/, 'must look like character.some-name, or be narrator')
+/** The first of these that is given says it; undefined if it is told, not said. */
+export const saidBy = (...voices: (string | undefined)[]): string | undefined => {
+  const voice = voices.find((v) => v !== undefined)
+  return voice === NARRATOR ? undefined : voice
+}
+const LineSchema = z.strictObject({ id: Inner, voice: Voice.optional(), text: z.string(), when: ConditionSchema.optional() })
 export type Line = z.infer<typeof LineSchema>
 export const CheckSchema = z.strictObject({
   /** A word of the game. */
@@ -223,7 +231,7 @@ export type OptionDef = z.infer<typeof OptionSchema>
 export const NodeSchema = z.strictObject({
   id: Inner, /** Contributions find it by them. */ tags: z.array(z.string()).default([]),
   /** What is said. Use lines if it depends, or if several people talk. */
-  text: z.string().optional(), lines: z.array(LineSchema).default([]), /** Who says it, if it is not the voice of the dialogue. */ voice: idOf('character').optional(),
+  text: z.string().optional(), lines: z.array(LineSchema).default([]), /** Who says it, if it is not the voice of the dialogue. `narrator` if nobody says it: it is told. */ voice: Voice.optional(),
   /** What happens when the node is entered. */
   effects: Effects, options: z.array(OptionSchema).default([]), hooks: z.array(HookUse).default([]),
   to: z.string().optional(),
@@ -233,7 +241,7 @@ export const NodeSchema = z.strictObject({
 export type NodeDef = z.infer<typeof NodeSchema>
 export const DialogueSchema = z.strictObject({
   id: idOf('dialogue'), ...Common,
-  /** Who talks to the player. Lines can have other voices. */
+  /** Who talks to the player. Lines can have other voices, or `voice: narrator`. */
   voice: idOf('character').optional(),
   /** Contributions find it by them. */
   tags: z.array(z.string()).default([]),
