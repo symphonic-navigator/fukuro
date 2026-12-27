@@ -1,7 +1,7 @@
 // Walls, doors and floors.
 import { BoxGeometry, Group, Mesh, MeshStandardNodeMaterial, type Material, type Object3D } from 'three/webgpu'
 import { cuttable, swinging, type FloorAsset, type WallAsset } from '@fukuro/render'
-import { brickWall, flagstones, floorboards, meadow, paint, plaster, stoneWall, wood } from './materials.ts'
+import { brickWall, flagstones, floorboards, meadow, rock, paint, plaster, stoneWall, wood } from './materials.ts'
 
 const HEIGHT = 2.4
 const solid = { blocks: 'sight', x: 0, y: 0 } as const
@@ -65,4 +65,5 @@ export const FLOORS: FloorAsset[] = [
   { id: 'floor.flagstones', name: 'Flagstones', group: 'floor', build: flagstones },
   { id: 'floor.boards', name: 'Floorboards', group: 'floor', build: floorboards },
   { id: 'floor.meadow', name: 'Meadow', group: 'floor', build: meadow },
+  { id: 'floor.rock', name: 'Bare rock', group: 'floor', cliffs: true, build: rock },
 ]

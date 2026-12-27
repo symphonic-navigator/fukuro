@@ -7,6 +7,9 @@ import type { ActorView } from './view.ts'
 
 /** A foot, where a square is one unit. */
 export const FOOT = 0.2
+const LEVEL = [0, 0] as const
+const UP = new Vector3(0, 1, 0)
+const NORMAL = new Vector3()
 const FALLEN = { standing: 0, prone: 1, lying: 1, dead: 1 }
 /** The stand is the same for all. */
 const DARK = new MeshStandardNodeMaterial({ color: '#2a2d35', roughness: 0.55 })
@@ -150,11 +153,16 @@ export class Actor {
   #lit: { land: LandAsset | undefined; x: number; y: number } | null = null
   readonly #glowHere = new Vector3()
   readonly #glowFrom = new Vector3(0, 1, 0)
-  /** Height of the ground. In shallow water the figure wades, but its stand stays above the surface. */
-  stand(land: number): void {
+  /** Height of the ground, and how much it rises to the right and down. In shallow water the figure wades, but its stand stays above the surface. */
+  stand(land: number, lean: readonly [number, number] = LEVEL): void {
     const ground = this.lift > 0.05 ? Math.max(land, this.lift * FOOT) : land
     this.object.position.y = ground
-    for (const part of [this.#base, this.#rim, this.#glow]) part.position.y = Math.max(0, -ground)
+    for (const part of [this.#base, this.#rim, this.#glow]) {
+      part.position.y = Math.max(0, -ground)
+      // On a slope the stand leans with it, or half of it would be in the ground.
+      const [x, y] = ground > land + 0.05 ? LEVEL : lean
+      part.quaternion.setFromUnitVectors(UP, NORMAL.set(-x, 1, -y).normalize())
+    }
   }
   /** Light of the landscape where it stands. */
   light(land: LandAsset | undefined): void {

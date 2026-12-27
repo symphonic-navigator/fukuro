@@ -1,6 +1,7 @@
 export * from './describe.ts'
 export * from './grid.ts'
 export * from './heap.ts'
+export * from './hills.ts'
 export * from './light.ts'
 export * from './net.ts'
 export * from './rounds.ts'

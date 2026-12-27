@@ -25,6 +25,8 @@ interface Board {
   walls: Set<string>
   obstacles: Set<string>
   holes: Set<string>
+  solid: Set<string>
+  steep: Set<string>
   tight: Set<string>
   /** Borders nobody steps across, in both directions. */
   borders: Set<string>
@@ -45,7 +47,7 @@ function boardOf(m: BattleMap): Board {
   if (old) return old
   const both = (list: string[]) => new Set(list.flatMap((pair) => { const [a, b] = pair.split('|'); return [pair, `${b}|${a}`] }))
   const board: Board = {
-    walls: new Set(m.walls), obstacles: new Set(m.obstacles), holes: new Set(m.holes), tight: new Set(m.tight),
+    walls: new Set(m.walls), obstacles: new Set(m.obstacles), holes: new Set(m.holes), solid: new Set(m.solid), steep: new Set(m.steep), tight: new Set(m.tight),
     borders: both([...(m.edges ?? []), ...(m.ledges ?? [])]), thin: both(m.edges ?? []), dim: new Set(m.dim), dark: new Set(m.dark), links: new Map(), higher: new Map(),
     flat: !m.heights && !m.holes && !m.edges && !m.ledges && !m.links,
   }
@@ -146,6 +148,12 @@ export const isSqueezing = (w: World, id: string): boolean => boardOf(map(w)).ti
 const rise = (m: BattleMap, p: Point, q: Point): number => (m.heights ? Math.floor(Math.abs(heightOf(m, p) - heightOf(m, q)) / FEET + 1e-6) : 0)
 /** Up and down counts like one more direction, with diagonals as on the map. */
 const slanted = (flat: number, steps: number): number => (steps === 0 ? flat : gridDistance(flat / FEET, steps))
+/** So many feet higher than somebody else, and one strikes down at them. */
+const HIGHER = 1.5
+export const isAbove = (w: World, id: string, other: string): boolean => {
+  const { map: m, positions } = w.state.encounter!
+  return m.heights !== undefined && heightOf(m, positions[id]!) - heightOf(m, positions[other]!) >= HIGHER
+}
 /** Closest distance between two groups of squares; neighbours are 5 feet apart. */
 export function distanceOf(m: BattleMap, a: Point[], b: Point[]): number {
   let best = Infinity
@@ -247,7 +255,7 @@ const INSET = 0.01
 const innerCorners = (p: { x: number; y: number }): [number, number][] => [[p.x + INSET, p.y + INSET], [p.x + 1 - INSET, p.y + INSET], [p.x + INSET, p.y + 1 - INSET], [p.x + 1 - INSET, p.y + 1 - INSET]]
 /** Does something stop a line through the room? Walls, thin walls, and the floors between the storeys. */
 function lineStops(m: BattleMap, a: [number, number, number], b: [number, number, number], soft?: Map<string, Pillar[]>): boolean {
-  const { thin, walls } = boardOf(m)
+  const { solid, thin, walls } = boardOf(m)
   const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
   let [x, y] = [Math.floor(a[0]), Math.floor(a[1])]
   const [ex, ey] = [Math.floor(b[0]), Math.floor(b[1])]
@@ -265,6 +273,7 @@ function lineStops(m: BattleMap, a: [number, number, number], b: [number, number
       const p = { x, y, layer }
       const k = keyOf(p)
       if (walls.has(k)) { if (low < topOf(m, k) && high > heightOf(m, p)) return true }
+      else if (solid.has(k) && low < heightOf(m, p) - 1e-6) return true
       else if (isFloor(m, p) && low < heightOf(m, p) - 1e-6 && high > heightOf(m, p) + 1e-6) return true
     }
     if (last || out >= 1) return false
@@ -435,7 +444,7 @@ export function reachable(w: World, id: string, feet: number, threatened: Set<st
     if (best.get(`${keyOf(step.at)}/${step.odd}`) !== step) continue
     for (const exit of exits(m, step.at, side)) {
       if (enemies.size > 0 && exit.squares.some((p) => enemies.has(keyOf(p)))) continue
-      const cost = step.cost + (exit.cost ?? stepCost(m, exit.squares, difficult, exit.diagonal && step.odd === 1))
+      const cost = step.cost + (exit.cost ?? stepCost(m, step.at, exit, difficult, exit.diagonal && step.odd === 1))
       if (cost > feet) continue
       const threats = step.threats + (threatened.has(keyOf(step.at)) ? 1 : 0)
       const odd = exit.diagonal ? ((1 - step.odd) as 0 | 1) : step.odd
@@ -458,11 +467,13 @@ export function reachable(w: World, id: string, feet: number, threatened: Set<st
   }
   return result
 }
-/** Feet for one step. Difficult ground counts double, squeezing too, and every second diagonal. */
-function stepCost(m: BattleMap, squares: Point[], difficult: Set<string>, second: boolean): number {
+/** Feet for one step. Difficult ground counts double, squeezing too, going up a steep slope, and every second diagonal. */
+function stepCost(m: BattleMap, from: Point, { at, squares }: { at: Point; squares: Point[] }, difficult: Set<string>, second: boolean): number {
   const rough = squares.some((p) => difficult.has(keyOf(p)))
   const tight = squares.some((p) => isTight(m, p))
-  return (second ? 2 : 1) * (rough ? 2 : 1) * (tight ? 2 : 1) * FEET
+  const { steep } = boardOf(m)
+  const up = steep.size > 0 && (steep.has(keyOf(from)) || steep.has(keyOf(at))) && heightOf(m, at) > heightOf(m, from)
+  return (second ? 2 : 1) * (rough ? 2 : 1) * (tight ? 2 : 1) * (up ? 2 : 1) * FEET
 }
 class Heap<T> {
   #items: T[] = []
@@ -508,7 +519,7 @@ export function pathCost(w: World, id: string, path: Point[]): number | null {
   for (const next of path) {
     const exit = [...exits(m, at, side)].find((e) => keyOf(e.at) === keyOf(next))
     if (!exit || !exit.squares.every((p) => occupants(w, p, id).every((o) => w.isAlly(o, id) || w.rule(o, 'helpless')))) return null
-    cost += exit.cost ?? stepCost(m, exit.squares, difficult, exit.diagonal && diagonals++ % 2 === 1)
+    cost += exit.cost ?? stepCost(m, at, exit, difficult, exit.diagonal && diagonals++ % 2 === 1)
     at = next
   }
   return cost

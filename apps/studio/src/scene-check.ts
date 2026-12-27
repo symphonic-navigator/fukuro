@@ -1,5 +1,5 @@
 // Does a scene fit its game, and can one play it? The Studio asks this while somebody builds, and "pnpm check" asks it for every scene.
-import { Atlas, factionsOf, groundOf, inspectScene, joined, journeyFaults, mannerFaults, musicFaults, ownParty, passageFaults, regionFaults, runaways, sceneFaults, showFaults, squareAt, standIn, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type OtherScenes, type Scene } from '@fukuro/crpg'
+import { Atlas, factionsOf, groundOf, inspectScene, joined, lifted, journeyFaults, mannerFaults, musicFaults, ownParty, passageFaults, regionFaults, runaways, sceneFaults, showFaults, squareAt, standIn, statesOf, type Faction, type FightScript, type Finding, type MusicScript, type OtherScenes, type Scene } from '@fukuro/crpg'
 import type { Catalog } from '@fukuro/render'
 import type { Content } from '@fukuro/rules'
 import { cutSquares, findWay, squareKey, WALKER } from '@fukuro/world'
@@ -59,7 +59,7 @@ export function factionsIn(scene: Scene, library: Library): Record<string, Facti
 
 export function checkScene(scene: Scene, game: Game, file: string | null = null): SceneProblem[] {
   const { scenes, catalog } = game
-  if (scene.regions.length === 0 || !scenes) return checkOne(scene, game, file)
+  if (scene.regions.length === 0 || !scenes) return checkOne(lifted(scene), game, file)
   const faults = regionFaults(scene, scenes.raw)
   for (const { scene: name, at } of scene.regions) {
     const land = scenes.raw(name)?.land
@@ -96,6 +96,7 @@ function checkOne(scene: Scene, { content, library, catalog, scripts, code, scen
 
   for (const text of [...musicFaults(scene, scripts), ...showFaults(scene, code)]) say(text)
   if (scene.story === undefined) for (const { show, when } of scene.shows) if (when) say(`the show "${show}" asks for "${when.state}", but the scene has no story.`)
+  if (scene.hills.length > 0 && scene.land !== undefined && !scene.land.startsWith('joined ')) say(`it has hills, but the landscape "${scene.land}" brings its own ground. Take one of them out.`)
   const nameless = [scene.floor, ...scene.walls.map((w) => w.asset), ...scene.props.map((p) => p.asset), ...scene.floors.map((f) => f.asset), ...scene.stairs.map((f) => f.asset), ...scene.objects.map((o) => o.asset)].filter((id) => !catalog.assets.has(id)).concat(scene.land !== undefined && !catalog.land(scene.land) ? [scene.land] : [])
   for (const id of new Set(nameless)) say(`there is no "${id}" to put down.${among([...catalog.assets.keys()].filter((known) => known.split('.')[0] === id.split('.')[0]))}`)
   if (nameless.length === 0) {

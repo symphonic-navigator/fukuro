@@ -21,8 +21,9 @@ import { GroundPointer } from './pointer.ts'
 import { smoothWay } from './walk.ts'
 import { setOnAll } from './shared.ts'
 import { upscale, type Small } from './upscale.ts'
-import type { ActorView, Cue, Hit, Mood, Overlays, Point2, Pose, SceneView, ThingKind } from './view.ts'
+import type { ActorView, Cue, Hit, Mood, Overlays, Point2, Pose, SceneView, ThingKind, WallView } from './view.ts'
 
+const LEVEL = [0, 0] as const
 /** A floor above the ground, or stairs: a rectangle along its own axes, with a height that may rise along the first one. */
 interface Storey { object: Object3D; at: Vector2; along: Vector2; half: [number, number]; low: number; high: number; solid: number }
 
@@ -331,18 +332,18 @@ export class Stage {
     }
     this.#world.add(this.#roughGround(view.difficult))
     if (view.edge) this.#world.add(edgeLine(view.size, this.#height))
-    view.walls.forEach((wall, index) => {
+    for (const { index, ...wall } of view.walls.flatMap((wall, index) => this.#pieces(wall).map((piece) => ({ ...piece, index })))) {
       const asset = this.#catalog.get(wall.asset, 'wall', 'door')
-      if (!asset) return
+      if (!asset) continue
       const [from, to] = [new Vector2(...wall.from), new Vector2(...wall.to)]
-      const object = asset.build(Math.max(0.2, from.distanceTo(to)) + wall.thickness, wall.thickness)
+      const object = asset.build(Math.max(0.2, from.distanceTo(to)) + wall.longer, wall.thickness)
       const height = new Box3().setFromObject(object).max.y
       const bottom = (wall.height ?? 0) * FOOT
       object.position.set((from.x + to.x) / 2, bottom, (from.y + to.y) / 2)
       object.rotation.y = -Math.atan2(to.y - from.y, to.x - from.x)
       this.#own(object, 'wall', index)
       this.#walls.push({ object, caps: capsOf(object), from, to, half: wall.thickness / 2, bottom, height, cut: 99 })
-    })
+    }
     this.#setStoreys(view)
     this.#setObjects(view)
     const lamps: { x: number; y: number; info: LampInfo }[] = []
@@ -377,7 +378,7 @@ export class Stage {
       // Out, until the first picture knows which ones are near.
       this.#lamps.push({ light, info, phase: i * 7.3, at: i, share: lamps.length > LEVELS[this.#quality].lamps ? 0 : 1 })
     })
-    this.#sunny.top = Math.max(3, ...[...this.#walls, ...this.#props].map((it) => it.bottom + it.height))
+    this.#sunny.top = Math.max(3, this.#land?.asset.top ?? 0, ...[...this.#walls, ...this.#props].map((it) => it.bottom + it.height))
     const land = this.#land?.asset
     this.#overlay.setSize(view.size, land ? { height: this.#height, open: (x, y) => land.blocks(x + 0.5, y + 0.5) === 'none' } : null)
     this.#overlay.set(this.#overlays)
@@ -445,7 +446,23 @@ export class Stage {
   }
   /** Doors open and close softly. */
   setStates(states: Readonly<Record<string, string>>): void { this.#states = { ...this.#states, ...states } }
+  /** How much a hill rises here for each square, to the right and down. Cliffs do not count. */
+  #lean(x: number, y: number): readonly [number, number] {
+    if (!this.#land?.asset.top || !this.#land.asset.plain?.(x, y)) return LEVEL
+    const rise = (dx: number, dy: number) => { const it = (this.#height(x + dx, y + dy) - this.#height(x - dx, y - dy)) / 0.3; return Math.abs(it) > 1.3 ? 0 : it }
+    return [rise(0.15, 0), rise(0, 0.15)]
+  }
   #height = (x: number, y: number): number => this.#land?.asset.height(x, y) ?? 0
+  /** A wall without a height of its own follows the ground. Where that is uneven it goes up in steps. */
+  #pieces(wall: WallView): (WallView & { longer: number })[] {
+    const { from, to, thickness } = wall
+    const count = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1])))
+    const on = (share: number): [number, number] => [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share]
+    const plain = this.#land?.asset.plain
+    const heights = wall.height !== undefined || !plain ? [0] : Array.from({ length: count * 2 + 1 }, (_, i) => { const at = on(i / count / 2); return plain(...at) ? this.#height(...at) / FOOT : 0 })
+    if (heights.every((it) => it === heights[0])) return [{ ...wall, height: wall.height ?? heights[0]!, longer: thickness }]
+    return Array.from({ length: count }, (_, i) => ({ ...wall, from: on(i / count), to: on((i + 1) / count), height: Math.min(...heights.slice(i * 2, i * 2 + 3)), longer: i === 0 || i === count - 1 ? thickness : 0 }))
+  }
   #setLand(id: string | undefined): void {
     if (this.#land && this.#land.asset.id === id && this.#land.quality === this.art) return
     if (this.#land) {
@@ -1136,7 +1153,8 @@ export class Stage {
     }
     for (const actor of this.#actors.values()) {
       actor.update(dt, now)
-      actor.stand(this.#height(actor.center.x, actor.center.y))
+      const { x, y } = actor.center
+      actor.stand(this.#height(x, y), this.#lean(x, y))
       actor.light(this.#land?.asset)
     }
     this.#host(dt, now)

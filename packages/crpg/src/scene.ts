@@ -130,6 +130,15 @@ export type SceneCamp = z.infer<typeof SceneCampSchema>
 export const WHEREABOUTS = ['anywhere', 'camps', 'nowhere'] as const
 export type Whereabouts = (typeof WHEREABOUTS)[number]
 
+/** The open ground rises: a mound, a hillside, a cliff. Where several lie on each other, the highest counts. */
+export const SceneHillSchema = z.strictObject({
+  key: z.string().optional(), at: Where, /** All of it, with its slopes. */ size: Where, turn: z.number().default(0), round: z.boolean().default(false),
+  /** Of the top, in feet above the lowest ground. */
+  height: z.number().min(0.5).max(200),
+  /** How many squares wide the slope is. 0 is a cliff. Four numbers: to the right, down, left and up on the map, before it is turned. */
+  slope: z.union([z.number().min(0), z.tuple([z.number().min(0), z.number().min(0), z.number().min(0), z.number().min(0)])]).default(3),
+})
+export type SceneHill = z.infer<typeof SceneHillSchema>
 /** A floor above the ground, or a bridge. `at` is its middle. */
 export const SceneFloorSchema = z.strictObject({ key: z.string().optional(), /** What players read on their map. */ name: z.string().optional(), asset: z.string().default('deck.planks'), at: Where, size: Where, height: z.number(), turn: z.number().default(0), /** Of the slab, in feet. */ thickness: z.number().min(0.2).max(10).default(1) })
 export type SceneFloor = z.infer<typeof SceneFloorSchema>
@@ -347,6 +356,7 @@ export const SceneSchema = z.strictObject({
   rest: z.enum(WHEREABOUTS).optional(),
   /** Where the player chooses who comes along. Without it the settings decide: at camps. */
   swap: z.enum(WHEREABOUTS).optional(),
+  hills: z.array(SceneHillSchema).default([]),
   floors: z.array(SceneFloorSchema).default([]),
   stairs: z.array(SceneStairsSchema).default([]),
   objects: z.array(SceneObjectSchema).default([]),

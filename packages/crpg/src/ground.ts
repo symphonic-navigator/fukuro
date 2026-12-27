@@ -1,6 +1,7 @@
 // From a scene to the ground its figures walk on, and to the squares of a fight.
 import type { BattleMap, Point, World } from '@fukuro/rules'
 import { buildGround, CELLS, cutSquares, type Area, type Gate, type Ground, type GroundPlan, type Light, type LightSource, type Link, type Location, type ObjectStates, type Shape, type Squares } from '@fukuro/world'
+import { groundHeight } from './hills.ts'
 import type { Scene, SceneObject } from './scene.ts'
 
 /** The room an asset takes up: how it blocks, and its half width and depth in squares. Round shapes use `x` as radius. */
@@ -30,7 +31,9 @@ export const ambientOf = (scene: Scene): { open: Light; roofed: Light } => (scen
 export function planOf(scene: Scene, footprintOf: FootprintOf, landOf: LandOf = () => undefined): GroundPlan {
   const [width, height] = scene.size
   const land = scene.land === undefined ? undefined : landOf(scene.land)
-  const shapes: Shape[] = land ? [] : [{ kind: 'floor', area: { at: [width / 2, height / 2], size: [width, height] }, height: 0 }]
+  const hilly = scene.hills?.length > 0
+  const heightAt = groundHeight(scene)
+  const shapes: Shape[] = land || hilly ? [] : [{ kind: 'floor', area: { at: [width / 2, height / 2], size: [width, height] }, height: 0 }]
   for (const floor of scene.floors) shapes.push({ kind: 'floor', area: { at: floor.at, size: floor.size, turn: floor.turn }, height: floor.height, thickness: floor.thickness })
   // First all the holes, then the stairs through them.
   const flights: Shape[] = []
@@ -43,7 +46,7 @@ export function planOf(scene: Scene, footprintOf: FootprintOf, landOf: LandOf = 
   }
   const gates: Gate[] = []
   for (const object of scene.objects) {
-    const bottom = object.height ?? 0
+    const bottom = object.height ?? heightAt(...(object.kind === 'door' ? [(object.from[0] + object.to[0]) / 2, (object.from[1] + object.to[1]) / 2] as const : object.at))
     if (object.kind === 'door') gates.push({ object: object.key, shape: { kind: 'solid', area: between(object.from, object.to, object.thickness), bottom, top: bottom + WALL, blocks: 'sight' }, when: CLOSED, opens: ['closed'] })
     if (object.kind === 'chest') {
       const { x, y } = footprintOf(object.asset)
@@ -62,23 +65,41 @@ export function planOf(scene: Scene, footprintOf: FootprintOf, landOf: LandOf = 
   shapes.push(...flights)
   for (const wall of scene.walls) {
     const { blocks } = footprintOf(wall.asset)
-    const bottom = wall.height ?? 0
-    if (blocks !== 'none') shapes.push({ kind: 'solid', area: between(wall.from, wall.to, wall.thickness, wall.thickness), bottom, top: bottom + (blocks === 'sight' ? WALL : LOW), blocks })
+    if (blocks === 'none') continue
+    for (const { from, to, bottom, longer } of piecesOf(wall, heightAt)) shapes.push({ kind: 'solid', area: between(from, to, wall.thickness, longer), bottom, top: bottom + (blocks === 'sight' ? WALL : LOW), blocks })
   }
   for (const prop of scene.props) {
     const { blocks, x, y, round } = footprintOf(prop.asset)
-    const bottom = prop.height ?? 0
+    const bottom = prop.height ?? heightAt(...prop.at)
     if (blocks !== 'none') shapes.push({ kind: 'solid', area: { at: prop.at, size: [2 * x * prop.scale, 2 * y * prop.scale], turn: prop.turn, ...(round ? { round } : {}) }, bottom, top: bottom + (blocks === 'sight' ? WALL : LOW), blocks })
   }
   for (const key of scene.difficult) {
     const [x, y] = key.split(',').map(Number) as [number, number]
-    shapes.push({ kind: 'rough', area: { at: [x + 0.5, y + 0.5], size: [1, 1] }, height: 0 })
+    if (!hilly) shapes.push({ kind: 'rough', area: { at: [x + 0.5, y + 0.5], size: [1, 1] }, height: 0 })
+    // On a slope each cell lies at another height.
+    else for (let i = 0.5; i < CELLS; i++) for (let j = 0.5; j < CELLS; j++) { const at: [number, number] = [x + i / CELLS, y + j / CELLS]; shapes.push({ kind: 'rough', area: { at, size: [1 / CELLS, 1 / CELLS] }, height: heightAt(...at) }) }
   }
   const links = scene.links.map(({ through, ...link }): Link => ({ kind: link.kind, from: link.from, to: link.to, ...(link.oneWay ? { oneWay: true } : {}), ...(through === undefined ? {} : { needs: { object: through, states: ['open'] } }) }))
-  return { size: [width, height], shapes, ...(land ? { terrain: sampled(land, width, height) } : {}), ...(gates.length > 0 ? { gates } : {}), ...(links.length > 0 ? { links } : {}) }
+  return { size: [width, height], shapes, ...(land || hilly ? { terrain: risen(land && sampled(land, width, height), hilly ? heightAt : null, width, height) } : {}), ...(gates.length > 0 ? { gates } : {}), ...(links.length > 0 ? { links } : {}) }
+}
+/** A wall without a height of its own follows the ground: in pieces of about a square, where that is uneven. */
+function piecesOf({ from, to, height, thickness }: Scene['walls'][number], heightAt: (x: number, y: number) => number): { from: [number, number]; to: [number, number]; bottom: number; longer: number }[] {
+  const count = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1])))
+  const on = (share: number): [number, number] => [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share]
+  const bottoms = Array.from({ length: count }, (_, i) => heightAt(...on((i + 0.5) / count)))
+  if (height !== undefined || bottoms.every((it) => it === bottoms[0])) return [{ from, to, bottom: height ?? bottoms[0]!, longer: thickness }]
+  return bottoms.map((bottom, i) => ({ from: on(i / count), to: on((i + 1) / count), bottom, longer: i === 0 || i === count - 1 ? thickness : 0.02 }))
+}
+/** What a landscape says is in the way, and what hills say about the height. */
+function risen(land: NonNullable<GroundPlan['terrain']> | undefined, heightAt: ((x: number, y: number) => number) | null, width: number, height: number): NonNullable<GroundPlan['terrain']> {
+  if (land && !heightAt) return land
+  const [w, h] = [width * CELLS, height * CELLS]
+  const heights = new Float32Array(w * h)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) heights[y * w + x] = heightAt!((x + 0.5) / CELLS, (y + 0.5) / CELLS)
+  return { blocks: land?.blocks ?? new Uint8Array(w * h), rough: land?.rough ?? new Uint8Array(w * h), height: heights }
 }
 const samples = new WeakMap<Land, NonNullable<GroundPlan['terrain']> & { size: string }>()
-/** A landscape, cell by cell. Its hills are only for the eye: for the rules it lies at 0. */
+/** A landscape, cell by cell. The hills it draws by itself are only for the eye: for the rules it lies at 0. */
 function sampled(land: Land, width: number, height: number): NonNullable<GroundPlan['terrain']> {
   const size = `${width} ${height}`
   const old = samples.get(land)

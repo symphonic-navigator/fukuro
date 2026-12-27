@@ -1,17 +1,19 @@
 // The parts of a scene that are more than walls and furniture: floors, stairs, doors, places, patrols. How they are drawn, found and moved.
-import { SceneCampSchema, SceneFloorSchema, SceneLinkSchema, SceneObjectSchema, ScenePassageSchema, ScenePlaceSchema, SceneStairsSchema, storeysOf, type Scene, type SceneLink, type SceneObject } from '@fukuro/crpg'
+import { SceneCampSchema, SceneFloorSchema, SceneHillSchema, SceneLinkSchema, SceneObjectSchema, ScenePassageSchema, ScenePlaceSchema, SceneStairsSchema, storeysOf, type Scene, type SceneLink, type SceneObject } from '@fukuro/crpg'
 
 /** Kind of a part → the list of the scene it lies in. */
-export const BLOCKS = { floor: 'floors', stairs: 'stairs', object: 'objects', place: 'places', patrol: 'patrols', camp: 'camps', passage: 'passages', link: 'links', group: 'groups', fight: 'fights' } as const
+export const BLOCKS = { hill: 'hills', floor: 'floors', stairs: 'stairs', object: 'objects', place: 'places', patrol: 'patrols', camp: 'camps', passage: 'passages', link: 'links', group: 'groups', fight: 'fights' } as const
 export type BlockKind = keyof typeof BLOCKS
 export const isBlock = (kind: string): kind is BlockKind => kind in BLOCKS
 type At = [number, number]
 type Placed = Exclude<SceneObject['kind'], 'door'>
+/** Slopes all around, a round one, or a slope on one side and cliffs on the others. */
+export type HillShape = 'hill' | 'mound' | 'bluff'
 /** What is drawn with a line or a rectangle. */
-export type DrawTool = { type: 'floor'; asset: string } | { type: 'stairs'; asset: string } | { type: 'door'; asset: string } | { type: 'place'; means: string } | { type: 'link'; kind: SceneLink['kind'] }
+export type DrawTool = { type: 'hill'; shape: HillShape } | { type: 'floor'; asset: string } | { type: 'stairs'; asset: string } | { type: 'door'; asset: string } | { type: 'place'; means: string } | { type: 'link'; kind: SceneLink['kind'] }
 export type PutTool = { type: 'object'; kind: Placed; asset: string } | { type: 'camp' } | { type: 'passage'; /** The file of the scene it leads to. */ to: string; name: string } | { type: 'patrol'; /** The one that gets another point. */ key: string }
 export type BlockTool = DrawTool | PutTool
-const DRAWN = ['floor', 'stairs', 'door', 'place', 'link']
+const DRAWN = ['hill', 'floor', 'stairs', 'door', 'place', 'link']
 export const isDrawn = (tool: { type: string }): tool is DrawTool => DRAWN.includes(tool.type)
 
 const half = (n: number) => Math.round(n * 2) / 2
@@ -33,6 +35,14 @@ export function draw(scene: Scene, tool: DrawTool, a: At, b: At, height: number)
   const long = Math.hypot(w, d)
   const at: At = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]
   switch (tool.type) {
+    case 'hill': {
+      if (w < 2 || d < 2) return false
+      // Low enough that one can walk up, also where it is small.
+      const slope = Math.min(3, half(Math.min(w, d) / 2))
+      const wide = Math.min(6, w)
+      scene.hills.push(SceneHillSchema.parse({ at, size: [w, d], ...(tool.shape === 'mound' ? { round: true } : {}), ...(tool.shape === 'bluff' ? { height: Math.min(10, wide * 3), slope: [0, 0, wide, 0] } : { height: Math.min(10, Math.max(1, slope * 3)), slope }) }))
+      return true
+    }
     case 'floor':
       if (w < 1 || d < 1) return false
       // On the ground there is a floor already: this is the next one.
@@ -131,8 +141,13 @@ export function blockAt(scene: Scene, x: number, y: number, on: (height: number)
     return { kind: 'stairs', index: stairs, ...(piece < 0 ? {} : { piece }) }
   }
   const floor = scene.floors.findIndex((f) => on(f.height) && inside(f, x, y))
-  return floor >= 0 ? { kind: 'floor', index: floor } : null
+  if (floor >= 0) return { kind: 'floor', index: floor }
+  const hill = on(0) ? hillAt(scene, x, y) : -1
+  return hill >= 0 ? { kind: 'hill', index: hill } : null
 }
+
+/** The hill at a place, the smallest of several. -1: there is none. */
+export const hillAt = (scene: Scene, x: number, y: number): number => scene.hills.map((hill, index) => ({ hill, index })).filter(({ hill }) => inside(hill, x, y)).sort((a, b) => a.hill.size[0] * a.hill.size[1] - b.hill.size[0] * b.hill.size[1])[0]?.index ?? -1
 
 /** Moves it, or one end of it. */
 export function moveBlock(scene: Scene, { kind, index, piece }: Handle, dx: number, dy: number): void {

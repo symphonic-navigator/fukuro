@@ -1,12 +1,11 @@
 // Several scene files that lie side by side and are played as one, without a seam. Out of them comes a plain scene:
 // fights, ways, stories and saves never hear of regions.
+import { groundText, lifted, type JoinedGround } from './hills.ts'
 import type { MusicArea } from './music.ts'
 import { ownParty, type Scene } from './scene.ts'
 
 /** Reads the file of another scene, just as it is written. Null: it is not there, or cannot be read. */
 export type FindScene = (file: string) => Scene | null
-/** The ground of a joined scene, for whoever draws it. As a text, `joined` and then this as JSON, it is the `land` of that scene. */
-export interface JoinedGround { floor: string; size: [number, number]; regions: { at: [number, number]; size: [number, number]; floor: string; land?: string }[] }
 type At = [number, number]
 
 /** What is known by its key. Stories and saves use these names, so nobody gets another one. */
@@ -64,15 +63,15 @@ function partyOf(scene: Scene, regions: readonly Scene[]): Set<string>[] {
 }
 
 const made = new WeakMap<Scene, { from: (Scene | null)[]; whole: Scene }>()
-/** The scene with everything of its regions in it. A scene without regions is the same as before. Throws if they do not fit together. */
+/** The scene as it is played: with everything of its regions in it, and all things on top of its hills. Without either it is the same as before. Throws if regions do not fit together. */
 export function joined(scene: Scene, find: FindScene): Scene {
-  if (scene.regions.length === 0) return scene
+  if (scene.regions.length === 0) return lifted(scene)
   const from = scene.regions.map((region) => find(region.scene))
   const old = made.get(scene)
   if (old && old.from.every((it, i) => it === from[i])) return old.whole
   const [fault] = regionFaults(scene, find)
   if (fault !== undefined) throw new Error(fault)
-  const whole = join(scene, from as Scene[])
+  const whole = lifted(join(scene, from as Scene[]))
   made.set(scene, { from, whole })
   return whole
 }
@@ -88,7 +87,7 @@ function join(scene: Scene, regions: Scene[]): Scene {
   return {
     ...scene, regions: [], ...(land === undefined ? {} : { land }), ...(looks.length > 0 ? { parts: Object.fromEntries(looks) } : {}), factions,
     'music-areas': every('music-areas'), walls: every('walls'), props: every('props'), difficult: every('difficult'), creatures: every('creatures'), secrets: every('secrets'), spots: every('spots'), camps: every('camps'),
-    passages: every('passages'), floors: every('floors'), stairs: every('stairs'), objects: every('objects'), links: every('links'), groups: every('groups'), patrols: every('patrols'), places: every('places'), fights: every('fights'), items: every('items'),
+    passages: every('passages'), hills: every('hills'), floors: every('floors'), stairs: every('stairs'), objects: every('objects'), links: every('links'), groups: every('groups'), patrols: every('patrols'), places: every('places'), fights: every('fights'), items: every('items'),
   }
 }
 
@@ -96,7 +95,7 @@ function join(scene: Scene, regions: Scene[]): Scene {
 function groundIn({ floor, size, regions: places }: Scene, regions: readonly Scene[]): string | undefined {
   if (regions.every((it) => it.land === undefined && it.floor === floor)) return undefined
   const ground: JoinedGround = { floor, size, regions: regions.map((it, i) => ({ at: places[i]!.at, size: it.size, floor: it.floor, ...(it.land === undefined ? {} : { land: it.land }) })) }
-  return `joined ${JSON.stringify(ground)}`
+  return groundText(ground)
 }
 
 /** A scene as a piece of a larger one. `gone`: who stays out. `within`: the files that ways do not need to lead to any more. */
@@ -112,7 +111,7 @@ function moved(scene: Scene, [dx, dy]: At, gone: ReadonlySet<string>, within: Re
   return {
     ...scene, creatures,
     walls: scene.walls.map(span), stairs: scene.stairs.map(span),
-    props: scene.props.map(at), secrets: scene.secrets.map(at), spots: scene.spots.map(at), camps: scene.camps.map(at), floors: scene.floors.map(at),
+    props: scene.props.map(at), secrets: scene.secrets.map(at), spots: scene.spots.map(at), camps: scene.camps.map(at), hills: scene.hills.map(at), floors: scene.floors.map(at),
     difficult: scene.difficult.map((key) => to(key.split(',').map(Number) as At).join()),
     passages: scene.passages.filter((p) => !region || !within.has(p.to)).map(at),
     objects: scene.objects.map((it) => ({ ...('from' in it ? span(it) : at(it)), ...('target' in it && it.target ? { target: spot(it.target) } : {}) }) as typeof it),
@@ -148,11 +147,11 @@ export function surrounded(scene: Scene, file: string, whole: Scene, find: FindS
   const ground: JoinedGround = { floor: scene.floor, size: scene.size, regions: [{ at: [0, 0], size: scene.size, floor: scene.floor, ...(scene.land === undefined ? {} : { land: scene.land }) }, ...beside.map(({ there, at }) => ({ at, size: there.size, floor: there.floor, ...(there.land === undefined ? {} : { land: there.land }) }))] }
   return {
     neighbours: beside.map(({ file: name, there, at }) => ({ file: name, name: there.name, at, size: there.size })),
-    scene: {
-      ...scene, land: `joined ${JSON.stringify(ground)}`,
-      walls: [...scene.walls, ...seen((p) => p.walls)], props: [...scene.props, ...seen((p) => p.props)], floors: [...scene.floors, ...seen((p) => p.floors)],
+    scene: lifted({
+      ...scene, land: groundText(ground),
+      walls: [...scene.walls, ...seen((p) => p.walls)], props: [...scene.props, ...seen((p) => p.props)], hills: [...scene.hills, ...parts.flatMap((p) => p.hills)], floors: [...scene.floors, ...seen((p) => p.floors)],
       stairs: [...scene.stairs, ...seen((p) => p.stairs)], objects: [...scene.objects, ...seen((p) => p.objects)], links: [...scene.links, ...seen((p) => p.links)],
       difficult: [...scene.difficult, ...parts.flatMap((p) => p.difficult).filter((key) => near(key.split(',').map(Number)))],
-    },
+    }),
   }
 }

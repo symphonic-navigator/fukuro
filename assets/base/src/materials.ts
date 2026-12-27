@@ -1,7 +1,7 @@
 // Surfaces painted by shaders: no textures, everything is worked out from positions.
 import { Color, MeshStandardNodeMaterial, type Node } from 'three/webgpu'
 import { dissolving, landGlow, landGlowFrom } from '@fukuro/render'
-import { abs, attribute, cross, dFdx, dFdy, dot, float, floor, fract, hash, max, min, mix, mx_fractal_noise_float, mx_noise_float, normalLocal, normalView, normalWorld, normalize, positionGeometry, positionLocal, positionView, positionWorld, select, sign, smoothstep, uniform, vec2, vec3 } from 'three/tsl'
+import { abs, attribute, cross, dFdx, dFdy, dot, float, floor, fract, hash, max, min, mix, mx_fractal_noise_float, mx_noise_float, normalLocal, normalView, normalWorld, normalWorldGeometry, normalize, positionGeometry, positionLocal, positionView, positionWorld, select, sign, smoothstep, uniform, vec2, vec3 } from 'three/tsl'
 
 type F = Node<'float'>
 type V2 = Node<'vec2'>
@@ -106,8 +106,25 @@ export function meadow(): MeshStandardNodeMaterial {
   const earth = smoothstep(0.12, 0.42, large.add(small.mul(0.25)))
   const material = new MeshStandardNodeMaterial({ roughness: 1 })
   const grass = mix(rgb('#3e5a26'), rgb('#6a8238'), small.mul(0.5).add(0.5))
-  material.colorNode = mix(grass, rgb('#6b5438').mul(small.mul(0.3).add(1)), earth)
+  // Slopes are darker and barer, so that one sees from above where it goes up.
+  const slope = smoothstep(0.985, 0.72, normalWorldGeometry.y) as F
+  const turf = mix(grass, rgb('#6b5438').mul(small.mul(0.3).add(1)), max(earth, slope.mul(small.mul(0.6).add(0.55)).clamp(0, 1)))
+  material.colorNode = turf.mul(slope.mul(-0.28).add(1))
   material.normalNode = bumped(small.mul(0.05) as F, 1)
+  return material
+}
+/** Bare rock in layers, for cliffs and for ground on which nothing grows. */
+export function rock(): MeshStandardNodeMaterial {
+  const at = positionWorld
+  const large = mx_fractal_noise_float(at.mul(0.55), 4) as F
+  const small = mx_fractal_noise_float(at.mul(3.4), 3) as F
+  // The layers lie almost level, and lean a little here and there.
+  const layer = mx_noise_float(vec3(at.x.mul(0.25), at.y.mul(4.5).add(large.mul(1.6)), at.z.mul(0.25))) as F
+  const crack = smoothstep(0.0, 0.14, abs(layer)) as F
+  const material = new MeshStandardNodeMaterial({ roughness: 0.96 })
+  const stone = mix(rgb('#5d574e'), rgb('#8b8375'), large.mul(0.6).add(layer.mul(0.35)).add(0.5).clamp(0, 1))
+  material.colorNode = mix(rgb('#2f2b27'), stone.mul(small.mul(0.35).add(0.98)), crack.mul(0.65).add(0.35))
+  material.normalNode = bumped(large.mul(0.12).add(small.mul(0.045)).add(crack.mul(0.03)) as F, 1)
   return material
 }
 /** One color with a little life in it: skin, cloth, leather, painted metal. */

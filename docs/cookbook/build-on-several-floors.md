@@ -1,6 +1,6 @@
 # Build on several floors
 
-Use this for bridges, upper storeys, stairs, ladders, and everything else that lets people stand above or below each other.
+Use this for bridges, upper storeys, stairs, ladders, and everything else that lets people stand above or below each other. Open ground that rises: [raise-hills-and-cliffs.md](raise-hills-and-cliffs.md).
 
 ## Files
 

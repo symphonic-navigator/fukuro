@@ -11,7 +11,8 @@ export const STEP = 1.5
 /** Lower than this nobody walks upright. */
 export const HEADROOM = 6
 const THICK = 1
-const FAR = 1e4
+/** As thick as the ground itself: there is nothing below it. */
+export const FAR = 1e4
 export const WAYS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
 export const WAYS8 = [...WAYS4, [1, 1], [1, -1], [-1, 1], [-1, -1]] as const
 
