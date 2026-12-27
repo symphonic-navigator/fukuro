@@ -1,5 +1,6 @@
 // Reads the content and finds what cannot be right, without playing it.
 import { pick, type NodeHome, type StoryContent } from './content.ts'
+import { faultsOf } from './fill.ts'
 import { edgesOf, refsFrom, targetOf, touches } from './graph.ts'
 import { EVENTS } from './log.ts'
 import { closest, keyOf, kindOf, nameOf, PERMANENT, type Json } from './names.ts'
@@ -70,6 +71,20 @@ export function checkContent(content: StoryContent): Problem[] {
       if ((kind === 'number' && typeof value !== 'number') || (kind === 'flag' && typeof value !== 'boolean') || (kind && ['text', 'character', 'item', 'place', 'dialogue', 'merchant'].includes(kind) && typeof value !== 'string')) say(def, [...path, name], 'error', 'wrong-parameter', `"${name}" must be a ${kind}, not ${JSON.stringify(value)}.`)
     }
     if (complete) for (const p of Object.keys(params)) if (!p.endsWith('?') && !(p in given)) say(def, path, 'error', 'missing-parameter', `"${p}" is missing.`)
+  }
+
+  // ---- texts that speak of the hero ----
+  const TEXTS = ['text', 'label', 'journal', 'because', 'forbid', 'hint']
+  function checkTexts(def: Definition, value: unknown, path: Path): void {
+    if (typeof value === 'object' && value !== null) {
+      // What effects carry along belongs to the game.
+      for (const [key, inner] of Object.entries(value)) if (key !== 'effects') checkTexts(def, inner, [...path, Array.isArray(value) ? Number(key) : key])
+      return
+    }
+    const key = path.at(-1)
+    if (typeof value !== 'string' || typeof key !== 'string') return
+    if (key === 'name' && path.length === 1 && value.includes('<')) say(def, path, 'error', 'placeholder-in-name', 'A name is the same for every hero. Nothing is filled in here.')
+    if (TEXTS.includes(key)) for (const { code, message } of faultsOf(value, ['dialogue', 'contribution'].includes(kindOf(def.id)!))) say(def, path, 'error', code, message)
   }
 
   // ---- values and owners ----
@@ -304,6 +319,7 @@ export function checkContent(content: StoryContent): Problem[] {
 
   // ---- everything ----
   for (const def of definitions) {
+    checkTexts(def, def, [])
     for (const site of sitesOf(def)) {
       if (site.is === 'hook') {
         const hook = content.hooks.get(site.value.hook)

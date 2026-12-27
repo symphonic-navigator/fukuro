@@ -74,7 +74,31 @@ Use this when somebody has something to say, or when the player should persuade,
    | `{ option: accuse, was: never-offered }` | they never had the choice |
    | `{ happened: said, with: { node: admits } }` | this node was reached, so for example a check succeeded |
 
-6. `pnpm story stamp <folder>`.
+6. Say the hero's name, and she, he or they. The player decides both, so write a gap. It works in every text except names:
+
+   <!-- story: tavern -->
+   ```yaml
+   id: character.ferrywoman
+   summary: The ferrywoman, who has heard of the hero.
+   name: The ferrywoman
+   groups: [group.townsfolk]
+   dialogue: dialogue.ferrywoman
+   ---
+   id: dialogue.ferrywoman
+   summary: The ferrywoman gossips about the hero.
+   voice: character.ferrywoman
+   start: [{ to: gossip }]
+   nodes:
+     - id: gossip
+       text: So you are <name>. They say <she/he/they> never <pays/pays/pay> for a boat.
+       options:
+         - { id: pay-ferry, text: <name> always pays., to: end }
+         - { id: bye-ferry, text: Good evening., leave: true }
+   ```
+
+   Three forms, always in the order she, he, they. Do not forget the verb: "they pay". Any words fit, also none: `<sister/brother/friend>`, `know<s/s/>`. `<name>` is the main character, whoever talks; `<speaker.name>` and `<speaker.she/he/they>` are the one of the party who talks. For whole sentences of their own ask with `when: { fact: pronoun, of: main, is: she }`.
+
+7. `pnpm story stamp <folder>`.
 
 ## Check
 

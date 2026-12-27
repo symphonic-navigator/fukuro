@@ -1,6 +1,6 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
 import { addItem, answer, award, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, leanOf, leanOfParty, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, whyNot, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
-import { checkContent, createStory, nameOf, readContent, type AnyHook, type Problem, type Story, type StoryContent } from '@fukuro/story'
+import { checkContent, createStory, nameOf, PRONOUNS, readContent, type AnyHook, type Problem, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
@@ -61,6 +61,7 @@ const FACTS = (content: Content): NonNullable<StoryWords['facts']> => ({
   path: { kind: 'set', values: content.ofKind('path').map((d) => bare(d.id)), doc: 'Mythic paths.', read: (w, who) => w.creature(who).progressions.filter((p) => kindOf(p.id) === 'path').map((p) => bare(p.id)) },
   ancestry: { kind: 'text', values: content.ofKind('ancestry').map((d) => bare(d.id)), doc: 'Such as dwarf.', read: (w, who) => { const { ancestry } = w.creature(who); return ancestry === null ? null : bare(ancestry) } },
   alignment: { kind: 'text', values: ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'], doc: 'In letters, such as LG.', from: content.leanings.filter((l) => l.alignment.length > 0).map((l) => bare(l.id)), read: (w, who) => w.creature(who).alignment },
+  pronoun: { kind: 'text', values: [...PRONOUNS], doc: 'What texts call them: she, he or they.', read: (w, who) => w.creature(who).pronoun ?? 'they' },
   type: { kind: 'text', doc: 'What kind of creature, such as humanoid or undead.', read: (w, who) => w.creature(who).type },
   money: { kind: 'number', doc: 'What the party has, in gold pieces. The same for everybody in it.', read: (w) => (w.state.containers[BAG]?.money ?? 0) / COPPER },
   feature: { kind: 'set', values: content.ofKind('feature').map((d) => bare(d.id)), doc: 'Feats, class features, spells at work and conditions.', read: (w, who) => content.ofKind('feature').filter((f) => w.has(who, f.id)).map((f) => bare(f.id)) },
@@ -169,6 +170,10 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
       const creature = creatureOf(world, character)
       const fact = facts[name]
       return creature === undefined || !fact || !world.game.creatures[creature] ? null : look(world.game, content, (w) => fact.read(w, creature))
+    },
+    person(world, character) {
+      const creature = world.game.creatures[creatureOf(world, character) ?? '']
+      return creature ? { name: creature.name, ...(creature.pronoun ? { pronoun: creature.pronoun } : {}) } : {}
     },
     holdings(world) {
       const counted = new Map<string, Holding>()

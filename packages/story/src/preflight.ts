@@ -1,5 +1,6 @@
 // Before anything happens between the party and the world: may it? Asking changes nothing.
 import { evaluate, fateOf, refusal, type Explanation } from './conditions.ts'
+import { filler } from './fill.ts'
 import type { Draft } from './draft.ts'
 import { kindOf } from './names.ts'
 import { runHook } from './run-hook.ts'
@@ -45,7 +46,7 @@ export function decide<W>(draft: Draft<W>, it: Interaction): Verdict {
     if (rule.hook) answer = runHook(draft, rule.hook, 'preflight', reader, (hook, base: HookReader<any>) => (hook.at === 'preflight' ? hook.run({ ...base, on: it.on, with: it.with }) : null))
     if (!answer) continue
     if ('allow' in answer) return { verdict: 'allow', by: c.id }
-    if ('forbid' in answer) return forbid('forbidden', answer.forbid, c.id)
+    if ('forbid' in answer) return forbid('forbidden', filler(host, content, world, speaker)(answer.forbid), c.id)
     if (content.has(answer.redirect)) return { verdict: 'redirect', dialogue: answer.redirect, by: c.id }
     draft.problem('unknown-dialogue', `${c.id} redirects to ${answer.redirect}, which does not exist.`, c.id)
   }
