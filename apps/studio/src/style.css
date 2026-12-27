@@ -135,6 +135,7 @@
 .doll-side { display: grid; gap: 6px; align-content: start; }
 .doll-below { grid-column: 1 / -1; display: flex; justify-content: center; gap: 26px; }
 .mirror { position: relative; overflow: hidden; border-radius: 8px; background: radial-gradient(ellipse at 50% 45%, color-mix(in oklab, var(--ui-raised) 80%, #a8805c 20%), var(--ui-ground) 75%); }
+.mirror-trying { position: absolute; inset: auto 0 6px; z-index: 1; margin: 0; padding: 0 8px; text-align: center; font-size: 15px; line-height: 1.2; text-shadow: 0 1px 3px #000, 0 0 8px #000; pointer-events: none; }
 .pack { border-radius: 8px; }
 .pack[data-wanting] { outline: 2px solid var(--ui-good); outline-offset: 5px; }
 .pack-grid { --ui-item: 54px; display: grid; grid-template-columns: repeat(auto-fill, var(--ui-item)); gap: 6px; }

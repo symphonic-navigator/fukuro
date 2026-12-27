@@ -2,6 +2,7 @@
 // Knows nothing about React and nothing about pixels, so mouse, keys and controller all go through here.
 import { clearSlot, defaultBar, freeSlot, keyOf, putInBar, type Ability, type Bar, type Shortcut } from '@fukuro/crpg'
 import type { LevelUp } from '@fukuro/rules'
+import type { Press } from '@fukuro/ui'
 import type { Commander } from './commander.ts'
 
 export const PAGES = ['hero', 'level', 'skills', 'spells', 'gear'] as const
@@ -30,6 +31,8 @@ export class Desk {
   readonly plans = new Map<string, LevelUp>()
   /** What the pages show closely. */
   chosen: string | null = null
+  /** What somebody has clicked: the pages go back to it when the mouse points at nothing. */
+  marked: string | null = null
   /** The thing in the hand, and the slot it was taken from. */
   carried: { shortcut: Shortcut; from: number | null } | null = null
   /** The item in the hand, and where it was taken from. */
@@ -217,6 +220,7 @@ export class Desk {
   open(page: PageId = this.#last, chosen: string | null = null): void {
     this.page = page
     this.chosen = chosen
+    this.marked = null
     if (page === 'skills' || page === 'spells') this.#last = page
     this.#changed()
   }
@@ -230,6 +234,7 @@ export class Desk {
     this.carried = null
     this.held = null
     this.chosen = null
+    this.marked = null
     this.#changed()
     return true
   }
@@ -244,7 +249,23 @@ export class Desk {
     else this.plans.delete(id)
     this.#changed()
   }
+  /** The mouse points at something, or at nothing any more. What is marked stays marked. */
+  glance(key: string | null): void { this.#show(key ?? this.marked) }
+  /** A click: it stays in view until something else is marked or chosen. */
+  mark(key: string | null): void {
+    this.marked = key
+    this.#show(key)
+  }
+  /**
+   * Whether a press on a thing does something, or only shows it. A click shows, so that nothing jumps away under the mouse; a double click does it.
+   * A finger can't point first, so its first touch shows and the second one does it. A controller has pointed already, and reads what the button does.
+   */
+  does(press: Press, key: string): boolean { return press === 'button' ? this.chosen === key : press !== 'click' && this.marked === key }
   choose(key: string | null): void {
+    this.marked = null
+    this.#show(key)
+  }
+  #show(key: string | null): void {
     if (this.chosen === key) return
     this.chosen = key
     this.#changed()

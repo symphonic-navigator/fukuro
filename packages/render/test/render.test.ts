@@ -199,5 +199,25 @@ test('while somebody holds the camera, nobody else moves it', () => {
   expect(camera.shown()).toEqual({ at: [7, 8], rotation: expect.closeTo(90), tilt: expect.closeTo(5), zoom: 3 })
   back()
   camera.zoom(0.01)
-  expect([camera.held, camera.distance]).toEqual([false, 6])
+  // The new limits have waited.
+  expect([camera.held, camera.distance]).toEqual([false, 9])
+})
+
+test('limits that change while somebody holds the camera count as soon as it is free', () => {
+  const camera = new TableCamera()
+  camera.setLimits({ near: 5, far: 80 })
+  camera.zoom(10)
+  const [title, sequence] = [camera.push(true), camera.push(true)]
+  camera.put({ zoom: 40, tilt: 10 })
+  // The game has begun behind the title.
+  camera.setLimits({ near: 6, far: 30, pitch: { near: 0.3, far: 0.9 } })
+  expect(camera.report().zoom).toBe(40)
+  sequence()
+  expect(camera.held).toBe(true)
+  title()
+  expect([camera.distance, camera.pitch]).toEqual([30, expect.closeTo(0.9)])
+  camera.zoom(100)
+  expect(camera.distance).toBe(30)
+  camera.zoom(0.001)
+  expect([camera.distance, camera.pitch]).toEqual([6, expect.closeTo(0.3)])
 })

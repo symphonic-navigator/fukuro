@@ -5,6 +5,10 @@ import { ItemIcon } from './ItemIcon.tsx'
 import type { AuraName, ItemArtName } from './item-art.ts'
 
 export type Quality = 'plain' | 'fine' | 'magic' | 'great' | 'broken'
+/** How somebody presses. 'twice' is the second click of a double click, 'button' a controller or a key. */
+export type Press = 'click' | 'twice' | 'finger' | 'button'
+/** More clicks in a row are single ones again: by then something else may lie there. */
+export const pressOf = ({ detail, pointerType }: { detail: number; pointerType?: string }): Press => (pointerType === 'touch' ? 'finger' : detail === 0 ? 'button' : detail === 2 ? 'twice' : 'click')
 export interface ItemSlotProps {
   /** Nothing for an empty place. */
   art?: ItemArtName | undefined
@@ -30,8 +34,7 @@ export interface ItemSlotProps {
   problem?: string | null | undefined
   start?: boolean
   size?: number
-  /** A finger can't point first: `touch` says that it was one. */
-  onPress?: (touch: boolean) => void
+  onPress?: (press: Press) => void
   onTake?: (event: PointerEvent) => void
   onLook?: (on: boolean) => void
 }
@@ -42,7 +45,7 @@ export function ItemSlot({ art, aura, quality = 'plain', name, count, mark, hint
     <Tag
       {...(Tag === 'button' ? { type: 'button' as const } : {})} className="ui-item-slot" data-quality={art ? quality : undefined} data-empty={art ? undefined : ''} data-chosen={chosen || undefined} data-wanting={wanting || undefined} data-shade={shade || undefined} data-off={problem ? '' : undefined} data-item-place={place} data-about={about} data-deed={deed} data-ui-start={start ? '' : undefined}
       style={size ? ({ '--ui-item': `${size}px` } as CSSProperties) : undefined} aria-label={[label, name, count && count > 1 ? `${count} of them` : '', problem].filter(Boolean).join(', ')} aria-pressed={Tag === 'button' ? Boolean(chosen) : undefined}
-      onClick={(e) => onPress?.((e.nativeEvent as globalThis.PointerEvent).pointerType === 'touch')} onPointerDown={onTake} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(true) }} onPointerLeave={(e) => { if (e.pointerType !== 'touch') onLook?.(false) }} onDragStart={(e) => e.preventDefault()}
+      onClick={(e) => onPress?.(pressOf(e.nativeEvent as globalThis.PointerEvent))} onPointerDown={onTake} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(true) }} onPointerLeave={(e) => { if (e.pointerType !== 'touch') onLook?.(false) }} onDragStart={(e) => e.preventDefault()}
     >
       {art ? <ItemIcon art={art} aura={aura} worn={quality === 'broken'} size="88%" /> : hint && <Glyph name={hint} size="52%" />}
       {mark && <span className="ui-item-mark">{mark}</span>}
