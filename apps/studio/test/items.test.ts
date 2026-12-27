@@ -43,3 +43,19 @@ test('an item in the hand lands only where a window takes it', () => {
   desk.putDown(held, 'worn:main-hand')
   expect([landed, desk.held]).toEqual([['worn:main-hand'], null])
 })
+
+test('a click only shows a thing, and pointing elsewhere comes back to it', () => {
+  const session = { snapshot: { state: { creatures: {}, encounter: null, party: [] }, busy: false }, bars: {} }
+  const desk = new Desk({ session, actor: null, group: [] } as never)
+  desk.glance('staff')
+  expect([desk.does('click', 'staff'), desk.does('finger', 'staff'), desk.does('twice', 'staff')]).toEqual([false, false, false])
+  desk.mark('staff')
+  desk.glance('dagger')
+  expect(desk.chosen).toBe('dagger')
+  desk.glance(null)
+  expect(desk.chosen).toBe('staff')
+  expect([desk.does('click', 'staff'), desk.does('finger', 'staff'), desk.does('twice', 'staff'), desk.does('twice', 'dagger')]).toEqual([false, true, true, false])
+  // A controller says on the screen what its button does, and does it.
+  desk.choose('dagger')
+  expect([desk.marked, desk.does('button', 'dagger'), desk.does('button', 'staff')]).toEqual([null, true, false])
+})

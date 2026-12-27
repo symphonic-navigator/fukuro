@@ -16,8 +16,10 @@ Use this for every window with things in it: a chest, a shop, a reward. It has t
 2. Show it as a tile. `place` is where it lies, `about` is what a controller chooses by pointing here, `deed` is what a press does, in words:
 
    ```tsx
-   <ItemTile item={goods} count={3} place="chest" about={key} deed="Take" chosen={key === desk.chosen} onPress={take} onLook={(on) => on && desk.choose(key)} />
+   <ItemTile item={goods} count={3} place="chest" about={key} deed="Take" chosen={key === desk.chosen} onPress={(press) => { if (desk.does(press, key)) take(); else desk.mark(key) }} onLook={(on) => desk.glance(on ? key : null)} />
    ```
+
+   `desk.does` says whether this press does something or only shows the thing. It is the same everywhere: a click shows, a double click does it, a finger shows with the first touch and does it with the second, a controller does it at once.
 3. Show the card of the chosen one. With `compare` it says what the item would change for a hero. `facts` and children are for prices and buttons:
 
    ```tsx
@@ -38,10 +40,11 @@ Use this for every window with things in it: a chest, a shop, a reward. It has t
 ## Check
 
 - `npx vitest run apps/studio/test/items.test.ts packages/crpg/test/wear.test.ts` passes.
-- In the Studio: drag with the mouse; with a finger touch once to look and once more to use; with a controller walk over the tiles and read the line at the bottom.
+- In the Studio: click, double click and drag with the mouse; with a finger touch once to look and once more to use; with a controller walk over the tiles and read the line at the bottom.
 
 ## Pitfalls
 
 - Never change items in the state yourself. A place only gives commands.
-- `onPress` gets `true` for a finger, which can't point before it presses. Choose on the first touch and act on the second.
+- Never act on a single click. The thing jumps away under the mouse, and nobody sees what has happened.
+- Pointing at something shows what it would do. Never show a hero without what they wear just because somebody points at it.
 - A comparison dresses a copy with the real rules. A new ring needs no line anywhere to be compared.

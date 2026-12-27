@@ -67,6 +67,7 @@ export class TableCamera {
     this.#now.yaw = yaw + MathUtils.euclideanModulo(this.#now.yaw - yaw + Math.PI, Math.PI * 2) - Math.PI
     Object.assign(this, { yaw, pitch, distance, raise, loose })
     this.#limits = limits
+    this.#keepWithin()
   }
   /** Somebody holds the camera, and nobody else moves it. */
   get held(): boolean { return this.#kept.some((kept) => kept.hold) }
@@ -86,9 +87,14 @@ export class TableCamera {
     const { target, yaw, pitch, distance } = this.#now
     return { at: [target.x, target.z], rotation: MathUtils.radToDeg(yaw), tilt: MathUtils.radToDeg(pitch), zoom: distance }
   }
+  /** While somebody holds the camera, new limits wait until it is free again. */
   setLimits(limits: Limits): void {
-    if (this.held) return
-    this.#limits = limits
+    const holder = this.#kept.findIndex((kept) => kept.hold)
+    if (holder >= 0) for (const kept of this.#kept.slice(holder)) kept.limits = limits
+    else this.#limits = limits
+    this.#keepWithin()
+  }
+  #keepWithin(): void {
     this.rotate(0, 0)
     this.zoom(1)
   }
