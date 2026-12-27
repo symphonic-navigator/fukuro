@@ -48,6 +48,7 @@ export function joinedLand(id: string, catalog: Catalog): LandAsset | undefined 
     plain: (x, y) => on(x, y, () => false, true),
     top: Math.max(0, ...hills.map((it) => it.height * FOOT)),
     glow: (x, y) => on(x, y, (land, i, j) => land.glow?.(i, j) ?? DARK, DARK),
+    seats: Object.fromEntries(pieces.flatMap(({ at, asset }) => Object.entries(asset?.seats ?? {}).map(([name, seats]) => [name, seats.map((seat) => ({ ...seat, at: [seat.at[0] + at[0], seat.at[1] + at[1]] as const }))]))),
     lamps: pieces.flatMap(({ at, asset }) => (asset?.lamps ?? []).map((lamp) => ({ ...lamp, at: [lamp.at[0] + at[0], lamp.at[1] + at[1]] as At }))),
     build(quality) {
       const [object, plain] = [new Group(), new Group()]

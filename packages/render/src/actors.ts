@@ -3,7 +3,7 @@ import { CylinderGeometry, Color, Group, MathUtils, Mesh, MeshBasicNodeMaterial,
 import { time, uniform } from 'three/tsl'
 import type { Catalog, Figure, LandAsset, PoseName } from './catalog.ts'
 import { boundFigure } from './shared.ts'
-import type { ActorView } from './view.ts'
+import type { ActorView, Seat } from './view.ts'
 
 /** A foot, where a square is one unit. */
 export const FOOT = 0.2
@@ -33,6 +33,10 @@ export class Actor {
   pace: number | null = null
   /** On a floor that has made way for the view. */
   hidden = false
+  /** Where it sits, or is just getting up from, and how far it has sat down. */
+  seat: Seat | null = null
+  sits = false
+  #sat = 0
   #stride = 0
   #lookKey: string
   #catalog: Catalog
@@ -88,6 +92,23 @@ export class Actor {
     this.object.position.set(x + this.view.space / 2, this.object.position.y, y + this.view.space / 2)
     this.lift = height ?? 0
     this.pace = null
+    this.sits = false
+    if (!this.view.seat) return
+    this.sitOn(this.view.seat)
+    this.#sat = 1
+    this.settle(this.center.x, this.center.y)
+  }
+  /** Sits down there, or gets up. */
+  sitOn(seat: Seat | null): void {
+    this.sits = seat !== null
+    if (seat) this.seat = seat
+    if (seat) this.yaw = MathUtils.degToRad(seat.facing)
+  }
+  /** Stands at a place of the ground, or as far away from it as it has sat down elsewhere. */
+  settle(x: number, y: number): void {
+    const [tx, ty] = this.seat?.at ?? [x, y]
+    this.object.position.x = x + (tx - x) * this.#sat
+    this.object.position.z = y + (ty - y) * this.#sat
   }
   apply(view: ActorView): void {
     const key = JSON.stringify(view.look)
@@ -101,7 +122,7 @@ export class Actor {
       const wide = Math.max(0.6, view.space)
       for (const part of [this.#base, this.#rim, this.#glow]) part.scale.set(wide, 1, wide)
     }
-    for (const part of [this.#base, this.#rim]) part.visible = view.color !== undefined
+    this.#showStand()
     this.#showGlow()
     ;(this.#rimColor.value as Color).set(view.posture === 'dead' ? '#444444' : view.color ?? '#444444')
     this.#fade()
@@ -121,10 +142,12 @@ export class Actor {
     this.#rimLevel.value = active || hovered || marked ? 0.9 : 0.3
     this.#showGlow()
   }
+  /** Whoever sits has no stand under the bench. */
+  #showStand(): void { for (const part of [this.#base, this.#rim]) part.visible = this.view.color !== undefined && this.#sat < 0.5 }
   /** What does not glow is not drawn. */
   #showGlow(): void { this.#glow.visible = this.view.color !== undefined && this.#glowLevel.value > 0 }
   /** Its shadow changes from picture to picture, more than by breathing. */
-  get moving(): boolean { return this.acting !== null || this.walking || Boolean(this.pace) || this.talking || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
+  get moving(): boolean { return this.acting !== null || this.walking || Boolean(this.pace) || this.talking || (this.#sat > 0.01 && this.#sat < 0.99) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
   #turning = 0
   turnTo(x: number, y: number): void {
     const { x: cx, y: cy } = this.center
@@ -144,11 +167,14 @@ export class Actor {
     const back = aside ? 0 : this.fallen * this.figure.height * 0.45
     this.body.position.x = Math.sin(this.body.rotation.y) * back
     this.body.position.z = Math.cos(this.body.rotation.y) * back
+    this.#sat = MathUtils.clamp(this.#sat + (this.sits && this.fallen < 0.01 ? dt : -dt) * 2.5, 0, 1)
+    this.#showStand()
+    const sitting = this.seat && this.#sat > 0 ? { height: Math.max(0, this.seat.height * FOOT - this.body.position.y), share: MathUtils.smoothstep(this.#sat, 0, 1) } : undefined
     if (this.acting) this.figure.pose(this.acting.name, this.acting.t)
     else if (this.pace) this.figure.pose('walk', this.#stride += dt * this.pace * (this.figure.seconds?.walk ?? 0.16))
     else if (this.walking) this.figure.pose('walk', now)
-    else if (this.talking && this.fallen < 0.5) this.figure.pose('talk', now)
-    else this.figure.pose('idle', this.fallen > 0.5 ? 0 : now + this.#offset)
+    else if (this.talking && this.fallen < 0.5) this.figure.pose('talk', now, sitting)
+    else this.figure.pose('idle', this.fallen > 0.5 ? 0 : now + this.#offset, sitting)
   }
   #lit: { land: LandAsset | undefined; x: number; y: number } | null = null
   readonly #glowHere = new Vector3()

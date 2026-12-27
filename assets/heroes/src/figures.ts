@@ -5,10 +5,14 @@ import { DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial, Vector3, type B
 import { fileBytes, hasFile } from './files.ts'
 import { BEARDS, growHair, HAIR, scalpOf, type Scalp } from './hair.ts'
 
+const LIMBS: Pick<ModelInfo['bones'], 'legs' | 'arms'> = {
+  legs: [['LeftUpLeg', 'LeftLeg', 'LeftFoot'], ['RightUpLeg', 'RightLeg', 'RightFoot']],
+  arms: [['RightArm', 'RightForeArm', 'RightHand'], ['LeftArm', 'LeftForeArm', 'LeftHand']],
+}
 /** Pieces of the clips in `brana.glb`. */
 export const BRANA: ModelInfo = {
   height: 1.19,
-  bones: { hips: 'Hips', right: 'RightHand', left: 'LeftHand', feet: ['LeftFoot', 'RightFoot'] },
+  bones: { hips: 'Hips', right: 'RightHand', left: 'LeftHand', feet: ['LeftFoot', 'RightFoot'], ...LIMBS },
   // The fingers are closed around this line.
   grips: {
     right: { at: [-0.505, 0.94, 0.08], up: [-0.775, 0.392, 0.495], edge: [-0.42, -0.9, 0.1] }, left: { at: [0.505, 0.94, 0.08], up: [0.775, 0.392, 0.495], edge: [0.42, -0.9, 0.1] },
@@ -23,7 +27,7 @@ export const BRANA: ModelInfo = {
 /** Pieces of the clips in `hedda.glb`. */
 export const HEDDA: ModelInfo = {
   height: 1.12,
-  bones: { hips: 'Hips', right: 'RightHand', left: 'LeftHand', feet: ['LeftFoot', 'RightFoot'] },
+  bones: { hips: 'Hips', right: 'RightHand', left: 'LeftHand', feet: ['LeftFoot', 'RightFoot'], ...LIMBS },
   grips: { right: { at: [-0.58, 0.9, 0.05], up: [0, 0.3, 1], edge: [0, -1, 0.3] }, left: { at: [0.58, 0.9, 0.05], up: [0, 0.3, 1], edge: [0, -1, 0.3] } },
   poses: {
     idle: { clip: 'idle' }, talk: { clip: 'talk' }, walk: { clip: 'walk', rate: 2.4 }, swing: { clip: 'swing', from: 0.3, hit: 1.15, to: 2.2 }, hurt: { clip: 'hurt', hit: 0.4 }, dodge: { clip: 'hurt', hit: 0.3, to: 0.8 },

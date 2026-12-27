@@ -4,6 +4,7 @@ import { nameOf } from '@fukuro/story'
 import { standIn } from './ground.ts'
 import { roundOf } from './meet.ts'
 import type { Scene } from './scene.ts'
+import { seatFor, seatsOf, type PlacedSeat } from './seats.ts'
 import { arrivalIn, roomAt } from './travel.ts'
 
 /** Sentences about everything the author should know. `factions`: those of the story the scene tells. */
@@ -33,6 +34,21 @@ export function sceneFaults(scene: Scene, ground: Ground, factions: Readonly<Rec
   if (scene.rest === 'camps' && scene.camps.length === 0) faults.push('Camps: the party can rest only at camps, but there is none. Add one to "camps".')
   if (scene.camps.length === 0 && scene.swap !== 'anywhere') for (const c of scene.creatures) if (c.reserve) faults.push(`Creature "${c.key}" stays at home, but there is no camp to fetch them from. Add one to "camps", or "swap: anywhere".`)
   for (const c of scene.creatures) if (c.reserve && (!c.hero || (c.side ?? (c.character ? 'bystanders' : 'heroes')) !== 'heroes')) faults.push(`Creature "${c.key}" is no hero of the party, so it cannot stay at home. Give it a "hero" and "side: heroes".`)
+  const seats = seatsOf(ground)
+  const taken = new Map<PlacedSeat, string>()
+  for (const c of scene.creatures) {
+    if (!c.sits) continue
+    const seat = seatFor(seats, c)
+    const count = seats.filter((it) => it.on === c.sits!.on).length
+    const names = [...new Set(seats.flatMap((it) => it.on ?? []))]
+    if (count === 0) faults.push(`Creature "${c.key}" sits on "${c.sits.on}", but nothing here with that name has a seat.${names.length > 0 ? ` There are: ${names.join(', ')}.` : ' Give a prop such as "prop.chair" a "key".'}`)
+    else if (!seat) faults.push(`Creature "${c.key}" sits on seat ${c.sits.seat} of "${c.sits.on}", which has ${count}.`)
+    else {
+      if (taken.has(seat)) faults.push(`Creature "${c.key}" sits on seat ${c.sits.seat} of "${c.sits.on}", but so does "${taken.get(seat)}".`)
+      taken.set(seat, c.key)
+      if (Math.hypot(c.at[0] + 0.5 - seat.at[0], c.at[1] + 0.5 - seat.at[1]) > 1.5) faults.push(`Creature "${c.key}" stands too far from its seat to sit on it. Set "at" to [${seat.at.map(Math.floor).join(', ')}].`)
+    }
+  }
   const ends = new Set<string>()
   for (const { key } of [...scene.passages, ...scene.spots, ...scene.camps]) {
     if (ends.has(key)) faults.push(`Passages: "${key}" is the name of two passages, spots or camps. Nobody would know where to arrive.`)

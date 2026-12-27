@@ -53,7 +53,10 @@ export interface ActorView {
   signs?: string[]
   /** Which way to look, in degrees, 0 is toward greater y. */
   facing?: number
+  seat?: Seat | null
 }
+/** A place to sit: its middle, its height above the ground in feet, and which way one looks, in degrees. */
+export interface Seat { at: readonly [number, number]; height: number; facing: number }
 export type SquareKind = 'place' | 'reach' | 'far' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found' | 'watched' | 'glimpsed'
 export interface Overlays {
   /** Squares as "x,y" or "x,y,layer" by kind. Later kinds cover earlier ones. */
@@ -93,7 +96,7 @@ export type Cue =
   | { type: 'wait'; seconds: number }
 
 /** Where a figure is that somebody moves by themselves, picture by picture. `pace`: squares per second, 0 to stand. */
-export interface Pose { id: string; x: number; y: number; height: number; /** Degrees. */ facing: number; pace: number }
+export interface Pose { id: string; x: number; y: number; height: number; /** Degrees. */ facing: number; pace: number; /** Sits here. The figure goes there and back by itself. */ seat?: Seat | null }
 export type ThingKind = 'wall' | 'prop' | 'floor' | 'stairs' | 'object'
 
 /** What lies under the pointer. */

@@ -11,7 +11,7 @@ import stories from 'virtual:stories'
 import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } from '@fukuro/blackbox'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS } from '@fukuro/assets-heroes'
-import { BarSchema, begin, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { BarSchema, begin, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, seatFor, seatsOf, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { openCode } from '@fukuro/game'
 import type { Story } from '@fukuro/story'
 import { sceneView } from './game/scene-view.ts'
@@ -448,7 +448,7 @@ export class Studio {
       if (!commander || backdrop) {
         const { state, ids } = backdrop ?? making?.prepared ?? editor.prepared
         stage.setActors(look(state, content, (w) => scene.creatures.map((entry) => {
-          const actor: ActorView = { ...actorOf(w, ids[entry.key]!, { x: 0, y: 0 }), at: { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]), height: entry.height ?? 0 } }
+          const actor: ActorView = { ...actorOf(w, ids[entry.key]!, { x: 0, y: 0 }), at: { x: Math.floor(entry.at[0]), y: Math.floor(entry.at[1]), height: entry.height ?? 0 }, seat: seatFor(seatsOf(groundOf(scene, catalog.footprint, catalog.land)), entry) ?? null }
           if (entry.key === making?.key) Object.assign(actor, { look: { ...actor.look, calm: true }, facing: 20 })
           if (!backdrop && !making && !this.leave) return actor
           // Behind a title they are people, not pieces of a game.

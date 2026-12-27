@@ -3,7 +3,7 @@ import { AnimationClip, Color, Group, MathUtils, Matrix4, Mesh, MeshStandardMate
 import { abs, dot, float, max, mix, normalView, normalWorld, normalize, positionView, smoothstep, texture, uniform, vec3, vertexColor } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import { LASTING, type Figure, type PoseName } from './catalog.ts'
+import { LASTING, type Figure, type PoseName, type Sitting } from './catalog.ts'
 import { dissolving, landGlow, landGlowFrom } from './shared.ts'
 
 /** Which piece of which clip a pose is, in seconds. A blow lands at `hit`, halfway through the pose. */
@@ -17,7 +17,7 @@ export interface ModelInfo {
   /** How long poses take, in seconds. */
   seconds?: Partial<Record<PoseName, number>>
   /** Names of the bones that hold things, and the one that carries the body. */
-  bones: { hips: string; right: string; left: string; feet?: [string, string] }
+  bones: { hips: string; right: string; left: string; feet?: [string, string]; /** Thigh, shin and foot of each leg, and upper arm, forearm and hand of each arm. Whoever has them can sit. */ legs?: Triad[]; arms?: Triad[] }
   /** Where things lie in the hands, measured on the model as it stands in the file. Without it: at the wrist. */
   grips?: { right: Grip; left: Grip }
   /** The colors of hair, skin and cloth in the picture itself, if the file says where they are (`assets/heroes/tools/mask.ts`). Only then they can get others. */
@@ -31,6 +31,7 @@ export type Tints = Partial<Record<Part, string>>
 /** A place, where a thing held there points, and where the edge of a blade looks. */
 export interface Grip { at: Triple; up: Triple; edge: Triple }
 type Triple = [number, number, number]
+type Triad = [string, string, string]
 interface Sampled { duration: number; tracks: { bone: string; turn: Interpolant }[]; hips: Interpolant | null; /** The most usual pose of the clip, by bone. */ middle?: Map<string, Quaternion>; /** Where the hips belong so that the feet stand around the middle. */ stand?: Vector3 }
 export interface Model { scene: Object3D; scale: number; clips: Map<string, Sampled>; info: ModelInfo; /** Grips as seen from their bones. */ grips: { right: Matrix4; left: Matrix4 }; /** The materials of the file that can get other colors, by mesh, and those made of them. */ files: Map<string, Material>; tinted: Map<string, Material> }
 
@@ -72,7 +73,7 @@ export function modelOf(scene: Object3D, animations: AnimationClip[], info: Mode
       high = Math.max(high, at.y)
     }
   })
-  for (const bone of Object.values(info.bones).flat()) if (!scene.getObjectByName(bone)) throw new Error(`the model has no bone "${bone}"`)
+  for (const bone of Object.values(info.bones).flat(2)) if (!scene.getObjectByName(bone)) throw new Error(`the model has no bone "${bone}"`)
   const clips = new Map(animations.map((clip) => [clip.name, sampled(clip, info.bones.hips)]))
   for (const use of Object.values(info.poses)) if (!clips.has(use.clip)) throw new Error(`the model has no clip "${use.clip}"`)
   if (info.bones.feet) for (const [name, use] of Object.entries(info.poses)) {
@@ -173,6 +174,43 @@ export function figureSkin(old: Material, own?: Record<Part, string>, tints: Tin
 const linear = (color: string) => { const { r, g, b } = new Color(color); return vec3(r, g, b) }
 
 const BLEND = 0.16
+/** Turns a bone, so that the next one lies in a direction from it, as seen from the figure. */
+function aim(joint: Object3D, next: Object3D, to: Vector3, share: number, whole: Object3D): void {
+  const inside = whole.getWorldQuaternion(new Quaternion()).invert()
+  const now = next.getWorldPosition(new Vector3()).sub(joint.getWorldPosition(new Vector3())).normalize().applyQuaternion(inside)
+  const turn = new Quaternion().slerp(new Quaternion().setFromUnitVectors(now, to.normalize()), share)
+  const above = inside.multiply(joint.parent!.getWorldQuaternion(new Quaternion()))
+  joint.quaternion.premultiply(above.clone().invert().multiply(turn).multiply(above))
+  joint.updateMatrixWorld(true)
+}
+/** Bends a body that stands so that it sits. The soles stay on the ground if the seat is not too high for that. */
+function sitDown(object: Object3D, hips: Object3D, { legs = [], arms = [] }: ModelInfo['bones'], { height, share }: Sitting, size: number, talks: number | null): void {
+  const bone = (name: string) => object.getObjectByName(name)!
+  const at = (it: Object3D) => object.worldToLocal(it.getWorldPosition(new Vector3()))
+  object.updateMatrixWorld(true)
+  const soles = legs.map(([, , foot]) => bone(foot).getWorldQuaternion(new Quaternion()))
+  const middle = at(hips)
+  middle.y += (height + size * 0.08 - middle.y) * share
+  hips.position.copy(hips.parent!.worldToLocal(object.localToWorld(middle)))
+  hips.updateMatrixWorld(true)
+  legs.forEach(([upper, lower, foot], i) => {
+    const [thigh, shin, sole] = [bone(upper), bone(lower), bone(foot)]
+    const [hip, knee, ankle] = [at(thigh), at(shin), at(sole)]
+    const drop = MathUtils.clamp((knee.distanceTo(ankle) + size * 0.06 - hip.y) / hip.distanceTo(knee), -0.6, 0.25)
+    const flat = Math.sqrt(1 - drop * drop)
+    const side = Math.sign(hip.x) || 1
+    aim(thigh, shin, new Vector3(side * 0.2 * flat, drop, 0.98 * flat), share, object)
+    aim(shin, sole, new Vector3(0, -1, 0.08), share, object)
+    sole.quaternion.copy(shin.getWorldQuaternion(new Quaternion()).invert().multiply(soles[i]!))
+  })
+  // Hands rest in front of the body, where a table may be. One of them talks along.
+  arms.forEach(([upper, lower, hand], i) => {
+    const side = Math.sign(at(bone(upper)).x) || 1
+    const word = talks !== null && i === 0 ? 0.35 + 0.3 * Math.sin(talks * 2.9) * Math.sin(talks * 1.3 + 0.6) : 0
+    aim(bone(upper), bone(lower), new Vector3(side * 0.28, -0.85, 0.45), share, object)
+    aim(bone(lower), bone(hand), new Vector3(-side * (0.4 - word * 0.5), 0.12 + word, 0.9), share, object)
+  })
+}
 /** What makes one figure of a model different from the next: other colors, and things that sit on a bone, in the place where they are on the model as it stands in the file. */
 export interface Dress { tints?: Tints; wears?: { bone: string; thing: Object3D }[]; /** Stands more quietly: this share of the movements while idle. */ calm?: number }
 /** A new figure from the model. `right` and `left` are what it holds: grip at the origin, pointing up (+y). */
@@ -245,7 +283,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
     height: figureHeight,
     ...(info.seconds ? { seconds: info.seconds } : {}),
     ...(info.falls ? { falls: info.falls } : {}),
-    pose(name, t) {
+    pose(name, t, sitting) {
       const use = info.poses[name] ?? info.poses.idle
       const clip = model.clips.get(use.clip)!
       const seconds = LASTING.has(name) ? t : t * (info.seconds?.[name] ?? 0.5)
@@ -277,6 +315,10 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
         if (share < 1) place.lerpVectors(hipsBefore, place, share)
         hips.position.copy(place)
       }
+      const sits = sitting && sitting.share > 0 && (name === 'idle' || name === 'talk') && info.bones.legs
+      if (sits) sitDown(object, hips, info.bones, sitting, figureHeight, name === 'talk' ? t : null)
+      // Nobody sits at a table with a sword in the hand.
+      for (const thing of [held.right, held.left]) if (thing) thing.visible = !sits || sitting.share < 0.4
       if (held.right || held.left) holdThings()
     },
   }

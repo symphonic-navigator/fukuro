@@ -496,14 +496,14 @@ export class Stage {
   }
   /** Puts figures where they are at this moment, for walking that is not planned ahead. */
   pose(poses: readonly Pose[]): void {
-    for (const { id, x, y, height, facing, pace } of poses) {
+    for (const { id, x, y, height, facing, pace, seat = null } of poses) {
       const actor = this.#actors.get(id)
       if (!actor) continue
-      actor.object.position.x = x
-      actor.object.position.z = y
+      actor.settle(x, y)
       actor.lift = height
       actor.pace = pace
       actor.yaw = MathUtils.degToRad(facing)
+      actor.sitOn(seat)
       if (this.follow && id === this.#leading) this.camera.follow(x, y)
     }
   }

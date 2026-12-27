@@ -182,6 +182,7 @@ function ThingSheet({ studio, kind, index }: { studio: Studio; kind: 'wall' | 'p
       {prop && <Field label="Turned"><input id="prop-turn" className="field accent-jade" type="range" min={0} max={345} step={15} value={prop.turn} aria-valuetext={`${prop.turn} degrees`} onChange={(e) => change<typeof prop>((it) => { it.turn = Number(e.target.value) })} /></Field>}
       {prop && <Field label="Size"><input id="prop-size" className="field accent-jade" type="range" min={0.5} max={2} step={0.1} value={prop.scale} aria-valuetext={`${prop.scale}`} onChange={(e) => change<typeof prop>((it) => { it.scale = Number(e.target.value) })} /></Field>}
       {wall && <Field label="Thickness"><input id="wall-thickness" className="field accent-jade" type="range" min={0.2} max={3} step={0.1} value={wall.thickness} aria-valuetext={`${wall.thickness}`} onChange={(e) => change<typeof wall>((it) => { it.thickness = Number(e.target.value) })} /></Field>}
+      {prop && editor.seatsOn(index) > 0 && <p className="text-dim">{editor.seatsOn(index) === 1 ? 'One seat.' : `${editor.seatsOn(index)} seats.`} Drag somebody onto it, and they sit down.</p>}
       <div className="flex flex-wrap gap-2"><button className="btn" title="Ctrl + D" onClick={() => editor.duplicate()}>Duplicate</button><button className="btn" onClick={() => editor.remove()}>Remove</button></div>
     </div>
   )
@@ -252,6 +253,7 @@ function CreatureSheet({ studio, entry }: { studio: Studio; entry: SceneCreature
         />
       )}
       <p className="text-dim">{entry.monster ? content.creature(entry.monster).text : `${creature.progressions.map((p) => `${content.progression(p.id).name} ${p.level}`).join(', ')}, ${content.ancestry(creature.ancestry!).name}`}</p>
+      {entry.sits && <p className="flex items-center justify-between gap-2"><span className="text-dim">Sits on {entry.sits.on.replaceAll('-', ' ')}, seat {entry.sits.seat}</span><button className="btn" onClick={() => change((c) => { delete c.sits })}>Stand up</button></p>}
       <Field label="Side"><Pick label="Side" value={creature.side} onPick={(v) => change((c) => { c.side = v as 'heroes'; delete c.belongsTo })} options={[{ value: 'heroes', label: 'Heroes' }, { value: 'monsters', label: 'Monsters' }, { value: 'bystanders', label: 'Bystanders' }]} /></Field>
       <Field label="Played by"><Pick label="Played by" value={creature.controller} onPick={(v) => change((c) => { c.controller = v as 'ai' })} options={[{ value: 'player', label: 'Me' }, { value: 'ai', label: 'The computer' }]} /></Field>
       <Field label="Belongs to"><Pick label="Belongs to" value={entry.belongsTo ?? ''} empty="Nobody" onPick={(v) => change((c) => { if (v) c.belongsTo = v; else delete c.belongsTo })} options={others.map((c) => ({ value: c.key, label: nameOf(c.key) }))} /></Field>

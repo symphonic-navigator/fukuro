@@ -2,6 +2,7 @@
 import {
   SEQUENCE_OUTCOME, INJURED, act, activeParty, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
+  seatOf,
 } from '@fukuro/crpg'
 import { cutSquares, rememberWay, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
@@ -272,7 +273,7 @@ export class Tale {
   }
   #views(ids: string[]): ActorView[] {
     return this.#read((w) => ids.map((id) => {
-      const view = { ...actorOf(w, id, { x: 0, y: 0 }), facing: this.places[id]!.facing }
+      const view = { ...actorOf(w, id, { x: 0, y: 0 }), facing: this.places[id]!.facing, ...this.#seat(id) }
       const { x, y, height } = this.places[id]!
       view.at = { x: x - view.space / 2, y: y - view.space / 2, height }
       // Bars over everybody's head belong to fights. Between them only wounds count.
@@ -844,9 +845,10 @@ export class Tale {
     this.#o.screen.pose(this.people.map((id): Pose => {
       const [now, old] = [this.places[id]!, this.#before[id] ?? this.places[id]!]
       const far = Math.hypot(now.x - old.x, now.y - old.y, (now.height - old.height) / 5)
-      return { id, x: old.x + (now.x - old.x) * share, y: old.y + (now.y - old.y) * share, height: old.height + (now.height - old.height) * share, facing: now.facing, pace: this.roaming && far > 0.01 && far < 1 ? far * BEATS * (Number.isFinite(speed) ? speed : 1) : 0 }
+      return { id, x: old.x + (now.x - old.x) * share, y: old.y + (now.y - old.y) * share, height: old.height + (now.height - old.height) * share, facing: now.facing, pace: this.roaming && far > 0.01 && far < 1 ? far * BEATS * (Number.isFinite(speed) ? speed : 1) : 0, ...this.#seat(id) }
     }))
   }
+  #seat(id: string): Pick<ActorView, 'seat'> { const seat = this.fighting ? null : seatOf(this.now.world, this.scene, this.deps.ground, id); return seat ? { seat } : {} }
   #face(id: string, to: { x: number; y: number }): void {
     this.#change((world) => { const at = world.places[id]; return at ? { ...world, places: { ...world.places, [id]: { ...at, facing: facingTo(at, to, at.facing) } as Place } } : world })
   }
