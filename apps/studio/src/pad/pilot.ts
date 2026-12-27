@@ -23,6 +23,8 @@ const WHEEL = 0.22
 /** A wheel that was only tapped open stays, so that nobody has to hold it. */
 const TAPPED = 0.3
 const BAR = '[data-pad=bar]'
+/** The first row of skills: the light begins there, not in the small one above it. */
+const ROW = `${BAR} .g-belt:not([data-small])`
 const WINDOW = '[data-ui-window]'
 const ENDING = '[data-pad=ending]'
 const WAYS = ['up', 'down', 'left', 'right'] as const
@@ -301,7 +303,7 @@ export class Pilot {
   /** Between the fights: walk, talk, open. */
   #roam(tale: Tale): Layer {
     const desk = this.#studio.desk!
-    const enter = { words: '', quiet: true, run: () => this.#enter(BAR, '.g-party') }
+    const enter = { words: '', quiet: true, run: () => this.#enter(ROW, BAR, '.g-party') }
     const { deed } = tale
     const wheel = (kind: WheelKind) => () => desk.setWheel({ kind, picked: null })
     const aim = tale.aim(this.#hit)
@@ -397,7 +399,7 @@ export class Pilot {
   #table(): Layer {
     const { desk, commander } = this.#studio
     const { actor, armed, chosen, session } = commander!
-    const enter = { words: '', quiet: true, run: () => this.#enter(ENDING, BAR, 'aside') }
+    const enter = { words: '', quiet: true, run: () => this.#enter(ENDING, ROW, BAR, 'aside') }
     const wheel = (kind: WheelKind) => () => desk!.setWheel({ kind, picked: null })
     const name = this.#hit?.actor ? session.snapshot.shown.creatures[this.#hit.actor]?.name : null
     const panels: Deeds = {
