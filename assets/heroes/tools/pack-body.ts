@@ -131,18 +131,23 @@ function simpler(place: Float32Array, normal: Float32Array, point: ArrayLike<num
     more[i * 5 + 3] = uv[i * 2]! / 65535
     more[i * 5 + 4] = uv[i * 2 + 1]! / 65535
   }
-  const make = (error: number, prune: boolean) => MeshoptSimplifier.simplifyWithAttributes(triangles, at, 3, more, 5, [about, about, about, 0.6, 0.6], null, count * 3, error, border ? ['LockBorder'] : prune ? ['Prune'] : [])[0]
-  let result = make(1, false)
-  if (border || result.length / 3 < count * 1.1) return result
-  // Many small pieces, as strands of hair are, cannot get simpler alone. So small ones go too, and no more of them than needed.
-  for (let error = 0.005; error < 1; error *= 1.25) {
-    const next = make(error, true)
-    if (next.length / 3 < count * 0.75) break
-    if (next.length < result.length) result = next
+  const make = (error: number) => MeshoptSimplifier.simplifyWithAttributes(triangles, at, 3, more, 5, [about, about, about, 0.6, 0.6], null, count * 3, error, border ? ['LockBorder'] : [])[0]
+  const result = make(1)
+  if (border || result.length / 3 < count * 2.6) return result
+  // Many small pieces of the picture, as strands of hair have, cannot get simpler alone. So they are put together where they touch, and each corner takes the place of the picture that fits the others best.
+  const welded = Uint32Array.from(triangles, (corner) => point[corner]!)
+  const [joined] = MeshoptSimplifier.simplifyWithAttributes(welded, place, 3, normal, 3, [about, about, about], null, count * 3, 1, [])
+  const same = new Map<number, number[]>()
+  for (const corner of new Set(triangles)) same.set(point[corner]!, [...same.get(point[corner]!) ?? [], corner])
+  const apart = (a: number, b: number) => Math.hypot(uv[a * 2]! - uv[b * 2]!, uv[a * 2 + 1]! - uv[b * 2 + 1]!)
+  const list: number[] = []
+  for (let t = 0; t < joined.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => same.get(joined[t + k]!)!) as [number[], number[], number[]]
+    let [best, least] = [[a[0]!, b[0]!, c[0]!], Infinity]
+    for (const i of a) for (const j of b) for (const k of c) { const all = apart(i, j) + apart(j, k) + apart(k, i); if (all < least) [best, least] = [[i, j, k], all] }
+    list.push(...best)
   }
-  // What still does not get simple is drawn small anyway: the shape stays roughly.
-  if (count < 3000 && result.length / 3 > count * 3) result = MeshoptSimplifier.simplifySloppy(triangles, at, 3, null, count * 3, 1)[0]
-  return result
+  return Uint32Array.from(list)
 }
 /** One body in one pose, for the search for what can be seen. */
 interface Stand { body: Body; turns: Turns; hips: Vec }
@@ -184,7 +189,7 @@ async function packWorn(id: string, kind: WornInfo['kind'], source: StudyWorn, b
   const bones = bonesOf(body.file.info.skeleton)
   const clear = (u: number, v: number) => mask[(Math.min(1023, Math.floor(v * 1024)) * 1024 + Math.min(1023, Math.floor(u * 1024))) * 3 + 2]! < 128
   const share = Float32Array.from(uv, (n) => n / 65535)
-  const hits = new Uint8Array(triangles.length / 3)
+  const hits = new Uint32Array(triangles.length / 3)
   const shows = body.showing([first])
   const [bodyPoint, bodyInfo] = [body.file.raw(body.file.info.point), body.file.info]
   const bodyTriangles = Uint32Array.from(shows, (corner) => bodyPoint[corner]!)
@@ -195,18 +200,31 @@ async function packWorn(id: string, kind: WornInfo['kind'], source: StudyWorn, b
     for (let i = 0; i < point.length; i++) for (let k = 0; k < 3; k++) spread[i * 3 + k] = cloth[point[i]! * 3 + k]!
     const things: Thing[] = [{ place: spread, triangles, uv: share, clear }, { place: posed(made.place, body.file.raw(bodyInfo.bones), body.file.raw(bodyInfo.weights), bones, made.joints, stand), triangles: bodyTriangles }]
     const half: Vec = kind === 'hair' ? [stand.get('Head')!.at[0], stand.get('Head')!.at[1] - 0.05, stand.get('Head')!.at[2]] : [hips[0], 0.85, hips[2]]
-    for (const to of around(kind === 'hair' ? 18 : 26)) for (const id of see(things, { to, middle: half, wide: kind === 'hair' ? 0.8 : 1.9, size: 640 }).id) if (id >= 0 && id < hits.length) hits[id]! = 1
+    for (const to of around(kind === 'hair' ? 18 : 26)) for (const id of see(things, { to, middle: half, wide: kind === 'hair' ? 0.8 : 1.9, size: 640 }).id) if (id >= 0 && id < hits.length) hits[id]!++
   }
   // What is seen, and whatever touches it.
   const touched = new Uint8Array(info.points)
   hits.forEach((hit, t) => { if (hit) for (let k = 0; k < 3; k++) touched[point[triangles[t * 3 + k]!]!] = 1 })
   const seen: number[] = []
   hits.forEach((_, t) => { const three = [0, 1, 2].map((k) => triangles[t * 3 + k]!); if (three.some((c) => touched[point[c]!]) && (hits[t] || three.every((c) => touched[point[c]!]))) seen.push(...three) })
+  // With fewer triangles the lower one of two layers that nearly touch would come through the upper one, because both get coarser. So what one hardly sees is left out there.
+  const size = first.numbers(info.place)
+  const mostly = (t: number) => {
+    const [a, b, c] = [0, 1, 2].map((k) => { const p = point[triangles[t * 3 + k]!]! * 3; return [size[p]!, size[p + 1]!, size[p + 2]!] }) as [number[], number[], number[]]
+    const [u, v] = [b.map((n, k) => n - a[k]!), c.map((n, k) => n - a[k]!)]
+    const area = Math.hypot(u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!) / 2
+    return hits[t]! > 0.1 * area * PIXELS
+  }
+  const upper: number[] = []
+  const PIXELS = (kind === 'hair' ? (640 / 0.8) ** 2 * 18 : (640 / 1.9) ** 2 * 26) * 15 / 2
+  const open = new Uint8Array(info.points)
+  hits.forEach((_, t) => { if (mostly(t)) for (let k = 0; k < 3; k++) open[point[triangles[t * 3 + k]!]!] = 1 })
+  hits.forEach((_, t) => { const three = [0, 1, 2].map((k) => triangles[t * 3 + k]!); if (three.every((c) => open[point[c]!])) upper.push(...three) })
   const rest = { place: first.numbers(info.place), normal: follower.on({ moved: new Float32Array(body.file.info.points * 3) }).normal }
-  const lists = (['middle', 'far'] as const).map((level) => simpler(rest.place, rest.normal, point, uv, Uint32Array.from(seen), BUDGET[level][kind]))
+  const lists = (['middle', 'far'] as const).map((level) => simpler(rest.place, rest.normal, point, uv, Uint32Array.from(upper), BUDGET[level][kind]))
   info.seen = writer.put(seen, 'u16')
   info.simple = { middle: writer.put(lists[0]!, 'u16'), far: writer.put(lists[1]!, 'u16') }
-  console.log(`${info.name}: ${triangles.length / 3} triangles, seen ${seen.length / 3}, middle ${lists[0]!.length / 3}, far ${lists[1]!.length / 3}`)
+  console.log(`${info.name}: ${triangles.length / 3} triangles, seen ${seen.length / 3}, mostly ${upper.length / 3}, middle ${lists[0]!.length / 3}, far ${lists[1]!.length / 3}`)
   const file = writer.file(info)
   save(`person-${info.name}.body`, file)
   return new BodyFile<WornInfo>(file.buffer)

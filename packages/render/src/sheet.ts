@@ -18,6 +18,8 @@ export interface SheetCell {
   /** What the picture shows: the height of its middle and how much it is high, as shares of the figure. */
   middle?: number
   high?: number
+  /** How far the eyes are shut, 0 to 1. Without it: open. */
+  lids?: number
   /** As if the figure were so many pixels high on the screen. Without it: as many as it has here. */
   pixels?: number
 }
@@ -39,7 +41,7 @@ export async function sheetOf(catalog: Catalog, { high, wide, forceWebGL = false
     const share = cell.high ?? 1.18
     figure.seen?.(cell.pixels ?? high / share)
     figure.pose(cell.pose ?? 'idle', cell.t ?? 0.3, cell.sit === undefined ? undefined : { height: cell.sit, share: 1 })
-    figure.object.traverse((child) => { child.userData['solid'] = 1 })
+    figure.object.traverse((child) => { child.userData['solid'] = 1; if (child.userData['paint']) child.userData['paint'].blink = cell.lids ?? 0 })
     stand.add(figure.object)
     stand.rotation.y = ((cell.turn ?? 0) * Math.PI) / 180
     const [tall, at] = [figure.height * share, figure.height * (cell.middle ?? 0.5)]

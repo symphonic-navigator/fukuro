@@ -1,10 +1,11 @@
 // The player makes a hero. The first scene of the game is the background, and the hero already stands in it. The shoulder buttons turn the pages, left and right
 // change a value, and a name can be written with the controller. All thinking is done in game/making.ts.
 import { heroVoices, takesOf } from '@fukuro/assets-heroes'
+import { BODY, FACE, type Slider } from '@fukuro/body'
 import { ABILITIES, ABILITY_NAMES, look, looksOf, picksOf } from '@fukuro/rules'
-import { Cap, Choice, Frame, Glyph, Plank, Portrait, Row, toUi, type GlyphName } from '@fukuro/ui'
+import { Cap, Choice, Frame, Glyph, Plank, Portrait, Row, Slide, toUi, type GlyphName } from '@fukuro/ui'
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { BEARD_STYLES, CLOTHS, FIGURES, HAIRS, HIGHEST, LONGEST_NAME, LOWEST, SKINS, STYLES, type Making } from '../game/making.ts'
+import { BEARD_STYLES, CLOTHS, EYES, FIGURES, HAIRS, HIGHEST, LONGEST_NAME, LOWEST, OUTFITS, SKINS, STYLES, TRIMS, type Making } from '../game/making.ts'
 import { faceOf, symbolOfClass } from '../game/symbols.ts'
 import { playFile } from '../sound.ts'
 import { content, type Studio } from '../studio.ts'
@@ -13,7 +14,7 @@ import { PortraitWindow } from '../ui/PortraitWindow.tsx'
 import { Foot } from './parts.tsx'
 import { Gui } from './World.tsx'
 
-const TABS: { id: 'looks' | 'calling' | 'scores' | 'name'; name: string; glyph: GlyphName }[] = [{ id: 'looks', name: 'Looks', glyph: 'mirror' }, { id: 'calling', name: 'Calling', glyph: 'star' }, { id: 'scores', name: 'Scores', glyph: 'power' }, { id: 'name', name: 'Name', glyph: 'scroll' }]
+const TABS: { id: 'looks' | 'face' | 'body' | 'calling' | 'scores' | 'name'; name: string; glyph: GlyphName; near?: 'face' | 'body' }[] = [{ id: 'looks', name: 'Looks', glyph: 'mirror' }, { id: 'face', name: 'Face', glyph: 'head', near: 'face' }, { id: 'body', name: 'Body', glyph: 'person', near: 'body' }, { id: 'calling', name: 'Calling', glyph: 'star', near: 'body' }, { id: 'scores', name: 'Scores', glyph: 'power' }, { id: 'name', name: 'Name', glyph: 'scroll' }]
 const BOARD = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ-']
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 const after = <T,>(list: readonly T[], now: T, by: 1 | -1): T => list[(Math.max(0, list.indexOf(now)) + by + list.length) % list.length]!
@@ -55,11 +56,11 @@ export function Editor({ studio, making }: PageProps) {
         <Frame kind="big" className="g-editor-frame" ref={frame}>
           <nav className="g-tabs" role="tablist" data-ui-skip>
             <Cap name="lb" type={type} />
-            {TABS.map((it) => <button key={it.id} type="button" role="tab" tabIndex={-1} aria-selected={tab === it.id} data-on={tab === it.id || undefined} onClick={() => { setTab(it.id); if (it.id === 'calling') making.lookAt('body') }}><Glyph name={it.glyph} size="1.5em" /><span>{it.name}</span></button>)}
+            {TABS.map((it) => <button key={it.id} type="button" role="tab" tabIndex={-1} aria-selected={tab === it.id} data-on={tab === it.id || undefined} onClick={() => { setTab(it.id); if (it.near) making.lookAt(it.near) }}><Glyph name={it.glyph} size="1.5em" /><span>{it.name}</span></button>)}
             <Cap name="rb" type={type} />
           </nav>
           <div className="g-sheet" role="tabpanel" key={tab}>
-            {tab === 'looks' ? <Looks studio={studio} making={making} /> : tab === 'calling' ? <Callings studio={studio} making={making} /> : tab === 'scores' ? <Scores studio={studio} making={making} /> : <Name studio={studio} making={making} />}
+            {tab === 'looks' ? <Looks studio={studio} making={making} /> : tab === 'face' ? <Face studio={studio} making={making} /> : tab === 'body' ? <Body studio={studio} making={making} /> : tab === 'calling' ? <Callings studio={studio} making={making} /> : tab === 'scores' ? <Scores studio={studio} making={making} /> : <Name studio={studio} making={making} />}
           </div>
           <div className="g-editor-end">
             {wrong && <p role="status" className="g-bad">{wrong}</p>}
@@ -77,6 +78,7 @@ function Looks({ making }: PageProps) {
   const { looks } = making.choice
   const turn = (near: 'body' | 'face', change: (by: 1 | -1) => void) => (by: 1 | -1) => { making.lookAt(near); change(by) }
   const styles = STYLES.map((it) => it.id)
+  const outfits = OUTFITS.map((it) => it.id as string)
   const beards = BEARD_STYLES.map((it) => it.id)
   return (
     <>
@@ -84,9 +86,44 @@ function Looks({ making }: PageProps) {
       <Colors name="Skin" colors={SKINS} value={looks.skin} turn={turn} near="face" onPick={(skin) => making.look({ skin })} />
       <Choice name="Hair" value={STYLES.find((it) => it.id === looks.style)?.name} turn={turn('face', (by) => making.look({ style: after(styles, looks.style, by) }))} />
       <Colors name="Color of hair" colors={HAIRS} value={looks.hair} turn={turn} near="face" onPick={(hair) => making.look({ hair })} />
-      {looks.figure === 'figure.man' && <Choice name="Beard" value={BEARD_STYLES.find((it) => it.id === looks.beard)?.name} turn={turn('face', (by) => making.look({ beard: after(beards, looks.beard, by) }))} />}
-      <Colors name="Clothes" colors={CLOTHS} value={looks.cloth} turn={turn} near="body" onPick={(cloth) => making.look({ cloth })} />
-      <button type="button" hidden data-ui-key="y" data-ui-words="Surprise me" onClick={() => making.surprise(Math.random)} />
+      {looks.figure === 'figure.person-man' && <Choice name="Beard" value={BEARD_STYLES.find((it) => it.id === looks.beard)?.name} turn={turn('face', (by) => making.look({ beard: after(beards, looks.beard, by) }))} />}
+      <Colors name="Eyes" colors={EYES} value={looks.eyes} turn={turn} near="face" onPick={(eyes) => making.look({ eyes })} />
+      <Choice name="Clothes" value={OUTFITS.find((it) => it.id === looks.outfit)?.name} turn={turn('body', (by) => making.look({ outfit: after(outfits, looks.outfit, by) }))} />
+      <Colors name="Main color" colors={CLOTHS} value={looks.cloth} turn={turn} near="body" onPick={(cloth) => making.look({ cloth })} />
+      <Colors name="Second color" colors={TRIMS} value={looks.trim} turn={turn} near="body" onPick={(trim) => making.look({ trim })} />
+      <Surprise making={making} />
+    </>
+  )
+}
+const Surprise = ({ making }: { making: Making }) => <button type="button" hidden data-ui-key="y" data-ui-words="Surprise me" onClick={() => making.surprise(Math.random)} />
+function Slides({ making, sliders, first }: { making: Making; sliders: readonly Slider[]; first?: boolean }) {
+  const { shape } = making
+  return sliders.map(({ key, name, least, most, step, usual }, i) => {
+    const value = shape[key]!
+    // A number between -100 and 100 says more than one with a point in it.
+    const shown = key === 'height' ? `${value} cm` : `${Math.round(value * 100)}`
+    return <Slide key={key} data-first={first && i === 0 ? '' : undefined} name={name} value={value} least={least} most={most} step={step} {...(least < 0 ? { usual } : {})} shown={shown} onChange={(to) => making.slide(key, to)} />
+  })
+}
+function Face({ making }: PageProps) {
+  const { faces, face } = making
+  const keys = FACE.flatMap((group) => group.sliders.map((it) => it.key))
+  return (
+    <>
+      <Choice data-first="" name="Kind of face" value={face ?? 'Your own'} turn={(by) => { making.face = face === null ? faces.at(by < 0 ? -1 : 0)! : after(faces, face, by) }} />
+      {FACE.map(({ name, sliders }) => <section key={name} className="g-slides"><h3>{name}</h3><Slides making={making} sliders={sliders} /></section>)}
+      <button type="button" hidden data-ui-key="x" data-ui-words="As at first" disabled={making.begun(keys)} onClick={() => making.asBegun(keys)} />
+      <Surprise making={making} />
+    </>
+  )
+}
+function Body({ making }: PageProps) {
+  const keys = BODY.map((it) => it.key)
+  return (
+    <>
+      <Slides making={making} sliders={BODY} first />
+      <button type="button" hidden data-ui-key="x" data-ui-words="As at first" disabled={making.begun(keys)} onClick={() => making.asBegun(keys)} />
+      <Surprise making={making} />
     </>
   )
 }

@@ -30,14 +30,14 @@ describe('the player makes a hero', () => {
     making.begin()
     const me = ends[0]!.creatures.find((c) => c.key === 'me')!
     // What the scene says about them stays.
-    expect(me).toMatchObject({ at: [3, 3], money: 5, hero: { name: 'Nobody', looks: { figure: 'figure.woman' } } })
+    expect(me).toMatchObject({ at: [3, 3], money: 5, hero: { name: 'Nobody', looks: { figure: 'figure.person-woman' } } })
     expect(ends[0]!.creatures[0]).toEqual(scene().creatures[0])
   })
   it('knows names, and writes one letter after the other', () => {
     const { making } = start()
     making.anotherName()
     expect(making.choice.name).toBe('Marit')
-    making.figure('figure.man')
+    making.figure('figure.person-man')
     making.anotherName()
     expect(making.choice.name).toBe('Anselm')
     making.set({ name: '' })
@@ -52,7 +52,9 @@ describe('the player makes a hero', () => {
     const { making, ends } = start()
     making.set({ name: '  Mira ' })
     making.kind('wizard')
-    making.look({ skin: '#553322', hair: '#16110f', style: 'bun' })
+    making.look({ skin: '#553322', hair: '#16110f', style: 'topknot', eyes: '#3f73a6', outfit: 'leather', trim: '#c9a13b' })
+    making.slide('weight', 0.35)
+    making.slide('height', 172)
     making.begin()
     const text = writeScene(ends[0]!, () => undefined)
     const read = readScene(text, content)
@@ -61,7 +63,7 @@ describe('the player makes a hero', () => {
     const creature = state.creatures[ids['me']!]!
     expect(creature).toMatchObject({ name: 'Mira', pronoun: 'she', side: 'heroes', controller: 'player', progressions: [{ id: 'class.wizard', level: 1 }] })
     look(state, content, (w) => {
-      expect(lookOf(w, creature.id)).toMatchObject({ asset: 'figure.woman', skin: '#553322', hair: '#16110f', style: 'bun', weapon: 'staff' })
+      expect(lookOf(w, creature.id)).toMatchObject({ asset: 'figure.person-woman', skin: '#553322', hair: '#16110f', style: 'topknot', eyes: '#3f73a6', clothes: 'leather', trim: '#c9a13b', shape: 'height 172, weight 0.35', weapon: 'staff' })
       expect(faceOf(w, creature.id)).toMatchObject({ skin: '#553322', hair: '#16110f' })
     })
   })
@@ -69,21 +71,21 @@ describe('the player makes a hero', () => {
     const { making } = start()
     making.set({ name: 'Brana' })
     const { state, ids } = making.prepared
-    look(state, content, (w) => expect(lookOf(w, ids['me']!).asset).toBe('figure.woman'))
+    look(state, content, (w) => expect(lookOf(w, ids['me']!).asset).toBe('figure.person-woman'))
     expect(voiceOf(state.creatures[ids['me']!])).not.toBe('brana')
   })
   it('the pronouns follow the figure, whatever the scene says', () => {
     const { making } = start()
     const pronoun = () => making.scene.creatures.find((c) => c.key === 'me')!.hero!.pronoun
     expect(pronoun()).toBe('she')
-    making.figure('figure.man')
+    making.figure('figure.person-man')
     expect(pronoun()).toBe('he')
-    making.figure('figure.woman')
+    making.figure('figure.person-woman')
     expect(pronoun()).toBe('she')
     const other = scene()
     other.creatures.find((c) => c.key === 'me')!.hero!.pronoun = 'they'
     const { making: theirs } = start(true, other)
-    theirs.figure('figure.man')
+    theirs.figure('figure.person-man')
     expect(theirs.scene.creatures.find((c) => c.key === 'me')!.hero!.pronoun).toBe('he')
   })
   it('clothes change with the class until somebody chooses others', () => {
@@ -93,6 +95,60 @@ describe('the player makes a hero', () => {
     making.look({ cloth: CLOTHS[7]! })
     making.kind('cleric')
     expect(making.choice.looks.cloth).toBe(CLOTHS[7])
+  })
+  it('other clothes, chosen by hand, stay when the class changes', () => {
+    const { making } = start()
+    making.kind('wizard')
+    expect(making.choice.looks.outfit).toBe('mage-coat')
+    making.look({ outfit: 'traveller' })
+    making.kind('fighter')
+    expect(making.choice.looks.outfit).toBe('traveller')
+  })
+  it('sliders change one line of the save, and nothing else', () => {
+    const { making } = start()
+    making.slide('weight', 0.5)
+    making.slide('noseLength', -3)
+    expect(making.choice.looks.shape).toBe('weight 0.5, noseLength -1')
+    making.asBegun(['noseLength'])
+    expect(making.choice.looks.shape).toBe('weight 0.5')
+    expect([making.begun(['weight']), making.begun(['noseLength'])]).toEqual([false, true])
+    making.asBegun(['weight'])
+    expect(making.scene.creatures.find((c) => c.key === 'me')!.hero!.looks).not.toHaveProperty('shape')
+  })
+  it('knows which kind of face it is, until somebody changes it', () => {
+    const { making } = start()
+    expect(making.face).toBe('Classic')
+    making.face = 'Sharp'
+    expect(making.face).toBe('Sharp')
+    making.slide('weight', 1)
+    expect(making.face).toBe('Sharp')
+    making.slide('lips', 0.9)
+    expect(making.face).toBeNull()
+  })
+  it('another figure keeps what was changed, but not what makes a woman or a man', () => {
+    const { making } = start()
+    making.slide('build', 0.3)
+    making.slide('weight', 0.5)
+    making.figure('figure.person-man')
+    expect([making.shape['build'], making.shape['height'], making.shape['weight'], making.choice.looks.style]).toEqual([1, 182, 0.5, 'tousled'])
+  })
+  it('any hero by chance comes back from the save as they were', () => {
+    let seed = 7
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    for (let i = 0; i < 30; i++) {
+      const { making } = start()
+      if (i % 2) making.figure('figure.person-man')
+      making.surprise(random)
+      const { making: again } = start(true, making.scene)
+      expect(again.choice.looks).toEqual(making.choice.looks)
+      expect(again.shape).toEqual(making.shape)
+    }
+  })
+  it('a hero from before there were sliders gets the new figure, and old hair becomes the usual one', () => {
+    const old = scene()
+    old.creatures.find((c) => c.key === 'me')!.hero!.looks = { figure: 'figure.man', style: 'swept', hair: '#16110f', skin: '#553322', cloth: '#7d2430' }
+    const { making } = start(true, old)
+    expect(making.choice.looks).toMatchObject({ figure: 'figure.person-man', style: 'tousled', hair: '#16110f', skin: '#553322', shape: '' })
   })
   it('scores cost points, and there are only 20', () => {
     const { making } = start()

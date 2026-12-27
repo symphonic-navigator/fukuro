@@ -284,7 +284,6 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
   const model: Model = { scene, scale: height, info, clips: wardrobe.clipsFor(body.joints), grips: { right: grip(1), left: grip(-1) }, files: new Map(), tinted: new Map() }
   const loose = LOOSE.map(({ name }) => byName.get(name)!)
   const posable = [...byName].filter(([name]) => !name.startsWith('Skirt') && !name.startsWith('Hair'))
-  const blinks = Math.random() * 100
   const figure = modelFigure(model, held, size, {
     ...(dress.calm === undefined ? {} : { calm: dress.calm }), wears: [...dress.wears ?? [], ...(dress.grown ?? []).map((it) => it(body.moved, body.joints, body.scale))], single: true,
     settle(pose, seconds, sits) {
@@ -293,7 +292,7 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
       settle(turns, body, wardrobe.bones, { coat: clothes !== undefined })
       for (const side of ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm']) byName.get(side)!.quaternion.fromArray(turns.get(side) ?? [0, 0, 0, 1])
       for (const bone of loose) bone.quaternion.fromArray(turns.get(bone.name) ?? [0, 0, 0, 1])
-      paint.blink = lidsAt(seconds + blinks)
+      paint.blink = lidsAt(seconds)
     },
   })
   return { ...figure, seen: (pixels) => show(pixels > (now === 'close' ? CLOSE * 0.9 : CLOSE) ? 'close' : pixels > (now === 'far' ? MIDDLE * 1.1 : MIDDLE) ? 'middle' : 'far') }

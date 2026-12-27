@@ -31,7 +31,7 @@ export function personOf(look: Readonly<Record<string, unknown>>, id: PersonId):
   const usual = CLOTHES.find((it) => it.id === clothes) ?? CLOTHES[0]
   return {
     start, shape: readShape(look['shape'], start), clothes, hair: oneOf(PERSON_HAIR, look['style'], usualHair),
-    colors: { skin: text(look['skin'], '#e0ab88'), eyes: text(look['eyes'], EYES[2]), hair: text(look['hair'], '#6b3a1e'), main: text(look['cloth'], usual.main), second: text(look['trim'], usual.second) },
+    colors: { skin: text(look['skin'], '#e0ab88'), eyes: text(look['eyes'], EYES[2]), hair: text(look['brows'], text(look['hair'], '#6b3a1e')), main: text(look['cloth'], usual.main), second: text(look['trim'], usual.second) },
     beard: BEARDS.some((it) => it.id === look['beardStyle']) ? look['beardStyle'] as string : null,
   }
 }
@@ -65,7 +65,8 @@ function beardOn(clothes: Wardrobe, style: HairStyle, color: string): Grown {
     const { place, moved, joints } = shaper.shape(startShape('man'))
     const { info } = shaper.file
     const [point, corners] = [shaper.file.raw(info.point), shaper.file.raw(info.triangles)]
-    const chin = joints['neck']![1] + 0.02
+    // The bone of the head begins as high as the chin.
+    const chin = joints['Head']![1] + 0.004
     const at = (corner: number) => new Vector3().fromArray(place, point[corner]! * 3)
     const head: Vector3[] = []
     for (let t = 0; t < corners.length; t += 3) { const three = [0, 1, 2].map((k) => at(corners[t + k]!)); if (three.every((p) => p.y > chin)) head.push(...three) }
