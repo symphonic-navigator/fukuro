@@ -52,20 +52,23 @@ export const HeroSpecSchema = z.strictObject({
 export type HeroSpec = z.infer<typeof HeroSpecSchema>
 
 const slug = (name: string): string => name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'creature'
-function freeId(w: World, name: string): string {
+/** `taken`: IDs of creatures that are not here right now, but somewhere else. */
+export type Taken = (id: string) => boolean
+function freeId(w: World, name: string, taken: Taken = () => false): string {
   const base = slug(name)
-  if (!w.state.creatures[base]) return base
+  const free = (id: string) => !w.state.creatures[id] && !taken(id)
+  if (free(base)) return base
   let n = 2
-  while (w.state.creatures[`${base}-${n}`]) n++
+  while (!free(`${base}-${n}`)) n++
   return `${base}-${n}`
 }
 
 const blank = { experience: 0, raised: [], damage: 0, temporary: 0, abilityDamage: {}, negativeLevels: 0, dead: false, stable: false, resources: {}, policies: {}, leanings: {} }
 
-export function addHero(w: World, spec: HeroSpec): string {
+export function addHero(w: World, spec: HeroSpec, taken?: Taken): string {
   w.mustWrite('add hero')
   const ancestry = w.content.ancestry(spec.ancestry)
-  const id = freeId(w, spec.name)
+  const id = freeId(w, spec.name, taken)
   const scores = { ...spec.scores }
   for (const [ability, change] of Object.entries(ancestry.scores)) scores[ability as Ability] += change
   if (ancestry.freeScore) scores[spec.freeScore ?? 'str'] += 2
@@ -88,11 +91,11 @@ export function addHero(w: World, spec: HeroSpec): string {
   return id
 }
 
-export function addMonster(w: World, definition: string, options: { name?: string; side?: string; controller?: 'player' | 'ai'; equipment?: ItemSpec[]; link?: CreatureState['link'] } = {}): string {
+export function addMonster(w: World, definition: string, options: { name?: string; side?: string; controller?: 'player' | 'ai'; equipment?: ItemSpec[]; link?: CreatureState['link']; taken?: Taken | undefined } = {}): string {
   w.mustWrite('add monster')
   const block = w.content.creature(definition)
   const name = options.name ?? block.name
-  const id = freeId(w, name)
+  const id = freeId(w, name, options.taken)
   w.state.creatures[id] = {
     ...structuredClone(blank), id, name, definition, ancestry: null, type: block.type, subtypes: [...block.subtypes], alignment: block.alignment, size: block.size,
     scores: { ...block.scores }, progressions: [], feats: [], skills: { ...block.skills }, spellbooks: {},

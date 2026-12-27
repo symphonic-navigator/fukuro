@@ -65,6 +65,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Give a person or a creature a 3D model with movements | [add-a-creature-model.md](add-a-creature-model.md) |
 | Design a whole place: a cave, a room, with doors that follow the story | [design-a-place.md](design-a-place.md) |
 | Add a quest | [add-a-quest.md](add-a-quest.md) |
+| See and change a quest in the Studio, with clicks instead of YAML | [write-a-quest-in-the-studio.md](write-a-quest-in-the-studio.md) |
 | Add a dialogue, also with a skill check | [add-a-dialogue.md](add-a-dialogue.md) |
 | Close a quest when it is too late, or mend one that gets stuck | [close-a-quest.md](close-a-quest.md) |
 | Bring options into dialogues from outside, or decide who talks to whom | [change-a-dialogue-from-outside.md](change-a-dialogue-from-outside.md) |
@@ -74,6 +75,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Find a quest, dialogue, person or thing by what it is about | [search-the-story.md](search-the-story.md) |
 | Let new code show up in error reports, and survive a lost graphics chip | [note-what-goes-wrong.md](note-what-goes-wrong.md) |
 | Find out why a scene stutters, loads slowly or fills the memory | [find-out-what-is-slow.md](find-out-what-is-slow.md) |
+| Lead the party to another scene and back, through a gate or down a hole | [lead-to-another-scene.md](lead-to-another-scene.md) |
 | Find out why an option is missing, a flag is set, or a quest is stuck | [find-out-why.md](find-out-why.md) |
 | Add a weapon, item, feature, spell, class, archetype, path or handler | no recipe yet: [the authoring guide](../authoring/README.md) |
 

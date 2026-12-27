@@ -1,10 +1,14 @@
 // The files of the game: a tree, a search through everything, and the text itself. For those who write, and for those who only want to look.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { RawDefinition } from '@fukuro/story'
 import { find } from '../find.ts'
 import type { OpenFiles } from '../open-files.ts'
 import { aboutFolder, firstText, MOST, type FileProblem, type GameFile, type Hit } from '../project.ts'
 import { recall, keep } from '../storage.ts'
 import { CodeText } from './CodeText.tsx'
+import { knownIn, toldNow, type Told } from '../quests.ts'
+import { Quests } from './Quest.tsx'
+import { QuestShelf } from './QuestShelf.tsx'
 import { Script } from './Script.tsx'
 
 interface Folder { name: string; path: string; folders: Folder[]; files: GameFile[]; count: number }
@@ -49,7 +53,7 @@ function Marked({ text, words }: { text: string; words: string }) {
   const at = text.toLowerCase().indexOf(words.trim().toLowerCase())
   return at < 0 ? <>{text}</> : <>{text.slice(0, at)}<mark className="rounded bg-[#d9b45f55] text-bone">{text.slice(at, at + words.trim().length)}</mark>{text.slice(at + words.trim().length)}</>
 }
-function Side({ files, words, onWords }: { files: OpenFiles; words: string; onWords: (words: string) => void }) {
+function Tree({ files, words, onWords }: { files: OpenFiles; words: string; onWords: (words: string) => void }) {
   const [hits, setHits] = useState<Hit[] | null>(null)
   const tree = useMemo(() => treeOf(files.files ?? []), [files.files])
   const named = useMemo(() => (words.trim() ? find(words, (files.files ?? []).map((it) => ({ ...it, name: nameOf(it.path), words: it.path })), 30) : []), [words, files.files])
@@ -61,7 +65,7 @@ function Side({ files, words, onWords }: { files: OpenFiles; words: string; onWo
     return () => { here = false; clearTimeout(timer) }
   }, [words, files])
   return (
-    <aside className="flex min-h-0 flex-col gap-2 border-line p-3 max-md:max-h-[38dvh] max-md:border-b md:border-r">
+    <>
       <input type="search" id="file-search" className="field flex-none" placeholder="A file, or any words in it" aria-label="Search the files" value={words} onChange={(e) => onWords(e.target.value)} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         {!words.trim() ? (
@@ -79,7 +83,7 @@ function Side({ files, words, onWords }: { files: OpenFiles; words: string; onWo
           </>
         )}
       </div>
-    </aside>
+    </>
   )
 }
 function Faults({ files, problems }: { files: OpenFiles; problems: readonly FileProblem[] }) {
@@ -111,7 +115,7 @@ function Begin({ files, onDone }: { files: OpenFiles; onDone: () => void }) {
   )
 }
 
-export default function Project({ files, names, live, onClose }: { files: OpenFiles; /** What the things of a story are called. */ names: (path: string) => (id: string) => string; /** Everything that is saved shows at once. Otherwise some of it needs a new start. */ live: boolean; onClose: () => void }) {
+export default function Project({ files, stories, items, names, live, onClose }: { files: OpenFiles; /** The stories as they are saved. */ stories: Readonly<Record<string, Told>>; /** Items every story can name. */ items: readonly RawDefinition[]; /** What the things of a story are called. */ names: (path: string) => (id: string) => string; /** Everything that is saved shows at once. Otherwise some of it needs a new start. */ live: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [words, setWords] = useState('')
   const [begins, setBegins] = useState(false)
@@ -119,12 +123,14 @@ export default function Project({ files, names, live, onClose }: { files: OpenFi
   /** Conversations are shown as a play, until somebody wants the text. */
   const [plays, setPlays] = useState(() => recall('files-as-play', true))
   const asPlay = (on: boolean) => { keep('files-as-play', on); setPlays(on) }
+  const undoing = useRef(() => {})
   useEffect(() => { ref.current!.showModal() }, [])
   // On the whole page: a field that has just closed leaves the focus nowhere.
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (e.defaultPrevented || !(e.ctrlKey || e.metaKey)) return
       if (e.key.toLowerCase() === 's') { e.preventDefault(); void files.save() }
+      if (e.key.toLowerCase() === 'z' && !e.shiftKey && !/^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && !(e.target as HTMLElement).isContentEditable) { e.preventDefault(); undoing.current() }
       if (e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); document.getElementById('file-search')?.focus() }
     }
     addEventListener('keydown', keys)
@@ -132,8 +138,21 @@ export default function Project({ files, names, live, onClose }: { files: OpenFi
   }, [files])
   useEffect(() => setSure(false), [files.file, files.dirty])
   const { file, problems, theirs, dirty, news } = files
-  const talks = file !== null && file.path.startsWith('stories/') && /^id: *["']?dialogue\./m.test(file.text)
+  const inStory = file?.path.startsWith('stories/') === true
+  const [talks, asks] = [inStory && /^id: *["']?dialogue\./m.test(file!.text), inStory && /^id: *["']?quest\./m.test(file!.text)]
+  const { drafts } = files
+  const told = useMemo(() => toldNow(stories, drafts), [stories, drafts])
+  const own = asks ? told[file!.path.split('/')[1]!] ?? null : null
+  const known = useMemo(() => own && knownIn(own, items), [own, items])
+  /** What this file was before each change on its page. */
+  const past = useRef<{ path: string; texts: string[] }>({ path: '', texts: [] })
+  if (past.current.path !== file?.path) past.current = { path: file?.path ?? '', texts: [] }
+  const write = (text: string) => { past.current.texts.push(file!.text); files.type(text); files.refresh() }
+  const undo = () => { const before = past.current.texts.pop(); if (before !== undefined) { files.type(before); files.refresh() } }
+  const reads = (talks || known !== null) && plays
   const called = useMemo(() => names(file?.path ?? ''), [names, file?.path])
+  const toText = (line: number) => { asPlay(false); void files.look(file!.path, line) }
+  undoing.current = () => { if (reads) undo() }
   const later = files.canWrite && !live && file && /^(content|stories|code|engine)\/|^game\.yaml$/.test(file.path)
   return (
     <dialog ref={ref} aria-label="Files of the game" className="panel h-[94dvh] max-h-none w-[min(1400px,calc(100vw-24px))] max-w-none overflow-hidden p-0" onClose={onClose}
@@ -142,14 +161,18 @@ export default function Project({ files, names, live, onClose }: { files: OpenFi
         <header className="flex flex-none flex-wrap items-center gap-2 border-b border-line p-2 pl-4">
           <h2 className="title text-2xl">Files</h2>
           <span className="min-w-0 flex-1 truncate px-2">{file?.path}{file?.fixed && <span className="text-dim"> (to read{file.path.startsWith('engine/') && files.canWrite ? ', it belongs to the engine' : ''})</span>}{dirty && <span className="text-blood"> • not saved</span>}</span>
-          {talks && <div role="group" aria-label="How to show it" className="flex gap-1"><button className="btn" aria-pressed={plays} onClick={() => asPlay(true)}>Read</button><button className="btn" aria-pressed={!plays} onClick={() => asPlay(false)}>Text</button></div>}
-          {files.canWrite && <button className="btn" onClick={() => setBegins(true)}>New file</button>}
+          {(talks || known) && <div role="group" aria-label="How to show it" className="flex gap-1"><button className="btn" aria-pressed={plays} onClick={() => asPlay(true)}>Read</button><button className="btn" aria-pressed={!plays} onClick={() => asPlay(false)}>Text</button></div>}
+          {reads && past.current.texts.length > 0 && <button className="btn" title="Take back the last change on this page (Ctrl + Z)" onClick={undo}>Undo</button>}
+          {files.canWrite && files.shelf === 'files' && <button className="btn" onClick={() => setBegins(true)}>New file</button>}
           {dirty && <button className="btn" onClick={() => { if (sure) void files.revert(); else setSure(true) }}>{sure ? 'Really? Click again' : 'Throw changes away'}</button>}
           {files.canWrite && <button className="btn btn-main" disabled={!dirty || files.busy} title="Ctrl + S" onClick={() => void files.save()}>Save</button>}
           <button className="btn" onClick={onClose}>Close</button>
         </header>
         <div className="grid min-h-0 flex-1 max-md:grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[300px_minmax(0,1fr)]">
-          <Side files={files} words={words} onWords={setWords} />
+          <aside className="flex min-h-0 flex-col gap-2 border-line p-3 max-md:max-h-[38dvh] max-md:border-b md:border-r">
+            <div role="group" aria-label="What to look for" className="flex flex-none gap-1.5"><button className="btn flex-1" aria-pressed={files.shelf === 'files'} onClick={() => files.showShelf('files')}>Files</button><button className="btn flex-1" aria-pressed={files.shelf === 'quests'} onClick={() => files.showShelf('quests')}>Quests</button></div>
+            {files.shelf === 'files' ? <Tree files={files} words={words} onWords={setWords} /> : <QuestShelf files={files} told={told} onRead={() => asPlay(true)} />}
+          </aside>
           <section className="flex min-h-0 min-w-0 flex-col">
             {begins && <Begin files={files} onDone={() => setBegins(false)} />}
             {theirs && (
@@ -159,12 +182,18 @@ export default function Project({ files, names, live, onClose }: { files: OpenFi
               </div>
             )}
             <div className="min-h-0 flex-1">
-              {file && talks && plays ? <Script key={file.path} text={file.text} names={called} fixed={file.fixed} goal={files.goal} onText={(text) => { files.type(text); files.refresh() }} onLine={(line) => { asPlay(false); void files.look(file.path, line) }} />
+              {file && reads ? (
+                <Script key={file.path} text={file.text} names={called} fixed={file.fixed} goal={files.goal} onText={write} onLine={toText}>
+                  {known && own && <Quests text={file.text} known={known} told={own} source={file.path.slice('stories/'.length)} of={{ fixed: file.fixed, onText: write, onLine: toText, onOpen: (source, at) => void files.look(`stories/${source.replaceAll('\\', '/')}`, at) }} />}
+                </Script>
+              )
                 : file ? <CodeText key={`${file.path} ${file.saved === null}`} path={file.path} text={file.text} fixed={file.fixed} problems={problems} goal={files.goal} onText={(text) => files.type(text)} onLine={(line) => { files.line = line }} onSave={() => void files.save()} onFollow={(name) => void files.follow(name)} onUses={setWords} />
-                : <div className="grid h-full content-center justify-items-center gap-2 p-6 text-center text-dim"><p className="text-lg">Everything your game is made of, as text.</p><p>Pick a file on the left, or search for words that somebody says.</p></div>}
+                : <div className="grid h-full content-center justify-items-center gap-2 p-6 text-center text-dim"><p className="text-lg">Everything your game is made of, as text.</p><p>{files.shelf === 'quests' ? 'Pick a quest on the left, or begin a new one.' : 'Pick a file on the left, or search for words that somebody says.'}</p></div>}
             </div>
-            {problems.length > 0 && <Faults files={files} problems={problems} />}
-            <p role="status" className="flex-none truncate border-t border-line px-3 py-1 text-sm text-dim">{news ?? (later ? 'Your game shows changes here after the next "pnpm studio".'  : talks && plays ? (file.fixed ? 'A conversation as a play.' : 'Click on what somebody says to change it. Ctrl + S saves.') : 'Ctrl + click or F12: where a name is defined. Shift + F12: where it is used. Ctrl + F: search in this file.')}</p>
+            {problems.length > 0 && (reads && !problems.some((it) => it.stops)
+              ? <details key={file!.path} className="flex-none border-t border-line"><summary className="cursor-pointer px-3 py-1 text-sm"><span aria-hidden className="mr-1.5 inline-block size-2 rounded-full bg-[#d9b45f]" />{problems.length === 1 ? 'One thing is still open' : `${problems.length} things are still open`}</summary><Faults files={files} problems={problems} /></details>
+              : <Faults files={files} problems={problems} />)}
+            <p role="status" className="flex-none truncate border-t border-line px-3 py-1 text-sm text-dim">{news ?? (later ? 'Your game shows changes here after the next "pnpm studio".'  : reads ? (file!.fixed ? 'To read, without the text of the file.' : 'Click on any words to change them. Ctrl + Z takes back, Ctrl + S saves.') : 'Ctrl + click or F12: where a name is defined. Shift + F12: where it is used. Ctrl + F: search in this file.')}</p>
           </section>
         </div>
       </div>

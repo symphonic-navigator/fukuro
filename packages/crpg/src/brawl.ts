@@ -12,6 +12,7 @@ import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { Draft, freePlace, marching, placeOfSquare, sideOf, walkerOf, type Brawl, type RunDeps, type RunEvent } from './run.ts'
 import { enmities, fellows, fightSide, HEROES, isFoe, isOurs, joins } from './sides.ts'
 import type { StoryWorld } from './story.ts'
+import { isElsewhere } from './elsewhere.ts'
 import { visible, withTheirs } from './tale.ts'
 
 /** Whoever is this close is in it right away, in feet. */
@@ -273,7 +274,7 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
   const { places } = withPositions(before, fought, deps)
   const outcome = fought.encounter?.outcome ?? null
   const gone = fought.encounter?.gone ?? []
-  const party = withPets(before.game, before.game.party.filter((m) => m.as !== 'reserve').map((m) => m.creature))
+  const party = withPets(before.game, before.game.party.filter((m) => m.as !== 'reserve' && !isElsewhere(before, m.creature)).map((m) => m.creature))
   const { leftBehind } = settingsOf(deps)
   const { state } = change(fought, content, (w) => {
     const left = outcome === 'fled' ? party.filter((id) => w.state.creatures[id] && !gone.includes(id) && !w.creature(id).dead && (w.hp(id) < 1 || w.has(id, 'feature.collapsed'))) : []

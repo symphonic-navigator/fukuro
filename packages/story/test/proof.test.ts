@@ -203,6 +203,12 @@ describe('read', () => {
     expect(errors(check(planned).problems)).toEqual([])
     expect(check(planned).problems.map((p) => p.severity)).toContain('note')
   })
+  it('takes a planned quest that cannot be finished as a note as well', () => {
+    const planned = option('to: hello').concat(quest('not-built-yet: true\nstages: [{ id: s~stage1, objectives: [{ id: o~objec1, text: O, done: { state: state.w } }] }]\noutcomes: [{ id: ok }]\n'), '---\n{ id: state.w, summary: W., owner: world }')
+    const mine = (yaml: string) => check(yaml).problems.filter((p) => p.code === 'silently-lost').map((p) => p.severity)
+    expect(mine(planned)).toEqual(['note'])
+    expect(mine(planned.replace('not-built-yet: true\n', ''))).toEqual(['error'])
+  })
 })
 
 describe('playthroughs', () => {

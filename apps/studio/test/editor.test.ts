@@ -288,3 +288,140 @@ test('nobody asks for somebody who has been removed', () => {
   editor.remove()
   expect(editor.scene).toMatchObject({ patrols: [], groups: [], places: [{ post: [] }] })
 })
+
+test('a way to another scene is put down, moved, and removed again', () => {
+  const editor = make()
+  editor.use({ type: 'passage', to: 'cave', name: 'The cave' })
+  editor.click(at(5.5, 5.5))
+  expect(editor.scene.passages).toEqual([{ key: 'to-cave', name: 'The cave', at: [5.5, 5.5], to: 'cave' }])
+  editor.select({ kind: 'passage', index: 0 })
+  editor.select(null)
+  expect(editor.press(at(5.5, 5.5), null)).toBe(true)
+  editor.point(at(7.5, 6.5))
+  editor.release()
+  expect(editor.scene.passages[0]!.at).toEqual([7.5, 6.5])
+  editor.remove()
+  expect(editor.scene.passages).toEqual([])
+})
+
+const camp = () => new Editor(content, catalog, SceneSchema.parse({
+  name: 'Camp', size: [12, 10],
+  creatures: [{ key: 'orc', monster: 'creature.orc', at: [2, 2] }, { key: 'wolf', monster: 'creature.wolf', at: [3, 3], belongsTo: 'orc' }, { key: 'ogre', monster: 'creature.ogre', at: [9, 8] }],
+  props: [{ asset: 'prop.table', at: [2.25, 3.75] }, { asset: 'prop.table', at: [8, 8] }],
+  walls: [{ asset: 'wall.stone', from: [1, 1], to: [4, 1] }, { asset: 'wall.stone', from: [1, 1], to: [11, 1] }],
+  objects: [{ kind: 'door', key: 'gate', asset: 'door.oak', from: [1, 4], to: [2, 4] }, { kind: 'lever', key: 'winch', at: [3.5, 1.5], does: [{ set: 'gate', to: 'open' }] }],
+  places: [{ key: 'post', means: ['hold'], at: [2, 2], size: [2, 2], post: ['orc'] }],
+  patrols: [{ key: 'round', who: ['wolf'], points: [{ at: [3, 3] }, { at: [4, 3] }] }],
+}))
+/** A frame on the ground. */
+const box = (x0: number, y0: number, x1: number, y1: number) => (x: number, y: number) => x >= x0 && x <= x1 && y >= y0 && y <= y1
+test('a frame chooses what lies in it as a whole', () => {
+  const editor = camp()
+  editor.frame(box(0, 0, 5, 5))
+  // Not the long wall, and nothing that only the map shows.
+  expect(editor.several).toEqual([{ kind: 'creature', key: 'orc' }, { kind: 'creature', key: 'wolf' }, { kind: 'wall', index: 0 }, { kind: 'prop', index: 0 }, { kind: 'object', index: 0 }, { kind: 'object', index: 1 }])
+  expect(editor.selection).toBeNull()
+  editor.frame(box(0, 0, 5, 5), { drawn: true })
+  expect(editor.several.map((it) => it.kind)).toEqual(expect.arrayContaining(['place', 'patrol']))
+  editor.frame(box(7, 7, 8.2, 8.2))
+  expect(editor.selection).toEqual({ kind: 'prop', index: 1 })
+  expect(editor.several).toEqual([])
+  editor.frame(box(9, 8, 10, 9), { also: editor.chosen })
+  expect(editor.several).toEqual([{ kind: 'prop', index: 1 }, { kind: 'creature', key: 'ogre' }])
+  editor.select(null)
+  expect(editor.several).toEqual([])
+})
+test('several things move together, by whole squares, in one step', () => {
+  const editor = camp()
+  const before = editor.scene
+  editor.frame(box(0, 0, 5, 5), { drawn: true })
+  const { several } = editor
+  expect(editor.press(at(2.5, 2.5), editor.prepared.ids['orc']!)).toBe(true)
+  editor.point(at(4.6, 4.4))
+  editor.point(at(5.4, 4.6))
+  editor.release()
+  const { creatures, props, walls, objects, places, patrols } = editor.scene
+  expect(creatures.map((c) => c.at)).toEqual([[5, 4], [6, 5], [9, 8]])
+  expect(props.map((p) => p.at)).toEqual([[5.25, 5.75], [8, 8]])
+  expect(walls[0]).toMatchObject({ from: [4, 3], to: [7, 3] })
+  expect(walls[1]).toMatchObject({ from: [1, 1] })
+  expect(objects).toMatchObject([{ from: [4, 6], to: [5, 6] }, { at: [6.5, 3.5] }])
+  expect(places[0]!.at).toEqual([5, 4])
+  expect(patrols[0]!.points.map((p) => p.at)).toEqual([[6, 5], [7, 5]])
+  expect(editor.several).toEqual(several)
+  // As far as the scene goes, and not out of shape.
+  editor.press(at(5.5, 4.5), editor.prepared.ids['orc']!)
+  editor.point(at(-20.5, 4.5))
+  editor.release()
+  expect(editor.scene.walls[0]).toMatchObject({ from: [0, 3], to: [3, 3] })
+  expect(editor.scene.creatures[0]!.at).toEqual([1, 4])
+  editor.undo()
+  editor.undo()
+  expect(editor.scene).toEqual(before)
+  expect(editor.canUndo).toBe(false)
+})
+test('one of several, clicked without a move, is meant alone', () => {
+  const editor = camp()
+  editor.frame(box(0, 0, 5, 5))
+  editor.press(at(2.5, 2.5), editor.prepared.ids['orc']!)
+  editor.release()
+  expect(editor.creature?.key).toBe('orc')
+  expect(editor.several).toEqual([])
+  expect(editor.canUndo).toBe(false)
+})
+test('Shift + click adds and takes out, and the tool does the same', () => {
+  const editor = camp()
+  const [orc, ogre] = [editor.prepared.ids['orc']!, editor.prepared.ids['ogre']!]
+  expect(editor.toggle(at(2.5, 2.5), orc)).toBe(true)
+  expect(editor.creature?.key).toBe('orc')
+  editor.toggle(at(9.5, 8.5), ogre)
+  expect(editor.several).toHaveLength(2)
+  expect(editor.holds(at(9.5, 8.5), ogre)).toBe(true)
+  editor.toggle(at(2.5, 2.5), orc)
+  expect(editor.creature?.key).toBe('ogre')
+  expect(editor.toggle(at(6.5, 6.5), null)).toBe(false)
+  editor.use({ type: 'several' })
+  expect(editor.creature?.key).toBe('ogre')
+  editor.frame(box(0, 0, 5, 5))
+  expect(editor.tool.type).toBe('several')
+  expect(editor.press(at(6.5, 6.5), null)).toBe(false)
+  editor.press(at(2.5, 2.5), orc)
+  editor.release()
+  expect(editor.several.some((it) => it.kind === 'creature' && it.key === 'orc')).toBe(false)
+  expect(editor.several).toHaveLength(5)
+})
+test('several things go in one step, with everything that asked for them', () => {
+  const editor = camp()
+  const before = editor.scene
+  editor.choose([{ kind: 'creature', key: 'orc' }, { kind: 'creature', key: 'wolf' }, { kind: 'wall', index: 0 }, { kind: 'wall', index: 1 }, { kind: 'object', index: 0 }, { kind: 'patrol', index: 0 }])
+  editor.remove()
+  expect(editor.scene).toMatchObject({ walls: [], patrols: [], places: [{ post: [] }], objects: [{ key: 'winch', does: [] }], creatures: [{ key: 'ogre' }] })
+  expect(editor.chosen).toEqual([])
+  editor.undo()
+  expect(editor.scene).toEqual(before)
+})
+test('copies of several things keep to each other', () => {
+  const editor = camp()
+  editor.choose([{ kind: 'creature', key: 'orc' }, { kind: 'creature', key: 'wolf' }, { kind: 'object', index: 0 }, { kind: 'object', index: 1 }, { kind: 'place', index: 0 }])
+  editor.duplicate()
+  expect(editor.several).toHaveLength(5)
+  expect(editor.scene.creatures.slice(3)).toMatchObject([{ key: 'orc-2', at: [3, 3] }, { key: 'wolf-2', at: [4, 4], belongsTo: 'orc-2' }])
+  expect(editor.scene.objects.slice(2)).toMatchObject([{ key: 'gate-2', from: [2, 5] }, { key: 'winch-2', does: [{ set: 'gate-2' }] }])
+  expect(editor.scene.places[1]).toMatchObject({ key: 'post-2', post: ['orc-2'] })
+  editor.undo()
+  expect(editor.chosen).toEqual([])
+  // What stays behind is not cut out either.
+  editor.choose([{ kind: 'prop', index: 0 }, { kind: 'patrol', index: 0 }])
+  expect(editor.cut()).toBe(true)
+  expect(editor.scene.props).toHaveLength(1)
+  expect(editor.scene.patrols).toHaveLength(1)
+})
+test('copies come to the floor somebody works on, and stay as far above each other', () => {
+  const editor = new Editor(content, catalog, SceneSchema.parse({ name: 'Tower', size: [12, 10], props: [{ asset: 'prop.table', at: [2, 2] }, { asset: 'prop.table', at: [2, 2], height: 10 }], floors: [{ at: [2, 2], size: [2, 2], height: 10 }] }))
+  editor.choose([{ kind: 'prop', index: 0 }, { kind: 'prop', index: 1 }, { kind: 'floor', index: 0 }])
+  editor.copy()
+  editor.lookAt(20)
+  editor.paste({ x: 7, y: 7 })
+  expect(editor.scene.props.slice(2)).toMatchObject([{ at: [7, 7], height: 20 }, { at: [7, 7], height: 30 }])
+  expect(editor.scene.floors[1]).toMatchObject({ at: [7, 7], height: 30 })
+})

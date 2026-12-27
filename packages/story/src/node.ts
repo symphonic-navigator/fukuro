@@ -7,7 +7,7 @@ import { isMap, isScalar, isSeq, parseAllDocuments, type ParsedNode, type Scalar
 import { readContent, type RawDefinition, type StoryContent } from './content.ts'
 import type { AnyHook } from './hooks.ts'
 import type { Host, Vocabulary } from './host.ts'
-import { keyOf, nameOf, PERMANENT } from './names.ts'
+import { keyOf, nameOf, PERMANENT, stamped } from './names.ts'
 import type { Problem } from './problems.ts'
 import { newWorld, referenceHost, type WorldInput } from './testing.ts'
 import { parseDefinitions } from './yaml.ts'
@@ -55,8 +55,7 @@ export async function loadProject(folder: string): Promise<Project> {
   return { folder, content, problems, host, casts }
 }
 
-const LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789'
-const randomStamp = (): string => Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('')
+const randomStamp = (): string => keyOf(stamped('', randomInt))
 const STAMPED = ['nodes', 'options', 'lines', 'objectives', 'stages', 'lock-outs', 'add', 'by', 'stock']
 const REFERS = ['option', 'objective', 'node', 'remove', 'choose']
 

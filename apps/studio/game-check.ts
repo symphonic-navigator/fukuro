@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { existsSync } from 'node:fs'
 import { BASE_ASSETS } from '@fukuro/assets-base'
-import type { Finding, Scene } from '@fukuro/crpg'
+import { journeyFaults, type Finding, type Scene } from '@fukuro/crpg'
 import { Catalog } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
@@ -12,7 +12,7 @@ import { codeIn } from './code-folder.ts'
 import type { GameFolder } from './game-folder.ts'
 import { musicFolderProblems, scriptsIn } from './music-folder.ts'
 import { readScenes } from './scenes-folder.ts'
-import { among, checkScene, factionsIn } from './src/scene-check.ts'
+import { among, checkScene, factionsIn, scenesIn } from './src/scene-check.ts'
 import { readScene } from './src/scene-file.ts'
 import { itemsOfStories, Library, type StoryFolder } from './src/story/library.ts'
 import { storyNames } from './stories-plugin.ts'
@@ -61,7 +61,9 @@ export async function sceneProblems(game: GameFolder, hint: (text: string) => vo
 
   const scripts = await scriptsIn(game.music)
 
-  const problemsOf = (scene: Scene, name: string): string[] => checkScene(scene, { content, library, catalog, scripts, code }).flatMap(({ line: text, ...it }) => {
+  const others = scenesIn(() => sceneFiles, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null })
+  const journeys = Object.entries(library.folders).flatMap(([name, { definitions }]) => definitions.flatMap(({ data, source }) => journeyFaults(data, others, source ? `stories/${source.replaceAll('\\', '/')}` : `stories/${name}`)))
+  const problemsOf = (scene: Scene, name: string): string[] => checkScene(scene, { content, library, catalog, scripts, code, scenes: others }, name).flatMap(({ line: text, ...it }) => {
     const line = `scenes/${name}.yaml: ${text}`
     if (it.code !== 'other') found({ ...it, scene: name, line })
     if (it.severity === 'fault') return [text]
@@ -70,7 +72,7 @@ export async function sceneProblems(game: GameFolder, hint: (text: string) => vo
   })
   const scenes = Object.keys(sceneFiles)
   for (const screen of code.screens) if (screen.scene !== undefined && !scenes.includes(screen.scene)) codeProblems.push(`code: the screen "${screen.name}" wants the scene "${screen.scene}", which is not there.${among(scenes)}`)
-  return [...codeProblems, ...musicFolderProblems(game.music, scripts), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
+  return [...codeProblems, ...journeys, ...musicFolderProblems(game.music, scripts), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
     const read = readScene(text, content)
     return (read.ok ? problemsOf(read.scene, name) : [read.problem]).map((problem) => `scenes/${name}.yaml: ${problem}`)
   })]

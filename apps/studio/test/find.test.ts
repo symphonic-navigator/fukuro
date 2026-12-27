@@ -60,7 +60,8 @@ test('things are carried to another scene, under a key that is free there', () =
     editor.paste({ x: 6, y: 7 })
     expect(editor.scene[list]).toHaveLength(2)
   }
-  expect(editor.scene.walls[1]).toMatchObject({ from: [6.5, 7], to: [10, 7] })
+  // There is no room for all of it from there on. It moves back and keeps its length.
+  expect(editor.scene.walls[1]).toMatchObject({ from: [6, 7], to: [10, 7] })
   editor.undo()
   expect(editor.dirty).toBe(false)
   editor.select({ kind: 'object', index: 0 })

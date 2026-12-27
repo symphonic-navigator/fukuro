@@ -48,7 +48,7 @@ Use this for what a player sees before, between and after the scenes: title, int
    {screen.can('continue') && <button onClick={() => screen.do('continue')}>Continue</button>}
    ```
 
-   The actions are `new-game`, `continue`, `load`, `settings` and `quit`. On `pause`, `continue` goes on and `quit` leads to the title. `screen.go('credits')` opens another screen, `screen.done()` ends this one: back to the one before it, or on in the game.
+   The actions are `new-game`, `continue`, `load`, `settings`, `quit`, `install` (onto the home screen) and `update` (start a new version that is ready). On `pause`, `continue` goes on and `quit` leads to the title. `screen.go('credits')` opens another screen, `screen.done()` ends this one: back to the one before it, or on in the game.
 
 4. Let text roll with the clock of the program, as `code/screens/credits.tsx` does:
 
@@ -70,7 +70,7 @@ The check says when a screen names a scene, show or look that is not there.
 ## Pitfalls
 
 - Every screen but the title needs a way out for a finger: a button that calls `screen.done()`, or an end of its own. Escape and a controller always lead out.
-- Offer `load` and `settings` on your own title as well. Without them nobody finds the saves and the options there.
+- Offer `load`, `settings`, `install` and `update` on your own title as well. Without them nobody finds the saves and the options there, or gets the game onto the home screen. `install` and `update` come and go while the title shows, so ask `screen.can` each time it is drawn.
 - Use `<button>`, then a controller walks through them by itself.
 - Begin the file with `/** @jsxImportSource @fukuro/game */`, as in [add-a-panel.md](add-a-panel.md).
 - Creatures of the scene stand there as in a picture, without rings and health bars. Nobody acts.

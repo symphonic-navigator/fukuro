@@ -1,6 +1,6 @@
 # Add a quest
 
-Use this when the player should have something to do that the journal remembers, with a beginning, an end, and an answer to every way it can go wrong.
+Use this when the player should have something to do that the journal remembers, with a beginning, an end, and an answer to every way it can go wrong. With clicks instead of YAML: [write-a-quest-in-the-studio.md](write-a-quest-in-the-studio.md).
 
 ## Files
 

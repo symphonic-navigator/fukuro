@@ -1,6 +1,6 @@
 // A scene as data: what stands where. Coordinates count squares, (0, 0) is the outer corner of the first one,
 // heights count feet, and nothing has to sit on the grid. The ground and the squares of a fight are worked out from the shapes.
-import { addHero, addItem, addMonster, BAG, change, container, COPPER, execute, hide, placeFor, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, karmicDice, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type World } from '@fukuro/rules'
+import { addHero, addItem, addMonster, BAG, change, container, COPPER, execute, hide, placeFor, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, karmicDice, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type Taken, type World } from '@fukuro/rules'
 import { PortraitSchema } from '@fukuro/portraits'
 import { z } from 'zod'
 import { cutSquares, LIGHTS } from '@fukuro/world'
@@ -92,6 +92,24 @@ export const SceneSpotSchema = z.strictObject({
   opens: z.string().regex(/^(dialogue|place)\./),
 })
 export type SceneSpot = z.infer<typeof SceneSpotSchema>
+
+/** A way to another scene. The party walks up to it, the picture goes dark, and they arrive over there. */
+export const ScenePassageSchema = z.strictObject({
+  key: z.string().min(1),
+  /** What players read, such as "Into the forest". */
+  name: z.string().min(1),
+  at: Where,
+  height: Height,
+  /** The file of the other scene, without ".yaml". */
+  to: z.string().min(1),
+  /** Where they arrive: the key of a passage, a spot or a camp over there. Without it, at the passage that leads back here. */
+  arrive: z.string().min(1).optional(),
+  /** The key of a door or trapdoor that has to be open. */
+  through: z.string().optional(),
+  /** The key of a secret. Nobody sees the way before the heroes have found that. */
+  secret: z.string().optional(),
+})
+export type ScenePassage = z.infer<typeof ScenePassageSchema>
 
 /** Where the party can rest or choose who comes along, if the scene asks for a camp. */
 export const SceneCampSchema = z.strictObject({
@@ -317,6 +335,8 @@ export const SceneSchema = z.strictObject({
   secrets: z.array(SceneSecretSchema).default([]),
   spots: z.array(SceneSpotSchema).default([]),
   camps: z.array(SceneCampSchema).default([]),
+  /** Ways to other scenes. */
+  passages: z.array(ScenePassageSchema).default([]),
   /** Where the party can rest. With "camps" it can go to the camp from anywhere, and back. Without it the settings decide: anywhere. */
   rest: z.enum(WHEREABOUTS).optional(),
   /** Where the player chooses who comes along. Without it the settings decide: at camps. */
@@ -362,21 +382,33 @@ export function prepare(scene: Scene, content: Content, options: { seed?: number
   const { state, result } = change(start, content, (w) => place(w, scene, content, {}))
   return { state, ...result }
 }
-/** Adds everyone who isn't there yet. */
-function place(w: World, scene: Scene, content: Content, ids: Record<string, string>): Omit<Prepared, 'state'> {
+/** The side an entry is on when the scene begins by itself. */
+const sideAtFirst = (entry: SceneCreature): string => entry.side ?? (entry.character ? 'bystanders' : entry.hero ? 'heroes' : 'monsters')
+/** The party a scene brings along to be played by itself, with their pets. Whoever comes from elsewhere is a party already. */
+export function ownParty(scene: Scene): Set<string> {
+  const mine = new Set(scene.creatures.filter((c) => sideAtFirst(c) === 'heroes').map((c) => c.key))
+  for (let grown = true; grown;) {
+    const more = scene.creatures.filter((c) => !mine.has(c.key) && c.belongsTo !== undefined && mine.has(c.belongsTo))
+    for (const c of more) mine.add(c.key)
+    grown = more.length > 0
+  }
+  return mine
+}
+/** Adds everyone who isn't there yet. `without`: entries that stay out. `taken`: IDs that belong to somebody elsewhere. */
+export function place(w: World, scene: Scene, content: Content, ids: Record<string, string>, { without, taken }: { without?: ReadonlySet<string>; taken?: Taken } = {}): Omit<Prepared, 'state'> {
   const gear: Prepared['gear'] = {}
   const nameOf = numberDuplicates(scene.creatures.map((entry) => entry.name ?? entry.hero?.name ?? (entry.monster ? content.creature(entry.monster).name : entry.key)))
   for (const [index, entry] of scene.creatures.entries()) {
-    if (ids[entry.key]) continue
+    if (ids[entry.key] || without?.has(entry.key)) continue
     const name = { name: nameOf[index]! }
     const had = new Set(Object.keys(w.state.items))
     const side = entry.side ?? (entry.character ? 'bystanders' : undefined)
     const controller = entry.controller ?? (side === 'bystanders' ? 'ai' : undefined)
     if (entry.hero) {
-      ids[entry.key] = addHero(w, { ...entry.hero, ...name, side: side ?? 'heroes', controller: controller ?? ((side ?? 'heroes') === 'heroes' ? 'player' : 'ai') } as HeroSpec)
+      ids[entry.key] = addHero(w, { ...entry.hero, ...name, side: side ?? 'heroes', controller: controller ?? ((side ?? 'heroes') === 'heroes' ? 'player' : 'ai') } as HeroSpec, taken)
       if ((side ?? 'heroes') === 'heroes') joinParty(w, ids[entry.key]!, entry.reserve ? 'reserve' : 'active')
     } else if (entry.monster) {
-      ids[entry.key] = addMonster(w, entry.monster, { ...name, side: side ?? 'monsters', controller: controller ?? 'ai', ...(entry.equipment ? { equipment: entry.equipment } : {}) })
+      ids[entry.key] = addMonster(w, entry.monster, { ...name, side: side ?? 'monsters', controller: controller ?? 'ai', taken, ...(entry.equipment ? { equipment: entry.equipment } : {}) })
     }
     const id = ids[entry.key]
     if (id === undefined) continue
