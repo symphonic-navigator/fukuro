@@ -55,7 +55,7 @@ export function Foot({ studio, children, plain = false, silent = plain }: { stud
     <div className="g-foot" data-plain={plain || undefined}>
       {children}
       {keys && !studio.tale?.talk && !studio.tale?.asking
-        ? <div className="ui-caps" data-ui-skip>{keys.map(({ key, words, does }) => <button key={key} type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => does(studio)}><kbd className="ui-key">{key}</kbd><span>{key === 'R' || key === 'C' ? `Hold: ${words}` : words}</span></button>)}{studio.menu && <button type="button" tabIndex={-1} onClick={() => studio.menu!.toggle()}><kbd className="ui-key">Esc</kbd><span>Pause</span></button>}</div>
+        ? <div className="ui-caps" data-ui-skip>{keys.map(({ key, words, does }) => <button key={key} type="button" data-key={key} tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => does(studio)}><kbd className="ui-key">{key}</kbd><span>{(key === 'R' || key === 'C') && <i>Hold: </i>}{words}</span></button>)}{studio.menu && <button type="button" tabIndex={-1} onClick={() => studio.menu!.toggle()}><kbd className="ui-key">Esc</kbd><span>Pause</span></button>}</div>
         : <Hints hints={pad.active ? pad.hints : forMouse(pad.hints)} type={pad.type} holding={pad.holding} words={pad.active && pad.hud && !silent ? pad.words : null} onPress={press ? (control: Control, hold) => press(control, hold) : undefined} />}
     </div>
   )

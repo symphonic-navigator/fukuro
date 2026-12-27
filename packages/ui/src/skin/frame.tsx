@@ -77,11 +77,14 @@ export function Cap({ name, type, held = false, always = false }: { name: Contro
 }
 /** What the buttons do here. Whoever has a mouse can click it. */
 export function Hints({ hints, type, holding, words, onPress }: { hints: Hint[]; type: PadType; holding?: Control | null | undefined; words?: { text: string; bad: boolean } | null | undefined; onPress?: ((control: Control, hold: boolean) => void) | undefined }) {
+  const hand = useHand()
   return (
     <div className="ui-caps" aria-label="What the buttons do" data-ui-skip>
       {words?.text && <span className="ui-caps-words" data-bad={words.bad || undefined}>{words.text}</span>}
       {hints.map((h) => {
         const stick = h.controls.length > 1 || /stick|dpad/.test(h.controls[0]!)
+        // Nothing to press, and no key that does it: then it says nothing.
+        if (hand !== 'pad' && stick && !h.controls.some((c) => KEY_NAMES[c])) return null
         return (
           <button type="button" tabIndex={-1} key={h.controls.join() + h.words} disabled={stick || !onPress} onMouseDown={(event) => event.preventDefault()} onClick={() => onPress?.(h.controls[0]!, h.hold)}>
             {h.controls.map((c) => <Cap key={c} name={c} type={type} held={h.hold} />)}<span data-holding={(h.hold && holding && h.controls.includes(holding)) || undefined}>{h.hold ? `Hold: ${h.words}` : h.words}</span>

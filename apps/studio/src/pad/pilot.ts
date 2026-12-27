@@ -124,10 +124,10 @@ export class Pilot {
     // After a press other things may be possible already.
     this.#studio.setPad({ hints: hintsOf(resolve(this.#layers())), holding: this.#runner.holding === 'y' ? 'y' : null, slot: this.#studio.pad.hud ? this.#slot() : null, words: this.#studio.pad.hud && this.#slot() === null ? this.#focus.words : null })
   }
-  /** In a conversation: something to skip, to read on, or a single answer. */
+  /** In a conversation: something to skip, to read on, or a single answer. After a night or a fight: a single button. */
   get #oneWay(): boolean {
     const tale = this.#studio.tale
-    return Boolean(tale?.talk && (tale.busy || tale.readOn || tale.talk.view.options.length === 1))
+    return Boolean(tale?.talk && (tale.busy || tale.readOn || tale.talk.view.options.length === 1)) || document.querySelectorAll(`${ENDING} button`).length === 1
   }
   /** Somebody took the mouse. */
   #rest(): void {

@@ -138,7 +138,7 @@ export class Studio {
   /** The look of the interface until a story changes it. Null: the usual one. */
   readonly interface: string | null = game.interface ?? null
   /** The panel beside the fight. */
-  side: Side = matchMedia('(min-width: 900px)').matches ? 'log' : null
+  side: Side = null
   stage: Stage | null = null
   album = new Album(null)
   readonly speaker = new Speaker({

@@ -24,6 +24,8 @@ span.ui-frame { display: block; }
 .ui-side, .ui-side > i { position: absolute; inset: 0; }
 .ui-side > .art { inset: calc(var(--out) * -1); border: solid transparent; border-width: var(--b); border-image: var(--img) var(--slice) / var(--b) round; }
 .ui-frame-big { --img: none; --out: calc(1.35 * var(--u)); --b: calc(6.2 * var(--u)); --slice: 240; }
+/* Little height: a thinner frame, and more of the page. */
+[data-room~=low] .ui-frame-big { --out: calc(0.85 * var(--u)); --b: calc(3.9 * var(--u)); }
 .ui-frame-small { --out: calc(0.55 * var(--u)); --b: calc(2.5 * var(--u)); --slice: 96; }
 .ui-side > .cloth { background: var(--cloth) 0 0 / calc(22 * var(--u)); }
 .ui-frame-plank > .ui-skin > .ui-side > .art { inset: calc(-0.1 * var(--u)) calc(-0.35 * var(--u)); border-width: 0 calc(1.5 * var(--u)); border-image: var(--img) 0 60 fill / 0 calc(1.5 * var(--u)) stretch; }
@@ -32,7 +34,7 @@ span.ui-frame { display: block; }
 .ui-frame-rule > .ui-skin > .ui-side > .art { inset: 0; border: 0; background: var(--img) center / auto 100% no-repeat; }
 /* 27 units: the same number is in lamp.ts. */
 .ui-side > .lit { -webkit-mask-image: radial-gradient(circle calc(27 * var(--u)) at calc(var(--lx, -999px) + var(--mo)) calc(var(--ly, -999px) + var(--mo)), #000 12%, #0008 45%, transparent); mask-image: radial-gradient(circle calc(27 * var(--u)) at calc(var(--lx, -999px) + var(--mo)) calc(var(--ly, -999px) + var(--mo)), #000 12%, #0008 45%, transparent); --mo: 0px; }
-.ui-frame-big > .ui-skin > .ui-side > .lit { --mo: calc(1.35 * var(--u)); } .ui-frame-small > .ui-skin > .ui-side > .lit { --mo: calc(0.55 * var(--u)); }
+.ui-frame-big > .ui-skin > .ui-side > .lit { --mo: var(--out); } .ui-frame-small > .ui-skin > .ui-side > .lit { --mo: calc(0.55 * var(--u)); }
 /* The seam of a look with two sides. */
 .ui-frame[data-cut='0'] > .ui-skin > [data-half='1'], .ui-frame[data-cut='1'] > .ui-skin > [data-half='0'], .ui-frame:not([data-cut=both]) > .ui-skin > .ui-seam { display: none; }
 .ui-frame[data-cut=both] > .ui-skin > [data-half='0'] { clip-path: var(--cut-0); } .ui-frame[data-cut=both] > .ui-skin > [data-half='1'] { clip-path: var(--cut-1); }
@@ -95,7 +97,7 @@ span.ui-frame { display: block; }
 .ui-spoke > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 100%; }
 .ui-spoke[data-on] { color: #fff; } .ui-spoke[data-off] { opacity: .5; }
 .ui-spoke[data-pad-on]::before { content: ''; position: absolute; inset: -8%; border-radius: 50%; border: calc(0.18 * var(--u)) solid var(--lamp); background: #ffcf7a30; }
-.ui-hub { position: absolute; inset: 33%; display: grid; place-content: center; justify-items: center; gap: .3em; text-align: center; line-height: 1.15; pointer-events: none; } .ui-hub b { font: 500 1.7em / 1 var(--title); } .ui-hub [data-bad] { color: var(--bad); }
+.ui-hub { position: absolute; inset: 33%; display: grid; place-content: center; justify-items: center; gap: .3em; text-align: center; line-height: 1.15; font-size: max(3.2cqw, 1em); pointer-events: none; } .ui-hub b { font: 500 1.7em / 1 var(--title); } .ui-hub [data-bad] { color: var(--bad); }
 
 /* ---- the older parts, in the light of the lamp ---- */
 .gui .btn { min-height: calc(2.6 * var(--u)); padding: calc(0.3 * var(--u)) calc(1 * var(--u)); gap: calc(0.5 * var(--u)); border: 0; border-radius: calc(0.35 * var(--u)); background: #ffffff14; font-weight: 700; font-size: calc(1.1 * var(--u)); }
