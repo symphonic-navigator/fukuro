@@ -28,6 +28,7 @@ export function checkStory<W>(content: StoryContent, { host, casts, budget = DEF
   const report: StoryReport = { problems, quests: [], playthroughs: [] }
   const uncovered = (verdict: 'not covered'): StoryReport => ({ ...report, quests: content.all('quest').flatMap((q) => Object.keys(casts).map((cast) => ({ quest: q.id, cast, verdict, situations: 0, samples: 0, problems: 0 }))) })
   // Nothing can be played while something is missing. What is only planned is left out.
+  const later = new Set(allDefinitions(content).filter((d) => d['not-built-yet']).map((d) => d.id))
   const planned = new Set(problems.filter((p) => p.severity === 'note' && p.id !== undefined).map((p) => p.id!))
   const playable = planned.size === 0 ? content : new StoryContent(allDefinitions(content).filter((d) => !planned.has(d.id)), content.settings, content.vocabulary, [...content.hooks.values()], content.sources)
   if (problems.some((p) => p.severity === 'error') || (planned.size > 0 && checkContent(playable).some((p) => p.severity === 'error'))) return uncovered('not covered')
@@ -36,7 +37,7 @@ export function checkStory<W>(content: StoryContent, { host, casts, budget = DEF
     if (problems.some((q) => q.code === p.code && q.id === p.id)) return
     const source = p.id === undefined ? undefined : content.sources.get(p.id)
     const line = source?.line?.([])
-    problems.push({ ...p, ...(p.id !== undefined && planned.has(p.id) ? { severity: 'note' as const } : {}), ...(source?.source === undefined ? {} : { file: source.source }), ...(line === undefined ? {} : { line }) })
+    problems.push({ ...p, ...(p.id !== undefined && later.has(p.id) ? { severity: 'note' as const } : {}), ...(source?.source === undefined ? {} : { file: source.source }), ...(line === undefined ? {} : { line }) })
   }
   const nodes = new Set<string>()
   const options = new Set<string>()

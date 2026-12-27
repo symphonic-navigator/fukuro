@@ -9,7 +9,7 @@ import stories from 'virtual:stories'
 import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } from '@fukuro/blackbox'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS } from '@fukuro/assets-heroes'
-import { BarSchema, begin, groundOf, isDirected, openStory, partsNow, prepare, prepareNext, type Bar, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { BarSchema, begin, groundOf, isDirected, itemsForStory, openStory, partsNow, prepare, prepareNext, type Bar, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { openCode } from '@fukuro/game'
 import type { Story } from '@fukuro/story'
 import { sceneView } from './game/scene-view.ts'
@@ -54,6 +54,8 @@ let worker: Helper | null = null
 /** A worker thinks and looks for long ways, so that the picture never waits for either. Without one, all of that happens here. */
 const helping = (): Helper => (worker ??= helper(() => new MindWorker() as Line, rules, { gone: (why) => console.warn(`Thinking happens on the main thread: ${why}.`) }))
 export const library = new Library(stories, content)
+/** The items of the rules, as any story can name them. */
+export const storyThings = itemsForStory(content)
 export const code = openCode(gameCode.code, {
   has: (name) => Object.hasOwn(gameCode.files, name),
   file: async (name) => { if (!Object.hasOwn(gameCode.files, name)) throw new Error(`there is no file "${name}" in code/files`); return bytesOf(await gameCode.files[name]!()) },
@@ -254,6 +256,15 @@ export class Studio {
   showStory(id: string, words = `id: ${id}`): void {
     const file = this.sourceOf(id)
     if (file) void this.files?.show(file, words)
+  }
+  /** The list of quests, or the page of one. */
+  showQuests(id?: string, story?: string): void {
+    const { files } = this
+    if (!files) return
+    files.shelf = 'quests'
+    const source = id === undefined ? undefined : library.folders[story ?? '']?.definitions.find((it) => (it.data as { id?: unknown } | null)?.id === id)?.source
+    if (source === undefined) return void files.show()
+    void files.show(`stories/${source.replaceAll('\\', '/')}`, `id: ${id}`)
   }
   #changed(): void {
     this.#version++

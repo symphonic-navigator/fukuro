@@ -1,7 +1,9 @@
 import { Suspense, useEffect, useState, useSyncExternalStore, type ComponentType, type CSSProperties } from 'react'
 import { GamePanels, GameStyles, ScreenView } from '@fukuro/game/view'
 import type { OpenFiles } from '../open-files.ts'
-import { code, type Studio } from '../studio.ts'
+import { code, library, storyThings, type Studio } from '../studio.ts'
+import type { RawDefinition } from '@fukuro/story'
+import type { Told } from '../quests.ts'
 import { CameraPanel } from './CameraPanel.tsx'
 import { Help, Settings } from './dialogs.tsx'
 import { Conflict, Files, Leaving } from './Files.tsx'
@@ -63,7 +65,7 @@ function OnScreen({ studio }: { studio: Studio }) {
   )
 }
 /** `Project`: the window with the files. It comes from outside, so that no finished game carries it along. */
-export function App({ studio, Project }: { studio: Studio; Project?: ComponentType<{ files: OpenFiles; names: (path: string) => (id: string) => string; live: boolean; onClose: () => void }> }) {
+export function App({ studio, Project }: { studio: Studio; Project?: ComponentType<{ files: OpenFiles; stories: Readonly<Record<string, Told>>; items: readonly RawDefinition[]; names: (path: string) => (id: string) => string; live: boolean; onClose: () => void }> }) {
   useSyncExternalStore(studio.subscribe, studio.version)
   const [dialog, setDialog] = useState<'files' | 'settings' | 'help' | 'reports' | null>(null)
   const [problems, setProblems] = useState(false)
@@ -129,7 +131,7 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
   const commands = [
     { name: studio.walks(editor.scene) ? 'Play this scene' : 'Fight in this scene', act: () => studio.play() },
     { name: 'Save the scene', keys: 'Ctrl + S', act: () => void studio.saveScene() }, { name: 'Save a copy of the scene', act: () => void studio.copyScene() },
-    { name: 'Files of the game', keys: 'Ctrl + E', act: () => void studio.files?.show() }, { name: 'This scene as text', act: () => studio.showText() },
+    { name: 'Files of the game', keys: 'Ctrl + E', act: () => void studio.files?.show() }, { name: 'Quests of the game', act: () => studio.showQuests() }, { name: 'This scene as text', act: () => studio.showText() },
     { name: 'New, empty scene', act: () => void studio.go(null) }, { name: 'Scenes and saved games', act: () => setDialog('files') },
     { name: 'Map of the scene', keys: 'M', act: () => studio.showMap(!studio.mapOpen) }, { name: 'Problems of the scene', act: () => setProblems(true) },
     { name: 'Settings', act: () => setDialog('settings') }, { name: 'Help and keys', act: () => setDialog('help') }, { name: 'Error reports', act: () => setDialog('reports') },
@@ -158,7 +160,8 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
           {mode === 'edit' && <ProblemsButton studio={studio} open={problems} onClick={() => setProblems(!problems)} />}
         </div>
         <div className="panel ml-auto flex flex-none items-center gap-2 px-2 py-1.5">
-          {studio.files && <button className="btn max-sm:hidden" title="Everything the game is made of, as text (Ctrl+E)" onClick={() => void studio.files!.show()}>Files{studio.files.unsaved.length > 0 && ' •'}</button>}
+          {studio.files && <button className="btn max-sm:hidden" title="Everything the game is made of, as text (Ctrl+E)" onClick={() => { studio.files!.shelf = 'files'; void studio.files!.show() }}>Files{studio.files.unsaved.length > 0 && ' •'}</button>}
+          {studio.files && library.names.length > 0 && <button className="btn max-sm:hidden" title="Every quest with its steps and ends, to look at and to change" onClick={() => studio.showQuests()}>Quests</button>}
           {studio.settings.showPace && <Pace studio={studio} />}
           <button className="btn hidden sm:inline-flex" aria-pressed={studio.settings.showGrid} onClick={() => studio.set({ showGrid: !studio.settings.showGrid })} title="Show or hide the grid (G)">Grid</button>
           <button className="btn hidden sm:inline-flex" aria-pressed={studio.settings.showCamera} onClick={() => studio.set({ showCamera: !studio.settings.showCamera })} title="Where the camera is, in numbers (C)">Camera</button>
@@ -190,7 +193,7 @@ export function App({ studio, Project }: { studio: Studio; Project?: ComponentTy
       {dialog === 'files' && <Files studio={studio} onClose={() => setDialog(null)} />}
       {dialog === 'settings' && <Settings studio={studio} onClose={() => setDialog(null)} onHelp={() => setDialog('help')} onReports={() => setDialog('reports')} />}
       {dialog === 'reports' && <Reports studio={studio} onClose={() => setDialog(null)} />}
-      {Project && studio.files?.open && <Suspense fallback={null}><Project files={studio.files} names={studio.namesFor} live={import.meta.env.DEV} onClose={() => studio.files!.hide()} /></Suspense>}
+      {Project && studio.files?.open && <Suspense fallback={null}><Project files={studio.files} stories={library.folders} items={storyThings} names={studio.namesFor} live={import.meta.env.DEV} onClose={() => studio.files!.hide()} /></Suspense>}
       {finding && editing && <Finder studio={studio} commands={commands} onClose={() => setFinding(false)} />}
       {studio.leaving && <Leaving studio={studio} />}
       {studio.conflict && <Conflict studio={studio} file={studio.conflict} />}

@@ -63,7 +63,7 @@ pnpm story why state.rapport my-story     # who changes it, who asks for it
 pnpm story list conditions                # everything here is also available in the terminal
 \`\`\`
 
-Every definition has an \`id\` and a \`summary\`: what it is, in one plain sentence. Two more fields fit everywhere: \`was\` lists earlier IDs of the same thing, so that old saves still fit, and \`not-built-yet: true\` turns what is still missing in it into notes instead of errors.
+Every definition has an \`id\` and a \`summary\`: what it is, in one plain sentence. Two more fields fit everywhere: \`was\` lists earlier IDs of the same thing, so that old saves still fit, and \`not-built-yet: true\` turns what is still missing in it, and a planned quest that cannot be finished yet, into notes instead of errors.
 
 ## Conditions
 

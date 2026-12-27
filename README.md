@@ -121,7 +121,7 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 
 **Finished games:** `pnpm play` packs a game into a folder of static files and serves it: title, saves, options, touch and controller, playing offline, a place on the home screen, and the game itself in a sandbox. [Put a game online](docs/cookbook/put-a-game-online.md), [the design](docs/specs/2026-12-26-runtime-design.md).
 
-**The files in the Studio:** **Files** (Ctrl + E) shows everything a game is made of, searches in all of it, and says what is wrong while you write. Conversations read like a play, and a click on a line changes it, also in the middle of a game. [How](docs/cookbook/work-on-files-in-the-studio.md).
+**The files in the Studio:** **Files** (Ctrl + E) shows everything a game is made of, searches in all of it, and says what is wrong while you write. Conversations read like a play, and a click on a line changes it, also in the middle of a game. [How](docs/cookbook/work-on-files-in-the-studio.md). **Quests** shows each quest on one page, with a picture of its steps and ends, and everything on it can be changed with a click. [How](docs/cookbook/write-a-quest-in-the-studio.md).
 
 **The story while you play:** **Story** (F2) shows everything a running story remembers, says what a quest waits for, and lets you jump ahead: set a state, tick off an objective, hand out an item. [How](docs/cookbook/play-from-the-middle.md).
 

@@ -13,6 +13,10 @@ export const keyOf = (id: string): string => id.slice(id.indexOf('~') + 1)
 export const nameOf = (id: string): string => (id.includes('~') ? id.slice(0, id.indexOf('~')) : id)
 export const sameId = (a: string, b: string): boolean => keyOf(a) === keyOf(b)
 
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789'
+/** A new permanent ID for something with this name. `random`: a whole number below its argument. For tools; a game never makes any. */
+export const stamped = (name: string, random: (below: number) => number): string => `${name}~${Array.from({ length: 6 }, () => LETTERS[random(LETTERS.length)]).join('')}`
+
 /** The candidate that looks most like a misspelled name. */
 export function closest(name: string, candidates: Iterable<string>): string | undefined {
   let best: string | undefined
