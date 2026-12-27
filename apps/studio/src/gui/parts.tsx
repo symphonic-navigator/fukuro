@@ -36,7 +36,7 @@ export function HeroCard({ studio, id, on, large, acting, ready, aimed, note, le
 
 const WORLD_KEYS: { key: string; words: string; does(studio: Studio): void }[] = [
   { key: 'M', words: 'Map', does: ({ tale }) => tale?.showMap(true) }, { key: 'J', words: 'Journal', does: ({ tale }) => tale?.showJournal(true) }, { key: 'H', words: 'Hero', does: ({ desk }) => desk?.open('hero') },
-  { key: 'R', words: 'Menu', does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) }, { key: 'X', words: 'Attack', does: ({ tale }) => tale?.arm() }, { key: 'V', words: 'Sneak', does: ({ tale }) => tale?.sneak() },
+  { key: 'R', words: 'Menu', does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) }, { key: 'C', words: 'Skill wheel', does: ({ desk }) => desk?.setWheel({ kind: 'skills', picked: null }) }, { key: 'X', words: 'Attack', does: ({ tale }) => tale?.arm() }, { key: 'V', words: 'Sneak', does: ({ tale }) => tale?.sneak() },
 ]
 const FIGHT_KEYS: typeof WORLD_KEYS = [
   { key: '1 … 0', words: 'Skills', does: ({ desk }) => desk?.open('skills') }, { key: 'C', words: 'Skill wheel', does: ({ desk }) => desk?.setWheel({ kind: 'skills', picked: null }) }, { key: 'R', words: 'Menu', does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) },

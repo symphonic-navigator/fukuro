@@ -1,5 +1,5 @@
 // The only place that knows what a square is. Everything else asks here for distance, reach, cover and areas.
-import type { Query, World } from './world.ts'
+import { Refusal, type Query, type World } from './world.ts'
 import { SPACE, sizeOf } from './stats.ts'
 import type { BattleMap, Point } from './state.ts'
 
@@ -136,7 +136,7 @@ export function squaresOf(w: World, id: string, at = w.state.encounter?.position
   return at ? squaresAt(map(w), at, sideOf(w, id)) : []
 }
 export const map = (w: World): BattleMap => {
-  if (!w.state.encounter) throw new Error('there is no fight going on')
+  if (!w.state.encounter) throw new Refusal('there is no fight going on')
   return w.state.encounter.map
 }
 /** Stuck in a gap that is too narrow for it. */

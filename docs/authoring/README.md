@@ -85,7 +85,7 @@ apply: [{ feature: feature.blinded, duration: { rounds: 1 } }]
 spell: { lists: { wizard: 1, cleric: 1 }, school: evocation, descriptors: [fire, light], resistance: true }
 ```
 
-A spell is an action with `spell:`; putting a class into `lists` is all it takes to learn it. `range: touch` is the natural reach, `range: weapon` whatever the weapon in hand can hit. Without `spell:` give `cost:` and, if there is a save, a `dc:`. Everything runs in this order: attack, save, damage, healing, apply, zone, and at the end `handler:` for what the building blocks cannot say.
+A spell is an action with `spell:`; putting a class into `lists` is all it takes to learn it. `range: touch` is the natural reach, `range: weapon` whatever the weapon in hand can hit. Without `spell:` give `cost:` and, if there is a save, a `dc:`. What is meant for oneself or for friends also works while nobody fights: [recipe](../cookbook/let-heroes-use-abilities-on-the-road.md). Everything runs in this order: attack, save, damage, healing, apply, zone, and at the end `handler:` for what the building blocks cannot say.
 
 ## Classes, paths, archetypes
 

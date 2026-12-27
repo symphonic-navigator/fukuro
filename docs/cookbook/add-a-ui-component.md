@@ -44,6 +44,7 @@ Look first at what is there:
 
    | Rule | When |
    |---|---|
+   | `[data-room~=snug] .ui-thing` | Party, skills and orders no longer fit beside each other |
    | `[data-room~=narrow] .ui-thing` | Two columns no longer fit |
    | `[data-room~=tight] .ui-thing` | A phone held upright, or very large letters |
    | `[data-room~=low] .ui-thing` | A phone held across: there is no height |

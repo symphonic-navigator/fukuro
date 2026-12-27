@@ -1,6 +1,6 @@
 // The tavern as a player meets it: walking, talking, rolling, fighting, saving.
 import { readFileSync } from 'node:fs'
-import { chooseCommand, groundOf, openStory, prepare, SceneSchema, type Scene, type Throw } from '@fukuro/crpg'
+import { chooseCommand, groundOf, kit, openStory, prepare, SceneSchema, type Scene, type Throw } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog, type ActorView, type Cue, type Pose } from '@fukuro/render'
 import { award, change, currentActor, look, progressOf, saveGame } from '@fukuro/rules'
@@ -100,6 +100,44 @@ describe('walking through the tavern', () => {
     expect(tale.dress({ type: 'stow', actor: pell, item: armor().id })).toBe('is not worn')
     await clickOn(game, ids['hedda']!)
     expect(tale.dress({ type: 'equip', actor: pell, item: armor().id, slot: 'armor' })).toBe('not now')
+  })
+  it('a hero heals somebody while nobody fights: the skill waits for a click on whom it is meant for', async () => {
+    const game = open()
+    const { tale, ids, session, seen } = game
+    const [dagna, brana] = [ids['dagna']!, ids['brana']!]
+    await tale.start()
+    session.put(change(session.snapshot.state, content, (w) => { w.state.creatures[brana]!.damage = 15 }).state)
+    tale.follow()
+    const cure = kit(session.snapshot.state, content, dagna).find((a) => a.name === 'Cure Light Wounds')!
+    expect(tale.begin(dagna, cure)).toBeNull()
+    expect([tale.isReady(cure), tale.targets()[0], tale.hint()?.title]).toEqual([true, brana, 'Cure Light Wounds'])
+    // The same thing once more, or Escape, puts it away.
+    tale.begin(dagna, cure)
+    expect(tale.deed).toBeNull()
+    tale.begin(dagna, cure)
+    expect([tale.cancel(), tale.deed, tale.cancel()]).toEqual([true, null, false])
+    tale.begin(dagna, cure)
+    // Whoever is no hero does not count, and nobody walks to them instead.
+    await clickOn(game, ids['hedda']!)
+    expect([tale.talk, tale.complaint]).toEqual([null, 'Not one of the party'])
+    await clickOn(game, brana)
+    expect(tale.deed).toBeNull()
+    // 1d8 + 3 at the third level.
+    const left = session.snapshot.state.creatures[brana]!.damage
+    expect(left).toBeGreaterThanOrEqual(15 - 11)
+    expect(left).toBeLessThanOrEqual(15 - 4)
+    expect([tale.game.world.game.creatures[brana]!.damage, seen.cues.length > 0]).toEqual([left, true])
+  })
+  it('what is made for fights says so on the road, and an attack waits for somebody to click on', async () => {
+    const { tale, ids, session } = open()
+    const brana = ids['brana']!
+    await tale.start()
+    const all = kit(session.snapshot.state, content, brana)
+    const attack = all.find((a) => a.shortcut.kind === 'attack')!
+    expect(tale.begin(brana, all.find((a) => a.name === 'Trip')!)).toBe('only in a fight')
+    expect([tale.begin(brana, attack), tale.armed, tale.isReady(attack)]).toEqual([null, true, true])
+    tale.cancel()
+    expect(tale.armed).toBe(false)
   })
   it('every line is handed over with its permanent name, to be read aloud', async () => {
     const told: string[][] = []

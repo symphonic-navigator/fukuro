@@ -1,12 +1,10 @@
 // The fight on the screen: the order of turns, whoever is selected with their belt of skills, the card of whom one aims at, questions, log and numbers.
-import { BAR_SIZE, onTheWay, sideName, type Ability, type LogLine } from '@fukuro/crpg'
+import { onTheWay, sideName, type LogLine } from '@fukuro/crpg'
 import { currentActor, SLOTS } from '@fukuro/rules'
-import { Bar, Cap, Die, Frame, Heading, Plank, toUi, uiHeight, uiWidth, unitSize, type Mark } from '@fukuro/ui'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Bar, Die, Frame, Heading, Plank, uiHeight, uiWidth, unitSize, type Mark } from '@fukuro/ui'
+import { useEffect, useRef, useState } from 'react'
 import { openChapter } from '../game/book.ts'
-import { WHEEL_SIZE } from '../game/desk.ts'
 import type { Studio } from '../studio.ts'
-import { AbilityFacts } from '../ui/ability.tsx'
 import { DiceTray } from '../ui/Dice.tsx'
 import { Aims, FightMarks } from '../ui/Directed.tsx'
 import { describeItem } from '../ui/items.ts'
@@ -15,11 +13,11 @@ import { Parts, Pick } from '../ui/parts.tsx'
 import { healthColor, personOf } from '../ui/people.tsx'
 import { ScorePaper } from '../ui/ScorePaper.tsx'
 import { content } from '../studio.ts'
+import { Belts } from './Belts.tsx'
 import { Book } from './Book.tsx'
 import { AimCard, PointerHint } from './Hint.tsx'
 import { leanIn } from './look.ts'
 import { FaceOf, Foot, HeroCard } from './parts.tsx'
-import { BarSlot, Carried } from './Slots.tsx'
 import { Wheels } from './Wheels.tsx'
 import { NewsList, TaleEnding } from './World.tsx'
 
@@ -140,19 +138,11 @@ function Deck({ studio }: { studio: Studio }) {
   const { session, options, actor, armed, group } = commander
   const { state, shown, busy } = session.snapshot
   const { score } = session
-  const { selected, carried } = desk
-  const [pointed, setPointed] = useState<{ slot: number; place: DOMRect } | null>(null)
-  // The controller marks a slot without the mouse being there.
-  const { slot: marked, active, type } = studio.pad
-  useLayoutEffect(() => {
-    const it = marked === null ? null : document.querySelector(`.g-deck [data-slot="${marked}"]`)
-    setPointed(it && marked !== null ? { slot: marked, place: it.getBoundingClientRect() } : null)
-  }, [marked])
+  const { selected } = desk
   if (!selected || !state.creatures[selected]) return null
   const person = personOf(shown, selected)
   const mine = actor === selected
   const slots = desk.slots(selected)
-  const about = pointed && slots[pointed.slot]
   const aim = commander.aiming()
   const current = shown.encounter ? currentActor(shown.encounter) : null
   const leftOf = (id: string): { cost: Mark; spent: boolean }[] | undefined => {
@@ -166,8 +156,6 @@ function Deck({ studio }: { studio: Studio }) {
     return <HeroCard key={id} studio={studio} id={id} on={false} acting={busy && id === current} ready={group.includes(id) && id !== actor} aimed={target} left={leftOf(id)} note={target ? 'Aim at them' : group.includes(id) && id !== actor ? 'Can act now' : undefined} onPress={() => { if (target) commander.clickOn(id); else desk.select(id) }} onOpen={() => { if (!target) desk.open('hero') }} />
   }
   const target = commander.aimsAt(selected)
-  const second = slots.slice(WHEEL_SIZE)
-  const row = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => <BarSlot key={from + i} studio={studio} index={from + i} ability={slots[from + i] ?? null} mine={mine} onPress={() => { if (desk.carried) desk.lay(from + i); else desk.use(from + i) }} onLook={(place) => setPointed(place ? { slot: from + i, place } : null)} />)
   const far = studio.tale && session.runs && !mine && current && desk.party.includes(current) && onTheWay(state, current, content)
   return (
     <div className="g-deck">
@@ -181,10 +169,7 @@ function Deck({ studio }: { studio: Studio }) {
         {(aim || armed) && <p className="g-arming"><b>{aim ? aim.option.name : armed!.kind === 'delay' ? 'Act after whom?' : slots.find((a) => a && commander.isArmed(a))?.name ?? 'Aim'}{aim?.option.kind === 'creatures' && aim.option.count > 1 ? `: ${commander.chosen.length} of ${aim.option.count}` : ''}</b>
           {(aim?.option.kind === 'self' || commander.chosen.length > 0) && <button type="button" className="btn btn-main" onClick={() => commander.confirm()}>Do it</button>}<button type="button" className="btn" onClick={() => commander.arm(null)}>Never mind</button></p>}
       </div>
-      <div className="g-belts" data-pad="bar" role="group" aria-label={`Skills of ${person.name}`}>
-        {(carried || second.some(Boolean)) && <div className="g-belt" data-small>{row(WHEEL_SIZE, BAR_SIZE)}</div>}
-        <div className="g-belt"><Cap name="lb" type={type} />{row(0, WHEEL_SIZE)}<Cap name="rb" type={type} /></div>
-      </div>
+      <Belts studio={studio} id={selected} mine={mine} turns />
       <div className="g-ends">
         {mine && options?.work && options.work.of > 1 && <button type="button" className="btn" title="What you have done so far is lost" onClick={() => commander.order({ type: 'let-go', actor: selected })}>Break it off</button>}
         {mine && options?.standUp === null && <button type="button" className="btn" title="Move action, provokes" onClick={() => commander.order({ type: 'stand-up', actor: selected })}>Stand up</button>}
@@ -193,14 +178,8 @@ function Deck({ studio }: { studio: Studio }) {
         {shown.encounter?.surprise && <b className="g-good" title="Whoever knew of the fight has one standard or move action before the others notice">Surprise: one action each</b>}
         {score.open && !score.playing ? <Plank disabled={!score.ready} onClick={() => void score.play()}>Play</Plank> : actor ? <Plank onClick={() => commander.order({ type: 'end-turn', actor })}>End turn</Plank> : busy && <Plank onClick={() => session.skip()}>Skip</Plank>}
       </div>
-      {about && pointed && !carried && <SlotFacts ability={about} place={pointed.place} studio={studio} id={selected} />}
-      {!active && <Carried studio={studio} />}
     </div>
   )
-}
-function SlotFacts({ ability, place, studio, id }: { ability: Ability; place: DOMRect; studio: Studio; id: string }) {
-  const width = 21 * unitSize()
-  return <div className="g-slot-facts" style={{ left: Math.max(6, Math.min(uiWidth() - width - 8, toUi(place.left + place.width / 2) - width / 2)), bottom: uiHeight() - toUi(place.top) + 12 }}><AbilityFacts ability={ability} state={studio.session!.snapshot.state} id={id} /></div>
 }
 
 const TONES: Record<LogLine['tone'], string> = { turn: 'g-log-turn', good: 'g-good', bad: 'g-bad', plain: '', quiet: 'g-soft' }

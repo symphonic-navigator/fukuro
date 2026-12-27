@@ -1,8 +1,8 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
   SEQUENCE_OUTCOME, INJURED, act, activeParty, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
-  type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
-  coins, dropItems, load, moneyIn, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
+  type Ability, type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
+  coins, deedAim, deedProblem, doDeed, throwsOf, dropItems, load, moneyIn, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
 } from '@fukuro/crpg'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
@@ -55,6 +55,8 @@ export type Aim =
   /** A camp, or somebody who stays at home there: the window with the party opens. */
   | { do: 'company'; name: string; to: Location }
   | { do: 'walk'; to: Location }
+  /** Somebody of the party a deed is meant for. */
+  | { do: 'aid'; id: string }
   | { do: 'nothing'; id: string; because: string }
 type World = StoryWorld
 /** Beats of the clock in one second, at ordinary speed. */
@@ -138,6 +140,8 @@ export class Tale {
   hit: Hit | null = null
   /** The next click attacks. */
   armed = false
+  /** A hero is about to do something for somebody of the party: whom it can be meant for, and who is chosen already. */
+  deed: { who: string; ability: Ability; whom: { id: string; problem: string | null }[]; count: number; chosen: string[] } | null = null
   journalOpen = false
   /** Shows the next piece of a conversation, while more was said than fits. Null: everything is in sight. */
   readOn: (() => void) | null = null
@@ -371,6 +375,12 @@ export class Tale {
   aim(hit: Hit | null): Aim | null {
     if (!hit || !this.roaming) return null
     const { actor, point } = hit
+    if (this.deed) {
+      if (!actor) return null
+      const one = this.deed.whom.find((o) => o.id === actor)
+      const because = one ? one.problem ?? (this.deed.chosen.includes(actor) ? 'already chosen' : null) : 'not one of the party'
+      return because === null ? { do: 'aid', id: actor } : { do: 'nothing', id: actor, because }
+    }
     const { ground } = this.deps
     const to = point && ground.locate(point.x, point.y, point.height ?? 0)
     const { game } = this.game.world
@@ -439,6 +449,12 @@ export class Tale {
   aimsAtCorner(): boolean { return false }
   hint(): Hint | null {
     const aim = this.aim(this.hit)
+    if (this.deed && this.roaming) {
+      const { ability, count, chosen } = this.deed
+      const many = count > 1 ? [`${chosen.length} of ${count} chosen`] : []
+      if (!aim || !('id' in aim)) return { title: ability.name, lines: ['For whom?', ...many], sums: [] }
+      return { title: `${ability.name}: ${this.nameOf(aim.id)}`, lines: many, sums: [], ...(aim.do === 'nothing' ? { problem: aim.because } : {}) }
+    }
     if (!aim || aim.do === 'walk') return this.armed && this.roaming ? { title: 'Attack whom?', lines: [], sums: [] } : null
     if (aim.do === 'nothing') return { title: this.nameOf(aim.id), lines: [], problem: aim.because, sums: [] }
     if (aim.do === 'use') return { title: nameOfObject(aim.object), lines: aim.uses.map((use) => USE_WORDS[use]), sums: [], ...(aim.uses.length === 0 ? { problem: 'locked' } : {}) }
@@ -446,14 +462,14 @@ export class Tale {
     if (aim.do === 'leave') return { title: aim.passage.name, lines: ['Go there'], sums: [], ...(passageOpen(aim.passage, this.game.world) ? {} : { problem: this.#shut(aim.passage) }) }
     if (aim.do === 'search') return { title: this.game.world.piles[aim.pile]!.name, lines: ['Search'], sums: [] }
     if (aim.do === 'company') return { title: aim.name, lines: ['Rest, or see who comes along'], sums: [] }
-    if (aim.do === 'talk') return { title: this.nameOf(aim.id), lines: ['Talk'], sums: [] }
+    if (aim.do === 'talk' || aim.do === 'aid') return { title: this.nameOf(aim.id), lines: aim.do === 'talk' ? ['Talk'] : [], sums: [] }
     const surprised = unawareOf(this.game.world, [aim.id]).length > 0
     return { title: this.nameOf(aim.id), lines: [`Attack. ${this.nameOf(this.leader ?? '')} strikes first.`, surprised ? 'They have noticed nothing: everybody who knows of it gets one action before they do.' : 'They are on their guard: the initiative decides.', ...(aim.character === null ? [] : ['There is no way back.'])], sums: [] }
   }
   overlays(): Overlays {
     const aim = this.aim(this.hit)
     return {
-      active: this.talk || this.showing ? null : this.leader, marked: aim && 'id' in aim && aim.do !== 'nothing' ? [aim.id] : [],
+      active: this.talk || this.showing ? null : this.leader, marked: [...(this.deed?.chosen ?? []), ...(aim && 'id' in aim && aim.do !== 'nothing' ? [aim.id] : [])],
       squares: this.#gaze(), path: aim?.do === 'walk' && !this.hit?.actor ? [{ x: aim.to.x, y: aim.to.y, height: this.deps.ground.heightAt(aim.to) }] : [], grid: false,
     }
   }
@@ -469,7 +485,7 @@ export class Tale {
   /** Everything one can turn to: people, places and things. */
   marks(): Hit[] {
     const people = this.targets().map((id): Hit => ({ actor: id, point: this.middleOf(id), square: null, thing: null }))
-    if (this.armed) return people
+    if (this.armed || this.deed) return people
     const things = this.scene.objects.map((o, index): Hit => ({ actor: null, point: this.objectMiddle(o), square: null, thing: { kind: 'object', index } })).filter((hit) => this.aim(hit)?.do === 'use')
     const piles = this.piles.filter((p) => p.state === 'full').map((p): Hit => ({ actor: null, point: p.at, square: null, thing: null }))
     const camps = this.camps.map((c): Hit => ({ actor: null, point: c.at, square: null, thing: null }))
@@ -491,12 +507,86 @@ export class Tale {
     return found.sort((a, b) => a.worth - b.worth)[0]?.hit ?? null
   }
   targets(): string[] {
+    if (this.deed) {
+      const { who, ability, whom, chosen } = this.deed
+      const heals = ability.action !== null && this.#o.content.action(ability.action).heal !== undefined
+      // Whoever needs it most comes first, and otherwise whoever does it.
+      const worth = this.#read((w) => Object.fromEntries(whom.map(({ id }) => [id, heals ? w.hp(id) / Math.max(1, w.stat(id, 'hp').total) : Number(id !== who)])))
+      return whom.filter((o) => o.problem === null && !chosen.includes(o.id)).map((o) => o.id).sort((a, b) => worth[a]! - worth[b]!)
+    }
     return this.people.filter((id) => { const aim = this.aim({ actor: id, point: this.middleOf(id), square: null, thing: null }); return aim?.do === 'talk' || aim?.do === 'attack' || aim?.do === 'company' })
       .sort((a, b) => this.places[a]!.x - this.places[b]!.x || this.places[a]!.y - this.places[b]!.y)
   }
   arm(on = !this.armed): void {
     this.armed = on && this.roaming
+    this.deed = null
     this.#o.changed()
+  }
+
+  // ---- what heroes can do on the road ----
+
+  /** Why this hero cannot do it now, or null. */
+  problemOf(who: string, ability: Ability): string | null {
+    if (ability.problem !== null || ability.action === null) return ability.problem
+    const { world } = this.game
+    // Asked for every slot of the bar with every picture.
+    return !world.rounds && world.places[who] && this.#active().includes(who) ? null : deedProblem(world, this.deps, who, ability)
+  }
+  /** A hero uses something from their bar. An attack and what is meant for somebody wait for a click; the same thing once more puts it away again. Says why not. */
+  begin(who: string, ability: Ability): string | null {
+    if (!this.roaming) return 'not now'
+    this.#sync()
+    const problem = this.problemOf(who, ability)
+    if (problem !== null) return problem
+    if (ability.action === null) return (this.arm(), null)
+    const again = this.deed?.who === who && this.deed.ability.key === ability.key
+    this.armed = false
+    this.deed = null
+    const aim = again ? null : deedAim(this.game.world, this.deps, who, ability.shortcut)
+    if (typeof aim === 'string') return aim
+    if (aim?.whom) this.deed = { who, ability, whom: aim.whom, count: Math.min(aim.count, aim.whom.filter((o) => o.problem === null).length), chosen: [] }
+    this.#o.changed()
+    if (aim && !aim.whom) void this.#carryOut(who, ability, [])
+    return null
+  }
+  /** Is this what waits for a click? */
+  isReady(ability: Ability): boolean { return this.deed ? this.deed.ability.key === ability.key : this.armed && ability.shortcut.kind === 'attack' && ability.shortcut.hand === 'main-hand' && !ability.shortcut.thrown }
+  /** Another hero is meant from now on. */
+  forgetDeed(): void { this.deed = null }
+  /** Enough are chosen, although there could be more. */
+  confirm(): void { if (this.deed && this.deed.chosen.length > 0) void this.#carryOut(this.deed.who, this.deed.ability, this.deed.chosen) }
+  /** Puts away what waits for a click: the last one chosen, then all of it. Says whether there was anything. */
+  cancel(): boolean {
+    if (!this.deed && !this.armed) return false
+    if (this.deed && this.deed.chosen.length > 0) this.deed = { ...this.deed, chosen: this.deed.chosen.slice(0, -1) }
+    else [this.deed, this.armed] = [null, false]
+    this.#o.changed()
+    return true
+  }
+  async #carryOut(who: string, ability: Ability, targets: string[]): Promise<void> {
+    const { screen, content, changed } = this.#o
+    this.deed = null
+    this.#arrive(false)
+    this.#sync()
+    const done = doDeed(this.game.world, this.deps, who, ability.shortcut, targets)
+    if (!done.ok) return this.#complain(`${ability.name}: ${done.because}`)
+    const events = done.events.flatMap((e) => (e.type === 'rules' ? [e.event] : []))
+    const other = targets.find((id) => id !== who)
+    if (other) this.#face(who, this.places[other]!)
+    // The dice fall before anybody knows what came of it.
+    const throws = events.flatMap((e) => throwsOf(e, done.world.game, content))
+    if (throws.length > 0) {
+      this.busy = true
+      changed()
+      await screen.roll(throws)
+      if (this.#closed) return
+      this.busy = false
+    }
+    this.game = { ...this.game, world: { ...done.world, places: this.game.world.places } }
+    this.session.put(done.world.game, events)
+    changed()
+    await screen.play(cuesFor(events, done.world.game, content))
+    if (!this.#closed && !this.fighting) screen.setActors(this.#views(this.people))
   }
 
   // ---- walking ----
@@ -508,6 +598,12 @@ export class Tale {
   async turnTo(aim: Aim): Promise<void> {
     if (!this.roaming) return
     if (aim.do === 'nothing') return this.#complain(aim.because)
+    if (aim.do === 'aid') {
+      if (!this.deed) return
+      this.deed = { ...this.deed, chosen: [...this.deed.chosen, aim.id] }
+      if (this.deed.chosen.length >= this.deed.count) return this.#carryOut(this.deed.who, this.deed.ability, this.deed.chosen)
+      return this.#o.changed()
+    }
     this.armed = false
     this.offer = null
     const { ground } = this.deps
@@ -633,6 +729,7 @@ export class Tale {
     this.#steering = null
     this.offer = null
     this.armed = false
+    this.deed = null
     this.journalOpen = false
     this.#sync()
   }
@@ -897,6 +994,7 @@ export class Tale {
   async #talkWith(id: string, at?: { x: number; y: number }): Promise<void> {
     const { leader } = this
     if (!leader) return
+    this.deed = null
     this.#sync()
     this.#calm = this.game
     const other = this.creatureOf(id)
@@ -1216,6 +1314,7 @@ export class Tale {
   get placesSeen(): Scene['places'] { return placesHow(this.deps) === 'off' ? [] : this.scene.places.filter((p) => placeShown(p, this.fighting ? this.session.snapshot.shown : this.game.world.game)) }
   async #fight(against: string[], opening = this.#opening): Promise<void> {
     this.#opening = {}
+    this.deed = null
     const { changed } = this.#o
     this.#arrive(false)
     this.#steering = null

@@ -1,0 +1,93 @@
+// What heroes do for each other between the fights: a spell, an ability, a potion. The rules say what is possible, the places say who is near enough.
+import { actionValue, answer, castable, costOf, execute, look, rangeOf, targetProblem, maxTargets, type Action, type AnyCommand, type Cost, type Result, type World } from '@fukuro/rules'
+import { keyOf, kit, type Ability, type Shortcut } from './kit.ts'
+import { marching, strideOf, type RunDeps, type RunEvent } from './run.ts'
+import { isOurs } from './sides.ts'
+import type { StoryWorld } from './story.ts'
+
+/** Between fights people come close if they are wanted, so from this many feet on a touch is enough. */
+export const CLOSE = 30
+
+export interface DeedAim {
+  /** Everybody it can be meant for, the doer among them. Null: it needs no aim and is done at once. */
+  whom: { id: string; problem: string | null }[] | null
+  /** How many can be chosen. */
+  count: number
+}
+interface Ready { ability: Ability; action: Action; casterLevel: number }
+
+const abilityOf = (world: StoryWorld, { content }: RunDeps, who: string, shortcut: Shortcut): Ability | undefined => kit(world.game, content, who).find((a) => a.key === keyOf(shortcut))
+function levelFor(w: World, who: string, ability: Ability): number {
+  const { shortcut } = ability
+  if (shortcut.kind === 'spell') return castable(w, who).find((o) => o.book === shortcut.book && o.spell === shortcut.spell && o.level === shortcut.level)?.casterLevel ?? 1
+  return shortcut.kind === 'potion' ? w.content.item(shortcut.base).useLevel ?? 1 : w.stat(who, 'level').total
+}
+/** The time a deed takes when it goes round by round: a part of what somebody walks in one. */
+const SHARE: Record<Cost, number> = { free: 0, swift: 0, immediate: 0, move: 0.5, standard: 0.5, 'full-round': 1, '1-round': 1 }
+const spentBy = (world: StoryWorld, { content }: RunDeps, who: string, cost: Cost): number => SHARE[cost] * strideOf(world, content, who)
+
+/** Why somebody cannot do this now, or null. */
+export function deedProblem(world: StoryWorld, deps: RunDeps, who: string, ability: Ability): string | null {
+  if (ability.problem !== null) return ability.problem
+  if (ability.action === null) return 'only in a fight'
+  if (!world.places[who]) return 'is somewhere else'
+  if (!marching(world, deps.content).includes(who)) return 'cannot act now'
+  return world.rounds && (world.rounds.gone[who] ?? 0) + spentBy(world, deps, who, ability.cost) > strideOf(world, deps.content, who) + 1e-6 ? 'no time left in this round' : null
+}
+function readyFor(world: StoryWorld, deps: RunDeps, who: string, shortcut: Shortcut): Ready | string {
+  const ability = abilityOf(world, deps, who, shortcut)
+  if (!ability) return 'not there now'
+  const problem = deedProblem(world, deps, who, ability)
+  if (problem !== null) return problem
+  return { ability, action: deps.content.action(ability.action!), casterLevel: look(world.game, deps.content, (w) => levelFor(w, who, ability)) }
+}
+const feetBetween = (world: StoryWorld, a: string, b: string): number => {
+  const [from, to] = [world.places[a]!, world.places[b]!]
+  return Math.max(Math.hypot(from.x - to.x, from.y - to.y) * 5, Math.abs(from.height - to.height))
+}
+const ours = (world: StoryWorld): string[] => Object.keys(world.places).filter((id) => world.game.creatures[id] && isOurs(world, id))
+
+/** Whom a deed can be meant for, or why it cannot be done. */
+export function deedAim(world: StoryWorld, deps: RunDeps, who: string, shortcut: Shortcut): DeedAim | string {
+  const ready = readyFor(world, deps, who, shortcut)
+  if (typeof ready === 'string') return ready
+  const { action, casterLevel, ability } = ready
+  if (ability.shortcut.kind === 'potion' || !action.target.kind.startsWith('creature')) return { whom: null, count: 0 }
+  const p = { actor: who, action, casterLevel }
+  return look(world.game, deps.content, (w) => ({
+    count: maxTargets(w, p),
+    whom: ours(world).map((id) => ({ id, problem: targetProblem(w, p, id) ?? (feetBetween(world, who, id) > Math.max(CLOSE, rangeOf(w, p)) ? 'too far away' : null) })),
+  }))
+}
+export type Did = { ok: true; world: StoryWorld; events: RunEvent[] } | { ok: false; because: string }
+/** Does it. What spreads around the doer reaches everybody of the party who is near enough. */
+export function doDeed(world: StoryWorld, deps: RunDeps, who: string, shortcut: Shortcut, targets: readonly string[] = []): Did {
+  const no = (because: string): Did => ({ ok: false, because })
+  const { content } = deps
+  const ready = readyFor(world, deps, who, shortcut)
+  if (typeof ready === 'string') return no(ready)
+  const { ability, action, casterLevel } = ready
+  const aim = deedAim(world, deps, who, shortcut)
+  if (typeof aim === 'string') return no(aim)
+  if (aim.whom) {
+    if (targets.length === 0) return no('needs a target')
+    for (const id of targets) {
+      const one = aim.whom.find((o) => o.id === id)
+      if (!one || one.problem !== null) return no(one?.problem ?? 'not one of the party')
+    }
+  }
+  const size = action.target.kind === 'burst' ? look(world.game, content, (w) => actionValue(w, { actor: who, casterLevel }, action.target.size)) : 0
+  const meant = aim.whom ? [...targets] : action.target.kind === 'burst' ? ours(world).filter((id) => feetBetween(world, who, id) <= size) : undefined
+  const toward = meant ? { targets: meant } : {}
+  const command: AnyCommand | null = shortcut.kind === 'spell' ? { type: 'cast', actor: who, book: shortcut.book, spell: shortcut.spell, level: shortcut.level, ...toward }
+    : shortcut.kind === 'action' ? { type: 'use', actor: who, action: shortcut.action, ...toward }
+      : shortcut.kind === 'potion' ? { type: 'use-item', actor: who, item: ability.item!, ...toward } : null
+  if (!command) return no('only in a fight')
+  const cost = look(world.game, content, (w) => (shortcut.kind === 'potion' ? 'standard' : costOf(w, who, action)))
+  // Nothing is at stake on the road that somebody has to be asked about: whatever has a no is left alone.
+  let result: Result = execute(world.game, command, content)
+  while (result.status === 'question') result = answer(result.state, (result.question.options.find((o) => o.id === 'no') ?? result.question.options[0]!).id, content)
+  if (result.status === 'rejected') return no(result.reason)
+  const rounds = world.rounds && { gone: { ...world.rounds.gone, [who]: (world.rounds.gone[who] ?? 0) + spentBy(world, deps, who, cost) } }
+  return { ok: true, world: { ...world, game: result.state, rounds }, events: result.events.map((event) => ({ type: 'rules', event })) }
+}
