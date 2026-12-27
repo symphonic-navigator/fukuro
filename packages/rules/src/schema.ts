@@ -316,6 +316,8 @@ export const ItemSchema = z.strictObject({
   useLevel: z.number().optional(),
   /** In gold pieces, without magic. What has no price cannot be sold. */
   price: z.number().min(0).optional(),
+  /** It belongs to something in the world, such as a key. "one": to one thing, which uses it up. "many": it stays, for the next lock. No merchant buys either of them. */
+  fits: z.enum(['one', 'many']).optional(),
   /** In pounds. */
   weight: z.number().min(0).default(0),
 })

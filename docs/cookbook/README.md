@@ -21,6 +21,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Show players what enemies have in mind | [let-heroes-read-minds.md](let-heroes-read-minds.md) |
 | Put names on the players' map, show the way to a quest, lay a picture under the map | [show-a-map-to-the-player.md](show-a-map-to-the-player.md) |
 | Build a boss | [build-a-boss.md](build-a-boss.md) |
+| Let a key open something and vanish, or let an item be put to a thing | [use-an-item-on-a-thing.md](use-an-item-on-a-thing.md) |
 | Add a chest, loot on an enemy, or the stash at home | [add-loot.md](add-loot.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
 | Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |

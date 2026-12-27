@@ -1,13 +1,13 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, INJURED, act, activeParty, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
+  SEQUENCE_OUTCOME, INJURED, act, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, load, moneyIn, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
 } from '@fukuro/crpg'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
 import { BAG, checkKind, execute, facesOf, look, progressOf, seededDice, type AnyCommand, type Content, type GameState, leanOf, type Lean } from '@fukuro/rules'
-import type { CheckView, Effect, Game, Json, JournalEntry, OptionView, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
+import type { CheckView, Effect, Game, Json, JournalEntry, OptionView, OutsideEvent, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
 import { actorOf, SIDE_COLORS } from '../game/looks.ts'
@@ -61,7 +61,11 @@ type World = StoryWorld
 const BEATS = 10
 /** From this many squares on, looking for a way takes long enough to be seen. */
 const FAR = 12
-export const USE_WORDS: Record<Use, string> = { open: 'Open', close: 'Close', unlock: 'Unlock', pick: 'Pick the lock', pull: 'Pull', look: 'Look inside', jump: 'Jump down' }
+const USE_WORDS: Record<Use, string> = { open: 'Open', close: 'Close', unlock: 'Unlock', put: 'Use what belongs here', pick: 'Pick the lock', pull: 'Pull', look: 'Look inside', jump: 'Jump down' }
+/** What a use of a thing is called. */
+export const useWords = (object: SceneObject, use: Use): string => (use === 'put' ? object['with-item']?.words : undefined) ?? USE_WORDS[use]
+/** With the right item in the bag nobody is asked: it is used at once. */
+const AT_ONCE: readonly (Use | undefined)[] = ['unlock', 'put']
 export interface TaleOptions {
   story: Story<World>
   scene: Scene
@@ -412,7 +416,7 @@ export class Tale {
     if (pile) return { do: 'search', pile: pile.id }
     const object = this.armed ? null : this.#objectAt(hit)
     const uses = object ? usesOf(this.game.world, this.scene, object.key) : []
-    if (object && (uses.length > 0 || this.game.world.objects[object.key] === 'locked')) return { do: 'use', object, uses }
+    if (object && (uses.length > 0 || this.game.world.objects[object.key] === 'locked' || canBePut(this.game.world, object))) return { do: 'use', object, uses }
     return to && !this.armed ? { do: 'walk', to } : null
   }
   /** What lies around, and whether there is still something in it. */
@@ -441,7 +445,7 @@ export class Tale {
     const aim = this.aim(this.hit)
     if (!aim || aim.do === 'walk') return this.armed && this.roaming ? { title: 'Attack whom?', lines: [], sums: [] } : null
     if (aim.do === 'nothing') return { title: this.nameOf(aim.id), lines: [], problem: aim.because, sums: [] }
-    if (aim.do === 'use') return { title: nameOfObject(aim.object), lines: aim.uses.map((use) => USE_WORDS[use]), sums: [], ...(aim.uses.length === 0 ? { problem: 'locked' } : {}) }
+    if (aim.do === 'use') return { title: nameOfObject(aim.object), lines: aim.uses.map((use) => useWords(aim.object, use)), sums: [], ...(aim.uses.length === 0 ? { problem: this.#lacks(aim.object) } : {}) }
     if (aim.do === 'open') return { title: aim.spot.name, lines: ['Have a look'], sums: [] }
     if (aim.do === 'leave') return { title: aim.passage.name, lines: ['Go there'], sums: [], ...(passageOpen(aim.passage, this.game.world) ? {} : { problem: this.#shut(aim.passage) }) }
     if (aim.do === 'search') return { title: this.game.world.piles[aim.pile]!.name, lines: ['Search'], sums: [] }
@@ -514,12 +518,12 @@ export class Tale {
     const placeOf = (at: Point2) => ground.locate(at.x, at.y, at.height ?? 0) ?? { x: at.x, y: at.y, layer: 0 }
     if (aim.do === 'walk') return void (await this.#walk(aim.to))
     if (aim.do === 'use') {
-      if (aim.uses.length === 0) this.#complain('It is locked')
+      if (aim.uses.length === 0) this.#complain(this.#lacks(aim.object))
       // A lock is a task for whoever is good at it.
-      const who = aim.uses.includes('pick') ? this.#handiest() : this.leader
+      const who = aim.uses.includes('pick') && !AT_ONCE.includes(aim.uses[0]) ? this.#handiest() : this.leader
       if (!(await this.#walk(placeOf(this.objectMiddle(aim.object)), true, who, aim.object)) || !who) return
       const uses = usesOf(this.game.world, this.scene, aim.object.key)
-      if (uses.length === 1 || aim.object.kind === 'chest' && uses[0] === 'look' || aim.object.kind === 'door' && uses[0] === 'unlock') return this.use(aim.object, uses[0]!, who)
+      if (uses.length === 1 || aim.object.kind === 'chest' && uses[0] === 'look' || AT_ONCE.includes(uses[0])) return this.use(aim.object, uses[0]!, who)
       if (uses.length > 1) this.offer = { object: aim.object, uses }
       return this.#o.changed()
     }
@@ -550,6 +554,10 @@ export class Tale {
     const by = this.leader
     this.#opening = by ? { first: by } : {}
     return this.#report([{ type: 'attacked', character: aim.character!, ...(by ? { by: characterOf(this.game.world, by) } : {}) }])
+  }
+  /** Why nothing can be done with a thing. */
+  #lacks(object: SceneObject): string {
+    return this.game.world.objects[object.key] === 'locked' ? 'It is locked' : object['with-item']?.without ?? 'Something is missing here'
   }
   /** Why nobody gets through. */
   #shut({ through }: ScenePassage): string {
@@ -810,13 +818,14 @@ export class Tale {
     const done = act(this.game.world, order, this.deps)
     if (!done.ok) return this.#complain(done.because), false
     const { world, events } = done
-    const news = world.game !== this.game.world.game
+    const before = this.game.world
+    const news = world.game !== before.game
     this.game = { ...this.game, world }
     if (news) this.session.put(world.game)
-    if (events.length > 0) this.#happened(events, news)
+    if (events.length > 0) this.#happened(events, news, before)
     return true
   }
-  #happened(events: RunEvent[], news: boolean): void {
+  #happened(events: RunEvent[], news: boolean, before: World): void {
     const { screen, content } = this.#o
     const { world } = this.game
     const rules = events.flatMap((e) => (e.type === 'rules' ? [e.event] : []))
@@ -838,7 +847,10 @@ export class Tale {
     if (looks) this.#openGoods({ kind: 'containers', name: this.#nameOfContainer(looks.container), ids: [looks.container] })
     const { who } = this.#journey ?? {}
     if (who !== undefined && events.some((e) => e.type === 'arrived' && e.who === who)) this.#arrive(true)
-    if (changed.length > 0) void this.#report(changed.map((e) => ({ type: 'object', object: e.object, state: e.state })))
+    const heard = events.flatMap((e): OutsideEvent[] => (e.type === 'object' ? [{ type: 'object', object: e.object, state: e.state }] : e.type === 'used-item' ? [{ type: 'used-item', object: e.object, item: e.item, gone: e.gone }] : []))
+    const spent = events.flatMap((e) => (e.type === 'needless' || (e.type === 'used-item' && e.gone) ? [e.item] : []))
+    // The story counts what the party had before, so that it knows what is gone.
+    if (heard.length > 0 || spent.length > 0) void this.#report(heard, world, { spent, before })
     else if (news) this.#o.changed()
   }
   #nameOfContainer(id: string): string {
@@ -1053,8 +1065,8 @@ export class Tale {
     void this.#go()
     return null
   }
-  async #report(events: Parameters<Story<World>['report']>[1]['events'], world = this.game.world): Promise<void> {
-    const done = this.story.report(this.game, { world, events })
+  async #report(events: Parameters<Story<World>['report']>[1]['events'], world = this.game.world, { spent = [], before }: { spent?: string[]; before?: World } = {}): Promise<void> {
+    const done = this.story.report(before && spent.length > 0 ? { ...this.game, world: before } : this.game, { world, events, spent })
     this.game = done.game
     this.#tell(done.events)
     this.#settle()
