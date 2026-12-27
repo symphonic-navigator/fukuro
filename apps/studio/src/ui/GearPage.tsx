@@ -1,8 +1,9 @@
-// What a hero wears and carries. Pointing at a thing tries it on: the figure wears it and the numbers move, before anything is done.
+// What a hero wears and carries. Pointing at a thing in the bag tries it on: the figure wears it and the numbers move, before anything is done.
+// What is worn already stays on the figure. A click keeps a thing in view, a double click or the button on the card does something with it.
 import { measures, placeFor, sortStacks, stacksOf, type Measure } from '@fukuro/crpg'
 import { BAG, look, slotsFor, whyNot, type AnyCommand, type GameState, type ItemState, type Slot } from '@fukuro/rules'
 import { Booth } from '@fukuro/render'
-import { ItemSlot, Portrait } from '@fukuro/ui'
+import { ItemSlot, Portrait, type Press } from '@fukuro/ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Held } from '../game/desk.ts'
 import { PLACE_GLYPHS } from '../game/item-looks.ts'
@@ -40,7 +41,10 @@ export function GearPage({ studio, id }: { studio: Studio; id: string }) {
   const slotsOf = (i: ItemState): Slot[] => look(state, content, (w) => slotsFor(w, i.id))
   const best = (i: ItemState): Slot | null => look(state, content, (w) => placeFor(w, id, i.id))
   const now = useMemo(() => measures(state, content, id), [state, id])
-  const trial = useMemo(() => (item ? changesFor(state, id, likeOf(item), item.id) : null), [state, id, item])
+  const trial = useMemo(() => {
+    const it = item && changesFor(state, id, likeOf(item), item.id)
+    return it && !it.worn ? it.state : null
+  }, [state, id, item])
 
   // ---- what can be done ----
 
@@ -56,9 +60,17 @@ export function GearPage({ studio, id }: { studio: Studio; id: string }) {
     const problem = problemOf(command) ?? studio.dress(command!)
     if (problem) desk.complain(`Not possible: ${problem}.`)
   }
-  // Pointing shows a thing, pressing uses it. A finger can't point, so its first touch shows.
-  const press = (i: ItemState) => (touch: boolean) => { if (touch && desk.chosen !== i.id) desk.choose(i.id); else run(commandFor(i)) }
-  const point = (key: string) => (on: boolean) => { if (on && !desk.held) desk.choose(key) }
+  const press = (i: ItemState) => (how: Press) => { if (desk.does(how, i.id)) run(commandFor(i)); else desk.mark(i.id) }
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(leaving.current), [])
+  /** Tiles may also move under a mouse that lies still while somebody plays with a controller. */
+  const point = (key: string) => (on: boolean) => {
+    clearTimeout(leaving.current)
+    if (desk.held || studio.pad.active) return
+    if (on) desk.glance(key)
+    // On the way from one tile to the next the figure does not change its clothes twice.
+    else leaving.current = setTimeout(() => { if (!desk.held && !studio.pad.active) desk.glance(null) }, 150)
+  }
 
   // ---- dragging ----
 
@@ -69,8 +81,8 @@ export function GearPage({ studio, id }: { studio: Studio; id: string }) {
       if (!i || (to.startsWith('bag') && inBag(i))) return null
       return commandFor(i, to.startsWith('worn:') ? (to.slice(5) as Slot) : undefined)
     }
-    const place = { problem: (held: Held, to: string) => problemOf(commandTo(held, to)), put: (held: Held, to: string) => run(commandTo(held, to)) }
-    desk.itemPlaces.set('worn', place).set('bag', { ...place, put: (held, to) => { const command = commandTo(held, to); if (command) run(command) }, problem: (held, to) => { const command = commandTo(held, to); return command && problemOf(command) } })
+    const place = { problem: (held: Held, to: string) => problemOf(commandTo(held, to)), put: (held: Held, to: string) => { desk.mark(held.id); run(commandTo(held, to)) } }
+    desk.itemPlaces.set('worn', place).set('bag', { ...place, put: (held, to) => { const command = commandTo(held, to); if (command) { desk.mark(held.id); run(command) } }, problem: (held, to) => { const command = commandTo(held, to); return command && problemOf(command) } })
     return () => { desk.itemPlaces.delete('worn'); desk.itemPlaces.delete('bag') }
   })
 
@@ -86,21 +98,22 @@ export function GearPage({ studio, id }: { studio: Studio; id: string }) {
     const main = worn.get('main-hand')
     const both = it === 'off-hand' && main && content.item(main.base).weapon?.hands === 'two' ? main : null
     if (both) return <ItemTile key={it} item={likeOf(both)} label="Both hands" place={`worn:${it}`} wanting={desk.welcomes(`worn:${it}`)} about={both.id} deed={wordsFor(both)} shade onPress={press(both)} onLook={point(both.id)} />
-    return <ItemSlot key={it} name="empty" label={SLOT_NAMES[it]} hint={PLACE_GLYPHS[it]} place={`worn:${it}`} about={`slot:${it}`} deed="" chosen={emptySlot === it} wanting={desk.welcomes(`worn:${it}`)} onPress={() => desk.choose(`slot:${it}`)} onLook={point(`slot:${it}`)} />
+    return <ItemSlot key={it} name="empty" label={SLOT_NAMES[it]} hint={PLACE_GLYPHS[it]} place={`worn:${it}`} about={`slot:${it}`} deed="" chosen={emptySlot === it} wanting={desk.welcomes(`worn:${it}`)} onPress={() => desk.mark(`slot:${it}`)} onLook={point(`slot:${it}`)} />
   }
 
+  const whereOf = ({ where }: ItemState) => (where.at === 'worn' ? `${state.creatures[id]!.name} ${where.slot.endsWith('hand') ? 'holds' : 'wears'} it: ${SLOT_NAMES[where.slot].toLowerCase()}.` : where.at === 'ground' ? 'On the ground, close by.' : ours ? 'In the bag of the party.' : 'In the backpack.')
   const problem = item ? problemOf(commandFor(item)) : null
   const second = item && inBag(item) && slotsOf(item).length > 1 ? slotsOf(item).find((s) => s !== best(item))! : null
   return (
     <div className="gear">
       <div className="doll">
         <div className="doll-side">{LEFT.map(slot)}</div>
-        <Mirror studio={studio} id={id} state={trial?.state ?? state} />
+        <Mirror studio={studio} id={id} state={trial ?? state} trying={trial && nameOfItem(likeOf(item!))} />
         <div className="doll-side">{RIGHT.map(slot)}</div>
         <div className="doll-below">{BELOW.map(slot)}</div>
       </div>
       <div className="grid content-start gap-3">
-        <Strip now={now} then={trial ? measures(trial.state, content, id) : now} />
+        <Strip now={now} then={trial ? measures(trial, content, id) : now} />
         <section data-item-place="bag" className="pack" data-wanting={desk.welcomes('bag') || undefined}>
           <h3 className="mb-1.5 text-lg font-bold">{ours ? 'The bag of the party' : 'Backpack'}</h3>
           <div className="pack-grid">
@@ -112,6 +125,7 @@ export function GearPage({ studio, id }: { studio: Studio; id: string }) {
       </div>
       {item ? (
         <ItemCard item={likeOf(item)} id={item.id} compare={{ state, who: id }}>
+          <p className="text-dim">{whereOf(item)}</p>
           <div className="flex flex-wrap gap-2 pt-1" data-ui-skip={studio.pad.active || undefined}>
             {commandFor(item) && <button className="btn btn-main" disabled={problem !== null} onClick={() => run(commandFor(item))}>{wordsFor(item)}</button>}
             {second && <button className="btn" data-ui-second disabled={problemOf(commandFor(item, second)) !== null} onClick={() => run(commandFor(item, second))}>{second === 'off-hand' ? 'Into the off hand' : 'On the other hand'}</button>}
@@ -122,7 +136,7 @@ export function GearPage({ studio, id }: { studio: Studio; id: string }) {
         <div className="ui-facts"><h3>{emptySlot ? SLOT_NAMES[emptySlot] : 'Gear'}</h3><p>{emptySlot ? (() => {
           const fitting = carried.filter((i) => slotsOf(i).includes(emptySlot))
           return fitting.length > 0 ? `Nothing there. In the bag: ${fitting.map((i) => nameOfItem(likeOf(i))).join(', ')}.` : 'Nothing there, and nothing in the bag that fits.'
-        })() : 'Point at something to try it on. Press it or drag it to its place.'}</p></div>
+        })() : studio.pad.active ? 'Choose something from the bag to try it on.' : 'Point at something from the bag to try it on. A click keeps it in view. A double click puts it on, or drag it to its place.'}</p></div>
       )}
     </div>
   )
@@ -151,7 +165,7 @@ function boothOf(studio: Studio): Promise<Booth> {
   }
   return (booth ??= Booth.create(catalog, { forceWebGL: drawing.webgl, onLost: (why) => studio.lost(why) }))
 }
-function Mirror({ studio, id, state }: { studio: Studio; id: string; state: GameState }) {
+function Mirror({ studio, id, state, trying }: { studio: Studio; id: string; state: GameState; trying: string | null }) {
   const ref = useRef<HTMLDivElement>(null)
   const [stage, setStage] = useState<Booth | null>(null)
   const [failed, setFailed] = useState(false)
@@ -164,5 +178,5 @@ function Mirror({ studio, id, state }: { studio: Studio; id: string; state: Game
   const shown = useMemo(() => look(state, content, (w) => lookOf(w, id)), [state, id])
   useEffect(() => stage?.show(shown), [stage, shown])
   const person = personOf(state, id)
-  return <div ref={ref} className="mirror" role="img" aria-label={`${person.name}, as they look now`}>{failed && <Portrait face={person.face} picture={pictureOf(studio, person)} name={person.name} back={person.back} />}</div>
+  return <div ref={ref} className="mirror" role="img" aria-label={`${person.name}, as they look now`}>{failed && <Portrait face={person.face} picture={pictureOf(studio, person)} name={person.name} back={person.back} />}{trying && <p className="mirror-trying">Trying on: {trying}</p>}</div>
 }
