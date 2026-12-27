@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { sized } from './Glyph.tsx'
 import { AURAS, ITEM_ART, MATERIALS, type Art, type AuraName, type ItemArtName, type Matter, type Piece } from './item-art.ts'
 
 interface Read { how: 'surface' | 'line' | 'scratch'; width: number; matter: Matter; side: '' | '+' | '-'; d: string }
@@ -25,7 +26,7 @@ export function ItemIcon({ art, aura, worn = false, size = '100%', title }: { ar
     return <path key={key} d={d} fill={`url(#${paint(matter + side)})`} stroke={edge} strokeWidth={1.3} strokeLinejoin="round" />
   }
   return (
-    <svg viewBox="0 0 64 64" width={size} height={size} className="ui-item" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
+    <svg viewBox="0 0 64 64" style={{ width: sized(size), height: sized(size) }} className="ui-item" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
       <defs>
         {[...used].map((name) => {
           const [light, middle, shade] = MATERIALS[name.replace(/[+-]$/, '') as Matter]

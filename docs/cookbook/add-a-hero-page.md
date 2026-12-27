@@ -1,59 +1,73 @@
-# Add a page to the heroes' window
+# Add a page to the book
 
-Use this for a new page beside Hero, Level, Skills, Spells and Gear, such as a diary.
+Use this for a new chapter beside Map, Journal, Hero, Gear, Skills and Camp, such as a diary or a bestiary, or to put something new on a page that is there.
 
 ## Files
 
 | File | What to do there |
 |---|---|
-| `apps/studio/src/game/desk.ts` | Add the id to `PAGES` |
-| `apps/studio/src/ui/HeroWindow.tsx` | Add a line to `PAGES_SHOWN` and the component |
-| `apps/studio/src/game/menu.ts` | Add it to the wheel of the controller |
-| `apps/studio/src/ui/Table.tsx`, `dialogs.tsx` | A key for it, and its line in the help |
+| `apps/studio/src/game/book.ts` | The chapter: its name, symbol, key, and when it can be read |
+| `apps/studio/src/game/desk.ts` | Its id in `PAGES`, if it is about one hero |
+| `apps/studio/src/gui/<Name>Page.tsx` | The page |
+| `apps/studio/src/gui/Book.tsx` | One word in `VIEWS` |
+| `apps/studio/src/gui/gui.css` | How it is laid out |
 
 ## Steps
 
-1. Add the id. The order here is the order of the tabs, and of LB and RB:
+1. Add a line to `CHAPTERS`. The order there is the order of the pennants, and of LB and RB. The letter opens and closes the page. B, U, C, V, T, P, L, R, X, Y, Q and E are taken.
+
+   <!-- from: apps/studio/src/game/book.ts -->
+   ```ts
+   { id: 'gear', name: 'Gear', glyph: 'bag', key: 'I' },
+   ```
+2. Say who keeps it open. A page about one hero belongs to the desk: add its id to `PAGES`, and `openChapter`, `goTo` and the keys know it. In `goTo`, the line with `desk!.close()` names the pages of the desk; add yours.
 
    <!-- from: apps/studio/src/game/desk.ts -->
    ```ts
-   export const PAGES = ['hero', 'level', 'skills', 'spells', 'gear'] as const
+   export const PAGES = ['hero', 'level', 'gear', 'skills'] as const
    ```
-2. Add a line to `PAGES_SHOWN`, in the same order:
 
-   <!-- from: apps/studio/src/ui/HeroWindow.tsx -->
-   ```tsx
-   { id: 'gear', name: 'Gear', glyph: 'bag', view: GearPage },
-   ```
-3. Write the component. It gets the Studio and the id of the selected hero, and reads the state from the session:
+   Something of the story, such as a list of rumors, is kept by `Tale`, as `journalOpen` is. Then add a line to `openChapter`, one for closing and one for opening to `goTo`. If it cannot be read at any time, say when in `chaptersOf`.
+3. Write the page. It gets the Studio and the id of the selected hero, and reads the state from the session. `Foot` is the line of buttons at the bottom; every page ends with it.
 
    ```tsx
-   function JournalPage({ studio, id }: PageProps) {
+   export function DiaryPage({ studio, id }: PageProps) {
      const { shown } = studio.session!.snapshot
-     return <p>{shown.creatures[id]!.name} has written nothing yet.</p>
+     return (
+       <div className="g-page" data-page="diary">
+         <section className="g-scroll">
+           <Who studio={studio} />
+           <Heading>Diary</Heading>
+           <Row data-ui-start data-deed="Read" onClick={() => studio.desk!.choose('first')}>{shown.creatures[id]!.name} has written nothing yet.</Row>
+         </section>
+         <Foot studio={studio} plain />
+       </div>
+     )
    }
    ```
-4. Orders go through the commander, never into the state: `studio.commander!.order({ type: 'stand-up', actor: id })`. Putting something on and taking it off also also works between fights, with `studio.dress(command)`, and so does going up a level (`LevelPage.tsx`, with its thinking in `game/level.ts`);, with `studio.dress(command)`; more in [show-items.md](show-items.md). Whether somebody may act is `studio.commander!.actor === id`.
-5. Add it to `menuItems` in `menu.ts`:
 
-   <!-- from: apps/studio/src/game/menu.ts -->
-   ```ts
-   { id: 'gear', name: 'Gear', glyph: 'armor', run: () => desk.open('gear') },
-   ```
-6. In `Table.tsx`, a key is one line beside the others, and the help in `dialogs.tsx` gets its words in `KEYS`:
+   `Who` shows the party, for a page about one hero. `Plank`, `Row`, `Choice`, `Heading`, `Rule` and `Bar` are the parts most pages are made of: [add-a-ui-component.md](add-a-ui-component.md).
+4. Put it into `VIEWS`:
 
-   <!-- from: apps/studio/src/ui/Table.tsx -->
-   ```ts
-   if (key === 'i' && !event.repeat) desk.toggle('gear')
+   <!-- from: apps/studio/src/gui/Book.tsx -->
+   ```tsx
+   const VIEWS: Record<ChapterId, ComponentType<PageProps>> = { map: MapPage, journal: JournalPage, hero: HeroPage, gear: GearPage, skills: SkillsPage, camp: CampPage }
    ```
+5. Say what the buttons of a controller do, in the markup of the page: `data-deed` for A, `data-ui-key` for X and Y. The keyboard then has them too, and the line at the bottom names them. How: [add-a-controller-button.md](add-a-controller-button.md).
+6. If LT and RT should go from hero to hero on it, add its id to `people` in `#page` of `pad/pilot.ts`.
+7. Lay it out in `gui.css` with `[data-page=diary]`, in units: `calc(2 * var(--u))` and no `px`. For small screens and large letters add rules with `[data-room~=narrow]` (one column) and `[data-room~=low]`.
+8. Orders go through the commander, never into the state: `studio.commander!.order({ type: 'stand-up', actor: id })`. Putting something on and taking it off works between fights too, with `studio.dress(command)`; more in [show-items.md](show-items.md). Whether somebody may act is `studio.commander!.actor === id`.
+9. The wheel of the menu has eight fixed places, and they are all taken on the road. Pages that people open often may take one, in `menuItems` of `game/menu.ts`. The others are one press of LB or RB away.
 
 ## Check
 
 - `pnpm typecheck` names every place that still lacks the new id.
-- `npx vitest run apps/studio/test/desk.test.ts` passes; adjust the test that turns the pages.
-- In the Studio: open the page with the key, with the tab, with RB, and from the wheel (hold RT).
+- `npx vitest run apps/studio/test/book.test.ts apps/studio/test/desk.test.ts` passes; adjust the tests that turn the pages.
+- In the Studio: open the page with its key, its pennant and with RB. Then put the mouse away and do everything on it with the arrow keys and Enter.
+- The same with **Settings, Size** at 200 %, and in a window as small as a phone.
 
 ## Pitfalls
 
-- Mark the button where a controller should start with `data-ui-start`. Otherwise it starts at the first one.
-- The window lies above the table but the skill bar stays usable below it. Don't cover it.
+- Mark where the light should begin with `data-ui-start`. Otherwise it begins at the first button.
+- Whatever has `data-about` is chosen as soon as the light is on it, in `desk.chosen`. So show what is chosen, and let the press do something with it.
+- A page that is longer than the screen scrolls inside, in an element with the class `g-scroll`. The right stick finds it.

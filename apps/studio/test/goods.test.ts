@@ -8,6 +8,7 @@ import { loadDefinitions } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { parseAllDocuments } from 'yaml'
 import { Session } from '../src/game/session.ts'
+import { bookKey } from '../src/game/book.ts'
 import { taleKey } from '../src/story/keys.ts'
 import { itemsOfStories } from '../src/story/library.ts'
 import { Tale, type SavedTale, type TaleScreen } from '../src/story/tale.ts'
@@ -89,7 +90,8 @@ async function while_(tale: Tale, work: Promise<unknown>) {
   for (let i = 0; i < 2000 && !done; i++) { tale.tick(0.1); for (let j = 0; j < 5; j++) await Promise.resolve() }
   expect(done).toBe(true)
 }
-const press = (tale: Tale, key: string) => taleKey({} as never, tale, { key, code: '', repeat: false, shiftKey: false, target: null } as never)
+/** The book has the letters first, as in Table.tsx. */
+const press = (tale: Tale, key: string) => bookKey({ tale, desk: { page: null } as never }, key) || taleKey({} as never, tale, { key, code: '', repeat: false, shiftKey: false, target: null } as never)
 const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve() }
 const click = (tale: Tale, id: string) => while_(tale, tale.click(tale.hitAt(tale.middleOf(id)!)))
 const names = (tale: Tale, id: string) => stacksOf({ content }, itemsIn(tale.game.world.game, id)).map((s) => s.name)
@@ -119,6 +121,18 @@ describe('a chest', () => {
     expect(tale.goods!.lines('there').map((l) => l.name)).toEqual(['Leather Armor'])
     tale.goods!.look('there', { filter: null, sort: 'price', turned: true })
     expect(tale.goods!.lines('there').map((l) => l.name)).toEqual(['Leather Armor', '+1 Dagger'])
+    // With a controller one goes through the kinds that are there, and through the orders.
+    tale.goods!.look('there', { filter: null })
+    const kinds = [1, 1, 1].map(() => { tale.goods!.sift('there', 1); return tale.goods!.views.there.filter })
+    expect([...kinds].sort()).toEqual(['armor', 'weapons', null].sort())
+    expect(kinds[2]).toBeNull()
+    tale.goods!.sift('there', -1)
+    expect(tale.goods!.views.there.filter).toBe(kinds[1])
+    tale.goods!.sift('there', 1)
+    const order = tale.goods!.views.there.sort
+    tale.goods!.resort('there')
+    expect(tale.goods!.views.there).toMatchObject({ filter: null, turned: false })
+    expect(tale.goods!.views.there.sort).not.toBe(order)
     tale.goods!.press('there', line(tale, 'there', '+1 Dagger'))
     expect(names(tale, BAG)).toContain('+1 Dagger')
     // And back again.
@@ -161,20 +175,16 @@ describe('the fallen', () => {
 })
 
 describe('the bag', () => {
-  it('opens with a key; what is put down lies there and can be picked up', async () => {
+  it('puts things down, and they can be picked up again', async () => {
     const { tale } = open()
     await tale.start()
-    press(tale, 'u')
-    expect(tale.goods!.beside.kind).toBe('nothing')
-    press(tale, 'u')
-    await settle()
-    expect(tale.goods).toBeNull()
     await while_(tale, tale.click(tale.hitAt({ x: 5, y: 9, height: 0 })))
     tale.goods!.takeAll()
     await settle()
-    tale.showBag(true)
-    tale.goods!.press('bag', line(tale, 'bag', 'Leather Armor'))
-    tale.goods!.close()
+    tale.goods?.close()
+    await settle()
+    const armor = itemsIn(tale.game.world.game, BAG).filter((i) => i.base.includes('leather'))
+    expect(tale.putDown(armor.map((i) => i.id))).toBeNull()
     await settle()
     const [pile] = tale.piles
     expect(pile!.state).toBe('full')

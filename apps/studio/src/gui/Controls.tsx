@@ -1,0 +1,29 @@
+// What every button does, in one table for the controller and the keyboard. The table the buttons really follow is in pad/pilot.ts: whoever changes one changes the other.
+import { Cap, type Control } from '@fukuro/ui'
+import type { Studio } from '../studio.ts'
+
+export const BUTTONS: { on: Control[]; what: string; keys: string }[] = [
+  { on: ['a'], what: 'Do it: talk, open, walk there, strike, press', keys: 'Click, Enter' },
+  { on: ['b'], what: 'Never mind, back, close', keys: 'Esc' },
+  { on: ['x'], what: 'Attack somebody. Hold it in a fight: the wheel of skills', keys: 'X, hold C' },
+  { on: ['y'], what: 'Sneak, or skip what is playing. Hold it in a fight: end the turn', keys: 'V, Space' },
+  { on: ['lb', 'rb'], what: 'The next one to talk to or to use. In a fight another skill, in the book another page', keys: 'Q, E' },
+  { on: ['lt', 'rt'], what: 'Another hero', keys: 'Tab' },
+  { on: ['rt'], what: 'Hold it: the wheel of the menu, with every page of the book. In a fight, short: look closer at somebody', keys: 'Hold R' },
+  { on: ['back'], what: 'The map. In a fight, what happened so far', keys: 'M, L' },
+  { on: ['start'], what: 'Pause', keys: 'Esc' },
+  { on: ['left-stick'], what: 'Walk, point, move the light, choose from a wheel', keys: 'Arrows' },
+  { on: ['right-stick'], what: 'Turn the camera, come closer. In a window: scroll', keys: 'Ctrl + drag, wheel' },
+  { on: ['dpad'], what: 'Small orders for the party. In a fight another target, or the row of skills', keys: '1 to 0' },
+  { on: ['ls'], what: 'Point instead of walking. In a fight: back to whoever acts', keys: 'F' },
+  { on: ['rs'], what: 'Back to the party. In a fight: a 5-foot step', keys: 'Shift + click' },
+]
+export function Controls({ studio }: { studio: Studio }) {
+  return (
+    <>
+      <div className="g-controls">{BUTTONS.map(({ on, what, keys }) => <div key={on.join()}><span className="caps">{on.map((c) => <Cap key={c} name={c} type={studio.pad.type} always />)}</span><b>{what}</b><span className="g-soft">{keys}</span></div>)}</div>
+      <p className="g-soft">Straight to a page with the keyboard: M map, J journal, H hero, I gear, K skills, N camp.</p>
+      <p className="g-soft">On a touch screen: tap to see what would happen, tap again to do it. Hold to look closer at somebody. Drag to move the camera, two fingers to turn it and to come closer.</p>
+    </>
+  )
+}

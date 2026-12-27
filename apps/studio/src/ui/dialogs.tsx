@@ -3,7 +3,7 @@ import { LOOK_CHOICES } from './code.tsx'
 import type { Studio } from '../studio.ts'
 import { useRef, useState, type SyntheticEvent } from 'react'
 import { Keycap } from '@fukuro/ui'
-import { PAD_HELP } from './PadBar.tsx'
+import { BUTTONS } from '../gui/Controls.tsx'
 import { Dialog, Field, Pick } from './parts.tsx'
 
 /** Pictures a second at most. */
@@ -62,28 +62,17 @@ export function Settings({ studio, onClose, onHelp, onReports }: { studio: Studi
 
 const KEYS: [string, string][] = [
   ['Drag, W A S D', 'Move the camera'], ['Right drag, middle drag, Ctrl + drag, Q E', 'Turn the camera. If your browser has mouse gestures, the right button belongs to them: use one of the others'], ['C', 'Show where the camera is, in numbers'], ['Wheel, pinch', 'Closer and farther'],
-  ['Click', 'Walk there, strike them, or whatever is armed'], ['Shift + click', '5-foot step'], ['1 to 0', 'Upper row of the skill bar; with Shift the lower row'], ['Tab', 'Next hero; whoever can act now takes over'], ['B', 'Book of skills and spells'], ['H, I, K', 'Numbers of the hero, gear, and levels'], ['L', 'Combat log'], ['Double click or drag an item', 'Put it on, or back into the bag. Pointing at it tries it on, a click keeps it in view'], ['Drag a symbol', 'Move it to another slot; outside of the bar it goes away'], ['Space', 'End the turn, or skip what is playing'], ['P', 'Score: write the turn down, then play it. There Space plays, Escape takes the last note back, Delete removes the chosen one'], ['Enter', 'Send off a spell with fewer targets'], ['Escape, right click', 'Take back the last target or put the spell away'], ['F', 'Look at the one whose turn it is'], ['G', 'Show or hide the grid'],
+  ['Click', 'Walk there, strike them, or whatever is armed'], ['Shift + click', '5-foot step'], ['1 to 0', 'First row of the belt; with Shift the second row. Hold C or X for the wheel of skills'], ['Tab', 'Next hero; whoever can act now takes over'], ['B', 'The book: map, journal, hero, gear, skills and camp. M, J, H, U, K and N open their page. Hold R for all of them on a wheel'], ['L', 'Combat log'], ['Double click or drag an item', 'Put it on, or back into the bag. Pointing at it tries it on, a click keeps it in view'], ['Drag a skill', 'Move it to another place of the wheel or the belt; outside of them it goes away'], ['Space', 'End the turn, or skip what is playing'], ['P', 'Score: write the turn down, then play it. There Space plays, Escape takes the last note back, Delete removes the chosen one'], ['Enter', 'Send off a spell with fewer targets'], ['Escape, right click', 'Take back the last target or put the spell away'], ['F', 'Look at the one whose turn it is'], ['G', 'Show or hide the grid'],
 ]
 const TOUCH: [string, string][] = [['Tap', 'Shows what would happen. A second tap on the same place does it'], ['Hold', 'Opens the numbers of whoever is under your finger'], ['Drag', 'Move the camera'], ['Two fingers', 'Turn the camera, closer and farther']]
 const EDIT_KEYS: [string, string][] = [['Click, drag', 'Select and move'], ['Shift + drag', 'Draw a frame around several things. Drag one of them to move them all'], ['Shift + click', 'Add one more thing, or take it out'], ['Ctrl + K', 'Find anything: things, people, scenes, commands'], ['Ctrl + E', 'Files of the game: read, search and change them'], ['Ctrl + C, X, V', 'Copy, cut and put down where the pointer is, also in another scene'], ['R', 'Turn a thing'], ['G', 'Show or hide the grid'], ['Delete', 'Remove what is selected'], ['Ctrl + D', 'Duplicate'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'], ['Ctrl + S', 'Save the scene. What you do not save is still there when you come back']]
-const STORY_KEYS: [string, string][] = [['Click', 'Walk there, talk to them, use a door or a lever, open a chest, search the fallen, have a look at the golden marks'], ['Tab', 'Another hero goes first and does the talking'], ['1 to 0', 'Give this answer'], ['Space', 'Read on, go on, or skip what is playing'], ['Escape', 'Walk away from a conversation'], ['J', 'Journal'], ['M', 'Map. There Tab goes from place to place, Enter walks there, Y shows the way to a quest'], ['H, I, K', 'Numbers of the hero, gear, and levels'], ['U', 'The bag. In a shop, Z takes the last deal back'], ['N', 'The company: rest, and choose who comes along'], ['X, then click', 'Attack somebody']]
+const STORY_KEYS: [string, string][] = [['Click', 'Walk there, talk to them, use a door or a lever, open a chest, search the fallen, have a look at the golden marks'], ['Tab', 'Another hero goes first and does the talking'], ['1 to 0', 'Give this answer'], ['Space', 'Read on, go on, or skip what is playing'], ['Escape', 'Walk away from a conversation'], ['B', 'The book: map, journal, hero, gear, skills and camp. M, J, H, U, K and N open their page. Hold R for all of them on a wheel'], ['In a window', 'Arrows or W A S D move the light, Enter presses, Q and E turn the page, Tab takes the next hero, Escape goes back'], ['X, then click', 'Attack somebody'], ['V', 'Sneak'], ['T', 'Walk in rounds, as in a fight']]
 const Keys = ({ keys }: { keys: [string, string][] }) => <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">{keys.map(([key, what]) => <div key={key} className="contents"><dt className="font-bold text-jade">{key}</dt><dd>{what}</dd></div>)}</dl>
 const PadKeys = ({ studio }: { studio: Studio }) => (
   <>
     <h3 className="mb-1 mt-4 text-lg font-bold">Controller</h3>
-    <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1">{PAD_HELP.map(([names, what]) => <div key={names.join()} className="contents"><dt className="flex gap-1">{names.map((n) => <Keycap key={n} name={n} type={studio.pad.type} />)}</dt><dd>{what}</dd></div>)}</dl>
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1">{BUTTONS.map(({ on, what }) => <div key={on.join()} className="contents"><dt className="flex gap-1">{on.map((n) => <Keycap key={n} name={n} type={studio.pad.type} />)}</dt><dd>{what}</dd></div>)}</dl>
   </>
-)
-/** How the play is steered, without the editor. */
-export const Controls = ({ studio }: { studio: Studio }) => (
-  <div>
-    {studio.pad.active && <PadKeys studio={studio} />}
-    <h3 className="mb-1 text-lg font-bold">On a touch screen</h3>
-    <Keys keys={TOUCH} />
-    <h3 className="mb-1 mt-4 text-lg font-bold">Walking around</h3><Keys keys={STORY_KEYS} />
-    <h3 className="mb-1 mt-4 text-lg font-bold">Fighting</h3><Keys keys={KEYS.filter(([key]) => key !== 'C')} />
-    {!studio.pad.active && <PadKeys studio={studio} />}
-  </div>
 )
 export function Help({ studio, onClose }: { studio: Studio; onClose: () => void }) {
   return (

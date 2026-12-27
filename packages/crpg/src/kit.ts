@@ -1,5 +1,5 @@
 // Everything a creature can do, as one list with one form, for skill bars, books and whoever else wants to offer it.
-import { currentActor, look, newTurn, optionsFor, type AimedOption, type Content, type Cost, type GameState } from '@fukuro/rules'
+import { currentActor, look, newTurn, optionsFor, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
 import { z } from 'zod'
 
 const MANEUVERS = ['charge', 'step', 'withdraw', 'trip', 'disarm', 'bull-rush', 'delay'] as const
@@ -45,9 +45,16 @@ export interface Ability {
 
 const first = (list: { problem: string | null }[], otherwise: string): string | null => (list.some((t) => t.problem === null) ? null : (list[0]?.problem ?? otherwise))
 
+/** Somebody by themselves in an empty field, at the beginning of a turn. */
+const alone = (id: string): Encounter => ({
+  map: { width: 9, height: 9, walls: [], obstacles: [], difficult: [] }, positions: { [id]: { x: 4, y: 4, layer: 0 } }, order: [{ creature: id, initiative: 0 }], current: -1, round: 1, surprise: false, unaware: [], acted: [id], turns: {}, opportunities: {}, ready: {},
+  delaying: [], waiting: [], casting: {}, finished: [], fixtures: {}, coming: [], winner: null, outcome: null, enmity: [], truces: [], gone: [], first: null, partyCanDie: true,
+})
 export function kit(state: GameState, content: Content, id: string): Ability[] {
+  // On the road nothing is in the way, so nothing says why not: what is there is what a fight could begin with.
+  if (!state.encounter) return state.creatures[id] ? kit({ ...state, encounter: alone(id) }, content, id).map((a) => ({ ...a, problem: null })) : []
   const { encounter } = state
-  if (!encounter || !state.creatures[id] || state.creatures[id].dead || !encounter.positions[id]) return []
+  if ( !state.creatures[id] || state.creatures[id].dead || !encounter.positions[id]) return []
   // Turns that have ended leave nothing behind that says what the next one brings.
   const running = currentActor(encounter) === id || encounter.waiting.includes(id)
   const seen = running ? state : { ...state, encounter: { ...encounter, turns: { ...encounter.turns, [id]: look(state, content, (w) => newTurn(w, id, encounter.surprise)) } } }
@@ -105,18 +112,24 @@ export const BAR_SIZE = 20
 export type Bar = (Shortcut | null)[]
 export const BarSchema = z.array(ShortcutSchema.nullable()).length(BAR_SIZE)
 
-/** What a hero needs often comes first: attacks and own abilities above, spells below, the strongest first. */
+/** The first slots are the ones a thumb reaches in one flick: the wheel of a controller, and the large row of the bar. */
+export const WHEEL_SIZE = 8
+/** What a hero needs often comes first: how they strike, then the strongest spells, then what else is their own. The rest lies behind it. */
 export function defaultBar(abilities: Ability[], size = BAR_SIZE): Bar {
-  const row = size / 2
   const of = (...groups: Group[]) => abilities.filter((a) => groups.includes(a.group))
   const named = (...kinds: Shortcut['kind'][]) => abilities.filter((a) => a.group === 'maneuver' && kinds.includes(a.shortcut.kind))
   const spells = [...of('spell')].sort((a, b) => b.spell!.level - a.spell!.level).filter((a, i, all) => all.findIndex((b) => b.action === a.action) === i)
-  const above = [...of('attack'), ...named('charge', 'step'), ...of('ability'), ...of('stance').filter((a) => a.action !== 'action.fight-defensively'), ...of('potion')]
-  const rest = [...named('trip', 'withdraw', 'disarm', 'bull-rush'), ...of('tactic').slice(0, 2)]
-  const upper = above.slice(0, row)
-  const lower = [...spells, ...above.slice(row), ...rest].slice(0, row)
-  const fill = (list: Ability[]): Bar => Array.from({ length: row }, (_, i) => list[i]?.shortcut ?? null)
-  return [...fill(upper), ...fill(lower)]
+  const attacks = of('attack')
+  const own = [...of('ability'), ...of('stance').filter((a) => a.action !== 'action.fight-defensively')]
+  const potions = of('potion')
+  const near = named('charge', 'step')
+  const rest = [...near, ...named('trip', 'withdraw', 'disarm', 'bull-rush'), ...of('tactic').slice(0, 2)]
+  // Whoever casts wants spells under the thumb; everybody else wants to get at the enemy.
+  const front = spells.length > 0 ? [...attacks.slice(0, 1), ...spells.slice(0, 4), ...own.slice(0, 2), ...potions.slice(0, 1)] : [...attacks.slice(0, 3), ...near, ...own, ...potions]
+  const wheel = [...new Set([...front, ...spells, ...own, ...attacks])].slice(0, WHEEL_SIZE)
+  const behind = [...new Set([...spells, ...attacks, ...own, ...potions, ...rest])].filter((a) => !wheel.includes(a))
+  const all = [...wheel, ...Array.from({ length: WHEEL_SIZE - wheel.length }, () => null), ...behind]
+  return Array.from({ length: size }, (_, i) => all[i]?.shortcut ?? null)
 }
 /** Puts something into a slot. If it comes from another slot, the two change places. */
 export function putInBar(bar: Bar, slot: number, shortcut: Shortcut, from: number | null = null): Bar {

@@ -62,7 +62,7 @@ Use this when the party shall leave a scene and arrive in another one: down into
    - Who is dead stays dead, what was taken is gone, doors stand as they stood.
    - Spells run out, guards stand where their round has taken them, merchants have new goods.
    - After 8 hours the wounded are well again.
-   - Whoever was told to **Wait here** waits there. The company window says so.
+   - Whoever was told to **Wait here** waits there. The page Camp of the book says so.
 
 ## Check
 

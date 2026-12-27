@@ -63,7 +63,7 @@ export function Aims({ studio }: { studio: Studio }) {
   if (goals.length + work.length === 0 || session.score.open) return null
   const nameOf = (action: string | null, thing: string | null) => (action ? content.action(action).name : shown.encounter?.fixtures[thing ?? '']?.name ?? 'Work')
   return (
-    <section className="aims panel" aria-label="What this fight is about">
+    <section className="aims" aria-label="What this fight is about">
       {goals.map((g) => <p key={g.text} data-then={g.then}><b>{g.text}</b>{g.left !== null && <small>{g.left === 0 ? 'this round' : g.left === 1 ? 'one more round' : `${g.left} more rounds`}</small>}</p>)}
       {work.map((w) => (
         <button key={w.who} type="button" data-side={shown.creatures[w.who]?.side === 'heroes' ? 'ours' : 'theirs'} onClick={() => studio.stage?.focus(w.who)} title="Whoever is hurt while doing this may lose it">

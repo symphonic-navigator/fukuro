@@ -1,10 +1,11 @@
+import { turnPage } from '../src/game/book.ts'
 import { begin, prepare, SceneSchema, type Bar, type SceneCreature } from '@fukuro/crpg'
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import { change, currentActor } from '@fukuro/rules'
 import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
-import { Desk } from '../src/game/desk.ts'
+import { Desk, WHEEL_SIZE } from '../src/game/desk.ts'
 import { readSave, Session } from '../src/game/session.ts'
 
 const content = loadRules()
@@ -123,11 +124,32 @@ test('opening the book at an ability, turning pages, closing', async () => {
   const { desk } = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
   desk.openAt(desk.slots('brana')[0]!)
   expect([desk.page, desk.chosen !== null]).toEqual(['skills', true])
-  desk.turn(1)
-  expect(desk.page).toBe('spells')
+  // Without a story the book has the three pages about the heroes, and the last one is followed by the first.
+  turnPage({ desk, tale: null }, 1)
+  expect(desk.page).toBe('hero')
   desk.close()
   desk.toggle()
-  expect(desk.page).toBe('spells')
+  expect(desk.page).toBe('hero')
   desk.toggle()
   expect(desk.page).toBeNull()
+})
+test('the shoulder buttons get a skill ready, and one more press back lets go of all', async () => {
+  const { commander, desk } = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
+  const usable = desk.slots('brana').slice(0, WHEEL_SIZE).flatMap((a, i) => (a && a.problem === null ? [i] : []))
+  expect(usable.length).toBeGreaterThan(1)
+  desk.turnSkill(1)
+  const first = desk.slots('brana')[usable[0]!]!
+  // What has to be aimed is in the hand at once, anything else waits for A.
+  expect(commander.isArmed(first) || desk.ready === usable[0]).toBe(true)
+  desk.turnSkill(-1)
+  expect([commander.armed, desk.ready]).toEqual([null, null])
+  desk.turnSkill(-1)
+  const last = usable.at(-1)!
+  expect(commander.isArmed(desk.slots('brana')[last]!) || desk.ready === last).toBe(true)
+  // Nobody turns the skills of somebody whose turn it is not.
+  desk.unready()
+  commander.arm(null)
+  desk.select('dagna')
+  desk.turnSkill(1)
+  expect([commander.armed, desk.ready]).toEqual([null, null])
 })

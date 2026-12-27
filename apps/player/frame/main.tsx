@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { z } from 'zod'
 import { useDesk } from '../../studio/src/painter.ts'
 import { useDownload, useRestart, useShelf } from '../../studio/src/storage.ts'
+import { followLook } from '../../studio/src/gui/look.ts'
 import { drawing, PAGE, Studio } from '../../studio/src/studio.ts'
 import { Net } from '../../studio/src/ui/Reports.tsx'
 import type { Facts, Insets } from '../wire.ts'
@@ -44,6 +45,7 @@ const studio = new Studio({
   },
 })
 setUiScale(studio.settings.size)
+followLook(studio)
 await watchPage(studio.recorder, PAGE)
 /** What the menus show beside the game itself. */
 export interface Around { link: Link; facts: Facts; subscribe(listener: () => void): () => void; version(): number }

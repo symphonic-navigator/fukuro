@@ -1,0 +1,67 @@
+// What a click would do. About a creature in a fight it is a card in the corner, with the painted die; about everything else a few words beside the pointer.
+import { Bar, Frame, toUi, uiHeight, uiWidth } from '@fukuro/ui'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import type { Hint } from '../game/commander.ts'
+import type { Studio } from '../studio.ts'
+import { CoatedDie } from '../ui/Dice.tsx'
+import { signed } from '../ui/parts.tsx'
+import { healthColor, personOf } from '../ui/people.tsx'
+
+/** Follows the mouse; on touch screens it stands above the finger. */
+export function PointerHint({ studio, hint }: { studio: Studio; hint: Hint | null }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const last = useRef({ x: 0, y: 0 })
+  const place = () => {
+    const it = ref.current
+    if (!it) return
+    const [w, h, x, y] = [it.offsetWidth, it.offsetHeight, toUi(last.current.x), toUi(last.current.y)]
+    it.style.transform = `translate(${Math.max(4, Math.min(uiWidth() - w - 8, x + 20))}px, ${Math.max(4, y + h + 30 > uiHeight() ? y - h - 14 : y + 20)}px)`
+  }
+  useEffect(() => {
+    const move = (event: PointerEvent) => {
+      last.current = { x: event.clientX, y: event.clientY }
+      place()
+    }
+    addEventListener('pointermove', move)
+    addEventListener('pointerdown', move)
+    return () => { removeEventListener('pointermove', move); removeEventListener('pointerdown', move) }
+  }, [])
+  // The place a controller points at moves with the camera too.
+  const { active } = studio.pad
+  useEffect(() => {
+    if (!active) return
+    let frame = requestAnimationFrame(function track() {
+      if (studio.pad.at) (last.current = studio.pad.at, place())
+      frame = requestAnimationFrame(track)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [active, studio])
+  // Other words have another size.
+  useLayoutEffect(place)
+  return (
+    <div ref={ref} className="g-hint" style={{ visibility: hint ? undefined : 'hidden' }}>
+      {hint && <>
+        <p>{hint.title}{hint.chance !== undefined && <span className="g-good">{hint.chance}%</span>}</p>
+        {hint.problem && <p className="g-bad">{hint.problem}</p>}
+        {hint.lines.map((line, i) => <p key={i} className="g-soft">{line}</p>)}
+      </>}
+    </div>
+  )
+}
+/** Whom one aims at, and how good the chances are. */
+export function AimCard({ studio, hint, id }: { studio: Studio; hint: Hint; id: string }) {
+  const { shown } = studio.session!.snapshot
+  if (!shown.creatures[id]) return null
+  const p = personOf(shown, id)
+  const share = p.hp / Math.max(1, p.max)
+  return (
+    <Frame kind="small" className="g-aim" role="status">
+      <header><b>{hint.title}</b>{hint.title !== p.name && !hint.title.includes(p.name) && <span>{p.name}</span>}{p.effects.length > 0 && <span>{p.effects.map((e) => e.name).join(', ')}</span>}</header>
+      <Bar value={share} color={share > 0.5 ? undefined : healthColor(share)} />
+      {hint.problem && <p className="g-bad">{hint.problem.charAt(0).toUpperCase() + hint.problem.slice(1)}</p>}
+      {hint.chance !== undefined && hint.coats && <CoatedDie coats={hint.coats} chance={hint.chance} />}
+      {hint.lines.map((line, i) => <p key={i} className="g-soft">{line}</p>)}
+      {hint.sums.length > 0 && <div className="sums">{hint.sums.map((s) => <p key={s.title}><b>{s.title}:</b> {s.parts.filter((it) => it.counts).map((it) => `${it.label} ${signed(it.value)}`).join(', ')}</p>)}</div>}
+    </Frame>
+  )
+}

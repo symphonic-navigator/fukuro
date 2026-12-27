@@ -33,6 +33,21 @@ describe('the player makes a hero', () => {
     expect(me).toMatchObject({ at: [3, 3], money: 5, hero: { name: 'Nobody', looks: { figure: 'figure.woman' } } })
     expect(ends[0]!.creatures[0]).toEqual(scene().creatures[0])
   })
+  it('knows names, and writes one letter after the other', () => {
+    const { making } = start()
+    making.anotherName()
+    expect(making.choice.name).toBe('Marit')
+    making.figure('figure.man')
+    making.anotherName()
+    expect(making.choice.name).toBe('Anselm')
+    making.set({ name: '' })
+    for (const c of 'ANNA-LENA') making.letter(c)
+    expect(making.choice.name).toBe('Anna-Lena')
+    making.erase()
+    expect(making.choice.name).toBe('Anna-Len')
+    const own = start({ names: ['Ada', 'Bea'] }).making
+    for (const name of ['Ada', 'Bea', 'Ada']) { own.anotherName(); expect(own.choice.name).toBe(name) }
+  })
   it('puts name, words, class and looks into the scene, and they come back from its file', () => {
     const { making, ends } = start()
     making.set({ name: '  Mira ' })

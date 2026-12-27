@@ -1,6 +1,6 @@
 // The window with two sides: the bag, and what lies beside it. A chest, a fallen enemy, the shelf of a merchant.
 import {
-  bids, buy, coins, dropItems, load, moneyIn, mostOf, moveItems, moveMoney, sell, SORTS, sortStacks, stacksOf, takeAll, wares, filled,
+  CATEGORIES, bids, buy, coins, dropItems, load, moneyIn, mostOf, moveItems, moveMoney, sell, SORTS, sortStacks, stacksOf, takeAll, wares, filled,
   type Category, type GoodsDeps, type RunDeps, type Sort, type Stack, type StoryWorld,
 } from '@fukuro/crpg'
 import { BAG, itemsIn } from '@fukuro/rules'
@@ -9,7 +9,6 @@ import type { Game, OutsideEvent, Shop, Story } from '@fukuro/story'
 type World = StoryWorld
 /** What is open besides the bag. */
 export type Beside =
-  | { kind: 'nothing' }
   | { kind: 'containers'; name: string; ids: string[] }
   | { kind: 'shop'; merchant: string; by: string | null; /** A conversation waits until the shop closes. */ waited: boolean }
 /** The other side, or the bag. */
@@ -91,7 +90,7 @@ export class Counter {
       const { shop } = this
       return shop ? bids(this.#world, deps, shop).map((bid) => ({ ...bid, does: bid.price === null ? null : 'Sell', because: bid.because, one: 1, most: bid.count })) : []
     }
-    const does = beside.kind === 'nothing' ? 'Put down' : 'Put in'
+    const does = 'Put in'
     return stacksOf(deps, itemsIn(this.#world.game, BAG)).map((stack) => {
       const kept = stack.category === 'quest'
       return { ...stack, does: kept ? null : does, because: kept ? 'This may still be needed.' : null, one: stack.count, most: stack.count }
@@ -117,6 +116,12 @@ export class Counter {
   look(side: Side, view: Partial<View>): void {
     this.views[side] = { ...this.views[side], ...view }
     this.#owner.changed()
+  }
+  /** The next kind of things there is, for a controller. */
+  sift(side: Side, way: 1 | -1): void {
+    const there = this.filled(side)
+    const kinds = [null, ...CATEGORIES.map((c) => c.id).filter((id) => there.has(id))]
+    this.look(side, { filter: kinds[(Math.max(0, kinds.indexOf(this.views[side].filter)) + way + kinds.length) % kinds.length]! })
   }
   /** The next order, for a controller. */
   resort(side: Side): void {

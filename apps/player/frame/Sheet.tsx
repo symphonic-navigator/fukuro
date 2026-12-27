@@ -1,32 +1,22 @@
-// One page of the menus: always on top, one step back with Escape, and arrow keys walk through its buttons.
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
-import { PadBar } from '../../studio/src/ui/PadBar.tsx'
+// One page of the menus: always on top, one step back with Escape or B. The light walks through it as through every window of the game.
+import { Frame, Heading } from '@fukuro/ui'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { Foot } from '../../studio/src/gui/parts.tsx'
+import { Gui } from '../../studio/src/gui/World.tsx'
 import type { Studio } from '../../studio/src/studio.ts'
 
-const WALKABLE = 'button:not(:disabled), select, input, summary'
-export function Sheet({ studio, name, title, onBack, children, kind = 'page' }: { studio: Studio; name: string; title?: string; onBack: (() => void) | null; children: ReactNode; kind?: 'title' | 'menu' | 'page' }) {
+/** `wide` is how many units the frame has at most. A page without `onBack` is one that nothing lies below. */
+export function Sheet({ studio, name, title, onBack, children, wide = 27, kind = 'page' }: { studio: Studio; name: string; title?: string; onBack: (() => void) | null; children: ReactNode; wide?: number; kind?: 'title' | 'page' }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const it = ref.current!
-    it.showModal()
-    ;(it.querySelector<HTMLElement>('[data-first]') ?? it.querySelector<HTMLElement>(WALKABLE))?.focus({ preventScroll: true })
-  }, [])
-  const walk = (event: KeyboardEvent) => {
-    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
-    const on = event.target as HTMLElement
-    if (!step || /^(SELECT|TEXTAREA)$/.test(on.tagName) || (on.tagName === 'INPUT' && (on as HTMLInputElement).type === 'range')) return
-    const all = [...ref.current!.querySelectorAll<HTMLElement>(WALKABLE)].filter((it) => it.checkVisibility())
-    all[(all.indexOf(on) + step + all.length) % all.length]?.focus()
-    event.preventDefault()
-  }
+  useEffect(() => { ref.current!.showModal(); ref.current!.focus({ preventScroll: true }) }, [])
   return (
-    <dialog ref={ref} className={`sheet sheet-${kind} ${kind === 'title' ? '' : 'panel'}`} aria-label={title ?? name} data-page={name} onKeyDown={walk}
-      onCancel={(event) => { if (event.target !== ref.current) return; event.preventDefault(); onBack?.() }}
-      // Browsers close it by force when Escape comes twice in a row. Whether it stays open is not for them to say.
-      onClose={(event) => { if (event.target === ref.current && ref.current?.isConnected) ref.current.showModal() }}>
-      {title && <header><h2 className="title">{title}</h2>{onBack && <button className="btn" onClick={onBack}>Back</button>}</header>}
-      {children}
-      <footer><PadBar studio={studio} /></footer>
-    </dialog>
+    <Gui studio={studio}>
+      <dialog ref={ref} tabIndex={-1} className="g-menu" data-kind={kind} data-page={name} data-ui-window={name} data-ui-root={onBack ? undefined : ''} aria-label={title ?? name}
+        onCancel={(event) => { if (event.target !== ref.current) return; event.preventDefault(); onBack?.() }}
+        // Browsers close it by force when Escape comes twice in a row. Whether it stays open is not for them to say.
+        onClose={(event) => { if (event.target === ref.current && ref.current?.isConnected) ref.current.showModal() }}>
+        {kind === 'title' ? <>{children}<Foot studio={studio} silent /></> : <Frame kind="big" className="g-menu-frame" style={{ '--w': wide } as React.CSSProperties}><Heading>{title}</Heading>{children}<Foot studio={studio} plain /></Frame>}
+      </dialog>
+    </Gui>
   )
 }

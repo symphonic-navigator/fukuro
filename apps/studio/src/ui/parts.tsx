@@ -1,9 +1,10 @@
 // Small pieces every panel uses.
 import type { CountedPart, Leaning } from '@fukuro/rules'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { signed } from '../game/numbers.ts'
 import { Chooser } from './Chooser.tsx'
 
-export const signed = (n: number): string => (n < 0 ? `−${-n}` : `+${n}`)
+export { signed }
 /** The parts of a number. What doesn't count, because something better of its kind is there, is struck out. */
 export function Parts({ parts }: { parts: CountedPart[] }) {
   return (

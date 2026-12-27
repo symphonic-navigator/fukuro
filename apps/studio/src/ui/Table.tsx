@@ -5,6 +5,7 @@ import { Pilot } from '../pad/pilot.ts'
 import type { RawPad } from '@fukuro/ui'
 import type { Picked } from '../several.ts'
 import type { Studio } from '../studio.ts'
+import { bookKey } from '../game/book.ts'
 import { taleKey } from '../story/keys.ts'
 
 interface Finger { x: number; y: number }
@@ -176,7 +177,10 @@ export function Table({ studio }: { studio: Studio }) {
       const typing = (event: KeyboardEvent) => /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)
       const keydown = (event: KeyboardEvent) => {
         if (event.key === 'Shift') studio.setStepping(true)
-        // A screen of the game has the keys for itself.
+        const bare = !event.ctrlKey && !event.metaKey && !event.altKey && !event.defaultPrevented
+        // What is open has the keys: they walk through it, as a controller does. A screen of the game itself has them before that.
+        const plays = studio.mode === 'play' || studio.leave !== null || studio.making !== null
+        if (plays && bare && (!studio.backstage.screens.now || document.querySelector('dialog[open]')) && pilot.type(event)) return event.preventDefault()
         if (studio.backstage.screens.now) return
         if (typing(event) || closed() || document.querySelector('dialog[open]')) return
         const key = event.key.toLowerCase()
@@ -194,6 +198,12 @@ export function Table({ studio }: { studio: Studio }) {
           return
         }
         held.add(key)
+        if (commander && !event.repeat && bookKey(studio, key)) return event.preventDefault()
+        // Held, as with a trigger: a wheel lies open, and letting go picks.
+        if (commander && !event.repeat && !studio.tale?.talk && !studio.tale?.asking) {
+          if (key === 'r') return pilot.wheel('menu', key)
+          if ((key === 'c' || key === 'x') && studio.table !== studio.tale) return pilot.wheel('skills', key)
+        }
         if (studio.tale && taleKey(studio, studio.tale, event)) return event.preventDefault()
         if (key === 'escape') {
           if (!commander) editor.tool.type === 'patrol' ? editor.use(editor.tool) : editor.select(null)
@@ -220,10 +230,6 @@ export function Table({ studio }: { studio: Studio }) {
           // Whoever walks through the buttons with the Tab key can go on doing so.
           if (key === 'tab' && (byMouse || event.target === document.body)) (event.preventDefault(), desk.next(event.shiftKey ? -1 : 1))
           else if (key === 'tab') byMouse = false
-          if (key === 'b' && !event.repeat) desk.toggle()
-          if (key === 'h' && !event.repeat) desk.toggle('hero')
-          if (key === 'i' && !event.repeat) desk.toggle('gear')
-          if (key === 'k' && !event.repeat) desk.toggle('level')
           if (key === 'l' && !event.repeat) studio.showSide(studio.side === 'log' ? null : 'log')
           const { score } = commander.session
           if (key === 'p' && !event.repeat) score.toggle()
@@ -245,8 +251,10 @@ export function Table({ studio }: { studio: Studio }) {
       const keyup = (event: KeyboardEvent) => {
         if (event.key === 'Shift') studio.setStepping(false)
         held.delete(event.key.toLowerCase())
+        // A blank would press the button that has the focus.
+        if (pilot.keys.release(event.key)) event.preventDefault()
       }
-      const blur = () => { held.clear(); studio.setStepping(false) }
+      const blur = () => { held.clear(); pilot.keys.clear(); studio.setStepping(false) }
       addEventListener('keydown', keydown)
       addEventListener('keyup', keyup)
       addEventListener('blur', blur)
@@ -264,12 +272,8 @@ export function Table({ studio }: { studio: Studio }) {
         const axis = (plus: string[], minus: string[]) => Number(plus.some((k) => held.has(k))) - Number(minus.some((k) => held.has(k)))
         const [x, y, turn] = [axis(['d', 'arrowright'], ['a', 'arrowleft']), axis(['w', 'arrowup'], ['s', 'arrowdown']), axis(['q'], ['e'])]
         if (closed()) held.clear()
-        const map = studio.tale?.map
-        if (map) {
-          const pace = (dt * Math.max(...map.map.size) * 0.5) / map.view.zoom
-          if (x || y) map.pan(x * pace, -y * pace)
-          if (turn) map.zoomBy(Math.exp(turn * dt * 1.5))
-        } else {
+        // On the map the keys move its pointer, which is up to the pilot.
+        if (!studio.tale?.map) {
           if (x || y) camera.pan(x * dt * camera.distance * 0.45, y * dt * camera.distance * 0.45)
           if (turn) camera.rotate(turn * dt * 1.8, 0)
         }

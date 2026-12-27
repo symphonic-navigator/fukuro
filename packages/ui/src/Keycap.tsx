@@ -2,11 +2,11 @@
 import type { Control, Hint } from './deeds.ts'
 
 export type PadType = 'xbox' | 'ps'
-const NAMES: Record<PadType, Partial<Record<Control, string>>> = {
+export const NAMES: Record<PadType, Partial<Record<Control, string>>> = {
   xbox: { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', back: 'View', start: 'Menu', ls: 'L●', rs: 'R●', 'left-stick': 'L', 'right-stick': 'R', dpad: '✚' },
   ps: { a: '✕', b: '○', x: '□', y: '△', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', back: 'Create', start: 'Options', ls: 'L3', rs: 'R3', 'left-stick': 'L', 'right-stick': 'R', dpad: '✚' },
 }
-const COLORS: Record<PadType, Partial<Record<Control, string>>> = {
+export const COLORS: Record<PadType, Partial<Record<Control, string>>> = {
   xbox: { a: '#7bd66f', b: '#ff8a75', x: '#7fb6ff', y: '#ffd35c' }, ps: { a: '#8fb4ff', b: '#ff8f8f', x: '#f0a0d8', y: '#74dcc0' },
 }
 export const Keycap = ({ name, type }: { name: Control; type: PadType }) => <kbd className="ui-keycap" style={{ color: COLORS[type][name] }}>{NAMES[type][name] ?? name}</kbd>

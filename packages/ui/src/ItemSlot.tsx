@@ -1,5 +1,5 @@
 import type { CSSProperties, PointerEvent, ReactNode } from 'react'
-import { Glyph } from './Glyph.tsx'
+import { Glyph, sized } from './Glyph.tsx'
 import type { GlyphName } from './glyphs.ts'
 import { ItemIcon } from './ItemIcon.tsx'
 import type { AuraName, ItemArtName } from './item-art.ts'
@@ -44,7 +44,7 @@ export function ItemSlot({ art, aura, quality = 'plain', name, count, mark, hint
   return (
     <Tag
       {...(Tag === 'button' ? { type: 'button' as const } : {})} className="ui-item-slot" data-quality={art ? quality : undefined} data-empty={art ? undefined : ''} data-chosen={chosen || undefined} data-wanting={wanting || undefined} data-shade={shade || undefined} data-off={problem ? '' : undefined} data-item-place={place} data-about={about} data-deed={deed} data-ui-start={start ? '' : undefined}
-      style={size ? ({ '--ui-item': `${size}px` } as CSSProperties) : undefined} aria-label={[label, name, count && count > 1 ? `${count} of them` : '', problem].filter(Boolean).join(', ')} aria-pressed={Tag === 'button' ? Boolean(chosen) : undefined}
+      style={size ? ({ '--ui-item': sized(size) } as CSSProperties) : undefined} aria-label={[label, name, count && count > 1 ? `${count} of them` : '', problem].filter(Boolean).join(', ')} aria-pressed={Tag === 'button' ? Boolean(chosen) : undefined}
       onClick={(e) => onPress?.(pressOf(e.nativeEvent as globalThis.PointerEvent))} onPointerDown={onTake} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(true) }} onPointerLeave={(e) => { if (e.pointerType !== 'touch') onLook?.(false) }} onDragStart={(e) => e.preventDefault()}
     >
       {art ? <ItemIcon art={art} aura={aura} worn={quality === 'broken'} size="88%" /> : hint && <Glyph name={hint} size="52%" />}

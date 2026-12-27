@@ -1,5 +1,6 @@
 // Walks through the buttons on the screen with a controller. The mark is an attribute of its own and no focus of the browser,
 // so that it can also stand on a disabled button and tell why it is disabled.
+import type { Control } from './deeds.ts'
 import type { Direction } from './read.ts'
 
 export interface Box { left: number; top: number; right: number; bottom: number }
@@ -24,7 +25,17 @@ export function nearest(from: Box, boxes: Box[], way: Direction): number | null 
 }
 
 const MARK = 'data-pad-on'
-const WALKABLE = 'button, select, summary, input[type=checkbox], input[type=range]'
+const FIELD = 'input:not([type]), input[type=text], input[type=search], input[type=number], textarea'
+const WALKABLE = `button, select, summary, input[type=checkbox], input[type=range], [data-ui-turn], ${FIELD}`
+/** Something to write in. */
+export const isField = (it: Element | null): boolean => it?.matches(FIELD) ?? false
+/**
+ * Buttons with a control of their own: `data-ui-key="y"` on a button lets Y press it from anywhere in the window that is open. Its words are `data-ui-words`,
+ * or what is written on it. It may be hidden or stand in a part that is skipped.
+ */
+export function keyed(area: ParentNode | null): { control: Control; words: string; press: () => void }[] {
+  return [...(area?.querySelectorAll<HTMLButtonElement>('[data-ui-key]:not(:disabled)') ?? [])].map((it) => ({ control: it.dataset['uiKey'] as Control, words: it.dataset['uiWords'] ?? it.textContent?.trim() ?? '', press: () => it.click() }))
+}
 /** Where the buttons are that count now: an open dialog, then a question, then a window with what belongs to it, then everything. */
 function areas(): ParentNode[] {
   const asked = PadFocus.asked
@@ -62,7 +73,7 @@ export class PadFocus {
       const inside = place === null ? roots : roots.flatMap((root) => [...(root instanceof Element && root.matches(place) ? [root] : []), ...root.querySelectorAll(place)])
       const all = walkable(inside)
       const open = all.filter((it) => !(it as HTMLButtonElement).disabled)
-      const first = open.find((it) => it instanceof HTMLButtonElement) ?? open[0] ?? all[0]
+      const first = open.find((it) => it instanceof HTMLButtonElement || it.matches('[data-ui-turn]')) ?? open[0] ?? all[0]
       if (!first) continue
       this.mark(first)
       return true
@@ -87,24 +98,36 @@ export class PadFocus {
   }
   move(way: Direction): void {
     if (!this.#on) return
+    if ((way === 'left' || way === 'right') && turn(this.#on, way === 'left' ? -1 : 1)) return
     const all = walkable(areas())
     const boxes: Box[] = all.map((it) => it.getBoundingClientRect())
     const from = boxes[all.indexOf(this.#on)]
     const next = from ? nearest(from, boxes, way) : null
     if (next !== null) this.mark(all[next]!)
   }
-  /** Presses what is marked. Lists and sliders go on to their next value. */
+  /** Presses what is marked. Lists and sliders go on to their next value, and a field wants to be written in. */
   press(): void {
     const it = this.#on
-    if (it instanceof HTMLSelectElement) {
-      const choices = [...it.options].filter((o) => !o.disabled)
-      if (choices.length > 0) change(it, HTMLSelectElement.prototype, choices[(choices.findIndex((o) => o.value === it.value) + 1) % choices.length]!.value, 'change')
-    } else if (it instanceof HTMLInputElement && it.type === 'range') {
-      const [min, max, step] = [Number(it.min), Number(it.max), Number(it.step) || 1]
-      const next = Number(it.value) + step
-      change(it, HTMLInputElement.prototype, String(next > max + step / 2 ? min : next), 'input')
-    } else it?.click()
+    // Whoever is done writing presses once more: that sends what the field belongs to.
+    if (isField(it)) { if (document.activeElement === it) (it as HTMLInputElement).form?.requestSubmit(); else it!.focus() }
+    else if (it instanceof HTMLSelectElement || (it instanceof HTMLInputElement && it.type === 'range')) turn(it, 1, true)
+    else it?.click()
   }
+}
+/** Whether left and right change this instead of leaving it: a slider, a list, and whatever has `data-ui-turn` and listens to `ui-turn`. */
+function turn(it: HTMLElement, by: 1 | -1, around = false): boolean {
+  if (it.matches('[data-ui-turn]')) it.dispatchEvent(new CustomEvent('ui-turn', { detail: by }))
+  else if (it instanceof HTMLSelectElement) {
+    const choices = [...it.options].filter((o) => !o.disabled)
+    const now = choices.findIndex((o) => o.value === it.value) + by
+    const next = choices[around ? (now + choices.length) % choices.length : now]
+    if (next) change(it, HTMLSelectElement.prototype, next.value, 'change')
+  } else if (it instanceof HTMLInputElement && it.type === 'range') {
+    const [min, max, step] = [Number(it.min), Number(it.max), Number(it.step) || 1]
+    const next = Number(it.value) + by * step
+    change(it, HTMLInputElement.prototype, String(next > max + step / 2 ? (around ? min : max) : Math.max(min, next)), 'input')
+  } else return false
+  return true
 }
 /** Sets a value the way a person does; React listens only then. */
 function change(element: HTMLElement, type: object, value: string, event: string): void {

@@ -10,15 +10,15 @@ import { Help, Settings } from './dialogs.tsx'
 import { Conflict, Files, Leaving } from './Files.tsx'
 import { chosenIn } from '../game/making.ts'
 import { Finder } from './Finder.tsx'
-import { MakeHero } from './MakeHero.tsx'
+import { Editor } from '../gui/Editor.tsx'
 import { MapWindow } from './MapWindow.tsx'
 import { Inspector } from './Inspector.tsx'
 import { PadBar } from './PadBar.tsx'
 import { Palette } from './Palette.tsx'
-import { Play } from './Play.tsx'
+import { Fight } from '../gui/Fight.tsx'
 import { faultsIn, Problems } from './Problems.tsx'
 import { Insight } from './Insight.tsx'
-import { Roam, Veil } from './Roam.tsx'
+import { Gui, Veil, World } from '../gui/World.tsx'
 import { LostPicture, News, Reports } from './Reports.tsx'
 import { Table } from './Table.tsx'
 
@@ -41,8 +41,9 @@ export function Pace({ studio }: { studio: Studio }) {
 export function Hud({ studio }: { studio: Studio }) {
   const { backstage, mode, tale } = studio
   if (mode !== 'play' || !studio.session || tale?.showing || code.panels.length === 0) return null
-  // The strip of a fight is higher than the bar above a walk.
-  const room = { '--game-top': !tale || tale.fighting ? '144px' : '68px', '--game-bottom': '150px' } as CSSProperties
+  // In a fight the order of turns stands above it, and the belt below it.
+  const own = studio.leave ? '0px' : '60px'
+  const room = { '--game-top': `calc(${own} + ${!tale || tale.fighting ? 6.9 : 0.8} * var(--unit))`, '--game-bottom': 'calc(12 * var(--unit))' } as CSSProperties
   return <div className="pointer-events-none absolute inset-0" style={room}><GamePanels panels={code.panels} game={backstage.view()} change={backstage.change} every={backstage.every} calls={backstage.calls} /></div>
 }
 function ProblemsButton({ studio, open, onClick }: { studio: Studio; open: boolean; onClick: () => void }) {
@@ -146,7 +147,7 @@ export function App({ studio, Project, Projects, begin = null }: { studio: Studi
     <div className="relative h-full overflow-hidden">
       <GameStyles css={code.css} />
       <Table key={studio.picture} studio={studio} />
-      {studio.making ? <MakeHero studio={studio} making={studio.making} /> : screens.now ? <OnScreen studio={studio} /> : <><Hud studio={studio} />
+      {studio.making ? <Editor studio={studio} making={studio.making} /> : screens.now ? <OnScreen studio={studio} /> : <><Hud studio={studio} />
       <header className="pointer-events-none absolute inset-x-0 top-0 z-[1] flex items-center gap-2 p-2 *:pointer-events-auto">
         <div className="panel flex min-w-0 items-center gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-3">
           <h1 className="title hidden text-2xl sm:block">Fukuro</h1>
@@ -190,7 +191,7 @@ export function App({ studio, Project, Projects, begin = null }: { studio: Studi
           </nav>
           <div className="pointer-events-none absolute inset-x-0 bottom-16 flex justify-center px-2 lg:bottom-2 lg:left-64 lg:right-[356px]"><PadBar studio={studio} /></div>
         </>
-      ) : studio.tale && !studio.tale.fighting ? <Roam studio={studio} tale={studio.tale} /> : <Play studio={studio} />}
+      ) : <Gui studio={studio}>{studio.tale && !studio.tale.fighting ? <World studio={studio} tale={studio.tale} /> : <Fight studio={studio} />}</Gui>}
       {mode === 'play' && <Veil studio={studio} />}
       {mode === 'play' && studio.tale && insight && <Insight studio={studio} tale={studio.tale} onClose={() => setInsight(false)} />}
       </>}

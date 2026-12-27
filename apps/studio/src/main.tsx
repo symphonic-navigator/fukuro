@@ -6,6 +6,7 @@ import stories from 'virtual:stories'
 import { fileWays } from './file-ways.ts'
 import { OpenFiles, readKept } from './open-files.ts'
 import { HAS_PROJECTS, projectsWereOpen } from './project-ways.ts'
+import { followLook } from './gui/look.ts'
 import { recall } from './storage.ts'
 import { PAGE, rules, Studio } from './studio.ts'
 import './style.css'
@@ -15,6 +16,7 @@ import { Net } from './ui/Reports.tsx'
 const studio = new Studio()
 Object.assign(globalThis, { studio })
 setUiScale(studio.settings.size)
+followLook(studio)
 studio.files = new OpenFiles(fileWays({ rules, stories, game: studio.game }, () => studio.refreshPicture()), readKept(recall('files', null)))
 /** Only whoever opens the files loads the editor for them. */
 const Project = lazy(() => import('./ui/Project.tsx'))

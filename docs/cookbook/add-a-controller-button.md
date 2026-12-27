@@ -1,40 +1,64 @@
 # Add something to a button of the controller
 
-Use this when a button should do something new, or when a new screen needs its own buttons.
+Use this when a button should do something new, or when a new page or dialog needs buttons of its own. The keyboard goes through the same tables, so it gets every button too.
 
 ## Files
 
 | File | What to do there |
 |---|---|
-| `apps/studio/src/pad/pilot.ts` | The deed, in the layer where it counts |
-| `apps/studio/src/ui/PadBar.tsx` | Its line in `PAD_HELP` |
-| `apps/studio/src/game/menu.ts` | Or: a piece of the wheel, if it isn't needed often |
+| The page itself, such as `apps/studio/src/gui/CampPage.tsx` | Buttons that belong to one page: only markup |
+| `apps/studio/src/pad/pilot.ts` | Buttons on the road and in a fight: the deed, in the layer where it counts |
+| `apps/studio/src/gui/Controls.tsx` | Its line in `BUTTONS`, if it means something new for the whole game |
+| `apps/studio/src/game/menu.ts` | Or: a place on the wheel of the menu |
 
 ## Steps
 
-1. Decide where it counts. Each place has a method that returns a layer: `#table`, `#bar`, `#window`, `#buttons`, `#editing`, and in a story `#roam` and `#talk`. Layers lie on each other; the topmost one that knows a button wins.
-2. Add the deed. `words` appear in the line of hints, `run` happens on the press:
+1. For a page or a dialog, write it into the markup. Nothing else is needed: the button works, the line at the bottom names it, and so does the keyboard.
+
+   <!-- from: apps/studio/src/gui/CampPage.tsx -->
+   ```tsx
+   <Plank data-ui-start data-deed="Sleep" data-ui-key="y" glyph="sleep" disabled={restProblem !== null} onClick={() => tale.rest()}>Sleep</Plank>
+   ```
+
+   | Attribute | What it does |
+   |---|---|
+   | `data-ui-key="y"` | This button of the controller presses it, wherever the light is. Usual are `x`, `y` and `rs`. While it is `disabled` it does not count |
+   | `data-ui-words="Kind"` | What the line at the bottom says, if the label is too long for it |
+   | `data-deed="Sleep"` | What A does while the light is on it. Empty: nothing, and the line says nothing |
+   | `data-ui-start`, in dialogs `data-first` | Here the light begins |
+   | `data-about="…"`, `data-ability="…"` | Is chosen in `desk.chosen` as soon as the light is on it |
+   | `data-ui-turn` | Left and right change a value. `Choice` from `@fukuro/ui` does all of it |
+   | `data-ui-skip` | The light passes by. For what has a button of its own already |
+   | `data-ui-window="…"` | On the outermost element: this window is open, and only its buttons count |
+   | `data-ui-beside` | On something outside of it that may be reached as well |
+
+   Elements with `role="tab"` in a dialog are turned with LB and RB, without any more markup.
+2. For the road or a fight, decide where it counts. Each place has a method in `pilot.ts` that returns a layer: `#roam`, `#table` (a fight), `#bar`, `#page`, `#mapped`, `#goods`, `#talk`, `#buttons`, `#editing`. Layers lie on each other; the topmost one that knows a button wins.
+3. Add the deed. `words` appear in the line at the bottom, `run` happens on the press:
 
    <!-- from: apps/studio/src/pad/pilot.ts -->
    ```ts
-   rs: { words: '5-foot step', run: () => commander!.arm({ kind: 'step' }) },
+   rs: { words: '5-foot step', quiet: true, run: () => commander!.arm({ kind: 'step' }) },
    ```
-3. For something on a long press, add `hold`. Then `run` waits until the button is let go early. With empty `words` only the long press is shown:
+4. For something on a long press, add `hold`. Then `run` waits until the button is let go early. With empty `words` only the long press is shown:
 
    <!-- from: apps/studio/src/pad/pilot.ts -->
    ```ts
    y: { words: '', hold: { words: this.#studio.walks(editor.scene) ? 'Play' : 'Fight', run: () => this.#studio.play() } },
    ```
-4. To take a button away in an upper layer, give it a deed without `run`: `x: { words: '' }`. To keep one out of the hints, add `quiet: true`.
-5. Write the button into `PAD_HELP`.
+5. To take a button away in an upper layer, give it a deed without `run`: `x: { words: '' }`. To keep one out of the line, add `quiet: true`. The line has room for about six.
+6. A letter of the keyboard for the road or a fight is a line in `apps/studio/src/ui/Table.tsx`, and one for the help in `WORLD_KEYS` or `FIGHT_KEYS` of `gui/parts.tsx`. In windows, `packages/ui/src/keypad.ts` says which key is which button.
+7. A place on the wheel of the menu is an entry in `menuItems`. There are eight, and a place never moves, because the thumb learns where it is. Whatever cannot be used now stays there with a `problem`.
 
 ## Check
 
-- `npx vitest run packages/ui/test/deeds.test.ts` passes: layers, long presses, hints.
+- `npx vitest run packages/ui/test/deeds.test.ts packages/ui/test/keypad.test.ts apps/studio/test/pad.test.ts` passes: layers, long presses, hints, keys.
 - In the Studio, press the button. The line at the bottom must show its words before you press it.
+- Without a controller: arrows move the light, Enter is A, Esc is B, X and Y are themselves, C is the right stick, Q and E are LB and RB, Tab is RT.
 
 ## Pitfalls
 
-- A button means the same everywhere: A does, B goes back, X leads to skills, Y ends or sends off, shoulders are previous and next. Don't break that for a single screen.
+- A button means the same everywhere: A does, B goes back, X is the second deed, Y ends or sends off, shoulders turn pages, triggers go from hero to hero. Don't break that for a single screen.
 - `run` and `hold` on the same button must not harm each other: whoever lets go too early gets `run`.
 - The tables are built anew in every frame. Keep them free of slow work.
+- Two buttons with the same `data-ui-key` in one window: the last one in the markup wins.

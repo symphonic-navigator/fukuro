@@ -150,6 +150,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
         'set-object': { params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down. One of another scene is called by its file and its key, such as mill/gate.' },
         overcome: { params: { character: 'character', 'times?': 'number' }, doc: 'The party has got the better of somebody without a fight. It is worth as much experience as beating them, and only once. "times": as if there were so many of them.' },
         'set-stance': { params: { faction: 'any', to: 'any' }, doc: 'What a faction thinks of the party from now on: ally, neutral, foe or extreme.' },
+        'set-interface': { params: { to: 'any' }, doc: 'The interface gets another look, for good: the lamp flickers, and the frames are others when it burns again. "to" is the name of a look, such as driftwood or wire-and-thorns.' },
         'walk-off': { params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
         travel: { params: { to: 'any', 'arrive?': 'any' }, doc: 'The party goes to another scene, as soon as nobody talks any more. "to" is the name of its file, "arrive" the key of a passage, a spot or a camp over there. Without it they arrive at the passage that leads back.' },
       },
@@ -245,6 +246,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
           if (!STANCES.includes(to)) throw new Error(`"${to}" is no stance. Possible: ${STANCES.join(', ')}.`)
           return { ...world, stances: { ...world.stances, [nameOf(faction)]: to } }
         }
+        case 'set-interface': return { ...world, skin: String(effect.with['to']) }
         case 'walk-off': return { ...fetched(world, character, creature), here: without(world.here, character) }
         case 'travel': return { ...world, journey: { to: String(effect.with['to']), arrive: effect.with['arrive'] === undefined ? null : String(effect.with['arrive']) } }
         default: throw new Error(`Nobody has said what "${effect.do}" does.`)

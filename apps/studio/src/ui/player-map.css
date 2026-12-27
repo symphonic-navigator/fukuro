@@ -1,6 +1,5 @@
 /* The player's map, and the small arrow that shows the way. */
-.hero-window:has(> .player-map) { grid-template-columns: minmax(0, 1500px); bottom: 12px; }
-[data-pad-active] .hero-window:has(> .player-map) { bottom: 56px; }
+
 .player-map > header h2 { flex: 1; }
 .player-map > header nav { margin: 0; }
 .player-map > footer { display: flex; align-items: center; gap: 10px; min-height: 68px; }
@@ -35,10 +34,4 @@
 .player-map-pointer { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border: 2px solid var(--ui-ink); border-radius: 50%; box-shadow: 0 0 0 1.5px #000a, inset 0 0 0 1.5px #000a; pointer-events: none; }
 @media (max-width: 720px) { .player-map > footer { flex-wrap: wrap; } }
 
-.quest-pointer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.quest-pointer > div { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .5s; }
-.quest-pointer > [data-on=true] { opacity: .85; }
-.quest-pointer svg { display: block; margin: -13px; fill: #ffd98a; stroke: #17100f; stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; }
-.quest-pointer i { display: block; width: 11px; height: 11px; margin: -6px; rotate: 45deg; background: #ffd98a; border: 1.5px solid #17100f; box-shadow: 0 0 10px #e3b96a; animation: quest-mark 1.8s ease-in-out infinite alternate; }
 @keyframes quest-mark { from { translate: 0 -3px; } to { translate: 0 3px; } }
-@media (prefers-reduced-motion: reduce) { .quest-pointer i { animation: none; } }

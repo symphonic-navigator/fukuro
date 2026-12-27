@@ -1,0 +1,174 @@
+// Between the fights: the party walks around, talks, and has a look at things.
+import { FORMATIONS, nameOfObject } from '@fukuro/crpg'
+import { Frame, Glyph, Heading, Plank, toUi, uiHeight, unitSize, type GlyphName } from '@fukuro/ui'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { openChapter } from '../game/book.ts'
+import { USE_WORDS, type Tale } from '../story/tale.ts'
+import type { Studio } from '../studio.ts'
+import { DiceTray } from '../ui/Dice.tsx'
+import { PlaceMarks } from '../ui/Directed.tsx'
+import { Book } from './Book.tsx'
+import { NightOver } from './CampPage.tsx'
+import { Goods } from './Goods.tsx'
+import { PointerHint } from './Hint.tsx'
+import { Foot, HeroCard } from './parts.tsx'
+import { QuestLine, QuestPointer } from './Quest.tsx'
+import { Talk } from './Talk.tsx'
+import { Wheels } from './Wheels.tsx'
+import '../ui/story.css'
+
+/** Everything of a running game is drawn in here: it gives the letters, the colors and the unit. The Studio keeps a line of its own at the top. */
+export const Gui = ({ studio, children }: { studio: Studio; children: ReactNode }) => <div className="gui contents" style={{ '--g-top': studio.leave ? 'var(--inset-top, 0px)' : '60px' } as CSSProperties}>{children}</div>
+
+export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
+  const desk = studio.desk!
+  const talking = tale.talk !== null || tale.asking !== null
+  const { showing } = tale
+  useEffect(() => {
+    if (talking) return
+    const cover = () => { const u = unitSize(); if (showing) studio.cover(0, 0, 0, 0); else studio.cover(0, 0, (studio.leave ? 0 : 60) + 2 * u, uiHeight() <= 500 ? 4 * u : 9 * u) }
+    cover()
+    addEventListener('resize', cover)
+    return () => removeEventListener('resize', cover)
+  }, [studio, talking, showing])
+  // The picture for the map is there when somebody opens it.
+  const { scene } = tale.game.world
+  useEffect(() => { void studio.sheets(scene) }, [studio, scene])
+  const complaint = tale.complaint ?? desk.complaint
+  useEffect(() => {
+    if (!complaint) return
+    const timer = setTimeout(() => { desk.complaint = null; tale.calm() }, 4500)
+    return () => clearTimeout(timer)
+  }, [complaint, desk, tale])
+  if (showing) return <Curtain studio={studio} tale={tale} />
+  const open = openChapter(studio) !== null || tale.goods !== null || tale.night !== null
+  const free = !talking && !open
+  return (
+    <>
+      {!talking && !tale.goods && !tale.map && !tale.night && <><PlaceMarks studio={studio} tale={tale} /><Spots studio={studio} tale={tale} /></>}
+      {free && <><QuestPointer studio={studio} tale={tale} /><QuestLine studio={studio} tale={tale} /></>}
+      {free && <><Party studio={studio} tale={tale} /><Foot studio={studio} /></>}
+      {!talking && <Book studio={studio} />}
+      {tale.goods && <Goods studio={studio} goods={tale.goods} />}
+      {tale.night && <NightOver studio={studio} tale={tale} />}
+      {free && <PointerHint studio={studio} hint={tale.hint()} />}
+      {talking && <Talk studio={studio} tale={tale} />}
+      <NewsList tale={tale} />
+      <DiceTray studio={studio} />
+      <Wheels studio={studio} />
+      <div className="g-messages">
+        {tale.offer && !talking && <Offer tale={tale} />}
+        {complaint && <p role="status" className="g-said" data-bad>{complaint}</p>}
+      </div>
+    </>
+  )
+}
+/** Dark while the party is on the way to another scene, with the name of the place they come to. */
+export function Veil({ studio }: { studio: Studio }) {
+  const { curtain } = studio
+  return <div className="veil gui" data-dark={curtain?.dark || undefined} role="status" aria-live="polite">{curtain && <h2>{curtain.name}</h2>}</div>
+}
+/** While a sequence has the camera: only the picture, and the way out. */
+function Curtain({ studio, tale }: { studio: Studio; tale: Tale }) {
+  return (
+    <div className="g-curtain" data-sequence>
+      <i />
+      <div><Foot studio={studio} plain /><button type="button" className="btn" title="The story goes on as if you had seen it all (Space)" onClick={() => tale.skip()}>Skip</button></div>
+    </div>
+  )
+}
+/** What can be done with a thing, when it is more than one. */
+function Offer({ tale }: { tale: Tale }) {
+  const { object, uses } = tale.offer!
+  return (
+    <Frame kind="small" role="alertdialog" aria-label={nameOfObject(object)} className="g-ask">
+      <h3>{nameOfObject(object)}</h3>
+      <div className="to">{uses.map((use) => <Plank key={use} onClick={() => tale.use(object, use)}>{USE_WORDS[use]}</Plank>)}<button type="button" className="btn" onClick={() => tale.decline()}>Leave it</button></div>
+    </Frame>
+  )
+}
+/** The party, and beside it what all of them can be told to do. */
+function Party({ studio, tale }: { studio: Studio; tale: Tale }) {
+  const desk = studio.desk!
+  const { leader } = tale
+  const waits = leader !== null && tale.isAlone(leader)
+  const shapes = Object.keys(FORMATIONS)
+  const order = (glyph: GlyphName, words: string, note: string, run: () => void, on?: boolean) => <button key={words} type="button" title={words} aria-label={words} aria-pressed={on} data-note={note} onClick={run}><Glyph name={glyph} size={24} /></button>
+  return (
+    <div className="g-party" role="group" aria-label="Party">
+      {desk.party.map((id) => (
+        <HeroCard key={id} studio={studio} id={id} on={id === leader} waits={tale.isAlone(id) || tale.isAway(id)} note={tale.isAway(id) ? 'Waits somewhere else' : tale.isAlone(id) ? 'Waits here' : id === leader ? 'Goes first, and does the talking' : undefined}
+          onPress={() => { if (id === desk.selected) studio.stage?.focus(id); else desk.select(id) }} onOpen={() => desk.open('hero')} />
+      ))}
+      <div className="g-orders" data-pad="bar" role="group" aria-label="What the party can do">
+        {order('sword', 'Attack somebody', 'Whoever is selected strikes first', () => tale.arm(), tale.armed)}
+        {order('unseen', tale.sneaking ? 'Walk upright' : 'Sneak', 'Everybody on tiptoe, at half the pace', () => tale.sneak(), tale.sneaking)}
+        {order('hourglass', tale.inRounds ? 'Let time run again' : 'Round by round', 'Hero by hero, six seconds at a time', () => tale.setRounds(), tale.inRounds)}
+        {leader && desk.party.length > 1 && order('pin', waits ? 'Come along again' : 'Wait here', 'The others go on without them', () => tale.stay(leader, !waits), waits)}
+        {desk.party.length > 2 && order('duel', `Walk as a ${(FORMATIONS[tale.formation]?.name ?? 'Wedge').toLowerCase()}`, 'A press for the next shape', () => tale.form(shapes[(shapes.indexOf(tale.formation) + 1) % shapes.length]!))}
+      </div>
+      {tale.inRounds && <Plank data-pad="bar" title="Now everybody else has six seconds" onClick={() => tale.endRound()}>End round{leader ? `, ${tale.leftOf(leader)} feet left` : ''}</Plank>}
+    </div>
+  )
+}
+export function NewsList({ tale }: { tale: Tale }) {
+  return <ul className="news" aria-live="polite">{tale.news.map((n) => <NewsItem key={n.id} tale={tale} id={n.id} kind={n.kind} title={n.title} text={n.text} />)}</ul>
+}
+function NewsItem({ tale, id, kind, title, text }: { tale: Tale; id: number; kind: string; title: string; text: string }) {
+  useEffect(() => {
+    const timer = setTimeout(() => tale.forget(id), 6000)
+    return () => clearTimeout(timer)
+  }, [tale, id])
+  return <li data-kind={kind}>{title && <span>{title}</span>}<b>{text}</b></li>
+}
+/** Places on the table that can be opened, gone to or searched: a mark that stays with them while the camera moves. The one the light is on says its name. */
+function Spots({ studio, tale }: { studio: Studio; tale: Tale }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const { spots, piles, camps, passages } = tale
+  useEffect(() => {
+    let frame = requestAnimationFrame(function follow() {
+      const aim = tale.aim(tale.hit)
+      for (const it of (ref.current?.children ?? []) as Iterable<HTMLElement>) {
+        const { spot: s, pile: p, camp: c, passage: w } = it.dataset
+        const spot = spots.find((x) => x.key === s)
+        const pile = piles.find((x) => x.id === p)
+        const camp = camps.find((x) => x.key === c)
+        const passage = passages.find((x) => x.key === w)
+        const middle = passage ? passage.at : camp ? camp.at : spot ? tale.spotMiddle(spot) : pile?.at
+        const at = middle && studio.stage?.toScreen(middle)
+        if (at) it.style.transform = `translate(${toUi(at.x)}px, ${toUi(at.y)}px) translate(-50%, -50%)`
+        const on = aim !== null && ((aim.do === 'open' && spot !== undefined && aim.spot.key === spot.key) || (aim.do === 'search' && pile !== undefined && aim.pile === pile.id) || (aim.do === 'leave' && passage !== undefined && aim.passage === passage.passage) || (aim.do === 'company' && camp !== undefined && aim.name === camp.name))
+        if (on !== ('aimed' in it.dataset)) { if (on) it.dataset['aimed'] = ''; else delete it.dataset['aimed'] }
+      }
+      frame = requestAnimationFrame(follow)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [spots, piles, camps, passages, studio, tale])
+  const go = (run: () => unknown) => () => { if (tale.armed) tale.arm(false); void run() }
+  const sign = (glyph: GlyphName, name: string, more?: string) => <><b><Glyph name={glyph} size={more ? 15 : 22} /></b><span className="tag">{name}{more && <small>{more}</small>}</span></>
+  return (
+    <div ref={ref} className="g-spots">
+      {spots.map((spot) => <button key={spot.key} type="button" className="g-hot" data-spot={spot.key} aria-label={spot.name} onClick={go(() => tale.turnTo({ do: 'open', spot }))}><i /><span className="tag">{spot.name}</span></button>)}
+      {camps.map((camp) => <button key={camp.key} type="button" className="g-hot" data-camp={camp.key} aria-label={camp.name} title="Rest, and choose who comes along" onClick={go(() => tale.click(tale.hitAt(camp.at)))}>{sign('flame', camp.name)}</button>)}
+      {passages.map((p) => <button key={p.key} type="button" className="g-hot" data-passage={p.key} aria-label={p.name} onClick={go(() => tale.turnTo({ do: 'leave', passage: p.passage }))}>{sign('way', p.name)}</button>)}
+      {piles.map((pile) => {
+        const full = pile.state === 'full'
+        return <button key={pile.id} type="button" className="g-hot" data-pile={pile.id} data-loot={pile.state} data-faded={full ? undefined : ''} aria-disabled={!full} aria-label={full ? `Search ${pile.name}` : `${pile.name}, ${pile.state}`} onClick={() => { if (full) go(() => tale.turnTo({ do: 'search', pile: pile.id }))() }}>{sign(full ? 'bag' : pile.state === 'looted' ? 'done' : 'skull', pile.name, full ? undefined : pile.state)}</button>
+      })}
+    </div>
+  )
+}
+/** How a fight ended that was only a part of the story. After a victory the story goes on by itself. */
+export function TaleEnding({ tale }: { tale: Tale }) {
+  if (tale.outcome !== 'lost') return <div role="status" className="g-said">{tale.outcome === 'fled' ? 'The heroes got away' : tale.outcome === 'parted' ? 'They have lost sight of each other' : 'The fight is won'}</div>
+  return (
+    <Frame kind="big" data-pad="ending" className="g-ask">
+      <Heading>The heroes have fallen</Heading>
+      <div className="to">
+        <Plank data-first onClick={() => void tale.again()}>Fight again</Plank>
+        <Plank onClick={() => void tale.back()}>Back to before the fight</Plank>
+        {tale.mayLose && <Plank onClick={() => void tale.goOn()}>Live with it</Plank>}
+      </div>
+    </Frame>
+  )
+}

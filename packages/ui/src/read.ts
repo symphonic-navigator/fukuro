@@ -35,7 +35,7 @@ export class PadReader {
   #held = new Set<Button>()
   /** What has been seen at rest. A button or stick that never rests belongs to no hand. */
   #rested = new Set<string>()
-  #nav: { way: Direction; wait: number } | null = null
+  #steps = new Steps()
   #type: PadState['type'] = 'xbox'
 
   read(slots: readonly (RawPad | null)[], dt: number): PadState {
@@ -72,10 +72,14 @@ export class PadReader {
     this.#held = held
     return {
       used: held.size > 0 || left.x !== 0 || left.y !== 0 || right.x !== 0 || right.y !== 0, type: this.#type, left, right, held,
-      pressed: new Set([...held].filter((b) => !before.has(b))), released: new Set([...before].filter((b) => !held.has(b))), nav: this.#step(held, left, dt),
+      pressed: new Set([...held].filter((b) => !before.has(b))), released: new Set([...before].filter((b) => !held.has(b))), nav: this.#steps.read(held, left, dt),
     }
   }
-  #step(held: Set<Button>, { x, y }: Stick, dt: number): Direction | null {
+}
+/** One step through buttons on the screen, then more of them while the direction is held. */
+export class Steps {
+  #nav: { way: Direction; wait: number } | null = null
+  read(held: ReadonlySet<Button>, { x, y }: Stick, dt: number): Direction | null {
     const pushed = Math.hypot(x, y) > 0.6 ? (Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'down' : 'up')) : null
     const way = (['up', 'down', 'left', 'right'] as const).find((d) => held.has(d)) ?? pushed
     if (!way) return (this.#nav = null)

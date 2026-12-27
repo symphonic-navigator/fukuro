@@ -72,9 +72,21 @@ test('the first bar has attacks above and spells below, the strongest first, and
     expect(new Set(keys).size).toBe(keys.length)
     expect(bar[0]).toMatchObject({ kind: 'attack', hand: 'main-hand' })
   }
-  const spells = defaultBar(kit(state, content, 'iselin')).slice(10).flatMap((s) => (s?.kind === 'spell' ? [s.level] : []))
+  // The wheel is the first eight: a wizard finds the strongest spells there.
+  const spells = defaultBar(kit(state, content, 'iselin')).slice(0, 5).flatMap((s) => (s?.kind === 'spell' ? [s.level] : []))
+  expect(spells).toHaveLength(4)
   expect(spells[0]).toBe(2)
   expect(spells).toEqual([...spells].sort((a, b) => b - a))
+})
+test('on the road everybody still knows what they can do', () => {
+  const state = { ...party(), encounter: null }
+  for (const id of ['brana', 'iselin']) {
+    const before = kit(party(), content, id).map((a) => a.key)
+    const road = kit(state, content, id)
+    expect(road.map((a) => a.key).sort()).toEqual(before.sort())
+    expect(road.every((a) => a.problem === null)).toBe(true)
+  }
+  expect(kit(state, content, 'nobody')).toEqual([])
 })
 test('slots take, change places and let go', () => {
   const bar = defaultBar([]).map(() => null) as ReturnType<typeof defaultBar>

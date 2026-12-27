@@ -124,27 +124,34 @@ export class Commander {
     const ability = this.kitOf(actor).find((a) => JSON.stringify(a.shortcut) === key)
     if (!ability) return 'not there now'
     if (ability.problem !== null) return ability.problem
-    const { content } = this.session
-    // What works around the one who does it has nothing to aim at.
-    const aimless = (id: string) => { const { kind } = content.action(id).target; return kind === 'self' }
     switch (shortcut.kind) {
       case 'attack': this.arm({ kind: 'attack', weapon: ability.weapon!, thrown: shortcut.thrown }); break
       case 'full-attack': this.arm({ kind: 'full-attack', style: shortcut.style }); break
       case 'order': this.order(shortcut.order === 'escape' || shortcut.order === 'escape-all' ? { type: 'escape', actor, all: shortcut.order === 'escape-all' } : shortcut.order === 'total-defense' || shortcut.order === 'search' ? { type: shortcut.order, actor } : { type: 'ready', actor, trigger: shortcut.order }); break
       case 'spell': {
         const { spell, book, level } = shortcut
-        if (aimless(spell)) this.order({ type: 'cast', actor, book, spell, level, defensive: this.defensive })
+        if (!this.aims(ability)) this.order({ type: 'cast', actor, book, spell, level, defensive: this.defensive })
         else this.arm({ kind: 'spell', spell, book, level })
         break
       }
       case 'action':
-        if (ability.on !== null || aimless(shortcut.action)) this.order({ type: 'use', actor, action: shortcut.action })
+        if (!this.aims(ability)) this.order({ type: 'use', actor, action: shortcut.action })
         else this.arm({ kind: 'action', action: shortcut.action })
         break
       case 'potion': this.order({ type: 'use-item', actor, item: ability.item! }); break
       default: this.arm({ kind: shortcut.kind })
     }
     return null
+  }
+  /** Whether something has to be aimed first. The others are done as soon as they are used. */
+  aims({ shortcut, on }: Ability): boolean {
+    const aimless = (id: string) => this.session.content.action(id).target.kind === 'self'
+    switch (shortcut.kind) {
+      case 'order': case 'potion': return false
+      case 'spell': return !aimless(shortcut.spell)
+      case 'action': return on === null && !aimless(shortcut.action)
+      default: return true
+    }
   }
   /** Is this what is being aimed? */
   isArmed({ shortcut, weapon }: Ability): boolean {

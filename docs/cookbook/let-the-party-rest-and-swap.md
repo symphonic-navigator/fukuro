@@ -14,7 +14,7 @@ What a night heals is another recipe: [change-what-a-night-does.md](change-what-
 
 ## Steps
 
-1. Put a camp into the scene. It is a mark on the ground that opens the window "Company". A campfire, the taproom of an inn or the gate of a home base work the same way.
+1. Put a camp into the scene. It is a mark on the ground that opens the page "Camp" of the book. A campfire, the taproom of an inn or the gate of a home base work the same way.
 
    <!-- from: scenes/fire-at-the-ford.yaml -->
    ```yaml

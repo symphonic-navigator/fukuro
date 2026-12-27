@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 import { ExperienceSchema } from '@fukuro/rules'
+import { SKIN_NAMES } from '@fukuro/ui/skins'
 import { z } from 'zod'
 
 export const ENGINE = fileURLToPath(new URL('../../', import.meta.url))
@@ -17,6 +18,8 @@ const GameSchema = z.strictObject({
   version: z.string().regex(/^\d+\.\d+\.\d+$/, 'three numbers with dots, such as 0.1.0').default('0.1.0'),
   /** The curve of the levels, and what is worth how much. docs/cookbook/set-the-pace-of-levels.md */
   experience: ExperienceSchema.optional(),
+  /** The look of the interface until a story changes it. docs/cookbook/change-the-look-of-the-interface.md */
+  interface: z.enum(SKIN_NAMES).optional(),
 })
 export type GameInfo = z.infer<typeof GameSchema>
 export interface GameFolder extends GameInfo {
