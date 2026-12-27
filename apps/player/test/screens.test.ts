@@ -70,3 +70,20 @@ test('credits opened from our title end there', async () => {
   await settled()
   expect([now(), own.showing]).toEqual([null, false])
 })
+test('a title of its own can offer to install the game and to start a new version, but only when that is possible', () => {
+  const { own, screens } = setup('title')
+  const told: string[] = []
+  const powers = () => screens.powers(screens.now!)
+  expect([powers().can('install'), powers().can('update')]).toEqual([false, false])
+  own.outside = { install: () => true, update: () => false, tell: (what) => told.push(what) }
+  expect([powers().can('install'), powers().can('update')]).toEqual([true, false])
+  powers().do('install')
+  powers().do('update')
+  expect(told).toEqual(['install'])
+})
+test('a title without an intro is gone once the game has begun', async () => {
+  const { own, player, now, press } = setup('title')
+  press('new-game')
+  await settled()
+  expect([now(), own.showing, player.playing]).toEqual([null, false, true])
+})
