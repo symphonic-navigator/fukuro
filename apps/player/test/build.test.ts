@@ -33,7 +33,7 @@ test('a new game keeps what is there, passes its checks, and is not written twic
   expect([status, stderr]).toEqual([0, ''])
   expect(stdout).toContain('no errors, 0 warnings')
   expect(() => newGame(game, 'Again')).toThrow(/is a game already/)
-  expect(() => newGame(join(ENGINE, 'games/inside'), 'Inside')).toThrow(/outside of the engine/)
+  expect(() => newGame(join(ENGINE, 'elsewhere/inside'), 'Inside')).toThrow(/outside of the engine/)
 }, 60_000)
 test('an ID can be made from any name with letters', () => {
   expect(['Brână’s Ferry', '  42! '].map(idOf)).toEqual(['branas-ferry', '42'])

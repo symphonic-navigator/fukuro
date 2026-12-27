@@ -98,7 +98,7 @@ export class Pilot {
   #middle(): Spot { return { x: this.#stage.camera.target.x, y: this.#stage.camera.target.z } }
 
   #look({ right }: PadState, dt: number): void {
-    const scrolling = document.querySelector('dialog[open]') ?? document.querySelector('.ui-window-body, .goods-side:has([data-pad-on]) .goods-list') ?? this.#focus.element?.closest('aside')?.querySelector('[role=log], .overflow-y-auto')
+    const scrolling = document.querySelector('dialog[open]') ?? document.querySelector('.talk-said') ?? document.querySelector('.ui-window-body, .goods-side:has([data-pad-on]) .goods-list') ?? this.#focus.element?.closest('aside')?.querySelector('[role=log], .overflow-y-auto')
     if (scrolling) return void scrolling.scrollBy(0, right.y * dt * 900)
     const { camera } = this.#stage
     if (right.x) camera.rotate(right.x * TURN * dt, 0)

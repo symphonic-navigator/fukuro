@@ -56,6 +56,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Try the end of a story without playing up to it, and see what a quest waits for | [play-from-the-middle.md](play-from-the-middle.md) |
 | Read, search and change the files of a game in the Studio, conversations as a play | [work-on-files-in-the-studio.md](work-on-files-in-the-studio.md) |
 | Start a game in a folder or repository of its own | [start-a-game.md](start-a-game.md) |
+| Fetch, open, update and send games in the Studio, without a terminal | [manage-projects-in-the-studio.md](manage-projects-in-the-studio.md) |
 | Put a game online: the player without the Studio, for browsers and phones | [put-a-game-online.md](put-a-game-online.md) |
 | Keep old saves working when something gets another name | [bring-old-saves-up-to-date.md](bring-old-saves-up-to-date.md) |
 | Start a new story, or use the story engine in a game | [start-a-story.md](start-a-story.md) |

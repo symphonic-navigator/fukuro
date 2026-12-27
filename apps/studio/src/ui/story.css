@@ -3,6 +3,8 @@
 .talk-box { display: grid; grid-template: auto minmax(0, 1fr) auto / 150px minmax(0, 1fr); column-gap: 18px; padding: 14px 18px 12px 14px; max-height: min(max(56vh, min(70vh, 380px)), 460px); }
 .talk-face { grid-row: 1 / -1; align-self: start; width: 150px; aspect-ratio: 5 / 6; overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1.5px var(--color-line), 0 10px 24px #0009; }
 .talk-said { min-height: 84px; max-height: max(24vh, min(38vh, 200px)); position: relative; overflow-y: auto; padding-right: 8px; font-size: 18px; line-height: 1.4; }
+.talk-text { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.talk-more { position: absolute; z-index: 2; inset: auto 12px 0 0; display: grid; justify-items: center; align-items: end; height: 48px; background: linear-gradient(transparent, var(--color-panel) 65%); font-size: 15px; font-weight: 700; color: #e3b96a; }
 .talk-box > h2 { padding-bottom: 4px; }
 .talk-option[data-pad-on], .talk-rollers [data-pad-on] { outline-offset: -3px; box-shadow: none; }
 .talk-turn { display: grid; grid-template-columns: 6.6em minmax(0, 1fr); column-gap: .7em; margin-top: 9px; }

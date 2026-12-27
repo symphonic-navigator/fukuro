@@ -131,6 +131,7 @@ The people who are present in the terminal and in the check are those listed in 
 
 - The name stands beside everything that somebody says in a row. So do not write what somebody does into their lines, also not in parentheses: "He looks away." reads as if the miller said it. Write `voice: narrator`.
 - A line without a `voice` belongs to whoever has the node or the dialogue. Only in a dialogue without a `voice`, such as one with `thing: true`, it is told by itself.
+- The window shows about six lines at once. What lies below shows as "More", and Space reads on. Better split a long node: `to:` the next one gives the player a "Continue".
 - Everything in a conversation happens on a copy, and becomes real when it ends. Something given and taken back was never there. `commit: true` on a node makes everything before it real.
 - `speaker` in a condition is the character of the player who talks. Who talks to them is the `voice`.
 - An option with a check can be tried once in the whole game. `once: no` changes that; then the player can roll until it works.

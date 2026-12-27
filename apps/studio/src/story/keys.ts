@@ -52,7 +52,7 @@ export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, r
     const digit = /^(?:Digit|Numpad)(\d)$/.exec(code)?.[1]
     if (digit) return once(() => pick((Number(digit) + 9) % 10))
     if (key === 'escape') return once(() => void tale.leave())
-    if (key === ' ' || (key === 'enter' && !onButton)) return once(() => { if (tale.busy) tale.skip(); else if (options.length === 1) pick(0) })
+    if (key === ' ' || (key === 'enter' && !onButton)) return once(() => { if (tale.busy) tale.skip(); else if (tale.readOn) tale.readOn(); else if (options.length === 1) pick(0) })
     // Walking around with the camera is still possible, nothing else.
     return !['w', 'a', 's', 'd', 'q', 'e', 'g', 'c', 'tab', 'enter', 'shift'].includes(key) && !key.startsWith('arrow')
   }
