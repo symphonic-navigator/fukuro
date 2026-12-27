@@ -1,9 +1,9 @@
 // Who notices whom, who walks their rounds, and who comes to a fight. The distances come from the scene, the rest from the rulebook.
 import { describe, expect, it } from 'vitest'
-import { change, currentActor, execute, look, type AnyCommand } from '@fukuro/rules'
+import { change, currentActor, execute, look, rest, type AnyCommand, type GameState } from '@fukuro/rules'
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
-import { act, beginFight, endFight, fightRound, groundOf, isFoe, prepare, roundOf, SceneSchema, sceneWorld, stanceOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
+import { act, beginFight, endFight, fightRound, groundOf, isFoe, openStory, prepare, roundOf, SceneSchema, sceneWorld, stanceOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const footprint = (asset: string): Footprint => ({ blocks: asset === 'wall' ? 'sight' : asset === 'crate' ? 'movement' : 'none', x: 0.5, y: 0.5, ...(asset === 'lamp' ? { light: 20 } : {}) })
@@ -308,6 +308,54 @@ describe('how it ends', () => {
     expect(f.state.encounter!.outcome).toBe('fled')
     t.world = endFight(t.world, f.state, t.deps)
     expect(look(t.world.game, content, (w) => [w.isUp(t.id('mira')), w.has(t.id('mira'), 'feature.injured'), w.has(t.id('pell'), 'feature.injured')])).toEqual([true, true, false])
+  })
+})
+
+describe('whoever falls', () => {
+  type Play = ReturnType<typeof play>
+  const cast = { creatures: [mira([4, 5]), pell([6, 5]), { key: 'dog', monster: 'creature.dog', side: 'heroes', belongsTo: 'mira', at: [4, 7] }, goblin('gob', [8, 5])] }
+  const strike = (t: Play, state: GameState, amount: number, ...keys: string[]) => change(state, content, (w) => { for (const key of keys) w.damage({ target: t.id(key), source: t.id('gob'), parts: [{ amount, type: 'slashing', label: 'test' }] }) }).state
+  const over = (state: GameState, winner: string, outcome: 'victory' | 'parted' = 'victory'): GameState => ({ ...state, encounter: { ...state.encounter!, winner, outcome } })
+  const how = (t: Play, state: GameState, key: string) => look(state, content, (w) => ({ up: w.isUp(t.id(key)), hp: w.hp(t.id(key)), hurt: w.has(t.id(key), 'feature.injured'), dead: w.creature(t.id(key)).dead }))
+  it('gets up after the fight with one hit point and an injury, however hard the blow was, pets too', () => {
+    const t = play(cast)
+    const f = t.fight(['gob'])
+    const hit = strike(t, f.state, 500, 'mira', 'dog')
+    expect([how(t, hit, 'mira'), how(t, hit, 'dog')]).toMatchObject([{ up: false, dead: false, hurt: false }, { up: false, dead: false, hurt: false }])
+    const { game } = endFight(t.world, over(hit, 'heroes'), t.deps)
+    expect([how(t, game, 'mira'), how(t, game, 'dog')]).toEqual(Array(2).fill({ up: true, hp: 1, hurt: true, dead: false }))
+    expect(how(t, game, 'pell').hurt).toBe(false)
+    // One night, and it is gone.
+    const rested = change(game, content, (w) => rest(w, [t.id('mira')])).state
+    expect(how(t, rested, 'mira')).toMatchObject({ hurt: false, up: true })
+  })
+  it('gets up after a lost fight the story goes on from, and when both sides lose each other', () => {
+    for (const state of [over(play(cast).fight(['gob']).state, 'monsters'), over(play(cast).fight(['gob']).state, 'nobody', 'parted')]) {
+      const t = play(cast)
+      t.fight(['gob'])
+      const { game } = endFight(t.world, strike(t, state, 500, 'mira', 'pell'), t.deps)
+      expect([how(t, game, 'mira'), how(t, game, 'pell')]).toMatchObject([{ up: true, hurt: true }, { up: true, hurt: true }])
+    }
+  })
+  it('and was helped up during the fight has no injury', () => {
+    const t = play(cast)
+    const f = t.fight(['gob'])
+    const helped = change(strike(t, f.state, 500, 'mira'), content, (w) => w.heal(t.id('mira'), 200, t.id('pell'))).state
+    expect(how(t, helped, 'mira').up).toBe(true)
+    expect(how(t, endFight(t.world, over(helped, 'heroes'), t.deps).game, 'mira').hurt).toBe(false)
+  })
+  it('is dead for good if the game wants that, and an enemy always is', () => {
+    const t = play(cast, { settings: { heroesKillable: true } })
+    const hit = strike(t, t.fight(['gob']).state, 500, 'mira')
+    expect(how(t, endFight(t.world, over(hit, 'heroes'), t.deps).game, 'mira')).toMatchObject({ dead: true, hurt: false })
+    const mild = play(cast)
+    expect(how(mild, strike(mild, mild.fight(['gob']).state, 500, 'gob'), 'gob').dead).toBe(true)
+  })
+  it('in a story only the story lets them die', () => {
+    const t = play({ creatures: [{ ...mira([4, 5]), character: 'character.mira', side: 'heroes' }, pell([6, 5])] })
+    const story = openStory(content, { definitions: [{ data: { id: 'character.mira', summary: 'A fighter.', name: 'Mira' } }] })
+    expect(story.content.settings['heroes-killable']).toBe(false)
+    expect(story.host.setFate(t.world, 'character.mira', 'dead').game.creatures[t.id('mira')]!.dead).toBe(true)
   })
 })
 

@@ -50,3 +50,14 @@ No new format. The party was saved already; a visit to a camp is a new field of 
 ## Not now
 
 Food, watches at night, camps built by hand, talks around the fire of their own. Reactions to `rested` carry the last one already.
+
+## Falling and dying
+
+*2026-12-27.*
+
+- Heroes do not die in fights. Whoever falls gets up when the fight is over, with an injury that lasts until the next rest. Real death comes only through the story. **[Chris]**
+- `heroes-killable: true` in the settings of a story brings back the death of the rulebook. Whoever only fell still gets up injured. **(call)**
+- Falling is not dying in the rules either: with `partyCanDie: false` in a fight, a deadly blow, a lost last level or a spell that kills puts a hero on the ground, no deeper than where they would have died. So the log says "goes down", a healer can still help during the fight, and nothing that waits for a death goes off. **(call)**
+- Whoever was helped up during the fight has no injury. Two injuries are not worse than one. Pets count as heroes, summoned creatures do not. **(call)**
+- It is the same after fleeing, after a fight without a winner, and after a lost fight that the story goes on from. **(call)**
+- Saves have one new word in a running fight. Older ones go on by the rulebook until that fight is over.

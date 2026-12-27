@@ -8,7 +8,7 @@ import { groundOf, layerSecrets, squareAt, statesOf, type FootprintOf, type Land
 import { MusicAreaSchema, SceneMusicSchema } from './music.ts'
 import { ParamValuesSchema } from './params.ts'
 import { SceneShowSchema } from './shows.ts'
-import { joinParty, leaveParty, purseOf } from './party.ts'
+import { helpUp, joinParty, leaveParty, purseOf } from './party.ts'
 
 const Where = z.tuple([z.number(), z.number()])
 /** Feet above the ground. Whatever says nothing stands on the lowest floor. */
@@ -427,6 +427,7 @@ export function prepareNext(scene: Scene, before: GameState, ids: Record<string,
       leaveParty(w, id)
     }
     w.touch()
+    helpUp(w, [...party])
     if (options.rest && party.size > 0) rest(w, [...party])
     return place(w, scene, content, staying)
   })
@@ -442,7 +443,7 @@ function numberDuplicates(names: string[]): string[] {
   })
 }
 /** Starts the fight of a scene right away: everyone walks to the nearest free square and rolls initiative. */
-export function begin(scene: Scene, prepared: Prepared, content: Content, footprintOf: FootprintOf, landOf?: LandOf): { ok: true; state: GameState; events: GameEvent[] } | { ok: false; reason: string } {
+export function begin(scene: Scene, prepared: Prepared, content: Content, footprintOf: FootprintOf, landOf?: LandOf, options: { partyCanDie?: boolean } = {}): { ok: true; state: GameState; events: GameEvent[] } | { ok: false; reason: string } {
   const ground = groundOf(scene, footprintOf, landOf)
   const { map, squareOf } = cutSquares(ground, { objects: statesOf(scene) })
   const positions: Record<string, Point> = {}
@@ -455,7 +456,7 @@ export function begin(scene: Scene, prepared: Prepared, content: Content, footpr
     if (entry.unaware) unaware.push(id)
   }
   const { state } = change(prepared.state, content, (w) => layerSecrets(w, scene, ground, squareOf))
-  const result = execute(state, { type: 'start-combat', map, positions, unaware }, content)
+  const result = execute(state, { type: 'start-combat', map, positions, unaware, ...options }, content)
   if (result.status === 'rejected') return { ok: false, reason: result.reason }
   return { ok: true, state: result.state, events: result.events }
 }

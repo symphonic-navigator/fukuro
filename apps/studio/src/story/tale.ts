@@ -1,6 +1,6 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, act, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
+  SEQUENCE_OUTCOME, INJURED, act, activeParty, afterFight, bodyOf, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, partsNow, partsOfCheck, roster, sceneWorld, settlePlaces, sideOf, stanceOf, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
 } from '@fukuro/crpg'
 import { cutSquares, rememberWay, type Ground, type Location } from '@fukuro/world'
@@ -29,7 +29,7 @@ export interface TaleScreen {
   camera?(): SequenceCamera | null
 }
 export interface Said { id: number; /** The creature, if it is one. */ who: string | null; name: string; text: string; kind: 'said' | 'mine' | 'roll' | 'aside'; good?: boolean }
-export interface News { id: number; kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'said'; title: string; text: string }
+export interface News { id: number; kind: 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'said'; title: string; text: string }
 export type Aim =
   | { do: 'talk'; id: string; character: string }
   /** Without a character: somebody who is against the party anyway. */
@@ -158,9 +158,9 @@ export class Tale {
       const places = Object.fromEntries(old.map(([id, { x, y }]) => { const half = sideOf(game.world.game, content, id) / 2; return [id, { x: x + half, y: y + half, layer: 0, height: 0, facing: 0 }] }))
       return { ...game, world: settlePlaces({ ...game.world, ids: { ...ids, ...game.world.ids }, places: { ...game.world.places, ...places } }, this.deps) }
     }
-    const { rest, swap: swapping, 'party-size': party, 'mind-reading': reading, 'show-places': shown, 'shared-initiative': together } = story.content.settings
+    const { rest, swap: swapping, 'party-size': party, 'mind-reading': reading, 'show-places': shown, 'shared-initiative': together, 'heroes-killable': heroesKillable } = story.content.settings
     const matter = itemsThatMatter(story)
-    this.deps = { scene, ground, content, factions: factionsOf(story), settings: { rest, swap: swapping, party: party ?? null, reading, places: shown, together }, matters: (item) => matter.has(item), ...(options.scripts ? { scripts: options.scripts } : {}) }
+    this.deps = { scene, ground, content, factions: factionsOf(story), settings: { rest, swap: swapping, party: party ?? null, reading, places: shown, together, heroesKillable }, matters: (item) => matter.has(item), ...(options.scripts ? { scripts: options.scripts } : {}) }
     session.around = (state) => this.#around(state)
     session.live = () => (this.fighting ? { world: this.game.world, deps: this.deps } : null)
     if (saved) {
@@ -1158,6 +1158,10 @@ export class Tale {
     if (!this.fighting || !this.outcome) return
     const ended = endFight(this.game.world, this.session.real.state, this.deps)
     const { world, events } = afterFight(this.game.world, ended.game, this.#o.content)
+    const injured = (state: GameState) => look(state, this.#o.content, (w) => activeParty(state).filter((id) => w.has(id, INJURED)))
+    const before = injured(this.session.real.state)
+    const now = injured(ended.game).filter((id) => !before.includes(id))
+    if (now.length > 0) this.#add('injury', 'Injured until the next rest', now.map((id) => this.nameOf(id)).join(', '))
     this.fighting = false
     this.outcome = null
     this.#entry = null

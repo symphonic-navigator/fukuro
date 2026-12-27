@@ -9,6 +9,7 @@
 .company-face { flex: none; width: 52px; height: 56px; border-radius: 4px; overflow: hidden; }
 .company-name { flex: 1; min-width: 0; display: grid; }
 .company-name b { overflow: hidden; text-overflow: ellipsis; font-size: 18px; }
+.company-name small { display: flex; align-items: center; gap: 5px; }
 .company-because, .company-why { color: var(--ui-dim); }
 .company-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .company-foot p { flex: 1 1 260px; }

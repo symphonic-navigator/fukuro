@@ -7,7 +7,7 @@ import { countFight } from './experience.ts'
 import { direct, expected, type Said } from './direct.ts'
 import { fixturesOf, squaresWith, thingsAfter } from './fixtures.ts'
 import { layLoot, letGo } from './loot.ts'
-import { leaveParty, staysHome } from './party.ts'
+import { helpUp, leaveParty, staysHome, withPets } from './party.ts'
 import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { Draft, freePlace, marching, placeOfSquare, sideOf, walkerOf, type Brawl, type RunDeps, type RunEvent } from './run.ts'
 import { enmities, fellows, fightSide, HEROES, isFoe, isOurs, joins } from './sides.ts'
@@ -93,7 +93,7 @@ export function beginFight(before: StoryWorld, against: readonly string[], deps:
   const enmity = enmities(world, deps, fighting)
   const fixtures = fixturesOf(world, deps, strangers(world, deps, fighting))
   const awaited = expected(scene, world, fighting).filter((id) => !fighting.includes(id))
-  const result = execute(state, { type: 'start-combat', map, positions, unaware: [...unaware], enmity, fixtures, coming: awaited, ...(settingsOf(deps).together ? { together: alike(world, fighting) } : {}), ...(opening.first === undefined ? {} : { first: opening.first }) }, content)
+  const result = execute(state, { type: 'start-combat', map, positions, unaware: [...unaware], enmity, fixtures, coming: awaited, ...(settingsOf(deps).together ? { together: alike(world, fighting) } : {}), ...(opening.first === undefined ? {} : { first: opening.first }), partyCanDie: settingsOf(deps).heroesKillable }, content)
   if (result.status !== 'done') return { ok: false, reason: result.status === 'rejected' ? result.reason : 'the rules ask something first' }
   const brawl: Brawl = { attacked, at: { x: centre.x, y: centre.y, layer: centre.layer }, coming, quiet: 0, round: result.state.encounter!.round, sides: Object.fromEntries(fighting.map((id) => [id, before.game.creatures[id]!.side])) }
   return { ok: true, state: result.state, events: result.events, world: { ...world, brawl } }
@@ -265,7 +265,7 @@ export function onTheWay(state: GameState, actor: string, content: Content): boo
 
 /** What happens to heroes who lie on the ground when the others flee. */
 export const LEFT_BEHIND = ['carried', 'captured', 'dead'] as const
-/** After a fight: the world with everybody where it left them. Those who only fell get up, and what the fallen had lies there for whoever wants it. */
+/** After a fight: the world with everybody where it left them. Heroes who only fell get up with an injury, and what the fallen had lies there for whoever wants it. */
 export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): StoryWorld {
   const { ground, content, scene } = deps
   before = thingsAfter(before, fought, deps).world
@@ -273,17 +273,13 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
   const { places } = withPositions(before, fought, deps)
   const outcome = fought.encounter?.outcome ?? null
   const gone = fought.encounter?.gone ?? []
-  const party = before.game.party.filter((m) => m.as !== 'reserve').map((m) => m.creature)
+  const party = withPets(before.game, before.game.party.filter((m) => m.as !== 'reserve').map((m) => m.creature))
   const { leftBehind } = settingsOf(deps)
   const { state } = change(fought, content, (w) => {
-    const down = party.filter((id) => w.state.creatures[id] && !w.creature(id).dead && w.hp(id) < 1)
-    if (w.state.encounter?.winner === HEROES || outcome === 'parted') for (const id of down) w.heal(id, 1 - w.hp(id), id)
-    if (outcome === 'fled') for (const id of down) {
-      if (leftBehind === 'dead') { w.creature(id).dead = true; continue }
-      w.heal(id, 1 - w.hp(id), id)
-      w.applyFeature(id, 'feature.injured', { source: id, ends: [{ on: 'rest' }] })
-      if (leftBehind === 'captured') leaveParty(w, id)
-    }
+    const left = outcome === 'fled' ? party.filter((id) => w.state.creatures[id] && !gone.includes(id) && !w.creature(id).dead && (w.hp(id) < 1 || w.has(id, 'feature.collapsed'))) : []
+    if (leftBehind === 'dead') for (const id of left) w.creature(id).dead = true
+    helpUp(w, party)
+    if (leftBehind === 'captured') for (const id of left) leaveParty(w, id)
     for (const [id, side] of Object.entries(brawl?.sides ?? {})) if (w.state.creatures[id] && !party.includes(id)) w.creature(id).side = side
     w.state.pending = null
     w.state.zones = {}

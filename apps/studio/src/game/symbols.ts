@@ -59,7 +59,7 @@ export const markOf = (cost: Ability['cost']): Mark => (cost === 'full-round' ||
 /** Symbols for what lies on a creature. */
 const EFFECTS: [RegExp, GlyphName][] = [
   [/burning/, 'flame'], [/in-debt/, 'scroll'], [/bless|prayer|smiting/, 'bless'], [/bane|shaken|fright|fear|menace/, 'skull'], [/asleep|unconscious|knocked/, 'sleep'], [/prone/, 'trip'], [/web|entangled/, 'web'], [/held|halted|paraly|stun/, 'lock'], [/daze|confus/, 'spiral'], [/blind/, 'unseen'],
-  [/bleed|poison|dying|infernal-wound/, 'drop'], [/haste/, 'wing'], [/slow/, 'snail'], [/invisib/, 'unseen'], [/mirror/, 'mirror'], [/faith|shield/, 'shield'], [/armor/, 'armor'], [/bull/, 'bull'], [/enlarge/, 'grow'], [/rage/, 'rage'], [/favor/, 'star'], [/defen/, 'guard'], [/power/, 'power'],
+  [/injur/, 'plaster'], [/bleed|poison|dying|infernal-wound/, 'drop'], [/haste/, 'wing'], [/slow/, 'snail'], [/invisib/, 'unseen'], [/mirror/, 'mirror'], [/faith|shield/, 'shield'], [/armor/, 'armor'], [/bull/, 'bull'], [/enlarge/, 'grow'], [/rage/, 'rage'], [/favor/, 'star'], [/defen/, 'guard'], [/power/, 'power'],
 ]
 export const symbolOfEffect = (feature: string, harms: boolean): Symbol => ({ glyph: EFFECTS.find(([pattern]) => pattern.test(feature))?.[1] ?? 'star', color: harms ? '#ff8a75' : '#8fe0c8' })
 

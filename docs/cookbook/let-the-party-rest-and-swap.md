@@ -10,7 +10,7 @@ Use this to say where the party can sleep, where the player decides who comes al
 | `stories/<name>/settings.yaml` | The same for all scenes of a story, and the size of the party |
 | `stories/<name>/*.yaml` | Reactions to a night, and who refuses to stay behind |
 
-What a night heals is another recipe: [change-what-a-night-does.md](change-what-a-night-does.md).
+What a night heals is another recipe: [change-what-a-night-does.md](change-what-a-night-does.md). What becomes of heroes who fall in a fight, too: [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md).
 
 ## Steps
 

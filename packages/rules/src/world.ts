@@ -712,7 +712,7 @@ export class World {
     if (this.rule(who, 'dies-at-zero') || (hp <= -Math.max(1, con) && this.rule(who, 'death-threshold'))) {
       this.kill(who, by, weapon)
       // If something has kept it alive, it may still go down.
-      if (creature.dead || this.hp(who) > 0) return
+      if (creature.dead || this.hp(who) > 0 || this.has(who, 'feature.dying')) return
     }
     if (hp === 0) {
       this.applyFeature(who, 'feature.disabled', { source: who })
@@ -728,7 +728,9 @@ export class World {
   kill(who: string, by: string, weapon: string | null = null): void {
     this.mustWrite('kill')
     const creature = this.creature(who)
-    if (creature.dead || this.emit('creature.dying', { who, by, prevented: false, weapon }).prevented) return
+    if (creature.dead) return
+    if (!this.mayDie(who)) return this.fall(who, by, weapon)
+    if (this.emit('creature.dying', { who, by, prevented: false, weapon }).prevented) return
     const wasUp = !this.has(who, 'feature.dying')
     creature.dead = true
     this.touch()
@@ -738,6 +740,49 @@ export class World {
     for (const other of Object.values(this.state.creatures)) {
       if (other.link?.to === who && other.link.as === 'summon') this.leave(other.id)
     }
+  }
+  /** Whether a blow can kill this one. In most games the party only falls. */
+  mayDie(id: string): boolean {
+    const { encounter, party } = this.state
+    if (!encounter || encounter.partyCanDie) return true
+    const { link } = this.creature(id)
+    return !party.some((m) => m.creature === id || (link?.as === 'pet' && m.creature === link.to))
+  }
+  /** What would have killed them only puts them on the ground: no deeper than where they would have died, and bleeding no more. */
+  private fall(who: string, by: string, weapon: string | null): void {
+    const creature = this.creature(who)
+    this.leaveOne(who)
+    const con = creature.scores.con === null ? 0 : this.stat(who, 'score.con').total
+    creature.damage = Math.min(creature.damage, this.stat(who, 'hp').total + Math.max(1, con))
+    creature.stable = true
+    if (this.has(who, 'feature.dying')) return
+    this.applyFeature(who, 'feature.dying', { source: who })
+    this.log({ type: 'dropped', who, by })
+    this.emit('creature.dropped', { who, by, weapon })
+  }
+  /** At least one point of each ability and one level are left. */
+  private leaveOne(id: string): void {
+    const creature = this.creature(id)
+    for (const [ability, lost] of Object.entries(creature.abilityDamage) as [Ability, number][]) {
+      if (creature.scores[ability] !== null) creature.abilityDamage[ability] = Math.max(0, lost - Math.max(0, 1 - this.stat(id, `score.${ability}`).total))
+    }
+    creature.negativeLevels = Math.max(0, creature.negativeLevels - Math.max(0, 1 - this.stat(id, 'level').total))
+    this.touch()
+  }
+  /** Back on their feet with a single hit point, after the fight. Whatever forbids healing does not count. True if they had been lying there. */
+  getUp(id: string): boolean {
+    this.mustWrite('get up')
+    const creature = this.creature(id)
+    if (creature.dead) return false
+    const lay = !this.isUp(id) || this.has(id, 'feature.collapsed')
+    if (!lay && this.hp(id) > 0) return false
+    this.leaveOne(id)
+    if (this.hp(id) < 1) this.heal(id, 1 - this.hp(id), id)
+    if (this.hp(id) < 1) creature.damage = this.stat(id, 'hp').total - 1
+    creature.stable = true
+    for (const feature of ['feature.dying', 'feature.disabled', 'feature.collapsed']) this.removeFeature(id, feature, 'healed')
+    this.touch()
+    return lay
   }
   /** Takes a creature out of the fight and the game (summons that vanish). */
   leave(id: string): void {

@@ -402,6 +402,8 @@ export const SettingsSchema = z.strictObject({
   id: z.literal('settings'),
   /** Characters may say otherwise for themselves. */
   'npcs-killable': z.boolean().default(true),
+  /** For the game: whether a fight can kill somebody of the party. Otherwise they get up after it with an injury, and only the story lets them die. */
+  'heroes-killable': z.boolean().default(false),
   /** Options whose condition is not met: hidden, grey, or grey with the reason. */
   'unavailable-options': z.enum(UNAVAILABLE).default('explain'),
   /** Shows the label of an option. */
