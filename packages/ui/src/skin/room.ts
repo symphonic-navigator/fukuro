@@ -5,10 +5,10 @@ import { uiHeight, uiWidth } from '../scale.ts'
 /** Letters never get smaller than this, nor larger, before the player has their say. */
 const [LEAST, MOST] = [15, 30]
 export const unitFor = (width: number, height: number): number => Math.max(LEAST, Math.min(MOST, width * 0.0118, height * 0.021))
-/** What there is no room for: "narrow" for three columns, "tight" for two, "low" for much height. What is wider than high keeps two columns longer: there is no height to put one below the other. */
+/** What there is no room for: "snug" for party, skills and orders beside each other, "narrow" for three columns, "tight" for two, "low" for much height. What is wider than high keeps two columns longer: there is no height to put one below the other. */
 export function roomFor({ width, height }: { width: number; height: number }): string {
   const tight = width <= (width > height * 1.3 ? 34 : 44)
-  return [width <= 66 && 'narrow', tight && 'tight', height <= 30 && 'low'].filter(Boolean).join(' ')
+  return [width <= 80 && 'snug', width <= 66 && 'narrow', tight && 'tight', height <= 30 && 'low'].filter(Boolean).join(' ')
 }
 
 let unit = 16

@@ -33,7 +33,7 @@ export function SkillsPage({ studio, id }: PageProps) {
   const { carried, chosen } = desk
   const at = slots.findIndex((a) => a?.key === chosen)
   const about = kit.find((a) => a.key === (carried ? keyOf(carried.shortcut) : chosen)) ?? slots.find((a) => a?.key === chosen) ?? chapters[0]?.abilities[0]
-  const mine = commander.actor === id
+  const mine = desk.onTheRoad || commander.actor === id
   const lay = (slot: number) => {
     if (carried) return desk.lay(slot)
     const there = slots[slot]
@@ -67,7 +67,7 @@ export function SkillsPage({ studio, id }: PageProps) {
       </section>
       <section className="g-wheel-side" data-put={carried ? '' : undefined}>
         <SpokeWheel title="The wheel of skills" spokes={slots.slice(0, WHEEL_SIZE).map((a) => spokeOf(a, state))} picked={!carried && at >= 0 && at < WHEEL_SIZE ? at : null} start={carried ? carried.from !== null && carried.from < WHEEL_SIZE ? carried.from : 0 : undefined} onPick={lay} deed={carried ? 'Put here' : 'Take'} onTake={(e, i) => { const a = slots[i]; if (a && !desk.carried) carrierOf(desk).press(e, a.shortcut, i, landOn(desk)) }}>
-          {carried ? <span>Where should <b>{about.name}</b> go?</span> : studio.pad.active && !studio.pad.keys ? <span>Hold <Cap name="x" type={studio.pad.type} /> in a fight</span> : <span>Hold C in a fight</span>}
+          {carried ? <span>Where should <b>{about.name}</b> go?</span> : studio.pad.active && !studio.pad.keys ? <span>Hold <Cap name="x" type={studio.pad.type} /> to use it</span> : <span>Hold C to use it</span>}
         </SpokeWheel>
         <div className="g-belt" data-small role="group" aria-label="Second row">{Array.from({ length: BAR_SIZE - WHEEL_SIZE }, (_, i) => <BarSlot key={i} studio={studio} index={WHEEL_SIZE + i} ability={slots[WHEEL_SIZE + i] ?? null} mine={false} onPress={() => lay(WHEEL_SIZE + i)} />)}</div>
       </section>

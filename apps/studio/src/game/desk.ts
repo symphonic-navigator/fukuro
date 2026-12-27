@@ -19,8 +19,21 @@ export interface ItemPlace {
   put(held: Held, to: string): void
 }
 
+/** What heroes can do while nobody fights. */
+export interface Road {
+  /** Why they cannot do it now, or null. */
+  problemOf(who: string, ability: Ability): string | null
+  /** Does it, or waits for a click on whom it is meant for. Says what is in the way. */
+  begin(who: string, ability: Ability): string | null
+  /** Is this what waits for a click? */
+  isReady(ability: Ability): boolean
+  forgetDeed(): void
+}
+
 export class Desk {
   readonly commander: Commander
+  /** Set while a story is played. */
+  road: Road | null = null
   /** Whose bar and pages are shown. */
   selected: string | null = null
   /** Hears whom the player has picked, not who was selected because their turn began. */
@@ -84,6 +97,7 @@ export class Desk {
   }
   /** Selects a hero. If they can act right now, they take over. */
   select(id: string): void {
+    if (id !== this.selected) this.road?.forgetDeed()
     this.complaint = null
     this.carried = null
     this.ready = null
@@ -122,6 +136,10 @@ export class Desk {
     }
     return auto.bar
   }
+  /** Nobody fights: what is used goes to the story. */
+  get onTheRoad(): boolean { return this.commander.session.snapshot.state.encounter === null }
+  /** Is this what is being aimed right now? */
+  isAimed(ability: Ability): boolean { return this.onTheRoad ? this.road?.isReady(ability) ?? false : this.commander.isArmed(ability) }
   isOwn(id: string): boolean { return this.commander.session.bars[id] !== undefined }
   /** What lies in the slots. What the hero no longer has stays in its place and says so. */
   slots(id: string): (Ability | null)[] {
@@ -131,7 +149,7 @@ export class Desk {
       if (!shortcut) return null
       const key = keyOf(shortcut)
       const known = abilities.get(key)
-      if (known) return known
+      if (known) return this.onTheRoad ? { ...known, problem: this.road?.problemOf(id, known) ?? null } : known
       const old = this.#seen.get(`${id} ${key}`)
       const base = { key, shortcut, group: 'ability', name: nameOf(shortcut, this.commander.session.content), text: '', cost: 'free', on: null, range: 0, action: null, weapon: null, item: null, spell: null } as const
       return { ...base, ...old, left: 0, problem: 'not there now' }
@@ -239,7 +257,14 @@ export class Desk {
     this.ready = null
     const { commander, selected } = this
     const name = (id: string) => commander.session.snapshot.state.creatures[id]!.name
-    if (!commander.session.snapshot.state.encounter) return this.complain(`${ability.name}: only in a fight, for now.`), false
+    if (this.onTheRoad) {
+      const problem = selected && this.road ? this.road.begin(selected, ability) : 'only in a fight'
+      if (problem) return this.complain(`${ability.name}: ${problem}.`), false
+      this.complaint = null
+      this.page = null
+      this.#changed()
+      return true
+    }
     if (selected && commander.actor !== selected) return this.complain(`It is not the turn of ${name(selected)}.`), false
     const problem = commander.use(ability.shortcut)
     if (problem) return this.complain(`${ability.name}: ${problem}.`), false

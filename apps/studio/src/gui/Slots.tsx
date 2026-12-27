@@ -1,4 +1,4 @@
-// The places skills lie in: the belt in a fight and the second row in the book. And what hangs on the mouse on its way there.
+// The places skills lie in: the belt at the bottom and the second row in the book. And what hangs on the mouse on its way there.
 import { keyOf, type Ability } from '@fukuro/crpg'
 import { Frame, Ghost, Glyph } from '@fukuro/ui'
 import { carrierOf, landOn } from '../game/carry.ts'
@@ -10,7 +10,7 @@ const KEYS = '1234567890'
 export function BarSlot({ studio, index, ability, mine, onPress, onLook }: { studio: Studio; index: number; ability: Ability | null; mine: boolean; onPress: () => void; onLook?: (place: DOMRect | null) => void }) {
   const desk = studio.desk!
   const symbol = ability && symbolOf(ability, studio.session!.snapshot.state, content)
-  const on = ability !== null && mine && (studio.commander!.isArmed(ability) || desk.ready === index)
+  const on = ability !== null && mine && (desk.isAimed(ability) || desk.ready === index)
   return (
     <button
       type="button" className="g-slot" data-slot={index} data-deed={studio.desk!.page === 'skills' ? (desk.carried ? 'Put here' : ability ? 'Take' : '') : undefined} data-ability={ability?.key} data-on={on || undefined} data-off={ability?.problem ? '' : undefined} data-active={ability?.on === true || undefined} data-wanting={desk.carried !== null || undefined}

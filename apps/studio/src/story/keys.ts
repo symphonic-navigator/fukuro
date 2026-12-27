@@ -56,9 +56,10 @@ export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, r
   if (key === 'x') return once(() => tale.arm())
   if (key === 'v') return once(() => tale.sneak())
   if (key === 't') return once(() => tale.setRounds())
+  if (key === 'enter' && !onButton && tale.deed?.chosen.length) return once(() => tale.confirm())
   if (key === 'enter' && !onButton && tale.inRounds) return once(() => tale.endRound())
   if (key === ' ' && !onButton) return once(() => tale.skip())
-  if (key === 'escape' && tale.armed) return once(() => tale.arm(false))
+  if (key === 'escape' && (tale.armed || tale.deed)) return once(() => tale.cancel())
   if (key === 'f') return once(() => { if (tale.leader) stage?.focus(tale.leader) })
   if (key === 'tab' && (target === document.body || !onButton)) return once(() => desk?.next(shiftKey ? -1 : 1))
   return key === 'l' || key === 'enter' && !onButton

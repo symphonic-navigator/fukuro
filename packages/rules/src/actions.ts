@@ -53,6 +53,11 @@ export function maxTargets(w: World, p: Pick<Performance, 'actor' | 'action' | '
   if (p.action.shots !== undefined) return Math.max(1, actionValue(w, p, p.action.shots, 1))
   return p.action.target.kind === 'creatures' ? Math.max(1, actionValue(w, p, p.action.target.count, 1)) : 1
 }
+/** Why an action waits for a fight, or null. Between fights everything helps that is meant for oneself or for friends; what harms, what lasts for a fight and what is aimed at the ground does not. */
+export function onlyInFight({ target, damage, save, apply, zone }: Action): string | null {
+  const aimed = ['cone', 'line', 'square'].includes(target.kind) || (target.kind === 'burst' && target.range !== 0)
+  return aimed || zone || target.who === 'enemies' || damage.length > 0 || (save && !save.harmless) || apply.some((a) => a.duration === 'combat') ? 'only in a fight' : null
+}
 /** Why this creature can't be chosen, or null if it can. */
 export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, id: string): string | null {
   const { target } = p.action
@@ -87,6 +92,8 @@ export function areaOf(w: World, p: Pick<Performance, 'actor' | 'action' | 'cast
 }
 export function aimProblem(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, aim: Aim): string | null {
   const { target } = p.action
+  const calm = w.state.encounter ? null : onlyInFight(p.action)
+  if (calm) return calm
   if (target.kind === 'self') return null
   if (target.kind === 'creature' || target.kind === 'creatures' || p.action.shots !== undefined) {
     const targets = aim.targets ?? []
@@ -126,7 +133,8 @@ export function perform(w: World, p: Performance): void {
     ? [actor]
     : area.length > 0
       ? w.present().filter((id) => affected(w, p, id) && space.squaresOf(w, id).some((s) => squares.includes(space.keyOf(s))))
-      : [...(aim.targets ?? [])]
+      // Nobody has a square between fights: whoever gives the order says who is near enough.
+      : (aim.targets ?? []).filter((id) => action.target.kind !== 'burst' || affected(w, p, id))
   if (action.spell) w.log({ type: 'cast', caster: actor, spell: action.id, at: aim.at ?? null, targets: [...new Set(caught)], squares })
   else w.log({ type: 'used', actor, action: action.id, targets: [...new Set(caught)], squares })
 

@@ -78,14 +78,17 @@ test('the first bar has attacks above and spells below, the strongest first, and
   expect(spells[0]).toBe(2)
   expect(spells).toEqual([...spells].sort((a, b) => b - a))
 })
-test('on the road everybody still knows what they can do', () => {
+test('on the road everybody still knows what they can do, and what of it is of use there', () => {
   const state = { ...party(), encounter: null }
   for (const id of ['brana', 'iselin']) {
     const before = kit(party(), content, id).map((a) => a.key)
-    const road = kit(state, content, id)
-    expect(road.map((a) => a.key).sort()).toEqual(before.sort())
-    expect(road.every((a) => a.problem === null)).toBe(true)
+    expect(kit(state, content, id).map((a) => a.key).sort()).toEqual(before.sort())
   }
+  const why = (id: string) => Object.fromEntries(kit(state, content, id).map((a) => [a.name, a.problem]))
+  // An attack begins a fight. A charge needs one.
+  expect(why('brana')).toMatchObject({ Greatsword: null, 'Power Attack': null, Charge: 'only in a fight', Cleave: 'only in a fight', 'Total defense': 'only in a fight' })
+  expect(why('dagna')).toMatchObject({ Bless: null, 'Shield of Faith': null, 'Cure Light Wounds': null, 'Hold Person': 'only in a fight', 'Spiritual Weapon': 'only in a fight' })
+  expect(why('iselin')).toMatchObject({ 'Magic Missile': 'only in a fight' })
   expect(kit(state, content, 'nobody')).toEqual([])
 })
 test('slots take, change places and let go', () => {

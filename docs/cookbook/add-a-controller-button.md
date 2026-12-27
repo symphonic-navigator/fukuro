@@ -58,7 +58,7 @@ Use this when a button should do something new, or when a new page or dialog nee
 
 ## Pitfalls
 
-- A button means the same everywhere: A does, B goes back, X is the second deed, Y ends or sends off, shoulders turn pages, triggers go from hero to hero. Don't break that for a single screen.
+- A button means the same everywhere: A does, B goes back, X is the second deed, Y ends or sends off, the cross goes to the row of skills and down sneaks, shoulders turn pages, triggers go from hero to hero. Don't break that for a single screen.
 - `run` and `hold` on the same button must not harm each other: whoever lets go too early gets `run`.
 - The tables are built anew in every frame. Keep them free of slow work.
 - Two buttons with the same `data-ui-key` in one window: the last one in the markup wins.

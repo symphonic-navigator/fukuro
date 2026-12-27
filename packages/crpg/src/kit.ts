@@ -1,5 +1,5 @@
 // Everything a creature can do, as one list with one form, for skill bars, books and whoever else wants to offer it.
-import { currentActor, look, newTurn, optionsFor, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
+import { currentActor, look, newTurn, onlyInFight, optionsFor, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
 import { z } from 'zod'
 
 const MANEUVERS = ['charge', 'step', 'withdraw', 'trip', 'disarm', 'bull-rush', 'delay'] as const
@@ -28,7 +28,7 @@ export interface Ability {
   cost: Cost
   /** Uses left; null where nobody counts. */
   left: number | null
-  /** Why not now. Without a turn: why not at the beginning of the next one. */
+  /** Why not now. Without a turn: why not at the beginning of the next one. Without a fight: why not on the road. */
   problem: string | null
   /** For stances: on or off. */
   on: boolean | null
@@ -50,9 +50,12 @@ const alone = (id: string): Encounter => ({
   map: { width: 9, height: 9, walls: [], obstacles: [], difficult: [] }, positions: { [id]: { x: 4, y: 4, layer: 0 } }, order: [{ creature: id, initiative: 0 }], current: -1, round: 1, surprise: false, unaware: [], acted: [id], turns: {}, opportunities: {}, ready: {},
   delaying: [], waiting: [], casting: {}, finished: [], fixtures: {}, coming: [], winner: null, outcome: null, enmity: [], truces: [], gone: [], first: null, partyCanDie: true,
 })
+/** Between fights one can attack somebody, which begins one, and do what is meant for oneself or for friends. */
+const onTheRoad = ({ group, action, problem }: Ability, content: Content): string | null =>
+  group === 'attack' && action === null ? problem : action === null ? 'only in a fight' : (onlyInFight(content.action(action)) ?? problem)
 export function kit(state: GameState, content: Content, id: string): Ability[] {
-  // On the road nothing is in the way, so nothing says why not: what is there is what a fight could begin with.
-  if (!state.encounter) return state.creatures[id] ? kit({ ...state, encounter: alone(id) }, content, id).map((a) => ({ ...a, problem: null })) : []
+  // On the road: what a fight could begin with, and of each thing whether it is of use there too.
+  if (!state.encounter) return state.creatures[id] ? kit({ ...state, encounter: alone(id) }, content, id).map((a) => ({ ...a, problem: onTheRoad(a, content) })) : []
   const { encounter } = state
   if ( !state.creatures[id] || state.creatures[id].dead || !encounter.positions[id]) return []
   // Turns that have ended leave nothing behind that says what the next one brings.

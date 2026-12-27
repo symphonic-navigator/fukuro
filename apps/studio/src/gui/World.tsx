@@ -1,12 +1,13 @@
 // Between the fights: the party walks around, talks, and has a look at things.
 import { FORMATIONS, nameOfObject } from '@fukuro/crpg'
-import { Frame, Glyph, Heading, Plank, toUi, uiHeight, unitSize, type GlyphName } from '@fukuro/ui'
+import { Frame, Glyph, Heading, Plank, toUi, uiHeight, uiWidth, unitSize, type GlyphName } from '@fukuro/ui'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { openChapter } from '../game/book.ts'
 import { useWords, type Tale } from '../story/tale.ts'
 import type { Studio } from '../studio.ts'
 import { DiceTray } from '../ui/Dice.tsx'
 import { PlaceMarks } from '../ui/Directed.tsx'
+import { Belts } from './Belts.tsx'
 import { Book } from './Book.tsx'
 import { NightOver } from './CampPage.tsx'
 import { Goods } from './Goods.tsx'
@@ -26,7 +27,7 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   const { showing } = tale
   useEffect(() => {
     if (talking) return
-    const cover = () => { const u = unitSize(); if (showing) studio.cover(0, 0, 0, 0); else studio.cover(0, 0, (studio.leave ? 0 : 60) + 2 * u, uiHeight() <= 500 ? 4 * u : 9 * u) }
+    const cover = () => { const u = unitSize(); if (showing) studio.cover(0, 0, 0, 0); else studio.cover(0, 0, (studio.leave ? 0 : 60) + 2 * u, (uiHeight() <= 30 * u ? 9 : uiWidth() <= 80 * u ? 16 : 11) * u) }
     cover()
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)
@@ -47,7 +48,7 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
     <>
       {!talking && !tale.goods && !tale.map && !tale.night && <><PlaceMarks studio={studio} tale={tale} /><Spots studio={studio} tale={tale} /></>}
       {free && <><QuestPointer studio={studio} tale={tale} /><QuestLine studio={studio} tale={tale} /></>}
-      {free && <><Party studio={studio} tale={tale} /><Foot studio={studio} /></>}
+      {free && <><RoadDeck studio={studio} tale={tale} /><Foot studio={studio} /></>}
       {!talking && <Book studio={studio} />}
       {tale.goods && <Goods studio={studio} goods={tale.goods} />}
       {tale.night && <NightOver studio={studio} tale={tale} />}
@@ -87,27 +88,37 @@ function Offer({ tale }: { tale: Tale }) {
     </Frame>
   )
 }
-/** The party, and beside it what all of them can be told to do. */
-function Party({ studio, tale }: { studio: Studio; tale: Tale }) {
+/** The bottom of the screen: the party, the skills of whoever goes first, and what all of them can be told to do. */
+function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
   const desk = studio.desk!
-  const { leader } = tale
+  const { leader, deed } = tale
   const waits = leader !== null && tale.isAlone(leader)
   const shapes = Object.keys(FORMATIONS)
+  const wanted = deed ? tale.targets() : []
   const order = (glyph: GlyphName, words: string, note: string, run: () => void, on?: boolean) => <button key={words} type="button" title={words} aria-label={words} aria-pressed={on} data-note={note} onClick={run}><Glyph name={glyph} size={24} /></button>
+  const card = (id: string) => {
+    const aimed = wanted.includes(id)
+    const note = aimed ? `${deed!.ability.name} for ${tale.nameOf(id)}` : tale.isAway(id) ? 'Waits somewhere else' : tale.isAlone(id) ? 'Waits here' : id === leader ? 'Goes first, and does the talking' : undefined
+    return <HeroCard key={id} studio={studio} id={id} on={id === leader} waits={tale.isAlone(id) || tale.isAway(id)} aimed={aimed} note={note}
+      onPress={() => { if (aimed) void tale.turnTo({ do: 'aid', id }); else if (id === desk.selected) studio.stage?.focus(id); else desk.select(id) }} onOpen={() => { if (!deed) desk.open('hero') }} />
+  }
   return (
-    <div className="g-party" role="group" aria-label="Party">
-      {desk.party.map((id) => (
-        <HeroCard key={id} studio={studio} id={id} on={id === leader} waits={tale.isAlone(id) || tale.isAway(id)} note={tale.isAway(id) ? 'Waits somewhere else' : tale.isAlone(id) ? 'Waits here' : id === leader ? 'Goes first, and does the talking' : undefined}
-          onPress={() => { if (id === desk.selected) studio.stage?.focus(id); else desk.select(id) }} onOpen={() => desk.open('hero')} />
-      ))}
-      <div className="g-orders" data-pad="bar" role="group" aria-label="What the party can do">
-        {order('sword', 'Attack somebody', 'Whoever is selected strikes first', () => tale.arm(), tale.armed)}
-        {order('unseen', tale.sneaking ? 'Walk upright' : 'Sneak', 'Everybody on tiptoe, at half the pace', () => tale.sneak(), tale.sneaking)}
-        {order('hourglass', tale.inRounds ? 'Let time run again' : 'Round by round', 'Hero by hero, six seconds at a time', () => tale.setRounds(), tale.inRounds)}
-        {leader && desk.party.length > 1 && order('pin', waits ? 'Come along again' : 'Wait here', 'The others go on without them', () => tale.stay(leader, !waits), waits)}
-        {desk.party.length > 2 && order('duel', `Walk as a ${(FORMATIONS[tale.formation]?.name ?? 'Wedge').toLowerCase()}`, 'A press for the next shape', () => tale.form(shapes[(shapes.indexOf(tale.formation) + 1) % shapes.length]!))}
+    <div className="g-deck" data-road>
+      <div className="g-party" role="group" aria-label="Party">{desk.party.map(card)}</div>
+      {desk.selected && <Belts studio={studio} id={desk.selected} mine>
+        {(deed || tale.armed) && <p className="g-arming"><b>{deed ? `${deed.ability.name}: for whom?` : 'Attack whom?'}{deed && deed.count > 1 ? ` ${deed.chosen.length} of ${deed.count}` : ''}</b>
+          {deed && deed.chosen.length > 0 && <button type="button" className="btn btn-main" onClick={() => tale.confirm()}>Do it</button>}<button type="button" className="btn" onClick={() => tale.arm(false)}>Never mind</button></p>}
+      </Belts>}
+      <div className="g-ends">
+        <div className="g-orders" data-pad="bar" role="group" aria-label="What the party can do">
+          {order('sword', 'Attack somebody', 'Whoever is selected strikes first', () => tale.arm(), tale.armed)}
+          {order('unseen', tale.sneaking ? 'Walk upright' : 'Sneak', 'Everybody on tiptoe, at half the pace', () => tale.sneak(), tale.sneaking)}
+          {order('hourglass', tale.inRounds ? 'Let time run again' : 'Round by round', 'Hero by hero, six seconds at a time', () => tale.setRounds(), tale.inRounds)}
+          {leader && desk.party.length > 1 && order('pin', waits ? 'Come along again' : 'Wait here', 'The others go on without them', () => tale.stay(leader, !waits), waits)}
+          {desk.party.length > 2 && order('duel', `Walk as a ${(FORMATIONS[tale.formation]?.name ?? 'Wedge').toLowerCase()}`, 'A press for the next shape', () => tale.form(shapes[(shapes.indexOf(tale.formation) + 1) % shapes.length]!))}
+        </div>
+        {tale.inRounds && <Plank data-pad="bar" title="Now everybody else has six seconds" onClick={() => tale.endRound()}>End round{leader ? `, ${tale.leftOf(leader)} ft` : ''}</Plank>}
       </div>
-      {tale.inRounds && <Plank data-pad="bar" title="Now everybody else has six seconds" onClick={() => tale.endRound()}>End round{leader ? `, ${tale.leftOf(leader)} feet left` : ''}</Plank>}
     </div>
   )
 }

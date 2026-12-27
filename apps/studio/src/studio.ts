@@ -572,7 +572,7 @@ export class Studio {
     })
   }
   /** Takes back the last thing that was said to be done. */
-  takeBack(): boolean { return this.table === this.tale ? (this.tale?.armed ? (this.tale.arm(false), true) : false) : (this.commander?.cancel() ?? false) }
+  takeBack(): boolean { return this.table === this.tale ? (this.tale?.cancel() ?? false) : (this.commander?.cancel() ?? false) }
   setPad(part: Partial<PadView>): void {
     const old = this.pad
     this.pad = { ...old, ...part }
@@ -668,6 +668,7 @@ export class Studio {
           pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
         },
       })
+      if (this.desk) this.desk.road = this.tale
       this.#fighting = this.tale.fighting
       this.#changed()
       this.#limit()
