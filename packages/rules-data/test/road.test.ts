@@ -90,7 +90,8 @@ describe('without a fight', () => {
     const spells = ['fireball', 'web', 'sleep', 'hold-person', 'magic-missile', 'summon-monster-1', 'bless', 'cure-light-wounds'].map((s) => content.action(`action.${s}`))
     expect(spells.map(isHarmful)).toEqual([true, true, true, true, true, false, false, false])
     expect(spells.map(needsSquares)).toEqual([true, true, true, true, true, true, false, false])
-    expect(spells.map(onlyInFight)).toEqual(spells.map(() => false))
+    // Without squares they cannot be done. Whoever aims them has to lay some down first.
+    expect(spells.map((s) => onlyInFight(s) !== null)).toEqual([true, true, true, true, true, true, false, false])
     // Sleep needs no attack and does no damage, and is meant for enemies all the same.
     for (const id of [orc, brana]) expect(t.look((w) => outcomeFor(w, iselin, content.action('action.sleep'), id).does)).toBe('harms')
   })
