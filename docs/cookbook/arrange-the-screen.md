@@ -27,7 +27,7 @@ Use this when the party should stand at the side, the quest in another corner, o
    | Piece | What it is | Can be |
    |---|---|---|
    | `party` | The faces of the party. In a fight: everybody but the one selected | moved, lined up, hidden |
-   | `skills` | The action bar. In a fight with name, health and actions of the one selected | moved along the bottom, hidden |
+   | `bar` | The action bar. In a fight with name, health and actions of the one selected | moved along the bottom, hidden |
    | `acting` | The large picture of the one selected, in a fight | moved, hidden |
    | `orders` | What the whole party can do. The button that ends the turn belongs to it and always stays | moved, hidden |
    | `turns` | The order of turns in a fight | moved, lined up, hidden |

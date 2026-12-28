@@ -24,7 +24,7 @@ const pieces = <Name extends string>(them: Record<Name, About>): Record<Name, Ab
 const BOTTOM = ['bottom-left', 'bottom', 'bottom-right'] as const
 export const PIECES = pieces({
   party: { doc: 'The faces of the party. In a fight: everybody but the one selected', css: ['.g-party', '.g-mates'], places: PIECE_PLACES, flows: true, more: 'align-items: center; gap: calc(0.6 * var(--u));', column: { '.g-hero.g-hero': 'width: calc(4 * var(--u));', '.g-hero.g-hero[data-on]': 'width: calc(4.7 * var(--u));', '.g-hero-name': 'font-size: calc(1 * var(--u));' } },
-  skills: { doc: 'The action bar. In a fight with the name, the health and the actions of the one selected', css: ['.g-deck > .g-belts'], places: BOTTOM, more: 'width: min(calc(56 * var(--unit, 16px)), 96%);' },
+  bar: { doc: 'The action bar. In a fight with the name, the health and the actions of the one selected', css: ['.g-deck > .g-belts'], places: BOTTOM, more: 'width: min(calc(56 * var(--unit, 16px)), 96%);' },
   acting: { doc: 'The large picture of the one selected, in a fight', css: ['.g-deck > .g-acting'], places: PIECE_PLACES },
   orders: { doc: 'What the whole party can do. In a fight and in rounds with the button that ends the turn, which always stays', css: ['.g-deck > .g-ends'], places: PIECE_PLACES, hides: ['.g-ends > .g-orders'] },
   turns: { doc: 'The order of turns in a fight', css: ['.g-order'], places: PIECE_PLACES, flows: true, more: 'align-items: center;' },

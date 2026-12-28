@@ -34,7 +34,7 @@ test('a size counts from the measure of the window', () => {
 })
 test('what cannot be is said', () => {
   expect(wrong({ minimap: { hide: true } }).join()).toMatch(/minimap/)
-  expect(wrong({ skills: { at: 'left' } }).join()).toMatch(/^skills\.at: .*bottom/)
+  expect(wrong({ bar: { at: 'left' } }).join()).toMatch(/^bar\.at: .*bottom/)
   expect(wrong({ messages: { hide: true } }).join()).toMatch(/^messages/)
   expect(wrong({ quest: { by: [1, 0] } }).join()).toMatch(/^quest\.by: .*at/)
   expect(wrong({ quest: { flow: 'row' } }).join()).toMatch(/^quest/)
