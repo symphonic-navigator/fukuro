@@ -1,6 +1,6 @@
 // The action bar: twelve places, each with a skill or a group. An open group stands above its place. In the book the same bar is changed.
 // What lies where and what a press does: game/desk.ts and docs/cookbook/change-the-action-bar.md.
-import { bundle, COLUMN, front, isGroup, keyOf, everything, type Ability, type BarPlace, type What } from '@fukuro/crpg'
+import { COLUMN, front, isGroup, keyOf, everything, type Ability, type BarPlace, type What } from '@fukuro/crpg'
 import { Frame, Glyph, toUi } from '@fukuro/ui'
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { carrierOf, landOn, nameOfPlace } from '../game/carry.ts'
@@ -111,5 +111,3 @@ export function Hand({ studio }: { studio: Studio }) {
   const { glyph, color } = symbolOf(known ?? ({ shortcut: first, weapon: null, on: null } as Ability), studio.session!.snapshot.state, content)
   return <div ref={ref} className="g-hand" aria-hidden><Glyph name={glyph} color={color} />{isGroup(carried.what) && <b>{all.length}</b>}</div>
 }
-/** What a drag from the book takes along. */
-export const dragged = (marked: Ability[], ability: Ability): What => (marked.includes(ability) ? bundle(marked.map((a) => a.shortcut)) : null) ?? ability.shortcut

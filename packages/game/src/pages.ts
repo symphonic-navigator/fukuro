@@ -1,5 +1,6 @@
 // What each page of the book gets: data ready to be shown, and orders. Ours get exactly the same as those of a game.
 // Games are built on this: fields may be added, but not changed or removed. How a page is handed over: docs/cookbook/hand-a-page-over.md
+import type { PointerEvent } from 'react'
 import type { Person } from './contract.ts'
 
 /** Something that lies on somebody: a condition, a spell, a stance. */
@@ -105,6 +106,62 @@ export interface Beast {
   /** Its skills, or null: not known. */
   trained: readonly { name: string; bonus: number }[] | null
 }
+/** Everything about a skill or a spell, for <Facts>. */
+export interface FactSheet {
+  name: string
+  /** Below the name: "Level 1, Standard action" */
+  line: string
+  text: string
+  /** The name of a symbol, and its color. */
+  glyph: string
+  color: string
+  /** What it costs: free, swift, immediate, move, standard, full. */
+  cost?: string
+  facts: readonly { name: string; value: string }[]
+  /** Why it cannot be used now, or null. */
+  problem: string | null
+}
+/** Something a hero can do. */
+export interface Skill {
+  key: string
+  name: string
+  /** The ID of its kind: attack, ability, stance, maneuver, tactic, potion, device, spell. */
+  kind: string
+  /** Of a spell. Null: it is none. */
+  level: number | null
+  glyph: string
+  color: string
+  /** How many are left, or null: nobody counts. */
+  left: number | null
+  /** "Standard action" */
+  cost: string
+  /** It lies in the bar. */
+  inBar: boolean
+  /** The player has marked it, to make a group. */
+  marked: boolean
+}
+/** A spell somebody can prepare. */
+export interface Spell {
+  id: string
+  name: string
+  glyph: string
+  color: string
+  level: number
+  /** So many lie in the slots. */
+  count: number
+  /** So many of them can be cast today. */
+  ready: number
+  /** The level of the slot one more would go into, or null: there is no room. */
+  goes: number | null
+  /** One more could be cast today. */
+  atOnce: boolean
+}
+/** What everybody prepares, under a name. */
+export interface SpellPlan {
+  name: string
+  /** What it would change. Nobody: they are not with you. */
+  people: readonly { id: string; name: string; changes: readonly { id: string; name: string; glyph: string; color: string; /** Below 0: so many less. */ by: number }[] }[]
+}
 /** What a page shows and what it can do, ready-made. A page that is not listed gets none of its own yet. */
 export interface Pages {
   /** What one knows of quests. `chosen` is the quest that is read. */
@@ -152,6 +209,94 @@ export interface Pages {
       walk(): void
       /** Follows the quest of what is picked, or no longer. */
       follow(): void
+    }
+  }
+  /** What the hero can do, above the bar that takes it. The bar itself belongs to the program. `chosen` is the skill that is looked at. */
+  skills: {
+    data: {
+      /** All of them, or those of one kind, as they belong together. */
+      chapters: readonly { title: string; skills: readonly Skill[] }[]
+      /** The kinds there are. */
+      kinds: readonly { id: string; name: string; glyph: string }[]
+      /** Only this kind shows. Null: all. */
+      kind: string | null
+      /** What is looked at: in the hand, in the bar or in the list. */
+      about: FactSheet | null
+      /** The skill where the light begins. */
+      first: string | null
+      /** Something is in the hand. */
+      carrying: boolean
+      /** The light is on the bar, and the page rests. */
+      onBar: boolean
+      /** The bar is not as it was in the beginning. */
+      changed: boolean
+      /** Null: casts no spells. */
+      defensive: boolean | null
+      dead: boolean
+    }
+    orders: {
+      sort(kind: string | null): void
+      /** Takes it in the hand, together with everything that is marked. Lays down what was there. */
+      take(key: string): void
+      /** Begins to drag it. For onPointerDown. */
+      drag(key: string, event: PointerEvent<HTMLElement>): void
+      mark(key: string, on?: boolean): void
+      /** The bar as it was in the beginning. */
+      reset(): void
+      done(): void
+      castDefensively(on: boolean): void
+    }
+  }
+  /** The slots of the day, and what can go into them. `chosen` is the ID of a spell or a scroll. */
+  spells: {
+    data: {
+      /** Null: the hero prepares nothing, and everything else is empty. */
+      book: { id: string; name: string } | null
+      books: readonly { id: string; name: string }[]
+      /** They write down what they know. Otherwise the whole list is there. */
+      written: boolean
+      /** No spell was cast today: every change counts at once. */
+      fresh: boolean
+      /** Why nothing can be changed now, or null. */
+      problem: string | null
+      /** The highest level first, here and in `levels`. `ready`: can be cast today, or if it is empty, filled today. */
+      slots: readonly { level: number; slots: readonly { spell: Pick<Spell, 'id' | 'name' | 'glyph' | 'color'> | null; ready: boolean }[] }[]
+      levels: readonly { level: number; spells: readonly Spell[] }[]
+      /** Scrolls that can be copied into the book. */
+      scrolls: readonly { id: string; name: string; glyph: string; color: string; level: number }[]
+      /** Names of spells that are not in the book yet. */
+      missing: readonly string[]
+      /** What is looked at: `chosen`, or the first one. */
+      now: string | null
+      about: FactSheet | null
+      canUndo: boolean
+      /** What came of the last press. `key` tells two of the same apart. */
+      said: { text: string; key: number } | null
+      /** Everybody in the party who prepares spells, by name. */
+      people: readonly string[]
+      /** Null: the window with the lists is closed. */
+      plans: readonly SpellPlan[] | null
+      /** This list gets another name. */
+      naming: { plan: number; name: string; longest: number } | null
+    }
+    orders: {
+      openBook(id: string): void
+      /** One more of a spell; a cantrip in or out; a scroll into the book. */
+      press(id: string): void
+      more(spell: string): void
+      /** `level`: out of a slot of this level. */
+      less(spell: string, level?: number): void
+      undo(): void
+      openPlans(on: boolean): void
+      /** Lays out the spells of everybody. */
+      take(plan: number): void
+      /** Remembers what lies in the slots now: in the place of a list, or as a new one. */
+      keep(plan?: number): void
+      /** Asks for another name. */
+      name(plan: number): void
+      /** Null: as before. */
+      rename(name: string | null): void
+      remove(plan: number): void
     }
   }
   /** Whom the party has met. */

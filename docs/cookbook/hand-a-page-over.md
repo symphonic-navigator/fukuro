@@ -30,7 +30,7 @@ Use this in the engine when you write a new page for the book, or when games sho
 
    <!-- from: apps/studio/src/gui/Book.tsx -->
    ```tsx
-   const PARTS: Partial<Record<EngineChapter, unknown>> = { map: MAP, journal: JOURNAL, bestiary: BESTIARY, camp: CAMP }
+   const PARTS: Partial<Record<EngineChapter, unknown>> = { map: MAP, journal: JOURNAL, skills: SKILLS, spells: SPELLS, bestiary: BESTIARY, camp: CAMP }
    ```
 
 5. Give it places for lines where a game may want to say more: a name in `LINE_PLACES`, and `<Lines at="camp.person" about={p.id} />` in the page. A page that has not moved yet uses `<LineList at="hero.facts" lines={studio.backstage.lines('hero.facts', id)} />`.

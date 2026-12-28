@@ -10,17 +10,18 @@ import BESTIARY from '../parts/bestiary.tsx'
 import CAMP from '../parts/camp.tsx'
 import JOURNAL from '../parts/journal.tsx'
 import MAP from '../parts/map.tsx'
+import SKILLS from '../parts/skills.tsx'
+import SPELLS from '../parts/spells.tsx'
 import { HeldItem } from '../ui/item.tsx'
 import { GearPage } from './GearPage.tsx'
 import { HeroPage } from './HeroPage.tsx'
 import { PartPage } from './PartPage.tsx'
-import { SkillsBar, SkillsPage } from './SkillsPage.tsx'
-import { SpellsPage } from './SpellsPage.tsx'
+import { SkillsBar } from './SkillsBar.tsx'
 
 export interface PageProps { studio: Studio; /** The hero the page is about. */ id: string }
 /** Our own pages that a game can copy: they know no more than a page of a game does. */
-const PARTS: Partial<Record<EngineChapter, unknown>> = { map: MAP, journal: JOURNAL, bestiary: BESTIARY, camp: CAMP }
-const VIEWS: Partial<Record<EngineChapter, ComponentType<PageProps>>> = { hero: HeroPage, gear: GearPage, skills: SkillsPage, spells: SpellsPage }
+const PARTS: Partial<Record<EngineChapter, unknown>> = { map: MAP, journal: JOURNAL, skills: SKILLS, spells: SPELLS, bestiary: BESTIARY, camp: CAMP }
+const VIEWS: Partial<Record<EngineChapter, ComponentType<PageProps>>> = { hero: HeroPage, gear: GearPage }
 
 export function Book({ studio }: { studio: Studio }) {
   const chapter = openChapter(studio)

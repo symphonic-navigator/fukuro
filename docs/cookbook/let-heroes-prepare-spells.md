@@ -10,7 +10,8 @@ Use this when a class prepares its spells for the day, from the whole list like 
 | `packages/rules/src/prepare.ts` | What can be prepared, and what a new plan does. Nothing to change for a new class |
 | `packages/crpg/src/spells.ts` | The page as data: slots, spells, scrolls to copy, lists, taking back |
 | `apps/studio/src/game/spells.ts` | What the buttons of the page do |
-| `apps/studio/src/gui/SpellsPage.tsx` | The page Spells of the book, key U |
+| `apps/studio/src/gui/spells.ts` | The same, ready to be shown: what a page gets as `data` and `orders` |
+| `apps/studio/src/parts/spells.tsx` | The page Spells of the book, key U. A game can [replace it](replace-a-page.md) |
 
 ## Steps
 

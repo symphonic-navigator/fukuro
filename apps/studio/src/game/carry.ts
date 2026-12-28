@@ -1,5 +1,5 @@
 // Dragging skills with the mouse ends in the same place as taking and laying down with a controller: on the desk.
-import type { BarPlace, What } from '@fukuro/crpg'
+import { bundle, type Ability, type BarPlace, type What } from '@fukuro/crpg'
 import { Carrier } from '@fukuro/ui'
 import type { Desk } from './desk.ts'
 
@@ -29,3 +29,5 @@ export const landOn = (desk: Desk) => (to: Landing | null): void => {
   else if (to.join) desk.together({ slot: to.slot, i: to.i })
   else desk.layDown({ slot: to.slot, i: to.i })
 }
+/** What a drag from the book takes along. */
+export const dragged = (marked: Ability[], ability: Ability): What => (marked.includes(ability) ? bundle(marked.map((a) => a.shortcut)) : null) ?? ability.shortcut
