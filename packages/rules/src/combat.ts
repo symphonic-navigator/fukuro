@@ -1,5 +1,6 @@
 // Weapons, attacks, opportunity, movement and turns.
 import { finishCast } from './actions.ts'
+import { beginOnGround, groundsUnder, movedOnGround } from './ground.ts'
 import type { Part } from './bonus.ts'
 import { stack } from './bonus.ts'
 import { addMonster, inSlot, refresh } from './build.ts'
@@ -404,13 +405,15 @@ export function walk(w: World, id: string, path: Point[], kind: 'move' | 'step' 
       provoke(w, id, 'moving', { already })
       if (!w.isUp(id) || !w.rule(id, 'can-act') || !w.rule(id, 'can-move') || (w.rule(id, 'prone') && !prone)) return false
     }
+    const [under, lay] = [groundsUnder(w, id), w.rule(id, 'prone')]
     encounter.positions[id] = { x: to.x, y: to.y, layer: to.layer }
     w.touch()
     w.log({ type: 'moved', who: id, from: { ...from }, to: { ...encounter.positions[id]! }, kind })
-    w.emit('movement.entered-square', { mover: id, from: space.keyOf(from), to: space.keyOf(to) })
+    const { stops } = w.emit('movement.entered-square', { mover: id, from: space.keyOf(from), to: space.keyOf(to), stops: false })
+    movedOnGround(w, id, under)
     notice(w, id)
     triggerReady(w, 'enemy-approaches', id)
-    if (!w.isUp(id) || !w.rule(id, 'can-act') || !w.rule(id, 'can-move')) return false
+    if (stops || (!lay && w.rule(id, 'prone')) || !w.isUp(id) || !w.rule(id, 'can-act') || !w.rule(id, 'can-move')) return false
   }
   return true
 }
@@ -420,12 +423,14 @@ export function push(w: World, id: string, by: string, squares: number): void {
   const { path, falls } = space.pushPath(w, id, by, squares)
   for (const to of falls ? [...path, falls.to] : path) {
     const from = { ...encounter.positions[id]! }
+    const under = groundsUnder(w, id)
     encounter.positions[id] = { ...to }
     w.touch()
     w.log({ type: 'moved', who: id, from, to: { ...to }, kind: 'pushed' })
     if (falls && to === falls.to) fall(w, id, falls.feet)
     if (w.creature(id).dead) return
-    w.emit('movement.entered-square', { mover: id, from: space.keyOf(from), to: space.keyOf(to) })
+    w.emit('movement.entered-square', { mover: id, from: space.keyOf(from), to: space.keyOf(to), stops: false })
+    movedOnGround(w, id, under)
   }
 }
 /** The map is another one now. Whoever has lost the ground under their feet falls, and whoever stands in a wall is pushed out of it. */
@@ -443,11 +448,13 @@ export function changeMap(w: World, map: Encounter['map']): void {
     const below = gone.length < space.sideOf(w, id) ** 2 ? undefined : space.floorsAt(map, at.x, at.y).filter((p) => space.heightOf(map, p) < height).sort((p, q) => space.heightOf(map, q) - space.heightOf(map, p))[0]
     const to = space.nearestFree(w, id, below ?? at)
     if (!to) continue
+    const under = groundsUnder(w, id)
     encounter.positions[id] = to
     w.touch()
     w.log({ type: 'moved', who: id, from: { ...at }, to: { ...to }, kind: 'pushed' })
     const feet = height - space.heightOf(map, to)
     if (feet > 0) fall(w, id, feet)
+    movedOnGround(w, id, under)
   }
 }
 /** What the ground does to somebody who comes down on it. `skill`: they jumped, and know how to land. */
@@ -575,6 +582,7 @@ export function comeLate(w: World, creatures: Record<string, Point>, enmity: Enm
     // They come running: nobody catches them unprepared.
     encounter.acted.push(id)
     w.log({ type: 'joined', who: id, by: id, at: { ...place } })
+    movedOnGround(w, id, [])
     notice(w, id)
   }
   recognise(w)
@@ -617,6 +625,7 @@ export function joinCombat(w: World, id: string, by: string, at: Point): boolean
   encounter.acted.push(id)
   w.touch()
   w.log({ type: 'joined', who: id, by, at: { ...place } })
+  movedOnGround(w, id, [])
   notice(w, id)
   recognise(w)
   return true
@@ -628,10 +637,12 @@ export function teleport(w: World, id: string, at: Point): boolean {
   const from = encounter.positions[id]
   const place = space.nearestFree(w, id, at)
   if (!from || !place) return false
+  const under = groundsUnder(w, id)
   encounter.positions[id] = place
   w.touch()
   w.log({ type: 'moved', who: id, from: { ...from }, to: { ...place }, kind: 'placed' })
-  w.emit('movement.entered-square', { mover: id, from: space.keyOf(from), to: space.keyOf(place) })
+  w.emit('movement.entered-square', { mover: id, from: space.keyOf(from), to: space.keyOf(place), stops: false })
+  movedOnGround(w, id, under)
   notice(w, id)
   return true
 }
@@ -762,6 +773,7 @@ function startTurn(w: World, id: string): boolean {
   w.touch()
   w.log({ type: 'turn', who: id })
   w.emit('turn.started', { who: id })
+  if (!creature.dead) beginOnGround(w, id)
   if (creature.dead || !w.isUp(id) || !w.rule(id, 'can-act') || encounter.winner !== null) {
     if (!creature.dead) w.emit('turn.ended', { who: id })
     return false

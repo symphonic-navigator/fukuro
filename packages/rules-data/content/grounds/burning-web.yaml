@@ -1,0 +1,7 @@
+id: ground.burning-web
+like: ground.fire
+name: Burning Web
+text: Gone in a moment, with everybody in it.
+lasts: 1
+on:
+  ground.felt: { handler: harm-bearer, params: { dice: 2d4, type: fire } }

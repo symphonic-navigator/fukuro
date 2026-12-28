@@ -6,10 +6,10 @@ import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo }
 import {
   ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type Feature,
   type Item, type Kind, type KindDef, type Leaning, type Listener, type Progression, type Skill, type MeaningDef, type TraitDef, type When,
-  PatternSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type SchoolDef, type CoinDef, type MoodDef, type ReadyHero, type HeroKind, type Reaction,
+  PatternSchema, FeatureSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type SchoolDef, type CoinDef, type MoodDef, type ReadyHero, type HeroKind, type Reaction, type Ground,
 } from './schema.ts'
 import { ExperienceSchema, type Experience, type ExperienceSettings } from './experience.ts'
-import { lay, type Written } from './layers.ts'
+import { fill, lay, type Written } from './layers.ts'
 import type { Offer, ReactionContext } from './reactions.ts'
 import type { ActionContext, HandlerContext } from './world.ts'
 
@@ -140,6 +140,7 @@ export interface Content {
   mood(name: string): MoodDef | undefined
   readonly leanings: readonly Leaning[]
   reaction(id: string): Reaction
+  ground(id: string): Ground
   /** Those that answer a moment. */
   reactionsAt(moment: Moment): readonly Reaction[]
   /** The skill that counts under this name ("climb" or "skill.climb"): itself or the one that replaces it. Null if this game does without it. */
@@ -152,7 +153,7 @@ export interface Content {
   kin(id: string): readonly string[]
 }
 export type DefinitionOf<K extends Kind> = K extends 'feature' ? Feature : K extends 'action' ? Action : K extends 'item' ? Item
-  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'hero' ? ReadyHero : K extends 'hero-kind' ? HeroKind : K extends 'reaction' ? Reaction : K extends 'meaning' ? MeaningDef : CreatureDef
+  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'hero' ? ReadyHero : K extends 'hero-kind' ? HeroKind : K extends 'reaction' ? Reaction : K extends 'ground' ? Ground : K extends 'meaning' ? MeaningDef : CreatureDef
 
 export class ContentError extends Error {
   readonly issues: Issue[]
@@ -185,7 +186,7 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
   issues.push(...laid.faults)
   /** Creatures as they were written. A version takes what it does not say from the one it is under. */
   const written = new Map<string, Raw>()
-  for (const { data } of laid.definitions) if (isRaw(data) && typeof data['id'] === 'string' && data['id'].startsWith('creature.')) written.set(data['id'], data)
+  for (const { data } of laid.definitions) if (isRaw(data) && typeof data['id'] === 'string' && /^(creature|ground)\./.test(data['id'])) written.set(data['id'], data)
 
   for (const pack of packs) {
     const own = new Set<string>()
@@ -205,7 +206,7 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
     }
     const pattern = kind === 'item' && 'each' in (data as object)
     const schema = pattern ? PatternSchema : SCHEMAS[kind]
-    const result = schema.safeParse(kind === 'creature' ? versionOf(data as Raw, written) : data)
+    const result = schema.safeParse(kind === 'creature' ? versionOf(data as Raw, written) : kind === 'ground' ? likeOf(data as Raw, written) : data)
     if (!result.success) {
       for (const issue of result.error.issues) issues.push({ source, id, path: issue.path.join('.'), message: explain(issue, schema) })
       continue
@@ -313,6 +314,15 @@ function versionOf(data: Raw, written: ReadonlyMap<string, Raw>, seen: readonly 
   return result
 }
 
+/** A ground that is like another one, with what is different. A listener is said anew as a whole, or two handlers would share their params. */
+function likeOf(data: Raw, written: ReadonlyMap<string, Raw>, seen: readonly unknown[] = []): Raw {
+  const other = written.get(String(data['like']))
+  if (!other || other === data || seen.includes(other)) return data
+  const result = fill(likeOf(other, written, [...seen, data]), data)
+  if (isRaw(data['on'])) for (const [moment, listeners] of Object.entries(data['on'])) if (listeners !== null) (result['on'] as Raw)[moment] = listeners
+  return result
+}
+
 function explain(issue: z.core.$ZodIssue, schema: z.ZodType): string {
   if (issue.code === 'unrecognized_keys') {
     const allowed = Object.keys((schema as z.ZodObject).shape)
@@ -349,7 +359,7 @@ function checkReferences(definition: Definition, exists: (id: string) => boolean
 const VALUE_NAMES = ['level', 'bab', 'hp', 'mythic.tier', 'caster.level', 'spell.level', 'speed.base']
 const VALUE_FAMILIES = ['class.', 'path.', 'mod.', 'score.', 'state.', 'stat.', 'rule.', 'uses.', 'param.', 'leaning.']
 
-interface Names { resources: Set<string>; tags: Set<string>; states: Map<string, Set<string>>; skills: Set<string>; leanings: Set<string> }
+interface Names { resources: Set<string>; tags: Set<string>; states: Map<string, Set<string>>; skills: Set<string>; leanings: Set<string>; touches: Set<string> }
 /** Names that content makes up itself and uses in other places. */
 function gatherNames(definitions: Map<string, Definition>, skillIds: Set<string>): Names {
   const resources = new Set<string>()
@@ -366,13 +376,18 @@ function gatherNames(definitions: Map<string, Definition>, skillIds: Set<string>
       addState(feature.id, Object.keys(feature.state))
       // A feature lent by an aura reads the state of the one who lends it.
       if (feature.aura) addState(feature.aura.feature, Object.keys(feature.state))
+    } else if (kind === 'ground') {
+      const ground = definition as Ground
+      addState(ground.id, Object.keys(ground.state))
+      if (ground.gives) addState(ground.gives, Object.keys(ground.state))
     } else if (kind === 'action') {
       const action = definition as Action
       action.spell?.descriptors.forEach((tag) => tags.add(tag))
       action.apply.forEach(({ feature, state }) => addState(feature, Object.keys(state)))
     }
   }
-  return { resources, tags, states, skills: new Set([...skillIds].map(bareSkill)), leanings: new Set([...definitions.keys()].filter((id) => kindOf(id) === 'leaning')) }
+  return { resources, tags, states, skills: new Set([...skillIds].map(bareSkill)), leanings: new Set([...definitions.keys()].filter((id) => kindOf(id) === 'leaning')),
+    touches: new Set([...definitions.values()].flatMap((d) => (kindOf(d.id) === 'damage-type' ? [bareId(d.id)] : kindOf(d.id) === 'ground' ? (d as Ground).touches ?? [] : []))) }
 }
 const bareSkill = (id: string): string => id.slice('skill.'.length)
 /** What actions put into the state of the features they apply. */
@@ -526,6 +541,23 @@ function checkMeaning(
       handler(it.handler, 'handler', it.params, it.on, 'reaction')
       break
     }
+    case 'ground': {
+      const ground = definition as Ground
+      for (const type of Object.keys(ground.touched)) {
+        const guess = known.touches.has(type) ? undefined : closest(type, known.touches)
+        if (guess) report(`touched.${type}`, `nothing touches with "${type}", did you mean "${guess}"?`)
+      }
+      if (ground.spreads && !ground.touches) report('spreads', 'needs "touches": what it reaches out with')
+      if (ground.then && ground.lasts === undefined) report('then', 'needs "lasts": how many rounds until then')
+      for (let id = ground.like, seen = [ground.id]; id !== undefined; id = (known.definitions.get(id) as Ground | undefined)?.like) {
+        if (seen.includes(id)) { report('like', 'these grounds are like each other, in a circle'); break }
+        seen.push(id)
+      }
+      const lent = ground.gives && (known.definitions.get(ground.gives) as Feature | undefined)
+      if (lent && lent.rules.some((r) => r.rule === 'control')) report('gives', `a ground cannot take over anybody. Let "${ground.gives}" be applied at ground.felt`)
+      listenersOf(ground.on)
+      break
+    }
     case 'class':
     case 'path':
       (definition as Progression).skills.forEach((name, i) => oneOf(name, known.skills, `skills.${i}`, 'skill'))
@@ -624,6 +656,8 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
   const slots = [...definitions.values()].filter((d) => kindOf(d.id) === 'slot') as SlotDef[]
   const coins = ([...definitions.values()].filter((d) => kindOf(d.id) === 'coin') as CoinDef[]).sort((a, b) => b.worth - a.worth)
   const physical = new Set([...definitions.values()].filter((d) => kindOf(d.id) === 'damage-type' && (d as DamageTypeDef).physical).map((d) => bareId(d.id)))
+  /** What stands in the state for a piece of ground is an effect like any other: this is its definition. */
+  const grounds = new Map(([...definitions.values()].filter((d) => kindOf(d.id) === 'ground') as Ground[]).map(({ id, name, text, tags, glyph, state, on }) => [id, FeatureSchema.parse({ id: 'feature.x', name, text, tags, glyph, state, on, kind: 'spell-effect' })]).map(([id, it]) => [id, { ...(it as Feature), id }] as [string, Feature]))
   const reactions = new Map<string, Reaction[]>()
   for (const it of definitions.values()) if (kindOf(it.id) === 'reaction') reactions.set((it as Reaction).on, [...(reactions.get((it as Reaction).on) ?? []), it as Reaction])
   const names = new Map<string, string[]>()
@@ -642,7 +676,8 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
     all: () => [...definitions.values()],
     ofKind: (kind) => [...definitions.values()].filter((d) => kindOf(d.id) === kind) as never[],
     tagged: (tag) => byTag.get(tag) ?? [],
-    feature: (id) => get(id, 'feature') as Feature,
+    feature: (id) => grounds.get(id) ?? (get(id, 'feature') as Feature),
+    ground: (id) => get(id, 'ground') as Ground,
     action: (id) => get(id, 'action') as Action,
     item: (id) => get(id, 'item') as Item,
     progression: (id) => get(id, 'class', 'path') as Progression,

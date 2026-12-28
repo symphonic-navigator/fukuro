@@ -1,0 +1,7 @@
+id: ground.burning-oil
+like: ground.fire
+name: Burning Oil
+text: Two rounds of small, stubborn flames.
+lasts: 2
+on:
+  ground.felt: { handler: harm-bearer, params: { dice: 1d3, type: fire } }

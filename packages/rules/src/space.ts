@@ -75,7 +75,7 @@ const inside = (m: BattleMap, x: number, y: number): boolean => {
 /** Is this corner of the grid on the map, its rim included? */
 export const contains = (m: BattleMap, p: Point): boolean => { const [x0, y0] = m.origin ?? [0, 0]; return p.x >= x0 && p.y >= y0 && p.x <= x0 + m.width && p.y <= y0 + m.height }
 /** There is a floor, and no wall on it. Something low may stand there. */
-function isFloor(m: BattleMap, p: Point): boolean {
+export function isFloor(m: BattleMap, p: Point): boolean {
   const board = boardOf(m)
   const k = keyOf(p)
   return inside(m, p.x, p.y) && !board.walls.has(k) && (p.layer === 0 ? !board.holes.has(k) : m.heights?.[k] !== undefined)

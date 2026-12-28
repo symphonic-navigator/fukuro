@@ -65,6 +65,7 @@ export interface Moments {
   'damage.building': { source: string; target: string; parts: DamagePart[]; tags: string[]; weapon: string | null; critical: boolean }
   'damage.reducing': { target: string; source: string; parts: DamagePart[]; tags: string[]; weapon: string | null; bypass: string[] }
   'damage.dealt': { target: string; source: string; amount: number; types: string[]; tags: string[]; weapon: string | null }
+  'damage.taking': { target: string; source: string; amount: number; types: string[]; tags: string[]; weapon: string | null }
   'healing.applying': { target: string; source: string; amount: number }
   'ability-damage.applying': { target: string; source: string; ability: string; amount: number }
   'save.before': { saver: string; source: string; type: 'fort' | 'ref' | 'will'; dc: number; tags: string[]; automatic: boolean | null }
@@ -102,7 +103,12 @@ export interface Moments {
   }
   rest: { who: string }
   'movement.leaving-square': { mover: string; from: string; to: string; provokes: boolean }
-  'movement.entered-square': { mover: string; from: string; to: string }
+  'movement.entered-square': { mover: string; from: string; to: string; stops: boolean }
+  /** `zone`: which piece of ground, in the state. `ground`: what kind, such as "ground.fire". `source`: who has made it, or null. */
+  'ground.felt': { who: string; source: string | null; zone: string; ground: string; how: 'walked' | 'laid' | 'began' }
+  'ground.left': { who: string; source: string | null; zone: string; ground: string }
+  'ground.gone': { who: string; source: string | null; zone: string; ground: string; becomes: string | null }
+  'ground.touched': { by: string | null; source: string | null; zone: string; ground: string; touch: string; squares: string[]; prevented: boolean }
   'spell.declared': { caster: string; book: string; spell: string; level: number; prevented: boolean; keepsSlot: boolean }
   'spell.countering': {
     caster: string; book: string; spell: string
@@ -166,6 +172,7 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'damage.building': { roles: ['source', 'target'], doc: 'Damage is put together. Add parts here; they are not multiplied by a critical hit.' },
   'damage.reducing': { roles: ['target', 'source'], doc: 'Before immunities, resistances and damage reduction. Change `parts` or add to `bypass`.' },
   'damage.dealt': { roles: ['target', 'source'], doc: 'Damage has been taken.' },
+  'damage.taking': { roles: ['target', 'source'], doc: 'Damage is about to be taken, with everything that stops some of it done. Change `amount`.' },
   'healing.applying': { roles: ['target', 'source'], doc: 'Healing is about to be received; change `amount`.' },
   'ability-damage.applying': { roles: ['target', 'source'], doc: 'Ability damage is about to be taken; change `amount`.' },
   'save.before': { roles: ['saver', 'source'], doc: 'Before a saving throw. Set `automatic` to decide it without a roll.' },
@@ -190,7 +197,11 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'rest.before': { roles: ['who'], doc: 'A creature lies down for the night, before anything heals. Change what the night gives back: `hp`, `ability`, `levels`, `spells`, `uses`; `ends` lists the features that will be gone, so take one out to keep it.' },
   rest: { roles: ['who'], doc: 'A creature has rested for the night. Also reaches items it only carries.' },
   'movement.leaving-square': { roles: ['mover'], doc: 'A creature is about to leave a square. `provokes` can be switched off.' },
-  'movement.entered-square': { roles: ['mover'], doc: 'A creature has entered a square.' },
+  'movement.entered-square': { roles: ['mover'], doc: 'A creature has entered a square. `stops` ends the walk here.' },
+  'ground.felt': { roles: ['who', 'source'], doc: 'Once a round for whoever is on a ground: when they come onto it, when it comes under them, or when their turn begins on it. `how` says which: walked, laid or began. Outside of fights a round is six seconds.' },
+  'ground.left': { roles: ['who', 'source'], doc: 'Somebody has stepped off a ground, onto something else.' },
+  'ground.gone': { roles: ['who', 'source'], doc: 'A ground is about to end under somebody, or to become something else: `becomes`, or null.' },
+  'ground.touched': { roles: ['by', 'source'], doc: 'Something touches a ground: `touch` is a kind of damage or a word such as water. `prevented` keeps it as it is.' },
   'spell.declared': { roles: ['caster'], doc: 'A spell is about to be cast. `prevented` stops it, `keepsSlot` saves the slot.' },
   'spell.countering': { roles: ['caster'], doc: 'In a fight a spell is cast and would work now; its slot is gone. `countered` cancels it. `targets` are those it would reach. Whoever finds out what it is stands in `seen`.' },
   'opportunity.given': { roles: ['provoker'], doc: 'Somebody lowers their guard, by moving, casting, shooting and the like. Whoever threatens `squares` may strike.' },

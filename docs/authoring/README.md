@@ -92,6 +92,10 @@ spell: { lists: { wizard: 1, cleric: 1 }, school: evocation, descriptors: [fire,
 
 A spell is an action with `spell:`; putting a class into `lists` is all it takes to learn it. `range: touch` is the natural reach, `range: weapon` whatever the weapon in hand can hit. Without `spell:` give `cost:` and, if there is a save, a `dc:`. What is meant for oneself or for friends also works while nobody fights: [recipe](../cookbook/let-heroes-use-abilities-on-the-road.md). Everything runs in this order: attack, save, damage, healing, apply, zone, and at the end `handler:` for what the building blocks cannot say.
 
+## Grounds
+
+What lies on the floor or hangs in the air over some squares is a `ground`: water, fire, a web. The file says who feels it, how long it lasts, and what becomes of it when fire, cold or water touches it. A spell or an ability brings it with `pours: ground.water`. How to write one: [recipe](../cookbook/add-a-ground.md).
+
 ## Reactions
 
 What somebody may do outside of their own turn is a `reaction`: the moment, who may, what it costs, and a handler that says what could be done and does it. Features give it with `reactions: [reaction.x]`. The player sets each one to never, ask or always. How to write or change one: [recipe](../cookbook/add-a-reaction.md). A feature that does something without asking uses `on:`.

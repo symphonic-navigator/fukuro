@@ -1,0 +1,12 @@
+id: ground.water
+name: Water
+text: Ankle-deep. It puts out fires, and it carries lightning.
+touches: water
+touched:
+  fire: { becomes: ground.steam }
+  cold: { becomes: ground.ice }
+  electricity: { runs: true, hurts: half }
+on:
+  ground.felt: { handler: lose-feature, params: { feature: feature.burning, reason: put out } }
+glyph: drop
+look: { like: water, color: "#1d5a72" }

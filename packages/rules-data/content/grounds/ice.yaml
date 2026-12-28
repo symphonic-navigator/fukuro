@@ -1,0 +1,14 @@
+id: ground.ice
+name: Ice
+text: Every step takes twice as long, and some of them end on the back.
+difficult: true
+lasts: 6
+then: ground.water
+touched:
+  fire: { becomes: ground.water }
+gives: feature.on-ice
+on:
+  ground.felt: { handler: slip, params: { dc: 5, feature: feature.off-balance } }
+  movement.entered-square: { handler: slip, params: { dc: 5, feature: feature.off-balance } }
+glyph: frost
+look: { like: ice, color: "#a9d3e6" }

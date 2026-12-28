@@ -33,6 +33,7 @@ const TEMPLATES: Record<string, { folder: string; prefix: string; body: string }
   coin: { folder: 'coins', prefix: 'coin', body: 'short: co\nworth: 100\n' },
   mood: { folder: 'moods', prefix: 'mood', body: 'light: { open: normal, roofed: normal }\nsky: "#7f95c4"\nground: "#33291f"\nambient: 0.75\nsun: "#9fb6e6"\nsunLevel: 0.9\nsunFrom: [-7, 16, 5]\nfog: "#0a0c12"\n' },
   reaction: { folder: 'reactions', prefix: 'reaction', body: 'cue: A blow hits you\nverb: Turn it aside\non: attack.hit\nas: target\ncost: immediate\nhandler: parry\n' },
+  ground: { folder: 'grounds', prefix: 'ground', body: 'lasts: 3\ndifficult: false\ntouched:\n  water: { becomes: nothing }\non:\n  ground.felt: { handler: harm-bearer, params: { dice: 1d4, type: acid } }\nglyph: drop\nlook: { like: water, color: "#5a7a1d" }\n' },
   creature: { folder: 'creatures', prefix: 'creature', body: 'cr: 1\ntype: animal\nalignment: N\nsize: medium\nspeed: 30\nscores: { str: 13, dex: 13, con: 13, int: 2, wis: 10, cha: 6 }\nhitDice: 2\nhitDie: 8\nbab: 1\nsaves: { fort: 3, ref: 3, will: 0 }\nnaturalArmor: 1\nattacks: [{ name: Bite, damage: 1d6, types: [piercing, slashing, bludgeoning] }]\nfeatures: [feature.natural-weapons]\n' },
   ...Object.fromEntries(Object.entries(FEATURE_FOLDERS).map(([kind, folder]) => [kind, { folder, prefix: 'feature', body: `kind: ${kind}\n${kind === 'choice' ? 'tags: [the-tag-of-the-choice]\n' : ''}modifiers:\n  - { stat: attack, value: 1${kind === 'item-property' ? ', when: { using: this-item }' : ''} }\n` }])),
 }

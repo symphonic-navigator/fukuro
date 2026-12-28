@@ -1,0 +1,7 @@
+id: feature.boiler-hatch
+name: Boiler Hatch
+text: Once in a fight a stoker can vent the boiler.
+kind: class-feature
+resources: { vent: { max: 1, per: combat } }
+actions: [action.vent-the-boiler]
+glyph: drop

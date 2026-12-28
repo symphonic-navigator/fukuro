@@ -5,7 +5,7 @@ import { parseDice, parseExpr } from './expr.ts'
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
-export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning', 'slot', 'damage-type', 'school', 'coin', 'mood', 'hero', 'hero-kind', 'reaction'] as const
+export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning', 'slot', 'damage-type', 'school', 'coin', 'mood', 'hero', 'hero-kind', 'reaction', 'ground'] as const
 export type Kind = (typeof KINDS)[number]
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const
@@ -259,6 +259,8 @@ export const ActionSchema = z.strictObject({
   apply: z.array(ApplySchema).default([]),
   /** Creates an area that stays on the map and carries a feature. */
   zone: z.strictObject({ feature: idOf('feature'), duration: DurationSchema, difficult: z.boolean().default(false) }).optional(),
+  /** Puts ground down where it is aimed at, such as ground.water. Without a duration it lasts as long as that ground does. */
+  pours: z.union([idOf('ground'), z.strictObject({ ground: idOf('ground'), duration: DurationSchema })]).optional(),
   /** Runs after the building blocks above, for everything they cannot express. */
   handler: z.string().optional(),
   params: JsonRecord.default({}),
@@ -712,11 +714,50 @@ export const ReactionSchema = z.strictObject({
 })
 export type Reaction = z.infer<typeof ReactionSchema>
 
-export type Definition = Reaction | Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef | SlotDef | DamageTypeDef | SchoolDef | CoinDef | MoodDef | ReadyHero | HeroKind
+/** What something does to a ground that is touched by it. */
+const TouchedSchema = z.strictObject({
+  /** What is there afterwards. "nothing": bare floor. */
+  becomes: z.union([idOf('ground'), z.literal('nothing')]).optional(),
+  /** All of it that hangs together answers, not only where it was touched. */
+  runs: z.boolean().default(false),
+  /** Whoever stands on it is hurt: "half" of what touched it, or dice. */
+  hurts: z.union([z.literal('half'), DiceText]).optional(),
+})
+/** What lies on the floor or hangs in the air over some squares: water, fire, a web. docs/cookbook/add-a-ground.md */
+export const GroundSchema = z.strictObject({
+  id: idOf('ground'), ...Named, ...Look, ...Sign,
+  /** Everything it does not say itself is as in that one. */
+  like: idOf('ground').optional(),
+  /** A square has one floor and one air. Whoever flies feels only the air. */
+  in: z.enum(['floor', 'air']).default('floor'),
+  /** How many rounds, and what is there afterwards. Without it, it stays. */
+  lasts: z.number().int().min(1).optional(),
+  then: idOf('ground').optional(),
+  /** Every step costs twice as much. */
+  difficult: z.boolean().default(false),
+  /** With what it touches other ground: a kind of damage such as "fire", or a word of its own such as "water". */
+  touches: z.string().optional(),
+  /** Once a round it reaches for what lies beside it and would take on the same. */
+  spreads: z.boolean().default(false),
+  /** What becomes of it, by what touches it. The one that is touched decides. */
+  touched: z.record(z.string(), TouchedSchema).default({}),
+  /** What whoever stands on it has, for as long as they do. */
+  gives: idOf('feature').optional(),
+  /** Whether people keep off it. Without it the engine decides by what it does. */
+  avoid: z.boolean().optional(),
+  /** Its memory, and the one it has of each who has been on it. Both are saved, and go with it. */
+  state: JsonRecord.default({}),
+  each: JsonRecord.default({}),
+  /** As in a feature, for whoever stands on it. */
+  on: z.record(z.string(), oneOrMany(ListenerSchema)).default({}),
+})
+export type Ground = z.infer<typeof GroundSchema>
+
+export type Definition = Ground | Reaction | Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef | SlotDef | DamageTypeDef | SchoolDef | CoinDef | MoodDef | ReadyHero | HeroKind
 export const SCHEMAS: Record<Kind, z.ZodType> = {
   feature: FeatureSchema, action: ActionSchema, item: ItemSchema, class: ProgressionSchema, path: ProgressionSchema,
   archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema, leaning: LeaningSchema, kind: KindSchema, trait: TraitSchema, meaning: MeaningSchema,
-  slot: SlotSchema, 'damage-type': DamageTypeSchema, school: SchoolSchema, coin: CoinSchema, mood: MoodSchema, hero: HeroSchema, 'hero-kind': HeroKindSchema, reaction: ReactionSchema,
+  slot: SlotSchema, 'damage-type': DamageTypeSchema, school: SchoolSchema, coin: CoinSchema, mood: MoodSchema, hero: HeroSchema, 'hero-kind': HeroKindSchema, reaction: ReactionSchema, ground: GroundSchema,
 }
 /** "slot.off-hand" → "off-hand". */
 export const bareId = (id: string): string => id.slice(id.indexOf('.') + 1)

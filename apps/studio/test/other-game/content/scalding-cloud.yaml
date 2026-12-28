@@ -1,0 +1,11 @@
+id: ground.scalding-cloud
+name: Scalding Cloud
+text: The first breath is only warm. The third one is not.
+in: air
+lasts: 5
+gives: feature.in-the-cloud
+each: { breaths: 0 }
+on:
+  ground.felt: { handler: scald, params: { from: 3 } }
+glyph: drop
+look: { like: steam, color: "#e8c9a0" }

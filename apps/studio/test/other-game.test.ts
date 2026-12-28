@@ -8,7 +8,7 @@ import { begin, beginsAt, coins, groundOf, holdsNow, mayPrepare, playOut, prepar
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
 import type { OpenScripts } from '@fukuro/game/scripts'
-import { addItem, answer, change, checkContent, CORE, equip, execute, formatIssue, look, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
+import { addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
 import { loadProject } from '@fukuro/story/node'
@@ -96,7 +96,7 @@ describe('a second game', () => {
 
 describe('its own scripts', () => {
   it('make a glove a weapon and a magic implement, and ask the story', async () => {
-    expect([scripts.problems, scripts.all.map((it) => it.name)]).toEqual([[], ['charge-the-glove', 'let-the-storm-go', 'show-the-glove', 'hide-in-steam']])
+    expect([scripts.problems, scripts.all.map((it) => it.name)]).toEqual([[], ['charge-the-glove', 'let-the-storm-go', 'show-the-glove', 'hide-in-steam', 'scald']])
     expect(problemsWith({ id: 'feature.x', name: 'X', kind: 'item-property', on: { 'attack.hit': { as: 'attacker', handler: 'charge-the-gloves' } } })).toContain('did you mean "charge-the-glove"')
     const ground = () => ({ blocks: 'none' as const, x: 0, y: 0 })
     const close = { ...scene, creatures: scene.creatures.map((c) => (c.key === 'hound' ? { ...c, at: [7, 8] as [number, number] } : c)) }
@@ -152,6 +152,39 @@ describe('its own reactions', () => {
     expect(gone.events.filter((e) => e.type === 'attack')).toMatchObject([{ outcome: 'negated' }])
     expect(whyNot(turn(ada), { type: 'ready', actor: ada, trigger: 'enemy-attacks' }, content)).toBe('cannot be readied')
     expect(problemsWith({ id: 'reaction.x', name: 'X', cue: 'x', on: 'attack.hit', handler: 'hide-in-stem' })).toContain('did you mean "hide-in-steam"')
+  })
+})
+
+describe('its own ground', () => {
+  it('is poured by its own action, remembers how long each has been in it, and answers to its own kinds of damage', () => {
+    const prepared = prepare(scene, content, { seed: 1 })
+    const { ids } = prepared
+    const begun = begin(scene, prepared, content, () => ({ blocks: 'none', x: 0, y: 0 }))
+    if (!begun.ok) throw new Error(begun.reason)
+    const [ada, hound] = [ids['one']!, ids['hound']!]
+    let state = change(begun.state, content, (w) => { w.state.encounter!.current = w.state.encounter!.order.findIndex((o) => o.creature === ada); w.creature(hound).damage = -100 }).state
+    const at = state.encounter!.positions[hound]!
+    const ac = () => look(state, content, (w) => w.stat(hound, 'ac').total)
+    const before = ac()
+    const vented = execute(state, { type: 'use', actor: ada, action: 'action.vent-the-boiler', at }, content)
+    if (vented.status !== 'done') throw new Error(JSON.stringify(vented))
+    state = vented.state
+    expect(ac()).toBe(before + 2)
+    const breaths = () => look(state, content, (w) => w.ground.at(`${at.x},${at.y}`)[0]?.instance.state['$each'] as Record<string, { breaths: number }>)?.[hound]?.breaths
+    expect(breaths()).toBe(1)
+    // Two more rounds of standing still.
+    const hurt: number[] = []
+    for (const round of [1, 2]) {
+      const next = change(state, content, (w) => { w.state.clock += round; beginOnGround(w, hound) })
+      state = next.state
+      hurt.push(next.events.filter((e) => e.type === 'damage').length)
+    }
+    expect([breaths(), hurt]).toEqual([3, [0, 1]])
+    const dusty = change(state, content, (w) => { w.ground.lay('ground.coal-dust', ['1,9', '2,9', '3,9']); w.ground.touch({ type: 'steam', squares: ['1,9'] }) }).state
+    expect(look(dusty, content, (w) => ['1,9', '2,9'].map((s) => w.ground.at(s).length))).toEqual([0, 1])
+    expect(problemsWith({ id: 'ground.x', name: 'X', touched: { staem: { becomes: 'nothing' } } })).toContain('did you mean "steam"')
+    // There is no water in this game, and nobody misses it.
+    expect(content.ofKind('ground').map((g) => g.id).sort()).toEqual(['ground.coal-dust', 'ground.scalding-cloud'])
   })
 })
 

@@ -6,6 +6,6 @@ goodSaves: [fort]
 skills: [engines]
 skillPoints: 4
 table:
-  1: [feature.all-guns, feature.steam-valve, feature.oil-can]
+  1: [feature.all-guns, feature.steam-valve, feature.oil-can, feature.boiler-hatch]
 glyph: flame
 look: { outfit: leather, cloth: "#5a3a22" }

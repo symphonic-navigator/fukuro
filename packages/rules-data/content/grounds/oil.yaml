@@ -1,0 +1,11 @@
+id: ground.oil
+name: Oil
+text: Slippery, and it waits for a spark.
+difficult: true
+touched:
+  fire: { becomes: ground.burning-oil, runs: true }
+on:
+  ground.felt: { handler: slip, params: { dc: 10, feature: feature.off-balance } }
+  movement.entered-square: { handler: slip, params: { dc: 10, feature: feature.off-balance } }
+glyph: drop
+look: { like: oil, color: "#3a2a12" }
