@@ -18,6 +18,7 @@ import { Palette } from './Palette.tsx'
 import { Fight } from '../gui/Fight.tsx'
 import { faultsIn, Problems } from './Problems.tsx'
 import { Insight } from './Insight.tsx'
+import { NextRoll, wishWords } from './NextRoll.tsx'
 import { Gui, Veil, World } from '../gui/World.tsx'
 import { LostPicture, News, Reports } from './Reports.tsx'
 import { Table } from './Table.tsx'
@@ -75,6 +76,8 @@ export function App({ studio, Project, Projects, Movements, begin = null }: { st
   const [problems, setProblems] = useState(false)
   /** Everything the story remembers, while it is played. */
   const [insight, setInsight] = useState(false)
+  /** What the next die shall show, while somebody tries out the game. */
+  const [rolling, setRolling] = useState(false)
   const [finding, setFinding] = useState(false)
   /** The list of things is drawn wide. */
   const [wide, setWide] = useState(false)
@@ -120,6 +123,17 @@ export function App({ studio, Project, Projects, Movements, begin = null }: { st
     addEventListener('keydown', keys)
     return () => removeEventListener('keydown', keys)
   }, [telling])
+  const playing = mode === 'play' && !onScreen
+  useEffect(() => {
+    if (!playing) return
+    const keys = (event: KeyboardEvent) => {
+      if (event.key !== 'F4' || event.altKey || event.repeat || document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      setRolling((now) => !now)
+    }
+    addEventListener('keydown', keys)
+    return () => removeEventListener('keydown', keys)
+  }, [playing])
   const editing = mode === 'edit' && !onScreen
   useEffect(() => {
     if (!editing) return setFinding(false)
@@ -168,6 +182,7 @@ export function App({ studio, Project, Projects, Movements, begin = null }: { st
             </>
           )}
           {mode === 'play' && studio.tale && <button className="btn" aria-pressed={insight} title="Everything the story remembers, and how to change it (F2)" onClick={() => setInsight(!insight)}>Story</button>}
+          {mode === 'play' && <button className="btn whitespace-nowrap" aria-pressed={rolling} title="Choose what the next die of the party shows (F4)" onClick={() => setRolling(!rolling)}>{wishWords(studio)}</button>}
           {mode === 'edit' && <button className="btn" aria-pressed={studio.mapOpen} title="The scene from above, floor by floor (M)" onClick={() => studio.showMap(!studio.mapOpen)}>Map</button>}
           {mode === 'edit' && <button className="btn max-xl:hidden" aria-pressed={editor.tool.type === 'several'} title="Draw a frame around several things, to move or remove them together (Shift + drag)" onClick={() => editor.use({ type: 'several' })}>Select several</button>}
           {mode === 'edit' && <button className="btn max-sm:hidden" title="Find anything (Ctrl+K)" onClick={() => setFinding(true)}>Find</button>}
@@ -201,6 +216,7 @@ export function App({ studio, Project, Projects, Movements, begin = null }: { st
       ) : <Gui studio={studio}>{studio.tale && !studio.tale.fighting ? <World studio={studio} tale={studio.tale} /> : <Fight studio={studio} />}</Gui>}
       {mode === 'play' && <Veil studio={studio} />}
       {mode === 'play' && studio.tale && insight && <Insight studio={studio} tale={studio.tale} onClose={() => setInsight(false)} />}
+      {mode === 'play' && rolling && <NextRoll studio={studio} onClose={() => setRolling(false)} />}
       </>}
       {studio.settings.showCamera && <CameraPanel studio={studio} />}
 

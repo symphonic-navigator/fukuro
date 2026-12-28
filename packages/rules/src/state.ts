@@ -288,6 +288,8 @@ export const GameStateSchema = z.strictObject({
   formatVersion: z.literal(FORMAT_VERSION),
   contentFingerprint: z.string(),
   dice: DiceState,
+  /** For whoever tries out a game: what the next d20 of a side shows. The dice themselves stay as they are. */
+  arranged: z.strictObject({ natural: z.number().int().min(1).max(20), side: z.string(), /** For every roll, until it is taken away. */ keep: z.boolean() }).optional(),
   /** Rounds of 6 seconds since the game began. */
   clock: z.number(),
   counter: z.number().int(),

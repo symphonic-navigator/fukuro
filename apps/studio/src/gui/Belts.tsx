@@ -1,39 +1,44 @@
-// The skills of whoever is selected, at the bottom of the screen: in a fight and on the road.
-import { BAR_SIZE, type Ability } from '@fukuro/crpg'
-import { Cap, toUi, uiHeight, uiWidth, unitSize } from '@fukuro/ui'
-import { useLayoutEffect, useState, type ReactNode } from 'react'
-import { WHEEL_SIZE } from '../game/desk.ts'
+// The action bar of whoever is selected, at the bottom of the screen: in a fight and on the road. Beside it the way into the book, to change it.
+import type { BarPlace } from '@fukuro/crpg'
+import { Cap, Glyph } from '@fukuro/ui'
+import { useState, type ReactNode } from 'react'
 import type { Studio } from '../studio.ts'
 import { AbilityFacts } from '../ui/ability.tsx'
-import { BarSlot, Carried } from './Slots.tsx'
+import { CoatedDie } from '../ui/Dice.tsx'
+import { Belt } from './Slots.tsx'
 
-/** `mine`: they can act now. `turns`: the shoulder buttons go through the skills. */
-export function Belts({ studio, id, mine, turns = false, children }: { studio: Studio; id: string; mine: boolean; turns?: boolean; children?: ReactNode }) {
+/** `mine`: they can act now. */
+export function Belts({ studio, id, mine, children }: { studio: Studio; id: string; mine: boolean; children?: ReactNode }) {
   const desk = studio.desk!
-  const { carried } = desk
-  const { slot: marked, active, type } = studio.pad
-  const [pointed, setPointed] = useState<{ slot: number; place: DOMRect } | null>(null)
-  // The controller marks a slot without the mouse being there.
-  useLayoutEffect(() => {
-    const it = marked === null ? null : document.querySelector(`.g-deck [data-slot="${marked}"]`)
-    setPointed(it && marked !== null ? { slot: marked, place: it.getBoundingClientRect() } : null)
-  }, [marked])
-  const slots = desk.slots(id)
-  const about = pointed && slots[pointed.slot]
-  const row = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => <BarSlot key={from + i} studio={studio} index={from + i} ability={slots[from + i] ?? null} mine={mine} onPress={() => { if (desk.carried) desk.lay(from + i); else desk.use(from + i) }} onLook={(place) => setPointed(place ? { slot: from + i, place } : null)} />)
+  const [pointed, setPointed] = useState<BarPlace | null>(null)
+  const { active, type, keys } = studio.pad
+  const at = active ? desk.light : pointed
+  const about = at && desk.page === null ? desk.abilityAt(at) : null
+  const cell = at && about ? desk.cells(id)[at.slot] : null
+  const group = cell?.group && at!.i === undefined && desk.opened === null ? cell.all.length : 0
+  // Whom one had in mind before: how this would do against them.
+  const commander = studio.commander!
+  const against = about && mine && !desk.onTheRoad ? commander.eyed : null
+  const would = against && commander.tryOut(about!)
   return (
     <>
-      <div className="g-belts" data-pad="bar" role="group" aria-label={`Skills of ${studio.session!.snapshot.shown.creatures[id]?.name}`}>
+      <div className="g-belts" data-pad="bar">
         {children}
-        {(carried || slots.slice(WHEEL_SIZE).some(Boolean)) && <div className="g-belt" data-small>{row(WHEEL_SIZE, BAR_SIZE)}</div>}
-        <div className="g-belt">{turns && <Cap name="lb" type={type} />}{row(0, WHEEL_SIZE)}{turns && <Cap name="rb" type={type} />}</div>
+        <div className="g-belt-line">
+          <Belt studio={studio} id={id} mine={mine} onLook={setPointed} />
+          <button type="button" tabIndex={-1} data-ui-skip className="g-change" title="Change the bar" aria-label="Change the bar" onClick={() => desk.change()}>{active && !keys && desk.light ? <Cap name="y" type={type} /> : <Glyph name="scroll" size={26} />}</button>
+        </div>
       </div>
-      {about && pointed && !carried && <SlotFacts ability={about} place={pointed.place} studio={studio} id={id} />}
-      {!active && <Carried studio={studio} />}
+      {about && at && (
+        <div className="g-slot-facts" data-left={at.slot > 5 || undefined} data-would={would !== null && would !== undefined || undefined}><AbilityFacts ability={about} state={studio.session!.snapshot.state} id={id}>{group > 0 && <p className="g-soft">In a group of {group}.</p>}</AbilityFacts>
+          {would && <div className="g-dry-run"><p><span className="g-soft">Against</span> <b>{studio.session!.snapshot.shown.creatures[against!]?.name}</b></p>
+            {would.problem && <p className="g-bad">{would.problem.charAt(0).toUpperCase() + would.problem.slice(1)}</p>}
+            {would.chance !== undefined && (would.coats ? <CoatedDie coats={would.coats} chance={would.chance} /> : <p><b>{would.chance}%</b></p>)}
+            {would.lines.map((line, i) => <p key={i} className="g-soft">{line}</p>)}
+            {would.warning && <p className="g-bad">{would.warning}</p>}
+          </div>}
+        </div>
+      )}
     </>
   )
-}
-function SlotFacts({ ability, place, studio, id }: { ability: Ability; place: DOMRect; studio: Studio; id: string }) {
-  const width = 21 * unitSize()
-  return <div className="g-slot-facts" style={{ left: Math.max(6, Math.min(uiWidth() - width - 8, toUi(place.left + place.width / 2) - width / 2)), bottom: uiHeight() - toUi(place.top) + 12 }}><AbilityFacts ability={ability} state={studio.session!.snapshot.state} id={id} /></div>
 }

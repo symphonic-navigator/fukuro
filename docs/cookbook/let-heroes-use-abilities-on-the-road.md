@@ -2,7 +2,7 @@
 
 Use this when a spell, an ability or an item should work while nobody fights: healing, blessings, potions, scrolls and wands. Also when one works there and should not.
 
-The row of skills is always on the screen. What only works in a fight is grey, and says so.
+The action bar is always on the screen. What only works in a fight is grey, and says so.
 
 ## Files
 
@@ -52,7 +52,7 @@ The row of skills is always on the screen. What only works in a fight is grey, a
 
 ```sh
 npx vitest run packages/rules-data/test/road.test.ts packages/crpg/test/deeds.test.ts
-pnpm dev     # open night-at-the-well, press Play, choose the cleric, press 5, click on somebody
+pnpm dev     # open night-at-the-well, press Play, choose the cleric, press X, go to the healing spell, Enter, click on somebody
 ```
 
 - The symbol is bright while walking around, and the card above it has no "Not now".

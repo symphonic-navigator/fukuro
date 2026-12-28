@@ -5,13 +5,19 @@ import {
 } from '@fukuro/rules'
 import { LikenessSchema, packed, readPictures, type Likeness, type Pictures } from '@fukuro/portraits'
 import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Intention, type Minds, type Said, type Thought } from '@fukuro/mind'
-import { BarSchema, describeAll, describeSaid, handOver, onTheWay, readMinds, refit, runUp, SceneSchema, tableOf, wentWell, throwsOf, type SceneTable, type Bar, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
+import { describeAll, describeSaid, handOver, onTheWay, readBars, readMinds, refit, runUp, SceneSchema, tableOf, wentWell, throwsOf, type SceneTable, type Bar, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
 import { actorsOf } from './looks.ts'
 import { lift, NO_GAME, stamp, type PlayedGame } from './save-steps.ts'
 import { Score } from './score.ts'
+
+/** The same game with another wish for the next roll, or without one. */
+export function withArranged(state: GameState, arranged: GameState['arranged']): GameState {
+  const { arranged: _, ...rest } = state
+  return arranged ? { ...rest, arranged } : rest
+}
 
 /** The part of the stage a fight needs; tests use a silent one. */
 export interface Screen {
@@ -135,6 +141,13 @@ export class Session {
   }
   /** The story has changed something in the middle of a fight, such as the bag. Everything else goes on. */
   adopt(state: GameState): void { this.#set({ state, shown: state }) }
+  /** What the next roll of the party shows, for whoever tries out a game. Null: the dice decide again. Says why not. */
+  arrange(natural: number | null, keep = false): string | null {
+    // An open question runs its command again from the beginning, so its dice have to stay.
+    if (this.#now.busy || this.#now.question || this.#now.state.pending) return 'Not while something else happens.'
+    this.adopt(withArranged(this.#now.state, natural === null ? undefined : { natural, side: 'heroes', keep }))
+    return null
+  }
   /** Words that nobody in the rules has said. */
   narrate(lines: { who: string | null; text: string }[]): void {
     if (lines.length === 0) return
@@ -475,9 +488,8 @@ export function readSave(text: string, content: Content, played: PlayedGame = NO
   const scene = SceneSchema.safeParse(written)
   if (!scene.success) return { ok: false, problems: ['The scene inside this save cannot be read.'] }
   const known = z.record(z.string(), z.string()).safeParse(raw.ids ?? {})
-  const bars = z.record(z.string(), BarSchema).safeParse(raw.bars ?? {})
   const portraits = z.record(z.string(), LikenessSchema).safeParse(raw.portraits ?? {})
   const game = loadGame(JSON.stringify(raw.game), content)
   if (!game.ok) return game
-  return { ok: true, place, filed, ...(typeof raw.told === 'string' ? { told: raw.told } : {}), scene: scene.data, ids: known.data ?? {}, bars: bars.data ?? {}, portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: [...lifted.notes, ...game.notes], tale: raw.tale, minds: readMinds(raw.minds) }
+  return { ok: true, place, filed, ...(typeof raw.told === 'string' ? { told: raw.told } : {}), scene: scene.data, ids: known.data ?? {}, bars: readBars(raw.bars), portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: [...lifted.notes, ...game.notes], tale: raw.tale, minds: readMinds(raw.minds) }
 }

@@ -1,4 +1,5 @@
 export * from './actions.ts'
+export { damageFate } from './damage.ts'
 export { BONUS_TYPES, stack, type BonusType, type CountedPart, type Part, type Total } from './bonus.ts'
 export * from './build.ts'
 export * from './combat.ts'

@@ -41,6 +41,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let heroes heal, bless and drink potions while nobody fights | [let-heroes-use-abilities-on-the-road.md](let-heroes-use-abilities-on-the-road.md) |
 | Let heroes prepare other spells after a night, or keep a spellbook | [let-heroes-prepare-spells.md](let-heroes-prepare-spells.md) |
 | Put scrolls and wands into chests and shops, or make another thing that carries spells | [add-scrolls-and-wands.md](add-scrolls-and-wands.md) |
+| Change the action bar and its groups, or say who is healed by what harms others | [change-the-action-bar.md](change-the-action-bar.md) |
 | Draw a new symbol for a skill, spell or condition | [add-a-symbol.md](add-a-symbol.md) |
 | Draw an item, or how a magic property looks | [draw-an-item.md](draw-an-item.md) |
 | Show items in a window: tiles, comparison, dragging | [show-items.md](show-items.md) |
@@ -62,6 +63,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Set how much experience a level costs, and what gives it | [set-the-pace-of-levels.md](set-the-pace-of-levels.md) |
 | Give experience for a quest, a conversation, or a fight that was avoided | [give-experience.md](give-experience.md) |
 | Try the end of a story without playing up to it, and see what a quest waits for | [play-from-the-middle.md](play-from-the-middle.md) |
+| Walk down every path of a skill check: choose what the die shows, go back and roll again | [choose-a-roll.md](choose-a-roll.md) |
 | Read, search and change the files of a game in the Studio, conversations as a play | [work-on-files-in-the-studio.md](work-on-files-in-the-studio.md) |
 | Start a game in a folder or repository of its own | [start-a-game.md](start-a-game.md) |
 | Fetch, open, update and send games in the Studio, without a terminal | [manage-projects-in-the-studio.md](manage-projects-in-the-studio.md) |

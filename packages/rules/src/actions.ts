@@ -1,6 +1,7 @@
 // Runs actions and spells from their building blocks.
 import { bookState, spellbooks, spellLevelIn } from './build.ts'
 import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, shade } from './combat.ts'
+import { damageFate } from './damage.ts'
 import type { Book, DamagePart } from './moments.ts'
 import type { EventOf } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
@@ -257,6 +258,44 @@ export function previewTouch(w: World, p: Pick<Performance, 'actor' | 'action'>,
   const missChance = w.rule(p.actor, 'ignores-concealment', query) ? 0 : Math.max(w.state.encounter ? shade(w, p.actor, target) : 0, ...w.modifiers(target, 'miss-chance', { tags: attackTags, target: p.actor }).map((m) => m.value))
   return { attack, ac, missChance, tags: attackTags, ranged, roll: { goal: ac.total + cover, bonus: attack.total, threat: immune ? 21 : 20 } }
 }
+/**
+ * How likely something gets through before any roll: whether spell resistance lets it pass, and on which sides of the die the target fails its save.
+ * It is the target who throws that die, so the faces are painted for whoever acts: a face that fails is a good one. Null: there is no save to fail.
+ */
+export function previewSave(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'dc'>, target: string, tags: string[]): { roll: Roll; parts: Total['parts']; resistance: number; passes: number } | null {
+  const { save } = p.action
+  if (!save || (save.harmless && w.isAlly(p.actor, target))) return null
+  const stat = w.stat(target, `save.${save.type}`, { tags: [save.type, ...tags], target: p.actor })
+  const roll = { goal: p.dc, bonus: stat.total, one: Boolean(w.rule(target, 'natural-one-misses')), twenty: Boolean(w.rule(target, 'natural-twenty-hits')) }
+  return { roll, parts: stat.parts, ...previewResistance(w, p, target, tags) }
+}
+/** Spell resistance before the roll: how much there is, and the share of rolls that get past it. */
+export function previewResistance(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, target: string, tags: string[]): { resistance: number; passes: number } {
+  if (!p.action.spell?.resistance || (w.isAlly(p.actor, target) && p.action.save?.harmless)) return { resistance: 0, passes: 1 }
+  const resistance = Math.max(0, ...w.modifiers(target, 'spell-resistance', { tags, target: p.actor }).map((m) => m.value))
+  const bonus = resistance === 0 ? 0 : w.stat(p.actor, 'spell-penetration', { tags, target, casterLevel: p.casterLevel }).total
+  return { resistance, passes: resistance === 0 ? 1 : Math.max(0, Math.min(20, 21 + bonus - resistance)) / 20 }
+}
+/** What keeps an action from doing anything to this one, such as "fire", or null. */
+export const immunityTo = (w: World, action: Action, target: string): string | null => tagsOf(action).find((tag) => !(DAMAGE_TYPES as readonly string[]).includes(tag) && w.rule(target, `immune.${tag}`)) ?? null
+/** What an action does to somebody in the end, and the damage type or tag that decides it, if it is their nature that turns it around. */
+export interface Outcome { does: 'harms' | 'helps' | 'nothing'; why: string | null }
+/** Healing harms the undead, and fire helps whoever it heals: who is a sensible target follows from what a creature is, never from a list. */
+export function outcomeFor(w: World, actor: string, action: Action, target: string): Outcome {
+  const { only, except } = action.target
+  if ((only.length > 0 && !w.is(target, only)) || w.is(target, except)) return { does: 'nothing', why: null }
+  const immune = immunityTo(w, action, target)
+  if (immune) return { does: 'nothing', why: immune }
+  if (action.heal) return action.tags.includes('positive') && w.rule(target, 'heals-from-negative') ? { does: 'harms', why: 'positive' } : { does: 'helps', why: null }
+  const kind = action.attack || action.damage.length > 0 || action.shots !== undefined || (action.save && !action.save.harmless) ? 'harms' : 'helps'
+  if (action.damage.length === 0) return { does: kind, why: null }
+  const query = { tags: tagsOf(action), target: actor }
+  const fates = action.damage.filter((d) => hurts(w, d, target)).map((d) => ({ type: d.type, ...damageFate(w, target, [d.type], query, Boolean(w.rule(actor, 'ignores-immunity', { ...query, target }))) }))
+  if (fates.some((f) => f.fate === 'hurts')) return { does: 'harms', why: null }
+  const heals = fates.find((f) => f.fate === 'heals')
+  if (heals) return { does: 'helps', why: heals.type }
+  return action.apply.some((a) => a.to === 'target') ? { does: 'harms', why: null } : { does: 'nothing', why: fates[0]?.type ?? null }
+}
 function touchAttack(w: World, p: Performance, target: string, tags: string[]): 'hit' | 'critical' | 'miss' {
   const { attack, ac, missChance, tags: attackTags, ranged, roll: { goal: against, threat } } = previewTouch(w, p, target, tags)
   const roll = w.d20(p.actor, 'attack', attackTags)
@@ -487,11 +526,12 @@ export function finishCast(w: World, id: string): void {
   else if (command.type === 'use') command.power ? perform(w, { actor: id, action: w.content.action(command.action), aim: command, ...command.power, tags: ['item'] }) : useAction(w, id, w.content.action(command.action), command)
   else operate(w, command)
 }
+/** What a save against a special action has to reach. */
+export const actionDc = (w: World, actor: string, action: Action): number => (action.save?.dc === undefined ? 10 : w.value(action.save.dc, undefined, { casterLevel: w.stat(actor, 'level').total }, actor))
 /** A special action does what it does, with everything paid. */
 export function useAction(w: World, actor: string, action: Action, aim: Aim): void {
   const casterLevel = w.stat(actor, 'level').total
-  const dc = action.save?.dc === undefined ? 10 : w.value(action.save.dc, undefined, { casterLevel }, actor)
-  perform(w, { actor, action, aim, casterLevel, dc, tags: [], level: 0 })
+  perform(w, { actor, action, aim, casterLevel, dc: actionDc(w, actor, action), tags: [], level: 0 })
 }
 function complete(w: World, command: CastCommand): void {
   const { actor } = command

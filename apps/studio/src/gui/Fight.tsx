@@ -142,7 +142,6 @@ function Deck({ studio }: { studio: Studio }) {
   if (!selected || !state.creatures[selected]) return null
   const person = personOf(shown, selected)
   const mine = actor === selected
-  const slots = desk.slots(selected)
   const aim = commander.aiming()
   const current = shown.encounter ? currentActor(shown.encounter) : null
   const leftOf = (id: string): { cost: Mark; spent: boolean }[] | undefined => {
@@ -161,22 +160,21 @@ function Deck({ studio }: { studio: Studio }) {
     <div className="g-deck">
       {!score.open && desk.party.length > 1 && <div className="g-mates" role="group" aria-label="Party">{desk.party.filter((id) => id !== selected).map(card)}</div>}
       <button type="button" className="g-acting" tabIndex={-1} data-person={selected} data-aimed={target || undefined} title={target ? `Aim at ${person.name}` : 'Numbers, gear and skills'} onClick={() => { if (target) commander.clickOn(selected); else studio.stage?.focus(selected) }} onDoubleClick={() => { if (!target) desk.open('hero') }}><Frame kind="small" as="span" lean={leanIn(studio, selected)}><FaceOf studio={studio} person={person} /></Frame></button>
-      <div className="g-acting-line">
+      <Belts studio={studio} id={selected} mine={mine}><div className="g-acting-line">
         <p><b className="g-name">{person.name}</b><span className="g-hp">{person.dead ? 'dead' : person.hp}{!person.dead && <small> / {person.max}</small>}</span></p>
         {mine && options
           ? <p className="g-actions">{ACTIONS.map(([cost, name]) => <span key={cost} data-spent={options.turn[cost] < 1 || undefined} title={`${name} action${options.turn[cost] >= 1 ? '' : ', used'}`}><i />{name}</span>)}</p>
           : <p className="g-soft">{score.playing ? 'The score plays' : current === selected ? 'Acting' : `${current ? shown.creatures[current]?.name : 'Nobody'} acts`}</p>}
-        {(aim || armed) && <p className="g-arming"><b>{aim ? aim.option.name : armed!.kind === 'delay' ? 'Act after whom?' : slots.find((a) => a && commander.isArmed(a))?.name ?? 'Aim'}{aim?.option.kind === 'creatures' && aim.option.count > 1 ? `: ${commander.chosen.length} of ${aim.option.count}` : ''}</b>
-          {(aim?.option.kind === 'self' || commander.chosen.length > 0) && <button type="button" className="btn btn-main" onClick={() => commander.confirm()}>Do it</button>}<button type="button" className="btn" onClick={() => commander.arm(null)}>Never mind</button></p>}
-      </div>
-      <Belts studio={studio} id={selected} mine={mine} turns />
+        {(aim || armed) && <p className="g-arming"><b>{aim ? aim.option.name : armed!.kind === 'delay' ? 'Act after whom?' : commander.kitOf(selected).find((a) => commander.isArmed(a))?.name ?? 'Aim'}{aim?.option.kind === 'creatures' && aim.option.count > 1 ? `: ${commander.chosen.length} of ${aim.option.count}` : ''}</b>
+          {(aim?.option.kind === 'self' || commander.chosen.length > 0) && <button type="button" className="btn btn-main" onClick={() => commander.confirm()}>Do it</button>}<button type="button" className="btn" onClick={() => desk.unaim(true)}>Never mind</button></p>}
+      </div></Belts>
       <div className="g-ends">
         {mine && options?.work && options.work.of > 1 && <button type="button" className="btn" title="What you have done so far is lost" onClick={() => commander.order({ type: 'let-go', actor: selected })}>Break it off</button>}
         {mine && options?.standUp === null && <button type="button" className="btn" title="Move action, provokes" onClick={() => commander.order({ type: 'stand-up', actor: selected })}>Stand up</button>}
         {far && <button type="button" className="btn" title="Heroes who are far away run to the fight by themselves. Stop that, and lead them yourself." onClick={() => session.setRuns(false)}>Lead them myself</button>}
         {studio.tale && !session.runs && <button type="button" className="btn" title="Heroes who are far away run to the fight by themselves" onClick={() => session.setRuns(true)}>Let them run</button>}
         {shown.encounter?.surprise && <b className="g-good" title="Whoever knew of the fight has one standard or move action before the others notice">Surprise: one action each</b>}
-        {score.open && !score.playing ? <Plank disabled={!score.ready} onClick={() => void score.play()}>Play</Plank> : actor ? <Plank onClick={() => commander.order({ type: 'end-turn', actor })}>End turn</Plank> : busy && <Plank onClick={() => session.skip()}>Skip</Plank>}
+        {score.open && !score.playing ? <Plank disabled={!score.ready} onClick={() => void score.play()}>Play</Plank> : actor ? <Plank data-ui-skip onClick={() => commander.order({ type: 'end-turn', actor })}>End turn</Plank> : busy && <Plank onClick={() => session.skip()}>Skip</Plank>}
       </div>
     </div>
   )

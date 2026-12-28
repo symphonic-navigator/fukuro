@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkBuild, currentActor, defineHandler, equip, fullAttack, giveItem, optionsFor, space, spellbooks, takeImmediate, together, whyNot } from '../src/index.ts'
+import { checkBuild, currentActor, defineHandler, equip, fullAttack, giveItem, optionsFor, outcomeFor, space, spellbooks, takeImmediate, together, whyNot } from '../src/index.ts'
 import { contentOf, openField, pack, Table } from '../src/testing.ts'
 import { definitions, handlers, soldier, table } from './fixtures.ts'
 
@@ -193,6 +193,25 @@ describe('damage and dying', () => {
     expect(hit('slashing', 6)).toBe(1)
     expect(hit('bludgeoning', 3)).toBe(3)
     expect(t.state.creatures[bones]!.dead).toBe(true)
+  })
+  it('what one creature suffers from heals another, and everybody can know it before', () => {
+    const t = table()
+    const [mira, brute, bones] = [t.hero(soldier('Mira')), t.monster('creature.brute'), t.monster('creature.bones')]
+    t.edit((w) => { w.applyFeature(brute, 'feature.stoked', { source: brute }); w.applyFeature(bones, 'feature.unliving', { source: bones }) })
+    const outcome = (action: string, target: string) => t.look((w) => outcomeFor(w, mira, w.content.action(action), target))
+    expect(outcome('action.blast', mira)).toEqual({ does: 'harms', why: null })
+    expect(outcome('action.blast', brute)).toEqual({ does: 'helps', why: 'fire' })
+    expect(outcome('action.mend', mira)).toEqual({ does: 'helps', why: null })
+    expect(outcome('action.mend', bones)).toEqual({ does: 'harms', why: 'positive' })
+    expect(outcome('action.scare', brute)).toEqual({ does: 'harms', why: null })
+    t.edit((w) => w.applyFeature(brute, 'feature.brave', { source: brute }))
+    expect(outcome('action.scare', brute)).toEqual({ does: 'nothing', why: 'fear' })
+    // One hit point for every three points of fire.
+    const hurt = (type: 'fire' | 'slashing', amount: number) => t.edit((w) => w.damage({ target: brute, source: mira, parts: [{ amount, type, label: 'test' }] }))
+    const full = t.hp(brute)
+    hurt('slashing', 5)
+    expect(hurt('fire', 7)).toBe(0)
+    expect(t.hp(brute)).toBe(full - 5 + 2)
   })
   it('makes heroes bleed until they are stable, and healing wakes them', () => {
     const t = table()

@@ -1,16 +1,18 @@
 // Plays with a controller: the left stick walks or points, the right one turns and zooms, the buttons act. In a window the keyboard goes through the same tables.
 // What a button does stands in the tables of deeds below, and the line at the bottom of the screen is made from them. A page of the book or a dialog adds
 // buttons of its own with `data-ui-key` in its markup: docs/cookbook/add-a-controller-button.md.
+import { isGroup } from '@fukuro/crpg'
 import type { Hit, Stage } from '@fukuro/render'
-import { type Deed, DeedRunner, hintsOf, isField, keyed, KeyPad, markPlace, PadFocus, PadReader, resolve, together, wheelIndex, type Control, type Deeds, type Layer, type PadState, type RawPad } from '@fukuro/ui'
+import { type Deed, DeedRunner, hintsOf, isField, keyed, KeyPad, markPlace, PadFocus, PadReader, resolve, together, wheelIndex, type Control, type Deeds, type Direction, type Layer, type PadState, type RawPad } from '@fukuro/ui'
 import { goTo, openChapter, toggle, turnPage, type ChapterId } from '../game/book.ts'
 import { isBehind, WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
+import { nameOfPlace, placeNamed } from '../game/carry.ts'
 import { pickWheel } from '../game/menu.ts'
 import type { Studio } from '../studio.ts'
 import type { Atlas } from '../story/atlas.ts'
 import type { Counter } from '../story/goods.ts'
 import { useWords, type Tale } from '../story/tale.ts'
-import { drawn, follow, glide, neighbour, settle, type Spot } from './steer.ts'
+import { drawn, follow, glide, neighbour, settle, towards, type Spot } from './steer.ts'
 
 const TURN = 2.4
 const ZOOM = 1.5
@@ -26,14 +28,16 @@ const LONGER = 0.28
 const AGAIN = 0.42
 /** A wheel that was only tapped open stays, so that nobody has to hold it. */
 const TAPPED = 0.3
+/** How long X is held until it does the last thing again. */
+const ONCE_MORE = 0.32
 const BAR = '[data-pad=bar]'
-/** The first row of skills: the light begins there, not in the small one above it. */
-const ROW = `${BAR} .g-belt:not([data-small])`
+/** Whom these are for has to be a creature: the pointer rests on nothing else. */
+const AT_SOMEBODY = ['trip', 'disarm', 'charge', 'bull-rush', 'delay']
 const WINDOW = '[data-ui-window]'
 const ENDING = '[data-pad=ending]'
 const WAYS = ['up', 'down', 'left', 'right'] as const
 /** What opens a wheel also closes it, by letting go. */
-const HOLDS = { party: 'lt', orders: 'lt', menu: 'rt', skills: 'x' } as const satisfies Record<WheelKind, Control>
+const HOLDS = { party: 'lt', orders: 'lt', menu: 'rt' } as const satisfies Record<WheelKind, Control>
 const nothing = Object.fromEntries(WAYS.map((way) => [way, { words: '', quiet: true }])) as Deeds
 
 export class Pilot {
@@ -62,16 +66,19 @@ export class Pilot {
   /** How high the ground below the pointer is: on a bridge or below it. */
   #height = 0
   #dragging = false
+  /** The place of the bar one was at last, for coming back from the book. */
+  #slot = 0
   /** X is held: what the light passes is marked, or unmarked. */
   #sweep: boolean | null = null
   /** Until the right stick turns something again. */
   #turned = 0
-  #before = { turn: '', armed: 'null', page: null as string | null, popped: null as Element | null, mode: '', carried: false }
+  #before = { turn: '', armed: 'null', page: null as string | null, popped: null as Element | null, mode: '', lit: false }
 
   constructor(studio: Studio, stage: Stage) {
     this.#studio = studio
     this.#stage = stage
     this.#at = this.#middle()
+    studio.enterBar = () => this.#enterBar()
     // A press on the line of hints does what the button would do.
     studio.press = (control, hold) => {
       const deed = resolve(this.#layers())[control]
@@ -80,8 +87,8 @@ export class Pilot {
       else deed?.run?.()
     }
   }
-  /** Something lies above the table, and the keys are for that. */
-  get opens(): boolean { return Boolean(this.#studio.desk?.wheel) || PadFocus.asked !== null || document.querySelector(`${WINDOW}, ${ENDING}`) !== null }
+  /** Something lies above the table, or one is in the bar, and the keys are for that. */
+  get opens(): boolean { const { desk } = this.#studio; return Boolean(desk?.wheel || desk?.light || desk?.opened != null) || PadFocus.asked !== null || document.querySelector(`${WINDOW}, ${ENDING}`) !== null }
   /** A key was pressed. Says whether it is meant for what is open. */
   type(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'repeat' | 'target'>): boolean {
     const taken = this.opens && this.keys.press(event, isField(event.target as Element | null))
@@ -93,6 +100,17 @@ export class Pilot {
     this.keys.hold(key, HOLDS[kind])
     this.#studio.desk?.setWheel({ kind, picked: null })
   }
+  /** Into the bar with a key: from now on the keys walk through it. */
+  #enterBar(): void {
+    this.#studio.desk?.enterBar()
+    this.showLight()
+  }
+  /** Something with the light in it was opened by a key. */
+  showLight(): void {
+    if (!this.#studio.desk?.light || this.#studio.pad.active) return
+    this.#byKeys = true
+    this.#studio.setPad({ active: true, keys: true })
+  }
   step(pads: readonly (RawPad | null)[], dt: number): void {
     const [own, typed] = [this.#reader.read(pads, dt), this.keys.read(dt)]
     const { pad } = this.#studio
@@ -102,7 +120,10 @@ export class Pilot {
     let fresh = false
     if (own.used || (byKeys && !pad.active)) {
       if (!pad.active) this.#before.turn = ''
-      fresh = !pad.active && byKeys
+      fresh = !pad.active && byKeys && !this.#studio.desk?.light
+      // A group was opened with the mouse, and now the keys or a controller go on in it.
+      const { desk } = this.#studio
+      if (!pad.active && desk?.opened != null && !desk.light) desk.openGroup(desk.opened)
       this.#studio.setPad({ active: true, keys: byKeys, type: own.used ? own.type : pad.type })
     } else if (pad.keys && !byKeys) this.#studio.setPad({ active: false, keys: false })
     const wheel = this.#studio.desk?.wheel
@@ -123,6 +144,7 @@ export class Pilot {
         tale.steer(null)
       } else {
         this.#look(now, dt)
+        this.#light()
         if (this.#studio.pad.hud) this.#walk(fresh ? { ...now, nav: null } : now)
         else this.#point(now, dt)
       }
@@ -132,7 +154,7 @@ export class Pilot {
     if (now.released.has('a')) this.#drop()
     this.#show()
     // After a press other things may be possible already.
-    this.#studio.setPad({ hints: hintsOf(resolve(this.#layers())), holding: this.#runner.holding === 'y' ? 'y' : null, slot: this.#studio.pad.hud ? this.#slot() : null, words: this.#studio.pad.hud && this.#slot() === null ? this.#focus.words : null })
+    this.#studio.setPad({ hints: hintsOf(resolve(this.#layers())), holding: this.#runner.holding === 'y' ? 'y' : null, words: this.#studio.pad.hud && !this.#inBar() ? this.#focus.words : null })
   }
   /** In a conversation: something to skip, to read on, or a single answer. After a night or a fight: a single button. */
   get #oneWay(): boolean {
@@ -141,6 +163,8 @@ export class Pilot {
   }
   /** Somebody took the mouse. */
   #rest(): void {
+    this.#studio.desk?.dim()
+    this.#before.lit = false
     this.#idle = PadFocus.asked
     this.#roaming?.steer(null)
     // Whoever has the mouse can press the hints of a window too.
@@ -151,7 +175,7 @@ export class Pilot {
     this.#stage.pointing = false
     this.#stage.setPointer(null)
     this.#focus.mark(null)
-    this.#studio.setPad({ hud: false, slot: null, words: null, at: null, holding: null })
+    this.#studio.setPad({ hud: false, words: null, at: null, holding: null })
     this.#drop()
     this.#runner.forget()
   }
@@ -220,7 +244,6 @@ export class Pilot {
     const armed = JSON.stringify(roaming ? roaming.deed ? [roaming.deed.who, roaming.deed.ability.key, roaming.deed.chosen.length] : roaming.armed || null : commander?.armed ?? null)
     if (armed !== before.armed) {
       before.armed = armed
-      if (armed !== 'null' && this.#inBar()) this.#leave()
       if (!roaming) this.#aim()
       else if (roaming.deed) this.#choose(roaming.targets()[0] ?? null)
     }
@@ -228,6 +251,7 @@ export class Pilot {
       before.popped = popped
       this.#calm = popped && popped === this.#idle ? 0 : STARTLED
       this.#idle = null
+      if (popped?.matches(ENDING)) desk?.leaveBar()
       if (popped) this.#enter('[data-first]', ENDING)
       else if (!openChapter(this.#studio) && !tale?.goods) this.#leave()
     }
@@ -240,25 +264,32 @@ export class Pilot {
       if (page === null || chapter === 'map') { if (!popped) this.#leave() }
       else if (!popped && (opened || !this.#focus.element?.isConnected)) this.#enter('[data-ui-start]', '.g-page', WINDOW)
     }
-    // What was taken wants a place, and afterwards one goes on where one was.
-    const carried = Boolean(desk?.carried)
-    if (carried !== before.carried) {
-      before.carried = carried
-      if (chapter === 'skills') this.#enter('[data-ui-start]')
-    }
   }
-  /** Something new is armed: the pointer goes to the closest one it can be aimed at. */
+  /** The light in the bar is a matter of the desk: the mark follows it. */
+  #light(): void {
+    const { desk } = this.#studio
+    const before = this.#before
+    if (PadFocus.asked) return
+    const chapter = openChapter(this.#studio)
+    if (desk?.light && ((chapter && chapter !== 'skills') || this.#studio.tale?.goods)) desk.leaveBar()
+    const lit = Boolean(desk?.light)
+    if (desk?.light) {
+      const it = document.querySelector<HTMLElement>(`[data-place="${nameOfPlace(desk.light)}"] > .g-slot`)
+      if (it) this.#focus.mark(it)
+      if (it && !this.#studio.pad.hud) this.#studio.setPad({ hud: true })
+    } else if (before.lit && (!this.#focus.element || this.#focus.element.closest('[data-place]'))) {
+      if (chapter === 'skills') this.#enter('[data-ui-start]')
+      else this.#leave()
+    }
+    before.lit = lit
+  }
+  /** Something new is armed: the pointer goes to whom it is meant for. */
   #aim(): void {
     const { commander } = this.#studio
     if (!commander?.armed || !commander.actor) return
     const { kind } = commander.armed
     if (kind === 'step' || kind === 'withdraw' || commander.aiming()?.option.kind === 'self') return
-    const targets = commander.targets()
-    const own = commander.middleOf(commander.actor)
-    const placed = commander.aiming()?.option.kind === 'place'
-    // Whoever already points somewhere with an area in mind keeps the place.
-    if (placed ? own && Math.hypot(own.x - this.#at.x, own.y - this.#at.y) > 1.5 : targets.includes(commander.hitAt(this.#at).actor ?? '')) return
-    const at = targets[0] ? commander.middleOf(targets[0]) : null
+    const at = commander.aimsFirst()
     if (at) this.#jump(at)
   }
   /** On the road the light goes to somebody a deed is meant for. */
@@ -317,7 +348,7 @@ export class Pilot {
   /** Between the fights: walk, talk, open. */
   #roam(tale: Tale): Layer {
     const desk = this.#studio.desk!
-    const enter = { words: '', quiet: true, run: () => this.#enter(ROW, BAR, '.g-party') }
+    const enter = { words: '', quiet: true, run: () => desk.enterBar() }
     const { deed } = tale
     const wheel = (kind: WheelKind) => () => desk.setWheel({ kind, picked: null })
     const aim = tale.aim(this.#hit)
@@ -337,8 +368,8 @@ export class Pilot {
       back: { words: 'Map', quiet: full, run: () => { goTo(this.#studio, 'map') } },
       'left-stick': { words: this.#stick === 'move' ? 'Walk' : 'Point', quiet: true },
       a: { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
-      b: { words: tale.armed || deed || this.#picked ? 'Never mind' : '', run: () => { tale.cancel(); if (!tale.deed) this.#home(tale) } },
-      x: { words: tale.armed || deed ? '' : 'Attack', run: () => tale.arm(), hold: { words: 'Skills', after: WHEEL, run: wheel('skills') } },
+      b: { words: tale.armed || deed ? 'Back' : this.#picked ? 'Never mind' : '', run: () => { desk.unaim(true); if (!tale.deed) this.#home(tale) } },
+      x: tale.armed || deed ? { words: '', run: () => desk.backToBar() } : this.#skills(),
       left: { words: '', quiet: true, run: () => this.#changeStick(tale) }, up: enter, right: enter, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', quiet: full, run: () => tale.sneak() },
       y: deed && deed.chosen.length > 0 ? { words: 'Do it', run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound() } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.canTakeAll(this.#hit) ? 'Take all' : '', run: () => { const hit = this.#hit; this.#picked = null; void tale.takeAll(hit) } },
       lb: next(-1), rb: next(1),
@@ -375,6 +406,18 @@ export class Pilot {
     if (this.#focus.element?.matches('[data-ui-turn], select, input[type=range]')) deeds['dpad'] = { words: 'Choose, change' }
     return deeds
   }
+  /** The bar, from everywhere. Held: the last skill again. */
+  #skills(): Deed {
+    const desk = this.#studio.desk!
+    const { last } = desk
+    // Whoever is pointed at stays in mind: the bar shows how each skill would do against them.
+    const enter = () => {
+      const id = this.#roaming ? null : this.#hit?.actor
+      if (id && id !== this.#studio.commander!.actor) this.#studio.commander!.eye(id)
+      desk.enterBar()
+    }
+    return { words: 'Skills', run: enter, ...(last ? { hold: { words: `${last.name} again`, keys: 'C', after: ONCE_MORE, run: () => desk.again() } } : {}) }
+  }
   /** What lies in a list and can go together: X marks it, X held marks a row, A held asks how many. */
   #several(press: Deed | undefined): Deeds {
     const { element: on } = this.#focus
@@ -396,10 +439,38 @@ export class Pilot {
       back: { words: 'Map', quiet: true, run: () => void toggle(this.#studio, 'map') }, b: { words: 'Close', run: close },
       ...this.#own(document.querySelector(WINDOW)),
     }
-    if (desk.carried) deeds['b'] = { words: 'Put back', run: () => void desk.lay(null) }
-    else if (chapter === 'gear' && desk.pack.picks.length > 0) deeds['b'] = { words: 'Drop the marks', run: () => desk.setPack({ picks: [] }) }
+    if (chapter === 'skills') return { name: 'skills', stops: true, deeds: { ...deeds, ...this.#changing() } }
+    if (chapter === 'gear' && desk.pack.picks.length > 0) deeds['b'] = { words: 'Drop the marks', run: () => desk.setPack({ picks: [] }) }
     else if (isBehind(desk.page)) deeds['b'] = { words: 'Back', run: () => desk.open('hero') }
     return { name: chapter, deeds, stops: true }
+  }
+  /** The book of skills with the bar below it. What the rows of the book can do stands in the markup. */
+  #changing(): Deeds {
+    const desk = this.#studio.desk!
+    const { carried, changing, light, marks } = desk
+    const calm = (run: () => void) => () => { if (this.#calm === 0) run() }
+    const there = light ? desk.bar(desk.selected!)[light.slot] ?? null : null
+    const inside = light?.i !== undefined
+    const own = light !== null && carried?.from?.slot === light.slot
+    const back: Deed = carried ? { words: 'Put back', run: () => void desk.drop() }
+      : inside ? { words: 'Close the group', run: () => void desk.closeGroup() }
+      : marks.length > 0 ? { words: 'Drop the marks', run: () => void desk.dropMarks() }
+      : { words: 'Done', run: () => desk.done() }
+    const deeds: Deeds = { b: back, y: { words: '', run: () => desk.done() }, back: { words: desk.canUndo ? 'Undo' : '', run: () => desk.undo() } }
+    // Whoever came from the bar stays with it: these buttons go to and fro. In the book they turn the page, as everywhere.
+    if (carried && light) for (const [control, by] of [['lb', -1], ['rb', 1]] as const) deeds[control] = { words: 'By four', run: () => desk.leapBar(by) }
+    else if (changing) for (const control of ['lb', 'rb'] as const) deeds[control] = { words: light ? 'To the book' : 'To the bar', run: () => { if (light) desk.setLight(null); else desk.enterBar({ slot: this.#slot }) } }
+    if (!light) return deeds
+    const group = isGroup(there)
+    if (carried) {
+      deeds['a'] = { words: own && !inside ? 'Leave it here' : inside && !own ? 'Into the group, here' : there ? 'Swap' : 'Lay it here', run: calm(() => desk.layDown()) }
+      deeds['x'] = { words: there && !own ? 'Put together' : '', run: calm(() => { if (there && !own) desk.together() }) }
+    } else {
+      deeds['a'] = { words: there ? 'Take it up' : 'Fill it', run: calm(() => { if (there) desk.layDown(); else desk.setLight(null) }) }
+      deeds['x'] = { words: there ? 'Off the bar' : '', run: calm(() => desk.together()) }
+    }
+    deeds['up'] = { words: group && !inside && !(carried && isGroup(carried.what)) ? 'Into the group' : '', quiet: true }
+    return deeds
   }
   /** The bag, and what lies beside it. What Y, the right stick and View do stands in the markup. */
   #goods(goods: Counter): Layer {
@@ -428,64 +499,60 @@ export class Pilot {
   #table(): Layer {
     const { desk, commander } = this.#studio
     const { actor, armed, chosen, session } = commander!
-    const enter = { words: '', quiet: true, run: () => this.#enter(ENDING, ROW, BAR, 'aside') }
     const wheel = (kind: WheelKind) => () => desk!.setWheel({ kind, picked: null })
     const name = this.#hit?.actor ? session.snapshot.shown.creatures[this.#hit.actor]?.name : null
     const panels: Deeds = {
       lt: { words: desk!.party.length > 1 ? 'Other hero' : '', quiet: true, run: () => desk!.next(-1), hold: { words: '', after: WHEEL, run: wheel('party') } },
       rt: { words: name ? 'Look closer' : '', run: () => this.#studio.toggleDetails(this.#hit?.actor ?? null), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
-      x: { words: '', run: wheel('skills'), hold: { words: 'Skills', after: WHEEL, run: wheel('skills') } }, up: enter, down: enter, left: enter, right: enter,
+      x: this.#skills(), ...nothing,
       back: { words: 'Combat log', quiet: true, run: () => this.#studio.showSide(this.#studio.side === 'log' ? null : 'log') },
       ls: { words: 'Back to the acting one', quiet: true, run: () => { if (actor) (this.#at = commander!.middleOf(actor) ?? this.#at, this.#stage.camera.look(this.#at.x, this.#at.y)) } },
     }
     if (!actor) return { name: 'watching', deeds: { ...panels, y: { words: session.snapshot.busy ? 'Skip' : '', run: () => session.skip() } } }
-    const target = (way: 1 | -1) => ({ words: '', quiet: true, run: () => {
-      const next = neighbour(commander!.targets(), commander!.hitAt(this.#at).actor, way)
+    const seen = (at: Parameters<Stage['toScreen']>[0]) => this.#stage.toScreen(at)
+    const target = (way: 1 | -1) => ({ words: 'Next one', run: () => {
+      const next = neighbour(commander!.targetsAcross((at) => seen(at).x), commander!.hitAt(this.#at).actor, way)
       const at = next && commander!.middleOf(next)
       if (at) this.#jump(at)
     } })
+    const beside = Object.fromEntries(WAYS.map((way) => [way, { words: '', quiet: true, run: () => {
+      const spots = commander!.targets().flatMap((id) => { const at = commander!.middleOf(id); return at ? [{ ...seen(at), at }] : [] })
+      const next = towards(seen(this.#at), spots, way)
+      if (next) this.#jump(next.at)
+    } }])) as Deeds
     const end = { words: 'End turn', run: () => commander!.order({ type: 'end-turn', actor }) }
-    const ready = desk!.ready !== null && !armed && desk!.selected ? desk!.slots(desk!.selected)[desk!.ready] : null
-    const skill = (way: 1 | -1) => ({ words: 'Skill', run: () => desk!.turnSkill(way) })
     return { name: 'table', deeds: {
-      ...panels, dpad: { words: 'Next target', quiet: true },
-      a: { words: ready ? ready.name : armed ? 'There' : 'Go or strike', run: () => {
+      ...panels, ...beside, dpad: { words: 'Next target', quiet: true },
+      a: { words: armed ? 'There' : 'Go or strike', run: () => {
         if (this.#calm > 0) return
-        if (ready) return void desk!.use(desk!.ready!)
         if (this.#hit?.actor) this.#studio.inspect(this.#hit.actor)
         commander!.click(this.#hit)
       } },
-      b: { words: armed || ready || session.score.open ? 'Never mind' : '', run: () => void (desk!.unready() || commander!.cancel() || session.score.undo()) },
+      b: { words: armed ? 'Back' : session.score.open ? 'Never mind' : '', run: () => void (desk!.unaim(true) || session.score.undo()) },
+      ...(armed ? { x: { words: '', run: () => desk!.backToBar() } } : {}),
       y: session.score.open
         ? { words: chosen.length > 0 ? 'Do it' : 'Play', run: () => { if (chosen.length > 0) commander!.confirm(); else void session.score.play() } }
         : { words: chosen.length > 0 ? 'Do it' : '', run: () => { if (chosen.length > 0) commander!.confirm() }, hold: end },
-      lb: skill(-1), rb: skill(1), left: target(-1), right: target(1),
+      lb: target(-1), rb: target(1),
       rs: { words: '5-foot step', quiet: true, run: () => commander!.arm({ kind: 'step' }) },
     } }
   }
-  #slot(): number | null {
-    const slot = this.#focus.element?.dataset['slot']
-    return slot === undefined ? null : Number(slot)
-  }
-  #inBar(): boolean { return this.#studio.pad.hud && this.#focus.element?.closest(BAR) != null }
-  /** What stands below the table: the skills, and on the road the orders for the party. */
+  #inBar(): boolean { return this.#studio.desk?.light != null }
+  /** The action bar. */
   #bar(): Layer {
     const desk = this.#studio.desk!
-    const slot = this.#slot()
-    const about = slot !== null && desk.selected ? desk.slots(desk.selected)[slot] : null
+    const light = desk.light!
+    const there = desk.selected ? desk.bar(desk.selected)[light.slot] ?? null : null
+    const inside = light.i !== undefined
     const many = desk.party.length > 1
     const wheel = (kind: WheelKind) => () => desk.setWheel({ kind, picked: null })
     return { name: 'bar', deeds: {
       ...nothing,
       'left-stick': { words: '', quiet: true }, dpad: { words: 'Choose' },
-      a: { words: slot === null ? 'Press' : about ? 'Use' : '', run: () => {
-        if (this.#calm > 0) return
-        if (slot === null) this.#focus.press()
-        else if (desk.use(slot)) this.#leave()
-      } },
-      b: { words: 'Back', run: () => this.#leave() },
-      x: { words: about ? 'Look it up' : '', run: () => { if (about) desk.openAt(about) } },
-      lb: { words: '', run: () => {} }, rb: { words: '', run: () => {} },
+      a: { words: !there ? 'Fill it' : isGroup(there) && !inside ? 'Open the group' : 'Use it', run: () => { if (this.#calm === 0) desk.press() } },
+      b: { words: inside ? 'Close the group' : 'Back', run: () => { if (!desk.closeGroup()) desk.leaveBar() } },
+      x: { words: '', run: () => void desk.leaveBar() }, y: { words: 'Change the bar', run: () => desk.change() },
+      lb: { words: inside ? '' : 'By four', run: () => desk.leapBar(-1) }, rb: { words: inside ? '' : 'By four', run: () => desk.leapBar(1) },
       lt: { words: many ? 'Other hero' : '', run: () => desk.next(-1), hold: this.#roaming ? { words: 'Orders', after: WHEEL, run: wheel('orders') } : { words: 'Heroes', after: WHEEL, run: wheel('party') } },
       rt: { words: many ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
     } }
@@ -533,7 +600,7 @@ export class Pilot {
     if (!now.released.has(HOLDS[kind])) return
     // Letting go chooses. Without a choice it closes, unless somebody only tapped it to look at it.
     const chosen = desk.wheel?.picked ?? null
-    if (chosen !== null || this.#spun > TAPPED || (kind !== 'skills' && !this.#byKeys)) pickWheel(this.#studio, chosen)
+    if (chosen !== null || this.#spun > TAPPED || !this.#byKeys) pickWheel(this.#studio, chosen)
   }
 
   // ---- buttons on the screen ----
@@ -550,9 +617,29 @@ export class Pilot {
   }
   #leave(): void {
     this.#focus.mark(null)
-    this.#studio.setPad({ hud: false, slot: null, words: null })
+    this.#studio.setPad({ hud: false, words: null })
+  }
+  /** A step through the bar. What is not in it is a matter of the page, or of the buttons beside it. */
+  #stepBar(way: Direction): void {
+    const desk = this.#studio.desk!
+    const from = desk.light!
+    const beside = way === 'right' && from.i === undefined && !desk.page ? [...document.querySelectorAll<HTMLElement>('.g-ends button')].find((it) => !it.closest('[data-ui-skip]') && it.checkVisibility()) : undefined
+    const went = desk.walkBar(way)
+    if (went && beside && desk.light!.i === undefined && desk.light!.slot <= from.slot) {
+      desk.leaveBar()
+      this.#focus.mark(beside)
+    } else if (!went && way === 'up' && desk.page && !desk.carried) desk.setLight(null)
+    // The log and the score stand above the bar.
+    else if (!went && way === 'up' && document.querySelector('aside, .score')) { desk.leaveBar(); this.#enter('aside', '.score') }
   }
   #walk(now: PadState): void {
+    const { desk } = this.#studio
+    if (desk?.light && !PadFocus.asked) {
+      this.#sweep = null
+      this.#slot = desk.light.slot
+      if (now.nav) this.#stepBar(now.nav)
+      return this.#light()
+    }
     this.#focus.keep('[data-first]', '[data-ui-start]', ENDING, BAR)
     if (!now.held.has('x')) this.#sweep = null
     if (now.nav) {
@@ -561,6 +648,8 @@ export class Pilot {
       if (mark !== null) markPlace(from, mark)
       this.#focus.move(now.nav)
       const { element: to } = this.#focus
+      const place = placeNamed(to?.closest<HTMLElement>('[data-place]')?.dataset['place'])
+      if (place) return void (desk?.setLight(place), this.#light())
       if (mark !== null && to !== from && to?.closest('[data-ui-group]') === from?.closest('[data-ui-group]')) markPlace(to, mark)
     }
     this.#write()
@@ -601,10 +690,18 @@ export class Pilot {
         const corner = encounter!.positions[id]!
         return at ? [{ ...at, reach: at.x - corner.x + 0.3 }] : []
       })
-      this.#settleOn(settle(this.#at, around, commander.aimsAtCorner()), dt)
+      this.#settleOn(this.#nearestTarget() ?? settle(this.#at, around, commander.aimsAtCorner()), dt)
     }
     if (roaming) return this.#aimAt(roaming)
     this.#pick()
+  }
+  /** What is meant for creatures rests on one of them, however far away the stick was let go. */
+  #nearestTarget(): Spot | null {
+    const commander = this.#studio.commander!
+    const aim = commander.aiming()
+    if (aim ? aim.option.kind !== 'creatures' : !AT_SOMEBODY.includes(commander.armed?.kind ?? '')) return null
+    const far = (it: Spot) => Math.hypot(it.x - this.#at.x, it.y - this.#at.y)
+    return commander.reachable().flatMap((id) => commander.middleOf(id) ?? []).reduce<Spot | null>((best, it) => (best && far(best) <= far(it) ? best : it), null)
   }
   /** The pointer between the fights. It stays on its floor, and goes up a stair with it. */
   #aimAt(tale: Tale): void {

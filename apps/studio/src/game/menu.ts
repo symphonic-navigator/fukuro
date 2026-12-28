@@ -1,13 +1,9 @@
 // The wheel of the menu: eight places that never move, so that the thumb learns them. The pages of the book stand on the same four in a fight as on the road;
-// the other four are for whatever is of use there. The wheel of skills is beside it, and it is the first eight slots of the bar.
-import type { Ability } from '@fukuro/crpg'
-import type { GameState } from '@fukuro/rules'
+// the other four are for whatever is of use there. Skills are on no wheel: they lie in the action bar, game/desk.ts.
 import type { Spoke } from '@fukuro/ui'
-import { content, type Studio } from '../studio.ts'
+import type { Studio } from '../studio.ts'
 import { goTo } from './book.ts'
-import { WHEEL_SIZE } from './desk.ts'
 import { orderItems } from './orders.ts'
-import { symbolOf } from './symbols.ts'
 
 export interface MenuItem extends Spoke { run: () => void }
 /** `pointed` is the creature under the pointer. To change a place: docs/cookbook/add-a-controller-button.md. */
@@ -32,22 +28,12 @@ export function menuItems(studio: Studio, pointed: string | null = studio.comman
     { id: 'score', name: 'Score', glyph: 'notes', note: 'Write a turn, then play it', run: () => studio.session!.score.toggle() },
   ]
 }
-/** A skill as one place of a wheel. */
-export const spokeOf = (a: Ability | null, state: GameState): Spoke | null => a && { id: a.key, name: a.name, ...symbolOf(a, state, content), problem: a.problem, note: a.left === null ? undefined : `${a.left} left` }
-/** What lies on the wheel of skills of whoever is selected. */
-export function skillItems(studio: Studio): (Spoke | null)[] {
-  const desk = studio.desk!
-  if (!desk.selected) return []
-  const { state } = studio.session!.snapshot
-  return desk.slots(desk.selected).slice(0, WHEEL_SIZE).map((a) => spokeOf(a, state))
-}
 /** What the one that was picked does. */
 export function pickWheel(studio: Studio, index: number | null): void {
   const desk = studio.desk!
   const { wheel } = desk
   desk.setWheel(null)
   if (!wheel || index === null) return
-  if (wheel.kind === 'skills') return void desk.use(index)
   if (wheel.kind === 'party') { const id = desk.party[index]; if (id) desk.select(id); return }
   const item = wheel.kind === 'orders' ? studio.tale && orderItems(studio.tale, desk)[index] : menuItems(studio)[index]
   if (!item) return
