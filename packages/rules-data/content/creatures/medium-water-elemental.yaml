@@ -1,4 +1,5 @@
 id: creature.medium-water-elemental
+under: creature.small-water-elemental
 name: Medium Water Elemental
 text: A wave that does not break. You might.
 cr: 3

@@ -35,6 +35,8 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Distraction | Fighting does not make it harder to notice things. Put it into the DC. | |
 | Searching | A move action for everything within 10 feet that is in sight, with one roll for each hidden thing. | `packages/rules/test/secrets.test.ts` |
 | Skills with several fields | Craft, Perform and Profession are one skill each. Knowledge has its ten fields. | `packages/rules-data/test/skills.test.ts` |
+| Knowing creatures | Every hero rolls by themselves when a fight begins, once for each kind of creature in each fight. The rulebook allows one try; here later meetings roll again, and nothing is forgotten. A piece of information is one of four parts. | `packages/rules/test/lore.test.ts` |
+| Versions of a creature | What protects or betrays it, and its abilities, are known for the whole kind. Numbers belong to the version. | `packages/rules/test/lore.test.ts` |
 | Taking 10 and taking 20, helping others, opposed checks | Later. | |
 | Flying | Fights have no heights. Those who fly have their flying speed as speed, and difficult ground does not slow them. | `packages/rules-data/test/bestiary.test.ts` |
 | Tiny creatures | Imps reach 5 feet, so that they don't have to enter the square of their enemy. | |

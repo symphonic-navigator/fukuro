@@ -1,5 +1,5 @@
 // The combat log in words. Every line can carry the numbers behind it.
-import { checkKind, type Content, type CountedPart, type GameEvent, type GameState } from '@fukuro/rules'
+import { ALL_KNOWN, checkKind, type Content, type CountedPart, type GameEvent, type GameState } from '@fukuro/rules'
 
 export interface LogLine {
   seq: number
@@ -8,6 +8,8 @@ export interface LogLine {
   /** Shown when the line is unfolded: a heading with the parts of the number. */
   details: { title: string; parts: CountedPart[]; note?: string }[]
 }
+/** What each step of knowing a creature adds, see LORE_STEPS. */
+export const LORE_WORDS = ['its defences', 'strengths and weaknesses', 'its attacks', 'all its abilities'] as const
 const signed = (n: number): string => (n < 0 ? `−${-n}` : `+${n}`)
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 /** "faction.old-guard" → "the old guard". */
@@ -17,7 +19,7 @@ export const SAVE_NAMES: Record<string, string> = { fort: 'Fortitude', ref: 'Ref
 
 export function describe(event: GameEvent, state: GameState, content: Content): LogLine | null {
   const name = (id: string): string => state.creatures[id]?.name ?? id
-  const what = (id: string): string => (content.has(id) ? content.all().find((d) => d.id === id)!.name : checkKind(content, id)?.name ?? id)
+  const what = (id: string): string => (content.has(id) ? content.all().find((d) => d.id === id)!.name : checkKind(content, id)?.name ?? (id === 'caster-level' ? 'Caster level' : id))
   const itemName = (id: string): string => state.items[id] ? (state.items[id].name ?? content.item(state.items[id].base).name) : 'an item'
   /** What hurts a hero is bad news, what hurts a monster is good news. */
   const hurts = (id: string): LogLine['tone'] => (state.creatures[id]?.side === 'heroes' ? 'bad' : 'good')
@@ -56,6 +58,13 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     }
     case 'noticed-nothing': return state.creatures[event.who]?.side !== 'heroes' ? null
       : line('quiet', `${name(event.who)} looks around and notices nothing (${what(event.skill)}: ${event.natural} ${signed(event.bonus)} = ${event.total}).`, event.parts.length > 0 ? [{ title: `${what(event.skill)} ${signed(event.bonus)}`, parts: event.parts }] : [])
+    case 'lore': {
+      const best = event.rolls.reduce<(typeof event.rolls)[number] | null>((a, b) => (a && a.level >= b.level ? a : b), null)
+      const said = event.level >= ALL_KNOWN ? 'everything' : LORE_WORDS.slice(event.before, event.level).join(', ')
+      const details = event.rolls.map((r) => ({ title: `${name(r.who)}: ${what(r.skill)} ${signed(r.bonus)}`, parts: r.parts, note: `Rolled ${r.natural}, total ${r.total} vs ${r.dc}.` }))
+      if (event.level <= event.before) return line('quiet', `${event.name}: nobody remembers anything ${event.before > 0 ? 'new' : 'about it'}.`, details)
+      return line('good', `${best ? `${name(best.who)} knows ${event.name}` : `The party learns about ${event.name}`}: ${said}${best ? ` (${what(best.skill)}: ${best.natural} ${signed(best.bonus)} = ${best.total} vs ${best.dc})` : ''}.`, details)
+    }
     case 'searched': return line('quiet', `${name(event.who)} searches the surroundings${event.found.length > 0 ? '' : ' and finds nothing'}.`)
     case 'roll': return event.purpose in REASONS ? null : line('quiet', `${name(event.roller)} rolls ${event.results.length}${event.die} for ${event.purpose}: ${event.results.join(', ')}${event.bonus ? ` ${signed(event.bonus)}` : ''}${event.note ? ` (${event.note})` : ''}`)
     case 'cast': return line('plain', `${name(event.caster)} casts ${what(event.spell)}${event.targets.length > 0 && !(event.targets.length === 1 && event.targets[0] === event.caster) ? ` on ${event.targets.map(name).join(', ')}` : ''}.`)
@@ -81,7 +90,7 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
       return line('turn', `${name(event.who)} ${event.change === 'begun' ? 'begins' : 'goes on with'} ${deed}${event.of > 1 ? ` (${event.of - event.left} of ${event.of} rounds)` : ', which takes a round'}.`)
     }
     case 'zone': return line('quiet', event.gone ? `${event.name} is gone.` : `${event.name} covers ${event.squares.length} squares.`)
-    case 'item': return event.creature === null ? null : line('quiet', `${name(event.creature)}: ${event.name ?? itemName(event.item)} ${event.change.replace('-', ' ')}${event.left ? `, ${event.left} ${event.left === 1 ? 'charge' : 'charges'} left` : ''}.`)
+    case 'item': return event.creature === null ? null : line('quiet', `${name(event.creature)}: ${event.name ?? itemName(event.item)} ${event.change === 'silent' ? 'stays silent, and is not used up' : event.change.replace('-', ' ')}${event.left ? `, ${event.left} ${event.left === 1 ? 'charge' : 'charges'} left` : ''}.`)
     case 'joined': return event.who === event.by ? null : line('plain', `${name(event.who)} appears.`)
     case 'begs': return line('quiet', event.granted ? `${name(event.who)} begs for mercy, and is spared.` : `${name(event.who)} begs for mercy in vain.`)
     case 'left': return line('quiet', event.how === 'escaped' ? `${name(event.who)} gets away.` : event.how === 'spared' ? `${name(event.who)} drops everything and leaves.` : `${name(event.who)} is gone.`)

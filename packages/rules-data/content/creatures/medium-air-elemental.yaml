@@ -1,4 +1,5 @@
 id: creature.medium-air-elemental
+under: creature.small-air-elemental
 name: Medium Air Elemental
 text: The wind has got up, and it has got up angry.
 cr: 3

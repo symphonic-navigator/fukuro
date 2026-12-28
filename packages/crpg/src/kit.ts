@@ -52,7 +52,7 @@ const first = (list: { problem: string | null }[], otherwise: string): string | 
 /** Somebody by themselves in an empty field, at the beginning of a turn. */
 const alone = (id: string): Encounter => ({
   map: { width: 9, height: 9, walls: [], obstacles: [], difficult: [] }, positions: { [id]: { x: 4, y: 4, layer: 0 } }, order: [{ creature: id, initiative: 0 }], current: -1, round: 1, surprise: false, unaware: [], acted: [id], turns: {}, opportunities: {}, ready: {},
-  delaying: [], waiting: [], casting: {}, finished: [], fixtures: {}, coming: [], winner: null, outcome: null, enmity: [], truces: [], gone: [], first: null, partyCanDie: true,
+  delaying: [], waiting: [], casting: {}, finished: [], fixtures: {}, coming: [], winner: null, outcome: null, enmity: [], truces: [], gone: [], recognised: [], first: null, partyCanDie: true,
 })
 /** Between fights one can attack somebody, which begins one, and do what is meant for oneself or for friends. */
 const onTheRoad = ({ group, action, problem }: Ability, content: Content): string | null =>

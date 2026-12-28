@@ -82,9 +82,10 @@ export function useDevice(w: World, actor: string, id: string, device: Device, a
     if (definition.reader && hurt > 0) lost = !concentrate(w, actor, reading(w, actor, device), 10 + hurt + level, 'injured')
   }
   if (!w.rule(actor, 'can-act')) return
-  if (!lost && !overcomes(w, actor, device)) return
+  const name = w.itemState(id).name ?? definition.name
+  if (!lost && !overcomes(w, actor, device)) return w.log({ type: 'item', item: id, creature: actor, change: 'silent', name })
   const left = chargesOf(w, id) - 1
-  w.log({ type: 'item', item: id, creature: actor, change: left > 0 ? 'used' : 'used-up', name: w.itemState(id).name ?? definition.name, ...(definition.charges === undefined ? {} : { left }) })
+  w.log({ type: 'item', item: id, creature: actor, change: left > 0 ? 'used' : 'used-up', name, ...(definition.charges === undefined ? {} : { left }) })
   if (left > 0) w.itemState(id).charges = left
   else removeItem(w, id)
   w.touch()

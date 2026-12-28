@@ -201,7 +201,7 @@ test('a scroll is aimed like a spell, and says how likely it is to work', async 
   expect(commander.intent(at(12.5, 3.5, 'orc'))).toMatchObject({ command: { type: 'use-item', actor: 'iselin' } })
   commander.click(at(12.5, 3.5, 'orc'))
   await settled()
-  expect(session.snapshot.log.some((l) => l.text.includes('Scroll of Fireball') || l.text.includes('Fireball'))).toBe(true)
+  expect(session.snapshot.log.map((l) => l.text).join('\n')).toMatch(/Scroll of Fireball (used up|stays silent)/)
 })
 
 const armed = (commander: Commander, who: string, name: string) => { const ability = commander.kitOf(who).find((a) => a.name === name)!; commander.use(ability.shortcut); return ability }

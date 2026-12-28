@@ -26,6 +26,8 @@ export type EventBody =
       check: { skill: string; natural: number; bonus: number; total: number; dc: number; parts: CountedPart[] } | null }
   /** A roll in passing that failed. It never says what there was to see, nor how hard it was. */
   | { type: 'noticed-nothing'; who: string; skill: string; natural: number; bonus: number; total: number; parts: CountedPart[] }
+  /** What the party knows of a sort of creature, before and now. Without rolls: somebody has told them. */
+  | { type: 'lore'; about: string; name: string; before: number; level: number; rolls: { who: string; skill: string; natural: number; bonus: number; total: number; dc: number; level: number; parts: CountedPart[] }[] }
   | { type: 'searched'; who: string; found: string[] }
   | { type: 'applied'; target: string; source: string; feature: string; instance: string }
   | { type: 'removed'; target: string; feature: string; reason: string }
@@ -45,7 +47,7 @@ export type EventBody =
   | { type: 'work'; who: string; action: string | null; thing: string | null; left: number; of: number; squares: string[]; change: 'begun' | 'goes-on' | 'done' | 'lost' }
   | { type: 'zone'; zone: string; name: string; squares: string[]; gone?: boolean }
   | { type: 'spent'; who: string; resource: string; left: number }
-  | { type: 'item'; item: string; creature: string | null; change: 'equipped' | 'unequipped' | 'dropped' | 'picked-up' | 'used' | 'used-up'
+  | { type: 'item'; item: string; creature: string | null; change: 'equipped' | 'unequipped' | 'dropped' | 'picked-up' | 'used' | 'used-up' | 'silent'
       /** For things with charges: how many there are now. */
       left?: number
       /** What it was called, for things that are gone afterwards. */

@@ -1,4 +1,5 @@
 id: creature.medium-fire-elemental
+under: creature.small-fire-elemental
 name: Medium Fire Elemental
 text: It only wants to hug you.
 cr: 3

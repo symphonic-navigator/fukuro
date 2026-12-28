@@ -166,6 +166,7 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `skill` | check with a skill; its id and tags are there too |
 | `noticing` | on a check: catching sight of something hidden in passing |
 | `searching` | on a check: looking for something hidden on purpose |
+| `recalling` | on a check: what somebody knows about a creature they meet |
 | `ability-check` | check with a bare ability; so is its stat, such as ability-check.str |
 | `fort` | Fortitude save |
 | `ref` | Reflex save |

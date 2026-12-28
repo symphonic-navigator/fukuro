@@ -59,6 +59,7 @@ describe('scrolls', () => {
     t.look((w) => expect(hurdleOf(w, me, deviceOf(w, thing)!)).toEqual({ kind: 'level', skill: null, dc: 6, chance: 80 }))
     t.dice(4).do({ type: 'use-item', actor: me, item: thing, at: { x: 12, y: 5, layer: 0 } })
     expect(t.happened('check')[0]).toMatchObject({ check: 'caster-level', total: 5, dc: 6, success: false })
+    expect(t.happened('item')[0]).toMatchObject({ change: 'silent', name: 'Scroll of Fireball' })
     expect(t.state.items[thing]).toBeDefined()
     expect(t.state.encounter!.turns[me]!.standard).toBe(0)
   })

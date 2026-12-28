@@ -1,4 +1,5 @@
 id: creature.medium-earth-elemental
+under: creature.small-earth-elemental
 name: Medium Earth Elemental
 text: A piece of the mountain that has noticed you.
 cr: 3
