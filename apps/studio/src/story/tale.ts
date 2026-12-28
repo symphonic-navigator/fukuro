@@ -16,6 +16,7 @@ import { cuesFor } from '../game/cues.ts'
 import { actorOf, SIDE_COLORS } from '../game/looks.ts'
 import type { FindsWays } from '../game/minds.ts'
 import { withArranged, type Session } from '../game/session.ts'
+import { Readying } from './ready.ts'
 import { Strike } from './strike.ts'
 import { Showing, type Moving, type SequenceCamera } from './showing.ts'
 import { Atlas, marksOf, type MapMark } from './atlas.ts'
@@ -184,6 +185,8 @@ export class Tale {
   map: Atlas | null = null
   /** The window in which one rests and says who comes along. */
   company = false
+  /** Preparations: the card, doing it, and taking it back. */
+  readonly ready: Readying
   /** The night that is just over, until somebody gets up. */
   night: Morning[] | null = null
   fighting = false
@@ -247,6 +250,11 @@ export class Tale {
     }
     const matter = itemsThatMatter(story)
     this.deps = { scene, ground, content, factions: factionsOf(story), settings: runSettingsOf(story.content.settings), matters: (item) => matter.has(item) || !story.mayLose(this.game, item), ...(options.scripts ? { scripts: options.scripts } : {}) }
+    const tale = this
+    this.ready = new Readying({
+      deps: this.deps, get game() { return tale.game }, get roaming() { return tale.roaming }, halt: () => this.#halt(), say: (text) => this.#mention(text), changed: () => this.#o.changed(), goOn: () => void this.#go(),
+      put: (world, events) => { this.game = { ...this.game, world }; this.session.put(world.game, events) }, play: (steps) => this.#playOut(steps),
+    })
     session.around = (state) => this.#around(state)
     session.live = () => (this.fighting ? { world: this.game.world, deps: this.deps } : null)
     if (saved) {
@@ -312,7 +320,7 @@ export class Tale {
   /** The story has the camera. The player can only skip. */
   get showing(): boolean { return this.#showing !== null }
   /** People walk around, and nobody talks or fights. */
-  get roaming(): boolean { return !this.showing && !this.fighting && !this.talk && !this.asking && !this.busy && !this.goods && !this.map && !this.company && !this.night && !this.leaving }
+  get roaming(): boolean { return !this.showing && !this.fighting && !this.talk && !this.asking && !this.busy && !this.goods && !this.map && !this.company && !this.ready.open && !this.night && !this.leaving }
   /** The squares nobody looks through, for the camera. */
   get walls(): ReadonlySet<string> { return new Set(cutSquares(this.deps.ground, { objects: this.now.world.objects }).map.walls) }
   get walking(): boolean { return this.#journey !== null }
@@ -720,6 +728,15 @@ export class Tale {
     if (!this.#closed && !this.fighting) screen.setActors(this.#views(this.people))
   }
 
+  /** A film in which nobody can do anything but skip it. */
+  async #playOut(steps: Cue[][]): Promise<void> {
+    this.busy = true
+    this.#o.changed()
+    await this.#o.screen.play(steps)
+    this.busy = false
+    if (!this.#closed) this.#o.screen.setActors(this.#views(this.people))
+  }
+
   // ---- walking ----
 
   click(hit: Hit | null): Promise<void> {
@@ -1000,6 +1017,7 @@ export class Tale {
     if (!this.night) return
     this.night = null
     this.#o.changed()
+    await this.ready.morning()
     await this.#go()
   }
 
@@ -1263,6 +1281,7 @@ export class Tale {
     this.#halt()
     this.#tried = null
     ;[this.talk, this.game, this.lines, this.thing, this.#seen] = [tried.talk, tried.game, tried.lines, tried.thing, tried.seen]
+    this.ready.open = false
     ;[this.fighting, this.outcome, this.goods, this.map, this.company, this.night, this.offer, this.deed, this.armed] = [false, null, null, null, false, null, null, null, false]
     this.strike = null
     ;[this.#entry, this.#lingering] = [null, null]

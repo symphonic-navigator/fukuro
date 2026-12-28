@@ -48,6 +48,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Draw a floor, stairs, or a thing that moves | [draw-a-floor-or-stairs.md](draw-a-floor-or-stairs.md) |
 | Let heroes heal, bless and drink potions while nobody fights | [let-heroes-use-abilities-on-the-road.md](let-heroes-use-abilities-on-the-road.md) |
 | Let heroes prepare other spells after a night, or keep a spellbook | [let-heroes-prepare-spells.md](let-heroes-prepare-spells.md) |
+| Let the party cast its lasting spells on everybody with one press | [let-the-party-prepare.md](let-the-party-prepare.md) |
 | Put scrolls and wands into chests and shops, or make another thing that carries spells | [add-scrolls-and-wands.md](add-scrolls-and-wands.md) |
 | Change the action bar and its groups, or say who is healed by what harms others | [change-the-action-bar.md](change-the-action-bar.md) |
 | Say what a weapon, spell, class, people or creature looks like, or bring ready-made heroes | [say-what-things-look-like.md](say-what-things-look-like.md) |

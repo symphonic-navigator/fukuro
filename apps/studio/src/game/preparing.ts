@@ -1,0 +1,142 @@
+// Preparations: what the buttons of the plan do, and taking changes back. What a plan is and what comes of it: packages/crpg/src/preparing.ts. Doing it in the story: story/ready.ts.
+import { buffIn, DAY, HOUR, MINUTE, plannedOn, prepLine, prepLines, prepPart, PREP_PARTS, prepWork, prepWorth, usualPart, type PrepBoard, type PrepBuff, type PrepLine, type PrepPart, type PrepPlan, type Preparations } from '@fukuro/crpg'
+import type { Desk } from './desk.ts'
+
+export const PART_NAMES: Record<PrepPart, string> = { day: 'For the day', fight: 'Before a fight', worst: 'For the worst' }
+/** Whether this part or one before it has anything in it. */
+export const isPlanned = (board: PrepBoard, plan: PrepPlan, part: PrepPart): boolean => PREP_PARTS.slice(0, PREP_PARTS.indexOf(part) + 1).some((p) => prepLines(board, plan, p).some((b) => plannedOn(plan, b).length > 0))
+const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+/** So many castings in words. In a game without spells they are abilities. */
+export const countedIn = ({ buffs }: PrepBoard, n: number): string => (buffs.some((b) => b.ways.some((w) => w.kind !== 'uses')) ? many(n, 'spell') : n === 1 ? '1 ability' : `${n} abilities`)
+/** Rounds in words. */
+export function lengthOf(rounds: number): string {
+  if (rounds === Infinity) return 'until the night'
+  if (rounds >= DAY) return many(Math.floor(rounds / DAY), 'day')
+  if (rounds >= HOUR) return many(Math.floor(rounds / HOUR), 'hour')
+  return rounds >= MINUTE ? many(Math.floor(rounds / MINUTE), 'minute') : many(rounds, 'round')
+}
+/** What the desk needs of the story for it. */
+export interface PrepRoad {
+  readonly may: boolean
+  readonly open: boolean
+  readonly board: PrepBoard
+  readonly plan: PrepPlan
+  readonly kept: Preparations
+  readonly settings: { nights: boolean; time: boolean }
+  readonly missed: readonly { buff: string; on: string[]; by: string[]; why: string }[]
+  readonly canTakeBack: boolean
+  keep(part: Partial<Preparations>): void
+  show(on: boolean): void
+  prepare(part: PrepPart): Promise<void>
+  takeBack(): void
+  forgetMissed(): void
+}
+/** More steps back than anybody remembers. */
+const STEPS = 60
+
+export class PrepDesk {
+  said: { text: string; key: number } | null = null
+  /** What the card is about to do. */
+  pick: PrepPart = 'day'
+  #desk: Desk
+  #changed: () => void
+  /** Null is the suggestion. */
+  #steps: (PrepPlan | null)[] = []
+  constructor(desk: Desk, changed: () => void) {
+    this.#desk = desk
+    this.#changed = changed
+  }
+  /** Null: there is no story, or the game has not opened it. */
+  get road(): PrepRoad | null { const road = this.#desk.road?.ready; return road?.may ? road : null }
+  get isThere(): boolean { return this.road !== null }
+  say(text: string): void {
+    this.said = { text, key: (this.said?.key ?? 0) + 1 }
+    this.#changed()
+  }
+  #nameOf(buff: PrepBuff): string { return this.road!.board.content.action(buff.id).name }
+
+  // ---- the plan ----
+
+  #set(plan: PrepPlan | null): void {
+    const road = this.road!
+    this.#steps = [...this.#steps.slice(1 - STEPS), road.kept.plan]
+    road.keep({ plan })
+  }
+  #change(buff: PrepBuff, part: Partial<PrepLine>): void {
+    const { plan } = this.road!
+    this.#set({ ...plan, [buff.id]: { ...prepLine(plan, buff.id), ...part } })
+  }
+  #find(id: string): PrepBuff | undefined { const road = this.road; return road ? buffIn(road.board, id) : undefined }
+  /** This one, for this hero. What reaches everybody is for all of them or for nobody. */
+  toggle(id: string, who: string): void {
+    const buff = this.#find(id)
+    if (!buff) return
+    const on = plannedOn(this.road!.plan, buff)
+    if (buff.aim === 'all') return this.#change(buff, { on: on.length > 0 ? [] : [...buff.whom] })
+    if (!buff.whom.includes(who)) return this.say(buff.aim === 'self' ? `${this.#nameOf(buff)} only works on whoever casts it.` : `${this.#nameOf(buff)} does not work there.`)
+    this.#change(buff, { on: on.includes(who) ? on.filter((it) => it !== who) : [...on, who] })
+  }
+  /** Everybody it is good for, or nobody. */
+  toggleAll(id: string): void {
+    const buff = this.#find(id)
+    if (!buff) return
+    if (buff.aim === 'all') return this.toggle(id, '')
+    const { board, plan } = this.road!
+    const on = plannedOn(plan, buff)
+    const good = buff.whom.filter((who) => !prepWorth(board, plan, buff, who).vain)
+    if (good.length === 0 && on.length === 0) return this.say(`${this.#nameOf(buff)} would be in vain for everybody.`)
+    this.#change(buff, { on: good.some((who) => !on.includes(who)) ? good : [] })
+  }
+  /** Who can be told to cast it. Null: whoever is best. */
+  casters(buff: PrepBuff): (string | null)[] { return buff.aim === 'self' || buff.ways.length < 2 ? [null] : [null, ...new Set(buff.ways.map((w) => w.who))] }
+  turnCaster(id: string, by: 1 | -1): void {
+    const buff = this.#find(id)
+    if (!buff) return
+    const { board, plan } = this.road!
+    const list = this.casters(buff)
+    if (list.length < 2) return this.say(buff.aim === 'self' ? 'Everybody casts this for themselves.' : `Only ${board.calm.creatures[buff.ways[0]!.who]!.name} can cast it.`)
+    this.#change(buff, { by: list[(list.indexOf(prepLine(plan, id).by) + by + list.length) % list.length]! })
+  }
+  /** For the day, before a fight, or for the worst. The light goes along. */
+  turnPart(id: string, by: 1 | -1): void {
+    const buff = this.#find(id)
+    if (!buff) return
+    const part = PREP_PARTS[(PREP_PARTS.indexOf(prepPart(this.road!.plan, buff)) + by + PREP_PARTS.length) % PREP_PARTS.length]!
+    this.#change(buff, { when: part === usualPart(buff) ? null : part })
+    this.say(`${this.#nameOf(buff)}: ${PART_NAMES[part].toLowerCase()}.`)
+  }
+  suggest(): void {
+    const { road } = this
+    if (!road) return
+    if (road.kept.plan === null) return this.say('This is the suggestion already.')
+    this.#set(null)
+    this.say('The suggestion is back. Undo brings yours again.')
+  }
+  setNights(on: boolean): void { this.road?.keep({ nights: on }) }
+  get canUndo(): boolean { return this.#steps.length > 0 }
+  undo(): void {
+    if (!this.road || !this.canUndo) return this.say('There is nothing to undo.')
+    const plan = this.#steps.at(-1)!
+    this.#steps = this.#steps.slice(0, -1)
+    this.said = null
+    this.road.keep({ plan })
+  }
+
+  // ---- getting ready ----
+
+  /** The card. The light is on the first part that lacks something. */
+  open(): void {
+    const { road } = this
+    if (!road) return
+    road.show(true)
+    if (!road.open) return
+    this.said = null
+    this.pick = PREP_PARTS.find((part) => prepWork(road.board, road.plan, part).casts.length > 0) ?? 'fight'
+    this.#desk.choose(this.pick)
+  }
+  close(): void { this.road?.show(false) }
+  prepare(part: PrepPart): void {
+    this.#desk.close()
+    void this.road?.prepare(part)
+  }
+}

@@ -24,6 +24,7 @@ Use this when a button should do something new, or when a new page or dialog nee
    | Attribute | What it does |
    |---|---|
    | `data-ui-key="y"` | This button of the controller presses it, wherever the light is. Usual are `x`, `y` and `rs`. `up`, `down`, `left` and `right` are the cross: then only the stick moves the light, as in the bestiary. While it is `disabled` it does not count |
+   | `data-ui-hold="Suggest"` | On a button with `data-ui-key`: what the same button does when it is held. The element hears `ui-hold` |
    | `data-ui-words="Kind"` | What the line at the bottom says, if the label is too long for it |
    | `data-deed="Sleep"` | What A does while the light is on it. Empty: nothing, and the line says nothing |
    | `data-ui-start`, in dialogs `data-first` | Here the light begins |
@@ -37,6 +38,7 @@ Use this when a button should do something new, or when a new page or dialog nee
    | `data-ui-back="To the list"` | B does this first while the light is on it. The element hears `ui-back` |
    | `data-ui-skip` | The light passes by. For what has a button of its own already |
    | `data-ui-window="…"` | On the outermost element: this window is open, and only its buttons count |
+   | `data-ui-sure` | On a question that shows plainly what a press does: the first press counts, also for whoever just had a mouse in the hand |
    | `data-ui-beside` | On something outside of it that may be reached as well |
 
    In React `ref={hears({ 'ui-mark': (on) => … })}` listens to them, and `{...picking}` with `if (picks(event)) return` in the click lets the mouse (right button, Ctrl, Shift) and a finger (long touch) mark too. `ItemSlot` does all of it with `onMark` and `onMany`. `packages/game/src/sieve.tsx` is the line for kinds and order, `packages/game/src/ask.tsx` has the questions `Choose`, `Dial` and `NameIt`, where a name is written with keys or picked letter by letter.

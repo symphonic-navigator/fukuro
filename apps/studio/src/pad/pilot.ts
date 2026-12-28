@@ -41,6 +41,8 @@ const WAYS = ['up', 'down', 'left', 'right'] as const
 const HOLDS = { party: 'lt', orders: 'lt', menu: 'rt' } as const satisfies Record<WheelKind, Control>
 /** Whatever can be aimed: in a fight, or a spell on the road. */
 type Aiming = Commander<Board>
+/** The question shows plainly what the first press does, so it counts at once. */
+const sure = () => PadFocus.asked?.dataset['uiSure'] !== undefined
 const nothing = Object.fromEntries(WAYS.map((way) => [way, { words: '', quiet: true }])) as Deeds
 
 export class Pilot {
@@ -149,7 +151,7 @@ export class Pilot {
       } else {
         this.#look(now, dt)
         this.#light()
-        if (this.#studio.pad.hud) this.#walk(fresh || this.#crosses(now) ? { ...now, nav: null } : now)
+        if (this.#studio.pad.hud) this.#walk((fresh && !sure()) || this.#crosses(now) ? { ...now, nav: null } : now)
         else this.#point(now, dt)
       }
     }
@@ -165,10 +167,10 @@ export class Pilot {
     const way = WAYS.find((it) => now.held.has(it))
     return way !== undefined && resolve(this.#layers())[way]?.run !== undefined
   }
-  /** In a conversation: something to skip, to read on, or a single answer. After a night or a fight: a single button. */
+  /** In a conversation: something to skip, to read on, or a single answer. After a night or a fight: a single button. Or the question shows plainly what the first press does. */
   get #oneWay(): boolean {
     const tale = this.#studio.tale
-    return Boolean(tale?.talk && (tale.busy || tale.readOn || tale.talk.view.options.length === 1)) || document.querySelectorAll(`${ENDING} button`).length === 1
+    return Boolean(tale?.talk && (tale.busy || tale.readOn || tale.talk.view.options.length === 1)) || document.querySelectorAll(`${ENDING} button`).length === 1 || sure()
   }
   /** Somebody took the mouse. */
   #rest(): void {
@@ -374,6 +376,8 @@ export class Pilot {
     const { deed, strike } = tale
     const wheel = (kind: WheelKind) => () => desk.setWheel({ kind, picked: null })
     const aim = tale.aim(this.#hit)
+    // Held on the road Y gets the party ready, whatever a short press does.
+    const ready = desk.preparing.isThere && !tale.aims ? { hold: { words: 'Get ready', keys: 'Space', run: () => desk.preparing.open() } } : {}
     const next = (way: 1 | -1) => ({ words: 'Next one', run: () => {
       const marks = tale.marks().sort((a, b) => a.point!.x - b.point!.x || a.point!.y - b.point!.y)
       const here = marks.findIndex((m) => m.actor === (this.#hit?.actor ?? null) && Math.hypot(m.point!.x - this.#at.x, m.point!.y - this.#at.y) < 0.6)
@@ -393,7 +397,7 @@ export class Pilot {
       b: { words: tale.aims ? 'Back' : this.#picked ? 'Never mind' : '', run: () => { desk.unaim(true); if (!tale.deed && !tale.strike) this.#home(tale) } },
       x: tale.aims ? { words: '', run: () => desk.backToBar() } : this.#skills(),
       left: { words: '', quiet: true, run: () => this.#changeStick(tale) }, up: enter, right: enter, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', quiet: full, run: () => tale.sneak() },
-      y: tale.chosen > 0 ? { words: 'Do it', run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound() } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.canTakeAll(this.#hit) ? 'Take all' : '', run: () => { const hit = this.#hit; this.#picked = null; void tale.takeAll(hit) } },
+      y: tale.chosen > 0 ? { words: 'Do it', run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound(), ...ready } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.canTakeAll(this.#hit) ? 'Take all' : '', run: () => { const hit = this.#hit; this.#picked = null; void tale.takeAll(hit) }, ...ready },
       lb: next(-1), rb: next(1),
       lt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(-1), hold: { words: 'Orders', after: WHEEL, run: wheel('orders') } },
       rt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
@@ -421,7 +425,7 @@ export class Pilot {
   /** What the markup of the open window wants for buttons of its own, and what the marked thing says about itself. */
   #own(area: ParentNode | null): Deeds {
     const deeds: Deeds = {}
-    for (const { control, words, press } of keyed(area)) deeds[control] = { words, run: () => { if (this.#calm === 0) press() } }
+    for (const { control, words, press, hold } of keyed(area)) deeds[control] = { words, run: () => { if (this.#calm === 0) press() }, ...(hold ? { hold: { words: hold.words, keys: `Hold ${control.toUpperCase()}`, run: hold.press } } : {}) }
     const deed = this.#focus.element?.dataset['deed']
     if (deed !== undefined) deeds['a'] = { words: deed, run: () => { if (this.#calm === 0) this.#focus.press() } }
     Object.assign(deeds, this.#several(deeds['a']))

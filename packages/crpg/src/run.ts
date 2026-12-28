@@ -15,6 +15,7 @@ import { smashChest } from './smash.ts'
 import type { FightScript } from './orders.ts'
 import type { StoryWorld } from './story.ts'
 import type { LeftPlace } from './elsewhere.ts'
+import type { Preparations } from './preparing.ts'
 
 /** How close one has to be to talk to somebody or to use something, in squares between the middles. */
 export const REACH = 1.6
@@ -130,6 +131,8 @@ export interface RunState {
   following: string | null
   /** The look of the interface that the story has chosen. Null: the one of the game. */
   skin: string | null
+  /** What the party casts on itself with one press: preparing.ts. */
+  preparations: Preparations
   /** The scene the party is in, by the name of its file. Null: it has none. */
   scene: string | null
   /** Scenes the party has left, as they were then. */
@@ -145,7 +148,7 @@ export interface Pile extends Place {
   /** Somebody has been through it. */
   searched: boolean
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, explored: null, inside: [], passed: [], following: null, skin: null, scene: null, left: {}, journey: null })
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, explored: null, inside: [], passed: [], following: null, skin: null, preparations: { open: null, plan: null, nights: true }, scene: null, left: {}, journey: null })
 
 /** Numbers a game can change. */
 export interface RunSettings {
@@ -180,8 +183,10 @@ export interface RunSettings {
   breakage: number
   /** How many can come along, those who belong to them not counted. Null: as many as they like. */
   party: number | null
+  /** Casting the lasting spells of the party with one press. `open`: the player has it from the beginning. `time`: the rounds it takes go by. `nights`: it may be done by itself after a night. `long`: what somebody casts on the road and lasts for minutes a level holds until the next night. */
+  prepare: { open: boolean; time: boolean; nights: boolean; long: boolean }
 }
-export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', heroesKillable: true, held: 'run-on', rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6 }
+export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', heroesKillable: true, held: 'run-on', rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6, prepare: { open: false, time: true, nights: true, long: false } }
 export interface RunDeps { /** Scripts of the game that have a say in what enemies do. */ scripts?: readonly FightScript[]; scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. `haste`: how much faster than usual the party walks, 1 to 3. On tiptoe and round by round it does not count. */

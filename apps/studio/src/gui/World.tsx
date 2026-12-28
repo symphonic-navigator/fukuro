@@ -17,6 +17,7 @@ import { AimCard, PointerHint } from './Hint.tsx'
 import { Foot, Shape } from './parts.tsx'
 import { ActionBar, Piece } from './Pieces.tsx'
 import { QuestPointer } from './Quest.tsx'
+import { ReadyChip, ReadyWindow } from './Ready.tsx'
 import { TalkWindow } from './TalkWindow.tsx'
 import { Wheels } from './Wheels.tsx'
 import '../ui/story.css'
@@ -46,7 +47,7 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
     return () => clearTimeout(timer)
   }, [complaint, said, desk, tale])
   if (showing) return <Curtain studio={studio} tale={tale} />
-  const open = openChapter(studio) !== null || tale.goods !== null || tale.night !== null
+  const open = openChapter(studio) !== null || tale.goods !== null || tale.night !== null || tale.ready.open
   const free = !talking && !open
   // A spell that harms is aimed as in a fight, with the die in the corner.
   const hint = free ? tale.hint() : null
@@ -59,6 +60,7 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
       {!talking && <Book studio={studio} />}
       {tale.goods && <GoodsWindow studio={studio} goods={tale.goods} />}
       {tale.night && <NightOver studio={studio} tale={tale} />}
+      {tale.ready.open && <ReadyWindow studio={studio} tale={tale} />}
       {hint && at && <AimCard studio={studio} hint={hint} id={at} />}
       {free && <PointerHint studio={studio} hint={at ? null : hint} />}
       {talking && <TalkWindow studio={studio} tale={tale} />}
@@ -132,6 +134,7 @@ function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
       <Piece studio={studio} name="party" />
       {desk.selected && <ActionBar studio={studio} />}
       <div className="g-ends">
+        <ReadyChip studio={studio} tale={tale} />
         <div className="g-orders" data-ui-skip role="group" aria-label="What the party can do">
           {orders.map(({ id, name, glyph, note, on, run }) => <button key={id} type="button" title={name} aria-label={name} aria-pressed={on} data-note={note} onClick={run}><Glyph name={glyph!} size={24} /></button>)}
           {desk.party.length > 2 && <button type="button" title={shape} aria-label={shape} data-note="A press for the next shape" onClick={() => tale.form(shapes[(shapes.indexOf(tale.formation) + 1) % shapes.length]!)}><Shape formation={tale.formation} /></button>}

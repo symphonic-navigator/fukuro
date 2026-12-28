@@ -5,6 +5,7 @@
 @import './gui/goods.css';
 @import './gui/spells.css';
 @import './gui/bestiary.css';
+@import './gui/preparing.css';
 @import './gui/reactions.css';
 
 @theme {

@@ -20,6 +20,11 @@ export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, r
     if (['escape', 'enter', ' '].includes(key)) return once(() => void tale.wake())
     return key !== 'tab' && key !== 'shift'
   }
+  if (tale.ready.open) {
+    if (key === 'escape') return once(() => tale.ready.show(false))
+    if (key === 'z') return once(() => { if (tale.ready.canTakeBack) tale.ready.takeBack() })
+    return !/^(tab|shift|f\d+)$/.test(key)
+  }
   if (tale.company) {
     if (key === 'escape' || key === 'n') return once(() => tale.showCompany(false))
     return !['w', 'a', 's', 'd', 'q', 'e', 'enter', ' ', 'tab', 'shift'].includes(key) && !key.startsWith('arrow')
@@ -61,7 +66,9 @@ export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, r
   if (key === 't') return once(() => tale.setRounds())
   if (key === 'enter' && !onButton && tale.chosen > 0) return once(() => tale.confirm())
   if (key === 'enter' && !onButton && tale.inRounds) return once(() => tale.endRound())
-  if (key === ' ' && !onButton) return once(() => tale.skip())
+  // The blank skips what is playing. If nothing is, it gets the party ready, where the game has that.
+  if (key === ' ' && !onButton) return once(() => { if (tale.walking || tale.aims || !desk?.preparing.isThere) tale.skip(); else desk.preparing.open() })
+  if (key === 'z' && tale.ready.canTakeBack) return once(() => tale.ready.takeBack())
   if (key === 'escape' && tale.aims) return once(() => void desk?.unaim(true))
   if (key === 'f') return once(() => { if (tale.leader) stage?.focus(tale.leader) })
   if (key === 'tab' && (target === document.body || !onButton)) return once(() => desk?.next(shiftKey ? -1 : 1))

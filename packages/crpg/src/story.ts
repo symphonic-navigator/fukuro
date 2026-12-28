@@ -6,6 +6,7 @@ import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
 import { isFull, joinParty, leaveParty, sleepers } from './party.ts'
 import { newRun, type RunSettings, type RunState } from './run.ts'
+import { readPreparations } from './preparing.ts'
 import { fetched, isElsewhere, leftThere, setElsewhere, showElsewhere, TOLD } from './elsewhere.ts'
 import { around } from './script-game.ts'
 import { OBJECT_STATES, STANCES, type Faction, type ObjectState, type Stance } from './scene.ts'
@@ -54,6 +55,7 @@ export function houseRulesOf(definitions: readonly { data: unknown }[]): HouseRu
 export const runSettingsOf = (s: Settings): RunSettings => ({
   sight: s.sight, backs: s.backs, ...s.noise, ambush: s.ambush, calm: s.calm, leftBehind: s['left-behind'], heroesKillable: s['heroes-killable'], held: s.held, rest: s.rest, swap: s.swap,
   reading: s['mind-reading'], places: s['show-places'], together: s['shared-initiative'], breakage: s.breakage, party: s['party-size'] === 'any' ? null : s['party-size'],
+  prepare: { open: s.preparations.open, time: s.preparations['takes-time'], nights: s.preparations['after-a-night'], long: s.preparations['until-night'] },
 })
 
 /** The sides of the rules: enemies in a fight are those of another one. */
@@ -173,6 +175,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
         overcome: { params: { character: 'character', 'times?': 'number' }, doc: 'The party has got the better of somebody without a fight. It is worth as much experience as beating them, and only once. "times": as if there were so many of them.' },
         'set-stance': { params: { faction: 'any', to: 'any' }, doc: 'What a faction thinks of the party from now on: ally, neutral, foe or extreme.' },
         'set-interface': { changes: 'nothing', params: { to: 'any' }, doc: 'The interface gets another look, for good: the lamp flickers, and the frames are others when it burns again. "to" is the name of a look: driftwood, wire-and-thorns, or one from the folder "interface" of the game.' },
+        'set-preparations': { changes: 'nothing', params: { open: 'flag' }, doc: 'From now on the party can cast its lasting spells on everybody with one press, by a plan of the player, or no longer. The chapter "Preparations" comes into the book, or leaves it.' },
         'tell-of': { params: { creature: 'any', 'parts?': 'number' }, doc: 'The party learns about a creature without a roll: from a book, or from somebody who has met one. "creature" is its id in the rules, such as creature.ghoul. "parts": how much of it is known afterwards, from 1 to 4 (defence, nature, attacks, abilities). Without it everything.' },
         'walk-off': { changes: 'nothing', params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
         travel: { changes: 'nothing', params: { to: 'any', 'arrive?': 'any' }, doc: 'The party goes to another scene, as soon as nobody talks any more. "to" is the name of its file, "arrive" the key of a passage, a spot or a camp over there. Without it they arrive at the passage that leads back.' },
@@ -293,6 +296,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
           return edit(world, (w) => learn(w, about, Number(effect.with['parts'] ?? ALL_KNOWN)))
         }
         case 'set-interface': return { ...world, skin: String(effect.with['to']) }
+        case 'set-preparations': return { ...world, preparations: { ...world.preparations, open: effect.with['open'] === true } }
         case 'walk-off': return { ...fetched(world, character, creature), here: without(world.here, character) }
         case 'travel': return { ...world, journey: { to: String(effect.with['to']), arrive: effect.with['arrive'] === undefined ? null : String(effect.with['arrive']) } }
         default: throw new Error(`Nobody has said what "${effect.do}" does.`)
@@ -355,7 +359,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
         container(w, STASH)
         for (const [item, count] of Object.entries(stash)) if (content.has(item)) for (let i = 0; i < count; i++) addItem(w, { item }, { at: 'in', container: STASH })
       }).state
-      return { ...newRun(), ...structuredClone(rest), game: state }
+      return { ...newRun(), ...structuredClone(rest), preparations: readPreparations(rest.preparations), game: state }
     },
   }
   return host

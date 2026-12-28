@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { begin, beginsAt, coins, playOut, prepare, runSettingsOf, storyWorld, type Scene } from '@fukuro/crpg'
+import { begin, beginsAt, coins, groundOf, holdsNow, mayPrepare, playOut, prepare, prepareParty, prepBoard, runSettingsOf, sceneWorld, storyWorld, suggestedPlan, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
 import type { OpenScripts } from '@fukuro/game/scripts'
@@ -77,7 +77,7 @@ describe('a second game', () => {
   })
   it('has rules of its own house, said once for all stories', async () => {
     const { settings } = (await loadProject(join(dir, 'stories/beginning'), gameFolder(dir).settings)).content
-    expect(runSettingsOf(settings)).toMatchObject({ steps: 5, fight: 120, party: null, heroesKillable: false, held: 'run-on' })
+    expect(runSettingsOf(settings)).toMatchObject({ steps: 5, fight: 120, party: null, heroesKillable: false, held: 'run-on', prepare: { open: true, time: false, nights: true, long: false } })
     // What its story says itself.
     expect([settings.night, settings['who-rolls']]).toEqual(['rulebook', 'player'])
     expect(storiesModule(gameFolder(dir))).toContain('"night":"rulebook"')
@@ -152,6 +152,24 @@ describe('its own reactions', () => {
     expect(gone.events.filter((e) => e.type === 'attack')).toMatchObject([{ outcome: 'negated' }])
     expect(whyNot(turn(ada), { type: 'ready', actor: ada, trigger: 'enemy-attacks' }, content)).toBe('cannot be readied')
     expect(problemsWith({ id: 'reaction.x', name: 'X', cue: 'x', on: 'attack.hit', handler: 'hide-in-stem' })).toContain('did you mean "hide-in-steam"')
+  })
+})
+
+describe('its own way to get ready', () => {
+  it('an ability of its own, without a single spell, is planned and done with one press, and takes no time', async () => {
+    const { settings } = (await loadProject(join(dir, 'stories/beginning'), gameFolder(dir).settings)).content
+    const deps: RunDeps = { scene, ground: groundOf(scene, () => ({ blocks: 'none', x: 0, y: 0 })), content, settings: runSettingsOf(settings) }
+    const world = sceneWorld(deps, prepare(scene, content, { seed: 1 })) as StoryWorld
+    expect(mayPrepare(world, deps)).toBe(true)
+    const board = prepBoard(world, deps)
+    expect(board.buffs.map((b) => [b.id, b.aim, b.ways.map((it) => [it.kind, it.of, it.rounds])])).toEqual([['action.oil-the-joints', 'one', [['uses', 3, 600]]]])
+    const plan = suggestedPlan(board)
+    const ada = board.people[0]!
+    expect(plan['action.oil-the-joints']!.on).toEqual([ada])
+    const done = prepareParty(world, deps, plan, 'day')
+    expect([done.casts.length, done.misses, done.took, done.world.game.clock]).toEqual([1, [], 0, world.game.clock])
+    const after = prepBoard(done.world, deps)
+    expect([holdsNow(after, 'action.oil-the-joints', ada)?.left, after.now[after.buffs[0]!.ways[0]!.pool]]).toEqual([600, 2])
   })
 })
 

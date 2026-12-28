@@ -12,6 +12,7 @@ export const CHAPTERS = [
   { id: 'gear', name: 'Gear', glyph: 'bag', key: 'I' },
   { id: 'skills', name: 'Skills', glyph: 'book', key: 'K' },
   { id: 'spells', name: 'Spells', glyph: 'spiral', key: 'U' },
+  { id: 'preparations', name: 'Preparations', glyph: 'ward', key: '' },
   { id: 'bestiary', name: 'Bestiary', glyph: 'paw', key: '' },
   { id: 'camp', name: 'Camp', glyph: 'sleep', key: 'N' },
 ] as const satisfies { id: string; name: string; glyph: GlyphName; key: string }[]
@@ -47,11 +48,11 @@ export function openChapter({ tale, desk }: Play): ChapterId | null {
   if (tale?.journalOpen) return 'journal'
   return desk?.page ? (isBehind(desk.page) ? 'hero' : desk.page) : null
 }
-/** Map and camp belong to the road: in a fight nobody opens them. The page for preparing spells is there as soon as somebody in the party does that. */
+/** Map and camp belong to the road: in a fight nobody opens them. The page for preparing spells is there as soon as somebody in the party does that, and the one for preparations if the game or the story has opened it. */
 export function chaptersOf(play: Play): ChapterId[] {
   const { tale } = play
   const calm = tale !== null && !tale.fighting && (tale.roaming || tale.map !== null || tale.company)
-  return own.chapters.map((it) => it.id).filter((id) => (!isOurs(id) ? own.mayOpen(id) : id === 'map' || id === 'camp' ? calm : id === 'journal' ? tale !== null : id === 'spells' ? play.desk?.spells.isThere === true : true))
+  return own.chapters.map((it) => it.id).filter((id) => (!isOurs(id) ? own.mayOpen(id) : id === 'map' || id === 'camp' ? calm : id === 'journal' ? tale !== null : id === 'spells' ? play.desk?.spells.isThere === true : id === 'preparations' ? tale !== null && !tale.fighting && play.desk?.preparing.isThere === true : true))
 }
 /** Opens a chapter in place of the one that is open. Null: closes the book. Says whether that chapter can be read now. */
 export function goTo(play: Play, id: ChapterId | null): boolean {

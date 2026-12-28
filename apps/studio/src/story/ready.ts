@@ -1,0 +1,131 @@
+// Preparations while a story is played: the card that gets the party ready, doing it, and taking it back. What is cast by whom is up to the rules, packages/crpg/src/preparing.ts.
+import { mayPrepare, prepBoard, prepareParty, SETTINGS, suggestedPlan, type PrepBoard, type PrepMiss, type PrepPart, type PrepPlan, type Preparations, type RunDeps, type StoryWorld } from '@fukuro/crpg'
+import type { Cue } from '@fukuro/render'
+import type { GameEvent } from '@fukuro/rules'
+import type { Game } from '@fukuro/story'
+import { cuesFor } from '../game/cues.ts'
+import { countedIn, isPlanned, lengthOf, PART_NAMES, type PrepRoad } from '../game/preparing.ts'
+
+/** What it needs of the story. */
+export interface ReadyHost {
+  readonly deps: RunDeps
+  readonly game: Game<StoryWorld>
+  readonly roaming: boolean
+  /** Everybody stands still, and what was changed by other means is taken along. */
+  halt(): void
+  put(world: StoryWorld, events: GameEvent[]): void
+  /** Shows it, while nobody can do anything else. */
+  play(steps: Cue[][]): Promise<void>
+  say(text: string): void
+  changed(): void
+  /** What the story has made of it. */
+  goOn(): void
+}
+/** More pictures than this one after the other, and somebody looks at the clock. */
+const PICTURES = 5
+type Kept = { before: StoryWorld; after: StoryWorld; story: Game<StoryWorld>['story'] }
+const standing = ({ game, places }: StoryWorld) => JSON.stringify([game.items, game.party.map(({ creature }) => { const at = places[creature]; return [game.creatures[creature], at && [at.x, at.y, at.layer]] })])
+
+export class Readying implements PrepRoad {
+  /** The card is open. Time stands still. */
+  open = false
+  /** What was not possible last time, until the party walks on or somebody has put it away. */
+  missed: readonly PrepMiss[] = []
+  #host: ReadyHost
+  #kept: Kept | null = null
+  #looked: { world: StoryWorld; can: boolean } | null = null
+  #board: { game: StoryWorld['game']; places: StoryWorld['places']; board: PrepBoard; plan: PrepPlan | null; suggested: PrepPlan | null } | null = null
+
+  constructor(host: ReadyHost) { this.#host = host }
+  get #world(): StoryWorld { return this.#host.game.world }
+  /** The game has it, or the story has opened it. */
+  get may(): boolean { return mayPrepare(this.#world, this.#host.deps) }
+  get settings() { return { ...SETTINGS.prepare, ...this.#host.deps.settings?.prepare } }
+  get kept(): Preparations { return this.#world.preparations }
+  get board(): PrepBoard {
+    const { game, places } = this.#world
+    if (this.#board?.game !== game) this.#board = { game, places, board: prepBoard(this.#world, this.#host.deps), plan: null, suggested: null }
+    return this.#board.board
+  }
+  /** The one the player has made, or the suggestion. */
+  get plan(): PrepPlan {
+    const { plan } = this.kept
+    if (plan) return plan
+    const { board } = this
+    return (this.#board!.suggested ??= suggestedPlan(board))
+  }
+  keep(part: Partial<Preparations>): void {
+    this.#host.put({ ...this.#world, preparations: { ...this.kept, ...part } }, [])
+    this.#host.changed()
+  }
+  show(on: boolean): void {
+    if (on === this.open || (on && (!this.may || !this.#host.roaming))) return
+    if (on) this.#host.halt()
+    this.open = on
+    this.#host.changed()
+    if (!on) this.#host.goOn()
+  }
+
+  // ---- doing it ----
+
+  /** Does what is missing. All of them cast at once, so it is over in a moment. `words`: what is said before. */
+  async prepare(part: PrepPart, words = ''): Promise<void> {
+    const host = this.#host
+    if (!this.may || (!this.open && !host.roaming)) return
+    this.open = false
+    host.halt()
+    const before = this.#world
+    const { plan } = this
+    const { content } = host.deps
+    const { world, rounds, casts, misses, took } = prepareParty(before, host.deps, plan, part)
+    this.missed = misses
+    if (casts.length === 0) {
+      // A spell that went wrong is gone all the same.
+      if (rounds.length > 0) host.put(world, [])
+      host.say(`${words}${misses.length > 0 ? 'Nothing is left for the rest. A night helps.' : isPlanned(this.board, plan, part) ? `${PART_NAMES[part]}: everything is in place already.` : `${PART_NAMES[part]}: nothing is planned.`}`)
+      host.changed()
+      return host.goOn()
+    }
+    const events = rounds.map((round) => round.flatMap((e) => (e.type === 'rules' ? [e.event] : [])))
+    host.put(world, events.flat())
+    this.#kept = { before, after: world, story: host.game.story }
+    const each = Math.ceil(events.length / PICTURES)
+    const steps = Array.from({ length: Math.ceil(events.length / each) }, (_, i) => cuesFor(events.slice(i * each, (i + 1) * each).flat(), world.game, content).flat())
+    await host.play(steps.filter((it) => it.length > 0))
+    host.say(`${words}${countedIn(this.board, casts.length)}${took > 0 ? ` in ${lengthOf(took)}` : ''}. ${misses.length > 0 ? 'Not everything was possible.' : 'You are ready.'}`)
+    host.changed()
+    host.goOn()
+  }
+  /** The part for the day, by itself after a night. */
+  async morning(): Promise<void> {
+    if (!this.may || !this.settings.nights || !this.kept.nights || !isPlanned(this.board, this.plan, 'day')) return
+    await this.prepare('day', 'Good morning. ')
+  }
+
+  // ---- taking it back ----
+
+  /** Nothing has been done since: nobody has walked, cast or been hurt, and the story has not gone on. */
+  get canTakeBack(): boolean {
+    const kept = this.#kept
+    if (!kept || (!this.open && !this.#host.roaming)) return false
+    const world = this.#world
+    if (this.#looked?.world !== world) {
+      const can = this.#host.game.story === kept.story && standing(world) === standing(kept.after)
+      this.#looked = { world, can }
+      if (!can) { this.#kept = null; this.missed = []; return false }
+    }
+    return this.#looked.can
+  }
+  takeBack(): void {
+    if (!this.canTakeBack) return this.#host.say('There is nothing to take back.')
+    const { before } = this.#kept!
+    this.#kept = null
+    this.missed = []
+    this.open = false
+    this.#host.put({ ...this.#world, game: before.game, rounds: before.rounds }, [])
+    this.#host.say('Taken back. Nothing is used up.')
+    this.#host.changed()
+    this.#host.goOn()
+  }
+  forgetMissed(): void { this.missed = []; this.#host.changed() }
+}

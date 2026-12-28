@@ -1,0 +1,7 @@
+id: feature.oil-can
+name: Oil can
+text: Three times a day a stoker can oil somebody's joints.
+kind: class-feature
+resources: { oil: { max: 3, per: rest } }
+actions: [action.oil-the-joints]
+glyph: flame

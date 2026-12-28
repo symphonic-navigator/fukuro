@@ -6,7 +6,7 @@ export const BUTTONS: { on: Control[]; what: string; keys: string }[] = [
   { on: ['a'], what: 'Do it: talk, open, walk there, strike, press. Hold it on several things: how many', keys: 'Click, Enter' },
   { on: ['b'], what: 'Never mind, back, close', keys: 'Esc' },
   { on: ['x'], what: 'Into the skills. Hold it: the last skill again. In the bag, a chest, a shop or the book of skills: mark it. Hold it and move: mark a row', keys: 'X, C' },
-  { on: ['y'], what: 'Skip what is playing. In the skills: change the bar. Before a chest: take all. In a window: all that is marked, or shake on the deal. In a fight: look closely at an enemy. Hold it there: end the turn', keys: 'Y, Space' },
+  { on: ['y'], what: 'Skip what is playing. Hold it on the road: get the party ready, if the game has that. In the skills: change the bar. Before a chest: take all. In a window: all that is marked, or shake on the deal. In a fight: look closely at an enemy. Hold it there: end the turn', keys: 'Y, Space' },
   { on: ['lb', 'rb'], what: 'The next one to talk to or to use. In a fight the next target from left to right, in the skills four places on, in the book another page', keys: 'Q, E' },
   { on: ['lt', 'rt'], what: 'Another hero', keys: 'Tab' },
   { on: ['lt'], what: 'Hold it: the wheel of orders for the whole party. In a fight, the wheel of heroes', keys: 'Hold O' },

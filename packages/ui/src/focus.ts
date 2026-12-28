@@ -31,10 +31,10 @@ const WALKABLE = `button, select, summary, input[type=checkbox], input[type=rang
 export const isField = (it: Element | null): boolean => it?.matches(FIELD) ?? false
 /**
  * Buttons with a control of their own: `data-ui-key="y"` on a button lets Y press it from anywhere in the window that is open. Its words are `data-ui-words`,
- * or what is written on it. It may be hidden or stand in a part that is skipped.
+ * or what is written on it. It may be hidden or stand in a part that is skipped. With `data-ui-hold="Suggest"` it hears `ui-hold` when the button is held.
  */
-export function keyed(area: ParentNode | null): { control: Control; words: string; press: () => void }[] {
-  return [...(area?.querySelectorAll<HTMLButtonElement>('[data-ui-key]:not(:disabled)') ?? [])].map((it) => ({ control: it.dataset['uiKey'] as Control, words: it.dataset['uiWords'] ?? it.textContent?.trim() ?? '', press: () => it.click() }))
+export function keyed(area: ParentNode | null): { control: Control; words: string; press: () => void; hold: { words: string; press: () => void } | null }[] {
+  return [...(area?.querySelectorAll<HTMLButtonElement>('[data-ui-key]:not(:disabled)') ?? [])].map((it) => ({ control: it.dataset['uiKey'] as Control, words: it.dataset['uiWords'] ?? it.textContent?.trim() ?? '', press: () => it.click(), hold: it.dataset['uiHold'] === undefined ? null : { words: it.dataset['uiHold'], press: () => { it.dispatchEvent(new CustomEvent('ui-hold')) } } }))
 }
 /** Where the buttons are that count now: an open dialog, then a question, then a window with what belongs to it, then everything. */
 function areas(): ParentNode[] {
@@ -156,8 +156,8 @@ export class PadFocus {
 export function markPlace(it: Element | null | undefined, on?: boolean): void {
   if (it instanceof HTMLElement && it.dataset['uiMark'] !== undefined && it.dataset['uiMark'] !== String(on)) it.dispatchEvent(new CustomEvent('ui-mark', { detail: on }))
 }
-/** A `ref` for a component that hears what controller, mouse and finger say to it: `ui-mark`, `ui-many`, `ui-turn`. */
-export const hears = (deeds: Partial<Record<'ui-mark' | 'ui-many' | 'ui-turn' | 'ui-back', ((detail: never) => void) | undefined>>) => (it: HTMLElement | null): (() => void) | undefined => {
+/** A `ref` for a component that hears what controller, mouse and finger say to it: `ui-mark`, `ui-many`, `ui-turn`, `ui-back`, `ui-hold`. */
+export const hears = (deeds: Partial<Record<'ui-mark' | 'ui-many' | 'ui-turn' | 'ui-back' | 'ui-hold', ((detail: never) => void) | undefined>>) => (it: HTMLElement | null): (() => void) | undefined => {
   if (!it) return undefined
   const list = Object.entries(deeds).flatMap(([name, run]) => (run ? [[name, (event: Event) => (run as (detail: unknown) => void)((event as CustomEvent).detail ?? undefined)] as const] : []))
   for (const [name, hear] of list) it.addEventListener(name, hear)
