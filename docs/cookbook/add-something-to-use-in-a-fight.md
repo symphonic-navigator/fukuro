@@ -45,7 +45,7 @@ Use this for barrels that burn, rocks that fall, a catapult, an altar, a bell. H
 
    Something that takes several rounds has `rounds`, and `tags: [steady]` if a blow does not break it off:
 
-   <!-- from: packages/rules-data/content/actions/dark-ritual.yaml -->
+   <!-- from: content/actions/dark-ritual.yaml -->
    ```yaml
    cost: 1-round
    rounds: 3

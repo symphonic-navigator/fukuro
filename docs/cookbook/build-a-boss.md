@@ -14,14 +14,14 @@ Use this for an enemy that takes on a whole party alone. One big creature acts o
 
 1. Begin with one idea that asks the players for a decision. The Bailiff writes down who hurts him, and collects later. So everybody chooses each turn: hit him, pay, or let somebody else do it.
 
-   <!-- from: packages/rules-data/content/monster-abilities/the-ledger.yaml -->
+   <!-- from: content/monster-abilities/the-ledger.yaml -->
    ```yaml
    damage.dealt: { handler: apply-to-attacker, params: { feature: feature.in-debt, duration: combat, max: 3 } }
    ```
 
    Give a way out that costs something. Here the condition itself brings an action:
 
-   <!-- from: packages/rules-data/content/conditions/in-debt.yaml -->
+   <!-- from: content/conditions/in-debt.yaml -->
    ```yaml
    actions: [action.settle-up]
    ```
@@ -33,13 +33,13 @@ Use this for an enemy that takes on a whole party alone. One big creature acts o
    ```
 3. Change the fight at half of his hit points. A whole feature can wait for it:
 
-   <!-- from: packages/rules-data/content/monster-abilities/final-notice.yaml -->
+   <!-- from: content/monster-abilities/final-notice.yaml -->
    ```yaml
    when: { at-least: ["floor(stat.hp / 2)", hp] }
    ```
 4. Give him a little help. The handler `summon` calls a weak creature, `uses` limits it:
 
-   <!-- from: packages/rules-data/content/actions/call-a-clerk.yaml -->
+   <!-- from: content/actions/call-a-clerk.yaml -->
    ```yaml
    uses: clerks
    handler: summon

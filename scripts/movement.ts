@@ -8,7 +8,7 @@ import { createRequire } from 'node:module'
 import { join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { basis, momentsOf, PARTS, POSES, writeMovement } from '../packages/movement/src/index.ts'
-import { ENGINE, gameFolder } from '../apps/studio/game-folder.ts'
+import { ENGINE, gameFolder, placesIn } from '../apps/studio/game-folder.ts'
 import { EVERY, movementFiles } from '../apps/studio/movements-plugin.ts'
 import { readRepertoire } from '../apps/studio/src/movements.ts'
 import { browser } from './browser.ts'
@@ -19,7 +19,7 @@ const option = (name: string): string | undefined => args.find((arg) => arg.star
 const stop = (text: string): never => { console.error(text); process.exit(1) }
 
 const game = gameFolder(process.env['FUKURO_GAME'] ?? ENGINE)
-const { all, scopes, uses, problems } = readRepertoire(movementFiles(game.movements))
+const { all, scopes, uses, problems } = readRepertoire(movementFiles(placesIn(game, 'movements')))
 const fileOf = (name: string) => { const file = relative(process.cwd(), join(scopes[name] === 'game' ? game.movements : EVERY, `${name}.yaml`)); return file.startsWith('..') ? resolve(file) : file }
 const usersOf = (name: string) => Object.entries(uses).flatMap(([who, moves]) => POSES.filter((pose) => moves[pose] === name).map((pose) => `${who} (${pose})`))
 

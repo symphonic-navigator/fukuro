@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { gameCode } from './code-plugin.ts'
 import { files } from './files-plugin.ts'
-import { ENGINE, gameFolder } from './game-folder.ts'
+import { ENGINE, gameFolder, placesIn } from './game-folder.ts'
 import { game } from './game-plugin.ts'
 import { looks } from './interface-plugin.ts'
 import { maps } from './maps-plugin.ts'
@@ -36,10 +36,10 @@ export default defineConfig(({ command, isPreview }) => {
     // Each game has its own, so that two of them can be open at once.
     cacheDir: `node_modules/.vite/${open.id}`,
     assetsInclude: ['**/*.glb', '**/*.body'],
-    plugins: [react(), tailwind(), game(open), rulesData(open), scenes(open.scenes), files(open), stories(open), music(open.music), movements(open.movements), maps(open.maps), looks(open.looks), gameCode(open.code), painter(), projects(open)],
+    plugins: [react(), tailwind(), game(open), rulesData(open), scenes(open.scenes, placesIn(open, 'scenes')), files(open), stories(open), music(open.music, placesIn(open, 'music')), movements(open.movements, placesIn(open, 'movements')), maps(placesIn(open, 'maps')), looks(placesIn(open, 'looks')), gameCode(placesIn(open, 'code')), painter(), projects(open)],
     // The code of a game lives in another folder and has to get the same React.
     resolve: { dedupe: ['react', 'react-dom'] },
-    server: { fs: { allow: [ENGINE, open.dir] } },
+    server: { fs: { allow: [ENGINE, open.dir, ...open.mods.map((it) => it.dir)] } },
     build: {
       target: 'es2022',
       chunkSizeWarningLimit: 4000,

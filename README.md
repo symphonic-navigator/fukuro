@@ -154,6 +154,8 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 
 **Your own game:** `node scripts/new-game.ts ../my-game "My Game"` begins one; agents have the skill `new-game` for it. It lives in a folder or repository of its own, beside the engine or in its folder `games`, with `game.yaml`, `scenes`, `stories`, `code` and `content`. The Studio opens it, and `check` looks through all of it: [recipe](docs/cookbook/start-a-game.md).
 
+**Layers and mods:** the engine lies at the bottom, the game above it, mods on top, and whoever lies above wins at the same name. A game [changes single things](docs/cookbook/change-what-the-engine-brings.md) of what the engine brings, or begins with nothing. A [mod](docs/cookbook/make-a-mod.md) does the same to a game: `node scripts/game.ts ../my-game dev --with ../my-mod`. Saves know their mods, and nothing is lost when one is missing. A page where players switch them on is not there yet.
+
 **Working with an AI agent:** Fukuro is agentic first. [docs/cookbook](docs/cookbook/README.md) has a recipe for each thing that can be added, written so that an agent can follow it.
 
 **Skills:** all 35 of the rulebook are there. A game can drop some, merge several into one, and add its own, with code if need be: [recipe](docs/cookbook/add-a-skill.md). Dialogues and quests can [ask for a check](docs/cookbook/ask-for-a-skill-check.md).
@@ -166,6 +168,6 @@ What the engine can bend and how: [docs/stress-test.md](docs/stress-test.md).
 
 ## License
 
-Engine and app code: [MPL 2.0](LICENSE). The rules content in `packages/rules-data/content`: [Open Game License 1.0a](packages/rules-data/OGL.txt).
+Engine and app code: [MPL 2.0](LICENSE). The rules content in `packages/rules-data/content` and `content`: [Open Game License 1.0a](packages/rules-data/OGL.txt).
 
 A packed game carries all licenses with it, those of its libraries too: [recipe](docs/cookbook/say-what-may-be-done-with-a-game.md).

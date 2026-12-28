@@ -251,6 +251,8 @@ export interface Part<Id extends string = string> {
   /** Places on this page where lines can stand, such as "stars.person". Show them with <Lines>. */
   places?: readonly string[]
   show: ComponentType<PartProps<Id>>
+  /** The engine puts this in: the part of a lower layer that this one covers. It shows if this one breaks. */
+  below?: Part
 }
 
 // ---- lines ----

@@ -1,0 +1,5 @@
+# Changes what is written here and leaves the rest as the game has it.
+change: item.longsword
+name: Brass Boarding Sword
+weapon: { crit: [18, 2] }
+add: { tags: [brass] }

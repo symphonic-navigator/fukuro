@@ -17,6 +17,7 @@ A browser CRPG engine. Design: `docs/specs`. How to write content (weapons, spel
 - `packages/rules` imports nothing and never names content. Content never needs a line in `packages/rules` that mentions it; if a hook is missing, add a general one.
 - State is plain JSON. No `Math.random()`, no clock, nothing kept outside the state: commands run again when a question is answered.
 - TypeScript runs directly in Node: no enums, no parameter properties, imports with `.ts`.
+- Engine, game and mods are layers: whoever lies above wins at the same name. `content/`, `scenes/` and `stories/` here are the demo game, not the engine: `docs/cookbook/change-what-the-engine-brings.md`, `make-a-mod.md`.
 - Test first. Numbers in tests come from the rulebook, not from what the code says.
 - This repository is public. Only open game content under the OGL, no trademarks of others in names, texts, commits or docs, nothing from commercial games.
 - Everything in the repository is in English. Short sentences.

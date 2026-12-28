@@ -1,18 +1,26 @@
 // pnpm story …: checks, plays and explains stories. Without a folder it takes all examples.
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { checkContent, checkStory, closest, CONDITIONS, EFFECTS, EVENTS, formatProblem, INTERACTIONS, KINDS, keyOf, refsOf, refsOfEffect, runPlaythrough, TEMPLATES, type Kind, type Step } from '../packages/story/src/index.ts'
-import { gameFolder } from '../apps/studio/game-folder.ts'
+import { gameFolder, placesIn } from '../apps/studio/game-folder.ts'
+import { readStories } from '../apps/studio/stories-folder.ts'
 import { loadProject as load, stampFolder, type Project } from '../packages/story/src/node.ts'
 import { Player } from '../packages/story/src/play.ts'
 import { varies } from '../packages/story/src/fill.ts'
 import { linesOf } from '../packages/story/src/texts.ts'
 import { allDefinitions, sitesOf } from '../packages/story/src/sites.ts'
 
-const FOLDERS = process.env['FUKURO_GAME'] ? [`${gameFolder().stories}/`] : ['packages/story/examples', 'packages/crpg/examples', 'stories'].map((name) => new URL(`../${name}/`, import.meta.url).pathname)
-/** A story of the open game also goes by the settings in its game.yaml. */
-const loadProject = (path: string): Promise<Project> => { const { stories, settings } = gameFolder(); return load(path, dirname(resolve(path)) === stories ? settings : undefined) }
+const FOLDERS = process.env['FUKURO_GAME'] ? placesIn(gameFolder(), 'stories').map(({ dir }) => `${dir}/`) : ['packages/story/examples', 'packages/crpg/examples', 'stories'].map((name) => new URL(`../${name}/`, import.meta.url).pathname)
+/** A story of the open game also goes by the settings in its game.yaml, and by what mods have laid over it. */
+async function loadProject(path: string): Promise<Project> {
+  const game = gameFolder()
+  if (!placesIn(game, 'stories').some(({ dir }) => dir === dirname(resolve(path)))) return load(path)
+  if (game.mods.length === 0) return load(path, game.settings)
+  const { folders, faults } = await readStories(game)
+  if (faults.length > 0) throw new Error(faults.join('\n'))
+  return load(path, undefined, folders[basename(resolve(path))]!)
+}
 const HELP = `pnpm story <command>
 
   check [folder] [--json]            find mistakes, play everything through, run the playthroughs
@@ -30,8 +38,10 @@ Without a folder: everything in stories; in the engine also the examples of pack
 const args = process.argv.slice(2)
 const RECORDINGS = new URL('../assets/heroes/files/', import.meta.url).pathname
 const json = args.includes('--json')
+/** Files that a mod lays over a story of the game. They are checked with that story. */
+const onlyChanges = (path: string): boolean => process.env['FUKURO_GAME'] !== undefined && `${gameFolder().stories}/` !== `${dirname(path)}/` && existsSync(join(gameFolder().stories, basename(path)))
 const [command, ...rest] = args.filter((a) => !a.startsWith('--'))
-const folders = (folder: string | undefined): string[] => (folder ? [resolve(folder)] : FOLDERS.filter((dir) => existsSync(dir)).flatMap((dir) => readdirSync(dir, { withFileTypes: true }).filter((it) => it.isDirectory() && it.name !== 'node_modules').map((it) => join(dir, it.name))))
+const folders = (folder: string | undefined): string[] => (folder ? [resolve(folder)] : FOLDERS.filter((dir) => existsSync(dir)).flatMap((dir) => readdirSync(dir, { withFileTypes: true }).filter((it) => it.isDirectory() && it.name !== 'node_modules').map((it) => join(dir, it.name)).filter((path) => !onlyChanges(path))))
 const fail = (message: string): never => {
   console.error(message)
   process.exit(1)

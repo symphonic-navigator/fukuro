@@ -1,7 +1,9 @@
 // Saved games. Every change of the format gets a migration, so old saves keep working.
 import { z } from 'zod'
+import { sortOut } from './aside.ts'
 import type { Content } from './content.ts'
-import { openQuestion } from './commands.ts'
+import { syncFeatures } from './build.ts'
+import { change, openQuestion } from './commands.ts'
 import { FORMAT_VERSION, GameStateSchema, type GameState } from './state.ts'
 
 /** Turns the state of one version into the next. The key is the version it starts from. */
@@ -59,11 +61,16 @@ export function loadGame(text: string, content: Content, options: { migrations?:
   }
   const parsed = GameStateSchema.safeParse(current === FORMAT_VERSION ? state : { ...state, formatVersion: FORMAT_VERSION })
   if (!parsed.success) return { ok: false, problems: parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`) }
-  const game = parsed.data
-  const missing = missingContent(game, content)
-  if (missing.length > 0) return { ok: false, problems: missing.map((id) => `The save uses ${id}, which does not exist here.`) }
+  let game = parsed.data
+  const { contentFingerprint } = game
+  const { lost, gone, back } = sortOut(game, content)
+  if (lost.length > 0) return { ok: false, problems: lost.map((id) => `The save uses ${id}, which does not exist here.`) }
+  // Whoever has lost or got something back is put together anew.
+  if (gone.length + back.length > 0) game = change(game, content, (w) => { for (const id of Object.keys(w.state.creatures)) syncFeatures(w, id) }).state
+  if (gone.length > 0) notes.push(`Not known here, and put aside: ${gone.join(', ')}. It comes back when it is known again.`)
+  if (back.length > 0) notes.push(`Known again, and back: ${back.join(', ')}.`)
 
-  if (game.contentFingerprint !== content.fingerprint) {
+  if (contentFingerprint !== content.fingerprint) {
     // With different rules the half-finished command could run differently, so it starts over.
     if (game.pending) notes.push('The rules have changed since this was saved. The interrupted action starts over.')
     game.pending = null
@@ -73,20 +80,4 @@ export function loadGame(text: string, content: Content, options: { migrations?:
     game.pending = null
   }
   return { ok: true, state: game, notes }
-}
-
-function missingContent(state: GameState, content: Content): string[] {
-  const used = new Set<string>()
-  for (const creature of Object.values(state.creatures)) {
-    if (creature.definition) used.add(creature.definition)
-    if (creature.ancestry) used.add(creature.ancestry)
-    for (const p of creature.progressions) {
-      used.add(p.id)
-      p.archetypes.forEach((a) => used.add(a))
-    }
-    for (const book of Object.values(creature.spellbooks)) [...book.known, ...(book.copied ?? []), ...book.prepared.map((p) => p.spell)].forEach((s) => used.add(s))
-  }
-  for (const item of Object.values(state.items)) used.add(item.base)
-  for (const instance of Object.values(state.instances)) used.add(instance.feature)
-  return [...used].filter((id) => !content.has(id)).sort()
 }

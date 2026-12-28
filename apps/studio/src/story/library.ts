@@ -3,7 +3,22 @@ import { openStory, sequenceActions, type Sequence, storyItems, type StoryWords,
 import type { Content, ContentPack } from '@fukuro/rules'
 import { EffectSchema, refsOfEffect, type AnyHook, type Story } from '@fukuro/story'
 
-export interface StoryFolder { definitions: { data: unknown; source?: string }[]; hooks?: AnyHook[]; words?: StoryWords; sequences?: Record<string, Sequence> }
+export interface StoryCode { hooks?: AnyHook[]; words?: StoryWords; sequences?: Record<string, Sequence> }
+export interface StoryFolder extends StoryCode { definitions: { data: unknown; source?: string }[] }
+/** The code of a story from several layers, from below to above. At the same name the upper one wins. */
+export function layCode(layers: readonly StoryCode[]): StoryCode {
+  if (layers.length < 2) return layers[0] ?? {}
+  return layers.reduce((below, above) => {
+    const hooks = [...(below.hooks ?? []).filter((it) => !above.hooks?.some((o) => o.name === it.name)), ...(above.hooks ?? [])]
+    const [a, b] = [below.words ?? {}, above.words ?? {}]
+    const both = <T,>(one?: T, two?: T): T => ({ ...one, ...two }) as T
+    const words: StoryWords = {
+      ...a, ...b, facts: both(a.facts, b.facts), effects: both(a.effects, b.effects), actions: both(a.actions, b.actions), events: both(a.events, b.events),
+      interactions: [...new Set([...a.interactions ?? [], ...b.interactions ?? []])], ...(a.gestures || b.gestures ? { gestures: [...new Set([...a.gestures ?? [], ...b.gestures ?? []])] } : {}),
+    }
+    return { hooks, words, sequences: { ...below.sequences, ...above.sequences } }
+  })
+}
 
 /** The items of all stories, for the rules. `known`: definitions the rules have already. */
 export function itemsOfStories(folders: Record<string, StoryFolder>, known: readonly { data: unknown }[]): ContentPack {

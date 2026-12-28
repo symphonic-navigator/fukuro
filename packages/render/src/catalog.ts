@@ -99,6 +99,8 @@ export type Asset = LandAsset | DeckAsset | StairsAsset | WallAsset | PropAsset 
 
 type AssetOf<G extends Asset['group']> = G extends 'wall' | 'door' ? WallAsset : G extends 'floor' ? FloorAsset : G extends 'figure' ? FigureAsset : G extends 'land' ? LandAsset : G extends 'deck' ? DeckAsset : G extends 'stairs' ? StairsAsset : PropAsset
 
+/** Lists of assets with those of a game on top: at the same ID the one of the game counts. */
+export const withOwn = (lists: readonly Asset[][], own: Asset[]): Asset[][] => { const ids = new Set(own.map((it) => it.id)); return [...lists.map((list) => list.filter((it) => !ids.has(it.id))), own.filter((it, i) => own.findIndex((o) => o.id === it.id) === i)] }
 export class Catalog {
   readonly assets: ReadonlyMap<string, Asset>
   constructor(...lists: Asset[][]) {

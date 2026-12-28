@@ -3,7 +3,7 @@ import { setUiScale, uiHeight, uiScale, type Control } from '@fukuro/ui'
 import game from 'virtual:game'
 import gameCode from 'virtual:game-code'
 import { lookProblems, ownLines } from './own-looks.ts'
-import definitions from 'virtual:rules-data'
+import written from 'virtual:rules-data'
 import { HERO_KINDS } from '@fukuro/rules-data'
 import ownMusic from 'virtual:music'
 import steps from 'virtual:saves'
@@ -14,12 +14,12 @@ import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
 import { begin, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
-import { faultsOfLines, openCode, type Part } from '@fukuro/game'
+import { faultsOfLines, openCode, type OpenCode, type Part } from '@fukuro/game'
 import { withGameSettings, type Story } from '@fukuro/story'
 import { sceneView } from './game/scene-view.ts'
 import { expressionNow, isPainted, pictureNow, readCard, type Card, type Likeness } from '@fukuro/portraits'
 import type { Face, Picture } from '@fukuro/ui'
-import { Catalog, Stage, type ActorView, type Hit, type Limits, type Level, type Overlays, type Look, type QualityChoice } from '@fukuro/render'
+import { Catalog, Stage, withOwn, type ActorView, type Hit, type Limits, type Level, type Overlays, type Look, type QualityChoice } from '@fukuro/render'
 import { Album, browserStore, type Store } from './album.ts'
 import { freeKey, placeOf } from './blocks.ts'
 import { Draft, markOf, readDraft } from './draft.ts'
@@ -34,6 +34,7 @@ import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import { chosenIn, Making } from './game/making.ts'
+import { missingMods, missingWords } from './game/save-steps.ts'
 import { readSave, Session, withPictures, type Beginning } from './game/session.ts'
 import { helper, type Helper, type Line } from './game/helper.ts'
 import MindWorker from './game/mind-worker.ts?worker&inline'
@@ -56,10 +57,12 @@ import { Closeup } from './story/closeup.ts'
 import { readRepertoire, setUses, unknownMovement } from './movements.ts'
 import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale, type TaleOptions } from './story/tale.ts'
-import { currentActor, look, looksOf, type AnyCommand } from '@fukuro/rules'
+import { currentActor, lay, look, looksOf, modOf, type AnyCommand } from '@fukuro/rules'
 import type { Workshop } from './workshop.ts'
 
-export const rules: GameRules = { definitions, items: itemsOfStories(stories, definitions), experience: game.experience }
+/** What counts in the end, after all layers. */
+const { definitions } = lay(written)
+export const rules: GameRules = { definitions: written, items: itemsOfStories(stories, definitions), experience: game.experience }
 export const content = contentOf(rules)
 let worker: Helper | null = null
 /** A worker thinks and looks for long ways, so that the picture never waits for either. Without one, all of that happens here. */
@@ -67,17 +70,18 @@ const helping = (): Helper => (worker ??= helper(() => new MindWorker() as Line,
 export const library = new Library(stories, content)
 /** The items of the rules, as any story can name them. */
 export const storyThings = itemsForStory(content)
-export const code = openCode(gameCode.code, {
-  has: (name) => Object.hasOwn(gameCode.files, name),
-  file: async (name) => { if (!Object.hasOwn(gameCode.files, name)) throw new Error(`there is no file "${name}" in code/files`); return bytesOf(await gameCode.files[name]!()) },
-})
+/** The code of the game, and that of its mods on top. */
+export const code = gameCode.reduce<OpenCode | undefined>((below, { layer, code: make, files }) => openCode(make, {
+  has: (name) => Object.hasOwn(files, name),
+  file: async (name) => { if (!Object.hasOwn(files, name)) throw new Error(`there is no file "${name}" in code/files`); return bytesOf(await files[name]!()) },
+}, below && { code: below, mod: modOf(layer) }), undefined)!
 const ENGINE_IDS = new Set([...BASE_ASSETS, ...HERO_ASSETS].map((asset) => asset.id))
-/** Things of the game may not take the place of those of the engine, or of each other. */
-export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS, code.assets.filter(({ id }, i, all) => !ENGINE_IDS.has(id) && all.findIndex((it) => it.id === id) === i))
+/** Those of the game and its mods take the place of ours with the same name. */
+export const catalog = new Catalog(...withOwn([BASE_ASSETS, HERO_ASSETS], code.assets))
 let taken: Snapshots | null = null
 /** Small pictures of things and faces, taken once for everybody. */
 export const snapshots = (): Snapshots => (taken ??= new Snapshots(catalog))
-export const isOwn = (asset: string): boolean => !ENGINE_IDS.has(asset)
+export const isOwn = (asset: string): boolean => !ENGINE_IDS.has(asset) || code.assets.some((it) => it.id === asset)
 /** Tells this page apart from others that are open. */
 export const PAGE = Math.random().toString(36).slice(2, 10)
 const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], landmarks: [], map: 'known', passages: [], hills: [], regions: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], triggers: [], shows: [] }
@@ -97,8 +101,10 @@ export type Side = 'log' | 'numbers' | null
 export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; karmic: boolean; speed: number; /** How much faster than usual the party walks outside of fights. */ haste: number; showBlocked: boolean; /** While building a region: what lies beside it. */ showAround: boolean; showGrid: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** How clever those are who stand against the party. */ difficulty: 'easy' | 'normal' | 'hard'; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string; /** How large the interface is. 1: as it was drawn. */ size: number }
 export const DEFAULTS: Settings = { quality: 'auto', limit: 0, karmic: false, speed: 1, haste: 2, showBlocked: false, showAround: true, showGrid: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', difficulty: 'normal', look: '', size: 1 }
 
+/** Those a save needs and this game lacks. A text that cannot be read has none. */
+const modsMissingIn = (text: string) => { try { return missingMods(JSON.parse(text), PLAYED) } catch { return [] } }
 /** The game that is open, as its saves know it. */
-const PLAYED = { id: game.id, version: game.version, steps }
+const PLAYED = { id: game.id, version: game.version, steps, mods: game.mods }
 
 /** Who is on a picture. `asked`: the looks that a leaning asks for. */
 export interface Sitter { id: string; look: Look; face: Face; health?: number | undefined; asked?: readonly string[] | undefined }
@@ -283,7 +289,7 @@ export class Studio {
   conflict: string | null = null
   constructor({ notes = pageStore, about }: { notes?: Notes; about?(): Record<string, unknown> } = {}) {
     this.recorder = new Recorder({ store: notes, id: PAGE, now: () => performance.now(), date: () => new Date(), about: () => ({ ...this.#about(), ...about?.() }), game: () => this.#opened()?.text ?? null })
-    this.backstage = new Backstage(this, content, code, gameCode.files)
+    this.backstage = new Backstage(this, content, code, Object.assign({}, ...gameCode.map((it) => it.files)))
     addChapters(this.parts, (id) => this.backstage.mayOpen(id))
     this.editor.whole = this.#whole
     this.editor.subscribe(() => {
@@ -1017,9 +1023,17 @@ export class Studio {
     this.say(kept ? `Saved as "${name}".` : 'This browser keeps nothing here. Copy the text of the save instead.', !kept)
     return text
   }
-  /** Takes a saved fight or a scene, whatever the text is. */
-  async loadText(text: string): Promise<boolean> {
+  /** A save that was played with mods which are not here. It waits for a yes. */
+  lacking: { words: string; go(): Promise<boolean> } | null = null
+  /** Takes a saved fight or a scene, whatever the text is. `anyway`: also without the mods it was played with. */
+  async loadText(text: string, anyway = false): Promise<boolean> {
     if (text.trimStart().startsWith('{') && text.includes('fukuro-studio-save')) {
+      const missing = anyway ? [] : modsMissingIn(text)
+      if (missing.length > 0) {
+        this.lacking = { words: missingWords(missing), go: () => this.loadText(text, true) }
+        this.#changed()
+        return false
+      }
       const save = readSave(text, content, { ...PLAYED, scene: (file) => this.#sceneOf(file) })
       if (!save.ok) return this.say(save.problems[0]!, true), false
       const saved = readSavedTale(save.tale)

@@ -4,7 +4,7 @@ import { checkContent, CORE, formatIssue } from '@fukuro/rules'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import { rulesPack } from '../src/index.ts'
-import { loadDefinitions } from '../src/node.ts'
+import { CONTENT_DIR, loadDefinitions } from '../src/node.ts'
 
 const root = new URL('../../../', import.meta.url)
 const folder = new URL('docs/cookbook/', root)
@@ -40,6 +40,14 @@ describe.each(recipes)('%s', (name) => {
   it('links to files that exist', () => {
     for (const [, target] of text.matchAll(/\]\(([^)#]+)[^)]*\)/g)) if (!target!.startsWith('http')) expect(existsSync(new URL(target!, folder)), target).toBe(true)
   })
+})
+it('the rulebook stands on its own, without the demo game', () => {
+  expect(checkContent([CORE, rulesPack(loadDefinitions(CONTENT_DIR))]).issues.map(formatIssue)).toEqual([])
+})
+it('changes in the recipes fit what they change', () => {
+  const changes = recipes.flatMap((name) => blocks(read(name)).filter((b) => b.language === 'yaml' && /^change: (?!character)/m.test(b.code)).map((b) => ({ data: parse(b.code) as unknown, source: name, layer: 'a game' })))
+  expect(changes.length).toBeGreaterThan(0)
+  expect(checkContent([CORE, rulesPack([...loadDefinitions(), ...changes])]).issues.map(formatIssue)).toEqual([])
 })
 it('the content in the recipes is valid', () => {
   const examples = recipes.flatMap((name) => blocks(read(name)).filter((b) => b.language === 'yaml' && !b.story && b.code.startsWith('id:')).map((b) => ({ data: parse(b.code) as unknown, source: name })))

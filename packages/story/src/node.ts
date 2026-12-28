@@ -32,12 +32,12 @@ export interface Project { folder: string; content: StoryContent; problems: Prob
 /**
  * Reads all YAML of a folder, "hooks" from its hooks.ts, and its host: the module that the settings name,
  * which exports "host", "casts" and, if it likes, "definitions", or the reference host with the words and casts of the settings.
- * `game`: the settings of the game it belongs to.
+ * `game`: the settings of the game it belongs to. `laid`: its definitions and hooks after mods, in place of those in the folder.
  */
-export async function loadProject(folder: string, game?: GameSettings): Promise<Project> {
-  const definitions = withGameSettings(loadFolder(folder), game)
+export async function loadProject(folder: string, game?: GameSettings, laid?: { definitions: RawDefinition[]; hooks?: AnyHook[] | undefined }): Promise<Project> {
+  const definitions = laid?.definitions ?? withGameSettings(loadFolder(folder), game)
   const settings = definitions.find((d) => (d.data as { id?: string } | null)?.id === 'settings')?.data as { host?: string; vocabulary?: Partial<Vocabulary>; casts?: Record<string, WorldInput> } | undefined
-  const hooks = ((await loadCode(folder, 'hooks.ts'))['hooks'] ?? []) as AnyHook[]
+  const hooks = laid ? laid.hooks ?? [] : ((await loadCode(folder, 'hooks.ts'))['hooks'] ?? []) as AnyHook[]
   let host: Host<any>
   let casts: Record<string, any>
   let known: RawDefinition[] = []

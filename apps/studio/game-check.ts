@@ -1,54 +1,43 @@
 // Do the scenes of a game fit its stories, and can one play them? Says in sentences what is wrong.
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { existsSync } from 'node:fs'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { joined, journeyFaults, type Finding, type Scene } from '@fukuro/crpg'
 import { faultsOfLines } from '@fukuro/game'
-import { Catalog } from '@fukuro/render'
+import { Catalog, withOwn } from '@fukuro/render'
+import type { Cover } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
-import { definitionsOf } from '@fukuro/rules-data/node'
-import { withGameSettings } from '@fukuro/story'
-import { loadFolder } from '@fukuro/story/node'
+import { laidDefinitions } from '@fukuro/rules-data/node'
 import { codeIn } from './code-folder.ts'
-import type { GameFolder } from './game-folder.ts'
+import { placesIn, type GameFolder } from './game-folder.ts'
 import { interfaceIn, lookNames } from './interface-folder.ts'
-import { musicFolderProblems, scriptsIn } from './music-folder.ts'
+import { layFiles } from './layers.ts'
+import { musicFolderProblems, recordingsIn, scriptsIn } from './music-folder.ts'
 import { movementFiles } from './movements-plugin.ts'
 import { oldCopies } from './parts-folder.ts'
 import { readRepertoire } from './src/movements.ts'
-import { readScenes } from './scenes-folder.ts'
+import { picturesIn } from './maps-plugin.ts'
+import { layScenes, readScenes } from './scenes-folder.ts'
 import { among, checkScene, factionsIn, scenesIn } from './src/scene-check.ts'
 import { readScene } from './src/scene-file.ts'
-import { itemsOfStories, Library, type StoryFolder } from './src/story/library.ts'
-import { storyNames } from './stories-plugin.ts'
-
-async function readStories({ stories: dir, settings }: GameFolder): Promise<Record<string, StoryFolder>> {
-  const folders: Record<string, StoryFolder> = {}
-  for (const name of storyNames(dir)) {
-    const folder: StoryFolder = { definitions: withGameSettings(loadFolder(join(dir, name), dir), settings) }
-    for (const part of ['hooks', 'words', 'sequences'] as const) {
-      const file = join(dir, name, `${part}.ts`)
-      if (existsSync(file)) Object.assign(folder, { [part]: (await import(/* @vite-ignore */ pathToFileURL(file).href) as Record<string, unknown>)[part] })
-    }
-    folders[name] = folder
-  }
-  return folders
-}
+import { itemsOfStories, Library } from './src/story/library.ts'
+import { readStories } from './stories-folder.ts'
 
 /** Everything of a game that its scenes need: definitions, stories, code and assets. */
 export async function openGame(game: GameFolder) {
-  const folders = await readStories(game)
-  const definitions = definitionsOf(game)
+  const { folders, covers: told, faults } = await readStories(game)
+  const { definitions, covers: said } = laidDefinitions(game)
   const content = rulesContent(definitions, itemsOfStories(folders, definitions))
   const library = new Library(folders, content)
-  const code = await codeIn(game.code)
+  const code = await codeIn(placesIn(game, 'code'))
   const engine = new Set(BASE_ASSETS.map((asset) => asset.id))
-  const own = code.assets.filter(({ id }, i, all) => !engine.has(id) && all.findIndex((it) => it.id === id) === i)
-  const catalog = new Catalog(BASE_ASSETS, own)
-  const assets = new Set([...engine, ...own.map((asset) => asset.id)])
+  const catalog = new Catalog(...withOwn([BASE_ASSETS], code.assets))
+  const assets = new Set(catalog.assets.keys())
   const factions = (scene: Scene) => factionsIn(scene, library)
-  const scenes = readScenes(game.scenes)
+  const { things: scenes, ...laid } = layScenes(placesIn(game, 'scenes'))
+  const others = [laid, layScenes(placesIn(game, 'music'), 'music'), layFiles(placesIn(game, 'music'), 'music', recordingsIn), layScenes(placesIn(game, 'movements'), 'movements'), layFiles(placesIn(game, 'maps'), 'maps', picturesIn)]
+  /** Who covers whom, in the order of the layers of the rules, the stories and the files. */
+  const covers: Cover[] = [...said, ...told, ...others.flatMap((it) => it.covers.filter(({ id }) => id !== 'movements/uses'))]
+  // A map shows a scene and has its name, whoever drew it.
+  faults.push(...others.slice(0, -1).flatMap((it) => it.faults.filter((text) => !text.startsWith('movements/uses:'))))
   /** A scene by the name of its file, ready to be looked at from above or fought through. */
   const scene = (name: string): Scene => joined(written(name), written)
   const written = (name: string): Scene => {
@@ -57,18 +46,18 @@ export async function openGame(game: GameFolder) {
     if (!read.ok) throw new Error(`scenes/${name}.yaml: ${read.problem}`)
     return read.scene
   }
-  return { folders, content, library, code, engine, catalog, assets, factions, scenes, scene }
+  return { folders, content, library, code, engine, catalog, assets, factions, scenes, scene, covers, faults }
 }
 /** Something the inspection of a scene has found. `line` is how people read it. */
 export interface Found extends Finding { scene: string; line: string }
 /** `found`: hears of everything an inspection finds, as data. `hint`: hears of what may be meant that way. */
 export async function sceneProblems(game: GameFolder, hint: (text: string) => void = () => undefined, found: (it: Found) => void = () => undefined): Promise<string[]> {
-  const { content, library, code, engine, catalog, scenes: sceneFiles } = await openGame(game)
-  const codeProblems = [...code.problems, ...code.assets.filter(({ id }) => engine.has(id)).map(({ id }) => `code: the engine has an asset "${id}" already.`)]
+  const { content, library, code, catalog, scenes: sceneFiles, faults } = await openGame(game)
+  const codeProblems = [...faults, ...code.problems]
 
-  const scripts = await scriptsIn(game.music)
+  const scripts = await scriptsIn(placesIn(game, 'music'))
 
-  const others = scenesIn(() => sceneFiles, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }, lookNames(game.looks))
+  const others = scenesIn(() => sceneFiles, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }, lookNames(placesIn(game, 'looks')))
   const journeys = Object.entries(library.folders).flatMap(([name, { definitions }]) => definitions.flatMap(({ data, source }) => journeyFaults(data, others, source ? `stories/${source.replaceAll('\\', '/')}` : `stories/${name}`)))
   const problemsOf = (scene: Scene, name: string): string[] => checkScene(scene, { content, library, catalog, scripts, code, scenes: others }, name).flatMap(({ line: text, ...it }) => {
     const line = `scenes/${name}.yaml: ${text}`
@@ -79,9 +68,9 @@ export async function sceneProblems(game: GameFolder, hint: (text: string) => vo
   })
   const scenes = Object.keys(sceneFiles)
   for (const screen of code.screens) if (screen.scene !== undefined && !scenes.includes(screen.scene)) codeProblems.push(`code: the screen "${screen.name}" wants the scene "${screen.scene}", which is not there.${among(scenes)}`)
-  const own = interfaceIn(game.looks, new Set(content.ofKind('item').map((it) => it.id.slice('item.'.length))))
-  for (const text of oldCopies(game.code)) hint(text)
-  return [...codeProblems, ...own.problems, ...faultsOfLines(own.lines, code), ...journeys, ...musicFolderProblems(game.music, scripts), ...readRepertoire(movementFiles(game.movements)).problems.map((line) => `movements/${line}`), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
+  const own = interfaceIn(placesIn(game, 'looks'), new Set(content.ofKind('item').map((it) => it.id.slice('item.'.length))))
+  for (const { dir } of placesIn(game, 'code')) for (const text of oldCopies(dir)) hint(text)
+  return [...codeProblems, ...own.problems, ...faultsOfLines(own.lines, code), ...journeys, ...(await Promise.all(placesIn(game, 'music').map(async ({ dir }) => musicFolderProblems(dir, await scriptsIn(dir))))).flat(), ...readRepertoire(movementFiles(placesIn(game, 'movements'))).problems.map((line) => `movements/${line}`), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
     const read = readScene(text, content)
     return (read.ok ? problemsOf(read.scene, name) : [read.problem]).map((problem) => `scenes/${name}.yaml: ${problem}`)
   })]

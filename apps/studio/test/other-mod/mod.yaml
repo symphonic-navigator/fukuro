@@ -1,0 +1,8 @@
+# A mod for the second game. ../layers.test.ts lays it on top.
+id: brass
+name: Brass and Steam
+doc: Louder guns, a warmer night, and a gatekeeper with manners.
+version: 0.2.0
+games: [other-game]
+# These count above whatever the game and its stories say.
+settings: { night: all, noise: { steps: 40 } }

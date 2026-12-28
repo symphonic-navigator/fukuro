@@ -40,9 +40,11 @@ export function PartPage({ studio, id, part, instead }: { studio: Studio; id: st
   const party = partyOf(studio)
   const { data, orders } = sheetOf(studio, part.id, party)
   const Show = part.show
+  // The page of a mod breaks: then that of the game shows, and if that breaks too, ours.
+  const under = part.below ? <PartPage studio={studio} id={id} part={part.below} instead={instead} /> : instead
   return (
     <PageHosts value={host}>
-      <Safe name={`the part "${part.id}"`} calls={studio.backstage.calls} instead={instead ?? <div className="g-page" data-page="broken"><section className="g-scroll"><p>This page has broken off. The game goes on without it.</p></section><Foot studio={studio} plain /></div>}>
+      <Safe name={`the part "${part.id}"`} calls={studio.backstage.calls} instead={under ?? <div className="g-page" data-page="broken"><section className="g-scroll"><p>This page has broken off. The game goes on without it.</p></section><Foot studio={studio} plain /></div>}>
         <Show data={data} orders={orders} game={studio.backstage.view()} party={party} selected={id} select={(to) => desk.select(to)} open={(page) => goTo(studio, page)} chosen={desk.chosen} choose={(key) => desk.choose(key)} change={studio.backstage.change} every={studio.backstage.every} />
       </Safe>
     </PageHosts>
