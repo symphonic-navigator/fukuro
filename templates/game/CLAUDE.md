@@ -11,6 +11,7 @@ A game made with the Fukuro engine, which lies in `__ENGINE__`. If it is not the
    - a new story folder: `start-a-story.md`; `stories/beginning` with `scenes/first-scene.yaml` is the smallest one that works
    - `add-a-dialogue.md`, `add-a-quest.md`, `ask-for-a-skill-check.md`, `find-out-why.md`
    - its own title, intro or credits: `add-a-screen.md`
+   - how the interface looks and what its pages show: `bring-your-own-look.md`, `replace-a-page.md`, `add-a-page-to-a-game.md`, `add-a-line-to-a-page.md`
    - every field, condition and effect: `__ENGINE__/docs/authoring/story.md`
 4. Build the smallest playable piece first, then show it, then more.
 5. `pnpm story stamp stories/<name>`, then `pnpm check`. Every quest has to be proven. Add a playthrough for each way the authors have told.

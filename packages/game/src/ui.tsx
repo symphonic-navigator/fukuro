@@ -30,7 +30,7 @@ export const Who = () => <>{useHost().who()}</>
 /** The portrait of somebody: as wide as its place, or `size` units wide. A line of text is about 1.5 units high. */
 export function Face({ id, framed = false, size }: { id: string; framed?: boolean; size?: number }) {
   const face = useHost().face(id, framed)
-  return size === undefined ? <>{face}</> : <span className="g-face" style={{ width: `calc(${size} * var(--u))` }}>{face}</span>
+  return size === undefined ? <>{face}</> : <span className="g-sized" style={{ width: `calc(${size} * var(--u))` }}>{face}</span>
 }
 /** Lines that stand in interface/lines.yaml for this place. Nothing, if there are none. */
 export function Lines({ at, about }: { at: string; about: string }) {

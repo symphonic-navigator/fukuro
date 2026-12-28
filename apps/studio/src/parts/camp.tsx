@@ -14,7 +14,7 @@ export default definePart({
       const why = noSwap !== null ? null : p.because
       const fixed = noSwap !== null || p.because !== null
       return (
-        <button key={p.id} type="button" data-person={p.id} data-with={p.along || undefined} data-deed={fixed ? '' : p.along ? 'Send home' : 'Bring along'} aria-disabled={fixed || undefined} title={why ? upper(why) : `${p.along ? 'Send home' : 'Bring along'}: ${p.name}`} onClick={() => { if (noSwap === null) orders.swap(p.id) }}>
+        <button key={p.id} type="button" data-person={p.id} data-with={p.along || undefined} data-deed={fixed ? '' : p.along ? 'Send home' : 'Bring along'} aria-disabled={fixed || undefined} title={noSwap !== null ? `Nobody can change places now: ${noSwap}` : why ? upper(why) : `${p.along ? 'Send home' : 'Bring along'}: ${p.name}`} onClick={() => { if (noSwap === null) orders.swap(p.id) }}>
           <Face id={p.id} framed />
           <b>{p.name}</b>
           <Bar value={p.health} color={p.health > 0.5 ? undefined : p.health > 0.25 ? '#f0c35a' : '#ef6a55'} />
@@ -28,7 +28,7 @@ export default definePart({
     return (
       <Page name="camp">
         <section>
-          <Heading sub={noSwap !== null && people.some((p) => !p.along) ? `Nobody can change places now: ${noSwap}.` : 'A press on a face sends them home, or brings them along.'}>Who comes along?</Heading>
+          <Heading sub={noSwap !== null ? (people.some((p) => !p.along) ? `Nobody can change places now: ${noSwap}.` : 'Everybody comes along.') : 'A press on a face sends them home, or brings them along.'}>Who comes along?</Heading>
           <div className="g-people">{people.map(card)}</div>
         </section>
         <aside className="g-rest">

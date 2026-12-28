@@ -56,7 +56,7 @@ Use this when a game should show a page of the book its own way: the companions 
 
    `useState`, `useEffect` and the others come from `@fukuro/game/react`.
 5. Say what a press does, on every element that can be pressed: `data-deed="Send home"` stands at the bottom of the page, `data-ui-start` marks where the light begins, `data-ui-key="y"` gives a button the key Y. The arrow keys and the cross of a controller go to whatever lies in that direction, wherever you put it.
-6. Lay it out with styles of your own, in the file of the page, and add them to `css` in `code/index.ts`:
+6. Lay it out with styles of your own: a text in the file of the page, which `code/index.ts` puts into `css`. With `import camp, { STYLE } from './parts/camp.tsx'` that is `defineCode(() => ({ parts: [camp], css: STYLE }))`.
 
    ```tsx
    export const STYLE = `
@@ -69,6 +69,17 @@ Use this when a game should show a page of the book its own way: the companions 
 
    Measure in `var(--u)`: it grows with **Settings, Size**. A line of text is about 1.5 high, and the book is about 100 wide on a large screen. `[data-room~=narrow]`, `slim`, `tight` (one column, a phone held upright) and `low` are for small screens. Colors: `--lamp`, `--glow`, `--text`, `--soft`, `--good`, `--bad`, `--line`.
 
+   Lines between things, as in a constellation or a family tree: give each thing a place in percent, and draw behind them in the same measure. Nothing has to be measured then, at any size:
+
+   ```tsx
+   <div className="my-stars">
+     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{pairs.map(([a, b], i) => <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} vectorEffect="non-scaling-stroke" />)}</svg>
+     {stars.map((it) => <button key={it.id} type="button" style={{ left: `${it.x}%`, top: `${it.y}%`, translate: '-50% -50%' }}>…</button>)}
+   </div>
+   ```
+
+   A portrait is higher than it is wide. Round: `.my-stars .g-face { aspect-ratio: 1; border-radius: 50%; }`.
+
    The pennant, the key and the place in the wheel stay. Another name and symbol: `page: { name: 'Stars', glyph: 'star' }` in `definePart`.
 
 7. Keep up with ours. The second line of a copy says what it was made from. `pnpm check` tells you when ours has changed since. Your copy still works. Look at what is new with `git log -p -- apps/studio/src/parts/camp.tsx` in the engine, take over what you like, and write the number from the message into that second line.
@@ -77,7 +88,8 @@ Use this when a game should show a page of the book its own way: the companions 
 
 - `pnpm check` in the game.
 - `pnpm dev`: open the page, do everything on it with the mouse, then with arrow keys and Enter alone. Then **Settings, Size** at 200 %, and a window as small as a phone.
-- `pnpm play` shows it as players will have it.
+- For `camp` somebody has to wait at home, and swapping has to be allowed. In a scene to try it in: `swap: anywhere`, and `reserve: true` on a hero ([let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md)).
+- `pnpm play` shows it as players will have it. Run `pnpm check` first: packing does not look for mistakes. A script that takes pictures finds the finished game in a frame of the page (`page.frames()` in Playwright); in `pnpm dev` there is none.
 
 ## Pitfalls
 
