@@ -29,6 +29,9 @@ export function Reacting({ studio, question }: { studio: Studio; question: Quest
   const heard = (act: () => void) => () => { if (performance.now() - since.current >= DEAF) act() }
   useEffect(() => { if (cause) studio.stage?.focus(cause) }, [studio, cause])
   useEffect(() => { commander.consider(on.who); return () => commander.consider(null) }, [commander, on.who])
+  // The die takes room where there was none: whatever is chosen stays in the picture.
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (desk.chosen) list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }) }, [desk.chosen])
   const reply = (id: string) => heard(() => void session.reply(id))
   const later = (to: typeof mode) => session.setReaction(on.who, on.reaction, { mode: to })
   const face = (id: string): ReactNode => (shown.creatures[id] ? <FaceOf studio={studio} person={personOf(shown, id)} /> : null)
@@ -41,7 +44,7 @@ export function Reacting({ studio, question }: { studio: Studio; question: Quest
       <div className="g-reacting-text" data-ui-scroll>
         {words(about['effect']) && <p>{words(about['effect'])}</p>}
         {victims.some((v) => v.harm > 0 || v.saves !== null) && <ul className="g-victims">{victims.map((v) => <VictimLine key={v.who} victim={v} studio={studio} />)}</ul>}
-        <div className="g-offers" role="listbox" aria-label="What you can do">
+        <div className="g-offers" ref={list} role="listbox" aria-label="What you can do">
           {offers.map((it, i) => (
             <button type="button" key={it.id} role="option" aria-selected={it === on} className="ui-row g-offer" data-about={it.id} data-first={i === 0 ? '' : undefined} onClick={() => desk.choose(it.id)} onDoubleClick={reply(it.id)}>
               <span className="g-offer-face">{face(it.who)}</span><span className="words"><b>{name(it.who)}: {it.name}</b><span>{it.good}</span><small>Costs: {costOfOffer(it)}</small></span><Odds offer={it} />
