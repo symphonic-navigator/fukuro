@@ -5,12 +5,12 @@ import type { Draft } from './draft.ts'
 import type { AnyHook, HookReader } from './hooks.ts'
 import { keyOf } from './names.ts'
 import { refsOf, refsOfEffect } from './refs.ts'
-import type { Effect, HookUse } from './schema.ts'
+import type { Condition, Effect, HookUse } from './schema.ts'
 
 export const covers = (content: StoryContent, declared: readonly string[], id: string): boolean =>
   declared.some((d) => d === id || keyOf(d) === keyOf(id) || content.members(d).includes(id))
 
-function readerFor<W>(hook: AnyHook, params: unknown, r: Reader<W>): HookReader<any> {
+function readerFor<W>(hook: AnyHook, params: unknown, r: Reader<W>, asked: (condition: Condition) => void): HookReader<any> {
   const { content } = r
   const allow = (id: string) => {
     if (!covers(content, hook.reads, id)) throw new Error(`it looks at ${id}, but "reads" does not say so`)
@@ -26,6 +26,7 @@ function readerFor<W>(hook: AnyHook, params: unknown, r: Reader<W>): HookReader<
     },
     test(condition) {
       for (const ref of refsOf(condition)) allow(ref.id)
+      asked(condition)
       return evaluate(condition, r).met
     },
     held(id) {
@@ -50,7 +51,7 @@ export function runHook<W, T>(draft: Draft<W>, use: HookUse, at: AnyHook['at'], 
   }
   if (hook.at !== at) return null
   try {
-    return run(hook, readerFor(hook, hook.params.parse(use.params), r))
+    return run(hook, readerFor(hook, hook.params.parse(use.params), r, (condition) => draft.engine.asked?.(use, condition)))
   } catch (error) {
     draft.problem('hook-failed', `The hook "${use.hook}" was skipped: ${error instanceof Error ? error.message : String(error)}.`, use.hook)
     return null
