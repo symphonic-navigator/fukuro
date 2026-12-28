@@ -1,0 +1,24 @@
+id: hero.fighter
+name: Brana
+text: Human fighter with a greatsword. Strong, armored, straightforward.
+ancestry: ancestry.human
+alignment: NG
+class: class.fighter
+scores: { str: 16, dex: 13, con: 14, int: 10, wis: 12, cha: 8 }
+freeScore: str
+choices:
+  bonus-feat: { 1: [feature.cleave], 2: [feature.improved-initiative], 4: ["feature.weapon-specialization:item.greatsword"] }
+  weapon-training: { 5: [feature.weapon-training-heavy-blades] }
+feats: { 1: [feature.power-attack, "feature.weapon-focus:item.greatsword"], 3: [feature.toughness], 5: [feature.dodge] }
+raised: { 4: [str] }
+skills: [climb, intimidate, swim]
+equipment:
+  - { item: item.greatsword, until: 1 }
+  - { item: item.greatsword, masterwork: true, from: 2, until: 2 }
+  - { item: item.greatsword, enhancement: 1, from: 3 }
+  - { item: item.chainmail, until: 1 }
+  - { item: item.breastplate, from: 2, until: 3 }
+  - { item: item.full-plate, from: 4 }
+  - { item: item.shortbow }
+looks: { figure: figure.person-woman, voice: brana, skin: "#e0ab88", hair: "#8a3b1c", style: sidecut, eyes: "#6f7f8c", iris: ringed, outfit: leather, cloth: "#46302a", trim: "#a9adb3",
+  shape: "height 179, age 31, freckles 0.6, build 0.12, weight 0.1, muscle 1.1, shoulders 0.6, jawWidth 0.4, cheekbones 0.7, browHeight -0.3, browAngle 0.5, eyeTilt 0.4, smile -0.8, bare 0.4" }

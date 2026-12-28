@@ -1,7 +1,6 @@
 // Chairs, benches and who sits on them.
 import { describe, expect, it } from 'vitest'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { groundOf, prepare, sceneFaults, SceneSchema, sceneWorld, seatFor, seatOf, seatsOf, type Footprint, type Land } from '../src/index.ts'
 
 const content = loadRules()

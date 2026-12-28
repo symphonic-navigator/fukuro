@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ContentPack } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
-import { hero, rulesContent } from '../../src/index.ts'
+import { rulesContent } from '../../src/index.ts'
+import { hero } from '../../src/node.ts'
 import { definitionsOf, loadDefinitions } from '../../src/node.ts'
 
 const [TIDE, GOOD, LAW] = ['leaning.sun-and-moon', 'leaning.good-and-evil', 'leaning.law-and-chaos'] as const

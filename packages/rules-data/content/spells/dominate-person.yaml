@@ -6,3 +6,4 @@ target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", only: [huma
 save: { type: will, effect: negates }
 apply: [{ feature: feature.dominated, duration: { hours: "24 * caster.level" } }]
 spell: { lists: { wizard: 5 }, school: enchantment, descriptors: [compulsion, mind-affecting], resistance: true }
+glyph: eye-spell

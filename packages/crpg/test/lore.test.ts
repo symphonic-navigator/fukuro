@@ -1,8 +1,7 @@
 // What the party knows about creatures, in the log and in stories.
 import { describe, expect, it } from 'vitest'
 import type { GameEvent } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe as inWords, openStory, prepare, groundOf, SceneSchema, sceneWorld, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()

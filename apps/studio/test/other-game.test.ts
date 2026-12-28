@@ -1,21 +1,26 @@
 // A second game, quite unlike the first. It keeps the engine honest: what works here belongs to no game in particular.
-// "Not yet" says what a game cannot do so far. Whoever makes it possible turns the test round.
 import { spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { begin, beginsAt, coins, playOut, prepare, runSettingsOf, storyWorld, type Scene } from '@fukuro/crpg'
+import { BASE_ASSETS } from '@fukuro/assets-base'
+import { Catalog } from '@fukuro/render'
 import type { OpenScripts } from '@fukuro/game/scripts'
 import { addItem, change, checkContent, CORE, equip, execute, formatIssue, look, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
-import { HERO_KINDS, rulesContent, rulesPack } from '@fukuro/rules-data'
+import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
 import { loadProject } from '@fukuro/story/node'
 import { openGame } from '../game-check.ts'
 import { ENGINE, gameFolder } from '../game-folder.ts'
 import { sceneView } from '../src/game/scene-view.ts'
 import { Making } from '../src/game/making.ts'
-import { shapeOf } from '../src/game/looks.ts'
+import { artOf } from '../src/game/item-looks.ts'
+import { lookOf, shapeOf } from '../src/game/looks.ts'
+import { symbolOfAction, symbolOfClass, symbolOfEffect } from '../src/game/symbols.ts'
+import { lookFaults } from '../src/look-check.ts'
+import { thingsToPlace } from '../src/things.ts'
 import { Library } from '../src/story/library.ts'
 import { readStories } from '../stories-folder.ts'
 import { readScene } from '../src/scene-file.ts'
@@ -129,13 +134,48 @@ describe('its own scripts', () => {
   })
 })
 
-describe('not yet', () => {
-  it('hero kinds of its own: "New game" wants the classes of the engine', () => {
+describe('its own people and looks', () => {
+  it('"New game" offers its own way to begin, and nothing of the engine', () => {
     const chosen = { ...scene, creatures: scene.creatures.map((c) => (c.key === 'one' ? { ...c, chosen: true } : c)) }
-    const making = new Making(chosen, { content, kinds: HERO_KINDS, changed: () => {}, done: () => {} })
-    expect(() => making.scene).toThrow('there is no class or path "class.fighter"')
+    const ends: (Scene | null)[] = []
+    const making = new Making(chosen, { content, changed: () => {}, done: (it) => ends.push(it) })
+    expect(making.kinds.map((it) => it.name)).toEqual(['Stoker'])
+    expect([making.left, making.wrong]).toEqual([0, null])
+    making.begin()
+    expect(ends[0]!.creatures.find((c) => c.key === 'one')!.hero).toMatchObject({ ancestry: 'ancestry.tidefolk', classes: [{ id: 'class.stoker', level: 1 }], looks: { outfit: 'leather', cloth: '#5a3a22' } })
   })
-  it('a look of its own for a weapon: a glove is drawn as a sword', () => {
-    expect(shapeOf('item.storm-glove', content)).toBe('sword')
+  it('the Studio offers its people, creatures and things', () => {
+    const things = thingsToPlace({ content, catalog: new Catalog(BASE_ASSETS), story: null, level: 1 })
+    expect(things.filter((it) => it.group === 'Heroes').map((it) => it.name)).toEqual(['Ada'])
+    const without = rulesContent(definitionsOf(gameFolder(dir)).filter((it) => idOf(it) !== 'hero.ada'), scripts.pack)
+    expect(thingsToPlace({ content: without, catalog: new Catalog(BASE_ASSETS), story: null, level: 1 }).filter((it) => it.group === 'Heroes').map((it) => it.name)).toEqual(['Stoker'])
+  })
+  it('a scene names its people, and says who there is if nobody has the name', () => {
+    expect(scene.creatures[0]!.hero).toMatchObject({ name: 'Ada', classes: [{ id: 'class.stoker', level: 1 }] })
+    expect(readScene('name: X\nsize: [8, 8]\ncreatures: [{ key: a, hero: fighter 1, at: [1, 1] }]', content)).toMatchObject({ ok: false, problem: expect.stringContaining('There are: ada.') })
+  })
+  it('a glove is a weapon in an empty hand, with its own sign, picture and glow', () => {
+    expect([shapeOf('item.storm-glove', content), artOf('item.storm-glove', content), artOf('item.rivet-gun', content)]).toEqual(['nothing', 'gloves', 'light-crossbow'])
+    expect(symbolOfAction(content.action('action.let-the-storm-go'), content).glyph).toBe('bolt')
+    expect([symbolOfClass('class.stoker', content), symbolOfEffect('feature.stored-storm', false, content).glyph]).toEqual(['flame', 'bolt'])
+    const { state, ids } = prepare(scene, content, { seed: 1 })
+    expect(look(state, content, (w) => lookOf(w, ids['one']!))).toMatchObject({ asset: 'figure.person-woman', clothes: 'leather', hair: '#8a3b1c' })
+    expect(look(state, content, (w) => lookOf(w, ids['hound']!))).toMatchObject({ asset: 'figure.beast', fur: '#2b2624' })
+  })
+  it('a word that nobody can draw is said, with the one that was meant', () => {
+    const catalog = new Catalog(BASE_ASSETS)
+    expect(lookFaults(content, catalog)).toEqual([])
+    const wrong = [
+      { id: 'item.x', name: 'X', slot: 'weapon', weapon: { training: 'simple', hands: 'one', damage: '1d4', types: ['steam'], crit: [20, 2] }, look: { held: 'swrd', pictur: 'gloves' } },
+      { id: 'item.y', name: 'Y', slot: 'none', look: { picture: 'glovs' } },
+      { id: 'creature.x', under: 'creature.soot-hound', name: 'X', look: { asset: 'figure.beest' } },
+      { id: 'feature.x', name: 'X', kind: 'feat', glyph: 'flme' },
+      { id: 'ancestry.x', name: 'X', size: 'medium', speed: 30, look: { body: { hight: 3 } } },
+    ].map((data) => ({ data }))
+    const said = lookFaults(rulesContent([...definitionsOf(gameFolder(dir)), ...wrong], scripts.pack), catalog)
+    for (const [id, meant] of [['item.x: look.held', 'sword'], ['item.x: look.pictur', 'picture'], ['item.y', 'gloves'], ['creature.x', 'figure.beast'], ['feature.x: glyph', 'flame'], ['ancestry.x', 'height']] as const) {
+      expect(said.some((it) => it.startsWith(id) && it.includes(`did you mean "${meant}"`)), `${id} in\n${said.join('\n')}`).toBe(true)
+    }
+    expect(problemsWith({ id: 'hero-kind.x', name: 'X', text: 'X.', class: 'class.stoker', scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, freeScore: 'dex', skills: ['engins'] })).toContain('did you mean "engines"')
   })
 })

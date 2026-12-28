@@ -15,3 +15,4 @@ saves: { fort: 1, ref: 1, will: 3 }
 attacks: [{ name: Incorporeal Touch, damage: "0", types: [negative], touch: true, features: [feature.strength-drain] }]
 features: [feature.darkvision, feature.natural-weapons, feature.undead-traits, feature.incorporeal, feature.channel-resistance-2, feature.dodge]
 skills: { stealth: 6, perception: 7 }
+look: { asset: figure.humanoid, ghost: true, skin: "#1b1430", cloth: "#1b1430", eyes: "#c08bff", arms: 1.2, height: 1.1 }

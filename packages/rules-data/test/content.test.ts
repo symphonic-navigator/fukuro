@@ -2,8 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { actionsOf, castable, fullAttack, mainWeapon, previewAttack, sizeOf, space, spellbooks, type HeroSpec, type ItemSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
-import { hero } from '../src/index.ts'
-import { loadRules } from '../src/node.ts'
+import { hero, loadRules } from '../src/node.ts'
 
 const content = loadRules()
 /** A hero at (2,2), an enemy beside it that can take a lot, and room for more. */

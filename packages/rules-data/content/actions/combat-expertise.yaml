@@ -4,3 +4,4 @@ text: "-1 on melee attacks and maneuvers, +1 dodge bonus to AC; more with a high
 cost: free
 target: { kind: self }
 toggle: feature.combat-expertise-stance
+glyph: duel

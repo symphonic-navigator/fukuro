@@ -1,18 +1,18 @@
 import { prepare, SceneSchema } from '@fukuro/crpg'
 import { look, newGame, type HeroSpec } from '@fukuro/rules'
-import { hero, rulesContent } from '@fukuro/rules-data'
-import { loadDefinitions, loadRules } from '@fukuro/rules-data/node'
+import { rulesContent } from '@fukuro/rules-data'
+import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { expect, it } from 'vitest'
 import { anybody, chanceFrom, HAIRS } from '../src/game/anybody.ts'
 import { readShape } from '@fukuro/body'
-import { lookOf, lookOfKind, PEOPLE, voiceOf } from '../src/game/looks.ts'
+import { lookOf, lookOfKind, peopleIn, voiceOf } from '../src/game/looks.ts'
 
 const content = loadRules()
 function seen(name: string, more: Partial<HeroSpec> = {}, kind: 'fighter' | 'wizard' | 'rogue' = 'rogue') {
   const scene = SceneSchema.parse({ name: 'Jetty', size: [8, 8], creatures: [{ key: 'one', hero: { ...hero(kind, 1, name), ancestry: 'ancestry.human', ...more }, at: [1, 1] }] })
   const { state, ids } = prepare(scene, content)
   const looks: Record<string, unknown> & { asset: string } = look(state, content, (w) => lookOf(w, ids['one']!))
-  return Object.assign(looks, { voice: voiceOf(state.creatures[ids['one']!]) })
+  return Object.assign(looks, { voice: voiceOf(state.creatures[ids['one']!], content) })
 }
 it('people whom nobody has described are somebody all the same, and always the same', () => {
   expect(seen('Ute').asset).toMatch(/^figure\.person-/)
@@ -45,7 +45,7 @@ it('nobody in the party of the engine is drawn', () => {
   for (const kind of ['fighter', 'rogue', 'cleric', 'wizard']) for (const level of [1, 5]) {
     const one = hero(kind, level)
     expect(seen(one.name, one).asset).toMatch(/^figure\.person-/)
-    expect(PEOPLE[one.name], one.name).toBeDefined()
+    expect(peopleIn(content).get(one.name), one.name).toBeDefined()
   }
 })
 it('a scene says as much as it wants to about somebody', () => {

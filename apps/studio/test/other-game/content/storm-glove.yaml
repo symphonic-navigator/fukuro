@@ -4,3 +4,5 @@ slot: weapon
 weapon: { training: simple, hands: light, damage: 1d4, types: [electricity], crit: [20, 2] }
 features: [feature.stored-storm]
 price: 900
+# A weapon, and the hand stays empty. In the bag it looks like what it is.
+look: { held: nothing, picture: gloves }

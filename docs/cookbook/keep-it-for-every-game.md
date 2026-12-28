@@ -7,7 +7,7 @@ Use this before you add anything to the engine: a rule, a page, a number, a crea
 | File | What for |
 |---|---|
 | `apps/studio/test/other-game/` | A second game, quite unlike the first. It takes nothing of the engine's content and brings its own people, class, weapons, skill and monster |
-| `apps/studio/test/other-game.test.ts` | Checks it, plays its story and fights its fight. "Not yet" lists what a game cannot do so far |
+| `apps/studio/test/other-game.test.ts` | Checks it, plays its story and fights its fight |
 | `packages/rules-data/content/` | Default content. A game can leave it out, change it or say it anew: [change-what-the-engine-brings.md](change-what-the-engine-brings.md) |
 | `content/`, `scenes/`, `stories/` | The demo game of the engine. No other game gets them |
 
@@ -26,8 +26,7 @@ Use this before you add anything to the engine: a rule, a page, a number, a crea
 2. Choose the default. It is what the rulebook says. Comforts, and rules from elsewhere, are off until a game turns them on.
 3. Ask people two questions, not one: what must the engine be able to do, and what does this game choose?
 4. Let the second game use or change what you have added, and test it in `other-game.test.ts`.
-5. Have you made something from "not yet" possible? Its test fails now. Turn it round and move it up to "a second game".
-6. Have you found something else that a game cannot do? Add it to "not yet", with the message a game gets today.
+5. Have you found something that a game cannot do, and that you will not build now? Add a test under `describe('not yet')`, with the message a game gets today. Whoever makes it possible turns the test round.
 
 ## Check
 
@@ -38,6 +37,6 @@ npx vitest run apps/studio/test/other-game.test.ts
 ## Pitfalls
 
 - Anything that reads files of a game asks for its layers: `placesIn(game, 'scenes')`, not `game.scenes`. Otherwise mods are left out.
-- A table in code with names of our content (`class.fighter`, `/sword/`) works for us and fails for everybody else. Put the property on the definition.
+- A table in code with names of our content (`class.fighter`, `/sword/`) works for us and fails for everybody else. Put the property on the definition. For looks and signs: [say-what-things-look-like.md](say-what-things-look-like.md).
 - Never name something from the second game in the engine either.
 - The second game stays small. It is there to show what is possible, not to be good.

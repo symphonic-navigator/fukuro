@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { knownOf, loreKey, loreSkills, studyOf } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
-import { CONDENSED_SKILLS, hero, rulesContent } from '../src/index.ts'
-import { loadDefinitions, loadRules } from '../src/node.ts'
+import { CONDENSED_SKILLS, rulesContent } from '../src/index.ts'
+import { hero, loadDefinitions, loadRules } from '../src/node.ts'
 
 const old = { id: 'creature.old-ghoul', under: 'creature.ghoul', name: 'Old Ghoul', cr: 4, hitDice: 5, scores: { str: 17 } }
 const content = rulesContent([...loadDefinitions(), { data: old }])

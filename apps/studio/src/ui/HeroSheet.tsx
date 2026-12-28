@@ -1,7 +1,6 @@
 // A hero's build. The rules are checked and said, but nothing is forbidden: this is a sandbox.
 import type { SceneCreature } from '@fukuro/crpg'
-import { ABILITIES, alignmentAt, ALIGNMENTS, assembleProgression, beginsAt, checkBuild, choiceOptions, look, spellbooks, spellLevelIn, splitChoice, usefulSlots, writingLimit, type HeroSpec } from '@fukuro/rules'
-import { hero, HEROES } from '@fukuro/rules-data'
+import { ABILITIES, alignmentAt, ALIGNMENTS, assembleProgression, beginsAt, checkBuild, choiceOptions, look, readyHero, readyHeroes, spellbooks, spellLevelIn, splitChoice, usefulSlots, writingLimit, type HeroSpec } from '@fukuro/rules'
 import { useMemo, useState } from 'react'
 import { optionsAfter } from '../game/level.ts'
 import { content, type Studio } from '../studio.ts'
@@ -42,7 +41,7 @@ export function HeroSheet({ studio, entry, id }: { studio: Studio; entry: SceneC
     <>
       {facts.problems.length > 0 && <ul className="grid gap-1 rounded border border-blood p-2 text-[15px]" aria-label="Against the rules">{facts.problems.map((p, i) => <li key={i}>{p}</li>)}</ul>}
       <Section title="Build" open={false}>
-        <Field label="Ready-made"><Pick label="Ready-made build" value={ready} empty="Take one over" onPick={(kind) => { setReady(''); if (kind) change((h) => { Object.assign(h, { feats: [], skills: {}, spells: {}, ...hero(kind, Math.max(1, Math.min(5, level)), h.name) }); if (!hero(kind, 1).freeScore) delete h.freeScore }) }} options={Object.entries(HEROES).map(([kind, h]) => ({ value: kind, label: kind.replaceAll('-', ' '), title: h.about }))} /></Field>
+        <Field label="Ready-made"><Pick label="Ready-made build" value={ready} empty="Take one over" onPick={(kind) => { setReady(''); if (kind) change((h) => { Object.assign(h, { feats: [], skills: {}, spells: {}, ...readyHero(content, kind, Math.max(1, Math.min(5, level)), h.name) }); if (!readyHero(content, kind, 1).freeScore) delete h.freeScore }) }} options={[...readyHeroes(content)].map(([kind, h]) => ({ value: kind, label: kind.replaceAll('-', ' '), title: h.text }))} /></Field>
         <Field label="Ancestry"><Pick label="Ancestry" value={spec.ancestry} onPick={(v) => change((h) => { h.ancestry = v })} options={byName(content.ofKind('ancestry')).map((a) => ({ value: a.id, label: a.name }))} /></Field>
         <Field label="Alignment"><Pick label="Alignment" value={spec.alignment ?? 'N'} onPick={(v) => change((h) => { h.alignment = v as 'N'; for (const l of content.leanings) if (l.alignment.length > 0) delete h.leanings?.[l.id] })} options={ALIGNMENTS.map((a) => ({ value: a, label: a }))} /></Field>
         {content.leanings.map((l) => (
@@ -74,7 +73,7 @@ export function HeroSheet({ studio, entry, id }: { studio: Studio; entry: SceneC
             </div>
           )
         })}
-        <button className="btn" onClick={() => change((h) => { h.classes.push({ id: content.ofKind('class').find((c) => !h.classes.some((x) => x.id === c.id))?.id ?? 'class.fighter', level: 1 }) })}>Add another class</button>
+        <button className="btn" onClick={() => change((h) => { h.classes.push({ id: content.ofKind('class').find((c) => !h.classes.some((x) => x.id === c.id))?.id ?? h.classes[0]!.id, level: 1 }) })}>Add another class</button>
       </Section>
       <Section title="Abilities and feats" open={false}>
         <div className="grid grid-cols-3 gap-1.5">

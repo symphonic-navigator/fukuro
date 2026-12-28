@@ -11,3 +11,4 @@ hitDie: 10
 bab: 2
 saves: { fort: 0, ref: 0, will: 0 }
 attacks: [{ name: bite, damage: 1d6, types: [piercing] }]
+look: { asset: figure.beast, kind: wolf, size: 0.6, fur: "#2b2624", eyes: "#ff8a3a" }

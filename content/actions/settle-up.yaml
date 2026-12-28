@@ -7,3 +7,4 @@ damage: [{ bonus: 3, type: untyped }]
 handler: end-features
 params: { features: [feature.in-debt], reason: paid }
 worth: 3.5
+glyph: scroll

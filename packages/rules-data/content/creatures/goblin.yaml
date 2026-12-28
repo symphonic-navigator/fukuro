@@ -17,3 +17,4 @@ features: [feature.darkvision, feature.natural-weapons, feature.improved-initiat
 skills: { stealth: 4 }
 equipment: [{ item: item.short-sword }, { item: item.leather }, { item: item.light-shield }, { item: item.shortbow }]
 kind: kind.goblin
+look: { asset: figure.humanoid, height: 0.66, head: 1.45, hunch: 0.5, ears: big, nose: long, skin: "#7d9444", eyes: "#ffdf4a", cloth: "#6b4a2a" }

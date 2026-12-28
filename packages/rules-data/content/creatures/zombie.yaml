@@ -16,3 +16,4 @@ naturalArmor: 2
 attacks: [{ name: Slam, damage: 1d6, types: [bludgeoning], strength: 1.5 }]
 features: [feature.darkvision, feature.natural-weapons, feature.undead-traits, feature.reduction-5-slashing, feature.shambling, feature.toughness]
 traits: [trait.mindless]
+look: { asset: figure.humanoid, hunch: 0.35, bulk: 1.05, skin: "#8a9a78", eyes: "#d8d8c0", cloth: "#5d5648", hair: "#3a352c" }

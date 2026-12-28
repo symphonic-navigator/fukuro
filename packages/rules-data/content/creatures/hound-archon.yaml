@@ -21,3 +21,4 @@ skills: { acrobatics: 9, intimidate: 9, perception: 9, sense-motive: 9, stealth:
 equipment: [{ item: item.greatsword, masterwork: true }]
 kind: kind.celestial
 traits: [trait.guard]
+look: { asset: figure.humanoid, height: 1.12, bulk: 1.2, skin: "#c79a5a", cloth: "#e8e0cc", trim: "#c9a13b", metal: "#d9c27a", eyes: "#9fe0ff", muzzle: true, cloak: "#3f6fa8", armor: medium }

@@ -151,8 +151,8 @@ function Callings({ making }: PageProps) {
   const { kinds, now, stands } = making
   return <>{kinds.map((kind) => (
     <Row key={kind.id} data-first={kind === now ? '' : undefined} on={kind === now} aria-pressed={kind === now} data-deed={kind === now ? '' : 'Choose'} className="g-calling" onClick={() => making.kind(kind.id)}>
-      <Glyph name={symbolOfClass(kind.class)} size="2.4em" />
-      <span className="words"><b>{kind.name}</b><small>{kind.line}</small>{kind === now && <ul>{kind.can.map((it) => <li key={it}>{it}</li>)}</ul>}</span>
+      <Glyph name={symbolOfClass(kind.class, content)} size="2.4em" />
+      <span className="words"><b>{kind.name}</b><small>{kind.text}</small>{kind === now && <ul>{kind.can.map((it) => <li key={it}>{it}</li>)}</ul>}</span>
     </Row>
   ))}
   {stands.length > 0 && <section className="g-slides"><h3>What they stand for</h3>{stands.map((l) => <Choice key={l.id} name={l.name} value={alignmentWord(l, making.choice.alignment)} title={l.text} turn={(by) => making.stand(l, by)} />)}</section>}</>

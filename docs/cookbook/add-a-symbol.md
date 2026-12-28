@@ -9,7 +9,7 @@ To show a symbol of the engine differently in one game, put a picture into its f
 | File | What to do there |
 |---|---|
 | `packages/ui/src/glyphs.ts` | Draw the symbol, if none of the existing ones fits |
-| `apps/studio/src/game/symbols.ts` | Say what it stands for |
+| The definition in `content` | `glyph:` says what it stands for |
 
 ## Steps
 
@@ -20,14 +20,14 @@ To show a symbol of the engine differently in one game, put a picture into its f
    ```ts
    done: ['o M5 17l8 8L27 7'],
    ```
-3. For a spell or ability, add one line to `ACTIONS` in `symbols.ts`, with the id from the YAML file:
+3. Name it in the definition of the spell, ability, condition or class:
 
-   <!-- from: apps/studio/src/game/symbols.ts -->
-   ```ts
-   'action.web': 'web',
+   <!-- from: packages/rules-data/content/spells/web.yaml -->
+   ```yaml
+   glyph: web
    ```
 
-   For a condition or an effect, add a pattern and a symbol to `EFFECTS`. For a weapon, add its shape to `SHAPES` in `apps/studio/src/game/looks.ts` and the shape to `WEAPONS` in `symbols.ts`.
+   A weapon gets the sign of what the figure holds: `look: { held: falchion }`. More about both: [say-what-things-look-like.md](say-what-things-look-like.md).
 
 ## Check
 
@@ -36,5 +36,5 @@ To show a symbol of the engine differently in one game, put a picture into its f
 
 ## Pitfalls
 
-- An action without a line in `ACTIONS` still gets a symbol, guessed from its damage, healing or school. Nothing fails if you forget the line, so look at it.
+- An action without `glyph` still gets a symbol, guessed from its damage, healing or school. Nothing fails if you forget it, so look at it.
 - Thin lines vanish at small sizes. Prefer one filled shape and at most two lines.

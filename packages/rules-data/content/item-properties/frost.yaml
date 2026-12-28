@@ -4,3 +4,4 @@ text: Rimed with ice. +1d6 cold damage.
 kind: item-property
 worth: 1
 on: { damage.building: { as: source, handler: extra-damage, params: { dice: 1d6, type: cold }, when: { using: this-item } } }
+look: { glow: "#8fe0ff" }

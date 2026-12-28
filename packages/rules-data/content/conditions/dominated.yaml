@@ -6,3 +6,4 @@ tags: [compulsion, mind-affecting]
 rules: [{ rule: control, set: serves }]
 on:
   turn.started: { handler: save-to-end, params: { save: will, dc: state.dc - 2, tags: [enchantment, compulsion, mind-affecting] } }
+glyph: eye-spell

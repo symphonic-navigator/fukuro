@@ -6,3 +6,4 @@ attack: ranged-touch
 damage:
   - { dice: 1d3, type: cold }
 spell: { lists: { wizard: 0 }, school: evocation, descriptors: [cold], resistance: true }
+glyph: frost

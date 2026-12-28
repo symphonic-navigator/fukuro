@@ -4,3 +4,5 @@ size: medium
 speed: 30
 freeScore: true
 bonusFeats: 1
+# Taller than the rest of the world, with the ears of something that dives.
+look: { beards: 0.1, body: { height: { times: 1.06 }, elfEars: 0.5 } }

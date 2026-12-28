@@ -6,3 +6,4 @@ tags: [lasting]
 rules:
   - { rule: control, set: berserk }
   - { rule: can-cast, set: false }
+glyph: rage

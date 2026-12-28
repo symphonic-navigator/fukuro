@@ -1,8 +1,7 @@
 // The page for preparing spells: what its buttons do, taking it back, and the lists for the whole party.
 import { prepare, SceneSchema } from '@fukuro/crpg'
 import { change, execute, giveItem, rest, type AnyCommand, type GameState } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'

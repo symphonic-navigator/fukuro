@@ -3,7 +3,7 @@ import {
   BoxGeometry, CapsuleGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, SphereGeometry, TorusGeometry, type BufferGeometry, type Material, type Object3D,
 } from 'three/webgpu'
 import type { Figure, FigureAsset, Look, PoseName, Sitting } from '@fukuro/render'
-import { shield, TWO_HANDED, weapon } from './gear.ts'
+import { shield, type ShieldShape, TWO_HANDED, weapon } from './gear.ts'
 import { paint } from './materials.ts'
 import { assemble } from './merge.ts'
 
@@ -39,7 +39,7 @@ export interface HumanoidLook extends Look {
   /** Color of the glow of a magic weapon. */
   weaponGlow?: string | null
   offHand?: string | null
-  shield?: 'round' | 'heater' | 'tower' | null
+  shield?: ShieldShape | null
   /** Folded behind the back. */
   wings?: 'bat' | 'feather'
   wingColor?: string
@@ -98,7 +98,7 @@ function held(object: Object3D): Object3D {
 }
 export const heldWeapon = (kind: string, glow?: string): Object3D => held(weapon(kind, glow))
 /** A shield as one mesh. Its middle at the origin, its front toward +z. */
-export const heldShield = (kind: 'round' | 'heater' | 'tower', color: string): Object3D => held(shield(kind, color))
+export const heldShield = (kind: ShieldShape, color: string): Object3D => held(shield(kind, color))
 
 function humanoid(raw: Look): Figure {
   const look = raw as HumanoidLook

@@ -85,7 +85,7 @@ export function gameOf(w: World, who: string | null = null): ScriptGame {
     name(id) {
       const creature = w.state.creatures[id]
       if (creature) return creature.name
-      const def = w.content.has(id) ? w.content.all().find((d) => d.id === id) : undefined
+      const def = w.content.find(id)
       return def && 'name' in def ? String(def.name) : ask((r) => r.content.nameOf(id), id)
     },
     look: (_, read) => {

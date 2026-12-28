@@ -20,3 +20,4 @@ skills: { perception: 4, stealth: 4 }
 kind: kind.celestial
 traits: [trait.pack-hunter]
 values: { talks: false }
+look: { asset: figure.beast, kind: wolf, size: 0.55, fur: "#d9dde2", belly: "#f2efe6", eyes: "#8fe0ff" }

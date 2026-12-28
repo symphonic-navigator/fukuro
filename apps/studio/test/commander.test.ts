@@ -1,7 +1,6 @@
 import { begin, prepare, SceneSchema, type SceneCreature } from '@fukuro/crpg'
 import type { Hit } from '@fukuro/render'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { change, currentActor, hide, reveal } from '@fukuro/rules'
 import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'

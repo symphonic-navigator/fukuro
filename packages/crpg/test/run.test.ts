@@ -2,8 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { hasLine, reachableFor } from './help.ts'
 import { look } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import type { Location } from '@fukuro/world'
 import { act, beginFight, endFight, groundOf, inReach, openStory, prepare, SceneSchema, sceneWorld, usesOf, type Footprint, type Order, type RunEvent, type StoryWorld } from '../src/index.ts'
 

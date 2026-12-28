@@ -3,3 +3,4 @@ name: Cleave
 text: Attack one enemy; if it is hit, attack another one beside it.
 target: { kind: creature, who: enemies, range: weapon }
 handler: cleave
+glyph: cleave

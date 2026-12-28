@@ -1,7 +1,6 @@
 // Nights, camps, and who comes along.
 import { change } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { act, activeParty, beginFight, campOf, groundOf, homeCamp, houseRulesOf, leaveCamp, nightBetween, openStory, prepare, roster, sceneFaults, SceneSchema, sceneWorld, sleepers, swap, visible, visitCamp, whyNoRest, whyNoSwap, whyNoVisit, type RunDeps, type StoryWorld } from '../src/index.ts'
 

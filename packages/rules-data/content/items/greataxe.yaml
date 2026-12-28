@@ -6,3 +6,4 @@ weapon:
   { training: martial, hands: two, damage: 1d12, types: [slashing], crit: [20, 3] }
 price: 20
 weight: 12
+look: { held: greataxe }

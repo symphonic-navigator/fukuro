@@ -5,3 +5,4 @@ kind: condition
 tags: [blindness]
 modifiers: [{ stat: ac, value: -2 }]
 rules: [{ rule: blind, set: true }, { rule: loses-dex, set: true }]
+glyph: unseen

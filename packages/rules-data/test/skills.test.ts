@@ -1,8 +1,8 @@
 // The skills of the rulebook, and what a game can make of them.
 import { describe, expect, it } from 'vitest'
 import { Table } from '@fukuro/rules/testing'
-import { CONDENSED_SKILLS, hero, HEROES, rulesContent } from '../src/index.ts'
-import { loadDefinitions, loadRules } from '../src/node.ts'
+import { CONDENSED_SKILLS, rulesContent } from '../src/index.ts'
+import { hero, heroNames, loadDefinitions, loadRules } from '../src/node.ts'
 
 const content = loadRules()
 const bare = (id: string) => id.slice('skill.'.length)
@@ -43,7 +43,7 @@ describe('the condensed list', () => {
   })
   it('works with all heroes and monsters as they are', () => {
     const t = new Table(short)
-    for (const kind of Object.keys(HEROES)) {
+    for (const kind of heroNames()) {
       const id = t.hero(hero(kind, 5))
       for (const skill of short.ofKind('skill')) expect(Number.isFinite(t.stat(id, skill.id))).toBe(true)
     }

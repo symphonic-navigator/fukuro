@@ -3,3 +3,4 @@ name: Liquid Courage
 text: Whoever drinks it gains +2 on attack rolls for an hour.
 target: { kind: self }
 apply: [{ feature: feature.liquid-courage, duration: { hours: 1 } }]
+glyph: mug

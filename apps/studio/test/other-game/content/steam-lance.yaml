@@ -4,3 +4,4 @@ slot: weapon
 tags: [guns]
 weapon: { training: simple, hands: two, damage: 1d8, types: [steam], crit: [20, 2] }
 price: 120
+look: { held: spear }

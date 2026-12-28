@@ -19,3 +19,4 @@ attacks:
 features: [feature.darkvision, feature.low-light-vision, feature.natural-weapons, feature.troll-regeneration, feature.troll-rend, feature.iron-will]
 skills: { intimidate: 9, perception: 9 }
 kind: kind.giant
+look: { asset: figure.humanoid, height: 1.95, bulk: 1.15, head: 0.85, hunch: 0.7, arms: 1.4, skin: "#5f8a6a", nose: long, ears: big, claws: true, eyes: "#ffb84a", cloth: "#5a4833", hair: "#26352a" }

@@ -12,5 +12,5 @@ export const BASE_ASSETS: Asset[] = [CAVE, TAVERN, ...WALLS, ...FLOORS, ...PROPS
 export { ELEMENT_COLORS } from './elements.ts'
 export type { ElementalLook, LightLook } from './elements.ts'
 export type { BeastLook, HumanoidLook, SpiderLook } from './figures.ts'
-export { TWO_HANDED, WEAPONS, type WeaponShape } from './gear.ts'
+export { SHIELDS, type ShieldShape, TWO_HANDED, WEAPONS, type WeaponShape } from './gear.ts'
 export { heldShield, heldWeapon } from './figures.ts'

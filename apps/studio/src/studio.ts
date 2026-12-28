@@ -5,7 +5,6 @@ import gameCode from 'virtual:game-code'
 import gameScripts from 'virtual:game-scripts'
 import { lookProblems, ownLines } from './own-looks.ts'
 import written from 'virtual:rules-data'
-import { HERO_KINDS } from '@fukuro/rules-data'
 import ownMusic from 'virtual:music'
 import steps from 'virtual:saves'
 import ownScenes from 'virtual:scenes'
@@ -173,7 +172,7 @@ export class Studio {
   /** Photos for whoever has no painted portrait. */
   readonly faces = new Faces(snapshots, () => this.#changed())
   readonly speaker = new Speaker({
-    voiceOf: (id) => voiceOf(this.session?.snapshot.shown.creatures[id]), now: () => performance.now() / 1000, random: Math.random,
+    voiceOf: (id) => voiceOf(this.session?.snapshot.shown.creatures[id], content), now: () => performance.now() / 1000, random: Math.random,
     play: (file) => { if (this.settings.volume > 0) playFile(file, this.settings.volume) },
   })
   readonly teller = new Teller({
@@ -612,7 +611,7 @@ export class Studio {
         this.#changed()
         resolve(made)
       }
-      this.making = new Making(scene, { content, kinds: HERO_KINDS, changed: () => this.#changed(), done })
+      this.making = new Making(scene, { content, changed: () => this.#changed(), done })
       this.#shownScene = null
       this.#changed()
     })

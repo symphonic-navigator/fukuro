@@ -6,3 +6,7 @@ speed: 20
 subtypes: [halfling]
 scores: { dex: 2, cha: 2, str: -2 }
 features: [feature.halfling-luck, feature.fearless, feature.sure-footed, feature.keen-senses]
+look:
+  # Slight and nimble, with large eyes and ears that end in a hint of a point.
+  beards: 0
+  body: { height: { times: 0.63 }, legs: 0.88, weight: { times: 0.5, plus: 0.1 }, eyeSize: { plus: 0.3 }, cheeks: { plus: 0.3 }, elfEars: 0.35, earSize: { plus: 0.4 } }

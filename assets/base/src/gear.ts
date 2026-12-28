@@ -24,6 +24,8 @@ const axeHead = (size: number, glow?: string) => at(flat([[0.01, -0.06], [size *
 
 export const WEAPONS = ['sword', 'greatsword', 'falchion', 'dagger', 'axe', 'greataxe', 'hammer', 'club', 'mace', 'flail', 'spear', 'glaive', 'staff', 'bow', 'crossbow', 'sling', 'fishing-rod'] as const
 export type WeaponShape = (typeof WEAPONS)[number]
+export const SHIELDS = ['round', 'heater', 'tower'] as const
+export type ShieldShape = (typeof SHIELDS)[number]
 export const TWO_HANDED: ReadonlySet<string> = new Set(['greatsword', 'falchion', 'greataxe', 'spear', 'glaive', 'staff'])
 
 export function weapon(kind: string, glow?: string): Object3D {
@@ -65,7 +67,7 @@ export function weapon(kind: string, glow?: string): Object3D {
   }
   return group
 }
-export function shield(kind: 'round' | 'heater' | 'tower', color: string): Object3D {
+export function shield(kind: ShieldShape, color: string): Object3D {
   const group = new Group()
   const rim = steel()
   if (kind === 'round') group.add(at(new CylinderGeometry(0.17, 0.17, 0.025, 24).rotateX(Math.PI / 2), paint(color, { rough: 0.6 })), at(new TorusGeometry(0.17, 0.013, 6, 28), rim))

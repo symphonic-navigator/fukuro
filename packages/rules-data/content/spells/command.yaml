@@ -6,3 +6,4 @@ save: { type: will, effect: negates }
 handler: command-word
 params: { halted: feature.halted, called: feature.called, sent-away: feature.sent-away }
 spell: { lists: { cleric: 1 }, school: enchantment, descriptors: [compulsion, language, mind-affecting], resistance: true }
+glyph: word

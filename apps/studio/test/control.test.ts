@@ -1,8 +1,7 @@
 // Who is not their own master, at the table: whose hand they are in, how they look, and what the film says about it.
 import { begin, prepare, SceneSchema } from '@fukuro/crpg'
 import { change, currentActor, look } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { cuesFor } from '../src/game/cues.ts'

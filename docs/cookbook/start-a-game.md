@@ -23,7 +23,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
 | `title.jpg` | The picture while the game loads: [put-a-game-online.md](put-a-game-online.md). Not needed |
 | `licenses/*.txt` | What others may do with the game: [say-what-may-be-done-with-a-game.md](say-what-may-be-done-with-a-game.md). Not needed until you give it away |
 | `icon.png` | The picture on the home screen: [put-a-game-online.md](put-a-game-online.md). Not needed |
-| `content/**/*.yaml` | Weapons, monsters, feats and so on that only this game has, on top of those of the engine. Not needed at the beginning |
+| `content/**/*.yaml` | Weapons, monsters, heroes, feats and so on, and [what they look like](say-what-things-look-like.md), that only this game has, on top of those of the engine. Not needed at the beginning |
 
 ## Steps
 

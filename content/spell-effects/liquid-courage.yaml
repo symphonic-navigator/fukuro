@@ -3,3 +3,4 @@ name: Liquid Courage
 text: +2 on attack rolls.
 kind: spell-effect
 modifiers: [{ stat: attack, value: 2, type: morale }]
+glyph: rage

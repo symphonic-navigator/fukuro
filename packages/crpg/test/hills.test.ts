@@ -1,9 +1,8 @@
 // Hills in a scene: walking, standing on them, and fighting on them.
-import { hero } from '@fukuro/rules-data'
 import { cutSquares, findWay, sees, squareKey } from '@fukuro/world'
 import { expect, it } from 'vitest'
 import { drawPicture, Atlas, groundHeight, groundOf, joined, landOfScene, lifted, SceneSchema, standIn, statesOf, surrounded, type Scene } from '../src/index.ts'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 
 const footprint = (asset: string) => ({ blocks: asset === 'wall.stone' ? 'sight' : 'none', x: 0.3, y: 0.3 }) as const
 /** Up from the left between 4 and 8, flat from 8 to 14, a cliff on the right. */

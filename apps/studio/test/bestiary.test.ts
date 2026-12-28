@@ -1,8 +1,7 @@
 // The bestiary in the book and the window for looking closely: what is chosen, what the buttons do, and what a save keeps.
 import { begin, oddsBetween, prepare, SceneSchema } from '@fukuro/crpg'
 import { change } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'

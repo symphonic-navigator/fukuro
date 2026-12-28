@@ -98,7 +98,7 @@ export function readGameInfo(text: string, looks?: readonly string[]): GameInfo 
   const read = GameSchema.safeParse(parse(text))
   if (!read.success) throw new Error(read.error.issues.map((issue) => `${issue.path.join('.') || 'the file'}: ${issue.message}`).join('\n'))
   const { interface: look } = read.data
-  const all = [...SKIN_NAMES, ...looks ?? []]
+  const all = [...new Set([...SKIN_NAMES, ...looks ?? []])]
   if (looks && look !== undefined && !all.includes(look)) throw new Error(`interface: there is no look "${look}". There are: ${all.join(', ')}.`)
   return read.data
 }

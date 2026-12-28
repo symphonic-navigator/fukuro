@@ -1,6 +1,5 @@
 import { facesOf, type CountedPart, type GameEvent } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { begin, coats, playOut, prepare, SceneSchema, throwsOf } from '../src/index.ts'
 

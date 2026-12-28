@@ -1,8 +1,7 @@
 // Everything that can be put into a scene, as data: for the list on the left, and for the search over everything.
 import { prepare, SceneSchema, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import type { Asset, Catalog, Wish } from '@fukuro/render'
-import { look, type Content } from '@fukuro/rules'
-import { hero, HEROES } from '@fukuro/rules-data'
+import { bareId, heroAt, heroKinds, look, makeHero, readyHeroes, type Content } from '@fukuro/rules'
 import type { Story } from '@fukuro/story'
 import type { Tool } from './editor.ts'
 import { lookOf } from './game/looks.ts'
@@ -46,9 +45,16 @@ export function thingsToPlace({ content, catalog, story, level, own = () => fals
   const asset = (group: Group, a: Asset, about: string, tool: Tool, more: Partial<Thing> = {}) =>
     add(group, `${tool.type}:${a.id}`, a.name, about, tool, { words: a.id, tags: [...(a.tags ?? []), ...(own(a.id) ? ['this game'] : [])], wish: () => ({ asset: a.id }), ...more })
 
-  for (const [kind, { name, about }] of Object.entries(HEROES)) {
-    const entry = { hero: hero(kind, level) } as Omit<SceneCreature, 'key' | 'at'>
-    add('Heroes', `hero:${kind}`, name, about, { type: 'creature', entry }, { extra: kind === 'two-handed-fighter' ? 'greataxe' : kind, words: kind, wish: () => wishFor(entry, content) })
+  const ready = readyHeroes(content)
+  for (const [kind, it] of ready) {
+    const entry = { hero: heroAt(it, level) } as Omit<SceneCreature, 'key' | 'at'>
+    add('Heroes', `hero:${kind}`, it.name, it.text ?? '', { type: 'creature', entry }, { extra: content.progression(it.class).name.toLowerCase(), words: kind, wish: () => wishFor(entry, content) })
+  }
+  // A game without ready-made people has at least its ways to begin.
+  const [folk] = content.ofKind('ancestry')
+  if (ready.size === 0 && folk) for (const kind of heroKinds(content)) {
+    const entry = { hero: makeHero(content, kind, { name: kind.name, ancestry: folk.id }).spec } as Omit<SceneCreature, 'key' | 'at'>
+    add('Heroes', `hero-kind:${bareId(kind.id)}`, kind.name, kind.text, { type: 'creature', entry }, { extra: 'level 1', words: kind.id, wish: () => wishFor(entry, content) })
   }
   for (const m of [...content.ofKind('creature')].sort((a, b) => (a.cr ?? 0) - (b.cr ?? 0) || (a.name < b.name ? -1 : 1))) {
     const entry = { monster: m.id } as Omit<SceneCreature, 'key' | 'at'>

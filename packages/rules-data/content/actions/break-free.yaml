@@ -4,3 +4,4 @@ text: Tear loose with a combat maneuver or Escape Artist check.
 target: { kind: self }
 handler: break-free
 params: { feature: feature.webbed }
+glyph: lock

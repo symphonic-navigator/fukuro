@@ -1,6 +1,5 @@
 // Several scene files that lie side by side and are played as one.
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { findWay, WALKER } from '@fukuro/world'
 import { expect, it } from 'vitest'
 import { groundOf, joined, musicAreaAt, passageFaults, prepare, regionFaults, surrounded, SceneSchema, standIn, type Scene } from '../src/index.ts'

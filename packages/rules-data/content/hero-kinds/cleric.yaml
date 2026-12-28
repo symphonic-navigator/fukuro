@@ -1,0 +1,17 @@
+id: hero-kind.cleric
+name: Cleric
+text: Heals, blesses, and burns the undead. Tougher than they look.
+can: ["Healing for everybody near", "Hammer, shield and prayers"]
+order: 3
+class: class.cleric
+scores: { str: 14, dex: 10, con: 14, int: 8, wis: 16, cha: 12 }
+freeScore: wis
+look: { outfit: traveller, cloth: "#b59a55" }
+feats: [feature.selective-channeling, feature.combat-casting, feature.toughness, feature.iron-will]
+choices:
+  domain: [feature.healing-domain, feature.sun-domain]
+skills: [heal, knowledge-religion, diplomacy, sense-motive, spellcraft, knowledge-planes, knowledge-history, linguistics]
+spells:
+  - [action.stabilize]
+  - [action.bless, action.shield-of-faith, action.divine-favor, action.command]
+equipment: [{ item: item.warhammer }, { item: item.heavy-shield }, { item: item.scale-mail }, { item: item.light-crossbow }]

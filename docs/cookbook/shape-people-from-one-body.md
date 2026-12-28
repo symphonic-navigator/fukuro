@@ -23,9 +23,9 @@ How it works:
 | `packages/body/src/form.ts` | `BODY`, `FACE`: the sliders. `QUIET`: what only data says, such as `legs`. `FACES`: kinds of faces to begin with |
 | `assets/heroes/src/person.ts` | `CLOTHES`, `PERSON_HAIR`, `EYES`, `IRIS_KINDS`, `PUPIL_KINDS`: what there is, and the usual colors. `PEOPLE`: figures to begin with |
 | `apps/studio/src/game/anybody.ts` | Colors in the editor: `SKINS`, `HAIRS`, `CLOTHS`, `TRIMS`. Also people by chance |
-| `apps/studio/src/game/looks.ts` | `PEOPLE`: how the engine's own people look, by name. `PEOPLES`: what makes a dwarf, a halfling, an elf |
+| `content/heroes`, `content/ancestries` | `looks`: how ready-made people look. `look`: what makes a dwarf, a halfling, an elf |
 | `packages/body/src/shape.ts` | `AGED`: which sliders the years push, and how far |
-| `packages/rules-data/src/kinds.ts` | `outfit` and `cloth`: what a class wears to begin with |
+| `content/classes`, `content/hero-kinds` | `outfit` and `cloth`: what a class wears, and what one begins with |
 | `assets/heroes/files/person.body`, `person-<name>.body` | The body, and one file for each piece. Not in the repository |
 | `assets/heroes/tools/pack-body.ts` | Makes these files from a study |
 | `assets/heroes/tools/face-marks.ts` | Draws wrinkles, freckles, spots, shaved hair |
@@ -54,16 +54,15 @@ Add it to the list in `anybody.ts`, or to `EYES`. Players can pick any other col
 
 **A new people.**
 
-1. Add a line to `PEOPLES` in `apps/studio/src/game/looks.ts`, under the id of the ancestry. `shape` gets an ordinary person and gives back one of this people. Push what is there and do not set it anew, or all of them look alike. `beards` is the share of the men who have one.
+1. Give the ancestry a `look`. `body` turns an ordinary person into one of this people. Push what is there with `times` and `plus` and do not set it anew, or all of them look alike. `beards` is the share of the men who have one.
 
-   <!-- from: apps/studio/src/game/looks.ts -->
-   ```ts
-     'ancestry.elf': { shape: (of) => withShape(of, { height: of['height']! * 1.02, elfEars: 1.1, weight: of['weight']! - 0.3 }), beards: 0 },
+   ```yaml
+   look: { beards: 0, body: { height: { times: 1.02 }, elfEars: 1.1, weight: { plus: -0.3 } } }
    ```
 
 2. Data may go down to 95 cm, further than the slider in the editor. `legs` is how long the legs are for this body: 1 as usual, 0.64 on a dwarf.
 3. Is it further from a human than a dwarf is? Then add it to `BODIES` in `check-clothes.ts`, and look at the numbers of all clothes.
-4. A people without a line here looks human. In a scene, `shape: 'height 130, legs 0.64, weight 1'` says the same for one person.
+4. A people without `look` looks human. In a scene, `shape: 'height 130, legs 0.64, weight 1'` says the same for one person.
 
 **A new iris or pupil.**
 

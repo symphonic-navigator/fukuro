@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { buildContent, CORE, spellbooks } from '@fukuro/rules'
 import { pack, Table } from '@fukuro/rules/testing'
-import { hero, rulesPack } from '../src/index.ts'
-import { loadDefinitions } from '../src/node.ts'
+import { rulesPack } from '../src/index.ts'
+import { hero, loadDefinitions } from '../src/node.ts'
 
 const feature = (id: string, more: object) => ({ id: `feature.${id}`, name: id, kind: 'spell-effect', ...more })
 const content = buildContent([CORE, rulesPack(loadDefinitions()), pack('samples', [

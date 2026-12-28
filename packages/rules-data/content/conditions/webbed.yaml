@@ -9,3 +9,4 @@ rules:
   - { rule: can-move, set: false }
   - { rule: threatens, set: false }
 actions: [action.break-free]
+glyph: web

@@ -13,3 +13,5 @@ table:
 choices:
   bonus-feat: { at: [1, 2, 4], tag: combat-feat }
   weapon-training: { at: [5], tag: weapon-training }
+glyph: sword
+look: { cloth: "#8c2f2b", cloak: "#6d1f24", outfit: leather }

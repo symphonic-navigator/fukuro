@@ -1,7 +1,6 @@
 // What the player's map may show: what the party has seen, and nothing else.
 import { expect, test } from 'vitest'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { act, groundOf, isExplored, openStory, playerMap, prepare, SceneSchema, sceneWorld, storyHost, wayOnMap, type FootprintOf, type Order, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()

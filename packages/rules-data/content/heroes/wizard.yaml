@@ -1,0 +1,33 @@
+id: hero.wizard
+name: Iselin
+text: Human evoker. Fragile, but few things get up after a fireball.
+ancestry: ancestry.human
+alignment: N
+class: class.wizard
+scores: { str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10 }
+freeScore: int
+choices:
+  school: { 1: [feature.evoker] }
+  bonus-feat: { 5: ["feature.spell-focus:evocation"] }
+feats: { 1: [feature.improved-initiative, feature.dodge], 3: [feature.toughness], 5: [feature.combat-casting] }
+raised: { 4: [int] }
+skills: [spellcraft, knowledge-arcana, knowledge-dungeoneering, knowledge-history, knowledge-planes, linguistics, perception]
+spells:
+  known:
+    1: [action.magic-missile, action.mage-armor, action.sleep, action.burning-hands, action.shield, action.color-spray, action.enlarge-person]
+    2: [action.summon-monster-1]
+    3: [action.scorching-ray, action.web, action.mirror-image]
+    4: [action.invisibility, action.bulls-strength]
+    5: [action.fireball, action.haste]
+  prepared:
+    - [action.ray-of-frost, action.daze]
+    - [action.magic-missile, action.mage-armor, action.sleep, action.burning-hands, action.shield]
+    - [action.scorching-ray, action.web, action.mirror-image]
+    - [action.fireball, action.haste]
+  # With one more for the ability and one for the school.
+  slots: { 1: [3, 3], 2: [4, 4], 3: [4, 4, 3], 4: [4, 5, 4], 5: [4, 5, 4, 3] }
+equipment:
+  - { item: item.quarterstaff }
+  - { item: item.light-crossbow }
+looks: { figure: figure.person-woman, skin: "#f0c9a8", hair: "#e2cb94", style: half-up, eyes: "#7b56a8", iris: rays, outfit: mage-coat, cloth: "#34489c", trim: "#d0ab4a",
+  shape: "height 176, weight -0.5, cheekbones 0.6, eyeTilt 0.6, faceWidth -0.4, noseLength 0.3" }

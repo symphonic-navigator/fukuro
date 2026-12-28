@@ -6,3 +6,4 @@ weapon:
   { training: martial, hands: light, damage: 1d6, types: [slashing], crit: [20, 3] }
 price: 6
 weight: 3
+look: { held: axe }

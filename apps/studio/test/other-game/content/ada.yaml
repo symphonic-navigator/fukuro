@@ -1,0 +1,9 @@
+id: hero.ada
+name: Ada
+text: Stoker of the Last Boiler. Has never missed a shift.
+ancestry: ancestry.tidefolk
+class: class.stoker
+scores: { str: 13, dex: 15, con: 14, int: 11, wis: 14, cha: 8 }
+skills: [engines]
+equipment: [{ item: item.rivet-gun }, { item: item.shell-belt }]
+looks: { figure: figure.person-woman, hair: "#8a3b1c", outfit: leather, cloth: "#5a3a22" }

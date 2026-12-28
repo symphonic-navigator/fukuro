@@ -1,0 +1,23 @@
+id: hero.two-handed-fighter
+name: Haldor
+text: Human fighter with the Two-Handed Fighter archetype and a greataxe. One blow, everything in it.
+ancestry: ancestry.human
+alignment: CG
+class: class.fighter
+archetypes: [archetype.two-handed-fighter]
+scores: { str: 17, dex: 12, con: 14, int: 8, wis: 12, cha: 10 }
+freeScore: str
+choices:
+  bonus-feat: { 1: [feature.cleave], 2: [feature.improved-initiative], 4: ["feature.weapon-specialization:item.greataxe"] }
+  weapon-training: { 5: [feature.two-handed-training] }
+feats: { 1: [feature.power-attack, "feature.weapon-focus:item.greataxe"], 3: [feature.iron-will], 5: [feature.toughness] }
+raised: { 4: [str] }
+skills: [climb, survival]
+equipment:
+  - { item: item.greataxe, until: 1 }
+  - { item: item.greataxe, masterwork: true, from: 2, until: 2 }
+  - { item: item.greataxe, enhancement: 1, from: 3 }
+  - { item: item.chainmail, until: 1 }
+  - { item: item.breastplate, from: 2 }
+  - { item: item.javelin }
+  - { item: item.potion-of-cure-light-wounds }

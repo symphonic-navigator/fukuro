@@ -7,3 +7,4 @@ modifiers:
   - { stat: save.fort, value: -1 }
   - { stat: save.ref, value: -1 }
   - { stat: save.will, value: -1 }
+glyph: plaster
