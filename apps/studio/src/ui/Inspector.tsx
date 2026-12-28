@@ -16,6 +16,7 @@ import { HeroSheet } from './HeroSheet.tsx'
 import { describeItem, fitsInto, itemsFor, SLOT_NAMES } from './items.ts'
 import { BlockList, BlockSheet, MindSection } from './blocks.tsx'
 import { AreaSheet, MusicSection } from './music.tsx'
+import { TriggerSection, TriggerSheet } from './triggers.tsx'
 import { Numbers } from './Numbers.tsx'
 import { Dialog, Field, Pick, Section } from './parts.tsx'
 import { PhotoStudio } from '../gui/PhotoStudio.tsx'
@@ -29,6 +30,7 @@ export function Inspector({ studio }: { studio: Studio }) {
   if (selection?.kind === 'secret') return <SecretSheet key={editor.scene.secrets[selection.index]!.key} studio={studio} index={selection.index} />
   if (selection?.kind === 'spot') return <SpotSheet key={editor.scene.spots[selection.index]!.key} studio={studio} index={selection.index} />
   if (selection?.kind === 'music') return <AreaSheet key={editor.area!.key} studio={studio} area={editor.area!} index={selection.index} />
+  if (selection?.kind === 'trigger') return <TriggerSheet key={editor.trigger!.key} studio={studio} trigger={editor.trigger!} index={selection.index} />
   if (selection && selection.kind !== 'creature' && isBlock(selection.kind)) return <BlockSheet key={`${selection.kind}${selection.index}`} studio={studio} kind={selection.kind} index={selection.index} />
   return <SceneSheet studio={studio} />
 }
@@ -72,6 +74,7 @@ function SceneSheet({ studio }: { studio: Studio }) {
       <Field label="Places"><Pick label="Places" value={scene['show-places'] ?? ''} empty="As the story says" onPick={(v) => editor.edit((s) => { if (v === '') delete s['show-places']; else s['show-places'] = v as 'faint' })} options={[{ value: 'clear', label: 'Shown clearly' }, { value: 'faint', label: 'Shown faintly' }, { value: 'off', label: 'Not shown' }]} /></Field>
       <RegionSection studio={studio} />
       <MusicSection studio={studio} />
+      <TriggerSection studio={studio} />
       <ShowSection studio={studio} />
       <Section title={`On the table (${scene.creatures.length})`}>
         {scene.creatures.map((c) => {

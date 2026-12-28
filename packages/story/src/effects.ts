@@ -1,4 +1,5 @@
 // Effects change the working copy and nothing else.
+import { sayBark } from './bark.ts'
 import { ownersOf, startValue, subjects, totals, valueOf, type Asker } from './conditions.ts'
 import type { Draft } from './draft.ts'
 import { canonical, kindOf, type Json } from './names.ts'
@@ -110,6 +111,7 @@ export function applyEffect<W>(draft: Draft<W>, e: Effect, ctx: EffectContext): 
   else if ('calm' in e) for (const c of draft.content.members(e.calm)) { if (kindOf(c) === 'character') setHostile(draft, c, false) }
   else if ('quest' in e) doQuest(draft, e, ctx)
   else if ('objective' in e) completeObjective(draft, e.objective)
+  else if ('say' in e) sayBark(draft, e.say, ctx.asker)
   else if ('start' in e) stage(draft, e.start, resolved(draft, e.with, ctx))
   else {
     const params = resolved(draft, e.with, ctx)

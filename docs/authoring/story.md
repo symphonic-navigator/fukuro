@@ -27,7 +27,7 @@ Texts can speak of the hero of the player, whom the author does not know. Everyt
 | `<name>` | the name of the main character |
 | `<she/he/they>` | one of three forms, always in this order: for she, for he, for they |
 | `<is/is/are>`, `<sister/brother/friend>`, `know<s/s/>` | any words, also none. Verbs go along with "they" |
-| `<speaker.name>`, `<speaker.she/he/they>` | the same for whoever of the party talks. Only in dialogues and contributions |
+| `<speaker.name>`, `<speaker.she/he/they>` | the same for whoever of the party talks. Only in dialogues, contributions and barks |
 
 It works in lines, options, labels, reasons, hints, journals, objectives and outcomes, but not in names and summaries. A capital letter is written as it should appear: `<She/He/They> <has/has/have> gone.` The validator reports what cannot be filled in. Conditions ask with `{ fact: pronoun, of: main, is: she }`.
 
@@ -57,7 +57,7 @@ Used in `when:`, `done:` and `expect:`. They only read. All of them see everythi
 
 `state` and `fact` compare with `is` (one value or a list), `at-least`, `at-most` or `includes`. A flag needs none of them.
 
-**Whose?** `of:` takes a character, a group, or one of `speaker`, `roller`, `main`, `anyone`, `everyone`, `owner`, `player`. `speaker` is the character of the player who talks, never the one they talk to; only dialogues and contributions know it. `roller` is whoever rolled last in this conversation. `owner` exists only in derived states.
+**Whose?** `of:` takes a character, a group, or one of `speaker`, `roller`, `main`, `anyone`, `everyone`, `owner`, `player`. `speaker` is the character of the player who talks, never the one they talk to; only dialogues, contributions and barks know it. `roller` is whoever rolled last in this conversation. `owner` exists only in derived states.
 
 ## Effects
 
@@ -76,6 +76,7 @@ Used in `effects:`. Inside of a conversation they are seen at once, and become r
 | `calm` | A character or a group makes peace. | `{ calm: group.guards }` |
 | `quest` | Starts or ends a quest, or lets the player hear of it ("reveal"). | `{ quest: quest.lost-key, do: start }` |
 | `objective` | Marks an objective as done. | `{ objective: find-key~n2c8xt, do: complete }` |
+| `say` | Somebody says something in passing, over their head and without a conversation: a bark. | `{ say: bark.at-the-pond }` |
 | `start` | A dialogue, or an action of the game such as a fight. It waits until the commit is over. | `{ start: fight, with: { against: group.guards } }` |
 | `do` | An effect that the game adds. | `{ do: advance-clock, with: { hours: 8 } }` |
 
@@ -111,6 +112,7 @@ What `happened:` and `since:` can ask for. `with:` compares fields; a group stan
 | `action` | action: text, outcome: text | A fight, a trade or the like is over. |
 | `quest` | quest: text, is: text, outcome: text | A quest changed its status. |
 | `objective` | objective: text, quest: text, is: text | An objective was done, or passed. |
+| `barked` | bark: text, line: text, who: text | Somebody has said something in passing. "text" is what the player read. |
 | `reacted` | reaction: text | A reaction fired. |
 
 ## State: `state.`
@@ -282,8 +284,19 @@ Fires when its condition becomes true, at most once per commit.
 |---|---|---|---|
 | `when` | needed | condition |  |
 | `effects` |  | list of effects |  |
+| `hooks` |  | list of { hook, params } | Code that decides what happens, after the effects. |
 | `once` |  | yes or no | Only the first time in the whole game. Normally false. |
 | `again` |  | yes or no | Every time something the condition asks for with `happened` happens, as long as the rest of it is met. Not only when it becomes true. Normally false. |
+
+## Bark: `bark.`
+
+A remark in passing, over the head of whoever makes it. The effect `say` or a trigger of a scene lets somebody say it.
+
+| Field | | Value | What it is |
+|---|---|---|---|
+| `voice` |  | text | Who says it. `speaker` is whoever of the party goes first, or talks right now. `main` is always the hero of the player. Normally "speaker". |
+| `pick` |  | first, in-turn, all | Of the lines whose condition is met and whose speaker is there: the first one, another one each time, or all of them as a short exchange. Normally "first". |
+| `lines` | needed | list of { id: text, voice: text, text: text, gesture: text or object, when } |  |
 
 ## Contribution: `contribution.`
 

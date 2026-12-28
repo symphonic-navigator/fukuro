@@ -805,6 +805,14 @@ export class Stage {
     const box = this.canvas.getBoundingClientRect()
     return { x: box.left + (at.x * 0.5 + 0.5) * box.width, y: box.top + (-at.y * 0.5 + 0.5) * box.height }
   }
+  /** The place just above the head of a creature in the window, for what it says. */
+  overHead(id: string): { x: number; y: number } | null {
+    const found = this.#actors.get(id)
+    if (!found) return null
+    const at = new Vector3(found.object.position.x, found.object.position.y + found.height * 1.12, found.object.position.z).project(this.camera.camera)
+    const box = this.canvas.getBoundingClientRect()
+    return { x: box.left + ((at.x + 1) / 2) * box.width, y: box.top + ((1 - at.y) / 2) * box.height }
+  }
   /** Where a creature is in the window, in pixels. */
   screen(id: string): { x: number; y: number } | null {
     const found = this.#actors.get(id)

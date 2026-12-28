@@ -5,6 +5,7 @@ import {
   coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
   deedAim, deedProblem, doDeed, throwsOf, type Ability,
 } from '@fukuro/crpg'
+import type { Line } from '../game/teller.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
 import { BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type AnyCommand, type Content, type GameState, leanOf, type Lean } from '@fukuro/rules'
@@ -83,7 +84,9 @@ export interface TaleOptions {
   session: Session
   screen: TaleScreen
   /** New lines of a conversation, to be read aloud; none when it is over. */
-  tell?: (lines: { id: string; who: string | null; text: string; /** Creature → what it does meanwhile. */ gestures?: Record<string, string> }[]) => void
+  tell?: (lines: Line[]) => void
+  /** Remarks in passing, to be shown over the head of whoever makes them and read aloud. None: be quiet, something else begins. */
+  bark?: (lines: Line[]) => void
   /** Whom the player has selected. */
   leader: () => string | null
   changed: () => void
@@ -147,6 +150,8 @@ export class Tale {
   thing: { x: number; y: number } | null = null
   /** What was said in this conversation. */
   lines: Said[] = []
+  /** What somebody has said in passing. It waits until nobody talks any more. */
+  #remarks: Line[] = []
   news: News[] = []
   hit: Hit | null = null
   /** The next click attacks. */
@@ -268,6 +273,7 @@ export class Tale {
   close(): void {
     this.#closed = true
     this.#showing?.run.close()
+    this.#o.bark?.([])
     this.#o.tell?.([])
     this.#arrive(false)
   }
@@ -990,10 +996,11 @@ export class Tale {
     if (looks) this.#openGoods({ kind: 'containers', name: this.#nameOfContainer(looks.container), ids: [looks.container] })
     const { who } = this.#journey ?? {}
     if (who !== undefined && events.some((e) => e.type === 'arrived' && e.who === who)) this.#arrive(true)
-    const heard = events.flatMap((e): OutsideEvent[] => (e.type === 'object' ? [{ type: 'object', object: e.object, state: e.state }] : e.type === 'used-item' ? [{ type: 'used-item', object: e.object, item: e.item, gone: e.gone }] : []))
+    const passed = events.flatMap((e) => (e.type === 'passed' ? [e] : []))
+    const heard = events.flatMap((e): OutsideEvent[] => (e.type === 'passed' ? [{ type: 'passed', trigger: e.trigger, who: characterOf(world, e.who) }] : e.type === 'object' ? [{ type: 'object', object: e.object, state: e.state }] : e.type === 'used-item' ? [{ type: 'used-item', object: e.object, item: e.item, gone: e.gone }] : []))
     const spent = events.flatMap((e) => (e.type === 'needless' || (e.type === 'used-item' && e.gone) ? [e.item] : []))
     // The story counts what the party had before, so that it knows what is gone.
-    if (heard.length > 0 || spent.length > 0) void this.#report(heard, world, { spent, before })
+    if (heard.length > 0 || spent.length > 0) void this.#report(heard, world, { spent, before, ...(passed.length > 0 ? { by: characterOf(world, passed[0]!.who), says: passed.flatMap((e) => this.scene.triggers.find((it) => it.key === e.trigger)?.says ?? []) } : {}) })
     else if (news) this.#o.changed()
   }
   #nameOfContainer(id: string): string {
@@ -1003,6 +1010,7 @@ export class Tale {
   /** Lets time go by, in seconds. While somebody talks or fights it stands still here. */
   tick(seconds: number): void {
     if (this.#closed) return
+    if (this.#remarks.length > 0 && !this.talk && !this.#showing) this.#o.bark?.(this.#remarks.splice(0))
     if (this.#lingering !== null && (this.#lingering -= seconds) <= 0) {
       this.#lingering = null
       void this.goOn()
@@ -1146,10 +1154,8 @@ export class Tale {
       this.game = step.talk.base
       this.talk = step.talk
       const { lines } = step.talk.view
-      this.#o.tell?.(lines.map(({ id, voice, text, gestures }) => ({
-        id, who: voice ? this.creatureOf(voice) : null, text,
-        ...(gestures ? { gestures: Object.fromEntries(Object.entries(gestures).flatMap(([who, movement]) => { const one = this.creatureOf(who); return one === null ? [] : [[one, movement]] })) } : {}),
-      })))
+      this.#o.bark?.([])
+      this.#o.tell?.(lines.map(({ id, voice, text, gestures }) => this.#aloud(id, voice, text, gestures)))
       for (const line of lines) {
         const id = line.voice ? this.creatureOf(line.voice) : null
         this.#say({ who: id, name: line.voice ? this.story.content.nameOf(line.voice) : '', text: line.text, kind: line.voice === null ? 'aside' : 'said' })
@@ -1164,6 +1170,9 @@ export class Tale {
     this.#settle()
     if (step.status === 'ended') this.lines = []
     await this.#go()
+  }
+  #aloud(id: string, voice: string | null, text: string, gestures?: Record<string, string>): Line {
+    return { id, who: voice ? this.creatureOf(voice) : null, text, ...(gestures ? { gestures: Object.fromEntries(Object.entries(gestures).flatMap(([who, movement]) => { const one = this.creatureOf(who); return one === null ? [] : [[one, movement]] })) } : {}) }
   }
   #throwOf(event: StoryEvent): Throw | null {
     const who = this.creatureOf(String(event['roller']))
@@ -1230,8 +1239,8 @@ export class Tale {
     void this.#go()
     return null
   }
-  async #report(events: Parameters<Story<World>['report']>[1]['events'], world = this.game.world, { spent = [], before }: { spent?: string[]; before?: World } = {}): Promise<void> {
-    const done = this.story.report(before && spent.length > 0 ? { ...this.game, world: before } : this.game, { world, events, spent })
+  async #report(events: Parameters<Story<World>['report']>[1]['events'], world = this.game.world, { spent = [], before, by, says = [] }: { spent?: string[]; before?: World; /** Who has brought it about. */ by?: string; /** Barks of the triggers. */ says?: string[] } = {}): Promise<void> {
+    const done = this.story.report(before && spent.length > 0 ? { ...this.game, world: before } : this.game, { world, events, spent, effects: says.map((say) => ({ say })), ...(by === undefined ? {} : { by }) })
     this.game = done.game
     this.#tell(done.events)
     this.#settle()
@@ -1600,6 +1609,7 @@ export class Tale {
       add('leaning', step?.name ?? `Closer to ${(now.value > before.value ? leaning.high : leaning.low).name}`, this.game.world.game.creatures[who]!.name)
     }
     for (const event of events) {
+      if (event.type === 'barked') this.#remarks.push(this.#aloud(String(event['line']), String(event['who']), String(event['text']), event['gestures'] as Record<string, string> | undefined))
       if (event.type === 'quest' && known.has(String(event['quest']))) add('quest', QUEST_WORDS[String(event['is'])] ?? 'Quest', content.nameOf(String(event['quest'])))
       const objective = event.type === 'objective' && event['is'] === 'done' ? content.objective(String(event['objective'])) : undefined
       if (objective && known.has(objective.quest.id)) add('done', 'Done', objective.objective.text)

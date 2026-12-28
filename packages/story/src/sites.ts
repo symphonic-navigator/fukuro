@@ -1,7 +1,7 @@
 // Every place in the content where a condition, an effect or a hook stands.
 import type { StoryContent } from './content.ts'
 import { kindOf } from './names.ts'
-import type { Condition, ContributionDef, Definition, DialogueDef, Effect, HookUse, MerchantDef, NodeDef, OptionDef, QuestDef } from './schema.ts'
+import type { BarkDef, Condition, ContributionDef, Definition, DialogueDef, Effect, HookUse, MerchantDef, NodeDef, OptionDef, QuestDef } from './schema.ts'
 
 type Path = readonly PropertyKey[]
 /** Who can be meant there: "talk" knows a speaker, "derived" an owner, "world" neither. */
@@ -9,7 +9,7 @@ export type Where = 'talk' | 'derived' | 'world'
 export type Site =
   | { is: 'condition'; value: Condition; path: Path; where: Where }
   | { is: 'effect'; value: Effect; path: Path; where: Where }
-  | { is: 'hook'; value: HookUse; path: Path; at: 'options' | 'preflight' | 'stock' }
+  | { is: 'hook'; value: HookUse; path: Path; at: 'options' | 'preflight' | 'stock' | 'reaction' }
 
 const condition = (value: Condition | undefined, path: Path, where: Where): Site[] => (value === undefined ? [] : [{ is: 'condition', value, path, where }])
 const effects = (list: readonly Effect[], path: Path, where: Where): Site[] => list.map((value, i) => ({ is: 'effect', value, path: [...path, i], where }))
@@ -40,9 +40,10 @@ export function sitesOf(def: Definition): Site[] {
       ]
     }
     case 'reaction': {
-      const r = def as { when: Condition; effects: Effect[] }
-      return [...condition(r.when, ['when'], 'world'), ...effects(r.effects, ['effects'], 'world')]
+      const r = def as { when: Condition; effects: Effect[]; hooks: HookUse[] }
+      return [...condition(r.when, ['when'], 'world'), ...effects(r.effects, ['effects'], 'world'), ...r.hooks.map((value, i): Site => ({ is: 'hook', value, path: ['hooks', i], at: 'reaction' }))]
     }
+    case 'bark': return (def as BarkDef).lines.flatMap((l, i) => condition(l.when, ['lines', i, 'when'], 'talk'))
     case 'contribution': {
       const c = def as ContributionDef
       return [

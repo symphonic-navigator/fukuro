@@ -55,6 +55,7 @@ export function deedOf(effect: Effect, name: Names): string {
   if ('take' in it) return `they lose ${count}${name(it['take'])}`
   if ('fate' in it) return `${name(it['fate'])} is ${it['becomes']} now`
   if ('hostile' in it) return `${name(it['hostile'])} turns against them`
+  if ('say' in it) return `a remark in passing: ${name(it['say'])}`
   if ('calm' in it) return `${name(it['calm'])} makes peace`
   if ('quest' in it) return `the quest "${name(it['quest'])}": ${it['do']}${it['outcome'] ? `, "${name(it['outcome'])}"` : ''}`
   if ('objective' in it) return `"${name(it['objective'])}" is done`

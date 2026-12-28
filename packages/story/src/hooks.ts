@@ -25,6 +25,12 @@ export interface ChosenContext<P> extends HookReader<P> {
   readonly option: string
   effect(effect: Effect): void
 }
+export interface ReactionContext<P> extends HookReader<P> {
+  readonly reaction: string
+  /** What has just happened: the latest entry of the log the condition asks for with `happened`. Null if it asks for none. */
+  readonly event: Readonly<Record<string, Json>> | null
+  effect(effect: Effect): void
+}
 export type VerdictInput = { allow: true } | { forbid: string } | { redirect: string } | null
 export interface PreflightContext<P> extends HookReader<P> {
   readonly on: string
@@ -51,6 +57,7 @@ interface Base<P extends z.ZodType> {
 export type StoryHook<P extends z.ZodType = z.ZodType> = Base<P> & (
   | { at: 'options'; run(ctx: OptionsContext<z.infer<P>>): void }
   | { at: 'chosen'; run(ctx: ChosenContext<z.infer<P>>): void }
+  | { at: 'reaction'; run(ctx: ReactionContext<z.infer<P>>): void }
   | { at: 'stock'; run(ctx: StockContext<z.infer<P>>): void }
   | { at: 'preflight'; run(ctx: PreflightContext<z.infer<P>>): VerdictInput }
 )
@@ -60,6 +67,7 @@ const NoParams = z.strictObject({})
 type Input<P extends z.ZodType, At, Ctx, R> = { name: string; at: At; doc: string; params?: P; reads?: string[]; writes?: string[]; run(ctx: Ctx): R }
 export function defineStoryHook<P extends z.ZodType = typeof NoParams>(hook: Input<P, 'options', OptionsContext<z.infer<P>>, void>): AnyHook
 export function defineStoryHook<P extends z.ZodType = typeof NoParams>(hook: Input<P, 'chosen', ChosenContext<z.infer<P>>, void>): AnyHook
+export function defineStoryHook<P extends z.ZodType = typeof NoParams>(hook: Input<P, 'reaction', ReactionContext<z.infer<P>>, void>): AnyHook
 export function defineStoryHook<P extends z.ZodType = typeof NoParams>(hook: Input<P, 'stock', StockContext<z.infer<P>>, void>): AnyHook
 export function defineStoryHook<P extends z.ZodType = typeof NoParams>(hook: Input<P, 'preflight', PreflightContext<z.infer<P>>, VerdictInput>): AnyHook
 export function defineStoryHook(hook: Input<z.ZodType, any, any, any>): AnyHook {

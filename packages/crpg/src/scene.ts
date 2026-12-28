@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { cutSquares, LIGHTS } from '@fukuro/world'
 import { groundOf, layerSecrets, squareAt, statesOf, type FootprintOf, type LandOf } from './ground.ts'
 import { MusicAreaSchema, SceneMusicSchema } from './music.ts'
+import { TriggerSchema } from './triggers.ts'
 import { ParamValuesSchema } from './params.ts'
 import { SceneShowSchema } from './shows.ts'
 import { helpUp, joinParty, leaveParty, purseOf } from './party.ts'
@@ -363,6 +364,8 @@ export const SceneSchema = z.strictObject({
   music: SceneMusicSchema.optional(),
   /** Places inside the scene with music of their own. */
   'music-areas': z.array(MusicAreaSchema).default([]),
+  /** Areas that call something when the party comes in: a script, a remark, whatever the story makes of it. */
+  triggers: z.array(TriggerSchema).default([]),
   /** Shows of the game that run beside this scene. */
   shows: z.array(SceneShowSchema).default([]),
   /** A look for the whole picture, by its name. */

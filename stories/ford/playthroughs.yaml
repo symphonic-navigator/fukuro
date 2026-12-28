@@ -6,4 +6,5 @@ do:
   - { report: rested, with: { camp: fire } }
   - { talk: dialogue.tam, choose: [stay~gu8jl2] }
   - { talk: character.iselin, choose: [come~ya29zb] }
-expect: [{ state: state.nights, at-least: 1 }, { here: character.tam }]
+  - { report: passed, with: { trigger: fireside } }
+expect: [{ happened: barked, with: { bark: bark.back-at-the-fire } }, { state: state.nights, at-least: 1 }, { here: character.tam }]
