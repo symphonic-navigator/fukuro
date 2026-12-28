@@ -2,6 +2,7 @@ id: creature.goblin
 name: Goblin
 text: Small, quick, loud, and fond of fire.
 cr: 0.33
+fame: common
 type: humanoid
 subtypes: [goblinoid]
 alignment: NE

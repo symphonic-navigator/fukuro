@@ -17,8 +17,8 @@ export interface FaceShot {
   /** Pixels. The picture is 5 by 7. */
   high: number
 }
-/** An asset by its ID, a figure by its look, or only its face, 5 by 7 and with nothing behind it. */
-export type Wish = { asset: string } | { look: Look; face?: FaceShot }
+/** An asset by its ID, a figure by its look, or only its face, 5 by 7 and with nothing behind it. `pixels`: how large the whole figure is, 144 without it. */
+export type Wish = { asset: string } | { look: Look; face?: FaceShot; pixels?: number }
 const SIZE = 144
 /** Another number, and faces that browsers have kept are taken anew. */
 const FACES = 1
@@ -33,7 +33,7 @@ const REST = 8
 /** The same words for the same picture. If the code that builds an asset changes, so does its key. */
 export function wishKey(wish: Wish, catalog: Catalog): string {
   const asset = catalog.assets.get('look' in wish ? wish.look.asset : wish.asset)
-  const text = `${'look' in wish ? JSON.stringify(wish.face ? [FACES, wish.look, wish.face] : wish.look) : ''}${asset?.build.toString() ?? ''}`
+  const text = `${'look' in wish ? JSON.stringify(wish.face ? [FACES, wish.look, wish.face] : wish.pixels ? [wish.look, wish.pixels] : wish.look) : ''}${asset?.build.toString() ?? ''}`
   let sum = 7
   for (let i = 0; i < text.length; i++) sum = (Math.imul(sum, 31) + text.charCodeAt(i)) | 0
   return `${asset?.id ?? '?'}-${(sum >>> 0).toString(36)}`
@@ -103,11 +103,12 @@ export class Photographer {
     this.#scene.add(holder)
     try {
       this.#aim(holder, 'look' in wish)
-      renderer.setSize(SIZE, SIZE, false)
+      const size = ('look' in wish ? wish.pixels : undefined) ?? SIZE
+      renderer.setSize(size, size, false)
       renderer.render(this.#scene, this.#camera)
       const paper = document.createElement('canvas')
-      paper.width = paper.height = SIZE
-      paper.getContext('2d')!.drawImage(renderer.domElement, 0, 0, SIZE, SIZE)
+      paper.width = paper.height = size
+      paper.getContext('2d')!.drawImage(renderer.domElement, 0, 0, size, size)
       return paper.toDataURL('image/webp', 0.85)
     } finally {
       holder.removeFromParent()

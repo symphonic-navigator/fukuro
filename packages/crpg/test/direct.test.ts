@@ -125,7 +125,7 @@ describe('things of the scene', () => {
   it('a barrel is in the way until it is broken, and an engine too', () => {
     const it = scene({ objects: [{ kind: 'barrel', key: 'oil', at: [5.5, 5.5] }] })
     expect(battleMap(it, footprint).obstacles).toContain('5,5')
-    const g = new Stage(scene({ objects: [{ kind: 'barrel', key: 'oil', at: [9.5, 8.5], breaks: { hp: 1, action: 'action.barrel-of-fire-oil' } }], creatures: [...party([[8.5, 8.5]]), { key: 'foe', monster: 'creature.orc', at: [10.5, 9.5] }] }), content, footprint)
+    const g = new Stage(scene({ objects: [{ kind: 'barrel', key: 'oil', at: [9.5, 8.5], breaks: { hp: 1, action: 'action.barrel-of-fire-oil' } }], creatures: [...party([[8.5, 8.5]]), { key: 'foe', monster: 'creature.orc', at: [10.5, 9.5] }] }), content, footprint, { seed: 2 })
     while (g.actor !== g.ids['h1']) g.next({ type: 'end-turn', actor: g.actor! })
     for (let i = 0; i < 10 && g.state.encounter!.fixtures['oil']!.state !== 'broken'; i++) {
       const weapon = look(g.state, content, (w) => Object.values(w.state.items).find((x) => x.where.at === 'worn' && x.where.creature === g.ids['h1'] && x.where.slot === 'main-hand')!.id)

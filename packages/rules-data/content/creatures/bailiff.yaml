@@ -2,6 +2,7 @@ id: creature.bailiff
 name: The Bailiff
 text: Hell's debt collector, twice as tall as you and extremely correct. He writes down every blow, and he always collects.
 cr: 6
+fame: rare
 type: outsider
 subtypes: [devil, extraplanar]
 alignment: LE

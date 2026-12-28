@@ -4,3 +4,4 @@ text: Animals, plants, seasons and weather.
 tags: [knowledge]
 ability: int
 untrained: 10
+studies: [animal, fey, monstrous humanoid, plant, vermin]
