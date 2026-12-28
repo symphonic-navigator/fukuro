@@ -119,11 +119,12 @@ export function journeyFaults(value: unknown, others: OtherScenes, of: string): 
     const fault = wayFault(others, given['to'], typeof given['arrive'] === 'string' ? given['arrive'] : null, null)
     if (fault) own.push(`${of}: the journey ${fault}`)
   }
-  if (does === 'set-object' && typeof given['object'] === 'string' && given['object'].includes('/')) {
-    const [file, key] = given['object'].split('/', 2) as [string, string]
-    if (!others.names.includes(file)) own.push(`${of}: "${given['object']}" lies in the scene "${file}", which is not there.`)
+  const [thing, kind, list] = does === 'show-secret' ? [given['secret'], 'hidden thing', 'secrets'] as const : [does === 'set-object' ? given['object'] : undefined, 'object', 'objects'] as const
+  if (typeof thing === 'string' && thing.includes('/')) {
+    const [file, key] = thing.split('/', 2) as [string, string]
+    if (!others.names.includes(file)) own.push(`${of}: "${thing}" lies in the scene "${file}", which is not there.`)
     else if (others.within?.(file)) own.push(`${of}: "${file}" is a part of the scene "${others.within(file)}". Write "${others.within(file)}/${key}".`)
-    else if (others.find(file)?.objects.every((o) => o.key !== key)) own.push(`${of}: the scene "${file}" has no object "${key}".`)
+    else if (others.find(file)?.[list].every((o) => o.key !== key)) own.push(`${of}: the scene "${file}" has no ${kind} "${key}".`)
   }
   if (does === 'set-interface' && others.skins && !others.skins.includes(String(given['to']))) own.push(`${of}: the interface has no look "${String(given['to'])}". There are: ${others.skins.join(', ')}.`)
   return [...own, ...Object.values(value).flatMap((it) => journeyFaults(it, others, of))]

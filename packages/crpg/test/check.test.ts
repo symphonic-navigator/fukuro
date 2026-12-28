@@ -42,7 +42,7 @@ const scene = (name: string, more: object) => SceneSchema.parse({ name, size: [1
 const way = (key: string, to: string, more = {}) => ({ key, name: key, at: [5, 5], to, ...more })
 const all: Record<string, ReturnType<typeof scene>> = {
   inn: scene('Inn', { story: 'tale', passages: [way('down', 'cave')] }),
-  cave: scene('Cave', { story: 'tale', passages: [way('up', 'inn')], objects: [{ kind: 'lever', key: 'lever', at: [2, 2] }] }),
+  cave: scene('Cave', { story: 'tale', passages: [way('up', 'inn')], objects: [{ kind: 'lever', key: 'lever', at: [2, 2] }], secrets: [{ key: 'niche', name: 'A niche', at: [3, 3], dc: 20 }] }),
   sea: scene('Sea', { story: 'other', spots: [{ key: 'pier', name: 'Pier', at: [1, 1], opens: 'place.pier' }] }),
 }
 const others = { names: [...Object.keys(all), 'broken'], find: (file: string) => all[file] ?? null }
@@ -59,6 +59,10 @@ it('a passage leads to a scene of the same story that leads back, or says where 
 it('effects of a story know the scenes and what stands there', () => {
   const effects = [{ do: 'travel', with: { to: 'cave' } }, { options: [{ effects: [{ do: 'travel', with: { to: 'moon' } }, { do: 'set-object', with: { object: 'cave/lever', state: 'on' } }, { do: 'set-object', with: { object: 'cave/gate', state: 'open' } }] }] }]
   expect(journeyFaults(effects, others, 'x')).toEqual(['x: the journey leads to the scene "moon", which is not there. There are: inn, cave, sea, broken.', 'x: the scene "cave" has no object "gate".'])
+})
+it('a hidden thing in another scene has to be there', () => {
+  const effects = [{ do: 'show-secret', with: { secret: 'cave/niche' } }, { do: 'show-secret', with: { secret: 'cave/crack' } }, { do: 'show-secret', with: { secret: 'moon/crack' } }]
+  expect(journeyFaults(effects, others, 'x')).toEqual(['x: the scene "cave" has no hidden thing "crack".', 'x: "moon/crack" lies in the scene "moon", which is not there.'])
 })
 it('a look of the interface that nobody has drawn is a fault, wherever a story asks for it', () => {
   const others = { names: [], find: () => null, skins: ['driftwood', 'other'] }

@@ -49,6 +49,15 @@ export function setElsewhere(world: StoryWorld, scene: string, key: string, to: 
   const old = world.left[scene] ?? { since: null, run: NOBODY, packed: NOTHING }
   return { ...world, left: { ...world.left, [scene]: { ...old, run: { ...old.run, objects: { ...old.run.objects, [key]: to } } } } }
 }
+/** Stands in place of whoever has found a secret, when the story has shown it. */
+export const TOLD = 'story'
+/** The story shows a hidden thing in another scene, whether the party has been there or not. */
+export function showElsewhere(world: StoryWorld, scene: string, key: string): StoryWorld {
+  const old = world.left[scene] ?? { since: null, run: NOBODY, packed: NOTHING }
+  // Nobody has been there: only "found" counts. The rest comes from the scene once they arrive.
+  const secret = old.packed.secrets[key] ?? { id: key, name: '', text: '', at: { x: 0, y: 0, layer: 0 }, side: 'heroes', skill: 'perception', dc: 0, range: 0, found: null, tried: {} }
+  return { ...world, left: { ...world.left, [scene]: { ...old, packed: { ...old.packed, secrets: { ...old.packed.secrets, [key]: { ...secret, found: secret.found ?? TOLD } } } } } }
+}
 /** Does the party know of this way? */
 export const passageShown = (passage: ScenePassage, game: GameState): boolean => passage.secret === undefined || (game.secrets[passage.secret]?.found ?? null) !== null
 /** Is it open? */
