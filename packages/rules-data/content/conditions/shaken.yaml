@@ -15,3 +15,4 @@ modifiers:
   - { stat: ability-check.cha, value: -2 }
 on:
   feature.applying: { as: target, handler: worsen, params: { becomes: { feature.shaken: feature.frightened, feature.frightened: feature.panicked, feature.panicked: feature.panicked } } }
+glyph: skull

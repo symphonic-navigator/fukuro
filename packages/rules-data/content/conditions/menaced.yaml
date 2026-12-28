@@ -8,3 +8,4 @@ modifiers:
   - { stat: save.all, value: -2 }
 on:
   attack.hit: { as: attacker, handler: end-feature, params: { reason: struck back }, when: { target-has: feature.aura-of-menace } }
+glyph: skull

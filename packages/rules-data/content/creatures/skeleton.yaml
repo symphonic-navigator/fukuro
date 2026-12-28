@@ -18,3 +18,4 @@ attacks:
 features: [feature.darkvision, feature.natural-weapons, feature.undead-traits, feature.reduction-5-bludgeoning, feature.immune-to-cold, feature.improved-initiative]
 equipment: [{ item: item.old-scimitar }, { item: item.old-chain-shirt }]
 traits: [trait.mindless]
+look: { asset: figure.humanoid, bones: true, skin: "#d8cfb4", eyes: "#7fe0ff" }

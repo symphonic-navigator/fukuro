@@ -5,3 +5,4 @@ target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", except: [un
 save: { type: will, effect: negates, wary: 5 }
 apply: [{ feature: feature.charmed, duration: { hours: 24 * caster.level } }]
 spell: { lists: { wizard: 4 }, school: enchantment, descriptors: [charm, mind-affecting], resistance: true }
+glyph: heart

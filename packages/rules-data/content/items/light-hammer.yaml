@@ -6,3 +6,4 @@ weapon:
   { training: martial, hands: light, range: 20, damage: 1d4, types: [bludgeoning], crit: [20, 2] }
 price: 1
 weight: 2
+look: { held: hammer }

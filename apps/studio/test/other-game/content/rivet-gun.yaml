@@ -4,3 +4,4 @@ slot: weapon
 tags: [guns]
 weapon: { training: simple, hands: one, melee: false, range: 30, damage: 1d10, types: [piercing], crit: [20, 4], load: move }
 price: 100
+look: { held: crossbow }

@@ -1,0 +1,12 @@
+id: hero-kind.rogue
+name: Rogue
+text: Strikes where it hurts, opens what is locked, sees what is hidden.
+can: ["Sneak Attack beside a friend", "Locks, traps, sleight of hand"]
+order: 2
+class: class.rogue
+scores: { str: 12, dex: 16, con: 14, int: 12, wis: 10, cha: 11 }
+freeScore: dex
+look: { outfit: traveller, cloth: "#2f4f43" }
+feats: [feature.weapon-finesse, feature.improved-initiative, feature.dodge, feature.toughness, feature.iron-will]
+skills: [stealth, perception, disable-device, sleight-of-hand, bluff, acrobatics, sense-motive, climb, escape-artist, diplomacy, swim, appraise, intimidate, linguistics]
+equipment: [{ item: item.short-sword }, { item: item.studded-leather }, { item: item.shortbow }, { item: item.potion-of-cure-light-wounds }]

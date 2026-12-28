@@ -20,7 +20,7 @@ export function personOf(state: GameState, id: string): Person {
   const person = look(state, content, (w): Person => ({
     id, name: creature.name, face: faceOf(w, id), look: lookOf(w, id), hp: w.hp(id), max: w.stat(id, 'hp').total, up: w.isUp(id), dead: creature.dead, hero, color: colorOf(w, creature), back: hero ? '#24403c' : creature.side === 'bystanders' ? '#4a3a1c' : '#4a2320',
     effects: Object.values(state.instances).filter((i) => i.bearer.kind === 'creature' && i.bearer.id === id && i.source !== 'build').map((i) => content.feature(i.feature)).filter((f) => f.kind === 'condition' || f.kind === 'spell-effect' || f.kind === 'stance')
-      .map((f) => ({ name: f.name, harms: f.kind === 'condition', ...symbolOfEffect(f.id, f.kind === 'condition') })),
+      .map((f) => ({ name: f.name, harms: f.kind === 'condition', ...symbolOfEffect(f.id, f.kind === 'condition', content) })),
     level: !member || creature.progressions.length === 0 ? null : progressOf(w, id).ready > 0 ? 'a level is ready' : isOpen(openPicks(w, id)) ? 'something is still to be chosen' : null,
   }))
   last.people.set(id, person)
@@ -31,7 +31,7 @@ export function plightFor(studio: Studio, state: GameState, id: string): (Plight
   const held = studio.tale ? settingsOf(studio.tale.deps).held : undefined
   return look(state, content, (w) => {
     const plight = w.state.creatures[id] ? plightOf(w, id, held) : null
-    return plight && { ...plight, ...symbolOfEffect(plight.feature, true), words: plightWords(w, plight) }
+    return plight && { ...plight, ...symbolOfEffect(plight.feature, true, content), words: plightWords(w, plight) }
   })
 }
 /** The portrait of somebody in the game: a painted one, or a photo of their figure. Wounds show on it. `whole` without the frame around the face. */

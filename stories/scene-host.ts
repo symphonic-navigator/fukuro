@@ -3,8 +3,8 @@ import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { groundOf, houseRulesOf, itemsForStory, joined, prepare, sceneWorld, sequenceActions, storyHost, storyItems, type Scene, type Sequence, type StoryWords, type StoryWorld } from '@fukuro/crpg'
-import type { Content } from '@fukuro/rules'
-import { hero, rulesContent } from '@fukuro/rules-data'
+import { readyHero, type Content } from '@fukuro/rules'
+import { rulesContent } from '@fukuro/rules-data'
 import { definitionsOf } from '@fukuro/rules-data/node'
 import type { Host, RawDefinition } from '@fukuro/story'
 import { gameFolder, placesIn } from '../apps/studio/game-folder.ts'
@@ -39,7 +39,7 @@ export function sceneHost(folder: string, scene: string, { parties = {}, words =
   const whole = joined(read(scene), read)
   const cast = (heroes: string[] | null): StoryWorld => {
     const others = heroes === null ? whole.creatures : [
-      ...heroes.map((text, i) => { const [kind = '', level = '1'] = text.split(' '); return { key: `hero-${i}`, hero: hero(kind, Number(level)), at: [0, 0] as [number, number] } }),
+      ...heroes.map((text, i) => { const [kind = '', level = '1'] = text.split(' '); return { key: `hero-${i}`, hero: readyHero(rules, kind, Number(level)), at: [0, 0] as [number, number] } }),
       ...whole.creatures.filter((c) => c.character !== undefined || c.monster !== undefined),
     ]
     const it = { ...whole, creatures: others }

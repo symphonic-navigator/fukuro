@@ -4,3 +4,4 @@ text: "-1 on ranged attack rolls, +2 on damage; more with a higher base attack b
 cost: free
 target: { kind: self }
 toggle: feature.deadly-aim-stance
+glyph: aim

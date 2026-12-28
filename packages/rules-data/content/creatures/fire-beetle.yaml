@@ -14,3 +14,4 @@ saves: { fort: 2, ref: 0, will: 0 }
 naturalArmor: 1
 attacks: [{ name: Bite, damage: 1d4, types: [piercing, slashing, bludgeoning] }]
 features: [feature.low-light-vision, feature.natural-weapons, feature.mindless, feature.many-legs]
+look: { asset: figure.beast, kind: beetle, size: 0.5, fur: "#5b2c18" }

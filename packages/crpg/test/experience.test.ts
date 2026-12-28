@@ -1,8 +1,8 @@
 // Experience in the running world. What a fight is worth comes from the rulebook, the shares from the settings.
 import { describe, expect, it } from 'vitest'
 import { award, change, experienceOf, hide, look, reveal } from '@fukuro/rules'
-import { hero, rulesContent } from '@fukuro/rules-data'
-import { loadDefinitions, loadRules } from '@fukuro/rules-data/node'
+import { rulesContent } from '@fukuro/rules-data'
+import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { act, beginFight, endFight, groundOf, openStory, prepare, SceneSchema, sceneWorld, storyHost, storyWorld, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()

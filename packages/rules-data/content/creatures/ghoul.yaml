@@ -18,3 +18,4 @@ attacks:
 features: [feature.darkvision, feature.natural-weapons, feature.undead-traits, feature.channel-resistance-2, feature.weapon-finesse]
 skills: { stealth: 5, perception: 5 }
 values: { cruelty: 0.8, focus: 0.5, hunts: weakest }
+look: { asset: figure.humanoid, hunch: 0.75, bulk: 0.8, arms: 1.25, skin: "#8d9a86", eyes: "#d6ff6a", claws: true, cloth: "#5a5344" }

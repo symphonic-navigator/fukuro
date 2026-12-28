@@ -58,7 +58,7 @@ function linesIn(file: string, problems: string[]): Line[] {
 export function interfaceIn(where: Where, items?: ReadonlySet<string>): InterfaceFolder {
   const layers = placesOf(where).map(({ layer, dir }) => ({ layer, own: ofOneFolder(dir, items) }))
   if (layers.length === 1) return layers[0]!.own
-  const looks = layNames(layers.map(({ layer, own }) => ({ layer, things: own.looks })), 'interface')
+  const looks = layNames(layers.map(({ layer, own }) => ({ layer, things: own.looks })), 'interface', SKIN_NAMES)
   // Pictures have the names of what they show, so a mod brings nothing new here.
   const pictures = (kind: 'symbols' | 'items') => Object.assign({}, ...layers.map(({ own }) => own[kind])) as Paths
   // Lines add up. The same name at the same place is the same line.
@@ -87,7 +87,6 @@ function ofOneFolder(dir: string, items?: ReadonlySet<string>): InterfaceFolder 
   for (const id of lookNames(dir)) {
     const file = join(dir, id, 'look.yaml')
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) { say(id, 'only small letters, digits and hyphens.'); continue }
-    if ((SKIN_NAMES as readonly string[]).includes(id)) { say(id, 'the engine has a look with this name already.'); continue }
     if (!existsSync(file)) { say(id, 'there is no look.yaml in it.'); continue }
     let written: unknown
     try { written = parse(readFileSync(file, 'utf8')) } catch (error) { say(`${id}/look.yaml`, (error as Error).message.split('\n')[0]!); continue }

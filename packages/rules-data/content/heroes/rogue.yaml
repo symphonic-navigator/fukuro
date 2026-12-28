@@ -1,0 +1,23 @@
+id: hero.rogue
+name: Pell
+text: Halfling rogue with a blade in each hand from level 3. Deadly beside a friend, in trouble alone.
+ancestry: ancestry.halfling
+alignment: CN
+class: class.rogue
+scores: { str: 12, dex: 17, con: 14, int: 12, wis: 10, cha: 10 }
+choices:
+  talent: { 2: [feature.bleeding-attack], 4: [feature.slow-reactions] }
+feats: { 1: [feature.weapon-finesse], 3: [feature.two-weapon-fighting], 5: [feature.improved-initiative] }
+raised: { 4: [dex] }
+skills: [acrobatics, stealth, perception, escape-artist, bluff, disable-device, sleight-of-hand, sense-motive, climb]
+equipment:
+  - { item: item.short-sword, until: 1 }
+  - { item: item.short-sword, masterwork: true, from: 2, until: 2 }
+  - { item: item.short-sword, enhancement: 1, from: 3 }
+  - { item: item.short-sword, slot: off-hand, masterwork: true, from: 3 }
+  - { item: item.studded-leather, until: 1 }
+  - { item: item.chain-shirt, from: 2 }
+  - { item: item.shortbow }
+  - { item: item.potion-of-cure-light-wounds }
+looks: { figure: figure.person-man, skin: "#c98f66", hair: "#6b3a1e", style: tousled, eyes: "#4f7a45", iris: sunburst, outfit: traveller, cloth: "#3f5a48", trim: "#3a3533",
+  shape: "height 108, legs 0.88, age 27, freckles 0.8, build 0.8, faceBuild 0.62, weight -0.1, eyeSize 0.6, cheeks 0.4, noseLength -0.4, noseTip 0.5, elfEars 0.35, earSize 0.5, smile 0.8, browAngle 0.3" }

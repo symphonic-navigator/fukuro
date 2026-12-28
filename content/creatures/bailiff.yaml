@@ -22,3 +22,4 @@ skills: { intimidate: 11, perception: 11, sense-motive: 11 }
 kind: kind.fiend
 traits: [trait.cunning]
 values: { hunts: weakest, cruelty: 0.2 }
+look: { asset: figure.humanoid, height: 1.85, bulk: 1.1, skin: "#8a3b34", cloth: "#46303a", trim: "#c9a13b", robe: true, cloak: "#7a1f2c", eyes: "#ffb02a", horns: big, tail: true, beard: "#1a1414", weapon: flail, weaponGlow: "#ff7a2a", arms: 1.15 }

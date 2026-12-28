@@ -5,3 +5,4 @@ kind: spell-effect
 modifiers:
   - { stat: attack, value: 1, type: morale }
   - { stat: save.all, value: 1, type: morale, when: { tag: fear } }
+glyph: bless

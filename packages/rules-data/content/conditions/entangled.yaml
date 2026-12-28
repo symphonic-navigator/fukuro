@@ -6,3 +6,4 @@ modifiers:
   - { stat: attack, value: -2 }
   - { stat: score.dex, value: -4 }
   - { stat: speed, value: "-(speed.base / 2)" }
+glyph: web

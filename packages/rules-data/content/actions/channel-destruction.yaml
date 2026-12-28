@@ -6,3 +6,4 @@ target: { kind: burst, size: 30, only: [undead] }
 uses: channel
 save: { type: will, dc: "10 + floor(class.cleric / 2) + mod.cha", effect: half }
 damage: [{ dice: 1d6, times: "floor((class.cleric + 1) / 2)", bonus: "rule.burns-undead * class.cleric", type: positive }]
+glyph: skull

@@ -1,13 +1,13 @@
 // Whoever makes a hero of their own only picks a class and scores. What comes out follows the rules, always.
 import { describe, expect, it } from 'vitest'
-import { ABILITIES, pointsFor, makeHero, picksOf, SCORE_COST, type HeroScores } from '@fukuro/rules'
+import { ABILITIES, pointsFor, heroKinds, makeHero, picksOf, SCORE_COST, type HeroScores } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
-import { HERO_KINDS } from '../src/index.ts'
 import { loadRules } from '../src/node.ts'
 
 const content = loadRules()
+const HERO_KINDS = heroKinds(content)
 const human = { name: 'Mira', ancestry: 'ancestry.human' }
-const kind = (id: string) => HERO_KINDS.find((k) => k.id === id)!
+const kind = (id: string) => HERO_KINDS.find((k) => k.id === `hero-kind.${id}`)!
 
 describe('ways to begin', () => {
   it('scores cost what the rulebook says, and every kind has spent 20 points', () => {

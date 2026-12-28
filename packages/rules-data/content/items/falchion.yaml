@@ -6,3 +6,4 @@ weapon:
   { training: martial, hands: two, damage: 2d4, types: [slashing], crit: [18, 2] }
 price: 75
 weight: 8
+look: { held: falchion }

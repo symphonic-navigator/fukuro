@@ -5,3 +5,4 @@ target: { kind: creatures, range: "25 + 5 * floor(caster.level / 2)", count: cas
 save: { type: will, effect: negates }
 apply: [{ feature: feature.slowed, duration: { rounds: caster.level } }]
 spell: { lists: { wizard: 3 }, school: transmutation, resistance: true }
+glyph: snail

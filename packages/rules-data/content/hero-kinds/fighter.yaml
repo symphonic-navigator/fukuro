@@ -1,0 +1,14 @@
+id: hero-kind.fighter
+name: Fighter
+text: Stands in front and hits hard. The easiest start.
+can: ["Greatsword and chainmail", "Every weapon, every armor"]
+order: 1
+class: class.fighter
+scores: { str: 16, dex: 14, con: 14, int: 10, wis: 12, cha: 8 }
+freeScore: str
+look: { outfit: leather, cloth: "#7d2430" }
+feats: [feature.power-attack, "feature.weapon-focus:item.greatsword", feature.dodge, feature.toughness, feature.iron-will]
+choices:
+  bonus-feat: [feature.cleave, feature.improved-initiative, "feature.weapon-focus:item.greatsword"]
+skills: [climb, intimidate, swim, survival, ride, craft]
+equipment: [{ item: item.greatsword }, { item: item.chainmail }, { item: item.shortbow }]

@@ -7,3 +7,4 @@ modifiers:
   - { stat: damage.weapon, value: 1, type: luck }
   - { stat: save.all, value: 1, type: luck }
   - { stat: skill.all, value: 1, type: luck }
+glyph: bless

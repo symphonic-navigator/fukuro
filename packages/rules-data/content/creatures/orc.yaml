@@ -16,3 +16,4 @@ features: [feature.darkvision, feature.natural-weapons, feature.ferocity, "featu
 equipment: [{ item: item.falchion }, { item: item.studded-leather }, { item: item.javelin }]
 traits: [trait.brute]
 values: { courage: 0.6, teamwork: 0.4 }
+look: { asset: figure.humanoid, height: 1.08, bulk: 1.3, hunch: 0.25, skin: "#6f8a5b", tusks: true, cloth: "#6a4632", hair: "#181412" }

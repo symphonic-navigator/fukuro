@@ -6,3 +6,4 @@ weapon:
   { training: simple, hands: two, damage: 1d6, types: [bludgeoning], crit: [20, 2] }
 price: 0
 weight: 4
+look: { held: staff }

@@ -100,7 +100,7 @@ export function lay<T extends Written>(definitions: readonly T[], { bottom = 'th
 }
 
 /** The same for whatever has a name and no parts of its own: files by name, scripts by name. The upper one wins. */
-export function layNames<T>(layers: readonly { layer: string; things: Readonly<Record<string, T>> }[], what: string): { things: Record<string, T>; covers: Cover[]; faults: string[] } {
+export function layNames<T>(layers: readonly { layer: string; things: Readonly<Record<string, T>> }[], what: string, below: readonly string[] = []): { things: Record<string, T>; covers: Cover[]; faults: string[] } {
   const things: Record<string, T> = {}
   const from: Record<string, string> = {}
   const covers: Cover[] = []
@@ -109,6 +109,7 @@ export function layNames<T>(layers: readonly { layer: string; things: Readonly<R
     const mod = modOf(layer)
     for (const [name, thing] of Object.entries(own)) {
       if (Object.hasOwn(things, name)) covers.push({ id: `${what}/${name}`, by: mod ?? layer, over: from[name]!, how: 'anew' })
+      else if (below.includes(name)) covers.push({ id: `${what}/${name}`, by: mod ?? layer, over: 'the engine', how: 'anew' })
       else if (mod !== null && !carriesName(name, mod)) faults.push(`${what}/${name}: something new of a mod carries its name: "${mod}-${name}".`)
       things[name] = thing
       from[name] = mod ?? layer

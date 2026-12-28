@@ -7,7 +7,7 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
 | File | What you do there |
 |---|---|
 | `scenes/<name>.yaml` | `chosen` at the hero whom the player makes |
-| `packages/rules-data/src/kinds.ts` | The ways to begin: a class with scores, feats, skills, spells and gear |
+| `content/hero-kinds/<name>.yaml` | The ways to begin: a class with scores, feats, skills, spells and gear |
 | `assets/heroes/src/person.ts` | Clothes, hairstyles, colors of eyes. See [shape-people-from-one-body.md](shape-people-from-one-body.md) |
 | `assets/heroes/src/hair.ts` | Beards, and hair for the older figures |
 | `apps/studio/src/game/anybody.ts` | Colors, and what **Surprise me** does |
@@ -29,14 +29,25 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
 
 3. Texts name the hero with `<name>` and fit the pronouns with `<she/he/they>`. Those follow the figure: a woman is "she", a man is "he". The player does not choose them on their own. See [the story reference](../authoring/story.md).
 
-4. A new way to begin is an entry in `HERO_KINDS`. Every wish list is longer than needed: the first that are allowed are taken, so a hero is complete with any scores.
+4. A new way to begin is a file in `content/hero-kinds`; `pnpm new hero-kind "Duelist"` writes one to start from. Those of the engine are in `packages/rules-data/content/hero-kinds`, and a game leaves them out with `without: [hero-kind.*]`. Every wish list is longer than needed: the first that are allowed are taken, so a hero is complete with any scores.
 
-   <!-- from: packages/rules-data/src/kinds.ts -->
-   ```ts
-       scores: { str: 16, dex: 14, con: 14, int: 10, wis: 12, cha: 8 }, freeScore: 'str', cloth: '#7d2430', outfit: 'leather',
+   ```yaml
+   id: hero-kind.duelist
+   name: Duelist
+   text: Quick, and gone before the other one has drawn.
+   can: ["A light blade and no armor to speak of"]
+   order: 5                                         # lower ones come first
+   class: class.fighter
+   scores: { str: 12, dex: 16, con: 14, int: 13, wis: 10, cha: 10 }
+   freeScore: dex
+   feats: [feature.weapon-finesse, feature.dodge, feature.improved-initiative, feature.toughness]
+   choices: { bonus-feat: ["feature.weapon-focus:item.short-sword", feature.iron-will] }
+   skills: [climb, swim, intimidate, survival]
+   equipment: [{ item: item.short-sword }, { item: item.studded-leather }]
+   look: { outfit: traveller, cloth: "#2f4390" }    # what they wear to begin with
    ```
 
-   `outfit` beside it is the id of the clothes this class begins with.
+   Spells are lists by level: `spells: [[cantrips], [level 1]]`. Points that are left over are shown, so spend 20.
 
 5. Sliders, clothes, hairstyles and kinds of faces have [a recipe of their own](shape-people-from-one-body.md). A new beard is an entry in `BEARDS`: how many locks, how long and wide, and where they flow. It grows on every face, whatever the sliders say.
 
@@ -70,4 +81,4 @@ All of it works with a controller: LB and RB turn the seven pages, left and righ
 - `figure.man` and `figure.woman` are the figures from before there were sliders. Saves with them still load, and the editor turns them into the new ones.
 - The player makes one hero. The check of the scene tells you if there are two.
 - Give the scene a hero of the level at which the game begins: the editor makes heroes of level 1.
-- A game cannot bring ways to begin of its own yet; they are in the engine for all games.
+- A game with `base: nothing` needs at least one `hero-kind`, or **New game** has nothing to offer.

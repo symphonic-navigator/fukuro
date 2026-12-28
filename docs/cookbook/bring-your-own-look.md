@@ -65,6 +65,7 @@ Use this when the frames, colors, letters, symbols or pictures of items should b
 
 ## Pitfalls
 
+- A look with the name of one of ours, such as `driftwood`, takes its place. Mods do the same with those of the game.
 - A corner that reaches over the cut repeats along the whole edge. Draw nothing across it, and let whatever repeats fit evenly between the cuts.
 - An SVG needs `width` and `height`, or the browser does not know where to cut it. Fonts inside of it do not work.
 - A picture that cannot be shown is replaced by ours, and the console of the browser says which.

@@ -15,7 +15,7 @@ props:
   - { asset: tree.pine, at: [2.5, 5.5] }
   - { asset: prop.rock, at: [11.5, 8.5] }
 creatures:
-  - { key: one, at: [6, 8], hero: { name: Ada, ancestry: ancestry.tidefolk, scores: { str: 13, dex: 15, con: 14, int: 11, wis: 14, cha: 8 }, classes: [{ id: class.stoker, level: 1 }], equipment: [{ item: item.rivet-gun }, { item: item.shell-belt }] } }
+  - { key: one, at: [6, 8], hero: ada 1 }
   - { key: hound, monster: creature.soot-hound, at: [10, 6] }
   - key: gatekeeper
     character: character.gatekeeper

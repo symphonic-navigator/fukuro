@@ -2,8 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { checkBuild, spellbooks, type AnyCommand } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
-import { hero, HEROES } from '../src/index.ts'
-import { loadRules } from '../src/node.ts'
+import { hero, heroNames, loadRules } from '../src/node.ts'
 
 const content = loadRules()
 const table = () => new Table(content)
@@ -70,7 +69,7 @@ describe('monsters', () => {
 })
 
 describe('ready-made heroes', () => {
-  it.each(Object.keys(HEROES).flatMap((kind) => [1, 2, 3, 4, 5].map((level) => [kind, level] as const)))('%s of level %i follows the rules', (kind, level) => {
+  it.each(heroNames().flatMap((kind) => [1, 2, 3, 4, 5].map((level) => [kind, level] as const)))('%s of level %i follows the rules', (kind, level) => {
     const t = table()
     const id = t.hero(hero(kind, level))
     expect(t.look((w) => checkBuild(w, id))).toEqual([])

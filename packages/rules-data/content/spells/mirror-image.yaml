@@ -4,3 +4,4 @@ text: 1d4 false doubles, and 1 more per three levels, take hits in the caster's 
 target: { kind: self }
 apply: [{ feature: feature.mirror-image, duration: { minutes: caster.level } }]
 spell: { lists: { wizard: 2 }, school: illusion }
+glyph: mirror

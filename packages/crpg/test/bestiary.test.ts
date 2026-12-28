@@ -1,7 +1,7 @@
 // The bestiary as data: entries with their versions, who could find out more, groups and orders.
 import { change, type GameState } from '@fukuro/rules'
-import { hero, rulesContent } from '@fukuro/rules-data'
-import { loadDefinitions } from '@fukuro/rules-data/node'
+import { rulesContent } from '@fukuro/rules-data'
+import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import { describe, expect, test } from 'vitest'
 import { BEAST_GROUPS, BEAST_ORDERS, beastPage, bestiary, challengeWord, hurtsIt, levelOfParty, nameInCommon, prepare, SceneSchema, sortBeasts, type BeastGroup, type BeastOrder, type BeastShow } from '../src/index.ts'
 

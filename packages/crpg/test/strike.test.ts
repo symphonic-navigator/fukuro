@@ -1,7 +1,6 @@
 // Spells that harm or need a place, while nobody fights yet. Ranges, radii and dice come from the rulebook.
 import { addItem, change, look, optionsFor, scriptedDice, type AnyCommand } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { beginFight, doStrike, groundOf, isStrike, kit, momentOf, prepare, SceneSchema, sceneWorld, struckBy, type RunDeps, type StoryWorld } from '../src/index.ts'
 

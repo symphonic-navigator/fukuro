@@ -18,3 +18,4 @@ attacks: [{ name: Slam, damage: 1d8, types: [bludgeoning] }]
 features: [feature.darkvision, feature.natural-weapons, feature.elemental-traits, feature.power-attack, feature.cleave]
 skills: { perception: 5, stealth: 5, swim: 13 }
 kind: kind.elemental
+look: { asset: figure.elemental, kind: water, height: 1.05 }

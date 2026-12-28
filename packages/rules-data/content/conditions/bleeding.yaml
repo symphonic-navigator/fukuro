@@ -8,3 +8,4 @@ state: { amount: 1 }
 on:
   turn.started: { handler: hurt-bearer, params: { amount: state.amount } }
   healing.applying: { handler: end-feature, params: { reason: healed } }
+glyph: drop

@@ -1,8 +1,8 @@
 // Items that belong to a thing in the world: keys, and whatever else is put somewhere.
 import { describe, expect, it } from 'vitest'
 import { addItem, BAG, change, itemsIn, type ItemSpec } from '@fukuro/rules'
-import { hero, rulesContent } from '@fukuro/rules-data'
-import { loadDefinitions } from '@fukuro/rules-data/node'
+import { rulesContent } from '@fukuro/rules-data'
+import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import type { Shop } from '@fukuro/story'
 import { act, bids, groundOf, inspectScene, Atlas, prepare, SceneSchema, sceneWorld, storyItems, usesOf, type Order, type RunEvent, type StoryWorld } from '../src/index.ts'
 

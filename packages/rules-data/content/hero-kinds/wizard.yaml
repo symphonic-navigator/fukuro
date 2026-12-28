@@ -1,0 +1,17 @@
+id: hero-kind.wizard
+name: Wizard
+text: Fragile, clever, and the reason the room is on fire.
+can: ["Magic Missile, Sleep, Burning Hands", "Knows nearly everything"]
+order: 4
+class: class.wizard
+scores: { str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10 }
+freeScore: int
+look: { outfit: mage-coat, cloth: "#2f4390" }
+feats: [feature.improved-initiative, feature.dodge, feature.toughness, feature.combat-casting, feature.iron-will]
+choices:
+  school: [feature.evoker]
+skills: [spellcraft, knowledge-arcana, knowledge-history, knowledge-planes, knowledge-dungeoneering, linguistics, knowledge-religion, knowledge-nature, knowledge-local, appraise]
+spells:
+  - [action.ray-of-frost, action.daze]
+  - [action.magic-missile, action.mage-armor, action.sleep, action.burning-hands, action.shield, action.color-spray, action.enlarge-person, action.summon-monster-1]
+equipment: [{ item: item.quarterstaff }, { item: item.light-crossbow }]

@@ -8,3 +8,4 @@ damage:
   - { dice: 1d6, times: "min(10, caster.level)", type: untyped, only: [undead] }
   - { dice: 1d6, times: "min(5, floor(caster.level / 2))", type: untyped, only: [construct] }
 spell: { lists: { cleric: 3 }, school: evocation, resistance: true }
+glyph: ray

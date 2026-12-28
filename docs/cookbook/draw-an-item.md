@@ -12,7 +12,7 @@ A game can bring finished pictures of its items instead: `interface/items/<name>
 
 ## Steps
 
-1. The name of the picture is the id of the item without `item.`: `item.short-sword` has the picture `short-sword`. Nothing else has to be told about it.
+1. The name of the picture is the id of the item without `item.`: `item.short-sword` has the picture `short-sword`. Nothing else has to be told about it. An item with another name takes a picture that is there with `look: { picture: gloves }`.
 2. Add a line to `ITEM_ART`. The field is 64 by 64. A picture is a list of pieces, from back to front, and a piece says what it is made of and where:
 
    | Written | Drawn |

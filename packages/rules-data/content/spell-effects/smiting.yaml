@@ -6,3 +6,4 @@ when: { any: [{ all: [{ is: good }, { target-is: evil }] }, { all: [{ is: evil }
 modifiers:
   - { stat: attack, value: "max(0, mod.cha)" }
   - { stat: damage.weapon, value: level }
+glyph: bless

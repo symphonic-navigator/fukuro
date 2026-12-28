@@ -6,3 +6,4 @@ modifiers:
   - { stat: ac, value: 4, type: shield }
 rules:
   - { rule: immune.magic-missile, set: true }
+glyph: shield

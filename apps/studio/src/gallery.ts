@@ -3,9 +3,9 @@
 // ?poses=figure.brana&weapon=greatsword shows one figure frozen in all its poses. &look.<option>=… sets anything a look can say, such as look.shape=weight 1.
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { HERO_ASSETS } from '@fukuro/assets-heroes'
-import { BASICS, type MoodDef } from '@fukuro/rules'
+import { BASICS, lay, type MoodDef } from '@fukuro/rules'
 import { Catalog, Stage, type ActorView, type FigureAsset, type Look, type PoseName, type QualityChoice } from '@fukuro/render'
-import { MONSTERS } from './game/looks.ts'
+import written from 'virtual:rules-data'
 
 const query = new URLSearchParams(location.search)
 const without = (part: string) => query.get('without')?.split(',').includes(part) ?? false
@@ -65,7 +65,11 @@ if (query.has('poses')) {
 if (query.has('monsters')) {
   actors.length = 0
   const words = query.get('monsters')!.split(',')
-  Object.entries(MONSTERS).filter(([id]) => words.some((word) => id.includes(word))).forEach(([id, look], i) => {
+  const drawn = lay(written).definitions.flatMap(({ data }) => {
+    const { id, look } = data as { id?: string; look?: Look }
+    return id?.startsWith('creature.') && typeof look?.asset === 'string' ? [[id, look] as const] : []
+  })
+  drawn.filter(([id]) => words.some((word) => id.includes(word))).forEach(([id, look], i) => {
     actors.push({ id, label: id.replace('creature.', ''), look, space: 1, at: { x: 1 + (i % 6) * 2.4, y: 3 + Math.floor(i / 6) * 2.4 }, color: '#e0523f', posture: 'standing', facing: 45 })
   })
 }

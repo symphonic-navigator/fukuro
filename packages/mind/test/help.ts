@@ -1,6 +1,5 @@
 // A fight for minds: who is there, what they are like, and what happens next.
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { answer, currentActor, execute, FixtureSchema, type AnyCommand, type BattleMap, type GameEvent, type GameState } from '@fukuro/rules'
 import { openField, Table as Board } from '@fukuro/rules/testing'
 import { decide, dialsOf, DIFFICULTIES, goOnThinking, makeUpMinds, think, type Difficulty, type Manners, type Minds, type Said, type Table, type Thought } from '../src/index.ts'

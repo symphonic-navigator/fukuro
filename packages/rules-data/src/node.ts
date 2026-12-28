@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BASICS, closest, lay, type Cover } from '@fukuro/rules'
+import { bareId, BASICS, closest, heroAt, HeroSchema, lay, type Cover, type HeroSpec, type ReadyHero } from '@fukuro/rules'
 import { parseDocument } from 'yaml'
 import { rulesContent, type RawDefinition } from './index.ts'
 
@@ -45,3 +45,12 @@ export const definitionsOf = (game: GameContent): RawDefinition[] => laidDefinit
 let loaded: ReturnType<typeof rulesContent> | null = null
 /** Everything in this repository, checked and ready. */
 export const loadRules = () => (loaded ??= rulesContent(loadDefinitions()))
+let ready: Map<string, ReadyHero> | null = null
+const theReady = () => (ready ??= new Map(loadDefinitions(join(CONTENT_DIR, 'heroes')).map(({ data }) => { const it = HeroSchema.parse(data); return [bareId(it.id), it] })))
+/** The ready-made heroes of the rulebook, for tests and tools. A game asks its own content: readyHero(). */
+export const heroNames = (): string[] => [...theReady().keys()]
+export function hero(who: string, level: number, name?: string): HeroSpec {
+  const found = theReady().get(who)
+  if (!found) throw new Error(`there is no ready-made hero "${who}"; there are: ${heroNames().join(', ')}`)
+  return heroAt(found, level, name)
+}

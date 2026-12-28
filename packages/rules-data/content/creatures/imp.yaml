@@ -20,3 +20,4 @@ skills: { acrobatics: 6, bluff: 6, perception: 6, knowledge-arcana: 6, knowledge
 kind: kind.fiend
 traits: [trait.cunning]
 values: { caution: 1.2, courage: 0.3, flees: true, begs: true }
+look: { asset: figure.humanoid, height: 0.48, head: 1.35, bulk: 0.85, skin: "#a8322a", cloth: "#3a1c1c", eyes: "#ffe04a", nose: long, ears: pointed, horns: small, tail: true, wings: bat, wingColor: "#6d1f1c" }

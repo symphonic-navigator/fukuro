@@ -1,7 +1,6 @@
 import { begin, prepare, SceneSchema, type Scene } from '@fukuro/crpg'
 import { pictureId, type Portrait } from '@fukuro/portraits'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { Album, type Store } from '../src/album.ts'
 import { kinOf } from '../src/game/kin.ts'

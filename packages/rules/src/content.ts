@@ -6,7 +6,7 @@ import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo }
 import {
   ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type Feature,
   type Item, type Kind, type KindDef, type Leaning, type Listener, type Progression, type Skill, type MeaningDef, type TraitDef, type When,
-  PatternSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type SchoolDef, type CoinDef, type MoodDef,
+  PatternSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type SchoolDef, type CoinDef, type MoodDef, type ReadyHero, type HeroKind,
 } from './schema.ts'
 import { ExperienceSchema, type Experience, type ExperienceSettings } from './experience.ts'
 import { lay, type Written } from './layers.ts'
@@ -87,6 +87,8 @@ export interface Content {
   /** Whether any code asks for what lies around the rules. */
   readonly outside: boolean
   has(id: string): boolean
+  /** Whatever has this id, or nothing. */
+  find(id: string): Definition | undefined
   all(): Definition[]
   ofKind<K extends Kind>(kind: K): DefinitionOf<K>[]
   tagged(tag: string): Feature[]
@@ -121,7 +123,7 @@ export interface Content {
   kin(id: string): readonly string[]
 }
 export type DefinitionOf<K extends Kind> = K extends 'feature' ? Feature : K extends 'action' ? Action : K extends 'item' ? Item
-  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'meaning' ? MeaningDef : CreatureDef
+  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'hero' ? ReadyHero : K extends 'hero-kind' ? HeroKind : K extends 'meaning' ? MeaningDef : CreatureDef
 
 export class ContentError extends Error {
   readonly issues: Issue[]
@@ -438,6 +440,10 @@ function checkMeaning(
     }
   }
   switch (kindOf(definition.id)) {
+    case 'hero': case 'hero-kind': {
+      (definition as ReadyHero | HeroKind).skills.forEach((skill, i) => oneOf(skill, known.skills, `skills.${i}`, 'skill'))
+      break
+    }
     case 'feature': {
       const feature = definition as Feature
       condition(feature.when, 'when')
@@ -584,6 +590,7 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
     outside,
     handlers, stats, rules, experience,
     has: (id) => definitions.has(id),
+    find: (id) => definitions.get(id),
     all: () => [...definitions.values()],
     ofKind: (kind) => [...definitions.values()].filter((d) => kindOf(d.id) === kind) as never[],
     tagged: (tag) => byTag.get(tag) ?? [],

@@ -1,0 +1,9 @@
+id: hero.hedda
+name: Hedda
+text: Keeps the tavern, the counter, and count.
+ancestry: ancestry.human
+class: class.cleric
+scores: { str: 13, dex: 10, con: 14, int: 11, wis: 14, cha: 13 }
+equipment: [{ item: item.light-mace }]
+looks: { figure: figure.person-woman, voice: hedda, skin: "#f0c9a8", hair: "#b3aa98", style: topknot, eyes: "#5a3a20", outfit: traveller, cloth: "#7d3226", trim: "#3a4350",
+  shape: "height 170, age 56, bare 0.4, weight 0.8, bust 1, hips 0.8, muscle 0.3, faceWidth 0.4, cheeks 0.5, smile 0.5, noseWidth 0.3" }

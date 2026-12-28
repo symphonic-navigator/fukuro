@@ -28,7 +28,6 @@ test('a name and nothing else is a look already', () => {
 })
 test('every mistake is said, with the file it is in', () => {
   put('interface/Ice Cold/look.yaml', 'name: Ice')
-  put('interface/driftwood/look.yaml', 'name: Mine')
   put('interface/empty/notes.txt')
   put('interface/torn/look.yaml', 'name: [')
   put('interface/ice/look.yaml', 'name: Ice\ncolors: { lampe: red, lamp: "red; } body { display: none" }')
@@ -43,12 +42,12 @@ test('every mistake is said, with the file it is in', () => {
   put('interface/items/sun-key.png')
   const said = problems(new Set(['moon-key']))
   for (const [where, what] of [
-    ['Ice Cold', /small letters/], ['driftwood', /has a look with this name already/], ['empty', /no look\.yaml/], ['torn/look.yaml', /./], ['ice/look.yaml', /lampe/], ['ice/look.yaml', /colors\.lamp: .*without/],
+    ['Ice Cold', /small letters/], ['empty', /no look\.yaml/], ['torn/look.yaml', /./], ['ice/look.yaml', /lampe/], ['ice/look.yaml', /colors\.lamp: .*without/],
     ['snow/look.yaml', /no file snow\.woff2/], ['snow/frames/bigg.png', /no part is called/], ['snow/frames/small-wire.png', /no part is called/], ['snow/frames/plank.svg', /two pictures/], ['snow/frames/slot.psd', /no picture/],
     ['symbols/no-such-symbol.svg', /no symbol/], ['items/sun-key.png', /no item\.sun-key/],
   ] as const) expect(said.some((it) => it.startsWith(`interface/${where}: `) && what.test(it)), `${where} ${what} in\n${said.join('\n')}`).toBe(true)
   expect(said.join()).not.toContain('moon-key')
-  expect(said).toHaveLength(13)
+  expect(said).toHaveLength(12)
 })
 test('game.yaml can begin with a look of the game, and says which there are if it is misspelled', () => {
   put('scenes/here.yaml')
@@ -58,6 +57,14 @@ test('game.yaml can begin with a look of the game, and says which there are if i
   put('interface/symbols/map.svg')
   expect(gameFolder(dir)).toMatchObject({ interface: 'ice' })
   expect(lookNames(join(dir, 'interface'))).toEqual(['ice'])
+})
+test('a game may say a look of the engine anew', () => {
+  put('interface/driftwood/look.yaml', 'name: Rust\nbased-on: wire-and-thorns')
+  expect(interfaceIn(join(dir, 'interface'))).toMatchObject({ problems: [], looks: { driftwood: { name: 'Rust', basedOn: 'wire-and-thorns' } } })
+  // A mod does too, without a name of its own.
+  put('mod/interface/driftwood/look.yaml', 'name: Neon')
+  const both = interfaceIn([{ layer: 'Mine', dir: join(dir, 'interface') }, { layer: 'mod:neon', dir: join(dir, 'mod/interface') }])
+  expect([both.looks['driftwood']!.name, both.problems]).toEqual(['Neon', []])
 })
 test('a story may change to a look of the game, and to none that is not there', () => {
   const to = (look: string) => journeyFaults([{ do: 'set-interface', with: { to: look } }], scenesIn(() => ({}), () => null, ['ice']), 'the end')

@@ -7,3 +7,4 @@ shots: "min(5, floor((caster.level + 1) / 2))"
 damage:
   - { dice: 1d4, bonus: 1, type: force }
 spell: { lists: { wizard: 1 }, school: evocation, descriptors: [force], resistance: true }
+glyph: missiles

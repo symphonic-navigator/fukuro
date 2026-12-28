@@ -8,7 +8,7 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
 |---|---|
 | `assets/heroes/files/<name>.glb` | One skinned mesh with its clips. Not in the repository |
 | `assets/heroes/src/figures.ts` | A `ModelInfo` (which clip is which pose) and a line in `HERO_ASSETS` |
-| `apps/studio/src/game/looks.ts` | Who gets the figure: `PEOPLE` by name, `MONSTERS` by creature |
+| `content/creatures/<name>.yaml`, `content/heroes/<name>.yaml` | Who gets the figure |
 | `assets/heroes/tools/merge-clips.ts` | Puts one file per clip together |
 | `assets/heroes/tools/mask.ts`, `person.json` | Says which parts of the picture are hair, skin and cloth, so that they can get other colors |
 | `assets/heroes/tools/hang-bones.ts` | Hangs loose bones onto each other, for models from Blender's Rigify |
@@ -60,7 +60,7 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
      hero('figure.rat', 'Giant rat', 'rat.glb', RAT, 'figure.beast', (look) => Number(look['size'] ?? 0.42) / 0.42),
    ```
 
-5. Name it in `looks.ts`.
+5. Name it in the creature, `look: { asset: figure.rat }`, or in the looks of a person, `looks: { figure: figure.brana }`: [say-what-things-look-like.md](say-what-things-look-like.md).
 
 ## Check
 

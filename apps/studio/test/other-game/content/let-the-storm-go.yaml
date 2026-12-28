@@ -6,3 +6,4 @@ save: { type: ref, dc: "13", effect: half }
 uses: let-go
 handler: let-the-storm-go
 worth: 4
+glyph: bolt

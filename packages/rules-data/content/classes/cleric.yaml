@@ -21,3 +21,5 @@ casting:
     3: [4, 2, 1]
     4: [4, 3, 2]
     5: [4, 3, 2, 1]
+glyph: sun
+look: { cloth: "#dccb95", trim: "#c9a13b" }

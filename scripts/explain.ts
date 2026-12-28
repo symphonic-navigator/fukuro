@@ -1,18 +1,17 @@
 // pnpm explain <id>: what a definition is, what it uses and who uses it.
 // pnpm explain <hero>:<level> <stat>: where a number comes from, for example: pnpm explain fighter:3 attack
-import { look } from '../packages/rules/src/index.ts'
+import { look, readyHero, readyHeroes } from '../packages/rules/src/index.ts'
 import { Table } from '../packages/rules/src/testing.ts'
-import { hero, HEROES } from '../packages/rules-data/src/index.ts'
 import { describeParams, HANDLERS, loadAll, momentsOf } from './content.ts'
 
 const [what, stat] = process.argv.slice(2)
 const content = loadAll()
 if (!what) {
   console.log('pnpm explain feature.power-attack\npnpm explain extra-damage\npnpm explain fighter:3 attack')
-} else if (what in HEROES || (what.split(':')[0]! in HEROES && what.includes(':'))) {
+} else if (readyHeroes(content).has(what.split(':')[0]!)) {
   const [kind, level] = what.split(':')
   const t = new Table(content)
-  const id = t.hero(hero(kind!, Number(level ?? 1)))
+  const id = t.hero(readyHero(content, kind!, Number(level ?? 1)))
   const names = stat ? [stat] : ['hp', 'ac', 'attack', 'save.fort', 'save.ref', 'save.will', 'initiative', 'speed', 'cmb', 'cmd']
   for (const name of names) {
     const { total, parts } = look(t.state, content, (w) => w.stat(id, name))

@@ -7,3 +7,5 @@ skills: [engines]
 skillPoints: 4
 table:
   1: [feature.all-guns]
+glyph: flame
+look: { outfit: leather, cloth: "#5a3a22" }

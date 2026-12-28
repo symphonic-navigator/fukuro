@@ -1,6 +1,5 @@
 import { change, equip, giveItem } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { differences, measures, prepare, SceneSchema, tryOn, without } from '../src/index.ts'
 

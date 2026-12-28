@@ -22,7 +22,7 @@ function measure({ creature, levels, runs }: Job): Found[] {
     // Who has beaten so many at a lower level still can.
     let even = safe
     for (const count of COUNTS.filter((n) => n > safe)) {
-      const scene = arena(PARTY.map((kind) => `${kind}:${level}`), Array.from({ length: count }, () => creature))
+      const scene = arena(PARTY.map((kind) => `${kind}:${level}`), Array.from({ length: count }, () => creature), content)
       const wanted = Math.ceil(runs * 0.9)
       let won = 0
       let lost = 0

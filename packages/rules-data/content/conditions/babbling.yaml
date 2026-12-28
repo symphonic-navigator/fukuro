@@ -5,3 +5,4 @@ kind: condition
 tags: [confusion]
 rules: [{ rule: can-act, set: false }]
 on: { turn.ended: { handler: end-feature, params: { reason: the turn is over } } }
+glyph: spiral

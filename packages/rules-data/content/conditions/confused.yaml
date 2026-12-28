@@ -8,3 +8,4 @@ on:
   turn.started: { handler: confusion, params: { babbles: feature.babbling, lashes: feature.lashing-out, hurts: 1d8 } }
   attack.declared: { as: target, handler: confusion, params: { babbles: feature.babbling, lashes: feature.lashing-out, hurts: 1d8 } }
   damage.dealt: { as: target, handler: confusion, params: { babbles: feature.babbling, lashes: feature.lashing-out, hurts: 1d8 } }
+glyph: spiral

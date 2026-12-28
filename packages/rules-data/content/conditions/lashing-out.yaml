@@ -7,3 +7,4 @@ rules:
   - { rule: control, set: berserk }
   - { rule: can-cast, set: false }
 on: { turn.ended: { handler: end-feature, params: { reason: the turn is over } } }
+glyph: rage

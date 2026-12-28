@@ -1,8 +1,7 @@
 // Who is not their own master, in the running world: how it ends with a fight, how a companion is lost, and how the player reads it.
 import { describe, expect, it } from 'vitest'
 import { change, look, type GameState } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { act, beginFight, endFight, groundOf, isFoe, isOurs, plightOf, plightWords, prepare, SceneSchema, sceneWorld, storyHost, type Footprint, type RunDeps, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()

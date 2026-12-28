@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { change, execute, reveal } from '@fukuro/rules'
 import { activeParty, battleMap, begin, describeAll, joinParty, playOut, prepare, partsNow, prepareNext, SceneSchema, type FootprintOf } from '../src/index.ts'
 

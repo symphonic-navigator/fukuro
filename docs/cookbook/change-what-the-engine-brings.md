@@ -35,6 +35,8 @@ Use this when your game wants a longsword that costs more, a class with another 
    node ../fukuro/scripts/game.ts . covers
    ```
 
+Ready-made heroes, ways to begin, figures, signs and pictures are content too: [say-what-things-look-like.md](say-what-things-look-like.md). A look of the interface, such as `driftwood`, is covered by a folder of the same name in `interface`.
+
 ## Check
 
 ```sh
