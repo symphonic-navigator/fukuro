@@ -1,0 +1,8 @@
+id: action.grease
+name: Grease
+text: Covers a 10-foot square with grease. Whoever stands there needs a Reflex save, whoever walks there a sure foot.
+target: { kind: burst, range: "25 + 5 * floor(caster.level / 2)", size: 5 }
+pours: { ground: ground.grease, duration: { minutes: caster.level } }
+spell: { lists: { wizard: 1 }, school: conjuration, descriptors: [creation] }
+glyph: drop
+worth: 3

@@ -1,0 +1,7 @@
+id: feature.off-balance
+name: Off Balance
+text: Has lost its footing and does not get any further this round.
+kind: condition
+rules:
+  - { rule: can-move, set: false }
+glyph: snail

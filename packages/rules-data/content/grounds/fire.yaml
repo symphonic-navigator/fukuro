@@ -1,0 +1,14 @@
+id: ground.fire
+name: Fire
+text: Burns whoever walks in or begins a turn there. It creeps to whatever burns beside it.
+lasts: 3
+touches: fire
+spreads: true
+avoid: true
+touched:
+  water: { becomes: ground.steam }
+  cold: { becomes: nothing }
+on:
+  ground.felt: { handler: harm-bearer, params: { dice: 1d6, type: fire } }
+glyph: flame
+look: { like: fire }

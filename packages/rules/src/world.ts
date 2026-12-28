@@ -39,6 +39,8 @@ export interface Active {
   /** The weapon or item it sits on. */
   item: string | null
   zone: string | null
+  /** The kind of ground, if this is one. It works for whoever stands on it. */
+  ground?: string
 }
 export interface Question {
   id: string
@@ -75,6 +77,8 @@ export interface HandlerContext<P = unknown> extends World {
   value(expr: Expr): number
   /** Writes a line to the log that comes from this feature. */
   note(text: string, data?: Record<string, Json>): void
+  /** What this feature remembers of one creature: who has been hit, or stood here. Of the one it works for, unless another is named. */
+  each(who?: string): Record<string, Json>
 }
 export interface ActionContext<P = unknown> extends World {
   readonly self: string
@@ -108,7 +112,7 @@ interface Run {
   question: Question | null
   depth: string[]
   version: number
-  cache: { version: number; actives: Map<string, Active[]>; controls: Map<string, Control | null>; borne?: Map<string, Instance[]>; auras?: { other: string; active: Active }[]; listeners: Map<string, { active: Active; listener: Listener }[]> }
+  cache: { version: number; actives: Map<string, Active[]>; controls: Map<string, Control | null>; borne?: Map<string, Instance[]>; auras?: { other: string; active: Active }[]; grounds?: GroundIndex; listeners: Map<string, { active: Active; listener: Listener }[]> }
   statDepth: string[]
   readOnly: boolean
   /** Features that are just ending, so that none ends twice. */
@@ -231,7 +235,7 @@ export class World {
   touch(): void {
     this.run.version++
   }
-  private cache(): Run['cache'] {
+  cache(): Run['cache'] {
     const { run } = this
     if (run.cache.version !== run.version) run.cache = { version: run.version, actives: new Map(), controls: new Map(), listeners: new Map() }
     return run.cache
@@ -287,6 +291,11 @@ export class World {
       if (other !== id && this.distance(other, id) > radius) continue
       const lent: Active = { ...active, feature: this.content.feature(aura.feature), bearer: id, owner: other, item: null }
       if (this.holds(aura.when, lent, {})) result.push(lent)
+    }
+    for (const { ground, instance, zone } of groundsUnder(this, id)) {
+      if (ground.gives === undefined || result.some((it) => it.feature.id === ground.gives && it.zone !== null)) continue
+      const lent: Active = { feature: this.content.feature(ground.gives), instance, bearer: id, owner: makerOf(this, instance) ?? id, item: null, zone: zone.id }
+      if (this.holds(lent.feature.when, lent, {})) result.push(lent)
     }
     return result
   }
@@ -426,11 +435,13 @@ export class World {
   private hear<M extends Moment>(moment: M, event: Moments[M], listening: readonly { active: Active; listener: Listener }[]): void {
     const info = MOMENTS[moment]
     const roles = event as unknown as Record<string, unknown>
-    for (const { active, listener } of listening) {
-      if (this.state.instances[active.instance.id] !== active.instance) continue
-      if (this.creature(active.bearer).dead && !moment.startsWith('creature.')) continue
+    for (const { active: told, listener } of listening) {
+      if (this.state.instances[told.instance.id] !== told.instance) continue
       const role = listener.as ?? info.roles[0]!
-      if (role !== 'anyone' && roles[role] !== active.bearer) continue
+      const active = told.ground === undefined ? told : heardOn(this, told, moment, role, roles)
+      if (!active) continue
+      if (this.state.creatures[active.bearer]?.dead && !moment.startsWith('creature.')) continue
+      if (active.ground === undefined && role !== 'anyone' && roles[role] !== active.bearer) continue
       const other = info.roles.map((r) => roles[r]).find((id) => typeof id === 'string' && id !== active.bearer && this.state.creatures[id])
       const query: Query = {
         tags: (roles['tags'] as string[] | undefined) ?? [],
@@ -455,7 +466,7 @@ export class World {
     for (const instance of Object.values(this.state.instances)) {
       if (instance.bearer.kind === 'zone') {
         const zone = this.state.zones[instance.bearer.id]
-        if (zone) collect({ feature: this.content.feature(instance.feature), instance, bearer: zone.source, owner: zone.source, item: null, zone: zone.id })
+        if (zone) collect({ feature: this.content.feature(instance.feature), instance, bearer: zone.source, owner: zone.source, item: null, zone: zone.id, ...(instance.feature.startsWith('ground.') ? { ground: instance.feature } : {}) })
       } else if (moment === 'rest' && instance.bearer.kind === 'item') {
         const where = this.state.items[instance.bearer.id]?.where
         const keeper = where?.at === 'carried' ? where.creature : where?.at === 'in' && where.container === BAG ? this.state.party[0]?.creature : undefined
@@ -479,6 +490,7 @@ export class World {
         self: active.bearer, params: handler.params.parse(listener.params), feature: active.feature, instance: active.instance, item: active.item, zone: active.zone,
         value: (expr: Expr) => this.value(expr, active),
         note: (text: string, data: Record<string, Json> = {}) => this.log({ type: 'note', who: active.bearer, feature: active.feature.id, text, data }),
+        each: (who: string = active.bearer) => memoryOf(this, active.instance, who),
       })
       handler.run(ctx, event, moment)
       if (this.run.question) throw new QuestionSignal(this.run.question)
@@ -714,7 +726,7 @@ export class World {
 
   // ---- damage and healing ----
 
-  damage(options: { target: string; source: string; parts: DamagePart[]; tags?: string[]; weapon?: string | null; critical?: boolean; half?: boolean }): number {
+  damage(options: { target: string; source: string; parts: DamagePart[]; tags?: string[]; weapon?: string | null; critical?: boolean; half?: boolean; touches?: boolean }): number {
     return dealDamage(this, options)
   }
   heal(target: string, amount: number, source: string): number {
@@ -926,6 +938,7 @@ export class World {
     this.mustWrite('remove')
     const instance = this.state.instances[id]
     if (!instance || this.run.ending.has(id)) return
+    if (instance.feature.startsWith('ground.')) return endGround(this, instance, reason)
     if (instance.bearer.kind === 'creature' && this.state.creatures[instance.bearer.id]) {
       this.run.ending.add(id)
       this.emit('feature.ending', { target: instance.bearer.id, source: instance.source, feature: instance.feature, reason })
@@ -959,10 +972,16 @@ export class World {
   }
   /** Counts down everything that lasts for rounds and belongs to `creature`. */
   countDown(rounds: number, belongs: (creature: string) => boolean): void {
+    const creeping = creepingGround(this, belongs)
     for (const instance of Object.values(this.state.instances)) {
       for (const ends of instance.ends) if (ends.on === 'rounds' && belongs(ends.creature)) ends.left -= rounds
     }
     this.removeWhere((ends) => ends.on === 'rounds' && ends.left <= 0, 'over')
+    for (const it of creeping) touchGround(this, it)
+  }
+  /** What lies and hangs where: to look at, to pour, to touch. */
+  get ground(): Grounds {
+    return groundsOf(this)
   }
 }
 
@@ -989,5 +1008,6 @@ function longer(old: Ends[], fresh: Ends[]): Ends[] {
 
 // Imported last: these modules use the class above.
 import { dealDamage } from './damage.ts'
+import { creepingGround, endGround, groundsOf, groundsUnder, makerOf, memoryOf, heardOn, touchGround, type GroundIndex, type Grounds } from './ground.ts'
 import { countBeaten } from './lore.ts'
 import { distanceBetween } from './space.ts'

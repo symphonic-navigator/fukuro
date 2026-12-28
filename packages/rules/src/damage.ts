@@ -1,5 +1,7 @@
 import { disturbCast } from './actions.ts'
 import type { DamagePart } from './moments.ts'
+import { touchGround } from './ground.ts'
+import { keyOf, squaresOf } from './space.ts'
 import type { Query, World } from './world.ts'
 
 /** What a weapon counts as when it meets damage reduction. */
@@ -30,7 +32,7 @@ export function damageFate(w: World, target: string, types: readonly string[], q
   if (types[0] === 'positive' && !undead) return { fate: 'harmless', per: 1 }
   return { fate: !ignoresImmunity && types.every((type) => w.rule(target, `immune.${type}`, query)) ? 'immune' : 'hurts', per: 1 }
 }
-export function dealDamage(w: World, options: { target: string; source: string; parts: DamagePart[]; tags?: string[]; weapon?: string | null; critical?: boolean; half?: boolean }): number {
+export function dealDamage(w: World, options: { target: string; source: string; parts: DamagePart[]; tags?: string[]; weapon?: string | null; critical?: boolean; half?: boolean; /** False: it leaves the ground alone, or whoever does it says what it touches. */ touches?: boolean }): number {
   w.mustWrite('damage')
   const { target, source, tags = [], weapon = null, critical = false } = options
   const creature = w.creature(target)
@@ -97,7 +99,9 @@ export function dealDamage(w: World, options: { target: string; source: string; 
     }
   }
 
-  const amount = rows.reduce((sum, row) => sum + row.taken, 0)
+  let amount = rows.reduce((sum, row) => sum + row.taken, 0)
+  const typesTaken = [...new Set(rows.filter((r) => r.taken > 0).flatMap((r) => r.types))]
+  if (amount > 0) amount = Math.max(0, Math.floor(w.emit('damage.taking', { target, source, amount, types: typesTaken, tags, weapon }).amount))
   const fromTemporary = Math.min(creature.temporary, amount)
   creature.temporary -= fromTemporary
   creature.damage += amount - fromTemporary
@@ -109,10 +113,15 @@ export function dealDamage(w: World, options: { target: string; source: string; 
   })
   if (amount > 0) {
     creature.stable = false
-    w.emit('damage.dealt', { target, source, amount, types: [...new Set(rows.filter((r) => r.taken > 0).flatMap((r) => r.types))], tags, weapon })
+    w.emit('damage.dealt', { target, source, amount, types: typesTaken, tags, weapon })
   }
   w.checkDown(target, source, weapon)
   if (amount > 0) disturbCast(w, target, amount)
+  // A burning arrow sets fire to what its target stands in.
+  if (options.touches !== false && !tags.includes('ground') && Object.keys(w.state.zones).length > 0 && w.state.encounter?.positions[target]) {
+    const squares = squaresOf(w, target).map(keyOf)
+    for (const type of new Set(rows.map((r) => r.part.type))) touchGround(w, { type, squares, by: source, amount: rows.reduce((sum, r) => sum + (r.part.type === type ? r.part.amount : 0), 0), spared: [target] })
+  }
   return amount
 }
 

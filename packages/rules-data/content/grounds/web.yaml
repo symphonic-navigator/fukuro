@@ -1,0 +1,11 @@
+id: ground.web
+name: Web
+text: Sticky strands. Whoever walks through them may get stuck. They burn like tinder.
+difficult: true
+touched:
+  fire: { becomes: ground.burning-web }
+on:
+  movement.entered-square: { handler: sticky-zone, params: { feature: feature.webbed } }
+  ground.gone: { handler: lose-feature, params: { feature: feature.webbed, reason: the web is gone } }
+glyph: web
+look: { like: web }

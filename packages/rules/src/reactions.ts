@@ -2,6 +2,7 @@
 // What there is stands in the content, what it is set to in the state. One question holds the offers of the whole party.
 import type { Content, ReactionHandler } from './content.ts'
 import { hasImmediate, moveBefore, opportunitiesLeft, takeImmediate } from './combat.ts'
+import { memoryOf } from './ground.ts'
 import { facesOf, goodFaces, type Faces, type Roll } from './faces.ts'
 import { newsOf } from './news.ts'
 import { MOMENTS, type Moment, type Moments } from './moments.ts'
@@ -123,6 +124,7 @@ function contextOf(w: World, reaction: Reaction, active: Active): ReactionContex
     self: active.bearer, params: handlerOf(w, reaction).params.parse(reaction.params), reaction, feature: active.feature, instance: active.instance, item: active.item, zone: active.zone,
     value: (expr) => w.value(expr, active),
     note: (text, data = {}) => w.log({ type: 'note', who: active.bearer, feature: reaction.id, text, data }),
+    each: (who = active.bearer) => memoryOf(w, active.instance, who),
   })
 }
 /** Whether somebody has the part in a moment that a reaction asks for. */

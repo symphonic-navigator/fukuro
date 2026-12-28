@@ -1,0 +1,8 @@
+id: ground.coal-dust
+name: Coal Dust
+text: A spark is enough. Steam lays it.
+touched:
+  fire: { becomes: nothing, runs: true, hurts: 1d6 }
+  steam: { becomes: nothing }
+glyph: flame
+look: { like: oil, color: "#1a1a1c" }

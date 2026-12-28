@@ -1,0 +1,6 @@
+id: ground.grease
+like: ground.oil
+name: Grease
+text: Conjured, and as slippery as it looks.
+touched: { fire: null }
+look: { color: "#6b5a2c" }

@@ -79,6 +79,10 @@ export function sortOut(state: GameState, content: Content): { lost: string[]; g
     if (!known(it.feature)) gone.add(it.feature)
     move(state.instances, aside.instances, id)
   }
+  // A zone without its effect would lie there forever and do nothing but slow people down.
+  for (const [id, it] of Object.entries(aside.instances)) if (it.bearer.kind === 'zone') delete aside.instances[id]
+  const alive = new Set(Object.values(state.instances).flatMap((it) => (it.bearer.kind === 'zone' ? [it.bearer.id] : [])))
+  for (const id of Object.keys(state.zones)) if (!alive.has(id)) delete state.zones[id]
   if (isEmpty(aside)) delete state.aside
   else state.aside = aside
   return { lost: [...lost].sort(), gone: [...gone].sort(), back: [...back].sort() }

@@ -1,0 +1,7 @@
+id: feature.on-ice
+name: On Ice
+text: Slippery. Acrobatics is harder by 5.
+kind: condition
+modifiers:
+  - { stat: skill.acrobatics, value: -5 }
+glyph: frost

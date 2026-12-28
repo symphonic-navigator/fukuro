@@ -32,7 +32,7 @@ const absurd = pack('absurd', [
     }
   } }),
 ])
-const content = contentOf(pack('test', [...definitions, { id: 'leaning.mood', name: 'Mood', low: { name: 'Low' }, high: { name: 'High' } }], handlers), absurd)
+const content = contentOf(pack('test', [...definitions, { id: 'leaning.mood', name: 'Mood', low: { name: 'Low' }, high: { name: 'High' } }, { id: 'ground.tar', name: 'Tar', touched: { fire: { becomes: 'nothing' } } }], handlers), absurd)
 
 describe('the Path of the Absurd', () => {
   it('meets every moment in one evening, and bends the rules on the way', () => {
@@ -73,7 +73,9 @@ describe('the Path of the Absurd', () => {
     t.turnOf(vex).dice(15, 1).do({ type: 'cast', actor: vex, book: 'class.mage', spell: 'action.bolt', level: 1, targets: [c], defensive: true })
     expect(t.happened('resisted')).toHaveLength(1)
     t.turnOf(b).do({ type: 'ready', actor: b, trigger: 'enemy-approaches' })
+    t.edit((w) => w.ground.lay('ground.tar', ['5,5']))
     t.turnOf(fool).do({ type: 'move', actor: fool, path: [at(4, 5)] })
+    t.edit((w) => { w.ground.lay('ground.tar', ['4,5']); w.ground.touch({ type: 'fire', squares: ['4,5'] }) })
     t.look((w) => optionsFor(w, fool))
     t.do({ type: 'end-turn', actor: fool })
     t.edit((w) => { w.damage({ target: b, source: fool, parts: [{ amount: 99, type: 'fire', label: 'x' }] }); w.damage({ target: c, source: fool, parts: [{ amount: 99, type: 'fire', label: 'x' }] }) })

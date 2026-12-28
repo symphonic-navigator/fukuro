@@ -5,6 +5,7 @@ import { damageFate } from './damage.ts'
 import type { Book, DamagePart } from './moments.ts'
 import type { EventOf } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
+import { pour, touchGround } from './ground.ts'
 import { hurtThings, operate, operateProblem, pendingWork } from './fixtures.ts'
 import { type Action, type Cost, type Json } from './schema.ts'
 import { breakPeace } from './sides.ts'
@@ -63,10 +64,10 @@ export function isHarmful(action: Action): boolean {
     || (spell?.resistance === true && save === undefined && heal === undefined && aimedAtGround(action))
 }
 /** Works only where everybody has a square: it harms, or it is aimed at the ground. Between fights it can still be cast, as the beginning of one or into the empty air. */
-export const needsSquares = (action: Action): boolean => action.target.kind !== 'self' && action.target.range !== 'weapon' && (aimedAtGround(action) || action.zone !== undefined || isHarmful(action))
+export const needsSquares = (action: Action): boolean => action.target.kind !== 'self' && action.target.range !== 'weapon' && (aimedAtGround(action) || action.zone !== undefined || action.pours !== undefined || isHarmful(action))
 /** Why an action waits for a fight, or null. Between fights everything helps that is meant for oneself or for friends; what harms, what lasts for a fight and what is aimed at the ground does not. */
 export function onlyInFight(action: Action): string | null {
-  return aimedAtGround(action) || action.zone || isHarmful(action) || action.apply.some((a) => a.duration === 'combat') ? 'only in a fight' : null
+  return aimedAtGround(action) || action.zone || action.pours || isHarmful(action) || action.apply.some((a) => a.duration === 'combat') ? 'only in a fight' : null
 }
 /** Why this creature can't be chosen, or null if it can. */
 export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, id: string): string | null {
@@ -190,7 +191,7 @@ export function perform(w: World, p: Performance): void {
       const none = reflex && success && Boolean(w.rule(target, 'evasion', { tags }))
       const half = action.save?.effect === 'half' && (success || (reflex && Boolean(w.rule(target, 'improved-evasion', { tags }))))
       if (none) w.log({ type: 'note', who: target, feature: action.id, text: 'evades', data: {} })
-      else w.damage({ target, source: actor, parts, tags, half, critical })
+      else w.damage({ target, source: actor, parts, tags, half, critical, touches: squares.length === 0 })
     }
     if (action.heal) {
       const amount = (healed ?? w.roll(action.heal.dice, actor, action.name, actionValue(w, p, action.heal.times, 1))) + actionValue(w, p, action.heal.bonus)
@@ -201,8 +202,17 @@ export function perform(w: World, p: Performance): void {
     applyAll(w, p, target, success ? 'succeeded' : 'failed')
   }
 
-  if (shared && squares.length > 0) hurtThings(w, actor, squares, shared)
+  if (shared && squares.length > 0) {
+    hurtThings(w, actor, squares, shared)
+    for (const type of new Set(shared.map((d) => d.type))) touchGround(w, { type, squares, by: actor, amount: shared.reduce((sum, d) => sum + (d.type === type ? d.amount : 0), 0), spared: caught })
+  }
   if (action.zone && squares.length > 0) createZone(w, p, squares)
+  if (action.pours) {
+    const { ground, duration } = typeof action.pours === 'string' ? { ground: action.pours, duration: undefined } : action.pours
+    // Thrown at somebody, it lands under their feet.
+    const wet = squares.length > 0 || !w.state.encounter ? squares : [...new Set(reached.flatMap((id) => space.squaresOf(w, id).map(space.keyOf)))]
+    pour(w, ground, wet, { source: actor, state: { casterLevel: p.casterLevel, dc: p.dc, spellLevel: p.level }, ...(duration === undefined ? {} : { ends: w.endsFor(duration, actor, { casterLevel: p.casterLevel }) }) })
+  }
   if (action.toggle) toggle(w, actor, action.toggle)
   if (action.handler) {
     const handler = w.content.handlers.get(action.handler)

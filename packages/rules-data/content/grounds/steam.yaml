@@ -1,0 +1,10 @@
+id: ground.steam
+name: Steam
+text: Whoever stands in it is hard to make out. One blow in five misses them.
+in: air
+lasts: 2
+touched:
+  cold: { becomes: ground.water }
+gives: feature.in-steam
+glyph: unseen
+look: { like: steam }

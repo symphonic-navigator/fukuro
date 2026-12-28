@@ -206,6 +206,7 @@ const cures = (action: Action): string[] => (action.handler === 'end-features' ?
 const features = (action: Action): string[] => [
   ...action.apply.filter((a) => a.to === 'target').map((a) => a.feature),
   ...(action.zone ? [action.zone.feature] : []),
+  ...(action.pours ? [typeof action.pours === 'string' ? action.pours : action.pours.ground] : []),
   // Handlers say in their params which features they hand out.
   ...(cures(action).length > 0 ? [] : Object.values(action.params).filter((v): v is string => typeof v === 'string' && v.startsWith('feature.'))),
 ]
@@ -373,7 +374,7 @@ export function zones(w: World): Set<string> {
   const marked = new Set<string>()
   for (const zone of Object.values(w.state.zones)) {
     const kind = Object.values(w.state.instances).filter((i) => i.bearer.kind === 'zone' && i.bearer.id === zone.id)
-    if (zone.difficult || kind.some((i) => grip(w, i.feature) > 0)) for (const square of zone.squares) marked.add(square)
+    if (zone.difficult || kind.some((i) => i.feature.startsWith('ground.') && w.content.ground(i.feature).avoid) || kind.some((i) => grip(w, i.feature) > 0)) for (const square of zone.squares) marked.add(square)
   }
   return marked
 }

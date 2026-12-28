@@ -28,9 +28,11 @@ Use them under `on:` in a feature.
 | `extra-damage` | `damage.building` | Adds dice of damage. They are not multiplied by a critical hit. For a weapon property use: when: { using: this-item }. | `dice?`: string, `times?`: number,string, `bonus?`: number,string, `type`: string, `precision?`: boolean, `critical?`: boolean |
 | `follow-up-trip` | `damage.dealt` | After a hit, tries to trip the target as a free action that does not provoke. |  |
 | `gain` | any where something happens | Adds uses to a resource, up to its maximum. With `empty: true` the resource begins at 0. | `uses`: string, `amount?`: number,string |
+| `harm-bearer` | any where something happens | The bearer takes dice of damage of a kind that resistances and immunities can stop, half or nothing after a save if one is given. For ground that burns: listen at `ground.felt`. | `dice`: string, `type`: string, `save?`: { type: fort or ref or will, dc: number,string, effect: half or negates } |
 | `hurt-bearer` | any where something happens | The bearer loses hit points, past all resistances. | `dice?`: string, `amount?`: number,string |
 | `lean` | any where something happens | Moves the bearer along a leaning, such as towards good (more than 0) or evil (less than 0). | `leaning`: leaning id, `by`: number,string |
 | `limit-tag` | `feature.applying` | While this feature is there, no other one with the tag takes hold. Listen with `as: target`. | `tag`: string |
+| `lose-feature` | any where something happens | Takes a feature off the bearer, such as flames when they step into water. | `feature`: feature id, `reason?`: string |
 | `lose-hero` | any where something happens | The bearer is lost for good: they leave the party and turn on it, with `feature` on them forever. Never happens to the main hero; for them only the moment hero.lost is told. Nothing happens to somebody who is not in the party. | `feature?`: feature id or null, `side?`: string |
 | `mirror-image` | `attack.hit` | The hit may strike one of state.images doubles instead. |  |
 | `more-experience` | `experience.gaining` | Changes the experience the bearer gets: times `factor`, then plus `add`. `reasons` limits it to some of fight, check, discovery, quest and story. | `factor?`: number, `add?`: number,string, `reasons?`: list of fight or check or discovery or quest or story |
@@ -47,6 +49,7 @@ Use them under `on:` in a feature.
 | `save-to-end` | `turn.started`, `turn.ended` | A save ends the feature. With `costs-turn` a success takes the rest of the turn. | `save`: fort or ref or will, `dc`: number,string, `tags?`: list of string, `costs-turn?`: boolean |
 | `scale-leaning` | `leaning.changing` | Every move of a leaning in one direction counts so many times. 0: that way is closed. | `leaning`: leaning id, `towards?`: low or high or both, `times`: number,string |
 | `set-roll` | `roll.before` | A kind of d20 roll always shows the same number. | `purpose`: string, `to`: number |
+| `slip` | `ground.felt`, `movement.entered-square` | Slippery ground. Whoever walks on it needs a check once a round, or gets no further (`feature`) and falls unless they save against Reflex. 5 or more below the DC: they fall. Whoever has it come under them only saves. The DC of the save is state.dc if a spell has made it. Listen at both moments. | `dc`: number,string, `skill?`: string, `feature`: feature id |
 | `spiritual-weapon` | `turn.started` | The weapon strikes state.target, or the nearest enemy once that one is down. |  |
 | `sticky-zone` | `movement.entered-square` | Whoever enters the zone needs a maneuver or Escape Artist check, or gets stuck. | `feature`: feature id |
 | `stop-regeneration` | `damage.dealt` | Some kinds of damage hold up regeneration until the end of the next recovery. | `types`: list of string |
@@ -170,6 +173,7 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `medium` | medium armor on armor-slows |
 | `heavy` | heavy armor on armor-slows |
 | `shield` | shield |
+| `ground` | on damage: it comes from the ground somebody stands on |
 | `maneuver` | any combat maneuver |
 | `trip` | trip |
 | `disarm` | disarm |
@@ -204,6 +208,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `single-action` | false | True: one standard or one move action per turn (staggered, zombies). |
 | `move-only` | false | True: only one move action per turn (nauseated). |
 | `helpless` | false | True: Dexterity counts as 0 and melee attacks get +4. |
+| `flies` | false | True: does not touch the floor, and feels only ground that hangs in the air. |
 | `prone` | false | True: lying on the ground. |
 | `flat-footed` | false | True: loses the Dexterity bonus to AC. |
 | `loses-dex` | false | True: denied the Dexterity bonus to AC without being flat-footed. |
@@ -285,6 +290,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `damage.building` | `source`, `target` | Damage is put together. Add parts here; they are not multiplied by a critical hit. |
 | `damage.reducing` | `target`, `source` | Before immunities, resistances and damage reduction. Change `parts` or add to `bypass`. |
 | `damage.dealt` | `target`, `source` | Damage has been taken. |
+| `damage.taking` | `target`, `source` | Damage is about to be taken, with everything that stops some of it done. Change `amount`. |
 | `healing.applying` | `target`, `source` | Healing is about to be received; change `amount`. |
 | `ability-damage.applying` | `target`, `source` | Ability damage is about to be taken; change `amount`. |
 | `save.before` | `saver`, `source` | Before a saving throw. Set `automatic` to decide it without a roll. |
@@ -309,7 +315,11 @@ Use them as `rule:` with `set:` or `add:`.
 | `rest.before` | `who` | A creature lies down for the night, before anything heals. Change what the night gives back: `hp`, `ability`, `levels`, `spells`, `uses`; `ends` lists the features that will be gone, so take one out to keep it. |
 | `rest` | `who` | A creature has rested for the night. Also reaches items it only carries. |
 | `movement.leaving-square` | `mover` | A creature is about to leave a square. `provokes` can be switched off. |
-| `movement.entered-square` | `mover` | A creature has entered a square. |
+| `movement.entered-square` | `mover` | A creature has entered a square. `stops` ends the walk here. |
+| `ground.felt` | `who`, `source` | Once a round for whoever is on a ground: when they come onto it, when it comes under them, or when their turn begins on it. `how` says which: walked, laid or began. Outside of fights a round is six seconds. |
+| `ground.left` | `who`, `source` | Somebody has stepped off a ground, onto something else. |
+| `ground.gone` | `who`, `source` | A ground is about to end under somebody, or to become something else: `becomes`, or null. |
+| `ground.touched` | `by`, `source` | Something touches a ground: `touch` is a kind of damage or a word such as water. `prevented` keeps it as it is. |
 | `spell.declared` | `caster` | A spell is about to be cast. `prevented` stops it, `keepsSlot` saves the slot. |
 | `spell.countering` | `caster` | In a fight a spell is cast and would work now; its slot is gone. `countered` cancels it. `targets` are those it would reach. Whoever finds out what it is stands in `seen`. |
 | `opportunity.given` | `provoker` | Somebody lowers their guard, by moving, casting, shooting and the like. Whoever threatens `squares` may strike. |

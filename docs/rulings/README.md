@@ -12,7 +12,9 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Exertion at 0 hit points | The action happens first, then it costs 1 hit point, unless it has healed its doer. | `packages/rules-data/test/slice.test.ts` |
 | Helpless creatures | Dexterity counts as 0 everywhere: -5 on AC, Reflex saves and everything else that uses it. | `packages/rules-data/test/slice.test.ts` |
 | Waking a sleeper | A standard action for anyone within reach. | `packages/rules-data/test/slice.test.ts` |
-| Web | Those who are stuck cannot move and get -2 on attacks and -4 Dexterity until they break free with a standard action. Burning webs: later. | `packages/rules-data/test/slice.test.ts` |
+| Web | Those who are stuck cannot move and get -2 on attacks and -4 Dexterity until they break free with a standard action. Any fire sets webs alight: 2d4 for whoever is in them, they are free, and the fire takes the next square a round later. | `packages/rules-data/test/slice.test.ts`, `ground.test.ts` |
+| Ground | Oil burns 2 rounds for 1d3. On oil and grease one check of DC 10 (Acrobatics) a round, or no further and a save against Reflex, else prone. Ice costs double and makes Acrobatics harder by 5. Steam gives 20 % concealment, like smoke. | `packages/rules-data/test/ground.test.ts` |
+| Ground, beyond the rulebook | All fire, cold and electricity in an area touches the ground, and what strikes one creature touches the ground under it. Water freezes, boils to steam, and carries lightning to others in it for half. Ice needs a check of DC 5 before the -5. Any other fire: 1d6, for 3 rounds. A ground is felt once a round. A game takes any of it out with `without:` or changes it. | `packages/rules-data/test/ground.test.ts` |
 | Wizard's bonus feat at level 5 | Spell Focus and Combat Casting may be chosen, because metamagic and crafting feats don't exist yet. | |
 | Opposition schools, arcane bond | Later. | |
 | One-handed weapons in both hands | Always count as one-handed. Later. | |

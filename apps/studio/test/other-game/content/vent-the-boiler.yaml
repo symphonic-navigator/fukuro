@@ -1,0 +1,8 @@
+id: action.vent-the-boiler
+name: Vent the boiler
+text: Lets the pressure off where it hurts others, in the long run.
+target: { kind: burst, range: 60, size: 10 }
+pours: ground.scalding-cloud
+uses: vent
+worth: 2
+glyph: drop
