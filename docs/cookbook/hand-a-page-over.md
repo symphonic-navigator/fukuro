@@ -7,7 +7,7 @@ Use this in the engine when you write a new page for the book, or when games sho
 | File | What to do there |
 |---|---|
 | `packages/game/src/pages.ts` | What the page gets, in `Pages` |
-| `packages/game/src/contract.ts` | Its name in `PAGE_IDS`; its places in `LINE_PLACES` |
+| `packages/game/src/contract.ts` | Its name in `PAGE_IDS`, or in `WINDOW_IDS` if it is a window outside the book; its places in `LINE_PLACES` |
 | `apps/studio/src/gui/sheets.ts` | Where that comes from |
 | `apps/studio/src/parts/<id>.tsx` | The page |
 | `apps/studio/src/gui/Book.tsx` | One word in `PARTS`, and out of `VIEWS` |
@@ -30,7 +30,7 @@ Use this in the engine when you write a new page for the book, or when games sho
 
    <!-- from: apps/studio/src/gui/Book.tsx -->
    ```tsx
-   const PARTS: Partial<Record<EngineChapter, unknown>> = { map: MAP, journal: JOURNAL, skills: SKILLS, spells: SPELLS, bestiary: BESTIARY, camp: CAMP }
+   const PARTS: Partial<Record<EngineChapter, unknown>> = { map: MAP, journal: JOURNAL, gear: GEAR, skills: SKILLS, spells: SPELLS, bestiary: BESTIARY, camp: CAMP }
    ```
 
 5. Give it places for lines where a game may want to say more: a name in `LINE_PLACES`, and `<Lines at="camp.person" about={p.id} />` in the page. A page that has not moved yet uses `<LineList at="hero.facts" lines={studio.backstage.lines('hero.facts', id)} />`.
@@ -43,6 +43,8 @@ Use this in the engine when you write a new page for the book, or when games sho
 
 ## Pitfalls
 
+- A window outside the book, such as `goods`, has no line in `PARTS`. The program draws the dialog, its frame and the button that closes it, and puts the part inside: `gui/GoodsWindow.tsx`.
+- What `sheets.ts` calls takes the content from the session, and imports the Studio only as a type. Then it can be tested without a browser: `apps/studio/test/gear.test.ts`.
 - A new page of the book needs its line in `CHAPTERS` as well: [add-a-hero-page.md](add-a-hero-page.md).
 - Moved an old page? Save the HTML of `[data-ui-window]` before and after, with the mouse and with the keys, and compare. Only the light of the frames (`--lx`, `--ly`) may differ.
 - Every change of a page here tells all games with a copy of it to have a look. Do not reformat for nothing.

@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PAGE_IDS } from '@fukuro/game'
+import { PAGE_IDS, WINDOW_IDS } from '@fukuro/game'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { ENGINE } from '../game-folder.ts'
 import { copyable, copyOf, oldCopies } from '../parts-folder.ts'
@@ -13,9 +13,9 @@ beforeEach(() => { code = mkdtempSync(join(tmpdir(), 'fukuro-parts-')); mkdirSyn
 afterEach(() => rmSync(code, { recursive: true, force: true }))
 const ours = (id: string) => readFileSync(join(ENGINE, 'apps/studio/src/parts', `${id}.tsx`), 'utf8')
 
-test('the names a game may replace are those of the book', () => {
+test('the names a game may replace are those of the book, and of a few windows', () => {
   expect(CHAPTERS.map((it) => it.id)).toEqual([...PAGE_IDS])
-  for (const id of copyable()) expect(PAGE_IDS).toContain(id)
+  for (const id of copyable()) expect([...PAGE_IDS, ...WINDOW_IDS]).toContain(id)
 })
 test('our pages in the folder know no more than a page of a game does', () => {
   for (const id of copyable()) {

@@ -9,8 +9,10 @@ import type { MapMark as Mark } from '../story/atlas.ts'
 import { content, type Studio } from '../studio.ts'
 import { personOf } from '../ui/people.tsx'
 import { beastOf } from './beast.ts'
+import { gearOf } from './gear.ts'
 import { skillsOf } from './skills.ts'
 import { spellsOf } from './spells.ts'
+import { waresOf } from './wares.ts'
 
 export function heroOf(state: GameState, person: Person, along: boolean): Hero {
   const creature = state.creatures[person.id]!
@@ -67,6 +69,8 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
       orders: { pick: (id) => map.choose(map.marks.find((it) => idOf(it) === id) ?? null), point: (x, y) => map.point(x, y), turnTo: (to) => map.turnTo(to), walk: () => void tale.goOnMap(), follow: () => tale.followMark() },
     }
   },
+  gear: gearOf,
+  goods: waresOf,
   skills: skillsOf,
   spells: spellsOf,
   bestiary({ desk, session }) {
