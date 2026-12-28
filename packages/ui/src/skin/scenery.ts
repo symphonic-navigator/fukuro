@@ -1,11 +1,11 @@
 // What the frames, the lamp and the hints have to know: which look, where the seam is, and what the player holds in their hands.
 import { useSyncExternalStore } from 'react'
-import { DEFAULT_SKIN, SKINS, skinOf, type Skin, type SkinName } from './skins.ts'
+import { DEFAULT_SKIN, skinCalled, skinOf, type Skin } from './skins.ts'
 
 /** What the player used last. */
 export type Hand = 'mouse' | 'pad' | 'keys'
 export interface Scenery {
-  skin: SkinName
+  skin: string
   /** From -1 to 1: what the one leans to whom the screen is about. Moves the seam. */
   lean: number
   hand: Hand
@@ -28,6 +28,6 @@ export function setScenery(part: Partial<Scenery>): void {
   for (const run of heard) run()
 }
 /** The look that is on right now. */
-export const useSkin = (): Skin => SKINS[useSyncExternalStore(onScenery, () => now.skin, () => now.skin)]
+export const useSkin = (): Skin => skinCalled(useSyncExternalStore(onScenery, () => now.skin, () => now.skin))
 export const useHand = (): Hand => useSyncExternalStore(onScenery, () => now.hand, () => now.hand)
 export { skinOf }

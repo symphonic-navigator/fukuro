@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
@@ -20,6 +20,9 @@ beforeAll(async () => {
   // What "pnpm install" does.
   mkdirSync(join(game, 'node_modules/@fukuro'), { recursive: true })
   for (const [name, to] of Object.entries({ crpg: 'packages/crpg', game: 'packages/game', rules: 'packages/rules', story: 'packages/story', stories: 'stories' })) symlinkSync(join(ENGINE, to), join(game, 'node_modules/@fukuro', name), 'dir')
+  cpSync(join(ENGINE, 'interface/console'), join(game, 'interface/console'), { recursive: true })
+  writeFileSync(join(game, 'interface/console/letters.woff2'), 'no font, but bytes of its own')
+  writeFileSync(join(game, 'interface/console/look.yaml'), 'name: Console\nfonts: { title: letters.woff2 }\n')
   built = await pack(gameFolder(game))
 }, 120_000)
 afterAll(() => rmSync(place, { recursive: true, force: true }))
@@ -44,6 +47,11 @@ test('the player is one script, one style, and names that change with what is in
   for (const name of names) if (!['index.html', 'sw.js'].includes(name)) expect(name).toMatch(/-[0-9a-f]{10}\.\w+$|^manifest\.webmanifest$/)
   const { code, style, files } = manifest()
   for (const name of [code, style, ...files]) expect(names).toContain(name)
+})
+test('the look a game brings lies beside the page as files, so that it costs nothing until it shows', () => {
+  const names = [...built.files.keys()]
+  for (const part of ['big', 'small', 'plank', 'slot', 'wheel', 'rule', 'cloth']) expect(names.filter((name) => new RegExp(`^files/${part}-[0-9a-f]{10}\\.svg$`).test(name))).toHaveLength(1)
+  expect(names.some((name) => /^files\/letters-[0-9a-f]{10}\.woff2$/.test(name))).toBe(true)
 })
 test('the page allows nothing it does not need', () => {
   const page = text('index.html')

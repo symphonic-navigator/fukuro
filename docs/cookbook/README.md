@@ -51,7 +51,8 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a part to the interface library | [add-a-ui-component.md](add-a-ui-component.md) |
 | Add a page to the book: map, journal, hero, gear, skills, camp | [add-a-hero-page.md](add-a-hero-page.md) |
 | Choose how frames and buttons of a game look, and change it in a story | [change-the-look-of-the-interface.md](change-the-look-of-the-interface.md) |
-| Add a look for frames and buttons: ice, brass, bones | [add-a-look-of-the-interface.md](add-a-look-of-the-interface.md) |
+| Give a game its own frames, colors, fonts, symbols and item pictures | [bring-your-own-look.md](bring-your-own-look.md) |
+| Add a look for frames and buttons to the engine, for every game | [add-a-look-of-the-interface.md](add-a-look-of-the-interface.md) |
 | Show a roll of the d20 as a painted die | [show-a-roll.md](show-a-roll.md) |
 | Let a new kind of deed appear in the score | [write-into-the-score.md](write-into-the-score.md) |
 | Let another service paint portraits, or add a model | [add-a-portrait-painter.md](add-a-portrait-painter.md) |

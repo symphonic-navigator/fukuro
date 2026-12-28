@@ -2,6 +2,8 @@
 
 Use this when a new item should have its own picture in the bag, or a new magic property should show on every picture.
 
+A game can bring finished pictures of its items instead: `interface/items/<name>.png`, see [bring-your-own-look.md](bring-your-own-look.md).
+
 ## Files
 
 | File | What to do there |
