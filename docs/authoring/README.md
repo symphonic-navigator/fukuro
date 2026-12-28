@@ -1,6 +1,6 @@
 # Writing content
 
-Everything a player can have, do or meet is a small YAML file in `packages/rules-data/content`. Most ideas need nothing else. This page shows how, from a sword to a path that breaks the rules. Step-by-step recipes, made for agents: [the cookbook](../cookbook/README.md).
+Everything a player can have, do or meet is a small YAML file: in `packages/rules-data/content` if it is from the rulebook, otherwise in `content` of a game. The folder `content` of this repository belongs to its demo game. A game can also [change what the engine brings](../cookbook/change-what-the-engine-brings.md). Most ideas need nothing else. This page shows how, from a sword to a path that breaks the rules. Step-by-step recipes, made for agents: [the cookbook](../cookbook/README.md).
 
 ```sh
 pnpm new weapon "Moon Sickle"      # writes a small valid file to start from; without arguments it lists all kinds

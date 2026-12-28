@@ -8,7 +8,8 @@ Use this before you add anything to the engine: a rule, a page, a number, a crea
 |---|---|
 | `apps/studio/test/other-game/` | A second game, quite unlike the first. It takes nothing of the engine's content and brings its own people, class, weapons, skill and monster |
 | `apps/studio/test/other-game.test.ts` | Checks it, plays its story and fights its fight. "Not yet" lists what a game cannot do so far |
-| `packages/rules-data/content/` | Default content. A game can leave it out or say it anew |
+| `packages/rules-data/content/` | Default content. A game can leave it out, change it or say it anew: [change-what-the-engine-brings.md](change-what-the-engine-brings.md) |
+| `content/`, `scenes/`, `stories/` | The demo game of the engine. No other game gets them |
 
 ## Steps
 
@@ -36,6 +37,7 @@ npx vitest run apps/studio/test/other-game.test.ts
 
 ## Pitfalls
 
+- Anything that reads files of a game asks for its layers: `placesIn(game, 'scenes')`, not `game.scenes`. Otherwise mods are left out.
 - A table in code with names of our content (`class.fighter`, `/sword/`) works for us and fails for everybody else. Put the property on the definition.
 - Never name something from the second game in the engine either.
 - The second game stays small. It is there to show what is possible, not to be good.

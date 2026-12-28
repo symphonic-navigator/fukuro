@@ -9,7 +9,8 @@ export type Moment = 'walk' | 'talk' | 'fight'
 export interface Table {
   /** The game as text, or null while nothing is played. The same game gives the same text. */
   text(): string | null
-  load(text: string): Promise<boolean>
+  /** A text instead of an answer: something is missing, and with `anyway` it goes without it. */
+  load(text: string, anyway?: boolean): Promise<boolean | string>
   /** False if the player would rather go back to the title. */
   begin(): Promise<boolean | void> | boolean | void
   end(): Promise<void> | void
@@ -117,10 +118,15 @@ export class Player {
     this.ask({ title: 'Load this save?', text: 'What happened since the last save is lost.', yes: 'Load', act: () => this.load(slot, older) })
   }
   load(slot: string, older = false): Promise<void> {
-    return this.#run(async () => { if (await this.#table.load(await this.#saves.read(slot, older))) this.#inside() })
+    return this.#run(async () => this.#take(await this.#saves.read(slot, older), () => this.#inside()))
   }
   /** A save from a file. */
-  bringIn(text: string): Promise<void> { return this.#run(async () => { if (await this.#table.load(text)) { this.#inside(); this.#kept = null } }) }
+  bringIn(text: string): Promise<void> { return this.#run(() => this.#take(text, () => { this.#inside(); this.#kept = null })) }
+  async #take(text: string, then: () => void, anyway = false): Promise<void> {
+    const taken = await this.#table.load(text, anyway)
+    if (taken === true) return then()
+    if (taken !== false) this.ask({ title: 'Something is missing', text: taken, yes: 'Go on without it', act: () => this.#run(() => this.#take(text, then, true)) })
+  }
   /** To the title. The game is saved before, so nothing has to be asked, unless that fails. */
   async leave(): Promise<void> {
     if (!this.playing) return

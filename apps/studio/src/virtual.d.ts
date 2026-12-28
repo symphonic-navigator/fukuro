@@ -2,7 +2,7 @@
 /** The commit of the engine this was built from. */
 declare const __ENGINE__: string
 declare module 'virtual:game' {
-  const game: import('../game-folder.ts').GameInfo
+  const game: Pick<import('../game-folder.ts').GameInfo, 'id' | 'name' | 'start' | 'version' | 'experience' | 'settings' | 'interface'> & { mods: import('./game/save-steps.ts').PlayedMod[] }
   export default game
 }
 declare module 'virtual:saves' {
@@ -11,6 +11,7 @@ declare module 'virtual:saves' {
   export default steps
 }
 declare module 'virtual:rules-data' {
+  /** As they were written, each with its layer. */
   const definitions: import('@fukuro/rules-data').RawDefinition[]
   export default definitions
 }
@@ -44,13 +45,15 @@ declare module 'virtual:interface' {
   export default own
 }
 declare module 'virtual:game-code' {
-  const game: {
+  /** From below to above. */
+  const layers: {
+    layer: string
     /** The default export of "code/index.ts", if there is one. */
     code: unknown
     /** Files as data addresses, by name. */
     files: Record<string, () => Promise<string>>
-  }
-  export default game
+  }[]
+  export default layers
 }
 declare module 'virtual:files' {
   /** The files of the game in a built Studio. */

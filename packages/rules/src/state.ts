@@ -296,6 +296,17 @@ export type Encounter = z.infer<typeof EncounterSchema>
 
 export const AnswerSchema = z.strictObject({ question: z.string(), choice: z.string() })
 
+/** What belongs to a mod that is missing, or to a definition that is gone. See aside.ts. */
+export const AsideSchema = z.strictObject({
+  creatures: z.record(z.string(), CreatureStateSchema).default({}),
+  items: z.record(z.string(), ItemStateSchema).default({}),
+  instances: z.record(z.string(), InstanceSchema).default({}),
+  /** Feats, and spells in books, by the one who has them. */
+  feats: z.array(z.strictObject({ creature: z.string(), feat: z.string(), /** Picked as a choice of a class. */ picked: z.strictObject({ class: z.string(), choice: z.string() }).optional() })).default([]),
+  spells: z.array(z.strictObject({ creature: z.string(), class: z.string(), list: z.enum(['known', 'copied']), spell: z.string() })).default([]),
+})
+export type Aside = z.infer<typeof AsideSchema>
+
 export const GameStateSchema = z.strictObject({
   formatVersion: z.literal(FORMAT_VERSION),
   contentFingerprint: z.string(),
@@ -316,6 +327,7 @@ export const GameStateSchema = z.strictObject({
   lore: z.record(z.string(), LoreSchema).default({}),
   encounter: EncounterSchema.nullable(),
   pending: z.strictObject({ command: Data, answers: z.array(AnswerSchema) }).nullable(),
+  aside: AsideSchema.optional(),
 })
 export type GameState = z.infer<typeof GameStateSchema>
 

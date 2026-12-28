@@ -62,7 +62,7 @@ Use this when a game needs a skill of its own, or wants fewer or other skills th
    }
    ```
 
-4. If only one game should have the skill, or it should have fewer skills, write a pack. `without` drops skills, `replaces` merges them. To redefine one, drop it and define the same id again.
+4. If only one game should have the skill, or it should have fewer skills, write a pack. `without` drops skills, `replaces` merges them. To say one anew, define the same id again. To change single things of it: [change-what-the-engine-brings.md](change-what-the-engine-brings.md). In a game the same lies in files: `without:` in `game.yaml`, and `content/skills`.
 
    <!-- from: packages/rules-data/test/cookbook/add-a-skill.test.ts -->
    ```ts

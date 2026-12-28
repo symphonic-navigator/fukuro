@@ -64,6 +64,5 @@ describe('the validator', () => {
     ['missing handler parameters', { ...feature, on: { 'attack.hit': { handler: 'count' } } }, 'on.attack.hit.handler.params.key'],
     ['a reference to nothing', { ...feature, features: ['feature.shakey'] }, 'did you mean "feature.shaky"'],
     ['an unknown value', { ...feature, modifiers: [{ stat: 'attack', value: 'mod.strength' }] }, 'the value "mod.strength" is not known'],
-    ['a taken id', { id: 'item.sword', name: 'Sword', slot: 'none' }, 'already defined'],
   ])('explains %s', (_, definition, message) => expect(problems(definition).join('\n')).toContain(message))
 })

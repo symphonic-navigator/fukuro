@@ -7,7 +7,7 @@ import type { RawDefinition } from '@fukuro/story'
 import type { Told } from '../quests.ts'
 import { CameraPanel } from './CameraPanel.tsx'
 import { Help, Settings } from './dialogs.tsx'
-import { Conflict, Files, Leaving } from './Files.tsx'
+import { Conflict, Files, Lacking, Leaving } from './Files.tsx'
 import { chosenIn } from '../game/making.ts'
 import { Finder } from './Finder.tsx'
 import { Editor } from '../gui/Editor.tsx'
@@ -231,6 +231,7 @@ export function App({ studio, Project, Projects, Movements, begin = null }: { st
       {Movements && dialog === 'movements' && <Suspense fallback={null}><Movements studio={studio} onClose={() => setDialog(null)} /></Suspense>}
       {finding && editing && <Finder studio={studio} commands={commands} onClose={() => setFinding(false)} />}
       {studio.leaving && <Leaving studio={studio} />}
+      {studio.lacking && <Lacking studio={studio} />}
       {studio.conflict && <Conflict studio={studio} file={studio.conflict} />}
       <News studio={studio} onShow={() => setDialog('reports')} />
       {!studio.guard.ok && <LostPicture studio={studio} />}

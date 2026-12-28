@@ -6,9 +6,10 @@ import { LOOKS } from './looks/index.ts'
 export type OpenCode = Required<GameCode> & { problems: string[] }
 const PARTS = ['assets', 'shows', 'panels', 'looks', 'screens', 'parts', 'lines', 'fights', 'tempos', 'css'] as const
 const EMPTY: Required<GameCode> = { assets: [], shows: [], panels: [], looks: [], screens: [], parts: [], lines: [], fights: [], tempos: {}, css: '' }
-/** Never throws. Code that cannot run counts as none. */
-export function openCode(make: unknown, files: Pick<Engine, 'file' | 'has'> = { file: async (name) => { throw new Error(`there is no file "${name}"`) }, has: () => false }): OpenCode {
-  const nothing = (problem?: string): OpenCode => ({ ...EMPTY, looks: LOOKS, problems: problem ? [problem] : [] })
+/** Never throws. Code that cannot run counts as none. `below`: the code this one lies on, and the mod this one belongs to, if it is one. The upper one wins at the same name. */
+export function openCode(make: unknown, files: Pick<Engine, 'file' | 'has'> = { file: async (name) => { throw new Error(`there is no file "${name}"`) }, has: () => false }, below?: { code: OpenCode; mod: string | null }): OpenCode {
+  const under: OpenCode = below?.code ?? { ...EMPTY, looks: LOOKS, problems: [] }
+  const nothing = (problem?: string): OpenCode => ({ ...under, problems: [...under.problems, ...(problem ? [problem] : [])] })
   if (make === undefined || make === null) return nothing()
   if (typeof make !== 'function') return nothing('code/index.ts: it has to export defineCode(…) as its default.')
   let code: GameCode
@@ -17,20 +18,32 @@ export function openCode(make: unknown, files: Pick<Engine, 'file' | 'has'> = { 
   } catch (error) {
     return nothing(`code/index.ts: ${(error as Error).message}`)
   }
-  const problems: string[] = []
+  const problems: string[] = [...under.problems]
   // Something for a newer engine is no reason to refuse the rest.
   for (const key of Object.keys(code)) if (!(PARTS as readonly string[]).includes(key)) problems.push(`code/index.ts: this engine does not know "${key}". It knows: ${PARTS.join(', ')}.`)
-  const open: OpenCode = { ...EMPTY, ...code, looks: [...(code.looks ?? []), ...LOOKS], problems }
+  const own: Required<GameCode> = { ...EMPTY, ...code }
   const twice = (what: string, names: string[]) => { for (const name of new Set(names.filter((it, i) => names.indexOf(it) !== i))) problems.push(`code: there are two ${what} "${name}".`) }
-  twice('assets', open.assets.map((it) => it.id))
-  twice('parts', open.parts.map((it) => it.id))
-  for (const part of ['shows', 'panels', 'looks', 'screens', 'lines', 'fights'] as const) twice(part, open[part].map((it) => it.name))
+  const nameOf = (it: { id: string } | { name: string }): string => ('id' in it ? it.id : it.name)
+  const mod = below?.mod ?? null
+  /** Own things first, then those from below that are not covered. */
+  const over = <T extends { id: string } | { name: string }>(what: string, mine: readonly T[], theirs: readonly T[]): T[] => {
+    twice(what, mine.map(nameOf))
+    if (mod !== null) for (const name of mine.map(nameOf)) if (!theirs.some((it) => nameOf(it) === name) && !(what === 'parts' && (PAGE_IDS as readonly string[]).includes(name)) && !name.startsWith(`${mod}-`)) problems.push(`code: "${name}" in ${what}: something new of a mod carries its name: "${mod}-${name}".`)
+    return [...mine, ...theirs.filter((it) => !mine.some((o) => nameOf(o) === nameOf(it)))]
+  }
+  /** A part remembers the one it covers. That one shows if this one breaks. */
+  const parts = (own.parts as readonly Part[]).map((part) => { const covered = (under.parts as readonly Part[]).find((it) => it.id === part.id); return covered ? { ...(covered.page ? { page: covered.page } : {}), ...part, below: covered } : part })
+  const open: OpenCode = {
+    assets: over('assets', own.assets, under.assets), shows: over('shows', own.shows, under.shows), panels: over('panels', own.panels, under.panels), looks: over('looks', own.looks, under.looks), screens: over('screens', own.screens, under.screens),
+    parts: over('parts', parts, under.parts as readonly Part[]) as OpenCode['parts'], lines: over('lines', own.lines, under.lines), fights: over('fights', own.fights, under.fights),
+    tempos: { ...under.tempos, ...own.tempos }, css: [under.css, own.css].filter(Boolean).join('\n'), problems,
+  }
   const known = (list: readonly { name: string }[], name: string) => list.some((it) => it.name === name)
-  for (const { name, shows = [], look } of open.screens) {
+  for (const { name, shows = [], look } of own.screens) {
     for (const { show } of shows) if (!known(open.shows, show)) problems.push(`code: the screen "${name}" wants the show "${show}", which is not there.`)
     if (look !== undefined && !known(open.looks, look)) problems.push(`code: the screen "${name}" wants the look "${look}", which is not there.`)
   }
-  for (const { id, page } of open.parts as readonly Part[]) {
+  for (const { id, page } of parts) {
     const ours = (PAGE_IDS as readonly string[]).includes(id)
     if (!/^[a-z][a-z0-9-]*$/.test(id)) problems.push(`code: the part "${id}" needs a name of small letters, digits and hyphens.`)
     if (!page) { if (!ours) problems.push(`code: the part "${id}" takes the place of no page of ours, so it needs "page" with a name and a symbol. Ours are: ${PAGE_IDS.join(', ')}.`); continue }

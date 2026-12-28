@@ -1,0 +1,7 @@
+change: character.gatekeeper
+name: The Polite Gatekeeper
+---
+id: state.brass-tea-offered
+summary: The gatekeeper has offered tea.
+name: Tea was offered
+owner: world

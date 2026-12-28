@@ -2,7 +2,9 @@
 import type { SaveStep, StepTools } from '@fukuro/game'
 
 export type { SaveStep, StepTools }
-export interface PlayedGame { id: string; /** For people. What counts for steps is how many there are. */ version: string; steps: readonly SaveStep[]; /** The scenes of the game as it is now. */ scene?: StepTools['scene'] }
+/** A mod that lies on the game. */
+export interface PlayedMod { id: string; name: string; version: string }
+export interface PlayedGame { id: string; /** From below to above. */ mods?: readonly PlayedMod[]; /** For people. What counts for steps is how many there are. */ version: string; steps: readonly SaveStep[]; /** The scenes of the game as it is now. */ scene?: StepTools['scene'] }
 
 /** The step at n lifts an envelope of version n. Before there were versions, it was 0. */
 const ENVELOPE: SaveStep[] = [
@@ -14,7 +16,15 @@ const ENVELOPE: SaveStep[] = [
 export const NO_GAME: PlayedGame = { id: '', version: '', steps: [] }
 
 /** What goes into a save beside the rest. */
-export const stamp = ({ id, version, steps }: Omit<PlayedGame, 'scene'>) => ({ version: ENVELOPE.length, played: { id, version, step: steps.length } })
+export const stamp = ({ id, version, steps, mods = [] }: Omit<PlayedGame, 'scene'>) => ({ version: ENVELOPE.length, played: { id, version, step: steps.length, ...(mods.length > 0 ? { mods } : {}) } })
+/** The mods a save was played with and that are not here now. */
+export function missingMods(raw: unknown, { mods = [] }: Pick<PlayedGame, 'mods'>): PlayedMod[] {
+  const played = (raw as { played?: { mods?: unknown } } | null)?.played?.mods
+  return (Array.isArray(played) ? (played as PlayedMod[]) : []).filter((it) => typeof it?.id === 'string' && !mods.some((mod) => mod.id === it.id)).map(({ id, name, version }) => ({ id, name: String(name ?? id), version: String(version ?? '') }))
+}
+/** Said before such a save is opened. */
+export const missingWords = (mods: readonly PlayedMod[]): string =>
+  `This was played with ${mods.map((it) => `"${it.name}" ${it.version}`.trim()).join(' and ')}, which ${mods.length > 1 ? 'are' : 'is'} not here. You can go on without ${mods.length > 1 ? 'them' : 'it'}. What belongs to ${mods.length > 1 ? 'them' : 'it'} is put aside, and comes back with ${mods.length > 1 ? 'them' : 'it'}.`
 
 export type Lifted = { ok: true; save: Record<string, any>; notes: string[] } | { ok: false; problem: string }
 /** Brings a save up to date, from old to new only. The one it was given stays as it is. */

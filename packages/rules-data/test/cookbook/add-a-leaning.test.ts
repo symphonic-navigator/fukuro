@@ -97,7 +97,7 @@ describe('a third one of a game', () => {
   })
 })
 it('a game can go without what the engine has, and a wrong name is found', () => {
-  const ids = (without: string[]) => definitionsOf({ content: [], without }).map(({ data }) => (data as { id: string }).id).filter((id) => id.startsWith('leaning.'))
+  const ids = (without: string[]) => definitionsOf({ layers: [{ layer: 'game', content: [], without }] }).map(({ data }) => (data as { id: string }).id).filter((id) => id.startsWith('leaning.'))
   expect([ids([]), ids([LAW])]).toEqual([[GOOD, LAW], [GOOD]])
-  expect(() => ids(['leaning.lwa'])).toThrow('the engine has no "leaning.lwa"')
+  expect(() => ids(['leaning.lwa'])).toThrow('leaning.lwa → without: there is nothing to leave out here')
 })

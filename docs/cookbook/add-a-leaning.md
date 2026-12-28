@@ -7,7 +7,7 @@ Use this when decisions and deeds should pull heroes to one of two sides. Good a
 | File | What you do there |
 |---|---|
 | `content/leanings/<name>.yaml` in your game | Your own leaning. What belongs to the world of one game stays in that game |
-| `game.yaml` of your game | `without: [leaning.law-and-chaos]`, if you do not want one of the engine, or want to say it anew |
+| `game.yaml` of your game | `without: [leaning.law-and-chaos]`, if you do not want one of the engine |
 | `stories/<name>/*.yaml` | Decisions that move it, and conditions that ask for it |
 | `packages/rules-data/content/leanings` | The two that every game has. Nothing of a single game goes here |
 | nothing in `packages/rules/src` | |
@@ -112,7 +112,7 @@ alignment:
 - `at` is where somebody begins who has the letter already: heroes, monsters, and those in older saves. Nothing has to be written twice.
 - Whoever makes a hero chooses both on the page **Calling**.
 - Only one leaning decides about each pair of letters. A third one of your game pushes them instead (step 6).
-- For other numbers: `without: [leaning.good-and-evil]` in `game.yaml`, and the same id in the content of your game.
+- For other numbers: `change: leaning.good-and-evil` in the content of your game, with only what is different: [change-what-the-engine-brings.md](change-what-the-engine-brings.md).
 
 ## Check
 

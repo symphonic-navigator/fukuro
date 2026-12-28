@@ -111,6 +111,20 @@ export function Leaving({ studio }: { studio: Studio }) {
     </Dialog>
   )
 }
+/** A save wants mods that are not here. */
+export function Lacking({ studio }: { studio: Studio }) {
+  const { words, go } = studio.lacking!
+  const close = () => { studio.lacking = null; studio.refreshPicture() }
+  return (
+    <Dialog title="Something is missing" onClose={close}>
+      <p className="mb-4">{words}</p>
+      <div className="grid gap-2">
+        <button className="btn" onClick={() => { studio.lacking = null; void go() }}>Go on without it</button>
+        <button autoFocus className="btn btn-main" onClick={close}>Leave it</button>
+      </div>
+    </Dialog>
+  )
+}
 /** Two have changed the same scene. Nobody's work gets lost without a word. */
 export function Conflict({ studio, file }: { studio: Studio; file: string }) {
   const close = () => { studio.conflict = null; studio.refreshPicture() }

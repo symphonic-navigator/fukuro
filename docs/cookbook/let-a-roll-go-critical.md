@@ -64,7 +64,7 @@ Both are optional, each on its own. A check without them works as always: 20 and
 
 4. A gift that helps in a fight is an item with a `use`. This is a drink for one of the party, +2 on attack rolls for an hour:
 
-   <!-- from: packages/rules-data/content/items/grandmothers-bitter.yaml -->
+   <!-- from: content/items/grandmothers-bitter.yaml -->
    ```yaml
    tags: [potion]
    use: action.liquid-courage

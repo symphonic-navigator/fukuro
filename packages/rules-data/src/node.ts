@@ -1,15 +1,21 @@
 // Reads YAML definitions from disk.
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { closest, lay, type Cover } from '@fukuro/rules'
 import { parseDocument } from 'yaml'
 import { rulesContent, type RawDefinition } from './index.ts'
 
-export const CONTENT_DIR = fileURLToPath(new URL('../content', import.meta.url))
 const REPOSITORY = fileURLToPath(new URL('../../..', import.meta.url))
+/** What the rulebook has. Every game begins with it, unless it says `base: nothing`. */
+export const CONTENT_DIR = fileURLToPath(new URL('../content', import.meta.url))
+/** Creatures and things of the engine's own game. They show what is possible, and no other game gets them. */
+export const EXAMPLES_DIR = join(REPOSITORY, 'content')
 
-/** Every .yaml file below a folder, one definition each. Syntax errors name the file and the line. */
-export function loadDefinitions(dir = CONTENT_DIR): RawDefinition[] {
+/** Every .yaml file below a folder, one definition each. Syntax errors name the file and the line. Without a folder: everything in this repository. */
+export function loadDefinitions(dir?: string): RawDefinition[] {
+  if (dir === undefined) return [CONTENT_DIR, EXAMPLES_DIR].flatMap((it) => loadDefinitions(it))
+  if (!existsSync(dir)) return []
   return readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.yaml')).sort().map((file) => {
     const source = relative(REPOSITORY, join(dir, file))
     const document = parseDocument(readFileSync(join(dir, file), 'utf8'))
@@ -17,16 +23,22 @@ export function loadDefinitions(dir = CONTENT_DIR): RawDefinition[] {
     return { data: document.toJS() as unknown, source }
   })
 }
-/** A game: folders with its definitions, and what of the engine it goes without or says anew. */
-export interface GameContent { content: string[]; without?: readonly string[] | undefined }
-/** The definitions of the engine and those of a game on top. */
-export function definitionsOf({ content, without = [] }: GameContent): RawDefinition[] {
-  const engine = loadDefinitions()
-  const ids = new Set(engine.map(({ data }) => (data as { id?: unknown } | null)?.id))
-  const missing = without.filter((id) => !ids.has(id))
-  if (missing.length > 0) throw new Error(`game.yaml: without: the engine has no ${missing.map((id) => `"${id}"`).join(', ')}`)
-  return [...engine.filter(({ data }) => !without.includes(String((data as { id?: unknown } | null)?.id))), ...content.flatMap((dir) => loadDefinitions(dir))]
+/** A game or a mod, as far as definitions go. */
+export interface ContentLayer { /** What it is called in messages. Mods begin with "mod:". */ layer: string; /** Folders with definitions. */ content: readonly string[]; /** What it goes without of the layers below. */ without?: readonly string[] | undefined }
+export interface GameContent { /** What lies at the bottom: the rulebook, or nothing at all. */ base?: 'rules' | 'nothing' | undefined; /** From below to above. */ layers: readonly ContentLayer[] }
+/** All definitions of the engine, a game and its mods, each with its layer. checkContent() lays them on top of each other. */
+export const writtenIn = ({ base = 'rules', layers }: GameContent): RawDefinition[] => [
+  ...(base === 'rules' ? loadDefinitions(CONTENT_DIR) : []),
+  ...layers.flatMap(({ layer, content, without }) => [...(without?.length ? [{ data: { without }, source: `${layer}: without`, layer }] : []), ...content.flatMap((dir) => loadDefinitions(dir).map((it) => ({ ...it, layer })))]),
+]
+/** The definitions that count in the end, and which of them take the place of others. Throws what does not fit. */
+export function laidDefinitions(game: GameContent): { definitions: RawDefinition[]; covers: Cover[] } {
+  const { definitions, covers, faults } = lay(writtenIn(game), { bottom: 'the rules', near: closest })
+  if (faults.length > 0) throw new Error(faults.map(({ source, id, path, message }) => `${source}: ${id} → ${path}: ${message}`).join('\n'))
+  // They are one layer now.
+  return { definitions: definitions.map(({ layer: _, ...it }) => it), covers }
 }
+export const definitionsOf = (game: GameContent): RawDefinition[] => laidDefinitions(game).definitions
 let loaded: ReturnType<typeof rulesContent> | null = null
-/** The whole rules content, checked and ready. */
+/** Everything in this repository, checked and ready. */
 export const loadRules = () => (loaded ??= rulesContent(loadDefinitions()))

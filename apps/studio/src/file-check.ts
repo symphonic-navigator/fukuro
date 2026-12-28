@@ -1,5 +1,6 @@
 // Looks at a file before it is saved: is it readable, and does it still fit the game? The Studio asks this while somebody writes.
 import { storyProblems } from '@fukuro/crpg'
+import { modOf } from '@fukuro/rules'
 import type { RawDefinition } from '@fukuro/rules-data'
 import { formatProblem, type Problem } from '@fukuro/story'
 import { parseDefinitions } from '@fukuro/story/yaml'
@@ -30,7 +31,9 @@ function checkYaml(text: string): FileProblem[] {
 function checkContent(path: string, text: string, { rules }: OpenGame): FileProblem[] {
   const [data] = parseDefinitions(text)
   const others = rules.definitions.filter((it) => !isFrom(it.source, path))
-  const definition: RawDefinition = { data: data?.data ?? null, source: path }
+  // It lies where the file lay that is being changed, a new one beside the others of the game.
+  const layer = path.startsWith('engine/') ? undefined : rules.definitions.find((it) => it.layer !== undefined && modOf(it.layer) === null)?.layer ?? 'the game'
+  const definition: RawDefinition = { data: data?.data ?? null, source: path, ...(layer === undefined ? {} : { layer }) }
   try {
     contentOf({ ...rules, definitions: [...others, definition] })
     return []

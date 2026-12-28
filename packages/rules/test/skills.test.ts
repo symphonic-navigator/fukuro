@@ -173,7 +173,7 @@ describe('a game with its own skills', () => {
     expect(issues([athletics, { id: 'skill.sport', name: 'Sport', replaces: ['skill.swim'] }])).toMatch(/"skill.swim" is already replaced by "skill.athletics"/)
     expect(issues([{ id: 'skill.a', name: 'A', replaces: ['skill.b'] }, { id: 'skill.b', name: 'B', replaces: ['skill.a'] }])).toMatch(/in a circle/)
     expect(issues([], { without: ['skill.climp'] })).toMatch(/nothing to leave out here, did you mean "skill.climb"/)
-    expect(issues([{ id: 'skill.climb', name: 'Again' }])).toMatch(/already defined/)
+    expect(issues([{ id: 'skill.x', name: 'X', ability: 'str' }, { id: 'skill.x', name: 'Again', ability: 'str' }])).toMatch(/already defined/)
     expect(issues([{ id: 'skill.a', name: 'A', on: { 'check.before': { handler: 'counts' } } }])).toMatch(/no handler "counts", did you mean "count"/)
   })
 })

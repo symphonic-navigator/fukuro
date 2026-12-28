@@ -9,6 +9,7 @@ import {
   DAMAGE_TYPES, PatternSchema, SCHOOLS, type Pattern,
 } from './schema.ts'
 import { ExperienceSchema, type Experience, type ExperienceSettings } from './experience.ts'
+import { lay, type Written } from './layers.ts'
 import type { ActionContext, HandlerContext } from './world.ts'
 
 export interface Handler<M extends Moment = Moment, P extends z.ZodType = z.ZodType> {
@@ -52,14 +53,15 @@ export function defineActionHandler<P extends z.ZodType = NoParams>(definition: 
   return { type: 'action', name: definition.name, doc: definition.doc, params: (definition.params ?? NoParams) as P, run: definition.run }
 }
 
+/** Packs lie on top of each other: a later one says anew or changes what earlier ones have, see layers.ts. */
 export interface ContentPack {
   name: string
-  /** Raw definitions, usually read from YAML. `source` is only used in messages. */
-  definitions: { data: unknown; source?: string }[]
+  /** Raw definitions, usually read from YAML. They may name layers of their own. */
+  definitions: Written[]
   handlers?: AnyHandler[]
   stats?: Record<string, NameInfo>
   rules?: Record<string, RuleInfo>
-  /** Ids of definitions from earlier packs that this one leaves out. It may define the same id again in its own way. */
+  /** Ids of definitions from earlier packs that this one leaves out. */
   without?: string[]
   /** The curve and the awards of a game. Later packs win, setting by setting. */
   experience?: ExperienceSettings
@@ -128,46 +130,49 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
   const skills = new Set<string>()
   const patterns = new Map<string, Pattern>()
 
+  const bottom = packs.find((pack) => pack.definitions.length > 0)
+  const laid = lay(packs.flatMap((pack): Written[] => {
+    const own = pack === bottom ? {} : { layer: pack.name }
+    return [...(pack.without ? [{ data: { without: pack.without }, source: pack.name, ...own }] : []), ...pack.definitions.map((it) => ({ source: pack.name, ...own, ...it }))]
+  }), { bottom: bottom?.name ?? '', near: closest })
+  issues.push(...laid.faults)
   /** Creatures as they were written. A version takes what it does not say from the one it is under. */
   const written = new Map<string, Raw>()
-  for (const { data } of packs.flatMap((pack) => pack.definitions)) if (isRaw(data) && typeof data['id'] === 'string' && data['id'].startsWith('creature.')) written.set(data['id'], data)
+  for (const { data } of laid.definitions) if (isRaw(data) && typeof data['id'] === 'string' && data['id'].startsWith('creature.')) written.set(data['id'], data)
 
   for (const pack of packs) {
-    for (const id of pack.without ?? []) {
-      if (definitions.delete(id) || patterns.delete(id)) continue
-      const guess = closest(id, [...definitions.keys(), ...patterns.keys()])
-      issues.push({ source: pack.name, id, path: 'without', message: `there is nothing to leave out here${guess ? `, did you mean "${guess}"?` : ''}` })
-    }
+    const own = new Set<string>()
     for (const handler of pack.handlers ?? []) {
-      if (handlers.has(handler.name)) issues.push({ source: pack.name, id: handler.name, path: '', message: 'this handler name is already taken' })
+      if (own.has(handler.name)) issues.push({ source: pack.name, id: handler.name, path: '', message: 'this handler name is already taken' })
+      own.add(handler.name)
       handlers.set(handler.name, handler)
     }
-    for (const { data, source = pack.name } of pack.definitions) {
-      const id = typeof data === 'object' && data !== null && 'id' in data && typeof data.id === 'string' ? data.id : '(no id)'
-      const kind = kindOf(id)
-      if (!kind) {
-        issues.push({ source, id, path: 'id', message: `every definition needs an id that begins with ${KINDS.map((k) => `${k}.`).join(', ')}` })
-        continue
-      }
-      const pattern = kind === 'item' && 'each' in (data as object)
-      const schema = pattern ? PatternSchema : SCHEMAS[kind]
-      const result = schema.safeParse(kind === 'creature' ? versionOf(data as Raw, written) : data)
-      if (!result.success) {
-        for (const issue of result.error.issues) issues.push({ source, id, path: issue.path.join('.'), message: explain(issue, schema) })
-        continue
-      }
-      if (pattern) {
-        if (patterns.has(id) || definitions.has(id)) issues.push({ source, id, path: 'id', message: `already defined in ${sources.get(id)}` })
-        patterns.set(id, result.data as Pattern)
-        sources.set(id, source)
-        continue
-      }
-      if (definitions.has(id) || patterns.has(id)) issues.push({ source, id, path: 'id', message: `already defined in ${sources.get(id)}` })
-      definitions.set(id, result.data as Definition)
-      sources.set(id, source)
-      if (kind === 'skill') skills.add(id)
-      if (id === 'skill.all') issues.push({ source, id, path: 'id', message: 'this name stands for all skills together' })
+  }
+  for (const pack of packs) for (const { data } of pack.definitions) if (isRaw(data) && typeof data['id'] === 'string' && kindOf(data['id']) === 'skill') skills.add(data['id'])
+  for (const { data, source = '' } of laid.definitions) {
+    const id = typeof data === 'object' && data !== null && 'id' in data && typeof data.id === 'string' ? data.id : '(no id)'
+    const kind = kindOf(id)
+    if (!kind) {
+      issues.push({ source, id, path: 'id', message: `every definition needs an id that begins with ${KINDS.map((k) => `${k}.`).join(', ')}` })
+      continue
     }
+    const pattern = kind === 'item' && 'each' in (data as object)
+    const schema = pattern ? PatternSchema : SCHEMAS[kind]
+    const result = schema.safeParse(kind === 'creature' ? versionOf(data as Raw, written) : data)
+    if (!result.success) {
+      for (const issue of result.error.issues) issues.push({ source, id, path: issue.path.join('.'), message: explain(issue, schema) })
+      continue
+    }
+    if (pattern) {
+      if (patterns.has(id) || definitions.has(id)) issues.push({ source, id, path: 'id', message: `already defined in ${sources.get(id)}` })
+      patterns.set(id, result.data as Pattern)
+      sources.set(id, source)
+      continue
+    }
+    if (definitions.has(id) || patterns.has(id)) issues.push({ source, id, path: 'id', message: `already defined in ${sources.get(id)}` })
+    definitions.set(id, result.data as Definition)
+    sources.set(id, source)
+    if (id === 'skill.all') issues.push({ source, id, path: 'id', message: 'this name stands for all skills together' })
   }
 
   for (const pattern of patterns.values()) {

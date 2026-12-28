@@ -3,6 +3,7 @@ id: other-game
 name: Cinder Line
 version: 0.1.0
 start: first-scene
-# The test adds a list with everything the engine has.
+# Nothing of the rulebook. What the game needs lies in its own "content".
+base: nothing
 # The rules of the house, for every story and for scenes without one.
 settings: { night: rulebook, party-size: any, heroes-killable: false, noise: { steps: 5 } }

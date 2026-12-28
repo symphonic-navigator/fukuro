@@ -10,7 +10,12 @@ export interface Between { intro(): Promise<void>; over(): Promise<void>; /** Th
 export function tableOf(studio: Studio, between: Between): Table {
   return {
     text: () => { const text = studio.mode === 'play' ? studio.saveText(studio.album.lasting) : null; return text && timeless(text) },
-    load: (text) => studio.loadText(text),
+    async load(text, anyway) {
+      if (await studio.loadText(text, anyway)) return true
+      const missing = studio.lacking?.words
+      studio.lacking = null
+      return missing ?? false
+    },
     async begin() {
       // Whatever a loaded save has put on the table goes away: a new game begins where the game begins.
       await studio.openStart()

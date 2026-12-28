@@ -1,14 +1,16 @@
 // Lets "pnpm story check" play a story with the people of its scene: their skills, their bags.
-import { readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { groundOf, houseRulesOf, itemsForStory, joined, prepare, sceneWorld, sequenceActions, storyHost, storyItems, type Scene, type Sequence, type StoryWords, type StoryWorld } from '@fukuro/crpg'
 import type { Content } from '@fukuro/rules'
 import { hero, rulesContent } from '@fukuro/rules-data'
 import { definitionsOf } from '@fukuro/rules-data/node'
-import { withGameSettings, type Host, type RawDefinition } from '@fukuro/story'
-import { loadFolder } from '@fukuro/story/node'
-import { gameFolder } from '../apps/studio/game-folder.ts'
+import type { Host, RawDefinition } from '@fukuro/story'
+import { gameFolder, placesIn } from '../apps/studio/game-folder.ts'
 import { movementFiles } from '../apps/studio/movements-plugin.ts'
+import { readScenes } from '../apps/studio/scenes-folder.ts'
+import { storyIn } from '../apps/studio/stories-folder.ts'
 import { readRepertoire } from '../apps/studio/src/movements.ts'
 import { readScene } from '../apps/studio/src/scene-file.ts'
 
@@ -19,12 +21,16 @@ export interface SceneHost { rules: Content; host: Host<StoryWorld>; definitions
  * `parties`: heroes in place of those in the scene, such as ["fighter 1"]. The validator plays the story with each of them.
  */
 export function sceneHost(folder: string, scene: string, { parties = {}, words = {}, sequences = {} }: { parties?: Record<string, string[]>; words?: StoryWords; sequences?: Record<string, Sequence> } = {}): SceneHost {
-  const game = gameFolder(fileURLToPath(new URL('../..', folder)))
-  const told = withGameSettings(loadFolder(fileURLToPath(new URL('.', folder))), game.settings)
+  const place = fileURLToPath(new URL('../..', folder))
+  // The story of a mod belongs to the game it lies on.
+  const game = existsSync(join(place, 'mod.yaml')) ? gameFolder() : gameFolder(place)
+  const told = storyIn(game, basename(fileURLToPath(new URL('.', folder)))).definitions
   const definitions = definitionsOf(game)
   const rules = rulesContent(definitions, storyItems(told, rulesContent(definitions)))
+  const scenes = readScenes(placesIn(game, 'scenes'))
   const read = (name: string): Scene => {
-    const file = readScene(readFileSync(new URL(`../../scenes/${name}.yaml`, folder), 'utf8'), rules)
+    if (scenes[name] === undefined) throw new Error(`There is no scenes/${name}.yaml.`)
+    const file = readScene(scenes[name], rules)
     if (!file.ok) throw new Error(`scenes/${name}.yaml: ${file.problem}`)
     return file.scene
   }
@@ -37,6 +43,6 @@ export function sceneHost(folder: string, scene: string, { parties = {}, words =
     const it = { ...whole, creatures: others }
     return sceneWorld({ scene: it, content: rules, ground: groundOf(it, () => ({ blocks: 'none', x: 0, y: 0 })) }, prepare(it, rules))
   }
-  const gestures = Object.keys(readRepertoire(movementFiles(fileURLToPath(new URL('../../movements', folder)))).all)
+  const gestures = Object.keys(readRepertoire(movementFiles(placesIn(game, 'movements'))).all)
   return { rules, host: storyHost(rules, { ...words, gestures, actions: { ...words.actions, ...sequenceActions(sequences) } }, houseRulesOf(told)), definitions: itemsForStory(rules), casts: { scene: cast(null), ...Object.fromEntries(Object.entries(parties).map(([name, heroes]) => [name, cast(heroes)])) } }
 }

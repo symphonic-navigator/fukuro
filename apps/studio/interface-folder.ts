@@ -1,12 +1,14 @@
 // The folder "interface" of a game: a folder for each look of its own, and beside them "symbols" and "items" with pictures for every look.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
+import { layNames, type Cover } from '@fukuro/rules'
 import { LineFileSchema, type Line } from '@fukuro/game'
 import { GLYPHS } from '@fukuro/ui/glyphs'
 import { ITEM_ART } from '@fukuro/ui/item-art'
 import { COLORS_OF_A_LOOK, FONTS_OF_A_LOOK, FRAMES, pictureNames, SKIN_NAMES, type SkinName } from '@fukuro/ui/skins'
 import { parse } from 'yaml'
 import { z } from 'zod'
+import { dirsOf, placesOf, type Where } from './layers.ts'
 
 const PICTURE = /\.(webp|png|jpg|svg)$/
 const FONT = /\.(woff2?|ttf|otf)$/
@@ -36,11 +38,11 @@ export interface LookFolder {
   symbols: Paths
   items: Paths
 }
-export interface InterfaceFolder { looks: Record<string, LookFolder>; symbols: Paths; items: Paths; /** Lines that the game adds to pages. */ lines: Line[]; problems: string[] }
+export interface InterfaceFolder { /** Who covers whom. */ covers?: Cover[]; looks: Record<string, LookFolder>; symbols: Paths; items: Paths; /** Lines that the game adds to pages. */ lines: Line[]; problems: string[] }
 
 const foldersIn = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((it) => it.isDirectory() && !it.name.startsWith('.')).map((it) => it.name).sort() : [])
 /** The looks of a game, whether they can be read or not. */
-export const lookNames = (dir: string): string[] => foldersIn(dir).filter((name) => !(SHARED as readonly string[]).includes(name))
+export const lookNames = (where: Where): string[] => [...new Set(dirsOf(where).flatMap(foldersIn))].filter((name) => !(SHARED as readonly string[]).includes(name)).sort()
 const among = (names: readonly string[]): string => ` There are: ${names.join(', ')}.`
 
 function linesIn(file: string, problems: string[]): Line[] {
@@ -53,7 +55,17 @@ function linesIn(file: string, problems: string[]): Line[] {
   return []
 }
 /** `items`: names of items in the rules, without "item.". Without them nobody asks whether a picture has a thing it belongs to. */
-export function interfaceIn(dir: string, items?: ReadonlySet<string>): InterfaceFolder {
+export function interfaceIn(where: Where, items?: ReadonlySet<string>): InterfaceFolder {
+  const layers = placesOf(where).map(({ layer, dir }) => ({ layer, own: ofOneFolder(dir, items) }))
+  if (layers.length === 1) return layers[0]!.own
+  const looks = layNames(layers.map(({ layer, own }) => ({ layer, things: own.looks })), 'interface')
+  // Pictures have the names of what they show, so a mod brings nothing new here.
+  const pictures = (kind: 'symbols' | 'items') => Object.assign({}, ...layers.map(({ own }) => own[kind])) as Paths
+  // Lines add up. The same name at the same place is the same line.
+  const lines = layers.reduce<Line[]>((below, { own }) => [...below.filter((it) => !own.lines.some((o) => o.at === it.at && o.name === it.name)), ...own.lines], [])
+  return { looks: looks.things, symbols: pictures('symbols'), items: pictures('items'), lines, covers: looks.covers, problems: [...layers.flatMap(({ own }) => own.problems), ...looks.faults] }
+}
+function ofOneFolder(dir: string, items?: ReadonlySet<string>): InterfaceFolder {
   const problems: string[] = []
   const say = (where: string, text: string) => { problems.push(`interface/${where}: ${text}`) }
   /** Pictures by name. `fits`: null, or what is wrong with a name. */

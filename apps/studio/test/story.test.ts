@@ -7,7 +7,8 @@ import { afterEach, expect, it } from 'vitest'
 import { sceneProblems } from '../game-check.ts'
 import { ENGINE, gameFolder } from '../game-folder.ts'
 import { readScenes } from '../scenes-folder.ts'
-import { storiesModule, storyNames } from '../stories-plugin.ts'
+import { storyNames } from '../stories-folder.ts'
+import { storiesModule } from '../stories-plugin.ts'
 
 const engine = gameFolder(ENGINE)
 const made: string[] = []
@@ -28,8 +29,8 @@ function elsewhere(change: { game?: string; scene?: (text: string) => string } =
 it('there is at least one scene with a story', () => expect(Object.values(readScenes(engine.scenes)).some((text) => (parse(text) as { story?: string }).story !== undefined)).toBe(true))
 it('all scenes of the engine fit their stories', async () => expect(await sceneProblems(engine)).toEqual([]))
 it('the Studio takes in all stories, and nothing that is only for tests', () => {
-  const text = storiesModule(engine.stories)
-  for (const name of storyNames(engine.stories)) expect(text).toContain(`"${name}": { definitions:`)
+  const text = storiesModule(engine)
+  for (const name of storyNames(engine)) expect(text).toContain(`"${name}": { definitions:`)
   expect(text).not.toMatch(/import .*host/)
 })
 

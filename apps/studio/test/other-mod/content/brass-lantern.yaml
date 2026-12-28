@@ -1,0 +1,6 @@
+# Something new carries the id of the mod in its name.
+id: item.brass-lantern
+name: Brass Lantern
+text: Warm light, and a smell of oil for days.
+slot: none
+price: 12

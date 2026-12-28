@@ -50,7 +50,7 @@ export default defineCode((engine) => ({
   it('a game without code is fine', async () => {
     const code = await codeIn(join(tmpdir(), 'nowhere'))
     expect([code.problems, code.shows, code.looks.map((look) => look.name)]).toEqual([[], [], ['hand-drawn']])
-    expect(codeModule(join(tmpdir(), 'nowhere'))).toContain('const code = undefined')
+    expect(codeModule(join(tmpdir(), 'nowhere'))).toContain('code: undefined')
   })
   it('the check says what is wrong', async () => {
     const said = async (scene: string, code = CODE) => (await sceneProblems(gameFolder(gameWith(code, HALL + scene)))).join('\n')

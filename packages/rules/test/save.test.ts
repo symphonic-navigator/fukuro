@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { answer, execute, FORMAT_VERSION, loadGame, openQuestion, saveGame } from '../src/index.ts'
-import { contentOf, pack } from '../src/testing.ts'
+import { contentOf, pack, Table } from '../src/testing.ts'
 import { content, definitions, handlers, soldier, table } from './fixtures.ts'
 
 const waiting = () => {
@@ -51,10 +51,48 @@ describe('saved games', () => {
     expect(loaded).toMatchObject({ ok: true, state: { pending: null } })
     expect(loaded.ok && loaded.notes[0]).toMatch(/starts over/)
   })
-  it('name content that is missing', () => {
-    const { t } = waiting()
-    const poorer = contentOf(pack('test', definitions.filter((d) => (d as { id: string }).id !== 'feature.reroll'), handlers))
-    expect(loadGame(saveGame(t.state), poorer)).toEqual({ ok: false, problems: ['The save uses feature.reroll, which does not exist here.'] })
+  const lacking = (...ids: string[]) => contentOf(pack('test', definitions.filter((d) => !ids.includes((d as { id: string }).id)), handlers))
+  it('put aside what is not known here, and take it back when it is', () => {
+    const { t, mira } = waiting()
+    t.edit((w) => { w.state.pending = null })
+    const away = loadGame(saveGame(t.state), lacking('feature.reroll'))
+    if (!away.ok) throw new Error(away.problems.join())
+    expect(away.notes[0]).toContain('put aside: feature.reroll')
+    expect(away.state.creatures[mira]!.feats).toEqual([])
+    expect(Object.values(away.state.instances).some((it) => it.feature === 'feature.reroll')).toBe(false)
+    const back = loadGame(saveGame(away.state), content)
+    if (!back.ok) throw new Error(back.problems.join())
+    expect(back.notes.join()).toContain('back: feature.reroll')
+    expect(back.state).toEqual({ ...t.state, pending: null })
+  })
+  const richer = contentOf(pack('test', [...definitions, { id: 'feature.trick-c', name: 'Trick C', kind: 'choice', tags: ['trick'] }, { id: 'item.charm', name: 'Charm', slot: 'neck', features: ['feature.tough'] }, { id: 'class.squire', name: 'Squire', hitDie: 8, bab: 'half', goodSaves: ['will'], table: { 1: [] } }], handlers))
+  it('put things aside, and give them back to where they were, or into the bag', () => {
+    const t = new Table(richer)
+    const mira = t.hero(soldier('Mira', { equipment: [{ item: 'item.sword' }, { item: 'item.charm' }] }))
+    const charm = Object.values(t.state.items).find((it) => it.base === 'item.charm')!
+    expect(charm.where).toMatchObject({ at: 'worn', creature: mira })
+    const away = loadGame(saveGame(t.state), content)
+    if (!away.ok) throw new Error(away.problems.join())
+    expect([away.state.items[charm.id], away.state.aside!.items[charm.id]!.base]).toEqual([undefined, 'item.charm'])
+    const back = loadGame(saveGame(away.state), richer)
+    expect(back.ok && [back.state.items[charm.id]!.where, back.state.aside]).toEqual([charm.where, undefined])
+    // Meanwhile she has put on another one.
+    away.state.items['other'] = { ...away.state.aside!.items[charm.id]!, id: 'other', base: 'item.sword' }
+    const later = loadGame(saveGame(away.state), richer)
+    expect(later.ok && later.state.items[charm.id]!.where).toEqual({ at: 'in', container: 'bag' })
+  })
+  it('put aside what was picked for a class', () => {
+    const t = new Table(richer)
+    const mira = t.hero({ ...soldier('Mira'), classes: [{ id: 'class.soldier', level: 1, choices: { trick: ['feature.trick-c'] } }] })
+    const away = loadGame(saveGame(t.state), content)
+    expect(away.ok && away.state.creatures[mira]!.progressions[0]!.choices).toEqual({ trick: [] })
+    const back = loadGame(saveGame((away as { state: typeof t.state }).state), richer)
+    expect(back.ok && [back.state.creatures[mira]!.progressions[0]!.choices, back.state.aside]).toEqual([{ trick: ['feature.trick-c'] }, undefined])
+  })
+  it('name what nobody can do without', () => {
+    const t = new Table(richer)
+    t.hero({ ...soldier('Mira'), classes: [{ id: 'class.squire', level: 1 }] })
+    expect(loadGame(saveGame(t.state), content)).toEqual({ ok: false, problems: ['The save uses class.squire, which does not exist here.'] })
   })
   it('go through every migration in between', () => {
     const { t } = waiting()
