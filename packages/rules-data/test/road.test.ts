@@ -1,5 +1,6 @@
 // What can be done without a fight: healing, blessing, drinking. The numbers are those of the rulebook.
 import { describe, expect, it } from 'vitest'
+import { isHarmful, needsSquares, onlyInFight, outcomeFor } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { hero } from '../src/index.ts'
 import { loadRules } from '../src/node.ts'
@@ -83,5 +84,14 @@ describe('without a fight', () => {
     hurt(dagna, t.hp(dagna) + 2)
     t.edit((w) => w.checkDown(dagna, dagna, null))
     expect(t.refused(spell(dagna, 'bless', 1, [brana]))).toBe('cannot act now')
+  })
+  it('the rules see which spells harm and which need a place to be aimed at', () => {
+    const { t, iselin, brana, orc } = setup()
+    const spells = ['fireball', 'web', 'sleep', 'hold-person', 'magic-missile', 'summon-monster-1', 'bless', 'cure-light-wounds'].map((s) => content.action(`action.${s}`))
+    expect(spells.map(isHarmful)).toEqual([true, true, true, true, true, false, false, false])
+    expect(spells.map(needsSquares)).toEqual([true, true, true, true, true, true, false, false])
+    expect(spells.map(onlyInFight)).toEqual(spells.map(() => false))
+    // Sleep needs no attack and does no damage, and is meant for enemies all the same.
+    for (const id of [orc, brana]) expect(t.look((w) => outcomeFor(w, iselin, content.action('action.sleep'), id).does)).toBe('harms')
   })
 })

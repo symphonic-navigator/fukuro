@@ -70,10 +70,10 @@ test('on the road everybody still knows what they can do, and what of it is of u
     expect(kit(state, content, id).map((a) => a.key).sort()).toEqual(before.sort())
   }
   const why = (id: string) => Object.fromEntries(kit(state, content, id).map((a) => [a.name, a.problem]))
-  // An attack begins a fight. A charge needs one.
+  // An attack begins a fight, and so does a spell that harms. A charge needs one.
   expect(why('brana')).toMatchObject({ Greatsword: null, 'Power Attack': null, Charge: 'only in a fight', Cleave: 'only in a fight', 'Total defense': 'only in a fight' })
-  expect(why('dagna')).toMatchObject({ Bless: null, 'Shield of Faith': null, 'Cure Light Wounds': null, 'Hold Person': 'only in a fight', 'Spiritual Weapon': 'only in a fight' })
-  expect(why('iselin')).toMatchObject({ 'Magic Missile': 'only in a fight' })
+  expect(why('dagna')).toMatchObject({ Bless: null, 'Shield of Faith': null, 'Cure Light Wounds': null, 'Hold Person': null, 'Spiritual Weapon': null })
+  expect(why('iselin')).toMatchObject({ 'Magic Missile': null })
   expect(kit(state, content, 'nobody')).toEqual([])
 })
 test('keys do not depend on the order in which a shortcut was written', () => {

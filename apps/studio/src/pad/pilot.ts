@@ -1,6 +1,7 @@
 // Plays with a controller: the left stick walks or points, the right one turns and zooms, the buttons act. In a window the keyboard goes through the same tables.
 // What a button does stands in the tables of deeds below, and the line at the bottom of the screen is made from them. A page of the book or a dialog adds
 // buttons of its own with `data-ui-key` in its markup: docs/cookbook/add-a-controller-button.md.
+import type { Board, Commander } from '../game/commander.ts'
 import { isGroup } from '@fukuro/crpg'
 import type { Hit, Stage } from '@fukuro/render'
 import { type Deed, DeedRunner, hintsOf, isField, keyed, KeyPad, markPlace, PadFocus, PadReader, resolve, together, wheelIndex, type Control, type Deeds, type Direction, type Layer, type PadState, type RawPad } from '@fukuro/ui'
@@ -38,6 +39,8 @@ const ENDING = '[data-pad=ending]'
 const WAYS = ['up', 'down', 'left', 'right'] as const
 /** What opens a wheel also closes it, by letting go. */
 const HOLDS = { party: 'lt', orders: 'lt', menu: 'rt' } as const satisfies Record<WheelKind, Control>
+/** Whatever can be aimed: in a fight, or a spell on the road. */
+type Aiming = Commander<Board>
 const nothing = Object.fromEntries(WAYS.map((way) => [way, { words: '', quiet: true }])) as Deeds
 
 export class Pilot {
@@ -247,10 +250,13 @@ export class Pilot {
       const at = roaming.leader && roaming.middleOf(roaming.leader)
       if (at && !this.#inBar() && !desk?.page) this.#home(roaming)
     }
-    const armed = JSON.stringify(roaming ? roaming.deed ? [roaming.deed.who, roaming.deed.ability.key, roaming.deed.chosen.length] : roaming.armed || null : commander?.armed ?? null)
+    const armed = JSON.stringify(roaming ? roaming.strike ? ['strike', roaming.strike.who, roaming.strike.ability.key] : roaming.deed ? [roaming.deed.who, roaming.deed.ability.key, roaming.deed.chosen.length] : roaming.armed || null : commander?.armed ?? null)
     if (armed !== before.armed) {
+      const struck = before.armed.startsWith('["strike"')
       before.armed = armed
       if (!roaming) this.#aim()
+      else if (roaming.strike) this.#aimStrike(roaming.strike.commander)
+      else if (struck && roaming.roaming && !this.#inBar()) this.#home(roaming)
       else if (roaming.deed) this.#choose(roaming.targets()[0] ?? null)
     }
     if (popped !== before.popped) {
@@ -297,6 +303,15 @@ export class Pilot {
     if (kind === 'step' || kind === 'withdraw' || commander.aiming()?.option.kind === 'self') return
     const at = commander.aimsFirst()
     if (at) this.#jump(at)
+  }
+  /** On the road the same: from now on the stick points, whatever it did before. */
+  #aimStrike(commander: Aiming): void {
+    if (commander.aiming()?.option.kind === 'self') return
+    const at = commander.aimsFirst()
+    this.#picked = null
+    if (!at) return
+    this.#height = at.height ?? 0
+    this.#jump(at)
   }
   /** On the road the light goes to somebody a deed is meant for. */
   #choose(id: string | null): void {
@@ -356,7 +371,7 @@ export class Pilot {
   #roam(tale: Tale): Layer {
     const desk = this.#studio.desk!
     const enter = { words: '', quiet: true, run: () => desk.enterBar() }
-    const { deed } = tale
+    const { deed, strike } = tale
     const wheel = (kind: WheelKind) => () => desk.setWheel({ kind, picked: null })
     const aim = tale.aim(this.#hit)
     const next = (way: 1 | -1) => ({ words: 'Next one', run: () => {
@@ -369,16 +384,16 @@ export class Pilot {
       this.#jump(this.#picked.point!)
     } })
     // Whoever points or counts rounds reads more in the line. What is on a wheel as well makes room.
-    const full = this.#stick === 'pointer' || tale.inRounds
+    const full = this.#stick === 'pointer' || tale.inRounds || strike !== null
     const use = aim?.do === 'use' && aim.uses.length > 0 ? useWords(aim.object, aim.uses[0]!) : 'Look at it'
     return { name: 'roaming', deeds: {
       back: { words: 'Map', quiet: full, run: () => { goTo(this.#studio, 'map') } },
-      'left-stick': { words: this.#stick === 'move' ? 'Walk' : 'Point', quiet: true },
-      a: { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
-      b: { words: tale.armed || deed ? 'Back' : this.#picked ? 'Never mind' : '', run: () => { desk.unaim(true); if (!tale.deed) this.#home(tale) } },
-      x: tale.armed || deed ? { words: '', run: () => desk.backToBar() } : this.#skills(),
+      'left-stick': { words: this.#stick === 'move' && !strike ? 'Walk' : 'Point', quiet: !strike },
+      a: { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'cast' ? (aim.because === null ? strike!.ability.name : '') : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
+      b: { words: tale.aims ? 'Back' : this.#picked ? 'Never mind' : '', run: () => { desk.unaim(true); if (!tale.deed && !tale.strike) this.#home(tale) } },
+      x: tale.aims ? { words: '', run: () => desk.backToBar() } : this.#skills(),
       left: { words: '', quiet: true, run: () => this.#changeStick(tale) }, up: enter, right: enter, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', quiet: full, run: () => tale.sneak() },
-      y: deed && deed.chosen.length > 0 ? { words: 'Do it', run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound() } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.canTakeAll(this.#hit) ? 'Take all' : '', run: () => { const hit = this.#hit; this.#picked = null; void tale.takeAll(hit) } },
+      y: tale.chosen > 0 ? { words: 'Do it', run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound() } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.canTakeAll(this.#hit) ? 'Take all' : '', run: () => { const hit = this.#hit; this.#picked = null; void tale.takeAll(hit) } },
       lb: next(-1), rb: next(1),
       lt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(-1), hold: { words: 'Orders', after: WHEEL, run: wheel('orders') } },
       rt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
@@ -695,7 +710,8 @@ export class Pilot {
     const { commander, editor } = this.#studio
     const { camera } = this.#stage
     const roaming = this.#roaming
-    if (roaming && this.#stick === 'move') return this.#lead(roaming, now)
+    const strike = roaming?.strike?.commander ?? null
+    if (roaming && this.#stick === 'move' && !strike) return this.#lead(roaming, now)
     roaming?.steer(null)
     if (now.left.x || now.left.y) {
       this.#picked = null
@@ -706,24 +722,24 @@ export class Pilot {
       const size = (this.#studio.session?.scene ?? editor.scene).size
       this.#at = glide(this.#at, now.left, camera.yaw, dt * camera.distance * GLIDE * (this.#hit?.actor ? 0.6 : 1), size)
       this.#pull()
-    } else if (roaming) {
+    } else if (roaming && !strike) {
       const thing = drawn(this.#at, roaming.marks().map(({ point }) => ({ ...point!, reach: 0.8 })))
       if (thing) this.#settleOn({ x: thing.x, y: thing.y }, dt)
-    } else if (commander) {
-      const { encounter, creatures } = commander.session.snapshot.state
+    } else if (strike ?? commander) {
+      const aiming = (strike ?? commander)!
+      const { encounter, creatures } = aiming.session.snapshot.state
       const around = Object.keys(encounter?.positions ?? {}).filter((id) => creatures[id] && !creatures[id].dead).flatMap((id) => {
-        const at = commander.middleOf(id)
+        const at = aiming.middleOf(id)
         const corner = encounter!.positions[id]!
         return at ? [{ ...at, reach: at.x - corner.x + 0.3 }] : []
       })
-      this.#settleOn(this.#nearestTarget() ?? settle(this.#at, around, commander.aimsAtCorner()), dt)
+      if (!this.#picked) this.#settleOn(this.#nearestTarget(aiming) ?? settle(this.#at, around, aiming.aimsAtCorner()), dt)
     }
     if (roaming) return this.#aimAt(roaming)
     this.#pick()
   }
   /** What is meant for creatures rests on one of them, however far away the stick was let go. */
-  #nearestTarget(): Spot | null {
-    const commander = this.#studio.commander!
+  #nearestTarget(commander: Aiming): Spot | null {
     const aim = commander.aiming()
     if (aim ? aim.option.kind !== 'creatures' : !AT_SOMEBODY.includes(commander.armed?.kind ?? '')) return null
     const far = (it: Spot) => Math.hypot(it.x - this.#at.x, it.y - this.#at.y)
@@ -735,7 +751,7 @@ export class Pilot {
     const { ground } = tale.deps
     const place = ground.locate(this.#at.x, this.#at.y, this.#height)
     if (place) this.#height = ground.heightAt(place)
-    this.#hit = this.#picked ?? tale.hitAt({ ...this.#at, height: this.#height })
+    this.#hit = this.#picked ?? (tale.strike?.commander ?? tale).hitAt({ ...this.#at, height: this.#height })
     if (JSON.stringify(tale.hit) !== JSON.stringify(this.#hit)) this.#studio.point(this.#hit)
   }
   #changeStick(tale: Tale): void {
