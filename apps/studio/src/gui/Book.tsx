@@ -1,4 +1,4 @@
-// The book: map, journal, hero, gear, skills, spells, bestiary and camp, as pennants above one frame. Which chapter is open, and how one turns the page: game/book.ts.
+// The book: map, journal, hero, gear, skills, spells, preparations, bestiary and camp, as pennants above one frame. Which chapter is open, and how one turns the page: game/book.ts.
 // To add a chapter or something on a page: docs/cookbook/add-a-hero-page.md.
 import type { Part } from '@fukuro/game'
 import { Cap, Frame, Glyph } from '@fukuro/ui'
@@ -12,6 +12,7 @@ import GEAR from '../parts/gear.tsx'
 import HERO from '../parts/hero.tsx'
 import JOURNAL from '../parts/journal.tsx'
 import MAP from '../parts/map.tsx'
+import PREPARATIONS from '../parts/preparations.tsx'
 import REACTIONS from '../parts/reactions.tsx'
 import SKILLS from '../parts/skills.tsx'
 import SPELLS from '../parts/spells.tsx'
@@ -23,7 +24,7 @@ import { SkillsBar } from './SkillsBar.tsx'
 
 export interface PageProps { studio: Studio; /** The hero the page is about. */ id: string }
 /** Our own pages that a game can copy: they know no more than a page of a game does. */
-const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, skills: SKILLS, spells: SPELLS, bestiary: BESTIARY, camp: CAMP, reactions: REACTIONS }
+const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, skills: SKILLS, spells: SPELLS, preparations: PREPARATIONS, bestiary: BESTIARY, camp: CAMP, reactions: REACTIONS }
 /** Pages behind the one of the hero: tools of the program. */
 const VIEWS: Record<string, ComponentType<PageProps>> = { level: LevelPage, portrait: PortraitPage }
 

@@ -161,6 +161,78 @@ export interface FactSheet {
   /** Why it cannot be used now, or null. */
   problem: string | null
 }
+/** How often somebody can still cast something, once the whole plan is cast after a night. */
+export interface PrepSupply {
+  /** "prepared": so many of this very spell. "shared": so many of its level, whichever they are. "uses": an ability with uses of its own. */
+  kind: 'cantrip' | 'prepared' | 'shared' | 'uses'
+  who: string
+  name: string
+  /** Null for abilities. */
+  level: number | null
+  left: number
+  of: number
+  /** So many the plan wants and nobody has. */
+  lacks: number
+  /** The same for lines that take from each other. */
+  pool: string
+}
+/** One spell of the plan, or one ability. */
+export interface PrepRow {
+  id: string
+  name: string
+  glyph: string
+  color: string
+  /** "self": only for whoever casts it. "all": for everybody at once, so it has a single cell. */
+  aim: 'one' | 'several' | 'all' | 'self'
+  /** "50 minutes" */
+  lasts: string
+  /** It is on somebody by this plan. */
+  planned: boolean
+  /** Of whoever would cast it. */
+  supply: PrepSupply
+  /** In the order of the people; only one if it is for all. */
+  cells: readonly {
+    who: string
+    /** It can be on them at all. */
+    can: boolean
+    on: boolean
+    /** Something of the plan does as much or more. */
+    vain: boolean
+    /** Planned, and there is no spell left for it. */
+    short: boolean
+    /** It works already: this share of its time is left. */
+    left: number | null
+    words: string
+  }[]
+}
+/** What the light of the plan is on. */
+export interface PrepAbout {
+  id: string
+  name: string
+  glyph: string
+  color: string
+  text: string
+  /** Null: it is for all. */
+  who: string | null
+  whose: string
+  /** "Armor class +4, against evil". */
+  effect: string
+  good: boolean
+  /** Null: whoever is best. */
+  by: string | null
+  byWords: string
+  /** There is more than one who could cast it. */
+  canTurnCaster: boolean
+  when: string
+  supplies: readonly PrepSupply[]
+  /** Where the spells go, in a sentence, and why something is missing. */
+  spells: string
+  problem: string | null
+  /** The numbers of this hero, without and with this part of the plan. */
+  sums: readonly { name: string; from: number; to: number }[]
+}
+/** Something that was not possible. */
+export interface PrepMissing { name: string; whom: string; why: string }
 /** Something a hero can do. */
 export interface Skill {
   key: string
@@ -643,6 +715,62 @@ export interface Pages {
       /** Null: as before. */
       rename(name: string | null): void
       remove(plan: number): void
+    }
+  }
+  /** What the party casts on itself, planned once. `chosen` is "<spell> <hero>", "<spell> *" for what reaches all, or "nights". */
+  preparations: {
+    data: {
+      /** Those along, in the order of the columns. `from` and `to`: armor class without and with the part the light is in. */
+      people: readonly { id: string; name: string; from: number; to: number }[]
+      parts: readonly { id: string; name: string; rows: readonly PrepRow[]; /** So many spells it takes. */ casts: number; /** So many lines lack one. */ short: number; /** For so many fights a day it is enough, or null. */ fights: string | null }[]
+      /** The part the light is in. */
+      part: string
+      /** The part for the day is done by itself after a night. Null: this game does not do that. */
+      nights: boolean | null
+      /** What is looked at: `chosen`, or the first cell. */
+      now: string | null
+      about: PrepAbout | null
+      /** This is the suggestion, and nobody has changed it. */
+      suggested: boolean
+      canUndo: boolean
+      /** Why it cannot be done now, or null. */
+      problem: string | null
+      said: { text: string; key: number } | null
+    }
+    orders: {
+      /** For this hero, or no longer. */
+      toggle(spell: string, who: string): void
+      /** For everybody it helps, or for nobody. */
+      toggleAll(spell: string): void
+      turnCaster(spell: string, by: 1 | -1): void
+      /** Into another part. */
+      turnPart(spell: string, by: 1 | -1): void
+      setNights(on: boolean): void
+      suggest(): void
+      undo(): void
+      /** Does what is missing of this part and those before it, and closes the book. */
+      prepare(part: string): void
+    }
+  }
+  /** The small card that gets the party ready. The time stands still behind it. `chosen` is the ID of a part. */
+  ready: {
+    data: {
+      parts: readonly { id: string; name: string; /** How it stands with it. */ words: string; whole: boolean; casts: number; /** "4 rounds", or null: it takes no time. */ takes: string | null }[]
+      /** The ID of the part that is looked at. */
+      now: string
+      /** Armor class now and afterwards. */
+      people: readonly { id: string; name: string; from: number; to: number }[]
+      /** Who will cast what. */
+      casters: readonly { id: string; name: string; spells: readonly { id: string; name: string; glyph: string; color: string; count: number }[] }[]
+      missing: readonly PrepMissing[]
+      canTakeBack: boolean
+    }
+    orders: {
+      prepare(part: string): void
+      /** To the plan. */
+      plan(): void
+      takeBack(): void
+      close(): void
     }
   }
   /** Whom the party has met. */

@@ -21,6 +21,7 @@ export const NO_PREPARATIONS: Preparations = { open: null, plan: null, nights: t
 /** In rounds of six seconds. */
 export const MINUTE = 10
 export const HOUR = 600
+export const DAY = 24 * HOUR
 /** Less than this share of its time left, and it is renewed along with the rest. */
 const RENEW = 1 / 4
 
@@ -373,6 +374,14 @@ export function prepWork(board: PrepBoard, plan: PrepPlan, part: PrepPart, { res
     return q.sort((a, b) => (b.long === a.long ? 0 : b.long - a.long)).map(({ cast }) => { at += cast.takes; return { ...cast, round: at - 1 } })
   }).sort((a, b) => a.round - b.round)
   return { casts, misses, rounds, left }
+}
+/** Armor class of everybody now, and once this is cast. What runs out and is renewed counts once. */
+export function prepAhead(state: GameState, { buffs, content, people }: PrepBoard, casts: readonly PrepCast[]): Record<string, { from: number; to: number }> {
+  const read = (s: GameState) => look(s, content, (w) => people.map((p) => w.stat(p, 'ac').total))
+  const coming = casts.flatMap((c) => { const buff = buffs.find((b) => b.id === c.buff)!; return c.on.flatMap((p) => instancesFor(buff, p, c.by)) })
+  const renewed = new Set(coming.map((it) => `${it.feature} ${it.bearer.id}`))
+  const [now, then] = [read(state), read({ ...state, instances: { ...Object.fromEntries(Object.entries(state.instances).filter(([, it]) => !renewed.has(`${it.feature} ${it.bearer.id}`))), ...Object.fromEntries(coming.map((it) => [it.id, it])) } })]
+  return Object.fromEntries(people.map((p, i) => [p, { from: now[i]!, to: then[i]! }]))
 }
 /** Most fights anybody is told about. */
 export const MANY_FIGHTS = 9

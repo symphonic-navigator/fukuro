@@ -2,3 +2,5 @@
 id: fukuro
 name: Fukuro Studio
 start: cave-lake
+# The demo shows what the engine can do, so the party can prepare before a fight: docs/cookbook/let-the-party-prepare.md.
+settings: { preparations: { open: true } }
