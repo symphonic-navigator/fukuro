@@ -1,7 +1,7 @@
 // The Studio as a host for the code of a game: what shows see and hear here, and which of them run.
 import { bytesOf } from '@fukuro/assets-heroes'
 import { hourOf, isOn, middleOf, prepare, SILENCE, type Scene } from '@fukuro/crpg'
-import { Calls, Screens, Shows, type ScreenHost, type Clock, type Effect, type GameView, type OpenCode, type Person, type Wanted } from '@fukuro/game'
+import { Calls, linesAt, Screens, Shows, type LineOnPage, type Part, type ScreenHost, type Clock, type Effect, type GameView, type OpenCode, type Person, type Wanted } from '@fukuro/game'
 import type { Cue } from '@fukuro/render'
 import { currentActor, look, type Content, type GameState } from '@fukuro/rules'
 import { hasTrack, trackBytes } from '../recordings.ts'
@@ -104,6 +104,28 @@ export class Backstage {
       people: this.#people(state, [...new Set([...Object.keys(encounter?.positions ?? {}), ...(tale?.people ?? [])])], session!.ids, tale?.now.world.creatures ?? {}),
       state: (id) => tale?.story.value(tale.now, id),
     }
+  }
+  #everybody: { state: GameState; people: Person[] } | null = null
+  /** All who are in the game, wherever they are. */
+  everybody(): Person[] {
+    const { session, tale } = this.#studio
+    if (!session) return []
+    const state = tale && !tale.fighting ? tale.now.world.game : session.snapshot.shown
+    if (this.#everybody?.state !== state) this.#everybody = { state, people: peopleOf(state, this.#content, Object.keys(state.creatures), turned(session.ids), turned(tale?.now.world.creatures ?? {})) }
+    return this.#everybody.people
+  }
+  /** The lines of the game at a place of a page that is about somebody. */
+  lines(at: string, about: string): LineOnPage[] {
+    if (!this.#studio.lines.some((it) => it.at === at)) return []
+    return linesAt(at, about, { lines: this.#studio.lines, scripts: this.code.lines, people: this.everybody(), game: this.view(), calls: this.calls })
+  }
+  /** Whether a page of the game can be opened now. */
+  mayOpen(id: string): boolean {
+    const when = (this.code.parts as readonly Part[]).find((it) => it.id === id)?.page?.when
+    if (!when) return true
+    let may = false
+    this.calls.run(`the part "${id}"`, () => { may = when(this.view()) })
+    return may
   }
   /** Reading everybody costs a little, and most of the time nothing has changed. */
   #people(state: GameState, ids: string[], keys: Record<string, string>, characters: Readonly<Record<string, string>>): Person[] {

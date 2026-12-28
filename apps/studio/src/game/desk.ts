@@ -8,7 +8,8 @@ import { BestiaryDesk } from './bestiary.ts'
 import { SpellDesk } from './spells.ts'
 
 export const PAGES = ['hero', 'level', 'portrait', 'gear', 'skills', 'spells', 'bestiary'] as const
-export type PageId = (typeof PAGES)[number]
+/** One of ours, or a page that the game brings. */
+export type PageId = (typeof PAGES)[number] | (string & {})
 /** Pages behind the one of the hero. From there a step back leads to it. */
 export const isBehind = (page: PageId | null | undefined): boolean => page === 'level' || page === 'portrait'
 /** `party` chooses a hero, `orders` tells all of them what to do. */
@@ -581,7 +582,8 @@ export class Desk {
     this.marked = null
     this.pack = { ...this.pack, picks: [], asking: null, more: false }
     this.#shutBar()
-    if (!isBehind(page)) this.#next = page
+    // A page of the game may be closed next time.
+    if (!isBehind(page) && (PAGES as readonly string[]).includes(page)) this.#next = page
     if (page === 'bestiary') this.bestiary.begin(chosen)
     else this.bestiary.look(null)
     this.#changed()

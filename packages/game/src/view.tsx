@@ -4,11 +4,12 @@ import type { Calls } from './calls.ts'
 import type { Clock, Effect, GameView, Panel, PanelPlace } from './contract.ts'
 import type { Screens } from './screens.ts'
 
-class Safe extends Component<{ name: string; calls: Calls; children: ReactNode }, { broken: boolean }> {
+/** `instead`: what shows once it has broken off. */
+export class Safe extends Component<{ name: string; calls: Calls; instead?: ReactNode; children: ReactNode }, { broken: boolean }> {
   override state = { broken: false }
   static getDerivedStateFromError() { return { broken: true } }
   override componentDidCatch(error: Error) { this.props.calls.failed(this.props.name, error) }
-  override render() { return this.state.broken ? null : this.props.children }
+  override render() { return this.state.broken ? this.props.instead ?? null : this.props.children }
 }
 /** Panels lie over the picture and let clicks through beside them. */
 const PLACES: Record<PanelPlace, React.CSSProperties> = {

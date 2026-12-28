@@ -1,6 +1,6 @@
 # Add a page to the book
 
-Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Bestiary and Camp, such as a diary, or to put something new on a page that is there.
+Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Bestiary and Camp, such as a diary, or to put something new on a page that is there. This is for the engine, for all games. A page of one game needs nothing in here: [add-a-page-to-a-game.md](add-a-page-to-a-game.md).
 
 ## Files
 
@@ -8,8 +8,10 @@ Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Best
 |---|---|
 | `apps/studio/src/game/book.ts` | The chapter: its name, symbol, key, and when it can be read |
 | `apps/studio/src/game/desk.ts` | Its id in `PAGES`, if it is about one hero |
-| `apps/studio/src/gui/<Name>Page.tsx` | The page |
-| `apps/studio/src/gui/Book.tsx` | One word in `VIEWS` |
+| `apps/studio/src/parts/<id>.tsx` | The page, in the way games can copy and replace: [hand-a-page-over.md](hand-a-page-over.md) |
+| `packages/game/src/contract.ts` | Its id in `PAGE_IDS`, and what it gets, in `Pages` |
+| `apps/studio/src/gui/sheets.ts` | Where that comes from |
+| `apps/studio/src/gui/Book.tsx` | One word in `PARTS` |
 | `apps/studio/src/gui/gui.css` | How it is laid out |
 
 ## Steps
@@ -28,36 +30,39 @@ Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Best
    ```
 
    Something of the story, such as a list of rumors, is kept by `Tale`, as `journalOpen` is. Then add a line to `openChapter`, one for closing and one for opening to `goTo`. If it cannot be read at any time, or is of no use to every party, say when in `chaptersOf`: Spells is there only if somebody prepares spells.
-3. Write the page. It gets the Studio and the id of the selected hero, and reads the state from the session. `Foot` is the line of buttons at the bottom; every page ends with it.
+3. Say what the page gets, in `Pages` and in `SHEETS`, then write it. Steps 1 to 5 of [hand-a-page-over.md](hand-a-page-over.md) say how.
 
    ```tsx
-   export function DiaryPage({ studio, id }: PageProps) {
-     const { shown } = studio.session!.snapshot
-     return (
-       <div className="g-page" data-page="diary">
-         <section className="g-scroll">
-           <Who studio={studio} />
+   /** @jsxImportSource @fukuro/game */
+   import { definePart } from '@fukuro/game'
+   import { Heading, Page, Row, Scroll, Who } from '@fukuro/game/ui'
+
+   export default definePart({
+     id: 'diary',
+     doc: 'What a hero has written.',
+     show: ({ party, selected, choose }) => (
+       <Page name="diary">
+         <Scroll>
+           <Who />
            <Heading>Diary</Heading>
-           <Row data-ui-start data-deed="Read" onClick={() => studio.desk!.choose('first')}>{shown.creatures[id]!.name} has written nothing yet.</Row>
-         </section>
-         <Foot studio={studio} plain />
-       </div>
-     )
-   }
+           <Row data-ui-start data-deed="Read" onClick={() => choose('first')}>{party.find((it) => it.id === selected)?.name} has written nothing yet.</Row>
+         </Scroll>
+       </Page>
+     ),
+   })
    ```
 
-   `Who` shows the party, for a page about one hero. `Plank`, `Row`, `Choice`, `Heading`, `Rule` and `Bar` are the parts most pages are made of: [add-a-ui-component.md](add-a-ui-component.md).
-4. Put it into `VIEWS`:
+   `Who` shows the party, for a page about one hero; LT and RT then go from hero to hero. `Plank`, `Row`, `Choice`, `Heading`, `Rule` and `Bar` are the parts most pages are made of: [add-a-ui-component.md](add-a-ui-component.md).
+4. Put it into `PARTS`:
 
    <!-- from: apps/studio/src/gui/Book.tsx -->
    ```tsx
-   const VIEWS: Record<ChapterId, ComponentType<PageProps>> = { map: MapPage, journal: JournalPage, hero: HeroPage, gear: GearPage, skills: SkillsPage, spells: SpellsPage, bestiary: BestiaryPage, camp: CampPage }
+   const PARTS: Partial<Record<EngineChapter, Part>> = { camp: CAMP as unknown as Part }
    ```
 5. Say what the buttons of a controller do, in the markup of the page: `data-deed` for A, `data-ui-key` for X and Y. The keyboard then has them too, and the line at the bottom names them. How: [add-a-controller-button.md](add-a-controller-button.md).
-6. If LT and RT should go from hero to hero on it, add its id to `people` in `#page` of `pad/pilot.ts`.
-7. Lay it out in `gui.css` with `[data-page=diary]`, in units: `calc(2 * var(--u))` and no `px`. For small screens and large letters add rules with `[data-room~=narrow]` (one column) and `[data-room~=low]`.
-8. Orders go through the commander, never into the state: `studio.commander!.order({ type: 'stand-up', actor: id })`. Putting something on and taking it off works between fights too, with `studio.dress(command)`; more in [show-items.md](show-items.md). Whether somebody may act is `studio.commander!.actor === id`.
-9. The wheel of the menu has eight fixed places, and they are all taken on the road. Pages that people open often may take one, in `menuItems` of `game/menu.ts`. The others are one press of LB or RB away.
+6. Lay it out in `gui.css` with `[data-page=diary]`, in units: `calc(2 * var(--u))` and no `px`. For small screens and large letters add rules with `[data-room~=narrow]` (one column) and `[data-room~=low]`.
+7. In `sheets.ts` orders go through the commander, never into the state: `studio.commander!.order({ type: 'stand-up', actor: id })`. Putting something on and taking it off works between fights too, with `studio.dress(command)`; more in [show-items.md](show-items.md). Whether somebody may act is `studio.commander!.actor === id`.
+8. The wheel of the menu has eight fixed places, and they are all taken on the road. Pages that people open often may take one, in `menuItems` of `game/menu.ts`. The others are one press of LB or RB away.
 
 ## Check
 

@@ -6,7 +6,7 @@ Use this when a button should do something new, or when a new page or dialog nee
 
 | File | What to do there |
 |---|---|
-| The page itself, such as `apps/studio/src/gui/CampPage.tsx` | Buttons that belong to one page: only markup |
+| The page itself, such as `apps/studio/src/parts/camp.tsx` | Buttons that belong to one page: only markup |
 | `apps/studio/src/pad/pilot.ts` | Buttons on the road and in a fight: the deed, in the layer where it counts |
 | `apps/studio/src/gui/Controls.tsx` | Its line in `BUTTONS`, if it means something new for the whole game |
 | `apps/studio/src/game/menu.ts` | Or: a place on the wheel of the menu |
@@ -16,9 +16,9 @@ Use this when a button should do something new, or when a new page or dialog nee
 
 1. For a page or a dialog, write it into the markup. Nothing else is needed: the button works, the line at the bottom names it, and so does the keyboard.
 
-   <!-- from: apps/studio/src/gui/CampPage.tsx -->
+   <!-- from: apps/studio/src/parts/camp.tsx -->
    ```tsx
-   <Plank data-ui-start data-deed="Sleep" data-ui-key="y" glyph="sleep" disabled={restProblem !== null} onClick={() => tale.rest()}>Sleep</Plank>
+   <Plank data-ui-start data-deed="Sleep" data-ui-key="y" glyph="sleep" disabled={noRest !== null} onClick={() => orders.rest()}>Sleep</Plank>
    ```
 
    | Attribute | What it does |

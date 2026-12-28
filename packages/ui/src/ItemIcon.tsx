@@ -1,3 +1,4 @@
+/** @jsxImportSource react */
 import { useId, type CSSProperties } from 'react'
 import { GlyphLines, sized } from './Glyph.tsx'
 import type { GlyphName } from './glyphs.ts'

@@ -1,6 +1,6 @@
 # The interface of a game is its own
 
-2026-12-28. Approved. Step 1 is built.
+2026-12-28. Approved. Steps 1 and 2 are built.
 
 ## Why
 
@@ -48,6 +48,9 @@ A folder is a look. `look.yaml` has a name, and may have `based-on`, `colors`, `
 - A part gets what it shows ready-made, from one function that our own page uses too, and orders it can give. It never reaches into the Studio. So a part survives changes of the engine.
 - `pnpm new part <id>` copies ours into the game. The copy remembers what it was made from, and `pnpm check` says when ours has changed since. The licence of the copy is that of the engine, MPL 2.0.
 - A part that breaks is replaced by ours, with a message, and the game goes on.
+
+- The names of pages are those of the book. So far `camp` has moved; the others can be replaced from scratch, and copied once they have moved.
+- The name `window` is reserved for the windows that scripts open.
 
 ## Steps
 

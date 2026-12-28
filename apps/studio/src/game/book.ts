@@ -1,6 +1,7 @@
 // One book for everything that is not the world itself. Which chapter is open is kept where it always was, by the story and by the desk; here is only the order
 // of the chapters, when each of them is there, and how one gets from one to the next. To add one: docs/cookbook/add-a-hero-page.md.
 import type { Control, GlyphName } from '@fukuro/ui'
+import type { Part } from '@fukuro/game'
 import type { Studio } from '../studio.ts'
 
 export const CHAPTERS = [
@@ -13,7 +14,30 @@ export const CHAPTERS = [
   { id: 'bestiary', name: 'Bestiary', glyph: 'paw', key: '' },
   { id: 'camp', name: 'Camp', glyph: 'sleep', key: 'N' },
 ] as const satisfies { id: string; name: string; glyph: GlyphName; key: string }[]
-export type ChapterId = (typeof CHAPTERS)[number]['id']
+export type EngineChapter = (typeof CHAPTERS)[number]['id']
+/** One of ours, or a page that the game brings. */
+export type ChapterId = EngineChapter | (string & {})
+export interface Chapter { id: ChapterId; name: string; glyph: GlyphName; key: string }
+let own: { chapters: readonly Chapter[]; mayOpen(id: string): boolean } = { chapters: CHAPTERS, mayOpen: () => true }
+/** Puts the pages of the game into the book: behind the one they name, or at the end. In the place of ours only name and symbol change. */
+export function addChapters(parts: readonly Pick<Part, 'id' | 'page'>[], mayOpen: (id: string) => boolean): void {
+  const chapters: Chapter[] = CHAPTERS.map((it) => { const page = parts.find((part) => part.id === it.id)?.page; return page ? { ...it, name: page.name, glyph: page.glyph as GlyphName } : it })
+  const waiting = parts.filter((part) => part.page && !chapters.some((it) => it.id === part.id))
+  // One may stand behind another that comes later in the list.
+  for (let more = true; more;) {
+    more = false
+    for (const part of [...waiting]) {
+      const at = part.page!.after === undefined ? chapters.length : chapters.findIndex((it) => it.id === part.page!.after) + 1
+      if (at === 0) continue
+      chapters.splice(at, 0, { id: part.id, name: part.page!.name, glyph: part.page!.glyph as GlyphName, key: '' })
+      waiting.splice(waiting.indexOf(part), 1)
+      more = true
+    }
+  }
+  own = { chapters, mayOpen }
+}
+export const chapters = (): readonly Chapter[] => own.chapters
+const isOurs = (id: ChapterId): boolean => CHAPTERS.some((it) => it.id === id)
 type Play = Pick<Studio, 'tale' | 'desk'>
 
 export function openChapter({ tale, desk }: Play): ChapterId | null {
@@ -26,7 +50,7 @@ export function openChapter({ tale, desk }: Play): ChapterId | null {
 export function chaptersOf(play: Play): ChapterId[] {
   const { tale } = play
   const calm = tale !== null && !tale.fighting && (tale.roaming || tale.map !== null || tale.company)
-  return CHAPTERS.map((it) => it.id).filter((id) => (id === 'map' || id === 'camp' ? calm : id === 'journal' ? tale !== null : id === 'spells' ? play.desk?.spells.isThere === true : true))
+  return own.chapters.map((it) => it.id).filter((id) => (!isOurs(id) ? own.mayOpen(id) : id === 'map' || id === 'camp' ? calm : id === 'journal' ? tale !== null : id === 'spells' ? play.desk?.spells.isThere === true : true))
 }
 /** Opens a chapter in place of the one that is open. Null: closes the book. Says whether that chapter can be read now. */
 export function goTo(play: Play, id: ChapterId | null): boolean {
@@ -37,7 +61,7 @@ export function goTo(play: Play, id: ChapterId | null): boolean {
   if (now === 'map') tale!.showMap(false, null, id !== null)
   if (now === 'camp') tale!.showCompany(false, id !== null)
   if (now === 'journal') tale!.showJournal(false)
-  if (now === 'hero' || now === 'gear' || now === 'skills' || now === 'spells' || now === 'bestiary') desk!.close()
+  if (now !== null && now !== 'map' && now !== 'camp' && now !== 'journal') desk!.close()
   if (id === null) return tale?.bookClosed(), true
   if (id === 'map') tale!.showMap(true)
   else if (id === 'camp') tale!.showCompany(true)

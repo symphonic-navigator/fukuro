@@ -1,3 +1,4 @@
+/** @jsxImportSource react */
 // The twenty-sided die as a part: every side painted by what it would mean.
 import { useEffect, useRef } from 'react'
 import { drawDie, falling, idle, showing, type Paint, type Rgb } from './die.ts'

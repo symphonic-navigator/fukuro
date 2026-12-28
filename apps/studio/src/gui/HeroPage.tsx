@@ -1,4 +1,5 @@
 // A hero in numbers. Whatever the light is on opens into its parts on the right. Going up a level is a page of its own behind this one.
+import { LineList } from '@fukuro/game/ui'
 import { Frame, Glyph, Heading, Portrait, Row } from '@fukuro/ui'
 import { useMemo } from 'react'
 import { numbersOf, signed, type Figure } from '../game/numbers.ts'
@@ -51,6 +52,7 @@ export function HeroPage({ studio, id }: PageProps) {
         {classes && <button type="button" className="g-level-way" data-ui-key="x" data-ui-words="Levels" data-deed="Levels" title="Experience and levels" onClick={() => desk.open('level')}><Progress state={shown} id={id} /></button>}
         {person.effects.length > 0 && <div className="g-conditions">{person.effects.map((e, i) => <span key={i} title={n.effects.find((f) => f.name === e.name)?.text}><Glyph name={e.glyph} color={e.color} size={20} />{e.name}</span>)}</div>}
         {cells(n.main, 4)}
+        <LineList at="hero.facts" lines={studio.backstage.lines('hero.facts', id)} />
         <h3>Scores</h3>{cells(n.scores, 6)}
         {n.leanings.map((it) => <div key={it.leaning.id} className="g-lean"><Lean {...it} /></div>)}
         <h3>Skills</h3>{cells(n.skills, 5)}

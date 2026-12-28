@@ -1,3 +1,4 @@
+/** @jsxImportSource react */
 import type { CSSProperties, PointerEvent, ReactNode } from 'react'
 import { hears, picking, picks } from './focus.ts'
 import { Glyph, sized } from './Glyph.tsx'
