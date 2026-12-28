@@ -1,6 +1,6 @@
 // A hero's build. The rules are checked and said, but nothing is forbidden: this is a sandbox.
 import type { SceneCreature } from '@fukuro/crpg'
-import { ABILITIES, ALIGNMENTS, assembleProgression, checkBuild, choiceOptions, look, spellbooks, spellLevelIn, splitChoice, writingLimit, type HeroSpec } from '@fukuro/rules'
+import { ABILITIES, ALIGNMENTS, assembleProgression, checkBuild, choiceOptions, look, spellbooks, spellLevelIn, splitChoice, usefulSlots, writingLimit, type HeroSpec } from '@fukuro/rules'
 import { hero, HEROES } from '@fukuro/rules-data'
 import { useMemo, useState } from 'react'
 import { optionsAfter } from '../game/level.ts'
@@ -29,7 +29,7 @@ export function HeroSheet({ studio, entry, id }: { studio: Studio; entry: SceneC
     choices: w.creature(id).progressions.map((p) => Object.entries(assembleProgression(w, id, p).choices).map(([key, choice]) => ({ key, count: choice.at.filter((n) => n <= p.level).length, options: choiceOptions(w, id, key, choice) }))),
     books: spellbooks(w, id).map((book) => ({
       book, name: content.has(book.id) ? content.progression(book.id).name : book.id,
-      written: book.casting.written ? writingLimit(w, id, book) : 0,
+      written: book.casting.written ? writingLimit(w, id, book) : 0, slots: usefulSlots(w, id, book),
       spells: byName(content.ofKind('action').filter((a) => a.spell && spellLevelIn(w, book, a.id) !== null)).map((a) => ({ id: a.id, name: a.name, text: a.text ?? '', level: spellLevelIn(w, book, a.id)! })),
     })),
   })), [state, id])
@@ -85,7 +85,7 @@ export function HeroSheet({ studio, entry, id }: { studio: Studio; entry: SceneC
         {(spec.feats ?? []).map((feat, i) => <FeaturePick key={i} label={`Feat ${i + 1}`} value={feat} options={feats} onPick={(v) => change((h) => { if (v) h.feats![i] = v; else h.feats!.splice(i, 1) })} />)}
         <Pick label="Add a feat" value="" empty="Add a feat" onPick={(v) => { if (v) change((h) => { h.feats = [...(h.feats ?? []), optionsAfter(content, v) ? `${v}:${optionsAfter(content, v)![0]!.value}` : v] }) }} options={byName(feats.map((f) => content.feature(f))).map((f) => ({ value: f.id, label: f.name, title: f.text ?? '' }))} />
       </Section>
-      {facts.books.map(({ book, name, spells, written }) => {
+      {facts.books.map(({ book, name, spells, written, slots }) => {
         const own = spec.spells?.[book.id] ?? {}
         const save = (edit: (s: NonNullable<typeof own>) => void) => change((h) => { h.spells ??= {}; h.spells[book.id] ??= {}; edit(h.spells[book.id]!) })
         const pick = (label: string, value: string, options: typeof spells, onPick: (v: string) => void, key: string) => <Pick key={key} label={label} value={value} empty="Nothing" onPick={onPick} options={options.map((s) => ({ value: s.id, label: s.name, title: s.text }))} />
@@ -93,7 +93,7 @@ export function HeroSheet({ studio, entry, id }: { studio: Studio; entry: SceneC
           <Section key={book.id} title={`Spells: ${name}`} open={false}>
             {written > 0 && <div className="grid gap-1"><h4 className="font-bold">In the book: {own.known?.length ?? 0} of {written}</h4>
               {Array.from({ length: Math.max(own.known?.length ?? 0, written) }, (_, i) => pick(`Written spell ${i + 1}`, own.known?.[i] ?? '', spells.filter((s) => s.level > 0 && (book.slots[s.level] ?? 0) > 0), (v) => save((s) => { const rest = [...(s.known ?? [])]; if (v) rest[Math.min(i, rest.length)] = v; else rest.splice(i, 1); s.known = [...new Set(rest)] }), `written${i}`))}</div>}
-            {book.slots.map((count, slot) => {
+            {slots.map((count, slot) => {
               if (book.knows) {
                 const known = (own.known ?? []).filter((s) => spells.find((x) => x.id === s)?.level === slot)
                 return <div key={slot} className="grid gap-1"><h4 className="font-bold">Level {slot}: {known.length} of {book.knows[slot] ?? 0} known</h4>
@@ -101,7 +101,7 @@ export function HeroSheet({ studio, entry, id }: { studio: Studio; entry: SceneC
               }
               const prepared = (own.prepared ?? []).filter((p) => p.level === slot)
               return <div key={slot} className="grid gap-1"><h4 className="font-bold">Level {slot}: {prepared.length} of {count} prepared</h4>
-                {Array.from({ length: Math.max(prepared.length, count) }, (_, i) => pick(`Prepared spell ${i + 1} of level ${slot}`, prepared[i]?.spell ?? '', spells.filter((s) => s.level <= slot), (v) => save((s) => {
+                {Array.from({ length: Math.max(prepared.length, count) }, (_, i) => pick(`Prepared spell ${i + 1} of level ${slot}`, prepared[i]?.spell ?? '', spells.filter((s) => s.level <= slot && (slot > 0 || prepared.every((p, n) => n === i || p.spell !== s.id))), (v) => save((s) => {
                   const mine = (s.prepared ?? []).filter((p) => p.level === slot).map((p) => ({ ...p }))
                   if (v) mine[Math.min(i, mine.length)] = { spell: v, level: slot }
                   else mine.splice(i, 1)

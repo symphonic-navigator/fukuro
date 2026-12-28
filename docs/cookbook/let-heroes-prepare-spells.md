@@ -37,7 +37,8 @@ Use this when a class prepares its spells for the day, from the whole list like 
 
    - After a night, and before the first spell of the day, it is all ready at once.
    - Later only slots that are still empty give a spell the same day. A slot whose spell was taken out waits for the next night: `used: true`.
-   - `preparable` lists what can go into the slots. `planProblem` says in words why a plan does not work. `planned` shows what would become of it, without doing it.
+   - A cantrip counts once, however often the plan names it. It can be cast as often as one likes, so a second one would waste the slot.
+   - `preparable` lists what can go into the slots, `usefulSlots` how many are worth filling. `planProblem` says in words why a plan does not work. `planned` shows what would become of it, without doing it.
 
 5. Somebody who can change spells at any time has a feature with this rule:
 

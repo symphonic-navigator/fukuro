@@ -31,6 +31,6 @@ export const HERO_KINDS: HeroKind[] = [
     scores: { str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10 }, freeScore: 'int', cloth: '#2f4390', outfit: 'mage-coat',
     feats: features('improved-initiative', 'dodge', 'toughness', 'combat-casting', 'iron-will'), choices: { school: features('evoker') },
     skills: ['spellcraft', 'knowledge-arcana', 'knowledge-history', 'knowledge-planes', 'knowledge-dungeoneering', 'linguistics', 'knowledge-religion', 'knowledge-nature', 'knowledge-local', 'appraise'],
-    spells: [spells('ray-of-frost'), spells('magic-missile', 'mage-armor', 'sleep', 'burning-hands', 'shield', 'color-spray', 'enlarge-person', 'summon-monster-1')], equipment: items('quarterstaff', 'light-crossbow'),
+    spells: [spells('ray-of-frost', 'daze'), spells('magic-missile', 'mage-armor', 'sleep', 'burning-hands', 'shield', 'color-spray', 'enlarge-person', 'summon-monster-1')], equipment: items('quarterstaff', 'light-crossbow'),
   },
 ]
