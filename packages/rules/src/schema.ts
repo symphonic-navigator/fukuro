@@ -728,6 +728,8 @@ export const GroundSchema = z.strictObject({
   id: idOf('ground'), ...Named, ...Look, ...Sign,
   /** Everything it does not say itself is as in that one. */
   like: idOf('ground').optional(),
+  /** A word of the game, such as "frosted": this is that version of the one it is like. What becomes of it is of the same version, if there is one. */
+  variant: z.string().regex(/^[a-z][a-z0-9-]*$/).optional(),
   /** A square has one floor and one air. Whoever flies feels only the air. */
   in: z.enum(['floor', 'air']).default('floor'),
   /** How many rounds, and what is there afterwards. Without it, it stays. */
@@ -735,6 +737,8 @@ export const GroundSchema = z.strictObject({
   then: idOf('ground').optional(),
   /** Every step costs twice as much. */
   difficult: z.boolean().default(false),
+  /** Steps on it cost nothing. */
+  free: z.boolean().default(false),
   /** With what it touches other ground: a kind of damage such as "fire", or a word of its own such as "water". */
   touches: z.string().optional(),
   /** Once a round it reaches for what lies beside it and would take on the same. */

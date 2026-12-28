@@ -184,7 +184,11 @@ describe('its own ground', () => {
     expect(look(dusty, content, (w) => ['1,9', '2,9'].map((s) => w.ground.at(s).length))).toEqual([0, 1])
     expect(problemsWith({ id: 'ground.x', name: 'X', touched: { staem: { becomes: 'nothing' } } })).toContain('did you mean "steam"')
     // There is no water in this game, and nobody misses it.
-    expect(content.ofKind('ground').map((g) => g.id).sort()).toEqual(['ground.coal-dust', 'ground.scalding-cloud'])
+    expect(content.ofKind('ground').map((g) => g.id).sort()).toEqual(['ground.coal-dust', 'ground.scalding-cloud', 'ground.singing-cloud'])
+    // A version of its own, by a word of its own.
+    const tuned = change(state, content, (w) => w.ground.vary([`${at.x},${at.y}`], 'tuned'))
+    expect(tuned.result).toHaveLength(1)
+    expect(look(tuned.state, content, (w) => [w.ground.under(hound)[0]!.ground.name, w.stat(hound, 'ac').total])).toEqual(['Singing Cloud', before + 2])
   })
 })
 

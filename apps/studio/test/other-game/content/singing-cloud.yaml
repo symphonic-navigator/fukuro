@@ -1,0 +1,7 @@
+id: ground.singing-cloud
+like: ground.scalding-cloud
+variant: tuned
+name: Singing Cloud
+text: The right valve at the right pressure, and it hums instead of biting.
+on:
+  ground.felt: null

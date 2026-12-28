@@ -1,6 +1,7 @@
 // Ground that burns, freezes and hides: what lies and hangs where, who feels it, and what becomes of it when something touches it.
 // A piece of ground is a zone in the state, with one instance that says what kind it is and keeps its memory. docs/cookbook/add-a-ground.md
 import type { Instance, Zone } from './state.ts'
+import type { Content } from './content.ts'
 import { MOMENTS, type Moment } from './moments.ts'
 import type { Ends, Ground, Json } from './schema.ts'
 import type { Point } from './state.ts'
@@ -41,6 +42,8 @@ export interface Grounds {
   /** As poured out: what lies there already has a say. */
   pour(ground: string, squares: readonly string[], options?: Laying): void
   touch(touch: Touch): void
+  /** Makes of everything there the version with this word, such as "frosted", or the plain one with null. Whatever has no such version stays as it is. Gives back the squares that have changed. */
+  vary(squares: readonly string[], variant: string | null): string[]
   /** Bare floor. */
   clear(squares: readonly string[], layer?: Layer): void
 }
@@ -54,8 +57,38 @@ export function groundsOf(w: World): Grounds {
     lay: (ground, squares, options) => layGround(w, ground, squares, mine(options)),
     pour: (ground, squares, options) => pour(w, ground, squares, mine(options)),
     touch: (touch) => touchGround(w, { by: by ?? null, ...touch }),
+    vary: (squares, variant) => vary(w, squares, variant, by),
     clear: (squares, layer = 'floor') => { layGround(w, null, squares, { from: layer }) },
   }
+}
+
+// ---- versions ----
+
+/** What a ground is without the word of its version. */
+export const plainOf = ({ id, like, variant }: Ground): string => (variant === undefined ? id : like!)
+/** This version of a ground, or of the one it is like. Null: there is none. */
+export function versionOf(content: Content, id: string, variant: string): Ground | null {
+  for (let plain: string | undefined = id; plain !== undefined; plain = content.ground(plain).like) {
+    const found = content.ofKind('ground').find((it) => it.variant === variant && it.like === plain)
+    if (found) return found
+  }
+  return null
+}
+/** What a ground turns into: the same version of it, if there is one. */
+const next = (w: World, from: Ground, to: string): string => (from.variant === undefined || w.content.ground(to).variant !== undefined ? to : versionOf(w.content, to, from.variant)?.id ?? to)
+function vary(w: World, squares: readonly string[], variant: string | null, by: string | undefined): string[] {
+  const groups = new Map<Patch, string[]>()
+  for (const k of new Set(squares)) for (const patch of patchesAt(w, k)) groups.set(patch, [...(groups.get(patch) ?? []), k])
+  const changed = new Set<string>()
+  for (const [{ zone, instance, ground }, some] of groups) {
+    const to = variant === null ? w.content.ground(plainOf(ground)) : versionOf(w.content, plainOf(ground), variant)
+    if (!to || to.id === ground.id) continue
+    const left = some.filter((k) => w.state.zones[zone.id]?.squares.includes(k))
+    const ends = to.lasts === ground.lasts ? structuredClone(instance.ends) : undefined
+    layGround(w, to.id, left, { source: by ?? instance.source, from: ground.in, state: inherited(instance), ...(ends ? { ends } : {}) })
+    left.forEach((k) => changed.add(k))
+  }
+  return [...changed]
 }
 
 // ---- looking ----
@@ -97,12 +130,13 @@ function beside(w: World, square: string): string[] {
   const { map } = w.state.encounter!
   return SIDES.flatMap(([dx, dy]) => { const to = stepFrom(map, fromKey(square), dx, dy, isFloor); return to ? [keyOf(to)] : [] })
 }
+const samePlain = (a: Patch | undefined, b: Patch): boolean => a !== undefined && plainOf(a.ground) === plainOf(b.ground)
 function joined(w: World, squares: readonly string[], layer?: Layer): string[] {
   const index = groundIndex(w)
   const found = new Set<string>()
   for (const where of layer ? [layer] : (['floor', 'air'] as const)) {
     const seen = new Set(squares.filter((k) => index.get(k)?.[where]))
-    for (const k of seen) for (const next of beside(w, k)) if (index.get(next)?.[where]?.ground.id === index.get(k)![where]!.ground.id) seen.add(next)
+    for (const k of seen) for (const next of beside(w, k)) if (samePlain(index.get(next)?.[where], index.get(k)![where]!)) seen.add(next)
     seen.forEach((k) => found.add(k))
   }
   return [...found]
@@ -231,7 +265,7 @@ export function endGround(w: World, instance: Instance, reason: string): void {
   const zone = w.state.zones[instance.bearer.id]
   const ground = w.content.ground(instance.feature)
   w.run.ending.add(instance.id)
-  if (zone && w.state.encounter) layGround(w, reason === 'over' ? ground.then ?? null : null, zone.squares, { source: instance.source, from: ground.in, state: inherited(instance) })
+  if (zone && w.state.encounter) layGround(w, reason === 'over' && ground.then ? next(w, ground, ground.then) : null, zone.squares, { source: instance.source, from: ground.in, state: inherited(instance) })
   w.run.ending.delete(instance.id)
   drop(w, instance.bearer.id)
 }
@@ -247,7 +281,7 @@ export function touchGround(w: World, { type, squares, by = null, amount = 0, sp
     air: new Set(squares.filter((k) => !index.get(k)?.floor && reactionOf(index.get(k)?.air))),
   }
   for (const layer of ['floor', 'air'] as const) {
-    joined(w, [...met[layer]].filter((k) => reactionOf(index.get(k)?.[layer])!.runs), layer).forEach((k) => met[layer].add(k))
+    joined(w, [...met[layer]].filter((k) => reactionOf(index.get(k)?.[layer])!.runs), layer).filter((k) => reactionOf(index.get(k)?.[layer])).forEach((k) => met[layer].add(k))
   }
   const groups = new Map<Patch, string[]>()
   for (const layer of ['floor', 'air'] as const) for (const k of met[layer]) {
@@ -263,7 +297,7 @@ export function touchGround(w: World, { type, squares, by = null, amount = 0, sp
       if (hurt.has(who) || (hurts === 'half' && spared.includes(who))) continue
       if (groundsUnder(w, who).some((it) => it.zone.id === patch.zone.id) && squaresOf(w, who).some((p) => some.includes(keyOf(p)))) hurt.set(who, { patch, dice: hurts })
     }
-    if (becomes !== undefined) changed.push([patch, becomes === 'nothing' ? null : becomes, some])
+    if (becomes !== undefined) changed.push([patch, becomes === 'nothing' ? null : next(w, patch.ground, becomes), some])
   }
   for (const [who, { patch, dice }] of hurt) {
     if (w.state.creatures[who]?.dead !== false) continue
@@ -280,7 +314,7 @@ export function touchGround(w: World, { type, squares, by = null, amount = 0, sp
 /** Would this ground go on burning, if `type` touched it? Fire does not reach for the water beside it. */
 const wouldCatch = (w: World, patch: Patch | undefined, type: string): boolean => {
   const becomes = patch?.ground.touched[type]?.becomes
-  return becomes !== undefined && becomes !== 'nothing' && w.content.ground(becomes).touches === type
+  return becomes !== undefined && becomes !== 'nothing' && w.content.ground(next(w, patch!.ground, becomes)).touches === type
 }
 /** What spreading ground reaches for now that a round of it is over. */
 export function creepingGround(w: World, belongs: (creature: string) => boolean): Touch[] {
@@ -312,7 +346,7 @@ export function pour(w: World, what: string, squares: readonly string[], options
   for (const [old, some] of meets) {
     const { becomes } = fresh.touched[old.ground.touches!]!
     // Oil on burning oil: it burns on.
-    if (becomes !== undefined) layGround(w, becomes === 'nothing' ? null : becomes, some, { ...options, ends: undefined, from: fresh.in })
+    if (becomes !== undefined) layGround(w, becomes === 'nothing' ? null : next(w, old.ground, becomes), some, { ...options, ends: undefined, from: fresh.in })
   }
   // What is poured out beside a fire catches at once.
   const now = groundIndex(w)

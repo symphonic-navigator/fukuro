@@ -394,6 +394,16 @@ function difficultSquares(w: World): Set<string> {
   for (const zone of Object.values(w.state.zones)) if (zone.difficult) for (const square of zone.squares) set.add(square)
   return set
 }
+/** Squares on which steps cost nothing, for whoever touches the floor. */
+function freeSquares(w: World, id: string): Set<string> {
+  const set = new Set<string>()
+  if (Object.keys(w.state.zones).length === 0 || w.rule(id, 'flies')) return set
+  for (const { squares, id: zone } of Object.values(w.state.zones)) {
+    const kind = w.state.instances[`${zone}/effect`]?.feature
+    if (kind?.startsWith('ground.') && w.content.ground(kind).free) for (const square of squares) set.add(square)
+  }
+  return set
+}
 export interface Reached { at: Point; cost: number; path: Point[]; threats: number; canStop: boolean }
 
 /** Every way to leave a square on foot, by a ladder or by a jump: where it leads and what it costs on easy ground. */
@@ -424,6 +434,7 @@ export function reachable(w: World, id: string, feet: number, threatened: Set<st
   const start = w.state.encounter!.positions[id]!
   const side = sideOf(w, id)
   const difficult = w.rule(id, 'ignores-difficult-terrain') ? new Set<string>() : difficultSquares(w)
+  const free = freeSquares(w, id)
   const enemies = new Set<string>()
   const taken = new Set<string>()
   for (const other of w.present()) {
@@ -444,7 +455,7 @@ export function reachable(w: World, id: string, feet: number, threatened: Set<st
     if (best.get(`${keyOf(step.at)}/${step.odd}`) !== step) continue
     for (const exit of exits(m, step.at, side)) {
       if (enemies.size > 0 && exit.squares.some((p) => enemies.has(keyOf(p)))) continue
-      const cost = step.cost + (exit.cost ?? stepCost(m, step.at, exit, difficult, exit.diagonal && step.odd === 1))
+      const cost = step.cost + (exit.cost ?? stepCost(m, step.at, exit, difficult, exit.diagonal && step.odd === 1, free))
       if (cost > feet) continue
       const threats = step.threats + (threatened.has(keyOf(step.at)) ? 1 : 0)
       const odd = exit.diagonal ? ((1 - step.odd) as 0 | 1) : step.odd
@@ -463,12 +474,13 @@ export function reachable(w: World, id: string, feet: number, threatened: Set<st
     if (known && (known.cost < step.cost || (known.cost === step.cost && known.threats <= step.threats))) continue
     const path: Point[] = []
     for (let s: Step | null = step; s?.from; s = s.from) path.unshift(s.at)
-    result.set(k, { at: step.at, cost: step.cost, path, threats: step.threats, canStop: step.cost === 0 || !step.squares.some((p) => taken.has(keyOf(p))) })
+    result.set(k, { at: step.at, cost: step.cost, path, threats: step.threats, canStop: step.from === null || !step.squares.some((p) => taken.has(keyOf(p))) })
   }
   return result
 }
 /** Feet for one step. Difficult ground counts double, squeezing too, going up a steep slope, and every second diagonal. */
-function stepCost(m: BattleMap, from: Point, { at, squares }: { at: Point; squares: Point[] }, difficult: Set<string>, second: boolean): number {
+function stepCost(m: BattleMap, from: Point, { at, squares }: { at: Point; squares: Point[] }, difficult: Set<string>, second: boolean, free: Set<string>): number {
+  if (free.size > 0 && squares.every((p) => free.has(keyOf(p)))) return 0
   const rough = squares.some((p) => difficult.has(keyOf(p)))
   const tight = squares.some((p) => isTight(m, p))
   const { steep } = boardOf(m)
@@ -513,13 +525,14 @@ export function pathCost(w: World, id: string, path: Point[]): number | null {
   const m = map(w)
   const side = sideOf(w, id)
   const difficult = w.rule(id, 'ignores-difficult-terrain') ? new Set<string>() : difficultSquares(w)
+  const free = freeSquares(w, id)
   let at = w.state.encounter!.positions[id]!
   let cost = 0
   let diagonals = 0
   for (const next of path) {
     const exit = [...exits(m, at, side)].find((e) => keyOf(e.at) === keyOf(next))
     if (!exit || !exit.squares.every((p) => occupants(w, p, id).every((o) => w.isAlly(o, id) || w.rule(o, 'helpless')))) return null
-    cost += exit.cost ?? stepCost(m, at, exit, difficult, exit.diagonal && diagonals++ % 2 === 1)
+    cost += exit.cost ?? stepCost(m, at, exit, difficult, exit.diagonal && diagonals++ % 2 === 1, free)
     at = next
   }
   return cost

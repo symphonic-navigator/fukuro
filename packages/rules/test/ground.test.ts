@@ -12,6 +12,9 @@ const grounds: object[] = [
   { id: 'ground.straw', name: 'Straw', touched: { fire: { becomes: 'ground.blaze' } } },
   { id: 'ground.blaze', name: 'Blaze', lasts: 3, touches: 'fire', spreads: true, touched: { wet: { becomes: 'ground.fog' } }, on: { 'ground.felt': { handler: 'sear', params: { amount: 2 } } } },
   { id: 'ground.small-blaze', like: 'ground.blaze', name: 'Small Blaze', on: { 'ground.felt': { handler: 'sear', params: { amount: 1 } } }, touched: { wet: null } },
+  { id: 'ground.odd-mud', name: 'Odd Mud', like: 'ground.mud', variant: 'odd' },
+  { id: 'ground.odd-clay', name: 'Odd Clay', like: 'ground.clay', variant: 'odd', free: true },
+  { id: 'ground.odd-blaze', name: 'Odd Blaze', like: 'ground.blaze', variant: 'odd', lasts: null },
   { id: 'ground.fog', name: 'Fog', in: 'air', lasts: 2, gives: 'feature.in-fog', touched: { cold: { becomes: 'ground.mud' } } },
   { id: 'ground.moss', name: 'Moss', state: { all: 0 }, each: { times: 0 }, on: { 'ground.felt': { handler: 'tally' } } },
   { id: 'ground.pillow', name: 'Pillow', on: { 'damage.taking': { handler: 'soften' } } },
@@ -240,6 +243,45 @@ describe('what touches it', () => {
   })
 })
 
+describe('versions of a ground', () => {
+  it('go along when it changes, as long as there is one', () => {
+    const { t, lay, lying } = setup()
+    const touch = (type: string, squares: string[]) => t.edit((w) => w.ground.touch({ type, squares, amount: 4 }))
+    lay('ground.mud', row(3, 3, 6))
+    expect(t.edit((w) => w.ground.vary(['3,3', '4,3', '9,9'], 'odd'))).toEqual(['3,3', '4,3'])
+    expect(row(3, 3, 6).map(lying)).toEqual([['odd-mud'], ['odd-mud'], ['mud'], ['mud']])
+    touch('fire', ['4,3', '5,3'])
+    expect(row(3, 3, 6).map(lying)).toEqual([['odd-mud'], ['odd-clay'], ['clay'], ['mud']])
+    // No straw and no fog is odd.
+    lay('ground.straw', ['7,3'])
+    expect(t.edit((w) => w.ground.vary(['7,3'], 'odd'))).toEqual([])
+    expect(t.edit((w) => w.ground.vary(['3,3'], null))).toEqual(['3,3'])
+    expect(lying('3,3')).toEqual(['mud'])
+  })
+  it('hang together with the plain one, and each answers for itself', () => {
+    const { t, a, b, lay } = setup([[5, 5], [8, 5]])
+    lay('ground.mud', row(5, 4, 6))
+    lay('ground.odd-mud', row(5, 7, 9))
+    t.edit((w) => w.ground.touch({ type: 'electricity', squares: ['4,5'], amount: 9 }))
+    expect(t.happened('damage').map((e) => [e.target, e.amount])).toEqual([[a, 4], [b, 4]])
+  })
+  it('of something that is like something else is that of the other, if it has none', () => {
+    const { t, lay, lying } = setup()
+    lay('ground.small-blaze', ['3,3'])
+    t.edit((w) => w.ground.vary(['3,3'], 'odd'))
+    expect(lying('3,3')).toEqual(['odd-blaze'])
+    // It lasts as long as its own file says: for good.
+    expect(t.look((w) => w.ground.at('3,3')[0]!.instance.ends)).toEqual([])
+  })
+  it('steps can be free', () => {
+    const { t, a, lay, walk } = setup()
+    lay('ground.odd-clay', row(5, 6, 19))
+    walk(a, ...Array.from({ length: 14 }, (_, i) => [6 + i, 5] as [number, number]))
+    expect(t.state.encounter!.positions[a]).toEqual(at(19, 5))
+    expect(t.state.encounter!.turns[a]!.standard).toBe(1)
+  })
+})
+
 describe('time', () => {
   const round = (t: Table, a: string, b: string) => { t.do({ type: 'end-turn', actor: a }); t.do({ type: 'end-turn', actor: b }) }
   it('lasts so many rounds, and then something else is there', () => {
@@ -288,6 +330,9 @@ describe('the files', () => {
     expect(problems({ id: 'ground.x', name: 'X', spreads: true })).toMatch(/touches/)
     expect(problems({ id: 'ground.x', name: 'X', then: 'ground.mud' })).toMatch(/lasts/)
     expect(problems({ id: 'ground.x', name: 'X', like: 'ground.y' }, { id: 'ground.y', name: 'Y', like: 'ground.x' })).toMatch(/circle/)
+    expect(problems({ id: 'ground.x', name: 'X', variant: 'odd' })).toMatch(/like/)
+    expect(problems({ id: 'ground.x', name: 'X', like: 'ground.odd-mud', variant: 'even' })).toMatch(/version itself/)
+    expect(problems({ id: 'ground.x', name: 'X', like: 'ground.mud', variant: 'odd' })).toMatch(/odd version of "ground.mud" already/)
     expect(problems({ id: 'ground.x', name: 'X', on: { 'ground.felt': { handler: 'tel' } } })).toMatch(/tel/)
   })
   it('a ground the game does not know any more goes, and leaves no empty square behind', () => {
