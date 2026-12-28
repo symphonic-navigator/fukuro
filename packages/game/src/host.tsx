@@ -18,6 +18,7 @@ export interface PageHost {
   foot(): ReactNode
   who(keep: boolean): ReactNode
   figure(): ReactNode
+  die(answer: string): ReactNode
   lines(at: string, about: string): LineOnPage[]
   creature(key: string): ReactNode
   land(props: LandProps): ReactNode

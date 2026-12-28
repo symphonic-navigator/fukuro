@@ -12,6 +12,7 @@ import { beastOf } from './beast.ts'
 import { gearOf } from './gear.ts'
 import { skillsOf } from './skills.ts'
 import { spellsOf } from './spells.ts'
+import { talkOf } from './talk.ts'
 import { waresOf } from './wares.ts'
 
 export function heroOf(state: GameState, person: Person, along: boolean): Hero {
@@ -71,6 +72,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
   },
   gear: gearOf,
   goods: waresOf,
+  talk: talkOf,
   skills: skillsOf,
   spells: spellsOf,
   bestiary({ desk, session }) {

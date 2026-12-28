@@ -20,7 +20,7 @@ Use this when a game should show a page of the book its own way: the companions 
    export default defineCode(() => ({ parts: [camp] }))
    ```
 
-   So far `camp`, `journal`, `map`, `bestiary`, `gear`, `skills` and `spells` can be copied, and the window `goods`: the bag beside a chest, somebody who has fallen, or a merchant. The others follow; the command says which there are.
+   So far `camp`, `journal`, `map`, `bestiary`, `gear`, `skills` and `spells` can be copied, and two windows outside the book: `goods`, the bag beside a chest, somebody who has fallen, or a merchant, and `talk`, a conversation. The page `hero` follows; the command says which there are.
 2. `pnpm dev`, press Play, press N. It looks as before, but it is yours now.
 3. Change it. The page gets everything ready-made:
 
@@ -53,10 +53,11 @@ Use this when a game should show a page of the book its own way: the companions 
    | `spells` | `book`, `slots` and `levels` (highest first), `scrolls`, `about`, `problem`, `said`, `plans` | `press(id)`, `more`, `less`, `undo()`, and for the lists `openPlans`, `take`, `keep`, `name`, `rename`, `remove` |
    | `gear` | `places` (`side`, `thing`, `both`, `wanted`), `bag`, `near`, `numbers` (`now`, `then`), `about`, `acts`, `empty`, `together`, `asking`, `purse`, `sifting` | `press(id, how)`, `point`, `drag`, `mark`, `act(id)`, `actTogether`, `turn` and `settle` (how many), `sift`, `nextKind`, `nextOrder`, `turnAround` |
    | `goods` | `there`, `bag`, `money`, `trades`, `counter` (null without a merchant), `about`, `marked`, `asking`, `leaving`, `sifting` | `press(id)`, `mark`, `ask(id)`, `lay(id, n)`, `together()`, `undo()`, `leave()`, `stay()`, and those of `sifting` |
+   | `talk` | `speaker`, `turns` (what was said), `answers` (each with `skill`, `chance`, `because`, `rollers`), `question`, `moment`, `count`, `busy` | `say(id)`, `answer(id)` for `question`, `hand(id, roller)` lets somebody else roll |
 
    The bar below the page `skills` belongs to the program: it takes what is in the hand.
 
-   `goods` is no page of the book: no pennant, no `page` in `definePart`. Its frame and the button that closes it belong to the program.
+   `goods` and `talk` are no pages of the book: no pennant, no `page` in `definePart`. The frame, and what lies on its edge, belong to the program. Another place or size for a conversation: styles for `.g-talk`, with `!important`. The camera makes room for as much as it takes at the bottom.
 
    Each field is explained in `packages/game/src/pages.ts`, in `Pages`, and in `contract.ts`, in `PartProps`.
 4. Build it from the parts of the interface. They wear the look of the game, and keyboard, mouse and controller know them:
@@ -75,6 +76,7 @@ Use this when a game should show a page of the book its own way: the companions 
    | `ItemTile`, `ItemCard` | A thing as a tile, and everything about it: `<ItemTile of={it} />`, `<ItemCard of={data.about} />`. More: [show-items.md](show-items.md) |
    | `ItemPicture`, `ItemSigns` | Only the picture of a thing, and the small signs on it: marked, better, for sale |
    | `Sieve` | Which kinds of things show, and in which order: `<Sieve of={data.sifting} orders={orders} />` |
+   | `Reading`, `Answers`, `Die` | For `talk`. `Reading` scrolls to what is new and lets the player read on; each line in it needs `data-line={line.id}`. `Answers` holds everything one can answer, so that a controller stays there; each answer needs `data-option={it.id}`, and `key={data.moment}` on `Answers`. `<Die of={it.id} />` is the die before it falls |
    | `Figure` | The hero in the round, in what is worn or tried on. For `gear` |
    | `Question`, `Choose`, `Dial`, `NameIt` | A question above everything: anything you like, one of a few things, how many, a name (with letters to pick for a controller) |
    | `Cap`, `useHand()` | A button of whatever the player holds, and what that is: `mouse`, `keys` or `pad` |
@@ -118,6 +120,7 @@ Use this when a game should show a page of the book its own way: the companions 
 
 ## Pitfalls
 
+- A copy of `talk` keeps `Reading` and `Answers`, whatever it looks like. Without them Space and a controller do nothing there. The number keys always work.
 - Begin the file with `/** @jsxImportSource @fukuro/game */`, and import only from `@fukuro/game…`. The classes of Tailwind do not work here.
 - `noSwap`, `noRest` and `because` are sentences that say why something is not possible. Show them; an order that is not possible does nothing.
 - If your page breaks, ours shows in its place, and the message says what went wrong.

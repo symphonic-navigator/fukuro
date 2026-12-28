@@ -15,7 +15,7 @@ import { GoodsWindow } from './GoodsWindow.tsx'
 import { AimCard, PointerHint } from './Hint.tsx'
 import { Foot, HeroCard, Shape } from './parts.tsx'
 import { QuestLine, QuestPointer } from './Quest.tsx'
-import { Talk } from './Talk.tsx'
+import { TalkWindow } from './TalkWindow.tsx'
 import { Wheels } from './Wheels.tsx'
 import '../ui/story.css'
 
@@ -59,7 +59,7 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
       {tale.night && <NightOver studio={studio} tale={tale} />}
       {hint && at && <AimCard studio={studio} hint={hint} id={at} />}
       {free && <PointerHint studio={studio} hint={at ? null : hint} />}
-      {talking && <Talk studio={studio} tale={tale} />}
+      {talking && <TalkWindow studio={studio} tale={tale} />}
       <NewsList tale={tale} />
       <DiceTray studio={studio} />
       <Wheels studio={studio} />
