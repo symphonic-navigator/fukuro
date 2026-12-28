@@ -1,0 +1,4 @@
+id: feature.all-guns
+name: Guns
+kind: class-feature
+rules: [{ rule: proficient, set: true }]

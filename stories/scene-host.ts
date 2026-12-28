@@ -1,12 +1,13 @@
 // Lets "pnpm story check" play a story with the people of its scene: their skills, their bags.
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { groundOf, houseRulesOf, itemsForStory, joined, prepare, sceneWorld, sequenceActions, storyHost, storyItems, type Scene, type Sequence, type StoryWords, type StoryWorld } from '@fukuro/crpg'
 import type { Content } from '@fukuro/rules'
 import { hero, rulesContent } from '@fukuro/rules-data'
-import { loadDefinitions } from '@fukuro/rules-data/node'
+import { definitionsOf } from '@fukuro/rules-data/node'
 import type { Host, RawDefinition } from '@fukuro/story'
 import { loadFolder } from '@fukuro/story/node'
+import { gameFolder } from '../apps/studio/game-folder.ts'
 import { movementFiles } from '../apps/studio/movements-plugin.ts'
 import { readRepertoire } from '../apps/studio/src/movements.ts'
 import { readScene } from '../apps/studio/src/scene-file.ts'
@@ -19,8 +20,7 @@ export interface SceneHost { rules: Content; host: Host<StoryWorld>; definitions
  */
 export function sceneHost(folder: string, scene: string, { parties = {}, words = {}, sequences = {} }: { parties?: Record<string, string[]>; words?: StoryWords; sequences?: Record<string, Sequence> } = {}): SceneHost {
   const told = loadFolder(fileURLToPath(new URL('.', folder)))
-  const own = fileURLToPath(new URL('../../content', folder))
-  const definitions = existsSync(own) ? [...loadDefinitions(), ...loadDefinitions(own)] : loadDefinitions()
+  const definitions = definitionsOf(gameFolder(fileURLToPath(new URL('../..', folder))))
   const rules = rulesContent(definitions, storyItems(told, rulesContent(definitions)))
   const read = (name: string): Scene => {
     const file = readScene(readFileSync(new URL(`../../scenes/${name}.yaml`, folder), 'utf8'), rules)
