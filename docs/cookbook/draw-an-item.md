@@ -23,7 +23,8 @@ Use this when a new item should have its own picture in the bag, or a new magic 
 
    The materials are in `MATERIALS`. They bring light, shade and outline with them, so all items look as if one hand had made them.
 3. Long things are drawn upright, tip up, between y = -9 and 73, with `across: true`. They are laid across the field at the end. For blades, hilts, hafts and axe heads there are helpers at the top of the file.
-4. For a magic property, add its name without `feature.` to `AURAS`: a color for the glow, and pieces that lie on top of every item. This one is only a glow:
+4. Scrolls and wands share one picture for each kind, and carry the sign of their spell. `sign` says where it goes: x, y, size and color. Give it to the picture of any other thing that holds a spell.
+5. For a magic property, add its name without `feature.` to `AURAS`: a color for the glow, and pieces that lie on top of every item. This one is only a glow:
 
    <!-- from: packages/ui/src/item-art.ts -->
    ```ts

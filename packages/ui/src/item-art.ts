@@ -14,7 +14,7 @@ export const MATERIALS = {
 } as const satisfies Record<string, readonly [string, string, string, string]>
 export type Matter = keyof typeof MATERIALS
 /** Pieces, and whether they lie across the field. `inside`: small things drawn only within an outline, such as rings of mail. */
-export interface Art { across?: boolean; /** Smaller, for things that reach far to the side. */ scale?: number; pieces: Piece[] }
+export interface Art { across?: boolean; /** Smaller, for things that reach far to the side. */ scale?: number; /** Where the sign of the spell goes that lies in it: x, y, size and color. */ sign?: [number, number, number, string]; pieces: Piece[] }
 export type Piece = string | { inside: string; pieces: string[] }
 
 const n = (x: number) => String(Math.round(x * 100) / 100)
@@ -161,8 +161,8 @@ export const ITEM_ART = {
   'potion-of-mage-armor': bottle('M27 17V22H18V55Q18 59 22 59H42Q46 59 46 55V22H37V17Z', 'M20.500 32Q32 29 43.500 32V54Q43.500 56.500 41 56.500H23Q20.500 56.500 20.500 54Z', 'blue', [12, 4.8, 10], ["'2.2 white+ M21.500 26V42", 'blue+ M26 36L30 38H34L38 36L40 40L37 42V52H27V42L24 40Z']),
   'potion-of-shield-of-faith': bottle(ROUND, belly, 'gold', [14, 5, 11], [shine, 'white M32 37L40 40V45Q39 51 32 55Q25 51 24 45V40Z', `gold ${disc(32, 45.5, 3.4)}`, "'1.2 gold M32 39.500V41M32 50V52M26 45.500H27.500M36.500 45.500H38"]),
   // Spells to take along
-  scroll: { pieces: ['linen M17 14H45L49 52H15Z', 'linen- M41 14H45L49 52H42Z', "'1.3 dark M22 23H39M21.500 28.500H36M21 34H40", "'1.3 violet- M21 39.500H33", 'linen+ M12 9H49Q53 9 53 13Q53 17 49 17H12Q16 13 12 9Z', `linen- ${disc(12, 13, 3.6, 4)}`, 'linen+ M10 48H50Q54 48 54 52.500Q54 57 50 57H10Q14 52.500 10 48Z', `linen- ${disc(10, 52.5, 3.8, 4.5)}`, 'red- M37 41L34 54L38.500 51.500L42 55L43 42Z', `red ${disc(40, 40, 5.5)}`, "'1.3 red+ M37.500 40.500Q40 36 42.500 40.500"] },
-  wand: { across: true, pieces: [`dark ${box(30, 16, 4, 46)}`, "'1 dark+ M31.200 18V60", "'1.2 gold M30 24L34 27M30 29L34 32M30 34L34 37", `gold ${box(28.8, 44, 6.4, 3)}`, `gold ${box(28.8, 60, 6.4, 4)}`, 'gold M27 14L30 19H34L37 14L34 16H30Z', 'violet M32 -3L37.500 6L32 17L26.500 6Z', 'violet+ M32 -3L26.500 6L32 7Z', 'violet- M37.500 6L32 17V7Z'] },
+  scroll: { sign: [19, 20, 21, '#4a2468'], pieces: ['linen M17 14H45L49 52H15Z', 'linen- M41 14H45L49 52H42Z', "'1.1 linen- M20.500 19H41M19 46H33", 'linen+ M12 9H49Q53 9 53 13Q53 17 49 17H12Q16 13 12 9Z', `linen- ${disc(12, 13, 3.6, 4)}`, 'linen+ M10 48H50Q54 48 54 52.500Q54 57 50 57H10Q14 52.500 10 48Z', `linen- ${disc(10, 52.5, 3.8, 4.5)}`, 'red- M37 41L34 54L38.500 51.500L42 55L43 42Z', `red ${disc(40, 40, 5.5)}`, "'1.3 red+ M37.500 40.500Q40 36 42.500 40.500"] },
+  wand: { across: true, sign: [3, 4, 26, '#d9c8ff'], pieces: [`dark ${box(30, 16, 4, 46)}`, "'1 dark+ M31.200 18V60", "'1.2 gold M30 24L34 27M30 29L34 32M30 34L34 37", `gold ${box(28.8, 44, 6.4, 3)}`, `gold ${box(28.8, 60, 6.4, 4)}`, 'gold M27 14L30 19H34L37 14L34 16H30Z', 'violet M32 -3L37.500 6L32 17L26.500 6Z', 'violet+ M32 -3L26.500 6L32 7Z', 'violet- M37.500 6L32 17V7Z'] },
   // Wondrous things
   'amulet-of-natural-armor': { pieces: ['~1.8 gold M14 6Q12 26 32 32Q52 26 50 6', 'bark M32 26Q48 32 46 46Q42 58 32 61Q22 58 18 46Q16 32 32 26Z', 'green M32 32Q42 38 41 46Q39 53 32 56Z', 'green- M32 32Q22 38 23 46Q25 53 32 56Z', "'1.4 green+ M32 34V55M32 41L38 38M32 47L38 44M32 41L26 38M32 47L26 44", `gold ${disc(32, 27, 3.2)}`] },
   'belt-of-giant-strength': belt('leather', ['gold M20 37Q14 33 16 25Q21 31 27 32H37Q43 31 48 25Q50 33 44 37L40 48L32 56L24 48Z', 'gold- M32 32H37Q43 31 48 25Q50 33 44 37L40 48L32 56Z', "'2 red+ M27 40L29 41M37 40L35 41", `~1.4 iron M29 50Q32 54 35 50`]),

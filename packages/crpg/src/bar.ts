@@ -138,7 +138,7 @@ export function defaultBar(abilities: readonly Ability[]): Bar {
     return whole
   }
   const before: What[] = [...(blow ? [blow.shortcut] : []), ...spells.slice(0, 4).map((a) => a.shortcut), ...(casts ? [] : lie(attacks)), ...maneuvers.filter(isNear).map((a) => a.shortcut)]
-  const behind: What[] = [...lie(spells.slice(4)), ...(casts ? lie(attacks) : []), ...lie(of('potion')), ...lie(of('device').filter((a) => !a.chance)), ...lie(maneuvers.filter((a) => !isNear(a))), ...lie(of('tactic'))]
+  const behind: What[] = [...lie(spells.slice(4)), ...(casts ? lie(attacks) : []), ...lie(of('potion')), ...lie(of('device').filter((a) => (a.chance ?? 100) >= 100)), ...lie(maneuvers.filter((a) => !isNear(a))), ...lie(of('tactic'))]
   // One place stays free for whatever comes next.
   const room = Math.max(1, PLACES - 1 - before.length - behind.length)
   const alone = own.length <= room ? own.length : room - 1

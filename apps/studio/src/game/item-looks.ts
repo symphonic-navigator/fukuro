@@ -3,6 +3,7 @@ import type { Content, Slot } from '@fukuro/rules'
 import { AURAS, ITEM_ART, type AuraName, type GlyphName, type ItemArtName, type Quality } from '@fukuro/ui'
 import type { ItemLike } from './desk.ts'
 import { shapeOf } from './looks.ts'
+import { symbolOfAction } from './symbols.ts'
 
 /** Pictures for weapons nobody has drawn, by the shape the figures hold. */
 const SHAPES: Record<string, ItemArtName> = { sword: 'longsword', axe: 'battleaxe', hammer: 'warhammer', mace: 'heavy-mace', staff: 'quarterstaff', bow: 'longbow', crossbow: 'light-crossbow' }
@@ -23,6 +24,11 @@ export function artOf(base: string, content: Content): ItemArtName {
   if (item.tags.includes('wand')) return 'wand'
   if (item.fits) return 'brass-key'
   return PLACES[item.slot] ?? 'bag'
+}
+/** A scroll or a wand carries the sign of its spell, so that nobody has to read what lies in the bag. */
+export function signOf(base: string, content: Content): GlyphName | null {
+  const item = content.has(base) ? content.item(base) : null
+  return item?.aims && item.use ? symbolOfAction(content.action(item.use)).glyph : null
 }
 const nameOf = (property: string) => property.replace(/^feature\.|:.*$/g, '')
 export function auraOf({ properties = [], enhancement = 0 }: ItemLike): AuraName | null {

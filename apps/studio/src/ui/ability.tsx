@@ -23,7 +23,7 @@ function facts(ability: Ability, state: GameState, id: string): [string, ReactNo
     })
   }
   const action = ability.action && content.has(ability.action) ? content.action(ability.action) : null
-  const device = ability.shortcut.kind === 'device' && ability.item ? look(state, content, (w) => ({ ...deviceOf(w, ability.item!)!, charges: chargesOf(w, ability.item!) })) : null
+  const device = ability.shortcut.kind === 'device' && ability.item ? look(state, content, (w) => ({ ...deviceOf(w, ability.item!)!, charges: content.item(state.items[ability.item!]!.base).charges === undefined ? null : chargesOf(w, ability.item!) })) : null
   const dc = ability.spell?.dc ?? device?.dc
   if (action?.save && dc !== undefined) list.push([action.save.harmless ? 'Save (harmless)' : 'Save', `${SAVES[action.save.type]} ${dc} ${EFFECTS[action.save.effect]}`])
   if (action?.attack) list.push(['Aim', 'Touch attack'])

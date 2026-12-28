@@ -19,7 +19,7 @@ export interface Cell { group: boolean; all: Ability[]; front: Ability }
 export const flips = (slot: number): boolean => slot >= 8
 
 /** An item as anybody can describe it, whether it is somebody's already or stands on a shelf. */
-export interface ItemLike { base: string; name?: string | null; enhancement?: number; masterwork?: boolean; properties?: string[] }
+export interface ItemLike { base: string; name?: string | null; enhancement?: number; masterwork?: boolean; properties?: string[]; charges?: number | undefined }
 export interface Held { item: ItemLike; /** Its id in the game, if it has one. */ id: string | null; count: number; from: string }
 export interface ItemPlace {
   /** Why it can't be put there, or null. `to` is the whole name of the place. */

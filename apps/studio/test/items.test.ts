@@ -3,7 +3,7 @@ import { ITEM_ART, isGlyph } from '@fukuro/ui'
 import { SLOTS } from '@fukuro/rules'
 import { expect, test } from 'vitest'
 import { Desk, type Held } from '../src/game/desk.ts'
-import { artOf, auraOf, PLACE_GLYPHS, qualityOf } from '../src/game/item-looks.ts'
+import { artOf, auraOf, PLACE_GLYPHS, qualityOf, signOf } from '../src/game/item-looks.ts'
 
 const content = loadRules()
 
@@ -62,4 +62,7 @@ test('a click only shows a thing, and pointing elsewhere comes back to it', () =
   // A controller says on the screen what its button does, and does it.
   desk.choose('dagger')
   expect([desk.marked, desk.does('button', 'dagger'), desk.does('button', 'staff')]).toEqual([null, true, false])
+})
+test('a scroll and a wand carry the sign of their spell', () => {
+  expect(['item.scroll-of-fireball', 'item.wand-of-sleep', 'item.longsword', 'item.potion-of-haste', 'item.gone'].map((id) => signOf(id, content))).toEqual(['fireball', 'sleep', null, null, null])
 })

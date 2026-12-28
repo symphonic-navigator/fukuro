@@ -4,7 +4,7 @@ import { coins } from '@fukuro/crpg'
 import { Cap, Frame, hears, ItemIcon, ItemSigns, picking, picks, Plank, useHand } from '@fukuro/ui'
 import type { MouseEvent, ReactNode } from 'react'
 import type { ItemLike } from '../game/desk.ts'
-import { artOf, auraOf, qualityOf } from '../game/item-looks.ts'
+import { artOf, auraOf, qualityOf, signOf } from '../game/item-looks.ts'
 import { MONEY, placeName, placeOf, type Counter, type Line, type Side } from '../story/goods.ts'
 import { content, type Studio } from '../studio.ts'
 import { isBetter, ItemCard } from '../ui/item.tsx'
@@ -112,7 +112,7 @@ function Table({ studio, goods }: { studio: Studio; goods: Counter }) {
             <div>{laid.map(({ line, n }) => (
               <button key={line.id} type="button" className="g-priced" data-about={placeName(side, line.id)} data-deed="Take back" aria-label={`On the counter: ${n} × ${line.name}`} onClick={() => goods.lay(side, line.id, n - 1)} onContextMenu={(e) => { e.preventDefault(); goods.lay(side, line.id, 0) }}
                 onPointerEnter={(e) => { if (e.pointerType !== 'touch' && !studio.pad.active) studio.desk!.choose(placeName(side, line.id)) }}>
-                <Frame kind="slot" as="span" data-quality={qualityOf(likeOf(line), content)}><ItemIcon art={artOf(line.spec.item, content)} aura={auraOf(likeOf(line))} size="80%" />{n > 1 && <em>{n}</em>}</Frame>
+                <Frame kind="slot" as="span" data-quality={qualityOf(likeOf(line), content)}><ItemIcon art={artOf(line.spec.item, content)} aura={auraOf(likeOf(line))} sign={signOf(line.spec.item, content)} size="80%" />{n > 1 && <em>{n}</em>}</Frame>
               </button>
             ))}{laid.length === 0 && <span className="g-soft">nothing yet</span>}</div>
           </section>
@@ -165,7 +165,7 @@ function Shelf({ studio, goods, side }: { studio: Studio; goods: Counter; side: 
           return (
             <Tile key={line.id} studio={studio} goods={goods} side={side} id={line.id} name={`${line.name}${all > 1 ? `, ${all} of them` : ''}${trades && line.price !== null ? `, ${coins(line.price)}` : ''}${laid > 0 ? `, ${laid} on the counter` : ''}`} deed={deed} because={line.because} out={out} start={start(line === lit[0] && money === 0)} quality={qualityOf(item, content)}
               words={trades ? (marked ? (all > 1 ? `All ${all} back` : 'Take back') : all > 1 ? `All ${all}` : 'On the counter') : undefined} many={line.most > 1 && line.because === null} laid={laid > 0} below={trades ? (line.price === null ? '–' : coins(line.price)) : undefined}>
-              <ItemIcon art={artOf(item.base, content)} aura={auraOf(item)} size="80%" />{(all > 1 || laid > 1) && <em>{laid > 0 && all > 1 ? `${laid}/${all}` : Math.max(all, laid)}</em>}
+              <ItemIcon art={artOf(item.base, content)} aura={auraOf(item)} sign={signOf(item.base, content)} size="80%" />{(all > 1 || laid > 1) && <em>{laid > 0 && all > 1 ? `${laid}/${all}` : Math.max(all, laid)}</em>}
               <ItemSigns marked={marked || laid > 0} better={side === 'there' && !out && isBetter(state, studio.desk!.selected, line.key, item)} sale={side === 'bag' && goods.isForSale(line.key)} />
             </Tile>
           )

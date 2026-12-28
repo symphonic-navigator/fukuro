@@ -1,4 +1,5 @@
 // Items in words, and which of them go where.
+import { nameOfItem } from '@fukuro/crpg'
 import type { ItemSpec, Slot } from '@fukuro/rules'
 import { content } from '../studio.ts'
 
@@ -13,11 +14,7 @@ export function fitsInto(item: string, slot: Slot): boolean {
   return kind === slot
 }
 export const itemsFor = (slot: Slot) => content.ofKind('item').filter((i) => fitsInto(i.id, slot)).sort((a, b) => (a.name < b.name ? -1 : 1))
-export function describeItem(spec: ItemSpec): string {
-  if (spec.name) return spec.name
-  const words = (spec.properties ?? []).map((p) => { const [id, choice] = p.split(':'); return content.feature(id!).name + (choice ? ` (${choice})` : '') })
-  return [spec.enhancement ? `+${spec.enhancement}` : spec.masterwork ? 'Masterwork' : '', ...words, content.item(spec.item).name].filter(Boolean).join(' ')
-}
+export const describeItem = (spec: ItemSpec): string => nameOfItem(content, spec)
 const inItems = new Set(content.ofKind('item').flatMap((i) => i.features.map((f) => f.split(':')[0]!)))
 /** Properties made for weapons, and those that otherwise come with rings, belts and cloaks. */
 export const PROPERTIES = content.ofKind('feature').filter((f) => f.kind === 'item-property' && !inItems.has(f.id))
