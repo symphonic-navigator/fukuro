@@ -109,6 +109,12 @@ describe('code in layers', () => {
     const [a, b] = [{ name: 'tide', doc: 'a' }, { name: 'tide', doc: 'b' }]
     expect(layCode([{ hooks: [a as never], words: { interactions: ['pray'] } }, { hooks: [b as never], words: { interactions: ['pray', 'sing'] } }])).toMatchObject({ hooks: [b], words: { interactions: ['pray', 'sing'] } })
   })
+  it('a mod moves one piece and leaves the others where the game wants them', () => {
+    write(join(dir, 'interface/layout.yaml'), 'party: { at: left, size: 1.2 }\nnews: { hide: true }')
+    const extra = modWith({ 'interface/layout.yaml': 'party: { at: right }' })
+    expect(interfaceIn(placesIn(gameFolder(dir, [extra]), 'looks')).layout).toEqual({ party: { at: 'right', size: 1.2 }, news: { hide: true } })
+    rmSync(join(dir, 'interface'), { recursive: true })
+  })
   it('lines add up, and the same name at the same place is the same line', () => {
     const line = (name: string, script: string) => `- { at: hero.facts, name: ${name}, script: ${script} }\n`
     write(join(dir, 'interface/lines.yaml'), line('Bond', 'a') + line('Fame', 'a'))

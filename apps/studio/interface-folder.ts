@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import { layNames, type Cover } from '@fukuro/rules'
-import { LineFileSchema, type Line } from '@fukuro/game'
+import { LayoutSchema, layLayouts, LineFileSchema, type Layout, type Line } from '@fukuro/game'
 import { GLYPHS } from '@fukuro/ui/glyphs'
 import { ITEM_ART } from '@fukuro/ui/item-art'
 import { COLORS_OF_A_LOOK, FONTS_OF_A_LOOK, FRAMES, pictureNames, SKIN_NAMES, type SkinName } from '@fukuro/ui/skins'
@@ -38,21 +38,23 @@ export interface LookFolder {
   symbols: Paths
   items: Paths
 }
-export interface InterfaceFolder { /** Who covers whom. */ covers?: Cover[]; looks: Record<string, LookFolder>; symbols: Paths; items: Paths; /** Lines that the game adds to pages. */ lines: Line[]; problems: string[] }
+export interface InterfaceFolder { /** Who covers whom. */ covers?: Cover[]; looks: Record<string, LookFolder>; symbols: Paths; items: Paths; /** Lines that the game adds to pages. */ lines: Line[]; /** Where the pieces stand that are always on the screen. */ layout: Layout; problems: string[] }
 
 const foldersIn = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((it) => it.isDirectory() && !it.name.startsWith('.')).map((it) => it.name).sort() : [])
 /** The looks of a game, whether they can be read or not. */
 export const lookNames = (where: Where): string[] => [...new Set(dirsOf(where).flatMap(foldersIn))].filter((name) => !(SHARED as readonly string[]).includes(name)).sort()
 const among = (names: readonly string[]): string => ` There are: ${names.join(', ')}.`
 
-function linesIn(file: string, problems: string[]): Line[] {
-  if (!existsSync(file)) return []
+/** One file with everything in it. What is wrong with it is said, and then it counts as empty. */
+function fileIn<T>(dir: string, name: string, schema: z.ZodType<T>, empty: T, problems: string[]): T {
+  const file = join(dir, name)
+  if (!existsSync(file)) return empty
   try {
-    const read = LineFileSchema.safeParse(parse(readFileSync(file, 'utf8')) ?? [])
+    const read = schema.safeParse(parse(readFileSync(file, 'utf8')) ?? empty)
     if (read.success) return read.data
-    for (const { path: [i, ...path], message } of read.error.issues) problems.push(`interface/lines.yaml: ${i === undefined ? '' : `line ${Number(i) + 1}: `}${path.length > 0 ? `${path.join('.')}: ` : ''}${message}`)
-  } catch (error) { problems.push(`interface/lines.yaml: ${(error as Error).message.split('\n')[0]!}`) }
-  return []
+    for (const { path: [first, ...path], message } of read.error.issues) problems.push(`interface/${name}: ${first === undefined ? '' : typeof first === 'number' ? `line ${first + 1}: ` : `${String(first)}: `}${path.length > 0 ? `${path.join('.')}: ` : ''}${message}`)
+  } catch (error) { problems.push(`interface/${name}: ${(error as Error).message.split('\n')[0]!}`) }
+  return empty
 }
 /** `items`: names of items in the rules, without "item.". Without them nobody asks whether a picture has a thing it belongs to. */
 export function interfaceIn(where: Where, items?: ReadonlySet<string>): InterfaceFolder {
@@ -63,7 +65,7 @@ export function interfaceIn(where: Where, items?: ReadonlySet<string>): Interfac
   const pictures = (kind: 'symbols' | 'items') => Object.assign({}, ...layers.map(({ own }) => own[kind])) as Paths
   // Lines add up. The same name at the same place is the same line.
   const lines = layers.reduce<Line[]>((below, { own }) => [...below.filter((it) => !own.lines.some((o) => o.at === it.at && o.name === it.name)), ...own.lines], [])
-  return { looks: looks.things, symbols: pictures('symbols'), items: pictures('items'), lines, covers: looks.covers, problems: [...layers.flatMap(({ own }) => own.problems), ...looks.faults] }
+  return { looks: looks.things, symbols: pictures('symbols'), items: pictures('items'), lines, layout: layLayouts(layers.map(({ own }) => own.layout)), covers: looks.covers, problems: [...layers.flatMap(({ own }) => own.problems), ...looks.faults] }
 }
 function ofOneFolder(dir: string, items?: ReadonlySet<string>): InterfaceFolder {
   const problems: string[] = []
@@ -83,7 +85,7 @@ function ofOneFolder(dir: string, items?: ReadonlySet<string>): InterfaceFolder 
   }
   const symbol = (name: string) => (Object.hasOwn(GLYPHS, name) ? null : `no symbol is called "${name}".${among(Object.keys(GLYPHS))}`)
   const drawn = (name: string) => Object.hasOwn(ITEM_ART, name)
-  const shared: InterfaceFolder = { looks: {}, problems, lines: linesIn(join(dir, 'lines.yaml'), problems), symbols: pictures('symbols', symbol), items: pictures('items', (name) => (!items || items.has(name) || drawn(name) ? null : `there is no item.${name}.`)) }
+  const shared: InterfaceFolder = { looks: {}, problems, lines: fileIn(dir, 'lines.yaml', LineFileSchema, [], problems), layout: fileIn(dir, 'layout.yaml', LayoutSchema, {}, problems), symbols: pictures('symbols', symbol), items: pictures('items', (name) => (!items || items.has(name) || drawn(name) ? null : `there is no item.${name}.`)) }
   for (const id of lookNames(dir)) {
     const file = join(dir, id, 'look.yaml')
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) { say(id, 'only small letters, digits and hyphens.'); continue }
