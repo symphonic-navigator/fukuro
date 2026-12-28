@@ -1092,6 +1092,7 @@ export class Tale {
   }
   /** One order to the world. What comes of it is shown and told to the story. */
   #order(order: Order): boolean {
+    this.#sync()
     const done = act(this.game.world, order, this.deps)
     if (!done.ok) return this.#complain(done.because), false
     const { world, events } = done

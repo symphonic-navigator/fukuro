@@ -2,6 +2,7 @@
 // of the chapters, when each of them is there, and how one gets from one to the next. To add one: docs/cookbook/add-a-hero-page.md.
 import type { Control, GlyphName } from '@fukuro/ui'
 import type { Part } from '@fukuro/game'
+import { isBehind } from './desk.ts'
 import type { Studio } from '../studio.ts'
 
 export const CHAPTERS = [
@@ -44,7 +45,7 @@ export function openChapter({ tale, desk }: Play): ChapterId | null {
   if (tale?.map) return 'map'
   if (tale?.company) return 'camp'
   if (tale?.journalOpen) return 'journal'
-  return desk?.page ? (desk.page === 'level' || desk.page === 'portrait' ? 'hero' : desk.page) : null
+  return desk?.page ? (isBehind(desk.page) ? 'hero' : desk.page) : null
 }
 /** Map and camp belong to the road: in a fight nobody opens them. The page for preparing spells is there as soon as somebody in the party does that. */
 export function chaptersOf(play: Play): ChapterId[] {

@@ -2,7 +2,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import type { PadType } from '@fukuro/ui'
 import type { LineOnPage } from './lines.ts'
-import type { MapMark } from './pages.ts'
+import type { HeroLeaning, MapMark } from './pages.ts'
 
 export interface LandProps {
   /** What stands on it. Marks of your own are fine too: a press on them picks the place. */
@@ -14,10 +14,11 @@ export interface LandProps {
 }
 /** Parts that only the program can draw. */
 export interface PageHost {
-  face(id: string, framed: boolean): ReactNode
+  face(id: string, framed: boolean, whole: boolean): ReactNode
   foot(): ReactNode
   who(keep: boolean): ReactNode
   figure(): ReactNode
+  leaning(of: HeroLeaning): ReactNode
   die(answer: string): ReactNode
   lines(at: string, about: string): LineOnPage[]
   creature(key: string): ReactNode

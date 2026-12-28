@@ -1,29 +1,17 @@
 // The page where a hero goes up a level. All thinking is done in game/level.ts; the plan waits on the desk until it is taken.
-import { look, progressOf, splitChoice, type GameState, type LevelUp } from '@fukuro/rules'
+import { splitChoice, type LevelUp } from '@fukuro/rules'
+import { Progress } from '@fukuro/game/ui'
 import { Glyph, Heading, Plank } from '@fukuro/ui'
 import { useMemo, type ReactNode } from 'react'
 import { addRaise, addRank, addSpell, levelSheet, nameFor, openWords, optionsAfter, shelfName, skillsAsBefore, togglePick, withArchetype, withClass, type LevelSheet, type PickGroup, type Row } from '../game/level.ts'
 import { content, type Studio } from '../studio.ts'
 import { Pick, signed } from '../ui/parts.tsx'
+import { progressFor } from './hero.ts'
 import { Foot } from './parts.tsx'
 import { Who } from './Who.tsx'
 
 const NOTHING: LevelUp = {}
 const number = (n: number): string => n.toLocaleString('en')
-
-/** How far it is to the next level. */
-export function Progress({ state, id }: { state: GameState; id: string }) {
-  const { level, experience, from, next, ready } = look(state, content, (w) => progressOf(w, id))
-  if (level === 0) return null
-  const share = next === null ? 1 : Math.min(1, (experience - from) / Math.max(1, next - from))
-  return (
-    <span className="level-progress" data-ready={ready > 0 || undefined}>
-      <span><b>Level {level}</b><span className="tabular-nums">{next === null ? 'the highest there is' : `${number(experience)} of ${number(next)}`}</span></span>
-      <i role="meter" aria-label="Experience" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}><i style={{ width: `${share * 100}%` }} /></i>
-      {ready > 0 && <b className="level-ready">{ready === 1 ? `Level ${level + 1} is ready` : `${ready} levels are ready`}</b>}
-    </span>
-  )
-}
 
 export function LevelPage({ studio, id }: { studio: Studio; id: string }) {
   const desk = studio.desk!
@@ -49,7 +37,7 @@ export function LevelPage({ studio, id }: { studio: Studio; id: string }) {
       <section className="level">
         <Who studio={studio} />
         <Heading sub="What it is now, and what it could become">{up.into ? `${creature.name}, level ${progress.level + 1}` : `${creature.name} goes up a level`}</Heading>
-        <Progress state={state} id={id} />
+        <Progress of={progressFor(state, content, id)!} />
         {nothing && <p className="text-lg text-dim">{progress.next === null ? 'There is nothing left to learn.' : `${number(progress.next - progress.experience)} more experience, and ${creature.name} goes up a level. Fights bring it, and so do quests, conversations, checks and discoveries.`}</p>}
         {classes.length > 0 && (
           <Part title={`Level ${progress.level + 1}: in which class?`}>

@@ -261,6 +261,20 @@ describe('trying out rolls', () => {
     expect(game.tale.arrangedIn.arranged).toBeUndefined()
   })
 })
+describe('what the player settles on the road', () => {
+  it('who plays a hero, and a standing answer, stay settled while the world goes on', async () => {
+    const game = open()
+    const { tale, ids } = game
+    await tale.start()
+    tale.session.setPolicy(ids['brana']!, 'opportunity', 'yes')
+    tale.session.setController(ids['pell']!, 'ai')
+    // More than a round goes by.
+    for (let i = 0; i < 100; i++) tale.tick(0.1)
+    await clickOn(game, ids['hedda']!)
+    const { creatures } = tale.session.real.state
+    expect([creatures[ids['brana']!]!.policies['opportunity'], creatures[ids['pell']!]!.controller]).toEqual(['yes', 'ai'])
+  })
+})
 describe('good and evil', () => {
   it('whoever threatens Odo comes closer to evil, and everybody hears of it', async () => {
     const game = open({ leader: 'pell' })
