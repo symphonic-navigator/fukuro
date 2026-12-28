@@ -18,6 +18,8 @@ test('reads like a play', () => {
   const haggle = beat('counter').answers.find((a) => a.text.includes('never pay'))!
   expect(haggle).toMatchObject({ check: 'diplomacy, DC 15', once: true, ways: [{ word: 'success', to: 'deal' }, { word: 'failure', to: 'no-deal' }] })
   expect(beat('counter').answers.find((a) => a.id.startsWith('get-sausage'))!.does[0]).toMatch(/^they get /)
+  expect(beat('here-sausage').said[0]!.gestures).toEqual(['Hedda: curtsy'])
+  expect(beat('welcome').said[0]!.gestures).toBeUndefined()
   expect(text.split('\n')[beat('counter').line - 1]).toContain('counter~')
 })
 test('what nobody says is told by the narrator', () => {

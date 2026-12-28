@@ -539,6 +539,8 @@ export class Stage {
   setTalking(actor: string | null): void {
     for (const [id, other] of this.#actors) other.talking = id === actor
   }
+  /** Somebody does a movement of the game once. Null if they are not there or cannot do it, see `Actor.gesture`. */
+  gesture(who: string, movement: string): { seconds: number; stop(): void } | null { return this.#actors.get(who)?.gesture(movement) ?? null }
   /** Back to whoever has the turn, as soon as they do something. */
   #accompany(actor: string): void {
     if (this.follow && actor === this.#leading) this.focus(actor)

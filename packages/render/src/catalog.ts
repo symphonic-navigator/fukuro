@@ -34,7 +34,11 @@ export interface Figure {
   mover?: Mover & { /** Units of the picture for one meter. */ scale: number }
   /** Takes any pose at once, `seconds` after the beginning. Together with `mover`. */
   take?(stance: Stance, seconds: number): void
+  /** One movement of the game, by its name, for a single time. Null if there is no such movement. Only a figure that takes movements has this. */
+  gesture?(movement: string): Gesture | null
 }
+/** A movement for a single time. `pose` sets the joints; `t` runs from 0 to 1. */
+export interface Gesture { seconds: number; pose(t: number): void }
 interface Common { id: string; name: string; /** Words to find it by, such as "furniture" or "wood". The Studio makes filters from them. */ tags?: readonly string[] }
 export interface WallAsset extends Common { group: 'wall' | 'door'; footprint: Footprint; build(length: number, thickness: number): Object3D }
 export interface PropAsset extends Common { group: 'prop' | 'light' | 'tree' | 'thing'; footprint: Footprint; height: number; lamp?: LampInfo; /** Whoever sits on it: one entry for each place. A chair has one, a bench has several. */ seats?: readonly SeatSpec[]; build(): Object3D }

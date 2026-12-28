@@ -8,7 +8,7 @@ import type { ParamsOf } from './host.ts'
 import { INTERACTIONS } from './preflight.ts'
 import type { Problem } from './problems.ts'
 import { refsOf, refsOfEffect, type Ref } from './refs.ts'
-import { saidBy, type Condition, type ContributionDef, type Definition, type DialogueDef, type Effect, type MerchantDef, type NodeDef, type OptionDef, type QuestDef, type StateDef, type Test } from './schema.ts'
+import { saidBy, type Condition, type ContributionDef, type Definition, type DialogueDef, type Effect, type Line, type MerchantDef, type NodeDef, type OptionDef, type QuestDef, type StateDef, type Test } from './schema.ts'
 import { allDefinitions, sitesOf, type Where } from './sites.ts'
 import { queriesOf } from './slice.ts'
 
@@ -207,15 +207,27 @@ export function checkContent(content: StoryContent): Problem[] {
     if (tagged.length > 1 && tagged.some((d) => targetOf(content, d, contribution, ref) !== null)) return say(def, path, 'error', 'unknown-node', `There is no node "${ref}" in ${missing!.id}, where these options go, too.`, 'Lead to a node of your own, or to the full ID of one, with its stamp.')
     unknown(def, path, 'node', ref, [...(contribution?.nodes ?? []), ...(missing?.nodes ?? [])].flatMap((n) => [nameOf(n.id), n.id]))
   }
-  function checkLines(def: Definition, lines: NodeDef['lines'], path: Path): void {
+  /** `voice`: who says it, null if nobody does. Undefined: not known here. */
+  function checkGesture(def: Definition, gesture: Line['gesture'], voice: string | null | undefined, path: Path): void {
+    if (gesture === undefined) return
+    if (typeof gesture === 'string' && voice === null) say(def, [...path, 'gesture'], 'error', 'gesture-of-nobody', `Nobody says this, so nobody does "${gesture}".`, `Name who does it, such as "gesture: { speaker: ${gesture} }".`)
+    for (const [who, movement] of typeof gesture === 'string' ? [[null, gesture]] as const : Object.entries(gesture)) {
+      if (who !== null && who !== 'speaker') checkRef(def, { kind: 'character', id: who, path: ['gesture'], writes: false }, path)
+      if (vocabulary.gestures && !vocabulary.gestures.includes(movement)) unknown(def, [...path, 'gesture'], 'movement', movement, vocabulary.gestures)
+    }
+  }
+  function checkLines(def: Definition, lines: NodeDef['lines'], path: Path, voice?: string | null): void {
     lines.forEach((l, i) => {
       inner(def, l.id, [...path, 'lines', i])
       if (saidBy(l.voice)) checkRef(def, { kind: 'character', id: l.voice!, path: ['lines', i, 'voice'], writes: false }, path)
+      checkGesture(def, l.gesture, l.voice === undefined ? voice : saidBy(l.voice) ?? null, [...path, 'lines', i])
     })
   }
   function checkNode(def: DialogueDef | ContributionDef, node: NodeDef, path: Path, home: { dialogue: DialogueDef | null; contribution: ContributionDef | null }): void {
     inner(def, node.id, path)
-    checkLines(def, node.lines, path)
+    const voice = node.voice === undefined && !home.dialogue ? undefined : saidBy(node.voice, home.dialogue?.voice) ?? null
+    checkLines(def, node.lines, path, voice)
+    checkGesture(def, node.gesture, voice, path)
     if (saidBy(node.voice)) checkRef(def, { kind: 'character', id: node.voice!, path: ['voice'], writes: false }, path)
     if (node.to !== undefined) checkTarget(def, node.to, [...path, 'to'], home)
     if (node.to !== undefined && node.options.length > 0) say(def, path, 'error', 'two-ways-on', `"${node.id}" has options and "to". Only one of them can be meant.`)

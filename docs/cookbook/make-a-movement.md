@@ -98,6 +98,8 @@ looks: { figure: figure.person-woman, moves: 'idle look-around, walk walk-with-a
 
 **Another kind of tail or wings.** Add an id and a name to the list in `assets/heroes/src/extras.ts`, and draw it in `tailOn` or `wingsOn`. The bones are called `Tail0` to `Tail7`, `WingLeft` and `WingRight`. The Studio offers it.
 
+**Once, in a story.** Nobody has to use a movement all the time. A line of a dialogue has `gesture: curtsy` ([add-a-dialogue.md](add-a-dialogue.md)), a sequence has `await stage.move('character.miller', 'curtsy')` ([show-a-sequence.md](show-a-sequence.md)). Of a movement that repeats this shows one round. Let it begin and end near an ordinary standing pose; the figure glides over at both ends.
+
 **Another part or number.** Add a row to `PARTS` in `packages/movement/src/channels.ts`: word, name, unit, least, most, usual. Let `solve.ts` or `extras.ts` do something with it. Files, sliders and the timeline know it from then on.
 
 ## Check

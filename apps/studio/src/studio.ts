@@ -49,7 +49,7 @@ import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
 import { dropScene, keep, listMovements, listMusic, listScenes, recall, storeMusic, storeScene, storeSave } from './storage.ts'
 import { Closeup } from './story/closeup.ts'
-import { readRepertoire, setUses } from './movements.ts'
+import { readRepertoire, setUses, unknownMovement } from './movements.ts'
 import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale, type TaleOptions } from './story/tale.ts'
 import { currentActor, look, looksOf, type AnyCommand } from '@fukuro/rules'
@@ -152,6 +152,7 @@ export class Studio {
     play: (file, done) => (this.settings.volume > 0 ? playFile(file, this.settings.volume, done) : null),
     wait: (seconds, done) => { const it = { left: seconds, done }; this.#pauses.add(it); return () => this.#pauses.delete(it) },
     speaking: (who) => this.stage?.setTalking(who),
+    gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) console.warn(wrong); else this.stage?.gesture(who, movement) },
   })
   readonly tray = new Tray({
     shown: () => this.settings.dice, speed: () => this.settings.speed, changed: () => this.#changed(),
@@ -230,7 +231,7 @@ export class Studio {
     write: (scene) => writeScene(scene, this.album.lasting ? () => undefined : this.album.find),
   })
   /** Everything a scene can name. */
-  readonly game = { content, library, catalog, scripts: ownMusic.scripts, code, scenes: scenesIn(() => this.scenes, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }) }
+  readonly game = { content, library, catalog, movements: () => Object.keys(this.movements), scripts: ownMusic.scripts, code, scenes: scenesIn(() => this.scenes, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }) }
   /** The scene with its regions in it. */
   #whole = (scene: Scene): Scene => joined(scene, this.game.scenes.raw)
   /** The region that is being built, with its neighbours. Null: it has none, or nobody wants to see them. */
@@ -280,11 +281,14 @@ export class Studio {
     this.stage?.rest(on)
   }
   #moving = ''
+  /** What figures can do right now. */
+  movements: Movements = {}
   /** From now on figures move like this. */
   moveBy(all: Movements, uses: Uses): void {
     const now = JSON.stringify([all, uses])
     if (now === this.#moving) return
     this.#moving = now
+    this.movements = all
     useMovements(all)
     setUses(uses)
     this.#shownScene = null
@@ -690,6 +694,7 @@ export class Studio {
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
+          gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) throw new Error(wrong); return this.stage?.gesture(who, movement) ?? null },
         },
       })
       if (this.desk) this.desk.road = this.tale

@@ -21,6 +21,11 @@ export function readRepertoire({ every, game }: MovementFiles, recordings: Recor
   return { all, uses, scopes: Object.fromEntries(Object.keys(all).map((id) => [id, own[id] ? 'game' : 'every'])), problems: [...problems, ...loose, ...wrong] }
 }
 
+/** There is no movement of this name, in a sentence. */
+export function unknownMovement(name: string, all: Library): string | null {
+  return Object.hasOwn(all, name) ? null : `There is no movement called "${name}". There are: ${Object.keys(all).sort().join(', ')}.`
+}
+
 // What figures look at while a game runs. A change gets another number, so that everybody is built anew.
 let now: { uses: Uses; at: number } = { uses: {}, at: 0 }
 export const setUses = (uses: Uses): void => { now = { uses, at: now.at + 1 } }

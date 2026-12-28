@@ -49,10 +49,11 @@ function checkStory(path: string, text: string, { stories, game }: OpenGame): Fi
     const other = it.file !== undefined && it.file !== source
     return { text: formatProblem({ ...it, file: undefined as never, id: it.id ?? name }).replace('\n    → ', ' '), ...(it.line === undefined ? {} : { line: it.line }), ...(other ? { path: `stories/${it.file}` } : {}) }
   }
-  const { hooks, words } = folder
+  const { hooks } = folder
+  const words = { ...folder.words, ...(game.movements ? { gestures: game.movements() } : {}) }
   // What others have done wrong before is not the business of whoever writes here, only what this file makes of it.
-  const before = new Set(storyProblems(game.content, folder).filter((it) => it.file !== source).map(formatProblem))
-  return storyProblems(game.content, { definitions, ...(hooks ? { hooks } : {}), ...(words ? { words } : {}) }).filter((it) => it.severity !== 'note' && !before.has(formatProblem(it))).map(say)
+  const before = new Set(storyProblems(game.content, { ...folder, words }).filter((it) => it.file !== source).map(formatProblem))
+  return storyProblems(game.content, { definitions, ...(hooks ? { hooks } : {}), words }).filter((it) => it.severity !== 'note' && !before.has(formatProblem(it))).map(say)
 }
 function checkSceneFile(text: string, { game }: OpenGame): FileProblem[] {
   const read = readScene(text, game.content)

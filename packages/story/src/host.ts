@@ -19,6 +19,8 @@ export interface Vocabulary {
   events: Record<string, { params: ParamsOf; doc?: string }>
   /** What an entry in the stock of a merchant may say with "as". Without it nothing is checked. */
   goods?: ParamsOf
+  /** The movements that lines may name with "gesture". Without it they are not checked. */
+  gestures?: string[]
   /** Kinds of interaction beyond talk, open, pick-up, use, trade and enter. */
   interactions: string[]
 }

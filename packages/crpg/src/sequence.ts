@@ -3,7 +3,7 @@ import type { Effect, Json, Vocabulary } from '@fukuro/story'
 
 /** Where the camera looks, in the numbers of the camera panel. What is left out stays as it is. */
 export interface SequenceShot {
-  /** Somebody of the story, a spot or an object of the scene by its key, or a place in squares. */
+  /** Somebody of the story, "speaker" for whoever leads the party, a spot or an object of the scene by its key, or a place in squares. */
   on?: string | readonly [number, number]
   /** Degrees. */
   rotation?: number
@@ -18,6 +18,9 @@ export interface SequenceStage {
   /** Without seconds it is a cut. */
   look(shot: SequenceShot, seconds?: number): Promise<void>
   wait(seconds: number): Promise<void>
+  /** Somebody does a movement of the game once: a character of the story, or "speaker" for whoever leads the party. It goes on until the movement is over.
+   *  Whoever cannot do it, because they are not there, sit, or are no figure that takes movements, leaves it out. */
+  move(who: string, movement: string): Promise<void>
   /** Now the next one of the effects happens. */
   next(): void
   /** For sounds and other things of your own: it aborts when the sequence is over, however it ended. */

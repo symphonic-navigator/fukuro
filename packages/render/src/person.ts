@@ -4,7 +4,7 @@ import { Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Linear
 import { abs, atan, attribute, cos, cross, dFdx, dFdy, dot, equal, float, inverseSqrt, max, min, mix, normalMap, normalView, positionView, select, sin, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { bake, tailAlone, wingsAlone, type Library, type Mover, type Moves } from '@fukuro/movement'
 import { LASTING, type Figure, type PoseName } from './catalog.ts'
-import { figureGlow, modelFigure, sampledOf, upright, type Dress, type Model, type ModelInfo, type Sampled } from './model.ts'
+import { figureGlow, modelFigure, sampledOf, upright, type Dress, type Learned, type Model, type ModelInfo, type Sampled } from './model.ts'
 import { dissolving } from './shared.ts'
 
 /** How many triangles somebody has: all of them close up, fewer at the size they have while playing, and few in a crowd. */
@@ -293,7 +293,7 @@ export interface PersonLook { shape: Shape; clothes: string; hair: string; color
 /** Something that grows on the skin and is no part of a file, such as a beard. */
 export type Grown = (moved: Float32Array, joints: Record<string, Vec>, scale: number) => { bone: string; thing: Object3D }
 /** `poses` says which pose is which piece of which clip. */
-export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<ModelInfo, 'poses' | 'seconds' | 'carry'> & { bones: ModelInfo['bones'] }, held: Parameters<typeof modelFigure>[1] = {}, size = 1, dress: Pick<Dress, 'wears' | 'calm'> & { grown?: Grown[]; /** Movements from the workshop, and which pose is which of them. */ moves?: { all: Library; uses: Moves }; fists?: { right?: boolean; left?: boolean } } = {}): Figure {
+export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<ModelInfo, 'poses' | 'seconds' | 'carry'> & { bones: ModelInfo['bones'] }, held: Parameters<typeof modelFigure>[1] = {}, size = 1, dress: Pick<Dress, 'wears' | 'calm'> & { grown?: Grown[]; /** Movements from the workshop, and which pose is which of them. */ moves?: { all: Library; uses: Moves }; /** All movements there are right now, for a single one in between. */ repertoire?: () => Library; fists?: { right?: boolean; left?: boolean } } = {}): Figure {
   // A hand that holds nothing is a little bent, as hands are.
   const busy = { right: Boolean(held.right || held.both || dress.fists?.right), left: Boolean(held.left || held.both || dress.fists?.left) }
   const closed = { fistRight: busy.right ? 1 : SLACK, fistLeft: busy.left ? 1 : SLACK }
@@ -377,7 +377,7 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
   let [alive, lately] = [0, 0]
   const posable = [...byName].filter(([name]) => !name.startsWith('Skirt') && !name.startsWith('Hair'))
   const figure = modelFigure(model, held, size, {
-    ...(dress.calm === undefined ? {} : { calm: dress.calm }), wears: [...dress.wears ?? [], ...(dress.grown ?? []).map((it) => it(body.moved, body.joints, body.scale))], single: true, mover,
+    ...(dress.calm === undefined ? {} : { calm: dress.calm }), ...(dress.repertoire ? { learn: learnerOf(dress.repertoire, mover) } : {}), wears: [...dress.wears ?? [], ...(dress.grown ?? []).map((it) => it(body.moved, body.joints, body.scale))], single: true, mover,
     settle(pose, seconds, sits, clip) {
       const turns: Turns = new Map(posable.map(([name, bone]) => [name, bone.quaternion.toArray() as Turn]))
       stoop(turns, body.aged)
@@ -394,6 +394,20 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
     },
   })
   return { ...figure, seen: (pixels) => show(pixels > (now === 'close' ? CLOSE * 0.9 : CLOSE) ? 'close' : pixels > (now === 'far' ? MIDDLE * 1.1 : MIDDLE) ? 'middle' : 'far') }
+}
+/** Bakes single movements when they are needed, each once, until the movements of the game change. */
+function learnerOf(repertoire: () => Library, mover: Mover): (movement: string) => Learned | null {
+  let from: Library | null = null
+  const known = new Map<string, Learned>()
+  return (movement) => {
+    const all = repertoire()
+    if (all !== from) known.clear()
+    from = all
+    if (!Object.hasOwn(all, movement)) return null
+    const baked = known.has(movement) ? null : bake(all, movement, mover)
+    if (baked) known.set(movement, { clip: sampledOf(baked), seconds: baked.seconds })
+    return known.get(movement) ?? null
+  }
 }
 /** Bakes the movements that this figure uses, and puts them where the clips of its poses were. */
 function withMoves<T extends Pick<ModelInfo, 'poses' | 'seconds'>>(info: T, clips: Map<string, Sampled>, mover: Mover, moves: { all: Library; uses: Moves } | undefined, scale: number): T {

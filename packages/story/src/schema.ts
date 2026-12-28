@@ -191,8 +191,15 @@ export const saidBy = (...voices: (string | undefined)[]): string | undefined =>
   const voice = voices.find((v) => v !== undefined)
   return voice === NARRATOR ? undefined : voice
 }
-const LineSchema = z.strictObject({ id: Inner, voice: Voice.optional(), text: z.string(), when: ConditionSchema.optional() })
+/** Whoever does something on their own account, while the hero talks. */
+const Doer = z.string().regex(/^(speaker|character\.[a-z0-9][a-z0-9-]*)$/, 'must look like character.some-name, or be speaker')
+/** A movement of the game: only for the eyes, never for the state. By its name alone whoever says the line does it; otherwise it says who does what. */
+const GestureSchema = z.union([z.string().min(1), z.record(Doer, z.string().min(1))])
+const LineSchema = z.strictObject({ id: Inner, voice: Voice.optional(), text: z.string(), /** What somebody does while it is said, such as a curtsy. */ gesture: GestureSchema.optional(), when: ConditionSchema.optional() })
 export type Line = z.infer<typeof LineSchema>
+/** Who does what. `voice`: who says it. Nothing, if nobody says it and nobody else is named. */
+export const doersOf = (gesture: Line['gesture'], voice: string | null | undefined): Record<string, string> =>
+  typeof gesture !== 'string' ? gesture ?? {} : voice ? { [voice]: gesture } : {}
 export const CheckSchema = z.strictObject({
   /** A word of the game. */
   skill: z.string(), dc: z.number(), tags: z.array(z.string()).default([]),
@@ -234,6 +241,8 @@ export const NodeSchema = z.strictObject({
   id: Inner, /** Contributions find it by them. */ tags: z.array(z.string()).default([]),
   /** What is said. Use lines if it depends, or if several people talk. */
   text: z.string().optional(), lines: z.array(LineSchema).default([]), /** Who says it, if it is not the voice of the dialogue. `narrator` if nobody says it: it is told. */ voice: Voice.optional(),
+  /** What somebody does while `text` is said. */
+  gesture: GestureSchema.optional(),
   /** What happens when the node is entered. */
   effects: Effects, options: z.array(OptionSchema).default([]), hooks: z.array(HookUse).default([]),
   to: z.string().optional(),

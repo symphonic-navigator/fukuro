@@ -10,7 +10,11 @@ export interface ShowingTools {
   /** The next effect happens. */
   next(): void
   placeOf(name: string): readonly [number, number] | null
+  /** Somebody does a movement. Null if they cannot. */
+  move(who: string, movement: string): Moving | null
 }
+/** A movement that has begun. */
+export interface Moving { seconds: number; stop(): void }
 /** 'broken': the show itself went wrong. */
 export type End = { how: 'over' | 'skipped' | 'closed' } | { how: 'broken'; error: unknown }
 
@@ -28,6 +32,7 @@ export class Showing {
   #back: () => void
   #over = false
   #signal = new AbortController()
+  #moving = new Set<Moving>()
   #going = new Set<{ left: number; step: (left: number) => void; done: () => void }>()
 
   constructor(sequence: Sequence, tools: ShowingTools) {
@@ -46,9 +51,18 @@ export class Showing {
       const [from, to] = [camera?.shown(), { ...rest, ...(at ? { at: [at[0], at[1]] as [number, number] } : {}) }]
       return last(seconds, (left) => { if (from) camera!.put(between(from, to, seconds > 0 ? 1 - left / seconds : 1)) })
     }
+    const move = async (who: string, movement: string): Promise<void> => {
+      if (this.#over) return never
+      const it = tools.move(who, movement)
+      if (!it) return
+      this.#moving.add(it)
+      await last(it.seconds, () => {})
+      this.#moving.delete(it)
+    }
     const stage: SequenceStage = {
       with: tools.with, signal: this.#signal.signal, look: async (shot, seconds) => look(shot, seconds),
       wait: (seconds) => (this.#over ? never : last(seconds, () => {})),
+      move,
       next: () => { if (!this.#over) tools.next() },
     }
     // Whatever goes wrong in there, also before the first pause, ends here.
@@ -72,6 +86,7 @@ export class Showing {
     if (this.#over) return
     this.#over = true
     this.#going.clear()
+    for (const it of this.#moving) it.stop()
     this.#back()
     this.#signal.abort()
     this.#resolve(end)

@@ -120,6 +120,7 @@ function person(id: PersonId): FigureAsset {
       return personFigure(wardrobe, { ...who, colors }, POSES, held, Number(look['height'] ?? 1), {
         ...(look['calm'] ? { calm: 0.12 } : {}), fists: { left: Boolean(shield) },
         ...(look['moves'] ? { moves: { all: movements, uses: readMoves(look['moves']) } } : {}),
+        repertoire: () => movements,
         grown: [
           ...extrasOf(look, colors.hair),
           ...(chin ? [beardOn(wardrobe, chin, text(look['beard'], colors.hair))] : []),

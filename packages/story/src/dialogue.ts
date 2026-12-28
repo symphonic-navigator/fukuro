@@ -10,7 +10,7 @@ import { hash, keyOf, kindOf, nameOf, sameId } from './names.ts'
 import { decide } from './preflight.ts'
 import type { Problem } from './problems.ts'
 import { mayWrite, runHook } from './run-hook.ts'
-import { saidBy, type ContributionDef, type DialogueDef, type HookUse, type OptionDef } from './schema.ts'
+import { doersOf, saidBy, type ContributionDef, type DialogueDef, type HookUse, type Line, type OptionDef } from './schema.ts'
 import type { Game } from './state.ts'
 
 export interface CheckView {
@@ -40,7 +40,7 @@ export interface DialogueView {
   speaker: string
   /** Who talks to them. */
   voice: string | null
-  lines: { id: string; voice: string | null; text: string }[]
+  lines: { id: string; voice: string | null; text: string; /** Character → what they do meanwhile. Only for the eyes. */ gestures?: Record<string, string> }[]
   options: OptionView[]
 }
 /** For authors: what became of an option, and why. */
@@ -261,8 +261,12 @@ export class Conversations<W> {
     // Who we talk to stays the same while the narrator tells something.
     const voice = saidBy(node.voice) ?? dialogue.voice ?? null
     const by = (own?: string) => saidBy(own, node.voice, dialogue.voice) ?? null
+    const line = (id: string, voice: string | null, text: string, gesture: Line['gesture']): DialogueView['lines'][number] => {
+      const gestures = Object.fromEntries(Object.entries(doersOf(gesture, voice)).map(([who, movement]) => [who === 'speaker' ? thread.speaker : who, movement]))
+      return { id, voice, text: told(text), ...(Object.keys(gestures).length > 0 ? { gestures } : {}) }
+    }
     const said = [...node.lines, ...this.#touching(dialogue, home).filter((c) => c.lines.length > 0 && (!c.when || evaluate(c.when, reader).met)).flatMap((c) => c.lines)]
-    const lines = [...(node.text === undefined ? [] : [{ id: node.id, voice: by(), text: told(node.text) }]), ...said.filter((l) => !l.when || evaluate(l.when, reader).met).map((l) => ({ id: l.id, voice: by(l.voice), text: told(l.text) }))]
+    const lines = [...(node.text === undefined ? [] : [line(node.id, by(), node.text, node.gesture)]), ...said.filter((l) => !l.when || evaluate(l.when, reader).met).map((l) => line(l.id, by(l.voice), l.text, l.gesture))]
     return {
       view: { dialogue: dialogue.id, node: node.id, speaker: thread.speaker, voice, lines, options }, trace,
       extra: list.filter((c) => c.generated || c.contribution).map((c) => ({ option: c.option, contribution: c.contribution?.id ?? null })),

@@ -33,8 +33,9 @@ function open(sequences: Record<string, Sequence> = good, saved?: SavedTale) {
   camera.setBounds([16, 12])
   camera.setLimits({ near: 6, far: 30 })
   camera.look(4, 8)
-  const seen = { states: {} as Readonly<Record<string, string>>, actors: [] as string[] }
-  const screen = { setActors: (views: { label: string }[]) => { seen.actors = views.map((v) => v.label) }, play: async (steps: Cue[][]) => { for (const cue of steps.flat()) if (cue.type === 'appear') seen.actors.push(cue.actor.label) }, roll: async () => {}, skip() {}, pose() {}, setStates: (states: Readonly<Record<string, string>>) => { seen.states = states }, camera: () => camera }
+  const seen = { moves: [] as string[], states: {} as Readonly<Record<string, string>>, actors: [] as string[] }
+  const gesture = (who: string, movement: string) => { if (movement === 'gone') throw new Error('There is no movement called "gone".'); if (who === tale.creatureOf('character.warden')) return null; seen.moves.push(movement); return { seconds: 1.6, stop: () => seen.moves.push('stop') } }
+  const screen = { gesture, setActors: (views: { label: string }[]) => { seen.actors = views.map((v) => v.label) }, play: async (steps: Cue[][]) => { for (const cue of steps.flat()) if (cue.type === 'appear') seen.actors.push(cue.actor.label) }, roll: async () => {}, skip() {}, pose() {}, setStates: (states: Readonly<Record<string, string>>) => { seen.states = states }, camera: () => camera }
   const session = new Session(content, screen as never, { scene, ids: prepared.ids, state: prepared.state } as never)
   const tale = new Tale({ story, scene, ids: prepared.ids, ground: groundOf(scene, footprint, land), content, session, screen: screen as never, leader: () => null, changed: () => {}, random: () => 0.5, sequences, saved })
   const go = async (seconds: number) => { for (let i = 0; i < seconds * 20; i++) { tale.tick(0.05); await settle() } }
@@ -125,6 +126,31 @@ it('an effect that fails takes back the whole sequence, whether during the show 
     expect(tale.complaint).toMatch(/went wrong, and nothing of it has happened.*purple/)
     // Nobody is stuck.
     expect(tale.roaming).toBe(true)
+  }
+})
+it('somebody does a movement, and the show waits for its end', async () => {
+  const show: Sequence['show'] = async (stage) => { await stage.move('speaker', 'curtsy'); stage.next(); await stage.wait(1) }
+  const one = open(with_({ show }))
+  await one.pull()
+  await one.go(1.5)
+  expect([one.seen.moves, one.kept().gate]).toEqual([['curtsy'], 'open'])
+  await one.go(0.2)
+  expect([one.seen.moves, one.kept().gate]).toEqual([['curtsy'], 'closed'])
+  const skipped = open(with_({ show }))
+  await skipped.pull()
+  skipped.tale.skip()
+  await settle()
+  expect(skipped.seen.moves).toEqual(['curtsy', 'stop'])
+  // Whoever cannot do it holds nobody up.
+  const cannot = open(with_({ show: async (stage) => { await stage.move('character.warden', 'curtsy'); stage.next(); await stage.wait(1) } }))
+  await cannot.pull()
+  await cannot.go(0.1)
+  expect([cannot.kept().gate, cannot.tale.complaint]).toEqual(['closed', null])
+  for (const [who, movement] of [['character.nobody', 'curtsy'], ['speaker', 'gone']] as const) {
+    const wrong = open(with_({ show: async (stage) => stage.move(who, movement) }))
+    await wrong.pull()
+    await settle()
+    expect(wrong.tale.complaint).toContain(who === 'speaker' ? 'no movement called "gone"' : 'Nobody here is called "character.nobody"')
   }
 })
 it('a show without an end can be skipped, and leaving the game gives the camera back', async () => {
