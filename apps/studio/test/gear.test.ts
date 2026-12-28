@@ -1,8 +1,7 @@
 // The page of gear: what it is given and what its orders do. It knows no more than a page of a game.
 import { prepare, SceneSchema } from '@fukuro/crpg'
 import { addItem, change, execute, placeFor, type AnyCommand } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
