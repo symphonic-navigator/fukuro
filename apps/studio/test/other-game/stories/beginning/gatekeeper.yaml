@@ -7,6 +7,7 @@ start:
 nodes:
   - id: halt~g1a7ke
     text: "Halt. This is a gate."
+    hooks: [{ hook: show-the-glove }]
     options:
       - id: open-up~g2b8mw
         text: Would you open it?

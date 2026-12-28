@@ -20,7 +20,7 @@ Use this before you add anything to the engine: a rule, a page, a number, a crea
    | Does it name a person, a place, a thing or a turn of a story? | Part of the game, in its own folder | An axis between two powers of its world |
    | Is it in the rulebook? | Default content. Only the mechanism below it goes into `packages/rules` | The longsword; "damage of a weapon" is the mechanism |
    | Could another game in this style want it otherwise? | A switch with a default | Whether a night heals everything |
-   | Does it depend on the state of the world? | A hook that calls a script of the game | Whether something was a crime |
+   | Does it depend on the state of the world? | A hook that calls a [script](write-a-script.md) of the game | Whether something was a crime |
    | None of these | Part of the engine, and a game can still replace it | Drawing a map |
 
 2. Choose the default. It is what the rulebook says. Comforts, and rules from elsewhere, are off until a game turns them on.

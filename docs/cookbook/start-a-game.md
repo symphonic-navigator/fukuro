@@ -17,6 +17,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
 | `movements/` | How its figures walk, fight and dance, on top of those of the engine: [make-a-movement.md](make-a-movement.md). Not needed at the beginning |
 | `maps/` | Pictures that lie under the player's map: [show-a-map-to-the-player.md](show-a-map-to-the-player.md). Not needed: without them the map is drawn |
 | `interface/` | Its own look: frames, colors, fonts, symbols, pictures of items: [bring-your-own-look.md](bring-your-own-look.md). In `lines.yaml` lines of its own on our pages: [add-a-line-to-a-page.md](add-a-line-to-a-page.md). Not needed: without it everything looks as in the engine |
+| `scripts/` | Everything that decides something in code: a rule for a weapon, a hook in a dialogue: [write-a-script.md](write-a-script.md). Not needed at the beginning |
 | `code/` | Shaders, shows, looks, panels, screens and pages of its own: [add-game-code.md](add-game-code.md). Not needed at the beginning |
 | `saves.ts` | Steps for old saves: [bring-old-saves-up-to-date.md](bring-old-saves-up-to-date.md). Not before the second release |
 | `title.jpg` | The picture while the game loads: [put-a-game-online.md](put-a-game-online.md). Not needed |
@@ -47,7 +48,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
 
    Optional: `settings:` are the rules of the house, such as `heroes-killable: false`: [set-the-rules-of-the-house.md](set-the-rules-of-the-house.md). `experience:` sets how fast heroes go up, and what gives experience: [set-the-pace-of-levels.md](set-the-pace-of-levels.md). `without:` leaves out definitions of the engine, such as `[leaning.law-and-chaos]`, and `base: nothing` leaves out all of them: [change-what-the-engine-brings.md](change-what-the-engine-brings.md). `interface:` is the look of frames and buttons: [change-the-look-of-the-interface.md](change-the-look-of-the-interface.md).
 
-3. Write `package.json`, then run `pnpm install`. The links are for the code of stories (`host.ts`, `hooks.ts`, `words.ts`, `sequences.ts`) and for `code/`.
+3. Write `package.json`, then run `pnpm install`. The links are for the code of stories (`host.ts`, `hooks.ts`, `words.ts`, `sequences.ts`) for `scripts/` and for `code/`.
 
    ```json
    {
@@ -100,6 +101,5 @@ pnpm build   # the Studio with this game as a static page, in dist
 
 - A game brings its own scenes and stories; those of the engine do not show. The rules content of the engine is always there.
 - An ID in `content` must not be one that the engine has. The check says so.
-- Handlers in code for rules content cannot live in a game yet. A new one goes into the engine, as something general: [reference](../authoring/reference.md).
 - When a scene file changes on the disk, the page loads anew and forgets what was not saved in the Studio. Save there before somebody else writes scenes.
 - Never put the name of something from a game into the engine.

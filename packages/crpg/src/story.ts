@@ -1,5 +1,5 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
+import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
 import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, type AnyHook, type Problem, type Settings, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
@@ -7,6 +7,7 @@ import { earn, overcome } from './experience.ts'
 import { isFull, joinParty, leaveParty, sleepers } from './party.ts'
 import { newRun, type RunSettings, type RunState } from './run.ts'
 import { fetched, isElsewhere, leftThere, setElsewhere, showElsewhere, TOLD } from './elsewhere.ts'
+import { around } from './script-game.ts'
 import { OBJECT_STATES, STANCES, type Faction, type ObjectState, type Stance } from './scene.ts'
 
 /** The running game: the rules, what only the story asks for, and who stands where. Plain data, and one save. */
@@ -151,7 +152,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
   const without = (list: string[], character: string) => list.filter((c) => c !== character)
   const docs = <T extends object>(all: Record<string, T>, ...keep: string[]) => Object.fromEntries(Object.entries(all).map(([name, word]) => [name, Object.fromEntries(Object.entries(word).filter(([key]) => keep.includes(key)))]))
 
-  return {
+  const host: Host<StoryWorld> = {
     vocabulary: {
       skills: checkNames(content),
       facts: docs(facts, 'kind', 'values', 'doc', 'from') as Vocabulary['facts'],
@@ -343,6 +344,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
       const fights = (deed.what === 'check' ? checks : quests) * deed.worth
       return fights > 0 ? earn(world, content, `${deed.what}:${deed.id}`, { reason: deed.what, about: deed.id, fights }) : world
     },
+    ...(content.outside ? { hand: (world, story, about) => ({ ...world, game: withOutside(world.game, around(world, story, { content: about, host })) }) } satisfies Partial<Host<StoryWorld>> : {}),
     save: ({ game, ...rest }) => ({ ...rest, game: JSON.parse(saveGame(game, '')) as Json }) as unknown as Json,
     load(json) {
       // Older saves knew only the names of what lies at home.
@@ -356,6 +358,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
       return { ...newRun(), ...structuredClone(rest), game: state }
     },
   }
+  return host
 }
 
 /** The creature follows its fate in the story. What the rules have done already stays as it is. */

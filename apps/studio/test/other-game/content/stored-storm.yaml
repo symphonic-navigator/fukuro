@@ -1,3 +1,8 @@
 id: feature.stored-storm
 name: Stored storm
+text: Every blow stores a bolt, three at most. Once in a fight all of them can be let go.
 kind: item-property
+state: { stored: 0 }
+resources: { let-go: { max: 1, per: combat } }
+actions: [action.let-the-storm-go]
+on: { attack.hit: { as: attacker, handler: charge-the-glove, when: { using: this-item } } }

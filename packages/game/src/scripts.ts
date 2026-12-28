@@ -1,0 +1,122 @@
+// The scripts of a game: code that decides something. One list for all of them, in "scripts/index.ts". It runs without a browser: in the
+// page, in the worker with the minds, and in Node. So nothing here may bring React or three.js along.
+import { gameOf, type FightScript, type FightView, type MusicMoment, type MusicScript, type Params, type ParamKind, type ScriptGame } from '@fukuro/crpg'
+import { closest, defineActionHandler, defineHandler, layNames, MOMENTS, type ActionContext, type AnyHandler, type ContentPack, type Cover, type HandlerContext, type Moment, type Moments } from '@fukuro/rules'
+import type { AnyHook, ChosenContext, HookReader, OptionsContext, PreflightContext, ReactionContext, StockContext, VerdictInput } from '@fukuro/story'
+import { z } from 'zod'
+import type { LineScene, LineScript, LineValue } from './contract.ts'
+
+type Orders = ReturnType<FightScript['orders']>
+type ValueOf<K extends ParamKind> = K extends 'number' ? number : K extends 'yes-no' ? boolean : string
+/** What a script wants to know from whoever names it: a list as for shows, or a schema of zod for more than that. */
+export type Wanted = Params | z.ZodType
+export type Given<P> = P extends z.ZodType ? z.infer<P> : P extends Params ? { readonly [K in keyof P]: ValueOf<P[K]['kind']> } : never
+
+/** What a story hook may ask. Whatever it asks, the proof of the quests knows of it. The rest of ctx.game is not there yet. */
+export type HookGame = Pick<HookReader<unknown>, 'test' | 'state' | 'held' | 'name'>
+type InRules<C> = C & { /** The whole game: the rules as they are now, the story as it was before this command. */ readonly game: ScriptGame }
+type InStory<C> = C & { readonly game: HookGame }
+
+const STORY = ['options', 'chosen', 'reaction', 'stock', 'preflight'] as const
+/** Kinds that are planned. A script for one of them is refused, so that nobody waits for it in vain. */
+const LATER = ['world', 'rest', 'window'] as const
+
+interface Base<At, P> { /** Unique among all scripts. Content names it. */ name: string; /** When it runs. */ at: At; /** One sentence for whoever uses it. */ doc: string; params?: P }
+interface StoryBase<At, P> extends Base<At, P> { /** States, items, groups, facts, options and quests it asks for. */ reads?: string[]; /** What it changes. */ writes?: string[] }
+type Contexts<P> = { options: OptionsContext<P>; chosen: ChosenContext<P>; reaction: ReactionContext<P>; stock: StockContext<P>; preflight: PreflightContext<P> }
+
+/** Where a script goes. */
+type Made =
+  | { to: 'handlers'; it: AnyHandler } | { to: 'hooks'; it: AnyHook } | { to: 'fights'; it: FightScript } | { to: 'music'; it: MusicScript } | { to: 'lines'; it: LineScript }
+export interface Script { name: string; at: string; doc: string; made: Made }
+
+const isSchema = (params: Wanted): params is z.ZodType => params instanceof z.ZodType
+const TYPES: Record<ParamKind, z.ZodType> = { number: z.number(), 'yes-no': z.boolean(), text: z.string(), music: z.string(), who: z.string(), color: z.string().regex(/^#[0-9a-f]{6}$/i, 'a color such as "#ff8c1a"') }
+const schemaOf = (params: Wanted = {}): z.ZodType => (isSchema(params) ? params
+  : z.strictObject(Object.fromEntries(Object.entries(params).map(([name, it]) => { const type = TYPES[it.kind].describe(it.doc); return [name, it.default === undefined ? type : type.default(it.default)] }))))
+const listOf = (name: string, params: Wanted = {}): Params => {
+  if (isSchema(params)) throw new Error(`the script "${name}" needs its params as a list, such as { rounds: { kind: 'number', doc: '…' } }`)
+  return params
+}
+
+const near = (at: string): string => { const like = closest(at, [...Object.keys(MOMENTS), ...STORY, 'action', 'fight', 'music', 'line']); return like ? ` Did you mean "${like}"?` : '' }
+
+/** Runs when an action or a spell works, after its building blocks: `handler:` of an action. */
+export function defineScript<const P extends Wanted = {}>(script: Base<'action', P> & { run(ctx: InRules<ActionContext<Given<P>>>): void }): Script
+/** Has a say in what an enemy does: `orders:` of a fight. */
+export function defineScript<const P extends Params = {}>(script: Base<'fight', P> & { run(ctx: Omit<FightView, 'with'> & { readonly params: Given<P>; readonly game: ScriptGame }): Orders }): Script
+/** Chooses the music: `script:` in the music of a scene. */
+export function defineScript<const P extends MusicScript['params'] = {}>(script: Base<'music', P> & { run(ctx: Omit<MusicMoment, 'params'> & { readonly params: Given<P> }): string | null }): Script
+/** Gives the value of a line on a page: interface/lines.yaml. */
+export function defineScript<const P extends Params = {}>(script: Base<'line', P> & { run(ctx: Omit<LineScene, 'params'> & { readonly params: Given<P> }): LineValue }): Script
+/** Story hooks: `hook:` in a story. */
+export function defineScript<const P extends Wanted = {}>(script: StoryBase<'preflight', P> & { run(ctx: InStory<PreflightContext<Given<P>>>): VerdictInput }): Script
+export function defineScript<const At extends Exclude<(typeof STORY)[number], 'preflight'>, const P extends Wanted = {}>(script: StoryBase<At, P> & { run(ctx: InStory<Contexts<Given<P>>[At]>): void }): Script
+/** Runs at one or more moments of the rules: `on:` of a feature. docs/authoring/reference.md lists them. */
+export function defineScript<const M extends Moment, const P extends Wanted = {}>(script: Base<M | readonly M[], P> & { run(ctx: InRules<HandlerContext<Given<P>>>, event: Moments[M], moment: M): void }): Script
+export function defineScript(script: StoryBase<string | readonly string[], Wanted> & { run(...args: any[]): any }): Script {
+  const { name, at, doc, params, reads = [], writes = [], run } = script
+  return { name, at: [at].flat().join(', '), doc, made: make() }
+
+  function make(): Made {
+    if (at === 'action') return { to: 'handlers', it: { ...defineActionHandler({ name, doc, params: schemaOf(params), run: (ctx) => run(ctx.extend({ game: gameOf(ctx, ctx.self) } as never)) }), text: String(run) } }
+    if (at === 'fight') return { to: 'fights', it: { name, doc, params: listOf(name, params), orders: ({ with: given, ...view }) => run({ ...view, params: given, game: gameOf(view.w, view.me) }) } }
+    if (at === 'music') return { to: 'music', it: { name, doc, params: listOf(name, params) as MusicScript['params'], run } }
+    if (at === 'line') return { to: 'lines', it: { name, doc, params: listOf(name, params), value: run } }
+    if ((STORY as readonly unknown[]).includes(at)) {
+      return { to: 'hooks', it: { name, at, doc, params: schemaOf(params), reads, writes, run: (ctx: HookReader<unknown>) => run({ ...ctx, game: { test: ctx.test, state: ctx.state, held: ctx.held, name: ctx.name } satisfies HookGame }) } as unknown as AnyHook }
+    }
+    const moments = [at].flat() as Moment[]
+    for (const it of moments) if ((LATER as readonly string[]).includes(it)) throw new Error(`the script "${name}" is for "${it}", which the engine does not call yet`)
+    for (const it of moments) if (!Object.hasOwn(MOMENTS, it)) throw new Error(`the script "${name}" is for "${it}", which is no moment.${near(it)} docs/authoring/reference.md lists them, and docs/cookbook/write-a-script.md the other kinds`)
+    return { to: 'handlers', it: { ...defineHandler({ name, on: moments, doc, params: schemaOf(params), run: (ctx, event, moment) => run(ctx.extend({ game: gameOf(ctx, ctx.self) } as never), event, moment) }), text: String(run) } }
+  }
+}
+
+/** All scripts of a game and its mods, sorted by who needs them. */
+export interface OpenScripts {
+  /** For the rules. */
+  pack: ContentPack
+  hooks: AnyHook[]
+  fights: FightScript[]
+  music: MusicScript[]
+  lines: LineScript[]
+  all: Script[]
+  covers: Cover[]
+  problems: string[]
+}
+/** `layers`: what "scripts/index.ts" exports as "scripts", from below to above. `known`: names of the scripts of the engine, which a game may say anew. */
+export function openScripts(layers: readonly { layer: string; scripts: unknown }[], known: readonly string[] = []): OpenScripts {
+  const problems: string[] = []
+  const things = layers.map(({ layer, scripts }) => {
+    const own: Record<string, Script> = {}
+    if (scripts !== undefined && !Array.isArray(scripts)) problems.push('scripts/index.ts has to export "scripts", a list of what defineScript() gives back.')
+    for (const it of Array.isArray(scripts) ? scripts as Script[] : []) {
+      if (!it?.made) problems.push('scripts/index.ts: something in the list "scripts" was not made with defineScript().')
+      else if (Object.hasOwn(own, it.name)) problems.push(`scripts/index.ts: there are two scripts "${it.name}".`)
+      else own[it.name] = it
+    }
+    return { layer, things: own }
+  })
+  const laid = layNames<Script | null>([{ layer: 'the engine', things: Object.fromEntries(known.map((name): [string, Script | null] => [name, null])) }, ...things], 'scripts')
+  const all = Object.values(laid.things).filter((it) => it !== null)
+  const only = <To extends Made['to']>(to: To) => all.flatMap(({ made }) => (made.to === to ? [made.it as Extract<Made, { to: To }>['it']] : []))
+  const [handlers, fights] = [only('handlers'), only('fights')]
+  return {
+    pack: { name: 'scripts', definitions: [], handlers, ...(handlers.length + fights.length > 0 ? { outside: true } : {}) },
+    hooks: only('hooks'), fights, music: only('music'), lines: only('lines'), all, covers: laid.covers, problems: [...problems, ...laid.faults],
+  }
+}
+export const NO_SCRIPTS: OpenScripts = openScripts([])
+/** What a script must not do, by the text of its file: the same game always has to give the same answer. */
+export function impurities(file: string, text: string): string[] {
+  const code = text.replace(/\/\*[\s\S]*?\*\/|(^|[^:'"`])\/\/.*$/gm, '$1')
+  const FORBIDDEN: [RegExp, string][] = [
+    [/\bMath\.random\b/, 'Math.random(): dice are rolled with ctx.roll()'],
+    [/\bDate\.now\b|\bnew Date\b|\bperformance\.now\b/, 'the clock of the computer: use ctx.game.time'],
+    [/\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b/, 'the network'], [/\b(?:local|session)Storage\b|\bindexedDB\b/, 'the memory of the browser'],
+    [/\bfrom\s+['"](?:react|three|@fukuro\/game\/(?:ui|view|react|three|tsl|land))/, 'things that need a browser. They belong into "code"'],
+  ]
+  return FORBIDDEN.flatMap(([pattern, what]) => (pattern.test(code) ? [`${file} uses ${what}.`] : []))
+}
+export type { FightView, HandlerContext, ActionContext, ScriptGame }

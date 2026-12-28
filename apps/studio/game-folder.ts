@@ -56,6 +56,8 @@ interface Folders {
   movements: string
   /** Pictures of scenes from above, for the player's map. */
   maps: string
+  /** Code that decides something: handlers of the rules, story hooks, scripts for fights and music. */
+  scripts: string
   /** Shaders, shows, panels, looks and screens. */
   code: string
   /** Looks of the interface, symbols and pictures of items. */
@@ -72,14 +74,14 @@ export interface GameFolder extends GameInfo, Folders {
   /** The definitions of the game and its mods, for the rules. */
   layers: { layer: string; content: string[]; without?: string[] | undefined }[]
 }
-type Kind = 'scenes' | 'stories' | 'music' | 'movements' | 'maps' | 'code' | 'looks'
+type Kind = 'scenes' | 'stories' | 'music' | 'movements' | 'maps' | 'scripts' | 'code' | 'looks'
 /** The folders of one kind, from below to above: that of the game, then those of its mods. */
 export const placesIn = <K extends Kind>(game: Pick<GameFolder, 'name' | 'mods'> & Record<K, string>, kind: K): Place[] => [{ layer: game.name, dir: game[kind] }, ...game.mods.map((mod) => ({ layer: mod.layer, dir: mod[kind] }))]
 /** The game and its mods, from below to above. */
 export const layersOf = <G extends object, M extends object>(game: G & { mods: readonly M[] }): (G | M)[] => [game, ...game.mods]
 const foldersIn = (dir: string): Folders => {
   const content = join(dir, 'content')
-  return { dir, scenes: join(dir, 'scenes'), stories: join(dir, 'stories'), music: join(dir, 'music'), movements: join(dir, 'movements'), maps: join(dir, 'maps'), looks: join(dir, 'interface'), code: join(dir, 'code'), content: existsSync(content) ? [content] : [] }
+  return { dir, scenes: join(dir, 'scenes'), stories: join(dir, 'stories'), music: join(dir, 'music'), movements: join(dir, 'movements'), maps: join(dir, 'maps'), looks: join(dir, 'interface'), scripts: join(dir, 'scripts'), code: join(dir, 'code'), content: existsSync(content) ? [content] : [] }
 }
 /** The folder of a mod. */
 export function modFolder(folder: string): ModFolder {

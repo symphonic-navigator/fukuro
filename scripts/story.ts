@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { checkContent, checkStory, closest, CONDITIONS, EFFECTS, EVENTS, formatProblem, INTERACTIONS, KINDS, keyOf, refsOf, refsOfEffect, runPlaythrough, TEMPLATES, type Kind, type Step } from '../packages/story/src/index.ts'
 import { gameFolder, placesIn } from '../apps/studio/game-folder.ts'
+import { readScripts } from '../apps/studio/scripts-folder.ts'
 import { readStories } from '../apps/studio/stories-folder.ts'
 import { loadProject as load, stampFolder, type Project } from '../packages/story/src/node.ts'
 import { Player } from '../packages/story/src/play.ts'
@@ -16,10 +17,12 @@ const FOLDERS = process.env['FUKURO_GAME'] ? placesIn(gameFolder(), 'stories').m
 async function loadProject(path: string): Promise<Project> {
   const game = gameFolder()
   if (!placesIn(game, 'stories').some(({ dir }) => dir === dirname(resolve(path)))) return load(path)
-  if (game.mods.length === 0) return load(path, game.settings)
+  const { hooks, problems } = readScripts(placesIn(game, 'scripts'))
+  if (problems.length > 0) throw new Error(problems.join('\n'))
+  if (game.mods.length === 0) return load(path, game.settings, undefined, hooks)
   const { folders, faults } = await readStories(game)
   if (faults.length > 0) throw new Error(faults.join('\n'))
-  return load(path, undefined, folders[basename(resolve(path))]!)
+  return load(path, undefined, folders[basename(resolve(path))]!, hooks)
 }
 const HELP = `pnpm story <command>
 

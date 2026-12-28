@@ -1,5 +1,6 @@
 // Looks at a file before it is saved: is it readable, and does it still fit the game? The Studio asks this while somebody writes.
 import { storyProblems } from '@fukuro/crpg'
+import type { OpenScripts } from '@fukuro/game/scripts'
 import { modOf } from '@fukuro/rules'
 import type { RawDefinition } from '@fukuro/rules-data'
 import { formatProblem, type Problem } from '@fukuro/story'
@@ -11,7 +12,7 @@ import { checkScene, type Game } from './scene-check.ts'
 import { readScene } from './scene-file.ts'
 import type { StoryFolder } from './story/library.ts'
 
-export interface OpenGame { rules: GameRules; stories: Record<string, StoryFolder>; game: Game }
+export interface OpenGame { rules: GameRules; scripts?: OpenScripts; stories: Record<string, StoryFolder>; game: Game }
 
 const MOST = 40
 const isYaml = (path: string) => /\.ya?ml$/.test(path)
@@ -28,14 +29,14 @@ function checkYaml(text: string): FileProblem[] {
   if ('empty' in documents) return []
   return documents.flatMap((it) => it.errors).map((error): FileProblem => ({ text: `This is not valid YAML: ${error.message.split('\n')[0]!.replace(/ at line \d+, column \d+:?$/, '')}`, line: lines.linePos(error.pos[0]).line, stops: true }))
 }
-function checkContent(path: string, text: string, { rules }: OpenGame): FileProblem[] {
+function checkContent(path: string, text: string, { rules, scripts }: OpenGame): FileProblem[] {
   const [data] = parseDefinitions(text)
   const others = rules.definitions.filter((it) => !isFrom(it.source, path))
   // It lies where the file lay that is being changed, a new one beside the others of the game.
   const layer = path.startsWith('engine/') ? undefined : rules.definitions.find((it) => it.layer !== undefined && modOf(it.layer) === null)?.layer ?? 'the game'
   const definition: RawDefinition = { data: data?.data ?? null, source: path, ...(layer === undefined ? {} : { layer }) }
   try {
-    contentOf({ ...rules, definitions: [...others, definition] })
+    contentOf({ ...rules, definitions: [...others, definition] }, scripts)
     return []
   } catch (error) {
     return (error as Error).message.split('\n').filter(Boolean).map((line) => ({ text: line.replace(`${path}: `, ''), stops: true }))

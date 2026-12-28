@@ -1,6 +1,6 @@
 # Add code of your own to a game
 
-Use this first when a game needs something the engine does not have for the eyes and ears: a shader, a show, a part of the interface, a look for the whole picture, a title screen or credits. It sets up the folder `code`. The Studio runs it, and the runtime of finished games takes the same folder.
+Use this first when a game needs something the engine does not have for the eyes and ears: a shader, a show, a part of the interface, a look for the whole picture, a title screen or credits. It sets up the folder `code`. What decides something goes into [`scripts`](write-a-script.md). The Studio runs it, and the runtime of finished games takes the same folder.
 
 ## Files
 

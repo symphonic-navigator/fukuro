@@ -16,7 +16,7 @@ import { type Cost, type Json, type Slot } from './schema.ts'
 import { search } from './secrets.ts'
 import { breakPeace } from './sides.ts'
 import * as space from './space.ts'
-import { BattleMapSchema, EnmitySchema, FixtureSchema, OUTCOMES, PointSchema, type Command, type GameState, type Turn } from './state.ts'
+import { BattleMapSchema, copyState, EnmitySchema, FixtureSchema, OUTCOMES, PointSchema, type Command, type GameState, type Turn } from './state.ts'
 import { QuestionSignal, Refusal, RuleError, World, type Question } from './world.ts'
 
 export type Result =
@@ -824,7 +824,7 @@ function runCommand(state: GameState, raw: Command, answers: { question: string;
   if (typeof parsed === 'string') return { status: 'rejected', reason: parsed }
   const reason = whyNot(state, raw, content)
   if (reason) return { status: 'rejected', reason }
-  const w = new World(structuredClone(state), content, { answers })
+  const w = new World(copyState(state), content, { answers })
   try {
     ;(COMMANDS[parsed.name] as CommandType<any>).run(w, parsed.command)
     strain(w)
@@ -850,7 +850,7 @@ function afterwards(w: World): void {
 
 /** Changes the game outside of the rules, as an editor or a story does: add creatures, hand out items. */
 export function change<T>(state: GameState, content: Content, edit: (w: World) => T): { state: GameState; events: GameEvent[]; result: T } {
-  const w = new World(structuredClone(state), content)
+  const w = new World(copyState(state), content)
   w.state.contentFingerprint = content.fingerprint
   const result = edit(w)
   return { state: w.state, events: w.run.events, result }

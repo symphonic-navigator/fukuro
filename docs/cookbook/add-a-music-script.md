@@ -7,6 +7,7 @@ Use this when something other than the place shall choose the music: the day, a 
 | File | What you do there |
 |---|---|
 | `music/scripts.ts` in the folder of the game | The script. It exports `scripts`, a list |
+| or `scripts/` of the game | The same with `defineScript` and `at: music`: [write-a-script.md](write-a-script.md) |
 | `scenes/<scene>.yaml` | Names it, in `music` or in one of the `music-areas` |
 
 ## Steps

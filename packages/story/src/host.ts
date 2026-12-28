@@ -1,6 +1,8 @@
 // Everything the story needs from outside. A game implements this once; the story never looks into the world itself.
 import type { Json } from './names.ts'
+import type { StoryContent } from './content.ts'
 import type { FateName } from './schema.ts'
+import type { StoryState } from './state.ts'
 
 export const PARAM_KINDS = ['text', 'number', 'flag', 'character', 'item', 'place', 'dialogue', 'merchant', 'any'] as const
 export type ParamKind = (typeof PARAM_KINDS)[number]
@@ -95,6 +97,8 @@ export interface Host<W> {
   check(world: W, check: CheckRequest, answers: string[]): CheckOutcome<W>
   /** Once for every deed, at the end of its commit: for games that give something for it, such as experience. The validator does not call it. */
   follow?(world: W, deed: Deed): W
+  /** For worlds whose own code wants to know about the story: how it stands now. Comes at the end of every commit and after loading, and the world changes in no other way. */
+  hand?(world: W, story: StoryState, content: StoryContent): W
   save(world: W): Json
   load(json: Json): W
 }

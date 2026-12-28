@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { assembleProgression, bookState, buildFaults, choiceOptions, classLevel, eachCantripOnce, featRoom, levelCap, raiseRoom, skillRoom, spellbooks, spellLevelIn, splitChoice, syncFeatures, unmet } from './build.ts'
 import { progressOf } from './experience.ts'
 import { ABILITIES, type Ability } from './schema.ts'
-import type { GameState } from './state.ts'
+import { copyState, type GameState } from './state.ts'
 import { skillRanks } from './stats.ts'
 import type { Content } from './content.ts'
 import { emptySlots, highestSlot, preparable, usefulSlots, writingRoom } from './prepare.ts'
@@ -159,7 +159,7 @@ export function levelProblem(w: World, id: string, up: LevelUp): string | null {
   for (const ability of up.raise ?? []) if (creature.scores[ability as Ability] === null) return `${creature.name} has no ${ability.toUpperCase()}`
   for (const { known = [], prepared = [] } of Object.values(up.spells ?? {})) for (const spell of [...known, ...prepared.map((p) => p.spell)]) if (!content.has(spell)) return `there is no spell "${spell}"`
 
-  const trial = new World(structuredClone(w.state), content)
+  const trial = new World(copyState(w.state), content)
   const had = [...creature.feats, ...creature.progressions.flatMap((p) => Object.values(p.choices).flat())]
   for (const [i, pick] of picked.entries()) {
     const again = had.includes(pick) || picked.indexOf(pick) !== i
@@ -189,7 +189,7 @@ export function levelUp(w: World, id: string, up: LevelUp): void {
 }
 /** The game as it would be after a choice, whether it fits or not. For a window that shows what will change. */
 export function levelPreview(state: GameState, content: Content, id: string, up: LevelUp): GameState {
-  const trial = new World(structuredClone(state), content)
+  const trial = new World(copyState(state), content)
   apply(trial, id, up)
   return trial.state
 }

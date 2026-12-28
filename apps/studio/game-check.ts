@@ -16,8 +16,10 @@ import { oldCopies } from './parts-folder.ts'
 import { readRepertoire } from './src/movements.ts'
 import { picturesIn } from './maps-plugin.ts'
 import { layScenes, readScenes } from './scenes-folder.ts'
+import { readScripts } from './scripts-folder.ts'
 import { among, checkScene, factionsIn, scenesIn } from './src/scene-check.ts'
 import { readScene } from './src/scene-file.ts'
+import { withScripts } from './src/code.ts'
 import { itemsOfStories, Library } from './src/story/library.ts'
 import { readStories } from './stories-folder.ts'
 
@@ -25,9 +27,11 @@ import { readStories } from './stories-folder.ts'
 export async function openGame(game: GameFolder) {
   const { folders, covers: told, faults } = await readStories(game)
   const { definitions, covers: said } = laidDefinitions(game)
-  const content = rulesContent(definitions, itemsOfStories(folders, definitions))
-  const library = new Library(folders, content)
-  const code = await codeIn(placesIn(game, 'code'))
+  const scripts = readScripts(placesIn(game, 'scripts'))
+  faults.push(...scripts.problems)
+  const content = rulesContent(definitions, itemsOfStories(folders, definitions), scripts.pack)
+  const library = new Library(folders, content, scripts.hooks)
+  const code = withScripts(await codeIn(placesIn(game, 'code')), scripts)
   const engine = new Set(BASE_ASSETS.map((asset) => asset.id))
   const catalog = new Catalog(...withOwn([BASE_ASSETS], code.assets))
   const assets = new Set(catalog.assets.keys())
@@ -35,7 +39,7 @@ export async function openGame(game: GameFolder) {
   const { things: scenes, ...laid } = layScenes(placesIn(game, 'scenes'))
   const others = [laid, layScenes(placesIn(game, 'music'), 'music'), layFiles(placesIn(game, 'music'), 'music', recordingsIn), layScenes(placesIn(game, 'movements'), 'movements'), layFiles(placesIn(game, 'maps'), 'maps', picturesIn)]
   /** Who covers whom, in the order of the layers of the rules, the stories and the files. */
-  const covers: Cover[] = [...said, ...told, ...others.flatMap((it) => it.covers.filter(({ id }) => id !== 'movements/uses'))]
+  const covers: Cover[] = [...said, ...told, ...scripts.covers, ...others.flatMap((it) => it.covers.filter(({ id }) => id !== 'movements/uses'))]
   // A map shows a scene and has its name, whoever drew it.
   faults.push(...others.slice(0, -1).flatMap((it) => it.faults.filter((text) => !text.startsWith('movements/uses:'))))
   /** A scene by the name of its file, ready to be looked at from above or fought through. */
@@ -46,16 +50,16 @@ export async function openGame(game: GameFolder) {
     if (!read.ok) throw new Error(`scenes/${name}.yaml: ${read.problem}`)
     return read.scene
   }
-  return { folders, content, library, code, engine, catalog, assets, factions, scenes, scene, covers, faults }
+  return { folders: library.folders, content, library, code, scripts, engine, catalog, assets, factions, scenes, scene, covers, faults }
 }
 /** Something the inspection of a scene has found. `line` is how people read it. */
 export interface Found extends Finding { scene: string; line: string }
 /** `found`: hears of everything an inspection finds, as data. `hint`: hears of what may be meant that way. */
 export async function sceneProblems(game: GameFolder, hint: (text: string) => void = () => undefined, found: (it: Found) => void = () => undefined): Promise<string[]> {
-  const { content, library, code, catalog, scenes: sceneFiles, faults } = await openGame(game)
+  const { content, library, code, scripts: more, catalog, scenes: sceneFiles, faults } = await openGame(game)
   const codeProblems = [...faults, ...code.problems]
 
-  const scripts = await scriptsIn(placesIn(game, 'music'))
+  const scripts = [...await scriptsIn(placesIn(game, 'music')), ...more.music]
 
   const others = scenesIn(() => sceneFiles, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }, lookNames(placesIn(game, 'looks')))
   const journeys = Object.entries(library.folders).flatMap(([name, { definitions }]) => definitions.flatMap(({ data, source }) => journeyFaults(data, others, source ? `stories/${source.replaceAll('\\', '/')}` : `stories/${name}`)))
