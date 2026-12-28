@@ -19,7 +19,7 @@ Use this when frames, buttons and wheels should be made of something else: ice, 
    driftwood: { name: 'Driftwood', doc: 'Bleached boards, hemp rope and sailor\'s knots around tarred sailcloth. Belongs to nobody.', sides: ['driftwood'] },
    ```
 
-   One side fills the screen. With two, a seam runs through every frame: the left side belongs to those who lean to the high end of the first [leaning](add-a-leaning.md) of the game, the right one to the others, and the seam moves with the hero who is selected.
+   One side fills the screen. With two, a seam runs through every frame: the left side belongs to those who lean to the high end of the [leaning](add-a-leaning.md) with `seam: true`, the right one to the others, and the seam moves with the hero who is selected.
 2. Give it colors, if the usual ones do not fit. `lamp` is the light around what is chosen, `night` the ground, `soft` the quieter text, `board` the hub of a wheel, `flag` the pennant of the open page.
 
    <!-- from: packages/ui/src/skin/skins.ts -->

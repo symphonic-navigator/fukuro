@@ -6,7 +6,7 @@ import { BASE_ASSETS } from '@fukuro/assets-base'
 import { joined, journeyFaults, type Finding, type Scene } from '@fukuro/crpg'
 import { Catalog } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
-import { loadDefinitions } from '@fukuro/rules-data/node'
+import { definitionsOf } from '@fukuro/rules-data/node'
 import { loadFolder } from '@fukuro/story/node'
 import { codeIn } from './code-folder.ts'
 import type { GameFolder } from './game-folder.ts'
@@ -35,7 +35,7 @@ async function readStories(dir: string): Promise<Record<string, StoryFolder>> {
 /** Everything of a game that its scenes need: definitions, stories, code and assets. */
 export async function openGame(game: GameFolder) {
   const folders = await readStories(game.stories)
-  const definitions = [...loadDefinitions(), ...game.content.flatMap((dir) => loadDefinitions(dir))]
+  const definitions = definitionsOf(game)
   const content = rulesContent(definitions, itemsOfStories(folders, definitions))
   const library = new Library(folders, content)
   const code = await codeIn(game.code)

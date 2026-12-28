@@ -238,7 +238,7 @@ describe('trying out rolls', () => {
   it('goes back also when the conversation is over, with everything that came of it', async () => {
     const game = await before()
     const { tale } = game
-    const lean = () => tale.now.world.game.creatures['pell']!.leanings['leaning.heaven-and-hell']?.value ?? 0
+    const lean = () => tale.now.world.game.creatures['pell']!.leanings['leaning.good-and-evil']?.value ?? 0
     tale.arrange(1)
     await say(game, 'press-odo')
     await tale.leave()
@@ -259,17 +259,17 @@ describe('trying out rolls', () => {
     expect(game.tale.arrangedIn.arranged).toBeUndefined()
   })
 })
-describe('heaven and hell', () => {
-  it('whoever threatens Odo comes closer to hell, and everybody hears of it', async () => {
+describe('good and evil', () => {
+  it('whoever threatens Odo comes closer to evil, and everybody hears of it', async () => {
     const game = open({ leader: 'pell' })
     await clickOn(game, 'hedda')
     await say(game, 'ask-cellar', 'promise', 'bye')
     await clickOn(game, 'odo')
     await say(game, 'ask-key', 'press-odo')
     const { creatures } = game.tale.now.world.game
-    expect([creatures['pell']!.leanings['leaning.heaven-and-hell']?.value, creatures['brana']!.leanings]).toEqual([-10, {}])
+    expect([creatures['pell']!.leanings['leaning.good-and-evil']?.value, creatures['brana']!.leanings]).toEqual([-10, {}])
     if (game.tale.talk) { game.tale.talk.view.options.some((o) => o.id.startsWith('no-beer')) && await say(game, 'no-beer') }
-    expect(game.tale.news.filter((n) => n.kind === 'leaning').map((n) => [n.title, n.text])).toEqual([['Closer to hell', 'Pell']])
+    expect(game.tale.news.filter((n) => n.kind === 'leaning').map((n) => [n.title, n.text])).toEqual([['Closer to evil', 'Pell']])
   })
 })
 

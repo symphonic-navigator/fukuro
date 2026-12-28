@@ -1,7 +1,7 @@
 // Which symbol and which colour stands for what a hero can do, and the drawn face of a creature.
 import type { Ability } from '@fukuro/crpg'
 import type { Look } from '@fukuro/render'
-import { leanOf, looksOf, shareOf, type Action, type Content, type GameState, type World } from '@fukuro/rules'
+import { growsOn, leanOf, shareOf, type Action, type Content, type GameState, type World } from '@fukuro/rules'
 import type { Face, GlyphName, Mark } from '@fukuro/ui'
 import { ELEMENT_COLORS } from '@fukuro/assets-base'
 import { colorOfAction } from './cues.ts'
@@ -75,11 +75,9 @@ export function faceFrom(look: Look): Face {
   const { skin, hair, cloth, trim, eyes, ears, nose, tusks, beard, bones, ghost, hat, halo } = look as Face
   return Object.fromEntries(Object.entries({ skin, hair: hair === null ? skin : hair, cloth, trim, eyes, ears, nose, tusks, beard, bones, ghost, long: ['long', 'curls', 'half-up', 'sidecut', 'wavy'].includes(String(look['style'])) || undefined, hat: look['hat'] === 'none' ? undefined : hat, halo, horns: look['horns'] ? true : undefined }).filter(([, value]) => value !== undefined)) as Face
 }
-/** What grows on a drawn face for a look of the portraits. */
-const GROWN: Record<string, NonNullable<Face['grown']>> = { heaven: 'halo', hell: 'horns' }
 export function faceOf(w: World, id: string): Face {
   const creature = w.creature(id)
-  const grown = looksOf(creature, w.content.leanings).map((look) => GROWN[look]).find((g) => g !== undefined)
+  const grown = growsOn(creature, w.content.leanings)
   // Whoever leans furthest shines most. What players must not see does not show here either.
   const glows = w.content.leanings.filter((l) => l.shown).flatMap((l) => {
     const share = shareOf(l, leanOf(creature, l).value)

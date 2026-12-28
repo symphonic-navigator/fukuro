@@ -17,7 +17,7 @@ describe('the picture', () => {
     for (const wrong of [null, 'x', 3, []]) expect(readPictures(wrong)).toEqual({})
   })
   test('goes into a file with all looks, once', () => {
-    const portrait: Portrait = { picture: A, frame, looks: { hell: B, older: C } }
+    const portrait: Portrait = { picture: A, frame, looks: { cursed: B, older: C } }
     expect(packed([portrait, { picture: A, frame }], (id) => (id === C ? undefined : `picture ${id[0]}`))).toEqual({ [A]: 'picture a', [B]: 'picture b' })
   })
   test('is cut to 5 by 7', () => {
@@ -58,7 +58,7 @@ describe('a default portrait', () => {
   })
 })
 describe('looks', () => {
-  const portrait: Portrait = { picture: A, frame, looks: { wounded: B, hell: C } }
+  const portrait: Portrait = { picture: A, frame, looks: { wounded: B, cursed: C } }
   test('wounds show at half of the hit points', () => {
     expect(pictureNow(portrait, { health: 1 })).toBe(A)
     expect(pictureNow(portrait, { health: 0.51 })).toBe(A)
@@ -66,12 +66,12 @@ describe('looks', () => {
     expect(pictureNow({ picture: A, frame }, { health: 0 })).toBe(A)
   })
   test('what the player chose comes first, and only if there is a picture of it', () => {
-    expect(pictureNow({ ...portrait, wearing: 'hell' }, { health: 0.2 })).toBe(C)
+    expect(pictureNow({ ...portrait, wearing: 'cursed' }, { health: 0.2 })).toBe(C)
     // What a hero has become counts more than wounds, but only if there is a picture of it.
-    expect(pictureNow(portrait, { health: 0.2, asked: ['hell'] })).toBe(C)
-    expect(pictureNow(portrait, { health: 0.2, asked: ['heaven'] })).toBe(B)
-    expect(pictureNow({ ...portrait, wearing: 'wounded' }, { health: 1, asked: ['hell'] })).toBe(B)
-    expect(pictureNow({ ...portrait, wearing: 'heaven' }, { health: 1 })).toBe(A)
+    expect(pictureNow(portrait, { health: 0.2, asked: ['cursed'] })).toBe(C)
+    expect(pictureNow(portrait, { health: 0.2, asked: ['blessed'] })).toBe(B)
+    expect(pictureNow({ ...portrait, wearing: 'wounded' }, { health: 1, asked: ['cursed'] })).toBe(B)
+    expect(pictureNow({ ...portrait, wearing: 'blessed' }, { health: 1 })).toBe(A)
   })
   test('every look and style has its own id and words', () => {
     for (const list of [LOOKS, STYLES]) {

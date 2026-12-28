@@ -21,7 +21,7 @@ Use this to choose how frames and buttons of a game look, and to let a story cha
    | Look | |
    |---|---|
    | `driftwood` | Bleached boards, rope and sailor's knots. Belongs to nobody |
-   | `wire-and-thorns` | Gold wire on the left, thorns with embers on the right. The seam between them moves with what the selected hero leans to: [leanings](add-a-leaning.md) |
+   | `wire-and-thorns` | Gold wire on the left, thorns with embers on the right. The seam between them moves with the [leaning](add-a-leaning.md) that has `seam: true` |
 
    Another one: [add-a-look-of-the-interface.md](add-a-look-of-the-interface.md).
 2. Change it where the story turns. It works wherever effects do: at an option, a line, a reaction, the end of a quest.
@@ -44,4 +44,4 @@ Use this to choose how frames and buttons of a game look, and to let a story cha
 
 - It flickers only when it changes while somebody plays. A save that is loaded shows its look at once.
 - The flicker never flashes more than three times a second, and whoever has asked their system for less movement sees none. Don't add flashes of your own around it.
-- Two sides without a leaning in the content look good, but the seam never moves.
+- Two sides without a leaning that has `seam: true` look good, but the seam never moves.

@@ -522,13 +522,17 @@ export type Skill = z.infer<typeof SkillSchema>
 /** From more than until: a step towards max, reached at `from` and kept down to `until`. From less than until: towards min. */
 const Reach = { from: z.number(), until: z.number() }
 const LeaningStepSchema = z.strictObject({
-  /** Counts like a type of creature: "is: touched-by-heaven" in a condition. */
+  /** Counts like a type of creature: "is: bound-by-word" in a condition. */
   id: z.string().regex(/^[a-z][a-z0-9-]*$/, 'must be lower case with hyphens'),
   name: z.string().min(1),
   text: z.string().optional(),
   ...Reach,
-  /** The look of the portrait on this step, such as "hell". */
+  /** The look of the portrait on this step: one that every game has, such as "older", or a name of your own. */
   look: z.string().optional(),
+  /** What a painter is told to change for a look of your own. Without it, players cannot have it painted. */
+  paint: z.string().min(1).optional(),
+  /** What grows on photos and drawn faces, and makes the eyes glow. */
+  grows: z.enum(['halo', 'horns']).optional(),
   /** What everybody on this step has, for as long as they stand on it. */
   features: z.array(idOf('feature')).default([]),
 })
@@ -547,8 +551,13 @@ export const LeaningSchema = z.strictObject({
   /** Do players see the number? */
   shown: z.boolean().default(true),
   steps: z.array(LeaningStepSchema).default([]),
-  /** What becomes of the letters of the alignment. Without it they stay as they are. */
-  alignment: z.array(z.strictObject({ letter: z.enum(['G', 'E', 'L', 'C']), ...Reach })).default([]),
+  /**
+   * What becomes of the letters of the alignment. Without it they stay as they are. `at` is where somebody begins who has
+   * the letter already. Only one leaning decides about good and evil, and one about law and chaos.
+   */
+  alignment: z.array(z.strictObject({ letter: z.enum(['G', 'E', 'L', 'C']), ...Reach, at: z.number().optional() })).default([]),
+  /** An interface with two sides has its seam where the hero stands here. One leaning of a game. */
+  seam: z.boolean().default(false),
   /** Code of its own, at any moment in which something happens. It works for everybody, as if each had it as a feature. */
   on: z.record(z.string(), oneOrMany(ListenerSchema)).default({}),
 })

@@ -26,7 +26,7 @@ Use them under `on:` in a feature.
 | `follow-up-trip` | `damage.dealt` | After a hit, tries to trip the target as a free action that does not provoke. |  |
 | `gain` | any where something happens | Adds uses to a resource, up to its maximum. With `empty: true` the resource begins at 0. | `uses`: string, `amount?`: number,string |
 | `hurt-bearer` | any where something happens | The bearer loses hit points, past all resistances. | `dice?`: string, `amount?`: number,string |
-| `lean` | any where something happens | Moves the bearer along a leaning, such as towards heaven (more than 0) or hell (less than 0). | `leaning`: leaning id, `by`: number,string |
+| `lean` | any where something happens | Moves the bearer along a leaning, such as towards good (more than 0) or evil (less than 0). | `leaning`: leaning id, `by`: number,string |
 | `limit-tag` | `feature.applying` | While this feature is there, no other one with the tag takes hold. Listen with `as: target`. | `tag`: string |
 | `mirror-image` | `attack.hit` | The hit may strike one of state.images doubles instead. |  |
 | `more-experience` | `experience.gaining` | Changes the experience the bearer gets: times `factor`, then plus `add`. `reasons` limits it to some of fight, check, discovery, quest and story. | `factor?`: number, `add?`: number,string, `reasons?`: list of fight or check or discovery or quest or story |
@@ -34,6 +34,7 @@ Use them under `on:` in a feature.
 | `other-pace` | `level.costing` | The bearer needs more or less experience for each level: times `factor`. | `factor`: number |
 | `parry` | `attack.hit` | Offers an attack roll against the one that has just hit in melee; a higher result turns the hit into a miss. Costs one use of a resource. Listen with `as: target`. | `uses`: string |
 | `poison` | `feature.applied`, `turn.started` | Ability damage to the bearer. A save against state.dc ends it; `first` is the dose right after the bite, which has already had its save. | `ability`: str or dex or con or int or wis or cha, `dice`: string, `first?`: boolean |
+| `push-leaning` | `leaning.changed` | One leaning pushes another: every point that `of` moves away from its start, beyond `beyond` on either side, moves `leaning` by `by`. The way back pushes nothing. | `of`: leaning id, `leaning`: leaning id, `beyond?`: number, `by`: number,string |
 | `recharge` | `turn.started` | A spent resource comes back after some rounds, rolled at the first turn after its use, such as 2d4 for a breath weapon. The feature needs `state: { wait: 0 }`. | `uses`: string, `dice`: string |
 | `regeneration` | `creature.dying` | Cannot die unless state.burned is set. |  |
 | `rend` | `attacks.finished` | Enough hits of one kind on the same target in a full attack do extra damage. | `label`: string, `hits`: number, `dice`: string, `bonus?`: number,string |
@@ -295,15 +296,16 @@ Use them as `rule:` with `set:` or `add:`.
 | `movement.entered-square` | `mover` | A creature has entered a square. |
 | `spell.declared` | `caster` | A spell is about to be cast. `prevented` stops it, `keepsSlot` saves the slot. |
 | `spell.resisted` | `target`, `caster` | Spell resistance has stopped a spell for one target. |
-| `spell.cast` | `caster` | A spell has been cast and its effects are done. |
+| `spell.cast` | `caster` | A spell has been cast and its effects are done. Its `tags` are its id, its school and its descriptors, so `when: { tag: action.bless }` hears one spell. |
 | `feature.applying` | `target`, `source` | A condition or effect is about to take hold. `prevented` stops it. |
 | `feature.applied` | `target`, `source` | A condition or effect has taken hold. |
 | `feature.ending` | `target`, `source` | A condition or effect is over. It still listens itself, so it can clean up. |
 | `actions.listing` | `who` | The special actions of a creature are listed. Add or remove action ids. |
 | `action.paying` | `who` | The cost of an action is determined; change `cost`. |
 | `resource.spending` | `who` | A resource is about to be spent; change `amount`. |
-| `leaning.changing` | `who`, `source` | Somebody is about to lean more to one side, such as towards heaven. Change `by`; 0 stops it. |
-| `leaning.changed` | `who`, `source` | Somebody leans differently now. `entered` and `left` are the steps, such as touched-by-heaven. |
+| `leaning.changing` | `who`, `source` | Somebody is about to lean more to one side, such as towards evil. Change `by`; 0 stops it. |
+| `leaning.changed` | `who`, `source` | Somebody leans differently now. `entered` and `left` are the steps. |
+| `leaning.ended` | `who`, `source` | Somebody has just reached one end of a leaning and cannot go any further. `end` is low or high, `main` whether it is the main hero: the first one of the party. Nothing happens by itself. |
 | `spellbooks.assembling` | `who` | The spellbooks of a creature are put together. Add, merge, replace or remove books. |
 | `progression.assembling` | `who` | The level table of a class or path is put together, after archetypes. |
 | `choices.listing` | `who` | The options for a choice are listed. Add or remove feature ids. |

@@ -17,7 +17,7 @@ const TEMPLATES: Record<string, { folder: string; prefix: string; body: string }
   archetype: { folder: 'archetypes', prefix: 'archetype', body: 'of: class.fighter\nremoves: [feature.bravery]\nadds:\n  2: []\n' },
   ancestry: { folder: 'ancestries', prefix: 'ancestry', body: 'size: medium\nspeed: 30\nsubtypes: []\nscores: { str: 2, wis: 2, int: -2 }\nfeatures: []\n' },
   skill: { folder: 'skills', prefix: 'skill', body: 'ability: wis\narmor: false\nuntrained: true\n' },
-  leaning: { folder: 'leanings', prefix: 'leaning', body: 'low: { name: Chaos }\nhigh: { name: Law }\nsteps:\n  - { id: bound-by-law, name: Bound by law, from: 60, until: 40 }\n' },
+  leaning: { folder: 'leanings', prefix: 'leaning', body: 'low: { name: broken }\nhigh: { name: kept }\nsteps:\n  - { id: bound-by-word, name: Bound by their word, from: 60, until: 40 }\n' },
   kind: { folder: 'kinds', prefix: 'kind', body: 'under: kind.humanoid\ntraits: []\nvalues: { courage: 0.5 }\n' },
   trait: { folder: 'traits', prefix: 'trait', body: 'values: { caution: 0.8, distance: 30 }\n' },
   meaning: { folder: 'meanings', prefix: 'meaning', body: 'worth: { shoot: 0.3 }\nsign: "◆"\n' },

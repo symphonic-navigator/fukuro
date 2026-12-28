@@ -1,4 +1,4 @@
-// Where somebody leans to, as a number between two ends, such as from hell to heaven. Content says what the ends are and what lies between them.
+// Where somebody leans to, as a number between two ends, such as from evil to good. Content says what the ends are and what lies between them.
 import type { Leaning, LeaningStep } from './schema.ts'
 import type { CreatureState } from './state.ts'
 import type { World } from './world.ts'
@@ -14,19 +14,25 @@ const stepsAt = (leaning: Leaning, value: number, before: readonly string[]): st
   leaning.steps.filter((step) => stands(step, value, before.includes(step.id))).map((step) => step.id)
 export const within = ({ min, max }: Leaning, value: number): number => Math.min(max, Math.max(min, value))
 export const freshLean = (leaning: Leaning, value = leaning.start): Lean => ({ value: within(leaning, value), steps: stepsAt(leaning, within(leaning, value), []) })
-/** How a creature leans now. Whoever has never been moved stands at the start. */
-export const leanOf = (creature: Pick<CreatureState, 'leanings'>, leaning: Leaning): Lean => creature.leanings[leaning.id] ?? freshLean(leaning)
+/** Where somebody with this alignment begins: at the place of their letter, if the leaning gives it one. */
+export const beginsAt = (leaning: Leaning, alignment: string): number => leaning.alignment.find((a) => a.at !== undefined && alignment.includes(a.letter))?.at ?? leaning.start
+type Leaner = Pick<CreatureState, 'leanings' | 'alignment'>
+/** How a creature leans now. Whoever has never been moved stands where their alignment puts them. */
+export const leanOf = (creature: Leaner, leaning: Leaning): Lean => creature.leanings[leaning.id] ?? freshLean(leaning, beginsAt(leaning, creature.alignment))
 
 /** The steps somebody stands on, in full. */
-export function standingOn(creature: Pick<CreatureState, 'leanings'>, leaning: Leaning): LeaningStep[] {
+export function standingOn(creature: Leaner, leaning: Leaning): LeaningStep[] {
   const { steps } = leanOf(creature, leaning)
   return leaning.steps.filter((s) => steps.includes(s.id))
 }
 /** How far somebody has gone from the start, from -1 (all the way down) to 1. */
 export const shareOf = ({ min, max, start }: Leaning, value: number): number => (value === start ? 0 : value > start ? (value - start) / (max - start) : (value - start) / (start - min))
 /** The looks a portrait should take on, from the steps somebody stands on. The last step in the list counts most. */
-export const looksOf = (creature: Pick<CreatureState, 'leanings'>, leanings: readonly Leaning[]): string[] =>
+export const looksOf = (creature: Leaner, leanings: readonly Leaning[]): string[] =>
   leanings.flatMap((l) => standingOn(creature, l).flatMap((s) => s.look ?? []).reverse())
+/** What grows on a face, such as horns. In the same order. */
+export const growsOn = (creature: Leaner, leanings: readonly Leaning[]): LeaningStep['grows'] =>
+  leanings.flatMap((l) => standingOn(creature, l).flatMap((s) => s.grows ?? []).reverse())[0]
 
 export function movedTo(leaning: Leaning, before: Lean, value: number): Lean & { entered: string[]; left: string[] } {
   const next = within(leaning, value)
@@ -35,6 +41,13 @@ export function movedTo(leaning: Leaning, before: Lean, value: number): Lean & {
 }
 
 const AXES = ['LC', 'GE'] as const
+const WORDS: Record<string, string> = { L: 'Lawful', C: 'Chaotic', G: 'Good', E: 'Evil' }
+/** The part of the alignment that a leaning decides, in words. Null if it decides none. */
+export function alignmentWord(leaning: Leaning, alignment: string): string | null {
+  const axes = AXES.filter((axis) => leaning.alignment.some((a) => axis.includes(a.letter)))
+  if (axes.length === 0) return null
+  return axes.map((axis) => WORDS[[...alignment].find((letter) => axis.includes(letter)) ?? ''] ?? 'Neutral').join(', ')
+}
 /** The alignment after the value has moved. Each leaning only touches the letters it names. */
 export function alignmentAt(leaning: Leaning, value: number, alignment: CreatureState['alignment']): CreatureState['alignment'] {
   const letters = AXES.map((axis) => {

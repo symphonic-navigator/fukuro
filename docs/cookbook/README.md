@@ -5,7 +5,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | You want to | Recipe |
 |---|---|
 | Add, drop, merge or replace a skill, also with code of its own | [add-a-skill.md](add-a-skill.md) |
-| Let decisions and deeds move heroes towards heaven or hell, or another such pair | [add-a-leaning.md](add-a-leaning.md) |
+| Let decisions and deeds move heroes towards good or evil, or along an axis of your own, and let one push another | [add-a-leaning.md](add-a-leaning.md) |
 | Ask for a skill check from a dialogue, a quest or a handler | [ask-for-a-skill-check.md](ask-for-a-skill-check.md) |
 | Hide something that the heroes have to find | [hide-something.md](hide-something.md) |
 | Raise hills, slopes and cliffs | [raise-hills-and-cliffs.md](raise-hills-and-cliffs.md) |

@@ -613,7 +613,7 @@ export class World {
 
   // ---- leanings ----
 
-  /** Moves somebody along a leaning, such as towards heaven (more) or hell (less). Gives back the new value. */
+  /** Moves somebody along a leaning, such as towards good (more) or evil (less). Gives back the new value. */
   lean(who: string, id: string, by: number, source = who): number {
     this.mustWrite('lean')
     const leaning = this.content.leaning(id)
@@ -633,6 +633,8 @@ export class World {
     if (entered.length + left.length > 0) syncFeatures(this, who)
     this.log({ type: 'leaning', who, source, leaning: id, by: moved, value: now.value, entered, left, alignment: changed ? alignment : null })
     this.emit('leaning.changed', { who, source, leaning: id, by: moved, value: now.value, entered, left })
+    // Every move that gets here has changed the value, so an end is only told on arrival.
+    if (now.value === leaning.min || now.value === leaning.max) this.emit('leaning.ended', { who, source, leaning: id, end: now.value === leaning.max ? 'high' : 'low', main: this.state.party[0]?.creature === who })
     return now.value
   }
 

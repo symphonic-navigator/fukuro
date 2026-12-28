@@ -33,6 +33,17 @@ describe('the player makes a hero', () => {
     expect(me).toMatchObject({ at: [3, 3], money: 5, hero: { name: 'Nobody', looks: { figure: 'figure.person-woman' } } })
     expect(ends[0]!.creatures[0]).toEqual(scene().creatures[0])
   })
+  it('stands for something: the letters come from the content, and stop at the ends', () => {
+    const { making, ends } = start()
+    const [good, law] = making.stands
+    expect([making.choice.alignment, good!.name, law!.name]).toEqual(['NG', 'Good and evil', 'Law and chaos'])
+    making.stand(good!, 1)
+    making.stand(law!, 1)
+    expect(making.choice.alignment).toBe('LG')
+    for (const _ of [1, 2, 3]) making.stand(good!, -1)
+    making.begin()
+    expect(ends[0]!.creatures.find((c) => c.key === 'me')!.hero!.alignment).toBe('LE')
+  })
   it('knows names, and writes one letter after the other', () => {
     const { making } = start()
     making.anotherName()

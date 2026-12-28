@@ -139,7 +139,7 @@ export const tailOn = (kind: TailKind, color: string): Grown => (_moved, joints)
   thing.add(bones[0]!, mesh)
   return { bone: 'Hips', thing }
 }
-/** Light over the head of somebody whom heaven likes. */
+/** Light over the head. */
 const halo: Grown = (_moved, joints, _scale, skin) => {
   const { top, at } = crownOf(skin, joints)
   const ring = new Mesh(new TorusGeometry(0.105, 0.0075, 10, 56), new MeshStandardMaterial({ color: '#ffd873', emissive: '#ffc850', emissiveIntensity: 2.6, roughness: 0.4 }))

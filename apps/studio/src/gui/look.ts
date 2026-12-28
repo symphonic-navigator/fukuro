@@ -5,13 +5,13 @@ import { leanOf, type CreatureState, type Leaning } from '@fukuro/rules'
 import { content, type Studio } from '../studio.ts'
 
 /** What somebody leans to, from -1 for the low end to 1 for the high one. */
-export function leaningOf(creature: Pick<CreatureState, 'leanings'> | undefined, leaning: Leaning | undefined): number {
+export function leaningOf(creature: Pick<CreatureState, 'leanings' | 'alignment'> | undefined, leaning: Leaning | undefined): number {
   if (!creature || !leaning) return 0
   const { value } = leanOf(creature, leaning)
   return value >= 0 ? value / Math.max(1, leaning.max) : value / Math.max(1, -leaning.min)
 }
-/** What a creature of the running game leans to. The first leaning of the content is the one that shows. */
-export const leanIn = (studio: Studio, id: string | null): number => leaningOf(id === null ? undefined : studio.session?.snapshot.shown.creatures[id], content.leanings[0])
+/** What a creature of the running game leans to. Only the leaning that the content has given the seam to shows. */
+export const leanIn = (studio: Studio, id: string | null): number => leaningOf(id === null ? undefined : studio.session?.snapshot.shown.creatures[id], content.leanings.find((l) => l.seam))
 
 const find = async (address: string): Promise<string> => (address.startsWith('data:') ? address : URL.createObjectURL(new Blob([await bytesOf(address)], { type: 'image/webp' })))
 export const handOf = ({ pad }: Studio): Hand => (!pad.active ? 'mouse' : pad.keys ? 'keys' : 'pad')

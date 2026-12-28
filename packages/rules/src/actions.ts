@@ -539,7 +539,7 @@ function complete(w: World, command: CastCommand): void {
   const action = w.content.action(command.spell)
   const base = spellLevelIn(w, book, command.spell) ?? command.level
   perform(w, { actor, action, aim: command, casterLevel: casterLevel(w, actor, book, command.spell), dc: spellDc(w, actor, book, command.spell, command.level), tags: spellTags(w, command.spell, book), level: base })
-  w.emit('spell.cast', { caster: actor, book: book.id, spell: command.spell, level: command.level, targets: command.targets ?? [] })
+  w.emit('spell.cast', { caster: actor, book: book.id, spell: command.spell, level: command.level, targets: command.targets ?? [], tags: spellTags(w, command.spell, book) })
 }
 function useSlot(w: World, id: string, book: Book, spell: string, level: number): void {
   if (level === 0) return
