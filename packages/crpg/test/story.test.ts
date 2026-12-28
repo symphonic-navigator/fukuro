@@ -12,7 +12,7 @@ const folder = new URL('../examples/tollgate', import.meta.url).pathname
 const { content } = await loadProject(folder)
 const story: Story<StoryWorld> = createStory({ content, host })
 const WARDEN = 'character.warden'
-const ask = (more: Partial<CheckRequest> = {}): CheckRequest => ({ check: 'x~xxxxxx', skill: 'diplomacy', dc: 15, tags: [], roller: 'pell', against: WARDEN, attempt: 1, seed: null, ...more })
+const ask = (more: Partial<CheckRequest> = {}): CheckRequest => ({ check: 'x~xxxxxx', skill: 'diplomacy', dc: 15, tags: [], roller: 'pell', against: WARDEN, one: false, twenty: false, attempt: 1, seed: null, ...more })
 const start = (world: StoryWorld, seed = 1): Game<StoryWorld> => story.start(world, { seed }).game
 const say = (step: Step<StoryWorld>, ...options: string[]): Step<StoryWorld> => options.reduce((s, name) => {
   if (s.status !== 'talking') throw new Error(`cannot say ${name}: ${JSON.stringify(s.status)}`)
@@ -67,6 +67,16 @@ describe('real heroes', () => {
     expect(host.outlook(casts.blunt, ask({ roller: 'brana', skill: 'strength', dc: 18, against: null }))).toEqual({ possible: true, bonus: 4, chance: 7 / 20 })
     expect(host.check({ ...casts.blunt, game: { ...casts.blunt.game, dice: scriptedDice([14]) } }, ask({ roller: 'brana', skill: 'strength', dc: 18, against: null }), [])).toMatchObject({ status: 'rolled', total: 18, success: true })
     expect(host.vocabulary.skills).toContain('strength')
+  })
+  it('a natural 20 and a natural 1 decide where the story gave them an outcome of their own', () => {
+    // Brana has Strength 18, so +4: DC 25 is out of reach without a natural 20, and DC 4 cannot fail without a natural 1.
+    const roll = (natural: number, more: Partial<CheckRequest>) => host.check({ ...casts.blunt, game: { ...casts.blunt.game, dice: scriptedDice([natural]) } }, ask({ roller: 'brana', skill: 'strength', against: null, ...more }), [])
+    expect(roll(20, { dc: 25 })).toMatchObject({ natural: 20, success: false })
+    expect(roll(20, { dc: 25, twenty: true })).toMatchObject({ natural: 20, total: 24, success: true })
+    expect(roll(1, { dc: 4 })).toMatchObject({ natural: 1, success: true })
+    expect(roll(1, { dc: 4, one: true })).toMatchObject({ natural: 1, total: 5, success: false })
+    const chance = (more: Partial<CheckRequest>) => { const it = host.outlook(casts.blunt, ask({ roller: 'brana', skill: 'strength', against: null, ...more })); return it.possible && it.chance }
+    expect([chance({ dc: 25 }), chance({ dc: 25, twenty: true }), chance({ dc: 4 }), chance({ dc: 4, one: true })]).toEqual([0, 0.05, 1, 0.95])
   })
   it('a feature that helps only in dialogues shows in the chance and in the roll', () => {
     const tongue = { data: { id: 'feature.silver-tongue', name: 'Silver Tongue', text: '+2 on Bluff in dialogues.', kind: 'feat', tags: ['dialogue'], modifiers: [{ stat: 'skill.all', value: 2, when: { all: [{ tag: 'skill.bluff' }, { tag: 'dialogue' }] } }] } }

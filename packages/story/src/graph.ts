@@ -15,7 +15,7 @@ export function targetOf(content: StoryContent, dialogue: DialogueDef | null, fr
 export const touches = (c: ContributionDef, dialogue: DialogueDef, { node }: NodeHome): boolean =>
   c.to !== undefined && ('node' in c.to ? sameId(c.to.node, node.id) : node.tags.includes(c.to.tag) || dialogue.tags.includes(c.to.tag))
 /** Where an option leads, in every case. */
-export const refsFrom = (o: OptionDef): string[] => [...(o.to === undefined ? [] : [o.to]), ...(o.check ? [o.check.success, o.check.failure] : []), ...Object.values(o.then ?? {}), ...(o.leave ? ['end'] : [])]
+export const refsFrom = (o: OptionDef): string[] => [...(o.to === undefined ? [] : [o.to]), ...(o.check ? [o.check.success, o.check.failure, o.check['critical-success'], o.check['critical-failure']].filter((ref) => ref !== undefined) : []), ...Object.values(o.then ?? {}), ...(o.leave ? ['end'] : [])]
 
 /** Dialogues that begin when somebody talks to a character: their own, and wherever contributions send them instead. A hook says it in "writes". */
 export function dialoguesWith(content: StoryContent, character: CharacterDef): string[] {

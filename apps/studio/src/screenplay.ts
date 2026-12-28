@@ -83,7 +83,7 @@ export function playsIn(text: string, name: Names): Play[] {
         answers: node.options.map((o): Answer => ({
           id: o.id, text: o.text, ...when(o.when), does: o.effects.map((e) => deedOf(e, name)), leaves: o.leave, once: o.once === 'ever' || (o.check !== undefined && o.once === undefined),
           ...(o.check ? { check: `${o.check.skill}, DC ${o.check.dc}` } : {}),
-          ways: [...(o.check ? [{ word: 'success', to: nameOf(o.check.success) }, { word: 'failure', to: nameOf(o.check.failure) }] : []), ...(o.to === undefined ? [] : [{ to: nameOf(o.to) }]), ...Object.entries(o.then ?? {}).map(([word, to]) => ({ word: word.replaceAll('-', ' '), to: nameOf(to) }))],
+          ways: [...(o.check ? [{ word: 'success', to: nameOf(o.check.success) }, { word: 'failure', to: nameOf(o.check.failure) }, ...(['critical-success', 'critical-failure'] as const).flatMap((way) => { const to = o.check![way]; return to === undefined ? [] : [{ word: way.replace('-', ' '), to: nameOf(to) }] })] : []), ...(o.to === undefined ? [] : [{ to: nameOf(o.to) }]), ...Object.entries(o.then ?? {}).map(([word, to]) => ({ word: word.replaceAll('-', ' '), to: nameOf(to) }))],
         })),
         ...(node.to === undefined ? {} : { to: nameOf(node.to) }),
       })),

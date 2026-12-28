@@ -556,13 +556,13 @@ export class World {
     return skill.untrained === false || dc > skill.untrained ? `needs training in ${skill.name}` : null
   }
   /**
-   * A check with a skill or a bare ability against a DC. Unlike with saves, a natural 20 is no automatic success and a 1 no failure.
+   * A check with a skill or a bare ability against a DC. Unlike with saves, a natural 20 is no automatic success and a 1 no failure, unless `twenty` or `one` says so.
    * Whoever cannot even try fails without a roll. `unseen`: writes nothing to the log and asks nothing.
    */
-  skillCheck(actor: string, name: string, dc: number, options: { target?: string; tags?: string[]; unseen?: boolean } = {}): CheckResult {
+  skillCheck(actor: string, name: string, dc: number, options: { target?: string; tags?: string[]; unseen?: boolean; one?: boolean; twenty?: boolean } = {}): CheckResult {
     const kind = checkKind(this.content, name)
     if (!kind || this.skillProblem(actor, name, dc)) return { success: false, natural: null, bonus: 0, total: 0, dc, parts: [] }
-    const target = options.target ?? null
+    const { target = null, one = false, twenty = false } = options
     const { id, skill } = kind
     const tags = [...kind.tags, ...(options.tags ?? [])]
     const wasUnseen = this.run.unseen
@@ -575,12 +575,12 @@ export class World {
       const roll = before.automatic === null ? this.d20(actor, id, tags) : null
       const bonus = stat.total + before.bonus + (roll?.bonus ?? 0)
       const total = (roll?.natural ?? 0) + bonus
-      const after: Moments['check.after'] = { actor, target, skill: id, dc: before.dc, tags, natural: roll?.natural ?? 0, total, success: before.automatic ?? total >= before.dc }
+      const after: Moments['check.after'] = { actor, target, skill: id, dc: before.dc, tags, natural: roll?.natural ?? 0, total, success: before.automatic ?? (one && roll?.natural === 1 ? false : twenty && roll?.natural === 20 ? true : total >= before.dc) }
       this.emit('check.after', after)
       if (skill) this.runOwn(skill, 'check.after', after)
       const parts = before.bonus ? [...stat.parts, { value: before.bonus, type: 'untyped' as const, label: 'situation', source: 'situation', counts: true }] : stat.parts
       const result = { success: after.success, natural: roll?.natural ?? null, bonus, total, dc: before.dc, parts }
-      if (!this.run.unseen) this.log({ type: 'check', actor, ...(target === null ? {} : { target }), check: id, ...result, natural: roll?.natural ?? 0, faces: roll ? facesOf({ goal: before.dc, bonus, one: false, twenty: false }) : '' })
+      if (!this.run.unseen) this.log({ type: 'check', actor, ...(target === null ? {} : { target }), check: id, ...result, natural: roll?.natural ?? 0, faces: roll ? facesOf({ goal: before.dc, bonus, one, twenty }) : '' })
       return result
     } finally {
       this.run.unseen = wasUnseen

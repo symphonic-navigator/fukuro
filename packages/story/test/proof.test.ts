@@ -132,6 +132,15 @@ describe('played through', () => {
     expect(problems[0]!.message).toContain('rolls: [1]')
     expect(codes(yaml.replace('summary: Begs.,', 'summary: Begs., once: no,'))).toEqual([])
   })
+  it('plays through what follows a natural 20 and a natural 1, too', () => {
+    const roll = (check: string) => `${PEOPLE}${talk(`      - { id: here~give01, text: Please., summary: Begs., check: { skill: charm, dc: 10, success: hello, failure: hello, ${check} } }`, '  - { id: well~eeeeee, text: Fine., to: hello }\n')}---\n{ id: state.won, summary: W., owner: world }\n${quest(`${NEEDS}start: { state: state.won, is: false }\nstages: [{ id: s~stage1, objectives: [{ id: o~objec1, text: W, done: { state: state.won } }] }]\noutcomes: [{ id: ok }]\n`)}`.replace('text: Fine.,', 'text: Fine., effects: [{ set: state.won, to: true }],')
+    // Only the 20 leads to the end of the quest, and only once. The way into the trap can be played as it is.
+    const problems = errors(check(roll('critical-success: well')).problems)
+    expect(problems.map((p) => p.code)).toEqual(['stuck'])
+    expect(problems[0]!.message).toMatch(/rolls: \[(1|19)\]/)
+    expect(codes(roll('critical-success: well').replace('summary: Begs.,', 'summary: Begs., once: no,'))).toEqual([])
+    expect(codes(roll('critical-failure: wel'))).toContain('unknown-node')
+  })
   it('faults that show only while playing are found, with the way to them', () => {
     const loop = `${PEOPLE}---\n{ id: state.on, summary: On., owner: world }\n---\n{ id: reaction.a, summary: A., when: { all: [{ held: item.key }, { state: state.on, is: false }] }, effects: [{ set: state.on, to: true }] }\n---\n{ id: reaction.b, summary: B., when: { state: state.on }, effects: [{ set: state.on, to: false }] }\n${talk('      - { id: a~bbbbbb, text: A, when: { state: state.on }, to: hello }')}`
     const problem = errors(check(loop).problems).find((p) => p.code === 'reaction-loop')

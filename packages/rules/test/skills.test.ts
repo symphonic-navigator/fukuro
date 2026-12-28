@@ -40,6 +40,13 @@ describe('a check', () => {
     expect(check(t.dice(20), a, 'climb', 28).success).toBe(false)
     expect(check(t.dice(1), a, 'climb', 8).success).toBe(true)
   })
+  it('knows both where it is asked to, and the faces of the die say so', () => {
+    const t = table()
+    const a = t.hero(soldier('A', { skills: { climb: 1 } }))
+    expect(check(t.dice(20), a, 'climb', 28, { twenty: true })).toMatchObject({ success: true, faces: 'm'.repeat(19) + 'h' })
+    expect(check(t.dice(1), a, 'climb', 8, { one: true })).toMatchObject({ success: false, faces: 'm' + 'h'.repeat(19) })
+    expect(check(t.dice(20), a, 'climb', 28, { one: true }).success).toBe(false)
+  })
   it('needs training where the skill says so, or above the DC it says', () => {
     const t = table()
     const a = t.hero(soldier('A'))

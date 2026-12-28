@@ -34,7 +34,7 @@ Use this when a dialogue, a quest, a trap or a spell wants to know whether someb
    const { success } = ctx.skillCheck(ctx.self, 'sense-motive', 12)
    ```
 
-   The result also has `natural`, `bonus`, `total`, `dc` and `parts`. Options: `target` (the other side), `tags`, and `unseen: true` for a roll that nobody should hear of.
+   The result also has `natural`, `bonus`, `total`, `dc` and `parts`. Options: `target` (the other side), `tags`, `unseen: true` for a roll that nobody should hear of, and `twenty: true` or `one: true` if a natural 20 always succeeds or a natural 1 always fails. The command `check` takes these two as well.
 
 3. To show the bonus before anyone decides, read `w.stat(actor, 'skill.bluff')`: `total`, and `parts` for where it comes from.
 

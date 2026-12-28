@@ -100,7 +100,7 @@ What `happened:` and `since:` can ask for. `with:` compares fields; a group stan
 | `talk` | dialogue: dialogue, who: text, player: text | A conversation began. |
 | `said` | dialogue: dialogue, node: text | A node was entered. "open" and "locked" list the options that were shown, "lines" what was said. |
 | `chosen` | option: text, dialogue: dialogue, who: text, player: text | An option was picked. |
-| `check` | check: text, skill: text, roller: text, success: flag | A roll in a conversation. |
+| `check` | check: text, skill: text, roller: text, success: flag, critical?: text | A roll in a conversation. "critical" is success or failure, if a natural 20 or 1 led to an outcome of its own. |
 | `left` | dialogue: dialogue, early: flag | A conversation ended. |
 | `gained` | item: item, count: number | The player has more of an item than at the last commit. |
 | `lost` | item: item, count: number | The player has less of an item than at the last commit. |
@@ -225,6 +225,8 @@ Exactly one way on: `to`, `leave: true`, `check` or `then`.
 | `tags` |  | list of text |  |
 | `success` | needed | text | The node it goes on with. |
 | `failure` | needed | text | The node it goes on with. A failure has to lead somewhere too. |
+| `critical-success` |  | text | The node it goes on with after a natural 20, which then always succeeds. Without it, a 20 is only a high roll. |
+| `critical-failure` |  | text | The node it goes on with after a natural 1, which then always fails. Without it, a 1 is only a low roll. |
 | `who` |  | main, speaker, best, player | Who rolls. Without it, the setting who-rolls decides. |
 | `worth` |  | number | What a success is worth to the game, such as in experience. 1 is the usual, 0 nothing. Normally 1. |
 

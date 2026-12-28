@@ -7,8 +7,8 @@ import {
 } from '@fukuro/crpg'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type AnyCommand, type Content, type GameState, leanOf, type Lean } from '@fukuro/rules'
-import type { CheckView, Effect, Game, Json, JournalEntry, OptionView, OutsideEvent, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
+import { BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type AnyCommand, type Content, type GameState, type Roll, leanOf, type Lean } from '@fukuro/rules'
+import type { CheckDef, CheckView, Effect, Game, Json, JournalEntry, OptionView, OutsideEvent, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
 import { actorOf, SIDE_COLORS } from '../game/looks.ts'
@@ -62,6 +62,11 @@ export type Aim =
   | { do: 'aid'; id: string }
   | { do: 'nothing'; id: string; because: string }
 type World = StoryWorld
+/** What a natural 1 and a natural 20 mean for the die: only where the author gave them an outcome of their own they are more than numbers. */
+const extremes = (check: CheckDef | undefined): Pick<Roll, 'one' | 'twenty' | 'threat'> => {
+  const twenty = check?.['critical-success'] !== undefined
+  return { one: check?.['critical-failure'] !== undefined, twenty, ...(twenty ? { threat: 20 } : {}) }
+}
 /** Beats of the clock in one second, at ordinary speed. */
 const BEATS = 10
 /** Of the way between the usual pace and the one of the player: how much of it one beat takes, up and down. And beats without danger before anybody hurries again. */
@@ -1169,19 +1174,23 @@ export class Tale {
     const who = this.creatureOf(String(event['roller']))
     if (!who || typeof event['natural'] !== 'number') return null
     const [natural, bonus, goal, good] = [event['natural'], Number(event['bonus']), Number(event['dc']), event['success'] === true]
-    return { who, target: null, kind: 'check', title: this.skillName(String(event['skill'])), natural, bonus, goal, against: 'DC', faces: facesOf({ goal, bonus, one: false, twenty: false }), good, word: good ? 'Success' : 'Failure' }
+    const word = good ? 'Success' : 'Failure'
+    return { who, target: null, kind: 'check', title: this.skillName(String(event['skill'])), natural, bonus, goal, against: 'DC', faces: facesOf({ goal, bonus, ...extremes(this.#checkOf(String(event['check']))) }), good, word: event['critical'] ? `Critical ${word.toLowerCase()}` : word }
   }
   skillName(skill: string): string {
     const name = checkKind(this.#o.content, skill)?.name ?? skill
     return name.charAt(0).toUpperCase() + name.slice(1)
   }
+  #checkOf(option: string): CheckDef | undefined {
+    return this.story.content.option(option)?.option.check ?? this.talk?.extra.find((e) => e.option.id === option)?.option.check
+  }
   /** The die before it is thrown, one bonus after the other. */
   coatsOf(option: OptionView, roller: string): Coat[] | null {
     const { talk } = this
-    const home = this.story.content.option(option.id)?.option.check ?? talk?.extra.find((e) => e.option.id === option.id)?.option.check
+    const home = this.#checkOf(option.id)
     if (!talk || !home || !option.check || option.check.bonus === undefined) return null
     const { total, parts } = partsOfCheck(talk.draft.world, this.#o.content, { skill: home.skill, dc: home.dc, tags: home.tags, roller, against: talk.view.voice })
-    return coats(parts, { goal: home.dc, bonus: total, one: false, twenty: false })
+    return coats(parts, { goal: home.dc, bonus: total, ...extremes(home) })
   }
   /** Who may roll, the best one first. */
   rollers(check: CheckView): { roller: string; chance?: number; bonus?: number; because?: string }[] {

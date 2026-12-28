@@ -36,9 +36,17 @@ export interface CheckRequest {
   /** Who is on the other side. */
   against: string | null
   attempt: number
+  /** The author has an outcome of its own for a natural 1, or for a natural 20. Then a 1 always fails, and a 20 always succeeds. */
+  one: boolean
+  twenty: boolean
   /** With fixed dice: roll with this and leave your own dice alone. Null: roll as usual. */
   seed: number | null
 }
+type Goal = Pick<CheckRequest, 'dc' | 'one' | 'twenty'>
+/** Whether a d20 is enough. For hosts without rules of their own. */
+export const beats = ({ dc, one, twenty }: Goal, natural: number, bonus: number): boolean => (one && natural === 1 ? false : twenty && natural === 20 ? true : natural + bonus >= dc)
+/** How many of the twenty faces are enough, from 0 to 1. */
+export const chanceOf = (goal: Goal, bonus: number): number => Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => beats(goal, n, bonus)).length / 20
 export type Outlook = { possible: true; bonus: number; chance: number } | { possible: false; because: string }
 export interface Question { id: string; text: string; options: { id: string; text: string }[] }
 export type CheckOutcome<W> =
