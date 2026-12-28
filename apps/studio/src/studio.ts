@@ -769,11 +769,19 @@ export class Studio {
     let scene: Scene
     try { scene = this.#whole(chosen) } catch (error) { return this.say((error as Error).message, true) }
     const prepared = prepare(scene, content, { seed, karmic: this.settings.karmic })
+    this.#chosen = chosen === this.editor.scene ? null : chosen
     // A scene one can leave goes on after its fight.
     if (!this.walks(scene) && !isDirected(scene) && scene.passages.length === 0) return this.#begin(prepared, scene)
     this.#at(scene)
     this.#open({ scene, ids: prepared.ids, state: prepared.state, portraits: portraitsOf(scene, prepared.ids) }, {})
   }
+  /** Plays once more from where Play began, with new dice, also when the party is in another scene by now. The hero whom the player has made stays. */
+  replay(): void {
+    this.recorder.crumb('Restart')
+    this.play(undefined, this.#chosen ?? this.editor.scene)
+  }
+  /** What was played last, if it is not simply the scene in the editor. */
+  #chosen: Scene | null = null
   /** Whether a scene is played as a story, and not as one fight. */
   /** Whether Play begins with walking around, and not with initiative. */
   walks(scene: Scene): boolean { return scene.begins === 'walking' || this.hasStory(scene) }
@@ -1048,6 +1056,7 @@ export class Studio {
   /** `saved` and `base`: how the scene is in its file, if there are changes already. */
   #openInEditor(scene: Scene, file: string | null, saved = scene, base = file === null ? null : this.#markOf(file)): void {
     this.making?.cancel()
+    this.#chosen = null
     this.draft.base = base
     this.conflict = null
     this.editor.open(scene, file, saved)
