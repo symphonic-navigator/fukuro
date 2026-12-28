@@ -10,12 +10,14 @@ import { lookOfKind } from '../game/looks.ts'
 import { content, type Studio } from '../studio.ts'
 import { personOf } from '../ui/people.tsx'
 import { Snapshot } from '../ui/Snapshot.tsx'
+import { CoatedDie } from '../ui/Dice.tsx'
 import { triedOn } from './gear.ts'
 import { Land } from './Land.tsx'
 import { leanIn } from './look.ts'
 import { Mirror } from './Mirror.tsx'
 import { FaceOf, Foot } from './parts.tsx'
 import { partyOf, sheetOf } from './sheets.ts'
+import { handOf } from './talk.ts'
 import { Who } from './Who.tsx'
 
 export function hostOf(studio: Studio): PageHost {
@@ -29,6 +31,13 @@ export function hostOf(studio: Studio): PageHost {
     foot: () => <Foot studio={studio} plain />,
     who: (keep) => <Who studio={studio} keep={keep} />,
     figure: () => <Mirror studio={studio} id={studio.desk!.selected!} {...triedOn(studio)} />,
+    die(answer) {
+      const { tale } = studio
+      const option = tale?.talk?.view.options.find((it) => it.id === answer)
+      const hand = option && handOf(tale!, option)
+      const coats = option && hand ? tale!.coatsOf(option, hand) : null
+      return coats && <CoatedDie coats={coats} certain />
+    },
     lines: (at, about) => studio.backstage.lines(at, about),
     creature: (key) => <Snapshot key={key} plain className="g-beast-picture" wish={() => { const look = lookOfKind(content, studio.session!.snapshot.state, key); return look && { look, pixels: 288 } }} />,
     land: (props) => (studio.tale?.map ? <Land studio={studio} {...props} /> : null),
@@ -36,8 +45,8 @@ export function hostOf(studio: Studio): PageHost {
     pad: studio.pad.type,
   }
 }
-/** `instead`: our page, if this one of the game breaks. */
-export function PartPage({ studio, id, part, instead }: { studio: Studio; id: string; part: Part; instead?: ReactNode }) {
+/** `instead`: our page, if this one of the game breaks. `picked`: what is chosen here, if it is not the business of the desk. */
+export function PartPage({ studio, id, part, instead, picked }: { studio: Studio; id: string; part: Part; instead?: ReactNode; picked?: { chosen: string | null; choose(key: string | null): void } }) {
   // A new object each time: faces, lines and hints have to be asked again when the game has changed.
   const version = studio.version()
   const host = useMemo(() => hostOf(studio), [studio, version])
@@ -46,11 +55,11 @@ export function PartPage({ studio, id, part, instead }: { studio: Studio; id: st
   const { data, orders } = sheetOf(studio, part.id, party)
   const Show = part.show
   // The page of a mod breaks: then that of the game shows, and if that breaks too, ours.
-  const under = part.below ? <PartPage studio={studio} id={id} part={part.below} instead={instead} /> : instead
+  const under = part.below ? <PartPage studio={studio} id={id} part={part.below} instead={instead} {...(picked ? { picked } : {})} /> : instead
   return (
     <PageHosts value={host}>
       <Safe name={`the part "${part.id}"`} calls={studio.backstage.calls} instead={under ?? <div className="g-page" data-page="broken"><section className="g-scroll"><p>This page has broken off. The game goes on without it.</p></section><Foot studio={studio} plain /></div>}>
-        <Show data={data} orders={orders} game={studio.backstage.view()} party={party} selected={id} select={(to) => desk.select(to)} open={(page) => goTo(studio, page)} chosen={desk.chosen} choose={(key) => desk.choose(key)} change={studio.backstage.change} every={studio.backstage.every} />
+        <Show data={data} orders={orders} game={studio.backstage.view()} party={party} selected={id} select={(to) => desk.select(to)} open={(page) => goTo(studio, page)} chosen={picked ? picked.chosen : desk.chosen} choose={picked?.choose ?? ((key) => desk.choose(key))} change={studio.backstage.change} every={studio.backstage.every} />
       </Safe>
     </PageHosts>
   )
