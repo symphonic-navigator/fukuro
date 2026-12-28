@@ -1,0 +1,172 @@
+// What is always on the screen, ready to be shown: the party, the order of turns, the action bar and the quest.
+// Like the pages of the book, these pieces never see the Studio: docs/cookbook/hand-a-page-over.md
+import { plightOf, plightWords, settingsOf, steeredBy, type Ability } from '@fukuro/crpg'
+import type { BarPart, BarThing, Hero, Pages, PartyFace, PersonPlight, TurnFace } from '@fukuro/game'
+import { currentActor, isOpen, look, openPicks, progressOf, type Content, type GameState, type World } from '@fukuro/rules'
+import type { JournalEntry } from '@fukuro/story'
+import { goTo } from '../game/book.ts'
+import { colorOf } from '../game/looks.ts'
+import { symbolOf, symbolOfEffect } from '../game/symbols.ts'
+import type { Tale } from '../story/tale.ts'
+import type { Studio } from '../studio.ts'
+
+export const ACTIONS = [['standard', 'Standard'], ['move', 'Move'], ['swift', 'Swift']] as const
+
+/** What there is to choose for a hero, or null. */
+export function growthOf(w: World, id: string): string | null {
+  const creature = w.state.creatures[id]!
+  if (creature.dead || creature.progressions.length === 0 || !w.state.party.some((m) => m.creature === id)) return null
+  return progressOf(w, id).ready > 0 ? 'a level is ready' : isOpen(openPicks(w, id)) ? 'something is still to be chosen' : null
+}
+interface Known { hp: number; maxHp: number; up: boolean; color: string; growth: string | null; plight: PersonPlight | null }
+/** Reading a creature costs a little, and the pieces are drawn often. They are only read again when something has changed. */
+const known = new WeakMap<GameState, Map<string, Known>>()
+function knownOf({ tale }: Studio, state: GameState, content: Content, id: string): Known {
+  let all = known.get(state)
+  if (!all) known.set(state, (all = new Map()))
+  let it = all.get(id)
+  if (!it) all.set(id, (it = look(state, content, (w): Known => {
+    const plight = plightOf(w, id, tale ? settingsOf(tale.deps).held : undefined)
+    return {
+      hp: w.hp(id), maxHp: w.stat(id, 'hp').total, up: w.isUp(id), color: colorOf(w, w.state.creatures[id]!), growth: growthOf(w, id),
+      plight: plight && { kind: plight.kind ?? 'confused', name: plight.name, text: plight.text, left: plight.left, words: plightWords(w, plight), ...symbolOfEffect(plight.feature, true, content) },
+    }
+  })))
+  return it
+}
+/** The faces of the party, on the road and in a fight. */
+export function facesOf(studio: Studio, heroes: readonly Hero[]): Pages['party'] {
+  const { tale, commander: leads, desk: open, session, stage } = studio
+  const [commander, desk] = [leads!, open!]
+  const { content, snapshot: { state, shown, busy } } = session!
+  const road = desk.onTheRoad ? tale : null
+  const { encounter } = shown
+  const current = encounter ? currentActor(encounter) : null
+  const { actor, group } = commander
+  const wanted = road?.deed ? road.targets() : []
+  const aimedAt = (id: string): boolean => (road ? wanted.includes(id) : commander.aimsAt(id))
+  const faceOf = (hero: Hero): PartyFace => {
+    const { id } = hero
+    const { plight, growth } = knownOf(studio, shown, content, id)
+    const aimed = aimedAt(id)
+    const ready = !road && group.includes(id) && id !== actor
+    const waits = road !== null && (road.isAlone(id) || road.isAway(id))
+    const leading = road?.leader === id
+    const turn = state.encounter?.turns[id]
+    const begun = id === actor || (state.encounter?.waiting.includes(id) ?? false)
+    return {
+      ...hero, aimed, ready, waits, leads: leading, selected: id === desk.selected, acting: !road && busy && id === current,
+      note: road ? (aimed ? `${road.deed!.ability.name} for ${hero.name}` : road.isAway(id) ? 'Waits somewhere else' : waits ? 'Waits here' : leading ? 'Goes first, and does the talking' : null) : aimed ? 'Aim at them' : ready ? 'Can act now' : null,
+      left: road || !group.includes(id) ? null : ACTIONS.map(([cost, name]) => ({ cost, name, spent: begun && turn !== undefined && turn[cost] < 1 })),
+      plight, growth,
+    }
+  }
+  return {
+    data: { people: heroes.map(faceOf), fight: !road },
+    orders: {
+      press(id) {
+        if (!heroes.some((it) => it.id === id)) return
+        if (aimedAt(id)) { if (road) void road.turnTo({ do: 'aid', id }); else commander.clickOn(id) }
+        else if (road && id === desk.selected) stage?.focus(id)
+        else desk.select(id)
+      },
+      open(id) { if (road ? !road.deed && !road.strike : !aimedAt(id)) { if (id !== desk.selected) desk.select(id); desk.open('hero') } },
+    },
+  }
+}
+/** Whoever comes next. Those who can act in any order they like are together. */
+export function turnsOf(studio: Studio): Pages['turns'] {
+  const commander = studio.commander!
+  const { content, snapshot: { shown } } = studio.session!
+  const encounter = shown.encounter
+  if (!encounter) return { data: { round: 0, surprise: false, blocks: [] }, orders: { press() {}, point() {}, look() {} } }
+  const current = currentActor(encounter)
+  const { group } = commander
+  const entries = encounter.order.filter((e) => shown.creatures[e.creature])
+  // Whoever goes on now moves to the front of the order; on the screen everybody of the group keeps their place.
+  const joined = entries.filter((e) => group.includes(e.creature)).sort((a, b) => b.initiative - a.initiative || a.creature.localeCompare(b.creature))
+  const first = entries.find((e) => group.includes(e.creature))?.creature
+  const blocks = entries.flatMap(({ creature: id }) => (!group.includes(id) ? [[id]] : id === first ? [joined.map((e) => e.creature)] : []))
+  const faceOf = (id: string): TurnFace => {
+    const { name, dead, side } = shown.creatures[id]!
+    const { hp, maxHp, up, color, plight } = knownOf(studio, shown, content, id)
+    return { id, name, hp, maxHp, health: Math.max(0, Math.min(1, hp / Math.max(1, maxHp))), up, dead, mine: side === 'heroes', color, plight, current: id === current, aimed: commander.aimsAt(id) }
+  }
+  return {
+    data: { round: encounter.round, surprise: encounter.surprise, blocks: blocks.map((ids) => ids.map(faceOf)) },
+    orders: {
+      press(id) { if (commander.aimsAt(id)) commander.clickOn(id); else { studio.inspect(id); studio.stage?.focus(id) } },
+      point(id) { if (id === null) commander.point(null); else commander.pointAt(id) },
+      look: (id) => studio.lookClosely(id),
+    },
+  }
+}
+
+/** The one the player follows, or else the most important open one, so that nobody has to look it up. */
+export const questNow = (tale: Tale): JournalEntry | null => tale.following ?? tale.journal.filter((q) => q.status === 'active').sort((a, b) => Number(b.main) - Number(a.main))[0] ?? null
+export function questOf(studio: Studio): Pages['quest'] {
+  const { tale } = studio
+  const quest = tale ? questNow(tale) : null
+  return {
+    data: { quest: quest && { id: quest.quest, name: quest.name, main: quest.main, next: quest.objectives.find((o) => o.status === 'open')?.text ?? null }, followed: quest !== null && tale!.following?.quest === quest.quest },
+    orders: {
+      open() { if (quest) { goTo(studio, 'journal'); studio.desk?.choose(quest.quest) } },
+      way() {
+        const [pointer, stage] = [tale?.pointer, studio.stage]
+        if (!pointer || !stage) return null
+        const { from, toward, left } = pointer
+        const [a, b] = [stage.toScreen(from), stage.toScreen({ x: from.x + toward[0], y: from.y + toward[1], height: from.height ?? 0 })]
+        return { feet: Math.max(5, Math.round(left) * 5), angle: Math.atan2(b.x - a.x, a.y - b.y) }
+      },
+    },
+  }
+}
+
+/** What is being aimed, on the road or in a fight. */
+function aimingOf({ tale, commander: leads, desk: open }: Studio, id: string): Pages['bar']['data']['aiming'] {
+  const [commander, desk] = [leads!, open!]
+  if (desk.onTheRoad) {
+    if (!tale) return null
+    const { deed, strike } = tale
+    const option = strike?.commander.aiming()?.option
+    const many = strike ? option?.kind === 'creatures' : deed !== null
+    const words = strike ? `${strike.ability.name}: ${many ? 'at whom' : 'where'}?` : deed ? `${deed.ability.name}: for whom?` : tale.armed ? 'Attack whom?' : null
+    const count = strike ? (option?.kind === 'creatures' ? option.count : 1) : deed?.count ?? 1
+    return words === null ? null : { words: `${words}${count > 1 ? ` ${tale.chosen} of ${count}` : ''}`, ready: tale.chosen > 0 }
+  }
+  const [aim, { armed, chosen }] = [commander.aiming(), commander]
+  if (!aim && !armed) return null
+  const name = aim ? aim.option.name : armed!.kind === 'delay' ? 'Act after whom?' : commander.kitOf(id).find((a) => commander.isArmed(a))?.name ?? 'Aim'
+  return { words: `${name}${aim?.option.kind === 'creatures' && aim.option.count > 1 ? `: ${chosen.length} of ${aim.option.count}` : ''}`, ready: aim?.option.kind === 'self' || chosen.length > 0 }
+}
+/** "8", or "8:2" inside of a group. */
+const placeOf = (key: string): { slot: number; i?: number } => { const [slot, i] = key.split(':').map(Number); return i === undefined ? { slot: slot! } : { slot: slot!, i } }
+/** The action bar of whoever is selected. */
+export function barOf(studio: Studio, hero: Hero): Pages['bar'] {
+  const { tale, commander: leads, desk: open, session } = studio
+  const [commander, desk] = [leads!, open!]
+  const { content, score, snapshot: { state, shown } } = session!
+  const { id } = hero
+  const mine = desk.onTheRoad || commander.actor === id
+  const thing = (ability: Ability, key: string): BarThing => {
+    const { slot, i } = placeOf(key)
+    return { id: key, name: ability.name, ...symbolOf(ability, state, content), left: ability.left, problem: ability.problem, on: ability.on === true, aimed: mine && desk.isAimed(ability), lit: desk.light?.slot === slot && desk.light.i === i }
+  }
+  const places = desk.cells(id).map((cell, slot): BarPart | null => (cell ? { ...thing(cell.front, `${slot}`), group: cell.group ? cell.all.map((it, i) => thing(it, `${slot}:${i}`)) : null, open: cell.group && desk.opened === slot } : null))
+  const current = shown.encounter ? currentActor(shown.encounter) : null
+  const options = mine && !desk.onTheRoad ? commander.options : null
+  return {
+    data: {
+      hero, mine, fight: !desk.onTheRoad, places, aiming: aimingOf(studio, id), plight: knownOf(studio, shown, content, id).plight, computer: steeredBy(shown, content, id) === 'ai',
+      actions: options && ACTIONS.map(([cost, name]) => ({ cost, name, spent: options.turn[cost] < 1 })),
+      turn: desk.onTheRoad || options ? null : score.playing ? 'The score plays' : current === id ? 'Acting' : `${current ? shown.creatures[current]?.name : 'Nobody'} acts`,
+    },
+    orders: {
+      press: (key) => desk.press(placeOf(key)),
+      explain(key) { const it = desk.abilityAt(placeOf(key)); if (it) desk.openAt(it) },
+      change: () => desk.change(),
+      confirm() { if (desk.onTheRoad) tale?.confirm(); else commander.confirm() },
+      cancel: () => void desk.unaim(true),
+    },
+  }
+}

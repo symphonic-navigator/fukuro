@@ -9,7 +9,7 @@ Use this to put names on the map of a scene, to say where a quest goes on, to la
 | `scenes/<scene>.yaml` | `landmarks`, `map`, `ground-name`, and `name` on floors, places and objects |
 | `stories/<name>/*.yaml` | `where` at the objectives of a quest |
 | `maps/<scene>.webp` | The picture under the map. `pnpm game . map-picture` takes it |
-| `apps/studio/src/ui/PlayerMap.tsx`, `player-map.css`, `apps/studio/src/gui/Quest.tsx` | Only for another look |
+| `apps/studio/src/ui/PlayerMap.tsx`, `player-map.css`, `apps/studio/src/gui/Quest.tsx`, `apps/studio/src/parts/quest.tsx` | Only for another look |
 
 ## Steps
 

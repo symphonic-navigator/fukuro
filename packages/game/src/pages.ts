@@ -56,6 +56,53 @@ export interface HeroLeaning {
   /** The word for it in the alignment, or null. */
   alignment: string | null
 }
+/** Something has taken hold of somebody: they do not do what the player wants. */
+export interface PersonPlight { kind: 'flees' | 'comes' | 'berserk' | 'serves' | 'befriended' | 'confused'; name: string; text: string; /** How long still. */ left: string; /** All of it in one line. */ words: string; glyph: string; color: string }
+/** One action of a turn. */
+export interface TurnAction { cost: 'standard' | 'move' | 'swift'; name: string; spent: boolean }
+/** One of the party, as they stand on the screen all the time. */
+export interface PartyFace extends Hero {
+  selected: boolean
+  /** Goes first, on the road. */
+  leads: boolean
+  /** Does not walk along: waits here or somewhere else. */
+  waits: boolean
+  /** Is doing something right now. */
+  acting: boolean
+  /** Can act now, together with whoever is acting. */
+  ready: boolean
+  /** A press aims at them. */
+  aimed: boolean
+  /** What a press does or where they are, or null. */
+  note: string | null
+  /** What is left of their turn, or null. */
+  left: readonly TurnAction[] | null
+  plight: PersonPlight | null
+  /** "a level is ready", or null. */
+  growth: string | null
+}
+/** Somebody in the order of turns. */
+export interface TurnFace { id: string; name: string; hp: number; maxHp: number; /** 0 to 1. */ health: number; up: boolean; dead: boolean; /** One of the heroes' side. */ mine: boolean; color: string; /** It is their turn. */ current: boolean; /** A press aims at them. */ aimed: boolean; plight: PersonPlight | null }
+/** A skill in the action bar. */
+export interface BarThing {
+  /** For the orders. */
+  id: string
+  name: string
+  glyph: string
+  color: string
+  /** Uses left, or null: nobody counts. */
+  left: number | null
+  /** Why not now, or null. */
+  problem: string | null
+  /** A stance that is on. */
+  on: boolean
+  /** It is being aimed. */
+  aimed: boolean
+  /** The light of the keys or the controller is on it. */
+  lit: boolean
+}
+/** A place of the action bar. In a group the one in front, and all of them in `group`. */
+export interface BarPart extends BarThing { group: readonly BarThing[] | null; open: boolean }
 /** A quest the player knows of. */
 export interface Quest {
   id: string
@@ -720,6 +767,79 @@ export interface Pages {
       rest(): void
       /** To the camp, or back from it. */
       visit(on: boolean): void
+    }
+  }
+  /** Always on the screen: the faces of the party. */
+  party: {
+    data: {
+      people: readonly PartyFace[]
+      fight: boolean
+    }
+    orders: {
+      /** Selects them. Looks at them if they are selected, and aims at them while something is being aimed. */
+      press(id: string): void
+      /** Their page in the book. */
+      open(id: string): void
+    }
+  }
+  /** Always on the screen in a fight: who comes next. */
+  turns: {
+    data: {
+      round: number
+      /** The round before the first one, for those who knew of the fight. */
+      surprise: boolean
+      /** Those in one block can act in any order they like. */
+      blocks: readonly (readonly TurnFace[])[]
+    }
+    orders: {
+      /** Aims at them, or shows who they are. */
+      press(id: string): void
+      /** The mouse is on them, or on nobody: the picture shows whom it is about. */
+      point(id: string | null): void
+      /** Everything the party knows about them. */
+      look(id: string): void
+    }
+  }
+  /** Always on the screen while the party walks around: the quest the player follows, or the most important one. */
+  quest: {
+    data: { quest: { id: string; name: string; main: boolean; /** What is to be done next, or null. */ next: string | null } | null; /** The player has chosen it. */ followed: boolean }
+    orders: {
+      /** The journal, at this quest. */
+      open(): void
+      /** How far it is, and in which direction on the screen: 0 is up, in radians. It changes with every step, so ask in `every`. Null: nobody knows. */
+      way(): { feet: number; angle: number } | null
+    }
+  }
+  /** Always on the screen: the action bar of whoever is selected. */
+  bar: {
+    data: {
+      hero: Hero
+      fight: boolean
+      /** They can act now. */
+      mine: boolean
+      /** Twelve places. Null: there is nothing in it. */
+      places: readonly (BarPart | null)[]
+      /** What is being aimed, and whether it can be done already. */
+      aiming: { words: string; ready: boolean } | null
+      /** What is left of the turn. Null: it is not theirs. */
+      actions: readonly TurnAction[] | null
+      /** Who acts instead, in words. Null: they do, or there is no fight. */
+      turn: string | null
+      plight: PersonPlight | null
+      /** The computer plays them. */
+      computer: boolean
+    }
+    orders: {
+      /** What a press on the place does: uses it, opens the group, aims. */
+      press(id: string): void
+      /** Its page in the book. */
+      explain(id: string): void
+      /** The page where the bar is changed. */
+      change(): void
+      /** Does what is being aimed. */
+      confirm(): void
+      /** Aims at nothing. */
+      cancel(): void
     }
   }
 }

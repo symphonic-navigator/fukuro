@@ -12,6 +12,7 @@ import { beastOf } from './beast.ts'
 import { gearOf } from './gear.ts'
 import { reactionsSheet } from './reactions.ts'
 import { heroPageOf } from './hero.ts'
+import { barOf, facesOf, questOf, turnsOf } from './screen.ts'
 import { skillsOf } from './skills.ts'
 import { spellsOf } from './spells.ts'
 import { talkOf } from './talk.ts'
@@ -39,6 +40,9 @@ const SIGNS: Partial<Record<Mark['kind'], GlyphName>> = { goal: 'star', person: 
 const KINDS: Record<Mark['kind'], string> = { goal: 'A quest goes on here', hero: 'One of you', person: 'Somebody you know of', object: '', camp: 'A place to rest', place: '', secret: 'You have found this', pile: 'Things on the ground', story: 'Worth a look', passage: 'The way to another place', landmark: '' }
 /** The name of a mark, for the page and for the land. */
 export const idOf = ({ kind, key }: Mark): string => `${kind} ${key}`
+
+/** One of the party. Whoever fights along without belonging to it is found as well. */
+const oneOf = ({ session, backstage }: Studio, party: readonly Hero[], id: string): Hero => party.find((it) => it.id === id) ?? heroOf(session!.snapshot.shown, backstage.everybody().find((it) => it.id === id)!, true)
 
 const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) => Pages[Id] } = {
   journal(studio) {
@@ -72,7 +76,11 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
       orders: { pick: (id) => map.choose(map.marks.find((it) => idOf(it) === id) ?? null), point: (x, y) => map.point(x, y), turnTo: (to) => map.turnTo(to), walk: () => void tale.goOnMap(), follow: () => tale.followMark() },
     }
   },
-  hero: (studio, party) => { const { shown } = studio.session!.snapshot; const id = studio.desk!.selected!; return heroPageOf(studio, party.find((it) => it.id === id) ?? heroOf(shown, studio.backstage.everybody().find((it) => it.id === id)!, true)) },
+  hero: (studio, party) => heroPageOf(studio, oneOf(studio, party, studio.desk!.selected!)),
+  party: (studio, party) => facesOf(studio, studio.desk!.party.map((id) => oneOf(studio, party, id))),
+  bar: (studio, party) => barOf(studio, oneOf(studio, party, studio.desk!.selected!)),
+  turns: turnsOf,
+  quest: questOf,
   gear: gearOf,
   goods: waresOf,
   talk: talkOf,

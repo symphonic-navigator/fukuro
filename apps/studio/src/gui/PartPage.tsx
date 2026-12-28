@@ -23,13 +23,14 @@ import { Who } from './Who.tsx'
 
 export function hostOf(studio: Studio): PageHost {
   return {
-    face(id, framed, whole) {
+    face(id, framed, whole, inside) {
       const { shown } = studio.session!.snapshot
       if (!shown.creatures[id]) return null
       const face = <FaceOf studio={studio} person={personOf(shown, id)} whole={whole} />
-      return framed ? <Frame kind="small" as="span" lean={leanIn(studio, id)}>{face}</Frame> : face
+      return framed ? <Frame kind="small" as="span" lean={leanIn(studio, id)}>{face}{inside}</Frame> : <>{face}{inside}</>
     },
     foot: () => <Foot studio={studio} plain />,
+    belt: () => null,
     who: (keep) => <Who studio={studio} keep={keep} />,
     figure: () => <Mirror studio={studio} id={studio.desk!.selected!} {...triedOn(studio)} />,
     leaning: (of) => <Lean {...of} />,
@@ -47,17 +48,25 @@ export function hostOf(studio: Studio): PageHost {
     pad: studio.pad.type,
   }
 }
-/** `instead`: our page, if this one of the game breaks. `picked`: what is chosen here, if it is not the business of the desk. */
-export function PartPage({ studio, id, part, instead, picked }: { studio: Studio; id: string; part: Part; instead?: ReactNode; picked?: { chosen: string | null; choose(key: string | null): void } }) {
+export interface PartPageProps {
+  studio: Studio; id: string; part: Part
+  /** Our page, if this one of the game breaks. */
+  instead?: ReactNode
+  /** What is chosen here, if it is not the business of the desk. */
+  picked?: { chosen: string | null; choose(key: string | null): void }
+  /** What the program draws only here. */
+  host?: Partial<PageHost>
+}
+export function PartPage({ studio, id, part, instead, picked, host: more }: PartPageProps) {
   // A new object each time: faces, lines and hints have to be asked again when the game has changed.
   const version = studio.version()
-  const host = useMemo(() => hostOf(studio), [studio, version])
+  const host = useMemo(() => ({ ...hostOf(studio), ...more }), [studio, version, more])
   const desk = studio.desk!
   const party = partyOf(studio)
   const { data, orders } = sheetOf(studio, part.id, party)
   const Show = part.show
   // The page of a mod breaks: then that of the game shows, and if that breaks too, ours.
-  const under = part.below ? <PartPage studio={studio} id={id} part={part.below} instead={instead} {...(picked ? { picked } : {})} /> : instead
+  const under = part.below ? <PartPage studio={studio} id={id} part={part.below} instead={instead} {...(picked ? { picked } : {})} {...(more ? { host: more } : {})} /> : instead
   return (
     <PageHosts value={host}>
       <Safe name={`the part "${part.id}"`} calls={studio.backstage.calls} instead={under ?? <div className="g-page" data-page="broken"><section className="g-scroll"><p>This page has broken off. The game goes on without it.</p></section><Foot studio={studio} plain /></div>}>

@@ -1,41 +1,12 @@
-// What several screens of the game are made of: the faces of the party, and the line at the bottom that says what the buttons do.
+// What several screens of the game are made of: the face of somebody, and the line at the bottom that says what the buttons do.
 import { FORMATIONS } from '@fukuro/crpg'
-import { Bar, CostMark, Frame, Glyph, Hints, Portrait, type Control, type Hint, type Mark } from '@fukuro/ui'
+import { Hints, Portrait, type Control, type Hint } from '@fukuro/ui'
 import type { ReactNode } from 'react'
 import type { Studio } from '../studio.ts'
-import { healthColor, personOf, pictureOf, plightFor, type Person } from '../ui/people.tsx'
-import { leanIn } from './look.ts'
+import { pictureOf, type Person } from '../ui/people.tsx'
 
 /** The face of somebody in the game, as large as its place. */
 export const FaceOf = ({ studio, person, whole = false }: { studio: Studio; person: Person; whole?: boolean }) => <span className="g-face" data-down={!person.up || undefined}><Portrait face={person.face} picture={pictureOf(studio, person, whole)} name="" back={person.back} /></span>
-
-export interface HeroCardProps {
-  studio: Studio; id: string; on?: boolean | undefined; large?: boolean | undefined; acting?: boolean | undefined; ready?: boolean | undefined; aimed?: boolean | undefined; note?: string | undefined
-  /** What is left of the turn. */
-  left?: { cost: Mark; spent: boolean }[] | undefined
-  /** Waits somewhere, and does not walk along. */
-  waits?: boolean | undefined
-  onPress(): void; onOpen?: (() => void) | undefined
-}
-/** Picture, name and health of one of the party. */
-export function HeroCard({ studio, id, on, large, acting, ready, aimed, note, left, waits, onPress, onOpen }: HeroCardProps) {
-  const person = personOf(studio.session!.snapshot.shown, id)
-  const share = person.hp / Math.max(1, person.max)
-  const plight = plightFor(studio, studio.session!.snapshot.shown, id)
-  return (
-    <button type="button" className="g-hero" data-person={id} data-on={on || undefined} data-large={large || undefined} data-acting={acting || undefined} data-ready={ready || undefined} data-aimed={aimed || undefined} data-waits={waits || undefined} data-plight={plight?.kind ?? (plight ? 'confused' : undefined)} onClick={onPress} onDoubleClick={onOpen} title={plight ? plight.words : note}
-      aria-pressed={on ?? false} aria-label={`${person.name}, ${person.dead ? 'dead' : `${person.hp} of ${person.max} hit points`}${acting ? ', acting' : ready ? ', can act now' : ''}${plight ? `. ${plight.words}` : ''}`}>
-      <Frame kind="small" as="span" lean={leanIn(studio, id)}><FaceOf studio={studio} person={person} />
-        {person.effects.length > 0 && <span className="g-hero-effects">{person.effects.slice(0, 4).map((e, i) => <Glyph key={i} name={e.glyph} color={e.color} title={e.name} size={17} />)}</span>}
-        {person.level && <span className="g-hero-level"><Glyph name="grow" title={person.level} size={18} /></span>}
-        {left && <span className="g-hero-left">{left.map((it, i) => <CostMark key={i} cost={it.cost} spent={it.spent} />)}</span>}
-      </Frame>
-      <span className="g-hero-name">{person.name}</span>
-      <Bar value={share} color={share > 0.5 ? undefined : healthColor(share)} />
-      {plight && <span className="g-hero-plight"><b>{plight.name}</b><small>{plight.left}</small></span>}
-    </button>
-  )
-}
 
 /** How the others walk behind whoever goes first, who is the big dot. */
 export function Shape({ formation, on }: { formation: string; on?: boolean }) {
