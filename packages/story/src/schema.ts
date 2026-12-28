@@ -446,6 +446,8 @@ export const SettingsSchema = z.strictObject({
   'npcs-killable': z.boolean().default(true),
   /** For the game: whether a fight can kill somebody of the party. Otherwise they get up after it with an injury, and only the story lets them die. */
   'heroes-killable': z.boolean().default(false),
+  /** For the game: fear, sleep, paralysis and whatever else holds somebody of the party ends with the fight, or runs on until its time is over. */
+  held: z.enum(['end', 'run-on']).default('end'),
   /** Options whose condition is not met: hidden, grey, or grey with the reason. */
   'unavailable-options': z.enum(UNAVAILABLE).default('explain'),
   /** Shows the label of an option. */

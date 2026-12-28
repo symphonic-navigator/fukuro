@@ -1,9 +1,9 @@
 // Who notices whom, who walks their rounds, and who comes to a fight. The distances come from the scene, the rest from the rulebook.
 import { describe, expect, it } from 'vitest'
 import { change, currentActor, execute, look, rest, type AnyCommand, type GameState } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
-import { act, beginFight, endFight, fightRound, groundOf, isFoe, nearDanger, openStory, prepare, roundOf, SceneSchema, sceneWorld, stanceOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
+import { hero, rulesContent } from '@fukuro/rules-data'
+import { loadDefinitions, loadRules } from '@fukuro/rules-data/node'
+import { act, beginFight, endFight, fightRound, groundOf, isFoe, isHold, nearDanger, openStory, prepare, roundOf, SceneSchema, sceneWorld, stanceOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const footprint = (asset: string): Footprint => ({ blocks: asset === 'wall' ? 'sight' : asset === 'crate' ? 'movement' : 'none', x: 0.5, y: 0.5, ...(asset === 'lamp' ? { light: 20 } : {}) })
@@ -356,6 +356,48 @@ describe('whoever falls', () => {
     const story = openStory(content, { definitions: [{ data: { id: 'character.mira', summary: 'A fighter.', name: 'Mira' } }] })
     expect(story.content.settings['heroes-killable']).toBe(false)
     expect(story.host.setFate(t.world, 'character.mira', 'dead').game.creatures[t.id('mira')]!.dead).toBe(true)
+  })
+})
+
+describe('what holds somebody after a fight', () => {
+  type Play = ReturnType<typeof play>
+  const cast = { creatures: [mira([4, 5]), pell([6, 5]), { key: 'dog', monster: 'creature.dog', side: 'heroes', belongsTo: 'mira', at: [4, 7] }, goblin('gob', [8, 5])] }
+  const minutes = { duration: { minutes: 5 } } as const
+  const won = (state: GameState): GameState => ({ ...state, encounter: { ...state.encounter!, winner: 'heroes', outcome: 'victory' } })
+  const under = (t: Play, state: GameState, spells: Record<string, string[]>, more: object = minutes) => change(won(state), content, (w) => { for (const [key, features] of Object.entries(spells)) for (const f of features) w.applyFeature(t.id(key), f, { source: t.id('gob'), ...more }) }).state
+  const has = (t: Play, state: GameState, key: string, ...features: string[]) => look(state, content, (w) => features.filter((f) => w.has(t.id(key), f)))
+  it('is over: sleep, paralysis, webs, nausea, for pets too', () => {
+    const t = play(cast)
+    const { game } = endFight(t.world, under(t, t.fight(['gob']).state, { mira: ['feature.asleep', 'feature.webbed'], pell: ['feature.held', 'feature.nauseated', 'feature.knocked-out'], dog: ['feature.paralyzed'] }), t.deps)
+    expect(has(t, game, 'mira', 'feature.asleep', 'feature.webbed')).toEqual([])
+    expect(has(t, game, 'pell', 'feature.held', 'feature.nauseated', 'feature.knocked-out')).toEqual([])
+    expect(has(t, game, 'dog', 'feature.paralyzed')).toEqual([])
+    expect(look(game, content, (w) => ['mira', 'pell', 'dog'].map((key) => w.rule(t.id(key), 'can-act') && w.rule(t.id(key), 'can-move')))).toEqual([true, true, true])
+  })
+  it('what only weakens or hurts goes on, and so does a blessing', () => {
+    const t = play(cast)
+    const { game } = endFight(t.world, under(t, t.fight(['gob']).state, { mira: ['feature.blinded', 'feature.entangled', 'feature.bless'] }), t.deps)
+    expect(has(t, game, 'mira', 'feature.blinded', 'feature.entangled', 'feature.bless')).toHaveLength(3)
+  })
+  it('what has no end of its own stays, and an enemy who is left sleeps on', () => {
+    const t = play(cast)
+    const f = t.fight(['gob'])
+    const { game } = endFight(t.world, under(t, under(t, f.state, { gob: ['feature.asleep'] }), { mira: ['feature.paralyzed'] }, {}), t.deps)
+    expect(has(t, game, 'mira', 'feature.paralyzed')).toHaveLength(1)
+    expect(has(t, game, 'gob', 'feature.asleep')).toHaveLength(1)
+  })
+  it('is read from the rules of a condition, and fear says so with its tag', () => {
+    const own = rulesContent([...loadDefinitions(),
+      { data: { id: 'feature.shaky', name: 'Shaky', kind: 'condition', tags: ['fear'], modifiers: [{ stat: 'attack', value: -2 }] } },
+      { data: { id: 'feature.stone', name: 'Stone', kind: 'condition', tags: ['lasting'], rules: [{ rule: 'can-act', set: false }] } },
+      { data: { id: 'feature.vow', name: 'Vow', kind: 'spell-effect', rules: [{ rule: 'can-attack', set: false }] } },
+    ])
+    expect(look(play(cast).world.game, own, (w) => ['feature.shaky', 'feature.stone', 'feature.vow', 'feature.asleep', 'feature.blinded', 'feature.injured'].filter((f) => isHold(w, f)))).toEqual(['feature.shaky', 'feature.asleep'])
+  })
+  it('runs on if the game wants that', () => {
+    const t = play(cast, { settings: { held: 'run-on' } })
+    const { game } = endFight(t.world, under(t, t.fight(['gob']).state, { mira: ['feature.asleep'] }), t.deps)
+    expect(has(t, game, 'mira', 'feature.asleep')).toHaveLength(1)
   })
 })
 

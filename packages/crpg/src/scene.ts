@@ -9,7 +9,7 @@ import { MusicAreaSchema, SceneMusicSchema } from './music.ts'
 import { TriggerSchema } from './triggers.ts'
 import { ParamValuesSchema } from './params.ts'
 import { SceneShowSchema } from './shows.ts'
-import { helpUp, joinParty, leaveParty, purseOf } from './party.ts'
+import { freeAll, helpUp, joinParty, leaveParty, purseOf } from './party.ts'
 
 const Where = z.tuple([z.number(), z.number()])
 /** Feet above the ground. Whatever says nothing stands on the lowest floor. */
@@ -520,6 +520,7 @@ export function prepareNext(scene: Scene, before: GameState, ids: Record<string,
     }
     w.touch()
     helpUp(w, [...party])
+    freeAll(w, [...party])
     if (options.rest && party.size > 0) rest(w, [...party])
     return place(w, scene, content, staying)
   })
