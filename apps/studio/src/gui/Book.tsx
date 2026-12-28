@@ -1,4 +1,4 @@
-// The book: map, journal, hero, gear, skills and camp, as pennants above one frame. Which chapter is open, and how one turns the page: game/book.ts.
+// The book: map, journal, hero, gear, skills, spells and camp, as pennants above one frame. Which chapter is open, and how one turns the page: game/book.ts.
 // To add a chapter or something on a page: docs/cookbook/add-a-hero-page.md.
 import { Cap, Frame, Glyph } from '@fukuro/ui'
 import type { ComponentType } from 'react'
@@ -11,9 +11,10 @@ import { HeroPage } from './HeroPage.tsx'
 import { JournalPage } from './JournalPage.tsx'
 import { MapPage } from './MapPage.tsx'
 import { SkillsBar, SkillsPage } from './SkillsPage.tsx'
+import { SpellsPage } from './SpellsPage.tsx'
 
 export interface PageProps { studio: Studio; /** The hero the page is about. */ id: string }
-const VIEWS: Record<ChapterId, ComponentType<PageProps>> = { map: MapPage, journal: JournalPage, hero: HeroPage, gear: GearPage, skills: SkillsPage, camp: CampPage }
+const VIEWS: Record<ChapterId, ComponentType<PageProps>> = { map: MapPage, journal: JournalPage, hero: HeroPage, gear: GearPage, skills: SkillsPage, spells: SpellsPage, camp: CampPage }
 
 export function Book({ studio }: { studio: Studio }) {
   const chapter = openChapter(studio)

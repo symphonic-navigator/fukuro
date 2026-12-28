@@ -12,13 +12,13 @@ import { playFile } from '../sound.ts'
 import { content, type Sitter, type Studio } from '../studio.ts'
 import { signed } from '../ui/parts.tsx'
 import { after } from './after.ts'
+import { LetterBoard } from './Asking.tsx'
 import { Colors } from './Colors.tsx'
 import { Foot } from './parts.tsx'
 import { PhotoStudio } from './PhotoStudio.tsx'
 import { Gui } from './World.tsx'
 
 const TABS: { id: 'looks' | 'face' | 'body' | 'calling' | 'scores' | 'portrait' | 'name'; name: string; glyph: GlyphName; near?: 'face' | 'body' }[] = [{ id: 'looks', name: 'Looks', glyph: 'mirror' }, { id: 'face', name: 'Face', glyph: 'head', near: 'face' }, { id: 'body', name: 'Body', glyph: 'person', near: 'body' }, { id: 'calling', name: 'Calling', glyph: 'star', near: 'body' }, { id: 'scores', name: 'Scores', glyph: 'power' }, { id: 'portrait', name: 'Portrait', glyph: 'camera' }, { id: 'name', name: 'Name', glyph: 'scroll' }]
-const BOARD = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ-']
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 interface PageProps { studio: Studio; making: Making }
 
@@ -199,13 +199,7 @@ function Name({ studio, making }: PageProps) {
     <>
       <div className="g-letters">
         <input type="text" data-first={picks ? undefined : ''} data-ui-skip={picks || undefined} value={choice.name} maxLength={LONGEST_NAME} aria-label="Name" placeholder="Name" autoComplete="off" spellCheck={false} onChange={(event) => making.set({ name: event.target.value })} />
-        {picks && (
-          <div className="g-board">
-            {BOARD.map((c, i) => <button type="button" key={c} data-first={i === 0 ? '' : undefined} data-deed="Write" onClick={() => making.letter(c)}>{making.begins ? c : c.toLowerCase()}</button>)}
-            <button type="button" className="wide" data-deed="Write" onClick={() => making.letter(' ')}>Space</button>
-            <button type="button" className="wide" data-deed="Delete" onClick={() => making.erase()}>Delete</button>
-          </div>
-        )}
+        {picks && <LetterBoard large={making.begins} onLetter={(c) => making.letter(c)} onErase={() => making.erase()} />}
       </div>
       {voices.length > 0 && <Choice name="Voice" value={capital((choice.looks.voice || voices[0]!).slice('hero-'.length))} turn={(by) => say(after(voices, choice.looks.voice, by))} />}
       <button type="button" hidden data-ui-key="y" data-ui-words="Another name" onClick={() => making.anotherName()} />

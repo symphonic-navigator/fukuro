@@ -3,6 +3,7 @@
 @import '@fukuro/ui/skin.css';
 @import './gui/gui.css';
 @import './gui/goods.css';
+@import './gui/spells.css';
 
 @theme {
   --color-ground: #17100f;

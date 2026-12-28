@@ -118,7 +118,8 @@ export class Pilot {
     if (own.used) this.#byKeys = false
     const byKeys = this.#byKeys && this.opens
     let fresh = false
-    if (own.used || (byKeys && !pad.active)) {
+    // Whoever puts the controller down and goes on with the keys sees keys, and can write in a field.
+    if (own.used || (byKeys && !(pad.active && pad.keys))) {
       if (!pad.active) this.#before.turn = ''
       fresh = !pad.active && byKeys && !this.#studio.desk?.light
       // A group was opened with the mouse, and now the keys or a controller go on in it.
@@ -430,7 +431,7 @@ export class Pilot {
   /** A page of the book. */
   #page(chapter: ChapterId): Layer {
     const desk = this.#studio.desk!
-    const people = chapter === 'hero' || chapter === 'gear' || chapter === 'skills'
+    const people = chapter === 'hero' || chapter === 'gear' || chapter === 'skills' || chapter === 'spells'
     const close = () => void goTo(this.#studio, null)
     const deeds: Deeds = {
       ...nothing, 'left-stick': { words: '', quiet: true }, 'right-stick': { words: 'Scroll', quiet: true }, dpad: { words: 'Choose' },

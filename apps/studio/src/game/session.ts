@@ -5,7 +5,7 @@ import {
 } from '@fukuro/rules'
 import { LikenessSchema, packed, readPictures, type Likeness, type Pictures } from '@fukuro/portraits'
 import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Intention, type Minds, type Said, type Thought } from '@fukuro/mind'
-import { describeAll, describeSaid, handOver, onTheWay, readBars, readMinds, refit, runUp, SceneSchema, tableOf, wentWell, throwsOf, type SceneTable, type Bar, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
+import { describeAll, describeSaid, handOver, onTheWay, readBars, readMinds, readSpellLists, refit, runUp, SceneSchema, tableOf, wentWell, throwsOf, type SceneTable, type Bar, type SpellList, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
@@ -40,7 +40,7 @@ export interface Snapshot {
 const LONGEST = 5000
 interface Film { events: GameEvent[]; after: GameState }
 
-export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, Bar>; portraits?: Record<string, Likeness>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Where they think: in a worker, or here. */ brain?: Brain }
+export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, Bar>; spellLists?: SpellList[]; portraits?: Record<string, Likeness>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Where they think: in a worker, or here. */ brain?: Brain }
 
 export class Session {
   readonly scene: Scene
@@ -49,6 +49,8 @@ export class Session {
   readonly content: Content
   /** Skill bars the player has changed, by creature. They are saved with the fight. */
   bars: Record<string, Bar>
+  /** Which spells everybody prepares, by names the player gave. Saved with the game. */
+  spellLists: SpellList[]
   /** Portraits by creature. They are saved with the fight. */
   portraits: Record<string, Likeness>
   #screen: Screen
@@ -85,12 +87,13 @@ export class Session {
   /** Waits for the end of an action that asks the player something. */
   #finished: ((events: GameEvent[]) => void) | null = null
 
-  constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {}, portraits = {}, minds = null, brain = brainHere(content) }: Beginning) {
+  constructor(content: Content, screen: Screen, { scene, ids, state, events = [], log = [], bars = {}, spellLists = [], portraits = {}, minds = null, brain = brainHere(content) }: Beginning) {
     // What it does on this thread can be traced as well.
     this.#brain = { muse: (seen) => this.watch({ type: 'think', actor: seen.me }, () => brain.muse(seen)) }
     this.#minds = minds
     this.#table = tableOf(scene, ids, content, DIFFICULTIES.normal, () => this.live())
     this.bars = bars
+    this.spellLists = spellLists
     this.portraits = portraits
     this.ids = ids
     this.scene = scene
@@ -448,7 +451,7 @@ export class Session {
   /** With `find`, the pictures of the portraits are written along, so the text is complete by itself. `at`: the file of the scene. If it is `filed` there just as it is played, the save does without it. */
   save(find: (id: string) => string | undefined = () => undefined, more: Record<string, unknown> = {}, played: PlayedGame = NO_GAME, at: { place: string | null; filed: boolean } = { place: null, filed: false }): string {
     const pictures = packed([...Object.values(this.portraits), ...this.scene.creatures.flatMap((c) => (c.portrait ? [c.portrait] : []))], find)
-    return JSON.stringify({ format: 'fukuro-studio-save', place: at.place, ...(at.filed ? {} : { scene: this.scene }), ids: this.ids, bars: this.bars, portraits: this.portraits, pictures, log: this.#now.log.slice(-300), minds: this.#minds, game: JSON.parse(saveGame(this.#now.state)), ...stamp(played), ...more })
+    return JSON.stringify({ format: 'fukuro-studio-save', place: at.place, ...(at.filed ? {} : { scene: this.scene }), ids: this.ids, bars: this.bars, spellLists: this.spellLists, portraits: this.portraits, pictures, log: this.#now.log.slice(-300), minds: this.#minds, game: JSON.parse(saveGame(this.#now.state)), ...stamp(played), ...more })
   }
 }
 
@@ -464,7 +467,7 @@ export function withPictures(text: string, find: (id: string) => string | undefi
 
 export type LoadedSession = ({ ok: true; notes: string[]; pictures: Pictures; /** What a story has saved along. */ tale?: unknown; /** The file of the scene, if the save knows it. */ place: string | null; /** The scene comes from the game and not from the save. */ filed: boolean; /** The folder of the story that is told. Undefined: that of the scene. */ told?: string } & Beginning) | { ok: false; problems: string[] }
 export function readSave(text: string, content: Content, played: PlayedGame = NO_GAME): LoadedSession {
-  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; portraits?: unknown; pictures?: unknown; game?: unknown; tale?: unknown; minds?: unknown; place?: unknown; told?: unknown }
+  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; spellLists?: unknown; portraits?: unknown; pictures?: unknown; game?: unknown; tale?: unknown; minds?: unknown; place?: unknown; told?: unknown }
   try {
     raw = JSON.parse(text)
   } catch {
@@ -491,5 +494,5 @@ export function readSave(text: string, content: Content, played: PlayedGame = NO
   const portraits = z.record(z.string(), LikenessSchema).safeParse(raw.portraits ?? {})
   const game = loadGame(JSON.stringify(raw.game), content)
   if (!game.ok) return game
-  return { ok: true, place, filed, ...(typeof raw.told === 'string' ? { told: raw.told } : {}), scene: scene.data, ids: known.data ?? {}, bars: readBars(raw.bars), portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: [...lifted.notes, ...game.notes], tale: raw.tale, minds: readMinds(raw.minds) }
+  return { ok: true, place, filed, ...(typeof raw.told === 'string' ? { told: raw.told } : {}), scene: scene.data, ids: known.data ?? {}, bars: readBars(raw.bars), spellLists: readSpellLists(raw.spellLists), portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: [...lifted.notes, ...game.notes], tale: raw.tale, minds: readMinds(raw.minds) }
 }

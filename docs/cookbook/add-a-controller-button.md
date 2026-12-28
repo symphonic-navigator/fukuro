@@ -38,7 +38,7 @@ Use this when a button should do something new, or when a new page or dialog nee
    | `data-ui-window="…"` | On the outermost element: this window is open, and only its buttons count |
    | `data-ui-beside` | On something outside of it that may be reached as well |
 
-   In React `ref={hears({ 'ui-mark': (on) => … })}` listens to them, and `{...picking}` with `if (picks(event)) return` in the click lets the mouse (right button, Ctrl, Shift) and a finger (long touch) mark too. `ItemSlot` does all of it with `onMark` and `onMany`. `gui/Sieve.tsx` is the line for kinds and order, `gui/Asking.tsx` has the questions `Choose` and `Dial`.
+   In React `ref={hears({ 'ui-mark': (on) => … })}` listens to them, and `{...picking}` with `if (picks(event)) return` in the click lets the mouse (right button, Ctrl, Shift) and a finger (long touch) mark too. `ItemSlot` does all of it with `onMark` and `onMany`. `gui/Sieve.tsx` is the line for kinds and order, `gui/Asking.tsx` has the questions `Choose`, `Dial` and `NameIt`, where a name is written with keys or picked letter by letter.
 
    Elements with `role="tab"` in a dialog are turned with LB and RB, without any more markup.
 2. For the road or a fight, decide where it counts. Each place has a method in `pilot.ts` that returns a layer: `#roam`, `#table` (a fight), `#bar` (the light is in the action bar), `#changing` (the book above the bar), `#page`, `#mapped`, `#goods`, `#talk`, `#buttons`, `#editing`. Layers lie on each other; the topmost one that knows a button wins.
@@ -68,7 +68,7 @@ Use this when a button should do something new, or when a new page or dialog nee
 
 - `npx vitest run packages/ui/test/deeds.test.ts packages/ui/test/keypad.test.ts apps/studio/test/pad.test.ts apps/studio/test/orders.test.ts` passes: layers, long presses, hints, keys, orders.
 - In the Studio, press the button. The line at the bottom must show its words before you press it.
-- Without a controller: arrows move the light, Enter is A, Esc is B, X and Y are themselves, C is the right stick, Q and E are LB and RB, Tab is RT. Shift with the arrows marks, N asks how many, Z takes a deal back. On the road O held is LT held.
+- Without a controller: arrows move the light, Enter is A, Esc is B, X and Y are themselves, C is the right stick, Q and E are LB and RB, Tab is RT. Shift with the arrows marks, N asks how many, Z takes a deal back, or a change of the spells. On the road O held is LT held.
 
 ## Pitfalls
 

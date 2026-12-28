@@ -47,6 +47,14 @@ const shows = (it: HTMLElement) => it.isConnected && it.closest('[data-ui-skip]'
 const groupOf = (it: HTMLElement): string | undefined => it.closest<HTMLElement>('[data-ui-group]')?.dataset['uiGroup']
 const walkable = (roots: ParentNode[]): HTMLElement[] => roots.flatMap((root) => [...(root instanceof HTMLElement && root.matches(WALKABLE) ? [root] : []), ...root.querySelectorAll<HTMLElement>(WALKABLE)]).filter((it) => !it.closest('[data-ui-skip]') && it.checkVisibility({ visibilityProperty: true }))
 
+/** Where the light shall go next, because the page has moved on by itself. */
+let wanted: HTMLElement | null = null
+/** Brings something of a page into view, and the light onto it. Only for whoever plays with the light: `lit`. */
+export function lightUp(it: HTMLElement | null | undefined, lit: boolean): void {
+  it?.scrollIntoView({ block: 'nearest' })
+  if (lit) wanted = it ?? null
+}
+
 export class PadFocus {
   #on: HTMLElement | null = null
   #box: Box | null = null
@@ -98,6 +106,9 @@ export class PadFocus {
   /** React may have taken the marked button away, or a dialog lies above it: the closest one takes over. */
   keep(...places: string[]): void {
     const roots = areas()
+    const next = wanted
+    wanted = null
+    if (next && shows(next) && roots.some((root) => root.contains(next))) this.mark(next)
     if (this.#behind && !PadFocus.asked) {
       const { on, box, group } = this.#behind
       this.#behind = null
