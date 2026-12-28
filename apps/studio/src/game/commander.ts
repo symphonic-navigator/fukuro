@@ -3,9 +3,11 @@ import { actionDc, type BattleMap, fixtureArea, operateProblem, pendingWork, sma
   areaPreview, attackRoll, canReach, change, chargePath, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewSave, previewTouch, profile, space, threatenedSquares, threatLow, together,
   tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Outcome, type CountedPart, type DeviceOption, type GameState, type Options, type Point, type SpellOption, type World,
 } from '@fukuro/rules'
-import { coats, coatsAgainst, delayTargets, kit, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
+import { coats, coatsAgainst, delayTargets, keyOf, kit, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays, Point2 } from '@fukuro/render'
-import type { Session } from './session.ts'
+import type { Session, Snapshot } from './session.ts'
+import type { Scene } from '@fukuro/crpg'
+import type { Content } from '@fukuro/rules'
 
 export type Armed =
   | { kind: 'attack'; weapon: string; thrown: boolean }
@@ -32,8 +34,21 @@ export interface Hint {
 type Intent = { arm: Armed } | { command: AnyCommand; then?: AnyCommand & { target?: string } } | { choose: string } | { problem: string }
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`)
 
-export class Commander {
-  readonly session: Session
+/** What orders are given on: a fight, or a moment of the open world while somebody aims. */
+export interface Board {
+  readonly snapshot: Pick<Snapshot, 'state' | 'shown' | 'busy' | 'question'>
+  readonly content: Content
+  readonly scene: Pick<Scene, 'size' | 'objects'>
+  subscribe(listener: () => void): () => void
+  order(command: AnyCommand): Promise<void> | void
+}
+/** What somebody has begun before the fight: at once, or as soon as it is their turn. */
+interface Wish { who: string; what: Shortcut; command: AnyCommand | null; turns: string[] }
+/** So many turns it stays in mind: a spell that takes a whole round has to wait for the second one. */
+const PATIENCE = 2
+
+export class Commander<B extends Board = Session> {
+  readonly session: B
   armed: Armed | null = null
   /** Targets picked so far, for spells with several. */
   chosen: string[] = []
@@ -55,7 +70,9 @@ export class Commander {
   /** Hears what somebody has done, not what was only aimed and put away. */
   did: ((who: string, what: Shortcut) => void) | null = null
 
-  constructor(session: Session) {
+  #wish: Wish | null = null
+
+  constructor(session: B) {
     this.session = session
     session.subscribe(() => {
       // While something plays nobody has an order to give, but it is still the same turn.
@@ -70,9 +87,39 @@ export class Commander {
         // Not inside this notice: the session is still in the middle of its own work.
         if (this.actor === next.actor) queueMicrotask(() => { if (this.actor === next.actor) void session.order(next.command) })
       }
+      if (!session.snapshot.state.encounter) this.#wish = null
+      this.#grant()
       this.#changed()
     })
     this.#actor = this.actor
+  }
+  /** The fight has begun with this. `command`: its caster was faster than everybody else, so it goes off at once. Otherwise it is ready to be aimed on their turn. */
+  expect(who: string, what: Shortcut, command: AnyCommand | null = null): void {
+    this.#wish = { who, what, command, turns: [] }
+    this.#grant()
+  }
+  #grant(): void {
+    const wish = this.#wish
+    if (!wish || this.actor !== wish.who) return
+    // Not inside a notice: the session is still in the middle of its own work.
+    queueMicrotask(() => {
+      if (this.#wish !== wish || this.actor !== wish.who) return
+      const { round, surprise } = this.session.snapshot.state.encounter!
+      const turn = `${round} ${surprise}`
+      if (wish.turns.includes(turn)) return
+      wish.turns.push(turn)
+      const { command } = wish
+      const able = this.kitOf(wish.who).find((a) => keyOf(a.shortcut) === keyOf(wish.what))?.problem === null
+      if (able && command) {
+        this.#wish = null
+        this.did?.(wish.who, wish.what)
+        this.order(command)
+      } else if (able) {
+        this.#wish = null
+        if (this.armed === null) this.use(wish.what)
+      } else if (wish.turns.length >= PATIENCE) this.#wish = null
+      else this.#wish = { ...wish, command: null }
+    })
   }
   subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener)
@@ -581,6 +628,12 @@ export class Commander {
       return index < 0 ? null : { index, slot: slots[index]! }
     })
   }
+  /** The order a click there would give, with everybody chosen so far. */
+  commandAt(hit: Hit | null): AnyCommand | null {
+    const intent = this.intent(hit)
+    if (!intent) return null
+    return 'command' in intent ? intent.command : 'choose' in intent ? this.#commandFor([...this.chosen, intent.choose], null) : null
+  }
   click(hit: Hit | null, stepping = false): void {
     const intent = this.intent(hit, stepping)
     if (!intent) return
@@ -775,7 +828,7 @@ export class Commander {
       // Their nature turns it around: that is worth a line of its own.
       if (outcome.why && outcome.does !== 'nothing') lines.push(`${outcome.does === 'harms' ? 'Harms' : 'Heals'} ${name(target)}: ${outcome.why}${outcome.does === 'harms' ? ' energy' : ''}`)
       if (immune) lines.push(outcome.why ? `Immune: ${outcome.why}` : 'Does nothing to them')
-      if (option.kind === 'creatures' && !immune && !this.#means(aim.id, target)) warning = outcome.does === 'helps' ? `This helps ${name(target)}!` : target === actor ? 'This strikes yourself!' : `${name(target)} is one of yours!`
+      if (option.kind === 'creatures' && !immune && !this.#means(aim.id, target)) warning = outcome.does === 'helps' ? `This helps ${name(target)}!` : target === actor ? 'This strikes yourself!' : `${name(target)} is ${this.#read((w) => w.isOwn(actor, target)) ? 'one of yours' : 'no enemy of yours'}!`
     }
     const saved = target && !touch && !immune ? this.#read((w) => previewSave(w, { actor, action, casterLevel: aim.casterLevel, dc: spell?.dc ?? actionDc(w, actor, action) }, target, tagsOf(action))) : null
     const past = target && !immune ? this.#read((w) => previewResistance(w, { actor, action, casterLevel: aim.casterLevel }, target, tagsOf(action))) : null

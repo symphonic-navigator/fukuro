@@ -1,5 +1,5 @@
 // Scrolls and wands of the real content. Prices, difficulties and dice come from the rulebook.
-import { chargesOf, checkContent, CORE, deviceOf, hurdleOf, whyNot, worthOf, type HeroSpec } from '@fukuro/rules'
+import { chargesOf, checkContent, CORE, deviceOf, finishCast, hurdleOf, whyNot, worthOf, type HeroSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { describe, expect, it } from 'vitest'
 import { hero, rulesPack } from '../src/index.ts'
@@ -86,7 +86,9 @@ describe('scrolls', () => {
     const { t, me, thing } = setup(hero('wizard', 5), { item: 'item.scroll-of-summon-monster-1' })
     t.do({ type: 'use-item', actor: me, item: thing, at: { x: 6, y: 7, layer: 0 } })
     expect(t.state.items[thing]).toBeUndefined()
-    expect(t.state.encounter!.casting[me]).toMatchObject({ power: { casterLevel: 1 } })
+    expect(t.state.encounter!.casting[me]).toMatchObject({ type: 'use', power: { casterLevel: 1 } })
+    t.edit((w) => { w.creature(me).policies['summon'] = 'creature.dog'; finishCast(w, me) })
+    expect(Object.values(t.state.creatures).filter((c) => c.link?.to === me).map((c) => c.definition)).toEqual(['creature.dog'])
   })
 })
 

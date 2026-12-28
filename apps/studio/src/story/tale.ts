@@ -3,22 +3,25 @@ import {
   SEQUENCE_OUTCOME, INJURED, breakageOf, strongest, act, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
-  deedAim, deedProblem, doDeed, throwsOf, type Ability,
+  deedAim, deedProblem, doDeed, doStrike, isStrike, throwsOf, type Ability,
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type AnyCommand, type Content, type GameEvent, type GameState, type Roll, leanOf, type Lean } from '@fukuro/rules'
+import { BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type AnyCommand, type Content, type GameEvent, type GameState, type Point, type Roll, leanOf, type Lean } from '@fukuro/rules'
 import type { CheckDef, CheckView, Effect, Game, Json, JournalEntry, OptionView, OutsideEvent, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
 import { actorOf, SIDE_COLORS } from '../game/looks.ts'
 import type { FindsWays } from '../game/minds.ts'
 import { withArranged, type Session } from '../game/session.ts'
+import { Strike } from './strike.ts'
 import { Showing, type Moving, type SequenceCamera } from './showing.ts'
 import { Atlas, marksOf, type MapMark } from './atlas.ts'
 import { Counter, inWords, type Beside } from './goods.ts'
 
+/** How a fight begins: also with a spell, and with creatures that are no characters beside those that are. */
+interface Beginning extends Opening { also?: string[]; cast?: { what: Ability['shortcut']; command: AnyCommand } }
 /** The part of the stage a story needs; tests use a silent one. */
 export interface TaleScreen {
   setActors(views: ActorView[]): void
@@ -52,6 +55,8 @@ export type Aim =
   | { do: 'attack'; id: string; character: string | null }
   | { do: 'use'; object: SceneObject; uses: Use[] }
   | { do: 'open'; spot: Scene['spots'][number] }
+  /** A spell that harms or needs a place goes there. `because`: why it can't. */
+  | { do: 'cast'; hit: Hit; because: string | null }
   /** To another scene. */
   | { do: 'leave'; passage: ScenePassage }
   /** Somebody who has fallen, or things on the ground. */
@@ -167,6 +172,8 @@ export class Tale {
   armed = false
   /** A hero is about to do something for somebody of the party: whom it can be meant for, and who is chosen already. */
   deed: { who: string; ability: Ability; whom: { id: string; problem: string | null }[]; count: number; chosen: string[] } | null = null
+  /** A hero aims something that harms or needs a place, as in a fight. */
+  strike: Strike | null = null
   journalOpen = false
   /** Shows the next piece of a conversation, while more was said than fits. Null: everything is in sight. */
   readOn: (() => void) | null = null
@@ -214,8 +221,8 @@ export class Tale {
   /** Before what led to this fight. */
   #calm: Game<World> | null = null
   /** How the next fight begins, and how this one did: for another try. */
-  #opening: Opening = {}
-  #entry: { game: Game<World>; against: string[]; opening: Opening } | null = null
+  #opening: Beginning = {}
+  #entry: { game: Game<World>; against: string[]; opening: Beginning } | null = null
   #watched: { at: number; world: World; squares: { watched: string[]; glimpsed: string[] } } | null = null
   /** Who shall roll, where the player has said so. */
   #hands = new Map<string, string>()
@@ -407,6 +414,10 @@ export class Tale {
   aim(hit: Hit | null): Aim | null {
     if (!hit || !this.roaming) return null
     const { actor, point } = hit
+    if (this.strike) {
+      const intent = this.strike.commander.intent(hit)
+      return intent && { do: 'cast', hit, because: 'problem' in intent ? intent.problem : null }
+    }
     if (this.deed) {
       if (!actor) return null
       const one = this.deed.whom.find((o) => o.id === actor)
@@ -475,12 +486,18 @@ export class Tale {
   }
   point(hit: Hit | null): void {
     const key = (h: Hit | null) => JSON.stringify(h && [h.actor, h.point && [Math.round(h.point.x * 5), Math.round(h.point.y * 5)], this.aim(h)?.do])
+    if (this.strike) {
+      // It says itself when something has changed.
+      this.hit = hit
+      return this.strike.commander.point(hit)
+    }
     const same = key(hit) === key(this.hit)
     this.hit = hit
     if (!same) this.#o.changed()
   }
-  aimsAtCorner(): boolean { return false }
+  aimsAtCorner(): boolean { return this.strike?.commander.aimsAtCorner() ?? false }
   hint(): Hint | null {
+    if (this.strike && this.roaming) return this.#strikeHint(this.strike)
     const aim = this.aim(this.hit)
     if (this.deed && this.roaming) {
       const { ability, count, chosen } = this.deed
@@ -488,7 +505,7 @@ export class Tale {
       if (!aim || !('id' in aim)) return { title: ability.name, lines: ['For whom?', ...many], sums: [] }
       return { title: `${ability.name}: ${this.nameOf(aim.id)}`, lines: many, sums: [], ...(aim.do === 'nothing' ? { problem: aim.because } : {}) }
     }
-    if (!aim || aim.do === 'walk') return this.armed && this.roaming ? { title: 'Attack whom?', lines: [], sums: [] } : null
+    if (!aim || aim.do === 'walk' || aim.do === 'cast') return this.armed && this.roaming ? { title: 'Attack whom?', lines: [], sums: [] } : null
     if (aim.do === 'nothing') return { title: this.nameOf(aim.id), lines: [], problem: aim.because, sums: [] }
     if (aim.do === 'smash') return { title: nameOfObject(aim.object), lines: [USE_WORDS.smash, ...this.risk(aim.object)], sums: [] }
     if (aim.do === 'use') return { title: nameOfObject(aim.object), lines: aim.uses.map((use) => useWords(aim.object, use)), sums: [], ...(aim.uses.length === 0 ? { problem: this.#lacks(aim.object) } : {}) }
@@ -500,11 +517,33 @@ export class Tale {
     const surprised = unawareOf(this.game.world, [aim.id]).length > 0
     return { title: this.nameOf(aim.id), lines: [`Attack. ${this.nameOf(this.leader ?? '')} strikes first.`, surprised ? 'They have noticed nothing: everybody who knows of it gets one action before they do.' : 'They are on their guard: the initiative decides.', ...(aim.character === null ? [] : ['There is no way back.'])], sums: [] }
   }
+  /** What the spell would do, and what would come of it. */
+  #strikeHint(strike: Strike): Hint {
+    const { ability, commander } = strike
+    const hint = commander.hint()
+    if (!hint) return { title: ability.name, lines: [commander.aiming()?.option.kind === 'creatures' ? 'At whom?' : 'Where?'], sums: [] }
+    if (hint.problem) return hint
+    const struck = strike.struck(this.hit)
+    if (struck.length === 0) return hint
+    const surprised = unawareOf(this.game.world, struck).length === struck.length
+    return { ...hint, lines: [...hint.lines, `Begins a fight. ${surprised ? `They have noticed nothing: ${ability.cost === '1-round' ? `${this.nameOf(strike.who)} goes first, but this spell takes a whole turn.` : 'it strikes before they can do anything.'}` : 'They are on their guard: the initiative decides.'}`, ...(struck.some((id) => this.#isKnown(id)) ? ['There is no way back.'] : [])] }
+  }
+  /** Is it somebody of the story? */
+  #isKnown(id: string): boolean { return characterOf(this.game.world, id) !== id }
+  /** Webs and the like that lie on the ground. */
+  #lying(): Pick<Overlays, 'raised'> & { zone: string[] } {
+    const zone = Object.values(this.now.world.game.zones).flatMap((z) => z.squares)
+    if (zone.length === 0) return { zone }
+    const { heights = {} } = squaresWith(this.deps.ground, this.now.world.objects).map
+    return { zone, raised: Object.fromEntries(zone.filter((s) => heights[s]).map((s) => [s, heights[s]!])) }
+  }
   overlays(): Overlays {
+    if (this.strike && this.roaming) return this.strike.commander.overlays()
     const aim = this.aim(this.hit)
+    const { zone, raised } = this.#lying()
     return {
       active: this.talk || this.showing ? null : this.leader, marked: [...(this.deed?.chosen ?? []), ...(aim && 'id' in aim && aim.do !== 'nothing' ? [aim.id] : [])],
-      squares: this.#gaze(), path: aim?.do === 'walk' && !this.hit?.actor ? [{ x: aim.to.x, y: aim.to.y, height: this.deps.ground.heightAt(aim.to) }] : [], grid: false,
+      squares: { ...this.#gaze(), ...(zone.length > 0 ? { zone } : {}) }, ...(raised ? { raised } : {}), path: aim?.do === 'walk' && !this.hit?.actor ? [{ x: aim.to.x, y: aim.to.y, height: this.deps.ground.heightAt(aim.to) }] : [], grid: false,
     }
   }
   /** Where one would be seen, as long as somebody sneaks. */
@@ -519,7 +558,7 @@ export class Tale {
   /** Everything one can turn to: people, places and things. */
   marks(): Hit[] {
     const people = this.targets().map((id): Hit => ({ actor: id, point: this.middleOf(id), square: null, thing: null }))
-    if (this.armed || this.deed) return people
+    if (this.armed || this.deed || this.strike) return people
     const things = this.scene.objects.map((o, index): Hit => ({ actor: null, point: this.objectMiddle(o), square: null, thing: { kind: 'object', index } })).filter((hit) => this.aim(hit)?.do === 'use')
     const piles = this.piles.filter((p) => p.state === 'full').map((p): Hit => ({ actor: null, point: p.at, square: null, thing: null }))
     const camps = this.camps.map((c): Hit => ({ actor: null, point: c.at, square: null, thing: null }))
@@ -541,6 +580,7 @@ export class Tale {
     return found.sort((a, b) => a.worth - b.worth)[0]?.hit ?? null
   }
   targets(): string[] {
+    if (this.strike) return this.strike.commander.targets()
     if (this.deed) {
       const { who, ability, whom, chosen } = this.deed
       const heals = ability.action !== null && this.#o.content.action(ability.action).heal !== undefined
@@ -553,7 +593,7 @@ export class Tale {
   }
   arm(on = !this.armed): void {
     this.armed = on && this.roaming
-    this.deed = null
+    this.forgetDeed()
     this.#o.changed()
   }
 
@@ -573,9 +613,17 @@ export class Tale {
     const problem = this.problemOf(who, ability)
     if (problem !== null) return problem
     if (ability.action === null) return (this.arm(), null)
-    const again = this.deed?.who === who && this.deed.ability.key === ability.key
+    const old = this.strike ?? this.deed
+    const again = old?.who === who && old.ability.key === ability.key
     this.armed = false
-    this.deed = null
+    this.forgetDeed()
+    if (isStrike(ability, this.deps)) {
+      const strike = again ? null : Strike.begin(this.game.world, this.deps, who, ability, (command) => void this.#cast(who, ability, command))
+      if (typeof strike === 'string') return strike
+      this.strike = strike
+      strike?.commander.subscribe(() => { if (this.strike === strike) this.#o.changed() })
+      return (this.#o.changed(), null)
+    }
     const aim = again ? null : deedAim(this.game.world, this.deps, who, ability.shortcut)
     if (typeof aim === 'string') return aim
     if (aim?.whom) this.deed = { who, ability, whom: aim.whom, count: Math.min(aim.count, aim.whom.filter((o) => o.problem === null).length), chosen: [] }
@@ -584,16 +632,23 @@ export class Tale {
     return null
   }
   /** Is this what waits for a click? */
-  isReady(ability: Ability): boolean { return this.deed ? this.deed.ability.key === ability.key : this.armed && ability.shortcut.kind === 'attack' && ability.shortcut.hand === 'main-hand' && !ability.shortcut.thrown }
-  get aims(): boolean { return this.deed !== null || this.armed }
+  isReady(ability: Ability): boolean { return this.strike ? this.strike.ability.key === ability.key : this.deed ? this.deed.ability.key === ability.key : this.armed && ability.shortcut.kind === 'attack' && ability.shortcut.hand === 'main-hand' && !ability.shortcut.thrown }
+  get aims(): boolean { return this.strike !== null || this.deed !== null || this.armed }
   /** Hears what a hero has done from their bar. */
   did: ((who: string, what: Ability['shortcut']) => void) | null = null
   /** Another hero is meant from now on. */
-  forgetDeed(): void { this.deed = null }
+  forgetDeed(): void { [this.deed, this.strike] = [null, null] }
+  /** How many are chosen already, for what can be meant for several. */
+  get chosen(): number { return this.strike?.commander.chosen.length ?? this.deed?.chosen.length ?? 0 }
   /** Enough are chosen, although there could be more. */
-  confirm(): void { if (this.deed && this.deed.chosen.length > 0) void this.#carryOut(this.deed.who, this.deed.ability, this.deed.chosen) }
+  confirm(): void { if (this.strike) this.strike.commander.confirm(); else if (this.deed && this.deed.chosen.length > 0) void this.#carryOut(this.deed.who, this.deed.ability, this.deed.chosen) }
   /** Puts away what waits for a click: the last one chosen, then all of it. Says whether there was anything. */
   cancel(): boolean {
+    if (this.strike) {
+      if (this.strike.commander.chosen.length > 0) return this.strike.commander.cancel()
+      this.strike = null
+      return (this.#o.changed(), true)
+    }
     if (!this.deed && !this.armed) return false
     if (this.deed && this.deed.chosen.length > 0) this.deed = { ...this.deed, chosen: this.deed.chosen.slice(0, -1) }
     else [this.deed, this.armed] = [null, false]
@@ -601,8 +656,7 @@ export class Tale {
     return true
   }
   async #carryOut(who: string, ability: Ability, targets: string[]): Promise<void> {
-    const { screen, content, changed } = this.#o
-    this.deed = null
+    this.forgetDeed()
     this.#arrive(false)
     this.#sync()
     const done = doDeed(this.game.world, this.deps, who, ability.shortcut, targets)
@@ -611,8 +665,43 @@ export class Tale {
     const events = done.events.flatMap((e) => (e.type === 'rules' ? [e.event] : []))
     const other = targets.find((id) => id !== who)
     if (other) this.#face(who, this.places[other]!)
+    await this.#tellDeed(events, { ...done.world, places: this.game.world.places }, done.world.game)
+  }
+  /** Something that harms or needs a place. If it strikes somebody, it is the beginning of a fight. */
+  async #cast(who: string, ability: Ability, command: AnyCommand): Promise<void> {
+    this.forgetDeed()
+    this.#arrive(false)
+    this.#sync()
+    const done = doStrike(this.game.world, this.deps, who, ability, command)
+    if (!done.ok) return (this.#complain(`${ability.name}: ${done.because}`), this.#o.changed())
+    if (done.against) return this.#provoke(done.against, who, { what: ability.shortcut, command })
+    this.did?.(who, ability.shortcut)
+    const { at } = command as { at?: Point }
+    if (at) this.#face(who, { x: at.x + 0.5, y: at.y + 0.5 })
+    const events = done.events.flatMap((e) => (e.type === 'rules' ? [e.event] : []))
+    const facing = this.places[who]!.facing
+    await this.#tellDeed(events, { ...done.world, places: { ...done.world.places, [who]: { ...done.world.places[who]!, facing } } }, done.shown)
+    if (this.#closed) return
+    this.#show()
+    this.#o.changed()
+    if (done.hurt.length > 0) await this.#provoke(done.hurt, who)
+  }
+  /** Somebody has been struck, or is about to be. Characters of the story have a say in what comes of it. */
+  async #provoke(ids: string[], by: string, cast?: Beginning['cast']): Promise<void> {
+    this.#calm = this.game
+    const { fates } = this.game.story
+    const known = ids.filter((id) => this.#isKnown(id) && !fates[characterOf(this.game.world, id)])
+    const also = ids.filter((id) => !known.includes(id))
+    const opening: Beginning = { first: by, also, ...(cast ? { cast } : {}) }
+    if (known.length === 0) return this.#fight([], opening)
+    this.#opening = opening
+    return this.#report(known.map((id) => ({ type: 'attacked' as const, character: characterOf(this.game.world, id), by: characterOf(this.game.world, by) })))
+  }
+  /** What was done on the road is told and shown: `shown` is the state its pictures are made of. */
+  async #tellDeed(events: GameEvent[], world: World, shown: GameState): Promise<void> {
+    const { screen, content, changed } = this.#o
     // The dice fall before anybody knows what came of it.
-    const throws = events.flatMap((e) => throwsOf(e, done.world.game, content))
+    const throws = events.flatMap((e) => throwsOf(e, shown, content))
     if (throws.length > 0) {
       this.busy = true
       changed()
@@ -620,10 +709,11 @@ export class Tale {
       if (this.#closed) return
       this.busy = false
     }
-    this.game = { ...this.game, world: { ...done.world, places: this.game.world.places } }
-    this.session.put(done.world.game, events)
+    this.game = { ...this.game, world }
+    this.session.put(world.game, events)
+    screen.setStates(statesShown(world, this.scene))
     changed()
-    await screen.play(cuesFor(events, done.world.game, content))
+    await screen.play(cuesFor(events, shown, content))
     if (!this.#closed && !this.fighting) screen.setActors(this.#views(this.people))
   }
 
@@ -636,6 +726,7 @@ export class Tale {
   async turnTo(aim: Aim): Promise<void> {
     if (!this.roaming) return
     if (aim.do === 'nothing') return this.#complain(aim.because)
+    if (aim.do === 'cast') return aim.because === null ? this.strike?.commander.click(aim.hit) : this.#complain(aim.because)
     if (aim.do === 'aid') {
       if (!this.deed) return
       this.deed = { ...this.deed, chosen: [...this.deed.chosen, aim.id] }
@@ -762,7 +853,7 @@ export class Tale {
   }
   /** The things of a chest or of somebody fallen, if they can all be taken without a look inside. */
   canTakeAll(hit: Hit | null): boolean {
-    const aim = this.roaming && !this.armed && !this.deed ? this.aim(hit) : null
+    const aim = this.roaming && !this.aims ? this.aim(hit) : null
     if (aim?.do === 'search') return true
     if (aim?.do !== 'use' || aim.object.kind !== 'chest' || aim.object.stash || !['open', 'look'].includes(aim.uses[0] ?? '')) return false
     const { world } = this.game
@@ -823,7 +914,7 @@ export class Tale {
     this.#steering = null
     this.offer = null
     this.armed = false
-    this.deed = null
+    this.forgetDeed()
     this.journalOpen = false
     this.#sync()
   }
@@ -1068,6 +1159,7 @@ export class Tale {
         this.#spare--
         this.#beat()
       }
+      if (this.strike && this.game.world.beat % 5 === 0 && !this.strike.refresh(this.game.world)) { this.strike = null; this.#o.changed() }
     }
     this.#pose()
   }
@@ -1113,7 +1205,7 @@ export class Tale {
   async #talkWith(id: string, at?: { x: number; y: number }): Promise<void> {
     const { leader } = this
     if (!leader) return
-    this.deed = null
+    this.forgetDeed()
     this.#sync()
     this.#calm = this.game
     const other = this.creatureOf(id)
@@ -1168,6 +1260,7 @@ export class Tale {
     this.#tried = null
     ;[this.talk, this.game, this.lines, this.thing, this.#seen] = [tried.talk, tried.game, tried.lines, tried.thing, tried.seen]
     ;[this.fighting, this.outcome, this.goods, this.map, this.company, this.night, this.offer, this.deed, this.armed] = [false, null, null, null, false, null, null, null, false]
+    this.strike = null
     ;[this.#entry, this.#lingering] = [null, null]
     this.#change((world) => ({ ...world, game: withArranged(world.game, arranged) }))
     this.talk = { ...tried.talk, draft: this.now, base: this.game }
@@ -1364,7 +1457,8 @@ export class Tale {
         // Whoever is still hostile does not wait for an invitation.
         const { hostile, fates } = game.story
         const foes = hostile.filter((c) => game.world.here.includes(c) && !fates[c])
-        if (foes.length > 0 && this.leader) return this.#fight(foes)
+        if (this.leader && (foes.length > 0 || this.#opening.also?.length)) return this.#fight(foes)
+        this.#opening = {}
         return this.#o.changed()
       }
       if (action.start.startsWith('dialogue.')) return this.#talkWith(action.start)
@@ -1509,13 +1603,13 @@ export class Tale {
   get placesSeen(): Scene['places'] { return placesHow(this.deps) === 'off' ? [] : this.scene.places.filter((p) => placeShown(p, this.fighting ? this.session.snapshot.shown : this.game.world.game)) }
   async #fight(against: string[], opening = this.#opening): Promise<void> {
     this.#opening = {}
-    this.deed = null
+    this.forgetDeed()
     const { changed } = this.#o
     this.#arrive(false)
     this.#steering = null
     this.offer = null
     const { world } = this.game
-    const begun = beginFight(world, against, this.deps, opening)
+    const begun = beginFight(world, [...against, ...(opening.also ?? [])], this.deps, opening)
     if (!begun.ok) {
       this.#complain(`The fight cannot begin: ${begun.reason}.`)
       return this.#report([{ type: 'action', action: 'fight', outcome: 'won' }])
@@ -1527,8 +1621,12 @@ export class Tale {
     this.hit = null
     this.session.put(begun.state, begun.events)
     changed()
+    const { cast, first } = opening
+    if (cast && first) this.casts?.(first, cast.what, begun.state.encounter!.first === first ? cast.command : null)
     void this.session.start()
   }
+  /** Hears of a fight that has begun with a spell: who casts it, and the order itself if it goes off before anybody else can act. */
+  casts: ((who: string, what: Ability['shortcut'], atOnce: AnyCommand | null) => void) | null = null
   /** After every change of the fight: is it over? */
   follow(): void {
     this.#look()

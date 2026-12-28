@@ -91,6 +91,6 @@ export function useDevice(w: World, actor: string, id: string, device: Device, a
   w.touch()
   if (lost) return w.log({ type: 'note', who: actor, feature: action.id, text: 'is lost', data: {} })
   const meant = definition.aims ? aim : { targets: aim.targets ?? [actor], at: aim.at }
-  if (w.state.encounter && deviceCost(w, actor, device) === '1-round') return begin(w, { type: 'use', actor, action: action.id, ...meant, power: { casterLevel, dc, level } }, action.rounds)
+  if (w.state.encounter && deviceCost(w, actor, device) === '1-round') return begin(w, { type: 'use', actor, action: action.id, ...(meant.targets ? { targets: meant.targets } : {}), ...(meant.at ? { at: meant.at } : {}), power: { casterLevel, dc, level } }, action.rounds)
   perform(w, { actor, action, aim: meant, casterLevel, dc, tags: ['item'], level })
 }

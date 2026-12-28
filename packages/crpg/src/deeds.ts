@@ -1,5 +1,5 @@
-// What heroes do for each other between the fights: a spell, an ability, a potion. The rules say what is possible, the places say who is near enough.
-import { actionValue, answer, castable, costOf, execute, look, rangeOf, targetProblem, maxTargets, type Action, type AnyCommand, type Cost, type Result, type World } from '@fukuro/rules'
+// What heroes do for each other between the fights: a spell, an ability, a potion. What harms or needs a place stands in strike.ts. The rules say what is possible, the places say who is near enough.
+import { actionValue, answer, castable, costOf, execute, look, rangeOf, targetProblem, maxTargets, onlyInFight, type Action, type AnyCommand, type Cost, type Result, type World } from '@fukuro/rules'
 import { keyOf, kit, type Ability, type Shortcut } from './kit.ts'
 import { marching, strideOf, type RunDeps, type RunEvent } from './run.ts'
 import { isOurs } from './sides.ts'
@@ -24,7 +24,7 @@ function levelFor(w: World, who: string, ability: Ability): number {
 }
 /** The time a deed takes when it goes round by round: a part of what somebody walks in one. */
 const SHARE: Record<Cost, number> = { free: 0, swift: 0, immediate: 0, move: 0.5, standard: 0.5, 'full-round': 1, '1-round': 1 }
-const spentBy = (world: StoryWorld, { content }: RunDeps, who: string, cost: Cost): number => SHARE[cost] * strideOf(world, content, who)
+export const spentBy = (world: StoryWorld, { content }: RunDeps, who: string, cost: Cost): number => SHARE[cost] * strideOf(world, content, who)
 
 /** Why somebody cannot do this now, or null. */
 export function deedProblem(world: StoryWorld, deps: RunDeps, who: string, ability: Ability): string | null {
@@ -39,7 +39,11 @@ function readyFor(world: StoryWorld, deps: RunDeps, who: string, shortcut: Short
   if (!ability) return 'not there now'
   const problem = deedProblem(world, deps, who, ability)
   if (problem !== null) return problem
-  return { ability, action: deps.content.action(ability.action!), casterLevel: look(world.game, deps.content, (w) => levelFor(w, who, ability)) }
+  const action = deps.content.action(ability.action!)
+  // What harms or needs a place is aimed with squares: see strike.ts.
+  const waits = onlyInFight(action)
+  if (waits !== null) return waits
+  return { ability, action, casterLevel: look(world.game, deps.content, (w) => levelFor(w, who, ability)) }
 }
 const feetBetween = (world: StoryWorld, a: string, b: string): number => {
   const [from, to] = [world.places[a]!, world.places[b]!]
