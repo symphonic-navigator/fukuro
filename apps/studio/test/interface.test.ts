@@ -1,7 +1,8 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { journeyFaults } from '@fukuro/crpg'
+import { PIECE_IDS } from '@fukuro/game'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { ENGINE, gameFolder } from '../game-folder.ts'
 import { interfaceIn, lookNames } from '../interface-folder.ts'
@@ -20,7 +21,7 @@ test('the example has no problems, and a frame for every part', () => {
   expect(Object.keys(looks['console']!.frames).sort()).toEqual(['big', 'cloth', 'plank', 'rule', 'slot', 'small', 'wheel'])
 })
 test('a game without the folder is as it always was', () => {
-  expect(interfaceIn(join(dir, 'interface'))).toEqual({ looks: {}, symbols: {}, items: {}, lines: [], problems: [] })
+  expect(interfaceIn(join(dir, 'interface'))).toEqual({ looks: {}, symbols: {}, items: {}, lines: [], layout: {}, problems: [] })
 })
 test('a name and nothing else is a look already', () => {
   put('interface/ice/look.yaml', 'name: Ice')
@@ -89,4 +90,20 @@ test('lines for pages are read, and what is wrong with the file is said', () => 
   expect(problems().join('\n')).toMatch(/interface\/lines.yaml: line 2: .*script/)
   put('interface/lines.yaml', '- { at: [')
   expect(problems()).toHaveLength(1)
+})
+
+test('the layout is read, and what is wrong with it is said', () => {
+  put('interface/layout.yaml', 'quest: { at: top-right, by: [-2, 1] }\nnews: { hide: true }')
+  expect(interfaceIn(join(dir, 'interface'))).toMatchObject({ problems: [], layout: { quest: { at: 'top-right', by: [-2, 1] }, news: { hide: true } } })
+  expect(interfaceModule(join(dir, 'interface'))).toContain('layout: {"quest"')
+  put('interface/layout.yaml', 'quest: { at: middle }\nmap: { hide: true }')
+  expect(problems().join('\n')).toMatch(/interface\/layout.yaml: quest: at: it can stand at top-left/)
+  expect(problems().join('\n')).toMatch(/layout.yaml: .*map/)
+})
+test('the recipe for the layout names every piece, and its example works', () => {
+  const recipe = readFileSync(join(ENGINE, 'docs/cookbook/arrange-the-screen.md'), 'utf8')
+  for (const id of PIECE_IDS) expect(recipe).toContain(`| \`${id}\` |`)
+  put('interface/layout.yaml', /```yaml\n([\s\S]*?)```/.exec(recipe)![1])
+  expect(problems()).toEqual([])
+  expect(Object.keys(interfaceIn(join(dir, 'interface')).layout)).toHaveLength(5)
 })
