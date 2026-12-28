@@ -146,10 +146,12 @@ export function moveMoney(world: StoryWorld, deps: GoodsDeps, from: string, to: 
   const { state } = change(world.game, deps.content, (w) => { container(w, from).money -= sum; container(w, to).money += sum })
   return tidy({ ...world, game: state })
 }
-/** Everything in these containers, as much as fits. */
+/** Pieces of something broken and the like: nobody takes them unless they ask for them. */
+export const isJunk = (content: Content, base: string): boolean => content.item(base).tags.includes('junk')
+/** Everything in these containers that is good for something, as much as fits. */
 export function takeAll(world: StoryWorld, deps: GoodsDeps, from: readonly string[]): { world: StoryWorld; left: number } {
   const next = from.reduce((w, id) => moveMoney(w, deps, id, BAG), world)
-  const items = from.flatMap((id) => itemsIn(next.game, id).map((i) => i.id))
+  const items = from.flatMap((id) => itemsIn(next.game, id).filter((i) => !isJunk(deps.content, i.base)).map((i) => i.id))
   const moved = moveItems(next, deps, BAG, items)
   return moved.ok ? { world: moved.world, left: moved.left } : { world: next, left: items.length }
 }

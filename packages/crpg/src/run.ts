@@ -11,6 +11,7 @@ import { countDiscoveries, earn, keyHere } from './experience.ts'
 import { passing } from './triggers.ts'
 import type { Faction, ObjectState, Scene, SceneObject, Stance, Whereabouts } from './scene.ts'
 import { explore, type Explored } from './explore.ts'
+import { smashChest } from './smash.ts'
 import type { FightScript } from './orders.ts'
 import type { StoryWorld } from './story.ts'
 import type { LeftPlace } from './elsewhere.ts'
@@ -171,10 +172,12 @@ export interface RunSettings {
   places: 'clear' | 'faint' | 'off'
   /** Simple creatures of one kind roll initiative once, and act one after another. */
   together: boolean
+  /** How likely something in a chest breaks if the chest is smashed, 0 to 1. A chest, and a thing in it, can say otherwise. */
+  breakage: number
   /** How many can come along, those who belong to them not counted. Null: as many as they like. */
   party: number | null
 }
-export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', heroesKillable: false, rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, party: null }
+export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', heroesKillable: false, rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: null }
 export interface RunDeps { /** Scripts of the game that have a say in what enemies do. */ scripts?: readonly FightScript[]; scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. `haste`: how much faster than usual the party walks, 1 to 3. On tiptoe and round by round it does not count. */
@@ -199,6 +202,8 @@ export type RunEvent =
   | { type: 'used-item'; who: string; object: string; item: string; gone: boolean }
   /** Its lock is open already: the party does not carry it any further. */
   | { type: 'needless'; object: string; item: string }
+  /** Somebody has struck a chest, so many times. `lost`: what broke with it, by name; `money`: coins that are gone, in copper pieces. */
+  | { type: 'smashed'; who: string; object: string; blows: number; broken: boolean; lost: string[]; money: number }
   /** Somebody looks into a container. */
   | { type: 'looks'; container: string; who: string }
   /** The party has come into one of the marked areas. */
@@ -298,14 +303,14 @@ export function fillChests(world: StoryWorld, { scene, content }: Pick<RunDeps, 
   return { ...world, game: change(world.game, content, (w) => {
     for (const chest of fresh) {
       container(w, containerOf(chest)).money = Math.round(chest.money * COPPER)
-      for (const { slot: _, ...item } of chest.items) addItem(w, item, { at: 'in', container: containerOf(chest) })
+      for (const { slot: _, breakage: __, ...item } of chest.items) addItem(w, item, { at: 'in', container: containerOf(chest) })
     }
   }).state }
 }
 
 // ---- things ----
 
-export const USES = ['open', 'close', 'unlock', 'put', 'pick', 'pull', 'jump', 'look'] as const
+export const USES = ['open', 'close', 'unlock', 'put', 'pick', 'smash', 'pull', 'jump', 'look'] as const
 export type Use = (typeof USES)[number]
 /** False for a chest whose secret nobody has found yet. */
 export const objectShown = (object: SceneObject, game: GameState): boolean => object.kind !== 'chest' || object.hidden === undefined || (game.secrets[object.hidden]?.found ?? null) !== null
@@ -320,13 +325,16 @@ export function usesOf(world: StoryWorld, scene: Scene, key: string): Use[] {
   if (!canBePut(world, object) || heldOf(world, object['with-item']!.item) === undefined) return own
   return own[0] === 'unlock' ? ['unlock', 'put', ...own.slice(1)] : ['put', ...own]
 }
+/** Nobody strikes a chest they have the key for, nor what the party has at home. */
+const smashable = (world: StoryWorld, scene: Scene, chest: Extract<SceneObject, { kind: 'chest' }>): boolean => chest.breaks !== false && !chest.stash && !keysOf(world, scene).includes(chest.key)
 function ownUses(world: StoryWorld, scene: Scene, object: SceneObject): Use[] {
   const { key } = object
   if (object.kind === 'lever') return ['pull']
   // These are for fights.
   if (object.kind === 'barrel' || object.kind === 'device') return []
   const state = world.objects[key]
-  if (state === 'locked') return [...(keysOf(world, scene).includes(key) ? ['unlock' as const] : []), ...(object.dc !== undefined ? ['pick' as const] : [])]
+  if (state === 'locked') return [...(keysOf(world, scene).includes(key) ? ['unlock' as const] : []), ...(object.dc !== undefined ? ['pick' as const] : []), ...(object.kind === 'chest' && smashable(world, scene, object) ? ['smash' as const] : [])]
+  if (state === 'broken') return ['look']
   if (state === 'closed') return ['open']
   if (object.kind === 'chest') return ['look', 'close']
   return object.kind === 'trapdoor' ? ['jump', 'close'] : ['close']
@@ -661,7 +669,7 @@ function pass({ world, deps: { scene, content }, events }: Draft): void {
   for (const event of news) events.push({ type: 'passed', ...event })
 }
 /** The world gets the time the heroes have used up. */
-function worldsTurn(draft: Draft, beats: number): void {
+export function worldsTurn(draft: Draft, beats: number): void {
   for (let i = 0; i < beats; i++) {
     draft.before = draft.world.places
     draft.world.places = { ...draft.world.places }
@@ -799,6 +807,10 @@ function use(draft: Draft, { who, object: key, how }: Extract<Order, { do: 'use'
     draft.open(key, who)
   }
   if (object.kind === 'chest' && (how === 'open' || how === 'unlock' || how === 'look')) draft.events.push({ type: 'looks', container: containerOf(object), who })
+  if (how === 'smash' && object.kind === 'chest') {
+    const because = smashChest(draft, object, who)
+    if (because !== null) return no(because)
+  }
   if (how === 'close') {
     const inside = Object.values(world.places).some(({ x, y, layer }) => [...gatesBetween(ground, { x: x - 0.25, y, layer }, { x: x + 0.25, y, layer }), ...gatesBetween(ground, { x, y: y - 0.25, layer }, { x, y: y + 0.25, layer })].some((gate) => ground.gates[gate - 1]!.object === key))
     if (inside) return no('somebody stands in it')

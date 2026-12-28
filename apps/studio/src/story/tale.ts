@@ -1,6 +1,6 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, INJURED, act, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
+  SEQUENCE_OUTCOME, INJURED, breakageOf, strongest, act, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
   deedAim, deedProblem, doDeed, throwsOf, type Ability,
@@ -14,7 +14,7 @@ import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
 import { actorOf, SIDE_COLORS } from '../game/looks.ts'
 import type { FindsWays } from '../game/minds.ts'
-import type { Session } from '../game/session.ts'
+import { withArranged, type Session } from '../game/session.ts'
 import { Showing, type Moving, type SequenceCamera } from './showing.ts'
 import { Atlas, marksOf, type MapMark } from './atlas.ts'
 import { Counter, inWords, type Beside } from './goods.ts'
@@ -59,6 +59,8 @@ export type Aim =
   /** A camp, or somebody who stays at home there: the window with the party opens. */
   | { do: 'company'; name: string; to: Location }
   | { do: 'walk'; to: Location }
+  /** The party is told to attack, and this is a chest. */
+  | { do: 'smash'; object: SceneObject }
   /** Somebody of the party a deed is meant for. */
   | { do: 'aid'; id: string }
   | { do: 'nothing'; id: string; because: string }
@@ -69,7 +71,7 @@ const BEATS = 10
 const [RISE, BRAKE, CALM] = [0.125, 0.34, 10]
 /** From this many squares on, looking for a way takes long enough to be seen. */
 const FAR = 12
-const USE_WORDS: Record<Use, string> = { open: 'Open', close: 'Close', unlock: 'Unlock', put: 'Use what belongs here', pick: 'Pick the lock', pull: 'Pull', look: 'Look inside', jump: 'Jump down' }
+const USE_WORDS: Record<Use, string> = { open: 'Open', close: 'Close', unlock: 'Unlock', put: 'Use what belongs here', pick: 'Pick the lock', smash: 'Smash it open', pull: 'Pull', look: 'Look inside', jump: 'Jump down' }
 /** What a use of a thing is called. */
 export const useWords = (object: SceneObject, use: Use): string => (use === 'put' ? object['with-item']?.words : undefined) ?? USE_WORDS[use]
 /** With the right item in the bag nobody is asked: it is used at once. */
@@ -135,6 +137,8 @@ export function readSavedTale(raw: unknown): SavedTale | undefined {
   const it = raw as Partial<SavedTale> | null | undefined
   return it && typeof it.story === 'string' ? { story: it.story, fighting: it.fighting === true, calm: it.calm ?? null, ...(it.places ? { places: it.places } : {}) } : undefined
 }
+
+const NOT_NOW = 'Not while something else happens.'
 
 export class Tale {
   readonly story: Story<World>
@@ -228,9 +232,9 @@ export class Tale {
       const world = settlePlaces(namedWorld({ ...game.world, ids: { ...ids, ...game.world.ids }, places: { ...game.world.places, ...places } }, place), this.deps)
       return { ...game, world: options.renewed ? caughtUp(world, this.deps, game.story.fates) : world }
     }
-    const { rest, swap: swapping, 'party-size': party, 'mind-reading': reading, 'show-places': shown, 'shared-initiative': together, 'heroes-killable': heroesKillable } = story.content.settings
+    const { rest, swap: swapping, 'party-size': party, 'mind-reading': reading, 'show-places': shown, 'shared-initiative': together, 'heroes-killable': heroesKillable, breakage } = story.content.settings
     const matter = itemsThatMatter(story)
-    this.deps = { scene, ground, content, factions: factionsOf(story), settings: { rest, swap: swapping, party: party ?? null, reading, places: shown, together, heroesKillable }, matters: (item) => matter.has(item), ...(options.scripts ? { scripts: options.scripts } : {}) }
+    this.deps = { scene, ground, content, factions: factionsOf(story), settings: { rest, swap: swapping, party: party ?? null, reading, places: shown, together, heroesKillable, breakage }, matters: (item) => matter.has(item) || !story.mayLose(this.game, item), ...(options.scripts ? { scripts: options.scripts } : {}) }
     session.around = (state) => this.#around(state)
     session.live = () => (this.fighting ? { world: this.game.world, deps: this.deps } : null)
     if (saved) {
@@ -443,10 +447,11 @@ export class Tale {
     if (spot && !this.armed) return { do: 'open', spot }
     const pile = point && !this.armed && this.piles.filter((p) => p.state === 'full').map((p) => ({ p, far: Math.hypot(p.at.x - point.x, p.at.y - point.y) + Math.abs(p.at.height - (point.height ?? 0)) / 3 })).filter(({ far }) => far < 0.7).sort((a, b) => a.far - b.far)[0]?.p
     if (pile) return { do: 'search', pile: pile.id }
-    const object = this.armed ? null : this.#objectAt(hit)
+    const object = this.#objectAt(hit)
     const uses = object ? usesOf(this.game.world, this.scene, object.key) : []
+    if (this.armed) return object && uses.includes('smash') ? { do: 'smash', object } : null
     if (object && (uses.length > 0 || this.game.world.objects[object.key] === 'locked' || canBePut(this.game.world, object))) return { do: 'use', object, uses }
-    return to && !this.armed ? { do: 'walk', to } : null
+    return to ? { do: 'walk', to } : null
   }
   /** What lies around, and whether there is still something in it. */
   get piles(): { id: string; name: string; state: 'full' | 'empty' | 'looted'; at: Point2 & { height: number } }[] {
@@ -480,6 +485,7 @@ export class Tale {
     }
     if (!aim || aim.do === 'walk') return this.armed && this.roaming ? { title: 'Attack whom?', lines: [], sums: [] } : null
     if (aim.do === 'nothing') return { title: this.nameOf(aim.id), lines: [], problem: aim.because, sums: [] }
+    if (aim.do === 'smash') return { title: nameOfObject(aim.object), lines: [USE_WORDS.smash, ...this.risk(aim.object)], sums: [] }
     if (aim.do === 'use') return { title: nameOfObject(aim.object), lines: aim.uses.map((use) => useWords(aim.object, use)), sums: [], ...(aim.uses.length === 0 ? { problem: this.#lacks(aim.object) } : {}) }
     if (aim.do === 'open') return { title: aim.spot.name, lines: ['Have a look'], sums: [] }
     if (aim.do === 'leave') return { title: aim.passage.name, lines: ['Go there'], sums: [], ...(passageOpen(aim.passage, this.game.world) ? {} : { problem: this.#shut(aim.passage) }) }
@@ -632,14 +638,16 @@ export class Tale {
     const { ground } = this.deps
     const placeOf = (at: Point2) => ground.locate(at.x, at.y, at.height ?? 0) ?? { x: at.x, y: at.y, layer: 0 }
     if (aim.do === 'walk') return void (await this.#walk(aim.to))
+    if (aim.do === 'smash') return this.#smash(aim.object)
     if (aim.do === 'use') {
       if (aim.uses.length === 0) this.#complain(this.#lacks(aim.object))
       // A lock is a task for whoever is good at it.
       const who = aim.uses.includes('pick') && !AT_ONCE.includes(aim.uses[0]) ? this.#handiest() : this.leader
       if (!(await this.#walk(placeOf(this.objectMiddle(aim.object)), true, who, aim.object)) || !who) return
       const uses = usesOf(this.game.world, this.scene, aim.object.key)
-      if (uses.length === 1 || aim.object.kind === 'chest' && uses[0] === 'look' || AT_ONCE.includes(uses[0])) return this.use(aim.object, uses[0]!, who)
-      if (uses.length > 1) this.offer = { object: aim.object, uses }
+      // Nobody puts what is in it at risk without having been asked.
+      if (uses.length === 1 && uses[0] !== 'smash' || aim.object.kind === 'chest' && uses[0] === 'look' || AT_ONCE.includes(uses[0])) return this.use(aim.object, uses[0]!, who)
+      if (uses.length > 0) this.offer = { object: aim.object, uses }
       return this.#o.changed()
     }
     if (aim.do === 'company') {
@@ -707,10 +715,26 @@ export class Tale {
     const active = this.#active()
     return this.#read((w) => { const good = (id: string) => (w.skillProblem(id, 'disable-device') ? -99 : w.stat(id, 'skill.disable-device').total); return active.reduce<string | null>((a, b) => (a !== null && good(a) >= good(b) ? a : b), null) })
   }
+  /** What the player should know before they strike. */
+  risk(object: SceneObject): string[] {
+    if (object.kind !== 'chest' || !this.story.content.settings['show-chance']) return []
+    const chance = Math.round(breakageOf(object, this.deps.settings) * 100)
+    return [chance > 0 ? `If it is smashed, each thing in it may break: ${chance}%` : 'What is in it survives a blow']
+  }
+  /** Whoever strikes hardest goes there and does it. */
+  async #smash(object: SceneObject): Promise<void> {
+    const who = strongest(this.game.world, this.deps)
+    const { x, y, height = 0 } = this.objectMiddle(object)
+    if (!who || !(await this.#walk(this.deps.ground.locate(x, y, height) ?? { x, y, layer: 0 }, true, who, object))) return
+    this.#face(who, { x, y })
+    this.#order({ do: 'use', who, object: object.key, how: 'smash' })
+    this.#o.changed()
+  }
   /** Does something with a thing one stands at. */
   use(object: SceneObject, how: Use, who = this.leader): void {
     this.offer = null
     if (!who) return
+    if (how === 'smash') return void this.#smash(object)
     const near = inReach(this.game.world, who, object) ? who : this.#active().find((id) => inReach(this.game.world, id, object))
     const { at } = middleOf(object)
     if (near && how !== 'jump') this.#face(near, { x: at[0], y: at[1] })
@@ -986,6 +1010,15 @@ export class Tale {
       if (e.type === 'suspects') this.#complain(`${this.nameOf(e.by)} has heard something`)
       if (e.type === 'spotted') { this.#complain(`${this.nameOf(e.by)} notices ${this.nameOf(e.who)} lying in wait`); this.#show() }
     }
+    const smashed = events.find((e) => e.type === 'smashed')
+    let note: string | undefined
+    if (smashed) {
+      const { x, y, height = 0 } = this.objectMiddle(this.scene.objects.find((o) => o.key === smashed.object)!)
+      void screen.play([[{ type: 'cast', who: smashed.who, color: '#d8c7a0', at: { x, y } }], ...(smashed.broken ? [[{ type: 'burst' as const, squares: [`${Math.floor(x)},${Math.floor(y)}`], color: '#c9a36a', height }]] : [])])
+      const gone = [...(smashed.lost.length > 0 ? [`Broken: ${smashed.lost.join(', ')}`] : []), ...(smashed.money > 0 ? [`${coins(smashed.money)} scattered`] : [])]
+      note = !smashed.broken ? 'It still holds' : gone.length > 0 ? gone.join('. ') : 'Nothing in it broke'
+      this.#mention(note)
+    }
     const noticed = events.find((e) => e.type === 'noticed')
     if (noticed && this.roaming) {
       this.#complain(noticed.ambush ? 'An ambush!' : `${this.nameOf(noticed.by)} has noticed ${this.nameOf(noticed.who)}`)
@@ -993,7 +1026,7 @@ export class Tale {
       return void this.#fight([noticed.by], noticed.ambush ? { first: noticed.by, unaware: this.#active() } : {})
     }
     const looks = events.find((e) => e.type === 'looks')
-    if (looks) this.#openGoods({ kind: 'containers', name: this.#nameOfContainer(looks.container), ids: [looks.container] })
+    if (looks) this.#openGoods({ kind: 'containers', name: this.#nameOfContainer(looks.container), ids: [looks.container], ...(note === undefined ? {} : { note }) })
     const { who } = this.#journey ?? {}
     if (who !== undefined && events.some((e) => e.type === 'arrived' && e.who === who)) this.#arrive(true)
     const passed = events.flatMap((e) => (e.type === 'passed' ? [e] : []))
@@ -1101,6 +1134,7 @@ export class Tale {
     if (!talk || this.busy || this.asking) return
     if (option.state === 'locked') return this.#complain(option.because ?? 'Not possible now')
     const plain = option.id === 'continue' || option.id === 'leave'
+    if (option.check) this.#tried = { talk, game: this.game, lines: this.lines, thing: this.thing, seen: this.#seen }
     if (!plain) this.#say({ who: this.creatureOf(talk.speaker), name: this.nameOf(this.creatureOf(talk.speaker) ?? talk.speaker), text: option.text, kind: 'mine' })
     await this.#take(this.story.choose(talk, option.id, roller === undefined ? {} : { roller }))
   }
@@ -1110,6 +1144,54 @@ export class Tale {
     this.asking = null
     await this.#take(this.story.answer(asking.talk, choice))
   }
+  /** Before the last roll of a conversation. */
+  #tried: { talk: Talk<World>; game: Game<World>; lines: Said[]; thing: Tale['thing']; seen: number } | null = null
+  /** For whoever tries out a story: whether there was a roll to go back to. */
+  get mayUnroll(): boolean { return this.#tried !== null }
+  /** Back to the answers before the last roll, whatever came of it. Says why not. */
+  unroll(): string | null {
+    const tried = this.#tried
+    if (!tried) return 'Nobody has rolled in a conversation yet.'
+    if (this.#occupied()) return NOT_NOW
+    const { arranged } = this.arrangedIn
+    this.#halt()
+    this.#tried = null
+    ;[this.talk, this.game, this.lines, this.thing, this.#seen] = [tried.talk, tried.game, tried.lines, tried.thing, tried.seen]
+    ;[this.fighting, this.outcome, this.goods, this.map, this.company, this.night, this.offer, this.deed, this.armed] = [false, null, null, null, false, null, null, null, false]
+    ;[this.#entry, this.#lingering] = [null, null]
+    this.#change((world) => ({ ...world, game: withArranged(world.game, arranged) }))
+    this.talk = { ...tried.talk, draft: this.now, base: this.game }
+    this.#leant = this.#leanings()
+    this.#o.tell?.([])
+    this.session.put(this.game.world.game)
+    this.#show(true)
+    this.#o.changed()
+    return null
+  }
+  /** What the next roll of the party shows, for whoever tries out a game. Null: the dice decide again. Says why not. */
+  arrange(natural: number | null, keep = false): string | null {
+    if (this.#occupied()) return NOT_NOW
+    if (this.fighting) return this.session.arrange(natural, keep)
+    this.#sync()
+    this.#change((world) => ({ ...world, game: withArranged(world.game, natural === null ? undefined : { natural, side: 'heroes', keep }) }))
+    // The answers before the roll are kept apart from the game.
+    if (this.talk) this.talk = { ...this.talk, base: this.game }
+    else this.session.adopt(this.game.world.game)
+    this.#o.changed()
+    return null
+  }
+  /** The rolls one can choose right now, each with what the sides of its die mean. */
+  get rollsAhead(): { option: string; title: string; dc: number; faces: string }[] {
+    if (this.busy || this.asking) return []
+    return (this.talk?.view.options ?? []).flatMap((option) => {
+      const roller = option.check && option.state === 'open' ? this.rollerOf(option) ?? option.check.roller : null
+      const last = roller === null ? undefined : this.coatsOf(option, roller)?.at(-1)
+      return last ? [{ option: option.id, title: this.skillName(option.check!.skill), dc: option.check!.dc ?? 0, faces: last.faces }] : []
+    })
+  }
+  /** The state in which the wish for the next roll stands. */
+  get arrangedIn(): GameState { return this.fighting ? this.session.real.state : this.now.world.game }
+  #occupied(): boolean { return this.busy || this.asking !== null || this.showing || this.leaving || (this.fighting && this.session.real.busy) }
   /** Walks away in the middle. */
   async leave(): Promise<void> {
     const { talk } = this
@@ -1225,7 +1307,7 @@ export class Tale {
   }
   /** Something outside of the story changes it, such as a panel of the game. Says why not. */
   change(effects: Effect[]): string | null {
-    if (this.fighting || this.talk || this.asking || this.busy || this.showing || this.leaving) return 'Not while something else happens.'
+    if (this.fighting || this.talk || this.asking || this.busy || this.showing || this.leaving) return NOT_NOW
     try {
       const done = this.story.report(this.game, { world: this.game.world, events: [], effects })
       const fault = done.problems.find((p) => p.severity === 'error')

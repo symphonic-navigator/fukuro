@@ -85,7 +85,7 @@ export function Help({ studio, onClose }: { studio: Studio; onClose: () => void 
       <p className="my-3">Pick something on the left and click into the scene. Select a creature to change what it wears, how it fights and who plays it. Then press Play and walk around, or Fight if the scene begins with one.</p>
       <h3 className="mb-1 text-lg font-bold">Editing</h3><Keys keys={EDIT_KEYS} />
       <h3 className="mb-1 mt-4 text-lg font-bold">Fighting</h3><Keys keys={KEYS} />
-      <h3 className="mb-1 mt-4 text-lg font-bold">Walking around</h3><Keys keys={[...STORY_KEYS, ['F2', 'Everything the story remembers, and how to change it']]} />
+      <h3 className="mb-1 mt-4 text-lg font-bold">Walking around</h3><Keys keys={[...STORY_KEYS, ['F2', 'Everything the story remembers, and how to change it'], ['F4', 'Choose what the next die shows, and go back to before a roll']]} />
       {!studio.pad.active && <PadKeys studio={studio} />}
       <h3 className="mb-1 mt-4 text-lg font-bold">On a touch screen</h3><Keys keys={TOUCH} />
     </Dialog>

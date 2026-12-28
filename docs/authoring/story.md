@@ -396,6 +396,7 @@ Who buys and sells. Terms go from the general to the particular, and the last wo
 | `unconscious-for` |  | { seconds: number, minutes: number, hours: number, days: number } | After that they wake up by themselves. Normally {"hours":8}. |
 | `missed-quests` |  | known, all, none | Which missed quests the journal lists. Normally "known". |
 | `trade` |  | { asks: number, ratio: number } | What merchants ask and pay, if they say nothing else: "asks" is a factor on the worth, "ratio" the share of their own price that they pay. Normally {"asks":1,"ratio":0.5}. |
+| `breakage` |  | number | For the game: how likely something in a chest breaks if the chest is smashed open, 0 to 1. A chest, and a single thing in it, can say otherwise. Normally 0.35. |
 | `bag-limit` |  | yes or no | For the game: whether the party can carry only so much. Normally true. |
 | `night` |  | all, rulebook | For the game: what a night gives back. "all" is everything, "rulebook" 1 hit point per level. Normally "all". |
 | `rest` |  | anywhere, camps, nowhere | For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. Normally "anywhere". |
