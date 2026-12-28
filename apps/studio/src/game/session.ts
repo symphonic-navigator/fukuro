@@ -13,6 +13,12 @@ import { actorsOf } from './looks.ts'
 import { lift, NO_GAME, stamp, type PlayedGame } from './save-steps.ts'
 import { Score } from './score.ts'
 
+/** The same game with another wish for the next roll, or without one. */
+export function withArranged(state: GameState, arranged: GameState['arranged']): GameState {
+  const { arranged: _, ...rest } = state
+  return arranged ? { ...rest, arranged } : rest
+}
+
 /** The part of the stage a fight needs; tests use a silent one. */
 export interface Screen {
   setActors(views: ActorView[]): void
@@ -135,6 +141,13 @@ export class Session {
   }
   /** The story has changed something in the middle of a fight, such as the bag. Everything else goes on. */
   adopt(state: GameState): void { this.#set({ state, shown: state }) }
+  /** What the next roll of the party shows, for whoever tries out a game. Null: the dice decide again. Says why not. */
+  arrange(natural: number | null, keep = false): string | null {
+    // An open question runs its command again from the beginning, so its dice have to stay.
+    if (this.#now.busy || this.#now.question || this.#now.state.pending) return 'Not while something else happens.'
+    this.adopt(withArranged(this.#now.state, natural === null ? undefined : { natural, side: 'heroes', keep }))
+    return null
+  }
   /** Words that nobody in the rules has said. */
   narrate(lines: { who: string | null; text: string }[]): void {
     if (lines.length === 0) return
