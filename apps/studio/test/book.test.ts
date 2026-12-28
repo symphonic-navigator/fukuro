@@ -39,10 +39,12 @@ test('one page is open at a time, whoever keeps it', () => {
   // The story hears of it once, when the book is really closed, and not at every page.
   expect(tale.closed).toBe(1)
 })
-test('going up a level belongs to the page of the hero', () => {
+test('going up a level and the portrait studio belong to the page of the hero', () => {
   const { book, desk } = play()
-  desk.page = 'level'
-  expect(openChapter(book)).toBe('hero')
+  for (const page of ['level', 'portrait'] as const) {
+    desk.page = page
+    expect(openChapter(book)).toBe('hero')
+  }
 })
 test('a letter opens its page, changes to it, and closes it again', () => {
   const { book } = play()

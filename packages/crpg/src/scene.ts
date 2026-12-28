@@ -1,7 +1,7 @@
 // A scene as data: what stands where. Coordinates count squares, (0, 0) is the outer corner of the first one,
 // heights count feet, and nothing has to sit on the grid. The ground and the squares of a fight are worked out from the shapes.
 import { addHero, addItem, addMonster, BAG, change, container, COPPER, execute, hide, placeFor, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, karmicDice, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type Taken, type World } from '@fukuro/rules'
-import { PortraitSchema } from '@fukuro/portraits'
+import { LikenessSchema } from '@fukuro/portraits'
 import { z } from 'zod'
 import { cutSquares, LIGHTS } from '@fukuro/world'
 import { groundOf, layerSecrets, squareAt, statesOf, type FootprintOf, type LandOf } from './ground.ts'
@@ -64,8 +64,8 @@ export const SceneCreatureSchema = z.strictObject({
   reserve: z.boolean().optional(),
   /** Does not know that a fight is coming. */
   unaware: z.boolean().optional(),
-  /** The rules know nothing about it. The pictures themselves lie beside the scene. */
-  portrait: PortraitSchema.optional(),
+  /** A picture, or wishes for the one that the game takes of the figure: `{ expression, turn, zoom, back }`. The rules know nothing about it. Painted pictures lie beside the scene. */
+  portrait: LikenessSchema.optional(),
 })
 export type SceneCreature = z.infer<typeof SceneCreatureSchema>
 

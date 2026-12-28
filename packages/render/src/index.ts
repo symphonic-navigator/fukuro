@@ -1,5 +1,5 @@
 export { Booth, lightRoom } from './booth.ts'
-export { Photographer, wishKey, type Wish } from './photo.ts'
+export { Photographer, wishKey, type FaceShot, type Wish } from './photo.ts'
 export { TableCamera, type CameraReport, type Limits, type Shot } from './camera.ts'
 export * from './catalog.ts'
 export { Guest, GUEST_LIGHTS } from './guest.ts'

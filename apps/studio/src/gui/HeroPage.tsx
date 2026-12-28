@@ -1,14 +1,13 @@
 // A hero in numbers. Whatever the light is on opens into its parts on the right. Going up a level is a page of its own behind this one.
 import { Frame, Glyph, Heading, Portrait, Row } from '@fukuro/ui'
-import { useMemo, useState } from 'react'
-import { kinOf } from '../game/kin.ts'
+import { useMemo } from 'react'
 import { numbersOf, signed, type Figure } from '../game/numbers.ts'
 import { content } from '../studio.ts'
 import { Lean } from '../ui/parts.tsx'
-import { personOf } from '../ui/people.tsx'
-import { PortraitWindow } from '../ui/PortraitWindow.tsx'
+import { personOf, pictureOf } from '../ui/people.tsx'
 import type { PageProps } from './Book.tsx'
 import { LevelPage, Progress } from './LevelPage.tsx'
+import { PortraitPage } from './PortraitPage.tsx'
 import { leanIn } from './look.ts'
 import { Foot } from './parts.tsx'
 import { Who } from './Who.tsx'
@@ -18,14 +17,14 @@ export function HeroPage({ studio, id }: PageProps) {
   const desk = studio.desk!
   const session = studio.session!
   const { shown } = session.snapshot
-  const [painting, setPainting] = useState(false)
   const n = useMemo(() => numbersOf(shown, id), [shown, id])
   if (desk.page === 'level') return <LevelPage studio={studio} id={id} />
+  if (desk.page === 'portrait') return <PortraitPage key={id} studio={studio} id={id} />
   const creature = shown.creatures[id]!
   const person = personOf(shown, id)
   const classes = creature.progressions.filter((p) => p.id.startsWith('class.')).map((p) => `${content.progression(p.id).name} ${p.level}`).join(', ')
   const kin = creature.ancestry ? content.ancestry(creature.ancestry).name : creature.definition ? content.creature(creature.definition).type : ''
-  const picture = studio.pictureOf(id, person.hp / Math.max(1, person.max), true)
+  const picture = pictureOf(studio, person, true)
   const policy = creature.policies['opportunity'] ?? null
   const about = [...n.main, ...n.scores, ...n.skills].find((f) => f.key === desk.chosen) ?? n.main[0]!
   const cell = (f: Figure, i: number, list: Figure[]) => (
@@ -40,17 +39,14 @@ export function HeroPage({ studio, id }: PageProps) {
         <Frame kind="small" lean={leanIn(studio, id)}><span className="g-face" data-down={!person.up || undefined}><Portrait face={person.face} picture={picture} name="" back={person.back} /></span></Frame>
         <p className="kin">{kin}{classes && <><br /><b>{classes}</b></>}</p>
         <div>
-          <Row onClick={() => setPainting(true)}><Glyph name="eye" size={22} /><span>{picture ? 'Another portrait' : 'Give a portrait'}</span></Row>
+          <Row data-ui-key="y" data-ui-words="Portrait" onClick={() => desk.open('portrait')}><Glyph name="camera" size={22} /><span>Portrait studio</span></Row>
           <Row title="Who decides what this hero does in a fight" onClick={() => session.setController(id, creature.controller === 'ai' ? 'player' : 'ai')}><Glyph name="person" size={22} /><span>{creature.controller === 'ai' ? 'The computer plays' : 'I play'}</span></Row>
           <Row title="What happens when an enemy runs past this hero" onClick={() => session.setPolicy(id, 'opportunity', POLICIES[(POLICIES.findIndex(([p]) => p === policy) + 1) % 3]![0])}><Glyph name="sword" size={22} /><span className="words"><b>{POLICIES.find(([p]) => p === policy)?.[1] ?? 'Ask me'}</b><small>Attacks of opportunity</small></span></Row>
         </div>
-        {painting && <PortraitWindow
-          studio={studio} name={person.name} kin={kinOf(shown, id, content)} face={person.face} back={person.back} portrait={session.portraits[id] ?? null} character={session.scene.creatures.find((c) => session.ids[c.key] === id)}
-          onDone={(portrait) => { studio.setPortrait(id, portrait); setPainting(false) }} onClose={() => setPainting(false)}
-        />}
       </section>
       <section className="g-numbers">
         <Who studio={studio} />
+        <button type="button" className="btn g-portrait-way" data-ui-skip onClick={() => desk.open('portrait')}>Portrait studio</button>
         <Heading sub={n.dead ? 'Dead' : n.acting ? 'Acting right now' : undefined}>{person.name}</Heading>
         {classes && <button type="button" className="g-level-way" data-ui-key="x" data-ui-words="Levels" data-deed="Levels" title="Experience and levels" onClick={() => desk.open('level')}><Progress state={shown} id={id} /></button>}
         {person.effects.length > 0 && <div className="g-conditions">{person.effects.map((e, i) => <span key={i} title={n.effects.find((f) => f.name === e.name)?.text}><Glyph name={e.glyph} color={e.color} size={20} />{e.name}</span>)}</div>}

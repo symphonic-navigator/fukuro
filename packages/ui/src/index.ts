@@ -9,7 +9,7 @@ export { AURAS, ITEM_ART, MATERIALS, type Art, type AuraName, type ItemArtName, 
 export * from './ItemSlot.tsx'
 export * from './Keycap.tsx'
 export * from './parts.tsx'
-export { Portrait, type Face, type Picture } from './Portrait.tsx'
+export { Portrait, type Backdrop, type Face, type Picture } from './Portrait.tsx'
 export * from './read.ts'
 export * from './scale.ts'
 export { Die, FaceBand, type DieProps, type Faces } from './Die.tsx'

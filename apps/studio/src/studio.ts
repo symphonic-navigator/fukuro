@@ -16,13 +16,14 @@ import { BarSchema, begin, groundOf, isDirected, joined, itemsForStory, openStor
 import { openCode } from '@fukuro/game'
 import type { Story } from '@fukuro/story'
 import { sceneView } from './game/scene-view.ts'
-import { pictureNow, readCard, type Card, type Portrait } from '@fukuro/portraits'
-import type { Picture } from '@fukuro/ui'
-import { Catalog, Stage, type ActorView, type Hit, type Limits, type Level, type Overlays, type QualityChoice } from '@fukuro/render'
+import { expressionNow, isPainted, pictureNow, readCard, type Card, type Likeness } from '@fukuro/portraits'
+import type { Face, Picture } from '@fukuro/ui'
+import { Catalog, Stage, type ActorView, type Hit, type Limits, type Level, type Overlays, type Look, type QualityChoice } from '@fukuro/render'
 import { Album, browserStore, type Store } from './album.ts'
 import { freeKey, placeOf } from './blocks.ts'
 import { Draft, markOf, readDraft } from './draft.ts'
 import { Editor } from './editor.ts'
+import { FACE_FRAME, Faces, shotOf, sitterOf } from './faces.ts'
 import type { OpenFiles } from './open-files.ts'
 import { namesIn } from './screenplay.ts'
 import { Review } from './review.ts'
@@ -47,6 +48,7 @@ import { sheetsOf, type Sheet } from './maps.ts'
 import { forgetMusic, playDie, playFile, playMusic, playScore, restSound, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
+import { Snapshots } from './snapshots.ts'
 import { dropScene, keep, listMovements, listMusic, listScenes, recall, storeMusic, storeScene, storeSave } from './storage.ts'
 import { Closeup } from './story/closeup.ts'
 import { readRepertoire, setUses, unknownMovement } from './movements.ts'
@@ -70,6 +72,9 @@ export const code = openCode(gameCode.code, {
 const ENGINE_IDS = new Set([...BASE_ASSETS, ...HERO_ASSETS].map((asset) => asset.id))
 /** Things of the game may not take the place of those of the engine, or of each other. */
 export const catalog = new Catalog(BASE_ASSETS, HERO_ASSETS, code.assets.filter(({ id }, i, all) => !ENGINE_IDS.has(id) && all.findIndex((it) => it.id === id) === i))
+let taken: Snapshots | null = null
+/** Small pictures of things and faces, taken once for everybody. */
+export const snapshots = (): Snapshots => (taken ??= new Snapshots(catalog))
 export const isOwn = (asset: string): boolean => !ENGINE_IDS.has(asset)
 /** Tells this page apart from others that are open. */
 export const PAGE = Math.random().toString(36).slice(2, 10)
@@ -92,6 +97,9 @@ export const DEFAULTS: Settings = { quality: 'auto', limit: 0, karmic: false, sp
 
 /** The game that is open, as its saves know it. */
 const PLAYED = { id: game.id, version: game.version, steps }
+
+/** Who is on a picture. `asked`: the looks that a leaning asks for. */
+export interface Sitter { id: string; look: Look; face: Face; health?: number | undefined; asked?: readonly string[] | undefined }
 
 /** What stands around the play: a title, a pause menu. */
 export interface Menu { /** One of them is on the screen. */ readonly showing: boolean; toggle(): void; back(): void }
@@ -144,6 +152,8 @@ export class Studio {
   side: Side = null
   stage: Stage | null = null
   album = new Album(null)
+  /** Photos for whoever has no painted portrait. */
+  readonly faces = new Faces(snapshots, () => this.#changed())
   readonly speaker = new Speaker({
     voiceOf: (id) => voiceOf(this.session?.snapshot.shown.creatures[id]), now: () => performance.now() / 1000, random: Math.random,
     play: (file) => { if (this.settings.volume > 0) playFile(file, this.settings.volume) },
@@ -643,7 +653,7 @@ export class Studio {
 
   // ---- playing ----
 
-  #begin(prepared: Prepared, scene: Scene, before: Record<string, Portrait> = {}): void {
+  #begin(prepared: Prepared, scene: Scene, before: Record<string, Likeness> = {}): void {
     const begun = begin(scene, prepared, content, catalog.footprint, catalog.land, { partyCanDie: false })
     if (!begun.ok) return this.say(`The fight cannot begin: ${begun.reason}.`, true)
     this.#at(scene)
@@ -895,15 +905,23 @@ export class Studio {
 
   // ---- portraits ----
 
-  /** The picture of a creature in the fight, as it is now. `whole` without the frame around the face. */
-  pictureOf(id: string, health: number, whole = false): Picture | undefined {
-    const portrait = this.session?.portraits[id]
-    const creature = this.session?.snapshot.shown.creatures[id]
-    return portrait && this.pictureFrom(portrait, health, whole, creature && looksOf(creature, content.leanings))
+  /** The picture of a creature in the game, as it is now. `whole` without the frame around the face. */
+  pictureOf(sitter: Omit<Sitter, 'asked'>, whole = false): Picture | undefined {
+    const creature = this.session?.snapshot.shown.creatures[sitter.id]
+    return this.pictureFrom(this.session?.portraits[sitter.id], { ...sitter, asked: creature && looksOf(creature, content.leanings) }, whole)
   }
-  pictureFrom(portrait: Portrait, health = 1, whole = false, asked: readonly string[] = []): Picture | undefined {
-    const src = this.album.find(pictureNow(portrait, { health, asked })) ?? this.album.find(portrait.picture)
-    return src ? { src, ...(whole ? {} : { frame: portrait.frame }) } : undefined
+  /** A painted picture, or else a photo of the figure. Undefined: a drawn face has to do, for now or because the figure has none. */
+  pictureFrom(portrait: Likeness | null | undefined, { id, look: figure, face, health = 1, asked = [] }: Sitter, whole = false): Picture | undefined {
+    if (isPainted(portrait)) {
+      const src = this.album.find(pictureNow(portrait, { health, asked })) ?? this.album.find(portrait.picture)
+      if (src) return { src, ...(whole ? {} : { frame: portrait.frame }) }
+    }
+    const wishes = isPainted(portrait) ? {} : portrait ?? {}
+    const photo = (now: number) => { const sitter = sitterOf(figure, expressionNow(wishes, { health: now }), face.grown); return sitter && { look: sitter, face: shotOf(wishes, face.grown) } }
+    const wish = photo(health)
+    // Whoever is hurt in a fight looks like it at once.
+    const src = wish && this.faces.find(id, wish, photo(health > 0.5 ? 0 : 1)!)
+    return src ? { src, clear: true, back: wishes.back, ...(whole ? {} : { frame: FACE_FRAME }) } : undefined
   }
   /** Puts something on, takes it off, picks it up: an order in a fight, done at once between fights. Says why not. */
   dress(command: AnyCommand): string | null {
@@ -912,14 +930,14 @@ export class Studio {
     return null
   }
   /** Changes the portrait in the fight, and in the scene, so that the next fight has it too. */
-  setPortrait(id: string, portrait: Portrait | null): void {
+  setPortrait(id: string, portrait: Likeness | null): void {
     const { session, editor } = this
     if (!session) return
     session.setPortrait(id, portrait)
     const key = Object.entries(session.ids).find(([, creature]) => creature === id)?.[0]
     if (key && editor.scene.creatures.some((c) => c.key === key)) this.setPortraitInScene(key, portrait)
   }
-  setPortraitInScene(key: string, portrait: Portrait | null): void {
+  setPortraitInScene(key: string, portrait: Likeness | null): void {
     this.editor.editCreature(key, (entry) => { if (portrait) entry.portrait = portrait; else delete entry.portrait })
   }
   /** Reads a card. The character on it is only taken if it fits here. */
@@ -1184,4 +1202,4 @@ export class Studio {
     return true
   }
 }
-const portraitsOf = (scene: Scene, ids: Record<string, string>): Record<string, Portrait> => Object.fromEntries(scene.creatures.flatMap((c) => (c.portrait && ids[c.key] ? [[ids[c.key]!, c.portrait]] : [])))
+const portraitsOf = (scene: Scene, ids: Record<string, string>): Record<string, Likeness> => Object.fromEntries(scene.creatures.flatMap((c) => (c.portrait && ids[c.key] ? [[ids[c.key]!, c.portrait]] : [])))

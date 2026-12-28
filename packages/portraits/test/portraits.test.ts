@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { cut, fit, LOOKS, NANOGPT, packed, PAINTERS, pictureId, pictureNow, PortraitSchema, readCard, readPictures, resize, STYLES, wordsFor, wordsToChange, writeCard, type Card, type Portrait } from '../src/index.ts'
+import { cut, DefaultPortraitSchema, expressionNow, fit, isPainted, LikenessSchema, LOOKS, NANOGPT, packed, PAINTERS, pictureId, pictureNow, PortraitSchema, readCard, readPictures, resize, STYLES, wordsFor, wishesOf, wordsToChange, writeCard, type Card, type Portrait } from '../src/index.ts'
 
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0))
 const DATA = `data:image/png;base64,${btoa(String.fromCharCode(...PNG))}`
@@ -37,6 +37,24 @@ describe('the frame', () => {
     const next = resize({ x: 0.25, y: 0.25, side: 0.5 }, 0.7)
     expect(next.x + next.side / 2).toBeCloseTo(0.5)
     expect(next.x).toBeCloseTo(0.15)
+  })
+})
+describe('a default portrait', () => {
+  const wishes = { expression: 'grim', turn: -40, tilt: -12, zoom: 1.3, back: { color: '#7a1414', to: '#000000', way: 'down' }, light: { around: -90, color: '#ff7a2a' } } as const
+  test('is only wishes for a picture, and all of them can be missing', () => {
+    for (const good of [{}, wishes, { back: { color: '#2a1040' } }]) expect(LikenessSchema.parse(good)).toEqual(good)
+    for (const wrong of [{ turn: 180 }, { zoom: 9 }, { tilt: 60 }, { light: { behind: -5 } }, { light: { color: 'red' } }, { back: { color: 'url(x)' } }, { picture: '../../evil' }]) expect(LikenessSchema.safeParse(wrong).success).toBe(false)
+    expect([isPainted(wishes), isPainted({ picture: A, frame }), isPainted(null)]).toEqual([false, true, false])
+  })
+  test('leaves out what is as usual anyway', () => {
+    expect(wishesOf(wishes)).toEqual(wishes)
+    expect(wishesOf({ expression: 'calm', turn: 20, tilt: 0, zoom: 1, light: { around: 35, behind: 45 } })).toBe(null)
+    expect(DefaultPortraitSchema.parse(wishesOf({ turn: 0 }))).toEqual({ turn: 0 })
+  })
+  test('puts no picture into a file', () => { expect(packed([wishes, { picture: A, frame }], (id) => id)).toEqual({ [A]: A }) })
+  test('shows wounds at half of the hit points, as painted ones do', () => {
+    expect([1, 0.51, 0.5, 0].map((health) => expressionNow(wishes, { health }))).toEqual(['grim', 'grim', 'hurt', 'hurt'])
+    expect(expressionNow({}, { health: 1 })).toBe('calm')
   })
 })
 describe('looks', () => {

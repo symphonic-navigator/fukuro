@@ -7,7 +7,7 @@ import type { Look } from './view.ts'
 /** Pictures per second. The stage behind it needs the graphics chip too. */
 const RATE = 30
 /** A room with a warm and a cold light, for a figure or a thing that stands alone, and something for metal to mirror. */
-export function lightRoom(renderer: WebGPURenderer, scene: Scene): void {
+export function lightRoom(renderer: WebGPURenderer, scene: Scene): { key: DirectionalLight; rim: DirectionalLight; sky: HemisphereLight } {
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.25
   renderer.setClearColor(0x000000, 0)
@@ -15,7 +15,8 @@ export function lightRoom(renderer: WebGPURenderer, scene: Scene): void {
   key.position.set(2.5, 3.5, 4)
   const rim = new DirectionalLight('#8fb4ff', 3.2)
   rim.position.set(-3, 3, -3.5)
-  scene.add(key, rim, new HemisphereLight('#a9b8d8', '#4a3428', 1.1))
+  const sky = new HemisphereLight('#a9b8d8', '#4a3428', 1.1)
+  scene.add(key, rim, sky)
   const room = new Scene()
   room.background = new Color('#2a2028')
   for (const [color, level, x, y, z, size] of [['#fff0d8', 4, 5, 4, 5, 5], ['#7f9cff', 3, -6, 3, -3, 5], ['#c8d4ff', 2, 0, 8, 0, 8]] as const) {
@@ -28,6 +29,7 @@ export function lightRoom(renderer: WebGPURenderer, scene: Scene): void {
   scene.environment = generator.fromScene(room, 0.05).texture
   scene.environmentIntensity = 0.7
   generator.dispose()
+  return { key, rim, sky }
 }
 export class Booth {
   readonly canvas: HTMLCanvasElement

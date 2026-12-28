@@ -62,7 +62,7 @@ The window in the Studio, the key and the sending are done already. `apps/studio
 ## Check
 
 - `npx vitest run packages/portraits apps/studio/test/painter.test.ts` passes. The tests under "the painter" run for every painter in the list.
-- `EXAMPLE_API_KEY=… pnpm dev`, then open the book of a hero, **Give a portrait**, and paint one picture. This costs money: ask the person first.
+- `EXAMPLE_API_KEY=… pnpm dev`, then open the portrait studio of a hero, **Use a picture**, and paint one picture. This costs money: ask the person first.
 
 ## Pitfalls
 

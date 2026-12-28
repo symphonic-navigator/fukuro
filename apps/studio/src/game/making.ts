@@ -2,7 +2,7 @@
 import { BEARDS, CLOTHES, EYES, heroVoices, IRIS_KINDS, PEOPLE, PERSON_HAIR, type PersonId, PUPIL_KINDS } from '@fukuro/assets-heroes'
 import { FACES, faceOfShape, readShape, withFace, withShape, writeShape, type Shape } from '@fukuro/body'
 import { prepare, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
-import type { Portrait } from '@fukuro/portraits'
+import type { Likeness } from '@fukuro/portraits'
 import { makeHero, pointsFor, SCORE_COST, type Ability, type Content, type HeroKind, type HeroScores, type HeroSpec, type Made } from '@fukuro/rules'
 import { anybody, CLOTHS, HAIRS, one, SKINS, TRIMS } from './anybody.ts'
 
@@ -23,7 +23,7 @@ export const LONGEST_NAME = 24
 
 /** `eyes` is the color of both, unless `otherEye` says something else about the right one. `shape` is one line, such as "height 172, weight 0.35", with whatever the sliders have changed. */
 export interface Looks { figure: string; skin: string; hair: string; style: string; beard: string; eyes: string; otherEye: string; iris: string; pupil: string; outfit: string; cloth: string; trim: string; shape: string; voice: string }
-export interface Choice { name: string; kind: string; scores: HeroScores; freeScore: Ability; looks: Looks; portrait: Portrait | null }
+export interface Choice { name: string; kind: string; scores: HeroScores; freeScore: Ability; looks: Looks; portrait: Likeness | null }
 
 /** The hero of this scene whom the player makes, if there is one. */
 export const chosenIn = (scene: Scene): SceneCreature | null => scene.creatures.find((c) => c.hero && c.chosen) ?? null

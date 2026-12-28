@@ -62,7 +62,7 @@ npx vitest run packages/rules-data/test/kinds.test.ts assets/heroes apps/studio/
 pnpm dev       # open "The festival green", press "Make the hero"
 ```
 
-All of it works with a controller: LB and RB turn the six pages, left and right change a value, the right stick turns the hero and comes closer.
+All of it works with a controller: LB and RB turn the seven pages, left and right change a value, the right stick turns the hero and comes closer.
 
 ## Pitfalls
 

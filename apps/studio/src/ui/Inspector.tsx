@@ -5,10 +5,11 @@ import { Portrait } from '@fukuro/ui'
 import { useState } from 'react'
 import { kinOf } from '../game/kin.ts'
 import { isBlock } from '../blocks.ts'
+import { lookOf } from '../game/looks.ts'
 import { faceOf } from '../game/symbols.ts'
 import { thingOf, type Picked } from '../several.ts'
 import { charactersOf, thingsOf } from '../story/names.ts'
-import { catalog, content, library, type Studio } from '../studio.ts'
+import { catalog, content, library, type Sitter, type Studio } from '../studio.ts'
 import { ScreenSection, ShowSection } from './code.tsx'
 import { Designer } from './Designer.tsx'
 import { HeroSheet } from './HeroSheet.tsx'
@@ -16,8 +17,8 @@ import { describeItem, fitsInto, itemsFor, SLOT_NAMES } from './items.ts'
 import { BlockList, BlockSheet, MindSection } from './blocks.tsx'
 import { AreaSheet, MusicSection } from './music.tsx'
 import { Numbers } from './Numbers.tsx'
-import { Field, Pick, Section } from './parts.tsx'
-import { PortraitWindow } from './PortraitWindow.tsx'
+import { Dialog, Field, Pick, Section } from './parts.tsx'
+import { PhotoStudio } from '../gui/PhotoStudio.tsx'
 
 export function Inspector({ studio }: { studio: Studio }) {
   const { editor } = studio
@@ -234,7 +235,7 @@ function CreatureSheet({ studio, entry }: { studio: Studio; entry: SceneCreature
   const change = (edit: (c: SceneCreature) => void) => editor.editCreature(entry.key, edit)
   const side = entry.side ?? (entry.hero ? 'heroes' : 'monsters')
   const others = editor.scene.creatures.filter((c) => c.key !== entry.key && c.belongsTo !== entry.key)
-  const face = look(state, content, (w) => faceOf(w, id))
+  const sitter = look(state, content, (w): Sitter => ({ id, look: lookOf(w, id), face: faceOf(w, id), asked: looksOf(creature, content.leanings) }))
   const [painting, setPainting] = useState(false)
   const story = studio.storyOf(editor.scene)
   const nameOf = (key: string) => state.creatures[ids[key]!]!.name
@@ -243,14 +244,13 @@ function CreatureSheet({ studio, entry }: { studio: Studio; entry: SceneCreature
       <input id="creature-name" key={creature.name} aria-label="Name" className="title w-full rounded border border-transparent bg-transparent py-1 text-3xl hover:border-line focus:border-line" defaultValue={creature.name}
         onBlur={(e) => { const name = e.target.value.trim(); if (name && name !== creature.name) change((c) => { c.name = name; if (c.hero) c.hero.name = name }) }} />
       <button className="flex items-center gap-3 rounded text-left hover:bg-raised" onClick={() => setPainting(true)}>
-        <span className="size-20 flex-none overflow-hidden rounded"><Portrait face={face} picture={entry.portrait && studio.pictureFrom(entry.portrait, 1, false, looksOf(creature, content.leanings))} name="" /></span>
-        <span className="text-jade underline">{entry.portrait ? 'Change the portrait' : 'Give a portrait'}</span>
+        <span className="size-20 flex-none overflow-hidden rounded"><Portrait face={sitter.face} picture={studio.pictureFrom(entry.portrait, sitter)} name="" /></span>
+        <span className="text-jade underline">Portrait</span>
       </button>
       {painting && (
-        <PortraitWindow
-          studio={studio} name={creature.name} kin={kinOf(state, id, content)} face={face} portrait={entry.portrait ?? null} character={entry}
-          onDone={(portrait) => { studio.setPortraitInScene(entry.key, portrait); setPainting(false) }} onClose={() => setPainting(false)}
-        />
+        <Dialog title={`Portrait of ${creature.name}`} onClose={() => setPainting(false)} wide>
+          <PhotoStudio studio={studio} sitter={sitter} name={creature.name} kin={kinOf(state, id, content)} value={entry.portrait ?? null} onChange={(portrait) => studio.setPortraitInScene(entry.key, portrait)} character={entry} />
+        </Dialog>
       )}
       <p className="text-dim">{entry.monster ? content.creature(entry.monster).text : `${creature.progressions.map((p) => `${content.progression(p.id).name} ${p.level}`).join(', ')}, ${content.ancestry(creature.ancestry!).name}`}</p>
       {entry.sits && <p className="flex items-center justify-between gap-2"><span className="text-dim">Sits on {entry.sits.on.replaceAll('-', ' ')}, seat {entry.sits.seat}</span><button className="btn" onClick={() => change((c) => { delete c.sits })}>Stand up</button></p>}

@@ -25,6 +25,8 @@ export class Snapshots {
     void made.then((picture) => { if (picture === null) this.#known.delete(key) })
     return made
   }
+  /** Right now, for somebody who still moves the sliders. Nothing of it is kept. */
+  live(wish: Wish, wanted: () => boolean): Promise<string | null> { return this.#camera.take(wish, wanted, true) }
   async #make(key: string, wish: Wish, wanted: () => boolean): Promise<string | null> {
     const old = await this.#shelf?.get(key).catch(() => undefined)
     if (old) return old

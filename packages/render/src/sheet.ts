@@ -1,5 +1,5 @@
 // Still pictures of figures in the light of the booth, to compare many: every body in every pose.
-import { Group, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu'
+import { Group, PerspectiveCamera, Scene, Vector3, WebGPURenderer } from 'three/webgpu'
 import { lightRoom } from './booth.ts'
 import type { Catalog, PoseName } from './catalog.ts'
 import { disposeAll } from './effects.ts'
@@ -18,6 +18,8 @@ export interface SheetCell {
   /** What the picture shows: the height of its middle and how much it is high, as shares of the figure. */
   middle?: number
   high?: number
+  /** Looks straight into the face, wherever the pose has put it. `middle` does not count then; `turn` turns the head away. */
+  face?: boolean
   /** How far the eyes are shut, 0 to 1. Without it: open. */
   lids?: number
   /** As if the figure were so many pixels high on the screen. Without it: as many as it has here. */
@@ -47,6 +49,15 @@ export async function sheetOf(catalog: Catalog, { high, wide, forceWebGL = false
     const [tall, at] = [figure.height * share, figure.height * (cell.middle ?? 0.5)]
     camera.position.set(0, at + tall * 0.12, tall / 2 / Math.tan((camera.fov * Math.PI) / 360))
     camera.lookAt(0, at, 0)
+    const head = cell.face ? figure.object.getObjectByName('Head') : undefined
+    if (head) {
+      stand.updateMatrixWorld(true)
+      const front = new Vector3(0, 0, 1).transformDirection(head.matrixWorld)
+      // The bone sits as high as the chin.
+      const nose = head.getWorldPosition(new Vector3()).add(new Vector3(0, 0.055 * figure.height, 0))
+      camera.position.copy(front.applyAxisAngle(new Vector3(0, 1, 0), (-(cell.turn ?? 0) * Math.PI) / 180)).multiplyScalar(camera.position.z).add(nose)
+      camera.lookAt(nose)
+    }
     renderer.render(scene, camera)
     const canvas = Object.assign(document.createElement('canvas'), { width: wide, height: high })
     canvas.getContext('2d')!.drawImage(renderer.domElement, 0, 0)

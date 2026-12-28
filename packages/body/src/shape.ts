@@ -1,5 +1,6 @@
 // From sliders to a body: every point is mixed between the woman and the man, then pushed by the sliders. Clothes and hair go where the skin below them went.
 import type { BodyFile, BodyInfo, GripPlace, Skin, Vec, WornInfo } from './file.ts'
+import { drawnOf, expressionOf, mimicOf, type Drawn, type Mimic } from './expression.ts'
 import { agedBy, type Shape } from './form.ts'
 
 const mix = (a: number, b: number, share: number) => a + (b - a) * share
@@ -32,6 +33,10 @@ export interface Surface { place: Float32Array; normal: Float32Array }
 export interface Body extends Surface {
   /** How far each point has moved from where it is on the woman, without ears. Clothes follow this. */
   moved: Float32Array
+  /** The same with the expression of the face in it. Beards follow this; without an expression it is `moved` itself. */
+  mimed: Float32Array
+  /** What the expression draws on the skin. */
+  drawn: Drawn
   /** 0 where a point is like the woman's, 1 where like the man's. */
   mixed: Float32Array
   /** Where the bones are, by name. */
@@ -81,6 +86,8 @@ export class BodyShaper {
   readonly #around: Uint16Array
   readonly #share: Uint16Array
   readonly #triangles: Uint16Array
+  /** Each expression is counted once, when somebody first makes that face. */
+  readonly #mimics = new Map<string, Mimic>()
   constructor(file: BodyFile<BodyInfo>) {
     const { info } = file
     this.file = file
@@ -93,8 +100,8 @@ export class BodyShaper {
   }
   /** Which sliders the file knows, besides those that every body has. */
   get keys(): string[] { return this.#shapes.map((it) => it.key) }
-  /** The body with these sliders. `closed` are shapes that are no sliders, such as a fist, and how much of them. */
-  shape(shape: Shape, closed: Readonly<Record<string, number>> = {}): Body {
+  /** The body with these sliders. `closed` are shapes that are no sliders, such as a fist, and how much of them. `expression` is the id of one of `EXPRESSIONS`; any other is calm. */
+  shape(shape: Shape, closed: Readonly<Record<string, number>> = {}, expression?: string): Body {
     const [woman, man, { points: count, skeleton, grip }] = [this.#woman, this.#man, this.file.info]
     const [build, face, height] = [shape['build'] ?? 0, shape['faceBuild'] ?? 0, (shape['height'] ?? TALL) / 100]
     // A small body has a head that is large for it, and a tall one a small head.
@@ -157,6 +164,18 @@ export class BodyShaper {
       }
       for (const [name, at] of Object.entries(named)) at[1] -= /Hand|Arm|Shoulder/.test(name) ? less : down(at[1])
     }
+    // The face comes last, on whatever the sliders made of it, and larger on a large head.
+    const making = expressionOf(expression)
+    const mimed = making ? Float32Array.from(moved) : moved
+    if (making) {
+      if (!this.#mimics.has(making.id)) this.#mimics.set(making.id, mimicOf(making, woman))
+      const { points, by } = this.#mimics.get(making.id)!
+      for (let j = 0; j < points.length; j++) for (let k = 0; k < 3; k++) {
+        const [at, much] = [points[j]! * 3 + k, by[j * 3 + k]! * (1 + head)]
+        place[at]! += much
+        mimed[at]! += much
+      }
+    }
     for (let k = 0; k < 3; k++) top[k] = neck[k]! + (top[k]! - neck[k]!) * (1 + head * 0.8)
     const crown = skeleton.woman[skeleton.names.indexOf('Head')]!
     for (const { name, parent, angle } of LOOSE) {
@@ -167,7 +186,7 @@ export class BodyShaper {
     const hand = (key: keyof GripPlace): Vec => [0, 1, 2].map((k) => mix(grip.woman[key][k]!, grip.man[key][k]!, build)) as Vec
     const [wrist, still] = [named['RightHand']!, skeleton.names.indexOf('RightHand')]
     const at = hand('at').map((n, k) => n + wrist[k]! - mix(skeleton.woman[still]![k]!, skeleton.man[still]![k]!, build)) as Vec
-    return { place, normal: normalsOf(place, this.#triangles), moved, mixed, joints: named, tall: STANDS - less, scale: height / (STANDS - less) / SQUARE, hips, aged, grip: { at, up: hand('up'), edge: hand('edge') } }
+    return { place, normal: normalsOf(place, this.#triangles), moved, mimed, drawn: drawnOf(making), mixed, joints: named, tall: STANDS - less, scale: height / (STANDS - less) / SQUARE, hips, aged, grip: { at, up: hand('up'), edge: hand('edge') } }
   }
   /** Which triangles of the body still show below these things. */
   showing(worn: readonly BodyFile<WornInfo>[]): Uint32Array {

@@ -18,7 +18,7 @@ export function openChapter({ tale, desk }: Play): ChapterId | null {
   if (tale?.map) return 'map'
   if (tale?.company) return 'camp'
   if (tale?.journalOpen) return 'journal'
-  return desk?.page ? (desk.page === 'level' ? 'hero' : desk.page) : null
+  return desk?.page ? (desk.page === 'level' || desk.page === 'portrait' ? 'hero' : desk.page) : null
 }
 /** Map and camp belong to the road: in a fight nobody opens them. */
 export function chaptersOf(play: Play): ChapterId[] {

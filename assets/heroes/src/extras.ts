@@ -1,7 +1,7 @@
-// Wings and tails for people. They hang on bones of their own, `WingLeft`, `WingRight` and `Tail0` to `Tail7`, which movements can turn. Whoever is told nothing about them moves them alone.
+// Wings, tails, horns and a halo for people. Wings and tails hang on bones of their own, `WingLeft`, `WingRight` and `Tail0` to `Tail7`, which movements can turn. Whoever is told nothing about them moves them alone.
 import { figureSkin, type Grown } from '@fukuro/render'
 import { TAIL } from '@fukuro/movement'
-import { Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix4, Mesh, MeshStandardMaterial, Object3D, Shape, ShapeGeometry, Skeleton, SkinnedMesh, Vector2, type Material } from 'three/webgpu'
+import { Bone, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, DoubleSide, Matrix4, Mesh, MeshStandardMaterial, Object3D, Shape, ShapeGeometry, Skeleton, SkinnedMesh, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material } from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export const WING_KINDS = [{ id: 'feather', name: 'Feathers' }, { id: 'bat', name: 'Leather' }, { id: 'gossamer', name: 'Gossamer' }] as const
@@ -139,8 +139,55 @@ export const tailOn = (kind: TailKind, color: string): Grown => (_moved, joints)
   thing.add(bones[0]!, mesh)
   return { bone: 'Hips', thing }
 }
-/** What a look says about wings and a tail. */
+/** Light over the head of somebody whom heaven likes. */
+const halo: Grown = (_moved, joints, _scale, skin) => {
+  const { top, at } = crownOf(skin, joints)
+  const ring = new Mesh(new TorusGeometry(0.105, 0.0075, 10, 56), new MeshStandardMaterial({ color: '#ffd873', emissive: '#ffc850', emissiveIntensity: 2.6, roughness: 0.4 }))
+  ring.position.set(0, top + 0.042, at - 0.03)
+  ring.rotation.x = Math.PI / 2 - 0.22
+  ring.frustumCulled = false
+  return { bone: 'Head', thing: ring }
+}
+/** Two horns that leave the forehead, go back and up again. */
+const horns: Grown = (_moved, joints, _scale, skin) => {
+  const { top, at } = crownOf(skin, joints)
+  const thing = new Object3D()
+  for (const side of [1, -1]) {
+    const way = new CatmullRomCurve3(([[0.05, -0.05, 0.05], [0.078, -0.012, 0.045], [0.1, 0.02, 0.012], [0.108, 0.06, -0.012], [0.092, 0.098, 0.004]] as const).map(([x, y, z]) => new Vector3(x * side, top + y, at + z)))
+    const [rings, around] = [26, 10]
+    const horn = new TubeGeometry(way, rings, 0.0165, around)
+    const [place, colors, middle, dark, light] = [horn.getAttribute('position'), [] as number[], new Vector3(), new Color('#2a1210'), new Color('#7d5a48')]
+    for (let i = 0; i <= rings; i++) {
+      way.getPointAt(i / rings, middle)
+      // Thinner to the tip, with a ridge now and then.
+      const thick = (1 - (i / rings) ** 1.4) * (1 + 0.09 * Math.sin(i * 2.1)) + 0.03
+      for (let j = 0; j <= around; j++) {
+        const k = i * (around + 1) + j
+        place.setXYZ(k, middle.x + (place.getX(k) - middle.x) * thick, middle.y + (place.getY(k) - middle.y) * thick, middle.z + (place.getZ(k) - middle.z) * thick)
+        colors.push(...dark.clone().lerp(light, (i / rings) ** 2).toArray())
+      }
+    }
+    horn.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3))
+    horn.deleteAttribute('uv')
+    horn.computeVertexNormals()
+    const mesh = new Mesh(horn, materialOf('solid'))
+    mesh.frustumCulled = false
+    thing.add(mesh)
+  }
+  return { bone: 'Head', thing }
+}
+/** How high the bare head reaches, and where its middle is from front to back. */
+function crownOf(skin: Float32Array, joints: Record<string, readonly number[]>): { top: number; at: number } {
+  let [top, front, behind] = [0, -9, 9]
+  const chin = joints['Head']![1]!
+  for (let i = 0; i < skin.length; i += 3) {
+    if (skin[i + 1]! > top) top = skin[i + 1]!
+    if (skin[i + 1]! > chin + 0.1) { front = Math.max(front, skin[i + 2]!); behind = Math.min(behind, skin[i + 2]!) }
+  }
+  return { top, at: (front + behind) / 2 }
+}
+/** What a look says about wings, a tail, and a halo or horns. */
 export function extrasOf(look: Readonly<Record<string, unknown>>, hair: string): Grown[] {
   const [wings, tail] = [WING_KINDS.find((it) => it.id === look['wings'])?.id, TAIL_KINDS.find((it) => it.id === look['tail'])?.id]
-  return [...(wings ? wingsOn(wings, text(look['wingColor'], wings === 'bat' ? '#6d2a24' : wings === 'gossamer' ? '#7fd8e8' : '#efe8d8')) : []), ...(tail ? [tailOn(tail, text(look['tailColor'], hair))] : [])]
+  return [...(wings ? wingsOn(wings, text(look['wingColor'], wings === 'bat' ? '#6d2a24' : wings === 'gossamer' ? '#7fd8e8' : '#efe8d8')) : []), ...(tail ? [tailOn(tail, text(look['tailColor'], hair))] : []), ...(look['grown'] === 'halo' ? [halo] : look['grown'] === 'horns' ? [horns] : [])]
 }
