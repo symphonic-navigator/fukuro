@@ -3,7 +3,7 @@ import { addItem, BAG, change, container, itemsIn, look } from '@fukuro/rules'
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
-import { act, arrivalIn, containerOf, depart, groundOf, isElsewhere, layBodies, namedWorld, openStory, passageOpen, passageShown, prepare, SceneSchema, sceneWorld, travel, travellers, visible, whereabouts, whyNoSwap, type Journey, type RunDeps, type Scene, type StoryWorld } from '../src/index.ts'
+import { act, arrivalIn, containerOf, countDiscoveries, depart, groundOf, isElsewhere, layBodies, namedWorld, openStory, passageOpen, passageShown, prepare, SceneSchema, sceneWorld, travel, travellers, visible, whereabouts, whyNoSwap, type Journey, type RunDeps, type Scene, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const story = openStory(content, { definitions: [
@@ -28,6 +28,7 @@ const cave = SceneSchema.parse({
     { key: 'hermit', hero: hero('wizard', 2), character: 'character.hermit', at: [4, 8] },
   ],
   objects: [{ kind: 'chest', key: 'chest', at: [8, 9], items: [{ item: 'item.longsword' }] }, { kind: 'lever', key: 'lever', at: [2, 2] }],
+  secrets: [{ key: 'niche', name: 'A niche', at: [14, 2], dc: 20 }],
   passages: [{ key: 'up', name: 'Up', at: [1, 5], to: 'inn', arrive: 'well' }, { key: 'out', name: 'Out', at: [15, 5], to: 'sea', secret: 'crack' }],
 })
 const deps = (scene: Scene): RunDeps => ({ scene, content, ground: groundOf(scene, () => ({ blocks: 'none', x: 0, y: 0 })) })
@@ -176,7 +177,7 @@ describe('coming back', () => {
     const found = { ...world, game: change(world.game, content, (w) => { w.state.secrets['crack']!.found = id('pell') }).state }
     const now = up(down(found))
     expect(now.game.secrets['crack']!.found).toBe(id('pell'))
-    expect(down(found).game.secrets).toEqual({})
+    expect(Object.keys(down(found).game.secrets)).toEqual(['niche'])
     expect(namedWorld({ ...world, scene: null, awarded: ['secret:crack', 'lock:gate', 'foe:goblin', 'quest:quest.a'] }, 'inn').awarded).toEqual(['secret:inn/crack', 'lock:inn/gate', 'foe:goblin', 'quest:quest.a'])
   })
 })
@@ -233,6 +234,26 @@ describe('the story reaches everywhere', () => {
     expect(now.places[now.ids['goblin']!]).toMatchObject({ x: 12.5, y: 8.5 })
     expect(up(does(now, 'set-object', { object: 'inn/gate', to: 'locked' })).objects['gate']).toBe('locked')
     expect(does(now, 'set-object', { object: 'cave/lever', to: 'up' }).objects['lever']).toBe('up')
+  })
+  it('a hidden thing is shown without a roll, here and somewhere else, also where nobody has been yet', () => {
+    const { world } = begin()
+    const shown = does(world, 'show-secret', { secret: 'crack' })
+    expect(shown.game.secrets['crack']!.found).toBe('story')
+    // Being told is no discovery.
+    expect(countDiscoveries(shown, content)).toBe(shown)
+    const below = down(world)
+    expect(up(does(below, 'show-secret', { secret: 'inn/crack' })).game.secrets['crack']).toMatchObject({ name: 'A crack', found: 'story' })
+    const ahead = down(does(world, 'show-secret', { secret: 'cave/niche' }))
+    expect(ahead.game.secrets['niche']).toMatchObject({ name: 'A niche', dc: 20, found: 'story' })
+    expect(down(world).game.secrets['niche']!.found).toBeNull()
+  })
+  it('whoever has found it stays the one who did', () => {
+    const { world, id } = begin()
+    const found = { ...world, game: change(world.game, content, (w) => { w.state.secrets['crack']!.found = id('pell') }).state }
+    expect(does(found, 'show-secret', { secret: 'crack' }).game.secrets['crack']!.found).toBe(id('pell'))
+  })
+  it('a hidden thing that is not there is a mistake', () => {
+    expect(() => does(begin().world, 'show-secret', { secret: 'crak' })).toThrow('There is no hidden thing "crak" here. There are: crack.')
   })
   it('it can send the party on a journey', () => {
     const { world } = begin()

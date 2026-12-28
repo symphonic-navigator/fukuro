@@ -6,7 +6,7 @@ import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
 import { isFull, joinParty, leaveParty, sleepers } from './party.ts'
 import { newRun, type RunState } from './run.ts'
-import { fetched, isElsewhere, leftThere, setElsewhere } from './elsewhere.ts'
+import { fetched, isElsewhere, leftThere, setElsewhere, showElsewhere, TOLD } from './elsewhere.ts'
 import { OBJECT_STATES, STANCES, type Faction, type ObjectState, type Stance } from './scene.ts'
 
 /** The running game: the rules, what only the story asks for, and who stands where. Plain data, and one save. */
@@ -110,6 +110,8 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
   const effects = { ...EFFECTS({ heals: house.night, ...words.night }), ...words.effects }
   const edit = (world: StoryWorld, run: (w: World) => void): StoryWorld => ({ ...world, game: change(world.game, content, run).state })
   const creatureOf = creatureIn
+  /** The scene and the key of something in it: "gate" is here, "mill/gate" somewhere else. */
+  const named = (world: StoryWorld, name: string): [string | null, string] => (name.includes('/') ? name.split('/', 2) as [string, string] : [world.scene, name])
   const party = (world: StoryWorld) => {
     const { party: members, creatures } = world.game
     const living = members.filter((m) => creatures[m.creature] && !creatures[m.creature]!.dead)
@@ -148,6 +150,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
         arrive: { params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
         'set-object': { params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down. One of another scene is called by its file and its key, such as mill/gate.' },
+        'show-secret': { params: { secret: 'any' }, doc: 'A hidden thing of the scene is known from now on, without a roll: somebody has told of it, or the time for it has come. A chest hidden behind it is there. One of another scene is called by its file and its key, such as mill/loose-board.' },
         overcome: { params: { character: 'character', 'times?': 'number' }, doc: 'The party has got the better of somebody without a fight. It is worth as much experience as beating them, and only once. "times": as if there were so many of them.' },
         'set-stance': { params: { faction: 'any', to: 'any' }, doc: 'What a faction thinks of the party from now on: ally, neutral, foe or extreme.' },
         'set-interface': { params: { to: 'any' }, doc: 'The interface gets another look, for good: the lamp flickers, and the frames are others when it burns again. "to" is the name of a look, such as driftwood or wire-and-thorns.' },
@@ -239,8 +242,16 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
         case 'set-object': {
           const [object, to] = [String(effect.with['object']), String(effect.with['to']) as ObjectState]
           if (!OBJECT_STATES.includes(to)) throw new Error(`"${to}" is no state of an object. Possible: ${OBJECT_STATES.join(', ')}.`)
-          const [scene, key] = object.includes('/') ? object.split('/', 2) as [string, string] : [world.scene, object]
+          const [scene, key] = named(world, object)
           return scene === null || scene === world.scene ? { ...world, objects: { ...world.objects, [key]: to } } : setElsewhere(world, scene, key, to)
+        }
+        case 'show-secret': {
+          const [scene, key] = named(world, String(effect.with['secret']))
+          if (scene !== null && scene !== world.scene) return showElsewhere(world, scene, key)
+          const known = Object.keys(world.game.secrets)
+          if (!known.includes(key)) throw new Error(`There is no hidden thing "${key}" here.${known.length > 0 ? ` There are: ${known.join(', ')}.` : ''}`)
+          // Not by reveal(): nobody has found it, so nobody learns from it.
+          return edit(world, (w) => { w.state.secrets[key]!.found ??= TOLD })
         }
         case 'set-stance': {
           const [faction, to] = [String(effect.with['faction']), String(effect.with['to']) as Stance]

@@ -7,7 +7,7 @@ Use this for secret doors, traps, treasures and clues: anything the heroes must 
 | File | What you do there |
 |---|---|
 | `scenes/<scene>.yaml` | Add an entry to `secrets`. Or use the Studio: Things and trees, Hidden thing |
-| your quest or dialogue code | Only if a story hides or shows something by itself |
+| `stories/<name>/*.yaml` | Only if a story shows it by itself: the effect `show-secret` |
 
 ## Steps
 
@@ -38,7 +38,15 @@ Use this for secret doors, traps, treasures and clues: anything the heroes must 
      - { kind: chest, key: buried-box, name: Buried box, at: [12.5, 5.5], money: 40, hidden: digging }
    ```
 
-3. A story can also do it by itself, without a roll:
+3. A story can also show it by itself, without a roll. Use it when somebody tells of it, or when it shall not be found before something has happened:
+
+   ```yaml
+   effects: [{ do: show-secret, with: { secret: digging } }]
+   ```
+
+   `scene/key` names one in another scene, also where nobody has been yet. With `range: 0` and a `dc` of 40 nobody finds it before the story shows it. In the text, say where it is. Being told earns no experience.
+
+   In code, for a feature or a test:
 
    <!-- from: packages/rules-data/test/cookbook/ask-for-a-skill-check.test.ts -->
    ```ts
