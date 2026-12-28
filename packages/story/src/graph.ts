@@ -15,7 +15,7 @@ export function targetOf(content: StoryContent, dialogue: DialogueDef | null, fr
 export const touches = (c: ContributionDef, dialogue: DialogueDef, { node }: NodeHome): boolean =>
   c.to !== undefined && ('node' in c.to ? sameId(c.to.node, node.id) : node.tags.includes(c.to.tag) || dialogue.tags.includes(c.to.tag))
 /** Where an option leads, in every case. */
-export const refsFrom = (o: OptionDef): string[] => [...(o.to === undefined ? [] : [o.to]), ...(o.check ? [o.check.success, o.check.failure] : []), ...Object.values(o.then ?? {}), ...(o.leave ? ['end'] : [])]
+export const refsFrom = (o: OptionDef): string[] => [...(o.to === undefined ? [] : [o.to]), ...(o.check ? [o.check.success, o.check.failure, o.check['critical-success'], o.check['critical-failure']].filter((ref) => ref !== undefined) : []), ...Object.values(o.then ?? {}), ...(o.leave ? ['end'] : [])]
 
 /** Dialogues that begin when somebody talks to a character: their own, and wherever contributions send them instead. A hook says it in "writes". */
 export function dialoguesWith(content: StoryContent, character: CharacterDef): string[] {
@@ -25,6 +25,15 @@ export function dialoguesWith(content: StoryContent, character: CharacterDef): s
     return rule.redirect !== undefined ? [rule.redirect] : rule.hook ? (content.hooks.get(rule.hook.hook)?.writes ?? []).filter((id) => kindOf(id) === 'dialogue') : []
   })
   return [...new Set([...(character.dialogue === undefined ? [] : [character.dialogue]), ...elsewhere])]
+}
+
+/** Contributions that can have a say in whether somebody gets into this dialogue. The others only concern talks with somebody else. */
+export function gatesOf(content: StoryContent, dialogue: DialogueDef): ContributionDef[] {
+  const rules = content.all('contribution').filter((c) => c.preflight?.on === 'talk')
+  const leadHere = rules.filter(({ preflight: rule }) => rule!.redirect === dialogue.id || (rule!.hook && content.hooks.get(rule!.hook.hook)?.writes.includes(dialogue.id)))
+  const people = content.all('character').filter((c) => c.id === dialogue.voice || dialoguesWith(content, c).includes(dialogue.id))
+  const about = new Set([dialogue.id, ...leadHere.map((c) => c.preflight!.with), ...people.flatMap((c) => [c.id, c.dialogue, ...c.groups])])
+  return rules.filter((c) => c.preflight!.with === undefined || leadHere.includes(c) || about.has(c.preflight!.with))
 }
 
 /** All ways through a dialogue, whatever the conditions say. */

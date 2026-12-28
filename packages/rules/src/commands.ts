@@ -712,13 +712,13 @@ export const COMMANDS = {
   }),
   check: command({
     doc: 'A check with a skill or a bare ability ("strength") against a DC, in a fight or outside. For dialogues, quests and everything else that asks for one.',
-    schema: z.strictObject({ type: z.literal('check'), actor, skill: z.string(), dc: z.number().int(), target: z.string().optional(), tags: z.array(z.string()).default([]) }),
+    schema: z.strictObject({ type: z.literal('check'), actor, skill: z.string(), dc: z.number().int(), target: z.string().optional(), tags: z.array(z.string()).default([]), /** A natural 1 fails, a natural 20 succeeds, whatever the sum says. */ one: z.boolean().optional(), twenty: z.boolean().optional() }),
     turn: false,
     problem: (w, c) => firstProblem(
       w.state.creatures[c.actor] && (c.target === undefined || w.state.creatures[c.target]) ? null : 'someone in the check does not exist',
       () => w.skillProblem(c.actor, c.skill, c.dc),
     ),
-    run: (w, c) => void w.skillCheck(c.actor, c.skill, c.dc, { tags: c.tags, ...(c.target === undefined ? {} : { target: c.target }) }),
+    run: (w, c) => void w.skillCheck(c.actor, c.skill, c.dc, { tags: c.tags, one: c.one, twenty: c.twenty, ...(c.target === undefined ? {} : { target: c.target }) }),
   }),
   fall: command({
     doc: 'Falls or jumps down: 1d6 for each full 10 feet, at most 20d6, and whoever gets hurt lies on the ground. Whoever jumps on purpose may lessen it by 10 feet with a skill, DC 15.',

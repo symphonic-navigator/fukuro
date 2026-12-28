@@ -7,7 +7,7 @@ Use this when options depend on something that YAML cannot list, such as one opt
 | File | What you do there |
 |---|---|
 | `hooks.ts` in the folder of the story | The hook. It exports `hooks`, a list |
-| the `.yaml` that uses it | `hooks: [{ hook: name, params: { … } }]` on a node, an option or a contribution, on a merchant, or `preflight: { hook: … }` |
+| the `.yaml` that uses it | `hooks: [{ hook: name, params: { … } }]` on a node, an option or a contribution, on a reaction, on a merchant, or `preflight: { hook: … }` |
 
 ## Steps
 
@@ -17,6 +17,7 @@ Use this when options depend on something that YAML cannot list, such as one opt
    |---|---|---|
    | `options` | a node shows its options | `ctx.offer({ key, text, … })`, `ctx.withdraw(option)`, `ctx.lock(option, because)` |
    | `chosen` | an option was picked | `ctx.effect({ … })`, with the same effects as in YAML; `ctx.option` is its ID |
+   | `reaction` | a reaction has fired | `ctx.effect({ … })`; `ctx.event` is what it was waiting for. See [react-to-where-the-party-walks.md](react-to-where-the-party-walks.md) |
    | `stock` | a shop opens, and after each deal | `ctx.offer({ key, item, count?, price?, … })`, `ctx.withdraw(entry or item)`, `ctx.terms(item or group, { ratio, refuses, … })` |
    | `preflight` | before an interaction | return `{ allow: true }`, `{ forbid: reason }`, `{ redirect: dialogue }` or `null` for "no opinion" |
 

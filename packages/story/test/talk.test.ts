@@ -194,6 +194,37 @@ describe('checks', () => {
     expect(talkOf(step).draft.story.log.find((e) => e.type === 'check')).toMatchObject({ roller: 'friend', success: true, natural: 7, total: 12 })
     expect(story.choose(talkOf(talk()), 'c', { roller: 'character.ann' })).toMatchObject({ status: 'rejected' })
   })
+  describe('with an outcome of its own for a natural 20 and a natural 1', () => {
+    const BOTH = ', critical-success: wow, critical-failure: ouch'
+    const more = `\n  - { id: wow, to: end, effects: [{ change: state.x, by: 5 }], text: Wow. }\n  - { id: ouch, to: end, text: Ouch. }`
+    const at = (check: string, natural: number, dc = 11, charm = 5) => {
+      const { story, talk } = play(CHECK(check).replace('dc: 11', `dc: ${dc}`) + more, { skills: { friend: { charm } }, rolls: [natural] })
+      const first = talkOf(talk())
+      const next = talkOf(story.choose(first, 'c'))
+      return { node: next.view.node, chance: first.view.options[0]!.check!.chance, view: first.view.options[0]!.check!, logged: next.draft.story.log.find((e) => e.type === 'check')! }
+    }
+    it('goes there, and to the usual places with every other number', () => {
+      expect([20, 19, 6, 5, 2, 1].map((n) => at(BOTH, n).node)).toEqual(['wow', 'well', 'well', 'no-way', 'no-way', 'ouch'])
+      expect(at(BOTH, 20).logged).toMatchObject({ success: true, critical: 'success' })
+      expect(at(BOTH, 1).logged).toMatchObject({ success: false, critical: 'failure' })
+      expect(at(BOTH, 10).logged).not.toHaveProperty('critical')
+    })
+    it('a 20 is always enough then, a 1 never, and the chance says so', () => {
+      expect(at(BOTH, 20, 40)).toMatchObject({ node: 'wow', chance: 0.05 })
+      expect(at(BOTH, 1, 2)).toMatchObject({ node: 'ouch', chance: 0.95 })
+      expect(at(BOTH, 10).view).toMatchObject({ one: true, twenty: true })
+    })
+    it('each may stand alone, and without them both are only numbers', () => {
+      expect([at(', critical-success: wow', 20, 40).node, at(', critical-success: wow', 1, 2).node]).toEqual(['wow', 'well'])
+      expect([at(', critical-failure: ouch', 20, 40).node, at(', critical-failure: ouch', 1, 2).node]).toEqual(['no-way', 'ouch'])
+      expect([at('', 20, 40).node, at('', 1, 2).node]).toEqual(['no-way', 'well'])
+      expect(at('', 10).view).not.toHaveProperty('twenty')
+    })
+    it('a condition can ask for it later', () => {
+      const { story, talk } = play(`${CHECK(BOTH)}${more}\n---\n{ id: reaction.r, summary: R., when: { happened: check, with: { critical: success } }, effects: [{ change: state.x, by: 1 }] }`, { skills, rolls: [20] })
+      expect(endOf(story.choose(talkOf(story.choose(talkOf(talk()), 'c')), 'continue')).story.values['world']!['state.x']).toBe(6)
+    })
+  })
   it('that nobody can try are locked with the reason', () => {
     const { talk } = play(CHECK(), { skills: { hero: { charm: null }, friend: { charm: null } } })
     expect(talkOf(talk()).view.options[0]).toMatchObject({ state: 'locked', because: 'needs training in charm' })

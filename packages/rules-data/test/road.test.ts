@@ -46,6 +46,22 @@ describe('without a fight', () => {
     expect(t.hp(brana)).toBe(before + 3 + 1)
     expect(t.state.items[potion.id]).toBeUndefined()
   })
+  it('a bitter steadies the hand of whoever drinks it, for an hour', () => {
+    const t = new Table(content)
+    const spec = hero('fighter', 1)
+    const [brana, other] = [t.hero({ ...spec, equipment: [...spec.equipment!, { item: 'item.grandmothers-bitter' }] }), t.hero(hero('rogue', 1))]
+    const attack = (id: string) => t.stat(id, 'attack')
+    const before = [attack(brana), attack(other)]
+    t.do({ type: 'use-item', actor: brana, item: Object.values(t.state.items).find((i) => i.base === 'item.grandmothers-bitter')!.id })
+    expect([attack(brana), attack(other)]).toEqual([before[0]! + 2, before[1]!])
+    expect(Object.values(t.state.items).some((i) => i.base === 'item.grandmothers-bitter')).toBe(false)
+    // 600 rounds are an hour.
+    const wait = (rounds: number) => t.edit((w) => { w.state.clock += rounds; w.countDown(rounds, () => true) })
+    wait(599)
+    expect(attack(brana)).toBe(before[0]! + 2)
+    wait(1)
+    expect(attack(brana)).toBe(before[0]!)
+  })
   it('a stance is taken, and an ability costs its use', () => {
     const { t, brana, dagna, hurt } = setup()
     t.do({ type: 'use', actor: brana, action: 'action.power-attack' })

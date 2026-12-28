@@ -8,6 +8,7 @@ import { statesOf } from './ground.ts'
 import { belongsToParty, containerOf } from './goods.ts'
 import { keepWatch, looksNow, watch } from './meet.ts'
 import { countDiscoveries, earn, keyHere } from './experience.ts'
+import { passing } from './triggers.ts'
 import type { Faction, ObjectState, Scene, SceneObject, Stance, Whereabouts } from './scene.ts'
 import { explore, type Explored } from './explore.ts'
 import { smashChest } from './smash.ts'
@@ -119,6 +120,10 @@ export interface RunState {
   visit: { camp: string; places: Places; trail: Location[] } | null
   /** What the party has seen of the scene, for the player's map. Null: they have not looked around yet. */
   explored: Explored | null
+  /** The triggers of the scene somebody of the party is in. */
+  inside: string[]
+  /** The triggers that call only once, and have. */
+  passed: string[]
   /** The quest whose way the player wants to see. Null: the first one of the journal. "none": no way at all. */
   following: string | null
   /** The look of the interface that the story has chosen. Null: the one of the game. */
@@ -138,7 +143,7 @@ export interface Pile extends Place {
   /** Somebody has been through it. */
   searched: boolean
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, explored: null, following: null, skin: null, scene: null, left: {}, journey: null })
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, explored: null, inside: [], passed: [], following: null, skin: null, scene: null, left: {}, journey: null })
 
 /** Numbers a game can change. */
 export interface RunSettings {
@@ -201,6 +206,8 @@ export type RunEvent =
   | { type: 'smashed'; who: string; object: string; blows: number; broken: boolean; lost: string[]; money: number }
   /** Somebody looks into a container. */
   | { type: 'looks'; container: string; who: string }
+  /** The party has come into one of the marked areas. */
+  | { type: 'passed'; trigger: string; who: string }
   | { type: 'fell'; who: string; feet: number }
   | { type: 'climbs'; who: string }
   /** An enemy grows suspicious. */
@@ -649,8 +656,17 @@ function walkInRounds(draft: Draft, order: Extract<Order, { do: 'pass' | 'steer'
     }
     explore(draft)
     if (ids.some((id) => world.places[id] !== draft.before[id]) && watch(draft)) break
+    pass(draft)
   }
   return { ok: true, world, events: draft.events }
+}
+/** Has the party come into a trigger? Not in the moment in which a fight begins: then after it. */
+function pass({ world, deps: { scene, content }, events }: Draft): void {
+  if (scene.triggers.length === 0) return
+  const walkers = marching(world, content).map((id) => ({ id, ...world.places[id]! }))
+  const { events: news, inside, done } = passing(scene.triggers, walkers, { inside: world.inside, done: world.passed })
+  Object.assign(world, { inside, passed: done })
+  for (const event of news) events.push({ type: 'passed', ...event })
 }
 /** The world gets the time the heroes have used up. */
 export function worldsTurn(draft: Draft, beats: number): void {
@@ -661,6 +677,7 @@ export function worldsTurn(draft: Draft, beats: number): void {
     keepWatch(draft)
     explore(draft)
     if (looksNow(draft) && watch(draft)) return
+    pass(draft)
   }
 }
 
@@ -710,6 +727,7 @@ function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
         // Whatever happens after somebody was noticed belongs to the fight.
         explore(draft)
         if (looksNow(draft) && watch(draft)) break
+        pass(draft)
       }
       return done()
     }

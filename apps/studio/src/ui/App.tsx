@@ -19,7 +19,7 @@ import { Fight } from '../gui/Fight.tsx'
 import { faultsIn, Problems } from './Problems.tsx'
 import { Insight } from './Insight.tsx'
 import { NextRoll, wishWords } from './NextRoll.tsx'
-import { Gui, Veil, World } from '../gui/World.tsx'
+import { Bark, Gui, Veil, World } from '../gui/World.tsx'
 import { LostPicture, News, Reports } from './Reports.tsx'
 import { Table } from './Table.tsx'
 
@@ -213,7 +213,7 @@ export function App({ studio, Project, Projects, Movements, begin = null }: { st
           </nav>
           <div className="pointer-events-none absolute inset-x-0 bottom-16 flex justify-center px-2 lg:bottom-2 lg:left-64 lg:right-[356px]"><PadBar studio={studio} /></div>
         </>
-      ) : <Gui studio={studio}>{studio.tale && !studio.tale.fighting ? <World studio={studio} tale={studio.tale} /> : <Fight studio={studio} />}</Gui>}
+      ) : <Gui studio={studio}>{studio.tale && !studio.tale.fighting ? <World studio={studio} tale={studio.tale} /> : <Fight studio={studio} />}<Bark studio={studio} /></Gui>}
       {mode === 'play' && <Veil studio={studio} />}
       {mode === 'play' && studio.tale && insight && <Insight studio={studio} tale={studio.tale} onClose={() => setInsight(false)} />}
       {mode === 'play' && rolling && <NextRoll studio={studio} onClose={() => setRolling(false)} />}

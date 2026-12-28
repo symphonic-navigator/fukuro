@@ -11,8 +11,9 @@ export type ParamsOf = Record<string, ParamKind>
 export interface Vocabulary {
   skills: string[]
   facts: Record<string, { kind: 'flag' | 'number' | 'text' | 'set'; values?: string[]; doc?: string; /** Other facts that decide this one. The validator then sees that something moves, before this fact changes. */ from?: string[] }>
-  /** `tells`: the event that is written down with it, with the same fields. */
-  effects: Record<string, { params: ParamsOf; doc?: string; tells?: string }>
+  /** `tells`: the event that is written down with it, with the same fields.
+   * `changes`: which facts it can change, besides those of the characters it names. "nothing", such as another scene or another look; "party", only who is in it; normally "world", any. The proof follows only what matters. */
+  effects: Record<string, { params: ParamsOf; doc?: string; tells?: string; changes?: 'nothing' | 'party' | 'world' }>
   /** What takes over the screen, with the ways it can end. "fight" is required. */
   actions: Record<string, { params: ParamsOf; outcomes: string[]; /** Outcomes a dialogue does not have to mention, and the one that stands for them there. */ otherwise?: Record<string, string>; doc?: string }>
   /** Events the game reports, beyond those the engine knows. */
@@ -36,9 +37,17 @@ export interface CheckRequest {
   /** Who is on the other side. */
   against: string | null
   attempt: number
+  /** The author has an outcome of its own for a natural 1, or for a natural 20. Then a 1 always fails, and a 20 always succeeds. */
+  one: boolean
+  twenty: boolean
   /** With fixed dice: roll with this and leave your own dice alone. Null: roll as usual. */
   seed: number | null
 }
+type Goal = Pick<CheckRequest, 'dc' | 'one' | 'twenty'>
+/** Whether a d20 is enough. For hosts without rules of their own. */
+export const beats = ({ dc, one, twenty }: Goal, natural: number, bonus: number): boolean => (one && natural === 1 ? false : twenty && natural === 20 ? true : natural + bonus >= dc)
+/** How many of the twenty faces are enough, from 0 to 1. */
+export const chanceOf = (goal: Goal, bonus: number): number => Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => beats(goal, n, bonus)).length / 20
 export type Outlook = { possible: true; bonus: number; chance: number } | { possible: false; because: string }
 export interface Question { id: string; text: string; options: { id: string; text: string }[] }
 export type CheckOutcome<W> =

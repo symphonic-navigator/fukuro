@@ -1,13 +1,13 @@
 // What a part of the story depends on. The search tells two situations apart only by this.
 import { pick, type StoryContent } from './content.ts'
-import { dialoguesWith, edgesOf, reach, touches, type Edge } from './graph.ts'
+import { dialoguesWith, edgesOf, gatesOf, reach, touches, type Edge } from './graph.ts'
 import { keyOf, kindOf } from './names.ts'
 import { refsOf, refsOfEffect, type Ref } from './refs.ts'
 import type { Condition, ContributionDef, DialogueDef, Effect, EventQuery, HookUse } from './schema.ts'
 import { sitesOf } from './sites.ts'
 
 export interface Slice {
-  /** Definitions by ID, "option:" and "event:" with a key, and "world" for what only the game knows. */
+  /** Definitions by ID, "option:" and "event:" with a key, and "world" and "company" for what only the game knows. */
   tokens: Set<string>
   conditions: Condition[]
   /** Options that can be picked only once: it matters whether they were. */
@@ -16,6 +16,9 @@ export interface Slice {
 
 interface Unit { conditions: Condition[]; writes: Set<string>; reads: string[]; /** The node of a dialogue it stands in. */ at?: { dialogue: DialogueDef; node: string }; contribution?: ContributionDef; once?: string; option?: string }
 
+/** What only the game knows: about people, and which people there are. The main character stays the same whoever joins. */
+const WORLD = ['world', 'company']
+
 function tokensOf(content: StoryContent, ref: Ref): string[] {
   switch (ref.kind) {
     case 'group': return [ref.id, ...content.members(ref.id)]
@@ -23,7 +26,8 @@ function tokensOf(content: StoryContent, ref: Ref): string[] {
     case 'node': return [`node:${keyOf(ref.id)}`]
     case 'objective': return [content.objective(ref.id)?.quest.id ?? ref.id]
     case 'event': return [`event:${ref.id}`]
-    case 'fact': case 'effect': return ['world']
+    case 'fact': return ref.of === 'main' ? ['world'] : WORLD
+    case 'effect': return { nothing: [], party: ['company'], world: WORLD }[content.vocabulary.effects[ref.id]?.changes ?? 'world']
     case 'action': return ['event:action']
     default: return [ref.id]
   }
@@ -38,7 +42,7 @@ const written = (content: StoryContent, effects: readonly Effect[]): string[] =>
 
 export function sliceOf(content: StoryContent, wanted: readonly string[]): Slice {
   const hookTokens = (uses: readonly HookUse[], write: boolean) => uses.flatMap((u) => { const h = content.hooks.get(u.hook); return h ? [...h.reads, ...h.writes] : [] })
-    .flatMap((id) => (kindOf(id) ? content.members(id) : write ? [] : ['world', `option:${keyOf(id)}`]))
+    .flatMap((id) => (kindOf(id) ? content.members(id) : write ? [] : [...WORLD, `option:${keyOf(id)}`]))
   const units: Unit[] = []
   const graphs = new Map(content.all('dialogue').map((d) => [d.id, edgesOf(content, d)]))
   for (const d of content.all('dialogue')) {
@@ -54,18 +58,18 @@ export function sliceOf(content: StoryContent, wanted: readonly string[]): Slice
       seen.add(option.id)
       const once = option.once ?? (option.check ? 'ever' : 'no')
       units.push({
-        option: keyOf(option.id), conditions: option.when ? [option.when] : [], at, reads: [...hookTokens(option.hooks, false), ...(option.check ? ['world'] : [])], ...(contribution ? { contribution } : {}), ...(once === 'ever' ? { once: keyOf(option.id) } : {}),
+        option: keyOf(option.id), conditions: option.when ? [option.when] : [], at, reads: [...hookTokens(option.hooks, false), ...(option.check ? WORLD : [])], ...(contribution ? { contribution } : {}), ...(once === 'ever' ? { once: keyOf(option.id) } : {}),
         writes: new Set([`option:${keyOf(option.id)}`, ...(option.check ? ['event:check'] : []), ...written(content, option.effects), ...hookTokens(option.hooks, true)]),
       })
     }
   }
-  for (const r of content.all('reaction')) units.push({ conditions: [r.when], writes: new Set([r.id, ...written(content, r.effects)]), reads: [] })
+  for (const r of content.all('reaction')) units.push({ conditions: [r.when], writes: new Set([r.id, ...written(content, r.effects), ...hookTokens(r.hooks, true)]), reads: hookTokens(r.hooks, false) })
   for (const s of content.all('state')) if (s.when) units.push({ conditions: [s.when], writes: new Set([s.id]), reads: [] })
   for (const i of content.all('item')) units.push({ conditions: i.sources.flatMap((s) => s.when ?? []), writes: new Set([i.id]), reads: [] })
   for (const m of content.all('merchant')) {
     // One thing at a time: whoever needs the rope does not care about the powder beside it. What one can sell changes nothing here.
     const hooks = m.hooks.flatMap((u) => content.hooks.get(u.hook) ?? [])
-    const all = (ids: readonly string[]) => ids.flatMap((id) => (kindOf(id) ? content.members(id) : ['world', `option:${keyOf(id)}`]))
+    const all = (ids: readonly string[]) => ids.flatMap((id) => (kindOf(id) ? content.members(id) : [...WORLD, `option:${keyOf(id)}`]))
     const reads = [...hooks.flatMap((h) => all(h.reads)), ...(m.character ? [m.character] : [])]
     for (const s of m.stock) units.push({ conditions: s.when ? [s.when] : [], writes: new Set([s.item]), reads })
     for (const h of hooks) for (const id of all(h.writes)) if (kindOf(id) === 'item') units.push({ conditions: [], writes: new Set([id]), reads })
@@ -109,7 +113,7 @@ export function sliceOf(content: StoryContent, wanted: readonly string[]): Slice
     add(dialogue.id)
     for (const c of content.all('character')) if (dialoguesWith(content, c).includes(dialogue.id) || c.id === dialogue.voice) add(c.id)
     for (const s of dialogue.start) if (s.when) ask(s.when)
-    for (const c of content.all('contribution')) if (c.preflight?.on === 'talk') { if (c.when) ask(c.when); if (c.preflight.hook) hookTokens([c.preflight.hook], false).forEach(add) }
+    for (const c of gatesOf(content, dialogue)) { if (c.when) ask(c.when); if (c.preflight?.hook) hookTokens([c.preflight.hook], false).forEach(add) }
     if (node === '') return
     const ways = onTheWay(graphs.get(dialogue.id)!, dialogue, node)
     // Where no edge leads, only an option made by a hook can.

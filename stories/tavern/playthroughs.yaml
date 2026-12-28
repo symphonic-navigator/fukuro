@@ -62,3 +62,19 @@ do:
   - { finish: fight, outcome: won, dead: [character.fat-rat] }
   - { talk: character.innkeeper, choose: [report-broken~s1dqir, stand-guard~9ztaux], rolls: [20] }
 expect: [{ quest: quest.dry-cellar, outcome: open-again }, { state: state.beer-on-the-house }]
+---
+id: playthrough.the-best-deal-of-the-year
+summary: A natural 20 while haggling is worth more than free beer.
+cast: scene
+do:
+  - { talk: character.innkeeper, choose: [ask-cellar~jwd1lf, promise~igbmam, haggle~m1b8zr], rolls: [20] }
+expect: [{ state: state.beer-on-the-house }, { held: item.grandmothers-bitter }, { happened: check, with: { critical: success } }]
+---
+id: playthrough.the-worst-deal-of-the-year
+summary: A natural 1 while haggling costs the last mug, and Odo has to be won over in another way.
+cast: scene
+do:
+  - { talk: character.innkeeper, choose: [ask-cellar~jwd1lf, promise~igbmam, haggle~m1b8zr, bye~uiuh7x], rolls: [1] }
+  - { expect: [{ option: get-beer~jbhd7e, was: refused }] }
+  - { talk: character.regular, choose: [ask-key~tlsszd, see-through~rkyre5], rolls: [20] }
+expect: [{ state: state.dog-digs }, { none: [{ held: item.beer }] }, { state: state.beer-on-the-house, is: false }]

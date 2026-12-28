@@ -8,7 +8,7 @@ import type { ParamsOf } from './host.ts'
 import { INTERACTIONS } from './preflight.ts'
 import type { Problem } from './problems.ts'
 import { refsOf, refsOfEffect, type Ref } from './refs.ts'
-import { saidBy, type Condition, type ContributionDef, type Definition, type DialogueDef, type Effect, type Line, type MerchantDef, type NodeDef, type OptionDef, type QuestDef, type StateDef, type Test } from './schema.ts'
+import { saidBy, type BarkDef, type Condition, type ContributionDef, type Definition, type DialogueDef, type Effect, type Line, type MerchantDef, type NodeDef, type OptionDef, type QuestDef, type StateDef, type Test } from './schema.ts'
 import { allDefinitions, sitesOf, type Where } from './sites.ts'
 import { queriesOf } from './slice.ts'
 
@@ -84,7 +84,7 @@ export function checkContent(content: StoryContent): Problem[] {
     const key = path.at(-1)
     if (typeof value !== 'string' || typeof key !== 'string') return
     if (key === 'name' && path.length === 1 && value.includes('<')) say(def, path, 'error', 'placeholder-in-name', 'A name is the same for every hero. Nothing is filled in here.')
-    if (TEXTS.includes(key)) for (const { code, message } of faultsOf(value, ['dialogue', 'contribution'].includes(kindOf(def.id)!))) say(def, path, 'error', code, message)
+    if (TEXTS.includes(key)) for (const { code, message } of faultsOf(value, ['dialogue', 'contribution', 'bark'].includes(kindOf(def.id)!))) say(def, path, 'error', code, message)
   }
 
   // ---- values and owners ----
@@ -337,6 +337,16 @@ export function checkContent(content: StoryContent): Problem[] {
     }
   }
 
+  function checkBark(b: BarkDef): void {
+    b.lines.forEach((l, i) => {
+      const voice = l.voice ?? b.voice
+      inner(b, l.id, ['lines', i])
+      if (voice !== 'speaker' && voice !== 'main') checkRef(b, { kind: 'character', id: voice, path: ['voice'], writes: false }, l.voice === undefined ? [] : ['lines', i])
+      checkGesture(b, l.gesture, voice === 'main' ? 'speaker' : voice, ['lines', i])
+      if (b.pick === 'first' && !l.when && b.lines.slice(i + 1).some((next) => (next.voice ?? b.voice) === voice)) say(b, ['lines', i], 'warning', 'said-first', `"${l.id}" has no condition, so those after it are never said.`, 'Put it last, or add "pick: in-turn" or "pick: all".')
+    })
+  }
+
   // ---- everything ----
   for (const def of definitions) {
     checkTexts(def, def, [])
@@ -344,7 +354,7 @@ export function checkContent(content: StoryContent): Problem[] {
       if (site.is === 'hook') {
         const hook = content.hooks.get(site.value.hook)
         if (!hook) { unknown(def, site.path, 'hook', site.value.hook, content.hooks.keys()); continue }
-        if ((site.at === 'options' ? hook.at === 'preflight' || hook.at === 'stock' : hook.at !== site.at)) say(def, site.path, 'error', 'wrong-hook', `The hook "${hook.name}" is made for "${hook.at}".`)
+        if ((site.at === 'options' ? !['options', 'chosen'].includes(hook.at) : hook.at !== site.at)) say(def, site.path, 'error', 'wrong-hook', `The hook "${hook.name}" is made for "${hook.at}".`)
         const params = hook.params.safeParse(site.value.params)
         if (!params.success) for (const issue of params.error.issues) say(def, [...site.path, 'params', ...issue.path], 'error', 'shape', `${hook.name}: ${issue.path.join('.')}: ${issue.message}`)
         continue
@@ -357,6 +367,7 @@ export function checkContent(content: StoryContent): Problem[] {
       case 'dialogue': checkDialogue(def as DialogueDef); break
       case 'contribution': checkContribution(def as ContributionDef); break
       case 'quest': checkQuest(def as QuestDef); break
+      case 'bark': checkBark(def as BarkDef); break
       case 'merchant': checkMerchant(def as MerchantDef); break
       case 'state': {
         const s = def as StateDef

@@ -221,6 +221,42 @@ test('music areas survive being saved', () => {
   expect(read.ok && read.scene).toEqual(editor.scene)
 })
 
+test('a trigger is drawn as a rectangle, square by square, or corner by corner', () => {
+  const editor = make()
+  editor.use({ type: 'trigger', with: 'box' })
+  drag(editor, [1.1, 0.9], [5.1, 4.2])
+  expect(editor.scene.triggers).toEqual([{ key: 'trigger', shapes: [{ at: [3, 2.5], size: [4, 3] }], squares: [], outline: [], times: 'every' }])
+  expect(editor.selection).toEqual({ kind: 'trigger', index: 0 })
+  expect(editor.overlays(false).squares!.target).toHaveLength(12)
+
+  // More of the same one. Beginning on one of its own squares takes them away.
+  editor.use({ type: 'trigger', with: 'squares', area: 'trigger' })
+  drag(editor, [7.5, 5.5], [8.5, 5.5], [8.5, 6.5])
+  expect(editor.trigger!.squares).toEqual(['7,5', '8,5', '8,6'])
+  drag(editor, [8.5, 5.5], [8.5, 6.5])
+  expect(editor.trigger!.squares).toEqual(['7,5'])
+
+  // It is moved as a whole, and only by whole squares.
+  editor.select({ kind: 'trigger', index: 0 })
+  expect(drag(editor, [3, 2.5], [4.2, 2.5])).toBe(true)
+  expect(editor.trigger).toMatchObject({ squares: ['8,5'], shapes: [{ at: [4, 2.5] }] })
+
+  editor.use({ type: 'trigger', with: 'squares' })
+  drag(editor, [1.5, 7.5], [2.5, 7.5], [3.5, 7.5])
+  expect(editor.scene.triggers[1]).toMatchObject({ key: 'trigger-2', squares: ['1,7', '2,7', '3,7'] })
+  editor.remove()
+
+  editor.use({ type: 'trigger', with: 'outline' })
+  for (const [x, y] of [[1, 6], [4, 6.1], [1, 9]] as const) editor.click(at(x, y))
+  expect(editor.trigger!.outline).toEqual([[1, 6], [4, 6], [1, 9]])
+  expect(editor.scene.triggers).toHaveLength(2)
+  editor.undo()
+  expect(editor.scene.triggers[1]!.outline).toHaveLength(2)
+  editor.use({ type: 'trigger', with: 'outline', area: editor.scene.triggers[1]!.key })
+  const read = readScene(writeScene(editor.scene), content)
+  expect(read.ok && read.scene).toEqual(editor.scene)
+})
+
 const top = { on: (height: number) => height < 5 }
 test('a floor above, the stairs to it and a door are drawn, chosen and moved like walls', () => {
   const editor = make()

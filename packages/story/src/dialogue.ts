@@ -19,6 +19,9 @@ export interface CheckView {
   roller: string
   chance?: number
   bonus?: number
+  /** A natural 1, or a natural 20, has an outcome of its own. */
+  one?: true
+  twenty?: true
   /** If the player may choose who rolls. */
   choices?: ({ roller: string; chance?: number; bonus?: number } | { roller: string; because: string })[]
 }
@@ -318,8 +321,11 @@ export class Conversations<W> {
       draft.world = result.world
       thread.roller = who
       const { success, natural, bonus, total } = result
-      draft.log('check', { check: option.id, skill: request.skill, dc: request.dc, roller: who, attempt: request.attempt, success, natural, bonus, total })
-      to = success ? option.check.success : option.check.failure
+      // The host has the last word: whoever may turn a 1 into a success has simply succeeded.
+      const critical = request.twenty && natural === 20 && success ? 'success' : request.one && natural === 1 && !success ? 'failure' : null
+      draft.log('check', { check: option.id, skill: request.skill, dc: request.dc, roller: who, attempt: request.attempt, success, natural, bonus, total, ...(critical ? { critical } : {}) })
+      const way = success ? 'success' : 'failure'
+      to = (critical ? option.check[`critical-${way}`] : undefined) ?? option.check[way]
     } else if (option.then) {
       const staged = draft.story.staged.findLast((s) => s.id > counter && kindOf(s.start) !== 'dialogue')
       if (staged) {
@@ -366,6 +372,7 @@ export class Conversations<W> {
     const show = ({ roller, chance, bonus }: { roller: string; chance: number; bonus: number }) => ({ roller, ...(settings['show-chance'] ? { chance, bonus } : {}) })
     return {
       skill: option.check!.skill, ...(settings['show-difficulty'] ? { dc: option.check!.dc } : {}), ...show(best),
+      ...(option.check!['critical-failure'] === undefined ? {} : { one: true }), ...(option.check!['critical-success'] === undefined ? {} : { twenty: true }),
       ...(player ? { choices: all.map(({ roller, outlook }) => (outlook.possible ? show({ roller, ...outlook }) : { roller, because: outlook.because })) } : {}),
     }
   }
@@ -380,7 +387,7 @@ export class Conversations<W> {
     const { skill, dc, tags } = option.check!
     const attempt = draft.reader().index.with('check', 'check', option.id).length + 1
     const seed = this.content.settings.dice === 'fixed' ? hash(`${draft.story.seed} ${keyOf(option.id)} ${attempt}`) : null
-    return { check: option.id, skill, dc, tags, roller, against: thread.dialogue.voice ?? null, attempt, seed }
+    return { check: option.id, skill, dc, tags, one: option.check!['critical-failure'] !== undefined, twenty: option.check!['critical-success'] !== undefined, roller, against: thread.dialogue.voice ?? null, attempt, seed }
   }
 
   // ---- small things ----

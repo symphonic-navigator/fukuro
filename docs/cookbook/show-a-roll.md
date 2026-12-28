@@ -13,7 +13,7 @@ Use this when something new rolls a d20 and the player should see the die: which
 
 ## Steps
 
-1. Describe the roll once: what has to be reached, with which bonus. `facesOf({ goal, bonus })` gives the paint. A natural 1 always fails and a natural 20 always works; for skill checks, where that isn't so, add `one: false, twenty: false`. `threat` is the lowest face that may be critical.
+1. Describe the roll once: what has to be reached, with which bonus. `facesOf({ goal, bonus })` gives the paint. A natural 1 always fails and a natural 20 always works; for skill checks, where that isn't so, add `one: false, twenty: false`, unless the story [gave them an outcome](let-a-roll-go-critical.md). `threat` is the lowest face that may be critical.
 2. Put the result into the event, as a string of 20 letters: `m` fails, `h` works, `c` may be critical. An event where nothing was rolled has `faces: ''`.
 3. Add a branch to `throwsOf` that returns one throw per die, in the order they fell. This is the branch for saves:
 

@@ -55,6 +55,7 @@ export function deedOf(effect: Effect, name: Names): string {
   if ('take' in it) return `they lose ${count}${name(it['take'])}`
   if ('fate' in it) return `${name(it['fate'])} is ${it['becomes']} now`
   if ('hostile' in it) return `${name(it['hostile'])} turns against them`
+  if ('say' in it) return `a remark in passing: ${name(it['say'])}`
   if ('calm' in it) return `${name(it['calm'])} makes peace`
   if ('quest' in it) return `the quest "${name(it['quest'])}": ${it['do']}${it['outcome'] ? `, "${name(it['outcome'])}"` : ''}`
   if ('objective' in it) return `"${name(it['objective'])}" is done`
@@ -83,7 +84,7 @@ export function playsIn(text: string, name: Names): Play[] {
         answers: node.options.map((o): Answer => ({
           id: o.id, text: o.text, ...when(o.when), does: o.effects.map((e) => deedOf(e, name)), leaves: o.leave, once: o.once === 'ever' || (o.check !== undefined && o.once === undefined),
           ...(o.check ? { check: `${o.check.skill}, DC ${o.check.dc}` } : {}),
-          ways: [...(o.check ? [{ word: 'success', to: nameOf(o.check.success) }, { word: 'failure', to: nameOf(o.check.failure) }] : []), ...(o.to === undefined ? [] : [{ to: nameOf(o.to) }]), ...Object.entries(o.then ?? {}).map(([word, to]) => ({ word: word.replaceAll('-', ' '), to: nameOf(to) }))],
+          ways: [...(o.check ? [{ word: 'success', to: nameOf(o.check.success) }, { word: 'failure', to: nameOf(o.check.failure) }, ...(['critical-success', 'critical-failure'] as const).flatMap((way) => { const to = o.check![way]; return to === undefined ? [] : [{ word: way.replace('-', ' '), to: nameOf(to) }] })] : []), ...(o.to === undefined ? [] : [{ to: nameOf(o.to) }]), ...Object.entries(o.then ?? {}).map(([word, to]) => ({ word: word.replaceAll('-', ' '), to: nameOf(to) }))],
         })),
         ...(node.to === undefined ? {} : { to: nameOf(node.to) }),
       })),

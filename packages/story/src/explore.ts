@@ -1,13 +1,13 @@
 // Plays everything a player can do, and remembers which situations lead where.
 import { evaluate, eventsLike, fateOf, totals, type Reader } from './conditions.ts'
 import type { StoryContent } from './content.ts'
-import type { Step, Talk } from './dialogue.ts'
+import type { CheckView, Step, Talk } from './dialogue.ts'
 import { readerOf } from './draft.ts'
 import { createStory, type Story } from './engine.ts'
 import { dialoguesWith } from './graph.ts'
 import type { Host } from './host.ts'
 import { canonical, hash, keyOf, kindOf } from './names.ts'
-import { simHost, simOf, stepText, type Sim } from './play.ts'
+import { faceFor, simHost, simOf, stepText, type Force, type Sim } from './play.ts'
 import type { Problem } from './problems.ts'
 import { secondsOf, type Condition, type PlayStep, type QuestStatus } from './schema.ts'
 import type { Slice } from './slice.ts'
@@ -142,11 +142,12 @@ class Search<W> {
   #add(game: Game<Sim<W>>, from: number, step: PlayStep | null, moment: Moment<W> | null = null): number {
     const key = moment ? this.#momentKey(moment.talk) : this.#key(game)
     const known = this.ids.get(key)
+    // Another way to a known situation may have fired something else.
+    for (const r of game.story.log) if (r.type === 'reacted') this.reactions.add(String(r['reaction']))
     if (known !== undefined) return known
     if (!moment) this.rests++
     const id = this.list.length
     this.ids.set(key, id)
-    for (const r of game.story.log) if (r.type === 'reacted') this.reactions.add(String(r['reaction']))
     this.list.push({ game: moment ? null : game, moment, talking: moment !== null, from, step, to: null, quests: Object.fromEntries(this.#quests.map((q) => [q.id, game.story.quests[q.id]?.status ?? 'unknown'])) })
     return id
   }
@@ -327,11 +328,11 @@ class Search<W> {
     this.nodes.add(keyOf(step.talk.at.node))
     for (const o of step.talk.view.options) if (o.state === 'open') this.options.add(keyOf(o.id))
   }
-  /** Everything that can be said at a moment, with both results of a roll. And whoever is fed up walks away. */
+  /** Everything that can be said at a moment, with every result of a roll. And whoever is fed up walks away. */
   #picks({ talk, choose, rolls }: Pick<Moment<W>, 'talk' | 'choose' | 'rolls'>): { go: () => Step<Sim<W>>; choose: string[]; rolls: number[] }[] {
-    const said = talk.view.options.filter((o) => o.state === 'open').flatMap((option) => (option.check ? [true, false] : [null]).map((force) => {
+    const said = talk.view.options.filter((o) => o.state === 'open').flatMap((option) => (option.check ? outcomesOf(option.check) : [null]).map((force) => {
       const forced = force === null ? talk : { ...talk, draft: { ...talk.draft, world: { ...talk.draft.world, force } } }
-      return { go: () => this.story.choose(forced, option.id), choose: [...choose, option.id], rolls: force === null ? rolls : [...rolls, force ? 20 : 1] }
+      return { go: () => this.story.choose(forced, option.id), choose: [...choose, option.id], rolls: force === null ? rolls : [...rolls, faceFor(force, { one: option.check!.one ?? false, twenty: option.check!.twenty ?? false })] }
     }))
     return [...said, { go: () => this.story.leave(talk), choose, rolls }]
   }
@@ -355,6 +356,7 @@ class Search<W> {
     return null
   }
 }
+const outcomesOf = ({ one, twenty }: CheckView): Force[] => ['success', 'failure', ...(twenty ? ['critical-success' as const] : []), ...(one ? ['critical-failure' as const] : [])]
 const calm = <W>(game: Game<Sim<W>>): Game<Sim<W>> => (game.world.force === null ? game : { ...game, world: { ...game.world, force: null } })
 const durationOf = (seconds: number) => (seconds % 86400 === 0 ? { days: seconds / 86400 } : seconds % 3600 === 0 ? { hours: seconds / 3600 } : { seconds })
 /** The way to a situation, ready to be pasted into a playthrough. */

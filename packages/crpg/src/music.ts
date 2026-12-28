@@ -18,12 +18,12 @@ export type MusicSlot = (typeof MOMENTS_OF_MUSIC)[number]
 
 const Pair = z.tuple([z.number(), z.number()])
 /** `at` is the middle. With `round` it is a disc, as wide as the first size. */
-const AreaSchema = z.strictObject({ at: Pair, size: Pair, turn: z.number().optional(), round: z.boolean().optional() })
+export const ShapeSchema = z.strictObject({ at: Pair, size: Pair, turn: z.number().optional(), round: z.boolean().optional() })
 /** Where a scene has other music. Inside of several areas the smallest one counts. */
 export const MusicAreaSchema = z.strictObject({
   key: z.string(),
   name: z.string().optional(),
-  shapes: z.array(AreaSchema).min(1),
+  shapes: z.array(ShapeSchema).min(1),
   /** Only on floors between these heights, in feet. */
   heights: Pair.optional(),
   /** What is not said here is as in the rest of the scene. */
@@ -35,7 +35,7 @@ export const MUSIC_ORDERS = ['in-turn', 'shuffle'] as const
 export const MusicListSchema = z.strictObject({ name: z.string().optional(), order: z.enum(MUSIC_ORDERS).default('in-turn'), tracks: z.array(Name).default([]) })
 export type MusicList = z.infer<typeof MusicListSchema>
 
-const plain = ({ at, size, turn, round }: z.infer<typeof AreaSchema>, more = 0): Area => ({ at, size: [size[0] + more, size[1] + more], ...(turn === undefined ? {} : { turn }), ...(round === undefined ? {} : { round }) })
+export const plain = ({ at, size, turn, round }: z.infer<typeof ShapeSchema>, more = 0): Area => ({ at, size: [size[0] + more, size[1] + more], ...(turn === undefined ? {} : { turn }), ...(round === undefined ? {} : { round }) })
 export const inMusicArea = (area: MusicArea, x: number, y: number, more = 0): boolean => area.shapes.some((shape) => coverOf(plain(shape, more)).at(x, y) !== null)
 const surface = (area: MusicArea) => area.shapes.reduce((sum, { size: [w, h], round }) => sum + (round ? (Math.PI * w * w) / 4 : w * h), 0)
 /** How far one has to be outside before an area is left, in squares. Without it the music would flicker along the edge. */

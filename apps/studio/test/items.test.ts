@@ -19,6 +19,9 @@ test('an item nobody has drawn gets the picture of the closest thing', () => {
   expect(artOf('item.robe-of-stars', like('item.cloak-of-resistance', 'item.robe-of-stars'))).toBe('cloak-of-resistance')
   // Whatever belongs to a thing in the world looks like a key.
   expect(artOf('item.small-key', like('item.brass-key', 'item.small-key'))).toBe('brass-key')
+  // A drink looks like the one that does the same.
+  const drink = Object.assign(Object.create(Object.getPrototypeOf(content)), content, { item: () => ({ ...content.item('item.grandmothers-bitter'), id: 'item.grog' }), has: () => true }) as typeof content
+  expect(artOf('item.grog', drink)).toBe('grandmothers-bitter')
   expect(artOf('item.not-in-the-rules', content)).toBe('bag')
   for (const slot of SLOTS) expect(isGlyph(PLACE_GLYPHS[slot])).toBe(true)
   expect(ITEM_ART.bag).toBeDefined()

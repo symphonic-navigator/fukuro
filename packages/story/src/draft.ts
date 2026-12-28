@@ -21,6 +21,8 @@ export class Draft<W> {
   readonly events: StoryEvent[] = []
   readonly problems: Problem[] = []
   readonly #index: LogIndex
+  /** Who of the party has brought this about, if the game has said so. They are "speaker" where nobody talks. */
+  by: string | null = null
   /** Who set which state in this round of a commit. Two that disagree are worth a warning. */
   writes: Map<string, { value: string; source: string }> | null = null
 

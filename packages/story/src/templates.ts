@@ -70,6 +70,11 @@ when: { happened: entered, with: { place: place.${n} } }
 effects: []
 ---
 ${TEMPLATES.place(n)}`,
+  bark: (n) => `id: bark.${n}
+summary: Who says what in passing, in one sentence.
+lines:
+  - { id: ${n}-line, text: Something worth a remark. }
+`,
   contribution: (n) => `id: contribution.${n}
 summary: Who may say what in addition, in one sentence.
 when: { happened: entered, with: { place: place.${n} } }

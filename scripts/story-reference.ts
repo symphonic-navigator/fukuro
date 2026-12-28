@@ -1,7 +1,7 @@
 // The second half of pnpm reference: writes docs/authoring/story.md from the schemas of the story engine.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { z } from 'zod'
-import { CharacterSchema, CONDITIONS, ContributionSchema, DialogueSchema, EFFECTS, EVENTS, GroupSchema, INTERACTIONS, ItemSchema, LockOutSchema, MerchantSchema, StockSchema, ArticleSchema, NodeSchema, ObjectiveSchema, OptionSchema, PlaceSchema, PlaythroughSchema, QuestSchema, ReactionSchema, SettingsSchema, StageSchema, StateSchema, SUBJECTS, CheckSchema } from '../packages/story/src/index.ts'
+import { BarkSchema, CharacterSchema, CONDITIONS, ContributionSchema, DialogueSchema, EFFECTS, EVENTS, GroupSchema, INTERACTIONS, ItemSchema, LockOutSchema, MerchantSchema, StockSchema, ArticleSchema, NodeSchema, ObjectiveSchema, OptionSchema, PlaceSchema, PlaythroughSchema, QuestSchema, ReactionSchema, SettingsSchema, StageSchema, StateSchema, SUBJECTS, CheckSchema } from '../packages/story/src/index.ts'
 import { REFERENCE_WORDS } from '../packages/story/src/testing.ts'
 
 const source = readFileSync(new URL('../packages/story/src/schema.ts', import.meta.url), 'utf8')
@@ -75,7 +75,7 @@ Texts can speak of the hero of the player, whom the author does not know. Everyt
 | \`<name>\` | the name of the main character |
 | \`<she/he/they>\` | one of three forms, always in this order: for she, for he, for they |
 | \`<is/is/are>\`, \`<sister/brother/friend>\`, \`know<s/s/>\` | any words, also none. Verbs go along with "they" |
-| \`<speaker.name>\`, \`<speaker.she/he/they>\` | the same for whoever of the party talks. Only in dialogues and contributions |
+| \`<speaker.name>\`, \`<speaker.she/he/they>\` | the same for whoever of the party talks. Only in dialogues, contributions and barks |
 
 It works in lines, options, labels, reasons, hints, journals, objectives and outcomes, but not in names and summaries. A capital letter is written as it should appear: \`<She/He/They> <has/has/have> gone.\` The validator reports what cannot be filled in. Conditions ask with \`{ fact: pronoun, of: main, is: she }\`.
 
@@ -89,7 +89,7 @@ ${registry(CONDITIONS)}
 
 \`state\` and \`fact\` compare with \`is\` (one value or a list), \`at-least\`, \`at-most\` or \`includes\`. A flag needs none of them.
 
-**Whose?** \`of:\` takes a character, a group, or one of ${SUBJECTS.map(code).join(', ')}. \`speaker\` is the character of the player who talks, never the one they talk to; only dialogues and contributions know it. \`roller\` is whoever rolled last in this conversation. \`owner\` exists only in derived states.
+**Whose?** \`of:\` takes a character, a group, or one of ${SUBJECTS.map(code).join(', ')}. \`speaker\` is the character of the player who talks, never the one they talk to; only dialogues, contributions and barks know it. \`roller\` is whoever rolled last in this conversation. \`owner\` exists only in derived states.
 
 ## Effects
 
@@ -177,6 +177,12 @@ ${fields('LockOutSchema', LockOutSchema)}
 Fires when its condition becomes true, at most once per commit.
 
 ${fields('ReactionSchema', ReactionSchema)}
+
+## Bark: \`bark.\`
+
+A remark in passing, over the head of whoever makes it. The effect \`say\` or a trigger of a scene lets somebody say it.
+
+${fields('BarkSchema', BarkSchema)}
 
 ## Contribution: \`contribution.\`
 

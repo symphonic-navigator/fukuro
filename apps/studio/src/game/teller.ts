@@ -11,6 +11,10 @@ export interface TellerOptions {
   speaking(who: string | null): void
   /** Somebody does a movement once. */
   gesture(who: string, movement: string): void
+  /** What is being said, for whoever shows it as text. Null: it is over. */
+  line?(line: Line | null): void
+  /** How long a line without a recording takes at least, in seconds. */
+  least?: number
 }
 const LETTERS_A_SECOND = 15
 /** Between two lines, in seconds. */
@@ -27,27 +31,35 @@ export class Teller {
     this.#left = [...lines]
     this.#next()
   }
+  /** Says these too, after everything that waits already. */
+  add(lines: Line[]): void {
+    this.#left.push(...lines)
+    if (!this.#stop) this.#next()
+  }
   hush(): void {
     this.#left = []
     this.#stop?.()
     this.#stop = null
     this.#o.speaking(null)
+    this.#o.line?.(null)
   }
   #next(): void {
     const line = this.#left.shift()
     this.#stop = null
     this.#o.speaking(line?.who ?? null)
     if (!line) return
+    this.#o.line?.(line)
     for (const [who, movement] of Object.entries(line.gestures ?? {})) this.#o.gesture(who, movement)
     let over = false
     const done = () => {
       if (over) return
       over = true
       this.#o.speaking(null)
+      this.#o.line?.(null)
       this.#stop = this.#left.length > 0 ? this.#o.wait(BREATH, () => this.#next()) : null
     }
     const file = lineFile(line.id)
-    const stop = (file === null ? null : this.#o.play(file, done)) ?? this.#o.wait(line.text.length / LETTERS_A_SECOND, done)
+    const stop = (file === null ? null : this.#o.play(file, done)) ?? this.#o.wait(Math.max(this.#o.least ?? 0, line.text.length / LETTERS_A_SECOND), done)
     if (!over) this.#stop = () => { over = true; stop() }
   }
 }

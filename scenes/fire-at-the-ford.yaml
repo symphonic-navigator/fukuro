@@ -7,6 +7,10 @@ mood: night
 swap: camps
 camps:
   - { key: fire, name: The fire, at: [7, 9], radius: 25, home: true }
+# Marked areas. When the party comes in, somebody says something, or a reaction of the story listens.
+triggers:
+  - { key: halfway, name: Halfway to the wolves, outline: [[13, 0], [16, 0], [15, 18], [12, 18]], times: first, says: bark.wolves-ahead }
+  - { key: fireside, name: By the fire, squares: ['6,8', '7,8', '6,9', '7,9', '8,9', '7,10'] }
 props:
   - { asset: light.brazier, at: [7, 9] }
   - { asset: prop.barrel, at: [3.5, 6.5] }

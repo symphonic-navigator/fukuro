@@ -1,6 +1,6 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
 import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, whyNot, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
-import { checkContent, createStory, nameOf, PRONOUNS, readContent, type AnyHook, type Problem, type Story, type StoryContent } from '@fukuro/story'
+import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, type AnyHook, type Problem, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
@@ -25,7 +25,7 @@ export const characterOf = (world: StoryWorld, creature: string): string => Obje
 /** Words of a game on top of what the rules know. "who" is a creature. */
 export interface StoryWords {
   facts?: Record<string, Vocabulary['facts'][string] & { read(w: World, who: string): Json }>
-  effects?: Record<string, { params: ParamsOf; doc?: string; tells?: string; run(w: World, params: Record<string, Json>, who: string | null): void }>
+  effects?: Record<string, { params: ParamsOf; doc?: string; tells?: string; changes?: 'nothing' | 'party' | 'world'; run(w: World, params: Record<string, Json>, who: string | null): void }>
   actions?: Vocabulary['actions']
   events?: Vocabulary['events']
   interactions?: string[]
@@ -141,8 +141,8 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
       skills: checkNames(content),
       facts: docs(facts, 'kind', 'values', 'doc', 'from') as Vocabulary['facts'],
       effects: {
-        ...(docs(effects, 'params', 'doc', 'tells') as Vocabulary['effects']),
-        join: { params: { character: 'character' }, doc: 'Somebody joins the party. If it is full, they wait at home.' },
+        ...(docs(effects, 'params', 'doc', 'tells', 'changes') as Vocabulary['effects']),
+        join: { changes: 'party', params: { character: 'character' }, doc: 'Somebody joins the party. If it is full, they wait at home.' },
         'send-home': { params: { who: 'character' }, doc: 'A companion stays at home from now on, in the reserve. The last one cannot.', tells: 'stays-home' },
         'bring-along': { params: { who: 'character' }, doc: 'A companion from the reserve comes along, even if the party is full.', tells: 'comes-along' },
         ...(content.leanings.length === 0 ? {} : { lean: {
@@ -150,15 +150,15 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
           doc: `Somebody leans more to one side: ${content.leanings.map((l) => `"${bare(l.id)}" below 0 is towards ${l.low.name}, above towards ${l.high.name}`).join('; ')}. Without a character it is whoever talks, or the main character. "party: true" is everybody.`,
         } }),
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
-        arrive: { params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
-        'set-object': { params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down. One of another scene is called by its file and its key, such as mill/gate.' },
-        'show-secret': { params: { secret: 'any' }, doc: 'A hidden thing of the scene is known from now on, without a roll: somebody has told of it, or the time for it has come. A chest hidden behind it is there. One of another scene is called by its file and its key, such as mill/loose-board.' },
+        arrive: { changes: 'nothing', params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
+        'set-object': { changes: 'nothing', params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down. One of another scene is called by its file and its key, such as mill/gate.' },
+        'show-secret': { changes: 'nothing', params: { secret: 'any' }, doc: 'A hidden thing of the scene is known from now on, without a roll: somebody has told of it, or the time for it has come. A chest hidden behind it is there. One of another scene is called by its file and its key, such as mill/loose-board.' },
         overcome: { params: { character: 'character', 'times?': 'number' }, doc: 'The party has got the better of somebody without a fight. It is worth as much experience as beating them, and only once. "times": as if there were so many of them.' },
         'set-stance': { params: { faction: 'any', to: 'any' }, doc: 'What a faction thinks of the party from now on: ally, neutral, foe or extreme.' },
-        'set-interface': { params: { to: 'any' }, doc: 'The interface gets another look, for good: the lamp flickers, and the frames are others when it burns again. "to" is the name of a look, such as driftwood or wire-and-thorns.' },
+        'set-interface': { changes: 'nothing', params: { to: 'any' }, doc: 'The interface gets another look, for good: the lamp flickers, and the frames are others when it burns again. "to" is the name of a look, such as driftwood or wire-and-thorns.' },
         'tell-of': { params: { creature: 'any', 'parts?': 'number' }, doc: 'The party learns about a creature without a roll: from a book, or from somebody who has met one. "creature" is its id in the rules, such as creature.ghoul. "parts": how much of it is known afterwards, from 1 to 4 (defence, nature, attacks, abilities). Without it everything.' },
-        'walk-off': { params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
-        travel: { params: { to: 'any', 'arrive?': 'any' }, doc: 'The party goes to another scene, as soon as nobody talks any more. "to" is the name of its file, "arrive" the key of a passage, a spot or a camp over there. Without it they arrive at the passage that leads back.' },
+        'walk-off': { changes: 'nothing', params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
+        travel: { changes: 'nothing', params: { to: 'any', 'arrive?': 'any' }, doc: 'The party goes to another scene, as soon as nobody talks any more. "to" is the name of its file, "arrive" the key of a passage, a spot or a camp over there. Without it they arrive at the passage that leads back.' },
       },
       actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost', 'fled', 'parted'], otherwise: { fled: 'lost', parted: 'lost' }, doc: 'A fight. Fled: the party got away. Parted: the two sides lost sight of each other, or somebody ended it. Both count as lost if nothing is said about them.' }, trade: { params: { merchant: 'merchant' }, outcomes: ['done'], doc: 'The shop of a merchant opens.' }, ...words.actions },
       events: { object: { params: { object: 'any', state: 'any' }, doc: 'A door, trapdoor or lever of the scene has a new state.' },
@@ -169,6 +169,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
         rested: { params: { 'camp?': 'any' }, doc: 'The party has slept for eight hours. "camp" is the one of the scene, if it was at one.' },
         'comes-along': { params: { who: 'text' }, doc: 'Somebody from the reserve comes along from now on: a character, or a creature of the rules.' },
         'stays-home': { params: { who: 'text' }, doc: 'Somebody stays at home from now on.' },
+        passed: { params: { trigger: 'any', who: 'text' }, doc: 'The party has come into a trigger, one of the marked areas of the scene. "trigger" is its key, "who" the one of the party who came in first.' },
         travelled: { params: { to: 'any', 'from?': 'any' }, doc: 'The party has come to another scene, called by the name of its file.' },
         ...words.events,
       },
@@ -299,13 +300,13 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
       const because = whyNot(world.game, ask, content)
       if (because !== null) return { possible: false, because }
       const bonus = numbersOf(ask, world.game, content).total
-      return { possible: true, bonus, chance: Math.min(1, Math.max(0, (21 + bonus - check.dc) / 20)) }
+      return { possible: true, bonus, chance: chanceOf(check, bonus) }
     },
     check(world, check, answers) {
       // With a seed, this one roll has dice of its own, and those of the game stay as they are.
       const { dice } = world.game
       const start = check.seed === null ? world.game : { ...world.game, dice: seededDice(check.seed) }
-      let result = execute(start, commandOf(world, check), content)
+      let result = execute(start, { ...commandOf(world, check), one: check.one, twenty: check.twenty } as Command, content)
       for (const choice of answers) if (result.status === 'question') result = answer(result.state, choice, content)
       if (result.status === 'question') return { status: 'question', question: { id: result.question.id, text: result.question.prompt, options: result.question.options.map((o) => ({ id: o.id, text: o.label })) } }
       if (result.status === 'rejected') return { status: 'rolled', world, success: false, natural: null, bonus: 0, total: 0 }

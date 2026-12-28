@@ -1,0 +1,19 @@
+id: bark.wolves-ahead
+summary: Halfway to the wolves, somebody hears them.
+pick: all
+lines:
+  - { id: hear-that~2e3owq, text: Did you hear that? }
+  - { id: heard-that~fj0fn9, voice: character.brana, text: "Two of them. Hungry, and bad at whispering." }
+---
+id: bark.back-at-the-fire
+summary: The party comes back to the fire.
+pick: in-turn
+lines:
+  - { id: smells-of-smoke~ik35lb, text: I smell of smoke already. }
+  - { id: bed-is-there~asxqcc, text: "There it is, my bed. The one with the root in it.", when: { state: state.nights, at-least: 1 } }
+---
+id: reaction.back-at-the-fire
+summary: Whoever comes back to the fire after a night has something to say about it.
+when: { all: [{ happened: passed, with: { trigger: fireside } }, { state: state.nights, at-least: 1 }] }
+again: true
+effects: [{ say: bark.back-at-the-fire }]
