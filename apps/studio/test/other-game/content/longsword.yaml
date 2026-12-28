@@ -1,0 +1,6 @@
+# The engine has one too. This game says it anew.
+id: item.longsword
+name: Boarding Sword
+slot: weapon
+weapon: { training: simple, hands: one, damage: 1d12, types: [slashing], crit: [20, 2] }
+price: 30

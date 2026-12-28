@@ -6,7 +6,7 @@ Use this to set how risky it is to smash a locked chest, for the whole game, for
 
 | File | What you do there |
 |---|---|
-| `stories/<name>/settings.yaml` | `breakage`, for all chests of the game |
+| `game.yaml`, under `settings`, or `stories/<name>/settings.yaml` | `breakage`, for all chests of the game |
 | `scenes/<scene>.yaml` | `breakage` on a chest or on a thing in it, and `breaks` for how strong the chest is |
 
 ## Steps

@@ -4,6 +4,7 @@ import {
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
   deedAim, deedProblem, doDeed, doStrike, isStrike, throwsOf, type Ability,
+  runSettingsOf,
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
@@ -244,9 +245,8 @@ export class Tale {
       const world = settlePlaces(namedWorld({ ...game.world, ids: { ...ids, ...game.world.ids }, places: { ...game.world.places, ...places } }, place), this.deps)
       return { ...game, world: options.renewed ? caughtUp(world, this.deps, game.story.fates) : world }
     }
-    const { rest, swap: swapping, 'party-size': party, 'mind-reading': reading, 'show-places': shown, 'shared-initiative': together, 'heroes-killable': heroesKillable, held, breakage } = story.content.settings
     const matter = itemsThatMatter(story)
-    this.deps = { scene, ground, content, factions: factionsOf(story), settings: { rest, swap: swapping, party: party ?? null, reading, places: shown, together, heroesKillable, held, breakage }, matters: (item) => matter.has(item) || !story.mayLose(this.game, item), ...(options.scripts ? { scripts: options.scripts } : {}) }
+    this.deps = { scene, ground, content, factions: factionsOf(story), settings: runSettingsOf(story.content.settings), matters: (item) => matter.has(item) || !story.mayLose(this.game, item), ...(options.scripts ? { scripts: options.scripts } : {}) }
     session.around = (state) => this.#around(state)
     session.live = () => (this.fighting ? { world: this.game.world, deps: this.deps } : null)
     if (saved) {

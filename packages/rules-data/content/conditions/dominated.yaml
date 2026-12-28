@@ -1,0 +1,8 @@
+id: feature.dominated
+name: Dominated
+text: Fights for whoever has cast this. A new save at the start of every turn, with +2, as long as it has to stand against its own people.
+kind: condition
+tags: [compulsion, mind-affecting]
+rules: [{ rule: control, set: serves }]
+on:
+  turn.started: { handler: save-to-end, params: { save: will, dc: state.dc - 2, tags: [enchantment, compulsion, mind-affecting] } }

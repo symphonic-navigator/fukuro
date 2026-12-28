@@ -1,0 +1,21 @@
+id: feature.panicked
+name: Panicked
+text: "Drops what it holds and runs. -2 on saves, skills and ability checks. Whoever has no way out only defends itself."
+kind: condition
+tags: [fear, mind-affecting]
+modifiers:
+  - { stat: save.all, value: -2 }
+  - { stat: skill.all, value: -2 }
+  - { stat: ability-check.str, value: -2 }
+  - { stat: ability-check.dex, value: -2 }
+  - { stat: ability-check.con, value: -2 }
+  - { stat: ability-check.int, value: -2 }
+  - { stat: ability-check.wis, value: -2 }
+  - { stat: ability-check.cha, value: -2 }
+rules:
+  - { rule: control, set: flees }
+  - { rule: can-attack, set: false }
+  - { rule: can-cast, set: false }
+on:
+  feature.applying: { as: target, handler: worsen, params: { becomes: { feature.shaken: feature.panicked, feature.frightened: feature.panicked } } }
+  feature.applied: { as: target, handler: drop-held }

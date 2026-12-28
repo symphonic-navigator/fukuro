@@ -1,7 +1,7 @@
 // The fight on the screen: the order of turns, whoever is selected with their belt of skills, the card of whom one aims at, questions, log and numbers.
-import { onTheWay, sideName, type LogLine } from '@fukuro/crpg'
+import { onTheWay, sideName, steeredBy, type LogLine } from '@fukuro/crpg'
 import { currentActor, SLOTS } from '@fukuro/rules'
-import { Bar, Die, Frame, Heading, Plank, uiHeight, uiWidth, unitSize, type Mark } from '@fukuro/ui'
+import { Bar, Die, Frame, Glyph, Heading, Plank, uiHeight, uiWidth, unitSize, type Mark } from '@fukuro/ui'
 import { useEffect, useRef, useState } from 'react'
 import { openChapter } from '../game/book.ts'
 import type { Studio } from '../studio.ts'
@@ -10,7 +10,7 @@ import { Aims, FightMarks } from '../ui/Directed.tsx'
 import { describeItem } from '../ui/items.ts'
 import { Numbers } from '../ui/Numbers.tsx'
 import { Parts, Pick } from '../ui/parts.tsx'
-import { healthColor, personOf } from '../ui/people.tsx'
+import { healthColor, personOf, plightFor } from '../ui/people.tsx'
 import { ScorePaper } from '../ui/ScorePaper.tsx'
 import { content } from '../studio.ts'
 import { LookClosely } from './LookClosely.tsx'
@@ -120,11 +120,12 @@ function Order({ studio }: { studio: Studio }) {
             const p = personOf(shown, id)
             const target = commander.aimsAt(id)
             const share = p.hp / Math.max(1, p.max)
+            const plight = plightFor(studio, shown, id)
             return (
-              <button key={id} type="button" data-theirs={!p.hero || undefined} aria-current={id === current} data-target={target || undefined} data-out={!p.up || undefined} title={`${p.name}, ${p.dead ? 'dead' : `${p.hp} of ${p.max} hit points`}`} aria-label={p.name}
+              <button key={id} type="button" data-plight={plight ? '' : undefined} data-theirs={!p.hero || undefined} aria-current={id === current} data-target={target || undefined} data-out={!p.up || undefined} title={`${p.name}, ${p.dead ? 'dead' : `${p.hp} of ${p.max} hit points`}${plight ? `. ${plight.words}` : ''}`} aria-label={plight ? `${p.name}. ${plight.words}` : p.name}
                 onPointerEnter={(e) => { if (e.pointerType !== 'touch') commander.pointAt(id) }} onPointerLeave={() => commander.point(null)} onContextMenu={(e) => { e.preventDefault(); studio.lookClosely(id) }}
                 onClick={() => { if (target) commander.clickOn(id); else { studio.inspect(id); studio.stage?.focus(id) } }}
-              ><FaceOf studio={studio} person={p} /><Bar value={share} color={share > 0.5 ? p.color : healthColor(share)} /></button>
+              ><FaceOf studio={studio} person={p} />{plight && <span className="g-order-plight"><Glyph name={plight.glyph} color={plight.color} size="100%" /></span>}<Bar value={share} color={share > 0.5 ? p.color : healthColor(share)} /></button>
             )
           })}
         </li>
@@ -144,6 +145,7 @@ function Deck({ studio }: { studio: Studio }) {
   if (!selected || !state.creatures[selected]) return null
   const person = personOf(shown, selected)
   const mine = actor === selected
+  const plight = plightFor(studio, shown, selected)
   const aim = commander.aiming()
   const current = shown.encounter ? currentActor(shown.encounter) : null
   const leftOf = (id: string): { cost: Mark; spent: boolean }[] | undefined => {
@@ -167,6 +169,7 @@ function Deck({ studio }: { studio: Studio }) {
         {mine && options
           ? <p className="g-actions">{ACTIONS.map(([cost, name]) => <span key={cost} data-spent={options.turn[cost] < 1 || undefined} title={`${name} action${options.turn[cost] >= 1 ? '' : ', used'}`}><i />{name}</span>)}</p>
           : <p className="g-soft">{score.playing ? 'The score plays' : current === selected ? 'Acting' : `${current ? shown.creatures[current]?.name : 'Nobody'} acts`}</p>}
+        {plight && <p className="g-plight" role="status" title={plight.text}><Glyph name={plight.glyph} color={plight.color} size="1.3em" /><span>{plight.words}{steeredBy(shown, content, selected) === 'ai' && ' The computer plays them.'}</span></p>}
         {(aim || armed) && <p className="g-arming"><b>{aim ? aim.option.name : armed!.kind === 'delay' ? 'Act after whom?' : commander.kitOf(selected).find((a) => commander.isArmed(a))?.name ?? 'Aim'}{aim?.option.kind === 'creatures' && aim.option.count > 1 ? `: ${commander.chosen.length} of ${aim.option.count}` : ''}</b>
           {(aim?.option.kind === 'self' || commander.chosen.length > 0) && <button type="button" className="btn btn-main" onClick={() => commander.confirm()}>Do it</button>}<button type="button" className="btn" onClick={() => desk.unaim(true)}>Never mind</button></p>}
       </div></Belts>
@@ -202,14 +205,16 @@ function Someone({ studio, id }: { studio: Studio; id: string | null }) {
   if (!id || !shown.creatures[id]) return null
   const creature = shown.creatures[id]
   const items = Object.values(shown.items).filter((i) => i.where.at === 'worn' && i.where.creature === id)
+  const plight = plightFor(studio, shown, id)
   return (
     <div className="g-log g-someone">
       <h3>{creature.name}</h3>
       {/* In a finished game the party knows what it has found out, and nothing else. */}
       {studio.leave && studio.desk!.bestiary.isFoe(id) ? <Plank onClick={() => studio.lookClosely(id)}>Look closely</Plank> : <>
       <p className="g-soft">{SLOTS.flatMap((slot) => items.filter((i) => i.where.at === 'worn' && i.where.slot === slot)).map((i) => describeItem({ item: i.base, ...(i.name ? { name: i.name } : {}), enhancement: i.enhancement, masterwork: i.masterwork, properties: i.properties })).join(', ')}</p>
+      {plight && <p className="g-plight" title={plight.text}><Glyph name={plight.glyph} color={plight.color} size="1.3em" /><span>{plight.words}</span></p>}
       <Numbers state={shown} id={id} />
-      <div className="flex gap-1" role="group" aria-label="Played by">{(['player', 'ai'] as const).map((c) => <button key={c} type="button" className="btn flex-1" aria-pressed={creature.controller === c} onClick={() => session.setController(id, c)}>{c === 'ai' ? 'Computer plays' : 'I play'}</button>)}</div>
+      <div className="flex gap-1" role="group" aria-label="Played by">{(['player', 'ai'] as const).map((c) => <button key={c} type="button" className="btn flex-1" aria-pressed={creature.controller === c} disabled={Boolean(plight?.kind)} title={plight?.kind ? 'Not as long as something has got hold of them' : undefined} onClick={() => session.setController(id, c)}>{c === 'ai' ? 'Computer plays' : 'I play'}</button>)}</div>
       <label className="grid gap-1"><span>Attacks of opportunity</span><Pick label="Attacks of opportunity" value={creature.policies['opportunity'] ?? ''} empty="Ask me" onPick={(v) => session.setPolicy(id, 'opportunity', v || null)} options={[{ value: 'yes', label: 'Always' }, { value: 'no', label: 'Never' }]} /></label>
       </>}
     </div>

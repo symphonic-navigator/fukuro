@@ -1,11 +1,11 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, whyNot, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
-import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, type AnyHook, type Problem, type Story, type StoryContent } from '@fukuro/story'
+import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
+import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, type AnyHook, type Problem, type Settings, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
 import { isFull, joinParty, leaveParty, sleepers } from './party.ts'
-import { newRun, type RunState } from './run.ts'
+import { newRun, type RunSettings, type RunState } from './run.ts'
 import { fetched, isElsewhere, leftThere, setElsewhere, showElsewhere, TOLD } from './elsewhere.ts'
 import { OBJECT_STATES, STANCES, type Faction, type ObjectState, type Stance } from './scene.ts'
 
@@ -22,6 +22,13 @@ export const storyWorld = (game: GameState, more: Partial<Omit<StoryWorld, 'game
 /** What the story calls a creature. Heroes that it does not know go by the ID of their sheet. */
 export const characterOf = (world: StoryWorld, creature: string): string => Object.keys(world.creatures).find((c) => world.creatures[c] === creature) ?? creature
 
+/** Whoever has turned against the party stands there on their own from now on, whatever it was that has lost them. */
+export function withLost(world: StoryWorld): StoryWorld {
+  const { party, creatures } = world.game
+  const lost = Object.entries(world.creatures).filter(([character, id]) => creatures[id]?.lost && !creatures[id].dead && world.places[id] && !world.here.includes(character) && !party.some((m) => m.creature === id))
+  return lost.length === 0 ? world : { ...world, here: [...world.here, ...lost.map(([character]) => character)] }
+}
+
 /** Words of a game on top of what the rules know. "who" is a creature. */
 export interface StoryWords {
   facts?: Record<string, Vocabulary['facts'][string] & { read(w: World, who: string): Json }>
@@ -36,18 +43,25 @@ export interface StoryWords {
 }
 /** What the settings of a story say about nights and the party. */
 export interface HouseRules { night: 'all' | 'rulebook'; party: number | null }
-export const HOUSE_RULES: HouseRules = { night: 'all', party: null }
+export const HOUSE_RULES: HouseRules = { night: 'all', party: 6 }
 export function houseRulesOf(definitions: readonly { data: unknown }[]): HouseRules {
   const settings = definitions.map((d) => d.data as Record<string, unknown> | null).find((d) => d?.['id'] === 'settings')
   const size = settings?.['party-size']
-  return { night: settings?.['night'] === 'rulebook' ? 'rulebook' : 'all', party: typeof size === 'number' ? size : null }
+  return { night: settings?.['night'] === 'rulebook' ? 'rulebook' : 'all', party: size === 'any' ? null : typeof size === 'number' ? size : HOUSE_RULES.party }
 }
+/** The settings of a story, as those who walk and fight ask for them. */
+export const runSettingsOf = (s: Settings): RunSettings => ({
+  sight: s.sight, backs: s.backs, ...s.noise, ambush: s.ambush, calm: s.calm, leftBehind: s['left-behind'], heroesKillable: s['heroes-killable'], held: s.held, rest: s.rest, swap: s.swap,
+  reading: s['mind-reading'], places: s['show-places'], together: s['shared-initiative'], breakage: s.breakage, party: s['party-size'] === 'any' ? null : s['party-size'],
+})
 
 /** The sides of the rules: enemies in a fight are those of another one. */
 const HEROES = 'heroes'
 const FOES = 'monsters'
 const OTHERS = 'bystanders'
 const ROUND = 6
+/** What it is like to have lost oneself. */
+const BERSERK = 'feature.berserk'
 
 const bare = (id: string) => id.slice(id.indexOf('.') + 1)
 /** Each leaning is a fact by its own name, such as good-and-evil. */
@@ -65,6 +79,7 @@ const FACTS = (content: Content): NonNullable<StoryWords['facts']> => ({
   ancestry: { kind: 'text', values: content.ofKind('ancestry').map((d) => bare(d.id)), doc: 'Such as dwarf.', read: (w, who) => { const { ancestry } = w.creature(who); return ancestry === null ? null : bare(ancestry) } },
   alignment: { kind: 'text', values: ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'], doc: 'In letters, such as LG.', from: content.leanings.filter((l) => l.alignment.length > 0).map((l) => bare(l.id)), read: (w, who) => w.creature(who).alignment },
   pronoun: { kind: 'text', values: [...PRONOUNS], doc: 'What texts call them: she, he or they.', read: (w, who) => w.creature(who).pronoun ?? 'they' },
+  lost: { kind: 'flag', doc: 'Has lost themselves and turned against the party, by a story or by the rules. Never true for the main character.', read: (w, who) => w.creature(who).lost === true },
   type: { kind: 'text', doc: 'What kind of creature, such as humanoid or undead.', read: (w, who) => w.creature(who).type },
   money: { kind: 'number', doc: 'What the party has, in gold pieces. The same for everybody in it.', read: (w) => (w.state.containers[BAG]?.money ?? 0) / COPPER },
   feature: { kind: 'set', values: content.ofKind('feature').map((d) => bare(d.id)), doc: 'Feats, class features, spells at work and conditions.', read: (w, who) => content.ofKind('feature').filter((f) => w.has(who, f.id)).map((f) => bare(f.id)) },
@@ -150,6 +165,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
           doc: `Somebody leans more to one side: ${content.leanings.map((l) => `"${bare(l.id)}" below 0 is towards ${l.low.name}, above towards ${l.high.name}`).join('; ')}. Without a character it is whoever talks, or the main character. "party: true" is everybody.`,
         } }),
         part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
+        lose: { params: { character: 'character', 'berserk?': 'flag' }, doc: 'A companion is lost for good and turns against the party, with all they wear. They strike at whoever is closest; with "berserk: false" they fight with a clear head, on the side of the enemies. The main character is never lost. "join" brings somebody back.' },
         arrive: { changes: 'nothing', params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
         'set-object': { changes: 'nothing', params: { object: 'any', to: 'any' }, doc: 'A door, trapdoor or lever of the scene gets another state: open, closed, locked, up or down. One of another scene is called by its file and its key, such as mill/gate.' },
         'show-secret': { changes: 'nothing', params: { secret: 'any' }, doc: 'A hidden thing of the scene is known from now on, without a roll: somebody has told of it, or the time for it has come. A chest hidden behind it is there. One of another scene is called by its file and its key, such as mill/loose-board.' },
@@ -215,7 +231,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
     clock: (world) => world.game.clock * ROUND,
     apply(world, effect, who) {
       const own = effects[effect.do]
-      if (own) return edit(world, (w) => own.run(w, effect.with, who === null ? null : (creatureOf(world, who) ?? null)))
+      if (own) return withLost(edit(world, (w) => own.run(w, effect.with, who === null ? null : (creatureOf(world, who) ?? null))))
       const character = String(effect.with['character'] ?? effect.with['who'] ?? who)
       const creature = creatureOf(world, character)
       switch (effect.do) {
@@ -234,7 +250,14 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
           const named = effect.with['party'] === true ? present : [String(effect.with['character'] ?? who ?? main)]
           // Somebody without a sheet leans nowhere.
           const leaning = named.map((c) => creatureOf(world, c)).filter((c) => c !== undefined && world.game.creatures[c]) as string[]
-          return edit(world, (w) => { for (const c of leaning) for (const l of content.leanings) if (bare(l.id) in effect.with) w.lean(c, l.id, Number(effect.with[bare(l.id)])) })
+          return withLost(edit(world, (w) => { for (const c of leaning) for (const l of content.leanings) if (bare(l.id) in effect.with) w.lean(c, l.id, Number(effect.with[bare(l.id)])) }))
+        }
+        case 'lose': {
+          if (creature === undefined || !world.game.creatures[creature]) throw new Error(`${character} cannot be lost: nobody has said which creature of the rules they are.`)
+          const rage = effect.with['berserk'] === false || !content.has(BERSERK) ? null : BERSERK
+          const next = edit(world, (w) => { turnAgainst(w, creature, { side: FOES, feature: rage }) })
+          if (!next.game.creatures[creature]!.lost) return next
+          return isElsewhere(world, creature) ? leftThere(next, character, creature) : { ...next, here: [...without(world.here, character), character] }
         }
         case 'part': {
           const next = creature === undefined ? world : edit(world, (w) => { leaveParty(w, creature); w.creature(creature).side = OTHERS; w.touch() })

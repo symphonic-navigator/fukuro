@@ -1,0 +1,9 @@
+id: character.gatekeeper
+summary: Keeps the gate and opens it for anybody who asks.
+name: The Gatekeeper
+dialogue: dialogue.gatekeeper
+---
+id: state.gate-open
+summary: The gatekeeper has opened the gate.
+name: The gate is open
+owner: world

@@ -238,6 +238,8 @@ export const ActionSchema = z.strictObject({
     effect: z.enum(['negates', 'half', 'partial']),
     /** A willing target does not roll. */
     harmless: z.boolean().default(false),
+    /** A bonus for whoever fights against the one who uses it, as with a charm. */
+    wary: z.number().int().optional(),
   }).optional(),
   damage: z.array(z.strictObject({
     dice: DiceText.optional(),

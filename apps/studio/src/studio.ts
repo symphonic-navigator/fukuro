@@ -13,9 +13,9 @@ import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } f
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
-import { begin, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, readBars, seatFor, seatsOf, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { begin, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { faultsOfLines, openCode, type Part } from '@fukuro/game'
-import type { Story } from '@fukuro/story'
+import { withGameSettings, type Story } from '@fukuro/story'
 import { sceneView } from './game/scene-view.ts'
 import { expressionNow, isPainted, pictureNow, readCard, type Card, type Likeness } from '@fukuro/portraits'
 import type { Face, Picture } from '@fukuro/ui'
@@ -179,7 +179,7 @@ export class Studio {
   })
   readonly tray = new Tray({
     shown: () => this.settings.dice, speed: () => this.settings.speed, changed: () => this.#changed(),
-    isMine: (id) => this.session?.snapshot.shown.creatures[id]?.controller === 'player',
+    isMine: (id) => this.session !== null && steeredBy(this.session.snapshot.shown, content, id) === 'player',
     heard: (die) => { if (this.settings.volume > 0) playDie(die.seconds, die.natural === 20 && die.faces.at(-1) !== 'm' ? 'great' : die.natural === 1 && die.faces.startsWith('m') ? 'awful' : 'plain', this.settings.volume) },
   })
   readonly backstage: Backstage
@@ -673,7 +673,7 @@ export class Studio {
   // ---- playing ----
 
   #begin(prepared: Prepared, scene: Scene, before: Record<string, Likeness> = {}): void {
-    const begun = begin(scene, prepared, content, catalog.footprint, catalog.land, { partyCanDie: false })
+    const begun = begin(scene, prepared, content, catalog.footprint, catalog.land, { partyCanDie: runSettingsOf(this.#storyFor(scene.story).content.settings).heroesKillable })
     if (!begun.ok) return this.say(`The fight cannot begin: ${begun.reason}.`, true)
     this.#at(scene)
     this.#open({ scene, ids: prepared.ids, state: begun.state, events: begun.events, portraits: { ...portraitsOf(scene, prepared.ids), ...before } })
@@ -818,7 +818,7 @@ export class Studio {
   walks(scene: Scene): boolean { return scene.begins === 'walking' || this.hasStory(scene) }
   hasStory(scene: Scene): boolean { return this.storyOf(scene) !== null }
   /** Without a story of its own, a scene has one in which nothing happens. So there is only one way to walk around. */
-  #storyFor(told = this.told): Story<StoryWorld> { return this.storyNamed(told) ?? (this.#plain ??= openStory(content, { definitions: [] })) }
+  #storyFor(told = this.told): Story<StoryWorld> { return this.storyNamed(told) ?? (this.#plain ??= openStory(content, { definitions: withGameSettings([], game.settings) })) }
   storyOf(scene: Scene): Story<StoryWorld> | null { return this.storyNamed(scene.story) }
   storyNamed(story: string | undefined): Story<StoryWorld> | null {
     if (story === undefined || this.#broken.has(story)) return null

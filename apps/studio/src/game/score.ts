@@ -1,6 +1,6 @@
 // The score on the screen: a turn written down before it is played. The looking ahead is done in @fukuro/crpg,
 // this keeps the notes, plays them beat by beat, and stops when the melody breaks.
-import { handOver, keyOf, kit, Rehearser, type Ability, type Link, type Note, type Outlook, type Rehearsal, type Shortcut } from '@fukuro/crpg'
+import { handOver, keyOf, kit, Rehearser, steeredBy, type Ability, type Link, type Note, type Outlook, type Rehearsal, type Shortcut } from '@fukuro/crpg'
 import { look, together, currentActor, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import type { Snapshot } from './session.ts'
 
@@ -111,7 +111,7 @@ export class Score {
   begin(): void {
     const { busy, question, state } = this.#players.real
     const actor = state.encounter && state.encounter.winner === null ? currentActor(state.encounter) : null
-    if (this.open || busy || question || !actor || state.creatures[actor]!.controller !== 'player') return
+    if (this.open || busy || question || !actor || steeredBy(state, this.#players.content, actor) !== 'player') return
     this.#past = []
     this.#notes = []
     this.#ties.clear()

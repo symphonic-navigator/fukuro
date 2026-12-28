@@ -6,13 +6,13 @@ Use this when players should see what enemies have in mind: in a whole game, in 
 
 | File | What you do there |
 |---|---|
-| `stories/<story>/settings.yaml`, `scenes/<scene>.yaml` | `mind-reading: 1` |
+| `game.yaml`, `stories/<story>/settings.yaml`, `scenes/<scene>.yaml` | `mind-reading: 1` |
 | `packages/rules-data/content/…` | A feature that lets one hero read |
 | `packages/crpg/src/insight.ts` | The sentences, for another language or tone |
 
 ## Steps
 
-1. For a scene, or in the `settings` of a story for the whole game:
+1. For a scene, or in the settings of a story, or under `settings` in `game.yaml` for the whole game:
 
    <!-- from: scenes/broken-fort.yaml -->
    ```yaml

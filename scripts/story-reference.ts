@@ -226,6 +226,8 @@ ${[
 
 ## Settings: \`settings\`
 
+In \`settings.yaml\` of a story. All but \`id\`, \`host\`, \`vocabulary\`, \`casts\` and \`priorities\` can also stand under \`settings\` in \`game.yaml\`, for all stories of the game. The story has the last word, a scene even more so.
+
 ${fields('SettingsSchema', SettingsSchema)}
 `
 const file = new URL('../docs/authoring/story.md', import.meta.url)

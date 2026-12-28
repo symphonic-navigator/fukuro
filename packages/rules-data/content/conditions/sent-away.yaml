@@ -1,0 +1,9 @@
+id: feature.sent-away
+name: Sent Away
+text: Obeys a command and runs, for a turn.
+kind: condition
+tags: [compulsion, mind-affecting]
+rules:
+  - { rule: control, set: flees }
+  - { rule: can-attack, set: false }
+  - { rule: can-cast, set: false }

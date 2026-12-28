@@ -4,6 +4,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 
 | You want to | Recipe |
 |---|---|
+| Decide whether something belongs into the engine, a switch, a hook or the game, and prove that every game can have it | [keep-it-for-every-game.md](keep-it-for-every-game.md) |
 | Add, drop, merge or replace a skill, also with code of its own | [add-a-skill.md](add-a-skill.md) |
 | Let decisions and deeds move heroes towards good or evil, or along an axis of your own, and let one push another | [add-a-leaning.md](add-a-leaning.md) |
 | Ask for a skill check from a dialogue, a quest or a handler | [ask-for-a-skill-check.md](ask-for-a-skill-check.md) |
@@ -28,8 +29,11 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Say how risky it is to smash a chest, for the game, a chest or a thing in it | [let-chests-be-smashed.md](let-chests-be-smashed.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
 | Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
+| Set the rules of the house for a whole game: death, nights, size of the party, how far one sees and hears | [set-the-rules-of-the-house.md](set-the-rules-of-the-house.md) |
 | Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
 | Say what becomes of heroes who fall: an injury, or death | [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md) |
+| Take control away from somebody: fear, charm, domination, confusion, rage | [take-control-away.md](take-control-away.md) |
+| Lose a companion for good, who turns against the party | [lose-a-companion.md](lose-a-companion.md) |
 | Say whether fear, sleep and paralysis end with a fight | [say-what-ends-with-a-fight.md](say-what-ends-with-a-fight.md) |
 | Let somebody sit on a chair, a stool or a bench | [let-somebody-sit.md](let-somebody-sit.md) |
 | Let guards walk a round | [add-a-patrol.md](add-a-patrol.md) |

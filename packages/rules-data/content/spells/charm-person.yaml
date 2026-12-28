@@ -1,0 +1,7 @@
+id: action.charm-person
+name: Charm Person
+text: "A humanoid takes you for a trusted friend and stands aside. In a fight against you it has +5 on the save."
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", only: [humanoid] }
+save: { type: will, effect: negates, wary: 5 }
+apply: [{ feature: feature.charmed, duration: { hours: caster.level } }]
+spell: { lists: { wizard: 1 }, school: enchantment, descriptors: [charm, mind-affecting], resistance: true }

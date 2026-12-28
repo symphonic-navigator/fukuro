@@ -445,9 +445,9 @@ export const SettingsSchema = z.strictObject({
   /** Characters may say otherwise for themselves. */
   'npcs-killable': z.boolean().default(true),
   /** For the game: whether a fight can kill somebody of the party. Otherwise they get up after it with an injury, and only the story lets them die. */
-  'heroes-killable': z.boolean().default(false),
-  /** For the game: fear, sleep, paralysis and whatever else holds somebody of the party ends with the fight, or runs on until its time is over. */
-  held: z.enum(['end', 'run-on']).default('end'),
+  'heroes-killable': z.boolean().default(true),
+  /** For the game: sleep, paralysis, webs and whatever else holds somebody of the party ends with the fight, or runs on until its time is over. What takes away their will, such as fear or charm, always ends with it. */
+  held: z.enum(['end', 'run-on']).default('run-on'),
   /** Options whose condition is not met: hidden, grey, or grey with the reason. */
   'unavailable-options': z.enum(UNAVAILABLE).default('explain'),
   /** Shows the label of an option. */
@@ -475,14 +475,26 @@ export const SettingsSchema = z.strictObject({
   /** For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. */
   rest: z.enum(['anywhere', 'camps', 'nowhere']).default('anywhere'),
   swap: z.enum(['anywhere', 'camps', 'nowhere']).default('camps'),
-  /** For the game: how many companions come along at once. Without it, as many as there are. */
-  'party-size': z.number().int().min(1).optional(),
+  /** For the game: how many come along at once, or "any" for as many as there are. Pets do not count. */
+  'party-size': z.union([z.number().int().min(1), z.literal('any')]).default(6),
   /** For the game: simple creatures of one kind roll initiative once, and act one after another. Large fights go faster that way. */
   'shared-initiative': z.boolean().default(false),
   /** For the game: how much every hero sees of what goes on in the heads of enemies. 0: nothing. 1: what they are up to, and against whom. A scene can say otherwise, and heroes can see more by themselves. */
   'mind-reading': z.number().int().min(0).max(1).default(0),
   /** For the game: how clearly the party sees places that are good for something. A scene can say otherwise. */
   'show-places': z.enum(['clear', 'faint', 'off']).default('faint'),
+  /** For the game: how far one sees somebody who does not hide, in feet. */
+  sight: z.number().min(0).default(60),
+  /** For the game: outside of a fight a guard has a back, and does not see whoever is behind it. */
+  backs: z.boolean().default(true),
+  /** For the game: from how far away one hears a fight, somebody who walks and somebody who sneaks, in feet along the ways. */
+  noise: z.strictObject({ fight: z.number().min(0).default(120), steps: z.number().min(0).default(15), sneaking: z.number().min(0).default(30) }).default({ fight: 120, steps: 15, sneaking: 30 }),
+  /** For the game: from how far away those who lie in wait jump out, in feet. */
+  ambush: z.number().min(0).default(25),
+  /** For the game: nobody rests while an enemy is this close, in feet. */
+  calm: z.number().min(0).default(60),
+  /** For the game: what becomes of heroes on the ground when the others flee: carried off with an injury, captured, or dead. */
+  'left-behind': z.enum(['carried', 'captured', 'dead']).default('carried'),
   /** Contribution → priority. Overrules what the contribution says itself. */
   priorities: z.record(z.string(), z.number()).default({}),
   /** A module that exports "host" and "casts". Without it the reference host is used. */
@@ -492,6 +504,17 @@ export const SettingsSchema = z.strictObject({
   casts: z.record(z.string(), Params).optional(),
 })
 export type Settings = z.infer<typeof SettingsSchema>
+
+/** What a game can say for all of its stories, under "settings" in game.yaml. What only makes sense for one story is not in it. */
+const { id: _id, host: _host, vocabulary: _vocabulary, casts: _casts, priorities: _priorities, ...ofGame } = SettingsSchema.shape
+const OfGameSchema = z.strictObject(ofGame)
+export type GameSettings = z.input<typeof OfGameSchema>
+/** Only what was said, without the defaults: a story may still say otherwise, and the engine fills in the rest. */
+export const GameSettingsSchema = z.unknown().transform((said, ctx): GameSettings => {
+  const read = OfGameSchema.safeParse(said)
+  for (const issue of read.error?.issues ?? []) ctx.addIssue({ code: 'custom', path: issue.path, message: issue.message })
+  return said as GameSettings
+})
 
 export type Definition = StateDef | CharacterDef | GroupDef | ItemDef | PlaceDef | DialogueDef | QuestDef | ReactionDef | BarkDef | ContributionDef | MerchantDef | PlaythroughDef
 export const SCHEMAS: Record<Kind, z.ZodType> = {

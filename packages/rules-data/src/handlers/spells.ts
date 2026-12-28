@@ -94,16 +94,17 @@ export const SPELLS: AnyHandler[] = [
     },
   }),
   defineActionHandler({
-    name: 'command-word', doc: 'The caster picks the word: drop, fall or halt.', params: z.strictObject({ halted: FeatureId }),
+    name: 'command-word', doc: 'The caster picks the word: approach, flee, drop, fall or halt.', params: z.strictObject({ halted: FeatureId, called: FeatureId, 'sent-away': FeatureId }),
     run(ctx) {
       for (const id of ctx.failed) {
         const held = inSlot(ctx, id, 'main-hand')
-        const options = [{ id: 'halt', label: 'Halt!' }, ...(ctx.rule(id, 'prone') ? [] : [{ id: 'fall', label: 'Fall!' }]), ...(held ? [{ id: 'drop', label: 'Drop it!' }] : [])]
+        const options = [{ id: 'halt', label: 'Halt!' }, ...(ctx.rule(id, 'prone') ? [] : [{ id: 'fall', label: 'Fall!' }]), ...(held ? [{ id: 'drop', label: 'Drop it!' }] : []), { id: 'flee', label: 'Flee!' }, { id: 'approach', label: 'Come here!' }]
         const word = ctx.ask({ kind: 'command', decider: ctx.self, prompt: `Which word for ${ctx.name(id)}?`, options })
         if (word === 'fall') knockProne(ctx, id, ctx.self)
         else if (word === 'drop' && held) dropItem(ctx, held.id, id)
         // Whatever the word, obeying it takes the next turn.
-        ctx.applyFeature(id, ctx.params.halted, { source: ctx.self, duration: { rounds: 1 } })
+        const obeys = word === 'approach' ? ctx.params.called : word === 'flee' ? ctx.params['sent-away'] : ctx.params.halted
+        ctx.applyFeature(id, obeys, { source: ctx.self, duration: { rounds: 1 } })
       }
     },
   }),

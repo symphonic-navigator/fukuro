@@ -172,6 +172,12 @@ export function attackWorth(j: Judge, deed: Deed): { points: number; because: Re
 function grip(w: World, feature: string, id?: string): number {
   const { rules, modifiers, on } = w.content.feature(feature)
   if (rules.some((r) => (r.rule === 'can-act' && r.set === false) || (r.rule === 'helpless' && r.set === true))) return 1
+  // Somebody who changes sides is worth more than somebody who is only gone.
+  const control = rules.find((r) => r.rule === 'control' && r.set !== 'own')?.set
+  if (control !== undefined) return control === 'serves' ? 1.8 : control === 'berserk' ? 1.2 : 1
+  // What may take hold of it, turn after turn.
+  const maybe = [on['turn.started'] ?? []].flat().flatMap((h) => Object.values(h.params)).filter((v): v is string => typeof v === 'string' && v.startsWith('feature.') && v !== feature && w.content.has(v))
+  if (maybe.length > 0) return 0.75 * Math.max(...maybe.map((f) => grip(w, f, id)))
   if (rules.some((r) => (['can-attack', 'can-cast'].includes(r.rule) && r.set !== true) || (r.rule === 'move-only' && r.set === true))) return 0.7
   if (rules.some((r) => ['single-action', 'blind'].includes(r.rule))) return 0.5
   if ([on['turn.started'] ?? []].flat().some((h) => h.handler === 'suffer')) return 0.3
@@ -234,7 +240,9 @@ function effectOn(j: Judge, use: Use, id: string): { hurt: number; hold: number;
   const damage = parts.reduce((sum, d) => sum + (d.dice ? averageOf(d.dice) * value(d.times, 1) : 0) + value(d.bonus, 0), 0)
   const kind = action.save?.type ?? (typeof action.params['save'] === 'string' ? (action.params['save'] as 'will') : null)
   const dc = isSpell(use.option) ? use.option.dc : value(action.save?.dc, 12)
-  const fails = kind === null || action.save?.harmless ? 1 : clamp((dc - 1 - w.stat(id, `save.${kind}`).total) / 20, 0.05, 0.95)
+  // Those who fight against it are on their guard, against some spells more than against others.
+  const wary = w.isAlly(id, me) ? 0 : (action.save?.wary ?? 0)
+  const fails = kind === null || action.save?.harmless ? 1 : clamp((dc - 1 - w.stat(id, `save.${kind}`).total - wary) / 20, 0.05, 0.95)
   if (strikes(action) && canReach(w, me, id, mainWeapon(w, me)) === null) {
     const { damage: struck, types } = blow(j, id, { ...EMPTY, weapon: mainWeapon(w, me) })
     // There is a little more to it than to a plain blow, if there is anybody beside the target.

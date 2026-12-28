@@ -15,11 +15,14 @@ Use them under `on:` in a feature.
 | `bleed-below-zero` | `turn.started` | Loses 1 hit point at the start of each turn below 0 hit points. |  |
 | `book-conversions` | `spellbooks.assembling` | Any prepared spell of at least the given level can be turned into these. | `book`: string, `spells`: map to number |
 | `book-spells` | `spellbooks.assembling` | Bonus spells for a spellbook, each as soon as there are slots of its level. Without `book` they go into the first one. | `book?`: string, `spells`: map to number |
+| `break-trust` | `attack.declared`, `damage.dealt` | The feature ends as soon as whoever has caused it, or somebody on their side, attacks or hurts the bearer. Listen with `as: target`. |  |
 | `call-in` | `turn.started`, `turn.ended`, `creature.dropped` | Everyone with the feature loses it, and whoever still stands takes dice of damage for each copy it had, half after a save if one is given. Together with `apply-to-attacker` or `apply-on-hit`, marks first and pain later. | `feature`: feature id, `dice`: string, `type`: string, `save?`: fort or ref or will, `dc?`: number,string |
 | `change-night` | `rest.before` | Changes what a night gives back to the bearer. `heals` is the share of the hit points, 0.5 for half. `keeps` stays although it would be gone in the morning, `ends` goes although it would stay. | `heals?`: number, `keeps?`: list of feature id, `ends?`: list of feature id, `spells?`: boolean, `uses?`: boolean |
+| `confusion` | `turn.started`, `attack.declared`, `damage.dealt` | Rolls d100 at the start of a turn. 1 to 25: nothing. To 50: `babbles` takes hold. To 75: the bearer hurts itself with the dice in `hurts` and its Strength, and babbles. To 100: `lashes` takes hold. Whoever has been attacked since the last turn gets `lashes` with the attacker as its source, without a roll. Listen to the two other moments with `as: target`. | `babbles`: feature id, `lashes`: feature id, `hurts`: string |
 | `count` | any where something happens | Adds 1 to a value in the state of the feature. | `key`: string, `max?`: number |
 | `count-roll-as` | `roll.after` | One number on the d20 counts as another, such as a natural 1 as 20. `purpose` is the beginning of the kind of roll ("attack", "save"). | `from`: number, `to`: number, `purpose?`: string |
 | `daunt` | `turn.started` | An enemy that begins its turn within so many feet needs a save, or a condition takes hold. Each enemy saves once per fight. For auras of menace, fear or stench. Listen with `as: anyone`. | `feature`: feature id, `feet`: number,string, `save`: fort or ref or will, `dc`: number,string, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
+| `drop-held` | `feature.applied` | As soon as this takes hold, the bearer drops what is in its hands. In a fight only. Listen with `as: target`. |  |
 | `end-feature` | any where something happens | Ends the feature. | `reason?`: string |
 | `extra-attack` | `attacks.assembling` | One more attack in a full attack at the full bonus. With `penalty` all attacks suffer it; `style: true` means the player has to choose it. | `penalty?`: number, `style?`: boolean, `ranged?`: boolean |
 | `extra-damage` | `damage.building` | Adds dice of damage. They are not multiplied by a critical hit. For a weapon property use: when: { using: this-item }. | `dice?`: string, `times?`: number,string, `bonus?`: number,string, `type`: string, `precision?`: boolean, `critical?`: boolean |
@@ -28,6 +31,7 @@ Use them under `on:` in a feature.
 | `hurt-bearer` | any where something happens | The bearer loses hit points, past all resistances. | `dice?`: string, `amount?`: number,string |
 | `lean` | any where something happens | Moves the bearer along a leaning, such as towards good (more than 0) or evil (less than 0). | `leaning`: leaning id, `by`: number,string |
 | `limit-tag` | `feature.applying` | While this feature is there, no other one with the tag takes hold. Listen with `as: target`. | `tag`: string |
+| `lose-hero` | any where something happens | The bearer is lost for good: they leave the party and turn on it, with `feature` on them forever. Never happens to the main hero; for them only the moment hero.lost is told. Nothing happens to somebody who is not in the party. | `feature?`: feature id or null, `side?`: string |
 | `mirror-image` | `attack.hit` | The hit may strike one of state.images doubles instead. |  |
 | `more-experience` | `experience.gaining` | Changes the experience the bearer gets: times `factor`, then plus `add`. `reasons` limits it to some of fight, check, discovery, quest and story. | `factor?`: number, `add?`: number,string, `reasons?`: list of fight or check or discovery or quest or story |
 | `offer-action` | `actions.listing` | Everyone else within reach may use an action on the bearer, such as waking it. Listen with `as: anyone`. | `action`: string, `feet?`: number,string |
@@ -53,6 +57,7 @@ Use them under `on:` in a feature.
 | `then-apply` | `feature.ending` | When this feature ends, another one follows, such as fatigue after a rage. | `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
 | `upkeep` | `turn.started` | Each running stance with the tag costs one use of a resource per round and ends when there is none left. | `tag`: string, `uses`: string |
 | `weaken` | `attack.hit`, `damage.dealt` | Ability damage to whoever is hit. With `kills` a score of 0 means death. | `ability`: str or dex or con or int or wis or cha, `dice`: string, `kills?`: boolean |
+| `worsen` | `feature.applying` | Two conditions become a worse one: whoever is shaken and shaken again is frightened. `becomes` says what comes of this one together with each of the others. The new one lasts as long as the one that came. Listen with `as: target`. | `becomes`: map to feature id |
 
 ## Handlers for actions
 
@@ -65,10 +70,11 @@ Use them as `handler:` in an action or spell, with `params:`.
 | `call-spiritual-weapon` | Calls the weapon and strikes for the first time. | `feature`: feature id |
 | `cleave` | An attack that goes on to a neighbouring enemy if it hits. |  |
 | `color-spray` | The fewer hit dice, the worse: unconscious, blind, stunned. | `out`: feature id, `blind`: feature id, `stunned`: feature id |
-| `command-word` | The caster picks the word: drop, fall or halt. | `halted`: feature id |
+| `command-word` | The caster picks the word: approach, flee, drop, fall or halt. | `halted`: feature id, `called`: feature id, `sent-away`: feature id |
 | `dispel` | A caster level check against the spells on the target, the strongest first; the first success ends one. | `maxBonus?`: number |
 | `end-features` | Ends features on the targets. | `features`: list of feature id, `reason?`: string |
 | `fly-weapon` | The melee weapon in hand attacks from afar, with the casting ability instead of Dexterity. |  |
+| `for-rounds` | Those who fail the save get the feature for a number of rounds that is rolled, once for all. | `feature`: feature id, `rounds`: string |
 | `hit-dice-pool` | Affects creatures up to a number of hit dice, the weakest first, each with a save. | `pool`: number,string, `save`: fort or ref or will, `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
 | `shake-off` | A save against state.dc of a feature ends it, such as putting out flames. | `feature`: feature id, `save`: fort or ref or will |
 | `stabilize` | Stops the dying from bleeding. |  |
@@ -179,6 +185,7 @@ Use them as `rule:` with `set:` or `add:`.
 
 | Rule | Normally | What it is |
 |---|---|---|
+| `control` | own | Who is their own master. flees: runs from the source. comes: goes to the source. berserk: strikes at the source, or at whoever is closest if it is its own source. serves: fights for the source. befriended: stands aside, and does nothing to the source. An aura cannot set it. |
 | `can-act` | true | False: no actions at all (paralysed, asleep, stunned). |
 | `can-attack` | true | False: no attacks. |
 | `prepares-anytime` | false | True: spells that are prepared anew are ready at once, also after the first spell of the day. Slots that are used stay used. Tags: the class. |
@@ -297,7 +304,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `spell.declared` | `caster` | A spell is about to be cast. `prevented` stops it, `keepsSlot` saves the slot. |
 | `spell.resisted` | `target`, `caster` | Spell resistance has stopped a spell for one target. |
 | `spell.cast` | `caster` | A spell has been cast and its effects are done. Its `tags` are its id, its school and its descriptors, so `when: { tag: action.bless }` hears one spell. |
-| `feature.applying` | `target`, `source` | A condition or effect is about to take hold. `prevented` stops it. |
+| `feature.applying` | `target`, `source` | A condition or effect is about to take hold. `prevented` stops it. Change `feature` to have another one take its place. |
 | `feature.applied` | `target`, `source` | A condition or effect has taken hold. |
 | `feature.ending` | `target`, `source` | A condition or effect is over. It still listens itself, so it can clean up. |
 | `actions.listing` | `who` | The special actions of a creature are listed. Add or remove action ids. |
@@ -306,6 +313,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `leaning.changing` | `who`, `source` | Somebody is about to lean more to one side, such as towards evil. Change `by`; 0 stops it. |
 | `leaning.changed` | `who`, `source` | Somebody leans differently now. `entered` and `left` are the steps. |
 | `leaning.ended` | `who`, `source` | Somebody has just reached one end of a leaning and cannot go any further. `end` is low or high, `main` whether it is the main hero: the first one of the party. Nothing happens by itself. |
+| `hero.lost` | `who`, `source` | A hero has turned on the party for good. `main`: it is the main hero, the first one of the party. Then nothing has happened, and what comes of it is up to whoever listens. |
 | `spellbooks.assembling` | `who` | The spellbooks of a creature are put together. Add, merge, replace or remove books. |
 | `progression.assembling` | `who` | The level table of a class or path is put together, after archetypes. |
 | `choices.listing` | `who` | The options for a choice are listed. Add or remove feature ids. |

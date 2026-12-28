@@ -8,7 +8,7 @@ Use this when somebody shall buy and sell, with prices of their own, or with goo
 |---|---|
 | `stories/<name>/*.yaml` | The merchant, and things that exist only in your story |
 | the dialogue of the merchant | One option that opens the shop |
-| `stories/<name>/settings.yaml` | Prices for all merchants, only if yours differ from the rulebook |
+| `game.yaml`, under `settings`, or `stories/<name>/settings.yaml` | Prices for all merchants, only if yours differ from the rulebook |
 | `stories/<name>/hooks.ts` | Only if the shelf needs code: [add-a-story-hook.md](add-a-story-hook.md) |
 
 ## Steps
@@ -66,7 +66,7 @@ Use this when somebody shall buy and sell, with prices of their own, or with goo
      then: { done: counter }
    ```
 
-4. Other prices for every merchant of the story go into `settings.yaml`. The particular beats the general: settings, merchant, `articles` (the last one that fits), entry in the stock.
+4. Other prices for every merchant of the story go into `settings.yaml`, or for the whole game under `settings` in `game.yaml`. The particular beats the general: settings, merchant, `articles` (the last one that fits), entry in the stock.
 
    ```yaml
    trade: { asks: 1, ratio: 0.3 }

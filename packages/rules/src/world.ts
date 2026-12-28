@@ -1,5 +1,6 @@
 // One command's view of the game: reads state, asks features for their say, and records what happens.
 // Handlers receive it as `ctx`, with a few extra fields that say whose feature is running.
+import { CONTROLS, type Control, type ControlKind } from './control.ts'
 import { atPeace } from './sides.ts'
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import { asList, type Content } from './content.ts'
@@ -104,7 +105,7 @@ interface Run {
   question: Question | null
   depth: string[]
   version: number
-  cache: { version: number; actives: Map<string, Active[]>; borne?: Map<string, Instance[]>; auras?: { other: string; active: Active }[]; listeners: Map<string, { active: Active; listener: Listener }[]> }
+  cache: { version: number; actives: Map<string, Active[]>; controls: Map<string, Control | null>; borne?: Map<string, Instance[]>; auras?: { other: string; active: Active }[]; listeners: Map<string, { active: Active; listener: Listener }[]> }
   statDepth: string[]
   readOnly: boolean
   /** Features that are just ending, so that none ends twice. */
@@ -129,7 +130,7 @@ export class World {
     this.content = content
     this.run = {
       events: [], answers: options.answers ?? [], asked: 0, question: null, depth: [], version: 0,
-      cache: { version: -1, actives: new Map(), listeners: new Map() }, statDepth: [], readOnly: options.readOnly ?? false, ending: new Set(), damageTaken: {}, strained: new Set(), unseen: false,
+      cache: { version: -1, actives: new Map(), controls: new Map(), listeners: new Map() }, statDepth: [], readOnly: options.readOnly ?? false, ending: new Set(), damageTaken: {}, strained: new Set(), unseen: false,
     }
   }
 
@@ -152,13 +153,43 @@ export class World {
   present(): string[] {
     return this.state.encounter ? Object.keys(this.state.encounter.positions) : Object.keys(this.state.creatures)
   }
+  /** On the same side, at peace for now, or a friend because of a charm. */
   isAlly(a: string, b: string): boolean {
-    const [left, right] = [this.creature(a).side, this.creature(b).side]
-    return left === right || (this.state.encounter !== null && atPeace(this.state.encounter, left, right))
+    const [left, right] = [this.sideOf(a), this.sideOf(b)]
+    if (left === right || (this.state.encounter !== null && atPeace(this.state.encounter, left, right))) return true
+    const control = this.controlOf(a)
+    return control?.kind === 'befriended' && control.by === b
   }
   /** Not only a friend for now. */
   isOwn(a: string, b: string): boolean {
-    return this.creature(a).side === this.creature(b).side
+    return this.sideOf(a) === this.sideOf(b)
+  }
+  /** What has taken over a creature, or null if it is its own master. Read from the rule "control" of what is on it. */
+  controlOf(id: string): Control | null {
+    const { controls } = this.cache()
+    const known = controls.get(id)
+    if (known !== undefined) return known
+    // Whatever asks for it meanwhile gets this.
+    controls.set(id, null)
+    let found: Control | null = null
+    if (!this.creature(id).dead) for (const active of this.own(id)) for (const change of active.feature.rules) {
+      if (change.rule !== 'control' || change.set === 'own' || !this.holds(active.feature.when, active, {}) || !this.holds(change.when, active, {})) continue
+      const kind = change.set as ControlKind
+      const { source } = active.instance
+      if (!found || CONTROLS.indexOf(kind) < CONTROLS.indexOf(found.kind)) found = { kind, by: this.state.creatures[source] ? source : id, feature: active.feature.id, instance: active.instance.id }
+    }
+    this.cache().controls.set(id, found)
+    return found
+  }
+  /** The side somebody is on right now, whoever they belong to. */
+  sideOf(id: string): string {
+    const control = this.controlOf(id)
+    return control?.kind === 'berserk' ? `alone ${id}` : this.creature(control?.kind === 'serves' ? control.by : id).side
+  }
+  /** Who steers somebody right now. */
+  handOf(id: string): 'player' | 'ai' {
+    const control = this.controlOf(id)
+    return !control ? this.creature(id).controller : control.kind === 'serves' && control.by !== id ? this.creature(control.by).controller : 'ai'
   }
   isUp(id: string): boolean {
     return !this.creature(id).dead && !this.has(id, 'feature.dying')
@@ -193,7 +224,7 @@ export class World {
   }
   private cache(): Run['cache'] {
     const { run } = this
-    if (run.cache.version !== run.version) run.cache = { version: run.version, actives: new Map(), listeners: new Map() }
+    if (run.cache.version !== run.version) run.cache = { version: run.version, actives: new Map(), controls: new Map(), listeners: new Map() }
     return run.cache
   }
   private own(id: string): Active[] {
@@ -821,9 +852,10 @@ export class World {
 
   applyFeature(target: string, featureId: string, options: { source: string; duration?: Duration; ends?: Ends[]; state?: Record<string, Json>; query?: Query; active?: Active; silent?: boolean }): string | null {
     this.mustWrite('apply')
-    const feature = this.content.feature(featureId)
     if (this.creature(target).dead) return null
-    const event = this.emit('feature.applying', { target, source: options.source, feature: featureId, tags: feature.tags, prevented: false })
+    const event = this.emit('feature.applying', { target, source: options.source, feature: featureId, tags: this.content.feature(featureId).tags, prevented: false })
+    featureId = event.feature
+    const feature = this.content.feature(featureId)
     const immuneTo = feature.tags.find((tag) => this.rule(target, `immune.${tag}`))
     if (event.prevented || immuneTo) {
       this.log({ type: 'immune', target, to: immuneTo ?? feature.name })

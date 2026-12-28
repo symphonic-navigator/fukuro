@@ -3,7 +3,7 @@ import { actionDc, type BattleMap, fixtureArea, operateProblem, pendingWork, sma
   areaPreview, attackRoll, canReach, change, chargePath, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewSave, previewTouch, profile, space, threatenedSquares, threatLow, together,
   tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Outcome, type CountedPart, type DeviceOption, type GameState, type Options, type Point, type SpellOption, type World,
 } from '@fukuro/rules'
-import { coats, coatsAgainst, delayTargets, keyOf, kit, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
+import { coats, coatsAgainst, delayTargets, keyOf, kit, steeredBy, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays, Point2 } from '@fukuro/render'
 import type { Session, Snapshot } from './session.ts'
 import type { Scene } from '@fukuro/crpg'
@@ -137,7 +137,7 @@ export class Commander<B extends Board = Session> {
     const { state, question, busy } = this.session.snapshot
     if (busy || question || !state.encounter || state.encounter.winner !== null) return null
     const actor = currentActor(state.encounter)
-    return actor && state.creatures[actor]!.controller === 'player' ? actor : null
+    return actor && steeredBy(state, this.session.content, actor) === 'player' ? actor : null
   }
   #read<T>(read: (w: World) => T): T { return look(this.session.snapshot.state, this.session.content, read) }
   get options(): Options | null { return this.#known().options }
