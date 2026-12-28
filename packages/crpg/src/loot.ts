@@ -1,5 +1,5 @@
 // What the fallen leave behind, and things that lie on the ground.
-import { BAG, change, container, itemsIn, look, type Content, type GameState, type Point } from '@fukuro/rules'
+import { BAG, change, container, defaultSlot, equip, itemsIn, look, type Content, type GameState, type Point, type World } from '@fukuro/rules'
 import type { Ground, Location } from '@fukuro/world'
 import { belongsToParty, moneyIn, moveItems, type GoodsDeps, type Moved } from './goods.ts'
 import { purseOf } from './party.ts'
@@ -19,8 +19,30 @@ export function lootState(world: StoryWorld, pile: string): LootState {
   return world.piles[pile]?.searched ? 'looted' : 'empty'
 }
 
-/** Everybody who lies dead in the scene can be searched: what they wore and carried lies with them. */
-export function layBodies(world: StoryWorld, content: Content, fallen: readonly string[] = []): StoryWorld {
+/** On their feet and awake. */
+const isAwake = (w: World, id: string): boolean => w.isUp(id) && !w.has(id, 'feature.knocked-out')
+/** Whoever was only unconscious and has come round is no body any more. They take back what the party has left them, and put it on. */
+function comeRound(world: StoryWorld, content: Content): StoryWorld {
+  const awake = look(world.game, content, (w) => Object.entries(world.piles).flatMap(([pile, { of }]) => (of !== null && w.state.creatures[of] && isAwake(w, of) ? [{ pile, of }] : [])))
+  if (awake.length === 0) return world
+  const { state } = change(world.game, content, (w) => {
+    for (const { pile, of } of awake) {
+      const theirs = itemsIn(w.state, pile)
+      for (const item of theirs) w.itemState(item.id).where = { at: 'carried', creature: of }
+      w.touch()
+      for (const { id } of theirs) { const slot = defaultSlot(w, of, id); if (slot) equip(w, of, id, slot) }
+      const money = w.state.containers[pile]?.money ?? 0
+      if (money > 0) container(w, purseOf(of)).money += money
+      delete w.state.containers[pile]
+    }
+    w.touch()
+  })
+  const gone = new Set(awake.map((a) => a.pile))
+  return { ...world, game: state, piles: Object.fromEntries(Object.entries(world.piles).filter(([id]) => !gone.has(id))) }
+}
+/** Everybody who lies dead in the scene can be searched, and so can those in `fallen`: what they wore and carried lies with them. */
+export function layBodies(before: StoryWorld, content: Content, fallen: readonly string[] = []): StoryWorld {
+  const world = comeRound(before, content)
   const { creatures, party } = world.game
   const ours = new Set(party.map((m) => m.creature))
   const bodies = Object.keys(world.places).filter((id) => creatures[id] && !ours.has(id) && creatures[id].side !== 'heroes' && (creatures[id].dead || fallen.includes(id)))
@@ -44,9 +66,8 @@ export function layBodies(world: StoryWorld, content: Content, fallen: readonly 
 export function layLoot(before: StoryWorld, fought: GameState, after: StoryWorld, { ground, content }: { ground: Ground; content: Content }): StoryWorld {
   const { encounter } = fought
   const map = encounter?.map ?? null
-  // Enemies who are down but not dead: whoever has a part in the story keeps what they have.
-  const cast = new Set(Object.values(after.creatures))
-  const beaten = encounter?.winner !== 'heroes' ? [] : look(fought, content, (w) => Object.keys(encounter.positions).filter((id) => !cast.has(id) && fought.creatures[id] && fought.creatures[id].side !== 'heroes' && !w.isUp(id)))
+  // Enemies who are down but not dead can be searched too.
+  const beaten = encounter?.winner !== 'heroes' ? [] : look(fought, content, (w) => Object.keys(encounter.positions).filter((id) => fought.creatures[id] && fought.creatures[id].side !== 'heroes' && !w.isUp(id)))
   let world = layBodies(after, content, beaten)
   const standing = encounter?.outcome !== 'fled' && world.game.party.some((m) => !world.game.creatures[m.creature]?.dead)
   const lying = Object.values(world.game.items).filter((i) => i.where.at === 'ground')

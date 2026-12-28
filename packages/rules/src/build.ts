@@ -223,7 +223,8 @@ export function slotsFor(w: World, id: string): Slot[] {
 export const inSlot = (w: World, creature: string, slot: Slot): ItemState | undefined =>
   w.worn(creature).find((item) => item.where.at === 'worn' && item.where.slot === slot)
 
-function defaultSlot(w: World, creature: string, id: string): Slot | null {
+/** Where somebody would put this on by themselves, or null. */
+export function defaultSlot(w: World, creature: string, id: string): Slot | null {
   const twoHanded = isTwoHanded(w, inSlot(w, creature, 'main-hand'))
   return slotsFor(w, id).find((slot) => !inSlot(w, creature, slot) && !(slot === 'off-hand' && (twoHanded || w.content.item(w.itemState(id).base).slot === 'weapon'))) ?? null
 }
