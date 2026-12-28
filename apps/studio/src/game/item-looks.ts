@@ -8,17 +8,22 @@ import { shapeOf } from './looks.ts'
 const SHAPES: Record<string, ItemArtName> = { sword: 'longsword', axe: 'battleaxe', hammer: 'warhammer', mace: 'heavy-mace', staff: 'quarterstaff', bow: 'longbow', crossbow: 'light-crossbow' }
 const ARMOR: Record<string, ItemArtName> = { light: 'leather', medium: 'chainmail', heavy: 'full-plate', shield: 'light-shield' }
 const PLACES: Record<string, ItemArtName> = { head: 'helmet', neck: 'amulet-of-natural-armor', cloak: 'cloak-of-resistance', belt: 'belt-of-constitution', hands: 'gloves', feet: 'boots-of-striding', ring: 'ring-of-protection' }
+const nameIn = (base: string) => base.slice('item.'.length)
 const known = (name: string): name is ItemArtName => name in ITEM_ART
 
 /** Every item has a picture: its own if there is one with its name, otherwise the closest that fits. */
 export function artOf(base: string, content: Content): ItemArtName {
-  const name = base.slice('item.'.length)
+  const name = nameIn(base)
   if (known(name)) return name
   if (!content.has(base)) return 'bag'
   const item = content.item(base)
   if (item.weapon) { const shape = shapeOf(base, content); return SHAPES[shape] ?? (known(shape) ? shape : 'longsword') }
   if (item.armor) return ARMOR[item.armor.kind]!
-  if (item.tags.includes('potion')) return 'potion-of-invisibility'
+  if (item.tags.includes('potion')) {
+    // A drink of a game looks like one of ours that does the same.
+    const same = item.use && content.ofKind('item').find((other) => other.use === item.use && known(nameIn(other.id)))
+    return same ? nameIn(same.id) as ItemArtName : 'potion-of-invisibility'
+  }
   if (item.fits) return 'brass-key'
   return PLACES[item.slot] ?? 'bag'
 }
