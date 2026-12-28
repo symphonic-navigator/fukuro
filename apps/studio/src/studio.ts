@@ -2,6 +2,7 @@
 import { setUiScale, uiHeight, uiScale, type Control } from '@fukuro/ui'
 import game from 'virtual:game'
 import gameCode from 'virtual:game-code'
+import { lookProblems } from './own-looks.ts'
 import definitions from 'virtual:rules-data'
 import { HERO_KINDS } from '@fukuro/rules-data'
 import ownMusic from 'virtual:music'
@@ -1155,7 +1156,8 @@ export class Studio {
   }
   /** `store`: where pictures lie, when it is not the browser itself that keeps them. */
   async start(store?: Store): Promise<void> {
-    if (code.problems.length > 0) this.say(code.problems[0]!, true)
+    const [problem] = [...code.problems, ...lookProblems]
+    if (problem) this.say(problem, true)
     const album = new Album(store ?? await browserStore())
     await album.open()
     this.album = album

@@ -23,7 +23,7 @@ Use this to choose how frames and buttons of a game look, and to let a story cha
    | `driftwood` | Bleached boards, rope and sailor's knots. Belongs to nobody |
    | `wire-and-thorns` | Gold wire on the left, thorns with embers on the right. The seam between them moves with the [leaning](add-a-leaning.md) that has `seam: true` |
 
-   Another one: [add-a-look-of-the-interface.md](add-a-look-of-the-interface.md).
+   Or one of your own, out of the folder `interface/` of the game: [bring-your-own-look.md](bring-your-own-look.md).
 2. Change it where the story turns. It works wherever effects do: at an option, a line, a reaction, the end of a quest.
 
    ```yaml

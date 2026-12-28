@@ -38,6 +38,11 @@ declare module 'virtual:maps' {
   const pictures: Record<string, () => Promise<string>>
   export default pictures
 }
+declare module 'virtual:interface' {
+  /** Looks, symbols and pictures of items from the folder "interface". */
+  const own: import('./own-looks.ts').OwnInterface
+  export default own
+}
 declare module 'virtual:game-code' {
   const game: {
     /** The default export of "code/index.ts", if there is one. */

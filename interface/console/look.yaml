@@ -1,0 +1,15 @@
+# An example of a look that a game brings itself: docs/cookbook/bring-your-own-look.md. Take the folder along and change it.
+name: Console
+doc: Gunmetal plates and an amber screen, like the control room of a rocket that never flew.
+based-on: driftwood
+colors:
+  lamp: "#ffb347"
+  night: "#0f1713"
+  text: "#f6e7c8"
+  soft: "#b4c2b6"
+  good: "#8fe3a1"
+  bad: "#ff8d74"
+  board: "#2c3631"
+  flag: "#a8742c"
+fonts:
+  title: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace

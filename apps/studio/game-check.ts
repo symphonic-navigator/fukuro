@@ -10,6 +10,7 @@ import { definitionsOf } from '@fukuro/rules-data/node'
 import { loadFolder } from '@fukuro/story/node'
 import { codeIn } from './code-folder.ts'
 import type { GameFolder } from './game-folder.ts'
+import { interfaceIn, lookNames } from './interface-folder.ts'
 import { musicFolderProblems, scriptsIn } from './music-folder.ts'
 import { movementFiles } from './movements-plugin.ts'
 import { readRepertoire } from './src/movements.ts'
@@ -64,7 +65,7 @@ export async function sceneProblems(game: GameFolder, hint: (text: string) => vo
 
   const scripts = await scriptsIn(game.music)
 
-  const others = scenesIn(() => sceneFiles, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null })
+  const others = scenesIn(() => sceneFiles, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }, lookNames(game.looks))
   const journeys = Object.entries(library.folders).flatMap(([name, { definitions }]) => definitions.flatMap(({ data, source }) => journeyFaults(data, others, source ? `stories/${source.replaceAll('\\', '/')}` : `stories/${name}`)))
   const problemsOf = (scene: Scene, name: string): string[] => checkScene(scene, { content, library, catalog, scripts, code, scenes: others }, name).flatMap(({ line: text, ...it }) => {
     const line = `scenes/${name}.yaml: ${text}`
@@ -75,7 +76,7 @@ export async function sceneProblems(game: GameFolder, hint: (text: string) => vo
   })
   const scenes = Object.keys(sceneFiles)
   for (const screen of code.screens) if (screen.scene !== undefined && !scenes.includes(screen.scene)) codeProblems.push(`code: the screen "${screen.name}" wants the scene "${screen.scene}", which is not there.${among(scenes)}`)
-  return [...codeProblems, ...journeys, ...musicFolderProblems(game.music, scripts), ...readRepertoire(movementFiles(game.movements)).problems.map((line) => `movements/${line}`), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
+  return [...codeProblems, ...interfaceIn(game.looks, new Set(content.ofKind('item').map((it) => it.id.slice('item.'.length)))).problems, ...journeys, ...musicFolderProblems(game.music, scripts), ...readRepertoire(movementFiles(game.movements)).problems.map((line) => `movements/${line}`), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
     const read = readScene(text, content)
     return (read.ok ? problemsOf(read.scene, name) : [read.problem]).map((problem) => `scenes/${name}.yaml: ${problem}`)
   })]
