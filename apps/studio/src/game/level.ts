@@ -140,7 +140,7 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
         if (at === null || offered?.has(a.id) === false || (kind === 'known' ? at !== slot : at > slot || (at === 0) !== (slot === 0))) return []
         const now = mine.filter((s) => s === a.id).length
         const all = kind === 'known' ? (books?.known ?? []).filter((s) => s === a.id).length : (books?.prepared ?? []).filter((p) => p.spell === a.id && p.level === slot).length
-        return [{ at, row: { id: a.id, name: a.name, text: a.text ?? '', had: all - now, now, most: kind === 'known' ? 1 - (all - now) : now + left } }]
+        return [{ at, row: { id: a.id, name: a.name, text: a.text ?? '', had: all - now, now, most: kind === 'known' || slot === 0 ? Math.max(0, 1 - (all - now)) : now + left } }]
       }).sort((a, b) => b.at - a.at || (a.row.name < b.row.name ? -1 : 1)).map((r) => r.row)
       return [{ book: book.id, name: nameOfBook(book.id), kind, level: slot, room: mine.length + left, rows }]
     }))

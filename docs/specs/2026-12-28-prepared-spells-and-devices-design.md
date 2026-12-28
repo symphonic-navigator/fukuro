@@ -10,7 +10,7 @@ Clerics choose their spells each morning from the whole list, wizards from a boo
 
 - The command `prepare` takes the whole plan for one book, outside fights. No clock runs. **(call)**
 - After a night and before the first spell of the day a change is ready at once. Later, empty slots can still be filled, and a slot whose spell is taken out waits for the next night. So no slot ever gives two spells a day, and nobody has to decide everything in the morning. **(call)** The rulebook asks for 15 minutes to an hour; we ask for no time.
-- Cantrips are never used up, so they change at any time outside a fight.
+- Cantrips are never used up, so they change at any time outside a fight, and each can be prepared only once. A plan or a save that names one twice means it once.
 - A rule, `prepares-anytime`, for features that lift the limit.
 
 ## The book of a wizard

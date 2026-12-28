@@ -91,7 +91,7 @@ export function addHero(w: World, spec: HeroSpec, taken?: Taken): string {
   syncFeatures(w, id)
   for (const equipment of spec.equipment ?? []) giveItem(w, id, equipment)
   for (const [book, spells] of Object.entries(spec.spells ?? {})) {
-    w.creature(id).spellbooks[book] = { known: [...(spells.known ?? [])], prepared: (spells.prepared ?? []).map((p) => ({ ...p, used: false })), spent: [], copied: [], fresh: true }
+    w.creature(id).spellbooks[book] = { known: [...(spells.known ?? [])], prepared: eachCantripOnce(spells.prepared ?? []).map((p) => ({ ...p, used: false })), spent: [], copied: [], fresh: true }
   }
   return id
 }
@@ -283,6 +283,8 @@ export function spellbooks(w: World, id: string): Book[] {
   }
   return w.emit('spellbooks.assembling', { who: id, books }).books
 }
+/** Cantrips are never used up, so a second one of the same gives nothing. Whoever names one twice, as older saves do, means it once. */
+export const eachCantripOnce = <T extends { spell: string; level: number }>(plan: readonly T[]): T[] => plan.filter((p, i) => p.level > 0 || plan.findIndex((q) => q.level === 0 && q.spell === p.spell) === i)
 export const bookState = (creature: CreatureState, book: string): SpellbookState => (creature.spellbooks[book] ??= { known: [], prepared: [], spent: [], copied: [], fresh: false })
 
 /** Level of the slot a spell needs in this book, or null if the book doesn't offer it. */

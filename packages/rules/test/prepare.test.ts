@@ -77,6 +77,26 @@ describe('preparing spells', () => {
     expect(no({ spell: 'action.nothing', level: 1 })).toMatch(/there is no spell/)
     expect(whyNot(t.state, { type: 'prepare', actor: m, book: 'class.soldier', spells: [] }, content)).toMatch(/has no spellbook/)
   })
+  it('takes each cantrip once, because one can be cast as often as you like', () => {
+    const cantrip = (name: string) => ({ id: `action.${name}`, name, target: { kind: 'self' }, spell: { lists: { mage: 0 }, school: 'evocation' } })
+    const c = contentOf(pack('test', [...definitions, cantrip('glow'), cantrip('hum')], handlers))
+    const t = new Table(c)
+    const [glow, hum] = ['action.glow', 'action.hum'].map((spell) => ({ spell, level: 0 })) as [SlotPlan, SlotPlan]
+    const m = t.hero(mage({}, { prepared: [glow, glow, ...one(bolt)] }))
+    const open = () => t.look((w) => openPicks(w, m)).spells.find((s) => s.level === 0)?.count ?? 0
+    expect(slots(t, m)).toEqual(['glow', 'bolt'])
+    // Three slots, but only two cantrips.
+    expect(open()).toBe(1)
+    // An older save, or a list that names it more often than there are slots.
+    t.edit((w) => { w.creature(m).spellbooks[BOOK]!.prepared.unshift({ ...glow, used: false }) })
+    expect(open()).toBe(1)
+    t.do({ type: 'prepare', actor: m, book: BOOK, spells: [glow, glow, glow, glow, hum, ...one(bolt)] })
+    expect(slots(t, m)).toEqual(['glow', 'hum', 'bolt'])
+    expect(open()).toBe(0)
+    // Spells that are used up can lie there twice.
+    t.do({ type: 'prepare', actor: m, book: BOOK, spells: [glow, ...one(bolt, bolt)] })
+    expect(slots(t, m)).toEqual(['glow', 'bolt', 'bolt'])
+  })
   it('puts a lower spell into a higher slot', () => {
     const t = table()
     const m = t.hero(mage({ classes: [{ id: 'class.mage', level: 3 }] }))

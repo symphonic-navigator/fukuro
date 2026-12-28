@@ -84,8 +84,10 @@ export function makeHero(content: Content, kind: HeroKind, making: Making): Made
     // Only what was written can be prepared.
     const wishes = how === 'prepared' && level > 0 && own.known ? all.filter((s) => own.known!.includes(s)) : all
     if (wishes.length === 0) continue
+    // One of each cantrip will do.
+    const picks = level === 0 ? wishes.slice(0, count) : Array.from({ length: count }, (_, i) => wishes[i % wishes.length]!)
     if (how === 'known') (own.known ??= []).push(...wishes.slice(0, count))
-    else (own.prepared ??= []).push(...Array.from({ length: count }, (_, i) => ({ spell: wishes[i % wishes.length]!, level })))
+    else (own.prepared ??= []).push(...picks.map((spell) => ({ spell, level })))
   }
   const done: HeroSpec = Object.values(spells).some((s) => s.known || s.prepared) ? { ...spec, spells } : spec
   const faults = change(newGame({ fingerprint: content.fingerprint }), content, (w) => buildFaults(w, addHero(w, done)).map((f) => f.text)).result

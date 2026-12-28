@@ -38,9 +38,9 @@ describe('ways to begin', () => {
     expect(picksOf(content, makeHero(content, kind('fighter'), { ...human, scores: { ...kind('fighter').scores, str: 10 } }).spec)).toEqual(['Weapon Focus', 'Dodge', 'Improved Initiative'])
   })
   it('a clever wizard prepares more', () => {
-    // Level 1: 3 cantrips, and one spell, one for the school, one for Intelligence 18.
+    // Level 1: 3 slots for cantrips, but we have only two different ones. And one spell, one for the school, one for Intelligence 18.
     const { spec } = makeHero(content, kind('wizard'), human)
-    expect(spec.spells!['class.wizard']!.prepared!.map((p) => p.level)).toEqual([0, 0, 0, 1, 1, 1])
+    expect(spec.spells!['class.wizard']!.prepared!.map((p) => p.level)).toEqual([0, 0, 1, 1, 1])
     // Skill points: 2, +4 for Intelligence 18, +1 as a human.
     expect(Object.keys(spec.skills!)).toHaveLength(7)
   })

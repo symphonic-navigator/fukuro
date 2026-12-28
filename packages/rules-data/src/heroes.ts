@@ -3,8 +3,8 @@ import type { HeroSpec, ItemSpec } from '@fukuro/rules'
 
 type Build = (level: number) => Omit<HeroSpec, 'name'>
 const upTo = <T>(level: number, entries: [number, T][]): T[] => entries.filter(([at]) => at <= level).map(([, entry]) => entry)
-/** Fills slots per spell level, in order, repeating the list if there are more slots than wishes. */
-const prepare = (wishes: string[][], slots: number[]) => slots.flatMap((count, level) => Array.from({ length: count }, (_, i) => ({ spell: `action.${wishes[level]![i % wishes[level]!.length]}`, level })))
+/** Fills slots per spell level, in order, repeating the list if there are more slots than wishes. One of each cantrip will do. */
+const prepare = (wishes: string[][], slots: number[]) => slots.flatMap((count, level) => Array.from({ length: level === 0 ? Math.min(count, wishes[0]!.length) : count }, (_, i) => ({ spell: `action.${wishes[level]![i % wishes[level]!.length]}`, level })))
 /** Slots of a cleric or wizard, with one bonus slot each for a high ability and for domain or school. */
 const fullCaster = (level: number): number[] => ({ 1: [3, 1], 2: [4, 2], 3: [4, 2, 1], 4: [4, 3, 2], 5: [4, 3, 2, 1] } as Record<number, number[]>)[Math.min(5, level)]!.map((n, i) => (i === 0 ? n : n + 2))
 const better = (level: number, item: string, more: Partial<ItemSpec> = {}): ItemSpec => ({ item, ...(level >= 3 ? { enhancement: 1 } : level >= 2 ? { masterwork: true } : {}), ...more })
@@ -75,7 +75,7 @@ export const HEROES: Record<string, { name: string; about: string; build: Build 
       spells: { 'class.wizard': { known: upTo(level, [
         ...['magic-missile', 'mage-armor', 'sleep', 'burning-hands', 'shield', 'color-spray', 'enlarge-person'].map((s): [number, string] => [1, s]), [2, 'summon-monster-1'],
         [3, 'scorching-ray'], [3, 'web'], [3, 'mirror-image'], [4, 'invisibility'], [4, 'bulls-strength'], [5, 'fireball'], [5, 'haste'],
-      ]).map((s) => `action.${s}`), prepared: prepare([['ray-of-frost'], ['magic-missile', 'mage-armor', 'sleep', 'burning-hands', 'shield'], ['scorching-ray', 'web', 'mirror-image'], ['fireball', 'haste']], fullCaster(level)) } },
+      ]).map((s) => `action.${s}`), prepared: prepare([['ray-of-frost', 'daze'], ['magic-missile', 'mage-armor', 'sleep', 'burning-hands', 'shield'], ['scorching-ray', 'web', 'mirror-image'], ['fireball', 'haste']], fullCaster(level)) } },
       equipment: [{ item: 'item.quarterstaff' }, { item: 'item.light-crossbow' }],
     }),
   },

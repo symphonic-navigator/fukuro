@@ -1,12 +1,12 @@
 // Going up a level: what there is to choose, whether the choice fits, and what it changes.
 import { z } from 'zod'
-import { assembleProgression, bookState, buildFaults, choiceOptions, classLevel, featRoom, levelCap, raiseRoom, skillRoom, spellbooks, spellLevelIn, splitChoice, syncFeatures, unmet } from './build.ts'
+import { assembleProgression, bookState, buildFaults, choiceOptions, classLevel, eachCantripOnce, featRoom, levelCap, raiseRoom, skillRoom, spellbooks, spellLevelIn, splitChoice, syncFeatures, unmet } from './build.ts'
 import { progressOf } from './experience.ts'
 import { ABILITIES, type Ability } from './schema.ts'
 import type { GameState } from './state.ts'
 import { skillRanks } from './stats.ts'
 import type { Content } from './content.ts'
-import { emptySlots, highestSlot, preparable, writingRoom } from './prepare.ts'
+import { emptySlots, highestSlot, preparable, usefulSlots, writingRoom } from './prepare.ts'
 import { World } from './world.ts'
 
 const chosen = z.string().regex(/^feature\.[a-z0-9-]+(:[a-z0-9.-]+)?$/)
@@ -46,9 +46,9 @@ export function openPicks(w: World, id: string): OpenPicks {
     const kind = book.knows ? 'known' as const : 'prepared' as const
     const toWrite = writingRoom(w, id, book)
     if (toWrite > 0) spells.push({ book: book.id, kind: 'known', level: highestSlot(book), count: toWrite, upTo: true })
-    const room = book.knows ?? book.slots
+    const room = book.knows ?? usefulSlots(w, id, book)
     room.forEach((n, level) => {
-      const used = kind === 'known' ? (state?.known ?? []).filter((spell) => spellLevelIn(w, book, spell) === level).length : (state?.prepared ?? []).filter((p) => p.level === level).length
+      const used = kind === 'known' ? (state?.known ?? []).filter((spell) => spellLevelIn(w, book, spell) === level).length : eachCantripOnce(state?.prepared ?? []).filter((p) => p.level === level).length
       if (n > used) spells.push({ book: book.id, kind, level, count: n - used })
     })
   }
@@ -122,6 +122,7 @@ function apply(w: World, id: string, { into, archetypes = [], choices = {}, feat
       if (used) state.spent[p.level]!--
       state.prepared.push({ ...p, used })
     }
+    state.prepared = eachCantripOnce(state.prepared)
     state.prepared.sort((a, b) => a.level - b.level)
   }
   w.touch()

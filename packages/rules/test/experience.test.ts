@@ -163,8 +163,8 @@ describe('going up a level', () => {
     const spells = { 'class.mage': { prepared: [{ spell: 'action.bolt', level: 1 }] } }
     const a = t.hero({ ...mage, classes: [{ id: 'class.mage', level: 2 }], spells, experience: 5000 })
     const open = () => t.look((w) => openPicks(w, a).spells)
-    // Intelligence 14: one extra slot each of level 1 and 2.
-    expect(open()).toEqual([{ book: 'class.mage', kind: 'prepared', level: 0, count: 3 }, { book: 'class.mage', kind: 'prepared', level: 1, count: 1 }])
+    // Intelligence 14: one extra slot each of level 1 and 2. This mage has no cantrips to choose from.
+    expect(open()).toEqual([{ book: 'class.mage', kind: 'prepared', level: 1, count: 1 }])
     const blast = { 'class.mage': { prepared: [{ spell: 'action.blast', level: 2 }] } }
     expect(t.refused({ type: 'level-up', actor: a, into: 'class.mage', spells: blast })).toBe('Blast does not fit into a slot of level 2.')
     t.do({ type: 'level-up', actor: a, into: 'class.mage', spells: { 'class.mage': { prepared: [{ spell: 'action.scare', level: 2 }] } } })
