@@ -3,7 +3,7 @@ import { BEARDS, CLOTHES, EYES, heroVoices, IRIS_KINDS, PEOPLE, PERSON_HAIR, typ
 import { FACES, faceOfShape, readShape, withFace, withShape, writeShape, type Shape } from '@fukuro/body'
 import { prepare, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
 import type { Likeness } from '@fukuro/portraits'
-import { makeHero, pointsFor, SCORE_COST, type Ability, type Content, type HeroKind, type HeroScores, type HeroSpec, type Made } from '@fukuro/rules'
+import { alignmentAt, beginsAt, makeHero, pointsFor, SCORE_COST, type Ability, type Content, type HeroKind, type HeroScores, type HeroSpec, type Leaning, type Made } from '@fukuro/rules'
 import { anybody, CLOTHS, HAIRS, one, SKINS, TRIMS } from './anybody.ts'
 
 export { CLOTHS, HAIRS, SKINS, TRIMS }
@@ -23,7 +23,8 @@ export const LONGEST_NAME = 24
 
 /** `eyes` is the color of both, unless `otherEye` says something else about the right one. `shape` is one line, such as "height 172, weight 0.35", with whatever the sliders have changed. */
 export interface Looks { figure: string; skin: string; hair: string; style: string; beard: string; eyes: string; otherEye: string; iris: string; pupil: string; outfit: string; cloth: string; trim: string; shape: string; voice: string }
-export interface Choice { name: string; kind: string; scores: HeroScores; freeScore: Ability; looks: Looks; portrait: Likeness | null }
+type Alignment = NonNullable<HeroSpec['alignment']>
+export interface Choice { name: string; kind: string; scores: HeroScores; freeScore: Ability; alignment: Alignment; looks: Looks; portrait: Likeness | null }
 
 /** The hero of this scene whom the player makes, if there is one. */
 export const chosenIn = (scene: Scene): SceneCreature | null => scene.creatures.find((c) => c.hero && c.chosen) ?? null
@@ -68,7 +69,7 @@ export class Making {
     const { figure: before, style, outfit, ...looks }: Partial<Looks> = hero.looks ?? {}
     const figure = FIGURES.find((it) => it.id === before) ?? FIGURES.find((it) => before && it.name.toLowerCase() === before.slice('figure.'.length)) ?? FIGURES.find((it) => it.pronoun === hero.pronoun) ?? FIGURES[0]
     this.choice = {
-      name: entry.name ?? hero.name, kind: kind.id, scores: { ...kind.scores }, freeScore: kind.freeScore, portrait: entry.portrait ?? null,
+      name: entry.name ?? hero.name, kind: kind.id, scores: { ...kind.scores }, freeScore: kind.freeScore, alignment: hero.alignment ?? 'N', portrait: entry.portrait ?? null,
       looks: { figure: figure.id, skin: SKINS[1]!, hair: HAIRS[2]!, style: STYLES.some((it) => it.id === style) ? style! : PEOPLE[figure.id].hair, beard: 'none', eyes: EYES[2], otherEye: '', iris: 'plain', pupil: 'round', shape: '', ...worn(kind, OUTFITS.find((it) => it.id === outfit)?.id), voice: heroVoices()[0] ?? '', ...Object.fromEntries(Object.entries(looks).filter(([, value]) => value)) },
     }
   }
@@ -113,6 +114,14 @@ export class Making {
     this.set({ kind: id, scores: { ...next.scores }, freeScore: next.freeScore, looks: { ...looks, ...(untouched ? will : {}) } })
   }
   get now(): HeroKind { return this.kinds.find((it) => it.id === this.choice.kind)! }
+  /** What a hero can stand for: the leanings that decide about the alignment, as far as players see them. */
+  get stands(): Leaning[] { return this.#content.leanings.filter((l) => l.shown && l.alignment.some((a) => a.at !== undefined)) }
+  /** One place further along such a leaning, from its low end to its high one. It stops at the ends. */
+  stand(leaning: Leaning, by: 1 | -1): void {
+    const places = [...new Set([leaning.start, ...leaning.alignment.flatMap((a) => a.at ?? [])])].sort((a, b) => a - b)
+    const next = places[places.indexOf(beginsAt(leaning, this.choice.alignment)) + by]
+    if (next !== undefined) this.set({ alignment: alignmentAt(leaning, next, this.choice.alignment) })
+  }
   /** Points that are left. */
   get left(): number { return POINTS - pointsFor(this.choice.scores) }
   canStep(ability: Ability, by: 1 | -1): boolean {
@@ -161,10 +170,10 @@ export class Making {
   get #name(): string { return this.choice.name.trim() || this.#entry.hero!.name }
   /** Finding feats and spells takes a moment, so it is done again only for another class or other scores. */
   get made(): Made {
-    const { kind, scores, freeScore } = this.choice
+    const { kind, scores, freeScore, alignment } = this.choice
     const { hero } = this.#entry
-    const key = JSON.stringify([kind, scores, freeScore])
-    if (this.#made?.key !== key) this.#made = { key, made: makeHero(this.#content, this.now, { name: hero!.name, ancestry: hero!.ancestry, ...(hero!.alignment ? { alignment: hero!.alignment } : {}), scores, freeScore }) }
+    const key = JSON.stringify([kind, scores, freeScore, alignment])
+    if (this.#made?.key !== key) this.#made = { key, made: makeHero(this.#content, this.now, { name: hero!.name, ancestry: hero!.ancestry, alignment, scores, freeScore }) }
     return this.#made.made
   }
   /** Why the game cannot begin like this, or null. */

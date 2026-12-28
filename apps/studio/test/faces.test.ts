@@ -21,7 +21,7 @@ test('only what a photo shows makes a new one', () => {
 test('whoever has no face to photograph is drawn', () => {
   expect(sitterOf({ asset: 'figure.dire-rat' })).toBeNull()
 })
-test('heaven and hell show in the eyes and above the head, and get room for it', () => {
+test('a halo and horns show in the eyes and above the head, and get room for it', () => {
   expect(sitterOf(look, 'calm', 'halo')).toMatchObject({ grown: 'halo', iris: 'glowing' })
   expect(sitterOf(look, 'calm', 'horns')).toMatchObject({ grown: 'horns', iris: 'glowing' })
   expect(shotOf({}, 'horns').zoom).toBeLessThan(shotOf({}).zoom)

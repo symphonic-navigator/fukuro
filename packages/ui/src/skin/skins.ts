@@ -4,7 +4,7 @@ export interface Skin {
   name: string
   /** What it looks like, for whoever chooses one. */
   doc: string
-  /** One side, or two that share the screen: the left one belongs to those who lean to the high end of the first leaning of the game, the right one to the others. */
+  /** One side, or two that share the screen: the left one belongs to those who lean to the high end of the leaning with the seam, the right one to the others. */
   sides: readonly [string] | readonly [string, string]
   /** Colors that are different here: variables of the interface, without the dashes. */
   colors?: Readonly<Record<string, string>>

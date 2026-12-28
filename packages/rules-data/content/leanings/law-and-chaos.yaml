@@ -1,0 +1,8 @@
+id: leaning.law-and-chaos
+name: Law and chaos
+text: Whether a hero holds to order and their word, or to nobody but themselves. Deeds move it, and the alignment follows.
+low: { name: chaos }
+high: { name: law }
+alignment:
+  - { letter: L, from: 35, until: 25, at: 60 }
+  - { letter: C, from: -35, until: -25, at: -60 }

@@ -1,6 +1,6 @@
 // A hero's build. The rules are checked and said, but nothing is forbidden: this is a sandbox.
 import type { SceneCreature } from '@fukuro/crpg'
-import { ABILITIES, ALIGNMENTS, assembleProgression, checkBuild, choiceOptions, look, spellbooks, spellLevelIn, splitChoice, usefulSlots, writingLimit, type HeroSpec } from '@fukuro/rules'
+import { ABILITIES, alignmentAt, ALIGNMENTS, assembleProgression, beginsAt, checkBuild, choiceOptions, look, spellbooks, spellLevelIn, splitChoice, usefulSlots, writingLimit, type HeroSpec } from '@fukuro/rules'
 import { hero, HEROES } from '@fukuro/rules-data'
 import { useMemo, useState } from 'react'
 import { optionsAfter } from '../game/level.ts'
@@ -44,10 +44,10 @@ export function HeroSheet({ studio, entry, id }: { studio: Studio; entry: SceneC
       <Section title="Build" open={false}>
         <Field label="Ready-made"><Pick label="Ready-made build" value={ready} empty="Take one over" onPick={(kind) => { setReady(''); if (kind) change((h) => { Object.assign(h, { feats: [], skills: {}, spells: {}, ...hero(kind, Math.max(1, Math.min(5, level)), h.name) }); if (!hero(kind, 1).freeScore) delete h.freeScore }) }} options={Object.entries(HEROES).map(([kind, h]) => ({ value: kind, label: kind.replaceAll('-', ' '), title: h.about }))} /></Field>
         <Field label="Ancestry"><Pick label="Ancestry" value={spec.ancestry} onPick={(v) => change((h) => { h.ancestry = v })} options={byName(content.ofKind('ancestry')).map((a) => ({ value: a.id, label: a.name }))} /></Field>
-        <Field label="Alignment"><Pick label="Alignment" value={spec.alignment ?? 'N'} onPick={(v) => change((h) => { h.alignment = v as 'N' })} options={ALIGNMENTS.map((a) => ({ value: a, label: a }))} /></Field>
+        <Field label="Alignment"><Pick label="Alignment" value={spec.alignment ?? 'N'} onPick={(v) => change((h) => { h.alignment = v as 'N'; for (const l of content.leanings) if (l.alignment.length > 0) delete h.leanings?.[l.id] })} options={ALIGNMENTS.map((a) => ({ value: a, label: a }))} /></Field>
         {content.leanings.map((l) => (
           <Field key={l.id} label={l.name}>
-            <span className="flex items-center gap-2"><input className="min-w-0 flex-1 accent-jade" type="range" aria-label={`${l.name}, from ${l.low.name} to ${l.high.name}`} min={l.min} max={l.max} step={(l.max - l.min) / 40} value={spec.leanings?.[l.id] ?? l.start} onChange={(e) => { const n = Number(e.target.value); change((h) => { h.leanings = { ...h.leanings, [l.id]: n } }) }} /><b className="w-10 text-right">{signed(spec.leanings?.[l.id] ?? l.start)}</b></span>
+            <span className="flex items-center gap-2"><input className="min-w-0 flex-1 accent-jade" type="range" aria-label={`${l.name}, from ${l.low.name} to ${l.high.name}`} min={l.min} max={l.max} step={(l.max - l.min) / 40} value={spec.leanings?.[l.id] ?? beginsAt(l, spec.alignment ?? 'N')} onChange={(e) => { const n = Number(e.target.value); change((h) => { h.leanings = { ...h.leanings, [l.id]: n }; h.alignment = alignmentAt(l, n, h.alignment ?? 'N') }) }} /><b className="w-10 text-right">{signed(spec.leanings?.[l.id] ?? beginsAt(l, spec.alignment ?? 'N'))}</b></span>
           </Field>
         ))}
         {spec.classes.map((c, index) => {

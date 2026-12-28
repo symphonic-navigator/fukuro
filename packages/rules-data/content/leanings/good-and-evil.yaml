@@ -1,0 +1,9 @@
+id: leaning.good-and-evil
+name: Good and evil
+text: Whether others can count on a hero, or have to beware of them. Deeds move it, and the alignment follows.
+low: { name: evil }
+high: { name: good }
+# Whoever is good begins at "at", stays good down to "until", and is good again from "from".
+alignment:
+  - { letter: G, from: 35, until: 25, at: 60 }
+  - { letter: E, from: -35, until: -25, at: -60 }

@@ -43,7 +43,7 @@ Complete ones are `packages/crpg/examples/tollgate` (small) and `packages/crpg/e
    | `{ fact: pronoun, of: main, is: she }` | she, he or they. `pronoun` in the hero says it; without it: they |
    | `{ fact: path, of: speaker, includes: … }` | a mythic path |
    | `{ fact: feature, of: speaker, includes: … }` | a feat, a class feature, a spell at work, a condition |
-   | `{ fact: heaven-and-hell, of: speaker, at-least: 40 }` | where they lean to: [add-a-leaning.md](add-a-leaning.md) |
+   | `{ fact: good-and-evil, of: speaker, at-least: 40 }` | where they lean to: [add-a-leaning.md](add-a-leaning.md) |
 
    <!-- from: packages/crpg/examples/tollgate/tollgate.yaml -->
    ```yaml

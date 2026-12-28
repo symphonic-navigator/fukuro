@@ -458,6 +458,13 @@ function checkMeaning(
     case 'leaning': {
       const leaning = definition as Leaning
       leaningProblems(leaning, report)
+      const others = [...known.definitions.values()].filter((d) => kindOf(d.id) === 'leaning' && d.id !== leaning.id && d.id < leaning.id) as Leaning[]
+      for (const axis of ['GE', 'LC']) {
+        const same = others.find((o) => [leaning, o].every((l) => l.alignment.some((a) => axis.includes(a.letter))))
+        if (same) report('alignment', `${same.id} decides about ${axis[0]} and ${axis[1]} already. Let this one push it instead, see docs/cookbook/add-a-leaning.md`)
+      }
+      const seam = leaning.seam && others.find((o) => o.seam)
+      if (seam) report('seam', `the seam belongs to ${seam.id} already`)
       listenersOf(leaning.on)
       break
     }
@@ -499,8 +506,13 @@ function leaningProblems({ min, max, start, steps, alignment }: Leaning, report:
   steps.forEach((s, i) => {
     reach(s.from, s.until, `steps.${i}`)
     if (steps.findIndex((o) => o.id === s.id) !== i) report(`steps.${i}.id`, `there is another step "${s.id}"`)
+    if (s.paint !== undefined && s.look === undefined) report(`steps.${i}.look`, 'what is painted needs a name')
   })
-  alignment.forEach((a, i) => reach(a.from, a.until, `alignment.${i}`))
+  alignment.forEach((a, i) => {
+    reach(a.from, a.until, `alignment.${i}`)
+    // Otherwise somebody good would begin at a place where nobody is good.
+    if (a.at !== undefined && (a.from > a.until ? a.at < a.from || a.at > max : a.at > a.from || a.at < min)) report(`alignment.${i}.at`, `has to lie between ${a.from} and ${a.from > a.until ? max : min}`)
+  })
 }
 
 export const asList = <T>(value: T | T[]): T[] => (Array.isArray(value) ? value : [value])

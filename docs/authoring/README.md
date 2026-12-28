@@ -33,7 +33,7 @@ The first part of the id says what it is. One definition per file, the file is n
 | `ancestry.` | Peoples | `ancestries/dwarf` |
 | `creature.` | Monsters: [recipe](../cookbook/add-a-monster.md), [bosses](../cookbook/build-a-boss.md) | `creatures/ghoul`, `creatures/hell-hound` |
 | `kind.` and `trait.` | How creatures think in a fight, whom nobody leads: [recipe](../cookbook/say-how-enemies-think.md) | `kinds/goblin`, `traits/coward` |
-| `leaning.` | A number between two ends that heroes move along, such as from hell to heaven: [recipe](../cookbook/add-a-leaning.md) | `leanings/heaven-and-hell` |
+| `leaning.` | A number between two ends that heroes move along, such as from evil to good: [recipe](../cookbook/add-a-leaning.md) | `leanings/good-and-evil` |
 | `skill.` | Skills. A game can drop, merge and replace them: [recipe](../cookbook/add-a-skill.md) | `skills/perception` |
 
 ## Features

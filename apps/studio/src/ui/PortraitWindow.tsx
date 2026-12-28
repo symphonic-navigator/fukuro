@@ -1,5 +1,5 @@
 // The window for a painted portrait: a picture of one's own, a painted one, looks, the album, and the card.
-import { fit, LOOKS, modelOf, PAINTERS, resize, STYLES, USUAL_FRAME, wordsFor, wordsToChange, writeCard, type Frame, type Portrait as Likeness } from '@fukuro/portraits'
+import { fit, modelOf, PAINTERS, resize, STYLES, USUAL_FRAME, wordsFor, wordsToChange, writeCard, type Frame, type Portrait as Likeness } from '@fukuro/portraits'
 import type { SceneCreature } from '@fukuro/crpg'
 import { PartyCard, Portrait, type Face, type Picture } from '@fukuro/ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -7,7 +7,8 @@ import { blobOf, openPicture, takePart, tooLong, toPng } from '../intake.ts'
 import { canPaint, connectElsewhere, connection, credit, disconnect, giveKey, paint, signIn, type Connection } from '../painter.ts'
 import { fileName } from '../scene-file.ts'
 import { download, keep, recall } from '../storage.ts'
-import type { Studio } from '../studio.ts'
+import { looksToPaint } from '../game/looks.ts'
+import { content, type Studio } from '../studio.ts'
 import { Dialog, Field, Pick, Section } from './parts.tsx'
 
 const dollars = (n: number) => `$${n < 0.1 ? n.toFixed(3).replace(/0$/, '') : n.toFixed(2)}`
@@ -210,11 +211,12 @@ function Easel({ studio, name, kin, draft, latest, open, begin, change, onProble
       begin(next)
     })
   }
+  const all = looksToPaint(content)
   const paintLook = (id: string) => {
     const start = latest.current
     const after = start && album.find(start.picture)
     if (!start || !after) return
-    void make(id, wordsToChange(LOOKS.find((l) => l.id === id)!.words), after).then((picture) => {
+    void make(id, wordsToChange(all.find((l) => l.id === id)!.words), after).then((picture) => {
       if (!picture) return
       const add = (now: Likeness): Likeness => ({ ...now, looks: { ...now.looks, [id]: picture } })
       const entry = album.entries.find((e) => e.portrait.picture === start.picture)
@@ -222,7 +224,7 @@ function Easel({ studio, name, kin, draft, latest, open, begin, change, onProble
       if (open.current && latest.current?.picture === start.picture) change(add)
     })
   }
-  const missing = LOOKS.filter((l) => !draft?.looks?.[l.id] && !busy.includes(l.id))
+  const missing = all.filter((l) => !draft?.looks?.[l.id] && !busy.includes(l.id))
 
   let easel: ReactNode
   if (!canPaint) easel = <p className="text-dim">Painting with AI works in the desktop program (<code>pnpm studio</code>) and with <code>pnpm dev</code>. On this page you can use pictures of your own.</p>
@@ -270,7 +272,7 @@ function Easel({ studio, name, kin, draft, latest, open, begin, change, onProble
       {draft && (paintable || draft.looks) && (
         <Section title="Looks of the same face">
           <ul className="grid gap-2 sm:grid-cols-2">
-            {LOOKS.filter((look) => paintable || draft.looks?.[look.id]).map((look) => {
+            {all.filter((look) => paintable || draft.looks?.[look.id]).map((look) => {
               const id = draft.looks?.[look.id]
               const src = id && album.find(id)
               const worn = draft.wearing === look.id

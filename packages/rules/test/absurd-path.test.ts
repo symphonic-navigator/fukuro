@@ -86,7 +86,7 @@ describe('the Path of the Absurd', () => {
     t.edit((w) => { hide(w, { id: 'coin', name: 'Coin', text: '', at: at(1, 1), side: 'heroes', skill: 'spot', dc: 15, range: 0 }); reveal(w, 'coin', fool) })
     t.edit((w) => { syncFeatures(w, fool); w.emit('choices.listing', { who: fool, choice: 'trick', options: [] }) })
 
-    t.edit((w) => w.lean(fool, 'leaning.mood', 1))
+    t.edit((w) => w.lean(fool, 'leaning.mood', 100))
 
     expect(all.filter((m) => !heard.has(m))).toEqual([])
   })

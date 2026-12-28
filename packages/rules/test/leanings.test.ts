@@ -1,7 +1,7 @@
-// A number between two ends, such as from hell to heaven. The numbers here are those of the definition below.
+// A number between two ends, such as from evil to good. The numbers here are those of the definition below.
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { change, checkContent, CORE, defineHandler, leanOf, leanOfParty, loadGame, saveGame } from '../src/index.ts'
+import { alignmentWord, change, checkContent, CORE, defineHandler, leanOf, leanOfParty, loadGame, saveGame } from '../src/index.ts'
 import { contentOf, pack, Table } from '../src/testing.ts'
 import { definitions, handlers, soldier } from './fixtures.ts'
 
@@ -117,6 +117,41 @@ describe('good and evil', () => {
   })
 })
 
+describe('where somebody begins', () => {
+  const pole = { ...light, alignment: [{ letter: 'G', from: 35, until: 25, at: 60 }, { letter: 'E', from: -35, until: -25, at: -60 }] }
+  const begin = (alignment: string, more: object = {}) => setUp({ alignment, ...more }, withLeaning(pole))
+  it('follows from the alignment, and nothing of it is kept until it moves', () => {
+    expect(['LG', 'N', 'CE'].map((a) => { const { t, id } = begin(a); return [now(t, id).value, t.state.creatures[id]!.leanings] })).toEqual([[60, {}], [0, {}], [-60, {}]])
+  })
+  it('is also where the first move starts, and the letter goes when the value has', () => {
+    const { t, id } = begin('LG')
+    expect([lean(t, id, -35), t.state.creatures[id]!.alignment, lean(t, id, -1), t.state.creatures[id]!.alignment]).toEqual([25, 'LG', 24, 'LN'])
+  })
+  it('can be said for one hero, and then the letter follows', () => {
+    const { t, id } = begin('LG', { leanings: { [LIGHT]: -40 } })
+    expect([now(t, id).value, t.state.creatures[id]!.alignment]).toEqual([-40, 'LE'])
+  })
+  it('is known in words, only for what the leaning decides', () => {
+    const [good, none] = [pole, { ...light, alignment: [] }].map((l) => withLeaning(l).leaning(LIGHT))
+    expect([alignmentWord(good!, 'LG'), alignmentWord(good!, 'CN'), alignmentWord(good!, 'N'), alignmentWord(good!, 'NE'), alignmentWord(none!, 'LG')]).toEqual(['Good', 'Neutral', 'Neutral', 'Evil', null])
+  })
+})
+
+describe('the end', () => {
+  const ENDS: object[] = []
+  const HEAR = defineHandler({ name: 'hear', on: 'leaning.ended', doc: 'Test.', run(_ctx, event) { ENDS.push({ who: event.who, end: event.end, main: event.main }) } })
+  const hearing = contentOf(pack('test', [...definitions, { ...light, on: { 'leaning.ended': { handler: 'hear' } } }], [...handlers, HEAR]))
+  it('is told once on arrival, with whose story it is, and again only after somebody has left it', () => {
+    const t = new Table(hearing)
+    const [ada, bo] = [t.hero(soldier('Ada')), t.hero(soldier('Bo'))] as [string, string]
+    t.edit((w) => { w.state.party = [{ creature: ada, as: 'active' }, { creature: bo, as: 'active' }] })
+    ENDS.length = 0
+    for (const by of [99, 1, 5, -1, 1]) lean(t, ada, by)
+    lean(t, bo, -500)
+    expect(ENDS).toEqual([{ who: ada, end: 'high', main: true }, { who: ada, end: 'high', main: true }, { who: bo, end: 'low', main: false }])
+  })
+})
+
 describe('code', () => {
   it('of a feature can change a move before it happens', () => {
     const { t, id } = setUp({ feats: ['feature.stubborn'] })
@@ -165,6 +200,10 @@ it('content is checked', () => {
   expect(problems({})).toEqual([])
   expect(problems({ steps: [{ id: 'a', name: 'A', from: 40, until: 40 }] })).toEqual(['steps.0: from and until are the same, so it would flicker: put them apart'])
   expect(problems({ alignment: [{ letter: 'G', from: 140, until: 0 }] })).toEqual(['alignment.0: 140 is never reached: it has to lie between -100 and 100'])
+  expect(problems({ alignment: [{ letter: 'G', from: 35, until: 25, at: 30 }] })).toEqual(['alignment.0.at: has to lie between 35 and 100'])
+  expect(problems({}, { ...light, id: 'leaning.other', steps: [] })).toEqual(['alignment: leaning.light decides about G and E already. Let this one push it instead, see docs/cookbook/add-a-leaning.md'])
+  expect(problems({ seam: true }, { ...light, id: 'leaning.other', steps: [], alignment: [], seam: true })).toEqual(['seam: the seam belongs to leaning.light already'])
+  expect(problems({ steps: [{ id: 'a', name: 'A', from: 40, until: 20, paint: 'Now with a crown.' }] })).toEqual(['steps.0.look: what is painted needs a name'])
   expect(problems({ start: 101 })).toEqual(['start: has to lie between -100 and 100'])
   expect(problems({}, { id: 'feature.x', name: 'X', kind: 'feat', modifiers: [{ stat: 'ac', value: 'leaning.lihgt' }] })).toEqual(['modifiers.0.value: there is no leaning "leaning.lihgt", did you mean "leaning.light"?'])
 })

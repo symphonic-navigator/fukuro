@@ -90,7 +90,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     run(ctx) { ctx.gain(ctx.self, ctx.params.uses, ctx.value(ctx.params.amount)) },
   }),
   defineHandler({
-    name: 'lean', on: HAPPENINGS, doc: 'Moves the bearer along a leaning, such as towards heaven (more than 0) or hell (less than 0).',
+    name: 'lean', on: HAPPENINGS, doc: 'Moves the bearer along a leaning, such as towards good (more than 0) or evil (less than 0).',
     params: z.strictObject({ leaning: z.string().regex(/^leaning\./), by: Amount }),
     run(ctx) { ctx.lean(ctx.self, ctx.params.leaning, ctx.value(ctx.params.by)) },
   }),
@@ -100,6 +100,21 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     run(ctx, event) {
       const { leaning, towards, times } = ctx.params
       if (event.leaning === leaning && (towards === 'both' || (towards === 'high') === event.by > 0)) event.by *= ctx.value(times)
+    },
+  }),
+  defineHandler({
+    name: 'push-leaning', on: 'leaning.changed',
+    doc: 'One leaning pushes another: every point that `of` moves away from its start, beyond `beyond` on either side, moves `leaning` by `by`. The way back pushes nothing.',
+    params: z.strictObject({ of: z.string().regex(/^leaning\./), leaning: z.string().regex(/^leaning\./), beyond: z.number().min(0).default(0), by: Amount }),
+    run(ctx, event) {
+      const { of, leaning, beyond, by } = ctx.params
+      if (event.leaning !== of) return
+      const { start } = ctx.content.leaning(of)
+      const past = (value: number) => Math.max(0, Math.abs(value - start) - beyond)
+      const before = event.value - event.by
+      // From one side to the other only the part behind the start leads away from it.
+      const further = past(event.value) - ((before - start) * (event.value - start) < 0 ? 0 : past(before))
+      if (further > 0) ctx.lean(ctx.self, leaning, further * ctx.value(by))
     },
   }),
   defineHandler({

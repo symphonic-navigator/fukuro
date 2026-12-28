@@ -105,7 +105,7 @@ export interface Moments {
   'movement.entered-square': { mover: string; from: string; to: string }
   'spell.declared': { caster: string; book: string; spell: string; level: number; prevented: boolean; keepsSlot: boolean }
   'spell.resisted': { target: string; caster: string; spell: string }
-  'spell.cast': { caster: string; book: string; spell: string; level: number; targets: string[] }
+  'spell.cast': { caster: string; book: string; spell: string; level: number; targets: string[]; tags: string[] }
   'feature.applying': { target: string; source: string; feature: string; tags: string[]; prevented: boolean }
   'feature.applied': { target: string; source: string; feature: string; instance: string }
   'feature.ending': { target: string; source: string; feature: string; reason: string }
@@ -114,6 +114,7 @@ export interface Moments {
   'resource.spending': { who: string; resource: string; amount: number }
   'leaning.changing': { who: string; source: string; leaning: string; by: number }
   'leaning.changed': { who: string; source: string; leaning: string; by: number; value: number; entered: string[]; left: string[] }
+  'leaning.ended': { who: string; source: string; leaning: string; end: 'low' | 'high'; main: boolean }
   'spellbooks.assembling': { who: string; books: Book[] }
   'progression.assembling': { who: string; progression: string; level: number; table: Record<string, string[]>; choices: Record<string, Choice> }
   'choices.listing': { who: string; choice: string; options: string[] }
@@ -170,15 +171,16 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'movement.entered-square': { roles: ['mover'], doc: 'A creature has entered a square.' },
   'spell.declared': { roles: ['caster'], doc: 'A spell is about to be cast. `prevented` stops it, `keepsSlot` saves the slot.' },
   'spell.resisted': { roles: ['target', 'caster'], doc: 'Spell resistance has stopped a spell for one target.' },
-  'spell.cast': { roles: ['caster'], doc: 'A spell has been cast and its effects are done.' },
+  'spell.cast': { roles: ['caster'], doc: 'A spell has been cast and its effects are done. Its `tags` are its id, its school and its descriptors, so `when: { tag: action.bless }` hears one spell.' },
   'feature.applying': { roles: ['target', 'source'], doc: 'A condition or effect is about to take hold. `prevented` stops it.' },
   'feature.applied': { roles: ['target', 'source'], doc: 'A condition or effect has taken hold.' },
   'feature.ending': { roles: ['target', 'source'], doc: 'A condition or effect is over. It still listens itself, so it can clean up.' },
   'actions.listing': { roles: ['who'], doc: 'The special actions of a creature are listed. Add or remove action ids.', reads: true },
   'action.paying': { roles: ['who'], doc: 'The cost of an action is determined; change `cost`.', reads: true },
   'resource.spending': { roles: ['who'], doc: 'A resource is about to be spent; change `amount`.' },
-  'leaning.changing': { roles: ['who', 'source'], doc: 'Somebody is about to lean more to one side, such as towards heaven. Change `by`; 0 stops it.' },
-  'leaning.changed': { roles: ['who', 'source'], doc: 'Somebody leans differently now. `entered` and `left` are the steps, such as touched-by-heaven.' },
+  'leaning.changing': { roles: ['who', 'source'], doc: 'Somebody is about to lean more to one side, such as towards evil. Change `by`; 0 stops it.' },
+  'leaning.changed': { roles: ['who', 'source'], doc: 'Somebody leans differently now. `entered` and `left` are the steps.' },
+  'leaning.ended': { roles: ['who', 'source'], doc: 'Somebody has just reached one end of a leaning and cannot go any further. `end` is low or high, `main` whether it is the main hero: the first one of the party. Nothing happens by itself.' },
   'spellbooks.assembling': { roles: ['who'], doc: 'The spellbooks of a creature are put together. Add, merge, replace or remove books.', reads: true },
   'progression.assembling': { roles: ['who'], doc: 'The level table of a class or path is put together, after archetypes.', reads: true },
   'choices.listing': { roles: ['who'], doc: 'The options for a choice are listed. Add or remove feature ids.', reads: true },

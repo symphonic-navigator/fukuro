@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CONTENT_DIR, loadDefinitions } from './node.ts'
+import { CONTENT_DIR, definitionsOf, type GameContent } from './node.ts'
 
 const DATA = 'virtual:rules-data'
 const LICENSE = 'virtual:rules-license'
@@ -14,14 +14,14 @@ interface Server {
   ws: { send(message: { type: 'full-reload' }): void }
 }
 
-/** `more`: folders with definitions of a game, on top of the content of the engine. */
-export function rulesData(more: string[] = []) {
-  const dirs = [CONTENT_DIR, ...more]
+/** The content of the engine, and that of a game. */
+export function rulesData(game: GameContent = { content: [] }) {
+  const dirs = [CONTENT_DIR, ...game.content]
   return {
     name: 'fukuro-rules-data',
     resolveId: (id: string) => (id === DATA || id === LICENSE ? `\0${id}` : undefined),
     load(id: string) {
-      if (id === `\0${DATA}`) return `export default ${JSON.stringify(dirs.flatMap((dir) => loadDefinitions(dir)))}`
+      if (id === `\0${DATA}`) return `export default ${JSON.stringify(definitionsOf(game))}`
       if (id === `\0${LICENSE}`) return `export default ${JSON.stringify(readFileSync(fileURLToPath(new URL('../OGL.txt', import.meta.url)), 'utf8'))}`
       return undefined
     },

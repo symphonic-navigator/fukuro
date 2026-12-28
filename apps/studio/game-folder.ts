@@ -18,6 +18,8 @@ const GameSchema = z.strictObject({
   version: z.string().regex(/^\d+\.\d+\.\d+$/, 'three numbers with dots, such as 0.1.0').default('0.1.0'),
   /** The curve of the levels, and what is worth how much. docs/cookbook/set-the-pace-of-levels.md */
   experience: ExperienceSchema.optional(),
+  /** Definitions of the engine that this game goes without, or says anew in "content": [leaning.good-and-evil]. */
+  without: z.array(z.string()).optional(),
   /** The look of the interface until a story changes it. docs/cookbook/change-the-look-of-the-interface.md */
   interface: z.enum(SKIN_NAMES).optional(),
 })

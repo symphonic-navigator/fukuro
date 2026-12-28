@@ -3,6 +3,7 @@ import { look, sizeOf, SPACE, type Content, type CreatureState, type GameState, 
 import { CLOTHES, isPerson, PEOPLE as FIGURES } from '@fukuro/assets-heroes'
 import type { ActorView, Look } from '@fukuro/render'
 import { readMoves } from '@fukuro/movement'
+import { LOOKS, type Look as PaintedLook } from '@fukuro/portraits'
 import { movesOf } from '../movements.ts'
 import { readShape, withShape, writeShape, type Shape } from '@fukuro/body'
 import { anybody, chanceFrom, CLOTHS, one, TRIMS } from './anybody.ts'
@@ -207,3 +208,6 @@ export function heightAt({ encounter }: GameState, { x, y, layer = 0 }: { x: num
 /** Everyone in the fight, as the stage wants them. */
 export const actorsOf = (state: GameState, content: Content): ActorView[] =>
   look(state, content, (w) => Object.entries(state.encounter?.positions ?? {}).map(([id, at]) => actorOf(w, id, at)))
+/** What one can have painted from a portrait: the looks of every game, and those that this one gives its leanings. */
+export const looksToPaint = (content: Content): PaintedLook[] =>
+  [...LOOKS, ...content.leanings.flatMap((l) => l.steps.flatMap(({ look, name, paint }) => (look !== undefined && paint !== undefined ? [{ id: look, name, words: paint }] : [])))]

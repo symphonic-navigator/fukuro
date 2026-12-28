@@ -2,7 +2,7 @@
 // change a value, and a name can be written with the controller. All thinking is done in game/making.ts.
 import { heroVoices, takesOf } from '@fukuro/assets-heroes'
 import { BODY, FACE, type Slider } from '@fukuro/body'
-import { ABILITIES, ABILITY_NAMES, look, looksOf, picksOf } from '@fukuro/rules'
+import { ABILITIES, ABILITY_NAMES, alignmentWord, look, looksOf, picksOf } from '@fukuro/rules'
 import { Cap, Choice, Frame, Glyph, Plank, Row, Slide, toUi, type GlyphName } from '@fukuro/ui'
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { BEARD_STYLES, CLOTHS, EYES, FIGURES, HAIRS, HIGHEST, IRIS_KINDS, LONGEST_NAME, LOWEST, OUTFITS, PUPIL_KINDS, SKINS, STYLES, TRIMS, type Making } from '../game/making.ts'
@@ -148,13 +148,14 @@ function Body({ making }: PageProps) {
   )
 }
 function Callings({ making }: PageProps) {
-  const { kinds, now } = making
-  return kinds.map((kind) => (
+  const { kinds, now, stands } = making
+  return <>{kinds.map((kind) => (
     <Row key={kind.id} data-first={kind === now ? '' : undefined} on={kind === now} aria-pressed={kind === now} data-deed={kind === now ? '' : 'Choose'} className="g-calling" onClick={() => making.kind(kind.id)}>
       <Glyph name={symbolOfClass(kind.class)} size="2.4em" />
       <span className="words"><b>{kind.name}</b><small>{kind.line}</small>{kind === now && <ul>{kind.can.map((it) => <li key={it}>{it}</li>)}</ul>}</span>
     </Row>
-  ))
+  ))}
+  {stands.length > 0 && <section className="g-slides"><h3>What they stand for</h3>{stands.map((l) => <Choice key={l.id} name={l.name} value={alignmentWord(l, making.choice.alignment)} title={l.text} turn={(by) => making.stand(l, by)} />)}</section>}</>
 }
 function Scores({ making }: PageProps) {
   const { choice, left, now, free, made } = making

@@ -47,7 +47,7 @@ export const HeroSpecSchema = z.strictObject({
   side: z.string().optional(),
   controller: z.enum(['player', 'ai']).optional(),
   link: LinkSchema.nullable().optional(),
-  /** Where they stand when the game begins, by leaning: { leaning.heaven-and-hell: 20 }. Far enough out it changes the alignment, too. */
+  /** Where they stand when the game begins, by leaning: { leaning.good-and-evil: 20 }. Far enough out it changes the alignment, too. */
   leanings: z.record(z.string(), z.number()).optional(),
   /** What texts call them. Without it: they. */
   pronoun: z.enum(PRONOUNS).optional(),

@@ -13,7 +13,7 @@ export const FACE_FRAME = { x: 0.07, y: 0.045, side: 0.86 }
 
 /** What of a look can be seen on a photo. Weapons, size and movements cannot, so they make no new one. */
 const SEEN = ['asset', 'skin', 'hair', 'brows', 'style', 'beard', 'beardStyle', 'eyes', 'otherEye', 'iris', 'pupil', 'clothes', 'cloth', 'trim', 'shape', 'wings', 'wingColor'] as const
-/** Heaven and hell show in the eyes too. */
+/** What has grown shows in the eyes too. */
 const GROWN = { halo: { grown: 'halo', eyes: '#ffe08a', otherEye: '#ffe08a', iris: 'glowing' }, horns: { grown: 'horns', eyes: '#ff6a2a', otherEye: '#ff6a2a', iris: 'glowing' } } as const
 
 /** Whoever sits in front of the camera. Null for those who have no face to photograph: they are drawn. */

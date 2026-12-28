@@ -75,7 +75,7 @@ export function Dialog({ title, onClose, children, wide = false }: { title: stri
   )
 }
 
-/** Where somebody stands between two ends, such as hell and heaven, with a mark for every step. */
+/** Where somebody stands between two ends, such as evil and good, with a mark for every step. */
 export function Lean({ leaning, lean, alignment }: { leaning: Leaning; lean: { value: number; steps: string[] }; alignment: string | null }) {
   const { min, max, low, high, steps } = leaning
   const at = (value: number) => `${((value - min) / (max - min)) * 100}%`

@@ -50,14 +50,14 @@ const OTHERS = 'bystanders'
 const ROUND = 6
 
 const bare = (id: string) => id.slice(id.indexOf('.') + 1)
-/** Each leaning is a fact by its own name, such as heaven-and-hell. */
+/** Each leaning is a fact by its own name, such as good-and-evil. */
 const LEANINGS = (content: Content): NonNullable<StoryWords['facts']> => Object.fromEntries(content.leanings.flatMap((l) => [
   [bare(l.id), { kind: 'number' as const, doc: `${l.name}: from ${l.min} (${l.low.name}) to ${l.max} (${l.high.name}).`, read: (w: World, who: string) => leanOf(w.creature(who), l).value }],
   [`party-${bare(l.id)}`, { kind: 'number' as const, doc: `${l.name}: the average of the party.`, from: [bare(l.id)], read: (w: World) => leanOfParty(w, l.id) }],
 ]))
 const FACTS = (content: Content): NonNullable<StoryWords['facts']> => ({
   ...LEANINGS(content),
-  leaning: { kind: 'set', values: content.leanings.flatMap((l) => l.steps.map((s) => s.id)), from: content.leanings.map((l) => bare(l.id)), doc: 'The steps somebody stands on, such as touched-by-heaven.', read: (w, who) => content.leanings.flatMap((l) => standingOn(w.creature(who), l).map((s) => s.id)) },
+  leaning: { kind: 'set', values: content.leanings.flatMap((l) => l.steps.map((s) => s.id)), from: content.leanings.map((l) => bare(l.id)), doc: 'The steps of leanings somebody stands on.', read: (w, who) => content.leanings.flatMap((l) => standingOn(w.creature(who), l).map((s) => s.id)) },
   level: { kind: 'number', doc: 'Character level, or hit dice.', read: (w, who) => w.stat(who, 'level').total },
   class: { kind: 'set', values: [...content.ofKind('class'), ...content.ofKind('archetype')].map((d) => bare(d.id)), doc: 'Classes and archetypes.', read: (w, who) => w.creature(who).progressions.flatMap((p) => (kindOf(p.id) === 'class' ? [bare(p.id), ...p.archetypes.map(bare)] : [])) },
   trained: { kind: 'set', values: content.ofKind('skill').map((d) => bare(d.id)), doc: 'Skills with at least one rank. Some can only be used with training.', read: (w, who) => content.ofKind('skill').filter((s) => skillRanks(w, who, s.id) > 0).map((s) => bare(s.id)) },
