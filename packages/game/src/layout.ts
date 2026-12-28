@@ -27,6 +27,7 @@ export const PIECES = pieces({
   bar: { doc: 'The action bar. In a fight with the name, the health and the actions of the one selected', css: ['.g-deck > .g-belts'], places: BOTTOM, more: 'width: min(calc(56 * var(--unit, 16px)), 96%);' },
   acting: { doc: 'The large picture of the one selected, in a fight', css: ['.g-deck > .g-acting'], places: PIECE_PLACES },
   orders: { doc: 'What the whole party can do. In a fight and in rounds with the button that ends the turn, which always stays', css: ['.g-deck > .g-ends'], places: PIECE_PLACES, hides: ['.g-ends > .g-orders'] },
+  ready: { doc: 'The small sign that says whether the party is ready, if the game has preparations. What went wrong is said all the same', css: ['.g-ready-side'], places: [], hides: ['.g-ready-chip'] },
   turns: { doc: 'The order of turns in a fight', css: ['.g-order'], places: PIECE_PLACES, flows: true, more: 'align-items: center;' },
   quest: { doc: 'The quest the player follows', css: ['.g-quest'], places: PIECE_PLACES },
   pointer: { doc: 'The needle on the ground and the float above the place where the quest goes on', css: ['.g-pointer'], places: [] },

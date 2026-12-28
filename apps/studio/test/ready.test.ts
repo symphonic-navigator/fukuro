@@ -9,6 +9,7 @@ import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
+import { preparationsOf, readyOf } from '../src/gui/preparing.ts'
 import { Tale } from '../src/story/tale.ts'
 
 const content = loadRules()
@@ -25,7 +26,8 @@ async function road(settings: Record<string, unknown> = { open: true }) {
   desk.road = tale
   await tale.start()
   const on = (): number => Object.values(tale.game.world.game.instances).filter((it) => it.ends.length > 0).length
-  return { tale, desk, ids, on, seen, state: (): GameState => tale.game.world.game }
+  const studio = { desk, session, tale } as never
+  return { tale, desk, ids, on, seen, studio, state: (): GameState => tale.game.world.game }
 }
 
 test('a game that does not have it knows nothing of it', async () => {
@@ -92,4 +94,25 @@ test('every change of the plan can be undone, and it is saved with the story', a
   preparing.suggest()
   expect(preparing.said!.text).toBe('This is the suggestion already.')
   expect(ids['cleric']).toBeDefined()
+})
+test('the pages get names, numbers and sentences: what is left, whom it helps, and what comes of it', async () => {
+  const { tale, desk, ids, studio } = await road()
+  const wizard = ids['wizard']!
+  desk.choose(`action.mage-armor ${wizard}`)
+  const { data } = preparationsOf(studio)
+  expect(data.parts.map((it) => it.name)).toEqual(['For the day', 'Before a fight', 'For the worst'])
+  const row = data.parts[0]!.rows.find((it) => it.id === 'action.mage-armor')!
+  expect(row).toMatchObject({ name: 'Mage Armor', aim: 'one', supply: { who: wizard, level: 1, kind: 'prepared' } })
+  // +4 for whoever wears none, and nothing on top of plate.
+  expect(data.about).toMatchObject({ who: wizard, effect: 'armor class +4', good: true })
+  desk.choose(`action.mage-armor ${ids['fighter']}`)
+  expect(preparationsOf(studio).data.about).toMatchObject({ good: false, effect: expect.stringMatching(/^in vain/) })
+  desk.choose(null)
+  const card = readyOf(studio).data
+  expect(card.parts[0]).toMatchObject({ id: 'day', words: 'Not cast yet', whole: false, counted: '1 spell', takes: '1 round' })
+  const mine = card.people.find((it) => it.id === wizard)!
+  expect(mine.to - mine.from).toBe(4)
+  await tale.ready.prepare('day')
+  // One hour a level.
+  expect(readyOf(studio).data.parts[0]).toMatchObject({ words: 'In place, 5 hours left', whole: true, casts: 0 })
 })

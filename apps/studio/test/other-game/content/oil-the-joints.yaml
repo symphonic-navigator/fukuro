@@ -1,0 +1,7 @@
+id: action.oil-the-joints
+name: Oil the joints
+text: A little boiler oil on harness and boots. For an hour nobody is quicker out of the way.
+target: { kind: creature, who: allies, range: touch }
+apply: [{ feature: feature.oiled-joints, duration: { minutes: "60" } }]
+uses: oil
+glyph: flame

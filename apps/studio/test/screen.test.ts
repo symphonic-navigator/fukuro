@@ -1,0 +1,86 @@
+// What is always on the screen in a fight: the party, the order of turns and the action bar. They know no more than a page of a game.
+import { begin, prepare, SceneSchema, type SceneCreature } from '@fukuro/crpg'
+import type { Hero } from '@fukuro/game'
+import { change, currentActor } from '@fukuro/rules'
+import { hero, loadRules } from '@fukuro/rules-data/node'
+import { expect, test } from 'vitest'
+import { Commander } from '../src/game/commander.ts'
+import { Desk } from '../src/game/desk.ts'
+import { Session } from '../src/game/session.ts'
+import { barOf, facesOf, questOf, turnsOf } from '../src/gui/screen.ts'
+import type { Studio } from '../src/studio.ts'
+
+const content = loadRules()
+const quiet = { setActors() {}, async play() {}, skip() {} }
+/** Everybody is played by hand, and Brana has the turn. */
+async function fight() {
+  const them = [{ hero: hero('fighter', 3), at: [3, 3] }, { hero: hero('cleric', 3), at: [6, 6] }, { monster: 'creature.orc', at: [4, 3], controller: 'ai' }] as Omit<SceneCreature, 'key'>[]
+  const scene = SceneSchema.parse({ name: 'T', size: [16, 12], creatures: them.map((c, i) => ({ controller: 'player', ...c, key: `k${i}` })) })
+  const prepared = prepare(scene, content, { seed: 2 })
+  const begun = begin(scene, prepared, content, () => ({ blocks: 'none', x: 0, y: 0 }))
+  if (!begun.ok) throw new Error(begun.reason)
+  const { state } = change(begun.state, content, (w) => { w.state.encounter!.acted = Object.keys(w.state.creatures) })
+  const session = new Session(content, quiet, { scene, ids: prepared.ids, state })
+  await session.start()
+  while (currentActor(session.snapshot.state.encounter!) !== 'brana') await session.order({ type: 'end-turn', actor: currentActor(session.snapshot.state.encounter!)! })
+  const commander = new Commander(session)
+  const desk = new Desk(commander)
+  desk.select('brana')
+  const seen: string[] = []
+  const studio = { desk, session, commander, tale: null, inspect: (id: string) => seen.push(`inspect ${id}`), stage: { focus: (id: string) => seen.push(`focus ${id}`) }, lookClosely: (id: string) => seen.push(`look ${id}`) } as unknown as Studio
+  const one = (id: string) => ({ id, name: session.snapshot.shown.creatures[id]!.name, hp: 1, maxHp: 1, health: 1, effects: [], dead: false }) as unknown as Hero
+  return { studio, session, desk, commander, seen, one, faces: () => facesOf(studio, desk.party.map(one)), turns: () => turnsOf(studio), bar: () => barOf(studio, one(desk.selected!)) }
+}
+const plain = (data: unknown) => expect(JSON.parse(JSON.stringify(data))).toEqual(data)
+
+test('all of it is plain data', async () => {
+  const { faces, turns, bar, studio } = await fight()
+  for (const { data } of [faces(), turns(), bar(), questOf(studio)]) plain(data)
+  expect(questOf(studio).data).toEqual({ quest: null, followed: false })
+})
+test('the faces say what is left of a turn, and a press selects, or aims at them', async () => {
+  const { faces, desk, commander } = await fight()
+  const [brana, dagna] = faces().data.people
+  expect(faces().data.fight).toBe(true)
+  expect(brana).toMatchObject({ id: 'brana', selected: true, leads: false, left: [{ cost: 'standard', spent: false }, { cost: 'move', spent: false }, { cost: 'swift', spent: false }] })
+  expect(dagna).toMatchObject({ selected: false, left: null, plight: null })
+  faces().orders.press(dagna!.id)
+  expect(desk.selected).toBe(dagna!.id)
+  faces().orders.press('orc')
+  expect(desk.selected).toBe(dagna!.id)
+  expect(commander.actor).toBe('brana')
+})
+test('the order of turns: everybody once, a press on an enemy shows who they are', async () => {
+  const { turns, seen } = await fight()
+  const { blocks } = turns().data
+  expect(blocks.flat().map((it) => it.id).sort()).toEqual(['brana', 'dagna', 'orc'])
+  expect(blocks.flat().filter((it) => it.current).map((it) => it.id)).toEqual(['brana'])
+  expect(blocks.flat().find((it) => it.id === 'orc')).toMatchObject({ mine: false, up: true, health: 1 })
+  turns().orders.press('orc')
+  turns().orders.look('orc')
+  expect(seen).toEqual(['inspect orc', 'focus orc', 'look orc'])
+})
+test('the bar has twelve places; a press arms, and says what is being aimed', async () => {
+  const { bar, commander, turns } = await fight()
+  expect(bar().data).toMatchObject({ mine: true, fight: true, aiming: null, turn: null, computer: false })
+  expect(bar().data.places).toHaveLength(12)
+  const sword = bar().data.places.find((it) => it?.group === null && commander.kitOf('brana').find((a) => a.name === it.name)?.shortcut.kind === 'attack')!
+  bar().orders.press(sword.id)
+  expect(bar().data.places.find((it) => it?.id === sword.id)!.aimed).toBe(true)
+  expect(bar().data.aiming).toEqual({ words: sword.name, ready: false })
+  bar().orders.cancel()
+  expect(bar().data.aiming).toBeNull()
+})
+test('a group opens, and what lies in it has places of its own', async () => {
+  const { bar } = await fight()
+  const group = bar().data.places.find((it) => it?.group)!
+  bar().orders.press(group.id)
+  const open = bar().data.places.find((it) => it?.id === group.id)!
+  expect(open.open).toBe(true)
+  expect(open.group!.map((it) => it.id)).toEqual(open.group!.map((_, i) => `${group.id}:${i}`))
+})
+test('whoever does not act sees who does', async () => {
+  const { bar, desk } = await fight()
+  desk.select('dagna')
+  expect(bar().data).toMatchObject({ mine: false, actions: null, turn: 'Brana acts' })
+})

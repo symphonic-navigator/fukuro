@@ -4,7 +4,7 @@ import type { Pages, PrepAbout, PrepMissing, PrepRow, PrepSupply } from '@fukuro
 import type { Content } from '@fukuro/rules'
 import { signed } from '@fukuro/ui'
 import { goTo } from '../game/book.ts'
-import { lengthOf, PART_NAMES } from '../game/preparing.ts'
+import { countedIn, lengthOf, PART_NAMES } from '../game/preparing.ts'
 import { symbolOfAction } from '../game/symbols.ts'
 import type { Studio } from '../studio.ts'
 
@@ -66,7 +66,7 @@ export function preparationsOf(studio: Studio): Pages['preparations'] {
       const no = planned && group.some((p) => short.includes(p))
       return {
         who: person, can: group.some((p) => can.includes(p)), on: planned, vain, short: no, left: running && (running.left === Infinity ? 1 : Math.min(1, running.left / running.of)),
-        words: no ? 'no spell left for it' : planned ? (vain ? 'planned, in vain' : running ? `in place, ${lengthOf(running.left)}${running.left === Infinity ? '' : ' left'}` : 'planned') : vain ? 'would be in vain' : 'not planned',
+        words: no ? 'nothing left for it' : planned ? (vain ? 'planned, in vain' : running ? `in place, ${lengthOf(running.left)}${running.left === Infinity ? '' : ' left'}` : 'planned') : vain ? 'would be in vain' : 'not planned',
       }
     }
     return { ...signOf(content, id), aim, lasts: lengthOf(way.rounds), planned: on.length > 0, supply: supplyOf(way, aim === 'all' ? Math.min(1, short.length) : aim === 'several' ? Math.ceil(short.length / way.count) : short.length), cells: aim === 'all' ? [cell('*', people)] : people.map((p) => cell(p, [p])) }
@@ -102,9 +102,9 @@ export function preparationsOf(studio: Studio): Pages['preparations'] {
         const ids = new Set(buffs.map((b) => b.id))
         const casts = all.casts.filter((c) => ids.has(c.buff)).length
         const short = all.misses.filter((m) => ids.has(m.buff)).length
-        return { id, name: PART_NAMES[id], rows: buffs.map(rowOf), casts, short, fights: id !== 'fight' || casts === 0 || short > 0 ? null : fights >= MANY_FIGHTS ? `${MANY_FIGHTS} fights and more` : count(fights, 'fight') }
+        return { id, name: PART_NAMES[id], rows: buffs.map(rowOf), casts, counted: countedIn(board, casts), short, fights: id !== 'fight' || casts === 0 || short > 0 ? null : fights >= MANY_FIGHTS ? `${MANY_FIGHTS} fights and more` : count(fights, 'fight') }
       }),
-      part, nights: settings.nights ? own.nights : null, now, about: at ? about(at) : null, suggested: own.plan === null, canUndo: preparing.canUndo, problem: null, said: preparing.said,
+      part, nights: settings.nights ? own.nights : null, now, about: at ? about(at) : null, suggested: own.plan === null, canUndo: preparing.canUndo, said: preparing.said,
     },
     orders: {
       toggle: (id, person) => preparing.toggle(id, person), toggleAll: (id) => preparing.toggleAll(id), turnCaster: (id, by) => preparing.turnCaster(id, by), turnPart: (id, by) => preparing.turnPart(id, by),
@@ -124,7 +124,7 @@ export function standOf(board: PrepBoard, plan: PrepPlan, part: PrepPart): { wor
   const there = [...ids].flatMap((id) => plannedOn(plan, buffIn(board, id)!).flatMap((p) => { const it = board.running[id]?.[p]; return it ? [it.left] : [] }))
   const filled = [...ids].some((id) => plannedOn(plan, buffIn(board, id)!).length > 0)
   const first = Math.min(...there)
-  const words = !filled ? 'Nothing planned' : own > 0 ? `${there.length > 0 ? `${count(own, 'spell')} missing` : 'Not cast yet'}` : work.misses.some((m) => ids.has(m.buff)) ? 'Not all of it, for want of spells' : `In place, ${lengthOf(first)}${first === Infinity ? '' : ' left'}`
+  const words = !filled ? 'Nothing planned' : own > 0 ? `${there.length > 0 ? `${countedIn(board, own)} missing` : 'Not cast yet'}` : work.misses.some((m) => ids.has(m.buff)) ? 'Not all of it is possible' : `In place, ${lengthOf(first)}${first === Infinity ? '' : ' left'}`
   return { words, whole: filled && work.casts.length === 0 && work.misses.length === 0, work }
 }
 export function missingOf(board: PrepBoard, misses: readonly { buff: string; on: string[]; why: string }[]): PrepMissing[] {
@@ -145,7 +145,7 @@ export function readyOf(studio: Studio): Pages['ready'] {
   const ahead = prepAhead(studio.session!.snapshot.state, board, work.casts)
   return {
     data: {
-      parts: stands.map(({ id, words, whole, work: { casts, rounds } }) => ({ id, name: PART_NAMES[id], words, whole, casts: casts.length, takes: settings.time && casts.length > 0 ? lengthOf(rounds) : null })),
+      parts: stands.map(({ id, words, whole, work: { casts, rounds } }) => ({ id, name: PART_NAMES[id], words, whole, casts: casts.length, counted: countedIn(board, casts.length), takes: settings.time && casts.length > 0 ? lengthOf(rounds) : null })),
       now,
       people: people.map((id) => ({ id, name: calm.creatures[id]!.name, ...ahead[id]! })),
       casters: people.filter((id) => work.casts.some((c) => c.by === id)).map((id) => {

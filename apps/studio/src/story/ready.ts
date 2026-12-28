@@ -4,7 +4,7 @@ import type { Cue } from '@fukuro/render'
 import type { GameEvent } from '@fukuro/rules'
 import type { Game } from '@fukuro/story'
 import { cuesFor } from '../game/cues.ts'
-import { isPlanned, lengthOf, PART_NAMES, type PrepRoad } from '../game/preparing.ts'
+import { countedIn, isPlanned, lengthOf, PART_NAMES, type PrepRoad } from '../game/preparing.ts'
 
 /** What it needs of the story. */
 export interface ReadyHost {
@@ -82,7 +82,7 @@ export class Readying implements PrepRoad {
     if (casts.length === 0) {
       // A spell that went wrong is gone all the same.
       if (rounds.length > 0) host.put(world, [])
-      host.say(`${words}${misses.length > 0 ? 'There are no spells left for the rest. A night helps.' : isPlanned(this.board, plan, part) ? `${PART_NAMES[part]}: everything is in place already.` : `${PART_NAMES[part]}: nothing is planned.`}`)
+      host.say(`${words}${misses.length > 0 ? 'Nothing is left for the rest. A night helps.' : isPlanned(this.board, plan, part) ? `${PART_NAMES[part]}: everything is in place already.` : `${PART_NAMES[part]}: nothing is planned.`}`)
       host.changed()
       return host.goOn()
     }
@@ -92,7 +92,7 @@ export class Readying implements PrepRoad {
     const each = Math.ceil(events.length / PICTURES)
     const steps = Array.from({ length: Math.ceil(events.length / each) }, (_, i) => cuesFor(events.slice(i * each, (i + 1) * each).flat(), world.game, content).flat())
     await host.play(steps.filter((it) => it.length > 0))
-    host.say(`${words}${casts.length} spell${casts.length === 1 ? '' : 's'}${took > 0 ? ` in ${lengthOf(took)}` : ''}. ${misses.length > 0 ? 'Not everything was possible.' : 'You are ready.'}`)
+    host.say(`${words}${countedIn(this.board, casts.length)}${took > 0 ? ` in ${lengthOf(took)}` : ''}. ${misses.length > 0 ? 'Not everything was possible.' : 'You are ready.'}`)
     host.changed()
     host.goOn()
   }
@@ -123,7 +123,7 @@ export class Readying implements PrepRoad {
     this.missed = []
     this.open = false
     this.#host.put({ ...this.#world, game: before.game, rounds: before.rounds }, [])
-    this.#host.say('Taken back. The spells are there again.')
+    this.#host.say('Taken back. Nothing is used up.')
     this.#host.changed()
     this.#host.goOn()
   }

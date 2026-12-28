@@ -62,7 +62,7 @@ function Line({ row, now, kin, orders, choose, light }: { row: PrepRow; now: str
 }
 function About({ data: { about, part, parts, nights, now }, orders, supply }: { data: Data; orders: Orders; supply: PrepSupply | null }) {
   if (now === NIGHTS) return <aside className="g-about"><h3>After a night</h3><p>{nights ? 'When you wake up, everything for the day is cast by itself. You are told what was not possible.' : 'You get up, and nothing is cast until you say so.'}</p></aside>
-  if (!about) return <aside className="g-about"><p>Nobody of you knows a spell that could be prepared.</p></aside>
+  if (!about) return <aside className="g-about"><p>Nobody of you can do anything that helps and lasts.</p></aside>
   const turner = (label: string, value: string, caps: readonly ('lt' | 'rt' | 'rs')[], turn: ((by: 1 | -1) => void) | null) => (
     <div className="g-prep-turn"><dt>{label}{turn && caps.map((it) => <Cap key={it} name={it} />)}</dt><dd>{turn && <button type="button" tabIndex={-1} data-ui-skip aria-label={`${label}, back`} onClick={() => turn(-1)}>‹</button>}<span>{value}</span>{turn && <button type="button" tabIndex={-1} data-ui-skip aria-label={`${label}, on`} onClick={() => turn(1)}>›</button>}</dd></div>
   )
@@ -116,11 +116,11 @@ function Preparations({ data, orders, choose }: PartProps<'preparations'>) {
         <div className="g-prep-faces"><span />{people.map((p) => <span key={p.id} data-here={now?.endsWith(` ${p.id}`) || undefined}><Face id={p.id} /><small>{p.name}</small><b title="Armor class" data-up={p.to > p.from || undefined}>{p.to}</b></span>)}</div>
         {parts.map((it) => (
           <section key={it.id} data-here={it.id === part || undefined}>
-            <header><h3>{it.name}</h3><small>{it.casts > 0 ? `${it.casts} spell${it.casts === 1 ? '' : 's'}` : 'Nothing planned'}{it.fights && <>, enough for <b>{it.fights}</b> a day</>}</small>{it.short > 0 && <small className="g-bad">{it.short} line{it.short === 1 ? '' : 's'} without enough spells</small>}
+            <header><h3>{it.name}</h3><small>{it.casts > 0 ? it.counted : 'Nothing planned'}{it.fights && <>, enough for <b>{it.fights}</b> a day</>}</small>{it.short > 0 && <small className="g-bad">{it.short} line{it.short === 1 ? '' : 's'} more than you can do</small>}
               {it.casts > 0 && <button type="button" tabIndex={-1} data-ui-skip className="btn" onClick={() => orders.prepare(it.id)}>Do it now</button>}</header>
             {it.id === 'day' && nights !== null && <button type="button" tabIndex={-1} className="g-prep-nights" {...light(NIGHTS)} data-deed={nights ? 'Switch it off' : 'Switch it on'} aria-pressed={nights} data-lit={now === NIGHTS || undefined} onClick={() => { choose(NIGHTS); orders.setNights(!nights) }}><i data-on={nights || undefined}>{nights && <Glyph name="done" size={16} />}</i>By itself, after every night</button>}
             {it.rows.map((r) => <Line key={r.id} row={r} now={now} kin={r.id !== spell && r.supply.kind === 'shared' && r.supply.pool === row?.supply.pool} orders={orders} choose={choose} light={light} />)}
-            {it.rows.length === 0 && <p className="g-soft">{it.id === 'worst' ? 'Keep your best for a boss. Move a spell here with “When”.' : 'Nothing belongs here yet.'}</p>}
+            {it.rows.length === 0 && <p className="g-soft">{it.id === 'worst' ? 'Keep your best for a boss. Move a line here with “When”.' : 'Nothing belongs here yet.'}</p>}
           </section>
         ))}
       </section>

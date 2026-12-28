@@ -6,6 +6,8 @@ export const PART_NAMES: Record<PrepPart, string> = { day: 'For the day', fight:
 /** Whether this part or one before it has anything in it. */
 export const isPlanned = (board: PrepBoard, plan: PrepPlan, part: PrepPart): boolean => PREP_PARTS.slice(0, PREP_PARTS.indexOf(part) + 1).some((p) => prepLines(board, plan, p).some((b) => plannedOn(plan, b).length > 0))
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+/** So many castings in words. In a game without spells they are abilities. */
+export const countedIn = ({ buffs }: PrepBoard, n: number): string => (buffs.some((b) => b.ways.some((w) => w.kind !== 'uses')) ? many(n, 'spell') : n === 1 ? '1 ability' : `${n} abilities`)
 /** Rounds in words. */
 export function lengthOf(rounds: number): string {
   if (rounds === Infinity) return 'until the night'

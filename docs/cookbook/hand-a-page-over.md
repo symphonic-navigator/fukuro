@@ -7,10 +7,10 @@ Use this in the engine when you write a new page for the book or a new window. A
 | File | What to do there |
 |---|---|
 | `packages/game/src/pages.ts` | What the page gets, in `Pages` |
-| `packages/game/src/contract.ts` | Its name in `PAGE_IDS`, or in `WINDOW_IDS` if it is a window outside the book; its places in `LINE_PLACES` |
+| `packages/game/src/contract.ts` | Its name in `PAGE_IDS`, or in `WINDOW_IDS` if it is a window outside the book or a piece of the screen; its places in `LINE_PLACES` |
 | `apps/studio/src/gui/sheets.ts` | Where that comes from |
 | `apps/studio/src/parts/<id>.tsx` | The page |
-| `apps/studio/src/gui/Book.tsx` | One word in `PARTS`. If it was behind the page of the hero, out of `VIEWS` |
+| `apps/studio/src/gui/Book.tsx` | One word in `PARTS`. A piece that is always on the screen: in `OURS` in `gui/Pieces.tsx` instead. If it was behind the page of the hero, out of `VIEWS` |
 
 ## Steps
 
@@ -30,7 +30,7 @@ Use this in the engine when you write a new page for the book or a new window. A
 
    <!-- from: apps/studio/src/gui/Book.tsx -->
    ```tsx
-   const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, skills: SKILLS, spells: SPELLS, bestiary: BESTIARY, camp: CAMP, reactions: REACTIONS }
+   const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, skills: SKILLS, spells: SPELLS, preparations: PREPARATIONS, bestiary: BESTIARY, camp: CAMP, reactions: REACTIONS }
    ```
 
 5. Give it places for lines where a game may want to say more: a name in `LINE_PLACES`, and `<Lines at="camp.person" about={p.id} />` in the page.

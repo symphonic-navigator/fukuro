@@ -16,7 +16,7 @@ export default definePart({
           {parts.map((it) => (
             <Row key={it.id} on={it.id === now} data-about={it.id} data-first={it.id === now ? '' : undefined} data-deed="Do it" onPointerEnter={(e) => { if (e.pointerType !== 'touch' && hand === 'mouse') choose(it.id) }} onClick={() => orders.prepare(it.id)}>
               <i className="g-ready-dot" data-whole={it.whole || undefined} /><span className="words"><b>{it.name}</b><small>{it.words}</small></span>
-              {it.casts > 0 && <span className="g-ready-cost"><b>{it.casts} spell{it.casts === 1 ? '' : 's'}</b>{it.takes && <small>{it.takes}</small>}</span>}
+              {it.casts > 0 && <span className="g-ready-cost"><b>{it.counted}</b>{it.takes && <small>{it.takes}</small>}</span>}
             </Row>
           ))}
           <div className="g-ready-acts" data-ui-skip>

@@ -1,0 +1,5 @@
+id: feature.oiled-joints
+name: Oiled joints
+text: +2 on Reflex saves.
+kind: spell-effect
+modifiers: [{ stat: save.ref, value: 2, type: competence }]

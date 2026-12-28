@@ -4,19 +4,19 @@ import { addChapters, bookKey, chapters, CHAPTERS, chaptersOf, goTo, openChapter
 
 afterEach(() => addChapters([], () => true))
 /** A story and a desk that only know what the book asks them. */
-function play({ fighting = false, story = true, talk = false, spells = true } = {}) {
+function play({ fighting = false, story = true, talk = false, spells = true, preparations = true } = {}) {
   const tale = {
     fighting, roaming: !fighting, map: null as object | null, company: false, journalOpen: false, goods: null, night: null, talk: talk ? {} : null, asking: null, showing: false, closed: 0,
     showMap(on: boolean) { tale.map = on ? {} : null }, showCompany(on: boolean) { tale.company = on }, showJournal(on: boolean) { tale.journalOpen = on }, bookClosed() { tale.closed++ },
   }
-  const desk = { page: null as string | null, open(page = 'skills') { desk.page = page }, close() { desk.page = null }, choose() {}, spells: { isThere: spells } }
+  const desk = { page: null as string | null, open(page = 'skills') { desk.page = page }, close() { desk.page = null }, choose() {}, spells: { isThere: spells }, preparing: { isThere: preparations } }
   return { tale, desk, book: { tale: story ? tale : null, desk } as unknown as Parameters<typeof openChapter>[0] }
 }
 test('on the road the book goes round through all of its pages', () => {
   const { book } = play()
   goTo(book, 'map')
   const seen = CHAPTERS.map(() => { const now = openChapter(book); turnPage(book, 1); return now })
-  expect(seen).toEqual(['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'bestiary', 'camp'])
+  expect(seen).toEqual(['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'preparations', 'bestiary', 'camp'])
   expect(openChapter(book)).toBe('map')
   turnPage(book, -1)
   expect(openChapter(book)).toBe('camp')
@@ -30,8 +30,12 @@ test('in a fight there is neither map nor camp, and without a story no journal',
 })
 test('a party in which nobody prepares spells has no page for it', () => {
   const { book } = play({ spells: false })
-  expect(chaptersOf(book)).toEqual(['map', 'journal', 'hero', 'gear', 'skills', 'bestiary', 'camp'])
+  expect(chaptersOf(book)).toEqual(['map', 'journal', 'hero', 'gear', 'skills', 'preparations', 'bestiary', 'camp'])
   expect(goTo(book, 'spells')).toBe(false)
+})
+test('preparations are there on the road, in games that have them', () => {
+  expect(chaptersOf(play({ preparations: false }).book)).toEqual(['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'bestiary', 'camp'])
+  expect(goTo(play({ fighting: true }).book, 'preparations')).toBe(false)
 })
 test('one page is open at a time, whoever keeps it', () => {
   const { book, tale, desk } = play()
@@ -79,7 +83,7 @@ test('pages of a game stand behind the one they name, or at the end, and are kep
   // "moons" names a page that comes after it in the list; "lost" names one that is not there.
   addChapters([page('moons', 'stars'), page('stars', 'hero'), page('last'), page('lost', 'nowhere'), { id: 'camp', page: { name: 'Fire', glyph: 'flame' } }], (id) => id !== 'last' || open)
   const { book, desk, tale } = play()
-  expect(chaptersOf(book)).toEqual(['map', 'journal', 'hero', 'stars', 'moons', 'gear', 'skills', 'spells', 'bestiary', 'camp'])
+  expect(chaptersOf(book)).toEqual(['map', 'journal', 'hero', 'stars', 'moons', 'gear', 'skills', 'spells', 'preparations', 'bestiary', 'camp'])
   open = true
   expect(chaptersOf(book).at(-1)).toBe('last')
   expect(chapters().find((it) => it.id === 'camp')).toEqual({ id: 'camp', name: 'Fire', glyph: 'flame', key: 'N' })

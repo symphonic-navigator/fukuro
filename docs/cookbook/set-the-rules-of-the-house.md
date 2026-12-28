@@ -23,6 +23,7 @@ Use this to say once, for a whole game, how strict or mild it is: whether fights
      held: end                   # sleep and webs are over when the fight is
      party-size: any             # everybody comes along
      noise: { sneaking: 20 }     # the other distances stay as they are
+     preparations: { open: true } # one press casts all lasting spells
    ```
 
 2. Leave out the rest. The defaults are those of the rulebook and of the computer games that follow it: fights kill, sleep and webs run on, six come along, a night heals everything.

@@ -9,4 +9,4 @@ base: nothing
 # and nobody waits with an attack.
 without: [coin.*, reaction.readied-attack]
 # The rules of the house, for every story and for scenes without one.
-settings: { night: rulebook, party-size: any, heroes-killable: false, noise: { steps: 5 } }
+settings: { night: rulebook, party-size: any, heroes-killable: false, noise: { steps: 5 }, preparations: { open: true, takes-time: false } }

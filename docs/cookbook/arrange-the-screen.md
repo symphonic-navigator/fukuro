@@ -1,6 +1,6 @@
 # Arrange the screen
 
-Use this when the party should stand at the side, the quest in another corner, or something should not be there at all: everything that is always on the screen while people walk and fight. One file does it, without code. For pages of the book, [replace the page](replace-a-page.md). To put something new on the screen, [add a panel](add-a-panel.md).
+Use this when the party should stand at the side, the quest in another corner, or something should not be there at all: everything that is always on the screen while people walk and fight. One file does it, without code. To show them another way, [replace a piece](replace-a-piece-of-the-screen.md). For pages of the book, [replace the page](replace-a-page.md). To put something new on the screen, [add a panel](add-a-panel.md).
 
 ## Files
 
@@ -30,6 +30,7 @@ Use this when the party should stand at the side, the quest in another corner, o
    | `bar` | The action bar. In a fight with name, health and actions of the one selected | moved along the bottom, hidden |
    | `acting` | The large picture of the one selected, in a fight | moved, hidden |
    | `orders` | What the whole party can do. The button that ends the turn belongs to it and always stays | moved, hidden |
+   | `ready` | The small sign beside the orders that says whether the party is ready, if the game has [preparations](let-the-party-prepare.md) | hidden |
    | `turns` | The order of turns in a fight | moved, lined up, hidden |
    | `quest` | The quest the player follows | moved, hidden |
    | `pointer` | The needle on the ground and the float where the quest goes on | hidden |

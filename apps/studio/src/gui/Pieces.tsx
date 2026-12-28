@@ -1,0 +1,55 @@
+// What is always on the screen: our pieces, or those of the game in their place. Where they stand can be said in interface/layout.yaml.
+import type { BarPlace } from '@fukuro/crpg'
+import type { Part } from '@fukuro/game'
+import { useState, type ReactNode } from 'react'
+import BAR from '../parts/bar.tsx'
+import PARTY from '../parts/party.tsx'
+import QUEST from '../parts/quest.tsx'
+import TURNS from '../parts/turns.tsx'
+import type { Studio } from '../studio.ts'
+import { AbilityFacts } from '../ui/ability.tsx'
+import { CoatedDie } from '../ui/Dice.tsx'
+import { PartPage, type PartPageProps } from './PartPage.tsx'
+import { Belt } from './Slots.tsx'
+
+const OURS = { party: PARTY, turns: TURNS, quest: QUEST, bar: BAR } as unknown as Record<PieceName, Part>
+type PieceName = 'party' | 'turns' | 'quest' | 'bar'
+export function Piece({ studio, name, ...more }: { studio: Studio; name: PieceName } & Pick<PartPageProps, 'picked' | 'host'>) {
+  const own = studio.parts.find((it) => it.id === name)
+  const piece = (part: Part, instead: ReactNode) => <PartPage studio={studio} id={studio.desk!.selected ?? ''} part={part} instead={instead} {...more} />
+  const usual = piece(OURS[name], <></>)
+  return own ? piece(own, usual) : usual
+}
+
+const keyOf = ({ slot, i }: BarPlace): string => (i === undefined ? `${slot}` : `${slot}:${i}`)
+const placeIn = (key: string): BarPlace => { const [slot, i] = key.split(':').map(Number); return i === undefined ? { slot: slot! } : { slot: slot!, i } }
+/** The action bar, and beside it what is known about the place that the mouse or the light is on. */
+export function ActionBar({ studio }: { studio: Studio }) {
+  const desk = studio.desk!
+  const commander = studio.commander!
+  const [pointed, setPointed] = useState<BarPlace | null>(null)
+  const id = desk.selected!
+  const mine = desk.onTheRoad || commander.actor === id
+  const at = studio.pad.active ? desk.light : pointed
+  const about = at && desk.page === null ? desk.abilityAt(at) : null
+  const cell = at && about ? desk.cells(id)[at.slot] : null
+  const group = cell?.group && at!.i === undefined && desk.opened === null ? cell.all.length : 0
+  // Whom one had in mind before: how this would do against them.
+  const against = about && mine && !desk.onTheRoad ? commander.eyed : null
+  const would = against && commander.tryOut(about!)
+  return (
+    <>
+      <Piece studio={studio} name="bar" picked={{ chosen: at && keyOf(at), choose: (key) => setPointed(key === null ? null : placeIn(key)) }} host={{ belt: () => <Belt studio={studio} id={id} mine={mine} onLook={setPointed} /> }} />
+      {about && at && (
+        <div className="g-slot-facts" data-left={at.slot > 5 || undefined} data-would={would !== null && would !== undefined || undefined}><AbilityFacts ability={about} state={studio.session!.snapshot.state} id={id}>{group > 0 && <p className="g-soft">In a group of {group}.</p>}</AbilityFacts>
+          {would && <div className="g-dry-run"><p><span className="g-soft">Against</span> <b>{studio.session!.snapshot.shown.creatures[against!]?.name}</b></p>
+            {would.problem && <p className="g-bad">{would.problem.charAt(0).toUpperCase() + would.problem.slice(1)}</p>}
+            {would.chance !== undefined && (would.coats ? <CoatedDie coats={would.coats} chance={would.chance} /> : <p><b>{would.chance}%</b></p>)}
+            {would.lines.map((line, i) => <p key={i} className="g-soft">{line}</p>)}
+            {would.warning && <p className="g-bad">{would.warning}</p>}
+          </div>}
+        </div>
+      )}
+    </>
+  )
+}

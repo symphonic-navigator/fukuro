@@ -65,6 +65,8 @@ The action bar is always on the screen. What only works in a fight is grey, and 
 
 5. How long an effect lasts needs nothing: the clock of the world counts on, also between fights. Round by round, a standard or a move action costs half of the way somebody could walk, a full round all of it.
 
+   Whatever helps and lasts can also be cast on everybody with one press: [let-the-party-prepare.md](let-the-party-prepare.md).
+
 ## Check
 
 ```sh
