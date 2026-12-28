@@ -1,7 +1,8 @@
 // The book: which pages there are, how one gets from one to the next, and what the letters do.
-import { expect, test } from 'vitest'
-import { bookKey, CHAPTERS, chaptersOf, goTo, openChapter, turnPage } from '../src/game/book.ts'
+import { afterEach, expect, test } from 'vitest'
+import { addChapters, bookKey, chapters, CHAPTERS, chaptersOf, goTo, openChapter, turnPage } from '../src/game/book.ts'
 
+afterEach(() => addChapters([], () => true))
 /** A story and a desk that only know what the book asks them. */
 function play({ fighting = false, story = true, talk = false, spells = true } = {}) {
   const tale = {
@@ -70,5 +71,25 @@ test('a letter opens its page, changes to it, and closes it again', () => {
 test('while people talk the letters do nothing', () => {
   const { book } = play({ talk: true })
   expect(bookKey(book, 'j')).toBe(false)
+  expect(openChapter(book)).toBeNull()
+})
+test('pages of a game stand behind the one they name, or at the end, and are kept by the desk', () => {
+  const page = (id: string, after?: string) => ({ id, page: { name: id.toUpperCase(), glyph: 'star', ...(after ? { after } : {}) } })
+  let open = false
+  // "moons" names a page that comes after it in the list; "lost" names one that is not there.
+  addChapters([page('moons', 'stars'), page('stars', 'hero'), page('last'), page('lost', 'nowhere'), { id: 'camp', page: { name: 'Fire', glyph: 'flame' } }], (id) => id !== 'last' || open)
+  const { book, desk, tale } = play()
+  expect(chaptersOf(book)).toEqual(['map', 'journal', 'hero', 'stars', 'moons', 'gear', 'skills', 'spells', 'bestiary', 'camp'])
+  open = true
+  expect(chaptersOf(book).at(-1)).toBe('last')
+  expect(chapters().find((it) => it.id === 'camp')).toEqual({ id: 'camp', name: 'Fire', glyph: 'flame', key: 'N' })
+  goTo(book, 'hero')
+  turnPage(book, 1)
+  expect([openChapter(book), desk.page]).toEqual(['stars', 'stars'])
+  goTo(book, 'map')
+  expect([openChapter(book), desk.page]).toEqual(['map', null])
+  goTo(book, 'last')
+  expect([openChapter(book), tale.map]).toEqual(['last', null])
+  goTo(book, null)
   expect(openChapter(book)).toBeNull()
 })

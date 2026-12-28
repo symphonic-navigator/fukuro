@@ -454,7 +454,7 @@ export class Pilot {
   /** A page of the book. */
   #page(chapter: ChapterId): Layer {
     const desk = this.#studio.desk!
-    const people = chapter === 'hero' || chapter === 'gear' || chapter === 'skills' || chapter === 'spells'
+    const people = chapter === 'hero' || chapter === 'gear' || chapter === 'skills' || chapter === 'spells' || document.querySelector(`${WINDOW} .g-who`) !== null
     const close = () => void goTo(this.#studio, null)
     const deeds: Deeds = {
       ...nothing, 'left-stick': { words: '', quiet: true }, 'right-stick': { words: 'Scroll', quiet: true }, dpad: { words: 'Choose' },

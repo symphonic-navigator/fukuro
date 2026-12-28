@@ -2,7 +2,7 @@
 import { setUiScale, uiHeight, uiScale, type Control } from '@fukuro/ui'
 import game from 'virtual:game'
 import gameCode from 'virtual:game-code'
-import { lookProblems } from './own-looks.ts'
+import { lookProblems, ownLines } from './own-looks.ts'
 import definitions from 'virtual:rules-data'
 import { HERO_KINDS } from '@fukuro/rules-data'
 import ownMusic from 'virtual:music'
@@ -14,7 +14,7 @@ import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
 import { begin, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, readBars, seatFor, seatsOf, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
-import { openCode } from '@fukuro/game'
+import { faultsOfLines, openCode, type Part } from '@fukuro/game'
 import type { Story } from '@fukuro/story'
 import { sceneView } from './game/scene-view.ts'
 import { expressionNow, isPainted, pictureNow, readCard, type Card, type Likeness } from '@fukuro/portraits'
@@ -29,6 +29,7 @@ import type { OpenFiles } from './open-files.ts'
 import { namesIn } from './screenplay.ts'
 import { Review } from './review.ts'
 import { Backstage } from './game/backstage.ts'
+import { addChapters } from './game/book.ts'
 import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
@@ -182,6 +183,10 @@ export class Studio {
     heard: (die) => { if (this.settings.volume > 0) playDie(die.seconds, die.natural === 20 && die.faces.at(-1) !== 'm' ? 'great' : die.natural === 1 && die.faces.startsWith('m') ? 'awful' : 'plain', this.settings.volume) },
   })
   readonly backstage: Backstage
+  /** Pages of the book that the game brings. */
+  readonly parts = code.parts as readonly Part[]
+  /** Lines that the game adds to pages. */
+  readonly lines = ownLines
   /** The fight whose end has been celebrated. */
   #won: Session | null = null
   /** Playing and editing have different panels, so the table is fitted into the picture anew. */
@@ -279,6 +284,7 @@ export class Studio {
   constructor({ notes = pageStore, about }: { notes?: Notes; about?(): Record<string, unknown> } = {}) {
     this.recorder = new Recorder({ store: notes, id: PAGE, now: () => performance.now(), date: () => new Date(), about: () => ({ ...this.#about(), ...about?.() }), game: () => this.#opened()?.text ?? null })
     this.backstage = new Backstage(this, content, code, gameCode.files)
+    addChapters(this.parts, (id) => this.backstage.mayOpen(id))
     this.editor.whole = this.#whole
     this.editor.subscribe(() => {
       if (!this.leave) this.draft.follow()
@@ -1157,7 +1163,7 @@ export class Studio {
   }
   /** `store`: where pictures lie, when it is not the browser itself that keeps them. */
   async start(store?: Store): Promise<void> {
-    const [problem] = [...code.problems, ...lookProblems]
+    const [problem] = [...code.problems, ...lookProblems, ...faultsOfLines(ownLines, code)]
     if (problem) this.say(problem, true)
     const album = new Album(store ?? await browserStore())
     await album.open()

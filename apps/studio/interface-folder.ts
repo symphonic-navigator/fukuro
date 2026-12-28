@@ -1,6 +1,7 @@
 // The folder "interface" of a game: a folder for each look of its own, and beside them "symbols" and "items" with pictures for every look.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
+import { LineFileSchema, type Line } from '@fukuro/game'
 import { GLYPHS } from '@fukuro/ui/glyphs'
 import { ITEM_ART } from '@fukuro/ui/item-art'
 import { COLORS_OF_A_LOOK, FONTS_OF_A_LOOK, FRAMES, pictureNames, SKIN_NAMES, type SkinName } from '@fukuro/ui/skins'
@@ -35,13 +36,22 @@ export interface LookFolder {
   symbols: Paths
   items: Paths
 }
-export interface InterfaceFolder { looks: Record<string, LookFolder>; symbols: Paths; items: Paths; problems: string[] }
+export interface InterfaceFolder { looks: Record<string, LookFolder>; symbols: Paths; items: Paths; /** Lines that the game adds to pages. */ lines: Line[]; problems: string[] }
 
 const foldersIn = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((it) => it.isDirectory() && !it.name.startsWith('.')).map((it) => it.name).sort() : [])
 /** The looks of a game, whether they can be read or not. */
 export const lookNames = (dir: string): string[] => foldersIn(dir).filter((name) => !(SHARED as readonly string[]).includes(name))
 const among = (names: readonly string[]): string => ` There are: ${names.join(', ')}.`
 
+function linesIn(file: string, problems: string[]): Line[] {
+  if (!existsSync(file)) return []
+  try {
+    const read = LineFileSchema.safeParse(parse(readFileSync(file, 'utf8')) ?? [])
+    if (read.success) return read.data
+    for (const { path: [i, ...path], message } of read.error.issues) problems.push(`interface/lines.yaml: ${i === undefined ? '' : `line ${Number(i) + 1}: `}${path.length > 0 ? `${path.join('.')}: ` : ''}${message}`)
+  } catch (error) { problems.push(`interface/lines.yaml: ${(error as Error).message.split('\n')[0]!}`) }
+  return []
+}
 /** `items`: names of items in the rules, without "item.". Without them nobody asks whether a picture has a thing it belongs to. */
 export function interfaceIn(dir: string, items?: ReadonlySet<string>): InterfaceFolder {
   const problems: string[] = []
@@ -61,7 +71,7 @@ export function interfaceIn(dir: string, items?: ReadonlySet<string>): Interface
   }
   const symbol = (name: string) => (Object.hasOwn(GLYPHS, name) ? null : `no symbol is called "${name}".${among(Object.keys(GLYPHS))}`)
   const drawn = (name: string) => Object.hasOwn(ITEM_ART, name)
-  const shared: InterfaceFolder = { looks: {}, problems, symbols: pictures('symbols', symbol), items: pictures('items', (name) => (!items || items.has(name) || drawn(name) ? null : `there is no item.${name}.`)) }
+  const shared: InterfaceFolder = { looks: {}, problems, lines: linesIn(join(dir, 'lines.yaml'), problems), symbols: pictures('symbols', symbol), items: pictures('items', (name) => (!items || items.has(name) || drawn(name) ? null : `there is no item.${name}.`)) }
   for (const id of lookNames(dir)) {
     const file = join(dir, id, 'look.yaml')
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) { say(id, 'only small letters, digits and hyphens.'); continue }

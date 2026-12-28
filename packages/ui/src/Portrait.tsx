@@ -1,3 +1,4 @@
+/** @jsxImportSource react */
 // A drawn stand-in for a portrait, from the same words that describe the figure on the table. A picture, if there is one, wins.
 import { useId, useRef } from 'react'
 

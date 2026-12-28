@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { existsSync } from 'node:fs'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { joined, journeyFaults, type Finding, type Scene } from '@fukuro/crpg'
+import { faultsOfLines } from '@fukuro/game'
 import { Catalog } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
 import { definitionsOf } from '@fukuro/rules-data/node'
@@ -13,6 +14,7 @@ import type { GameFolder } from './game-folder.ts'
 import { interfaceIn, lookNames } from './interface-folder.ts'
 import { musicFolderProblems, scriptsIn } from './music-folder.ts'
 import { movementFiles } from './movements-plugin.ts'
+import { oldCopies } from './parts-folder.ts'
 import { readRepertoire } from './src/movements.ts'
 import { readScenes } from './scenes-folder.ts'
 import { among, checkScene, factionsIn, scenesIn } from './src/scene-check.ts'
@@ -76,7 +78,9 @@ export async function sceneProblems(game: GameFolder, hint: (text: string) => vo
   })
   const scenes = Object.keys(sceneFiles)
   for (const screen of code.screens) if (screen.scene !== undefined && !scenes.includes(screen.scene)) codeProblems.push(`code: the screen "${screen.name}" wants the scene "${screen.scene}", which is not there.${among(scenes)}`)
-  return [...codeProblems, ...interfaceIn(game.looks, new Set(content.ofKind('item').map((it) => it.id.slice('item.'.length)))).problems, ...journeys, ...musicFolderProblems(game.music, scripts), ...readRepertoire(movementFiles(game.movements)).problems.map((line) => `movements/${line}`), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
+  const own = interfaceIn(game.looks, new Set(content.ofKind('item').map((it) => it.id.slice('item.'.length))))
+  for (const text of oldCopies(game.code)) hint(text)
+  return [...codeProblems, ...own.problems, ...faultsOfLines(own.lines, code), ...journeys, ...musicFolderProblems(game.music, scripts), ...readRepertoire(movementFiles(game.movements)).problems.map((line) => `movements/${line}`), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
     const read = readScene(text, content)
     return (read.ok ? problemsOf(read.scene, name) : [read.problem]).map((problem) => `scenes/${name}.yaml: ${problem}`)
   })]

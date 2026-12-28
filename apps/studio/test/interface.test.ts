@@ -20,7 +20,7 @@ test('the example has no problems, and a frame for every part', () => {
   expect(Object.keys(looks['console']!.frames).sort()).toEqual(['big', 'cloth', 'plank', 'rule', 'slot', 'small', 'wheel'])
 })
 test('a game without the folder is as it always was', () => {
-  expect(interfaceIn(join(dir, 'interface'))).toEqual({ looks: {}, symbols: {}, items: {}, problems: [] })
+  expect(interfaceIn(join(dir, 'interface'))).toEqual({ looks: {}, symbols: {}, items: {}, lines: [], problems: [] })
 })
 test('a name and nothing else is a look already', () => {
   put('interface/ice/look.yaml', 'name: Ice')
@@ -74,4 +74,12 @@ test('of an SVG symbol only the shape counts, other pictures are shown as they a
 test('the example can be taken along into a game', () => {
   cpSync(join(ENGINE, 'interface/console'), join(dir, 'interface/console'), { recursive: true })
   expect(problems()).toEqual([])
+})
+test('lines for pages are read, and what is wrong with the file is said', () => {
+  put('interface/lines.yaml', '- { at: hero.facts, name: Friendship, script: friendship, with: { source: rowan, target: brana, most: 10 } }')
+  expect(interfaceIn(join(dir, 'interface'))).toMatchObject({ problems: [], lines: [{ at: 'hero.facts', name: 'Friendship', script: 'friendship', with: { source: 'rowan', target: 'brana', most: 10 } }] })
+  put('interface/lines.yaml', '- { at: hero.facts, name: Friendship, script: friendship }\n- { at: hero.facts, name: Friendship, scrpt: friendship }')
+  expect(problems().join('\n')).toMatch(/interface\/lines.yaml: line 2: .*script/)
+  put('interface/lines.yaml', '- { at: [')
+  expect(problems()).toHaveLength(1)
 })

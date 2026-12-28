@@ -206,6 +206,118 @@ export interface Screen {
   show?: ComponentType<{ screen: ScreenPowers }>
 }
 
+// ---- parts of the interface ----
+
+/** Something that lies on somebody: a condition, a spell, a stance. */
+export interface Effected { name: string; harms: boolean; /** The name of a symbol, and its color. */ glyph: string; color: string }
+/** One of the player's own, for the pages of the book. */
+export interface Hero extends Person {
+  /** "Fighter 3, Rogue 1" */
+  classes: string
+  kin: string
+  dead: boolean
+  /** False: stays at home, or waits in the camp. */
+  along: boolean
+  effects: readonly Effected[]
+}
+/** What a page shows and what it can do, ready-made. Ours get exactly the same. A page that is not listed gets none of its own yet. */
+export interface Pages {
+  /** Who comes along, and the night. */
+  camp: {
+    data: {
+      /** Those along first. `because`: why they cannot change places, or null. */
+      people: readonly (Hero & { because: string | null })[]
+      /** Why nobody can change places here and now, or null. */
+      noSwap: string | null
+      /** Why nobody can sleep here and now, or null. */
+      noRest: string | null
+      /** There is a camp to go to. */
+      canVisit: boolean
+      /** The party is in the camp and can go back. */
+      visiting: boolean
+    }
+    orders: {
+      /** Brings somebody along, or sends them home. */
+      swap(id: string): void
+      rest(): void
+      /** To the camp, or back from it. */
+      visit(on: boolean): void
+    }
+  }
+}
+type Unlisted = { data: Readonly<Record<string, never>>; orders: Readonly<Record<string, never>> }
+export type PageOf<Id extends string> = Id extends keyof Pages ? Pages[Id] : Unlisted
+export interface PartProps<Id extends string = string> {
+  /** What this page shows. */
+  data: PageOf<Id>['data']
+  /** What this page can do. */
+  orders: PageOf<Id>['orders']
+  game: GameView
+  /** Everybody who belongs to the player, those along first. */
+  party: readonly Hero[]
+  /** The ID of the hero who is selected. */
+  selected: string
+  select(id: string): void
+  /** Opens another page of the book by its id. Null closes the book. False: not possible now. */
+  open(page: string | null): boolean
+  /** What the player has picked on this page, or null. It is forgotten when the page closes. */
+  chosen: string | null
+  choose(key: string | null): void
+  change(effects: Effect[]): string | null
+  every: Clock
+}
+/** Pages of the engine's book. A part with one of these names takes its place. */
+export const PAGE_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'bestiary', 'camp'] as const
+/** What stands in the wheel of the menu, on the road and in a fight. */
+export const WHEEL_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'camp', 'sneak', 'rounds', 'numbers', 'log', 'camera', 'score'] as const
+export interface Part<Id extends string = string> {
+  /** One of PAGE_IDS takes the place of our page: its pennant, its key and its buttons stay. Any other name is a page more. */
+  id: Id
+  doc: string
+  /** The pennant. A page more needs one; a page in the place of ours can have another name and symbol with it. */
+  page?: {
+    name: string
+    /** The name of a symbol. */
+    glyph: string
+    /** A page more stands behind this one. Without it: at the end. */
+    after?: string
+    /** Whether it can be opened now. Without it: always. */
+    when?(game: GameView): boolean
+    /** Takes the places of these in the wheel of the menu. All eight places are taken, so something has to go. */
+    wheel?: readonly (typeof WHEEL_IDS)[number][]
+  }
+  /** Places on this page where lines can stand, such as "stars.person". Show them with <Lines>. */
+  places?: readonly string[]
+  show: ComponentType<PartProps<Id>>
+}
+
+// ---- lines ----
+
+/** Places on pages of the engine where a game can add lines, and whom they are about. */
+export const LINE_PLACES = {
+  'hero.facts': 'On the page of a hero, below the numbers. About the hero',
+  'gear.facts': 'On the page Gear, below the figure. About the hero',
+  'camp.person': 'On the page Camp, below each face. About that person',
+} as const
+export interface LineScene {
+  /** Whom the line is about: whoever the page shows, unless the line names somebody. */
+  source: Person
+  /** Whom it is about as well, if the line names somebody. */
+  target: Person | null
+  /** Whatever else stands under "with". */
+  params: Readonly<Record<string, ParamValue>>
+  game: GameView
+}
+/** A number, words, or a bar from 0 to 1. Null: there is no line. */
+export type LineValue = number | string | { bar: number; text?: string } | null
+export interface LineScript {
+  name: string
+  doc: string
+  params?: Params
+  /** Only looks. It runs whenever something may have changed, so it has to be quick. */
+  value(ctx: LineScene): LineValue
+}
+
 // ---- all of it ----
 
 export interface GameCode {
@@ -214,6 +326,10 @@ export interface GameCode {
   panels?: Panel[]
   looks?: PictureLook[]
   screens?: Screen[]
+  /** Pages of the book: in the place of ours, or more of them. */
+  parts?: Part<never>[]
+  /** Scripts behind the lines in interface/lines.yaml. */
+  lines?: LineScript[]
   /** Scripts that have a say in what enemies do. A scene names them in the "orders" of a fight. */
   fights?: FightScript[]
   /** Beats of recordings, by track. */
@@ -237,3 +353,6 @@ export const defineShow = (show: Show): Show => show
 export const definePanel = (panel: Panel): Panel => panel
 export const defineLook = (look: PictureLook): PictureLook => look
 export const defineScreen = (screen: Screen): Screen => screen
+export const defineLine = (line: LineScript): LineScript => line
+/** The id decides what the page is given. */
+export const definePart = <const Id extends string>(part: Part<Id>): Part<never> => part as unknown as Part<never>

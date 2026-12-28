@@ -2,6 +2,7 @@
 import { defineCode } from '@fukuro/game'
 import { firePillar } from './assets/fire-pillar.ts'
 import { DUEL } from './fights/duel.ts'
+import { FRIENDSHIP } from './lines/friendship.ts'
 import { OLD_FILM } from './looks/old-film.ts'
 import { BOSS_BAR, STYLE as BAR_STYLE } from './panels/boss-bar.tsx'
 import { CREDITS, STYLE as CREDITS_STYLE } from './screens/credits.tsx'
@@ -17,6 +18,7 @@ export default defineCode((engine) => ({
   fights: [DUEL],
   panels: [BOSS_BAR],
   screens: [TITLE, CREDITS],
+  lines: [FRIENDSHIP],
   tempos: { bossdark: { bpm: SONG.bpm, first: SONG.drop } },
   css: BAR_STYLE + TITLE_STYLE + CREDITS_STYLE,
 }))

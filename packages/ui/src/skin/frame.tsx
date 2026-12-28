@@ -1,3 +1,4 @@
+/** @jsxImportSource react */
 // Boards and rope around something, and the parts that are made of them. The pictures come from the look that is on (skins.ts), the light from the lamp.
 import { useEffect, useRef, type ComponentProps, type CSSProperties, type HTMLAttributes, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { Glyph } from '../Glyph.tsx'
