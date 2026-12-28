@@ -78,6 +78,12 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
           if (at && !gone(event.who) && event.who !== event.by) add({ type: 'appear', actor: actorOf(w, event.who, at) })
           break
         }
+        case 'not-free': {
+          const words = { flees: 'runs away', comes: 'has to go there', berserk: 'strikes blindly', serves: `obeys ${w.state.creatures[event.by]?.name ?? 'somebody'}`, befriended: 'stands aside' }
+          add(word(event.who, words[event.kind], after.creatures[event.who]?.side === 'heroes' ? 'harm' : 'info'))
+          break
+        }
+        case 'lost': add({ type: 'focus', who: event.who }); add({ type: 'flash', who: event.who, color: '#c77dff' }, word(event.who, event.main ? 'loses their hold' : 'is lost', 'critical')); break
         case 'left': add({ type: 'vanish', who: event.who }); break
         case 'cast': effect(event.caster, content.action(event.spell), event.targets, event.squares); break
         case 'used': {

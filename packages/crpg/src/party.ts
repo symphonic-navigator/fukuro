@@ -6,7 +6,14 @@ export const purseOf = (creature: string): string => `purse:${creature}`
 export type PartyRole = GameState['party'][number]['as']
 
 export function joinParty(w: World, creature: string, as: PartyRole = 'active'): void {
-  w.creature(creature)
+  const { lost } = w.creature(creature)
+  if (lost) {
+    // Somebody has brought them back: they are themselves again.
+    delete w.creature(creature).lost
+    const grip = w.controlOf(creature)
+    if (grip?.kind === 'berserk') w.removeFeature(creature, grip.feature, 'they have found themselves again')
+    for (const c of Object.values(w.state.creatures)) if (c.link?.to === creature) c.side = 'heroes'
+  }
   const member = w.state.party.find((m) => m.creature === creature)
   if (member) member.as = as
   else w.state.party.push({ creature, as })
@@ -18,6 +25,8 @@ export function joinParty(w: World, creature: string, as: PartyRole = 'active'):
 export function leaveParty(w: World, creature: string): void {
   w.state.party = w.state.party.filter((m) => m.creature !== creature)
 }
+/** Has turned against the party for good, or belongs to somebody who has. */
+export const isLost = ({ creatures }: Pick<GameState, 'creatures'>, id: string): boolean => Boolean(creatures[id]?.lost || creatures[creatures[id]?.link?.to ?? '']?.lost)
 /** With those who go wherever they go: wolves, dogs, horses. */
 export const withPets = (state: GameState, ids: readonly string[]): string[] => [...ids, ...Object.values(state.creatures).filter((c) => c.link?.as === 'pet' && ids.includes(c.link.to) && !ids.includes(c.id)).map((c) => c.id)]
 /** After a fight: whoever still lies on the ground gets up, and is injured until the next rest. The dead stay where they are. */
@@ -26,10 +35,12 @@ export function helpUp(w: World, ids: readonly string[]): void {
 }
 /** Rules that say somebody is not free to act. Being weaker, blind or poisoned is something else. */
 const HOLDS: Readonly<Record<string, boolean>> = { 'can-act': false, 'can-attack': false, 'can-move': false, 'can-cast': false, 'move-only': true, 'single-action': true }
-/** Whether a condition takes over somebody: sleep, paralysis, a web. It is read from its rules. Fear says so with the tag "fear". What is tagged "lasting" is a curse and stays. */
+/** Conditions that take hold of somebody in more than one step say so with one of these tags. */
+const HOLDING = ['fear', 'confusion']
+/** Whether a condition takes over somebody: sleep, paralysis, a web, a foreign will. It is read from its rules. What is tagged "lasting" is a curse and stays. */
 export function isHold(w: World, feature: string): boolean {
   const { kind, tags, rules } = w.content.feature(feature)
-  return kind === 'condition' && !tags.includes('lasting') && (tags.includes('fear') || rules.some((r) => r.when === undefined && r.set !== undefined && HOLDS[r.rule] === r.set))
+  return kind === 'condition' && !tags.includes('lasting') && (tags.some((t) => HOLDING.includes(t)) || rules.some((r) => (r.rule === 'control' && r.set !== 'own') || (r.when === undefined && r.set !== undefined && HOLDS[r.rule] === r.set)))
 }
 /** After a fight: nobody has to wait until fear, sleep or a web is over. Only what would end by itself is ended. */
 export function freeAll(w: World, ids: readonly string[]): void {

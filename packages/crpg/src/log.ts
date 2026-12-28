@@ -93,7 +93,7 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     case 'item': return event.creature === null ? null : line('quiet', `${name(event.creature)}: ${event.name ?? itemName(event.item)} ${event.change === 'silent' ? 'stays silent, and is not used up' : event.change.replace('-', ' ')}${event.left ? `, ${event.left} ${event.left === 1 ? 'charge' : 'charges'} left` : ''}.`)
     case 'joined': return event.who === event.by ? null : line('plain', `${name(event.who)} appears.`)
     case 'begs': return line('quiet', event.granted ? `${name(event.who)} begs for mercy, and is spared.` : `${name(event.who)} begs for mercy in vain.`)
-    case 'left': return line('quiet', event.how === 'escaped' ? `${name(event.who)} gets away.` : event.how === 'spared' ? `${name(event.who)} drops everything and leaves.` : `${name(event.who)} is gone.`)
+    case 'left': return line('quiet', event.how === 'escaped' ? `${name(event.who)} gets away.` : event.how === 'let-go' ? `${name(event.who)} comes to their senses and leaves.` : event.how === 'spared' ? `${name(event.who)} drops everything and leaves.` : `${name(event.who)} is gone.`)
     case 'truce': {
       const [a, b] = event.sides.map(sideName) as [string, string]
       return line('turn', { made: `${capital(a)} and ${b} stop fighting each other: there is a worse enemy.`, ending: `Their common enemy has fallen. After this round ${a} and ${b} are enemies again.`, over: `${capital(a)} and ${b} are enemies again.`, broken: event.by === null ? '' : `${name(event.by)} turns against ${sideName(state.creatures[event.by]?.side === event.sides[0] ? event.sides[1] : event.sides[0])}.` }[event.change])
@@ -113,6 +113,8 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
       return line(steps ? 'turn' : 'plain', `${name(event.who)} leans towards ${(event.by > 0 ? leaning.high : leaning.low).name} (${signed(event.by)}, now ${event.value}).${steps}${event.alignment ? ` Alignment: ${event.alignment}.` : ''}`)
     }
     case 'note': return line('quiet', `${name(event.who)}: ${what(event.feature)} ${event.text}.`)
+    case 'not-free': return line('turn', `${name(event.who)} ${{ flees: 'runs away in fear', comes: 'has to come closer', berserk: 'strikes at whoever is closest', serves: `fights for ${name(event.by)}`, befriended: `takes ${name(event.by)} for a friend and stands aside` }[event.kind]} (${what(event.feature)}${event.by === event.who || event.kind === 'serves' || event.kind === 'befriended' ? '' : `, ${name(event.by)}`}).`)
+    case 'lost': return line('bad', event.main ? `${name(event.who)} is losing themselves.` : `${name(event.who)} is lost. They turn against the party.`)
     case 'spent': return null
   }
 }

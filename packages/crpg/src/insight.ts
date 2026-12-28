@@ -19,7 +19,7 @@ export const THOUGHTS = {
   smash: 'Smash {whom}!', shoot: 'Shoot {whom}!', charge: 'Run {whom} down!', close: 'Get to {whom}!', seek: 'Where is {whom}?',
   deed: '{deed}!', 'deed-on': '{deed} on {whom}!', 'deed-self': '{deed}, for me!', drink: 'My {deed}, quick!',
   operate: 'The {thing}!', break: 'Break the {thing}!', 'go-thing': 'To the {thing}!',
-  defend: 'Keep my guard up.', back: 'Back a little.', flee: 'Away from here!', wait: 'Wait…', nothing: 'Hm.',
+  defend: 'Keep my guard up.', back: 'Back a little.', flee: 'Away from here!', come: 'I have to go there.', aside: 'Not {whom}.', wait: 'Wait…', nothing: 'Hm.',
 } as const
 export type ThoughtKey = keyof typeof THOUGHTS
 /** How somebody thinks of somebody else, whose name it does not know. */
@@ -63,7 +63,7 @@ export function sentenceOf(w: World, me: string, { what }: Pick<Intention, 'what
     case 'operate': return { say: 'operate', ...thing }
     case 'smash': return { say: 'break', ...thing }
     case 'defend': return { say: 'defend' }
-    case 'go': return what.key === 'flee' ? { say: 'flee' } : what.key === 'retreat' ? { say: 'back' } : what.thing !== undefined ? { say: 'go-thing', ...thing } : what.key.startsWith('seek') ? { say: 'seek', whom: 'someone', ...whom } : target !== undefined ? { say: 'close', ...whom } : { say: 'nothing' }
+    case 'go': return what.key === 'flee' ? { say: 'flee' } : what.key === 'come' ? { say: 'come' } : what.key === 'stand-aside' ? { say: 'aside', whom: 'friend' } : what.key === 'retreat' ? { say: 'back' } : what.thing !== undefined ? { say: 'go-thing', ...thing } : what.key.startsWith('seek') ? { say: 'seek', whom: 'someone', ...whom } : target !== undefined ? { say: 'close', ...whom } : { say: 'nothing' }
     default: return { say: 'wait' }
   }
 }
@@ -73,11 +73,11 @@ export const readingOf = (w: World, hero: string, { scene, settings }: Pick<RunD
 export function readings(state: GameState, minds: Minds, dropped: Readonly<Record<string, Intention>>, table: SceneTable, deps: Pick<RunDeps, 'scene' | 'settings'> & { content: Content }): Record<string, Reading> {
   if (!state.encounter || state.encounter.winner !== null) return {}
   return look(state, deps.content, (w) => {
-    const readers = w.present().filter((id) => w.creature(id).side === HEROES && w.isUp(id) && readingOf(w, id, deps) >= 1)
+    const readers = w.present().filter((id) => w.sideOf(id) === HEROES && w.isUp(id) && readingOf(w, id, deps) >= 1)
     if (readers.length === 0) return {}
     return Object.fromEntries(w.present().flatMap((id): [string, Reading][] => {
       const mind = minds.by[id]
-      if (!mind || w.creature(id).side === HEROES || w.creature(id).controller !== 'ai' || !w.isUp(id) || !readers.some((r) => sees(w, r, id))) return []
+      if (!mind || w.sideOf(id) === HEROES || w.handOf(id) !== 'ai' || !w.isUp(id) || !readers.some((r) => sees(w, r, id))) return []
       if (!table.dials(w, id).readable) return [[id, { now: null, old: null }]]
       const [now, old] = [mind.intention, dropped[id]].map((it) => (it ? sentenceOf(w, id, it, mind) : null)) as [Sentence | null, Sentence | null]
       return [[id, { now: now ?? { say: 'nothing' }, old: old && JSON.stringify(old) !== JSON.stringify(now) ? old : null }]]

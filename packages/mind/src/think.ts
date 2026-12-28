@@ -1,8 +1,9 @@
 // How somebody decides. It gathers what can be done from where, judges it roughly, looks closely at the best,
 // throws out nonsense, and draws: first what to do, then from where. An intention holds until something happens.
-import { atPeace, canReach, chargePath, isNextTo, look, mainWeapon, nextState, operateProblem, optionsFor, smashProblem, whyNot, profile, space, weaponsOf, type AnyCommand, type Content, type Feature, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
+import { atPeace, canReach, chargePath, isNextTo, isWonOver, look, mainWeapon, nextState, operateProblem, optionsFor, smashProblem, whyNot, profile, space, weaponsOf, type AnyCommand, type Content, type Feature, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
 import { aims, attackWorth, dangerMap, isCast, merit, outputOf, placeWorth, useProblem, useWorth, zones, type Danger, type Deed, type Judge } from './judge.ts'
+import { compelled, intentOf, ofOwnWill, type Grip } from './compelled.ts'
 import { atPost, thingDeeds, thingFits, thingWorth, toPost, wayOut } from './places.ts'
 import { EARSHOT, imagine, learn, perceive, usual, type Guess } from './perceive.ts'
 import { draw, hash, newMind, type GroupMind, type Intention, type Minds, type MindState, type Orders, type PlaceSeen, type Post, type Reason, type Said, type Thought } from './state.ts'
@@ -27,7 +28,9 @@ const copy = (minds: Minds): Minds => structuredClone(minds)
 export const mindOf = (minds: Minds, id: string): MindState => (minds.by[id] ??= newMind(hash(id, minds.seed)))
 const allies = (w: World, me: string) => w.present().filter((id) => id !== me && w.isAlly(id, me) && !w.creature(id).dead)
 function membership(w: World, id: string, table: Table): { key: string; leader?: string | null } {
-  return table.groupOf?.(id) ?? { key: w.creature(id).side }
+  const side = w.sideOf(id)
+  // Whoever fights for somebody else has left their own people for as long as that lasts.
+  return (side === w.creature(id).side ? table.groupOf?.(id) : null) ?? { key: side }
 }
 
 // ---- everything it could do ----
@@ -339,6 +342,9 @@ function commandFor(j: Judge, c: Candidate): AnyCommand {
   return { type: 'end-turn', actor: me }
 }
 
+/** Whom somebody in a rage goes for: whoever has caused it, or else whoever is closest, as far as it knows. */
+const quarry = (j: Judge, by: string, all: readonly string[]): string[] => all.includes(by) ? [by] : [...all].sort((a, b) => j.w.distance(j.me, a) - j.w.distance(j.me, b) || (a < b ? -1 : 1)).slice(0, 1)
+
 // ---- one thought ----
 
 /**
@@ -372,6 +378,8 @@ export interface Glance {
   post: Post | null
   /** Points from a script. */
   points: Readonly<Record<string, number>>
+  /** What has taken it over, if it is not its own master. */
+  grip: Grip | null
 }
 /** What comes of a glance. Plain data as well. */
 export interface Musing {
@@ -390,7 +398,8 @@ export interface Musing {
 function glance(state: GameState, me: string, minds: Minds, table: Table, ahead: boolean, orders: Orders | null = null): Glance | null {
   return look(state, table.content, (truth): Glance | null => {
     if (ahead && (!truth.isUp(me) || !truth.rule(me, 'can-act') || !truth.state.encounter?.positions[me])) return null
-    const dials = table.dials(truth, me)
+    const grip = truth.controlOf(me)
+    const dials = grip ? ofOwnWill(table.dials(truth, me), grip.kind) : table.dials(truth, me)
     const mind = mindOf(minds, me)
     perceive(truth, me, mind, talkers(truth, table))
     const { state: seen, content, looks, guess } = imagine(truth.state, truth.content, me, mind)
@@ -398,18 +407,22 @@ function glance(state: GameState, me: string, minds: Minds, table: Table, ahead:
     const own = w.creature(me).side
     const around = w.present().filter((id) => id !== me)
     const hostile = around.filter((id) => w.creature(id).side !== own && !atPeace(truth.state.encounter!, own, w.creature(id).side))
+    // An enemy who takes one of us for a friend does nothing to us, and a blow would only end that.
+    const standing = hostile.filter((id) => w.isUp(id))
+    const willing = standing.filter((id) => !isWonOver(w, id, own))
     const { round } = truth.state.encounter!
     const { key } = membership(truth, me, table)
     const heard = minds.groups[key]
     // One has to hear the plan to follow it.
     const hears = heard && heard.target !== null && (heard.leader === null || heard.leader === me || (truth.state.encounter!.positions[heard.leader] && truth.isUp(heard.leader) && truth.distance(heard.leader, me) <= EARSHOT)) && (dials.talks || dials.pack)
     const before = hears ? { ...heard } : null
-    const leads = isLeader(truth, me, minds, table, dials, round)
+    const leads = clear(truth, me) && isLeader(truth, me, minds, table, dials, round)
     return {
       me, state: seen, looks, guess, mind, dials, leads, plan: leads ? { ...minds.groups[key]! } : before, lost: losses(truth, me),
       others: dials.begs ? allies(truth, me).filter((id) => truth.isOwn(id, me) && truth.isUp(id) && truth.state.encounter!.positions[id] && membership(truth, id, table).key === key && table.dials(truth, id).begs && !mindOf(minds, id).begged && (minds.groups[key]?.leader === me || mindOf(minds, id).mood !== 'fights')) : [],
-      foes: hostile.filter((id) => w.isUp(id)), fallen: hostile.filter((id) => !w.isUp(id)), friends: around.filter((id) => !hostile.includes(id) && w.isAlly(id, me)),
-      unit: usual(w.stat(me, 'level').total), ahead, places: table.places?.(truth, me) ?? [], post: table.postOf?.(truth, me) ?? null, points: orders?.points ?? {},
+      foes: willing.length > 0 ? willing : standing, fallen: hostile.filter((id) => !w.isUp(id)), friends: around.filter((id) => !hostile.includes(id) && w.isAlly(id, me)),
+      unit: usual(w.stat(me, 'level').total), ahead, places: table.places?.(truth, me) ?? [], post: grip ? null : (table.postOf?.(truth, me) ?? null), points: orders?.points ?? {},
+      grip: grip && { kind: grip.kind, by: grip.by },
     }
   })
 }
@@ -453,6 +466,8 @@ function agree(j: Judge, plan: GroupMind): string | null {
   const near = (id: string) => [me, ...friends].reduce((sum, f) => sum + w.distance(f, id), 0) / (friends.length + 1)
   return [...foes].sort((a, b) => merit(j, b).factor * hits(b) / (1 + near(b) / 60) - merit(j, a).factor * hits(a) / (1 + near(a) / 60) || (a < b ? -1 : 1))[0]!
 }
+/** Whoever runs, rages or dreams gives no orders. */
+const clear = (w: World, id: string): boolean => { const kind = w.controlOf(id)?.kind; return kind === undefined || kind === 'serves' }
 /** Whether it is up to this one to say whom to strike. A group without a leader finds one, if anybody is able to. */
 function isLeader(truth: World, me: string, minds: Minds, table: Table, dials: Dials, round: number): boolean {
   const { key, leader } = membership(truth, me, table)
@@ -460,7 +475,7 @@ function isLeader(truth: World, me: string, minds: Minds, table: Table, dials: D
   if (plan.broken !== null && round <= plan.broken + 1) return false
   if (dials.pack) return true
   if (plan.leader === null || truth.state.encounter!.positions[plan.leader] === undefined || !truth.isUp(plan.leader)) {
-    const own = [me, ...allies(truth, me)].filter((id) => truth.isOwn(id, me) && truth.isUp(id) && membership(truth, id, table).key === key)
+    const own = [me, ...allies(truth, me)].filter((id) => truth.isOwn(id, me) && truth.isUp(id) && clear(truth, id) && membership(truth, id, table).key === key)
     if (plan.broken === null && leader && own.includes(leader)) plan.leader = leader
     else {
       const able = own.map((id) => ({ id, d: table.dials(truth, id) })).filter(({ d }) => d.talks && d.teamwork > 0.2 && (plan.broken === null ? leader === undefined || leader === null : d['takes-over']))
@@ -497,8 +512,14 @@ export function muse(seen: Glance, rules: Content): Musing {
       if (target !== null && dials.talks) said.push({ who: me, what: 'target', target })
     }
   }
+  const { grip } = seen
+  if (grip?.kind === 'berserk') j.foes = quarry(j, grip.by, [...j.foes, ...j.friends.filter((id) => w.isUp(id))])
+  if (!o && grip) {
+    const intention = intentOf(j, grip)
+    if (intention) { mind.intention = intention; return end(null) }
+  }
   if (!o) {
-    if (mind.mood === 'flees') { mind.intention = { what: { kind: 'go', key: 'flee', label: 'Runs away' }, from: { ...w.state.encounter!.positions[me]! }, points: 0, because: [{ why: 'afraid', points: 1 }], since: j.round }; return end(null) }
+    if (!grip && mind.mood === 'flees') { mind.intention = { what: { kind: 'go', key: 'flee', label: 'Runs away' }, from: { ...w.state.encounter!.positions[me]! }, points: 0, because: [{ why: 'afraid', points: 1 }], since: j.round }; return end(null) }
     freshTurn(w, me)
     w.touch()
     const chosen = pick(j, consider(j, optionsFor(w, me), true))
@@ -508,7 +529,7 @@ export function muse(seen: Glance, rules: Content): Musing {
     return end(null)
   }
 
-  const scared = moodOf(j, o, seen, said, begged)
+  const scared = grip ? compelled(j, o, grip) : moodOf(j, o, seen, said, begged)
   if (scared) return end(scared)
   if (o.standUp === null) return end({ type: 'stand-up', actor: me })
   if (o.fullAttack.running && o.fullAttack.problem === null) {
@@ -566,7 +587,8 @@ const MOST_ORDERS = 6
 /** Decides what a creature does next in its turn. The world it is given is the true one; only `perceive` looks at it. */
 export function* thinking(state: GameState, me: string, before: Minds, table: Table): Thinking<Thought> {
   const minds = copy(before)
-  const orders = table.orders ? look(state, table.content, (w) => table.orders!(w, me)) : null
+  // A script speaks to those who are their own masters.
+  const orders = table.orders ? look(state, table.content, (w) => (w.controlOf(me) ? null : table.orders!(w, me))) : null
   const refused: Said[] = []
   if (orders?.command) {
     // A script may say what to do, but not what is possible.

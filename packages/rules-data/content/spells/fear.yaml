@@ -1,0 +1,9 @@
+id: action.fear
+name: Fear
+text: Living creatures in a 30-foot cone drop what they hold and run, for a round per level. A save leaves them shaken for one.
+target: { kind: cone, size: 30, except: [undead, construct] }
+save: { type: will, effect: partial }
+apply:
+  - { feature: feature.panicked, duration: { rounds: caster.level } }
+  - { feature: feature.shaken, duration: { rounds: 1 }, save: succeeded }
+spell: { lists: { wizard: 4 }, school: necromancy, descriptors: [fear, mind-affecting], resistance: true }

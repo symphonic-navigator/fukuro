@@ -1,0 +1,7 @@
+id: feature.babbling
+name: Babbling
+text: Talks nonsense for a turn and does nothing else.
+kind: condition
+tags: [confusion]
+rules: [{ rule: can-act, set: false }]
+on: { turn.ended: { handler: end-feature, params: { reason: the turn is over } } }

@@ -1,7 +1,8 @@
 // The names content may use for stats and rules. A content pack can add its own.
+import { CONTROLS } from './control.ts'
 
 export interface NameInfo { doc: string }
-export interface RuleInfo extends NameInfo { default: boolean | number | string }
+export interface RuleInfo extends NameInfo { default: boolean | number | string; /** All it can be, if it is a word. */ values?: readonly string[] }
 
 /** A trailing dot means a family: resist.fire, skill.stealth, resource.channel. */
 export const STATS: Record<string, NameInfo> = {
@@ -46,6 +47,7 @@ export const STATS: Record<string, NameInfo> = {
 }
 
 export const RULES: Record<string, RuleInfo> = {
+  control: { default: 'own', values: ['own', ...CONTROLS], doc: 'Who is their own master. flees: runs from the source. comes: goes to the source. berserk: strikes at the source, or at whoever is closest if it is its own source. serves: fights for the source. befriended: stands aside, and does nothing to the source. An aura cannot set it.' },
   'can-act': { default: true, doc: 'False: no actions at all (paralysed, asleep, stunned).' },
   'can-attack': { default: true, doc: 'False: no attacks.' },
   'prepares-anytime': { default: false, doc: 'True: spells that are prepared anew are ready at once, also after the first spell of the day. Slots that are used stay used. Tags: the class.' },

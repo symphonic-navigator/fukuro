@@ -1,0 +1,9 @@
+id: action.remove-fear
+name: Remove Fear
+text: "Ends all fear, and gives +4 on saves against more of it. One friend, and one more for every four levels."
+target: { kind: creatures, count: "1 + floor(caster.level / 4)", range: "25 + 5 * floor(caster.level / 2)", who: allies }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.remove-fear, duration: { minutes: 10 } }]
+handler: end-features
+params: { features: [feature.shaken, feature.frightened, feature.panicked, feature.cowering], reason: courage }
+spell: { lists: { cleric: 1 }, school: abjuration, resistance: true }

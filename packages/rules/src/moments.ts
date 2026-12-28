@@ -115,6 +115,7 @@ export interface Moments {
   'leaning.changing': { who: string; source: string; leaning: string; by: number }
   'leaning.changed': { who: string; source: string; leaning: string; by: number; value: number; entered: string[]; left: string[] }
   'leaning.ended': { who: string; source: string; leaning: string; end: 'low' | 'high'; main: boolean }
+  'hero.lost': { who: string; source: string; main: boolean }
   'spellbooks.assembling': { who: string; books: Book[] }
   'progression.assembling': { who: string; progression: string; level: number; table: Record<string, string[]>; choices: Record<string, Choice> }
   'choices.listing': { who: string; choice: string; options: string[] }
@@ -172,7 +173,7 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'spell.declared': { roles: ['caster'], doc: 'A spell is about to be cast. `prevented` stops it, `keepsSlot` saves the slot.' },
   'spell.resisted': { roles: ['target', 'caster'], doc: 'Spell resistance has stopped a spell for one target.' },
   'spell.cast': { roles: ['caster'], doc: 'A spell has been cast and its effects are done. Its `tags` are its id, its school and its descriptors, so `when: { tag: action.bless }` hears one spell.' },
-  'feature.applying': { roles: ['target', 'source'], doc: 'A condition or effect is about to take hold. `prevented` stops it.' },
+  'feature.applying': { roles: ['target', 'source'], doc: 'A condition or effect is about to take hold. `prevented` stops it. Change `feature` to have another one take its place.' },
   'feature.applied': { roles: ['target', 'source'], doc: 'A condition or effect has taken hold.' },
   'feature.ending': { roles: ['target', 'source'], doc: 'A condition or effect is over. It still listens itself, so it can clean up.' },
   'actions.listing': { roles: ['who'], doc: 'The special actions of a creature are listed. Add or remove action ids.', reads: true },
@@ -181,6 +182,7 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'leaning.changing': { roles: ['who', 'source'], doc: 'Somebody is about to lean more to one side, such as towards evil. Change `by`; 0 stops it.' },
   'leaning.changed': { roles: ['who', 'source'], doc: 'Somebody leans differently now. `entered` and `left` are the steps.' },
   'leaning.ended': { roles: ['who', 'source'], doc: 'Somebody has just reached one end of a leaning and cannot go any further. `end` is low or high, `main` whether it is the main hero: the first one of the party. Nothing happens by itself.' },
+  'hero.lost': { roles: ['who', 'source'], doc: 'A hero has turned on the party for good. `main`: it is the main hero, the first one of the party. Then nothing has happened, and what comes of it is up to whoever listens.' },
   'spellbooks.assembling': { roles: ['who'], doc: 'The spellbooks of a creature are put together. Add, merge, replace or remove books.', reads: true },
   'progression.assembling': { roles: ['who'], doc: 'The level table of a class or path is put together, after archetypes.', reads: true },
   'choices.listing': { roles: ['who'], doc: 'The options for a choice are listed. Add or remove feature ids.', reads: true },

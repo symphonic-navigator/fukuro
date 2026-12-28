@@ -3,7 +3,7 @@ import { FORMATIONS } from '@fukuro/crpg'
 import { Bar, CostMark, Frame, Glyph, Hints, Portrait, type Control, type Hint, type Mark } from '@fukuro/ui'
 import type { ReactNode } from 'react'
 import type { Studio } from '../studio.ts'
-import { healthColor, personOf, pictureOf, type Person } from '../ui/people.tsx'
+import { healthColor, personOf, pictureOf, plightFor, type Person } from '../ui/people.tsx'
 import { leanIn } from './look.ts'
 
 /** The face of somebody in the game, as large as its place. */
@@ -21,9 +21,10 @@ export interface HeroCardProps {
 export function HeroCard({ studio, id, on, large, acting, ready, aimed, note, left, waits, onPress, onOpen }: HeroCardProps) {
   const person = personOf(studio.session!.snapshot.shown, id)
   const share = person.hp / Math.max(1, person.max)
+  const plight = plightFor(studio, studio.session!.snapshot.shown, id)
   return (
-    <button type="button" className="g-hero" data-person={id} data-on={on || undefined} data-large={large || undefined} data-acting={acting || undefined} data-ready={ready || undefined} data-aimed={aimed || undefined} data-waits={waits || undefined} onClick={onPress} onDoubleClick={onOpen} title={note}
-      aria-pressed={on ?? false} aria-label={`${person.name}, ${person.dead ? 'dead' : `${person.hp} of ${person.max} hit points`}${acting ? ', acting' : ready ? ', can act now' : ''}`}>
+    <button type="button" className="g-hero" data-person={id} data-on={on || undefined} data-large={large || undefined} data-acting={acting || undefined} data-ready={ready || undefined} data-aimed={aimed || undefined} data-waits={waits || undefined} data-plight={plight?.kind ?? (plight ? 'confused' : undefined)} onClick={onPress} onDoubleClick={onOpen} title={plight ? plight.words : note}
+      aria-pressed={on ?? false} aria-label={`${person.name}, ${person.dead ? 'dead' : `${person.hp} of ${person.max} hit points`}${acting ? ', acting' : ready ? ', can act now' : ''}${plight ? `. ${plight.words}` : ''}`}>
       <Frame kind="small" as="span" lean={leanIn(studio, id)}><FaceOf studio={studio} person={person} />
         {person.effects.length > 0 && <span className="g-hero-effects">{person.effects.slice(0, 4).map((e, i) => <Glyph key={i} name={e.glyph} color={e.color} title={e.name} size={17} />)}</span>}
         {person.level && <span className="g-hero-level"><Glyph name="grow" title={person.level} size={18} /></span>}
@@ -31,6 +32,7 @@ export function HeroCard({ studio, id, on, large, acting, ready, aimed, note, le
       </Frame>
       <span className="g-hero-name">{person.name}</span>
       <Bar value={share} color={share > 0.5 ? undefined : healthColor(share)} />
+      {plight && <span className="g-hero-plight"><b>{plight.name}</b><small>{plight.left}</small></span>}
     </button>
   )
 }

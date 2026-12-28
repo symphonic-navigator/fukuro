@@ -1,0 +1,9 @@
+id: action.scare
+name: Scare
+text: One living creature per three levels, with up to 5 hit dice each, runs away for 1d4 rounds. A save leaves it shaken for one.
+target: { kind: creatures, count: "max(1, floor(caster.level / 3))", range: "100 + 10 * caster.level", except: [undead, construct], maxHitDice: 5 }
+save: { type: will, effect: partial }
+apply: [{ feature: feature.shaken, duration: { rounds: 1 }, save: succeeded }]
+handler: for-rounds
+params: { feature: feature.frightened, rounds: 1d4 }
+spell: { lists: { wizard: 2 }, school: necromancy, descriptors: [fear, mind-affecting], resistance: true }

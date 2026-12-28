@@ -1,0 +1,9 @@
+id: feature.called
+name: Called
+text: Obeys a command and comes closer, for a turn.
+kind: condition
+tags: [compulsion, mind-affecting]
+rules:
+  - { rule: control, set: comes }
+  - { rule: can-attack, set: false }
+  - { rule: can-cast, set: false }

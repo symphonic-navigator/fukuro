@@ -5,7 +5,7 @@ import {
 } from '@fukuro/rules'
 import { LikenessSchema, packed, readPictures, type Likeness, type Pictures } from '@fukuro/portraits'
 import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Intention, type Minds, type Said, type Thought } from '@fukuro/mind'
-import { describeAll, describeSaid, handOver, onTheWay, readBars, readMinds, readSpellLists, refit, runUp, SceneSchema, tableOf, wentWell, throwsOf, type SceneTable, type Bar, type SpellList, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
+import { describeAll, describeSaid, handOver, onTheWay, readBars, readMinds, readSpellLists, refit, runUp, SceneSchema, steeredBy, tableOf, wentWell, throwsOf, type SceneTable, type Bar, type SpellList, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
@@ -146,7 +146,11 @@ export class Session {
     this.#say(events, state)
   }
   /** The story has changed something in the middle of a fight, such as the bag. Everything else goes on. */
-  adopt(state: GameState): void { this.#set({ state, shown: state }) }
+  adopt(state: GameState): void {
+    this.#set({ state, shown: state })
+    // Whoever has changed sides shows it at once.
+    if (!this.#now.busy) this.redraw()
+  }
   /** What the next roll of the party shows, for whoever tries out a game. Null: the dice decide again. Says why not. */
   arrange(natural: number | null, keep = false): string | null {
     // An open question runs its command again from the beginning, so its dice have to stay.
@@ -348,7 +352,7 @@ export class Session {
   /** What is answered without the player: standing answers, and whatever the AI has to say. */
   #choiceFor(question: Question, preview: GameState): string | null {
     const standing = this.#standing.find((s) => s.creature === question.decider && s.kind === question.kind && question.options.some((o) => o.id === s.choice))
-    return standing?.choice ?? (preview.creatures[question.decider]?.controller === 'ai' ? decide(question, preview, this.#minds ?? newMinds(), this.#table) : null)
+    return standing?.choice ?? (steeredBy(preview, this.content, question.decider) === 'ai' ? decide(question, preview, this.#minds ?? newMinds(), this.#table) : null)
   }
   async #asked({ question, preview }: { question: Question; preview: GameState }): Promise<void> {
     const choice = this.#choiceFor(question, preview)
@@ -374,7 +378,7 @@ export class Session {
       }
       // Without an order there may still be news, from the story.
       if (this.#now.state !== state) continue
-      const alone = state.creatures[actor]!.controller !== 'ai'
+      const alone = steeredBy(state, this.content, actor) !== 'ai'
       if (alone && !(this.runs && this.around && onTheWay(state, actor, this.content))) return
       const command = alone ? runUp(state, actor, this.content) : await this.#next(state, actor)
       // Something else has happened meanwhile: a thought about yesterday is worth nothing.
@@ -396,7 +400,7 @@ export class Session {
   }
   get minds(): Minds | null { return this.#minds }
   get table(): SceneTable { return this.#table }
-  #thinks = (id: string): boolean => this.#now.state.creatures[id]?.controller === 'ai'
+  #thinks = (id: string): boolean => this.#now.state.creatures[id] !== undefined && steeredBy(this.#now.state, this.content, id) === 'ai'
   /** Before anything happens in a fight, everybody has a plan. Null: it is over before they have one. */
   #mindful(state: GameState): Promise<Minds | null> {
     if (this.#minds) return Promise.resolve(this.#minds)

@@ -15,11 +15,11 @@ export const symbolOfClass = (id: string): GlyphName => CLASSES[id] ?? 'star'
 /** Symbols for single spells and abilities. Whatever is missing here gets one from what it does. */
 const ACTIONS: Record<string, GlyphName> = {
   'action.bane': 'skull', 'action.battle-rage': 'rage', 'action.bless': 'bless', 'action.break-free': 'lock', 'action.bulls-strength': 'bull', 'action.burning-hands': 'fan', 'action.channel-destruction': 'skull',
-  'action.channel-healing': 'sun', 'action.channel-healing-selective': 'sun', 'action.cleave': 'cleave', 'action.color-spray': 'prism', 'action.combat-expertise': 'duel', 'action.command': 'word',
+  'action.channel-healing': 'sun', 'action.channel-healing-selective': 'sun', 'action.cause-fear': 'skull', 'action.charm-monster': 'heart', 'action.charm-person': 'heart', 'action.cleave': 'cleave', 'action.color-spray': 'prism', 'action.combat-expertise': 'duel', 'action.command': 'word',
   'action.cure-light-wounds': 'heal', 'action.cure-moderate-wounds': 'heal', 'action.cure-serious-wounds': 'heal', 'action.daze': 'spiral', 'action.deadly-aim': 'aim', 'action.dispel-magic': 'unravel', 'action.divine-favor': 'star',
-  'action.enlarge-person': 'grow', 'action.fight-defensively': 'guard', 'action.fire-bolt': 'flame', 'action.fireball': 'fireball', 'action.force-missile': 'missiles', 'action.hand-of-the-apprentice': 'throw', 'action.haste': 'wing',
+  'action.dominate-person': 'eye-spell', 'action.enlarge-person': 'grow', 'action.fight-defensively': 'guard', 'action.fire-bolt': 'flame', 'action.fireball': 'fireball', 'action.force-missile': 'missiles', 'action.hand-of-the-apprentice': 'throw', 'action.haste': 'wing',
   'action.hold-person': 'lock', 'action.invisibility': 'unseen', 'action.lightning-bolt': 'bolt', 'action.liquid-courage': 'mug', 'action.mage-armor': 'armor', 'action.magic-missile': 'missiles', 'action.mirror-image': 'mirror', 'action.power-attack': 'power',
-  'action.prayer': 'bless', 'action.put-out-flames': 'flame', 'action.settle-up': 'scroll', 'action.ray-of-frost': 'frost', 'action.rebuke-death': 'heart', 'action.scorching-ray': 'ray', 'action.searing-light': 'ray', 'action.shield': 'shield', 'action.shield-of-faith': 'ward',
+  'action.prayer': 'bless', 'action.put-out-flames': 'flame', 'action.settle-up': 'scroll', 'action.remove-fear': 'heart', 'action.ray-of-frost': 'frost', 'action.rebuke-death': 'heart', 'action.scorching-ray': 'ray', 'action.searing-light': 'ray', 'action.shield': 'shield', 'action.shield-of-faith': 'ward',
   'action.sleep': 'sleep', 'action.slow': 'snail', 'action.spiritual-weapon': 'spirit', 'action.stabilize': 'drop', 'action.strength-surge': 'fist', 'action.summon-monster-1': 'paw', 'action.wake': 'rise',
   'action.web': 'web',
 }
@@ -62,7 +62,7 @@ export const markOf = (cost: Ability['cost']): Mark => (cost === 'full-round' ||
 
 /** Symbols for what lies on a creature. */
 const EFFECTS: [RegExp, GlyphName][] = [
-  [/burning/, 'flame'], [/in-debt/, 'scroll'], [/bless|prayer|smiting/, 'bless'], [/bane|shaken|fright|fear|menace/, 'skull'], [/asleep|unconscious|knocked/, 'sleep'], [/prone/, 'trip'], [/web|entangled/, 'web'], [/held|halted|paraly|stun/, 'lock'], [/daze|confus/, 'spiral'], [/blind/, 'unseen'],
+  [/burning/, 'flame'], [/in-debt/, 'scroll'], [/bless|prayer|smiting/, 'bless'], [/bane|shaken|fright|fear|menace|panic|cower/, 'skull'], [/charmed/, 'heart'], [/dominated/, 'eye-spell'], [/berserk|lashing/, 'rage'], [/called|sent-away/, 'word'], [/babbling/, 'spiral'], [/asleep|unconscious|knocked/, 'sleep'], [/prone/, 'trip'], [/web|entangled/, 'web'], [/held|halted|paraly|stun/, 'lock'], [/daze|confus/, 'spiral'], [/blind/, 'unseen'],
   [/injur/, 'plaster'], [/bleed|poison|dying|infernal-wound/, 'drop'], [/haste/, 'wing'], [/slow/, 'snail'], [/invisib/, 'unseen'], [/mirror/, 'mirror'], [/faith|shield/, 'shield'], [/armor/, 'armor'], [/bull/, 'bull'], [/enlarge/, 'grow'], [/rage/, 'rage'], [/liquid/, 'mug'], [/favor/, 'star'], [/defen/, 'guard'], [/power/, 'power'],
 ]
 export const symbolOfEffect = (feature: string, harms: boolean): Symbol => ({ glyph: EFFECTS.find(([pattern]) => pattern.test(feature))?.[1] ?? 'star', color: harms ? '#ff8a75' : '#8fe0c8' })

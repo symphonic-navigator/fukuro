@@ -9,6 +9,7 @@ export {
   type ActionHandler, type AnyHandler, type Content, type ContentPack, type Handler, type Issue,
 } from './content.ts'
 export * from './containers.ts'
+export * from './control.ts'
 export { CORE } from './core.ts'
 export * from './devices.ts'
 export { DiceState, hopedDice, karmicDice, rollDie, scriptedDice, seededDice } from './dice.ts'

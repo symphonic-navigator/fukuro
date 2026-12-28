@@ -616,7 +616,7 @@ export const COMMANDS = {
     problem: (w, c) => firstProblem(
       w.state.encounter && w.state.encounter.winner === null ? 'a fight is already going on' : null,
       Object.keys(c.positions).every((id) => w.state.creatures[id]) ? null : 'someone in the list does not exist',
-      () => (new Set(Object.keys(c.positions).filter((id) => w.isUp(id)).map((id) => w.creature(id).side)).size < 2 ? 'a fight needs two sides' : null),
+      () => (new Set(Object.keys(c.positions).filter((id) => w.isUp(id)).map((id) => w.sideOf(id))).size < 2 ? 'a fight needs two sides' : null),
     ),
     run: (w, c) => combat.startCombat(w, c.positions, c.map, c.unaware, { enmity: c.enmity, first: c.first, fixtures: c.fixtures, coming: c.coming, together: c.together, partyCanDie: c.partyCanDie, place: c.place }),
   }),

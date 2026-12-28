@@ -1,0 +1,5 @@
+id: feature.remove-fear
+name: Fearless
+text: "+4 on saves against fear."
+kind: spell-effect
+modifiers: [{ stat: save.all, value: 4, type: morale, when: { tag: fear } }]
