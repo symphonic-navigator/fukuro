@@ -43,11 +43,17 @@ function areas(): ParentNode[] {
   const open = document.querySelector('[data-ui-window]')
   return open ? [open, ...document.querySelectorAll('[data-ui-beside]')] : [document]
 }
+const shows = (it: HTMLElement) => it.isConnected && it.closest('[data-ui-skip]') === null && it.checkVisibility({ visibilityProperty: true })
+const groupOf = (it: HTMLElement): string | undefined => it.closest<HTMLElement>('[data-ui-group]')?.dataset['uiGroup']
 const walkable = (roots: ParentNode[]): HTMLElement[] => roots.flatMap((root) => [...(root instanceof HTMLElement && root.matches(WALKABLE) ? [root] : []), ...root.querySelectorAll<HTMLElement>(WALKABLE)]).filter((it) => !it.closest('[data-ui-skip]') && it.checkVisibility({ visibilityProperty: true }))
 
 export class PadFocus {
   #on: HTMLElement | null = null
   #box: Box | null = null
+  /** The list the light was in: `data-ui-group`. */
+  #group: string | undefined
+  /** Where the light was before a question came up. */
+  #behind: { on: HTMLElement; box: Box | null; group: string | undefined } | null = null
   get element(): HTMLElement | null { return this.#on }
   /** What the marked button does, or why it can't. */
   get words(): { text: string; bad: boolean } | null {
@@ -59,15 +65,24 @@ export class PadFocus {
   static get asked(): HTMLElement | null { return [...document.querySelectorAll<HTMLElement>('dialog[open]')].at(-1) ?? document.querySelector<HTMLElement>('[role=alertdialog], [data-game-screen]:has(button)') }
 
   mark(element: HTMLElement | null): void {
+    if (!element) this.#behind = null
     if (element === this.#on) return
     this.#on?.removeAttribute(MARK)
     this.#on = element
     element?.setAttribute(MARK, '')
     element?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     this.#box = element?.getBoundingClientRect() ?? this.#box
+    if (element) this.#group = groupOf(element)
+  }
+  /** A question lies above everything: afterwards the light goes back to where it was. */
+  #aside(): void {
+    const { asked } = PadFocus
+    if (!asked) this.#behind = null
+    else if (!this.#behind && this.#on && !asked.contains(this.#on)) this.#behind = { on: this.#on, box: this.#box, group: this.#group }
   }
   /** Marks the first button that can be pressed inside the first of these places that has one. */
   enter(...places: string[]): boolean {
+    this.#aside()
     const roots = areas()
     for (const place of [...places, null]) {
       const inside = place === null ? roots : roots.flatMap((root) => [...(root instanceof Element && root.matches(place) ? [root] : []), ...root.querySelectorAll(place)])
@@ -83,15 +98,25 @@ export class PadFocus {
   /** React may have taken the marked button away, or a dialog lies above it: the closest one takes over. */
   keep(...places: string[]): void {
     const roots = areas()
-    if (this.#on?.isConnected && roots.some((root) => root.contains(this.#on)) && this.#on.checkVisibility({ visibilityProperty: true })) {
+    if (this.#behind && !PadFocus.asked) {
+      const { on, box, group } = this.#behind
+      this.#behind = null
+      if (shows(on) && roots.some((root) => root.contains(on))) this.mark(on)
+      else if (!this.#on || !shows(this.#on)) (this.#box = box, this.#group = group)
+    }
+    if (this.#on?.isConnected && roots.some((root) => root.contains(this.#on)) && shows(this.#on)) {
       this.#box = this.#on.getBoundingClientRect()
       return
     }
-    const all = walkable(roots)
+    // What went away was in a list: the light stays in it, as long as there is something.
+    const everything = walkable(roots)
+    const same = this.#group === undefined ? [] : everything.filter((it) => groupOf(it) === this.#group)
+    const all = same.length > 0 ? same : everything
     const old = this.#box
     const gone = this.#on
     this.#on = null
     gone?.removeAttribute(MARK)
+    this.#aside()
     if (PadFocus.asked || !old || all.length === 0) return void this.enter(...places)
     const far = (it: HTMLElement) => { const b = it.getBoundingClientRect(); return Math.hypot(b.left - old.left, b.top - old.top) }
     this.mark(all.reduce((a, b) => (far(b) < far(a) ? b : a)))
@@ -113,6 +138,55 @@ export class PadFocus {
     else if (it instanceof HTMLSelectElement || (it instanceof HTMLInputElement && it.type === 'range')) turn(it, 1, true)
     else it?.click()
   }
+}
+// ---- several things at once ----
+
+/** Marks something, or takes the mark away. Without `on` it changes to the other. What can be marked has `data-ui-mark`. */
+export function markPlace(it: Element | null | undefined, on?: boolean): void {
+  if (it instanceof HTMLElement && it.dataset['uiMark'] !== undefined && it.dataset['uiMark'] !== String(on)) it.dispatchEvent(new CustomEvent('ui-mark', { detail: on }))
+}
+/** A `ref` for a component that hears what controller, mouse and finger say to it: `ui-mark`, `ui-many`, `ui-turn`. */
+export const hears = (deeds: Partial<Record<'ui-mark' | 'ui-many' | 'ui-turn', ((detail: never) => void) | undefined>>) => (it: HTMLElement | null): (() => void) | undefined => {
+  if (!it) return undefined
+  const list = Object.entries(deeds).flatMap(([name, run]) => (run ? [[name, (event: Event) => (run as (detail: unknown) => void)((event as CustomEvent).detail ?? undefined)] as const] : []))
+  for (const [name, hear] of list) it.addEventListener(name, hear)
+  return () => { for (const [name, hear] of list) it.removeEventListener(name, hear) }
+}
+const LONG = 420
+/** The last thing somebody touched: Shift and a click mark everything between that and the next one. */
+let last: HTMLElement | null = null
+let finger = { timer: 0, long: false, x: 0, y: 0 }
+interface Touch { currentTarget: HTMLElement; pointerType: string; shiftKey: boolean; button: number; clientX: number; clientY: number }
+/** How mouse and finger mark things: the right button or Ctrl and a click, Shift and a click for a whole row, a long press with a finger. */
+export const picking = {
+  onContextMenu(event: { currentTarget: HTMLElement; preventDefault(): void }): void {
+    event.preventDefault()
+    // A long press has marked it already.
+    if (finger.long) return
+    last = event.currentTarget
+    markPlace(event.currentTarget)
+  },
+  onPointerDown({ currentTarget: it, pointerType, shiftKey, clientX: x, clientY: y }: Touch): void {
+    clearTimeout(finger.timer)
+    finger = { timer: 0, long: false, x, y }
+    if (pointerType !== 'touch') { if (!shiftKey) last = it; return }
+    finger.timer = window.setTimeout(() => { finger.long = true; last = it; markPlace(it) }, LONG)
+  },
+  onPointerMove({ clientX, clientY }: Pick<Touch, 'clientX' | 'clientY'>): void { if (Math.hypot(clientX - finger.x, clientY - finger.y) > 8) clearTimeout(finger.timer) },
+  onPointerUp(): void { clearTimeout(finger.timer) },
+  onPointerCancel(): void { clearTimeout(finger.timer) },
+}
+/** Whether a click was meant for marking. Then it has done that, and nothing else shall happen. */
+export function picks(event: { currentTarget: HTMLElement; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; detail: number }): boolean {
+  const it = event.currentTarget
+  if (finger.long) { finger.long = false; return true }
+  if (event.detail === 0) return false
+  if (event.ctrlKey || event.metaKey) { last = it; markPlace(it); return true }
+  if (!event.shiftKey) return false
+  const all = [...(it.closest('[data-ui-group]') ?? document).querySelectorAll<HTMLElement>('[data-ui-mark]:not([data-ui-skip])')]
+  const [to, from] = [all.indexOf(it), last ? all.indexOf(last) : -1]
+  for (const one of all.slice(Math.min(to, from < 0 ? to : from), Math.max(to, from) + 1)) markPlace(one, true)
+  return true
 }
 /** Whether left and right change this instead of leaving it: a slider, a list, and whatever has `data-ui-turn` and listens to `ui-turn`. */
 function turn(it: HTMLElement, by: 1 | -1, around = false): boolean {

@@ -5,8 +5,8 @@ import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import type { Shelf, Shop } from '@fukuro/story'
 import {
-  act, Atlas, beginFight, bids, buy, chestOf, coins, dropItems, endFight, filled, fits, groundOf, inspectScene, joinParty, load, lootState, measures, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, SceneSchema, sceneWorld, searched, sell,
-  settlePlaces, sortStacks, STASH, stacksOf, statesShown, storyHost, takeAll, tryOn, usesOf, wares, type StoryWorld,
+  act, Atlas, beginFight, bids, buy, chestOf, coins, dropItems, endFight, filled, fits, forSale, groundOf, inspectScene, joinParty, load, lootState, measures, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, quote, SceneSchema, sceneWorld, searched, sell,
+  settlePlaces, sortStacks, STASH, stacksOf, statesShown, storyHost, takeAll, trade, tryOn, usesOf, wares, type StoryWorld,
 } from '../src/index.ts'
 
 const content = loadRules()
@@ -251,6 +251,59 @@ describe('trade', () => {
     world = edit(world, (w) => { w.state.clock += 10 })
     expect(sword(world, s).left).toBe(2)
   })
+  describe('over the counter', () => {
+    const with_ = (money: number, ...items: string[]) => edit(set().world, (w) => { container(w, BAG).money = money; for (const item of items) addItem(w, { item }, { at: 'in', container: BAG }) })
+    const bid = (world: StoryWorld, name: string) => bids(world, deps, shop()).find((b) => b.name === name)!.key
+    it('counts both sides against each other before anybody moves a coin', () => {
+      // A greataxe is worth 20 gp and brings 10. Two longswords cost 15 each, and there are only 20 gp.
+      const world = with_(2000, 'item.greataxe')
+      const offer = { buys: [{ ...sword(world, shop()), count: 2 }], sells: [{ key: bid(world, 'Greataxe'), count: 1 }] }
+      expect(buy(world, deps, shop(), sword(world, shop()), 2)).toEqual({ ok: false, because: 'there is not enough money' })
+      // A longsword weighs 4 pounds, a greataxe 12.
+      expect(quote(world, deps, shop(), offer)).toMatchObject({ get: 3000, give: 1000, after: 0, weight: load(world, deps).now - 4, problem: null })
+      const done = trade(world, deps, shop(), offer)
+      if (!done.ok) throw new Error(done.because)
+      expect(moneyIn(done.world, BAG)).toBe(0)
+      expect(done.events.map((e) => [e.type, e['item'], e['count'], e['gold']])).toEqual([['sold', 'item.greataxe', 1, 10], ['bought', 'item.longsword', 2, 30]])
+      expect(names(done.world, 'merchant.smith')).toEqual([['Greataxe', 1]])
+      expect(names(done.world, BAG)).toContainEqual(['Longsword', 2])
+    })
+    it('does nothing at all if something of it is not possible', () => {
+      const world = with_(1000, 'item.dagger')
+      const offer = { buys: [{ ...sword(world, shop()), count: 1 }], sells: [{ key: bid(world, 'Dagger'), count: 1 }] }
+      // The dagger brings 1 gp.
+      expect(quote(world, deps, shop(), offer)).toMatchObject({ after: -400, problem: 'money' })
+      expect(trade(world, deps, shop(), offer)).toEqual({ ok: false, because: 'there is not enough money' })
+      expect(trade(world, deps, shop(), { buys: [], sells: [{ key: bid(world, 'Dagger'), count: 9 }] })).toEqual({ ok: false, because: 'there are not that many' })
+      expect(trade(world, deps, shop(), { buys: [], sells: [] })).toEqual({ ok: false, because: 'nothing lies on the counter' })
+    })
+    it('looks at the weight after both sides have their things', () => {
+      const plate = shop({ shelf: [entry({ id: 'plate', item: 'item.full-plate' })] })
+      let world = with_(10_000_000)
+      const room = fits(world, deps, 50)
+      world = edit(world, (w) => { for (let i = 0; i < room; i++) addItem(w, { item: 'item.full-plate' }, { at: 'in', container: BAG }) })
+      const more = { ...wares(world, deps, plate)[0]!, count: 1 }
+      expect(quote(world, deps, plate, { buys: [more], sells: [] }).problem).toBe('weight')
+      const old = bids(world, deps, plate).find((b) => b.name === 'Full Plate')!.key
+      expect(trade(world, deps, plate, { buys: [more], sells: [{ key: old, count: 1 }] }).ok).toBe(true)
+      // Whoever carries too much already can still get rid of something.
+      const heavy = edit(world, (w) => { for (let i = 0; i < 3; i++) addItem(w, { item: 'item.full-plate' }, { at: 'in', container: BAG }) })
+      expect(quote(heavy, deps, plate, { buys: [more], sells: [{ key: old, count: 2 }] }).problem).toBeNull()
+    })
+  })
+  it('remembers what is for sale until it is gone', () => {
+    let world = edit(rich(), (w) => { for (let i = 0; i < 2; i++) addItem(w, { item: 'item.greataxe' }, { at: 'in', container: BAG }) })
+    const { key } = bids(world, deps, shop()).find((b) => b.name === 'Greataxe')!
+    world = forSale(world, [key], true)
+    expect(world.sale).toEqual([key])
+    expect(forSale(world, [key], false).sale).toEqual([])
+    expect((JSON.parse(JSON.stringify(world)) as StoryWorld).sale).toEqual([key])
+    world = must(sell(world, deps, shop(), key, 1)).world
+    expect(world.sale).toEqual([key])
+    expect(must(sell(world, deps, shop(), key, 1)).world.sale).toEqual([])
+    const home = moveItems(world, deps, STASH, itemsIn(world.game, BAG).filter((i) => i.base === 'item.greataxe').map((i) => i.id))
+    expect(home.ok && home.world.sale).toEqual([])
+  })
   it('refuses what cannot be paid, carried or sold', () => {
     const { world } = set()
     expect(buy(world, deps, shop(), { key: wares(world, deps, shop())[1]!.key, entry: 'fine' })).toEqual({ ok: false, because: 'there is not enough money' })
@@ -272,7 +325,9 @@ describe('the story and money', () => {
   it('finds real things in the stash of older saves', () => {
     const { world } = set()
     const old = { ...(host.save(world) as Record<string, unknown>), stash: { 'item.greatsword': 2 } }
+    delete old['sale' as never]
     const loaded = host.load(old as never)
+    expect(loaded.sale).toEqual([])
     expect(itemsIn(loaded.game, STASH)).toHaveLength(2)
     expect('stash' in loaded).toBe(false)
   })

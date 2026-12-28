@@ -28,10 +28,17 @@ Use this when a button should do something new, or when a new page or dialog nee
    | `data-deed="Sleep"` | What A does while the light is on it. Empty: nothing, and the line says nothing |
    | `data-ui-start`, in dialogs `data-first` | Here the light begins |
    | `data-about="…"`, `data-ability="…"` | Is chosen in `desk.chosen` as soon as the light is on it |
+   | `data-ui-mark="false"`, `"true"` | X marks it or takes the mark away, X held and a direction marks all it passes. The element hears `ui-mark` with `true`, `false`, or nothing for "the other way". `data-ui-mark-words` says it differently |
+   | `data-ui-many` | A held asks how many. The element hears `ui-many` |
+   | `data-ui-group="bag"` | A list the light does not leave on its own when the thing under it goes away. Shift and a click mark a range in it |
+   | `data-ui-stick` | The right stick, left and right, turns this one from wherever the light is |
+   | `data-ui-scroll` | The right stick, up and down, scrolls this one first |
    | `data-ui-turn` | Left and right change a value. `Choice` from `@fukuro/ui` does all of it |
    | `data-ui-skip` | The light passes by. For what has a button of its own already |
    | `data-ui-window="…"` | On the outermost element: this window is open, and only its buttons count |
    | `data-ui-beside` | On something outside of it that may be reached as well |
+
+   In React `ref={hears({ 'ui-mark': (on) => … })}` listens to them, and `{...picking}` with `if (picks(event)) return` in the click lets the mouse (right button, Ctrl, Shift) and a finger (long touch) mark too. `ItemSlot` does all of it with `onMark` and `onMany`. `gui/Sieve.tsx` is the line for kinds and order, `gui/Asking.tsx` has the questions `Choose` and `Dial`.
 
    Elements with `role="tab"` in a dialog are turned with LB and RB, without any more markup.
 2. For the road or a fight, decide where it counts. Each place has a method in `pilot.ts` that returns a layer: `#roam`, `#table` (a fight), `#bar`, `#page`, `#mapped`, `#goods`, `#talk`, `#buttons`, `#editing`. Layers lie on each other; the topmost one that knows a button wins.
@@ -41,7 +48,7 @@ Use this when a button should do something new, or when a new page or dialog nee
    ```ts
    rs: { words: '5-foot step', quiet: true, run: () => commander!.arm({ kind: 'step' }) },
    ```
-4. For something on a long press, add `hold`. Then `run` waits until the button is let go early. With empty `words` only the long press is shown:
+4. For something on a long press, add `hold`. Then `run` waits until the button is let go early. With empty `words` only the long press is shown. `keys: 'N'` in `hold` says which key does it on a keyboard, if it is not the button's own key held:
 
    <!-- from: apps/studio/src/pad/pilot.ts -->
    ```ts
@@ -61,12 +68,13 @@ Use this when a button should do something new, or when a new page or dialog nee
 
 - `npx vitest run packages/ui/test/deeds.test.ts packages/ui/test/keypad.test.ts apps/studio/test/pad.test.ts apps/studio/test/orders.test.ts` passes: layers, long presses, hints, keys, orders.
 - In the Studio, press the button. The line at the bottom must show its words before you press it.
-- Without a controller: arrows move the light, Enter is A, Esc is B, X and Y are themselves, C is the right stick, Q and E are LB and RB, Tab is RT. On the road O held is LT held.
+- Without a controller: arrows move the light, Enter is A, Esc is B, X and Y are themselves, C is the right stick, Q and E are LB and RB, Tab is RT. Shift with the arrows marks, N asks how many, Z takes a deal back. On the road O held is LT held.
 
 ## Pitfalls
 
-- A button means the same everywhere: A does, B goes back, X is the second deed, Y ends or sends off, on the cross down sneaks, left points and the rest goes to the row of skills, shoulders turn pages, triggers go from hero to hero, and held they open a wheel: left the party, right the menu. Don't break that for a single screen.
+- A button means the same everywhere: A does, B goes back, X is the second deed, in a list "this one as well", Y ends or sends off, in a list "all of it together", on the cross down sneaks, left points and the rest goes to the row of skills, shoulders turn pages, triggers go from hero to hero, and held they open a wheel: left the party, right the menu. Don't break that for a single screen.
 - `run` and `hold` on the same button must not harm each other: whoever lets go too early gets `run`.
 - The tables are built anew in every frame. Keep them free of slow work.
 - A list that can run empty needs something the light can stay on, as `data-bare` in `gui/Goods.tsx`. Otherwise it jumps to the closest button, and the next A does something nobody meant.
+- B goes back one step only: first the marks, then the window. After a question the light returns to where it was; `role="alertdialog"` is what makes a question.
 - Two buttons with the same `data-ui-key` in one window: the last one in the markup wins.

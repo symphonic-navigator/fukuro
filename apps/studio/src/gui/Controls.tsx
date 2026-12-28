@@ -3,10 +3,10 @@ import { Cap, type Control } from '@fukuro/ui'
 import type { Studio } from '../studio.ts'
 
 export const BUTTONS: { on: Control[]; what: string; keys: string }[] = [
-  { on: ['a'], what: 'Do it: talk, open, walk there, strike, press', keys: 'Click, Enter' },
+  { on: ['a'], what: 'Do it: talk, open, walk there, strike, press. Hold it on several things: how many', keys: 'Click, Enter' },
   { on: ['b'], what: 'Never mind, back, close', keys: 'Esc' },
-  { on: ['x'], what: 'Attack somebody. Hold it: the wheel of skills', keys: 'X, hold C' },
-  { on: ['y'], what: 'Skip what is playing. Hold it in a fight: end the turn', keys: 'Space' },
+  { on: ['x'], what: 'Attack somebody. Hold it: the wheel of skills. In the bag, a chest or a shop: mark it. Hold it and move: mark a row', keys: 'X, hold C' },
+  { on: ['y'], what: 'Skip what is playing. Before a chest: take all. In a window: all that is marked, or shake on the deal. Hold it in a fight: end the turn', keys: 'Space, Y' },
   { on: ['lb', 'rb'], what: 'The next one to talk to or to use. In a fight another skill, in the book another page', keys: 'Q, E' },
   { on: ['lt', 'rt'], what: 'Another hero', keys: 'Tab' },
   { on: ['lt'], what: 'Hold it: the wheel of orders for the whole party. In a fight, the wheel of heroes', keys: 'Hold O' },
@@ -14,13 +14,13 @@ export const BUTTONS: { on: Control[]; what: string; keys: string }[] = [
   { on: ['back'], what: 'The map. In a fight, what happened so far', keys: 'M, L' },
   { on: ['start'], what: 'Pause', keys: 'Esc' },
   { on: ['left-stick'], what: 'Walk, point, move the light, choose from a wheel', keys: 'Arrows' },
-  { on: ['right-stick'], what: 'Turn the camera, come closer. In a window: scroll', keys: 'Ctrl + drag, wheel' },
+  { on: ['right-stick'], what: 'Turn the camera, come closer. In a window: scroll, and another kind of things', keys: 'Ctrl + drag, wheel' },
   { on: ['down'], what: 'Sneak, or walk upright again', keys: 'V' },
   { on: ['left', 'ls'], what: 'Point instead of walking, and walk again', keys: 'Mouse' },
   { on: ['up', 'right'], what: 'Into the row of skills', keys: '1 to 0' },
   { on: ['dpad'], what: 'In a fight, left and right: another target. Up and down: into the row of skills', keys: '1 to 0' },
   { on: ['ls'], what: 'In a fight: back to whoever acts', keys: 'F' },
-  { on: ['rs'], what: 'Back to the party. In a fight: a 5-foot step', keys: 'Shift + click' },
+  { on: ['rs'], what: 'Back to the party. In a fight: a 5-foot step. In the bag: for sale', keys: 'Shift + click' },
 ]
 export function Controls({ studio }: { studio: Studio }) {
   return (

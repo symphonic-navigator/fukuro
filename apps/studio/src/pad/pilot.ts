@@ -2,13 +2,13 @@
 // What a button does stands in the tables of deeds below, and the line at the bottom of the screen is made from them. A page of the book or a dialog adds
 // buttons of its own with `data-ui-key` in its markup: docs/cookbook/add-a-controller-button.md.
 import type { Hit, Stage } from '@fukuro/render'
-import { DeedRunner, hintsOf, isField, keyed, KeyPad, PadFocus, PadReader, resolve, together, wheelIndex, type Control, type Deeds, type Layer, type PadState, type RawPad } from '@fukuro/ui'
+import { type Deed, DeedRunner, hintsOf, isField, keyed, KeyPad, markPlace, PadFocus, PadReader, resolve, together, wheelIndex, type Control, type Deeds, type Layer, type PadState, type RawPad } from '@fukuro/ui'
 import { goTo, openChapter, toggle, turnPage, type ChapterId } from '../game/book.ts'
 import { WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
 import { pickWheel } from '../game/menu.ts'
 import type { Studio } from '../studio.ts'
 import type { Atlas } from '../story/atlas.ts'
-import type { Counter, Side } from '../story/goods.ts'
+import type { Counter } from '../story/goods.ts'
 import { useWords, type Tale } from '../story/tale.ts'
 import { drawn, follow, glide, neighbour, settle, type Spot } from './steer.ts'
 
@@ -20,6 +20,10 @@ const GLIDE = 0.42
 const STARTLED = 0.3
 /** How long a trigger is held until its wheel opens. */
 const WHEEL = 0.22
+/** How long X is held until it marks a row, and A until it asks how many. */
+const LONGER = 0.28
+/** How often the right stick goes on to the next kind while it is held. */
+const AGAIN = 0.42
 /** A wheel that was only tapped open stays, so that nobody has to hold it. */
 const TAPPED = 0.3
 const BAR = '[data-pad=bar]'
@@ -58,6 +62,10 @@ export class Pilot {
   /** How high the ground below the pointer is: on a bridge or below it. */
   #height = 0
   #dragging = false
+  /** X is held: what the light passes is marked, or unmarked. */
+  #sweep: boolean | null = null
+  /** Until the right stick turns something again. */
+  #turned = 0
   #before = { turn: '', armed: 'null', page: null as string | null, popped: null as Element | null, mode: '', carried: false }
 
   constructor(studio: Studio, stage: Stage) {
@@ -156,8 +164,14 @@ export class Pilot {
       if (right.y) camera.zoom(Math.exp(right.y * ZOOM * dt))
       return
     }
+    this.#turned = Math.max(0, right.x === 0 ? 0 : this.#turned - dt)
     if (!right.x && !right.y) return
     const asked = PadFocus.asked
+    const kinds = asked ? null : document.querySelector(`${WINDOW} [data-ui-stick]`)
+    if (kinds && Math.abs(right.x) > Math.max(0.6, Math.abs(right.y))) {
+      if (this.#turned === 0) (this.#turned = AGAIN, kinds.dispatchEvent(new CustomEvent('ui-turn', { detail: right.x < 0 ? -1 : 1 })))
+      return
+    }
     const area = (asked?.dataset['story'] ? asked.closest('[role=region]') : asked) ?? document.querySelector(WINDOW) ?? this.#focus.element?.closest('aside')
     if (area) return void this.#scroller(area)?.scrollBy(0, right.y * dt * 900)
     if (right.x) camera.rotate(right.x * TURN * dt, 0)
@@ -169,7 +183,7 @@ export class Pilot {
   /** The light scrolls the list it is in by itself. So the stick is for what stands beside it, if there is more to read. */
   #scroller(area: Element): Element | null {
     const long = [area, ...area.querySelectorAll('*')].filter((it) => it.scrollHeight > it.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(it).overflowY))
-    return long.find((it) => !it.contains(this.#focus.element)) ?? long[0] ?? null
+    return long.find((it) => it.matches('[data-ui-scroll]')) ?? long.find((it) => !it.contains(this.#focus.element)) ?? long[0] ?? null
   }
 
   /** The map: the left stick moves the pointer, and the view comes along. The right one comes closer. */
@@ -326,7 +340,7 @@ export class Pilot {
       b: { words: tale.armed || deed || this.#picked ? 'Never mind' : '', run: () => { tale.cancel(); if (!tale.deed) this.#home(tale) } },
       x: { words: tale.armed || deed ? '' : 'Attack', run: () => tale.arm(), hold: { words: 'Skills', after: WHEEL, run: wheel('skills') } },
       left: { words: '', quiet: true, run: () => this.#changeStick(tale) }, up: enter, right: enter, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', quiet: full, run: () => tale.sneak() },
-      y: deed && deed.chosen.length > 0 ? { words: 'Do it', run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound() } : { words: tale.busy || tale.walking ? 'Skip' : '', run: () => tale.skip() },
+      y: deed && deed.chosen.length > 0 ? { words: 'Do it', run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound() } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.canTakeAll(this.#hit) ? 'Take all' : '', run: () => { const hit = this.#hit; this.#picked = null; void tale.takeAll(hit) } },
       lb: next(-1), rb: next(1),
       lt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(-1), hold: { words: 'Orders', after: WHEEL, run: wheel('orders') } },
       rt: { words: desk.party.length > 1 ? 'Other hero' : '', run: () => desk.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
@@ -357,7 +371,17 @@ export class Pilot {
     for (const { control, words, press } of keyed(area)) deeds[control] = { words, run: () => { if (this.#calm === 0) press() } }
     const deed = this.#focus.element?.dataset['deed']
     if (deed !== undefined) deeds['a'] = { words: deed, run: () => { if (this.#calm === 0) this.#focus.press() } }
+    Object.assign(deeds, this.#several(deeds['a']))
     if (this.#focus.element?.matches('[data-ui-turn], select, input[type=range]')) deeds['dpad'] = { words: 'Choose, change' }
+    return deeds
+  }
+  /** What lies in a list and can go together: X marks it, X held marks a row, A held asks how many. */
+  #several(press: Deed | undefined): Deeds {
+    const { element: on } = this.#focus
+    const deeds: Deeds = {}
+    const { uiMark: marked, uiMarkWords: words, uiMany: many } = on?.dataset ?? {}
+    if (marked !== undefined) deeds['x'] = { words: words ?? (marked === 'true' ? 'Unmark' : 'Mark'), run: () => { if (this.#calm === 0) markPlace(on) }, hold: { words: 'Mark a row', keys: '⇧ + ← ↑ ↓ →', after: LONGER, run: () => { this.#sweep = marked !== 'true'; markPlace(on, this.#sweep) } } }
+    if (many !== undefined && press) deeds['a'] = { ...press, hold: { words: 'How many', keys: 'N', after: LONGER, run: () => on!.dispatchEvent(new CustomEvent('ui-many')) } }
     return deeds
   }
   /** A page of the book. */
@@ -373,20 +397,23 @@ export class Pilot {
       ...this.#own(document.querySelector(WINDOW)),
     }
     if (desk.carried) deeds['b'] = { words: 'Put back', run: () => void desk.lay(null) }
+    else if (chapter === 'gear' && desk.pack.picks.length > 0) deeds['b'] = { words: 'Drop the marks', run: () => desk.setPack({ picks: [] }) }
     else if (desk.page === 'level') deeds['b'] = { words: 'Back', run: () => desk.open('hero') }
     return { name: chapter, deeds, stops: true }
   }
-  /** The bag, and what lies beside it. */
+  /** The bag, and what lies beside it. What Y, the right stick and View do stands in the markup. */
   #goods(goods: Counter): Layer {
-    const on = this.#focus.element?.closest<HTMLElement>('[data-side]')?.dataset['side']
-    const side: Side = on === 'there' ? 'there' : 'bag'
-    const cross = (to: Side) => ({ words: 'Other side', run: () => void this.#focus.enter(`[data-side=${to}] .goods-list`, `[data-side=${to}]`) })
-    const sift = (way: 1 | -1) => ({ words: 'Kind', run: () => goods.sift(side, way) })
+    const desk = this.#studio.desk!
+    const cross = (to: 'there' | 'bag') => ({ words: 'Other side', run: () => {
+      goods.face(to)
+      // A small screen shows only one side: it has to be drawn first.
+      requestAnimationFrame(() => { if (this.#studio.pad.active) this.#enter(`[data-ui-group=${to}] .goods-list`, `[data-ui-group=${to}]`) })
+    } })
+    const hero = (way: 1 | -1) => ({ words: desk.party.length > 1 ? 'Hero' : '', quiet: true, run: () => desk.next(way) })
     return { name: 'goods', stops: true, deeds: {
-      ...nothing, 'left-stick': { words: '', quiet: true }, dpad: { words: 'Choose' }, a: { words: 'Press', run: () => { if (this.#calm === 0) this.#focus.press() } },
-      b: { words: goods.beside.kind === 'shop' ? 'Leave' : 'Close', run: () => goods.close() }, x: { words: 'Order', run: () => goods.resort(side) },
-      y: goods.beside.kind === 'shop' ? { words: goods.canUndo ? 'Undo' : '', run: () => goods.undo() } : { words: goods.canTakeAll ? 'Take all' : '', run: () => { if (goods.canTakeAll) goods.takeAll() } },
-      lb: cross('there'), rb: cross('bag'), lt: sift(-1), rt: sift(1), ls: { words: '' }, rs: { words: '' }, back: { words: '' }, ...this.#own(document.querySelector(WINDOW)),
+      ...nothing, 'left-stick': { words: '', quiet: true }, 'right-stick': { words: 'Kind', quiet: true }, dpad: { words: 'Choose' }, a: { words: 'Press', run: () => { if (this.#calm === 0) this.#focus.press() } }, x: { words: '' }, y: { words: '' },
+      b: { words: goods.marks.ids.length > 0 ? 'Drop the marks' : goods.trades ? 'Leave' : 'Close', run: () => goods.leave() },
+      lb: cross('there'), rb: cross('bag'), lt: hero(-1), rt: hero(1), ls: { words: '' }, rs: { words: '' }, back: { words: '' }, ...this.#own(document.querySelector(WINDOW)),
     } }
   }
   /** Answers in a conversation. */
@@ -527,7 +554,15 @@ export class Pilot {
   }
   #walk(now: PadState): void {
     this.#focus.keep('[data-first]', '[data-ui-start]', ENDING, BAR)
-    if (now.nav) this.#focus.move(now.nav)
+    if (!now.held.has('x')) this.#sweep = null
+    if (now.nav) {
+      const { element: from } = this.#focus
+      const mark = this.#sweep ?? (this.#byKeys && this.keys.shift ? true : null)
+      if (mark !== null) markPlace(from, mark)
+      this.#focus.move(now.nav)
+      const { element: to } = this.#focus
+      if (mark !== null && to !== from && to?.closest('[data-ui-group]') === from?.closest('[data-ui-group]')) markPlace(to, mark)
+    }
     this.#write()
     const about = this.#focus.element?.dataset['ability'] ?? this.#focus.element?.dataset['about']
     if (about) this.#studio.desk?.choose(about)

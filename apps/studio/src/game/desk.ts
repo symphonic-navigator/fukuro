@@ -1,6 +1,6 @@
 // What the player has in front of them during a fight: the party, the skill bars, the open page, and what is being carried.
 // Knows nothing about React and nothing about pixels, so mouse, keys and controller all go through here.
-import { clearSlot, defaultBar, freeSlot, keyOf, putInBar, WHEEL_SIZE, type Ability, type Bar, type Category, type Shortcut } from '@fukuro/crpg'
+import { clearSlot, defaultBar, freeSlot, keyOf, putInBar, WHEEL_SIZE, type Ability, type Bar, type Category, type Shortcut, type Sort } from '@fukuro/crpg'
 import type { LevelUp } from '@fukuro/rules'
 import type { Press } from '@fukuro/ui'
 import type { Commander } from './commander.ts'
@@ -31,6 +31,9 @@ export interface Road {
   forgetDeed(): void
 }
 
+export interface Pack { sort: Sort; turned: boolean; picks: readonly string[]; /** How many of a stack? */ asking: { key: string; n: number; most: number } | null; /** What else can be done with it. */ more: boolean }
+const PACK: Pack = { sort: 'category', turned: false, picks: [], asking: null, more: false }
+
 export class Desk {
   readonly commander: Commander
   /** Set while a story is played. */
@@ -59,6 +62,8 @@ export class Desk {
   ready: number | null = null
   /** What the bag shows: one kind of things, or all. */
   kind: Category | null = null
+  /** How the bag is sorted, what is picked in it to go together, by the keys of the stacks, and what is asked about it. */
+  pack: Pack = PACK
   /** Why something didn't work, until something else happens. */
   complaint: string | null = null
   #auto = new Map<string, { bar: Bar; known: Set<string> }>()
@@ -233,6 +238,12 @@ export class Desk {
     this.kind = kind
     this.#changed()
   }
+  setPack(part: Partial<Pack>): void {
+    this.pack = { ...this.pack, ...part }
+    this.#changed()
+  }
+  /** Picks a stack of the bag to go with others, or lets it go. */
+  pick(key: string, on = !this.pack.picks.includes(key)): void { this.setPack({ picks: on ? [...new Set([...this.pack.picks, key])] : this.pack.picks.filter((it) => it !== key) }) }
   /** The next or the last thing of the wheel that is possible now. Between them stands the plain blow. */
   turnSkill(way: 1 | -1): void {
     const { commander, selected } = this
@@ -281,6 +292,7 @@ export class Desk {
     this.page = page
     this.chosen = chosen
     this.marked = null
+    this.pack = { ...this.pack, picks: [], asking: null, more: false }
     if (page !== 'level') this.#last = page
     this.#changed()
   }
@@ -295,6 +307,7 @@ export class Desk {
     this.held = null
     this.chosen = null
     this.marked = null
+    this.pack = { ...this.pack, picks: [], asking: null, more: false }
     this.#changed()
     return true
   }

@@ -74,6 +74,16 @@ Use this when somebody shall buy and sell, with prices of their own, or with goo
 
 5. Money outside of a shop: `{ do: earn, with: { gold: 50 } }`, `{ do: pay, with: { gold: 5 } }`, and the condition `{ fact: money, of: main, at-least: 5 }`. Deals can be asked for: `{ happened: bought, with: { item: item.horn-powder } }`, and `sold` in the same way.
 
+6. In code, a deal is one thing: everything on the counter, both ways, or nothing. What the party sells pays for what it buys, and makes room for it.
+
+   ```ts
+   const offer = { buys: [{ key, entry, count: 2 }], sells: [{ key: mine, count: 1 }] }
+   quote(world, deps, shop, offer)   // { get, give, after, weight, because }: the sums, and why not
+   trade(world, deps, shop, offer)   // the new world, one event for each thing, and the price
+   ```
+
+   The player lays things on the counter (A one, X the whole stack), sees the price and the purse after it, and nothing changes hands before **Shake on it** (Y). What is marked “for sale” in the bag goes on the counter with one press.
+
 `stories/tavern/shop.yaml` is a complete example: beer once the rats are gone, for nothing once the house pays.
 
 ## Check

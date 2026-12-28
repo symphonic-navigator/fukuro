@@ -1,9 +1,10 @@
 // What a hero wears, and what the bag of the party holds. Pointing at a thing in the bag tries it on: the figure wears it and the numbers move, before anything is done.
 // What is worn already stays on the figure. A click keeps a thing in view, a double click or the button on the card does something with it.
-import { CATEGORIES, filled, measures, placeFor, sortStacks, stacksOf, type Category, type Measure } from '@fukuro/crpg'
+// Several things of the bag can go together, as in a chest: X or the right mouse button marks them, Y says what else can be done.
+import { filled, measures, placeFor, sortStacks, stacksOf, type Measure, type Stack } from '@fukuro/crpg'
 import { BAG, look, slotsFor, whyNot, type AnyCommand, type GameState, type ItemState, type Slot } from '@fukuro/rules'
 import { Booth } from '@fukuro/render'
-import { Glyph, ItemSlot, Plank, Portrait, type GlyphName, type Press } from '@fukuro/ui'
+import { ItemSigns, ItemSlot, Plank, Portrait, type ItemSlotProps, type Press } from '@fukuro/ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Held } from '../game/desk.ts'
 import { PLACE_GLYPHS } from '../game/item-looks.ts'
@@ -12,14 +13,15 @@ import { catalog, content, drawing, type Studio } from '../studio.ts'
 import { changesFor, ItemCard, ItemTile, likeOf, nameOfItem, takeItem } from '../ui/item.tsx'
 import { SLOT_NAMES } from '../ui/items.ts'
 import { personOf, pictureOf } from '../ui/people.tsx'
+import { Choose, Dial } from './Asking.tsx'
 import type { PageProps } from './Book.tsx'
 import { Foot } from './parts.tsx'
+import { Sieve } from './Sieve.tsx'
 import { Who } from './Who.tsx'
 
 const LEFT: Slot[] = ['head', 'neck', 'cloak', 'armor', 'main-hand']
 const RIGHT: Slot[] = ['hands', 'belt', 'ring-1', 'ring-2', 'off-hand']
 const BELOW: Slot[] = ['feet']
-export const KIND_GLYPHS: Record<Category, GlyphName> = { weapons: 'sword', armor: 'shield', worn: 'star', usable: 'potion', quest: 'scroll', other: 'bag' }
 const SHOWN = ['ac', 'attack', 'damage', 'speed', 'hp', 'save.fort', 'save.ref', 'save.will']
 /** The backpack always shows some room. */
 const ROOM = 20
@@ -32,12 +34,16 @@ export function GearPage({ studio, id }: PageProps) {
   const ours = state.party.some((m) => m.creature === id)
   // What the party carries lies in one bag. The same things lie on top of each other.
   const inBag = (i: ItemState) => (i.where.at === 'in' ? i.where.container === BAG && ours : i.where.at === 'carried' && i.where.creature === id)
-  const all = stacksOf({ content }, items.filter(inBag))
+  const { tale } = studio
+  const all = stacksOf({ content, ...(tale ? { quest: (base: string) => tale.keeps(base) !== null && !tale.fighting } : {}) }, items.filter(inBag))
   const kinds = filled(all)
   const kind = desk.kind !== null && kinds.has(desk.kind) ? desk.kind : null
-  const stacks = sortStacks(all, 'category').filter((s) => kind === null || s.category === kind)
+  const { sort, turned, asking, more } = desk.pack
+  const stacks = sortStacks(all, sort, turned)
   const carried = stacks.map((s) => state.items[s.items.find((it) => it === desk.chosen) ?? s.items[0]!]!)
-  const countOf = (i: ItemState) => stacks.find((s) => s.items.includes(i.id))!.count
+  const stackOf = (i: ItemState) => stacks.find((s) => s.items.includes(i.id)) ?? null
+  // Things may have gone since they were marked.
+  const picked = stacks.filter((s) => desk.pack.picks.includes(s.key))
   const here = state.encounter?.positions[id]
   const lying = items.filter((i) => here && i.where.at === 'ground' && i.where.point && Math.max(Math.abs(i.where.point.x - here.x), Math.abs(i.where.point.y - here.y)) <= 2)
 
@@ -67,7 +73,11 @@ export function GearPage({ studio, id }: PageProps) {
     const problem = problemOf(command) ?? studio.dress(command!)
     if (problem) desk.complain(`Not possible: ${problem}.`)
   }
-  const press = (i: ItemState) => (how: Press) => { if (desk.does(how, i.id)) run(commandFor(i)); else desk.mark(i.id) }
+  const press = (i: ItemState) => (how: Press) => {
+    if (!desk.does(how, i.id)) return desk.mark(i.id)
+    if (picked.length > 1 && picked.some((s) => s.items.includes(i.id))) desk.setPack({ more: true })
+    else run(commandFor(i))
+  }
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(leaving.current), [])
   /** Tiles may also move under a mouse that lies still while somebody plays with a controller. */
@@ -93,10 +103,10 @@ export function GearPage({ studio, id }: PageProps) {
     return () => { desk.itemPlaces.delete('worn'); desk.itemPlaces.delete('bag') }
   })
 
-  const tile = (i: ItemState, place: string, extra: { label?: string; start?: boolean; count?: number } = {}) => (
+  const tile = (i: ItemState, place: string, extra: Partial<Omit<ItemSlotProps, 'name'>> & { skip?: boolean } = {}) => (
     <ItemTile
-      key={i.id} item={likeOf(i)} place={place} about={i.id} deed={wordsFor(i)} chosen={i.id === chosen} wanting={desk.welcomes(place)} problem={problemOf(commandFor(i))} {...extra}
-      shade={desk.held?.id === i.id || (emptySlot !== null && place === 'bag' && !slotsOf(i).includes(emptySlot))} onPress={press(i)} onLook={point(i.id)} onTake={(e) => takeItem(desk, e, heldOf(i, place))}
+      key={i.id} item={likeOf(i)} place={place} about={i.id} deed={wordsFor(i)} chosen={i.id === chosen} wanting={desk.welcomes(place)} problem={problemOf(commandFor(i))}
+      shade={desk.held?.id === i.id || (emptySlot !== null && place === 'bag' && !slotsOf(i).includes(emptySlot))} onPress={press(i)} onLook={point(i.id)} onTake={(e) => takeItem(desk, e, heldOf(i, place))} {...extra}
     />
   )
   const slot = (it: Slot) => {
@@ -111,10 +121,31 @@ export function GearPage({ studio, id }: PageProps) {
   const whereOf = ({ where }: ItemState) => (where.at === 'worn' ? `${state.creatures[id]!.name} ${where.slot.endsWith('hand') ? 'holds' : 'wears'} it: ${SLOT_NAMES[where.slot].toLowerCase()}.` : where.at === 'ground' ? 'On the ground, close by.' : ours ? 'In the bag of the party.' : 'In the backpack.')
   const problem = item ? problemOf(commandFor(item)) : null
   const second = item && inBag(item) && slotsOf(item).length > 1 ? slotsOf(item).find((s) => s !== best(item))! : null
-  // In the story things can be left behind. In a fight nobody has time for that.
-  const { tale } = studio
+  // In the story things can be left behind or put aside for a merchant. In a fight nobody has time for that.
   const purse = tale?.purse
-  const leave = item && ours && inBag(item) && tale && !tale.fighting ? () => { const no = tale.putDown(stacks.find((s) => s.items.includes(item.id))?.items ?? [item.id]); if (no) desk.complain(`Not possible: ${no}.`) } : null
+  const calm = tale && !tale.fighting && ours ? tale : null
+  const lies = item && inBag(item) ? stackOf(item) : null
+  /** What is meant: the marked things, or else the one that is pointed at. */
+  const meant: Stack[] = picked.length > 0 ? picked : lies ? [lies] : []
+  const keeps = calm ? meant.map((s) => calm.keeps(s.spec.item)).find((it) => it !== null) ?? null : null
+  const putDown = (things: string[]) => {
+    const no = calm?.putDown(things)
+    desk.setPack({ more: false, asking: null, picks: [] })
+    if (no) desk.complain(`Not possible: ${no}.`)
+  }
+  const isForSale = meant.length > 0 && meant.every((s) => calm?.sale.includes(s.key))
+  const sell = () => {
+    const no = calm?.forSale(meant.map((s) => s.key))
+    desk.setPack({ more: false, picks: [] })
+    if (no) desk.complain(no)
+  }
+  const down = () => {
+    const [only] = meant
+    if (meant.length === 1 && only!.count > 1 && picked.length === 0) desk.setPack({ more: false, asking: { key: only!.key, n: 1, most: only!.count } })
+    else putDown(meant.flatMap((s) => s.items))
+  }
+  const asked = asking && stacks.find((s) => s.key === asking.key)
+  const these = picked.length > 1 ? `With these ${picked.length}…` : 'More…'
   const pounds = (n: number) => `${Math.round(n * 10) / 10}`
   return (
     <div className="g-page" data-page="gear">
@@ -129,17 +160,22 @@ export function GearPage({ studio, id }: PageProps) {
         <Strip now={now} then={trial ? measures(trial, content, id) : now} />
       </section>
       <section className="g-bag" data-item-place="bag" data-wanting={desk.welcomes('bag') || undefined}>
-        <div className="g-kinds" role="group" aria-label="Show" data-ui-skip>
-          <button type="button" tabIndex={-1} data-on={kind === null || undefined} onClick={() => desk.sift(null)}>All</button>
-          {CATEGORIES.map((c) => <button key={c.id} type="button" tabIndex={-1} data-on={kind === c.id || undefined} disabled={!kinds.has(c.id)} title={c.name} aria-label={c.name} onClick={() => desk.sift(kind === c.id ? null : c.id)}><Glyph name={KIND_GLYPHS[c.id]} size={22} />{kind === c.id && c.name}</button>)}
-          <button type="button" hidden data-ui-key="x" data-ui-words="Kind" onClick={() => { const list = [null, ...CATEGORIES.map((c) => c.id).filter((c) => kinds.has(c))]; desk.sift(list[(list.indexOf(kind) + 1) % list.length]!) }} />
-        </div>
-        <div className="g-tiles">
-          {carried.map((i, n) => tile(i, 'bag', { start: item ? i.id === chosen : n === 0, ...(countOf(i) > 1 ? { count: countOf(i) } : {}) }))}
+        <Sieve kinds={kinds} view={{ kind, sort, turned }} onLook={({ kind: to, ...how }) => { if (to !== undefined) desk.sift(to); if (how.sort || how.turned !== undefined) desk.setPack(how) }} />
+        <div className="g-tiles" data-ui-group="bag">
+          {carried.map((i, n) => {
+            const stack = stacks[n]!
+            const marked = picked.includes(stack)
+            return tile(i, 'bag', {
+              start: item ? i.id === chosen : n === 0, skip: kind !== null && stack.category !== kind, ...(stack.count > 1 ? { count: stack.count } : {}), ...(marked && picked.length > 1 ? { deed: these } : {}),
+              marked, onMark: (on) => desk.pick(stack.key, on), children: <ItemSigns marked={marked} sale={tale?.sale.includes(stack.key)} />,
+            })
+          })}
           {Array.from({ length: Math.max(0, ROOM - carried.length) }, (_, i) => <ItemSlot key={i} name="empty" />)}
         </div>
         {lying.length > 0 && <><h3>On the ground, close by</h3><div className="g-tiles">{lying.map((i) => tile(i, 'ground'))}</div></>}
-        {purse && ours && <p className="g-sums"><span>In the purse <b>{purse.money}</b></span><span>The bag <b>{pounds(purse.now)}</b>{purse.most !== null && ` of ${pounds(purse.most)}`} lb</span></p>}
+        {picked.length > 0
+          ? <p className="g-picked" data-ui-skip><b>{picked.length} marked</b><button type="button" className="btn" onClick={() => desk.setPack({ more: true })}>{these}</button><button type="button" className="btn" onClick={() => desk.setPack({ picks: [] })}>Drop the marks</button></p>
+          : purse && ours && <p className="g-sums"><span>In the purse <b>{purse.money}</b></span><span>The bag <b>{pounds(purse.now)}</b>{purse.most !== null && ` of ${pounds(purse.most)}`} lb</span></p>}
       </section>
       <aside className="g-about">
         {item ? (
@@ -147,8 +183,9 @@ export function GearPage({ studio, id }: PageProps) {
             <p className="g-soft">{whereOf(item)}</p>
             <div className="g-acts" data-ui-skip={studio.pad.active || undefined}>
               {commandFor(item) && <Plank disabled={problem !== null} onClick={() => run(commandFor(item))}>{wordsFor(item)}</Plank>}
-              {second && <button type="button" className="btn" data-ui-key="y" disabled={problemOf(commandFor(item, second)) !== null} onClick={() => run(commandFor(item, second))}>{second === 'off-hand' ? 'Into the off hand' : 'On the other hand'}</button>}
-              {leave && <button type="button" className="btn" data-ui-key="rs" disabled={tale!.keeps(item.base) !== null} title={tale!.keeps(item.base) ?? 'It stays here on the ground'} onClick={leave}>Put down</button>}
+              {second && <button type="button" className="btn" disabled={problemOf(commandFor(item, second)) !== null} onClick={() => run(commandFor(item, second))}>{SECOND(second)}</button>}
+              {calm && lies && <button type="button" className="btn" aria-pressed={calm.sale.includes(lies.key)} title="The next merchant is shown it with one press" onClick={() => { const no = calm.forSale([lies.key]); if (no) desk.complain(no) }}>{calm.sale.includes(lies.key) ? 'Not for sale' : 'For sale'}</button>}
+              {calm && lies && <button type="button" className="btn" disabled={calm.keeps(item.base) !== null} title={calm.keeps(item.base) ?? 'It stays here on the ground'} onClick={() => (lies.count > 1 ? desk.setPack({ asking: { key: lies.key, n: 1, most: lies.count } }) : putDown(lies.items))}>Put down{lies.count > 1 && '…'}</button>}
             </div>
             {commandFor(item) && (problem ? <p className="g-bad">Not possible: {problem}.</p> : state.encounter && <p className="g-soft">Takes a move action.</p>)}
           </ItemCard>
@@ -157,10 +194,21 @@ export function GearPage({ studio, id }: PageProps) {
           return fitting.length > 0 ? `Nothing there. In the bag: ${fitting.map((i) => nameOfItem(likeOf(i))).join(', ')}.` : 'Nothing there, and nothing in the bag that fits.'
         })() : studio.pad.active ? 'Choose something from the bag to try it on.' : 'Point at something from the bag to try it on. A click keeps it in view. A double click puts it on, or drag it to its place.'}</p></>}
       </aside>
+      {meant.length > 0 && (calm || second) && <button type="button" hidden data-ui-key="y" data-ui-words={these} onClick={() => desk.setPack({ more: true })} />}
+      {meant.length > 0 && calm && <button type="button" hidden data-ui-key="rs" data-ui-words={isForSale ? 'Not for sale' : 'For sale'} onClick={sell} />}
       <Foot studio={studio} plain />
+      {more && meant.length > 0 && (
+        <Choose studio={studio} title={picked.length > 1 ? `With these ${picked.length}` : meant[0]!.name} onClose={() => desk.setPack({ more: false })} rows={[
+          ...(picked.length === 0 && item && commandFor(item) ? [{ words: wordsFor(item), problem, run: () => { desk.setPack({ more: false }); run(commandFor(item)) } }] : []),
+          ...(picked.length === 0 && item && second ? [{ words: SECOND(second), problem: problemOf(commandFor(item, second)), run: () => { desk.setPack({ more: false }); run(commandFor(item, second)) } }] : []),
+          ...(calm ? [{ words: isForSale ? 'Not for sale any more' : 'For the next merchant', run: sell }, { words: meant.length === 1 && picked.length === 0 && meant[0]!.count > 1 ? 'Put down…' : 'Put down', problem: keeps, run: down }] : []),
+        ]} />
+      )}
+      {asked && <Dial studio={studio} name={asked.name} n={asking.n} least={1} most={asking.most} deed="Put down" onTurn={(by) => desk.setPack({ asking: { ...asking, n: Math.max(1, Math.min(asking.most, asking.n + by)) } })} onDone={(yes) => (yes ? putDown(asked.items.slice(0, asking.n)) : desk.setPack({ asking: null }))} />}
     </div>
   )
 }
+const SECOND = (slot: Slot) => (slot === 'off-hand' ? 'Into the off hand' : 'On the other hand')
 
 /** The most important numbers, and what they would become. */
 function Strip({ now, then }: { now: Measure[]; then: Measure[] }) {

@@ -73,6 +73,17 @@ hooks: [{ hook: rare-goods }]
 - A dialogue opens the shop with `{ start: trade, with: { merchant: merchant.apothecary } }`. Whoever has a shop and no dialogue opens it when one talks to them. `preflight` with `on: trade` can forbid it.
 - Stories pay with `{ do: earn, with: { gold: 50 } }` and `{ do: pay, with: { gold: 5 } }`, and ask with `{ fact: money, of: main, at-least: 5 }`.
 
+## The windows, second round
+
+*2026-12-28. **[Chris]** wanted several things at once, everything within reach of the controller, and a deal that is prepared first and closed once. He approved the draft of these windows the same day.*
+
+- One grammar for bag, chest and shop: A is this one, X this one as well, Y all of it together, B one step back.
+- Nothing is bought or sold piece by piece. Both sides lay things on a counter; the sum, the purse afterwards and the weight are visible all the time. The deal is all or nothing, what is sold counts first, and it can be taken back until the shop closes. **[Chris]** Whoever leaves with things on the counter is asked.
+- Taking all includes the money. **[Chris]** It works from the road, without a window. **(call)**
+- "For sale" is a mark on a stack in the bag, kept in the saved game. A merchant is shown all of it with one press. **(call)**
+- The green arrow means: every number that changes gets better for this hero. If one gets worse, there is no arrow. **(call)**
+- Both sides share the kind and the order. Other kinds stay in their place and go dim, so that nothing jumps. **(call)**
+
 ## Where it lives
 
 | Package | What |
