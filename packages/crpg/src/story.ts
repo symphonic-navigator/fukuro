@@ -1,6 +1,6 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
 import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, whyNot, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
-import { checkContent, createStory, nameOf, PRONOUNS, readContent, type AnyHook, type Problem, type Story, type StoryContent } from '@fukuro/story'
+import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, type AnyHook, type Problem, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
@@ -300,13 +300,13 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
       const because = whyNot(world.game, ask, content)
       if (because !== null) return { possible: false, because }
       const bonus = numbersOf(ask, world.game, content).total
-      return { possible: true, bonus, chance: Math.min(1, Math.max(0, (21 + bonus - check.dc) / 20)) }
+      return { possible: true, bonus, chance: chanceOf(check, bonus) }
     },
     check(world, check, answers) {
       // With a seed, this one roll has dice of its own, and those of the game stay as they are.
       const { dice } = world.game
       const start = check.seed === null ? world.game : { ...world.game, dice: seededDice(check.seed) }
-      let result = execute(start, commandOf(world, check), content)
+      let result = execute(start, { ...commandOf(world, check), one: check.one, twenty: check.twenty } as Command, content)
       for (const choice of answers) if (result.status === 'question') result = answer(result.state, choice, content)
       if (result.status === 'question') return { status: 'question', question: { id: result.question.id, text: result.question.prompt, options: result.question.options.map((o) => ({ id: o.id, text: o.label })) } }
       if (result.status === 'rejected') return { status: 'rolled', world, success: false, natural: null, bonus: 0, total: 0 }

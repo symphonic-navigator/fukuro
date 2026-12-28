@@ -54,6 +54,9 @@ nodes:
         text: Is there really no beer left?
         summary: The player asks for the last beer and gets it.
         once: ever
+        # Whoever haggles with a natural 1 has seen her drink it.
+        when: { none: [{ happened: check, with: { check: haggle~m1b8zr, critical: failure } }] }
+        unavailable: hide
         effects: [{ give: item.beer }]
         to: last-mug
       - id: haggle~m1b8zr
@@ -61,7 +64,7 @@ nodes:
         summary: The player wants free beer for opening the cellar.
         when: { quest: quest.dry-cellar, is: active }
         unavailable: hide
-        check: { skill: diplomacy, dc: 15, success: deal, failure: no-deal }
+        check: { skill: diplomacy, dc: 15, success: deal, failure: no-deal, critical-success: deal-and-bottle, critical-failure: never-means-never }
       - id: trade~a0dwk9
         text: What do you sell?
         summary: The player looks at what Hedda sells.
@@ -90,6 +93,20 @@ nodes:
     text: Never is a long time. Done. Open it.
     effects: [{ set: state.beer-on-the-house, to: true }]
     to: end
+  - id: deal-and-bottle~tn3vg4
+    lines:
+      - { id: never-is-long~cv2t6d, text: "Never is a long time. Done." }
+      - { id: small-bottle~zu5hix, voice: narrator, text: "She reaches under the counter, past the club, and puts down a very small bottle." }
+      - { id: before-the-bear~cvugw6, text: "My grandmother's. She had one before the bear came. One of you, not all of you. Now open it." }
+    effects: [{ set: state.beer-on-the-house, to: true }, { give: item.grandmothers-bitter }]
+    to: end
+  - id: never-means-never~sf9x31
+    lines:
+      - { id: good-word~ws7amn, text: "Never. A good word." }
+      - { id: drinks-it-herself~dsy6xd, voice: narrator, text: "She fetches the last mug of beer, looks you in the eye, and drinks it. All of it.", when: { option: get-beer~jbhd7e, was: refused } }
+      - { id: wants-it-back~mo4k49, text: "You have had my last mug. I want it back.", when: { option: get-beer~jbhd7e, was: chosen } }
+      - { id: for-a-funeral~yh6law, text: "That one was for a funeral. Keep talking, and it will be for yours.", when: { option: get-beer~jbhd7e, was: refused } }
+    to: counter
   - { id: no-deal~baenf9, text: "You will pay like everybody who does not pay.", to: counter }
   - { id: thank-you~nb3i5k, text: "I heard. Everybody heard. Sit down, all of you. The first barrel is mine, the second is yours.", to: end }
   - id: my-door~ywapup

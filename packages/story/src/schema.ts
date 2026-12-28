@@ -209,6 +209,10 @@ export const CheckSchema = z.strictObject({
   success: z.string(),
   /** The node it goes on with. A failure has to lead somewhere too. */
   failure: z.string(),
+  /** The node it goes on with after a natural 20, which then always succeeds. Without it, a 20 is only a high roll. */
+  'critical-success': z.string().optional(),
+  /** The node it goes on with after a natural 1, which then always fails. Without it, a 1 is only a low roll. */
+  'critical-failure': z.string().optional(),
   /** Who rolls. Without it, the setting who-rolls decides. */
   who: z.enum(['main', 'speaker', 'best', 'player']).optional(),
   /** What a success is worth to the game, such as in experience. 1 is the usual, 0 nothing. */

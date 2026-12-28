@@ -5,14 +5,18 @@ import { readerOf } from './draft.ts'
 import type { Step } from './dialogue.ts'
 import { createStory, type Story } from './engine.ts'
 import type { StoryContent } from './content.ts'
-import type { Host } from './host.ts'
+import { beats, type Host } from './host.ts'
 import type { Json } from './names.ts'
 import type { Problem } from './problems.ts'
 import { secondsOf, type PlaythroughDef, type PlayStep } from './schema.ts'
 import type { Game } from './state.ts'
 
 /** The world of a game with a clock that can be put forward, and with dice that can be decided. */
-export interface Sim<W> { world: W; late: number; rolls: number[]; force: boolean | null }
+export interface Sim<W> { world: W; late: number; rolls: number[]; force: Force | null }
+/** How a roll shall end. A natural 20 or 1 counts only where the author gave it an outcome of its own. */
+export type Force = 'success' | 'failure' | 'critical-success' | 'critical-failure'
+/** The face that ends like this, if any does. */
+export const faceFor = (force: Force, { one, twenty }: { one: boolean; twenty: boolean }): number => ({ 'critical-success': 20, 'critical-failure': 1, success: twenty ? 19 : 20, failure: one ? 2 : 1 })[force]
 export const simOf = <W>(world: W): Sim<W> => ({ world, late: 0, rolls: [], force: null })
 /** What a deed earns is left out: no condition of a story sees it, and the search would take twice as long. */
 export function simHost<W>(host: Host<W>): Host<Sim<W>> {
@@ -41,14 +45,19 @@ export function simHost<W>(host: Host<W>): Host<Sim<W>> {
       const chance = outlook.possible ? outlook.chance : 0
       if (s.rolls.length > 0) {
         const [natural, ...rolls] = s.rolls as [number, ...number[]]
-        return { status: 'rolled', world: { ...s, rolls }, success: natural + bonus >= check.dc, natural, bonus, total: natural + bonus }
+        return { status: 'rolled', world: { ...s, rolls }, success: beats(check, natural, bonus), natural, bonus, total: natural + bonus }
       }
-      const success = chance >= 1 || (chance > 0 && s.force!)
+      const force = s.force!
+      if (check.one || check.twenty) {
+        const natural = faceFor(force, check)
+        return { status: 'rolled', world: s, success: outlook.possible && beats(check, natural, bonus), natural, bonus, total: natural + bonus }
+      }
+      const success = chance >= 1 || (chance > 0 && force === 'success')
       return { status: 'rolled', world: s, success, natural: null, bonus, total: bonus }
     },
     save: (s) => ({ world: host.save(s.world), late: s.late, rolls: s.rolls, force: s.force }),
     load(json) {
-      const { world, ...rest } = json as { world: Json; late: number; rolls: number[]; force: boolean | null }
+      const { world, ...rest } = json as { world: Json; late: number; rolls: number[]; force: Force | null }
       return { ...rest, world: host.load(world) }
     },
   }
@@ -120,7 +129,7 @@ export class Player<W> {
   #tellRolls(step: Step<Sim<W>>, since: number): void {
     const log = step.status === 'talking' ? step.talk.draft.story.log : step.status === 'ended' || step.status === 'paused' ? step.commit.game.story.log : []
     const roll = log.slice(since).findLast((e) => e.type === 'check')
-    if (roll) this.heard.push(`    ${roll['roller']} rolls ${roll['skill']}: ${roll['natural'] ?? '-'} + ${roll['bonus']} = ${roll['total']} against ${roll['dc']}, ${roll['success'] ? 'success' : 'failure'}`)
+    if (roll) this.heard.push(`    ${roll['roller']} rolls ${roll['skill']}: ${roll['natural'] ?? '-'} + ${roll['bonus']} = ${roll['total']} against ${roll['dc']}, ${roll['critical'] ? 'critical ' : ''}${roll['success'] ? 'success' : 'failure'}`)
   }
   perform(step: PlayStep): void {
     const { story } = this

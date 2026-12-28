@@ -8,7 +8,7 @@ export const EVENTS: Record<string, { params: ParamsOf; doc: string }> = {
   talk: { params: { dialogue: 'dialogue', who: 'text', player: 'text' }, doc: 'A conversation began.' },
   said: { params: { dialogue: 'dialogue', node: 'text' }, doc: 'A node was entered. "open" and "locked" list the options that were shown, "lines" what was said.' },
   chosen: { params: { option: 'text', dialogue: 'dialogue', who: 'text', player: 'text' }, doc: 'An option was picked.' },
-  check: { params: { check: 'text', skill: 'text', roller: 'text', success: 'flag' }, doc: 'A roll in a conversation.' },
+  check: { params: { check: 'text', skill: 'text', roller: 'text', success: 'flag', 'critical?': 'text' }, doc: 'A roll in a conversation. "critical" is success or failure, if a natural 20 or 1 led to an outcome of its own.' },
   left: { params: { dialogue: 'dialogue', early: 'flag' }, doc: 'A conversation ended.' },
   gained: { params: { item: 'item', count: 'number' }, doc: 'The player has more of an item than at the last commit.' },
   lost: { params: { item: 'item', count: 'number' }, doc: 'The player has less of an item than at the last commit.' },

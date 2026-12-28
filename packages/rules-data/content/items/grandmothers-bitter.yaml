@@ -1,0 +1,9 @@
+id: item.grandmothers-bitter
+name: Grandmother's Bitter
+text: One gulp, and +2 on attack rolls for an hour. It tastes like a door.
+slot: none
+tags: [potion]
+use: action.liquid-courage
+useLevel: 1
+price: 50
+weight: 0.1

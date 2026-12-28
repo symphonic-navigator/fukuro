@@ -1,5 +1,5 @@
 // A small world of its own: enough to try out content, to test and to simulate. A real game brings its own host.
-import { PRONOUNS, type CheckRequest, type Host, type Holding, type Outlook, type Pronoun, type Vocabulary } from './host.ts'
+import { beats, chanceOf, PRONOUNS, type CheckRequest, type Host, type Holding, type Outlook, type Pronoun, type Vocabulary } from './host.ts'
 import { hash, type Json } from './names.ts'
 import { secondsOf, type Duration, type FateName } from './schema.ts'
 
@@ -101,7 +101,7 @@ export function referenceHost(words: Partial<Vocabulary> = {}): Host<RefWorld> {
     outlook(world, check): Outlook {
       const bonus = bonusOf(world, check)
       if (bonus === null) return { possible: false, because: `needs training in ${check.skill}` }
-      return { possible: true, bonus, chance: Math.min(1, Math.max(0, (21 + bonus - check.dc) / 20)) }
+      return { possible: true, bonus, chance: chanceOf(check, bonus) }
     },
     check(world, check) {
       const bonus = bonusOf(world, check) ?? 0
@@ -115,7 +115,7 @@ export function referenceHost(words: Partial<Vocabulary> = {}): Host<RefWorld> {
         natural = (hash('d20', world.dice) % 20) + 1
         next = { ...world, dice: world.dice + 1 }
       }
-      return { status: 'rolled', world: next, success: natural + bonus >= check.dc, natural, bonus, total: natural + bonus }
+      return { status: 'rolled', world: next, success: beats(check, natural, bonus), natural, bonus, total: natural + bonus }
     },
     save: (world) => world as unknown as Json,
     load: (json) => structuredClone(json) as unknown as RefWorld,

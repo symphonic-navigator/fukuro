@@ -16,7 +16,7 @@ test('reads like a play', () => {
   const beat = (id: string) => play!.beats.find((it) => it.name === id)!
   expect(beat('welcome').said.map((s) => [s.who, s.when])).toEqual([['Hedda', undefined], ['Odo', 'Odo is here']])
   const haggle = beat('counter').answers.find((a) => a.text.includes('never pay'))!
-  expect(haggle).toMatchObject({ check: 'diplomacy, DC 15', once: true, ways: [{ word: 'success', to: 'deal' }, { word: 'failure', to: 'no-deal' }] })
+  expect(haggle).toMatchObject({ check: 'diplomacy, DC 15', once: true, ways: [{ word: 'success', to: 'deal' }, { word: 'failure', to: 'no-deal' }, { word: 'critical success', to: 'deal-and-bottle' }, { word: 'critical failure', to: 'never-means-never' }] })
   expect(beat('counter').answers.find((a) => a.id.startsWith('get-sausage'))!.does[0]).toMatch(/^they get /)
   expect(beat('here-sausage').said[0]!.gestures).toEqual(['Hedda: curtsy'])
   expect(beat('welcome').said[0]!.gestures).toBeUndefined()
