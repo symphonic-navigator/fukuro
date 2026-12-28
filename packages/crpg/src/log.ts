@@ -112,6 +112,9 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
       const steps = leaning.steps.filter((s) => event.entered.includes(s.id)).map((s) => ` ${s.name}.`).join('')
       return line(steps ? 'turn' : 'plain', `${name(event.who)} leans towards ${(event.by > 0 ? leaning.high : leaning.low).name} (${signed(event.by)}, now ${event.value}).${steps}${event.alignment ? ` Alignment: ${event.alignment}.` : ''}`)
     }
+    // An attack says so itself.
+    case 'reacted': return event.cost === 'opportunity' || event.cost === 'readied' ? null : line('plain', `${name(event.who)} reacts: ${event.name}.`)
+    case 'countered': return line(hurts(event.caster), event.spell === null ? `The spell of ${name(event.caster)} breaks off. Nobody will ever know what it was.` : `${what(event.spell)} of ${name(event.caster)} is gone before it is there.`)
     case 'note': return line('quiet', `${name(event.who)}: ${what(event.feature)} ${event.text}.`)
     case 'not-free': return line('turn', `${name(event.who)} ${{ flees: 'runs away in fear', comes: 'has to come closer', berserk: 'strikes at whoever is closest', serves: `fights for ${name(event.by)}`, befriended: `takes ${name(event.by)} for a friend and stands aside` }[event.kind]} (${what(event.feature)}${event.by === event.who || event.kind === 'serves' || event.kind === 'befriended' ? '' : `, ${name(event.by)}`}).`)
     case 'lost': return line('bad', event.main ? `${name(event.who)} is losing themselves.` : `${name(event.who)} is lost. They turn against the party.`)

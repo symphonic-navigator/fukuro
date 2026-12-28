@@ -12,9 +12,10 @@ import { syncFeatures } from './build.ts'
 import { alignmentAt, leanOf, movedTo, standingOn } from './leanings.ts'
 import { MOMENTS, type DamagePart, type Moment, type Moments, type Option } from './moments.ts'
 import { lookupName } from './registry.ts'
-import { BANDS, type Ability, type Action, type Duration, type Ends, type Feature, type Json, type Leaning, type Listener, type Skill, type When } from './schema.ts'
+import { BANDS, type Ability, type Action, type Duration, type Ends, type Feature, type Json, type Leaning, type Listener, type Reaction, type Skill, type When } from './schema.ts'
+import { react, useSettings, type ReactionOffer } from './reactions.ts'
 import { baseParts, baseSpeed, checkKind, saveBase, skillRanks } from './stats.ts'
-import { BAG, type AttackSlot, type CreatureState, type GameState, type Instance, type ItemState, type Point } from './state.ts'
+import { BAG, type Answer, type AttackSlot, type CreatureState, type GameState, type Instance, type ItemState, type Point } from './state.ts'
 
 export interface Query {
   tags?: string[]
@@ -48,6 +49,8 @@ export interface Question {
   options: Option[]
   /** For the interface: what it is about. */
   about: Record<string, Json>
+  /** For reactions: what everybody could do, one for each option but the last. */
+  offers?: ReactionOffer[]
 }
 export class QuestionSignal extends Error {
   readonly question: Question
@@ -100,7 +103,7 @@ export interface CheckResult {
 
 interface Run {
   events: GameEvent[]
-  answers: { question: string; choice: string }[]
+  answers: Answer[]
   asked: number
   question: Question | null
   depth: string[]
@@ -117,6 +120,12 @@ interface Run {
   /** Who has exerted itself at 0 hit points during this command. */
   strained: Set<string>
 }
+/** A feature for code of a definition that nobody carries, such as a skill or a reaction everybody has. It has no memory, so writing to its state fails instead of being forgotten. */
+export function standIn(owner: Pick<Skill | Leaning | Reaction, 'id' | 'name'> & { tags?: string[] }, bearer: string): Active {
+  const instance: Instance = { id: owner.id, feature: owner.id, bearer: { kind: 'creature', id: bearer }, source: 'build', ends: [], state: Object.freeze({}) as Record<string, never> }
+  const feature = { id: owner.id, name: owner.name, tags: owner.tags ?? [], kind: 'class-feature', modifiers: [], rules: [], reductions: [], actions: [], features: [], attacks: [], resources: {}, state: {}, on: {}, reactions: [], prerequisites: [], worth: 0, stacking: 'ignore' } satisfies Feature
+  return { feature, instance, bearer, owner: bearer, item: null, zone: null }
+}
 
 const MAX_DEPTH = 32
 
@@ -125,7 +134,7 @@ export class World {
   readonly content: Content
   readonly run: Run
 
-  constructor(state: GameState, content: Content, options: { answers?: { question: string; choice: string }[]; readOnly?: boolean } = {}) {
+  constructor(state: GameState, content: Content, options: { answers?: Answer[]; readOnly?: boolean } = {}) {
     this.state = state
     this.content = content
     this.run = {
@@ -421,6 +430,7 @@ export class World {
       this.runHandler(moment, listener, active, event)
     }
     for (const leaning of this.content.leanings) if (leaning.on[moment]) this.runOwn(leaning, moment, event)
+    react(this, moment, event)
     return event
   }
   private listeners(moment: Moment): { active: Active; listener: Listener }[] {
@@ -521,7 +531,7 @@ export class World {
    * Asks a player (or the AI). If the answer isn't known yet, the command stops here and is run again from
    * its beginning once it is; everything before this line then happens in exactly the same way.
    */
-  ask(question: { kind: string; decider: string; prompt: string; options: Option[]; about?: Record<string, Json> }): string {
+  ask(question: { kind: string; decider: string; prompt: string; options: Option[]; about?: Record<string, Json>; offers?: ReactionOffer[] }): string {
     this.mustWrite('question')
     if (question.options.length === 0) throw new RuleError('a question needs options')
     // A question would give the secret away. The last option is the one that does nothing.
@@ -534,6 +544,8 @@ export class World {
       if (answer.question !== id || !question.options.some((o) => o.id === answer.choice)) {
         throw new RuleError(`the answer "${answer.choice}" to "${answer.question}" does not fit the question "${id}"`)
       }
+      // What was set anew while this question was open counts from here on.
+      if (answer.settings) { useSettings(this.state, answer.settings); this.touch() }
       return answer.choice
     }
     const { about = {}, ...rest } = question
@@ -633,10 +645,7 @@ export class World {
     for (const listener of asList<Listener>((owner.on as Partial<Record<string, Listener | Listener[]>>)[moment] ?? [])) {
       const bearer = who[listener.as === undefined || listener.as === 'anyone' ? roles[0]! : listener.as]
       if (typeof bearer !== 'string' || !this.state.creatures[bearer]) continue
-      // It has no memory, so writing to its state fails instead of being forgotten.
-      const instance: Instance = { id: owner.id, feature: owner.id, bearer: { kind: 'creature', id: bearer }, source: 'build', ends: [], state: Object.freeze({}) as Record<string, never> }
-      const feature = { id: owner.id, name: owner.name, tags: owner.tags, kind: 'class-feature', modifiers: [], rules: [], reductions: [], actions: [], features: [], attacks: [], resources: {}, state: {}, on: {}, prerequisites: [], worth: 0, stacking: 'ignore' } satisfies Feature
-      const active: Active = { feature, instance, bearer, owner: bearer, item: null, zone: null }
+      const active = standIn(owner, bearer)
       const other = roles.map((r) => who[r]).find((id): id is string => typeof id === 'string' && id !== bearer && this.state.creatures[id] !== undefined)
       if (this.holds(listener.when, active, { tags: (who['tags'] as string[] | undefined) ?? [], ...(other === undefined ? {} : { target: other }) })) this.runHandler(moment, listener, active, event)
     }

@@ -1,0 +1,12 @@
+id: reaction.steam-valve
+name: Steam Valve
+text: The valve on the belt opens, and whoever strikes strikes at steam.
+glyph: flame
+cue: A blow hits you
+verb: Open the valve
+on: attack.hit
+as: target
+cost: free
+uses: valve
+handler: hide-in-steam
+params: { goal: 9 }

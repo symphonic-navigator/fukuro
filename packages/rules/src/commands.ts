@@ -13,10 +13,11 @@ import { facesOf, type Roll } from './faces.ts'
 import { operate, operateProblem, smash, smashProblem } from './fixtures.ts'
 import { copyProblem, copySpell, planProblem, prepare } from './prepare.ts'
 import { type Cost, type Json, type Slot } from './schema.ts'
+import { reactionsOf, READIED_ATTACK, settingsOf, useSettings, type Settings } from './reactions.ts'
 import { search } from './secrets.ts'
 import { breakPeace } from './sides.ts'
 import * as space from './space.ts'
-import { BattleMapSchema, copyState, EnmitySchema, FixtureSchema, OUTCOMES, PointSchema, type Command, type GameState, type Turn } from './state.ts'
+import { BattleMapSchema, copyState, EnmitySchema, FixtureSchema, OUTCOMES, PointSchema, type Answer, type Command, type GameState, type Turn } from './state.ts'
 import { QuestionSignal, Refusal, RuleError, World, type Question } from './world.ts'
 
 export type Result =
@@ -558,13 +559,17 @@ export const COMMANDS = {
     },
   }),
   ready: command({
-    doc: 'Wait with an attack until an enemy comes close, casts or attacks.',
-    schema: z.strictObject({ type: z.literal('ready'), actor, trigger: z.enum(combat.TRIGGERS) }),
+    doc: 'Wait with an attack until an enemy comes close, casts or attacks. `reaction`: wait with this one instead, if it has the cost "readied"; then `trigger` is not needed.',
+    schema: z.strictObject({ type: z.literal('ready'), actor, trigger: z.enum(combat.TRIGGERS).optional(), reaction: z.string().default(READIED_ATTACK) }),
     turn: true,
-    problem: (w, c) => firstProblem(free(w, c.actor, 'can-attack'), costProblem(w, c.actor, 'standard')),
+    problem: (w, c) => firstProblem(
+      c.reaction === READIED_ATTACK && c.trigger === undefined ? 'needs something to wait for' : null,
+      reactionsOf(w, c.actor).some((it) => it.id === c.reaction && it.cost === 'readied') ? null : 'cannot be readied',
+      c.reaction === READIED_ATTACK ? free(w, c.actor, 'can-attack') : null, costProblem(w, c.actor, 'standard'),
+    ),
     run(w, c) {
       pay(w, c.actor, 'standard')
-      combat.fight(w).ready[c.actor] = { trigger: c.trigger, command: { type: 'attack' } }
+      combat.fight(w).ready[c.actor] = { trigger: c.trigger ?? w.content.reaction(c.reaction).on, command: { reaction: c.reaction } }
       combat.endTurn(w)
     },
   }),
@@ -805,26 +810,28 @@ export function execute(state: GameState, raw: Command | AnyCommand, content: Co
 /** Answers the open question and continues the command it belongs to. */
 export function answer(state: GameState, choice: string, content: Content): Result {
   if (!state.pending) return { status: 'rejected', reason: 'there is no open question' }
-  const { command: raw, answers } = state.pending
+  const { command: raw, answers, settings } = state.pending
   const before = { ...state, pending: null }
-  const open = runCommand(before, raw as Command, answers, content)
+  const open = runCommand(before, raw as Command, answers, content, settings)
   if (open.status !== 'question') return { status: 'rejected', reason: 'the question no longer comes up' }
   if (!open.question.options.some((o) => o.id === choice)) return { status: 'rejected', reason: `"${choice}" is not one of the options` }
-  return runCommand(before, raw as Command, [...answers, { question: open.question.id, choice }], content)
+  return runCommand(before, raw as Command, [...answers, { question: open.question.id, choice, ...(settings ? { settings: settingsOf(state) } : {}) }], content, settings)
 }
 /** The open question of a state, for example after loading a game. */
 export function openQuestion(state: GameState, content: Content): Extract<Result, { status: 'question' }> | null {
   if (!state.pending) return null
-  const result = runCommand({ ...state, pending: null }, state.pending.command as Command, state.pending.answers, content)
+  const result = runCommand({ ...state, pending: null }, state.pending.command as Command, state.pending.answers, content, state.pending.settings)
   return result.status === 'question' ? result : null
 }
 
-function runCommand(state: GameState, raw: Command, answers: { question: string; choice: string }[], content: Content): Result {
+/** `begun`: the settings of the reactions it began with, if they are others by now. */
+function runCommand(state: GameState, raw: Command, answers: Answer[], content: Content, begun?: Settings): Result {
   const parsed = parse(raw)
   if (typeof parsed === 'string') return { status: 'rejected', reason: parsed }
   const reason = whyNot(state, raw, content)
   if (reason) return { status: 'rejected', reason }
   const w = new World(copyState(state), content, { answers })
+  if (begun) useSettings(w.state, begun)
   try {
     ;(COMMANDS[parsed.name] as CommandType<any>).run(w, parsed.command)
     strain(w)
@@ -836,7 +843,7 @@ function runCommand(state: GameState, raw: Command, answers: { question: string;
     if (!w.run.question) throw error
     return {
       status: 'question', question: w.run.question, preview: w.state, events: w.run.events,
-      state: { ...state, pending: { command: raw as Record<string, Json>, answers } },
+      state: { ...state, pending: { command: raw as Record<string, Json>, answers, ...(begun ? { settings: begun } : {}) } },
     }
   }
   return { status: 'done', state: w.state, events: w.run.events }

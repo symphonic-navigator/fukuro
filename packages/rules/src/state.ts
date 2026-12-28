@@ -1,11 +1,13 @@
 // The whole game as plain JSON. Definitions are referenced by id, handlers never appear here.
 import { z } from 'zod'
 import { DiceState, seededDice } from './dice.ts'
-import { ABILITIES, ALIGNMENTS, EndsSchema, PASSIVE, PRONOUNS, SIZES, type Json } from './schema.ts'
+import { ABILITIES, ALIGNMENTS, EndsSchema, PASSIVE, PRONOUNS, REACTION_MODES, SIZES, type Json } from './schema.ts'
 
-export const FORMAT_VERSION = 4
+export const FORMAT_VERSION = 5
 
 const Data = z.record(z.string(), z.json())
+/** What reactions are set to, by id. Only what differs from the usual. */
+export const ReactionSettingsSchema = z.record(z.string(), z.strictObject({ mode: z.enum(REACTION_MODES).optional(), from: z.number().optional() }))
 export const PointSchema = z.strictObject({ x: z.number().int(), y: z.number().int(), layer: z.number().int().min(0).default(0) })
 /** A square on the grid; for large creatures the one with the lowest coordinates. Layers tell floors apart that lie above each other. */
 export type Point = z.infer<typeof PointSchema>
@@ -57,8 +59,10 @@ export const CreatureStateSchema = z.strictObject({
   spellbooks: z.record(z.string(), SpellbookState),
   side: z.string(),
   controller: z.enum(['player', 'ai']),
-  /** Standing answers to questions of a kind, such as taking every attack of opportunity. */
+  /** Standing answers to questions of a kind that are no reactions. */
   policies: z.record(z.string(), z.string()),
+  /** Their own settings, where they differ from those for everybody. */
+  reactions: ReactionSettingsSchema.default({}),
   link: LinkSchema.nullable(),
   /** They were one of the party, and have turned against it for good. */
   lost: z.boolean().optional(),
@@ -294,7 +298,10 @@ export const EncounterSchema = z.strictObject({
 })
 export type Encounter = z.infer<typeof EncounterSchema>
 
-export const AnswerSchema = z.strictObject({ question: z.string(), choice: z.string() })
+const Settings = z.strictObject({ all: ReactionSettingsSchema, own: z.record(z.string(), z.strictObject({ controller: z.enum(['player', 'ai']), reactions: ReactionSettingsSchema })) })
+/** `settings`: those of the reactions from this answer on, if they were changed while the question was open. */
+export const AnswerSchema = z.strictObject({ question: z.string(), choice: z.string(), settings: Settings.optional() })
+export type Answer = z.infer<typeof AnswerSchema>
 
 /** What belongs to a mod that is missing, or to a definition that is gone. See aside.ts. */
 export const AsideSchema = z.strictObject({
@@ -326,7 +333,10 @@ export const GameStateSchema = z.strictObject({
   /** What the party knows about creatures, by definition, or by id for those of whom there is only one. Older saves know nothing yet. */
   lore: z.record(z.string(), LoreSchema).default({}),
   encounter: EncounterSchema.nullable(),
-  pending: z.strictObject({ command: Data, answers: z.array(AnswerSchema) }).nullable(),
+  /** `settings`: those the command began with, if they have been changed since. */
+  pending: z.strictObject({ command: Data, answers: z.array(AnswerSchema), settings: Settings.optional() }).nullable(),
+  /** What reactions are set to for the whole party. */
+  reactions: ReactionSettingsSchema.default({}),
   aside: AsideSchema.optional(),
 })
 /** Where a state keeps what lies around the rules. No JSON, no copy and no save has it: see withOutside(). */
@@ -358,4 +368,5 @@ export const newGame = (options: { seed?: number; dice?: DiceState; fingerprint?
   lore: {},
   encounter: null,
   pending: null,
+  reactions: {},
 })

@@ -1,0 +1,5 @@
+# On deck nobody asks twice: whoever turns their back is struck.
+change: reaction.opportunity
+name: Boarding strike
+start: always
+limit: null

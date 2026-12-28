@@ -5,7 +5,7 @@ import { parseDice, parseExpr } from './expr.ts'
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
-export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning', 'slot', 'damage-type', 'school', 'coin', 'mood', 'hero', 'hero-kind'] as const
+export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning', 'slot', 'damage-type', 'school', 'coin', 'mood', 'hero', 'hero-kind', 'reaction'] as const
 export type Kind = (typeof KINDS)[number]
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const
@@ -168,6 +168,8 @@ export const FeatureSchema = z.strictObject({
   /** The feature's own memory. It is saved, may grow, and is readable in values as state.<name>. */
   state: JsonRecord.default({}),
   on: z.record(z.string(), oneOrMany(ListenerSchema)).default({}),
+  /** What the bearer may do when something happens to them or to others. The player is asked first. */
+  reactions: z.array(idOf('reaction')).default([]),
   prerequisites: z.array(PrerequisiteSchema).default([]),
   /** For properties of items: counts for the price like so much enhancement. */
   worth: z.number().min(0).default(0),
@@ -677,11 +679,43 @@ export const HeroKindSchema = z.strictObject({
 })
 export type HeroKind = z.infer<typeof HeroKindSchema>
 
-export type Definition = Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef | SlotDef | DamageTypeDef | SchoolDef | CoinDef | MoodDef | ReadyHero | HeroKind
+export const REACTION_MODES = ['never', 'ask', 'always'] as const
+export type ReactionMode = (typeof REACTION_MODES)[number]
+/** immediate: the next swift action. opportunity: one of the attacks of opportunity of this round. readied: whoever wants it has waited for it with the command "ready". */
+export const REACTION_COSTS = ['immediate', 'opportunity', 'readied', 'free'] as const
+/** Something that is done outside of one's own turn, and only if one wants to: a counterspell, a parry, an attack of opportunity. */
+export const ReactionSchema = z.strictObject({
+  id: idOf('reaction'), ...Named, ...Sign,
+  /** When it is possible, in one sentence for the player: "A blow hits you". */
+  cue: z.string().min(1),
+  /** What the button says, such as "Raise the shield". Without it: the name. */
+  verb: z.string().optional(),
+  /** What it takes beside the cost and the uses, for the player: "The spell you spend". */
+  price: z.string().optional(),
+  /** The moment it answers. */
+  on: z.string(),
+  /** Who may: a role of the moment such as "target", "ally of target", "enemy of caster", or "anyone". Default: the first role. */
+  as: z.string().optional(),
+  /** Everybody has it. Otherwise features give it with `reactions`. */
+  everyone: z.boolean().default(false),
+  when: WhenSchema.optional(),
+  cost: z.enum(REACTION_COSTS).default('immediate'),
+  /** Name of a resource that one use costs. */
+  uses: z.string().optional(),
+  /** What it is set to until the player says otherwise. */
+  start: z.enum(REACTION_MODES).default('ask'),
+  /** From when on it is worth it, for the player to choose: a number the handler works out, such as the chance, and the steps there are. */
+  limit: z.strictObject({ name: z.string(), start: z.number(), steps: z.array(z.strictObject({ from: z.number(), name: z.string() })).min(2) }).optional(),
+  handler: z.string(),
+  params: JsonRecord.default({}),
+})
+export type Reaction = z.infer<typeof ReactionSchema>
+
+export type Definition = Reaction | Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef | SlotDef | DamageTypeDef | SchoolDef | CoinDef | MoodDef | ReadyHero | HeroKind
 export const SCHEMAS: Record<Kind, z.ZodType> = {
   feature: FeatureSchema, action: ActionSchema, item: ItemSchema, class: ProgressionSchema, path: ProgressionSchema,
   archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema, leaning: LeaningSchema, kind: KindSchema, trait: TraitSchema, meaning: MeaningSchema,
-  slot: SlotSchema, 'damage-type': DamageTypeSchema, school: SchoolSchema, coin: CoinSchema, mood: MoodSchema, hero: HeroSchema, 'hero-kind': HeroKindSchema,
+  slot: SlotSchema, 'damage-type': DamageTypeSchema, school: SchoolSchema, coin: CoinSchema, mood: MoodSchema, hero: HeroSchema, 'hero-kind': HeroKindSchema, reaction: ReactionSchema,
 }
 /** "slot.off-hand" → "off-hand". */
 export const bareId = (id: string): string => id.slice(id.indexOf('.') + 1)

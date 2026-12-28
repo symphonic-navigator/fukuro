@@ -8,7 +8,7 @@ import { begin, beginsAt, coins, playOut, prepare, runSettingsOf, storyWorld, ty
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
 import type { OpenScripts } from '@fukuro/game/scripts'
-import { addItem, change, checkContent, CORE, equip, execute, formatIssue, look, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
+import { addItem, answer, change, checkContent, CORE, equip, execute, formatIssue, look, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
 import { loadProject } from '@fukuro/story/node'
@@ -96,7 +96,7 @@ describe('a second game', () => {
 
 describe('its own scripts', () => {
   it('make a glove a weapon and a magic implement, and ask the story', async () => {
-    expect([scripts.problems, scripts.all.map((it) => it.name)]).toEqual([[], ['charge-the-glove', 'let-the-storm-go', 'show-the-glove']])
+    expect([scripts.problems, scripts.all.map((it) => it.name)]).toEqual([[], ['charge-the-glove', 'let-the-storm-go', 'show-the-glove', 'hide-in-steam']])
     expect(problemsWith({ id: 'feature.x', name: 'X', kind: 'item-property', on: { 'attack.hit': { as: 'attacker', handler: 'charge-the-gloves' } } })).toContain('did you mean "charge-the-glove"')
     const ground = () => ({ blocks: 'none' as const, x: 0, y: 0 })
     const close = { ...scene, creatures: scene.creatures.map((c) => (c.key === 'hound' ? { ...c, at: [7, 8] as [number, number] } : c)) }
@@ -131,6 +131,27 @@ describe('its own scripts', () => {
     expect([ready, told.world.game, opened.world.game].map(dice)).toEqual([[2], [2], [3]])
     // Neither a save nor a copy as text has the story twice.
     expect(JSON.stringify(opened.world.game)).toBe(JSON.stringify(ready))
+  })
+})
+
+describe('its own reactions', () => {
+  it('uses one of its own, changes one of the engine, and goes without another', () => {
+    const { state: begun, ids } = prepare(scene, content, { seed: 1 })
+    const ada = ids['one']!
+    expect(look(begun, content, (w) => reactionsOf(w, ada)).map((r) => [r.name, r.start, r.limit])).toEqual([['Boarding strike', 'always', undefined], ['Steam Valve', 'ask', undefined]])
+    const fight = begin({ ...scene, creatures: scene.creatures.map((c) => (c.key === 'hound' ? { ...c, at: [7, 8] as [number, number] } : c)) }, prepare({ ...scene, creatures: scene.creatures.map((c) => (c.key === 'hound' ? { ...c, at: [7, 8] as [number, number] } : c)) }, content, { seed: 1 }), content, () => ({ blocks: 'none', x: 0, y: 0 }))
+    if (!fight.ok) throw new Error(fight.reason)
+    const hound = ids['hound']!
+    const turn = (id: string) => change(fight.state, content, (w) => { const e = w.state.encounter!; e.acted = [ada, hound]; e.current = e.order.findIndex((o) => o.creature === id); e.turns[id] = { ...e.turns[id], standard: 1, move: 1, swift: 1, moved: false, stepped: false, attacks: [], hits: [], started: true }; e.positions[hound] = { ...e.positions[ada]!, x: e.positions[ada]!.x + 1 } }).state
+    const bite = execute({ ...turn(hound), arranged: { natural: 19, side: 'foes', keep: false }, dice: scriptedDice([19, 12]) }, { type: 'attack', actor: hound, target: ada }, content)
+    if (bite.status !== 'question') throw new Error(JSON.stringify(bite).slice(0, 300))
+    // d20 + 2 for Dexterity 15 or more against 9.
+    expect(bite.question.offers).toMatchObject([{ who: ada, name: 'Steam Valve', left: 2, cost: 'free', roll: { goal: 9 } }])
+    const gone = answer(bite.state, bite.question.options[0]!.id, content)
+    if (gone.status !== 'done') throw new Error(JSON.stringify(gone).slice(0, 300))
+    expect(gone.events.filter((e) => e.type === 'attack')).toMatchObject([{ outcome: 'negated' }])
+    expect(whyNot(turn(ada), { type: 'ready', actor: ada, trigger: 'enemy-attacks' }, content)).toBe('cannot be readied')
+    expect(problemsWith({ id: 'reaction.x', name: 'X', cue: 'x', on: 'attack.hit', handler: 'hide-in-stem' })).toContain('did you mean "hide-in-steam"')
   })
 })
 

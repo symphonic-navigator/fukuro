@@ -2,7 +2,7 @@
 // The keys listed in `roles` hold creature ids. A listener says with `as` which role its bearer plays.
 import type { DamageType, Cost, Choice, Casting } from './schema.ts'
 import type { CountedPart } from './bonus.ts'
-import type { AttackSlot } from './state.ts'
+import type { AttackSlot, Point } from './state.ts'
 import type { ExperienceReason } from './experience.ts'
 
 export interface DamagePart {
@@ -104,6 +104,27 @@ export interface Moments {
   'movement.leaving-square': { mover: string; from: string; to: string; provokes: boolean }
   'movement.entered-square': { mover: string; from: string; to: string }
   'spell.declared': { caster: string; book: string; spell: string; level: number; prevented: boolean; keepsSlot: boolean }
+  'spell.countering': {
+    caster: string; book: string; spell: string
+    /** That of the spell, not of the slot. */
+    level: number
+    casterLevel: number
+    dc: number
+    /** Whom it would reach. */
+    targets: string[]
+    /** Who has tried to recognise it. A side on which nobody has succeeded must not be told what it is. */
+    seen: { who: string; side: string; skill: string; natural: number; bonus: number; dc: number; success: boolean }[]
+    countered: boolean
+  }
+  'opportunity.given': {
+    provoker: string; reason: 'moving' | 'casting' | 'shooting' | 'maneuver' | 'standing-up' | 'item'
+    squares: Point[]
+    /** Who has had this chance already, or has it now. */
+    already: string[]
+    /** Only this one may strike. */
+    only: string | null
+  }
+  'ready.triggered': { cause: string; trigger: string }
   'spell.resisted': { target: string; caster: string; spell: string }
   'spell.cast': { caster: string; book: string; spell: string; level: number; targets: string[]; tags: string[] }
   'feature.applying': { target: string; source: string; feature: string; tags: string[]; prevented: boolean }
@@ -171,6 +192,9 @@ export const MOMENTS: { [M in Moment]: MomentInfo } = {
   'movement.leaving-square': { roles: ['mover'], doc: 'A creature is about to leave a square. `provokes` can be switched off.' },
   'movement.entered-square': { roles: ['mover'], doc: 'A creature has entered a square.' },
   'spell.declared': { roles: ['caster'], doc: 'A spell is about to be cast. `prevented` stops it, `keepsSlot` saves the slot.' },
+  'spell.countering': { roles: ['caster'], doc: 'In a fight a spell is cast and would work now; its slot is gone. `countered` cancels it. `targets` are those it would reach. Whoever finds out what it is stands in `seen`.' },
+  'opportunity.given': { roles: ['provoker'], doc: 'Somebody lowers their guard, by moving, casting, shooting and the like. Whoever threatens `squares` may strike.' },
+  'ready.triggered': { roles: ['cause'], doc: 'Something happens that somebody waits for: `trigger` is enemy-approaches, enemy-casts or enemy-attacks.' },
   'spell.resisted': { roles: ['target', 'caster'], doc: 'Spell resistance has stopped a spell for one target.' },
   'spell.cast': { roles: ['caster'], doc: 'A spell has been cast and its effects are done. Its `tags` are its id, its school and its descriptors, so `when: { tag: action.bless }` hears one spell.' },
   'feature.applying': { roles: ['target', 'source'], doc: 'A condition or effect is about to take hold. `prevented` stops it. Change `feature` to have another one take its place.' },

@@ -1,4 +1,4 @@
-// The lists every game begins with: where things are worn, what hurts, what magic is made of, what one pays with, and the light of scenes. A game changes them like any other definition, and `without: [school.*]` empties one.
+// The lists every game begins with: where things are worn, what hurts, what magic is made of, what one pays with, the light of scenes, and how one strikes back. A game changes them like any other definition, and `without: [school.*]` empties one.
 import type { Written } from './layers.ts'
 
 const slot = (id: string, name: string, side: 'left' | 'right' | 'below', glyph: string, more: object = {}): Written => ({ data: { id: `slot.${id}`, name, side, glyph, ...more } })
@@ -37,4 +37,11 @@ export const BASICS: readonly Written[] = [
   { data: { id: 'mood.cave', name: 'Deep cave', light: { open: 'normal', roofed: 'normal' }, sky: '#6f86c4', ground: '#2a3448', ambient: 0.75, sun: '#8fa8e8', sunLevel: 0.35, sunFrom: [-4, 16, 5], fog: '#000000', lamps: 1, exposure: 1.5 } },
   { data: { id: 'mood.tavern', name: 'Firelight', light: { open: 'normal', roofed: 'normal' }, sky: '#8f7f86', ground: '#5a3a24', ambient: 0.62, sun: '#8fb0ff', sunLevel: 0.4, sunFrom: [-4, 11, -9], fog: '#050403', lamps: 1, exposure: 1.25 } },
   { data: { id: 'mood.inferno', name: 'Glow from below', light: { open: 'normal', roofed: 'normal' }, sky: '#8a5a58', ground: '#ff5a22', ambient: 0.6, sun: '#ff9a63', sunLevel: 0.45, sunFrom: [-5, 14, 7], fog: '#070202', lamps: 1, exposure: 1.3 } },
+
+  // What everybody can do outside of their turn. The code is in strikes.ts.
+  { data: { id: 'reaction.opportunity', name: 'Attack of opportunity', text: 'One blow at whoever runs past, shoots or casts beside you.', glyph: 'sword', cue: 'An enemy lowers its guard in your reach', verb: 'Strike',
+    on: 'opportunity.given', as: 'enemy of provoker', everyone: true, cost: 'opportunity', handler: 'strike-of-opportunity',
+    limit: { name: 'With', start: 0, steps: [{ from: 0, name: 'any chance' }, { from: 25, name: '25 % or better' }, { from: 50, name: '50 % or better' }, { from: 75, name: '75 % or better' }] } } },
+  { data: { id: 'reaction.readied-attack', name: 'Readied attack', text: 'You chose what to wait for in your own turn. So it happens without another question, unless you want one.', glyph: 'hourglass', cue: 'What you have been waiting for happens', verb: 'Strike',
+    on: 'ready.triggered', as: 'enemy of cause', everyone: true, cost: 'readied', start: 'always', handler: 'readied-strike' } },
 ]
