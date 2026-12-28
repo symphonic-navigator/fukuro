@@ -469,10 +469,19 @@ export class World {
     if (results.length > 0) this.log({ type: 'roll', roller, purpose, die: `d${sides}`, results, bonus: bonus * times, total })
     return total
   }
+  /** What somebody who tries out the game wants this roll to show. Rolls that nobody hears of don't use it up. */
+  private arranged(roller: string): number | null {
+    const { arranged } = this.state
+    if (!arranged || this.run.unseen || this.state.creatures[roller]?.side !== arranged.side) return null
+    this.mustWrite('dice')
+    if (!arranged.keep) delete this.state.arranged
+    return arranged.natural
+  }
   /** A d20 roll that features may replace, repeat or reinterpret. */
   d20(roller: string, purpose: string, tags: string[] = []): { natural: number; bonus: number } {
     const before = this.emit('roll.before', { roller, purpose, tags, count: 1, keep: 'high', forced: null })
-    const rolled = before.forced === null ? Array.from({ length: Math.max(1, before.count) }, () => this.die(20, roller)) : [before.forced]
+    const forced = before.forced ?? this.arranged(roller)
+    const rolled = forced === null ? Array.from({ length: Math.max(1, before.count) }, () => this.die(20, roller)) : [forced]
     const natural = before.keep === 'high' ? Math.max(...rolled) : Math.min(...rolled)
     const after = this.emit('roll.after', { roller, purpose, tags, natural, countsAs: natural, bonus: 0 })
     return { natural: after.countsAs, bonus: after.bonus }

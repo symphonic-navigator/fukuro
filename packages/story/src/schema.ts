@@ -450,6 +450,8 @@ export const SettingsSchema = z.strictObject({
   'missed-quests': z.enum(['known', 'all', 'none']).default('known'),
   /** What merchants ask and pay, if they say nothing else: "asks" is a factor on the worth, "ratio" the share of their own price that they pay. */
   trade: z.strictObject({ asks: z.number().min(0).default(1), ratio: z.number().min(0).default(0.5) }).default({ asks: 1, ratio: 0.5 }),
+  /** For the game: how likely something in a chest breaks if the chest is smashed open, 0 to 1. A chest, and a single thing in it, can say otherwise. */
+  breakage: z.number().min(0).max(1).default(0.35),
   /** For the game: whether the party can carry only so much. */
   'bag-limit': z.boolean().default(true),
   /** For the game: what a night gives back. "all" is everything, "rulebook" 1 hit point per level. */

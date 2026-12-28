@@ -198,6 +198,61 @@ describe('talking', () => {
     expect(game.tale.news.at(-1)).toMatchObject({ title: 'You have now', text: 'Cellar key' })
   })
 })
+describe('trying out rolls', () => {
+  const goodOf = (tale: Tale, name: string) => Math.round(tale.talk!.view.options.find((o) => o.id.startsWith(name))!.check!.chance! * 20)
+  /** In front of Odo, with the answer that needs a roll. */
+  async function before() {
+    const game = open({ leader: 'pell' })
+    await game.tale.start()
+    await clickOn(game, 'hedda')
+    await say(game, 'ask-cellar', 'promise', 'bye')
+    await clickOn(game, 'odo')
+    await say(game, 'ask-key')
+    return game
+  }
+  const natural = ({ seen }: Game) => seen.throws.at(-1)!.natural
+  const nodeOf = ({ tale }: Game) => tale.talk?.view.node.split('~')[0]
+
+  it('a 1 and a 20 lead down both paths, from the same answer', async () => {
+    const game = await before()
+    const { tale } = game
+    const [answers, said] = [tale.talk!.view.options.map((o) => o.id), tale.lines.length]
+    const ahead = tale.rollsAhead.find((r) => r.option.startsWith('see-through'))!
+    expect([ahead.title, ahead.faces]).toEqual(['Sense Motive', 'm'.repeat(20 - goodOf(tale, 'see-through')) + 'h'.repeat(goodOf(tale, 'see-through'))])
+    expect([tale.mayUnroll, tale.arrange(1)]).toEqual([false, null])
+    await tale.choose(tale.talk!.view.options.find((o) => o.id.startsWith('see-through'))!)
+    expect([natural(game), nodeOf(game), tale.arrangedIn.arranged]).toEqual([1, 'looks-away', undefined])
+
+    expect([tale.mayUnroll, tale.unroll(), tale.mayUnroll]).toEqual([true, null, false])
+    expect([tale.talk!.view.options.map((o) => o.id), tale.lines.length]).toEqual([answers, said])
+    expect(tale.arrange(20)).toBeNull()
+    await tale.choose(tale.talk!.view.options.find((o) => o.id.startsWith('see-through'))!)
+    expect([natural(game), nodeOf(game)]).toEqual([20, 'caught'])
+  })
+  it('goes back also when the conversation is over, with everything that came of it', async () => {
+    const game = await before()
+    const { tale } = game
+    const lean = () => tale.now.world.game.creatures['pell']!.leanings['leaning.heaven-and-hell']?.value ?? 0
+    tale.arrange(1)
+    await say(game, 'press-odo')
+    await tale.leave()
+    expect([tale.talk, lean()]).toEqual([null, -10])
+    expect(tale.unroll()).toBeNull()
+    expect([nodeOf(game) === undefined, lean(), tale.roaming]).toEqual([false, 0, false])
+    await say(game, 'press-odo')
+    expect(lean()).toBe(-10)
+  })
+  it('a wish made while walking around holds for the next conversation, and one for every roll stays', async () => {
+    const game = open({ leader: 'pell' })
+    await game.tale.start()
+    expect(game.tale.arrange(3, true)).toBeNull()
+    await clickSpot(game, 'cellar-door')
+    await game.tale.choose(game.tale.talk!.view.options.find((o) => o.id.startsWith('kick-door'))!)
+    expect([natural(game), game.tale.arrangedIn.arranged]).toEqual([3, { natural: 3, side: 'heroes', keep: true }])
+    game.tale.arrange(null)
+    expect(game.tale.arrangedIn.arranged).toBeUndefined()
+  })
+})
 describe('heaven and hell', () => {
   it('whoever threatens Odo comes closer to hell, and everybody hears of it', async () => {
     const game = open({ leader: 'pell' })

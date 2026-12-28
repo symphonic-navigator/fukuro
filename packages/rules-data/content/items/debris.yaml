@@ -1,0 +1,5 @@
+id: item.debris
+name: Debris
+text: Splinters, shards and dust. It was worth something a moment ago.
+slot: none
+tags: [junk]

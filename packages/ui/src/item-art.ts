@@ -176,6 +176,8 @@ export const ITEM_ART = {
   'ring-of-protection': { pieces: [`~6 gold ${disc(32, 42, 15, 14)}`, "'1.4 gold+ M19.500 36Q23 29.500 29 28.500", 'gold M23 26L27 31H37L41 26L37 20H27Z', 'blue M22 16L27 9H37L42 16L32 28Z', 'blue+ M22 16L27 9L29 16Z', 'blue+ M27 9H37L35 16H29Z', 'blue- M42 16L32 28L35 16Z'] },
   // Things that belong to something in the world
   'brass-key': { pieces: ["~6 gold M29 33L50 54", 'gold M42 53L47 48L52 53L47 58Z', 'gold- M36 47L41 42L45 46L40 51Z', `~6 gold ${disc(21, 23, 9.5)}`, "'1.4 gold+ M13 20Q15 14 21 13.500", "'1.2 gold+ M31 33L48 50"] },
+  // What is left of something broken
+  debris: { pieces: ['leather- M8 52Q32 42 56 52Q46 60 32 60Q16 60 8 52Z', 'wood M10 48L30 26L35 31L17 52Z', 'wood M54 50L38 34L43 30L58 45Z', 'steel M24 50L33 38L40 47L34 55Z', 'steel- M33 38L40 47L34 55Z', 'gold M42 55L48 48L53 54Z', "'1.2 wood- M15 48L29 32M46 36L55 45"] },
   // What stands for things nobody has drawn yet
   helmet: { pieces: ['steel M12 34Q12 8 32 8Q52 8 52 34V50L42 56V38H34V44H30V38H22V56L12 50Z', 'steel- M32 8Q52 8 52 34V50L42 56V38H34V44H32Z', 'gold M29.500 6H34.500V40H29.500Z', 'gold M12 30H52V35H12Z'] },
   gloves: { pieces: ['leather M18 58V38L10 28Q9 23 14 24L20 30V10Q23 6 26 10V24V7Q29 3 32 7V24V8Q35 5 38 9V25V13Q41 10 44 14V36L40 46V58Z', 'dark M16.500 48H41.500V54H16.500Z', "'1.2 leather- M26 24V32M32 24V32M38 25V32"] },

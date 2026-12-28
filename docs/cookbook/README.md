@@ -23,6 +23,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Build a boss | [build-a-boss.md](build-a-boss.md) |
 | Let a key open something and vanish, or let an item be put to a thing | [use-an-item-on-a-thing.md](use-an-item-on-a-thing.md) |
 | Add a chest, loot on an enemy, or the stash at home | [add-loot.md](add-loot.md) |
+| Say how risky it is to smash a chest, for the game, a chest or a thing in it | [let-chests-be-smashed.md](let-chests-be-smashed.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
 | Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
 | Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
@@ -59,6 +60,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Set how much experience a level costs, and what gives it | [set-the-pace-of-levels.md](set-the-pace-of-levels.md) |
 | Give experience for a quest, a conversation, or a fight that was avoided | [give-experience.md](give-experience.md) |
 | Try the end of a story without playing up to it, and see what a quest waits for | [play-from-the-middle.md](play-from-the-middle.md) |
+| Walk down every path of a skill check: choose what the die shows, go back and roll again | [choose-a-roll.md](choose-a-roll.md) |
 | Read, search and change the files of a game in the Studio, conversations as a play | [work-on-files-in-the-studio.md](work-on-files-in-the-studio.md) |
 | Start a game in a folder or repository of its own | [start-a-game.md](start-a-game.md) |
 | Fetch, open, update and send games in the Studio, without a terminal | [manage-projects-in-the-studio.md](manage-projects-in-the-studio.md) |
