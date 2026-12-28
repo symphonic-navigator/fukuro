@@ -4,11 +4,9 @@ import { definePart, type Figure, type PartProps } from '@fukuro/game'
 import type { CSSProperties } from '@fukuro/game/react'
 import { Face, Glyph, Heading, Leaning, Lines, Page, Progress, Row, useHand, Who, type GlyphName } from '@fukuro/game/ui'
 
-const OPPORTUNITY = [[null, 'Ask me'], ['yes', 'Always'], ['no', 'Never']] as const
 function HeroPage({ data, orders, choose }: PartProps<'hero'>) {
-  const { hero, main, scores, skills, about, progress, computer, opportunity } = data
+  const { hero, main, scores, skills, about, progress, computer } = data
   const mouse = useHand() === 'mouse'
-  const at = OPPORTUNITY.findIndex(([it]) => it === opportunity)
   const cell = (it: Figure) => (
     <button key={it.id} type="button" className="g-cell" data-deed="" data-about={it.id} data-ui-start={it === main[0] ? '' : undefined} data-on={it.id === about.id || undefined} data-dim={it.dim || undefined} onPointerEnter={(e) => { if (e.pointerType !== 'touch' && mouse) choose(it.id) }} onClick={() => choose(it.id)}>
       <span>{it.name}</span><b>{it.value}</b>{it.note && <small>{it.note}</small>}
@@ -23,7 +21,7 @@ function HeroPage({ data, orders, choose }: PartProps<'hero'>) {
         <div>
           <Row data-ui-key="y" data-ui-words="Portrait" onClick={() => orders.openPortrait()}><Glyph name="camera" size={22} /><span>Portrait studio</span></Row>
           <Row title="Who decides what this hero does in a fight" onClick={() => orders.leaveToComputer(!computer)}><Glyph name="person" size={22} /><span>{computer ? 'The computer plays' : 'I play'}</span></Row>
-          <Row title="What happens when an enemy runs past this hero" onClick={() => orders.setOpportunity(OPPORTUNITY[(at + 1) % 3]![0])}><Glyph name="sword" size={22} /><span className="words"><b>{OPPORTUNITY[at]?.[1] ?? 'Ask me'}</b><small>Attacks of opportunity</small></span></Row>
+          <Row title="Attacks of opportunity, counterspells and whatever else happens in the turn of others" onClick={() => orders.openReactions()}><Glyph name="guard" size={22} /><span className="words"><b>Reactions</b><small>Always, ask or never</small></span></Row>
         </div>
       </section>
       <section className="g-numbers">

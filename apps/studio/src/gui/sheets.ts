@@ -10,6 +10,7 @@ import { content, type Studio } from '../studio.ts'
 import { personOf } from '../ui/people.tsx'
 import { beastOf } from './beast.ts'
 import { gearOf } from './gear.ts'
+import { reactionsSheet } from './reactions.ts'
 import { heroPageOf } from './hero.ts'
 import { skillsOf } from './skills.ts'
 import { spellsOf } from './spells.ts'
@@ -77,6 +78,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
   talk: talkOf,
   skills: skillsOf,
   spells: spellsOf,
+  reactions: reactionsSheet,
   bestiary({ desk, session }) {
     const { bestiary } = desk!
     const { shown } = session!.snapshot

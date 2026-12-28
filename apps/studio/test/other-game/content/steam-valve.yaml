@@ -1,0 +1,7 @@
+id: feature.steam-valve
+name: Steam Valve
+text: Twice in a fight a stoker can open a valve and vanish in the steam.
+kind: class-feature
+resources: { valve: { max: 2, per: combat } }
+reactions: [reaction.steam-valve]
+glyph: flame

@@ -20,7 +20,15 @@ Use them under \`on:\` in a feature.
 
 | Handler | Moments | What it does | Params |
 |---|---|---|---|
-${byName.filter((h) => h.type !== 'action').map((h) => { const on = momentsOf(h); return row(code(h.name), on.length === HAPPENINGS.length ? 'any where something happens' : on.map(code).join(', '), h.doc, describeParams(h)) }).join('\n')}
+${byName.filter((h) => h.type === 'moment').map((h) => { const on = momentsOf(h); return row(code(h.name), on.length === HAPPENINGS.length ? 'any where something happens' : on.map(code).join(', '), h.doc, describeParams(h)) }).join('\n')}
+
+## Handlers for reactions
+
+Use them as \`handler:\` in a reaction, with \`params:\`. How to write one: [add-a-reaction.md](../cookbook/add-a-reaction.md).
+
+| Handler | Moments | What it does | Params |
+|---|---|---|---|
+${byName.filter((h) => h.type === 'reaction').map((h) => row(code(h.name), momentsOf(h).map(code).join(', '), h.doc, describeParams(h))).join('\n')}
 
 ## Handlers for actions
 

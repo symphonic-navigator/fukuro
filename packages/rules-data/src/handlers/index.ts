@@ -3,6 +3,7 @@ import { ACTIONS } from './actions.ts'
 import { CONTROL } from './control.ts'
 import { CREATURES } from './creatures.ts'
 import { GENERAL } from './general.ts'
+import { REACTIONS } from './reactions.ts'
 import { SPELLS } from './spells.ts'
 
-export const HANDLERS: AnyHandler[] = [...GENERAL, ...ACTIONS, ...SPELLS, ...CREATURES, ...CONTROL]
+export const HANDLERS: AnyHandler[] = [...GENERAL, ...ACTIONS, ...SPELLS, ...CREATURES, ...CONTROL, ...REACTIONS]

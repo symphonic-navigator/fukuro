@@ -1,7 +1,7 @@
 // A very simple mind: strike what is near, walk to what isn't, cast what hurts most, help who is badly hurt.
 // It only knows chooseCommand() and decide(), so something better can take its place without touching anything else.
 import {
-  aimProblem, areaPreview, canReach, fullAttack, hitChance, look, mainWeapon, optionsFor, outcomeFor, parseDice, previewAttack, profile, space, threatenedSquares,
+  aimProblem, areaPreview, bestOffer, canReach, fullAttack, hitChance, look, mainWeapon, optionsFor, outcomeFor, parseDice, previewAttack, profile, space, threatenedSquares,
   type AnyCommand, type Content, type GameState, type Options, type Point, type Question, type SpellOption, type World,
 } from '@fukuro/rules'
 
@@ -20,10 +20,7 @@ export function runUp(state: GameState, actor: string, content: Content): AnyCom
 /** Answers a question for a creature the AI plays. */
 export function decide(question: Question, state: GameState, content: Content): string {
   const has = (id: string) => question.options.some((o) => o.id === id)
-  if (question.kind === 'opportunity' && has('no')) {
-    // Not worth it if it can hardly hit.
-    return Number(question.about['chance'] ?? 100) >= 5 ? 'yes' : 'no'
-  }
+  if (question.offers) return bestOffer(question)
   if (has('yes')) return 'yes'
   // Among creatures: the one closest to falling.
   const creatures = question.options.filter((o) => state.creatures[o.id])

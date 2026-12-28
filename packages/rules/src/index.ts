@@ -5,8 +5,8 @@ export * from './build.ts'
 export * from './combat.ts'
 export * from './commands.ts'
 export {
-  asList, buildContent, checkContent, ContentError, defineActionHandler, defineHandler, formatIssue,
-  type ActionHandler, type AnyHandler, type Content, type ContentPack, type Handler, type Issue,
+  asList, buildContent, checkContent, ContentError, defineActionHandler, defineHandler, defineReaction, formatIssue,
+  type ActionHandler, type AnyHandler, type Content, type ContentPack, type Handler, type Issue, type ReactionHandler,
 } from './content.ts'
 export * from './containers.ts'
 export * from './control.ts'
@@ -24,9 +24,11 @@ export * from './making.ts'
 export * from './layers.ts'
 export * from './leanings.ts'
 export * from './moments.ts'
+export * from './news.ts'
 export * from './options.ts'
 export * from './prepare.ts'
 export { closest, lookupName, RULES, STATS, TAGS, type NameInfo, type RuleInfo } from './registry.ts'
+export * from './reactions.ts'
 export * from './save.ts'
 export * from './schema.ts'
 export * from './secrets.ts'

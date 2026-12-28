@@ -69,7 +69,7 @@ function freeId(w: World, name: string, taken: Taken = () => false): string {
   return `${base}-${n}`
 }
 
-const blank = { experience: 0, raised: [], damage: 0, temporary: 0, abilityDamage: {}, negativeLevels: 0, dead: false, stable: false, resources: {}, policies: {}, leanings: {} }
+const blank = { experience: 0, raised: [], damage: 0, temporary: 0, abilityDamage: {}, negativeLevels: 0, dead: false, stable: false, resources: {}, policies: {}, reactions: {}, leanings: {} }
 
 export function addHero(w: World, spec: HeroSpec, taken?: Taken): string {
   w.mustWrite('add hero')

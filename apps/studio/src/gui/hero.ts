@@ -35,11 +35,11 @@ export function heroPageOf({ desk: open, session: running }: Studio, hero: Hero)
       hero, acting: n.acting, main, scores, skills, about: [...main, ...scores, ...skills].find((it) => it.id === desk.chosen) ?? main[0]!, progress: progressFor(shown, content, id),
       effects: hero.effects.map((it) => ({ ...it, text: n.effects.find((e) => e.name === it.name)?.text ?? null })), abilities: n.traits,
       leanings: n.leanings,
-      computer: creature.controller === 'ai', opportunity: (creature.policies['opportunity'] ?? null) as 'yes' | 'no' | null,
+      computer: creature.controller === 'ai',
     },
     orders: {
-      leaveToComputer: (on) => session.setController(id, on ? 'ai' : 'player'), setOpportunity: (to) => session.setPolicy(id, 'opportunity', to),
-      openLevels: () => desk.open('level'), openPortrait: () => desk.open('portrait'),
+      leaveToComputer: (on) => session.setController(id, on ? 'ai' : 'player'),
+      openLevels: () => desk.open('level'), openReactions: () => desk.open('reactions'), openPortrait: () => desk.open('portrait'),
     },
   }
 }

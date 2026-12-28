@@ -1,6 +1,7 @@
 // Conditions the engine itself refers to. All other content lives in content packs.
 import { BASICS } from './basics.ts'
 import type { ContentPack } from './content.ts'
+import { STRIKES } from './strikes.ts'
 
 const condition = (id: string, name: string, text: string, more: object = {}) => ({ data: { id: `feature.${id}`, name, text, kind: 'condition', ...more } })
 
@@ -36,4 +37,5 @@ export const CORE: ContentPack = {
       modifiers: [{ stat: 'attack', value: -4 }, { stat: 'ac', value: 2, type: 'dodge' }] } },
     { data: { id: 'action.fight-defensively', name: 'Fight Defensively', text: 'Trade 4 points of attack for 2 points of AC.', glyph: 'guard', cost: 'free', target: { kind: 'self' }, toggle: 'feature.fighting-defensively' } },
   ],
+  handlers: STRIKES,
 }

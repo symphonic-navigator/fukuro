@@ -230,8 +230,8 @@ export interface PartProps<Id extends string = string> {
 }
 /** Pages of the engine's book. A part with one of these names takes its place. */
 export const PAGE_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'bestiary', 'camp'] as const
-/** Windows outside the book that a part can replace too. They have no pennant. */
-export const WINDOW_IDS = ['goods', 'talk'] as const
+/** What a part can replace too, but without a pennant: windows outside the book, and pages behind the one of the hero. */
+export const WINDOW_IDS = ['goods', 'reactions', 'talk'] as const
 /** What stands in the wheel of the menu, on the road and in a fight. */
 export const WHEEL_IDS = ['map', 'journal', 'hero', 'gear', 'skills', 'camp', 'sneak', 'rounds', 'numbers', 'log', 'camera', 'score'] as const
 export interface Part<Id extends string = string> {

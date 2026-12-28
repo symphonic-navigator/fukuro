@@ -302,30 +302,32 @@ export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critic
 // ---- opportunity ----
 
 export function mayTakeOpportunity(w: World, id: string, against: string, squares: Point[]): string | null {
-  const encounter = fight(w)
-  if (encounter.winner !== null || !w.isUp(id) || w.isAlly(id, against) || !w.rule(id, 'can-act') || !w.rule(id, 'can-attack') || !w.rule(id, 'threatens')) return null
-  if (isFlatFooted(w, id) && !w.rule(id, 'opportunity-while-flat-footed')) return null
-  if ((encounter.opportunities[id] ?? 0) >= Number(w.rule(id, 'opportunity-attacks')) || !sees(w, id, against)) return null
+  return opportunitiesLeft(w, id) > 0 ? opportunityAgainst(w, id, against, squares) : null
+}
+/** The weapon for it, however often somebody has struck already. */
+export function opportunityAgainst(w: World, id: string, against: string, squares: Point[]): string | null {
+  if (fight(w).winner !== null || w.isAlly(id, against) || !w.rule(id, 'can-attack') || !w.rule(id, 'threatens') || !sees(w, id, against)) return null
   return opportunityWeapon(w, id, squares)
 }
-/** Offers an attack of opportunity to everyone who threatens the squares. */
-export function provoke(w: World, provoker: string, reason: 'moving' | 'casting' | 'shooting' | 'maneuver' | 'standing-up' | 'item', options: { squares?: Point[]; already?: Set<string>; only?: string } = {}): void {
+/** How many attacks of opportunity somebody has left this round. */
+export function opportunitiesLeft(w: World, id: string): number {
   const { encounter } = w.state
-  if (!encounter) return
-  const squares = options.squares ?? space.squaresOf(w, provoker)
-  for (const { creature: id } of [...encounter.order]) {
-    if (id === provoker || options.already?.has(id) || (options.only !== undefined && options.only !== id)) continue
-    const weapon = mayTakeOpportunity(w, id, provoker, squares)
-    if (!weapon) continue
-    options.already?.add(id)
-    const strike: AttackOptions = { attacker: id, target: provoker, slot: { weapon, label: 'attack of opportunity', penalty: 0, offHand: false }, opportunity: true, tags: [`provoked-by-${reason}`] }
-    const preview = previewAttack(w, strike)
-    if (preview.cover === 2) continue
-    if (!w.askYesNo('opportunity', id, `${w.name(id)}: attack of opportunity against ${w.name(provoker)}?`, { attacker: id, target: provoker, reason, weapon, chance: hitChance(w, preview, id) })) continue
-    encounter.opportunities[id] = (encounter.opportunities[id] ?? 0) + 1
-    resolveAttack(w, strike)
-    if (!w.isUp(provoker)) return
-  }
+  if (!encounter || encounter.winner !== null || !w.isUp(id) || !w.rule(id, 'can-act') || (isFlatFooted(w, id) && !w.rule(id, 'opportunity-while-flat-footed'))) return 0
+  return Math.max(0, Number(w.rule(id, 'opportunity-attacks')) - (encounter.opportunities[id] ?? 0))
+}
+export type ProvokedBy = 'moving' | 'casting' | 'shooting' | 'maneuver' | 'standing-up' | 'item'
+/** Somebody lowers their guard. Whoever threatens the squares may strike: see `reaction.opportunity`. `already`: who has had this chance, such as during the same walk. */
+export function provoke(w: World, provoker: string, reason: ProvokedBy, options: { squares?: Point[]; already?: Set<string>; only?: string } = {}): void {
+  if (!w.state.encounter) return
+  const already = [...(options.already ?? [])]
+  w.emit('opportunity.given', { provoker, reason, squares: options.squares ?? space.squaresOf(w, provoker), already, only: options.only ?? null })
+  for (const id of already) options.already?.add(id)
+}
+/** What a hit with this does on average. */
+export function averageHit(w: World, attacker: string, target: string, { profile: p, tags }: Pick<ReturnType<typeof previewAttack>, 'profile' | 'tags'>, weapon: string): number {
+  if (p.dice === '0') return 0
+  const { count, sides, bonus } = parseDice(p.dice)
+  return Math.max(1, (count * (sides + 1)) / 2 + bonus + w.stat(attacker, 'damage.weapon', { tags, target, weapon, ability: p.ability, strength: p.strength }).total)
 }
 
 // ---- full attacks ----
@@ -831,27 +833,19 @@ export function takeImmediate(w: World, id: string): boolean {
 
 export const TRIGGERS = ['enemy-approaches', 'enemy-casts', 'enemy-attacks'] as const
 export type Trigger = (typeof TRIGGERS)[number]
-/** Readied attacks go off before the action that triggers them continues. */
+/** Something happens that somebody may be waiting for. What they do comes before the action that triggers it: see `reaction.readied-attack`. */
 export function triggerReady(w: World, trigger: Trigger, cause: string): void {
+  if (Object.keys(fight(w).ready).length > 0) w.emit('ready.triggered', { cause, trigger })
+}
+/** Whoever has waited acts from now on directly before the one who triggered it. */
+export function moveBefore(w: World, id: string, cause: string): void {
   const encounter = fight(w)
-  for (const [id, ready] of Object.entries(encounter.ready)) {
-    if (ready.trigger !== trigger || !encounter.ready[id] || w.isAlly(id, cause) || !w.isUp(id) || !w.isUp(cause) || !w.rule(id, 'can-act') || !w.rule(id, 'can-attack') || !sees(w, id, cause)) continue
-    const weapon = mainWeapon(w, id)
-    const slot = { weapon, label: 'readied attack', penalty: 0, offHand: false }
-    if (canReach(w, id, cause, weapon) !== null) continue
-    if (!w.askYesNo('ready', id, `${w.name(id)}: use the readied attack against ${w.name(cause)}?`, { attacker: id, target: cause, weapon })) continue
-    delete encounter.ready[id]
-    resolveAttack(w, { attacker: id, target: cause, slot })
-    // From now on it acts directly before the one who triggered it.
-    const own = encounter.order.findIndex((entry) => entry.creature === id)
-    const other = encounter.order.findIndex((entry) => entry.creature === cause)
-    if (own >= 0 && other >= 0 && own !== other) {
-      const acting = currentActor(encounter)
-      const [entry] = encounter.order.splice(own, 1)
-      encounter.order.splice(encounter.order.findIndex((e) => e.creature === cause), 0, entry!)
-      encounter.current = encounter.order.findIndex((e) => e.creature === acting)
-    }
-  }
+  const own = encounter.order.findIndex((entry) => entry.creature === id)
+  if (own < 0 || id === cause || !encounter.order.some((entry) => entry.creature === cause)) return
+  const acting = currentActor(encounter)
+  const [entry] = encounter.order.splice(own, 1)
+  encounter.order.splice(encounter.order.findIndex((e) => e.creature === cause), 0, entry!)
+  encounter.current = encounter.order.findIndex((e) => e.creature === acting)
 }
 
 /** Why the target cannot be attacked with this weapon from here, or null if it can. */

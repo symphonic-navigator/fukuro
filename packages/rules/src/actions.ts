@@ -484,6 +484,10 @@ export function cast(w: World, command: CastCommand): void {
     }
   }
   if (lost) return w.log({ type: 'note', who: actor, feature: command.spell, text: 'is lost', data: {} })
+  if (w.state.encounter) {
+    const power = { casterLevel: casterLevel(w, actor, book, command.spell), dc: spellDc(w, actor, book, command.spell, command.level) }
+    if (w.emit('spell.countering', { caster: actor, book: book.id, spell: command.spell, level: base, ...power, targets: caughtBy(w, { actor, action, ...power }, command), seen: [], countered: false }).countered) return
+  }
   if (w.state.encounter && action.cost === '1-round') return begin(w, command, action.rounds)
   complete(w, command)
 }
@@ -558,7 +562,8 @@ function complete(w: World, command: CastCommand): void {
   perform(w, { actor, action, aim: command, casterLevel: casterLevel(w, actor, book, command.spell), dc: spellDc(w, actor, book, command.spell, command.level), tags: spellTags(w, command.spell, book), level: base })
   w.emit('spell.cast', { caster: actor, book: book.id, spell: command.spell, level: command.level, targets: command.targets ?? [], tags: spellTags(w, command.spell, book) })
 }
-function useSlot(w: World, id: string, book: Book, spell: string, level: number): void {
+/** Takes the slot, or the prepared spell. */
+export function useSlot(w: World, id: string, book: Book, spell: string, level: number): void {
   if (level === 0) return
   const state = bookState(w.creature(id), book.id)
   state.fresh = false

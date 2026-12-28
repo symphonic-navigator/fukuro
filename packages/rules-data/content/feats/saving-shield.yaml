@@ -1,0 +1,7 @@
+id: feature.saving-shield
+name: Saving Shield
+text: With a shield you can turn a blow aside that would hit a friend beside you.
+kind: feat
+tags: [combat-feat]
+prerequisites: [{ feature: feature.shields }]
+reactions: [reaction.saving-shield]

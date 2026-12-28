@@ -84,7 +84,8 @@ const provoking = async () => {
 test('a question stops the fight, survives saving, and the answer is told only once', async () => {
   const { session, screen } = await provoking()
   const { question, log } = session.snapshot
-  expect(question).toMatchObject({ kind: 'opportunity', decider: 'ogre' })
+  expect(question).toMatchObject({ kind: 'reaction', decider: 'ogre', offers: [{ who: 'ogre', reaction: 'reaction.opportunity' }] })
+  const strike = question!.offers![0]!.id
   const refused = session.snapshot.state
   await session.order({ type: 'end-turn', actor: 'brana' } as AnyCommand)
   expect(session.snapshot.state).toBe(refused)
@@ -96,8 +97,8 @@ test('a question stops the fight, survives saving, and the answer is told only o
   expect(again.snapshot.question).toEqual(question)
 
   const played = screen.cues.length
-  await session.reply('yes')
-  await again.reply('yes')
+  await session.reply(strike)
+  await again.reply(strike)
   expect(again.snapshot.state).toEqual(session.snapshot.state)
   const texts = session.snapshot.log.slice(log.length).map((l) => l.text)
   expect(texts.filter((t) => t.includes('takes the opening'))).toHaveLength(1)
@@ -106,10 +107,14 @@ test('a question stops the fight, survives saving, and the answer is told only o
 })
 test('"never" holds from then on, and can be taken back', async () => {
   const { session } = await provoking()
-  await session.reply('no', true)
-  expect(session.snapshot.state.creatures['ogre']!.policies).toEqual({ opportunity: 'no' })
-  session.setPolicy('ogre', 'opportunity', null)
-  expect(session.snapshot.state.creatures['ogre']!.policies).toEqual({})
+  // While the question is open: it counts from the next time on, and this one can still be answered.
+  session.setReaction('ogre', 'reaction.opportunity', { mode: 'never' })
+  expect(session.snapshot.question!.offers).toHaveLength(1)
+  await session.reply(session.snapshot.question!.options[0]!.id)
+  expect(session.snapshot.log.filter((l) => l.text.includes('takes the opening'))).toHaveLength(1)
+  expect(session.snapshot.state.creatures['ogre']!.reactions).toEqual({ 'reaction.opportunity': { mode: 'never' } })
+  session.setReaction('ogre', 'reaction.opportunity', null)
+  expect(session.snapshot.state.creatures['ogre']!.reactions).toEqual({})
 })
 test('handing a creature to the AI in its turn lets it act at once', async () => {
   const { session } = await provoking()

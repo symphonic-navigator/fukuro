@@ -5,7 +5,8 @@ version: 0.1.0
 start: first-scene
 # Nothing of the rulebook. What the game needs lies in its own "content".
 base: nothing
-# Slots, kinds of damage, schools, coins and light are there all the same. One pays with company scrip here.
-without: [coin.*]
+# Slots, kinds of damage, schools, coins and light are there all the same. One pays with company scrip here,
+# and nobody waits with an attack.
+without: [coin.*, reaction.readied-attack]
 # The rules of the house, for every story and for scenes without one.
 settings: { night: rulebook, party-size: any, heroes-killable: false, noise: { steps: 5 } }

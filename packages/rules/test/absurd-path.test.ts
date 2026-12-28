@@ -72,6 +72,7 @@ describe('the Path of the Absurd', () => {
     })
     t.turnOf(vex).dice(15, 1).do({ type: 'cast', actor: vex, book: 'class.mage', spell: 'action.bolt', level: 1, targets: [c], defensive: true })
     expect(t.happened('resisted')).toHaveLength(1)
+    t.turnOf(b).do({ type: 'ready', actor: b, trigger: 'enemy-approaches' })
     t.turnOf(fool).do({ type: 'move', actor: fool, path: [at(4, 5)] })
     t.look((w) => optionsFor(w, fool))
     t.do({ type: 'end-turn', actor: fool })

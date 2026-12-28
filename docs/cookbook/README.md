@@ -70,6 +70,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a facial expression, or change the camera, lamp and backgrounds of the portrait studio | [change-the-portrait-studio.md](change-the-portrait-studio.md) |
 | Add a look (wounded, older) or a style for portraits | [add-a-portrait-look.md](add-a-portrait-look.md) |
 | Give a controller button something to do, or a page buttons of its own | [add-a-controller-button.md](add-a-controller-button.md) |
+| Let somebody do something outside of their turn: counter, parry, raise a shield; or change what it costs | [add-a-reaction.md](add-a-reaction.md) |
 | Let code of a game decide something: rules, fights, dialogues, shops, music, lines on a page | [write-a-script.md](write-a-script.md) |
 | Give a weapon, feat or spell of a game a rule of its own in code | [add-a-rules-script.md](add-a-rules-script.md) |
 | Bring code of its own into a game: shaders, shows, interface, screens | [add-game-code.md](add-game-code.md) |

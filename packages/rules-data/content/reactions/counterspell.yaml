@@ -1,0 +1,23 @@
+id: reaction.counterspell
+name: Counterspell
+text: The same spell cancels it for certain, if you know which one it is. Dispel Magic works against any spell, known or not, with a roll.
+glyph: unravel
+cue: An enemy casts a spell
+verb: Counter it
+price: The spell you spend
+on: spell.countering
+as: enemy of caster
+everyone: true
+# By the rulebook one waits for it with a readied action. A game that wants it at any time says "cost: immediate".
+cost: readied
+limit:
+  name: Against
+  start: 1
+  steps:
+    - { from: 0, name: every spell }
+    - { from: 1, name: level 1 and up }
+    - { from: 2, name: level 2 and up }
+    - { from: 3, name: level 3 and up }
+    - { from: 4, name: level 4 and up }
+handler: counterspell
+params: { with: [action.dispel-magic], maxBonus: 10 }

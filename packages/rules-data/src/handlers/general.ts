@@ -1,5 +1,5 @@
 // Handlers that many definitions share. Look here before writing a new one.
-import { defineHandler, facesOf, HAPPENINGS, knockProne, mainWeapon, maneuver, previewAttack, resolveAttack, space, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
+import { defineHandler, facesOf, HAPPENINGS, knockProne, maneuver, type resolveAttack, space, tripProblem, type ActionHandler, type Handler } from '@fukuro/rules'
 import { z } from 'zod'
 import { AbilityName, ActionId, Amount, FeatureId, Lasting } from './params.ts'
 
@@ -69,17 +69,6 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     run(ctx, event) { if (event.purpose === ctx.params.purpose) event.forced = ctx.params.to },
   }),
   defineHandler({
-    name: 'reroll', on: 'roll.after',
-    doc: 'Offers to roll a low d20 again for one use of a resource. `purpose` is the beginning of the kind of roll ("attack", "save"). With `as: anyone` it also works for allies.',
-    params: z.strictObject({ purpose: z.string().default(''), below: z.number().int().default(11), uses: z.string() }),
-    run(ctx, event) {
-      const { purpose, below, uses } = ctx.params
-      if (event.natural >= below || !event.purpose.startsWith(purpose) || !ctx.isAlly(ctx.self, event.roller) || ctx.usesLeft(ctx.self, uses) < 1) return
-      const whose = event.roller === ctx.self ? '' : `${ctx.name(event.roller)}: `
-      if (ctx.askYesNo(ctx.feature.id, ctx.self, `${whose}${ctx.feature.name}: rolled ${event.natural}. Roll again?`, { natural: event.natural }) && ctx.spend(ctx.self, uses)) event.countsAs = ctx.die(20)
-    },
-  }),
-  defineHandler({
     name: 'count-roll-as', on: 'roll.after', doc: 'One number on the d20 counts as another, such as a natural 1 as 20. `purpose` is the beginning of the kind of roll ("attack", "save").',
     params: z.strictObject({ from: z.number().int().min(1).max(20), to: z.number().int().min(1).max(20), purpose: z.string().default('') }),
     run(ctx, event) { if (event.countsAs === ctx.params.from && event.purpose.startsWith(ctx.params.purpose)) event.countsAs = ctx.params.to },
@@ -115,23 +104,6 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
       // From one side to the other only the part behind the start leads away from it.
       const further = past(event.value) - ((before - start) * (event.value - start) < 0 ? 0 : past(before))
       if (further > 0) ctx.lean(ctx.self, leaning, further * ctx.value(by))
-    },
-  }),
-  defineHandler({
-    name: 'parry', on: 'attack.hit',
-    doc: 'Offers an attack roll against the one that has just hit in melee; a higher result turns the hit into a miss. Costs one use of a resource. Listen with `as: target`.',
-    params: z.strictObject({ uses: z.string() }),
-    run(ctx, event) {
-      // A touch from a spell has no weapon that could be turned aside.
-      if (event.negated || event.tags.includes('ranged') || event.weapon.startsWith('action.') || !ctx.isUp(ctx.self) || !ctx.rule(ctx.self, 'can-act') || !ctx.rule(ctx.self, 'can-attack')) return
-      const mine = previewAttack(ctx, { attacker: ctx.self, target: event.attacker, slot: { weapon: mainWeapon(ctx, ctx.self), label: 'parry', penalty: 0, offHand: false } })
-      if (!mine.profile.weapon?.melee || ctx.usesLeft(ctx.self, ctx.params.uses) < 1) return
-      if (!ctx.askYesNo(ctx.feature.id, ctx.self, `${ctx.name(ctx.self)}: parry the attack of ${ctx.name(event.attacker)} (${event.total})?`, { attacker: event.attacker, target: ctx.self })) return
-      if (!ctx.spend(ctx.self, ctx.params.uses)) return
-      const roll = ctx.d20(ctx.self, 'parry', mine.tags)
-      const bonus = mine.bonus + roll.bonus
-      event.negated = roll.natural + bonus > event.total
-      ctx.log({ type: 'check', actor: ctx.self, target: event.attacker, check: 'parry', natural: roll.natural, bonus, total: roll.natural + bonus, dc: event.total + 1, success: event.negated, parts: mine.parts, faces: facesOf({ goal: event.total + 1, bonus, one: false, twenty: false }) })
     },
   }),
   defineHandler({
