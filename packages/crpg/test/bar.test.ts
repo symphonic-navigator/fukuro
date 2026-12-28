@@ -1,5 +1,4 @@
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { begin, BarSchema, bundle, defaultBar, everything, front, isGroup, join, keyOf, kit, lay, leap, prepare, PLACES, readBar, SceneSchema, stepIn, stepOn, takeIn, used, whatAt, offBar, type Bar, type Shortcut, type What } from '../src/index.ts'
 

@@ -1,6 +1,6 @@
 // How somebody decides. It gathers what can be done from where, judges it roughly, looks closely at the best,
 // throws out nonsense, and draws: first what to do, then from where. An intention holds until something happens.
-import { atPeace, canReach, chargePath, isNextTo, isWonOver, look, mainWeapon, nextState, operateProblem, optionsFor, smashProblem, whyNot, profile, space, weaponsOf, type AnyCommand, type Content, type Feature, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
+import { atPeace, canReach, chargePath, copyState, isNextTo, isWonOver, look, mainWeapon, nextState, operateProblem, optionsFor, smashProblem, whyNot, profile, space, weaponsOf, type AnyCommand, type Content, type Feature, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
 import { aims, attackWorth, dangerMap, isCast, merit, outputOf, placeWorth, useProblem, useWorth, zones, type Danger, type Deed, type Judge } from './judge.ts'
 import { compelled, intentOf, ofOwnWill, type Grip } from './compelled.ts'
@@ -492,7 +492,7 @@ export function muse(seen: Glance, rules: Content): Musing {
   const content: Content = { ...rules, has: (id) => looks.has(id) || rules.has(id), feature: (id) => looks.get(id) ?? rules.feature(id) }
   // What it changes belongs to it alone.
   const mind = structuredClone(seen.mind)
-  const w = look(structuredClone(seen.state), content, (it) => it)
+  const w = look(copyState(seen.state), content, (it) => it)
   const j: Judge = {
     w, me, dials, mind, guess: seen.guess, group: seen.plan && { ...seen.plan }, round: seen.state.encounter!.round,
     foes: seen.foes, fallen: seen.fallen, friends: seen.friends, unit: seen.unit, added: new Map(), places: seen.places, post: seen.post, points: seen.points,

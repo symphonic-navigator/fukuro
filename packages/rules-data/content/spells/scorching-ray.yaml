@@ -7,3 +7,4 @@ shots: "min(3, max(1, 1 + floor((caster.level - 3) / 4)))"
 damage:
   - { dice: 4d6, type: fire }
 spell: { lists: { wizard: 2 }, school: evocation, descriptors: [fire], resistance: true }
+glyph: ray

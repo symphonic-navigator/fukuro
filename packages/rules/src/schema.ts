@@ -5,7 +5,7 @@ import { parseDice, parseExpr } from './expr.ts'
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
-export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning', 'slot', 'damage-type', 'school', 'coin', 'mood'] as const
+export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning', 'slot', 'damage-type', 'school', 'coin', 'mood', 'hero', 'hero-kind'] as const
 export type Kind = (typeof KINDS)[number]
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const
@@ -121,6 +121,10 @@ const PrerequisiteSchema = z.union([
 export type Prerequisite = z.infer<typeof PrerequisiteSchema>
 
 const Named = { name: z.string().min(1), text: z.string().optional(), tags: z.array(z.string()).default([]) }
+/** What it looks like, for whoever draws it: docs/cookbook/say-what-things-look-like.md. The rules carry it along and never read it. */
+const Look = { look: JsonRecord.optional() }
+/** The symbol it has in the interface. */
+const Sign = { glyph: z.string().optional() }
 
 /** The last part of its id, such as "fire". The check knows which there are. */
 export type DamageType = string
@@ -142,7 +146,7 @@ export type NaturalAttack = z.infer<typeof NaturalAttackSchema>
 
 export const FeatureSchema = z.strictObject({
   id: idOf('feature'),
-  ...Named,
+  ...Named, ...Sign, ...Look,
   kind: z.enum(FEATURE_KINDS),
   /** The whole feature only works while this holds. */
   when: WhenSchema.optional(),
@@ -203,7 +207,7 @@ export type Cost = (typeof COSTS)[number]
 
 export const ActionSchema = z.strictObject({
   id: idOf('action'),
-  ...Named,
+  ...Named, ...Sign,
   cost: z.enum(COSTS).default('standard'),
   /** With the cost "1-round": how many whole turns it takes. It works just before the turn after them. Damage can break it, unless it has the tag "steady". */
   rounds: z.number().int().min(1).default(1),
@@ -298,7 +302,7 @@ export type Weapon = z.infer<typeof WeaponSchema>
 
 export const ItemSchema = z.strictObject({
   id: idOf('item'),
-  ...Named,
+  ...Named, ...Look,
   /** What a slot has to take: weapon, armor, shield, head, ring and so on, or one of your own. "none": it is not worn. */
   slot: z.string(),
   weapon: WeaponSchema.optional(),
@@ -382,7 +386,7 @@ export type Casting = z.infer<typeof CastingSchema>
 /** A class or a mythic path: a table of levels (or tiers). */
 export const ProgressionSchema = z.strictObject({
   id: idOf('class', 'path'),
-  ...Named,
+  ...Named, ...Sign, ...Look,
   hitDie: z.number().int().default(0),
   hitPoints: z.number().int().default(0),
   bab: z.enum(['full', 'three-quarters', 'half', 'none']).default('none'),
@@ -418,7 +422,7 @@ export type Scores = z.infer<typeof Scores>
 
 export const AncestrySchema = z.strictObject({
   id: idOf('ancestry'),
-  ...Named,
+  ...Named, ...Look,
   size: z.enum(SIZES),
   speed: z.number(),
   type: z.string().default('humanoid'),
@@ -442,7 +446,7 @@ export type Fame = (typeof FAMES)[number]
 /** A monster's stat block. Numbers are the bases before abilities, size and equipment. */
 export const CreatureSchema = z.strictObject({
   id: idOf('creature'),
-  ...Named,
+  ...Named, ...Look,
   /**
    * Another creature of which this one is a version: older, larger, stronger. What is not written here is taken from there.
    * Features come on top of the other's, `without` leaves some of them out. Whoever knows one of the kin knows what all of them share.
@@ -570,7 +574,7 @@ const Color = z.string().regex(/^#[0-9a-f]{6}$/i, 'must be a color such as "#ff8
 const Shown = { glyph: z.string().optional(), color: Color.optional() }
 /** A place on the body for one thing. The rules know "main-hand" and "off-hand"; the others are what a game makes of them. */
 export const SlotSchema = z.strictObject({
-  id: idOf('slot'), ...Named,
+  id: idOf('slot'), ...Named, ...Look,
   /** What goes into it: the "slot" of items. Without it: its own name. */
   takes: z.array(z.string()).min(1).optional(),
   /** Can be changed in a fight, as a move action. */
@@ -613,11 +617,71 @@ export const MoodSchema = z.strictObject({
 })
 export type MoodDef = z.infer<typeof MoodSchema>
 
-export type Definition = Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef | SlotDef | DamageTypeDef | SchoolDef | CoinDef | MoodDef
+const PlainScores = z.strictObject(Object.fromEntries(ABILITIES.map((a) => [a, z.number().int()])) as Record<Ability, z.ZodNumber>)
+const CarriedSchema = z.strictObject({
+  item: idOf('item'), slot: z.string().optional(), name: z.string().optional(), enhancement: z.number().int().optional(), masterwork: z.boolean().optional(),
+  charges: z.number().int().min(1).optional(), properties: z.array(chosenFeature).optional(),
+})
+/** What comes with a level: everything up to the level somebody has counts. */
+const byLevel = <T extends z.ZodType>(of: T) => z.record(z.string().regex(/^\d+$/, 'must be a level'), z.array(of))
+/** Somebody ready-made, for every level. A scene names them: `hero: fighter 3`. */
+export const HeroSchema = z.strictObject({
+  id: idOf('hero'), ...Named,
+  ancestry: idOf('ancestry'),
+  alignment: z.enum(ALIGNMENTS).optional(),
+  pronoun: z.enum(PRONOUNS).optional(),
+  /** Before the changes of the ancestry. */
+  scores: PlainScores,
+  freeScore: z.enum(ABILITIES).optional(),
+  class: idOf('class'),
+  archetypes: z.array(idOf('archetype')).default([]),
+  /** Choice of the class → what is picked, by level. */
+  choices: z.record(z.string(), byLevel(chosenFeature)).default({}),
+  feats: byLevel(chosenFeature).default({}),
+  raised: byLevel(z.enum(ABILITIES)).default({}),
+  /** One rank for every level in each of them. */
+  skills: z.array(z.string()).default([]),
+  spells: z.strictObject({
+    /** For those who write a book or know only a few. */
+    known: byLevel(idOf('action')).optional(),
+    /** By spell level, in the order of the wishes. With more slots than wishes it begins again; of cantrips one each will do. */
+    prepared: z.array(z.array(idOf('action'))).default([]),
+    /** Level → how many are prepared, by spell level. Beyond the last level that one counts. */
+    slots: z.record(z.string().regex(/^\d+$/), z.array(z.number().int().min(0))).default({}),
+  }).optional(),
+  equipment: z.array(CarriedSchema.extend({ /** The first and the last level at which they carry it. */ from: z.number().int().optional(), until: z.number().int().optional() })).default([]),
+  /** As in a scene: `looks` of a hero. Whoever has their name looks like this. */
+  looks: z.record(z.string(), z.string()).optional(),
+})
+export type ReadyHero = z.infer<typeof HeroSchema>
+/** A way to begin, for whoever makes a hero of their own. Every list is in the order of the wishes: what does not fit is left out, and the next one moves up. */
+export const HeroKindSchema = z.strictObject({
+  id: idOf('hero-kind'), ...Named, ...Look,
+  /** One sentence for somebody who has never played. */
+  text: z.string().min(1),
+  /** What they are good at, in a few words each. */
+  can: z.array(z.string()).default([]),
+  /** Lower numbers come first. */
+  order: z.number().default(10),
+  class: idOf('class'),
+  scores: PlainScores,
+  /** The score a flexible ancestry raises. */
+  freeScore: z.enum(ABILITIES),
+  feats: z.array(chosenFeature).default([]),
+  /** Choice of the class → features. */
+  choices: z.record(z.string(), z.array(chosenFeature)).default({}),
+  skills: z.array(z.string()).default([]),
+  /** By spell level. */
+  spells: z.array(z.array(idOf('action'))).default([]),
+  equipment: z.array(CarriedSchema).default([]),
+})
+export type HeroKind = z.infer<typeof HeroKindSchema>
+
+export type Definition = Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef | SlotDef | DamageTypeDef | SchoolDef | CoinDef | MoodDef | ReadyHero | HeroKind
 export const SCHEMAS: Record<Kind, z.ZodType> = {
   feature: FeatureSchema, action: ActionSchema, item: ItemSchema, class: ProgressionSchema, path: ProgressionSchema,
   archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema, leaning: LeaningSchema, kind: KindSchema, trait: TraitSchema, meaning: MeaningSchema,
-  slot: SlotSchema, 'damage-type': DamageTypeSchema, school: SchoolSchema, coin: CoinSchema, mood: MoodSchema,
+  slot: SlotSchema, 'damage-type': DamageTypeSchema, school: SchoolSchema, coin: CoinSchema, mood: MoodSchema, hero: HeroSchema, 'hero-kind': HeroKindSchema,
 }
 /** "slot.off-hand" → "off-hand". */
 export const bareId = (id: string): string => id.slice(id.indexOf('.') + 1)

@@ -5,3 +5,4 @@ target: { kind: self }
 apply:
   - { feature: feature.shield, duration: { minutes: caster.level } }
 spell: { lists: { wizard: 1 }, school: abjuration, descriptors: [force] }
+glyph: shield

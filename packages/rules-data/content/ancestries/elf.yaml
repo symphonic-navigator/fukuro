@@ -6,3 +6,6 @@ speed: 30
 subtypes: [elf]
 scores: { dex: 2, int: 2, con: -2 }
 features: [feature.low-light-vision, feature.sleepless-blood, feature.elven-magic, feature.keen-senses, feature.elven-weapons]
+look:
+  beards: 0
+  body: { height: { times: 1.02 }, elfEars: 1.1, weight: { plus: -0.3 } }

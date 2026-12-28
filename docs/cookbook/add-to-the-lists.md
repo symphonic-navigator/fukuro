@@ -95,6 +95,7 @@ A name nobody knows is found, with a guess: `there is no slot that takes "bandol
 
 ## Pitfalls
 
+- Signs and pictures of slots, kinds of damage and schools: [say-what-things-look-like.md](say-what-things-look-like.md).
 - `main-hand` and `off-hand` are more than slots: the rules attack with them. Keep them, unless nobody in your game holds anything.
 - `slashing`, `piercing`, `bludgeoning`, `positive`, `negative` and `force` have rules of their own. Another name does not get those: use `physical`, or a feature.
 - Saves know slots. What was worn in one that is gone lies in the bag after loading.

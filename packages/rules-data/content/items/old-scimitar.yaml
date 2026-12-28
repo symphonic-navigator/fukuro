@@ -8,3 +8,4 @@ weapon:
 features: [feature.broken]
 price: 7
 weight: 4
+look: { held: falchion }

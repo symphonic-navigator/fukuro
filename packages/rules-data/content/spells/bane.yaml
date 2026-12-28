@@ -5,3 +5,4 @@ target: { kind: burst, size: 50, who: enemies }
 save: { type: will, effect: negates }
 apply: [{ feature: feature.bane-curse, duration: { minutes: caster.level } }]
 spell: { lists: { cleric: 1 }, school: enchantment, descriptors: [compulsion, fear, mind-affecting], resistance: true }
+glyph: skull

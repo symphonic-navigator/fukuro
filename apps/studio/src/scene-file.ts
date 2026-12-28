@@ -1,8 +1,7 @@
 // Scenes as YAML files. A hero may be written out, or named as a ready-made one with a level: "fighter 3".
 import { SceneSchema, type Scene } from '@fukuro/crpg'
 import { packed, readPictures, type Pictures } from '@fukuro/portraits'
-import type { Content } from '@fukuro/rules'
-import { hero, HEROES } from '@fukuro/rules-data'
+import { heroAt, readyHeroes, type Content } from '@fukuro/rules'
 import { parse, stringify } from 'yaml'
 
 export type ReadScene = { ok: true; scene: Scene; pictures: Pictures } | { ok: false; problem: string }
@@ -16,8 +15,10 @@ export function readScene(text: string, content: Content): ReadScene {
   for (const entry of Array.isArray(raw?.creatures) ? raw.creatures : []) {
     if (typeof entry?.hero !== 'string') continue
     const [kind, level = '1'] = entry.hero.trim().split(/\s+/)
-    if (!HEROES[kind]) return { ok: false, problem: `There is no ready-made hero "${kind}". There are: ${Object.keys(HEROES).join(', ')}.` }
-    entry.hero = hero(kind, Number(level) || 1)
+    const ready = readyHeroes(content)
+    const found = ready.get(kind)
+    if (!found) return { ok: false, problem: `There is no ready-made hero "${kind}". ${ready.size > 0 ? `There are: ${[...ready.keys()].join(', ')}.` : 'This game has none: write the hero out, or add one with "pnpm new hero".'}` }
+    entry.hero = heroAt(found, Number(level) || 1)
   }
   // The pictures of the portraits lie at the end of the file and are not a part of the scene.
   const pictures = readPictures(raw?.pictures)

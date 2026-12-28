@@ -6,3 +6,4 @@ weapon:
   { training: simple, hands: one, melee: false, range: 30, strength: true, damage: 1d6, types: [piercing], crit: [20, 2] }
 price: 1
 weight: 2
+look: { held: spear }

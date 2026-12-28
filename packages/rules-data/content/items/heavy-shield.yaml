@@ -4,3 +4,4 @@ slot: shield
 armor: { kind: shield, bonus: 2, checkPenalty: -2, spellFailure: 15 }
 price: 20
 weight: 15
+look: { held: heater }

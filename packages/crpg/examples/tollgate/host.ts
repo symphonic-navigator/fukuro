@@ -2,8 +2,8 @@
 import { fileURLToPath } from 'node:url'
 import { itemsForStory, storyHost, storyItems, storyWorld, joinParty, type StoryWorld } from '@fukuro/crpg'
 import { addHero, addMonster, change, newGame } from '@fukuro/rules'
-import { hero, rulesContent } from '@fukuro/rules-data'
-import { loadDefinitions, loadRules } from '@fukuro/rules-data/node'
+import { rulesContent } from '@fukuro/rules-data'
+import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { loadFolder } from '@fukuro/story/node'
 
 /** The rules, and the items of this story. */

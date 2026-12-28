@@ -6,3 +6,4 @@ weapon:
   { training: martial, hands: two, reach: true, damage: 1d10, types: [slashing], crit: [20, 3] }
 price: 8
 weight: 10
+look: { held: glaive }

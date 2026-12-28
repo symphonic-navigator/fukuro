@@ -13,5 +13,3 @@ const RULES_OF_CONTENT = {
 export const rulesPack = (definitions: RawDefinition[]): ContentPack => ({ name: 'rules-data', definitions, handlers: HANDLERS, rules: RULES_OF_CONTENT })
 export const rulesContent = (definitions: RawDefinition[], ...more: ContentPack[]): Content => buildContent([CORE, rulesPack(definitions), ...more])
 export { CONDENSED_SKILLS } from './condensed.ts'
-export { hero, HEROES } from './heroes.ts'
-export { HERO_KINDS } from './kinds.ts'

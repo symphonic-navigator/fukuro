@@ -1,7 +1,6 @@
 // The scene that has every mistake one can make, one at a time.
 import { expect, test } from 'vitest'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { Atlas, groundOf, inspectScene, SceneSchema, type FootprintOf } from '../src/index.ts'
 
 const content = loadRules()

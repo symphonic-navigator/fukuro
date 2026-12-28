@@ -1,6 +1,5 @@
 // Areas that call something when the party comes in.
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, it } from 'vitest'
 import { act, groundOf, inTrigger, joined, prepare, SceneSchema, sceneFaults, sceneWorld, TriggerSchema, type RunEvent, type StoryWorld } from '../src/index.ts'
 

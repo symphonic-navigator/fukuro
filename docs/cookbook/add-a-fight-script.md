@@ -8,6 +8,7 @@ Use this when an enemy should follow an idea that no dial expresses: a duel, a t
 |---|---|
 | `code/fights/<name>.ts` of your game | The script |
 | `code/index.ts` | Its name in `fights` |
+| or `scripts/` of your game | `defineScript` with `at: fight`: `run` in the place of `orders`, `ctx.params` in the place of `with`, and `ctx.game` for the story. [write-a-script.md](write-a-script.md) |
 | `scenes/<scene>.yaml` | An entry in `orders` of a plan |
 | `apps/studio/test/fort.test.ts` | An example of a test |
 

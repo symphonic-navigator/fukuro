@@ -17,3 +17,4 @@ features: [feature.darkvision, feature.low-light-vision, feature.natural-weapons
 skills: { climb: 3, perception: 5 }
 equipment: [{ item: item.greatclub }, { item: item.hide }, { item: item.javelin }]
 kind: kind.giant
+look: { asset: figure.humanoid, height: 1.75, bulk: 1.65, head: 0.85, hunch: 0.3, arms: 1.15, skin: "#b08a5a", cloth: "#6b5236", tusks: true }

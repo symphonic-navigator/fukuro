@@ -70,7 +70,7 @@ function inTheField({ difficulty, simple }: Mind, at: number): Played {
 const fallenIn = (state: GameState): string[] => Object.values(state.creatures).filter((c) => c.side === 'heroes' && (c.dead || Object.values(state.instances).some((i) => i.feature === 'feature.dying' && i.bearer.id === c.id))).map((c) => c.name)
 const game = values.scene === undefined ? null : await openGame(gameFolder())
 const stage = game?.scene(values.scene!)
-const field = stage ? null : arena(expand(values.heroes), expand(values.monsters))
+const field = stage ? null : arena(expand(values.heroes), expand(values.monsters), content)
 function onTheStage({ difficulty }: Mind, at: number): Played {
   const it = new Stage(stage!, game!.content, game!.catalog.footprint, { seed: at, difficulty, scripts: game!.code.fights, landOf: game!.catalog.land })
   const thinking: number[] = []

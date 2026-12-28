@@ -5,3 +5,4 @@ target: { kind: creature, who: enemies, range: 30 }
 uses: hand-of-the-apprentice
 handler: fly-weapon
 worth: 5
+glyph: throw

@@ -8,3 +8,4 @@ modifiers:
   - { stat: save.ref, value: -1 }
   - { stat: speed, value: "-(speed.base / 2)" }
 rules: [{ rule: single-action, set: true }]
+glyph: snail

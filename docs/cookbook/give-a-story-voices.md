@@ -8,7 +8,7 @@ Use this when the lines of a dialogue shall be heard and not only read, or when 
 |---|---|
 | `assets/heroes/files/line-<ID>.mp3` | One recording per line. `<ID>` is the permanent ID of the text, such as `not-from-me~2xk9ds` |
 | `assets/heroes/files/<voice>-<moment>-<take>.mp3` | Calls in a fight: `start`, `move`, `strike`, `hurt`, `won`, `down`, takes 1 to 4 |
-| `apps/studio/src/game/looks.ts` | `PEOPLE` (by name) and `VOICES` (by creature) say who has which voice in a fight. Dialogues need nothing here |
+| `content/creatures/<name>.yaml`, `content/heroes/<name>.yaml` | `voice` says who has which voice in a fight. Dialogues need nothing here |
 
 The folder is not in the repository. Whatever is missing stays silent, and the text stands as long as it takes to read it.
 
@@ -28,12 +28,14 @@ The folder is not in the repository. Whatever is missing stays silent, and the t
    ffmpeg -i raw.wav -af "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,loudnorm=I=-18:TP=-2" -ac 1 -b:a 64k "assets/heroes/files/line-<ID>.mp3"
    ```
 
-4. For calls in a fight add the person or the creature to `looks.ts`:
+4. For calls in a fight give the creature a voice in its `look`:
 
-   <!-- from: apps/studio/src/game/looks.ts -->
-   ```ts
-   const VOICES: Record<string, string> = { 'creature.dire-rat': 'rat' }
+   <!-- from: packages/rules-data/content/creatures/dire-rat.yaml -->
+   ```yaml
+   look: { asset: figure.rat, kind: rat, size: 0.42, fur: "#54483e", voice: rat }
    ```
+
+   A person has it in `looks`, in the scene or as a ready-made hero: `looks: { voice: brana }`.
 
 ## Check
 

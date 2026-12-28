@@ -7,3 +7,4 @@ state: { sides: 4 }
 actions: [action.put-out-flames]
 on:
   turn.started: { handler: suffer, params: { sides: state.sides, type: fire } }
+glyph: flame

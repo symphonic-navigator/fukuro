@@ -1,6 +1,5 @@
 import { change, currentActor, execute, type GameState } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { begin, handOver, prepare, Rehearser, SceneSchema, type Note, type Outlook } from '../src/index.ts'
 

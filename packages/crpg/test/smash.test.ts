@@ -1,8 +1,7 @@
 // Chests that somebody strikes instead of opening them. A wooden chest has hardness 5 and 15 hit points in the rulebook.
 import { describe, expect, it } from 'vitest'
 import { addItem, BAG, blowOf, change, itemsIn, look, type ItemSpec } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { act, breakageOf, chestOf, groundOf, moneyIn, nameOfItem, prepare, SceneSchema, sceneWorld, specOf, strongest, takeAll, usesOf, type Order, type RunEvent, type RunSettings, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()

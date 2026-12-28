@@ -1,14 +1,21 @@
 // What the content scripts share: all handlers, and how to describe the params of one.
 import { z } from 'zod'
 import { CORE, type AnyHandler } from '../packages/rules/src/index.ts'
-import { gameFolder } from '../apps/studio/game-folder.ts'
+import { gameFolder, placesIn } from '../apps/studio/game-folder.ts'
+import { readScripts } from '../apps/studio/scripts-folder.ts'
 import { rulesContent, HANDLERS, rulesPack } from '../packages/rules-data/src/index.ts'
 import { definitionsOf } from '../packages/rules-data/src/node.ts'
 
 export { CORE, HANDLERS, rulesPack }
 /** The content of the engine, and that of the game which is open. */
 export const loadDefinitions = () => definitionsOf(gameFolder())
-export const loadAll = () => rulesContent(loadDefinitions())
+/** The scripts of the open game, as a pack for the rules. */
+export function loadScripts() {
+  const { pack, problems } = readScripts(placesIn(gameFolder(), 'scripts'))
+  if (problems.length > 0) throw new Error(problems.join('\n'))
+  return pack
+}
+export const loadAll = () => rulesContent(loadDefinitions(), loadScripts())
 
 type Schema = { type?: string; enum?: unknown[]; anyOf?: Schema[]; pattern?: string; properties?: Record<string, Schema>; required?: string[]; default?: unknown; additionalProperties?: Schema; items?: Schema }
 const short = (s: Schema): string => {

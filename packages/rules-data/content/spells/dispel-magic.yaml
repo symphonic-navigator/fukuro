@@ -6,3 +6,4 @@ worth: 0
 handler: dispel
 params: { maxBonus: 10 }
 spell: { lists: { wizard: 3, cleric: 3 }, school: abjuration }
+glyph: unravel

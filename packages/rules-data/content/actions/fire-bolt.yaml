@@ -5,3 +5,4 @@ target: { kind: creature, range: 30 }
 attack: ranged-touch
 uses: fire-bolt
 damage: [{ dice: 1d6, bonus: "floor(class.cleric / 2)", type: fire }]
+glyph: flame

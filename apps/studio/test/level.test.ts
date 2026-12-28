@@ -1,7 +1,6 @@
 // Choosing a level, before it is taken. Numbers from the rulebook.
 import { change, execute, look, openPicks, isOpen, type GameState } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { prepare, SceneSchema } from '@fukuro/crpg'
 import { expect, it } from 'vitest'
 import { addRaise, addRank, addSpell, levelSheet, openWords, picksOf, skillsAsBefore, togglePick, withClass } from '../src/game/level.ts'

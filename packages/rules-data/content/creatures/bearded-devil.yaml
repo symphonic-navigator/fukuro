@@ -19,3 +19,4 @@ skills: { climb: 9, intimidate: 7, perception: 9, sense-motive: 5, stealth: 9 }
 equipment: [{ item: item.glaive }]
 kind: kind.fiend
 traits: [trait.guard]
+look: { asset: figure.humanoid, height: 1.12, bulk: 1.15, skin: "#7a3a34", cloth: "#26201e", eyes: "#ffd24a", horns: big, tail: true, claws: true, beard: "#4f7a3a" }

@@ -3,7 +3,7 @@ import { BEARDS, CLOTHES, EYES, heroVoices, IRIS_KINDS, PEOPLE, PERSON_HAIR, typ
 import { FACES, faceOfShape, readShape, withFace, withShape, writeShape, type Shape } from '@fukuro/body'
 import { prepare, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
 import type { Likeness } from '@fukuro/portraits'
-import { alignmentAt, beginsAt, makeHero, pointsFor, SCORE_COST, type Ability, type Content, type HeroKind, type HeroScores, type HeroSpec, type Leaning, type Made } from '@fukuro/rules'
+import { alignmentAt, bareId, beginsAt, heroKinds, makeHero, pointsFor, SCORE_COST, type Ability, type Content, type HeroKind, type HeroScores, type HeroSpec, type Leaning, type Made } from '@fukuro/rules'
 import { anybody, CLOTHS, HAIRS, one, SKINS, TRIMS } from './anybody.ts'
 
 export { CLOTHS, HAIRS, SKINS, TRIMS }
@@ -32,15 +32,15 @@ export const chosenIn = (scene: Scene): SceneCreature | null => scene.creatures.
 const wishes = ({ chosen }: SceneCreature) => (Array.isArray(chosen) ? { kinds: chosen, names: undefined, with: undefined } : typeof chosen === 'object' ? chosen : { kinds: undefined, names: undefined, with: undefined })
 export function kindsFor(entry: SceneCreature, all: readonly HeroKind[]): HeroKind[] {
   const { kinds = [] } = wishes(entry)
-  const some = all.filter((kind) => kinds.includes(kind.id))
+  const some = all.filter((kind) => kinds.includes(bareId(kind.id)))
   // Names that nobody knows allow everything, rather than nothing.
   return some.length > 0 ? some : [...all]
 }
 
 /** What a class wears to begin with. */
-const worn = (kind: HeroKind, id = kind.outfit): Pick<Looks, 'outfit' | 'cloth' | 'trim'> => {
+const worn = (kind: HeroKind, id = kind.look?.['outfit']): Pick<Looks, 'outfit' | 'cloth' | 'trim'> => {
   const outfit = OUTFITS.find((it) => it.id === id) ?? OUTFITS[0]
-  return { outfit: outfit.id, cloth: kind.cloth ?? outfit.main, trim: outfit.second }
+  return { outfit: outfit.id, cloth: typeof kind.look?.['cloth'] === 'string' ? kind.look['cloth'] : outfit.main, trim: outfit.second }
 }
 
 export class Making {
@@ -55,7 +55,7 @@ export class Making {
   #done: (scene: Scene | null) => void
   #made: { key: string; made: Made } | null = null
   #shown: { choice: Choice; scene: Scene; prepared: Prepared } | null = null
-  constructor(scene: Scene, { content, kinds, changed, done }: { content: Content; kinds: readonly HeroKind[]; changed: () => void; done: (scene: Scene | null) => void }) {
+  constructor(scene: Scene, { content, changed, done }: { content: Content; changed: () => void; done: (scene: Scene | null) => void }) {
     const entry = chosenIn(scene)
     if (!entry?.hero) throw new Error('nobody in this scene is made by the player')
     this.#scene = scene
@@ -63,7 +63,8 @@ export class Making {
     this.#changed = changed
     this.#done = done
     this.key = entry.key
-    this.kinds = kindsFor(entry, kinds)
+    this.kinds = kindsFor(entry, heroKinds(content))
+    if (this.kinds.length === 0) throw new Error('this game has no way to begin: it needs a hero-kind')
     const { hero } = entry
     const kind = this.kinds.find((it) => it.class === hero.classes[0]?.id) ?? this.kinds[0]!
     const { figure: before, style, outfit, ...looks }: Partial<Looks> = hero.looks ?? {}

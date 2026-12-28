@@ -5,3 +5,4 @@ tags: [positive, only-dying]
 target: { kind: creature, range: touch, except: [undead, construct] }
 uses: rebuke-death
 heal: { dice: 1d4, bonus: "floor(class.cleric / 2)" }
+glyph: heart

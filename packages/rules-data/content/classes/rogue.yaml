@@ -12,3 +12,5 @@ table:
   4: [feature.uncanny-dodge]
 choices:
   talent: { at: [2, 4], tag: rogue-talent }
+glyph: dagger
+look: { hat: hood, cloth: "#3f5a48" }

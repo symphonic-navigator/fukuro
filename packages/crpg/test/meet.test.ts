@@ -1,8 +1,8 @@
 // Who notices whom, who walks their rounds, and who comes to a fight. The distances come from the scene, the rest from the rulebook.
 import { describe, expect, it } from 'vitest'
 import { change, currentActor, execute, look, rest, type AnyCommand, type GameState } from '@fukuro/rules'
-import { hero, rulesContent } from '@fukuro/rules-data'
-import { loadDefinitions, loadRules } from '@fukuro/rules-data/node'
+import { rulesContent } from '@fukuro/rules-data'
+import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { act, beginFight, endFight, fightRound, groundOf, isFoe, isHold, nearDanger, openStory, prepare, roundOf, SceneSchema, sceneWorld, stanceOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()

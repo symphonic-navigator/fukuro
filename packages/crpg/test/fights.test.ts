@@ -1,8 +1,7 @@
 // Whole fights, with minds on both sides.
 import { describe, expect, it } from 'vitest'
 import { loadGame, saveGame, type AnyCommand, type GameState } from '@fukuro/rules'
-import { hero, HEROES } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, heroNames, loadRules } from '@fukuro/rules-data/node'
 import { begin, describe as inWords, describeAll, playOut, prepare, SceneSchema, Stage, type FootprintOf, type Scene } from '../src/index.ts'
 
 const content = loadRules()
@@ -12,7 +11,7 @@ const footprint: FootprintOf = (asset) => (asset.startsWith('wall') ? { blocks: 
 function randomScene(seed: number): Scene {
   let s = seed * 7919 + 13
   const pick = (n: number) => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) % n }
-  const heroes = Object.keys(HEROES)
+  const heroes = heroNames()
   const monsters = content.ofKind('creature').map((c) => c.id)
   const level = 1 + pick(5)
   return SceneSchema.parse({

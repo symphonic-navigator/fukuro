@@ -23,6 +23,7 @@ beforeAll(() => {
   cpSync(new URL('other-mod', import.meta.url), mod, { recursive: true })
   mkdirSync(join(dir, 'node_modules/@fukuro'), { recursive: true })
   symlinkSync(join(ENGINE, 'stories'), join(dir, 'node_modules/@fukuro/stories'))
+  symlinkSync(join(ENGINE, 'packages/game'), join(dir, 'node_modules/@fukuro/game'))
 })
 afterAll(() => rmSync(place, { recursive: true, force: true }))
 /** Another mod, made of these files. */

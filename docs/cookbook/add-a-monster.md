@@ -8,7 +8,6 @@ Use this for any creature that fights: beasts, the dead, devils, archons, elemen
 |---|---|
 | `packages/rules-data/content/creatures/<name>.yaml` | The creature. In a game of its own: `content/creatures` there |
 | `packages/rules-data/content/monster-abilities/<name>.yaml` | What only it can do, if no existing ability fits |
-| `apps/studio/src/game/looks.ts` | How it looks, in `MONSTERS` |
 | `packages/rules-data/test/bestiary.test.ts` | Its numbers from the rulebook |
 
 ## Steps
@@ -59,14 +58,13 @@ Use this for any creature that fights: beasts, the dead, devils, archons, elemen
    ```
 
    All of them with their parameters: [the reference](../authoring/reference.md). Something it does on its turn is an action, like `actions/fire-breath`.
-5. Give it a figure in `MONSTERS`. `figure.humanoid` also has `wings`, `horns`, `tail`, `muzzle` and `halo`; `figure.beast` has `kind`, `eyes` and `flames`; `figure.elemental` has `kind`; `figure.light` floats:
+5. Give it a figure with `look`. `figure.humanoid` also has `wings`, `horns`, `tail`, `muzzle` and `halo`; `figure.beast` has `kind`, `eyes` and `flames`; `figure.elemental` has `kind`; `figure.light` floats:
 
-   <!-- from: apps/studio/src/game/looks.ts -->
-   ```ts
-   'creature.hell-hound': { asset: 'figure.beast', kind: 'wolf', size: 0.6, fur: '#2a1512', belly: '#5a2016', eyes: '#ff7a2a', flames: '#ff6a1a' },
+   ```yaml
+   look: { asset: figure.beast, kind: wolf, size: 0.6, fur: "#2a1512", belly: "#5a2016", eyes: "#ff7a2a", flames: "#ff6a1a" }
    ```
 
-   Without a line there it gets a plain figure for its type.
+   Without it, it looks like the one it is `under`, or gets a plain figure for its type. More: [say-what-things-look-like.md](say-what-things-look-like.md).
 6. Say how well known it is, if it is not as usual: `fame: common` for what everybody has seen, `fame: rare` for what hardly anybody has. An older or bigger version of a creature that exists begins with `under:`. More: [let-heroes-know-their-enemies.md](let-heroes-know-their-enemies.md).
 7. Test it against the printed stat block: hit points, armor class, saves, attack. Then one test for each ability, with fixed dice.
 8. Measure it. The challenge rating is a hint, the AI and your party decide.

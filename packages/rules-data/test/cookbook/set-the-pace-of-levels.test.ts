@@ -2,7 +2,8 @@
 import { expect, it } from 'vitest'
 import { award, defineHandler, progressOf, type ContentPack } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
-import { hero, rulesContent } from '../../src/index.ts'
+import { rulesContent } from '../../src/index.ts'
+import { hero } from '../../src/node.ts'
 import { loadDefinitions } from '../../src/node.ts'
 
 const curious = {

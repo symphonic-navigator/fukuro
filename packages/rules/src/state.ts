@@ -329,7 +329,18 @@ export const GameStateSchema = z.strictObject({
   pending: z.strictObject({ command: Data, answers: z.array(AnswerSchema) }).nullable(),
   aside: AsideSchema.optional(),
 })
-export type GameState = z.infer<typeof GameStateSchema>
+/** Where a state keeps what lies around the rules. No JSON, no copy and no save has it: see withOutside(). */
+export const OUTSIDE: unique symbol = Symbol.for('fukuro.outside')
+export type GameState = z.infer<typeof GameStateSchema> & { readonly [OUTSIDE]?: unknown }
+/** The same state with something from outside of the rules, such as the story. It is plain data that never changes in place.
+ * The rules hand it on from state to state and never look into it. Handlers may. */
+export const withOutside = (state: GameState, outside: unknown): GameState => ({ ...state, [OUTSIDE]: outside })
+export const outsideOf = (state: GameState): unknown => state[OUTSIDE]
+/** A copy that can be changed. What lies outside goes along. */
+export function copyState(state: GameState): GameState {
+  const copy: GameState = structuredClone(state)
+  return OUTSIDE in state ? Object.assign(copy, { [OUTSIDE]: state[OUTSIDE] }) : copy
+}
 
 export const newGame = (options: { seed?: number; dice?: DiceState; fingerprint?: string } = {}): GameState => ({
   formatVersion: FORMAT_VERSION,

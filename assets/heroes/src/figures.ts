@@ -1,5 +1,5 @@
 // Heroes with a model of their own. Without the file, or until it has arrived, the figure built by code stands in.
-import { BASE_ASSETS, heldShield, heldWeapon, TWO_HANDED } from '@fukuro/assets-base'
+import { BASE_ASSETS, heldShield, heldWeapon, type ShieldShape, TWO_HANDED } from '@fukuro/assets-base'
 import { cornersOf, figureSkin, modelFigure, readModel, type Dress, type FigureAsset, type Look, type Model, type ModelInfo } from '@fukuro/render'
 import { DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial, Vector3, type BufferGeometry, type Material, type Object3D } from 'three/webgpu'
 import { fileBytes, hasFile } from './files.ts'
@@ -88,7 +88,7 @@ function hairOn(model: Model, style: (typeof HAIR)[number], color: string): Mesh
   return new Mesh(shapes.get(style.id)!, hairs.get(color)!)
 }
 /** On the outside of the left arm, its top toward the elbow. */
-export function shieldAt(elbow: Vector3, wrist: Vector3, scale: number, kind: 'round' | 'heater' | 'tower', color: string): Object3D {
+export function shieldAt(elbow: Vector3, wrist: Vector3, scale: number, kind: ShieldShape, color: string): Object3D {
   const up = elbow.clone().sub(wrist).normalize()
   const side = new Vector3().crossVectors(up, new Vector3(1, 0.4, 0)).normalize()
   const out = new Vector3().crossVectors(side, up)
@@ -98,7 +98,7 @@ export function shieldAt(elbow: Vector3, wrist: Vector3, scale: number, kind: 'r
   holder.add(heldShield(kind, color))
   return holder
 }
-function shieldOn(model: Model, kind: 'round' | 'heater' | 'tower', color: string): Object3D {
+function shieldOn(model: Model, kind: ShieldShape, color: string): Object3D {
   const place = (name: string) => new Vector3().setFromMatrixPosition(model.scene.getObjectByName(name)!.matrixWorld)
   return shieldAt(place('LeftForeArm'), place('LeftHand'), model.scale, kind, color)
 }

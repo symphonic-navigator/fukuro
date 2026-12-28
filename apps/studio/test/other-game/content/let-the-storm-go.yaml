@@ -1,0 +1,9 @@
+id: action.let-the-storm-go
+name: Let the storm go
+text: Every stored bolt at once.
+target: { kind: creature, who: enemies, range: 30 }
+save: { type: ref, dc: "13", effect: half }
+uses: let-go
+handler: let-the-storm-go
+worth: 4
+glyph: bolt

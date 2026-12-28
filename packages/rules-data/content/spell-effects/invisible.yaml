@@ -7,3 +7,4 @@ on:
   attack.hit: { as: attacker, handler: end-feature, params: { reason: attacked } }
   attack.missed: { as: attacker, handler: end-feature, params: { reason: attacked } }
   spell.cast: { handler: reveal }
+glyph: unseen

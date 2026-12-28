@@ -1,8 +1,8 @@
 // Real heroes in a story: numbers come from the rulebook, not from the code.
 import { describe, expect, it } from 'vitest'
 import { addHero, buildContent, change, CORE, defineHandler, execute, look, scriptedDice, type HeroSpec } from '@fukuro/rules'
-import { HANDLERS, hero, rulesPack } from '@fukuro/rules-data'
-import { loadDefinitions } from '@fukuro/rules-data/node'
+import { HANDLERS, rulesPack } from '@fukuro/rules-data'
+import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import { checkStory, createStory, type CheckRequest, type Game, type Step, type Story } from '@fukuro/story'
 import { loadProject } from '@fukuro/story/node'
 import { afterFight, joinParty, playOut, storyHost, storyWorld, type StoryWorld } from '../src/index.ts'

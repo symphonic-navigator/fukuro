@@ -1,7 +1,6 @@
 // Healing and blessing on the road. The ranges and dice come from the rulebook.
 import { addItem, change, scriptedDice } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { act, deedAim, doDeed, groundOf, kit, prepare, SceneSchema, sceneWorld, strideOf, type StoryWorld } from '../src/index.ts'
 

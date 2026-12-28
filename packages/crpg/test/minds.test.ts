@@ -1,8 +1,7 @@
 // The minds of a scene: what the scene says about them, what one hears of them, what is left when somebody gets away, and who is cleverer.
 import { DIFFICULTIES, makeUpMinds, type Table } from '@fukuro/mind'
 import { change, currentActor, execute, itemsIn, look } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { afterFight, begin, beginFight, describeSaid, endFight, groundOf, mannerFaults, plainTable, playOut, prepare, readMinds, runaways, SceneSchema, sceneWorld, tableOf, type RunDeps, type StoryWorld } from '../src/index.ts'
 

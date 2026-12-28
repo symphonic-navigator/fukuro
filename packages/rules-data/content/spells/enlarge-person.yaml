@@ -6,3 +6,4 @@ target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", only: [huma
 save: { type: fort, effect: negates, harmless: true }
 apply: [{ feature: feature.enlarged, duration: { minutes: caster.level } }]
 spell: { lists: { wizard: 1 }, school: transmutation, resistance: true }
+glyph: grow

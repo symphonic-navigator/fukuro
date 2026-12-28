@@ -50,6 +50,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let heroes prepare other spells after a night, or keep a spellbook | [let-heroes-prepare-spells.md](let-heroes-prepare-spells.md) |
 | Put scrolls and wands into chests and shops, or make another thing that carries spells | [add-scrolls-and-wands.md](add-scrolls-and-wands.md) |
 | Change the action bar and its groups, or say who is healed by what harms others | [change-the-action-bar.md](change-the-action-bar.md) |
+| Say what a weapon, spell, class, people or creature looks like, or bring ready-made heroes | [say-what-things-look-like.md](say-what-things-look-like.md) |
 | Draw a new symbol for a skill, spell or condition | [add-a-symbol.md](add-a-symbol.md) |
 | Draw an item, or how a magic property looks | [draw-an-item.md](draw-an-item.md) |
 | Show items in a window: tiles, comparison, dragging | [show-items.md](show-items.md) |
@@ -68,6 +69,8 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add a facial expression, or change the camera, lamp and backgrounds of the portrait studio | [change-the-portrait-studio.md](change-the-portrait-studio.md) |
 | Add a look (wounded, older) or a style for portraits | [add-a-portrait-look.md](add-a-portrait-look.md) |
 | Give a controller button something to do, or a page buttons of its own | [add-a-controller-button.md](add-a-controller-button.md) |
+| Let code of a game decide something: rules, fights, dialogues, shops, music, lines on a page | [write-a-script.md](write-a-script.md) |
+| Give a weapon, feat or spell of a game a rule of its own in code | [add-a-rules-script.md](add-a-rules-script.md) |
 | Bring code of its own into a game: shaders, shows, interface, screens | [add-game-code.md](add-game-code.md) |
 | Add a show: fire to music in a boss fight, a storm, a moving camera | [add-a-show.md](add-a-show.md) |
 | Give the whole picture another look, such as a comic | [add-a-look.md](add-a-look.md) |

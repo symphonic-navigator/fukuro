@@ -18,3 +18,4 @@ features: [feature.darkvision, feature.natural-weapons, feature.four-legs, featu
 skills: { acrobatics: 7, perception: 7, stealth: 12, survival: 7 }
 kind: kind.fiend
 traits: [trait.pack-hunter]
+look: { asset: figure.beast, kind: wolf, size: 0.6, fur: "#2a1512", belly: "#5a2016", eyes: "#ff7a2a", flames: "#ff6a1a" }

@@ -3,13 +3,14 @@ import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { groundOf, houseRulesOf, itemsForStory, joined, prepare, sceneWorld, sequenceActions, storyHost, storyItems, type Scene, type Sequence, type StoryWords, type StoryWorld } from '@fukuro/crpg'
-import type { Content } from '@fukuro/rules'
-import { hero, rulesContent } from '@fukuro/rules-data'
+import { readyHero, type Content } from '@fukuro/rules'
+import { rulesContent } from '@fukuro/rules-data'
 import { definitionsOf } from '@fukuro/rules-data/node'
 import type { Host, RawDefinition } from '@fukuro/story'
 import { gameFolder, placesIn } from '../apps/studio/game-folder.ts'
 import { movementFiles } from '../apps/studio/movements-plugin.ts'
 import { readScenes } from '../apps/studio/scenes-folder.ts'
+import { readScripts } from '../apps/studio/scripts-folder.ts'
 import { storyIn } from '../apps/studio/stories-folder.ts'
 import { readRepertoire } from '../apps/studio/src/movements.ts'
 import { readScene } from '../apps/studio/src/scene-file.ts'
@@ -26,7 +27,8 @@ export function sceneHost(folder: string, scene: string, { parties = {}, words =
   const game = existsSync(join(place, 'mod.yaml')) ? gameFolder() : gameFolder(place)
   const told = storyIn(game, basename(fileURLToPath(new URL('.', folder)))).definitions
   const definitions = definitionsOf(game)
-  const rules = rulesContent(definitions, storyItems(told, rulesContent(definitions)))
+  const { pack } = readScripts(placesIn(game, 'scripts'))
+  const rules = rulesContent(definitions, storyItems(told, rulesContent(definitions, pack)), pack)
   const scenes = readScenes(placesIn(game, 'scenes'))
   const read = (name: string): Scene => {
     if (scenes[name] === undefined) throw new Error(`There is no scenes/${name}.yaml.`)
@@ -37,7 +39,7 @@ export function sceneHost(folder: string, scene: string, { parties = {}, words =
   const whole = joined(read(scene), read)
   const cast = (heroes: string[] | null): StoryWorld => {
     const others = heroes === null ? whole.creatures : [
-      ...heroes.map((text, i) => { const [kind = '', level = '1'] = text.split(' '); return { key: `hero-${i}`, hero: hero(kind, Number(level)), at: [0, 0] as [number, number] } }),
+      ...heroes.map((text, i) => { const [kind = '', level = '1'] = text.split(' '); return { key: `hero-${i}`, hero: readyHero(rules, kind, Number(level)), at: [0, 0] as [number, number] } }),
       ...whole.creatures.filter((c) => c.character !== undefined || c.monster !== undefined),
     ]
     const it = { ...whole, creatures: others }

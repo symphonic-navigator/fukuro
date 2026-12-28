@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { hero, rulesContent } from '../src/index.ts'
-import { loadDefinitions } from '../src/node.ts'
+import { rulesContent } from '../src/index.ts'
+import { hero, loadDefinitions } from '../src/node.ts'
 import { addHero, addItem, addMonster, atHand, BAG, bagSize, change, container, equip, inSlot, itemsIn, loadGame, look, newGame, putInto, removeContainer, saveGame, stow, unequip, weightIn, worthOf, type World } from '@fukuro/rules'
 
 const content = rulesContent(loadDefinitions())

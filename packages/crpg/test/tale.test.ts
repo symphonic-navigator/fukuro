@@ -1,8 +1,7 @@
 // A story in a scene.
 import { describe, expect, it } from 'vitest'
 import { currentActor, look } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { attackers, beginFight, endFight, groundOf, partsOfCheck, playOut, prepare, SceneSchema, sceneWorld, storyHost, visible } from '../src/index.ts'
 
 const content = loadRules()

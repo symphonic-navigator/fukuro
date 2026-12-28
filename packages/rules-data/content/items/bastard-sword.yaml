@@ -6,3 +6,4 @@ weapon:
   { training: exotic, hands: one, damage: 1d10, types: [slashing], crit: [19, 2] }
 price: 35
 weight: 6
+look: { held: greatsword }

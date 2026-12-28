@@ -3,3 +3,4 @@ name: Halted
 text: Obeys a command and does nothing else.
 kind: condition
 rules: [{ rule: can-act, set: false }]
+glyph: lock

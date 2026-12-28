@@ -1,21 +1,30 @@
 // A second game, quite unlike the first. It keeps the engine honest: what works here belongs to no game in particular.
-// "Not yet" says what a game cannot do so far. Whoever makes it possible turns the test round.
 import { spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { begin, beginsAt, coins, playOut, prepare, runSettingsOf, type Scene } from '@fukuro/crpg'
-import { checkContent, CORE, formatIssue, type Content } from '@fukuro/rules'
-import { HERO_KINDS, rulesContent, rulesPack } from '@fukuro/rules-data'
+import { begin, beginsAt, coins, playOut, prepare, runSettingsOf, storyWorld, type Scene } from '@fukuro/crpg'
+import { BASE_ASSETS } from '@fukuro/assets-base'
+import { Catalog } from '@fukuro/render'
+import type { OpenScripts } from '@fukuro/game/scripts'
+import { addItem, change, checkContent, CORE, equip, execute, formatIssue, look, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
+import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
 import { loadProject } from '@fukuro/story/node'
 import { openGame } from '../game-check.ts'
 import { ENGINE, gameFolder } from '../game-folder.ts'
 import { sceneView } from '../src/game/scene-view.ts'
 import { Making } from '../src/game/making.ts'
-import { shapeOf } from '../src/game/looks.ts'
+import { artOf } from '../src/game/item-looks.ts'
+import { lookOf, shapeOf } from '../src/game/looks.ts'
+import { symbolOfAction, symbolOfClass, symbolOfEffect } from '../src/game/symbols.ts'
+import { lookFaults } from '../src/look-check.ts'
+import { thingsToPlace } from '../src/things.ts'
+import { Library } from '../src/story/library.ts'
+import { readStories } from '../stories-folder.ts'
 import { readScene } from '../src/scene-file.ts'
+import { readScripts } from '../scripts-folder.ts'
 import { storiesModule } from '../stories-plugin.ts'
 
 const place = mkdtempSync(join(tmpdir(), 'fukuro-'))
@@ -24,19 +33,21 @@ const idOf = ({ data }: { data: unknown }) => (data as { id: string }).id
 const engine = loadDefinitions().map(idOf)
 const own = loadDefinitions(new URL('other-game/content', import.meta.url).pathname)
 let content: Content
+let scripts: OpenScripts
 let scene: Scene
 beforeAll(() => {
   cpSync(new URL('other-game', import.meta.url), dir, { recursive: true })
   // What "pnpm install" does.
   mkdirSync(join(dir, 'node_modules/@fukuro'), { recursive: true })
-  symlinkSync(join(ENGINE, 'stories'), join(dir, 'node_modules/@fukuro/stories'))
-  content = rulesContent(definitionsOf(gameFolder(dir)))
+  for (const [name, at] of [['stories', 'stories'], ['game', 'packages/game']] as const) symlinkSync(join(ENGINE, at), join(dir, 'node_modules/@fukuro', name))
+  scripts = readScripts(join(dir, 'scripts'))
+  content = rulesContent(definitionsOf(gameFolder(dir)), scripts.pack)
   const read = readScene(readFileSync(join(dir, 'scenes/first-scene.yaml'), 'utf8'), content)
   if (!read.ok) throw new Error(read.problem)
   scene = read.scene
 })
 afterAll(() => rmSync(place, { recursive: true, force: true }))
-const problemsWith = (...more: object[]) => checkContent([CORE, rulesPack([...own, ...more.map((data) => ({ data }))])]).issues.map(formatIssue).join('\n')
+const problemsWith = (...more: object[]) => checkContent([CORE, rulesPack([...own, ...more.map((data) => ({ data }))]), scripts.pack]).issues.map(formatIssue).join('\n')
 
 describe('a second game', () => {
   it('passes its checks, story and all, with nothing of the content of the engine', () => {
@@ -51,7 +62,7 @@ describe('a second game', () => {
     // The same on top of the rulebook, where the name is taken.
     const { definitions, covers } = laidDefinitions({ layers: [{ layer: 'Cinder Line', content: gameFolder(dir).content }] })
     expect(covers).toContainEqual({ id: 'item.longsword', by: 'Cinder Line', over: 'the rules', how: 'anew' })
-    expect(rulesContent(definitions).item('item.longsword').name).toBe('Boarding Sword')
+    expect(rulesContent(definitions, scripts.pack).item('item.longsword').name).toBe('Boarding Sword')
   })
   it('fights to the end by itself, whoever wins', () => {
     const all = { ...scene, creatures: scene.creatures.map((c) => ({ ...c, controller: 'ai' as const })) }
@@ -83,16 +94,88 @@ describe('a second game', () => {
   })
 })
 
-describe('not yet', () => {
-  it('hero kinds of its own: "New game" wants the classes of the engine', () => {
+describe('its own scripts', () => {
+  it('make a glove a weapon and a magic implement, and ask the story', async () => {
+    expect([scripts.problems, scripts.all.map((it) => it.name)]).toEqual([[], ['charge-the-glove', 'let-the-storm-go', 'show-the-glove']])
+    expect(problemsWith({ id: 'feature.x', name: 'X', kind: 'item-property', on: { 'attack.hit': { as: 'attacker', handler: 'charge-the-gloves' } } })).toContain('did you mean "charge-the-glove"')
+    const ground = () => ({ blocks: 'none' as const, x: 0, y: 0 })
+    const close = { ...scene, creatures: scene.creatures.map((c) => (c.key === 'hound' ? { ...c, at: [7, 8] as [number, number] } : c)) }
+    const prepared = prepare(close, content, { seed: 4 })
+    const { ids } = prepared
+    const [ada, hound] = [ids['one']!, ids['hound']!]
+    const armed = change(prepared.state, content, (w) => { for (const it of Object.values(w.state.items)) if (it.where.at === 'worn' && it.where.slot === 'main-hand') it.where = { at: 'in', container: 'bag' }; equip(w, ada, addItem(w, { item: 'item.storm-glove' }, { at: 'in', container: 'bag' }), 'main-hand') }).state
+    const begun = begin(close, { ...prepared, state: armed }, content, ground)
+    if (!begun.ok) throw new Error(begun.reason)
+    // Ada is first, hits whatever she wants to, and the hound can take it.
+    const stored = (s: GameState) => look(s, content, (w) => w.actives(ada).find((it) => it.feature.id === 'feature.stored-storm')!.instance.state['stored'])
+    const go: AnyCommand = { type: 'use', actor: ada, action: 'action.let-the-storm-go', targets: [hound] }
+    const ready = change(begun.state, content, (w) => { w.state.encounter!.current = w.state.encounter!.order.findIndex((o) => o.creature === ada) }).state
+    expect(whyNot(ready, go, content)).toBeNull()
+    expect(execute(ready, go, content)).toMatchObject({ status: 'rejected', reason: 'nothing is stored in the glove' })
+    const strike = execute({ ...ready, arranged: { natural: 19, side: 'heroes', keep: false } }, { type: 'attack', actor: ada, target: hound }, content)
+    if (strike.status !== 'done') throw new Error(JSON.stringify(strike))
+    expect(stored(strike.state)).toBe(1)
+
+    // Two bolts, and one more once the gatekeeper has opened the gate.
+    const dice = (s: GameState) => {
+      const done = execute(change(s, content, (w) => { w.actives(ada).find((it) => it.feature.id === 'feature.stored-storm')!.instance.state['stored'] = 2 }).state, go, content)
+      if (done.status !== 'done') throw new Error(JSON.stringify(done))
+      expect(stored(done.state)).toBe(0)
+      expect(whyNot(done.state, go, content)).not.toBeNull()
+      return done.events.flatMap((e) => (e.type === 'roll' && e.purpose === 'the storm' ? [e.results.length] : []))
+    }
+    const story = new Library((await readStories(gameFolder(dir))).folders, content, scripts.hooks).find('beginning')!
+    const world = storyWorld(ready, { ids })
+    const told = story.start(world, { seed: 1 }).game
+    const opened = story.report(told, { world: told.world, events: [], effects: [{ set: 'state.gate-open', to: true }] }).game
+    expect([ready, told.world.game, opened.world.game].map(dice)).toEqual([[2], [2], [3]])
+    // Neither a save nor a copy as text has the story twice.
+    expect(JSON.stringify(opened.world.game)).toBe(JSON.stringify(ready))
+  })
+})
+
+describe('its own people and looks', () => {
+  it('"New game" offers its own way to begin, and nothing of the engine', () => {
     const chosen = { ...scene, creatures: scene.creatures.map((c) => (c.key === 'one' ? { ...c, chosen: true } : c)) }
-    const making = new Making(chosen, { content, kinds: HERO_KINDS, changed: () => {}, done: () => {} })
-    expect(() => making.scene).toThrow('there is no class or path "class.fighter"')
+    const ends: (Scene | null)[] = []
+    const making = new Making(chosen, { content, changed: () => {}, done: (it) => ends.push(it) })
+    expect(making.kinds.map((it) => it.name)).toEqual(['Stoker'])
+    expect([making.left, making.wrong]).toEqual([0, null])
+    making.begin()
+    expect(ends[0]!.creatures.find((c) => c.key === 'one')!.hero).toMatchObject({ ancestry: 'ancestry.tidefolk', classes: [{ id: 'class.stoker', level: 1 }], looks: { outfit: 'leather', cloth: '#5a3a22' } })
   })
-  it('handlers of its own: only those of the engine count', () => {
-    expect(problemsWith({ id: 'feature.charge', name: 'Charge', kind: 'item-property', on: { 'attack.hit': { as: 'attacker', handler: 'charge-the-glove' } } })).toContain('there is no handler "charge-the-glove"')
+  it('the Studio offers its people, creatures and things', () => {
+    const things = thingsToPlace({ content, catalog: new Catalog(BASE_ASSETS), story: null, level: 1 })
+    expect(things.filter((it) => it.group === 'Heroes').map((it) => it.name)).toEqual(['Ada'])
+    const without = rulesContent(definitionsOf(gameFolder(dir)).filter((it) => idOf(it) !== 'hero.ada'), scripts.pack)
+    expect(thingsToPlace({ content: without, catalog: new Catalog(BASE_ASSETS), story: null, level: 1 }).filter((it) => it.group === 'Heroes').map((it) => it.name)).toEqual(['Stoker'])
   })
-  it('a look of its own for a weapon: a glove is drawn as a sword', () => {
-    expect(shapeOf('item.storm-glove', content)).toBe('sword')
+  it('a scene names its people, and says who there is if nobody has the name', () => {
+    expect(scene.creatures[0]!.hero).toMatchObject({ name: 'Ada', classes: [{ id: 'class.stoker', level: 1 }] })
+    expect(readScene('name: X\nsize: [8, 8]\ncreatures: [{ key: a, hero: fighter 1, at: [1, 1] }]', content)).toMatchObject({ ok: false, problem: expect.stringContaining('There are: ada.') })
+  })
+  it('a glove is a weapon in an empty hand, with its own sign, picture and glow', () => {
+    expect([shapeOf('item.storm-glove', content), artOf('item.storm-glove', content), artOf('item.rivet-gun', content)]).toEqual(['nothing', 'gloves', 'light-crossbow'])
+    expect(symbolOfAction(content.action('action.let-the-storm-go'), content).glyph).toBe('bolt')
+    expect([symbolOfClass('class.stoker', content), symbolOfEffect('feature.stored-storm', false, content).glyph]).toEqual(['flame', 'bolt'])
+    const { state, ids } = prepare(scene, content, { seed: 1 })
+    expect(look(state, content, (w) => lookOf(w, ids['one']!))).toMatchObject({ asset: 'figure.person-woman', clothes: 'leather', hair: '#8a3b1c' })
+    expect(look(state, content, (w) => lookOf(w, ids['hound']!))).toMatchObject({ asset: 'figure.beast', fur: '#2b2624' })
+  })
+  it('a word that nobody can draw is said, with the one that was meant', () => {
+    const catalog = new Catalog(BASE_ASSETS)
+    expect(lookFaults(content, catalog)).toEqual([])
+    const wrong = [
+      { id: 'item.x', name: 'X', slot: 'weapon', weapon: { training: 'simple', hands: 'one', damage: '1d4', types: ['steam'], crit: [20, 2] }, look: { held: 'swrd', pictur: 'gloves' } },
+      { id: 'item.y', name: 'Y', slot: 'none', look: { picture: 'glovs' } },
+      { id: 'creature.x', under: 'creature.soot-hound', name: 'X', look: { asset: 'figure.beest' } },
+      { id: 'feature.x', name: 'X', kind: 'feat', glyph: 'flme' },
+      { id: 'ancestry.x', name: 'X', size: 'medium', speed: 30, look: { body: { hight: 3 } } },
+    ].map((data) => ({ data }))
+    const said = lookFaults(rulesContent([...definitionsOf(gameFolder(dir)), ...wrong], scripts.pack), catalog)
+    for (const [id, meant] of [['item.x: look.held', 'sword'], ['item.x: look.pictur', 'picture'], ['item.y', 'gloves'], ['creature.x', 'figure.beast'], ['feature.x: glyph', 'flame'], ['ancestry.x', 'height']] as const) {
+      expect(said.some((it) => it.startsWith(id) && it.includes(`did you mean "${meant}"`)), `${id} in\n${said.join('\n')}`).toBe(true)
+    }
+    expect(problemsWith({ id: 'hero-kind.x', name: 'X', text: 'X.', class: 'class.stoker', scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, freeScore: 'dex', skills: ['engins'] })).toContain('did you mean "engines"')
   })
 })

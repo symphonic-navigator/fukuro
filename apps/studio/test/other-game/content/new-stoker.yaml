@@ -1,0 +1,11 @@
+# The one way to begin here. "New game" and the Studio offer it.
+id: hero-kind.stoker
+name: Stoker
+text: Keeps the boiler hot and the rivets coming.
+can: ["Rivet guns", "Engines of every kind"]
+class: class.stoker
+scores: { str: 13, dex: 15, con: 14, int: 13, wis: 13, cha: 9 }
+freeScore: dex
+skills: [engines]
+equipment: [{ item: item.rivet-gun }, { item: item.shell-belt }]
+look: { outfit: leather, cloth: "#5a3a22" }

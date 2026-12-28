@@ -6,7 +6,7 @@ import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo }
 import {
   ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type Feature,
   type Item, type Kind, type KindDef, type Leaning, type Listener, type Progression, type Skill, type MeaningDef, type TraitDef, type When,
-  PatternSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type SchoolDef, type CoinDef, type MoodDef,
+  PatternSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type SchoolDef, type CoinDef, type MoodDef, type ReadyHero, type HeroKind,
 } from './schema.ts'
 import { ExperienceSchema, type Experience, type ExperienceSettings } from './experience.ts'
 import { lay, type Written } from './layers.ts'
@@ -19,6 +19,8 @@ export interface Handler<M extends Moment = Moment, P extends z.ZodType = z.ZodT
   doc: string
   params: P
   run(ctx: HandlerContext<z.infer<P>>, event: Moments[M], moment: M): void
+  /** The code itself, if `run` only wraps it. The fingerprint is made of it. */
+  text?: string
 }
 export interface ActionHandler<P extends z.ZodType = z.ZodType> {
   type: 'action'
@@ -26,6 +28,7 @@ export interface ActionHandler<P extends z.ZodType = z.ZodType> {
   doc: string
   params: P
   run(ctx: ActionContext<z.infer<P>>): void
+  text?: string
 }
 export type AnyHandler = Handler<any, any> | ActionHandler<any>
 
@@ -61,6 +64,8 @@ export interface ContentPack {
   handlers?: AnyHandler[]
   stats?: Record<string, NameInfo>
   rules?: Record<string, RuleInfo>
+  /** Some of its code asks for what lies around the rules, see withOutside(). Without such code nobody hands it over. */
+  outside?: boolean
   /** Ids of definitions from earlier packs that this one leaves out. */
   without?: string[]
   /** The curve and the awards of a game. Later packs win, setting by setting. */
@@ -79,7 +84,11 @@ export interface Content {
   readonly stats: Record<string, NameInfo>
   readonly rules: Record<string, RuleInfo>
   readonly experience: Experience
+  /** Whether any code asks for what lies around the rules. */
+  readonly outside: boolean
   has(id: string): boolean
+  /** Whatever has this id, or nothing. */
+  find(id: string): Definition | undefined
   all(): Definition[]
   ofKind<K extends Kind>(kind: K): DefinitionOf<K>[]
   tagged(tag: string): Feature[]
@@ -114,7 +123,7 @@ export interface Content {
   kin(id: string): readonly string[]
 }
 export type DefinitionOf<K extends Kind> = K extends 'feature' ? Feature : K extends 'action' ? Action : K extends 'item' ? Item
-  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'meaning' ? MeaningDef : CreatureDef
+  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'hero' ? ReadyHero : K extends 'hero-kind' ? HeroKind : K extends 'meaning' ? MeaningDef : CreatureDef
 
 export class ContentError extends Error {
   readonly issues: Issue[]
@@ -210,7 +219,7 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
   const studies = new Map<string, string[]>()
   for (const definition of definitions.values()) if (kindOf(definition.id) === 'skill') { const id = replaced.get(definition.id) ?? definition.id; studies.set(id, [...new Set([...(studies.get(id) ?? []), ...(definition as Skill).studies])]) }
   for (const id of replaced.keys()) definitions.delete(id)
-  return { content: makeContent(definitions, handlers, stats, rules, replaced, studies, experience.data), issues }
+  return { content: makeContent(definitions, handlers, stats, rules, replaced, studies, experience.data, packs.some((pack) => pack.outside)), issues }
 }
 
 /** What a pattern stands for: one item for each spell. A spell on several lists counts with its lowest level, and is written down by the lowest caster who could. */
@@ -431,6 +440,10 @@ function checkMeaning(
     }
   }
   switch (kindOf(definition.id)) {
+    case 'hero': case 'hero-kind': {
+      (definition as ReadyHero | HeroKind).skills.forEach((skill, i) => oneOf(skill, known.skills, `skills.${i}`, 'skill'))
+      break
+    }
     case 'feature': {
       const feature = definition as Feature
       condition(feature.when, 'when')
@@ -550,7 +563,7 @@ function leaningProblems({ min, max, start, steps, alignment }: Leaning, report:
 export const asList = <T>(value: T | T[]): T[] => (Array.isArray(value) ? value : [value])
 export type { Listener }
 
-function makeContent(definitions: Map<string, Definition>, handlers: Map<string, AnyHandler>, stats: Record<string, NameInfo>, rules: Record<string, RuleInfo>, replaced: Map<string, string>, studies: Map<string, string[]>, experience: Experience): Content {
+function makeContent(definitions: Map<string, Definition>, handlers: Map<string, AnyHandler>, stats: Record<string, NameInfo>, rules: Record<string, RuleInfo>, replaced: Map<string, string>, studies: Map<string, string[]>, experience: Experience, outside: boolean): Content {
   const get = (id: string, ...kinds: Kind[]): Definition => {
     const found = definitions.get(id)
     if (!found || !kinds.includes(kindOf(id)!)) throw new Error(`there is no ${kinds.join(' or ')} "${id}"`)
@@ -574,8 +587,10 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
   const kin = new Map([...families.values()].flatMap((family) => family.map((id) => [id, family] as const)))
   return {
     fingerprint: fingerprint(definitions, handlers, experience),
+    outside,
     handlers, stats, rules, experience,
     has: (id) => definitions.has(id),
+    find: (id) => definitions.get(id),
     all: () => [...definitions.values()],
     ofKind: (kind) => [...definitions.values()].filter((d) => kindOf(d.id) === kind) as never[],
     tagged: (tag) => byTag.get(tag) ?? [],
@@ -617,7 +632,7 @@ function fingerprint(definitions: Map<string, Definition>, handlers: Map<string,
     }
   }
   for (const id of [...definitions.keys()].sort()) feed(JSON.stringify(definitions.get(id)))
-  for (const name of [...handlers.keys()].sort()) feed(name + String(handlers.get(name)!.run))
+  for (const name of [...handlers.keys()].sort()) { const it = handlers.get(name)!; feed(name + (it.text ?? String(it.run))) }
   feed(JSON.stringify(experience))
   return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0')
 }

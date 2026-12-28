@@ -1,8 +1,7 @@
 // Where the journal leads: on the map, and for the arrow.
 import type { JournalEntry } from '@fukuro/story'
 import { expect, test } from 'vitest'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { bearing, followed, groundOf, guideTo, namedWorld, NO_QUEST, prepare, questGoals, SceneSchema, sceneWorld, travel, type Scene } from '../src/index.ts'
 
 const content = loadRules()

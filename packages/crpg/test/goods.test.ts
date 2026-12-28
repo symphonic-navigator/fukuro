@@ -1,8 +1,7 @@
 // Loot, chests, the shared bag and trade. Prices, weights and what one can carry come from the rulebook.
 import { describe, expect, it } from 'vitest'
 import { addItem, BAG, change, container, itemsIn, reveal } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import type { Shelf, Shop } from '@fukuro/story'
 import {
   act, arrivals, Atlas, beginFight, bids, buy, chestOf, coins, dropItems, endFight, filled, fits, forSale, groundOf, inspectScene, joinParty, load, lootState, measures, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, quote, SceneSchema, sceneWorld, searched, sell,

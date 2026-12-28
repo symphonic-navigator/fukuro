@@ -2,8 +2,8 @@
 import { chargesOf, checkContent, CORE, deviceOf, finishCast, hurdleOf, whyNot, worthOf, type HeroSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
 import { describe, expect, it } from 'vitest'
-import { hero, rulesPack } from '../src/index.ts'
-import { loadDefinitions, loadRules } from '../src/node.ts'
+import { rulesPack } from '../src/index.ts'
+import { hero, loadDefinitions, loadRules } from '../src/node.ts'
 
 const content = loadRules()
 const gold = (item: string, charges?: number) => worthOf(content, { item, ...(charges === undefined ? {} : { charges }) })! / 100

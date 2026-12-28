@@ -1,7 +1,6 @@
 import { turnPage } from '../src/game/book.ts'
 import { begin, isGroup, prepare, SceneSchema, type Bar, type Shortcut, type What, type SceneCreature } from '@fukuro/crpg'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { change, currentActor } from '@fukuro/rules'
 import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'

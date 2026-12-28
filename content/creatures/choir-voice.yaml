@@ -18,3 +18,4 @@ features: [feature.darkvision, feature.natural-weapons, feature.flight, feature.
 skills: { perform: 6, perception: 6, diplomacy: 6 }
 kind: kind.celestial
 traits: [trait.healer]
+look: { asset: figure.humanoid, height: 0.7, head: 1.15, skin: "#e9d3bd", cloth: "#f0ead8", trim: "#c9a13b", robe: true, hair: "#e6c26a", wings: feather, halo: "#ffe08a" }

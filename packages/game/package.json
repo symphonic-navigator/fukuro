@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./scripts": "./src/scripts.ts",
     "./view": "./src/view.tsx",
     "./three": "./src/three.ts",
     "./tsl": "./src/tsl.ts",
@@ -18,6 +19,7 @@
   "dependencies": {
     "@fukuro/crpg": "workspace:*",
     "@fukuro/render": "workspace:*",
+    "@fukuro/rules": "workspace:*",
     "@fukuro/story": "workspace:*",
     "@fukuro/ui": "workspace:*",
     "react": "19.3.1",

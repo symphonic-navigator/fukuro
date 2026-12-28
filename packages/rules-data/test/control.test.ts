@@ -2,8 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { addItem, BAG, container, previewSave, type HeroSpec } from '@fukuro/rules'
 import { Table } from '@fukuro/rules/testing'
-import { hero } from '../src/index.ts'
-import { loadRules } from '../src/node.ts'
+import { hero, loadRules } from '../src/node.ts'
 
 const content = loadRules()
 const ready = (kind: 'cleric' | 'wizard', level: number, spell: string, spellLevel: number): HeroSpec =>

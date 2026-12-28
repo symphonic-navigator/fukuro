@@ -23,3 +23,5 @@ casting:
     3: [4, 2, 1]
     4: [4, 3, 2]
     5: [4, 3, 2, 1]
+glyph: book
+look: { robe: true, hat: wizard, cloth: "#34489c", trim: "#d0ab4a", outfit: mage-coat }

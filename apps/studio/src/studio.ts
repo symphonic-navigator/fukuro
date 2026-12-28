@@ -2,9 +2,9 @@
 import { setUiScale, uiHeight, uiScale, type Control } from '@fukuro/ui'
 import game from 'virtual:game'
 import gameCode from 'virtual:game-code'
+import gameScripts from 'virtual:game-scripts'
 import { lookProblems, ownLines } from './own-looks.ts'
 import written from 'virtual:rules-data'
-import { HERO_KINDS } from '@fukuro/rules-data'
 import ownMusic from 'virtual:music'
 import steps from 'virtual:saves'
 import ownScenes from 'virtual:scenes'
@@ -39,7 +39,7 @@ import { readSave, Session, withPictures, type Beginning } from './game/session.
 import { helper, type Helper, type Line } from './game/helper.ts'
 import MindWorker from './game/mind-worker.ts?worker&inline'
 import { brainOf, waysOf } from './game/minds.ts'
-import { contentOf, type GameRules } from './game/rules.ts'
+import { contentOf, scriptsOf, type GameRules } from './game/rules.ts'
 import { readLists, writeList } from './game/lists.ts'
 import { Music } from './game/music.ts'
 import { Speaker } from './game/speaker.ts'
@@ -53,6 +53,7 @@ import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
 import { Snapshots } from './snapshots.ts'
 import { dropScene, keep, listMovements, listMusic, listScenes, recall, storeMusic, storeScene, storeSave } from './storage.ts'
+import { withScripts } from './code.ts'
 import { Closeup } from './story/closeup.ts'
 import { readRepertoire, setUses, unknownMovement } from './movements.ts'
 import { itemsOfStories, Library } from './story/library.ts'
@@ -63,18 +64,22 @@ import type { Workshop } from './workshop.ts'
 /** What counts in the end, after all layers. */
 const { definitions } = lay(written)
 export const rules: GameRules = { definitions: written, items: itemsOfStories(stories, definitions), experience: game.experience }
-export const content = contentOf(rules)
+/** What a game decides by code. */
+export const scripts = scriptsOf(gameScripts)
+export const content = contentOf(rules, scripts)
 let worker: Helper | null = null
 /** A worker thinks and looks for long ways, so that the picture never waits for either. Without one, all of that happens here. */
 const helping = (): Helper => (worker ??= helper(() => new MindWorker() as Line, rules, { gone: (why) => console.warn(`Thinking happens on the main thread: ${why}.`) }))
-export const library = new Library(stories, content)
+export const library = new Library(stories, content, scripts.hooks)
 /** The items of the rules, as any story can name them. */
 export const storyThings = itemsForStory(content)
 /** The code of the game, and that of its mods on top. */
-export const code = gameCode.reduce<OpenCode | undefined>((below, { layer, code: make, files }) => openCode(make, {
+const ownCode = gameCode.reduce<OpenCode | undefined>((below, { layer, code: make, files }) => openCode(make, {
   has: (name) => Object.hasOwn(files, name),
   file: async (name) => { if (!Object.hasOwn(files, name)) throw new Error(`there is no file "${name}" in code/files`); return bytesOf(await files[name]!()) },
 }, below && { code: below, mod: modOf(layer) }), undefined)!
+export const code = withScripts(ownCode, scripts)
+const musicScripts = [...ownMusic.scripts, ...scripts.music]
 const ENGINE_IDS = new Set([...BASE_ASSETS, ...HERO_ASSETS].map((asset) => asset.id))
 /** Those of the game and its mods take the place of ours with the same name. */
 export const catalog = new Catalog(...withOwn([BASE_ASSETS, HERO_ASSETS], code.assets))
@@ -167,7 +172,7 @@ export class Studio {
   /** Photos for whoever has no painted portrait. */
   readonly faces = new Faces(snapshots, () => this.#changed())
   readonly speaker = new Speaker({
-    voiceOf: (id) => voiceOf(this.session?.snapshot.shown.creatures[id]), now: () => performance.now() / 1000, random: Math.random,
+    voiceOf: (id) => voiceOf(this.session?.snapshot.shown.creatures[id], content), now: () => performance.now() / 1000, random: Math.random,
     play: (file) => { if (this.settings.volume > 0) playFile(file, this.settings.volume) },
   })
   readonly teller = new Teller({
@@ -253,7 +258,7 @@ export class Studio {
   #unheard = 0
   /** What happens after a while. A pause holds it back. */
   #pauses = new Set<{ left: number; done(): void }>()
-  readonly music = new Music(ownMusic.scripts, { has: hasTrack, warn: (text) => this.say(text, true) })
+  readonly music = new Music(musicScripts, { has: hasTrack, warn: (text) => this.say(text, true) })
   /** A sequence had the camera when the table was drawn last. */
   #showing = false
   /** The fight of a story that is on the screen. */
@@ -266,7 +271,7 @@ export class Studio {
     write: (scene) => writeScene(scene, this.album.lasting ? () => undefined : this.album.find),
   })
   /** Everything a scene can name. */
-  readonly game = { content, library, catalog, movements: () => Object.keys(this.movements), scripts: ownMusic.scripts, code, scenes: scenesIn(() => this.scenes, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }) }
+  readonly game = { content, library, catalog, movements: () => Object.keys(this.movements), scripts: musicScripts, code, scenes: scenesIn(() => this.scenes, (text) => { const read = readScene(text, content); return read.ok ? read.scene : null }) }
   /** The scene with its regions in it. */
   #whole = (scene: Scene): Scene => joined(scene, this.game.scenes.raw)
   /** The region that is being built, with its neighbours. Null: it has none, or nobody wants to see them. */
@@ -606,7 +611,7 @@ export class Studio {
         this.#changed()
         resolve(made)
       }
-      this.making = new Making(scene, { content, kinds: HERO_KINDS, changed: () => this.#changed(), done })
+      this.making = new Making(scene, { content, changed: () => this.#changed(), done })
       this.#shownScene = null
       this.#changed()
     })

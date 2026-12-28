@@ -1,7 +1,6 @@
 // From one scene to another and back: what comes along, what stays, and what time does to it.
 import { addItem, BAG, change, container, itemsIn, look } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { act, arrivalIn, containerOf, countDiscoveries, depart, groundOf, isElsewhere, layBodies, namedWorld, openStory, passageOpen, passageShown, prepare, SceneSchema, sceneWorld, travel, travellers, visible, whereabouts, whyNoSwap, type Journey, type RunDeps, type Scene, type StoryWorld } from '../src/index.ts'
 

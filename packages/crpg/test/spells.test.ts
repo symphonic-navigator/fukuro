@@ -1,7 +1,6 @@
 // The page for preparing spells, as data. The numbers of slots are those of the rulebook.
 import { change, execute, giveItem, rest, type GameState, type SlotPlan } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { changesTo, fitted, lineOf, oneLess, oneMore, plansNow, prepare, preparedBooks, readSpellLists, SceneSchema, spellPage, stepBetween, takeBack } from '../src/index.ts'
 

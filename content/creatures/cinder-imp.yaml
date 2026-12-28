@@ -19,3 +19,4 @@ skills: { acrobatics: 4, perception: 4, stealth: 4 }
 kind: kind.fiend
 traits: [trait.archer]
 values: { courage: 0.5 }
+look: { asset: figure.imp, height: 0.7, skin: "#b8402a", cloth: "#1d1512", eyes: "#ffd23a", ears: pointed, horns: small, claws: true, head: 1.35, bulk: 0.9 }

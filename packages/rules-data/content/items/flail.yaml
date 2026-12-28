@@ -6,3 +6,4 @@ weapon:
   { training: martial, hands: one, trip: true, disarm: true, damage: 1d8, types: [bludgeoning], crit: [20, 2] }
 price: 8
 weight: 5
+look: { held: flail }

@@ -5,3 +5,4 @@ target: { kind: creature, who: allies, range: touch }
 save: { type: will, effect: negates, harmless: true }
 apply: [{ feature: feature.bulls-strength, duration: { minutes: caster.level } }]
 spell: { lists: { cleric: 2, wizard: 2 }, school: transmutation, resistance: true }
+glyph: bull

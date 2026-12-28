@@ -7,3 +7,4 @@ rules:
   - { rule: control, set: comes }
   - { rule: can-attack, set: false }
   - { rule: can-cast, set: false }
+glyph: word

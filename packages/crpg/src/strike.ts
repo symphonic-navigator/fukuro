@@ -1,6 +1,6 @@
 // Spells that harm or are aimed at the ground, while nobody fights yet. They need squares, so for as long as somebody aims,
 // everybody stands where a fight would put them. Whoever is struck fights back: then the spell is the beginning of a fight.
-import { answer, castable, caughtBy, change, costOf, deviceOf, execute, finishCast, isHarmful, look, needsSquares, newTurn, outcomeFor, QuestionSignal, space, World, type Action, type AnyCommand, type GameEvent, type GameState, type Point, type Result } from '@fukuro/rules'
+import { answer, castable, caughtBy, change, copyState, costOf, deviceOf, execute, finishCast, isHarmful, look, needsSquares, newTurn, outcomeFor, QuestionSignal, space, World, type Action, type AnyCommand, type GameEvent, type GameState, type Point, type Result } from '@fukuro/rules'
 import { hearing } from '@fukuro/world'
 import { squaresNow } from './brawl.ts'
 import { deedProblem, spentBy } from './deeds.ts'
@@ -146,7 +146,7 @@ function finished(state: GameState, content: RunDeps['content'], who: string): {
   if (!work) return { state, events: [] }
   const answers: { question: string; choice: string }[] = []
   for (;;) {
-    const w = new World(structuredClone(state), content, { answers })
+    const w = new World(copyState(state), content, { answers })
     w.state.encounter!.casting[who]!['left'] = 1
     try {
       finishCast(w, who)

@@ -1,8 +1,9 @@
 // Whether a worker helps or not, everybody thinks the same and walks the same way.
-import { begin, groundOf, prepare, SceneSchema, statesOf } from '@fukuro/crpg'
+import { begin, groundOf, prepare, SceneSchema, statesOf, storyWorld, tableOf } from '@fukuro/crpg'
+import { defineScript } from '@fukuro/game/scripts'
+import { makingUp, ponder } from '@fukuro/mind'
 import { rulesContent } from '@fukuro/rules-data'
-import { loadDefinitions } from '@fukuro/rules-data/node'
-import { hero } from '@fukuro/rules-data'
+import { hero, loadDefinitions } from '@fukuro/rules-data/node'
 import { findWay, rememberWay, WALKER, type Location, type Way } from '@fukuro/world'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
@@ -11,6 +12,8 @@ import { MessageChannel } from 'node:worker_threads'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { helper, serve, type Helper, type Line } from '../src/game/helper.ts'
 import { brainOf, tasks, waysOf } from '../src/game/minds.ts'
+import { contentOf, scriptsOf, type GameRules } from '../src/game/rules.ts'
+import { itemsOfStories, Library } from '../src/story/library.ts'
 import { readScene } from '../src/scene-file.ts'
 import { Session } from '../src/game/session.ts'
 
@@ -53,6 +56,34 @@ test('a fight goes the same way with a worker and without, to the last die', { t
   const without = await fight(nobody())
   expect(with_.end.encounter!.winner).not.toBeNull()
   expect(with_).toEqual(without)
+})
+test('a script of the game asks the story in the worker too, and of its log only what is new goes over', async () => {
+  const stories = { tale: { definitions: [{ data: { id: 'state.alarm', summary: 'The alarm.', owner: 'world' } }, { data: { id: 'item.whistle', name: 'Whistle', summary: 'A whistle.' } }] } }
+  const definitions = [...rules.definitions, { data: { id: 'feature.alert', name: 'Alert', kind: 'feat', on: { 'attacks.assembling': { handler: 'by-the-story' } } }, source: 'alert.yaml' }]
+  const seen: [string, number][] = []
+  const scriptsFor = (where: string) => scriptsOf([{ layer: 'Mine', scripts: [defineScript({ name: 'by-the-story', at: 'attacks.assembling', doc: '', run({ game }) { if (game.test({ state: 'state.alarm' })) seen.push([where, game.happened('gained').length]) } })] }])
+  const mine: GameRules = { definitions, items: itemsOfStories(stories, definitions) }
+  const own = contentOf(mine, scriptsFor('here'))
+  const story = new Library(stories, own).find('tale')!
+
+  const prepared = prepare({ ...scene, creatures: scene.creatures.map((c) => (c.key === 'fighter' && c.hero ? { ...c, at: [15, 2], hero: { ...c.hero, feats: [...(c.hero.feats ?? []), 'feature.alert'] } } : c)) }, own, { seed: 5 })
+  const begun = begin(scene, prepared, own, () => ({ blocks: 'none' as const, x: 0, y: 0 }))
+  if (!begun.ok) throw new Error(begun.reason)
+  const sent: number[] = []
+  const line = (): Line => {
+    const { port1, port2 } = new MessageChannel()
+    open.push(() => port1.close())
+    const { muse, ...rest } = tasks(scriptsFor('worker'), stories)
+    serve(port2 as unknown as Line, { ...rest, muse: (data) => { sent.push(data.around.story.log.length); return muse(data) } })
+    return port1 as unknown as Line
+  }
+  const brain = brainOf(await there(helper(line, mine)), own)
+  let game = story.start(storyWorld(begun.state, { ids: prepared.ids }), { seed: 1 }).game
+  const table = tableOf(scene, prepared.ids, own)
+  const think = () => ponder(makingUp(game.world.game, table, (id) => id === prepared.ids['fighter']), brain)
+  for (const _ of [1, 2, 3]) { game = story.report(game, { world: game.world, events: [], effects: [{ set: 'state.alarm', to: true }, { give: 'item.whistle', count: 1 }] }).game; await think() }
+  expect(sent).toEqual([1, 1, 1])
+  expect(new Set(seen.filter(([where]) => where === 'worker').map(([, n]) => n))).toEqual(new Set([1, 2, 3]))
 })
 test('a long way comes back from the worker as it would be found here, and the ground goes over once', async () => {
   const asked: string[] = []

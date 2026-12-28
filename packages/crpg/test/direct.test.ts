@@ -1,7 +1,6 @@
 // What a scene plans for its fights, and the things that stand in it.
 import { describe, expect, it } from 'vitest'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import type { AnyCommand } from '@fukuro/rules'
 import { battleMap, SceneSchema, Stage, tableOf, type FightScript, type FootprintOf } from '../src/index.ts'
 import { look } from '@fukuro/rules'

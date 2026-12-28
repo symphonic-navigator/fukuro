@@ -51,7 +51,7 @@ Use this when a class prepares its spells for the day, from the whole list like 
      - { rule: prepares-anytime, set: true }
    ```
 
-6. The page needs nothing from you. It is in the book as soon as somebody in the party prepares spells, for every class and every level, with the highest level on top. Symbols come from `ACTIONS` in `apps/studio/src/game/symbols.ts`, or else from what the spell does.
+6. The page needs nothing from you. It is in the book as soon as somebody in the party prepares spells, for every class and every level, with the highest level on top. Symbols come from the `glyph` of the spell, or else from what the spell does.
 
    - A press puts a spell into a slot of its level, or of the next one above with room. X takes one out. A cantrip is chosen or not.
    - Scrolls whose spells fit into the book stand on top, and a press copies them.

@@ -25,7 +25,7 @@ Use this when something takes long enough to make the picture stutter, and doesn
 
    <!-- from: apps/studio/src/game/minds.ts -->
    ```ts
-   export const brainOf = (helper: Helper, content: Content): Brain => ({ muse: (seen) => helper.ask('muse', seen, () => muse(seen, content)) })
+   return helper.ask('muse', { seen, around: around && { ...around, story: { ...around.story, log: log.slice(known) } }, known } satisfies Sent & { seen: Glance }, () => muse(seen, content))
    ```
 
 4. After the `await` the world may have changed. Compare the state with the one you asked about, and throw an outdated answer away. `Session` and `Tale` both do.
@@ -42,4 +42,5 @@ Use this when something takes long enough to make the picture stutter, and doesn
 - Everything that goes over is copied. A class loses its methods, and a function cannot go at all. Send what it was made from, such as `ground.plan`.
 - Send only what is needed. An enemy gets a glance: its own picture of the fight, about 30 kB, and never the true state.
 - The worker can be missing, break, or be too slow. Then `here` runs, now and from then on. So `here` must not be a poorer version.
-- The worker imports no `virtual:` module. The rules reach it with the first message, so they lie in the program only once.
+- Of what only grows, such as the log of the story, send what is new. The worker keeps the rest.
+- The rules reach the worker with the first message, so they lie in the program only once. Scripts are code and cannot be sent: the worker imports them and the stories itself.

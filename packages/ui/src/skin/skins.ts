@@ -40,13 +40,13 @@ export const SKIN_NAMES = Object.keys(SKINS) as [SkinName, ...SkinName[]]
 export const DEFAULT_SKIN: SkinName = 'driftwood'
 
 const own = new Map<string, { skin: Skin; from: OwnSkin }>()
-/** Adds the look of a game. Its sides are its own, so that its pictures never mix with those of the look below it. */
+/** Adds the look of a game. With the name of one of ours it takes its place. Its sides are its own, so that its pictures never mix with those of the look below it. */
 export function addSkin(name: string, from: OwnSkin): void {
   const base: Skin = SKINS[from.basedOn]
   own.set(name, { from, skin: { name: from.name, doc: from.doc ?? '', sides: base.sides.map((side) => `${name}.${side}`) as unknown as Skin['sides'], colors: { ...base.colors, ...from.colors } } })
 }
 /** Ours, and those of the game. */
-export const skinNames = (): string[] => [...SKIN_NAMES, ...own.keys()]
+export const skinNames = (): string[] => [...new Set([...SKIN_NAMES, ...own.keys()])]
 /** Anything unknown, such as a look that was taken out later, becomes the usual one. */
 export const skinOf = (name: string | null | undefined): string => (name != null && (own.has(name) || Object.hasOwn(SKINS, name)) ? name : DEFAULT_SKIN)
 export const skinCalled = (name: string): Skin => own.get(name)?.skin ?? SKINS[skinOf(name) as SkinName]

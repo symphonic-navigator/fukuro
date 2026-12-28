@@ -4,3 +4,4 @@ text: One entry in the ledger. When the Bailiff collects, each one costs 1d6 hit
 kind: condition
 stacking: stack
 actions: [action.settle-up]
+glyph: scroll

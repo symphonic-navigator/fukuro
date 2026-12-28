@@ -1,10 +1,9 @@
 import { prepare, SceneSchema, type Scene, type SceneCreature } from '@fukuro/crpg'
 import { look } from '@fukuro/rules'
-import { hero, HERO_KINDS } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { hero, loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { faceOf } from '../src/game/symbols.ts'
-import { lookOf, PEOPLE, voiceOf } from '../src/game/looks.ts'
+import { lookOf, voiceOf } from '../src/game/looks.ts'
 import { CLOTHS, chosenIn, Making } from '../src/game/making.ts'
 import { readScene, writeScene } from '../src/scene-file.ts'
 
@@ -15,7 +14,7 @@ const scene = (chosen: SceneCreature['chosen'] = true): Scene => SceneSchema.par
 ] })
 function start(chosen?: SceneCreature['chosen'], from = scene(chosen)) {
   const ends: (Scene | null)[] = []
-  const making = new Making(from, { content, kinds: HERO_KINDS, changed: () => {}, done: (it) => ends.push(it) })
+  const making = new Making(from, { content, changed: () => {}, done: (it) => ends.push(it) })
   return { making, ends }
 }
 
@@ -26,7 +25,7 @@ describe('the player makes a hero', () => {
   })
   it('begins with a complete hero, so that nobody has to choose anything', () => {
     const { making, ends } = start()
-    expect([making.choice.name, making.choice.kind, making.left, making.wrong]).toEqual(['Nobody', 'fighter', 0, null])
+    expect([making.choice.name, making.choice.kind, making.left, making.wrong]).toEqual(['Nobody', 'hero-kind.fighter', 0, null])
     making.begin()
     const me = ends[0]!.creatures.find((c) => c.key === 'me')!
     // What the scene says about them stays.
@@ -62,7 +61,7 @@ describe('the player makes a hero', () => {
   it('puts name, words, class and looks into the scene, and they come back from its file', () => {
     const { making, ends } = start()
     making.set({ name: '  Mira ' })
-    making.kind('wizard')
+    making.kind('hero-kind.wizard')
     making.look({ skin: '#553322', hair: '#16110f', style: 'topknot', eyes: '#3f73a6', outfit: 'leather', trim: '#c9a13b' })
     making.look({ otherEye: '#c98a1e', iris: 'rays', pupil: 'cat' })
     making.slide('weight', 0.35)
@@ -85,7 +84,7 @@ describe('the player makes a hero', () => {
     making.set({ name: 'Brana' })
     const { state, ids } = making.prepared
     look(state, content, (w) => expect(lookOf(w, ids['me']!).asset).toBe('figure.person-woman'))
-    expect(voiceOf(state.creatures[ids['me']!])).not.toBe('brana')
+    expect(voiceOf(state.creatures[ids['me']!], content)).not.toBe('brana')
   })
   it('the pronouns follow the figure, whatever the scene says', () => {
     const { making } = start()
@@ -103,18 +102,18 @@ describe('the player makes a hero', () => {
   })
   it('clothes change with the class until somebody chooses others', () => {
     const { making } = start()
-    making.kind('rogue')
+    making.kind('hero-kind.rogue')
     expect(making.choice.looks.cloth).toBe('#2f4f43')
     making.look({ cloth: CLOTHS[7]! })
-    making.kind('cleric')
+    making.kind('hero-kind.cleric')
     expect(making.choice.looks.cloth).toBe(CLOTHS[7])
   })
   it('other clothes, chosen by hand, stay when the class changes', () => {
     const { making } = start()
-    making.kind('wizard')
+    making.kind('hero-kind.wizard')
     expect(making.choice.looks.outfit).toBe('mage-coat')
     making.look({ outfit: 'traveller' })
-    making.kind('fighter')
+    making.kind('hero-kind.fighter')
     expect(making.choice.looks.outfit).toBe('traveller')
   })
   it('sliders change one line of the save, and nothing else', () => {
@@ -198,6 +197,6 @@ describe('the player makes a hero', () => {
   })
   it('a scene can allow only some classes', () => {
     const { making } = start(['rogue', 'cleric'])
-    expect([making.kinds.map((k) => k.id), making.choice.kind]).toEqual([['rogue', 'cleric'], 'rogue'])
+    expect([making.kinds.map((k) => k.id), making.choice.kind]).toEqual([['hero-kind.rogue', 'hero-kind.cleric'], 'hero-kind.rogue'])
   })
 })
