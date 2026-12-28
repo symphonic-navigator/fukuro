@@ -1,9 +1,7 @@
-// The quest somebody follows: a line in the corner that says what is next and how far it is, a needle on the ground beside whoever goes first,
-// and a fishing float above the place it leads to. Where they point is up to `tale.pointer`.
-import type { JournalEntry } from '@fukuro/story'
-import { Float, Needle, toUi } from '@fukuro/ui'
+// The way to the quest somebody follows: a needle on the ground beside whoever goes first,
+// and a fishing float above the place it leads to. Where they point is up to `tale.pointer`. The line in the corner: parts/quest.tsx
+import { Float, toUi } from '@fukuro/ui'
 import { useEffect, useRef } from 'react'
-import { goTo } from '../game/book.ts'
 import type { Tale } from '../story/tale.ts'
 import type { Studio } from '../studio.ts'
 
@@ -12,40 +10,6 @@ const [BESIDE, THERE] = [1.35, 4]
 /** Feet above the ground, over the heads. */
 const ABOVE = 8.5
 
-/** The one the player follows, or else the most important open one, so that nobody has to look it up. */
-export const questNow = (tale: Tale): JournalEntry | null => tale.following ?? tale.journal.filter((q) => q.status === 'active').sort((a, b) => Number(b.main) - Number(a.main))[0] ?? null
-
-export function QuestLine({ studio, tale }: { studio: Studio; tale: Tale }) {
-  const quest = questNow(tale)
-  const far = useRef<HTMLSpanElement>(null)
-  const shows = quest !== null && tale.following?.quest === quest.quest
-  useEffect(() => {
-    if (!shows) return
-    let frame = requestAnimationFrame(function follow() {
-      frame = requestAnimationFrame(follow)
-      const [it, { pointer }, { stage }] = [far.current, tale, studio]
-      if (!it || !stage) return
-      it.hidden = pointer === null
-      if (!pointer) return
-      const { from, toward, left } = pointer
-      const [a, b] = [stage.toScreen(from), stage.toScreen({ x: from.x + toward[0], y: from.y + toward[1], height: from.height ?? 0 })]
-      it.querySelector('svg')!.style.transform = `rotate(${Math.atan2(b.x - a.x, a.y - b.y)}rad)`
-      const words = `${Math.max(5, Math.round(left) * 5)} ft`
-      const b2 = it.querySelector('b')!
-      if (b2.textContent !== words) b2.textContent = words
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [shows, studio, tale])
-  if (!quest) return null
-  const next = quest.objectives.find((o) => o.status === 'open')
-  return (
-    <button type="button" className="g-quest" title="Open the journal" onClick={() => { goTo(studio, 'journal'); studio.desk?.choose(quest.quest) }}>
-      <Float on={shows} />
-      <span className="words"><b>{quest.name}</b>{next && <span>{next.text}</span>}</span>
-      {shows && <span ref={far} className="far" hidden><Needle angle={0} /><b /></span>}
-    </button>
-  )
-}
 export function QuestPointer({ studio, tale }: { studio: Studio; tale: Tale }) {
   const arrow = useRef<SVGSVGElement>(null)
   const mark = useRef<HTMLDivElement>(null)

@@ -5,7 +5,7 @@ import { useHost, type LandProps } from './host.tsx'
 import type { LineOnPage } from './lines.ts'
 import type { FactSheet, HeroLeaning, LevelProgress, Thing, ThingPicture, ThingSheet } from './pages.ts'
 
-export { Bar, Choice, Float, Frame, Glyph, Heading, hears, ItemIcon, ItemSigns, lightUp, picking, picks, Plank, Row, Rule, signed, Slide, useHand } from '@fukuro/ui'
+export { Bar, Choice, CostMark, Float, Frame, Glyph, Heading, healthColor, hears, Needle, ItemIcon, ItemSigns, lightUp, picking, picks, Plank, Row, Rule, signed, Slide, useHand } from '@fukuro/ui'
 export type { Control, GlyphName, Press } from '@fukuro/ui'
 
 export { PageHosts, type LandProps, type PageHost } from './host.tsx'
@@ -18,11 +18,13 @@ export const Page = ({ name, children, className, bare = false, ...rest }: { nam
 export const Scroll = ({ children }: { children: ReactNode }) => <section className="g-scroll">{children}</section>
 /** The line at the bottom that says what the buttons do. A <Page> has it already. */
 export const Foot = () => <>{useHost().foot()}</>
+/** The twelve places of the action bar, with the numbers of the keys, groups that open, and what a place says when the mouse is on it. Only for the part "bar". */
+export const Belt = () => <>{useHost().belt()}</>
 /** The faces of the party, to choose whom the page is about. LT, RT and Tab do it too. */
 export const Who = ({ keep = false }: { /** What one looks at stays in view: it is compared for somebody else. */ keep?: boolean }) => <>{useHost().who(keep)}</>
 /** The portrait of somebody: as wide as its place, or `size` units wide. A line of text is about 1.5 units high. */
-export function Face({ id, framed = false, whole = false, size }: { id: string; framed?: boolean; /** All of the picture, for a large one. */ whole?: boolean; size?: number }) {
-  const face = useHost().face(id, framed, whole)
+export function Face({ id, framed = false, whole = false, size, children }: { /** Small things on the picture, such as signs. */ children?: ReactNode; id: string; framed?: boolean; /** All of the picture, for a large one. */ whole?: boolean; size?: number }) {
+  const face = useHost().face(id, framed, whole, children)
   return size === undefined ? <>{face}</> : <span className="g-sized" style={{ width: `calc(${size} * var(--u))` }}>{face}</span>
 }
 /** Experience on the way to the next level. */

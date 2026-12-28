@@ -14,8 +14,10 @@ export interface LandProps {
 }
 /** Parts that only the program can draw. */
 export interface PageHost {
-  face(id: string, framed: boolean, whole: boolean): ReactNode
+  face(id: string, framed: boolean, whole: boolean, inside?: ReactNode): ReactNode
   foot(): ReactNode
+  /** The twelve places of the action bar. */
+  belt(): ReactNode
   who(keep: boolean): ReactNode
   figure(): ReactNode
   leaning(of: HeroLeaning): ReactNode

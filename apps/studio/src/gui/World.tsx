@@ -10,13 +10,13 @@ import { ownLayout } from '../own-looks.ts'
 import type { Studio } from '../studio.ts'
 import { DiceTray } from '../ui/Dice.tsx'
 import { PlaceMarks } from '../ui/Directed.tsx'
-import { Belts } from './Belts.tsx'
 import { Book } from './Book.tsx'
 import { NightOver } from './NightOver.tsx'
 import { GoodsWindow } from './GoodsWindow.tsx'
 import { AimCard, PointerHint } from './Hint.tsx'
-import { Foot, HeroCard, Shape } from './parts.tsx'
-import { QuestLine, QuestPointer } from './Quest.tsx'
+import { Foot, Shape } from './parts.tsx'
+import { ActionBar, Piece } from './Pieces.tsx'
+import { QuestPointer } from './Quest.tsx'
 import { TalkWindow } from './TalkWindow.tsx'
 import { Wheels } from './Wheels.tsx'
 import '../ui/story.css'
@@ -54,7 +54,7 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   return (
     <>
       {!talking && !tale.goods && !tale.map && !tale.night && <><PlaceMarks studio={studio} tale={tale} /><Spots studio={studio} tale={tale} /></>}
-      {free && <><QuestPointer studio={studio} tale={tale} /><QuestLine studio={studio} tale={tale} /></>}
+      {free && <><QuestPointer studio={studio} tale={tale} /><Piece studio={studio} name="quest" /></>}
       {free && <><RoadDeck studio={studio} tale={tale} /><Foot studio={studio} /></>}
       {!talking && <Book studio={studio} />}
       {tale.goods && <GoodsWindow studio={studio} goods={tale.goods} />}
@@ -123,27 +123,14 @@ function Offer({ tale }: { tale: Tale }) {
 /** The bottom of the screen: the party, the skills of whoever goes first, and what all of them can be told to do. */
 function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
   const desk = studio.desk!
-  const { leader, deed, strike } = tale
-  const aimed = strike?.commander.aiming()?.option
-  const armed = strike ? `${strike.ability.name}: ${aimed?.kind === 'creatures' ? 'at whom' : 'where'}?` : deed ? `${deed.ability.name}: for whom?` : tale.armed ? 'Attack whom?' : null
-  const count = strike ? (aimed?.kind === 'creatures' ? aimed.count : 1) : deed?.count ?? 1
+  const { leader } = tale
   const shapes = Object.keys(FORMATIONS)
   const shape = `Walk as a ${(FORMATIONS[tale.formation]?.name ?? 'Wedge').toLowerCase()}`
-  const wanted = deed ? tale.targets() : []
   const orders = orderItems(tale, desk).filter((it) => !it.formation && (it.id !== 'wait' || desk.party.length > 1))
-  const card = (id: string) => {
-    const meant = wanted.includes(id)
-    const note = meant ? `${deed!.ability.name} for ${tale.nameOf(id)}` : tale.isAway(id) ? 'Waits somewhere else' : tale.isAlone(id) ? 'Waits here' : id === leader ? 'Goes first, and does the talking' : undefined
-    return <HeroCard key={id} studio={studio} id={id} on={id === leader} waits={tale.isAlone(id) || tale.isAway(id)} aimed={meant} note={note}
-      onPress={() => { if (meant) void tale.turnTo({ do: 'aid', id }); else if (id === desk.selected) studio.stage?.focus(id); else desk.select(id) }} onOpen={() => { if (!deed && !strike) desk.open('hero') }} />
-  }
   return (
     <div className="g-deck" data-road>
-      <div className="g-party" role="group" aria-label="Party">{desk.party.map(card)}</div>
-      {desk.selected && <Belts studio={studio} id={desk.selected} mine>
-        {armed && <p className="g-arming"><b>{armed}{count > 1 ? ` ${tale.chosen} of ${count}` : ''}</b>
-          {tale.chosen > 0 && <button type="button" className="btn btn-main" onClick={() => tale.confirm()}>Do it</button>}<button type="button" className="btn" onClick={() => desk.unaim(true)}>Never mind</button></p>}
-      </Belts>}
+      <Piece studio={studio} name="party" />
+      {desk.selected && <ActionBar studio={studio} />}
       <div className="g-ends">
         <div className="g-orders" data-ui-skip role="group" aria-label="What the party can do">
           {orders.map(({ id, name, glyph, note, on, run }) => <button key={id} type="button" title={name} aria-label={name} aria-pressed={on} data-note={note} onClick={run}><Glyph name={glyph!} size={24} /></button>)}

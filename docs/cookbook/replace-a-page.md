@@ -20,7 +20,7 @@ Use this when a game should show a page of the book its own way: the companions 
    export default defineCode(() => ({ parts: [camp] }))
    ```
 
-   Every page of the book can be copied: `map`, `journal`, `hero`, `gear`, `skills`, `spells`, `bestiary` and `camp`. So can two windows outside the book: `goods`, the bag beside a chest, somebody who has fallen, or a merchant, and `talk`, a conversation.
+   Every page of the book can be copied: `map`, `journal`, `hero`, `gear`, `skills`, `spells`, `bestiary` and `camp`. So can two windows outside the book: `goods`, the bag beside a chest, somebody who has fallen, or a merchant, and `talk`, a conversation. What is always on the screen, such as the party and the action bar: [replace-a-piece-of-the-screen.md](replace-a-piece-of-the-screen.md).
 2. `pnpm dev`, press Play, press N. It looks as before, but it is yours now.
 3. Change it. The page gets everything ready-made:
 

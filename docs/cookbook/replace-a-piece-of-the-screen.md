@@ -1,0 +1,63 @@
+# Replace a piece of the screen with your own
+
+Use this when the party, the order of turns, the action bar or the quest in the corner should look or work another way in your game: hearts instead of bars, a ring of skills, a quest on a scroll. To only move, hide or resize them, [arrange the screen](arrange-the-screen.md). For something new beside them, [add a panel](add-a-panel.md).
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `code/parts/<id>.tsx` in the folder of the game | The piece |
+| `code/index.ts` | Lists it in `parts`, and its styles in `css` |
+
+## Steps
+
+1. Copy ours: `pnpm new part party`. The others are `turns`, `quest` and `bar`. It works like [a page](replace-a-page.md): the copy is yours, the program tells you when ours has changed, and if yours breaks, ours shows in its place.
+2. Change it. Each piece gets everything ready-made:
+
+   | Piece | `data` | `orders` |
+   |---|---|---|
+   | `party` | `fight`, `people`: each with `name`, `hp`, `maxHp`, `health` (0 to 1), `effects`, `selected`, `leads`, `waits`, `acting`, `ready`, `aimed`, `note`, `left` (what is left of the turn), `plight`, `growth` (a level is ready) | `press(id)` selects, looks at them, or aims at them; `open(id)` is their page |
+   | `turns` | `round`, `surprise`, `blocks`: those in one block act in any order they like. Each with `name`, `hp`, `maxHp`, `health`, `up`, `mine`, `current`, `aimed`, `color`, `plight` | `press(id)`, `point(id)` when the mouse comes and `point(null)` when it goes, `look(id)` for all that is known |
+   | `quest` | `quest` (`name`, `next`, `main`) or null, `followed` | `open()` is the journal, `way()` gives `feet` and `angle`, or null |
+   | `bar` | `hero`, `fight`, `mine`, `places` (twelve, null is empty; each with `name`, `glyph`, `color`, `left`, `problem`, `on`, `aimed`, `lit`, `group`, `open`), `aiming` (`words`, `ready`), `actions`, `turn` (who acts instead), `plight`, `computer` | `press(id)`, `explain(id)`, `change()`, `confirm()`, `cancel()` |
+
+   Each field is explained in `packages/game/src/pages.ts`, in `Pages`.
+3. Or write it from scratch. This is all of a quest on a scroll in the middle of the top:
+
+   ```tsx
+   /** @jsxImportSource @fukuro/game */
+   import { definePart } from '@fukuro/game'
+
+   export const STYLE = `
+     .my-scroll { position: absolute; left: 50%; top: calc(var(--g-top, 0px) + 1 * var(--u)); translate: -50% 0; padding: calc(0.6 * var(--u)) calc(2 * var(--u)); border: 0; border-radius: calc(0.4 * var(--u)); background: #e9d9b0; color: #2a1c0c; }
+   `
+   export default definePart({
+     id: 'quest',
+     doc: 'The quest on a scroll.',
+     show({ data: { quest }, orders }) {
+       return quest && <button type="button" className="my-scroll" title="Open the journal" onClick={() => orders.open()}><b>{quest.name}</b><br />{quest.next}</button>
+     },
+   })
+   ```
+
+   Its styles go into `css`: `import quest, { STYLE } from './parts/quest.tsx'` and `defineCode(() => ({ parts: [quest], css: STYLE }))`.
+4. Build it from the parts of the interface, all from `@fukuro/game/ui`: `Face` (what stands between its tags lies on the picture), `Bar` with `healthColor(health)`, `Glyph`, `CostMark` for an action, `Float`, `Needle`, `Frame`. `Belt` is our twelve places as a whole, for a `bar` that only changes what is around them.
+5. What moves with every step, such as `way()`, is not in `data`. Ask for it in `every`, as `apps/studio/src/parts/quest.tsx` does, and write it straight onto the element.
+
+## Check
+
+```sh
+pnpm check   # in the folder of the game
+pnpm dev     # walk, fight, aim at somebody, select somebody else
+```
+
+In the engine: `npx vitest run apps/studio/test/screen.test.ts`.
+
+## Pitfalls
+
+- `party` and `turns` place themselves: `interface/layout.yaml` moves whatever has their class. Keep `g-party` (on the road), `g-mates` (in a fight), `g-order`, `g-quest` or `g-belts` on the outermost element, or say in your styles where it stands.
+- On the road `party` shows everybody, in a fight ours leaves out the one who is `selected`: they have the large picture beside it.
+- A `bar` without `Belt` shows `lit`, or nobody with a controller sees where they are. The controller and the number keys work on the twelve places whatever they look like. The place of `lit` and the facts beside it: `chosen`, and `choose(id)` when the mouse comes to a place.
+- `problem` is a sentence that says why something does not work. Show it as dim, and let `press` be: the program then says why.
+- They are drawn whenever something happens. Nothing slow in `show`.
+- Use `var(--u)` for every size, and look at it in a narrow window.

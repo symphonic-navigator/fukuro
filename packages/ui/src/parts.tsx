@@ -7,6 +7,8 @@ import { toUi } from './scale.ts'
 import { Portrait, type Face, type Picture } from './Portrait.tsx'
 
 /** What something costs, as a small mark: the shape says it without any words. */
+/** Green, yellow, red: how much is left, from 0 to 1. */
+export const healthColor = (share: number): string => (share > 0.5 ? '#58c9b4' : share > 0.25 ? '#f0c35a' : '#ef6a55')
 export type Mark = 'standard' | 'move' | 'swift' | 'whole' | 'free'
 export const CostMark = ({ cost, spent = false }: { cost: Mark; spent?: boolean }) => <i className="ui-cost" data-cost={cost} data-spent={spent || undefined} aria-hidden />
 
