@@ -1,7 +1,7 @@
 // What a deed is worth to somebody: hit points gained or saved, as a share of what a creature of their level does in a usual round.
 // Deeds are judged by what their data says they do, never by their names.
 import {
-  aimProblem, areaPreview, canReach, change, fullAttack, hitChance, mainWeapon, parseDice, pendingWork, previewAttack, profile, space, tagsOf,
+  aimProblem, areaPreview, canReach, change, damageFate, fullAttack, hitChance, mainWeapon, parseDice, pendingWork, previewAttack, profile, space, tagsOf,
   type Action, type AimedOption, type AnyCommand, type AttackSlot, type DamagePart, type Options, type Point, type Role, type SpellOption, type World,
 } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
@@ -230,7 +230,7 @@ function effectOn(j: Judge, use: Use, id: string): { hurt: number; hold: number;
   const pool = Number(action.params['pool'] ?? Infinity)
   const level = j.guess[id]?.level ?? w.stat(id, 'level').total
   if (level > pool || (action.target.maxHitDice !== undefined && level > action.target.maxHitDice)) return { hurt: 0, hold: 0, about: [] }
-  const parts = action.damage.filter((d) => (d.only.length === 0 || w.is(id, d.only)) && !w.is(id, d.except) && !w.rule(id, `immune.${d.type}`) && (d.type !== 'positive' || w.rule(id, 'heals-from-negative')) && (d.type !== 'negative' || !w.rule(id, 'heals-from-negative')))
+  const parts = action.damage.filter((d) => (d.only.length === 0 || w.is(id, d.only)) && !w.is(id, d.except) && damageFate(w, id, [d.type]).fate === 'hurts')
   const damage = parts.reduce((sum, d) => sum + (d.dice ? averageOf(d.dice) * value(d.times, 1) : 0) + value(d.bonus, 0), 0)
   const kind = action.save?.type ?? (typeof action.params['save'] === 'string' ? (action.params['save'] as 'will') : null)
   const dc = isSpell(use.option) ? use.option.dc : value(action.save?.dc, 12)

@@ -235,6 +235,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `death-threshold` | true | False: does not die from damage. |
 | `fights-below-zero` | false | True: stays conscious below 0 hit points (but still dies at the usual point). |
 | `dies-at-zero` | false | True: destroyed at 0 hit points (undead, constructs). |
+| `heals-from.` | 0 | Damage of this type heals instead: one hit point for so many points. 1 heals in full, 3 a third. Such as heals-from.fire. |
 | `heals-from-negative` | false | True: negative energy heals and positive energy hurts. |
 | `spell-failure` | true | False: armor does not disturb arcane spells. |
 | `spells-provoke-concentration` | true | False: never needs to concentrate. |

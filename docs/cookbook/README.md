@@ -39,6 +39,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Add furniture, a lamp or a tree, and make it easy to find | [add-an-asset.md](add-an-asset.md) |
 | Draw a floor, stairs, or a thing that moves | [draw-a-floor-or-stairs.md](draw-a-floor-or-stairs.md) |
 | Let heroes heal, bless and drink potions while nobody fights | [let-heroes-use-abilities-on-the-road.md](let-heroes-use-abilities-on-the-road.md) |
+| Change the action bar and its groups, or say who is healed by what harms others | [change-the-action-bar.md](change-the-action-bar.md) |
 | Draw a new symbol for a skill, spell or condition | [add-a-symbol.md](add-a-symbol.md) |
 | Draw an item, or how a magic property looks | [draw-an-item.md](draw-an-item.md) |
 | Show items in a window: tiles, comparison, dragging | [show-items.md](show-items.md) |

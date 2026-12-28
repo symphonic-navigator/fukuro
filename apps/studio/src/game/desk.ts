@@ -1,6 +1,6 @@
-// What the player has in front of them during a fight: the party, the skill bars, the open page, and what is being carried.
+// What the player has in front of them: the party, the action bar of each hero, the open page, and what is being carried.
 // Knows nothing about React and nothing about pixels, so mouse, keys and controller all go through here.
-import { clearSlot, defaultBar, freeSlot, keyOf, putInBar, WHEEL_SIZE, type Ability, type Bar, type Category, type Shortcut, type Sort } from '@fukuro/crpg'
+import { bundle, defaultBar, everything, front, isGroup, join, keyOf, lay, leap, MOST, placeOf, stepIn, stepOn, takeIn, used, whatAt, offBar, type Ability, type Bar, type Category, type BarPlace, type Shortcut, type Sort, type Way, type What } from '@fukuro/crpg'
 import type { LevelUp } from '@fukuro/rules'
 import type { Press } from '@fukuro/ui'
 import type { Commander } from './commander.ts'
@@ -10,8 +10,13 @@ export type PageId = (typeof PAGES)[number]
 /** Pages behind the one of the hero. From there a step back leads to it. */
 export const isBehind = (page: PageId | null | undefined): boolean => page === 'level' || page === 'portrait'
 /** `party` chooses a hero, `orders` tells all of them what to do. */
-export type WheelKind = 'party' | 'orders' | 'menu' | 'skills'
-export { WHEEL_SIZE } from '@fukuro/crpg'
+export type WheelKind = 'party' | 'orders' | 'menu'
+/** So many places a wheel has. */
+export const WHEEL_SIZE = 8
+/** What lies in a place of the bar. `front` is what one sees, and what is done first. */
+export interface Cell { group: boolean; all: Ability[]; front: Ability }
+/** Groups on the right side of the bar grow to the left. */
+export const flips = (slot: number): boolean => slot >= 8
 
 /** An item as anybody can describe it, whether it is somebody's already or stands on a shelf. */
 export interface ItemLike { base: string; name?: string | null; enhancement?: number; masterwork?: boolean; properties?: string[] }
@@ -30,6 +35,10 @@ export interface Road {
   begin(who: string, ability: Ability): string | null
   /** Is this what waits for a click? */
   isReady(ability: Ability): boolean
+  /** Something waits for a click. */
+  readonly aims: boolean
+  /** Takes back the last one chosen, or puts away what waits for a click. Says whether there was anything. */
+  cancel(): boolean
   forgetDeed(): void
 }
 
@@ -46,28 +55,42 @@ export class Desk {
   picked: ((id: string) => void) | null = null
   page: PageId | null = null
   /** The page that opens next time. */
-  #last: PageId = 'skills'
+  #next: PageId = 'skills'
   /** Levels somebody is still thinking about, by hero. They wait while the window is closed. */
   readonly plans = new Map<string, LevelUp>()
   /** What the pages show closely. */
   chosen: string | null = null
   /** What somebody has clicked: the pages go back to it when the mouse points at nothing. */
   marked: string | null = null
-  /** The thing in the hand, and the slot it was taken from. */
-  carried: { shortcut: Shortcut; from: number | null } | null = null
+  /** Where the light of a controller is in the bar. `i` is the place inside the open group. */
+  light: BarPlace | null = null
+  /** The place whose group is open. */
+  opened: number | null = null
+  /** The bar was left for the book, to change it: afterwards one is back in the bar. */
+  changing = false
+  /** The skill or the group in the hand, and the place it was taken from. Null: from the book. */
+  carried: { what: What; from: BarPlace | null } | null = null
+  /** Skills marked in the book to become a group, by their keys. */
+  marks: readonly string[] = []
+  /** The book shows only one kind of skills, or all. */
+  sort: string | null = null
   /** The item in the hand, and where it was taken from. */
   held: Held | null = null
   /** What takes items, by the first part of its name: "worn" for "worn:armor". Every window brings its own. */
   readonly itemPlaces = new Map<string, ItemPlace>()
   wheel: { kind: WheelKind; picked: number | null } | null = null
-  /** The slot of the wheel that the shoulder buttons have brought up. What has to be aimed is armed by that; the others wait for the button. */
-  ready: number | null = null
   /** What the bag shows: one kind of things, or all. */
   kind: Category | null = null
   /** How the bag is sorted, what is picked in it to go together, by the keys of the stacks, and what is asked about it. */
   pack: Pack = PACK
   /** Why something didn't work, until something else happens. */
   complaint: string | null = null
+  /** What each hero did last from the bar, for doing it again. */
+  #last = new Map<string, Shortcut>()
+  /** Where the skill lies that is being aimed. */
+  #came: BarPlace | null = null
+  /** How the bars were before they were changed. */
+  #before: { id: string; bar: Bar | null }[] = []
   #auto = new Map<string, { bar: Bar; known: Set<string> }>()
   #seen = new Map<string, Ability>()
   #actor: string | null = null
@@ -78,6 +101,8 @@ export class Desk {
     this.commander = commander
     this.#changed = changed
     this.#kept = kept
+    commander.did = (who, what) => this.did(who, what)
+    commander.choosing = () => this.page === null && (this.light !== null || this.opened !== null)
     this.follow()
   }
 
@@ -93,10 +118,12 @@ export class Desk {
   follow(): void {
     const { actor } = this.commander
     if (actor && actor !== this.#actor) {
+      const other = this.selected !== actor
       this.selected = actor
-      this.ready = null
       this.complaint = null
       this.carried = null
+      this.#came = null
+      if (other) this.#turnBar()
     }
     // While something plays nobody has an order to give, but it is still the same turn.
     if (!this.commander.session.snapshot.busy) this.#actor = actor
@@ -106,11 +133,13 @@ export class Desk {
   /** Selects a hero. If they can act right now, they take over. */
   select(id: string): void {
     if (id !== this.selected) this.road?.forgetDeed()
+    const other = id !== this.selected
     this.complaint = null
     this.carried = null
-    this.ready = null
     this.selected = id
     this.chosen = null
+    this.#came = null
+    if (other) this.#turnBar()
     if (!this.commander.switchTo(id)) this.#changed()
     this.picked?.(id)
   }
@@ -139,8 +168,7 @@ export class Desk {
     for (const ability of abilities) {
       if (auto.known.has(ability.key)) continue
       auto.known.add(ability.key)
-      const slot = freeSlot(auto.bar)
-      if (slot !== null) auto.bar = putInBar(auto.bar, slot, ability.shortcut)
+      auto.bar = takeIn(auto.bar, ability.shortcut)
     }
     return auto.bar
   }
@@ -149,61 +177,263 @@ export class Desk {
   /** Is this what is being aimed right now? */
   isAimed(ability: Ability): boolean { return this.onTheRoad ? this.road?.isReady(ability) ?? false : this.commander.isArmed(ability) }
   isOwn(id: string): boolean { return this.commander.session.bars[id] !== undefined }
-  /** What lies in the slots. What the hero no longer has stays in its place and says so. */
-  slots(id: string): (Ability | null)[] {
+  /** What lies in the places. What the hero no longer has stays where it is and says so. */
+  cells(id: string): (Cell | null)[] {
     const abilities = new Map(this.commander.kitOf(id).map((a) => [a.key, a]))
     for (const [key, ability] of abilities) this.#seen.set(`${id} ${key}`, ability)
-    return this.bar(id).map((shortcut) => {
-      if (!shortcut) return null
+    const see = (shortcut: Shortcut): Ability => {
       const key = keyOf(shortcut)
       const known = abilities.get(key)
       if (known) return this.onTheRoad ? { ...known, problem: this.road?.problemOf(id, known) ?? null } : known
       const old = this.#seen.get(`${id} ${key}`)
       const base = { key, shortcut, group: 'ability', name: nameOf(shortcut, this.commander.session.content), text: '', cost: 'free', on: null, range: 0, action: null, weapon: null, item: null, spell: null } as const
       return { ...base, ...old, left: 0, problem: 'not there now' }
-    })
+    }
+    return this.bar(id).map((it) => (it ? { group: isGroup(it), all: everything(it).map(see), front: see(front(it)!) } : null))
   }
-  #setBar(id: string, bar: Bar | null): void {
+  /** What is at a place of whoever is selected. */
+  abilityAt({ slot, i }: BarPlace): Ability | null {
+    const cell = this.selected ? this.cells(this.selected)[slot] : null
+    return (i === undefined ? cell?.front : cell?.all[i]) ?? null
+  }
+  get #own(): Bar { return this.selected ? this.bar(this.selected) : defaultBar([]) }
+  #setBar(id: string, bar: Bar | null, undone = false): void {
     const { session } = this.commander
+    if (!undone) this.#before = [...this.#before.slice(-30), { id, bar: session.bars[id] ?? null }]
     const { [id]: _, ...others } = session.bars
     session.bars = bar ? { ...others, [id]: bar } : others
     if (!bar) this.#auto.delete(id)
     this.#kept(session.bars)
     this.#changed()
   }
-  put(slot: number, shortcut: Shortcut, from: number | null = null): void {
-    if (this.selected) this.#setBar(this.selected, putInBar(this.bar(this.selected), slot, shortcut, from))
-  }
-  /** Puts something into the first empty slot. Says whether there was one. */
-  add(shortcut: Shortcut): boolean {
-    if (!this.selected) return false
-    const bar = this.bar(this.selected)
-    if (bar.some((s) => s && keyOf(s) === keyOf(shortcut))) return this.complain('already on the bar'), false
-    const slot = freeSlot(bar)
-    if (slot === null) return this.complain('the bar is full'), false
-    this.put(slot, shortcut)
-    return true
-  }
-  clear(slot: number): void {
-    if (this.selected && this.bar(this.selected)[slot]) this.#setBar(this.selected, clearSlot(this.bar(this.selected), slot))
-  }
-  reset(): void { if (this.selected) this.#setBar(this.selected, null) }
 
-  // ---- carrying ----
+  // ---- walking through the bar ----
 
-  take(shortcut: Shortcut, from: number | null = null): void {
-    this.carried = { shortcut, from }
-    this.complaint = null
+  /** Another hero has another bar. */
+  #turnBar(): void {
+    this.opened = null
+    this.marks = []
+    if (this.light) this.light = { slot: this.page === null ? this.#begins() : this.light.slot }
+  }
+  /** Where the light begins: on what this hero did last. */
+  #begins(): number {
+    const bar = this.#own
+    const last = this.selected ? this.#last.get(this.selected) : undefined
+    return (last && placeOf(bar, last)?.slot) ?? Math.max(0, bar.findIndex(Boolean))
+  }
+  enterBar(at: BarPlace | null = null): void {
+    const there = at && this.#own[at.slot]
+    this.opened = there && at.i !== undefined && isGroup(there) ? at.slot : null
+    this.light = there || (at && this.page) ? { slot: at!.slot, ...(this.opened === null ? {} : { i: at!.i }) } : { slot: this.#begins() }
     this.#changed()
   }
-  /** Lays down what is carried. Without a slot it goes back to where it was. */
-  lay(slot: number | null): boolean {
-    const { carried } = this
-    if (!carried) return false
-    this.carried = null
-    if (slot === null) this.#changed()
-    else this.put(slot, carried.shortcut, carried.from)
+  /** Out of the bar. An open group closes. Says whether there was anything to leave. */
+  leaveBar(): boolean {
+    if (this.light === null && this.opened === null) return false
+    this.light = null
+    this.opened = null
+    this.#changed()
     return true
+  }
+  /** The mouse was taken: the light goes out, but what is open stays open. */
+  dim(): void {
+    if (this.light === null) return
+    this.light = null
+    this.#changed()
+  }
+  setLight(at: BarPlace | null): void {
+    if (at?.slot === this.light?.slot && at?.i === this.light?.i) return
+    this.light = at
+    if (at?.i === undefined) this.opened = null
+    this.#changed()
+  }
+  openGroup(slot: number): void {
+    const it = this.#own[slot]
+    if (!isGroup(it)) return
+    this.opened = slot
+    this.light = { slot, i: it.last }
+    this.#changed()
+  }
+  closeGroup(): boolean {
+    if (this.opened === null) return false
+    if (this.light) this.light = { slot: this.opened }
+    this.opened = null
+    this.#changed()
+    return true
+  }
+  /** How many places an open group has right now. With something in the hand there is one more. */
+  placesIn(slot: number): number {
+    const { length } = everything(this.#own[slot])
+    return this.carried && this.carried.from?.slot !== slot && length < MOST ? length + 1 : length
+  }
+  /** One step of the light. False: there is nothing that way in the bar. */
+  walkBar(way: Way): boolean {
+    const bar = this.#own
+    const { light, page } = this
+    if (!light) return false
+    if (light.i !== undefined) {
+      const next = stepIn(this.placesIn(light.slot), light.i, way, flips(light.slot))
+      if (next === null) this.closeGroup()
+      else this.setLight({ slot: light.slot, i: next })
+      return true
+    }
+    if (way === 'up') {
+      if (!isGroup(bar[light.slot]) || (this.carried && isGroup(this.carried.what))) return false
+      this.openGroup(light.slot)
+      return true
+    }
+    if (way === 'down') return false
+    this.setLight({ slot: stepOn(bar, light.slot, way === 'left' ? -1 : 1, page !== null) })
+    return true
+  }
+  /** A shoulder button: four places on. */
+  leapBar(by: 1 | -1): void { if (this.light) this.setLight({ slot: leap(this.#own, this.light.slot, by, this.page !== null) }) }
+
+  // ---- changing the bar ----
+
+  /** Opens the book above the bar. */
+  change(at: BarPlace | null = this.light): void {
+    const slot = at?.slot ?? 0
+    this.open('skills', this.abilityAt({ slot })?.key ?? null)
+    this.changing = true
+    if (at) this.light = { slot }
+    this.#changed()
+  }
+  /** Closes the book again. Whoever came out of the bar is back in it. */
+  done(): void {
+    const { changing, light } = this
+    this.close()
+    if (changing) this.enterBar(light)
+  }
+  /** Takes something in the hand. From the book it wants the first free place. */
+  take(what: What, from: BarPlace | null = null): void {
+    this.carried = { what, from }
+    this.complaint = null
+    this.marks = []
+    if (!from) {
+      const free = this.#own.indexOf(null)
+      this.opened = null
+      this.light = { slot: free < 0 ? this.light?.slot ?? 0 : free }
+    } else this.light = from
+    this.#changed()
+  }
+  /** Lets go of what is in the hand: it goes back to where it was. */
+  drop(): boolean {
+    if (!this.carried) return false
+    if (!this.carried.from) this.light = null
+    this.carried = null
+    this.#changed()
+    return true
+  }
+  /** Lays down what is in the hand, or takes up what lies there. */
+  layDown(to: BarPlace | null = this.light): void {
+    const { carried, selected } = this
+    if (!to || !selected) return
+    const bar = this.#own
+    if (!carried) {
+      const it = whatAt(bar, to)
+      if (it) this.take(it, to)
+      return
+    }
+    const done = lay(bar, carried.what, to, carried.from)
+    if (!done) return this.#tooMany(to)
+    this.carried = done.hand ? { what: done.hand, from: null } : null
+    this.#landed(done.bar, to, carried.from === null && !done.hand)
+    if (done.bar === bar) this.#changed()
+    else this.#setBar(selected, done.bar)
+  }
+  /** Puts what is in the hand together with what lies there. With an empty hand it goes off the bar. */
+  together(to: BarPlace | null = this.light): void {
+    const { carried, selected } = this
+    if (!to || !selected) return
+    const bar = this.#own
+    if (!carried) {
+      if (!whatAt(bar, to)) return
+      const next = offBar(bar, to)
+      this.#landed(next, to, false)
+      return this.#setBar(selected, next)
+    }
+    if (!bar[to.slot] || carried.from?.slot === to.slot) return this.layDown(to)
+    const next = join(bar, carried.what, to, carried.from)
+    if (!next) return this.#tooMany(to)
+    this.carried = null
+    this.#landed(next, { slot: to.slot }, carried.from === null)
+    this.#setBar(selected, next)
+  }
+  #tooMany(to: BarPlace): void {
+    const there = everything(this.#own[to.slot]).map(keyOf)
+    this.complain(everything(this.carried!.what).every((it) => there.includes(keyOf(it))) ? 'It is in this group already.' : `A group holds ${MOST} at most.`)
+  }
+  /** The light after something has changed: back to the book, or to what lies there now. */
+  #landed(bar: Bar, { slot, i }: BarPlace, book: boolean): void {
+    const inside = i !== undefined && isGroup(bar[slot])
+    this.opened = inside ? slot : null
+    this.light = book ? null : inside ? { slot, i: Math.min(i, everything(bar[slot]).length - 1) } : { slot }
+  }
+  /** Dropped outside of all places: off the bar. */
+  dropOutside(): void {
+    const { carried, selected } = this
+    if (!carried || !selected) return
+    this.carried = null
+    this.opened = null
+    if (carried.from) this.#setBar(selected, offBar(this.#own, carried.from))
+    else this.#changed()
+  }
+  /** Puts something from the book into a place, and what lay there goes off the bar. If it is on the bar already, the two change places. */
+  put(slot: number, shortcut: Shortcut): void {
+    const bar = this.#own
+    const done = this.selected && lay(bar, shortcut, { slot }, placeOf(bar, shortcut))
+    if (done && done.bar !== bar) this.#setBar(this.selected!, done.bar)
+  }
+  /** Puts something into the first empty place. Says whether there was one. */
+  add(shortcut: Shortcut): boolean {
+    const bar = this.#own
+    const free = bar.indexOf(null)
+    if (placeOf(bar, shortcut)) return this.complain('already on the bar'), false
+    if (free < 0) return this.complain('the bar is full'), false
+    this.put(free, shortcut)
+    return true
+  }
+  /** The bar the hero began with. */
+  reset(): void {
+    if (!this.selected) return
+    this.carried = null
+    this.opened = null
+    this.#setBar(this.selected, null)
+  }
+  get canUndo(): boolean { return this.#before.length > 0 }
+  undo(): void {
+    const was = this.#before.at(-1)
+    if (!was) return this.complain('There is nothing to undo.')
+    this.#before = this.#before.slice(0, -1)
+    this.carried = null
+    this.opened = null
+    if (this.light) this.light = { slot: this.light.slot }
+    if (this.party.includes(was.id)) this.selected = was.id
+    this.#setBar(was.id, was.bar, true)
+  }
+  /** Shows only one kind of skills in the book. */
+  setSort(sort: string | null): void {
+    this.sort = sort
+    this.#changed()
+  }
+  /** Marks a skill in the book to go into a group with others, or lets it go. */
+  markSkill(key: string, on = !this.marks.includes(key)): void {
+    if (on && this.marks.length >= MOST) return this.complain(`A group holds ${MOST} at most.`)
+    this.marks = on ? [...new Set([...this.marks, key])] : this.marks.filter((it) => it !== key)
+    this.#changed()
+  }
+  dropMarks(): boolean {
+    if (this.marks.length === 0) return false
+    this.marks = []
+    this.#changed()
+    return true
+  }
+  /** What is taken from the book by taking this one: with marks, all that is marked. */
+  bundleOf(shortcut: Shortcut): What {
+    if (this.marks.length === 0 || !this.selected) return shortcut
+    const kit = this.commander.kitOf(this.selected)
+    return bundle(this.marks.flatMap((key) => kit.find((a) => a.key === key)?.shortcut ?? [])) ?? shortcut
   }
 
   /** Takes an item in the hand, or lets it go. */
@@ -230,10 +460,75 @@ export class Desk {
     this.complaint = text
     this.#changed()
   }
-  /** Uses what lies in a slot. Says whether it worked. */
-  use(slot: number): boolean {
-    const ability = this.selected ? this.slots(this.selected)[slot] : null
-    return ability ? this.useAbility(ability) : false
+  /** The button: opens a group, does a single skill. In an empty place there is the book to fill it from. */
+  press(at: BarPlace | null = this.light): void {
+    if (!at) return
+    const it = this.#own[at.slot]
+    if (!it) return this.change(at)
+    if (isGroup(it) && at.i === undefined) this.openGroup(at.slot)
+    else this.use(at)
+  }
+  /** A number of the keyboard. The same one again does what lies in front of the open group. */
+  pressKey(slot: number): void {
+    const it = this.#own[slot]
+    if (!it) return this.complain('This place is empty. In the book (K) you can fill it.')
+    if (isGroup(it) && this.opened === slot) this.use({ slot, i: it.last })
+    else {
+      this.leaveBar()
+      this.press({ slot })
+    }
+  }
+  /** Uses what lies there. Says whether it worked. */
+  use(at: BarPlace): boolean {
+    const ability = this.abilityAt(at)
+    if (!ability || !this.useAbility(ability)) return false
+    // A stance costs nothing, so one is still in the bar.
+    if (ability.on === null) this.leaveBar()
+    this.#came = this.isAimed(ability) ? at : null
+    return true
+  }
+  /** What the selected hero did last. */
+  get last(): Ability | null {
+    const last = this.selected ? this.#last.get(this.selected) : undefined
+    return last && this.selected ? this.commander.kitOf(this.selected).find((a) => a.key === keyOf(last)) ?? null : null
+  }
+  /** The same once more, without a way through the bar. */
+  again(): void {
+    const { last } = this
+    if (!last) return this.enterBar()
+    if (this.isAimed(last) || !this.useAbility(last)) return
+    this.leaveBar()
+    this.#came = this.isAimed(last) ? placeOf(this.#own, last.shortcut) : null
+  }
+  /** Somebody has done something from their bar: it lies in front from now on. */
+  did(who: string, what: Shortcut): void {
+    this.#last.set(who, what)
+    this.#came = null
+    const { session } = this.commander
+    const own = session.bars[who]
+    const auto = this.#auto.get(who)
+    if (own) {
+      const next = used(own, what)
+      if (next === own) return
+      session.bars = { ...session.bars, [who]: next }
+      this.#kept(session.bars)
+    } else if (auto) auto.bar = used(auto.bar, what)
+  }
+  /** One step back while aiming: the last target, then to the skill in the bar it came from. Says whether anything was being aimed. */
+  unaim(bar: boolean): boolean {
+    const many = this.onTheRoad ? null : this.commander.chosen.length > 0
+    const came = this.#came
+    if (!(this.onTheRoad ? this.road?.cancel() : this.commander.cancel())) return false
+    if (many || (this.onTheRoad ? this.road?.aims : this.commander.armed !== null)) return true
+    this.#came = null
+    if (bar && came) this.enterBar(came)
+    return true
+  }
+  /** Straight back to the skill that is being aimed, whatever was chosen for it already. */
+  backToBar(): void {
+    const came = this.#came
+    while (this.unaim(false)) { /* One more target, or the skill itself. */ }
+    this.enterBar(came)
   }
   /** Shows only one kind of things in the bag. The kinds that are empty are left out on the way round. */
   sift(kind: Category | null): void {
@@ -246,36 +541,14 @@ export class Desk {
   }
   /** Picks a stack of the bag to go with others, or lets it go. */
   pick(key: string, on = !this.pack.picks.includes(key)): void { this.setPack({ picks: on ? [...new Set([...this.pack.picks, key])] : this.pack.picks.filter((it) => it !== key) }) }
-  /** The next or the last thing of the wheel that is possible now. Between them stands the plain blow. */
-  turnSkill(way: 1 | -1): void {
-    const { commander, selected } = this
-    if (!selected || commander.actor !== selected) return
-    const slots = this.slots(selected).slice(0, WHEEL_SIZE)
-    const stops = [null, ...slots.flatMap((a, i) => (a && a.problem === null ? [i] : []))]
-    const armed = slots.findIndex((a) => a !== null && commander.isArmed(a))
-    const now = stops.indexOf(armed >= 0 ? armed : this.ready)
-    const next = stops[(Math.max(0, now) + way + stops.length) % stops.length]!
-    commander.arm(null)
-    this.ready = next
-    if (next !== null && commander.aims(slots[next]!)) commander.use(slots[next]!.shortcut)
-    this.#changed()
-  }
-  /** Puts away what the shoulder buttons have brought up. */
-  unready(): boolean {
-    if (this.ready === null) return false
-    this.ready = null
-    this.#changed()
-    return true
-  }
   useAbility(ability: Ability): boolean {
-    this.ready = null
     const { commander, selected } = this
     const name = (id: string) => commander.session.snapshot.state.creatures[id]!.name
     if (this.onTheRoad) {
       const problem = selected && this.road ? this.road.begin(selected, ability) : 'only in a fight'
       if (problem) return this.complain(`${ability.name}: ${problem}.`), false
       this.complaint = null
-      this.page = null
+      this.#shutPage()
       this.#changed()
       return true
     }
@@ -283,19 +556,20 @@ export class Desk {
     const problem = commander.use(ability.shortcut)
     if (problem) return this.complain(`${ability.name}: ${problem}.`), false
     this.complaint = null
-    this.page = null
+    this.#shutPage()
     this.#changed()
     return true
   }
 
   // ---- pages ----
 
-  open(page: PageId = this.#last, chosen: string | null = null): void {
+  open(page: PageId = this.#next, chosen: string | null = null): void {
     this.page = page
     this.chosen = chosen
     this.marked = null
     this.pack = { ...this.pack, picks: [], asking: null, more: false }
-    if (!isBehind(page)) this.#last = page
+    this.#shutBar()
+    if (!isBehind(page)) this.#next = page
     this.#changed()
   }
   toggle(page?: PageId): void {
@@ -305,13 +579,25 @@ export class Desk {
   close(): boolean {
     if (this.page === null) return false
     this.page = null
-    this.carried = null
+    this.#shutBar()
     this.held = null
     this.chosen = null
     this.marked = null
     this.pack = { ...this.pack, picks: [], asking: null, more: false }
     this.#changed()
     return true
+  }
+  #shutPage(): void {
+    if (this.page === null) return
+    this.page = null
+    this.#shutBar()
+  }
+  #shutBar(): void {
+    this.carried = null
+    this.marks = []
+    this.light = null
+    this.opened = null
+    this.changing = false
   }
   /** The page an ability stands on. */
   openAt(ability: Ability): void { this.open('skills', ability.key) }
