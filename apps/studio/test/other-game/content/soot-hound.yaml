@@ -1,0 +1,13 @@
+id: creature.soot-hound
+name: Soot Hound
+cr: 1
+type: construct
+alignment: N
+size: medium
+speed: 40
+scores: { str: 13, dex: 13, con: null, int: null, wis: 11, cha: 1 }
+hitDice: 2
+hitDie: 10
+bab: 2
+saves: { fort: 0, ref: 0, will: 0 }
+attacks: [{ name: bite, damage: 1d6, types: [piercing] }]

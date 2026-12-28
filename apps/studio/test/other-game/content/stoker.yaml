@@ -1,0 +1,9 @@
+id: class.stoker
+name: Stoker
+hitDie: 10
+bab: full
+goodSaves: [fort]
+skills: [engines]
+skillPoints: 4
+table:
+  1: [feature.all-guns]

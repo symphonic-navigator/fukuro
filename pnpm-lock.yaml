@@ -159,6 +159,9 @@ importers:
       '@fukuro/rules-data':
         specifier: workspace:*
         version: link:../../packages/rules-data
+      '@fukuro/stories':
+        specifier: workspace:*
+        version: link:../../stories
       '@fukuro/story':
         specifier: workspace:*
         version: link:../../packages/story

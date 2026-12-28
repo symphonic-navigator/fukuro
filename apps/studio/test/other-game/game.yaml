@@ -1,0 +1,6 @@
+# A second game, quite unlike the first: nothing of the engine's content, everything its own. ../other-game.test.ts plays it.
+id: other-game
+name: Cinder Line
+version: 0.1.0
+start: first-scene
+# The test adds a list with everything the engine has.
