@@ -49,7 +49,11 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Draw an item, or how a magic property looks | [draw-an-item.md](draw-an-item.md) |
 | Show items in a window: tiles, comparison, dragging | [show-items.md](show-items.md) |
 | Add a part to the interface library | [add-a-ui-component.md](add-a-ui-component.md) |
-| Add a page to the book: map, journal, hero, gear, skills, camp | [add-a-hero-page.md](add-a-hero-page.md) |
+| Show a page of the interface another way in one game: companions, camp | [replace-a-page.md](replace-a-page.md) |
+| Give a game a page of its own in the book, or a place in the menu wheel | [add-a-page-to-a-game.md](add-a-page-to-a-game.md) |
+| Add a line with a value from a script to a page of the interface | [add-a-line-to-a-page.md](add-a-line-to-a-page.md) |
+| Add a page to the book of the engine: map, journal, hero, gear, skills, camp | [add-a-hero-page.md](add-a-hero-page.md) |
+| Let games copy and replace a page of the engine, or add lines to it | [hand-a-page-over.md](hand-a-page-over.md) |
 | Choose how frames and buttons of a game look, and change it in a story | [change-the-look-of-the-interface.md](change-the-look-of-the-interface.md) |
 | Give a game its own frames, colors, fonts, symbols and item pictures | [bring-your-own-look.md](bring-your-own-look.md) |
 | Add a look for frames and buttons to the engine, for every game | [add-a-look-of-the-interface.md](add-a-look-of-the-interface.md) |

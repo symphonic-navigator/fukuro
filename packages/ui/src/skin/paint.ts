@@ -3,6 +3,7 @@ import { setScenery } from './scenery.ts'
 import { COLORS_OF_A_LOOK, FONTS_OF_A_LOOK, FRAMES, LIGHTS, ownSkin, picturesFor, sidesOf, skinCalled, skinOf } from './skins.ts'
 import { fetchPictures } from '../pictures.ts'
 
+// @ts-ignore Vite puts the list here. The type check of a game does not know Vite.
 const files = import.meta.glob('./art/*.webp', { query: '?inline', import: 'default' }) as Record<string, () => Promise<string>>
 /** Makes something the browser can show of the address of a file. In a finished game it lies beside the page. */
 export type Finder = (address: string) => Promise<string>

@@ -1,3 +1,4 @@
+/** @jsxImportSource react */
 // The buttons of a controller as pictures, and the line that says what they do.
 import type { Control, Hint } from './deeds.ts'
 

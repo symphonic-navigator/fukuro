@@ -19,6 +19,8 @@ Use this first when a game needs something the engine does not have for the eyes
    |---|---|---|
    | Light, fire, sound, camera, to music or in a fight | `shows` | [add-a-show.md](add-a-show.md) |
    | Something of the interface over the picture | `panels` | [add-a-panel.md](add-a-panel.md) |
+   | Its own page in the book, or in the place of ours | `parts` | [replace-a-page.md](replace-a-page.md), [add-a-page-to-a-game.md](add-a-page-to-a-game.md) |
+   | One more line on a page of ours | `lines` | [add-a-line-to-a-page.md](add-a-line-to-a-page.md) |
    | Another look for the whole picture | `looks` | [add-a-look.md](add-a-look.md) |
    | Title, intro, credits, game over | `screens` | [add-a-screen.md](add-a-screen.md) |
    | A say in what an enemy does | `fights` | [add-a-fight-script.md](add-a-fight-script.md) |
@@ -51,10 +53,11 @@ Use this first when a game needs something the engine does not have for the eyes
 
    | From | What |
    |---|---|
-   | `@fukuro/game` | `defineCode`, `defineShow`, `definePanel`, `defineLook`, `defineScreen`, `defineFightScript`, `personIn`, all types |
+   | `@fukuro/game` | `defineCode`, `defineShow`, `definePanel`, `defineLook`, `defineScreen`, `definePart`, `defineLine`, `defineFightScript`, `personIn`, all types |
    | `@fukuro/game/three` | three.js |
    | `@fukuro/game/tsl` | The shader language of three.js |
    | `@fukuro/game/land` | Noise, textures that repeat, rain: [design-a-place.md](design-a-place.md) |
+   | `@fukuro/game/ui` | What pages are made of: frames, buttons, rows, portraits |
    | `@fukuro/game/react` | `useState`, `useEffect` and the others |
 
 5. Files lie in `code/files`. `engine.has('rain.png')` says whether one is there, `await engine.file('rain.png')` gives its bytes. In a show, `stage.sound('bell.mp3')` plays one.

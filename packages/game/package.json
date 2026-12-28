@@ -10,6 +10,7 @@
     "./three": "./src/three.ts",
     "./tsl": "./src/tsl.ts",
     "./land": "./src/land.ts",
+    "./ui": "./src/ui.tsx",
     "./react": "./src/react.ts",
     "./jsx-runtime": "./src/jsx-runtime.ts",
     "./jsx-dev-runtime": "./src/jsx-dev-runtime.ts"
@@ -18,8 +19,10 @@
     "@fukuro/crpg": "workspace:*",
     "@fukuro/render": "workspace:*",
     "@fukuro/story": "workspace:*",
+    "@fukuro/ui": "workspace:*",
     "react": "19.3.1",
-    "three": "0.188.0"
+    "three": "0.188.0",
+    "zod": "4.6.7"
   },
   "devDependencies": { "@types/react": "19.3.4", "@types/react-dom": "^19", "@types/three": "0.188.0", "react-dom": "19.3.1" }
 }

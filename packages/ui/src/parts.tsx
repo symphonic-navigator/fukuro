@@ -1,3 +1,4 @@
+/** @jsxImportSource react */
 // The parts of the interface. They know looks and behaviour, never what a spell or a hero is.
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Glyph, sized } from './Glyph.tsx'

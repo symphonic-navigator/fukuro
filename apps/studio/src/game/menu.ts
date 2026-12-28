@@ -2,7 +2,7 @@
 // the other four are for whatever is of use there. Skills are on no wheel: they lie in the action bar, game/desk.ts.
 import type { Spoke } from '@fukuro/ui'
 import type { Studio } from '../studio.ts'
-import { goTo } from './book.ts'
+import { chaptersOf, goTo } from './book.ts'
 import { orderItems } from './orders.ts'
 
 export interface MenuItem extends Spoke { run: () => void }
@@ -17,16 +17,23 @@ export function menuItems(studio: Studio, pointed: string | null = studio.comman
     page('journal', 'Journal', 'scroll', 'What there is to do', tale ? null : 'Only in a story'), page('hero', 'Hero', 'person', 'Numbers and levels'),
     page('gear', 'Gear', 'bag', 'What you wear and carry'), page('skills', 'Skills', 'book', 'What you can do'),
   ]
-  if (calm) return [
+  // A page of the game takes the place it has asked for. One in the place of ours may have another name and symbol.
+  const placed = (items: MenuItem[]) => items.map((it) => {
+    const more = studio.parts.find(({ page: as }) => as?.wheel?.some((place) => place === it.id))
+    if (more) return page(more.id, more.page!.name, more.page!.glyph as MenuItem['glyph'], '', chaptersOf(studio).includes(more.id) ? null : 'Not now')
+    const as = studio.parts.find((part) => part.id === it.id)?.page
+    return as ? { ...it, name: as.name, glyph: as.glyph as MenuItem['glyph'] } : it
+  })
+  if (calm) return placed([
     page('map', 'Map', 'map', 'Where the quests go on', busy), ...pages, page('camp', 'Camp', 'sleep', 'Rest, and who comes along', busy),
     ...orderItems(tale, studio.desk!).filter((it) => it.id === 'sneak' || it.id === 'rounds'),
-  ]
-  return [
+  ])
+  return placed([
     { id: 'numbers', name: 'Creature', glyph: 'eye', note: pointed ? creatures[pointed]?.name ?? '' : 'The one acting', run: () => { if (studio.leave && studio.desk!.bestiary.isFoe(pointed)) return void studio.lookClosely(pointed); if (pointed) studio.inspect(pointed); studio.showSide(studio.side === 'numbers' ? null : 'numbers') } }, ...pages,
     { id: 'log', name: 'Combat log', glyph: 'word', note: 'Every roll, and why', run: () => studio.showSide(studio.side === 'log' ? null : 'log') },
     { id: 'camera', name: 'Find who acts', glyph: 'camera', run: () => { const { actor } = studio.commander!; if (actor) studio.stage?.focus(actor) } },
     { id: 'score', name: 'Score', glyph: 'notes', note: 'Write a turn, then play it', run: () => studio.session!.score.toggle() },
-  ]
+  ])
 }
 /** What the one that was picked does. */
 export function pickWheel(studio: Studio, index: number | null): void {

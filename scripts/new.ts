@@ -2,6 +2,8 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { ENGINE, gameFolder } from '../apps/studio/game-folder.ts'
+import { PAGE_IDS } from '../packages/game/src/contract.ts'
+import { copyable, copyOf } from '../apps/studio/parts-folder.ts'
 
 const FEATURE_FOLDERS: Record<string, string> = {
   feat: 'feats', 'class-feature': 'class-features', 'racial-trait': 'racial-traits', 'item-property': 'item-properties', condition: 'conditions',
@@ -25,24 +27,60 @@ const TEMPLATES: Record<string, { folder: string; prefix: string; body: string }
   creature: { folder: 'creatures', prefix: 'creature', body: 'cr: 1\ntype: animal\nalignment: N\nsize: medium\nspeed: 30\nscores: { str: 13, dex: 13, con: 13, int: 2, wis: 10, cha: 6 }\nhitDice: 2\nhitDie: 8\nbab: 1\nsaves: { fort: 3, ref: 3, will: 0 }\nnaturalArmor: 1\nattacks: [{ name: Bite, damage: 1d6, types: [piercing, slashing, bludgeoning] }]\nfeatures: [feature.natural-weapons]\n' },
   ...Object.fromEntries(Object.entries(FEATURE_FOLDERS).map(([kind, folder]) => [kind, { folder, prefix: 'feature', body: `kind: ${kind}\n${kind === 'choice' ? 'tags: [the-tag-of-the-choice]\n' : ''}modifiers:\n  - { stat: attack, value: 1${kind === 'item-property' ? ', when: { using: this-item }' : ''} }\n` }])),
 }
+const PAGE = (id: string, name: string) => `/** @jsxImportSource @fukuro/game */
+// A page of the book: docs/cookbook/bring-your-own-page.md
+import { definePart } from '@fukuro/game'
+import { Bar, Face, Heading, Lines, Page, Row, Scroll } from '@fukuro/game/ui'
+
+export default definePart({
+  id: '${id}',
+  doc: 'Say in one sentence what one sees here.',
+  page: { name: ${JSON.stringify(name)}, glyph: 'star' },
+  places: ['${id}.person'],
+  show: ({ party, choose, chosen }) => (
+    <Page name="${id}">
+      <Scroll>
+        <Heading>${name}</Heading>
+        {party.map((it, i) => (
+          <Row key={it.id} data-about={it.id} data-deed="Look at" data-ui-start={i === 0 ? '' : undefined} on={chosen === it.id} onClick={() => choose(it.id)}>
+            <Face id={it.id} size={6} />
+            <span className="words"><b>{it.name}</b><Bar value={it.health} /><Lines at="${id}.person" about={it.id} /></span>
+          </Row>
+        ))}
+      </Scroll>
+    </Page>
+  ),
+})
+`
 const [kind, ...words] = process.argv.slice(2)
-const template = kind === 'look' ? undefined : TEMPLATES[kind ?? '']
-if (kind !== 'look' && !template || words.length === 0) {
-  console.error(`pnpm new <kind> <name>\nKinds: ${[...Object.keys(TEMPLATES), 'look'].join(', ')}`)
+const interfaced = kind === 'look' || kind === 'part'
+const template = interfaced ? undefined : TEMPLATES[kind ?? '']
+if (!interfaced && !template || words.length === 0) {
+  console.error(`pnpm new <kind> <name>\nKinds: ${[...Object.keys(TEMPLATES), 'look', 'part'].join(', ')}\nPages of the engine that "part" copies: ${copyable().join(', ')}. Any other name is a page more.`)
   process.exit(1)
 }
 const name = words.join(' ')
 const slug = name.toLowerCase().normalize('NFD').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+const variable = slug.replace(/-(.)/g, (_, letter: string) => letter.toUpperCase())
 const place = process.env['FUKURO_GAME'] ? gameFolder().dir : null
+const index = `${place ?? ENGINE.replace(/\/$/, '')}/code/index.ts`
 const { file, text, next } = template ? {
   file: `${place ?? `${ENGINE}packages/rules-data`}/content/${template.folder}/${slug}.yaml`,
   text: `id: ${template.prefix}.${slug}\nname: ${JSON.stringify(name)}\ntext: Say in one or two short sentences what it does.\n${template.body}`,
   next: 'edit it, then run pnpm validate.',
+} : kind === 'part' ? {
+  file: `${place ?? ENGINE.replace(/\/$/, '')}/code/parts/${slug}.tsx`,
+  text: copyOf(slug) ?? PAGE(slug, name),
+  next: existsSync(index) || existsSync(`${index}x`) ? `in code/index.ts write "import ${variable} from './parts/${slug}.tsx'", and put ${variable} into "parts: […]".` : `pnpm dev shows it. code/index.ts is new as well and brings it into the game.`,
 } : {
   // A look of the interface: docs/cookbook/bring-your-own-look.md
   file: `${place ?? ENGINE.replace(/\/$/, '')}/interface/${slug}/look.yaml`,
   text: `name: ${JSON.stringify(name)}\ndoc: Say in one sentence what it looks like.\nbased-on: driftwood\ncolors: { lamp: "#ffcf7a", night: "#0b1719" }\n`,
   next: `write "interface: ${slug}" into game.yaml, and put pictures into the folder "frames" beside it.`,
+}
+if (kind === 'part' && (PAGE_IDS as readonly string[]).includes(slug) && !copyable().includes(slug)) {
+  console.error(`The page "${slug}" cannot be copied yet. These can: ${copyable().join(', ')}. To hand another one over: docs/cookbook/hand-a-page-over.md\nYour own "${slug}" from scratch: take "pnpm new part my-page" and give it the id "${slug}".`)
+  process.exit(1)
 }
 if (existsSync(file)) {
   console.error(`${file} already exists.`)
@@ -50,4 +88,5 @@ if (existsSync(file)) {
 }
 mkdirSync(dirname(file), { recursive: true })
 writeFileSync(file, text)
+if (kind === 'part' && !existsSync(index) && !existsSync(`${index}x`)) writeFileSync(index, `// What this game brings along in code.\nimport { defineCode } from '@fukuro/game'\nimport ${variable} from './parts/${slug}.tsx'\n\nexport default defineCode(() => ({\n  parts: [${variable}],\n}))\n`)
 console.log(`Written: ${file}\nNext: ${next}`)

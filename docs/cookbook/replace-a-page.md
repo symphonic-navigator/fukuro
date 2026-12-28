@@ -1,0 +1,88 @@
+# Replace a page of the interface with your own
+
+Use this when a game should show a page of the book its own way: the companions as a constellation, the camp as a drawing. You begin with a copy of ours, and nothing in the engine changes. For one line more, [add a line](add-a-line-to-a-page.md). For a page we do not have, [add a page](add-a-page-to-a-game.md).
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `code/parts/<id>.tsx` in the folder of the game | The page |
+| `code/index.ts` | Lists it in `parts`, and its styles in `css` |
+
+## Steps
+
+1. Find the page. Who comes along, who stays at home, and the night are the page `camp`. `pnpm new part camp` in the game copies it to `code/parts/camp.tsx`. If there is no `code/index.ts` yet, it is written as well; otherwise add the two words it tells you:
+
+   ```ts
+   import { defineCode } from '@fukuro/game'
+   import camp from './parts/camp.tsx'
+
+   export default defineCode(() => ({ parts: [camp] }))
+   ```
+
+   So far `camp` can be copied. The other pages follow; the command says which there are.
+2. `pnpm dev`, press Play, press N. It looks as before, but it is yours now.
+3. Change it. The page gets everything ready-made:
+
+   <!-- from: apps/studio/src/parts/camp.tsx -->
+   ```tsx
+   export default definePart({
+     id: 'camp',
+     doc: 'Who comes along, who stays at home, and the night.',
+     show({ data: { people, noSwap, noRest, canVisit, visiting }, orders }) {
+   ```
+
+   | It gets | What it is |
+   |---|---|
+   | `data` | What this page shows. For `camp`: `people` (those along first, each with `along` and `because`, why they cannot change places), `noSwap`, `noRest`, `canVisit`, `visiting` |
+   | `orders` | What it can do. For `camp`: `swap(id)`, `rest()`, `visit(on)` |
+   | `party` | Everybody who belongs to the player: `id`, `name`, `classes`, `kin`, `hp`, `maxHp`, `health` (0 to 1), `dead`, `along`, `effects`, `character` |
+   | `selected`, `select(id)` | The hero the player has selected |
+   | `chosen`, `choose(key)` | What is picked on this page. It is forgotten when the page closes |
+   | `open(page)` | Goes to another page: `open('hero')`. `open(null)` closes the book |
+   | `game`, `change(effects)`, `every` | The same as in a [panel](add-a-panel.md) |
+
+   Each field is explained in `packages/game/src/contract.ts`, in `Pages` and `PartProps`.
+4. Build it from the parts of the interface. They wear the look of the game, and keyboard, mouse and controller know them:
+
+   | From `@fukuro/game/ui` | What it is |
+   |---|---|
+   | `Page` | The page itself, with the line of buttons at the bottom. Its children are columns: `section`, `aside` |
+   | `Scroll` | One column that scrolls |
+   | `Face` | A portrait: `<Face id={it.id} size={6} framed />`. Without `size` it is as wide as its place |
+   | `Who` | The faces of the party, to change the hero |
+   | `Lines` | Where [lines](add-a-line-to-a-page.md) may stand: `<Lines at="camp.person" about={it.id} />` |
+   | `Heading`, `Plank`, `Row`, `Choice`, `Bar`, `Glyph`, `Frame`, `Rule` | Heading, button, row of a list, a value to change, bar, symbol, frame, line |
+
+   `useState`, `useEffect` and the others come from `@fukuro/game/react`.
+5. Say what a press does, on every element that can be pressed: `data-deed="Send home"` stands at the bottom of the page, `data-ui-start` marks where the light begins, `data-ui-key="y"` gives a button the key Y. The arrow keys and the cross of a controller go to whatever lies in that direction, wherever you put it.
+6. Lay it out with styles of your own, in the file of the page, and add them to `css` in `code/index.ts`:
+
+   ```tsx
+   export const STYLE = `
+     .my-stars { position: relative; min-height: calc(34 * var(--u)); }
+     .my-stars button { position: absolute; background: none; border: 0; color: inherit; }
+     .my-stars button:is([data-pad-on], :hover) { filter: drop-shadow(0 0 calc(1 * var(--u)) var(--glow)); }
+     [data-room~=tight] .my-stars { min-height: calc(44 * var(--u)); }
+   `
+   ```
+
+   Measure in `var(--u)`: it grows with **Settings, Size**. A line of text is about 1.5 high, and the book is about 100 wide on a large screen. `[data-room~=narrow]`, `slim`, `tight` (one column, a phone held upright) and `low` are for small screens. Colors: `--lamp`, `--glow`, `--text`, `--soft`, `--good`, `--bad`, `--line`.
+
+   The pennant, the key and the place in the wheel stay. Another name and symbol: `page: { name: 'Stars', glyph: 'star' }` in `definePart`.
+
+7. Keep up with ours. The second line of a copy says what it was made from. `pnpm check` tells you when ours has changed since. Your copy still works. Look at what is new with `git log -p -- apps/studio/src/parts/camp.tsx` in the engine, take over what you like, and write the number from the message into that second line.
+
+## Check
+
+- `pnpm check` in the game.
+- `pnpm dev`: open the page, do everything on it with the mouse, then with arrow keys and Enter alone. Then **Settings, Size** at 200 %, and a window as small as a phone.
+- `pnpm play` shows it as players will have it.
+
+## Pitfalls
+
+- Begin the file with `/** @jsxImportSource @fukuro/game */`, and import only from `@fukuro/game…`. The classes of Tailwind do not work here.
+- `noSwap`, `noRest` and `because` are sentences that say why something is not possible. Show them; an order that is not possible does nothing.
+- If your page breaks, ours shows in its place, and the message says what went wrong.
+- A page that only adds something still needs all that ours could do: swapping, sleeping, going to the camp and back.
+- The copy is under the licence of the engine, MPL 2.0: whoever gets the game may have the source of this file.

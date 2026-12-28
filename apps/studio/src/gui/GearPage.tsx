@@ -1,6 +1,7 @@
 // What a hero wears, and what the bag of the party holds. Pointing at a thing in the bag tries it on: the figure wears it and the numbers move, before anything is done.
 // What is worn already stays on the figure. A click keeps a thing in view, a double click or the button on the card does something with it.
 // Several things of the bag can go together, as in a chest: X or the right mouse button marks them, Y says what else can be done.
+import { LineList } from '@fukuro/game/ui'
 import { filled, measures, placeFor, sortStacks, stacksOf, type Measure, type Stack } from '@fukuro/crpg'
 import { BAG, look, slotsFor, whyNot, type AnyCommand, type GameState, type ItemState, type Slot } from '@fukuro/rules'
 import { Booth } from '@fukuro/render'
@@ -157,6 +158,7 @@ export function GearPage({ studio, id }: PageProps) {
           {RIGHT.map((it, i) => <div key={it} data-col="3" style={{ gridRow: i + 1 }}>{slot(it)}</div>)}
           {BELOW.map((it) => <div key={it} className="below">{slot(it)}</div>)}
         </div>
+        <LineList at="gear.facts" lines={studio.backstage.lines('gear.facts', id)} />
         <Strip now={now} then={trial ? measures(trial, content, id) : now} />
       </section>
       <section className="g-bag" data-item-place="bag" data-wanting={desk.welcomes('bag') || undefined}>
