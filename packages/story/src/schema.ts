@@ -483,6 +483,8 @@ export const SettingsSchema = z.strictObject({
   'mind-reading': z.number().int().min(0).max(1).default(0),
   /** For the game: how clearly the party sees places that are good for something. A scene can say otherwise. */
   'show-places': z.enum(['clear', 'faint', 'off']).default('faint'),
+  /** For the game: the party casts its lasting spells on everybody with one press, by a plan of the player. "open": the player has it from the beginning; otherwise the story can open it with "set-preparations". "takes-time": the rounds it takes go by. "after-a-night": the player may let the part for the day be done by itself in the morning. "until-night": what somebody casts on the road and lasts for minutes a level holds until the next night. */
+  preparations: z.strictObject({ open: z.boolean().default(false), 'takes-time': z.boolean().default(true), 'after-a-night': z.boolean().default(true), 'until-night': z.boolean().default(false) }).default({ open: false, 'takes-time': true, 'after-a-night': true, 'until-night': false }),
   /** For the game: how far one sees somebody who does not hide, in feet. */
   sight: z.number().min(0).default(60),
   /** For the game: outside of a fight a guard has a back, and does not see whoever is behind it. */

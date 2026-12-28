@@ -1,5 +1,5 @@
 // What heroes do for each other between the fights: a spell, an ability, a potion. What harms or needs a place stands in strike.ts. The rules say what is possible, the places say who is near enough.
-import { actionValue, answer, castable, costOf, execute, look, rangeOf, targetProblem, maxTargets, onlyInFight, type Action, type AnyCommand, type Cost, type Result, type World } from '@fukuro/rules'
+import { actionValue, answer, castable, costOf, execute, look, rangeOf, targetProblem, maxTargets, onlyInFight, type Action, type AnyCommand, type Cost, type GameState, type Instance, type Result, type World } from '@fukuro/rules'
 import { keyOf, kit, type Ability, type Shortcut } from './kit.ts'
 import { marching, strideOf, type RunDeps, type RunEvent } from './run.ts'
 import { isOurs } from './sides.ts'
@@ -63,6 +63,11 @@ export function deedAim(world: StoryWorld, deps: RunDeps, who: string, shortcut:
     whom: ours(world).map((id) => ({ id, problem: targetProblem(w, p, id) ?? (feetBetween(world, who, id) > Math.max(CLOSE, rangeOf(w, p)) ? 'too far away' : null) })),
   }))
 }
+/** What lasts for minutes a level holds until the next night, if the game says so. */
+function untilNight(before: GameState, after: GameState, who: string, casterLevel: number): GameState {
+  const lasts = (it: Instance) => it.source === who && it.ends.some((e) => e.on === 'rounds' && e.left >= casterLevel * 10) && (before.instances[it.id] === undefined || JSON.stringify(before.instances[it.id]) !== JSON.stringify(it))
+  return { ...after, instances: Object.fromEntries(Object.entries(after.instances).map(([id, it]) => [id, lasts(it) ? { ...it, ends: [...it.ends.filter((e) => e.on !== 'rounds'), { on: 'rest' as const }] } : it])) }
+}
 export type Did = { ok: true; world: StoryWorld; events: RunEvent[] } | { ok: false; because: string }
 /** Does it. What spreads around the doer reaches everybody of the party who is near enough. */
 export function doDeed(world: StoryWorld, deps: RunDeps, who: string, shortcut: Shortcut, targets: readonly string[] = []): Did {
@@ -93,5 +98,5 @@ export function doDeed(world: StoryWorld, deps: RunDeps, who: string, shortcut: 
   while (result.status === 'question') result = answer(result.state, (result.question.options.find((o) => o.id === 'no') ?? result.question.options[0]!).id, content)
   if (result.status === 'rejected') return no(result.reason)
   const rounds = world.rounds && { gone: { ...world.rounds.gone, [who]: (world.rounds.gone[who] ?? 0) + spentBy(world, deps, who, cost) } }
-  return { ok: true, world: { ...world, game: result.state, rounds }, events: result.events.map((event) => ({ type: 'rules', event })) }
+  return { ok: true, world: { ...world, game: deps.settings?.prepare?.long ? untilNight(world.game, result.state, who, casterLevel) : result.state, rounds }, events: result.events.map((event) => ({ type: 'rules', event })) }
 }
