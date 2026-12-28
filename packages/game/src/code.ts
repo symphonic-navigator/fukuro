@@ -1,11 +1,13 @@
 // Opens the code of a game: runs it once, adds what is always there, and says what is wrong with it.
 import { GLYPHS, isGlyph } from '@fukuro/ui/glyphs'
-import { ENGINE_VERSION, PAGE_IDS, WHEEL_IDS, type Part, type CodeOfGame, type Engine, type GameCode } from './contract.ts'
+import { ENGINE_VERSION, PAGE_IDS, WHEEL_IDS, WINDOW_IDS, type Part, type CodeOfGame, type Engine, type GameCode } from './contract.ts'
 import { LOOKS } from './looks/index.ts'
 
 export type OpenCode = Required<GameCode> & { problems: string[] }
 const PARTS = ['assets', 'shows', 'panels', 'looks', 'screens', 'parts', 'lines', 'fights', 'tempos', 'css'] as const
 const EMPTY: Required<GameCode> = { assets: [], shows: [], panels: [], looks: [], screens: [], parts: [], lines: [], fights: [], tempos: {}, css: '' }
+/** Something of ours that a part can take the place of. */
+const isOurs = (id: string) => [...PAGE_IDS, ...WINDOW_IDS].some((it) => it === id)
 /** Never throws. Code that cannot run counts as none. `below`: the code this one lies on, and the mod this one belongs to, if it is one. The upper one wins at the same name. */
 export function openCode(make: unknown, files: Pick<Engine, 'file' | 'has'> = { file: async (name) => { throw new Error(`there is no file "${name}"`) }, has: () => false }, below?: { code: OpenCode; mod: string | null }): OpenCode {
   const under: OpenCode = below?.code ?? { ...EMPTY, looks: LOOKS, problems: [] }
@@ -28,7 +30,7 @@ export function openCode(make: unknown, files: Pick<Engine, 'file' | 'has'> = { 
   /** Own things first, then those from below that are not covered. */
   const over = <T extends { id: string } | { name: string }>(what: string, mine: readonly T[], theirs: readonly T[]): T[] => {
     twice(what, mine.map(nameOf))
-    if (mod !== null) for (const name of mine.map(nameOf)) if (!theirs.some((it) => nameOf(it) === name) && !(what === 'parts' && (PAGE_IDS as readonly string[]).includes(name)) && !name.startsWith(`${mod}-`)) problems.push(`code: "${name}" in ${what}: something new of a mod carries its name: "${mod}-${name}".`)
+    if (mod !== null) for (const name of mine.map(nameOf)) if (!theirs.some((it) => nameOf(it) === name) && !(what === 'parts' && isOurs(name)) && !name.startsWith(`${mod}-`)) problems.push(`code: "${name}" in ${what}: something new of a mod carries its name: "${mod}-${name}".`)
     return [...mine, ...theirs.filter((it) => !mine.some((o) => nameOf(o) === nameOf(it)))]
   }
   /** A part remembers the one it covers. That one shows if this one breaks. */
@@ -44,9 +46,9 @@ export function openCode(make: unknown, files: Pick<Engine, 'file' | 'has'> = { 
     if (look !== undefined && !known(open.looks, look)) problems.push(`code: the screen "${name}" wants the look "${look}", which is not there.`)
   }
   for (const { id, page } of parts) {
-    const ours = (PAGE_IDS as readonly string[]).includes(id)
     if (!/^[a-z][a-z0-9-]*$/.test(id)) problems.push(`code: the part "${id}" needs a name of small letters, digits and hyphens.`)
-    if (!page) { if (!ours) problems.push(`code: the part "${id}" takes the place of no page of ours, so it needs "page" with a name and a symbol. Ours are: ${PAGE_IDS.join(', ')}.`); continue }
+    if ((WINDOW_IDS as readonly string[]).includes(id)) { if (page) problems.push(`code: the part "${id}" is no page of the book, so it cannot have "page".`); continue }
+    if (!page) { if (!isOurs(id)) problems.push(`code: the part "${id}" takes the place of no page of ours, so it needs "page" with a name and a symbol. Ours are: ${[...PAGE_IDS, ...WINDOW_IDS].join(', ')}.`); continue }
     if (!isGlyph(page.glyph)) problems.push(`code: the part "${id}" has the symbol "${page.glyph}", which nobody has drawn. There are: ${Object.keys(GLYPHS).join(', ')}.`)
     if (page.after !== undefined && !(PAGE_IDS as readonly string[]).includes(page.after) && !open.parts.some((it) => it.id as string === page.after)) problems.push(`code: the part "${id}" stands behind "${page.after}", which is no page.`)
     for (const place of page.wheel ?? []) if (!(WHEEL_IDS as readonly string[]).includes(place)) problems.push(`code: the part "${id}" wants the place of "${place}" in the wheel. There are: ${WHEEL_IDS.join(', ')}.`)

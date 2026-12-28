@@ -10,8 +10,10 @@ import { lookOfKind } from '../game/looks.ts'
 import { content, type Studio } from '../studio.ts'
 import { personOf } from '../ui/people.tsx'
 import { Snapshot } from '../ui/Snapshot.tsx'
+import { triedOn } from './gear.ts'
 import { Land } from './Land.tsx'
 import { leanIn } from './look.ts'
+import { Mirror } from './Mirror.tsx'
 import { FaceOf, Foot } from './parts.tsx'
 import { partyOf, sheetOf } from './sheets.ts'
 import { Who } from './Who.tsx'
@@ -25,7 +27,8 @@ export function hostOf(studio: Studio): PageHost {
       return framed ? <Frame kind="small" as="span" lean={leanIn(studio, id)}>{face}</Frame> : face
     },
     foot: () => <Foot studio={studio} plain />,
-    who: () => <Who studio={studio} />,
+    who: (keep) => <Who studio={studio} keep={keep} />,
+    figure: () => <Mirror studio={studio} id={studio.desk!.selected!} {...triedOn(studio)} />,
     lines: (at, about) => studio.backstage.lines(at, about),
     creature: (key) => <Snapshot key={key} plain className="g-beast-picture" wish={() => { const look = lookOfKind(content, studio.session!.snapshot.state, key); return look && { look, pixels: 288 } }} />,
     land: (props) => (studio.tale?.map ? <Land studio={studio} {...props} /> : null),

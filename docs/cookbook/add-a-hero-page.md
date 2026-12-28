@@ -57,7 +57,7 @@ Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Best
 
    <!-- from: apps/studio/src/gui/Book.tsx -->
    ```tsx
-   const PARTS: Partial<Record<EngineChapter, unknown>> = { map: MAP, journal: JOURNAL, skills: SKILLS, spells: SPELLS, bestiary: BESTIARY, camp: CAMP }
+   const PARTS: Partial<Record<EngineChapter, unknown>> = { map: MAP, journal: JOURNAL, gear: GEAR, skills: SKILLS, spells: SPELLS, bestiary: BESTIARY, camp: CAMP }
    ```
 5. Say what the buttons of a controller do, in the markup of the page: `data-deed` for A, `data-ui-key` for X and Y. The keyboard then has them too, and the line at the bottom names them. How: [add-a-controller-button.md](add-a-controller-button.md).
 6. Lay it out in `gui.css` with `[data-page=diary]`, in units: `calc(2 * var(--u))` and no `px`. For small screens and large letters add rules with `[data-room~=narrow]` (one column) and `[data-room~=low]`.

@@ -1,14 +1,15 @@
 // What pages are made of. Everything here wears the look of the game, and keyboard, mouse and controller know it already.
 import type { ComponentProps, ReactNode } from 'react'
-import { Bar, Cap as AnyCap, Facts as AnyFacts, type Control, type GlyphName, type Mark } from '@fukuro/ui'
+import { Bar, Cap as AnyCap, Changes, Facts as AnyFacts, ItemFacts, ItemIcon, ItemSlot, type AuraName, type Control, type GlyphName, type ItemArtName, type ItemSlotProps, type Mark, type Quality } from '@fukuro/ui'
 import { useHost, type LandProps } from './host.tsx'
 import type { LineOnPage } from './lines.ts'
-import type { FactSheet } from './pages.ts'
+import type { FactSheet, Thing, ThingPicture, ThingSheet } from './pages.ts'
 
-export { Bar, Choice, Float, Frame, Glyph, Heading, hears, ItemIcon, lightUp, picking, picks, Plank, Row, Rule, signed, Slide, useHand } from '@fukuro/ui'
-export type { Control, GlyphName } from '@fukuro/ui'
+export { Bar, Choice, Float, Frame, Glyph, Heading, hears, ItemIcon, ItemSigns, lightUp, picking, picks, Plank, Row, Rule, signed, Slide, useHand } from '@fukuro/ui'
+export type { Control, GlyphName, Press } from '@fukuro/ui'
 
 export { PageHosts, type LandProps, type PageHost } from './host.tsx'
+export { Sieve } from './sieve.tsx'
 export { Choose, Dial, LetterBoard, NameIt, Question } from './ask.tsx'
 /** A page. `name` is what its styles ask for: [data-page=<name>]. Its children are columns: section, article, aside. */
 export const Page = ({ name, children, className, bare = false, ...rest }: { name: string; /** Without the line of buttons at the bottom. */ bare?: boolean } & ComponentProps<'div'>) => <div className={className ? `g-page ${className}` : 'g-page'} data-page={name} {...rest}>{children}{!bare && <Foot />}</div>
@@ -17,7 +18,7 @@ export const Scroll = ({ children }: { children: ReactNode }) => <section classN
 /** The line at the bottom that says what the buttons do. A <Page> has it already. */
 export const Foot = () => <>{useHost().foot()}</>
 /** The faces of the party, to choose whom the page is about. LT, RT and Tab do it too. */
-export const Who = () => <>{useHost().who()}</>
+export const Who = ({ keep = false }: { /** What one looks at stays in view: it is compared for somebody else. */ keep?: boolean }) => <>{useHost().who(keep)}</>
 /** The portrait of somebody: as wide as its place, or `size` units wide. A line of text is about 1.5 units high. */
 export function Face({ id, framed = false, size }: { id: string; framed?: boolean; size?: number }) {
   const face = useHost().face(id, framed)
@@ -32,6 +33,20 @@ export const Cap = ({ name }: { name: Control }) => <AnyCap name={name} type={us
 /** Facts about a skill, a spell or anything else: its symbol, its name, what it does. Children stand below. */
 export const Facts = ({ of: { glyph, color, name, line, cost, text, facts, problem }, children }: { of: FactSheet; children?: ReactNode }) =>
   <AnyFacts glyph={glyph as GlyphName} color={color} name={name} line={line} {...(cost ? { cost: cost as Mark } : {})} text={text} facts={facts.map(({ name: what, value }) => [what, value])} problem={problem}>{children}</AnyFacts>
+const seen = ({ art, aura, sign, quality }: ThingPicture) => ({ art: art as ItemArtName, aura: aura as AuraName | null, sign: sign as GlyphName | null, quality: quality as Quality })
+/** The picture of a thing, without a frame. */
+export const ItemPicture = ({ of, size }: { of: ThingPicture; size?: string | number }) => { const { quality: _, ...picture } = seen(of); return <ItemIcon {...picture} {...(size === undefined ? {} : { size })} /> }
+/** A thing in its frame, or an empty place (null). `place` is where it lies: things that are dragged land there. */
+export const ItemTile = ({ of, name = of?.name ?? 'empty', ...rest }: { of: Thing | null; name?: string } & Omit<ItemSlotProps, 'name' | 'art' | 'aura' | 'sign' | 'quality' | 'mark'>) => <ItemSlot {...(of ? { ...seen(of.picture), mark: of.corner ?? undefined } : {})} name={name} {...rest} />
+/** Everything about a thing, and what it would change. Children stand below. */
+export const ItemCard = ({ of: { picture, name, line, text, facts, magic, changes }, children }: { of: ThingSheet; children?: ReactNode }) => (
+  <ItemFacts {...seen(picture)} name={name} line={line} text={text} facts={facts.map((it) => [it.name, it.value])} magic={[...magic]}>
+    {changes && <Changes title={changes.title} changes={[...changes.all]} none="No number changes." />}
+    {children}
+  </ItemFacts>
+)
+/** The hero as they look now, in what is tried on. Only for the page "gear". */
+export const Figure = () => <>{useHost().figure()}</>
 /** Lines that stand in interface/lines.yaml for this place. Nothing, if there are none. */
 export function Lines({ at, about }: { at: string; about: string }) {
   return <LineList lines={useHost().lines(at, about)} at={at} />

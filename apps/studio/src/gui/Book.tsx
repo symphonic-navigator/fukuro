@@ -8,20 +8,20 @@ import { isBehind } from '../game/desk.ts'
 import type { Studio } from '../studio.ts'
 import BESTIARY from '../parts/bestiary.tsx'
 import CAMP from '../parts/camp.tsx'
+import GEAR from '../parts/gear.tsx'
 import JOURNAL from '../parts/journal.tsx'
 import MAP from '../parts/map.tsx'
 import SKILLS from '../parts/skills.tsx'
 import SPELLS from '../parts/spells.tsx'
 import { HeldItem } from '../ui/item.tsx'
-import { GearPage } from './GearPage.tsx'
 import { HeroPage } from './HeroPage.tsx'
 import { PartPage } from './PartPage.tsx'
 import { SkillsBar } from './SkillsBar.tsx'
 
 export interface PageProps { studio: Studio; /** The hero the page is about. */ id: string }
 /** Our own pages that a game can copy: they know no more than a page of a game does. */
-const PARTS: Partial<Record<EngineChapter, unknown>> = { map: MAP, journal: JOURNAL, skills: SKILLS, spells: SPELLS, bestiary: BESTIARY, camp: CAMP }
-const VIEWS: Partial<Record<EngineChapter, ComponentType<PageProps>>> = { hero: HeroPage, gear: GearPage }
+const PARTS: Partial<Record<EngineChapter, unknown>> = { map: MAP, journal: JOURNAL, gear: GEAR, skills: SKILLS, spells: SPELLS, bestiary: BESTIARY, camp: CAMP }
+const VIEWS: Partial<Record<EngineChapter, ComponentType<PageProps>>> = { hero: HeroPage }
 
 export function Book({ studio }: { studio: Studio }) {
   const chapter = openChapter(studio)

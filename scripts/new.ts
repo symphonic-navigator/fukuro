@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { ENGINE, gameFolder } from '../apps/studio/game-folder.ts'
-import { PAGE_IDS } from '../packages/game/src/contract.ts'
+import { PAGE_IDS, WINDOW_IDS } from '../packages/game/src/contract.ts'
 import { copyable, copyOf } from '../apps/studio/parts-folder.ts'
 
 const FEATURE_FOLDERS: Record<string, string> = {
@@ -85,7 +85,7 @@ const { file, text, next } = template ? {
   text: `name: ${JSON.stringify(name)}\ndoc: Say in one sentence what it looks like.\nbased-on: driftwood\ncolors: { lamp: "#ffcf7a", night: "#0b1719" }\n`,
   next: `write "interface: ${slug}" into game.yaml, and put pictures into the folder "frames" beside it.`,
 }
-if (kind === 'part' && (PAGE_IDS as readonly string[]).includes(slug) && !copyable().includes(slug)) {
+if (kind === 'part' && ([...PAGE_IDS, ...WINDOW_IDS] as readonly string[]).includes(slug) && !copyable().includes(slug)) {
   console.error(`The page "${slug}" cannot be copied yet. These can: ${copyable().join(', ')}. To hand another one over: docs/cookbook/hand-a-page-over.md\nYour own "${slug}" from scratch: take "pnpm new part my-page" and give it the id "${slug}".`)
   process.exit(1)
 }
