@@ -60,8 +60,8 @@ export interface Story<W> {
 }
 const REPORTED = ['entered', 'attacked', 'fate', 'hostile', 'action']
 
-export function createStory<W>({ content, host }: Engine<W>): Story<W> {
-  const engine: Engine<W> = { content, host }
+export function createStory<W>({ content, host, asked }: Engine<W>): Story<W> {
+  const engine: Engine<W> = { content, host, asked }
   const talks = new Conversations(engine)
 
   function hear(draft: Draft<W>, event: OutsideEvent): void {

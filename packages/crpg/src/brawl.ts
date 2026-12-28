@@ -32,7 +32,7 @@ const keyOf = (p: Point): string => (p.layer === 0 ? `${p.x},${p.y}` : `${p.x},$
 const now = (world: StoryWorld) => ({ objects: world.objects })
 
 /** The squares as they are at this moment: doors, light, and those who take no part and stand in the way. */
-function squaresNow(world: StoryWorld, deps: RunDeps, fighting: readonly string[]): { map: BattleMap; squareFor(id: string): Point | null; squareOf: Squares['squareOf'] } {
+export function squaresNow(world: StoryWorld, deps: RunDeps, fighting: readonly string[]): { map: BattleMap; squareFor(id: string): Point | null; squareOf: Squares['squareOf'] } {
   const { ground, content } = deps
   const { map, squareOf, spots } = squaresWith(ground, world.objects)
   const squareFor = (id: string): Point | null => {

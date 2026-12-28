@@ -728,6 +728,7 @@ export class Studio {
       })
       desk.road = this.tale
       this.tale.did = (who, what) => desk.did(who, what)
+      this.tale.casts = (who, what, atOnce) => this.commander?.expect(who, what, atOnce)
       this.#fighting = this.tale.fighting
       this.#changed()
       this.#limit()

@@ -12,7 +12,7 @@ import { Belts } from './Belts.tsx'
 import { Book } from './Book.tsx'
 import { NightOver } from './NightOver.tsx'
 import { Goods } from './Goods.tsx'
-import { PointerHint } from './Hint.tsx'
+import { AimCard, PointerHint } from './Hint.tsx'
 import { Foot, HeroCard, Shape } from './parts.tsx'
 import { QuestLine, QuestPointer } from './Quest.tsx'
 import { Talk } from './Talk.tsx'
@@ -46,6 +46,9 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   if (showing) return <Curtain studio={studio} tale={tale} />
   const open = openChapter(studio) !== null || tale.goods !== null || tale.night !== null
   const free = !talking && !open
+  // A spell that harms is aimed as in a fight, with the die in the corner.
+  const hint = free ? tale.hint() : null
+  const at = tale.strike ? tale.hit?.actor ?? null : null
   return (
     <>
       {!talking && !tale.goods && !tale.map && !tale.night && <><PlaceMarks studio={studio} tale={tale} /><Spots studio={studio} tale={tale} /></>}
@@ -54,7 +57,8 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
       {!talking && <Book studio={studio} />}
       {tale.goods && <Goods studio={studio} goods={tale.goods} />}
       {tale.night && <NightOver studio={studio} tale={tale} />}
-      {free && <PointerHint studio={studio} hint={tale.hint()} />}
+      {hint && at && <AimCard studio={studio} hint={hint} id={at} />}
+      {free && <PointerHint studio={studio} hint={at ? null : hint} />}
       {talking && <Talk studio={studio} tale={tale} />}
       <NewsList tale={tale} />
       <DiceTray studio={studio} />
@@ -117,23 +121,26 @@ function Offer({ tale }: { tale: Tale }) {
 /** The bottom of the screen: the party, the skills of whoever goes first, and what all of them can be told to do. */
 function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
   const desk = studio.desk!
-  const { leader, deed } = tale
+  const { leader, deed, strike } = tale
+  const aimed = strike?.commander.aiming()?.option
+  const armed = strike ? `${strike.ability.name}: ${aimed?.kind === 'creatures' ? 'at whom' : 'where'}?` : deed ? `${deed.ability.name}: for whom?` : tale.armed ? 'Attack whom?' : null
+  const count = strike ? (aimed?.kind === 'creatures' ? aimed.count : 1) : deed?.count ?? 1
   const shapes = Object.keys(FORMATIONS)
   const shape = `Walk as a ${(FORMATIONS[tale.formation]?.name ?? 'Wedge').toLowerCase()}`
   const wanted = deed ? tale.targets() : []
   const orders = orderItems(tale, desk).filter((it) => !it.formation && (it.id !== 'wait' || desk.party.length > 1))
   const card = (id: string) => {
-    const aimed = wanted.includes(id)
-    const note = aimed ? `${deed!.ability.name} for ${tale.nameOf(id)}` : tale.isAway(id) ? 'Waits somewhere else' : tale.isAlone(id) ? 'Waits here' : id === leader ? 'Goes first, and does the talking' : undefined
-    return <HeroCard key={id} studio={studio} id={id} on={id === leader} waits={tale.isAlone(id) || tale.isAway(id)} aimed={aimed} note={note}
-      onPress={() => { if (aimed) void tale.turnTo({ do: 'aid', id }); else if (id === desk.selected) studio.stage?.focus(id); else desk.select(id) }} onOpen={() => { if (!deed) desk.open('hero') }} />
+    const meant = wanted.includes(id)
+    const note = meant ? `${deed!.ability.name} for ${tale.nameOf(id)}` : tale.isAway(id) ? 'Waits somewhere else' : tale.isAlone(id) ? 'Waits here' : id === leader ? 'Goes first, and does the talking' : undefined
+    return <HeroCard key={id} studio={studio} id={id} on={id === leader} waits={tale.isAlone(id) || tale.isAway(id)} aimed={meant} note={note}
+      onPress={() => { if (meant) void tale.turnTo({ do: 'aid', id }); else if (id === desk.selected) studio.stage?.focus(id); else desk.select(id) }} onOpen={() => { if (!deed && !strike) desk.open('hero') }} />
   }
   return (
     <div className="g-deck" data-road>
       <div className="g-party" role="group" aria-label="Party">{desk.party.map(card)}</div>
       {desk.selected && <Belts studio={studio} id={desk.selected} mine>
-        {(deed || tale.armed) && <p className="g-arming"><b>{deed ? `${deed.ability.name}: for whom?` : 'Attack whom?'}{deed && deed.count > 1 ? ` ${deed.chosen.length} of ${deed.count}` : ''}</b>
-          {deed && deed.chosen.length > 0 && <button type="button" className="btn btn-main" onClick={() => tale.confirm()}>Do it</button>}<button type="button" className="btn" onClick={() => desk.unaim(true)}>Never mind</button></p>}
+        {armed && <p className="g-arming"><b>{armed}{count > 1 ? ` ${tale.chosen} of ${count}` : ''}</b>
+          {tale.chosen > 0 && <button type="button" className="btn btn-main" onClick={() => tale.confirm()}>Do it</button>}<button type="button" className="btn" onClick={() => desk.unaim(true)}>Never mind</button></p>}
       </Belts>}
       <div className="g-ends">
         <div className="g-orders" data-ui-skip role="group" aria-label="What the party can do">
@@ -178,7 +185,7 @@ function Spots({ studio, tale }: { studio: Studio; tale: Tale }) {
     })
     return () => cancelAnimationFrame(frame)
   }, [spots, piles, camps, passages, studio, tale])
-  const go = (run: () => unknown) => () => { if (tale.armed) tale.arm(false); void run() }
+  const go = (run: () => unknown) => () => { if (tale.armed || tale.strike) tale.arm(false); void run() }
   const sign = (glyph: GlyphName, name: string, more?: string, act?: ReactNode) => <><b><Glyph name={glyph} size={more ? 15 : 22} /></b><span className="tag">{name}{more && <small>{more}</small>}{act}</span></>
   return (
     <div ref={ref} className="g-spots">

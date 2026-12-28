@@ -54,10 +54,19 @@ export function maxTargets(w: World, p: Pick<Performance, 'actor' | 'action' | '
   if (p.action.shots !== undefined) return Math.max(1, actionValue(w, p, p.action.shots, 1))
   return p.action.target.kind === 'creatures' ? Math.max(1, actionValue(w, p, p.action.target.count, 1)) : 1
 }
+/** Aimed at the ground, or into a direction. */
+const aimedAtGround = ({ target }: Action): boolean => ['cone', 'line', 'square'].includes(target.kind) || (target.kind === 'burst' && target.range !== 0)
+/** Made to harm whoever it reaches. A spell that only magic itself can resist, thrown at somebody, is no gift either. */
+export function isHarmful(action: Action): boolean {
+  const { target, damage, attack, shots, save, spell, heal } = action
+  return target.who === 'enemies' || damage.length > 0 || attack !== undefined || shots !== undefined || (save !== undefined && !save.harmless)
+    || (spell?.resistance === true && save === undefined && heal === undefined && aimedAtGround(action))
+}
+/** Works only where everybody has a square: it harms, or it is aimed at the ground. Between fights it can still be cast, as the beginning of one or into the empty air. */
+export const needsSquares = (action: Action): boolean => action.target.kind !== 'self' && action.target.range !== 'weapon' && (aimedAtGround(action) || action.zone !== undefined || isHarmful(action))
 /** Why an action waits for a fight, or null. Between fights everything helps that is meant for oneself or for friends; what harms, what lasts for a fight and what is aimed at the ground does not. */
-export function onlyInFight({ target, damage, save, apply, zone }: Action): string | null {
-  const aimed = ['cone', 'line', 'square'].includes(target.kind) || (target.kind === 'burst' && target.range !== 0)
-  return aimed || zone || target.who === 'enemies' || damage.length > 0 || (save && !save.harmless) || apply.some((a) => a.duration === 'combat') ? 'only in a fight' : null
+export function onlyInFight(action: Action): string | null {
+  return aimedAtGround(action) || action.zone || isHarmful(action) || action.apply.some((a) => a.duration === 'combat') ? 'only in a fight' : null
 }
 /** Why this creature can't be chosen, or null if it can. */
 export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, id: string): string | null {
@@ -128,14 +137,9 @@ export function perform(w: World, p: Performance): void {
   const inFight = w.state.encounter !== null
   // Meant for enemies, or it hurts and is aimed: whoever gets it from a friend is one no longer.
   if (inFight && action.target.kind.startsWith('creature') && (action.target.who === 'enemies' || action.damage.length > 0)) for (const id of new Set(aim.targets ?? [])) breakPeace(w, actor, id)
-  const area = inFight && ['burst', 'cone', 'line', 'square'].includes(action.target.kind) ? areaOf(w, p, aim.at) : []
+  const area = areaFor(w, p, aim)
   const squares = area.map(space.keyOf)
-  const caught = action.target.kind === 'self'
-    ? [actor]
-    : area.length > 0
-      ? w.present().filter((id) => affected(w, p, id) && space.squaresOf(w, id).some((s) => squares.includes(space.keyOf(s))))
-      // Nobody has a square between fights: whoever gives the order says who is near enough.
-      : (aim.targets ?? []).filter((id) => action.target.kind !== 'burst' || affected(w, p, id))
+  const caught = caughtBy(w, p, aim, area)
   if (action.spell) w.log({ type: 'cast', caster: actor, spell: action.id, at: aim.at ?? null, targets: [...new Set(caught)], squares })
   else w.log({ type: 'used', actor, action: action.id, targets: [...new Set(caught)], squares })
 
@@ -210,7 +214,17 @@ export function perform(w: World, p: Performance): void {
     }))
   }
 }
-function affected(w: World, p: Performance, id: string): boolean {
+type Reach = Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'from'>
+const areaFor = (w: World, p: Reach, aim: Aim): Point[] => (w.state.encounter && ['burst', 'cone', 'line', 'square'].includes(p.action.target.kind) ? areaOf(w, p, aim.at) : [])
+/** Everybody an action reaches, before any roll. */
+export function caughtBy(w: World, p: Reach, aim: Aim, area = areaFor(w, p, aim)): string[] {
+  if (p.action.target.kind === 'self') return [p.actor]
+  // Nobody has a square between fights: whoever gives the order says who is near enough.
+  if (area.length === 0) return (aim.targets ?? []).filter((id) => p.action.target.kind !== 'burst' || affected(w, p, id))
+  const squares = new Set(area.map(space.keyOf))
+  return w.present().filter((id) => affected(w, p, id) && space.squaresOf(w, id).some((s) => squares.has(space.keyOf(s))))
+}
+function affected(w: World, p: Pick<Performance, 'actor' | 'action'>, id: string): boolean {
   const { target } = p.action
   if (w.creature(id).dead) return false
   if (target.who !== 'anyone' && w.isAlly(p.actor, id) !== (target.who === 'allies')) return false
@@ -287,7 +301,7 @@ export function outcomeFor(w: World, actor: string, action: Action, target: stri
   const immune = immunityTo(w, action, target)
   if (immune) return { does: 'nothing', why: immune }
   if (action.heal) return action.tags.includes('positive') && w.rule(target, 'heals-from-negative') ? { does: 'harms', why: 'positive' } : { does: 'helps', why: null }
-  const kind = action.attack || action.damage.length > 0 || action.shots !== undefined || (action.save && !action.save.harmless) ? 'harms' : 'helps'
+  const kind = isHarmful(action) ? 'harms' : 'helps'
   if (action.damage.length === 0) return { does: kind, why: null }
   const query = { tags: tagsOf(action), target: actor }
   const fates = action.damage.filter((d) => hurts(w, d, target)).map((d) => ({ type: d.type, ...damageFate(w, target, [d.type], query, Boolean(w.rule(actor, 'ignores-immunity', { ...query, target }))) }))

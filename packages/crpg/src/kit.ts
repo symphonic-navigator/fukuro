@@ -1,5 +1,5 @@
 // Everything a creature can do, as one list with one form, for skill bars, books and whoever else wants to offer it.
-import { currentActor, look, newTurn, onlyInFight, optionsFor, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
+import { currentActor, look, needsSquares, newTurn, onlyInFight, optionsFor, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
 import { z } from 'zod'
 
 const MANEUVERS = ['charge', 'step', 'withdraw', 'trip', 'disarm', 'bull-rush', 'delay'] as const
@@ -54,9 +54,12 @@ const alone = (id: string): Encounter => ({
   map: { width: 9, height: 9, walls: [], obstacles: [], difficult: [] }, positions: { [id]: { x: 4, y: 4, layer: 0 } }, order: [{ creature: id, initiative: 0 }], current: -1, round: 1, surprise: false, unaware: [], acted: [id], turns: {}, opportunities: {}, ready: {},
   delaying: [], waiting: [], casting: {}, finished: [], fixtures: {}, coming: [], winner: null, outcome: null, enmity: [], truces: [], gone: [], recognised: [], place: null, first: null, partyCanDie: true,
 })
-/** Between fights one can attack somebody, which begins one, and do what is meant for oneself or for friends. */
-const onTheRoad = ({ group, action, problem }: Ability, content: Content): string | null =>
-  group === 'attack' && action === null ? problem : action === null ? 'only in a fight' : (onlyInFight(content.action(action)) ?? problem)
+/** Between fights one can attack somebody or cast something that harms, which begins one, aim at the ground, and do what is meant for oneself or for friends. */
+function onTheRoad({ group, action, problem }: Ability, content: Content): string | null {
+  if (action === null) return group === 'attack' ? problem : 'only in a fight'
+  const definition = content.action(action)
+  return needsSquares(definition) ? problem : (onlyInFight(definition) ?? problem)
+}
 export function kit(state: GameState, content: Content, id: string): Ability[] {
   // On the road: what a fight could begin with, and of each thing whether it is of use there too.
   if (!state.encounter) return state.creatures[id] ? kit({ ...state, encounter: alone(id) }, content, id).map((a) => ({ ...a, problem: onTheRoad(a, content) })) : []
