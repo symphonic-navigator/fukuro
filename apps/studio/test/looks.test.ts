@@ -4,7 +4,8 @@ import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import { expect, it } from 'vitest'
 import { anybody, chanceFrom, HAIRS } from '../src/game/anybody.ts'
-import { lookOf, voiceOf } from '../src/game/looks.ts'
+import { readShape } from '@fukuro/body'
+import { lookOf, PEOPLE, voiceOf } from '../src/game/looks.ts'
 
 const content = loadRules()
 function seen(name: string, more: Partial<HeroSpec> = {}, kind: 'fighter' | 'wizard' | 'rogue' = 'rogue') {
@@ -23,9 +24,29 @@ it('people whom nobody has described are somebody all the same, and always the s
 it('the figure of a stranger follows the pronoun', () => {
   for (const name of ['Ute', 'Uwe', 'Kim']) expect([seen(name, { pronoun: 'he' }).asset, seen(name, { pronoun: 'she' }).asset]).toEqual(['figure.person-man', 'figure.person-woman'])
 })
-it('elves have pointed ears, and other peoples are still drawn', () => {
-  expect(seen('Ute', { ancestry: 'ancestry.elf' })['shape']).toContain('elfEars')
-  expect(seen('Ute', { ancestry: 'ancestry.dwarf' }).asset).toBe('figure.humanoid')
+it('every people comes from the one body: elves with pointed ears, dwarves and halflings small', () => {
+  const shapeOf = (name: string, ancestry: string, pronoun: 'he' | 'she') => {
+    const it = seen(name, { ancestry, pronoun })
+    expect(it.asset).toMatch(/^figure\.person-/)
+    return { shape: readShape(it['shape'], pronoun === 'he' ? 'man' : 'woman'), beard: it['beardStyle'] }
+  }
+  expect(shapeOf('Ute', 'ancestry.elf', 'she').shape['elfEars']).toBe(1.1)
+  const names = Array.from({ length: 60 }, (_, i) => `Somebody ${i}`)
+  for (const [ancestry, least, most] of [['ancestry.dwarf', 115, 152], ['ancestry.halfling', 95, 126]] as const) for (const pronoun of ['he', 'she'] as const) for (const name of names) {
+    const height = shapeOf(name, ancestry, pronoun).shape['height']
+    expect(height).toBeGreaterThanOrEqual(least)
+    expect(height).toBeLessThanOrEqual(most)
+  }
+  const bearded = (ancestry: string) => names.filter((name) => shapeOf(name, ancestry, 'he').beard).length
+  expect(bearded('ancestry.dwarf')).toBeGreaterThan(45)
+  expect(bearded('ancestry.halfling')).toBe(0)
+})
+it('nobody in the party of the engine is drawn', () => {
+  for (const kind of ['fighter', 'rogue', 'cleric', 'wizard']) for (const level of [1, 5]) {
+    const one = hero(kind, level)
+    expect(seen(one.name, one).asset).toMatch(/^figure\.person-/)
+    expect(PEOPLE[one.name], one.name).toBeDefined()
+  }
 })
 it('a scene says as much as it wants to about somebody', () => {
   const usual = seen('Ute', { pronoun: 'she' })

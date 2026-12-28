@@ -13,16 +13,17 @@ How it works:
 - **Age** is one number in years. Nobody has a shape "old" alone: from 28 on it pushes sliders that are there (cheeks thinner, nose and ears longer), adds a shape of its own (lids, bags, jowls), bends the back, and lets wrinkles, spots and paler skin come through. Shape and surface have to go together. Wrinkles alone look like make-up.
 - **Wrinkles** are a normal map: no triangles, only a picture that says which way the light falls on each spot. It lies around the head like a label around a jar, so no seam of the skin's own picture runs through it. `face-marks.ts` draws it, the freckles, the spots and the shadow of shaved hair, with numbers only.
 - **Eyes** are drawn in the shader, not painted: iris and pupil stay sharp from any distance, and each eye can have its own color.
+- **Peoples** are no bodies of their own. A dwarf is a broad person of 130 cm with short legs, a halfling a slight one of 108 cm. The height counts from the ground to the top of the head, so shorter legs make all the rest bigger. That is why a dwarf looks sturdy and not like a small human.
 - A **look** is one line of plain text for the shape, `height 172, weight 0.35`, and a few words for the rest. It lies in the save. Whatever a reader does not know, it leaves out.
 
 ## Files
 
 | File | What you do there |
 |---|---|
-| `packages/body/src/form.ts` | `BODY`, `FACE`: the sliders. `FACES`: kinds of faces to begin with |
+| `packages/body/src/form.ts` | `BODY`, `FACE`: the sliders. `QUIET`: what only data says, such as `legs`. `FACES`: kinds of faces to begin with |
 | `assets/heroes/src/person.ts` | `CLOTHES`, `PERSON_HAIR`, `EYES`, `IRIS_KINDS`, `PUPIL_KINDS`: what there is, and the usual colors. `PEOPLE`: figures to begin with |
 | `apps/studio/src/game/anybody.ts` | Colors in the editor: `SKINS`, `HAIRS`, `CLOTHS`, `TRIMS`. Also people by chance |
-| `apps/studio/src/game/looks.ts` | `PEOPLE`: how the engine's own people look, by name |
+| `apps/studio/src/game/looks.ts` | `PEOPLE`: how the engine's own people look, by name. `PEOPLES`: what makes a dwarf, a halfling, an elf |
 | `packages/body/src/shape.ts` | `AGED`: which sliders the years push, and how far |
 | `packages/rules-data/src/kinds.ts` | `outfit` and `cloth`: what a class wears to begin with |
 | `assets/heroes/files/person.body`, `person-<name>.body` | The body, and one file for each piece. Not in the repository |
@@ -30,7 +31,7 @@ How it works:
 | `assets/heroes/tools/face-marks.ts` | Draws wrinkles, freckles, spots, shaved hair |
 | `assets/heroes/tools/shave-side.ts` | Makes the sidecut out of the long hair |
 | `assets/heroes/tools/tuck-in.ts` | Moves a lower layer of cloth deeper, so that it stays below the upper one |
-| `assets/heroes/tools/check-clothes.ts` | Looks at clothes on nine bodies and counts what is wrong |
+| `assets/heroes/tools/check-clothes.ts` | Looks at clothes on eleven bodies and counts what is wrong |
 | `packages/render/src/person.ts` | Skin, eyes, cloth, eyelids, fewer triangles from afar |
 
 ## Steps
@@ -50,6 +51,19 @@ Add it to the list in `anybody.ts`, or to `EYES`. Players can pick any other col
    ```
 
 3. A key never changes its name: saves know it.
+
+**A new people.**
+
+1. Add a line to `PEOPLES` in `apps/studio/src/game/looks.ts`, under the id of the ancestry. `shape` gets an ordinary person and gives back one of this people. Push what is there and do not set it anew, or all of them look alike. `beards` is the share of the men who have one.
+
+   <!-- from: apps/studio/src/game/looks.ts -->
+   ```ts
+     'ancestry.elf': { shape: (of) => withShape(of, { height: of['height']! * 1.02, elfEars: 1.1, weight: of['weight']! - 0.3 }), beards: 0 },
+   ```
+
+2. Data may go down to 95 cm, further than the slider in the editor. `legs` is how long the legs are for this body: 1 as usual, 0.64 on a dwarf.
+3. Is it further from a human than a dwarf is? Then add it to `BODIES` in `check-clothes.ts`, and look at the numbers of all clothes.
+4. A people without a line here looks human. In a scene, `shape: 'height 130, legs 0.64, weight 1'` says the same for one person.
 
 **A new iris or pupil.**
 
@@ -106,7 +120,7 @@ looks: { figure: figure.person-man, shape: 'height 176, weight 0.4, jawWidth 0.5
 
 `wings` (`feather`, `bat`, `gossamer`), `tail` (`cat`, `fox`, `imp`), `wingColor`, `tailColor` and `moves` can stand there too: [make-a-movement.md](make-a-movement.md).
 
-Humans and elves without `looks` are somebody all the same: their name decides, always in the same way, and their class says what they wear. What the scene says goes before that, one word or all of it. Without `figure`, the `pronoun` decides whether it is a woman or a man.
+People without `looks` are somebody all the same: their name decides, always in the same way, and their class says what they wear. What the scene says goes before that, one word or all of it. Without `figure`, the `pronoun` decides whether it is a woman or a man.
 
 ## Check
 
