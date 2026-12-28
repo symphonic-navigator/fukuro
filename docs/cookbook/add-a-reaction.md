@@ -93,6 +93,7 @@ Then fight in the Studio. **Dice** (F4) lets the blow hit. The question comes, t
 ## Pitfalls
 
 - When the question is answered, the command runs again from the start with the same dice. Keep nothing outside the state.
+- What a blow does beside its damage, such as poison, must not happen before the shield is raised. Listen to `damage.dealt`, or write `band: late`: those listeners come after the reactions, and not at all if the blow came to nothing.
 - Ask only when it helps. A shield that could not turn the blow is no question. Every question stops the fight.
 - Before their first turn nobody has an immediate action. In a test go to round 2.
 - `offer` is called for enemies too, and while they think. It must be fast, and it must not tell the player anything they cannot know.

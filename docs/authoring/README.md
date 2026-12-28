@@ -96,6 +96,8 @@ A spell is an action with `spell:`; putting a class into `lists` is all it takes
 
 What somebody may do outside of their own turn is a `reaction`: the moment, who may, what it costs, and a handler that says what could be done and does it. Features give it with `reactions: [reaction.x]`. The player sets each one to never, ask or always. How to write or change one: [recipe](../cookbook/add-a-reaction.md). A feature that does something without asking uses `on:`.
 
+**Order**: `band: early` or `normal` can still change what happens. Then others react. `late` and `final` are for what follows from it, and are left out if it came to nothing.
+
 ## Classes, paths, archetypes
 
 The number in `table` is the level (or tier), and everything listed there is gained at it. A feature that grows does so by itself: Sneak Attack is one feature with `floor((class.rogue + 1) / 2)`. `choices` are picks by tag: `talent: { at: [2, 4], tag: rogue-talent }`. So a new talent only needs that tag. `skillPoints` is what a level gives before Intelligence; an ancestry can add `bonusSkills` and `bonusFeats`. A hero takes a path like a class: `classes: [{ id: class.fighter, level: 5 }, { id: path.moon, level: 2 }]`.

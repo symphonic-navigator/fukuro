@@ -415,6 +415,17 @@ export class World {
     if (this.run.readOnly && !info.reads) throw new RuleError(`"${moment}" cannot happen while something is only being calculated`)
     const roles = event as unknown as Record<string, unknown>
     const listening = this.listeners(moment)
+    const bends = listening.filter(({ listener: { band } }) => band === 'early' || band === 'normal')
+    this.hear(moment, event, bends)
+    for (const leaning of this.content.leanings) if (leaning.on[moment]) this.runOwn(leaning, moment, event)
+    react(this, moment, event)
+    // Now nobody can change it any more. What has come to nothing has no consequences.
+    if (bends.length < listening.length && !roles['negated'] && !roles['prevented'] && !roles['countered']) this.hear(moment, event, listening.slice(bends.length))
+    return event
+  }
+  private hear<M extends Moment>(moment: M, event: Moments[M], listening: readonly { active: Active; listener: Listener }[]): void {
+    const info = MOMENTS[moment]
+    const roles = event as unknown as Record<string, unknown>
     for (const { active, listener } of listening) {
       if (this.state.instances[active.instance.id] !== active.instance) continue
       if (this.creature(active.bearer).dead && !moment.startsWith('creature.')) continue
@@ -429,9 +440,6 @@ export class World {
       if (!this.holds(active.feature.when, active, query) || !this.holds(listener.when, active, query)) continue
       this.runHandler(moment, listener, active, event)
     }
-    for (const leaning of this.content.leanings) if (leaning.on[moment]) this.runOwn(leaning, moment, event)
-    react(this, moment, event)
-    return event
   }
   private listeners(moment: Moment): { active: Active; listener: Listener }[] {
     const cache = this.cache()

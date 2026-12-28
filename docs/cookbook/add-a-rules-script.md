@@ -41,14 +41,14 @@ Use this when a weapon, feat, spell or condition of your game does something tha
    }
    ```
 
-4. Call the first one in a feature. `as` says which role in the event belongs to whoever has it, `state` where its memory begins.
+4. Call the first one in a feature. `as` says which role in the event belongs to whoever has it, `state` where its memory begins. `band: late` waits until nobody can turn the blow aside any more, and does nothing if somebody has.
 
    <!-- from: apps/studio/test/other-game/content/stored-storm.yaml -->
    ```yaml
    state: { stored: 0 }
    resources: { let-go: { max: 1, per: combat } }
    actions: [action.let-the-storm-go]
-   on: { attack.hit: { as: attacker, handler: charge-the-glove, when: { using: this-item } } }
+   on: { attack.hit: { as: attacker, band: late, handler: charge-the-glove, when: { using: this-item } } }
    ```
 
 5. Call the second one in an action. `worth` tells enemies how good it is: they cannot look into a script.

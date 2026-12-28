@@ -8,6 +8,7 @@ import { definitions, handlers, soldier } from './fixtures.ts'
 const more = [
   { id: 'feature.duck', name: 'Duck', kind: 'feat', reactions: ['reaction.duck'], resources: { ducks: { max: 2, per: 'rest' } } },
   { id: 'reaction.duck', name: 'Duck', cue: 'A blow hits you', verb: 'Duck', on: 'attack.hit', as: 'target', uses: 'ducks', handler: 'no-blow', params: { chance: 60 } },
+  { id: 'feature.venom', name: 'Venom', kind: 'feat', state: { drops: 0, tries: 0 }, on: { 'attack.hit': [{ handler: 'count', params: { key: 'tries' } }, { handler: 'count', params: { key: 'drops' }, band: 'late' }] } },
   { id: 'feature.shove', name: 'Shove', kind: 'feat', reactions: ['reaction.shove'] },
   { id: 'reaction.shove', name: 'Shove', cue: 'A blow hits a friend', on: 'attack.hit', as: 'ally of target', handler: 'no-blow', params: { chance: 100 },
     limit: { name: 'Against', start: 5, steps: [{ from: 0, name: 'every blow' }, { from: 5, name: '5 and more' }, { from: 20, name: '20 and more' }] } },
@@ -76,6 +77,14 @@ describe('a reaction', () => {
     const done = finished(answer(asked(hit()).state, 'no', content))
     expect(outcome(done)).toEqual(['hit'])
     expect([done.state.encounter!.turns[joss]!.swift, done.state.creatures[mira]!.resources['ducks']]).toEqual([1, undefined])
+  })
+  it('comes before what follows from a blow, and a blow that came to nothing has no consequences', () => {
+    const { t, hit, joss, brute } = scene()
+    t.edit((w) => w.applyFeature(brute, 'feature.venom', { source: brute }))
+    const venom = (r: Result) => Object.values(finished(r).state.instances).find((it) => it.feature === 'feature.venom')!.state
+    const { state } = asked(hit())
+    expect(venom(answer(state, 'no', content))).toEqual({ tries: 1, drops: 1 })
+    expect(venom(answer(state, `${joss}/reaction.shove`, content))).toEqual({ tries: 1, drops: 0 })
   })
   it('is not there for those who are flat-footed', () => {
     const { t, mira, brute } = scene()

@@ -91,6 +91,7 @@ export const RuleChangeSchema = z.strictObject({
   when: WhenSchema.optional(),
 }).refine((change) => (change.set === undefined) !== (change.add === undefined), 'needs exactly one of set and add')
 
+/** The order in which features answer a moment. early and normal can still change it. Then others react, such as with a parry. late and final are for what follows from it: they are left out if it was negated, prevented or countered. */
 export const BANDS = ['early', 'normal', 'late', 'final'] as const
 export const ListenerSchema = z.strictObject({
   handler: z.string(),
