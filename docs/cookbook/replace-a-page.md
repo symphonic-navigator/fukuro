@@ -11,7 +11,7 @@ Use this when a game should show a page of the book its own way: the companions 
 
 ## Steps
 
-1. Find the page. Who comes along, who stays at home, and the night are the page `camp`. `pnpm new part camp` in the game copies it to `code/parts/camp.tsx`. If there is no `code/index.ts` yet, it is written as well; otherwise add the two words it tells you:
+1. Find the page. Who comes along, who stays at home, and the night are the page `camp`. `pnpm new part camp` in the game copies it to `code/parts/camp.tsx`. It enters it in `code/index.ts` as well, or says what to write if that file is written in a way it does not know. In the Studio: **Interface, Pages and windows, Copy** ([dress-a-game-in-the-studio.md](dress-a-game-in-the-studio.md)). It comes to this:
 
    ```ts
    import { defineCode } from '@fukuro/game'

@@ -1,6 +1,6 @@
 # Arrange the screen
 
-Use this when the party should stand at the side, the quest in another corner, or something should not be there at all: everything that is always on the screen while people walk and fight. One file does it, without code. To show them another way, [replace a piece](replace-a-piece-of-the-screen.md). For pages of the book, [replace the page](replace-a-page.md). To put something new on the screen, [add a panel](add-a-panel.md).
+Use this when the party should stand at the side, the quest in another corner, or something should not be there at all: everything that is always on the screen while people walk and fight. One file does it, without code. With the mouse, in the Studio: [Interface](dress-a-game-in-the-studio.md). To show them another way, [replace a piece](replace-a-piece-of-the-screen.md). For pages of the book, [replace the page](replace-a-page.md). To put something new on the screen, [add a panel](add-a-panel.md).
 
 ## Files
 

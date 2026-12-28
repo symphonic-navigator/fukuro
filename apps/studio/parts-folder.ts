@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ENGINE } from './game-folder.ts'
+import { asCopy, madeFrom } from './src/own-parts.ts'
 
 const OURS = join(ENGINE, 'apps/studio/src/parts')
 /** Our pages that can be copied. */
@@ -12,15 +13,15 @@ const stampOf = (text: string): string => createHash('sha256').update(text.repla
 export function copyOf(id: string): string | null {
   if (!copyable().includes(id)) return null
   const text = readFileSync(join(OURS, `${id}.tsx`), 'utf8')
-  const [pragma, ...rest] = text.split('\n')
-  return [pragma, `// Copied from the page "${id}" of the engine, as of ${stampOf(text)}. "pnpm check" says when ours has changed since.`, ...rest].join('\n')
+  return asCopy(id, text, stampOf(text))
 }
 /** Copies whose original is another by now. Nothing is broken by that, but something may be worth taking over. */
 export function oldCopies(code: string): string[] {
   if (!existsSync(code)) return []
   return readdirSync(code, { recursive: true, encoding: 'utf8' }).filter((it) => /\.tsx?$/.test(it) && !it.includes('node_modules')).sort().flatMap((file) => {
-    const [, id, stamp] = /^\/\/ Copied from the page "([a-z0-9-]+)" of the engine, as of ([0-9a-f]{12})\./m.exec(readFileSync(join(code, file), 'utf8')) ?? []
-    if (!id) return []
+    const from = madeFrom(readFileSync(join(code, file), 'utf8'))
+    if (!from) return []
+    const { id, stamp } = from
     const where = `code/${file.replaceAll('\\', '/')}`
     if (!copyable().includes(id)) return [`${where} is a copy of the page "${id}", which the engine does not have any more.`]
     const now = stampOf(readFileSync(join(OURS, `${id}.tsx`), 'utf8'))
