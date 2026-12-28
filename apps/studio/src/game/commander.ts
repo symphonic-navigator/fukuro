@@ -297,7 +297,10 @@ export class Commander {
     const action = aim && this.session.content.action(aim.id)
     const helps = action ? !action.attack && action.damage.length === 0 && action.shots === undefined && (!action.save || action.save.harmless) : false
     const meant = ids.filter((id) => this.#read((w) => id === actor || w.isAlly(actor, id)) === helps)
-    return (meant.length > 0 ? meant : ids).sort((a, b) => far(a) - far(b) || a.localeCompare(b))
+    // The pointer goes to those who lie there only if nobody stands.
+    const all = meant.length > 0 ? meant : ids
+    const up = helps ? [] : all.filter((id) => this.#read((w) => w.isUp(id)))
+    return (up.length > 0 ? up : all).sort((a, b) => far(a) - far(b) || a.localeCompare(b))
   }
   /** Bursts begin at a corner between squares. */
   aimsAtCorner(): boolean {
@@ -382,18 +385,25 @@ export class Commander {
     if (thing && !stepping && (armed === null || armed.kind === 'attack')) return this.#handle(thing, options, armed)
     const moving = armed?.kind === 'step' || (stepping && armed === null) ? 'step' : armed?.kind === 'withdraw' ? 'withdraw' : 'move'
     const enemy = hit.actor && hit.actor !== actor && !this.#read((w) => w.isAlly(actor, hit.actor!) || w.creature(hit.actor!).dead) ? hit.actor : null
-    if (enemy && moving === 'move') return this.#attack(enemy, options, armed)
+    if (enemy && moving === 'move') {
+      if (armed || this.#read((w) => w.isUp(enemy))) return this.#attack(enemy, options, armed)
+      // Nobody strikes somebody who lies there by accident. It takes an attack that was chosen.
+      return this.#moveTo(hit, options, 'move') ?? { problem: 'unconscious' }
+    }
     if (armed && moving === 'move') return null
+    if (moving !== 'step') return this.#moveTo(hit, options, moving)
     if (!hit.square) return null
     const { x, y } = hit.square
     const layer = this.#layerAt(hit, hit.square)
-    if (moving === 'step') {
-      const to = options.steps.find((s) => s.x === x && s.y === y && s.layer === layer)
-      return to ? { command: { type: 'step', actor, to } } : { problem: 'not a 5-foot step' }
-    }
+    const to = options.steps.find((s) => s.x === x && s.y === y && s.layer === layer)
+    return to ? { command: { type: 'step', actor, to } } : { problem: 'not a 5-foot step' }
+  }
+  #moveTo(hit: Hit, options: Options, type: 'move' | 'withdraw'): Intent | null {
+    if (!hit.square) return null
+    const { x, y } = hit.square
+    const layer = this.#layerAt(hit, hit.square)
     const move = options.moves.find((m) => m.at.x === x && m.at.y === y && m.at.layer === layer)
-    if (!move) return null
-    return { command: { type: moving, actor, path: move.path } }
+    return move ? { command: { type, actor: options.actor, path: move.path } } : null
   }
   #attack(target: string, options: Options, armed: Armed | null): Intent | null {
     const { actor } = options

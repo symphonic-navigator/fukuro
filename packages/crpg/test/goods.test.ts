@@ -5,7 +5,7 @@ import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import type { Shelf, Shop } from '@fukuro/story'
 import {
-  act, Atlas, beginFight, bids, buy, chestOf, coins, dropItems, endFight, filled, fits, forSale, groundOf, inspectScene, joinParty, load, lootState, measures, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, quote, SceneSchema, sceneWorld, searched, sell,
+  act, arrivals, Atlas, beginFight, bids, buy, chestOf, coins, dropItems, endFight, filled, fits, forSale, groundOf, inspectScene, joinParty, load, lootState, measures, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, quote, SceneSchema, sceneWorld, searched, sell,
   settlePlaces, sortStacks, STASH, stacksOf, statesShown, storyHost, takeAll, trade, tryOn, usesOf, wares, type StoryWorld,
 } from '../src/index.ts'
 
@@ -164,6 +164,28 @@ describe('the fallen', () => {
     expect(moneyIn(after, BAG)).toBe(2350)
     // Bodies stay, and whoever only looks has not taken anything.
     expect(lootState(searched(world, [thug]).world, thug)).toBe('full')
+  })
+  it('can be searched too if they are only unconscious, and take back what is left when they come round', () => {
+    const { world: before, ids } = set()
+    const thug = ids['thug']!
+    const begun = beginFight(before, ['character.thug'], deps)
+    if (!begun.ok) throw new Error(begun.reason)
+    const down = change(begun.state, content, (w) => { w.damage({ target: thug, source: ids['brana']!, parts: [{ amount: w.hp(thug) + 1, type: 'slashing', label: 'test' }] }); w.state.encounter!.winner = 'heroes' }).state
+    expect(down.creatures[thug]!.dead).toBe(false)
+    const worn = Object.values(before.game.items).filter((i) => i.where.at === 'worn' && i.where.creature === thug)
+    expect(worn.length).toBeGreaterThan(0)
+    const host = storyHost(content)
+    const world = arrivals(host.setFate(endFight(before, down, deps), 'character.thug', 'unconscious'), deps, ids)
+    expect(lootState(world, `body:${thug}`)).toBe('full')
+    expect(moneyIn(world, `body:${thug}`)).toBe(350)
+    const [potion] = itemsIn(world.game, `body:${thug}`).filter((i) => i.base === 'item.potion-of-cure-light-wounds')
+    const taken = moveItems(world, deps, BAG, [potion!.id])
+    if (!taken.ok) throw new Error(taken.because)
+    const awake = arrivals(host.setFate(taken.world, 'character.thug', 'alive'), deps, ids)
+    expect(awake.piles).toEqual({})
+    expect(worn.map((i) => awake.game.items[i.id]!.where)).toEqual(worn.map((i) => i.where))
+    expect(moneyIn(awake, `purse:${thug}`)).toBe(350)
+    expect(awake.game.items[potion!.id]!.where).toEqual({ at: 'in', container: BAG })
   })
   it('nothing is left on the grid, and what the party threw is back in the bag', () => {
     const { world, ids } = set()
