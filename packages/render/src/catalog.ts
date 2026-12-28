@@ -10,9 +10,9 @@ export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y
 export interface SeatSpec { at: readonly [number, number]; height: number; facing: number }
 export interface LampInfo { color: string; intensity: number; distance: number; height: number; flicker: number }
 
-export type PoseName = 'idle' | 'walk' | 'swing' | 'shoot' | 'bite' | 'cast' | 'hurt' | 'dodge' | 'talk'
+export type PoseName = 'idle' | 'walk' | 'run' | 'swing' | 'shoot' | 'bite' | 'cast' | 'hurt' | 'dodge' | 'talk'
 /** Poses that go on for as long as they are needed. */
-export const LASTING: ReadonlySet<PoseName> = new Set(['idle', 'walk', 'talk'])
+export const LASTING: ReadonlySet<PoseName> = new Set(['idle', 'walk', 'run', 'talk'])
 /** Something to sit on: how high it is, in units, and how far somebody has sat down on it, 0 to 1. */
 export interface Sitting { height: number; share: number }
 /** A figure that can move. It stands on the origin and looks toward +z. */
@@ -20,10 +20,10 @@ export interface Figure {
   object: Object3D
   /** Height in units, for labels and effects. */
   height: number
-  /** Sets the joints. `t` runs from 0 to 1 through a pose; for idle, walk and talk it is the time in seconds.
+  /** Sets the joints. `t` runs from 0 to 1 through a pose; for idle, walk, run and talk it is the time in seconds.
    *  A figure that does not know a pose takes the one for idle. `sitting` counts for idle and talk: legs bent, hips on the seat, hands free. */
   pose(name: PoseName, t: number, sitting?: Sitting): void
-  /** Poses that take another time than usual, in seconds. For walk it is the time for one square. */
+  /** Poses that take another time than usual, in seconds. For walk and run it is the time for one square. Only a figure with a time for run is asked to run; the others walk faster. */
   seconds?: Partial<Record<PoseName, number>>
   /** Which way it falls when it goes down. Without it: on its back. */
   falls?: 'back' | 'side'

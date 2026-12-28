@@ -197,3 +197,15 @@ test('an actor sits at once where a scene puts it, and glides back to its feet',
   expect(asked.at(-1)).toBeUndefined()
   expect([actor.object.position.x, actor.object.position.z]).toEqual([5, 6])
 })
+
+test('whoever is quick runs, if they can, and does not change over at every little thing', () => {
+  const asked: string[] = []
+  const seconds = { walk: 0.32, run: 0.22 }
+  const asset = (own: object) => ({ id: 'figure.test', name: 'Test', group: 'figure', build: () => ({ object: new Object3D(), height: 1, ...own, pose: (name: string) => { asked.push(name) } }) }) as unknown as Parameters<typeof Catalog.prototype.get>[0] & never
+  const walker = (own: object) => new Actor({ id: 'a', look: { asset: 'figure.test' }, at: { x: 0, y: 0 }, space: 1, color: '#fff', label: 'A', posture: 'standing' }, new Catalog([asset(own)]))
+  const at = (actor: Actor, pace: number) => { actor.pace = pace; actor.update(0.02, 0); return asked.at(-1) }
+  const hero = walker({ seconds })
+  expect([2, 4, 2.7, 2].map((pace) => at(hero, pace))).toEqual(['walk', 'run', 'run', 'walk'])
+  expect(at(hero, 2.7)).toBe('walk')
+  expect(at(walker({ seconds: { walk: 0.32 } }), 4)).toBe('walk')
+})
