@@ -8,7 +8,7 @@ Use this when a curse, an item, a class or your game shall give back less in a n
 |---|---|
 | a YAML file with features | `on: rest.before`, or `on: rest` for the morning |
 | `stories/<name>/host.ts` | Code for everybody: `night` in the words of the host |
-| `stories/<name>/settings.yaml` | `night: rulebook`, if nights shall heal as in the rulebook |
+| `game.yaml`, under `settings`, or `stories/<name>/settings.yaml` | `night: rulebook`, if nights shall heal as in the rulebook |
 
 ## Steps
 
@@ -59,7 +59,7 @@ Use this when a curse, an item, a class or your game shall give back less in a n
 
    A host made with `sceneHost` takes them as `words: { night: { before, after } }`. The Studio needs them in the `words.ts` of the story too, as with all words.
 
-5. For the night of the rulebook (1 hit point per level, conditions stay) write `night: rulebook` into `settings.yaml`.
+5. For the night of the rulebook (1 hit point per level, conditions stay) write `night: rulebook` under `settings` in `game.yaml`, or into the `settings.yaml` of one story.
 
 ## Check
 

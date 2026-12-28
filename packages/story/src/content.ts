@@ -3,7 +3,7 @@ import type { Vocabulary } from './host.ts'
 import type { AnyHook } from './hooks.ts'
 import { canonical, closest, hash, keyOf, kindOf, KINDS, nameOf, type Kind } from './names.ts'
 import type { Problem } from './problems.ts'
-import { SCHEMAS, SettingsSchema, type BarkDef, type CharacterDef, type ContributionDef, type Definition, type DialogueDef, type GroupDef, type ItemDef, type MerchantDef, type NodeDef, type ObjectiveDef, type OptionDef, type PlaceDef, type PlaythroughDef, type QuestDef, type ReactionDef, type Settings, type StageDef, type StateDef } from './schema.ts'
+import { SCHEMAS, SettingsSchema, type BarkDef, type CharacterDef, type ContributionDef, type Definition, type DialogueDef, type GameSettings, type GroupDef, type ItemDef, type MerchantDef, type NodeDef, type ObjectiveDef, type OptionDef, type PlaceDef, type PlaythroughDef, type QuestDef, type ReactionDef, type Settings, type StageDef, type StateDef } from './schema.ts'
 
 export interface RawDefinition {
   data: unknown
@@ -122,6 +122,19 @@ export class StoryContent {
 /** Finds a node, a stage or an outcome by its ID or by the name in front of the stamp. */
 export const pick = <T extends { id: string }>(list: readonly T[], ref: string): T | undefined =>
   list.find((it) => keyOf(it.id) === keyOf(ref)) ?? list.find((it) => nameOf(it.id) === ref)
+
+const isRecord = (it: unknown): it is Record<string, unknown> => typeof it === 'object' && it !== null && !Array.isArray(it)
+/** The definitions of a story with the settings of its game below its own. In groups such as "trade" each line counts for itself. */
+export function withGameSettings(definitions: RawDefinition[], game: GameSettings = {}): RawDefinition[] {
+  if (Object.keys(game).length === 0) return definitions
+  const over = ({ data, ...raw }: RawDefinition): RawDefinition => {
+    const own = data as Record<string, unknown>
+    const both = Object.fromEntries(Object.entries(game).flatMap(([key, value]) => (isRecord(value) && isRecord(own[key]) ? [[key, { ...value, ...own[key] }]] : [])))
+    return { ...raw, data: { ...game, ...own, ...both } }
+  }
+  const isSettings = ({ data }: RawDefinition) => isRecord(data) && data['id'] === 'settings'
+  return definitions.some(isSettings) ? definitions.map((it) => (isSettings(it) ? over(it) : it)) : [...definitions, { data: { id: 'settings', ...game } }]
+}
 
 export interface ContentInput { definitions: RawDefinition[]; vocabulary: Vocabulary; hooks?: AnyHook[] }
 /** Reads the raw definitions. Whatever has the wrong shape is left out and reported. */

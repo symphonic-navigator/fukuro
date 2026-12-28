@@ -5,14 +5,17 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writ
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { begin, playOut, prepare, type Scene } from '@fukuro/crpg'
+import { begin, playOut, prepare, runSettingsOf, type Scene } from '@fukuro/crpg'
 import { checkContent, CORE, formatIssue, type Content } from '@fukuro/rules'
 import { HERO_KINDS, rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, loadDefinitions } from '@fukuro/rules-data/node'
-import { ENGINE, gameFolder, readGameInfo } from '../game-folder.ts'
+import { loadProject } from '@fukuro/story/node'
+import { openGame } from '../game-check.ts'
+import { ENGINE, gameFolder } from '../game-folder.ts'
 import { Making } from '../src/game/making.ts'
 import { shapeOf } from '../src/game/looks.ts'
 import { readScene } from '../src/scene-file.ts'
+import { storiesModule } from '../stories-plugin.ts'
 
 const place = mkdtempSync(join(tmpdir(), 'fukuro-'))
 const dir = join(place, 'game')
@@ -58,6 +61,14 @@ describe('a second game', () => {
       expect(events.at(-1)!.type).toBe('combat-ended')
     }
   })
+  it('has rules of its own house, said once for all stories', async () => {
+    const { settings } = (await loadProject(join(dir, 'stories/beginning'), gameFolder(dir).settings)).content
+    expect(runSettingsOf(settings)).toMatchObject({ steps: 5, fight: 120, party: null, heroesKillable: false, held: 'run-on' })
+    // What its story says itself.
+    expect([settings.night, settings['who-rolls']]).toEqual(['rulebook', 'player'])
+    expect(storiesModule(join(dir, 'stories'), gameFolder(dir).settings)).toContain('"night":"rulebook"')
+    expect((await openGame(gameFolder(dir))).library.find('beginning')!.content.settings.night).toBe('rulebook')
+  })
 })
 
 describe('not yet', () => {
@@ -77,8 +88,5 @@ describe('not yet', () => {
   })
   it('damage types and slots of its own', () => {
     expect(problemsWith({ id: 'item.steam-lance', name: 'Steam Lance', slot: 'tail', weapon: { training: 'simple', hands: 'one', damage: '1d6', types: ['steam'], crit: [20, 2] } })).toMatch(/slot[\s\S]*types/)
-  })
-  it('settings for the whole game: they are said in every story', () => {
-    expect(() => readGameInfo('id: a\nname: A\nsettings: { night: rulebook }\n')).toThrow(/settings/)
   })
 })

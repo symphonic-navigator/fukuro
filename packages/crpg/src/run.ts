@@ -179,7 +179,7 @@ export interface RunSettings {
   /** How many can come along, those who belong to them not counted. Null: as many as they like. */
   party: number | null
 }
-export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', heroesKillable: false, held: 'end', rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: null }
+export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', heroesKillable: true, held: 'run-on', rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, breakage: 0.35, party: 6 }
 export interface RunDeps { /** Scripts of the game that have a say in what enemies do. */ scripts?: readonly FightScript[]; scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
 export type Order =
   /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. `haste`: how much faster than usual the party walks, 1 to 3. On tiptoe and round by round it does not count. */

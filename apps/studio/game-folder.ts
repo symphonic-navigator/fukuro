@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 import { ExperienceSchema } from '@fukuro/rules'
 import { SKIN_NAMES } from '@fukuro/ui/skins'
+import { GameSettingsSchema } from '@fukuro/story'
 import { z } from 'zod'
 import { lookNames } from './interface-folder.ts'
 
@@ -21,6 +22,8 @@ const GameSchema = z.strictObject({
   experience: ExperienceSchema.optional(),
   /** Definitions of the engine that this game goes without, or says anew in "content": [leaning.good-and-evil]. */
   without: z.array(z.string()).optional(),
+  /** The rules of the house for all stories of the game, such as `night: rulebook`. docs/cookbook/set-the-rules-of-the-house.md */
+  settings: GameSettingsSchema.optional(),
   /** The look of the interface until a story changes it. docs/cookbook/change-the-look-of-the-interface.md */
   interface: z.string().optional(),
 })

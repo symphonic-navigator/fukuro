@@ -383,12 +383,14 @@ Who buys and sells. Terms go from the general to the particular, and the last wo
 
 ## Settings: `settings`
 
+In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `priorities` can also stand under `settings` in `game.yaml`, for all stories of the game. The story has the last word, a scene even more so.
+
 | Field | | Value | What it is |
 |---|---|---|---|
 | `id` | needed | "settings" |  |
 | `npcs-killable` |  | yes or no | Characters may say otherwise for themselves. Normally true. |
-| `heroes-killable` |  | yes or no | For the game: whether a fight can kill somebody of the party. Otherwise they get up after it with an injury, and only the story lets them die. Normally false. |
-| `held` |  | end, run-on | For the game: fear, sleep, paralysis and whatever else holds somebody of the party ends with the fight, or runs on until its time is over. Normally "end". |
+| `heroes-killable` |  | yes or no | For the game: whether a fight can kill somebody of the party. Otherwise they get up after it with an injury, and only the story lets them die. Normally true. |
+| `held` |  | end, run-on | For the game: fear, sleep, paralysis and whatever else holds somebody of the party ends with the fight, or runs on until its time is over. Normally "run-on". |
 | `unavailable-options` |  | hide, grey, explain | Options whose condition is not met: hidden, grey, or grey with the reason. Normally "explain". |
 | `show-reasons` |  | yes or no | Shows the label of an option. Normally true. |
 | `who-rolls` |  | main, speaker, best, player | In checks: the main character, whoever talks, the best of the party, or whom the player picks. Normally "best". |
@@ -404,10 +406,16 @@ Who buys and sells. Terms go from the general to the particular, and the last wo
 | `night` |  | all, rulebook | For the game: what a night gives back. "all" is everything, "rulebook" 1 hit point per level. Normally "all". |
 | `rest` |  | anywhere, camps, nowhere | For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. Normally "anywhere". |
 | `swap` |  | anywhere, camps, nowhere | Normally "camps". |
-| `party-size` |  | number | For the game: how many companions come along at once. Without it, as many as there are. |
+| `party-size` |  | number or "any" | For the game: how many come along at once, or "any" for as many as there are. Pets do not count. Normally 6. |
 | `shared-initiative` |  | yes or no | For the game: simple creatures of one kind roll initiative once, and act one after another. Large fights go faster that way. Normally false. |
 | `mind-reading` |  | number | For the game: how much every hero sees of what goes on in the heads of enemies. 0: nothing. 1: what they are up to, and against whom. A scene can say otherwise, and heroes can see more by themselves. Normally 0. |
 | `show-places` |  | clear, faint, off | For the game: how clearly the party sees places that are good for something. A scene can say otherwise. Normally "faint". |
+| `sight` |  | number | For the game: how far one sees somebody who does not hide, in feet. Normally 60. |
+| `backs` |  | yes or no | For the game: outside of a fight a guard has a back, and does not see whoever is behind it. Normally true. |
+| `noise` |  | { fight: number, steps: number, sneaking: number } | For the game: from how far away one hears a fight, somebody who walks and somebody who sneaks, in feet along the ways. Normally {"fight":120,"steps":15,"sneaking":30}. |
+| `ambush` |  | number | For the game: from how far away those who lie in wait jump out, in feet. Normally 25. |
+| `calm` |  | number | For the game: nobody rests while an enemy is this close, in feet. Normally 60. |
+| `left-behind` |  | carried, captured, dead | For the game: what becomes of heroes on the ground when the others flee: carried off with an injury, captured, or dead. Normally "carried". |
 | `priorities` |  | object | Contribution → priority. Overrules what the contribution says itself. |
 | `host` |  | text | A module that exports "host" and "casts". Without it the reference host is used. |
 | `vocabulary` |  | object | For the reference host: the words of the game, and the parties the simulation plays with. |

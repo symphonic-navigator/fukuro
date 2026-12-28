@@ -8,6 +8,7 @@ import { faultsOfLines } from '@fukuro/game'
 import { Catalog } from '@fukuro/render'
 import { rulesContent } from '@fukuro/rules-data'
 import { definitionsOf } from '@fukuro/rules-data/node'
+import { withGameSettings } from '@fukuro/story'
 import { loadFolder } from '@fukuro/story/node'
 import { codeIn } from './code-folder.ts'
 import type { GameFolder } from './game-folder.ts'
@@ -22,10 +23,10 @@ import { readScene } from './src/scene-file.ts'
 import { itemsOfStories, Library, type StoryFolder } from './src/story/library.ts'
 import { storyNames } from './stories-plugin.ts'
 
-async function readStories(dir: string): Promise<Record<string, StoryFolder>> {
+async function readStories({ stories: dir, settings }: GameFolder): Promise<Record<string, StoryFolder>> {
   const folders: Record<string, StoryFolder> = {}
   for (const name of storyNames(dir)) {
-    const folder: StoryFolder = { definitions: loadFolder(join(dir, name), dir) }
+    const folder: StoryFolder = { definitions: withGameSettings(loadFolder(join(dir, name), dir), settings) }
     for (const part of ['hooks', 'words', 'sequences'] as const) {
       const file = join(dir, name, `${part}.ts`)
       if (existsSync(file)) Object.assign(folder, { [part]: (await import(/* @vite-ignore */ pathToFileURL(file).href) as Record<string, unknown>)[part] })
@@ -37,7 +38,7 @@ async function readStories(dir: string): Promise<Record<string, StoryFolder>> {
 
 /** Everything of a game that its scenes need: definitions, stories, code and assets. */
 export async function openGame(game: GameFolder) {
-  const folders = await readStories(game.stories)
+  const folders = await readStories(game)
   const definitions = definitionsOf(game)
   const content = rulesContent(definitions, itemsOfStories(folders, definitions))
   const library = new Library(folders, content)

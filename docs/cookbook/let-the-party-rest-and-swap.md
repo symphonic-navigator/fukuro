@@ -7,7 +7,7 @@ Use this to say where the party can sleep, where the player decides who comes al
 | File | What you do there |
 |---|---|
 | `scenes/<name>.yaml` | Camps, `rest`, `swap`, and who waits at home |
-| `stories/<name>/settings.yaml` | The same for all scenes of a story, and the size of the party |
+| `game.yaml`, under `settings`, or `stories/<name>/settings.yaml` | The same for all scenes of the game or of a story, and the size of the party |
 | `stories/<name>/*.yaml` | Reactions to a night, and who refuses to stay behind |
 
 What a night heals is another recipe: [change-what-a-night-does.md](change-what-a-night-does.md). What becomes of heroes who fall in a fight, too: [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md).
@@ -33,7 +33,7 @@ What a night heals is another recipe: [change-what-a-night-does.md](change-what-
    | `camps` | only at a camp. From elsewhere the window has **To the camp** and **Go back** | only at a camp. The default |
    | `nowhere` | not at all | only the story does it |
 
-   In a scene they count for this scene. In `settings.yaml` they count for all scenes that say nothing:
+   In a scene they count for this scene. In the settings of the game or of a story they count for all scenes that say nothing. Six come along at most, if you do not say otherwise; `party-size: any` takes the limit away:
 
    <!-- from: stories/ford/settings.yaml -->
    ```yaml

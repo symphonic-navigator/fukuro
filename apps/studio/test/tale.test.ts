@@ -6,6 +6,7 @@ import { Catalog, type ActorView, type Cue, type Pose } from '@fukuro/render'
 import { award, change, currentActor, look, progressOf, saveGame } from '@fukuro/rules'
 import { hero, rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
+import { withGameSettings } from '@fukuro/story'
 import { loadFolder } from '@fukuro/story/node'
 import { describe, expect, it } from 'vitest'
 import { Session, readSave } from '../src/game/session.ts'
@@ -15,7 +16,7 @@ import { itemsOfStories, Library } from '../src/story/library.ts'
 import { readSavedTale, Tale, turnsOf, type Said, type SavedTale, type TaleOptions, type TaleScreen } from '../src/story/tale.ts'
 
 const definitions = loadDefinitions()
-const folders = { tavern: { definitions: loadFolder(new URL('../../../stories/tavern', import.meta.url).pathname) } }
+const folders = { tavern: { definitions: withGameSettings(loadFolder(new URL('../../../stories/tavern', import.meta.url).pathname), { 'heroes-killable': false }) } }
 const content = rulesContent(definitions, itemsOfStories(folders, definitions))
 const library = new Library(folders, content)
 const read = readScene(readFileSync(new URL('../../../scenes/dry-cellar-tavern.yaml', import.meta.url), 'utf8'), content)
