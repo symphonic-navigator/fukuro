@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom'
 import { goTo } from '../game/book.ts'
 import { lookOfKind } from '../game/looks.ts'
 import { content, type Studio } from '../studio.ts'
+import { Lean } from '../ui/parts.tsx'
 import { personOf } from '../ui/people.tsx'
 import { Snapshot } from '../ui/Snapshot.tsx'
 import { CoatedDie } from '../ui/Dice.tsx'
@@ -22,15 +23,16 @@ import { Who } from './Who.tsx'
 
 export function hostOf(studio: Studio): PageHost {
   return {
-    face(id, framed) {
+    face(id, framed, whole) {
       const { shown } = studio.session!.snapshot
       if (!shown.creatures[id]) return null
-      const face = <FaceOf studio={studio} person={personOf(shown, id)} />
+      const face = <FaceOf studio={studio} person={personOf(shown, id)} whole={whole} />
       return framed ? <Frame kind="small" as="span" lean={leanIn(studio, id)}>{face}</Frame> : face
     },
     foot: () => <Foot studio={studio} plain />,
     who: (keep) => <Who studio={studio} keep={keep} />,
     figure: () => <Mirror studio={studio} id={studio.desk!.selected!} {...triedOn(studio)} />,
+    leaning: (of) => <Lean {...of} />,
     die(answer) {
       const { tale } = studio
       const option = tale?.talk?.view.options.find((it) => it.id === answer)

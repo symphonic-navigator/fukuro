@@ -10,6 +10,7 @@ import { content, type Studio } from '../studio.ts'
 import { personOf } from '../ui/people.tsx'
 import { beastOf } from './beast.ts'
 import { gearOf } from './gear.ts'
+import { heroPageOf } from './hero.ts'
 import { skillsOf } from './skills.ts'
 import { spellsOf } from './spells.ts'
 import { talkOf } from './talk.ts'
@@ -70,6 +71,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
       orders: { pick: (id) => map.choose(map.marks.find((it) => idOf(it) === id) ?? null), point: (x, y) => map.point(x, y), turnTo: (to) => map.turnTo(to), walk: () => void tale.goOnMap(), follow: () => tale.followMark() },
     }
   },
+  hero: (studio, party) => { const { shown } = studio.session!.snapshot; const id = studio.desk!.selected!; return heroPageOf(studio, party.find((it) => it.id === id) ?? heroOf(shown, studio.backstage.everybody().find((it) => it.id === id)!, true)) },
   gear: gearOf,
   goods: waresOf,
   talk: talkOf,

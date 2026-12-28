@@ -9,19 +9,22 @@ import type { Studio } from '../studio.ts'
 import BESTIARY from '../parts/bestiary.tsx'
 import CAMP from '../parts/camp.tsx'
 import GEAR from '../parts/gear.tsx'
+import HERO from '../parts/hero.tsx'
 import JOURNAL from '../parts/journal.tsx'
 import MAP from '../parts/map.tsx'
 import SKILLS from '../parts/skills.tsx'
 import SPELLS from '../parts/spells.tsx'
 import { HeldItem } from '../ui/item.tsx'
-import { HeroPage } from './HeroPage.tsx'
+import { LevelPage } from './LevelPage.tsx'
 import { PartPage } from './PartPage.tsx'
+import { PortraitPage } from './PortraitPage.tsx'
 import { SkillsBar } from './SkillsBar.tsx'
 
 export interface PageProps { studio: Studio; /** The hero the page is about. */ id: string }
 /** Our own pages that a game can copy: they know no more than a page of a game does. */
-const PARTS: Partial<Record<EngineChapter, unknown>> = { map: MAP, journal: JOURNAL, gear: GEAR, skills: SKILLS, spells: SPELLS, bestiary: BESTIARY, camp: CAMP }
-const VIEWS: Partial<Record<EngineChapter, ComponentType<PageProps>>> = { hero: HeroPage }
+const PARTS: Record<EngineChapter, unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, skills: SKILLS, spells: SPELLS, bestiary: BESTIARY, camp: CAMP }
+/** Pages behind the one of the hero: tools of the program. */
+const VIEWS: Record<string, ComponentType<PageProps>> = { level: LevelPage, portrait: PortraitPage }
 
 export function Book({ studio }: { studio: Studio }) {
   const chapter = openChapter(studio)
@@ -30,10 +33,12 @@ export function Book({ studio }: { studio: Studio }) {
   if (!chapter || !id || !studio.session!.snapshot.shown.creatures[id]) return null
   const { type } = studio.pad
   const shown = chaptersOf(studio)
-  const own = studio.parts.find((it) => it.id === chapter)
-  const ours = PARTS[chapter as EngineChapter] as Part | undefined
-  const View = VIEWS[chapter as EngineChapter]
-  const usual = ours ? <PartPage studio={studio} id={id} part={ours} /> : View && <View studio={studio} id={id} />
+  // The page itself, or one behind it.
+  const page = isBehind(desk.page) ? desk.page! : chapter
+  const own = studio.parts.find((it) => it.id === page)
+  const ours = PARTS[page as EngineChapter] as Part | undefined
+  const View = VIEWS[page]
+  const usual = ours ? <PartPage studio={studio} id={id} part={ours} /> : View && <View key={page === 'portrait' ? id : undefined} studio={studio} id={id} />
   const key = `${chapter} ${desk.page}`
   return (
     <div className="g-book" role="dialog" aria-label={chapters().find((it) => it.id === chapter)?.name ?? chapter} data-ui-window={chapter} data-changing={desk.changing || undefined} onPointerDown={(event) => { if (event.target === event.currentTarget) goTo(studio, null) }}>
@@ -43,7 +48,7 @@ export function Book({ studio }: { studio: Studio }) {
         <span><Cap name="rb" type={type} /></span>
         <button type="button" tabIndex={-1} className="g-close" aria-label="Close" title="Close (Esc)" onClick={() => goTo(studio, null)}>×</button>
       </nav>}
-      <Frame kind="big" className="g-book-frame" data-raised={chapter === 'skills' || undefined}><Fragment key={key}>{own && !isBehind(desk.page) ? <PartPage studio={studio} id={id} part={own} instead={usual} /> : usual}</Fragment></Frame>
+      <Frame kind="big" className="g-book-frame" data-raised={chapter === 'skills' || undefined}><Fragment key={key}>{own ? <PartPage studio={studio} id={id} part={own} instead={usual} /> : usual}</Fragment></Frame>
       {chapter === 'skills' && <SkillsBar studio={studio} id={id} />}
       <HeldItem desk={desk} />
     </div>

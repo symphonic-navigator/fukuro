@@ -1,7 +1,7 @@
 // The numbers of a creature, each with the parts it is made of. The hero's page in the book and the panels beside a fight show the same ones.
-import { alignmentWord, currentActor, leanOf, look, mainWeapon, profile, skillRanks, type CountedPart, type GameState, type Leaning } from '@fukuro/rules'
+import { alignmentWord, currentActor, leanOf, look, mainWeapon, profile, skillRanks, type Content, type CountedPart, type GameState } from '@fukuro/rules'
+import type { HeroLeaning } from '@fukuro/game'
 import { signed } from '@fukuro/ui'
-import { content } from '../studio.ts'
 
 export { signed }
 /** One number, as a player reads it. */
@@ -10,12 +10,12 @@ export interface Numbers {
   dead: boolean; acting: boolean
   main: Figure[]; scores: Figure[]; skills: Figure[]
   effects: { name: string; text: string }[]; traits: { id: string; name: string; text: string }[]
-  leanings: { leaning: Leaning; lean: { value: number; steps: string[] }; alignment: string | null }[]
+  leanings: HeroLeaning[]
 }
 const SAVES = [['Fortitude', 'fort', 'Against poison, illness and whatever goes through the bones.'], ['Reflex', 'ref', 'Against fire, traps and falling stones.'], ['Will', 'will', 'Against whatever wants into the head.']] as const
 const SCORES = [['str', 'Strength', 'Blows with a weapon in the hand, climbing, swimming.'], ['dex', 'Dexterity', 'Bows, dodging, soft steps.'], ['con', 'Constitution', 'Hit points, and what a body can take.'], ['int', 'Intelligence', 'Knowledge, and how many skills one learns.'], ['wis', 'Wisdom', 'What one notices, and a will of one’s own.'], ['cha', 'Charisma', 'How others listen, and what one gets them to do.']] as const
 
-export function numbersOf(state: GameState, id: string): Numbers {
+export function numbersOf(state: GameState, id: string, content: Content): Numbers {
   return look(state, content, (w) => {
     const creature = w.creature(id)
     const weapon = profile(w, id, mainWeapon(w, id))
@@ -36,7 +36,13 @@ export function numbersOf(state: GameState, id: string): Numbers {
       skills: content.ofKind('skill').map((s): Figure => { const untrained = s.untrained === false && skillRanks(w, id, s.id) === 0; const sum = w.stat(id, s.id); return { key: s.id, name: s.name, text: untrained ? 'Only for those who have learned it.' : s.text ?? '', value: untrained ? '–' : signed(sum.total), parts: untrained ? [] : sum.parts, dim: untrained } }).sort((a, b) => (a.name < b.name ? -1 : 1)),
       effects: Object.values(state.instances).filter((i) => i.bearer.kind === 'creature' && i.bearer.id === id && i.source !== 'build').map((i) => content.feature(i.feature)).map(({ name, text }) => ({ name, text: text ?? '' })),
       traits: [...new Map(w.actives(id).filter((a) => a.owner === id && a.instance.source === 'build' && a.feature.text).map((a) => [a.feature.id, { id: a.feature.id, name: a.feature.name, text: a.feature.text! }])).values()],
-      leanings: content.leanings.filter((l) => l.shown).map((l) => ({ leaning: l, lean: leanOf(creature, l), alignment: alignmentWord(l, creature.alignment) })),
+      leanings: content.leanings.filter((l) => l.shown).map((l): HeroLeaning => {
+        const { value, steps } = leanOf(creature, l)
+        return {
+          id: l.id, name: l.name, text: l.text ?? null, value, min: l.min, max: l.max, low: { name: l.low.name, color: l.low.color ?? null }, high: { name: l.high.name, color: l.high.color ?? null },
+          steps: l.steps.map((it) => ({ name: it.name, from: it.from, on: steps.includes(it.id) })), alignment: alignmentWord(l, creature.alignment),
+        }
+      }),
     }
   })
 }
