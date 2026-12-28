@@ -13,6 +13,14 @@ test('keys are the buttons of a window, once for each press', () => {
   expect([...keys.read(0.02).released]).toEqual(['a'])
   expect(keys.read(0.02).used).toBe(false)
 })
+test('Shift is remembered as long as it is held, so that arrows can mark a row', () => {
+  const keys = new KeyPad()
+  keys.press({ key: 'Shift', shiftKey: true })
+  keys.press({ key: 'ArrowDown', shiftKey: true })
+  expect([keys.shift, keys.read(0.02).nav]).toEqual([true, 'down'])
+  keys.release('Shift')
+  expect(keys.shift).toBe(false)
+})
 test('Tab goes to the next one, and with Shift back', () => {
   const keys = new KeyPad()
   keys.press({ key: 'Tab', shiftKey: true })

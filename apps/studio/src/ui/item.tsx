@@ -53,6 +53,19 @@ export function changesFor(state: GameState, who: string, item: ItemLike, id: st
   const after = worn ? without(state, content, id!) : tryOn(state, content, who, id ? { item: id } : { spec: specOf(item) })?.state
   return after ? { state: after, worn, changes: differences(measures(state, content, who), measures(after, content, who)) } : null
 }
+const better = new WeakMap<GameState, Map<string, boolean>>()
+/** Whether somebody would only gain by wearing it. `key` names things that are the same. */
+export function isBetter(state: GameState, who: string | null, key: string, item: ItemLike): boolean {
+  if (!who || !state.creatures[who]) return false
+  let known = better.get(state)
+  if (!known) better.set(state, (known = new Map()))
+  const name = `${who} ${key}`
+  if (!known.has(name)) {
+    const changes = changesFor(state, who, item)?.changes ?? []
+    known.set(name, changes.length > 0 && changes.every((d) => d.better))
+  }
+  return known.get(name)!
+}
 /** Everything about an item. With `compare` it says what it would do for that hero. Children are for prices and buttons. */
 export function ItemCard({ item, id = null, compare, facts = [], children }: { item: ItemLike; id?: string | null; compare?: { state: GameState; who: string } | undefined; facts?: [string, ReactNode][]; children?: ReactNode }) {
   const base = content.item(item.base)

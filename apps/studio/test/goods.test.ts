@@ -10,6 +10,7 @@ import { parseAllDocuments } from 'yaml'
 import { Session } from '../src/game/session.ts'
 import { bookKey } from '../src/game/book.ts'
 import { taleKey } from '../src/story/keys.ts'
+import { MONEY } from '../src/story/goods.ts'
 import { itemsOfStories } from '../src/story/library.ts'
 import { Tale, type SavedTale, type TaleScreen } from '../src/story/tale.ts'
 
@@ -119,6 +120,7 @@ const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(
 const click = (tale: Tale, id: string) => while_(tale, tale.click(tale.hitAt(tale.middleOf(id)!)))
 const names = (tale: Tale, id: string) => stacksOf({ content }, itemsIn(tale.game.world.game, id)).map((s) => s.name)
 const line = (tale: Tale, side: 'there' | 'bag', name: string) => tale.goods!.lines(side).find((l) => l.name === name)!
+const id = (tale: Tale, side: 'there' | 'bag', name: string) => line(tale, side, name).id
 const robbed = (tale: Tale) => tale.game.story.values['world']?.['state.thief-robbed'] === true
 /** The thief is dead, as after a fight. */
 function kill(game: ReturnType<typeof open>) {
@@ -161,27 +163,25 @@ describe('a chest', () => {
     expect(tale.roaming).toBe(false)
     expect(states['box']).toBe('open')
     expect(tale.goods!.there).toBe(1200)
-    expect([...tale.goods!.filled('there')].sort()).toEqual(['armor', 'weapons'])
-    tale.goods!.look('there', { filter: 'armor' })
-    expect(tale.goods!.lines('there').map((l) => l.name)).toEqual(['Leather Armor'])
-    tale.goods!.look('there', { filter: null, sort: 'price', turned: true })
-    expect(tale.goods!.lines('there').map((l) => l.name)).toEqual(['Leather Armor', '+1 Dagger'])
-    // With a controller one goes through the kinds that are there, and through the orders.
-    tale.goods!.look('there', { filter: null })
-    const kinds = [1, 1, 1].map(() => { tale.goods!.sift('there', 1); return tale.goods!.views.there.filter })
-    expect([...kinds].sort()).toEqual(['armor', 'weapons', null].sort())
-    expect(kinds[2]).toBeNull()
-    tale.goods!.sift('there', -1)
-    expect(tale.goods!.views.there.filter).toBe(kinds[1])
-    tale.goods!.sift('there', 1)
-    const order = tale.goods!.views.there.sort
-    tale.goods!.resort('there')
-    expect(tale.goods!.views.there).toMatchObject({ filter: null, turned: false })
-    expect(tale.goods!.views.there.sort).not.toBe(order)
-    tale.goods!.press('there', line(tale, 'there', '+1 Dagger'))
+    const goods = tale.goods!
+    // Kinds and order are the same for both sides.
+    expect([...goods.kinds].sort()).toEqual([...new Set([...goods.lines('there'), ...goods.lines('bag')].map((l) => l.category))].sort())
+    goods.look({ sort: 'price', turned: true })
+    expect(goods.lines('there').map((l) => l.name)).toEqual(['Leather Armor', '+1 Dagger'])
+    const seen = Array.from({ length: goods.kinds.size + 1 }, () => { goods.sift(1); return goods.view.kind })
+    expect(new Set(seen).size).toBe(goods.kinds.size + 1)
+    expect(seen.at(-1)).toBeNull()
+    goods.sift(-1)
+    expect(goods.view.kind).toBe(seen.at(-2))
+    goods.sift(1)
+    goods.resort(1)
+    expect(goods.view).toMatchObject({ kind: null, sort: 'stack', turned: false })
+    goods.resort(-1)
+    expect(goods.view.sort).toBe('price')
+    goods.press('there', id(tale, 'there', '+1 Dagger'))
     expect(names(tale, BAG)).toContain('+1 Dagger')
     // And back again.
-    tale.goods!.press('bag', line(tale, 'bag', '+1 Dagger'))
+    goods.press('bag', id(tale, 'bag', '+1 Dagger'))
     expect(names(tale, 'chest:box')).toContain('+1 Dagger')
     tale.goods!.takeAll()
     await settle()
@@ -190,16 +190,83 @@ describe('a chest', () => {
     expect(tale.roaming).toBe(true)
     // A second click looks inside again, instead of asking what to do.
     await while_(tale, tale.click(tale.hitAt({ x: 5, y: 9, height: 0 })))
-    expect(tale.goods!.all('there')).toEqual([])
+    expect(tale.goods!.lines('there')).toEqual([])
+  })
+  it('gives several things together, and only those', async () => {
+    const { tale } = open()
+    await tale.start()
+    await while_(tale, tale.click(tale.hitAt({ x: 5, y: 9, height: 0 })))
+    const goods = tale.goods!
+    goods.mark('there', MONEY)
+    goods.mark('there', id(tale, 'there', 'Leather Armor'))
+    expect(goods.marks).toEqual({ side: 'there', ids: [MONEY, id(tale, 'there', 'Leather Armor')] })
+    goods.together()
+    expect(moneyIn(tale.game.world, BAG)).toBe(5200)
+    expect(names(tale, 'chest:box')).toEqual(['+1 Dagger'])
+    expect(goods.marks.ids).toEqual([])
+    expect(tale.said).toBe('Taken: 12 gp and Leather Armor')
+    // Marks lie on one side at a time. A press on one of them moves all of them, one step back drops them.
+    goods.mark('there', id(tale, 'there', '+1 Dagger'))
+    const [first, second] = goods.lines('bag')
+    goods.mark('bag', first!.id)
+    goods.mark('bag', second!.id)
+    expect(goods.marks).toEqual({ side: 'bag', ids: [first!.id, second!.id] })
+    goods.leave()
+    expect([goods.marks.ids, tale.goods === goods]).toEqual([[], true])
+    goods.mark('bag', first!.id, true)
+    goods.mark('bag', second!.id, true)
+    goods.press('bag', second!.id)
+    expect(names(tale, 'chest:box')).toEqual(expect.arrayContaining([first!.name, second!.name]))
+    goods.leave()
+    await settle()
+    expect(tale.goods).toBeNull()
+  })
+  it('gives some of a stack, as many as one says', async () => {
+    const { tale } = open(undefined, undefined, { ...scene, objects: scene.objects.map((o) => (o.key === 'box' ? { ...o, items: Array.from({ length: 5 }, () => ({ item: 'item.dagger' })) } as typeof o : o)) })
+    await tale.start()
+    await while_(tale, tale.click(tale.hitAt({ x: 5, y: 9, height: 0 })))
+    const goods = tale.goods!
+    const count = (side: 'there' | 'bag') => line(tale, side, 'Dagger')?.count ?? 0
+    const before = count('bag')
+    goods.ask('there', id(tale, 'there', 'Dagger'))
+    expect(goods.asking).toMatchObject({ n: 1, least: 1, most: 5 })
+    goods.turn(10)
+    expect(goods.asking!.n).toBe(5)
+    goods.turn(-2)
+    goods.settle()
+    expect([goods.asking, count('there'), count('bag')]).toEqual([null, 2, before + 3])
+  })
+  it('gives everything from the road, without a window', async () => {
+    const { tale } = open()
+    await tale.start()
+    const box = tale.hitAt({ x: 5, y: 9, height: 0 })
+    expect(tale.canTakeAll(box)).toBe(true)
+    await while_(tale, tale.takeAll(box))
+    await settle()
+    expect(tale.goods).toBeNull()
+    expect(moneyIn(tale.game.world, BAG)).toBe(5200)
+    expect(names(tale, BAG)).toContain('+1 Dagger')
+    expect(tale.said).toBe('Taken: 12 gp, +1 Dagger and Leather Armor')
+    expect(tale.canTakeAll(box)).toBe(false)
+    // Nobody empties the chest at home by accident, and a lock is still a lock.
+    expect(tale.canTakeAll(tale.hitAt({ x: 2, y: 10, height: 0 }))).toBe(false)
+    expect(tale.canTakeAll(tale.hitAt({ x: 13, y: 9, height: 0 }))).toBe(false)
+  })
+  it('stays open from the road if not everything fits', async () => {
+    const { tale } = open(undefined, undefined, { ...scene, objects: scene.objects.map((o) => (o.key === 'box' ? { ...o, items: Array.from({ length: 9 }, () => ({ item: 'item.full-plate' })) } as typeof o : o)) })
+    await tale.start()
+    await while_(tale, tale.takeAll(tale.hitAt({ x: 5, y: 9, height: 0 })))
+    expect(tale.goods!.lines('there').length).toBe(1)
+    expect(tale.complaint).toBe('The bag is full')
   })
   it('gives its money alone, and stays open', async () => {
     const { tale } = open()
     await tale.start()
     await while_(tale, tale.click(tale.hitAt({ x: 5, y: 9, height: 0 })))
-    tale.goods!.takeMoney()
+    tale.goods!.press('there', MONEY)
     expect(moneyIn(tale.game.world, BAG)).toBe(5200)
     expect(tale.goods!.there).toBe(0)
-    expect(tale.goods!.all('there')).toHaveLength(2)
+    expect(tale.goods!.lines('there')).toHaveLength(2)
   })
   it('can be the one at home', () => expect(scene.objects.map((o) => o.kind === 'chest' && containerOf(o))).toEqual(['chest:box', 'stash', 'chest:safe', false]))
 })
@@ -244,10 +311,10 @@ describe('the fallen', () => {
     const game = open()
     const { tale } = game
     await tale.start()
-    const id = kill(game)
+    const body = kill(game)
     tale.tick(0.1)
     const [mark] = tale.piles
-    expect(mark).toMatchObject({ id: bodyOf(id), state: 'full' })
+    expect(mark).toMatchObject({ id: bodyOf(body), state: 'full' })
     await while_(tale, tale.turnTo({ do: 'search', pile: mark!.id }))
     expect(tale.goods!.name).toBe('Thief')
     expect(robbed(tale)).toBe(true)
@@ -259,7 +326,7 @@ describe('the fallen', () => {
     tale.goods!.takeAll()
     await settle()
     expect(tale.piles[0]!.state).toBe('looted')
-    expect(tale.aim({ actor: id, point: null, square: null, thing: null })).toEqual({ do: 'nothing', id, because: 'looted' })
+    expect(tale.aim({ actor: body, point: null, square: null, thing: null })).toEqual({ do: 'nothing', id: body, because: 'looted' })
   })
 })
 
@@ -293,21 +360,85 @@ describe('a shop', () => {
     await tale.choose(tale.talk!.view.options[0]!)
     expect(tale.goods!.name).toBe('Smith')
     expect(tale.goods!.lines('there').map((l) => [l.name, l.price, l.left])).toEqual([['Longsword', 1500, 2]])
-    tale.goods!.press('there', line(tale, 'there', 'Longsword'))
-    expect(moneyIn(tale.game.world, BAG)).toBe(2500)
-    expect(line(tale, 'bag', 'Longsword').price).toBe(750)
-    tale.goods!.undo()
+    const goods = tale.goods!
+    const sword = id(tale, 'there', 'Longsword')
+    // A press lays it on the counter. Nobody has paid anything yet.
+    goods.press('there', sword)
+    goods.press('there', sword)
+    expect(goods.laid('there')).toMatchObject([{ n: 2, line: { name: 'Longsword' } }])
+    expect(goods.sum).toMatchObject({ get: 3000, give: 0, after: 1000, problem: null })
     expect(moneyIn(tale.game.world, BAG)).toBe(4000)
-    expect(tale.goods!.canUndo).toBe(false)
-    tale.goods!.press('there', line(tale, 'there', 'Longsword'))
-    tale.goods!.press('bag', line(tale, 'bag', 'Longsword'))
-    expect(moneyIn(tale.game.world, BAG)).toBe(3250)
-    // Too expensive now for three at once: only what the money allows.
-    expect(tale.goods!.lines('there').every((l) => l.most <= 2)).toBe(true)
+    // All of it lies there: one more press takes it back.
+    goods.press('there', sword)
+    expect(goods.laid('there')).toEqual([])
+    goods.mark('there', sword)
+    expect(goods.on('there', sword)).toBe(2)
+    goods.together()
+    expect(moneyIn(tale.game.world, BAG)).toBe(1000)
+    expect(tale.said).toBe('You pay 30 gp.')
+    expect(goods.lines('there')).toEqual([])
+    expect(line(tale, 'bag', 'Longsword').price).toBe(750)
+    goods.undo()
+    expect(moneyIn(tale.game.world, BAG)).toBe(4000)
+    expect(goods.canUndo).toBe(false)
     tale.goods!.close()
     await settle()
     expect(tale.goods).toBeNull()
     expect(tale.lines.at(-1)!.text).toBe('Good iron.')
+  })
+  const visit = async () => {
+    const game = open()
+    await game.tale.start()
+    await click(game.tale, game.ids['smith']!)
+    await game.tale.choose(game.tale.talk!.view.options[0]!)
+    return { ...game, goods: game.tale.goods! }
+  }
+  it('asks before it closes over a full counter', async () => {
+    const { tale, goods } = await visit()
+    goods.press('there', id(tale, 'there', 'Longsword'))
+    goods.leave()
+    expect([goods.leaving, tale.goods === goods]).toEqual([true, true])
+    goods.stay()
+    expect(goods.leaving).toBe(false)
+    goods.leave()
+    goods.leave()
+    await settle()
+    expect(tale.goods).toBeNull()
+    expect(moneyIn(tale.game.world, BAG)).toBe(4000)
+  })
+  it('says what is missing, and keeps the counter as it is', async () => {
+    const { tale, goods } = await visit()
+    tale.game = { ...tale.game, world: { ...tale.game.world, game: change(tale.game.world.game, content, (w) => { w.state.containers[BAG]!.money = 100 }).state } }
+    goods.press('there', id(tale, 'there', 'Longsword'))
+    expect(goods.sum).toMatchObject({ after: -1400, problem: 'money' })
+    goods.together()
+    expect(tale.complaint).toBe('14 gp short')
+    expect(goods.on('there', id(tale, 'there', 'Longsword'))).toBe(1)
+  })
+  it('lays out what was marked for sale on the road, with one press', async () => {
+    const game = open()
+    const { tale, ids } = game
+    await tale.start()
+    await while_(tale, tale.takeAll(tale.hitAt({ x: 5, y: 9, height: 0 })))
+    await settle()
+    const leather = stacksOf({ content }, itemsIn(tale.game.world.game, BAG)).find((s) => s.name === 'Leather Armor')!.key
+    expect(tale.forSale([leather])).toBeNull()
+    expect(tale.sale).toEqual([leather])
+    // It is part of the saved game.
+    expect(open(tale.save()).tale.sale).toEqual([leather])
+    await click(tale, ids['smith']!)
+    await tale.choose(tale.talk!.view.options[0]!)
+    const goods = tale.goods!
+    expect(goods.waiting).toBe(1)
+    goods.layOut()
+    // Leather armor costs 10 gp and brings half.
+    expect(goods.sum).toMatchObject({ give: 500, get: 0 })
+    expect(goods.waiting).toBe(0)
+    goods.together()
+    expect(tale.said).toBe('Smith pays 5 gp.')
+    expect(tale.sale).toEqual([])
+    goods.undo()
+    expect(tale.sale).toEqual([leather])
   })
   it('opens at a click if its merchant has nothing to say', async () => {
     const { tale, ids } = open()
@@ -323,9 +454,9 @@ describe('a shop', () => {
     const game = open()
     const { tale, ids } = game
     await tale.start()
-    const id = kill(game)
+    const body = kill(game)
     tale.tick(0.1)
-    await while_(tale, tale.turnTo({ do: 'search', pile: bodyOf(id) }))
+    await while_(tale, tale.turnTo({ do: 'search', pile: bodyOf(body) }))
     tale.goods!.close()
     await settle()
     await click(tale, ids['smith']!)
@@ -337,7 +468,8 @@ describe('a shop', () => {
     await tale.start()
     await click(tale, ids['smith']!)
     await tale.choose(tale.talk!.view.options[0]!)
-    tale.goods!.press('there', line(tale, 'there', 'Longsword'))
+    tale.goods!.press('there', id(tale, 'there', 'Longsword'))
+    tale.goods!.together()
     const again = open(tale.save())
     await again.tale.start()
     expect(again.tale.goods!.name).toBe('Smith')

@@ -120,8 +120,8 @@ export function Hints({ hints, type, holding, words, onPress }: { hints: Hint[];
         // Nothing to press and no key that does it, or a deed that has a button of its own on the screen: then it says nothing.
         if (hand !== 'pad' && (stick || h.controls[0] === 'start') && !h.controls.some((c) => KEY_NAMES[c])) return null
         return (
-          <button type="button" tabIndex={-1} data-stick={stick || undefined} data-control={h.controls[0]} key={h.controls.join() + h.words} disabled={stick || !onPress} onMouseDown={(event) => event.preventDefault()} onClick={() => onPress?.(h.controls[0]!, h.hold)}>
-            {h.controls.map((c) => <Cap key={c} name={c} type={type} held={h.hold} />)}<span data-holding={(h.hold && holding && h.controls.includes(holding)) || undefined}>{h.hold ? `Hold: ${h.words}` : h.words}</span>
+          <button type="button" tabIndex={-1} data-stick={stick || undefined} data-hold={h.hold || undefined} data-control={h.controls[0]} key={h.controls.join() + h.words} disabled={stick || !onPress} onMouseDown={(event) => event.preventDefault()} onClick={() => onPress?.(h.controls[0]!, h.hold)}>
+            {hand !== 'pad' && h.keys ? <kbd className="ui-key">{h.keys}</kbd> : h.controls.map((c) => <Cap key={c} name={c} type={type} held={h.hold} />)}<span data-holding={(h.hold && holding && h.controls.includes(holding)) || undefined}>{h.hold && (hand === 'pad' || !h.keys) ? `Hold: ${h.words}` : h.words}</span>
           </button>
         )
       })}

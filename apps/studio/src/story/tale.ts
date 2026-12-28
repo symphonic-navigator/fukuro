@@ -2,12 +2,12 @@
 import {
   SEQUENCE_OUTCOME, INJURED, act, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
-  coins, dropItems, load, moneyIn, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
+  coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
   deedAim, deedProblem, doDeed, throwsOf, type Ability,
 } from '@fukuro/crpg'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { BAG, checkKind, execute, facesOf, look, progressOf, seededDice, type AnyCommand, type Content, type GameState, leanOf, type Lean } from '@fukuro/rules'
+import { BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type AnyCommand, type Content, type GameState, leanOf, type Lean } from '@fukuro/rules'
 import type { CheckView, Effect, Game, Json, JournalEntry, OptionView, OutsideEvent, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
@@ -16,7 +16,7 @@ import type { FindsWays } from '../game/minds.ts'
 import type { Session } from '../game/session.ts'
 import { Showing, type SequenceCamera } from './showing.ts'
 import { Atlas, marksOf, type MapMark } from './atlas.ts'
-import { Counter, type Beside } from './goods.ts'
+import { Counter, inWords, type Beside } from './goods.ts'
 
 /** The part of the stage a story needs; tests use a silent one. */
 export interface TaleScreen {
@@ -168,6 +168,8 @@ export class Tale {
   /** Dice fall: nobody can choose right now. */
   busy = false
   complaint: string | null = null
+  /** What has just been done, in words, until somebody has read it. */
+  said: string | null = null
   /** They are on their way to another scene. */
   leaving = false
   /** What can be done with the thing one stands at, if it is more than one. */
@@ -716,6 +718,39 @@ export class Tale {
     this.#openGoods({ kind: 'containers', name: ids.length > 1 ? `${name} and what lies beside` : name, ids })
     if (found.length > 0) this.#hear(found.map((id) => ({ type: 'looted', who: characterOf(world, id) })), world)
   }
+  /** The things of a chest or of somebody fallen, if they can all be taken without a look inside. */
+  canTakeAll(hit: Hit | null): boolean {
+    const aim = this.roaming && !this.armed && !this.deed ? this.aim(hit) : null
+    if (aim?.do === 'search') return true
+    if (aim?.do !== 'use' || aim.object.kind !== 'chest' || aim.object.stash || !['open', 'look'].includes(aim.uses[0] ?? '')) return false
+    const { world } = this.game
+    const id = containerOf(aim.object)
+    // Nobody knows what is in a chest that is still shut.
+    return aim.uses[0] === 'open' || moneyIn(world, id) > 0 || itemsIn(world.game, id).length > 0
+  }
+  /** Goes there and takes everything, money too. The window only opens if something does not fit. */
+  async takeAll(hit: Hit | null): Promise<void> {
+    if (!this.canTakeAll(hit)) return
+    await this.turnTo(this.aim(hit)!)
+    if (!this.goods || this.goods.trades) return
+    if (this.goods.canTakeAll) this.goods.takeAll()
+    else {
+      this.#mention('There is nothing in it')
+      this.goods.close()
+    }
+  }
+  /** What the player wants to get rid of, by the keys of the stacks. */
+  get sale(): readonly string[] { return this.game.world.sale }
+  /** Marks things for the next merchant, or takes the marks away if all of them have one. Says what is in the way. */
+  forSale(keys: readonly string[], on = !keys.every((key) => this.sale.includes(key))): string | null {
+    const deps = { content: this.deps.content, quest: (base: string) => !this.story.mayLose(this.game, base) }
+    const stacks = stacksOf(deps, itemsIn(this.game.world.game, BAG)).filter((s) => keys.includes(s.key))
+    const can = stacks.filter((s) => !on || unsellable(deps, s.spec) === null)
+    if (can.length === 0) return stacks[0] ? unsellable(deps, stacks[0].spec) : 'nothing to sell'
+    this.game = { ...this.game, world: forSale(this.game.world, can.map((s) => s.key), on) }
+    this.#mention(on ? `For the next merchant: ${inWords(can)}` : `Not for sale any more: ${inWords(can)}`)
+    return null
+  }
   /** What the party has in its purse and its bag. */
   get purse(): { money: string; now: number; most: number | null } { return { money: coins(moneyIn(this.game.world, BAG)), ...load(this.game.world, { content: this.deps.content, limit: this.story.content.settings['bag-limit'] }) } }
   /** Why something may not be put down, or null. */
@@ -736,7 +771,7 @@ export class Tale {
     this.goods = new Counter({
       story: this.story, deps: this.deps, get game() { return tale.game }, get leader() { return tale.leader },
       tell: (events, world) => this.#hear(events, world), put: (game) => { this.game = game; this.#settle() },
-      complain: (because) => this.#complain(because), changed: () => this.#o.changed(), closed: (it) => void this.#closeGoods(it),
+      complain: (because) => this.#complain(because), say: (text) => this.#mention(text), forSale: (keys, on) => this.forSale(keys, on), changed: () => this.#o.changed(), closed: (it) => void this.#closeGoods(it),
     }, beside)
     this.#o.changed()
   }
@@ -1556,13 +1591,20 @@ export class Tale {
     this.news = this.news.filter((n) => n.id !== id)
     this.#o.changed()
   }
+  #mention(text: string): void {
+    this.said = text
+    this.complaint = null
+    this.#o.changed()
+  }
   #complain(text: string): void {
+    this.said = null
     this.complaint = text.charAt(0).toUpperCase() + text.slice(1)
     this.#o.changed()
   }
   calm(): void {
-    if (this.complaint === null) return
+    if (this.complaint === null && this.said === null) return
     this.complaint = null
+    this.said = null
     this.#o.changed()
   }
   /** Ends the show: the die lies, whoever walks has arrived. */

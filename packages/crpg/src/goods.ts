@@ -153,8 +153,25 @@ export function takeAll(world: StoryWorld, deps: GoodsDeps, from: readonly strin
   const moved = moveItems(next, deps, BAG, items)
   return moved.ok ? { world: moved.world, left: moved.left } : { world: next, left: items.length }
 }
+/** Marks things in the bag for the next merchant, or takes the mark away. */
+export function forSale(world: StoryWorld, keys: readonly string[], on: boolean): StoryWorld {
+  const rest = world.sale.filter((key) => !keys.includes(key))
+  return { ...world, sale: on ? [...rest, ...new Set(keys)] : rest }
+}
+/** Why no merchant would take something, or null. */
+export function unsellable({ content, quest }: GoodsDeps, spec: ItemSpec): string | null {
+  if (quest?.(spec.item)) return 'This may still be needed.'
+  return content.item(spec.item).fits !== undefined || !worthOf(content, spec) ? 'Nobody would pay for this.' : null
+}
+/** What is no longer in the bag is not for sale either. */
+export function untag(world: StoryWorld): StoryWorld {
+  if (world.sale.length === 0) return world
+  const there = new Set(itemsIn(world.game, BAG).map((item) => keyOfSpec(specOf(item))))
+  return world.sale.every((key) => there.has(key)) ? world : { ...world, sale: world.sale.filter((key) => there.has(key)) }
+}
 /** Piles with nothing in them are gone. Bodies stay. */
-function tidy(world: StoryWorld): StoryWorld {
+function tidy(before: StoryWorld): StoryWorld {
+  const world = untag(before)
   const gone = Object.entries(world.piles).filter(([id, pile]) => pile.of === null && moneyIn(world, id) === 0 && itemsIn(world.game, id).length === 0).map(([id]) => id)
   if (gone.length === 0) return world
   const [piles, containers] = [{ ...world.piles }, { ...world.game.containers }]

@@ -88,6 +88,8 @@ export interface RunState {
   piles: Record<string, Pile>
   /** What merchants have sold: entry in the stock → how many, and since when. */
   sold: Record<string, { since: number; counts: Record<string, number> }>
+  /** What the player wants to get rid of, by the keys of the stacks in the bag. The next merchant is shown it with one press. */
+  sale: string[]
   /** Entry of the scene → creature. */
   ids: Record<string, string>
   /** What the story has made of a faction. */
@@ -135,7 +137,7 @@ export interface Pile extends Place {
   /** Somebody has been through it. */
   searched: boolean
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, explored: null, following: null, skin: null, scene: null, left: {}, journey: null })
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, explored: null, following: null, skin: null, scene: null, left: {}, journey: null })
 
 /** Numbers a game can change. */
 export interface RunSettings {

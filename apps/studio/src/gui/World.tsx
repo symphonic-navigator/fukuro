@@ -37,11 +37,12 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   const { scene } = tale.game.world
   useEffect(() => { void studio.sheets(scene) }, [studio, scene])
   const complaint = tale.complaint ?? desk.complaint
+  const { said } = tale
   useEffect(() => {
-    if (!complaint) return
+    if (!complaint && !said) return
     const timer = setTimeout(() => { desk.complaint = null; tale.calm() }, 4500)
     return () => clearTimeout(timer)
-  }, [complaint, desk, tale])
+  }, [complaint, said, desk, tale])
   if (showing) return <Curtain studio={studio} tale={tale} />
   const open = openChapter(studio) !== null || tale.goods !== null || tale.night !== null
   const free = !talking && !open
@@ -58,9 +59,9 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
       <NewsList tale={tale} />
       <DiceTray studio={studio} />
       <Wheels studio={studio} />
-      <div className="g-messages">
+      <div className="g-messages" data-above={open || undefined}>
         {tale.offer && !talking && <Offer tale={tale} />}
-        {complaint && <p role="status" className="g-said" data-bad>{complaint}</p>}
+        {complaint ? <p role="status" className="g-said" data-bad>{complaint}</p> : tale.said && <p role="status" className="g-said">{tale.said}</p>}
       </div>
     </>
   )
@@ -154,7 +155,7 @@ function Spots({ studio, tale }: { studio: Studio; tale: Tale }) {
     return () => cancelAnimationFrame(frame)
   }, [spots, piles, camps, passages, studio, tale])
   const go = (run: () => unknown) => () => { if (tale.armed) tale.arm(false); void run() }
-  const sign = (glyph: GlyphName, name: string, more?: string) => <><b><Glyph name={glyph} size={more ? 15 : 22} /></b><span className="tag">{name}{more && <small>{more}</small>}</span></>
+  const sign = (glyph: GlyphName, name: string, more?: string, act?: ReactNode) => <><b><Glyph name={glyph} size={more ? 15 : 22} /></b><span className="tag">{name}{more && <small>{more}</small>}{act}</span></>
   return (
     <div ref={ref} className="g-spots">
       {spots.map((spot) => <button key={spot.key} type="button" className="g-hot" data-spot={spot.key} aria-label={spot.name} onClick={go(() => tale.turnTo({ do: 'open', spot }))}><i /><span className="tag">{spot.name}</span></button>)}
@@ -162,7 +163,7 @@ function Spots({ studio, tale }: { studio: Studio; tale: Tale }) {
       {passages.map((p) => <button key={p.key} type="button" className="g-hot" data-passage={p.key} aria-label={p.name} onClick={go(() => tale.turnTo({ do: 'leave', passage: p.passage }))}>{sign('way', p.name)}</button>)}
       {piles.map((pile) => {
         const full = pile.state === 'full'
-        return <button key={pile.id} type="button" className="g-hot" data-pile={pile.id} data-loot={pile.state} data-faded={full ? undefined : ''} aria-disabled={!full} aria-label={full ? `Search ${pile.name}` : `${pile.name}, ${pile.state}`} onClick={() => { if (full) go(() => tale.turnTo({ do: 'search', pile: pile.id }))() }}>{sign(full ? 'bag' : pile.state === 'looted' ? 'done' : 'skull', pile.name, full ? undefined : pile.state)}</button>
+        return <button key={pile.id} type="button" className="g-hot" data-pile={pile.id} data-loot={pile.state} data-faded={full ? undefined : ''} aria-disabled={!full} aria-label={full ? `Search ${pile.name}` : `${pile.name}, ${pile.state}`} onClick={(e) => { if (!full) return; const all = (e.target as Element).closest('[data-all]') !== null; go(() => (all ? tale.takeAll(tale.hitAt(pile.at)) : tale.turnTo({ do: 'search', pile: pile.id })))() }}>{sign(full ? 'bag' : pile.state === 'looted' ? 'done' : 'skull', pile.name, full ? undefined : pile.state, full && <span data-all title="Everything, without a look inside (Y)">Take all</span>)}</button>
       })}
     </div>
   )

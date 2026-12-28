@@ -15,10 +15,13 @@ export class KeyPad {
   /** A direction that was let go before anybody looked. */
   #tapped: [number, number] | null = null
   #steps = new Steps()
+  /** Shift is held: the arrows mark what they pass. */
+  shift = false
 
   /** Says whether the key means something here. `writing`: the key would go into a field. */
   press({ key: raw, shiftKey = false, repeat = false }: KeyPress, writing = false): boolean {
     const key = raw.toLowerCase()
+    this.shift = shiftKey || key === 'shift'
     if (writing && !FROM_FIELD.has(key)) return false
     const way = WAYS[key]
     if (way) {
@@ -38,6 +41,7 @@ export class KeyPad {
   }
   release(raw: string): boolean {
     const key = raw.toLowerCase()
+    if (key === 'shift') this.shift = false
     this.#ways.delete(key)
     const button = this.#buttons.get(key)
     if (!button) return false
@@ -47,6 +51,7 @@ export class KeyPad {
   }
   /** The window lost the keys, and nobody tells what is let go. */
   clear(): void {
+    this.shift = false
     this.#buttons.clear()
     this.#ways.clear()
     this.#pressed.clear()

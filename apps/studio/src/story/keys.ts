@@ -1,5 +1,6 @@
 // What the keys do while a story is played. Whatever is not in here goes on to the fight.
 import type { Studio } from '../studio.ts'
+import { placeOf } from './goods.ts'
 import type { Tale } from './tale.ts'
 
 /** Says whether the key meant the story. */
@@ -9,8 +10,10 @@ export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, r
   // A sequence has the camera: one can skip it, and nothing else.
   if (tale.showing) return [' ', 'enter', 'escape'].includes(key) ? once(() => tale.skip()) : !/^(tab|shift|f\d+)$/.test(key)
   if (tale.goods) {
-    if (key === 'escape' || key === 'u') return once(() => tale.goods?.close())
-    if (key === 'z' && tale.goods.canUndo) return once(() => tale.goods?.undo())
+    const { goods } = tale
+    if (key === 'escape' || key === 'u') return once(() => goods.leave())
+    if (key === 'z' && goods.canUndo) return once(() => goods.undo())
+    if (key === 'n') return once(() => { const at = placeOf(desk?.chosen ?? null); if (at) goods.ask(at.side, at.id) })
     return !['w', 'a', 's', 'd', 'q', 'e', 'enter', ' ', 'tab', 'shift'].includes(key) && !key.startsWith('arrow')
   }
   if (tale.night) {
@@ -54,6 +57,7 @@ export function taleKey({ desk, stage }: Studio, tale: Tale, { key: raw, code, r
   }
   if (tale.busy) return key === ' ' && once(() => tale.skip())
   if (key === 'x') return once(() => tale.arm())
+  if (key === 'y') return once(() => void tale.takeAll(tale.hit))
   if (key === 'v') return once(() => tale.sneak())
   if (key === 't') return once(() => tale.setRounds())
   if (key === 'enter' && !onButton && tale.deed?.chosen.length) return once(() => tale.confirm())
