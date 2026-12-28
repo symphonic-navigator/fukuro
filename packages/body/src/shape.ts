@@ -6,8 +6,11 @@ const mix = (a: number, b: number, share: number) => a + (b - a) * share
 const smooth = (from: number, to: number, x: number) => { const t = Math.min(1, Math.max(0, (x - from) / (to - from))); return t * t * (3 - 2 * t) }
 /** The neck, where the mix of the body goes over into that of the face. Meters above the ground, on the woman. */
 const NECK = [1.42, 1.485] as const
-/** The body in the file stands for this height in centimeters. */
+/** The body in the file stands this high, in centimeters and in meters. */
 const TALL = 170
+const STANDS = 1.7
+/** So far from the middle legs end and hanging arms begin, on the woman. */
+const ARMS = [0.22, 0.3] as const
 /** Meters in a unit of the world, a square of five feet. */
 const SQUARE = 1.524
 /** Clothes and hair do not follow these: ears reach through hair, not the other way round. */
@@ -33,6 +36,8 @@ export interface Body extends Surface {
   mixed: Float32Array
   /** Where the bones are, by name. */
   joints: Record<string, Vec>
+  /** From the ground to the top of the head, in meters of the file. */
+  tall: number
   /** This much bigger than in the file, in units of the world. */
   scale: number
   /** Half the width of the hips, as in the file: hanging arms have to stay outside of it. */
@@ -91,9 +96,9 @@ export class BodyShaper {
   /** The body with these sliders. `closed` are shapes that are no sliders, such as a fist, and how much of them. */
   shape(shape: Shape, closed: Readonly<Record<string, number>> = {}): Body {
     const [woman, man, { points: count, skeleton, grip }] = [this.#woman, this.#man, this.file.info]
-    const [build, face, tall] = [shape['build'] ?? 0, shape['faceBuild'] ?? 0, (shape['height'] ?? TALL) / TALL]
+    const [build, face, height] = [shape['build'] ?? 0, shape['faceBuild'] ?? 0, (shape['height'] ?? TALL) / 100]
     // A small body has a head that is large for it, and a tall one a small head.
-    const head = tall ** -0.55 - 1
+    const head = (height / STANDS) ** -0.55 - 1
     const aged = agedBy(shape['age'] ?? 0)
     const mixed = new Float32Array(count)
     for (let i = 0; i < count; i++) mixed[i] = mix(build, face, smooth(NECK[0], NECK[1], woman[i * 3 + 1]!))
@@ -139,6 +144,19 @@ export class BodyShaper {
       const [x, y] = [Math.abs(place[i * 3]!), place[i * 3 + 1]!]
       if (y > 0.82 && y < 1.02 && x < 0.3 && x > hips) hips = x
     }
+    // Shorter legs: from the ankle to the hip everything comes closer together, and what is above comes down as a whole, arms too.
+    const [ankle, hip] = [named['LeftFoot']![1], named['LeftUpLeg']![1]]
+    const less = (1 - (shape['legs'] ?? 1)) * (hip - ankle)
+    if (less !== 0) {
+      const down = (y: number) => less * Math.min(1, Math.max(0, (y - ankle) / (hip - ankle)))
+      for (let i = 0; i < count; i++) {
+        const at = i * 3 + 1
+        const by = mix(down(place[at]!), less, smooth(ARMS[0], ARMS[1], Math.abs(woman[i * 3]!)))
+        moved[at]! -= by
+        place[at]! -= by
+      }
+      for (const [name, at] of Object.entries(named)) at[1] -= /Hand|Arm|Shoulder/.test(name) ? less : down(at[1])
+    }
     for (let k = 0; k < 3; k++) top[k] = neck[k]! + (top[k]! - neck[k]!) * (1 + head * 0.8)
     const crown = skeleton.woman[skeleton.names.indexOf('Head')]!
     for (const { name, parent, angle } of LOOSE) {
@@ -149,7 +167,7 @@ export class BodyShaper {
     const hand = (key: keyof GripPlace): Vec => [0, 1, 2].map((k) => mix(grip.woman[key][k]!, grip.man[key][k]!, build)) as Vec
     const [wrist, still] = [named['RightHand']!, skeleton.names.indexOf('RightHand')]
     const at = hand('at').map((n, k) => n + wrist[k]! - mix(skeleton.woman[still]![k]!, skeleton.man[still]![k]!, build)) as Vec
-    return { place, normal: normalsOf(place, this.#triangles), moved, mixed, joints: named, scale: tall / SQUARE, hips, aged, grip: { at, up: hand('up'), edge: hand('edge') } }
+    return { place, normal: normalsOf(place, this.#triangles), moved, mixed, joints: named, tall: STANDS - less, scale: height / (STANDS - less) / SQUARE, hips, aged, grip: { at, up: hand('up'), edge: hand('edge') } }
   }
   /** Which triangles of the body still show below these things. */
   showing(worn: readonly BodyFile<WornInfo>[]): Uint32Array {

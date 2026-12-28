@@ -1,4 +1,4 @@
-// Looks at clothes on nine bodies in seven poses from four sides, and counts what is wrong. No browser, no graphics chip.
+// Looks at clothes on eleven bodies in seven poses from four sides, and counts what is wrong. No browser, no graphics chip.
 // node tools/check-clothes.ts [name ...] [--write]. The numbers of accepted clothes lie in `clothes-accepted.json`; worse ones make it fail.
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -15,6 +15,7 @@ export const BODIES: Record<string, Shape> = {
   'heavy woman': withShape(startShape('woman'), { weight: 1.9 }), 'heavy man': withShape(startShape('man'), { weight: 1.9 }),
   'slim woman': withShape(startShape('woman'), { weight: -0.8, muscle: -0.4 }), 'slim man': withShape(startShape('man'), { weight: -0.8, muscle: -0.4 }),
   'curvy woman': withShape(startShape('woman'), { bust: 2.4, hips: 1.9, waist: -1.4 }), 'strong man': withShape(startShape('man'), { muscle: 2, shoulders: 1.6, height: 210 }), 'old man': withShape(startShape('man'), { age: 80 }),
+  dwarf: withShape(startShape('man'), { height: 138, legs: 0.64, weight: 1.2, muscle: 1.2, shoulders: 1.2 }), halfling: withShape(startShape('woman'), { height: 106, legs: 0.88, weight: 0.2 }),
 }
 const bend = (axis: Vec, degrees: number): Turn => { const half = (degrees * Math.PI) / 360; return [axis[0] * Math.sin(half), axis[1] * Math.sin(half), axis[2] * Math.sin(half), Math.cos(half)] }
 /** A clip at a moment, or turns of single bones. */

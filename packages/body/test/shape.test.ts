@@ -53,6 +53,18 @@ describe('a body from sliders', () => {
     const head = (it: typeof small) => it!.place[index('Head') * 3 + 1]! - it!.joints['neck']![1]
     expect(head(small)).toBeGreaterThan(head(tall))
   })
+  it('short legs leave feet and arms as they are, and nobody gets smaller by it', () => {
+    const [usual, short] = [1, 0.7].map((legs) => shaper.shape(withShape(startShape('woman'), { height: 170, legs })))
+    // From the hip at 0.9 to the ankle at 0.09 seven tenths are left, so everything above goes down by 0.243.
+    near(point(short!.place, 'LeftLeg'), [0.09, 0.377, 0])
+    near(point(short!.place, 'LeftFoot'), point(usual!.place, 'LeftFoot'))
+    near(point(short!.place, 'LeftToeBase'), point(usual!.place, 'LeftToeBase'))
+    near(point(short!.place, 'LeftHand'), [0.42, 0.687, 0.03])
+    for (const name of names) near(point(short!.place, name), short!.joints[name]!)
+    // As tall as before, so all the rest is bigger.
+    expect(short!.tall).toBeCloseTo(1.7 - 0.243)
+    expect(short!.scale * short!.tall).toBeCloseTo(usual!.scale * usual!.tall)
+  })
   it('clothes go where the skin below them went', () => {
     const body = shaper.shape(withShape(startShape('woman'), { height: 170, weight: 1 }))
     const place = follow(new Float32Array([0, 1, 0.1, 0.09, 0.5, 0.1]), new Uint16Array([index('Hips'), index('Spine02'), index('LeftLeg'), 0]), new Uint8Array([155, 100, 255, 0]), body.moved)
