@@ -1110,6 +1110,14 @@ export class Tale {
     if (way) return this.choose(way)
     await this.#take(this.story.leave(talk))
   }
+  /** The last line that has been on the screen. */
+  #reached = 0
+  /** The first line that has not been on the screen yet; from now on all of them have. The window may be made anew meanwhile, as after a shop. */
+  firstUnread(): Said | undefined {
+    const first = this.lines.find((line) => line.id > this.#reached)
+    this.#reached = this.#count
+    return first
+  }
   #say(line: Omit<Said, 'id'>): void { this.lines = [...this.lines, { ...line, id: ++this.#count }] }
   async #take(step: Step<World>): Promise<void> {
     const { screen, changed } = this.#o

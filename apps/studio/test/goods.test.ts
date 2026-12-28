@@ -381,10 +381,14 @@ describe('a shop', () => {
     goods.undo()
     expect(moneyIn(tale.game.world, BAG)).toBe(4000)
     expect(goods.canUndo).toBe(false)
+    // The window with the conversation is made anew after the shop, and still knows what has been read.
+    expect(tale.firstUnread()!.text).toBe('Iron?')
     tale.goods!.close()
     await settle()
     expect(tale.goods).toBeNull()
     expect(tale.lines.at(-1)!.text).toBe('Good iron.')
+    expect(tale.firstUnread()!.text).toBe('Good iron.')
+    expect(tale.firstUnread()).toBeUndefined()
   })
   const visit = async () => {
     const game = open()
