@@ -161,7 +161,12 @@ export function App({ studio, Project, Projects, Movements, begin = null }: { st
               <button className="btn btn-main" onClick={() => studio.play()}>{studio.walks(editor.scene) ? 'Play' : 'Fight'}</button>
               {chosenIn(editor.shown) && <button className="btn" title="Play as players do: they make the hero first" onClick={makeAndPlay}>Make the hero</button>}
             </>
-          ) : <button className="btn" onClick={() => studio.edit()}>Edit</button>}
+          ) : (
+            <>
+              <button className="btn" onClick={() => studio.edit()}>Edit</button>
+              <button className="btn" title="Play once more from the beginning, with new dice. Nothing of this game is kept" onClick={() => studio.replay()}>Restart</button>
+            </>
+          )}
           {mode === 'play' && studio.tale && <button className="btn" aria-pressed={insight} title="Everything the story remembers, and how to change it (F2)" onClick={() => setInsight(!insight)}>Story</button>}
           {mode === 'edit' && <button className="btn" aria-pressed={studio.mapOpen} title="The scene from above, floor by floor (M)" onClick={() => studio.showMap(!studio.mapOpen)}>Map</button>}
           {mode === 'edit' && <button className="btn max-xl:hidden" aria-pressed={editor.tool.type === 'several'} title="Draw a frame around several things, to move or remove them together (Shift + drag)" onClick={() => editor.use({ type: 'several' })}>Select several</button>}

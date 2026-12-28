@@ -48,6 +48,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Show a roll of the d20 as a painted die | [show-a-roll.md](show-a-roll.md) |
 | Let a new kind of deed appear in the score | [write-into-the-score.md](write-into-the-score.md) |
 | Let another service paint portraits, or add a model | [add-a-portrait-painter.md](add-a-portrait-painter.md) |
+| Add a facial expression, or change the camera, lamp and backgrounds of the portrait studio | [change-the-portrait-studio.md](change-the-portrait-studio.md) |
 | Add a look (wounded, older) or a style for portraits | [add-a-portrait-look.md](add-a-portrait-look.md) |
 | Give a controller button something to do, or a page buttons of its own | [add-a-controller-button.md](add-a-controller-button.md) |
 | Bring code of its own into a game: shaders, shows, interface, screens | [add-game-code.md](add-game-code.md) |

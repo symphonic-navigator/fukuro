@@ -1,13 +1,13 @@
 // How somebody looks, as plain data: what a save keeps, and what sliders change. Reading it forgives everything.
 
 /** One thing that can be pushed from one end to the other. The key is the name of a shape in the body file, except for those in `OWN`. */
-export interface Slider { key: string; name: string; least: number; most: number; /** Where it stands when nobody has touched it. */ usual: number; step: number }
+export interface Slider { key: string; name: string; least: number; most: number; /** Where it stands when nobody has touched it. */ usual: number; step: number; /** How far down data may go, if that is further than the slider. */ lowest?: number }
 const slider = (key: string, name: string, least = -1, most = 1, usual = 0, step = 0.1): Slider => ({ key, name, least, most, usual, step })
 
-/** 0 is the shape of the woman, 1 that of the man. Body and face have one each. Height is in centimeters, age in years. Freckles and make-up change no shape at all. */
-export const OWN = ['build', 'faceBuild', 'height', 'age', 'freckles', 'bare'] as const
+/** 0 is the shape of the woman, 1 that of the man. Body and face have one each. Height is in centimeters, age in years. Freckles and make-up change no shape at all. Legs: how long they are for this body, 1 is as usual. */
+export const OWN = ['build', 'faceBuild', 'height', 'legs', 'age', 'freckles', 'bare'] as const
 export const BODY: readonly Slider[] = [
-  slider('height', 'Height', 150, 210, 168, 1), slider('build', 'Feminine to masculine', 0, 1, 0), slider('weight', 'Weight', -0.8, 1.9), slider('muscle', 'Muscles', -0.4, 2), slider('shoulders', 'Shoulders', -1, 1.6), slider('bust', 'Bust', -1, 2.4), slider('waist', 'Waist', -1.4, 1.4), slider('hips', 'Hips', -1, 1.9),
+  { ...slider('height', 'Height', 150, 210, 168, 1), lowest: 95 }, slider('build', 'Feminine to masculine', 0, 1, 0), slider('weight', 'Weight', -0.8, 1.9), slider('muscle', 'Muscles', -0.4, 2), slider('shoulders', 'Shoulders', -1, 1.6), slider('bust', 'Bust', -1, 2.4), slider('waist', 'Waist', -1.4, 1.4), slider('hips', 'Hips', -1, 1.9),
 ]
 export const FACE: readonly { name: string; sliders: readonly Slider[] }[] = [
   { name: 'Years and skin', sliders: [slider('age', 'Age', 20, 80, 25, 1), slider('freckles', 'Freckles', 0, 1, 0), slider('bare', 'Less make-up', 0, 1, 0)] },
@@ -17,7 +17,9 @@ export const FACE: readonly { name: string; sliders: readonly Slider[] }[] = [
   { name: 'Mouth', sliders: [slider('mouthWidth', 'Width'), slider('lips', 'Lips'), slider('smile', 'Corners')] },
   { name: 'Ears', sliders: [slider('earSize', 'Size'), slider('elfEars', 'Pointed', 0, 1.3, 0)] },
 ]
-export const SLIDERS: readonly Slider[] = [...BODY, ...FACE.flatMap((it) => it.sliders)]
+/** What makes a people and not a person. No editor shows it, only data says it: a dwarf has short legs. */
+export const QUIET: readonly Slider[] = [slider('legs', 'Length of the legs', 0.6, 1.2, 1)]
+export const SLIDERS: readonly Slider[] = [...BODY, ...QUIET, ...FACE.flatMap((it) => it.sliders)]
 const BY_KEY = new Map(SLIDERS.map((it) => [it.key, it]))
 
 export type Start = 'woman' | 'man'
@@ -30,7 +32,7 @@ export const startShape = (start: Start): Shape => ({ ...Object.fromEntries(SLID
 /** How much of old age somebody shows, from 0 to 1. Until about 30 nothing changes. */
 export const agedBy = (years: number): number => Math.min(1, Math.max(0, (years - 28) / 50)) ** 1.15
 
-const inside = ({ least, most, step }: Slider, value: number) => Math.min(most, Math.max(least, step === 1 ? Math.round(value) : Math.round(value * 100) / 100)) + 0
+const inside = ({ least, lowest = least, most, step }: Slider, value: number) => Math.min(most, Math.max(lowest, step === 1 ? Math.round(value) : Math.round(value * 100) / 100)) + 0
 /** Takes over what it knows, keeps it within its limits, and leaves the rest as it was. */
 export function withShape(shape: Shape, changes: Readonly<Record<string, unknown>>): Shape {
   const next: Record<string, number> = { ...shape }

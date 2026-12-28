@@ -16,14 +16,14 @@ const rest = Float32Array.from(Object.values(PLACES).flat())
 function shaperOf(): BodyShaper {
   const writer = new FileWriter()
   const every = names.map((_, i) => i)
-  const bones = ['Hips', 'neck', 'Head', 'RightHand']
-  const at: Vec[] = [[0, 0.95, 0], [0, 1.385, 0], [0, 1.455, 0], [-0.4, 0.9, 0]]
+  const bones = ['Hips', 'neck', 'Head', 'RightHand', 'LeftUpLeg', 'LeftFoot']
+  const at: Vec[] = [[0, 0.95, 0], [0, 1.385, 0], [0, 1.455, 0], [-0.4, 0.9, 0], [0.09, 0.9, 0], [0.09, 0.09, 0]]
   const lip = [names.indexOf('cornerLeft'), names.indexOf('cornerRight')]
   const info: BodyInfo = {
     kind: 'body', version: 1, points: names.length, point: writer.put(every, 'u16'), uv: writer.put(names.flatMap(() => [0, 0]), 'u16'), triangles: writer.put([3, 4, 10, 9, 10, 11], 'u16'),
     bones: writer.put(every.flatMap(() => [0, 0, 0, 0]), 'u8'), weights: writer.put(every.flatMap(() => [255, 0, 0, 0]), 'u8'), woman: writer.put(rest, 'f32'), man: writer.put(rest.map((n) => n * 1.02), 'f32'),
     shapes: { smile: { points: writer.put(lip, 'u16'), woman: writer.put([0, 0.005, 0, 0, 0.005, 0], 'f32'), man: writer.put([0, 0.005, 0, 0, 0.005, 0], 'f32') } },
-    skeleton: { names: bones, parents: [-1, 0, 1, 0], woman: at, man: at, around: writer.put([0, 1, 2, 0], 'u16'), share: writer.put([1, 1, 1, 1], 'u16') },
+    skeleton: { names: bones, parents: [-1, 0, 1, 0, 0, 4], woman: at, man: at, around: writer.put([0, 1, 2, 0, 0, 0], 'u16'), share: writer.put([1, 1, 1, 1, 1, 1], 'u16') },
     grip: { woman: { at: [0, 0, 0], up: [0, 0, 1], edge: [0, -1, 0] }, man: { at: [0, 0, 0], up: [0, 0, 1], edge: [0, -1, 0] } },
     usual: {} as BodyInfo['usual'], clips: {}, simple: {}, pictures: {} as BodyInfo['pictures'],
   }

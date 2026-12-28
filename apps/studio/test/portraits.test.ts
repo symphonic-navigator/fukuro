@@ -46,6 +46,15 @@ test('a saved fight is complete by itself, or leaves the pictures to the album',
   const small = readSave(session.save(), content)
   expect(small).toMatchObject({ ok: true, portraits: session.portraits, pictures: {} })
 })
+test('a default portrait is only wishes, in the scene and in a save', () => {
+  const wishes = { expression: 'grim', turn: -30, tilt: -14, back: { color: '#5a1018', to: '#000000' }, light: { around: -90, color: '#ff6a2a' } }
+  expect(SceneSchema.parse({ ...scene, creatures: [{ ...scene.creatures[0]!, portrait: wishes }] }).creatures[0]!.portrait).toEqual(wishes)
+  const session = fight()
+  const id = session.ids['b']!
+  session.setPortrait(id, wishes)
+  const read = readSave(session.save(), content)
+  expect(read).toMatchObject({ ok: true, portraits: { [id]: wishes }, pictures: {} })
+})
 test('a save from before there were portraits, or with broken ones, still opens', () => {
   const raw = JSON.parse(fight().save()) as Record<string, unknown>
   const { portraits: _p, pictures: _q, ...old } = raw

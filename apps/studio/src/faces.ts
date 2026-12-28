@@ -24,7 +24,7 @@ export function sitterOf(look: Look, expression = 'calm', grown?: Face['grown'])
 }
 export const shotOf = ({ turn = TURN.usual, tilt = TILT.usual, zoom = ZOOM.usual, light = {} }: DefaultPortrait, grown?: Face['grown'], high = HIGH): FaceShot =>
   // Horns and a halo need room above the head.
-  ({ turn, tilt, zoom: zoom * (grown ? 0.88 : 1), light: { around: light.around ?? AROUND.usual, behind: light.behind ?? BEHIND.usual, color: light.color ?? LIGHT }, high })
+  ({ turn, tilt, zoom: zoom * (grown ? 0.78 : 1), light: { around: light.around ?? AROUND.usual, behind: light.behind ?? BEHIND.usual, color: light.color ?? LIGHT }, high })
 
 /** Gives a photo at once if it is there. If not, it is taken, and everybody is told. */
 export class Faces {

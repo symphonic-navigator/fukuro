@@ -38,7 +38,7 @@ Use this when there shall be something to take: a chest, money and things on an 
    - { key: g1, monster: creature.goblin, at: [9, 17], money: 3, loot: [{ item: item.potion-of-cure-light-wounds }] }
    ```
 
-   Whoever has fallen lies there with a mark. A bag: there is something to get. **empty**: there never was anything. **looted**: the party has been through it. One click opens everything within two squares as one list. Money lies in it as the first tile, and Y takes all of it, money included. On the road Y does the same without opening anything (with the mouse, **Take all** in the mark, or Y while the pointer is on it); the window opens only if something did not fit. Locked chests and the stash have to be opened.
+   Whoever has fallen lies there with a mark, dead or only unconscious, also characters of the story. If an unconscious character comes round, they take back what the party has left them. A bag: there is something to get. **empty**: there never was anything. **looted**: the party has been through it. One click opens everything within two squares as one list. Money lies in it as the first tile, and Y takes all of it, money included. On the road Y does the same without opening anything (with the mouse, **Take all** in the mark, or Y while the pointer is on it); the window opens only if something did not fit. Locked chests and the stash have to be opened.
 
 4. A story hears of it once per body, with the character, or the key of a creature the story does not know:
 

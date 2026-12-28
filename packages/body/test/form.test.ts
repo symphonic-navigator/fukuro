@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { agedBy, anyShape, faceOfShape, FACES, readShape, SLIDERS, startShape, withFace, withShape, writeShape } from '../src/index.ts'
+import { agedBy, anyShape, BODY, faceOfShape, FACES, readShape, SLIDERS, startShape, withFace, withShape, writeShape } from '../src/index.ts'
 
 /** The same numbers every time. */
 export function dice(seed: number) {
@@ -39,4 +39,11 @@ it('knows which face somebody has, until a slider moves', () => {
     expect([faceOfShape(shape, start), shape['weight'], shape['elfEars']]).toEqual([name, 1, 1])
     expect(faceOfShape(withShape(shape, { noseTip: 0.77 }), start)).toBeNull()
   }
+})
+it('data can make people smaller than the sliders do, and give them other legs', () => {
+  const small = readShape('height 108, legs 0.8', 'man')
+  expect([small['height'], small['legs']]).toEqual([108, 0.8])
+  expect(writeShape(small, 'man')).toBe('height 108, legs 0.8')
+  expect(readShape('height 20, legs 9', 'man')).toMatchObject({ height: 95, legs: 1.2 })
+  expect(BODY.find((it) => it.key === 'height')!.least).toBe(150)
 })

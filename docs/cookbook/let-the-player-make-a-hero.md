@@ -53,7 +53,7 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
    looks: { figure: figure.person-woman, shape: 'height 172, weight 0.35', style: topknot, hair: '#a5522a', skin: '#c98f66', outfit: traveller, cloth: '#2f4f43' }
    ```
 
-   `figure.person-man` can have a `beard` (`short`, `full`). `eyes` is the color of both, `otherEye` that of the right one alone; `iris` and `pupil` say what they are like. Without `looks`, humans and elves get a face that depends on their name, and clothes of their class. Other peoples are drawn.
+   `figure.person-man` can have a `beard` (`short`, `full`). `eyes` is the color of both, `otherEye` that of the right one alone; `iris` and `pupil` say what they are like. Without `looks`, people of every ancestry get a face that depends on their name, and clothes of their class.
 
 ## Check
 
@@ -62,7 +62,7 @@ npx vitest run packages/rules-data/test/kinds.test.ts assets/heroes apps/studio/
 pnpm dev       # open "The festival green", press "Make the hero"
 ```
 
-All of it works with a controller: LB and RB turn the six pages, left and right change a value, the right stick turns the hero and comes closer.
+All of it works with a controller: LB and RB turn the seven pages, left and right change a value, the right stick turns the hero and comes closer.
 
 ## Pitfalls
 

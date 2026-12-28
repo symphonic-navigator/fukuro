@@ -41,6 +41,24 @@ test('a click on an enemy in reach attacks, one out of reach says why, one on th
   await settled()
   expect(session.snapshot.log.some((l) => l.text.startsWith('Brana') && l.text.includes('Orc'))).toBe(true)
 })
+test('a click strikes nobody who lies on the ground, unless an attack was chosen; the dead not even then', async () => {
+  const { session, commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.dire-rat', at: [4, 3] }, { monster: 'creature.wolf', at: [12, 9] }])
+  const rat = at(4.5, 3.5, 'dire-rat')
+  const down = (dead: boolean) => session.put(change(session.snapshot.state, content, (w) => { if (dead) w.creature('dire-rat').dead = true; else w.damage({ target: 'dire-rat', source: 'brana', parts: [{ amount: w.hp('dire-rat') + 1, type: 'slashing', label: 'test' }] }) }).state)
+  down(false)
+  expect(session.snapshot.state.creatures['dire-rat']!.dead).toBe(false)
+  const strikes = () => { const intent = commander.intent(rat); return intent !== null && 'command' in intent && intent.command.type === 'attack' }
+  expect(strikes()).toBe(false)
+  expect(commander.targets()).toEqual(['wolf'])
+  const { weapon } = commander.options!.attacks[0]!
+  commander.arm({ kind: 'attack', weapon, thrown: false })
+  expect(strikes()).toBe(true)
+  down(true)
+  commander.arm({ kind: 'attack', weapon, thrown: false })
+  expect(strikes()).toBe(false)
+  commander.cancel()
+  expect(strikes()).toBe(false)
+})
 test('a full attack goes on by clicking, attack by attack', async () => {
   const { session, commander } = await table('pell', [{ hero: hero('rogue', 3), at: [3, 3] }, { monster: 'creature.ogre', at: [4, 3] }])
   commander.arm({ kind: 'full-attack', style: commander.options!.styles.map((s) => s.id) })

@@ -1,5 +1,7 @@
 # Add a look or a style for portraits
 
+This is about painted portraits. For the photos that everybody has without one, see [change-the-portrait-studio.md](change-the-portrait-studio.md).
+
 Use this for a new variant of a hero's face, such as poisoned or crowned, or for a new way of painting, such as mosaic.
 
 ## Files
@@ -40,7 +42,7 @@ Use this for a new variant of a hero's face, such as poisoned or crowned, or for
 ## Check
 
 - `npx vitest run packages/portraits` passes.
-- In the Studio: open the book of a hero, **Change the portrait**. The look is in the list, with its price.
+- In the Studio: open the portrait studio of a hero, **Use a picture**. The look is in the list, with its price.
 
 ## Pitfalls
 

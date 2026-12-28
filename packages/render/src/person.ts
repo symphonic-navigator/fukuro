@@ -414,7 +414,7 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
       return { turns, hips: [clip.stand?.x ?? x, clip.hips ? (clip.hips.evaluate(at) as unknown as number[])[1]! : y, clip.stand?.z ?? z] }
     },
   }
-  const info: ModelInfo = { height: height * STANDS, ...withMoves(poses, clips, mover, dress.moves, height * size) }
+  const info: ModelInfo = { height: height * body.tall, ...withMoves(poses, clips, mover, dress.moves, height * size) }
   scene.updateMatrixWorld(true)
   const model: Model = { scene, scale: height, info, clips, grips: { right: grip(1), left: grip(-1) }, files: new Map(), tinted: new Map() }
   const loose = LOOSE.map(({ name }) => byName.get(name)!)
@@ -470,8 +470,6 @@ function withMoves<T extends Pick<ModelInfo, 'poses' | 'seconds'>>(info: T, clip
   }
   return { ...info, poses, seconds }
 }
-/** The body in the file stands this high, in its own meters: 1.70. Its scale already is units of the world for each meter. */
-const STANDS = 1.7
 const SLACK = 0.3
 /** How far the eyes are shut at a moment: every few seconds for a tenth of one, sometimes twice. */
 export function lidsAt(t: number): number {
