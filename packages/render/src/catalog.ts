@@ -31,7 +31,7 @@ export interface Figure {
   /** Called before each picture with how many pixels high the figure is in it, so that it can have fewer triangles from afar. */
   seen?(pixels: number): void
   /** Bones and clips of a body that takes movements from the workshop. Whoever has none of it cannot. */
-  mover?: Mover
+  mover?: Mover & { /** Units of the picture for one meter. */ scale: number }
   /** Takes any pose at once, `seconds` after the beginning. Together with `mover`. */
   take?(stance: Stance, seconds: number): void
 }

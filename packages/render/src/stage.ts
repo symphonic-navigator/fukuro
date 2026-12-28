@@ -854,6 +854,8 @@ export class Stage {
       void this.#renderer.setAnimationLoop(() => this.#frame())
     }
   }
+  /** Draws nothing for a while, because something else covers the picture and needs the graphics chip. */
+  rest(on: boolean): void { if (!this.#disposed) void this.#renderer.setAnimationLoop(on ? null : () => this.#frame()) }
   /** What draws here, in the words of the driver. Browsers may say little. */
   get chip(): string | null {
     const { device, gl } = this.#renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string; description?: string } }; gl?: WebGL2RenderingContext }

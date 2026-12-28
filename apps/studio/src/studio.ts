@@ -10,7 +10,8 @@ import ownScenes from 'virtual:scenes'
 import stories from 'virtual:stories'
 import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } from '@fukuro/blackbox'
 import { BASE_ASSETS } from '@fukuro/assets-base'
-import { bytesOf, HERO_ASSETS } from '@fukuro/assets-heroes'
+import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
+import type { Library as Movements, Uses } from '@fukuro/movement'
 import { BarSchema, begin, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, seatFor, seatsOf, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { openCode } from '@fukuro/game'
 import type { Story } from '@fukuro/story'
@@ -46,11 +47,13 @@ import { sheetsOf, type Sheet } from './maps.ts'
 import { forgetMusic, playDie, playFile, playMusic, playScore, restSound, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
-import { dropScene, keep, listMusic, listScenes, recall, storeMusic, storeScene, storeSave } from './storage.ts'
+import { dropScene, keep, listMovements, listMusic, listScenes, recall, storeMusic, storeScene, storeSave } from './storage.ts'
 import { Closeup } from './story/closeup.ts'
+import { readRepertoire, setUses } from './movements.ts'
 import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale, type TaleOptions } from './story/tale.ts'
 import { currentActor, look, looksOf, type AnyCommand } from '@fukuro/rules'
+import type { Workshop } from './workshop.ts'
 
 export const rules: GameRules = { definitions, items: itemsOfStories(stories, definitions), experience: game.experience }
 export const content = contentOf(rules)
@@ -268,6 +271,26 @@ export class Studio {
   version = (): number => this.#version
   /** Something is to be seen differently, without anything having changed in the game. */
   refreshPicture(): void { this.#changed() }
+  /** Where movements are made. It comes from outside, like the files, so that no finished game carries it along. */
+  workshop?: Workshop
+  #resting = false
+  /** Something covers the whole scene and needs the graphics chip for itself. */
+  rest(on: boolean): void {
+    this.#resting = on
+    this.stage?.rest(on)
+  }
+  #moving = ''
+  /** From now on figures move like this. */
+  moveBy(all: Movements, uses: Uses): void {
+    const now = JSON.stringify([all, uses])
+    if (now === this.#moving) return
+    this.#moving = now
+    useMovements(all)
+    setUses(uses)
+    this.#shownScene = null
+    this.#changed()
+    ;(this.tale ?? this.session)?.redraw()
+  }
   /** The file of the open scene as text. What is not saved yet is not in it. */
   showText(): void {
     const { file } = this.editor
@@ -424,6 +447,7 @@ export class Studio {
     this.#shownScene = null
     this.backstage.rebuild()
     stage.setCover(this.#covered)
+    if (this.#resting) stage.rest(true)
     this.#limit()
     stage.follow = this.settings.follow
     this.quality = stage.quality
@@ -982,6 +1006,9 @@ export class Studio {
     const { lists, problems } = readLists(await listMusic())
     this.music.box.lists = lists
     for (const problem of problems) console.warn(`music/${problem}`)
+    const movements = readRepertoire(await listMovements())
+    for (const problem of movements.problems) console.warn(`movements/${problem}`)
+    this.moveBy(movements.all, movements.uses)
     this.#changed()
   }
   /** Opens another scene. Asks first if something would get lost. */

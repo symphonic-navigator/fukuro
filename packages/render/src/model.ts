@@ -306,7 +306,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
   return {
     object,
     height: figureHeight,
-    ...(dress.mover ? { mover: dress.mover, take } : {}),
+    ...(dress.mover ? { mover: { ...dress.mover, scale }, take } : {}),
     ...(info.seconds ? { seconds: info.seconds } : {}),
     ...(info.falls ? { falls: info.falls } : {}),
     pose(name, t, sitting) {

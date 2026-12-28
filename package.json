@@ -18,6 +18,7 @@
     "explain": "node scripts/explain.ts",
     "map": "node scripts/map.ts",
     "sim": "node scripts/sim.ts",
+    "movement": "node scripts/movement.ts",
     "balance": "node scripts/balance.ts",
     "story": "node scripts/story.ts",
     "game": "node scripts/game.ts",

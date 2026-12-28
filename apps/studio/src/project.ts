@@ -24,7 +24,7 @@ export function hitsIn(path: string, text: string, words: string): Hit[] {
 
 export interface FileProblem { text: string; line?: number; /** Another file than the one that was looked at. */ path?: string; /** Saved like this, the Studio could not start any more. */ stops?: true }
 
-const FOLDER_WORDS: Record<string, string> = { scenes: 'places, with everybody in them', stories: 'people, conversations, quests', content: 'monsters, items, spells of the game', code: 'shaders, shows, panels, screens', music: 'lists of tracks', ideas: 'told, not built yet', docs: '', engine: 'definitions of the engine, to look up' }
+const FOLDER_WORDS: Record<string, string> = { scenes: 'places, with everybody in them', stories: 'people, conversations, quests', content: 'monsters, items, spells of the game', code: 'shaders, shows, panels, screens', movements: 'how figures walk, fight and dance', music: 'lists of tracks', ideas: 'told, not built yet', docs: '', engine: 'definitions of the engine, to look up' }
 export const aboutFolder = (folder: string): string => FOLDER_WORDS[folder] ?? ''
 
 /** What a new file begins with, so that nobody starts from an empty page. Null: files like this are not made here. */

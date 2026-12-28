@@ -104,6 +104,8 @@ Add a name and some sliders to `FACES`. All that is not in it stands in the midd
 looks: { figure: figure.person-man, shape: 'height 176, weight 0.4, jawWidth 0.5, age 52, freckles 0.4', style: topknot, beard: full, hair: '#a5522a', skin: '#c98f66', eyes: '#3f73a6', otherEye: '#c98a1e', iris: rays, pupil: cat, outfit: leather, cloth: '#3a2a22', trim: '#a9adb3' }
 ```
 
+`wings` (`feather`, `bat`, `gossamer`), `tail` (`cat`, `fox`, `imp`), `wingColor`, `tailColor` and `moves` can stand there too: [make-a-movement.md](make-a-movement.md).
+
 Humans and elves without `looks` are somebody all the same: their name decides, always in the same way, and their class says what they wear. What the scene says goes before that, one word or all of it. Without `figure`, the `pronoun` decides whether it is a woman or a man.
 
 ## Check
