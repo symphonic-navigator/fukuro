@@ -27,6 +27,7 @@ for (const [id, { symbols, items, ...look }] of Object.entries(own.looks)) {
   add(id, 'items', items)
 }
 export const ownLines: readonly Line[] = own.lines
-/** The layout of the game as styles. */
-export const ownLayout: string = layoutCss(own.layout)
+/** Where the pieces stand in this game, and the same as styles. */
+export const ownPlaces: Layout = own.layout
+export const ownLayout: string = layoutCss(ownPlaces)
 export const lookProblems: readonly string[] = own.problems

@@ -1,4 +1,5 @@
 // Serves the folder "code" as "virtual:game-code".
+import { normalizePath } from 'vite'
 import { codeFile, filesOfCode } from './code-folder.ts'
 import { dirsOf, placesOf, type Where } from './layers.ts'
 import { watchFolder, type WatchServer } from './watch.ts'
@@ -19,9 +20,8 @@ export function gameCode(where: Where) {
     name: 'fukuro-game-code',
     resolveId: (id: string) => (id === ID ? `\0${ID}` : undefined),
     load: (id: string) => (id === `\0${ID}` ? codeModule(where) : undefined),
-    configureServer(server: WatchServer) {
-      // Changed code is the business of Vite. Here it is about files that come and go, and about those the code reads.
-      for (const dir of dirsOf(where)) watchFolder(server, ID, dir, (path, event) => event !== 'change' || !/\.(tsx?|css)$/.test(path))
-    },
+    // The page begins anew and goes on where it was. Changing parts of a running game would start it a second time in the same page.
+    configureServer(server: WatchServer) { for (const dir of dirsOf(where)) watchFolder(server, ID, dir, () => true) },
+    hotUpdate: ({ file }: { file: string }): [] | undefined => (dirsOf(where).some((dir) => normalizePath(file).startsWith(`${normalizePath(dir)}/`)) ? [] : undefined),
   }
 }

@@ -1,9 +1,10 @@
 // pnpm new <kind> <name>: writes a small, valid definition to start from. In a game it goes into the content of the game.
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { ENGINE, gameFolder } from '../apps/studio/game-folder.ts'
 import { PAGE_IDS, WINDOW_IDS } from '../packages/game/src/contract.ts'
 import { copyable, copyOf } from '../apps/studio/parts-folder.ts'
+import { FIRST_INDEX, importOf, withOwn } from '../apps/studio/src/own-parts.ts'
 
 const FEATURE_FOLDERS: Record<string, string> = {
   feat: 'feats', 'class-feature': 'class-features', 'racial-trait': 'racial-traits', 'item-property': 'item-properties', condition: 'conditions',
@@ -72,6 +73,9 @@ const slug = name.toLowerCase().normalize('NFD').replace(/['’]/g, '').replace(
 const variable = slug.replace(/-(.)/g, (_, letter: string) => letter.toUpperCase())
 const place = process.env['FUKURO_GAME'] ? gameFolder().dir : null
 const index = `${place ?? ENGINE.replace(/\/$/, '')}/code/index.ts`
+/** The code of the game with the new part in it. Null: only a person can put it there. */
+const listed = [index, `${index}x`].find(existsSync)
+const brought = kind !== 'part' ? null : listed ? withOwn(readFileSync(listed, 'utf8'), slug) : FIRST_INDEX(slug)
 const { file, text, next } = template ? {
   file: `${place ?? `${ENGINE}packages/rules-data`}/content/${template.folder}/${slug}.yaml`,
   text: `id: ${template.prefix}.${slug}\nname: ${JSON.stringify(name)}\ntext: Say in one or two short sentences what it does.\n${template.body}`,
@@ -79,7 +83,7 @@ const { file, text, next } = template ? {
 } : kind === 'part' ? {
   file: `${place ?? ENGINE.replace(/\/$/, '')}/code/parts/${slug}.tsx`,
   text: copyOf(slug) ?? PAGE(slug, name),
-  next: existsSync(index) || existsSync(`${index}x`) ? `in code/index.ts write "import ${variable} from './parts/${slug}.tsx'", and put ${variable} into "parts: […]".` : `pnpm dev shows it. code/index.ts is new as well and brings it into the game.`,
+  next: brought === null ? `in ${listed!.slice(listed!.lastIndexOf('code/'))} write "${importOf(slug)}", and put ${variable} into "parts: […]".` : `pnpm dev shows it. ${listed ? 'It stands in "parts" of code/index.ts' : 'code/index.ts is new as well and brings it into the game'}.`,
 } : {
   // A look of the interface: docs/cookbook/bring-your-own-look.md
   file: `${place ?? ENGINE.replace(/\/$/, '')}/interface/${slug}/look.yaml`,
@@ -96,5 +100,5 @@ if (existsSync(file)) {
 }
 mkdirSync(dirname(file), { recursive: true })
 writeFileSync(file, text)
-if (kind === 'part' && !existsSync(index) && !existsSync(`${index}x`)) writeFileSync(index, `// What this game brings along in code.\nimport { defineCode } from '@fukuro/game'\nimport ${variable} from './parts/${slug}.tsx'\n\nexport default defineCode(() => ({\n  parts: [${variable}],\n}))\n`)
+if (brought !== null) writeFileSync(listed ?? index, brought)
 console.log(`Written: ${file}\nNext: ${next}`)
