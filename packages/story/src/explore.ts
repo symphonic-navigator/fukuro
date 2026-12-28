@@ -142,11 +142,12 @@ class Search<W> {
   #add(game: Game<Sim<W>>, from: number, step: PlayStep | null, moment: Moment<W> | null = null): number {
     const key = moment ? this.#momentKey(moment.talk) : this.#key(game)
     const known = this.ids.get(key)
+    // Another way to a known situation may have fired something else.
+    for (const r of game.story.log) if (r.type === 'reacted') this.reactions.add(String(r['reaction']))
     if (known !== undefined) return known
     if (!moment) this.rests++
     const id = this.list.length
     this.ids.set(key, id)
-    for (const r of game.story.log) if (r.type === 'reacted') this.reactions.add(String(r['reaction']))
     this.list.push({ game: moment ? null : game, moment, talking: moment !== null, from, step, to: null, quests: Object.fromEntries(this.#quests.map((q) => [q.id, game.story.quests[q.id]?.status ?? 'unknown'])) })
     return id
   }

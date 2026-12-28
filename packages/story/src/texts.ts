@@ -21,6 +21,7 @@ export function textsOf(content: StoryContent): { id: string; text: string; voic
     for (const { option: id, text } of c.reword) add(`${c.id}.reword.${id}`, text)
     add(`${c.id}.forbid`, c.preflight?.forbid)
   }
+  for (const b of content.all('bark')) for (const l of b.lines) { const who = l.voice ?? b.voice; add(l.id, l.text, who) }
   for (const q of content.all('quest')) {
     add(`${q.id}.name`, q.name)
     for (const n of q.needs) add(`${q.id}.needs.${n.character}`, n.because)
@@ -34,6 +35,6 @@ export function textsOf(content: StoryContent): { id: string; text: string; voic
 /** Everything that is said aloud: what people say, and what the narrator tells. Without a `voice` it is the narrator. */
 export function linesOf(content: StoryContent): { id: string; text: string; voice?: string }[] {
   const nodes = [...content.all('dialogue'), ...content.all('contribution')].flatMap((def) => [...def.nodes.flatMap((n) => [n.id, ...n.lines.map((l) => l.id)]), ...('lines' in def ? def.lines.map((l) => l.id) : [])])
-  const spoken = new Set(nodes)
+  const spoken = new Set([...nodes, ...content.all('bark').flatMap((b) => b.lines.map((l) => l.id))])
   return textsOf(content).filter((text) => spoken.has(text.id))
 }

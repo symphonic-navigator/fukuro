@@ -27,6 +27,15 @@ export function dialoguesWith(content: StoryContent, character: CharacterDef): s
   return [...new Set([...(character.dialogue === undefined ? [] : [character.dialogue]), ...elsewhere])]
 }
 
+/** Contributions that can have a say in whether somebody gets into this dialogue. The others only concern talks with somebody else. */
+export function gatesOf(content: StoryContent, dialogue: DialogueDef): ContributionDef[] {
+  const rules = content.all('contribution').filter((c) => c.preflight?.on === 'talk')
+  const leadHere = rules.filter(({ preflight: rule }) => rule!.redirect === dialogue.id || (rule!.hook && content.hooks.get(rule!.hook.hook)?.writes.includes(dialogue.id)))
+  const people = content.all('character').filter((c) => c.id === dialogue.voice || dialoguesWith(content, c).includes(dialogue.id))
+  const about = new Set([dialogue.id, ...leadHere.map((c) => c.preflight!.with), ...people.flatMap((c) => [c.id, c.dialogue, ...c.groups])])
+  return rules.filter((c) => c.preflight!.with === undefined || leadHere.includes(c) || about.has(c.preflight!.with))
+}
+
 /** All ways through a dialogue, whatever the conditions say. */
 export function edgesOf(content: StoryContent, dialogue: DialogueDef): Edge[] {
   const edges: Edge[] = []

@@ -54,3 +54,15 @@ test('whoever does something begins together with the line', () => {
   seen.end()
   expect(seen.log.slice(2)).toEqual(['odo does curtsy', 'hedda does bow', 'line-water.mp3'])
 })
+test('remarks wait for each other, and stand as text for a while', () => {
+  const seen = { log: [] as string[], end: () => {} }
+  const teller = new Teller({
+    play: () => null, wait: (seconds, done) => { seen.log.push(`wait ${seconds.toFixed(2)}`); seen.end = done; return () => {} }, speaking() {}, gesture() {},
+    line: (line) => { seen.log.push(line?.id ?? '-') }, least: 3,
+  })
+  teller.add([lines[0]!])
+  teller.add([lines[1]!])
+  for (let i = 0; i < 3; i++) seen.end()
+  teller.add([lines[0]!])
+  expect(seen.log).toEqual(['come-in', 'wait 3.00', '-', 'wait 0.35', 'water', 'wait 3.00', '-', 'come-in', 'wait 3.00'])
+})

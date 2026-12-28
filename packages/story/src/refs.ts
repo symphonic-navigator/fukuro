@@ -2,8 +2,8 @@
 import { kindOf, type Json } from './names.ts'
 import type { Condition, Effect, EventQuery } from './schema.ts'
 
-export type RefKind = 'state' | 'character' | 'group' | 'item' | 'place' | 'dialogue' | 'quest' | 'merchant' | 'node' | 'option' | 'objective' | 'fact' | 'event' | 'action' | 'effect' | 'unknown'
-export interface Ref { kind: RefKind; id: string; path: PropertyKey[]; writes: boolean }
+export type RefKind = 'state' | 'character' | 'group' | 'item' | 'place' | 'dialogue' | 'quest' | 'merchant' | 'bark' | 'node' | 'option' | 'objective' | 'fact' | 'event' | 'action' | 'effect' | 'unknown'
+export interface Ref { kind: RefKind; id: string; path: PropertyKey[]; writes: boolean; /** Whose fact it is. */ of?: string }
 type Path = readonly PropertyKey[]
 const words = new Set(['speaker', 'roller', 'main', 'anyone', 'everyone', 'owner', 'player'])
 
@@ -27,7 +27,7 @@ export function refsOf(c: Condition, path: Path = []): Ref[] {
     if (Array.isArray(parts)) return parts.flatMap((part, i) => refsOf(part, [...path, head, i]))
   }
   if ('state' in c) return [thing(c.state, [...path, 'state']), ...whom(c.of, path), ...inside(c.is, [...path, 'is']), ...inside(c.includes, [...path, 'includes'])]
-  if ('fact' in c) return [{ kind: 'fact', id: c.fact, path: [...path, 'fact'], writes: false }, ...whom(c.of, path)]
+  if ('fact' in c) return [{ kind: 'fact', id: c.fact, path: [...path, 'fact'], writes: false, of: c.of }, ...whom(c.of, path)]
   if ('held' in c || 'obtained' in c) {
     const head = 'held' in c ? 'held' : 'obtained'
     return ('held' in c ? [c.held] : [c.obtained]).flat().map((id) => thing(id, [...path, head]))
@@ -47,6 +47,7 @@ export function refsOfEffect(e: Effect, path: Path = []): Ref[] {
     return [thing(it[head] as string, [...path, head], true), ...whom(it.of, path), ...inside(it['value'], [...path, 'value']), ...inside(it['to'], [...path, 'to'])]
   }
   if ('objective' in e) return [{ kind: 'objective', id: e.objective, path: [...path, 'objective'], writes: true }]
+  if ('say' in e) return [thing(e.say, [...path, 'say'])]
   if ('start' in e) return [kindOf(e.start) ? thing(e.start, [...path, 'start']) : { kind: 'action', id: e.start, path: [...path, 'start'], writes: true }, ...inside(e.with, [...path, 'with'])]
   return 'with' in e ? [{ kind: 'effect', id: e.do, path: [...path, 'do'], writes: true }, ...inside(e.with, [...path, 'with'])] : []
 }

@@ -37,10 +37,10 @@ export const REFERENCE_WORDS: Vocabulary = {
   facts: { pronoun: { kind: 'text', values: [...PRONOUNS], doc: 'What texts call them: she, he or they.' } },
   effects: {
     'advance-clock': { params: { 'days?': 'number', 'hours?': 'number', 'minutes?': 'number', 'seconds?': 'number' }, doc: 'Time passes.' },
-    join: { params: { character: 'character' }, doc: 'Somebody joins the party.' },
+    join: { changes: 'party', params: { character: 'character' }, doc: 'Somebody joins the party.' },
     part: { params: { character: 'character' }, doc: 'Somebody leaves the party, but stays where they are.' },
-    arrive: { params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
-    'walk-off': { params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
+    arrive: { changes: 'nothing', params: { character: 'character' }, doc: 'Somebody comes to where the party is.' },
+    'walk-off': { changes: 'nothing', params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
   },
   actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost', 'fled'], doc: 'A fight.' }, trade: { params: { merchant: 'merchant' }, outcomes: ['done'], doc: 'The shop of a merchant opens.' } },
 }

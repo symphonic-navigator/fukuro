@@ -19,6 +19,7 @@ export const EVENTS: Record<string, { params: ParamsOf; doc: string }> = {
   action: { params: { action: 'text', outcome: 'text' }, doc: 'A fight, a trade or the like is over.' },
   quest: { params: { quest: 'text', is: 'text', outcome: 'text' }, doc: 'A quest changed its status.' },
   objective: { params: { objective: 'text', quest: 'text', is: 'text' }, doc: 'An objective was done, or passed.' },
+  barked: { params: { bark: 'text', line: 'text', who: 'text' }, doc: 'Somebody has said something in passing. "text" is what the player read.' },
   reacted: { params: { reaction: 'text' }, doc: 'A reaction fired.' },
 }
 
@@ -60,7 +61,9 @@ export class LogIndex {
     }
     if (event.type === 'chosen') this.#chosen.add(keyOf(String(event['option'])))
     if (event.type === 'said') for (const id of event['open'] as string[]) this.#offered.add(keyOf(id))
-    if (event.type === 'gained') this.#most.set(String(event['item']), Math.max(Number(event['have']), this.#most.get(String(event['item'])) ?? 0))
+    // What somebody began with was never gained. It is noticed when it goes.
+    const had = event.type === 'gained' ? Number(event['have']) : event.type === 'lost' ? Number(event['have']) + Number(event['count']) : 0
+    if (had > 0) this.#most.set(String(event['item']), Math.max(had, this.#most.get(String(event['item'])) ?? 0))
   }
   #file(under: string, event: StoryEvent): void {
     const list = this.#byType.get(under)

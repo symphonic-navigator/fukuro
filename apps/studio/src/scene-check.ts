@@ -117,6 +117,7 @@ function checkOne(scene: Scene, { content, library, catalog, scripts, code, scen
 
   for (const text of [...musicFaults(scene, scripts), ...showFaults(scene, code)]) say(text)
   if (scene.story === undefined) for (const { show, when } of scene.shows) if (when) say(`the show "${show}" asks for "${when.state}", but the scene has no story.`)
+  if (scene.story === undefined) for (const { key, says } of scene.triggers) if (says !== undefined) say(`the trigger ${key} says "${says}", but the scene has no story.`, `triggers.${key}`)
   if (scene.hills.length > 0 && scene.land !== undefined && !scene.land.startsWith('joined ')) say(`it has hills, but the landscape "${scene.land}" brings its own ground. Take one of them out.`)
   const nameless = [scene.floor, ...scene.walls.map((w) => w.asset), ...scene.props.map((p) => p.asset), ...scene.floors.map((f) => f.asset), ...scene.stairs.map((f) => f.asset), ...scene.objects.map((o) => o.asset)].filter((id) => !catalog.assets.has(id)).concat(scene.land !== undefined && !catalog.land(scene.land) ? [scene.land] : [])
   for (const id of new Set(nameless)) say(`there is no "${id}" to put down.${among([...catalog.assets.keys()].filter((known) => known.split('.')[0] === id.split('.')[0]))}`)
@@ -174,6 +175,8 @@ function checkOne(scene: Scene, { content, library, catalog, scripts, code, scen
   for (const { show, when } of scene.shows) if (when && !states.includes(when.state)) say(`the show "${show}" asks for "${when.state}", which the story does not know.${among(states)}`)
   for (const [part, rules] of Object.entries(scene.parts ?? {})) for (const { state } of rules) if (!states.includes(state)) say(`the part ${part} asks for "${state}", which the story does not know.${among(states)}`)
   for (const { key, opens } of scene.spots) if (!things.includes(opens)) say(`the spot ${key} opens "${opens}", which is no place of the story and no dialogue with "thing: true".${among(things)}`, `spots.${key}`)
+  const barks = story.content.all('bark').map((bark) => bark.id)
+  for (const { key, says } of scene.triggers) if (says !== undefined && !barks.includes(says)) say(`the trigger ${key} says "${says}", which is no bark of the story.${among(barks)}`, `triggers.${key}`)
   if (scenes && file !== null) for (const text of goalFaults(scene.story, story.content.all('quest'), scenes, file)) say(text)
   if (!scene.creatures.some((c) => c.hero && (c.side ?? 'heroes') === 'heroes' && !c.character)) say('nobody is there to play. It needs a creature with "hero" and without "character".')
   return problems

@@ -70,6 +70,11 @@ describe('conditions', () => {
     expect(b.test({ obtained: 'item.brass' })).toBe(true)
     expect(b.test({ obtained: 'item.brass', 'at-least': 2 })).toBe(false)
   })
+  it('"obtained" also knows what somebody began with, once it is gone', () => {
+    const b = bench()
+    b.draft.log('lost', { item: 'item.brass', count: 1, have: 0 })
+    expect(b.test({ obtained: 'item.brass' })).toBe(true)
+  })
   it('tells chosen, refused and never offered apart; shown locked is not offered', () => {
     const b = bench()
     const was = (option: string) => (['chosen', 'refused', 'never-offered'] as const).filter((w) => b.test({ option, was: w }))

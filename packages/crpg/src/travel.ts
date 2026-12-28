@@ -70,8 +70,8 @@ export function depart(world: StoryWorld, { content }: Pick<RunDeps, 'content'>)
   // Those who go have no place any more, and those at home get theirs from the next camp.
   const home = new Set(game.party.filter((m) => m.as === 'reserve').flatMap((m) => [m.creature, ...Object.values(game.creatures).filter((c) => c.link?.to === m.creature).map((c) => c.id)]))
   const places = Object.fromEntries(Object.entries(world.places).filter(([id]) => !going.includes(id) && !home.has(id)))
-  const { objects, worn, piles, ids, patrols, watched, errands, spotted, explored, here } = world
-  const one: LeftPlace = { since: game.clock, run: { places, objects, worn, piles, ids, patrols, watched, errands, spotted, explored, here }, packed: { creatures: folk, items: things, containers: chests, instances: marks, zones: game.zones, secrets: game.secrets } }
+  const { objects, worn, piles, ids, patrols, watched, errands, spotted, explored, inside, passed, here } = world
+  const one: LeftPlace = { since: game.clock, run: { places, objects, worn, piles, ids, patrols, watched, errands, spotted, explored, inside, passed, here }, packed: { creatures: folk, items: things, containers: chests, instances: marks, zones: game.zones, secrets: game.secrets } }
   return {
     ...world, ...NOBODY, left: world.scene === null ? world.left : { ...world.left, [world.scene]: one }, scene: null, journey: null,
     walks: {}, notices: {}, rolls: {}, rounds: null, visit: null, brawl: null, march: { ...world.march, leader: going[0] ?? null, trail: [] }, sneaking: world.sneaking.filter((id) => going.includes(id)),
@@ -134,7 +134,7 @@ export function arriveAt(world: StoryWorld, deps: RunDeps, journey: Journey, fro
   const absent = (character: string, id: string) => members.has(id) || state.creatures[id]?.dead === true || fates[character]?.is === 'departed' || Object.values(left).some((l) => l.run.here.includes(character))
   const come = fresh.filter((c) => !c.away && !(c.character !== undefined && absent(c.character, result[c.key]!)))
   let next: StoryWorld = {
-    ...world, ...one.run, scene: journey.to, left, journey: null, game: state, ids: result, creatures: { ...world.creatures, ...cast },
+    ...world, ...NOBODY, ...one.run, scene: journey.to, left, journey: null, game: state, ids: result, creatures: { ...world.creatures, ...cast },
     here: [...one.run.here, ...come.flatMap((c) => c.character ?? [])], objects: { ...(statesOf(scene) as Record<string, ObjectState>), ...one.run.objects },
   }
   next = arrivals(settlePlaces(next, deps), deps, result, come.map((c) => c.key))

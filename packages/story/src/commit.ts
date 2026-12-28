@@ -4,9 +4,10 @@ import type { Draft } from './draft.ts'
 import { applyEffect, setFate } from './effects.ts'
 import type { Deed } from './host.ts'
 import { sameId } from './names.ts'
+import { mayWrite, runHook } from './run-hook.ts'
 import type { Problem } from './problems.ts'
 import { applyVerdict, judge } from './quests.ts'
-import { secondsOf, type ReactionDef } from './schema.ts'
+import { EffectSchema, secondsOf, type Effect, type HookUse, type ReactionDef } from './schema.ts'
 import { queriesOf } from './slice.ts'
 import type { Game, StoryEvent } from './state.ts'
 
@@ -66,6 +67,7 @@ export function commit<W>(draft: Draft<W>, quiet = false): Commit<W> {
       fired.add(reaction.id)
       draft.log('reacted', { reaction: reaction.id })
       for (const effect of reaction.effects) applyEffect(draft, effect, { source: reaction.id, asker: {} })
+      for (const use of reaction.hooks) runReaction(draft, reaction, use)
     }
   }
   draft.writes = null
@@ -75,6 +77,19 @@ export function commit<W>(draft: Draft<W>, quiet = false): Commit<W> {
   story.held = [...held].sort()
   if (!quiet && draft.host.follow) for (const deed of deedsOf(draft)) draft.world = draft.host.follow(draft.world, deed)
   return { game: draft.finish(), events: draft.events, problems: draft.problems }
+}
+
+/** Code has its say. If it goes wrong, nothing of it happens. */
+function runReaction<W>(draft: Draft<W>, reaction: ReactionDef, use: HookUse): void {
+  const reader = draft.reader({ speaker: draft.by ?? draft.host.party(draft.world).main })
+  const event = queriesOf(reaction.when).flatMap((q) => eventsLike(reader, q).at(-1) ?? []).sort((a, b) => b.n - a.n)[0] ?? null
+  const effects = runHook(draft, use, 'reaction', reader, (hook, base) => {
+    const wanted: Effect[] = []
+    if (hook.at === 'reaction') hook.run({ ...base, reaction: reaction.id, event, effect: (effect) => void wanted.push(EffectSchema.parse(effect)) })
+    mayWrite(draft.content, hook, wanted)
+    return wanted
+  })
+  for (const effect of effects ?? []) applyEffect(draft, effect, { source: use.hook, asker: {} })
 }
 
 function deedsOf<W>({ content, events }: Draft<W>): Deed[] {

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { checkStory, createStory, KINDS, readContent, TEMPLATES, type AnyHook, type Problem } from '../src/index.ts'
 import { loadProject, parseDefinitions, stamp } from '../src/node.ts'
 import { newWorld, referenceHost, type RefWorld } from '../src/testing.ts'
-import { host, WORDS } from './helper.ts'
+import { sliceOf } from '../src/slice.ts'
+import { contentOf, host, WORDS } from './helper.ts'
 
 const EXAMPLES = new URL('../examples/', import.meta.url).pathname
 const PEOPLE = `
@@ -79,6 +80,17 @@ describe('played through', () => {
     const second = '---\nid: dialogue.two\nsummary: Two.\ntags: [t]\nstart: [{ to: hi }]\nnodes: [{ id: hi~twotwo, text: Hi., to: end }]\n'
     expect([codes(more('hello')), codes(more('helo'))]).toEqual([[], ['unknown-node']])
     expect(codes(more('hello') + second)).toEqual(['unknown-node'])
+  })
+  it('a talk is not multiplied by who may talk to somebody else', () => {
+    const tokens = (more: string, id = 'dialogue.pond') => sliceOf(contentOf(`${story(FETCH)}---\nid: dialogue.pond\nsummary: P.\nstart: [{ to: a }]\nnodes: [{ id: a~pppppp, text: A, options: [{ id: b~pppppp, text: B, leave: true, when: { fact: level, of: main, at-least: 1 } }] }]\n---\n{ id: state.other, summary: Other., owner: world }\n---\n${more}`), [id]).tokens
+    const rule = (on: string) => `{ id: contribution.c, summary: C., when: { state: state.other }, preflight: { on: talk${on}, forbid: No. } }\n`
+    expect(tokens(rule(', with: character.ann')).has('state.other')).toBe(false)
+    expect(tokens(rule(', with: character.ann'), 'dialogue.ann').has('state.other')).toBe(true)
+    expect(tokens(rule(', with: dialogue.pond')).has('state.other')).toBe(true)
+    expect(tokens(rule('')).has('state.other')).toBe(true)
+    // Whoever joins changes nothing about the main character, but something about "anyone".
+    const joins = (of: string) => sliceOf(contentOf(`${PEOPLE}${talk('      - { id: come~joinme, text: Come along., summary: Ann joins the party., effects: [{ do: join, with: { character: character.ann } }], to: end }')}---\nid: reaction.r\nsummary: R.\nwhen: { fact: level, of: ${of}, at-least: 1 }\n`), ['reaction.r']).tokens.has('dialogue.ann')
+    expect([joins('main'), joins('anyone')]).toEqual([false, true])
   })
   it('a quest is not multiplied by another one that only adds something at the same place', () => {
     const yaml = story(FETCH)

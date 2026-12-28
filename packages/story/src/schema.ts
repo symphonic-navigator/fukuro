@@ -96,6 +96,7 @@ export type Effect =
   | { hostile: string } | { calm: string }
   | { quest: string; do: (typeof QUEST_DEEDS)[number]; outcome?: string | undefined; because?: string | undefined }
   | { objective: string; do: 'complete' }
+  | { say: string }
   | { start: string; with: Record<string, Json> }
   | { do: string; with: Record<string, Json> }
 
@@ -111,6 +112,7 @@ export const EFFECTS: Record<string, { doc: string; example: string; schema: z.Z
   calm: { doc: 'A character or a group makes peace.', example: '{ calm: group.guards }', schema: z.strictObject({ calm: idOf('character', 'group') }) },
   quest: { doc: 'Starts or ends a quest, or lets the player hear of it ("reveal").', example: '{ quest: quest.lost-key, do: start }', schema: z.strictObject({ quest: idOf('quest'), do: z.enum(QUEST_DEEDS), outcome: Inner.optional(), because: z.string().optional() }) },
   objective: { doc: 'Marks an objective as done.', example: '{ objective: find-key~n2c8xt, do: complete }', schema: z.strictObject({ objective: Inner, do: z.literal('complete') }) },
+  say: { doc: 'Somebody says something in passing, over their head and without a conversation: a bark.', example: '{ say: bark.at-the-pond }', schema: z.strictObject({ say: idOf('bark') }) },
   start: { doc: 'A dialogue, or an action of the game such as a fight. It waits until the commit is over.', example: '{ start: fight, with: { against: group.guards } }', schema: z.strictObject({ start: z.string(), with: Params.default({}) }) },
   do: { doc: 'An effect that the game adds.', example: '{ do: advance-clock, with: { hours: 8 } }', schema: z.strictObject({ do: z.string(), with: Params.default({}) }) },
 }
@@ -315,8 +317,20 @@ export const QuestSchema = z.strictObject({
   missed: z.enum(['known', 'all', 'none']).optional(),
 })
 export type QuestDef = z.infer<typeof QuestSchema>
-export const ReactionSchema = z.strictObject({ id: idOf('reaction'), ...Common, when: ConditionSchema, effects: Effects, /** Only the first time in the whole game. */ once: z.boolean().default(false), /** Every time something the condition asks for with `happened` happens, as long as the rest of it is met. Not only when it becomes true. */ again: z.boolean().default(false) })
+export const ReactionSchema = z.strictObject({ id: idOf('reaction'), ...Common, when: ConditionSchema, effects: Effects, /** Code that decides what happens, after the effects. */ hooks: z.array(HookUse).default([]), /** Only the first time in the whole game. */ once: z.boolean().default(false), /** Every time something the condition asks for with `happened` happens, as long as the rest of it is met. Not only when it becomes true. */ again: z.boolean().default(false) })
 export type ReactionDef = z.infer<typeof ReactionSchema>
+
+const BarkVoice = z.string().regex(/^(speaker|main|character\.[a-z0-9][a-z0-9-]*)$/, 'must look like character.some-name, or be speaker or main')
+export const BARK_PICKS = ['first', 'in-turn', 'all'] as const
+export const BarkSchema = z.strictObject({
+  id: idOf('bark'), ...Common,
+  /** Who says it. `speaker` is whoever of the party goes first, or talks right now. `main` is always the hero of the player. */
+  voice: BarkVoice.default('speaker'),
+  /** Of the lines whose condition is met and whose speaker is there: the first one, another one each time, or all of them as a short exchange. */
+  pick: z.enum(BARK_PICKS).default('first'),
+  lines: z.array(z.strictObject({ id: Inner, /** Who says this one, if it is somebody else. */ voice: BarkVoice.optional(), text: z.string(), /** What somebody does while it is said, such as a curtsy. */ gesture: GestureSchema.optional(), when: ConditionSchema.optional() })).min(1),
+})
+export type BarkDef = z.infer<typeof BarkSchema>
 
 export const ContributionSchema = z.strictObject({
   id: idOf('contribution'), ...Common,
@@ -473,9 +487,9 @@ export const SettingsSchema = z.strictObject({
 })
 export type Settings = z.infer<typeof SettingsSchema>
 
-export type Definition = StateDef | CharacterDef | GroupDef | ItemDef | PlaceDef | DialogueDef | QuestDef | ReactionDef | ContributionDef | MerchantDef | PlaythroughDef
+export type Definition = StateDef | CharacterDef | GroupDef | ItemDef | PlaceDef | DialogueDef | QuestDef | ReactionDef | BarkDef | ContributionDef | MerchantDef | PlaythroughDef
 export const SCHEMAS: Record<Kind, z.ZodType> = {
   state: StateSchema, character: CharacterSchema, group: GroupSchema, item: ItemSchema, place: PlaceSchema, dialogue: DialogueSchema,
-  quest: QuestSchema, reaction: ReactionSchema, contribution: ContributionSchema, merchant: MerchantSchema, playthrough: PlaythroughSchema,
+  quest: QuestSchema, reaction: ReactionSchema, bark: BarkSchema, contribution: ContributionSchema, merchant: MerchantSchema, playthrough: PlaythroughSchema,
 }
 export const isKind = (text: string): text is Kind => (KINDS as readonly string[]).includes(text)

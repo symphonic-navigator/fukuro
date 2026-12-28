@@ -1,5 +1,5 @@
 // The scene being built: every change is one step that can be undone. Knows nothing about React or the stage.
-import { battleMap, inMusicArea, prepare, SceneFightSchema, type MusicArea, seatFor, seatsIn, type PlacedSeat, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
+import { battleMap, inMusicArea, prepare, SceneFightSchema, type MusicArea, seatFor, seatsIn, type PlacedSeat, type Prepared, type Scene, type SceneCreature, inTrigger, TriggerSchema, type Trigger } from '@fukuro/crpg'
 import { inSlot, look, SLOTS, type BattleMap, type Content, type GameState, type ItemSpec, type Slot } from '@fukuro/rules'
 import type { Catalog, Hit, Overlays } from '@fukuro/render'
 import { blockAt, BLOCKS, draw, freeKey, hillAt, isBlock, isDrawn, moveBlock, put, sendOut, type BlockKind, type BlockTool, type Handle } from './blocks.ts'
@@ -17,10 +17,16 @@ export type Tool =
   | { type: 'secret' }
   /** Draws a new area, or another piece of the area with this key. */
   | { type: 'music'; area?: string }
+  /** Draws a new trigger, or more of the one with this key: a rectangle, squares under the brush, or corner after corner. */
+  | { type: 'trigger'; with: TriggerPen; area?: string }
   | BlockTool
   | { type: 'spot'; /** A dialogue or a place of the story. */ opens: string }
 type At = [number, number]
+export type TriggerPen = 'box' | 'squares' | 'outline'
 const near = (value: number, step: number) => Math.round(value / step) * step
+
+/** An outline that is not closed yet shows its corners. */
+const inTriggerAt = (it: Trigger, x: number, y: number): boolean => inTrigger(it, { x, y, height: it.heights?.[0] ?? 0 }) || (it.outline.length < 3 && it.outline.some(([a, b]) => Math.floor(a) === Math.floor(x) && Math.floor(b) === Math.floor(y)))
 
 export class Editor {
   readonly content: Content
@@ -43,7 +49,7 @@ export class Editor {
   #prepared: ({ scene: Scene } & Prepared) | null = null
   #map: { scene: Scene; map: BattleMap } | null = null
   /** A running drag: the scene before it, and where it began. */
-  #drag: { before: Scene; from: { x: number; y: number }; what: 'move' | 'wall' | 'rough' | 'music' | 'corner' | 'draw' | 'block' | 'several'; clear?: boolean; origin?: At; /** Which piece of an area. */ piece?: number; block?: Handle; /** The one of several that is held. */ one?: Picked } | null = null
+  #drag: { before: Scene; from: { x: number; y: number }; what: 'move' | 'wall' | 'rough' | 'music' | 'box' | 'squares' | 'corner' | 'draw' | 'block' | 'several'; clear?: boolean; origin?: At; /** Which piece of an area. */ piece?: number; block?: Handle; /** The one of several that is held. */ one?: Picked } | null = null
 
   constructor(content: Content, catalog: Catalog, scene: Scene, file: string | null = null) {
     this.content = content
@@ -188,7 +194,7 @@ export class Editor {
   use(tool: Tool): void {
     this.tool = JSON.stringify(tool) === JSON.stringify(this.tool) ? { type: 'select' } : tool
     // The round that grows stays chosen.
-    if (!['select', 'patrol', 'several'].includes(this.tool.type)) this.selection = null
+    if (!['select', 'patrol', 'several'].includes(this.tool.type) && !(this.tool.type === 'trigger' && this.tool.area !== undefined)) this.selection = null
     this.#changed()
   }
 
@@ -362,6 +368,13 @@ export class Editor {
       this.#drag = { before: this.scene, from, what: 'music', origin: [near(from.x, 0.5), near(from.y, 0.5)] }
       return true
     }
+    if (tool.type === 'trigger' && tool.with !== 'outline') {
+      const own = this.scene.triggers.find((it) => it.key === tool.area)
+      const square = hit.square && `${hit.square.x},${hit.square.y}`
+      this.#drag = { before: this.scene, from, what: tool.with, origin: [near(from.x, 0.5), near(from.y, 0.5)], clear: tool.with === 'squares' && square !== null && (own?.squares.includes(square) ?? false) }
+      if (tool.with === 'squares') { this.#dragTo(hit); this.#changed() }
+      return true
+    }
     if (isDrawn(tool)) {
       this.#drag = { before: this.scene, from, what: 'draw' }
       return true
@@ -382,6 +395,8 @@ export class Editor {
     if (tool.type === 'several') return false
     // Areas are large. They can only be taken hold of while one of them is selected; otherwise the camera would stick to them.
     const drawing = this.selection?.kind === 'music' ? this.selection : null
+    const { trigger } = this
+    const held = trigger && this.#squaresOf([trigger], inTriggerAt).includes(`${Math.floor(from.x)},${Math.floor(from.y)}`) ? this.selection : null
     this.selection = under?.it ?? null
     if (under?.block) {
       this.#drag = { before: this.scene, from, what: 'block', block: under.block }
@@ -392,6 +407,7 @@ export class Editor {
       this.selection = drawing
       return this.#grab(from)
     }
+    if (!this.selection && held) this.selection = held
     if (this.selection) this.#drag = { before: this.scene, from, what: 'move' }
     this.#changed()
     return this.selection !== null
@@ -414,6 +430,16 @@ export class Editor {
   }
   /** The selected music area. */
   get area(): MusicArea | null { return this.selection?.kind === 'music' ? (this.scene['music-areas'][this.selection.index] ?? null) : null }
+  /** The selected trigger. */
+  get trigger(): Trigger | null { return this.selection?.kind === 'trigger' ? (this.scene.triggers[this.selection.index] ?? null) : null }
+  /** The trigger that is being drawn, or a new one. */
+  #drawn(scene: Scene): Trigger {
+    const { tool } = this
+    const old = tool.type === 'trigger' ? scene.triggers.find((it) => it.key === tool.area) : undefined
+    if (old) return old
+    scene.triggers.push(TriggerSchema.parse({ key: this.#freeKey('trigger', scene.triggers) }))
+    return scene.triggers.at(-1)!
+  }
   #within(at: At): At { return [Math.max(0, Math.min(this.scene.size[0], at[0])), Math.max(0, Math.min(this.scene.size[1], at[1]))] }
   #dragTo(hit: Hit): void {
     const drag = this.#drag!
@@ -427,6 +453,26 @@ export class Editor {
       else now.add(key)
       if (now.size === this.scene.difficult.length) return
       this.scene = { ...this.scene, difficult: [...now] }
+      return
+    }
+    if (drag.what === 'squares') {
+      if (!hit.square) return
+      const key = `${hit.square.x},${hit.square.y}`
+      const now = structuredClone(this.scene)
+      // From the second square on it is there already.
+      const { tool } = this
+      const it = tool.type === 'trigger' && tool.area === undefined && this.scene !== drag.before ? now.triggers.at(-1)! : this.#drawn(now)
+      if (it.squares.includes(key) !== (drag.clear ?? false)) return
+      it.squares = drag.clear ? it.squares.filter((one) => one !== key) : [...it.squares, key]
+      this.scene = now
+      return
+    }
+    if (drag.what === 'box') {
+      const [a, b] = [this.#within(drag.origin!), this.#within([near(x, 0.5), near(y, 0.5)])]
+      const size: At = [Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])]
+      if (size[0] < 1 || size[1] < 1) return
+      this.#drawn(next).shapes.push({ at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], size })
+      this.scene = next
       return
     }
     if (drag.what === 'wall') {
@@ -478,6 +524,8 @@ export class Editor {
     } else if (selection?.kind === 'music') {
       const shape = next['music-areas'][selection.index]!.shapes[drag.piece!]!
       shape.at = this.#within([shape.at[0] + near(dx, 0.5), shape.at[1] + near(dy, 0.5)])
+    } else if (selection?.kind === 'trigger') {
+      moveAll(next, [selection], dx, dy)
     } else if (selection?.kind === 'wall') {
       const wall = next.walls[selection.index]!
       const by: At = [near(dx, 0.5), near(dy, 0.5)]
@@ -502,12 +550,25 @@ export class Editor {
       const kind: BlockKind = this.tool.type === 'door' ? 'object' : this.tool.type
       return this.select({ kind, index: this.scene[BLOCKS[kind]].length - 1 })
     }
+    if (drag.what === 'box' || drag.what === 'squares') {
+      const { tool } = this
+      const old = tool.type === 'trigger' ? this.scene.triggers.findIndex((it) => it.key === tool.area) : -1
+      const index = old < 0 ? this.scene.triggers.length - 1 : old
+      if (drag.what === 'box') return this.select({ kind: 'trigger', index })
+      return this.#goOn(index)
+    }
     if (drag.what === 'music') {
       const areas = this.scene['music-areas']
       const { tool } = this
       const index = tool.type === 'music' && tool.area !== undefined ? areas.findIndex((area) => area.key === tool.area) : areas.length - 1
       return this.select({ kind: 'music', index })
     }
+    this.#changed()
+  }
+  /** The brush stays in the hand, and what it paints stays chosen. */
+  #goOn(index: number): void {
+    this.selection = { kind: 'trigger', index }
+    if (this.tool.type === 'trigger') this.tool = { ...this.tool, area: this.scene.triggers[index]!.key }
     this.#changed()
   }
   #put(tool: BlockTool, at: At): void {
@@ -521,6 +582,13 @@ export class Editor {
     const { tool } = this
     if (!hit.point || !hit.square) return
     if (tool.type === 'object' || tool.type === 'camp' || tool.type === 'passage' || tool.type === 'patrol') return this.#put(tool, [hit.point.x, hit.point.y])
+    if (tool.type === 'trigger') {
+      if (tool.with !== 'outline') return
+      const corner = this.#within([near(hit.point.x, 0.5), near(hit.point.y, 0.5)])
+      let key = ''
+      this.edit((scene) => { const it = this.#drawn(scene); key = it.key; it.outline.push(corner) })
+      return this.#goOn(this.scene.triggers.findIndex((it) => it.key === key))
+    }
     // Hills are large. A click chooses one, but only on the map can it be taken hold of: otherwise the camera would stick to it.
     const hill = tool.type === 'select' && this.selection === null && !hit.actor && !hit.thing ? hillAt(this.scene, hit.point.x, hit.point.y) : -1
     if (hill >= 0) return this.select({ kind: 'hill', index: hill })
@@ -551,7 +619,7 @@ export class Editor {
 
   overlays(showBlocked: boolean): Overlays {
     const { hit, tool, area } = this
-    const zone = tool.type === 'music' || area ? this.#squaresOf(this.scene['music-areas']) : []
+    const zone = tool.type === 'music' || area ? this.#squaresOf(this.scene['music-areas']) : tool.type === 'trigger' || this.trigger ? this.#squaresOf(this.scene.triggers, inTriggerAt) : []
     const hover = tool.type !== 'select' && tool.type !== 'several' && hit?.square ? [`${hit.square.x},${hit.square.y}`] : []
     const creature = this.creature
     return {
@@ -560,9 +628,11 @@ export class Editor {
     }
   }
   /** Squares whose middle lies in one of these areas. */
-  #squaresOf(areas: readonly MusicArea[]): string[] {
+  #squaresOf(areas: readonly MusicArea[]): string[]
+  #squaresOf<T>(areas: readonly T[], inside: (area: T, x: number, y: number) => boolean): string[]
+  #squaresOf(areas: readonly any[], inside: (area: any, x: number, y: number) => boolean = inMusicArea): string[] {
     const [width, height] = this.scene.size
-    return Array.from({ length: width * height }, (_, i) => [i % width, Math.floor(i / width)] as const).filter(([x, y]) => areas.some((area) => inMusicArea(area, x + 0.5, y + 0.5))).map(([x, y]) => `${x},${y}`)
+    return Array.from({ length: width * height }, (_, i) => [i % width, Math.floor(i / width)] as const).filter(([x, y]) => areas.some((area) => inside(area, x + 0.5, y + 0.5))).map(([x, y]) => `${x},${y}`)
   }
   /** Squares of what is chosen. */
   #outline(): string[] {
@@ -571,6 +641,7 @@ export class Editor {
       if (it.kind === 'creature') return several.length > 0 ? [scene.creatures.find((c) => c.key === it.key)!.at.map(Math.floor).join(',')] : []
       if (it.kind === 'secret' || it.kind === 'spot') return [thingOf(scene, it)!.at!.map(Math.floor).join(',')]
       if (it.kind === 'music') return this.#squaresOf([scene['music-areas'][it.index]!])
+      if (it.kind === 'trigger') return this.#squaresOf([scene.triggers[it.index]!], inTriggerAt)
       if (!isBlock(it.kind) || it.kind === 'group' || it.kind === 'fight') return []
       const block = scene[BLOCKS[it.kind]][it.index]!
       const spots = 'points' in block ? block.points.map((p) => p.at) : 'from' in block ? [block.from, block.to] : [block.at]
