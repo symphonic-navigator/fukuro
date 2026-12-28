@@ -32,6 +32,7 @@ export function symbolOf({ shortcut, weapon, on }: Ability, state: GameState, co
     }
     case 'full-attack': return { glyph: shortcut.style.length === 0 ? 'flurry' : /shot|bow/.test(shortcut.style[0]!) ? 'volley' : 'blades', color: STEEL }
     case 'order': return { glyph: MOVES[shortcut.order]!, color: TACTIC }
+    case 'ready': return { glyph: (content.has(shortcut.reaction) && drawn(content.reaction(shortcut.reaction).glyph)) || 'hourglass', color: TACTIC }
     case 'delay': return { glyph: 'hourglass', color: TACTIC }
     case 'device': return { glyph: content.has(shortcut.base) ? symbolOfAction(content.action(content.item(shortcut.base).use!), content).glyph : 'scroll', color: DEVICE }
     case 'potion': return { glyph: 'potion', color: POTION }

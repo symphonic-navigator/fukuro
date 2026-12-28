@@ -1,7 +1,7 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
 import { actionDc, type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
   areaPreview, attackRoll, canReach, change, chargePath, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewSave, previewTouch, profile, space, threatenedSquares, threatLow, together,
-  tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Outcome, type CountedPart, type DeviceOption, type GameState, type Options, type Point, type SpellOption, type World,
+  tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Outcome, type CountedPart, type DeviceOption, type GameState, type Options, type Point, type SpellOption, type Victim, type World,
 } from '@fukuro/rules'
 import { coats, coatsAgainst, delayTargets, keyOf, kit, steeredBy, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays, Point2 } from '@fukuro/render'
@@ -187,6 +187,7 @@ export class Commander<B extends Board = Session> {
     if (armed) this.arm(armed)
     else switch (shortcut.kind) {
       case 'order': this.order(shortcut.order === 'escape' || shortcut.order === 'escape-all' ? { type: 'escape', actor, all: shortcut.order === 'escape-all' } : shortcut.order === 'total-defense' || shortcut.order === 'search' ? { type: shortcut.order, actor } : { type: 'ready', actor, trigger: shortcut.order }); break
+      case 'ready': this.order({ type: 'ready', actor, reaction: shortcut.reaction }); break
       case 'spell': {
         const { spell, book, level } = shortcut
         this.order({ type: 'cast', actor, book, spell, level, defensive: this.defensive })
@@ -209,7 +210,7 @@ export class Commander<B extends Board = Session> {
       case 'spell': return { kind: 'spell', spell: shortcut.spell, book: shortcut.book, level: shortcut.level }
       case 'action': return { kind: 'action', action: shortcut.action }
       case 'device': return { kind: 'device', base: shortcut.base }
-      case 'order': case 'potion': return null
+      case 'order': case 'ready': case 'potion': return null
       default: return { kind: shortcut.kind }
     }
   }
@@ -252,7 +253,7 @@ export class Commander<B extends Board = Session> {
   aims({ shortcut, on }: Ability): boolean {
     const aimless = (id: string) => this.session.content.action(id).target.kind === 'self'
     switch (shortcut.kind) {
-      case 'order': case 'potion': return false
+      case 'order': case 'ready': case 'potion': return false
       case 'spell': return !aimless(shortcut.spell)
       case 'action': return on === null && !aimless(shortcut.action)
       case 'device': return !aimless(this.session.content.item(shortcut.base).use!)
@@ -654,6 +655,13 @@ export class Commander<B extends Board = Session> {
 
   // ---- what to show ----
 
+  #considered: string | null = null
+  /** Somebody whose reaction the player is thinking about. */
+  consider(id: string | null): void {
+    if (id === this.#considered) return
+    this.#considered = id
+    this.#changed()
+  }
   overlays(stepping = false): Overlays {
     const { state, shown } = this.session.snapshot
     const zones = Object.values(shown.zones).flatMap((zone) => zone.squares)
@@ -662,6 +670,12 @@ export class Commander<B extends Board = Session> {
     // Large blows from afar show where they will strike.
     const danger = this.work.flatMap((work) => work.squares)
     const current = shown.encounter && shown.encounter.winner === null ? currentActor(shown.encounter) : null
+    // The fight waits for an answer: light on whoever could do something, a mark on all it is about.
+    const { question } = this.session.snapshot
+    if (question?.offers) {
+      const { cause, victims } = question.about as unknown as { cause: string | null; victims: Victim[] }
+      return { active: this.#considered ?? question.decider, squares: { zone: zones, found, danger }, marked: [...(cause ? [cause] : []), ...victims.map((v) => v.who)], raised }
+    }
     if (!options || !actor) return { active: current, squares: { zone: zones, found, danger }, raised }
     const squares: NonNullable<Overlays['squares']> = { zone: zones, found, danger }
     const result: Overlays = { active: actor, squares, marked: [], raised }

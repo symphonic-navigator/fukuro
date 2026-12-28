@@ -7,11 +7,11 @@ import type { Commander } from './commander.ts'
 import { BestiaryDesk } from './bestiary.ts'
 import { SpellDesk } from './spells.ts'
 
-export const PAGES = ['hero', 'level', 'portrait', 'gear', 'skills', 'spells', 'bestiary'] as const
+export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'skills', 'spells', 'bestiary'] as const
 /** One of ours, or a page that the game brings. */
 export type PageId = (typeof PAGES)[number] | (string & {})
 /** Pages behind the one of the hero. From there a step back leads to it. */
-export const isBehind = (page: PageId | null | undefined): boolean => page === 'level' || page === 'portrait'
+export const isBehind = (page: PageId | null | undefined): boolean => page === 'level' || page === 'portrait' || page === 'reactions'
 /** `party` chooses a hero, `orders` tells all of them what to do. */
 export type WheelKind = 'party' | 'orders' | 'menu'
 /** So many places a wheel has. */
@@ -69,6 +69,8 @@ export class Desk {
   readonly spells: SpellDesk
   /** Whom the party has met, and looking closely at somebody in a fight. */
   readonly bestiary: BestiaryDesk
+  /** The page of reactions is about everybody, and not only about whoever is selected. */
+  everybody = false
   /** What the pages show closely. */
   chosen: string | null = null
   /** What somebody has clicked: the pages go back to it when the mouse points at nothing. */
@@ -580,6 +582,7 @@ export class Desk {
     this.page = page
     this.chosen = chosen
     this.marked = null
+    this.everybody = false
     this.pack = { ...this.pack, picks: [], asking: null, more: false }
     this.#shutBar()
     // A page of the game may be closed next time.
@@ -652,8 +655,8 @@ export class Desk {
     this.#changed()
   }
 }
-const nameOf = (s: Shortcut, content: { action(id: string): { name: string }; item(id: string): { name: string } }): string => {
+const nameOf = (s: Shortcut, content: { reaction(id: string): { name: string }; action(id: string): { name: string }; item(id: string): { name: string } }): string => {
   try {
-    return s.kind === 'spell' ? content.action(s.spell).name : s.kind === 'action' ? content.action(s.action).name : s.kind === 'potion' || s.kind === 'device' ? content.item(s.base).name : s.kind === 'attack' ? 'Attack' : s.kind
+    return s.kind === 'ready' ? content.reaction(s.reaction).name : s.kind === 'spell' ? content.action(s.spell).name : s.kind === 'action' ? content.action(s.action).name : s.kind === 'potion' || s.kind === 'device' ? content.item(s.base).name : s.kind === 'attack' ? 'Attack' : s.kind
   } catch { return 'Unknown' }
 }

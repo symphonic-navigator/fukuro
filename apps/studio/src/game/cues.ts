@@ -92,6 +92,14 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
           else effect(event.actor, action, event.targets, event.squares)
           break
         }
+        case 'reacted': if (event.cost !== 'opportunity' && event.cost !== 'readied') add(word(event.who, event.name, 'info')); break
+        case 'countered': {
+          const color = colorOfAction(content.action(event.with), content)
+          add({ type: 'cast', who: event.by, color })
+          add({ type: 'projectile', from: event.by, to: event.caster, look: 'orb', color })
+          add({ type: 'flash', who: event.caster, color }, word(event.caster, 'countered', after.creatures[event.caster]?.side === 'heroes' ? 'harm' : 'good'))
+          break
+        }
         case 'operated': add({ type: 'turn', who: event.who, to: placeOf(event.thing) }, word(event.who, event.name, 'info')); break
         case 'smashed': add({ type: 'turn', who: event.who, to: placeOf(event.thing) }); add({ type: 'cast', who: event.who, color: '#d8c7a0', at: placeOf(event.thing) }, word(event.who, event.hit ? event.amount > 0 ? `${event.amount}` : 'no scratch' : 'miss', event.hit && event.amount > 0 ? 'good' : 'miss')); break
         case 'broken': add({ type: 'burst', squares: after.encounter?.fixtures[event.thing]?.squares ?? [], color: '#c9a36a', ...high(after.encounter?.fixtures[event.thing]?.squares ?? []) }); break

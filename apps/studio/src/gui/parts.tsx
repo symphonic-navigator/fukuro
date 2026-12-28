@@ -58,7 +58,7 @@ const forMouse = (hints: Hint[]): Hint[] => hints.filter((h) => !['a', 'left-sti
 /** The bottom of every screen: what the buttons do, of whatever the player holds. */
 export function Foot({ studio, children, plain = false, silent = plain }: { studio: Studio; children?: ReactNode; /** Without the shade below it, inside a frame. */ plain?: boolean; /** Does not say what the light is on: that stands somewhere else already. */ silent?: boolean }) {
   const { pad, press } = studio
-  const open = pad.hud || document.querySelector('[data-ui-window]') !== null
+  const open = pad.hud || document.querySelector('[data-ui-window]') !== null || (Boolean(studio.session?.snapshot.question?.offers) && !studio.desk?.page)
   // While somebody walks around or fights, the keyboard has keys of its own.
   const keys = pad.active || open || studio.desk?.wheel ? null : studio.tale && !studio.tale.fighting ? WORLD_KEYS : FIGHT_KEYS
   return (

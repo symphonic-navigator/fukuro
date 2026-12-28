@@ -16,7 +16,7 @@ function waysToCast(w: World, self: string, spells: readonly string[], against: 
 }
 const priceOf = (w: World, { spell, left, level }: CastOption): string => {
   const { name } = w.content.action(spell)
-  return Number.isFinite(left) ? `One ${name}, level ${level}, of ${left} left` : name
+  return Number.isFinite(left) ? `${name} of level ${level}, ${left} left` : name
 }
 
 export const REACTIONS: AnyHandler[] = [

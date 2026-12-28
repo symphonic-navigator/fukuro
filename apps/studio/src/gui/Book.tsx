@@ -11,6 +11,7 @@ import CAMP from '../parts/camp.tsx'
 import GEAR from '../parts/gear.tsx'
 import JOURNAL from '../parts/journal.tsx'
 import MAP from '../parts/map.tsx'
+import REACTIONS from '../parts/reactions.tsx'
 import SKILLS from '../parts/skills.tsx'
 import SPELLS from '../parts/spells.tsx'
 import { HeldItem } from '../ui/item.tsx'
@@ -30,8 +31,10 @@ export function Book({ studio }: { studio: Studio }) {
   if (!chapter || !id || !studio.session!.snapshot.shown.creatures[id]) return null
   const { type } = studio.pad
   const shown = chaptersOf(studio)
-  const own = studio.parts.find((it) => it.id === chapter)
-  const ours = PARTS[chapter as EngineChapter] as Part | undefined
+  // A page behind the one of the hero can be a part too.
+  const behind = desk.page === 'reactions' ? REACTIONS as unknown as Part : null
+  const own = studio.parts.find((it) => it.id === (behind?.id ?? chapter))
+  const ours = behind ?? (PARTS[chapter as EngineChapter] as Part | undefined)
   const View = VIEWS[chapter as EngineChapter]
   const usual = ours ? <PartPage studio={studio} id={id} part={ours} /> : View && <View studio={studio} id={id} />
   const key = `${chapter} ${desk.page}`
@@ -43,7 +46,7 @@ export function Book({ studio }: { studio: Studio }) {
         <span><Cap name="rb" type={type} /></span>
         <button type="button" tabIndex={-1} className="g-close" aria-label="Close" title="Close (Esc)" onClick={() => goTo(studio, null)}>×</button>
       </nav>}
-      <Frame kind="big" className="g-book-frame" data-raised={chapter === 'skills' || undefined}><Fragment key={key}>{own && !isBehind(desk.page) ? <PartPage studio={studio} id={id} part={own} instead={usual} /> : usual}</Fragment></Frame>
+      <Frame kind="big" className="g-book-frame" data-raised={chapter === 'skills' || undefined}><Fragment key={key}>{own && (behind || !isBehind(desk.page)) ? <PartPage studio={studio} id={id} part={own} instead={usual} /> : usual}</Fragment></Frame>
       {chapter === 'skills' && <SkillsBar studio={studio} id={id} />}
       <HeldItem desk={desk} />
     </div>

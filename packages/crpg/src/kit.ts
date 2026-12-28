@@ -1,5 +1,5 @@
 // Everything a creature can do, as one list with one form, for skill bars, books and whoever else wants to offer it.
-import { currentActor, look, needsSquares, newTurn, onlyInFight, optionsFor, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
+import { currentActor, look, needsSquares, newTurn, onlyInFight, optionsFor, READIED_ATTACK, reactionsOf, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
 import { z } from 'zod'
 
 const MANEUVERS = ['charge', 'step', 'withdraw', 'trip', 'disarm', 'bull-rush', 'delay'] as const
@@ -11,6 +11,7 @@ export const ShortcutSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('full-attack'), style: z.array(z.string()) }),
   z.strictObject({ kind: z.enum(MANEUVERS) }),
   z.strictObject({ kind: z.literal('order'), order: z.enum(ORDERS) }),
+  z.strictObject({ kind: z.literal('ready'), reaction: z.string() }),
   z.strictObject({ kind: z.literal('spell'), book: z.string(), spell: z.string(), level: z.number().int() }),
   z.strictObject({ kind: z.literal('action'), action: z.string() }),
   z.strictObject({ kind: z.literal('potion'), base: z.string() }),
@@ -68,7 +69,7 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   // Turns that have ended leave nothing behind that says what the next one brings.
   const running = currentActor(encounter) === id || encounter.waiting.includes(id)
   const seen = running ? state : { ...state, encounter: { ...encounter, turns: { ...encounter.turns, [id]: look(state, content, (w) => newTurn(w, id, encounter.surprise)) } } }
-  const o = look(seen, content, (w) => optionsFor(w, id))
+  const { o, waits } = look(seen, content, (w) => ({ o: optionsFor(w, id), waits: reactionsOf(w, id).filter((r) => r.cost === 'readied' && r.id !== READIED_ATTACK) }))
   const abilities: Ability[] = []
   const add = (group: Group, shortcut: Shortcut, name: string, text: string, cost: Cost, problem: string | null, more: Partial<Ability> = {}) =>
     abilities.push({ key: keyOf(shortcut), shortcut, group, name, text, cost, problem, left: null, on: null, range: 0, action: null, weapon: null, item: null, spell: null, ...more })
@@ -94,6 +95,8 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   add('tactic', { kind: 'order', order: 'enemy-approaches' }, 'Strike who comes close', 'Wait with an attack until an enemy comes into reach. Ends the turn.', 'standard', o.totalDefense)
   add('tactic', { kind: 'order', order: 'enemy-casts' }, 'Strike who casts', 'Wait with an attack until an enemy in reach casts a spell. Ends the turn.', 'standard', o.totalDefense)
   add('tactic', { kind: 'order', order: 'enemy-attacks' }, 'Strike who attacks', 'Wait with an attack until an enemy in reach attacks. Ends the turn.', 'standard', o.totalDefense)
+  // What the rulebook wants readied, such as a counterspell.
+  for (const r of waits) add('tactic', { kind: 'ready', reaction: r.id }, `Wait: ${r.name}`, `${r.text} Ends the turn.`, 'standard', o.totalDefense)
   add('tactic', { kind: 'order', order: 'escape' }, 'Leave the fight', 'Get away, and stay out of it until it is over. No enemy may be near.', 'free', o.escape)
   add('tactic', { kind: 'order', order: 'escape-all' }, 'Flee together', 'Everybody who still stands gets away, and the fight is over. Those who lie on the ground are carried off with an injury.', 'free', o.escapeAll)
   add('tactic', { kind: 'order', order: 'search' }, 'Search', 'Look for hidden things within 10 feet.', 'move', o.search)

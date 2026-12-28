@@ -249,6 +249,27 @@ export interface Ware extends Thing {
 }
 /** Money before and after. `short`: there is not enough of it. */
 export interface Sum { now: string; then: string; same: boolean; short: boolean }
+/** Something somebody can do out of their turn. */
+export interface ReactionRow {
+  id: string
+  name: string
+  text: string
+  glyph: string
+  /** What has to happen: "An enemy casts a spell". */
+  when: string
+  /** What it takes. */
+  costs: string
+  /** What happens then: nothing, a question, or the deed itself. */
+  mode: 'never' | 'ask' | 'always'
+  /** Only from there on: "Against", "level 2 and up". Null: always. */
+  limit: { name: string; value: string } | null
+  /** The hero has something of their own here. */
+  own: boolean
+  /** What counts for everybody, in words: "Ask, against level 2 and up". */
+  usual: string
+  /** Heroes who have something of their own, and what. Only on the page of everybody. */
+  apart: readonly { id: string; name: string; words: string }[]
+}
 /** What a page shows and what it can do, ready-made. A page that is not listed gets none of its own yet. */
 export interface Pages {
   /** What one knows of quests. `chosen` is the quest that is read. */
@@ -530,6 +551,28 @@ export interface Pages {
       pin(key: string): void
       /** The player has read it: it is no longer new. */
       read(key: string): void
+    }
+  }
+  /** Whether the heroes react by themselves, ask, or let it be. It lies behind the page of the hero. `chosen` is the reaction that is looked at. */
+  reactions: {
+    data: {
+      /** The ID of the hero, or null: everybody. */
+      who: string | null
+      name: string
+      reactions: readonly ReactionRow[]
+      /** What is looked at, or null: there is none. */
+      now: ReactionRow | null
+    }
+    orders: {
+      /** Turns to a hero, or with null to everybody. */
+      about(who: string | null): void
+      /** The next one of these. */
+      turnWho(by: 1 | -1): void
+      set(reaction: string, mode: 'never' | 'ask' | 'always'): void
+      turnMode(reaction: string, by: 1 | -1): void
+      turnLimit(reaction: string, by: 1 | -1): void
+      /** Like everybody again. */
+      reset(reaction: string): void
     }
   }
   /** Who comes along, and the night. */
