@@ -37,6 +37,8 @@ export const definitions: object[] = [
   { id: 'feature.reroll', name: 'Second Chance', kind: 'feat', resources: { luck: { max: 1, per: 'rest' } }, on: { 'roll.after': { handler: 'offer-reroll' } } },
   { id: 'feature.bony', name: 'Bony', kind: 'monster-ability', reductions: [{ amount: 5, bypass: ['bludgeoning'] }], rules: [{ rule: 'dies-at-zero', set: true }] },
   { id: 'feature.fireproof', name: 'Fireproof', kind: 'monster-ability', modifiers: [{ stat: 'resist.fire', value: 5 }] },
+  { id: 'feature.stoked', name: 'Stoked', kind: 'monster-ability', rules: [{ rule: 'heals-from.fire', set: 3 }] },
+  { id: 'feature.unliving', name: 'Unliving', kind: 'monster-ability', rules: [{ rule: 'heals-from-negative', set: true }] },
   { id: 'feature.echo', name: 'Echo', kind: 'condition', on: { 'damage.dealt': { as: 'target', handler: 'echo' } } },
   { id: 'creature.brute', name: 'Brute', cr: 1, type: 'humanoid', subtypes: ['orc'], alignment: 'CE', size: 'medium', speed: 30, scores, hitDice: 2, hitDie: 8, bab: 1, saves: { fort: 3, ref: 0, will: 0 }, features: ['feature.trained'], equipment: [{ item: 'item.sword' }] },
   { id: 'creature.giant', name: 'Giant', cr: 3, type: 'giant', alignment: 'CE', size: 'large', speed: 40, scores: { ...scores, str: 20 }, hitDice: 4, hitDie: 8, bab: 3, saves: { fort: 4, ref: 1, will: 1 }, naturalArmor: 5, attacks: [{ name: 'Slam', damage: '1d6', types: ['bludgeoning'] }] },

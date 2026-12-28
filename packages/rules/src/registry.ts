@@ -104,6 +104,7 @@ export const RULES: Record<string, RuleInfo> = {
   'death-threshold': { default: true, doc: 'False: does not die from damage.' },
   'fights-below-zero': { default: false, doc: 'True: stays conscious below 0 hit points (but still dies at the usual point).' },
   'dies-at-zero': { default: false, doc: 'True: destroyed at 0 hit points (undead, constructs).' },
+  'heals-from.': { default: 0, doc: 'Damage of this type heals instead: one hit point for so many points. 1 heals in full, 3 a third. Such as heals-from.fire.' },
   'heals-from-negative': { default: false, doc: 'True: negative energy heals and positive energy hurts.' },
   'spell-failure': { default: true, doc: 'False: armor does not disturb arcane spells.' },
   'spells-provoke-concentration': { default: true, doc: 'False: never needs to concentrate.' },

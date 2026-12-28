@@ -574,6 +574,9 @@ export class Tale {
   }
   /** Is this what waits for a click? */
   isReady(ability: Ability): boolean { return this.deed ? this.deed.ability.key === ability.key : this.armed && ability.shortcut.kind === 'attack' && ability.shortcut.hand === 'main-hand' && !ability.shortcut.thrown }
+  get aims(): boolean { return this.deed !== null || this.armed }
+  /** Hears what a hero has done from their bar. */
+  did: ((who: string, what: Ability['shortcut']) => void) | null = null
   /** Another hero is meant from now on. */
   forgetDeed(): void { this.deed = null }
   /** Enough are chosen, although there could be more. */
@@ -593,6 +596,7 @@ export class Tale {
     this.#sync()
     const done = doDeed(this.game.world, this.deps, who, ability.shortcut, targets)
     if (!done.ok) return this.#complain(`${ability.name}: ${done.because}`)
+    this.did?.(who, ability.shortcut)
     const events = done.events.flatMap((e) => (e.type === 'rules' ? [e.event] : []))
     const other = targets.find((id) => id !== who)
     if (other) this.#face(who, this.places[other]!)
@@ -627,6 +631,7 @@ export class Tale {
       if (this.deed.chosen.length >= this.deed.count) return this.#carryOut(this.deed.who, this.deed.ability, this.deed.chosen)
       return this.#o.changed()
     }
+    if (aim.do === 'attack' && this.armed && this.leader) this.did?.(this.leader, { kind: 'attack', hand: 'main-hand', thrown: false })
     this.armed = false
     this.offer = null
     const { ground } = this.deps

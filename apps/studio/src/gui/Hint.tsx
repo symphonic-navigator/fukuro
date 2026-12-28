@@ -44,6 +44,7 @@ export function PointerHint({ studio, hint }: { studio: Studio; hint: Hint | nul
         <p>{hint.title}{hint.chance !== undefined && <span className="g-good">{hint.chance}%</span>}</p>
         {hint.problem && <p className="g-bad">{hint.problem}</p>}
         {hint.lines.map((line, i) => <p key={i} className="g-soft">{line}</p>)}
+        {hint.warning && <p className="g-bad">{hint.warning}</p>}
       </>}
     </div>
   )
@@ -61,6 +62,7 @@ export function AimCard({ studio, hint, id }: { studio: Studio; hint: Hint; id: 
       {hint.problem && <p className="g-bad">{hint.problem.charAt(0).toUpperCase() + hint.problem.slice(1)}</p>}
       {hint.chance !== undefined && hint.coats && <CoatedDie coats={hint.coats} chance={hint.chance} />}
       {hint.lines.map((line, i) => <p key={i} className="g-soft">{line}</p>)}
+      {hint.warning && <p className="g-bad">{hint.warning}</p>}
       {hint.sums.length > 0 && <div className="sums">{hint.sums.map((s) => <p key={s.title}><b>{s.title}:</b> {s.parts.filter((it) => it.counts).map((it) => `${it.label} ${signed(it.value)}`).join(', ')}</p>)}</div>}
     </Frame>
   )

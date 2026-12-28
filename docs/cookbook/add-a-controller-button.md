@@ -41,7 +41,7 @@ Use this when a button should do something new, or when a new page or dialog nee
    In React `ref={hears({ 'ui-mark': (on) => … })}` listens to them, and `{...picking}` with `if (picks(event)) return` in the click lets the mouse (right button, Ctrl, Shift) and a finger (long touch) mark too. `ItemSlot` does all of it with `onMark` and `onMany`. `gui/Sieve.tsx` is the line for kinds and order, `gui/Asking.tsx` has the questions `Choose` and `Dial`.
 
    Elements with `role="tab"` in a dialog are turned with LB and RB, without any more markup.
-2. For the road or a fight, decide where it counts. Each place has a method in `pilot.ts` that returns a layer: `#roam`, `#table` (a fight), `#bar`, `#page`, `#mapped`, `#goods`, `#talk`, `#buttons`, `#editing`. Layers lie on each other; the topmost one that knows a button wins.
+2. For the road or a fight, decide where it counts. Each place has a method in `pilot.ts` that returns a layer: `#roam`, `#table` (a fight), `#bar` (the light is in the action bar), `#changing` (the book above the bar), `#page`, `#mapped`, `#goods`, `#talk`, `#buttons`, `#editing`. Layers lie on each other; the topmost one that knows a button wins.
 3. Add the deed. `words` appear in the line at the bottom, `run` happens on the press:
 
    <!-- from: apps/studio/src/pad/pilot.ts -->
@@ -72,7 +72,7 @@ Use this when a button should do something new, or when a new page or dialog nee
 
 ## Pitfalls
 
-- A button means the same everywhere: A does, B goes back, X is the second deed, in a list "this one as well", Y ends or sends off, in a list "all of it together", on the cross down sneaks, left points and the rest goes to the row of skills, shoulders turn pages, triggers go from hero to hero, and held they open a wheel: left the party, right the menu. Don't break that for a single screen.
+- A button means the same everywhere: A does, B goes back, X is the second deed, in a list "this one as well", Y ends or sends off, in a list "all of it together", X opens the action bar and held does the last skill again, on the road down on the cross sneaks and left points, in a fight the cross goes to the target that way, shoulders go to the next one, turn pages, and in the bar go on by four, triggers go from hero to hero, and held they open a wheel: left the party, right the menu. Don't break that for a single screen.
 - `run` and `hold` on the same button must not harm each other: whoever lets go too early gets `run`.
 - The tables are built anew in every frame. Keep them free of slow work.
 - A list that can run empty needs something the light can stay on, as `data-bare` in `gui/Goods.tsx`. Otherwise it jumps to the closest button, and the next A does something nobody meant.
