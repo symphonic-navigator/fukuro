@@ -41,7 +41,7 @@ export function personOf(look: Readonly<Record<string, unknown>>, id: PersonId):
   const clothes = oneOf(CLOTHES, look['clothes'], usualClothes)
   const usual = CLOTHES.find((it) => it.id === clothes) ?? CLOTHES[0]
   return {
-    start, shape: readShape(look['shape'], start), clothes, hair: oneOf(PERSON_HAIR, look['style'], usualHair),
+    start, shape: readShape(look['shape'], start), clothes, hair: oneOf(PERSON_HAIR, look['style'], usualHair), expression: text(look['expression'], 'calm'),
     iris: text(look['iris'], 'plain'), pupil: text(look['pupil'], 'round'),
     colors: { skin: text(look['skin'], '#e0ab88'), eyes: text(look['eyes'], EYES[2]), otherEye: text(look['otherEye'], text(look['eyes'], EYES[2])), hair: text(look['brows'], text(look['hair'], '#6b3a1e')), main: text(look['cloth'], usual.main), second: text(look['trim'], usual.second) },
     beard: BEARDS.some((it) => it.id === look['beardStyle']) ? look['beardStyle'] as string : null,

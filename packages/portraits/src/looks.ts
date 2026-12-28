@@ -1,5 +1,5 @@
 // Looks: the same face in another state. Painted from the first picture, so that it stays the same person.
-import type { Portrait } from './portrait.ts'
+import type { DefaultPortrait, Portrait } from './portrait.ts'
 
 /** What a look can depend on. */
 export interface Condition { /** Share of the hit points that is left. */ health: number; /** Looks that something else asks for, such as where the hero leans to. The first one counts most. */ asked?: readonly string[] }
@@ -18,6 +18,11 @@ export const LOOKS: Look[] = [
   { id: 'older', name: 'Years later', words: 'Now twenty-five years older: grey in the hair, deep lines, old scars faded, the armor or clothing worn from long use, calm eyes that have seen much.' },
 ]
 export const lookNamed = (id: string): Look | undefined => LOOKS.find((l) => l.id === id)
+
+/** The face of somebody who is badly hurt, in a default portrait. */
+export const HURT = 'hurt'
+/** The expression that a default portrait shows: wounds come by themselves, as they do in painted ones. */
+export const expressionNow = ({ expression = 'calm' }: DefaultPortrait, { health }: Condition): string => (lookNamed('wounded')!.when!({ health }) ? HURT : expression)
 
 /** The picture to show. What the player has chosen comes first, then what the hero has become, then what comes by itself. */
 export function pictureNow({ picture, looks = {}, wearing }: Portrait, condition: Condition): string {

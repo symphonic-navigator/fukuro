@@ -5,8 +5,10 @@ import type { LevelUp } from '@fukuro/rules'
 import type { Press } from '@fukuro/ui'
 import type { Commander } from './commander.ts'
 
-export const PAGES = ['hero', 'level', 'gear', 'skills'] as const
+export const PAGES = ['hero', 'level', 'portrait', 'gear', 'skills'] as const
 export type PageId = (typeof PAGES)[number]
+/** Pages behind the one of the hero. From there a step back leads to it. */
+export const isBehind = (page: PageId | null | undefined): boolean => page === 'level' || page === 'portrait'
 /** `party` chooses a hero, `orders` tells all of them what to do. */
 export type WheelKind = 'party' | 'orders' | 'menu' | 'skills'
 export { WHEEL_SIZE } from '@fukuro/crpg'
@@ -293,7 +295,7 @@ export class Desk {
     this.chosen = chosen
     this.marked = null
     this.pack = { ...this.pack, picks: [], asking: null, more: false }
-    if (page !== 'level') this.#last = page
+    if (!isBehind(page)) this.#last = page
     this.#changed()
   }
   toggle(page?: PageId): void {

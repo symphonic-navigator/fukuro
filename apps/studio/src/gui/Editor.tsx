@@ -3,21 +3,23 @@
 import { heroVoices, takesOf } from '@fukuro/assets-heroes'
 import { BODY, FACE, type Slider } from '@fukuro/body'
 import { ABILITIES, ABILITY_NAMES, look, looksOf, picksOf } from '@fukuro/rules'
-import { Cap, Choice, Frame, Glyph, Plank, Portrait, Row, Slide, toUi, type GlyphName } from '@fukuro/ui'
+import { Cap, Choice, Frame, Glyph, Plank, Row, Slide, toUi, type GlyphName } from '@fukuro/ui'
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { BEARD_STYLES, CLOTHS, EYES, FIGURES, HAIRS, HIGHEST, IRIS_KINDS, LONGEST_NAME, LOWEST, OUTFITS, PUPIL_KINDS, SKINS, STYLES, TRIMS, type Making } from '../game/making.ts'
+import { lookOf } from '../game/looks.ts'
 import { faceOf, symbolOfClass } from '../game/symbols.ts'
 import { playFile } from '../sound.ts'
-import { content, type Studio } from '../studio.ts'
+import { content, type Sitter, type Studio } from '../studio.ts'
 import { signed } from '../ui/parts.tsx'
-import { PortraitWindow } from '../ui/PortraitWindow.tsx'
+import { after } from './after.ts'
+import { Colors } from './Colors.tsx'
 import { Foot } from './parts.tsx'
+import { PhotoStudio } from './PhotoStudio.tsx'
 import { Gui } from './World.tsx'
 
-const TABS: { id: 'looks' | 'face' | 'body' | 'calling' | 'scores' | 'name'; name: string; glyph: GlyphName; near?: 'face' | 'body' }[] = [{ id: 'looks', name: 'Looks', glyph: 'mirror' }, { id: 'face', name: 'Face', glyph: 'head', near: 'face' }, { id: 'body', name: 'Body', glyph: 'person', near: 'body' }, { id: 'calling', name: 'Calling', glyph: 'star', near: 'body' }, { id: 'scores', name: 'Scores', glyph: 'power' }, { id: 'name', name: 'Name', glyph: 'scroll' }]
+const TABS: { id: 'looks' | 'face' | 'body' | 'calling' | 'scores' | 'portrait' | 'name'; name: string; glyph: GlyphName; near?: 'face' | 'body' }[] = [{ id: 'looks', name: 'Looks', glyph: 'mirror' }, { id: 'face', name: 'Face', glyph: 'head', near: 'face' }, { id: 'body', name: 'Body', glyph: 'person', near: 'body' }, { id: 'calling', name: 'Calling', glyph: 'star', near: 'body' }, { id: 'scores', name: 'Scores', glyph: 'power' }, { id: 'portrait', name: 'Portrait', glyph: 'camera' }, { id: 'name', name: 'Name', glyph: 'scroll' }]
 const BOARD = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ-']
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
-const after = <T,>(list: readonly T[], now: T, by: 1 | -1): T => list[(Math.max(0, list.indexOf(now)) + by + list.length) % list.length]!
 interface PageProps { studio: Studio; making: Making }
 
 export function Editor({ studio, making }: PageProps) {
@@ -39,6 +41,8 @@ export function Editor({ studio, making }: PageProps) {
     return () => { watch.disconnect(); removeEventListener('resize', cover) }
   }, [studio])
   const drag = (event: PointerEvent<HTMLDivElement>) => { if (event.buttons) studio.turnHero(event.movementX * 0.01) }
+  /** Where the photo hangs, in front of the hero. */
+  const [place, setPlace] = useState<HTMLElement | null>(null)
   const { wrong, choice, now } = making
   const { type } = studio.pad
   return (
@@ -47,12 +51,13 @@ export function Editor({ studio, making }: PageProps) {
         onCancel={(event) => { if (event.target !== dialog.current) return; event.preventDefault(); making.cancel() }}
         onClose={(event) => { if (event.target === dialog.current && dialog.current?.isConnected) dialog.current.showModal() }}>
         <div className="g-editor-view" onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)} onPointerMove={drag} />
+        {tab === 'portrait' && <div className="g-editor-photo" ref={setPlace} />}
         <p className="g-editor-name">{choice.name.trim() || 'No name yet'}<small>{now.name}</small></p>
-        <div className="g-editor-turn" data-ui-skip>
+        {tab !== 'portrait' && <div className="g-editor-turn" data-ui-skip>
           <button type="button" className="btn" aria-label="Turn left" title="Turn left" onClick={() => studio.turnHero(-0.5)}>↶</button>
           <button type="button" className="btn" aria-pressed={making.near === 'face'} onClick={() => making.lookAt(making.near === 'face' ? 'body' : 'face')}>{making.near === 'face' ? 'Whole figure' : 'Face'}</button>
           <button type="button" className="btn" aria-label="Turn right" title="Turn right" onClick={() => studio.turnHero(0.5)}>↷</button>
-        </div>
+        </div>}
         <Frame kind="big" className="g-editor-frame" ref={frame}>
           <nav className="g-tabs" role="tablist" data-ui-skip>
             <Cap name="lb" type={type} />
@@ -60,7 +65,7 @@ export function Editor({ studio, making }: PageProps) {
             <Cap name="rb" type={type} />
           </nav>
           <div className="g-sheet" role="tabpanel" key={tab}>
-            {tab === 'looks' ? <Looks studio={studio} making={making} /> : tab === 'face' ? <Face studio={studio} making={making} /> : tab === 'body' ? <Body studio={studio} making={making} /> : tab === 'calling' ? <Callings studio={studio} making={making} /> : tab === 'scores' ? <Scores studio={studio} making={making} /> : <Name studio={studio} making={making} />}
+            {tab === 'looks' ? <Looks studio={studio} making={making} /> : tab === 'face' ? <Face studio={studio} making={making} /> : tab === 'body' ? <Body studio={studio} making={making} /> : tab === 'calling' ? <Callings studio={studio} making={making} /> : tab === 'scores' ? <Scores studio={studio} making={making} /> : tab === 'portrait' ? <Photo studio={studio} making={making} place={place} /> : <Name studio={studio} making={making} />}
           </div>
           <div className="g-editor-end">
             {wrong && <p role="status" className="g-bad">{wrong}</p>}
@@ -142,18 +147,6 @@ function Body({ making }: PageProps) {
     </>
   )
 }
-/** Swatches, and one more for a color of one's own. */
-function Colors({ name, colors, value, near, turn, onPick }: { name: string; colors: readonly string[]; value: string; near: 'body' | 'face'; turn: (near: 'body' | 'face', change: (by: 1 | -1) => void) => (by: 1 | -1) => void; onPick: (color: string) => void }) {
-  const own = !colors.includes(value)
-  return (
-    <Choice name={name} aria-valuetext={own ? 'A color of your own' : value === '' ? 'The same' : `${colors.indexOf(value) + 1} of ${colors.length}`} turn={turn(near, (by) => onPick(own ? colors.at(by < 0 ? -1 : 0)! : after(colors, value, by)))}>
-      <span className="g-swatches" onClick={(event) => event.stopPropagation()}>
-        {colors.map((color) => <i key={color} {...(color ? { style: { background: color } } : { 'data-same': '', title: 'The same' })} data-on={value === color || undefined} onClick={() => turn(near, () => onPick(color))(1)} />)}
-        <label data-on={own || undefined} title="A color of your own" style={own ? { background: value } : undefined}><input type="color" tabIndex={-1} data-ui-skip value={value || '#888888'} aria-label={`${name}: a color of your own`} onChange={(event) => onPick(event.target.value)} />{!own && '+'}</label>
-      </span>
-    </Choice>
-  )
-}
 function Callings({ making }: PageProps) {
   const { kinds, now } = making
   return kinds.map((kind) => (
@@ -183,13 +176,17 @@ function Scores({ making }: PageProps) {
     </>
   )
 }
-function Name({ studio, making }: PageProps) {
-  const { choice, now } = making
-  const [painting, setPainting] = useState(false)
-  const { state, ids } = making.prepared
-  const id = ids[making.key]!
-  const face = look(state, content, (w) => faceOf(w, id))
+/** The hero as whoever takes pictures sees them. */
+function sitting({ prepared: { state, ids }, key }: Making): Sitter {
+  const id = ids[key]!
+  return look(state, content, (w) => ({ id, look: lookOf(w, id), face: faceOf(w, id), asked: looksOf(state.creatures[id]!, content.leanings) }))
+}
+function Photo({ studio, making, place }: PageProps & { place: HTMLElement | null }) {
   const entry = making.scene.creatures.find((c) => c.key === making.key)!
+  return <PhotoStudio studio={studio} sitter={sitting(making)} name={entry.hero!.name} kin={`${content.ancestry(entry.hero!.ancestry).name} ${making.now.name}`} value={making.choice.portrait} character={entry} place={place} onChange={(portrait) => making.set({ portrait })} />
+}
+function Name({ studio, making }: PageProps) {
+  const { choice } = making
   const voices = heroVoices()
   // Whoever has keys writes; with a controller the letters are picked.
   const picks = studio.pad.active && !studio.pad.keys
@@ -211,16 +208,8 @@ function Name({ studio, making }: PageProps) {
         )}
       </div>
       {voices.length > 0 && <Choice name="Voice" value={capital((choice.looks.voice || voices[0]!).slice('hero-'.length))} turn={(by) => say(after(voices, choice.looks.voice, by))} />}
-      <Row className="g-own-face" data-deed="Portrait" onClick={() => setPainting(true)}>
-        <span className="g-face"><Portrait face={face} picture={choice.portrait ? studio.pictureFrom(choice.portrait, 1, false, looksOf(state.creatures[id]!, content.leanings)) : undefined} name="" /></span>
-        <span className="words"><b>{choice.portrait ? 'Another portrait' : 'Give a portrait'}</b><small>Painted, or a picture of your own</small></span>
-      </Row>
       <button type="button" hidden data-ui-key="y" data-ui-words="Another name" onClick={() => making.anotherName()} />
       {picks && <button type="button" hidden data-ui-key="x" data-ui-words="Delete" disabled={choice.name === ''} onClick={() => making.erase()} />}
-      {painting && (
-        <PortraitWindow studio={studio} name={entry.hero!.name} kin={`${content.ancestry(entry.hero!.ancestry).name} ${now.name}`} face={face} portrait={choice.portrait} character={entry}
-          onDone={(portrait) => { making.set({ portrait }); setPainting(false) }} onClose={() => setPainting(false)} />
-      )}
     </>
   )
 }

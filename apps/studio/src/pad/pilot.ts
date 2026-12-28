@@ -4,7 +4,7 @@
 import type { Hit, Stage } from '@fukuro/render'
 import { type Deed, DeedRunner, hintsOf, isField, keyed, KeyPad, markPlace, PadFocus, PadReader, resolve, together, wheelIndex, type Control, type Deeds, type Layer, type PadState, type RawPad } from '@fukuro/ui'
 import { goTo, openChapter, toggle, turnPage, type ChapterId } from '../game/book.ts'
-import { WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
+import { isBehind, WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
 import { pickWheel } from '../game/menu.ts'
 import type { Studio } from '../studio.ts'
 import type { Atlas } from '../story/atlas.ts'
@@ -232,7 +232,7 @@ export class Pilot {
       else if (!openChapter(this.#studio) && !tale?.goods) this.#leave()
     }
     const chapter = openChapter(this.#studio)
-    const page = tale?.goods ? 'goods' : chapter ? `${chapter}${desk?.page === 'level' ? ' level' : ''} ${desk?.selected}` : null
+    const page = tale?.goods ? 'goods' : chapter ? `${chapter}${isBehind(desk?.page) ? ` ${desk!.page}` : ''} ${desk?.selected}` : null
     if (page !== before.page && (page === null || document.querySelector(WINDOW))) {
       const opened = before.page === null || before.page.split(' ')[0] !== page?.split(' ')[0]
       before.page = page
@@ -398,7 +398,7 @@ export class Pilot {
     }
     if (desk.carried) deeds['b'] = { words: 'Put back', run: () => void desk.lay(null) }
     else if (chapter === 'gear' && desk.pack.picks.length > 0) deeds['b'] = { words: 'Drop the marks', run: () => desk.setPack({ picks: [] }) }
-    else if (desk.page === 'level') deeds['b'] = { words: 'Back', run: () => desk.open('hero') }
+    else if (isBehind(desk.page)) deeds['b'] = { words: 'Back', run: () => desk.open('hero') }
     return { name: chapter, deeds, stops: true }
   }
   /** The bag, and what lies beside it. What Y, the right stick and View do stands in the markup. */

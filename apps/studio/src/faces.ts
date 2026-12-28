@@ -1,0 +1,57 @@
+// Default portraits: photos of the figures themselves, for whoever has no painted one. Nothing of them is saved but the wishes; the photo is taken anew when the figure changes.
+import { isPerson } from '@fukuro/assets-heroes'
+import { AROUND, BEHIND, LIGHT, TILT, TURN, ZOOM, type DefaultPortrait } from '@fukuro/portraits'
+import type { FaceShot, Look, Wish } from '@fukuro/render'
+import type { Face } from '@fukuro/ui'
+import type { Snapshots } from './snapshots.ts'
+
+/** How high photos are: on a page of the book, and when one is kept as a picture. */
+export const HIGH = 560
+export const HIGHEST = 1120
+/** Where the face is on every photo, for the small places. */
+export const FACE_FRAME = { x: 0.07, y: 0.045, side: 0.86 }
+
+/** What of a look can be seen on a photo. Weapons, size and movements cannot, so they make no new one. */
+const SEEN = ['asset', 'skin', 'hair', 'brows', 'style', 'beard', 'beardStyle', 'eyes', 'otherEye', 'iris', 'pupil', 'clothes', 'cloth', 'trim', 'shape', 'wings', 'wingColor'] as const
+/** Heaven and hell show in the eyes too. */
+const GROWN = { halo: { grown: 'halo', eyes: '#ffe08a', otherEye: '#ffe08a', iris: 'glowing' }, horns: { grown: 'horns', eyes: '#ff6a2a', otherEye: '#ff6a2a', iris: 'glowing' } } as const
+
+/** Whoever sits in front of the camera. Null for those who have no face to photograph: they are drawn. */
+export function sitterOf(look: Look, expression = 'calm', grown?: Face['grown']): Look | null {
+  if (!isPerson(look.asset)) return null
+  const seen = Object.fromEntries(SEEN.flatMap((key) => (look[key] === undefined || look[key] === null ? [] : [[key, look[key]]])))
+  return { ...seen, ...(grown ? GROWN[grown] : {}), ...(expression === 'calm' ? {} : { expression }), asset: look.asset }
+}
+export const shotOf = ({ turn = TURN.usual, tilt = TILT.usual, zoom = ZOOM.usual, light = {} }: DefaultPortrait, grown?: Face['grown'], high = HIGH): FaceShot =>
+  // Horns and a halo need room above the head.
+  ({ turn, tilt, zoom: zoom * (grown ? 0.88 : 1), light: { around: light.around ?? AROUND.usual, behind: light.behind ?? BEHIND.usual, color: light.color ?? LIGHT }, high })
+
+/** Gives a photo at once if it is there. If not, it is taken, and everybody is told. */
+export class Faces {
+  #snapshots: () => Pick<Snapshots, 'of'>
+  #changed: () => void
+  /** Null: there is none. */
+  #ready = new Map<string, string | null>()
+  #asked = new Set<string>()
+  /** The photo that was there last, so that nobody loses their face while the next one is taken. */
+  #last = new Map<string, string>()
+  constructor(snapshots: () => Pick<Snapshots, 'of'>, changed: () => void) { this.#snapshots = snapshots; this.#changed = changed }
+
+  /** `who`: whose place it is. `next`: what will be wanted soon, such as the wounded face in a fight. */
+  find(who: string, wish: Wish, next?: Wish): string | undefined {
+    const key = JSON.stringify(wish)
+    const ready = this.#ready.get(key)
+    if (ready) this.#last.set(who, ready)
+    if (ready === undefined) this.#ask(key, wish)
+    else if (next) this.#ask(JSON.stringify(next), next)
+    return ready === null ? undefined : ready ?? this.#last.get(who)
+  }
+  #ask(key: string, wish: Wish): void {
+    if (this.#asked.has(key)) return
+    this.#asked.add(key)
+    void this.#snapshots().of(wish, () => true).then((picture) => {
+      this.#ready.set(key, picture)
+      this.#changed()
+    })
+  }
+}

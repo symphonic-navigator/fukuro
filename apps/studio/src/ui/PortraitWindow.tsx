@@ -1,7 +1,7 @@
-// The window for a portrait: a picture of one's own, a painted one, looks, the album, and the card.
+// The window for a painted portrait: a picture of one's own, a painted one, looks, the album, and the card.
 import { fit, LOOKS, modelOf, PAINTERS, resize, STYLES, USUAL_FRAME, wordsFor, wordsToChange, writeCard, type Frame, type Portrait as Likeness } from '@fukuro/portraits'
 import type { SceneCreature } from '@fukuro/crpg'
-import { PartyCard, Portrait, type Face } from '@fukuro/ui'
+import { PartyCard, Portrait, type Face, type Picture } from '@fukuro/ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { blobOf, openPicture, takePart, tooLong, toPng } from '../intake.ts'
 import { canPaint, connectElsewhere, connection, credit, disconnect, giveKey, paint, signIn, type Connection } from '../painter.ts'
@@ -13,8 +13,12 @@ import { Dialog, Field, Pick, Section } from './parts.tsx'
 const dollars = (n: number) => `$${n < 0.1 ? n.toFixed(3).replace(/0$/, '') : n.toFixed(2)}`
 const FILES = 'image/png,image/jpeg,image/webp,image/avif'
 
-export function PortraitWindow({ studio, name, kin, face, back, portrait, character, onDone, onClose }: {
+export function PortraitWindow({ studio, name, kin, face, back, portrait, standing, photo, character, onDone, onClose }: {
   studio: Studio; name: string; kin: string; face: Face; back?: string; portrait: Likeness | null; character?: SceneCreature | undefined
+  /** What stands there until now, if it is no painted one. */
+  standing?: Picture | undefined
+  /** Takes a photo of the figure that can be a picture like any other. */
+  photo?: () => Promise<string | null>
   onDone: (portrait: Likeness | null) => void; onClose: () => void
 }) {
   const { album } = studio
@@ -47,6 +51,13 @@ export function PortraitWindow({ studio, name, kin, face, back, portrait, charac
       await bringPicture(bitmap, tooLong(bitmap) === 'high' ? 0.15 : 0.5)
     } catch (error) { say(error) }
   }
+  const bringPhoto = async () => {
+    try {
+      const picture = await photo!()
+      if (!picture) throw new Error('There is no photo of this figure.')
+      begin({ picture: await album.add(picture), frame: USUAL_FRAME })
+    } catch (error) { say(error) }
+  }
   const bringLatest = useRef(bringFile)
   bringLatest.current = bringFile
   useEffect(() => {
@@ -73,7 +84,7 @@ export function PortraitWindow({ studio, name, kin, face, back, portrait, charac
         <div className="grid gap-3 md:sticky md:top-0">
           {draft && shown
             ? <FrameEditor src={shown} frame={draft.frame} onChange={(frame) => change((p) => ({ ...p, frame }))} />
-            : <div className="aspect-[5/7] overflow-hidden rounded"><Portrait face={face} name={name} {...(back ? { back } : {})} /></div>}
+            : <div className="aspect-[5/7] overflow-hidden rounded"><Portrait face={face} picture={standing} name={name} {...(back ? { back } : {})} /></div>}
           {raw && <Field label={tooLong(raw.bitmap) === 'wide' ? 'Left or right' : 'Up or down'}><input id="portrait-part" type="range" min={0} max={1} step={0.05} value={raw.along} className="w-full accent-jade" onChange={(e) => { const along = Number(e.target.value); setRaw({ ...raw, along }); void bringPicture(raw.bitmap, along).catch(say) }} /></Field>}
           {draft && shown && (
             <div className="flex items-end gap-2" inert>
@@ -85,11 +96,17 @@ export function PortraitWindow({ studio, name, kin, face, back, portrait, charac
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-main flex-1" disabled={!draft} onClick={() => { if (draft) void album.remember(name, draft); onDone(draft) }}>Use this portrait</button>
             <button className="btn" disabled={!draft || !shown} title="A picture with the character inside. Open it here, or give it to a friend." onClick={() => { if (draft) void saveCard(draft) }}>Save as card</button>
-            {portrait && <button className="btn" onClick={() => onDone(null)}>Take it away</button>}
+            {portrait && <button className="btn" onClick={() => onDone(null)}>Back to the photo</button>}
           </div>
         </div>
         <div className="grid min-w-0 gap-1">
           {problem && <p role="alert" className="rounded border border-blood p-2">{problem}</p>}
+          {photo && (
+            <Section title="The photo from the portrait studio">
+              <p className="text-dim">As a picture it stays as it is, whatever the figure looks like later. The painter can work on it, and a card can hold it.</p>
+              <button className="btn justify-self-start" onClick={() => void bringPhoto()}>Begin with the photo</button>
+            </Section>
+          )}
           <Section title="A picture of your own">
             <p className="text-dim">Drop a picture here, paste it, or open a file. A portrait card works too. The picture stays on this computer.</p>
             <input id="portrait-file" type="file" className="max-w-full text-dim file:mr-3 file:min-h-[34px] file:cursor-pointer file:rounded file:border file:border-solid file:border-line file:bg-raised file:px-3 file:text-bone" accept={FILES} aria-label="Open a picture" onChange={(e) => { const [file] = e.target.files ?? []; if (file) void bringFile(file); e.target.value = '' }} />

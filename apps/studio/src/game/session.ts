@@ -3,7 +3,7 @@ import {
   answer, currentActor, execute, loadGame, openQuestion, saveGame,
   type AnyCommand, type Content, type GameEvent, type GameState, type Question, type Result,
 } from '@fukuro/rules'
-import { packed, PortraitSchema, readPictures, type Pictures, type Portrait } from '@fukuro/portraits'
+import { LikenessSchema, packed, readPictures, type Likeness, type Pictures } from '@fukuro/portraits'
 import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Intention, type Minds, type Said, type Thought } from '@fukuro/mind'
 import { BarSchema, describeAll, describeSaid, handOver, onTheWay, readMinds, refit, runUp, SceneSchema, tableOf, wentWell, throwsOf, type SceneTable, type Bar, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
@@ -34,7 +34,7 @@ export interface Snapshot {
 const LONGEST = 5000
 interface Film { events: GameEvent[]; after: GameState }
 
-export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, Bar>; portraits?: Record<string, Portrait>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Where they think: in a worker, or here. */ brain?: Brain }
+export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, Bar>; portraits?: Record<string, Likeness>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Where they think: in a worker, or here. */ brain?: Brain }
 
 export class Session {
   readonly scene: Scene
@@ -44,7 +44,7 @@ export class Session {
   /** Skill bars the player has changed, by creature. They are saved with the fight. */
   bars: Record<string, Bar>
   /** Portraits by creature. They are saved with the fight. */
-  portraits: Record<string, Portrait>
+  portraits: Record<string, Likeness>
   #screen: Screen
   #now: Snapshot
   #listeners = new Set<() => void>()
@@ -187,7 +187,7 @@ export class Session {
     if (shown !== state) edit(shown)
     this.#set({ state, shown })
   }
-  setPortrait(id: string, portrait: Portrait | null): void {
+  setPortrait(id: string, portrait: Likeness | null): void {
     const { [id]: _old, ...rest } = this.portraits
     this.portraits = portrait ? { ...rest, [id]: portrait } : rest
     this.#set({})
@@ -445,7 +445,7 @@ const seedOf = (state: GameState): number => [...JSON.stringify([state.clock, st
 /** Puts the pictures of the portraits into a save that was written without them. */
 export function withPictures(text: string, find: (id: string) => string | undefined): string {
   const save = JSON.parse(text)
-  const portraits = [...Object.values((save.portraits ?? {}) as Record<string, Portrait>), ...((save.scene?.creatures ?? []) as { portrait?: Portrait }[]).flatMap((c) => (c.portrait ? [c.portrait] : []))]
+  const portraits = [...Object.values((save.portraits ?? {}) as Record<string, Likeness>), ...((save.scene?.creatures ?? []) as { portrait?: Likeness }[]).flatMap((c) => (c.portrait ? [c.portrait] : []))]
   return JSON.stringify({ ...save, pictures: { ...packed(portraits, find), ...save.pictures } })
 }
 
@@ -476,7 +476,7 @@ export function readSave(text: string, content: Content, played: PlayedGame = NO
   if (!scene.success) return { ok: false, problems: ['The scene inside this save cannot be read.'] }
   const known = z.record(z.string(), z.string()).safeParse(raw.ids ?? {})
   const bars = z.record(z.string(), BarSchema).safeParse(raw.bars ?? {})
-  const portraits = z.record(z.string(), PortraitSchema).safeParse(raw.portraits ?? {})
+  const portraits = z.record(z.string(), LikenessSchema).safeParse(raw.portraits ?? {})
   const game = loadGame(JSON.stringify(raw.game), content)
   if (!game.ok) return game
   return { ok: true, place, filed, ...(typeof raw.told === 'string' ? { told: raw.told } : {}), scene: scene.data, ids: known.data ?? {}, bars: bars.data ?? {}, portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: [...lifted.notes, ...game.notes], tale: raw.tale, minds: readMinds(raw.minds) }
