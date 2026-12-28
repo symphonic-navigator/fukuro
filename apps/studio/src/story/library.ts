@@ -1,5 +1,5 @@
 // The stories the Studio can tell, read from the folder "stories".
-import { openStory, sequenceActions, type Sequence, storyItems, type StoryWords, type StoryWorld } from '@fukuro/crpg'
+import { openStory, sequenceActions, type Sequence, storyItems, type StoryWords, type Teller, type StoryWorld } from '@fukuro/crpg'
 import type { Content, ContentPack } from '@fukuro/rules'
 import { EffectSchema, refsOfEffect, type AnyHook, type Story } from '@fukuro/story'
 
@@ -47,12 +47,15 @@ export function effectFaults({ content, host }: Story<StoryWorld>, effects: read
   })
 }
 
+export const withHooks = (own: readonly AnyHook[] = [], more: readonly AnyHook[]): AnyHook[] => [...own, ...more.filter((it) => !own.some((o) => o.name === it.name))]
+
 export class Library {
   readonly folders: Record<string, StoryFolder>
   #rules: Content
   #open = new Map<string, Story<StoryWorld>>()
-  constructor(folders: Record<string, StoryFolder>, rules: Content) {
-    this.folders = folders
+  /** `hooks`: those in "scripts", for every story. One of the same name beside a story counts there. */
+  constructor(folders: Record<string, StoryFolder>, rules: Content, hooks: readonly AnyHook[] = []) {
+    this.folders = hooks.length === 0 ? folders : Object.fromEntries(Object.entries(folders).map(([name, it]) => [name, { ...it, hooks: withHooks(it.hooks, hooks) }]))
     this.#rules = rules
   }
   get names(): string[] { return Object.keys(this.folders) }
@@ -62,5 +65,10 @@ export class Library {
     let story = this.#open.get(name)
     if (!story) this.#open.set(name, (story = openStory(this.#rules, withSequences(this.folders[name]))))
     return story
+  }
+  /** Who can read the story a game was begun with. */
+  teller(fingerprint: string): Teller | null {
+    for (const name of this.names) { const story = this.find(name)!; if (story.content.fingerprint === fingerprint) return story }
+    return null
   }
 }

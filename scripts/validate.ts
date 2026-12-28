@@ -1,11 +1,11 @@
 // pnpm validate: checks all content and says in sentences what is wrong and where.
 import { canBeJudged, checkManners } from '../packages/mind/src/index.ts'
 import { checkContent, formatIssue } from '../packages/rules/src/index.ts'
-import { CORE, loadAll, loadDefinitions, rulesPack } from './content.ts'
+import { CORE, loadAll, loadDefinitions, loadScripts, rulesPack } from './content.ts'
 
 try {
   const definitions = loadDefinitions()
-  const { issues } = checkContent([CORE, rulesPack(definitions)])
+  const { issues } = checkContent([CORE, rulesPack(definitions), loadScripts()])
   if (issues.length > 0) throw new Error(`${issues.map(formatIssue).join('\n')}\n\n${issues.length} problem${issues.length === 1 ? '' : 's'} found.`)
   const content = loadAll()
   const manners = checkManners(content)

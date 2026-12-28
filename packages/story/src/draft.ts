@@ -13,6 +13,9 @@ export interface Engine<W> { content: StoryContent; host: Host<W>; /** Hears eve
 /** Asks a game without changing it. */
 export const readerOf = <W>({ content, host }: Engine<W>, game: Game<W>, asker: Asker = {}): Reader<W> => ({ content, host, story: game.story, world: game.world, index: indexOf(game.story.log), asker })
 
+/** The world hears how the story stands, if it wants to know. */
+export const handed = <W>({ host, content }: Engine<W>, game: Game<W>): Game<W> => (host.hand ? { ...game, world: host.hand(game.world, game.story, content) } : game)
+
 export class Draft<W> {
   readonly engine: Engine<W>
   readonly base: Game<W>
@@ -63,6 +66,6 @@ export class Draft<W> {
   finish(): Game<W> {
     const log = this.events.length === 0 ? this.base.story.log : [...this.base.story.log, ...this.events]
     if (this.events.length > 0) remember(log, this.#index)
-    return { story: { ...this.story, log }, world: this.world }
+    return handed(this.engine, { story: { ...this.story, log }, world: this.world })
   }
 }

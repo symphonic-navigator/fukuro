@@ -7,6 +7,7 @@ Use this when options depend on something that YAML cannot list, such as one opt
 | File | What you do there |
 |---|---|
 | `hooks.ts` in the folder of the story | The hook. It exports `hooks`, a list |
+| or `scripts/` of the game | The same with `defineScript` and `at: options`, for hooks that several stories use: [write-a-script.md](write-a-script.md) |
 | the `.yaml` that uses it | `hooks: [{ hook: name, params: { … } }]` on a node, an option or a contribution, on a reaction, on a merchant, or `preflight: { hook: … }` |
 
 ## Steps

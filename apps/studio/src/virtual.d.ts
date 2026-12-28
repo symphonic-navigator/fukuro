@@ -44,6 +44,11 @@ declare module 'virtual:interface' {
   const own: import('./own-looks.ts').OwnInterface
   export default own
 }
+declare module 'virtual:game-scripts' {
+  /** What "scripts/index.ts" exports, from below to above. */
+  const layers: { layer: string; scripts: unknown }[]
+  export default layers
+}
 declare module 'virtual:game-code' {
   /** From below to above. */
   const layers: {

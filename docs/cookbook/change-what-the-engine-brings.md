@@ -8,7 +8,7 @@ Use this when your game wants a longsword that costs more, a class with another 
 |---|---|
 | `content/**/*.yaml` in your game | `change: <id>` for single things, or the same `id` to say it all anew |
 | `game.yaml` | `without:` leaves things out, `base: nothing` begins with nothing |
-| `scenes`, `music`, `movements`, `interface`, `code` | The same name covers what lies below |
+| `scenes`, `scripts`, `music`, `movements`, `interface`, `code` | The same name covers what lies below |
 | `packages/rules/src/layers.ts` | How the layers are laid on top of each other. Read it only if a message is not enough |
 
 ## Steps

@@ -16,8 +16,9 @@ pnpm explain fighter:3 attack      # where a number comes from
 Take the first step that is enough.
 
 1. **Only YAML** with modifiers, rules, actions, and the shared handlers from the reference.
-2. **A new handler** in `packages/rules-data/src/handlers`: a few lines of TypeScript for one special idea. Make it general enough that a second feature could use it.
-3. **A new moment, stat or rule** in `packages/rules`: only if the engine never asks the question your idea wants to answer. The engine must never know the name of your content.
+2. **A script of your game** in its folder `scripts`: [recipe](../cookbook/add-a-rules-script.md). Everything that only one game wants stops here.
+3. **A new handler** in `packages/rules-data/src/handlers`: a few lines of TypeScript for one special idea. Make it general enough that a second feature could use it.
+4. **A new moment, stat or rule** in `packages/rules`: only if the engine never asks the question your idea wants to answer. The engine must never know the name of your content.
 
 ## Kinds
 

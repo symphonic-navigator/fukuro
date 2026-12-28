@@ -3,7 +3,7 @@ import { commit, type Commit } from './commit.ts'
 import { isHere, ownersOf, valueOf } from './conditions.ts'
 import type { StoryContent } from './content.ts'
 import { Conversations, type OptionTrace, type Step, type Talk } from './dialogue.ts'
-import { Draft, readerOf, type Engine } from './draft.ts'
+import { Draft, handed, readerOf, type Engine } from './draft.ts'
 import { applyEffect, setFate, takeOffence } from './effects.ts'
 import type { Host } from './host.ts'
 import { journal, type JournalEntry } from './journal.ts'
@@ -184,7 +184,7 @@ export function createStory<W>({ content, host, asked }: Engine<W>): Story<W> {
       const { game: saved, notes, changed } = loadGame(text, content, host)
       const { open } = saved.story
       const game = open && !talks.exists(open.dialogue, open.node) ? talks.abandon(saved) : saved
-      return { game: changed ? commit(new Draft(engine, game), true).game : game, notes }
+      return { game: changed ? commit(new Draft(engine, game), true).game : handed(engine, game), notes }
     },
   }
 }

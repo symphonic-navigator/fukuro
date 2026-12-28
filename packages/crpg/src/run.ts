@@ -79,6 +79,8 @@ export interface March {
 /** What of the running game belongs to walking. It lies in the world of the story and is saved with it. */
 export interface RunState {
   places: Places
+  /** What time of day it was when the game began, counted back from this scene. See beginsAt(). */
+  begins?: number
   /** 0 to 59 within the round of the clock of the rules. */
   beat: number
   objects: Record<string, ObjectState>

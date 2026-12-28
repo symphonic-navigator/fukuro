@@ -15,6 +15,7 @@ import { maps } from '../studio/maps-plugin.ts'
 import { movements } from '../studio/movements-plugin.ts'
 import { music } from '../studio/music-plugin.ts'
 import { scenes } from '../studio/scenes-plugin.ts'
+import { forWorker, gameScripts } from '../studio/scripts-plugin.ts'
 import { stories } from '../studio/stories-plugin.ts'
 import { drawIcon, sizeOf } from './icon.ts'
 import { allLicenses, importsOf } from './licenses.ts'
@@ -46,9 +47,9 @@ function beside(files: Files): Plugin {
   }
 }
 /** One script and one style, whatever they are made of. */
-async function oneScript(entry: string, plugins: InlineConfig['plugins']): Promise<{ js: string; css: string; /** What went into it. */ from: string[] }> {
+async function oneScript(entry: string, plugins: InlineConfig['plugins'], worker: () => Plugin[] = () => []): Promise<{ js: string; css: string; /** What went into it. */ from: string[] }> {
   const made = await bundle({
-    configFile: false, root: HERE, base: './', logLevel: 'warn', publicDir: false, plugins: plugins ?? [],
+    configFile: false, root: HERE, base: './', logLevel: 'warn', publicDir: false, plugins: plugins ?? [], worker: { plugins: worker },
     define: { 'process.env.NODE_ENV': '"production"', __ENGINE__: JSON.stringify(engineVersion()) },
     resolve: { dedupe: ['react', 'react-dom', 'three'] },
     build: { write: false, target: 'es2022', assetsInlineLimit: Number.MAX_SAFE_INTEGER, cssCodeSplit: false, modulePreload: false, chunkSizeWarningLimit: 1e6, rolldownOptions: { input: join(HERE, entry), output: { format: 'es', codeSplitting: false,
@@ -81,7 +82,7 @@ export interface Built { files: Files; game: GameInfo; /** Bytes of what is fetc
 export async function pack(open: GameFolder): Promise<Built> {
   const files: Files = new Map()
   const media: Files = new Map()
-  const frame = await oneScript('frame/main.tsx', [beside(media), react(), tailwind(), gameModule(open), rulesData(open), scenes(open.scenes, placesIn(open, 'scenes')), stories(open), music(open.music, placesIn(open, 'music')), movements(open.movements, placesIn(open, 'movements')), maps(placesIn(open, 'maps')), looks(placesIn(open, 'looks')), gameCode(placesIn(open, 'code'))])
+  const frame = await oneScript('frame/main.tsx', [beside(media), react(), tailwind(), gameModule(open), rulesData(open), scenes(open.scenes, placesIn(open, 'scenes')), stories(open), music(open.music, placesIn(open, 'music')), movements(open.movements, placesIn(open, 'movements')), maps(placesIn(open, 'maps')), looks(placesIn(open, 'looks')), gameScripts(placesIn(open, 'scripts')), gameCode(placesIn(open, 'code'))], () => forWorker(open))
   const shell = await oneScript('shell/main.ts', [])
   const add = (name: string, data: string | Uint8Array): string => { files.set(name, data); return name }
   const named = (name: string, data: string | Uint8Array): string => add(name.replace('*', hash(data)), data)

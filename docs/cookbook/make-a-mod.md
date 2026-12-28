@@ -9,7 +9,7 @@ So far mods are laid on top with a command. A page where players switch them on 
 | File | What you do there |
 |---|---|
 | `mod.yaml` | Who the mod is, what games it is for, and `settings`, `without`, `experience` as in `game.yaml` |
-| `content`, `scenes`, `stories`, `music`, `movements`, `interface`, `code` | As in a game. Bring only what is new or different |
+| `content`, `scenes`, `stories`, `scripts`, `music`, `movements`, `interface`, `code` | As in a game. Bring only what is new or different |
 | `stories/<name>/` | With the name of a story of the game: laid over that story. With a new name: a story of its own |
 | `apps/studio/test/other-mod/` | The smallest one that works |
 
@@ -35,7 +35,7 @@ So far mods are laid on top with a command. A page where players switch them on 
    name: The Polite Gatekeeper
    ```
 
-4. Files without an id, such as scenes and lists of tracks, are covered as a whole by a file with the same name. In `code`, a show, panel or page with the same name covers the one below.
+4. Files without an id, such as scenes and lists of tracks, are covered as a whole by a file with the same name. In `scripts`, a script with the same name covers the one below. In `code`, a show, panel or page with the same name covers the one below.
 5. Play the game with it. Several mods: repeat `--with`. The last one lies on top.
 
    ```sh

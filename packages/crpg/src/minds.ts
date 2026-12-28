@@ -1,6 +1,6 @@
 // The minds of a scene: who behaves how, who belongs to whom, and what the heroes hear of it.
 import { dialProblem, DIALS, dialsOf, DIFFICULTIES, EARSHOT, explain, type Difficulty, type Dials, type Extra, type Minds, type Orders, type Resolved, type Said, type Table } from '@fukuro/mind'
-import { checkKind, look, type Content, type GameState, type World } from '@fukuro/rules'
+import { checkKind, copyState, look, type Content, type GameState, type World } from '@fukuro/rules'
 import { z } from 'zod'
 import { fightCounts, holds } from './direct.ts'
 import { placesFor, postFor, squaresOfPlace, whoIs } from './fixtures.ts'
@@ -61,7 +61,7 @@ export function tableOf(scene: Scene, ids: Readonly<Record<string, string>>, con
       if (!it?.world.brawl) return null
       const mine = scene.fights.flatMap((f) => (fightCounts(f, it.world, it.deps, w.state) ? f.orders.filter((o) => whoIs(scene, ids, o.who).includes(id) && (!o.when || holds(o.when, f, it.world, it.deps, w.state))) .map((o) => ({ f, o })) : []))
       if (mine.length === 0) return null
-      return look(structuredClone(w.state), content, (copy) => mine.reduce<Orders | null>((sum, { f, o }) => {
+      return look(copyState(w.state), content, (copy) => mine.reduce<Orders | null>((sum, { f, o }) => {
         const script = findOrders(o.script, it.deps.scripts)
         if (!script) { trouble(`There is no fight script "${o.script}".`); return sum }
         const said = askScript(script, {

@@ -311,6 +311,9 @@ importers:
       '@fukuro/render':
         specifier: workspace:*
         version: link:../render
+      '@fukuro/rules':
+        specifier: workspace:*
+        version: link:../rules
       '@fukuro/story':
         specifier: workspace:*
         version: link:../story

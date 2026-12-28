@@ -8,6 +8,7 @@ Use this when a page of the interface should say one thing more, such as how clo
 |---|---|
 | `code/lines/<name>.ts` in the folder of the game | The script that finds out the value |
 | `code/index.ts` | Lists it in `lines`: [add-game-code.md](add-game-code.md) |
+| or `scripts/` of the game | The same with `defineScript` and `at: line`: `run` in the place of `value`. [write-a-script.md](write-a-script.md) |
 | `interface/lines.yaml` | Says on which pages it stands, under which name, and for whom |
 
 ## Steps

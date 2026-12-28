@@ -2,13 +2,12 @@ import { setUiScale } from '@fukuro/ui'
 import { watchPage } from '@fukuro/blackbox'
 import { lazy } from 'react'
 import { createRoot } from 'react-dom/client'
-import stories from 'virtual:stories'
 import { fileWays } from './file-ways.ts'
 import { OpenFiles, readKept } from './open-files.ts'
 import { HAS_PROJECTS, projectsWereOpen } from './project-ways.ts'
 import { followLook } from './gui/look.ts'
 import { keep, listMovements, recall, storeMovement } from './storage.ts'
-import { PAGE, rules, Studio } from './studio.ts'
+import { library, PAGE, rules, scripts, Studio } from './studio.ts'
 import './style.css'
 import { App } from './ui/App.tsx'
 import { Workshop, type Draft } from './workshop.ts'
@@ -18,7 +17,7 @@ const studio = new Studio()
 Object.assign(globalThis, { studio })
 setUiScale(studio.settings.size)
 followLook(studio)
-studio.files = new OpenFiles(fileWays({ rules, stories, game: studio.game }, () => studio.refreshPicture()), readKept(recall('files', null)))
+studio.files = new OpenFiles(fileWays({ rules, scripts, stories: library.folders, game: studio.game }, () => studio.refreshPicture()), readKept(recall('files', null)))
 studio.workshop = new Workshop({
   list: listMovements, store: storeMovement, show: (all, uses) => studio.moveBy(all, uses),
   keep: (draft) => { keep('movement-draft', draft) }, recall: () => recall<Draft | null>('movement-draft', null),

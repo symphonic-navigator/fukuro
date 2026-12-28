@@ -10,6 +10,7 @@ import type { Host, RawDefinition } from '@fukuro/story'
 import { gameFolder, placesIn } from '../apps/studio/game-folder.ts'
 import { movementFiles } from '../apps/studio/movements-plugin.ts'
 import { readScenes } from '../apps/studio/scenes-folder.ts'
+import { readScripts } from '../apps/studio/scripts-folder.ts'
 import { storyIn } from '../apps/studio/stories-folder.ts'
 import { readRepertoire } from '../apps/studio/src/movements.ts'
 import { readScene } from '../apps/studio/src/scene-file.ts'
@@ -26,7 +27,8 @@ export function sceneHost(folder: string, scene: string, { parties = {}, words =
   const game = existsSync(join(place, 'mod.yaml')) ? gameFolder() : gameFolder(place)
   const told = storyIn(game, basename(fileURLToPath(new URL('.', folder)))).definitions
   const definitions = definitionsOf(game)
-  const rules = rulesContent(definitions, storyItems(told, rulesContent(definitions)))
+  const { pack } = readScripts(placesIn(game, 'scripts'))
+  const rules = rulesContent(definitions, storyItems(told, rulesContent(definitions, pack)), pack)
   const scenes = readScenes(placesIn(game, 'scenes'))
   const read = (name: string): Scene => {
     if (scenes[name] === undefined) throw new Error(`There is no scenes/${name}.yaml.`)

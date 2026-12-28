@@ -2,6 +2,7 @@
 import type { GameState } from '@fukuro/rules'
 import { standIn, statesOf } from './ground.ts'
 import { settleHome } from './camp.ts'
+import { beginsAt } from './music.ts'
 import { setOut } from './meet.ts'
 import { layBodies } from './loot.ts'
 import { fillChests, freePlace, newRun, type RunDeps } from './run.ts'
@@ -15,7 +16,7 @@ export function sceneWorld({ scene, ground, content }: RunDeps, prepared: { stat
   const cast = scene.creatures.filter((c) => c.character !== undefined && ids[c.key])
   const members = new Set(state.party.map((m) => m.creature))
   const world: StoryWorld = {
-    ...newRun(), ids, game: state, creatures: Object.fromEntries(cast.map((c) => [c.character!, ids[c.key]!])),
+    ...newRun(), begins: beginsAt(scene, content), ids, game: state, creatures: Object.fromEntries(cast.map((c) => [c.character!, ids[c.key]!])),
     here: cast.filter((c) => !c.away && !members.has(ids[c.key]!)).map((c) => c.character!), objects: statesOf(scene) as Record<string, ObjectState>,
   }
   const full = arrivals(fillChests({ ...world, places: {} }, { scene, content }), { scene, ground, content }, ids, scene.creatures.filter((c) => !c.away).map((c) => c.key))
