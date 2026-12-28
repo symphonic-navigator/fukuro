@@ -26,6 +26,8 @@ export class Actor {
   fallen = 0
   /** Running pose; idle when null. */
   acting: { name: PoseName; t: number } | null = null
+  /** A single movement in between, such as a curtsy. */
+  #gesture: { movement: string; seconds: number; pose: (t: number) => void; gone: number } | null = null
   walking = false
   /** Says something right now. */
   talking = false
@@ -139,6 +141,17 @@ export class Actor {
     this.body.add(this.figure.object)
     this.#fade()
     this.#lit = null
+    // The new body has to bake the movement for itself, and goes on where the old one was.
+    if (this.#gesture) this.#gesture.pose = this.figure.gesture?.(this.#gesture.movement)?.pose ?? (() => {})
+  }
+  /** Does a movement once and then goes on with what it did before. Null if it cannot right now: it sits, lies, walks or fights, or its body takes no movements. */
+  gesture(movement: string): { seconds: number; stop(): void } | null {
+    if (this.sits || this.#sat > 0.01 || this.view.posture !== 'standing' || this.acting || this.walking || this.pace) return null
+    const found = this.figure.gesture?.(movement)
+    if (!found) return null
+    const own = { movement, ...found, gone: 0 }
+    this.#gesture = own
+    return { seconds: found.seconds, stop: () => { if (this.#gesture === own) this.#gesture = null } }
   }
   highlight(active: boolean, marked: boolean, hovered: boolean): void {
     this.#glowLevel.value = marked ? 1 : active ? 0.9 : hovered ? 0.55 : 0
@@ -151,7 +164,7 @@ export class Actor {
   /** What does not glow is not drawn. */
   #showGlow(): void { this.#glow.visible = this.view.color !== undefined && this.#glowLevel.value > 0 }
   /** Its shadow changes from picture to picture, more than by breathing. */
-  get moving(): boolean { return this.acting !== null || this.walking || Boolean(this.pace) || this.talking || (this.#sat > 0.01 && this.#sat < 0.99) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
+  get moving(): boolean { return this.acting !== null || this.#gesture !== null || this.walking || Boolean(this.pace) || this.talking || (this.#sat > 0.01 && this.#sat < 0.99) || Math.abs(FALLEN[this.view.posture] - this.fallen) > 0.01 || Math.abs(this.#turning) > 0.02 }
   #turning = 0
   turnTo(x: number, y: number): void {
     const { x: cx, y: cy } = this.center
@@ -174,7 +187,10 @@ export class Actor {
     this.#sat = MathUtils.clamp(this.#sat + (this.sits && this.fallen < 0.01 ? dt : -dt) * 2.5, 0, 1)
     this.#showStand()
     const sitting = this.seat && this.#sat > 0 ? { height: Math.max(0, this.seat.height * FOOT - this.body.position.y), share: MathUtils.smoothstep(this.#sat, 0, 1) } : undefined
-    if (this.acting) this.figure.pose(this.acting.name, this.acting.t)
+    // Whatever is meant seriously goes before a gesture.
+    if (this.#gesture && (this.acting || this.pace || this.walking || this.sits || this.fallen > 0.5 || (this.#gesture.gone += dt) >= this.#gesture.seconds)) this.#gesture = null
+    if (this.#gesture) this.#gesture.pose(this.#gesture.gone / this.#gesture.seconds)
+    else if (this.acting) this.figure.pose(this.acting.name, this.acting.t)
     else if (this.pace) {
       const { walk = 0.16, run } = this.figure.seconds ?? {}
       this.#runs = run !== undefined && this.pace > (this.#runs ? RUNS[0] : RUNS[1])

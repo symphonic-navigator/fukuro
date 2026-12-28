@@ -1,7 +1,8 @@
-import { AnimationClip, Bone, BoxGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, QuaternionKeyframeTrack, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3, VectorKeyframeTrack } from 'three/webgpu'
+import { AnimationClip, Bone, BoxGeometry, Float32BufferAttribute, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, Quaternion, QuaternionKeyframeTrack, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3, VectorKeyframeTrack } from 'three/webgpu'
 import { expect, test } from 'vitest'
 import { Actor } from '../src/actors.ts'
 import { Catalog, clipTime, modelFigure, modelOf, type ActorView, type Figure, type FigureAsset, type ModelInfo } from '../src/index.ts'
+import { sampledOf, type Learned } from '../src/model.ts'
 
 const INFO: ModelInfo = { height: 1.2, bones: { hips: 'Hips', right: 'Right', left: 'Left' }, poses: { idle: { clip: 'stand' }, swing: { clip: 'chop', from: 0.5, hit: 1.5, to: 2 } }, seconds: { swing: 0.8 } }
 const about = (degrees: number) => new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), (degrees * Math.PI) / 180).toArray()
@@ -208,4 +209,46 @@ test('whoever is quick runs, if they can, and does not change over at every litt
   expect([2, 4, 2.7, 2].map((pace) => at(hero, pace))).toEqual(['walk', 'run', 'run', 'walk'])
   expect(at(hero, 2.7)).toBe('walk')
   expect(at(walker({ seconds: { walk: 0.32 } }), 4)).toBe('walk')
+})
+
+/** Turns the right hand by 60 degrees within two seconds. */
+const nod: Learned = { seconds: 2, clip: sampledOf({ seconds: 2, times: [0, 2], turns: { Right: [...about(0), ...about(60)] }, hips: [0, 1, 0, 0, 1, 0], speed: 0 }) }
+test('a gesture runs evenly from its beginning to its end, and the bones glide into it and out of it', () => {
+  const figure = modelFigure(source(), {}, 1, { learn: (movement) => (movement === 'nod' ? nod : null) })
+  const hand = figure.object.getObjectByName('Right')!
+  const turned = () => MathUtils.radToDeg(hand.quaternion.angleTo(new Quaternion()))
+  expect(figure.gesture!('gone')).toBeNull()
+  figure.pose('idle', 0)
+  const { seconds, pose } = figure.gesture!('nod')!
+  expect(seconds).toBe(2)
+  for (const t of [0, 0.25, 0.5]) pose(t)
+  expect(turned()).toBeCloseTo(30)
+  pose(1)
+  expect(turned()).toBeCloseTo(60)
+  figure.pose('idle', 9)
+  expect(turned()).toBeCloseTo(60)
+  figure.pose('idle', 9.5)
+  expect(turned()).toBeCloseTo(0)
+  expect(modelFigure(source()).gesture).toBeUndefined()
+})
+test('an actor does a gesture once, and whatever is meant seriously ends it', () => {
+  const seen: string[] = []
+  const figure: Figure = { object: new Group(), height: 1, pose: (name) => { seen.push(name) }, gesture: (movement) => (movement === 'nod' ? { seconds: 1, pose: (t) => { seen.push(`nod ${t.toFixed(1)}`) } } : null) }
+  const asset: FigureAsset = { id: 'figure.test', name: 'Test', group: 'figure', build: () => figure }
+  const actor = new Actor({ id: 'a', look: { asset: 'figure.test' }, at: { x: 4, y: 5 }, space: 1, color: '#fff', label: 'A', posture: 'standing' }, new Catalog([asset]))
+  const run = (n: number) => { seen.length = 0; for (let i = 0; i < n; i++) actor.update(0.4, i); return seen.join(', ') }
+  expect(actor.gesture('gone')).toBeNull()
+  actor.talking = true
+  expect(actor.gesture('nod')!.seconds).toBe(1)
+  expect(actor.moving).toBe(true)
+  expect(run(4)).toBe('nod 0.4, nod 0.8, talk, talk')
+  const [first, second] = [actor.gesture('nod')!, actor.gesture('nod')!]
+  first.stop()
+  expect(run(1)).toBe('nod 0.4')
+  second.stop()
+  expect(run(1)).toBe('talk')
+  actor.gesture('nod')
+  actor.pace = 2
+  expect(run(1)).toBe('walk')
+  expect(actor.gesture('nod')).toBeNull()
 })

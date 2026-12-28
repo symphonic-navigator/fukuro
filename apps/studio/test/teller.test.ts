@@ -9,6 +9,7 @@ function open(silent = false) {
     play: (file, done) => { if (silent) return null; seen.log.push(file); seen.end = done; return () => seen.log.push('stop') },
     wait: (seconds, done) => { seen.log.push(`wait ${seconds.toFixed(2)}`); seen.end = done; return () => seen.log.push('forget') },
     speaking: (who) => { seen.speaking = who },
+    gesture: (who, movement) => { seen.log.push(`${who} does ${movement}`) },
   })
   return { teller, seen }
 }
@@ -44,4 +45,12 @@ test('a line that nobody has recorded, or nobody can hear, takes as long as read
   const quiet = open(true)
   quiet.teller.tell(lines)
   expect(quiet.seen.log).toEqual(['wait 0.53'])
+})
+test('whoever does something begins together with the line', () => {
+  const { teller, seen } = open()
+  teller.tell([lines[0]!, { ...lines[1]!, gestures: { odo: 'curtsy', hedda: 'bow' } }])
+  expect(seen.log).toEqual(['line-come-in.mp3'])
+  seen.end()
+  seen.end()
+  expect(seen.log.slice(2)).toEqual(['odo does curtsy', 'hedda does bow', 'line-water.mp3'])
 })

@@ -14,7 +14,7 @@ import { cuesFor } from '../game/cues.ts'
 import { actorOf, SIDE_COLORS } from '../game/looks.ts'
 import type { FindsWays } from '../game/minds.ts'
 import type { Session } from '../game/session.ts'
-import { Showing, type SequenceCamera } from './showing.ts'
+import { Showing, type Moving, type SequenceCamera } from './showing.ts'
 import { Atlas, marksOf, type MapMark } from './atlas.ts'
 import { Counter, inWords, type Beside } from './goods.ts'
 
@@ -30,6 +30,8 @@ export interface TaleScreen {
   setStates(states: Readonly<Record<string, string>>): void
   /** For sequences. Without one they run unseen. */
   camera?(): SequenceCamera | null
+  /** Somebody does a movement of the game once. Null if they cannot. Throws if there is no such movement. */
+  gesture?(who: string, movement: string): Moving | null
 }
 export interface Said { id: number; /** The creature, if it is one. */ who: string | null; name: string; text: string; kind: 'said' | 'mine' | 'roll' | 'aside'; good?: boolean }
 /** What was said, one entry for each time somebody takes the word. Every roll stands for itself. */
@@ -81,7 +83,7 @@ export interface TaleOptions {
   session: Session
   screen: TaleScreen
   /** New lines of a conversation, to be read aloud; none when it is over. */
-  tell?: (lines: { id: string; who: string | null; text: string }[]) => void
+  tell?: (lines: { id: string; who: string | null; text: string; /** Creature → what it does meanwhile. */ gestures?: Record<string, string> }[]) => void
   /** Whom the player has selected. */
   leader: () => string | null
   changed: () => void
@@ -1136,7 +1138,10 @@ export class Tale {
       this.game = step.talk.base
       this.talk = step.talk
       const { lines } = step.talk.view
-      this.#o.tell?.(lines.map((line) => ({ id: line.id, who: line.voice ? this.creatureOf(line.voice) : null, text: line.text })))
+      this.#o.tell?.(lines.map(({ id, voice, text, gestures }) => ({
+        id, who: voice ? this.creatureOf(voice) : null, text,
+        ...(gestures ? { gestures: Object.fromEntries(Object.entries(gestures).flatMap(([who, movement]) => { const one = this.creatureOf(who); return one === null ? [] : [[one, movement]] })) } : {}),
+      })))
       for (const line of lines) {
         const id = line.voice ? this.creatureOf(line.voice) : null
         this.#say({ who: id, name: line.voice ? this.story.content.nameOf(line.voice) : '', text: line.text, kind: line.voice === null ? 'aside' : 'said' })
@@ -1285,12 +1290,18 @@ export class Tale {
     }
     // Whatever else has the camera, such as a conversation, gives it back first.
     this.#o.changed()
+    const whoIs = (key: string) => (key === 'speaker' ? this.leader : this.creatureOf(key))
+    const move = (key: string, movement: string) => {
+      const who = whoIs(key)
+      if (who === null) throw new Error(`Nobody here is called "${key}".`)
+      return this.#o.screen.gesture?.(who, movement) ?? null
+    }
     const placeOf = (key: string): [number, number] | null => {
-      const [who, spot, way, object] = [this.creatureOf(key), this.scene.spots.find((s) => s.key === key), this.passages.find((p) => p.key === key), this.scene.objects.find((o) => o.key === key)]
+      const [who, spot, way, object] = [whoIs(key), this.scene.spots.find((s) => s.key === key), this.passages.find((p) => p.key === key), this.scene.objects.find((o) => o.key === key)]
       const at = who !== null && this.places[who] ? this.middleOf(who) : spot ? this.spotMiddle(spot) : way ? way.at : object ? this.objectMiddle(object) : null
       return at && [at.x, at.y]
     }
-    const run = new Showing(sequence, { camera: this.#o.screen.camera?.() ?? null, with: params, placeOf, next: () => { next(); this.#settle() } })
+    const run = new Showing(sequence, { camera: this.#o.screen.camera?.() ?? null, with: params, placeOf, move, next: () => { next(); this.#settle() } })
     this.#showing = { run, before }
     this.#o.changed()
     const end = await run.ended

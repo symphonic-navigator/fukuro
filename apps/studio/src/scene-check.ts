@@ -20,6 +20,8 @@ export interface Game {
   scripts: readonly MusicScript[]
   /** The other scenes, for ways that lead there. Without them nobody looks. */
   scenes?: GameScenes
+  /** The movements figures know. Without them nobody looks for typos in "gesture". */
+  movements?: () => string[]
   code: { fights: readonly FightScript[] } & Parameters<typeof showFaults>[1]
 }
 /** `where`: the part of the scene, such as "creatures.odo" or "at 3,5", or empty. `line` is how people read it. */

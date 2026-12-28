@@ -42,8 +42,9 @@ Use this when the game shall take the camera for a moment: a gate falls, somebod
 
    | On the stage | What it does |
    |---|---|
-   | `look({ on, rotation, tilt, zoom }, seconds)` | Moves the camera. `on` is a character, the key of a spot or an object, or `[x, y]`. What you leave out stays. Without seconds it is a cut |
+   | `look({ on, rotation, tilt, zoom }, seconds)` | Moves the camera. `on` is a character, `speaker`, the key of a spot or an object, or `[x, y]`. What you leave out stays. Without seconds it is a cut |
    | `wait(seconds)` | Holds the picture |
+   | `move(who, movement)` | Somebody does a [movement](make-a-movement.md) once, such as `await stage.move('character.warden', 'curtsy')`. It goes on when the movement is over; without `await` other things happen meanwhile. `who` is a character, or `speaker` for whoever leads the party |
    | `next()` | The next one of `effects` happens now. Those without a `next()` happen at the end |
    | `with` | What the story said |
    | `signal` | An `AbortSignal` for sounds of your own. It aborts when the sequence is over, however it ended |
@@ -92,4 +93,6 @@ pnpm dev                        # watch it once, and skip it once
 - `pnpm story check` plays the story without the effects of sequences. So set states in the option that starts the sequence, as above, or in the node after it. Otherwise it warns that nothing ever changes them. `effects` of a sequence can be any effect, but it is the place for what one sees happen.
 - Import only types and your own files in `sequences.ts`. The check reads it without a browser, so touch `document` or `Audio` only inside of `show`.
 - Time stands still for everybody while a sequence runs, and nobody can start a fight in it. Let `{ start: fight, … }` follow it.
+- `pnpm movement` lists the movements there are. A name that does not exist ends the show, with a message, and only when somebody watches it: so watch it once.
+- Whoever sits, lies on the ground, is not there, or has a figure with clips of its own (a wolf, a goblin) leaves `move` out, and the show goes on at once.
 - A game saved in the middle begins the sequence anew.

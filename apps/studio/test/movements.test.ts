@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { EVERY, movementFiles } from '../movements-plugin.ts'
-import { movesOf, readRepertoire, setUses } from '../src/movements.ts'
+import { movesOf, readRepertoire, setUses, unknownMovement } from '../src/movements.ts'
 
 const files = (own: Record<string, string>) => {
   const dir = mkdtempSync(join(tmpdir(), 'movements-'))
@@ -32,4 +32,10 @@ test('what somebody was given goes before their name, that before their kind, an
   expect(movesOf('figure.person-woman', 'Mira', {}).moves).toBe('idle stand, walk walk, run run')
   setUses({})
   expect(movesOf('figure.person-woman', 'Mira', {})).toEqual({})
+})
+test('a name that nobody knows gets a sentence with those there are', () => {
+  const { all } = readRepertoire(movementFiles(EVERY))
+  expect(unknownMovement('curtsy', all)).toBeNull()
+  expect(unknownMovement('curtsey', all)).toMatch(/no movement called "curtsey". There are: .*curtsy/)
+  expect(unknownMovement('toString', all)).not.toBeNull()
 })

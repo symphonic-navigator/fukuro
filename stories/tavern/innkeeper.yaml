@@ -83,7 +83,7 @@ nodes:
       - { id: already-open~m25ocj, text: "Though I see it is open. You are quick.", when: { all: [{ state: state.cellar-open }, { state: state.door-broken, is: false }] } }
       - { id: already-flat~22vnvb, text: "Though I see it is open. Mostly it is lying down.", when: { state: state.door-broken } }
     to: counter
-  - { id: here-sausage~ewtiyd, text: "On the house. Watch the dog, she can hear you thinking about it.", to: counter }
+  - { id: here-sausage~ewtiyd, text: "On the house. Watch the dog, she can hear you thinking about it.", gesture: curtsy, to: counter }
   - { id: last-mug~rjxbve, text: "One mug. I kept it for a funeral.", to: counter }
   - { id: rats-then~71p3lq, text: "Rats! They burp? Then throw them out before they start to sing.", to: counter }
   - id: deal~98crfs
@@ -123,6 +123,6 @@ nodes:
     to: end
   - id: free-beer~4wk8z2
     lines:
-      - { id: our-heroes~pxp5ja, text: "There they are. Your table, your beer, no money." }
+      - { id: our-heroes~pxp5ja, text: "There they are. Your table, your beer, no money.", gesture: curtsy }
       - { id: cellar-first~v85vth, text: "As soon as there is some, that is.", when: { quest: quest.dry-cellar, is: active } }
     to: counter

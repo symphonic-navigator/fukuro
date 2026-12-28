@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { checkContent, createStory, defineStoryHook, readContent, type AnyHook, type Host, type Step } from '../src/index.ts'
 import { linesOf } from '../src/texts.ts'
-import type { RefWorld, WorldInput } from '../src/testing.ts'
+import { referenceHost, type RefWorld, type WorldInput } from '../src/testing.ts'
 import { parseDefinitions } from '../src/node.ts'
 import { contentOf, host as plain, world } from './helper.ts'
 
@@ -62,6 +62,34 @@ describe('who says it', () => {
   it('a whole dialogue has no narrator for a voice: it leaves the voice out', () => {
     const definitions = parseDefinitions(TOLD.replace('voice: character.ann', 'voice: narrator'), 'test.yaml')
     expect(readContent({ definitions, vocabulary: plain.vocabulary, hooks: [] }).problems).toMatchObject([{ path: 'voice', message: 'voice: must look like character.some-name' }])
+  })
+})
+describe('what they do meanwhile', () => {
+  const NODE = (gesture: string, more = '') => D(`  - { id: a, text: Welcome., ${gesture}${more}, to: end }`)
+  it('whoever says a line does it, or whoever is named', () => {
+    const { talk } = play(D(`
+  - id: a
+    text: Welcome.
+    gesture: curtsy
+    lines:
+      - { id: two, voice: narrator, text: Both of you bow., gesture: { speaker: bow, character.ann: bow } }
+      - { id: three, text: So. }
+    to: end`))
+    expect(talkOf(talk()).view.lines.map((l) => l.gestures)).toEqual([{ 'character.ann': 'curtsy' }, { hero: 'bow', 'character.ann': 'bow' }, undefined])
+  })
+  it('it is never written down, so it changes nothing', () => {
+    const after = (yaml: string) => { const { story, talk } = play(yaml); return endOf(story.choose(talkOf(talk()), 'continue')).story.log }
+    expect(after(NODE('gesture: curtsy'))).toEqual(after(D('  - { id: a, text: Welcome., to: end }')))
+  })
+  it('finds typos, people who do not exist, and lines that nobody says', () => {
+    const faults = (yaml: string, gestures?: string[]) => {
+      const { content } = readContent({ definitions: parseDefinitions(yaml, 'test.yaml'), vocabulary: referenceHost(gestures ? { gestures } : {}).vocabulary, hooks: [] })
+      return checkContent(content).filter((p) => p.severity === 'error' && p.code !== 'no-stamp').map((p) => [p.code, p.path, p.fix])
+    }
+    expect(faults(NODE('gesture: curtsey'), ['bow', 'curtsy'])).toEqual([['unknown-movement', 'nodes.0.gesture', 'Did you mean "curtsy"?']])
+    expect(faults(NODE('gesture: curtsey'))).toEqual([])
+    expect(faults(NODE('gesture: { character.nan: bow }'), ['bow'])).toMatchObject([['unknown-character', 'nodes.0.gesture', expect.anything()]])
+    expect(faults(NODE('gesture: bow', ', voice: narrator'), ['bow'])).toMatchObject([['gesture-of-nobody', 'nodes.0.gesture', expect.stringContaining('speaker: bow')]])
   })
 })
 

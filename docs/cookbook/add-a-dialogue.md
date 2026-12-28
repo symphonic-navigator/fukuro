@@ -79,11 +79,26 @@ Use this when somebody has something to say, or when the player should persuade,
 
    One line is either said or told. A sentence with both is split: what is said, what happens, what is said. The person stays the one the player talks to: their picture stays, and checks count against them. Told lines are recorded with the voice of the narrator.
 
-5. Decide what the player sees while `when:` is not met: `unavailable: hide`, `grey`, or `explain` (with the reason). Hide what would give something away.
+5. Let somebody do something while a line is said, with `gesture`. It is the name of a [movement](make-a-movement.md); `pnpm movement` lists them:
+
+   ```yaml
+   lines:
+     - { id: welcome-back, text: "Our best customer!", gesture: curtsy }
+     - { id: both-bow, voice: narrator, text: Everybody bows to everybody., gesture: { speaker: curtsy, character.miller: curtsy } }
+   ```
+
+   | Write | Who does it |
+   |---|---|
+   | `gesture: curtsy` | whoever says the line |
+   | `gesture: { character.miller: curtsy }` | whoever is named, also several. `speaker` is the one of the party who talks |
+
+   It works on a line and on a node with a `text`. It begins together with its line, with a recording or without, and happens once. It is only for the eyes: no condition can ask for it, and nothing waits for it.
+
+6. Decide what the player sees while `when:` is not met: `unavailable: hide`, `grey`, or `explain` (with the reason). Hide what would give something away.
 
    A lamp, a lever or a notice board is a dialogue with `thing: true` and no `voice`. It needs no character, and a playthrough begins it with `{ talk: dialogue.lamp }`. `packages/crpg/examples/lighthouse` has one.
 
-6. Let people remember. These cost no state at all, because everything said is in the log:
+7. Let people remember. These cost no state at all, because everything said is in the log:
 
    | Condition | Is met if |
    |---|---|
@@ -92,7 +107,7 @@ Use this when somebody has something to say, or when the player should persuade,
    | `{ option: accuse, was: never-offered }` | they never had the choice |
    | `{ happened: said, with: { node: admits } }` | this node was reached, so for example a check succeeded |
 
-7. Say the hero's name, and she, he or they. The player decides both, so write a gap. It works in every text except names:
+8. Say the hero's name, and she, he or they. The player decides both, so write a gap. It works in every text except names:
 
    <!-- story: tavern -->
    ```yaml
@@ -116,7 +131,7 @@ Use this when somebody has something to say, or when the player should persuade,
 
    Three forms, always in the order she, he, they. Do not forget the verb: "they pay". Any words fit, also none: `<sister/brother/friend>`, `know<s/s/>`. `<name>` is the main character, whoever talks; `<speaker.name>` and `<speaker.she/he/they>` are the one of the party who talks. For whole sentences of their own ask with `when: { fact: pronoun, of: main, is: she }`.
 
-8. `pnpm story stamp <folder>`.
+9. `pnpm story stamp <folder>`.
 
 ## Check
 
@@ -130,6 +145,8 @@ The people who are present in the terminal and in the check are those listed in 
 ## Pitfalls
 
 - The name stands beside everything that somebody says in a row. So do not write what somebody does into their lines, also not in parentheses: "He looks away." reads as if the miller said it. Write `voice: narrator`.
+- Whoever sits, or has a figure with clips of its own, such as a dog, leaves a `gesture` out. Only people shaped by sliders take movements.
+- `pnpm story check` finds a misspelled movement if the story has a `host.ts` with `sceneHost`. With the reference host list them under `vocabulary: { gestures: [curtsy] }`, or nobody looks.
 - A line without a `voice` belongs to whoever has the node or the dialogue. Only in a dialogue without a `voice`, such as one with `thing: true`, it is told by itself.
 - The window shows about six lines at once. What lies below shows as "More", and Space reads on. Better split a long node: `to:` the next one gives the player a "Continue".
 - Everything in a conversation happens on a copy, and becomes real when it ends. Something given and taken back was never there. `commit: true` on a node makes everything before it real.

@@ -139,7 +139,7 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 
 **The files in the Studio:** **Files** (Ctrl + E) shows everything a game is made of, searches in all of it, and says what is wrong while you write. Conversations read like a play, and a click on a line changes it, also in the middle of a game. [How](docs/cookbook/work-on-files-in-the-studio.md). **Quests** shows each quest on one page, with a picture of its steps and ends, and everything on it can be changed with a click. [How](docs/cookbook/write-a-quest-in-the-studio.md).
 
-**Movements in the Studio:** **Movements** shows how figures walk, fight and dance. Pull at a hand, move a key in the timeline, write a note at the moment where something is wrong, and give the result to one person or to everybody. A copy follows its original, so somebody with a tail or wings needs only what is different. Each movement is a short text file that Claude reads and writes too. [How](docs/cookbook/make-a-movement.md).
+**Movements in the Studio:** **Movements** shows how figures walk, fight and dance. Pull at a hand, move a key in the timeline, write a note at the moment where something is wrong, and give the result to one person or to everybody. A copy follows its original, so somebody with a tail or wings needs only what is different. Each movement is a short text file that Claude reads and writes too. [How](docs/cookbook/make-a-movement.md). A line of a dialogue (`gesture: curtsy`) and a sequence can ask for one, too.
 
 **The story while you play:** **Story** (F2) shows everything a running story remembers, says what a quest waits for, and lets you jump ahead: set a state, tick off an objective, hand out an item. [How](docs/cookbook/play-from-the-middle.md).
 

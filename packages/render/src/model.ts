@@ -227,7 +227,9 @@ function sitDown(object: Object3D, hips: Object3D, { legs = [], arms = [] }: Mod
 /** What makes one figure of a model different from the next: other colors, and things that sit on a bone, in the place where they are on the model as it stands in the file. */
 export interface Dress { tints?: Tints; wears?: { bone: string; thing: Object3D }[]; /** Stands more quietly: this share of the movements while idle. */ calm?: number;
   /** The model belongs to this figure alone, so it need not be copied. */ single?: boolean; /** Called when the bones have their pose, before the hands take what they hold. */ settle?: (name: PoseName, seconds: number, sits: boolean, clip: Sampled | null) => void;
-  /** What the workshop has to know of its body. */ mover?: Mover }
+  /** What the workshop has to know of its body. */ mover?: Mover
+  /** Bakes a movement for its body, or null if there is none of this name. */ learn?: (movement: string) => Learned | null }
+export interface Learned { clip: Sampled; seconds: number }
 /** A new figure from the model. `right` and `left` are what it holds: grip at the origin, pointing up (+y). */
 /** Whoever does one of these has a hand free for something that stands beside them. */
 const CALM: ReadonlySet<PoseName> = new Set(['idle', 'talk', 'hurt'])
@@ -265,7 +267,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
   for (const thing of [held.right, held.left]) if (thing) object.add(thing)
 
   // When the pose changes, the bones glide from where they were.
-  let [last, since]: [PoseName | null, number] = [null, 0]
+  let [last, since]: [string | null, number] = [null, 0]
   const before = new Map<Object3D, Quaternion>()
   const hipsBefore = new Vector3()
   const [turn, place] = [new Quaternion(), new Vector3()]
@@ -303,6 +305,43 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
     dress.settle?.('idle', seconds, false, { duration: 0, whole: true, hips: null, tracks: [...turns.keys()].map((bone) => ({ bone, turn: null as unknown as Interpolant })) })
     if (held.right || held.left) holdThings()
   }
+  /** Sets the joints as the clip has them at `at`, `seconds` after this began. Everything that is no pose of the game counts as standing. */
+  const show = (key: string, clip: Sampled, at: number, seconds: number, pose?: { name: PoseName; t: number; quiet: boolean; sitting: Sitting | undefined }) => {
+    const { name = 'idle', sitting } = pose ?? {}
+    if (key !== last || seconds < since) {
+      if (last !== null) {
+        for (const joint of bones.values()) before.set(joint, joint.quaternion.clone())
+        hipsBefore.copy(hips.position)
+        carriedBefore = carried
+      }
+      ;[last, since] = [key, seconds]
+    }
+    const share = before.size === 0 ? 1 : Math.min(1, (seconds - since) / BLEND)
+    carried = MathUtils.lerp(carriedBefore, name === 'walk' || name === 'run' || (held.stands && CALM.has(name)) ? 1 : 0, share)
+    const middle = dress.calm !== undefined && pose?.quiet ? middleOf(clip) : null
+    for (const track of clip.tracks) {
+      const joint = bones.get(track.bone)
+      if (!joint) continue
+      turn.fromArray(track.turn.evaluate(at) as unknown as number[])
+      if (middle) turn.slerpQuaternions(middle.get(track.bone)!, turn.clone(), dress.calm!)
+      const old = before.get(joint)
+      if (share < 1 && old) joint.quaternion.copy(old).slerp(turn, share)
+      else joint.quaternion.copy(turn)
+    }
+    if (clip.hips) {
+      // Only up and down: the stage moves the figure over the ground.
+      place.fromArray(clip.hips.evaluate(at) as unknown as number[])
+      if (!clip.whole) place.set((clip.stand ?? start).x, place.y, (clip.stand ?? start).z)
+      if (share < 1) place.lerpVectors(hipsBefore, place, share)
+      hips.position.copy(place)
+    }
+    const sits = sitting && sitting.share > 0 && (name === 'idle' || name === 'talk') && info.bones.legs
+    if (sits) sitDown(object, hips, info.bones, sitting, figureHeight, name === 'talk' ? pose!.t : null)
+    dress.settle?.(name, seconds, Boolean(sits), clip)
+    // Nobody sits at a table with a sword in the hand.
+    for (const thing of [held.right, held.left]) if (thing) thing.visible = !sits || sitting.share < 0.4
+    if (held.right || held.left) holdThings()
+  }
   return {
     object,
     height: figureHeight,
@@ -312,41 +351,16 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
     pose(name, t, sitting) {
       const use = info.poses[name] ?? info.poses.idle
       const clip = model.clips.get(use.clip)!
-      const seconds = LASTING.has(name) ? t : t * (info.seconds?.[name] ?? 0.5)
-      if (name !== last || seconds < since) {
-        if (last !== null) {
-          for (const joint of bones.values()) before.set(joint, joint.quaternion.clone())
-          hipsBefore.copy(hips.position)
-          carriedBefore = carried
-        }
-        ;[last, since] = [name, seconds]
-      }
-      const share = before.size === 0 ? 1 : Math.min(1, (seconds - since) / BLEND)
-      carried = MathUtils.lerp(carriedBefore, name === 'walk' || name === 'run' || (held.stands && CALM.has(name)) ? 1 : 0, share)
-      const at = clipTime(use, clip.duration, info.poses[name] ? name : 'idle', t)
-      const middle = dress.calm !== undefined && use === info.poses.idle ? middleOf(clip) : null
-      for (const track of clip.tracks) {
-        const joint = bones.get(track.bone)
-        if (!joint) continue
-        turn.fromArray(track.turn.evaluate(at) as unknown as number[])
-        if (middle) turn.slerpQuaternions(middle.get(track.bone)!, turn.clone(), dress.calm!)
-        const old = before.get(joint)
-        if (share < 1 && old) joint.quaternion.copy(old).slerp(turn, share)
-        else joint.quaternion.copy(turn)
-      }
-      if (clip.hips) {
-        // Only up and down: the stage moves the figure over the ground.
-        place.fromArray(clip.hips.evaluate(at) as unknown as number[])
-        if (!clip.whole) place.set((clip.stand ?? start).x, place.y, (clip.stand ?? start).z)
-        if (share < 1) place.lerpVectors(hipsBefore, place, share)
-        hips.position.copy(place)
-      }
-      const sits = sitting && sitting.share > 0 && (name === 'idle' || name === 'talk') && info.bones.legs
-      if (sits) sitDown(object, hips, info.bones, sitting, figureHeight, name === 'talk' ? t : null)
-      dress.settle?.(name, seconds, Boolean(sits), clip)
-      // Nobody sits at a table with a sword in the hand.
-      for (const thing of [held.right, held.left]) if (thing) thing.visible = !sits || sitting.share < 0.4
-      if (held.right || held.left) holdThings()
+      show(name, clip, clipTime(use, clip.duration, info.poses[name] ? name : 'idle', t), LASTING.has(name) ? t : t * (info.seconds?.[name] ?? 0.5), { name, t, quiet: use === info.poses.idle, sitting })
     },
+    ...(dress.learn ? {
+      gesture(movement: string) {
+        const learned = dress.learn!(movement)
+        if (!learned) return null
+        const { clip, seconds } = learned
+        for (const { bone: name } of clip.tracks) { const found = body.getObjectByName(name); if (found) bones.set(name, found) }
+        return { seconds, pose: (t: number) => show(`gesture ${movement}`, clip, Math.min(1, Math.max(0, t)) * clip.duration, t * seconds) }
+      },
+    } : {}),
   }
 }

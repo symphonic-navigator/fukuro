@@ -29,6 +29,8 @@ export interface StoryWords {
   actions?: Vocabulary['actions']
   events?: Vocabulary['events']
   interactions?: string[]
+  /** The movements figures know, so that a typo in "gesture" is found. */
+  gestures?: string[]
   /** The word of the game about every night, for each creature. "before" can change what the night gives back. */
   night?: Pick<RestOptions, 'before' | 'after'>
 }
@@ -170,6 +172,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
         ...words.events,
       },
       goods: { name: 'text', enhancement: 'number', masterwork: 'flag', properties: 'any' },
+      ...(words.gestures ? { gestures: words.gestures } : {}),
       interactions: ['rest', 'swap', 'travel', ...(words.interactions ?? [])],
     },
     party,

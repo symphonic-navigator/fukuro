@@ -12,7 +12,7 @@ function To({ to, word, of }: { to: string; word?: string | undefined; of: Doing
 }
 const Does = ({ does }: { does: readonly string[] }) => (does.length === 0 ? null : <p className="text-sm text-[#b9a7f0]">{does.join('; ')}</p>)
 
-const Line = ({ said, of }: { said: Said; of: Doings }) => <div><b className="text-[#f0c987]">{said.who}</b> <If when={said.when} /><div className="text-lg"><Words {...saying(said.id, of)} text={said.text} /></div></div>
+const Line = ({ said, of }: { said: Said; of: Doings }) => <div><b className="text-[#f0c987]">{said.who}</b> <If when={said.when} /><div className="text-lg"><Words {...saying(said.id, of)} text={said.text} /></div><Does does={said.gestures ?? []} /></div>
 function Reply({ it, at, of }: { it: Answer; at: number; of: Doings }) {
   return (
     <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] py-1">

@@ -1,7 +1,7 @@
 // Reads the lines of a conversation aloud, one after the other. A line without a recording takes as long as reading it.
 import { lineFile } from '@fukuro/assets-heroes'
 
-export interface Line { /** Permanent ID of the text. */ id: string; /** The creature that says it, null for the narrator. */ who: string | null; text: string }
+export interface Line { /** Permanent ID of the text. */ id: string; /** The creature that says it, null for the narrator. */ who: string | null; text: string; /** Creature → the movement it does as soon as this is said. */ gestures?: Record<string, string> }
 export interface TellerOptions {
   /** Plays a recording and calls `done` at its end. Gives back how to stop it, or null when nothing can be heard. */
   play(file: string, done: () => void): (() => void) | null
@@ -9,6 +9,8 @@ export interface TellerOptions {
   wait(seconds: number, done: () => void): () => void
   /** Who speaks right now, so that they can move. */
   speaking(who: string | null): void
+  /** Somebody does a movement once. */
+  gesture(who: string, movement: string): void
 }
 const LETTERS_A_SECOND = 15
 /** Between two lines, in seconds. */
@@ -36,6 +38,7 @@ export class Teller {
     this.#stop = null
     this.#o.speaking(line?.who ?? null)
     if (!line) return
+    for (const [who, movement] of Object.entries(line.gestures ?? {})) this.#o.gesture(who, movement)
     let over = false
     const done = () => {
       if (over) return

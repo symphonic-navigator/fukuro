@@ -7,6 +7,8 @@ import { hero, rulesContent } from '@fukuro/rules-data'
 import { loadDefinitions } from '@fukuro/rules-data/node'
 import type { Host, RawDefinition } from '@fukuro/story'
 import { loadFolder } from '@fukuro/story/node'
+import { movementFiles } from '../apps/studio/movements-plugin.ts'
+import { readRepertoire } from '../apps/studio/src/movements.ts'
 import { readScene } from '../apps/studio/src/scene-file.ts'
 
 export interface SceneHost { rules: Content; host: Host<StoryWorld>; definitions: RawDefinition[]; casts: Record<string, StoryWorld> }
@@ -34,5 +36,6 @@ export function sceneHost(folder: string, scene: string, { parties = {}, words =
     const it = { ...whole, creatures: others }
     return sceneWorld({ scene: it, content: rules, ground: groundOf(it, () => ({ blocks: 'none', x: 0, y: 0 })) }, prepare(it, rules))
   }
-  return { rules, host: storyHost(rules, { ...words, actions: { ...words.actions, ...sequenceActions(sequences) } }, houseRulesOf(told)), definitions: itemsForStory(rules), casts: { scene: cast(null), ...Object.fromEntries(Object.entries(parties).map(([name, heroes]) => [name, cast(heroes)])) } }
+  const gestures = Object.keys(readRepertoire(movementFiles(fileURLToPath(new URL('../../movements', folder)))).all)
+  return { rules, host: storyHost(rules, { ...words, gestures, actions: { ...words.actions, ...sequenceActions(sequences) } }, houseRulesOf(told)), definitions: itemsForStory(rules), casts: { scene: cast(null), ...Object.fromEntries(Object.entries(parties).map(([name, heroes]) => [name, cast(heroes)])) } }
 }

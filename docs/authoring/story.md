@@ -187,8 +187,9 @@ Either `options`, or `to` with one way on. `end` ends the conversation.
 | `id` | needed | text |  |
 | `tags` |  | list of text | Contributions find it by them. |
 | `text` |  | text | What is said. Use lines if it depends, or if several people talk. |
-| `lines` |  | list of { id, voice: character.… or narrator, text, when } |  |
+| `lines` |  | list of { id, voice: character.… or narrator, text, gesture, when } |  |
 | `voice` |  | character.… or narrator | Who says it, if it is not the voice of the dialogue. `narrator` if nobody says it: it is told. |
+| `gesture` |  | text or object | What somebody does while `text` is said. |
 | `effects` |  | list of effects | What happens when the node is entered. |
 | `options` |  | list of options |  |
 | `hooks` |  | list of { hook, params } |  |
@@ -293,7 +294,7 @@ Changes dialogues without touching their files, or decides whether an interactio
 | `when` |  | condition |  |
 | `to` |  | { node: text } or { tag: text } | Where the options go: one node, or every node (or dialogue) with a tag. |
 | `priority` |  | number | The highest has the last word. Normally 0. |
-| `lines` |  | list of { id: text, voice: character.… or narrator, text: text, when } | What is said there as well, after the lines of the node. |
+| `lines` |  | list of { id: text, voice: character.… or narrator, text: text, gesture: text or object, when } | What is said there as well, after the lines of the node. |
 | `add` |  | list of options | New options. They come before the way out. |
 | `remove` |  | list of text |  |
 | `lock` |  | list of { option: text, because: text } |  |
