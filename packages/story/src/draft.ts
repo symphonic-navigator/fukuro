@@ -5,9 +5,10 @@ import type { Host } from './host.ts'
 import { indexOf, LogIndex, remember } from './log.ts'
 import { copyOf, type Json } from './names.ts'
 import type { Problem } from './problems.ts'
+import type { Condition, HookUse } from './schema.ts'
 import type { Game, StoryEvent, StoryState } from './state.ts'
 
-export interface Engine<W> { content: StoryContent; host: Host<W> }
+export interface Engine<W> { content: StoryContent; host: Host<W>; /** Hears every condition that a hook asks. The validator needs to know them. */ asked?: ((use: HookUse, condition: Condition) => void) | undefined }
 
 /** Asks a game without changing it. */
 export const readerOf = <W>({ content, host }: Engine<W>, game: Game<W>, asker: Asker = {}): Reader<W> => ({ content, host, story: game.story, world: game.world, index: indexOf(game.story.log), asker })

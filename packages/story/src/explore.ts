@@ -9,8 +9,8 @@ import type { Host } from './host.ts'
 import { canonical, hash, keyOf, kindOf } from './names.ts'
 import { faceFor, simHost, simOf, stepText, type Force, type Sim } from './play.ts'
 import type { Problem } from './problems.ts'
-import { secondsOf, type Condition, type PlayStep, type QuestStatus } from './schema.ts'
-import type { Slice } from './slice.ts'
+import { secondsOf, type Condition, type HookUse, type PlayStep, type QuestStatus } from './schema.ts'
+import { Questions, sliceOf, type Slice } from './slice.ts'
 import type { Game } from './state.ts'
 
 export interface Budget { /** Different situations per quest. */ situations: number; /** Single steps of the engine per quest. */ steps: number }
@@ -22,14 +22,20 @@ type Move<W> = () => { next: Next<W> } | { first: Step<Sim<W>> | null; toStep: T
 interface Moment<W> { talk: Talk<Sim<W>>; choose: string[]; rolls: number[]; toStep: ToStep; from: number }
 /** Moments are part of the graph too, so that every one is played on from only once, whatever led there. */
 interface Situation<W> { game: Game<Sim<W>> | null; moment: Moment<W> | null; talking: boolean; from: number; step: PlayStep | null; to: Set<number> | null; quests: Record<string, QuestStatus> }
-export interface Explored { complete: boolean; situations: number; problems: Problem[]; nodes: Set<string>; options: Set<string>; samples: number; way(at: number): PlayStep[]; stuck(quest: string): { situation: number; status: QuestStatus }[]; reached(quest: string): boolean; reactions: Set<string> }
+export interface Explored { complete: boolean; /** A hook that asked something new every time, so that nothing is proven. */ restless: string | null; situations: number; problems: Problem[]; nodes: Set<string>; options: Set<string>; samples: number; way(at: number): PlayStep[]; stuck(quest: string): { situation: number; status: QuestStatus }[]; reached(quest: string): boolean; reactions: Set<string> }
 
 /** Nodes, options and reactions somebody is looking for. */
 export interface Wanted { nodes: string[]; options: string[]; reactions: string[] }
 /** With a goal, a quest, it goes no further where that quest is over for good. If something is wanted, it stops once it is found. */
-export function explore<W>(content: StoryContent, host: Host<W>, world: W, slice: Slice, budget: Budget, goal?: string, wanted?: Wanted): Explored {
-  return new Search(content, host, slice, budget).run(world, goal, wanted)
+export function explore<W>(content: StoryContent, host: Host<W>, world: W, tokens: readonly string[], asked: Questions, budget: Budget, goal?: string, wanted?: Wanted): Explored {
+  // What a hook asks shows only when it runs. With a new question the search has told too few situations apart, so it begins again.
+  for (let round = 1; ; round++) {
+    // The first rounds stop at a new question at once. Later ones collect all they can find.
+    const result = new Search(content, host, sliceOf(content, tokens, asked), budget, asked, round <= ROUNDS / 2).run(world, goal, wanted, round === ROUNDS)
+    if (result) return result
+  }
 }
+const ROUNDS = 20
 
 class Search<W> {
   readonly story: Story<Sim<W>>
@@ -60,10 +66,18 @@ class Search<W> {
   readonly #counted: Extract<Condition, { happened: string }>[] = []
   readonly #offered: string[] = []
   readonly #chosen: string[]
+  readonly #hasty: boolean
+  /** The hook that asked something new that matters here. */
+  #restless: string | null = null
 
-  constructor(content: StoryContent, host: Host<W>, slice: Slice, budget: Budget) {
+  constructor(content: StoryContent, host: Host<W>, slice: Slice, budget: Budget, asked: Questions, hasty: boolean) {
     this.content = content
-    this.story = createStory({ content, host: simHost(host) })
+    this.#hasty = hasty
+    const hear = (use: HookUse, condition: Condition) => {
+      // The random games go beyond what is proven, so their questions do not count.
+      if (!this.#trail && asked.add(use, condition) && slice.hooks.has(Questions.key(use))) this.#restless = use.hook
+    }
+    this.story = createStory({ content, host: simHost(host), asked: hear })
     this.slice = slice
     this.budget = budget
     const { tokens } = slice
@@ -157,14 +171,15 @@ class Search<W> {
     return steps
   }
 
-  run(world: W, goal?: string, wanted?: Wanted): Explored {
+  /** Null: a hook has asked something new, and it has to be done again. The last time it answers anyway. */
+  run(world: W, goal: string | undefined, wanted: Wanted | undefined, last: boolean): Explored | null {
     const found = () => wanted !== undefined && wanted.nodes.every((n) => this.nodes.has(n)) && wanted.options.every((o) => this.options.has(o)) && wanted.reactions.every((r) => this.reactions.has(r))
     const final = goal !== undefined && !this.content.get('quest', goal).reopens
     const first = this.story.start(simOf(world), { seed: 1 })
     this.#add(first.game, -1, null)
     this.#note(first.problems, 0, null)
     let at = 0
-    for (; at < this.list.length && this.rests <= this.budget.situations && this.steps < this.budget.steps && !found(); at++) {
+    for (; at < this.list.length && this.rests <= this.budget.situations && this.steps < this.budget.steps && !found() && !(this.#hasty && this.#restless); at++) {
       const situation = this.list[at]!
       const to = new Set<number>()
       const over = final && !['unknown', 'active'].includes(situation.quests[goal]!)
@@ -178,11 +193,12 @@ class Search<W> {
       situation.moment = null
       if (at > 0) situation.game = null // The way there is enough from now on.
     }
-    const complete = at === this.list.length
+    if (this.#restless && !last && !found()) return null
+    const complete = at === this.list.length && !this.#restless
     // Random games look for faults beyond the end of the quest, and beyond the budget.
     const samples = wanted ? 0 : this.#sample(this.list[0]!.game!)
     return {
-      complete, samples, situations: this.rests, problems: [...this.problems.values()], nodes: this.nodes, options: this.options, reactions: this.reactions,
+      complete, restless: this.#restless, samples, situations: this.rests, problems: [...this.problems.values()], nodes: this.nodes, options: this.options, reactions: this.reactions,
       way: (i) => this.way(i),
       reached: (quest) => this.list.some((s) => !s.talking && s.quests[quest] === 'completed'),
       stuck: (quest) => this.#stuck(quest),

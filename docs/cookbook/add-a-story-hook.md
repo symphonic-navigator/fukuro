@@ -82,4 +82,5 @@ pnpm story check <folder>       # no "hook-failed"
 - The same input has to give the same result. No `Math.random()`, no clock, nothing remembered in variables outside.
 - Touching something that is not declared stops the hook: nothing it did counts, and the validator reports `hook-failed`.
 - `key` has to stay the same for the same thing. The log remembers the option as `hook-name:key`, and a condition can ask for it: `{ option: "offer-each-trinket:item.glass-eye", was: chosen }`.
-- The search only knows what a hook declares. A wrong `reads` makes its proof worthless.
+- The proof counts what `ctx.test` asks like the same condition in YAML: `ctx.test({ held: 'item.herb', 'at-least': 3 })` is played through until somebody has three. So ask with `ctx.test` for numbers, facts and time, and with fixed values. A hook that works out a new question every time cannot be proven, and the check names it.
+- `ctx.held` only tells the search whether there is one of something.
