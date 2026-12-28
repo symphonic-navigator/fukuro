@@ -1,5 +1,6 @@
 // Faces, health and conditions of the creatures in a fight, as the parts of the interface want them.
 import { isOpen, look, openPicks, progressOf, type GameState } from '@fukuro/rules'
+import { plightOf, plightWords, settingsOf, type Plight } from '@fukuro/crpg'
 import type { Look } from '@fukuro/render'
 import type { Face, Picture } from '@fukuro/ui'
 import { colorOf, lookOf } from '../game/looks.ts'
@@ -24,6 +25,14 @@ export function personOf(state: GameState, id: string): Person {
   }))
   last.people.set(id, person)
   return person
+}
+/** Whoever is not their own master, and what the player should know about it. `words` is all of it in one line. */
+export function plightFor(studio: Studio, state: GameState, id: string): (Plight & Symbol & { words: string }) | null {
+  const held = studio.tale ? settingsOf(studio.tale.deps).held : undefined
+  return look(state, content, (w) => {
+    const plight = w.state.creatures[id] ? plightOf(w, id, held) : null
+    return plight && { ...plight, ...symbolOfEffect(plight.feature, true), words: plightWords(w, plight) }
+  })
 }
 /** The portrait of somebody in the game: a painted one, or a photo of their figure. Wounds show on it. `whole` without the frame around the face. */
 export const pictureOf = (studio: Studio, { id, look, face, hp, max }: Person, whole = false): Picture | undefined => studio.pictureOf({ id, look, face, health: hp / Math.max(1, max) }, whole)

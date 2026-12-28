@@ -1,5 +1,5 @@
 // How creatures look: from who they are and what they wear to the options of a figure.
-import { addMonster, change, look, newGame, sizeOf, SPACE, type Content, type CreatureState, type GameState, type World } from '@fukuro/rules'
+import { addMonster, change, isWonOver, look, newGame, sizeOf, SPACE, type Content, type CreatureState, type GameState, type World } from '@fukuro/rules'
 import { CLOTHES, isPerson, PEOPLE as FIGURES } from '@fukuro/assets-heroes'
 import type { ActorView, Look } from '@fukuro/render'
 import { readMoves } from '@fukuro/movement'
@@ -183,13 +183,18 @@ export function lookOf(w: World, id: string): Look {
 }
 const SIZE_ORDER = ['fine', 'diminutive', 'tiny', 'small', 'medium', 'large', 'huge', 'gargantuan', 'colossal']
 
-export const SIDE_COLORS = { heroes: '#46b8a6', pet: '#8fd0ff', monsters: '#e0523f', bystanders: '#d9b45f', friends: '#9ad46a' }
+export const SIDE_COLORS = { heroes: '#46b8a6', pet: '#8fd0ff', monsters: '#e0523f', bystanders: '#d9b45f', friends: '#9ad46a', /** Against everybody. */ berserk: '#c77dff' }
 /** Friends of the party, also for a while: a truce, a faction that helps. */
 export function isFriend(w: World, id: string): boolean {
   const hero = w.state.party.map((m) => m.creature).find((it) => w.state.encounter?.positions[it])
   return hero !== undefined && w.creature(id).side !== w.creature(hero).side && w.state.encounter!.positions[id] !== undefined && w.isAlly(hero, id)
 }
 export function colorOf(w: World, creature: CreatureState): string {
+  // The colour says on whose side somebody is now, not where they belong.
+  const control = w.controlOf(creature.id)
+  if (control?.kind === 'berserk') return SIDE_COLORS.berserk
+  if (isWonOver(w, creature.id, 'heroes')) return SIDE_COLORS.friends
+  if (control?.kind === 'serves' && w.sideOf(creature.id) !== creature.side) return SIDE_COLORS.monsters
   if (creature.side === 'heroes') return creature.link ? SIDE_COLORS.pet : SIDE_COLORS.heroes
   if (isFriend(w, creature.id)) return SIDE_COLORS.friends
   return creature.side === 'bystanders' ? SIDE_COLORS.bystanders : SIDE_COLORS.monsters

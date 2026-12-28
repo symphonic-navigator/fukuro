@@ -1,0 +1,9 @@
+id: action.cause-fear
+name: Cause Fear
+text: A living creature with up to 5 hit dice runs away for 1d4 rounds. A save leaves it shaken for one.
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", except: [undead, construct], maxHitDice: 5 }
+save: { type: will, effect: partial }
+apply: [{ feature: feature.shaken, duration: { rounds: 1 }, save: succeeded }]
+handler: for-rounds
+params: { feature: feature.frightened, rounds: 1d4 }
+spell: { lists: { cleric: 1, wizard: 1 }, school: necromancy, descriptors: [fear, mind-affecting], resistance: true }

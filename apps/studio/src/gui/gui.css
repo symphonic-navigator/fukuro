@@ -27,6 +27,11 @@
 .g-hero-effects { position: absolute; left: calc(0.25 * var(--u)); bottom: calc(0.25 * var(--u)); display: flex; flex-wrap: wrap; gap: calc(0.1 * var(--u)); filter: drop-shadow(0 0 calc(0.15 * var(--u)) #000) }
 .g-hero-level { position: absolute; right: calc(-0.35 * var(--u)); top: calc(-0.35 * var(--u)); display: grid; place-items: center; width: calc(1.7 * var(--u)); height: calc(1.7 * var(--u)); border-radius: 50%; background: var(--lamp); color: #1b1208 }
 .g-hero-left { position: absolute; right: calc(0.2 * var(--u)); top: calc(0.2 * var(--u)); display: grid; gap: calc(0.1 * var(--u)); padding: calc(0.15 * var(--u)); border-radius: calc(0.3 * var(--u)); background: #0a1517b0 }
+.g-hero-plight { display: grid; justify-items: center; line-height: 1.05; font-size: calc(0.95 * var(--u)); color: var(--bad); text-align: center; text-shadow: 0 0 calc(0.4 * var(--u)) #000, 0 0 calc(0.2 * var(--u)) #000 } .g-hero-plight small { font-size: .88em; color: #fff }
+.g-hero[data-plight] .g-face { box-shadow: 0 0 0 calc(0.16 * var(--u)) var(--bad) }
+.g-mates { align-items: flex-start }
+.g-plight, .g-acting-line > .g-plight { display: flex; flex-wrap: nowrap; gap: .5em; align-items: center; line-height: 1.25; color: #ffd9cf } .g-plight svg { flex: none }
+.g-order-plight { position: absolute; right: 0; top: 0; width: 45%; aspect-ratio: 1; padding: 6%; display: grid; background: #1b0d0fd9; border-radius: 0 0 0 calc(0.4 * var(--u)) }
 .g-shape { width: 1.7em; height: 1.7em; font-size: calc(1 * var(--u)); fill: currentColor } .ui-spoke .g-shape { width: 2.6em; height: 2.6em; font-size: 1em } .g-shape[data-on] { color: var(--lamp) }
 .g-orders { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(0.3 * var(--u)) } .g-orders button { display: grid; place-items: center; width: calc(2.7 * var(--u)); height: calc(2.7 * var(--u)); padding: 0; border: 0; border-radius: 50%; background: #0a1517b8; color: var(--soft); cursor: pointer } .g-orders button:is(:hover, [aria-pressed=true]) { color: #fff; background: color-mix(in srgb, var(--glow, #ffcf7a) 25.1%, transparent); box-shadow: 0 0 0 calc(0.1 * var(--u)) var(--lamp) } .g-orders [data-pad-on] { border-radius: 50% }
 .g-spots { position: absolute; inset: 0; overflow: hidden; pointer-events: none }

@@ -1,0 +1,10 @@
+id: feature.confused
+name: Confused
+text: "Rolls every turn: 1 to 25 acts normally, 26 to 50 babbles, 51 to 75 hits itself, 76 to 100 strikes at whoever is closest. Whoever has been attacked strikes back instead."
+kind: condition
+tags: [confusion, compulsion, mind-affecting]
+rules: [{ rule: opportunity-attacks, set: 0 }]
+on:
+  turn.started: { handler: confusion, params: { babbles: feature.babbling, lashes: feature.lashing-out, hurts: 1d8 } }
+  attack.declared: { as: target, handler: confusion, params: { babbles: feature.babbling, lashes: feature.lashing-out, hurts: 1d8 } }
+  damage.dealt: { as: target, handler: confusion, params: { babbles: feature.babbling, lashes: feature.lashing-out, hurts: 1d8 } }

@@ -1,6 +1,6 @@
 // What the player has in front of them: the party, the action bar of each hero, the open page, and what is being carried.
 // Knows nothing about React and nothing about pixels, so mouse, keys and controller all go through here.
-import { bundle, defaultBar, everything, front, isGroup, join, keyOf, lay, leap, MOST, placeOf, stepIn, stepOn, takeIn, used, whatAt, offBar, type Ability, type Bar, type Category, type BarPlace, type Shortcut, type Sort, type Way, type What } from '@fukuro/crpg'
+import { bundle, defaultBar, everything, front, isGroup, join, keyOf, lay, leap, MOST, placeOf, stepIn, stepOn, takeIn, used, whatAt, offBar, steeredBy, type Ability, type Bar, type Category, type BarPlace, type Shortcut, type Sort, type Way, type What } from '@fukuro/crpg'
 import type { AnyCommand, GameState, LevelUp } from '@fukuro/rules'
 import type { Press } from '@fukuro/ui'
 import type { Commander } from './commander.ts'
@@ -120,11 +120,11 @@ export class Desk {
 
   // ---- the party ----
 
-  /** Everyone on the side of the heroes, and whoever else the player plays. */
+  /** Everyone on the side of the heroes, also whoever is not their own master right now, and whoever else the player plays. */
   get party(): string[] {
     const { creatures, encounter, party } = this.commander.session.snapshot.state
     if (!encounter) return party.filter((m) => m.as !== 'reserve' && creatures[m.creature]).map((m) => m.creature)
-    return Object.values(creatures).filter((c) => (c.side === 'heroes' || c.controller === 'player') && encounter.positions[c.id]).map((c) => c.id)
+    return Object.values(creatures).filter((c) => encounter.positions[c.id] && (c.side === 'heroes' || steeredBy(this.commander.session.snapshot.state, this.commander.session.content, c.id) === 'player')).map((c) => c.id)
   }
   /** After every change of the fight: whoever begins a turn is selected, and nobody stays selected who is gone. */
   follow(): void {

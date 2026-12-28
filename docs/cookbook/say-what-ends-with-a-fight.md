@@ -11,7 +11,7 @@ Use this when you write a condition that takes somebody out of a fight, or when 
 
 ## Steps
 
-1. Write the condition as always. If one of its rules takes away actions, it ends with the fight, and there is nothing else to say. These rules count, if they have no `when`: `can-act: false`, `can-attack: false`, `can-move: false`, `can-cast: false`, `move-only: true`, `single-action: true`.
+1. Write the condition as always. If one of its rules takes away actions, it ends with the fight, and there is nothing else to say. These rules count, if they have no `when`: `can-act: false`, `can-attack: false`, `can-move: false`, `can-cast: false`, `move-only: true`, `single-action: true`. The rule `control` always counts: [take-control-away.md](take-control-away.md).
 
    <!-- from: packages/rules-data/content/conditions/webbed.yaml -->
    ```yaml
@@ -19,7 +19,7 @@ Use this when you write a condition that takes somebody out of a fight, or when 
      - { rule: can-move, set: false }
    ```
 
-2. Fear often only weakens. Give it the tag `fear`, and it ends as well:
+2. Fear often only weakens. Give it the tag `fear`, and it ends as well. The tag `confusion` does the same:
 
    ```yaml
    kind: condition

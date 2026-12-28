@@ -7,11 +7,11 @@ import { countFight } from './experience.ts'
 import { direct, expected, type Said } from './direct.ts'
 import { fixturesOf, squaresWith, thingsAfter } from './fixtures.ts'
 import { layLoot, letGo } from './loot.ts'
-import { freeAll, helpUp, leaveParty, staysHome, withPets } from './party.ts'
+import { freeAll, helpUp, isLost, leaveParty, staysHome, withPets } from './party.ts'
 import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { Draft, freePlace, marching, placeOfSquare, sideOf, walkerOf, type Brawl, type RunDeps, type RunEvent } from './run.ts'
 import { enmities, fellows, fightSide, HEROES, isFoe, isOurs, joins } from './sides.ts'
-import type { StoryWorld } from './story.ts'
+import { withLost, type StoryWorld } from './story.ts'
 import { isElsewhere } from './elsewhere.ts'
 import { visible, withTheirs } from './tale.ts'
 
@@ -274,7 +274,8 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
   const { places } = withPositions(before, fought, deps)
   const outcome = fought.encounter?.outcome ?? null
   const gone = fought.encounter?.gone ?? []
-  const party = withPets(before.game, before.game.party.filter((m) => m.as !== 'reserve' && !isElsewhere(before, m.creature)).map((m) => m.creature))
+  // Whoever was lost in this fight does not belong to them any more, and stays an enemy.
+  const party = withPets(before.game, fought.party.filter((m) => m.as !== 'reserve' && !isElsewhere(before, m.creature)).map((m) => m.creature))
   const { leftBehind, held } = settingsOf(deps)
   const { state } = change(fought, content, (w) => {
     const left = outcome === 'fled' ? party.filter((id) => w.state.creatures[id] && !gone.includes(id) && !w.creature(id).dead && (w.hp(id) < 1 || w.has(id, 'feature.collapsed'))) : []
@@ -282,7 +283,7 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
     helpUp(w, party)
     if (held === 'end') freeAll(w, party)
     if (leftBehind === 'captured') for (const id of left) leaveParty(w, id)
-    for (const [id, side] of Object.entries(brawl?.sides ?? {})) if (w.state.creatures[id] && !party.includes(id)) w.creature(id).side = side
+    for (const [id, side] of Object.entries(brawl?.sides ?? {})) if (w.state.creatures[id] && !party.includes(id) && !isLost(w.state, id)) w.creature(id).side = side
     w.state.pending = null
     w.state.zones = {}
     for (const instance of Object.values(w.state.instances)) if (instance.bearer.kind === 'zone') delete w.state.instances[instance.id]
@@ -290,7 +291,7 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
   })
   const counted: StoryWorld = countFight(fought, layLoot(before, fought, { ...before, game: state, places, walks: {}, march: { ...before.march, trail: [] }, notices: {}, errands: {}, rolls: {}, sneaking: [], brawl: null, watched: state.clock * BEATS_PER_ROUND, beat: 0 }, deps), deps)
   const world = letGo(counted, gone.filter((id) => state.creatures[id] && !party.includes(id) && fought.creatures[id]!.side !== HEROES), deps)
-  const draft = new Draft(world, deps)
+  const draft = new Draft(withLost(world), deps)
   const left = [...Object.keys(brawl?.sides ?? {}), ...(brawl?.coming ?? [])].filter((id) => state.creatures[id] && !state.creatures[id].dead && !party.includes(id) && world.places[id] && isFoe(world, deps, id) && look(state, content, (w) => w.isUp(id)))
   if (outcome === 'fled') {
     // They have run as far as they could: to where they came from.

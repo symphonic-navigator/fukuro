@@ -127,11 +127,13 @@ export function imagine(truth: GameState, content: Content, me: string, mind: Mi
   const guess: Record<string, Guess> = {}
   const looks = new Map<string, Feature>()
   const encounter = truth.encounter!
-  const side = truth.creatures[me]!.side
-  const known = (id: string) => truth.creatures[id]!.side === side || mind.known[id]?.at
+  // Whoever fights for somebody else counts as one of theirs, and in this picture simply is.
+  const sides = look(truth, content, (w) => Object.fromEntries(Object.keys(truth.creatures).map((id) => [id, w.sideOf(id)])))
+  const side = sides[me]!
+  const known = (id: string) => sides[id] === side || mind.known[id]?.at
   const here = Object.keys(encounter.positions).filter((id) => known(id) && !truth.creatures[id]!.dead)
-  const strangers = new Set(here.filter((id) => truth.creatures[id]!.side !== side))
-  const creatures = Object.fromEntries(Object.entries(truth.creatures).filter(([id, c]) => here.includes(id) || (c.side === side && c.link)))
+  const strangers = new Set(here.filter((id) => sides[id] !== side))
+  const creatures = Object.fromEntries(Object.entries(truth.creatures).filter(([id, c]) => here.includes(id) || (sides[id] === side && c.link)).map(([id, c]) => [id, c.side === sides[id] ? c : { ...c, side: sides[id]! }]))
   const thin: GameState = {
     ...truth, creatures, secrets: {}, party: [], containers: {}, pending: null, dice: seededDice(1),
     items: Object.fromEntries(Object.entries(truth.items).flatMap(([id, i]): [string, ItemState][] => {
@@ -154,7 +156,7 @@ export function imagine(truth: GameState, content: Content, me: string, mind: Mi
     const c = truth.creatures[i.bearer.id]!
     // Everybody knows what a wolf is. What has befallen somebody can be seen, and what the own side has done to them.
     if (i.source === 'build') return c.definition !== null && content.creature(c.definition).features.some((f) => f.split(':')[0] === i.feature)
-    return content.feature(i.feature).kind === 'condition' || truth.creatures[i.source]?.side === side
+    return content.feature(i.feature).kind === 'condition' || sides[i.source] === side
   }))
   // How strong a stranger may be: somebody about as good as oneself, as long as nothing else has shown.
   const mine = Math.max(1, look(truth, content, (w) => w.stat(me, 'level').total))
@@ -175,7 +177,7 @@ export function imagine(truth: GameState, content: Content, me: string, mind: Mi
     const expected = usual(level) * (worn.some((i) => i.weapon?.hands === 'two') ? 1.2 : 1) * (kept.casts || (!armor && !lore) ? 1.2 : 1)
     const perRound = seen === null ? expected : Math.min(expected * 1.8, (expected * 2 + seen * kept.blows) / (2 + kept.blows))
     creatures[id] = {
-      ...c, progressions: [], feats: [], skills: {}, resources: {}, spellbooks: {}, abilityDamage: {}, negativeLevels: 0, temporary: 0, policies: {}, damage: 0,
+      ...c, side: sides[id]!, progressions: [], feats: [], skills: {}, resources: {}, spellbooks: {}, abilityDamage: {}, negativeLevels: 0, temporary: 0, policies: {}, damage: 0,
       scores: lore ? { ...lore.scores } : { str: 12, dex: 12, con: 12, int: 10, wis: 10, cha: 10 },
     }
     guess[id] = { hp: Math.max(kept.health === 'down' ? 0 : 1, full * share), full, ac: 10, perRound, level }

@@ -1,0 +1,7 @@
+id: action.charm-monster
+name: Charm Monster
+text: "A living creature takes you for a trusted friend and stands aside. In a fight against you it has +5 on the save."
+target: { kind: creature, range: "25 + 5 * floor(caster.level / 2)", except: [undead, construct] }
+save: { type: will, effect: negates, wary: 5 }
+apply: [{ feature: feature.charmed, duration: { hours: 24 * caster.level } }]
+spell: { lists: { wizard: 4 }, school: enchantment, descriptors: [charm, mind-affecting], resistance: true }

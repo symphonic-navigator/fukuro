@@ -1,13 +1,14 @@
 // Who notices whom while nobody fights, and what people do who walk their rounds or have heard something.
 // An enemy who notices the party begins the fight; this file only says so.
-import { change, look, notice as noticeSecrets, type World } from '@fukuro/rules'
+import { change, isWonOver, look, notice as noticeSecrets, type World } from '@fukuro/rules'
 import { findWay, hearing, layRound, LIGHTS, lightAt, roundAt, sees, steer, WALKER, type Light, type Lighting, type LightSource, type Location, type Round } from '@fukuro/world'
 import { squaresWith } from './fixtures.ts'
 import { ambientOf, lampsOf, standIn } from './ground.ts'
+import { isLost } from './party.ts'
 import type { ScenePatrol } from './scene.ts'
 import { BEATS_PER_ROUND } from './beats.ts'
 import { freePlace, marching, placeAt, SETTINGS, walkerOf, type Draft, type Place, type RunDeps, type RunSettings } from './run.ts'
-import { isFoe, isOurs } from './sides.ts'
+import { HEROES, isFoe, isOurs } from './sides.ts'
 import type { StoryWorld } from './story.ts'
 
 /** How often they look, in beats. */
@@ -76,7 +77,7 @@ export function gazes(world: StoryWorld, deps: RunDeps, near: readonly string[],
 }
 /** Enemies of the party who could notice it. */
 export const watchers = (world: StoryWorld, deps: RunDeps): string[] =>
-  look(world.game, deps.content, (w) => Object.keys(world.places).filter((id) => world.game.creatures[id] && !isOurs(world, id) && isFoe(world, deps, id) && w.isUp(id) && Boolean(w.rule(id, 'can-act')))).sort()
+  look(world.game, deps.content, (w) => Object.keys(world.places).filter((id) => world.game.creatures[id] && !isOurs(world, id) && isFoe(world, deps, id) && w.isUp(id) && Boolean(w.rule(id, 'can-act')) && !isWonOver(w, id, HEROES))).sort()
 export const isHidden = (world: StoryWorld, { scene }: Pick<RunDeps, 'scene'>, id: string): boolean => {
   if (world.spotted.includes(id)) return false
   return scene.creatures.some((c) => c.hides && world.ids[c.key] === id)
@@ -107,7 +108,8 @@ export function watch(draft: Draft): boolean {
       const known = world.notices[id]?.[hero]
       if (known?.level === 'aware') continue
       const hidden = isHidden(world, deps, id)
-      const { feet, sight: seen } = look(world.game, deps.content, (w) => regard(w, world, deps, id, at, lighting, hidden || world.errands[id]?.do === 'search'))
+      // Whoever was one of them until now need not turn round to know that they are there.
+      const { feet, sight: seen } = look(world.game, deps.content, (w) => regard(w, world, deps, id, at, lighting, hidden || world.errands[id]?.do === 'search' || isLost(world.game, id)))
       if (hidden) {
         // The heroes look too, and their dice are thrown before the trap is sprung.
         const back = look(world.game, deps.content, (w) => regard(w, world, deps, hero, world.places[id]!, lighting, true))

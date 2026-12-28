@@ -171,7 +171,7 @@ export function perform(w: World, p: Performance): void {
       critical = outcome === 'critical'
     }
     const willing = action.save?.harmless === true && w.isAlly(actor, target)
-    if (action.save && !willing && !saved.has(target)) saved.set(target, w.save(target, action.save.type, p.dc, { source: actor, against: action.name, tags }))
+    if (action.save && !willing && !saved.has(target)) saved.set(target, w.save(target, action.save.type, goalOfSave(w, p, target), { source: actor, against: action.name, tags }))
     const success = saved.get(target) ?? false
     if (action.save && !success) failed.push(target)
     reached.push(target)
@@ -272,6 +272,9 @@ export function previewTouch(w: World, p: Pick<Performance, 'actor' | 'action'>,
   const missChance = w.rule(p.actor, 'ignores-concealment', query) ? 0 : Math.max(w.state.encounter ? shade(w, p.actor, target) : 0, ...w.modifiers(target, 'miss-chance', { tags: attackTags, target: p.actor }).map((m) => m.value))
   return { attack, ac, missChance, tags: attackTags, ranged, roll: { goal: ac.total + cover, bonus: attack.total, threat: immune ? 21 : 20 } }
 }
+/** What the target has to reach. Somebody who is on their guard has it easier with some spells. */
+export const goalOfSave = (w: World, p: Pick<Performance, 'actor' | 'action' | 'dc'>, target: string): number =>
+  p.dc - (p.action.save?.wary !== undefined && w.state.encounter && !w.isAlly(target, p.actor) ? p.action.save.wary : 0)
 /**
  * How likely something gets through before any roll: whether spell resistance lets it pass, and on which sides of the die the target fails its save.
  * It is the target who throws that die, so the faces are painted for whoever acts: a face that fails is a good one. Null: there is no save to fail.
@@ -280,7 +283,7 @@ export function previewSave(w: World, p: Pick<Performance, 'actor' | 'action' | 
   const { save } = p.action
   if (!save || (save.harmless && w.isAlly(p.actor, target))) return null
   const stat = w.stat(target, `save.${save.type}`, { tags: [save.type, ...tags], target: p.actor })
-  const roll = { goal: p.dc, bonus: stat.total, one: Boolean(w.rule(target, 'natural-one-misses')), twenty: Boolean(w.rule(target, 'natural-twenty-hits')) }
+  const roll = { goal: goalOfSave(w, p, target), bonus: stat.total, one: Boolean(w.rule(target, 'natural-one-misses')), twenty: Boolean(w.rule(target, 'natural-twenty-hits')) }
   return { roll, parts: stat.parts, ...previewResistance(w, p, target, tags) }
 }
 /** Spell resistance before the roll: how much there is, and the share of rolls that get past it. */

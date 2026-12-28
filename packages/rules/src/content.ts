@@ -426,6 +426,8 @@ function checkMeaning(
           report(`rules.${i}.rule`, `there is no rule "${change.rule}"${guess ? `, did you mean "${guess}"?` : ''}`)
         } else if (change.set !== undefined && typeof change.set !== typeof rule.default) {
           report(`rules.${i}.set`, `"${change.rule}" needs a ${typeof rule.default}`)
+        } else if (rule.values && !rule.values.includes(String(change.set))) {
+          report(`rules.${i}.set`, `"${change.rule}" is one of ${rule.values.join(', ')}`)
         } else if (change.add !== undefined && typeof rule.default !== 'number') {
           report(`rules.${i}.add`, `"${change.rule}" is not a number, use set`)
         }
@@ -437,6 +439,9 @@ function checkMeaning(
       if (feature.aura) {
         value(feature.aura.radius, 'aura.radius')
         condition(feature.aura.when, 'aura.when')
+        // An aura asks who is an ally, and that depends on who is their own master.
+        const lent = known.definitions.get(feature.aura.feature)
+        if (lent && 'rules' in lent && (lent as Feature).rules.some((r) => r.rule === 'control')) report('aura.feature', `an aura cannot take over anybody. Let "${feature.aura.feature}" be applied, for example at round.started`)
       }
       listenersOf(feature.on)
       break

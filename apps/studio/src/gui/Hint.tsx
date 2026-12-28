@@ -1,11 +1,11 @@
 // What a click would do. About a creature in a fight it is a card in the corner, with the painted die; about everything else a few words beside the pointer.
-import { Bar, Frame, toUi, uiHeight, uiWidth } from '@fukuro/ui'
+import { Bar, Frame, Glyph, toUi, uiHeight, uiWidth } from '@fukuro/ui'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { Hint } from '../game/commander.ts'
 import type { Studio } from '../studio.ts'
 import { CoatedDie } from '../ui/Dice.tsx'
 import { signed } from '../ui/parts.tsx'
-import { healthColor, personOf } from '../ui/people.tsx'
+import { healthColor, personOf, plightFor } from '../ui/people.tsx'
 
 /** Follows the mouse; on touch screens it stands above the finger. */
 export function PointerHint({ studio, hint }: { studio: Studio; hint: Hint | null }) {
@@ -55,10 +55,12 @@ export function AimCard({ studio, hint, id }: { studio: Studio; hint: Hint; id: 
   if (!shown.creatures[id]) return null
   const p = personOf(shown, id)
   const share = p.hp / Math.max(1, p.max)
+  const plight = plightFor(studio, shown, id)
   return (
     <Frame kind="small" className="g-aim" role="status">
       <header><b>{hint.title}</b>{hint.title !== p.name && !hint.title.includes(p.name) && <span>{p.name}</span>}{p.effects.length > 0 && <span>{p.effects.map((e) => e.name).join(', ')}</span>}</header>
       <Bar value={share} color={share > 0.5 ? undefined : healthColor(share)} />
+      {plight && <p className="g-plight" title={plight.text}><Glyph name={plight.glyph} color={plight.color} size="1.3em" /><span>{plight.words}</span></p>}
       {hint.problem && <p className="g-bad">{hint.problem.charAt(0).toUpperCase() + hint.problem.slice(1)}</p>}
       {hint.chance !== undefined && hint.coats && <CoatedDie coats={hint.coats} chance={hint.chance} />}
       {hint.lines.map((line, i) => <p key={i} className="g-soft">{line}</p>)}

@@ -1,0 +1,9 @@
+id: feature.lashing-out
+name: Lashing Out
+text: Strikes for a turn at whoever has attacked it, or at whoever is closest.
+kind: condition
+tags: [confusion]
+rules:
+  - { rule: control, set: berserk }
+  - { rule: can-cast, set: false }
+on: { turn.ended: { handler: end-feature, params: { reason: the turn is over } } }

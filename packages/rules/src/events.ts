@@ -1,4 +1,5 @@
 import type { CountedPart } from './bonus.ts'
+import type { ControlKind } from './control.ts'
 import type { ExperienceReason } from './experience.ts'
 import type { Faces } from './faces.ts'
 import type { DamageWork } from './moments.ts'
@@ -53,13 +54,17 @@ export type EventBody =
       /** What it was called, for things that are gone afterwards. */
       name?: string }
   | { type: 'joined'; who: string; by: string; at: Point | null }
-  | { type: 'left'; who: string; how?: 'escaped' | 'spared' }
+  | { type: 'left'; who: string; how?: 'escaped' | 'spared' | 'let-go' }
+  /** A hero is lost for good and turns on the party. `main`: the first one of the party, to whom nothing happens by itself. */
+  | { type: 'lost'; who: string; by: string; main: boolean }
   /** Somebody asks to be spared, for themselves and for these others. */
   | { type: 'begs'; who: string; for: string[]; to: string; granted: boolean }
   | { type: 'truce'; sides: [string, string]; change: 'made' | 'ending' | 'over' | 'broken'; by: string | null }
   | { type: 'initiative'; order: { creature: string; initiative: number }[] }
   | { type: 'round'; round: number; surprise: boolean }
   | { type: 'turn'; who: string; again?: boolean }
+  /** At the start of a turn: they are not their own master in it. What they do, because of what, and through whom. */
+  | { type: 'not-free'; who: string; kind: ControlKind; feature: string; by: string }
   | { type: 'combat-ended'; winner: string; outcome: 'victory' | 'fled' | 'parted' }
   /** Somebody has prepared their spells anew. `waits`: how many slots give nothing before the next night. */
   | { type: 'prepared'; who: string; book: string; waits: number }

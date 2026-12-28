@@ -9,7 +9,8 @@ import { facesOf, goodFaces, type Roll } from './faces.ts'
 import { SIZES, type Ability, type DamageType, type NaturalAttack, type Weapon } from './schema.ts'
 import { notice } from './secrets.ts'
 import { recognise } from './lore.ts'
-import { endTruces, enmityOf, makeTruces, setEnmity, standing, watchTruces, type Enmity } from './sides.ts'
+import { isWonOver } from './control.ts'
+import { atPeace, endTruces, enmityOf, makeTruces, partySide, setEnmity, standing, watchTruces, type Enmity } from './sides.ts'
 import * as space from './space.ts'
 import type { AttackSlot, Encounter, Fixture, Point, Turn } from './state.ts'
 import { resizeDamage, sizeOf } from './stats.ts'
@@ -583,20 +584,22 @@ export function escapeProblem(w: World, id: string): { by: string; feet: number 
   const by = w.present().find((other) => w.isUp(other) && !w.isAlly(id, other) && space.distanceBetween(w, id, other) < feet)
   return by === undefined ? null : { by, feet }
 }
+function takeOut(w: World, id: string, how: 'escaped' | 'spared' | 'let-go'): void {
+  const encounter = fight(w)
+  const index = encounter.order.findIndex((entry) => entry.creature === id)
+  if (index >= 0) encounter.order.splice(index, 1)
+  if (index >= 0 && index < encounter.current) encounter.current--
+  for (const list of [encounter.positions, encounter.turns, encounter.casting, encounter.ready, encounter.opportunities]) delete list[id]
+  encounter.waiting = encounter.waiting.filter((other) => other !== id)
+  encounter.gone.push(id)
+  w.touch()
+  w.log({ type: 'left', who: id, how })
+}
 /** Out of the fight, alive. */
 export function escape(w: World, ids: string[], how: 'escaped' | 'spared' = 'escaped'): void {
   const encounter = fight(w)
   const acting = currentActor(encounter)
-  for (const id of ids) {
-    const index = encounter.order.findIndex((entry) => entry.creature === id)
-    if (index >= 0) encounter.order.splice(index, 1)
-    if (index >= 0 && index < encounter.current) encounter.current--
-    for (const list of [encounter.positions, encounter.turns, encounter.casting, encounter.ready, encounter.opportunities]) delete list[id]
-    encounter.waiting = encounter.waiting.filter((other) => other !== id)
-    encounter.gone.push(id)
-    w.touch()
-    w.log({ type: 'left', who: id, how })
-  }
+  for (const id of ids) takeOut(w, id, how)
   if (acting !== null && ids.includes(acting)) encounter.current--
   if (!checkVictory(w) && acting !== null && ids.includes(acting)) nextTurn(w)
 }
@@ -634,7 +637,7 @@ export function teleport(w: World, id: string, at: Point): boolean {
 /** Calls a creature into the fight. It belongs to `by`, acts right after it and disappears after some rounds. */
 export function summon(w: World, by: string, definition: string, at: Point, rounds: number): string | null {
   const master = w.creature(by)
-  const id = addMonster(w, definition, { side: master.side, controller: master.controller, link: { to: by, as: 'summon' } })
+  const id = addMonster(w, definition, { side: w.sideOf(by), controller: w.handOf(by), link: { to: by, as: 'summon' } })
   if (w.state.encounter && !joinCombat(w, id, by, at)) {
     w.leave(id)
     return null
@@ -701,12 +704,12 @@ export function together(w: World): string[] {
   const { encounter, creatures } = w.state
   const actor = encounter && encounter.winner === null ? currentActor(encounter) : null
   if (!encounter || !actor) return []
-  const { side, controller } = w.creature(actor)
+  const [side, hand] = [w.sideOf(actor), w.handOf(actor)]
   const group = [actor]
   for (const { creature: id } of encounter.order.slice(encounter.current + 1)) {
     const creature = creatures[id]
     if (!creature || creature.dead) continue
-    if (creature.side !== side || creature.controller !== controller) break
+    if (w.sideOf(id) !== side || w.handOf(id) !== hand) break
     if (w.isUp(id) && !(encounter.surprise && encounter.unaware.includes(id))) group.push(id)
   }
   return group
@@ -761,6 +764,8 @@ function startTurn(w: World, id: string): boolean {
     if (!creature.dead) w.emit('turn.ended', { who: id })
     return false
   }
+  const control = w.controlOf(id)
+  if (control) w.log({ type: 'not-free', who: id, kind: control.kind, feature: control.feature, by: control.by })
   // Conditions gained at the start of the turn already limit it.
   const limits = newTurn(w, id, encounter.surprise)
   const turn = encounter.turns[id]!
@@ -788,11 +793,13 @@ export function checkVictory(w: World): boolean {
   if (encounter.winner !== null) return true
   const sides = standing(w)
   watchTruces(w)
-  const party = w.state.party.map((m) => m.creature).find((id) => encounter.positions[id] || encounter.gone.includes(id))
-  const ours = party === undefined ? null : w.creature(party).side
+  const ours = partySide(w)
   const fled = ours !== null && !sides.includes(ours) && encounter.gone.some((id) => w.creature(id).side === ours)
   if (!fled && sides.some((a) => sides.some((b) => enmityOf(encounter, a, b) > 0))) return false
-  closeCombat(w, ours !== null && sides.includes(ours) ? ours : (sides[0] ?? 'nobody'), fled ? 'fled' : 'victory')
+  const won = ours !== null && sides.includes(ours)
+  // They come to their senses among people who have won, and go.
+  if (won && !fled) for (const id of w.present()) if (w.isUp(id) && isWonOver(w, id, ours) && !atPeace(encounter, w.creature(id).side, ours)) takeOut(w, id, 'let-go')
+  closeCombat(w, won ? ours : (sides[0] ?? 'nobody'), fled ? 'fled' : 'victory')
   return true
 }
 /** The end, for whatever reason. */

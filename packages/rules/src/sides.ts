@@ -1,5 +1,6 @@
 // Who is against whom in a fight. Sides are only names; what they think of each other lies in the encounter.
 import type { Encounter } from './state.ts'
+import { isWonOver } from './control.ts'
 import type { World } from './world.ts'
 
 /** 0: friends. 1: enemies, also without a word. 2: more than anybody else. */
@@ -20,9 +21,19 @@ export function setEnmity(encounter: Encounter, list: readonly Enmity[]): void {
     encounter.enmity = [...encounter.enmity.filter((e) => !same(e.sides, a, b)), { sides: sorted(a, b), level }]
   }
 }
-/** Sides that still have somebody on their feet. */
-export const standing = (w: World): string[] =>
-  [...new Set([...Object.keys(w.state.encounter!.positions).filter((id) => w.isUp(id) && !w.has(id, 'feature.collapsed')), ...w.state.encounter!.coming.filter((id) => w.state.creatures[id] && !w.creature(id).dead)].map((id) => w.creature(id).side))].sort()
+/** The side of the party in this fight, or null if it is not there. */
+export function partySide(w: World): string | null {
+  const { encounter, party } = w.state
+  const one = party.map((m) => m.creature).find((id) => encounter!.positions[id] || encounter!.gone.includes(id))
+  return one === undefined ? null : w.creature(one).side
+}
+/** Sides that still have somebody on their feet. Whoever the party has won over does not hold out against it any more. */
+export function standing(w: World): string[] {
+  const { positions, coming } = w.state.encounter!
+  const ours = partySide(w)
+  const up = Object.keys(positions).filter((id) => w.isUp(id) && !w.has(id, 'feature.collapsed') && !(ours !== null && isWonOver(w, id, ours)))
+  return [...new Set([...up, ...coming.filter((id) => w.state.creatures[id] && !w.creature(id).dead)].map((id) => w.sideOf(id)))].sort()
+}
 
 /** Somebody both of them are against, and against whom they stand together. */
 const commonFoe = (encounter: Encounter, sides: readonly string[], a: string, b: string, more: number): boolean =>
@@ -60,7 +71,7 @@ export function endTruces(w: World): void {
 /** An aimed blow against a friend of another side: from now on they are enemies, for as long as this fight lasts. */
 export function breakPeace(w: World, by: string, target: string): void {
   const { encounter } = w.state
-  const [a, b] = [w.creature(by).side, w.creature(target).side]
+  const [a, b] = [w.sideOf(by), w.sideOf(target)]
   if (!encounter || a === b || !atPeace(encounter, a, b)) return
   encounter.truces = [...encounter.truces.filter((t) => !same(t.sides, a, b)), { sides: sorted(a, b), state: 'broken' }]
   if (enmityOf(encounter, a, b) === 0) setEnmity(encounter, [{ sides: [a, b], level: 1 }])

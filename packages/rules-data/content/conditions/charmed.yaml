@@ -1,0 +1,11 @@
+id: feature.charmed
+name: Charmed
+text: Sees a trusted friend in whoever has cast this, and stands aside. A blow from the friend or their side ends it.
+kind: condition
+tags: [charm, mind-affecting]
+rules:
+  - { rule: control, set: befriended }
+  - { rule: can-attack, set: false }
+on:
+  attack.declared: { as: target, handler: break-trust }
+  damage.dealt: { as: target, handler: break-trust }

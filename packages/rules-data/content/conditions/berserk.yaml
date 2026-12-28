@@ -1,0 +1,8 @@
+id: feature.berserk
+name: Berserk
+text: Has lost themselves. Strikes at whoever is closest, friend or enemy.
+kind: condition
+tags: [lasting]
+rules:
+  - { rule: control, set: berserk }
+  - { rule: can-cast, set: false }
