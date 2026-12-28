@@ -54,9 +54,10 @@ describe('a key', () => {
     expect(t.events).toContainEqual({ type: 'used-item', who: t.mira, object: 'box', item: 'item.rusty-key', gone: true })
     expect(t.events).toContainEqual({ type: 'looks', container: 'chest:box', who: t.mira })
   })
-  it('without it, the chest stays shut', () => {
+  it('without it, the chest stays shut, unless somebody smashes it', () => {
     const t = play([chest()], [])
-    expect(t.uses('box')).toEqual([])
+    expect(t.uses('box')).toEqual(['smash'])
+    expect(play([chest({ breaks: false })], []).uses('box')).toEqual([])
     expect(t.order({ do: 'use', who: t.mira, object: 'box', how: 'unlock' })).toBe('it is locked')
   })
   it('only one goes, if there are two of them', () => {

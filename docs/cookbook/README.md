@@ -23,6 +23,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Build a boss | [build-a-boss.md](build-a-boss.md) |
 | Let a key open something and vanish, or let an item be put to a thing | [use-an-item-on-a-thing.md](use-an-item-on-a-thing.md) |
 | Add a chest, loot on an enemy, or the stash at home | [add-loot.md](add-loot.md) |
+| Say how risky it is to smash a chest, for the game, a chest or a thing in it | [let-chests-be-smashed.md](let-chests-be-smashed.md) |
 | Add a merchant, with prices and goods that depend on the story | [add-a-merchant.md](add-a-merchant.md) |
 | Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
 | Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
