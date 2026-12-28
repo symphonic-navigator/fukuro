@@ -7,6 +7,9 @@ import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
 import { readSave, Session } from '../src/game/session.ts'
+import { skillsOf } from '../src/gui/skills.ts'
+import { spellsOf } from '../src/gui/spells.ts'
+import type { Studio } from '../src/studio.ts'
 
 const content = loadRules()
 const quiet = { setActors() {}, async play() {}, skip() {} }
@@ -24,7 +27,7 @@ function road({ scrolls = [] as string[] } = {}) {
   desk.select(iselin)
   const { spells } = desk
   const count = (spell: string) => spells.page!.lines.flat().find((l) => l.spell === a(spell))!.count
-  return { session, desk, spells, iselin, dagna, count, now, put, content }
+  return { session, desk, spells, iselin, dagna, count, now, put, content, studio: { desk, session, commander: desk.commander } as unknown as Studio }
 }
 
 test('one more, one less, and back', () => {
@@ -93,4 +96,35 @@ test('nothing changes without a road, and nothing is taken back over a night', (
   const was = count('sleep')
   spells.less(a('sleep'))
   expect([count('sleep'), spells.said?.text]).toEqual([was, 'Not now.'])
+})
+test('a page gets plain data and orders, and needs nothing else', () => {
+  const { studio, count } = road({ scrolls: ['item.scroll-of-invisibility'] })
+  const page = () => spellsOf(studio)
+  expect(page().data.levels.map((l) => l.level)).toEqual([2, 1, 0])
+  expect(page().data.scrolls.map((it) => [it.name, it.level])).toEqual([['Invisibility', 2]])
+  page().orders.less(a('web'))
+  expect(count('web')).toBe(0)
+  expect(page().data.slots[0]!.slots.some((it) => it.spell === null)).toBe(true)
+  expect(page().data.plans).toBe(null)
+  page().orders.openPlans(true)
+  page().orders.keep()
+  page().orders.rename('Night watch')
+  expect(page().data.plans!.map((it) => it.name)).toEqual(['Night watch'])
+  // What a game gets can be written down: no part of the program hides in it.
+  expect(JSON.parse(JSON.stringify(page().data))).toEqual(page().data)
+})
+test('the page of skills shows one kind, and takes one in the hand', () => {
+  const { studio, desk } = road()
+  const page = () => skillsOf(studio)
+  expect(page().data.kinds.map((it) => it.id)).toContain('spell')
+  page().orders.sort('spell')
+  const shown = page().data.chapters.flatMap((it) => it.skills)
+  expect(shown.every((it) => it.level !== null)).toBe(true)
+  expect(page().data.defensive).toBe(false)
+  page().orders.take(shown[0]!.key)
+  expect([page().data.carrying, page().data.about?.name, desk.carried !== null]).toEqual([true, shown[0]!.name, true])
+  // The next press lays it down.
+  page().orders.take(shown[1]!.key)
+  expect(page().data.carrying).toBe(false)
+  expect(JSON.parse(JSON.stringify(page().data))).toEqual(page().data)
 })

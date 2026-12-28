@@ -57,7 +57,7 @@ Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Best
 
    <!-- from: apps/studio/src/gui/Book.tsx -->
    ```tsx
-   const PARTS: Partial<Record<EngineChapter, unknown>> = { map: MAP, journal: JOURNAL, bestiary: BESTIARY, camp: CAMP }
+   const PARTS: Partial<Record<EngineChapter, unknown>> = { map: MAP, journal: JOURNAL, skills: SKILLS, spells: SPELLS, bestiary: BESTIARY, camp: CAMP }
    ```
 5. Say what the buttons of a controller do, in the markup of the page: `data-deed` for A, `data-ui-key` for X and Y. The keyboard then has them too, and the line at the bottom names them. How: [add-a-controller-button.md](add-a-controller-button.md).
 6. Lay it out in `gui.css` with `[data-page=diary]`, in units: `calc(2 * var(--u))` and no `px`. For small screens and large letters add rules with `[data-room~=narrow]` (one column) and `[data-room~=low]`.
@@ -73,7 +73,7 @@ Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Best
 
 ## Pitfalls
 
-- When a press moves things around on the page, the light may lose its place. `lightUp(element, studio.pad.active)` from `@fukuro/ui` brings it to where it belongs, as after a scroll was copied in `gui/SpellsPage.tsx`.
+- When a press moves things around on the page, the light may lose its place. `lightUp(element, useHand() !== 'mouse')` from `@fukuro/game/ui` brings it to where it belongs, as after a scroll was copied in `parts/spells.tsx`.
 - Mark where the light should begin with `data-ui-start`. Otherwise it begins at the first button.
 - Whatever has `data-about` is chosen as soon as the light is on it, in `desk.chosen`. So show what is chosen, and let the press do something with it.
 - A page behind the one of the hero, such as `level` and `portrait`, is no chapter: name it in `isBehind` in `desk.ts` and in `openChapter`. B then leads back to the hero.

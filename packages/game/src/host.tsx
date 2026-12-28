@@ -1,0 +1,33 @@
+// What the program does for a page: it draws whatever a page cannot.
+import { createContext, useContext, type ReactNode } from 'react'
+import type { PadType } from '@fukuro/ui'
+import type { LineOnPage } from './lines.ts'
+import type { MapMark } from './pages.ts'
+
+export interface LandProps {
+  /** What stands on it. Marks of your own are fine too: a press on them picks the place. */
+  marks: readonly MapMark[]
+  /** What a mark looks like. */
+  sign(mark: MapMark): ReactNode
+  /** Lies in the place of our picture of the scene, stretched over all of it: a drawing, for example. */
+  children?: ReactNode
+}
+/** Parts that only the program can draw. */
+export interface PageHost {
+  face(id: string, framed: boolean): ReactNode
+  foot(): ReactNode
+  who(): ReactNode
+  lines(at: string, about: string): LineOnPage[]
+  creature(key: string): ReactNode
+  land(props: LandProps): ReactNode
+  /** Lays something over the whole screen, until it is gone. */
+  above(what: ReactNode): ReactNode
+  /** What the buttons of the controller are called. */
+  pad: PadType
+}
+export const PageHosts = createContext<PageHost | null>(null)
+export function useHost(): PageHost {
+  const host = useContext(PageHosts)
+  if (!host) throw new Error('this works only on a page of the book')
+  return host
+}
