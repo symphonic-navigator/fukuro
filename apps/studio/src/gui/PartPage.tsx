@@ -4,6 +4,7 @@ import { PageHosts, type PageHost } from '@fukuro/game/ui'
 import { Safe } from '@fukuro/game/view'
 import { Frame } from '@fukuro/ui'
 import { useMemo, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { goTo } from '../game/book.ts'
 import { lookOfKind } from '../game/looks.ts'
 import { content, type Studio } from '../studio.ts'
@@ -28,6 +29,7 @@ export function hostOf(studio: Studio): PageHost {
     lines: (at, about) => studio.backstage.lines(at, about),
     creature: (key) => <Snapshot key={key} plain className="g-beast-picture" wish={() => { const look = lookOfKind(content, studio.session!.snapshot.state, key); return look && { look, pixels: 288 } }} />,
     land: (props) => (studio.tale?.map ? <Land studio={studio} {...props} /> : null),
+    above: (what) => createPortal(what, document.querySelector('.gui') ?? document.body),
     pad: studio.pad.type,
   }
 }
