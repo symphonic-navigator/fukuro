@@ -12,7 +12,7 @@ import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } f
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
-import { BarSchema, begin, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, seatFor, seatsOf, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { begin, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, readBars, seatFor, seatsOf, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { openCode } from '@fukuro/game'
 import type { Story } from '@fukuro/story'
 import { sceneView } from './game/scene-view.ts'
@@ -146,6 +146,8 @@ export class Studio {
   pad: PadView = IDLE_PAD
   /** Does what a button of the controller does right now, for whoever clicks its hint. */
   press: ((control: Control, hold: boolean) => void) | null = null
+  /** Into the action bar with the keyboard or a controller. The pilot sets it. */
+  enterBar: () => void = () => this.desk?.enterBar()
   /** The look of the interface until a story changes it. Null: the usual one. */
   readonly interface: string | null = game.interface ?? null
   /** The panel beside the fight. */
@@ -619,7 +621,7 @@ export class Studio {
     })
   }
   /** Takes back the last thing that was said to be done. */
-  takeBack(): boolean { return this.table === this.tale ? (this.tale?.cancel() ?? false) : (this.commander?.cancel() ?? false) }
+  takeBack(): boolean { return this.desk ? this.desk.leaveBar() || this.desk.unaim(true) : false }
   setPad(part: Partial<PadView>): void {
     const old = this.pad
     this.pad = { ...old, ...part }
@@ -716,7 +718,8 @@ export class Studio {
           gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) throw new Error(wrong); return this.stage?.gesture(who, movement) ?? null },
         },
       })
-      if (this.desk) this.desk.road = this.tale
+      desk.road = this.tale
+      this.tale.did = (who, what) => desk.did(who, what)
       this.#fighting = this.tale.fighting
       this.#changed()
       this.#limit()
@@ -745,7 +748,7 @@ export class Studio {
   }
   /** The bars this browser remembers, without those that can't be read any more. */
   #oldBars(): Record<string, Bar> {
-    return Object.fromEntries(Object.entries(recall<Record<string, unknown>>('bars', {})).flatMap(([id, bar]) => { const read = BarSchema.safeParse(bar); return read.success ? [[id, read.data]] : [] }))
+    return readBars(recall<unknown>('bars', {}))
   }
   #limit(): void {
     this.stage?.camera.setLimits(this.freeCamera ? FREE : this.commander ? PLAYING : EDITING)

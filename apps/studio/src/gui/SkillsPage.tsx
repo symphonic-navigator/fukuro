@@ -1,25 +1,30 @@
-// Everything a hero can do, and the wheel the eight most wanted things lie on. A press takes something, the next one lays it down.
-import { BAR_SIZE, keyOf, type Ability, type Group } from '@fukuro/crpg'
-import { Cap, Glyph, Plank, Row, SpokeWheel } from '@fukuro/ui'
+// The book of skills above the action bar: everything a hero can do. A press takes something in the hand, the next one lays it into the bar.
+// Marked together they go as a group. What lies where: game/desk.ts.
+import { everything, keyOf, type Ability, type Group } from '@fukuro/crpg'
+import { Glyph, hears, picking, picks, Row, type GlyphName } from '@fukuro/ui'
+import { useLayoutEffect, useRef } from 'react'
 import { carrierOf, landOn } from '../game/carry.ts'
-import { WHEEL_SIZE } from '../game/desk.ts'
-import { spokeOf } from '../game/menu.ts'
 import { symbolOf } from '../game/symbols.ts'
-import { content } from '../studio.ts'
+import { content, type Studio } from '../studio.ts'
 import { AbilityFacts, COST } from '../ui/ability.tsx'
 import { personOf } from '../ui/people.tsx'
 import type { PageProps } from './Book.tsx'
 import { Foot } from './parts.tsx'
-import { BarSlot, Carried } from './Slots.tsx'
+import { Belt, dragged, Hand } from './Slots.tsx'
 import { Who } from './Who.tsx'
 
-const GROUPS: [Group, string][] = [['attack', 'Attacks'], ['ability', 'Abilities'], ['stance', 'Stances, on until switched off'], ['maneuver', 'Maneuvers'], ['tactic', 'Tactics'], ['potion', 'Potions']]
+/** The kinds of the book. "spell" is whatever has a level. */
+const KINDS: { id: Group | 'spell'; name: string; short: string; glyph: GlyphName }[] = [
+  { id: 'attack', name: 'Attacks', short: 'Attacks', glyph: 'sword' }, { id: 'ability', name: 'Abilities', short: 'Abilities', glyph: 'star' }, { id: 'stance', name: 'Stances, on until switched off', short: 'Stances', glyph: 'shield' },
+  { id: 'maneuver', name: 'Maneuvers', short: 'Maneuvers', glyph: 'trip' }, { id: 'tactic', name: 'Tactics', short: 'Tactics', glyph: 'hourglass' }, { id: 'potion', name: 'Potions', short: 'Potions', glyph: 'potion' }, { id: 'spell', name: 'Spells', short: 'Spells', glyph: 'spiral' },
+]
+const kindOf = (a: Ability): string => (a.spell !== null ? 'spell' : a.group)
 /** The list in chapters: what belongs together, then the spells by their level. */
 export function chaptersOfKit(kit: readonly Ability[]): { title: string; abilities: Ability[] }[] {
   const spells = kit.filter((a) => a.spell !== null)
   const levels = [...new Set(spells.map((a) => a.spell!.level))].sort((a, b) => a - b)
   return [
-    ...GROUPS.map(([group, title]) => ({ title, abilities: kit.filter((a) => a.group === group && a.spell === null) })),
+    ...KINDS.filter((k) => k.id !== 'spell').map(({ id, name }) => ({ title: name, abilities: kit.filter((a) => kindOf(a) === id) })),
     ...levels.map((level) => ({ title: level === 0 ? 'Cantrips, as often as you like' : `Spells of level ${level}`, abilities: spells.filter((a) => a.spell!.level === level) })),
   ].filter((c) => c.abilities.length > 0)
 }
@@ -28,61 +33,63 @@ export function SkillsPage({ studio, id }: PageProps) {
   const commander = studio.commander!
   const { state } = commander.session.snapshot
   const kit = commander.kitOf(id)
-  const chapters = chaptersOfKit(kit)
-  const slots = desk.slots(id)
-  const { carried, chosen } = desk
-  const at = slots.findIndex((a) => a?.key === chosen)
-  const about = kit.find((a) => a.key === (carried ? keyOf(carried.shortcut) : chosen)) ?? slots.find((a) => a?.key === chosen) ?? chapters[0]?.abilities[0]
-  const mine = desk.onTheRoad || commander.actor === id
-  const lay = (slot: number) => {
-    if (carried) return desk.lay(slot)
-    const there = slots[slot]
-    if (!there) return
-    if (studio.pad.active) desk.take(there.shortcut, slot)
-    else desk.choose(there.key)
-  }
-  if (!about) return <div className="g-page" data-page="skills"><section className="g-skills"><Who studio={studio} /><p className="g-none">{personOf(state, id).dead ? 'Beyond doing anything.' : 'Nothing here.'}</p></section><Foot studio={studio} plain /></div>
+  const there = KINDS.filter((k) => kit.some((a) => kindOf(a) === k.id))
+  const sort = there.some((k) => k.id === desk.sort) ? desk.sort : null
+  const chapters = chaptersOfKit(sort ? kit.filter((a) => kindOf(a) === sort) : kit)
+  const { carried, light, marks } = desk
+  const inBar = new Set(desk.bar(id).flatMap((it) => everything(it).map(keyOf)))
+  const row = kit.find((a) => a.key === desk.chosen)
+  const about = carried ? kit.find((a) => a.key === keyOf(everything(carried.what)[0]!)) : light ? desk.abilityAt(light) : row
+  const first = row && (!sort || kindOf(row) === sort) ? row : chapters[0]?.abilities[0]
+  const marked = marks.flatMap((key) => kit.find((a) => a.key === key) ?? [])
+  const turn = (way: 1 | -1) => { const all = [null, ...there.map((k) => k.id)]; desk.setSort(all[(all.indexOf(sort as Group | null) + way + all.length) % all.length] ?? null) }
+  // Coming back from the bar one is where one was.
+  const list = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { list.current?.querySelector('[data-ui-start]')?.scrollIntoView({ block: 'nearest' }) }, [id, sort])
   return (
-    <div className="g-page" data-page="skills">
-      <section className="g-skills">
+    <div className="g-page" data-page="skills" data-asleep={(light !== null && studio.pad.active) || undefined}>
+      <header className="g-skills-head">
         <Who studio={studio} />
-        <div className="g-scroll">
-          {chapters.map(({ title, abilities }) => (
-            <section key={title}><h3>{title}</h3>{abilities.map((a) => {
-              const symbol = symbolOf(a, state, content)
-              const slot = slots.findIndex((s) => s?.key === a.key)
-              return (
-                <Row key={a.key} className="g-skill" data-ability={a.key} data-deed="Put on the wheel" data-off={a.problem ? '' : undefined} data-ui-start={a.key === about.key ? '' : undefined} data-ui-skip={carried && studio.pad.active ? '' : undefined} on={a.key === about.key}
-                  onPointerDown={(e) => carrierOf(desk).press(e, a.shortcut, null, landOn(desk))} onPointerEnter={(e) => { if (e.pointerType !== 'touch' && !desk.carried && !studio.pad.active) desk.choose(a.key) }}
-                  onClick={() => { if (studio.pad.active) desk.take(a.shortcut); else desk.choose(a.key) }} onDoubleClick={() => desk.add(a.shortcut)}>
-                  <Glyph name={symbol.glyph} color={symbol.color} size={30} /><span className="words"><b>{a.name}</b></span><small>{a.left === null ? COST[a.cost].replace(' action', '') : `${a.left} left`}</small>
-                  {slot >= 0 && (slot < WHEEL_SIZE ? <i className="g-on-wheel" title="On the wheel" style={{ '--a': `${slot * 45}deg` } as React.CSSProperties} /> : <i className="g-on-wheel" data-bar title="In the second row" />)}
-                </Row>
-              )
-            })}</section>
-          ))}
-          {kit.some((a) => a.spell !== null) && <Row aria-pressed={commander.defensive} title="No attacks of opportunity, but a concentration check" onClick={() => commander.setDefensive(!commander.defensive)}><Glyph name={commander.defensive ? 'done' : 'shield'} size={24} /><span className="words"><b>Cast defensively</b><small>{commander.defensive ? 'Yes' : 'No'}</small></span></Row>}
-          {desk.isOwn(id) && <Row onClick={() => desk.reset()}><Glyph name="hourglass" size={24} /><span>Everything back to its usual place</span></Row>}
-        </div>
+        <div className="g-sieve"><div className="g-kinds" role="spinbutton" aria-label={`Show: ${there.find((k) => k.id === sort)?.short ?? 'all'}`} data-ui-turn data-ui-stick data-deed="Next kind" ref={hears({ 'ui-turn': turn })} onClick={(e) => { if (e.target === e.currentTarget) turn(1) }}>
+          <button type="button" tabIndex={-1} data-ui-skip data-on={sort === null || undefined} onClick={() => desk.setSort(null)}>All</button>
+          {there.map((k) => <button key={k.id} type="button" tabIndex={-1} data-ui-skip data-on={sort === k.id || undefined} title={k.short} aria-label={k.short} onClick={() => desk.setSort(sort === k.id ? null : k.id)}><Glyph name={k.glyph} size={22} />{sort === k.id && <span>{k.short}</span>}</button>)}
+        </div></div>
+        <span className="g-skills-acts">
+          {desk.isOwn(id) && <button type="button" className="btn" title="The bar as it was in the beginning" onClick={() => desk.reset()}>Usual bar</button>}
+          <button type="button" className="btn" onClick={() => desk.done()}>Done</button>
+        </span>
+      </header>
+      <section className="g-skills" ref={list} data-ui-group="skills">
+        {kit.length === 0 && <p className="g-none">{personOf(state, id).dead ? 'Beyond doing anything.' : 'Nothing here.'}</p>}
+        {chapters.map(({ title, abilities }) => (
+          <section key={title}><h3>{title}</h3><div>{abilities.map((a) => {
+            const symbol = symbolOf(a, state, content)
+            const on = marks.includes(a.key)
+            return (
+              <Row key={a.key} className="g-skill" data-ability={a.key} data-deed={marks.length > 1 ? `Take the ${marks.length} marked` : 'Take it'} data-ui-mark={on} data-ui-mark-words={on ? 'Unmark' : 'Mark for a group'} data-ui-start={a.key === first?.key ? '' : undefined} data-marked={on || undefined} on={a.key === desk.chosen && light === null}
+                ref={hears({ 'ui-mark': (to?: boolean) => desk.markSkill(a.key, to) })} {...picking}
+                onPointerDown={(e: React.PointerEvent<HTMLButtonElement>) => { picking.onPointerDown(e); if (!carried) carrierOf(desk).press(e, dragged(marked, a), null, landOn(desk)) }} onPointerEnter={(e: React.PointerEvent) => { if (e.pointerType !== 'touch' && !desk.carried && !studio.pad.active) desk.choose(a.key) }}
+                onClick={(e: React.MouseEvent<HTMLButtonElement>) => { if (picks(e)) return; if (desk.carried) desk.drop(); else desk.take(desk.bundleOf(a.shortcut)) }}>
+                <Glyph name={symbol.glyph} color={symbol.color} size={30} /><span className="words"><b>{a.name}</b></span><small>{a.left === null ? COST[a.cost].replace(' action', '') : `${a.left} left`}</small>
+                {on ? <i className="g-tick"><Glyph name="done" /></i> : <i className="g-in-bar" data-in={inBar.has(a.key) || undefined} title={inBar.has(a.key) ? 'In the bar' : undefined} />}
+              </Row>
+            )
+          })}</div></section>
+        ))}
+        {kit.some((a) => a.spell !== null) && <Row aria-pressed={commander.defensive} title="No attacks of opportunity, but a concentration check" onClick={() => commander.setDefensive(!commander.defensive)}><Glyph name={commander.defensive ? 'done' : 'shield'} size={24} /><span className="words"><b>Cast defensively</b><small>{commander.defensive ? 'Yes' : 'No'}</small></span></Row>}
       </section>
-      <section className="g-wheel-side" data-put={carried ? '' : undefined}>
-        <SpokeWheel title="The wheel of skills" spokes={slots.slice(0, WHEEL_SIZE).map((a) => spokeOf(a, state))} picked={!carried && at >= 0 && at < WHEEL_SIZE ? at : null} start={carried ? carried.from !== null && carried.from < WHEEL_SIZE ? carried.from : 0 : undefined} onPick={lay} deed={carried ? 'Put here' : 'Take'} onTake={(e, i) => { const a = slots[i]; if (a && !desk.carried) carrierOf(desk).press(e, a.shortcut, i, landOn(desk)) }}>
-          {carried ? <span>Where should <b>{about.name}</b> go?</span> : studio.pad.active && !studio.pad.keys ? <span>Hold <Cap name="x" type={studio.pad.type} /> to use it</span> : <span>Hold C to use it</span>}
-        </SpokeWheel>
-        <div className="g-belt" data-small role="group" aria-label="Second row">{Array.from({ length: BAR_SIZE - WHEEL_SIZE }, (_, i) => <BarSlot key={i} studio={studio} index={WHEEL_SIZE + i} ability={slots[WHEEL_SIZE + i] ?? null} mine={false} onPress={() => lay(WHEEL_SIZE + i)} />)}</div>
-      </section>
-      <aside className="g-about">
-        <AbilityFacts ability={about} state={state} id={id}>
-          <div className="g-acts" data-ui-skip={studio.pad.active || undefined}>
-            {carried ? <Plank onClick={() => desk.lay(null)}>Never mind</Plank> : <Plank onClick={() => desk.take(about.shortcut)}>Put on the wheel</Plank>}
-            {mine && !carried && <button type="button" className="btn" data-ui-key="y" disabled={about.problem !== null} onClick={() => desk.useAbility(about)}>Use now</button>}
-            {at >= 0 && !carried && <button type="button" className="btn" data-ui-key="x" onClick={() => desk.clear(at)}>{at < WHEEL_SIZE ? 'Off the wheel' : 'Out of the row'}</button>}
-          </div>
-          {!carried && !studio.pad.active && <p className="g-soft">Or drag it there.</p>}
-        </AbilityFacts>
-      </aside>
-      <Foot studio={studio} plain />
-      <Carried studio={studio} />
+      <aside className="g-about" data-ui-scroll>{about ? <AbilityFacts ability={about} state={state} id={id} /> : <p className="g-soft">Take a skill, then choose its place in the bar. Mark several to make a group of them.</p>}</aside>
     </div>
+  )
+}
+/** Below the book: the bar itself, and what the buttons do. */
+export function SkillsBar({ studio, id }: { studio: Studio; id: string }) {
+  const desk = studio.desk!
+  return (
+    <>
+      <div className="g-book-bar">{desk.complaint && <p className="g-book-said" role="status">{desk.complaint}</p>}<Belt studio={studio} id={id} mine={false} /></div>
+      <Foot studio={studio} silent />
+      <Hand studio={studio} />
+    </>
   )
 }

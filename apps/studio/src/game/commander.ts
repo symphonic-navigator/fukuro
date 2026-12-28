@@ -1,9 +1,9 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
-import { type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
-  areaPreview, attackRoll, canReach, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, previewAttack, previewTouch, profile, space, threatenedSquares, threatLow, together,
-  tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type CountedPart, type GameState, type Options, type Point, type SpellOption, type World,
+import { actionDc, type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
+  areaPreview, attackRoll, canReach, change, chargePath, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewSave, previewTouch, profile, space, threatenedSquares, threatLow, together,
+  tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Outcome, type CountedPart, type GameState, type Options, type Point, type SpellOption, type World,
 } from '@fukuro/rules'
-import { coats, delayTargets, kit, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
+import { coats, coatsAgainst, delayTargets, kit, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays, Point2 } from '@fukuro/render'
 import type { Session } from './session.ts'
 
@@ -24,6 +24,8 @@ export interface Hint {
   coats?: Coat[]
   lines: string[]
   problem?: string
+  /** Works, but somebody may not want it: friends in the fire. */
+  warning?: string
   sums: { title: string; parts: CountedPart[] }[]
 }
 type Intent = { arm: Armed } | { command: AnyCommand; then?: AnyCommand & { target?: string } } | { choose: string } | { problem: string }
@@ -43,6 +45,14 @@ export class Commander {
   /** The strike at the end of a walk. */
   #next: { actor: string; command: AnyCommand } | null = null
   #actor: string | null = null
+  /** What was taken from the bar and is being aimed now. */
+  #taken: Shortcut | null = null
+  /** Whom somebody has in mind: pointed at last, before they went into the bar. The bar shows how each skill would fare, and aiming begins there. */
+  #eyed: string | null = null
+  /** Somebody is choosing a skill right now: whoever it would be for is marked. */
+  choosing: () => boolean = () => false
+  /** Hears what somebody has done, not what was only aimed and put away. */
+  did: ((who: string, what: Shortcut) => void) | null = null
 
   constructor(session: Session) {
     this.session = session
@@ -94,6 +104,7 @@ export class Commander {
 
   arm(armed: Armed | null): void {
     this.armed = JSON.stringify(armed) === JSON.stringify(this.armed) ? null : armed
+    this.#taken = null
     this.chosen = []
     this.#changed()
   }
@@ -124,25 +135,70 @@ export class Commander {
     const ability = this.kitOf(actor).find((a) => JSON.stringify(a.shortcut) === key)
     if (!ability) return 'not there now'
     if (ability.problem !== null) return ability.problem
-    switch (shortcut.kind) {
-      case 'attack': this.arm({ kind: 'attack', weapon: ability.weapon!, thrown: shortcut.thrown }); break
-      case 'full-attack': this.arm({ kind: 'full-attack', style: shortcut.style }); break
+    const armed = this.#armedFor(ability)
+    if (armed) this.arm(armed)
+    else switch (shortcut.kind) {
       case 'order': this.order(shortcut.order === 'escape' || shortcut.order === 'escape-all' ? { type: 'escape', actor, all: shortcut.order === 'escape-all' } : shortcut.order === 'total-defense' || shortcut.order === 'search' ? { type: shortcut.order, actor } : { type: 'ready', actor, trigger: shortcut.order }); break
       case 'spell': {
         const { spell, book, level } = shortcut
-        if (!this.aims(ability)) this.order({ type: 'cast', actor, book, spell, level, defensive: this.defensive })
-        else this.arm({ kind: 'spell', spell, book, level })
+        this.order({ type: 'cast', actor, book, spell, level, defensive: this.defensive })
         break
       }
-      case 'action':
-        if (!this.aims(ability)) this.order({ type: 'use', actor, action: shortcut.action })
-        else this.arm({ kind: 'action', action: shortcut.action })
-        break
+      case 'action': this.order({ type: 'use', actor, action: shortcut.action }); break
       case 'potion': this.order({ type: 'use-item', actor, item: ability.item! }); break
-      default: this.arm({ kind: shortcut.kind })
     }
+    if (this.aims(ability)) this.#taken = this.armed ? shortcut : null
+    else this.did?.(actor, shortcut)
     return null
   }
+  /** What has to be aimed, ready for it. Null: it is done at once. */
+  #armedFor(ability: Ability): Armed | null {
+    const { shortcut } = ability
+    if (!this.aims(ability)) return null
+    switch (shortcut.kind) {
+      case 'attack': return ability.weapon === null ? null : { kind: 'attack', weapon: ability.weapon, thrown: shortcut.thrown }
+      case 'full-attack': return { kind: 'full-attack', style: shortcut.style }
+      case 'spell': return { kind: 'spell', spell: shortcut.spell, book: shortcut.book, level: shortcut.level }
+      case 'action': return { kind: 'action', action: shortcut.action }
+      case 'order': case 'potion': return null
+      default: return { kind: shortcut.kind }
+    }
+  }
+  /** Whom the bar speaks about, as long as they are there. */
+  get eyed(): string | null {
+    const id = this.#eyed
+    const { encounter, creatures } = this.session.snapshot.state
+    return id && encounter?.positions[id] && creatures[id] && !creatures[id].dead ? id : null
+  }
+  /** Keeps somebody in mind, friend or enemy. */
+  eye(id: string | null): void {
+    if (id === this.#eyed) return
+    this.#eyed = id
+    this.#changed()
+  }
+  /** A dry run: what this would do to whoever one has in mind, without arming it. Null: it needs nobody. */
+  tryOut(ability: Ability): Hint | null {
+    const { eyed, armed, chosen, hit } = this
+    const would = eyed === null || !this.actor || eyed === this.actor ? null : this.#armedFor(ability)
+    if (!would || ['step', 'withdraw', 'delay'].includes(would.kind) || (would.kind === 'action' && this.session.content.action(would.action).target.kind === 'self')) return null
+    ;[this.armed, this.chosen, this.hit] = [would, [], this.#on(eyed!)]
+    try {
+      const hint = this.hint()
+      // Too far away, or no time left: what it would do from here is worth knowing all the same.
+      return hint?.problem && !POINTLESS.test(hint.problem) ? { ...this.#regardless(would, eyed!), problem: hint.problem } : hint
+    } finally { [this.armed, this.chosen, this.hit] = [armed, chosen, hit] }
+  }
+  #regardless(would: Armed, target: string): Hint {
+    const { actor, options } = this
+    const aim = this.aiming()
+    if (aim && aim.option.kind !== 'place') return this.#aimHint(aim, this.hit!, actor!)
+    const { kind } = would
+    if (kind === 'attack') return this.#attackHint({ type: 'attack', actor: actor!, target, weapon: would.weapon, thrown: would.thrown }, options!)
+    if (kind === 'full-attack') return this.#attackHint({ type: 'full-attack', actor: actor!, target, style: would.style, index: 0 }, options!)
+    if (kind === 'charge' || kind === 'trip' || kind === 'disarm' || kind === 'bull-rush') return this.#maneuverHint(kind, target)
+    return { title: '', lines: [], sums: [] }
+  }
+  #done(): void { if (this.armed && this.#taken && this.actor) this.did?.(this.actor, this.#taken) }
   /** Whether something has to be aimed first. The others are done as soon as they are used. */
   aims({ shortcut, on }: Ability): boolean {
     const aimless = (id: string) => this.session.content.action(id).target.kind === 'self'
@@ -168,6 +224,8 @@ export class Commander {
   /** Whether a click on a portrait means this creature as a target. */
   aimsAt(id: string): boolean {
     if (this.armed?.kind !== 'delay' && this.aiming()?.option.kind !== 'creatures') return false
+    // The portraits offer only who is meant: a click there is often for choosing a hero.
+    if (this.armed?.kind !== 'delay' && !this.targets().includes(id)) return false
     const intent = this.intent(this.#on(id))
     return intent !== null && !('problem' in intent)
   }
@@ -194,6 +252,8 @@ export class Commander {
       return
     }
     this.hit = hit
+    // The way from an enemy down to the bar leads across the others: with the mouse only enemies are kept in mind.
+    if (hit?.actor && hit.actor !== this.actor && this.#read((w) => w.isUp(hit.actor!) && !w.isAlly(this.actor ?? '', hit.actor!))) this.#eyed = hit.actor
     this.#changed()
   }
   /** Steps back one thing: the last target, then what is armed. Says whether there was anything. */
@@ -262,7 +322,9 @@ export class Commander {
     const aim = this.aiming()
     if (!aim) return
     const command = aim.option.kind === 'self' ? this.#commandFor(null, null) : this.chosen.length > 0 ? this.#commandFor(this.chosen, null) : null
-    if (command) this.order(command)
+    if (!command) return
+    this.#done()
+    this.order(command)
   }
 
   // ---- pointing without a mouse ----
@@ -283,6 +345,11 @@ export class Commander {
     const height = space.heightOf(encounter.map, at)
     return { x: at.x + half, y: at.y + half, ...(height ? { height } : {}) }
   }
+  /** Everybody the armed spell or ability can be aimed at, also those nobody would want to: friends for a fire bolt, enemies for healing. The free pointer reaches them all, and reads what is in the way where something is. */
+  reachable(): string[] {
+    const aim = this.aiming()
+    return aim?.option.kind === 'creatures' ? aim.option.targets.filter((t) => !POINTLESS.test(t.problem ?? '')).map((t) => t.target) : this.targets()
+  }
   /** Whom the armed thing can be aimed at, otherwise the enemies on their feet. The nearest come first. */
   targets(): string[] {
     const { options, actor, armed } = this
@@ -290,17 +357,71 @@ export class Commander {
     const aim = this.aiming()
     const list = aim?.option.kind === 'creatures' ? aim.option.targets : armed?.kind === 'charge' || armed?.kind === 'trip' || armed?.kind === 'disarm' || armed?.kind === 'bull-rush' ? options[armed.kind] : null
     if (armed?.kind === 'delay') return delayTargets(this.session.snapshot.state)
-    const ids = list ? list.filter((t) => t.problem === null).map((t) => t.target) : this.#read((w) => w.present().filter((id) => w.isUp(id) && !w.isAlly(actor, id)))
+    // Those too far away are shown when nobody else is there: then one reads why it can't be done.
+    const isMeant = (id: string) => (aim ? this.#means(aim.id, id) : !this.#isFriend(id))
+    const near = list?.filter((t) => t.problem === null && isMeant(t.target))
+    const ids = list ? (near!.length > 0 ? near! : list.filter((t) => !POINTLESS.test(t.problem ?? ''))).map((t) => t.target) : this.#read((w) => aim ? w.present().filter((id) => !w.creature(id).dead) : w.present().filter((id) => w.isUp(id) && !w.isAlly(actor, id)))
     const from = this.middleOf(actor)!
     const far = (id: string) => { const at = this.middleOf(id); return at ? Math.hypot(at.x - from.x, at.y - from.y) : Infinity }
-    // What harms is offered enemies, what helps friends. The others only when nobody else is there.
-    const action = aim && this.session.content.action(aim.id)
-    const helps = action ? !action.attack && action.damage.length === 0 && action.shots === undefined && (!action.save || action.save.harmless) : false
-    const meant = ids.filter((id) => this.#read((w) => id === actor || w.isAlly(actor, id)) === helps)
-    // The pointer goes to those who lie there only if nobody stands.
-    const all = meant.length > 0 ? meant : ids
-    const up = helps ? [] : all.filter((id) => this.#read((w) => w.isUp(id)))
+    // Enemies are offered what harms them, friends what helps them: healing goes to the undead among the enemies too.
+    const all = ids.filter(isMeant)
+    // The pointer goes to those who lie there only if nobody stands. Friends who lie there need help the most.
+    const up = all.filter((id) => (aim && this.#isFriend(id)) || this.#read((w) => w.isUp(id)))
     return (up.length > 0 ? up : all).sort((a, b) => far(a) - far(b) || a.localeCompare(b))
+  }
+  #isFriend(id: string): boolean { return id === this.actor || this.#read((w) => w.isAlly(this.actor!, id)) }
+  #outcome(action: string, id: string): Outcome { return this.#read((w) => outcomeFor(w, this.actor!, this.session.content.action(action), id)) }
+  /** Whether anybody would want to do this to them. */
+  #means(action: string, id: string): boolean { return this.#outcome(action, id).does === (this.#isFriend(id) ? 'helps' : 'harms') }
+  /** Whom somebody means who only says the next one: from left to right as `x` sees them. */
+  targetsAcross(x: (at: Point2) => number): string[] {
+    const across = new Map(this.targets().map((id) => { const at = this.middleOf(id); return [id, at ? x(at) : 0] }))
+    return [...across.keys()].sort((a, b) => across.get(a)! - across.get(b)!)
+  }
+  /** Whom an area at this place would catch as one wants it, and whom to one's own harm. Those it spares or does nothing to are in neither. */
+  #caught(id: string, casterLevel: number, at: Point): { wanted: string[]; others: string[] } {
+    const { actor } = this
+    if (!actor) return { wanted: [], others: [] }
+    const { who } = this.session.content.action(id).target
+    const all = this.#read((w) => this.inside(w, areaPreview(w, actor, id, casterLevel, at)))
+      .filter((it) => who === 'anyone' || (who === 'allies') === this.#isFriend(it))
+    return { wanted: all.filter((it) => this.#means(id, it)), others: all.filter((it) => !this.#means(id, it) && this.#outcome(id, it).does !== 'nothing') }
+  }
+  /** Where aiming begins: at whoever one had in mind, for healing at whoever needs it most, and for an area where it catches the most enemies and the fewest friends. */
+  aimsFirst(): Point2 | null {
+    const aim = this.aiming()
+    const targets = this.targets()
+    if (aim?.option.kind === 'place') return this.#bestPlace(aim) ?? (targets[0] ? this.middleOf(targets[0]) : null)
+    // Healing begins at whoever needs it, and at an enemy it burns only when nobody does.
+    const share = (id: string) => (this.#isFriend(id) ? this.#read((w) => w.hp(id) / Math.max(1, w.stat(id, 'hp').total)) : 0.99)
+    const { eyed } = this
+    const first = eyed && targets.includes(eyed) ? eyed : aim && this.session.content.action(aim.id).heal !== undefined ? [...targets].sort((a, b) => share(a) - share(b))[0] : targets[0]
+    return first ? this.middleOf(first) : null
+  }
+  #bestPlace({ id, casterLevel, option }: { id: string; casterLevel: number; option: AimedOption | SpellOption }): Point2 | null {
+    const { actor, eyed } = this
+    if (!actor) return null
+    const map = this.session.snapshot.state.encounter!.map
+    const corner = this.aimsAtCorner()
+    const people = this.targets().flatMap((it) => { const at = this.middleOf(it); return at ? [at] : [] })
+    const own = this.middleOf(actor)!
+    // On somebody, or between two of them.
+    const spots = people.flatMap((a, i) => people.slice(i).map((b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, height: a.height ?? 0 })))
+    const places = new Map(spots.map((spot) => {
+      const [x, y] = corner ? [Math.round(spot.x), Math.round(spot.y)] : [Math.floor(spot.x), Math.floor(spot.y)]
+      return [`${x},${y}`, { x, y, layer: this.#layerAt({ point: spot, square: null, actor: null, thing: null }, { x, y }) }]
+    }))
+    let best: { worth: number; far: number; at: Point } | null = null
+    for (const at of places.values()) {
+      const far = Math.hypot(at.x - own.x, at.y - own.y)
+      if (option.range > 0 && far * 5 > option.range) continue
+      const { wanted, others } = this.#caught(id, casterLevel, at)
+      const worth = (eyed && wanted.includes(eyed) ? 2.5 : 0) + wanted.length - 2 * others.length
+      if (!best || worth > best.worth || (worth === best.worth && far < best.far)) best = { worth, far, at }
+    }
+    if (!best) return null
+    const half = corner ? 0 : 0.5
+    return { x: best.at.x + half, y: best.at.y + half, height: space.heightOf(map, best.at) }
   }
   /** Bursts begin at a corner between squares. */
   aimsAtCorner(): boolean {
@@ -460,6 +581,8 @@ export class Commander {
     }
     if ('problem' in intent) return
     if ('arm' in intent) return this.arm(intent.arm)
+    this.#done()
+    if (hit?.actor && this.#read((w) => !w.isAlly(this.actor!, hit.actor!))) this.#eyed = hit.actor
     const keep = intent.command.type === 'full-attack' ? this.armed : null
     this.chosen = []
     this.armed = keep
@@ -480,15 +603,19 @@ export class Commander {
     if (!options || !actor) return { active: current, squares: { zone: zones, found, danger }, raised }
     const squares: NonNullable<Overlays['squares']> = { zone: zones, found, danger }
     const result: Overlays = { active: actor, squares, marked: [], raised }
+    if (!armed && this.choosing()) return this.eyed ? { ...result, marked: [this.eyed] } : result
     const intent = this.intent(hit, stepping)
     const aim = this.aiming()
     if (aim) {
-      if (aim.option.kind === 'creatures') result.marked = [...this.chosen, ...(this.chosen.length < aim.option.count ? aim.option.targets.filter((t) => t.problem === null).map((t) => t.target) : [])]
+      if (aim.option.kind === 'creatures') result.marked = [...this.chosen, ...(this.chosen.length < aim.option.count ? this.targets().filter((id) => aim.option.targets.some((t) => t.target === id && t.problem === null)) : []), ...(hit?.actor && intent && !('problem' in intent) ? [hit.actor] : [])]
       else {
         const at = aim.option.kind === 'self' ? state.encounter!.positions[actor]! : this.#aimAt(hit)
         const area = at ? this.#read((w) => areaPreview(w, actor, aim.id, aim.casterLevel, at)) : []
         squares.area = area.map(space.keyOf)
         result.marked = this.#read((w) => this.inside(w, area))
+        // Friends in the fire stand on red.
+        const burned = at ? new Set(this.#caught(aim.id, aim.casterLevel, at).others) : null
+        if (burned?.size) squares.danger = [...danger, ...this.#read((w) => [...burned].flatMap((id) => space.squaresOf(w, id).map(space.keyOf)))]
       }
       return result
     }
@@ -578,29 +705,7 @@ export class Commander {
     if ('problem' in intent && pointed && !hit.actor) return { title: pointed.name, lines: [], problem: intent.problem, sums: [] }
     if ('arm' in intent) return this.#thingHint({ key: pointed!.thing, strikes: false }, actor)
     if ('problem' in intent) return hit.actor || aim ? { title: hit.actor ? name(hit.actor) : aim!.option.name, lines: [], problem: intent.problem, sums: [] } : null
-    if (aim) {
-      const { option } = aim
-      const spell = 'dc' in option ? option : null
-      const action = this.session.content.action(aim.id)
-      const { save, attack } = action
-      const touch = attack && hit.actor && option.kind === 'creatures' ? this.#read((w) => previewTouch(w, { actor, action }, hit.actor!, tagsOf(action))) : null
-      const lines = [
-        ...(option.count > 1 && option.kind === 'creatures' ? [`Target ${this.chosen.length + 1} of ${option.count}`] : []),
-        ...(spell && save && !save.harmless ? [`${{ fort: 'Fortitude', ref: 'Reflex', will: 'Will' }[save.type]} DC ${spell.dc} ${{ negates: 'negates', half: 'for half', partial: 'partly' }[save.effect]}`] : []),
-        ...(touch ? [`Touch attack ${signed(touch.roll.bonus)} against AC ${touch.roll.goal}`] : attack ? ['Touch attack'] : []),
-        ...(touch && touch.missChance > 0 ? [`${touch.missChance}% to strike past`] : []),
-        ...(spell && spell.failure > 0 ? [`${spell.failure}% to fail in this armor`] : []),
-      ]
-      if (option.kind !== 'creatures') {
-        const area = option.kind === 'self' ? state.encounter!.positions[actor]! : this.#aimAt(hit)
-        const caught = area ? this.#read((w) => this.inside(w, areaPreview(w, actor, aim.id, aim.casterLevel, area))) : []
-        if (caught.length > 0) lines.push(caught.map(name).join(', '))
-      }
-      const title = hit.actor && option.kind === 'creatures' ? `${option.name}: ${name(hit.actor)}` : option.name
-      if (!touch) return { title, lines, sums: [] }
-      const { roll, missChance } = touch
-      return { title, lines, chance: Math.round((goodFaces(facesOf(roll)) / 20) * (100 - missChance)), coats: coats(touch.attack.parts, roll), sums: [{ title: `Attack ${signed(roll.bonus)}`, parts: touch.attack.parts }, { title: `Touch AC ${roll.goal}`, parts: touch.ac.parts }] }
-    }
+    if (aim) return this.#aimHint(aim, hit, actor)
     if (!('command' in intent)) return null
     const { command } = intent
     if (command.type === 'delay') return { title: `Act after ${name(command.after)}`, lines: ['Ends this turn for now'], sums: [] }
@@ -614,14 +719,8 @@ export class Commander {
     }
     if (command.type === 'attack' || command.type === 'full-attack') return this.#attackHint(command as AnyCommand & { target: string }, options)
     if ('target' in command && command.target) {
-      const title = { charge: 'Charge', trip: 'Trip', disarm: 'Disarm', 'bull-rush': 'Bull rush' }[command.type as 'charge'] ?? command.type
       const { type, target } = command
-      if (type !== 'trip' && type !== 'disarm' && type !== 'bull-rush') return { title: `${title}: ${name(target)}`, lines: [], sums: [] }
-      const { roll, parts, goalParts } = this.#read((w) => maneuverRoll(w, actor, target, type))
-      return {
-        title: `${title}: ${name(target)}`, chance: goodFaces(facesOf(roll)) * 5, coats: coats(parts, roll), lines: [`${signed(roll.bonus)} against CMD ${roll.goal}`],
-        sums: [{ title: `Maneuver ${signed(roll.bonus)}`, parts }, { title: `CMD ${roll.goal}`, parts: goalParts }],
-      }
+      return type === 'charge' || type === 'trip' || type === 'disarm' || type === 'bull-rush' ? this.#maneuverHint(type, target) : { title: `${type}: ${name(target)}`, lines: [], sums: [] }
     }
     if (command.type === 'move' || command.type === 'withdraw') {
       const move = options.moves.find((m) => m.path === command.path)
@@ -632,13 +731,79 @@ export class Commander {
     }
     return { title: '5-foot step', lines: [], sums: [] }
   }
+  /** What a spell or an ability does to whoever is under the pointer. */
+  #aimHint(aim: NonNullable<ReturnType<Commander['aiming']>>, hit: Hit, actor: string): Hint {
+    const { state } = this.session.snapshot
+    const name = (id: string) => state.creatures[id]!.name
+    const { option } = aim
+    const spell = 'dc' in option ? option : null
+    const action = this.session.content.action(aim.id)
+    const { save, attack } = action
+    const touch = attack && hit.actor && option.kind === 'creatures' ? this.#read((w) => previewTouch(w, { actor, action }, hit.actor!, tagsOf(action))) : null
+    const lines = [
+      ...(option.count > 1 && option.kind === 'creatures' ? [`Target ${this.chosen.length + 1} of ${option.count}`] : []),
+      ...(spell && save && !save.harmless ? [`${{ fort: 'Fortitude', ref: 'Reflex', will: 'Will' }[save.type]} DC ${spell.dc} ${{ negates: 'negates', half: 'for half', partial: 'partly' }[save.effect]}`] : []),
+      ...(touch ? [`Touch attack ${signed(touch.roll.bonus)} against AC ${touch.roll.goal}`] : attack ? ['Touch attack'] : []),
+      ...(touch && touch.missChance > 0 ? [`${touch.missChance}% to strike past`] : []),
+      ...(spell && spell.failure > 0 ? [`${spell.failure}% to fail in this armor`] : []),
+    ]
+    let warning = ''
+    let struck = option.kind === 'creatures'
+    if (option.kind !== 'creatures') {
+      const area = option.kind === 'self' ? state.encounter!.positions[actor]! : this.#aimAt(hit)
+      const { wanted, others } = area ? this.#caught(aim.id, aim.casterLevel, area) : { wanted: [], others: [] }
+      struck = hit.actor !== null && [...wanted, ...others].includes(hit.actor)
+      if (wanted.length > 0) lines.push(wanted.map(name).join(', '))
+      if (others.length > 0) warning = `And ${others.map((id) => (id === actor ? 'yourself' : name(id))).join(', ')}!`
+    }
+    const target = struck ? hit.actor : null
+    const outcome: Outcome | null = target ? this.#outcome(aim.id, target) : null
+    const immune = outcome?.does === 'nothing'
+    if (target && outcome) {
+      // Their nature turns it around: that is worth a line of its own.
+      if (outcome.why && outcome.does !== 'nothing') lines.push(`${outcome.does === 'harms' ? 'Harms' : 'Heals'} ${name(target)}: ${outcome.why}${outcome.does === 'harms' ? ' energy' : ''}`)
+      if (immune) lines.push(outcome.why ? `Immune: ${outcome.why}` : 'Does nothing to them')
+      if (option.kind === 'creatures' && !immune && !this.#means(aim.id, target)) warning = outcome.does === 'helps' ? `This helps ${name(target)}!` : target === actor ? 'This strikes yourself!' : `${name(target)} is one of yours!`
+    }
+    const saved = target && !touch && !immune ? this.#read((w) => previewSave(w, { actor, action, casterLevel: aim.casterLevel, dc: spell?.dc ?? actionDc(w, actor, action) }, target, tagsOf(action))) : null
+    const past = target && !immune ? this.#read((w) => previewResistance(w, { actor, action, casterLevel: aim.casterLevel }, target, tagsOf(action))) : null
+    if (past && past.resistance > 0) lines.push(`Spell resistance ${past.resistance}: ${Math.round(past.passes * 100)}% get past it`)
+    if (target && !touch && !saved && outcome?.does === 'harms' && (action.damage.length > 0 || action.shots !== undefined)) lines.push('Strikes without a roll')
+    const title = hit.actor && option.kind === 'creatures' ? `${option.name}: ${name(hit.actor)}` : option.name
+    if (saved) {
+      const faces = coatsAgainst(saved.parts, saved.roll)
+      lines.push('The die is theirs: bright sides fail the save')
+      return { title, lines, chance: Math.round((goodFaces(faces.at(-1)!.faces) / 20) * saved.passes * 100), coats: faces, sums: [{ title: `Save ${signed(saved.roll.bonus)}`, parts: saved.parts }], ...(warning ? { warning } : {}) }
+    }
+    if (!touch) return { title, lines, sums: [], ...(warning ? { warning } : {}) }
+    const { roll, missChance } = touch
+    return { title, lines, ...(warning ? { warning } : {}), chance: Math.round((goodFaces(facesOf(roll)) / 20) * (100 - missChance) * (past?.passes ?? 1)), coats: coats(touch.attack.parts, roll), sums: [{ title: `Attack ${signed(roll.bonus)}`, parts: touch.attack.parts }, { title: `Touch AC ${roll.goal}`, parts: touch.ac.parts }] }
+  }
+  #maneuverHint(type: 'charge' | 'trip' | 'disarm' | 'bull-rush', target: string): Hint {
+    const actor = this.actor!
+    if (type === 'charge') {
+      const { state } = this.session.snapshot
+      const path = this.#read((w) => chargePath(w, actor, target))
+      const there = typeof path === 'string' || path.length === 0 ? state : this.#standingAt(path.at(-1)!)
+      const running = change(there, this.session.content, (w) => { w.applyFeature(actor, 'feature.charging', { source: actor, duration: { rounds: 1 } }) }).state
+      const hint = this.#attackHint({ type: 'charge', actor, target }, this.options!, running)
+      return { ...hint, title: `Charge: ${state.creatures[target]!.name}`, lines: [...hint.lines, '-2 to AC until the next turn'] }
+    }
+    const { roll, parts, goalParts } = this.#read((w) => maneuverRoll(w, actor, target, type))
+    return {
+      title: `${{ trip: 'Trip', disarm: 'Disarm', 'bull-rush': 'Bull rush' }[type]}: ${this.session.snapshot.state.creatures[target]!.name}`, chance: goodFaces(facesOf(roll)) * 5, coats: coats(parts, roll), lines: [`${signed(roll.bonus)} against CMD ${roll.goal}`],
+      sums: [{ title: `Maneuver ${signed(roll.bonus)}`, parts }, { title: `CMD ${roll.goal}`, parts: goalParts }],
+    }
+  }
   #attackHint(command: AnyCommand & { target: string }, options: Options, state = this.session.snapshot.state): Hint {
     return look(state, this.session.content, (w) => {
       const { actor } = options
-      const full = command.type === 'full-attack' ? this.#slotAgainst(command.target, options, ('style' in command ? command.style : []) ?? []) : null
+      const style = ('style' in command ? command.style as string[] | undefined : []) ?? []
+      // Out of reach of them all it is the first attack that counts.
+      const full = command.type === 'full-attack' ? this.#slotAgainst(command.target, options, style) ?? { slot: slotsOf(w, actor, style)[0]! } : null
       const thrown = command.type === 'attack' && command.thrown === true
       const slot = full?.slot ?? { weapon: (command.type === 'attack' ? command.weapon : undefined) ?? mainWeapon(w, actor), label: 'attack', penalty: 0, offHand: false }
-      const preview = previewAttack(w, { attacker: actor, target: command.target, slot, thrown, tags: full ? ['full-attack'] : [] })
+      const preview = previewAttack(w, { attacker: actor, target: command.target, slot, thrown, tags: full ? ['full-attack'] : command.type === 'charge' ? ['charge'] : [] })
       const p = profile(w, actor, slot.weapon, { thrown, offHand: slot.offHand })
       const damage = w.stat(actor, 'damage.weapon', { tags: preview.tags, target: command.target, weapon: slot.weapon, ability: p.ability, strength: p.strength })
       const low = threatLow(w, actor, p, { tags: preview.tags, target: command.target, weapon: slot.weapon })
@@ -655,6 +820,8 @@ export class Commander {
     })
   }
 }
+/** Whom something is not for at all. Any other problem, such as the distance, may be gone a moment later. */
+const POINTLESS = /^(only|does not|is not|cannot be|already dead)/
 /** The grid intersection closest to the pointer. */
 const corner = (hit: Hit | null) => (hit?.point ? { x: Math.round(hit.point.x), y: Math.round(hit.point.y) } : null)
 const slotsOf = (w: World, id: string, style: string[]): AttackSlot[] => fullAttack(w, id, style)

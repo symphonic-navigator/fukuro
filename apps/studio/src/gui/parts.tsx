@@ -44,10 +44,10 @@ export function Shape({ formation, on }: { formation: string; on?: boolean }) {
 
 const WORLD_KEYS: { key: string; words: string; does(studio: Studio): void }[] = [
   { key: 'M', words: 'Map', does: ({ tale }) => tale?.showMap(true) }, { key: 'J', words: 'Journal', does: ({ tale }) => tale?.showJournal(true) }, { key: 'H', words: 'Hero', does: ({ desk }) => desk?.open('hero') },
-  { key: 'R', words: 'Menu', does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) }, { key: 'O', words: 'Orders', does: ({ desk }) => desk?.setWheel({ kind: 'orders', picked: null }) }, { key: 'C', words: 'Skill wheel', does: ({ desk }) => desk?.setWheel({ kind: 'skills', picked: null }) }, { key: 'X', words: 'Attack', does: ({ tale }) => tale?.arm() }, { key: 'V', words: 'Sneak', does: ({ tale }) => tale?.sneak() },
+  { key: 'R', words: 'Menu', does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) }, { key: 'O', words: 'Orders', does: ({ desk }) => desk?.setWheel({ kind: 'orders', picked: null }) }, { key: 'X', words: 'Skills', does: (studio) => studio.enterBar() }, { key: 'C', words: 'Again', does: ({ desk }) => desk?.again() }, { key: 'V', words: 'Sneak', does: ({ tale }) => tale?.sneak() },
 ]
 const FIGHT_KEYS: typeof WORLD_KEYS = [
-  { key: '1 … 0', words: 'Skills', does: ({ desk }) => desk?.open('skills') }, { key: 'C', words: 'Skill wheel', does: ({ desk }) => desk?.setWheel({ kind: 'skills', picked: null }) }, { key: 'R', words: 'Menu', does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) },
+  { key: 'X', words: 'Skills', does: (studio) => studio.enterBar() }, { key: 'C', words: 'Again', does: ({ desk }) => desk?.again() }, { key: 'R', words: 'Menu', does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) },
   { key: 'P', words: 'Score', does: ({ session }) => session?.score.toggle() }, { key: 'L', words: 'Combat log', does: (studio) => studio.showSide(studio.side === 'log' ? null : 'log') },
   { key: 'Space', words: 'End turn', does: ({ commander }) => { if (commander?.actor) commander.order({ type: 'end-turn', actor: commander.actor }) } },
 ]
@@ -63,7 +63,7 @@ export function Foot({ studio, children, plain = false, silent = plain }: { stud
     <div className="g-foot" data-plain={plain || undefined}>
       {children}
       {keys && !studio.tale?.talk && !studio.tale?.asking
-        ? <div className="ui-caps" data-ui-skip>{keys.map(({ key, words, does }) => <button key={key} type="button" data-key={key} tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => does(studio)}><kbd className="ui-key">{key}</kbd><span>{(key === 'R' || key === 'O' || key === 'C') && <i>Hold: </i>}{words}</span></button>)}{studio.menu && <button type="button" tabIndex={-1} onClick={() => studio.menu!.toggle()}><kbd className="ui-key">Esc</kbd><span>Pause</span></button>}</div>
+        ? <div className="ui-caps" data-ui-skip>{keys.map(({ key, words, does }) => <button key={key} type="button" data-key={key} tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => does(studio)}><kbd className="ui-key">{key}</kbd><span>{(key === 'R' || key === 'O') && <i>Hold: </i>}{words}</span></button>)}{studio.menu && <button type="button" tabIndex={-1} onClick={() => studio.menu!.toggle()}><kbd className="ui-key">Esc</kbd><span>Pause</span></button>}</div>
         : <Hints hints={pad.active ? pad.hints : forMouse(pad.hints)} type={pad.type} holding={pad.holding} words={pad.active && pad.hud && !silent ? pad.words : null} onPress={press ? (control: Control, hold) => press(control, hold) : undefined} />}
     </div>
   )

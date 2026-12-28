@@ -1,11 +1,11 @@
 import { turnPage } from '../src/game/book.ts'
-import { begin, prepare, SceneSchema, type Bar, type SceneCreature } from '@fukuro/crpg'
+import { begin, isGroup, prepare, SceneSchema, type Bar, type Shortcut, type What, type SceneCreature } from '@fukuro/crpg'
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import { change, currentActor } from '@fukuro/rules'
 import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
-import { Desk, WHEEL_SIZE } from '../src/game/desk.ts'
+import { Desk } from '../src/game/desk.ts'
 import { readSave, Session } from '../src/game/session.ts'
 
 const content = loadRules()
@@ -43,7 +43,7 @@ test('selecting a hero who can act right now hands over the turn, any other is o
   desk.select('dagna')
   await settled()
   expect([desk.selected, commander.actor]).toEqual(['dagna', 'pell'])
-  expect(desk.use(0)).toBe(false)
+  expect(desk.use({ slot: 0 })).toBe(false)
   expect(desk.complaint).toContain('not the turn of Dagna')
   desk.select('brana')
   await settled()
@@ -64,12 +64,12 @@ test('the next hero is the next one who can act too', async () => {
 })
 test('a slot arms what has to be aimed, does the rest at once, and says what is in the way', async () => {
   const { session, commander, desk } = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
-  const slot = (name: string) => desk.slots(desk.selected!).findIndex((a) => a?.name === name)
+  const slot = (name: string) => ({ slot: desk.cells(desk.selected!).findIndex((c) => c?.front.name === name) })
   expect(desk.use(slot('Greatsword'))).toBe(true)
   expect(commander.armed).toMatchObject({ kind: 'attack', thrown: false })
-  expect(commander.isArmed(desk.slots('brana')[slot('Greatsword')]!)).toBe(true)
-  desk.put(19, { kind: 'order', order: 'total-defense' })
-  expect(desk.use(19)).toBe(true)
+  expect(commander.isArmed(desk.abilityAt(slot('Greatsword'))!)).toBe(true)
+  desk.put(11, { kind: 'order', order: 'total-defense' })
+  expect(desk.use({ slot: 11 })).toBe(true)
   await settled()
   expect(session.snapshot.log.some((l) => /Brana.*defen/i.test(l.text))).toBe(true)
   expect(desk.use(slot('Greatsword'))).toBe(false)
@@ -77,8 +77,8 @@ test('a slot arms what has to be aimed, does the rest at once, and says what is 
 })
 test('acting later is aimed at somebody who acts later', async () => {
   const { session, commander, desk } = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
-  desk.put(18, { kind: 'delay' })
-  desk.use(18)
+  desk.put(10, { kind: 'delay' })
+  desk.use({ slot: 10 })
   expect(commander.targets()).toEqual(['pell', 'orc', 'dagna'])
   expect(commander.aimsAt('orc')).toBe(true)
   commander.clickOn('pell')
@@ -91,7 +91,7 @@ test('a bar nobody touched stays in place and takes in what is new; a changed on
   const before = desk.bar('brana')
   expect(before[0]).toEqual({ kind: 'attack', hand: 'main-hand', thrown: false })
   expect(desk.isOwn('brana')).toBe(false)
-  desk.put(5, before[0]!, 0)
+  desk.put(5, before[0] as Shortcut)
   expect([desk.bar('brana')[0], desk.bar('brana')[5]]).toEqual([before[5], before[0]])
   expect(desk.isOwn('brana')).toBe(true)
   expect(kept.at(-1)).toHaveProperty('brana')
@@ -100,29 +100,65 @@ test('a bar nobody touched stays in place and takes in what is new; a changed on
   desk.reset()
   expect(desk.bar('brana')).toEqual(before)
 })
-test('taking and laying down: from the book into a slot, from slot to slot, and back', async () => {
-  const { desk } = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
-  const [first, second] = desk.bar('brana')
-  desk.take({ kind: 'trip' })
-  expect(desk.lay(0)).toBe(true)
-  expect(desk.bar('brana')[0]).toEqual({ kind: 'trip' })
-  desk.take(second!, 1)
-  desk.lay(null)
-  expect(desk.bar('brana')[1]).toEqual(second)
-  expect(desk.add({ kind: 'trip' })).toBe(false)
-  desk.clear(0)
-  expect(desk.add(first!)).toBe(true)
-  expect(desk.bar('brana')[0]).toEqual(first)
+const TWO: What = { kind: 'group', of: [{ kind: 'trip' }, { kind: 'disarm' }], last: 0 }
+/** An own bar: a blow, a group of two, and room. */
+const small = (): Bar => [{ kind: 'attack', hand: 'main-hand', thrown: false }, TWO, ...Array<null>(10).fill(null)]
+async function own() {
+  const all = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
+  all.session.bars = { brana: small() }
+  return all
+}
+test('from the book onto the bar: the hand finds a free place, and what lay there is in the hand', async () => {
+  const { desk } = await own()
+  desk.change({ slot: 0 })
+  expect([desk.page, desk.changing]).toEqual(['skills', true])
+  desk.take({ kind: 'charge' })
+  expect(desk.light).toEqual({ slot: 2 })
+  desk.setLight({ slot: 0 })
+  desk.layDown()
+  expect(desk.bar('brana')[0]).toEqual({ kind: 'charge' })
+  expect(desk.carried!.what).toMatchObject({ kind: 'attack' })
+  desk.setLight({ slot: 3 })
+  desk.layDown()
+  expect([desk.bar('brana')[3], desk.carried]).toEqual([{ kind: 'attack', hand: 'main-hand', thrown: false }, null])
+  // Every step can be taken back.
+  desk.undo()
+  desk.undo()
+  expect(desk.bar('brana')).toEqual(small())
+  desk.done()
+  expect([desk.page, desk.light]).toEqual([null, { slot: 0 }])
+})
+test('putting together, a bundle of marks, and off the bar again', async () => {
+  const { desk } = await own()
+  desk.change({ slot: 0 })
+  desk.layDown({ slot: 0 })
+  desk.together({ slot: 1 })
+  expect(desk.bar('brana')[0]).toBeNull()
+  expect(desk.bar('brana')[1]).toMatchObject({ kind: 'group', of: [{ kind: 'trip' }, { kind: 'disarm' }, { kind: 'attack' }], last: 0 })
+  const kit = desk.commander.kitOf('brana')
+  const [a, b] = [kit.find((k) => k.shortcut.kind === 'charge')!, kit.find((k) => k.shortcut.kind === 'step')!]
+  desk.markSkill(a.key)
+  desk.markSkill(b.key)
+  const bundle = desk.bundleOf(a.shortcut)
+  expect(isGroup(bundle)).toBe(true)
+  desk.take(bundle)
+  desk.layDown()
+  expect(desk.bar('brana')[0]).toMatchObject({ kind: 'group', of: [a.shortcut, b.shortcut] })
+  desk.together({ slot: 1, i: 0 })
+  expect(desk.bar('brana')[1]).toMatchObject({ of: [{ kind: 'disarm' }, { kind: 'attack' }] })
+  desk.layDown({ slot: 1 })
+  desk.dropOutside()
+  expect(desk.bar('brana')[1]).toBeNull()
 })
 test('what a hero no longer has stays in its slot and says so', async () => {
   const { desk } = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
   desk.put(3, { kind: 'potion', base: 'item.potion-of-cure-light-wounds' })
   desk.put(4, { kind: 'action', action: 'action.gone' })
-  expect(desk.slots('brana')[4]).toMatchObject({ name: 'Unknown', problem: 'not there now' })
+  expect(desk.cells('brana')[4]!.front).toMatchObject({ name: 'Unknown', problem: 'not there now' })
 })
 test('opening the book at an ability, turning pages, closing', async () => {
   const { desk } = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
-  desk.openAt(desk.slots('brana')[0]!)
+  desk.openAt(desk.abilityAt({ slot: 0 })!)
   expect([desk.page, desk.chosen !== null]).toEqual(['skills', true])
   // Without a story the book has the three pages about the heroes, and the last one is followed by the first.
   turnPage({ desk, tale: null }, 1)
@@ -133,23 +169,58 @@ test('opening the book at an ability, turning pages, closing', async () => {
   desk.toggle()
   expect(desk.page).toBeNull()
 })
-test('the shoulder buttons get a skill ready, and one more press back lets go of all', async () => {
-  const { commander, desk } = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
-  const usable = desk.slots('brana').slice(0, WHEEL_SIZE).flatMap((a, i) => (a && a.problem === null ? [i] : []))
-  expect(usable.length).toBeGreaterThan(1)
-  desk.turnSkill(1)
-  const first = desk.slots('brana')[usable[0]!]!
-  // What has to be aimed is in the hand at once, anything else waits for A.
-  expect(commander.isArmed(first) || desk.ready === usable[0]).toBe(true)
-  desk.turnSkill(-1)
-  expect([commander.armed, desk.ready]).toEqual([null, null])
-  desk.turnSkill(-1)
-  const last = usable.at(-1)!
-  expect(commander.isArmed(desk.slots('brana')[last]!) || desk.ready === last).toBe(true)
-  // Nobody turns the skills of somebody whose turn it is not.
-  desk.unready()
-  commander.arm(null)
-  desk.select('dagna')
-  desk.turnSkill(1)
-  expect([commander.armed, desk.ready]).toEqual([null, null])
+test('a group opens at what was used last, and twice the button does it again', async () => {
+  const { commander, desk } = await own()
+  desk.enterBar()
+  expect(desk.light).toEqual({ slot: 0 })
+  desk.walkBar('right')
+  // The empty places are left out: from the last one it goes on with the first.
+  desk.walkBar('right')
+  expect(desk.light).toEqual({ slot: 0 })
+  desk.walkBar('left')
+  desk.press()
+  expect([desk.opened, desk.light]).toEqual([1, { slot: 1, i: 0 }])
+  desk.walkBar('up')
+  expect(desk.light).toEqual({ slot: 1, i: 1 })
+  desk.press()
+  expect([commander.armed, desk.light, desk.opened]).toEqual([{ kind: 'disarm' }, null, null])
+  // Back from aiming one is where one came from.
+  desk.unaim(true)
+  expect([commander.armed, desk.light, desk.opened]).toEqual([null, { slot: 1, i: 1 }, 1])
+  desk.press()
+  commander.clickOn('orc')
+  await settled()
+  expect(desk.bar('brana')[1]).toMatchObject({ last: 1 })
+  desk.enterBar()
+  expect(desk.light).toEqual({ slot: 1 })
+})
+test('a number opens a group, and the same one again does what lies in front', async () => {
+  const { commander, desk } = await own()
+  desk.pressKey(1)
+  expect([desk.opened, commander.armed]).toEqual([1, null])
+  desk.pressKey(1)
+  expect(commander.armed).toEqual({ kind: 'trip' })
+  desk.pressKey(7)
+  expect(desk.complaint).toMatch(/empty/)
+})
+test('the last skill once more, without a way through the bar', async () => {
+  const { commander, desk } = await own()
+  desk.again()
+  // Nothing was done yet, so the bar opens.
+  expect(desk.light).toEqual({ slot: 0 })
+  desk.press()
+  commander.clickOn('orc')
+  await settled()
+  expect(commander.armed).toBeNull()
+  desk.again()
+  expect(desk.light === null || desk.complaint !== null).toBe(true)
+  expect(desk.last).toMatchObject({ shortcut: { kind: 'attack' } })
+})
+test('a bar saved before there were groups comes back with everything in it', async () => {
+  const { session } = await table(PARTY, ['brana', 'pell', 'orc', 'dagna'])
+  const old = [{ kind: 'attack', hand: 'main-hand', thrown: false }, ...Array(17).fill(null), { kind: 'trip' }, { kind: 'charge' }]
+  const read = readSave(JSON.stringify({ ...JSON.parse(session.save()), bars: { brana: old } }), content)
+  const bar = read.ok ? read.bars!['brana']! : []
+  expect(bar).toHaveLength(12)
+  expect(bar.filter(Boolean)).toEqual([old[0], { kind: 'trip' }, { kind: 'charge' }])
 })

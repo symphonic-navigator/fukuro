@@ -140,6 +140,8 @@ export function Table({ studio }: { studio: Studio }) {
           return
         }
         touched = null
+        // A click beside the open group only closes it.
+        if (studio.desk?.leaveBar()) return
         if (hit.actor) studio.inspect(hit.actor)
         studio.click(hit)
       }
@@ -203,12 +205,12 @@ export function Table({ studio }: { studio: Studio }) {
         if (commander && !event.repeat && !studio.tale?.talk && !studio.tale?.asking) {
           if (key === 'r') return pilot.wheel('menu', key)
           if (key === 'o' && !pilot.opens) return pilot.wheel(studio.table === studio.tale ? 'orders' : 'party', key)
-          if (key === 'c' || (key === 'x' && studio.table !== studio.tale)) return pilot.wheel('skills', key)
+          if ((key === 'x' || key === 'c') && !desk!.page && !studio.tale?.busy) return key === 'x' ? studio.enterBar() : desk!.again()
         }
         if (studio.tale && taleKey(studio, studio.tale, event)) return event.preventDefault()
         if (key === 'escape') {
           if (!commander) editor.tool.type === 'patrol' ? editor.use(editor.tool) : editor.select(null)
-          else if (!(desk!.lay(null) || desk!.close() || commander.cancel() || commander.session.score.undo()) && !event.repeat && studio.menu) {
+          else if (!(desk!.drop() || desk!.close() || desk!.leaveBar() || desk!.unaim(true) || commander.session.score.undo()) && !event.repeat && studio.menu) {
             // Otherwise the same press would close the window of the menu again.
             event.preventDefault()
             studio.menu.toggle()
@@ -220,13 +222,16 @@ export function Table({ studio }: { studio: Studio }) {
         if (key === 'c' && !event.repeat && !studio.leave) studio.set({ showCamera: !studio.settings.showCamera })
         if (commander && desk) {
           const { actor } = commander
-          const digit = /^Digit(\d)$/.exec(event.code)?.[1]
-          if (digit && !event.repeat && !document.querySelector('[role=alertdialog]')) {
-            const slot = ((Number(digit) + 9) % 10) + (event.shiftKey ? 10 : 0)
+          // Twelve keys in a row for the twelve places. What is printed on the last two differs from country to country.
+          const slot = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'].indexOf(event.code)
+          if (slot >= 0 && !event.repeat && !document.querySelector('[role=alertdialog]')) {
             // In the book a number puts what is pointed at there. Elsewhere it uses what lies there.
-            const chosen = desk.page && desk.selected ? commander.kitOf(desk.selected).find((a) => a.key === desk.chosen) : undefined
+            const chosen = desk.page === 'skills' && desk.selected ? commander.kitOf(desk.selected).find((a) => a.key === desk.chosen) : undefined
             if (chosen) desk.put(slot, chosen.shortcut)
-            else if (!desk.page) desk.use(slot)
+            else if (!desk.page) {
+              desk.pressKey(slot)
+              pilot.showLight()
+            }
           }
           // Whoever walks through the buttons with the Tab key can go on doing so.
           if (key === 'tab' && (byMouse || event.target === document.body)) (event.preventDefault(), desk.next(event.shiftKey ? -1 : 1))

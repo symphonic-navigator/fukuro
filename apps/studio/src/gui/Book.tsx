@@ -10,7 +10,7 @@ import { GearPage } from './GearPage.tsx'
 import { HeroPage } from './HeroPage.tsx'
 import { JournalPage } from './JournalPage.tsx'
 import { MapPage } from './MapPage.tsx'
-import { SkillsPage } from './SkillsPage.tsx'
+import { SkillsBar, SkillsPage } from './SkillsPage.tsx'
 
 export interface PageProps { studio: Studio; /** The hero the page is about. */ id: string }
 const VIEWS: Record<ChapterId, ComponentType<PageProps>> = { map: MapPage, journal: JournalPage, hero: HeroPage, gear: GearPage, skills: SkillsPage, camp: CampPage }
@@ -24,14 +24,15 @@ export function Book({ studio }: { studio: Studio }) {
   const { type } = studio.pad
   const shown = chaptersOf(studio)
   return (
-    <div className="g-book" role="dialog" aria-label={CHAPTERS.find((it) => it.id === chapter)!.name} data-ui-window={chapter} onPointerDown={(event) => { if (event.target === event.currentTarget) goTo(studio, null) }}>
-      <nav className="g-flags" aria-label="Pages" role="tablist" data-ui-skip>
+    <div className="g-book" role="dialog" aria-label={CHAPTERS.find((it) => it.id === chapter)!.name} data-ui-window={chapter} data-changing={desk.changing || undefined} onPointerDown={(event) => { if (event.target === event.currentTarget) goTo(studio, null) }}>
+      {!desk.changing && <nav className="g-flags" aria-label="Pages" role="tablist" data-ui-skip>
         <span><Cap name="lb" type={type} /></span>
         {CHAPTERS.filter((it) => shown.includes(it.id)).map((it) => <button type="button" role="tab" tabIndex={-1} key={it.id} aria-selected={it.id === chapter} data-on={it.id === chapter || undefined} title={`${it.name} (${it.key})`} onClick={() => goTo(studio, it.id)}><Glyph name={it.glyph} size={27} /><span>{it.name}</span></button>)}
         <span><Cap name="rb" type={type} /></span>
         <button type="button" tabIndex={-1} className="g-close" aria-label="Close" title="Close (Esc)" onClick={() => goTo(studio, null)}>×</button>
-      </nav>
-      <Frame kind="big" className="g-book-frame"><View key={`${chapter} ${desk.page}`} studio={studio} id={id} /></Frame>
+      </nav>}
+      <Frame kind="big" className="g-book-frame" data-raised={chapter === 'skills' || undefined}><View key={`${chapter} ${desk.page}`} studio={studio} id={id} /></Frame>
+      {chapter === 'skills' && <SkillsBar studio={studio} id={id} />}
       <HeldItem desk={desk} />
     </div>
   )
