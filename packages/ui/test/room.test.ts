@@ -15,9 +15,9 @@ test('there is room for everything on a large screen', () => {
 test('large letters take room away, and two columns stay as long as the screen is wide', () => {
   expect(at(1600, 900, 1.2)).toBe('snug')
   expect(at(1600, 900, 1.5)).toBe('snug narrow')
-  expect(at(1600, 900, 2)).toBe('snug narrow low')
+  expect(at(1600, 900, 2)).toBe('snug narrow slim low')
 })
 test('a phone', () => {
-  expect(at(390, 844)).toBe('snug narrow tight')
+  expect(at(390, 844)).toBe('snug narrow slim tight')
   expect(at(844, 390)).toBe('snug narrow low')
 })

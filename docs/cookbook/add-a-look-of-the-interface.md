@@ -1,6 +1,8 @@
-# Add a look of the interface
+# Add a look of the interface to the engine
 
-Use this when frames, buttons and wheels should be made of something else: ice, brass, bones. There are two looks: `driftwood`, and `wire-and-thorns` with two sides that share the screen. To choose one for a game or change it in a story, see [change-the-look-of-the-interface.md](change-the-look-of-the-interface.md).
+**For a look of one game you need none of this:** [bring-your-own-look.md](bring-your-own-look.md).
+
+Use this when every game should be able to choose frames, buttons and wheels made of something else: ice, brass, bones. There are two looks: `driftwood`, and `wire-and-thorns` with two sides that share the screen. To choose one for a game or change it in a story, see [change-the-look-of-the-interface.md](change-the-look-of-the-interface.md).
 
 ## Files
 

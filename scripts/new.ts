@@ -1,5 +1,6 @@
 // pnpm new <kind> <name>: writes a small, valid definition to start from. In a game it goes into the content of the game.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { ENGINE, gameFolder } from '../apps/studio/game-folder.ts'
 
 const FEATURE_FOLDERS: Record<string, string> = {
@@ -25,19 +26,28 @@ const TEMPLATES: Record<string, { folder: string; prefix: string; body: string }
   ...Object.fromEntries(Object.entries(FEATURE_FOLDERS).map(([kind, folder]) => [kind, { folder, prefix: 'feature', body: `kind: ${kind}\n${kind === 'choice' ? 'tags: [the-tag-of-the-choice]\n' : ''}modifiers:\n  - { stat: attack, value: 1${kind === 'item-property' ? ', when: { using: this-item }' : ''} }\n` }])),
 }
 const [kind, ...words] = process.argv.slice(2)
-const template = TEMPLATES[kind ?? '']
-if (!template || words.length === 0) {
-  console.error(`pnpm new <kind> <name>\nKinds: ${Object.keys(TEMPLATES).join(', ')}`)
+const template = kind === 'look' ? undefined : TEMPLATES[kind ?? '']
+if (kind !== 'look' && !template || words.length === 0) {
+  console.error(`pnpm new <kind> <name>\nKinds: ${[...Object.keys(TEMPLATES), 'look'].join(', ')}`)
   process.exit(1)
 }
 const name = words.join(' ')
 const slug = name.toLowerCase().normalize('NFD').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-const folder = `${process.env['FUKURO_GAME'] ? gameFolder().dir : `${ENGINE}packages/rules-data`}/content/${template.folder}/`
-const file = `${folder}${slug}.yaml`
+const place = process.env['FUKURO_GAME'] ? gameFolder().dir : null
+const { file, text, next } = template ? {
+  file: `${place ?? `${ENGINE}packages/rules-data`}/content/${template.folder}/${slug}.yaml`,
+  text: `id: ${template.prefix}.${slug}\nname: ${JSON.stringify(name)}\ntext: Say in one or two short sentences what it does.\n${template.body}`,
+  next: 'edit it, then run pnpm validate.',
+} : {
+  // A look of the interface: docs/cookbook/bring-your-own-look.md
+  file: `${place ?? ENGINE.replace(/\/$/, '')}/interface/${slug}/look.yaml`,
+  text: `name: ${JSON.stringify(name)}\ndoc: Say in one sentence what it looks like.\nbased-on: driftwood\ncolors: { lamp: "#ffcf7a", night: "#0b1719" }\n`,
+  next: `write "interface: ${slug}" into game.yaml, and put pictures into the folder "frames" beside it.`,
+}
 if (existsSync(file)) {
   console.error(`${file} already exists.`)
   process.exit(1)
 }
-mkdirSync(folder, { recursive: true })
-writeFileSync(file, `id: ${template.prefix}.${slug}\nname: ${JSON.stringify(name)}\ntext: Say in one or two short sentences what it does.\n${template.body}`)
-console.log(`Written: ${file}\nNext: edit it, then run pnpm validate.`)
+mkdirSync(dirname(file), { recursive: true })
+writeFileSync(file, text)
+console.log(`Written: ${file}\nNext: ${next}`)

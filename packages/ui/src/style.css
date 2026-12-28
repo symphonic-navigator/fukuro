@@ -2,7 +2,8 @@
 :root {
   --ui-ground: #17100f; --ui-panel: #2a1a1d; --ui-raised: #3a262a; --ui-line: #553a3e; --ui-ink: #f3e9d8; --ui-dim: #c3ada4;
   --ui-good: #58c9b4; --ui-hot: #ef6a55; --ui-hollow: #2a1a1d; --ui-tint: #d9c9b0;
-  --ui-text: 'Alegreya Sans', 'Gill Sans', 'Segoe UI', sans-serif; --ui-title: 'Grenze Gotisch', 'Alegreya', Georgia, serif;
+  --usual-font-text: 'Alegreya Sans', 'Gill Sans', 'Segoe UI', sans-serif; --usual-font-title: 'Grenze Gotisch', 'Alegreya', Georgia, serif;
+  --ui-text: var(--usual-font-text); --ui-title: var(--usual-font-title);
   --ui-slot: calc(2.875 * var(--u)); --ui-cut: calc(0.4375 * var(--u));
   /* How much of its own colour a symbol keeps. Less on light grounds, where bright colours fade. */
   --ui-tint-share: 100%;

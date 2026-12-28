@@ -1,6 +1,6 @@
 // Which picture stands for which item, what magic shows on it, and how good it looks.
 import type { Content, Slot } from '@fukuro/rules'
-import { AURAS, ITEM_ART, type AuraName, type GlyphName, type ItemArtName, type Quality } from '@fukuro/ui'
+import { AURAS, hasPicture, ITEM_ART, type AuraName, type GlyphName, type ItemArtName, type Quality } from '@fukuro/ui'
 import type { ItemLike } from './desk.ts'
 import { shapeOf } from './looks.ts'
 import { symbolOfAction } from './symbols.ts'
@@ -10,9 +10,9 @@ const SHAPES: Record<string, ItemArtName> = { sword: 'longsword', axe: 'battleax
 const ARMOR: Record<string, ItemArtName> = { light: 'leather', medium: 'chainmail', heavy: 'full-plate', shield: 'light-shield' }
 const PLACES: Record<string, ItemArtName> = { head: 'helmet', neck: 'amulet-of-natural-armor', cloak: 'cloak-of-resistance', belt: 'belt-of-constitution', hands: 'gloves', feet: 'boots-of-striding', ring: 'ring-of-protection' }
 const nameIn = (base: string) => base.slice('item.'.length)
-const known = (name: string): name is ItemArtName => name in ITEM_ART
+const known = (name: string): name is ItemArtName => Object.hasOwn(ITEM_ART, name) || hasPicture('items', name)
 
-/** Every item has a picture: its own if there is one with its name, otherwise the closest that fits. */
+/** Every item has a picture: its own if there is one with its name, ours or one of the game, otherwise the closest that fits. */
 export function artOf(base: string, content: Content): ItemArtName {
   const name = nameIn(base)
   if (known(name)) return name

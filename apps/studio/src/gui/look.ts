@@ -1,5 +1,6 @@
 // Which look the interface has right now, where its seam lies, and the flicker when a story changes it. Where the pictures come from is up to `find`.
-import { fetchSkin, FLICKER_LENGTH, flickerAt, sidesOf, SKIN_NAMES, skinOf, setScenery, startLamp, stir, watchRoom, wearSkin, type Hand, type SkinName } from '@fukuro/ui'
+import '../own-looks.ts'
+import { fetchSkin, FLICKER_LENGTH, flickerAt, sidesOf, SKINS, skinNames, skinOf, setScenery, startLamp, stir, watchRoom, wearSkin, type Hand } from '@fukuro/ui'
 import { bytesOf } from '@fukuro/assets-heroes'
 import { leanOf, type CreatureState, type Leaning } from '@fukuro/rules'
 import { content, type Studio } from '../studio.ts'
@@ -13,7 +14,8 @@ export function leaningOf(creature: Pick<CreatureState, 'leanings' | 'alignment'
 /** What a creature of the running game leans to. Only the leaning that the content has given the seam to shows. */
 export const leanIn = (studio: Studio, id: string | null): number => leaningOf(id === null ? undefined : studio.session?.snapshot.shown.creatures[id], content.leanings.find((l) => l.seam))
 
-const find = async (address: string): Promise<string> => (address.startsWith('data:') ? address : URL.createObjectURL(new Blob([await bytesOf(address)], { type: 'image/webp' })))
+const TYPES: Record<string, string> = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg' }
+const find = async (address: string): Promise<string> => (address.startsWith('data:') ? address : URL.createObjectURL(new Blob([await bytesOf(address)], { type: TYPES[address.split('.').at(-1)!] ?? 'image/webp' })))
 export const handOf = ({ pad }: Studio): Hand => (!pad.active ? 'mouse' : pad.keys ? 'keys' : 'pad')
 
 /** Keeps the look in step with the game. Once, when the page begins. */
@@ -21,7 +23,7 @@ export function followLook(studio: Studio): void {
   watchRoom()
   startLamp()
   /** Whose look is worn: another game or a loaded one gets its look without any show. */
-  let last: { world: object | null; skin: SkinName } | null = null
+  let last: { world: object | null; skin: string } | null = null
   const problem = (error: unknown) => console.error('The pictures of the interface cannot be loaded.', error)
   const follow = () => {
     const { tale, desk } = studio
@@ -31,7 +33,7 @@ export function followLook(studio: Studio): void {
     const shown = last !== null && last.world === studio.session && studio.session !== null
     const before = last?.skin
     last = { world: studio.session, skin }
-    void fetchSkin(skin, find).catch(problem).then(() => {
+    void fetchSkin(skin, find, bytesOf).catch(problem).then(() => {
       if (last?.skin !== skin) return
       if (shown && before) flicker(before, skin)
       else wearSkin(skin)
@@ -40,12 +42,12 @@ export function followLook(studio: Studio): void {
   studio.subscribe(follow)
   follow()
   // The others are fetched when there is nothing better to do, so that a change does not have to wait.
-  setTimeout(() => { for (const name of SKIN_NAMES) if (sidesOf(name).length > 1) void fetchSkin(name, find).catch(problem) }, 8000)
+  setTimeout(() => { for (const name of skinNames()) if (sidesOf(name).length > 1 || !Object.hasOwn(SKINS, name)) void fetchSkin(name, find, bytesOf).catch(problem) }, 8000)
 }
 
 let running = 0
 /** The lamp goes out a few times, and when it burns again the knots are others. */
-export function flicker(from: SkinName, to: SkinName): void {
+export function flicker(from: string, to: string): void {
   cancelAnimationFrame(running)
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return wearSkin(to)
   let dark = document.querySelector<HTMLElement>('.g-dark')

@@ -1,6 +1,7 @@
 import { useId, type CSSProperties } from 'react'
 import { GlyphLines, sized } from './Glyph.tsx'
 import type { GlyphName } from './glyphs.ts'
+import { usePicture } from './pictures.ts'
 import { AURAS, ITEM_ART, MATERIALS, type Art, type AuraName, type ItemArtName, type Matter, type Piece } from './item-art.ts'
 
 interface Read { how: 'surface' | 'line' | 'scratch'; width: number; matter: Matter; side: '' | '+' | '-'; d: string }
@@ -14,7 +15,9 @@ export function readPiece(piece: string): Read | null {
 /** The picture of a thing, with its magic on it. */
 export function ItemIcon({ art, aura, sign, worn = false, size = '100%', title }: { art: ItemArtName; aura?: AuraName | null | undefined; /** The sign of the spell that lies in it. */ sign?: GlyphName | null | undefined; /** Broken: it has cracks. */ worn?: boolean; size?: number | string; title?: string }) {
   const id = useId()
-  const { pieces, across, scale = 0.97, sign: spot }: Art = ITEM_ART[art]
+  const own = usePicture('items', art)
+  // A game may have a picture under a name of its own. Until it is there, nothing shows.
+  const { pieces, across, scale = 0.97, sign: spot }: Art = !own && Object.hasOwn(ITEM_ART, art) ? ITEM_ART[art] : { pieces: [] }
   const magic = aura ? AURAS[aura] : null
   const used = new Set([...pieces.flatMap((p) => (typeof p === 'string' ? [p] : p.pieces)), ...(magic?.pieces ?? [])].flatMap((p) => { const read = readPiece(p); return read && read.how !== 'scratch' ? [`${read.matter}${read.side}`] : [] }))
   const paint = (name: string) => `${id}${name.replace('+', 'l').replace('-', 'd')}`
@@ -39,6 +42,7 @@ export function ItemIcon({ art, aura, sign, worn = false, size = '100%', title }
       </defs>
       {magic && <circle cx="32" cy="32" r="33" fill={`url(#${id}glow)`} />}
       <g transform={across ? `translate(32 32) scale(${scale}) rotate(45) translate(-32 -32)` : undefined}>{pieces.map((p, i) => draw(p, `p${i}`))}</g>
+      {own && <image href={own.src} width={64} height={64} />}
       {sign && spot && <g transform={`translate(${spot[0]} ${spot[1]}) scale(${spot[2] / 32})`} style={{ color: spot[3], '--ui-hollow': 'transparent' } as CSSProperties}><GlyphLines name={sign} /></g>}
       {magic?.pieces.map((p, i) => draw(p, `m${i}`))}
       {worn && <path d="M52 8L42 20L46 25L34 34L38 40L24 50" fill="none" stroke="#120b0b" strokeWidth="2.4" strokeLinejoin="round" />}

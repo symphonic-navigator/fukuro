@@ -3,7 +3,7 @@
 import { toUi, uiHeight, uiWidth } from '../scale.ts'
 import { unitSize } from './room.ts'
 import { onScenery, scenery } from './scenery.ts'
-import { seamAt, SKINS } from './skins.ts'
+import { seamAt, skinCalled } from './skins.ts'
 
 /** Which side a frame shows whatever the seam says: 0, 1, or null for whatever lies there. */
 export type Own = 0 | 1 | null
@@ -47,7 +47,7 @@ function tick(now: number): void {
   const want = seamAt(lean)
   seam += (want - seam) * (quick ? 1 : 0.12)
   const moving = Math.hypot(at.x - lamp.x, at.y - lamp.y) > 0.6 || Math.abs(want - seam) > 0.0008
-  const split = SKINS[skin].sides.length === 2
+  const split = skinCalled(skin).sides.length === 2
   const [W, H] = [uiWidth(), uiHeight()]
   const [step, jag, out] = [Math.max(2.4 * u, H / 60), 0.75 * u, 3 * u]
   // All measured first, then all written, or the browser lays everything out again for each.

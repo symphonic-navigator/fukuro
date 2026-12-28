@@ -4,11 +4,12 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileS
 import { dirname, join } from 'node:path'
 import { CONTENT_DIR } from '@fukuro/rules-data/node'
 import { ENGINE, readGameInfo, type GameFolder } from './game-folder.ts'
+import { lookNames } from './interface-folder.ts'
 import type { Answer } from './scenes-folder.ts'
 import { hitsIn, MOST, type FileProblem, type GameFile, type Hit } from './src/project.ts'
 
 /** What belongs to a game. Everything else in its folder, such as the setup of its tools, is none of the Studio's business. */
-const FOLDERS = ['scenes', 'stories', 'content', 'code', 'music', 'movements', 'ideas', 'docs']
+const FOLDERS = ['scenes', 'stories', 'content', 'code', 'music', 'movements', 'interface', 'ideas', 'docs']
 const SINGLE = ['game.yaml', 'saves.ts', 'README.md', 'CLAUDE.md']
 /** The definitions of the engine stand beside those of the game, to look things up and to copy from. */
 const SHELF = 'engine'
@@ -93,7 +94,7 @@ export class GameFiles {
     if (typeof text !== 'string') return { status: 400, body: { problem: 'There is no text.' } }
     // Somebody else may have written it meanwhile, such as an agent.
     if ((now === null ? null : versionOf(now)) !== was) return { status: 409, body: now === null ? { text: null, version: null } : { text: now, version: versionOf(now) } }
-    const problems = path === 'game.yaml' ? infoProblems(text) : this.#problems(path!, text)
+    const problems = path === 'game.yaml' ? infoProblems(text, this.#dir) : this.#problems(path!, text)
     if (problems.length > 0) return { status: 422, body: { problems } }
     mkdirSync(dirname(found.file), { recursive: true })
     writeFileSync(found.file, text)
@@ -102,6 +103,6 @@ export class GameFiles {
 }
 const decoded = (text: string): string | null => { try { return decodeURIComponent(text) } catch { return null } }
 /** Without a readable game.yaml no Studio starts. */
-function infoProblems(text: string): FileProblem[] {
-  try { return readGameInfo(text), [] } catch (error) { return (error as Error).message.split('\n').map((line) => ({ text: line, stops: true })) }
+function infoProblems(text: string, dir: string): FileProblem[] {
+  try { return readGameInfo(text, lookNames(join(dir, 'interface'))), [] } catch (error) { return (error as Error).message.split('\n').map((line) => ({ text: line, stops: true })) }
 }

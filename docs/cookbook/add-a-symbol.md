@@ -2,6 +2,8 @@
 
 Use this when a spell, ability, weapon or condition should have its own picture in the skill bar, the book and on portraits.
 
+To show a symbol of the engine differently in one game, put a picture into its folder `interface/symbols`: [bring-your-own-look.md](bring-your-own-look.md).
+
 ## Files
 
 | File | What to do there |
