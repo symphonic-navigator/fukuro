@@ -24,7 +24,7 @@ Use this for a new chapter beside Map, Journal, Hero, Gear, Skills and Camp, suc
 
    <!-- from: apps/studio/src/game/desk.ts -->
    ```ts
-   export const PAGES = ['hero', 'level', 'gear', 'skills'] as const
+   export const PAGES = ['hero', 'level', 'portrait', 'gear', 'skills'] as const
    ```
 
    Something of the story, such as a list of rumors, is kept by `Tale`, as `journalOpen` is. Then add a line to `openChapter`, one for closing and one for opening to `goTo`. If it cannot be read at any time, say when in `chaptersOf`.
