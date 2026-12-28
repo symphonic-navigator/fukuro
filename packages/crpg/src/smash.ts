@@ -9,8 +9,8 @@ import type { StoryWorld } from './story.ts'
 type Chest = Extract<SceneObject, { kind: 'chest' }>
 /** What is left of a thing. */
 export const DEBRIS = 'item.debris'
-/** After so many blows they catch their breath. */
-const MOST = 50
+/** Half an hour. Somebody weak needs long for good wood, and nobody wants to click again and again. */
+const MOST = 300
 /** Coins are counted in so many heaps, and each of them has its own luck. */
 const HEAPS = 10
 

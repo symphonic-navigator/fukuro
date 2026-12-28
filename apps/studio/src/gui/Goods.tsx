@@ -38,7 +38,7 @@ export function Goods({ studio, goods }: { studio: Studio; goods: Counter }) {
             <div className="g-about" data-ui-scroll>
               {line ? <About studio={studio} goods={goods} side={at!.side} line={line} />
                 : onMoney ? <><h3>{coins(goods.there)}</h3><p className="g-soft">It goes into the purse. Money weighs nothing.</p></>
-                : <p className="g-soft">{studio.pad.active ? 'Go to something' : 'Point at something'} to see what it does, and what it would change.</p>}
+                : <>{goods.beside.kind === 'containers' && goods.beside.note && <p role="status">{goods.beside.note}</p>}<p className="g-soft">{studio.pad.active ? 'Go to something' : 'Point at something'} to see what it does, and what it would change.</p></>}
             </div>
             {(desk.party.length > 1 || !trades) && <Who studio={studio} keep />}
             {trades && <Table studio={studio} goods={goods} />}

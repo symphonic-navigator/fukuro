@@ -711,7 +711,7 @@ export class Tale {
   risk(object: SceneObject): string[] {
     if (object.kind !== 'chest' || !this.story.content.settings['show-chance']) return []
     const chance = Math.round(breakageOf(object, this.deps.settings) * 100)
-    return [chance > 0 ? `Each thing in it may break: ${chance}%` : 'What is in it will hold']
+    return [chance > 0 ? `If it is smashed, each thing in it may break: ${chance}%` : 'What is in it survives a blow']
   }
   /** Whoever strikes hardest goes there and does it. */
   async #smash(object: SceneObject): Promise<void> {
@@ -1003,11 +1003,13 @@ export class Tale {
       if (e.type === 'spotted') { this.#complain(`${this.nameOf(e.by)} notices ${this.nameOf(e.who)} lying in wait`); this.#show() }
     }
     const smashed = events.find((e) => e.type === 'smashed')
+    let note: string | undefined
     if (smashed) {
       const { x, y, height = 0 } = this.objectMiddle(this.scene.objects.find((o) => o.key === smashed.object)!)
       void screen.play([[{ type: 'cast', who: smashed.who, color: '#d8c7a0', at: { x, y } }], ...(smashed.broken ? [[{ type: 'burst' as const, squares: [`${Math.floor(x)},${Math.floor(y)}`], color: '#c9a36a', height }]] : [])])
       const gone = [...(smashed.lost.length > 0 ? [`Broken: ${smashed.lost.join(', ')}`] : []), ...(smashed.money > 0 ? [`${coins(smashed.money)} scattered`] : [])]
-      this.#mention(!smashed.broken ? 'It still holds' : gone.length > 0 ? gone.join('. ') : 'Nothing in it broke')
+      note = !smashed.broken ? 'It still holds' : gone.length > 0 ? gone.join('. ') : 'Nothing in it broke'
+      this.#mention(note)
     }
     const noticed = events.find((e) => e.type === 'noticed')
     if (noticed && this.roaming) {
@@ -1016,7 +1018,7 @@ export class Tale {
       return void this.#fight([noticed.by], noticed.ambush ? { first: noticed.by, unaware: this.#active() } : {})
     }
     const looks = events.find((e) => e.type === 'looks')
-    if (looks) this.#openGoods({ kind: 'containers', name: this.#nameOfContainer(looks.container), ids: [looks.container] })
+    if (looks) this.#openGoods({ kind: 'containers', name: this.#nameOfContainer(looks.container), ids: [looks.container], ...(note === undefined ? {} : { note }) })
     const { who } = this.#journey ?? {}
     if (who !== undefined && events.some((e) => e.type === 'arrived' && e.who === who)) this.#arrive(true)
     const heard = events.flatMap((e): OutsideEvent[] => (e.type === 'object' ? [{ type: 'object', object: e.object, state: e.state }] : e.type === 'used-item' ? [{ type: 'used-item', object: e.object, item: e.item, gone: e.gone }] : []))

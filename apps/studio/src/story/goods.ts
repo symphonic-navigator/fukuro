@@ -10,7 +10,7 @@ import type { Game, OutsideEvent, Shop, Story } from '@fukuro/story'
 type World = StoryWorld
 /** What is open besides the bag. */
 export type Beside =
-  | { kind: 'containers'; name: string; ids: string[] }
+  | { kind: 'containers'; name: string; ids: string[]; /** What has just become of the things in it. */ note?: string }
   | { kind: 'shop'; merchant: string; by: string | null; /** A conversation waits until the shop closes. */ waited: boolean }
 /** The other side, or the bag. */
 export type Side = 'there' | 'bag'
