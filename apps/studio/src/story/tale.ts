@@ -13,7 +13,7 @@ import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
 import { actorOf, SIDE_COLORS } from '../game/looks.ts'
 import type { FindsWays } from '../game/minds.ts'
-import type { Session } from '../game/session.ts'
+import { withArranged, type Session } from '../game/session.ts'
 import { Showing, type Moving, type SequenceCamera } from './showing.ts'
 import { Atlas, marksOf, type MapMark } from './atlas.ts'
 import { Counter, inWords, type Beside } from './goods.ts'
@@ -132,6 +132,8 @@ export function readSavedTale(raw: unknown): SavedTale | undefined {
   const it = raw as Partial<SavedTale> | null | undefined
   return it && typeof it.story === 'string' ? { story: it.story, fighting: it.fighting === true, calm: it.calm ?? null, ...(it.places ? { places: it.places } : {}) } : undefined
 }
+
+const NOT_NOW = 'Not while something else happens.'
 
 export class Tale {
   readonly story: Story<World>
@@ -1093,6 +1095,7 @@ export class Tale {
     if (!talk || this.busy || this.asking) return
     if (option.state === 'locked') return this.#complain(option.because ?? 'Not possible now')
     const plain = option.id === 'continue' || option.id === 'leave'
+    if (option.check) this.#tried = { talk, game: this.game, lines: this.lines, thing: this.thing, seen: this.#seen }
     if (!plain) this.#say({ who: this.creatureOf(talk.speaker), name: this.nameOf(this.creatureOf(talk.speaker) ?? talk.speaker), text: option.text, kind: 'mine' })
     await this.#take(this.story.choose(talk, option.id, roller === undefined ? {} : { roller }))
   }
@@ -1102,6 +1105,54 @@ export class Tale {
     this.asking = null
     await this.#take(this.story.answer(asking.talk, choice))
   }
+  /** Before the last roll of a conversation. */
+  #tried: { talk: Talk<World>; game: Game<World>; lines: Said[]; thing: Tale['thing']; seen: number } | null = null
+  /** For whoever tries out a story: whether there was a roll to go back to. */
+  get mayUnroll(): boolean { return this.#tried !== null }
+  /** Back to the answers before the last roll, whatever came of it. Says why not. */
+  unroll(): string | null {
+    const tried = this.#tried
+    if (!tried) return 'Nobody has rolled in a conversation yet.'
+    if (this.#occupied()) return NOT_NOW
+    const { arranged } = this.arrangedIn
+    this.#halt()
+    this.#tried = null
+    ;[this.talk, this.game, this.lines, this.thing, this.#seen] = [tried.talk, tried.game, tried.lines, tried.thing, tried.seen]
+    ;[this.fighting, this.outcome, this.goods, this.map, this.company, this.night, this.offer, this.deed, this.armed] = [false, null, null, null, false, null, null, null, false]
+    ;[this.#entry, this.#lingering] = [null, null]
+    this.#change((world) => ({ ...world, game: withArranged(world.game, arranged) }))
+    this.talk = { ...tried.talk, draft: this.now, base: this.game }
+    this.#leant = this.#leanings()
+    this.#o.tell?.([])
+    this.session.put(this.game.world.game)
+    this.#show(true)
+    this.#o.changed()
+    return null
+  }
+  /** What the next roll of the party shows, for whoever tries out a game. Null: the dice decide again. Says why not. */
+  arrange(natural: number | null, keep = false): string | null {
+    if (this.#occupied()) return NOT_NOW
+    if (this.fighting) return this.session.arrange(natural, keep)
+    this.#sync()
+    this.#change((world) => ({ ...world, game: withArranged(world.game, natural === null ? undefined : { natural, side: 'heroes', keep }) }))
+    // The answers before the roll are kept apart from the game.
+    if (this.talk) this.talk = { ...this.talk, base: this.game }
+    else this.session.adopt(this.game.world.game)
+    this.#o.changed()
+    return null
+  }
+  /** The rolls one can choose right now, each with what the sides of its die mean. */
+  get rollsAhead(): { option: string; title: string; dc: number; faces: string }[] {
+    if (this.busy || this.asking) return []
+    return (this.talk?.view.options ?? []).flatMap((option) => {
+      const roller = option.check && option.state === 'open' ? this.rollerOf(option) ?? option.check.roller : null
+      const last = roller === null ? undefined : this.coatsOf(option, roller)?.at(-1)
+      return last ? [{ option: option.id, title: this.skillName(option.check!.skill), dc: option.check!.dc ?? 0, faces: last.faces }] : []
+    })
+  }
+  /** The state in which the wish for the next roll stands. */
+  get arrangedIn(): GameState { return this.fighting ? this.session.real.state : this.now.world.game }
+  #occupied(): boolean { return this.busy || this.asking !== null || this.showing || this.leaving || (this.fighting && this.session.real.busy) }
   /** Walks away in the middle. */
   async leave(): Promise<void> {
     const { talk } = this
@@ -1216,7 +1267,7 @@ export class Tale {
   }
   /** Something outside of the story changes it, such as a panel of the game. Says why not. */
   change(effects: Effect[]): string | null {
-    if (this.fighting || this.talk || this.asking || this.busy || this.showing || this.leaving) return 'Not while something else happens.'
+    if (this.fighting || this.talk || this.asking || this.busy || this.showing || this.leaving) return NOT_NOW
     try {
       const done = this.story.report(this.game, { world: this.game.world, events: [], effects })
       const fault = done.problems.find((p) => p.severity === 'error')

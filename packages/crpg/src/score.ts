@@ -60,9 +60,11 @@ function attempt(before: GameState, { command }: Note, content: Content): Tried 
   const fitting = refit(command, ready, content)
   const reason = whyNot(ready, fitting, content)
   if (reason) return no(reason)
+  // Whoever tries out the game has a wish for the real roll, not for looking ahead.
+  const { arranged: _, ...unarranged } = ready
   let last: Tried | null = null
   for (const us of HOPES) {
-    let result = execute({ ...ready, dice: hopedDice(side, us) }, fitting, content)
+    let result = execute({ ...unarranged, dice: hopedDice(side, us) }, fitting, content)
     while (result.status === 'question') result = answer(result.state, decide(result.question, result.preview, content), content)
     if (result.status === 'rejected') return no(result.reason)
     const { state, events } = result
@@ -72,7 +74,7 @@ function attempt(before: GameState, { command }: Note, content: Content): Tried 
     const sum = (type: 'damage' | 'heal') => events.reduce((total, e) => total + (e.type === type && (state.creatures[e.target]?.side === side) === (type === 'heal') ? e.amount : 0), 0)
     const winner = state.encounter?.winner ?? null
     // The look ahead goes on after a victory, so that the rest can still be written.
-    const next = { ...state, dice: before.dice, ...(state.encounter ? { encounter: { ...state.encounter, winner: null } } : {}) }
+    const next = { ...state, dice: before.dice, ...(before.arranged ? { arranged: before.arranged } : {}), ...(state.encounter ? { encounter: { ...state.encounter, winner: null } } : {}) }
     last = { worth: { problem: null, die, good: die ? (own ? goodFaces(die.faces) : 20 - goodFaces(die.faces)) : 20, harm: sum('damage'), heal: sum('heal') }, state: next, wins: winner === side }
     if (wentWell(events, state, content, side)) break
   }

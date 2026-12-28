@@ -59,6 +59,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Set how much experience a level costs, and what gives it | [set-the-pace-of-levels.md](set-the-pace-of-levels.md) |
 | Give experience for a quest, a conversation, or a fight that was avoided | [give-experience.md](give-experience.md) |
 | Try the end of a story without playing up to it, and see what a quest waits for | [play-from-the-middle.md](play-from-the-middle.md) |
+| Walk down every path of a skill check: choose what the die shows, go back and roll again | [choose-a-roll.md](choose-a-roll.md) |
 | Read, search and change the files of a game in the Studio, conversations as a play | [work-on-files-in-the-studio.md](work-on-files-in-the-studio.md) |
 | Start a game in a folder or repository of its own | [start-a-game.md](start-a-game.md) |
 | Fetch, open, update and send games in the Studio, without a terminal | [manage-projects-in-the-studio.md](manage-projects-in-the-studio.md) |
