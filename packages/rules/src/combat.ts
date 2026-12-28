@@ -8,6 +8,7 @@ import { parseDice } from './expr.ts'
 import { facesOf, goodFaces, type Roll } from './faces.ts'
 import { SIZES, type Ability, type DamageType, type NaturalAttack, type Weapon } from './schema.ts'
 import { notice } from './secrets.ts'
+import { recognise } from './lore.ts'
 import { endTruces, enmityOf, makeTruces, setEnmity, standing, watchTruces, type Enmity } from './sides.ts'
 import * as space from './space.ts'
 import type { AttackSlot, Encounter, Fixture, Point, Turn } from './state.ts'
@@ -507,7 +508,7 @@ export function newTurn(w: World, id: string, surprise: boolean): Turn {
 export function startCombat(w: World, positions: Record<string, Point>, map: Encounter['map'], unaware: string[], more: { enmity?: Enmity[]; first?: string | undefined; fixtures?: Record<string, Fixture>; coming?: string[]; together?: readonly (readonly string[])[]; partyCanDie?: boolean } = {}): void {
   const ids = Object.keys(positions)
   w.state.encounter = {
-    map, outcome: null, enmity: [], truces: [], gone: [], first: null, positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware, acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], finished: [], fixtures: more.fixtures ?? {}, coming: more.coming ?? [], waiting: [], casting: {}, winner: null, partyCanDie: more.partyCanDie ?? true,
+    map, outcome: null, enmity: [], truces: [], gone: [], first: null, recognised: [], positions: {}, order: [], current: -1, round: 0, surprise: unaware.length > 0 && unaware.length < ids.length, unaware, acted: [], turns: {}, opportunities: {}, ready: {}, delaying: [], finished: [], fixtures: more.fixtures ?? {}, coming: more.coming ?? [], waiting: [], casting: {}, winner: null, partyCanDie: more.partyCanDie ?? true,
   }
   const encounter = w.state.encounter
   setEnmity(encounter, more.enmity ?? [])
@@ -542,6 +543,7 @@ export function startCombat(w: World, positions: Record<string, Point>, map: Enc
   w.log({ type: 'initiative', order: structuredClone(encounter.order) })
   makeTruces(w)
   for (const id of ids) notice(w, id)
+  recognise(w)
   nextTurn(w)
 }
 function rollInitiative(w: World, id: string): number {
@@ -572,6 +574,7 @@ export function comeLate(w: World, creatures: Record<string, Point>, enmity: Enm
     w.log({ type: 'joined', who: id, by: id, at: { ...place } })
     notice(w, id)
   }
+  recognise(w)
   makeTruces(w)
 }
 /** Why somebody cannot get away from here, or null. */
@@ -610,6 +613,7 @@ export function joinCombat(w: World, id: string, by: string, at: Point): boolean
   w.touch()
   w.log({ type: 'joined', who: id, by, at: { ...place } })
   notice(w, id)
+  recognise(w)
   return true
 }
 
