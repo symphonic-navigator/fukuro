@@ -43,7 +43,7 @@ Use this in the engine when you write a new page for the book, or when games sho
 
 ## Pitfalls
 
-- A window outside the book, such as `goods`, has no line in `PARTS`. The program draws the dialog, its frame and the button that closes it, and puts the part inside: `gui/GoodsWindow.tsx`.
+- A window outside the book, such as `goods` or `talk`, has no line in `PARTS`. The program draws the dialog, its frame and the button that closes it, and puts the part inside: `gui/GoodsWindow.tsx`, `gui/TalkWindow.tsx`.
 - What `sheets.ts` calls takes the content from the session, and imports the Studio only as a type. Then it can be tested without a browser: `apps/studio/test/gear.test.ts`.
 - A new page of the book needs its line in `CHAPTERS` as well: [add-a-hero-page.md](add-a-hero-page.md).
 - Moved an old page? Save the HTML of `[data-ui-window]` before and after, with the mouse and with the keys, and compare. Only the light of the frames (`--lx`, `--ly`) may differ.

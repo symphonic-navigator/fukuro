@@ -247,6 +247,35 @@ export interface Ware extends Thing {
   /** The hero would only gain by wearing it. */
   better: boolean
 }
+/** Who rolls, and against what. <Die of={id}> shows how good it looks. */
+export interface Odds {
+  /** Null: the player is not told. */
+  goal: number | null
+  /** The name of whoever rolls. */
+  roller: string
+  /** A 20 does something special, and so does a 1. */
+  twenty: boolean
+  one: boolean
+}
+/** Something the hero can say. */
+export interface Answer {
+  id: string
+  text: string
+  /** The skill it needs, or null. */
+  skill: string | null
+  /** What the author has put before it, or null. */
+  label: string | null
+  locked: boolean
+  /** Why it is locked. Null: it is not, or the game does not say. */
+  because: string | null
+  /** Only "go on" or "leave". */
+  plain: boolean
+  /** "65%", for whoever would roll now. */
+  chance: string | null
+  odds: Odds | null
+  /** Everybody who could roll, the best first. Empty: there is nothing to choose. `who`: for <Face>. */
+  rollers: readonly { id: string; who: string; name: string; chance: string | null; because: string | null; chosen: boolean }[]
+}
 /** Money before and after. `short`: there is not enough of it. */
 export interface Sum { now: string; then: string; same: boolean; short: boolean }
 /** Something somebody can do out of their turn. */
@@ -430,6 +459,35 @@ export interface Pages {
       /** One step back: drops the marks, asks about a full counter, or closes. */
       leave(): void
       stay(): void
+    }
+  }
+  /** A conversation. It is no page of the book. `chosen` is the answer that is pointed at; a controller chooses whatever has its id in `data-option`. */
+  talk: {
+    data: {
+      /** Another one as soon as something else can be answered. For the `key` of <Answers>. */
+      moment: string
+      /** Who is in the picture, for <Face>. `speaks`: the last word was theirs. */
+      speaker: { id: string; name: string; speaks: boolean } | null
+      /** What was said, one entry for each time somebody takes the word. Nobody says an "aside", so it has no name. `good`: how a roll went. */
+      turns: readonly { id: number; name: string | null; kind: 'said' | 'mine' | 'roll' | 'aside'; good: boolean | null; lines: readonly { id: number; text: string }[] }[]
+      /** So many lines were said, for <Reading>. */
+      count: number
+      /** Something is asked in between, and there are no `answers` until it is settled. */
+      question: { text: string; options: readonly { id: string; text: string }[] } | null
+      answers: readonly Answer[]
+      /** A die rolls, or somebody moves. Nothing can be said now. */
+      busy: boolean
+    }
+    orders: {
+      say(id: string): void
+      /** For `question`. */
+      answer(id: string): void
+      /** Somebody else rolls for this answer. */
+      hand(id: string, roller: string): void
+      /** The first line nobody has read, or null. From now on all of them are read. <Reading> asks for it. */
+      unread(): number | null
+      /** What Space and A do as long as there is more to read. <Reading> says so. */
+      readOn(run: (() => void) | null): void
     }
   }
   /** What the hero can do, above the bar that takes it. The bar itself belongs to the program. `chosen` is the skill that is looked at. */

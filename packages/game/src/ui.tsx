@@ -10,6 +10,7 @@ export type { Control, GlyphName, Press } from '@fukuro/ui'
 
 export { PageHosts, type LandProps, type PageHost } from './host.tsx'
 export { Sieve } from './sieve.tsx'
+export { Answers, Die, Reading } from './talk.tsx'
 export { Choose, Dial, LetterBoard, NameIt, Question } from './ask.tsx'
 /** A page. `name` is what its styles ask for: [data-page=<name>]. Its children are columns: section, article, aside. */
 export const Page = ({ name, children, className, bare = false, ...rest }: { name: string; /** Without the line of buttons at the bottom. */ bare?: boolean } & ComponentProps<'div'>) => <div className={className ? `g-page ${className}` : 'g-page'} data-page={name} {...rest}>{children}{!bare && <Foot />}</div>

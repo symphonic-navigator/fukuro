@@ -10,6 +10,7 @@ import { withGameSettings } from '@fukuro/story'
 import { loadFolder } from '@fukuro/story/node'
 import { describe, expect, it } from 'vitest'
 import { Session, readSave } from '../src/game/session.ts'
+import { talkOf } from '../src/gui/talk.ts'
 import { readScene } from '../src/scene-file.ts'
 import { angleFor } from '../src/story/closeup.ts'
 import { itemsOfStories, Library } from '../src/story/library.ts'
@@ -290,6 +291,45 @@ describe('breaking in', () => {
     expect(seen.throws.at(-1)).toMatchObject({ title: 'Strength', goal: 18, bonus: 4 })
     // The door on the screen looks like the door in the story.
     expect(tale.parts).toEqual(seen.throws.at(-1)!.good ? { 'cellar-door': 'broken' } : {})
+  })
+})
+describe('the window of a conversation', () => {
+  const page = (tale: Tale) => talkOf({ tale } as never)
+  it('gets plain data: who speaks, what was said, who could roll and how well', async () => {
+    const game = open()
+    const { tale, ids } = game
+    await tale.start()
+    await clickOn(game, ids['hedda']!)
+    const { data } = page(tale)
+    expect(JSON.parse(JSON.stringify(data))).toEqual(data)
+    expect(data.speaker).toEqual({ id: ids['hedda'], name: 'Hedda', speaks: true })
+    expect([data.count, data.question, data.busy]).toEqual([tale.lines.length, null, false])
+    expect(data.answers.map((it) => it.id)).toEqual(tale.talk!.view.options.map((it) => it.id))
+  })
+  it('changes hands, answers, and does nothing for an answer that is not there', async () => {
+    const game = open()
+    const { tale, ids } = game
+    await tale.start()
+    await clickSpot(game, 'cellar-door')
+    const kick = () => page(tale).data.answers.find((it) => it.id.startsWith('kick-door'))!
+    // Brana has Strength 18, Pell 10. A locked door of good wood holds up to 18: Brana needs a 14, Pell an 18.
+    expect(kick()).toMatchObject({ skill: 'Strength', chance: '35%', odds: { roller: 'Brana' } })
+    expect(kick().rollers[0]).toMatchObject({ who: ids['brana'], chosen: true })
+    const { orders, data: { moment } } = page(tale)
+    orders.hand(kick().id, kick().rollers.find((it) => it.who === ids['pell'])!.id)
+    expect(kick()).toMatchObject({ chance: '15%', odds: { roller: 'Pell' } })
+    orders.say('nothing-like-that')
+    expect(page(tale).data.moment).toBe(moment)
+    orders.say(kick().id)
+    expect(tale.lines.at(-1)).toMatchObject({ kind: 'mine' })
+  })
+  it('reads each line once', async () => {
+    const game = open()
+    await game.tale.start()
+    await clickOn(game, game.ids['hedda']!)
+    const { orders, data } = page(game.tale)
+    expect(orders.unread()).toBe(data.turns[0]!.lines[0]!.id)
+    expect(orders.unread()).toBeNull()
   })
 })
 describe('from a conversation into a fight', () => {
