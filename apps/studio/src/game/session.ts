@@ -1,7 +1,7 @@
 // One running fight: commands go in, the film plays, the log grows. Knows nothing about React.
 import {
-  answer, currentActor, execute, loadGame, openQuestion, saveGame,
-  type AnyCommand, type Content, type GameEvent, type GameState, type Question, type Result,
+  answer, currentActor, execute, keepSettings, loadGame, openQuestion, saveGame, setReaction,
+  type AnyCommand, type Content, type GameEvent, type GameState, type Question, type ReactionSetting, type Result,
 } from '@fukuro/rules'
 import { LikenessSchema, packed, readPictures, type Likeness, type Pictures } from '@fukuro/portraits'
 import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Intention, type Minds, type Said, type Thought } from '@fukuro/mind'
@@ -191,10 +191,13 @@ export class Session {
     await this.#go()
   }
   setController(id: string, controller: 'player' | 'ai'): void {
-    this.#change((state) => { state.creatures[id]!.controller = controller })
+    // An open question belongs to whoever it was put to.
+    this.#change((state) => { keepSettings(state); state.creatures[id]!.controller = controller })
     void this.#go()
   }
-  /** A standing answer, or none: ask me. */
+  /** What a reaction is set to from now on, for a hero or with null for everybody. Without `part` a hero is like everybody again. */
+  setReaction(who: string | null, id: string, part: ReactionSetting | null): void { this.#change((state) => setReaction(state, this.content, who, id, part)) }
+  /** A standing answer to another kind of question, or none: ask me. */
   setPolicy(id: string, kind: string, choice: string | null): void {
     // An open command has to run again under the same rules.
     if (this.#now.state.pending && choice !== null) return void this.#standing.push({ creature: id, kind, choice })

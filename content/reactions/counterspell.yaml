@@ -1,0 +1,3 @@
+# On a computer nobody gives up a turn on a guess: it costs the next swift action, and nothing has to be readied.
+change: reaction.counterspell
+cost: immediate

@@ -19,6 +19,16 @@ export const MIGRATIONS: Record<number, Migration> = {
     const items = Object.entries(state['items'] as Record<string, any>).map(([id, item]) => [id, item.where.at === 'carried' && party.has(item.where.creature) ? { ...item, where: { at: 'in', container: 'bag' } } : item])
     return { ...state, items: Object.fromEntries(items), containers: { bag: { money: 0 } } }
   },
+  // Attacks of opportunity and readied attacks are reactions now. Yes and no became always and never.
+  4: (state) => {
+    const over = (creatures: Record<string, any>) => Object.fromEntries(Object.entries(creatures).map(([id, creature]) => {
+      const { opportunity, ready, ...policies } = creature.policies as Record<string, string>
+      const set = (name: string, was: string | undefined) => (was === undefined ? {} : { [name]: { mode: was === 'yes' ? 'always' : 'never' } })
+      return [id, { ...creature, policies, reactions: { ...set('reaction.opportunity', opportunity), ...set('reaction.readied-attack', ready) } }]
+    }))
+    const { creatures, aside } = state as { creatures: Record<string, any>; aside?: { creatures?: Record<string, any> } }
+    return { ...state, reactions: {}, creatures: over(creatures), ...(aside ? { aside: { ...aside, creatures: over(aside.creatures ?? {}) } } : {}) }
+  },
 }
 
 /** Wherever a point is written down, also in a command that waits for an answer. */

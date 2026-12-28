@@ -77,6 +77,10 @@ export type EventBody =
   | { type: 'leaning'; who: string; source: string; leaning: string; by: number; value: number; entered: string[]; left: string[]
       /** Only if it is another one now. */
       alignment: string | null }
+  /** Somebody does something outside of their turn. */
+  | { type: 'reacted'; who: string; reaction: string; name: string; cost: string }
+  /** `spell`: null if it was never recognised by whoever countered it. */
+  | { type: 'countered'; caster: string; by: string; spell: string | null; with: string }
   | { type: 'note'; who: string; feature: string; text: string; data: Record<string, Json> }
 
 export type GameEvent = EventBody & { seq: number }

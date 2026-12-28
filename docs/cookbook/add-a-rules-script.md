@@ -13,7 +13,7 @@ Use this when a weapon, feat, spell or condition of your game does something tha
 
 ## Steps
 
-1. Look through the handlers in the reference first. `extra-damage`, `reroll` and others take params and cover most ideas.
+1. Look through the handlers in the reference first. `extra-damage` and others take params and cover most ideas.
 
 2. Something that happens at a moment: `at` is its name. The second argument is the event; what may be changed in it, the reference says. What a feature has to remember goes into `ctx.instance.state`.
 
@@ -29,6 +29,8 @@ Use this when a weapon, feat, spell or condition of your game does something tha
    })
    ```
 
+   Something that somebody *may* do at a moment, if the player wants: [add-a-reaction.md](add-a-reaction.md).
+
 3. Something that somebody does on their turn: `at: 'action'`. `ctx.targets` are those it is aimed at, `ctx.failed` those whose save has failed. `ctx.refuse(why)` stops it, and nothing is spent.
 
    <!-- from: apps/studio/test/other-game/scripts/storm-glove.ts -->
@@ -39,14 +41,14 @@ Use this when a weapon, feat, spell or condition of your game does something tha
    }
    ```
 
-4. Call the first one in a feature. `as` says which role in the event belongs to whoever has it, `state` where its memory begins.
+4. Call the first one in a feature. `as` says which role in the event belongs to whoever has it, `state` where its memory begins. `band: late` waits until nobody can turn the blow aside any more, and does nothing if somebody has.
 
    <!-- from: apps/studio/test/other-game/content/stored-storm.yaml -->
    ```yaml
    state: { stored: 0 }
    resources: { let-go: { max: 1, per: combat } }
    actions: [action.let-the-storm-go]
-   on: { attack.hit: { as: attacker, handler: charge-the-glove, when: { using: this-item } } }
+   on: { attack.hit: { as: attacker, band: late, handler: charge-the-glove, when: { using: this-item } } }
    ```
 
 5. Call the second one in an action. `worth` tells enemies how good it is: they cannot look into a script.

@@ -1,0 +1,12 @@
+id: reaction.saving-shield
+name: Saving Shield
+text: 2 more armor class for the friend beside you, against this one blow. You are only asked when that is enough to turn it aside.
+glyph: guard
+cue: A blow would hit the friend beside you
+verb: Raise the shield
+on: attack.hit
+as: ally of target
+when: { wearing: shield }
+cost: immediate
+handler: cover-ally
+params: { bonus: 2, type: shield, feet: 5 }

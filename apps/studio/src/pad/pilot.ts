@@ -465,7 +465,10 @@ export class Pilot {
     }
     if (chapter === 'skills') return { name: 'skills', stops: true, deeds: { ...deeds, ...this.#changing() } }
     if (chapter === 'gear' && desk.pack.picks.length > 0) deeds['b'] = { words: 'Drop the marks', run: () => desk.setPack({ picks: [] }) }
-    else if (isBehind(desk.page)) deeds['b'] = { words: 'Back', run: () => desk.open('hero') }
+    else if (isBehind(desk.page)) deeds['b'] = {
+      // Whoever came from a question goes back to it.
+      words: 'Back', run: () => { if (this.#studio.session?.snapshot.question) close(); else desk.open('hero') },
+    }
     return { name: chapter, deeds, stops: true }
   }
   /** The book of skills with the bar below it. What the rows of the book can do stands in the markup. */

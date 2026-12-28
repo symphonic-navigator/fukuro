@@ -1,7 +1,7 @@
 // The scripts of a game: code that decides something. One list for all of them, in "scripts/index.ts". It runs without a browser: in the
 // page, in the worker with the minds, and in Node. So nothing here may bring React or three.js along.
 import { gameOf, type FightScript, type FightView, type MusicMoment, type MusicScript, type Params, type ParamKind, type ScriptGame } from '@fukuro/crpg'
-import { closest, defineActionHandler, defineHandler, layNames, MOMENTS, type ActionContext, type AnyHandler, type ContentPack, type Cover, type HandlerContext, type Moment, type Moments } from '@fukuro/rules'
+import { closest, defineActionHandler, defineHandler, defineReaction, layNames, MOMENTS, type ActionContext, type AnyHandler, type ContentPack, type Cover, type HandlerContext, type Moment, type Moments, type Offer, type ReactionContext as RulesReaction } from '@fukuro/rules'
 import type { AnyHook, ChosenContext, HookReader, OptionsContext, PreflightContext, ReactionContext, StockContext, VerdictInput } from '@fukuro/story'
 import { z } from 'zod'
 import type { LineScene, LineScript, LineValue } from './contract.ts'
@@ -52,10 +52,12 @@ export function defineScript<const P extends Params = {}>(script: Base<'line', P
 /** Story hooks: `hook:` in a story. */
 export function defineScript<const P extends Wanted = {}>(script: StoryBase<'preflight', P> & { run(ctx: InStory<PreflightContext<Given<P>>>): VerdictInput }): Script
 export function defineScript<const At extends Exclude<(typeof STORY)[number], 'preflight'>, const P extends Wanted = {}>(script: StoryBase<At, P> & { run(ctx: InStory<Contexts<Given<P>>[At]>): void }): Script
+/** Something somebody may do outside of their turn: `handler:` of a reaction. `offer` says what could be done and changes nothing, `run` does it once it is paid. docs/cookbook/add-a-reaction.md */
+export function defineScript<const M extends Moment, const P extends Wanted = {}>(script: Base<M | readonly M[], P> & { offer(ctx: InRules<RulesReaction<Given<P>>>, event: Moments[M], moment: M): Offer | readonly Offer[] | null; run(ctx: InRules<RulesReaction<Given<P>>>, event: Moments[M], offer: Offer, moment: M): void }): Script
 /** Runs at one or more moments of the rules: `on:` of a feature. docs/authoring/reference.md lists them. */
 export function defineScript<const M extends Moment, const P extends Wanted = {}>(script: Base<M | readonly M[], P> & { run(ctx: InRules<HandlerContext<Given<P>>>, event: Moments[M], moment: M): void }): Script
-export function defineScript(script: StoryBase<string | readonly string[], Wanted> & { run(...args: any[]): any }): Script {
-  const { name, at, doc, params, reads = [], writes = [], run } = script
+export function defineScript(script: StoryBase<string | readonly string[], Wanted> & { offer?(...args: any[]): any; run(...args: any[]): any }): Script {
+  const { name, at, doc, params, reads = [], writes = [], offer, run } = script
   return { name, at: [at].flat().join(', '), doc, made: make() }
 
   function make(): Made {
@@ -69,6 +71,10 @@ export function defineScript(script: StoryBase<string | readonly string[], Wante
     const moments = [at].flat() as Moment[]
     for (const it of moments) if ((LATER as readonly string[]).includes(it)) throw new Error(`the script "${name}" is for "${it}", which the engine does not call yet`)
     for (const it of moments) if (!Object.hasOwn(MOMENTS, it)) throw new Error(`the script "${name}" is for "${it}", which is no moment.${near(it)} docs/authoring/reference.md lists them, and docs/cookbook/write-a-script.md the other kinds`)
+    if (offer) {
+      const told = (ctx: RulesReaction<unknown>) => ctx.extend({ game: gameOf(ctx, ctx.self) } as never)
+      return { to: 'handlers', it: { ...defineReaction({ name, on: moments, doc, params: schemaOf(params), offer: (ctx, event, moment) => offer(told(ctx), event, moment), run: (ctx, event, it, moment) => run(told(ctx), event, it, moment) }), text: String(offer) + String(run) } }
+    }
     return { to: 'handlers', it: { ...defineHandler({ name, on: moments, doc, params: schemaOf(params), run: (ctx, event, moment) => run(ctx.extend({ game: gameOf(ctx, ctx.self) } as never), event, moment) }), text: String(run) } }
   }
 }

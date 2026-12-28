@@ -12,9 +12,9 @@ export const CONTENT_DIR = fileURLToPath(new URL('../content', import.meta.url))
 /** Creatures and things of the engine's own game. They show what is possible, and no other game gets them. */
 export const EXAMPLES_DIR = join(REPOSITORY, 'content')
 
-/** Every .yaml file below a folder, one definition each. Syntax errors name the file and the line. Without a folder: everything in this repository. */
+/** Every .yaml file below a folder, one definition each. Syntax errors name the file and the line. Without a folder: everything in this repository, the engine's own game laid over the rulebook. */
 export function loadDefinitions(dir?: string): RawDefinition[] {
-  if (dir === undefined) return [CONTENT_DIR, EXAMPLES_DIR].flatMap((it) => loadDefinitions(it))
+  if (dir === undefined) return lay([...loadDefinitions(CONTENT_DIR), ...loadDefinitions(EXAMPLES_DIR).map((it) => ({ ...it, layer: 'examples' }))]).definitions.map(({ layer: _, ...it }) => it)
   if (!existsSync(dir)) return []
   return readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.yaml')).sort().map((file) => {
     const source = relative(REPOSITORY, join(dir, file))

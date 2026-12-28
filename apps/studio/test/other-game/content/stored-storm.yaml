@@ -5,6 +5,6 @@ kind: item-property
 state: { stored: 0 }
 resources: { let-go: { max: 1, per: combat } }
 actions: [action.let-the-storm-go]
-on: { attack.hit: { as: attacker, handler: charge-the-glove, when: { using: this-item } } }
+on: { attack.hit: { as: attacker, band: late, handler: charge-the-glove, when: { using: this-item } } }
 glyph: bolt
 look: { glow: "#8fd0ff" }

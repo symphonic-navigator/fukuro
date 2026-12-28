@@ -5,5 +5,5 @@ kind: item-property
 worth: 1
 on:
   damage.building: { as: source, handler: extra-damage, params: { dice: 2d6, type: untyped }, when: { using: this-item } }
-  attack.hit: { handler: hurt-bearer, params: { dice: 1d6 }, when: { all: [{ using: this-item }, { tag: melee }] } }
+  attack.hit: { band: late, handler: hurt-bearer, params: { dice: 1d6 }, when: { all: [{ using: this-item }, { tag: melee }] } }
 look: { glow: "#ff3a5a" }

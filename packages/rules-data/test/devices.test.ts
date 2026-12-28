@@ -78,7 +78,7 @@ describe('scrolls', () => {
   })
   it('allow an attack of opportunity', () => {
     const { t, me, ogre, thing } = setup(hero('wizard', 5), { item: 'item.scroll-of-shield' }, [6, 5])
-    t.edit((w) => { w.creature(ogre).policies['opportunity'] = 'yes' })
+    t.edit((w) => { w.creature(ogre).reactions['reaction.opportunity'] = { mode: 'always' } })
     t.do({ type: 'use-item', actor: me, item: thing }, 'yes')
     expect(t.happened('attack').some((e) => e.opportunity)).toBe(true)
   })

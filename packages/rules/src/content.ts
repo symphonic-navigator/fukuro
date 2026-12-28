@@ -6,10 +6,11 @@ import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo }
 import {
   ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type Feature,
   type Item, type Kind, type KindDef, type Leaning, type Listener, type Progression, type Skill, type MeaningDef, type TraitDef, type When,
-  PatternSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type SchoolDef, type CoinDef, type MoodDef, type ReadyHero, type HeroKind,
+  PatternSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type SchoolDef, type CoinDef, type MoodDef, type ReadyHero, type HeroKind, type Reaction,
 } from './schema.ts'
 import { ExperienceSchema, type Experience, type ExperienceSettings } from './experience.ts'
 import { lay, type Written } from './layers.ts'
+import type { Offer, ReactionContext } from './reactions.ts'
 import type { ActionContext, HandlerContext } from './world.ts'
 
 export interface Handler<M extends Moment = Moment, P extends z.ZodType = z.ZodType> {
@@ -30,7 +31,26 @@ export interface ActionHandler<P extends z.ZodType = z.ZodType> {
   run(ctx: ActionContext<z.infer<P>>): void
   text?: string
 }
-export type AnyHandler = Handler<any, any> | ActionHandler<any>
+/** The code behind a reaction, in halves: what it could do, and doing it. */
+export interface ReactionHandler<M extends Moment = Moment, P extends z.ZodType = z.ZodType> {
+  type: 'reaction'
+  name: string
+  moments: readonly M[]
+  doc: string
+  params: P
+  /** Whether somebody could ever do it, for the page where it is set, such as only those who cast spells. Without it: whoever has it. */
+  able?(ctx: ReactionContext<z.infer<P>>): boolean
+  /** Before anybody is asked, once for each who can pay for it. Dice may fall here, such as to recognise a spell. */
+  notice?(ctx: ReactionContext<z.infer<P>>, event: Moments[M], moment: M): void
+  /** What could be done, or nothing: it cannot help. Only reads. */
+  offer(ctx: ReactionContext<z.infer<P>>, event: Moments[M], moment: M): Offer | readonly Offer[] | null
+  /** Does it. The cost and the uses are paid already. */
+  run(ctx: ReactionContext<z.infer<P>>, event: Moments[M], offer: Offer, moment: M): void
+  /** It was offered, and they let it pass. */
+  passed?(ctx: ReactionContext<z.infer<P>>, event: Moments[M], moment: M): void
+  text?: string
+}
+export type AnyHandler = Handler<any, any> | ActionHandler<any> | ReactionHandler<any, any>
 
 const NoParams = z.strictObject({})
 type NoParams = typeof NoParams
@@ -54,6 +74,12 @@ export function defineActionHandler<P extends z.ZodType = NoParams>(definition: 
   run(ctx: ActionContext<z.infer<P>>): void
 }): ActionHandler<P> {
   return { type: 'action', name: definition.name, doc: definition.doc, params: (definition.params ?? NoParams) as P, run: definition.run }
+}
+
+/** Something somebody may do when something happens. See docs/cookbook/add-a-reaction.md. */
+export function defineReaction<const M extends Moment, P extends z.ZodType = NoParams>(definition: Omit<ReactionHandler<M, P>, 'type' | 'moments' | 'params'> & { on: M | readonly M[]; params?: P }): ReactionHandler<M, P> {
+  const { on, params = NoParams as unknown as P, ...rest } = definition
+  return { type: 'reaction', ...rest, params, moments: asList(on as M | M[]) }
 }
 
 /** Packs lie on top of each other: a later one says anew or changes what earlier ones have, see layers.ts. */
@@ -113,6 +139,9 @@ export interface Content {
   /** The light of a scene by its bare name, such as "cellar". */
   mood(name: string): MoodDef | undefined
   readonly leanings: readonly Leaning[]
+  reaction(id: string): Reaction
+  /** Those that answer a moment. */
+  reactionsAt(moment: Moment): readonly Reaction[]
   /** The skill that counts under this name ("climb" or "skill.climb"): itself or the one that replaces it. Null if this game does without it. */
   skill(name: string): Skill | null
   /** The names of a skill and of all it replaces, such as ["athletics", "climb", "swim"]. */
@@ -123,7 +152,7 @@ export interface Content {
   kin(id: string): readonly string[]
 }
 export type DefinitionOf<K extends Kind> = K extends 'feature' ? Feature : K extends 'action' ? Action : K extends 'item' ? Item
-  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'hero' ? ReadyHero : K extends 'hero-kind' ? HeroKind : K extends 'meaning' ? MeaningDef : CreatureDef
+  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'hero' ? ReadyHero : K extends 'hero-kind' ? HeroKind : K extends 'reaction' ? Reaction : K extends 'meaning' ? MeaningDef : CreatureDef
 
 export class ContentError extends Error {
   readonly issues: Issue[]
@@ -376,14 +405,14 @@ function checkMeaning(
       }
     }
   }
-  const handler = (name: string, path: string, params: unknown, moment?: string) => {
+  const handler = (name: string, path: string, params: unknown, moment?: string, type: AnyHandler['type'] = moment === undefined ? 'action' : 'moment') => {
     const found = known.handlers.get(name)
     if (!found) {
       const guess = closest(name, known.handlers.keys())
       return report(path, `there is no handler "${name}"${guess ? `, did you mean "${guess}"?` : ''}`)
     }
-    if (moment === undefined ? found.type !== 'action' : found.type !== 'moment' || !found.moments.includes(moment)) {
-      return report(path, `the handler "${name}" ${found.type === 'action' ? 'is for actions, not for moments' : `works at ${found.moments.join(', ')}${moment ? `, not at ${moment}` : ', not in an action'}`}`)
+    if (found.type !== type || (moment !== undefined && found.type !== 'action' && !(found.moments as readonly string[]).includes(moment))) {
+      return report(path, `the handler "${name}" ${found.type === 'action' ? 'is for actions, not for moments' : found.type !== type && found.type === 'reaction' ? 'is for a reaction, see docs/cookbook/add-a-reaction.md' : `works at ${found.moments.join(', ')}${moment ? `, not at ${moment}` : ', not in an action'}`}`)
     }
     const { uses } = params as { uses?: unknown }
     if (typeof uses === 'string') oneOf(uses, known.resources, `${path}.params.uses`, 'resource')
@@ -478,6 +507,23 @@ function checkMeaning(
       }
       attacks(feature.attacks)
       listenersOf(feature.on)
+      break
+    }
+    case 'reaction': {
+      const it = definition as Reaction
+      const info = (MOMENTS as Record<string, (typeof MOMENTS)[Moment] | undefined>)[it.on]
+      condition(it.when, 'when')
+      if (it.uses !== undefined) oneOf(it.uses, known.resources, 'uses', 'resource')
+      if (it.limit && !it.limit.steps.some(({ from }) => from === it.limit!.start)) report('limit.start', 'has to be the "from" of one of the steps')
+      if (!info) {
+        const guess = closest(it.on, Object.keys(MOMENTS))
+        report('on', `there is no moment "${it.on}"${guess ? `, did you mean "${guess}"?` : ''}`)
+        break
+      }
+      if (info.reads) report('on', `nothing happens at ${it.on}, something is only worked out there`)
+      const role = it.as?.replace(/^(ally|enemy) of /, '')
+      if (role !== undefined && it.as !== 'anyone' && !info.roles.includes(role)) report('as', `"${it.as}" is nobody here; possible: ${info.roles.flatMap((r) => [r, `ally of ${r}`, `enemy of ${r}`]).join(', ')}, anyone`)
+      handler(it.handler, 'handler', it.params, it.on, 'reaction')
       break
     }
     case 'class':
@@ -578,6 +624,8 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
   const slots = [...definitions.values()].filter((d) => kindOf(d.id) === 'slot') as SlotDef[]
   const coins = ([...definitions.values()].filter((d) => kindOf(d.id) === 'coin') as CoinDef[]).sort((a, b) => b.worth - a.worth)
   const physical = new Set([...definitions.values()].filter((d) => kindOf(d.id) === 'damage-type' && (d as DamageTypeDef).physical).map((d) => bareId(d.id)))
+  const reactions = new Map<string, Reaction[]>()
+  for (const it of definitions.values()) if (kindOf(it.id) === 'reaction') reactions.set((it as Reaction).on, [...(reactions.get((it as Reaction).on) ?? []), it as Reaction])
   const names = new Map<string, string[]>()
   for (const id of definitions.keys()) if (kindOf(id) === 'skill') names.set(id, [bareSkill(id)])
   for (const [old, id] of replaced) names.get(id)!.push(bareSkill(old))
@@ -605,6 +653,8 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
     trait: (id) => get(id, 'trait') as TraitDef,
     meaning: (id) => get(id, 'meaning') as MeaningDef,
     leaning: (id) => get(id, 'leaning') as Leaning,
+    reaction: (id) => get(id, 'reaction') as Reaction,
+    reactionsAt: (moment) => reactions.get(moment) ?? [],
     leanings, slots, coins,
     isPhysical: (type) => physical.has(type),
     damageType: (name) => definitions.get(`damage-type.${name}`) as DamageTypeDef | undefined,
@@ -632,7 +682,7 @@ function fingerprint(definitions: Map<string, Definition>, handlers: Map<string,
     }
   }
   for (const id of [...definitions.keys()].sort()) feed(JSON.stringify(definitions.get(id)))
-  for (const name of [...handlers.keys()].sort()) { const it = handlers.get(name)!; feed(name + (it.text ?? String(it.run))) }
+  for (const name of [...handlers.keys()].sort()) { const it = handlers.get(name)!; feed(name + (it.text ?? String(it.run) + (it.type === 'reaction' ? String(it.offer) + String(it.notice) : ''))) }
   feed(JSON.stringify(experience))
   return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0')
 }

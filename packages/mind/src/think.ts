@@ -1,6 +1,6 @@
 // How somebody decides. It gathers what can be done from where, judges it roughly, looks closely at the best,
 // throws out nonsense, and draws: first what to do, then from where. An intention holds until something happens.
-import { atPeace, canReach, chargePath, copyState, isNextTo, isWonOver, look, mainWeapon, nextState, operateProblem, optionsFor, smashProblem, whyNot, profile, space, weaponsOf, type AnyCommand, type Content, type Feature, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
+import { bestOffer, atPeace, canReach, chargePath, copyState, isNextTo, isWonOver, look, mainWeapon, nextState, operateProblem, optionsFor, smashProblem, whyNot, profile, space, weaponsOf, type AnyCommand, type Content, type Feature, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
 import { aims, attackWorth, dangerMap, isCast, merit, outputOf, placeWorth, useProblem, useWorth, zones, type Danger, type Deed, type Judge } from './judge.ts'
 import { compelled, intentOf, ofOwnWill, type Grip } from './compelled.ts'
@@ -751,7 +751,7 @@ export function decide(question: Question, state: GameState, minds: Minds, table
     const me = question.decider
     const dials = state.creatures[me] ? table.dials(truth, me) : null
     if (question.kind === 'mercy') return dials && dials.cruelty >= 0.5 ? 'refuse' : 'spare'
-    if (question.kind === 'opportunity' && has('no')) return 'yes'
+    if (question.offers) return bestOffer(question)
     if (has('yes')) return 'yes'
     const creatures = question.options.filter((o) => state.creatures[o.id]).map((o) => o.id)
     if (creatures.length > 0 && dials && state.encounter) {

@@ -1,6 +1,6 @@
 # Make a page of the engine replaceable, or give it places for lines
 
-Use this in the engine when you write a new page for the book or a new window. All pages of the book, the window with chests and merchants, and the conversation are done this way; only levels and the portrait studio, behind the page of the hero, still live in `apps/studio/src/gui`. A page that can be copied knows no more than a page of a game: it gets data and orders, never the Studio.
+Use this in the engine when you write a new page for the book or a new window. All pages of the book, the window with chests and merchants, and the conversation are done this way; and so is the page of reactions behind the hero; only levels and the portrait studio still live in `apps/studio/src/gui`. A page that can be copied knows no more than a page of a game: it gets data and orders, never the Studio.
 
 ## Files
 
@@ -30,7 +30,7 @@ Use this in the engine when you write a new page for the book or a new window. A
 
    <!-- from: apps/studio/src/gui/Book.tsx -->
    ```tsx
-   const PARTS: Record<EngineChapter, unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, skills: SKILLS, spells: SPELLS, bestiary: BESTIARY, camp: CAMP }
+   const PARTS: Record<EngineChapter | 'reactions', unknown> = { map: MAP, journal: JOURNAL, hero: HERO, gear: GEAR, skills: SKILLS, spells: SPELLS, bestiary: BESTIARY, camp: CAMP, reactions: REACTIONS }
    ```
 
 5. Give it places for lines where a game may want to say more: a name in `LINE_PLACES`, and `<Lines at="camp.person" about={p.id} />` in the page.

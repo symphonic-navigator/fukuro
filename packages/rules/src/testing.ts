@@ -70,7 +70,10 @@ export class Table {
     let result = execute(this.state, command, this.content)
     while (result.status === 'question') {
       this.last = result
-      result = answer(result.state, answers.shift() ?? result.question.options.at(-1)!.id, this.content)
+      const { options, offers } = result.question
+      const said = answers.shift() ?? options.at(-1)!.id
+      // To a reaction "yes" means the first thing that is offered.
+      result = answer(result.state, offers && said === 'yes' ? options[0]!.id : said, this.content)
     }
     this.last = result
     if (result.status === 'rejected') throw new Error(`${command.type} was rejected: ${result.reason}`)

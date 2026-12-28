@@ -104,7 +104,7 @@ test('an area is shown before it is cast, with everyone inside', async () => {
 })
 test('nothing can be ordered for the AI', async () => {
   const { session, commander } = await table('brana', [{ hero: hero('fighter', 1), at: [3, 3] }, { monster: 'creature.orc', at: [9, 3] }])
-  session.setPolicy('brana', 'opportunity', 'yes')
+  session.setReaction('brana', 'reaction.opportunity', { mode: 'always' })
   expect(commander.actor).toBe('brana')
   expect(commander.options).not.toBeNull()
   session.close()
