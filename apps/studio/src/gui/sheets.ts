@@ -1,9 +1,14 @@
 // What the pages of the book are given: data ready to be shown, and orders. Ours and those of a game get it from here, so that both stay the same.
 // To hand another page over: docs/cookbook/hand-a-page-over.md
-import type { Hero, PageOf, Pages, Person } from '@fukuro/game'
+import { BEAST_ORDERS, timesBeaten } from '@fukuro/crpg'
+import type { Hero, MapMark, PageOf, Pages, Person, Quest } from '@fukuro/game'
 import type { GameState } from '@fukuro/rules'
+import { isGlyph, type GlyphName } from '@fukuro/ui'
+import { goTo } from '../game/book.ts'
+import type { MapMark as Mark } from '../story/atlas.ts'
 import { content, type Studio } from '../studio.ts'
 import { personOf } from '../ui/people.tsx'
+import { beastOf } from './beast.ts'
 
 export function heroOf(state: GameState, person: Person, along: boolean): Hero {
   const creature = state.creatures[person.id]!
@@ -23,7 +28,59 @@ export function partyOf({ tale, desk, session, backstage }: Studio): Hero[] {
   return ids.filter(([id]) => people.has(id) && shown.creatures[id]).map(([id, along]) => heroOf(shown, people.get(id)!, along)).sort((a, b) => Number(b.along) - Number(a.along))
 }
 
+const SIGNS: Partial<Record<Mark['kind'], GlyphName>> = { goal: 'star', person: 'person', camp: 'flame', passage: 'way', pile: 'bag', secret: 'eye' }
+const KINDS: Record<Mark['kind'], string> = { goal: 'A quest goes on here', hero: 'One of you', person: 'Somebody you know of', object: '', camp: 'A place to rest', place: '', secret: 'You have found this', pile: 'Things on the ground', story: 'Worth a look', passage: 'The way to another place', landmark: '' }
+/** The name of a mark, for the page and for the land. */
+export const idOf = ({ kind, key }: Mark): string => `${kind} ${key}`
+
 const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) => Pages[Id] } = {
+  journal(studio) {
+    const tale = studio.tale!
+    const { journal, following, questGoals } = tale
+    const quests = journal.map((q): Quest => ({
+      id: q.quest, name: q.name, main: q.main, status: q.status as Quest['status'], text: q.text, because: q.because, objectives: q.objectives.map(({ id, text, status, optional }) => ({ id, text, status, optional })),
+      next: q.objectives.find((o) => o.status === 'open')?.text ?? null, placed: questGoals.some((g) => g.quest === q.quest),
+    }))
+    const [open, over] = [quests.filter((q) => q.status === 'active'), quests.filter((q) => q.status !== 'active')]
+    return {
+      data: { quests: [...open.sort((a, b) => Number(b.main) - Number(a.main)), ...over], following: following?.quest ?? null, canShow: !tale.fighting },
+      orders: { follow: (quest) => tale.followQuest(quest), show: (quest) => { if (goTo(studio, 'map')) tale.map?.show(quest) } },
+    }
+  },
+  map({ tale: open }) {
+    const tale = open!
+    const map = tale.map!
+    const { chosen, place, floor, map: { floors, size } } = map
+    const { following, journal, leader } = tale
+    const markOf = (mark: Mark): MapMark => {
+      const quest = mark.quest === null ? undefined : journal.find((q) => q.quest === mark.quest)
+      return {
+        id: idOf(mark), kind: mark.kind, name: mark.name, words: mark.note ?? KINDS[mark.kind], glyph: mark.kind === 'landmark' ? (mark.sign && isGlyph(mark.sign) ? mark.sign : 'pin') : SIGNS[mark.kind] ?? null,
+        at: { x: mark.at.x, y: mark.at.y }, hero: mark.kind === 'hero' ? mark.key : null, leads: mark.kind === 'hero' && mark.key === leader, quest: quest ? { id: quest.quest, name: quest.name, followed: quest.quest === following?.quest } : null,
+      }
+    }
+    const [to, from] = [chosen?.at ?? place, leader === null ? undefined : tale.places[leader]]
+    return {
+      data: { name: tale.scene.name, floors: floors.map((f) => f.name), floor, size, marks: map.marks.map(markOf), picked: chosen && markOf(chosen), spot: place, feet: to && from ? Math.round(Math.hypot(to.x - from.x, to.y - from.y)) * 5 : null },
+      orders: { pick: (id) => map.choose(map.marks.find((it) => idOf(it) === id) ?? null), point: (x, y) => map.point(x, y), turnTo: (to) => map.turnTo(to), walk: () => void tale.goOnMap(), follow: () => tale.followMark() },
+    }
+  },
+  bestiary({ desk, session }) {
+    const { bestiary } = desk!
+    const { shown } = session!.snapshot
+    const { chapters, now, beside, group, order, show } = bestiary
+    const other = beside === now?.page.key ? null : bestiary.pageOf(beside)
+    return {
+      data: {
+        groups: chapters.map(({ title, beasts }) => ({ title, beasts: beasts.map((b) => ({ id: b.id, name: b.name, beaten: timesBeaten(b), versions: b.versions.map((v) => beastOf(shown, content, v)) })) })),
+        now: now && { id: now.beast.id, key: now.page.key }, beside, other: other && beastOf(shown, content, other), met: bestiary.beasts.length, group, order, direction: BEAST_ORDERS[order].words, show,
+      },
+      orders: {
+        choose: (id) => bestiary.choose(id), version: (key) => bestiary.version(key), turnVersion: (by) => bestiary.turnVersion(by), turnGroup: (by) => bestiary.turnGroup(by), turnOrder: (by) => bestiary.turnOrder(by), turnShow: (by) => bestiary.turnShow(by),
+        pin: (key) => bestiary.pin(key), read: (key) => bestiary.read(key),
+      },
+    }
+  },
   camp({ tale: open }, party) {
     const tale = open!
     const { roster } = tale

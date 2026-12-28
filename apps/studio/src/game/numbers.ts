@@ -1,8 +1,9 @@
 // The numbers of a creature, each with the parts it is made of. The hero's page in the book and the panels beside a fight show the same ones.
 import { alignmentWord, currentActor, leanOf, look, mainWeapon, profile, skillRanks, type CountedPart, type GameState, type Leaning } from '@fukuro/rules'
+import { signed } from '@fukuro/ui'
 import { content } from '../studio.ts'
 
-export const signed = (n: number): string => (n < 0 ? `−${-n}` : `+${n}`)
+export { signed }
 /** One number, as a player reads it. */
 export interface Figure { key: string; name: string; value: string; /** What it is good for. */ text: string; parts: CountedPart[]; /** Stands small below the number. */ note?: string; /** Cannot be used: needs training. */ dim?: boolean }
 export interface Numbers {

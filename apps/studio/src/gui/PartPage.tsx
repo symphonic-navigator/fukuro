@@ -5,14 +5,17 @@ import { Safe } from '@fukuro/game/view'
 import { Frame } from '@fukuro/ui'
 import { useMemo, type ReactNode } from 'react'
 import { goTo } from '../game/book.ts'
-import type { Studio } from '../studio.ts'
+import { lookOfKind } from '../game/looks.ts'
+import { content, type Studio } from '../studio.ts'
 import { personOf } from '../ui/people.tsx'
+import { Snapshot } from '../ui/Snapshot.tsx'
+import { Land } from './Land.tsx'
 import { leanIn } from './look.ts'
 import { FaceOf, Foot } from './parts.tsx'
 import { partyOf, sheetOf } from './sheets.ts'
 import { Who } from './Who.tsx'
 
-function hostOf(studio: Studio): PageHost {
+export function hostOf(studio: Studio): PageHost {
   return {
     face(id, framed) {
       const { shown } = studio.session!.snapshot
@@ -23,6 +26,9 @@ function hostOf(studio: Studio): PageHost {
     foot: () => <Foot studio={studio} plain />,
     who: () => <Who studio={studio} />,
     lines: (at, about) => studio.backstage.lines(at, about),
+    creature: (key) => <Snapshot key={key} plain className="g-beast-picture" wish={() => { const look = lookOfKind(content, studio.session!.snapshot.state, key); return look && { look, pixels: 288 } }} />,
+    land: (props) => (studio.tale?.map ? <Land studio={studio} {...props} /> : null),
+    pad: studio.pad.type,
   }
 }
 /** `instead`: our page, if this one of the game breaks. */

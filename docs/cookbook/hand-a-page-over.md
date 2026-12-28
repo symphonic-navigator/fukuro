@@ -6,14 +6,15 @@ Use this in the engine when you write a new page for the book, or when games sho
 
 | File | What to do there |
 |---|---|
-| `packages/game/src/contract.ts` | What the page gets, in `Pages`; its name in `PAGE_IDS`; its places in `LINE_PLACES` |
+| `packages/game/src/pages.ts` | What the page gets, in `Pages` |
+| `packages/game/src/contract.ts` | Its name in `PAGE_IDS`; its places in `LINE_PLACES` |
 | `apps/studio/src/gui/sheets.ts` | Where that comes from |
 | `apps/studio/src/parts/<id>.tsx` | The page |
 | `apps/studio/src/gui/Book.tsx` | One word in `PARTS`, and out of `VIEWS` |
 
 ## Steps
 
-1. Write down what the page shows and what it can do, in `Pages`. Ready-made: names, numbers and sentences, no IDs that have to be looked up, nothing from `rules`. What is impossible is a sentence that says why, or null. Games are built on this, so later you may add fields, but not change or remove them.
+1. Write down what the page shows and what it can do, in `Pages`. Ready-made: names, numbers and sentences, no IDs that have to be looked up, nothing from `rules`. What is impossible is a sentence that says why, or null. What the player should not know is null too: a page must not be able to give it away. Games are built on this, so later you may add fields, but not change or remove them.
 2. Fill it in `SHEETS`:
 
    <!-- from: apps/studio/src/gui/sheets.ts -->
@@ -24,12 +25,12 @@ Use this in the engine when you write a new page for the book, or when games sho
    ```
 
    Orders call what the page has called until now: the commander, the tale, the desk. Check in there whether it is possible, not in the page.
-3. Move the page to `apps/studio/src/parts/<id>.tsx`. The first line is `/** @jsxImportSource @fukuro/game */`, and it imports only `@fukuro/game`, `@fukuro/game/ui` and `@fukuro/game/react`. If it needs something only the program can draw, such as a portrait, add it to `PageHost` in `packages/game/src/ui.tsx`, and to `hostOf` in `gui/PartPage.tsx`.
+3. Move the page to `apps/studio/src/parts/<id>.tsx`. The first line is `/** @jsxImportSource @fukuro/game */`, and it imports only `@fukuro/game`, `@fukuro/game/ui` and `@fukuro/game/react`. If it needs something only the program can draw, such as a portrait or the land on the map (`Land`), add it to `PageHost` in `packages/game/src/ui.tsx`, and to `hostOf` in `gui/PartPage.tsx`.
 4. Name it in `PARTS`:
 
    <!-- from: apps/studio/src/gui/Book.tsx -->
    ```tsx
-   const PARTS: Partial<Record<EngineChapter, Part>> = { camp: CAMP as unknown as Part }
+   const PARTS: Partial<Record<EngineChapter, unknown>> = { map: MAP, journal: JOURNAL, bestiary: BESTIARY, camp: CAMP }
    ```
 
 5. Give it places for lines where a game may want to say more: a name in `LINE_PLACES`, and `<Lines at="camp.person" about={p.id} />` in the page. A page that has not moved yet uses `<LineList at="hero.facts" lines={studio.backstage.lines('hero.facts', id)} />`.
@@ -43,5 +44,6 @@ Use this in the engine when you write a new page for the book, or when games sho
 ## Pitfalls
 
 - A new page of the book needs its line in `CHAPTERS` as well: [add-a-hero-page.md](add-a-hero-page.md).
+- Moved an old page? Save the HTML of `[data-ui-window]` before and after, with the mouse and with the keys, and compare. Only the light of the frames (`--lx`, `--ly`) may differ.
 - Every change of a page here tells all games with a copy of it to have a look. Do not reformat for nothing.
 - Do not hand over the Studio, the tale or the session, not even as a function that gives them.

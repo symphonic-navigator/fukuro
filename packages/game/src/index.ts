@@ -1,4 +1,5 @@
 export * from './contract.ts'
+export * from './pages.ts'
 export { Calls, type CallNote } from './calls.ts'
 export { openCode, type OpenCode } from './code.ts'
 export { faultsOfLines, LineFileSchema, linesAt, somebody, type Line, type LineOnPage } from './lines.ts'

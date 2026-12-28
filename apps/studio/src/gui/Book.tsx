@@ -6,21 +6,21 @@ import { Fragment, type ComponentType } from 'react'
 import { chapters, chaptersOf, goTo, openChapter, type EngineChapter } from '../game/book.ts'
 import { isBehind } from '../game/desk.ts'
 import type { Studio } from '../studio.ts'
+import BESTIARY from '../parts/bestiary.tsx'
 import CAMP from '../parts/camp.tsx'
+import JOURNAL from '../parts/journal.tsx'
+import MAP from '../parts/map.tsx'
 import { HeldItem } from '../ui/item.tsx'
-import { BestiaryPage } from './BestiaryPage.tsx'
 import { GearPage } from './GearPage.tsx'
 import { HeroPage } from './HeroPage.tsx'
-import { JournalPage } from './JournalPage.tsx'
-import { MapPage } from './MapPage.tsx'
 import { PartPage } from './PartPage.tsx'
 import { SkillsBar, SkillsPage } from './SkillsPage.tsx'
 import { SpellsPage } from './SpellsPage.tsx'
 
 export interface PageProps { studio: Studio; /** The hero the page is about. */ id: string }
 /** Our own pages that a game can copy: they know no more than a page of a game does. */
-const PARTS: Partial<Record<EngineChapter, Part>> = { camp: CAMP as unknown as Part }
-const VIEWS: Record<Exclude<EngineChapter, 'camp'>, ComponentType<PageProps>> = { map: MapPage, journal: JournalPage, hero: HeroPage, gear: GearPage, skills: SkillsPage, spells: SpellsPage, bestiary: BestiaryPage }
+const PARTS: Partial<Record<EngineChapter, unknown>> = { map: MAP, journal: JOURNAL, bestiary: BESTIARY, camp: CAMP }
+const VIEWS: Partial<Record<EngineChapter, ComponentType<PageProps>>> = { hero: HeroPage, gear: GearPage, skills: SkillsPage, spells: SpellsPage }
 
 export function Book({ studio }: { studio: Studio }) {
   const chapter = openChapter(studio)
@@ -30,8 +30,8 @@ export function Book({ studio }: { studio: Studio }) {
   const { type } = studio.pad
   const shown = chaptersOf(studio)
   const own = studio.parts.find((it) => it.id === chapter)
-  const ours = PARTS[chapter as EngineChapter]
-  const View = VIEWS[chapter as keyof typeof VIEWS] as ComponentType<PageProps> | undefined
+  const ours = PARTS[chapter as EngineChapter] as Part | undefined
+  const View = VIEWS[chapter as EngineChapter]
   const usual = ours ? <PartPage studio={studio} id={id} part={ours} /> : View && <View studio={studio} id={id} />
   const key = `${chapter} ${desk.page}`
   return (

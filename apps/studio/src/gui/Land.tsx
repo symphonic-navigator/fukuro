@@ -1,22 +1,21 @@
-// The player's map: the scene from above, with everything one knows of, and the places where the quests go on.
-import { Float, Frame, Glyph, isGlyph, Plank, toUi, type GlyphName } from '@fukuro/ui'
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+// The land on the player's map: pictures of the scene, the dark where nobody has been, the way to the quest, and marks. It moves in every picture, without React.
+// What stands around it is a page like others: parts/map.tsx.
+import { toUi } from '@fukuro/ui'
+import type { LandProps } from '@fukuro/game/ui'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { Sheet } from '../maps.ts'
-import type { Atlas, MapMark } from '../story/atlas.ts'
+import type { Atlas } from '../story/atlas.ts'
 import type { Studio } from '../studio.ts'
-import { personOf } from '../ui/people.tsx'
-import { FaceOf, Foot } from './parts.tsx'
+import { idOf } from './sheets.ts'
 import '../ui/player-map.css'
 
-const SIGNS: Partial<Record<MapMark['kind'], GlyphName>> = { goal: 'star', person: 'person', camp: 'flame', passage: 'way', pile: 'bag', secret: 'eye' }
-const KINDS: Record<MapMark['kind'], string> = { goal: 'A quest goes on here', hero: 'One of you', person: 'Somebody you know of', object: '', camp: 'A place to rest', place: '', secret: 'You have found this', pile: 'Things on the ground', story: 'Worth a look', passage: 'The way to another place', landmark: '' }
 /** Pixels of the land for each square, before it is made larger or smaller. */
 const UNIT = 16
 const INK = '23, 16, 15'
 /** How dark it is where nobody has been, and where nobody knows of anything. */
 const [UNSEEN, UNKNOWN] = [0.34, 0.97]
 
-export function MapPage({ studio }: { studio: Studio }) {
+export function Land({ studio, marks, sign, children }: LandProps & { studio: Studio }) {
   const tale = studio.tale!
   const map = tale.map!
   const { chosen, place, floor, map: { floors, size } } = map
@@ -61,51 +60,26 @@ export function MapPage({ studio }: { studio: Studio }) {
   }, [map])
   const drag = useDrag(map, scale, squareAt)
   const route = tale.route
-  const following = tale.following?.quest ?? null
-  const words = chosen && (chosen.note ?? KINDS[chosen.kind])
-  const at = chosen?.at ?? place
-  const from = tale.leader ? tale.places[tale.leader] : undefined
-  const quest = chosen?.quest ? tale.journal.find((q) => q.quest === chosen.quest) : undefined
-  const leader = tale.leader && personOf(studio.session!.snapshot.shown, tale.leader)
+  const chosenId = chosen && idOf(chosen)
+  const pick = (id: string, at: { x: number; y: number }) => { const mark = map.marks.find((it) => idOf(it) === id); if (mark) map.choose(mark); else map.point(at.x, at.y) }
   return (
-    <div className="g-page player-map" data-page="map">
-      <div ref={world} className="player-map-world" {...drag}>
-        <div ref={land} className="player-map-land" style={{ width: size[0] * UNIT, height: size[1] * UNIT }}>
+    <div ref={world} className="player-map-world" {...drag}>
+      <div ref={land} className="player-map-land" style={{ width: size[0] * UNIT, height: size[1] * UNIT }}>
+        {children ?? <>
           {sheets && <Squares map={map} />}
           {sheets?.map(({ src, at, size: [w, h] }) => <img key={`${at}`} src={src} alt="" draggable={false} data-above={floors[floor]!.height !== 0 || undefined} style={{ left: at[0] * UNIT, top: at[1] * UNIT, width: w * UNIT, height: h * UNIT }} />)}
-          <Fog map={map} everything={tale.scene.map === 'known'} />
-          {route && <svg viewBox={`0 0 ${size[0]} ${size[1]}`}><polyline points={route.points.map((p) => `${p.x},${p.y}`).join(' ')} /></svg>}
-        </div>
-        <div ref={signs} className="player-map-signs">
-          {map.marks.map((mark) => <Sign key={mark.kind + mark.key} mark={mark} on={mark === chosen} followed={mark.quest !== null && mark.quest === following} onPick={() => map.choose(mark)} onGo={() => { map.choose(mark); void tale.goOnMap() }}>{mark.kind === 'hero' && mark.key === tale.leader && leader ? <FaceOf studio={studio} person={leader} /> : null}</Sign>)}
-        </div>
-        {(studio.pad.active || place) && <div ref={pointer} className="player-map-pointer" />}
+        </>}
+        <Fog map={map} everything={tale.scene.map === 'known'} />
+        {route && <svg viewBox={`0 0 ${size[0]} ${size[1]}`}><polyline points={route.points.map((p) => `${p.x},${p.y}`).join(' ')} /></svg>}
       </div>
-      <header className="g-map-head">
-        <h2>{tale.scene.name}</h2>
-        {floors.length > 1 && <nav role="tablist" aria-label="Floors">{floors.map((f, i) => <button key={f.name} type="button" className="btn" role="tab" aria-selected={i === floor} onClick={() => map.turnTo(i)}>{f.name}</button>)}</nav>}
-      </header>
-      <Frame kind="small" className="g-note" aria-live="polite">
-        <h3>{chosen?.name ?? (place ? 'Here' : tale.scene.name)}</h3>
-        {quest ? <p className="g-wanted"><Float on={quest.quest === following} /><span><b>{quest.name}</b><br />{words}</span></p> : words ? <p>{words}</p> : !place && <p>Pick a place to go there.</p>}
-        {at && from && <p className="g-soft">{Math.round(Math.hypot(at.x - from.x, at.y - from.y)) * 5} feet from here</p>}
-        <div data-ui-skip className="flex flex-wrap gap-2">
-          {at && <Plank title="Enter, or a double click" onClick={() => void tale.goOnMap()}>Walk there</Plank>}
-          {chosen?.quest && <button type="button" className="btn" aria-pressed={chosen.quest === following} title="A small needle shows the way" onClick={() => tale.followMark()}>{chosen.quest === following ? 'Stop following' : 'Follow'}</button>}
-        </div>
-      </Frame>
-      <Foot studio={studio} plain />
+      <div ref={signs} className="player-map-signs">
+        {marks.map((mark) => (
+          <button key={mark.id} type="button" tabIndex={-1} data-kind={mark.kind} data-on={mark.id === chosenId || undefined} data-followed={mark.quest?.followed || undefined} data-leads={mark.leads ? '' : undefined} data-x={mark.at.x} data-y={mark.at.y} aria-label={mark.name}
+            onClick={() => pick(mark.id, mark.at)} onDoubleClick={() => { pick(mark.id, mark.at); void tale.goOnMap() }}>{sign(mark)}</button>
+        ))}
+      </div>
+      {(studio.pad.active || place) && <div ref={pointer} className="player-map-pointer" />}
     </div>
-  )
-}
-
-function Sign({ mark, on, followed, onPick, onGo, children }: { mark: MapMark; on: boolean; followed: boolean; onPick: () => void; onGo: () => void; children?: ReactNode }) {
-  const glyph = mark.kind === 'landmark' ? (mark.sign && isGlyph(mark.sign) ? mark.sign : 'pin') : SIGNS[mark.kind]
-  return (
-    <button type="button" tabIndex={-1} data-kind={mark.kind} data-on={on || undefined} data-followed={followed || undefined} data-leads={children ? '' : undefined} data-x={mark.at.x} data-y={mark.at.y} aria-label={mark.name} onClick={onPick} onDoubleClick={onGo}>
-      {children ?? (mark.kind === 'goal' ? <Float /> : glyph ? <b><Glyph name={glyph} size={17} /></b> : <i />)}
-      <span>{mark.name}</span>
-    </button>
   )
 }
 
