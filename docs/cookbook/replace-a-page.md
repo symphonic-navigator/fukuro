@@ -20,7 +20,7 @@ Use this when a game should show a page of the book its own way: the companions 
    export default defineCode(() => ({ parts: [camp] }))
    ```
 
-   So far `camp` can be copied. The other pages follow; the command says which there are.
+   So far `camp`, `journal`, `map` and `bestiary` can be copied. The other pages follow; the command says which there are.
 2. `pnpm dev`, press Play, press N. It looks as before, but it is yours now.
 3. Change it. The page gets everything ready-made:
 
@@ -42,7 +42,15 @@ Use this when a game should show a page of the book its own way: the companions 
    | `open(page)` | Goes to another page: `open('hero')`. `open(null)` closes the book |
    | `game`, `change(effects)`, `every` | The same as in a [panel](add-a-panel.md) |
 
-   Each field is explained in `packages/game/src/contract.ts`, in `Pages` and `PartProps`.
+   What `data` and `orders` are on the other pages:
+
+   | Page | `data` | `orders` |
+   |---|---|---|
+   | `journal` | `quests` (open ones first, each with `text`, `objectives`, `next`), `following`, `canShow` | `follow(quest)`, `show(quest)` on the map |
+   | `map` | `name`, `floors`, `floor`, `size`, `marks`, `picked`, `spot`, `feet` | `pick(mark)`, `point(x, y)`, `turnTo(floor)`, `walk()`, `follow()` |
+   | `bestiary` | `groups` of creatures, `now`, `beside`, `other`, how they are sorted | `choose`, `version`, `pin`, `read`, and `turnGroup`, `turnOrder`, `turnShow` |
+
+   Each field is explained in `packages/game/src/pages.ts`, in `Pages`, and in `contract.ts`, in `PartProps`.
 4. Build it from the parts of the interface. They wear the look of the game, and keyboard, mouse and controller know them:
 
    | From `@fukuro/game/ui` | What it is |
@@ -50,9 +58,12 @@ Use this when a game should show a page of the book its own way: the companions 
    | `Page` | The page itself, with the line of buttons at the bottom. Its children are columns: `section`, `aside` |
    | `Scroll` | One column that scrolls |
    | `Face` | A portrait: `<Face id={it.id} size={6} framed />`. Without `size` it is as wide as its place |
+   | `Creature` | The picture of a creature of the bestiary: `<Creature of={it.key} />` |
+   | `Land` | The land on the page `map`, which mouse, fingers and controller move: `<Land marks={marks} sign={(it) => it.name} />`. What stands between its tags lies in the place of our picture, such as a drawn map |
    | `Who` | The faces of the party, to change the hero |
    | `Lines` | Where [lines](add-a-line-to-a-page.md) may stand: `<Lines at="camp.person" about={it.id} />` |
-   | `Heading`, `Plank`, `Row`, `Choice`, `Bar`, `Glyph`, `Frame`, `Rule` | Heading, button, row of a list, a value to change, bar, symbol, frame, line |
+   | `Heading`, `Plank`, `Row`, `Choice`, `Bar`, `Glyph`, `Frame`, `Rule`, `Float` | Heading, button, row of a list, a value to change, bar, symbol, frame, line, the float of a quest that is followed |
+   | `Cap`, `useHand()` | A button of whatever the player holds, and what that is: `mouse`, `keys` or `pad` |
 
    `useState`, `useEffect` and the others come from `@fukuro/game/react`.
 5. Say what a press does, on every element that can be pressed: `data-deed="Send home"` stands at the bottom of the page, `data-ui-start` marks where the light begins, `data-ui-key="y"` gives a button the key Y. The arrow keys and the cross of a controller go to whatever lies in that direction, wherever you put it.

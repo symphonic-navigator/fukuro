@@ -4,6 +4,7 @@ import type { Asset, Cue, PictureLook, Quality, Shot } from '@fukuro/render'
 import type { Effect, Json } from '@fukuro/story'
 import type { ComponentType } from 'react'
 import type { Group, PointLight } from 'three/webgpu'
+import type { Hero, PageOf } from './pages.ts'
 
 export type { Asset, Effect, MusicList, Params, ParamValue, PictureLook, Shot, ShowMode }
 
@@ -208,45 +209,6 @@ export interface Screen {
 
 // ---- parts of the interface ----
 
-/** Something that lies on somebody: a condition, a spell, a stance. */
-export interface Effected { name: string; harms: boolean; /** The name of a symbol, and its color. */ glyph: string; color: string }
-/** One of the player's own, for the pages of the book. */
-export interface Hero extends Person {
-  /** "Fighter 3, Rogue 1" */
-  classes: string
-  kin: string
-  dead: boolean
-  /** False: stays at home, or waits in the camp. */
-  along: boolean
-  effects: readonly Effected[]
-}
-/** What a page shows and what it can do, ready-made. Ours get exactly the same. A page that is not listed gets none of its own yet. */
-export interface Pages {
-  /** Who comes along, and the night. */
-  camp: {
-    data: {
-      /** Those along first. `because`: why they cannot change places, or null. */
-      people: readonly (Hero & { because: string | null })[]
-      /** Why nobody can change places here and now, or null. */
-      noSwap: string | null
-      /** Why nobody can sleep here and now, or null. */
-      noRest: string | null
-      /** There is a camp to go to. */
-      canVisit: boolean
-      /** The party is in the camp and can go back. */
-      visiting: boolean
-    }
-    orders: {
-      /** Brings somebody along, or sends them home. */
-      swap(id: string): void
-      rest(): void
-      /** To the camp, or back from it. */
-      visit(on: boolean): void
-    }
-  }
-}
-type Unlisted = { data: Readonly<Record<string, never>>; orders: Readonly<Record<string, never>> }
-export type PageOf<Id extends string> = Id extends keyof Pages ? Pages[Id] : Unlisted
 export interface PartProps<Id extends string = string> {
   /** What this page shows. */
   data: PageOf<Id>['data']

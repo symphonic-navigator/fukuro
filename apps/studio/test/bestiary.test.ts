@@ -6,6 +6,7 @@ import { loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
+import { beastOf } from '../src/gui/beast.ts'
 import { readSave, Session } from '../src/game/session.ts'
 
 const content = loadRules()
@@ -85,4 +86,17 @@ test('only enemies are looked at closely, and with a chance to hit', () => {
   // Opening the book closes the window.
   bestiary.begin(c('ghoul'))
   expect([bestiary.looking, bestiary.now!.page.key]).toEqual([null, c('ghoul')])
+})
+
+test('a page gets only what the party knows, and a sentence for the rest', () => {
+  const { session, bestiary } = table()
+  const { state } = session.snapshot
+  const page = (name: string) => beastOf(state, content, bestiary.pageOf(c(name))!)
+  // Known up to its nature: hit points and what hurts it, but neither its attacks nor what else it can do.
+  expect(page('skeleton')).toMatchObject({ kind: 'Medium undead', challenge: '1/3', met: 1, defence: { ac: 16, hp: 4 }, nature: { reductions: [{ but: ['Bludgeoning'], amount: 5 }] }, attack: null, gifts: null, trained: null })
+  const [defence, , attack] = page('skeleton').parts
+  expect(defence).toMatchObject({ id: 'defence', how: 'own', finder: null })
+  expect(attack).toMatchObject({ id: 'attack', how: null, finder: { words: expect.stringMatching(/finds out with|would need|Nobody here is trained/) } })
+  expect(page('wolf')).toMatchObject({ attack: { attacks: [{ name: 'Bite', bonus: 2, dice: '1d6', damage: 1, crit: '' }], speed: 50 }, trained: [{ name: 'Perception', bonus: 5 }, { name: 'Stealth', bonus: 6 }] })
+  expect(page('wolf').gifts!.map((g) => g.name)).toContain('Trip')
 })

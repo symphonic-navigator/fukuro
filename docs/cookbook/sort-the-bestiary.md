@@ -8,7 +8,8 @@ Use this when the bestiary should have one more way of grouping, ordering or cho
 |---|---|
 | `packages/crpg/src/bestiary.ts` | Groups, orders, whom to show; an entry with its versions, as plain data |
 | `packages/crpg/test/bestiary.test.ts` | A test with a party that knows some creatures |
-| `apps/studio/src/gui/BestiaryPage.tsx` | What an entry shows. `Inside` has the four parts. The book and the window in the fight share it |
+| `packages/game/src/pages.ts`, `apps/studio/src/gui/beast.ts` | What a page gets of a creature, `Beast`, and where it comes from. What the party does not know is null there |
+| `apps/studio/src/parts/bestiary.tsx` | What an entry shows. `Known` has the four parts. The book and the window in the fight share `About` |
 | `packages/rules/src/lore.ts` | What a creature is made of, `Study`, if a new number should be read from it |
 | `apps/studio/src/game/bestiary.ts` | Only for a new button: what is chosen right now |
 
@@ -27,7 +28,7 @@ Use this when the bestiary should have one more way of grouping, ordering or cho
    ```
 3. Whom to show is one entry in `BEAST_SHOWS`: `true` for those who stay.
 4. That is all for these three. LT and RT, left and right on the cross, and Y go through the lists as they are, and so do Tab, comma and full stop, and the mouse.
-5. Something new in an entry: add it to `Study` in `packages/rules/src/lore.ts`, and decide to which of the four parts it belongs. Then show it in `Inside`, in the branch of that part. Never show it outside of its part, or the party knows what it has not found out.
+5. Something new in an entry: add it to `Study` in `packages/rules/src/lore.ts`, and decide to which of the four parts it belongs. Put it into `Beast` in that part, fill it in `beast.ts`, and show it in `Known`, in the branch of that part. Outside of its part a page would know what the party has not found out.
 6. An older, bigger or leaner version of a creature needs nothing here. `under` in the creature puts it into the same entry. Only versions the party has met are listed.
 
 ## Check

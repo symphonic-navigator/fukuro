@@ -157,7 +157,7 @@ export function markPlace(it: Element | null | undefined, on?: boolean): void {
   if (it instanceof HTMLElement && it.dataset['uiMark'] !== undefined && it.dataset['uiMark'] !== String(on)) it.dispatchEvent(new CustomEvent('ui-mark', { detail: on }))
 }
 /** A `ref` for a component that hears what controller, mouse and finger say to it: `ui-mark`, `ui-many`, `ui-turn`. */
-export const hears = (deeds: Partial<Record<'ui-mark' | 'ui-many' | 'ui-turn', ((detail: never) => void) | undefined>>) => (it: HTMLElement | null): (() => void) | undefined => {
+export const hears = (deeds: Partial<Record<'ui-mark' | 'ui-many' | 'ui-turn' | 'ui-back', ((detail: never) => void) | undefined>>) => (it: HTMLElement | null): (() => void) | undefined => {
   if (!it) return undefined
   const list = Object.entries(deeds).flatMap(([name, run]) => (run ? [[name, (event: Event) => (run as (detail: unknown) => void)((event as CustomEvent).detail ?? undefined)] as const] : []))
   for (const [name, hear] of list) it.addEventListener(name, hear)
