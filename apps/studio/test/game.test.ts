@@ -161,9 +161,9 @@ test('a walk over many squares is one cue, so that the figure can round its corn
 })
 test('the log keeps quiet until the die lies, and says the same in the end', async () => {
   const s = scene()
-  const plain = open(s, 7)
+  const plain = open(s, 8)
   await plain.session.start()
-  const { session, screen } = open(s, 7)
+  const { session, screen } = open(s, 8)
   let rolls = 0
   Object.assign(screen, { async roll(throws: { natural: number; bonus: number }[]) {
     rolls += throws.length

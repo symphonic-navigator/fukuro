@@ -745,6 +745,7 @@ export class World {
     this.touch()
     if (wasUp) this.emit('creature.dropped', { who, by, weapon })
     this.log({ type: 'died', who, by })
+    countBeaten(this, who)
     this.emit('creature.died', { who, by, weapon })
     for (const other of Object.values(this.state.creatures)) {
       if (other.link?.to === who && other.link.as === 'summon') this.leave(other.id)
@@ -937,4 +938,5 @@ function longer(old: Ends[], fresh: Ends[]): Ends[] {
 
 // Imported last: these modules use the class above.
 import { dealDamage } from './damage.ts'
+import { countBeaten } from './lore.ts'
 import { distanceBetween } from './space.ts'

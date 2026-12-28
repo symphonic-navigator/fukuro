@@ -1,5 +1,5 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
-import { addItem, answer, award, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, leanOf, leanOfParty, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, whyNot, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
+import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, whyNot, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
 import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, type AnyHook, type Problem, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
@@ -156,6 +156,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
         overcome: { params: { character: 'character', 'times?': 'number' }, doc: 'The party has got the better of somebody without a fight. It is worth as much experience as beating them, and only once. "times": as if there were so many of them.' },
         'set-stance': { params: { faction: 'any', to: 'any' }, doc: 'What a faction thinks of the party from now on: ally, neutral, foe or extreme.' },
         'set-interface': { params: { to: 'any' }, doc: 'The interface gets another look, for good: the lamp flickers, and the frames are others when it burns again. "to" is the name of a look, such as driftwood or wire-and-thorns.' },
+        'tell-of': { params: { creature: 'any', 'parts?': 'number' }, doc: 'The party learns about a creature without a roll: from a book, or from somebody who has met one. "creature" is its id in the rules, such as creature.ghoul. "parts": how much of it is known afterwards, from 1 to 4 (defence, nature, attacks, abilities). Without it everything.' },
         'walk-off': { params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
         travel: { params: { to: 'any', 'arrive?': 'any' }, doc: 'The party goes to another scene, as soon as nobody talks any more. "to" is the name of its file, "arrive" the key of a passage, a spot or a camp over there. Without it they arrive at the passage that leads back.' },
       },
@@ -260,6 +261,11 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
           const [faction, to] = [String(effect.with['faction']), String(effect.with['to']) as Stance]
           if (!STANCES.includes(to)) throw new Error(`"${to}" is no stance. Possible: ${STANCES.join(', ')}.`)
           return { ...world, stances: { ...world.stances, [nameOf(faction)]: to } }
+        }
+        case 'tell-of': {
+          const about = String(effect.with['creature'])
+          if (!content.ofKind('creature').some((c) => c.id === about)) throw new Error(`tell-of: ${about} is no creature of the rules.`)
+          return edit(world, (w) => learn(w, about, Number(effect.with['parts'] ?? ALL_KNOWN)))
         }
         case 'set-interface': return { ...world, skin: String(effect.with['to']) }
         case 'walk-off': return { ...fetched(world, character, creature), here: without(world.here, character) }

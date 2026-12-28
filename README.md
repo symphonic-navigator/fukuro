@@ -80,6 +80,8 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 - Elementals: `small-` and `medium-` with `air-elemental`, `earth-elemental`, `fire-elemental`, `water-elemental`
 - A boss: `bailiff`, for four heroes of level 4. He waits in `scenes/counting-house.yaml`, writes down every blow, and collects.
 
+Heroes recognise what they meet: each one rolls the fitting Knowledge skill, and what they find out stays known. [How it works](docs/cookbook/let-heroes-know-their-enemies.md).
+
 How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/balance.md), not looked up. `pnpm balance imp` measures one of them. Your own: [monsters](docs/cookbook/add-a-monster.md), [bosses](docs/cookbook/build-a-boss.md).
 
 ## Packages

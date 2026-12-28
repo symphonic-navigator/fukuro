@@ -402,10 +402,20 @@ export type Ancestry = z.infer<typeof AncestrySchema>
 /** How somebody behaves, for whoever thinks for them. The rules carry it along and never read it. */
 const Manners = { traits: z.array(idOf('trait')).default([]), values: JsonRecord.default({}), /** Values that no difficulty changes. */ pinned: z.array(z.string()).default([]) }
 
+/** How well known a creature is: common 5, usual 10, rare 15, and its challenge rating on top. That is what a skill has to reach to know something about it. */
+export const FAMES = ['common', 'usual', 'rare'] as const
+export type Fame = (typeof FAMES)[number]
 /** A monster's stat block. Numbers are the bases before abilities, size and equipment. */
 export const CreatureSchema = z.strictObject({
   id: idOf('creature'),
   ...Named,
+  /**
+   * Another creature of which this one is a version: older, larger, stronger. What is not written here is taken from there.
+   * Features come on top of the other's, `without` leaves some of them out. Whoever knows one of the kin knows what all of them share.
+   */
+  under: idOf('creature').optional(),
+  without: z.array(chosenFeature).default([]),
+  fame: z.enum(FAMES).default('usual'),
   cr: z.number(),
   type: z.string(),
   subtypes: z.array(z.string()).default([]),
@@ -470,6 +480,8 @@ export const SkillSchema = z.strictObject({
    * and a check with one of them becomes a check with this one.
    */
   replaces: z.array(idOf('skill')).default([]),
+  /** Types and subtypes of creatures that this skill knows about. A skill that replaces others knows what they knew. */
+  studies: z.array(z.string()).default([]),
   /** Code of its own, at the moments check.before and check.after of every check with this skill. */
   on: z.partialRecord(z.enum(['check.before', 'check.after']), oneOrMany(ListenerSchema)).default({}),
 })

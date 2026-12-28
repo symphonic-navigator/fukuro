@@ -133,6 +133,9 @@ export const SecretSchema = z.strictObject({
 })
 export type Secret = z.infer<typeof SecretSchema>
 
+/** `level`: how many steps of LORE_STEPS are known. `met`: in how many fights. `beaten`: how many of them have died. */
+export const LoreSchema = z.strictObject({ level: z.number().int().min(0), met: z.number().int().min(0), beaten: z.number().int().min(0) })
+
 export const AttackSlotSchema = z.strictObject({
   /** An item id, "natural:<index>" or "unarmed". */
   weapon: z.string(),
@@ -259,6 +262,8 @@ export const EncounterSchema = z.strictObject({
   fixtures: z.record(z.string(), FixtureSchema).default({}),
   /** Who is still to come. As long as somebody is, the fight goes on. */
   coming: z.array(z.string()).default([]),
+  /** What sorts of enemies the party has already had a look at in this fight. */
+  recognised: z.array(z.string()).default([]),
   /** The winning side once it is over, or "nobody". */
   winner: z.string().nullable(),
   /** How it ended. Fled: nobody of the party is left standing here, and somebody got away. Parted: without a winner. */
@@ -294,6 +299,8 @@ export const GameStateSchema = z.strictObject({
   instances: z.record(z.string(), InstanceSchema),
   zones: z.record(z.string(), ZoneSchema),
   secrets: z.record(z.string(), SecretSchema),
+  /** What the party knows about creatures, by definition, or by id for those of whom there is only one. Older saves know nothing yet. */
+  lore: z.record(z.string(), LoreSchema).default({}),
   encounter: EncounterSchema.nullable(),
   pending: z.strictObject({ command: Data, answers: z.array(AnswerSchema) }).nullable(),
 })
@@ -312,6 +319,7 @@ export const newGame = (options: { seed?: number; dice?: DiceState; fingerprint?
   instances: {},
   zones: {},
   secrets: {},
+  lore: {},
   encounter: null,
   pending: null,
 })
