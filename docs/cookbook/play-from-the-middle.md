@@ -24,6 +24,7 @@ Use this when you want to try what happens late in a story without playing up to
 4. A click on a name opens the file that defines it.
 5. Go ahead stage by stage: tick off the objectives. Then the quest takes the same way as in the game.
 6. Save the game under **Scenes and saved games** (the button with the name of the scene) to come back to this point again.
+7. **Restart** plays once more from where you pressed Play, with new dice, also when the party is in another scene by now. Nothing of the running game is kept.
 
 ## Check
 
