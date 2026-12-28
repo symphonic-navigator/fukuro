@@ -31,7 +31,7 @@ describe('a story', () => {
   const tell = (at: StoryWorld, more: Record<string, string | number>) => host.apply(at, { do: 'tell-of', with: { creature: 'creature.ghoul', ...more } }, null)
   it('can tell of a creature, and never takes knowledge away', () => {
     const some = tell(world, { parts: 2 })
-    expect(some.game.lore['creature.ghoul']).toEqual({ level: 2, met: 0, beaten: 0 })
+    expect(some.game.lore['creature.ghoul']).toEqual({ level: 2, met: 0, beaten: 0, last: 0, place: null })
     expect(tell(tell(some, {}), { parts: 1 }).game.lore['creature.ghoul']!.level).toBe(4)
     expect(world.game.lore).toEqual({})
   })

@@ -1,11 +1,11 @@
 import { prepare, SceneSchema } from '@fukuro/crpg'
-import { look, type HeroSpec } from '@fukuro/rules'
-import { hero } from '@fukuro/rules-data'
-import { loadRules } from '@fukuro/rules-data/node'
+import { look, newGame, type HeroSpec } from '@fukuro/rules'
+import { hero, rulesContent } from '@fukuro/rules-data'
+import { loadDefinitions, loadRules } from '@fukuro/rules-data/node'
 import { expect, it } from 'vitest'
 import { anybody, chanceFrom, HAIRS } from '../src/game/anybody.ts'
 import { readShape } from '@fukuro/body'
-import { lookOf, PEOPLE, voiceOf } from '../src/game/looks.ts'
+import { lookOf, lookOfKind, PEOPLE, voiceOf } from '../src/game/looks.ts'
 
 const content = loadRules()
 function seen(name: string, more: Partial<HeroSpec> = {}, kind: 'fighter' | 'wizard' | 'rogue' = 'rogue') {
@@ -66,4 +66,10 @@ it('by chance: ordinary people have two eyes of one color, and old ones mostly g
   expect(old.filter((it) => HAIRS.slice(-2).includes(it.hair)).length / old.length).toBeGreaterThan(0.9)
   const heroes = Array.from({ length: 600 }, () => anybody('woman', random))
   expect(heroes.filter((it) => it.otherEye !== '').length).toBeGreaterThan(20)
+})
+it('another version of a creature looks like its kin, and the bestiary can draw both', () => {
+  const more = rulesContent([...loadDefinitions(), { data: { id: 'creature.old-ghoul', under: 'creature.ghoul', name: 'Old Ghoul' } }])
+  const [ghoul, elder] = ['creature.ghoul', 'creature.old-ghoul'].map((key) => lookOfKind(more, newGame(), key))
+  expect(elder).toEqual(ghoul)
+  expect(lookOfKind(more, newGame(), 'somebody-who-left')).toBeNull()
 })

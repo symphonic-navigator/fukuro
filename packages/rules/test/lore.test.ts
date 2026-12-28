@@ -1,6 +1,6 @@
 // What the party knows about creatures. DCs from the rulebook: 10 plus challenge rating, 5 for common and 15 for rare ones, and one more piece for every 5 points.
 import { describe, expect, it } from 'vitest'
-import { checkContent, CORE, formatIssue, knownOf, learn, loadGame, saveGame, study, studyOf } from '../src/index.ts'
+import { checkContent, CORE, formatIssue, knownOf, learn, loadGame, saveGame, study, studyOf, whoKnows } from '../src/index.ts'
 import { contentOf, pack, Table } from '../src/testing.ts'
 import { definitions, handlers, soldier } from './fixtures.ts'
 
@@ -63,6 +63,27 @@ describe('meeting a creature', () => {
     expect(t.happened('lore')).toMatchObject([{ about: 'creature.wight', level: 1 }])
     t.edit((w) => w.kill(ids[1]!, heroes[0]!))
     expect(t.state.lore['creature.giant']).toMatchObject({ beaten: 1 })
+  })
+  it('is remembered with the place of the first meeting, and what came last is the latest', () => {
+    const { t, heroes } = setup()
+    const at = (place: string, foe: string) => {
+      t.edit((w) => { w.state.encounter = null })
+      const ids = [...heroes, t.monster(foe)]
+      t.do({ type: 'start-combat', place, map: { width: 20, height: 20, walls: [], obstacles: [], difficult: [] }, positions: Object.fromEntries(ids.map((id, i) => [id, { x: i * 2, y: 0, layer: 0 }])) })
+    }
+    at('Old mill', 'creature.wight')
+    at('Quarry', 'creature.giant')
+    at('Quarry', 'creature.wight')
+    expect(t.state.lore).toMatchObject({ 'creature.wight': { met: 2, place: 'Old mill', last: 3 }, 'creature.giant': { met: 1, place: 'Quarry', last: 2 } })
+  })
+  it('says beforehand who has the best chance, and what the die has to show', () => {
+    const { t, heroes } = setup(['Brute', 'Scholar'])
+    const who = (key: string, step: number) => t.look((w) => whoKnows(w, heroes, studyOf(content, key), step))
+    // DC 11 against +7, and 5 more for each part.
+    expect([1, 2, 4].map((step) => who('creature.wight', step))).toEqual([4, 9, 19].map((die) => ({ who: heroes[1], skill: 'skill.graves', die })))
+    expect(who('creature.old-wight', 4)?.die).toBe(23)
+    // Nobody is trained in beasts.
+    expect(who('creature.giant', 1)).toBeNull()
   })
   it('can be learned without a roll', () => {
     const { t } = setup()
@@ -129,7 +150,7 @@ it('stays in a saved game, and older saves know nothing yet', () => {
   meet(t, heroes, ['creature.wight'], [9])
   const file = JSON.parse(saveGame(t.state)) as { state: Record<string, unknown> }
   const loaded = loadGame(JSON.stringify(file), content)
-  expect(loaded.ok && loaded.state.lore).toEqual({ 'creature.wight': { level: 2, met: 1, beaten: 0 } })
+  expect(loaded.ok && loaded.state.lore).toEqual({ 'creature.wight': { level: 2, met: 1, beaten: 0, last: 1, place: null } })
   delete file.state['lore']
   const old = loadGame(JSON.stringify(file), content)
   expect(old.ok && old.state.lore).toEqual({})

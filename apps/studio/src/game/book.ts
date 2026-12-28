@@ -10,6 +10,7 @@ export const CHAPTERS = [
   { id: 'gear', name: 'Gear', glyph: 'bag', key: 'I' },
   { id: 'skills', name: 'Skills', glyph: 'book', key: 'K' },
   { id: 'spells', name: 'Spells', glyph: 'spiral', key: 'U' },
+  { id: 'bestiary', name: 'Bestiary', glyph: 'paw', key: '' },
   { id: 'camp', name: 'Camp', glyph: 'sleep', key: 'N' },
 ] as const satisfies { id: string; name: string; glyph: GlyphName; key: string }[]
 export type ChapterId = (typeof CHAPTERS)[number]['id']
@@ -36,7 +37,7 @@ export function goTo(play: Play, id: ChapterId | null): boolean {
   if (now === 'map') tale!.showMap(false, null, id !== null)
   if (now === 'camp') tale!.showCompany(false, id !== null)
   if (now === 'journal') tale!.showJournal(false)
-  if (now === 'hero' || now === 'gear' || now === 'skills' || now === 'spells') desk!.close()
+  if (now === 'hero' || now === 'gear' || now === 'skills' || now === 'spells' || now === 'bestiary') desk!.close()
   if (id === null) return tale?.bookClosed(), true
   if (id === 'map') tale!.showMap(true)
   else if (id === 'camp') tale!.showCompany(true)
@@ -51,7 +52,7 @@ export function bookKey(play: Play, key: string): boolean {
   const { tale, desk } = play
   if (!desk || (tale && (tale.goods || tale.night || tale.talk || tale.asking || tale.showing))) return false
   if (key === 'b') return openChapter(play) ? goTo(play, null) : (desk.open(), true)
-  const id = CHAPTERS.find((it) => it.key.toLowerCase() === key)?.id
+  const id = CHAPTERS.find((it) => it.key !== '' && it.key.toLowerCase() === key)?.id
   if (id) toggle(play, id)
   return id !== undefined
 }

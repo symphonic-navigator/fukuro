@@ -631,12 +631,13 @@ export class Studio {
     this.side = side
     this.#changed()
   }
-  /** Opens the numbers of a creature, or puts them away. */
-  toggleDetails(id: string | null): void {
-    if (this.mode !== 'play') return
-    const same = this.side === 'numbers' && (id === null || id === this.inspected)
-    if (id) this.inspected = id
-    this.showSide(same ? null : 'numbers')
+  /** Looks closely at an enemy: whoever is named, or pointed at, or was looked at last, or the first one. Says whether there is somebody. */
+  lookClosely(id: string | null = null): boolean {
+    const bestiary = this.desk?.bestiary
+    const who = bestiary && [id, this.commander?.hit?.actor, this.inspected, bestiary.foes[0]].find((it) => bestiary.isFoe(it))
+    if (!who || !bestiary) return false
+    this.inspected = who
+    return bestiary.look(who)
   }
   inspect(id: string | null): void {
     this.inspected = id
@@ -895,7 +896,7 @@ export class Studio {
       const { selected } = desk ?? {}
       const from = this.place
       this.place = journey.to
-      this.#open({ scene, ids: world.ids, state: world.game, log: session.real.log, bars: session.bars, spellLists: session.spellLists, portraits: { ...portraitsOf(scene, world.ids), ...session.portraits } }, { arrived: { game: { ...game, world }, from } })
+      this.#open({ scene, ids: world.ids, state: world.game, log: session.real.log, bars: session.bars, spellLists: session.spellLists, loreRead: session.loreRead, portraits: { ...portraitsOf(scene, world.ids), ...session.portraits } }, { arrived: { game: { ...game, world }, from } })
       if (selected && world.places[selected] && this.desk) this.desk.selected = selected
     } catch (error) {
       if (this.tale === tale) { this.curtain = null; this.place = tale.game.world.scene }

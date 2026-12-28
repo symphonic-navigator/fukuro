@@ -34,7 +34,7 @@ describe('an old ghoul', () => {
   it('is half known to a cleric who knows ghouls', () => {
     const t = new Table(content)
     const cleric = t.hero(hero('cleric', 3))
-    t.edit((w) => { w.state.party = [{ creature: cleric, as: 'active' }]; w.state.lore['creature.ghoul'] = { level: 4, met: 1, beaten: 1 } })
+    t.edit((w) => { w.state.party = [{ creature: cleric, as: 'active' }]; w.state.lore['creature.ghoul'] = { level: 4, met: 1, beaten: 1, last: 1, place: null } })
     const foe = t.monster('creature.old-ghoul')
     expect(t.look((w) => loreKey(w.creature(foe)))).toBe('creature.old-ghoul')
     expect(t.look((w) => knownOf(w, read('old-ghoul')))).toMatchObject({ level: 0, defence: false, nature: true, attack: false, gifts: true })

@@ -23,7 +23,7 @@ Use this when a button should do something new, or when a new page or dialog nee
 
    | Attribute | What it does |
    |---|---|
-   | `data-ui-key="y"` | This button of the controller presses it, wherever the light is. Usual are `x`, `y` and `rs`. While it is `disabled` it does not count |
+   | `data-ui-key="y"` | This button of the controller presses it, wherever the light is. Usual are `x`, `y` and `rs`. `up`, `down`, `left` and `right` are the cross: then only the stick moves the light, as in the bestiary. While it is `disabled` it does not count |
    | `data-ui-words="Kind"` | What the line at the bottom says, if the label is too long for it |
    | `data-deed="Sleep"` | What A does while the light is on it. Empty: nothing, and the line says nothing |
    | `data-ui-start`, in dialogs `data-first` | Here the light begins |
@@ -34,6 +34,7 @@ Use this when a button should do something new, or when a new page or dialog nee
    | `data-ui-stick` | The right stick, left and right, turns this one from wherever the light is |
    | `data-ui-scroll` | The right stick, up and down, scrolls this one first |
    | `data-ui-turn` | Left and right change a value. `Choice` from `@fukuro/ui` does all of it |
+   | `data-ui-back="To the list"` | B does this first while the light is on it. The element hears `ui-back` |
    | `data-ui-skip` | The light passes by. For what has a button of its own already |
    | `data-ui-window="…"` | On the outermost element: this window is open, and only its buttons count |
    | `data-ui-beside` | On something outside of it that may be reached as well |
@@ -68,11 +69,11 @@ Use this when a button should do something new, or when a new page or dialog nee
 
 - `npx vitest run packages/ui/test/deeds.test.ts packages/ui/test/keypad.test.ts apps/studio/test/pad.test.ts apps/studio/test/orders.test.ts` passes: layers, long presses, hints, keys, orders.
 - In the Studio, press the button. The line at the bottom must show its words before you press it.
-- Without a controller: arrows move the light, Enter is A, Esc is B, X and Y are themselves, C is the right stick, Q and E are LB and RB, Tab is RT. Shift with the arrows marks, N asks how many, Z takes a deal back, or a change of the spells. On the road O held is LT held.
+- Without a controller: arrows move the light, Enter is A, Esc is B, X and Y are themselves, C is the right stick, Q and E are LB and RB, Tab is RT, page up and page down are up and down on the cross, comma and full stop left and right. Shift with the arrows marks, N asks how many, Z takes a deal back, or a change of the spells. On the road O held is LT held.
 
 ## Pitfalls
 
-- A button means the same everywhere: A does, B goes back, X is the second deed, in a list "this one as well", Y ends or sends off, in a list "all of it together", X opens the action bar and held does the last skill again, on the road down on the cross sneaks and left points, in a fight the cross goes to the target that way, shoulders go to the next one, turn pages, and in the bar go on by four, triggers go from hero to hero, and held they open a wheel: left the party, right the menu. Don't break that for a single screen.
+- A button means the same everywhere: A does, B goes back, X is the second deed, in a list "this one as well", Y ends or sends off, in a list "all of it together" or the next order, and pressed shortly in a fight looks closely at an enemy, X opens the action bar and held does the last skill again, on the road down on the cross sneaks and left points, in a fight the cross goes to the target that way, shoulders go to the next one, turn pages, and in the bar go on by four, triggers go from hero to hero, and held they open a wheel: left the party, right the menu. Don't break that for a single screen.
 - `run` and `hold` on the same button must not harm each other: whoever lets go too early gets `run`.
 - The tables are built anew in every frame. Keep them free of slow work.
 - A list that can run empty needs something the light can stay on, as `data-bare` in `gui/Goods.tsx`. Otherwise it jumps to the closest button, and the next A does something nobody meant.

@@ -68,11 +68,16 @@ test('a controller and the keys can be used together', () => {
 })
 
 test('every button that a window names has a key', () => {
-  const said = (['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'rs'] as const).map((button) => {
+  const said = (['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'rs', 'up', 'down', 'left', 'right'] as const).map((button) => {
     const name = KEY_NAMES[button]!
     const keys = new KeyPad()
-    keys.press({ key: { Esc: 'Escape', '⇧Tab': 'Tab' }[name] ?? name, shiftKey: name.startsWith('⇧') })
+    keys.press({ key: { Esc: 'Escape', '⇧Tab': 'Tab', PgUp: 'PageUp', PgDn: 'PageDown' }[name] ?? name, shiftKey: name.startsWith('⇧') })
     return [...keys.read(0.02).pressed]
   })
-  expect(said).toEqual([['a'], ['b'], ['x'], ['y'], ['lb'], ['rb'], ['lt'], ['rt'], ['rs']])
+  expect(said).toEqual([['a'], ['b'], ['x'], ['y'], ['lb'], ['rb'], ['lt'], ['rt'], ['rs'], ['up'], ['down'], ['left'], ['right']])
+})
+test('page up and down, comma and point are the cross, and do not move the light', () => {
+  const keys = new KeyPad()
+  keys.press({ key: 'PageUp' })
+  expect(keys.read(0.02)).toMatchObject({ pressed: new Set(['up']), nav: null, left: { x: 0, y: 0 } })
 })

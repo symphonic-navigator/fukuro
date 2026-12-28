@@ -164,6 +164,8 @@ test('opening the book at an ability, turning pages, closing', async () => {
   turnPage({ desk, tale: null }, 1)
   expect(desk.page).toBe('spells')
   turnPage({ desk, tale: null }, 1)
+  expect(desk.page).toBe('bestiary')
+  turnPage({ desk, tale: null }, 1)
   expect(desk.page).toBe('hero')
   desk.close()
   desk.toggle()

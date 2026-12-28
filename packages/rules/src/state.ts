@@ -139,8 +139,11 @@ export const SecretSchema = z.strictObject({
 })
 export type Secret = z.infer<typeof SecretSchema>
 
-/** `level`: how many steps of LORE_STEPS are known. `met`: in how many fights. `beaten`: how many of them have died. */
-export const LoreSchema = z.strictObject({ level: z.number().int().min(0), met: z.number().int().min(0), beaten: z.number().int().min(0) })
+/**
+ * `level`: how many steps of LORE_STEPS are known. `met`: in how many fights. `beaten`: how many of them have died. `last`: the higher, the later they were
+ * met. `place`: where they were met first, if the fight had a name for it. Older saves have neither.
+ */
+export const LoreSchema = z.strictObject({ level: z.number().int().min(0), met: z.number().int().min(0), beaten: z.number().int().min(0), last: z.number().int().min(0).default(0), place: z.string().nullable().default(null) })
 
 export const AttackSlotSchema = z.strictObject({
   /** An item id, "natural:<index>" or "unarmed". */
@@ -270,6 +273,8 @@ export const EncounterSchema = z.strictObject({
   coming: z.array(z.string()).default([]),
   /** What sorts of enemies the party has already had a look at in this fight. */
   recognised: z.array(z.string()).default([]),
+  /** What the place is called. What the party meets here is remembered with it. */
+  place: z.string().nullable().default(null),
   /** The winning side once it is over, or "nobody". */
   winner: z.string().nullable(),
   /** How it ended. Fled: nobody of the party is left standing here, and somebody got away. Parted: without a winner. */

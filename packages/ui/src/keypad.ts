@@ -1,7 +1,7 @@
 // The keyboard as a controller. While a window is open the keys do what its buttons do, so there is one table of deeds and one light for both.
 import { Steps, type Button, type PadState } from './read.ts'
 
-const KEYS: Record<string, Button> = { enter: 'a', ' ': 'a', f: 'a', escape: 'b', x: 'x', y: 'y', q: 'lb', e: 'rb', c: 'rs' }
+const KEYS: Record<string, Button> = { enter: 'a', ' ': 'a', f: 'a', escape: 'b', x: 'x', y: 'y', q: 'lb', e: 'rb', c: 'rs', pageup: 'up', pagedown: 'down', ',': 'left', '.': 'right' }
 const WAYS: Record<string, [number, number]> = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] }
 /** What somebody who writes in a field can do without. */
 const FROM_FIELD = new Set(['enter', 'escape', 'tab', 'arrowup', 'arrowdown'])

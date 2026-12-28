@@ -75,6 +75,7 @@ export function Table({ studio }: { studio: Studio }) {
         if (event.pointerType === 'touch' && studio.mode === 'play' && hit.actor) holding = setTimeout(() => {
           if (!start || dragging || fingers.size !== 1) return
           start = null
+          if (studio.desk?.bestiary.isFoe(hit.actor)) return void studio.lookClosely(hit.actor)
           studio.inspect(hit.actor)
           if (studio.side !== 'numbers') studio.showSide('numbers')
         }, 500)
@@ -127,7 +128,7 @@ export function Table({ studio }: { studio: Studio }) {
         if (was === 'thing') return studio.editor.release()
         if (was === 'turn') turnedAt = performance.now()
         if (was) return
-        if (button === 2) return void studio.takeBack()
+        if (button === 2) return void (studio.takeBack() || (studio.desk?.bestiary.isFoe(hit.actor) && studio.lookClosely(hit.actor)))
         if (button === 1) return
         // With the tool a click on nothing starts anew. With Shift it is a slip of the hand.
         if (framed) return void (studio.editor.toggle(hit, hit.actor) || (framed.also.length === 0 && !event.shiftKey && studio.editor.choose([])))
@@ -237,6 +238,7 @@ export function Table({ studio }: { studio: Studio }) {
           // Whoever walks through the buttons with the Tab key can go on doing so.
           if (key === 'tab' && (byMouse || event.target === document.body)) (event.preventDefault(), desk.next(event.shiftKey ? -1 : 1))
           else if (key === 'tab') byMouse = false
+          if (key === 'y' && !event.repeat) studio.lookClosely()
           if (key === 'l' && !event.repeat) studio.showSide(studio.side === 'log' ? null : 'log')
           const { score } = commander.session
           if (key === 'p' && !event.repeat) score.toggle()

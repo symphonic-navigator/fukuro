@@ -22,7 +22,7 @@ export function menuItems(studio: Studio, pointed: string | null = studio.comman
     ...orderItems(tale, studio.desk!).filter((it) => it.id === 'sneak' || it.id === 'rounds'),
   ]
   return [
-    { id: 'numbers', name: 'Creature', glyph: 'eye', note: pointed ? creatures[pointed]?.name ?? '' : 'The one acting', run: () => { if (pointed) studio.inspect(pointed); studio.showSide(studio.side === 'numbers' ? null : 'numbers') } }, ...pages,
+    { id: 'numbers', name: 'Creature', glyph: 'eye', note: pointed ? creatures[pointed]?.name ?? '' : 'The one acting', run: () => { if (studio.leave && studio.desk!.bestiary.isFoe(pointed)) return void studio.lookClosely(pointed); if (pointed) studio.inspect(pointed); studio.showSide(studio.side === 'numbers' ? null : 'numbers') } }, ...pages,
     { id: 'log', name: 'Combat log', glyph: 'word', note: 'Every roll, and why', run: () => studio.showSide(studio.side === 'log' ? null : 'log') },
     { id: 'camera', name: 'Find who acts', glyph: 'camera', run: () => { const { actor } = studio.commander!; if (actor) studio.stage?.focus(actor) } },
     { id: 'score', name: 'Score', glyph: 'notes', note: 'Write a turn, then play it', run: () => studio.session!.score.toggle() },

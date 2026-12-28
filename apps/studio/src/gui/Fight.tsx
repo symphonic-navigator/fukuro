@@ -13,6 +13,7 @@ import { Parts, Pick } from '../ui/parts.tsx'
 import { healthColor, personOf } from '../ui/people.tsx'
 import { ScorePaper } from '../ui/ScorePaper.tsx'
 import { content } from '../studio.ts'
+import { LookClosely } from './BestiaryPage.tsx'
 import { Belts } from './Belts.tsx'
 import { Book } from './Book.tsx'
 import { AimCard, PointerHint } from './Hint.tsx'
@@ -47,7 +48,7 @@ export function Fight({ studio }: { studio: Studio }) {
   }, [studio, side, writing, session.score.voices.length])
   const hint = commander.hint(studio.stepping)
   const at = commander.hit?.actor ?? null
-  const card = hint !== null && at !== null && !over && !open
+  const card = hint !== null && at !== null && !over && !open && !desk.bestiary.looking
   const { complaint } = desk
   useEffect(() => {
     if (!complaint) return
@@ -73,7 +74,8 @@ export function Fight({ studio }: { studio: Studio }) {
       {card && side === null && <AimCard studio={studio} hint={hint} id={at} />}
       {!over && !open && <><Foot studio={studio} /><Deck studio={studio} /></>}
       {!over && <Book studio={studio} />}
-      <PointerHint studio={studio} hint={(card && side === null) || open ? null : hint} />
+      {!over && !open && <LookClosely studio={studio} />}
+      <PointerHint studio={studio} hint={(card && side === null) || open || desk.bestiary.looking ? null : hint} />
       {studio.tale && <NewsList tale={studio.tale} />}
       <DiceTray studio={studio} />
       <Wheels studio={studio} />
@@ -120,7 +122,7 @@ function Order({ studio }: { studio: Studio }) {
             const share = p.hp / Math.max(1, p.max)
             return (
               <button key={id} type="button" data-theirs={!p.hero || undefined} aria-current={id === current} data-target={target || undefined} data-out={!p.up || undefined} title={`${p.name}, ${p.dead ? 'dead' : `${p.hp} of ${p.max} hit points`}`} aria-label={p.name}
-                onPointerEnter={(e) => { if (e.pointerType !== 'touch') commander.pointAt(id) }} onPointerLeave={() => commander.point(null)}
+                onPointerEnter={(e) => { if (e.pointerType !== 'touch') commander.pointAt(id) }} onPointerLeave={() => commander.point(null)} onContextMenu={(e) => { e.preventDefault(); studio.lookClosely(id) }}
                 onClick={() => { if (target) commander.clickOn(id); else { studio.inspect(id); studio.stage?.focus(id) } }}
               ><FaceOf studio={studio} person={p} /><Bar value={share} color={share > 0.5 ? p.color : healthColor(share)} /></button>
             )
@@ -203,10 +205,13 @@ function Someone({ studio, id }: { studio: Studio; id: string | null }) {
   return (
     <div className="g-log g-someone">
       <h3>{creature.name}</h3>
+      {/* In a finished game the party knows what it has found out, and nothing else. */}
+      {studio.leave && studio.desk!.bestiary.isFoe(id) ? <Plank onClick={() => studio.lookClosely(id)}>Look closely</Plank> : <>
       <p className="g-soft">{SLOTS.flatMap((slot) => items.filter((i) => i.where.at === 'worn' && i.where.slot === slot)).map((i) => describeItem({ item: i.base, ...(i.name ? { name: i.name } : {}), enhancement: i.enhancement, masterwork: i.masterwork, properties: i.properties })).join(', ')}</p>
       <Numbers state={shown} id={id} />
       <div className="flex gap-1" role="group" aria-label="Played by">{(['player', 'ai'] as const).map((c) => <button key={c} type="button" className="btn flex-1" aria-pressed={creature.controller === c} onClick={() => session.setController(id, c)}>{c === 'ai' ? 'Computer plays' : 'I play'}</button>)}</div>
       <label className="grid gap-1"><span>Attacks of opportunity</span><Pick label="Attacks of opportunity" value={creature.policies['opportunity'] ?? ''} empty="Ask me" onPick={(v) => session.setPolicy(id, 'opportunity', v || null)} options={[{ value: 'yes', label: 'Always' }, { value: 'no', label: 'Never' }]} /></label>
+      </>}
     </div>
   )
 }
