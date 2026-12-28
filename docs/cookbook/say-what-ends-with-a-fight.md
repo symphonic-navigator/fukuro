@@ -19,7 +19,7 @@ Use this when you write a condition that takes somebody out of a fight, or when 
      - { rule: can-move, set: false }
    ```
 
-2. Fear often only weakens. Give it the tag `fear`, and it ends as well. The tag `confusion` does the same:
+2. Fear often only weakens. Give it the tag `fear`, and it ends as well, whatever `held` says. The tag `confusion` does the same:
 
    ```yaml
    kind: condition
