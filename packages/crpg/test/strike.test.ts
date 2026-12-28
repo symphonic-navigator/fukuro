@@ -3,7 +3,7 @@ import { addItem, change, look, optionsFor, scriptedDice, type AnyCommand } from
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
-import { beginFight, doStrike, groundOf, isStrike, kit, momentOf, prepare, SceneSchema, sceneWorld, struckBy, type StoryWorld } from '../src/index.ts'
+import { beginFight, doStrike, groundOf, isStrike, kit, momentOf, prepare, SceneSchema, sceneWorld, struckBy, type RunDeps, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const setup = (level = 5) => {
@@ -15,7 +15,7 @@ const setup = (level = 5) => {
     ],
     objects: [{ key: 'barrel', kind: 'barrel', at: [10.5, 2.5], breaks: { hp: 1 } }],
   })
-  const deps = { scene, ground: groundOf(scene, () => ({ blocks: 'none', x: 0, y: 0 })), content }
+  const deps: RunDeps = { scene, ground: groundOf(scene, () => ({ blocks: 'none', x: 0, y: 0 })), content }
   const prepared = prepare(scene, content, { seed: 3 })
   const world = structuredClone(sceneWorld(deps, prepared)) as StoryWorld
   // The wizard knows what these tests are about, whatever the ready-made hero has in the book.
@@ -98,8 +98,9 @@ describe('spells that harm, on the road', () => {
     expect(beast.link!.to).toBe('iselin')
     expect(done.world.places[beast.id]).toMatchObject({ x: 6.5, y: 5.5 })
   })
-  it('a hero who falls into their own fire gets up again, as after a fight', () => {
+  it('a hero who falls into their own fire gets up again, as after a fight, if the game is a mild one', () => {
     const { deps, world, read, scroll } = setup()
+    deps.settings = { heroesKillable: false }
     always(world, 6)
     world.game.creatures['brana']!.damage = look(world.game, content, (w) => w.stat('brana', 'hp').total) - 1
     const done = doStrike(world, deps, 'iselin', scroll('fireball'), read('fireball', corner(8, 11)))

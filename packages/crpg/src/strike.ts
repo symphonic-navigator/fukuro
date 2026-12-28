@@ -116,7 +116,7 @@ export function doStrike(world: StoryWorld, deps: RunDeps, who: string, ability:
   const party = withPets(world.game, world.game.party.filter((m) => m.as !== 'reserve').map((m) => m.creature))
   const { state } = change(shown, content, (w) => {
     helpUp(w, party.filter((id) => w.state.creatures[id]))
-    if (settingsOf(deps).held === 'end') freeAll(w, party)
+    freeAll(w, party, settingsOf(deps).held)
     for (const [id, old] of Object.entries(world.game.creatures)) if (w.state.creatures[id] && !isOurs(world, id)) Object.assign(w.creature(id), { side: old.side, controller: old.controller })
     w.creature(who).controller = world.game.creatures[who]!.controller
     w.removeWhere((ends) => ends.on === 'combat-end', 'nobody fights')

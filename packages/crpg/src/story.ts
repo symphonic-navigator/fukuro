@@ -1,11 +1,11 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
 import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
-import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, type AnyHook, type Problem, type Story, type StoryContent } from '@fukuro/story'
+import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, type AnyHook, type Problem, type Settings, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
 import { isFull, joinParty, leaveParty, sleepers } from './party.ts'
-import { newRun, type RunState } from './run.ts'
+import { newRun, type RunSettings, type RunState } from './run.ts'
 import { fetched, isElsewhere, leftThere, setElsewhere, showElsewhere, TOLD } from './elsewhere.ts'
 import { OBJECT_STATES, STANCES, type Faction, type ObjectState, type Stance } from './scene.ts'
 
@@ -43,12 +43,17 @@ export interface StoryWords {
 }
 /** What the settings of a story say about nights and the party. */
 export interface HouseRules { night: 'all' | 'rulebook'; party: number | null }
-export const HOUSE_RULES: HouseRules = { night: 'all', party: null }
+export const HOUSE_RULES: HouseRules = { night: 'all', party: 6 }
 export function houseRulesOf(definitions: readonly { data: unknown }[]): HouseRules {
   const settings = definitions.map((d) => d.data as Record<string, unknown> | null).find((d) => d?.['id'] === 'settings')
   const size = settings?.['party-size']
-  return { night: settings?.['night'] === 'rulebook' ? 'rulebook' : 'all', party: typeof size === 'number' ? size : null }
+  return { night: settings?.['night'] === 'rulebook' ? 'rulebook' : 'all', party: size === 'any' ? null : typeof size === 'number' ? size : HOUSE_RULES.party }
 }
+/** The settings of a story, as those who walk and fight ask for them. */
+export const runSettingsOf = (s: Settings): RunSettings => ({
+  sight: s.sight, backs: s.backs, ...s.noise, ambush: s.ambush, calm: s.calm, leftBehind: s['left-behind'], heroesKillable: s['heroes-killable'], held: s.held, rest: s.rest, swap: s.swap,
+  reading: s['mind-reading'], places: s['show-places'], together: s['shared-initiative'], breakage: s.breakage, party: s['party-size'] === 'any' ? null : s['party-size'],
+})
 
 /** The sides of the rules: enemies in a fight are those of another one. */
 const HEROES = 'heroes'

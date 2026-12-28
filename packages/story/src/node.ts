@@ -4,11 +4,12 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isMap, isScalar, isSeq, parseAllDocuments, type ParsedNode, type Scalar } from 'yaml'
-import { readContent, type RawDefinition, type StoryContent } from './content.ts'
+import { readContent, withGameSettings, type RawDefinition, type StoryContent } from './content.ts'
 import type { AnyHook } from './hooks.ts'
 import type { Host, Vocabulary } from './host.ts'
 import { keyOf, nameOf, PERMANENT, stamped } from './names.ts'
 import type { Problem } from './problems.ts'
+import type { GameSettings } from './schema.ts'
 import { newWorld, referenceHost, type WorldInput } from './testing.ts'
 import { parseDefinitions } from './yaml.ts'
 
@@ -31,9 +32,10 @@ export interface Project { folder: string; content: StoryContent; problems: Prob
 /**
  * Reads all YAML of a folder, "hooks" from its hooks.ts, and its host: the module that the settings name,
  * which exports "host", "casts" and, if it likes, "definitions", or the reference host with the words and casts of the settings.
+ * `game`: the settings of the game it belongs to.
  */
-export async function loadProject(folder: string): Promise<Project> {
-  const definitions = loadFolder(folder)
+export async function loadProject(folder: string, game?: GameSettings): Promise<Project> {
+  const definitions = withGameSettings(loadFolder(folder), game)
   const settings = definitions.find((d) => (d.data as { id?: string } | null)?.id === 'settings')?.data as { host?: string; vocabulary?: Partial<Vocabulary>; casts?: Record<string, WorldInput> } | undefined
   const hooks = ((await loadCode(folder, 'hooks.ts'))['hooks'] ?? []) as AnyHook[]
   let host: Host<any>

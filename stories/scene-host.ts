@@ -5,7 +5,7 @@ import { groundOf, houseRulesOf, itemsForStory, joined, prepare, sceneWorld, seq
 import type { Content } from '@fukuro/rules'
 import { hero, rulesContent } from '@fukuro/rules-data'
 import { definitionsOf } from '@fukuro/rules-data/node'
-import type { Host, RawDefinition } from '@fukuro/story'
+import { withGameSettings, type Host, type RawDefinition } from '@fukuro/story'
 import { loadFolder } from '@fukuro/story/node'
 import { gameFolder } from '../apps/studio/game-folder.ts'
 import { movementFiles } from '../apps/studio/movements-plugin.ts'
@@ -19,8 +19,9 @@ export interface SceneHost { rules: Content; host: Host<StoryWorld>; definitions
  * `parties`: heroes in place of those in the scene, such as ["fighter 1"]. The validator plays the story with each of them.
  */
 export function sceneHost(folder: string, scene: string, { parties = {}, words = {}, sequences = {} }: { parties?: Record<string, string[]>; words?: StoryWords; sequences?: Record<string, Sequence> } = {}): SceneHost {
-  const told = loadFolder(fileURLToPath(new URL('.', folder)))
-  const definitions = definitionsOf(gameFolder(fileURLToPath(new URL('../..', folder))))
+  const game = gameFolder(fileURLToPath(new URL('../..', folder)))
+  const told = withGameSettings(loadFolder(fileURLToPath(new URL('.', folder))), game.settings)
+  const definitions = definitionsOf(game)
   const rules = rulesContent(definitions, storyItems(told, rulesContent(definitions)))
   const read = (name: string): Scene => {
     const file = readScene(readFileSync(new URL(`../../scenes/${name}.yaml`, folder), 'utf8'), rules)
