@@ -11,7 +11,7 @@ import { PlaceMarks } from '../ui/Directed.tsx'
 import { Belts } from './Belts.tsx'
 import { Book } from './Book.tsx'
 import { NightOver } from './NightOver.tsx'
-import { Goods } from './Goods.tsx'
+import { GoodsWindow } from './GoodsWindow.tsx'
 import { AimCard, PointerHint } from './Hint.tsx'
 import { Foot, HeroCard, Shape } from './parts.tsx'
 import { QuestLine, QuestPointer } from './Quest.tsx'
@@ -55,7 +55,7 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
       {free && <><QuestPointer studio={studio} tale={tale} /><QuestLine studio={studio} tale={tale} /></>}
       {free && <><RoadDeck studio={studio} tale={tale} /><Foot studio={studio} /></>}
       {!talking && <Book studio={studio} />}
-      {tale.goods && <Goods studio={studio} goods={tale.goods} />}
+      {tale.goods && <GoodsWindow studio={studio} goods={tale.goods} />}
       {tale.night && <NightOver studio={studio} tale={tale} />}
       {hint && at && <AimCard studio={studio} hint={hint} id={at} />}
       {free && <PointerHint studio={studio} hint={at ? null : hint} />}

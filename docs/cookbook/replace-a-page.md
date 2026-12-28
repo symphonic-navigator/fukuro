@@ -20,7 +20,7 @@ Use this when a game should show a page of the book its own way: the companions 
    export default defineCode(() => ({ parts: [camp] }))
    ```
 
-   So far `camp`, `journal`, `map`, `bestiary`, `skills` and `spells` can be copied. The other pages follow; the command says which there are.
+   So far `camp`, `journal`, `map`, `bestiary`, `gear`, `skills` and `spells` can be copied, and the window `goods`: the bag beside a chest, somebody who has fallen, or a merchant. The others follow; the command says which there are.
 2. `pnpm dev`, press Play, press N. It looks as before, but it is yours now.
 3. Change it. The page gets everything ready-made:
 
@@ -49,11 +49,14 @@ Use this when a game should show a page of the book its own way: the companions 
    | `journal` | `quests` (open ones first, each with `text`, `objectives`, `next`), `following`, `canShow` | `follow(quest)`, `show(quest)` on the map |
    | `map` | `name`, `floors`, `floor`, `size`, `marks`, `picked`, `spot`, `feet` | `pick(mark)`, `point(x, y)`, `turnTo(floor)`, `walk()`, `follow()` |
    | `bestiary` | `groups` of creatures, `now`, `beside`, `other`, how they are sorted | `choose`, `version`, `pin`, `read`, and `turnGroup`, `turnOrder`, `turnShow` |
-
    | `skills` | `chapters` of skills, `kinds`, `kind`, `about` (facts to show), `carrying`, `onBar`, `defensive` | `take(key)` in the hand, `drag`, `mark`, `sort(kind)`, `reset()`, `done()`, `castDefensively(on)` |
    | `spells` | `book`, `slots` and `levels` (highest first), `scrolls`, `about`, `problem`, `said`, `plans` | `press(id)`, `more`, `less`, `undo()`, and for the lists `openPlans`, `take`, `keep`, `name`, `rename`, `remove` |
+   | `gear` | `places` (`side`, `thing`, `both`, `wanted`), `bag`, `near`, `numbers` (`now`, `then`), `about`, `acts`, `empty`, `together`, `asking`, `purse`, `sifting` | `press(id, how)`, `point`, `drag`, `mark`, `act(id)`, `actTogether`, `turn` and `settle` (how many), `sift`, `nextKind`, `nextOrder`, `turnAround` |
+   | `goods` | `there`, `bag`, `money`, `trades`, `counter` (null without a merchant), `about`, `marked`, `asking`, `leaving`, `sifting` | `press(id)`, `mark`, `ask(id)`, `lay(id, n)`, `together()`, `undo()`, `leave()`, `stay()`, and those of `sifting` |
 
    The bar below the page `skills` belongs to the program: it takes what is in the hand.
+
+   `goods` is no page of the book: no pennant, no `page` in `definePart`. Its frame and the button that closes it belong to the program.
 
    Each field is explained in `packages/game/src/pages.ts`, in `Pages`, and in `contract.ts`, in `PartProps`.
 4. Build it from the parts of the interface. They wear the look of the game, and keyboard, mouse and controller know them:
@@ -69,6 +72,10 @@ Use this when a game should show a page of the book its own way: the companions 
    | `Lines` | Where [lines](add-a-line-to-a-page.md) may stand: `<Lines at="camp.person" about={it.id} />` |
    | `Heading`, `Plank`, `Row`, `Choice`, `Bar`, `Glyph`, `Frame`, `Rule`, `Float` | Heading, button, row of a list, a value to change, bar, symbol, frame, line, the float of a quest that is followed |
    | `Facts` | Everything about a skill or a spell: `<Facts of={data.about} />` |
+   | `ItemTile`, `ItemCard` | A thing as a tile, and everything about it: `<ItemTile of={it} />`, `<ItemCard of={data.about} />`. More: [show-items.md](show-items.md) |
+   | `ItemPicture`, `ItemSigns` | Only the picture of a thing, and the small signs on it: marked, better, for sale |
+   | `Sieve` | Which kinds of things show, and in which order: `<Sieve of={data.sifting} orders={orders} />` |
+   | `Figure` | The hero in the round, in what is worn or tried on. For `gear` |
    | `Question`, `Choose`, `Dial`, `NameIt` | A question above everything: anything you like, one of a few things, how many, a name (with letters to pick for a controller) |
    | `Cap`, `useHand()` | A button of whatever the player holds, and what that is: `mouse`, `keys` or `pad` |
 

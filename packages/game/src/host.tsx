@@ -16,7 +16,8 @@ export interface LandProps {
 export interface PageHost {
   face(id: string, framed: boolean): ReactNode
   foot(): ReactNode
-  who(): ReactNode
+  who(keep: boolean): ReactNode
+  figure(): ReactNode
   lines(at: string, about: string): LineOnPage[]
   creature(key: string): ReactNode
   land(props: LandProps): ReactNode

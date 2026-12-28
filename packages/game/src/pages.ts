@@ -1,5 +1,6 @@
 // What each page of the book gets: data ready to be shown, and orders. Ours get exactly the same as those of a game.
 // Games are built on this: fields may be added, but not changed or removed. How a page is handed over: docs/cookbook/hand-a-page-over.md
+import type { Press } from '@fukuro/ui'
 import type { PointerEvent } from 'react'
 import type { Person } from './contract.ts'
 
@@ -162,6 +163,92 @@ export interface SpellPlan {
   /** What it would change. Nobody: they are not with you. */
   people: readonly { id: string; name: string; changes: readonly { id: string; name: string; glyph: string; color: string; /** Below 0: so many less. */ by: number }[] }[]
 }
+/** How a thing looks: the name of its picture, a glow, the sign of the spell in it, and how good it is (plain, fine, magic, great, broken). */
+export interface ThingPicture {
+  art: string
+  aura: string | null
+  sign: string | null
+  quality: string
+}
+/** A thing, for a tile: <ItemTile of={it}>. */
+export interface Thing {
+  /** Its name on this page. */
+  id: string
+  /** What it is in the rulebook: "item.longsword". */
+  base: string
+  name: string
+  /** weapons, armor, worn, usable, quest or other. */
+  kind: string
+  /** So many of it lie on top of each other. */
+  count: number
+  picture: ThingPicture
+  /** In the corner: "+1", or how many charges are left. */
+  corner: string | null
+  /** What a press does, in words. */
+  deed: string
+  /** Why it cannot go anywhere, or null. */
+  problem: string | null
+  /** It goes along with others. */
+  marked: boolean
+  /** The next merchant is shown it. */
+  forSale: boolean
+  /** Of another kind than the one that shows. */
+  out: boolean
+}
+/** Everything about a thing, for <ItemCard of={it}>. */
+export interface ThingSheet {
+  name: string
+  line: string
+  text: string
+  picture: ThingPicture
+  facts: readonly { name: string; value: string }[]
+  /** What the magic in it does. */
+  magic: readonly { name: string; text: string }[]
+  /** What it would change for the hero. Null: it is nothing to wear. */
+  changes: { title: string; all: readonly { name: string; was: string; now: string; better: boolean }[] } | null
+}
+/** Which kinds of things show and in which order, for <Sieve of={it} orders={orders}>. */
+export interface Sifting {
+  /** `there`: something of it lies here. */
+  kinds: readonly { id: string; name: string; glyph: string; there: boolean }[]
+  /** Null: all. */
+  kind: string | null
+  /** The name of the order. */
+  order: string
+  turned: boolean
+}
+export interface SiftingOrders {
+  /** Null: all kinds. */
+  sift(kind: string | null): void
+  nextKind(way: 1 | -1): void
+  nextOrder(way: 1 | -1): void
+  turnAround(): void
+}
+/** Something that can be done with a thing. */
+export interface ThingAct {
+  id: string
+  words: string
+  /** One sentence more about it, or null. */
+  note: string | null
+  problem: string | null
+  /** It can be on or off. Null: it cannot. */
+  on: boolean | null
+}
+/** Something that lies in a chest, on the shelf of a merchant, or in the bag beside it. */
+export interface Ware extends Thing {
+  /** What the button for marking does. Null: it marks. */
+  also: string | null
+  /** What it costs or brings, in words. Null: it is not for sale, or nobody trades here. */
+  price: string | null
+  /** How many can go at once. More than 1: one can ask how many. */
+  most: number
+  /** So many of it lie on the counter. */
+  laid: number
+  /** The hero would only gain by wearing it. */
+  better: boolean
+}
+/** Money before and after. `short`: there is not enough of it. */
+export interface Sum { now: string; then: string; same: boolean; short: boolean }
 /** What a page shows and what it can do, ready-made. A page that is not listed gets none of its own yet. */
 export interface Pages {
   /** What one knows of quests. `chosen` is the quest that is read. */
@@ -211,6 +298,119 @@ export interface Pages {
       follow(): void
     }
   }
+  /** What the hero wears, and what lies in the bag. What is pointed at is tried on: <Figure> wears it, and the numbers move. */
+  gear: {
+    data: {
+      /** Where something can be worn, in the order of the game. `both`: the weapon in the other hand needs this one too. `wanted`: what is being dragged could go there. */
+      places: readonly { id: string; name: string; glyph: string; side: 'left' | 'right' | 'below'; thing: Thing | null; both: boolean; wanted: boolean }[]
+      bag: readonly Thing[]
+      /** On the ground, within reach. */
+      near: readonly Thing[]
+      /** What is being dragged could go into the bag. */
+      bagWanted: boolean
+      /** What is being dragged, or null. */
+      dragged: string | null
+      sifting: Sifting
+      /** The most important numbers, and what they would become. */
+      numbers: readonly { id: string; name: string; now: string; then: string; change: 'up' | 'down' | null }[]
+      /** What is looked at: a thing, or the ID of an empty place. */
+      now: string | null
+      about: ThingSheet | null
+      /** Where that thing is, as a sentence. */
+      lies: string | null
+      /** What can be done with it. "use" puts it on, takes it off or picks it up. */
+      acts: readonly ThingAct[]
+      /** What that would cost in a fight, as a sentence. */
+      costs: string | null
+      /** An empty place that is looked at, and what in the bag would fit. `takes`: things that could go there. */
+      empty: { name: string; fits: readonly string[]; takes: readonly string[] } | null
+      /** So many are marked. */
+      marked: number
+      /** What can be done with everything that is marked, or else with what is looked at. Null: nothing. */
+      together: { title: string; words: string; acts: readonly ThingAct[] } | null
+      /** The player has asked for these. */
+      open: boolean
+      /** How many of it? */
+      asking: { name: string; n: number; most: number } | null
+      /** Null: no money and no weight here. */
+      purse: { money: string; weight: string; most: string | null } | null
+    }
+    orders: SiftingOrders & {
+      /** Looks at it, or uses it: that depends on how somebody presses. For onPress of an <ItemTile>. */
+      press(id: string, how: Press): void
+      /** The mouse comes and goes. */
+      point(id: string, on: boolean): void
+      /** Begins to drag it. Things land on elements with `place`: "bag" or "worn:" and the ID of a place. */
+      drag(id: string, from: string, event: PointerEvent): void
+      mark(id: string, on?: boolean): void
+      unmark(): void
+      /** Does one of `acts`, or of `together`. */
+      act(id: string): void
+      actTogether(id: string): void
+      openTogether(on: boolean): void
+      /** Changes how many. */
+      turn(by: number): void
+      settle(yes: boolean): void
+    }
+  }
+  /** The bag beside something else: a chest, somebody who has fallen, a merchant. It is no page of the book. */
+  goods: {
+    data: {
+      name: string
+      /** With a merchant. Things lie on the counter first then. */
+      trades: boolean
+      /** What has just become of the things, or null. */
+      note: string | null
+      /** The merchant, for <Face>. */
+      keeper: string | null
+      there: readonly Ware[]
+      bag: readonly Ware[]
+      /** Money in the chest. It is taken like everything else. */
+      money: { id: string; words: string; marked: boolean } | null
+      /** On a small screen only one side shows. */
+      side: 'there' | 'bag'
+      sifting: Sifting
+      purse: string
+      weight: { now: string; most: string | null; tooMuch: boolean }
+      /** What is looked at: a thing, or the money. */
+      now: string | null
+      about: ThingSheet | null
+      /** Something can be asked about what is looked at. */
+      canAsk: boolean
+      /** So many are marked, all on one side. */
+      marked: { side: 'there' | 'bag'; count: number }
+      canTakeAll: boolean
+      /** So many kinds of things are for sale and do not lie on the counter yet. */
+      waiting: number
+      /** Null: nobody trades here. */
+      counter: { get: string; give: string; there: readonly Ware[]; bag: readonly Ware[]; /** Who pays, and how much. */ pays: { you: boolean; words: string }; purse: Sum; empty: boolean; /** Why no hands are shaken, or null. */ problem: string | null } | null
+      canUndo: boolean
+      asking: { name: string; n: number; least: number; most: number; side: 'there' | 'bag'; /** What so many would cost. */ cost: { each: string; all: string; purse: Sum } | null } | null
+      /** The player wants to go while something lies on the counter. */
+      leaving: boolean
+    }
+    orders: SiftingOrders & {
+      face(side: 'there' | 'bag'): void
+      /** Takes it, puts it in, or lays one on the counter. */
+      press(id: string): void
+      /** This one as well. On the counter: all of it. */
+      mark(id: string, on?: boolean): void
+      ask(id: string): void
+      turn(by: number): void
+      settle(yes: boolean): void
+      /** So many of it on the counter. */
+      lay(id: string, n: number): void
+      /** All of it together: what is marked, everything there is, or the handshake. */
+      together(): void
+      forSale(id: string): void
+      /** Everything that is for sale onto the counter. */
+      layOut(): void
+      undo(): void
+      /** One step back: drops the marks, asks about a full counter, or closes. */
+      leave(): void
+      stay(): void
+    }
+  }
   /** What the hero can do, above the bar that takes it. The bar itself belongs to the program. `chosen` is the skill that is looked at. */
   skills: {
     data: {
@@ -239,7 +439,7 @@ export interface Pages {
       /** Takes it in the hand, together with everything that is marked. Lays down what was there. */
       take(key: string): void
       /** Begins to drag it. For onPointerDown. */
-      drag(key: string, event: PointerEvent<HTMLElement>): void
+      drag(key: string, event: PointerEvent): void
       mark(key: string, on?: boolean): void
       /** The bar as it was in the beginning. */
       reset(): void

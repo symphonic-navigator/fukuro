@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { parseAllDocuments } from 'yaml'
 import { Session } from '../src/game/session.ts'
 import { bookKey } from '../src/game/book.ts'
+import { waresOf } from '../src/gui/wares.ts'
 import { taleKey } from '../src/story/keys.ts'
 import { MONEY } from '../src/story/goods.ts'
 import { itemsOfStories } from '../src/story/library.ts'
@@ -339,6 +340,42 @@ describe('a thing that waits for an item', () => {
     expect(tale.game.world.objects['safe']).toBe('open')
     expect(names(tale, BAG)).not.toContain('Glass eye')
     expect(tale.aim(statue)?.do).not.toBe('use')
+  })
+})
+
+/** What the window of goods is given: as much as a window of a game. */
+const windowOf = ({ tale, session }: { tale: Tale; session: Session }) => () => waresOf({ tale, session, desk: { selected: null, chosen: null, page: null } } as never)
+describe('the window of goods', () => {
+  it('gets plain data, and its orders empty a chest', async () => {
+    const game = open()
+    await game.tale.start()
+    await while_(game.tale, game.tale.click(game.tale.hitAt({ x: 5, y: 9, height: 0 })))
+    const page = windowOf(game)
+    const { data, orders } = page()
+    expect(JSON.parse(JSON.stringify(data))).toEqual(data)
+    expect([data.name, data.trades, data.counter, data.money!.words]).toEqual(['Old box', false, null, '12 gp'])
+    orders.mark(data.money!.id)
+    orders.mark(data.there.find((it) => it.name === 'Leather Armor')!.id)
+    expect(page().data.marked).toEqual({ side: 'there', count: 2 })
+    orders.press('nowhere')
+    orders.together()
+    expect([page().data.money, page().data.there.map((it) => it.name)]).toEqual([null, ['+1 Dagger']])
+  })
+  it('says what the counter comes to', async () => {
+    const game = open()
+    await game.tale.start()
+    await click(game.tale, game.ids['smith']!)
+    await game.tale.choose(game.tale.talk!.view.options[0]!)
+    const page = windowOf(game)
+    const [sword] = page().data.there
+    expect([page().data.keeper, sword!.price, sword!.most]).toEqual([game.ids['smith'], '15 gp', 2])
+    page().orders.press(sword!.id)
+    page().orders.press(sword!.id)
+    const { data } = page()
+    expect(JSON.parse(JSON.stringify(data))).toEqual(data)
+    expect(data.counter).toMatchObject({ get: '30 gp', pays: { you: true, words: '30 gp' }, purse: { now: '40 gp', then: '10 gp', short: false }, empty: false, problem: null })
+    page().orders.together()
+    expect(page().data).toMatchObject({ purse: '10 gp', canUndo: true })
   })
 })
 
