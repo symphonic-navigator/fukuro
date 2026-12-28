@@ -398,8 +398,10 @@ describe('what holds somebody after a fight', () => {
   })
   it('runs on if the game says nothing else', () => {
     const t = play(cast)
-    const { game } = endFight(t.world, under(t, t.fight(['gob']).state, { mira: ['feature.asleep'] }), t.deps)
+    const { game } = endFight(t.world, under(t, t.fight(['gob']).state, { mira: ['feature.asleep'], pell: ['feature.frightened'] }), t.deps)
     expect(has(t, game, 'mira', 'feature.asleep')).toHaveLength(1)
+    // Nobody can play a hero on the road who runs away from everybody.
+    expect(has(t, game, 'pell', 'feature.frightened')).toEqual([])
   })
 })
 

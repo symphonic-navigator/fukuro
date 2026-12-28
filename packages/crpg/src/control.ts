@@ -1,6 +1,6 @@
 // Who is not their own master, as the player reads it: what they do, what has done it to them, and how long it lasts.
 import { look, type Content, type Control, type ControlKind, type GameState, type Instance, type World } from '@fukuro/rules'
-import { isHold } from './party.ts'
+import { endsWithFight } from './party.ts'
 
 export interface Plight {
   /** Null: nobody steers them, but every turn may bring something else. */
@@ -31,7 +31,7 @@ export const steeredBy = (state: GameState, content: Content, id: string): 'play
 /** How long something lasts, as the player reads it. `held`: whether what holds somebody ends with the fight, see the settings of a scene. */
 export function untilWords(w: World, { ends, feature }: Pick<Instance, 'ends' | 'feature'>, held: 'end' | 'run-on' = 'end'): string {
   const rounds = Math.min(...ends.flatMap((e) => (e.on === 'rounds' ? [e.left] : e.on === 'clock' ? [e.at - w.state.clock] : [])))
-  const over = w.state.encounter !== null && (ends.some((e) => e.on === 'combat-end') || (held === 'end' && isHold(w, feature)))
+  const over = w.state.encounter !== null && (ends.some((e) => e.on === 'combat-end') || endsWithFight(w, feature, held))
   if (rounds <= LONG || (rounds < Infinity && !over)) {
     if (rounds <= 1) return 'one more round'
     if (rounds <= LONG * 2) return `${rounds} more rounds`

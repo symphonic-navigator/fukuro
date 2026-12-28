@@ -1,6 +1,6 @@
 # Say what ends with a fight
 
-Use this when you write a condition that takes somebody out of a fight, or when your game wants sleep, paralysis and fear to end with the fight. Without it they run on until their time is over, as in the rulebook.
+Use this when you write a condition that takes somebody out of a fight, or when your game wants sleep, paralysis and webs to end with the fight. Without it they run on until their time is over, as in the rulebook. Fear, charm, domination and confusion always end with it, because nobody can play them on the road.
 
 ## Files
 
@@ -11,7 +11,7 @@ Use this when you write a condition that takes somebody out of a fight, or when 
 
 ## Steps
 
-1. Write the condition as always. With `held: end`, it ends with the fight if one of its rules takes away actions, and there is nothing else to say. These rules count, if they have no `when`: `can-act: false`, `can-attack: false`, `can-move: false`, `can-cast: false`, `move-only: true`, `single-action: true`. The rule `control` always counts: [take-control-away.md](take-control-away.md).
+1. Write the condition as always. With `held: end`, it ends with the fight if one of its rules takes away actions, and there is nothing else to say. These rules count, if they have no `when`: `can-act: false`, `can-attack: false`, `can-move: false`, `can-cast: false`, `move-only: true`, `single-action: true`. The rule `control` always counts, whatever `held` says: [take-control-away.md](take-control-away.md).
 
    <!-- from: packages/rules-data/content/conditions/webbed.yaml -->
    ```yaml

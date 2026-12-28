@@ -281,7 +281,7 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
     const left = outcome === 'fled' ? party.filter((id) => w.state.creatures[id] && !gone.includes(id) && !w.creature(id).dead && (w.hp(id) < 1 || w.has(id, 'feature.collapsed'))) : []
     if (leftBehind === 'dead') for (const id of left) w.creature(id).dead = true
     helpUp(w, party)
-    if (held === 'end') freeAll(w, party)
+    freeAll(w, party, held)
     if (leftBehind === 'captured') for (const id of left) leaveParty(w, id)
     for (const [id, side] of Object.entries(brawl?.sides ?? {})) if (w.state.creatures[id] && !party.includes(id) && !isLost(w.state, id)) w.creature(id).side = side
     w.state.pending = null

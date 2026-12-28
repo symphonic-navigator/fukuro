@@ -161,7 +161,7 @@ export interface RunSettings {
   leftBehind: 'carried' | 'captured' | 'dead'
   /** Whether a fight can kill somebody of the party. Otherwise they fall, and get up after it with an injury. */
   heroesKillable: boolean
-  /** Fear, sleep, paralysis and whatever else holds somebody of the party: ends with the fight, or runs on until its time is over. */
+  /** Sleep, paralysis and whatever else holds somebody of the party: ends with the fight, or runs on until its time is over. What takes away their will always ends with it. */
   held: 'end' | 'run-on'
   /** Where the party can rest, and where the player chooses who comes along. A scene can say otherwise. */
   rest: Whereabouts

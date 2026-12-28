@@ -42,9 +42,13 @@ export function isHold(w: World, feature: string): boolean {
   const { kind, tags, rules } = w.content.feature(feature)
   return kind === 'condition' && !tags.includes('lasting') && (tags.some((t) => HOLDING.includes(t)) || rules.some((r) => (r.rule === 'control' && r.set !== 'own') || (r.when === undefined && r.set !== undefined && HOLDS[r.rule] === r.set)))
 }
-/** After a fight: nobody has to wait until fear, sleep or a web is over. Only what would end by itself is ended. */
-export function freeAll(w: World, ids: readonly string[]): void {
-  w.removeWhere((ends, { bearer, feature }) => ends.on !== 'rest' && bearer.kind === 'creature' && ids.includes(bearer.id) && isHold(w, feature), 'the fight is over')
+/** A foreign will, confusion or fear: somebody else moves them. Nobody can play that on the road. */
+const isGrip = (w: World, feature: string): boolean => { const { tags, rules } = w.content.feature(feature); return tags.some((t) => HOLDING.includes(t)) || rules.some((r) => r.rule === 'control' && r.set !== 'own') }
+/** Whether a condition is over when the fight is. `held`: "end" is everything that takes hold of somebody, "run-on" only what takes away their will. */
+export const endsWithFight = (w: World, feature: string, held: 'end' | 'run-on'): boolean => isHold(w, feature) && (held === 'end' || isGrip(w, feature))
+/** After a fight, for those who were in it. Only what would end by itself is ended. */
+export function freeAll(w: World, ids: readonly string[], held: 'end' | 'run-on' = 'end'): void {
+  w.removeWhere((ends, { bearer, feature }) => ends.on !== 'rest' && bearer.kind === 'creature' && ids.includes(bearer.id) && endsWithFight(w, feature, held), 'the fight is over')
 }
 /** What it does stands in the content. */
 export const INJURED = 'feature.injured'

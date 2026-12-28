@@ -20,12 +20,12 @@ Use this to say once, for a whole game, how strict or mild it is: whether fights
    # game.yaml
    settings:
      heroes-killable: false      # only the story lets heroes die
-     held: end                   # sleep and fear are over when the fight is
+     held: end                   # sleep and webs are over when the fight is
      party-size: any             # everybody comes along
      noise: { sneaking: 20 }     # the other distances stay as they are
    ```
 
-2. Leave out the rest. The defaults are those of the rulebook and of the computer games that follow it: fights kill, conditions run on, six come along, a night heals everything.
+2. Leave out the rest. The defaults are those of the rulebook and of the computer games that follow it: fights kill, sleep and webs run on, six come along, a night heals everything.
 3. Is one story different? Say only that in its `settings.yaml`. The order is: scene, story, game, default. In groups such as `noise` and `trade` each line counts for itself.
 4. A new switch for all games: add it to `SettingsSchema`, with a comment that begins "For the game:" and a default as in the rulebook. If it is about walking or fighting, add it to `RunSettings` and `runSettingsOf` too. Then run `pnpm reference`.
 
