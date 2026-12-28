@@ -120,10 +120,8 @@ function Transcript({ tale }: { tale: Tale }) {
     tale.readOn = more ? () => { const it = ref.current!; it.scrollBy({ top: it.clientHeight - 50 }) } : null
     return () => { tale.readOn = null }
   }, [tale, more])
-  const known = useRef(0)
   useEffect(() => {
-    const fresh = lines[known.current]?.id
-    known.current = lines.length
+    const fresh = tale.firstUnread()?.id
     // Down to the newest, but never past its beginning. Another size of the window or the letters moves it again.
     const show = () => {
       const it = ref.current!
@@ -135,7 +133,7 @@ function Transcript({ tale }: { tale: Tale }) {
     const watch = new ResizeObserver(show)
     watch.observe(ref.current!)
     return () => watch.disconnect()
-  }, [lines.length])
+  }, [tale, lines.length])
   return (
     <>
       <div className="g-lines" ref={ref} role="log" aria-live="polite" onScroll={look}>
