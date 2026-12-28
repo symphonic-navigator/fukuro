@@ -207,6 +207,7 @@ const Breaks = z.strictObject({
   /** What happens then, around it. */
   action: z.string().optional(),
 })
+const Share = z.number().min(0).max(1)
 /** Something with a state: it can be used, and the state is saved with the game. */
 export const SceneObjectSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('door'), ...Thing, asset: z.string().default('door.oak'), from: Where, to: Where, thickness: z.number().min(0.2).max(3).default(0.4), state: z.enum(DOOR_STATES).default('closed') }),
@@ -215,8 +216,12 @@ export const SceneObjectSchema = z.discriminatedUnion('kind', [
     kind: z.literal('chest'), ...Thing, asset: z.string().default('prop.chest'), at: Where, turn: z.number().default(0), state: z.enum(DOOR_STATES).default('closed'),
     /** Opens what the party has at home: every such chest is the same one. */
     stash: z.boolean().default(false),
-    /** What lies in it at the beginning. */
-    items: z.array(ItemSpecSchema).default([]),
+    /** What lies in it at the beginning. `breakage`: how likely this one breaks if the chest is smashed, 0 to 1. */
+    items: z.array(ItemSpecSchema.extend({ breakage: Share.optional() })).default([]),
+    /** The same for everything in it, coins included. Without it the settings of the story decide. */
+    breakage: Share.optional(),
+    /** What it stands if somebody strikes it while it is locked. The numbers of a wooden chest. false: nobody can. */
+    breaks: z.union([z.literal(false), z.strictObject({ hp: z.number().positive().default(15), hardness: z.number().min(0).default(5) })]).default({ hp: 15, hardness: 5 }),
     /** In gold pieces. */
     money: z.number().min(0).default(0),
     /** The key of a secret. Nobody sees the chest before the heroes have found that. */
