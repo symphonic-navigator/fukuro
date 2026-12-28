@@ -68,4 +68,5 @@ Use this when a button should do something new, or when a new page or dialog nee
 - A button means the same everywhere: A does, B goes back, X is the second deed, Y ends or sends off, on the cross down sneaks, left points and the rest goes to the row of skills, shoulders turn pages, triggers go from hero to hero, and held they open a wheel: left the party, right the menu. Don't break that for a single screen.
 - `run` and `hold` on the same button must not harm each other: whoever lets go too early gets `run`.
 - The tables are built anew in every frame. Keep them free of slow work.
+- A list that can run empty needs something the light can stay on, as `data-bare` in `gui/Goods.tsx`. Otherwise it jumps to the closest button, and the next A does something nobody meant.
 - Two buttons with the same `data-ui-key` in one window: the last one in the markup wins.

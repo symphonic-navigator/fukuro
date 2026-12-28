@@ -38,7 +38,7 @@ Use this when there shall be something to take: a chest, money and things on an 
    - { key: g1, monster: creature.goblin, at: [9, 17], money: 3, loot: [{ item: item.potion-of-cure-light-wounds }] }
    ```
 
-   Whoever has fallen lies there with a mark. A bag: there is something to get. **empty**: there never was anything. **looted**: the party has been through it. One click opens everything within two squares as one list.
+   Whoever has fallen lies there with a mark. A bag: there is something to get. **empty**: there never was anything. **looted**: the party has been through it. One click opens everything within two squares as one list. Money lies in it as the first tile, and Y on the controller takes all of it, money included.
 
 4. A story hears of it once per body, with the character, or the key of a creature the story does not know:
 

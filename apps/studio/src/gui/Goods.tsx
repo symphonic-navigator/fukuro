@@ -10,6 +10,8 @@ import { KIND_GLYPHS } from './GearPage.tsx'
 import { Foot } from './parts.tsx'
 
 const likeOf = ({ spec: { item, ...rest } }: Line): ItemLike => ({ base: item, ...rest })
+/** Money lies there like everything else, so that a controller reaches it too. */
+const MONEY = 'goods:there:money'
 export const lineKey = (side: Side, line: Line) => `goods:${side}:${line.entry ?? ''}:${line.key}`
 const pounds = (n: number) => `${Math.round(n * 10) / 10} lb`
 
@@ -35,17 +37,16 @@ export function Goods({ studio, goods }: { studio: Studio; goods: Counter }) {
                     {found.line.does && found.line.most > 1 && (shop ? <button type="button" className="btn" data-ui-key="rs" title={coins((found.line.price ?? 0) * found.line.most)} onClick={() => goods.press(found.side, found.line, found.line.most)}>{found.line.does} {found.line.most}</button> : <button type="button" className="btn" data-ui-key="rs" onClick={() => goods.press(found.side, found.line, 1)}>Only one</button>)}
                   </div>
                 </ItemCard>
+                : goods.there > 0 && desk.chosen === MONEY ? <><h3>{coins(goods.there)}</h3><p className="g-soft">It goes into the purse. Money weighs nothing.</p></>
                 : <p className="g-soft">{studio.pad.active ? 'Go to something' : 'Point at something'} to see what it does, and what it would change.</p>}
             </div>
             <div className="g-deal">
-              {goods.there > 0 && <p><span>Money in there</span><b>{coins(goods.there)}</b></p>}
               <p><span>In the purse</span><b>{goods.money}</b></p>
               <p><span>The bag</span><b data-bad={share >= 1 || undefined}>{pounds(weight.now)}{weight.most === null ? '' : ` of ${pounds(weight.most)}`}</b></p>
               {weight.most !== null && <Bar value={share} color={share >= 1 ? 'var(--bad)' : undefined} />}
               <div className="g-acts" data-ui-skip={studio.pad.active || undefined}>
-                {goods.there > 0 && <button type="button" className="btn" onClick={() => goods.takeMoney()}>Take the money</button>}
                 {shop && <button type="button" className="btn" disabled={!goods.canUndo} title="Takes the last deal back (Z)" onClick={() => goods.undo()}>Undo</button>}
-                {beside.kind === 'containers' && <Plank disabled={!goods.canTakeAll} title="Everything, as long as it fits" onClick={() => goods.takeAll()}>Take all</Plank>}
+                {beside.kind === 'containers' && <Plank disabled={!goods.canTakeAll} title="Everything, as long as it fits" onClick={() => goods.takeAll()}>{goods.canTakeAll && <Cap name="y" type={studio.pad.type} />}Take all</Plank>}
                 <button type="button" className="btn" onClick={() => goods.close()}>{shop ? 'Leave' : 'Close'}</button>
               </div>
             </div>
@@ -65,6 +66,10 @@ function Shelf({ studio, goods, side, title, empty }: { studio: Studio; goods: C
   const lines = goods.lines(side)
   const shop = goods.beside.kind === 'shop'
   const { type } = studio.pad
+  const money = side === 'there' ? goods.there : 0
+  const bare = lines.length === 0 && money === 0
+  // The light always begins on the other side, even if nothing is left there: otherwise A would put in what the player already has.
+  const start = (first: boolean) => (side === 'there' && first ? '' : undefined)
   return (
     <section className="g-shelf" data-side={side} aria-label={title}>
       <header data-ui-skip>
@@ -77,13 +82,21 @@ function Shelf({ studio, goods, side, title, empty }: { studio: Studio; goods: C
         <button type="button" tabIndex={-1} data-on={filter === null || undefined} onClick={() => goods.look(side, { filter: null })}>All</button>
         {CATEGORIES.map((c) => <button key={c.id} type="button" tabIndex={-1} data-on={filter === c.id || undefined} disabled={!filled.has(c.id) && filter !== c.id} title={c.name} aria-label={c.name} onClick={() => goods.look(side, { filter: filter === c.id ? null : c.id })}><Glyph name={KIND_GLYPHS[c.id]} size={22} /></button>)}
       </div>
-      {lines.length === 0 && <p className="g-none">{filter === null ? empty : 'Nothing of this kind.'}</p>}
+      {bare && <p className="g-none">{filter === null ? empty : 'Nothing of this kind.'}</p>}
       <div className="g-tiles goods-list" role="list">
+        {bare && <button type="button" role="listitem" className="g-priced" data-bare data-about="" data-deed="" data-ui-start={start(true)} tabIndex={-1} aria-label={filter === null ? empty : 'Nothing of this kind.'}><Frame kind="slot" as="span" /></button>}
+        {money > 0 && (
+          <button type="button" role="listitem" className="g-priced" data-about={MONEY} data-deed="Take" data-ui-start={start(true)} data-on={desk.chosen === MONEY || undefined} aria-label={`Money, ${coins(money)}`}
+            onPointerEnter={(e) => { if (e.pointerType !== 'touch' && !studio.pad.active) desk.choose(MONEY) }} onClick={() => goods.takeMoney()}>
+            <Frame kind="slot" as="span"><ItemIcon art="coins" size="80%" /></Frame>
+            <b>{coins(money)}</b>
+          </button>
+        )}
         {lines.map((line, i) => {
           const item = likeOf(line)
           const key = lineKey(side, line)
           return (
-            <button key={`${line.entry ?? ''}${line.key}`} type="button" role="listitem" className="g-priced" data-about={key} data-deed={line.does ?? ''} data-ui-start={side === (shop || goods.beside.kind === 'containers' ? 'there' : 'bag') && i === 0 ? '' : undefined} data-on={desk.chosen === key || undefined} aria-disabled={line.does === null || undefined} title={line.because ?? undefined} aria-label={`${line.name}${line.count > 1 && line.left !== null ? `, ${line.count} of them` : ''}${line.price === null ? '' : `, ${coins(line.price)}`}`}
+            <button key={`${line.entry ?? ''}${line.key}`} type="button" role="listitem" className="g-priced" data-about={key} data-deed={line.does ?? ''} data-ui-start={start(i === 0 && money === 0)} data-on={desk.chosen === key || undefined} aria-disabled={line.does === null || undefined} title={line.because ?? undefined} aria-label={`${line.name}${line.count > 1 && line.left !== null ? `, ${line.count} of them` : ''}${line.price === null ? '' : `, ${coins(line.price)}`}`}
               onPointerEnter={(e) => { if (e.pointerType !== 'touch' && !studio.pad.active) desk.choose(key) }} onClick={(e) => goods.press(side, line, e.shiftKey ? line.most : line.one)}>
               <Frame kind="slot" as="span" data-quality={qualityOf(item, content)}><ItemIcon art={artOf(item.base, content)} aura={auraOf(item)} size="80%" />{line.count > 1 && line.left !== null && <em>{line.count}</em>}</Frame>
               {shop && <b>{line.price === null ? '–' : coins(line.price)}</b>}
