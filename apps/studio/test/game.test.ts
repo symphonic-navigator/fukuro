@@ -232,3 +232,21 @@ test('a coward without a way out begs, and the player decides', async () => {
   expect(session.real.state.encounter!.winner).toBe('heroes')
   expect(session.real.log.map((l) => l.text).join('\n')).toMatch(/begs for mercy, and is spared/)
 })
+
+test('whoever tries out a fight says what the next roll of the party shows', async () => {
+  const screen = new Quiet()
+  const thrown: { who: string; natural: number }[] = []
+  Object.assign(screen, { roll: async (...lanes: { who: string; natural: number }[][]) => { thrown.push(...lanes.flat()) } })
+  const s = scene({ creatures: [{ key: 'a', hero: hero('fighter', 3), at: [7, 4] }, { key: 'c', monster: 'creature.goblin', at: [8, 4] }].map((c) => ({ ...c, controller: 'player' })) } as never)
+  const prepared = prepare(s, content, { seed: 4 })
+  const begun = begin(s, prepared, content, footprint)
+  if (!begun.ok) throw new Error(begun.reason)
+  const session = new Session(content, screen, { scene: s, ids: prepared.ids, state: begun.state })
+  await session.start()
+  const acting = () => currentActor(session.snapshot.state.encounter!)!
+  const { a, c } = prepared.ids as { a: string; c: string }
+  while (acting() !== a) await session.order({ type: 'end-turn', actor: acting() })
+  expect(session.arrange(1)).toBeNull()
+  await session.order({ type: 'attack', actor: a, target: c })
+  expect([session.snapshot.notice, thrown.find((t) => t.who === a)?.natural, session.snapshot.state.arranged]).toEqual([null, 1, undefined])
+})
