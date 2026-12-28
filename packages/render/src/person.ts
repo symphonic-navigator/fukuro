@@ -1,7 +1,7 @@
 // People made of one body. The body, clothes and hair come from `@fukuro/body` as numbers; here they get bones, pictures, colors and a light.
-import { bonesOf, BodyShaper, Follower, LOOSE, placed, settle, slacken, type BodyFile, type BodyInfo, type Shape, type Slice, type Surface, type Turn, type Turns, type Vec, type WornInfo } from '@fukuro/body'
-import { Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardNodeMaterial, NoColorSpace, QuaternionKeyframeTrack, Skeleton, SkinnedMesh, SRGBColorSpace, Texture, Vector3, VectorKeyframeTrack, type Interpolant, type Node, type Object3D } from 'three/webgpu'
-import { abs, attribute, dot, float, max, min, mix, normalMap, normalView, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl'
+import { bonesOf, BodyShaper, Follower, HEAD, LOOSE, placed, settle, slacken, stoop, type BodyFile, type BodyInfo, type Shape, type Slice, type Surface, type Turn, type Turns, type Vec, type WornInfo } from '@fukuro/body'
+import { Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardNodeMaterial, NoColorSpace, QuaternionKeyframeTrack, RepeatWrapping, Skeleton, SkinnedMesh, SRGBColorSpace, Texture, Vector3, VectorKeyframeTrack, type Interpolant, type Node, type Object3D } from 'three/webgpu'
+import { abs, atan, attribute, cos, cross, dFdx, dFdy, dot, equal, float, inverseSqrt, max, min, mix, normalMap, normalView, positionView, select, sin, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl'
 import type { Figure } from './catalog.ts'
 import { figureGlow, modelFigure, upright, type Dress, type Model, type ModelInfo, type Sampled } from './model.ts'
 import { dissolving } from './shared.ts'
@@ -31,16 +31,20 @@ async function pictureOf(file: BodyFile, slice: Slice, color: boolean): Promise<
 // ---- colors ----
 
 /** Colors of one figure. They are told to the shader for each figure, so everybody shares the same materials. */
-export interface PersonColors { skin: string; eyes: string; hair: string; /** First and second color of the clothes. */ main: string; second: string }
-interface Paint { skin: Vector3; eyes: Vector3; brow: Vector3; hair: Vector3; main: Vector3; second: Vector3; blink: number }
+export interface PersonColors { skin: string; /** The left eye, and the right one too unless `otherEye` says otherwise. */ eyes: string; otherEye?: string; hair: string; /** First and second color of the clothes. */ main: string; second: string }
+/** What the inside of an eye can look like. The first is what most people have. */
+export const IRISES = ['plain', 'rays', 'ringed', 'sunburst', 'glowing'] as const
+export const PUPILS = ['round', 'cat', 'goat', 'star', 'veiled'] as const
+interface Paint { skin: Vector3; eyes: Vector3; otherEye: Vector3; /** Number of the iris, number of the pupil, and how bare of make-up the face is. */ gaze: Vector3; /** Age and freckles from 0 to 1, and how much shaved hair shows. */ signs: Vector3; brow: Vector3; hair: Vector3; main: Vector3; second: Vector3; blink: number }
 const plain = new Vector3(0.5, 0.5, 0.5)
 const told = (key: Exclude<keyof Paint, 'blink'>) => uniform(new Vector3()).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.[key] ?? plain)
-const PAINT = { skin: told('skin'), eyes: told('eyes'), brow: told('brow'), hair: told('hair'), main: told('main'), second: told('second') }
+const PAINT = { skin: told('skin'), eyes: told('eyes'), otherEye: told('otherEye'), gaze: told('gaze'), signs: told('signs'), brow: told('brow'), hair: told('hair'), main: told('main'), second: told('second') }
 const blink = uniform(0).onObjectUpdate(({ object }) => (object?.userData['paint'] as Paint | undefined)?.blink ?? 0)
 /** A color of the list as it looks on a figure: pictures already have their own light and shade. */
 const shade = (color: string, share: number) => { const { r, g, b } = new Color(color); return new Vector3(r, g, b).multiplyScalar(share) }
-function paintOf({ skin, eyes, hair, main, second }: PersonColors): Paint {
-  return { skin: shade(skin, 0.6), eyes: shade(eyes, 0.62), brow: shade(hair, 0.5).lerp(shade('#1a0d08', 1), 0.3), hair: shade(hair, 0.85), main: shade(main, 0.7), second: shade(second, 0.7), blink: 0 }
+function paintOf({ skin, eyes, otherEye = eyes, hair, main, second }: PersonColors, { iris = 'plain', pupil = 'round' }: { iris?: string; pupil?: string }, bare: number, signs: Vector3): Paint {
+  const number = (list: readonly string[], name: string) => Math.max(0, list.indexOf(name))
+  return { signs, gaze: new Vector3(number(IRISES, iris), number(PUPILS, pupil), bare), otherEye: shade(otherEye, 1), skin: shade(skin, 0.6), eyes: shade(eyes, 1), brow: shade(hair, 0.5).lerp(shade('#1a0d08', 1), 0.3), hair: shade(hair, 0.85), main: shade(main, 0.7), second: shade(second, 0.7), blink: 0 }
 }
 
 // ---- materials ----
@@ -49,8 +53,54 @@ const fixed = ([r, g, b]: Vec) => vec3(r, g, b)
 const bright = (color: Node<'vec3'>) => dot(color, vec3(1 / 3))
 const third = ([r, g, b]: Vec) => Math.max(0.004, (r + g + b) / 3)
 
+/** 1 below `from`, 0 above `to`. */
+const fall = (from: number, to: number, x: Node<'float'>) => float(1).sub(smoothstep(from, to, x))
+/** The iris of an eye with its pupil and the light in it. It is drawn, so that it stays sharp from as near as one likes. `at` is the place on the eye: 1 is the edge of the iris. `side` is 1 for the left eye. */
+function gazeOf(at: Node<'vec2'>, side: Node<'float'>, color: Node<'vec3'>): { color: Node<'vec3'>; inside: Node<'float'>; glow: Node<'float'> } {
+  const far = at.length().toVar()
+  const angle = atan(at.y, at.x)
+  const [kind, hole] = [PAINT.gaze.x, PAINT.gaze.y]
+  const is = (which: Node<'float'>, n: number) => select(equal(which, float(n)), float(1), float(0))
+  const [rays, ringed, sunburst, glowing] = [is(kind, 1), is(kind, 2), is(kind, 3), is(kind, 4)]
+  // Fibers run from the pupil outward, in three widths that never meet at the same places.
+  const fibers = sin(angle.mul(17).add(sin(angle.mul(5)).mul(1.3))).mul(0.5).add(sin(angle.mul(31).add(far.mul(5))).mul(0.3)).add(sin(angle.mul(53).sub(far.mul(3))).mul(0.2))
+  const strong = mix(float(0.13), float(0.42), max(rays, sunburst.mul(0.6)))
+  // Light falls in from above and gathers below.
+  const gather = fall(-0.85, 0.75, at.y).mul(1.05).add(0.32)
+  let result: Node<'vec3'> = color.mul(gather).mul(fibers.mul(strong).mul(smoothstep(0.2, 0.5, far)).add(1))
+  result = mix(result, vec3(0.75, 0.36, 0.05).mul(gather).mul(fibers.mul(0.3).add(1)), sunburst.mul(fall(0.42, 0.72, far.add(fibers.mul(0.09)))))
+  result = mix(result, result.mul(0.16), smoothstep(mix(float(0.8), float(0.6), ringed), mix(float(1), float(0.74), ringed), far))
+  result = mix(result, color.mul(1.7).add(0.06), glowing.mul(fall(0.35, 0.95, far)))
+  // How far a place is from the pupil, below 1 in it.
+  const [wide, high] = [abs(at.x), abs(at.y)]
+  const round = far.div(0.4)
+  const cat = wide.div(max(float(0.21).mul(float(1).sub(high.mul(high).div(0.72))), 0.001))
+  const goat = max(wide.div(0.62), high.div(0.2)).mul(0.6).add(vec2(wide.div(0.62), high.div(0.2)).length().mul(0.4))
+  const star = far.div(float(0.3).add(cos(angle.mul(4)).mul(0.5).add(0.5).pow(3).mul(0.34)))
+  const from = select(equal(hole, float(1)), cat, select(equal(hole, float(2)), goat, select(equal(hole, float(3)), star, round)))
+  const veiled = is(hole, 4)
+  result = mix(result, vec3(0.006, 0.005, 0.007), fall(0.94, 1.14, from).mul(float(1).sub(veiled)))
+  result = mix(result, mix(color, vec3(0.62, 0.66, 0.68), 0.72).mul(gather.mul(0.5).add(0.5)), veiled.mul(fall(0.5, 1, far).mul(0.35).add(0.6)))
+  // The light is on the same side of both eyes. A small one answers it from below.
+  const spark = (x: number, y: number, r: number) => fall(r * 0.55, r, vec2(at.x.mul(side).sub(x), at.y.sub(y)).length())
+  result = mix(result, vec3(0.92, 0.95, 1), spark(-0.26, 0.36, 0.23).mul(mix(float(0.92), float(0.35), veiled)))
+  result = mix(result, vec3(0.8, 0.86, 0.92), spark(0.3, -0.42, 0.13).mul(0.3))
+  return { color: result, inside: fall(0.94, 1.04, far), glow: glowing.mul(fall(0.3, 1, far)) }
+}
+
+/** Bends a normal as a picture says that is not laid out like the others: `place` is where it is read, and red and green of `bent` point along its two directions. */
+function bend(normal: Node<'vec3'>, place: Node<'vec2'>, bent: Node<'vec2'>): Node<'vec3'> {
+  const [across, down] = [dFdx(positionView), dFdy(positionView)]
+  const [a, b] = [dFdx(place), dFdy(place)]
+  const [q, p] = [cross(down, normalView), cross(normalView, across)]
+  const [t, s] = [q.mul(a.x).add(p.mul(b.x)).toVar(), q.mul(a.y).add(p.mul(b.y)).toVar()]
+  const size = inverseSqrt(max(max(dot(t, t), dot(s, s)), 1e-20))
+  return normal.add(t.mul(bent.x).add(s.mul(bent.y)).mul(size))
+}
+
 /** Skin, eyes, brows and what is worn below everything. Woman and man are mixed point by point. */
-function skinOf(pictures: Record<keyof BodyInfo['pictures'], Texture>, usual: BodyInfo['usual']): MeshStandardNodeMaterial {
+type SkinPictures = Record<keyof Pick<BodyInfo['pictures'], 'womanColor' | 'manColor' | 'womanNormal' | 'manNormal' | 'cloth' | 'face'>, Texture> & Partial<Record<'wrinkles' | 'marks', Texture>>
+function skinOf(pictures: SkinPictures, usual: BodyInfo['usual']): MeshStandardNodeMaterial {
   const material = new MeshStandardNodeMaterial({ metalness: 0 })
   const man = attribute<'float'>('man', 'float')
   const both = (a: Node<'vec3'>, b: Node<'vec3'>) => mix(a, b, man)
@@ -59,15 +109,38 @@ function skinOf(pictures: Record<keyof BodyInfo['pictures'], Texture>, usual: Bo
   const mean = (part: keyof BodyInfo['usual']['woman']) => both(fixed(usual.woman[part]), fixed(usual.man[part]))
   // How much lighter, darker or redder than usual a place is stays; what is usual changes.
   const own = color.div(mean('skin'))
-  let result: Node<'vec3'> = mix(own, vec3(dot(own, vec3(0.3, 0.5, 0.2))), 0.12).mul(PAINT.skin)
+  const rest = attribute<'vec3'>('rest', 'vec3')
+  // The pictures have red lips, red cheeks and dark lids. Without them everything is nearer to the usual skin, and a little red is left.
+  const bare = PAINT.gaze.z.mul(smoothstep(HEAD.bottom, HEAD.bottom + 0.05, rest.y))
+  const plainer = mix(own, vec3(dot(own, vec3(0.2, 0.6, 0.2))).pow(0.6).mul(vec3(1.02, 0.96, 0.95)), bare.mul(0.78))
+  let result: Node<'vec3'> = mix(plainer, vec3(dot(plainer, vec3(0.3, 0.5, 0.2))), 0.12).mul(PAINT.skin)
+  // Around the head, for what is drawn on it. The picture of the woman and that of the man share it, because their points are the same.
+  const wrapped = vec2(atan(rest.x, rest.z.sub(HEAD.middle)).div(Math.PI * 2).add(0.5), float(HEAD.top).sub(rest.y).div(HEAD.top - HEAD.bottom))
+  const upon = smoothstep(HEAD.bottom, HEAD.bottom + 0.03, rest.y)
+  const [age, freckled, shaved] = [PAINT.signs.x, PAINT.signs.y, PAINT.signs.z]
+  const wrinkled = pictures.wrinkles && texture(pictures.wrinkles, wrapped).rgb.toVar()
+  if (pictures.marks && wrinkled) {
+    const marks = texture(pictures.marks, wrapped).rgb.mul(upon).toVar()
+    // The blush of the young goes, and the skin gets a little grey and uneven.
+    result = mix(result, vec3(dot(result, vec3(0.36, 0.5, 0.14))).mul(vec3(1.06, 0.98, 0.9)), age.mul(0.24))
+    result = result.mul(mix(vec3(1), vec3(0.66, 0.5, 0.43), marks.g.mul(age).mul(0.75)))
+    result = result.mul(mix(vec3(1), vec3(0.6, 0.42, 0.36), wrinkled.b.mul(upon).mul(age).mul(0.62)))
+    result = result.mul(mix(vec3(1), vec3(0.6, 0.38, 0.25), marks.r.mul(freckled).mul(0.85)))
+    // Ears stand out of the shaved side, and nothing grows on them.
+    const skull = fall(0.0795, 0.0835, abs(rest.x)).max(step(1.6, rest.y))
+    result = mix(result, mix(PAINT.brow.mul(0.8), result, 0.18), marks.b.mul(shaved).mul(skull).mul(0.95))
+  }
   result = mix(result, min(color.div(mean('brow')), vec3(1.5)).mul(PAINT.brow), mix(face.r, face.g, man))
-  const iris = min(dot(color.div(mean('iris')), vec3(0.35, 0.45, 0.2)), 2.4)
-  result = mix(result, mix(color, PAINT.eyes.mul(iris), face.b), cloth.b)
+  // The white of the eye comes from the picture, without the iris that is painted there.
+  const left = step(0, rest.x)
+  const side = left.mul(2).sub(1)
+  const white = mix(color, vec3(0.62, 0.58, 0.55).mul(fall(1.584, 1.594, rest.y).mul(0.5).add(0.5)), face.b)
+  const gaze = gazeOf(vec2(abs(rest.x).sub(0.0372), rest.y.sub(1.5787)).div(0.0094).toVar(), side, mix(PAINT.otherEye, PAINT.eyes, left))
+  result = mix(result, mix(white, gaze.color, gaze.inside.mul(smoothstep(0.2, 0.6, cloth.b))), cloth.b)
   const covered = mix(cloth.r, cloth.g, man)
   result = mix(result, min(color.div(0.276), vec3(1.4)).mul(0.32), covered)
 
   // Lids are drawn, not modelled: an ellipse on each eye, in the coordinates of the body in the file, so they stay where the eyes are whatever the sliders do.
-  const rest = attribute<'vec3'>('rest', 'vec3')
   const from = vec2(abs(rest.x), rest.y).sub(vec2(0.0395, 1.579))
   const q = vec2(from.x, from.y.sub(from.x.mul(0.14))).div(vec2(0.0232, 0.0128)).toVar()
   const [far, across] = [dot(q, q), q.x.mul(q.x)]
@@ -81,8 +154,9 @@ function skinOf(pictures: Record<keyof BodyInfo['pictures'], Texture>, usual: Bo
 
   material.colorNode = result
   material.roughnessNode = mix(mix(float(0.6), float(0.9), covered), float(0.1), cloth.b.mul(float(1).sub(lid)))
-  material.normalNode = mix(normalMap(both(texture(pictures.womanNormal).rgb, texture(pictures.manNormal).rgb)), normalView, lid).normalize()
-  material.emissiveNode = figureGlow(result)
+  const smooth = mix(normalMap(both(texture(pictures.womanNormal).rgb, texture(pictures.manNormal).rgb)), normalView, lid)
+  material.normalNode = (wrinkled ? bend(smooth, wrapped, wrinkled.rg.sub(0.5).mul(2.6).mul(age).mul(upon).mul(float(1).sub(cloth.b))) : smooth).normalize()
+  material.emissiveNode = figureGlow(result).add(gaze.color.mul(gaze.glow).mul(gaze.inside).mul(cloth.b).mul(float(1).sub(lid)).mul(1.6))
   material.userData['shared'] = true
   return dissolving(material)
 }
@@ -131,7 +205,7 @@ function cutOf(file: BodyFile, triangles: ArrayLike<number>): Cut {
     bones: Uint16Array.from(corners.flatMap((c) => [0, 1, 2, 3].map((k) => bones[point[c]! * 4 + k]!))), weights: Uint8Array.from(corners.flatMap((c) => [0, 1, 2, 3].map((k) => weights[point[c]! * 4 + k]!))),
   }
 }
-interface Worn { follower: Follower; material: MeshStandardNodeMaterial; cuts: Partial<Record<Detail, Cut>> }
+interface Worn { /** How much shaved hair shows beside this one, 0 to 1. */ shaved: number; follower: Follower; material: MeshStandardNodeMaterial; cuts: Partial<Record<Detail, Cut>> }
 /** Everything that people have in common: the body, and the clothes and hair somebody wears. */
 export class Wardrobe {
   readonly shaper: BodyShaper
@@ -157,15 +231,17 @@ export class Wardrobe {
   static async open(file: BodyFile<BodyInfo>): Promise<Wardrobe> {
     const { pictures, usual } = file.info
     const names = Object.keys(pictures) as (keyof typeof pictures)[]
-    const all = await Promise.all(names.map((name) => pictureOf(file, pictures[name], name.endsWith('Color'))))
-    return new Wardrobe(file, skinOf(Object.fromEntries(names.map((name, i) => [name, all[i]!])) as Record<keyof typeof pictures, Texture>, usual))
+    const all = await Promise.all(names.map((name) => pictureOf(file, pictures[name]!, name.endsWith('Color'))))
+    // These go all the way around the head.
+    names.forEach((name, i) => { if (name === 'wrinkles' || name === 'marks') all[i]!.wrapS = RepeatWrapping })
+    return new Wardrobe(file, skinOf(Object.fromEntries(names.map((name, i) => [name, all[i]!])) as SkinPictures, usual))
   }
   has(name: string): boolean { return this.#worn.has(name) }
   async add(file: BodyFile<WornInfo>): Promise<void> {
     const { info } = file
     const { color, normal, mask, metal } = info.pictures
     const [a, b, c, d] = await Promise.all([pictureOf(file, color, true), pictureOf(file, normal, false), pictureOf(file, mask, false), metal ? pictureOf(file, metal, false) : undefined])
-    this.#worn.set(info.name, { follower: new Follower(file), material: clothOf(info.kind, { color: a, normal: b, mask: c, ...(d ? { metal: d } : {}) }, info.usual), cuts: {} })
+    this.#worn.set(info.name, { shaved: info.shaved ?? 0, follower: new Follower(file), material: clothOf(info.kind, { color: a, normal: b, mask: c, ...(d ? { metal: d } : {}) }, info.usual), cuts: {} })
   }
   worn(name: string): Worn | undefined { return this.#worn.get(name) }
   /** The part of the body that shows below clothes and hair. */
@@ -212,7 +288,7 @@ const interpolant = (track: unknown) => (track as { createInterpolant(): Interpo
 
 // ---- one person ----
 
-export interface PersonLook { shape: Shape; clothes: string; hair: string; colors: PersonColors }
+export interface PersonLook { shape: Shape; clothes: string; hair: string; colors: PersonColors; /** Some of `IRISES` and `PUPILS`. */ iris?: string; pupil?: string }
 /** Something that grows on the skin and is no part of a file, such as a beard. */
 export type Grown = (moved: Float32Array, joints: Record<string, Vec>, scale: number) => { bone: string; thing: Object3D }
 /** `poses` says which pose is which piece of which clip. */
@@ -221,7 +297,7 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
   const busy = { right: Boolean(held.right || held.both || dress.fists?.right), left: Boolean(held.left || held.both || dress.fists?.left) }
   const closed = { fistRight: busy.right ? 1 : SLACK, fistLeft: busy.left ? 1 : SLACK }
   const body = wardrobe.shaper.shape(look.shape, closed)
-  const paint = paintOf(look.colors)
+  const paint = paintOf(look.colors, look, look.shape['bare'] ?? 0, new Vector3(body.aged, look.shape['freckles'] ?? 0, wardrobe.worn(look.hair)?.shaved ?? 0))
 
   const scene = new Group()
   const bones = wardrobe.bones.names.map((name) => Object.assign(new Bone(), { name }))
@@ -288,9 +364,10 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
     ...(dress.calm === undefined ? {} : { calm: dress.calm }), wears: [...dress.wears ?? [], ...(dress.grown ?? []).map((it) => it(body.moved, body.joints, body.scale))], single: true,
     settle(pose, seconds, sits) {
       const turns: Turns = new Map(posable.map(([name, bone]) => [name, bone.quaternion.toArray() as Turn]))
+      stoop(turns, body.aged)
       if (pose === 'idle' && !sits && !busy.right && !busy.left) slacken(turns, body.joints, wardrobe.bones, 0.6)
       settle(turns, body, wardrobe.bones, { coat: clothes !== undefined })
-      for (const side of ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm']) byName.get(side)!.quaternion.fromArray(turns.get(side) ?? [0, 0, 0, 1])
+      for (const side of ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', ...(body.aged > 0 ? ['Spine01', 'Spine', 'neck', 'Head'] : [])]) byName.get(side)!.quaternion.fromArray(turns.get(side) ?? [0, 0, 0, 1])
       for (const bone of loose) bone.quaternion.fromArray(turns.get(bone.name) ?? [0, 0, 0, 1])
       paint.blink = lidsAt(seconds)
     },

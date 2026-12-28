@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { anyShape, faceOfShape, FACES, readShape, SLIDERS, startShape, withFace, withShape, writeShape } from '../src/index.ts'
+import { agedBy, anyShape, faceOfShape, FACES, readShape, SLIDERS, startShape, withFace, withShape, writeShape } from '../src/index.ts'
 
 /** The same numbers every time. */
 export function dice(seed: number) {
@@ -24,8 +24,14 @@ it('500 people by chance come back from their line exactly as they were', () => 
   }
 })
 it('reading forgives: unknown words are dropped, numbers kept within limits, nonsense ignored', () => {
-  expect(readShape('height 900, tail 3, weight: -7 , smile=x, lips .5 ,,', 'woman')).toEqual({ ...startShape('woman'), height: 200, weight: -0.8, lips: 0.5 })
+  expect(readShape('height 900, tail 3, weight: -7 , smile=x, lips .5 ,,', 'woman')).toEqual({ ...startShape('woman'), height: 210, weight: -0.8, lips: 0.5 })
   for (const junk of [null, 5, {}, '', '???', 'NaN Infinity']) expect(readShape(junk, 'woman')).toEqual(startShape('woman'))
+})
+it('nobody is old before 30, everybody at 80, and the years only add', () => {
+  expect([20, 25, 28].map(agedBy)).toEqual([0, 0, 0])
+  expect(agedBy(80)).toBe(1)
+  for (let years = 29; years <= 78; years++) expect(agedBy(years)).toBeGreaterThan(agedBy(years - 1))
+  expect(writeShape(withShape(startShape('man'), { age: 61.6, freckles: 0.4 }), 'man')).toBe('age 62, freckles 0.4')
 })
 it('knows which face somebody has, until a slider moves', () => {
   for (const start of ['woman', 'man'] as const) for (const { name } of FACES[start]) {

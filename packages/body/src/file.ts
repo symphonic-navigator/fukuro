@@ -39,8 +39,10 @@ export interface BodyInfo extends Skin {
   clips: Record<string, { seconds: number; times: Slice; turns: Record<string, Slice>; hips?: Slice }>
   /** Fewer triangles, for each pair of clothes and hair, "clothes+hair". Either can be empty. */
   simple: Record<string, Record<Simple, Slice>>
-  pictures: Record<'womanColor' | 'manColor' | 'womanNormal' | 'manNormal' | /** Red: cloth on the woman, green: on the man, blue: eyes. */ 'cloth' | /** Red: brows of the woman, green: of the man, blue: iris. */ 'face', Slice>
+  pictures: Record<'womanColor' | 'manColor' | 'womanNormal' | 'manNormal' | /** Red: cloth on the woman, green: on the man, blue: eyes. */ 'cloth' | /** Red: brows of the woman, green: of the man, blue: iris. */ 'face', Slice> & Partial<Record</** Around the head. Red and green: which way wrinkles bend the skin, blue: how deep one is in them. */ 'wrinkles' | /** Around the head. Red: freckles, green: spots of age, blue: shaved hair. */ 'marks', Slice>>
 }
+/** Some pictures are wrapped around the head like a paper around a can: how high it stands on the woman, and how far in front of the bones its middle is. Its left and right edge meet at the back. */
+export const HEAD = { bottom: 1.4, top: 1.76, middle: -0.01 } as const
 export interface GripPlace { at: Vec; up: Vec; edge: Vec }
 /** Fewer triangles: `middle` for people of the size they have while playing, `far` for a crowd. */
 export type Simple = 'middle' | 'far'
@@ -55,6 +57,8 @@ export interface WornInfo extends Skin {
   share: Slice
   /** One bit for each triangle of the body: 1 if it still shows. */
   shows: Slice
+  /** Hair that leaves a part of the head shaved: how dark that is, 0 to 1. */
+  shaved?: number
   usual: Vec[]
   /** Triangles that can be seen at all, from outside and in any pose. */
   seen: Slice

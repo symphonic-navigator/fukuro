@@ -10,7 +10,8 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
 | `packages/rules-data/src/kinds.ts` | The ways to begin: a class with scores, feats, skills, spells and gear |
 | `assets/heroes/src/person.ts` | Clothes, hairstyles, colors of eyes. See [shape-people-from-one-body.md](shape-people-from-one-body.md) |
 | `assets/heroes/src/hair.ts` | Beards, and hair for the older figures |
-| `apps/studio/src/game/making.ts` | Colors, figures, usual names, points for the scores |
+| `apps/studio/src/game/anybody.ts` | Colors, and what **Surprise me** does |
+| `apps/studio/src/game/making.ts` | Figures, usual names, points for the scores |
 | `assets/heroes/files/hero-<name>-<moment>-1.mp3` | Voices to choose from. Not in the repository |
 
 ## Steps
@@ -52,7 +53,7 @@ Use this when whoever plays shall choose name, class, looks and ability scores o
    looks: { figure: figure.person-woman, shape: 'height 172, weight 0.35', style: topknot, hair: '#a5522a', skin: '#c98f66', outfit: traveller, cloth: '#2f4f43' }
    ```
 
-   `figure.person-man` can have a `beard` (`short`, `full`). Without `looks`, a hero looks like their class.
+   `figure.person-man` can have a `beard` (`short`, `full`). `eyes` is the color of both, `otherEye` that of the right one alone; `iris` and `pupil` say what they are like. Without `looks`, humans and elves get a face that depends on their name, and clothes of their class. Other peoples are drawn.
 
 ## Check
 

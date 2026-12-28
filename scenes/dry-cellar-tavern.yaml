@@ -21,7 +21,8 @@ creatures:
   - key: odo
     character: character.regular
     at: [15, 6]
-    hero: { name: Odo, ancestry: ancestry.human, scores: { str: 9, dex: 12, con: 11, int: 12, wis: 13, cha: 10 }, classes: [{ id: class.rogue, level: 1 }], equipment: [] }
+    hero: { name: Odo, ancestry: ancestry.human, scores: { str: 9, dex: 12, con: 11, int: 12, wis: 13, cha: 10 }, classes: [{ id: class.rogue, level: 1 }], equipment: [], pronoun: he,
+      looks: { figure: figure.person-man, skin: '#f0c9a8', hair: '#8d8a86', style: shaved, beard: full, eyes: '#6f7f8c', outfit: traveller, cloth: '#5c6b34', trim: '#3a3533', shape: 'height 174, age 66, bare 0.6, weight 0.9, muscle -0.2, noseWidth 0.6, cheeks 0.6, smile -0.4' } }
   - { key: crumb, character: character.dog, monster: creature.dog, name: Crumb, at: [16, 3] }
   - { key: fat-rat, character: character.fat-rat, monster: creature.dire-rat, name: Fat rat, away: true, at: [18, 9], loot: [{ item: item.rat-tail }] }
   - { key: fast-rat, belongsTo: fat-rat, monster: creature.dire-rat, name: Fast rat, at: [18, 10], loot: [{ item: item.rat-tail }] }

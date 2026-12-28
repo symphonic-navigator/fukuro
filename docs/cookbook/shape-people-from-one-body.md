@@ -10,6 +10,9 @@ How it works:
 - **Bones** go along with the skin around them. A clip is only turns of bones, so the same walk fits short legs and long ones. The height of the hips is counted in leg lengths.
 - What lies below clothes is **not drawn**, so it cannot come through.
 - **Colors** are masks: red is the first color, green the second. The light and dark of the picture stay.
+- **Age** is one number in years. Nobody has a shape "old" alone: from 28 on it pushes sliders that are there (cheeks thinner, nose and ears longer), adds a shape of its own (lids, bags, jowls), bends the back, and lets wrinkles, spots and paler skin come through. Shape and surface have to go together. Wrinkles alone look like make-up.
+- **Wrinkles** are a normal map: no triangles, only a picture that says which way the light falls on each spot. It lies around the head like a label around a jar, so no seam of the skin's own picture runs through it. `face-marks.ts` draws it, the freckles, the spots and the shadow of shaved hair, with numbers only.
+- **Eyes** are drawn in the shader, not painted: iris and pupil stay sharp from any distance, and each eye can have its own color.
 - A **look** is one line of plain text for the shape, `height 172, weight 0.35`, and a few words for the rest. It lies in the save. Whatever a reader does not know, it leaves out.
 
 ## Files
@@ -17,19 +20,24 @@ How it works:
 | File | What you do there |
 |---|---|
 | `packages/body/src/form.ts` | `BODY`, `FACE`: the sliders. `FACES`: kinds of faces to begin with |
-| `assets/heroes/src/person.ts` | `CLOTHES`, `PERSON_HAIR`, `EYES`: what there is, and the usual colors. `PEOPLE`: figures to begin with |
-| `apps/studio/src/game/making.ts` | Colors in the editor: `SKINS`, `HAIRS`, `CLOTHS`, `TRIMS` |
+| `assets/heroes/src/person.ts` | `CLOTHES`, `PERSON_HAIR`, `EYES`, `IRIS_KINDS`, `PUPIL_KINDS`: what there is, and the usual colors. `PEOPLE`: figures to begin with |
+| `apps/studio/src/game/anybody.ts` | Colors in the editor: `SKINS`, `HAIRS`, `CLOTHS`, `TRIMS`. Also people by chance |
+| `apps/studio/src/game/looks.ts` | `PEOPLE`: how the engine's own people look, by name |
+| `packages/body/src/shape.ts` | `AGED`: which sliders the years push, and how far |
 | `packages/rules-data/src/kinds.ts` | `outfit` and `cloth`: what a class wears to begin with |
 | `assets/heroes/files/person.body`, `person-<name>.body` | The body, and one file for each piece. Not in the repository |
 | `assets/heroes/tools/pack-body.ts` | Makes these files from a study |
-| `assets/heroes/tools/check-clothes.ts` | Looks at clothes on six bodies and counts what is wrong |
-| `packages/render/src/person.ts` | Skin, cloth, eyelids, fewer triangles from afar |
+| `assets/heroes/tools/face-marks.ts` | Draws wrinkles, freckles, spots, shaved hair |
+| `assets/heroes/tools/shave-side.ts` | Makes the sidecut out of the long hair |
+| `assets/heroes/tools/tuck-in.ts` | Moves a lower layer of cloth deeper, so that it stays below the upper one |
+| `assets/heroes/tools/check-clothes.ts` | Looks at clothes on nine bodies and counts what is wrong |
+| `packages/render/src/person.ts` | Skin, eyes, cloth, eyelids, fewer triangles from afar |
 
 ## Steps
 
 **A new color.**
 
-Add it to the list in `making.ts`, or to `EYES`. Players can pick any other color too.
+Add it to the list in `anybody.ts`, or to `EYES`. Players can pick any other color too.
 
 **A new slider.**
 
@@ -42,6 +50,15 @@ Add it to the list in `making.ts`, or to `EYES`. Players can pick any other colo
    ```
 
 3. A key never changes its name: saves know it.
+
+**A new iris or pupil.**
+
+1. Add its name to `IRISES` or `PUPILS` in `packages/render/src/person.ts`, at the end, and draw it in `gazeOf`: the place on the eye comes as `at`, 1 is the edge of the iris.
+2. Add id and name to `IRIS_KINDS` or `PUPIL_KINDS` in `assets/heroes/src/person.ts`. The editor shows it.
+
+**Other wrinkles or freckles.**
+
+Lines and spots stand in `face-marks.ts`, in meters on the head of the plain woman, and `Landmarks` says where her features are. Then pack `body` again. The shader reads both pictures only if the file has them.
 
 **A new kind of face.**
 
@@ -62,7 +79,7 @@ Add a name and some sliders to `FACES`. All that is not in it stands in the midd
 
    <!-- from: assets/heroes/src/person.ts -->
    ```ts
-   export const PERSON_HAIR = [{ id: 'tousled', name: 'Tousled crop' }, { id: 'wavy', name: 'Wavy bob' }, { id: 'half-up', name: 'Long, half up' }, { id: 'topknot', name: 'Topknot' }] as const
+   export const PERSON_HAIR = [{ id: 'tousled', name: 'Tousled crop' }, { id: 'wavy', name: 'Wavy bob' }, { id: 'half-up', name: 'Long, half up' }, { id: 'topknot', name: 'Topknot' }, { id: 'sidecut', name: 'Sidecut' }] as const
    ```
 
 4. Check clothes, first by numbers and then by eye:
@@ -76,7 +93,7 @@ Add a name and some sliders to `FACES`. All that is not in it stands in the midd
    |---|---|---|
    | skin | Skin in front of cloth | below 1‰ |
    | layers | A lower layer comes through an upper one | below 5‰ |
-   | stretched | Triangles more than twice as long as on the plain woman | up to 70‰ on the heaviest man |
+   | stretched | Triangles more than twice as long as on the plain woman | up to 100‰ on the heaviest man |
    | holes | One sees through where a body should be | below 6‰ |
 
    If it is good: `node tools/check-clothes.ts cloak --write`. From then on, worse numbers make the check fail.
@@ -84,8 +101,10 @@ Add a name and some sliders to `FACES`. All that is not in it stands in the midd
 **A look in a scene.**
 
 ```yaml
-looks: { figure: figure.person-man, shape: 'height 176, weight 0.4, jawWidth 0.5', style: topknot, beard: full, hair: '#a5522a', skin: '#c98f66', eyes: '#3f73a6', outfit: leather, cloth: '#3a2a22', trim: '#a9adb3' }
+looks: { figure: figure.person-man, shape: 'height 176, weight 0.4, jawWidth 0.5, age 52, freckles 0.4', style: topknot, beard: full, hair: '#a5522a', skin: '#c98f66', eyes: '#3f73a6', otherEye: '#c98a1e', iris: rays, pupil: cat, outfit: leather, cloth: '#3a2a22', trim: '#a9adb3' }
 ```
+
+Humans and elves without `looks` are somebody all the same: their name decides, always in the same way, and their class says what they wear. What the scene says goes before that, one word or all of it. Without `figure`, the `pronoun` decides whether it is a woman or a man.
 
 ## Check
 
@@ -103,6 +122,8 @@ What it costs, counted with `pnpm measure` at High, 1280 × 720, on a plain floo
 | Ten different ones | 79 | 134,000 | 280 MB |
 | Ten of the older models `figure.woman` and `figure.man` | 65 | 526,000 | 323 MB |
 
+Wrinkles and freckles came later: two more pictures, about 22 MB, once for all people together.
+
 A person has three sets of triangles. Close up it is all that can be seen (70,000 to 100,000), while playing about 25,000, and below 190 pixels about 9,000. Who draws figures calls `Figure.seen(pixels)`. A new shape takes 30 to 50 ms in the editor.
 
 ## Pitfalls
@@ -111,4 +132,6 @@ A person has three sets of triangles. Close up it is all that can be seen (70,00
 - `packages/body` knows neither three.js nor the rules. Keep it so: tools and tests use it without a window.
 - Never make a material for one person. Colors come from `userData.paint`, so ten people share one shader.
 - Simplifying layers that nearly touch lets the lower one through. The pack tool leaves out what one hardly sees; look at the sheet with `&size=190` and `&size=400`.
+- A number in `BODIES` of `check-clothes.ts` is as far as a slider goes. Give a slider more room, and change it there too.
+- The youngest are 20. A child is a small, slim body with a round face, and `bare 1` takes the make-up away.
 - The model files come from a service that forbids training with them. They never go into this repository.

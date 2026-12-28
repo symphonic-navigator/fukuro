@@ -1,7 +1,8 @@
 // How creatures look: from who they are and what they wear to the options of a figure.
 import { look, sizeOf, SPACE, type Content, type CreatureState, type GameState, type World } from '@fukuro/rules'
-import { isPerson } from '@fukuro/assets-heroes'
+import { CLOTHES, isPerson, PEOPLE as FIGURES } from '@fukuro/assets-heroes'
 import type { ActorView, Look } from '@fukuro/render'
+import { anybody, chanceFrom, CLOTHS, one, TRIMS } from './anybody.ts'
 
 const HUMANOID = 'figure.humanoid'
 /** Size of the figure as the stat block has it; growing makes it bigger. */
@@ -56,18 +57,40 @@ const CLASSES: Record<string, Partial<Look>> = {
 }
 /** Recorded voices of creatures that come from the bestiary. */
 const VOICES: Record<string, string> = { 'creature.dire-rat': 'rat' }
-/** People with a figure and a voice of their own, by name. */
-const PEOPLE: Record<string, { figure: string; voice: string }> = { Brana: { figure: 'figure.brana', voice: 'brana' }, Hedda: { figure: 'figure.hedda', voice: 'hedda' } }
-const person = (creature: CreatureState) => (creature.definition ? undefined : creature.looks ? { figure: creature.looks['figure'], voice: creature.looks['voice'] } : PEOPLE[creature.name])
-/** What somebody made in the editor. Beards and brows have the color of the hair. `eyes`, `trim`, `outfit` and `shape` are for the figures that sliders can shape. */
-function made({ figure, skin, cloth, hair, style, beard, eyes, trim, outfit, shape }: Record<string, string> = {}): Partial<Look> {
+/** People of the engine's own scenes, by name, as the editor would write them down. Anybody can get this from a scene instead: `hero: { looks: … }`. */
+export const PEOPLE: Record<string, Readonly<Record<string, string>>> = {
+  Brana: { figure: 'figure.person-woman', voice: 'brana', skin: '#e0ab88', hair: '#8a3b1c', style: 'sidecut', eyes: '#6f7f8c', iris: 'ringed', outfit: 'leather', cloth: '#46302a', trim: '#a9adb3', shape: 'height 179, age 31, freckles 0.6, build 0.12, weight 0.1, muscle 1.1, shoulders 0.6, jawWidth 0.4, cheekbones 0.7, browHeight -0.3, browAngle 0.5, eyeTilt 0.4, smile -0.8, bare 0.4' },
+  Hedda: { figure: 'figure.person-woman', voice: 'hedda', skin: '#f0c9a8', hair: '#b3aa98', style: 'topknot', eyes: '#5a3a20', outfit: 'traveller', cloth: '#7d3226', trim: '#3a4350', shape: 'height 170, age 56, bare 0.4, weight 0.8, bust 1, hips 0.8, muscle 0.3, faceWidth 0.4, cheeks 0.5, smile 0.5, noseWidth 0.3' },
+  Iselin: { figure: 'figure.person-woman', skin: '#f0c9a8', hair: '#e2cb94', style: 'half-up', eyes: '#7b56a8', iris: 'rays', outfit: 'mage-coat', cloth: '#34489c', trim: '#d0ab4a', shape: 'height 176, elfEars 1.1, weight -0.5, cheekbones 0.6, eyeTilt 0.6, faceWidth -0.4, noseLength 0.3' },
+}
+/** Who can be shaped by sliders. Everybody else is drawn. */
+const SHAPED: Record<string, string> = { 'ancestry.human': '', 'ancestry.elf': 'elfEars 1.1' }
+const OUTFITS: Record<string, string> = { 'class.fighter': 'leather', 'class.wizard': 'mage-coat' }
+/** Somebody whom nobody has described. The name decides, so that they look the same every time, and strangers look like ordinary people. */
+function stranger({ name, pronoun, ancestry }: CreatureState, main: string | undefined): Record<string, string> {
+  const random = chanceFrom(name)
+  const figure = (pronoun ?? one(['she', 'he'], random)) === 'he' ? 'figure.person-man' : 'figure.person-woman'
+  const { shape, ...looks } = anybody(FIGURES[figure].start, random, false)
+  const outfit = CLOTHES.find((it) => it.id === OUTFITS[main ?? '']) ?? CLOTHES[0]
+  return { figure, ...looks, shape: [shape, SHAPED[ancestry ?? '']].filter(Boolean).join(', '), outfit: outfit.id, ...(outfit.id === 'traveller' ? { cloth: one(CLOTHS, random), trim: one(TRIMS, random) } : { cloth: outfit.main, trim: outfit.second }) }
+}
+const mainOf = (creature: CreatureState) => [...creature.progressions].filter((p) => p.id.startsWith('class.')).sort((a, b) => b.level - a.level)[0]?.id
+/** Everything known about how somebody looks and sounds, as the editor writes it. What they were given goes before what their name says. */
+function looksFor(creature: CreatureState): Readonly<Record<string, string>> {
+  if (creature.definition) return {}
+  const { looks } = creature
+  if (looks?.['figure']) return looks
+  return { ...(PEOPLE[creature.name] ?? (SHAPED[creature.ancestry ?? ''] === undefined ? {} : stranger(creature, mainOf(creature)))), ...looks }
+}
+/** Beards and brows have the color of the hair. The eyes, `trim`, `outfit` and `shape` are for the figures that sliders can shape. */
+function made({ figure, skin, cloth, hair, style, beard, eyes, otherEye, iris, pupil, trim, outfit, shape }: Readonly<Record<string, string>>): Partial<Look> {
   return {
     ...(skin ? { skin } : {}), ...(cloth ? { cloth, hat: 'none', cloak: null } : {}), ...(hair ? { hair: style === 'shaved' ? null : hair } : {}), ...(style ? { style } : {}),
     ...(hair && beard && beard !== 'none' ? { beard: hair, beardStyle: beard } : {}),
-    ...(isPerson(figure) ? Object.fromEntries(Object.entries({ brows: hair, eyes, trim, clothes: outfit, shape }).filter(([, value]) => value)) : {}),
+    ...(isPerson(figure) ? Object.fromEntries(Object.entries({ brows: hair, eyes, otherEye, iris, pupil, trim, clothes: outfit, shape }).filter(([, value]) => value)) : {}),
   } as Partial<Look>
 }
-export const voiceOf = (creature: CreatureState | undefined): string | null => (creature && (creature.definition ? VOICES[creature.definition] : person(creature)?.voice)) ?? null
+export const voiceOf = (creature: CreatureState | undefined): string | null => (creature && (creature.definition ? VOICES[creature.definition] : looksFor(creature)['voice'])) ?? null
 const SKINS = ['#e3b38f', '#c98f66', '#8f5a3a', '#6b4129', '#f0c9a8']
 const HAIRS = ['#6b3a1e', '#1f1712', '#c79a4a', '#8a3b1c', '#d9d5cc', '#3b2a1c']
 
@@ -125,8 +148,7 @@ export function lookOf(w: World, id: string): Look {
   if (creature.definition) base = { ...(MONSTERS[creature.definition] ?? guess(creature.type)) }
   else {
     const seed = hash(creature.name)
-    const main = [...creature.progressions].filter((p) => p.id.startsWith('class.')).sort((a, b) => b.level - a.level)[0]
-    base = { asset: HUMANOID, height: 1, skin: pick(SKINS, seed), hair: pick(HAIRS, seed >> 3), ...ANCESTRIES[creature.ancestry ?? ''], ...CLASSES[main?.id ?? ''], ...made(creature.looks) }
+    base = { asset: HUMANOID, height: 1, skin: pick(SKINS, seed), hair: pick(HAIRS, seed >> 3), ...ANCESTRIES[creature.ancestry ?? ''], ...CLASSES[mainOf(creature) ?? ''], ...made(looksFor(creature)) }
   }
   if (base.asset === HUMANOID) {
     const worn = gear(w, creature)
@@ -139,8 +161,8 @@ export function lookOf(w: World, id: string): Look {
     const key = base.asset === HUMANOID || base.asset === 'figure.elemental' ? 'height' : 'size'
     base[key] = Number(base[key] ?? (key === 'height' ? 1 : 0.55)) * 1.65 ** steps
   }
-  const own = person(creature)
-  return own?.figure ? { ...base, asset: own.figure } : base
+  const { figure } = looksFor(creature)
+  return figure ? { ...base, asset: figure } : base
 }
 const SIZE_ORDER = ['fine', 'diminutive', 'tiny', 'small', 'medium', 'large', 'huge', 'gargantuan', 'colossal']
 

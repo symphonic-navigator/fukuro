@@ -10,26 +10,31 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { BodyFile, BodyShaper, bonesOf, FileWriter, Follower, placed, posed, settle, startShape, withShape, type Body, type BodyInfo, type Simple, type Turns, type Vec, type WornInfo } from '@fukuro/body'
 import { MeshoptSimplifier } from 'meshoptimizer'
 import sharp from 'sharp'
+import { ageing, faceMarks, HIGH, WIDE, type Landmarks } from './face-marks.ts'
 import { fist } from './fist.ts'
 import { around, see, type Thing } from './look-at.ts'
+import { shaveSide } from './shave-side.ts'
 import { toStill } from './transfer.ts'
+import { tuckIn } from './tuck-in.ts'
 
 const [study, womanFile, manFile, out, ...only] = process.argv.slice(2)
 if (!study || !womanFile || !manFile || !out) throw new Error('node tools/pack-body.ts <folder of the study> <woman.glb with clips> <man.glb with clips> <folder for the files>')
 mkdirSync(out, { recursive: true })
 
 /** How the things of the study are called in the game. The first word is the kind. */
-const NAMES: Record<string, string> = { O1: 'traveller', O2: 'leather', O3: 'mage-coat', H1: 'tousled', H2: 'wavy', H3: 'half-up', H4: 'topknot' }
+const NAMES: Record<string, string> = { O1: 'traveller', O2: 'leather', O3: 'mage-coat', H1: 'tousled', H2: 'wavy', H3: 'half-up', H4: 'topknot', S3: 'sidecut' }
 /** Triangles for clothes, hair, head and the rest of the body. */
 const BUDGET: Record<Simple, { clothes: number; hair: number; head: number; body: number }> = { middle: { clothes: 11000, hair: 6500, head: 3600, body: 1800 }, far: { clothes: 5200, hair: 2000, head: 1100, body: 700 } }
 
 // ---- the study ----
 
-interface Ref { o: number; n: number; t: 'i8' | 'u8' | 'i16' | 'u16' | 'u32' | 'f32'; s?: number }
+/** Where numbers lie in the study. `own`: they were made here. */
+export interface Ref { o: number; n: number; t: 'i8' | 'u8' | 'i16' | 'u16' | 'u32' | 'f32'; s?: number; own?: ArrayLike<number> }
 interface StudySkin { n: number; weld: Ref; uv: Ref; idx: Ref; ji: Ref; jw: Ref }
-interface StudyWorn extends StudySkin { F: Ref; bi: Ref; bw: Ref; avg: Vec[]; body: Ref }
+interface StudyWorn extends StudySkin { F: Ref; bi: Ref; bw: Ref; avg: Vec[]; body: Ref; /** Whose pictures it has, if not its own. */ from?: string; shaved?: number }
 interface Study {
   shapes: Record<string, { i: Ref; F: Ref; M: Ref }>
+  land: Record<'F' | 'M', Landmarks>
   joints: { names: string[]; parent: number[]; F: Vec[]; M: Vec[] }
   avg: Record<'F' | 'M', Record<'skin' | 'iris' | 'brow' | 'cloth', Vec>>
   outfits: Record<string, StudyWorn>
@@ -41,8 +46,8 @@ const model = JSON.parse(text.slice(text.indexOf('=') + 1, text.indexOf(';\nexpo
 const packed = gunzipSync(Buffer.from(text.slice(text.indexOf('D="') + 3, text.lastIndexOf('"')), 'base64'))
 const raw = packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.length)
 const KINDS = { i8: Int8Array, u8: Uint8Array, i16: Int16Array, u16: Uint16Array, u32: Uint32Array, f32: Float32Array }
-const get = (ref: Ref): Float32Array => { const a = new KINDS[ref.t](raw, ref.o, ref.n); return Float32Array.from(a, (n: number) => n * (ref.s ?? 1)) }
-const plain = (ref: Ref) => new KINDS[ref.t](raw, ref.o, ref.n)
+const get = (ref: Ref): Float32Array => { const a = plain(ref); return Float32Array.from(a, (n: number) => n * (ref.s ?? 1)) }
+const plain = (ref: Ref) => (ref.own ? KINDS[ref.t].from(ref.own) : new KINDS[ref.t](raw, ref.o, ref.n))
 const picture = (name: string) => join(study, 'data', `${name}.webp`)
 const pixels = async (name: string, size: number) => (await sharp(picture(name)).resize(size, size).removeAlpha().raw().toBuffer())
 const webp = (data: Buffer, size: number, quality = 88) => sharp(data, { raw: { width: size, height: size, channels: 3 } }).webp({ quality, effort: 6 }).toBuffer()
@@ -104,15 +109,20 @@ async function packBody() {
     if (Math.abs(clothF![i + 1]! - clothM![i + 1]!) > 60 || Math.abs(faceF![i]! - faceM![i]!) > 60) far++
   }
   if (far > 200) console.warn(`the eyes of woman and man lie in other places of the picture (${far} pixels)`)
+  const [oldWoman, oldMan] = [ageing(woman, model.land.F), ageing(man, model.land.M)]
+  const older = Array.from({ length: model.body.n }, (_, i) => i).filter((i) => [0, 1, 2].some((k) => Math.abs(oldWoman[i * 3 + k]!) + Math.abs(oldMan[i * 3 + k]!) > 2e-5))
+  const of = (moves: Float32Array) => older.flatMap((i) => [moves[i * 3]!, moves[i * 3 + 1]!, moves[i * 3 + 2]!])
+  const { wrinkles, marks } = faceMarks(model.land.F)
+  const drawn = async (data: Buffer) => writer.picture(await sharp(data, { raw: { width: WIDE, height: HIGH, channels: 3 } }).webp({ quality: 86, effort: 6, smartSubsample: true }).toBuffer())
   const info: BodyInfo = {
     kind: 'body', version: 1, ...skinOf(writer, model.body), woman: writer.put(woman, 'i16', model.body.F.s), man: writer.put(man, 'i16', model.body.M.s),
-    shapes: { ...Object.fromEntries(Object.entries(model.shapes).map(([key, it]) => [key, { points: writer.put(plain(it.i), 'u16'), woman: writer.put(get(it.F), 'i8', it.F.s), man: writer.put(get(it.M), 'i8', it.M.s) }])), fistRight: sparse(right.points, right.woman, right.man), fistLeft: sparse(left.points, left.woman, left.man) },
+    shapes: { ...Object.fromEntries(Object.entries(model.shapes).map(([key, it]) => [key, { points: writer.put(plain(it.i), 'u16'), woman: writer.put(get(it.F), 'i8', it.F.s), man: writer.put(get(it.M), 'i8', it.M.s) }])), age: sparse(older, of(oldWoman), of(oldMan)), fistRight: sparse(right.points, right.woman, right.man), fistLeft: sparse(left.points, left.woman, left.man) },
     skeleton: { names, parents: model.joints.parent, woman: model.joints.F, man: model.joints.M, around: writer.put(plain(model.body.regi), 'u16'), share: writer.put(plain(model.body.regw), 'u16') },
     grip: { woman: right.grips[0], man: right.grips[1] },
     usual: { woman: model.avg.F, man: model.avg.M }, clips, simple: {},
     pictures: {
       womanColor: writer.picture(readFileSync(picture('Fc'))), manColor: writer.picture(readFileSync(picture('Mc'))), womanNormal: writer.picture(await smaller('Fn', 1024, 88)), manNormal: writer.picture(await smaller('Mn', 1024, 88)),
-      cloth: writer.picture(await webp(cloth, SIZE)), face: writer.picture(await webp(face, SIZE)),
+      cloth: writer.picture(await webp(cloth, SIZE)), face: writer.picture(await webp(face, SIZE)), wrinkles: await drawn(wrinkles), marks: await drawn(marks),
     },
   }
   return { writer, info }
@@ -172,11 +182,30 @@ function stands(body: BodyShaper): Stand[] {
     })
   })
 }
-async function packWorn(id: string, kind: WornInfo['kind'], source: StudyWorn, body: BodyShaper): Promise<BodyFile<WornInfo>> {
+/** Which triangles of something worn one sees from anywhere around it, as it lies in the study. */
+function shownOf(source: StudyWorn, mask: Uint8Array): Uint8Array {
+  const [place, point, uv, triangles] = [get(source.F), plain(source.weld), Float32Array.from(plain(source.uv), (n) => n / 65535), Uint32Array.from(plain(source.idx))]
+  const spread = new Float32Array(point.length * 3)
+  for (let i = 0; i < point.length; i++) for (let k = 0; k < 3; k++) spread[i * 3 + k] = place[point[i]! * 3 + k]!
+  const clear = (u: number, v: number) => mask[(Math.min(1023, Math.floor(v * 1024)) * 1024 + Math.min(1023, Math.floor(u * 1024))) * 3 + 2]! < 128
+  const hits = new Uint32Array(triangles.length / 3)
+  for (const to of around(26)) for (const id of see([{ place: spread, triangles, uv, clear }], { to, middle: [0, 0.85, 0], wide: 1.9, size: 1200 }).id) if (id >= 0) hits[id]!++
+  // What only peeks out somewhere, as a shirt does in an armhole, may go below as well. In the open, a triangle would be seen from half of the sides, and there at half its size.
+  return Uint8Array.from(hits, (hit, t) => {
+    const [a, b, c] = [0, 1, 2].map((k) => { const p = triangles[t * 3 + k]! * 3; return [spread[p]!, spread[p + 1]!, spread[p + 2]!] }) as [Vec, Vec, Vec]
+    const [u, v] = [b.map((n, k) => n - a[k]!), c.map((n, k) => n - a[k]!)] as [number[], number[]]
+    const area = Math.hypot(u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!) / 2
+    return hit > 0.3 * area * (1200 / 1.9) ** 2 * 26 / 4 ? 1 : 0
+  })
+}
+async function packWorn(name: string, kind: WornInfo['kind'], source: StudyWorn, body: BodyShaper): Promise<BodyFile<WornInfo>> {
   const writer = new FileWriter()
+  const id = source.from ?? name
   const mask = await pixels(`${id}m`, 1024)
+  const tidy = kind === 'clothes' ? tuckIn(get(source.F), plain(source.weld), plain(source.idx), shownOf(source, mask)) : { place: get(source.F), tucked: 0 }
+  if (tidy.tucked) console.log(`${NAMES[name]}: ${Math.round(tidy.tucked * 100)} percent lie below other cloth and go deeper`)
   const info: WornInfo = {
-    kind, version: 1, name: NAMES[id]!, ...skinOf(writer, source), place: writer.put(get(source.F), 'i16', source.F.s), near: writer.put(plain(source.bi), 'u16'), share: writer.put(plain(source.bw), 'u8'),
+    kind, version: 1, name: NAMES[name]!, ...(source.shaved ? { shaved: source.shaved } : {}), ...skinOf(writer, source), place: writer.put(tidy.place, 'i16', source.F.s), near: writer.put(plain(source.bi), 'u16'), share: writer.put(plain(source.bw), 'u8'),
     shows: writer.put(plain(source.body), 'u8'), usual: source.avg, seen: { at: 0, count: 0, as: 'u16' }, simple: { middle: { at: 0, count: 0, as: 'u16' }, far: { at: 0, count: 0, as: 'u16' } },
     pictures: {
       color: writer.picture(await smaller(`${id}c`, kind === 'hair' ? 1024 : 2048, 86)), normal: writer.picture(await smaller(`${id}n`, 1024, 86)), mask: writer.picture(await smaller(`${id}m`, 1024, 88)),
@@ -230,6 +259,7 @@ async function packWorn(id: string, kind: WornInfo['kind'], source: StudyWorn, b
   return new BodyFile<WornInfo>(file.buffer)
 }
 
+model.hair['S3'] = shaveSide({ hair: model.hair['H3']!, skin: { place: woman, point: plain(model.body.weld), triangles: plain(model.body.idx) }, get, plain })
 const { writer, info } = await packBody()
 const shaper = new BodyShaper(new BodyFile<BodyInfo>(writer.file(info).buffer))
 const all = [...Object.entries(model.outfits).map(([id, source]) => ({ id, source, kind: 'clothes' as const })), ...Object.entries(model.hair).map(([id, source]) => ({ id, source, kind: 'hair' as const }))]

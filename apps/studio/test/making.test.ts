@@ -4,7 +4,7 @@ import { hero, HERO_KINDS } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
 import { faceOf } from '../src/game/symbols.ts'
-import { lookOf, voiceOf } from '../src/game/looks.ts'
+import { lookOf, PEOPLE, voiceOf } from '../src/game/looks.ts'
 import { CLOTHS, chosenIn, Making } from '../src/game/making.ts'
 import { readScene, writeScene } from '../src/scene-file.ts'
 
@@ -53,8 +53,10 @@ describe('the player makes a hero', () => {
     making.set({ name: '  Mira ' })
     making.kind('wizard')
     making.look({ skin: '#553322', hair: '#16110f', style: 'topknot', eyes: '#3f73a6', outfit: 'leather', trim: '#c9a13b' })
+    making.look({ otherEye: '#c98a1e', iris: 'rays', pupil: 'cat' })
     making.slide('weight', 0.35)
     making.slide('height', 172)
+    making.slide('age', 61)
     making.begin()
     const text = writeScene(ends[0]!, () => undefined)
     const read = readScene(text, content)
@@ -63,7 +65,7 @@ describe('the player makes a hero', () => {
     const creature = state.creatures[ids['me']!]!
     expect(creature).toMatchObject({ name: 'Mira', pronoun: 'she', side: 'heroes', controller: 'player', progressions: [{ id: 'class.wizard', level: 1 }] })
     look(state, content, (w) => {
-      expect(lookOf(w, creature.id)).toMatchObject({ asset: 'figure.person-woman', skin: '#553322', hair: '#16110f', style: 'topknot', eyes: '#3f73a6', clothes: 'leather', trim: '#c9a13b', shape: 'height 172, weight 0.35', weapon: 'staff' })
+      expect(lookOf(w, creature.id)).toMatchObject({ asset: 'figure.person-woman', skin: '#553322', hair: '#16110f', style: 'topknot', eyes: '#3f73a6', otherEye: '#c98a1e', iris: 'rays', pupil: 'cat', clothes: 'leather', trim: '#c9a13b', shape: 'height 172, weight 0.35, age 61', weapon: 'staff' })
       expect(faceOf(w, creature.id)).toMatchObject({ skin: '#553322', hair: '#16110f' })
     })
   })

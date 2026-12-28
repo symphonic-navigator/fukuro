@@ -1,6 +1,6 @@
 // From sliders to a body: every point is mixed between the woman and the man, then pushed by the sliders. Clothes and hair go where the skin below them went.
 import type { BodyFile, BodyInfo, GripPlace, Skin, Vec, WornInfo } from './file.ts'
-import type { Shape } from './form.ts'
+import { agedBy, type Shape } from './form.ts'
 
 const mix = (a: number, b: number, share: number) => a + (b - a) * share
 const smooth = (from: number, to: number, x: number) => { const t = Math.min(1, Math.max(0, (x - from) / (to - from))); return t * t * (3 - 2 * t) }
@@ -12,6 +12,9 @@ const TALL = 170
 const SQUARE = 1.524
 /** Clothes and hair do not follow these: ears reach through hair, not the other way round. */
 const ALONE = new Set(['elfEars', 'earSize'])
+
+/** What the years do to a face and a body, as wishes for the sliders. The file adds what no slider can do, in its shape `age`. */
+const AGED: Readonly<Record<string, number>> = { cheeks: -0.45, lips: -0.75, smile: -0.3, noseLength: 0.45, noseTip: -0.55, noseWidth: 0.25, earSize: 0.55, eyeSize: -0.32, browHeight: -0.35, muscle: -0.35, shoulders: -0.3, bust: -0.25, waist: 0.35 }
 
 /** Bones that are in no file: twelve around the hips for coats and skirts, eight around the head for long hair. They hang from their parent. */
 export const PETALS = 12
@@ -34,6 +37,8 @@ export interface Body extends Surface {
   scale: number
   /** Half the width of the hips, as in the file: hanging arms have to stay outside of it. */
   hips: number
+  /** How old, from 0 to 1. */
+  aged: number
   grip: GripPlace
 }
 
@@ -89,11 +94,12 @@ export class BodyShaper {
     const [build, face, tall] = [shape['build'] ?? 0, shape['faceBuild'] ?? 0, (shape['height'] ?? TALL) / TALL]
     // A small body has a head that is large for it, and a tall one a small head.
     const head = tall ** -0.55 - 1
+    const aged = agedBy(shape['age'] ?? 0)
     const mixed = new Float32Array(count)
     for (let i = 0; i < count; i++) mixed[i] = mix(build, face, smooth(NECK[0], NECK[1], woman[i * 3 + 1]!))
     const [push, ears] = [new Float32Array(count * 3), new Float32Array(count * 3)]
     for (const { key, points, woman: hers, man: his } of this.#shapes) {
-      const amount = closed[key] ?? shape[key] ?? 0
+      const amount = closed[key] ?? (key === 'age' ? aged : (shape[key] ?? 0) + (AGED[key] ?? 0) * aged)
       if (amount === 0) continue
       const to = ALONE.has(key) ? ears : push
       for (let j = 0; j < points.length; j++) {
@@ -143,7 +149,7 @@ export class BodyShaper {
     const hand = (key: keyof GripPlace): Vec => [0, 1, 2].map((k) => mix(grip.woman[key][k]!, grip.man[key][k]!, build)) as Vec
     const [wrist, still] = [named['RightHand']!, skeleton.names.indexOf('RightHand')]
     const at = hand('at').map((n, k) => n + wrist[k]! - mix(skeleton.woman[still]![k]!, skeleton.man[still]![k]!, build)) as Vec
-    return { place, normal: normalsOf(place, this.#triangles), moved, mixed, joints: named, scale: tall / SQUARE, hips, grip: { at, up: hand('up'), edge: hand('edge') } }
+    return { place, normal: normalsOf(place, this.#triangles), moved, mixed, joints: named, scale: tall / SQUARE, hips, aged, grip: { at, up: hand('up'), edge: hand('edge') } }
   }
   /** Which triangles of the body still show below these things. */
   showing(worn: readonly BodyFile<WornInfo>[]): Uint32Array {

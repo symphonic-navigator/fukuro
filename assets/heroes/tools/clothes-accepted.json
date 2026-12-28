@@ -1,26 +1,35 @@
 {
  "leather": {
-  "woman": { "skin": 0.5, "layers": 0, "stretched": 14.7, "holes": 2.8 },
-  "man": { "skin": 0.5, "layers": 0.1, "stretched": 25.1, "holes": 4 },
-  "heavy woman": { "skin": 0.5, "layers": 0, "stretched": 38.3, "holes": 2.8 },
-  "heavy man": { "skin": 0.8, "layers": 0.1, "stretched": 69.9, "holes": 5.8 },
-  "slim woman": { "skin": 0.5, "layers": 0, "stretched": 18.4, "holes": 3.7 },
-  "slim man": { "skin": 0.5, "layers": 0.2, "stretched": 25.3, "holes": 4.8 }
+  "woman": { "skin": 0.5, "layers": 0, "stretched": 14.5, "holes": 2.8 },
+  "man": { "skin": 0.6, "layers": 0.1, "stretched": 24.9, "holes": 3.9 },
+  "heavy woman": { "skin": 0.5, "layers": 0, "stretched": 54.8, "holes": 3.2 },
+  "heavy man": { "skin": 0.9, "layers": 0.1, "stretched": 97.3, "holes": 7 },
+  "slim woman": { "skin": 0.5, "layers": 0, "stretched": 18.1, "holes": 3.7 },
+  "slim man": { "skin": 0.5, "layers": 0.2, "stretched": 25.1, "holes": 4.7 },
+  "curvy woman": { "skin": 0.4, "layers": 0, "stretched": 19.1, "holes": 2.7 },
+  "strong man": { "skin": 0.9, "layers": 0, "stretched": 58.1, "holes": 3.6 },
+  "old man": { "skin": 0.6, "layers": 0.1, "stretched": 23.9, "holes": 4 }
  },
  "mage-coat": {
-  "woman": { "skin": 0.7, "layers": 0, "stretched": 17.4, "holes": 0.4 },
-  "man": { "skin": 1, "layers": 0.1, "stretched": 28.5, "holes": 0.6 },
-  "heavy woman": { "skin": 0.8, "layers": 0.3, "stretched": 34.7, "holes": 0.7 },
-  "heavy man": { "skin": 1, "layers": 0.3, "stretched": 70.3, "holes": 0.6 },
-  "slim woman": { "skin": 0.6, "layers": 1.2, "stretched": 26.1, "holes": 0.4 },
-  "slim man": { "skin": 0.9, "layers": 0.9, "stretched": 35.7, "holes": 0.7 }
+  "woman": { "skin": 0.7, "layers": 0, "stretched": 17.4, "holes": 0.3 },
+  "man": { "skin": 1, "layers": 0, "stretched": 28.6, "holes": 0.5 },
+  "heavy woman": { "skin": 0.8, "layers": 0.2, "stretched": 53.9, "holes": 0.5 },
+  "heavy man": { "skin": 1.1, "layers": 0.2, "stretched": 101, "holes": 0.5 },
+  "slim woman": { "skin": 0.6, "layers": 1.1, "stretched": 26, "holes": 0.4 },
+  "slim man": { "skin": 0.9, "layers": 0.8, "stretched": 35.7, "holes": 0.6 },
+  "curvy woman": { "skin": 0.6, "layers": 0, "stretched": 19.1, "holes": 0.4 },
+  "strong man": { "skin": 0.9, "layers": 0.1, "stretched": 48.4, "holes": 0.7 },
+  "old man": { "skin": 1, "layers": 0, "stretched": 28.5, "holes": 0.6 }
  },
  "traveller": {
-  "woman": { "skin": 0.2, "layers": 0, "stretched": 6.2, "holes": 0.2 },
-  "man": { "skin": 0.3, "layers": 3.8, "stretched": 13.4, "holes": 0.6 },
-  "heavy woman": { "skin": 0.3, "layers": 1.1, "stretched": 21, "holes": 0.5 },
-  "heavy man": { "skin": 0.4, "layers": 4.8, "stretched": 52.9, "holes": 0.6 },
-  "slim woman": { "skin": 0.2, "layers": 0.4, "stretched": 9.2, "holes": 0.2 },
-  "slim man": { "skin": 0.3, "layers": 3.8, "stretched": 12, "holes": 1.7 }
+  "woman": { "skin": 0.2, "layers": 0, "stretched": 6, "holes": 0.2 },
+  "man": { "skin": 0.4, "layers": 0.4, "stretched": 13.9, "holes": 0.2 },
+  "heavy woman": { "skin": 0.4, "layers": 0.1, "stretched": 40.2, "holes": 0.2 },
+  "heavy man": { "skin": 0.6, "layers": 0.6, "stretched": 87.8, "holes": 0.4 },
+  "slim woman": { "skin": 0.2, "layers": 0, "stretched": 8.9, "holes": 0.1 },
+  "slim man": { "skin": 0.4, "layers": 0.3, "stretched": 12, "holes": 0.3 },
+  "curvy woman": { "skin": 0.2, "layers": 0, "stretched": 9.2, "holes": 0.1 },
+  "strong man": { "skin": 0.5, "layers": 0.8, "stretched": 35.2, "holes": 0.2 },
+  "old man": { "skin": 0.4, "layers": 0.3, "stretched": 13.7, "holes": 0.3 }
  }
 }
