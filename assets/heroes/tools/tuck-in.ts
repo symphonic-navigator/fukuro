@@ -2,7 +2,7 @@
 type Numbers = ArrayLike<number>
 const CELL = 0.012
 /** How far below another layer something still belongs to it, how far beside, and how deep it goes, in meters. */
-const [LEAST, MOST, BESIDE, DEEP] = [-0.001, 0.03, 0.008, 0.012]
+const [LEAST, MOST, BESIDE, DEEP] = [-0.004, 0.03, 0.008, 0.012]
 
 /** `shown`: triangles that one sees. They stay where they are, and cover what lies below them. */
 export function tuckIn(from: Numbers, point: Numbers, triangles: Numbers, shown: Uint8Array): { place: Float32Array; tucked: number } {

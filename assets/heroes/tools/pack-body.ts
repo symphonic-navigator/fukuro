@@ -191,12 +191,27 @@ function shownOf(source: StudyWorn, mask: Uint8Array): Uint8Array {
   const hits = new Uint32Array(triangles.length / 3)
   for (const to of around(26)) for (const id of see([{ place: spread, triangles, uv, clear }], { to, middle: [0, 0.85, 0], wide: 1.9, size: 1200 }).id) if (id >= 0) hits[id]!++
   // What only peeks out somewhere, as a shirt does in an armhole, may go below as well. In the open, a triangle would be seen from half of the sides, and there at half its size.
-  return Uint8Array.from(hits, (hit, t) => {
+  const areas = new Float32Array(hits.length)
+  const shown = Uint8Array.from(hits, (hit, t) => {
     const [a, b, c] = [0, 1, 2].map((k) => { const p = triangles[t * 3 + k]! * 3; return [spread[p]!, spread[p + 1]!, spread[p + 2]!] }) as [Vec, Vec, Vec]
     const [u, v] = [b.map((n, k) => n - a[k]!), c.map((n, k) => n - a[k]!)] as [number[], number[]]
     const area = Math.hypot(u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!) / 2
+    areas[t] = area
     return hit > 0.3 * area * (1200 / 1.9) ** 2 * 26 / 4 ? 1 : 0
   })
+  // A patch smaller than a coin with nothing around it that one sees is the shirt coming through a worn spot of the vest.
+  const at = new Map<number, number[]>()
+  const corners = (t: number) => [0, 1, 2].map((k) => point[triangles[t * 3 + k]!]!)
+  shown.forEach((it, t) => { if (it) for (const p of corners(t)) at.set(p, [...at.get(p) ?? [], t]) })
+  const known = new Uint8Array(shown.length)
+  for (let first = 0; first < shown.length; first++) {
+    if (!shown[first] || known[first]) continue
+    const patch = [first]
+    known[first] = 1
+    for (let i = 0; i < patch.length; i++) for (const p of corners(patch[i]!)) for (const t of at.get(p)!) if (!known[t]) { known[t] = 1; patch.push(t) }
+    if (patch.reduce((sum, t) => sum + areas[t]!, 0) < 0.0006) for (const t of patch) shown[t] = 0
+  }
+  return shown
 }
 async function packWorn(name: string, kind: WornInfo['kind'], source: StudyWorn, body: BodyShaper): Promise<BodyFile<WornInfo>> {
   const writer = new FileWriter()
