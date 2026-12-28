@@ -8,7 +8,7 @@ import type { Studio } from '../studio.ts'
 import { signed } from './parts.tsx'
 
 /** Puts one coat after the other on the die, so that everybody sees what each bonus is worth. */
-export function CoatedDie({ coats, chance }: { coats: Coat[]; /** Percent, if more than the die has a say. */ chance?: number | undefined }) {
+export function CoatedDie({ coats, chance, certain = false }: { coats: Coat[]; /** Whatever is critical here needs no second roll, and somebody else says so. */ certain?: boolean; /** Percent, if more than the die has a say. */ chance?: number | undefined }) {
   const key = JSON.stringify(coats)
   const [{ of, at }, set] = useState({ of: key, at: 0 })
   const now = of === key ? Math.min(at, coats.length - 1) : 0
@@ -27,7 +27,7 @@ export function CoatedDie({ coats, chance }: { coats: Coat[]; /** Percent, if mo
       <div className="g-odds">
         <Die faces={coat.faces} size={Math.round((chance === undefined ? 4.6 : 5.2) * unitSize())} />
         <p>{done
-          ? <><b>{chance === undefined ? `${goodFaces(coat.faces)} of 20` : `${chance}%`}</b><span>{chance === undefined ? 'sides are yours' : `${goodFaces(coat.faces)} of 20 sides are yours`}</span>{coat.faces.includes('c') && <span className="crit">{coat.faces.replaceAll(/[^c]/g, '').length} may be critical</span>}</>
+          ? <><b>{chance === undefined ? `${goodFaces(coat.faces)} of 20` : `${chance}%`}</b><span>{chance === undefined ? 'sides are yours' : `${goodFaces(coat.faces)} of 20 sides are yours`}</span>{!certain && coat.faces.includes('c') && <span className="crit">{coat.faces.replaceAll(/[^c]/g, '').length} may be critical</span>}</>
           : <><b>{coat.label} {signed(coat.value)}</b><span className="g-soft">{now === 0 ? 'before any bonus' : more === 0 ? 'paints nothing' : `${more > 0 ? 'paints' : 'takes'} ${Math.abs(more)} ${Math.abs(more) === 1 ? 'side' : 'sides'}`}</span></>}</p>
       </div>
       <FaceBand faces={coat.faces} />

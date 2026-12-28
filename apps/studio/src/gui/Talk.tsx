@@ -51,7 +51,7 @@ export function Talk({ studio, tale }: { studio: Studio; tale: Tale }) {
           <Frame kind="small" className="g-odds-card" aria-hidden>
             <b>{tale.skillName(about.check!.skill)}{about.check!.dc !== undefined && `, DC ${about.check!.dc}`}</b>
             <span className="g-soft">{nameOf(roller!)} rolls</span>
-            <CoatedDie coats={coats} />
+            <CoatedDie coats={coats} certain />
             {(about.check!.twenty || about.check!.one) && <span className="extremes">{about.check!.twenty && <b>20 critical success</b>}{about.check!.one && <b className="g-bad">1 critical failure</b>}</span>}
           </Frame>
         )}
