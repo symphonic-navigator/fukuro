@@ -72,7 +72,7 @@ export function faceFrom(look: Look): Face {
   // A beast may have a figure of its own. Whatever has fur has no human face.
   if (look.asset === 'figure.beast' || look['fur'] !== undefined) return { kind: 'beast', fur: String(look['fur'] ?? '#6f6a66'), snout: look['kind'] === 'dog' || look['kind'] === 'wolf' ? 'long' : 'short', ...(look['eyes'] ? { eyes: String(look['eyes']) } : {}) }
   const { skin, hair, cloth, trim, eyes, ears, nose, tusks, beard, bones, ghost, hat, halo } = look as Face
-  return Object.fromEntries(Object.entries({ skin, hair: hair === null ? skin : hair, cloth, trim, eyes, ears, nose, tusks, beard, bones, ghost, long: look['style'] === 'long' || look['style'] === 'curls' || undefined, hat: look['hat'] === 'none' ? undefined : hat, halo, horns: look['horns'] ? true : undefined }).filter(([, value]) => value !== undefined)) as Face
+  return Object.fromEntries(Object.entries({ skin, hair: hair === null ? skin : hair, cloth, trim, eyes, ears, nose, tusks, beard, bones, ghost, long: ['long', 'curls', 'half-up', 'sidecut', 'wavy'].includes(String(look['style'])) || undefined, hat: look['hat'] === 'none' ? undefined : hat, halo, horns: look['horns'] ? true : undefined }).filter(([, value]) => value !== undefined)) as Face
 }
 /** What grows on a drawn face for a look of the portraits. */
 const GROWN: Record<string, NonNullable<Face['grown']>> = { heaven: 'halo', hell: 'horns' }

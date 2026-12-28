@@ -1,16 +1,13 @@
 // The player makes a hero before the game begins. This holds what was chosen so far and gives the scene with that hero in it. No window, no camera.
-import { BEARDS, CLOTHES, EYES, heroVoices, PEOPLE, PERSON_HAIR, type PersonId } from '@fukuro/assets-heroes'
-import { anyShape, FACES, faceOfShape, readShape, withFace, withShape, writeShape, type Shape } from '@fukuro/body'
+import { BEARDS, CLOTHES, EYES, heroVoices, IRIS_KINDS, PEOPLE, PERSON_HAIR, type PersonId, PUPIL_KINDS } from '@fukuro/assets-heroes'
+import { FACES, faceOfShape, readShape, withFace, withShape, writeShape, type Shape } from '@fukuro/body'
 import { prepare, type Prepared, type Scene, type SceneCreature } from '@fukuro/crpg'
 import type { Portrait } from '@fukuro/portraits'
 import { makeHero, pointsFor, SCORE_COST, type Ability, type Content, type HeroKind, type HeroScores, type HeroSpec, type Made } from '@fukuro/rules'
+import { anybody, CLOTHS, HAIRS, one, SKINS, TRIMS } from './anybody.ts'
 
-/** What there is to choose from. A color can be any other one, too. */
-export const SKINS = ['#f0c9a8', '#e0ab88', '#c98f66', '#a56c47', '#7c4c30', '#553322', '#3b241a']
-export const HAIRS = ['#16110f', '#3b2417', '#6b3a1e', '#a5522a', '#c79a4a', '#e2cb94', '#8d8a86', '#e4e2de']
-export const CLOTHS = ['#7d2430', '#a4622a', '#b59a55', '#5c6b34', '#2f4f43', '#2f4390', '#5a2f6a', '#3a3533', '#cfc6b4']
-export const TRIMS = ['#c9ccd2', '#a9adb3', '#c9a13b', '#8a5a34', '#3a4350', '#26221f', '#7d2430', '#2f4f43', '#e4ddcb']
-export { EYES }
+export { CLOTHS, HAIRS, SKINS, TRIMS }
+export { EYES, IRIS_KINDS, PUPIL_KINDS }
 /** What there is to wear. Its colors are where it begins. */
 export const OUTFITS = CLOTHES
 /** The pronouns belong to the figure: nobody chooses them on their own. */
@@ -24,8 +21,8 @@ export const POINTS = 20
 export const [LOWEST, HIGHEST] = [Math.min(...Object.keys(SCORE_COST).map(Number)), Math.max(...Object.keys(SCORE_COST).map(Number))]
 export const LONGEST_NAME = 24
 
-/** `shape` is one line, such as "height 172, weight 0.35", with whatever the sliders have changed. */
-export interface Looks { figure: string; skin: string; hair: string; style: string; beard: string; eyes: string; outfit: string; cloth: string; trim: string; shape: string; voice: string }
+/** `eyes` is the color of both, unless `otherEye` says something else about the right one. `shape` is one line, such as "height 172, weight 0.35", with whatever the sliders have changed. */
+export interface Looks { figure: string; skin: string; hair: string; style: string; beard: string; eyes: string; otherEye: string; iris: string; pupil: string; outfit: string; cloth: string; trim: string; shape: string; voice: string }
 export interface Choice { name: string; kind: string; scores: HeroScores; freeScore: Ability; looks: Looks; portrait: Portrait | null }
 
 /** The hero of this scene whom the player makes, if there is one. */
@@ -72,7 +69,7 @@ export class Making {
     const figure = FIGURES.find((it) => it.id === before) ?? FIGURES.find((it) => before && it.name.toLowerCase() === before.slice('figure.'.length)) ?? FIGURES.find((it) => it.pronoun === hero.pronoun) ?? FIGURES[0]
     this.choice = {
       name: entry.name ?? hero.name, kind: kind.id, scores: { ...kind.scores }, freeScore: kind.freeScore, portrait: entry.portrait ?? null,
-      looks: { figure: figure.id, skin: SKINS[1]!, hair: HAIRS[2]!, style: STYLES.some((it) => it.id === style) ? style! : PEOPLE[figure.id].hair, beard: 'none', eyes: EYES[2], shape: '', ...worn(kind, OUTFITS.find((it) => it.id === outfit)?.id), voice: heroVoices()[0] ?? '', ...Object.fromEntries(Object.entries(looks).filter(([, value]) => value)) },
+      looks: { figure: figure.id, skin: SKINS[1]!, hair: HAIRS[2]!, style: STYLES.some((it) => it.id === style) ? style! : PEOPLE[figure.id].hair, beard: 'none', eyes: EYES[2], otherEye: '', iris: 'plain', pupil: 'round', shape: '', ...worn(kind, OUTFITS.find((it) => it.id === outfit)?.id), voice: heroVoices()[0] ?? '', ...Object.fromEntries(Object.entries(looks).filter(([, value]) => value)) },
     }
   }
 
@@ -142,11 +139,8 @@ export class Making {
   get begins(): boolean { return /(^|[ '-])$/.test(this.choice.name) }
   /** Other looks by chance. Name, class and scores stay. `random` gives numbers from 0 to 1. */
   surprise(random: () => number): void {
-    const one = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!
     const { start } = PEOPLE[this.#person]
-    // Somebody with a shaved head is rare.
-    const style = random() < 0.08 ? 'shaved' : one(PERSON_HAIR).id
-    this.look({ skin: one(SKINS), hair: one(HAIRS), eyes: one(EYES), style, beard: start === 'man' && random() < 0.5 ? one(BEARDS).id : 'none', outfit: one(OUTFITS).id, cloth: one(CLOTHS), trim: one(TRIMS), shape: writeShape(anyShape(start, random), start) })
+    this.look({ ...anybody(start, random), outfit: one(OUTFITS, random).id, cloth: one(CLOTHS, random), trim: one(TRIMS, random) })
   }
   lookAt(near: 'body' | 'face'): void {
     if (this.near === near) return

@@ -5,7 +5,7 @@ import { BODY, FACE, type Slider } from '@fukuro/body'
 import { ABILITIES, ABILITY_NAMES, look, looksOf, picksOf } from '@fukuro/rules'
 import { Cap, Choice, Frame, Glyph, Plank, Portrait, Row, Slide, toUi, type GlyphName } from '@fukuro/ui'
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { BEARD_STYLES, CLOTHS, EYES, FIGURES, HAIRS, HIGHEST, LONGEST_NAME, LOWEST, OUTFITS, SKINS, STYLES, TRIMS, type Making } from '../game/making.ts'
+import { BEARD_STYLES, CLOTHS, EYES, FIGURES, HAIRS, HIGHEST, IRIS_KINDS, LONGEST_NAME, LOWEST, OUTFITS, PUPIL_KINDS, SKINS, STYLES, TRIMS, type Making } from '../game/making.ts'
 import { faceOf, symbolOfClass } from '../game/symbols.ts'
 import { playFile } from '../sound.ts'
 import { content, type Studio } from '../studio.ts'
@@ -87,7 +87,6 @@ function Looks({ making }: PageProps) {
       <Choice name="Hair" value={STYLES.find((it) => it.id === looks.style)?.name} turn={turn('face', (by) => making.look({ style: after(styles, looks.style, by) }))} />
       <Colors name="Color of hair" colors={HAIRS} value={looks.hair} turn={turn} near="face" onPick={(hair) => making.look({ hair })} />
       {looks.figure === 'figure.person-man' && <Choice name="Beard" value={BEARD_STYLES.find((it) => it.id === looks.beard)?.name} turn={turn('face', (by) => making.look({ beard: after(beards, looks.beard, by) }))} />}
-      <Colors name="Eyes" colors={EYES} value={looks.eyes} turn={turn} near="face" onPick={(eyes) => making.look({ eyes })} />
       <Choice name="Clothes" value={OUTFITS.find((it) => it.id === looks.outfit)?.name} turn={turn('body', (by) => making.look({ outfit: after(outfits, looks.outfit, by) }))} />
       <Colors name="Main color" colors={CLOTHS} value={looks.cloth} turn={turn} near="body" onPick={(cloth) => making.look({ cloth })} />
       <Colors name="Second color" colors={TRIMS} value={looks.trim} turn={turn} near="body" onPick={(trim) => making.look({ trim })} />
@@ -101,9 +100,25 @@ function Slides({ making, sliders, first }: { making: Making; sliders: readonly 
   return sliders.map(({ key, name, least, most, step, usual }, i) => {
     const value = shape[key]!
     // A number between -100 and 100 says more than one with a point in it.
-    const shown = key === 'height' ? `${value} cm` : `${Math.round(value * 100)}`
+    const shown = key === 'height' ? `${value} cm` : key === 'age' ? `${value}` : `${Math.round(value * 100)}`
     return <Slide key={key} data-first={first && i === 0 ? '' : undefined} name={name} value={value} least={least} most={most} step={step} {...(least < 0 ? { usual } : {})} shown={shown} onChange={(to) => making.slide(key, to)} />
   })
+}
+/** Nothing: like the first one. */
+const OTHER = ['', ...EYES]
+function EyeChoices({ making }: { making: Making }) {
+  const { looks } = making.choice
+  const turn = (_near: 'body' | 'face', change: (by: 1 | -1) => void) => change
+  const irises = IRIS_KINDS.map((it) => it.id as string)
+  const pupils = PUPIL_KINDS.map((it) => it.id as string)
+  return (
+    <>
+      <Colors name="Color" colors={EYES} value={looks.eyes} turn={turn} near="face" onPick={(eyes) => making.look({ eyes })} />
+      <Colors name="Other eye" colors={OTHER} value={looks.otherEye} turn={turn} near="face" onPick={(otherEye) => making.look({ otherEye })} />
+      <Choice name="Iris" value={IRIS_KINDS.find((it) => it.id === looks.iris)?.name} turn={(by) => making.look({ iris: after(irises, looks.iris, by) })} />
+      <Choice name="Pupils" value={PUPIL_KINDS.find((it) => it.id === looks.pupil)?.name} turn={(by) => making.look({ pupil: after(pupils, looks.pupil, by) })} />
+    </>
+  )
 }
 function Face({ making }: PageProps) {
   const { faces, face } = making
@@ -111,7 +126,7 @@ function Face({ making }: PageProps) {
   return (
     <>
       <Choice data-first="" name="Kind of face" value={face ?? 'Your own'} turn={(by) => { making.face = face === null ? faces.at(by < 0 ? -1 : 0)! : after(faces, face, by) }} />
-      {FACE.map(({ name, sliders }) => <section key={name} className="g-slides"><h3>{name}</h3><Slides making={making} sliders={sliders} /></section>)}
+      {FACE.map(({ name, sliders }) => <section key={name} className="g-slides"><h3>{name}</h3>{name === 'Eyes' && <EyeChoices making={making} />}<Slides making={making} sliders={sliders} /></section>)}
       <button type="button" hidden data-ui-key="x" data-ui-words="As at first" disabled={making.begun(keys)} onClick={() => making.asBegun(keys)} />
       <Surprise making={making} />
     </>
@@ -131,10 +146,10 @@ function Body({ making }: PageProps) {
 function Colors({ name, colors, value, near, turn, onPick }: { name: string; colors: readonly string[]; value: string; near: 'body' | 'face'; turn: (near: 'body' | 'face', change: (by: 1 | -1) => void) => (by: 1 | -1) => void; onPick: (color: string) => void }) {
   const own = !colors.includes(value)
   return (
-    <Choice name={name} aria-valuetext={own ? 'A color of your own' : `${colors.indexOf(value) + 1} of ${colors.length}`} turn={turn(near, (by) => onPick(own ? colors.at(by < 0 ? -1 : 0)! : after(colors, value, by)))}>
+    <Choice name={name} aria-valuetext={own ? 'A color of your own' : value === '' ? 'The same' : `${colors.indexOf(value) + 1} of ${colors.length}`} turn={turn(near, (by) => onPick(own ? colors.at(by < 0 ? -1 : 0)! : after(colors, value, by)))}>
       <span className="g-swatches" onClick={(event) => event.stopPropagation()}>
-        {colors.map((color) => <i key={color} style={{ background: color }} data-on={value === color || undefined} onClick={() => turn(near, () => onPick(color))(1)} />)}
-        <label data-on={own || undefined} title="A color of your own" style={own ? { background: value } : undefined}><input type="color" tabIndex={-1} data-ui-skip value={value} aria-label={`${name}: a color of your own`} onChange={(event) => onPick(event.target.value)} />{!own && '+'}</label>
+        {colors.map((color) => <i key={color} {...(color ? { style: { background: color } } : { 'data-same': '', title: 'The same' })} data-on={value === color || undefined} onClick={() => turn(near, () => onPick(color))(1)} />)}
+        <label data-on={own || undefined} title="A color of your own" style={own ? { background: value } : undefined}><input type="color" tabIndex={-1} data-ui-skip value={value || '#888888'} aria-label={`${name}: a color of your own`} onChange={(event) => onPick(event.target.value)} />{!own && '+'}</label>
       </span>
     </Choice>
   )

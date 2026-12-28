@@ -4,12 +4,13 @@
 export interface Slider { key: string; name: string; least: number; most: number; /** Where it stands when nobody has touched it. */ usual: number; step: number }
 const slider = (key: string, name: string, least = -1, most = 1, usual = 0, step = 0.1): Slider => ({ key, name, least, most, usual, step })
 
-/** 0 is the shape of the woman, 1 that of the man. Body and face have one each. Height is in centimeters. */
-export const OWN = ['build', 'faceBuild', 'height'] as const
+/** 0 is the shape of the woman, 1 that of the man. Body and face have one each. Height is in centimeters, age in years. Freckles and make-up change no shape at all. */
+export const OWN = ['build', 'faceBuild', 'height', 'age', 'freckles', 'bare'] as const
 export const BODY: readonly Slider[] = [
-  slider('height', 'Height', 150, 200, 168, 1), slider('build', 'Feminine to masculine', 0, 1, 0), slider('weight', 'Weight', -0.8, 1.4), slider('muscle', 'Muscles', -0.4, 1.4), slider('shoulders', 'Shoulders'), slider('bust', 'Bust'), slider('waist', 'Waist'), slider('hips', 'Hips'),
+  slider('height', 'Height', 150, 210, 168, 1), slider('build', 'Feminine to masculine', 0, 1, 0), slider('weight', 'Weight', -0.8, 1.9), slider('muscle', 'Muscles', -0.4, 2), slider('shoulders', 'Shoulders', -1, 1.6), slider('bust', 'Bust', -1, 2.4), slider('waist', 'Waist', -1.4, 1.4), slider('hips', 'Hips', -1, 1.9),
 ]
 export const FACE: readonly { name: string; sliders: readonly Slider[] }[] = [
+  { name: 'Years and skin', sliders: [slider('age', 'Age', 20, 80, 25, 1), slider('freckles', 'Freckles', 0, 1, 0), slider('bare', 'Less make-up', 0, 1, 0)] },
   { name: 'Shape', sliders: [slider('faceBuild', 'Feminine to masculine', 0, 1, 0), slider('faceWidth', 'Width'), slider('jawWidth', 'Jaw'), slider('chinLength', 'Chin length'), slider('chinForward', 'Chin forward'), slider('cheekbones', 'Cheekbones'), slider('cheeks', 'Cheeks')] },
   { name: 'Eyes', sliders: [slider('eyeSize', 'Size'), slider('eyeSpacing', 'Distance'), slider('eyeTilt', 'Tilt'), slider('browHeight', 'Height of brows'), slider('browAngle', 'Angle of brows')] },
   { name: 'Nose', sliders: [slider('noseLength', 'Length'), slider('noseWidth', 'Width'), slider('noseBridge', 'Bridge'), slider('noseTip', 'Tip')] },
@@ -25,6 +26,9 @@ export type Shape = Readonly<Record<string, number>>
 
 /** Where everybody begins. */
 export const startShape = (start: Start): Shape => ({ ...Object.fromEntries(SLIDERS.map((it) => [it.key, it.usual])), ...(start === 'man' ? { build: 1, faceBuild: 1, height: 182 } : {}) })
+
+/** How much of old age somebody shows, from 0 to 1. Until about 30 nothing changes. */
+export const agedBy = (years: number): number => Math.min(1, Math.max(0, (years - 28) / 50)) ** 1.15
 
 const inside = ({ least, most, step }: Slider, value: number) => Math.min(most, Math.max(least, step === 1 ? Math.round(value) : Math.round(value * 100) / 100)) + 0
 /** Takes over what it knows, keeps it within its limits, and leaves the rest as it was. */
@@ -66,8 +70,8 @@ export const FACES: Readonly<Record<Start, readonly { name: string; shape: Shape
     { name: 'Broad', shape: { faceWidth: 0.8, jawWidth: 0.6, cheeks: 0.5, noseWidth: 0.7, noseBridge: -0.4, lips: 0.6, mouthWidth: -0.2, eyeSpacing: 0.3 } },
   ],
 }
-const FACIAL = FACE.flatMap((it) => it.sliders.map((s) => s.key)).filter((key) => key !== 'elfEars' && key !== 'earSize')
-/** The face of a type on this body. Ears stay. */
+const FACIAL = FACE.flatMap((it) => it.sliders.map((s) => s.key)).filter((key) => !['elfEars', 'earSize', 'age', 'freckles', 'bare'].includes(key))
+/** The face of a type on this body. Ears, age and skin stay. */
 export function withFace(shape: Shape, start: Start, name: string): Shape {
   const face = FACES[start].find((it) => it.name === name)
   if (!face) return shape
@@ -87,5 +91,8 @@ export function anyShape(start: Start, random: () => number): Shape {
   for (const key of FACIAL) if (key !== 'faceBuild') wishes[key] = (face[key] ?? 0) * 0.8 + near() * 0.5
   for (const key of ['weight', 'muscle', 'shoulders', 'bust', 'waist', 'hips']) wishes[key] = near() * 0.8
   for (const [key, share] of [['build', 0.2], ['faceBuild', 0.3]] as const) wishes[key] = Math.abs(usual[key]! - random() * share)
+  // Most heroes are young, and a third of them have freckles.
+  wishes['age'] = 20 + 55 * random() ** 2.4
+  wishes['freckles'] = Math.max(0, random() * 1.5 - 0.8)
   return withShape(usual, wishes)
 }

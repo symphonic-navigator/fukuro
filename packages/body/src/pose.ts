@@ -121,6 +121,12 @@ export function slacken(turns: Turns, joints: Record<string, Vec>, bones: Bones,
     turns.set(side + bone, times(times(times(back(above.turn), swing), above.turn), turns.get(side + bone) ?? STILL))
   }
 }
+/** Old people stand a little bent: the back goes forward, the neck too, and the head looks up again. After the clip and before `settle`. `aged` from 0 to 1. */
+export function stoop(turns: Turns, aged: number): void {
+  const much = smooth(0.35, 1, aged)
+  if (much === 0) return
+  for (const [bone, degrees] of [['Spine01', 5], ['Spine', 7], ['neck', 9], ['Head', -15]] as const) turns.set(bone, times(turns.get(bone) ?? STILL, around([1, 0, 0], (degrees * much * Math.PI) / 180)))
+}
 interface Leg { turn: Turn; hip: Vec; knee: Vec }
 function petal(angle: number, from: Vec, [left, right]: [Leg, Leg]): Turn {
   const [side, front] = [Math.sin(angle), Math.cos(angle)]
