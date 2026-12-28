@@ -895,7 +895,7 @@ export class Studio {
       const { selected } = desk ?? {}
       const from = this.place
       this.place = journey.to
-      this.#open({ scene, ids: world.ids, state: world.game, log: session.real.log, bars: session.bars, portraits: { ...portraitsOf(scene, world.ids), ...session.portraits } }, { arrived: { game: { ...game, world }, from } })
+      this.#open({ scene, ids: world.ids, state: world.game, log: session.real.log, bars: session.bars, spellLists: session.spellLists, portraits: { ...portraitsOf(scene, world.ids), ...session.portraits } }, { arrived: { game: { ...game, world }, from } })
       if (selected && world.places[selected] && this.desk) this.desk.selected = selected
     } catch (error) {
       if (this.tale === tale) { this.curtain = null; this.place = tale.game.world.scene }

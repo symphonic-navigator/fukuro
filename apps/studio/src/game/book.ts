@@ -9,6 +9,7 @@ export const CHAPTERS = [
   { id: 'hero', name: 'Hero', glyph: 'person', key: 'H' },
   { id: 'gear', name: 'Gear', glyph: 'bag', key: 'I' },
   { id: 'skills', name: 'Skills', glyph: 'book', key: 'K' },
+  { id: 'spells', name: 'Spells', glyph: 'spiral', key: 'U' },
   { id: 'camp', name: 'Camp', glyph: 'sleep', key: 'N' },
 ] as const satisfies { id: string; name: string; glyph: GlyphName; key: string }[]
 export type ChapterId = (typeof CHAPTERS)[number]['id']
@@ -20,11 +21,11 @@ export function openChapter({ tale, desk }: Play): ChapterId | null {
   if (tale?.journalOpen) return 'journal'
   return desk?.page ? (desk.page === 'level' || desk.page === 'portrait' ? 'hero' : desk.page) : null
 }
-/** Map and camp belong to the road: in a fight nobody opens them. */
+/** Map and camp belong to the road: in a fight nobody opens them. The page for preparing spells is there as soon as somebody in the party does that. */
 export function chaptersOf(play: Play): ChapterId[] {
   const { tale } = play
   const calm = tale !== null && !tale.fighting && (tale.roaming || tale.map !== null || tale.company)
-  return CHAPTERS.map((it) => it.id).filter((id) => (id === 'map' || id === 'camp' ? calm : id === 'journal' ? tale !== null : true))
+  return CHAPTERS.map((it) => it.id).filter((id) => (id === 'map' || id === 'camp' ? calm : id === 'journal' ? tale !== null : id === 'spells' ? play.desk?.spells.isThere === true : true))
 }
 /** Opens a chapter in place of the one that is open. Null: closes the book. Says whether that chapter can be read now. */
 export function goTo(play: Play, id: ChapterId | null): boolean {
@@ -35,7 +36,7 @@ export function goTo(play: Play, id: ChapterId | null): boolean {
   if (now === 'map') tale!.showMap(false, null, id !== null)
   if (now === 'camp') tale!.showCompany(false, id !== null)
   if (now === 'journal') tale!.showJournal(false)
-  if (now === 'hero' || now === 'gear' || now === 'skills') desk!.close()
+  if (now === 'hero' || now === 'gear' || now === 'skills' || now === 'spells') desk!.close()
   if (id === null) return tale?.bookClosed(), true
   if (id === 'map') tale!.showMap(true)
   else if (id === 'camp') tale!.showCompany(true)
@@ -50,7 +51,7 @@ export function bookKey(play: Play, key: string): boolean {
   const { tale, desk } = play
   if (!desk || (tale && (tale.goods || tale.night || tale.talk || tale.asking || tale.showing))) return false
   if (key === 'b') return openChapter(play) ? goTo(play, null) : (desk.open(), true)
-  const id = key === 'u' ? 'gear' : CHAPTERS.find((it) => it.key.toLowerCase() === key)?.id
+  const id = CHAPTERS.find((it) => it.key.toLowerCase() === key)?.id
   if (id) toggle(play, id)
   return id !== undefined
 }

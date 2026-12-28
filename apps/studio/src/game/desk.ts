@@ -1,11 +1,12 @@
 // What the player has in front of them: the party, the action bar of each hero, the open page, and what is being carried.
 // Knows nothing about React and nothing about pixels, so mouse, keys and controller all go through here.
 import { bundle, defaultBar, everything, front, isGroup, join, keyOf, lay, leap, MOST, placeOf, stepIn, stepOn, takeIn, used, whatAt, offBar, type Ability, type Bar, type Category, type BarPlace, type Shortcut, type Sort, type Way, type What } from '@fukuro/crpg'
-import type { LevelUp } from '@fukuro/rules'
+import type { AnyCommand, GameState, LevelUp } from '@fukuro/rules'
 import type { Press } from '@fukuro/ui'
 import type { Commander } from './commander.ts'
+import { SpellDesk } from './spells.ts'
 
-export const PAGES = ['hero', 'level', 'portrait', 'gear', 'skills'] as const
+export const PAGES = ['hero', 'level', 'portrait', 'gear', 'skills', 'spells'] as const
 export type PageId = (typeof PAGES)[number]
 /** Pages behind the one of the hero. From there a step back leads to it. */
 export const isBehind = (page: PageId | null | undefined): boolean => page === 'level' || page === 'portrait'
@@ -40,6 +41,10 @@ export interface Road {
   /** Takes back the last one chosen, or puts away what waits for a click. Says whether there was anything. */
   cancel(): boolean
   forgetDeed(): void
+  /** Does what the rules allow at any time between fights, such as putting something on. Says why not. */
+  dress(command: AnyCommand): string | null
+  /** Puts the game back to how it was before such a change. Says why not. */
+  restore(state: GameState): string | null
 }
 
 export interface Pack { sort: Sort; turned: boolean; picks: readonly string[]; /** How many of a stack? */ asking: { key: string; n: number; most: number } | null; /** What else can be done with it. */ more: boolean }
@@ -58,6 +63,8 @@ export class Desk {
   #next: PageId = 'skills'
   /** Levels somebody is still thinking about, by hero. They wait while the window is closed. */
   readonly plans = new Map<string, LevelUp>()
+  /** The page for preparing spells. */
+  readonly spells: SpellDesk
   /** What the pages show closely. */
   chosen: string | null = null
   /** What somebody has clicked: the pages go back to it when the mouse points at nothing. */
@@ -101,6 +108,7 @@ export class Desk {
     this.commander = commander
     this.#changed = changed
     this.#kept = kept
+    this.spells = new SpellDesk(this, changed)
     commander.did = (who, what) => this.did(who, what)
     commander.choosing = () => this.page === null && (this.light !== null || this.opened !== null)
     this.follow()

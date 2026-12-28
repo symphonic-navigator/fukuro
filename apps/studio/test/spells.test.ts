@@ -1,0 +1,96 @@
+// The page for preparing spells: what its buttons do, taking it back, and the lists for the whole party.
+import { prepare, SceneSchema } from '@fukuro/crpg'
+import { change, execute, giveItem, rest, type AnyCommand, type GameState } from '@fukuro/rules'
+import { hero } from '@fukuro/rules-data'
+import { loadRules } from '@fukuro/rules-data/node'
+import { expect, test } from 'vitest'
+import { Commander } from '../src/game/commander.ts'
+import { Desk } from '../src/game/desk.ts'
+import { readSave, Session } from '../src/game/session.ts'
+
+const content = loadRules()
+const quiet = { setActors() {}, async play() {}, skip() {} }
+const a = (spell: string) => `action.${spell}`
+/** Iselin and Dagna on the road, after a night. */
+function road({ scrolls = [] as string[] } = {}) {
+  const scene = SceneSchema.parse({ name: 'T', size: [8, 8], creatures: ['fighter', 'wizard', 'cleric'].map((kind, i) => ({ key: kind, hero: hero(kind, 3), at: [1 + i, 1] })) })
+  const { state, ids } = prepare(scene, content, { seed: 1 })
+  const [iselin, dagna] = [ids['wizard']!, ids['cleric']!]
+  const session = new Session(content, quiet, { scene, ids, state: change(state, content, (w) => { rest(w, Object.values(ids)); for (const item of scrolls) giveItem(w, iselin, { item }) }).state })
+  const desk = new Desk(new Commander(session))
+  const now = () => session.snapshot.state
+  const put = (state: GameState) => { session.put(state); return null }
+  desk.road = { problemOf: () => null, begin: () => null, isReady: () => false, aims: false, cancel: () => false, forgetDeed() {}, restore: put, dress(command: AnyCommand) { const done = execute(now(), command, content); return done.status === 'done' ? put(done.state) : done.status === 'rejected' ? done.reason : 'not now' } }
+  desk.select(iselin)
+  const { spells } = desk
+  const count = (spell: string) => spells.page!.lines.flat().find((l) => l.spell === a(spell))!.count
+  return { session, desk, spells, iselin, dagna, count, now, put, content }
+}
+
+test('one more, one less, and back', () => {
+  const { spells, count } = road()
+  expect([spells.isThere, spells.page!.name, count('web')]).toEqual([true, 'Wizard', 1])
+  spells.less(a('web'))
+  spells.press(a('shield'))
+  // The first level is full, so it goes higher, and says so.
+  expect([count('web'), count('shield'), spells.said?.text]).toEqual([0, 1, 'Shield takes a slot of level 2.'])
+  spells.press(a('shield'))
+  expect([count('shield'), spells.said?.text]).toEqual([1, 'No slot is free from level 1 on. Take a spell out first.'])
+  spells.undo()
+  spells.undo()
+  expect([count('web'), count('shield'), spells.canUndo]).toEqual([1, 0, false])
+})
+test('a press on a cantrip chooses it or takes it out', () => {
+  const { spells, count } = road()
+  spells.press(a('daze'))
+  expect(count('daze')).toBe(0)
+  spells.press(a('daze'))
+  expect(count('daze')).toBe(1)
+})
+test('a scroll goes into the book, the light to its spell, and undo gives the scroll back', () => {
+  const { spells, desk, count } = road({ scrolls: ['item.scroll-of-invisibility'] })
+  const [copy] = spells.page!.copies
+  spells.press(copy!.item)
+  expect([desk.chosen, count('invisibility'), spells.page!.copies]).toEqual([a('invisibility'), 0, []])
+  spells.undo()
+  expect(spells.page!.copies).toEqual([copy])
+})
+test('a list lays out the spells of everybody with one press, and one step takes all of it back', () => {
+  const { spells, desk, dagna, iselin, count } = road()
+  spells.keep()
+  expect([spells.lists.length, spells.naming]).toEqual([1, 0])
+  spells.rename(0, '  Old mill  ')
+  expect([spells.lists[0]!.name, spells.naming]).toEqual(['Old mill', null])
+  spells.less(a('web'))
+  desk.select(dagna)
+  spells.less(a('bless'))
+  expect(spells.differences(0)).toEqual([{ who: iselin, name: 'Iselin', changes: [{ spell: a('web'), by: 1 }] }, { who: dagna, name: 'Dagna', changes: [{ spell: a('bless'), by: 1 }] }])
+  spells.take(0)
+  expect([count('bless'), spells.said?.text]).toEqual([1, 'Done. All of it is ready.'])
+  spells.undo()
+  expect(spells.differences(0).every((d) => d.changes.length === 1)).toBe(true)
+  spells.remove(0)
+  expect(spells.lists).toEqual([])
+  spells.undo()
+  expect(spells.lists).toHaveLength(1)
+})
+test('lists are in the save, and a save without them has none', () => {
+  const { session, spells } = road()
+  spells.keep()
+  const text = session.save()
+  const read = readSave(text, content)
+  expect(read.ok && read.spellLists).toEqual(spells.lists)
+  const { spellLists: _, ...old } = JSON.parse(text)
+  const before = readSave(JSON.stringify(old), content)
+  expect(before.ok && before.spellLists).toEqual([])
+})
+test('nothing changes without a road, and nothing is taken back over a night', () => {
+  const { spells, desk, count, now, put, iselin } = road()
+  spells.less(a('web'))
+  put(change(now(), content, (w) => { w.creature(iselin).spellbooks['class.wizard']!.fresh = false; rest(w, [iselin]); w.creature(iselin).spellbooks['class.wizard']!.prepared.pop() }).state)
+  expect(spells.canUndo).toBe(false)
+  desk.road = null
+  const was = count('sleep')
+  spells.less(a('sleep'))
+  expect([count('sleep'), spells.said?.text]).toEqual([was, 'Not now.'])
+})

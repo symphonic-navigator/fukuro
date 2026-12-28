@@ -34,4 +34,11 @@ Clerics choose their spells each morning from the whole list, wizards from a boo
 - Enemies who use scrolls and wands.
 - Writing scrolls and making wands.
 - Known spells that a spontaneous caster exchanges: there is no such class yet.
-- The page where the player prepares. It is judged as a draft first.
+- The list that follows the Preparations of the party: these are not in the engine yet.
+
+## The page
+
+- Slots on the left, the highest level on top; the list in the middle; the spell on the right. The slots go along with the light, so ten levels fit too.
+- A press takes the next free slot, a higher one if need be. One step back for each change, a whole list included. **(call)**
+- Lists have a name, hold everybody, and are saved with the game. What somebody cannot prepare is left out. **(call)**
+- In a fight the page can be read, and nothing can be changed.

@@ -76,7 +76,7 @@ async function while_(tale: Tale, work: Promise<unknown>) {
 }
 const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve() }
 /** The book has the letters first, as in Table.tsx. */
-const press = (tale: Tale, key: string) => bookKey({ tale, desk: { page: null } as never }, key) || taleKey({} as never, tale, { key, code: '', repeat: false, shiftKey: false, target: null } as never)
+const press = (tale: Tale, key: string) => bookKey({ tale, desk: { page: null, spells: { isThere: false } } as never }, key) || taleKey({} as never, tale, { key, code: '', repeat: false, shiftKey: false, target: null } as never)
 const as = (tale: Tale, id: string) => tale.game.world.game.party.find((m) => m.creature === id)!.as
 const value = (tale: Tale, id: string) => tale.game.story.values['world']?.[id]
 function hurt({ tale, session }: ReturnType<typeof open>, id: string, damage: number) {

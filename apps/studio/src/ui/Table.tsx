@@ -200,6 +200,7 @@ export function Table({ studio }: { studio: Studio }) {
           return
         }
         held.add(key)
+        if (key === 'z' && desk?.page === 'spells') return event.repeat ? undefined : desk.spells.undo()
         if (commander && !event.repeat && bookKey(studio, key)) return event.preventDefault()
         // Held, as with a trigger: a wheel lies open, and letting go picks.
         if (commander && !event.repeat && !studio.tale?.talk && !studio.tale?.asking) {

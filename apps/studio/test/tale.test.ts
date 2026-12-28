@@ -93,11 +93,17 @@ describe('walking through the tavern', () => {
     const { id: shirt } = Object.values(session.snapshot.state.items).find((i) => i.base === 'item.chain-shirt' && i.where.at === 'worn' && i.where.creature === pell)!
     const armor = () => session.snapshot.state.items[shirt]!
     await tale.start()
+    const { game: before } = tale.game.world
     expect(tale.dress({ type: 'stow', actor: pell, item: armor().id })).toBeNull()
     expect(armor().where).toEqual({ at: 'in', container: 'bag' })
     expect(tale.game.world.game.items[armor().id]!.where.at).toBe('in')
     expect(seen.actors.find((a) => a.id === pell)!.look['armor']).toBe('none')
     expect(tale.dress({ type: 'stow', actor: pell, item: armor().id })).toBe('is not worn')
+    // And back to how it was, for whoever takes a change back.
+    const { game: now } = tale.game.world
+    expect(tale.restore(before)).toBeNull()
+    expect([armor().where.at, tale.game.world.game.items[shirt]!.where.at]).toEqual(['worn', 'worn'])
+    tale.restore(now)
     await clickOn(game, ids['hedda']!)
     expect(tale.dress({ type: 'equip', actor: pell, item: armor().id, slot: 'armor' })).toBe('not now')
   })

@@ -8,7 +8,7 @@ import {
 import type { Line } from '../game/teller.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type AnyCommand, type Content, type GameState, type Roll, leanOf, type Lean } from '@fukuro/rules'
+import { BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type AnyCommand, type Content, type GameEvent, type GameState, type Roll, leanOf, type Lean } from '@fukuro/rules'
 import type { CheckDef, CheckView, Effect, Game, Json, JournalEntry, OptionView, OutsideEvent, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
@@ -1302,8 +1302,13 @@ export class Tale {
     this.#sync()
     const done = execute(this.game.world.game, command, this.#o.content)
     if (done.status !== 'done') return done.status === 'rejected' ? done.reason : 'not now'
-    this.game = { ...this.game, world: { ...this.game.world, game: done.state } }
-    this.session.put(done.state, done.events)
+    return this.restore(done.state, done.events)
+  }
+  /** Puts the rules' part of the game in the place of what is there, such as before a change that is taken back. */
+  restore(state: GameState, events: GameEvent[] = []): string | null {
+    if (!this.roaming) return 'not now'
+    this.game = { ...this.game, world: { ...this.game.world, game: state } }
+    this.session.put(state, events)
     this.#o.screen.setActors(this.#views(this.people))
     this.#o.changed()
     return null

@@ -8,6 +8,9 @@ Use this when a class prepares its spells for the day, from the whole list like 
 |---|---|
 | `packages/rules-data/content/classes/<name>.yaml` | `casting`: slots, and `written` for a book. In a game: `content` |
 | `packages/rules/src/prepare.ts` | What can be prepared, and what a new plan does. Nothing to change for a new class |
+| `packages/crpg/src/spells.ts` | The page as data: slots, spells, scrolls to copy, lists, taking back |
+| `apps/studio/src/game/spells.ts` | What the buttons of the page do |
+| `apps/studio/src/gui/SpellsPage.tsx` | The page Spells of the book, key U |
 
 ## Steps
 
@@ -47,10 +50,17 @@ Use this when a class prepares its spells for the day, from the whole list like 
      - { rule: prepares-anytime, set: true }
    ```
 
+6. The page needs nothing from you. It is in the book as soon as somebody in the party prepares spells, for every class and every level, with the highest level on top. Symbols come from `ACTIONS` in `apps/studio/src/game/symbols.ts`, or else from what the spell does.
+
+   - A press puts a spell into a slot of its level, or of the next one above with room. X takes one out. A cantrip is chosen or not.
+   - Scrolls whose spells fit into the book stand on top, and a press copies them.
+   - A list keeps what everybody has prepared, under a name. Lists are in the save as `spellLists`. `fitted` leaves out what somebody cannot prepare, so an old list never breaks.
+   - Another button for the page: a method in `game/spells.ts` that calls `#do` with the commands, so that it can be taken back, and a line of markup as in [add-a-controller-button.md](add-a-controller-button.md).
+
 ## Check
 
 ```sh
-npx vitest run packages/rules/test/prepare.test.ts
+npx vitest run packages/rules/test/prepare.test.ts packages/crpg/test/spells.test.ts apps/studio/test/spells.test.ts
 pnpm validate
 ```
 
@@ -58,6 +68,7 @@ pnpm validate
 
 ## Pitfalls
 
+- Time goes on while the page is open. `takeBack` puts back only the books and scrolls of that change, never the whole game, and does nothing once a spell was cast or a night has passed.
 - `spells` in the command replaces the plan. What you leave out is taken out.
 - `known` of a wizard is the book. `known` of a class with `kind: spontaneous` is what they can cast.
 - Heroes and saves from before there were written books keep what they had prepared, and may choose the rest when they next open the page for levels.
