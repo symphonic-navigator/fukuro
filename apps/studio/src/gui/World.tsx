@@ -109,14 +109,14 @@ function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
       <div className="g-party" role="group" aria-label="Party">{desk.party.map(card)}</div>
       {desk.selected && <Belts studio={studio} id={desk.selected} mine>
         {(deed || tale.armed) && <p className="g-arming"><b>{deed ? `${deed.ability.name}: for whom?` : 'Attack whom?'}{deed && deed.count > 1 ? ` ${deed.chosen.length} of ${deed.count}` : ''}</b>
-          {deed && deed.chosen.length > 0 && <button type="button" className="btn btn-main" onClick={() => tale.confirm()}>Do it</button>}<button type="button" className="btn" onClick={() => tale.arm(false)}>Never mind</button></p>}
+          {deed && deed.chosen.length > 0 && <button type="button" className="btn btn-main" onClick={() => tale.confirm()}>Do it</button>}<button type="button" className="btn" onClick={() => desk.unaim(true)}>Never mind</button></p>}
       </Belts>}
       <div className="g-ends">
-        <div className="g-orders" data-pad="bar" role="group" aria-label="What the party can do">
+        <div className="g-orders" data-ui-skip role="group" aria-label="What the party can do">
           {orders.map(({ id, name, glyph, note, on, run }) => <button key={id} type="button" title={name} aria-label={name} aria-pressed={on} data-note={note} onClick={run}><Glyph name={glyph!} size={24} /></button>)}
           {desk.party.length > 2 && <button type="button" title={shape} aria-label={shape} data-note="A press for the next shape" onClick={() => tale.form(shapes[(shapes.indexOf(tale.formation) + 1) % shapes.length]!)}><Shape formation={tale.formation} /></button>}
         </div>
-        {tale.inRounds && <Plank data-pad="bar" title="Now everybody else has six seconds" onClick={() => tale.endRound()}>End round{leader ? `, ${tale.leftOf(leader)} ft` : ''}</Plank>}
+        {tale.inRounds && <Plank data-ui-skip title="Now everybody else has six seconds" onClick={() => tale.endRound()}>End round{leader ? `, ${tale.leftOf(leader)} ft` : ''}</Plank>}
       </div>
     </div>
   )

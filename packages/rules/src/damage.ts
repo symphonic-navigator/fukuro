@@ -1,6 +1,6 @@
 import { disturbCast } from './actions.ts'
 import type { DamagePart } from './moments.ts'
-import type { World } from './world.ts'
+import type { Query, World } from './world.ts'
 
 const PHYSICAL = new Set(['slashing', 'piercing', 'bludgeoning'])
 
@@ -23,6 +23,15 @@ export function weaponTraits(w: World, weapon: string | null, source: string): s
   return traits
 }
 
+/** What damage of these types is to somebody, before anything is rolled: whether it hurts at all, or heals one hit point for every `per` points. */
+export function damageFate(w: World, target: string, types: readonly string[], query: Query = {}, ignoresImmunity = false): { fate: 'hurts' | 'heals' | 'harmless' | 'immune'; per: number } {
+  const undead = Boolean(w.rule(target, 'heals-from-negative'))
+  if (types[0] === 'negative' && undead) return { fate: 'heals', per: 1 }
+  const per = Number(w.rule(target, `heals-from.${types[0]}`, query))
+  if (per > 0) return { fate: 'heals', per }
+  if (types[0] === 'positive' && !undead) return { fate: 'harmless', per: 1 }
+  return { fate: !ignoresImmunity && types.every((type) => w.rule(target, `immune.${type}`, query)) ? 'immune' : 'hurts', per: 1 }
+}
 export function dealDamage(w: World, options: { target: string; source: string; parts: DamagePart[]; tags?: string[]; weapon?: string | null; critical?: boolean; half?: boolean }): number {
   w.mustWrite('damage')
   const { target, source, tags = [], weapon = null, critical = false } = options
@@ -44,13 +53,14 @@ export function dealDamage(w: World, options: { target: string; source: string; 
     let taken = part.amount
     let note: string | undefined
     if (options.half) taken = Math.floor(taken / 2)
-    if (part.type === 'negative' && w.rule(target, 'heals-from-negative')) {
-      healing += taken
+    const { fate, per } = damageFate(w, target, types, query, ignoresImmunity)
+    if (fate === 'heals') {
+      healing += Math.floor(taken / per)
       return { part, types, taken: 0, note: 'heals' }
     }
-    if (part.type === 'positive' && !w.rule(target, 'heals-from-negative')) return { part, types, taken: 0, note: 'harmless' }
+    if (fate === 'harmless') return { part, types, taken: 0, note: 'harmless' }
     if (part.precision && w.rule(target, 'precision-immune')) return { part, types, taken: 0, note: 'no vital spots' }
-    if (!ignoresImmunity && types.every((type) => w.rule(target, `immune.${type}`, query))) return { part, types, taken: 0, note: 'immune' }
+    if (fate === 'immune') return { part, types, taken: 0, note: 'immune' }
     if (incorporeal && part.type !== 'force') {
       const mundane = PHYSICAL.has(part.type) && !bypass.includes('magic') && !tags.includes('spell')
       taken = mundane ? 0 : Math.floor(taken / 2)

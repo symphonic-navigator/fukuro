@@ -1,33 +1,115 @@
-// The places skills lie in: the belt at the bottom and the second row in the book. And what hangs on the mouse on its way there.
-import { keyOf, type Ability } from '@fukuro/crpg'
-import { Frame, Ghost, Glyph } from '@fukuro/ui'
-import { carrierOf, landOn } from '../game/carry.ts'
-import { WHEEL_SIZE } from '../game/desk.ts'
+// The action bar: twelve places, each with a skill or a group. An open group stands above its place. In the book the same bar is changed.
+// What lies where and what a press does: game/desk.ts and docs/cookbook/change-the-action-bar.md.
+import { bundle, COLUMN, front, isGroup, keyOf, everything, type Ability, type BarPlace, type What } from '@fukuro/crpg'
+import { Frame, Glyph, toUi } from '@fukuro/ui'
+import { useEffect, useRef, type CSSProperties } from 'react'
+import { carrierOf, landOn, nameOfPlace } from '../game/carry.ts'
+import { flips, type Cell } from '../game/desk.ts'
 import { symbolOf } from '../game/symbols.ts'
 import { content, type Studio } from '../studio.ts'
 
-const KEYS = '1234567890'
-export function BarSlot({ studio, index, ability, mine, onPress, onLook }: { studio: Studio; index: number; ability: Ability | null; mine: boolean; onPress: () => void; onLook?: (place: DOMRect | null) => void }) {
+const german = typeof navigator !== 'undefined' && navigator.language.startsWith('de')
+/** What is printed on the twelve keys above the letters. */
+const KEYS = [...'1234567890', ...(german ? 'ß´' : '-=')]
+
+interface PlaceProps { studio: Studio; place: BarPlace; ability: Ability | null; /** With more than one: a group, and this one lies in front. */ group?: Ability[] | undefined; what: What | null; mine: boolean; onLook?: ((at: BarPlace | null) => void) | undefined }
+function Slot({ studio, place, ability, group, what, mine, onLook }: PlaceProps) {
   const desk = studio.desk!
+  const { carried, light, page } = desk
+  const { active, keys } = studio.pad
+  const book = page === 'skills'
   const symbol = ability && symbolOf(ability, studio.session!.snapshot.state, content)
-  const on = ability !== null && mine && (desk.isAimed(ability) || desk.ready === index)
+  const lit = light !== null && light.slot === place.slot && light.i === place.i
+  const own = carried?.from?.slot === place.slot
+  const moving = own && carried!.from!.i === place.i
+  const aimed = mine && (group ?? (ability ? [ability] : [])).some((it) => desk.isAimed(it))
+  const name = !ability ? `Empty place ${place.slot + 1}` : group ? `Group of ${group.length}, ${ability.name} in front` : ability.name
+  const press = () => {
+    if (carried) return desk.layDown(place)
+    if (group && desk.opened === place.slot) return void desk.closeGroup()
+    if (!book) return desk.press(place)
+    if (group) desk.openGroup(place.slot)
+    else desk.layDown(place)
+  }
+  const other = () => {
+    if (book) desk.together(place)
+    else if (group) desk.use({ slot: place.slot, i: group.indexOf(ability!) })
+    else if (ability) desk.openAt(ability)
+  }
   return (
-    <button
-      type="button" className="g-slot" data-slot={index} data-deed={studio.desk!.page === 'skills' ? (desk.carried ? 'Put here' : ability ? 'Take' : '') : undefined} data-ability={ability?.key} data-on={on || undefined} data-off={ability?.problem ? '' : undefined} data-active={ability?.on === true || undefined} data-wanting={desk.carried !== null || undefined}
-      aria-label={ability ? `${ability.name}${ability.problem ? `, ${ability.problem}` : ''}` : `Empty place ${index + 1}`} aria-pressed={on} onClick={onPress} onContextMenu={(e) => { e.preventDefault(); if (ability) desk.openAt(ability) }}
-      onPointerDown={(e) => { if (ability && !desk.carried) carrierOf(desk).press(e, ability.shortcut, index, landOn(desk)) }} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(e.currentTarget.getBoundingClientRect()) }} onPointerLeave={() => onLook?.(null)} onDragStart={(e) => e.preventDefault()}
-    >
-      <Frame kind="slot" as="span">{symbol && <Glyph name={symbol.glyph} color={symbol.color} size={index < WHEEL_SIZE ? 38 : 25} />}</Frame>
-      {index < KEYS.length && (!studio.pad.active || studio.pad.keys) && <small>{KEYS[index]}</small>}
-      {ability !== null && ability.left !== null && <em>{ability.left}</em>}
-    </button>
+    <span className="g-place" data-place={nameOfPlace(place)} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(place) }} onPointerLeave={() => onLook?.(null)}>
+      <button type="button" className="g-slot" data-lit={lit ? (carried ? 'hand' : '') : undefined} data-group={group ? '' : undefined} data-on={aimed || undefined} data-off={ability?.problem && !book ? '' : undefined} data-active={ability?.on === true || undefined} data-moving={moving || undefined} data-wanting={carried !== null || undefined}
+        aria-label={`${name}${ability?.problem && !book ? `, ${ability.problem}` : ''}`} aria-expanded={group ? desk.opened === place.slot : undefined} tabIndex={-1} onClick={press} onContextMenu={(e) => { e.preventDefault(); other() }} onDragStart={(e) => e.preventDefault()}
+        onPointerDown={(e) => { if (what && book && !carried) carrierOf(desk).press(e, what, place, landOn(desk)) }}>
+        {group && <i className="g-stack" aria-hidden><i /><i /></i>}
+        <Frame kind="slot" as="span">{symbol && <Glyph name={symbol.glyph} color={symbol.color} size="62%" />}</Frame>
+        {place.i === undefined && !book && (!active || keys) && <small>{KEYS[place.slot]}</small>}
+        {ability !== null && ability.left !== null && <em>{ability.left}</em>}
+      </button>
+      {carried && ability && !own && !active && place.i === undefined && <button type="button" tabIndex={-1} data-join data-ui-skip className="g-join" title="Put together" aria-label={`Put together with ${ability.name}`} onClick={() => desk.together(place)}>+</button>}
+    </span>
   )
 }
-/** The skill that follows the mouse. */
-export function Carried({ studio }: { studio: Studio }) {
+/** An open group: four places above each other, then the next column. */
+function Fan({ slot, cell, ...props }: { studio: Studio; slot: number; cell: Cell; mine: boolean; onLook?: PlaceProps['onLook'] }) {
+  const count = props.studio.desk!.placesIn(slot)
+  const columns = Math.ceil(count / COLUMN)
+  const flip = flips(slot)
+  return (
+    <div className="g-fan" data-flip={flip || undefined} style={{ '--columns': columns } as CSSProperties} role="group" aria-label={`Group of ${cell.all.length}`}>
+      {Array.from({ length: count }, (_, i) => {
+        const ability = cell.all[i] ?? null
+        const column = Math.floor(i / COLUMN)
+        return <div key={i} style={{ gridRow: Math.min(COLUMN, count) - (i % COLUMN), gridColumn: flip ? columns - column : column + 1 }}><Slot {...props} place={{ slot, i }} ability={ability} what={ability?.shortcut ?? null} /></div>
+      })}
+    </div>
+  )
+}
+/** The twelve places of a hero. `mine`: they can act now. */
+export function Belt({ studio, id, mine, onLook }: { studio: Studio; id: string; mine: boolean; onLook?: PlaceProps['onLook'] }) {
+  const desk = studio.desk!
+  const bar = desk.bar(id)
+  return (
+    <div className="g-belt" data-awake={desk.light !== null || undefined} role="group" aria-label={`Skills of ${studio.session!.snapshot.shown.creatures[id]?.name}`}>
+      {desk.cells(id).map((cell, slot) => {
+        const open = desk.opened === slot && cell?.group
+        return (
+          <div key={slot} className="g-cell" data-open={open || undefined}>
+            <Slot studio={studio} place={{ slot }} ability={cell?.front ?? null} group={cell?.group ? cell.all : undefined} what={bar[slot] ?? null} mine={mine} onLook={onLook} />
+            {open && <Fan studio={studio} slot={slot} cell={cell} mine={mine} onLook={onLook} />}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+const mouse = { x: 0, y: 0 }
+if (typeof addEventListener !== 'undefined') for (const event of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(event, (e) => { ({ clientX: mouse.x, clientY: mouse.y } = e as PointerEvent) }, true)
+/** What is in the hand: beside the place it would go to, or at the mouse. */
+export function Hand({ studio }: { studio: Studio }) {
+  const ref = useRef<HTMLDivElement>(null)
   const desk = studio.desk!
   const { carried } = desk
-  if (!carried || studio.pad.active) return null
-  const known = studio.commander!.kitOf(desk.selected!).find((a) => a.key === keyOf(carried.shortcut))
-  return <Ghost {...symbolOf(known ?? ({ shortcut: carried.shortcut, weapon: null, on: null } as Ability), studio.session!.snapshot.state, content)} />
+  const { active } = studio.pad
+  useEffect(() => {
+    if (!carried) return
+    const to = (x: number, y: number) => { if (ref.current) ref.current.style.transform = `translate(${toUi(x)}px, ${toUi(y)}px)` }
+    if (active) {
+      const box = document.querySelector('.g-slot[data-lit]')?.getBoundingClientRect()
+      if (box) to(box.left + box.width * 0.45, box.top - box.height * 0.45)
+      return
+    }
+    const follow = () => to(mouse.x + 10, mouse.y + 6)
+    follow()
+    addEventListener('pointermove', follow)
+    return () => removeEventListener('pointermove', follow)
+  })
+  if (!carried) return null
+  const all = everything(carried.what)
+  const first = front(carried.what)!
+  const known = studio.commander!.kitOf(desk.selected!).find((a) => a.key === keyOf(first))
+  const { glyph, color } = symbolOf(known ?? ({ shortcut: first, weapon: null, on: null } as Ability), studio.session!.snapshot.state, content)
+  return <div ref={ref} className="g-hand" aria-hidden><Glyph name={glyph} color={color} />{isGroup(carried.what) && <b>{all.length}</b>}</div>
 }
+/** What a drag from the book takes along. */
+export const dragged = (marked: Ability[], ability: Ability): What => (marked.includes(ability) ? bundle(marked.map((a) => a.shortcut)) : null) ?? ability.shortcut

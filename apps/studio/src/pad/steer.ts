@@ -26,6 +26,12 @@ export function settle(at: Spot, creatures: (Spot & { reach: number })[], corner
   if (near) return { x: near.x, y: near.y }
   return corner ? { x: Math.round(at.x), y: Math.round(at.y) } : { x: Math.floor(at.x) + 0.5, y: Math.floor(at.y) + 0.5 }
 }
+/** Whoever is next in a direction of the screen. What lies aside counts more than what is far. */
+export function towards<T extends Spot>(from: Spot, all: readonly T[], way: 'up' | 'down' | 'left' | 'right'): T | null {
+  const [ax, ay] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[way] as [number, number]
+  const cost = ({ x, y }: Spot) => { const [dx, dy] = [x - from.x, y - from.y]; const along = dx * ax + dy * ay; return along < 6 ? Infinity : along + 2 * Math.abs(dx * ay - dy * ax) }
+  return all.reduce<T | null>((best, it) => (cost(it) < (best ? cost(best) : Infinity) ? it : best), null)
+}
 export function neighbour(ids: string[], now: string | null, step: 1 | -1): string | null {
   if (ids.length === 0) return null
   const index = now === null ? -1 : ids.indexOf(now)

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { IDLE_PAD, looksSame } from '../src/pad/view.ts'
-import { drawn, follow, glide, settle, neighbour } from '../src/pad/steer.ts'
+import { drawn, follow, glide, settle, neighbour, towards } from '../src/pad/steer.ts'
 
 test('the pointer glides as seen on the screen, whichever way the camera looks', () => {
   // Yaw 0 looks toward smaller y: stick up means smaller y, stick right means greater x.
@@ -35,9 +35,13 @@ test('the shoulder buttons go around the targets', () => {
   expect(neighbour(['a', 'b', 'c'], null, 1)).toBe('a')
   expect(neighbour([], null, 1)).toBeNull()
 })
-test('the screen hears of another marked slot, even if the buttons do the same there', () => {
-  const first = { ...IDLE_PAD, active: true, hud: true, slot: 0 }
-  expect(looksSame(first, { ...first, slot: 1 })).toBe(false)
-  // Pointing goes on in every frame and must not draw everything anew.
+test('the cross goes to whoever is that way on the screen, and rather straight on than to the side', () => {
+  const [near, far, above] = [{ x: 60, y: 90 }, { x: 200, y: 10 }, { x: 0, y: -80 }]
+  expect(towards({ x: 0, y: 0 }, [near, far, above], 'right')).toBe(far)
+  expect(towards({ x: 0, y: 0 }, [near, far, above], 'up')).toBe(above)
+  expect(towards({ x: 0, y: 0 }, [near, far, above], 'left')).toBeNull()
+})
+test('pointing around does not draw the screen anew', () => {
+  const first = { ...IDLE_PAD, active: true, hud: true }
   expect(looksSame(first, { ...first, at: { x: 3, y: 4 } })).toBe(true)
 })

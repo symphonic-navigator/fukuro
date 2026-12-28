@@ -192,3 +192,78 @@ test('a ray knows its chance too', async () => {
   expect(hint.lines).toContain(`Touch attack +${bonus} against AC 10`)
   expect(hint.chance).toBe(Math.min(95, (21 - (10 - bonus)) * 5))
 })
+
+const armed = (commander: Commander, who: string, name: string) => { const ability = commander.kitOf(who).find((a) => a.name === name)!; commander.use(ability.shortcut); return ability }
+const CRYPT: Omit<SceneCreature, 'key'>[] = [{ hero: hero('cleric', 3), at: [5, 5] }, { hero: hero('fighter', 3), at: [5, 6] }, { monster: 'creature.skeleton', at: [6, 5] }, { monster: 'creature.orc', at: [4, 4] }]
+test('healing is offered to friends and to the undead it burns, and the free pointer reaches the others too', async () => {
+  const { session, commander } = await table('dagna', CRYPT)
+  armed(commander, 'dagna', 'Cure Light Wounds')
+  expect([...commander.targets()].sort()).toEqual(['brana', 'dagna', 'skeleton'])
+  expect([...commander.reachable()].sort()).toEqual(['brana', 'dagna', 'orc', 'skeleton'])
+  // Nobody is wounded, so aiming begins at the skeleton.
+  expect(commander.aimsFirst()).toEqual(commander.middleOf('skeleton'))
+  commander.point(at(6.5, 5.5, 'skeleton'))
+  const hint = commander.hint()!
+  expect(hint.lines).toContain('Harms Skeleton: positive energy')
+  expect(hint.warning).toBeUndefined()
+  // DC 10 + 1 + 3: a dwarf with 15 + 2 in Wisdom. A skeleton has Will +2 and so fails with 11 or less.
+  expect(hint.chance).toBe(55)
+  expect(hint.coats!.at(-1)!.faces).toBe('h'.repeat(11) + 'm'.repeat(9))
+  commander.point(at(4.5, 4.5, 'orc'))
+  expect(commander.hint()!.warning).toBe('This helps Orc!')
+  commander.cancel()
+  session.put(change(session.snapshot.state, content, (w) => { w.damage({ target: 'brana', source: 'orc', parts: [{ amount: 9, type: 'slashing', label: 'test' }] }) }).state)
+  armed(commander, 'dagna', 'Cure Light Wounds')
+  expect(commander.aimsFirst()).toEqual(commander.middleOf('brana'))
+})
+test('what harms can be aimed at a friend, but nobody is offered that, and it is said', async () => {
+  const { commander } = await table('iselin', [{ hero: hero('wizard', 3), at: [3, 3] }, { hero: hero('fighter', 3), at: [2, 3] }, { monster: 'creature.orc', at: [14, 9] }])
+  armed(commander, 'iselin', 'Ray of Frost')
+  // Out of range, but nobody is offered a friend instead.
+  expect(commander.targets()).toEqual(['orc'])
+  expect(commander.reachable()).toContain('brana')
+  commander.point(at(2.5, 3.5, 'brana'))
+  expect(commander.hint()!.warning).toBe('Brana is one of yours!')
+  expect(commander.intent(at(2.5, 3.5, 'brana'))).toHaveProperty('command')
+})
+test('a dry run tells how a skill would do against whoever one has in mind, and arms nothing', async () => {
+  const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [4, 3] }, { monster: 'creature.orc', at: [14, 9] }])
+  const blow = commander.kitOf('brana').find((a) => a.shortcut.kind === 'attack')!
+  expect(commander.tryOut(blow)).toBeNull()
+  commander.point(at(4.5, 3.5, 'orc-1'))
+  commander.point(null)
+  expect(commander.eyed).toBe('orc-1')
+  // +9 against AC 13, as in the hint of a real blow.
+  expect(commander.tryOut(blow)).toMatchObject({ chance: 85 })
+  expect([commander.armed, commander.hit]).toEqual([null, null])
+  // Too far away now, but the number is there all the same.
+  commander.eye('orc-2')
+  expect(commander.tryOut(blow)).toMatchObject({ chance: 85, problem: 'out of reach, but a charge would do it' })
+  // Aiming begins at the one who was meant, not at the nearest.
+  commander.use(blow.shortcut)
+  expect(commander.aimsFirst()).toEqual(commander.middleOf('orc-2'))
+})
+test('a charge knows its chance: two better than the blow', async () => {
+  const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [8, 3] }])
+  commander.arm({ kind: 'charge' })
+  commander.point(at(8.5, 3.5, 'orc'))
+  expect(commander.hint()).toMatchObject({ title: 'Charge: Orc', chance: 95 })
+})
+test('a fireball begins where it catches the most enemies and no friend, around the one who is meant', async () => {
+  const { commander } = await table('iselin', [{ hero: hero('wizard', 5), at: [1, 5] }, { hero: hero('fighter', 3), at: [6, 1] }, { monster: 'creature.orc', at: [10, 8] }, { monster: 'creature.orc', at: [12, 8] }, { monster: 'creature.ogre', at: [7, 1] }])
+  armed(commander, 'iselin', 'Fireball')
+  commander.point(commander.hitAt(commander.aimsFirst()!))
+  expect(commander.overlays().marked).toHaveLength(2)
+  expect(commander.overlays().marked).not.toContain('brana')
+  expect(commander.hint()!.warning).toBeUndefined()
+  commander.cancel()
+  commander.eye('orc-2')
+  armed(commander, 'iselin', 'Fireball')
+  commander.point(commander.hitAt(commander.aimsFirst()!))
+  expect(commander.overlays().marked).toEqual(['orc-1', 'orc-2'])
+})
+test('from left to right as the camera sees them', async () => {
+  const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [5, 5] }, { monster: 'creature.orc', at: [9, 5] }, { monster: 'creature.wolf', at: [2, 5] }, { monster: 'creature.goblin', at: [6, 5] }])
+  expect(commander.targetsAcross((it) => it.x)).toEqual(['wolf', 'goblin', 'orc'])
+  expect(commander.targetsAcross((it) => -it.x)).toEqual(['orc', 'goblin', 'wolf'])
+})

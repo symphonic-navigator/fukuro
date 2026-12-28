@@ -1,7 +1,7 @@
 // A very simple mind: strike what is near, walk to what isn't, cast what hurts most, help who is badly hurt.
 // It only knows chooseCommand() and decide(), so something better can take its place without touching anything else.
 import {
-  aimProblem, areaPreview, canReach, fullAttack, hitChance, look, mainWeapon, optionsFor, parseDice, previewAttack, profile, space, threatenedSquares,
+  aimProblem, areaPreview, canReach, fullAttack, hitChance, look, mainWeapon, optionsFor, outcomeFor, parseDice, previewAttack, profile, space, threatenedSquares,
   type AnyCommand, type Content, type GameState, type Options, type Point, type Question, type SpellOption, type World,
 } from '@fukuro/rules'
 
@@ -145,6 +145,8 @@ function ideasFor(w: World, actor: string, option: Pick<SpellOption, 'spell' | '
     if (w.stat(id, 'level').total > strongest) return 0
     const types = action.damage.map((d) => d.type)
     if (types.length > 0 && types.every((type) => w.rule(id, `immune.${type}`))) return 0
+    // Fire is no weapon against somebody it heals.
+    if (types.length > 0 && outcomeFor(w, actor, action, id).does === 'helps') return -damage
     const kept = harmful.filter((f) => !w.has(id, f.feature) && !w.content.feature(f.feature).tags.some((tag) => w.rule(id, `immune.${tag}`)))
     const descriptors = action.spell?.descriptors ?? []
     if (descriptors.some((d) => w.rule(id, `immune.${d}`))) return 0

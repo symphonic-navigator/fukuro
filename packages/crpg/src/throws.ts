@@ -48,6 +48,8 @@ export function throwsOf(event: GameEvent, state: GameState, content: Content): 
 }
 
 export interface Coat { label: string; value: number; faces: Faces }
+/** The same for a die the other one throws, such as a save: the good faces are those on which they fail. */
+export const coatsAgainst = (parts: CountedPart[], roll: Roll): Coat[] => coats(parts, roll).map((coat) => ({ ...coat, faces: coat.faces.replaceAll(/./g, (face) => (face === 'm' ? 'h' : 'm')) }))
 /** How the die gets its colors: first the bare one, then one bonus after the other. The last coat is the die that is thrown. */
 export function coats(parts: CountedPart[], roll: Roll): Coat[] {
   const counted = parts.filter((p) => p.counts && p.value !== 0)
