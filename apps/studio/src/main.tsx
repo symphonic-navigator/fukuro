@@ -1,11 +1,13 @@
-import { setUiScale } from '@fukuro/ui'
+import { setUiScale, skinOf } from '@fukuro/ui'
 import { watchPage } from '@fukuro/blackbox'
 import { lazy } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Dressing } from './dressing.ts'
 import { fileWays } from './file-ways.ts'
 import { OpenFiles, readKept } from './open-files.ts'
 import { HAS_PROJECTS, projectsWereOpen } from './project-ways.ts'
 import { followLook } from './gui/look.ts'
+import { ownPlaces } from './own-looks.ts'
 import { keep, listMovements, recall, storeMovement } from './storage.ts'
 import { library, PAGE, rules, scripts, Studio } from './studio.ts'
 import './style.css'
@@ -16,14 +18,20 @@ import { Net } from './ui/Reports.tsx'
 const studio = new Studio()
 Object.assign(globalThis, { studio })
 setUiScale(studio.settings.size)
+const ways = fileWays({ rules, scripts, stories: library.folders, game: studio.game }, () => studio.refreshPicture())
+studio.dressing = new Dressing({
+  canWrite: ways.canWrite, list: ways.list, read: ways.read, write: ways.write, changed: ways.changed,
+  original: async (id) => (await import('./originals.ts')).original(id), keep: (it) => { keep('dressing', it) },
+}, { look: skinOf(studio.interface), layout: ownPlaces }, recall('dressing', null))
 followLook(studio)
-studio.files = new OpenFiles(fileWays({ rules, scripts, stories: library.folders, game: studio.game }, () => studio.refreshPicture()), readKept(recall('files', null)))
+studio.files = new OpenFiles(ways, readKept(recall('files', null)))
 studio.workshop = new Workshop({
   list: listMovements, store: storeMovement, show: (all, uses) => studio.moveBy(all, uses),
   keep: (draft) => { keep('movement-draft', draft) }, recall: () => recall<Draft | null>('movement-draft', null),
 })
 /** Only whoever opens the files loads the editor for them. */
 const Project = lazy(() => import('./ui/Project.tsx'))
+const Interface = lazy(() => import('./ui/Dressing.tsx'))
 const Movements = lazy(() => import('./ui/Movements.tsx'))
 const Projects = HAS_PROJECTS ? lazy(() => import('./ui/Projects.tsx')) : undefined
 await watchPage(studio.recorder, PAGE)
@@ -33,11 +41,11 @@ try {
   studio.recorder.error(error, 'start')
 }
 // Vite is about to load the page anew, because a file has changed.
-import.meta.hot?.on('vite:beforeFullReload', () => studio.hold())
+import.meta.hot?.on('vite:beforeFullReload', () => { studio.dressing?.leave(); studio.hold() })
 addEventListener('pagehide', () => { studio.draft.flush(); studio.files?.flush() })
 addEventListener('beforeunload', (event) => {
   studio.draft.flush()
   // Only where the browser keeps nothing. Otherwise everything is there again at the next start.
   if (studio.draft.refused && studio.editor.dirty) event.preventDefault()
 })
-createRoot(document.getElementById('root')!).render(<Net recorder={studio.recorder}><App studio={studio} Project={Project} Projects={Projects} Movements={Movements} begin={recall('workshop', null) ? 'movements' : HAS_PROJECTS && projectsWereOpen() ? 'projects' : null} /></Net>)
+createRoot(document.getElementById('root')!).render(<Net recorder={studio.recorder}><App studio={studio} Project={Project} Projects={Projects} Movements={Movements} Interface={Interface} begin={recall('workshop', null) ? 'movements' : HAS_PROJECTS && projectsWereOpen() ? 'projects' : null} /></Net>)

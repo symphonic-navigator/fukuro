@@ -22,15 +22,15 @@ export const handOf = ({ pad }: Studio): Hand => (!pad.active ? 'mouse' : pad.ke
 export function followLook(studio: Studio): void {
   watchRoom()
   startLamp()
-  /** Whose look is worn: another game or a loaded one gets its look without any show. */
+  /** Whose look is worn: another game or a loaded one gets its look without any show, and so does whoever tries one on. */
   let last: { world: object | null; skin: string } | null = null
   const problem = (error: unknown) => console.error('The pictures of the interface cannot be loaded.', error)
   const follow = () => {
     const { tale, desk } = studio
-    const skin = skinOf(tale?.game.world.skin ?? studio.interface)
+    const skin = skinOf(studio.dressing?.look ?? tale?.game.world.skin ?? studio.interface)
     setScenery({ lean: leanIn(studio, tale?.leader ?? desk?.selected ?? null), hand: handOf(studio) })
     if (last?.skin === skin) { last.world = studio.session; return }
-    const shown = last !== null && last.world === studio.session && studio.session !== null
+    const shown = last !== null && last.world === studio.session && studio.session !== null && !studio.dressing?.open
     const before = last?.skin
     last = { world: studio.session, skin }
     void fetchSkin(skin, find, bytesOf).catch(problem).then(() => {

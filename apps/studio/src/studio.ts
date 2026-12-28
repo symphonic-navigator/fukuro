@@ -59,6 +59,7 @@ import { readRepertoire, setUses, unknownMovement } from './movements.ts'
 import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale, type TaleOptions } from './story/tale.ts'
 import { currentActor, lay, look, looksOf, modOf, type AnyCommand } from '@fukuro/rules'
+import type { Dressing } from './dressing.ts'
 import type { Workshop } from './workshop.ts'
 
 /** What counts in the end, after all layers. */
@@ -315,6 +316,8 @@ export class Studio {
   refreshPicture(): void { this.#changed() }
   /** Where movements are made. It comes from outside, like the files, so that no finished game carries it along. */
   workshop?: Workshop
+  /** What the interface looks like, to choose and to try on. From outside as well. */
+  dressing?: Dressing
   #resting = false
   /** Something covers the whole scene and needs the graphics chip for itself. */
   rest(on: boolean): void {
