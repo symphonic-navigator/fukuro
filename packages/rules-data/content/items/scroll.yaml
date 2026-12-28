@@ -1,0 +1,10 @@
+id: item.scroll
+each: spell
+name: Scroll of {spell}
+text: "Read aloud, it casts {spell} once. Whoever has the spell on their list can read it, others need Use Magic Device. A wizard can copy it into the spellbook instead."
+slot: none
+tags: [scroll]
+aims: true
+teaches: true
+reader: { skill: skill.use-magic-device, dc: "20 + caster.level", level: true }
+price: "25 * spell.level * caster.level"

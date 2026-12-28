@@ -1,0 +1,12 @@
+id: item.wand
+each: spell
+upTo: 4
+name: Wand of {spell}
+text: "Casts {spell}, fifty times when it is new, and nobody can strike in between. Whoever has the spell on their list can use it, others need Use Magic Device."
+slot: none
+tags: [wand]
+aims: true
+provokes: false
+charges: 50
+reader: { skill: skill.use-magic-device, dc: 20 }
+price: "750 * spell.level * caster.level"

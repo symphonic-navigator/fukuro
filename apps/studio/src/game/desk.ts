@@ -351,6 +351,6 @@ export class Desk {
 }
 const nameOf = (s: Shortcut, content: { action(id: string): { name: string }; item(id: string): { name: string } }): string => {
   try {
-    return s.kind === 'spell' ? content.action(s.spell).name : s.kind === 'action' ? content.action(s.action).name : s.kind === 'potion' ? content.item(s.base).name : s.kind === 'attack' ? 'Attack' : s.kind
+    return s.kind === 'spell' ? content.action(s.spell).name : s.kind === 'action' ? content.action(s.action).name : s.kind === 'potion' || s.kind === 'device' ? content.item(s.base).name : s.kind === 'attack' ? 'Attack' : s.kind
   } catch { return 'Unknown' }
 }

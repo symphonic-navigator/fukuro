@@ -65,3 +65,22 @@ it('offers no class without the experience for it', () => {
   expect(levelSheet(state, content, state.party[0]!.creature, {}).classes).toEqual([])
   expect(levelSheet(state, content, state.party[0]!.creature, withClass({}, 'class.rogue')).problem).toBe('not enough experience: 4999 of 5000')
 })
+it('lets a wizard write two spells, and prepare them at once', () => {
+  const state = game('wizard', 2, 5000)
+  const id = state.party[0]!.creature
+  let up = withClass({}, 'class.wizard')
+  const book = () => levelSheet(state, content, id, up).spells.find((s) => s.upTo)!
+  // At level 3 there are spells of the second level. Iselin has one spell less than she could have: there were no more of the first.
+  expect(book()).toMatchObject({ kind: 'known', level: 2, room: 3 })
+  expect(book().rows.map((r) => r.id)).toContain('action.web')
+  expect(book().rows.map((r) => r.id)).not.toContain('action.magic-missile')
+  const slots = () => levelSheet(state, content, id, up).spells.find((s) => s.kind === 'prepared' && s.level === 2)!
+  expect(slots().rows.map((r) => r.id)).not.toContain('action.web')
+  up = addSpell(up, book(), 'action.web', 1)
+  expect(book().room).toBe(3)
+  expect(slots().rows.map((r) => r.id)).toContain('action.web')
+  up = addSpell(up, slots(), 'action.web', 1)
+  expect(levelSheet(state, content, id, up).problem).toBeNull()
+  // Without the page there is nothing to prepare from.
+  expect(levelSheet(state, content, id, addSpell(up, book(), 'action.web', -1)).problem).toBe('Web is not in the spellbook')
+})

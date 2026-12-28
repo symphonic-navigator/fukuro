@@ -48,6 +48,7 @@ export const STATS: Record<string, NameInfo> = {
 export const RULES: Record<string, RuleInfo> = {
   'can-act': { default: true, doc: 'False: no actions at all (paralysed, asleep, stunned).' },
   'can-attack': { default: true, doc: 'False: no attacks.' },
+  'prepares-anytime': { default: false, doc: 'True: spells that are prepared anew are ready at once, also after the first spell of the day. Slots that are used stay used. Tags: the class.' },
   'can-cast': { default: true, doc: 'False: no spells.' },
   'holds-weapons': { default: true, doc: 'False: weapons in hand do not count, only natural attacks (a transformed body).' },
   'can-move': { default: true, doc: 'False: stuck in place.' },

@@ -20,7 +20,7 @@ const abilityOf = (world: StoryWorld, { content }: RunDeps, who: string, shortcu
 function levelFor(w: World, who: string, ability: Ability): number {
   const { shortcut } = ability
   if (shortcut.kind === 'spell') return castable(w, who).find((o) => o.book === shortcut.book && o.spell === shortcut.spell && o.level === shortcut.level)?.casterLevel ?? 1
-  return shortcut.kind === 'potion' ? w.content.item(shortcut.base).useLevel ?? 1 : w.stat(who, 'level').total
+  return shortcut.kind === 'potion' || shortcut.kind === 'device' ? w.content.item(shortcut.base).useLevel ?? 1 : w.stat(who, 'level').total
 }
 /** The time a deed takes when it goes round by round: a part of what somebody walks in one. */
 const SHARE: Record<Cost, number> = { free: 0, swift: 0, immediate: 0, move: 0.5, standard: 0.5, 'full-round': 1, '1-round': 1 }
@@ -81,9 +81,9 @@ export function doDeed(world: StoryWorld, deps: RunDeps, who: string, shortcut: 
   const toward = meant ? { targets: meant } : {}
   const command: AnyCommand | null = shortcut.kind === 'spell' ? { type: 'cast', actor: who, book: shortcut.book, spell: shortcut.spell, level: shortcut.level, ...toward }
     : shortcut.kind === 'action' ? { type: 'use', actor: who, action: shortcut.action, ...toward }
-      : shortcut.kind === 'potion' ? { type: 'use-item', actor: who, item: ability.item!, ...toward } : null
+      : shortcut.kind === 'potion' || shortcut.kind === 'device' ? { type: 'use-item', actor: who, item: ability.item!, ...toward } : null
   if (!command) return no('only in a fight')
-  const cost = look(world.game, content, (w) => (shortcut.kind === 'potion' ? 'standard' : costOf(w, who, action)))
+  const cost = shortcut.kind === 'potion' || shortcut.kind === 'device' ? ability.cost : look(world.game, content, (w) => costOf(w, who, action))
   // Nothing is at stake on the road that somebody has to be asked about: whatever has a no is left alone.
   let result: Result = execute(world.game, command, content)
   while (result.status === 'question') result = answer(result.state, (result.question.options.find((o) => o.id === 'no') ?? result.question.options[0]!).id, content)

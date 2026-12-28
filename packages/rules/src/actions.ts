@@ -325,12 +325,12 @@ export function castable(w: World, id: string): CastOption[] {
   const options: CastOption[] = []
   const creature = w.creature(id)
   for (const book of spellbooks(w, id)) {
-    const state = creature.spellbooks[book.id] ?? { known: [], prepared: [], spent: [] }
+    const state = creature.spellbooks[book.id] ?? { known: [], prepared: [], spent: [], copied: [], fresh: false }
     const add = (spell: string, level: number, left: number) => options.push({ book: book.id, spell, level, left, casterLevel: casterLevel(w, id, book, spell), dc: spellDc(w, id, book, spell, level) })
     if (book.casting.kind === 'prepared') {
       const counted = new Map<string, CastOption>()
       // Without the ring that gave a slot, the last spell prepared for this level has to wait.
-      const open = book.slots.map((count, level) => Math.max(0, count - state.prepared.filter((p) => p.level === level && p.used).length))
+      const open = book.slots.map((count, level) => Math.max(0, count - (state.spent[level] ?? 0) - state.prepared.filter((p) => p.level === level && p.used).length))
       const ready = book.slots.map((_, level) => Math.min(open[level]!, state.prepared.filter((p) => p.level === level && !p.used).length))
       for (const { spell, level, used } of state.prepared) {
         if (spellLevelIn(w, book, spell) === null) continue
@@ -353,7 +353,7 @@ export function castable(w: World, id: string): CastOption[] {
         }
       }
     } else {
-      for (const spell of new Set([...state.known, ...book.extra.map((e) => e.spell)])) {
+      for (const spell of new Set([...state.known, ...state.copied, ...book.extra.map((e) => e.spell)])) {
         const needs = spellLevelIn(w, book, spell)
         if (needs === null) continue
         for (let level = needs; level < book.slots.length; level++) {
@@ -448,8 +448,9 @@ export function disturbCast(w: World, id: string, damage: number): void {
   if (w.isUp(id) && concentrate(w, id, book ?? null, 10 + damage + level, 'injured')) return
   lose(w, id)
 }
+type Power = Pick<Performance, 'casterLevel' | 'dc' | 'level'>
 /** What is kept while it is not done: the command itself, and how many rounds are left. Older saves have no numbers. */
-type Stored = ((CastCommand & { type: 'cast' }) | ({ type: 'use'; actor: string; action: string } & Aim) | ({ type: 'operate'; actor: string; thing: string } & Aim)) & { left?: number; of?: number }
+type Stored = ((CastCommand & { type: 'cast' }) | ({ type: 'use'; actor: string; action: string; /** It comes from an item, and is as strong as that. */ power?: Power } & Aim) | ({ type: 'operate'; actor: string; thing: string } & Aim)) & { left?: number; of?: number }
 /** Begins something that takes whole turns. */
 export function begin(w: World, command: object, rounds: number): void {
   const { actor } = command as { actor: string }
@@ -483,7 +484,7 @@ export function finishCast(w: World, id: string): void {
   // A thing that is used says so itself, however long it took.
   if (command.type !== 'operate') finished.push({ who: id, what, round })
   if (command.type === 'cast') complete(w, command)
-  else if (command.type === 'use') useAction(w, id, w.content.action(command.action), command)
+  else if (command.type === 'use') command.power ? perform(w, { actor: id, action: w.content.action(command.action), aim: command, ...command.power, tags: ['item'] }) : useAction(w, id, w.content.action(command.action), command)
   else operate(w, command)
 }
 /** A special action does what it does, with everything paid. */
@@ -503,6 +504,7 @@ function complete(w: World, command: CastCommand): void {
 function useSlot(w: World, id: string, book: Book, spell: string, level: number): void {
   if (level === 0) return
   const state = bookState(w.creature(id), book.id)
+  state.fresh = false
   if (book.casting.kind === 'prepared') {
     const slot = state.prepared.find((p) => p.spell === spell && p.level === level && !p.used)
     const other = state.prepared.findLast((p) => p.level === level && !p.used)

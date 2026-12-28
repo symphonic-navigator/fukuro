@@ -99,7 +99,7 @@ export class Score {
     const c = command as Record<string, unknown> & Note['command']
     const targets = Array.isArray(c['targets']) ? (c['targets'] as string[]) : typeof c['target'] === 'string' ? [c['target']] : []
     const target = targets.find((id) => id !== c.actor) ?? targets[0] ?? null
-    const shortcut = shortcutOf(command, state)
+    const shortcut = shortcutOf(command, state, this.#players.content)
     const ability = shortcut && (kit(state, this.#players.content, c.actor).find((a) => a.key === keyOf(shortcut)) ?? null)
     const title = ability?.name ?? ({ move: 'Walk', 'stand-up': 'Stand up', equip: 'Draw', stow: 'Put away', 'pick-up': 'Pick up' } as Record<string, string>)[c.type] ?? c.type
     return { title, ability, target }
@@ -265,7 +265,7 @@ export class Score {
 }
 
 /** The thing in the skill bar an order came from. */
-export function shortcutOf(command: Note['command'], state: GameState): Shortcut | null {
+export function shortcutOf(command: Note['command'], state: GameState, content: Content): Shortcut | null {
   const c = command as Record<string, unknown> & Note['command']
   switch (c.type) {
     case 'attack': {
@@ -278,7 +278,7 @@ export function shortcutOf(command: Note['command'], state: GameState): Shortcut
     case 'escape': return { kind: 'order', order: c['all'] === true ? 'escape-all' : 'escape' }
     case 'cast': return { kind: 'spell', book: String(c['book']), spell: String(c['spell']), level: Number(c['level']) }
     case 'use': return { kind: 'action', action: String(c['action']) }
-    case 'use-item': { const base = state.items[String(c['item'])]?.base; return base ? { kind: 'potion', base } : null }
+    case 'use-item': { const base = state.items[String(c['item'])]?.base; return base ? { kind: content.item(base).aims ? 'device' : 'potion', base } : null }
     default: return null
   }
 }

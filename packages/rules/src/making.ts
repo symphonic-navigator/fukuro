@@ -76,14 +76,18 @@ export function makeHero(content: Content, kind: HeroKind, making: Making): Made
   for (const skill of kind.skills.slice(0, ask(openPicks).skills)) spec.skills[skill] = 1
 
   const spells: NonNullable<HeroSpec['spells']> = {}
-  for (const { book, kind: how, level, count } of ask(openPicks).spells) {
-    const wishes = kind.spells?.[level] ?? []
-    if (wishes.length === 0) continue
+  for (const { book, kind: how, level, count, upTo } of ask(openPicks).spells) {
     const own = (spells[book] ??= {})
+    // A book that is written: the highest level first is no use without the slots, so the wishes go up level by level.
+    if (upTo) { own.known = (kind.spells ?? []).slice(1, level + 1).flat().slice(0, count); continue }
+    const all = kind.spells?.[level] ?? []
+    // Only what was written can be prepared.
+    const wishes = how === 'prepared' && level > 0 && own.known ? all.filter((s) => own.known!.includes(s)) : all
+    if (wishes.length === 0) continue
     if (how === 'known') (own.known ??= []).push(...wishes.slice(0, count))
     else (own.prepared ??= []).push(...Array.from({ length: count }, (_, i) => ({ spell: wishes[i % wishes.length]!, level })))
   }
-  const done: HeroSpec = Object.keys(spells).length > 0 ? { ...spec, spells } : spec
+  const done: HeroSpec = Object.values(spells).some((s) => s.known || s.prepared) ? { ...spec, spells } : spec
   const faults = change(newGame({ fingerprint: content.fingerprint }), content, (w) => buildFaults(w, addHero(w, done)).map((f) => f.text)).result
   return { spec: done, faults }
 }

@@ -6,6 +6,7 @@ import { ABILITIES, type Ability } from './schema.ts'
 import type { GameState } from './state.ts'
 import { skillRanks } from './stats.ts'
 import type { Content } from './content.ts'
+import { emptySlots, highestSlot, preparable, writingRoom } from './prepare.ts'
 import { World } from './world.ts'
 
 const chosen = z.string().regex(/^feature\.[a-z0-9-]+(:[a-z0-9.-]+)?$/)
@@ -33,7 +34,8 @@ export interface OpenPicks {
   feats: number
   skills: number
   choices: { progression: string; choice: string; count: number }[]
-  spells: { book: string; kind: 'known' | 'prepared'; level: number; count: number }[]
+  /** `upTo`: any level from 1 to this one will do, as in a wizard's book. */
+  spells: { book: string; kind: 'known' | 'prepared'; level: number; count: number; upTo?: true }[]
 }
 export function openPicks(w: World, id: string): OpenPicks {
   const creature = w.creature(id)
@@ -42,6 +44,8 @@ export function openPicks(w: World, id: string): OpenPicks {
   for (const book of spellbooks(w, id)) {
     const state = creature.spellbooks[book.id]
     const kind = book.knows ? 'known' as const : 'prepared' as const
+    const toWrite = writingRoom(w, id, book)
+    if (toWrite > 0) spells.push({ book: book.id, kind: 'known', level: highestSlot(book), count: toWrite, upTo: true })
     const room = book.knows ?? book.slots
     room.forEach((n, level) => {
       const used = kind === 'known' ? (state?.known ?? []).filter((spell) => spellLevelIn(w, book, spell) === level).length : (state?.prepared ?? []).filter((p) => p.level === level).length
@@ -107,10 +111,17 @@ function apply(w: World, id: string, { into, archetypes = [], choices = {}, feat
   for (const [skill, ranks] of Object.entries(skills)) creature.skills[skill] = (creature.skills[skill] ?? 0) + ranks
   w.touch()
   syncFeatures(w, id)
-  for (const [book, { known = [], prepared = [] }] of Object.entries(spells)) {
-    const state = bookState(creature, book)
+  const books = spellbooks(w, id)
+  for (const [name, { known = [], prepared = [] }] of Object.entries(spells)) {
+    const state = bookState(creature, name)
     state.known.push(...known)
-    state.prepared.push(...prepared.map((p) => ({ ...p, used: false })))
+    const book = books.find((b) => b.id === name)
+    // A slot whose spell was taken out today stays empty until the next night, whatever goes into it.
+    for (const p of prepared) {
+      const used = book !== undefined && emptySlots(w, id, book, p.level) <= 0 && (state.spent[p.level] ?? 0) > 0
+      if (used) state.spent[p.level]!--
+      state.prepared.push({ ...p, used })
+    }
     state.prepared.sort((a, b) => a.level - b.level)
   }
   w.touch()
@@ -156,6 +167,13 @@ export function levelProblem(w: World, id: string, up: LevelUp): string | null {
   apply(trial, id, up)
   const books = spellbooks(trial, id).map((b) => b.id)
   for (const book of Object.keys(up.spells ?? {})) if (!books.includes(book)) return `${creature.name} has no spellbook "${book}"`
+  for (const [name, { known = [], prepared = [] }] of Object.entries(up.spells ?? {})) {
+    const book = spellbooks(trial, id).find((b) => b.id === name)!
+    if (!book.casting.written) continue
+    // What stood in the book before, and what is written into it now.
+    const mine = new Set([...known, ...(w.creature(id).spellbooks[name] ? preparable(w, id, spellbooks(w, id).find((b) => b.id === name) ?? book).map((s) => s.spell) : [])])
+    for (const { spell } of prepared) if (!mine.has(spell) && spellLevelIn(trial, book, spell) !== 0) return `${content.action(spell).name} is not in the spellbook`
+  }
   const before = new Map(buildFaults(w, id).map((f) => [f.key, f.by]))
   const fresh = buildFaults(trial, id).find((f) => !f.missing && f.by > (before.get(f.key) ?? 0))
   return fresh?.text ?? null

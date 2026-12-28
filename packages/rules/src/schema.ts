@@ -313,7 +313,24 @@ export const ItemSchema = z.strictObject({
   features: z.array(idOf('feature')).default([]),
   /** Drinking, reading or activating the item uses it up. */
   use: idOf('action').optional(),
+  /** The caster level it works with. */
   useLevel: z.number().optional(),
+  /** Whoever uses it chooses whom or what it is meant for, as with the action itself. Without it they use it on themselves, like a potion. */
+  aims: z.boolean().default(false),
+  /** Allows attacks of opportunity, as drinking and reading do. */
+  provokes: z.boolean().default(true),
+  /** How often it can be used, if it is more than once. It costs its price when it is full. */
+  charges: z.number().int().min(2).optional(),
+  /** Only those can use it who have its spell on a list of theirs, whether they know it or not. */
+  reader: z.strictObject({
+    /** With this skill others can try too. */
+    skill: idOf('skill').optional(),
+    dc: z.number().int().default(20),
+    /** Whoever has a lower caster level than the item needs a check with it, against the level of the item + 1. */
+    level: z.boolean().default(false),
+  }).optional(),
+  /** Its spell can be copied into a written spellbook. That uses it up. */
+  teaches: z.boolean().default(false),
   /** In gold pieces, without magic. What has no price cannot be sold. */
   price: z.number().min(0).optional(),
   /** It belongs to something in the world, such as a key. "one": to one thing, which uses it up. "many": it stays, for the next lock. No merchant buys either of them. */
@@ -322,6 +339,19 @@ export const ItemSchema = z.strictObject({
   weight: z.number().min(0).default(0),
 })
 export type Item = z.infer<typeof ItemSchema>
+
+/** One item for each spell there is, such as a scroll. "{spell}" in the name and the text stands for the name of the spell. An item with the same id that somebody has written by hand comes first. */
+export const PatternSchema = ItemSchema.omit({ use: true, useLevel: true, price: true, reader: true }).extend({
+  each: z.literal('spell'),
+  /** The highest spell level there is one for. */
+  upTo: z.number().int().default(9),
+  /** Spells there is none for. */
+  except: z.array(idOf('action')).default([]),
+  /** In gold pieces. spell.level (a cantrip counts as 0.5) and caster.level are known here. */
+  price: ExprSchema.optional(),
+  reader: z.strictObject({ skill: idOf('skill').optional(), /** Both levels are known here too. */ dc: ExprSchema.default(20), level: z.boolean().default(false) }).optional(),
+})
+export type Pattern = z.infer<typeof PatternSchema>
 
 const ChoiceSchema = z.strictObject({
   /** At which levels one more pick is gained. */
@@ -340,6 +370,8 @@ export const CastingSchema = z.strictObject({
   slots: z.record(z.string().regex(/^\d+$/), z.array(z.number())),
   /** Spontaneous casters: class level → spells known per spell level. */
   known: z.record(z.string().regex(/^\d+$/), z.array(z.number())).optional(),
+  /** Those who prepare from a book of their own and not from the whole list: how many spells it begins with, besides the bonus of the ability, and how many each further level adds. Scrolls can add more. Cantrips are all in it. */
+  written: z.strictObject({ first: z.number().int().min(0), each: z.number().int().min(0) }).optional(),
   /** Arcane casters in armor risk losing the spell. */
   arcane: z.boolean(),
 })

@@ -1,15 +1,17 @@
 // Everything a creature can be told to do in a fight. Each command first says whether it is possible.
 import { z } from 'zod'
-import { actionsOf, aimProblem, begin, cast, castable, costOf, lose, perform, useAction, type Aim } from './actions.ts'
-import { equip, inSlot, rest, slotsFor, unequip } from './build.ts'
+import { actionsOf, aimProblem, begin, cast, castable, costOf, lose, useAction, type Aim } from './actions.ts'
+import { equip, inSlot, removeItem, rest, slotsFor, unequip } from './build.ts'
 import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import * as combat from './combat.ts'
 import { isAtHand, placeFor } from './containers.ts'
+import { deviceAimProblem, deviceCost, deviceOf, deviceProblem, useDevice } from './devices.ts'
 import { LevelUpShape, levelProblem, levelUp } from './level.ts'
 import type { Content } from './content.ts'
 import type { GameEvent } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
 import { operate, operateProblem, smash, smashProblem } from './fixtures.ts'
+import { copyProblem, copySpell, planProblem, prepare } from './prepare.ts'
 import { SLOTS, type Cost, type Json, type Slot } from './schema.ts'
 import { search } from './secrets.ts'
 import { breakPeace } from './sides.ts'
@@ -456,28 +458,43 @@ export const COMMANDS = {
     },
   }),
   'use-item': command({
-    doc: 'Drink a potion or activate an item. A standard action that provokes, or no matter without a fight; the item is used up.',
+    doc: 'Drink a potion, read a scroll, use a wand. A standard action, or as long as the spell takes, and no matter without a fight. Potions and scrolls provoke and are used up, wands lose a charge.',
     schema: z.strictObject({ type: z.literal('use-item'), actor, item: z.string(), ...AimShape }),
     turn: 'fight',
     problem(w, c) {
-      const use = w.state.items[c.item] ? w.content.item(w.itemState(c.item).base).use : undefined
-      if (!use) return 'cannot be used like that'
-      const definition = w.content.item(w.itemState(c.item).base)
-      return firstProblem(owns(w, c.actor, c.item), costProblem(w, c.actor, 'standard'), aimProblem(w, { actor: c.actor, action: w.content.action(use), casterLevel: definition.useLevel ?? 1 }, { targets: [c.actor], ...c } as Aim))
+      const device = deviceOf(w, c.item)
+      if (!device) return 'cannot be used like that'
+      return firstProblem(
+        owns(w, c.actor, c.item), () => costProblem(w, c.actor, deviceCost(w, c.actor, device)), () => deviceProblem(w, c.actor, device),
+        () => deviceAimProblem(w, c.actor, device, (device.definition.aims ? c : { targets: [c.actor], ...c }) as Aim),
+      )
     },
     run(w, c) {
-      const definition = w.content.item(w.itemState(c.item).base)
-      const action = w.content.action(definition.use!)
-      pay(w, c.actor, 'standard')
-      combat.provoke(w, c.actor, 'item')
-      if (!w.isUp(c.actor)) return
-      w.log({ type: 'item', item: c.item, creature: c.actor, change: 'used-up' })
-      delete w.state.items[c.item]
-      w.touch()
-      const casterLevel = definition.useLevel ?? 1
-      const lists = Object.values(action.spell?.lists ?? {})
-      const level = lists.length > 0 ? Math.min(...lists) : 1
-      perform(w, { actor: c.actor, action, aim: { targets: c.targets ?? [c.actor], at: c.at }, casterLevel, dc: 10 + level + Math.floor(level / 2), tags: ['item'], level })
+      const device = deviceOf(w, c.item)!
+      pay(w, c.actor, deviceCost(w, c.actor, device))
+      useDevice(w, c.actor, c.item, device, c as Aim)
+    },
+  }),
+  prepare: command({
+    doc: 'Says which spells lie in which slot: `spells` is the whole list for this book. After a night and before the first spell of the day it counts at once. Later on only empty slots can be filled; where a spell is taken out, the new one waits for the next night.',
+    schema: z.strictObject({ type: z.literal('prepare'), actor, book: z.string(), spells: z.array(z.strictObject({ spell: z.string(), level: z.number().int().min(0) })) }),
+    turn: false,
+    problem: (w, c) => firstProblem(w.state.creatures[c.actor] ? null : 'someone in the list does not exist', w.state.encounter ? 'not during a fight' : null, () => (w.creature(c.actor).dead ? 'is dead' : planProblem(w, c.actor, c.book, c.spells))),
+    run: (w, c) => prepare(w, c.actor, c.book, c.spells),
+  }),
+  'copy-spell': command({
+    doc: 'Copies the spell of a scroll into the spellbook of somebody who writes one. The scroll is used up.',
+    schema: z.strictObject({ type: z.literal('copy-spell'), actor, book: z.string(), item: z.string() }),
+    turn: false,
+    problem(w, c) {
+      if (!w.state.creatures[c.actor]) return 'someone in the list does not exist'
+      const device = deviceOf(w, c.item)
+      return firstProblem(w.state.encounter ? 'not during a fight' : null, costProblem(w, c.actor, 'free'), device?.definition.teaches ? null : 'holds no spell that could be copied', () => owns(w, c.actor, c.item), () => copyProblem(w, c.actor, c.book, device!.action.id))
+    },
+    run(w, c) {
+      const { action } = deviceOf(w, c.item)!
+      removeItem(w, c.item)
+      copySpell(w, c.actor, c.book, action.id)
     },
   }),
   equip: command({

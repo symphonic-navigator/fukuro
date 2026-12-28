@@ -27,7 +27,7 @@ The first part of the id says what it is. One definition per file, the file is n
 |---|---|---|
 | `feature.` | The building block: feats, class features, conditions, auras, what spells do to you, item properties. `kind` tells which. | `feats/power-attack`, `item-properties/flaming` |
 | `action.` | Something you do on your turn, spells included | `spells/fireball`, `actions/power-attack` |
-| `item.` | Weapons, armor, wondrous items, potions | `items/longsword` |
+| `item.` | Weapons, armor, wondrous items, potions. With `each: spell` one for every spell, such as scrolls: [recipe](../cookbook/add-scrolls-and-wands.md) | `items/longsword`, `items/scroll` |
 | `class.` and `path.` | A table of levels (or mythic tiers) with features and choices | `classes/rogue` |
 | `archetype.` | Removes and adds features of a class or path | `archetypes/two-handed-fighter` |
 | `ancestry.` | Peoples | `ancestries/dwarf` |

@@ -13,7 +13,7 @@ import { Foot } from './parts.tsx'
 import { BarSlot, Carried } from './Slots.tsx'
 import { Who } from './Who.tsx'
 
-const GROUPS: [Group, string][] = [['attack', 'Attacks'], ['ability', 'Abilities'], ['stance', 'Stances, on until switched off'], ['maneuver', 'Maneuvers'], ['tactic', 'Tactics'], ['potion', 'Potions']]
+const GROUPS: [Group, string][] = [['attack', 'Attacks'], ['ability', 'Abilities'], ['stance', 'Stances, on until switched off'], ['maneuver', 'Maneuvers'], ['tactic', 'Tactics'], ['potion', 'Potions'], ['device', 'Scrolls and wands']]
 /** The list in chapters: what belongs together, then the spells by their level. */
 export function chaptersOfKit(kit: readonly Ability[]): { title: string; abilities: Ability[] }[] {
   const spells = kit.filter((a) => a.spell !== null)

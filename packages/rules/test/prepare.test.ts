@@ -1,0 +1,166 @@
+// Preparing spells, and the book of those who write one. The numbers are those of the rulebook.
+import { describe, expect, it } from 'vitest'
+import { castable, checkBuild, emptySlots, listOf, openPicks, preparable, rest, saveGame, loadGame, spellbooks, whyNot, writtenIn, type SlotPlan } from '../src/index.ts'
+import { contentOf, pack, Table } from '../src/testing.ts'
+import { content, definitions, handlers, table } from './fixtures.ts'
+
+const [bolt, scare, mend, blast] = ['action.bolt', 'action.scare', 'action.mend', 'action.blast']
+const one = (...spells: string[]): SlotPlan[] => spells.map((spell) => ({ spell, level: 1 }))
+// Intelligence 14: one more slot of the first level, so two in all.
+const mage = (more: object = {}, book: object = { prepared: one(bolt, scare) }) => ({
+  name: 'M', classes: [{ id: 'class.mage', level: 1 }], scores: { str: 10, dex: 10, con: 10, int: 14, wis: 10, cha: 10 }, spells: { 'class.mage': book }, ...more,
+})
+const BOOK = 'class.mage'
+const plan = (t: Table, id: string, ...spells: string[]) => t.do({ type: 'prepare', actor: id, book: BOOK, spells: one(...spells) })
+const slots = (t: Table, id: string) => t.state.creatures[id]!.spellbooks[BOOK]!.prepared.map((p) => `${p.spell.slice(7)}${p.used ? ' waits' : ''}`)
+const left = (t: Table, id: string) => Object.fromEntries(t.look((w) => castable(w, id)).filter((o) => o.level > 0).map((o) => [o.spell.slice(7), o.left]))
+const sleep = (t: Table, ...ids: string[]) => t.edit((w) => rest(w, ids))
+/** As if it had been cast. */
+const spend = (t: Table, id: string, spell: string) => t.edit((w) => {
+  const book = w.creature(id).spellbooks[BOOK]!
+  book.prepared.find((p) => p.spell === spell && !p.used)!.used = true
+  book.fresh = false
+})
+
+describe('preparing spells', () => {
+  it('counts at once before the first spell of the day', () => {
+    const t = table()
+    const m = t.hero(mage())
+    plan(t, m, mend, mend)
+    expect(slots(t, m)).toEqual(['mend', 'mend'])
+    expect(left(t, m)).toEqual({ mend: 2 })
+  })
+  it('waits for the night once a spell has been cast', () => {
+    const t = table()
+    const m = t.hero(mage())
+    spend(t, m, bolt)
+    plan(t, m, bolt, mend)
+    expect(slots(t, m)).toEqual(['bolt waits', 'mend waits'])
+    expect(left(t, m)).toEqual({ bolt: 0, mend: 0 })
+    sleep(t, m)
+    expect(left(t, m)).toEqual({ bolt: 1, mend: 1 })
+    // And now it is the morning again.
+    plan(t, m, scare, scare)
+    expect(left(t, m)).toEqual({ scare: 2 })
+  })
+  it('gives no slot twice, however often it is changed', () => {
+    const t = table()
+    const m = t.hero(mage())
+    spend(t, m, bolt)
+    plan(t, m)
+    expect(t.look((w) => emptySlots(w, m, spellbooks(w, m)[0]!, 1))).toBe(0)
+    plan(t, m, mend, mend)
+    expect(left(t, m)).toEqual({ mend: 0 })
+    plan(t, m, bolt, scare)
+    expect(left(t, m)).toEqual({ bolt: 0, scare: 0 })
+  })
+  it('fills a slot that was left empty, at any time', () => {
+    const t = table()
+    const m = t.hero(mage({}, { prepared: one(bolt) }))
+    spend(t, m, bolt)
+    plan(t, m, bolt, mend)
+    expect(slots(t, m)).toEqual(['bolt waits', 'mend'])
+  })
+  it('keeps the spell that is still there if one of two alike is taken out', () => {
+    const t = table()
+    const m = t.hero(mage({}, { prepared: one(bolt, bolt) }))
+    spend(t, m, bolt)
+    plan(t, m, bolt, scare)
+    expect(slots(t, m)).toEqual(['bolt', 'scare waits'])
+  })
+  it('has its limits', () => {
+    const t = table()
+    const m = t.hero(mage())
+    const no = (...spells: SlotPlan[]) => whyNot(t.state, { type: 'prepare', actor: m, book: BOOK, spells }, content)
+    expect(no(...one(bolt, bolt, bolt))).toBe('there are only 2 slots of level 1')
+    expect(no({ spell: blast, level: 1 })).toMatch(/Blast is not in the spellbook/)
+    expect(no({ spell: 'action.nothing', level: 1 })).toMatch(/there is no spell/)
+    expect(whyNot(t.state, { type: 'prepare', actor: m, book: 'class.soldier', spells: [] }, content)).toMatch(/has no spellbook/)
+  })
+  it('puts a lower spell into a higher slot', () => {
+    const t = table()
+    const m = t.hero(mage({ classes: [{ id: 'class.mage', level: 3 }] }))
+    expect(whyNot(t.state, { type: 'prepare', actor: m, book: BOOK, spells: [{ spell: bolt, level: 2 }] }, content)).toBeNull()
+  })
+  it('can be made possible at any time by a rule', () => {
+    const c = contentOf(pack('test', [...definitions, { id: 'feature.quick-study', name: 'Quick Study', kind: 'feat', rules: [{ rule: 'prepares-anytime', set: true }] }], handlers))
+    const t = new Table(c)
+    const m = t.hero(mage({ feats: ['feature.quick-study'] }))
+    spend(t, m, bolt)
+    plan(t, m, mend, mend)
+    // The used one stays used.
+    expect(slots(t, m)).toEqual(['mend', 'mend waits'])
+  })
+  it('reads old saves', () => {
+    const t = table()
+    const m = t.hero(mage())
+    const text = saveGame(t.state).replaceAll(',"copied":[]', '').replaceAll(',"fresh":true', '')
+    expect(text).not.toContain('copied')
+    const loaded = loadGame(text, content)
+    if (!loaded.ok) throw new Error(loaded.problems.join())
+    expect(loaded.state.creatures[m]!.spellbooks[BOOK]).toMatchObject({ copied: [], fresh: false })
+  })
+})
+
+describe('a written spellbook', () => {
+  const scroll = { id: 'item.scroll', each: 'spell', name: 'Scroll of {spell}', slot: 'none', aims: true, teaches: true, reader: { level: true }, price: '25 * spell.level * caster.level' }
+  const scribe = structuredClone(definitions.find((d) => (d as { id: string }).id === 'class.mage')) as { casting: object }
+  Object.assign(scribe.casting, { written: { first: 3, each: 2 } })
+  // Two more spells of the first level and one of the third, so that there is something to choose from.
+  const more = ['ward', 'fog', 'grease', 'charm', 'alarm', 'jump'].map((name) => ({ id: `action.${name}`, name, target: { kind: 'self' }, spell: { lists: { mage: 1 }, school: 'abjuration' } }))
+  const written = contentOf(pack('test', [...definitions.filter((d) => (d as { id: string }).id !== 'class.mage'), scribe, ...more, { id: 'action.glow', name: 'glow', target: { kind: 'self' }, spell: { lists: { mage: 0 }, school: 'evocation' } }, scroll], handlers))
+  const ward = 'action.ward'
+
+  it('begins with 3 spells and the bonus of Intelligence, and grows by 2 with each level', () => {
+    const t = new Table(written)
+    const room = (level: number) => { const m = t.hero(mage({ classes: [{ id: 'class.mage', level }] }, { known: [bolt] })); return t.look((w) => openPicks(w, m)).spells.filter((s) => s.kind === 'known') }
+    expect(room(1)).toEqual([{ book: BOOK, kind: 'known', level: 1, count: 4, upTo: true }])
+    expect(room(2)).toEqual([{ book: BOOK, kind: 'known', level: 1, count: 6, upTo: true }])
+  })
+  it('offers what stands in it and the cantrips, not the whole list', () => {
+    const t = new Table(written)
+    const m = t.hero(mage({}, { known: [ward], prepared: one(bolt) }))
+    t.look((w) => {
+      const book = spellbooks(w, m)[0]!
+      expect(preparable(w, m, book).map((s) => s.spell)).toEqual(['action.glow', bolt, ward])
+      expect(listOf(w, book).length).toBe(10)
+    })
+    expect(whyNot(t.state, { type: 'prepare', actor: m, book: BOOK, spells: one(mend) }, written)).toBe('Mend is not in the spellbook')
+  })
+  it('forgets nothing that was prepared from it once', () => {
+    const t = new Table(written)
+    const m = t.hero(mage({}, { known: [ward], prepared: one(bolt) }))
+    plan(t, m, ward, ward)
+    expect(t.look((w) => writtenIn(w, m, spellbooks(w, m)[0]!)).sort()).toEqual([bolt, ward])
+  })
+  it('takes what the levels give, and no more', () => {
+    const t = new Table(written)
+    const m = t.hero(mage({}, { known: [ward, bolt, scare, mend] }))
+    const learn = (...known: string[]) => ({ type: 'level-up' as const, actor: m, spells: { [BOOK]: { known } } })
+    expect(whyNot(t.state, learn('action.fog', 'action.jump'), written)).toMatch(/6 spells in the spellbook, but only 5 allowed/)
+    expect(whyNot(t.state, learn(blast), written)).toMatch(/still too difficult/)
+    t.do(learn('action.fog'))
+    expect(t.look((w) => openPicks(w, m)).spells.filter((s) => s.kind === 'known')).toEqual([])
+    expect(whyNot(t.state, { type: 'level-up', actor: m, spells: { [BOOK]: { prepared: one('action.jump') } } }, written)).toBe('jump is not in the spellbook')
+    expect(t.look((w) => checkBuild(w, m))).toEqual([])
+  })
+  it('takes the spell of a scroll, which is gone then, and which the levels do not count', () => {
+    const t = new Table(written)
+    const m = t.hero(mage({ equipment: [{ item: 'item.scroll-of-ward' }, { item: 'item.scroll-of-bolt' }, { item: 'item.scroll-of-blast' }] }, { known: [bolt] }))
+    const [first, known, hard] = Object.keys(t.state.items) as [string, string, string]
+    const copy = (item: string) => ({ type: 'copy-spell' as const, actor: m, book: BOOK, item })
+    expect(whyNot(t.state, copy(known), written)).toBe('is in the book already')
+    expect(whyNot(t.state, copy(hard), written)).toBe('is still too difficult')
+    t.do(copy(first))
+    expect(t.state.items[first]).toBeUndefined()
+    expect(t.state.creatures[m]!.spellbooks[BOOK]!.copied).toEqual([ward])
+    expect(t.look((w) => openPicks(w, m)).spells.find((s) => s.upTo)?.count).toBe(4)
+    expect(t.look((w) => preparable(w, m, spellbooks(w, m)[0]!)).map((s) => s.spell)).toContain(ward)
+  })
+  it('is no book for those who have the whole list', () => {
+    const c = contentOf(pack('test', [...definitions, scroll], handlers))
+    const t = new Table(c)
+    const m = t.hero(mage({ equipment: [{ item: 'item.scroll-of-mend' }] }))
+    expect(whyNot(t.state, { type: 'copy-spell', actor: m, book: BOOK, item: Object.keys(t.state.items)[0]! }, c)).toBe('has no book to write into')
+  })
+})

@@ -8,7 +8,9 @@ import { artOf, auraOf, PLACE_GLYPHS, qualityOf } from '../src/game/item-looks.t
 const content = loadRules()
 
 test('every item of the rules has a picture of its own', () => {
-  const missing = content.ofKind('item').map((i) => i.id).filter((id) => artOf(id, content) !== id.slice('item.'.length))
+  // Scrolls and wands come one for each spell, and share a picture.
+  const picture = ({ id, tags }: { id: string; tags: string[] }) => tags.find((t) => t === 'scroll' || t === 'wand') ?? id.slice('item.'.length)
+  const missing = content.ofKind('item').filter((i) => artOf(i.id, content) !== picture(i)).map((i) => i.id)
   expect(missing).toEqual([])
 })
 test('an item nobody has drawn gets the picture of the closest thing', () => {

@@ -5,6 +5,7 @@ import { ABILITIES, ALIGNMENTS, PRONOUNS, SIZES, SLOTS, type Ability, type Choic
 import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } from './state.ts'
 import { alignmentAt, freshLean, standingOn } from './leanings.ts'
 import { placeFor } from './containers.ts'
+import { bookName, highestSlot, writingLimit, writtenIn } from './prepare.ts'
 import type { World } from './world.ts'
 
 const chosen = z.string().regex(/^feature\.[a-z0-9-]+(:[a-z0-9.-]+)?$/)
@@ -14,6 +15,8 @@ export const ItemSpecSchema = z.strictObject({
   name: z.string().optional(),
   enhancement: z.number().int().min(0).max(10).optional(),
   masterwork: z.boolean().optional(),
+  /** For things such as wands: how often it can still be used. Without it: as often as a new one. */
+  charges: z.number().int().min(1).optional(),
   /** Feature ids of the kind item-property; a choice follows after a colon: "feature.bane:undead". */
   properties: z.array(chosen).optional(),
 })
@@ -88,7 +91,7 @@ export function addHero(w: World, spec: HeroSpec, taken?: Taken): string {
   syncFeatures(w, id)
   for (const equipment of spec.equipment ?? []) giveItem(w, id, equipment)
   for (const [book, spells] of Object.entries(spec.spells ?? {})) {
-    w.creature(id).spellbooks[book] = { known: [...(spells.known ?? [])], prepared: (spells.prepared ?? []).map((p) => ({ ...p, used: false })), spent: [] }
+    w.creature(id).spellbooks[book] = { known: [...(spells.known ?? [])], prepared: (spells.prepared ?? []).map((p) => ({ ...p, used: false })), spent: [], copied: [], fresh: true }
   }
   return id
 }
@@ -194,7 +197,7 @@ export function syncFeatures(w: World, id: string): void {
 export function addItem(w: World, spec: ItemSpec, where: ItemState['where']): string {
   const definition = w.content.item(spec.item)
   const id = w.newId(spec.item.slice('item.'.length))
-  w.state.items[id] = { id, base: spec.item, name: spec.name ?? null, enhancement: spec.enhancement ?? 0, masterwork: spec.masterwork ?? false, properties: [...(spec.properties ?? [])], where }
+  w.state.items[id] = { id, base: spec.item, name: spec.name ?? null, enhancement: spec.enhancement ?? 0, masterwork: spec.masterwork ?? false, properties: [...(spec.properties ?? [])], ...(spec.charges === undefined || definition.charges === undefined ? {} : { charges: Math.min(spec.charges, definition.charges) }), where }
   for (const text of [...definition.features, ...(spec.properties ?? [])]) {
     const [feature, choice] = splitChoice(text)
     w.addInstance({ id: `${id}/${text.slice('feature.'.length)}`, feature, bearer: { kind: 'item', id }, source: 'build', ends: [], state: { ...structuredClone(w.content.feature(feature).state), ...(choice === null ? {} : { choice }) } })
@@ -280,7 +283,7 @@ export function spellbooks(w: World, id: string): Book[] {
   }
   return w.emit('spellbooks.assembling', { who: id, books }).books
 }
-export const bookState = (creature: CreatureState, book: string): SpellbookState => (creature.spellbooks[book] ??= { known: [], prepared: [], spent: [] })
+export const bookState = (creature: CreatureState, book: string): SpellbookState => (creature.spellbooks[book] ??= { known: [], prepared: [], spent: [], copied: [], fresh: false })
 
 /** Level of the slot a spell needs in this book, or null if the book doesn't offer it. */
 export function spellLevelIn(w: World, book: Book, spell: string): number | null {
@@ -396,6 +399,16 @@ export function buildFaults(w: World, id: string): BuildFault[] {
         if (n > allowed) fault(`${book.id} known ${spellLevel}`, `${w.content.has(book.id) ? w.content.progression(book.id).name : book.id}: ${n} spells of level ${spellLevel} known, but only ${allowed} allowed.`, n - allowed)
       })
     }
+    if (book.casting.written) {
+      const own = writtenIn(w, id, book).filter((spell) => !state.copied.includes(spell)).length
+      const limit = writingLimit(w, id, book)
+      if (own > limit) fault(`${book.id} written`, `${bookName(w, book.id)}: ${own} spells in the spellbook, but only ${limit} allowed.`, own - limit)
+      for (const spell of state.known) {
+        const needs = spellLevelIn(w, book, spell)
+        if (needs === null) fault(`${book.id} ${spell}`, `${w.content.action(spell).name} is not on the spell list.`)
+        else if (needs > highestSlot(book)) fault(`${book.id} ${spell} early`, `${w.content.action(spell).name} is still too difficult.`)
+      }
+    }
     const perLevel = new Map<number, number>()
     for (const { spell, level: slot } of state.prepared) {
       perLevel.set(slot, (perLevel.get(slot) ?? 0) + 1)
@@ -461,6 +474,7 @@ export function rest(w: World, creatures: readonly string[], { heals = 'all', be
     if (night.spells) for (const book of Object.values(creature.spellbooks)) {
       book.prepared.forEach((p) => { p.used = false })
       book.spent = []
+      book.fresh = true
     }
   }
   for (const id of nights.keys()) {

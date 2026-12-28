@@ -6,7 +6,7 @@ import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo }
 import {
   ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type Feature,
   type Item, type Kind, type KindDef, type Leaning, type Listener, type Progression, type Skill, type MeaningDef, type TraitDef, type When,
-  DAMAGE_TYPES, SCHOOLS,
+  DAMAGE_TYPES, PatternSchema, SCHOOLS, type Pattern,
 } from './schema.ts'
 import { ExperienceSchema, type Experience, type ExperienceSettings } from './experience.ts'
 import type { ActionContext, HandlerContext } from './world.ts'
@@ -122,11 +122,12 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
   const rules = Object.assign({}, RULES, ...packs.map((pack) => pack.rules ?? {})) as Record<string, RuleInfo>
   /** Every skill there ever was, also those left out: content may go on naming them. */
   const skills = new Set<string>()
+  const patterns = new Map<string, Pattern>()
 
   for (const pack of packs) {
     for (const id of pack.without ?? []) {
-      if (definitions.delete(id)) continue
-      const guess = closest(id, definitions.keys())
+      if (definitions.delete(id) || patterns.delete(id)) continue
+      const guess = closest(id, [...definitions.keys(), ...patterns.keys()])
       issues.push({ source: pack.name, id, path: 'without', message: `there is nothing to leave out here${guess ? `, did you mean "${guess}"?` : ''}` })
     }
     for (const handler of pack.handlers ?? []) {
@@ -140,12 +141,20 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
         issues.push({ source, id, path: 'id', message: `every definition needs an id that begins with ${KINDS.map((k) => `${k}.`).join(', ')}` })
         continue
       }
-      const result = SCHEMAS[kind].safeParse(data)
+      const pattern = kind === 'item' && 'each' in (data as object)
+      const schema = pattern ? PatternSchema : SCHEMAS[kind]
+      const result = schema.safeParse(data)
       if (!result.success) {
-        for (const issue of result.error.issues) issues.push({ source, id, path: issue.path.join('.'), message: explain(issue, kind) })
+        for (const issue of result.error.issues) issues.push({ source, id, path: issue.path.join('.'), message: explain(issue, schema) })
         continue
       }
-      if (definitions.has(id)) issues.push({ source, id, path: 'id', message: `already defined in ${sources.get(id)}` })
+      if (pattern) {
+        if (patterns.has(id) || definitions.has(id)) issues.push({ source, id, path: 'id', message: `already defined in ${sources.get(id)}` })
+        patterns.set(id, result.data as Pattern)
+        sources.set(id, source)
+        continue
+      }
+      if (definitions.has(id) || patterns.has(id)) issues.push({ source, id, path: 'id', message: `already defined in ${sources.get(id)}` })
       definitions.set(id, result.data as Definition)
       sources.set(id, source)
       if (kind === 'skill') skills.add(id)
@@ -153,6 +162,17 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
     }
   }
 
+  for (const pattern of patterns.values()) {
+    const report = (path: string, message: string) => issues.push({ source: sources.get(pattern.id)!, id: pattern.id, path, message })
+    for (const spell of pattern.except) if (!definitions.has(spell)) report('except', `there is no "${spell}"`)
+    const unknown = [pattern.price, pattern.reader?.dc].flatMap((e) => (e === undefined ? [] : exprNames(e))).find((name) => name !== 'spell.level' && name !== 'caster.level')
+    if (unknown !== undefined) { report('', `the value "${unknown}" is not known here, only spell.level and caster.level`); continue }
+    for (const item of itemsOf(pattern, definitions)) {
+      if (definitions.has(item.id)) continue
+      definitions.set(item.id, item)
+      sources.set(item.id, sources.get(pattern.id)!)
+    }
+  }
   const names = gatherNames(definitions, skills)
   for (const definition of definitions.values()) {
     const report = (path: string, message: string) =>
@@ -167,6 +187,23 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
   if (issues.length > 0 || !experience.success) return { content: null, issues }
   for (const id of replaced.keys()) definitions.delete(id)
   return { content: makeContent(definitions, handlers, stats, rules, replaced, experience.data), issues }
+}
+
+/** What a pattern stands for: one item for each spell. A spell on several lists counts with its lowest level, and is written down by the lowest caster who could. */
+function itemsOf({ each: _, upTo, except, price, reader, ...item }: Pattern, definitions: Map<string, Definition>): Item[] {
+  return [...definitions.values()].flatMap((definition): Item[] => {
+    const { spell, id, name } = definition as Action
+    if (kindOf(id) !== 'action' || !spell || except.includes(id)) return []
+    const level = Math.min(...Object.values(spell.lists))
+    if (level > upTo) return []
+    const caster = Math.max(1, 2 * level - 1)
+    const worth = (expr: Expr) => evalExpr(expr, (value) => (value === 'caster.level' ? caster : Math.max(0.5, level)))
+    const words = (text: string) => text.replaceAll('{spell}', name)
+    return [{
+      ...item, id: `${item.id}-of-${id.slice('action.'.length)}`, name: words(item.name), ...(item.text === undefined ? {} : { text: words(item.text) }), use: id, useLevel: caster,
+      ...(price === undefined ? {} : { price: worth(price) }), ...(reader ? { reader: { ...reader, dc: Math.floor(worth(reader.dc)) } } : {}),
+    }]
+  })
 }
 
 /** Which skill has taken the place of which, followed to the end. */
@@ -197,9 +234,9 @@ export function buildContent(packs: ContentPack[]): Content {
   return content
 }
 
-function explain(issue: z.core.$ZodIssue, kind: Kind): string {
+function explain(issue: z.core.$ZodIssue, schema: z.ZodType): string {
   if (issue.code === 'unrecognized_keys') {
-    const allowed = Object.keys((SCHEMAS[kind] as z.ZodObject).shape)
+    const allowed = Object.keys((schema as z.ZodObject).shape)
     return issue.keys.map((key) => {
       const guess = issue.path.length === 0 ? closest(key, allowed) : undefined
       return `"${key}" is not known here${guess ? `, did you mean "${guess}"?` : issue.path.length === 0 ? `; allowed: ${allowed.join(', ')}` : ''}`
@@ -414,6 +451,8 @@ function checkMeaning(
     case 'item': {
       const item = definition as Item
       if (item.slot === 'weapon' && !item.weapon) report('weapon', 'a weapon needs its weapon values')
+      if (item.reader?.skill !== undefined) oneOf(bareSkill(item.reader.skill), known.skills, 'reader.skill', 'skill')
+      if ((item.reader || item.teaches) && (!item.use || !(known.definitions.get(item.use) as Action | undefined)?.spell)) report('use', 'only a spell can be read or taught')
       if ((item.slot === 'armor' || item.slot === 'shield') && !item.armor) report('armor', 'armor and shields need their armor values')
       break
     }

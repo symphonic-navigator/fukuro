@@ -31,7 +31,7 @@ const WEAPONS: Record<string, GlyphName> = {
 const MOVES: Record<string, GlyphName> = {
   charge: 'charge', step: 'step', withdraw: 'withdraw', trip: 'trip', disarm: 'disarm', 'bull-rush': 'shove', delay: 'hourglass', 'total-defense': 'guard', 'enemy-approaches': 'eye-near', 'enemy-casts': 'eye-spell', 'enemy-attacks': 'eye-blade', search: 'search', escape: 'withdraw', 'escape-all': 'wing',
 }
-const STEEL = '#e8dcc4', MOVE = '#f0c35a', TACTIC = '#9fbce0', STANCE = '#f09a5e', POTION = '#ff86a5'
+const STEEL = '#e8dcc4', MOVE = '#f0c35a', TACTIC = '#9fbce0', STANCE = '#f09a5e', POTION = '#ff86a5', DEVICE = '#c9b6ff'
 
 export function symbolOfAction(action: Action): Symbol {
   const guess = action.damage.map((d) => BY_DAMAGE[d.type]).find(Boolean) ?? (action.heal ? 'heal' : BY_SCHOOL[action.spell?.school ?? '']) ?? 'star'
@@ -47,6 +47,7 @@ export function symbolOf({ shortcut, weapon, on }: Ability, state: GameState, co
     case 'full-attack': return { glyph: shortcut.style.length === 0 ? 'flurry' : /shot|bow/.test(shortcut.style[0]!) ? 'volley' : 'blades', color: STEEL }
     case 'order': return { glyph: MOVES[shortcut.order]!, color: TACTIC }
     case 'delay': return { glyph: 'hourglass', color: TACTIC }
+    case 'device': return { glyph: content.has(shortcut.base) ? symbolOfAction(content.action(content.item(shortcut.base).use!)).glyph : 'scroll', color: DEVICE }
     case 'potion': return { glyph: 'potion', color: POTION }
     case 'spell': case 'action': {
       const id = shortcut.kind === 'spell' ? shortcut.spell : shortcut.action

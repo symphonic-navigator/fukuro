@@ -1,6 +1,6 @@
 // An ability in words, for the card beside a slot and for the book.
 import type { Ability } from '@fukuro/crpg'
-import { look, profile, type Cost, type GameState } from '@fukuro/rules'
+import { chargesOf, deviceOf, look, profile, type Cost, type GameState } from '@fukuro/rules'
 import { Facts } from '@fukuro/ui'
 import type { ReactNode } from 'react'
 import { markOf, symbolOf } from '../game/symbols.ts'
@@ -23,10 +23,14 @@ function facts(ability: Ability, state: GameState, id: string): [string, ReactNo
     })
   }
   const action = ability.action && content.has(ability.action) ? content.action(ability.action) : null
-  if (action?.save && ability.spell) list.push([action.save.harmless ? 'Save (harmless)' : 'Save', `${SAVES[action.save.type]} ${ability.spell.dc} ${EFFECTS[action.save.effect]}`])
+  const device = ability.shortcut.kind === 'device' && ability.item ? look(state, content, (w) => ({ ...deviceOf(w, ability.item!)!, charges: chargesOf(w, ability.item!) })) : null
+  const dc = ability.spell?.dc ?? device?.dc
+  if (action?.save && dc !== undefined) list.push([action.save.harmless ? 'Save (harmless)' : 'Save', `${SAVES[action.save.type]} ${dc} ${EFFECTS[action.save.effect]}`])
   if (action?.attack) list.push(['Aim', 'Touch attack'])
   if (ability.range > 0) list.push(['Range', `${ability.range} feet`])
-  if (ability.left !== null) list.push(['Left', String(ability.left)])
+  if (device) list.push(['Caster level', String(device.casterLevel)])
+  if (typeof ability.chance === 'number') list.push(['Makes it work', `${ability.chance}%`])
+  if (ability.left !== null) list.push([typeof device?.charges === 'number' ? 'Charges' : 'Left', String(ability.left)])
   if (ability.spell && ability.spell.failure > 0) list.push(['Fails in this armor', `${ability.spell.failure}%`])
   return list
 }

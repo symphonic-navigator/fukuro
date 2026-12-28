@@ -1,6 +1,6 @@
 # Let heroes use an ability on the road
 
-Use this when a spell, an ability or an item should work while nobody fights: healing, blessings, potions. Also when one works there and should not.
+Use this when a spell, an ability or an item should work while nobody fights: healing, blessings, potions, scrolls and wands. Also when one works there and should not.
 
 The row of skills is always on the screen. What only works in a fight is grey, and says so.
 

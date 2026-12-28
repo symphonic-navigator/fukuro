@@ -71,7 +71,8 @@ export function LevelPage({ studio, id }: { studio: Studio; id: string }) {
         )}
         {spells.map((group) => {
           const mine = group.rows.reduce((sum, r) => sum + r.now, 0)
-          return <Part key={`${group.book}${group.level}`} title={`${group.kind === 'known' ? 'New spells' : 'Spells for free slots'}: ${group.name}, ${group.level === 0 ? 'cantrips' : `level ${group.level}`}`} left={group.room - mine}><Steps rows={group.rows} room={group.room - mine} onStep={(row, by) => plan(addSpell(up, group, row.id, by))} /></Part>
+          const title = group.upTo ? `Write into the spellbook: ${group.name}` : `${group.kind === 'known' ? 'New spells' : 'Spells for free slots'}: ${group.name}, ${group.level === 0 ? 'cantrips' : `level ${group.level}`}`
+          return <Part key={`${group.book}${group.kind}${group.level}`} title={title} left={group.room - mine}><Steps rows={group.rows} room={group.room - mine} onStep={(row, by) => plan(addSpell(up, group, row.id, by))} /></Part>
         })}
       </section>
       <aside className="g-about">

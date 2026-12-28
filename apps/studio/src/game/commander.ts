@@ -1,7 +1,7 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
 import { type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
   areaPreview, attackRoll, canReach, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, previewAttack, previewTouch, profile, space, threatenedSquares, threatLow, together,
-  tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type CountedPart, type GameState, type Options, type Point, type SpellOption, type World,
+  tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type CountedPart, type DeviceOption, type GameState, type Options, type Point, type SpellOption, type World,
 } from '@fukuro/rules'
 import { coats, delayTargets, kit, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays, Point2 } from '@fukuro/render'
@@ -14,6 +14,7 @@ export type Armed =
   | { kind: 'step' } | { kind: 'withdraw' } | { kind: 'delay' }
   | { kind: 'spell'; spell: string; book: string; level: number }
   | { kind: 'action'; action: string }
+  | { kind: 'device'; base: string }
   /** A thing that has to be aimed. */
   | { kind: 'thing'; thing: string }
 export interface Hint {
@@ -139,6 +140,10 @@ export class Commander {
         else this.arm({ kind: 'action', action: shortcut.action })
         break
       case 'potion': this.order({ type: 'use-item', actor, item: ability.item! }); break
+      case 'device':
+        if (!this.aims(ability)) this.order({ type: 'use-item', actor, item: ability.item! })
+        else this.arm({ kind: 'device', base: shortcut.base })
+        break
       default: this.arm({ kind: shortcut.kind })
     }
     return null
@@ -150,6 +155,7 @@ export class Commander {
       case 'order': case 'potion': return false
       case 'spell': return !aimless(shortcut.spell)
       case 'action': return on === null && !aimless(shortcut.action)
+      case 'device': return !aimless(this.session.content.item(shortcut.base).use!)
       default: return true
     }
   }
@@ -162,6 +168,7 @@ export class Commander {
       case 'full-attack': return armed.kind === 'full-attack' && armed.style.join() === shortcut.style.join()
       case 'spell': return armed.kind === 'spell' && armed.spell === shortcut.spell && armed.book === shortcut.book && armed.level === shortcut.level
       case 'action': return armed.kind === 'action' && armed.action === shortcut.action
+      case 'device': return armed.kind === 'device' && armed.base === shortcut.base
       default: return true
     }
   }
@@ -206,7 +213,7 @@ export class Commander {
   }
 
   /** The spell or ability being aimed. */
-  aiming(): { option: AimedOption | SpellOption; id: string; casterLevel: number } | null {
+  aiming(): { option: AimedOption | SpellOption | DeviceOption; id: string; casterLevel: number } | null {
     const { armed, options } = this
     if (!options || !armed) return null
     if (armed.kind === 'spell') {
@@ -216,6 +223,10 @@ export class Commander {
     if (armed.kind === 'action') {
       const option = options.actions.find((a) => a.id === armed.action)
       return option ? { option, id: option.id, casterLevel: this.#read((w) => w.stat(options.actor, 'level').total) } : null
+    }
+    if (armed.kind === 'device') {
+      const option = options.devices.find((d) => d.base === armed.base)
+      return option ? { option, id: option.id, casterLevel: option.casterLevel } : null
     }
     return null
   }
@@ -255,6 +266,7 @@ export class Commander {
     if (!actor || !armed) return null
     const aim = { ...(targets ? { targets } : {}), ...(at ? { at } : {}) }
     if (armed.kind === 'spell') return { type: 'cast', actor, book: armed.book, spell: armed.spell, level: armed.level, defensive: this.defensive, ...aim }
+    if (armed.kind === 'device') { const item = this.options?.devices.find((d) => d.base === armed.base)?.item; return item ? { type: 'use-item', actor, item, ...aim } : null }
     return armed.kind === 'action' ? { type: 'use', actor, action: armed.action, ...aim } : null
   }
   /** Sends off a spell with the targets chosen so far, or one that works around the caster. */
@@ -589,7 +601,8 @@ export class Commander {
         ...(spell && save && !save.harmless ? [`${{ fort: 'Fortitude', ref: 'Reflex', will: 'Will' }[save.type]} DC ${spell.dc} ${{ negates: 'negates', half: 'for half', partial: 'partly' }[save.effect]}`] : []),
         ...(touch ? [`Touch attack ${signed(touch.roll.bonus)} against AC ${touch.roll.goal}`] : attack ? ['Touch attack'] : []),
         ...(touch && touch.missChance > 0 ? [`${touch.missChance}% to strike past`] : []),
-        ...(spell && spell.failure > 0 ? [`${spell.failure}% to fail in this armor`] : []),
+        ...('chance' in option && option.chance !== null ? [`${option.chance}% to make it work`] : []),
+        ...(spell && 'failure' in spell && spell.failure > 0 ? [`${spell.failure}% to fail in this armor`] : []),
       ]
       if (option.kind !== 'creatures') {
         const area = option.kind === 'self' ? state.encounter!.positions[actor]! : this.#aimAt(hit)
