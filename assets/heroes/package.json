@@ -10,6 +10,7 @@
   "dependencies": {
     "@fukuro/assets-base": "workspace:*",
     "@fukuro/body": "workspace:*",
+    "@fukuro/movement": "workspace:*",
     "@fukuro/render": "workspace:*",
     "three": "0.188.0"
   },

@@ -1,0 +1,10 @@
+{
+  "name": "@fukuro/movement",
+  "version": "0.1.0",
+  "description": "Movements as readable numbers: where a hand is, how far the chest leans. They fit every body with the same bones. Draws nothing, knows no rules.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "sideEffects": false,
+  "dependencies": { "@fukuro/body": "workspace:*", "yaml": "2.9.1", "zod": "4.6.7" }
+}

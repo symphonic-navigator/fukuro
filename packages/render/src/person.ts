@@ -2,8 +2,9 @@
 import { bonesOf, BodyShaper, Follower, HEAD, LOOSE, placed, settle, slacken, stoop, type BodyFile, type BodyInfo, type Shape, type Slice, type Surface, type Turn, type Turns, type Vec, type WornInfo } from '@fukuro/body'
 import { Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardNodeMaterial, NoColorSpace, QuaternionKeyframeTrack, RepeatWrapping, Skeleton, SkinnedMesh, SRGBColorSpace, Texture, Vector3, VectorKeyframeTrack, type Interpolant, type Node, type Object3D } from 'three/webgpu'
 import { abs, atan, attribute, cos, cross, dFdx, dFdy, dot, equal, float, inverseSqrt, max, min, mix, normalMap, normalView, positionView, select, sin, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl'
-import type { Figure } from './catalog.ts'
-import { figureGlow, modelFigure, upright, type Dress, type Model, type ModelInfo, type Sampled } from './model.ts'
+import { bake, tailAlone, wingsAlone, type Library, type Mover, type Moves } from '@fukuro/movement'
+import { LASTING, type Figure, type PoseName } from './catalog.ts'
+import { figureGlow, modelFigure, sampledOf, upright, type Dress, type Model, type ModelInfo, type Sampled } from './model.ts'
 import { dissolving } from './shared.ts'
 
 /** How many triangles somebody has: all of them close up, fewer at the size they have while playing, and few in a crowd. */
@@ -292,7 +293,7 @@ export interface PersonLook { shape: Shape; clothes: string; hair: string; color
 /** Something that grows on the skin and is no part of a file, such as a beard. */
 export type Grown = (moved: Float32Array, joints: Record<string, Vec>, scale: number) => { bone: string; thing: Object3D }
 /** `poses` says which pose is which piece of which clip. */
-export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<ModelInfo, 'poses' | 'seconds' | 'carry'> & { bones: ModelInfo['bones'] }, held: Parameters<typeof modelFigure>[1] = {}, size = 1, dress: Pick<Dress, 'wears' | 'calm'> & { grown?: Grown[]; fists?: { right?: boolean; left?: boolean } } = {}): Figure {
+export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<ModelInfo, 'poses' | 'seconds' | 'carry'> & { bones: ModelInfo['bones'] }, held: Parameters<typeof modelFigure>[1] = {}, size = 1, dress: Pick<Dress, 'wears' | 'calm'> & { grown?: Grown[]; /** Movements from the workshop, and which pose is which of them. */ moves?: { all: Library; uses: Moves }; fists?: { right?: boolean; left?: boolean } } = {}): Figure {
   // A hand that holds nothing is a little bent, as hands are.
   const busy = { right: Boolean(held.right || held.both || dress.fists?.right), left: Boolean(held.left || held.both || dress.fists?.left) }
   const closed = { fistRight: busy.right ? 1 : SLACK, fistLeft: busy.left ? 1 : SLACK }
@@ -355,24 +356,61 @@ export function personFigure(wardrobe: Wardrobe, look: PersonLook, poses: Pick<M
     const wrist = body.joints[side === 1 ? 'RightHand' : 'LeftHand']!
     return upright(mirror(up), mirror(edge)).setPosition(mirror(at).sub(new Vector3(...wrist)))
   }
-  const info: ModelInfo = { height: height * STANDS, ...poses }
+  const clips = wardrobe.clipsFor(body.joints)
+  const hang = (turns: Turns) => { if (!busy.right && !busy.left) slacken(turns, body.joints, wardrobe.bones, 0.6) }
+  const mover: Mover = {
+    bones: { names: wardrobe.shaper.file.info.skeleton.names, parents: wardrobe.bones.parents.slice(0, wardrobe.shaper.file.info.skeleton.names.length) }, joints: body.joints,
+    recorded(name, t) {
+      const clip = clips.get(name)
+      if (!clip) return null
+      const at = t < clip.duration ? t : LASTING.has(name as PoseName) ? t % clip.duration : clip.duration
+      const turns: Turns = new Map(clip.tracks.map(({ bone, turn }) => [bone, [...(turn.evaluate(at) as unknown as number[])] as Turn]))
+      if (name === 'idle') hang(turns)
+      const [x, y, z] = body.joints['Hips']!
+      return { turns, hips: [clip.stand?.x ?? x, clip.hips ? (clip.hips.evaluate(at) as unknown as number[])[1]! : y, clip.stand?.z ?? z] }
+    },
+  }
+  const info: ModelInfo = { height: height * STANDS, ...withMoves(poses, clips, mover, dress.moves, height * size) }
   scene.updateMatrixWorld(true)
-  const model: Model = { scene, scale: height, info, clips: wardrobe.clipsFor(body.joints), grips: { right: grip(1), left: grip(-1) }, files: new Map(), tinted: new Map() }
+  const model: Model = { scene, scale: height, info, clips, grips: { right: grip(1), left: grip(-1) }, files: new Map(), tinted: new Map() }
   const loose = LOOSE.map(({ name }) => byName.get(name)!)
+  let [alive, lately] = [0, 0]
   const posable = [...byName].filter(([name]) => !name.startsWith('Skirt') && !name.startsWith('Hair'))
   const figure = modelFigure(model, held, size, {
-    ...(dress.calm === undefined ? {} : { calm: dress.calm }), wears: [...dress.wears ?? [], ...(dress.grown ?? []).map((it) => it(body.moved, body.joints, body.scale))], single: true,
-    settle(pose, seconds, sits) {
+    ...(dress.calm === undefined ? {} : { calm: dress.calm }), wears: [...dress.wears ?? [], ...(dress.grown ?? []).map((it) => it(body.moved, body.joints, body.scale))], single: true, mover,
+    settle(pose, seconds, sits, clip) {
       const turns: Turns = new Map(posable.map(([name, bone]) => [name, bone.quaternion.toArray() as Turn]))
       stoop(turns, body.aged)
-      if (pose === 'idle' && !sits && !busy.right && !busy.left) slacken(turns, body.joints, wardrobe.bones, 0.6)
+      if (pose === 'idle' && !sits && !clip?.whole) hang(turns)
       settle(turns, body, wardrobe.bones, { coat: clothes !== undefined })
       for (const side of ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', ...(body.aged > 0 ? ['Spine01', 'Spine', 'neck', 'Head'] : [])]) byName.get(side)!.quaternion.fromArray(turns.get(side) ?? [0, 0, 0, 1])
       for (const bone of loose) bone.quaternion.fromArray(turns.get(bone.name) ?? [0, 0, 0, 1])
       paint.blink = lidsAt(seconds)
+      // Wings and a tail that nobody tells anything go on by themselves, also when the pose changes.
+      const gone = seconds - lately
+      ;[alive, lately] = [alive + (gone >= 0 && gone < 0.25 ? gone : 1 / 60), seconds]
+      const told = new Set(clip?.tracks.map((it) => it.bone))
+      for (const [first, alone] of [['Tail0', tailAlone], ['WingLeft', wingsAlone]] as const) if (scene.getObjectByName(first) && !told.has(first)) for (const [name, turn] of alone(alive)) scene.getObjectByName(name)?.quaternion.fromArray(turn)
     },
   })
   return { ...figure, seen: (pixels) => show(pixels > (now === 'close' ? CLOSE * 0.9 : CLOSE) ? 'close' : pixels > (now === 'far' ? MIDDLE * 1.1 : MIDDLE) ? 'middle' : 'far') }
+}
+/** Bakes the movements that this figure uses, and puts them where the clips of its poses were. */
+function withMoves<T extends Pick<ModelInfo, 'poses' | 'seconds'>>(info: T, clips: Map<string, Sampled>, mover: Mover, moves: { all: Library; uses: Moves } | undefined, scale: number): T {
+  if (!moves) return info
+  const [poses, seconds] = [{ ...info.poses }, { ...info.seconds }]
+  for (const [pose, id] of Object.entries(moves.uses) as [PoseName, string][]) {
+    const baked = moves.all[id] ? bake(moves.all, id, mover) : null
+    if (!baked) continue
+    clips.set(`movement:${id}`, sampledOf(baked))
+    poses[pose] = { clip: `movement:${id}`, ...(baked.hit === undefined ? {} : { hit: baked.hit }) }
+    if (pose === 'walk' || pose === 'run') {
+      // So that the feet do not slide: the time for one square is that in which they go so far.
+      const square = 1 / (baked.speed * scale)
+      if (square > 0.1 && square < 4) seconds[pose] = square
+    } else if (!LASTING.has(pose)) seconds[pose] = baked.seconds
+  }
+  return { ...info, poses, seconds }
 }
 /** The body in the file stands this high, in its own meters: 1.70. Its scale already is units of the world for each meter. */
 const STANDS = 1.7

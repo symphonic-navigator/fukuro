@@ -28,6 +28,11 @@ declare module 'virtual:music' {
   }
   export default music
 }
+declare module 'virtual:movements' {
+  /** The files of the folders "movements" as YAML, by name: those of the engine, and those of the game if it is another one. */
+  const files: { every: Record<string, string>; game: Record<string, string> | null }
+  export default files
+}
 declare module 'virtual:maps' {
   /** Pictures of scenes from above as data addresses, by the file of the scene. */
   const pictures: Record<string, () => Promise<string>>

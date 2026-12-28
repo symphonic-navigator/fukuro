@@ -1,4 +1,5 @@
 // The catalog: every asset by id. Today most are built by code; one day an entry loads a model, and no scene notices.
+import type { Mover, Stance } from '@fukuro/movement'
 import type { Material, Object3D, PerspectiveCamera, PointLight } from 'three/webgpu'
 import { JOINED, joinedLand } from './joined.ts'
 import type { Quality } from './pace.ts'
@@ -29,6 +30,10 @@ export interface Figure {
   falls?: 'back' | 'side'
   /** Called before each picture with how many pixels high the figure is in it, so that it can have fewer triangles from afar. */
   seen?(pixels: number): void
+  /** Bones and clips of a body that takes movements from the workshop. Whoever has none of it cannot. */
+  mover?: Mover
+  /** Takes any pose at once, `seconds` after the beginning. Together with `mover`. */
+  take?(stance: Stance, seconds: number): void
 }
 interface Common { id: string; name: string; /** Words to find it by, such as "furniture" or "wood". The Studio makes filters from them. */ tags?: readonly string[] }
 export interface WallAsset extends Common { group: 'wall' | 'door'; footprint: Footprint; build(length: number, thickness: number): Object3D }

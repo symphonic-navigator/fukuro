@@ -1,0 +1,38 @@
+name: Look around
+seconds: 2.3
+loop: true
+keys:
+  hips:
+    sideways: 0s 3, 0.9s 3.5, 1.7s 2, 2.3s 3
+    height: 0s -1.5, 0.9s -2.8, 1.7s -1, 2.3s -1.5
+    tilt: 0s -2.9, 0.9s -3.4, 1.7s -1.7, 2.3s -2.9
+  chest:
+    turn: 0s 0, 0.935s -6.9, 1.735s 2.9, 2.3s 0
+    tilt: 0s 5.2, 0.935s 5.7, 1.735s 1.7, 2.3s 5.2
+  head:
+    nod: 0s 1.2, 0.975s 2.9, 1.775s -2.3, 2.3s 1.2
+    turn: 0s 0, 0.975s -16, 1.775s 5.7, 2.3s 0
+    tilt: 0s -5.7, 0.975s -6.9, 1.775s 7.5, 2.3s -5.7
+  right-hand:
+    outward: 0s 40.5, 0.96s 41.5, 1.76s 41.5, 2.3s 40.5
+    height: 0s 124, 0.96s 130.4, 1.76s 137.8, 2.3s 124
+    forward: 0s 22.1, 0.96s 24.3, 1.76s 22.1, 2.3s 22.1
+    elbow-outward: 0.7
+    elbow-up: -1
+    elbow-forward: -0.35
+    bend: 0s 0, 0.96s -8.6, 1.76s 5.7, 2.3s 0
+    tilt: 20.1
+  left-hand:
+    outward: 0s 39.4, 0.965s 41.5, 2.3s 39.4
+    height: 0s 103.7, 0.965s 106.9, 2.3s 103.7
+    forward: 11.5
+    tilt: 0s 25.8, 0.965s 31.5, 2.3s 25.8
+  right-foot:
+    outward: 1.6
+    height: 2.2
+    forward: 3
+    heel-lift: 16
+    toe-bend: -16
+  left-foot:
+    outward: 0.6
+    forward: 7.1

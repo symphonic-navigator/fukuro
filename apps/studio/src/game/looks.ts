@@ -2,6 +2,8 @@
 import { look, sizeOf, SPACE, type Content, type CreatureState, type GameState, type World } from '@fukuro/rules'
 import { CLOTHES, isPerson, PEOPLE as FIGURES } from '@fukuro/assets-heroes'
 import type { ActorView, Look } from '@fukuro/render'
+import { readMoves } from '@fukuro/movement'
+import { movesOf } from '../movements.ts'
 import { anybody, chanceFrom, CLOTHS, one, TRIMS } from './anybody.ts'
 
 const HUMANOID = 'figure.humanoid'
@@ -82,12 +84,12 @@ function looksFor(creature: CreatureState): Readonly<Record<string, string>> {
   if (looks?.['figure']) return looks
   return { ...(PEOPLE[creature.name] ?? (SHAPED[creature.ancestry ?? ''] === undefined ? {} : stranger(creature, mainOf(creature)))), ...looks }
 }
-/** Beards and brows have the color of the hair. The eyes, `trim`, `outfit` and `shape` are for the figures that sliders can shape. */
-function made({ figure, skin, cloth, hair, style, beard, eyes, otherEye, iris, pupil, trim, outfit, shape }: Readonly<Record<string, string>>): Partial<Look> {
+/** Beards and brows have the color of the hair. `moves`, wings and a tail, the eyes, `trim`, `outfit` and `shape` are for the figures that sliders can shape. */
+function made(name: string, { figure, moves, wings, wingColor, tail, tailColor, skin, cloth, hair, style, beard, eyes, otherEye, iris, pupil, trim, outfit, shape }: Readonly<Record<string, string>>): Partial<Look> {
   return {
     ...(skin ? { skin } : {}), ...(cloth ? { cloth, hat: 'none', cloak: null } : {}), ...(hair ? { hair: style === 'shaved' ? null : hair } : {}), ...(style ? { style } : {}),
     ...(hair && beard && beard !== 'none' ? { beard: hair, beardStyle: beard } : {}),
-    ...(isPerson(figure) ? Object.fromEntries(Object.entries({ brows: hair, eyes, otherEye, iris, pupil, trim, clothes: outfit, shape }).filter(([, value]) => value)) : {}),
+    ...(isPerson(figure) ? Object.fromEntries(Object.entries({ brows: hair, eyes, otherEye, iris, pupil, trim, clothes: outfit, shape, wings, wingColor, tail, tailColor, ...movesOf(figure, name, readMoves(moves)) }).filter(([, value]) => value)) : {}),
   } as Partial<Look>
 }
 export const voiceOf = (creature: CreatureState | undefined): string | null => (creature && (creature.definition ? VOICES[creature.definition] : looksFor(creature)['voice'])) ?? null
@@ -148,7 +150,7 @@ export function lookOf(w: World, id: string): Look {
   if (creature.definition) base = { ...(MONSTERS[creature.definition] ?? guess(creature.type)) }
   else {
     const seed = hash(creature.name)
-    base = { asset: HUMANOID, height: 1, skin: pick(SKINS, seed), hair: pick(HAIRS, seed >> 3), ...ANCESTRIES[creature.ancestry ?? ''], ...CLASSES[mainOf(creature) ?? ''], ...made(looksFor(creature)) }
+    base = { asset: HUMANOID, height: 1, skin: pick(SKINS, seed), hair: pick(HAIRS, seed >> 3), ...ANCESTRIES[creature.ancestry ?? ''], ...CLASSES[mainOf(creature) ?? ''], ...made(creature.name, looksFor(creature)) }
   }
   if (base.asset === HUMANOID) {
     const worn = gear(w, creature)

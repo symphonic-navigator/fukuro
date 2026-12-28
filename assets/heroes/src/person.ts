@@ -3,6 +3,8 @@ import { BASE_ASSETS, heldWeapon, TWO_HANDED } from '@fukuro/assets-base'
 import { BodyFile, carriers, follow, readShape, startShape, type BodyInfo, type Start, type WornInfo } from '@fukuro/body'
 import { figureSkin, IRISES, personFigure, PUPILS, Wardrobe, type FigureAsset, type Grown, type Look, type ModelInfo, type PersonLook } from '@fukuro/render'
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardMaterial, Vector3, type Material } from 'three/webgpu'
+import { readMoves, type Library } from '@fukuro/movement'
+import { extrasOf } from './extras.ts'
 import { MAN, shieldAt } from './figures.ts'
 import { fileBytes, hasFile } from './files.ts'
 import { BEARDS, growHair, scalpOf, type HairStyle } from './hair.ts'
@@ -17,6 +19,12 @@ export const EYES = ['#5a3a20', '#7d6a2e', '#4f7a45', '#3f73a6', '#6f7f8c', '#7b
 /** What the inside of an eye looks like. The ids are those of the shader. */
 export const IRIS_KINDS = [{ id: 'plain', name: 'Plain' }, { id: 'rays', name: 'Rays' }, { id: 'ringed', name: 'Dark ring' }, { id: 'sunburst', name: 'Sunburst' }, { id: 'glowing', name: 'Glowing' }] as const satisfies readonly { id: (typeof IRISES)[number]; name: string }[]
 export const PUPIL_KINDS = [{ id: 'round', name: 'Round' }, { id: 'cat', name: 'Cat' }, { id: 'goat', name: 'Goat' }, { id: 'star', name: 'Star' }, { id: 'veiled', name: 'Veiled' }] as const satisfies readonly { id: (typeof PUPILS)[number]; name: string }[]
+/** The clips that come with the body, and how long they are. Empty until its file is there. */
+export async function recordings(): Promise<Record<string, number>> {
+  if (!hasFile(bodyFile)) return {}
+  await bring('')
+  return Object.fromEntries(Object.entries(wardrobe!.shaper.file.info.clips).map(([name, { seconds }]) => [name, Math.round(seconds * 1000) / 1000]))
+}
 /** The two figures to begin with. Both are the same body. */
 export const PEOPLE = { 'figure.person-woman': { name: 'Woman', start: 'woman', clothes: 'traveller', hair: 'half-up' }, 'figure.person-man': { name: 'Man', start: 'man', clothes: 'leather', hair: 'tousled' } } as const satisfies Record<string, { name: string; start: Start; clothes: string; hair: string }>
 export type PersonId = keyof typeof PEOPLE
@@ -39,6 +47,10 @@ export function personOf(look: Readonly<Record<string, unknown>>, id: PersonId):
     beard: BEARDS.some((it) => it.id === look['beardStyle']) ? look['beardStyle'] as string : null,
   }
 }
+
+/** The movements of the game. A look only names them: `moves: 'idle look-around, walk stroll'`. */
+let movements: Library = {}
+export const useMovements = (all: Library): void => { movements = all }
 
 // Files come once, for whoever needs them first.
 let wardrobe: Wardrobe | null = null
@@ -107,7 +119,9 @@ function person(id: PersonId): FigureAsset {
       const chin = BEARDS.find((it) => it.id === beard)
       return personFigure(wardrobe, { ...who, colors }, POSES, held, Number(look['height'] ?? 1), {
         ...(look['calm'] ? { calm: 0.12 } : {}), fists: { left: Boolean(shield) },
+        ...(look['moves'] ? { moves: { all: movements, uses: readMoves(look['moves']) } } : {}),
         grown: [
+          ...extrasOf(look, colors.hair),
           ...(chin ? [beardOn(wardrobe, chin, text(look['beard'], colors.hair))] : []),
           ...(shield ? [(_moved: Float32Array, joints: Record<string, [number, number, number]>, scale: number) => ({ bone: 'LeftForeArm', thing: shieldAt(new Vector3(...joints['LeftForeArm']!), new Vector3(...joints['LeftHand']!), scale, shield, colors.main) })] : []),
         ],
