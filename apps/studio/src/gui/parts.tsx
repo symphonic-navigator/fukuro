@@ -48,7 +48,7 @@ const WORLD_KEYS: { key: string; words: string; does(studio: Studio): void }[] =
 ]
 const FIGHT_KEYS: typeof WORLD_KEYS = [
   { key: 'X', words: 'Skills', does: (studio) => studio.enterBar() }, { key: 'C', words: 'Again', does: ({ desk }) => desk?.again() }, { key: 'R', words: 'Menu', does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) },
-  { key: 'P', words: 'Score', does: ({ session }) => session?.score.toggle() }, { key: 'L', words: 'Combat log', does: (studio) => studio.showSide(studio.side === 'log' ? null : 'log') },
+  { key: 'Y', words: 'Look closely', does: (studio) => void studio.lookClosely() }, { key: 'P', words: 'Score', does: ({ session }) => session?.score.toggle() }, { key: 'L', words: 'Combat log', does: (studio) => studio.showSide(studio.side === 'log' ? null : 'log') },
   { key: 'Space', words: 'End turn', does: ({ commander }) => { if (commander?.actor) commander.order({ type: 'end-turn', actor: commander.actor }) } },
 ]
 /** With the mouse nobody presses what a stick has marked: these hints would only be in the way. */

@@ -47,7 +47,7 @@ What a finished game has without your doing anything:
 | Loading | The picture or the name, a bar for what is being fetched, and then a light that keeps moving until the first scene is drawn. If the game cannot begin, a window says why, with a report to copy |
 | Title, pause, options | New game, continue, load, quality of the picture, FSR, sound, speed, controls |
 | Saves | By itself before and after fights, after conversations, every two minutes, and when the page goes into the background. By name, and into files |
-| Touch, mouse, keyboard, controller | One tap acts, two fingers turn and zoom, a long press shows numbers |
+| Touch, mouse, keyboard, controller | One tap acts, two fingers turn and zoom, a long press looks closely at an enemy |
 | Offline | After the first visit it needs no network |
 | Install | A button where the browser can do it. On an iPhone or iPad a guide with pictures |
 | Licenses | Options, About, "Rules and licenses": the texts of the game, then the engine, the rules and all libraries. Also a file beside the page, `licenses-….txt` |

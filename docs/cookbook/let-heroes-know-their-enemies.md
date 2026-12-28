@@ -69,14 +69,14 @@ What is known stays known. Later meetings roll again until it is everything. **N
    modifiers: [{ stat: skill.knowledge-religion, value: 2, when: { tag: recalling } }]
    ```
 6. A story can tell without a roll, for example from a book: `{ do: tell-of, with: { creature: creature.ghoul, parts: 2 } }`. Without `parts` it is everything. It never takes knowledge away.
-7. A window that shows it: `study(world, id)` reads a creature that stands there, `studyOf(content, key)` one that does not, and `knownOf(world, study)` says which parts the party knows. Always show the chance to hit, also for strangers. Knowing less must not hide what the player needs for a decision.
+7. A window that shows it: `study(world, id)` reads a creature that stands there, `studyOf(content, key)` one that does not, and `knownOf(world, study)` says which parts the party knows. Always show the chance to hit, also for strangers. Knowing less must not hide what the player needs for a decision. The bestiary and the window in the fight do all of this already: [sort-the-bestiary.md](sort-the-bestiary.md).
 
 ## Check
 
 ```sh
 pnpm validate
 npx vitest run packages/rules/test/lore.test.ts packages/rules-data/test/lore.test.ts
-pnpm dev      # begin a fight: the first lines of the combat log say who knows what
+pnpm dev      # begin a fight: the first lines of the combat log say who knows what, Y shows an enemy closely
 ```
 
 ## Pitfalls
@@ -85,6 +85,7 @@ pnpm dev      # begin a fight: the first lines of the combat log say who knows w
 - Features without a `text` do not appear among the abilities. So write one.
 - `under` is about being the same kind, not about saving lines. A wolf and a dog share a lot, and still nobody learns about wolves from a dog.
 - What the party knows is in the state, under `lore`, by the id of the creature. If you rename a creature, old saves forget it.
+- `place` of the command `start-combat` is where the party says it has met them. A scene gives its name.
 - `pnpm sim` and `pnpm balance` have no party that remembers anything, so nobody rolls there.
 - These rolls take dice from the same row as all others. A test with a fixed seed may need another seed when a creature becomes known by another skill.
 - Creatures made for a single fight by code, without a definition, are remembered by their own id.

@@ -31,12 +31,14 @@ export const loreSkills = (content: Content, creature: Pick<CreatureState, 'type
 
 /** The skill with which somebody knows most about it, and their bonus. Null: they cannot even try. */
 export function loreOf(w: World, who: string, about: string): { skill: string; bonus: number } | null {
-  const dc = loreDc(w, about)
-  const can = loreSkills(w.content, w.creature(about)).filter((skill) => !w.skillProblem(who, skill, dc)).map((skill) => ({ skill, bonus: w.stat(who, skill, { tags: ['recalling'], target: about }).total }))
+  return bestLore(w, who, loreSkills(w.content, w.creature(about)), loreDc(w, about), about)
+}
+function bestLore(w: World, who: string, skills: readonly string[], dc: number, target?: string): { skill: string; bonus: number } | null {
+  const can = skills.filter((skill) => !w.skillProblem(who, skill, dc)).map((skill) => ({ skill, bonus: w.stat(who, skill, { tags: ['recalling'], ...(target === undefined ? {} : { target }) }).total }))
   return can.reduce<{ skill: string; bonus: number } | null>((best, one) => (best && best.bonus >= one.bonus ? best : one), null)
 }
 
-const entry = (w: World, key: string) => (w.state.lore[key] ??= { level: 0, met: 0, beaten: 0 })
+const entry = (w: World, key: string) => (w.state.lore[key] ??= { level: 0, met: 0, beaten: 0, last: 0, place: null })
 /** The party finds out something without a roll: from a book, or because somebody tells them. */
 export function learn(w: World, key: string, level: number = ALL_KNOWN): void {
   w.mustWrite('learn')
@@ -65,6 +67,8 @@ export function recognise(w: World): void {
     encounter.recognised.push(key)
     const known = entry(w, key)
     known.met++
+    known.last = 1 + Math.max(...Object.values(w.state.lore).map((it) => it.last))
+    known.place ??= encounter.place
     if (known.level >= ALL_KNOWN) continue
     const before = known.level
     const dc = loreDc(w, id)
@@ -158,6 +162,12 @@ export function studyOf(content: Content, definition: string): Study {
   const fresh = study(w, addMonster(w, definition))
   known.set(definition, fresh)
   return fresh
+}
+
+/** Who of these would find out most about it, and what the die has to show for this step, from 1. More than 20: too hard for now. Null: nobody of them is trained in it. */
+export function whoKnows(w: World, heroes: readonly string[], about: Pick<Study, 'dc' | 'skills'>, step: number): { who: string; skill: string; die: number } | null {
+  const best = heroes.flatMap((who) => { const can = bestLore(w, who, about.skills, about.dc); return can ? [{ who, ...can }] : [] }).reduce<{ who: string; skill: string; bonus: number } | null>((a, b) => (a && a.bonus >= b.bonus ? a : b), null)
+  return best && { who: best.who, skill: best.skill, die: Math.max(1, stepDc(about.dc, step) - best.bonus) }
 }
 
 /** What the party knows of a creature. */

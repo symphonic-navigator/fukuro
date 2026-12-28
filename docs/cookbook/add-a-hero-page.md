@@ -1,6 +1,6 @@
 # Add a page to the book
 
-Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells and Camp, such as a diary or a bestiary, or to put something new on a page that is there.
+Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Bestiary and Camp, such as a diary, or to put something new on a page that is there.
 
 ## Files
 
@@ -14,7 +14,7 @@ Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells and C
 
 ## Steps
 
-1. Add a line to `CHAPTERS`. The order there is the order of the pennants, and of LB and RB. The letter opens and closes the page. No letter is free any more: M, J, H, I, K, U and N open pages, and the others do something on the road or in a fight. Without a letter of its own, let `key` be empty; the page is still there with its pennant, LB and RB.
+1. Add a line to `CHAPTERS`. The order there is the order of the pennants, and of LB and RB. The letter opens and closes the page. No letter is free any more: M, J, H, I, K, U and N open pages, and the others do something on the road or in a fight. Without a letter of its own, let `key` be empty, as for the bestiary; the page is still there with its pennant, LB and RB.
 
    <!-- from: apps/studio/src/game/book.ts -->
    ```ts
@@ -24,7 +24,7 @@ Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells and C
 
    <!-- from: apps/studio/src/game/desk.ts -->
    ```ts
-   export const PAGES = ['hero', 'level', 'portrait', 'gear', 'skills', 'spells'] as const
+   export const PAGES = ['hero', 'level', 'portrait', 'gear', 'skills', 'spells', 'bestiary'] as const
    ```
 
    Something of the story, such as a list of rumors, is kept by `Tale`, as `journalOpen` is. Then add a line to `openChapter`, one for closing and one for opening to `goTo`. If it cannot be read at any time, or is of no use to every party, say when in `chaptersOf`: Spells is there only if somebody prepares spells.
@@ -51,7 +51,7 @@ Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells and C
 
    <!-- from: apps/studio/src/gui/Book.tsx -->
    ```tsx
-   const VIEWS: Record<ChapterId, ComponentType<PageProps>> = { map: MapPage, journal: JournalPage, hero: HeroPage, gear: GearPage, skills: SkillsPage, spells: SpellsPage, camp: CampPage }
+   const VIEWS: Record<ChapterId, ComponentType<PageProps>> = { map: MapPage, journal: JournalPage, hero: HeroPage, gear: GearPage, skills: SkillsPage, spells: SpellsPage, bestiary: BestiaryPage, camp: CampPage }
    ```
 5. Say what the buttons of a controller do, in the markup of the page: `data-deed` for A, `data-ui-key` for X and Y. The keyboard then has them too, and the line at the bottom names them. How: [add-a-controller-button.md](add-a-controller-button.md).
 6. If LT and RT should go from hero to hero on it, add its id to `people` in `#page` of `pad/pilot.ts`.

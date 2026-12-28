@@ -549,7 +549,7 @@ export function begin(scene: Scene, prepared: Prepared, content: Content, footpr
     if (entry.unaware) unaware.push(id)
   }
   const { state } = change(prepared.state, content, (w) => layerSecrets(w, scene, ground, squareOf))
-  const result = execute(state, { type: 'start-combat', map, positions, unaware, ...options }, content)
+  const result = execute(state, { type: 'start-combat', map, positions, unaware, place: scene.name, ...options }, content)
   if (result.status === 'rejected') return { ok: false, reason: result.reason }
   return { ok: true, state: result.state, events: result.events }
 }

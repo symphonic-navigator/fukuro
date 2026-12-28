@@ -4,9 +4,10 @@ import { bundle, defaultBar, everything, front, isGroup, join, keyOf, lay, leap,
 import type { AnyCommand, GameState, LevelUp } from '@fukuro/rules'
 import type { Press } from '@fukuro/ui'
 import type { Commander } from './commander.ts'
+import { BestiaryDesk } from './bestiary.ts'
 import { SpellDesk } from './spells.ts'
 
-export const PAGES = ['hero', 'level', 'portrait', 'gear', 'skills', 'spells'] as const
+export const PAGES = ['hero', 'level', 'portrait', 'gear', 'skills', 'spells', 'bestiary'] as const
 export type PageId = (typeof PAGES)[number]
 /** Pages behind the one of the hero. From there a step back leads to it. */
 export const isBehind = (page: PageId | null | undefined): boolean => page === 'level' || page === 'portrait'
@@ -65,6 +66,8 @@ export class Desk {
   readonly plans = new Map<string, LevelUp>()
   /** The page for preparing spells. */
   readonly spells: SpellDesk
+  /** Whom the party has met, and looking closely at somebody in a fight. */
+  readonly bestiary: BestiaryDesk
   /** What the pages show closely. */
   chosen: string | null = null
   /** What somebody has clicked: the pages go back to it when the mouse points at nothing. */
@@ -109,6 +112,7 @@ export class Desk {
     this.#changed = changed
     this.#kept = kept
     this.spells = new SpellDesk(this, changed)
+    this.bestiary = new BestiaryDesk(this, changed)
     commander.did = (who, what) => this.did(who, what)
     commander.choosing = () => this.page === null && (this.light !== null || this.opened !== null)
     this.follow()
@@ -578,6 +582,8 @@ export class Desk {
     this.pack = { ...this.pack, picks: [], asking: null, more: false }
     this.#shutBar()
     if (!isBehind(page)) this.#next = page
+    if (page === 'bestiary') this.bestiary.begin(chosen)
+    else this.bestiary.look(null)
     this.#changed()
   }
   toggle(page?: PageId): void {
@@ -629,6 +635,7 @@ export class Desk {
   does(press: Press, key: string): boolean { return press === 'button' ? this.chosen === key : press !== 'click' && this.marked === key }
   choose(key: string | null): void {
     this.marked = null
+    if (this.page === 'bestiary' && key !== null) this.bestiary.choose(key)
     this.#show(key)
   }
   #show(key: string | null): void {

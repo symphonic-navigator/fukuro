@@ -15,26 +15,26 @@ test('on the road the book goes round through all of its pages', () => {
   const { book } = play()
   goTo(book, 'map')
   const seen = CHAPTERS.map(() => { const now = openChapter(book); turnPage(book, 1); return now })
-  expect(seen).toEqual(['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'camp'])
+  expect(seen).toEqual(['map', 'journal', 'hero', 'gear', 'skills', 'spells', 'bestiary', 'camp'])
   expect(openChapter(book)).toBe('map')
   turnPage(book, -1)
   expect(openChapter(book)).toBe('camp')
 })
 test('in a fight there is neither map nor camp, and without a story no journal', () => {
   const fight = play({ fighting: true }).book
-  expect(chaptersOf(fight)).toEqual(['journal', 'hero', 'gear', 'skills', 'spells'])
+  expect(chaptersOf(fight)).toEqual(['journal', 'hero', 'gear', 'skills', 'spells', 'bestiary'])
   expect(goTo(fight, 'map')).toBe(false)
   expect(openChapter(fight)).toBeNull()
-  expect(chaptersOf(play({ story: false }).book)).toEqual(['hero', 'gear', 'skills', 'spells'])
+  expect(chaptersOf(play({ story: false }).book)).toEqual(['hero', 'gear', 'skills', 'spells', 'bestiary'])
 })
 test('a party in which nobody prepares spells has no page for it', () => {
   const { book } = play({ spells: false })
-  expect(chaptersOf(book)).toEqual(['map', 'journal', 'hero', 'gear', 'skills', 'camp'])
+  expect(chaptersOf(book)).toEqual(['map', 'journal', 'hero', 'gear', 'skills', 'bestiary', 'camp'])
   expect(goTo(book, 'spells')).toBe(false)
 })
 test('one page is open at a time, whoever keeps it', () => {
   const { book, tale, desk } = play()
-  for (const id of ['hero', 'map', 'gear', 'journal', 'camp', 'spells', 'skills'] as const) {
+  for (const id of ['hero', 'map', 'gear', 'journal', 'camp', 'spells', 'bestiary', 'skills'] as const) {
     expect(goTo(book, id)).toBe(true)
     expect([tale.map !== null, tale.journalOpen, tale.company, desk.page !== null].filter(Boolean)).toHaveLength(1)
     expect(openChapter(book)).toBe(id)

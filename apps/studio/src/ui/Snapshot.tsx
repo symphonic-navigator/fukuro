@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { snapshots } from '../studio.ts'
 
 /** A small picture. It is only taken once somebody could see it, so a list of a thousand costs no more than its first page. */
-export function Snapshot({ wish, className = '' }: { wish: (() => Wish | null) | undefined; className?: string }) {
+export function Snapshot({ wish, className = '', plain = false }: { wish: (() => Wish | null) | undefined; className?: string; /** Without a ground of its own. */ plain?: boolean }) {
   const place = useRef<HTMLSpanElement>(null)
   const [picture, setPicture] = useState<string | null>(null)
   useEffect(() => {
@@ -20,5 +20,5 @@ export function Snapshot({ wish, className = '' }: { wish: (() => Wish | null) |
     return () => { here = false; watch.disconnect() }
     // The wish is a new function each time, for the same thing.
   }, [picture])
-  return <span ref={place} className={`block flex-none overflow-hidden rounded bg-ground/70 ${className}`}>{picture && <img src={picture} alt="" draggable={false} className="size-full object-contain" />}</span>
+  return <span ref={place} className={plain ? className : `block flex-none overflow-hidden rounded bg-ground/70 ${className}`}>{picture && <img src={picture} alt="" draggable={false} className="size-full object-contain" />}</span>
 }

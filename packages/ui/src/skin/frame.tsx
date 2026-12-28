@@ -99,7 +99,7 @@ export const Rule = () => <Frame kind="rule" className="ui-line" />
 export const Heading = ({ children, sub }: { children: ReactNode; sub?: ReactNode }) => <header className="ui-heading"><h2>{children}</h2>{sub && <p>{sub}</p>}</header>
 
 /** The keys of a keyboard that do what a button of a controller does. */
-export const KEY_NAMES: Partial<Record<Control, string>> = { a: 'Enter', b: 'Esc', x: 'X', y: 'Y', lb: 'Q', rb: 'E', lt: '⇧Tab', rt: 'Tab', rs: 'C', back: 'M', 'left-stick': '← ↑ ↓ →', dpad: '← ↑ ↓ →' }
+export const KEY_NAMES: Partial<Record<Control, string>> = { a: 'Enter', b: 'Esc', x: 'X', y: 'Y', lb: 'Q', rb: 'E', lt: '⇧Tab', rt: 'Tab', rs: 'C', back: 'M', 'left-stick': '← ↑ ↓ →', dpad: '← ↑ ↓ →', up: 'PgUp', down: 'PgDn', left: ',', right: '.' }
 /** A button of whatever the player holds right now. `always`: of the controller, whatever they hold. */
 export function Cap({ name, type, held = false, always = false }: { name: Control; type: PadType; held?: boolean; always?: boolean }) {
   const hand = useHand()

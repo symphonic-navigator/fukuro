@@ -146,7 +146,7 @@ export class Pilot {
       } else {
         this.#look(now, dt)
         this.#light()
-        if (this.#studio.pad.hud) this.#walk(fresh ? { ...now, nav: null } : now)
+        if (this.#studio.pad.hud) this.#walk(fresh || this.#crosses(now) ? { ...now, nav: null } : now)
         else this.#point(now, dt)
       }
     }
@@ -156,6 +156,11 @@ export class Pilot {
     this.#show()
     // After a press other things may be possible already.
     this.#studio.setPad({ hints: hintsOf(resolve(this.#layers())), holding: this.#runner.holding === 'y' ? 'y' : null, words: this.#studio.pad.hud && !this.#inBar() ? this.#focus.words : null })
+  }
+  /** The page has something of its own for this direction of the cross. Then only the stick moves the light. */
+  #crosses(now: PadState): boolean {
+    const way = WAYS.find((it) => now.held.has(it))
+    return way !== undefined && resolve(this.#layers())[way]?.run !== undefined
   }
   /** In a conversation: something to skip, to read on, or a single answer. After a night or a fight: a single button. */
   get #oneWay(): boolean {
@@ -254,10 +259,10 @@ export class Pilot {
       this.#idle = null
       if (popped?.matches(ENDING)) desk?.leaveBar()
       if (popped) this.#enter('[data-first]', ENDING)
-      else if (!openChapter(this.#studio) && !tale?.goods) this.#leave()
+      else if (!openChapter(this.#studio) && !tale?.goods && !desk?.bestiary.looking) this.#leave()
     }
     const chapter = openChapter(this.#studio)
-    const page = tale?.goods ? 'goods' : chapter ? `${chapter}${isBehind(desk?.page) ? ` ${desk!.page}` : ''} ${desk?.selected}` : null
+    const page = tale?.goods ? 'goods' : chapter ? `${chapter}${isBehind(desk?.page) ? ` ${desk!.page}` : ''} ${desk?.selected}` : desk?.bestiary.looking ? 'look' : null
     if (page !== before.page && (page === null || document.querySelector(WINDOW))) {
       const opened = before.page === null || before.page.split(' ')[0] !== page?.split(' ')[0]
       before.page = page
@@ -343,6 +348,7 @@ export class Pilot {
     const chapter = openChapter(this.#studio)
     if (chapter === 'map') return [...table, this.#mapped(tale!, tale!.map!)]
     if (chapter) return [...table, this.#page(chapter)]
+    if (desk.bestiary.looking) return [...table, this.#closely(desk.bestiary.looking)]
     if (!this.#studio.pad.hud) return table
     return this.#inBar() ? [...table, this.#bar()] : [...table, this.#buttons()]
   }
@@ -404,7 +410,9 @@ export class Pilot {
     const deed = this.#focus.element?.dataset['deed']
     if (deed !== undefined) deeds['a'] = { words: deed, run: () => { if (this.#calm === 0) this.#focus.press() } }
     Object.assign(deeds, this.#several(deeds['a']))
-    if (this.#focus.element?.matches('[data-ui-turn], select, input[type=range]')) deeds['dpad'] = { words: 'Choose, change' }
+    if (this.#focus.element?.matches('[data-ui-turn], select, input[type=range]')) deeds['dpad'] ??= { words: 'Choose, change' }
+    const { element: on } = this.#focus
+    if (on?.dataset['uiBack'] !== undefined) deeds['b'] = { words: on.dataset['uiBack'], run: () => on.dispatchEvent(new CustomEvent('ui-back')) }
     return deeds
   }
   /** The bar, from everywhere. Held: the last skill again. */
@@ -501,15 +509,15 @@ export class Pilot {
     const { desk, commander } = this.#studio
     const { actor, armed, chosen, session } = commander!
     const wheel = (kind: WheelKind) => () => desk!.setWheel({ kind, picked: null })
-    const name = this.#hit?.actor ? session.snapshot.shown.creatures[this.#hit.actor]?.name : null
+    const closely = { words: desk!.bestiary.foes.length > 0 ? 'Look closely' : '', run: () => void this.#studio.lookClosely(this.#hit?.actor) }
     const panels: Deeds = {
       lt: { words: desk!.party.length > 1 ? 'Other hero' : '', quiet: true, run: () => desk!.next(-1), hold: { words: '', after: WHEEL, run: wheel('party') } },
-      rt: { words: name ? 'Look closer' : '', run: () => this.#studio.toggleDetails(this.#hit?.actor ?? null), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
+      rt: { words: desk!.party.length > 1 ? 'Other hero' : '', quiet: true, run: () => desk!.next(1), hold: { words: 'Menu', after: WHEEL, run: wheel('menu') } },
       x: this.#skills(), ...nothing,
       back: { words: 'Combat log', quiet: true, run: () => this.#studio.showSide(this.#studio.side === 'log' ? null : 'log') },
       ls: { words: 'Back to the acting one', quiet: true, run: () => { if (actor) (this.#at = commander!.middleOf(actor) ?? this.#at, this.#stage.camera.look(this.#at.x, this.#at.y)) } },
     }
-    if (!actor) return { name: 'watching', deeds: { ...panels, y: { words: session.snapshot.busy ? 'Skip' : '', run: () => session.skip() } } }
+    if (!actor) return { name: 'watching', deeds: { ...panels, y: session.snapshot.busy ? { words: 'Skip', run: () => session.skip() } : closely } }
     const seen = (at: Parameters<Stage['toScreen']>[0]) => this.#stage.toScreen(at)
     const target = (way: 1 | -1) => ({ words: 'Next one', run: () => {
       const next = neighbour(commander!.targetsAcross((at) => seen(at).x), commander!.hitAt(this.#at).actor, way)
@@ -533,9 +541,26 @@ export class Pilot {
       ...(armed ? { x: { words: '', run: () => desk!.backToBar() } } : {}),
       y: session.score.open
         ? { words: chosen.length > 0 ? 'Do it' : 'Play', run: () => { if (chosen.length > 0) commander!.confirm(); else void session.score.play() } }
-        : { words: chosen.length > 0 ? 'Do it' : '', run: () => { if (chosen.length > 0) commander!.confirm() }, hold: end },
+        : { ...(chosen.length > 0 ? { words: 'Do it', run: () => { commander!.confirm() } } : closely), hold: end },
       lb: target(-1), rb: target(1),
       rs: { words: '5-foot step', quiet: true, run: () => commander!.arm({ kind: 'step' }) },
+    } }
+  }
+  /** The window about one enemy. The shoulders go to the next one, and the pointer comes along. */
+  #closely(id: string): Layer {
+    const { desk, commander } = this.#studio
+    const { bestiary, party } = desk!
+    const across = (who: string) => { const at = commander!.middleOf(who); return at ? this.#stage.toScreen(at).x : 0 }
+    const next = (way: 1 | -1) => ({ words: bestiary.foes.length > 1 ? 'Next enemy' : '', run: () => {
+      const to = neighbour([...bestiary.foes].sort((a, b) => across(a) - across(b)), id, way)
+      const at = to && commander!.middleOf(to)
+      if (at) (this.#jump(at), this.#studio.lookClosely(to))
+    } })
+    const hero = (way: 1 | -1) => ({ words: party.length > 1 ? 'Hero' : '', run: () => desk!.next(way) })
+    const close = () => void bestiary.look(null)
+    return { name: 'closely', stops: true, deeds: {
+      ...nothing, 'left-stick': { words: '', quiet: true }, 'right-stick': { words: 'Read' }, dpad: { words: '' }, a: { words: 'Press', run: () => { if (this.#calm === 0) this.#focus.press() } }, x: { words: '' }, ls: { words: '' }, rs: { words: '' }, back: { words: '' },
+      lb: next(-1), rb: next(1), lt: hero(-1), rt: hero(1), y: { words: '', run: close }, b: { words: 'Back', run: close }, ...this.#own(document.querySelector(WINDOW)),
     } }
   }
   #inBar(): boolean { return this.#studio.desk?.light != null }

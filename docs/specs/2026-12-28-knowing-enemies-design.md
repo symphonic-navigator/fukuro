@@ -21,6 +21,10 @@ Whoever meets a creature may recognise it. Every hero rolls by themselves, witho
 
 `packages/rules/src/lore.ts`, with `lore` in the state (level, times met, times beaten, by the id of the creature) and the event `lore`. Old saves begin with nothing known.
 
-## Not built yet
+## The page and the window
 
-The page of the bestiary and the window for looking closely at an enemy. Where somebody was first met is not kept yet.
+The bestiary is a page of the book, and Y looks closely at an enemy in a fight. Both show the same entry. One entry per kind: its versions are listed on the right, the strongest one the party has met first. An entry has the four parts; a part nobody knows says who can find it out, and with which die. The page can be grouped, ordered and narrowed down: [the recipe](../cookbook/sort-the-bestiary.md).
+
+For it the state also keeps `last`, the order of the last meetings, and `place`, the name of the scene where somebody was first met. What the player has read already belongs to the save of the game, not to the rules.
+
+A window in the fight always shows the chance to hit, both ways, for the selected hero and from where they stand.

@@ -1,5 +1,5 @@
 // How creatures look: from who they are and what they wear to the options of a figure.
-import { look, sizeOf, SPACE, type Content, type CreatureState, type GameState, type World } from '@fukuro/rules'
+import { addMonster, change, look, newGame, sizeOf, SPACE, type Content, type CreatureState, type GameState, type World } from '@fukuro/rules'
 import { CLOTHES, isPerson, PEOPLE as FIGURES } from '@fukuro/assets-heroes'
 import type { ActorView, Look } from '@fukuro/render'
 import { readMoves } from '@fukuro/movement'
@@ -144,6 +144,8 @@ function gear(w: World, creature: CreatureState): Partial<Look> {
   return result as Partial<Look>
 }
 
+/** A version of a creature without a drawing of its own looks like its kin. */
+const drawingOf = (content: Content, definition: string): Look | undefined => MONSTERS[definition] ?? content.kin(definition).map((id) => MONSTERS[id]).find((it) => it !== undefined)
 /** A figure for a stat block nobody has drawn yet. */
 function guess(type: string): Look {
   if (type === 'animal' || type === 'magical beast') return { asset: 'figure.beast', kind: 'wolf', size: 0.55, fur: '#7a6248' }
@@ -152,10 +154,15 @@ function guess(type: string): Look {
   if (type === 'undead') return { asset: HUMANOID, hunch: 0.4, skin: '#93a08a', eyes: '#d6ff6a', cloth: '#4f4a40' }
   return { asset: HUMANOID, skin: '#a5836a', cloth: '#6a5a44' }
 }
+/** Somebody of this kind, with what they usually carry; or the one creature of that name, if there is only one. Null: they are gone. */
+export function lookOfKind(content: Content, state: GameState, key: string): Look | null {
+  if (!content.has(key)) return state.creatures[key] ? look(state, content, (w) => lookOf(w, key)) : null
+  return change(newGame(), content, (w) => lookOf(w, addMonster(w, key))).result
+}
 export function lookOf(w: World, id: string): Look {
   const creature = w.creature(id)
   let base: Look
-  if (creature.definition) base = { ...(MONSTERS[creature.definition] ?? guess(creature.type)) }
+  if (creature.definition) base = { ...(drawingOf(w.content, creature.definition) ?? guess(creature.type)) }
   else {
     const seed = hash(creature.name)
     base = { asset: HUMANOID, height: 1, skin: pick(SKINS, seed), hair: pick(HAIRS, seed >> 3), ...CLASSES[mainOf(creature) ?? ''], ...made(creature.name, looksFor(creature)) }
