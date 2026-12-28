@@ -38,8 +38,8 @@ export const HEDDA: ModelInfo = {
 const person = (height: number, own: ModelInfo['own'], grips: ModelInfo['grips']): ModelInfo => ({
   height, own: own!, grips: grips!, carry: BRANA.carry!,
   bones: BRANA.bones,
-  poses: { ...BRANA.poses, idle: { clip: 'idle' }, talk: { clip: 'talk' }, walk: { clip: 'walk', rate: 2.4 } },
-  seconds: { ...BRANA.seconds, walk: 0.32 },
+  poses: { ...BRANA.poses, idle: { clip: 'idle' }, talk: { clip: 'talk' }, walk: { clip: 'walk', rate: 2.4 }, run: { clip: 'run', rate: 1.5 } },
+  seconds: { ...BRANA.seconds, walk: 0.32, run: 0.22 },
 })
 export const MAN = person(1.2, { hair: '#492214', skin: '#a77c65', cloth: '#a49788' }, {
   right: { at: [-0.491, 0.945, 0.124], up: [-0.944, 0.186, 0.272], edge: [-0.089, -0.914, 0.397] }, left: { at: [0.475, 0.943, 0.118], up: [0.977, 0.008, 0.214], edge: [-0.054, -0.921, 0.386] },

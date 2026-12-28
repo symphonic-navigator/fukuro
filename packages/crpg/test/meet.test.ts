@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { change, currentActor, execute, look, rest, type AnyCommand, type GameState } from '@fukuro/rules'
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
-import { act, beginFight, endFight, fightRound, groundOf, isFoe, openStory, prepare, roundOf, SceneSchema, sceneWorld, stanceOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
+import { act, beginFight, endFight, fightRound, groundOf, isFoe, nearDanger, openStory, prepare, roundOf, SceneSchema, sceneWorld, stanceOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const footprint = (asset: string): Footprint => ({ blocks: asset === 'wall' ? 'sight' : asset === 'crate' ? 'movement' : 'none', x: 0.5, y: 0.5, ...(asset === 'lamp' ? { light: 20 } : {}) })
@@ -385,5 +385,24 @@ describe('round by round without a fight', () => {
     // Half of her way: half a round.
     expect(g.world.beat).toBe(30)
     expect(g.at('guard').x).toBeCloseTo(7.5, 1)
+  })
+})
+
+describe('danger in sight, for whoever hurries', () => {
+  // 60 feet are 12 squares: that is where the goblin notices somebody. The party has to know three squares earlier.
+  const danger = (raw: object) => { const t = play(raw); return nearDanger(t.world, t.deps) }
+  it('an enemy counts a little before it could notice the party, and not from afar', () => {
+    expect(danger({ creatures: [mira([2, 10]), goblin('gob', [16.5, 10])] })).toBe(true)
+    expect(danger({ creatures: [mira([2, 10]), goblin('gob', [18, 10])] })).toBe(false)
+  })
+  it('nobody behind a wall, nobody who is no enemy, and nobody who lies in wait: that would give them away', () => {
+    expect(danger({ walls: [wall([12, 0], [12, 20])], creatures: [mira([8, 10]), goblin('gob', [18, 10])] })).toBe(false)
+    expect(danger({ creatures: [mira([8, 10]), goblin('gob', [14, 10], { as: 'neutral' })] })).toBe(false)
+    expect(danger({ creatures: [mira([2, 10]), goblin('gob', [12, 10], { hides: true })] })).toBe(false)
+  })
+  it('somebody who has grown suspicious counts wherever they are', () => {
+    const t = play({ walls: [wall([12, 0], [12, 20])], creatures: [mira([8, 10]), goblin('gob', [18, 10])] })
+    t.world = { ...t.world, notices: { [t.id('gob')]: { [t.id('mira')]: { level: 'suspicious', at: t.at('mira'), since: 0 } } } }
+    expect(nearDanger(t.world, t.deps)).toBe(true)
   })
 })

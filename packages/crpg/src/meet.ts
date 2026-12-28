@@ -283,6 +283,22 @@ export function goAndSee(draft: Draft, id: string, to: Location, startled = true
   if (way) world.walks[id] = { way, spent: 0, pace: STROLL }
   else delete world.walks[id]
 }
+/** How much further than an enemy can notice somebody one keeps an eye open for it, in feet. */
+const EARLY = 15
+/** An enemy the party can see, or one who has grown suspicious: no moment to hurry. Whoever lies in wait or stands in the dark is not given away. */
+export function nearDanger(world: StoryWorld, deps: RunDeps): boolean {
+  const foes = watchers(world, deps).filter((id) => !isHidden(world, deps, id))
+  if (foes.length === 0) return false
+  const heroes = marching(world, deps.content)
+  if (foes.some((id) => heroes.some((hero) => world.notices[id]?.[hero]))) return true
+  const now = { objects: world.objects }
+  const far = (settingsOf(deps).sight + EARLY) / 5
+  const lighting = lightOf(world, deps)
+  return foes.some((id) => {
+    const at = world.places[id]!
+    return heroes.some((hero) => { const eye = world.places[hero]!; return Math.hypot(at.x - eye.x, at.y - eye.y) <= far && sees(deps.ground, eye, at, now) !== 'blocked' }) && lightAt(deps.ground, at, lighting, now) !== 'dark'
+  })
+}
 export const looksNow = (draft: Draft): boolean => draft.time % GLANCE === 0
 /** What the light is like where somebody stands, for the display. */
 export const lightWhere = (world: StoryWorld, deps: RunDeps, id: string): Light => (world.places[id] ? lightAt(deps.ground, world.places[id], lightOf(world, deps), { objects: world.objects }) : LIGHTS[2])

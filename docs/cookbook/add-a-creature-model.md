@@ -44,7 +44,7 @@ Use this when somebody shall be a real 3D model with movements, and not a figure
    node tools/rig-beast.ts raw.glb tools/rat.json files/rat.glb 512
    ```
 
-3. Say in `figures.ts` what is in the file. `hit` is the second at which the blow lands, `seconds` how long a pose takes in the game (for `walk`: one square).
+3. Say in `figures.ts` what is in the file. `hit` is the second at which the blow lands, `seconds` how long a pose takes in the game (for `walk` and `run`: one square). Whoever can be one of the party gets a `run` too: at 2.9 squares a second and more they run, which is usual outside of fights. Without it they walk with very quick legs.
 
    <!-- from: assets/heroes/src/figures.ts -->
    ```ts

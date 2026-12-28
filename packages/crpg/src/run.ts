@@ -3,7 +3,7 @@
 import { addItem, BAG, change, container, COPPER, execute, itemsIn, look, removeItem, sizeOf, SPACE, type BattleMap, type Content, type GameEvent, type GameState, type Point } from '@fukuro/rules'
 import { MONSTERS } from './sides.ts'
 import { along, CELLS, findWay, placeNear, sees, steer, WALKER, type Ground, type Location, type Now, type ObjectStates, type Walker, type Way, type WayQuery } from '@fukuro/world'
-import { BEATS_PER_ROUND, PACE } from './beats.ts'
+import { BEATS_PER_ROUND, MOST_HASTE, PACE } from './beats.ts'
 import { statesOf } from './ground.ts'
 import { belongsToParty, containerOf } from './goods.ts'
 import { keepWatch, looksNow, watch } from './meet.ts'
@@ -170,12 +170,12 @@ export interface RunSettings {
 export const SETTINGS: RunSettings = { sight: 60, backs: true, fight: 120, steps: 15, sneaking: 30, ambush: 25, leftBehind: 'carried', heroesKillable: false, rest: 'anywhere', swap: 'camps', calm: 60, reading: 0, places: 'faint', together: false, party: null }
 export interface RunDeps { /** Scripts of the game that have a say in what enemies do. */ scripts?: readonly FightScript[]; scene: Scene; ground: Ground; content: Content; /** Factions of the story. */ factions?: Readonly<Record<string, Faction>>; settings?: Partial<RunSettings>; /** Items the story cannot do without. Whoever flees leaves them behind. */ matters?: (item: string) => boolean }
 export type Order =
-  /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. */
-  | { do: 'pass'; beats: number; unseen?: readonly string[] }
+  /** Time goes by. `unseen`: whom the camera does not show, so that the slow ones may catch up. `haste`: how much faster than usual the party walks, 1 to 3. On tiptoe and round by round it does not count. */
+  | { do: 'pass'; beats: number; unseen?: readonly string[]; haste?: number }
   /** `near`: it is enough to come close to somebody or something there; to talk, also across a counter. `drop`: also over an edge. */
   | { do: 'go'; who: string; to: Location; near?: boolean | 'talk'; drop?: boolean }
   /** By hand, for as long as time passes in `beats`. */
-  | { do: 'steer'; who: string; direction: readonly [number, number]; beats: number; unseen?: readonly string[] }
+  | { do: 'steer'; who: string; direction: readonly [number, number]; beats: number; unseen?: readonly string[]; haste?: number }
   | { do: 'stop'; who?: string }
   | { do: 'use'; who: string; object: string; how: Use }
   | { do: 'stay'; who: string; on: boolean }
@@ -452,7 +452,7 @@ export class Draft {
     const place = world.places[id]
     if (!walk || !place) return
     const spent = walk.spent + pace
-    if (!this.openAhead(id, place, along(walk.way, spent + 0.9).at, keys)) { delete world.walks[id]; this.events.push({ type: 'arrived', who: id }); return }
+    if (!this.openAhead(id, place, along(walk.way, walk.spent + Math.max(0.9 + PACE, pace + 0.4)).at, keys)) { delete world.walks[id]; this.events.push({ type: 'arrived', who: id }); return }
     const on = along(walk.way, spent)
     if (on.by === 'drop') {
       const to = walk.way.points[on.next]!
@@ -475,8 +475,10 @@ export class Draft {
     } else world.places[id] = placeAt(ground, on.at, facing)
     if (on.done) { delete world.walks[id]; this.events.push({ type: 'arrived', who: id }) } else world.walks[id] = { ...walk, spent }
   }
-  /** Squares per beat. On tiptoe it is half of it. */
-  paceOf(id: string): number { return this.world.sneaking.includes(id) ? PACE / 2 : PACE }
+  /** How much faster than usual the party walks. */
+  haste = 1
+  /** Squares per beat for one of the party. On tiptoe it is half of it, and nobody hurries. */
+  paceOf(id: string): number { return this.world.sneaking.includes(id) ? PACE / 2 : PACE * this.haste }
   /** The others go where the leader went. */
   follow(ids: string[], keys: readonly string[], unseen: ReadonlySet<string>): void {
     const { world, deps: { ground, content } } = this
@@ -504,7 +506,7 @@ export class Draft {
       const walker = walkerOf(world.game, content, id, { keys })
       // On tiptoe nobody hurries, and nobody is put anywhere.
       const tiptoe = world.sneaking.includes(id)
-      const pace = tiptoe ? this.paceOf(id) * (far > 1.2 ? 1.1 : 1) : PACE * (far > 3 ? 1.6 : far > 1.2 ? 1.25 : 1)
+      const pace = tiptoe ? this.paceOf(id) * (far > 1.2 ? 1.1 : 1) : this.paceOf(id) * (far > 3 ? 1.6 : far > 1.2 ? 1.25 : 1)
       if (far > 8 && !tiptoe && unseen.has(id) && findWay(ground, place, goal, now, walker)) {
         delete world.walks[id]
         places[id] = placeAt(ground, goal, ahead.facing)
@@ -670,6 +672,7 @@ function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
       const unseen = new Set(order.unseen ?? [])
       const steered = order.do === 'steer' ? order.who : null
       if (world.rounds) return walkInRounds(draft, order, keys)
+      draft.haste = Math.min(MOST_HASTE, Math.max(1, order.haste ?? 1))
       for (let i = 0; i < order.beats; i++) {
         draft.before = draft.world.places
         draft.world.places = { ...draft.world.places }
@@ -692,7 +695,7 @@ function carryOut(world: StoryWorld, order: Order, deps: RunDeps): Acted {
         }
         const ids = marching(draft.world, content)
         const [leader] = ids
-        for (const id of Object.keys(draft.world.walks).sort()) if (id !== steered && (id === leader || !ids.includes(id) || draft.world.march.alone.includes(id)) && !draft.world.errands[id]) draft.walkOn(id, draft.paceOf(id), keys)
+        for (const id of Object.keys(draft.world.walks).sort()) if (id !== steered && (id === leader || !ids.includes(id) || draft.world.march.alone.includes(id)) && !draft.world.errands[id]) draft.walkOn(id, ids.includes(id) ? draft.paceOf(id) : PACE, keys)
         draft.follow(ids, keys, unseen)
         // Whatever happens after somebody was noticed belongs to the fight.
         explore(draft)

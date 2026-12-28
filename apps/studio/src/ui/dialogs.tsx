@@ -8,6 +8,8 @@ import { Dialog, Field, Pick } from './parts.tsx'
 
 /** Pictures a second at most. */
 export const LIMITS = [{ value: '0', label: 'As many as the screen shows' }, { value: '60', label: '60 a second' }, { value: '30', label: '30 a second, quiet and cool' }]
+/** How much faster than usual the party walks outside of fights. */
+export const HASTES = [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3]
 
 /** How large the interface is. While somebody drags, only the number changes: otherwise the slider would run away from the pointer. */
 export function SizeSlider({ studio }: { studio: Studio }) {
@@ -42,7 +44,9 @@ export function Settings({ studio, onClose, onHelp, onReports }: { studio: Studi
         <label className="flex items-start gap-3"><input id="pace" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showPace} onChange={(e) => studio.set({ showPace: e.target.checked })} /><span>Show pictures per second<br /><span className="text-dim">With the pixels drawn, the graphics interface and the time the program needs.</span></span></label>
         <Field label="Sound"><input id="volume" type="range" min={0} max={1} step={0.1} className="w-full accent-jade" aria-label="Volume of voices and dice" value={settings.volume} onChange={(e) => studio.set({ volume: Number(e.target.value) })} /></Field>
         <Field label="Music"><input id="music" type="range" min={0} max={1} step={0.1} className="w-full accent-jade" aria-label="Volume of music" value={settings.music} onChange={(e) => studio.set({ music: Number(e.target.value) })} /></Field>
-        <Field label="Speed"><Pick label="Speed" value={String(settings.speed)} onPick={(v) => studio.set({ speed: Number(v) })} options={[{ value: '0.6', label: 'Slow' }, { value: '1', label: 'Normal' }, { value: '2', label: 'Fast' }, { value: '4', label: 'Very fast' }]} /></Field>
+        <Field label="Walking"><Pick label="Walking speed outside of fights" value={String(settings.haste)} onPick={(v) => studio.set({ haste: Number(v) })} options={HASTES.map((n) => ({ value: String(n), label: `${Math.round(n * 100)} %` }))} /></Field>
+        <p className="text-dim">How fast the party walks outside of fights. With an enemy in sight, and on tiptoe, everybody walks at the usual pace.</p>
+        <Field label="Speed"><Pick label="Speed of everything" value={String(settings.speed)} onPick={(v) => studio.set({ speed: Number(v) })} options={[{ value: '0.6', label: 'Slow' }, { value: '1', label: 'Normal' }, { value: '2', label: 'Fast' }, { value: '4', label: 'Very fast' }]} /></Field>
         <Field label="Dice"><Pick label="Dice on the table" value={settings.dice} onPick={(v) => studio.set({ dice: v as typeof settings.dice })} options={[{ value: 'mine', label: 'Show the rolls of my creatures' }, { value: 'all', label: 'Show all rolls' }, { value: 'off', label: 'Show none' }]} /></Field>
         <Field label="Enemies"><Pick label="How clever enemies are" value={settings.difficulty} onPick={(v) => studio.set({ difficulty: v as typeof settings.difficulty })} options={[{ value: 'easy', label: 'Think less' }, { value: 'normal', label: 'Think as they are' }, { value: 'hard', label: 'Think better' }]} /></Field>
         <p className="text-dim">Only how clever they are changes, never their numbers. Zombies stay as they are.</p>

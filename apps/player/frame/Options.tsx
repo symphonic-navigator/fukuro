@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { Controls } from '../../studio/src/gui/Controls.tsx'
 import { restart } from '../../studio/src/storage.ts'
 import { DEFAULTS, type Settings } from '../../studio/src/studio.ts'
-import { LIMITS } from '../../studio/src/ui/dialogs.tsx'
+import { HASTES, LIMITS } from '../../studio/src/ui/dialogs.tsx'
 import { Sheet } from './Sheet.tsx'
 import { useFullScreen, type Shown } from './Screens.tsx'
 
@@ -49,7 +49,8 @@ export function Options(all: Shown & { onReports: () => void }) {
         {tab === 'Game' && (
           <>
             {one('difficulty', 'Enemies', [['easy', 'Think less'], ['normal', 'Think as they are'], ['hard', 'Think better']], undefined, true)}
-            {one('speed', 'Speed', [[0.6, 'Slow'], [1, 'Normal'], [2, 'Fast'], [4, 'Very fast']])}
+            <Choice name="Walking speed" aria-valuenow={Math.round(settings.haste * 100)} value={`${Math.round(settings.haste * 100)} %`} data-least={settings.haste <= HASTES[0]! || undefined} data-most={settings.haste >= HASTES.at(-1)! || undefined} note="Outside of fights. With an enemy in sight, and on tiptoe, everybody walks at the usual pace." turn={(by) => studio.set({ haste: stepIn(HASTES, settings.haste, by) })} />
+            {one('speed', 'Speed of everything', [[0.6, 'Slow'], [1, 'Normal'], [2, 'Fast'], [4, 'Very fast']], 'Fights, dice and the clock of the world.')}
             {one('dice', 'Dice on the table', [['mine', 'Mine'], ['all', 'All of them'], ['off', 'None']])}
             {flag('karmic', 'Karmic dice', 'After a streak of bad rolls the next ones are kinder. Counts from the next new game.')}
             {flag('follow', 'The camera follows', 'In a fight it goes along with whoever acts.')}

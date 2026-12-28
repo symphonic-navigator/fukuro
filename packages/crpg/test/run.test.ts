@@ -263,3 +263,43 @@ describe('the party', () => {
     expect([t.world.game.clock - clock, t.world.beat]).toEqual([2, 5])
   })
 })
+
+describe('walking faster', () => {
+  const field = { size: [40, 12], creatures: [{ ...mira, at: [2, 6] }, { key: 'pell', hero: hero('rogue', 3), at: [1, 6] }] }
+  const steered = (haste?: number, before?: (t: ReturnType<typeof play>) => void) => {
+    const t = play(field)
+    before?.(t)
+    const from = t.at('mira').x
+    for (let i = 0; i < 60; i++) t.order({ do: 'steer', who: t.id('mira'), direction: [1, 0], beats: 1, ...(haste === undefined ? {} : { haste }) })
+    return { far: t.at('mira').x - from, t }
+  }
+  // Double pace is 60 feet per round: 12 squares in 60 beats.
+  it('the party covers more ground in the same time, by hand and by click', () => {
+    expect(steered().far).toBeCloseTo(12, 1)
+    expect(steered(2).far).toBeCloseTo(24, 1)
+    const t = play(field)
+    t.order({ do: 'go', who: t.id('mira'), to: t.to(38, 6) })
+    const from = t.at('mira').x
+    for (let i = 0; i < 60; i++) t.order({ do: 'pass', beats: 1, haste: 2 })
+    expect(t.at('mira').x - from).toBeCloseTo(24, 0)
+  })
+  it('the clock does not go faster, and the others keep up', () => {
+    const { t } = steered(3)
+    expect(t.world.game.clock).toBe(1)
+    expect(Math.hypot(t.at('mira').x - t.at('pell').x, t.at('mira').y - t.at('pell').y)).toBeLessThan(3)
+  })
+  it('on tiptoe nobody hurries: 15 feet for every 30', () => {
+    expect(steered(3, (t) => t.order({ do: 'sneak', on: true })).far).toBeCloseTo(6, 1)
+  })
+  it('never slower than usual, and never more than three times as fast', () => {
+    expect(steered(0.1).far).toBeCloseTo(12, 1)
+    expect(steered(50).far).toBeCloseTo(36, 0)
+  })
+  it('a door on the way opens in time', () => {
+    const t = play({ size: [40, 6], walls: [{ asset: 'wall', from: [20, 0], to: [20, 2] }, { asset: 'wall', from: [20, 4], to: [20, 6] }], objects: [{ key: 'gate', kind: 'door', asset: 'door', from: [20, 2], to: [20, 4], state: 'closed' }], creatures: [{ ...mira, at: [2, 2.5] }] })
+    expect(t.order({ do: 'go', who: t.id('mira'), to: t.to(36, 3) })).toBeNull()
+    for (let i = 0; i < 120 && t.world.walks[t.id('mira')]; i++) t.order({ do: 'pass', beats: 1, haste: 3 })
+    expect(t.world.objects['gate']).toBe('open')
+    expect(t.at('mira').x).toBeCloseTo(36, 0)
+  })
+})

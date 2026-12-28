@@ -77,7 +77,7 @@ export function modelOf(scene: Object3D, animations: AnimationClip[], info: Mode
   const clips = new Map(animations.map((clip) => [clip.name, sampled(clip, info.bones.hips)]))
   for (const use of Object.values(info.poses)) if (!clips.has(use.clip)) throw new Error(`the model has no clip "${use.clip}"`)
   if (info.bones.feet) for (const [name, use] of Object.entries(info.poses)) {
-    if (name !== 'walk') clips.get(use.clip)!.stand = standOn(clone(scene), clips.get(use.clip)!, use.from ?? 0, info.bones)
+    if (name !== 'walk' && name !== 'run') clips.get(use.clip)!.stand = standOn(clone(scene), clips.get(use.clip)!, use.from ?? 0, info.bones)
   }
   const grip = (hand: 'right' | 'left') => {
     const own = info.grips?.[hand]
@@ -301,7 +301,7 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
         ;[last, since] = [name, seconds]
       }
       const share = before.size === 0 ? 1 : Math.min(1, (seconds - since) / BLEND)
-      carried = MathUtils.lerp(carriedBefore, name === 'walk' || (held.stands && CALM.has(name)) ? 1 : 0, share)
+      carried = MathUtils.lerp(carriedBefore, name === 'walk' || name === 'run' || (held.stands && CALM.has(name)) ? 1 : 0, share)
       const at = clipTime(use, clip.duration, info.poses[name] ? name : 'idle', t)
       const middle = dress.calm !== undefined && use === info.poses.idle ? middleOf(clip) : null
       for (const track of clip.tracks) {

@@ -24,7 +24,7 @@ const tavern = read.scene
 const plain = openStory(content, { definitions: [] })
 const { footprint, land } = new Catalog(BASE_ASSETS)
 
-function open({ saved, state, leader = null, scene = tavern, linger, tell }: { tell?: TaleOptions['tell']; saved?: SavedTale; state?: Session['snapshot']['state']; leader?: string | null; scene?: Scene; linger?: number } = {}) {
+function open({ saved, state, leader = null, scene = tavern, linger, tell, haste }: { haste?: number; tell?: TaleOptions['tell']; saved?: SavedTale; state?: Session['snapshot']['state']; leader?: string | null; scene?: Scene; linger?: number } = {}) {
   const prepared = prepare(scene, content, { seed: 5 })
   const seen = { actors: [] as ActorView[], throws: [] as Throw[], cues: [] as Cue[], poses: [] as Pose[], states: {} as Record<string, string> }
   let tale: Tale | null = null
@@ -32,7 +32,7 @@ function open({ saved, state, leader = null, scene = tavern, linger, tell }: { t
     setActors: (views) => { seen.actors = views }, play: async (steps) => { seen.cues.push(...steps.flat()) }, roll: async (throws) => { seen.throws.push(...throws) }, skip() {}, pose: (poses) => { seen.poses = poses }, setStates: (states) => { seen.states = { ...states } },
   }
   const session = new Session(content, { ...screen, setActors: (views: ActorView[]) => { seen.actors = [...views, ...(tale?.watchers() ?? [])] }, roll: undefined } as never, { scene: { ...scene, creatures: [] }, ids: prepared.ids, state: state ?? prepared.state } as never)
-  const story = tale = new Tale({ story: scene.story ? library.find(scene.story)! : plain, scene, ids: prepared.ids, ground: groundOf(scene, footprint, land), content, session, screen, leader: () => leader, changed: () => {}, random: () => 0.5, saved, ...(linger === undefined ? {} : { linger }), ...(tell ? { tell } : {}) })
+  const story = tale = new Tale({ story: scene.story ? library.find(scene.story)! : plain, scene, ids: prepared.ids, ground: groundOf(scene, footprint, land), content, session, screen, leader: () => leader, changed: () => {}, random: () => 0.5, saved, ...(linger === undefined ? {} : { linger }), ...(tell ? { tell } : {}), ...(haste ? { haste: () => haste } : {}) })
   session.subscribe(() => story.follow())
   return { tale: story, session, seen, ids: prepared.ids }
 }
@@ -487,6 +487,37 @@ describe('a scene without a story', () => {
     game.tale.steer(null)
     for (let i = 0; i < 10; i++) game.tale.tick(0.1)
     expect(before.y - game.tale.places[id]!.y).toBeCloseTo(2, 1)
+  })
+})
+
+describe('walking faster, as the player likes', () => {
+  const field = (...more: object[]) => SceneSchema.parse({ name: 'field', size: [60, 12], creatures: [{ key: 'brana', hero: hero('fighter', 3), at: [2, 6] }, ...more] })
+  async function walked(scene: Scene, haste: number, seconds: number) {
+    const game = open({ scene, haste })
+    await game.tale.start()
+    const id = game.ids['brana']!
+    const from = game.tale.places[id]!.x
+    game.tale.steer([1, 0])
+    for (let i = 0; i < seconds * 10; i++) game.tale.tick(0.1)
+    return { game, id, far: game.tale.places[id]!.x - from }
+  }
+  it('twice as fast is four squares in a second, after a moment to get going', async () => {
+    const [two, three] = [await walked(field(), 2, 2), await walked(field(), 2, 3)]
+    expect(three.far - two.far).toBeCloseTo(4, 1)
+    expect(three.game.seen.poses.find((p) => p.id === three.id)!.pace).toBeCloseTo(4, 1)
+  })
+  it('with an enemy in sight the party is back to two squares in a second before they are noticed', async () => {
+    // 60 feet are 12 squares: the goblin notices them at x = 28.
+    const { game, id } = await walked(field({ key: 'gob', monster: 'creature.goblin', at: [40, 6] }), 3, 1)
+    let [before, pace] = [game.tale.places[id]!.x, 0]
+    for (let i = 0; i < 200 && !game.tale.fighting; i++) {
+      game.tale.tick(0.1)
+      const now = game.tale.places[id]!.x
+      if (now > before) [before, pace] = [now, now - before]
+    }
+    expect(game.tale.fighting).toBe(true)
+    expect(pace).toBeCloseTo(0.2, 2)
+    expect(before).toBeLessThan(29.5)
   })
 })
 

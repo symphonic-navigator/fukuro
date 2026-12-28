@@ -1,6 +1,6 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, INJURED, act, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
+  SEQUENCE_OUTCOME, INJURED, act, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, load, moneyIn, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
   deedAim, deedProblem, doDeed, throwsOf, type Ability,
@@ -62,6 +62,8 @@ export type Aim =
 type World = StoryWorld
 /** Beats of the clock in one second, at ordinary speed. */
 const BEATS = 10
+/** Of the way between the usual pace and the one of the player: how much of it one beat takes, up and down. And beats without danger before anybody hurries again. */
+const [RISE, BRAKE, CALM] = [0.125, 0.34, 10]
 /** From this many squares on, looking for a way takes long enough to be seen. */
 const FAR = 12
 const USE_WORDS: Record<Use, string> = { open: 'Open', close: 'Close', unlock: 'Unlock', put: 'Use what belongs here', pick: 'Pick the lock', pull: 'Pull', look: 'Look inside', jump: 'Jump down' }
@@ -85,6 +87,8 @@ export interface TaleOptions {
   changed: () => void
   /** How fast everything goes. */
   speed?: () => number
+  /** How much faster than usual the party walks while no enemy is in sight, 1 to 3. */
+  haste?: () => number
   /** How long a won fight stays on the screen before the story goes on by itself, in milliseconds. Without it somebody calls goOn(). */
   linger?: number
   /** Looks for long ways somewhere else, so that the picture doesn't wait. Without it they are found here. */
@@ -179,6 +183,9 @@ export class Tale {
   #walks = 0
   /** Beats that have not been played yet, and where everybody was before the last one. */
   #spare = 0
+  /** How much of the haste the player likes the party has right now, 0 to 1. */
+  #hurry = 0
+  #wary = 0
   #before: Places = {}
   #shown: string[] = []
   #closed = false
@@ -980,16 +987,26 @@ export class Tale {
     // The marks of what guards see move with them.
     if (this.sneaking && this.game.world.beat % 5 === 0) this.#o.changed()
     const { leader } = this
+    const haste = this.#hasten()
     this.#before = this.places
-    if (this.#steering && leader) this.#order({ do: 'steer', who: leader, direction: this.#steering, beats: 1 })
-    else this.#order({ do: 'pass', beats: 1 })
+    if (this.#steering && leader) this.#order({ do: 'steer', who: leader, direction: this.#steering, beats: 1, haste })
+    else this.#order({ do: 'pass', beats: 1, haste })
+  }
+  /** Whoever walks gets faster little by little, and slows down at once when an enemy comes into sight, so that nobody runs into a fight. */
+  #hasten(): number {
+    const most = this.#o.haste?.() ?? 1
+    const walks = this.#steering !== null || Object.keys(this.game.world.walks).length > 0
+    if (most <= 1 || !walks) return 1 + (this.#hurry = 0)
+    this.#wary = nearDanger(this.game.world, this.deps) ? CALM : Math.max(0, this.#wary - 1)
+    this.#hurry = Math.min(1, Math.max(0, this.#hurry + (this.#wary > 0 ? -BRAKE : RISE)))
+    return 1 + (most - 1) * this.#hurry
   }
   #pose(): void {
     const speed = this.#o.speed?.() ?? 1
     this.#o.screen.pose(this.people.map((id): Pose => {
       const [now, old] = [this.places[id]!, this.#before[id] ?? this.places[id]!]
       const far = Math.hypot(now.x - old.x, now.y - old.y, (now.height - old.height) / 5)
-      return { id, ...this.#between(id), facing: now.facing, pace: this.roaming && far > 0.01 && far < 1 ? far * BEATS * (Number.isFinite(speed) ? speed : 1) : 0, ...this.#seat(id) }
+      return { id, ...this.#between(id), facing: now.facing, pace: this.roaming && far > 0.01 && far < 1.5 ? far * BEATS * (Number.isFinite(speed) ? speed : 1) : 0, ...this.#seat(id) }
     }))
   }
   /** Where somebody is in the picture, between two beats. */

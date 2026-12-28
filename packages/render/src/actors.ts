@@ -14,6 +14,8 @@ const FALLEN = { standing: 0, prone: 1, lying: 1, dead: 1 }
 /** The stand is the same for all. */
 const DARK = new MeshStandardNodeMaterial({ color: '#2a2d35', roughness: 0.55 })
 
+/** Squares per second below which nobody runs any more, and above which they begin to. */
+const RUNS = [2.5, 2.9] as const
 export class Actor {
   readonly object = new Group()
   view: ActorView
@@ -38,6 +40,7 @@ export class Actor {
   sits = false
   #sat = 0
   #stride = 0
+  #runs = false
   #lookKey: string
   #catalog: Catalog
   #base: Mesh
@@ -172,7 +175,11 @@ export class Actor {
     this.#showStand()
     const sitting = this.seat && this.#sat > 0 ? { height: Math.max(0, this.seat.height * FOOT - this.body.position.y), share: MathUtils.smoothstep(this.#sat, 0, 1) } : undefined
     if (this.acting) this.figure.pose(this.acting.name, this.acting.t)
-    else if (this.pace) this.figure.pose('walk', this.#stride += dt * this.pace * (this.figure.seconds?.walk ?? 0.16))
+    else if (this.pace) {
+      const { walk = 0.16, run } = this.figure.seconds ?? {}
+      this.#runs = run !== undefined && this.pace > (this.#runs ? RUNS[0] : RUNS[1])
+      this.figure.pose(this.#runs ? 'run' : 'walk', this.#stride += dt * this.pace * (this.#runs ? run! : walk))
+    }
     else if (this.walking) this.figure.pose('walk', now)
     else if (this.talking && this.fallen < 0.5) this.figure.pose('talk', now, sitting)
     else this.figure.pose('idle', this.fallen > 0.5 ? 0 : now + this.#offset, sitting)

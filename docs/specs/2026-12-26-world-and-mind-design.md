@@ -223,6 +223,12 @@ A test scene with a bridge, a path below it, a spiral staircase, a hatch and a c
 
 ## 13. What became different while building
 
+Later, 2026-12-28:
+
+- The player chooses how fast the party walks outside of fights: 100 to 300 % of the double pace, 200 % to begin with. It is `haste` in the orders `pass` and `steer`, not a part of the world, so saves know nothing of it.
+- It is the feet and not the clock. Effects, rounds of guards and villagers go on as always.
+- `nearDanger` says when it is no moment to hurry: an enemy the party can see from 75 feet (15 more than they are noticed from), or a suspicious one. Those who lie in wait or stand in the dark do not count, or slowing down would give them away. On tiptoe and round by round haste does not count.
+
 Stage 1:
 
 - The ground is one block of typed arrays for a region, not chunks of 64 × 64 cells. A scene of 80 × 80 squares fits easily. Chunks come back when regions are streamed.
