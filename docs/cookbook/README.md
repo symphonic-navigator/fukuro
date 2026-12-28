@@ -29,6 +29,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
 | Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
 | Say what becomes of heroes who fall: an injury, or death | [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md) |
+| Say whether fear, sleep and paralysis end with a fight | [say-what-ends-with-a-fight.md](say-what-ends-with-a-fight.md) |
 | Let somebody sit on a chair, a stool or a bench | [let-somebody-sit.md](let-somebody-sit.md) |
 | Let guards walk a round | [add-a-patrol.md](add-a-patrol.md) |
 | Say who belongs together and who hates whom, truces included | [add-a-faction.md](add-a-faction.md) |

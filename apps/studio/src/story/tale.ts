@@ -237,9 +237,9 @@ export class Tale {
       const world = settlePlaces(namedWorld({ ...game.world, ids: { ...ids, ...game.world.ids }, places: { ...game.world.places, ...places } }, place), this.deps)
       return { ...game, world: options.renewed ? caughtUp(world, this.deps, game.story.fates) : world }
     }
-    const { rest, swap: swapping, 'party-size': party, 'mind-reading': reading, 'show-places': shown, 'shared-initiative': together, 'heroes-killable': heroesKillable, breakage } = story.content.settings
+    const { rest, swap: swapping, 'party-size': party, 'mind-reading': reading, 'show-places': shown, 'shared-initiative': together, 'heroes-killable': heroesKillable, held, breakage } = story.content.settings
     const matter = itemsThatMatter(story)
-    this.deps = { scene, ground, content, factions: factionsOf(story), settings: { rest, swap: swapping, party: party ?? null, reading, places: shown, together, heroesKillable, breakage }, matters: (item) => matter.has(item) || !story.mayLose(this.game, item), ...(options.scripts ? { scripts: options.scripts } : {}) }
+    this.deps = { scene, ground, content, factions: factionsOf(story), settings: { rest, swap: swapping, party: party ?? null, reading, places: shown, together, heroesKillable, held, breakage }, matters: (item) => matter.has(item) || !story.mayLose(this.game, item), ...(options.scripts ? { scripts: options.scripts } : {}) }
     session.around = (state) => this.#around(state)
     session.live = () => (this.fighting ? { world: this.game.world, deps: this.deps } : null)
     if (saved) {

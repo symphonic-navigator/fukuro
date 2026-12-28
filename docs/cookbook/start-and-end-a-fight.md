@@ -31,7 +31,7 @@ Use this in code that begins fights, and in stories that have to know how one en
 
    If the scene plans something for the fight, `aroundFight` does all of this at once, and events, phases, goals and things as well. Call it after every command. `Stage` runs a whole fight of a scene with nobody watching: `new Stage(scene, content, footprint, { seed }).play()`.
 
-4. End it with `endFight`. Those who got away stand there again. Whoever of the party still lies on the ground gets up with an injury: [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md). When the others fled, `leftBehind` in the `RunSettings` can say `captured` or `dead` instead.
+4. End it with `endFight`. Those who got away stand there again. Whoever of the party still lies on the ground gets up with an injury: [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md). Fear, sleep and paralysis are over for them: [say-what-ends-with-a-fight.md](say-what-ends-with-a-fight.md). When the others fled, `leftBehind` in the `RunSettings` can say `captured` or `dead` instead.
 
 5. In a story, say how it goes on. `fled` and `parted` (both sides lost each other) count as `lost` if you leave them out.
 

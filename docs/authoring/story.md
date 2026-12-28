@@ -388,6 +388,7 @@ Who buys and sells. Terms go from the general to the particular, and the last wo
 | `id` | needed | "settings" |  |
 | `npcs-killable` |  | yes or no | Characters may say otherwise for themselves. Normally true. |
 | `heroes-killable` |  | yes or no | For the game: whether a fight can kill somebody of the party. Otherwise they get up after it with an injury, and only the story lets them die. Normally false. |
+| `held` |  | end, run-on | For the game: fear, sleep, paralysis and whatever else holds somebody of the party ends with the fight, or runs on until its time is over. Normally "end". |
 | `unavailable-options` |  | hide, grey, explain | Options whose condition is not met: hidden, grey, or grey with the reason. Normally "explain". |
 | `show-reasons` |  | yes or no | Shows the label of an option. Normally true. |
 | `who-rolls` |  | main, speaker, best, player | In checks: the main character, whoever talks, the best of the party, or whom the player picks. Normally "best". |

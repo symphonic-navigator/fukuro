@@ -24,6 +24,17 @@ export const withPets = (state: GameState, ids: readonly string[]): string[] => 
 export function helpUp(w: World, ids: readonly string[]): void {
   for (const id of ids) if (w.state.creatures[id] && w.getUp(id) && w.content.has(INJURED)) w.applyFeature(id, INJURED, { source: id, ends: [{ on: 'rest' }] })
 }
+/** Rules that say somebody is not free to act. Being weaker, blind or poisoned is something else. */
+const HOLDS: Readonly<Record<string, boolean>> = { 'can-act': false, 'can-attack': false, 'can-move': false, 'can-cast': false, 'move-only': true, 'single-action': true }
+/** Whether a condition takes over somebody: sleep, paralysis, a web. It is read from its rules. Fear says so with the tag "fear". What is tagged "lasting" is a curse and stays. */
+export function isHold(w: World, feature: string): boolean {
+  const { kind, tags, rules } = w.content.feature(feature)
+  return kind === 'condition' && !tags.includes('lasting') && (tags.includes('fear') || rules.some((r) => r.when === undefined && r.set !== undefined && HOLDS[r.rule] === r.set))
+}
+/** After a fight: nobody has to wait until fear, sleep or a web is over. Only what would end by itself is ended. */
+export function freeAll(w: World, ids: readonly string[]): void {
+  w.removeWhere((ends, { bearer, feature }) => ends.on !== 'rest' && bearer.kind === 'creature' && ids.includes(bearer.id) && isHold(w, feature), 'the fight is over')
+}
 /** What it does stands in the content. */
 export const INJURED = 'feature.injured'
 /** Is the party as large as it may be? Temporary companions come on top. */
