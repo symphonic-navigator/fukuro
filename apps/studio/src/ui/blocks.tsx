@@ -174,6 +174,9 @@ function Fields({ studio, kind, index, change }: { studio: Studio; kind: BlockKi
     case 'fight': return null
   }
 }
+/** Shares of 0 to 1, as people write them. */
+const percent = (share: number | undefined): string => (share === undefined ? '' : String(Math.round(share * 100)))
+const shareOf = (words: string): number | undefined => (words === '' || !(Number(words) >= 0 && Number(words) <= 100) ? undefined : Number(words) / 100)
 function ObjectFields({ studio, it, change, looks, name, turn, height }: { studio: Studio; it: SceneObject; change: (edit: (it: any) => void) => void; looks: (value: string, ...groups: ('door' | 'prop' | 'thing')[]) => ReactNode; name: (value: string | undefined, empty: string) => ReactNode; turn: (value: number) => ReactNode; height: (value: number) => ReactNode }) {
   const { scene } = studio.editor
   const states = { door: ['open', 'closed', 'locked'], trapdoor: ['open', 'closed', 'locked'], chest: ['closed', 'locked', 'open'], lever: ['up', 'down'], barrel: ['ready', 'broken'], device: ['ready', 'broken'] }[it.kind]
@@ -199,8 +202,14 @@ function ObjectFields({ studio, it, change, looks, name, turn, height }: { studi
     {it.kind === 'chest' && <>
       <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={it.stash} onChange={(e) => change((x) => { x.stash = e.target.checked })} />Opens what the party has at home</label>
       <Num label="Money (gp)" value={it.money} min={0} onChange={(n) => change((x) => { x.money = n })} />
+      <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-jade" checked={it.breaks !== false} onChange={(e) => change((x) => { x.breaks = e.target.checked ? { hp: 15, hardness: 5 } : false })} />Can be smashed while it is locked</label>
+      {it.breaks !== false && <>
+        <Num label="Hit points" value={it.breaks.hp} min={1} onChange={(n) => change((x) => { x.breaks = { ...x.breaks, hp: n } })} />
+        <Num label="Hardness" value={it.breaks.hardness} min={0} onChange={(n) => change((x) => { x.breaks = { ...x.breaks, hardness: n } })} />
+        <Words label="Then breaks (%)" value={percent(it.breakage)} empty="As the story says" onChange={(v) => drop('breakage', shareOf(v))} />
+      </>}
       <h4 className="font-bold">In it</h4>
-      {it.items.map((spec, i) => <div key={i} className="flex items-center justify-between gap-2"><span>{spec.name ?? content.item(spec.item).name}</span><button className="btn px-2" aria-label="Take it out" onClick={() => change((x) => { x.items.splice(i, 1) })}>✕</button></div>)}
+      {it.items.map((spec, i) => <div key={i} className="flex items-center justify-between gap-2"><span>{spec.name ?? content.item(spec.item).name}</span>{it.breaks !== false && <Words label="Breaks (%)" value={percent(spec.breakage)} empty="Like the chest" onChange={(v) => change((x) => { const share = shareOf(v); if (share === undefined) delete x.items[i].breakage; else x.items[i].breakage = share })} />}<button className="btn px-2" aria-label="Take it out" onClick={() => change((x) => { x.items.splice(i, 1) })}>✕</button></div>)}
       <Pick label="Put something in" value="" empty="Put something in" options={items} onPick={(v) => { if (v) change((x) => { x.items.push({ item: v }) }) }} />
     </>}
     {(it.kind === 'lever' || it.kind === 'device') && <>
