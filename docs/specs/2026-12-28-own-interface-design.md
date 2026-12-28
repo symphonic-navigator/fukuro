@@ -49,7 +49,7 @@ A folder is a look. `look.yaml` has a name, and may have `based-on`, `colors`, `
 - `pnpm new part <id>` copies ours into the game. The copy remembers what it was made from, and `pnpm check` says when ours has changed since. The licence of the copy is that of the engine, MPL 2.0.
 - A part that breaks is replaced by ours, with a message, and the game goes on.
 
-- The names of pages are those of the book. So far `camp`, `journal`, `map`, `bestiary`, `gear`, `skills`, `spells` and the windows `goods` and `talk` have moved; the others can be replaced from scratch, and copied once they have moved.
+- The names of pages are those of the book: `map`, `journal`, `hero`, `gear`, `skills`, `spells`, `bestiary` and `camp`. The windows `goods` and `talk` are parts too. All of them can be copied and replaced. Levels and the portrait studio, behind the page of the hero, belong to the program.
 - The name `window` is reserved for the windows that scripts open.
 
 ## Steps

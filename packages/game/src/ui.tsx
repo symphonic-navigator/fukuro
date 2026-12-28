@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { Bar, Cap as AnyCap, Changes, Facts as AnyFacts, ItemFacts, ItemIcon, ItemSlot, type AuraName, type Control, type GlyphName, type ItemArtName, type ItemSlotProps, type Mark, type Quality } from '@fukuro/ui'
 import { useHost, type LandProps } from './host.tsx'
 import type { LineOnPage } from './lines.ts'
-import type { FactSheet, Thing, ThingPicture, ThingSheet } from './pages.ts'
+import type { FactSheet, HeroLeaning, LevelProgress, Thing, ThingPicture, ThingSheet } from './pages.ts'
 
 export { Bar, Choice, Float, Frame, Glyph, Heading, hears, ItemIcon, ItemSigns, lightUp, picking, picks, Plank, Row, Rule, signed, Slide, useHand } from '@fukuro/ui'
 export type { Control, GlyphName, Press } from '@fukuro/ui'
@@ -21,10 +21,20 @@ export const Foot = () => <>{useHost().foot()}</>
 /** The faces of the party, to choose whom the page is about. LT, RT and Tab do it too. */
 export const Who = ({ keep = false }: { /** What one looks at stays in view: it is compared for somebody else. */ keep?: boolean }) => <>{useHost().who(keep)}</>
 /** The portrait of somebody: as wide as its place, or `size` units wide. A line of text is about 1.5 units high. */
-export function Face({ id, framed = false, size }: { id: string; framed?: boolean; size?: number }) {
-  const face = useHost().face(id, framed)
+export function Face({ id, framed = false, whole = false, size }: { id: string; framed?: boolean; /** All of the picture, for a large one. */ whole?: boolean; size?: number }) {
+  const face = useHost().face(id, framed, whole)
   return size === undefined ? <>{face}</> : <span className="g-sized" style={{ width: `calc(${size} * var(--u))` }}>{face}</span>
 }
+/** Experience on the way to the next level. */
+export const Progress = ({ of: { level, words, share, ready } }: { of: LevelProgress }) => (
+  <span className="level-progress" data-ready={ready > 0 || undefined}>
+    <span><b>Level {level}</b><span className="tabular-nums">{words}</span></span>
+    <i role="meter" aria-label="Experience" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}><i style={{ width: `${share * 100}%` }} /></i>
+    {ready > 0 && <b className="level-ready">{ready === 1 ? `Level ${level + 1} is ready` : `${ready} levels are ready`}</b>}
+  </span>
+)
+/** Where a hero stands between two ends. */
+export const Leaning = ({ of }: { of: HeroLeaning }) => <>{useHost().leaning(of)}</>
 /** The picture of a kind of creature, by its key: as large as its place. */
 export const Creature = ({ of }: { of: string }) => <>{useHost().creature(of)}</>
 /** The scene from above, with what nobody has seen yet in the dark, the way to the quest, and marks. Only for the page "map". */

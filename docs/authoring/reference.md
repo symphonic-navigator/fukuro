@@ -36,13 +36,11 @@ Use them under `on:` in a feature.
 | `more-experience` | `experience.gaining` | Changes the experience the bearer gets: times `factor`, then plus `add`. `reasons` limits it to some of fight, check, discovery, quest and story. | `factor?`: number, `add?`: number,string, `reasons?`: list of fight or check or discovery or quest or story |
 | `offer-action` | `actions.listing` | Everyone else within reach may use an action on the bearer, such as waking it. Listen with `as: anyone`. | `action`: string, `feet?`: number,string |
 | `other-pace` | `level.costing` | The bearer needs more or less experience for each level: times `factor`. | `factor`: number |
-| `parry` | `attack.hit` | Offers an attack roll against the one that has just hit in melee; a higher result turns the hit into a miss. Costs one use of a resource. Listen with `as: target`. | `uses`: string |
 | `poison` | `feature.applied`, `turn.started` | Ability damage to the bearer. A save against state.dc ends it; `first` is the dose right after the bite, which has already had its save. | `ability`: str or dex or con or int or wis or cha, `dice`: string, `first?`: boolean |
 | `push-leaning` | `leaning.changed` | One leaning pushes another: every point that `of` moves away from its start, beyond `beyond` on either side, moves `leaning` by `by`. The way back pushes nothing. | `of`: leaning id, `leaning`: leaning id, `beyond?`: number, `by`: number,string |
 | `recharge` | `turn.started` | A spent resource comes back after some rounds, rolled at the first turn after its use, such as 2d4 for a breath weapon. The feature needs `state: { wait: 0 }`. | `uses`: string, `dice`: string |
 | `regeneration` | `creature.dying` | Cannot die unless state.burned is set. |  |
 | `rend` | `attacks.finished` | Enough hits of one kind on the same target in a full attack do extra damage. | `label`: string, `hits`: number, `dice`: string, `bonus?`: number,string |
-| `reroll` | `roll.after` | Offers to roll a low d20 again for one use of a resource. `purpose` is the beginning of the kind of roll ("attack", "save"). With `as: anyone` it also works for allies. | `purpose?`: string, `below?`: number, `uses`: string |
 | `reset-state` | any where something happens | Sets the state of the feature back to its beginning. |  |
 | `reveal` | `spell.cast` | Ends the feature when a spell is aimed at an enemy. |  |
 | `roll-state` | any where something happens | Rolls dice into a value in the state of the feature. | `key`: string, `dice`: string, `bonus?`: number,string, `max?`: number |
@@ -58,6 +56,17 @@ Use them under `on:` in a feature.
 | `upkeep` | `turn.started` | Each running stance with the tag costs one use of a resource per round and ends when there is none left. | `tag`: string, `uses`: string |
 | `weaken` | `attack.hit`, `damage.dealt` | Ability damage to whoever is hit. With `kills` a score of 0 means death. | `ability`: str or dex or con or int or wis or cha, `dice`: string, `kills?`: boolean |
 | `worsen` | `feature.applying` | Two conditions become a worse one: whoever is shaken and shaken again is frightened. `becomes` says what comes of this one together with each of the others. The new one lasts as long as the one that came. Listen with `as: target`. | `becomes`: map to feature id |
+
+## Handlers for reactions
+
+Use them as `handler:` in a reaction, with `params:`. How to write one: [add-a-reaction.md](../cookbook/add-a-reaction.md).
+
+| Handler | Moments | What it does | Params |
+|---|---|---|---|
+| `counterspell` | `spell.countering` | Spends a spell to cancel one. The same spell does it for certain, if somebody on this side has recognised it with `skill` (DC 15 + its level). One of `with` works against any spell, with a caster level check (d20 + caster level, up to `maxBonus`, against 11 + that of the other). The weight for a `limit` is the level of the spell. | `with?`: list of action id, `maxBonus?`: number, `skill?`: string |
+| `cover-ally` | `attack.hit` | Raises the armor class of somebody within `feet` against the blow that has just hit them. Only offered if that makes it a miss. The bonus has a `type` and does not add to one of the same type. Use it with `as: ally of target`. | `bonus?`: number, `type?`: string, `feet?`: number |
+| `parry` | `attack.hit` | An attack roll against the one that has just hit in melee; a higher result turns the hit into a miss. Use it with `as: target`. |  |
+| `reroll` | `roll.after` | Rolls a low d20 again. `purpose` is the beginning of the kind of roll ("attack", "save"). With `as: anyone` it also works for allies. | `purpose?`: string, `below?`: number |
 
 ## Handlers for actions
 
@@ -302,6 +311,9 @@ Use them as `rule:` with `set:` or `add:`.
 | `movement.leaving-square` | `mover` | A creature is about to leave a square. `provokes` can be switched off. |
 | `movement.entered-square` | `mover` | A creature has entered a square. |
 | `spell.declared` | `caster` | A spell is about to be cast. `prevented` stops it, `keepsSlot` saves the slot. |
+| `spell.countering` | `caster` | In a fight a spell is cast and would work now; its slot is gone. `countered` cancels it. `targets` are those it would reach. Whoever finds out what it is stands in `seen`. |
+| `opportunity.given` | `provoker` | Somebody lowers their guard, by moving, casting, shooting and the like. Whoever threatens `squares` may strike. |
+| `ready.triggered` | `cause` | Something happens that somebody waits for: `trigger` is enemy-approaches, enemy-casts or enemy-attacks. |
 | `spell.resisted` | `target`, `caster` | Spell resistance has stopped a spell for one target. |
 | `spell.cast` | `caster` | A spell has been cast and its effects are done. Its `tags` are its id, its school and its descriptors, so `when: { tag: action.bless }` hears one spell. |
 | `feature.applying` | `target`, `source` | A condition or effect is about to take hold. `prevented` stops it. Change `feature` to have another one take its place. |

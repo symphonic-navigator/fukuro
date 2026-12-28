@@ -7,7 +7,7 @@ import { healthColor, personOf, pictureOf, plightFor, type Person } from '../ui/
 import { leanIn } from './look.ts'
 
 /** The face of somebody in the game, as large as its place. */
-export const FaceOf = ({ studio, person }: { studio: Studio; person: Person }) => <span className="g-face" data-down={!person.up || undefined}><Portrait face={person.face} picture={pictureOf(studio, person)} name="" back={person.back} /></span>
+export const FaceOf = ({ studio, person, whole = false }: { studio: Studio; person: Person; whole?: boolean }) => <span className="g-face" data-down={!person.up || undefined}><Portrait face={person.face} picture={pictureOf(studio, person, whole)} name="" back={person.back} /></span>
 
 export interface HeroCardProps {
   studio: Studio; id: string; on?: boolean | undefined; large?: boolean | undefined; acting?: boolean | undefined; ready?: boolean | undefined; aimed?: boolean | undefined; note?: string | undefined

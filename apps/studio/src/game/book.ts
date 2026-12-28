@@ -2,8 +2,8 @@
 // of the chapters, when each of them is there, and how one gets from one to the next. To add one: docs/cookbook/add-a-hero-page.md.
 import type { Control, GlyphName } from '@fukuro/ui'
 import type { Part } from '@fukuro/game'
-import type { Studio } from '../studio.ts'
 import { isBehind } from './desk.ts'
+import type { Studio } from '../studio.ts'
 
 export const CHAPTERS = [
   { id: 'map', name: 'Map', glyph: 'map', key: 'M' },

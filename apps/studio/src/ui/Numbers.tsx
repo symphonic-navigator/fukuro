@@ -2,10 +2,11 @@
 import type { GameState } from '@fukuro/rules'
 import { useMemo } from 'react'
 import { numbersOf, type Figure } from '../game/numbers.ts'
+import { content } from '../studio.ts'
 import { Lean, Sum } from './parts.tsx'
 
 export function Numbers({ state, id }: { state: GameState; id: string }) {
-  const n = useMemo(() => numbersOf(state, id), [state, id])
+  const n = useMemo(() => numbersOf(state, id, content), [state, id])
   const sum = (f: Figure) => <Sum key={f.key} name={f.name} total={f.value} parts={f.parts} />
   return (
     <div className="grid gap-2">
@@ -15,7 +16,7 @@ export function Numbers({ state, id }: { state: GameState; id: string }) {
       </div>
       <div className="grid grid-cols-2 gap-1.5">{n.main.map(sum)}</div>
       <div className="grid grid-cols-3 gap-1.5">{n.scores.map((f) => sum({ ...f, name: f.key.toUpperCase() }))}</div>
-      {n.leanings.map((it) => <Lean key={it.leaning.id} {...it} />)}
+      {n.leanings.map((it) => <Lean key={it.id} {...it} />)}
       <details><summary className="py-1 text-dim">Skills ({n.skills.length})</summary>
         <div className="grid gap-1.5">{n.skills.map((f) => f.dim ? <div key={f.key} className="flex justify-between gap-2 px-2 text-dim"><span>{f.name}</span><span>needs training</span></div> : sum(f))}</div>
       </details>

@@ -29,6 +29,9 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Two-Handed Fighter | Shattering Strike does nothing yet, because nothing can be broken. | |
 | Collapsed creatures | Someone whose Strength or another score is 0 no longer counts as standing: a side with only such members has lost. | |
 | Parrying | The defender rolls an attack; it has to beat the total of the blow that hits. | |
+| Counterspells | Readied, as in the rulebook, against any enemy instead of a chosen one. A game can make it an immediate action with one line. The same spell works if somebody in the party has recognised it with Spellcraft; Dispel Magic needs a caster level check. | `packages/rules-data/test/reactions.test.ts` |
+| Saving Shield | Asked after the roll, and only if the 2 armor class turn the blow into a miss. | `packages/rules-data/test/reactions.test.ts` |
+| Several reactions to one thing | One question for the whole party. One creature tries once, and if it fails the others are asked again. | `packages/rules-data/test/reactions.test.ts` |
 | Trip weapons | Whoever fails badly with one lets go instead of falling, and keeps the weapon in hand. | `packages/rules-data/test/content.test.ts` |
 | Average hit points | Monsters and heroes use average hit dice, heroes the maximum at level 1. | `packages/rules-data/test/slice.test.ts` |
 | Noticing hidden things | A creature rolls when the thing comes into range and sight, and again each time it gets 10 feet nearer than ever before. The rulebook leaves open how often. Nobody is told about a failure. | `packages/rules/test/secrets.test.ts` |

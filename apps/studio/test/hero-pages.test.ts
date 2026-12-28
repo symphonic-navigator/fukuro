@@ -1,4 +1,4 @@
-// The page of gear: what it is given and what its orders do. It knows no more than a page of a game.
+// The pages of a hero and of gear: what they are given and what their orders do. They know no more than a page of a game.
 import { prepare, SceneSchema } from '@fukuro/crpg'
 import { addItem, change, execute, placeFor, type AnyCommand } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
@@ -7,6 +7,7 @@ import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
 import { gearOf, triedOn } from '../src/gui/gear.ts'
+import { heroPageOf } from '../src/gui/hero.ts'
 import type { Studio } from '../src/studio.ts'
 
 const content = loadRules()
@@ -24,7 +25,7 @@ function packed(...things: string[]) {
   const page = () => gearOf(studio)
   const find = (name: string) => page().data.bag.find((it) => it.name === name)!
   const at = (place: string) => page().data.places.find((it) => it.id === place)!
-  return { studio, desk, page, find, at, who }
+  return { studio, session, desk, page, find, at, who }
 }
 
 test('everything on the page is plain data, in the order the game gives its places', () => {
@@ -64,4 +65,22 @@ test('only one kind shows if the player wants that, and the rest is still there'
   expect(sifting.kind).toBe('weapons')
   expect(bag.filter((it) => !it.out).every((it) => it.kind === 'weapons')).toBe(true)
   expect(bag.some((it) => it.out)).toBe(true)
+})
+test('the page of a hero opens a number into its parts, and settles who decides', () => {
+  const { studio, session, desk, who } = packed()
+  const hero = { id: who, name: 'Brana', effects: [] } as never
+  const page = () => heroPageOf(studio, hero)
+  const { data } = page()
+  expect(JSON.parse(JSON.stringify(data))).toEqual(data)
+  expect([data.about.id, data.computer, data.progress!.level]).toEqual(['hp', false, 3])
+  // Every part that counts is shown, and together they are the number.
+  desk.choose('attack')
+  const { about } = page().data
+  expect(about.parts.filter((it) => it.counts).reduce((sum, it) => sum + Number(it.value.replace('\u2212', '-')), 0)).toBe(Number(about.value.replace('\u2212', '-')))
+  page().orders.leaveToComputer(true)
+  expect([page().data.computer, session.snapshot.state.creatures[who]!.controller]).toEqual([true, 'ai'])
+  page().orders.openReactions()
+  expect([desk.page, desk.everybody]).toEqual(['reactions', false])
+  page().orders.openLevels()
+  expect(desk.page).toBe('level')
 })

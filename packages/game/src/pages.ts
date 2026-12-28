@@ -17,6 +17,45 @@ export interface Hero extends Person {
   effects: readonly Effected[]
 }
 
+/** One number of a hero, and what it is made of. */
+export interface Figure {
+  id: string
+  name: string
+  value: string
+  /** What it is good for. */
+  text: string
+  /** Small beside it: the modifier of a score. */
+  note: string | null
+  /** Cannot be used: needs training. */
+  dim: boolean
+  /** `kind`: "armor". `counts`: false if something better of its kind is there already. */
+  parts: readonly { name: string; kind: string | null; value: string; counts: boolean }[]
+}
+/** How far it is to the next level, for <Progress of={it}>. */
+export interface LevelProgress {
+  level: number
+  /** "1,200 of 2,000" */
+  words: string
+  /** 0 to 1. */
+  share: number
+  /** So many levels are ready to be taken. */
+  ready: number
+}
+/** Where a hero stands between two ends, such as good and evil. For <Leaning of={it}>. */
+export interface HeroLeaning {
+  id: string
+  name: string
+  text: string | null
+  value: number
+  min: number
+  max: number
+  low: { name: string; color: string | null }
+  high: { name: string; color: string | null }
+  /** What happens on the way. `on`: the hero is there. */
+  steps: readonly { name: string; from: number; on: boolean }[]
+  /** The word for it in the alignment, or null. */
+  alignment: string | null
+}
 /** A quest the player knows of. */
 export interface Quest {
   id: string
@@ -346,6 +385,34 @@ export interface Pages {
       walk(): void
       /** Follows the quest of what is picked, or no longer. */
       follow(): void
+    }
+  }
+  /** The selected hero in numbers. The pages for levels and portraits lie behind it and belong to the program. `chosen` is the ID of a figure. */
+  hero: {
+    data: {
+      hero: Hero
+      acting: boolean
+      /** Hit points, armor, attack, saves. */
+      main: readonly Figure[]
+      scores: readonly Figure[]
+      skills: readonly Figure[]
+      /** The one that is looked at. */
+      about: Figure
+      /** Null: goes up no levels. */
+      progress: LevelProgress | null
+      effects: readonly (Effected & { text: string | null })[]
+      /** What the hero can do that is no number. */
+      abilities: readonly { id: string; name: string; text: string }[]
+      leanings: readonly HeroLeaning[]
+      /** The computer decides what this hero does in a fight. */
+      computer: boolean
+    }
+    orders: {
+      leaveToComputer(on: boolean): void
+      openLevels(): void
+      /** When this hero reacts by themselves, asks, or lets it be. */
+      openReactions(): void
+      openPortrait(): void
     }
   }
   /** What the hero wears, and what lies in the bag. What is pointed at is tried on: <Figure> wears it, and the numbers move. */

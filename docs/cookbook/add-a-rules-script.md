@@ -13,7 +13,7 @@ Use this when a weapon, feat, spell or condition of your game does something tha
 
 ## Steps
 
-1. Look through the handlers in the reference first. `extra-damage`, `reroll` and others take params and cover most ideas.
+1. Look through the handlers in the reference first. `extra-damage` and others take params and cover most ideas.
 
 2. Something that happens at a moment: `at` is its name. The second argument is the event; what may be changed in it, the reference says. What a feature has to remember goes into `ctx.instance.state`.
 
@@ -28,6 +28,8 @@ Use this when a weapon, feat, spell or condition of your game does something tha
      },
    })
    ```
+
+   Something that somebody *may* do at a moment, if the player wants: [add-a-reaction.md](add-a-reaction.md).
 
 3. Something that somebody does on their turn: `at: 'action'`. `ctx.targets` are those it is aimed at, `ctx.failed` those whose save has failed. `ctx.refuse(why)` stops it, and nothing is spent.
 

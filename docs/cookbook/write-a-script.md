@@ -18,6 +18,7 @@ Use this when a game has to decide something that no field in YAML can say: a we
    | `at` | When it runs | Who calls it | Recipe |
    |---|---|---|---|
    | A moment, such as `attack.hit`, or a list of moments | The rules reach that moment | `on:` of a feature | [add-a-rules-script.md](add-a-rules-script.md) |
+   | A moment, and the script has an `offer` | Somebody could react to that moment | `handler:` of a reaction | [add-a-reaction.md](add-a-reaction.md) |
    | `action` | An action or a spell works | `handler:` of an action | [add-a-rules-script.md](add-a-rules-script.md) |
    | `fight` | An enemy thinks about its turn | `orders:` of a fight | [add-a-fight-script.md](add-a-fight-script.md) |
    | `options`, `chosen`, `reaction`, `stock`, `preflight` | A dialogue, a reaction or a shop asks | `hooks:` in a story | [add-a-story-hook.md](add-a-story-hook.md) |

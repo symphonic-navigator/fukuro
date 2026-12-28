@@ -1,0 +1,45 @@
+// The page of a hero, ready to be shown: the numbers, what they are made of, and who decides in a fight.
+import type { Hero, Pages } from '@fukuro/game'
+import { look, progressOf, type Content, type GameState } from '@fukuro/rules'
+import { numbersOf, signed, type Figure, type Numbers } from '../game/numbers.ts'
+import type { Studio } from '../studio.ts'
+
+const count = (n: number): string => n.toLocaleString('en')
+/** How far it is to the next level. Null: goes up no levels. */
+export function progressFor(state: GameState, content: Content, id: string): Pages['hero']['data']['progress'] {
+  const { level, experience, from, next, ready } = look(state, content, (w) => progressOf(w, id))
+  if (level === 0) return null
+  return { level, words: next === null ? 'the highest there is' : `${count(experience)} of ${count(next)}`, share: next === null ? 1 : Math.min(1, (experience - from) / Math.max(1, next - from)), ready }
+}
+/** The numbers are only counted again when something has changed. */
+const known = new WeakMap<GameState, Map<string, Numbers>>()
+function numbersFor(state: GameState, id: string, content: Content): Numbers {
+  let all = known.get(state)
+  if (!all) known.set(state, (all = new Map()))
+  let numbers = all.get(id)
+  if (!numbers) all.set(id, (numbers = numbersOf(state, id, content)))
+  return numbers
+}
+const figureOf = ({ key, name, value, text, parts, note, dim }: Figure): Pages['hero']['data']['main'][number] => ({
+  id: key, name, value, text, note: note ?? null, dim: dim ?? false, parts: parts.filter((it) => it.value !== 0).map((it) => ({ name: it.label, kind: it.type === 'untyped' ? null : it.type, value: signed(it.value), counts: it.counts })),
+})
+export function heroPageOf({ desk: open, session: running }: Studio, hero: Hero): Pages['hero'] {
+  const [desk, session] = [open!, running!]
+  const { content, snapshot: { shown } } = session
+  const { id } = hero
+  const creature = shown.creatures[id]!
+  const n = numbersFor(shown, id, content)
+  const [main, scores, skills] = [n.main.map(figureOf), n.scores.map(figureOf), n.skills.map(figureOf)]
+  return {
+    data: {
+      hero, acting: n.acting, main, scores, skills, about: [...main, ...scores, ...skills].find((it) => it.id === desk.chosen) ?? main[0]!, progress: progressFor(shown, content, id),
+      effects: hero.effects.map((it) => ({ ...it, text: n.effects.find((e) => e.name === it.name)?.text ?? null })), abilities: n.traits,
+      leanings: n.leanings,
+      computer: creature.controller === 'ai',
+    },
+    orders: {
+      leaveToComputer: (on) => session.setController(id, on ? 'ai' : 'player'),
+      openLevels: () => desk.open('level'), openReactions: () => desk.open('reactions'), openPortrait: () => desk.open('portrait'),
+    },
+  }
+}

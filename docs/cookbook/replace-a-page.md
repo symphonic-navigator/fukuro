@@ -20,7 +20,7 @@ Use this when a game should show a page of the book its own way: the companions 
    export default defineCode(() => ({ parts: [camp] }))
    ```
 
-   So far `camp`, `journal`, `map`, `bestiary`, `gear`, `skills` and `spells` can be copied, and two windows outside the book: `goods`, the bag beside a chest, somebody who has fallen, or a merchant, and `talk`, a conversation. The page `hero` follows; the command says which there are.
+   Every page of the book can be copied: `map`, `journal`, `hero`, `gear`, `skills`, `spells`, `bestiary` and `camp`. So can two windows outside the book: `goods`, the bag beside a chest, somebody who has fallen, or a merchant, and `talk`, a conversation.
 2. `pnpm dev`, press Play, press N. It looks as before, but it is yours now.
 3. Change it. The page gets everything ready-made:
 
@@ -51,11 +51,13 @@ Use this when a game should show a page of the book its own way: the companions 
    | `bestiary` | `groups` of creatures, `now`, `beside`, `other`, how they are sorted | `choose`, `version`, `pin`, `read`, and `turnGroup`, `turnOrder`, `turnShow` |
    | `skills` | `chapters` of skills, `kinds`, `kind`, `about` (facts to show), `carrying`, `onBar`, `defensive` | `take(key)` in the hand, `drag`, `mark`, `sort(kind)`, `reset()`, `done()`, `castDefensively(on)` |
    | `spells` | `book`, `slots` and `levels` (highest first), `scrolls`, `about`, `problem`, `said`, `plans` | `press(id)`, `more`, `less`, `undo()`, and for the lists `openPlans`, `take`, `keep`, `name`, `rename`, `remove` |
+   | `hero` | `hero`, `main`, `scores`, `skills` (figures with `value` and `parts`), `about` (the one that is looked at), `progress`, `effects`, `abilities`, `leanings`, `computer` | `leaveToComputer(on)`, `openLevels()`, `openReactions()`, `openPortrait()` |
+   | `reactions` | `who` (null: everybody), `name`, `reactions` (each with `when`, `costs`, `mode`, `limit`, `own`, `usual`, `apart`), `now` | `about(who)`, `turnWho(by)`, `set(id, mode)`, `turnMode`, `turnLimit`, `reset(id)` |
    | `gear` | `places` (`side`, `thing`, `both`, `wanted`), `bag`, `near`, `numbers` (`now`, `then`), `about`, `acts`, `empty`, `together`, `asking`, `purse`, `sifting` | `press(id, how)`, `point`, `drag`, `mark`, `act(id)`, `actTogether`, `turn` and `settle` (how many), `sift`, `nextKind`, `nextOrder`, `turnAround` |
    | `goods` | `there`, `bag`, `money`, `trades`, `counter` (null without a merchant), `about`, `marked`, `asking`, `leaving`, `sifting` | `press(id)`, `mark`, `ask(id)`, `lay(id, n)`, `together()`, `undo()`, `leave()`, `stay()`, and those of `sifting` |
    | `talk` | `speaker`, `turns` (what was said), `answers` (each with `skill`, `chance`, `because`, `rollers`), `question`, `moment`, `count`, `busy` | `say(id)`, `answer(id)` for `question`, `hand(id, roller)` lets somebody else roll |
 
-   The bar below the page `skills` belongs to the program: it takes what is in the hand.
+   `reactions` lies behind the page `hero` and has no pennant. Levels and the portrait studio lie there too and belong to the program: a page of your own opens them with its orders. The bar below the page `skills` belongs to the program: it takes what is in the hand.
 
    `goods` and `talk` are no pages of the book: no pennant, no `page` in `definePart`. The frame, and what lies on its edge, belong to the program. Another place or size for a conversation: styles for `.g-talk`, with `!important`. The camera makes room for as much as it takes at the bottom.
 
@@ -66,7 +68,7 @@ Use this when a game should show a page of the book its own way: the companions 
    |---|---|
    | `Page` | The page itself, with the line of buttons at the bottom. Its children are columns: `section`, `aside` |
    | `Scroll` | One column that scrolls |
-   | `Face` | A portrait: `<Face id={it.id} size={6} framed />`. Without `size` it is as wide as its place |
+   | `Face` | A portrait: `<Face id={it.id} size={6} framed />`. Without `size` it is as wide as its place. `whole` shows all of the picture, for a large one |
    | `Creature` | The picture of a creature of the bestiary: `<Creature of={it.key} />` |
    | `Land` | The land on the page `map`, which mouse, fingers and controller move: `<Land marks={marks} sign={(it) => it.name} />`. What stands between its tags lies in the place of our picture, such as a drawn map |
    | `Who` | The faces of the party, to change the hero |
@@ -77,6 +79,7 @@ Use this when a game should show a page of the book its own way: the companions 
    | `ItemPicture`, `ItemSigns` | Only the picture of a thing, and the small signs on it: marked, better, for sale |
    | `Sieve` | Which kinds of things show, and in which order: `<Sieve of={data.sifting} orders={orders} />` |
    | `Reading`, `Answers`, `Die` | For `talk`. `Reading` scrolls to what is new and lets the player read on; each line in it needs `data-line={line.id}`. `Answers` holds everything one can answer, so that a controller stays there; each answer needs `data-option={it.id}`, and `key={data.moment}` on `Answers`. `<Die of={it.id} />` is the die before it falls |
+   | `Progress`, `Leaning` | For `hero`: experience up to the next level, and where somebody stands between two ends, such as good and evil |
    | `Figure` | The hero in the round, in what is worn or tried on. For `gear` |
    | `Question`, `Choose`, `Dial`, `NameIt` | A question above everything: anything you like, one of a few things, how many, a name (with letters to pick for a controller) |
    | `Cap`, `useHand()` | A button of whatever the player holds, and what that is: `mouse`, `keys` or `pad` |
