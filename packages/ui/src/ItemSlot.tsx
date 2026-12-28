@@ -14,6 +14,8 @@ export interface ItemSlotProps {
   /** Nothing for an empty place. */
   art?: ItemArtName | undefined
   aura?: AuraName | null | undefined
+  /** The sign of the spell that lies in it, for scrolls and wands. */
+  sign?: GlyphName | null | undefined
   quality?: Quality | undefined
   name: string
   count?: number | undefined
@@ -49,7 +51,7 @@ export interface ItemSlotProps {
   onLook?: (on: boolean) => void
 }
 /** A place for an item, with its picture. The frame says how good it is. */
-export function ItemSlot({ art, aura, quality = 'plain', name, count, mark, hint, label, place, about, deed, chosen, wanting, shade, skip, problem, start, size, marked, onMark, onMany, children, onPress, onTake, onLook }: ItemSlotProps) {
+export function ItemSlot({ art, aura, sign, quality = 'plain', name, count, mark, hint, label, place, about, deed, chosen, wanting, shade, skip, problem, start, size, marked, onMark, onMany, children, onPress, onTake, onLook }: ItemSlotProps) {
   const Tag = onPress ? 'button' : 'span'
   return (
     <Tag
@@ -58,7 +60,7 @@ export function ItemSlot({ art, aura, quality = 'plain', name, count, mark, hint
       data-ui-mark={onMark ? String(marked ?? false) : undefined} data-ui-many={onMany ? '' : undefined} {...(onMark ? picking : {})} ref={(onMark || onMany ? hears({ 'ui-mark': onMark, 'ui-many': onMany }) : undefined) as never}
       onClick={(e) => { if (!onMark || !picks(e as never)) onPress?.(pressOf(e.nativeEvent as globalThis.PointerEvent)) }} onPointerDown={(e) => { if (onMark) picking.onPointerDown(e as never); onTake?.(e) }} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(true) }} onPointerLeave={(e) => { if (e.pointerType !== 'touch') onLook?.(false) }} onDragStart={(e) => e.preventDefault()}
     >
-      {art ? <ItemIcon art={art} aura={aura} worn={quality === 'broken'} size="88%" /> : hint && <Glyph name={hint} size="52%" />}
+      {art ? <ItemIcon art={art} aura={aura} sign={sign} worn={quality === 'broken'} size="88%" /> : hint && <Glyph name={hint} size="52%" />}
       {mark && <span className="ui-item-mark">{mark}</span>}
       {count !== undefined && count > 1 && <span className="ui-item-count">{count}</span>}
       {children}
@@ -73,10 +75,10 @@ export const Changes = ({ title, changes, none }: { title: string; changes: Chan
   <div className="ui-changes"><h4>{title}</h4>{changes.length === 0 ? <p>{none}</p> : <dl>{changes.map((c) => <div key={c.name} data-better={c.better}><dt>{c.name}</dt><dd><s>{c.was}</s> <b>{c.now}</b></dd></div>)}</dl>}</div>
 )
 /** Everything about one item. */
-export function ItemFacts({ art, aura, quality = 'plain', name, line, text, facts = [], magic = [], children }: { art: ItemArtName; aura?: AuraName | null; quality?: Quality; name: string; line: string; text?: string | undefined; facts?: [string, ReactNode][]; magic?: { name: string; text: string }[]; children?: ReactNode }) {
+export function ItemFacts({ art, aura, sign, quality = 'plain', name, line, text, facts = [], magic = [], children }: { art: ItemArtName; aura?: AuraName | null; sign?: GlyphName | null; quality?: Quality; name: string; line: string; text?: string | undefined; facts?: [string, ReactNode][]; magic?: { name: string; text: string }[]; children?: ReactNode }) {
   return (
     <div className="ui-facts ui-item-facts" data-quality={quality}>
-      <div className="ui-facts-head"><span className="ui-item-large"><ItemIcon art={art} aura={aura} worn={quality === 'broken'} /></span><div><h3>{name}</h3><p>{line}</p></div></div>
+      <div className="ui-facts-head"><span className="ui-item-large"><ItemIcon art={art} aura={aura} sign={sign} worn={quality === 'broken'} /></span><div><h3>{name}</h3><p>{line}</p></div></div>
       {text && <p>{text}</p>}
       {magic.length > 0 && <ul>{magic.map((m) => <li key={m.name}><b>{m.name}.</b> {m.text}</li>)}</ul>}
       {facts.length > 0 && <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}

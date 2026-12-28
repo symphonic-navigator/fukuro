@@ -16,7 +16,7 @@ import { Who } from './Who.tsx'
 /** The kinds of the book. "spell" is whatever has a level. */
 const KINDS: { id: Group | 'spell'; name: string; short: string; glyph: GlyphName }[] = [
   { id: 'attack', name: 'Attacks', short: 'Attacks', glyph: 'sword' }, { id: 'ability', name: 'Abilities', short: 'Abilities', glyph: 'star' }, { id: 'stance', name: 'Stances, on until switched off', short: 'Stances', glyph: 'shield' },
-  { id: 'maneuver', name: 'Maneuvers', short: 'Maneuvers', glyph: 'trip' }, { id: 'tactic', name: 'Tactics', short: 'Tactics', glyph: 'hourglass' }, { id: 'potion', name: 'Potions', short: 'Potions', glyph: 'potion' }, { id: 'spell', name: 'Spells', short: 'Spells', glyph: 'spiral' },
+  { id: 'maneuver', name: 'Maneuvers', short: 'Maneuvers', glyph: 'trip' }, { id: 'tactic', name: 'Tactics', short: 'Tactics', glyph: 'hourglass' }, { id: 'potion', name: 'Potions', short: 'Potions', glyph: 'potion' }, { id: 'device', name: 'Scrolls and wands', short: 'Scrolls and wands', glyph: 'scroll' }, { id: 'spell', name: 'Spells', short: 'Spells', glyph: 'spiral' },
 ]
 const kindOf = (a: Ability): string => (a.spell !== null ? 'spell' : a.group)
 /** The list in chapters: what belongs together, then the spells by their level. */

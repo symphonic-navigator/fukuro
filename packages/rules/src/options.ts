@@ -3,6 +3,7 @@ import { actionsOf, areaOf, castable, costOf, maxTargets, rangeOf, spellFailure,
 import { spellbooks } from './build.ts'
 import * as combat from './combat.ts'
 import { atHand } from './containers.ts'
+import { chargesOf, deviceCost, deviceOf, deviceProblem, hurdleOf } from './devices.ts'
 import { COMMANDS, costProblem, moveSpeed, rushProblem, tripProblem } from './commands.ts'
 import { BROKEN, fixturesFor, operateProblem, pendingWork, smashChance, smashProblem, type Work } from './fixtures.ts'
 import type { Cost } from './schema.ts'
@@ -38,6 +39,8 @@ export interface AimedOption {
   toggled: boolean | null
   uses: number | null
 }
+/** `charges` says how often it can still be used, `held` how many of them there are. `chance`: in percent, if it takes a check to make it work. */
+export interface DeviceOption extends AimedOption { item: string; base: string; charges: number | null; held: number; chance: number | null; casterLevel: number; dc: number }
 export interface SpellOption extends AimedOption, CastOption { failure: number }
 export interface Options {
   actor: string
@@ -55,7 +58,10 @@ export interface Options {
   'bull-rush': TargetOption[]
   actions: AimedOption[]
   spells: SpellOption[]
+  /** Things that are used on oneself. */
   potions: { item: string; name: string; action: string; problem: string | null }[]
+  /** Things that are aimed, such as scrolls and wands: one of each kind, the one that is nearest to being used up. */
+  devices: DeviceOption[]
   standUp: string | null
   totalDefense: string | null
   /** Getting out of the fight: alone, or everybody together. */
@@ -123,6 +129,7 @@ export function optionsFor(w: World, actor: string): Options {
     }
   })
 
+  const things = atHand(w, actor).flatMap((item) => { const device = deviceOf(w, item.id); return device ? [{ item, device }] : [] })
   return {
     actor, turn, attacks, styles: combat.attackStyles(w, actor),
     fullAttack: { problem: fullProblem, slots, running, targets: enemies.filter((target) => slots.some((slot) => combat.canReach(w, actor, target, slot.weapon) === null)) },
@@ -130,9 +137,17 @@ export function optionsFor(w: World, actor: string): Options {
     charge: simple('charge'), trip: simple('trip'), disarm: simple('disarm'), 'bull-rush': simple('bull-rush'),
     actions: actionsOf(w, actor).map((id) => aimed(id, w.stat(actor, 'level').total)),
     spells,
-    potions: atHand(w, actor).flatMap((item) => {
-      const definition = w.content.item(item.base)
-      return definition.use ? [{ item: item.id, name: item.name ?? definition.name, action: definition.use, problem: costProblem(w, actor, 'standard') }] : []
+    potions: things.filter(({ device }) => !device.definition.aims).map(({ item, device }) => ({
+      item: item.id, name: item.name ?? device.definition.name, action: device.action.id, problem: deviceProblem(w, actor, device) ?? costProblem(w, actor, 'standard'),
+    })),
+    devices: [...new Set(things.filter(({ device }) => device.definition.aims).map(({ item }) => item.base))].map((base): DeviceOption => {
+      const same = things.filter(({ item }) => item.base === base).sort((a, b) => chargesOf(w, a.item.id) - chargesOf(w, b.item.id) || (a.item.id < b.item.id ? -1 : 1))
+      const { item, device } = same[0]!
+      const cost = deviceCost(w, actor, device)
+      return {
+        ...aimed(device.action.id, device.casterLevel), cost, problem: deviceProblem(w, actor, device) ?? costProblem(w, actor, cost), name: item.name ?? device.definition.name, item: item.id, base, held: same.length,
+        charges: device.definition.charges === undefined ? null : chargesOf(w, item.id), chance: hurdleOf(w, actor, device)?.chance ?? null, casterLevel: device.casterLevel, dc: device.dc, uses: null,
+      }
     }),
     standUp: w.has(actor, 'feature.prone') ? costProblem(w, actor, 'move') : 'is not on the ground',
     totalDefense: costProblem(w, actor, 'standard'),

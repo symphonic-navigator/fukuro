@@ -114,7 +114,7 @@ export function leap(bar: Bar, slot: number, by: 1 | -1, empty: boolean): number
 // ---- filling it ----
 
 /** What goes together when somebody has to be put with others. */
-const sortOf = ({ kind }: Shortcut): string => (kind === 'full-attack' ? 'attack' : kind === 'order' || kind === 'delay' ? 'tactic' : kind === 'spell' || kind === 'potion' || kind === 'action' || kind === 'attack' ? kind : 'maneuver')
+const sortOf = ({ kind }: Shortcut): string => (kind === 'full-attack' ? 'attack' : kind === 'order' || kind === 'delay' ? 'tactic' : kind === 'spell' || kind === 'potion' || kind === 'device' || kind === 'action' || kind === 'attack' ? kind : 'maneuver')
 /** Something new comes to the first free place. Without one it goes to its own kind, and if there is no room either, it stays in the book. */
 export function takeIn(bar: Bar, what: Shortcut): Bar {
   const free = bar.indexOf(null)
@@ -138,7 +138,7 @@ export function defaultBar(abilities: readonly Ability[]): Bar {
     return whole
   }
   const before: What[] = [...(blow ? [blow.shortcut] : []), ...spells.slice(0, 4).map((a) => a.shortcut), ...(casts ? [] : lie(attacks)), ...maneuvers.filter(isNear).map((a) => a.shortcut)]
-  const behind: What[] = [...lie(spells.slice(4)), ...(casts ? lie(attacks) : []), ...lie(of('potion')), ...lie(maneuvers.filter((a) => !isNear(a))), ...lie(of('tactic'))]
+  const behind: What[] = [...lie(spells.slice(4)), ...(casts ? lie(attacks) : []), ...lie(of('potion')), ...lie(of('device').filter((a) => (a.chance ?? 100) >= 100)), ...lie(maneuvers.filter((a) => !isNear(a))), ...lie(of('tactic'))]
   // One place stays free for whatever comes next.
   const room = Math.max(1, PLACES - 1 - before.length - behind.length)
   const alone = own.length <= room ? own.length : room - 1

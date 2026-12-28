@@ -354,3 +354,13 @@ describe('the story and money', () => {
     expect('stash' in loaded).toBe(false)
   })
 })
+
+describe('wands', () => {
+  it('are one stack only if they have the same charges, and cost by what is left', () => {
+    const { world } = set()
+    const full = edit(world, (w) => { container(w, 'box'); for (const charges of [undefined, undefined, 25]) addItem(w, { item: 'item.wand-of-sleep', ...(charges ? { charges } : {}) }, { at: 'in', container: 'box' }) })
+    expect(names(full, 'box')).toEqual([['Wand of Sleep', 2], ['Wand of Sleep (25 of 50)', 1]])
+    // 750 gold pieces, and half of it.
+    expect(stacksOf(deps, itemsIn(full.game, 'box')).map((s) => s.price)).toEqual([75000, 37500])
+  })
+})

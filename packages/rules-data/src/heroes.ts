@@ -72,7 +72,10 @@ export const HEROES: Record<string, { name: string; about: string; build: Build 
       feats: upTo(level, [[1, 'feature.improved-initiative'], [1, 'feature.dodge'], [3, 'feature.toughness'], [5, 'feature.combat-casting']]),
       raised: upTo(level, [[4, 'int']]),
       skills: { spellcraft: level, 'knowledge-arcana': level, 'knowledge-dungeoneering': level, 'knowledge-history': level, 'knowledge-planes': level, linguistics: level, perception: level },
-      spells: { 'class.wizard': { prepared: prepare([['ray-of-frost'], ['magic-missile', 'mage-armor', 'sleep', 'burning-hands', 'shield'], ['scorching-ray', 'web', 'mirror-image'], ['fireball', 'haste']], fullCaster(level)) } },
+      spells: { 'class.wizard': { known: upTo(level, [
+        ...['magic-missile', 'mage-armor', 'sleep', 'burning-hands', 'shield', 'color-spray', 'enlarge-person'].map((s): [number, string] => [1, s]), [2, 'summon-monster-1'],
+        [3, 'scorching-ray'], [3, 'web'], [3, 'mirror-image'], [4, 'invisibility'], [4, 'bulls-strength'], [5, 'fireball'], [5, 'haste'],
+      ]).map((s) => `action.${s}`), prepared: prepare([['ray-of-frost'], ['magic-missile', 'mage-armor', 'sleep', 'burning-hands', 'shield'], ['scorching-ray', 'web', 'mirror-image'], ['fireball', 'haste']], fullCaster(level)) } },
       equipment: [{ item: 'item.quarterstaff' }, { item: 'item.light-crossbow' }],
     }),
   },

@@ -13,8 +13,12 @@ export type Point = z.infer<typeof PointSchema>
 export const SpellbookState = z.strictObject({
   known: z.array(z.string()),
   prepared: z.array(z.strictObject({ spell: z.string(), level: z.number().int(), used: z.boolean() })),
-  /** Spontaneous casters: slots used per spell level. */
+  /** Spontaneous casters: slots used per spell level. Prepared ones: empty slots that give nothing before the next night, because their spell was taken out. */
   spent: z.array(z.number().int()),
+  /** Spells copied from scrolls. They count as known, and not for what the levels give. */
+  copied: z.array(z.string()).default([]),
+  /** After a night, until the first spell is cast: whatever is prepared anew is ready at once. */
+  fresh: z.boolean().default(false),
 })
 export type SpellbookState = z.infer<typeof SpellbookState>
 
@@ -72,6 +76,8 @@ export const ItemStateSchema = z.strictObject({
   enhancement: z.number().int(),
   properties: z.array(z.string()),
   masterwork: z.boolean(),
+  /** How often it can still be used. Without it: as often as a new one. */
+  charges: z.number().int().optional(),
   where: z.discriminatedUnion('at', [
     z.strictObject({ at: z.literal('worn'), creature: z.string(), slot: z.enum(SLOTS) }),
     z.strictObject({ at: z.literal('carried'), creature: z.string() }),

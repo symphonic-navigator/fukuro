@@ -2,7 +2,7 @@ import { currentActor, execute } from '@fukuro/rules'
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
-import { begin, keyOf, kit, prepare, SceneSchema, type Ability } from '../src/index.ts'
+import { BarSchema, begin, defaultBar, everything, keyOf, kit, prepare, SceneSchema, type Ability } from '../src/index.ts'
 
 const content = loadRules()
 const fight = (...creatures: object[]) => {
@@ -78,4 +78,16 @@ test('on the road everybody still knows what they can do, and what of it is of u
 })
 test('keys do not depend on the order in which a shortcut was written', () => {
   expect(keyOf({ kind: 'spell', book: 'b', spell: 's', level: 1 })).toBe(keyOf({ level: 1, spell: 's', kind: 'spell', book: 'b' }))
+})
+test('scrolls and wands of a kind are one entry, with the chance to make them work', () => {
+  const iselin = hero('wizard', 1)
+  const state = fight({ hero: { ...iselin, equipment: [...iselin.equipment!, { item: 'item.scroll-of-fireball' }, { item: 'item.scroll-of-fireball' }, { item: 'item.wand-of-sleep', charges: 7 }] }, at: [2, 2] }, { monster: 'creature.ogre', at: [9, 4] })
+  const all = kit(state, content, 'iselin')
+  // Caster level 1 against 5 + 1: a 5 or more.
+  expect(all.find((a) => a.name === 'Scroll of Fireball')).toMatchObject({ group: 'device', left: 2, chance: 80, cost: 'standard', shortcut: { kind: 'device', base: 'item.scroll-of-fireball' } })
+  expect(all.find((a) => a.name === 'Wand of Sleep')).toMatchObject({ left: 7, chance: null, cost: '1-round' })
+  // What may fail does not go into the row by itself.
+  const bar = defaultBar(all).flatMap(everything).filter((s) => s.kind === 'device')
+  expect(bar).toEqual([{ kind: 'device', base: 'item.wand-of-sleep' }])
+  expect(BarSchema.parse(defaultBar(all))).toEqual(defaultBar(all))
 })

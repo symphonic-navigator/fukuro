@@ -47,7 +47,11 @@ export type EventBody =
   | { type: 'work'; who: string; action: string | null; thing: string | null; left: number; of: number; squares: string[]; change: 'begun' | 'goes-on' | 'done' | 'lost' }
   | { type: 'zone'; zone: string; name: string; squares: string[]; gone?: boolean }
   | { type: 'spent'; who: string; resource: string; left: number }
-  | { type: 'item'; item: string; creature: string | null; change: 'equipped' | 'unequipped' | 'dropped' | 'picked-up' | 'used-up' }
+  | { type: 'item'; item: string; creature: string | null; change: 'equipped' | 'unequipped' | 'dropped' | 'picked-up' | 'used' | 'used-up' | 'silent'
+      /** For things with charges: how many there are now. */
+      left?: number
+      /** What it was called, for things that are gone afterwards. */
+      name?: string }
   | { type: 'joined'; who: string; by: string; at: Point | null }
   | { type: 'left'; who: string; how?: 'escaped' | 'spared' }
   /** Somebody asks to be spared, for themselves and for these others. */
@@ -57,6 +61,10 @@ export type EventBody =
   | { type: 'round'; round: number; surprise: boolean }
   | { type: 'turn'; who: string; again?: boolean }
   | { type: 'combat-ended'; winner: string; outcome: 'victory' | 'fled' | 'parted' }
+  /** Somebody has prepared their spells anew. `waits`: how many slots give nothing before the next night. */
+  | { type: 'prepared'; who: string; book: string; waits: number }
+  /** A spell from a scroll stands in a spellbook now. */
+  | { type: 'copied'; who: string; book: string; spell: string }
   | { type: 'rested'; who: string[] }
   /** `reached`: with this, a new level is there for the taking. */
   | { type: 'experience'; who: string; amount: number; total: number; reason: ExperienceReason; about: string | null; reached: number | null }

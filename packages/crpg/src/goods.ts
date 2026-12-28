@@ -23,7 +23,7 @@ export interface GoodsDeps {
 // ---- stacks ----
 
 export const CATEGORIES = [
-  { id: 'weapons', name: 'Weapons' }, { id: 'armor', name: 'Armor and shields' }, { id: 'worn', name: 'Worn' }, { id: 'usable', name: 'Potions and the like' }, { id: 'quest', name: 'Quest' }, { id: 'other', name: 'Other' },
+  { id: 'weapons', name: 'Weapons' }, { id: 'armor', name: 'Armor and shields' }, { id: 'worn', name: 'Worn' }, { id: 'usable', name: 'Potions, scrolls and wands' }, { id: 'quest', name: 'Quest' }, { id: 'other', name: 'Other' },
 ] as const
 export type Category = (typeof CATEGORIES)[number]['id']
 export const SORTS = [
@@ -48,14 +48,16 @@ export interface Stack {
 }
 
 export const specOf = (item: ItemState): ItemSpec => ({
-  item: item.base, ...(item.name === null ? {} : { name: item.name }), ...(item.enhancement ? { enhancement: item.enhancement } : {}), ...(item.masterwork ? { masterwork: true } : {}), ...(item.properties.length > 0 ? { properties: item.properties } : {}),
+  item: item.base, ...(item.name === null ? {} : { name: item.name }), ...(item.enhancement ? { enhancement: item.enhancement } : {}), ...(item.masterwork ? { masterwork: true } : {}), ...(item.properties.length > 0 ? { properties: item.properties } : {}), ...(item.charges === undefined ? {} : { charges: item.charges }),
 })
-export const keyOfSpec = (spec: ItemSpec): string => JSON.stringify([spec.item, spec.name ?? '', spec.enhancement ?? 0, spec.masterwork ?? false, [...(spec.properties ?? [])].sort()])
+export const keyOfSpec = (spec: ItemSpec): string => JSON.stringify([spec.item, spec.name ?? '', spec.enhancement ?? 0, spec.masterwork ?? false, [...(spec.properties ?? [])].sort(), ...(spec.charges === undefined ? [] : [spec.charges])])
 /** An item in words, such as "+1 Flaming Longsword". */
 export function nameOfItem(content: Content, spec: ItemSpec): string {
-  if (spec.name) return spec.name
+  const { charges } = content.item(spec.item)
+  const left = charges !== undefined && spec.charges !== undefined && spec.charges < charges ? ` (${spec.charges} of ${charges})` : ''
+  if (spec.name) return spec.name + left
   const words = (spec.properties ?? []).map((p) => { const [id, choice] = p.split(':'); return content.feature(id!).name + (choice ? ` (${choice})` : '') })
-  return [spec.enhancement ? `+${spec.enhancement}` : spec.masterwork ? 'Masterwork' : '', ...words, content.item(spec.item).name].filter(Boolean).join(' ')
+  return [spec.enhancement ? `+${spec.enhancement}` : spec.masterwork ? 'Masterwork' : '', ...words, content.item(spec.item).name].filter(Boolean).join(' ') + left
 }
 export function categoryOf({ content, quest }: GoodsDeps, base: string): Category {
   const item = content.item(base)

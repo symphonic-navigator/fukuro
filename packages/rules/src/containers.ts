@@ -50,7 +50,7 @@ export const COPPER = 100
 const MASTERWORK = { weapon: 300, armor: 150 }
 const MAGIC = { weapon: 2000, armor: 1000 }
 /** What a thing is worth, in copper pieces, by the rulebook. Null: it has no price. */
-export function worthOf(content: Content, spec: Pick<ItemSpec, 'item' | 'enhancement' | 'masterwork' | 'properties'>): number | null {
+export function worthOf(content: Content, spec: Pick<ItemSpec, 'item' | 'enhancement' | 'masterwork' | 'properties' | 'charges'>): number | null {
   const item = content.item(spec.item)
   if (item.price === undefined) return null
   const kind = item.weapon ? 'weapon' : item.armor ? 'armor' : null
@@ -60,5 +60,7 @@ export function worthOf(content: Content, spec: Pick<ItemSpec, 'item' | 'enhance
     if (spec.masterwork || bonus > 0) gold += MASTERWORK[kind]
     gold += bonus * bonus * MAGIC[kind]
   }
+  // Half used, half the price.
+  if (item.charges !== undefined) gold *= Math.min(1, (spec.charges ?? item.charges) / item.charges)
   return Math.round(gold * COPPER)
 }

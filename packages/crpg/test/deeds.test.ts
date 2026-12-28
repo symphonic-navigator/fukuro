@@ -1,5 +1,5 @@
 // Healing and blessing on the road. The ranges and dice come from the rulebook.
-import { scriptedDice } from '@fukuro/rules'
+import { addItem, change, scriptedDice } from '@fukuro/rules'
 import { hero } from '@fukuro/rules-data'
 import { loadRules } from '@fukuro/rules-data/node'
 import { describe, expect, it } from 'vitest'
@@ -67,5 +67,17 @@ describe('deeds on the road', () => {
     expect(once.world.rounds!.gone['dagna']).toBeCloseTo(strideOf(world, content, 'dagna') / 2)
     const late: StoryWorld = { ...once.world, rounds: { gone: { dagna: strideOf(world, content, 'dagna') * 0.8 } } }
     expect(doDeed(late, deps, 'dagna', deed('dagna', 'Shield of Faith'), ['dagna'])).toEqual({ ok: false, because: 'no time left in this round' })
+  })
+  it('a wand heals on the road, and has one charge less', () => {
+    const { deps, world } = setup()
+    const armed = { ...world, game: change(world.game, content, (w) => { addItem(w, { item: 'item.wand-of-cure-light-wounds' }, { at: 'carried', creature: 'dagna' }) }).state }
+    const wand = { kind: 'device', base: 'item.wand-of-cure-light-wounds' } as const
+    expect(deedAim(armed, deps, 'dagna', wand)).toMatchObject({ count: 1 })
+    armed.game.dice = scriptedDice([6], 1)
+    const done = doDeed(armed, deps, 'dagna', wand, ['brana'])
+    if (!done.ok) throw new Error(done.because)
+    // 1d8 + 1: a wand is made at the lowest level that will do.
+    expect(damage(done.world, 'brana')).toBe(20 - 7)
+    expect(Object.values(done.world.game.items).find((i) => i.base === wand.base)!.charges).toBe(49)
   })
 })

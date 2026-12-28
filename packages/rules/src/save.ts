@@ -84,7 +84,7 @@ function missingContent(state: GameState, content: Content): string[] {
       used.add(p.id)
       p.archetypes.forEach((a) => used.add(a))
     }
-    for (const book of Object.values(creature.spellbooks)) [...book.known, ...book.prepared.map((p) => p.spell)].forEach((s) => used.add(s))
+    for (const book of Object.values(creature.spellbooks)) [...book.known, ...(book.copied ?? []), ...book.prepared.map((p) => p.spell)].forEach((s) => used.add(s))
   }
   for (const item of Object.values(state.items)) used.add(item.base)
   for (const instance of Object.values(state.instances)) used.add(instance.feature)

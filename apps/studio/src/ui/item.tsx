@@ -5,17 +5,17 @@ import type { GameState, Item, ItemState } from '@fukuro/rules'
 import { Carrier, Changes, ItemFacts, ItemIcon, ItemSlot, type ItemSlotProps, toUi } from '@fukuro/ui'
 import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
 import type { Desk, Held, ItemLike } from '../game/desk.ts'
-import { artOf, auraOf, qualityOf } from '../game/item-looks.ts'
+import { artOf, auraOf, qualityOf, signOf } from '../game/item-looks.ts'
 import { content } from '../studio.ts'
 import { describeItem, SLOT_NAMES } from './items.ts'
 
-export const likeOf = ({ base, name, enhancement, masterwork, properties }: ItemState): ItemLike => ({ base, name, enhancement, masterwork, properties })
-const specOf = ({ base, name, enhancement, masterwork, properties }: ItemLike) => ({ item: base, ...(name ? { name } : {}), ...(enhancement ? { enhancement } : {}), ...(masterwork ? { masterwork } : {}), ...(properties?.length ? { properties } : {}) })
+export const likeOf = ({ base, name, enhancement, masterwork, properties, charges }: ItemState): ItemLike => ({ base, name, enhancement, masterwork, properties, charges })
+const specOf = ({ base, name, enhancement, masterwork, properties, charges }: ItemLike) => ({ item: base, ...(name ? { name } : {}), ...(enhancement ? { enhancement } : {}), ...(masterwork ? { masterwork } : {}), ...(properties?.length ? { properties } : {}), ...(charges === undefined ? {} : { charges }) })
 export const nameOfItem = (item: ItemLike): string => describeItem(specOf(item))
 
 /** One item as a tile. `place` is where it lies, `about` is what a controller chooses by pointing here. */
 export function ItemTile({ item, ...rest }: { item: ItemLike } & Omit<ItemSlotProps, 'art' | 'aura' | 'quality' | 'name' | 'mark' | 'hint'>) {
-  return <ItemSlot {...rest} art={artOf(item.base, content)} aura={auraOf(item)} quality={qualityOf(item, content)} name={nameOfItem(item)} mark={item.enhancement ? `+${item.enhancement}` : undefined} />
+  return <ItemSlot {...rest} art={artOf(item.base, content)} aura={auraOf(item)} sign={signOf(item.base, content)} quality={qualityOf(item, content)} name={nameOfItem(item)} mark={item.enhancement ? `+${item.enhancement}` : (item.charges ?? content.item(item.base).charges)?.toString()} />
 }
 
 // ---- in words ----
@@ -26,10 +26,12 @@ function lineOf(item: Item): string {
   if (item.weapon) return `${item.weapon.training === 'exotic' ? 'Exotic' : item.weapon.training === 'martial' ? 'Martial' : 'Simple'} ${HANDS[item.weapon.hands]} weapon`
   if (item.armor) return ARMORS[item.armor.kind]
   if (item.slot !== 'none') return item.slot === 'ring' ? 'Ring' : `Worn: ${SLOT_NAMES[item.slot as 'head'].toLowerCase()}`
-  return item.use ? 'Used up when used' : 'Item'
+  return item.charges ? 'Loses a charge when used' : item.use ? 'Used up when used' : 'Item'
 }
-function factsOf({ weapon, armor }: Item): [string, ReactNode][] {
+function factsOf({ weapon, armor, charges, aims, useLevel }: Item, left = charges): [string, ReactNode][] {
   const list: [string, ReactNode][] = []
+  if (charges) list.push(['Charges', `${left} of ${charges}`])
+  if (aims) list.push(['Caster level', String(useLevel ?? 1)])
   if (weapon) {
     const [from, times] = weapon.crit
     list.push(['Damage', `${weapon.damage} ${weapon.types.join(', ')}`], ['Critical', `${from < 20 ? `${from}–20, ` : ''}×${times}`])
@@ -73,7 +75,7 @@ export function ItemCard({ item, id = null, compare, facts = [], children }: { i
   const result = compare && changesFor(compare.state, compare.who, item, id)
   const name = compare && compare.state.creatures[compare.who]!.name
   return (
-    <ItemFacts art={artOf(item.base, content)} aura={auraOf(item)} quality={qualityOf(item, content)} name={nameOfItem(item)} line={[lineOf(base), item.masterwork && !item.enhancement ? 'masterwork' : ''].filter(Boolean).join(', ')} text={base.text} facts={[...factsOf(base), ...facts]} magic={magic}>
+    <ItemFacts art={artOf(item.base, content)} aura={auraOf(item)} sign={signOf(item.base, content)} quality={qualityOf(item, content)} name={nameOfItem(item)} line={[lineOf(base), item.masterwork && !item.enhancement ? 'masterwork' : ''].filter(Boolean).join(', ')} text={base.text} facts={[...factsOf(base, item.charges), ...facts]} magic={magic}>
       {result && <Changes title={result.worn ? `${name} without it` : `If ${name} wears it`} changes={result.changes.map((d) => ({ name: d.name, was: d.was.text, now: d.text, better: d.better }))} none="No number changes." />}
       {children}
     </ItemFacts>
@@ -101,5 +103,5 @@ export function HeldItem({ desk }: { desk: Desk }) {
     addEventListener('pointermove', move)
     return () => removeEventListener('pointermove', move)
   }, [])
-  return held && <div ref={ref} className="ui-item-ghost"><ItemIcon art={artOf(held.item.base, content)} aura={auraOf(held.item)} /></div>
+  return held && <div ref={ref} className="ui-item-ghost"><ItemIcon art={artOf(held.item.base, content)} aura={auraOf(held.item)} sign={signOf(held.item.base, content)} /></div>
 }

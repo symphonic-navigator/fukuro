@@ -14,11 +14,13 @@ export const ShortcutSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('spell'), book: z.string(), spell: z.string(), level: z.number().int() }),
   z.strictObject({ kind: z.literal('action'), action: z.string() }),
   z.strictObject({ kind: z.literal('potion'), base: z.string() }),
+  /** Something that is aimed, such as a scroll or a wand. */
+  z.strictObject({ kind: z.literal('device'), base: z.string() }),
 ])
 export type Shortcut = z.infer<typeof ShortcutSchema>
 export const keyOf = (s: Shortcut): string => JSON.stringify(Object.entries(s).sort(([a], [b]) => (a < b ? -1 : 1)))
 
-export type Group = 'attack' | 'maneuver' | 'tactic' | 'ability' | 'stance' | 'spell' | 'potion'
+export type Group = 'attack' | 'maneuver' | 'tactic' | 'ability' | 'stance' | 'spell' | 'potion' | 'device'
 export interface Ability {
   key: string
   shortcut: Shortcut
@@ -38,7 +40,9 @@ export interface Ability {
   action: string | null
   /** The weapon in question, as the rules name it. */
   weapon: string | null
-  /** The item in question: for a potion the next one to drink. */
+  /** In percent, if a check has to make it work first, as with a scroll that is too difficult. */
+  chance?: number | null
+  /** The item in question: for a potion the next one to drink, for scrolls and wands the one closest to its end. */
   item: string | null
   spell: { book: string; level: number; dc: number; failure: number } | null
 }
@@ -101,6 +105,9 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   for (const base of new Set(o.potions.map((p) => state.items[p.item]!.base))) {
     const same = o.potions.filter((p) => state.items[p.item]!.base === base)
     add('potion', { kind: 'potion', base }, content.item(base).name, content.item(base).text ?? 'Drink it.', 'standard', same[0]!.problem, { left: same.length, item: same[0]!.item, action: same[0]!.action })
+  }
+  for (const d of o.devices) {
+    add('device', { kind: 'device', base: d.base }, d.name, content.item(d.base).text ?? d.text, d.cost, d.problem, { ...aimed(d), on: null, left: d.charges ?? d.held, item: d.item, chance: d.chance })
   }
   return abilities
 }

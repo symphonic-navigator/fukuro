@@ -1,5 +1,5 @@
 // A level as somebody is still choosing it. Nothing here touches the game: it goes there as one command, when everything is said.
-import { ABILITIES, featureOptions, levelPreview, levelProblem, look, mainWeapon, openPicks, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, type Ability, type Content, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
+import { ABILITIES, featureOptions, highestSlot, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, writtenIn, type Ability, type Content, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
 
 /** Where a feature is picked: as a feat, or for a choice of a class. */
 export type Shelf = 'feat' | { progression: string; choice: string }
@@ -72,7 +72,8 @@ export function addSpell({ spells = {}, ...up }: LevelUp, { book, kind, level }:
 export interface ClassOption { id: string; name: string; level: number; text: string; archetypes: { id: string; name: string; text: string }[] }
 export interface Row { id: string; name: string; text: string; /** What there is already, and what is new. */ had: number; now: number; most: number; /** One of their class, or trained in it before. */ own?: boolean }
 export interface PickGroup { shelf: Shelf; room: number; picked: string[]; options: FeatureOption[] }
-export interface SpellGroup { book: string; name: string; kind: 'known' | 'prepared'; level: number; room: number; rows: Row[] }
+/** `upTo`: spells of level 1 to `level`, for a book that is written. */
+export interface SpellGroup { book: string; name: string; kind: 'known' | 'prepared'; level: number; upTo?: true; room: number; rows: Row[] }
 export interface LevelSheet {
   progress: Progress
   /** Classes to go up in, if there is a level to take. Their own come first. */
@@ -114,25 +115,37 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
     const room = (shelf: Shelf) => picksOf(up, shelf).length + (shelf === 'feat' ? open.feats : open.choices.find((c) => c.progression === shelf.progression && c.choice === shelf.choice)?.count ?? 0)
     const trained = w.creature(id).progressions.flatMap((p) => content.progression(p.id).skills)
     const ranks = Object.values(up.skills ?? {}).reduce((sum, n) => sum + n, 0)
+    const nameOfBook = (book: string) => (content.has(book) ? content.progression(book).name : book)
+    /** What somebody writes into their book with this level. */
+    const written: SpellGroup[] = spellbooks(w, id).filter((b) => b.casting.written).flatMap((book): SpellGroup[] => {
+      const mine = up.spells?.[book.id]?.known ?? []
+      const room = mine.length + (open.spells.find((s) => s.book === book.id && s.upTo)?.count ?? 0)
+      if (room === 0) return []
+      const has = writtenIn(w, id, book)
+      const rows = listOf(w, book).filter((s) => s.level > 0 && (mine.includes(s.spell) || !has.includes(s.spell))).reverse()
+        .map(({ spell, level: at }): Row => ({ id: spell, name: `${content.action(spell).name} (level ${at})`, text: content.action(spell).text ?? '', had: 0, now: mine.includes(spell) ? 1 : 0, most: 1 }))
+      return [{ book: book.id, name: nameOfBook(book.id), kind: 'known', level: highestSlot(book), upTo: true, room, rows }]
+    })
     const spells: SpellGroup[] = spellbooks(w, id).flatMap((book) => (book.knows ?? book.slots).flatMap((_, slot): SpellGroup[] => {
       const kind = book.knows ? 'known' : 'prepared'
       const plan = up.spells?.[book.id]
       const mine = kind === 'known' ? (plan?.known ?? []).filter((s) => spellLevelIn(w, book, s) === slot) : (plan?.prepared ?? []).filter((p) => p.level === slot).map((p) => p.spell)
-      const left = open.spells.find((s) => s.book === book.id && s.kind === kind && s.level === slot)?.count ?? 0
+      const left = open.spells.find((s) => s.book === book.id && s.kind === kind && s.level === slot && !s.upTo)?.count ?? 0
       if (mine.length + left === 0) return []
       const books = w.creature(id).spellbooks[book.id]
+      const offered = kind === 'known' ? null : new Set(preparable(w, id, book).map((s) => s.spell))
       // A cantrip is free anyway, so it does not belong into a slot that costs something.
       const rows = content.ofKind('action').flatMap((a) => {
         const at = a.spell ? spellLevelIn(w, book, a.id) : null
-        if (at === null || (kind === 'known' ? at !== slot : at > slot || (at === 0) !== (slot === 0))) return []
+        if (at === null || offered?.has(a.id) === false || (kind === 'known' ? at !== slot : at > slot || (at === 0) !== (slot === 0))) return []
         const now = mine.filter((s) => s === a.id).length
         const all = kind === 'known' ? (books?.known ?? []).filter((s) => s === a.id).length : (books?.prepared ?? []).filter((p) => p.spell === a.id && p.level === slot).length
         return [{ at, row: { id: a.id, name: a.name, text: a.text ?? '', had: all - now, now, most: kind === 'known' ? 1 - (all - now) : now + left } }]
       }).sort((a, b) => b.at - a.at || (a.row.name < b.row.name ? -1 : 1)).map((r) => r.row)
-      return [{ book: book.id, name: content.has(book.id) ? content.progression(book.id).name : book.id, kind, level: slot, room: mine.length + left, rows }]
+      return [{ book: book.id, name: nameOfBook(book.id), kind, level: slot, room: mine.length + left, rows }]
     }))
     return {
-      progress, classes, open, problem, spells,
+      progress, classes, open, problem, spells: [...written, ...spells],
       raises: { room: (up.raise?.length ?? 0) + open.raises, rows: ABILITIES.filter((a) => creature.scores[a] !== null).map((a) => { const now = up.raise?.filter((r) => r === a).length ?? 0; return { id: a, name: a.toUpperCase(), text: '', had: look(state, content, (o) => o.stat(id, `score.${a}`).total), now, most: now + open.raises } }) },
       picks: shelves.map((shelf) => ({ shelf, room: room(shelf), picked: picksOf(up, shelf), options: featureOptions(w, id, shelf) })),
       skills: { room: ranks + open.skills, rows: ranks + open.skills === 0 ? [] : content.ofKind('skill').map((s): Row => ({ id: s.id, name: s.name, text: s.text ?? '', had: had[s.id]!, now: up.skills?.[s.id] ?? 0, most: Math.max(0, level - had[s.id]!), own: trained.some((name) => content.skillNames(s.id).includes(name)) })).sort((a, b) => Number(b.had > 0) - Number(a.had > 0) || Number(b.own) - Number(a.own) || (a.name < b.name ? -1 : 1)) },

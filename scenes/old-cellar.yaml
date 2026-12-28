@@ -22,7 +22,7 @@ props:
   - { asset: prop.pillar, at: [5.5, 7.5] }
 difficult: ["11,2", "12,2", "11,3", "12,3", "7,9", "7,10"]
 objects:
-  - { key: chest, kind: chest, at: [15.5, 12.5], turn: 180, items: [{ item: item.dagger, masterwork: true }], money: 34 }
+  - { key: chest, kind: chest, at: [15.5, 12.5], turn: 180, items: [{ item: item.dagger, masterwork: true }, { item: item.scroll-of-lightning-bolt }, { item: item.wand-of-cure-light-wounds, charges: 8 }], money: 34 }
 passages:
   - { key: down, name: Down to the cave lake, at: [16.5, 10], to: cave-lake }
 creatures:

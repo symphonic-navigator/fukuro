@@ -19,7 +19,7 @@ export const SAVE_NAMES: Record<string, string> = { fort: 'Fortitude', ref: 'Ref
 
 export function describe(event: GameEvent, state: GameState, content: Content): LogLine | null {
   const name = (id: string): string => state.creatures[id]?.name ?? id
-  const what = (id: string): string => (content.has(id) ? content.all().find((d) => d.id === id)!.name : checkKind(content, id)?.name ?? id)
+  const what = (id: string): string => (content.has(id) ? content.all().find((d) => d.id === id)!.name : checkKind(content, id)?.name ?? (id === 'caster-level' ? 'Caster level' : id))
   const itemName = (id: string): string => state.items[id] ? (state.items[id].name ?? content.item(state.items[id].base).name) : 'an item'
   /** What hurts a hero is bad news, what hurts a monster is good news. */
   const hurts = (id: string): LogLine['tone'] => (state.creatures[id]?.side === 'heroes' ? 'bad' : 'good')
@@ -90,7 +90,7 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
       return line('turn', `${name(event.who)} ${event.change === 'begun' ? 'begins' : 'goes on with'} ${deed}${event.of > 1 ? ` (${event.of - event.left} of ${event.of} rounds)` : ', which takes a round'}.`)
     }
     case 'zone': return line('quiet', event.gone ? `${event.name} is gone.` : `${event.name} covers ${event.squares.length} squares.`)
-    case 'item': return event.creature === null ? null : line('quiet', `${name(event.creature)}: ${itemName(event.item)} ${event.change.replace('-', ' ')}.`)
+    case 'item': return event.creature === null ? null : line('quiet', `${name(event.creature)}: ${event.name ?? itemName(event.item)} ${event.change === 'silent' ? 'stays silent, and is not used up' : event.change.replace('-', ' ')}${event.left ? `, ${event.left} ${event.left === 1 ? 'charge' : 'charges'} left` : ''}.`)
     case 'joined': return event.who === event.by ? null : line('plain', `${name(event.who)} appears.`)
     case 'begs': return line('quiet', event.granted ? `${name(event.who)} begs for mercy, and is spared.` : `${name(event.who)} begs for mercy in vain.`)
     case 'left': return line('quiet', event.how === 'escaped' ? `${name(event.who)} gets away.` : event.how === 'spared' ? `${name(event.who)} drops everything and leaves.` : `${name(event.who)} is gone.`)
@@ -100,6 +100,8 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     }
     case 'initiative': return line('quiet', `Initiative: ${event.order.map((e) => `${name(e.creature)} ${e.initiative}`).join(', ')}.`)
     case 'combat-ended': return line('turn', event.outcome === 'fled' ? 'The party has got away.' : event.outcome === 'parted' ? 'The fight is over. They have lost sight of each other.' : `The fight is over. ${event.winner === 'nobody' ? 'Nobody is left standing.' : `${capital(sideName(event.winner))} win.`}`)
+    case 'prepared': return line('quiet', `${name(event.who)} prepares other spells${event.waits > 0 ? `. ${event.waits === 1 ? 'One slot waits' : `${event.waits} slots wait`} for the next night` : ''}.`)
+    case 'copied': return line('good', `${name(event.who)} copies ${what(event.spell)} into the spellbook.`)
     case 'rested': return line('good', `${event.who.map(name).join(', ')} slept for eight hours.`)
     case 'experience': return line(event.reached === null ? 'quiet' : 'good', `${name(event.who)} gains ${event.amount} experience.${event.reached === null ? '' : ` Level ${event.reached} is within reach.`}`)
     case 'level': return line('good', `${name(event.who)} reaches level ${event.level}: ${what(event.into)}.`)

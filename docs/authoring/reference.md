@@ -180,6 +180,7 @@ Use them as `rule:` with `set:` or `add:`.
 |---|---|---|
 | `can-act` | true | False: no actions at all (paralysed, asleep, stunned). |
 | `can-attack` | true | False: no attacks. |
+| `prepares-anytime` | false | True: spells that are prepared anew are ready at once, also after the first spell of the day. Slots that are used stay used. Tags: the class. |
 | `can-cast` | true | False: no spells. |
 | `holds-weapons` | true | False: weapons in hand do not count, only natural attacks (a transformed body). |
 | `can-move` | true | False: stuck in place. |

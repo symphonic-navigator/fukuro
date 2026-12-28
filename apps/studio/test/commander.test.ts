@@ -192,6 +192,17 @@ test('a ray knows its chance too', async () => {
   expect(hint.lines).toContain(`Touch attack +${bonus} against AC 10`)
   expect(hint.chance).toBe(Math.min(95, (21 - (10 - bonus)) * 5))
 })
+test('a scroll is aimed like a spell, and says how likely it is to work', async () => {
+  const iselin = hero('wizard', 1)
+  const { session, commander } = await table('iselin', [{ hero: { ...iselin, equipment: [...iselin.equipment!, { item: 'item.scroll-of-fireball' }] }, at: [3, 3] }, { monster: 'creature.orc', at: [12, 3] }])
+  commander.arm({ kind: 'device', base: 'item.scroll-of-fireball' })
+  commander.point(at(12.5, 3.5, 'orc'))
+  expect(commander.hint()!.lines ?? commander.hint()).toContain('80% to make it work')
+  expect(commander.intent(at(12.5, 3.5, 'orc'))).toMatchObject({ command: { type: 'use-item', actor: 'iselin' } })
+  commander.click(at(12.5, 3.5, 'orc'))
+  await settled()
+  expect(session.snapshot.log.map((l) => l.text).join('\n')).toMatch(/Scroll of Fireball (used up|stays silent)/)
+})
 
 const armed = (commander: Commander, who: string, name: string) => { const ability = commander.kitOf(who).find((a) => a.name === name)!; commander.use(ability.shortcut); return ability }
 const CRYPT: Omit<SceneCreature, 'key'>[] = [{ hero: hero('cleric', 3), at: [5, 5] }, { hero: hero('fighter', 3), at: [5, 6] }, { monster: 'creature.skeleton', at: [6, 5] }, { monster: 'creature.orc', at: [4, 4] }]

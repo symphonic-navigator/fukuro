@@ -45,3 +45,10 @@ describe('ways to begin', () => {
     expect(Object.keys(spec.skills!)).toHaveLength(7)
   })
 })
+it('a new wizard writes 3 spells and the bonus of Intelligence, and prepares only what is written', () => {
+  const book = (int: number) => makeHero(content, kind('wizard'), { ...human, scores: { ...kind('wizard').scores, int } }).spec.spells!['class.wizard']!
+  // 14 and the 2 of a human: a bonus of 3.
+  expect(book(14).known).toHaveLength(6)
+  expect(book(8).known).toHaveLength(3)
+  for (const int of [8, 12, 18]) for (const p of book(int).prepared!) if (p.level > 0) expect(book(int).known).toContain(p.spell)
+})
