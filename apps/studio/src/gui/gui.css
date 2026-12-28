@@ -213,7 +213,7 @@
 @media (hover: hover) { .level-card:not([data-off]) > button:hover, .level-steps button:hover:not(:disabled), .g-level-way:hover { background: color-mix(in srgb, var(--glow, #ffcf7a) 18%, transparent) } }
 
 /* ---- what the gear, the trade and the fight have besides ---- */
-.g-body > .below { grid-row: 5; grid-column: 2; justify-self: start } .g-body:has(> .below) { --ui-item: calc(4 * var(--u)); grid-template-rows: repeat(5, calc(4 * var(--u))) }
+.g-body { grid-auto-rows: var(--ui-item, calc(4.5 * var(--u))) } .g-body > .below { grid-row: 5; grid-column: 2; justify-self: start; display: flex; flex-wrap: wrap; gap: calc(0.5 * var(--u)) } .g-body:has(> .below) { --ui-item: calc(4 * var(--u)); grid-template-rows: repeat(5, calc(4 * var(--u))) }
 .g-sums { display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(0.2 * var(--u)) calc(1.4 * var(--u)); padding: calc(0.5 * var(--u)) calc(0.3 * var(--u)) 0; color: var(--soft) } .g-sums b { color: var(--text); font-size: calc(1.15 * var(--u)) }
 .g-arming { display: flex; flex-wrap: wrap; align-items: center; gap: calc(0.6 * var(--u)); margin-top: calc(0.3 * var(--u)) } .g-arming b { color: var(--lamp) }
 .g-side { position: absolute; z-index: 5; right: calc(calc(1 * var(--u)) + var(--g-right)); top: calc(var(--g-top, 0px) + calc(1 * var(--u))); bottom: calc(calc(12 * var(--u)) + var(--g-bottom)); width: min(calc(24 * var(--u)), 92vw); padding: calc(0.7 * var(--u)) calc(1 * var(--u)) calc(1 * var(--u)); display: flex; flex-direction: column; gap: calc(0.6 * var(--u)) } .g-tabs .narrow { flex: none; width: calc(2.6 * var(--u)); font-size: calc(1.5 * var(--u)) }

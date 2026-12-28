@@ -6,7 +6,7 @@ import type { Book, DamagePart } from './moments.ts'
 import type { EventOf } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
 import { hurtThings, operate, operateProblem, pendingWork } from './fixtures.ts'
-import { DAMAGE_TYPES, type Action, type Cost, type Json } from './schema.ts'
+import { type Action, type Cost, type Json } from './schema.ts'
 import { breakPeace } from './sides.ts'
 import * as space from './space.ts'
 import type { Point } from './state.ts'
@@ -159,7 +159,7 @@ export function perform(w: World, p: Performance): void {
     if (w.creature(target).dead && !action.tags.includes('targets-dead')) continue
     if (action.spell?.resistance && !resisted.has(target)) resisted.set(target, resists(w, p, target, tags))
     if (resisted.get(target)) continue
-    const immuneTo = tags.find((tag) => !(DAMAGE_TYPES as readonly string[]).includes(tag) && w.rule(target, `immune.${tag}`))
+    const immuneTo = tags.find((tag) => !w.content.has(`damage-type.${tag}`) && w.rule(target, `immune.${tag}`))
     if (immuneTo) {
       w.log({ type: 'immune', target, to: immuneTo })
       continue
@@ -294,7 +294,7 @@ export function previewResistance(w: World, p: Pick<Performance, 'actor' | 'acti
   return { resistance, passes: resistance === 0 ? 1 : Math.max(0, Math.min(20, 21 + bonus - resistance)) / 20 }
 }
 /** What keeps an action from doing anything to this one, such as "fire", or null. */
-export const immunityTo = (w: World, action: Action, target: string): string | null => tagsOf(action).find((tag) => !(DAMAGE_TYPES as readonly string[]).includes(tag) && w.rule(target, `immune.${tag}`)) ?? null
+export const immunityTo = (w: World, action: Action, target: string): string | null => tagsOf(action).find((tag) => !w.content.has(`damage-type.${tag}`) && w.rule(target, `immune.${tag}`)) ?? null
 /** What an action does to somebody in the end, and the damage type or tag that decides it, if it is their nature that turns it around. */
 export interface Outcome { does: 'harms' | 'helps' | 'nothing'; why: string | null }
 /** Healing harms the undead, and fire helps whoever it heals: who is a sensible target follows from what a creature is, never from a list. */

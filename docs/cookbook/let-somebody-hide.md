@@ -11,7 +11,7 @@ Use this for scenes in which one can sneak: lamps, dark corners, ambushes.
 
 ## Steps
 
-1. Say how bright it is away from all lamps: `light: dark`, `dim`, `normal` or `bright`. Without it the mood decides.
+1. Say how bright it is away from all lamps: `light: dark`, `dim`, `normal` or `bright`. Without it the mood decides. For a mood of your own: [add-to-the-lists.md](add-to-the-lists.md).
 
 2. Put down lamps. Everything with a light in the picture is a light for the rules, too: as far as its picture shines it is bright enough to see, and as far again one step brighter than without it.
 

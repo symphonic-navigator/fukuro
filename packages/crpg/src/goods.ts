@@ -96,10 +96,17 @@ export function sortStacks<T extends Stack>(stacks: readonly T[], by: Sort, turn
 /** Which categories have something in them. The others are shown grey. */
 export const filled = (stacks: readonly Stack[]): Set<Category> => new Set(stacks.map((s) => s.category))
 
-/** Copper pieces in words, such as "12 gp 5 sp". */
-export function coins(copper: number): string {
-  const parts = [[Math.floor(copper / 100), 'gp'], [Math.floor(copper / 10) % 10, 'sp'], [copper % 10, 'cp']] as const
-  return parts.filter(([n]) => n > 0).map(([n, coin]) => `${n.toLocaleString('en')} ${coin}`).join(' ') || '0 gp'
+/** Money in words, such as "12 gp 5 sp", in the coins of the game. What is smaller than its smallest coin counts as one of those. */
+export function coins(money: number, { coins: known }: Pick<Content, 'coins'>): string {
+  const smallest = known.at(-1)
+  if (!smallest) return money.toLocaleString('en')
+  let left = Math.ceil(money / smallest.worth) * smallest.worth
+  const parts = known.flatMap(({ short, worth }) => {
+    const n = Math.floor(left / worth)
+    left -= n * worth
+    return n > 0 ? [`${n.toLocaleString('en')} ${short}`] : []
+  })
+  return parts.join(' ') || `0 ${known[0]!.short}`
 }
 
 // ---- how much fits ----

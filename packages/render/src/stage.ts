@@ -37,15 +37,6 @@ export interface StageOptions { quality?: QualityChoice; upscale?: boolean; /** 
   /** The stage that was lost. The new one takes over its camera and whom that follows. */
   after?: Stage | null }
 
-const MOODS: Record<Mood, { sky: string; ground: string; ambient: number; sun: string; sunLevel: number; sunFrom: [number, number, number]; fog: string; lamps: number; exposure: number }> = {
-  cellar: { sky: '#7f95c4', ground: '#33291f', ambient: 0.75, sun: '#9fb6e6', sunLevel: 0.9, sunFrom: [-7, 16, 5], fog: '#0a0c12', lamps: 1, exposure: 1.15 },
-  night: { sky: '#5b78b8', ground: '#1c2420', ambient: 0.6, sun: '#a9c3ff', sunLevel: 1.3, sunFrom: [-10, 13, -6], fog: '#080d18', lamps: 1, exposure: 1.1 },
-  dusk: { sky: '#8d9cc8', ground: '#3b342f', ambient: 0.7, sun: '#ffb283', sunLevel: 0.8, sunFrom: [-12, 7, 5], fog: '#2c3442', lamps: 1, exposure: 1.15 },
-  cave: { sky: '#6f86c4', ground: '#2a3448', ambient: 0.75, sun: '#8fa8e8', sunLevel: 0.35, sunFrom: [-4, 16, 5], fog: '#000000', lamps: 1, exposure: 1.5 },
-  tavern: { sky: '#8f7f86', ground: '#5a3a24', ambient: 0.62, sun: '#8fb0ff', sunLevel: 0.4, sunFrom: [-4, 11, -9], fog: '#050403', lamps: 1, exposure: 1.25 },
-  inferno: { sky: '#8a5a58', ground: '#ff5a22', ambient: 0.6, sun: '#ff9a63', sunLevel: 0.45, sunFrom: [-5, 14, 7], fog: '#070202', lamps: 1, exposure: 1.3 },
-  day: { sky: '#bcd6ff', ground: '#6b5f45', ambient: 1.3, sun: '#ffe9c4', sunLevel: 3.6, sunFrom: [9, 15, 6], fog: '#a9bfd8', lamps: 0.25, exposure: 0.85 },
-}
 /** What each level spends. `scale` is pixels drawn per pixel shown, at most what the screen has. With FSR 1 the canvas gets at least one
  *  pixel per pixel, and the scene is drawn at the share `upscale` of it on each side. `corners` is the same for soft corners.
  *  `every` is how many pictures a shadow of the sun serves, while somebody in the picture moves and while nobody does. `slim`: colors with half the bytes. */
@@ -115,7 +106,7 @@ export class Stage {
   /** Every lamp of the scene. Only the nearest have a light. */
   #allLamps: { x: number; y: number; info: LampInfo }[] = []
   /** Where the sun throws shadows, and how high the scene is there. */
-  #sunny: { now: Round | null; whole: Round; top: number; from: [number, number, number] } = { now: null, whole: { x: 0, y: 0, reach: 1 }, top: 0, from: [0, 1, 0] }
+  #sunny: { now: Round | null; whole: Round; top: number; from: readonly [number, number, number] } = { now: null, whole: { x: 0, y: 0, reach: 1 }, top: 0, from: [0, 1, 0] }
   #actors = new Map<string, Actor>()
   /** The camera goes along with whoever has the turn. */
   follow = true
@@ -271,7 +262,7 @@ export class Stage {
   #host(dt: number, now: number): void {
     for (const guest of [...this.#guests]) guest.step(dt, now)
     const { house, shake, flash } = together(this.#guests)
-    const mood = this.#view ? MOODS[this.#view.mood] : null
+    const mood = this.#view?.mood ?? null
     if (mood && (house !== 1 || this.#house !== 1)) {
       this.#sun.intensity = mood.sunLevel * house
       this.#sky.intensity = mood.ambient * house
@@ -302,7 +293,7 @@ export class Stage {
   setScene(view: SceneView): void {
     const fresh = !this.#view || this.#view.size[0] !== view.size[0] || this.#view.size[1] !== view.size[1]
     this.#view = structuredClone(view)
-    const mood = MOODS[view.mood]
+    const { mood } = view
     this.#remember()
     for (const child of [...this.#world.children]) disposeAll(child)
     this.#shade.all = true
@@ -321,7 +312,7 @@ export class Stage {
     this.#sky.groundColor.set(mood.ground)
     this.#sky.intensity = mood.ambient
     this.#setSun(mood, width, height)
-    this.#setEnvironment(view.mood)
+    this.#setEnvironment(mood)
 
     this.#setLand(view.land)
     this.setParts(view.parts ?? {})
@@ -917,7 +908,7 @@ export class Stage {
     const { active, marked } = this.#overlays
     for (const [id, actor] of this.#actors) actor.highlight(id === active, marked?.includes(id) ?? false, id === this.#hovered)
   }
-  #setSun(mood: (typeof MOODS)[Mood], width: number, height: number): void {
+  #setSun(mood: Mood, width: number, height: number): void {
     const reach = Math.hypot(width, height) / 2 + 2
     this.#sun.color.set(mood.sun)
     this.#sun.intensity = mood.sunLevel
@@ -981,13 +972,13 @@ export class Stage {
     })
   }
   /** A small room of glowing panels, so that metal has something to reflect. */
-  #setEnvironment(name: Mood): void {
-    const known = this.#rooms.get(name) ?? this.#makeRoom(MOODS[name])
-    this.#rooms.set(name, known)
+  #setEnvironment(mood: Mood): void {
+    const known = this.#rooms.get(mood) ?? this.#makeRoom(mood)
+    this.#rooms.set(mood, known)
     this.#scene.environment = known.texture
     this.#scene.environmentIntensity = 0.45
   }
-  #makeRoom(mood: (typeof MOODS)[Mood]): RenderTarget {
+  #makeRoom(mood: Mood): RenderTarget {
     const room = new Scene()
     const panel = (color: string, level: number, x: number, y: number, z: number, size: number) => {
       const material = new MeshBasicNodeMaterial({ side: 2 })
@@ -1209,7 +1200,7 @@ export class Stage {
       actor.light(this.#land?.asset)
     }
     this.#host(dt, now)
-    const level = (this.#view ? MOODS[this.#view.mood].lamps : 1) * this.#house
+    const level = (this.#view?.mood.lamps ?? 1) * this.#house
     this.#moveLamps(dt)
     for (const { light, info, phase, share } of this.#lamps) {
       const flicker = Math.sin(now * 9 + phase) * 0.5 + Math.sin(now * 17.3 + phase * 2) * 0.3 + Math.sin(now * 4.1 + phase) * 0.4

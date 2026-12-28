@@ -2,8 +2,6 @@ import { disturbCast } from './actions.ts'
 import type { DamagePart } from './moments.ts'
 import type { Query, World } from './world.ts'
 
-const PHYSICAL = new Set(['slashing', 'piercing', 'bludgeoning'])
-
 /** What a weapon counts as when it meets damage reduction. */
 export function weaponTraits(w: World, weapon: string | null, source: string): string[] {
   if (!weapon) return []
@@ -62,7 +60,7 @@ export function dealDamage(w: World, options: { target: string; source: string; 
     if (part.precision && w.rule(target, 'precision-immune')) return { part, types, taken: 0, note: 'no vital spots' }
     if (fate === 'immune') return { part, types, taken: 0, note: 'immune' }
     if (incorporeal && part.type !== 'force') {
-      const mundane = PHYSICAL.has(part.type) && !bypass.includes('magic') && !tags.includes('spell')
+      const mundane = w.content.isPhysical(part.type) && !bypass.includes('magic') && !tags.includes('spell')
       taken = mundane ? 0 : Math.floor(taken / 2)
       note = 'incorporeal'
     }
@@ -70,7 +68,7 @@ export function dealDamage(w: World, options: { target: string; source: string; 
       taken = Math.floor(taken * 1.5)
       note = 'vulnerable'
     }
-    if (!PHYSICAL.has(part.type) && !ignoresResistance) {
+    if (!w.content.isPhysical(part.type) && !ignoresResistance) {
       const left = resisted.get(part.type) ?? highest(w, target, `resist.${part.type}`)
       const stopped = Math.min(left, taken)
       resisted.set(part.type, left - stopped)
@@ -81,7 +79,7 @@ export function dealDamage(w: World, options: { target: string; source: string; 
   })
 
   // Damage reduction works on the physical damage of the whole attack; only the best one counts.
-  const physical = rows.filter((row) => PHYSICAL.has(row.part.type) && row.taken > 0)
+  const physical = rows.filter((row) => w.content.isPhysical(row.part.type) && row.taken > 0)
   if (physical.length > 0 && !tags.includes('spell') && !w.rule(source, 'ignores-reduction', attack)) {
     const attackTypes = new Set(physical.flatMap((row) => row.types as string[]))
     let reduction = 0

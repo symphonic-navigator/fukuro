@@ -27,8 +27,8 @@ Use this when your game wants a longsword that costs more, a class with another 
 
    A list without `add` or `drop` is replaced as a whole.
 2. Say something anew with the same `id` and a complete definition. Nothing of the old one is left.
-3. Leave something out in `game.yaml`: `without: [skill.appraise, leaning.law-and-chaos]`. The check names everything that still asks for it.
-4. Begin with nothing: `base: nothing` in `game.yaml`. Only the mechanism is left, and `content` brings every class, skill and weapon. [`other-game`](../../apps/studio/test/other-game/game.yaml) is such a game. Without the line it is `base: rules`, everything from the rulebook.
+3. Leave something out in `game.yaml`: `without: [skill.appraise, leaning.law-and-chaos]`. `school.*` stands for all of a kind. The check names everything that still asks for it.
+4. Begin with nothing: `base: nothing` in `game.yaml`. Only the mechanism is left, with the [lists](add-to-the-lists.md) of slots, kinds of damage, schools, coins and light, and `content` brings every class, skill and weapon. [`other-game`](../../apps/studio/test/other-game/game.yaml) is such a game. Without the line it is `base: rules`, everything from the rulebook.
 5. Look at who covers whom.
 
    ```sh

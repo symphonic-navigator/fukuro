@@ -1,7 +1,7 @@
 // The whole game as plain JSON. Definitions are referenced by id, handlers never appear here.
 import { z } from 'zod'
 import { DiceState, seededDice } from './dice.ts'
-import { ABILITIES, ALIGNMENTS, EndsSchema, PASSIVE, PRONOUNS, SIZES, SLOTS, type Json } from './schema.ts'
+import { ABILITIES, ALIGNMENTS, EndsSchema, PASSIVE, PRONOUNS, SIZES, type Json } from './schema.ts'
 
 export const FORMAT_VERSION = 4
 
@@ -81,7 +81,7 @@ export const ItemStateSchema = z.strictObject({
   /** How often it can still be used. Without it: as often as a new one. */
   charges: z.number().int().optional(),
   where: z.discriminatedUnion('at', [
-    z.strictObject({ at: z.literal('worn'), creature: z.string(), slot: z.enum(SLOTS) }),
+    z.strictObject({ at: z.literal('worn'), creature: z.string(), slot: z.string() }),
     z.strictObject({ at: z.literal('carried'), creature: z.string() }),
     z.strictObject({ at: z.literal('ground'), point: PointSchema.nullable() }),
     /** In a container, such as the bag of the party. */

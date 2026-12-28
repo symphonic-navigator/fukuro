@@ -6,7 +6,7 @@ import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo }
 import {
   ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type Feature,
   type Item, type Kind, type KindDef, type Leaning, type Listener, type Progression, type Skill, type MeaningDef, type TraitDef, type When,
-  DAMAGE_TYPES, PatternSchema, SCHOOLS, type Pattern,
+  PatternSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type SchoolDef, type CoinDef, type MoodDef,
 } from './schema.ts'
 import { ExperienceSchema, type Experience, type ExperienceSettings } from './experience.ts'
 import { lay, type Written } from './layers.ts'
@@ -94,6 +94,15 @@ export interface Content {
   trait(id: string): TraitDef
   meaning(id: string): MeaningDef
   leaning(id: string): Leaning
+  readonly slots: readonly SlotDef[]
+  /** The most valuable first. */
+  readonly coins: readonly CoinDef[]
+  /** By its bare name, such as "fire". */
+  isPhysical(damageType: string): boolean
+  damageType(name: string): DamageTypeDef | undefined
+  school(name: string): SchoolDef | undefined
+  /** The light of a scene by its bare name, such as "cellar". */
+  mood(name: string): MoodDef | undefined
   readonly leanings: readonly Leaning[]
   /** The skill that counts under this name ("climb" or "skill.climb"): itself or the one that replaces it. Null if this game does without it. */
   skill(name: string): Skill | null
@@ -105,7 +114,7 @@ export interface Content {
   kin(id: string): readonly string[]
 }
 export type DefinitionOf<K extends Kind> = K extends 'feature' ? Feature : K extends 'action' ? Action : K extends 'item' ? Item
-  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'meaning' ? MeaningDef : CreatureDef
+  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'meaning' ? MeaningDef : CreatureDef
 
 export class ContentError extends Error {
   readonly issues: Issue[]
@@ -306,7 +315,7 @@ interface Names { resources: Set<string>; tags: Set<string>; states: Map<string,
 /** Names that content makes up itself and uses in other places. */
 function gatherNames(definitions: Map<string, Definition>, skillIds: Set<string>): Names {
   const resources = new Set<string>()
-  const tags = new Set([...Object.keys(TAGS), ...DAMAGE_TYPES, ...SCHOOLS, ...ABILITIES.map((a) => `ability-check.${a}`), ...skillIds])
+  const tags = new Set([...Object.keys(TAGS), ...[...definitions.keys()].filter((id) => kindOf(id) === 'damage-type' || kindOf(id) === 'school').map(bareId), ...ABILITIES.map((a) => `ability-check.${a}`), ...skillIds])
   const states = new Map<string, Set<string>>()
   const addState = (id: string, keys: string[]) => keys.forEach((key) => states.set(id, (states.get(id) ?? new Set()).add(key)))
   for (const definition of definitions.values()) {
@@ -389,6 +398,12 @@ function checkMeaning(
     report(path, `there is no stat "${name}"${guess ? `, did you mean "${guess}"?` : ''}`)
   }
 
+  /** One of the lists of the game, by its bare name. */
+  const listed = (kind: Kind, name: string, path: string, what: string) => {
+    if (!known.definitions.has(`${kind}.${name}`)) oneOf(name, new Set([...known.definitions.keys()].filter((id) => kindOf(id) === kind).map(bareId)), path, what)
+  }
+  const attacks = (list: readonly NaturalAttack[]) => list.forEach((a, i) => a.types.forEach((type) => listed('damage-type', type, `attacks.${i}.types`, 'damage type')))
+
   const listenersOf = (on: Partial<Record<string, Listener | Listener[]>>) => {
     for (const [moment, listeners] of Object.entries(on)) {
       if (!listeners) continue
@@ -448,6 +463,7 @@ function checkMeaning(
         const lent = known.definitions.get(feature.aura.feature)
         if (lent && 'rules' in lent && (lent as Feature).rules.some((r) => r.rule === 'control')) report('aura.feature', `an aura cannot take over anybody. Let "${feature.aura.feature}" be applied, for example at round.started`)
       }
+      attacks(feature.attacks)
       listenersOf(feature.on)
       break
     }
@@ -457,6 +473,8 @@ function checkMeaning(
       break
     case 'creature':
       Object.keys((definition as CreatureDef).skills).forEach((name) => oneOf(name, known.skills, `skills.${name}`, 'skill'))
+      attacks((definition as CreatureDef).attacks);
+      (definition as CreatureDef).equipment.forEach((it, i) => { if (it.slot !== undefined) listed('slot', it.slot, `equipment.${i}.slot`, 'slot') })
       noCircle('these creatures are versions of each other, in a circle')
       break
     case 'kind':
@@ -485,7 +503,8 @@ function checkMeaning(
       value(action.target.count, 'target.count')
       value(action.shots, 'shots')
       value(action.save?.dc, 'save.dc')
-      action.damage.forEach((d, i) => { value(d.times, `damage.${i}.times`); value(d.bonus, `damage.${i}.bonus`) })
+      if (action.spell) listed('school', action.spell.school, 'spell.school', 'school')
+      action.damage.forEach((d, i) => { listed('damage-type', d.type, `damage.${i}.type`, 'damage type'); value(d.times, `damage.${i}.times`); value(d.bonus, `damage.${i}.bonus`) })
       value(action.heal?.times, 'heal.times')
       value(action.heal?.bonus, 'heal.bonus')
       value(action.worth, 'worth')
@@ -497,6 +516,9 @@ function checkMeaning(
     }
     case 'item': {
       const item = definition as Item
+      const places = [...known.definitions.values()].filter((d) => kindOf(d.id) === 'slot').flatMap((d) => (d as SlotDef).takes ?? [bareId(d.id)])
+      if (item.slot !== 'none') oneOf(item.slot, new Set([...places, 'none']), 'slot', 'slot that takes')
+      item.weapon?.types.forEach((type) => listed('damage-type', type, 'weapon.types', 'damage type'))
       if (item.slot === 'weapon' && !item.weapon) report('weapon', 'a weapon needs its weapon values')
       if (item.reader?.skill !== undefined) oneOf(bareSkill(item.reader.skill), known.skills, 'reader.skill', 'skill')
       if ((item.reader || item.teaches) && (!item.use || !(known.definitions.get(item.use) as Action | undefined)?.spell)) report('use', 'only a spell can be read or taught')
@@ -540,6 +562,9 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
     for (const tag of definition.tags) byTag.set(tag, [...(byTag.get(tag) ?? []), definition as Feature])
   }
   const leanings = [...definitions.values()].filter((d) => kindOf(d.id) === 'leaning') as Leaning[]
+  const slots = [...definitions.values()].filter((d) => kindOf(d.id) === 'slot') as SlotDef[]
+  const coins = ([...definitions.values()].filter((d) => kindOf(d.id) === 'coin') as CoinDef[]).sort((a, b) => b.worth - a.worth)
+  const physical = new Set([...definitions.values()].filter((d) => kindOf(d.id) === 'damage-type' && (d as DamageTypeDef).physical).map((d) => bareId(d.id)))
   const names = new Map<string, string[]>()
   for (const id of definitions.keys()) if (kindOf(id) === 'skill') names.set(id, [bareSkill(id)])
   for (const [old, id] of replaced) names.get(id)!.push(bareSkill(old))
@@ -565,7 +590,11 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
     trait: (id) => get(id, 'trait') as TraitDef,
     meaning: (id) => get(id, 'meaning') as MeaningDef,
     leaning: (id) => get(id, 'leaning') as Leaning,
-    leanings,
+    leanings, slots, coins,
+    isPhysical: (type) => physical.has(type),
+    damageType: (name) => definitions.get(`damage-type.${name}`) as DamageTypeDef | undefined,
+    school: (name) => definitions.get(`school.${name}`) as SchoolDef | undefined,
+    mood: (name) => definitions.get(`mood.${name}`) as MoodDef | undefined,
     skill(name) {
       const id = name.startsWith('skill.') ? name : `skill.${name}`
       return (definitions.get(replaced.get(id) ?? id) as Skill | undefined) ?? null

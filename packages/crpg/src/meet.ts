@@ -34,7 +34,7 @@ export function lightOf(world: StoryWorld, { scene, ground, content }: RunDeps):
     const feet = world.game.creatures[id] ? Number(w.rule(id, 'sheds-light')) : 0
     return feet > 0 ? [{ at, feet }] : []
   }))
-  return { ...ambientOf(scene), sources: [...lampsOf(ground), ...carried] }
+  return { ...ambientOf(scene, content), sources: [...lampsOf(ground), ...carried] }
 }
 
 // ---- seeing and hearing ----

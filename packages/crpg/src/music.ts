@@ -1,5 +1,6 @@
 // Which music sounds where and when: areas of a scene, lists of tracks, and scripts that choose. Names only; whoever plays
 // the sound looks after the recordings. Nothing in here belongs to the state of the game.
+import type { Content } from '@fukuro/rules'
 import { coverOf, type Area } from '@fukuro/world'
 import { z } from 'zod'
 import { paramFaults, ParamValuesSchema, withDefaults, type Param, type ParamValues } from './params.ts'
@@ -47,14 +48,16 @@ export function musicAreaAt(areas: readonly MusicArea[], { x, y, height = 0 }: {
 }
 
 const DAY = 86400
-/** What time it is. `clock` counts seconds since the game began, and `hour` of the scene says when that was. The first day is 1. */
-export function hourOf(scene: { hour?: number | undefined; mood?: string }, clock: number): { hour: number; day: number } {
-  const time = (scene.hour ?? ({ night: 23, dusk: 19 }[scene.mood ?? ''] ?? 12)) * 3600 + clock
+/** What time it is when a scene begins: what it says itself, or else its light, or else noon. */
+export const beginsAt = (scene: { hour?: number | undefined; mood: string }, content: Pick<Content, 'mood'>): number => scene.hour ?? content.mood(scene.mood)?.hour ?? 12
+/** What time it is. `clock` counts seconds since the game began, and `from` is the hour it was then: see beginsAt(). The first day is 1. */
+export function hourOf(from: number, clock: number): { hour: number; day: number } {
+  const time = from * 3600 + clock
   return { hour: (time % DAY) / 3600, day: Math.floor(time / DAY) + 1 }
 }
 
 export interface MusicSituation {
-  scene: { name: string; hour?: number | undefined; mood?: string; music?: SceneMusic | undefined; 'music-areas': readonly MusicArea[] }
+  scene: { name: string; /** When the game began in it. See beginsAt(). */ hour?: number | undefined; music?: SceneMusic | undefined; 'music-areas': readonly MusicArea[] }
   /** The area the party is in. */
   area: string | null
   /** Seconds since the game began. */
@@ -112,7 +115,7 @@ export function chooseMusic(situation: MusicSituation, scripts: readonly MusicSc
     const script = findScript(choice.script, scripts)
     if (!script) return problem(`There is no music script "${choice.script}".`), null
     try {
-      return script.run({ ...situation, scene: scene.name, ...hourOf(scene, clock), moment, params: withDefaults(script.params, choice.params) })
+      return script.run({ ...situation, scene: scene.name, ...hourOf(scene.hour ?? 12, clock), moment, params: withDefaults(script.params, choice.params) })
     } catch (error) {
       return problem(`The music script "${script.name}" failed: ${(error as Error).message}`), null
     }

@@ -1,0 +1,6 @@
+id: item.steam-lance
+name: Steam Lance
+slot: weapon
+tags: [guns]
+weapon: { training: simple, hands: two, damage: 1d8, types: [steam], crit: [20, 2] }
+price: 120

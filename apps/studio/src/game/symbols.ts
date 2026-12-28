@@ -2,7 +2,7 @@
 import type { Ability } from '@fukuro/crpg'
 import type { Look } from '@fukuro/render'
 import { growsOn, leanOf, shareOf, type Action, type Content, type GameState, type World } from '@fukuro/rules'
-import type { Face, GlyphName, Mark } from '@fukuro/ui'
+import { isGlyph, type Face, type GlyphName, type Mark } from '@fukuro/ui'
 import { ELEMENT_COLORS } from '@fukuro/assets-base'
 import { colorOfAction } from './cues.ts'
 import { lookOf, shapeOf } from './looks.ts'
@@ -23,8 +23,6 @@ const ACTIONS: Record<string, GlyphName> = {
   'action.sleep': 'sleep', 'action.slow': 'snail', 'action.spiritual-weapon': 'spirit', 'action.stabilize': 'drop', 'action.strength-surge': 'fist', 'action.summon-monster-1': 'paw', 'action.wake': 'rise',
   'action.web': 'web',
 }
-const BY_DAMAGE: Record<string, GlyphName> = { fire: 'flame', cold: 'frost', electricity: 'bolt', acid: 'drop', force: 'missiles', negative: 'skull', positive: 'sun' }
-const BY_SCHOOL: Record<string, GlyphName> = { abjuration: 'ward', conjuration: 'star', divination: 'eye', enchantment: 'spiral', evocation: 'ray', illusion: 'mirror', necromancy: 'skull', transmutation: 'grow' }
 const WEAPONS: Record<string, GlyphName> = {
   greatsword: 'greatsword', falchion: 'sword', dagger: 'dagger', greataxe: 'greataxe', axe: 'axe', sword: 'sword', hammer: 'hammer', club: 'mace', mace: 'mace', flail: 'mace', glaive: 'spear', spear: 'spear', staff: 'staff', crossbow: 'crossbow', bow: 'bow', sling: 'sling', 'fishing-rod': 'staff',
 }
@@ -33,9 +31,10 @@ const MOVES: Record<string, GlyphName> = {
 }
 const STEEL = '#e8dcc4', MOVE = '#f0c35a', TACTIC = '#9fbce0', STANCE = '#f09a5e', POTION = '#ff86a5', DEVICE = '#c9b6ff'
 
-export function symbolOfAction(action: Action): Symbol {
-  const guess = action.damage.map((d) => BY_DAMAGE[d.type]).find(Boolean) ?? (action.heal ? 'heal' : BY_SCHOOL[action.spell?.school ?? '']) ?? 'star'
-  return { glyph: ACTIONS[action.id] ?? guess, color: colorOfAction(action) }
+const drawn = (name: string | undefined): GlyphName | undefined => (name !== undefined && isGlyph(name) ? name : undefined)
+export function symbolOfAction(action: Action, content: Content): Symbol {
+  const guess = action.damage.map((d) => drawn(content.damageType(d.type)?.glyph)).find(Boolean) ?? (action.heal ? 'heal' : action.spell && drawn(content.school(action.spell.school)?.glyph)) ?? 'star'
+  return { glyph: ACTIONS[action.id] ?? guess, color: colorOfAction(action, content) }
 }
 export function symbolOf({ shortcut, weapon, on }: Ability, state: GameState, content: Content): Symbol {
   switch (shortcut.kind) {
@@ -47,12 +46,12 @@ export function symbolOf({ shortcut, weapon, on }: Ability, state: GameState, co
     case 'full-attack': return { glyph: shortcut.style.length === 0 ? 'flurry' : /shot|bow/.test(shortcut.style[0]!) ? 'volley' : 'blades', color: STEEL }
     case 'order': return { glyph: MOVES[shortcut.order]!, color: TACTIC }
     case 'delay': return { glyph: 'hourglass', color: TACTIC }
-    case 'device': return { glyph: content.has(shortcut.base) ? symbolOfAction(content.action(content.item(shortcut.base).use!)).glyph : 'scroll', color: DEVICE }
+    case 'device': return { glyph: content.has(shortcut.base) ? symbolOfAction(content.action(content.item(shortcut.base).use!), content).glyph : 'scroll', color: DEVICE }
     case 'potion': return { glyph: 'potion', color: POTION }
     case 'spell': case 'action': {
       const id = shortcut.kind === 'spell' ? shortcut.spell : shortcut.action
       if (!content.has(id)) return { glyph: 'star', color: STEEL }
-      const symbol = symbolOfAction(content.action(id))
+      const symbol = symbolOfAction(content.action(id), content)
       return on === null || shortcut.kind === 'spell' ? symbol : { ...symbol, color: STANCE }
     }
     default: return { glyph: MOVES[shortcut.kind]!, color: MOVE }

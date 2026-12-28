@@ -23,7 +23,7 @@ export function sortOut(state: GameState, content: Content): { lost: string[]; g
     move(aside.items, state.items, id)
     // Something else may be worn there by now, and whoever had it may be gone.
     const { where } = it
-    const taken = where.at === 'worn' && Object.values(state.items).some((o) => o !== it && o.where.at === 'worn' && o.where.creature === where.creature && o.where.slot === where.slot)
+    const taken = where.at === 'worn' && (!known(`slot.${where.slot}`) || Object.values(state.items).some((o) => o !== it && o.where.at === 'worn' && o.where.creature === where.creature && o.where.slot === where.slot))
     if (taken || (where.at === 'in' && !state.containers[where.container]) || (holder !== null && !state.creatures[holder])) it.where = { at: 'in', container: BAG }
   }
   for (const [id, it] of Object.entries(aside.instances)) {
@@ -71,6 +71,8 @@ export function sortOut(state: GameState, content: Content): { lost: string[]; g
     missing.forEach((what) => gone.add(what))
     move(state.items, aside.items, id)
   }
+  // A place to wear something at may be gone too. The thing itself is still there.
+  for (const it of Object.values(state.items)) if (it.where.at === 'worn' && !known(`slot.${it.where.slot}`)) it.where = party.has(it.where.creature) ? { at: 'in', container: BAG } : { at: 'carried', creature: it.where.creature }
   for (const [id, it] of Object.entries(state.instances)) {
     const away = it.bearer.kind === 'creature' ? aside.creatures[it.bearer.id] : it.bearer.kind === 'item' ? aside.items[it.bearer.id] : undefined
     if (known(it.feature) && !away) continue

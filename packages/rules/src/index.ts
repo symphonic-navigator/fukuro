@@ -10,6 +10,7 @@ export {
 } from './content.ts'
 export * from './containers.ts'
 export * from './control.ts'
+export { BASICS } from './basics.ts'
 export { CORE } from './core.ts'
 export * from './devices.ts'
 export { DiceState, hopedDice, karmicDice, rollDie, scriptedDice, seededDice } from './dice.ts'

@@ -85,7 +85,7 @@ describe('stacks', () => {
     expect(by('price', true).at(-1)).toBe('+1 Dagger')
     expect(sortStacks(stacks, 'category').map((s) => s.category)).toEqual(['weapons', 'weapons', 'weapons', 'armor', 'usable'])
   })
-  it('counts money in coins', () => expect([coins(123456), coins(5), coins(0), coins(150)]).toEqual(['1,234 gp 5 sp 6 cp', '5 cp', '0 gp', '1 gp 5 sp']))
+  it('counts money in coins', () => expect([123456, 5, 0, 150].map((n) => coins(n, content))).toEqual(['1,234 gp 5 sp 6 cp', '5 cp', '0 gp', '1 gp 5 sp']))
 })
 
 describe('a hidden chest', () => {

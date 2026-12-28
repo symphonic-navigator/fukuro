@@ -1,17 +1,18 @@
 // Puts creatures together: classes, archetypes, choices, feats, stat blocks, equipment, spellbooks.
 import { z } from 'zod'
 import type { Book, Moments } from './moments.ts'
-import { ABILITIES, ALIGNMENTS, PRONOUNS, SIZES, SLOTS, type Ability, type Choice, type Json, type Slot } from './schema.ts'
+import { bareId, ABILITIES, ALIGNMENTS, PRONOUNS, SIZES, type Ability, type Choice, type Json, type Slot } from './schema.ts'
 import { LinkSchema, type CreatureState, type ItemState, type SpellbookState } from './state.ts'
 import { alignmentAt, freshLean, standingOn } from './leanings.ts'
 import { placeFor } from './containers.ts'
 import { bookName, highestSlot, writingLimit, writtenIn } from './prepare.ts'
+import type { Content } from './content.ts'
 import type { World } from './world.ts'
 
 const chosen = z.string().regex(/^feature\.[a-z0-9-]+(:[a-z0-9.-]+)?$/)
 export const ItemSpecSchema = z.strictObject({
   item: z.string(),
-  slot: z.enum(SLOTS).optional(),
+  slot: z.string().optional(),
   name: z.string().optional(),
   enhancement: z.number().int().min(0).max(10).optional(),
   masterwork: z.boolean().optional(),
@@ -216,12 +217,11 @@ export function removeItem(w: World, id: string): void {
   for (const instance of Object.values(w.state.instances)) if (instance.bearer.kind === 'item' && instance.bearer.id === id) delete w.state.instances[instance.id]
   w.touch()
 }
+/** The slots into which something of this kind goes, such as the two rings for "ring". */
+export const slotsTaking = (content: Content, kind: string): Slot[] => content.slots.filter((it) => (it.takes ?? [bareId(it.id)]).includes(kind)).map((it) => bareId(it.id))
 export function slotsFor(w: World, id: string): Slot[] {
   const { slot, weapon } = w.content.item(w.itemState(id).base)
-  if (slot === 'weapon') return weapon!.hands === 'two' ? ['main-hand'] : ['main-hand', 'off-hand']
-  if (slot === 'shield') return ['off-hand']
-  if (slot === 'ring') return ['ring-1', 'ring-2']
-  return slot === 'none' ? [] : [slot]
+  return slotsTaking(w.content, slot).filter((it) => it !== 'off-hand' || weapon?.hands !== 'two')
 }
 export const inSlot = (w: World, creature: string, slot: Slot): ItemState | undefined =>
   w.worn(creature).find((item) => item.where.at === 'worn' && item.where.slot === slot)

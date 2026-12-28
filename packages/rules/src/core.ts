@@ -1,4 +1,5 @@
 // Conditions the engine itself refers to. All other content lives in content packs.
+import { BASICS } from './basics.ts'
 import type { ContentPack } from './content.ts'
 
 const condition = (id: string, name: string, text: string, more: object = {}) => ({ data: { id: `feature.${id}`, name, text, kind: 'condition', ...more } })
@@ -6,6 +7,7 @@ const condition = (id: string, name: string, text: string, more: object = {}) =>
 export const CORE: ContentPack = {
   name: 'core',
   definitions: [
+    ...BASICS,
     condition('dying', 'Dying', 'Unconscious and losing 1 hit point per round until stable.', {
       rules: [{ rule: 'can-act', set: false }, { rule: 'helpless', set: true }, { rule: 'prone', set: true }, { rule: 'threatens', set: false }],
     }),

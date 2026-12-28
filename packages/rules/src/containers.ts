@@ -42,10 +42,12 @@ export function removeContainer(w: World, id: string): void {
   w.touch()
 }
 
-/** How many pounds fit into the bag: what all members of the party can carry, also those who wait at home. */
+/** How many pounds fit into the bag: what all members of the party can carry, also those who wait at home, and what bags in the bag add. */
 export const bagSize = (w: World): number => w.state.party.reduce((sum, { creature }) => sum + (w.state.creatures[creature] && !w.creature(creature).dead ? w.stat(creature, 'carry').total : 0), 0)
+  + itemsIn(w.state, BAG).reduce((sum, item) => sum + w.content.item(item.base).room, 0)
 export const weightIn = (state: GameState, content: Content, container: string): number => itemsIn(state, container).reduce((sum, item) => sum + content.item(item.base).weight, 0)
 
+/** How many of the smallest unit a price of 1 is. Coins say their worth in it. */
 export const COPPER = 100
 const MASTERWORK = { weapon: 300, armor: 150 }
 const MAGIC = { weapon: 2000, armor: 1000 }

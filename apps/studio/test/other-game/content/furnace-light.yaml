@@ -1,0 +1,11 @@
+id: mood.furnace-light
+name: Light of the furnace
+light: { open: dim, roofed: normal }
+hour: 21
+sky: "#5b78b8"
+ground: "#7a3a1c"
+ambient: 0.6
+sun: "#ffb283"
+sunLevel: 0.7
+sunFrom: [-10, 9, -6]
+fog: "#140c08"

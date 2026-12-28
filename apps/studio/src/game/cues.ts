@@ -3,13 +3,13 @@ import { checkKind, look, type Action, type Content, type GameEvent, type GameSt
 import type { Cue } from '@fukuro/render'
 import { actorOf, heightAt } from './looks.ts'
 
-const COLORS: Record<string, string> = {
-  fire: '#ff7a2a', cold: '#8fdcff', electricity: '#a9a6ff', acid: '#a6e04a', light: '#fff0b0', good: '#fff0b0', force: '#b79bff', healing: '#ffe9a0', fear: '#a05ad6',
-  abjuration: '#8fb8ff', conjuration: '#ffd98a', divination: '#c8f0ff', enchantment: '#ff8ad0', evocation: '#ffb04a', illusion: '#c09bff', necromancy: '#8a5bd6', transmutation: '#7fe0a0', universal: '#dfe6ff',
-}
-export const colorOfAction = (action: Action): string => {
-  const words = [...action.damage.map((d) => d.type), ...(action.spell?.descriptors ?? []), ...(action.heal ? ['healing'] : []), action.spell?.school ?? 'universal']
-  return COLORS[words.find((word) => COLORS[word]) ?? 'universal']!
+/** What is neither a kind of damage nor a school. */
+const WORDS: Record<string, string> = { light: '#fff0b0', good: '#fff0b0', healing: '#ffe9a0', fear: '#a05ad6' }
+const PLAIN = '#dfe6ff'
+export const colorOfAction = (action: Action, content: Content): string => {
+  const words = [...action.damage.map((d) => d.type), ...(action.spell?.descriptors ?? []), ...(action.heal ? ['healing'] : [])]
+  const colors = words.map((word) => content.damageType(word)?.color ?? WORDS[word])
+  return colors.find((it) => it !== undefined) ?? (action.spell && content.school(action.spell.school)?.color) ?? PLAIN
 }
 const middle = (squares: string[]) => {
   const points = squares.map((key) => key.split(',').map(Number) as [number, number])
@@ -23,7 +23,7 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
     const high = ([key]: string[]) => { const height = after.encounter?.map.heights?.[key!]; return height ? { height } : {} }
     const gone = (id: string) => !after.creatures[id]
     const effect = (who: string, action: Action, targets: string[], squares: string[]) => {
-      const color = colorOfAction(action)
+      const color = colorOfAction(action, content)
       const others = targets.filter((id) => id !== who)
       add({ type: 'cast', who, color })
       if (squares.length > 0) {
@@ -58,7 +58,7 @@ export function cuesFor(events: GameEvent[], after: GameState, content: Content)
           add({ type: 'hurt', who: event.target }, word(event.target, String(event.amount), event.amount === 0 ? 'miss' : event.critical ? 'critical' : 'harm'), { type: 'health', who: event.target, health: share(event.hp, event.target) })
           break
         case 'heal':
-          if (event.amount > 0) add({ type: 'flash', who: event.target, color: COLORS['healing']! }, word(event.target, `+${event.amount}`, 'heal'), { type: 'health', who: event.target, health: share(event.hp, event.target) })
+          if (event.amount > 0) add({ type: 'flash', who: event.target, color: WORDS['healing']! }, word(event.target, `+${event.amount}`, 'heal'), { type: 'health', who: event.target, health: share(event.hp, event.target) })
           break
         case 'save': add(word(event.saver, event.success ? 'saved' : 'fails to resist', event.success ? 'good' : 'info')); break
         case 'check': add(word(event.actor, `${checkKind(content, event.check)?.name ?? event.check} ${event.success ? 'succeeds' : 'fails'}`, event.success ? 'good' : 'miss')); break

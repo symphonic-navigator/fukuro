@@ -3,7 +3,8 @@
 // ?poses=figure.brana&weapon=greatsword shows one figure frozen in all its poses. &look.<option>=… sets anything a look can say, such as look.shape=weight 1.
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { HERO_ASSETS } from '@fukuro/assets-heroes'
-import { Catalog, Stage, type ActorView, type FigureAsset, type Look, type Mood, type PoseName, type QualityChoice } from '@fukuro/render'
+import { BASICS, type MoodDef } from '@fukuro/rules'
+import { Catalog, Stage, type ActorView, type FigureAsset, type Look, type PoseName, type QualityChoice } from '@fukuro/render'
 import { MONSTERS } from './game/looks.ts'
 
 const query = new URLSearchParams(location.search)
@@ -21,7 +22,7 @@ const frozen: FigureAsset = {
 const catalog = new Catalog(assets, [frozen])
 const stage = await Stage.create(document.getElementById('view')!, catalog, { forceWebGL: query.has('gl'), quality: (query.get('quality') as QualityChoice) ?? 'high' })
 stage.setScene({
-  size: [18, 14], floor: query.get('floor') ?? 'floor.flagstones', mood: (query.get('mood') as Mood) ?? 'cellar',
+  size: [18, 14], floor: query.get('floor') ?? 'floor.flagstones', mood: (BASICS.find((it) => (it.data as MoodDef).id === `mood.${query.get('mood') ?? 'cellar'}`)?.data ?? {}) as MoodDef,
   walls: without('walls') ? [] : [
     { asset: 'wall.stone', from: [0.5, 0.5], to: [6, 0.5], thickness: 1 }, { asset: 'door.arch', from: [6.8, 0.5], to: [8.2, 0.5], thickness: 1 }, { asset: 'wall.brick', from: [9, 0.5], to: [13, 0.5], thickness: 1 },
     { asset: 'door.oak', from: [13.8, 0.5], to: [15.2, 0.5], thickness: 1 }, { asset: 'wall.timber', from: [0.5, 1.5], to: [0.5, 7], thickness: 1 }, { asset: 'wall.palisade', from: [0.5, 8], to: [0.5, 13], thickness: 1 },

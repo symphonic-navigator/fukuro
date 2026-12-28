@@ -6,14 +6,14 @@ import { symbolOfAction } from '../game/symbols.ts'
 import type { Studio } from '../studio.ts'
 
 const SAVES = { fort: 'Fortitude', ref: 'Reflex', will: 'Will' }
-const signOf = (content: Content, id: string) => ({ id, name: content.action(id).name, ...symbolOfAction(content.action(id)) })
+const signOf = (content: Content, id: string) => ({ id, name: content.action(id).name, ...symbolOfAction(content.action(id), content) })
 /** By level, the highest on top. */
 const fromTop = <T,>(levels: readonly T[][]): { level: number; all: T[] }[] => levels.map((all, level) => ({ level, all })).filter((l) => l.all.length > 0).reverse()
 
 function factsOf(content: Content, id: string, level: number, line: SpellLine | null): FactSheet {
   const { name, text, spell, save } = content.action(id)
   return {
-    name, line: level === 0 ? 'Cantrip' : `Level ${level}`, text: text ?? '', ...symbolOfAction(content.action(id)), problem: null,
+    name, line: level === 0 ? 'Cantrip' : `Level ${level}`, text: text ?? '', ...symbolOfAction(content.action(id), content), problem: null,
     facts: [{ name: 'School', value: spell!.school.replace(/^./, (c) => c.toUpperCase()) }, ...(save && line?.dc ? [{ name: save.harmless ? 'Save (harmless)' : 'Save', value: `${SAVES[save.type]} ${line.dc}` }] : [])],
   }
 }

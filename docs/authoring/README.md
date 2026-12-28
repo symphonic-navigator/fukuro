@@ -34,6 +34,7 @@ The first part of the id says what it is. One definition per file, the file is n
 | `creature.` | Monsters: [recipe](../cookbook/add-a-monster.md), [bosses](../cookbook/build-a-boss.md) | `creatures/ghoul`, `creatures/hell-hound` |
 | `kind.` and `trait.` | How creatures think in a fight, whom nobody leads: [recipe](../cookbook/say-how-enemies-think.md) | `kinds/goblin`, `traits/coward` |
 | `leaning.` | A number between two ends that heroes move along, such as from evil to good: [recipe](../cookbook/add-a-leaning.md) | `leanings/good-and-evil` |
+| `slot.`, `damage-type.`, `school.`, `coin.`, `mood.` | Lists that every game begins with: places for gear, kinds of damage, schools of magic, money, the light of scenes: [recipe](../cookbook/add-to-the-lists.md) | [`basics.ts`](../../packages/rules/src/basics.ts) |
 | `skill.` | Skills. A game can drop, merge and replace them: [recipe](../cookbook/add-a-skill.md) | `skills/perception` |
 
 ## Features

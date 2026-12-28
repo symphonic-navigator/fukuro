@@ -5,15 +5,15 @@ import { parseDice, parseExpr } from './expr.ts'
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
-export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning'] as const
+export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning', 'slot', 'damage-type', 'school', 'coin', 'mood'] as const
 export type Kind = (typeof KINDS)[number]
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const
 export type Ability = (typeof ABILITIES)[number]
 export const SIZES = ['fine', 'diminutive', 'tiny', 'small', 'medium', 'large', 'huge', 'gargantuan', 'colossal'] as const
 export type Size = (typeof SIZES)[number]
-export const SLOTS = ['main-hand', 'off-hand', 'armor', 'head', 'neck', 'cloak', 'belt', 'hands', 'feet', 'ring-1', 'ring-2'] as const
-export type Slot = (typeof SLOTS)[number]
+/** Where something is worn: the last part of the id of a slot, such as "off-hand". */
+export type Slot = string
 export const PRONOUNS = ['she', 'he', 'they'] as const
 export const ALIGNMENTS = ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'] as const
 
@@ -122,15 +122,13 @@ export type Prerequisite = z.infer<typeof PrerequisiteSchema>
 
 const Named = { name: z.string().min(1), text: z.string().optional(), tags: z.array(z.string()).default([]) }
 
-export const DAMAGE_TYPES = [
-  'slashing', 'piercing', 'bludgeoning', 'fire', 'cold', 'electricity', 'acid', 'sonic', 'force', 'positive', 'negative', 'holy', 'unholy', 'untyped',
-] as const
-export type DamageType = (typeof DAMAGE_TYPES)[number]
+/** The last part of its id, such as "fire". The check knows which there are. */
+export type DamageType = string
 
 const NaturalAttackSchema = z.strictObject({
   name: z.string(),
   damage: DiceText,
-  types: z.array(z.enum(DAMAGE_TYPES)).min(1),
+  types: z.array(z.string()).min(1),
   count: z.number().int().min(1).default(1),
   crit: z.tuple([z.number(), z.number()]).default([20, 2]),
   secondary: z.boolean().default(false),
@@ -203,7 +201,6 @@ const ApplySchema = z.strictObject({
 export const COSTS = ['free', 'swift', 'immediate', 'move', 'standard', 'full-round', '1-round'] as const
 export type Cost = (typeof COSTS)[number]
 
-export const SCHOOLS = ['abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation', 'universal'] as const
 export const ActionSchema = z.strictObject({
   id: idOf('action'),
   ...Named,
@@ -246,7 +243,7 @@ export const ActionSchema = z.strictObject({
     /** How many times the dice are rolled, for example "min(caster.level, 10)". */
     times: ExprSchema.optional(),
     bonus: ExprSchema.optional(),
-    type: z.enum(DAMAGE_TYPES),
+    type: z.string(),
     /** This part only hurts creatures of these types, or all but these. */
     only: z.array(z.string()).default([]),
     except: z.array(z.string()).default([]),
@@ -266,7 +263,7 @@ export const ActionSchema = z.strictObject({
   toggle: idOf('feature').optional(),
   spell: z.strictObject({
     lists: z.record(z.string(), z.number().int().min(0).max(10)),
-    school: z.enum(SCHOOLS),
+    school: z.string(),
     descriptors: z.array(z.string()).default([]),
     resistance: z.boolean().default(false),
     components: z.string().default('VS'),
@@ -282,7 +279,7 @@ const WeaponSchema = z.strictObject({
   range: z.number().optional(),
   /** For a medium wielder. */
   damage: DiceText,
-  types: z.array(z.enum(DAMAGE_TYPES)).min(1),
+  types: z.array(z.string()).min(1),
   /** Lowest natural roll that threatens, and the multiplier. */
   crit: z.tuple([z.number().int().min(2).max(20), z.number().int().min(2)]),
   /** Reach weapons threaten at twice the normal reach but not next to the wielder. */
@@ -302,7 +299,8 @@ export type Weapon = z.infer<typeof WeaponSchema>
 export const ItemSchema = z.strictObject({
   id: idOf('item'),
   ...Named,
-  slot: z.enum(['weapon', 'armor', 'shield', 'head', 'neck', 'cloak', 'belt', 'hands', 'feet', 'ring', 'none']),
+  /** What a slot has to take: weapon, armor, shield, head, ring and so on, or one of your own. "none": it is not worn. */
+  slot: z.string(),
   weapon: WeaponSchema.optional(),
   armor: z.strictObject({
     kind: z.enum(['light', 'medium', 'heavy', 'shield']),
@@ -339,6 +337,8 @@ export const ItemSchema = z.strictObject({
   fits: z.enum(['one', 'many']).optional(),
   /** In pounds. */
   weight: z.number().min(0).default(0),
+  /** So many pounds more fit into the bag of the party as long as this lies in it. For what is worn, change the stat carry. */
+  room: z.number().min(0).default(0),
 })
 export type Item = z.infer<typeof ItemSchema>
 
@@ -470,7 +470,7 @@ export const CreatureSchema = z.strictObject({
   kind: idOf('kind').optional(),
   ...Manners,
   equipment: z.array(z.strictObject({
-    item: idOf('item'), slot: z.enum(SLOTS).optional(), name: z.string().optional(), enhancement: z.number().int().optional(),
+    item: idOf('item'), slot: z.string().optional(), name: z.string().optional(), enhancement: z.number().int().optional(),
     masterwork: z.boolean().optional(), properties: z.array(chosenFeature).optional(),
   })).default([]),
 })
@@ -565,9 +565,60 @@ export const LeaningSchema = z.strictObject({
 })
 export type Leaning = z.infer<typeof LeaningSchema>
 
-export type Definition = Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef
+const Color = z.string().regex(/^#[0-9a-f]{6}$/i, 'must be a color such as "#ff8c1a"')
+/** The symbol and the color it has in the interface. */
+const Shown = { glyph: z.string().optional(), color: Color.optional() }
+/** A place on the body for one thing. The rules know "main-hand" and "off-hand"; the others are what a game makes of them. */
+export const SlotSchema = z.strictObject({
+  id: idOf('slot'), ...Named,
+  /** What goes into it: the "slot" of items. Without it: its own name. */
+  takes: z.array(z.string()).min(1).optional(),
+  /** Can be changed in a fight, as a move action. */
+  quick: z.boolean().default(false),
+  /** Where it stands beside the figure, and in which order. */
+  side: z.enum(['left', 'right', 'below']).default('right'),
+  order: z.number().default(10),
+  ...Shown,
+})
+export type SlotDef = z.infer<typeof SlotSchema>
+export const DamageTypeSchema = z.strictObject({
+  id: idOf('damage-type'), ...Named,
+  /** Like a blow: damage reduction works against it, and energy resistance does not. Things take it in full. */
+  physical: z.boolean().default(false),
+  ...Shown,
+})
+export type DamageTypeDef = z.infer<typeof DamageTypeSchema>
+export const SchoolSchema = z.strictObject({ id: idOf('school'), ...Named, /** Can be chosen for a feat or a specialist. */ special: z.boolean().default(true), ...Shown })
+export type SchoolDef = z.infer<typeof SchoolSchema>
+/** Prices count in units of 100. A coin that is worth 100 is what a price of 1 stands for. */
+export const CoinSchema = z.strictObject({ id: idOf('coin'), ...Named, /** Behind the number. */ short: z.string().min(1), worth: z.number().int().min(1) })
+export type CoinDef = z.infer<typeof CoinSchema>
+const Brightness = z.enum(['bright', 'normal', 'dim', 'dark'])
+/** The light of a scene: what people can see by, and what the picture looks like. */
+export const MoodSchema = z.strictObject({
+  id: idOf('mood'), ...Named,
+  /** How bright it is away from all lamps, under the sky and with something overhead. */
+  light: z.strictObject({ open: Brightness.default('normal'), roofed: Brightness.default('normal') }).default({ open: 'normal', roofed: 'normal' }),
+  /** What time it is when a scene begins that does not say so itself. */
+  hour: z.number().min(0).max(24).optional(),
+  /** Light from above, light from the ground, and how much of both there is. */
+  sky: Color, ground: Color, ambient: z.number().min(0),
+  /** The one light that throws shadows, how strong it is, and where it comes from: right, up, towards us. */
+  sun: Color, sunLevel: z.number().min(0), sunFrom: z.tuple([z.number(), z.number(), z.number()]),
+  /** What lies behind everything, and swallows what is far away. */
+  fog: Color,
+  /** How bright lamps are. */
+  lamps: z.number().min(0).default(1),
+  exposure: z.number().min(0.1).default(1.15),
+})
+export type MoodDef = z.infer<typeof MoodSchema>
+
+export type Definition = Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef | SlotDef | DamageTypeDef | SchoolDef | CoinDef | MoodDef
 export const SCHEMAS: Record<Kind, z.ZodType> = {
   feature: FeatureSchema, action: ActionSchema, item: ItemSchema, class: ProgressionSchema, path: ProgressionSchema,
   archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema, leaning: LeaningSchema, kind: KindSchema, trait: TraitSchema, meaning: MeaningSchema,
+  slot: SlotSchema, 'damage-type': DamageTypeSchema, school: SchoolSchema, coin: CoinSchema, mood: MoodSchema,
 }
+/** "slot.off-hand" → "off-hand". */
+export const bareId = (id: string): string => id.slice(id.indexOf('.') + 1)
 export const kindOf = (id: string): Kind | undefined => KINDS.find((kind) => id.startsWith(`${kind}.`))

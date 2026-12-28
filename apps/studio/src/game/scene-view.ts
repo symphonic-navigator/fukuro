@@ -1,10 +1,17 @@
 // A scene as the stage wants it: doors, hatches and ladders become things with a place, a size and a direction.
 import { landOfScene, type Scene } from '@fukuro/crpg'
+import type { Content, MoodDef } from '@fukuro/rules'
 import type { ObjectView, SceneView, StairsView } from '@fukuro/render'
 
 const turnOf = (from: readonly [number, number], to: readonly [number, number]): number => (Math.atan2(to[1] - from[1], to[0] - from[0]) * 180) / Math.PI
 
-export function sceneView(scene: Scene): SceneView {
+/** The light of a scene by its name. A name nobody knows is found by the check; until then there is some light. */
+export function moodOf(name: string, content: Content): MoodDef {
+  const mood = content.mood(name) ?? content.ofKind('mood')[0]
+  if (!mood) throw new Error('The game has no light at all. It needs a definition such as "mood.day".')
+  return mood
+}
+export function sceneView(scene: Scene, content: Content): SceneView {
   const { floor, mood, size, walls, props, difficult, floors, stairs, objects, links, rotation } = scene
   const land = landOfScene(scene)
   const things = objects.map((o): ObjectView => {
@@ -20,5 +27,5 @@ export function sceneView(scene: Scene): SceneView {
     const at = Math.min(0.45, long / 2)
     return { asset: l.kind === 'rope' ? 'stairs.rope' : 'stairs.ladder', from: [low[0] + dx * at, low[1] + dy * at], to: [low[0] + dx * (at + 0.07), low[1] + dy * (at + 0.07)], width: 0.5, bottom: low[2], top: high[2] }
   })
-  return { ...(rotation === undefined ? {} : { rotation }), floor, ...(land ? { land } : {}), mood, size, walls, props, difficult, floors: floors.map(({ key: _, ...rest }) => rest), stairs: [...stairs, ...ladders], objects: things }
+  return { ...(rotation === undefined ? {} : { rotation }), floor, ...(land ? { land } : {}), mood: moodOf(mood, content), size, walls, props, difficult, floors: floors.map(({ key: _, ...rest }) => rest), stairs: [...stairs, ...ladders], objects: things }
 }

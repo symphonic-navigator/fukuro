@@ -3,7 +3,7 @@
 import { addMonster } from './build.ts'
 import { mainWeapon, profile, sees, weaponsOf } from './combat.ts'
 import type { Content } from './content.ts'
-import { ABILITIES, DAMAGE_TYPES, type Ability, type DamageType, type Feature, type Fame, type Size } from './schema.ts'
+import { ABILITIES, bareId, type Ability, type DamageType, type Feature, type Fame, type Size } from './schema.ts'
 import { sizeOf } from './stats.ts'
 import { newGame, type CreatureState } from './state.ts'
 import { World } from './world.ts'
@@ -126,7 +126,8 @@ export function study(w: World, id: string): Study {
   const block = creature.definition ? content.creature(creature.definition) : null
   const actives = w.actives(id).filter((a) => a.owner === id)
   const told = (feature: Feature) => ({ id: feature.id, name: feature.name, text: feature.text ?? '' })
-  const named = (prefix: string) => [...new Set([...DAMAGE_TYPES, ...actives.flatMap((a) => a.feature.rules.map((r) => r.rule)).filter((r) => r.startsWith(prefix)).map((r) => r.slice(prefix.length))])].filter((what) => w.rule(id, prefix + what) === true)
+  const types = content.ofKind('damage-type').map((it) => bareId(it.id))
+  const named = (prefix: string) => [...new Set([...types, ...actives.flatMap((a) => a.feature.rules.map((r) => r.rule)).filter((r) => r.startsWith(prefix)).map((r) => r.slice(prefix.length))])].filter((what) => w.rule(id, prefix + what) === true)
   const onWeapons = new Set<string>()
   // Fists nobody would fight with are not worth a line. They fight with something they do.
   const attacks = [...new Set([mainWeapon(w, id), ...weaponsOf(w, id)])].filter((ref) => ref !== 'unarmed' || !block).map((ref): StudiedAttack => {
@@ -143,7 +144,7 @@ export function study(w: World, id: string): Study {
     key: loreKey(creature), name: block?.name ?? creature.name, text: block?.text ?? '',
     type: creature.type, subtypes: [...creature.subtypes], alignment: creature.alignment, size: sizeOf(w, id), challenge: total('challenge'), fame: block?.fame ?? 'usual', dc: loreDc(w, id), skills: loreSkills(content, creature),
     hp: total('hp'), ac: total('ac'), touch: total('ac', ['touch']), flat: total('ac', ['flat-footed']), saves: { fort: total('save.fort'), ref: total('save.ref'), will: total('save.will') }, cmd: total('cmd'), initiative: total('initiative'), speed: total('speed'),
-    immune: named('immune.'), weak: [...named('vulnerable.'), ...(w.rule(id, 'heals-from-negative') ? ['positive'] : [])], resist: DAMAGE_TYPES.map((type) => ({ type, amount: total(`resist.${type}`) })).filter((r) => r.amount > 0),
+    immune: named('immune.'), weak: [...named('vulnerable.'), ...(w.rule(id, 'heals-from-negative') ? ['positive'] : [])], resist: types.map((type) => ({ type, amount: total(`resist.${type}`) })).filter((r) => r.amount > 0),
     reductions: actives.filter((a) => w.holds(a.feature.when, a, {})).flatMap((a) => a.feature.reductions.map((r) => ({ amount: w.value(r.amount, a), bypass: [...r.bypass] }))),
     spellResistance: total('spell-resistance'), fastHealing: total('fast-healing'),
     attacks, gifts,

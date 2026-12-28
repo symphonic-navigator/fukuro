@@ -7,9 +7,9 @@ import { parseDice } from './expr.ts'
 import type { Action, Json } from './schema.ts'
 import * as space from './space.ts'
 import type { Fixture, Point } from './state.ts'
+import type { Content } from './content.ts'
 import type { World } from './world.ts'
 
-const PHYSICAL = new Set(['slashing', 'piercing', 'bludgeoning'])
 export const BROKEN = 'broken'
 
 export const squaresOfFixture = (thing: Fixture): Point[] => thing.squares.map(space.fromKey)
@@ -112,7 +112,7 @@ export function smash(w: World, id: string, name: string, weapon: string, thrown
     const { count, sides, bonus: fixed } = parseDice(p.dice)
     amount = Array.from({ length: count }, () => w.die(sides)).reduce((sum, n) => sum + n, 0) + fixed + p.damage.reduce((sum, part) => sum + (part.counts ? part.value : 0), 0)
   }
-  const taken = suffered(thing, [{ amount: Math.max(hit ? 1 : 0, amount), type: p.types[0]! }])
+  const taken = suffered(w.content, thing, [{ amount: Math.max(hit ? 1 : 0, amount), type: p.types[0]! }])
   thing.breaks!.hp -= taken
   const broken = thing.breaks!.hp <= 0
   w.log({ type: 'smashed', who: id, thing: name, name: thing.name, label: p.label, ranged: p.ranged, natural, bonus, total, ac: p.roll.goal, hit, amount: taken, left: Math.max(0, thing.breaks!.hp), broken, parts: p.parts, faces: facesOf({ ...p.roll, bonus }) })
@@ -135,10 +135,10 @@ export function strike(w: World, id: string): number {
   return Math.max(1, w.roll(dice, id, 'damage') + more)
 }
 /** What gets through: energy does half, unless the thing is weak against it, and then hardness takes its part. */
-export function suffered(thing: Fixture, parts: { amount: number; type: string }[]): number {
+export function suffered(content: Content, thing: Fixture, parts: { amount: number; type: string }[]): number {
   const { breaks } = thing
   if (!breaks || thing.state === BROKEN) return 0
-  const all = parts.reduce((sum, { amount, type }) => sum + (PHYSICAL.has(type) || breaks.weak.includes(type) ? amount : Math.floor(amount / 2)), 0)
+  const all = parts.reduce((sum, { amount, type }) => sum + (content.isPhysical(type) || breaks.weak.includes(type) ? amount : Math.floor(amount / 2)), 0)
   return Math.max(0, all - breaks.hardness)
 }
 /** An area does not ask who is in it. */
@@ -146,7 +146,7 @@ export function hurtThings(w: World, by: string, squares: string[], parts: { amo
   if (!w.state.encounter || parts.length === 0) return
   for (const [name, thing] of Object.entries(w.state.encounter.fixtures)) {
     if (!thing.squares.some((s) => squares.includes(s))) continue
-    const taken = suffered(thing, parts)
+    const taken = suffered(w.content, thing, parts)
     if (taken === 0) continue
     thing.breaks!.hp -= taken
     if (thing.breaks!.hp <= 0) breakThing(w, name, by)

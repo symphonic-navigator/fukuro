@@ -4,7 +4,7 @@ import {
   CATEGORIES, bids, coins, isJunk, load, moneyIn, moveItems, moveMoney, quote, SORTS, sortStacks, stacksOf, trade, wares, filled,
   type Category, type GoodsDeps, type Offer, type Quote, type RunDeps, type Sort, type Stack, type StoryWorld,
 } from '@fukuro/crpg'
-import { BAG, itemsIn } from '@fukuro/rules'
+import { BAG, itemsIn, type Content } from '@fukuro/rules'
 import type { Game, OutsideEvent, Shop, Story } from '@fukuro/story'
 
 type World = StoryWorld
@@ -48,9 +48,9 @@ export function nextKind(there: ReadonlySet<Category>, now: Category | null, way
 }
 export const nextSort = (now: Sort, way: 1 | -1): Sort => SORTS[(SORTS.findIndex((s) => s.id === now) + way + SORTS.length) % SORTS.length]!.id
 /** Such as "12 gp, 2 × Dagger and Rope". */
-export function inWords(list: readonly { name: string; count: number }[], copper = 0): string {
+export function inWords(list: readonly { name: string; count: number }[], content: Content, copper = 0): string {
   const things = list.length > 3 ? [`${list.reduce((n, it) => n + it.count, 0)} things`] : list.map(({ name, count }) => (count > 1 ? `${count} × ` : '') + name)
-  const all = [...(copper > 0 ? [coins(copper)] : []), ...things]
+  const all = [...(copper > 0 ? [coins(copper, content)] : []), ...things]
   return all.length < 2 ? all[0] ?? 'nothing' : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`
 }
 
@@ -210,7 +210,7 @@ export class Counter {
     this.#owner.tell([], world)
     this.marks = { ...this.marks, ids: this.marks.ids.filter((id) => !ids.includes(id) || (id !== MONEY && this.line(side, id) !== null && left > 0)) }
     const moved = going.map(({ name, items }) => ({ name, count: items.filter((id) => world.game.items[id]!.where !== before[id]!.where).length })).filter((it) => it.count > 0)
-    this.#owner.say(`${side === 'there' ? 'Taken' : 'Put in'}: ${inWords(moved, money)}`)
+    this.#owner.say(`${side === 'there' ? 'Taken' : 'Put in'}: ${inWords(moved, this.deps.content, money)}`)
     if (left > 0) this.#owner.complain('the bag is full')
   }
   /** Everything with one press, money first. The window closes if nothing is left. */
@@ -276,7 +276,7 @@ export class Counter {
   /** Why no hands are shaken, in words, or null. */
   get problem(): string | null {
     const { sum } = this
-    return !sum?.problem ? null : sum.problem === 'money' ? `${coins(-sum.after)} short` : `${Math.ceil((sum.weight - sum.most!) * 10) / 10} lb too heavy`
+    return !sum?.problem ? null : sum.problem === 'money' ? `${coins(-sum.after, this.deps.content)} short` : `${Math.ceil((sum.weight - sum.most!) * 10) / 10} lb too heavy`
   }
   shake(): void {
     const { shop, problem } = this
@@ -289,7 +289,7 @@ export class Counter {
     this.#laid = { there: {}, bag: {} }
     this.leaving = false
     this.#owner.tell(deal.events, deal.world)
-    this.#owner.say(deal.price === 0 ? 'An even trade.' : deal.price < 0 ? `${shop.name} pays ${coins(-deal.price)}.` : `You pay ${coins(deal.price)}.`)
+    this.#owner.say(deal.price === 0 ? 'An even trade.' : deal.price < 0 ? `${shop.name} pays ${coins(-deal.price, this.deps.content)}.` : `You pay ${coins(deal.price, this.deps.content)}.`)
   }
   get canUndo(): boolean { return this.#before.length > 0 }
   /** Takes the last deal back. Only until the shop closes. */
@@ -316,7 +316,7 @@ export class Counter {
     const lines = this.#waiting
     if (lines.length === 0) return
     this.#laid = { ...this.#laid, bag: { ...this.#laid.bag, ...Object.fromEntries(lines.map((line) => [line.id, line.most])) } }
-    this.#owner.say(`On the counter: ${inWords(lines.map((line) => ({ name: line.name, count: line.most })))}`)
+    this.#owner.say(`On the counter: ${inWords(lines.map((line) => ({ name: line.name, count: line.most })), this.deps.content)}`)
   }
 
   // ---- one step back ----

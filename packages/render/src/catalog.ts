@@ -3,7 +3,7 @@ import type { Mover, Stance } from '@fukuro/movement'
 import type { Material, Object3D, PerspectiveCamera, PointLight } from 'three/webgpu'
 import { JOINED, joinedLand } from './joined.ts'
 import type { Quality } from './pace.ts'
-import type { Look, Mood } from './view.ts'
+import type { Look } from './view.ts'
 
 /** The room an asset takes up: how it blocks, and its half width and depth in squares. Round shapes use `x` as radius. */
 export interface Footprint { blocks: 'none' | 'movement' | 'sight'; x: number; y: number; round?: boolean; /** Feet of normal light around it. */ light?: number; /** Places to sit on it. */ seats?: readonly SeatSpec[] }
@@ -69,8 +69,8 @@ export interface LandAsset extends Common {
   top?: number
   /** Steady light at a place that no lamp gives, for the creatures there: how much, and from where. */
   glow?(x: number, y: number): { light: [number, number, number]; from: [number, number, number] }
-  /** The light that belongs to it. Without it the scene decides. */
-  mood?: Mood
+  /** The name of the light that belongs to it. Without it the scene decides. */
+  mood?: string
   /** Lamps for whoever stands on it. The land itself may bring its light along in its materials. */
   lamps?: { at: [number, number]; info: LampInfo }[]
   /** Things on it that can look different, and how: a door is closed, open or broken. The first one is how it begins. */

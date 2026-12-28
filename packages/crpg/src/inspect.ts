@@ -1,7 +1,7 @@
 // What does not work in a scene that can be read: rooms nobody gets to, places nobody can use, plans that speak of nobody.
 // Faults are mistakes. Hints can be meant that way.
 import { canBeJudged, dialProblem } from '@fukuro/mind'
-import { look } from '@fukuro/rules'
+import { bareId, look } from '@fukuro/rules'
 import { CELLS, findWay, netOf, type Location } from '@fukuro/world'
 import type { Atlas } from './atlas.ts'
 import { meaningId, squaresOfPlace, squaresWith, whoIs } from './fixtures.ts'
@@ -72,6 +72,8 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
     const into = (at: Location) => { const s = ground.surfaceAt(at); return s >= 0 && can.has(rooms[s]!) }
     if (!edges.some(into) && !ways.some((p) => into(standIn(ground, p)))) say('hint', 'no-way-out', `creatures.${key}`, `"${key}" runs away when its courage fails, but gets neither to the edge of the scene nor to a place that means "escape". It will stand cornered.`)
   }
+
+  if (!content.mood(scene.mood)) say('fault', 'unknown-mood', 'mood', `There is no light "${scene.mood}".${among(content.ofKind('mood').map((it) => bareId(it.id)))}`)
 
   // ---- places ----
   const names = (where: string, list: readonly string[] | undefined, what: string) => { for (const key of list ?? []) if (!known.includes(key) && key !== 'heroes') say('fault', 'unknown-creature', where, `${what} speaks of "${key}", who is no creature and no group here.${among(known)}`) }
