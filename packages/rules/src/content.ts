@@ -97,6 +97,10 @@ export interface Content {
   skill(name: string): Skill | null
   /** The names of a skill and of all it replaces, such as ["athletics", "climb", "swim"]. */
   skillNames(id: string): readonly string[]
+  /** Types of creatures a skill knows about, with those of the skills it replaces. */
+  studies(id: string): readonly string[]
+  /** All versions of a creature, itself included: those that are, at any distance, under the same one. */
+  kin(id: string): readonly string[]
 }
 export type DefinitionOf<K extends Kind> = K extends 'feature' ? Feature : K extends 'action' ? Action : K extends 'item' ? Item
   : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'meaning' ? MeaningDef : CreatureDef
@@ -123,6 +127,10 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
   /** Every skill there ever was, also those left out: content may go on naming them. */
   const skills = new Set<string>()
 
+  /** Creatures as they were written. A version takes what it does not say from the one it is under. */
+  const written = new Map<string, Raw>()
+  for (const { data } of packs.flatMap((pack) => pack.definitions)) if (isRaw(data) && typeof data['id'] === 'string' && data['id'].startsWith('creature.')) written.set(data['id'], data)
+
   for (const pack of packs) {
     for (const id of pack.without ?? []) {
       if (definitions.delete(id)) continue
@@ -140,7 +148,7 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
         issues.push({ source, id, path: 'id', message: `every definition needs an id that begins with ${KINDS.map((k) => `${k}.`).join(', ')}` })
         continue
       }
-      const result = SCHEMAS[kind].safeParse(data)
+      const result = SCHEMAS[kind].safeParse(kind === 'creature' ? versionOf(data as Raw, written) : data)
       if (!result.success) {
         for (const issue of result.error.issues) issues.push({ source, id, path: issue.path.join('.'), message: explain(issue, kind) })
         continue
@@ -165,8 +173,10 @@ export function checkContent(packs: ContentPack[]): { content: Content | null; i
   const experience = ExperienceSchema.safeParse(Object.assign({}, ...packs.map((pack) => pack.experience ?? {})))
   for (const issue of experience.error?.issues ?? []) issues.push({ source: 'experience', id: issue.path.join('.') || 'the curve', path: '', message: issue.message })
   if (issues.length > 0 || !experience.success) return { content: null, issues }
+  const studies = new Map<string, string[]>()
+  for (const definition of definitions.values()) if (kindOf(definition.id) === 'skill') { const id = replaced.get(definition.id) ?? definition.id; studies.set(id, [...new Set([...(studies.get(id) ?? []), ...(definition as Skill).studies])]) }
   for (const id of replaced.keys()) definitions.delete(id)
-  return { content: makeContent(definitions, handlers, stats, rules, replaced, experience.data), issues }
+  return { content: makeContent(definitions, handlers, stats, rules, replaced, studies, experience.data), issues }
 }
 
 /** Which skill has taken the place of which, followed to the end. */
@@ -195,6 +205,23 @@ export function buildContent(packs: ContentPack[]): Content {
   const { content, issues } = checkContent(packs)
   if (!content) throw new ContentError(issues)
   return content
+}
+
+type Raw = Record<string, unknown>
+const isRaw = (data: unknown): data is Raw => typeof data === 'object' && data !== null && !Array.isArray(data)
+/** What is not written is taken from the creature it is under. Groups of numbers are filled up one by one, features come on top, everything else is replaced. */
+function versionOf(data: Raw, written: ReadonlyMap<string, Raw>, seen: readonly unknown[] = []): Raw {
+  const under = written.get(String(data['under']))
+  if (!under || seen.includes(under)) return data
+  const from = versionOf(under, written, [...seen, data])
+  const result: Raw = { ...from, ...data }
+  for (const key of ['scores', 'saves', 'skills']) if (isRaw(from[key]) && isRaw(data[key])) result[key] = { ...from[key], ...data[key] }
+  const list = (one: Raw, key: string): unknown[] => (Array.isArray(one[key]) ? one[key] : [])
+  result['features'] = [...new Set([...list(from, 'features').filter((f) => !list(data, 'without').includes(f)), ...list(data, 'features')])]
+  // Said once, and only of the one it was said of.
+  if (!('without' in data)) delete result['without']
+  if (!('fame' in data) && 'fame' in from) result['fame'] = from['fame']
+  return result
 }
 
 function explain(issue: z.core.$ZodIssue, kind: Kind): string {
@@ -339,6 +366,13 @@ function checkMeaning(
     }
   }
 
+  const noCircle = (message: string) => {
+    const seen = new Set([definition.id])
+    for (let id = (definition as KindDef | CreatureDef).under; id !== undefined; id = (known.definitions.get(id) as KindDef | CreatureDef | undefined)?.under) {
+      if (seen.has(id)) return report('under', message)
+      seen.add(id)
+    }
+  }
   switch (kindOf(definition.id)) {
     case 'feature': {
       const feature = definition as Feature
@@ -376,15 +410,11 @@ function checkMeaning(
       break
     case 'creature':
       Object.keys((definition as CreatureDef).skills).forEach((name) => oneOf(name, known.skills, `skills.${name}`, 'skill'))
+      noCircle('these creatures are versions of each other, in a circle')
       break
-    case 'kind': {
-      const seen = new Set([definition.id])
-      for (let id = (definition as KindDef).under; id !== undefined; id = (known.definitions.get(id) as KindDef | undefined)?.under) {
-        if (seen.has(id)) { report('under', 'the kinds stand under each other in a circle'); break }
-        seen.add(id)
-      }
+    case 'kind':
+      noCircle('the kinds stand under each other in a circle')
       break
-    }
     case 'skill':
       listenersOf((definition as Skill).on)
       break
@@ -437,7 +467,7 @@ function leaningProblems({ min, max, start, steps, alignment }: Leaning, report:
 export const asList = <T>(value: T | T[]): T[] => (Array.isArray(value) ? value : [value])
 export type { Listener }
 
-function makeContent(definitions: Map<string, Definition>, handlers: Map<string, AnyHandler>, stats: Record<string, NameInfo>, rules: Record<string, RuleInfo>, replaced: Map<string, string>, experience: Experience): Content {
+function makeContent(definitions: Map<string, Definition>, handlers: Map<string, AnyHandler>, stats: Record<string, NameInfo>, rules: Record<string, RuleInfo>, replaced: Map<string, string>, studies: Map<string, string[]>, experience: Experience): Content {
   const get = (id: string, ...kinds: Kind[]): Definition => {
     const found = definitions.get(id)
     if (!found || !kinds.includes(kindOf(id)!)) throw new Error(`there is no ${kinds.join(' or ')} "${id}"`)
@@ -452,6 +482,10 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
   const names = new Map<string, string[]>()
   for (const id of definitions.keys()) if (kindOf(id) === 'skill') names.set(id, [bareSkill(id)])
   for (const [old, id] of replaced) names.get(id)!.push(bareSkill(old))
+  const root = (id: string): string => { const { under } = definitions.get(id) as CreatureDef; return under === undefined ? id : root(under) }
+  const families = new Map<string, string[]>()
+  for (const id of definitions.keys()) if (kindOf(id) === 'creature') families.set(root(id), [...(families.get(root(id)) ?? []), id])
+  const kin = new Map([...families.values()].flatMap((family) => family.map((id) => [id, family] as const)))
   return {
     fingerprint: fingerprint(definitions, handlers, experience),
     handlers, stats, rules, experience,
@@ -476,6 +510,8 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
       return (definitions.get(replaced.get(id) ?? id) as Skill | undefined) ?? null
     },
     skillNames: (id) => names.get(id) ?? [],
+    studies: (id) => studies.get(id) ?? [],
+    kin: (id) => kin.get(id) ?? [id],
   }
 }
 

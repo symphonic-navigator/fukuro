@@ -2,6 +2,7 @@ id: creature.dire-rat
 name: Dire Rat
 text: The size of a terrier, and twice as rude.
 cr: 0.33
+fame: common
 type: animal
 alignment: N
 size: small

@@ -2,6 +2,7 @@ id: creature.skeleton
 name: Skeleton
 text: Old bones, old hatred. Blades slide off between the ribs.
 cr: 0.33
+fame: common
 type: undead
 alignment: NE
 size: medium

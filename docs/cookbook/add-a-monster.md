@@ -67,8 +67,9 @@ Use this for any creature that fights: beasts, the dead, devils, archons, elemen
    ```
 
    Without a line there it gets a plain figure for its type.
-6. Test it against the printed stat block: hit points, armor class, saves, attack. Then one test for each ability, with fixed dice.
-7. Measure it. The challenge rating is a hint, the AI and your party decide.
+6. Say how well known it is, if it is not as usual: `fame: common` for what everybody has seen, `fame: rare` for what hardly anybody has. An older or bigger version of a creature that exists begins with `under:`. More: [let-heroes-know-their-enemies.md](let-heroes-know-their-enemies.md).
+7. Test it against the printed stat block: hit points, armor class, saves, attack. Then one test for each ability, with fixed dice.
+8. Measure it. The challenge rating is a hint, the AI and your party decide.
 
 ## Check
 
