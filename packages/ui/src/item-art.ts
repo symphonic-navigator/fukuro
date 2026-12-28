@@ -86,6 +86,8 @@ const gem = (x: number, y: number, r: number, m: Matter): string[] => [
 const setting = (x: number, y: number, r: number) => `gold M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`
 
 export const ITEM_ART = {
+  // Money in a chest
+  coins: { pieces: [`gold- ${disc(22, 50, 13, 6)}`, `gold ${disc(22, 46, 13, 6)}`, `gold- ${disc(43, 48, 13, 6)}`, `gold ${disc(43, 44, 13, 6)}`, `gold- ${disc(31, 40, 13, 6)}`, `gold ${disc(31, 36, 13, 6)}`, `gold- ${disc(33, 31, 13, 6)}`, `gold ${disc(33, 27, 13, 6)}`, `'1.2 gold+ ${disc(33, 27, 8.5, 3.6)}`] },
   // Blades
   dagger: { across: true, pieces: [...blade(8, 38, 4, 12), ...guard(40, 8), ...grip(42.5, 54), ...knob(56)] },
   'short-sword': { across: true, pieces: [...blade(0, 42, 4.6, 9), ...guard(44, 9, 'iron'), ...grip(46.5, 59), ...knob(61, 3.4, 'iron')] },

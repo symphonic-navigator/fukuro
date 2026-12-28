@@ -192,6 +192,15 @@ describe('a chest', () => {
     await while_(tale, tale.click(tale.hitAt({ x: 5, y: 9, height: 0 })))
     expect(tale.goods!.all('there')).toEqual([])
   })
+  it('gives its money alone, and stays open', async () => {
+    const { tale } = open()
+    await tale.start()
+    await while_(tale, tale.click(tale.hitAt({ x: 5, y: 9, height: 0 })))
+    tale.goods!.takeMoney()
+    expect(moneyIn(tale.game.world, BAG)).toBe(5200)
+    expect(tale.goods!.there).toBe(0)
+    expect(tale.goods!.all('there')).toHaveLength(2)
+  })
   it('can be the one at home', () => expect(scene.objects.map((o) => o.kind === 'chest' && containerOf(o))).toEqual(['chest:box', 'stash', 'chest:safe', false]))
 })
 
