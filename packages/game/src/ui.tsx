@@ -58,7 +58,7 @@ export function Lines({ at, about }: { at: string; about: string }) {
 export function LineList({ lines, at }: { lines: readonly LineOnPage[]; at: string }) {
   if (lines.length === 0) return null
   return (
-    <span className="g-lines" data-at={at}>{lines.map(({ name, text, value }) => (
+    <span className="g-own-lines" data-at={at}>{lines.map(({ name, text, value }) => (
       <span key={name} title={text}><span>{name}</span>{typeof value !== 'object' ? <b>{value}</b> : <>{value.text !== undefined && <b>{value.text}</b>}<Bar value={value.bar} kind="growth" /></>}</span>
     ))}</span>
   )

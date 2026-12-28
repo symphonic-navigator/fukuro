@@ -21,5 +21,5 @@ test('a line script twice is a mistake', () => {
 test('a page has its columns, its line of buttons, faces and lines', () => {
   const host: PageHost = { face: (id, framed) => <i>{id}{framed ? ' framed' : ''}</i>, foot: () => <footer />, who: () => null, lines: (at, about) => [{ name: `${at} ${about}`, text: undefined, value: { bar: 0.5, text: 'half' } }], creature: (key) => <u>{key}</u>, land: ({ marks, sign }) => marks.map(sign), pad: 'xbox' }
   const html = renderToStaticMarkup(<PageHosts value={host}><Page name="stars"><section><Face id="c1" framed /><Lines at="stars.person" about="c1" /></section></Page></PageHosts>)
-  expect(html).toMatch(/^<div class="g-page" data-page="stars"><section><i>c1 framed<\/i><span class="g-lines" data-at="stars.person">.*stars.person c1.*half.*<\/section><footer><\/footer><\/div>$/)
+  expect(html).toMatch(/^<div class="g-page" data-page="stars"><section><i>c1 framed<\/i><span class="g-own-lines" data-at="stars.person">.*stars.person c1.*half.*<\/section><footer><\/footer><\/div>$/)
 })
