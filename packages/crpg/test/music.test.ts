@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { chooseMusic, defineMusicScript, hourOf, Jukebox, MUSIC_SCRIPTS, musicAreaAt, musicFaults, MusicListSchema, SceneSchema, type MusicSituation, type Scene } from '../src/index.ts'
+import { loadRules } from '@fukuro/rules-data/node'
+import { beginsAt, chooseMusic, defineMusicScript, hourOf, Jukebox, MUSIC_SCRIPTS, musicAreaAt, musicFaults, MusicListSchema, SceneSchema, type MusicSituation, type Scene } from '../src/index.ts'
 
 const make = (more: object = {}): Scene => SceneSchema.parse({ name: 'Fair', size: [30, 20], ...more })
 const now = (scene: Scene, more: Partial<MusicSituation> = {}): MusicSituation => ({ scene, area: null, clock: 0, fighting: false, talking: false, state: () => undefined, ...more })
@@ -42,12 +43,13 @@ test('silence is a choice', () => {
   expect(chooseMusic(now(scene, { area: 'fair' })).main).toBeNull()
 })
 
+const content = loadRules()
 test('the hour comes from the clock and from the hour at which the game begins', () => {
-  expect(hourOf(make({ hour: 20 }), 0)).toEqual({ hour: 20, day: 1 })
-  expect(hourOf(make({ hour: 20 }), 5.5 * 3600)).toEqual({ hour: 1.5, day: 2 })
+  expect(hourOf(20, 0)).toEqual({ hour: 20, day: 1 })
+  expect(hourOf(20, 5.5 * 3600)).toEqual({ hour: 1.5, day: 2 })
   // Without a word about it: noon, and in a scene at night eleven o'clock.
-  expect(hourOf(make(), 0).hour).toBe(12)
-  expect(hourOf(make({ mood: 'night' }), 0).hour).toBe(23)
+  expect(beginsAt(make(), content)).toBe(12)
+  expect(beginsAt(make({ mood: 'night' }), content)).toBe(23)
 })
 test('by night another music than by day, without any code', () => {
   const scene = make({ hour: 12, music: { calm: { script: 'by-hour', params: { day: 'metal', night: 'pop' } } } })

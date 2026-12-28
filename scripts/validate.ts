@@ -13,7 +13,7 @@ try {
   // No mistake, but nobody whom the player does not lead will ever do it.
   const puzzling = content.ofKind('action').filter((a) => !canBeJudged(a, { content }))
   if (puzzling.length > 0) console.log(`No mind can tell what these are good for. Give each a "worth":\n${puzzling.map((a) => `  ${a.id}`).join('\n')}`)
-  console.log(`${definitions.length} definitions, all fine.`)
+  console.log(`${definitions.filter((it) => Object.hasOwn(it.data as object, 'id')).length} definitions, all fine.`)
 } catch (error) {
   console.error((error as Error).message)
   process.exit(1)

@@ -1,6 +1,6 @@
 // The Studio as a host for the code of a game: what shows see and hear here, and which of them run.
 import { bytesOf } from '@fukuro/assets-heroes'
-import { hourOf, isOn, middleOf, prepare, SILENCE, type Scene } from '@fukuro/crpg'
+import { beginsAt, hourOf, isOn, middleOf, prepare, SILENCE, type Scene } from '@fukuro/crpg'
 import { Calls, linesAt, Screens, Shows, type LineOnPage, type Part, type ScreenHost, type Clock, type Effect, type GameView, type OpenCode, type Person, type Wanted } from '@fukuro/game'
 import type { Cue } from '@fukuro/render'
 import { currentActor, look, type Content, type GameState } from '@fukuro/rules'
@@ -92,7 +92,7 @@ export class Backstage {
   view(): GameView {
     const { session, tale, editor, mode } = this.#studio
     const still = this.backdrop ?? (mode === 'play' && session ? null : editor.prepared)
-    if (still) return { scene: this.scene.name, mode: 'calm', round: null, turn: null, ...hourOf(this.scene, 0), people: this.#people(still.state, Object.values(still.ids), still.ids, {}), state: () => undefined }
+    if (still) return { scene: this.scene.name, mode: 'calm', round: null, turn: null, ...hourOf(beginsAt(this.scene, this.#content), 0), people: this.#people(still.state, Object.values(still.ids), still.ids, {}), state: () => undefined }
     const roaming = tale && !tale.fighting
     const state = roaming ? tale.now.world.game : session!.snapshot.shown
     const { encounter } = state
@@ -100,7 +100,7 @@ export class Backstage {
     return {
       scene: session!.scene.name, mode: fighting ? 'fight' : tale?.talk || tale?.asking ? 'talk' : 'calm',
       round: fighting ? encounter?.round ?? null : null, turn: fighting && encounter ? currentActor(encounter) : null,
-      ...hourOf(session!.scene, state.clock * ROUND),
+      ...hourOf(beginsAt(session!.scene, this.#content), state.clock * ROUND),
       people: this.#people(state, [...new Set([...Object.keys(encounter?.positions ?? {}), ...(tale?.people ?? [])])], session!.ids, tale?.now.world.creatures ?? {}),
       state: (id) => tale?.story.value(tale.now, id),
     }

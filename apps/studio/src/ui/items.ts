@@ -1,17 +1,14 @@
 // Items in words, and which of them go where.
 import { nameOfItem } from '@fukuro/crpg'
-import type { ItemSpec, Slot } from '@fukuro/rules'
+import type { ItemSpec, Slot, SlotDef } from '@fukuro/rules'
+import { slotsTaking } from '@fukuro/rules'
 import { content } from '../studio.ts'
 
-export const SLOT_NAMES: Record<Slot, string> = {
-  'main-hand': 'Main hand', 'off-hand': 'Off hand', armor: 'Armor', head: 'Head', neck: 'Neck', cloak: 'Cloak', belt: 'Belt', hands: 'Hands', feet: 'Feet', 'ring-1': 'Ring', 'ring-2': 'Ring',
-}
+export const slotDef = (slot: Slot): SlotDef | undefined => content.slots.find((it) => it.id === `slot.${slot}`)
+export const nameOfSlot = (slot: Slot): string => slotDef(slot)?.name ?? slot
 export function fitsInto(item: string, slot: Slot): boolean {
   const { slot: kind, weapon } = content.item(item)
-  if (kind === 'weapon') return slot === 'main-hand' || (slot === 'off-hand' && weapon!.hands !== 'two')
-  if (kind === 'shield') return slot === 'off-hand'
-  if (kind === 'ring') return slot === 'ring-1' || slot === 'ring-2'
-  return kind === slot
+  return slotsTaking(content, kind).includes(slot) && !(slot === 'off-hand' && weapon?.hands === 'two')
 }
 export const itemsFor = (slot: Slot) => content.ofKind('item').filter((i) => fitsInto(i.id, slot)).sort((a, b) => (a.name < b.name ? -1 : 1))
 export const describeItem = (spec: ItemSpec): string => nameOfItem(content, spec)

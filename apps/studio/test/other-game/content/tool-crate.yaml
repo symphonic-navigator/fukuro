@@ -1,0 +1,6 @@
+id: item.tool-crate
+name: Folding Tool Crate
+text: Holds far more than it should.
+slot: none
+room: 100
+price: 500

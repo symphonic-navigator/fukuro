@@ -1,6 +1,6 @@
 // Which picture stands for which item, what magic shows on it, and how good it looks.
 import type { Content, Slot } from '@fukuro/rules'
-import { AURAS, hasPicture, ITEM_ART, type AuraName, type GlyphName, type ItemArtName, type Quality } from '@fukuro/ui'
+import { AURAS, hasPicture, isGlyph, ITEM_ART, type AuraName, type GlyphName, type ItemArtName, type Quality } from '@fukuro/ui'
 import type { ItemLike } from './desk.ts'
 import { shapeOf } from './looks.ts'
 import { symbolOfAction } from './symbols.ts'
@@ -33,7 +33,7 @@ export function artOf(base: string, content: Content): ItemArtName {
 /** A scroll or a wand carries the sign of its spell, so that nobody has to read what lies in the bag. */
 export function signOf(base: string, content: Content): GlyphName | null {
   const item = content.has(base) ? content.item(base) : null
-  return item?.aims && item.use ? symbolOfAction(content.action(item.use)).glyph : null
+  return item?.aims && item.use ? symbolOfAction(content.action(item.use), content).glyph : null
 }
 const nameOf = (property: string) => property.replace(/^feature\.|:.*$/g, '')
 export function auraOf({ properties = [], enhancement = 0 }: ItemLike): AuraName | null {
@@ -47,6 +47,7 @@ export function qualityOf(item: ItemLike, content: Content): Quality {
   return power >= 3 ? 'great' : power > 0 || features.length > 0 ? 'magic' : item.masterwork ? 'fine' : 'plain'
 }
 /** What an empty place looks like. */
-export const PLACE_GLYPHS: Record<Slot, GlyphName> = {
-  'main-hand': 'sword', 'off-hand': 'shield', armor: 'armor', head: 'head', neck: 'necklace', cloak: 'cloak', belt: 'belt', hands: 'glove', feet: 'step', 'ring-1': 'ring', 'ring-2': 'ring',
+export function glyphOfSlot(slot: Slot, content: Content): GlyphName {
+  const glyph = content.slots.find((it) => it.id === `slot.${slot}`)?.glyph
+  return glyph !== undefined && isGlyph(glyph) ? glyph : 'star'
 }

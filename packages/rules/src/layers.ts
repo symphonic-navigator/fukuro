@@ -69,7 +69,9 @@ export function lay<T extends Written>(definitions: readonly T[], { bottom = 'th
     const [name, own] = [mod ?? layer ?? bottom, new Set<string>()]
     const covering = (id: string, how: Cover['how']) => { covers.push({ id, by: name, over: modOf(laid.get(id)!.layer) ?? laid.get(id)!.layer ?? bottom, how }) }
     const changes: T[] = []
-    for (const it of layers.get(layer)!) for (const id of leftOut(it) ?? []) {
+    // "school.*" stands for all of a kind.
+    const all = (id: string): string[] => { const found = id.endsWith('.*') ? [...laid.keys()].filter((it) => it.startsWith(id.slice(0, -1))) : []; return found.length > 0 ? found : [id] }
+    for (const it of layers.get(layer)!) for (const id of (leftOut(it) ?? []).flatMap(all)) {
       if (laid.has(id)) { covering(id, 'out'); laid.delete(id); continue }
       const guess = near(id, laid.keys())
       faults.push({ source: it.source ?? name, id, path: 'without', message: `there is nothing to leave out here${guess ? `, did you mean "${guess}"?` : ''}` })

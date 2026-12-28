@@ -23,6 +23,7 @@ test('a scene that is fine has nothing to say', () => {
 })
 test.each<[string, object]>([
   ['same-key', { places: [{ key: 'a', means: ['hide'], at: [4, 4] }, { key: 'a', means: ['hide'], at: [6, 4] }] }],
+  ['unknown-mood', { mood: 'gloaming' }],
   ['unknown-meaning', { places: [{ key: 'a', means: ['dance'], at: [4, 4] }] }],
   ['unknown-creature', { places: [{ key: 'a', means: ['hide'], at: [4, 4], who: ['nobody'] }] }],
   ['unknown-object', { places: [{ key: 'a', means: ['work'], at: [4, 4], object: 'nothing' }] }],

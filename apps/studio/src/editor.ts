@@ -1,6 +1,6 @@
 // The scene being built: every change is one step that can be undone. Knows nothing about React or the stage.
 import { battleMap, inMusicArea, prepare, SceneFightSchema, type MusicArea, seatFor, seatsIn, type PlacedSeat, type Prepared, type Scene, type SceneCreature, inTrigger, TriggerSchema, type Trigger } from '@fukuro/crpg'
-import { inSlot, look, SLOTS, type BattleMap, type Content, type GameState, type ItemSpec, type Slot } from '@fukuro/rules'
+import { inSlot, look, bareId, type BattleMap, type Content, type GameState, type ItemSpec, type Slot } from '@fukuro/rules'
 import type { Catalog, Hit, Overlays } from '@fukuro/render'
 import { blockAt, BLOCKS, draw, freeKey, hillAt, isBlock, isDrawn, moveBlock, put, sendOut, type BlockKind, type BlockTool, type Handle } from './blocks.ts'
 import { listOf, moveAll, putDown, removeAll, samePick, STAYS, thingOf, within, type Carried, type Copied, type Picked } from './several.ts'
@@ -245,7 +245,7 @@ export class Editor {
     return look(this.prepared.state, this.content, (w) => {
       // Items get their ids in the order in which they are handed out.
       const own = this.prepared.gear[entry.key] ?? []
-      return Object.fromEntries(SLOTS.flatMap((slot) => {
+      return Object.fromEntries(this.content.slots.map((it) => bareId(it.id)).flatMap((slot) => {
         const item = inSlot(w, id, slot)
         return item ? [[slot, own.indexOf(item.id)]] : []
       }))

@@ -3,16 +3,16 @@
 // Several things of the bag can go together, as in a chest: X or the right mouse button marks them, Y says what else can be done.
 import { LineList } from '@fukuro/game/ui'
 import { filled, measures, placeFor, sortStacks, stacksOf, type Measure, type Stack } from '@fukuro/crpg'
-import { BAG, look, slotsFor, whyNot, type AnyCommand, type GameState, type ItemState, type Slot } from '@fukuro/rules'
+import { BAG, bareId, look, slotsFor, whyNot, type AnyCommand, type GameState, type ItemState, type Slot, type SlotDef } from '@fukuro/rules'
 import { Booth } from '@fukuro/render'
 import { ItemSigns, ItemSlot, Plank, Portrait, type ItemSlotProps, type Press } from '@fukuro/ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Held } from '../game/desk.ts'
-import { PLACE_GLYPHS } from '../game/item-looks.ts'
+import { glyphOfSlot } from '../game/item-looks.ts'
 import { lookOf } from '../game/looks.ts'
 import { catalog, content, drawing, type Studio } from '../studio.ts'
 import { changesFor, ItemCard, ItemTile, likeOf, nameOfItem, takeItem } from '../ui/item.tsx'
-import { SLOT_NAMES } from '../ui/items.ts'
+import { nameOfSlot } from '../ui/items.ts'
 import { personOf, pictureOf } from '../ui/people.tsx'
 import { Choose, Dial } from './Asking.tsx'
 import type { PageProps } from './Book.tsx'
@@ -20,9 +20,9 @@ import { Foot } from './parts.tsx'
 import { Sieve } from './Sieve.tsx'
 import { Who } from './Who.tsx'
 
-const LEFT: Slot[] = ['head', 'neck', 'cloak', 'armor', 'main-hand']
-const RIGHT: Slot[] = ['hands', 'belt', 'ring-1', 'ring-2', 'off-hand']
-const BELOW: Slot[] = ['feet']
+/** The places beside the figure, as the game puts them. */
+const places = (side: SlotDef['side']): Slot[] => content.slots.filter((it) => it.side === side).sort((a, b) => a.order - b.order).map((it) => bareId(it.id))
+const [LEFT, RIGHT, BELOW] = [places('left'), places('right'), places('below')]
 const SHOWN = ['ac', 'attack', 'damage', 'speed', 'hp', 'save.fort', 'save.ref', 'save.will']
 /** The backpack always shows some room. */
 const ROOM = 20
@@ -66,7 +66,7 @@ export function GearPage({ studio, id }: PageProps) {
     if (i.where.at === 'ground') return { type: 'pick-up', actor: id, item: i.id }
     if (i.where.at === 'worn' && !slot) return { type: 'stow', actor: id, item: i.id }
     const place = slot ?? best(i)
-    return place && { type: 'equip', actor: id, item: i.id, slot: place }
+    return place === null ? null : { type: 'equip', actor: id, item: i.id, slot: place }
   }
   const wordsFor = (i: ItemState) => (i.where.at === 'ground' ? 'Pick up' : i.where.at === 'worn' ? (i.where.slot.endsWith('hand') ? 'Put away' : 'Take off') : content.item(i.base).weapon || content.item(i.base).armor?.kind === 'shield' ? 'Take in hand' : 'Put on')
   const problemOf = (command: AnyCommand | null) => (command ? whyNot(state, command, content) : 'nothing to wear')
@@ -112,14 +112,14 @@ export function GearPage({ studio, id }: PageProps) {
   )
   const slot = (it: Slot) => {
     const there = worn.get(it)
-    if (there) return tile(there, `worn:${it}`, { label: SLOT_NAMES[it] })
+    if (there) return tile(there, `worn:${it}`, { label: nameOfSlot(it) })
     const main = worn.get('main-hand')
     const both = it === 'off-hand' && main && content.item(main.base).weapon?.hands === 'two' ? main : null
     if (both) return <ItemTile key={it} item={likeOf(both)} label="Both hands" place={`worn:${it}`} wanting={desk.welcomes(`worn:${it}`)} about={both.id} deed={wordsFor(both)} shade onPress={press(both)} onLook={point(both.id)} />
-    return <ItemSlot key={it} name="empty" label={SLOT_NAMES[it]} hint={PLACE_GLYPHS[it]} place={`worn:${it}`} about={`slot:${it}`} deed="" chosen={emptySlot === it} wanting={desk.welcomes(`worn:${it}`)} onPress={() => desk.mark(`slot:${it}`)} onLook={point(`slot:${it}`)} />
+    return <ItemSlot key={it} name="empty" label={nameOfSlot(it)} hint={glyphOfSlot(it, content)} place={`worn:${it}`} about={`slot:${it}`} deed="" chosen={emptySlot === it} wanting={desk.welcomes(`worn:${it}`)} onPress={() => desk.mark(`slot:${it}`)} onLook={point(`slot:${it}`)} />
   }
 
-  const whereOf = ({ where }: ItemState) => (where.at === 'worn' ? `${state.creatures[id]!.name} ${where.slot.endsWith('hand') ? 'holds' : 'wears'} it: ${SLOT_NAMES[where.slot].toLowerCase()}.` : where.at === 'ground' ? 'On the ground, close by.' : ours ? 'In the bag of the party.' : 'In the backpack.')
+  const whereOf = ({ where }: ItemState) => (where.at === 'worn' ? `${state.creatures[id]!.name} ${where.slot.endsWith('hand') ? 'holds' : 'wears'} it: ${nameOfSlot(where.slot).toLowerCase()}.` : where.at === 'ground' ? 'On the ground, close by.' : ours ? 'In the bag of the party.' : 'In the backpack.')
   const problem = item ? problemOf(commandFor(item)) : null
   const second = item && inBag(item) && slotsOf(item).length > 1 ? slotsOf(item).find((s) => s !== best(item))! : null
   // In the story things can be left behind or put aside for a merchant. In a fight nobody has time for that.
@@ -156,7 +156,7 @@ export function GearPage({ studio, id }: PageProps) {
           <Mirror studio={studio} id={id} state={trial ?? state} trying={trial && nameOfItem(likeOf(item!))} />
           {LEFT.map((it, i) => <div key={it} data-col="1" style={{ gridRow: i + 1 }}>{slot(it)}</div>)}
           {RIGHT.map((it, i) => <div key={it} data-col="3" style={{ gridRow: i + 1 }}>{slot(it)}</div>)}
-          {BELOW.map((it) => <div key={it} className="below">{slot(it)}</div>)}
+          {BELOW.length > 0 && <div className="below">{BELOW.map(slot)}</div>}
         </div>
         <LineList at="gear.facts" lines={studio.backstage.lines('gear.facts', id)} />
         <Strip now={now} then={trial ? measures(trial, content, id) : now} />
@@ -191,7 +191,7 @@ export function GearPage({ studio, id }: PageProps) {
             </div>
             {commandFor(item) && (problem ? <p className="g-bad">Not possible: {problem}.</p> : state.encounter && <p className="g-soft">Takes a move action.</p>)}
           </ItemCard>
-        ) : <><h3>{emptySlot ? SLOT_NAMES[emptySlot] : 'Gear'}</h3><p>{emptySlot ? (() => {
+        ) : <><h3>{emptySlot ? nameOfSlot(emptySlot) : 'Gear'}</h3><p>{emptySlot ? (() => {
           const fitting = all.map((s) => state.items[s.items[0]!]!).filter((i) => slotsOf(i).includes(emptySlot))
           return fitting.length > 0 ? `Nothing there. In the bag: ${fitting.map((i) => nameOfItem(likeOf(i))).join(', ')}.` : 'Nothing there, and nothing in the bag that fits.'
         })() : studio.pad.active ? 'Choose something from the bag to try it on.' : 'Point at something from the bag to try it on. A click keeps it in view. A double click puts it on, or drag it to its place.'}</p></>}

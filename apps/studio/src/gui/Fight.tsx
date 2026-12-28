@@ -1,6 +1,6 @@
 // The fight on the screen: the order of turns, whoever is selected with their belt of skills, the card of whom one aims at, questions, log and numbers.
 import { onTheWay, sideName, steeredBy, type LogLine } from '@fukuro/crpg'
-import { currentActor, SLOTS } from '@fukuro/rules'
+import { currentActor } from '@fukuro/rules'
 import { Bar, Die, Frame, Glyph, Heading, Plank, uiHeight, uiWidth, unitSize, type Mark } from '@fukuro/ui'
 import { useEffect, useRef, useState } from 'react'
 import { openChapter } from '../game/book.ts'
@@ -211,7 +211,7 @@ function Someone({ studio, id }: { studio: Studio; id: string | null }) {
       <h3>{creature.name}</h3>
       {/* In a finished game the party knows what it has found out, and nothing else. */}
       {studio.leave && studio.desk!.bestiary.isFoe(id) ? <Plank onClick={() => studio.lookClosely(id)}>Look closely</Plank> : <>
-      <p className="g-soft">{SLOTS.flatMap((slot) => items.filter((i) => i.where.at === 'worn' && i.where.slot === slot)).map((i) => describeItem({ item: i.base, ...(i.name ? { name: i.name } : {}), enhancement: i.enhancement, masterwork: i.masterwork, properties: i.properties })).join(', ')}</p>
+      <p className="g-soft">{content.slots.flatMap(({ id: slot }) => items.filter((i) => i.where.at === 'worn' && `slot.${i.where.slot}` === slot)).map((i) => describeItem({ item: i.base, ...(i.name ? { name: i.name } : {}), enhancement: i.enhancement, masterwork: i.masterwork, properties: i.properties })).join(', ')}</p>
       {plight && <p className="g-plight" title={plight.text}><Glyph name={plight.glyph} color={plight.color} size="1.3em" /><span>{plight.words}</span></p>}
       <Numbers state={shown} id={id} />
       <div className="flex gap-1" role="group" aria-label="Played by">{(['player', 'ai'] as const).map((c) => <button key={c} type="button" className="btn flex-1" aria-pressed={creature.controller === c} disabled={Boolean(plight?.kind)} title={plight?.kind ? 'Not as long as something has got hold of them' : undefined} onClick={() => session.setController(id, c)}>{c === 'ai' ? 'Computer plays' : 'I play'}</button>)}</div>

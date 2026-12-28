@@ -12,7 +12,7 @@ import type { GameEvent } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
 import { operate, operateProblem, smash, smashProblem } from './fixtures.ts'
 import { copyProblem, copySpell, planProblem, prepare } from './prepare.ts'
-import { SLOTS, type Cost, type Json, type Slot } from './schema.ts'
+import { type Cost, type Json, type Slot } from './schema.ts'
 import { search } from './secrets.ts'
 import { breakPeace } from './sides.ts'
 import * as space from './space.ts'
@@ -95,7 +95,7 @@ const firstProblem = (...problems: (string | null | (() => string | null))[]): s
 const owns = (w: World, id: string, item: string): string | null => {
   return w.state.items[item] && isAtHand(w, id, w.itemState(item)) ? null : 'does not have this item'
 }
-const inHands = (slot: Slot): string | null => (slot === 'main-hand' || slot === 'off-hand' ? null : 'takes too long in a fight')
+const inHands = (w: World, slot: Slot): string | null => (w.content.slots.some((it) => it.quick && it.id === `slot.${slot}`) ? null : 'takes too long in a fight')
 const attackShape = { target: z.string(), weapon: z.string().optional(), thrown: z.boolean().default(false) }
 
 function strike(w: World, id: string, target: string, slot: combat.AttackOptions['slot'], options: { thrown?: boolean; tags?: string[] } = {}): void {
@@ -499,12 +499,12 @@ export const COMMANDS = {
   }),
   equip: command({
     doc: 'Take something out of the bag into its slot. In a fight weapons and shields take a move action, and everything else is not possible. Otherwise it is free.',
-    schema: z.strictObject({ type: z.literal('equip'), actor, item: z.string(), slot: z.enum(SLOTS) }),
+    schema: z.strictObject({ type: z.literal('equip'), actor, item: z.string(), slot: z.string() }),
     turn: 'fight',
     problem: (w, c) => firstProblem(
       owns(w, c.actor, c.item), () => (slotsFor(w, c.item).includes(c.slot) ? null : 'does not go there'),
       () => { const { where } = w.itemState(c.item); return where.at === 'worn' && where.slot === c.slot ? 'is there already' : null },
-      () => (w.state.encounter ? firstProblem(inHands(c.slot), costProblem(w, c.actor, w.rule(c.actor, 'draws-freely') ? 'free' : 'move')) : null),
+      () => (w.state.encounter ? firstProblem(inHands(w, c.slot), costProblem(w, c.actor, w.rule(c.actor, 'draws-freely') ? 'free' : 'move')) : null),
     ),
     run(w, c) {
       if (w.state.encounter) pay(w, c.actor, w.rule(c.actor, 'draws-freely') ? 'free' : 'move')
@@ -518,7 +518,7 @@ export const COMMANDS = {
     problem(w, c) {
       const where = w.state.items[c.item]?.where
       if (where?.at !== 'worn' || where.creature !== c.actor) return 'is not worn'
-      return w.state.encounter ? firstProblem(inHands(where.slot), costProblem(w, c.actor, 'move')) : null
+      return w.state.encounter ? firstProblem(inHands(w, where.slot), costProblem(w, c.actor, 'move')) : null
     },
     run(w, c) {
       if (w.state.encounter) {

@@ -13,10 +13,10 @@ import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } f
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
-import { begin, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { begin, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { faultsOfLines, openCode, type OpenCode, type Part } from '@fukuro/game'
 import { withGameSettings, type Story } from '@fukuro/story'
-import { sceneView } from './game/scene-view.ts'
+import { moodOf, sceneView } from './game/scene-view.ts'
 import { expressionNow, isPainted, pictureNow, readCard, type Card, type Likeness } from '@fukuro/portraits'
 import type { Face, Picture } from '@fukuro/ui'
 import { Catalog, Stage, withOwn, type ActorView, type Hit, type Limits, type Level, type Overlays, type Look, type QualityChoice } from '@fukuro/render'
@@ -84,6 +84,8 @@ export const snapshots = (): Snapshots => (taken ??= new Snapshots(catalog))
 export const isOwn = (asset: string): boolean => !ENGINE_IDS.has(asset) || code.assets.some((it) => it.id === asset)
 /** Tells this page apart from others that are open. */
 export const PAGE = Math.random().toString(36).slice(2, 10)
+/** For the music: when the game begins there. */
+const sounding = (scene: Scene) => ({ ...scene, hour: beginsAt(scene, content) })
 const EMPTY: Scene = { name: 'New scene', size: [16, 12], floor: 'floor.flagstones', mood: 'cellar', walls: [], props: [], difficult: [], creatures: [], secrets: [], spots: [], camps: [], landmarks: [], map: 'known', passages: [], hills: [], regions: [], items: [], begins: 'walking', floors: [], stairs: [], objects: [], links: [], factions: {}, groups: [], patrols: [], places: [], fights: [], 'music-areas': [], triggers: [], shows: [] }
 
 /** While playing, the tilt goes along with the zoom: flat beside a figure, steep from afar. Only a part of a large scene shows. */
@@ -375,10 +377,10 @@ export class Studio {
     const { backdrop, music, silent, screens } = this.backstage
     if (silent) return playMusic({}, this.music.box)
     if (music !== null) return playMusic({ [music]: volume }, this.music.box)
-    if (screens.now && backdrop) return playMusic(this.music.mix({ scene: backdrop.scene, clock: 0, fighting: false, talking: false, place: null, state: () => undefined }, volume), this.music.box)
+    if (screens.now && backdrop) return playMusic(this.music.mix({ scene: sounding(backdrop.scene), clock: 0, fighting: false, talking: false, place: null, state: () => undefined }, volume), this.music.box)
     if (this.mode !== 'play' || !session || !state) return playMusic(this.music.mix(null, volume), this.music.box)
     playMusic(this.music.mix({
-      scene: session.scene, clock: state.clock * ROUND, fighting, talking: Boolean(tale?.talk || tale?.asking), place: this.#whereabouts(session),
+      scene: sounding(session.scene), clock: state.clock * ROUND, fighting, talking: Boolean(tale?.talk || tale?.asking), place: this.#whereabouts(session),
       state: (id) => tale?.story.value(tale.now, id),
     }, volume), this.music.box)
   }
@@ -510,7 +512,7 @@ export class Studio {
     const scene = making?.scene ?? backstage.scene
     const seen = backdrop || making ? scene : this.around?.scene ?? scene
     if (this.#shownScene !== seen) {
-      const view = { ...sceneView(seen), ...(seen === scene ? {} : { edge: true }) }
+      const view = { ...sceneView(seen, content), ...(seen === scene ? {} : { edge: true }) }
       const built = JSON.stringify(view)
       if (built !== this.#built) stage.setScene(view)
       this.#built = built
@@ -876,12 +878,13 @@ export class Studio {
   async mapPicture(file: string, scale: number, most: number): Promise<string> {
     const [scene, stage] = [this.sceneAt(file), this.stage]
     if (!scene || !stage) throw new Error(`There is no scene "${file}", or nothing to draw it on.`)
+    // A map shows the place by day, also if one comes there at night.
     // The title goes on drawing otherwise.
     this.#posing = true
     stage.setQuality('high')
     stage.setLook(null)
     stage.setActors([])
-    stage.setScene({ ...sceneView(scene), mood: scene.mood === 'night' || scene.mood === 'dusk' ? 'day' : scene.mood })
+    stage.setScene({ ...sceneView(scene, content), mood: moodOf(moodOf(scene.mood, content).hour === undefined ? scene.mood : 'day', content) })
     await stage.settle(4)
     return (await stage.fromAbove(Math.min(scale, most / Math.max(...scene.size)))).toDataURL('image/webp', 0.82)
   }

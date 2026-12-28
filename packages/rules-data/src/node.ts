@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { closest, lay, type Cover } from '@fukuro/rules'
+import { BASICS, closest, lay, type Cover } from '@fukuro/rules'
 import { parseDocument } from 'yaml'
 import { rulesContent, type RawDefinition } from './index.ts'
 
@@ -31,12 +31,15 @@ export const writtenIn = ({ base = 'rules', layers }: GameContent): RawDefinitio
   ...(base === 'rules' ? loadDefinitions(CONTENT_DIR) : []),
   ...layers.flatMap(({ layer, content, without }) => [...(without?.length ? [{ data: { without }, source: `${layer}: without`, layer }] : []), ...content.flatMap((dir) => loadDefinitions(dir).map((it) => ({ ...it, layer })))]),
 ]
+const idOf = ({ data }: RawDefinition): string => String((data as { id?: unknown }).id)
 /** The definitions that count in the end, and which of them take the place of others. Throws what does not fit. */
 export function laidDefinitions(game: GameContent): { definitions: RawDefinition[]; covers: Cover[] } {
-  const { definitions, covers, faults } = lay(writtenIn(game), { bottom: 'the rules', near: closest })
+  const { definitions, covers, faults } = lay<RawDefinition>([...BASICS, ...writtenIn(game)], { bottom: 'the rules', near: closest })
   if (faults.length > 0) throw new Error(faults.map(({ source, id, path, message }) => `${source}: ${id} → ${path}: ${message}`).join('\n'))
-  // They are one layer now.
-  return { definitions: definitions.map(({ layer: _, ...it }) => it), covers }
+  // They are one layer now, and lie on the lists of the rules: only what differs from those is said.
+  const [basic, left] = [new Set(BASICS.map((it) => it.data)), new Set(definitions.map((it) => idOf(it)))]
+  const without = BASICS.map(idOf).filter((id) => !left.has(id))
+  return { definitions: [...(without.length > 0 ? [{ data: { without }, source: 'left out' }] : []), ...definitions.filter((it) => !basic.has(it.data)).map(({ layer: _, ...it }) => it)], covers }
 }
 export const definitionsOf = (game: GameContent): RawDefinition[] => laidDefinitions(game).definitions
 let loaded: ReturnType<typeof rulesContent> | null = null

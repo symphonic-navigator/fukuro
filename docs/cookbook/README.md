@@ -7,6 +7,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Decide whether something belongs into the engine, a switch, a hook or the game, and prove that every game can have it | [keep-it-for-every-game.md](keep-it-for-every-game.md) |
 | Add, drop, merge or replace a skill, also with code of its own | [add-a-skill.md](add-a-skill.md) |
 | Let decisions and deeds move heroes towards good or evil, or along an axis of your own, and let one push another | [add-a-leaning.md](add-a-leaning.md) |
+| Add a slot for gear, a kind of damage, a school of magic, a coin, or a light for scenes; let the party carry more | [add-to-the-lists.md](add-to-the-lists.md) |
 | Ask for a skill check from a dialogue, a quest or a handler | [ask-for-a-skill-check.md](ask-for-a-skill-check.md) |
 | Hide something that the heroes have to find | [hide-something.md](hide-something.md) |
 | Raise hills, slopes and cliffs | [raise-hills-and-cliffs.md](raise-hills-and-cliffs.md) |

@@ -12,7 +12,7 @@ import { Foot } from './parts.tsx'
 import { Who } from './Who.tsx'
 
 const levelName = (level: number) => (level === 0 ? 'Cantrips' : `Level ${level}`)
-const SpellMark = ({ spell, size }: { spell: string; size: number }) => { const { glyph, color } = symbolOfAction(content.action(spell)); return <Glyph name={glyph} color={color} size={size} /> }
+const SpellMark = ({ spell, size }: { spell: string; size: number }) => { const { glyph, color } = symbolOfAction(content.action(spell), content); return <Glyph name={glyph} color={color} size={size} /> }
 /** Waits for the next night. */
 const Moon = () => <svg className="g-moon" viewBox="0 0 24 24" aria-hidden><path d="M15 3A9.500 9.500 0 1 0 21 15.500 8 8 0 0 1 15 3Z" /></svg>
 /** By level, the highest on top. */
@@ -130,7 +130,7 @@ function About({ page, line, copy, name }: { page: SpellPage; line: SpellLine | 
   const it = line ?? copy
   if (!it) return <aside className="g-about" />
   const action = content.action(it.spell)
-  const { glyph, color } = symbolOfAction(action)
+  const { glyph, color } = symbolOfAction(action, content)
   const facts: [string, string][] = [['School', action.spell!.school.replace(/^./, (c) => c.toUpperCase())]]
   if (action.save && line?.dc) facts.push([action.save.harmless ? 'Save (harmless)' : 'Save', `${SAVES[action.save.type]} ${line.dc}`])
   const waits = line ? line.count - line.ready : 0

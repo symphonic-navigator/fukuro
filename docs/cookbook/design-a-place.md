@@ -36,7 +36,7 @@ A game keeps its places in its own folder: the same files under `code/assets/<pl
    | `glow(x, y)` | Steady light for whoever stands there, and from where it comes |
    | `seats` | Benches and stools somebody can sit on, by name: [let-somebody-sit.md](let-somebody-sit.md) |
    | `lamps` | Real lamps for the figures. The landscape itself does not have to use them |
-   | `mood` | The light that the editor chooses with it. Moods are in `MOODS` in `packages/render/src/stage.ts` |
+   | `mood` | The name of the light that the editor chooses with it. For one of your own: [add-to-the-lists.md](add-to-the-lists.md) |
    | `parts` | Things that can change, with every way they can look: `{ 'cellar-door': ['closed', 'open', 'broken'] }` |
    | `anywhere` | It can lie beside other regions, because its shaders take off the place it is told: [join-scenes-without-a-seam.md](join-scenes-without-a-seam.md) |
    | `build(quality, at)` | Gives `object`, `update(now, camera, lamps, people)`, `setParts(parts)` and `dispose()`. With pictures of your own, such as a reflection, also `resize(share)` |

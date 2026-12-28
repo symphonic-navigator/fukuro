@@ -1,5 +1,5 @@
 // From a scene to the ground its figures walk on, and to the squares of a fight.
-import type { BattleMap, Point, World } from '@fukuro/rules'
+import type { BattleMap, Content, Point, World } from '@fukuro/rules'
 import { buildGround, CELLS, cutSquares, type Area, type Gate, type Ground, type GroundPlan, type Light, type LightSource, type Link, type Location, type ObjectStates, type Shape, type Squares } from '@fukuro/world'
 import { groundHeight } from './hills.ts'
 import type { Scene, SceneObject } from './scene.ts'
@@ -23,11 +23,8 @@ const between = (from: readonly [number, number], to: readonly [number, number],
   return { at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], size: [Math.hypot(dx, dy) + longer, thickness], turn: (Math.atan2(dy, dx) * 180) / Math.PI }
 }
 const CLOSED = ['closed', 'locked']
-/** Under the sky, and with something overhead. */
-const MOOD_LIGHT: Record<Scene['mood'], { open: Light; roofed: Light }> = {
-  day: { open: 'bright', roofed: 'normal' }, night: { open: 'dim', roofed: 'dark' }, dusk: { open: 'normal', roofed: 'dim' }, cellar: { open: 'normal', roofed: 'normal' }, cave: { open: 'normal', roofed: 'normal' }, tavern: { open: 'normal', roofed: 'normal' }, inferno: { open: 'normal', roofed: 'normal' },
-}
-export const ambientOf = (scene: Scene): { open: Light; roofed: Light } => (scene.light ? { open: scene.light, roofed: scene.light } : MOOD_LIGHT[scene.mood])
+/** How bright it is under the sky, and with something overhead. */
+export const ambientOf = (scene: Pick<Scene, 'light' | 'mood'>, content: Pick<Content, 'mood'>): { open: Light; roofed: Light } => (scene.light ? { open: scene.light, roofed: scene.light } : content.mood(scene.mood)?.light ?? { open: 'normal', roofed: 'normal' })
 
 export function planOf(scene: Scene, footprintOf: FootprintOf, landOf: LandOf = () => undefined): GroundPlan {
   const [width, height] = scene.size

@@ -881,11 +881,11 @@ export class Tale {
     const can = stacks.filter((s) => !on || unsellable(deps, s.spec) === null)
     if (can.length === 0) return stacks[0] ? unsellable(deps, stacks[0].spec) : 'nothing to sell'
     this.game = { ...this.game, world: forSale(this.game.world, can.map((s) => s.key), on) }
-    this.#mention(on ? `For the next merchant: ${inWords(can)}` : `Not for sale any more: ${inWords(can)}`)
+    this.#mention(on ? `For the next merchant: ${inWords(can, this.deps.content)}` : `Not for sale any more: ${inWords(can, this.deps.content)}`)
     return null
   }
   /** What the party has in its purse and its bag. */
-  get purse(): { money: string; now: number; most: number | null } { return { money: coins(moneyIn(this.game.world, BAG)), ...load(this.game.world, { content: this.deps.content, limit: this.story.content.settings['bag-limit'] }) } }
+  get purse(): { money: string; now: number; most: number | null } { return { money: coins(moneyIn(this.game.world, BAG), this.deps.content), ...load(this.game.world, { content: this.deps.content, limit: this.story.content.settings['bag-limit'] }) } }
   /** Why something may not be put down, or null. */
   keeps(base: string): string | null { return this.fighting ? 'not in a fight' : this.story.mayLose(this.game, base) ? null : 'this may still be needed' }
   /** Lays things from the bag on the ground, where whoever goes first stands. */
@@ -1116,7 +1116,7 @@ export class Tale {
     if (smashed) {
       const { x, y, height = 0 } = this.objectMiddle(this.scene.objects.find((o) => o.key === smashed.object)!)
       void screen.play([[{ type: 'cast', who: smashed.who, color: '#d8c7a0', at: { x, y } }], ...(smashed.broken ? [[{ type: 'burst' as const, squares: [`${Math.floor(x)},${Math.floor(y)}`], color: '#c9a36a', height }]] : [])])
-      const gone = [...(smashed.lost.length > 0 ? [`Broken: ${smashed.lost.join(', ')}`] : []), ...(smashed.money > 0 ? [`${coins(smashed.money)} scattered`] : [])]
+      const gone = [...(smashed.lost.length > 0 ? [`Broken: ${smashed.lost.join(', ')}`] : []), ...(smashed.money > 0 ? [`${coins(smashed.money, this.deps.content)} scattered`] : [])]
       note = !smashed.broken ? 'It still holds' : gone.length > 0 ? gone.join('. ') : 'Nothing in it broke'
       this.#mention(note)
     }

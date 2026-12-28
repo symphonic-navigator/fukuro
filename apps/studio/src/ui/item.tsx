@@ -7,7 +7,7 @@ import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
 import type { Desk, Held, ItemLike } from '../game/desk.ts'
 import { artOf, auraOf, qualityOf, signOf } from '../game/item-looks.ts'
 import { content } from '../studio.ts'
-import { describeItem, SLOT_NAMES } from './items.ts'
+import { describeItem, nameOfSlot, slotDef } from './items.ts'
 
 export const likeOf = ({ base, name, enhancement, masterwork, properties, charges }: ItemState): ItemLike => ({ base, name, enhancement, masterwork, properties, charges })
 const specOf = ({ base, name, enhancement, masterwork, properties, charges }: ItemLike) => ({ item: base, ...(name ? { name } : {}), ...(enhancement ? { enhancement } : {}), ...(masterwork ? { masterwork } : {}), ...(properties?.length ? { properties } : {}), ...(charges === undefined ? {} : { charges }) })
@@ -25,7 +25,7 @@ const ARMORS = { light: 'Light armor', medium: 'Medium armor', heavy: 'Heavy arm
 function lineOf(item: Item): string {
   if (item.weapon) return `${item.weapon.training === 'exotic' ? 'Exotic' : item.weapon.training === 'martial' ? 'Martial' : 'Simple'} ${HANDS[item.weapon.hands]} weapon`
   if (item.armor) return ARMORS[item.armor.kind]
-  if (item.slot !== 'none') return item.slot === 'ring' ? 'Ring' : `Worn: ${SLOT_NAMES[item.slot as 'head'].toLowerCase()}`
+  if (item.slot !== 'none') return slotDef(item.slot) ? `Worn: ${nameOfSlot(item.slot).toLowerCase()}` : item.slot.replace(/^./, (c) => c.toUpperCase()).replaceAll('-', ' ')
   return item.charges ? 'Loses a charge when used' : item.use ? 'Used up when used' : 'Item'
 }
 function factsOf({ weapon, armor, charges, aims, useLevel }: Item, left = charges): [string, ReactNode][] {

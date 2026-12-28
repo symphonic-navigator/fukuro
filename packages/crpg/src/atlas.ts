@@ -145,7 +145,7 @@ export class Atlas {
       case 'light': {
         const { world, deps } = this.running
         const other = options.light
-        const ambient = other === 'day' || other === 'night' ? ambientOf({ ...scene, light: undefined, mood: other }) : other ? { open: other, roofed: other } : null
+        const ambient = other === 'day' || other === 'night' ? ambientOf({ ...scene, light: undefined, mood: other }, this.content) : other ? { open: other, roofed: other } : null
         const lighting = { ...lightOf(world, deps), ...ambient }
         const signs = { dark: ['#', 0], dim: ['-', 0.33], normal: ['.', 0.66], bright: ['+', 1] } as const
         return squares.map((square) => { const light = lightAt(ground, this.#spot(square), lighting, { objects }); return mark(square, signs[light][0], light, signs[light][1]) })

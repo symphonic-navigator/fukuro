@@ -1,9 +1,8 @@
 import { loadRules } from '@fukuro/rules-data/node'
 import { ITEM_ART, isGlyph } from '@fukuro/ui'
-import { SLOTS } from '@fukuro/rules'
 import { expect, test } from 'vitest'
 import { Desk, type Held } from '../src/game/desk.ts'
-import { artOf, auraOf, PLACE_GLYPHS, qualityOf, signOf } from '../src/game/item-looks.ts'
+import { artOf, auraOf, glyphOfSlot, qualityOf, signOf } from '../src/game/item-looks.ts'
 
 const content = loadRules()
 
@@ -23,7 +22,8 @@ test('an item nobody has drawn gets the picture of the closest thing', () => {
   const drink = Object.assign(Object.create(Object.getPrototypeOf(content)), content, { item: () => ({ ...content.item('item.grandmothers-bitter'), id: 'item.grog' }), has: () => true }) as typeof content
   expect(artOf('item.grog', drink)).toBe('grandmothers-bitter')
   expect(artOf('item.not-in-the-rules', content)).toBe('bag')
-  for (const slot of SLOTS) expect(isGlyph(PLACE_GLYPHS[slot])).toBe(true)
+  expect(content.slots.filter((it) => !it.glyph || !isGlyph(it.glyph))).toEqual([])
+  expect(glyphOfSlot('neck', content)).toBe('necklace')
   expect(ITEM_ART.bag).toBeDefined()
 })
 test('magic shows as an aura, and the frame says how good a thing is', () => {

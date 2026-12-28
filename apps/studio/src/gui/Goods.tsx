@@ -37,7 +37,7 @@ export function Goods({ studio, goods }: { studio: Studio; goods: Counter }) {
             {!trades && <Together studio={studio} goods={goods} />}
             <div className="g-about" data-ui-scroll>
               {line ? <About studio={studio} goods={goods} side={at!.side} line={line} />
-                : onMoney ? <><h3>{coins(goods.there)}</h3><p className="g-soft">It goes into the purse. Money weighs nothing.</p></>
+                : onMoney ? <><h3>{coins(goods.there, content)}</h3><p className="g-soft">It goes into the purse. Money weighs nothing.</p></>
                 : <>{goods.beside.kind === 'containers' && goods.beside.note && <p role="status">{goods.beside.note}</p>}<p className="g-soft">{studio.pad.active ? 'Go to something' : 'Point at something'} to see what it does, and what it would change.</p></>}
             </div>
             {(desk.party.length > 1 || !trades) && <Who studio={studio} keep />}
@@ -78,7 +78,7 @@ function About({ studio, goods, side, line }: { studio: Studio; goods: Counter; 
   const many = line.left !== null && line.count > 1
   const mine = side === 'there' ? goods.lines('bag').find((it) => it.key === line.key)?.count ?? 0 : 0
   const facts: [string, ReactNode][] = [
-    ...(many ? [['How many', line.count] as [string, ReactNode]] : []), ...(line.price === null ? [] : [[goods.trades ? (side === 'there' ? 'Price' : 'Brings') : 'Worth', coins(line.price)] as [string, ReactNode]]),
+    ...(many ? [['How many', line.count] as [string, ReactNode]] : []), ...(line.price === null ? [] : [[goods.trades ? (side === 'there' ? 'Price' : 'Brings') : 'Worth', coins(line.price, content)] as [string, ReactNode]]),
     ...(line.weight > 0 ? [['Weight', `${pounds(line.weight)} lb${many ? `, together ${pounds(line.weight * line.count)} lb` : ''}`] as [string, ReactNode]] : []), ...(mine > 0 ? [['In your bag', mine] as [string, ReactNode]] : []),
   ]
   const mouse = studio.pad.active ? null : (
@@ -93,9 +93,9 @@ function About({ studio, goods, side, line }: { studio: Studio; goods: Counter; 
 function Then({ goods, price }: { goods: Counter; price: number }) {
   const sum = goods.sumThen
   const { n } = goods.asking!
-  return sum && <div className="g-deal"><p><span>{n} × {coins(price)}</span><b>{coins(price * n)}</b></p><Purse now={goods.purse} then={sum.after} /></div>
+  return sum && <div className="g-deal"><p><span>{n} × {coins(price, content)}</span><b>{coins(price * n, content)}</b></p><Purse now={goods.purse} then={sum.after} /></div>
 }
-const Purse = ({ now, then }: { now: number; then: number }) => <p data-bad={then < 0 || undefined}><span>Purse</span><b>{then === now ? coins(now) : `${coins(now)} → ${then < 0 ? '−' : ''}${coins(Math.abs(then))}`}</b></p>
+const Purse = ({ now, then }: { now: number; then: number }) => <p data-bad={then < 0 || undefined}><span>Purse</span><b>{then === now ? coins(now, content) : `${coins(now, content)} → ${then < 0 ? '−' : ''}${coins(Math.abs(then), content)}`}</b></p>
 /** The counter: what lies on it, what it comes to, and the handshake. */
 function Table({ studio, goods }: { studio: Studio; goods: Counter }) {
   const { sum, problem, isLaid, waiting } = goods
@@ -108,7 +108,7 @@ function Table({ studio, goods }: { studio: Studio; goods: Counter }) {
       <div className="g-lying">{(['there', 'bag'] as const).map((side) => {
         const laid = goods.laid(side)
         return (
-          <section key={side} data-ui-group={`counter-${side}`}><p><span>{side === 'there' ? 'You get' : 'You give'}</span><b>{coins(side === 'there' ? sum.get : sum.give)}</b></p>
+          <section key={side} data-ui-group={`counter-${side}`}><p><span>{side === 'there' ? 'You get' : 'You give'}</span><b>{coins(side === 'there' ? sum.get : sum.give, content)}</b></p>
             <div>{laid.map(({ line, n }) => (
               <button key={line.id} type="button" className="g-priced" data-about={placeName(side, line.id)} data-deed="Take back" aria-label={`On the counter: ${n} × ${line.name}`} onClick={() => goods.lay(side, line.id, n - 1)} onContextMenu={(e) => { e.preventDefault(); goods.lay(side, line.id, 0) }}
                 onPointerEnter={(e) => { if (e.pointerType !== 'touch' && !studio.pad.active) studio.desk!.choose(placeName(side, line.id)) }}>
@@ -119,7 +119,7 @@ function Table({ studio, goods }: { studio: Studio; goods: Counter }) {
         )
       })}</div>
       <div className="g-deal">
-        <p className="g-sum"><span>{pays < 0 ? `${goods.name} pays you` : 'You pay'}</span><b>{coins(Math.abs(pays))}</b></p>
+        <p className="g-sum"><span>{pays < 0 ? `${goods.name} pays you` : 'You pay'}</span><b>{coins(Math.abs(pays), content)}</b></p>
         <Purse now={goods.purse} then={sum.after} />
       </div>
       <Plank data-ui-skip data-ui-key="y" data-ui-words="Shake on it" disabled={!isLaid || problem !== null} onClick={() => goods.together()}><Cap name="y" type={type} />{problem ?? 'Shake on it'}</Plank>
@@ -149,13 +149,13 @@ function Shelf({ studio, goods, side }: { studio: Studio; goods: Counter; side: 
         {side === 'there' && <Cap name="lb" type={type} />}{keeper && shown.creatures[keeper] && <FaceOf studio={studio} person={personOf(shown, keeper)} />}<h3>{side === 'bag' && goods.waiting > 0 ? 'Bag' : title}</h3>
         {side === 'bag' && <>
           {goods.waiting > 0 && <button type="button" tabIndex={-1} className="g-lay-out" title="Lays everything on the counter that you have marked “for sale”" onClick={() => goods.layOut()}><Cap name="rs" type={type} />For sale: {goods.waiting}</button>}
-          <span className="g-purse"><ItemIcon art="coins" size="1.4em" /><b>{coins(goods.purse)}</b><small data-bad={(weight.most !== null && load > weight.most) || undefined}>{pounds(load)}{weight.most !== null && ` / ${pounds(weight.most)}`} lb</small></span>
+          <span className="g-purse"><ItemIcon art="coins" size="1.4em" /><b>{coins(goods.purse, content)}</b><small data-bad={(weight.most !== null && load > weight.most) || undefined}>{pounds(load)}{weight.most !== null && ` / ${pounds(weight.most)}`} lb</small></span>
           <Cap name="rb" type={type} />
         </>}
       </header>
       <div className="g-tiles goods-list" role="list">
         {bare && <button type="button" role="listitem" className="g-priced" data-bare data-about="" data-deed="" data-ui-start={start(true) ? '' : undefined} tabIndex={-1} aria-label={empty}><Frame kind="slot" as="span" /><span>{empty}</span></button>}
-        {money > 0 && <Tile studio={studio} goods={goods} side={side} id={MONEY} name={`Money, ${coins(money)}`} deed="Take" start={start(true)} below={coins(money)}><ItemIcon art="coins" size="80%" /><ItemSigns marked={goods.isMarked(side, MONEY)} /></Tile>}
+        {money > 0 && <Tile studio={studio} goods={goods} side={side} id={MONEY} name={`Money, ${coins(money, content)}`} deed="Take" start={start(true)} below={coins(money, content)}><ItemIcon art="coins" size="80%" /><ItemSigns marked={goods.isMarked(side, MONEY)} /></Tile>}
         {lines.map((line) => {
           const item = likeOf(line)
           const [laid, all] = [goods.on(side, line.id), line.left !== null ? line.count : 1]
@@ -163,8 +163,8 @@ function Shelf({ studio, goods, side }: { studio: Studio; goods: Counter; side: 
           const together = !trades && marked && goods.marks.ids.length > 1 ? ` these ${goods.marks.ids.length}` : ''
           const deed = line.because !== null ? '' : trades ? (marked && laid >= line.most ? 'Take back' : line.most > 1 ? 'One on the counter' : 'On the counter') : `${side === 'there' ? 'Take' : 'Put in'}${together || (all > 1 ? ` all ${all}` : '')}`
           return (
-            <Tile key={line.id} studio={studio} goods={goods} side={side} id={line.id} name={`${line.name}${all > 1 ? `, ${all} of them` : ''}${trades && line.price !== null ? `, ${coins(line.price)}` : ''}${laid > 0 ? `, ${laid} on the counter` : ''}`} deed={deed} because={line.because} out={out} start={start(line === lit[0] && money === 0)} quality={qualityOf(item, content)}
-              words={trades ? (marked ? (all > 1 ? `All ${all} back` : 'Take back') : all > 1 ? `All ${all}` : 'On the counter') : undefined} many={line.most > 1 && line.because === null} laid={laid > 0} below={trades ? (line.price === null ? '–' : coins(line.price)) : undefined}>
+            <Tile key={line.id} studio={studio} goods={goods} side={side} id={line.id} name={`${line.name}${all > 1 ? `, ${all} of them` : ''}${trades && line.price !== null ? `, ${coins(line.price, content)}` : ''}${laid > 0 ? `, ${laid} on the counter` : ''}`} deed={deed} because={line.because} out={out} start={start(line === lit[0] && money === 0)} quality={qualityOf(item, content)}
+              words={trades ? (marked ? (all > 1 ? `All ${all} back` : 'Take back') : all > 1 ? `All ${all}` : 'On the counter') : undefined} many={line.most > 1 && line.because === null} laid={laid > 0} below={trades ? (line.price === null ? '–' : coins(line.price, content)) : undefined}>
               <ItemIcon art={artOf(item.base, content)} aura={auraOf(item)} sign={signOf(item.base, content)} size="80%" />{(all > 1 || laid > 1) && <em>{laid > 0 && all > 1 ? `${laid}/${all}` : Math.max(all, laid)}</em>}
               <ItemSigns marked={marked || laid > 0} better={side === 'there' && !out && isBetter(state, studio.desk!.selected, line.key, item)} sale={side === 'bag' && goods.isForSale(line.key)} />
             </Tile>

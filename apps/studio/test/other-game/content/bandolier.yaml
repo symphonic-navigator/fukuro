@@ -1,0 +1,6 @@
+# A place on the body that the engine has never heard of.
+id: slot.bandolier
+name: Bandolier
+side: below
+order: 2
+glyph: belt

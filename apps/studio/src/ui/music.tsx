@@ -1,9 +1,9 @@
 // Music while editing: what sounds where, areas with music of their own, and lists of tracks.
-import { MUSIC_SCRIPTS, SILENCE, type MusicArea, type MusicChoice, type MusicList, type MusicSlot, type Param, type ParamKind, type ParamValue as Value, type SceneMusic } from '@fukuro/crpg'
+import { beginsAt, MUSIC_SCRIPTS, SILENCE, type MusicArea, type MusicChoice, type MusicList, type MusicSlot, type Param, type ParamKind, type ParamValue as Value, type SceneMusic } from '@fukuro/crpg'
 import { useState } from 'react'
 import { trackName } from '../game/lists.ts'
 import { allTracks, hasTrack } from '../recordings.ts'
-import type { Studio } from '../studio.ts'
+import { content, type Studio } from '../studio.ts'
 import { Dialog, Field, Pick, Section, type Choice } from './parts.tsx'
 
 const TRACKS = allTracks()
@@ -81,7 +81,7 @@ export function MusicSection({ studio }: { studio: Studio }) {
         if (Object.keys(music).length > 0) s.music = music
         else delete s.music
       })} />
-      <Field label="Begins at"><input id="scene-hour" key={scene.hour ?? 'none'} className="field" type="number" min={0} max={24} step={0.5} placeholder={scene.mood === 'night' ? '23' : '12'} defaultValue={scene.hour} title="What time it is when the game begins, 0 to 24" onBlur={(e) => {
+      <Field label="Begins at"><input id="scene-hour" key={scene.hour ?? 'none'} className="field" type="number" min={0} max={24} step={0.5} placeholder={String(beginsAt({ mood: scene.mood }, content))} defaultValue={scene.hour} title="What time it is when the game begins, 0 to 24" onBlur={(e) => {
         const hour = e.target.value === '' ? undefined : e.target.valueAsNumber
         if (hour === scene.hour || (hour !== undefined && !(hour >= 0 && hour <= 24))) return
         editor.edit((s) => { if (hour === undefined) delete s.hour; else s.hour = hour })

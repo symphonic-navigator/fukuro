@@ -1,17 +1,16 @@
 // A level as somebody is still choosing it. Nothing here touches the game: it goes there as one command, when everything is said.
-import { ABILITIES, featureOptions, highestSlot, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, writtenIn, type Ability, type Content, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
+import { ABILITIES, bareId, featureOptions, highestSlot, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, writtenIn, type Ability, type Content, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
 
 /** Where a feature is picked: as a feat, or for a choice of a class. */
 export type Shelf = 'feat' | { progression: string; choice: string }
 export const shelfName = (shelf: Shelf): string => (shelf === 'feat' ? 'Feats' : shelf.choice.charAt(0).toUpperCase() + shelf.choice.slice(1).replaceAll('-', ' '))
 export interface Named { value: string; label: string }
 
-const SCHOOLS = ['abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation']
 /** What has to be named for a feature, such as the weapon of a weapon feat. Null: nothing. */
 export function optionsAfter(content: Content, feature: string): Named[] | null {
   const { tags } = content.feature(feature)
   if (tags.includes('needs-weapon')) return content.ofKind('item').filter((i) => i.weapon).map((i) => ({ value: i.id, label: i.name })).sort((a, b) => (a.label < b.label ? -1 : 1))
-  if (tags.includes('needs-school')) return SCHOOLS.map((s) => ({ value: s, label: s }))
+  if (tags.includes('needs-school')) return content.ofKind('school').filter((it) => it.special).map((it) => ({ value: bareId(it.id), label: it.name }))
   return null
 }
 

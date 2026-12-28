@@ -5,13 +5,14 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { begin, playOut, prepare, runSettingsOf, type Scene } from '@fukuro/crpg'
+import { begin, beginsAt, coins, playOut, prepare, runSettingsOf, type Scene } from '@fukuro/crpg'
 import { checkContent, CORE, formatIssue, type Content } from '@fukuro/rules'
 import { HERO_KINDS, rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
 import { loadProject } from '@fukuro/story/node'
 import { openGame } from '../game-check.ts'
 import { ENGINE, gameFolder } from '../game-folder.ts'
+import { sceneView } from '../src/game/scene-view.ts'
 import { Making } from '../src/game/making.ts'
 import { shapeOf } from '../src/game/looks.ts'
 import { readScene } from '../src/scene-file.ts'
@@ -71,6 +72,15 @@ describe('a second game', () => {
     expect(storiesModule(gameFolder(dir))).toContain('"night":"rulebook"')
     expect((await openGame(gameFolder(dir))).library.find('beginning')!.content.settings.night).toBe('rulebook')
   })
+  it('has slots, kinds of damage, coins and light of its own, and none of the coins of the rulebook', () => {
+    const { state, ids } = prepare(scene, content, { seed: 1 })
+    expect(Object.values(state.items).find((it) => it.base === 'item.shell-belt')!.where).toEqual({ at: 'worn', creature: ids['one'], slot: 'bandolier' })
+    expect(coins(1234, content)).toBe('12 scrip 7 bits')
+    expect(content.item('item.steam-lance').weapon!.types).toEqual(['steam'])
+    expect(sceneView(scene, content).mood).toMatchObject({ ground: '#7a3a1c', lamps: 1 })
+    expect(beginsAt(scene, content)).toBe(21)
+    expect(problemsWith({ id: 'item.x', name: 'X', slot: 'bandoleer' })).toContain('did you mean "bandolier"')
+  })
 })
 
 describe('not yet', () => {
@@ -84,8 +94,5 @@ describe('not yet', () => {
   })
   it('a look of its own for a weapon: a glove is drawn as a sword', () => {
     expect(shapeOf('item.storm-glove', content)).toBe('sword')
-  })
-  it('damage types and slots of its own', () => {
-    expect(problemsWith({ id: 'item.steam-lance', name: 'Steam Lance', slot: 'tail', weapon: { training: 'simple', hands: 'one', damage: '1d6', types: ['steam'], crit: [20, 2] } })).toMatch(/slot[\s\S]*types/)
   })
 })
