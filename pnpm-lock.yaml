@@ -144,6 +144,9 @@ importers:
       '@fukuro/mind':
         specifier: workspace:*
         version: link:../../packages/mind
+      '@fukuro/movement':
+        specifier: workspace:*
+        version: link:../../packages/movement
       '@fukuro/portraits':
         specifier: workspace:*
         version: link:../../packages/portraits
@@ -224,6 +227,9 @@ importers:
       '@fukuro/body':
         specifier: workspace:*
         version: link:../../packages/body
+      '@fukuro/movement':
+        specifier: workspace:*
+        version: link:../../packages/movement
       '@fukuro/render':
         specifier: workspace:*
         version: link:../../packages/render
@@ -335,6 +341,18 @@ importers:
         specifier: workspace:*
         version: link:../rules-data
 
+  packages/movement:
+    dependencies:
+      '@fukuro/body':
+        specifier: workspace:*
+        version: link:../body
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/portraits:
     dependencies:
       zod:
@@ -346,6 +364,9 @@ importers:
       '@fukuro/body':
         specifier: workspace:*
         version: link:../body
+      '@fukuro/movement':
+        specifier: workspace:*
+        version: link:../movement
       '@fukuro/world':
         specifier: workspace:*
         version: link:../world

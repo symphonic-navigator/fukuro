@@ -6,7 +6,7 @@ import { sceneProblems, type Found } from '../apps/studio/game-check.ts'
 import { ENGINE, gameFolder, type GameFolder } from '../apps/studio/game-folder.ts'
 import { readScenes } from '../apps/studio/scenes-folder.ts'
 
-const FORWARDED = ['validate', 'new', 'explain', 'map', 'sim', 'story']
+const FORWARDED = ['validate', 'new', 'explain', 'map', 'sim', 'story', 'movement']
 const HELP = `node scripts/game.ts <folder of the game> <command>
 
   dev                 the Studio in the browser, with this game. Changed files show at once
@@ -16,7 +16,7 @@ const HELP = `node scripts/game.ts <folder of the game> <command>
   play                the same, and opens it to be played on this computer
   title-picture       takes title.jpg, which shows while the game loads, from its own title
   map-picture         takes maps/<scene>.webp, which lies under the player's map. With names of scenes: only those
-  check               everything: content, scenes, stories. --json: what the scenes lack, for a program to read
+  check               everything: content, scenes, stories, movements. --json: what the scenes lack, for a program to read
   ${FORWARDED.join(', ')}   the same as "pnpm ..." in the engine, for this game`
 
 const [folder, command, ...rest] = process.argv.slice(2)

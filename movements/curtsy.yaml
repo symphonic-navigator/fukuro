@@ -1,0 +1,45 @@
+name: Curtsy
+seconds: 1.6
+keys:
+  hips:
+    sideways: 0s 1.1, 1.6s 2.7
+    height: 0s -6, 0.54s -17, 0.89s -18.5, 1.54s 0, 1.6s 0
+    forward: 0s -3, 0.54s -3, 1.54s 0, 1.6s 0
+    lean: 0s 8.3, 0.54s 9.2, 1.54s 0, 1.6s 0
+    tilt: 0s 1.2, 0.54s 1.7, 1.54s 0, 1.6s -0.2
+  chest:
+    lean: 0s 9.1, 0.575s 11.5, 1.575s -1.7, 1.6s -1.7
+    tilt: 0s -2.3, 0.575s -3.4, 1.575s 1.2, 1.6s 1.4
+  head:
+    nod: 0s 5.2, 0.615s 8, 0.965s 6.9, 1.58s -1.1, 1.6s -1.1
+    tilt: 0s 0, 0.615s -6.9, 0.965s -5.7, 1.58s 4.6, 1.6s 4.5
+  right-hand:
+    outward: 0s 45.8, 0.6s 47.9, 1.58s 40.5, 1.6s 40.5
+    height: 0s 134.6, 0.6s 113.3, 1.58s 128.2, 1.6s 128.2
+    forward: 0s 12, 0.6s 4, 1.58s 22.1, 1.6s 22.1
+    elbow-outward: 0s 0.47, 0.6s 0.4, 1.6s 0.56
+    elbow-up: 0s -0.6, 0.6s -0.4, 1.6s -0.73
+    elbow-forward: 0s -0.83, 0.6s -1, 1.6s -0.65
+    bend: 0s 8.9, 0.6s 11.5, 1.6s 5.2
+    tilt: 20.1
+  left-hand:
+    outward: 0s 39, 0.605s 42.6, 1.58s 42.6, 1.6s 42.6
+    height: 0s 135.7, 0.605s 96.3, 1.58s 109.1, 1.6s 109
+    forward: 0s 16.6, 0.605s 10.4, 1.58s 9.4, 1.6s 9.4
+    elbow-outward: 0s 0.58, 0.605s 0.5, 1.6s 0.43
+    elbow-up: 0s -0.54, 0.605s -0.3, 1.6s -0.3
+    elbow-forward: 0s -0.76, 0.605s -1, 1.6s -1
+    tilt: 0s 16.8, 0.605s 34.4, 1.6s 29.7
+  right-foot:
+    outward: 0s -1.8, 0.54s -2.5, 1.54s -0.4, 1.6s -0.3
+    forward: 7.1
+    heel-lift: 0s 0, 0.54s 0, 1.54s 0, 1.6s 0.2
+    toe-bend: 0s 0, 0.54s 0, 1.54s 0, 1.6s -0.2
+    knee-outward: 0s 0.44, 0.54s 0.55, 1.54s 0.22, 1.6s 0.22
+  left-foot:
+    outward: 0s -8.9, 0.54s -13.9, 1.54s 0.6, 1.6s 0.6
+    height: 0s 0, 0.54s 5, 1.54s 0, 1.6s 0
+    forward: 0s -9.3, 0.54s -17.7, 1.54s 7.1, 1.6s 7.1
+    heel-lift: 0s 0, 0.54s 40.1, 1.54s 0, 1.6s 0
+    toe-bend: 0s 0, 0.54s -28.6, 1.54s 0, 1.6s 0
+    knee-outward: 0s 0.54, 0.54s 0.7, 1.54s 0.22, 1.6s 0.22

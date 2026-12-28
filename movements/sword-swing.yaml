@@ -1,0 +1,5 @@
+name: Sword swing
+recording: swing
+seconds: 2.833
+marks:
+  - { at: 1.2, name: hits }

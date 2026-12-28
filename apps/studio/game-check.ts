@@ -11,6 +11,8 @@ import { loadFolder } from '@fukuro/story/node'
 import { codeIn } from './code-folder.ts'
 import type { GameFolder } from './game-folder.ts'
 import { musicFolderProblems, scriptsIn } from './music-folder.ts'
+import { movementFiles } from './movements-plugin.ts'
+import { readRepertoire } from './src/movements.ts'
 import { readScenes } from './scenes-folder.ts'
 import { among, checkScene, factionsIn, scenesIn } from './src/scene-check.ts'
 import { readScene } from './src/scene-file.ts'
@@ -73,7 +75,7 @@ export async function sceneProblems(game: GameFolder, hint: (text: string) => vo
   })
   const scenes = Object.keys(sceneFiles)
   for (const screen of code.screens) if (screen.scene !== undefined && !scenes.includes(screen.scene)) codeProblems.push(`code: the screen "${screen.name}" wants the scene "${screen.scene}", which is not there.${among(scenes)}`)
-  return [...codeProblems, ...journeys, ...musicFolderProblems(game.music, scripts), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
+  return [...codeProblems, ...journeys, ...musicFolderProblems(game.music, scripts), ...readRepertoire(movementFiles(game.movements)).problems.map((line) => `movements/${line}`), ...Object.entries(sceneFiles).flatMap(([name, text]) => {
     const read = readScene(text, content)
     return (read.ok ? problemsOf(read.scene, name) : [read.problem]).map((problem) => `scenes/${name}.yaml: ${problem}`)
   })]

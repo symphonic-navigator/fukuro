@@ -1,0 +1,5 @@
+name: Take a hit
+recording: hurt
+seconds: 1.233
+marks:
+  - { at: 0.4, name: hits }

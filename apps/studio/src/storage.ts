@@ -1,7 +1,9 @@
 // Where scenes, saves and settings live: the folder of the repository during development and on the desktop, otherwise the browser.
 import game from 'virtual:game'
 import music from 'virtual:music'
+import movements from 'virtual:movements'
 import bundled from 'virtual:scenes'
+import type { MovementFiles, Scope } from './movements.ts'
 
 /** With the development server and in the desktop program, scenes are files in the folder. */
 export const FOLDER = import.meta.env.DEV || location.protocol === 'fukuro:'
@@ -83,6 +85,32 @@ export async function storeMusic(name: string, text: string | null): Promise<boo
     } catch { /* then the browser */ }
   }
   return keep('music', { ...recall<Record<string, string | null>>('music', {}), [name]: text })
+}
+
+type Kept = Record<Scope, Record<string, string | null>>
+const ownMovements = (): Kept => ({ every: {}, game: {}, ...recall<Partial<Kept>>('movements', {}) })
+const there = (files: Readonly<Record<string, string | null>>) => Object.fromEntries(Object.entries(files).filter((entry): entry is [string, string] => entry[1] !== null))
+/** Movements as files: those for every game, and those of this one. */
+export async function listMovements(): Promise<MovementFiles> {
+  if (FOLDER) {
+    try {
+      const response = await fetch('/__movements', { headers: HEADERS })
+      if (response.ok) return (await response.json()) as MovementFiles
+    } catch { /* then those that were there at the start */ }
+  }
+  const own = ownMovements()
+  return { every: there({ ...movements.every, ...own.every }), game: movements.game && there({ ...movements.game, ...own.game }) }
+}
+/** Null deletes it. Says where it went, or null if it could not be kept. */
+export async function storeMovement(scope: Scope, name: string, text: string | null): Promise<string | null> {
+  if (FOLDER) {
+    try {
+      const response = await fetch(`/__movements/${scope}/${name}`, { method: text === null ? 'DELETE' : 'PUT', headers: HEADERS, ...(text === null ? {} : { body: text }) })
+      if (response.ok) return `movements/${name}.yaml`
+    } catch { /* then the browser */ }
+  }
+  const own = ownMovements()
+  return keep('movements', { ...own, [scope]: { ...own[scope], [name]: text } }) ? 'this browser' : null
 }
 
 /** Loads the page anew. A frame leaves that to the page around it. */

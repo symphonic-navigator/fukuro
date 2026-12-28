@@ -1,8 +1,9 @@
 // Figures from model files: a skinned mesh with clips, moved by the same poses as the figures built by code.
-import { AnimationClip, Color, Group, MathUtils, Matrix4, Mesh, MeshStandardMaterial, MeshStandardNodeMaterial, NoColorSpace, Object3D, Quaternion, QuaternionKeyframeTrack, SkinnedMesh, Vector3, type Interpolant, type Material, type Node } from 'three/webgpu'
+import { AnimationClip, Color, Group, MathUtils, Matrix4, Mesh, MeshStandardMaterial, MeshStandardNodeMaterial, NoColorSpace, Object3D, Quaternion, QuaternionKeyframeTrack, SkinnedMesh, Vector3, VectorKeyframeTrack, type Interpolant, type Material, type Node } from 'three/webgpu'
 import { abs, dot, float, max, mix, normalView, normalWorld, normalize, positionView, smoothstep, texture, uniform, vec3, vertexColor } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import type { Baked, Mover, Stance } from '@fukuro/movement'
 import { LASTING, type Figure, type PoseName, type Sitting } from './catalog.ts'
 import { dissolving, landGlow, landGlowFrom } from './shared.ts'
 
@@ -32,7 +33,7 @@ export type Tints = Partial<Record<Part, string>>
 export interface Grip { at: Triple; up: Triple; edge: Triple }
 type Triple = [number, number, number]
 type Triad = [string, string, string]
-export interface Sampled { duration: number; tracks: { bone: string; turn: Interpolant }[]; hips: Interpolant | null; /** The most usual pose of the clip, by bone. */ middle?: Map<string, Quaternion>; /** Where the hips belong so that the feet stand around the middle. */ stand?: Vector3 }
+export interface Sampled { duration: number; tracks: { bone: string; turn: Interpolant }[]; hips: Interpolant | null; /** The most usual pose of the clip, by bone. */ middle?: Map<string, Quaternion>; /** Where the hips belong so that the feet stand around the middle. */ stand?: Vector3; /** From the workshop: the hips go where it says, and nobody lets the arms hang on top of it. */ whole?: true }
 export interface Model { scene: Object3D; scale: number; clips: Map<string, Sampled>; info: ModelInfo; /** Grips as seen from their bones. */ grips: { right: Matrix4; left: Matrix4 }; /** The materials of the file that can get other colors, by mesh, and those made of them. */ files: Map<string, Material>; tinted: Map<string, Material> }
 
 export function clipTime(use: ClipUse, duration: number, name: PoseName, t: number): number {
@@ -130,6 +131,14 @@ export function sampled(clip: AnimationClip, hips: string): Sampled {
   }
   return result
 }
+/** A movement from the workshop as a clip, made for one body. */
+export function sampledOf({ seconds, times, turns, hips }: Baked): Sampled {
+  const make = (track: unknown) => (track as { createInterpolant(): Interpolant }).createInterpolant()
+  return {
+    duration: seconds, whole: true, hips: make(new VectorKeyframeTrack('Hips.position', times, hips)),
+    tracks: Object.entries(turns).map(([bone, values]) => ({ bone, turn: make(new QuaternionKeyframeTrack(`${bone}.quaternion`, times, values)) })),
+  }
+}
 /** The pose of a clip that is most like all its others. The average of them would be none that a body can take. */
 function middleOf(clip: Sampled): Map<string, Quaternion> {
   if (clip.middle) return clip.middle
@@ -217,7 +226,8 @@ function sitDown(object: Object3D, hips: Object3D, { legs = [], arms = [] }: Mod
 }
 /** What makes one figure of a model different from the next: other colors, and things that sit on a bone, in the place where they are on the model as it stands in the file. */
 export interface Dress { tints?: Tints; wears?: { bone: string; thing: Object3D }[]; /** Stands more quietly: this share of the movements while idle. */ calm?: number;
-  /** The model belongs to this figure alone, so it need not be copied. */ single?: boolean; /** Called when the bones have their pose, before the hands take what they hold. */ settle?: (name: PoseName, seconds: number, sits: boolean) => void }
+  /** The model belongs to this figure alone, so it need not be copied. */ single?: boolean; /** Called when the bones have their pose, before the hands take what they hold. */ settle?: (name: PoseName, seconds: number, sits: boolean, clip: Sampled | null) => void;
+  /** What the workshop has to know of its body. */ mover?: Mover }
 /** A new figure from the model. `right` and `left` are what it holds: grip at the origin, pointing up (+y). */
 /** Whoever does one of these has a hand free for something that stands beside them. */
 const CALM: ReadonlySet<PoseName> = new Set(['idle', 'talk', 'hurt'])
@@ -283,9 +293,20 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
       thing.quaternion.setFromRotationMatrix(upright(up, new Vector3().setFromMatrixColumn(at, 0)))
     }
   }
+  /** Takes a pose that is no clip. For the workshop, where movements change while they play. */
+  const take = ({ turns, hips: at }: Stance, seconds: number) => {
+    before.clear()
+    last = null
+    for (const [name, value] of turns) body.getObjectByName(name)?.quaternion.fromArray(value)
+    hips.position.fromArray(at)
+    carried = 0
+    dress.settle?.('idle', seconds, false, { duration: 0, whole: true, hips: null, tracks: [...turns.keys()].map((bone) => ({ bone, turn: null as unknown as Interpolant })) })
+    if (held.right || held.left) holdThings()
+  }
   return {
     object,
     height: figureHeight,
+    ...(dress.mover ? { mover: { ...dress.mover, scale }, take } : {}),
     ...(info.seconds ? { seconds: info.seconds } : {}),
     ...(info.falls ? { falls: info.falls } : {}),
     pose(name, t, sitting) {
@@ -316,13 +337,13 @@ export function modelFigure(model: Model, held: { right?: Object3D | null; left?
       if (clip.hips) {
         // Only up and down: the stage moves the figure over the ground.
         place.fromArray(clip.hips.evaluate(at) as unknown as number[])
-        place.set((clip.stand ?? start).x, place.y, (clip.stand ?? start).z)
+        if (!clip.whole) place.set((clip.stand ?? start).x, place.y, (clip.stand ?? start).z)
         if (share < 1) place.lerpVectors(hipsBefore, place, share)
         hips.position.copy(place)
       }
       const sits = sitting && sitting.share > 0 && (name === 'idle' || name === 'talk') && info.bones.legs
       if (sits) sitDown(object, hips, info.bones, sitting, figureHeight, name === 'talk' ? t : null)
-      dress.settle?.(name, seconds, Boolean(sits))
+      dress.settle?.(name, seconds, Boolean(sits), clip)
       // Nobody sits at a table with a sword in the hand.
       for (const thing of [held.right, held.left]) if (thing) thing.visible = !sits || sitting.share < 0.4
       if (held.right || held.left) holdThings()

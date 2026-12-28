@@ -73,6 +73,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Give a person or a creature a 3D model with movements | [add-a-creature-model.md](add-a-creature-model.md) |
 | Let the player make a hero: classes, looks, hairstyles, voices | [let-the-player-make-a-hero.md](let-the-player-make-a-hero.md) |
 | Add a slider, clothes, a hairstyle or a kind of face for people made of one body | [shape-people-from-one-body.md](shape-people-from-one-body.md) |
+| Make a movement or correct one, copy it for a tail or wings, say who uses it | [make-a-movement.md](make-a-movement.md) |
 | Design a whole place: a cave, a room, with doors that follow the story | [design-a-place.md](design-a-place.md) |
 | Add a quest | [add-a-quest.md](add-a-quest.md) |
 | See and change a quest in the Studio, with clicks instead of YAML | [write-a-quest-in-the-studio.md](write-a-quest-in-the-studio.md) |
@@ -90,7 +91,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Find out why an option is missing, a flag is set, or a quest is stuck | [find-out-why.md](find-out-why.md) |
 | Add a weapon, item, feature, spell, class, archetype, path or handler | no recipe yet: [the authoring guide](../authoring/README.md) |
 
-In a game of its own, `pnpm check`, `pnpm map`, `pnpm sim` and `pnpm game . <command>` work as they do here. Commands with `vitest` belong to the engine; leave them out there.
+In a game of its own, `pnpm check`, `pnpm map`, `pnpm sim`, `pnpm movement` and `pnpm game . <command>` work as they do here. Commands with `vitest` belong to the engine; leave them out there.
 
 Every stat, tag, rule, moment and handler: [the reference](../authoring/reference.md). Every condition, effect and field of stories: [the story reference](../authoring/story.md).
 

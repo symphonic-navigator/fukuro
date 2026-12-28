@@ -92,14 +92,16 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 | [`packages/crpg`](packages/crpg) | Party, scenes, walking around, combat log, simulator, and the list of what a hero can do. Connects stories to real heroes, and scenes to minds. | `rules`, `mind`, `portraits`, `story`, `world` |
 | [`packages/story`](packages/story) | The story engine: states, conditions, effects, quests, dialogues. Headless, knows no rules and no game. [design](docs/specs/2026-12-26-story-engine-round-1-design.md). | nothing of ours |
 | [`packages/body`](packages/body) | People from one body: sliders, shapes, clothes that follow, bones. Only numbers, no window. [How it works](docs/cookbook/shape-people-from-one-body.md). | nothing |
-| [`packages/render`](packages/render) | The stage: light, figures, effects, overlays, camera. WebGPU, or WebGL 2 where that is missing. | `body` |
+| [`packages/movement`](packages/movement) | Movements as readable numbers that fit every body: keys, copies that follow, corrections of recordings. Only numbers, no window. [How it works](docs/cookbook/make-a-movement.md). | `body` |
+| [`packages/render`](packages/render) | The stage: light, figures, effects, overlays, camera. WebGPU, or WebGL 2 where that is missing. | `body`, `movement` |
 | [`packages/blackbox`](packages/blackbox) | Error reports, and what to do when the graphics chip is lost. | nothing |
 | [`packages/ui`](packages/ui) | The interface library: symbols, portraits, slots, windows, wheels, and controller input. Knows no rules. | nothing of ours |
 | [`assets/base`](assets/base) | Placeholder walls, props, figures, a cave and a tavern, all made by code. | `render` |
-| [`assets/heroes`](assets/heroes) | People and creatures from model files, with animations, voices and music. The files are not in the repository; without them a figure made by code stands in. | `render`, `body`, `assets/base` |
+| [`assets/heroes`](assets/heroes) | People and creatures from model files, with animations, voices and music. The files are not in the repository; without them a figure made by code stands in. | `render`, `body`, `movement`, `assets/base` |
 | [`packages/game`](packages/game) | Code of a game: the interface for shows, panels, looks and screens, and everything that runs them. | `crpg`, `render`, `story` |
 | [`code`](code) | Example code of a game: fire to music, an old film, the bar of a boss, title and credits. | `game` |
 | [`music`](music) | Lists of tracks, and scripts that choose the music. The recordings are not in the repository. | `crpg` |
+| [`movements`](movements) | Movements for every game: walks, a leap, a spell, a curtsy. | |
 | [`apps/studio`](apps/studio) | Editor and sandbox. `pnpm build` in there makes a static page. | everything |
 | [`apps/player`](apps/player) | Plays a finished game: a shell that keeps saves and keys, and the game in a sandbox. Packs it into static files. | the play part of `studio` |
 | [`apps/desktop`](apps/desktop) | The Studio as a desktop program. | the built `studio` |
@@ -119,6 +121,7 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 | `pnpm reference` | Writes the list of all hooks after you changed some |
 | `pnpm sim` | Simulates fights, with `--scene broken-fort` in a scene with everything that is planned there |
 | `pnpm map <scene>` | A scene from above, as text or as a picture, with what somebody sees or would do |
+| `pnpm movement [name] [picture.jpg]` | All movements, one of them with its notes, or a strip of pictures of it |
 | `pnpm play` | The finished game without the Studio, at http://localhost:4180. `pnpm player` only packs it, into `player` |
 | `pnpm balance` | Measures how many of each creature a party can take. `--write` updates the table, which takes a while |
 | `pnpm measure` | Counts what each scene asks of the graphics chip. `--leaks` finds what is never thrown away |
@@ -135,6 +138,8 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 **Finished games:** `pnpm play` packs a game into a folder of static files and serves it: title, saves, options, touch and controller, playing offline, a place on the home screen, and the game itself in a sandbox. [Put a game online](docs/cookbook/put-a-game-online.md), [the design](docs/specs/2026-12-26-runtime-design.md).
 
 **The files in the Studio:** **Files** (Ctrl + E) shows everything a game is made of, searches in all of it, and says what is wrong while you write. Conversations read like a play, and a click on a line changes it, also in the middle of a game. [How](docs/cookbook/work-on-files-in-the-studio.md). **Quests** shows each quest on one page, with a picture of its steps and ends, and everything on it can be changed with a click. [How](docs/cookbook/write-a-quest-in-the-studio.md).
+
+**Movements in the Studio:** **Movements** shows how figures walk, fight and dance. Pull at a hand, move a key in the timeline, write a note at the moment where something is wrong, and give the result to one person or to everybody. A copy follows its original, so somebody with a tail or wings needs only what is different. Each movement is a short text file that Claude reads and writes too. [How](docs/cookbook/make-a-movement.md).
 
 **The story while you play:** **Story** (F2) shows everything a running story remembers, says what a quest waits for, and lets you jump ahead: set a state, tick off an objective, hand out an item. [How](docs/cookbook/play-from-the-middle.md).
 

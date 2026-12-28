@@ -1,4 +1,4 @@
-// The folder of a game: game.yaml, and beside it "scenes", "stories", "music", "code" and "content". The repository of the engine is one too.
+// The folder of a game: game.yaml, and beside it "scenes", "stories", "music", "movements", "code" and "content". The repository of the engine is one too.
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -30,6 +30,8 @@ export interface GameFolder extends GameInfo {
   stories: string
   /** Recordings, lists of tracks, and scripts that choose. */
   music: string
+  /** How people of this game move. Those of the engine are for every game. */
+  movements: string
   /** Pictures of scenes from above, for the player's map. */
   maps: string
   /** Shaders, shows, panels, looks and screens. */
@@ -59,5 +61,5 @@ export function gameFolder(folder: string = process.env['FUKURO_GAME'] ?? ENGINE
   if (info.start !== undefined && !existsSync(join(scenes, `${info.start}.yaml`))) throw new Error(`${file}: start: there is no scenes/${info.start}.yaml`)
   const content = join(dir, 'content')
   const saves = join(dir, 'saves.ts')
-  return { ...info, dir, saves: existsSync(saves) ? saves : null, scenes, stories: join(dir, 'stories'), music: join(dir, 'music'), maps: join(dir, 'maps'), code: join(dir, 'code'), content: existsSync(content) ? [content] : [] }
+  return { ...info, dir, saves: existsSync(saves) ? saves : null, scenes, stories: join(dir, 'stories'), music: join(dir, 'music'), movements: join(dir, 'movements'), maps: join(dir, 'maps'), code: join(dir, 'code'), content: existsSync(content) ? [content] : [] }
 }

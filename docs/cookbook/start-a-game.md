@@ -14,6 +14,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
 | `scenes/*.yaml` | The scenes: [play-a-story-in-the-studio.md](play-a-story-in-the-studio.md) |
 | `stories/<name>/` | The stories: [start-a-story.md](start-a-story.md) |
 | `music/` | Recordings, lists of tracks and scripts that choose: [add-music-to-a-scene.md](add-music-to-a-scene.md). Not needed at the beginning |
+| `movements/` | How its figures walk, fight and dance, on top of those of the engine: [make-a-movement.md](make-a-movement.md). Not needed at the beginning |
 | `maps/` | Pictures that lie under the player's map: [show-a-map-to-the-player.md](show-a-map-to-the-player.md). Not needed: without them the map is drawn |
 | `code/` | Shaders, shows, looks, panels and screens of its own: [add-game-code.md](add-game-code.md). Not needed at the beginning |
 | `saves.ts` | Steps for old saves: [bring-old-saves-up-to-date.md](bring-old-saves-up-to-date.md). Not before the second release |
