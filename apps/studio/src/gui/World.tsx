@@ -86,6 +86,7 @@ function Offer({ tale }: { tale: Tale }) {
   return (
     <Frame kind="small" role="alertdialog" aria-label={nameOfObject(object)} className="g-ask">
       <h3>{nameOfObject(object)}</h3>
+      {uses.includes('smash') && tale.risk(object).map((line) => <p key={line}>{line}</p>)}
       <div className="to">{uses.map((use) => <Plank key={use} onClick={() => tale.use(object, use)}>{useWords(object, use)}</Plank>)}<button type="button" className="btn" onClick={() => tale.decline()}>Leave it</button></div>
     </Frame>
   )

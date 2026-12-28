@@ -118,6 +118,22 @@ export function smash(w: World, id: string, name: string, weapon: string, thrown
   w.log({ type: 'smashed', who: id, thing: name, name: thing.name, label: p.label, ranged: p.ranged, natural, bonus, total, ac: p.roll.goal, hit, amount: taken, left: Math.max(0, thing.breaks!.hp), broken, parts: p.parts, faces: facesOf({ ...p.roll, bonus }) })
   if (broken) breakThing(w, name, id)
 }
+/** What somebody does to a thing that stands still, if they take a whole round for each blow: nobody has to roll for a hit then. With what they hold for close combat, or with their hands. */
+export function blowOf(w: World, id: string): { weapon: string; dice: string; more: number; least: number; most: number } {
+  const blows = [...new Set([...weaponsOf(w, id), 'unarmed'])].flatMap((weapon) => {
+    const p = profile(w, id, weapon)
+    if (p.ranged || p.dice === '0') return []
+    const { count, sides, bonus } = parseDice(p.dice)
+    const more = w.stat(id, 'damage.weapon', { tags: [...p.tags, 'attack', 'thing'], weapon, ability: p.ability, strength: p.strength }).total
+    return [{ weapon, dice: p.dice, more, least: Math.max(1, count + bonus + more), most: Math.max(1, count * sides + bonus + more) }]
+  })
+  return blows.reduce((a, b) => (b.least + b.most > a.least + a.most ? b : a))
+}
+/** Such a blow. Says how much it does, before the hardness of the thing. */
+export function strike(w: World, id: string): number {
+  const { dice, more } = blowOf(w, id)
+  return Math.max(1, w.roll(dice, id, 'damage') + more)
+}
 /** What gets through: energy does half, unless the thing is weak against it, and then hardness takes its part. */
 export function suffered(thing: Fixture, parts: { amount: number; type: string }[]): number {
   const { breaks } = thing

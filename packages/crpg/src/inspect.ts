@@ -105,7 +105,7 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
     const where = `objects.${object.key}`
     const what = `"${object.key}"`
     if ('hidden' in object && typeof object.hidden === 'string' && !secrets.includes(object.hidden)) say('fault', 'unknown-secret', where, `${what} is known once "${object.hidden}" is found, which is no secret here.${among(secrets)}`)
-    if ('breaks' in object && object.breaks) action(where, `${what}, when it breaks,`, object.breaks.action)
+    if ((object.kind === 'barrel' || object.kind === 'device') && object.breaks) action(where, `${what}, when it breaks,`, object.breaks.action)
     const { 'key-item': key, 'with-item': put } = object
     for (const item of new Set([key, put?.item])) {
       if (item === undefined) continue
