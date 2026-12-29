@@ -64,7 +64,8 @@ export function Notes() {
       if (now.current) setNote(null)
       if (event.pointerType === 'mouse' || !(event.target instanceof Element) || event.target.closest('[data-holds]')) return
       const it = event.target.closest(NOTED)
-      const text = it && noteOf(it, it.getAttribute('title')!)
+      // Whoever plays with a finger has no keys.
+      const text = it && noteOf(it, it.getAttribute('title')!.replace(/ \((\p{Lu}|Esc|Escape|Space|Delete|F\d+)\)$/u, ''))
       if (!it || !text) return
       start = { x: event.clientX, y: event.clientY }
       timer = setTimeout(() => { swallow = true; setNote({ by: 'press', at: it.getBoundingClientRect(), text, terms: glossary?.in(text).slice(0, ALONG) ?? [], trail: [] }) }, STAY)

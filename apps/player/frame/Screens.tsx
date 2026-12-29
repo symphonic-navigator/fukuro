@@ -9,7 +9,7 @@ import { Notes } from '../../studio/src/gui/Notes.tsx'
 import { Playing } from '../../studio/src/gui/Playing.tsx'
 import { LostPicture, News, Reports } from '../../studio/src/ui/Reports.tsx'
 import { Table } from '../../studio/src/ui/Table.tsx'
-import { code, glossary, type Studio } from '../../studio/src/studio.ts'
+import { code, type Studio } from '../../studio/src/studio.ts'
 import type { GameInfo, SaveInfo } from '../wire.ts'
 import type { Around } from './main.tsx'
 import { Options } from './Options.tsx'
@@ -40,7 +40,7 @@ export function Screens(all: Shown) {
   // Behind the title nothing covers the table but the menu below its middle.
   useEffect(() => { if (mode === 'edit' && !making) studio.cover(0, 0, 0, 0) }, [mode, studio, making])
   return (
-    <Glossaries value={glossary}>
+    <Glossaries value={studio.glossary}>
     <div className="game" data-playing={player.playing || undefined}>
       <GameStyles css={code.css} />
       <Table key={studio.picture} studio={studio} />

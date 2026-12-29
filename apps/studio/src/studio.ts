@@ -52,6 +52,7 @@ import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
 import { hasTrack } from './recordings.ts'
 import { sheetsOf, type Sheet } from './maps.ts'
 import { glossaryOf } from './gui/glossary.ts'
+import { Fresh } from './game/fresh.ts'
 import { DEFAULTS, paceOf, settingsFrom, type Settings } from './settings.ts'
 import { forgetMusic, playDie, playFile, playMusic, playScore, restSound, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
@@ -75,7 +76,7 @@ export const rules: GameRules = { definitions: written, items: itemsOfStories(st
 export const scripts = scriptsOf(gameScripts)
 export const content = contentOf(rules, scripts)
 /** The words of the rules that this game explains. */
-export const glossary = glossaryOf(content)
+const glossary = glossaryOf(content)
 let worker: Helper | null = null
 /** A worker thinks and looks for long ways, so that the picture never waits for either. Without one, all of that happens here. */
 const helping = (): Helper => (worker ??= helper(() => new MindWorker() as Line, rules, { gone: (why) => console.warn(`Thinking happens on the main thread: ${why}.`) }))
@@ -269,6 +270,7 @@ export class Studio {
     for (const it of [...this.#pauses]) if ((it.left -= seconds) <= 0) (this.#pauses.delete(it), it.done())
     if (!this.curtain?.dark) this.tale?.tick(seconds)
     this.backstage.tick(seconds)
+    this.#turnNow()
     // The party walks into another area, or night falls, without anything else changing on the screen.
     if (this.mode === 'play' && (this.#unheard += seconds) > 0.25) this.#sound()
   }
@@ -667,11 +669,22 @@ export class Studio {
   point(hit: Hit | null): void {
     (this.table ?? this.editor).point(hit)
   }
+  #fresh = new Fresh()
+  /** The words of the rules that are explained. */
+  readonly glossary = glossary
+  #turnNow(): void {
+    const encounter = this.session?.snapshot.state.encounter
+    this.#fresh.seen(!encounter ? '' : this.commander?.actor ? `${encounter.round}/${this.commander.actor}` : null, performance.now())
+  }
   /** A click or a tap on the table while playing. */
   click(hit: Hit | null): void {
     this.recorder.during('click', () => {
       if (this.table === this.tale) return void this.tale?.click(hit)
-      if (hit) this.commander?.click(hit)
+      const commander = this.commander
+      this.#turnNow()
+      // The last click of the walk is no order for whoever's turn has just begun. A click on somebody is aimed.
+      if (commander?.actor && hit && !hit.actor && !commander.armed && this.#fresh.tooSoon(performance.now())) return
+      if (hit) commander?.click(hit)
     })
   }
   /** Takes back the last thing that was said to be done. */
