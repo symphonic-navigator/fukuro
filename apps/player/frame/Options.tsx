@@ -54,7 +54,7 @@ export function Options(all: Shown & { onReports: () => void }) {
             {changing && <Row data-first="" onClick={() => void studio.chooseLevel()}><span className="words"><b>Difficulty: {studio.levelName}</b><small>Of this game. Look at it, or change it</small></span></Row>}
             <Choice data-first={changing ? undefined : ''} name="Walking speed" aria-valuenow={Math.round(settings.haste * 100)} value={`${Math.round(settings.haste * 100)} %`} data-least={settings.haste <= HASTES[0]! || undefined} data-most={settings.haste >= HASTES.at(-1)! || undefined} note="Outside of fights. With an enemy in sight, and on tiptoe, everybody walks at the usual pace." turn={(by) => studio.set({ haste: stepIn(HASTES, settings.haste, by) })} />
             {one('speed', 'Speed of everything', [[0.6, 'Slow'], [1, 'Normal'], [2, 'Fast'], [4, 'Very fast']], 'Fights, dice and the clock of the world.')}
-            {one('dice', 'Dice on the table', [['mine', 'Mine'], ['all', 'All of them'], ['off', 'None']])}
+            {one('rolls', 'Rolls on the table', [['all', 'All of them'], ['mine', 'Mine'], ['off', 'None']], 'Each with what it is for and all that is added to it.')}
             {flag('follow', 'The camera follows', 'In a fight it goes along with whoever acts.')}
             {flag('showGrid', 'Show the grid', 'In a fight, while you plan a move.')}
           </>

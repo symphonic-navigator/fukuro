@@ -120,9 +120,10 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
   camp({ tale: open }, party) {
     const tale = open!
     const { roster } = tale
+    const wanting = tale.wanting.filter((w, i, all) => all.findIndex((other) => other.id === w.id) === i)
     return {
-      data: { people: party.map((p) => ({ ...p, because: roster.find((c) => c.id === p.id)?.because ?? null })), noSwap: tale.swapProblem, noRest: tale.restProblem, canVisit: tale.mayVisit, visiting: tale.visiting },
-      orders: { swap: (id) => tale.swap(id), rest: () => tale.rest(), visit: (on) => tale.visit(on) },
+      data: { people: party.map((p) => ({ ...p, because: roster.find((c) => c.id === p.id)?.because ?? null })), wanting: wanting.map((w) => ({ key: w.dialogue, id: w.id, name: tale.nameOf(w.id), near: w.beside, plays: tale.speakUp.find((s) => s.id === w.id)?.at ?? null })), noSwap: tale.swapProblem, noRest: tale.restProblem, canVisit: tale.mayVisit, visiting: tale.visiting },
+      orders: { swap: (id) => tale.swap(id), rest: () => tale.rest(), talk: (key) => tale.hearOut(key), visit: (on) => tale.visit(on) },
     }
   },
 }

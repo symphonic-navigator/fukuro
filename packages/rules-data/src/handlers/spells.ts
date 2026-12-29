@@ -1,5 +1,5 @@
 // Handlers that belong to single spells.
-import { defineActionHandler, defineHandler, facesOf, inSlot, knockProne, dropItem, summon, type AnyHandler, type World } from '@fukuro/rules'
+import { defineActionHandler, defineHandler, facesOf, inSlot, knockProne, dropItem, summon, type AnyHandler, type Confirmation, type World } from '@fukuro/rules'
 import { z } from 'zod'
 import { Amount, FeatureId, Lasting } from './params.ts'
 
@@ -14,10 +14,10 @@ function forceStrike(w: World, caster: string, target: string, casterLevel: numb
   const roll = w.d20(caster, 'attack', tags)
   const total = roll.natural + bonus + roll.bonus
   const hit = roll.natural !== 1 && (roll.natural === 20 || total >= ac.total)
-  let confirm: { natural: number; total: number } | null = null
+  let confirm: Confirmation | null = null
   if (hit && roll.natural === 20 && !w.rule(target, 'crit-immune')) {
     const second = w.d20(caster, 'confirm', tags)
-    confirm = { natural: second.natural, total: second.natural + bonus + second.bonus }
+    confirm = { natural: second.natural, bonus: bonus + second.bonus, total: second.natural + bonus + second.bonus, parts }
   }
   const critical = confirm !== null && confirm.natural !== 1 && (confirm.natural === 20 || confirm.total >= ac.total)
   w.log({
@@ -27,7 +27,7 @@ function forceStrike(w: World, caster: string, target: string, casterLevel: numb
   })
   if (!hit) return
   const times = critical ? 2 : 1
-  const amount = w.roll('1d8', caster, 'Spiritual Weapon', times) + times * Math.min(5, Math.floor(casterLevel / 3))
+  const amount = w.roll('1d8', caster, 'Spiritual Weapon', times, { use: 'damage', bonus: times * Math.min(5, Math.floor(casterLevel / 3)), label: 'caster level' })
   w.damage({ target, source: caster, parts: [{ amount, type: 'force', label: 'Spiritual Weapon' }], tags, critical })
 }
 
@@ -85,8 +85,8 @@ export const SPELLS: AnyHandler[] = [
       for (const id of ctx.failed) {
         const dice = ctx.stat(id, 'level').total
         const give = (feature: string, rounds: number) => ctx.applyFeature(id, feature, { source: ctx.self, duration: { rounds } })
-        const knocked = dice <= 2 ? ctx.roll('2d4', ctx.self, ctx.action.name) : 0
-        const blinded = dice <= 4 ? ctx.roll('1d4', ctx.self, ctx.action.name) : 0
+        const knocked = dice <= 2 ? ctx.roll('2d4', ctx.self, ctx.action.name, 1, { use: 'duration' }) : 0
+        const blinded = dice <= 4 ? ctx.roll('1d4', ctx.self, ctx.action.name, 1, { use: 'duration' }) : 0
         if (knocked > 0) give(out, knocked)
         if (blinded > 0) give(blind, knocked + blinded)
         give(stunned, knocked + blinded + 1)

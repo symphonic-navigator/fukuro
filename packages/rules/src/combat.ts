@@ -5,6 +5,7 @@ import { perilsOn } from './harm.ts'
 import { knowsTrap } from './traps.ts'
 import { beginOnGround, groundsUnder, meetGrounds, movedOnGround } from './ground.ts'
 import type { Part } from './bonus.ts'
+import type { Confirmation, EventOf } from './events.ts'
 import { stack } from './bonus.ts'
 import { addMonster, inSlot, refresh } from './build.ts'
 import type { DamagePart } from './moments.ts'
@@ -260,19 +261,18 @@ export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critic
   const autoMiss = roll.natural === 1 && w.rule(attacker, 'natural-one-misses', query)
   const autoHit = roll.natural === 20 && w.rule(attacker, 'natural-twenty-hits', query)
   let hit = !autoMiss && (autoHit || total >= p.ac)
-  let concealed = false
-  if (hit && p.missChance > 0 && w.die(100) <= p.missChance) {
-    hit = false
-    concealed = true
-  }
+  const veil = hit && p.missChance > 0 ? { chance: p.missChance, rolled: w.die(100) } : null
+  const concealed = veil !== null && veil.rolled <= veil.chance
+  if (concealed) hit = false
   let critical = false
-  let confirm: { natural: number; total: number } | null = null
+  let confirm: Confirmation | null = null
   if (hit && roll.natural >= threatLow(w, attacker, p.profile, query) && !spared(w, target, attacker, p.tags)) {
     const threat = w.emit('crit.threatened', { ...facts, tags: p.tags, confirmed: w.rule(attacker, 'crit-confirms', query) ? true : null })
     if (threat.confirmed === null) {
       const second = w.d20(attacker, 'confirm', p.tags)
-      const confirmBonus = p.bonus + second.bonus + w.modifiers(attacker, 'attack', { ...query, tags: [...p.tags, 'confirm-only'] }).filter((m) => !p.parts.some((q) => q.source === m.source)).reduce((sum, m) => sum + m.value, 0)
-      confirm = { natural: second.natural, total: second.natural + confirmBonus }
+      const only = w.modifiers(attacker, 'attack', { ...query, tags: [...p.tags, 'confirm-only'] }).filter((m) => !p.parts.some((q) => q.source === m.source)).map((m) => ({ ...m, counts: true }))
+      const bonus = p.bonus + second.bonus + only.reduce((sum, m) => sum + m.value, 0)
+      confirm = { natural: second.natural, bonus, total: second.natural + bonus, parts: [...p.parts, ...only] }
       critical = second.natural === 20 || (second.natural !== 1 && confirm.total >= p.ac)
     } else critical = threat.confirmed
   }
@@ -285,7 +285,7 @@ export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critic
   const outcome = negated ? 'negated' : critical ? 'critical' : hit ? 'hit' : concealed ? 'concealed' : 'miss'
   w.log({
     type: 'attack', attacker, target, weapon: slot.weapon, label: p.profile.name, ranged: p.profile.ranged, touch: p.profile.touch, opportunity: options.opportunity ?? false,
-    natural: roll.natural, bonus, total, ac: p.ac, outcome, confirm, parts: p.parts, acParts: p.acParts, faces: facesOf(attackRoll(w, p, attacker, query, roll.bonus)),
+    natural: roll.natural, bonus, total, ac: p.ac, outcome, confirm, parts: p.parts, acParts: p.acParts, ...(veil ? { veil } : {}), faces: facesOf(attackRoll(w, p, attacker, query, roll.bonus)),
   })
   if (!hit || negated) {
     if (!negated) w.emit('attack.missed', { ...facts, tags: p.tags, natural: roll.natural, bonus, total, ac: p.ac })
@@ -475,7 +475,7 @@ export function fall(w: World, id: string, feet: number, skill?: string): number
   const eased = skill !== undefined && feet >= 10 && !w.skillProblem(id, skill, 15) && w.skillCheck(id, skill, 15, { tags: ['falling'] }).success
   const dice = Math.min(20, Math.floor((feet - (eased ? 10 : 0)) / 10))
   if (dice <= 0) return 0
-  const amount = w.damage({ target: id, source: id, tags: ['falling'], parts: [{ amount: w.roll('1d6', id, 'falling', dice), type: 'bludgeoning', label: `a fall of ${feet} feet` }] })
+  const amount = w.damage({ target: id, source: id, tags: ['falling'], parts: [{ amount: w.roll('1d6', id, 'falling', dice, { use: 'damage' }), type: 'bludgeoning', label: `a fall of ${feet} feet` }] })
   if (amount > 0 && w.isUp(id) && !w.rule(id, 'prone')) w.applyFeature(id, 'feature.prone', { source: id })
   return amount
 }
@@ -511,6 +511,44 @@ export function chargePath(w: World, id: string, target: string): Point[] | stri
     bestLength = length
   }
   return best ?? 'there is no free, straight line of at least 10 feet'
+}
+/** Why somebody cannot be charged from here, in a few words, with the way it would have to be and what is wrong on it. For whoever wants to see it: finding a run does not need this. */
+export function chargeTrouble(w: World, id: string, target: string): { why: string; way: Point[]; bad: Point[] } {
+  const most = w.stat(id, 'speed').total * 2
+  const m = space.map(w)
+  const from = fight(w).positions[id]!
+  const side = space.sideOf(w, id)
+  const goal = space.squaresOf(w, target)
+  const reach = profile(w, id, mainWeapon(w, id)).reach ?? { min: 0, max: w.stat(id, 'reach').total }
+  const rough = space.roughFor(w, id)
+  const seen = (p: Point) => space.occupants(w, p, id).filter((it) => sees(w, id, it))
+  const ends = [...space.floorsNear(m, goal, Math.max(reach.max, 5) + (side - 1) * 5)]
+    .filter((to) => { const squares = space.squaresAt(m, to, side); return space.withinReach(m, squares, goal, reach.max) && !(reach.min > 0 && space.isAdjacent(m, squares, goal)) })
+    .map((to) => ({ to, length: space.gridDistance(to.x - from.x, to.y - from.y) }))
+  const nearest = Math.min(...ends.map((e) => e.length))
+  if (nearest < 10) return { why: 'too close to charge: it takes at least 10 feet', way: [], bad: [] }
+  const tries = ends.filter((e) => e.length <= most).map(({ to, length }) => {
+    const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y))
+    const [way, bad]: [Point[], Point[]] = [[], []]
+    for (let i = 1; i <= steps; i++) {
+      const before = way.at(-1) ?? from
+      const flat = { x: Math.round(from.x + ((to.x - from.x) * i) / steps), y: Math.round(from.y + ((to.y - from.y) * i) / steps), layer: before.layer }
+      const next = space.stepFrom(m, before, flat.x - before.x, flat.y - before.y)
+      const at = next ?? flat
+      way.push(at)
+      const squares = space.squaresAt(m, at, side)
+      const shut = squares.filter((s) => !space.isOpen(m, s) || space.occupants(w, s, id).length > 0 || rough.has(space.keyOf(s)))
+      if (shut.length > 0) bad.push(...shut)
+      else if (!next) bad.push(at)
+    }
+    return { way, bad, length, line: Math.hypot(to.x - from.x, to.y - from.y) }
+  }).sort((a, b) => a.bad.length - b.bad.length || a.length - b.length || a.line - b.line)
+  const [best] = tries
+  if (!best) return { why: `too far to charge: ${nearest} feet, and ${most} are possible`, way: [], bad: [] }
+  const { way, bad } = best
+  const who = bad.flatMap(seen)[0]
+  const why = who ? `${w.name(who)} is in the way` : bad.length > 0 && bad.every((p) => space.isOpen(m, p) && rough.has(space.keyOf(p)) && space.occupants(w, p, id).length === 0) ? 'difficult ground in the way' : bad.length > 0 ? 'something is in the way' : 'no free, straight line'
+  return { why, way, bad }
 }
 /** Feet of a way, whatever the ground. Every second diagonal step counts double. */
 export function lengthOf(from: Point, path: Point[]): number {
@@ -550,11 +588,11 @@ export function startCombat(w: World, positions: Record<string, Point>, map: Enc
     w.emit('combat.started', { who: id })
   }
   const lead = new Map((more.together ?? []).flatMap((group) => { const here = group.filter((id) => ids.includes(id)); return here.map((id) => [id, here[0]!] as const) }))
-  const rolled = new Map<string, number>()
+  const rolled = new Map<string, ReturnType<typeof rollInitiative>>()
   for (const id of ids) {
     const by = lead.get(id) ?? id
     if (!rolled.has(by)) rolled.set(by, rollInitiative(w, by))
-    encounter.order.push({ creature: id, initiative: rolled.get(by)! })
+    encounter.order.push({ creature: id, initiative: rolled.get(by)!.total })
   }
   const bonus = new Map(ids.map((id) => [id, w.stat(id, 'initiative').total]))
   const group = (id: string) => lead.get(id) ?? id
@@ -564,16 +602,17 @@ export function startCombat(w: World, positions: Record<string, Point>, map: Enc
     encounter.first = more.first
     encounter.order.sort((a, b) => Number(b.creature === more.first) - Number(a.creature === more.first))
   }
-  w.log({ type: 'initiative', order: structuredClone(encounter.order) })
+  w.log({ type: 'initiative', order: structuredClone(encounter.order), rolls: [...rolled.values()] })
   makeTruces(w)
   for (const id of ids) notice(w, id)
   recognise(w)
   nextTurn(w)
 }
-function rollInitiative(w: World, id: string): number {
-  const { total } = w.stat(id, 'initiative')
+function rollInitiative(w: World, id: string): EventOf<'initiative'>['rolls'][number] {
+  const { total, parts } = w.stat(id, 'initiative')
   const roll = w.d20(id, 'initiative', ['initiative'])
-  return roll.natural + total + roll.bonus
+  const bonus = total + roll.bonus
+  return { who: id, natural: roll.natural, bonus, total: roll.natural + bonus, parts }
 }
 /** Whoever has heard of it and comes running: they roll, and act when the order comes to them. */
 export function comeLate(w: World, creatures: Record<string, Point>, enmity: Enmity[] = []): void {
@@ -588,7 +627,8 @@ export function comeLate(w: World, creatures: Record<string, Point>, enmity: Enm
     w.touch()
     refresh(w, id, 'combat')
     w.emit('combat.started', { who: id })
-    const initiative = rollInitiative(w, id)
+    const rolled = rollInitiative(w, id)
+    const initiative = rolled.total
     const found = encounter.order.findIndex((entry) => entry.initiative < initiative)
     const index = found < 0 ? encounter.order.length : found
     encounter.order.splice(index, 0, { creature: id, initiative })
@@ -806,10 +846,10 @@ function startTurn(w: World, id: string): boolean {
 }
 function bleed(w: World, id: string): void {
   const roll = w.d20(id, 'stabilize', ['stabilize'])
-  const mod = w.mod(id, 'con')
+  const { total: mod, parts } = stack([{ value: w.mod(id, 'con'), type: 'ability', label: 'Constitution', source: 'ability/con' }])
   const dc = 10 - Math.min(0, w.hp(id))
   const success = roll.natural === 20 || roll.natural + mod + roll.bonus >= dc
-  w.log({ type: 'check', actor: id, check: 'stabilize', natural: roll.natural, bonus: mod + roll.bonus, total: roll.natural + mod + roll.bonus, dc, success, parts: [], faces: facesOf({ goal: dc, bonus: mod + roll.bonus, one: false }) })
+  w.log({ type: 'check', actor: id, check: 'stabilize', natural: roll.natural, bonus: mod + roll.bonus, total: roll.natural + mod + roll.bonus, dc, success, parts, faces: facesOf({ goal: dc, bonus: mod + roll.bonus, one: false }) })
   if (success) w.creature(id).stable = true
   else {
     w.creature(id).damage++

@@ -1397,8 +1397,8 @@ export class Stage {
     this.#lens.near.value = this.camera.camera.near
     this.#lens.far.value = this.camera.camera.far
     this.#pipeline?.render()
-    const { active, marked } = this.#overlays
-    this.#labels.update(dt, this.#actors.values(), this.camera.camera, this.#size.x, this.#size.y, new Set([this.#hovered, active, ...(marked ?? [])].filter((id) => id != null)))
+    const { active, marked, notes } = this.#overlays
+    this.#labels.update(dt, this.#actors.values(), this.camera.camera, this.#size.x, this.#size.y, new Set([this.#hovered, active, ...(marked ?? [])].filter((id) => id != null)), notes)
   }
 }
 

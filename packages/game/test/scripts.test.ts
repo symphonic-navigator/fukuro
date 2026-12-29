@@ -50,6 +50,19 @@ describe('the scripts of a game', () => {
     handler.run(w.extend<ActionContext>({ self: 'nobody', params: handler.params.parse({ times: 2 }) } as never))
     expect(seen).toEqual([4, null, []])
   })
+  test('say of each target why not, or what would be missing, with the same params and the same game around them', () => {
+    const { pack } = openScripts([{ layer: 'Mine', scripts: [defineScript({
+      name: 'pick', at: 'action', doc: '', params: { most: { kind: 'number', doc: 'So many', default: 3 } },
+      refuses: ({ params }, target) => (target.length > params.most ? 'too long' : null),
+      lacks: ({ game }, target) => (game.party.present.includes(target) ? null : 'not one of us'),
+      run() {},
+    })] }])
+    const [handler] = pack.handlers!
+    if (handler?.type !== 'action') throw new Error('no action')
+    const w = new World(newGame(), buildContent([CORE, pack]))
+    const ctx = w.extend<ActionContext>({ self: 'nobody', params: handler.params.parse({}) } as never)
+    expect([handler.refuses!(ctx, 'ada'), handler.refuses!(ctx, 'agatha'), handler.lacks!(ctx, 'ada')]).toEqual([null, 'too long', 'not one of us'])
+  })
   test('may not use what gives another answer every time, or what needs a browser', () => {
     const text = `import { x } from 'react'\n// Math.random() in a remark is fine\nconst a = Math.random()\nconst b = 'https://example.org'\nconst c = Date.now()\nfetch('x')`
     expect(impurities('scripts/a.ts', text)).toHaveLength(4)

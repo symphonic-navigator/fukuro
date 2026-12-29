@@ -10,6 +10,7 @@ import { applyVerdict, judge } from './quests.ts'
 import { EffectSchema, secondsOf, type Effect, type HookUse, type ReactionDef } from './schema.ts'
 import { queriesOf } from './slice.ts'
 import type { Game, StoryEvent } from './state.ts'
+import { callsOf } from './wanting.ts'
 
 /** "problems" are faults of the content that the engine survived. Players need not see them. */
 export interface Commit<W> { game: Game<W>; events: StoryEvent[]; problems: Problem[] }
@@ -41,6 +42,7 @@ export function commit<W>(draft: Draft<W>, quiet = false): Commit<W> {
     // Everybody looks at the same picture first.
     const reader = draft.reader()
     const verdicts = content.all('quest').flatMap((quest) => judge(reader, quest) ?? [])
+    const calls = callsOf(reader)
     const due: ReactionDef[] = []
     for (const reaction of content.all('reaction')) {
       const met = evaluate(reaction.when, reader).met
@@ -56,13 +58,14 @@ export function commit<W>(draft: Draft<W>, quiet = false): Commit<W> {
       if (fired.has(reaction.id)) looping.add(reaction.id)
       else due.push(reaction)
     }
-    if (verdicts.length === 0 && due.length === 0) break
+    if (verdicts.length === 0 && due.length === 0 && calls.length === 0) break
     if (round >= 200) {
       draft.problem('endless', 'This commit does not come to an end. Quests open each other again and again.')
       break
     }
     draft.writes = new Map()
     for (const verdict of verdicts) applyVerdict(draft, verdict)
+    for (const { type, ...about } of calls) draft.log(type, about)
     for (const reaction of due) {
       fired.add(reaction.id)
       draft.log('reacted', { reaction: reaction.id })

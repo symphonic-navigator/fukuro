@@ -33,6 +33,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
 | Say how many weapon sets a hero has, and deal with them in scripts and pages | [let-heroes-change-weapon-sets.md](let-heroes-change-weapon-sets.md) |
 | Set the rules of the house for a whole game: death, nights, size of the party, how far one sees and hears | [set-the-rules-of-the-house.md](set-the-rules-of-the-house.md) |
+| Let companions speak up at a rest, show who wants to talk, and do something before the party sleeps | [let-companions-speak-up-at-rest.md](let-companions-speak-up-at-rest.md) |
 | Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
 | Make fights easier or harder: cleverer enemies, smaller wounds, more of them | [make-fights-easier-or-harder.md](make-fights-easier-or-harder.md) |
 | Make a level of difficulty, or say what players may change for a level of their own | [make-a-level-of-difficulty.md](make-a-level-of-difficulty.md) |
@@ -83,6 +84,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let the ground burn, freeze, be slippery or remember who has been on it; pour something out; let spells answer to it | [add-a-ground.md](add-a-ground.md) |
 | Lay a trap, on the ground, a chest or a door; invent one | [add-a-trap.md](add-a-trap.md) |
 | Give ground a look of its own: moss, runes, slime, a sign over blessed water | [paint-the-ground.md](paint-the-ground.md) |
+| Say on whom a skill works, so that they stand on green and everybody else says why not | [say-on-whom-a-skill-works.md](say-on-whom-a-skill-works.md) |
 | Add a team skill, or something that works only beside or across from a friend | [add-a-team-skill.md](add-a-team-skill.md) |
 | Let somebody do something outside of their turn: counter, parry, raise a shield; or change what it costs | [add-a-reaction.md](add-a-reaction.md) |
 | Let code of a game decide something: rules, fights, dialogues, shops, music, lines on a page | [write-a-script.md](write-a-script.md) |

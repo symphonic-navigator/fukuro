@@ -4,7 +4,7 @@ import { bookState, spellbooks, spellLevelIn } from './build.ts'
 import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack, sees, threatRange, triggerReady, shade, spared } from './combat.ts'
 import { damageFate } from './damage.ts'
 import type { Book, DamagePart } from './moments.ts'
-import type { EventOf } from './events.ts'
+import type { Confirmation, EventOf, RollUse } from './events.ts'
 import { facesOf, type Roll } from './faces.ts'
 import { pour, touchGround } from './ground.ts'
 import { hurtThings, operate, operateProblem, pendingWork } from './fixtures.ts'
@@ -87,6 +87,23 @@ export function targetProblem(w: World, p: Pick<Performance, 'actor' | 'action' 
   const cured = p.action.aid ? aidNeed(w, p.action.aid, id) : null
   if (cured) return cured
   if (p.action.tags.includes('only-dying') && !w.has(id, 'feature.dying')) return 'is not dying'
+  return reachProblem(w, p, id) ?? askHandler(w, p, 'refuses', id)
+}
+/** What an action would fall short of against somebody it can be used on. Null: nothing, they are what it is made for. */
+export const shortfall = (w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, id: string): string | null => askHandler(w, p, 'lacks', id)
+function askHandler(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, what: 'refuses' | 'lacks', id: string): string | null {
+  const handler = p.action.handler ? w.content.handlers.get(p.action.handler) : undefined
+  if (handler?.type !== 'action' || !handler[what]) return null
+  return handler[what](contextFor(w, { ...p, dc: actionDc(w, p.actor, p.action) }, handler.params.parse(p.action.params), { targets: [id] }), id)
+}
+const contextFor = (w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'dc'>, params: unknown, of: { targets: string[]; squares?: string[]; at?: Point | null; failed?: string[] }): ActionContext =>
+  w.extend<ActionContext>({
+    self: p.actor, params, action: p.action, squares: [], at: null, failed: [], ...of, casterLevel: p.casterLevel, dc: p.dc,
+    value: (expr) => actionValue(w, p, expr),
+    note: (text: string, data: Record<string, Json> = {}) => w.log({ type: 'note', who: p.actor, feature: p.action.id, text, data }),
+  })
+function reachProblem(w: World, p: Pick<Performance, 'actor' | 'action' | 'casterLevel'>, id: string): string | null {
+  const { target } = p.action
   if (!w.state.encounter || id === p.actor) return null
   if (!sees(w, p.actor, id)) return 'cannot be seen'
   if (target.range === 'weapon') return w.rule(p.actor, 'can-attack') ? canReach(w, p.actor, id, mainWeapon(w, p.actor)) : 'cannot attack now'
@@ -155,7 +172,7 @@ export function perform(w: World, p: Performance): void {
   const tags = [...new Set([...p.tags, ...tagsOf(action)])]
   const shared = action.target.kind !== 'creature' && action.shots === undefined ? rollDamage(w, p) : null
   // One roll for everyone in an area.
-  const healed = action.heal && action.target.kind !== 'creature' && targets.length > 0 ? w.roll(action.heal.dice, actor, action.name, actionValue(w, p, action.heal.times, 1)) : null
+  const healed = action.heal && action.target.kind !== 'creature' && targets.length > 0 ? rollHealing(w, p) : null
   const saved = new Map<string, boolean>()
   const resisted = new Map<string, boolean>()
   const failed: string[] = []
@@ -189,9 +206,9 @@ export function perform(w: World, p: Performance): void {
     }
     const parts = shared ? shared.filter((d) => hurts(w, d, target)).map(({ only: _only, except: _except, ...d }) => d) : rollDamageAgainst(w, p, target)
     if (parts.length > 0) {
-      const extra = w.stat(actor, 'damage.spell', { tags, target }).total
+      const { total: extra, parts: plus } = w.stat(actor, 'damage.spell', { tags, target })
       // An area takes the bonus with its one roll; of several missiles or rays only the first that strikes gets it.
-      if (extra > 0 && action.spell && (shared || !bonusGiven)) parts[0]!.amount += extra
+      if (extra > 0 && action.spell && (shared || !bonusGiven)) parts[0] = { ...parts[0]!, amount: parts[0]!.amount + extra, plus }
       bonusGiven = true
       if (critical) parts.push(...rollDamageAgainst(w, p, target).map((d) => ({ ...d, label: `${d.label} (critical)`, extra: 1 })))
       const reflex = action.save?.type === 'ref' && action.save.effect === 'half'
@@ -201,7 +218,7 @@ export function perform(w: World, p: Performance): void {
       else w.damage({ target, source: actor, parts, tags, half, critical, touches: squares.length === 0 })
     }
     if (action.heal) {
-      const amount = (healed ?? w.roll(action.heal.dice, actor, action.name, actionValue(w, p, action.heal.times, 1))) + actionValue(w, p, action.heal.bonus)
+      const amount = healed ?? rollHealing(w, p)
       if (w.rule(target, 'heals-from-negative') && action.tags.includes('positive')) {
         w.damage({ target, source: actor, parts: [{ amount, type: 'positive', label: action.name }], tags, half: success })
       } else w.heal(target, amount, actor)
@@ -225,11 +242,7 @@ export function perform(w: World, p: Performance): void {
   if (action.handler) {
     const handler = w.content.handlers.get(action.handler)
     if (handler?.type !== 'action') throw new Error(`there is no action handler "${action.handler}"`)
-    handler.run(w.extend<ActionContext>({
-      self: actor, params: handler.params.parse(action.params), action, targets: [...new Set(reached.length > 0 || targets.length > 0 ? reached : [])], squares, at: aim.at ?? null, casterLevel: p.casterLevel, dc: p.dc, failed,
-      value: (expr) => actionValue(w, p, expr),
-      note: (text: string, data: Record<string, Json> = {}) => w.log({ type: 'note', who: actor, feature: action.id, text, data }),
-    }))
+    handler.run(contextFor(w, p, handler.params.parse(action.params), { targets: [...new Set(reached)], squares, at: aim.at ?? null, failed }))
   }
 }
 type Reach = Pick<Performance, 'actor' | 'action' | 'casterLevel' | 'from'>
@@ -257,10 +270,17 @@ function rollDamageAgainst(w: World, p: Performance, target: string): DamagePart
   const damage = p.action.damage.filter((d) => hurts(w, d, target))
   return rollDamage(w, { ...p, action: { ...p.action, damage } }).map(({ only: _only, except: _except, ...d }) => d)
 }
+/** The dice of an action with what is added to them. */
+function rollOf(w: World, p: Performance, { dice, times, bonus }: { dice?: string | undefined; times?: number | string | undefined; bonus?: number | string | undefined }, use: RollUse): number {
+  const [count, added] = [actionValue(w, p, times, 1), actionValue(w, p, bonus)]
+  // Without dice there is still the bonus.
+  return w.roll(dice!, p.actor, p.action.name, count, { use, bonus: added, label: /caster\.level/.test(String(bonus)) ? 'caster level' : /class\./.test(String(bonus)) ? 'class level' : 'bonus' })
+}
+const rollHealing = (w: World, p: Performance): number => rollOf(w, p, p.action.heal!, 'healing')
 function rollDamage(w: World, p: Performance): Aimed[] {
   return p.action.damage.map((d) => ({
     only: d.only, except: d.except,
-    amount: (d.dice ? w.roll(d.dice, p.actor, p.action.name, actionValue(w, p, d.times, 1)) : 0) + actionValue(w, p, d.bonus),
+    amount: d.dice ? rollOf(w, p, d, 'damage') : actionValue(w, p, d.bonus),
     type: d.type, label: p.action.name,
   }))
 }
@@ -336,20 +356,21 @@ function touchAttack(w: World, p: Performance, target: string, tags: string[]): 
   const roll = w.d20(p.actor, 'attack', attackTags)
   const total = roll.natural + attack.total + roll.bonus
   let hit = roll.natural !== 1 && (roll.natural === 20 || total >= against)
-  const concealed = hit && missChance > 0 && w.die(100) <= missChance
+  const veil = hit && missChance > 0 ? { chance: missChance, rolled: w.die(100) } : null
+  const concealed = veil !== null && veil.rolled <= veil.chance
   if (concealed) hit = false
   let critical = false
-  let confirm: { natural: number; total: number } | null = null
+  let confirm: Confirmation | null = null
   if (hit && roll.natural >= threat!) {
     const second = w.d20(p.actor, 'confirm', attackTags)
-    confirm = { natural: second.natural, total: second.natural + attack.total + second.bonus }
+    confirm = { natural: second.natural, bonus: attack.total + second.bonus, total: second.natural + attack.total + second.bonus, parts: attack.parts }
     critical = second.natural === 20 || (second.natural !== 1 && confirm.total >= against)
   }
   let negated = false
   if (hit) negated = w.emit('attack.hit', { attacker: p.actor, target, weapon: p.action.id, tags: attackTags, natural: roll.natural, bonus: attack.total + roll.bonus, total, ac: against, critical, negated: false }).negated
   w.log({
     type: 'attack', attacker: p.actor, target, weapon: p.action.id, label: p.action.name, ranged, touch: true, opportunity: false, natural: roll.natural, bonus: attack.total + roll.bonus, total, ac: against,
-    outcome: negated ? 'negated' : critical ? 'critical' : hit ? 'hit' : concealed ? 'concealed' : 'miss', confirm, parts: attack.parts, acParts: ac.parts,
+    outcome: negated ? 'negated' : critical ? 'critical' : hit ? 'hit' : concealed ? 'concealed' : 'miss', confirm, parts: attack.parts, acParts: ac.parts, ...(veil ? { veil } : {}),
     faces: facesOf({ goal: against, bonus: attack.total + roll.bonus, threat: threat! }),
   })
   if (!hit) w.emit('attack.missed', { attacker: p.actor, target, weapon: p.action.id, tags: attackTags, natural: roll.natural, bonus: attack.total + roll.bonus, total, ac: against })
@@ -359,9 +380,10 @@ function resists(w: World, p: Performance, target: string, tags: string[]): bool
   if (w.isAlly(p.actor, target) && p.action.save?.harmless) return false
   const resistance = Math.max(0, ...w.modifiers(target, 'spell-resistance', { tags, target: p.actor }).map((m) => m.value))
   if (resistance === 0) return false
-  const bonus = w.stat(p.actor, 'spell-penetration', { tags, target, casterLevel: p.casterLevel }).total
+  const { total: bonus, parts } = w.stat(p.actor, 'spell-penetration', { tags, target, casterLevel: p.casterLevel })
   const roll = w.d20(p.actor, 'spell resistance', tags)
   const total = roll.natural + bonus + roll.bonus
+  w.log({ type: 'check', actor: p.actor, target, check: 'spell-resistance', natural: roll.natural, bonus: bonus + roll.bonus, total, dc: resistance, success: total >= resistance, parts, faces: facesOf({ goal: resistance, bonus: bonus + roll.bonus, one: false, twenty: false }) })
   if (total >= resistance) return false
   w.log({ type: 'resisted', target, caster: p.actor, spell: p.action.id, total, resistance })
   w.emit('spell.resisted', { target, caster: p.actor, spell: p.action.id })
@@ -506,7 +528,7 @@ export function cast(w: World, command: CastCommand): void {
     const chance = spellFailure(w, actor, book, action)
     if (chance > 0) {
       const rolled = w.die(100)
-      w.log({ type: 'roll', roller: actor, purpose: 'arcane spell failure', die: 'd100', results: [rolled], bonus: 0, total: rolled, note: `${chance}%` })
+      w.log({ type: 'roll', roller: actor, purpose: 'arcane spell failure', die: 'd100', results: [rolled], bonus: 0, total: rolled, note: `${chance}%`, use: 'chance' })
       lost = rolled <= chance
     }
   }

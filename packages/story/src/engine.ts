@@ -16,6 +16,7 @@ import { textsOf } from './texts.ts'
 import { openShop, type Shop } from './shop.ts'
 import { learnedOf, movesOf, regardsOf, type Foreseen, type Learned, type Move, type Regard } from './shown.ts'
 import { newStory, type Game, type Staged } from './state.ts'
+import { wantingOf, type Wanting } from './wanting.ts'
 
 /** Something that happened outside of a dialogue. The type is one of entered, attacked, fate, hostile, action, or an event of the game. */
 export interface OutsideEvent { type: string; [field: string]: Json }
@@ -35,6 +36,8 @@ export interface Story<W> {
   merchantOf(character: string): string | null
   /** With a character, or a dialogue by its ID. */
   talk(game: Game<W>, it: { with: string; by?: string; player?: string }): Step<W>
+  /** Who has something to say and is there, the most urgent first. talk() with the dialogue begins it. Those who may not talk now are left out. */
+  wanting(game: Game<W>, by?: string): Wanting[]
   /** An option by its ID, or by the name in front of the stamp. */
   choose(talk: Talk<W>, option: string, how?: { roller?: string; with?: readonly string[] }): Step<W>
   /** The roll of an option before it falls: how good it looks, and what could help. Changes nothing. Null: it asks for no roll. */
@@ -178,6 +181,7 @@ export function createStory<W>({ content, host, asked }: Engine<W>): Story<W> {
     },
     merchantOf: (character) => content.all('merchant').find((m) => m.character === character)?.id ?? null,
     talk: (game, it) => talks.talk(game, it),
+    wanting: (game, by) => wantingOf(readerOf(engine, game)).filter((w) => talks.mayBegin(game, { with: w.dialogue, ...(by === undefined ? {} : { by }) })),
     choose: (talk, option, how) => talks.choose(talk, option, how),
     help: (talk, option, how) => talks.help(talk, option, how),
     again: (talk, how) => talks.again(talk, how),

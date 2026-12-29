@@ -6,6 +6,7 @@ This is there by itself:
 
 - Every attack, save, check and damage has a line with its die, its total and what it had to reach. Unfolded, it shows each bonus with its name and type. What did not count, because a better bonus of its type was there, is crossed out.
 - What the moment gave stands on the line itself, without unfolding: flanking, cover, higher ground.
+- Damage, healing, poison doses and durations unfold into their dice and bonuses. A roll of your own does so if it says what it is for: [show-a-roll.md](show-a-roll.md), step 5.
 - Rolls in conversations and on the road are in it like those of a fight.
 
 - What the player was told on the screen, such as a new quest or something found, is kept as well. Why something does not work is only shown.

@@ -66,7 +66,7 @@ function overcomes(w: World, actor: string, device: Device): boolean {
   const roll = w.d20(actor, 'caster level', ['item'])
   const total = roll.natural + roll.bonus + bonus
   const success = total >= hurdle.dc
-  w.log({ type: 'check', actor, check: 'caster-level', natural: roll.natural, bonus: bonus + roll.bonus, total, dc: hurdle.dc, success, parts: [], faces: facesOf({ goal: hurdle.dc, bonus: bonus + roll.bonus, one: false, twenty: false }) })
+  w.log({ type: 'check', actor, check: 'caster-level', natural: roll.natural, bonus: bonus + roll.bonus, total, dc: hurdle.dc, success, parts: [{ value: bonus, type: 'untyped', label: 'caster level', source: 'level', counts: true }], faces: facesOf({ goal: hurdle.dc, bonus: bonus + roll.bonus, one: false, twenty: false }) })
   return success
 }
 /** Once less. With the last time the thing is gone. */

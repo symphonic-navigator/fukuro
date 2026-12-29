@@ -76,7 +76,7 @@ export function depart(world: StoryWorld, { content }: Pick<RunDeps, 'content'>)
   const one: LeftPlace = { since: game.clock, run: { places, objects, worn, piles, ids, patrols, watched, errands, spotted, explored, inside, passed, here }, packed: { creatures: folk, items: things, containers: chests, instances: marks, zones: game.zones, secrets: game.secrets } }
   return {
     ...world, ...NOBODY, left: world.scene === null ? world.left : { ...world.left, [world.scene]: one }, scene: null, journey: null,
-    walks: {}, notices: {}, rolls: {}, rounds: null, visit: null, brawl: null, march: { ...world.march, leader: going[0] ?? null, trail: [] }, sneaking: world.sneaking.filter((id) => going.includes(id)),
+    walks: {}, notices: {}, rolls: {}, rounds: null, visit: null, resting: null, brawl: null, march: { ...world.march, leader: going[0] ?? null, trail: [] }, sneaking: world.sneaking.filter((id) => going.includes(id)),
     game: { ...game, creatures, items, containers, instances, zones: {}, secrets: {}, encounter: null, pending: null },
   }
 }

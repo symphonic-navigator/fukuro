@@ -1,0 +1,54 @@
+# Say on whom a skill works
+
+Use this when a skill needs something of its target: a second enemy beside them, feet on the ground, a wound. Whoever fits stands on green as soon as the player chooses the skill or looks at it in the bar. Everybody else says why not.
+
+You say the condition once. The green squares, the words beside the pointer, the minds of enemies and the rules themselves ask the same place.
+
+## Files
+
+| File | What you do there |
+|---|---|
+| `content/actions/<name>.yaml`, `content/spells/<name>.yaml` | `target`: what every skill can say without code |
+| `scripts/<name>.ts` | `refuses` and `lacks` of the script behind the skill |
+| `packages/rules-data/src/handlers/actions.ts` | The same in a handler of the engine |
+
+## Steps
+
+1. Look at `target` first. `who`, `range`, `only`, `except` and `maxHitDice` need no code, and they turn green by themselves. So do charge, trip, disarm, bull rush and every attack.
+
+2. It cannot be done to some at all? `refuses` gives the reason, or null. The rules turn the order down with it, so `run` does not ask again.
+
+   <!-- from: apps/studio/test/other-game/scripts/storm-glove.ts -->
+   ```ts
+   refuses: (ctx, target) => (ctx.rule(target, 'flies') ? 'the storm finds no way into the air' : null),
+   ```
+
+3. It can be done, but only a part of it works? `lacks` says what is missing. They are not green, and a press still does it. Let `run` use the same function as `lacks`, or the two will differ one day. Cleave asks `besides` in both:
+
+   <!-- from: packages/rules-data/src/handlers/actions.ts -->
+   ```ts
+   lacks: (ctx, first) => (besides(ctx, first).some((id) => sees(ctx, ctx.self, id)) ? null : 'nobody beside them to go on to'),
+   ```
+
+   To look around, a script of a game takes `sees`, `canReach`, `mainWeapon` and `space` from `@fukuro/game/scripts`.
+
+4. Write the reason in a few small words without a full stop. When nobody fits, it stands over the heads, up to the first colon or comma.
+
+## Check
+
+```sh
+pnpm check                                                                       # in a game
+npx vitest run apps/studio/test/commander.test.ts packages/rules-data/test/slice.test.ts    # in the engine
+```
+
+A test asks `shortfall(w, { actor, action, casterLevel }, target)` for `lacks` and `targetProblem` with the same arguments for `refuses`. Then choose the skill in a fight in the Studio, with somebody who fits and somebody who does not.
+
+## Pitfalls
+
+- Both only read. They are asked again and again, for every target and also while enemies think. No dice, no changes.
+- `ctx.targets` holds only the one who is asked about.
+- For whoever has to walk up first, `lacks` is asked as if they stood there already. So go by where `ctx.self` stands, and it is right by itself.
+- Do not give away what the hero cannot see: ask `sees(ctx, ctx.self, id)` before somebody counts.
+- `refuses` is also asked without a fight, if the skill works there. There are no squares then: look at `ctx.state.encounter` first.
+- Something that concerns only the one who uses it, such as an empty glove, is no matter of the target: `ctx.refuse(why)` in `run`.
+- Skills aimed at the ground show their area instead of green squares.

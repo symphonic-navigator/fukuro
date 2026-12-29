@@ -9,6 +9,7 @@ import * as space from './space.ts'
 import { touchThing } from './traps.ts'
 import type { Fixture, Point } from './state.ts'
 import type { Content } from './content.ts'
+import type { DamageWork } from './moments.ts'
 import type { World } from './world.ts'
 
 export const BROKEN = 'broken'
@@ -110,14 +111,17 @@ export function smash(w: World, id: string, name: string, weapon: string, thrown
   const total = natural + bonus
   const hit = natural !== 1 && (natural === 20 || total >= p.roll.goal)
   let amount = 0
+  let work: DamageWork | undefined
   if (hit && p.dice !== '0') {
     const { count, sides, bonus: fixed } = parseDice(p.dice)
-    amount = Array.from({ length: count }, () => w.die(sides)).reduce((sum, n) => sum + n, 0) + fixed + p.damage.reduce((sum, part) => sum + (part.counts ? part.value : 0), 0)
+    const results = Array.from({ length: count }, () => w.die(sides))
+    work = { dice: p.dice, results, times: 1, parts: p.damage }
+    amount = results.reduce((sum, n) => sum + n, 0) + fixed + p.damage.reduce((sum, part) => sum + (part.counts ? part.value : 0), 0)
   }
   const taken = suffered(w.content, thing, [{ amount: Math.max(hit ? 1 : 0, amount), type: p.types[0]! }])
   thing.breaks!.hp -= taken
   const broken = thing.breaks!.hp <= 0
-  w.log({ type: 'smashed', who: id, thing: name, name: thing.name, label: p.label, ranged: p.ranged, natural, bonus, total, ac: p.roll.goal, hit, amount: taken, left: Math.max(0, thing.breaks!.hp), broken, parts: p.parts, faces: facesOf({ ...p.roll, bonus }) })
+  w.log({ type: 'smashed', who: id, thing: name, name: thing.name, label: p.label, ranged: p.ranged, natural, bonus, total, ac: p.roll.goal, hit, amount: taken, left: Math.max(0, thing.breaks!.hp), broken, parts: p.parts, faces: facesOf({ ...p.roll, bonus }), ...(work ? { work } : {}) })
   if (broken) breakThing(w, name, id)
 }
 /** What somebody does to a thing that stands still, if they take a whole round for each blow: nobody has to roll for a hit then. With what they hold for close combat, or with their hands. */
@@ -134,7 +138,7 @@ export function blowOf(w: World, id: string): { weapon: string; dice: string; mo
 /** Such a blow. Says how much it does, before the hardness of the thing. */
 export function strike(w: World, id: string): number {
   const { dice, more } = blowOf(w, id)
-  return Math.max(1, w.roll(dice, id, 'damage') + more)
+  return Math.max(1, w.roll(dice, id, 'a blow', 1, { use: 'damage', bonus: more }))
 }
 /** What gets through: energy does half, unless the thing is weak against it, and then hardness takes its part. */
 export function suffered(content: Content, thing: Fixture, parts: { amount: number; type: string }[]): number {

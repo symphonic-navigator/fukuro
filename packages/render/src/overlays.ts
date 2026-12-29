@@ -5,9 +5,9 @@ import { FOOT } from './actors.ts'
 import type { Overlays, Point2, SquareKind } from './view.ts'
 
 export const SQUARE_COLORS: Record<SquareKind, string> = {
-  place: '#8fd6c0', reach: '#4aa8ff', far: '#ffc04a', through: '#ff7f50', zone: '#b9a3ff', area: '#ff7a2f', danger: '#ff3b3b', target: '#ff5a4a', blocked: '#d02040', hover: '#ffffff', found: '#5ce0b8', watched: '#ff6a4a', glimpsed: '#e8c45a',
+  works: '#4fe06a', place: '#8fd6c0', reach: '#4aa8ff', far: '#ffc04a', through: '#ff7f50', zone: '#b9a3ff', area: '#ff7a2f', danger: '#ff3b3b', target: '#ff5a4a', blocked: '#d02040', hover: '#ffffff', found: '#5ce0b8', watched: '#ff6a4a', glimpsed: '#e8c45a',
 }
-const ORDER: SquareKind[] = ['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found', 'area', 'danger', 'target', 'blocked', 'hover']
+const ORDER: SquareKind[] = ['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found', 'works', 'area', 'danger', 'target', 'blocked', 'hover']
 const FAINT: SquareKind[] = ['place', 'watched', 'glimpsed', 'reach', 'far', 'zone', 'blocked']
 /** Drawn in stripes, so that nobody has to tell them by their color. The alpha says so to the shader. */
 const STRIPED: SquareKind = 'through'
@@ -15,6 +15,8 @@ const STRIPES = 200
 const STEPS = 200
 /** Places where friends help. The dark rim keeps the signs readable on every ground. */
 const HELP = { light: '#ffd75e', rim: '#1a1206' }
+/** Runs of a charge. */
+const RUN = { light: '#9fd8ff', risky: '#ffb05a', shut: '#ff4a3a', rim: '#07121e' }
 type Flat = [x: number, y: number]
 /** Flat shapes on the ground, the later ones on top. */
 function flat(shapes: { points: Flat[]; color: string }[]): BufferGeometry {
@@ -39,6 +41,7 @@ const ring = (): BufferGeometry => {
   const band = (inner: number, outer: number, color: string) => Array.from({ length: steps }, (_, i) => ({ points: [at(i, inner), at(i, outer), at(i + 1, outer), at(i + 1, inner)], color }))
   return flat([...band(0.09, 0.27, HELP.rim), ...band(0.13, 0.23, HELP.light)])
 }
+type Band = NonNullable<Overlays['pairs']>[number] & { colors?: { light: string; rim: string } }
 /** Uneven ground: where the sheets lie, and which squares show the grid. */
 export interface Ground { height(x: number, y: number): number; open(x: number, y: number): boolean }
 /** The sheets win against ground that is a hand higher than they think. */
@@ -94,7 +97,7 @@ export class SquareOverlay {
     this.#raisedKey = ''
     this.object.add(this.#dots, this.#helps.flanking, this.#helps.team, this.#pairs, this.#lines = this.#gridMesh())
     // Two layers, so that an area of effect shows above the squares in reach.
-    this.#layers = [['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found'] as SquareKind[], ['area', 'danger', 'target', 'blocked', 'hover'] as SquareKind[]].map((kinds, i) => {
+    this.#layers = [['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found'] as SquareKind[], ['works', 'area', 'danger', 'target', 'blocked', 'hover'] as SquareKind[]].map((kinds, i) => {
       const map = new DataTexture(new Uint8Array(size[0] * size[1] * 4), size[0], size[1], RGBAFormat, UnsignedByteType)
       map.minFilter = map.magFilter = NearestFilter
       map.needsUpdate = true
@@ -182,7 +185,7 @@ export class SquareOverlay {
     if (this.#lines) this.#lines.visible = this.#grid.value > 0
     if (this.#raised) this.#raised.grid.visible = this.#grid.value > 0
   }
-  set({ squares = {}, path = [], risky = [], grid = true, raised = {}, helps = [], pairs = [] }: Overlays): void {
+  set({ squares = {}, path = [], risky = [], grid = true, raised = {}, helps = [], pairs = [], runs = [] }: Overlays): void {
     this.#setRaised(squares, raised)
     this.#gridGoal = grid ? 1 : 0
     const [width, height] = this.#size
@@ -223,16 +226,16 @@ export class SquareOverlay {
       places.forEach(({ at }, i) => mesh.setMatrixAt(i, matrix.makeTranslation(at.x, this.#lies(at), at.y)))
       mesh.instanceMatrix.needsUpdate = true
     }
-    this.#setPairs(pairs)
+    this.#setPairs([...pairs, ...runs.map(({ risky = false, shut = false, ...run }): Band => ({ ...run, head: true, colors: { light: shut ? RUN.shut : risky ? RUN.risky : RUN.light, rim: RUN.rim } }))])
   }
   #lies({ x, y, height = 0 }: Point2): number { return Math.max(0, height * FOOT, this.#ground?.height(x, y) ?? 0) }
-  /** Bands on the ground between those who work together. */
-  #setPairs(pairs: NonNullable<Overlays['pairs']>): void {
+  /** Bands on the ground: between those who work together, and where somebody could run. */
+  #setPairs(pairs: Band[]): void {
     const key = JSON.stringify(pairs)
     if (key === this.#pairsKey) return
     this.#pairsKey = key
     for (const old of [...this.#pairs.children] as Mesh[]) { old.removeFromParent(); old.geometry.dispose(); (old.material as MeshBasicNodeMaterial).dispose() }
-    for (const { from, to, free = 0, head = false, faint = false } of pairs) {
+    for (const { from, to, free = 0, head = false, faint = false, colors: { light, rim } = HELP } of pairs) {
       const long = Math.hypot(to.x - from.x, to.y - from.y)
       const [dx, dy] = [(to.x - from.x) / Math.max(0.01, long), (to.y - from.y) / Math.max(0.01, long)]
       const [start, end] = [Math.min(0.32, long / 4), Math.max(long / 3, long - free)]
@@ -242,7 +245,7 @@ export class SquareOverlay {
         return [x, this.#lies({ x, y, height: (from.height ?? 0) + ((to.height ?? 0) - (from.height ?? 0)) * (along / Math.max(0.01, long)) }) + 0.06, y]
       }
       const [positions, colors, index]: [number[], number[], number[]] = [[], [], []]
-      for (const [color, wide, more] of [[HELP.rim, 0.075, 0.035], [HELP.light, 0.045, 0]] as const) {
+      for (const [color, wide, more] of [[rim, 0.075, 0.035], [light, 0.045, 0]] as const) {
         const { r, g, b } = new Color(color)
         const first = positions.length / 3
         const steps = Math.max(1, Math.ceil((neck - start) * 4))

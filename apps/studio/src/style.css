@@ -67,13 +67,25 @@
 
 /* The dock at the bottom of a fight: who, what they can do, and the party. */
 
-/* What the die says, below it. */
-.die-words { position: absolute; left: 0; transform: translateX(-50%); display: grid; justify-items: center; width: max-content; padding: 2px 14px 6px; border-radius: 8px; background: #17100fd9; font-size: 15px; line-height: 1.2; }
-.die-words b { min-height: 1em; font-size: 34px; line-height: 1; }
-.die-words:not(.die-words-on) b { display: none; }
-.die-words-on b { animation: die-word .32s cubic-bezier(.2, 1.7, .4, 1); }
-@keyframes die-word { from { transform: scale(1.7); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .die-words-on b { animation: none; } }
+/* What the dice say, on slips beside them: what for, what is added, what it comes to. */
+.slips { position: absolute; display: grid; gap: 6px; }
+.slip { padding: 6px 12px 7px; border-radius: 8px; background: #17100fe8; font-size: 16px; line-height: 1.25; animation: slip-in .18s ease-out; }
+.slip p { margin: 0; }
+.slip header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.slip header b { font: 700 19px/1.15 var(--font-title); white-space: nowrap; }
+.slip header span { min-width: 0; color: var(--ui-dim); font-size: 14px; text-align: right; }
+.slip-why small { display: block; color: var(--ui-dim); font-size: 14px; }
+.slip-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 10px; padding: 2px 0; }
+.slip-die { min-width: 1.7em; padding: 0 4px; border-radius: 4px; background: #ead9bb; color: #1d1110; font-weight: 700; text-align: center; }
+.slip-part { color: var(--ui-dim); } .slip-part b { color: var(--ui-ink); }
+.slip footer { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.slip footer b { font-size: 21px; }
+.slip strong { font: 700 23px/1 var(--font-title); }
+[data-lies] > footer > strong { animation: die-word .32s cubic-bezier(.2, 1.7, .4, 1); }
+.slip [data-tone=good] strong { color: var(--ui-good); } .slip [data-tone=bad] strong { color: #ff9d8c; } .slip [data-tone=great] strong { color: #ffbe46; }
+@keyframes die-word { from { transform: scale(1.5); opacity: 0; } }
+@keyframes slip-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .slip, [data-lies] > footer > strong { animation: none; } }
 
 /* Gear: the hero in the middle of their things, the backpack, and the card. */
 .mirror { position: relative; overflow: hidden; border-radius: 8px; background: radial-gradient(ellipse at 50% 45%, color-mix(in oklab, var(--ui-raised) 80%, #a8805c 20%), var(--ui-ground) 75%); }

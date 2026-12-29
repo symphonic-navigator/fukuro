@@ -4,6 +4,7 @@ import { hero, loadRules } from '@fukuro/rules-data/node'
 import { change, currentActor, hide, reveal } from '@fukuro/rules'
 import { expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
+import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
 import { actorsOf } from '../src/game/looks.ts'
 
@@ -319,6 +320,93 @@ test('a charge knows its chance: two better than the blow', async () => {
   commander.arm({ kind: 'charge' })
   commander.point(at(8.5, 3.5, 'orc'))
   expect(commander.hint()).toMatchObject({ title: 'Charge: Orc', chance: 95 })
+})
+const works = (text: string) => ({ text, works: true })
+test('whoever can be charged stands on green before anybody is pointed at, with their chance and the run', async () => {
+  const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [1, 5] }, { monster: 'creature.orc', at: [7, 5] }, { monster: 'creature.orc', at: [3, 9] }, { monster: 'creature.wolf', at: [15, 11] }])
+  expect(commander.overlays().notes).toBeUndefined()
+  commander.arm({ kind: 'charge' })
+  const shown = commander.overlays()
+  // The wolf is too far away: nothing over its head, because there are others.
+  expect(shown.squares!.works).toEqual(['7,5', '3,9'])
+  expect(shown.notes).toEqual({ 'orc-1': works('95%'), 'orc-2': works('95%') })
+  expect(shown.runs).toMatchObject([{ from: { x: 1.5, y: 5.5 }, to: { x: 6.5 }, risky: false, faint: true }, { faint: true }])
+  // The one that is pointed at stands out, with every square of the way.
+  commander.pointAt('orc-1')
+  const pointed = commander.overlays()
+  expect(pointed.runs!.map((r) => r.faint)).toEqual([false, true])
+  expect(pointed.path).toHaveLength(5)
+  expect([...pointed.squares!.hover!]).toHaveLength(1)
+  expect(pointed.squares!.works).toEqual(['7,5', '3,9'])
+  commander.pointAt('wolf')
+  expect(commander.hint()!.problem).toMatch(/^too far to charge: \d+ feet, and 60 are possible$/)
+})
+test('a charge that lets somebody strike on the way says so beforehand', async () => {
+  const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [1, 5] }, { monster: 'creature.orc', at: [7, 5] }, { monster: 'creature.wolf', at: [3, 6] }])
+  commander.arm({ kind: 'charge' })
+  expect(commander.overlays()).toMatchObject({ notes: { orc: works('95% !') }, runs: [{ risky: true }] })
+  commander.pointAt('orc')
+  expect(commander.overlays().risky!.length).toBeGreaterThan(0)
+  expect(commander.hint()!.lines).toContain('Allows an attack of opportunity')
+})
+test('with nobody to charge it can still be chosen, and everybody says why: who is in the way, on red', async () => {
+  // The hero stands in a corridor, and a friend stands in the only way.
+  const walls = Array.from({ length: 16 }, (_, x) => [`${x},4`, `${x},6`]).flat()
+  const { session, commander } = await table('brana', [{ hero: hero('fighter', 3), at: [1, 5] }, { hero: hero('rogue', 3), at: [4, 5] }, { monster: 'creature.orc', at: [7, 5] }])
+  const { state } = session.snapshot
+  session.put({ ...state, encounter: { ...state.encounter!, map: { ...state.encounter!.map, walls } } })
+  const friend = Object.values(state.creatures).find((c) => c.side === 'heroes' && c.id !== 'brana')!
+  const ability = commander.kitOf('brana').find((a) => a.shortcut.kind === 'charge')!
+  expect(ability).toMatchObject({ problem: null, nobody: 'nobody in reach of it from here' })
+  expect(commander.use(ability.shortcut)).toBeNull()
+  const why = `${friend.name} is in the way`
+  expect(commander.overlays()).toMatchObject({ squares: { works: [] }, notes: { orc: { text: why, works: false } }, runs: [] })
+  commander.pointAt('orc')
+  expect(commander.hint()!.problem).toBe(why)
+  expect(commander.overlays()).toMatchObject({ squares: { blocked: ['4,5'] }, runs: [{ shut: true, faint: false }] })
+})
+test('difficult ground and too short a way are named as what spoils a charge', async () => {
+  const rough = await table('brana', [{ hero: hero('fighter', 3), at: [1, 5] }, { monster: 'creature.orc', at: [7, 5] }], Array.from({ length: 12 }, (_, y) => `4,${y}`))
+  rough.commander.arm({ kind: 'charge' })
+  rough.commander.pointAt('orc')
+  expect(rough.commander.hint()!.problem).toBe('difficult ground in the way')
+  const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [1, 5] }, { monster: 'creature.orc', at: [3, 5] }])
+  commander.arm({ kind: 'charge' })
+  expect(commander.overlays().notes).toEqual({ orc: { text: 'too close to charge', works: false } })
+})
+test('to look at a skill in the bar is enough to see on whom it works', async () => {
+  const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [1, 5] }, { monster: 'creature.orc', at: [7, 5] }, { monster: 'creature.wolf', at: [15, 11] }])
+  const desk = new Desk(commander)
+  const slot = desk.bar('brana').findIndex((it) => it !== null && 'kind' in it && it.kind === 'charge')
+  expect(slot).toBeGreaterThanOrEqual(0)
+  desk.lookAt({ slot })
+  expect(commander.overlays()).toMatchObject({ squares: { works: ['7,5'] }, notes: { orc: works('95%') } })
+  expect(commander.armed).toBeNull()
+  desk.lookAt(null)
+  expect(commander.overlays().notes).toBeUndefined()
+  // The light of a controller does the same.
+  desk.enterBar({ slot })
+  expect(commander.overlays()).toMatchObject({ squares: { works: ['7,5'] }, notes: { orc: works('95%') } })
+})
+test('Cleave is green only where it can go on to a second one, also after walking there', async () => {
+  const { commander } = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [3, 3] }, { monster: 'creature.ghoul', at: [4, 3] }, { monster: 'creature.ghoul', at: [4, 4] }, { monster: 'creature.wolf', at: [3, 1] }])
+  commander.arm({ kind: 'action', action: 'action.cleave' })
+  expect(commander.overlays().squares!.works).toEqual(['4,3', '4,4'])
+  // It is still a blow against the wolf, and one is told what is missing.
+  commander.pointAt('wolf')
+  expect(commander.intent(commander.hit)).toHaveProperty('command')
+  expect(commander.hint()!.warning).toBe('Only a part of it works: nobody beside them to go on to')
+  const far = await table('haldor', [{ hero: hero('two-handed-fighter', 3), at: [2, 3] }, { monster: 'creature.ghoul', at: [6, 3] }, { monster: 'creature.ghoul', at: [6, 4] }, { monster: 'creature.wolf', at: [2, 7] }])
+  far.commander.arm({ kind: 'action', action: 'action.cleave' })
+  expect(far.commander.overlays().squares!.works).toEqual(['6,3', '6,4'])
+})
+test('a trip shows whom it reaches too, without a run', async () => {
+  const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [4, 3] }, { monster: 'creature.wolf', at: [12, 9] }])
+  commander.arm({ kind: 'trip' })
+  const { squares, notes, runs } = commander.overlays()
+  expect(squares!.works).toEqual(['4,3'])
+  expect(Object.keys(notes!)).toEqual(['orc'])
+  expect(runs).toBeUndefined()
 })
 test('a fireball begins where it catches the most enemies and no friend, around the one who is meant', async () => {
   const { commander } = await table('iselin', [{ hero: hero('wizard', 5), at: [1, 5] }, { hero: hero('fighter', 3), at: [6, 1] }, { monster: 'creature.orc', at: [10, 8] }, { monster: 'creature.orc', at: [12, 8] }, { monster: 'creature.ogre', at: [7, 1] }])

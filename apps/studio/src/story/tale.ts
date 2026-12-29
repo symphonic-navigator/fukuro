@@ -1,9 +1,9 @@
 // One story that is being played: walking, talking, fighting, and the journal. Knows nothing about React and nothing about pixels.
 import {
-  SEQUENCE_OUTCOME, beginsAt, sameAround, INJURED, breakageOf, strongest, act, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
+  SEQUENCE_OUTCOME, beginsAt, sameAround, INJURED, breakageOf, strongest, act, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
-  partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, throwsOf, type Ability,
+  partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, tells, throwsOf, type Ability,
   isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
@@ -12,7 +12,7 @@ import { knownTo, toldOf, wayShown } from './shown.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
 import { space, BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
-import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
+import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Wanting, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
 import { actorOf, SIDE_COLORS } from '../game/looks.ts'
@@ -32,6 +32,8 @@ export interface TaleScreen {
   setActors(views: ActorView[]): void
   play(steps: Cue[][]): Promise<void>
   roll(throws: Throw[]): Promise<void>
+  /** Shows throws that decide nothing, such as damage, and holds nothing up. */
+  tell?(throws: Throw[]): void
   skip(): void
   /** Where everybody is at this moment. */
   pose(poses: Pose[]): void
@@ -52,6 +54,13 @@ export function turnsOf(lines: readonly Said[]): [Said, ...Said[]][] {
     else turns.push([line])
   }
   return turns
+}
+/** Somebody who wants to talk. */
+export interface Wish extends Wanting {
+  /** The creature who wants to. */
+  id: string
+  /** Whether everybody it needs is with the party when it rests. */
+  beside: boolean
 }
 /** The roll the player is deciding about. Nothing of it is in the game yet. `kept`: what has helped with a roll that went wrong, and still does. */
 export interface Trial { option: string; roller: string | undefined; with: readonly string[]; kept: readonly string[]; failed: Failure | null; refused: string | null }
@@ -502,6 +511,8 @@ export class Tale {
       const talks = character !== id && this.story.talk(this.game, { with: character }).status !== 'rejected'
       return talks ? { do: 'talk', id, character } : { do: 'company', name: this.nameOf(id), to: this.places[id] ?? this.places[actor]! }
     }
+    const wish = actor && !this.armed ? this.wishOf(actor) : null
+    if (wish) return { do: 'talk', id: wish.id, character: wish.who }
     const party = game.party.map((m) => m.creature)
     if (actor && !party.includes(actor) && this.game.world.game.creatures[actor]) {
       const link = this.game.world.game.creatures[actor].link?.to
@@ -585,7 +596,7 @@ export class Tale {
     if (aim.do === 'leave') return { title: aim.passage.name, lines: ['Go there'], sums: [], ...(passageOpen(aim.passage, this.game.world) ? {} : { problem: this.#shut(aim.passage) }) }
     if (aim.do === 'search') return { title: this.game.world.piles[aim.pile]!.name, lines: ['Search'], sums: [] }
     if (aim.do === 'company') return { title: aim.name, lines: ['Rest, or see who comes along'], sums: [] }
-    if (aim.do === 'talk' || aim.do === 'aid') return { title: this.nameOf(aim.id), lines: aim.do === 'talk' ? ['Talk'] : [], sums: [] }
+    if (aim.do === 'talk' || aim.do === 'aid') return { title: this.nameOf(aim.id), lines: aim.do === 'talk' ? [this.wishOf(aim.id) ? 'Wants to talk to you' : 'Talk'] : [], sums: [] }
     const surprised = unawareOf(this.game.world, [aim.id]).length > 0
     return { title: this.nameOf(aim.id), lines: [`Attack. ${this.nameOf(this.leader ?? '')} strikes first.`, surprised ? 'They have noticed nothing: everybody who knows of it gets one action before they do.' : 'They are on their guard: the initiative decides.', ...(aim.character === null ? [] : ['There is no way back.'])], sums: [] }
   }
@@ -775,7 +786,8 @@ export class Tale {
   async #tellDeed(events: GameEvent[], world: World, shown: GameState): Promise<void> {
     const { screen, content, changed } = this.#o
     // The dice fall before anybody knows what came of it.
-    const throws = events.flatMap((e) => throwsOf(e, shown, content))
+    const all = events.flatMap((e) => throwsOf(e, shown, content))
+    const throws = all.filter((t) => !tells(t))
     if (throws.length > 0) {
       this.busy = true
       changed()
@@ -787,6 +799,7 @@ export class Tale {
     this.session.put(world.game, events)
     screen.setStates(statesShown(world, this.scene))
     changed()
+    screen.tell?.(all.filter(tells))
     await screen.play(cuesFor(events, shown, content))
     if (!this.#closed && !this.fighting) screen.setActors(this.#views(this.people))
   }
@@ -856,7 +869,7 @@ export class Tale {
     if (aim.do === 'open') {
       const { opens } = aim.spot
       if (!(await this.#walk(placeOf(this.spotMiddle(aim.spot)), aim.spot.opens.startsWith('dialogue.') ? 'talk' : true))) return
-      if (opens.startsWith('dialogue.')) return this.#talkWith(opens, this.spotMiddle(aim.spot))
+      if (opens.startsWith('dialogue.')) return void (await this.#talkWith(opens, this.spotMiddle(aim.spot)))
       return this.#report([{ type: 'entered', place: opens }])
     }
     if (aim.do === 'attack' && aim.character === null) {
@@ -864,8 +877,14 @@ export class Tale {
       this.#calm = this.game
       return this.#fight([aim.id], this.leader ? { first: this.leader } : {})
     }
-    if (!(await this.#walk(this.places[aim.id]!, aim.do === 'talk' ? 'talk' : true))) return
-    if (aim.do === 'talk') return this.#talkWith(aim.character)
+    // Whoever walks along is here already.
+    const near = aim.do === 'talk' && this.#active().includes(aim.id) && !this.isAlone(aim.id)
+    if (near) this.#halt()
+    else if (!(await this.#walk(this.places[aim.id]!, aim.do === 'talk' ? 'talk' : true))) return
+    if (aim.do === 'talk') {
+      const wish = this.wishOf(aim.id)
+      return void (await (wish ? this.#hearOut(wish) : this.#talkWith(aim.character)))
+    }
     this.#calm = this.game
     const by = this.leader
     this.#opening = by ? { first: by } : {}
@@ -930,7 +949,7 @@ export class Tale {
     if (!passageOpen(passage, this.game.world)) return this.#complain(this.#shut(passage))
     const verdict = this.story.preflight(this.game, { on: 'travel', with: passage.key, ...this.#speaker() })
     if (verdict.verdict === 'forbid') return this.#complain(verdict.because)
-    if (verdict.verdict === 'redirect') return this.#talkWith(verdict.dialogue)
+    if (verdict.verdict === 'redirect') return void (await this.#talkWith(verdict.dialogue))
     this.game = { ...this.game, world: { ...this.game.world, journey: { to: passage.to, arrive: passage.arrive ?? null } } }
     await this.#go()
   }
@@ -1117,7 +1136,44 @@ export class Tale {
     this.#settle()
     if (!on) this.showCompany(false)
   }
-  /** Eight hours of sleep. What the story makes of them comes when somebody gets up. */
+  /** Everybody who has something to say and is there, the most urgent first. */
+  get wanting(): readonly Wish[] {
+    const { now, leader } = this
+    // Asked for every picture, and only another state of the story has another answer.
+    if (this.#wishes?.of !== now || this.#wishes.leader !== leader) this.#wishes = { of: now, leader, all: this.story.wanting(now).flatMap((w): Wish[] => {
+      const id = this.creatureOf(w.who)
+      const people = w.people.map((c) => this.creatureOf(c))
+      return id === null || this.#listener(w.people) === null ? [] : [{ ...w, id, beside: people.every((c) => c !== null && isBeside(now.world, this.deps, c)) }]
+    }) }
+    return this.#wishes.all
+  }
+  #wishes: { of: Game<World>; leader: string | null; all: Wish[] } | null = null
+  /** What somebody wants to talk about here and now, away from any rest. */
+  wishOf(id: string): Wish | null { return this.wanting.find((w) => w.id === id && !w.onlyAtRest) ?? null }
+  /** Those who speak up by themselves at the next rest, as things stand. */
+  get speakUp(): readonly Wish[] {
+    const beside = this.wanting.filter((w) => w.beside)
+    return [...beside.filter((w) => w.at === 'evening'), ...beside.filter((w) => w.at === 'morning')].slice(0, this.story.content.settings['scenes-at-rest'])
+  }
+  /** Who of the party listens to them: whoever goes first, unless they are the ones who talk. */
+  #listener(people: readonly string[]): string | null {
+    const { world } = this.now
+    const others = this.#active().filter((id) => !people.includes(characterOf(world, id)))
+    const main = this.creatureOf(this.story.host.party(world).main)
+    return [this.leader, main].find((id) => id !== null && others.includes(id)) ?? others[0] ?? null
+  }
+  /** Somebody gets to say what they want to talk about. */
+  #hearOut(wish: Wanting): Promise<boolean> { return this.#talkWith(wish.dialogue, undefined, { by: this.#listener(wish.people), other: this.creatureOf(wish.who) }) }
+  /** The player sits down with somebody, from the page about the camp. */
+  hearOut(dialogue: string): void {
+    if (!this.company && !this.roaming) return
+    const wish = this.wanting.find((w) => w.dialogue === dialogue && w.beside)
+    if (!wish) return
+    if (this.roaming) this.#halt()
+    this.company = false
+    void this.#hearOut(wish)
+  }
+  /** Eight hours of sleep. Before them, and after them, the story and those who want to talk have their say. */
   rest(): void {
     if (!this.company && !this.roaming) return
     if (this.roaming) this.#halt()
@@ -1128,11 +1184,34 @@ export class Tale {
     if (verdict.verdict === 'forbid') return this.#complain(verdict.because)
     this.company = false
     if (verdict.verdict === 'redirect') return void this.#talkWith(verdict.dialogue)
+    this.#hear([{ type: 'rest-begins', kind: 'night', ...(camp === undefined ? {} : { camp }) }], { ...this.game.world, resting: { kind: 'night', phase: 'evening', since: this.game.story.log.at(-1)?.n ?? 0 } })
+    void this.#go()
+  }
+  /** Nothing of the story is left to do, and the party is at rest: somebody speaks up, or everybody sleeps, or it is over. */
+  async #restOn(resting: NonNullable<World['resting']>): Promise<void> {
+    // The night is still on the screen.
+    if (this.night) return
+    const { content } = this.story
+    const heard = this.game.story.log.filter((e) => e.n > resting.since && e.type === 'talk' && content.find('dialogue', String(e['dialogue']))?.['wants-to-talk'] !== undefined).length
+    const wish = heard < content.settings['scenes-at-rest'] ? this.wanting.find((w) => w.at === resting.phase && w.beside) : undefined
+    // Once somebody has begun, the rest goes on from there.
+    if (wish && (await this.#hearOut(wish))) return
+    if (resting.phase === 'evening') return this.#sleep()
+    this.game = { ...this.game, world: { ...this.game.world, resting: null } }
+  }
+  /** What the story makes of the night comes when somebody gets up. */
+  #sleep(): void {
     const before = this.game.world
+    const because = this.restProblem
+    if (because !== null) {
+      this.game = { ...this.game, world: { ...before, resting: null } }
+      return this.#complain(because)
+    }
+    const camp = campOf(before, this.deps)?.key
     const world = morning(this.story.host.apply(before, { do: 'rest', with: {} }, null))
     this.night = nightBetween(before.game, world.game, this.#o.content)
     this.#watched = null
-    this.#hear([{ type: 'rested', ...(camp === undefined ? {} : { camp }) }], world)
+    this.#hear([{ type: 'rested', kind: 'night', ...(camp === undefined ? {} : { camp }) }], { ...world, resting: before.resting && { ...before.resting, phase: 'morning' } })
   }
   /** The night is over. */
   async wake(): Promise<void> {
@@ -1399,24 +1478,24 @@ export class Tale {
 
   // ---- talking ----
 
-  async #talkWith(id: string, at?: { x: number; y: number }): Promise<void> {
-    const { leader } = this
-    if (!leader) return
+  /** False: it could not begin. */
+  async #talkWith(id: string, at?: { x: number; y: number }, { by: leader = this.leader, other = this.creatureOf(id) }: { by?: string | null; other?: string | null } = {}): Promise<boolean> {
+    if (!leader) return false
     this.forgetDeed()
     this.#sync()
     this.#calm = this.game
-    const other = this.creatureOf(id)
     const middle = this.middleOf(leader)
     if (at || (other && other !== leader)) this.#face(leader, at ?? this.middleOf(other!) ?? middle!)
     if (other && other !== leader && middle) this.#face(other, middle)
     const step = this.story.talk(this.game, { with: id, by: characterOf(this.game.world, leader) })
     const merchant = this.story.merchantOf(id)
     // Whoever has a shop and nothing to say gets down to business.
-    if (merchant && step.status === 'rejected' && step.reason.code === 'nothing-to-say') return void this.#shop(merchant, false)
+    if (merchant && step.status === 'rejected' && step.reason.code === 'nothing-to-say') return this.#shop(merchant, false)
     this.lines = []
     this.thing = at ?? null
     this.#hands.clear()
     await this.#take(step)
+    return step.status !== 'rejected'
   }
   /** Who rolls for an option: whom the player wants, otherwise whoever is best at it. */
   rollerOf(option: OptionView): string | undefined {
@@ -1668,14 +1747,18 @@ export class Tale {
     if (!who || typeof event['natural'] !== 'number') return null
     const [natural, bonus, goal, good] = [event['natural'], Number(event['bonus']), Number(event['dc']), event['success'] === true]
     const word = good ? 'Success' : 'Failure'
-    return { who, target: null, kind: 'check', title: this.skillName(String(event['skill'])), natural, bonus, goal, against: 'DC', faces: facesOf({ goal, bonus, ...extremes(this.#checkOf(String(event['check']))) }), good, word: event['critical'] ? `Critical ${word.toLowerCase()}` : word }
+    return { who, target: null, kind: 'check', what: 'Skill check', title: this.skillName(String(event['skill'])), natural, bonus, parts: this.#partsBehind(event, bonus), total: natural + bonus, goal, against: 'DC', faces: facesOf({ goal, bonus, ...extremes(this.#checkOf(String(event['check']))) }), good, word: event['critical'] ? `Critical ${word.toLowerCase()}` : word }
   }
-  /** The same roll for the log, with all its bonuses. */
-  #lineOf(event: StoryEvent, { who, title, natural, bonus, goal, good }: Throw): Omit<LogLine, 'seq'> {
+  /** What the bonus of a roll is made of. */
+  #partsBehind(event: StoryEvent, bonus: number): Total['parts'] {
     const home = this.#checkOf(String(event['check']))
     const known = home && this.#partsOf(home, String(event['roller']), this.#helps)
     // What has helped once is gone by now, so the parts are only told if they still come to the same.
-    const parts = known?.total === bonus ? known.parts : [{ label: 'bonuses', type: 'untyped' as const, value: bonus, source: '', counts: true }]
+    return known?.total === bonus ? known.parts.filter((p) => p.counts && p.value !== 0) : [{ label: 'bonuses', type: 'untyped' as const, value: bonus, source: '', counts: true }]
+  }
+  /** The same roll for the log, with all its bonuses. */
+  #lineOf(event: StoryEvent, { who, title, natural, bonus, parts, good }: Throw): Omit<LogLine, 'seq'> {
+    const goal = Number(event['dc'])
     const short = `${this.nameOf(who)}: ${title} ${good ? 'succeeds' : 'fails'}`
     return { tone: good ? 'good' : 'bad', short, text: `${short} (${natural} ${bonus < 0 ? '−' : '+'}${Math.abs(bonus)} = ${natural + bonus} vs ${goal}).`, roll: { natural, total: natural + bonus, goal, against: 'DC', good }, details: [{ title: `${title} ${bonus < 0 ? '−' : '+'}${Math.abs(bonus)}`, parts, die: natural, total: natural + bonus }] }
   }
@@ -1785,9 +1868,14 @@ export class Tale {
         const foes = hostile.filter((c) => game.world.here.includes(c) && !fates[c])
         if (this.leader && (foes.length > 0 || this.#opening.also?.length)) return this.#fight(foes)
         this.#opening = {}
+        const { resting } = game.world
+        if (resting) await this.#restOn(resting)
         return this.#o.changed()
       }
-      if (action.start.startsWith('dialogue.')) return this.#talkWith(action.start)
+      if (action.start.startsWith('dialogue.')) {
+        if (await this.#talkWith(action.start)) return
+        continue
+      }
       if (action.start === 'fight') {
         const against = [action.with['against'] ?? []].flat().flatMap((id) => this.story.content.members(String(id)))
         return this.#fight([...new Set([...against, ...game.story.hostile])].filter((c) => game.world.here.includes(c) && !game.story.fates[c]))
@@ -1935,7 +2023,7 @@ export class Tale {
     this.#steering = null
     this.offer = null
     const { world } = this.game
-    const begun = beginFight(world, [...against, ...(opening.also ?? [])], this.deps, opening)
+    const begun = beginFight({ ...world, resting: null }, [...against, ...(opening.also ?? [])], this.deps, opening)
     if (!begun.ok) {
       this.#complain(`The fight cannot begin: ${begun.reason}.`)
       return this.#report([{ type: 'action', action: 'fight', outcome: 'won' }])

@@ -64,6 +64,7 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
       {free && <><QuestPointer studio={studio} tale={tale} /><Piece studio={studio} name="quest" /></>}
       {free && <><RoadDeck studio={studio} tale={tale} /><Foot studio={studio} /></>}
       {free && <Side studio={studio} />}
+      {free && <Wants studio={studio} tale={tale} />}
       {!talking && <Book studio={studio} />}
       {tale.goods && <GoodsWindow studio={studio} goods={tale.goods} />}
       {tale.night && <NightOver studio={studio} tale={tale} />}
@@ -100,6 +101,27 @@ export function Bark({ studio }: { studio: Studio }) {
     return () => cancelAnimationFrame(frame)
   }, [bark, studio])
   return <div className="g-barks" role="status" aria-live="polite">{bark && <p key={bark.id} ref={ref} className="g-bark">{bark.text}</p>}</div>
+}
+/** Over the head of everybody who has something to say. A press listens to them. */
+function Wants({ studio, tale }: { studio: Studio; tale: Tale }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const seen = tale.people
+  const all = tale.wanting.filter((w, i, list) => !w.onlyAtRest && seen.includes(w.id) && list.findIndex((other) => other.id === w.id && !other.onlyAtRest) === i)
+  const some = all.length > 0
+  useEffect(() => {
+    if (!some) return
+    let frame = requestAnimationFrame(function follow() {
+      for (const it of (ref.current?.children ?? []) as Iterable<HTMLElement>) {
+        const at = studio.stage?.overHead(it.dataset['wants']!)
+        it.style.visibility = at ? '' : 'hidden'
+        if (at) it.style.transform = `translate(${toUi(at.x)}px, ${toUi(at.y)}px) translate(-50%, -100%)`
+      }
+      frame = requestAnimationFrame(follow)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [some, studio])
+  if (!some) return null
+  return <div ref={ref} className="g-spots">{all.map((w) => <button key={w.id} type="button" className="g-hot g-says" data-wants={w.id} aria-label={`${tale.nameOf(w.id)} wants to talk to you`} onClick={() => { if (tale.aims) tale.cancel(); void tale.turnTo({ do: 'talk', id: w.id, character: w.who }) }}><b><Glyph name="speech" size={22} /></b><span className="tag">{tale.nameOf(w.id)}<small>Wants to talk</small></span></button>)}</div>
 }
 /** Dark while the party is on the way to another scene, with the name of the place they come to. */
 export function Veil({ studio }: { studio: Studio }) {
