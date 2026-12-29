@@ -4,14 +4,14 @@ import {
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, throwsOf, type Ability,
-  isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, type LogLine, type RunSettings, type Peril,
+  isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
 import type { Message, MessageKind } from '../game/messages.ts'
 import { knownTo, toldOf, wayShown } from './shown.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
+import { space, BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
 import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
@@ -76,6 +76,8 @@ export type Aim =
   /** A camp, or somebody who stays at home there: the window with the party opens. */
   | { do: 'company'; name: string; to: Location }
   | { do: 'walk'; to: Location }
+  /** A trap they know of. `by`: whoever of them is best at it, and can. */
+  | { do: 'trap'; key: string; by: Disarmer; to: Location }
   /** The party is told to attack, and this is a chest. */
   | { do: 'smash'; object: SceneObject }
   /** Somebody of the party a deed is meant for. */
@@ -85,7 +87,7 @@ type World = StoryWorld
 /** Seconds a question has to be there before a press counts as its answer. */
 const READING = 0.4
 /** Is it the same goal once more? On the ground nobody hits the same spot twice. */
-const sameAim = (a: Aim, b: Aim) => (a.do === 'walk' && b.do === 'walk' ? a.to.layer === b.to.layer && Math.hypot(a.to.x - b.to.x, a.to.y - b.to.y) < 1 : JSON.stringify(a) === JSON.stringify(b))
+const sameAim = (a: Aim, b: Aim) => (a.do === 'walk' && b.do === 'walk' ? a.to.layer === b.to.layer && Math.hypot(a.to.x - b.to.x, a.to.y - b.to.y) < 1 : a.do === 'trap' && b.do === 'trap' ? a.key === b.key : JSON.stringify(a) === JSON.stringify(b))
 /** What a natural 1 and a natural 20 mean for the die: only where the author gave them an outcome of their own they are more than numbers. */
 const extremes = (check: CheckDef | undefined): Pick<Roll, 'one' | 'twenty' | 'threat'> => {
   const twenty = check?.['critical-success'] !== undefined
@@ -220,7 +222,7 @@ export class Tale {
   /** What can be done with the thing one stands at, if it is more than one. */
   offer: { object: SceneObject; uses: Use[] } | null = null
   /** There is no way around something bad: they stand before it until the player says so. `aim`: where they were sent; null while the stick leads. `for`: seconds it has been there. */
-  hurdle: { who: string; led: string | null; perils: Peril[]; aim: Aim | null; for: number } | null = null
+  hurdle: { who: string; led: string | null; perils: Peril[]; aim: Aim | null; for: number; /** They have only just noticed it, and stand where they were. */ found?: true } | null = null
   /** What the player has turned to, for the second press. */
   #turned: Aim | null = null
   /** The player has said yes: this way, or as long as the stick leads. `in`: the leader has been in it by now. */
@@ -533,6 +535,8 @@ export class Tale {
     const object = this.#objectAt(hit)
     const uses = object ? usesOf(this.game.world, this.scene, object.key) : []
     if (this.armed) return object && uses.includes('smash') ? { do: 'smash', object } : null
+    const trap = point && !object ? this.#trapAt(point, to) : null
+    if (trap) return trap
     if (object && (uses.length > 0 || this.game.world.objects[object.key] === 'locked' || canBePut(this.game.world, object))) return { do: 'use', object, uses }
     return to ? { do: 'walk', to } : null
   }
@@ -575,7 +579,8 @@ export class Tale {
     if (!aim || aim.do === 'walk' || aim.do === 'cast') return this.armed && this.roaming ? { title: 'Attack whom?', lines: [], sums: [] } : null
     if (aim.do === 'nothing') return { title: this.nameOf(aim.id), lines: [], problem: aim.because, sums: [] }
     if (aim.do === 'smash') return { title: nameOfObject(aim.object), lines: [USE_WORDS.smash, ...this.risk(aim.object)], sums: [] }
-    if (aim.do === 'use') return { title: nameOfObject(aim.object), lines: aim.uses.map((use) => useWords(aim.object, use)), sums: [], ...(aim.uses.length === 0 ? { problem: this.#lacks(aim.object) } : {}) }
+    if (aim.do === 'trap') return { title: this.game.world.game.zones[aim.key]!.name, lines: [`Disarm: ${this.disarmWords(aim.by)}`, ...(this.story.content.settings['show-chance'] && aim.by.risk > 0 ? [`Goes off instead: ${aim.by.risk}%`] : [])], sums: [] }
+    if (aim.do === 'use') return { title: nameOfObject(aim.object), lines: [...aim.uses.map((use) => useWords(aim.object, use)), ...this.#trapOn(aim.object)], sums: [], ...(aim.uses.length === 0 ? { problem: this.#lacks(aim.object) } : {}) }
     if (aim.do === 'open') return { title: aim.spot.name, lines: ['Have a look'], sums: [] }
     if (aim.do === 'leave') return { title: aim.passage.name, lines: ['Go there'], sums: [], ...(passageOpen(aim.passage, this.game.world) ? {} : { problem: this.#shut(aim.passage) }) }
     if (aim.do === 'search') return { title: this.game.world.piles[aim.pile]!.name, lines: ['Search'], sums: [] }
@@ -599,7 +604,7 @@ export class Tale {
   #isKnown(id: string): boolean { return characterOf(this.game.world, id) !== id }
   /** Webs and the like that lie on the ground. */
   #lying(): Pick<Overlays, 'raised' | 'ground'> & { zone: string[] } {
-    const { views: ground, zones: zone } = groundsOf(this.now.world.game, this.deps.content)
+    const { views: ground, zones: zone } = groundsOf(this.now.world.game, this.deps.content, (key) => { const o = this.scene.objects.find((it) => it.key === key); const m = o && this.objectMiddle(o); return m ? [`${Math.floor(m.x)},${Math.floor(m.y)}`] : [] })
     const all = [...zone, ...ground.flatMap((it) => it.squares)]
     if (all.length === 0) return { zone }
     const { heights = {} } = squaresWith(this.deps.ground, this.now.world.objects).map
@@ -612,7 +617,7 @@ export class Tale {
     return {
       ...(ground ? { ground } : {}),
       active: this.talk || this.showing ? null : this.leader, marked: [...(this.deed?.chosen ?? []), ...(aim && 'id' in aim && aim.do !== 'nothing' ? [aim.id] : [])],
-      squares: { ...this.#gaze(), ...(zone.length > 0 ? { zone } : {}) }, ...(raised ? { raised } : {}), path: aim?.do === 'walk' && !this.hit?.actor ? [{ x: aim.to.x, y: aim.to.y, height: this.deps.ground.heightAt(aim.to) }] : [], grid: false,
+      squares: { ...this.#gaze(), ...(zone.length > 0 ? { zone } : {}), ...(aim?.do === 'trap' ? { area: this.game.world.game.zones[aim.key]!.trap!.area } : {}) }, ...(raised ? { raised } : {}), path: aim?.do === 'walk' && !this.hit?.actor ? [{ x: aim.to.x, y: aim.to.y, height: this.deps.ground.heightAt(aim.to) }] : [], grid: false,
     }
   }
   /** Where one would be seen, as long as somebody sneaks. */
@@ -815,7 +820,7 @@ export class Tale {
     this.armed = false
     this.offer = null
     const { hurdle } = this
-    if (hurdle?.aim && sameAim(hurdle.aim, aim)) {
+    if (hurdle?.aim && !hurdle.found && sameAim(hurdle.aim, aim)) {
       // The second half of a double click has read nothing yet.
       if (hurdle.for < READING) return
       this.#braves = { in: false }
@@ -826,6 +831,7 @@ export class Tale {
     const placeOf = (at: Point2) => ground.locate(at.x, at.y, at.height ?? 0) ?? { x: at.x, y: at.y, layer: 0 }
     if (aim.do === 'walk') return void (await this.#walk(aim.to))
     if (aim.do === 'smash') return this.#smash(aim.object)
+    if (aim.do === 'trap') return this.disarm(aim.key)
     if (aim.do === 'use') {
       if (aim.uses.length === 0) this.#complain(this.#lacks(aim.object))
       // A lock is a task for whoever is good at it.
@@ -874,6 +880,49 @@ export class Tale {
     const object = this.scene.objects.find((o) => o.key === through)
     return `${object ? nameOfObject(object) : 'The way'} is ${this.game.world.objects[through ?? ''] ?? 'shut'}`
   }
+  /** The trap on this square, if somebody of the party can do something about it. */
+  #trapAt(point: Point2, to: Location | null): Aim | null {
+    if (!to) return null
+    const { world } = this.game
+    const armed = Object.values(world.game.zones).filter((zone) => zone.trap?.is === 'armed' && zone.squares.length > 0 && trapShown(world.game, zone))
+    if (armed.length === 0) return null
+    const square = squaresWith(this.deps.ground, world.objects).squareOf(to)
+    const zone = square && armed.find((it) => it.squares.includes(space.keyOf(square)))
+    const by = zone && bestDisarmer(world, this.deps, zone.id)
+    return zone && by ? { do: 'trap', key: zone.id, by, to } : null
+  }
+  /** Who could make the trap harmless they are asked about. */
+  get disarmable(): (Disarmer & { key: string }) | null {
+    const key = this.hurdle?.perils.map((p) => p.zone).find((zone) => this.game.world.game.zones[zone]?.trap?.is === 'armed')
+    const by = key === undefined ? null : bestDisarmer(this.game.world, this.deps, key)
+    return by && { ...by, key: key! }
+  }
+  /** Whether going on means opening what a trap guards. */
+  get guarded(): boolean { return this.hurdle?.perils.some((p) => typeof this.game.world.game.zones[p.zone]?.trap?.guards === 'string') ?? false }
+  /** "Pell, 65%". The chance is left out in games that do not show any. */
+  disarmWords({ who, chance }: Disarmer): string { return `${this.nameOf(who)}${this.story.content.settings['show-chance'] ? `, ${chance}%` : ''}` }
+  /** Whoever is best at it goes there and tries. */
+  async disarm(key: string): Promise<void> {
+    if (!this.roaming) return
+    this.hurdle = null
+    this.offer = null
+    this.#braves = null
+    const by = bestDisarmer(this.game.world, this.deps, key)
+    if (!by) return this.#complain('Nobody here can disarm it')
+    const spot = trapSpot(this.game.world, this.deps, by.who, key)
+    if (!spot) return this.#complain(`${this.nameOf(by.who)} does not get there`)
+    // Whatever stops them on the way, this is what they go on with.
+    this.#turned = { do: 'trap', key, by, to: spot }
+    const at = this.places[by.who]!
+    if (Math.hypot(at.x - spot.x, at.y - spot.y) > 0.05 && !(await this.#walk(spot, false, by.who))) return
+    const zone = this.game.world.game.zones[key]
+    const guarded = this.scene.objects.find((o) => o.key === zone?.trap?.guards)
+    const square = zone?.squares[Math.floor((zone.squares.length - 1) / 2)]
+    if (guarded) this.#face(by.who, this.objectMiddle(guarded))
+    else if (square) { const { x, y } = space.fromKey(square); this.#face(by.who, { x: x + 0.5, y: y + 0.5 }) }
+    if (this.#order({ do: 'disarm', who: by.who, trap: key }) && this.game.world.game.zones[key]?.trap?.is === 'armed') this.#mention('It is still armed')
+    this.#o.changed()
+  }
   async #leave(passage: ScenePassage): Promise<void> {
     if (!passageOpen(passage, this.game.world)) return this.#complain(this.#shut(passage))
     const { x, y, height } = this.passages.find((p) => p.key === passage.key)!.at
@@ -902,6 +951,11 @@ export class Tale {
     const active = this.#active()
     return this.#read((w) => { const good = (id: string) => (w.skillProblem(id, 'disable-device') ? -99 : w.stat(id, 'skill.disable-device').total); return active.reduce<string | null>((a, b) => (a !== null && good(a) >= good(b) ? a : b), null) })
   }
+  #trapOn({ key }: SceneObject): string[] {
+    const { world } = this.game
+    const zone = guardOf(world, key)
+    return zone && trapShown(world.game, zone) ? [`On it: ${zone.name}`] : []
+  }
   /** What the player should know before they strike. */
   risk(object: SceneObject): string[] {
     if (object.kind !== 'chest' || !this.story.content.settings['show-chance']) return []
@@ -914,7 +968,7 @@ export class Tale {
     const { x, y, height = 0 } = this.objectMiddle(object)
     if (!who || !(await this.#walk(this.deps.ground.locate(x, y, height) ?? { x, y, layer: 0 }, true, who, object))) return
     this.#face(who, { x, y })
-    this.#order({ do: 'use', who, object: object.key, how: 'smash' })
+    this.#order({ do: 'use', who, object: object.key, how: 'smash', through: this.#braves !== null })
     this.#o.changed()
   }
   /** Does something with a thing one stands at. */
@@ -925,7 +979,7 @@ export class Tale {
     const near = inReach(this.game.world, who, object) ? who : this.#active().find((id) => inReach(this.game.world, id, object))
     const { at } = middleOf(object)
     if (near && how !== 'jump') this.#face(near, { x: at[0], y: at[1] })
-    this.#order({ do: 'use', who: near ?? who, object: object.key, how })
+    this.#order({ do: 'use', who: near ?? who, object: object.key, how, through: this.#braves !== null })
     if (how === 'pick' && this.game.world.objects[object.key] === 'locked' && this.complaint === null) this.#complain('The lock holds')
     this.#o.changed()
   }
@@ -1104,6 +1158,8 @@ export class Tale {
     if (!hurdle || !this.roaming || hurdle.for < READING) return
     if (hurdle.aim) return this.turnTo(hurdle.aim)
     this.hurdle = null
+    // What was only noticed lies ahead. The next step shows whether there is a way around.
+    if (hurdle.found) return this.#o.changed()
     this.#braves = { in: false, stick: true }
     this.#o.changed()
   }
@@ -1232,7 +1288,7 @@ export class Tale {
       return void this.#fight([noticed.by], noticed.ambush ? { first: noticed.by, unaware: this.#active() } : {})
     }
     const stopped = events.find((e) => e.type === 'stopped')
-    if (stopped) this.#stopBefore(stopped.who, stopped.perils)
+    if (stopped) this.#stopBefore(stopped.who, stopped.perils, stopped.found !== undefined)
     const looks = events.find((e) => e.type === 'looks')
     if (looks) this.#openGoods({ kind: 'containers', name: this.#nameOfContainer(looks.container), ids: [looks.container], ...(note === undefined ? {} : { note }) })
     const { who } = this.#journey ?? {}
@@ -1245,11 +1301,16 @@ export class Tale {
     else if (news) this.#o.changed()
   }
   /** They have come up to something bad. Nobody has arrived, so nothing happens that waited for it. */
-  #stopBefore(who: string, perils: Peril[]): void {
+  #stopBefore(who: string, perils: Peril[], found = false): void {
     const aim = this.#steering ? null : this.#turned
+    if (found) {
+      // All of them stand still, also whoever was led by hand.
+      this.#steering = null
+      this.#braves = null
+    }
     const asked = this.hurdle
-    this.hurdle = { who, led: this.leader, perils, aim, for: asked && asked.aim === aim ? asked.for : 0 }
-    if (this.#journey?.who === who) {
+    this.hurdle = { who, led: this.leader, perils, aim, for: asked && asked.aim === aim ? asked.for : 0, ...(found ? { found: true as const } : {}) }
+    if (this.#journey && (found || this.#journey.who === who)) {
       const { done } = this.#journey
       this.#journey = null
       done(false)
@@ -1267,7 +1328,7 @@ export class Tale {
     if (!hurdle) return
     const now = leader && this.places[leader]
     const away = hurdle.aim === null && now && before && Math.hypot(now.x - before.x, now.y - before.y) > 0.05
-    if (!away && this.leader === hurdle.led && hurdle.perils.some((p) => this.game.world.game.zones[p.zone])) return
+    if (!away && this.leader === hurdle.led && hurdle.perils.some((p) => { const zone = this.game.world.game.zones[p.zone]; return zone && zone.trap?.is !== 'sprung' && zone.trap?.is !== 'disarmed' })) return
     this.hurdle = null
     this.#o.changed()
   }

@@ -1,5 +1,5 @@
 // What somebody notices, and how it becomes the picture they think with. This is the only place that reads the truth.
-import { change, FeatureSchema, look, seededDice, sees, space, type Content, type Feature, type GameEvent, type GameState, type ItemState, type Point, type World } from '@fukuro/rules'
+import { change, FeatureSchema, look, seededDice, sees, space, withoutHidden, type Content, type Feature, type GameEvent, type GameState, type ItemState, type Point, type World } from '@fukuro/rules'
 import { type Health, type Known, type MindState } from './state.ts'
 import type { Dials } from './dials.ts'
 
@@ -134,8 +134,10 @@ export function imagine(truth: GameState, content: Content, me: string, mind: Mi
   const here = Object.keys(encounter.positions).filter((id) => known(id) && !truth.creatures[id]!.dead)
   const strangers = new Set(here.filter((id) => sides[id] !== side))
   const creatures = Object.fromEntries(Object.entries(truth.creatures).filter(([id, c]) => here.includes(id) || (sides[id] === side && c.link)).map(([id, c]) => [id, c.side === sides[id] ? c : { ...c, side: sides[id]! }]))
+  // What was hidden from this side is not in its picture. For the rest it needs no secrets.
+  const { zones, instances } = withoutHidden(truth, side)
   const thin: GameState = {
-    ...truth, creatures, secrets: {}, party: [], containers: {}, pending: null, dice: seededDice(1),
+    ...truth, zones, creatures, secrets: {}, party: [], containers: {}, pending: null, dice: seededDice(1),
     items: Object.fromEntries(Object.entries(truth.items).flatMap(([id, i]): [string, ItemState][] => {
       if ((i.where.at !== 'worn' && i.where.at !== 'carried') || !creatures[i.where.creature]) return []
       if (!strangers.has(i.where.creature)) return [[id, i]]
@@ -150,7 +152,7 @@ export function imagine(truth: GameState, content: Content, me: string, mind: Mi
       order: encounter.order.filter((e) => here.includes(e.creature)), current: Math.max(0, encounter.order.filter((e) => here.includes(e.creature)).findIndex((e) => e.creature === me)),
     },
   }
-  thin.instances = Object.fromEntries(Object.entries(truth.instances).filter(([, i]) => {
+  thin.instances = Object.fromEntries(Object.entries(instances).filter(([, i]) => {
     if (i.bearer.kind === 'item') return thin.items[i.bearer.id] !== undefined && !strangers.has((thin.items[i.bearer.id]!.where as { creature: string }).creature)
     if (i.bearer.kind !== 'creature' || !strangers.has(i.bearer.id)) return i.bearer.kind === 'zone' || creatures[i.bearer.id] !== undefined
     const c = truth.creatures[i.bearer.id]!

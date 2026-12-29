@@ -7,6 +7,8 @@ import { helpUp, isHold, withPets } from './party.ts'
 import { settingsOf } from './meet.ts'
 import { sideOf, type Draft, type Places, type RunDeps } from './run.ts'
 import { isElsewhere } from './elsewhere.ts'
+import { isOurs } from './sides.ts'
+import { guardedDoors, haltIfSprung, layTraps } from './traps.ts'
 import type { StoryWorld } from './story.ts'
 
 export type { Harm, Peril }
@@ -39,7 +41,7 @@ const inTurn = (w: World, turn: 'walk' | 'tick'): void => {
 }
 
 /** Lets something happen that needs squares: everybody stands where they stand, and nobody fights. */
-function onSquares(draft: Draft, edit: (w: World) => void): void {
+export function onSquares(draft: Draft, edit: (w: World) => void): void {
   const { world, deps } = draft
   const { ground, content } = deps
   const positions = Object.fromEntries(Object.entries(world.places).flatMap(([id, at]) => {
@@ -84,6 +86,7 @@ export function stepOnGround(draft: Draft, before: Readonly<Places>): void {
     return [{ id, from, to }]
   })
   if (moved.length === 0) return
+  const from = draft.events.length
   onSquares(draft, (w) => {
     inTurn(w, 'walk')
     for (const { id, from, to } of moved) {
@@ -94,9 +97,11 @@ export function stepOnGround(draft: Draft, before: Readonly<Places>): void {
       positions[id] = to
       w.touch()
       w.emit('movement.entered-square', { mover: id, from: space.keyOf(from), to: space.keyOf(to), stops: false })
-      movedOnGround(w, id, under)
+      // Those who live here know where not to step.
+      movedOnGround(w, id, under, isOurs(world, id))
     }
   })
+  haltIfSprung(draft, from)
 }
 /** Six seconds have gone by: ground grows older and spreads, and whoever stands on it feels it again. */
 export function groundRound(draft: Draft, tick: (w: World) => void): void {
@@ -122,7 +127,10 @@ export function squaresIn({ ground }: Pick<RunDeps, 'ground'>, objects: StoryWor
   return found
 }
 /** Lays down what lies in a scene when somebody comes there for the first time. */
-export const layGrounds = (world: StoryWorld, deps: RunDeps): StoryWorld => (deps.scene.ground.length === 0 ? world : { ...world, game: groundLaid(world.game, world.objects, deps) })
+export function layGrounds(world: StoryWorld, deps: RunDeps): StoryWorld {
+  const game = layTraps(deps.scene.ground.length === 0 ? world.game : groundLaid(world.game, world.objects, deps), world.objects, deps)
+  return game === world.game ? world : { ...world, game }
+}
 export function groundLaid(game: GameState, objects: StoryWorld['objects'], deps: Pick<RunDeps, 'scene' | 'ground' | 'content'>): GameState {
   const { scene, ground, content } = deps
   const { map } = squaresWith(ground, objects)
@@ -143,7 +151,11 @@ export function groundLaid(game: GameState, objects: StoryWorld['objects'], deps
 
 /** Everything here that is bad for one of these, in this moment. */
 export function perilsOf(world: StoryWorld, deps: Pick<RunDeps, 'content' | 'settings'>, who: readonly string[]): Peril[] {
-  return groundLies(world) && deps.settings?.careful !== false ? perilsFor(world.game, deps.content, who.filter((id) => world.places[id] !== undefined)) : []
+  if (!groundLies(world) || deps.settings?.careful === false) return []
+  const { game } = world
+  // Traps are meant for the party. Whoever lives here walks past them without a thought.
+  const minded = who.some((id) => isOurs(world, id)) ? game : { ...game, zones: Object.fromEntries(Object.entries(game.zones).filter(([, zone]) => !zone.trap)) }
+  return perilsFor(minded, deps.content, who.filter((id) => world.places[id] !== undefined))
 }
 /** Squares in rows, so that there are fewer shapes to look at. `wider`: those who take up more than one square keep further away. */
 function rows(squares: readonly string[], of: string, wider: number): CellEffect[] {
@@ -160,11 +172,11 @@ function rows(squares: readonly string[], of: string, wider: number): CellEffect
   return found
 }
 /** For finding ways: what is bad for one of those who go together is shut for all of them. Otherwise whoever cannot burn leads the others into the fire. */
-export function shutFor(world: StoryWorld, deps: Pick<RunDeps, 'content' | 'settings'>, who: readonly string[]): CellEffect[] {
+export function shutFor(world: StoryWorld, deps: Pick<RunDeps, 'content' | 'settings' | 'scene' | 'ground'>, who: readonly string[]): CellEffect[] {
   const perils = perilsOf(world, deps, who)
   if (perils.length === 0) return []
   const wider = Math.max(0, ...who.map((id) => (world.game.creatures[id] ? sideOf(world.game, deps.content, id) : 1))) - 1
-  return perils.flatMap(({ squares, zone }) => rows(squares, zone, Math.max(0, wider)))
+  return [...perils.flatMap(({ squares, zone }) => rows(squares, zone, Math.max(0, wider))), ...guardedDoors(world, deps, perils)]
 }
 /** Is the place somebody stands on bad for them? */
 export function standsInHarm(world: StoryWorld, deps: Pick<RunDeps, 'content' | 'settings' | 'ground'>, id: string): boolean {

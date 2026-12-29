@@ -46,7 +46,7 @@ export function lifted(scene: Scene): Scene {
   const square = <T extends { at: [number, number]; height?: number | undefined }>(it: T): T => up(it, [middle(it.at[0]), middle(it.at[1])])
   const made: Scene = {
     ...scene,
-    creatures: scene.creatures.map(square), secrets: scene.secrets.map(square), spots: scene.spots.map(square), props: scene.props.map(at), camps: scene.camps.map(at), landmarks: scene.landmarks.map(at), passages: scene.passages.map(at), places: scene.places.map(at),
+    creatures: scene.creatures.map(square), secrets: scene.secrets.map(square), traps: scene.traps.map((it) => (it.at ? up(it, it.at) : it)), spots: scene.spots.map(square), props: scene.props.map(at), camps: scene.camps.map(at), landmarks: scene.landmarks.map(at), passages: scene.passages.map(at), places: scene.places.map(at),
     objects: scene.objects.map((it) => (it.kind === 'door' ? up(it, [(it.from[0] + it.to[0]) / 2, (it.from[1] + it.to[1]) / 2]) : at(it))),
     patrols: scene.patrols.map((it) => ({ ...it, points: it.points.map(square) })),
   }

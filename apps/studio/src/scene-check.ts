@@ -151,7 +151,7 @@ function checkOne(scene: Scene, { content, library, catalog, scripts, code, scen
   }
   for (const { key, sign } of scene.landmarks) if (sign !== undefined && !isGlyph(sign)) say(`the landmark ${key} has the sign "${sign}", which nobody has drawn.${among(Object.keys(GLYPHS))}`, `landmarks.${key}`)
   const objects = scene.objects.map((o) => o.key)
-  for (const o of scene.objects) if (o.kind === 'lever') for (const { set } of o.does) if (!objects.includes(set)) say(`${o.key} sets off "${set}", which is not among the objects.${among(objects)}`, `objects.${o.key}`)
+  for (const o of scene.objects) if (o.kind === 'lever') for (const { set } of o.does) if (!objects.includes(set) && !scene.traps.some((t) => t.key === set)) say(`${o.key} sets off "${set}", which is not among the objects.${among([...objects, ...scene.traps.map((t) => t.key)])}`, `objects.${o.key}`)
   for (const [i, { through }] of scene.links.entries()) if (through !== undefined && !objects.includes(through)) say(`a link leads through "${through}", which is not among the objects.${among(objects)}`, `links.${i + 1}`)
   const deeds = scene.fights.flatMap((f) => f.events.flatMap((e, i) => e.do.flatMap((d) => ('effects' in d ? [{ effects: d.effects, where: `fights.${f.key}`, of: `the event ${e.key ?? i + 1} of the fight "${f.key}"` }] : []))))
   if (scenes) for (const { effects, of, where } of deeds) for (const text of journeyFaults(effects, scenes, of)) say(text, where)

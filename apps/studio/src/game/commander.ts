@@ -1,6 +1,6 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
 import { actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
-  groundPreview, groundWords, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewSave, previewTouch, profile, space, threatenedSquares, threatLow, together,
+  disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewSave, previewTouch, profile, space, threatenedSquares, threatLow, together,
   tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World,
 } from '@fukuro/rules'
 import { coats, coatsAgainst, delayTargets, HEROES, keyOf, kit, steeredBy, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
@@ -589,6 +589,8 @@ export class Commander<B extends Board = Session> {
       return this.targets().includes(hit.actor) ? { command: { type: 'delay', actor, after: hit.actor } } : { problem: 'does not act later this round' }
     }
     if (armed?.kind === 'thing') return this.#aimThing(armed.thing, hit, actor)
+    const trap = armed === null && !stepping && !hit.actor ? this.#trapAt(hit) : null
+    if (trap && this.#whyNoDisarm(trap) === null) return { command: { type: 'disarm-trap', actor, trap: trap.id } }
     const thing = hit.actor && hit.actor !== actor ? null : this.thingAt(hit)
     if (thing && !stepping && (armed === null || armed.kind === 'attack')) return this.#handle(thing, options, armed)
     const moving = armed?.kind === 'step' || (stepping && armed === null) ? 'step' : armed?.kind === 'withdraw' ? 'withdraw' : 'move'
@@ -605,6 +607,28 @@ export class Commander<B extends Board = Session> {
     const layer = this.#layerAt(hit, hit.square)
     const to = options.steps.find((s) => s.x === x && s.y === y && s.layer === layer)
     return to ? { command: { type: 'step', actor, to } } : { problem: 'not a 5-foot step' }
+  }
+  /** The armed trap one points at, on the ground or on a thing, if the party knows of it. */
+  #trapAt(hit: Hit): Zone | null {
+    const { state } = this.session.snapshot
+    const known = knownTraps(state, HEROES)
+    if (known.length === 0) return null
+    const thing = this.thingAt(hit)?.thing
+    const square = hit.square && space.keyOf({ ...hit.square, layer: this.#layerAt(hit, hit.square) })
+    return known.find((zone) => (thing !== undefined && zone.trap!.guards === thing) || (square !== null && zone.squares.includes(square))) ?? null
+  }
+  #whyNoDisarm({ id }: Zone): string | null {
+    const { state } = this.session.snapshot
+    return whyNot(state, { type: 'disarm-trap', actor: this.actor!, trap: id }, this.session.content)
+  }
+  /** What can be done about a trap, and by the one whose turn it is. */
+  #trapWords(zone: Zone): string[] {
+    const { actor } = this
+    if (!actor) return []
+    const odds = this.#read((w) => disarmOdds(w, actor, zone.id))
+    const chances = odds ? [`Disarm: ${odds.chance}%`, ...(odds.risk > 0 ? [`Goes off instead: ${odds.risk}%`] : [])] : []
+    const why = odds ? this.#whyNoDisarm(zone) : this.#read((w) => disarmProblem(w, actor, zone.id, { near: true }))
+    return [...chances, ...(why ? [`Now not: ${why}`] : [])]
   }
   #moveTo(hit: Hit, options: Options, type: 'move' | 'withdraw'): Intent | null {
     if (!hit.square) return null
@@ -782,8 +806,8 @@ export class Commander<B extends Board = Session> {
   }
   overlays(stepping = false): Overlays {
     const { state, shown } = this.session.snapshot
-    const { views: ground, zones } = groundsOf(shown, this.session.content)
-    const found = Object.values(shown.secrets).filter((s) => s.found !== null).map((s) => space.keyOf(s.at))
+    const { views: ground, zones } = groundsOf(shown, this.session.content, (key) => shown.encounter?.fixtures[key]?.squares ?? [])
+    const found = Object.values(shown.secrets).filter((s) => s.found !== null && !shown.zones[s.id]?.trap).map((s) => space.keyOf(s.at))
     const { options, actor, armed, hit, raised } = this
     // Large blows from afar show where they will strike.
     const danger = this.work.flatMap((work) => work.squares)
@@ -838,6 +862,7 @@ export class Commander<B extends Board = Session> {
         if (area.length > 0) result.marked = this.#read((w) => this.inside(w, area))
       }
       const { command } = intent
+      if (command.type === 'disarm-trap') squares.area = state.zones[String(command.trap)]?.trap?.area ?? []
       this.#showWay(result, squares, command)
       const target = intent.then?.target ?? ('target' in command ? command.target : undefined)
       if (target) result.marked = [String(target)]
@@ -914,13 +939,15 @@ export class Commander<B extends Board = Session> {
     const { actor } = this
     if (!hit.square || !actor) return []
     const { x, y } = hit.square
-    return this.#read((w) => groundWords(w, space.keyOf({ x, y, layer: this.#layerAt(hit, hit.square!) }), actor))
-      .map(({ name, left, tells }) => [name, ...(left === null ? [] : [left === 1 ? 'one more round' : `${left} more rounds`]), ...tells].join(', '))
+    const trap = this.#trapAt(hit)
+    return [...(trap ? [trap.name, ...this.#trapWords(trap)] : []), ...this.#read((w) => groundWords(w, space.keyOf({ x, y, layer: this.#layerAt(hit, hit.square!) }), actor))
+      .map(({ name, left, tells }) => [name, ...(left === null ? [] : [left === 1 ? 'one more round' : `${left} more rounds`]), ...tells].join(', '))]
   }
   #hint(stepping: boolean): Hint | null {
     const { hit, options, actor } = this
     if (!hit) return null
-    const secret = !hit.actor && !this.armed && hit.square ? Object.values(this.session.snapshot.shown.secrets).find((s) => s.found !== null && s.at.x === hit.square!.x && s.at.y === hit.square!.y) : undefined
+    const trap = !hit.actor && !this.armed && actor ? this.#trapAt(hit) : null
+    const secret = !hit.actor && !this.armed && !trap && hit.square ? Object.values(this.session.snapshot.shown.secrets).find((s) => s.found !== null && s.at.x === hit.square!.x && s.at.y === hit.square!.y) : undefined
     if (secret) return { title: secret.name, lines: secret.text ? [secret.text] : [], sums: [] }
     if (!options || !actor) return null
     const intent = this.intent(hit, stepping)
@@ -939,6 +966,7 @@ export class Commander<B extends Board = Session> {
     }
     if (!('command' in intent)) return null
     const { command } = intent
+    if (command.type === 'disarm-trap') { const zone = state.zones[String(command.trap)]!; return { title: zone.name, lines: this.#trapWords(zone), sums: [] } }
     if (command.type === 'delay') return { title: `Act after ${name(command.after)}`, lines: ['Ends this turn for now'], sums: [] }
     const thing = this.#thingOf(intent.then ?? command)
     if (thing && command.type !== 'move') return this.#thingHint(thing, actor)

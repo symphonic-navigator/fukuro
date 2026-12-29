@@ -33,7 +33,7 @@ export function arrivals(world: StoryWorld, { scene, ground, content }: RunDeps,
     const entry = scene.creatures.find((c) => ids[c.key] === id)
     const beside = next.places[world.march.leader ?? ''] ?? next.places[world.game.party[0]?.creature ?? '']
     const [dx, dy] = entry ? [scene.size[0] / 2 - entry.at[0], scene.size[1] / 2 - entry.at[1]] : [0, 1]
-    next.places[id] = freePlace(next, { ground, content }, id, entry ? standIn(ground, entry) : (beside ?? { x: 0.5, y: 0.5, layer: 0 }), Math.round((Math.atan2(dx, dy) * 180) / Math.PI))
+    next.places[id] = freePlace(next, { scene, ground, content }, id, entry ? standIn(ground, entry) : (beside ?? { x: 0.5, y: 0.5, layer: 0 }), Math.round((Math.atan2(dx, dy) * 180) / Math.PI))
   }
   settleHome(next, { scene, ground, content })
   if (keys) return next

@@ -172,7 +172,7 @@ function SeveralSheet({ studio }: { studio: Studio }) {
     </div>
   )
 }
-const KINDS: Partial<Record<Picked['kind'], string>> = { prop: 'thing', object: 'thing to use', secret: 'hidden', spot: 'mark of the story', patrol: 'round', link: 'way up' }
+const KINDS: Partial<Record<Picked['kind'], string>> = { prop: 'thing', object: 'thing to use', secret: 'hidden', trap: 'trap', spot: 'mark of the story', patrol: 'round', link: 'way up' }
 function ThingSheet({ studio, kind, index }: { studio: Studio; kind: 'wall' | 'prop'; index: number }) {
   const { editor } = studio
   const thing = (kind === 'wall' ? editor.scene.walls : editor.scene.props)[index]!

@@ -13,10 +13,11 @@ export const GROUND: AnyHandler[] = [
       const { self, instance, feature: { name } } = ctx
       if (ctx.state.creatures[self]?.dead !== false) return
       const source = ctx.state.creatures[instance.source] ? instance.source : self
+      const trap = ctx.zone !== null && ctx.state.zones[ctx.zone]?.trap !== undefined
       const amount = ctx.roll(dice, source, name)
-      const half = save !== undefined && ctx.save(self, save.type, ctx.value(save.dc), { source, against: name })
+      const half = save !== undefined && ctx.save(self, save.type, ctx.value(save.dc), { source, against: name, ...(trap ? { tags: ['trap'] } : {}) })
       if (half && save.effect === 'negates') return
-      ctx.damage({ target: self, source, parts: [{ amount, type, label: name }], half, tags: ctx.zone ? ['ground'] : [] })
+      ctx.damage({ target: self, source, parts: [{ amount, type, label: name }], half, tags: trap ? ['trap'] : ctx.zone ? ['ground'] : [] })
     },
   }),
   defineHandler({
