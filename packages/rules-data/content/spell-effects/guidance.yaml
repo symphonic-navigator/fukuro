@@ -1,0 +1,14 @@
+id: feature.guidance
+name: Guidance
+text: +1 on one attack roll, save or skill check.
+kind: spell-effect
+modifiers:
+  - { stat: attack, value: 1, type: competence }
+  - { stat: save.all, value: 1, type: competence }
+  - { stat: skill.all, value: 1, type: competence }
+on:
+  attack.hit: { handler: end-feature }
+  attack.missed: { handler: end-feature }
+  save.after: { handler: end-feature }
+  check.after: { handler: end-feature, when: { tag: skill } }
+glyph: word

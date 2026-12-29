@@ -15,6 +15,7 @@ import { smashChest } from './smash.ts'
 import type { FightScript } from './orders.ts'
 import type { StoryWorld } from './story.ts'
 import type { LeftPlace } from './elsewhere.ts'
+import type { Points } from './points.ts'
 import type { Preparations } from './preparing.ts'
 import { groundLies, groundRound, heldByGround, perilsOf, shutFor, standsInHarm, stepOnGround, type Peril } from './underfoot.ts'
 
@@ -138,6 +139,8 @@ export interface RunState {
   skin: string | null
   /** What the party casts on itself with one press: preparing.ts. */
   preparations: Preparations
+  /** What is left of the points for another roll: points.ts. */
+  points: Points
   /** The scene the party is in, by the name of its file. Null: it has none. */
   scene: string | null
   /** Scenes the party has left, as they were then. */
@@ -153,7 +156,7 @@ export interface Pile extends Place {
   /** Somebody has been through it. */
   searched: boolean
 }
-export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, explored: null, inside: [], passed: [], following: null, skin: null, preparations: { open: null, plan: null, nights: true }, scene: null, left: {}, journey: null })
+export const newRun = (): RunState => ({ places: {}, beat: 0, objects: {}, worn: {}, walks: {}, march: { leader: null, trail: [], formation: 'wedge', alone: [] }, piles: {}, sold: {}, sale: [], ids: {}, stances: {}, grudges: [], patrols: {}, watched: 0, notices: {}, rolls: {}, errands: {}, sneaking: [], spotted: [], rounds: null, brawl: null, awarded: [], visit: null, explored: null, inside: [], passed: [], following: null, skin: null, preparations: { open: null, plan: null, nights: true }, points: {}, scene: null, left: {}, journey: null })
 
 /** Numbers a game can change. */
 export interface RunSettings {

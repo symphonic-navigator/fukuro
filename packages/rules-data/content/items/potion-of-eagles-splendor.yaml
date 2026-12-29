@@ -1,0 +1,9 @@
+id: item.potion-of-eagles-splendor
+name: Potion of Eagle's Splendor
+text: +4 Charisma for three minutes.
+slot: none
+tags: [potion]
+use: action.eagles-splendor
+useLevel: 3
+price: 300
+weight: 0.1

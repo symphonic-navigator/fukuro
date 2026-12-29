@@ -1,7 +1,7 @@
 // Plays everything a player can do, and remembers which situations lead where.
 import { evaluate, eventsLike, fateOf, totals, type Reader } from './conditions.ts'
 import type { StoryContent } from './content.ts'
-import type { CheckView, Step, Talk } from './dialogue.ts'
+import type { CheckView, OptionView, Step, Talk } from './dialogue.ts'
 import { readerOf } from './draft.ts'
 import { createStory, type Story } from './engine.ts'
 import { dialoguesWith } from './graph.ts'
@@ -10,7 +10,7 @@ import { canonical, hash, keyOf, kindOf } from './names.ts'
 import { faceFor, simHost, simOf, stepText, type Force, type Sim } from './play.ts'
 import type { Problem } from './problems.ts'
 import { secondsOf, type Condition, type HookUse, type PlayStep, type QuestStatus } from './schema.ts'
-import { Questions, sliceOf, type Slice } from './slice.ts'
+import { asksNoticed, Questions, sliceOf, type Slice } from './slice.ts'
 import type { Game } from './state.ts'
 
 export interface Budget { /** Different situations per quest. */ situations: number; /** Single steps of the engine per quest. */ steps: number }
@@ -331,6 +331,8 @@ class Search<W> {
   #visit(step: Step<Sim<W>> | null, way: Omit<Moment<W>, 'talk'>): number[] {
     if (!step || step.status === 'rejected') return []
     this.steps++
+    // The game that is searched offers no other roll: success and failure are both followed anyway.
+    if (step.status === 'failed') return this.#visit(this.story.stand(step.talk), way)
     if (step.status === 'question') return step.question.options.flatMap((o) => this.#visit(this.story.answer(step.talk, o.id), way))
     const now = way.toStep(way.choose, way.rolls)
     this.#hear(step, way.from, now)
@@ -338,7 +340,7 @@ class Search<W> {
     return [this.#add(step.talk.draft, way.from, now, { ...way, talk: step.talk })]
   }
   /** Notes faults, and what was reached. */
-  #hear(step: Exclude<Step<Sim<W>>, { status: 'rejected' | 'question' }>, from: number, now: PlayStep): void {
+  #hear(step: Exclude<Step<Sim<W>>, { status: 'rejected' | 'question' | 'failed' }>, from: number, now: PlayStep): void {
     this.#note([...(step.status === 'talking' ? step.problems : []), ...(step.commit?.problems ?? [])], from, now)
     if (step.status !== 'talking') return
     this.nodes.add(keyOf(step.talk.at.node))
@@ -346,12 +348,19 @@ class Search<W> {
   }
   /** Everything that can be said at a moment, with every result of a roll. And whoever is fed up walks away. */
   #picks({ talk, choose, rolls }: Pick<Moment<W>, 'talk' | 'choose' | 'rolls'>): { go: () => Step<Sim<W>>; choose: string[]; rolls: number[] }[] {
-    const said = talk.view.options.filter((o) => o.state === 'open').flatMap((option) => (option.check ? outcomesOf(option.check) : [null]).map((force) => {
-      const forced = force === null ? talk : { ...talk, draft: { ...talk.draft, world: { ...talk.draft.world, force } } }
+    const said = talk.view.options.filter((o) => o.state === 'open').flatMap((option) => (option.check ? this.#outcomes(option) : [{ force: null, noticed: false }]).map(({ force, noticed }) => {
+      const forced = force === null ? talk : { ...talk, draft: { ...talk.draft, world: { ...talk.draft.world, force, noticed } } }
       return { go: () => this.story.choose(forced, option.id), choose: [...choose, option.id], rolls: force === null ? rolls : [...rolls, faceFor(force, { one: option.check!.one ?? false, twenty: option.check!.twenty ?? false })] }
     }))
     return [...said, { go: () => this.story.leave(talk), choose, rolls }]
   }
+  /** What is noticed is followed both ways, but only where the story asks for it. */
+  #outcomes({ id, check }: OptionView): { force: Force; noticed: boolean }[] {
+    const minded = this.#minded ??= asksNoticed(this.content)
+    const both = minded && this.content.option(id)?.option.check?.notices.length ? [false, true] : [false]
+    return both.flatMap((noticed) => outcomesOf(check!).map((force) => ({ force, noticed })))
+  }
+  #minded: boolean | null = null
   #goOn(moment: Moment<W>): number[] {
     return this.#picks(moment).flatMap(({ go, choose, rolls }) => this.#visit(go(), { ...moment, choose, rolls }))
   }
@@ -361,6 +370,7 @@ class Search<W> {
     let [choose, rolls]: [string[], number[]] = [[], []]
     while (step && step.status !== 'rejected') {
       this.steps++
+      if (step.status === 'failed') { step = this.story.stand(step.talk); continue }
       if (step.status === 'question') { step = this.story.answer(step.talk, step.question.options[roll(step.question.options.length)]!.id); continue }
       this.#hear(step, 0, toStep(choose, rolls))
       if (step.status !== 'talking') return { game: calm(step.commit.game), step: toStep(choose, rolls) }
@@ -373,7 +383,7 @@ class Search<W> {
   }
 }
 const outcomesOf = ({ one, twenty }: CheckView): Force[] => ['success', 'failure', ...(twenty ? ['critical-success' as const] : []), ...(one ? ['critical-failure' as const] : [])]
-const calm = <W>(game: Game<Sim<W>>): Game<Sim<W>> => (game.world.force === null ? game : { ...game, world: { ...game.world, force: null } })
+const calm = <W>(game: Game<Sim<W>>): Game<Sim<W>> => (game.world.force === null ? game : { ...game, world: { ...game.world, force: null, noticed: false } })
 const durationOf = (seconds: number) => (seconds % 86400 === 0 ? { days: seconds / 86400 } : seconds % 3600 === 0 ? { hours: seconds / 3600 } : { seconds })
 /** The way to a situation, ready to be pasted into a playthrough. */
 export const wayText = (steps: readonly PlayStep[]): string => (steps.length === 0 ? '' : `\n    The shortest way there:${steps.map((s) => `\n      - ${stepText(s)}`).join('')}`)

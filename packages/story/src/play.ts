@@ -12,12 +12,12 @@ import { secondsOf, type PlaythroughDef, type PlayStep } from './schema.ts'
 import type { Game } from './state.ts'
 
 /** The world of a game with a clock that can be put forward, and with dice that can be decided. */
-export interface Sim<W> { world: W; late: number; rolls: number[]; force: Force | null }
+export interface Sim<W> { world: W; late: number; rolls: number[]; force: Force | null; /** Before a roll everything is done that helps. */ helped: boolean; /** Somebody notices what has helped. */ noticed: boolean }
 /** How a roll shall end. A natural 20 or 1 counts only where the author gave it an outcome of its own. */
 export type Force = 'success' | 'failure' | 'critical-success' | 'critical-failure'
 /** The face that ends like this, if any does. */
 export const faceFor = (force: Force, { one, twenty }: { one: boolean; twenty: boolean }): number => ({ 'critical-success': 20, 'critical-failure': 1, success: twenty ? 19 : 20, failure: one ? 2 : 1 })[force]
-export const simOf = <W>(world: W): Sim<W> => ({ world, late: 0, rolls: [], force: null })
+export const simOf = <W>(world: W): Sim<W> => ({ world, late: 0, rolls: [], force: null, helped: false, noticed: false })
 /** What a deed earns is left out: no condition of a story sees it, and the search would take twice as long. */
 export function simHost<W>(host: Host<W>): Host<Sim<W>> {
   const inside = (sim: Sim<W>, world: W): Sim<W> => (world === sim.world ? sim : { ...sim, world })
@@ -40,9 +40,14 @@ export function simHost<W>(host: Host<W>): Host<Sim<W>> {
         const result = host.check(s.world, check, answers)
         return result.status === 'rolled' ? { ...result, world: inside(s, result.world) } : result
       }
-      const outlook = host.outlook(s.world, check)
+      const plain = host.outlook(s.world, check)
+      const helped = () => (host.helps ? host.outlook(s.world, { ...check, with: host.helps(s.world, check).most }) : plain)
+      // What can be won with everything that helps can be won. Trying all choices would take forever and show nothing more.
+      const hopeless = s.force !== null && s.force !== 'failure' && s.force !== 'critical-failure' && !(plain.possible && beats(check, check.twenty ? 19 : 20, plain.bonus))
+      const outlook = s.helped || hopeless ? helped() : plain
       const bonus = outlook.possible ? outlook.bonus : 0
       const chance = outlook.possible ? outlook.chance : 0
+      const noticed = s.noticed ? { noticed: true } : {}
       if (s.rolls.length > 0) {
         const [natural, ...rolls] = s.rolls as [number, ...number[]]
         return { status: 'rolled', world: { ...s, rolls }, success: beats(check, natural, bonus), natural, bonus, total: natural + bonus }
@@ -50,14 +55,14 @@ export function simHost<W>(host: Host<W>): Host<Sim<W>> {
       const force = s.force!
       if (check.one || check.twenty) {
         const natural = faceFor(force, check)
-        return { status: 'rolled', world: s, success: outlook.possible && beats(check, natural, bonus), natural, bonus, total: natural + bonus }
+        return { status: 'rolled', world: s, success: outlook.possible && beats(check, natural, bonus), natural, bonus, total: natural + bonus, ...noticed }
       }
       const success = chance >= 1 || (chance > 0 && force === 'success')
-      return { status: 'rolled', world: s, success, natural: null, bonus, total: bonus }
+      return { status: 'rolled', world: s, success, natural: null, bonus, total: bonus, ...noticed }
     },
-    save: (s) => ({ world: host.save(s.world), late: s.late, rolls: s.rolls, force: s.force }),
+    save: (s) => ({ world: host.save(s.world), late: s.late, rolls: s.rolls, force: s.force, helped: s.helped, noticed: s.noticed }),
     load(json) {
-      const { world, ...rest } = json as { world: Json; late: number; rolls: number[]; force: Force | null }
+      const { world, ...rest } = json as unknown as Omit<Sim<W>, 'world'> & { world: Json }
       return { ...rest, world: host.load(world) }
     },
   }
@@ -107,6 +112,7 @@ export class Player<W> {
     const wanted = [...choose]
     for (let guard = 0; step; guard++) {
       if (step.status === 'rejected') throw new CannotPlay(step.because)
+      if (step.status === 'failed') { step = story.stand(step.talk); continue }
       if (step.status === 'question') { step = story.answer(step.talk, step.question.options[0]!.id); this.#tellRolls(step, 0); continue }
       if (step.status !== 'talking') { this.#took(step.commit); break }
       this.problems.push(...step.problems)
@@ -137,10 +143,10 @@ export class Player<W> {
     const main = host.party(this.game.world).main
     const world = () => this.game.world
     if ('talk' in step) {
-      this.#world({ rolls: step.rolls })
+      this.#world({ rolls: step.rolls, helped: step.helped ?? false })
       if (this.game.story.staged[0]?.start === step.talk) this.game = story.next(this.game).game
       this.#converse(story.talk(this.game, { with: step.talk, ...(step.by === undefined ? {} : { by: step.by }) }), step.choose)
-      this.#world({ rolls: [] })
+      this.#world({ rolls: [], helped: false })
     } else if ('get' in step) this.#took(story.report(this.game, { world: host.give(world(), step.get, step.count, step.into), events: [] }))
     else if ('lose' in step) this.#took(story.report(this.game, { world: host.take(world(), step.lose, step.count), events: [] }))
     else if ('kill' in step) this.#report({ type: 'fate', character: step.kill, is: 'dead', by: main, ...(step.seen ? {} : { witnesses: [] }) })
@@ -153,10 +159,10 @@ export class Player<W> {
       const { action, game } = story.next(this.game)
       if (action?.start !== step.finish) throw new CannotPlay(`there is no ${step.finish} to finish${action ? `, but ${action.start}` : ''}`)
       this.game = game
-      this.#world({ rolls: step.rolls })
+      this.#world({ rolls: step.rolls, helped: step.helped ?? false })
       this.#report(...step.dead.map((character) => ({ type: 'fate', character, is: 'dead', by: main })), { type: 'action', action: step.finish, outcome: step.outcome })
       if (this.game.story.open) this.#converse(story.resume(this.game), step.choose)
-      this.#world({ rolls: [] })
+      this.#world({ rolls: [], helped: false })
     } else if ('report' in step) this.#report({ ...step.with, type: step.report })
     else if ('reload' in step) this.game = story.load(story.save(this.game)).game
     else for (const condition of step.expect) {

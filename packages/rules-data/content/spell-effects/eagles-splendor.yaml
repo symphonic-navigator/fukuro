@@ -1,0 +1,6 @@
+id: feature.eagles-splendor
+name: Eagle's Splendor
+text: +4 enhancement bonus to Charisma.
+kind: spell-effect
+modifiers: [{ stat: score.cha, value: 4, type: enhancement }]
+glyph: wing

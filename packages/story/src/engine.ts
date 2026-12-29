@@ -2,7 +2,7 @@
 import { commit, type Commit } from './commit.ts'
 import { isHere, ownersOf, valueOf } from './conditions.ts'
 import type { StoryContent } from './content.ts'
-import { Conversations, type OptionTrace, type Step, type Talk } from './dialogue.ts'
+import { Conversations, type HelpView, type OptionTrace, type Step, type Talk } from './dialogue.ts'
 import { Draft, handed, readerOf, type Engine } from './draft.ts'
 import { applyEffect, setFate, takeOffence } from './effects.ts'
 import type { Host } from './host.ts'
@@ -35,7 +35,12 @@ export interface Story<W> {
   /** With a character, or a dialogue by its ID. */
   talk(game: Game<W>, it: { with: string; by?: string; player?: string }): Step<W>
   /** An option by its ID, or by the name in front of the stamp. */
-  choose(talk: Talk<W>, option: string, how?: { roller?: string }): Step<W>
+  choose(talk: Talk<W>, option: string, how?: { roller?: string; with?: readonly string[] }): Step<W>
+  /** The roll of an option before it falls: how good it looks, and what could help. Changes nothing. Null: it asks for no roll. */
+  help(talk: Talk<W>, option: string, how?: { roller?: string | undefined; with?: readonly string[] }): HelpView | null
+  /** After "failed": pays for another roll, or lets the failure stand. */
+  again(talk: Talk<W>, how?: { with?: readonly string[] }): Step<W>
+  stand(talk: Talk<W>): Step<W>
   answer(talk: Talk<W>, answer: string): Step<W>
   /** Walks away in the middle. What happened so far stays. */
   leave(talk: Talk<W>): Step<W>
@@ -165,6 +170,9 @@ export function createStory<W>({ content, host, asked }: Engine<W>): Story<W> {
     merchantOf: (character) => content.all('merchant').find((m) => m.character === character)?.id ?? null,
     talk: (game, it) => talks.talk(game, it),
     choose: (talk, option, how) => talks.choose(talk, option, how),
+    help: (talk, option, how) => talks.help(talk, option, how),
+    again: (talk, how) => talks.again(talk, how),
+    stand: (talk) => talks.stand(talk),
     answer: (talk, answer) => talks.answer(talk, answer),
     leave: (talk) => talks.leave(talk),
     resume: (game) => talks.resume(game),

@@ -1,0 +1,8 @@
+id: action.eagles-splendor
+name: Eagle's Splendor
+text: +4 enhancement bonus to Charisma.
+target: { kind: creature, who: allies, range: touch }
+save: { type: will, effect: negates, harmless: true }
+apply: [{ feature: feature.eagles-splendor, duration: { minutes: caster.level } }]
+spell: { lists: { cleric: 2, wizard: 2 }, school: transmutation, resistance: true }
+glyph: wing

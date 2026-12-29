@@ -44,6 +44,50 @@ export interface CheckRequest {
   twenty: boolean
   /** With fixed dice: roll with this and leave your own dice alone. Null: roll as usual. */
   seed: number | null
+  /** Ids of the helps that somebody has asked for, in the order in which they are done. */
+  with?: string[]
+  /** none: nothing helps here. */
+  help?: 'all' | 'none'
+  /** Tags of helps that somebody on the other side notices. Such a help is never given by itself. */
+  notices?: string[]
+  /** How often it was rolled before. Each of these rolls has its price. */
+  again?: number
+}
+/** Something that makes a roll easier, such as a spell of a companion. */
+export interface Help {
+  /** Stays the same as long as the world does. */
+  id: string
+  name: string
+  text: string
+  /** The character who does it. Null: a thing out of the bag. */
+  by: string | null
+  /** What the bonus grows by with this alone. */
+  gain: number
+  /** rest: comes back with a night. used: gone for good. */
+  cost: 'free' | 'rest' | 'used'
+  /** What it costs, in words. Empty if it is free. */
+  price: string
+  /** So often it can still be done. Null: nobody counts. */
+  left: number | null
+  /** How long it works, in words. */
+  lasts: string
+  tags: string[]
+  /** Somebody on the other side would notice. */
+  noticed: boolean
+  /** It has a bad side as well. */
+  drawback: boolean
+  /** Others who could do the same, and weaker ones of the same kind. Only one of them counts, so they are left out. */
+  others: { name: string; by: string | null; gain: number }[]
+}
+export interface Helps {
+  /** What costs nothing and is done without a question. */
+  given: Help[]
+  /** What can be chosen: one of each kind, the strongest, and of equals the cheapest. */
+  offers: Help[]
+  /** The cheapest choice that no other one beats. Nothing that is noticed or has a bad side. */
+  best: string[]
+  /** Everything at once, whatever it costs. */
+  most: string[]
 }
 type Goal = Pick<CheckRequest, 'dc' | 'one' | 'twenty'>
 /** Whether a d20 is enough. For hosts without rules of their own. */
@@ -53,8 +97,10 @@ export const chanceOf = (goal: Goal, bonus: number): number => Array.from({ leng
 export type Outlook = { possible: true; bonus: number; chance: number } | { possible: false; because: string }
 export interface Question { id: string; text: string; options: { id: string; text: string }[] }
 export type CheckOutcome<W> =
-  | { status: 'rolled'; world: W; success: boolean; natural: number | null; bonus: number; total: number }
+  | { status: 'rolled'; world: W; success: boolean; natural: number | null; bonus: number; total: number; /** Names of what has helped. */ helps?: string[]; /** Somebody has noticed it. */ noticed?: boolean }
   | { status: 'question'; question: Question }
+  /** Something that was asked for cannot be done after all. Nobody has rolled. */
+  | { status: 'refused'; because: string }
 
 /** Something the player has achieved: a check that succeeded, or a quest that was completed. */
 export interface Deed {
@@ -95,6 +141,12 @@ export interface Host<W> {
   outlook(world: W, check: CheckRequest): Outlook
   /** The same check runs again with the answers so far, from the same world, if it asked a question. */
   check(world: W, check: CheckRequest, answers: string[]): CheckOutcome<W>
+  /** What could help with this roll. "with" says what is chosen already. Without it nothing helps. */
+  helps?(world: W, check: CheckRequest): Helps
+  /** What another roll after a failure is paid with. Null, or no such method: there is no other roll. */
+  again?(world: W, roller: string): { name: string; left: number; most: number } | null
+  /** The world before a roll, but with dice that have moved on. */
+  rolled?(before: W, after: W): W
   /** Once for every deed, at the end of its commit: for games that give something for it, such as experience. The validator does not call it. */
   follow?(world: W, deed: Deed): W
   /** For worlds whose own code wants to know about the story: how it stands now. Comes at the end of every commit and after loading, and the world changes in no other way. */
