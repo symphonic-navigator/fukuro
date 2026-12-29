@@ -447,13 +447,13 @@ export class Pilot {
     // Whoever points or counts rounds reads more in the line. What is on a wheel as well makes room.
     const full = this.#stick === 'pointer' || tale.inRounds || strike !== null
     const use = aim?.do === 'use' && aim.uses.length > 0 ? useWords(aim.object, aim.uses[0]!) : 'Look at it'
-    const { hurdle } = tale
+    const { hurdle, disarmable } = tale
     return { name: 'roaming', deeds: {
       back: { words: 'Map', quiet: full, run: () => { goTo(this.#studio, 'map') }, hold: { words: '', keys: 'L', run: () => this.#log() } },
       'left-stick': { words: this.#stick === 'move' && !strike ? 'Walk' : 'Point', quiet: !strike },
-      a: hurdle ? { words: 'Walk through', run: () => { if (this.#calm === 0) void tale.goThrough() } } : { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'cast' ? (aim.because === null ? strike!.ability.name : '') : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
+      a: hurdle ? { words: hurdle.found ? 'Go on' : tale.guarded ? 'Open it anyway' : 'Walk through', run: () => { if (this.#calm === 0) void tale.goThrough() } } : { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'cast' ? (aim.because === null ? strike!.ability.name : '') : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'trap' ? 'Disarm' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
       b: hurdle ? { words: 'Stay here', run: () => tale.decline() } : { words: tale.aims ? 'Back' : this.#picked ? 'Never mind' : '', run: () => { desk.unaim(true); if (!tale.deed && !tale.strike) this.#home(tale) }, ...(tale.aims || this.#picked ? {} : this.#sets('')) },
-      x: tale.aims ? { words: '', run: () => desk.backToBar() } : this.#skills(),
+      x: disarmable ? { words: `Disarm (${tale.disarmWords(disarmable)})`, run: () => { if (this.#calm === 0) void tale.disarm(disarmable.key) } } : tale.aims ? { words: '', run: () => desk.backToBar() } : this.#skills(),
       left: { words: '', quiet: true, run: () => this.#changeStick(tale) }, up: enter, right: enter, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', quiet: full, run: () => tale.sneak() },
       y: tale.chosen > 0 ? { words: 'Do it', run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound(), ...ready } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.canTakeAll(this.#hit) ? 'Take all' : '', run: () => { const hit = this.#hit; this.#picked = null; void tale.takeAll(hit) }, ...ready },
       lb: next(-1), rb: next(1),

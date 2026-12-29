@@ -2,7 +2,7 @@
 import { Atlas, drawPicture, factionsOf, groundOf, OVERLAYS, storeyAt, storeysOf, type OverlayName, type Scene } from '@fukuro/crpg'
 import type { Hit } from '@fukuro/render'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { pointAt } from '../blocks.ts'
+import { pointAt, squaresOfTrap } from '../blocks.ts'
 import { listOf, type Picked } from '../several.ts'
 import { catalog, code, content, type Studio } from '../studio.ts'
 import { Pick } from './parts.tsx'
@@ -149,6 +149,12 @@ export function MapWindow({ studio, onClose }: { studio: Studio; onClose: () => 
           <g key={p.key} {...chosen('place', i)} transform={`translate(${p.at[0]} ${p.at[1]}) rotate(${-p.turn})`}>
             <rect className="map-place" x={-p.size[0] / 2} y={-p.size[1] / 2} width={p.size[0]} height={p.size[1]} />
             <text y={0.12} fontSize={0.42} textAnchor="middle" fill="#c5f0e4">{p.name ?? p.key}</text>
+          </g>
+        ))}
+        {scene.traps.map((t, i) => on(t.height ?? 0) && (
+          <g key={t.key} {...chosen('trap', i)}>
+            {squaresOfTrap(scene, t).squares.map((key) => { const [x, y] = key.split(',').map(Number) as [number, number]; return <g key={key}><rect x={x + 0.08} y={y + 0.08} width={0.84} height={0.84} fill="#e0602c33" stroke="#e0602c" strokeWidth={0.07} /><path d={`M${x + 0.3} ${y + 0.3}l.4 .4m0 -.4l-.4 .4`} stroke="#e0602c" strokeWidth={0.07} /></g> })}
+            <title>{t.key}</title>
           </g>
         ))}
         {scene.camps.map((c, i) => on(c.height ?? 0) && <g key={c.key} {...chosen('camp', i)}><circle className="map-camp" cx={c.at[0]} cy={c.at[1]} r={c.radius / 5} /><text x={c.at[0]} y={c.at[1] + 0.2} fontSize={0.7} textAnchor="middle" fill="#ff9a4a">⛺</text></g>)}

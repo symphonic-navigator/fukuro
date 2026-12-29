@@ -1,6 +1,6 @@
 # Hide something
 
-Use this for secret doors, traps, treasures and clues: anything the heroes must notice in passing or search for.
+Use this for secret doors, treasures and clues: anything the heroes must notice in passing or search for.
 
 ## Files
 
@@ -78,7 +78,7 @@ In the Studio hidden things are green squares while you build. In a fight they a
 
 ## Pitfalls
 
-- Finding a trap only shows it. Traps don't go off yet.
+- For a trap write no secret: [add-a-trap.md](add-a-trap.md). It hides by itself, and it goes off.
 - Heroes notice things in passing while they walk and while they fight. Outside of a fight nobody can search: whoever fails every roll on the way there never finds it. Give things that matter a low `dc`.
 - A chest that nobody has found yet is in the way all the same. Put it beside a tree or a wall, not into a passage.
 - With a skill that the game has dropped, a thing can only be shown by a story.

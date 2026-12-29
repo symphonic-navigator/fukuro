@@ -2,7 +2,7 @@
 import { battleMap, inMusicArea, prepare, SceneFightSchema, type MusicArea, seatFor, seatsIn, type PlacedSeat, type Prepared, type Scene, type SceneCreature, inTrigger, TriggerSchema, type Trigger } from '@fukuro/crpg'
 import { inSlot, look, bareId, type BattleMap, type Content, type GameState, type ItemSpec, type Slot } from '@fukuro/rules'
 import type { Catalog, Hit, Overlays } from '@fukuro/render'
-import { blockAt, BLOCKS, draw, freeKey, hillAt, isBlock, isDrawn, moveBlock, put, sendOut, type BlockKind, type BlockTool, type Handle } from './blocks.ts'
+import { blockAt, BLOCKS, draw, freeKey, hillAt, isBlock, isDrawn, moveBlock, put, sendOut, squaresOfTrap, type BlockKind, type BlockTool, type Handle } from './blocks.ts'
 import { listOf, moveAll, putDown, removeAll, samePick, STAYS, thingOf, within, type Carried, type Copied, type Picked } from './several.ts'
 
 export type Selection = Picked | null
@@ -321,7 +321,7 @@ export class Editor {
     this.copied = before
   }
   turn(degrees: number): void {
-    const turned = this.chosen.filter((it) => ['object', 'place', 'hill', 'floor', 'prop'].includes(it.kind) && 'turn' in thingOf(this.scene, it)!)
+    const turned = this.chosen.filter((it) => ['object', 'place', 'hill', 'floor', 'prop', 'trap'].includes(it.kind) && 'turn' in thingOf(this.scene, it)!)
     if (turned.length > 0) this.edit((scene) => { for (const it of turned) { const thing = thingOf(scene, it)!; thing.turn = (thing.turn! + degrees + 360) % 360 } })
   }
   #inside(at: At): At {
@@ -538,7 +538,7 @@ export class Editor {
     const drag = this.#drag
     this.#drag = null
     // Pressed and let go on the same spot: a place as large as a square.
-    if (drag?.what === 'draw' && drag.before === this.scene && this.tool.type === 'place') return this.#put(this.tool, [drag.from.x, drag.from.y])
+    if (drag?.what === 'draw' && drag.before === this.scene && (this.tool.type === 'place' || this.tool.type === 'trap')) return this.#put(this.tool, [drag.from.x, drag.from.y])
     if (!drag || drag.before === this.scene || JSON.stringify(drag.before) === JSON.stringify(this.scene)) {
       if (drag) this.scene = drag.before
       if (drag?.one) this.#choose(this.tool.type === 'several' ? this.several.filter((it) => !samePick(it, drag.one!)) : [drag.one])
@@ -622,9 +622,12 @@ export class Editor {
     const zone = tool.type === 'music' || area ? this.#squaresOf(this.scene['music-areas']) : tool.type === 'trigger' || this.trigger ? this.#squaresOf(this.scene.triggers, inTriggerAt) : []
     const hover = tool.type !== 'select' && tool.type !== 'several' && hit?.square ? [`${hit.square.x},${hit.square.y}`] : []
     const creature = this.creature
+    const traps = this.scene.traps.flatMap((it) => squaresOfTrap(this.scene, it).squares)
+    const hits = this.chosen.flatMap((it) => (it.kind === 'trap' ? squaresOfTrap(this.scene, this.scene.traps[it.index]!).area : []))
     return {
+      ...(traps.length > 0 ? { ground: [{ look: 'trap', squares: traps }] } : {}),
       active: creature ? this.prepared.ids[creature.key]! : null,
-      squares: { hover, zone, found: [...this.scene.secrets, ...this.scene.spots, ...this.scene.passages].map(({ at }) => `${Math.floor(at[0])},${Math.floor(at[1])}`), ...(showBlocked ? { blocked: this.map.walls, danger: this.map.obstacles } : {}), ...(tool.type === 'rough' ? { far: this.scene.difficult } : {}), target: this.#outline() },
+      squares: { hover, zone, found: [...this.scene.secrets, ...this.scene.spots, ...this.scene.passages].map(({ at }) => `${Math.floor(at[0])},${Math.floor(at[1])}`), ...(showBlocked ? { blocked: this.map.walls, danger: this.map.obstacles } : {}), ...(tool.type === 'rough' ? { far: this.scene.difficult } : {}), target: this.#outline(), ...(hits.length > 0 ? { area: hits } : {}) },
     }
   }
   /** Squares whose middle lies in one of these areas. */
@@ -643,6 +646,7 @@ export class Editor {
       if (it.kind === 'music') return this.#squaresOf([scene['music-areas'][it.index]!])
       if (it.kind === 'trigger') return this.#squaresOf([scene.triggers[it.index]!], inTriggerAt)
       if (!isBlock(it.kind) || it.kind === 'group' || it.kind === 'fight') return []
+      if (it.kind === 'trap') return squaresOfTrap(scene, scene.traps[it.index]!).squares
       const block = scene[BLOCKS[it.kind]][it.index]!
       const spots = 'points' in block ? block.points.map((p) => p.at) : 'from' in block ? [block.from, block.to] : [block.at]
       return spots.map(([x, y]) => `${Math.floor(x!)},${Math.floor(y!)}`)

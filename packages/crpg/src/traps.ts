@@ -2,8 +2,9 @@
 import { change, disarmOdds, disarmProblem, disarmTrap, knowsTrap, layTrap, look, perilsFor, setTrap, space, springTrap, TRAP_STATES, type GameEvent, type GameState, type Peril, type Zone } from '@fukuro/rules'
 import { placeNear, type CellEffect, type Location } from '@fukuro/world'
 import { squaresWith } from './fixtures.ts'
-import { inReach, marching, middleOf, nowOf, walkerOf, type Draft, type RunDeps, type RunEvent } from './run.ts'
+import { inReach, marching, middleOf, nowOf, strideOf, walkerOf, worldsTurn, type Draft, type RunDeps, type RunEvent } from './run.ts'
 import type { ObjectState, Scene, SceneObject, SceneTrap } from './scene.ts'
+import { BEATS_PER_ROUND } from './beats.ts'
 import { HEROES, isOurs } from './sides.ts'
 import type { StoryWorld } from './story.ts'
 import { onSquares, squaresIn } from './underfoot.ts'
@@ -172,15 +173,22 @@ export function trapSpot(world: StoryWorld, deps: RunDeps, who: string, key: str
 }
 /** Somebody beside it tries to disarm it. Says why not, or null. */
 export function disarm(draft: Draft, who: string, key: string): string | null {
-  const { world, deps: { scene } } = draft
+  const { world, deps: { scene, content } } = draft
   const thing = scene.objects.find((o) => o.key === world.game.zones[key]?.trap?.guards)
   if (thing && !inReach(world, who, thing)) return 'too far away'
+  const stride = strideOf(world, content, who)
+  if (world.rounds && (world.rounds.gone[who] ?? 0) > 1e-6) return 'no time left in this round'
   let because: string | null = null
   const from = draft.events.length
   onSquares(draft, (w) => {
     because = disarmProblem(w, who, key)
     if (because === null) disarmTrap(w, who, key)
   })
+  if (because === null) {
+    // It takes a whole round, like in a fight.
+    if (world.rounds) draft.world.rounds!.gone[who] = stride
+    else worldsTurn(draft, BEATS_PER_ROUND)
+  }
   haltIfSprung(draft, from)
   return because
 }

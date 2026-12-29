@@ -159,7 +159,8 @@ export function disarmProblem(w: World, who: string, id: string, { near = false 
   const problem = w.skillProblem(who, disarm.skill, dcOf(it))
   if (problem) return problem
   const { encounter } = w.state
-  return near || !encounter?.positions[who] || it.zone.squares.length === 0 || distanceOf(encounter.map, squaresOf(w, who), it.zone.squares.map(fromKey)) <= 5 ? null : 'too far away'
+  const at = it.zone.squares.length > 0 ? it.zone.squares : encounter?.fixtures[it.here.guards ?? '']?.squares ?? []
+  return near || !encounter?.positions[who] || at.length === 0 || distanceOf(encounter.map, squaresOf(w, who), at.map(fromKey)) <= 5 ? null : 'too far away'
 }
 const dcOf = ({ trap, here }: TrapHere): number => here.disarm ?? trap.disarm!.dc
 /** How likely somebody is to disarm it, and to set it off instead. In percent. */

@@ -82,7 +82,7 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
     if (!content.has(it.trap)) say('fault', 'unknown-trap', where, `There is no "${it.trap}".${among(content.ofKind('trap').map((t) => t.id))}`)
     if (it.guards !== undefined && !['chest', 'door'].includes(objects.get(it.guards)?.kind ?? '')) say('fault', 'unknown-object', where, `"${it.key}" guards "${it.guards}", which is no chest and no door here.${among(scene.objects.filter((o) => o.kind === 'chest' || o.kind === 'door').map((o) => o.key))}`)
     if (it.guards === undefined && it.squares.length === 0 && !(it.at && it.size)) say('fault', 'no-squares', where, `"${it.key}" lies nowhere: say "at" and "size", or "squares", or what it "guards".`)
-    else if (it.guards === undefined && content.has(it.trap) && (world.game.zones[it.key]?.squares.length ?? 0) === 0) say('fault', 'no-room', where, `"${it.key}" lies where nobody can walk.`)
+    else if (it.guards === undefined && content.has(it.trap) && (world.game.zones[it.key]?.squares.length ?? 0) === 0) say('fault', 'no-room', where, `"${it.key}" covers no square on which one can walk. The middle of a single square is at .5.`)
     if (secrets.includes(it.key) || objects.has(it.key)) say('fault', 'same-key', where, `The trap "${it.key}" has the key of ${secrets.includes(it.key) ? 'a secret' : 'an object'}. Nobody knows which of them is meant.`)
   })
   if (!content.mood(scene.mood)) say('fault', 'unknown-mood', 'mood', `There is no light "${scene.mood}".${among(content.ofKind('mood').map((it) => bareId(it.id)))}`)

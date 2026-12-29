@@ -161,7 +161,7 @@ export function aroundFight(before: StoryWorld, fought: GameState, deps: RunDeps
   if (!before.brawl || !encounter || encounter.winner !== null) return nothing
   const { world: used, changed, traps } = thingsAfter(before, fought, deps)
   const events: RunEvent[] = changed.map(({ object, state }) => ({ type: 'object', object, state, by: null }))
-  // The story hears what has become of traps, as outside of fights.
+  // What has become of traps is news, as with doors.
   const known = before.brawl.traps ?? trapStates(before.game)
   const now = trapStates(fought)
   for (const [object, state] of Object.entries(now)) if (known[object] !== undefined && known[object] !== state) events.push({ type: 'object', object, state, by: null })

@@ -1,0 +1,13 @@
+id: trap.loose-valve
+name: Loose Valve
+text: It blows off steam at whoever comes too close, and is ready again after three rounds.
+in: air
+notice: { skill: engines, dc: 12 }
+disarm: { skill: engines, dc: 12, cost: standard }
+cr: 1
+hits: everybody
+resets: 3
+state: { left: 2 }
+on:
+  trap.sprung: { handler: blow-off, params: { dice: 1d6 } }
+look: { like: soot, color: "#c8641e" }
