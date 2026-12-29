@@ -158,6 +158,24 @@ export function heardOn(w: World, told: Active, moment: Moment, role: string, ev
   return typeof who === 'string' && w.state.creatures[who] && groundsUnder(w, who).some((it) => it.zone.id === told.zone) ? as(who) : null
 }
 
+// ---- in words ----
+
+/** What lies on a square, for whoever points at it. `left`: rounds until it is over. */
+export interface GroundWords { id: string; name: string; text: string; left: number | null; /** What its scripts say about `who`. */ tells: string[] }
+export function groundWords(w: World, square: string, who: string): GroundWords[] {
+  return patchesAt(w, square).map(({ ground, instance }) => {
+    const { $each, $felt: _, ...state } = instance.state
+    const each = ($each as Record<string, Record<string, Json>> | undefined)?.[who] ?? ground.each
+    const left = instance.ends.flatMap((e) => (e.on === 'rounds' ? [e.left] : []))
+    const tells = Object.values(ground.on).flat().flatMap(({ handler, params }) => {
+      const code = w.content.handlers.get(handler)
+      const told = code?.type === 'moment' ? code.tells?.({ params: code.params.parse(params), who, each: structuredClone(each), state: structuredClone(state) }) : null
+      return told ? [told] : []
+    })
+    return { id: ground.id, name: ground.name, text: ground.text ?? '', left: left.length > 0 ? Math.min(...left) : null, tells }
+  })
+}
+
 // ---- once in a round ----
 
 /** A point in time, to be kept in a memory. */

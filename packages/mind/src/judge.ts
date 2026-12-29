@@ -1,8 +1,8 @@
 // What a deed is worth to somebody: hit points gained or saved, as a share of what a creature of their level does in a usual round.
 // Deeds are judged by what their data says they do, never by their names.
 import {
-  aimProblem, areaPreview, canReach, change, damageFate, fullAttack, harmOf, hitChance, mainWeapon, parseDice, pendingWork, previewAttack, profile, space, tagsOf,
-  type Action, type AimedOption, type AnyCommand, type AttackSlot, type DamagePart, type Options, type Point, type Role, type SpellOption, type World,
+  aimProblem, areaPreview, canReach, change, damageFate, fullAttack, groundPreview, harmOf, hitChance, mainWeapon, parseDice, pendingWork, previewAttack, profile, space, tagsOf,
+  type Action, type AimedOption, type AnyCommand, type AttackSlot, type DamagePart, type GroundPreview, type Options, type Performance, type Point, type Role, type SpellOption, type World,
 } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
 import { trust, usual, type Guess } from './perceive.ts'
@@ -30,6 +30,10 @@ export interface Judge {
   /** Worked out once. */
   roles?: Role[]
   coming?: { squares: Set<string>; blow: number }[]
+  tolls?: Tolls
+  /** What its spells would make of the ground, tried once for each aim. */
+  grounds?: Map<string, GroundPreview | null>
+  fates?: Map<string, Map<string, GroundPreview['who'][string] | null>>
 }
 export type DeedKind = 'attack' | 'full-attack' | 'charge' | 'cast' | 'use' | 'item' | 'operate' | 'smash' | 'defend' | 'go' | 'wait'
 export interface Deed {
@@ -264,7 +268,7 @@ function effectOn(j: Judge, use: Use, id: string): { hurt: number; hold: number;
   }
 }
 /** The worth of a spell or an ability from where it stands now. */
-export function useWorth(j: Judge, use: Use): { points: number; because: Reason[] } {
+export function useWorth(j: Judge, use: Use, roughly = false): { points: number; because: Reason[] } {
   const { w, me, dials, unit, foes, friends, round } = j
   const action = actionOf(j, use.option)
   const casterLevel = levelOf(j, use.option)
@@ -280,7 +284,8 @@ export function useWorth(j: Judge, use: Use): { points: number; because: Reason[
     const squares = new Set(areaPreview(w, me, action.id, casterLevel, at).map(space.keyOf))
     return [...own, ...foes, ...j.fallen].filter((id) => space.squaresOf(w, id).some((s) => squares.has(space.keyOf(s))))
   }
-  const hit = touched().filter((id) => action.target.who === 'anyone' || (action.target.who === 'allies') === own.includes(id))
+  const within = touched()
+  const hit = within.filter((id) => action.target.who === 'anyone' || (action.target.who === 'allies') === own.includes(id))
   if (action.heal) {
     const amount = averageOf(action.heal.dice) * w.value(action.heal.times ?? 1, undefined, { casterLevel }, me) + w.value(action.heal.bonus ?? 0, undefined, { casterLevel }, me)
     for (const id of hit) {
@@ -314,6 +319,20 @@ export function useWorth(j: Judge, use: Use): { points: number; because: Reason[
     for (const id of hit) if (own.includes(id) && w.isUp(id)) {
       const gain = features(action).filter((f) => !w.has(id, f)).reduce((sum, f) => sum + lift(w, f), 0)
       add('strengthens', ((gain * outputOf(j, id) * early * 0.6) / unit) * dials.boost, id)
+    }
+  }
+  // What it makes of the ground: oil under them catches, water carries it on to others.
+  if (action.pours || Object.keys(w.state.zones).length > 0) {
+    const { option, aim } = use
+    const deed: Performance = { actor: me, action, aim, casterLevel, dc: isSpell(option) ? option.dc : 12, tags: [], level: isSpell(option) ? option.level : 0 }
+    const after = action.handler !== undefined && !action.pours && action.damage.length === 0 ? {} : roughly ? groundRoughly(j, deed, within) : groundAfter(j, deed)?.who ?? {}
+    for (const [id, { now, harm: later }] of Object.entries(after)) {
+      // What has not worked on them does not work from below either.
+      const believed = trust(j.mind, id, [...new Set([...(now?.types ?? []), ...(later?.types ?? [])])], dials, round)
+      const damage = ((now?.damage ?? 0) + (later ? later.damage * 0.6 : 0)) * believed
+      const held = later && later.also.length > 0 ? later.chance * 0.35 * outputOf(j, id) : 0
+      if (own.includes(id)) add('ground-hits-friends', (-dials.comradeship * 2 * (Math.min(damage, w.hp(id) + 5) + held)) / unit, id)
+      else if (foes.includes(id) && w.isUp(id)) add('ground', ((Math.min(damage, w.hp(id) + 5) + held) / unit) * dials.cast, id)
     }
   }
   // Its author can say what each of them is worth, for what looks harmless.
@@ -369,14 +388,64 @@ export const isCast = isSpell
 
 // ---- places ----
 
-/** Squares on which something lies that nobody wants to walk into. */
-export function zones(w: World, me?: string): Set<string> {
-  const marked = new Set<string>()
-  for (const zone of Object.values(w.state.zones)) {
-    const kind = Object.values(w.state.instances).filter((i) => i.bearer.kind === 'zone' && i.bearer.id === zone.id)
-    if (zone.difficult || (me !== undefined && harmOf(w.state, w.content, zone.id, me)) || kind.some((i) => grip(w, i.feature) > 0)) for (const square of zone.squares) marked.add(square)
+/** It thinks about the same spell from many places. Where it stands itself matters only for what begins there, or if it would stand in it. */
+function groundAfter(j: Judge, deed: Performance): GroundPreview | null {
+  const { w, me } = j
+  const { action, aim, casterLevel } = deed
+  const tried = (j.grounds ??= new Map())
+  const { kind } = action.target
+  const at = aim.at
+  const own = space.squaresOf(w, me).map(space.keyOf)
+  const here = !at || kind === 'cone' || kind === 'line' || areaPreview(w, me, action.id, casterLevel, at).some((p) => own.includes(space.keyOf(p)))
+  const key = JSON.stringify([action.id, aim, deed.level, here ? own : null])
+  if (!tried.has(key)) tried.set(key, groundPreview(w.state, w.content, deed))
+  return tried.get(key)!
+}
+/** What it does to each of these, without trying every aim: whoever has been looked at once is not looked at again. */
+function groundRoughly(j: Judge, deed: Performance, within: readonly string[]): GroundPreview['who'] {
+  const { action, level } = deed
+  const seen = ((j.fates ??= new Map()).get(`${action.id} ${level}`) ?? new Map()) as Map<string, GroundPreview['who'][string] | null>
+  j.fates.set(`${action.id} ${level}`, seen)
+  if (within.some((id) => !seen.has(id))) {
+    const who = groundAfter(j, deed)?.who ?? {}
+    for (const id of within) if (!seen.has(id)) seen.set(id, who[id] ?? null)
   }
-  return marked
+  return Object.fromEntries(within.flatMap((id) => { const fate = seen.get(id); return fate ? [[id, fate]] : [] }))
+}
+export type Tolls = Map<string, { zone: string; price: number }[]>
+/** What it costs this one to be on each square where something bad lies, in points: the same dry run that the players see. */
+function tolls(j: Judge): Tolls {
+  const { w, me, unit, dials } = j
+  const found: Tolls = new Map()
+  // The simple-minded see a fire and do not think about it for long.
+  const heed = Math.min(1, 0.3 + 0.7 * dials.tactics)
+  for (const zone of Object.values(w.state.zones)) {
+    const harm = harmOf(w.state, w.content, zone.id, me)
+    const holds = !harm && Object.values(w.state.instances).some((i) => i.bearer.kind === 'zone' && i.bearer.id === zone.id && grip(w, i.feature) > 0)
+    const price = harm ? (harm.damage + (harm.damage >= w.hp(me) ? unit * 2 : 0)) / unit + (harm.also.length > 0 ? 0.6 * harm.chance : 0) : holds || zone.difficult ? 0.3 : 0
+    if (price > 0) for (const square of zone.squares) found.set(square, [...(found.get(square) ?? []), { zone: zone.id, price: price * heed }])
+  }
+  return found
+}
+/** The price of a way: each patch once, and nothing for what it stands in already. */
+export function tollOf(j: Judge, path: readonly Point[]): number {
+  const all = (j.tolls ??= tolls(j))
+  if (all.size === 0 || path.length === 0) return 0
+  const { w, me } = j
+  const m = space.map(w)
+  const side = space.sideOf(w, me)
+  const paid = new Set(space.squaresOf(w, me).flatMap((s) => (all.get(space.keyOf(s)) ?? []).map((t) => t.zone)))
+  let sum = 0
+  for (const at of path) for (const s of space.squaresAt(m, at, side)) for (const { zone, price } of all.get(space.keyOf(s)) ?? []) if (!paid.has(zone)) { paid.add(zone); sum += price }
+  return sum
+}
+/** What it costs to stay there until the next turn. */
+function tollAt(j: Judge, at: Point): number {
+  const all = (j.tolls ??= tolls(j))
+  if (all.size === 0) return 0
+  const { w, me } = j
+  const here = new Map(space.squaresAt(space.map(w), at, space.sideOf(w, me)).flatMap((s) => (all.get(space.keyOf(s)) ?? []).map((t) => [t.zone, t.price] as const)))
+  return [...here.values()].reduce((sum, price) => sum + price, 0)
 }
 /** How much it is likely to get hurt on each square until its next turn. One map for the whole turn. */
 export interface Danger { at(square: Point): number; nearest(square: Point): number; threat(square: Point): number; blows(path: readonly Point[]): number }
@@ -386,7 +455,6 @@ export function dangerMap(j: Judge): Danger {
   const side = space.sideOf(w, me)
   // Blows are shared with friends who stand near. Whoever runs ahead gets them all.
   const beside = friends.filter((id) => w.isUp(id)).map((id) => space.squaresOf(w, id))
-  const marked = zones(w, me)
   const all = foes.map((id) => {
     const p = profile(w, id, mainWeapon(w, id))
     const active = w.rule(id, 'can-act')
@@ -407,7 +475,7 @@ export function dangerMap(j: Judge): Danger {
       danger += foe.out * (foe.far ? 0.7 : d <= foe.reach ? 1 : d <= foe.speed + foe.reach ? 0.75 : d <= 2 * foe.speed + foe.reach ? 0.3 : 0.05)
     }
     const near = beside.filter((squares) => space.distanceOf(m, own, squares) <= 20).length
-    const found = { danger: danger / Math.sqrt(1 + near) / unit + (own.some((q) => marked.has(space.keyOf(q))) ? 1.5 : 0), nearest, threat: threat / unit }
+    const found = { danger: danger / Math.sqrt(1 + near) / unit, nearest, threat: threat / unit }
     cache.set(key, found)
     return found
   }
@@ -433,6 +501,8 @@ export function placeWorth(j: Judge, danger: Danger, at: Point, closely: boolean
   }
   let points = -risk
   if (risk > 0.05) because.push({ why: 'danger', points: -risk })
+  const toll = tollAt(j, at) * 0.7
+  if (toll > 0) { points -= toll; because.push({ why: 'bad-ground', points: -toll }) }
   const { points: good, because: why } = placesWorth(j, at)
   points += good
   because.push(...why)

@@ -1,6 +1,6 @@
 // What the label says before somebody walks through something bad. Whoever it does nothing to is not named.
 import type { Peril } from '@fukuro/crpg'
-import type { Harm } from '@fukuro/rules'
+import type { Content, GroundPreview, Harm } from '@fukuro/rules'
 
 const listed = (all: readonly string[]) => (all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`)
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
@@ -23,4 +23,23 @@ export function perilWords(perils: readonly Peril[], nameOf: (id: string) => str
     if (also.length > 0) say(`${chance >= 1 ? '' : `${Math.max(5, Math.round(chance * 100))}% chance of `}${listed(also)} for`, id)
   }
   return { title: capital(listed(names)), lines: [...who].map(([line, ids]) => capital(`${line} ${listed(ids)}`)) }
+}
+
+/** What an ability makes of the ground: what becomes of what, and to whom that does something, own people first. `warning`: what one of them would suffer. */
+export function groundLines({ changes, who }: GroundPreview, content: Pick<Content, 'ground' | 'leaning'>, nameOf: (id: string) => string, isOwn: (id: string) => boolean): { lines: string[]; warning: string } {
+  const name = (id: string) => content.ground(id).name
+  const lines = [...new Set(changes.map(({ from, to }) => (from === null ? `Leaves ${name(to!)}` : to === null ? `${name(from)}: gone` : `${name(from)} becomes ${name(to)}`)))]
+  const ids = Object.keys(who).sort((a, b) => Number(isOwn(b)) - Number(isOwn(a)))
+  const harms = (some: string[]) => {
+    const zone = { zone: '', name: '', squares: [] }
+    return perilWords([{ ...zone, harms: Object.fromEntries(some.flatMap((id) => { const { now, harm } = who[id]!; const bad = now ? { ...now, chance: 1, also: harm?.also ?? [] } : harm; return bad ? [[id, bad] as const] : [] })) }], nameOf).lines
+  }
+  lines.push(...harms(ids.filter((id) => !isOwn(id))))
+  for (const id of ids) {
+    const { heals, leans } = who[id]!
+    if (heals > 0) lines.push(`Heals ${nameOf(id)} by about ${Math.max(1, Math.round(heals))}`)
+    for (const [axis, by] of Object.entries(leans)) { const { low, high } = content.leaning(axis); lines.push(`Moves ${nameOf(id)} towards ${(by < 0 ? low : high).name} by ${Math.max(1, Math.round(Math.abs(by)))}`) }
+  }
+  const own = harms(ids.filter(isOwn))
+  return { lines, warning: own.length > 0 ? `${own.join('. ')}!` : '' }
 }

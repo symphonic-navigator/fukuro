@@ -5,10 +5,13 @@ import { FOOT } from './actors.ts'
 import type { Overlays, SquareKind } from './view.ts'
 
 export const SQUARE_COLORS: Record<SquareKind, string> = {
-  place: '#8fd6c0', reach: '#4aa8ff', far: '#ffc04a', zone: '#b9a3ff', area: '#ff7a2f', danger: '#ff3b3b', target: '#ff5a4a', blocked: '#d02040', hover: '#ffffff', found: '#5ce0b8', watched: '#ff6a4a', glimpsed: '#e8c45a',
+  place: '#8fd6c0', reach: '#4aa8ff', far: '#ffc04a', through: '#ff7f50', zone: '#b9a3ff', area: '#ff7a2f', danger: '#ff3b3b', target: '#ff5a4a', blocked: '#d02040', hover: '#ffffff', found: '#5ce0b8', watched: '#ff6a4a', glimpsed: '#e8c45a',
 }
-const ORDER: SquareKind[] = ['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'found', 'area', 'danger', 'target', 'blocked', 'hover']
+const ORDER: SquareKind[] = ['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found', 'area', 'danger', 'target', 'blocked', 'hover']
 const FAINT: SquareKind[] = ['place', 'watched', 'glimpsed', 'reach', 'far', 'zone', 'blocked']
+/** Drawn in stripes, so that nobody has to tell them by their color. The alpha says so to the shader. */
+const STRIPED: SquareKind = 'through'
+const STRIPES = 200
 const STEPS = 200
 /** Uneven ground: where the sheets lie, and which squares show the grid. */
 export interface Ground { height(x: number, y: number): number; open(x: number, y: number): boolean }
@@ -53,7 +56,7 @@ export class SquareOverlay {
     this.#raisedKey = ''
     this.object.add(this.#dots, this.#lines = this.#gridMesh())
     // Two layers, so that an area of effect shows above the squares in reach.
-    this.#layers = [['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'found'] as SquareKind[], ['area', 'danger', 'target', 'blocked', 'hover'] as SquareKind[]].map((kinds, i) => {
+    this.#layers = [['place', 'glimpsed', 'watched', 'reach', 'far', 'zone', 'through', 'found'] as SquareKind[], ['area', 'danger', 'target', 'blocked', 'hover'] as SquareKind[]].map((kinds, i) => {
       const map = new DataTexture(new Uint8Array(size[0] * size[1] * 4), size[0], size[1], RGBAFormat, UnsignedByteType)
       map.minFilter = map.magFilter = NearestFilter
       map.needsUpdate = true
@@ -119,7 +122,7 @@ export class SquareOverlay {
     }
     const near = min(min(uv().x, float(1).sub(uv().x)), min(uv().y, float(1).sub(uv().y)))
     this.#raised = {
-      fill: make([...kinds.keys()], (key) => { const c = new Color(SQUARE_COLORS[kinds.get(key)!]); return [c.r, c.g, c.b, FAINT.includes(kinds.get(key)!) ? 0.6 : 1] }, (tint) => vec4(tint.rgb, tint.a.mul(mix(float(0.7), float(0.24), smoothstep(0.02, 0.09, near)))), 0.04),
+      fill: make([...kinds.keys()], (key) => { const c = new Color(SQUARE_COLORS[kinds.get(key)!]); return [c.r, c.g, c.b, kinds.get(key) === STRIPED ? STRIPES / 255 : FAINT.includes(kinds.get(key)!) ? 0.6 : 1] }, (tint) => vec4(tint.rgb, tint.a.mul(mix(float(0.7), float(0.24), smoothstep(0.02, 0.09, near))).mul(stripes(tint.a, uv()))), 0.04),
       grid: make(all, () => [0.75, 0.82, 0.95, 0.14], (tint) => vec4(tint.rgb, tint.a.mul(this.#grid).mul(float(1).sub(smoothstep(0.01, 0.03, near)))), 0.03),
     }
   }
@@ -152,7 +155,7 @@ export class SquareOverlay {
       for (const kind of ORDER) {
         if (!kinds.includes(kind)) continue
         const color = new Color(SQUARE_COLORS[kind])
-        const alpha = FAINT.includes(kind) ? 150 : 255
+        const alpha = kind === STRIPED ? STRIPES : FAINT.includes(kind) ? 150 : 255
         for (const key of squares[kind] ?? []) {
           if (raised[key] !== undefined) continue
           const [x, y, layer] = key.split(',').map(Number) as [number, number, number?]
@@ -177,6 +180,8 @@ export class SquareOverlay {
   }
 }
 
+/** Three stripes across a square, for the kind that has them. */
+const stripes = (alpha: Node<'float'>, at: Node<'vec2'>) => mix(float(1), step(0.62, fract(at.x.add(at.y).mul(2))).mul(1.1).add(0.15), step(abs(alpha.sub(STRIPES / 255)), 0.02))
 function squareMaterial(map: DataTexture, [width, height]: [number, number]): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, ...LIFTED })
   const cell = fract(positionWorld.xz)
@@ -191,6 +196,6 @@ function squareMaterial(map: DataTexture, [width, height]: [number, number]): Me
   )
   const middle = min(min(cell.x, float(1).sub(cell.x)), min(cell.y, float(1).sub(cell.y)))
   const fill = mix(float(0.42), float(0.2), smoothstep(0.02, 0.4, middle))
-  material.colorNode = vec4(here.rgb, here.a.mul(max(fill, border)))
+  material.colorNode = vec4(here.rgb, here.a.mul(max(fill.mul(stripes(here.a, cell)), border)))
   return material
 }

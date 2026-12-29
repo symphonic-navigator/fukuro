@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { change, scriptedDice } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import type { Location } from '@fukuro/world'
-import { act, Atlas, beginFight, endFight, FORMATIONS, groundOf, inspectScene, prepare, SceneSchema, sceneWorld, squaresWith, standsInHarm, type Footprint, type Order, type RunEvent, type RunSettings, type StoryWorld } from '../src/index.ts'
+import { act, Atlas, begin, beginFight, endFight, FORMATIONS, groundOf, inspectScene, prepare, SceneSchema, sceneWorld, squaresWith, standsInHarm, type Footprint, type Order, type RunEvent, type RunSettings, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const footprint = (asset: string): Footprint => ({ blocks: asset.startsWith('wall') ? 'sight' : 'none', x: 0.5, y: 0.5 })
@@ -60,6 +60,14 @@ describe('a scene with ground in it', () => {
     const scene = SceneSchema.parse({ name: 'test', size: [30, 11], creatures: heroes, ground: [{ ground: 'ground.lava' }] })
     const found = inspectScene(new Atlas(scene, groundOf(scene, footprint), content, footprint)).filter((f) => f.where.startsWith('ground'))
     expect(found.map((f) => f.code)).toEqual(['unknown-ground', 'no-squares'])
+  })
+})
+describe('a scene that begins with a fight', () => {
+  it('has its ground too', () => {
+    const scene = SceneSchema.parse({ name: 'test', size: [30, 11], begins: 'fight', creatures: [...heroes, { key: 'orc', monster: 'creature.orc', at: [25, 5] }], ground: [{ ground: 'ground.fire', squares: ['15,5', '15,6'], stays: true }] })
+    const begun = begin(scene, prepare(scene, content, { seed: 1 }), content, footprint)
+    if (!begun.ok) throw new Error(begun.reason)
+    expect(Object.values(begun.state.zones).map((z) => [z.name, z.squares])).toEqual([['Fire', ['15,5', '15,6']]])
   })
 })
 describe('time goes by', () => {

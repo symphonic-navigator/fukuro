@@ -1,10 +1,11 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
 import { actionDc, type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
-  areaPreview, attackRoll, canReach, change, chargePath, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewSave, previewTouch, profile, space, threatenedSquares, threatLow, together,
-  tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Outcome, type CountedPart, type DeviceOption, type GameState, type Options, type Point, type SpellOption, type Victim, type World,
+  groundPreview, groundWords, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewSave, previewTouch, profile, space, threatenedSquares, threatLow, together,
+  tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World,
 } from '@fukuro/rules'
 import { coats, coatsAgainst, delayTargets, keyOf, kit, steeredBy, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays, Point2 } from '@fukuro/render'
+import { groundLines, perilWords } from '../story/peril.ts'
 import type { Session, Snapshot } from './session.ts'
 import type { Scene } from '@fukuro/crpg'
 import type { Content } from '@fukuro/rules'
@@ -31,7 +32,7 @@ export interface Hint {
   warning?: string
   sums: { title: string; parts: CountedPart[] }[]
 }
-type Intent = { arm: Armed } | { command: AnyCommand; then?: AnyCommand & { target?: string } } | { choose: string } | { problem: string }
+type Intent = { arm: Armed } | { command: AnyCommand; then?: AnyCommand & { target?: string }; /** It leads through something bad: only the second press counts. */ asks?: Peril[] } | { choose: string } | { problem: string }
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`)
 
 /** What orders are given on: a fight, or a moment of the open world while somebody aims. */
@@ -54,6 +55,8 @@ export class Commander<B extends Board = Session> {
   chosen: string[] = []
   defensive = false
   hit: Hit | null = null
+  /** An order that leads through something bad and has been given once. The same one once more is a yes. */
+  #asked: { order: string; at: number } | null = null
   #listeners = new Set<() => void>()
   #kits: { state: GameState; of: Map<string, Ability[]> } | null = null
   #cache: { state: GameState; options: Options | null; threatened: Set<string>; walks: Map<string, Options['moves'][number] | null> } | null = null
@@ -310,6 +313,7 @@ export class Commander<B extends Board = Session> {
   }
   /** Steps back one thing: the last target, then what is armed. Says whether there was anything. */
   cancel(): boolean {
+    if (this.#asked) return this.#asked = null, this.#changed(), true
     if (this.chosen.length > 0) this.chosen = this.chosen.slice(0, -1)
     else if (this.armed) this.armed = null
     else return false
@@ -514,7 +518,7 @@ export class Commander<B extends Board = Session> {
     if (!strikes && it.aims) return { problem }
     // Work that takes the whole turn leaves none for the way.
     if ((!strikes && (use!.cost === 'full-round' || use!.cost === '1-round')) || (problem !== 'too far away' && problem !== 'out of reach')) return { problem }
-    const walk = options.moves.filter((m) => m.actions === 1).map((move) => ({ move, risk: this.risks(move.path).length })).sort((a, b) => a.risk - b.risk || a.move.cost - b.move.cost)
+    const walk = [...options.moves, ...options.shortcuts].filter((m) => m.actions === 1).map((move) => ({ move, risk: this.risks(move.path).length })).sort((a, b) => Number(a.move.harmful) - Number(b.move.harmful) || a.risk - b.risk || a.move.cost - b.move.cost)
       .find(({ move }) => look(this.#standingAt(move.at), this.session.content, (w) => (strikes ? smashProblem(w, actor, it.thing, weapon, thrown) : missing(operateProblem(w, { actor, thing: it.thing })))) === null)?.move
     return walk ? { command: { type: 'move', actor, path: walk.path }, then: command } : { problem }
   }
@@ -537,6 +541,17 @@ export class Commander<B extends Board = Session> {
   #work: { of: GameState; all: Work[] } | null = null
   /** What a click there would do. */
   intent(hit: Hit | null, stepping = false): Intent | null {
+    const intent = this.#intent(hit, stepping)
+    const { actor } = this
+    if (!intent || !('command' in intent) || !actor) return intent
+    const { command } = intent
+    const path = command.type === 'step' ? [command.to as Point] : command.type === 'charge' ? this.#read((w) => chargePath(w, actor, String(command.target))) : 'path' in command ? (command.path as Point[]) : undefined
+    const asks = Array.isArray(path) ? this.#read((w) => perilsOn(w, actor, path)) : []
+    return asks.length > 0 ? { ...intent, asks } : intent
+  }
+  /** Is this what the next press says yes to? */
+  isAsked(intent: Intent | null): boolean { return intent !== null && 'command' in intent && this.#asked?.order === JSON.stringify([intent.command, intent.then]) }
+  #intent(hit: Hit | null, stepping: boolean): Intent | null {
     const { options, actor, armed } = this
     if (!options || !actor || !hit) return null
     const aim = this.aiming()
@@ -611,8 +626,9 @@ export class Commander<B extends Board = Session> {
     const key = `${target} ${weapon}`
     const old = known.walks.get(key)
     if (old !== undefined) return old
-    const best = options.moves.filter((m) => m.actions === 1).map((move) => ({ move, risk: this.risks(move.path).length }))
-      .sort((a, b) => a.risk - b.risk || a.move.cost - b.move.cost)
+    // Through something bad only if there is no other way, and then the player is asked.
+    const best = [...options.moves, ...options.shortcuts].filter((m) => m.actions === 1).map((move) => ({ move, risk: this.risks(move.path).length }))
+      .sort((a, b) => Number(a.move.harmful) - Number(b.move.harmful) || a.risk - b.risk || a.move.cost - b.move.cost)
       .find(({ move }) => look(this.#standingAt(move.at), this.session.content, (w) => canReach(w, options.actor, target, weapon) === null))?.move ?? null
     known.walks.set(key, best)
     return best
@@ -644,6 +660,16 @@ export class Commander<B extends Board = Session> {
     }
     if ('problem' in intent) return
     if ('arm' in intent) return this.arm(intent.arm)
+    if (intent.asks) {
+      const now = performance.now()
+      if (!this.isAsked(intent)) {
+        this.#asked = { order: JSON.stringify([intent.command, intent.then]), at: now }
+        return this.#changed()
+      }
+      // The second half of a double click has read nothing yet.
+      if (now - this.#asked!.at < 400) return
+    }
+    this.#asked = null
     this.#done()
     if (hit?.actor && this.#read((w) => !w.isAlly(this.actor!, hit.actor!))) this.#eyed = hit.actor
     const keep = intent.command.type === 'full-attack' ? this.armed : null
@@ -701,6 +727,7 @@ export class Commander<B extends Board = Session> {
     else if (armed === null || armed.kind === 'withdraw') {
       squares.reach = options.moves.filter((m) => m.actions === 1).map((m) => space.keyOf(m.at))
       squares.far = options.moves.filter((m) => m.actions > 1).map((m) => space.keyOf(m.at))
+      squares.through = options.moves.filter((m) => m.harmful).map((m) => space.keyOf(m.at))
     }
     if (intent && 'command' in intent) {
       const thing = this.#thingOf(intent.then ?? intent.command)
@@ -767,6 +794,26 @@ export class Commander<B extends Board = Session> {
   }
   /** Words beside the pointer: what a click does and how likely it works. */
   hint(stepping = false): Hint | null {
+    const hint = this.#hint(stepping)
+    const { hit, actor } = this
+    if (!hint || !hit || !actor) return hint
+    const intent = this.intent(hit, stepping)
+    if (intent && 'command' in intent && intent.asks) {
+      const { title, lines } = perilWords(intent.asks, (id) => this.session.snapshot.state.creatures[id]!.name)
+      const warning = [`Leads through ${title}`, ...lines].join('. ')
+      return { ...hint, warning: `${warning}. ${this.isAsked(intent) ? 'The same once more does it' : 'Wants a second press'}` }
+    }
+    return hint
+  }
+  /** What lies on the square under the pointer. */
+  #groundHint(hit: Hit): string[] {
+    const { actor } = this
+    if (!hit.square || !actor) return []
+    const { x, y } = hit.square
+    return this.#read((w) => groundWords(w, space.keyOf({ x, y, layer: this.#layerAt(hit, hit.square!) }), actor))
+      .map(({ name, left, tells }) => [name, ...(left === null ? [] : [left === 1 ? 'one more round' : `${left} more rounds`]), ...tells].join(', '))
+  }
+  #hint(stepping: boolean): Hint | null {
     const { hit, options, actor } = this
     if (!hit) return null
     const secret = !hit.actor && !this.armed && hit.square ? Object.values(this.session.snapshot.shown.secrets).find((s) => s.found !== null && s.at.x === hit.square!.x && s.at.y === hit.square!.y) : undefined
@@ -803,9 +850,23 @@ export class Commander<B extends Board = Session> {
       const from = this.session.snapshot.state.encounter!.positions[command.actor]!
       const feet = lengthOf(from, command.path as Point[])
       const risky = command.type === 'move' && this.risks(command.path as Point[]).length > 0
-      return { title: `${command.type === 'move' ? 'Move' : 'Withdraw'} ${feet} feet`, lines: [...(move && move.cost > feet ? [`Difficult ground: takes ${move.cost} feet of movement`] : []), ...(move && move.actions > 1 ? ['Uses the standard action too'] : []), ...(risky ? ['Allows an attack of opportunity'] : [])], sums: [] }
+      return { title: `${command.type === 'move' ? 'Move' : 'Withdraw'} ${feet} feet`, lines: [...(move && move.cost > feet ? [`Difficult ground: takes ${move.cost} feet of movement`] : []), ...(move && move.actions > 1 ? ['Uses the standard action too'] : []), ...(risky ? ['Allows an attack of opportunity'] : []), ...this.#groundHint(hit)], sums: [] }
     }
-    return { title: '5-foot step', lines: [], sums: [] }
+    return { title: '5-foot step', lines: this.#groundHint(hit), sums: [] }
+  }
+  #before: { state: GameState; key: string; seen: GroundPreview | null } | null = null
+  /** What it would make of the ground, found out on a copy. */
+  #groundAfter({ option, id, casterLevel }: NonNullable<ReturnType<Commander['aiming']>>, command: AnyCommand): GroundPreview | null {
+    const { state } = this.session.snapshot
+    const key = JSON.stringify(command)
+    if (this.#before?.state !== state || this.#before.key !== key) {
+      const { content } = this.session
+      const action = content.action(id)
+      const { at, targets } = command as { at?: Point; targets?: string[] }
+      const dc = 'dc' in option ? option.dc : this.#read((w) => actionDc(w, this.actor!, action))
+      this.#before = { state, key, seen: groundPreview(state, content, { actor: this.actor!, action, aim: { ...(at ? { at } : {}), ...(targets ? { targets } : {}) }, casterLevel, dc, tags: [], level: 'level' in option ? option.level : 0 }) }
+    }
+    return this.#before.seen
   }
   /** What a spell or an ability does to whoever is under the pointer. */
   #aimHint(aim: NonNullable<ReturnType<Commander['aiming']>>, hit: Hit, actor: string): Hint {
@@ -834,6 +895,13 @@ export class Commander<B extends Board = Session> {
       struck = hit.actor !== null && [...wanted, ...others].includes(hit.actor)
       if (wanted.length > 0) lines.push(wanted.map(name).join(', '))
       if (others.length > 0) warning = `And ${others.map((id) => (id === actor ? 'yourself' : name(id))).join(', ')}!`
+    }
+    const command = this.commandAt(hit)
+    const ground = command && this.#groundAfter(aim, command)
+    if (ground) {
+      const told = groundLines(ground, this.session.content, name, (id) => id === actor || this.#isFriend(id))
+      lines.push(...told.lines)
+      if (told.warning) warning = [warning, told.warning].filter(Boolean).join(' ')
     }
     const target = struck ? hit.actor : null
     const outcome: Outcome | null = target ? this.#outcome(aim.id, target) : null

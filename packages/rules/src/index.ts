@@ -6,7 +6,7 @@ export * from './combat.ts'
 export * from './commands.ts'
 export {
   asList, buildContent, checkContent, ContentError, defineActionHandler, defineHandler, defineReaction, formatIssue,
-  type ActionHandler, type AnyHandler, type Content, type ContentPack, type Handler, type Issue, type ReactionHandler,
+  type ActionHandler, type AnyHandler, type Content, type ContentPack, type Handler, type Issue, type ReactionHandler, type Telling,
 } from './content.ts'
 export * from './containers.ts'
 export * from './control.ts'

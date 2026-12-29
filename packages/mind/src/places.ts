@@ -1,5 +1,5 @@
 // Places that are good for something, posts nobody leaves, and things that can be used or broken.
-import { averageDamage, BROKEN, fixtureArea, isNextTo, mainWeapon, nextState, profile, smashChance, space, squaresOfFixture, type Action, type AimedOption, type AnyCommand, type Options, type Point } from '@fukuro/rules'
+import { avoided, averageDamage, BROKEN, fixtureArea, isNextTo, mainWeapon, nextState, profile, smashChance, space, squaresOfFixture, type Action, type AimedOption, type AnyCommand, type Options, type Point } from '@fukuro/rules'
 import { aims, averageOf, outputOf, useWorth, type Deed, type Judge } from './judge.ts'
 import type { Reason } from './state.ts'
 
@@ -93,8 +93,8 @@ function towards(j: Judge, o: Options, squares: readonly string[], actions = 1):
   const m = space.map(w)
   const side = space.sideOf(w, me)
   const goals = squares.map(space.fromKey)
-  const ways = [...space.reachable(w, me, 600).values()].filter((r) => r.canStop)
-  const goal = ways.map((way) => ({ way, far: space.distanceOf(m, space.squaresAt(m, way.at, side), goals) })).sort((a, b) => a.far - b.far || a.way.cost - b.way.cost)[0]?.way
+  const ways = [...space.reachable(w, me, 600, new Set(), avoided(w, me)).values()].filter((r) => r.canStop)
+  const goal = ways.map((way) => ({ way, far: space.distanceOf(m, space.squaresAt(m, way.at, side), goals) })).sort((a, b) => a.far - b.far || a.way.harm - b.way.harm || a.way.cost - b.way.cost)[0]?.way
   if (!goal) return null
   const stops = new Map(o.moves.filter((move) => move.actions <= actions).map((move) => [space.keyOf(move.at), move]))
   const move = [...goal.path].reverse().map((at) => stops.get(space.keyOf(at))).find((s) => s !== undefined)

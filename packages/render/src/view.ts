@@ -60,7 +60,7 @@ export interface ActorView {
 }
 /** A place to sit: its middle, its height above the ground in feet, and which way one looks, in degrees. */
 export interface Seat { at: readonly [number, number]; height: number; facing: number }
-export type SquareKind = 'place' | 'reach' | 'far' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found' | 'watched' | 'glimpsed'
+export type SquareKind = 'place' | 'reach' | 'far' | 'through' | 'area' | 'danger' | 'zone' | 'target' | 'hover' | 'blocked' | 'found' | 'watched' | 'glimpsed'
 export interface Overlays {
   /** Squares as "x,y" or "x,y,layer" by kind. Later kinds cover earlier ones. */
   squares?: Partial<Record<SquareKind, Iterable<string>>>

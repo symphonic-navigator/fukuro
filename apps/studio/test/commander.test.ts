@@ -277,3 +277,36 @@ test('from left to right as the camera sees them', async () => {
   expect(commander.targetsAcross((it) => it.x)).toEqual(['wolf', 'goblin', 'orc'])
   expect(commander.targetsAcross((it) => -it.x)).toEqual(['orc', 'goblin', 'wolf'])
 })
+test('a step into fire says what it costs and wants a second press, and a quick double click is not one', async () => {
+  const { session, commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [12, 9] }])
+  session.put(change(session.snapshot.state, content, (w) => { w.ground.lay('ground.fire', ['3,5', '4,5']) }).state)
+  const fire = at(3.5, 5.5)
+  commander.point(fire)
+  // Fire: 1d6, 4 on average.
+  expect(commander.hint()!.warning).toBe('Leads through Fire. About 4 fire damage to Brana. Wants a second press')
+  expect(commander.overlays().squares!.through).toEqual(expect.arrayContaining(['3,5', '4,5']))
+  // Behind it there is a way around.
+  expect(commander.overlays().squares!.through).not.toContain('3,6')
+  const before = session.snapshot.state
+  commander.click(fire)
+  commander.click(fire)
+  await settled()
+  expect(session.snapshot.state).toBe(before)
+  expect(commander.hint()!.warning).toContain('The same once more does it')
+  await new Promise((resolve) => setTimeout(resolve, 420))
+  commander.click(fire)
+  await settled()
+  expect(session.snapshot.state.encounter!.positions['brana']).toMatchObject({ x: 3, y: 5 })
+  expect(session.snapshot.state.creatures['brana']!.damage).toBeGreaterThan(0)
+})
+test('a spell says what it makes of the ground, and warns of what that does to friends', async () => {
+  const { session, commander } = await table('iselin', [{ hero: hero('wizard', 5), at: [1, 3] }, { hero: hero('fighter', 5), at: [11, 4] }, { monster: 'creature.ogre', at: [9, 3] }])
+  session.put(change(session.snapshot.state, content, (w) => { w.ground.lay('ground.water', ['9,6']); w.ground.lay('ground.oil', ['11,4', '9,3']) }).state)
+  const { book, level } = commander.options!.spells.find((s) => s.spell === 'action.fireball')!
+  commander.arm({ kind: 'spell', spell: 'action.fireball', book, level })
+  commander.point(at(9.5, 3.5, 'ogre'))
+  const hint = commander.hint()!
+  expect(hint.lines).toEqual(expect.arrayContaining(['Water becomes Steam', 'Oil becomes Burning Oil', 'About 2 fire damage to Ogre']))
+  // It stands in the fire and in what the fire makes of the oil. 1d3 is 2 on average.
+  expect(hint.warning).toBe('And Brana! About 2 fire damage to Brana!')
+})

@@ -92,10 +92,16 @@ A ground is content. The rules keep where it lies, tell it who comes and goes, l
    export const scald = defineScript({
      name: 'scald', at: 'ground.felt', doc: 'Counts the rounds of each on this ground, and hurts from one of them on.',
      params: { from: { kind: 'number', doc: 'The first round that hurts.', default: 2 }, dice: { kind: 'text', doc: 'What it does.', default: '1d6' } },
+     tells({ params, each }) {
+       const left = params.from - 1 - Number(each['breaths'])
+       return left > 0 ? `${left} more ${left === 1 ? 'breath' : 'breaths'} without harm` : null
+     },
      run(ctx) {
        const memory = ctx.each()
        memory['breaths'] = Number(memory['breaths']) + 1
    ```
+
+   Players and enemies see beforehand what it will do: your script runs on a copy, with dice that are fixed. You need nothing for that. `tells` is for what cannot be seen, such as what comes in three rounds. A few words, or `null`. They stand beside the pointer. It gets `params`, `who`, and the memories `each` and `state`, and changes nothing.
 
    | In a script | What it is |
    |---|---|
@@ -130,6 +136,7 @@ Then fight in the Studio: pour it out, walk through it, throw a Fireball at it.
 - Damage that a ground does has the tag `ground` and touches nothing. Without the tag your own damage would set fire to the ground it comes from.
 - Nobody may have made it. `source` is `null` in the moments then. `ctx.self` is always there for `ground.felt`, `ground.left` and `ground.gone`; at `ground.touched` it is whoever touches it.
 - `gives` may not take over anybody. Apply such a feature at `ground.felt`.
+- The dry run rolls the dice more than once. A script has to do the same with the same dice: no clock, no `Math.random()`.
 - Between fights a round has six seconds. Ground burns on after a fight, and heroes keep off what would hurt them: [keep-heroes-out-of-harm.md](keep-heroes-out-of-harm.md).
 - Whatever holds or trips somebody outside of a fight lets go of them after one round.
 - A game without a ground of the engine: `without: [ground.ice]`. Water that would have frozen has to be told: `change: ground.water` with `touched: { cold: null }`.
