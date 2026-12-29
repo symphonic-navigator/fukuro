@@ -3,7 +3,7 @@ import { change, look, type GameState } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { withGameSettings, type GameSettings } from '@fukuro/story'
 import { describe, expect, it } from 'vitest'
-import { beginFight, difficultyOf, endFight, groundOf, openStory, prepare, prepareNext, runSettingsOf, sceneFaults, SceneSchema, sceneWorld, SETTINGS, Stage, tableOf, travel, underSettings, type RunDeps } from '../src/index.ts'
+import { beginFight, difficultyOf, endFight, groundOf, isUnder, openStory, prepare, prepareNext, runSettingsOf, sceneFaults, SceneSchema, sceneWorld, SETTINGS, Stage, tableOf, travel, underSettings, type RunDeps } from '../src/index.ts'
 
 const content = loadRules()
 const nothing = () => ({ blocks: 'none' as const, x: 0, y: 0 })
@@ -35,6 +35,15 @@ describe('the settings of a game', () => {
     expect(stat(mild.prepared.state, mild.ids['orc']!, 'attack')).toBe(stat(plain.prepared.state, plain.ids['orc']!, 'attack') - 4)
     expect(stat(mild.prepared.state, mild.ids['mira']!, 'attack')).toBe(stat(plain.prepared.state, plain.ids['mira']!, 'attack'))
     expect(mild.prepared.state.dice.kind).toBe('karmic')
+  })
+  it('say which first aid there is, also in the middle of a fight', () => {
+    const t = play()
+    expect(t.prepared.state.aid).toBe('action.first-aid')
+    const begun = beginFight(t.world, [t.ids['orc']!], t.deps)
+    if (!begun.ok) throw new Error(begun.reason)
+    const under = (way: string) => underSettings(begun.state, settingsWith({ 'first-aid': way }), content)
+    expect([begun.state.aid, under('action.field-surgery').aid, under('none').aid]).toEqual(['action.first-aid', 'action.field-surgery', undefined])
+    expect([isUnder(begun.state, settingsWith({})), isUnder(begun.state, settingsWith({ 'first-aid': 'none' })), isUnder(under('none'), settingsWith({ 'first-aid': 'none' }))]).toEqual([true, false, true])
   })
   it('can be changed in the middle of a fight', () => {
     const t = play()

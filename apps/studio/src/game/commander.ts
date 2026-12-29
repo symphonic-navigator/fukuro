@@ -1,6 +1,6 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
 import { actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
-  disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewSave, previewTouch, profile, space, threatenedSquares, threatLow, together,
+  disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewAid, previewSave, previewTouch, profile, space, threatenedSquares, threatLow, together,
   tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World,
 } from '@fukuro/rules'
 import { coats, coatsAgainst, delayTargets, HEROES, keyOf, kit, steeredBy, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
@@ -1063,6 +1063,12 @@ export class Commander<B extends Board = Session> {
       const faces = coatsAgainst(saved.parts, saved.roll)
       lines.push('The die is theirs: bright sides fail the save')
       return { title, lines, chance: Math.round((goodFaces(faces.at(-1)!.faces) / 20) * saved.passes * works * 100), coats: faces, sums: [{ title: `Save ${signed(saved.roll.bonus)}`, parts: saved.parts }], ...(warning ? { warning } : {}) }
+    }
+    const aid = action.aid && target && option.kind === 'creatures' && !option.targets.find((t) => t.target === target)?.problem?.startsWith('is ') ? this.#read((w) => previewAid(w, actor, action.aid!, target)) : null
+    if (aid && action.aid) {
+      const skill = this.session.content.skill(action.aid.skill)?.name ?? 'Check'
+      lines.push(`${skill} ${signed(aid.roll.bonus)} against DC ${aid.roll.goal}`)
+      return { title, lines, chance: goodFaces(facesOf(aid.roll)) * 5, coats: coats(aid.parts, aid.roll), sums: [{ title: `${skill} ${signed(aid.roll.bonus)}`, parts: aid.parts }], ...(warning ? { warning } : {}) }
     }
     if (!touch) return { title, lines, sums: [], ...(warning ? { warning } : {}) }
     const { roll, missChance } = touch
