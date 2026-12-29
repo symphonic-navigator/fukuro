@@ -6,7 +6,7 @@ import { Choice, Glyph, Portrait, Row, Slide, type Picture } from '@fukuro/ui'
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { SceneCreature } from '@fukuro/crpg'
-import { HIGHEST, shotOf, sitterOf } from '../faces.ts'
+import { HIGHEST, roomFor, shotOf, sitterOf } from '../faces.ts'
 import { bakePhoto } from '../intake.ts'
 import { snapshots, type Sitter, type Studio } from '../studio.ts'
 import { PortraitWindow } from '../ui/PortraitWindow.tsx'
@@ -56,7 +56,7 @@ export function PhotoStudio({ studio, sitter, name, kin, back, value, onChange, 
   latest.current = wishes
   const { face } = sitter
   const who = sitterOf(sitter.look, wishes.expression, face.grown)
-  const photo = usePhoto(who && !painted ? { look: who, face: shotOf(wishes, face.grown) } : null)
+  const photo = usePhoto(who && !painted ? { look: who, face: shotOf(wishes, roomFor(who, face.grown)) } : null)
   const set = (part: DefaultPortrait) => onChange(wishesOf((latest.current = { ...latest.current, ...part })))
   const { expression = 'calm', turn = TURN.usual, tilt = TILT.usual, zoom = ZOOM.usual, light = {} } = wishes
   const shine = (part: NonNullable<DefaultPortrait['light']>) => set({ light: { ...latest.current.light, ...part } })
@@ -118,7 +118,7 @@ export function PhotoStudio({ studio, sitter, name, kin, back, value, onChange, 
         <Row data-first={who ? undefined : ''} data-deed="Open" onClick={() => setPainting(true)}><Glyph name="eye" size="1.6em" /><span className="words"><b>{painted ? 'Another picture' : 'Use a picture'}</b><small>Painted, or one of your own</small></span></Row>
       </div>
       {painting && <PortraitWindow studio={studio} name={name} kin={kin} face={face} {...(back ? { back } : {})} portrait={painted} character={character} standing={painted ? undefined : picture}
-        {...(who && !painted ? { photo: async () => { const src = await snapshots().live({ look: who, face: shotOf(wishes, face.grown, HIGHEST) }, () => true); return src && bakePhoto(src, wishes.back, back) } } : {})}
+        {...(who && !painted ? { photo: async () => { const src = await snapshots().live({ look: who, face: shotOf(wishes, roomFor(who, face.grown), HIGHEST) }, () => true); return src && bakePhoto(src, wishes.back, back) } } : {})}
         onDone={(portrait) => { onChange(portrait); setPainting(false) }} onClose={() => setPainting(false)} />}
     </div>
   )

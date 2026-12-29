@@ -93,6 +93,7 @@ Use them as `handler:` in an action or spell, with `params:`.
 | `fly-weapon` | The melee weapon in hand attacks from afar, with the casting ability instead of Dexterity. |  |
 | `for-rounds` | Those who fail the save get the feature for a number of rounds that is rolled, once for all. | `feature`: feature id, `rounds`: string |
 | `hit-dice-pool` | Affects creatures up to a number of hit dice, the weakest first, each with a save. | `pool`: number,string, `save`: fort or ref or will, `feature`: feature id, `duration`: { rounds: number,string } or { minutes: number,string } or { hours: number,string } or combat or rest or permanent or concentration |
+| `push` | Pushes everybody who fails the save, or everybody it reaches if there is none, straight back: into fire, into a pit, over an edge. A wall and other creatures stop them. Nobody is moved who is more than one size larger. `feet` counts in squares of 5. | `feet?`: number,string |
 | `shake-off` | A save against state.dc of a feature ends it, such as putting out flames. | `feature`: feature id, `save`: fort or ref or will |
 | `stabilize` | Stops the dying from bleeding. |  |
 | `strike` | One attack with the weapon in hand at the full bonus. Use it with `range: weapon`. |  |

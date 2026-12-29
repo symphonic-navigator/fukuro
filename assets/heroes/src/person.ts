@@ -1,10 +1,10 @@
 // People whom sliders can shape. One body is everybody; which clothes and hair there are stands here, and their files lie in `files/`.
 import { BASE_ASSETS, heldWeapon, TWO_HANDED } from '@fukuro/assets-base'
-import { BodyFile, carriers, follow, readShape, startShape, type BodyInfo, type Start, type WornInfo } from '@fukuro/body'
+import { BodyFile, carriers, follow, readShape, startShape, withShape, type BodyInfo, type Start, type WornInfo } from '@fukuro/body'
 import { figureSkin, IRISES, personFigure, PUPILS, Wardrobe, type FigureAsset, type Grown, type Look, type ModelInfo, type PersonLook } from '@fukuro/render'
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardMaterial, Vector3, type Material } from 'three/webgpu'
 import { readMoves, type Library } from '@fukuro/movement'
-import { extrasOf } from './extras.ts'
+import { earsIn, extrasOf } from './extras.ts'
 import { MAN, shieldAt } from './figures.ts'
 import { fileBytes, hasFile } from './files.ts'
 import { BEARDS, growHair, scalpOf, type HairStyle } from './hair.ts'
@@ -17,7 +17,7 @@ export const CLOTHES = [
 export const PERSON_HAIR = [{ id: 'tousled', name: 'Tousled crop' }, { id: 'wavy', name: 'Wavy bob' }, { id: 'half-up', name: 'Long, half up' }, { id: 'topknot', name: 'Topknot' }, { id: 'sidecut', name: 'Sidecut' }] as const
 export const EYES = ['#5a3a20', '#7d6a2e', '#4f7a45', '#3f73a6', '#6f7f8c', '#7b56a8', '#c98a1e', '#8fc3e0', '#a8b8b0', '#2f8f86', '#2a1a12', '#b5502a', '#a32a2a'] as const
 /** What the inside of an eye looks like. The ids are those of the shader. */
-export const IRIS_KINDS = [{ id: 'plain', name: 'Plain' }, { id: 'rays', name: 'Rays' }, { id: 'ringed', name: 'Dark ring' }, { id: 'sunburst', name: 'Sunburst' }, { id: 'glowing', name: 'Glowing' }] as const satisfies readonly { id: (typeof IRISES)[number]; name: string }[]
+export const IRIS_KINDS = [{ id: 'plain', name: 'Plain' }, { id: 'rays', name: 'Rays' }, { id: 'ringed', name: 'Dark ring' }, { id: 'sunburst', name: 'Sunburst' }, { id: 'glowing', name: 'Glowing' }, { id: 'infernal', name: 'Infernal' }] as const satisfies readonly { id: (typeof IRISES)[number]; name: string }[]
 export const PUPIL_KINDS = [{ id: 'round', name: 'Round' }, { id: 'cat', name: 'Cat' }, { id: 'goat', name: 'Goat' }, { id: 'star', name: 'Star' }, { id: 'veiled', name: 'Veiled' }] as const satisfies readonly { id: (typeof PUPILS)[number]; name: string }[]
 /** The clips that come with the body, and how long they are. Empty until its file is there. */
 export async function recordings(): Promise<Record<string, number>> {
@@ -41,7 +41,8 @@ export function personOf(look: Readonly<Record<string, unknown>>, id: PersonId):
   const clothes = oneOf(CLOTHES, look['clothes'], usualClothes)
   const usual = CLOTHES.find((it) => it.id === clothes) ?? CLOTHES[0]
   return {
-    start, shape: readShape(look['shape'], start), clothes, hair: oneOf(PERSON_HAIR, look['style'], usualHair), expression: text(look['expression'], 'calm'),
+    // Nobody has two pairs of ears.
+    start, shape: withShape(readShape(look['shape'], start), earsIn(look) ? { humanEars: 0 } : {}), clothes, hair: oneOf(PERSON_HAIR, look['style'], usualHair), expression: text(look['expression'], 'calm'),
     iris: text(look['iris'], 'plain'), pupil: text(look['pupil'], 'round'),
     colors: { skin: text(look['skin'], '#e0ab88'), eyes: text(look['eyes'], EYES[2]), otherEye: text(look['otherEye'], text(look['eyes'], EYES[2])), hair: text(look['brows'], text(look['hair'], '#6b3a1e')), main: text(look['cloth'], usual.main), second: text(look['trim'], usual.second) },
     beard: BEARDS.some((it) => it.id === look['beardStyle']) ? look['beardStyle'] as string : null,
@@ -122,7 +123,7 @@ function person(id: PersonId): FigureAsset {
         ...(look['moves'] ? { moves: { all: movements, uses: readMoves(look['moves']) } } : {}),
         repertoire: () => movements,
         grown: [
-          ...extrasOf(look, colors.hair),
+          ...extrasOf(look, colors.hair, who.shape['earSize']),
           ...(chin ? [beardOn(wardrobe, chin, text(look['beard'], colors.hair))] : []),
           ...(shield ? [(_moved: Float32Array, joints: Record<string, [number, number, number]>, scale: number) => ({ bone: 'LeftForeArm', thing: shieldAt(new Vector3(...joints['LeftForeArm']!), new Vector3(...joints['LeftHand']!), scale, shield, colors.main) })] : []),
         ],

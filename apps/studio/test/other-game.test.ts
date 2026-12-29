@@ -358,6 +358,38 @@ describe('its own people and looks', () => {
     making.begin()
     expect(ends[0]!.creatures.find((c) => c.key === 'one')!.hero).toMatchObject({ ancestry: 'ancestry.tidefolk', classes: [{ id: 'class.stoker', level: 1 }], looks: { outfit: 'leather', cloth: '#5a3a22' } })
   })
+  it('a people can have ears, a tail and eyes that nobody else has, and says which of them the player chooses', () => {
+    const chosen = { ...scene, creatures: scene.creatures.map((c) => (c.key === 'one' ? { ...c, chosen: { peoples: ['tidefolk', 'boiler-cats'] } } : c)) }
+    const ends: (Scene | null)[] = []
+    const making = new Making(chosen, { content, changed: () => {}, done: (it) => ends.push(it) })
+    expect([making.growths('ears'), making.choice.looks.ears, making.theirs.looks]).toEqual([[], '', {}])
+    const human = making.choice.looks.eyes
+    making.people('ancestry.boiler-cats')
+    expect([making.growths('ears').map((it) => it.id), making.growths('tail').map((it) => it.id)]).toEqual([['cat-folded', 'cat'], ['cat-bushy', 'cat']])
+    expect(making.choice.looks).toMatchObject({ ears: 'cat-folded', tail: 'cat-bushy', eyes: '#d9a02a' })
+    expect(making.eyes[0]).toBe('#d9a02a')
+    making.look({ ears: 'cat' })
+    // Whatever somebody chose before: their people have such eyes.
+    making.look({ iris: 'plain', pupil: 'round' })
+    making.begin()
+    expect(ends[0]!.creatures.find((c) => c.key === 'one')!.hero!.looks).toMatchObject({ ears: 'cat', tail: 'cat-bushy', iris: 'sunburst', pupil: 'cat' })
+    const { state, ids } = prepare(ends[0]!, content, { seed: 1 })
+    expect(look(state, content, (w) => lookOf(w, ids['one']!))).toMatchObject({ ears: 'cat', tail: 'cat-bushy', iris: 'sunburst', pupil: 'cat' })
+    making.people('ancestry.tidefolk')
+    expect(making.choice.looks).toMatchObject({ ears: '', tail: '', eyes: human })
+  })
+  it('strangers of such a people have them too, always the same', () => {
+    const seen = (name: string, looks: Record<string, string> = {}) => {
+      const { state, ids } = prepare({ ...scene, creatures: [{ ...scene.creatures[0]!, hero: { ...scene.creatures[0]!.hero!, name, ancestry: 'ancestry.boiler-cats', looks } }] }, content, { seed: 1 })
+      return look(state, content, (w) => lookOf(w, ids['one']!)) as unknown as Record<string, string>
+    }
+    const names = Array.from({ length: 30 }, (_, i) => `Cat ${i}`)
+    expect(new Set(names.map((name) => seen(name)['ears']))).toEqual(new Set(['cat-folded', 'cat']))
+    expect(new Set(names.map((name) => seen(name)['pupil']))).toEqual(new Set(['cat']))
+    expect(seen('Cat 1')).toEqual(seen('Cat 1'))
+    // Whoever is described in part has the rest from their people.
+    expect(seen('Cat 1', { figure: 'figure.person-man', ears: 'cat' })).toMatchObject({ ears: 'cat', tail: 'cat-bushy', eyes: '#d9a02a', pupil: 'cat' })
+  })
   it('the Studio offers its people, creatures and things', () => {
     const things = thingsToPlace({ content, catalog: new Catalog(BASE_ASSETS), story: null, level: 1 })
     expect(things.filter((it) => it.group === 'Heroes').map((it) => it.name)).toEqual(['Ada'])
@@ -398,9 +430,10 @@ describe('its own people and looks', () => {
       { id: 'feature.x', name: 'X', kind: 'feat', glyph: 'flme' },
       { id: 'ground.x', name: 'X', look: { like: 'soott', color: 'black' } },
       { id: 'ancestry.x', name: 'X', size: 'medium', speed: 30, look: { body: { hight: 3 } } },
+      { id: 'ancestry.y', name: 'Y', size: 'medium', speed: 30, look: { choices: { ears: ['cat-foldd'] }, looks: { pupil: 'cta' } } },
     ].map((data) => ({ data }))
     const said = lookFaults(rulesContent([...definitionsOf(gameFolder(dir)), ...wrong], scripts.pack), catalog, [], paints)
-    for (const [id, meant] of [['item.x: look.held', 'sword'], ['item.x: look.pictur', 'picture'], ['item.y', 'gloves'], ['creature.x', 'figure.beast'], ['feature.x: glyph', 'flame'], ['ground.x: look.like', 'soot'], ['ancestry.x', 'height']] as const) {
+    for (const [id, meant] of [['item.x: look.held', 'sword'], ['item.x: look.pictur', 'picture'], ['item.y', 'gloves'], ['creature.x', 'figure.beast'], ['feature.x: glyph', 'flame'], ['ground.x: look.like', 'soot'], ['ancestry.x', 'height'], ['ancestry.y', 'cat-folded'], ['ancestry.y', 'cat']] as const) {
       expect(said.some((it) => it.startsWith(id) && it.includes(`did you mean "${meant}"`)), `${id} in\n${said.join('\n')}`).toBe(true)
     }
     expect(problemsWith({ id: 'hero-kind.x', name: 'X', text: 'X.', class: 'class.stoker', scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, freeScore: 'dex', skills: ['engins'] })).toContain('did you mean "engines"')

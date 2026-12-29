@@ -1,5 +1,5 @@
 // Handlers for actions and spells.
-import { canReach, climb, defineActionHandler, facesOf, mainWeapon, profile, provoke, resolveAttack, sees, space, type ActionContext, type ActionHandler } from '@fukuro/rules'
+import { canReach, climb, defineActionHandler, facesOf, mainWeapon, profile, provoke, push, resolveAttack, sees, space, type ActionContext, type ActionHandler } from '@fukuro/rules'
 import { z } from 'zod'
 import { escapes } from './general.ts'
 import { Amount, FeatureId, Lasting } from './params.ts'
@@ -25,6 +25,19 @@ export const ACTIONS: ActionHandler<any>[] = [
       if (next.length === 0) return
       const target = next.length === 1 ? next[0]! : ctx.ask({ kind: 'cleave', decider: ctx.self, prompt: 'Cleave: whom to strike next?', options: next.map((id) => ({ id, label: ctx.name(id) })) })
       resolveAttack(ctx, { attacker: ctx.self, target, slot })
+    },
+  }),
+  defineActionHandler({
+    name: 'push', doc: 'Pushes everybody who fails the save, or everybody it reaches if there is none, straight back: into fire, into a pit, over an edge. A wall and other creatures stop them. Nobody is moved who is more than one size larger. `feet` counts in squares of 5.',
+    params: z.strictObject({ feet: Amount.default(5) }),
+    refuses(ctx, target) {
+      if (!ctx.state.encounter) return null
+      if (space.sideOf(ctx, target) > space.sideOf(ctx, ctx.self) + 1) return 'too big'
+      const { path, falls } = space.pushPath(ctx, target, ctx.self, 1)
+      return path.length > 0 || falls ? null : 'cannot go back any further'
+    },
+    run(ctx) {
+      for (const id of ctx.action.save ? ctx.failed : ctx.targets) if (!ctx.creature(id).dead) push(ctx, id, ctx.self, Math.max(0, Math.floor(ctx.value(ctx.params.feet) / space.FEET)))
     },
   }),
   defineActionHandler({

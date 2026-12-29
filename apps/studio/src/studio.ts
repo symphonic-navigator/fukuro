@@ -25,7 +25,7 @@ import { Album, browserStore, type Store } from './album.ts'
 import { freeKey, placeOf } from './blocks.ts'
 import { Draft, markOf, readDraft } from './draft.ts'
 import { Editor } from './editor.ts'
-import { CREATURE_FRAME, creatureShot, FACE_FRAME, Faces, shotOf, sitterOf } from './faces.ts'
+import { CREATURE_FRAME, creatureShot, FACE_FRAME, Faces, roomFor, shotOf, sitterOf } from './faces.ts'
 import type { OpenFiles } from './open-files.ts'
 import { namesIn } from './screenplay.ts'
 import { Review } from './review.ts'
@@ -597,14 +597,16 @@ export class Studio {
     const share = Math.min(1, Math.max(0.2, 1 - (this.#cover.top + this.#cover.bottom) / uiHeight()))
     // Eyes are where the height of the hero has them.
     const taller = making.shape['height']! / 172
-    const near = `${making.near} ${share.toFixed(2)} ${taller}`
+    // Ears on top of the head need room above it.
+    const above = making.choice.looks.ears ? 1 : 0
+    const near = `${making.near} ${share.toFixed(2)} ${taller} ${above}`
     if (on?.stage === stage && on.near === near) return
     const { camera } = stage
     const first = on?.stage !== stage
     const back = first ? camera.push() : on.back
     this.#portrayed = { stage, near, back }
     const { at } = making.scene.creatures.find((c) => c.key === making.key)!
-    const [distance, eye, raise] = making.near === 'face' ? [1.25 / share, 0.95 * taller, 0.09 + (taller - 1) * 1.05] : [(3.9 * Math.max(1, taller)) / share ** 0.9, 0.78, -0.24 + (taller - 1) * 0.3]
+    const [distance, eye, raise] = making.near === 'face' ? [(1.25 + above * 0.15) / share, 0.95 * taller, 0.09 + above * 0.04 + (taller - 1) * 1.05] : [(3.9 * Math.max(1, taller)) / share ** 0.9, 0.78, -0.24 + (taller - 1) * 0.3]
     camera.setLimits({ near: distance, far: distance, pitch: Math.asin(eye / distance) })
     camera.zoom(1)
     camera.raise = raise
@@ -1070,7 +1072,7 @@ export class Studio {
     const wishes = isPainted(portrait) ? {} : portrait ?? {}
     const creature = creatureShot(figure)
     if (creature) { const src = this.faces.find(id, creature); return src ? { src, clear: true, square: true, back: wishes.back, ...(whole ? {} : { frame: CREATURE_FRAME }) } : undefined }
-    const photo = (now: number) => { const sitter = sitterOf(figure, expressionNow(wishes, { health: now }), face.grown); return sitter && { look: sitter, face: shotOf(wishes, face.grown) } }
+    const photo = (now: number) => { const sitter = sitterOf(figure, expressionNow(wishes, { health: now }), face.grown); return sitter && { look: sitter, face: shotOf(wishes, roomFor(sitter, face.grown)) } }
     const wish = photo(health)
     // Whoever is hurt in a fight looks like it at once.
     const src = wish && this.faces.find(id, wish, photo(health > 0.5 ? 0 : 1)!)
