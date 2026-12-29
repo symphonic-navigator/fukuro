@@ -3,7 +3,7 @@ import { Cap, Choice, Row } from '@fukuro/ui'
 import { useState, type ReactNode } from 'react'
 import { Controls } from '../../studio/src/gui/Controls.tsx'
 import { restart } from '../../studio/src/storage.ts'
-import { DEFAULTS, type Settings, type Studio } from '../../studio/src/studio.ts'
+import { DEFAULTS, type Settings } from '../../studio/src/studio.ts'
 import { HASTES, LIMITS } from '../../studio/src/ui/dialogs.tsx'
 import { Sheet } from './Sheet.tsx'
 import { useFullScreen, type Shown } from './Screens.tsx'
@@ -23,6 +23,8 @@ export function Options(all: Shown & { onReports: () => void }) {
   const full = useFullScreen()
   const { settings, quality, stage } = studio
   const { type } = studio.pad
+  // Before a new game begins it asks by itself.
+  const changing = studio.mode === 'play' && studio.hasLevels
   const flag = (key: Flag, name: string, note: ReactNode) => <Choice name={name} value={settings[key] ? 'Yes' : 'No'} note={note} turn={() => studio.set({ [key]: !settings[key] })} />
   const one = <K extends keyof Settings>(key: K, name: string, list: readonly (readonly [Settings[K], string])[], note?: ReactNode, first?: true) => {
     const at = Math.max(0, list.findIndex(([it]) => it === settings[key]))
@@ -48,8 +50,8 @@ export function Options(all: Shown & { onReports: () => void }) {
         {tab === 'Sound' && <>{loud('volume', 'Voices, dice', true)}{loud('music', 'Music')}<p className="g-soft">In the background the game is silent and stands still.</p></>}
         {tab === 'Game' && (
           <>
-            {studio.hasLevels && <LevelChoiceRow studio={studio} />}
-            <Choice data-first={studio.hasLevels ? undefined : ''} name="Walking speed" aria-valuenow={Math.round(settings.haste * 100)} value={`${Math.round(settings.haste * 100)} %`} data-least={settings.haste <= HASTES[0]! || undefined} data-most={settings.haste >= HASTES.at(-1)! || undefined} note="Outside of fights. With an enemy in sight, and on tiptoe, everybody walks at the usual pace." turn={(by) => studio.set({ haste: stepIn(HASTES, settings.haste, by) })} />
+            {changing && <Row data-first="" onClick={() => void studio.chooseLevel()}><span className="words"><b>Difficulty: {studio.levelName}</b><small>Of this game. Look at it, or change it</small></span></Row>}
+            <Choice data-first={changing ? undefined : ''} name="Walking speed" aria-valuenow={Math.round(settings.haste * 100)} value={`${Math.round(settings.haste * 100)} %`} data-least={settings.haste <= HASTES[0]! || undefined} data-most={settings.haste >= HASTES.at(-1)! || undefined} note="Outside of fights. With an enemy in sight, and on tiptoe, everybody walks at the usual pace." turn={(by) => studio.set({ haste: stepIn(HASTES, settings.haste, by) })} />
             {one('speed', 'Speed of everything', [[0.6, 'Slow'], [1, 'Normal'], [2, 'Fast'], [4, 'Very fast']], 'Fights, dice and the clock of the world.')}
             {one('dice', 'Dice on the table', [['mine', 'Mine'], ['all', 'All of them'], ['off', 'None']])}
             {flag('follow', 'The camera follows', 'In a fight it goes along with whoever acts.')}
@@ -90,15 +92,4 @@ function Licenses({ read }: { read: () => Promise<ArrayBuffer> }) {
       <pre aria-live="polite">{text}</pre>
     </details>
   )
-}
-/** The levels one after the other. */
-function LevelChoiceRow({ studio }: { studio: Studio }) {
-  const all = studio.levels
-  const at = all.findIndex((it) => it.id === studio.level!.level)
-  const turn = (by: 1 | -1) => {
-    const next = all[at + by]
-    const problem = next && studio.setLevel({ level: next.id })
-    if (problem) studio.say(problem, true)
-  }
-  return <Choice name="Difficulty" data-first="" value={studio.levelName} note={all[at]?.text} data-least={at <= 0 || undefined} data-most={at >= all.length - 1 || undefined} turn={turn} />
 }

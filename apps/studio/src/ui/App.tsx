@@ -12,6 +12,7 @@ import { Conflict, Files, Lacking, Leaving } from './Files.tsx'
 import { chosenIn } from '../game/making.ts'
 import { Finder } from './Finder.tsx'
 import { Editor } from '../gui/Editor.tsx'
+import { LevelsWindow } from '../gui/LevelsWindow.tsx'
 import { MapWindow } from './MapWindow.tsx'
 import { Inspector } from './Inspector.tsx'
 import { PadBar } from './PadBar.tsx'
@@ -164,6 +165,7 @@ export function App({ studio, Project, Projects, Movements, Interface, begin = n
     <div className="relative h-full overflow-hidden">
       <GameStyles css={code.css} />
       <Table key={studio.picture} studio={studio} />
+      {studio.leveling && <LevelsWindow studio={studio} page={studio.leveling} />}
       {studio.making ? <Editor studio={studio} making={studio.making} /> : screens.now ? <OnScreen studio={studio} /> : <><Hud studio={studio} />
       <header className="pointer-events-none absolute inset-x-0 top-0 z-[1] flex items-center gap-2 p-2 *:pointer-events-auto">
         <div className="panel flex min-w-0 items-center gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-3">

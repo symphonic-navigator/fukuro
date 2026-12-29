@@ -16,7 +16,7 @@ import type { Library as Movements, Uses } from '@fukuro/movement'
 import { begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelRow, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { type Difficulty } from '@fukuro/mind'
 import { faultsOfLines, openCode, type OpenCode, type Part } from '@fukuro/game'
-import { withGameSettings, type CombatWords, type Story } from '@fukuro/story'
+import { withGameSettings, type CombatWords, type Settings as StorySettings, type Story } from '@fukuro/story'
 import { moodOf, sceneView } from './game/scene-view.ts'
 import { expressionNow, isPainted, pictureNow, readCard, type Card, type Likeness } from '@fukuro/portraits'
 import type { Face, Picture } from '@fukuro/ui'
@@ -34,6 +34,7 @@ import { addChapters } from './game/book.ts'
 import { Commander } from './game/commander.ts'
 import { Desk } from './game/desk.ts'
 import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
+import { Leveling } from './game/leveling.ts'
 import { chosenIn, Making } from './game/making.ts'
 import { missingMods, missingWords } from './game/save-steps.ts'
 import { readSave, Session, withPictures, type Beginning } from './game/session.ts'
@@ -59,7 +60,7 @@ import { Closeup } from './story/closeup.ts'
 import { readRepertoire, setUses, unknownMovement } from './movements.ts'
 import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale, type TaleOptions } from './story/tale.ts'
-import { currentActor, lay, look, looksOf, modOf, type AnyCommand } from '@fukuro/rules'
+import { currentActor, lay, look, looksOf, modOf, type AnyCommand, type GameState } from '@fukuro/rules'
 import type { Dressing } from './dressing.ts'
 import type { Workshop } from './workshop.ts'
 
@@ -727,6 +728,38 @@ export class Studio {
     }
     this.#changed()
     return null
+  }
+  /** The page of the levels, while it is open. */
+  leveling: Leveling | null = null
+  /** Opens the page of the levels. Gives back what was taken, or null. Before a new game it is only chosen, in a running one it counts at once. */
+  chooseLevel(): Promise<LevelChoice | null> {
+    const start = this.level
+    if (!start || this.leveling) return Promise.resolve(null)
+    return new Promise((resolve) => {
+      this.leveling = new Leveling({
+        start, choosing: () => this.choosing(), changed: () => this.#changed(), say: (text) => this.say(text, true),
+        done: (choice) => {
+          this.leveling = null
+          if (choice) this.setLevel(choice)
+          this.#changed()
+          resolve(choice)
+        },
+      })
+      this.notice = null
+      this.#changed()
+    })
+  }
+  /** A new game: whatever a loaded one was played with is forgotten. */
+  forgetLevel(): void { this.level = startLevel(content, game.difficulty) }
+  /** The settings without any level. */
+  usualSettings(): StorySettings { return this.#storyFor(this.mode === 'play' ? this.told : this.editor.scene.story).content.ownSettings }
+  /** Those who can show what a level does: the party, or whoever will be in it. */
+  shownWith(): { state: GameState; heroes: string[] } {
+    const playing = this.mode === 'play' && this.session
+    const { state, ids } = playing ? { state: playing.snapshot.state, ids: playing.ids } : this.editor.prepared
+    const first = this.desk?.selected
+    const heroes = [...(playing && first ? [first] : []), ...(playing && this.desk ? this.desk.party : []), ...Object.values(ids).filter((id) => state.creatures[id]?.side === 'heroes' && state.creatures[id]?.ancestry !== null)]
+    return { state, heroes: [...new Set(heroes)] }
   }
   get levelName(): string { return levelName(content, this.level) }
   /** Brings the running game under its level. In the middle of a blow or a question it waits for the end of it. */

@@ -12,6 +12,7 @@ import { beastOf } from './beast.ts'
 import { gearOf } from './gear.ts'
 import { groundsPageOf } from './grounds.ts'
 import { preparationsOf, readyOf } from './preparing.ts'
+import { levelsSheet } from './levels.ts'
 import { reactionsSheet } from './reactions.ts'
 import { heroPageOf } from './hero.ts'
 import { bannerOf, barOf, facesOf, logOf, newsOf, questOf, turnsOf } from './screen.ts'
@@ -94,6 +95,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
   preparations: preparationsOf,
   ready: readyOf,
   reactions: reactionsSheet,
+  difficulty: levelsSheet,
   bestiary({ desk, session }) {
     const { bestiary } = desk!
     const { shown } = session!.snapshot
