@@ -222,7 +222,7 @@ function Spots({ studio, tale }: { studio: Studio; tale: Tale }) {
   )
 }
 /** How a fight ended that was only a part of the story. After a victory the story goes on by itself, and a banner says so. */
-export function TaleEnding({ tale }: { tale: Tale }) {
+export function TaleEnding({ studio, tale }: { studio: Studio; tale: Tale }) {
   if (tale.outcome !== 'lost') return null
   return (
     <Frame kind="big" data-pad="ending" className="g-ask">
@@ -231,6 +231,12 @@ export function TaleEnding({ tale }: { tale: Tale }) {
         <Plank data-first onClick={() => void tale.again()}>Fight again</Plank>
         <Plank onClick={() => void tale.back()}>Back to before the fight</Plank>
         {tale.mayLose && <Plank onClick={() => void tale.goOn()}>Live with it</Plank>}
+      </div>
+      {/* To find out why, and to change something about it. */}
+      <div className="g-acts">
+        <button type="button" className="btn" aria-pressed={studio.side === 'log'} onClick={() => studio.showSide(studio.side === 'log' ? null : 'log')}>What happened</button>
+        {studio.hasLevels && <button type="button" className="btn" onClick={() => void studio.chooseLevel()}>Difficulty: {studio.levelName}</button>}
+        {studio.menu && <button type="button" className="btn" onClick={() => studio.menu!.saves()}>Load a save</button>}
       </div>
     </Frame>
   )

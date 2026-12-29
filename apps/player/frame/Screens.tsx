@@ -50,6 +50,8 @@ export function Screens(all: Shown) {
           <button className="btn menu-button" onClick={() => player.toggle()} title="Menu (Escape)" aria-label="Menu" data-pad="menu" data-ui-skip><i /><i /><i /></button>
         </div>
       )}
+      {/* A new key begins the little film anew. */}
+      {player.playing && player.kept > 0 && <span key={player.kept} className="kept-sign" role="status">Saved</span>}
       {screens.now && <ScreenView screens={screens} calls={calls} />}
       {studio.making && <Editor studio={studio} making={studio.making} />}
       {page === 'title' && !screens.now && !studio.making && !studio.leveling && <Title {...all} onReports={showReports} />}
@@ -112,6 +114,7 @@ function Title({ studio, player, around, game, onReports }: Shown & { onReports:
   )
 }
 function Pause({ studio, player }: Shown) {
+  const quick = player.saves.find((it) => it.kind === 'quick')
   const full = useFullScreen()
   const line = (name: string, act: () => void, note?: string, first?: true) => <Row data-first={first ? '' : undefined} onClick={act}><span className="words"><b>{name}</b>{note && <small>{note}</small>}</span></Row>
   return (
@@ -119,6 +122,8 @@ function Pause({ studio, player }: Shown) {
       <nav className="g-menu-rows" data-large>
         {line('Go on', () => player.back(), undefined, true)}
         {line('Save and load', () => player.open('saves'))}
+        {line('Quick save', () => { player.back(); void player.quickSave() }, 'F5')}
+        {quick && line('Quick load', () => player.quickLoad(), `F9. ${quick.place}, ${when(quick.at)}`)}
         {line('Options', () => player.open('options'))}
         {full && line(full.on ? 'Leave full screen' : 'Full screen', full.turn)}
         {line('Back to the title', () => void player.leave(), 'Saves by itself')}

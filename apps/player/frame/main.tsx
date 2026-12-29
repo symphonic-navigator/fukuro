@@ -78,7 +78,7 @@ function closeExtra(): boolean {
   ;(top as HTMLDialogElement).close()
   return true
 }
-studio.menu = { get showing() { return player.pages.length > 0 || own.showing }, toggle: () => player.toggle(), back: () => (closeExtra() ? undefined : studio.leveling ? studio.leveling.leave() : studio.making ? studio.making.cancel() : own.showing && player.pages.length <= 1 ? own.back() : player.back()) }
+studio.menu = { get showing() { return player.pages.length > 0 || own.showing }, toggle: () => player.toggle(), saves: () => player.open('saves'), back: () => (closeExtra() ? undefined : studio.leveling ? studio.leveling.leave() : studio.making ? studio.making.cancel() : own.showing && player.pages.length <= 1 ? own.back() : player.back()) }
 
 const fit = ({ top, right, bottom, left }: Insets) => { for (const [side, n] of Object.entries({ top, right, bottom, left })) document.documentElement.style.setProperty(`--inset-${side}`, `calc(${n}px / var(--ui-scale, 1))`) }
 fit(start.insets)

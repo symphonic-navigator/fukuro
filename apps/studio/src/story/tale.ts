@@ -319,6 +319,8 @@ export class Tale {
     this.game = { ...this.game, world: { ...this.game.world, begins: beginsAt(scene, content) } }
     // The state of a saved fight knows nothing of the story.
     if (this.fighting) session.adopt(sameAround(session.real.state, this.game.world.game))
+    // Saved during a fight, but as it was before: then the fight has not begun.
+    else if (saved && session.real.state.encounter) session.adopt(this.game.world.game)
     Object.assign(session.ids, this.game.world.ids)
     this.#told = this.#seen = this.game.story.log.at(-1)?.n ?? 0
     this.#leant = this.#leanings()
@@ -2436,6 +2438,8 @@ export class Tale {
   // ---- saving ----
 
   /** Of an open conversation or a sequence, its beginning is saved: it has not happened yet. */
+  /** `before`: how it was before the fight that is going on, or null if there is none. */
+  saveBefore(): SavedTale | null { return this.fighting && this.#calm ? { story: this.story.save(this.#calm), fighting: false, calm: null } : null }
   save(): SavedTale {
     if (this.#showing) return { story: this.story.save(this.#showing.before), fighting: false, calm: null }
     if (!this.talk) this.#sync()
