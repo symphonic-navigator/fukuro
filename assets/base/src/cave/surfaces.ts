@@ -1,5 +1,5 @@
 // How the cave looks: wet rock, glowing fungi, wood and water.
-import { Color, CustomBlending, DataTexture, DataUtils, DoubleSide, HalfFloatType, LinearFilter, MeshBasicNodeMaterial, MeshStandardNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, Vector3, type Node, type Object3D, type RenderTarget } from 'three/webgpu'
+import { BackSide, Color, CustomBlending, DataTexture, DataUtils, DoubleSide, HalfFloatType, LinearFilter, MeshBasicNodeMaterial, MeshStandardNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, Vector3, type Node, type Object3D, type RenderTarget } from 'three/webgpu'
 import {
   abs, attribute, bool, cameraPosition, cameraViewMatrix, cameraWorldMatrix, cos, dot, exp, float, frontFacing, length, max, min, mix, normalize, normalWorldGeometry, positionWorld, pow, reflector, screenUV, select, sin, smoothstep,
   sqrt, texture, time, uniform, vec2, vec3, vec4, viewportSharedTexture,
@@ -61,7 +61,7 @@ const baked = (n: V3, plain: V3): V3 => {
 export function rockMaterial(options: { fine: boolean; hollow: boolean; lean: boolean; part?: Part }): MeshStandardNodeMaterial {
   const { lean, part = 'rock' } = options
   const { rock, gravel } = caveTextures()
-  const plain = normalWorldGeometry.mul(select(frontFacing, float(1), float(-1))) as V3
+  const plain = normalWorldGeometry as unknown as V3
   const floor = texture(gravel, here.xz.mul(0.21)) as V4
   const earth = mix(vec3(0.05, 0.045, 0.042), vec3(0.27, 0.25, 0.225), smoothstep(0.2, 0.85, floor.z)).mul(floor.w.mul(0.5).add(0.72)) as V3
   const wetness = (extra: F) => float(1).sub(smoothstep(0.05, 0.75, here.y.add(floor.z.sub(0.5).mul(0.5)).add(extra))) as F
@@ -88,11 +88,10 @@ export function rockMaterial(options: { fine: boolean; hollow: boolean; lean: bo
   const rough = mix(mix(dry, float(0.33), wet), float(0.07), puddle)
   // The cut edge fades to black, and so does everything high up in the reflection.
   const edge = select(mirrored, mix(float(1), float(0.3), smoothstep(4, 9.5, here.y)), float(1).sub(smoothstep(cutAt.sub(mix(float(0.7), float(5.5), smoothstep(3, 8.5, cutAt))), cutAt.sub(0.1), here.y)))
-  const seen = options.hollow && part === 'rock' ? edge.mul(select(frontFacing, float(1), float(0))) : edge
-  let color = base.mul(mix(float(1), float(0.42), max(wet, puddle))).mul(seen) as V3
+  let color = base.mul(mix(float(1), float(0.42), max(wet, puddle))).mul(edge) as V3
   if (lean) color = color.mul(soaked) as V3
 
-  const material = new MeshStandardNodeMaterial({ side: options.hollow && part === 'rock' ? DoubleSide : 0 })
+  const material = new MeshStandardNodeMaterial()
   // The dry floor is out of reach for the nets of light; on weak chips so are the walls.
   const net = part === 'floor' || (lean && part === 'rock') ? null : caustics(plain)
   const bright = net ? net.mul(5).add(1) : float(1)
@@ -111,6 +110,12 @@ export function rockMaterial(options: { fine: boolean; hollow: boolean; lean: bo
     material.maskNode = here.y.lessThan(cutAt)
     material.maskShadowNode = bool(true)
   }
+  return material
+}
+/** The outside of the cave, which is black. Drawn on its own, because the chip would work out all of the rock for it, only to throw that away. */
+export function outsideMaterial(): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial({ color: 0, side: BackSide })
+  material.maskNode = here.y.lessThan(cutAt)
   return material
 }
 export function woodMaterial(lean: boolean): MeshStandardNodeMaterial {
