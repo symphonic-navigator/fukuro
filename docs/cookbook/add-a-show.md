@@ -50,6 +50,7 @@ Use this for something that runs beside the game without changing it: fire to mu
    | `sound(file)`, `audio` | A file from `code/files`; or sounds worked out on the spot |
    | `music.take(track, options)` | Plays a track instead of the music of the scene |
    | `look(name)` | [Another look](add-a-look.md) for the whole picture |
+   | `edge(color, strength)`, `banner(title, { sub, seconds })` | A color around the edge of the picture, and large words across it: [frame-a-fight.md](frame-a-fight.md) |
    | `with`, `preview`, `quality`, `calm`, `ran` | Parameters; whether somebody only tries it out; what the player has set; seconds it had run before the picture had to be built anew |
 
 4. For something on the beat, say where the beats of the recording are, in `tempos` of `code/index.ts`, or when you take the track. A `loop` in whole bars goes round without a seam:

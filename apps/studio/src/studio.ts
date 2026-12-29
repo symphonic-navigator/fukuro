@@ -16,7 +16,7 @@ import type { Library as Movements, Uses } from '@fukuro/movement'
 import { begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelRow, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { type Difficulty } from '@fukuro/mind'
 import { faultsOfLines, openCode, type OpenCode, type Part } from '@fukuro/game'
-import { withGameSettings, type Settings as StorySettings, type Story } from '@fukuro/story'
+import { withGameSettings, type CombatWords, type Settings as StorySettings, type Story } from '@fukuro/story'
 import { moodOf, sceneView } from './game/scene-view.ts'
 import { expressionNow, isPainted, pictureNow, readCard, type Card, type Likeness } from '@fukuro/portraits'
 import type { Face, Picture } from '@fukuro/ui'
@@ -299,7 +299,7 @@ export class Studio {
   conflict: string | null = null
   constructor({ notes = pageStore, about }: { notes?: Notes; about?(): Record<string, unknown> } = {}) {
     this.recorder = new Recorder({ store: notes, id: PAGE, now: () => performance.now(), date: () => new Date(), about: () => ({ ...this.#about(), ...about?.() }), game: () => this.#opened()?.text ?? null })
-    this.backstage = new Backstage(this, content, code, Object.assign({}, ...gameCode.map((it) => it.files)))
+    this.backstage = new Backstage(this, content, code, Object.assign({}, ...gameCode.map((it) => it.files)), scripts.combat)
     addChapters(this.parts, (id) => this.backstage.mayOpen(id))
     this.editor.whole = this.#whole
     this.editor.subscribe(() => {
@@ -818,7 +818,7 @@ export class Studio {
     const story = told && this.#storyFor()
     if (story) {
       this.tale = new Tale({
-        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1800, ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), tell: (lines) => this.teller.tell(lines), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#changed() },
+        story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), tell: (lines) => this.teller.tell(lines), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#changed() },
         screen: {
           setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
@@ -918,6 +918,8 @@ export class Studio {
   walks(scene: Scene): boolean { return scene.begins === 'walking' || this.hasStory(scene) }
   hasStory(scene: Scene): boolean { return this.storyOf(scene) !== null }
   /** Without a story of its own, a scene has one in which nothing happens. So there is only one way to walk around. */
+  /** How fights look here, as the settings say it. */
+  get combatWords(): CombatWords { return this.#storyFor().content.settings.combat }
   #storyFor(told = this.told): Story<StoryWorld> {
     const story = this.storyNamed(told) ?? (this.#plain ??= openStory(content, { definitions: withGameSettings([], game.settings) }))
     // Stories are opened once and stay open, so the level is laid above whichever is played now.

@@ -4,7 +4,7 @@ import { gameOf, type FightScript, type FightView, type MusicMoment, type MusicS
 import { closest, defineActionHandler, defineHandler, defineReaction, layNames, MOMENTS, type ActionContext, type AnyHandler, type ContentPack, type Cover, type HandlerContext, type Moment, type Moments, type Offer, type ReactionContext as RulesReaction, type Telling } from '@fukuro/rules'
 import type { AnyHook, ChosenContext, HookReader, OptionsContext, PreflightContext, ReactionContext, StockContext, VerdictInput } from '@fukuro/story'
 import { z } from 'zod'
-import type { LineScene, LineScript, LineValue } from './contract.ts'
+import type { CombatLook, CombatScene, CombatScript, LineScene, LineScript, LineValue } from './contract.ts'
 
 type Orders = ReturnType<FightScript['orders']>
 type ValueOf<K extends ParamKind> = K extends 'number' ? number : K extends 'yes-no' ? boolean : string
@@ -27,7 +27,7 @@ type Contexts<P> = { options: OptionsContext<P>; chosen: ChosenContext<P>; react
 
 /** Where a script goes. */
 type Made =
-  | { to: 'handlers'; it: AnyHandler } | { to: 'hooks'; it: AnyHook } | { to: 'fights'; it: FightScript } | { to: 'music'; it: MusicScript } | { to: 'lines'; it: LineScript }
+  | { to: 'handlers'; it: AnyHandler } | { to: 'hooks'; it: AnyHook } | { to: 'fights'; it: FightScript } | { to: 'music'; it: MusicScript } | { to: 'lines'; it: LineScript } | { to: 'combat'; it: CombatScript }
 export interface Script { name: string; at: string; doc: string; made: Made }
 
 const isSchema = (params: Wanted): params is z.ZodType => params instanceof z.ZodType
@@ -39,7 +39,7 @@ const listOf = (name: string, params: Wanted = {}): Params => {
   return params
 }
 
-const near = (at: string): string => { const like = closest(at, [...Object.keys(MOMENTS), ...STORY, 'action', 'fight', 'music', 'line']); return like ? ` Did you mean "${like}"?` : '' }
+const near = (at: string): string => { const like = closest(at, [...Object.keys(MOMENTS), ...STORY, 'action', 'fight', 'music', 'line', 'combat']); return like ? ` Did you mean "${like}"?` : '' }
 
 /** Runs when an action or a spell works, after its building blocks: `handler:` of an action. */
 export function defineScript<const P extends Wanted = {}>(script: Base<'action', P> & { run(ctx: InRules<ActionContext<Given<P>>>): void }): Script
@@ -49,6 +49,8 @@ export function defineScript<const P extends Params = {}>(script: Base<'fight', 
 export function defineScript<const P extends MusicScript['params'] = {}>(script: Base<'music', P> & { run(ctx: Omit<MusicMoment, 'params'> & { readonly params: Given<P> }): string | null }): Script
 /** Gives the value of a line on a page: interface/lines.yaml. */
 export function defineScript<const P extends Params = {}>(script: Base<'line', P> & { run(ctx: Omit<LineScene, 'params'> & { readonly params: Given<P> }): LineValue }): Script
+/** Has a say in what the player sees when a fight begins, goes on and ends. Nobody names it: it runs in every fight. docs/cookbook/frame-a-fight.md */
+export function defineScript(script: Omit<Base<'combat', never>, 'params'> & { run(ctx: CombatScene): Partial<CombatLook> | null }): Script
 /** Story hooks: `hook:` in a story. */
 export function defineScript<const P extends Wanted = {}>(script: StoryBase<'preflight', P> & { run(ctx: InStory<PreflightContext<Given<P>>>): VerdictInput }): Script
 export function defineScript<const At extends Exclude<(typeof STORY)[number], 'preflight'>, const P extends Wanted = {}>(script: StoryBase<At, P> & { run(ctx: InStory<Contexts<Given<P>>[At]>): void }): Script
@@ -65,6 +67,7 @@ export function defineScript(script: StoryBase<string | readonly string[], Wante
     if (at === 'fight') return { to: 'fights', it: { name, doc, params: listOf(name, params), orders: ({ with: given, ...view }) => run({ ...view, params: given, game: gameOf(view.w, view.me) }) } }
     if (at === 'music') return { to: 'music', it: { name, doc, params: listOf(name, params) as MusicScript['params'], run } }
     if (at === 'line') return { to: 'lines', it: { name, doc, params: listOf(name, params), value: run } }
+    if (at === 'combat') return { to: 'combat', it: { name, doc, look: run } }
     if ((STORY as readonly unknown[]).includes(at)) {
       return { to: 'hooks', it: { name, at, doc, params: schemaOf(params), reads, writes, run: (ctx: HookReader<unknown>) => run({ ...ctx, game: { test: ctx.test, state: ctx.state, held: ctx.held, name: ctx.name } satisfies HookGame }) } as unknown as AnyHook }
     }
@@ -87,6 +90,7 @@ export interface OpenScripts {
   fights: FightScript[]
   music: MusicScript[]
   lines: LineScript[]
+  combat: CombatScript[]
   all: Script[]
   covers: Cover[]
   problems: string[]
@@ -110,7 +114,7 @@ export function openScripts(layers: readonly { layer: string; scripts: unknown }
   const [handlers, fights] = [only('handlers'), only('fights')]
   return {
     pack: { name: 'scripts', definitions: [], handlers, ...(handlers.length + fights.length > 0 ? { outside: true } : {}) },
-    hooks: only('hooks'), fights, music: only('music'), lines: only('lines'), all, covers: laid.covers, problems: [...problems, ...laid.faults],
+    hooks: only('hooks'), fights, music: only('music'), lines: only('lines'), combat: only('combat'), all, covers: laid.covers, problems: [...problems, ...laid.faults],
   }
 }
 export const NO_SCRIPTS: OpenScripts = openScripts([])

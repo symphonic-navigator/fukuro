@@ -52,6 +52,8 @@ export function turnsOf(lines: readonly Said[]): [Said, ...Said[]][] {
   }
   return turns
 }
+/** How a fight ends that the story goes on after by itself. */
+type Ending = 'won' | 'fled' | 'parted'
 /** What has happened, without plain words and refusals. */
 export type News = Message
 export type Aim =
@@ -117,6 +119,10 @@ export interface TaleOptions {
   haste?: () => number
   /** How long a won fight stays on the screen before the story goes on by itself, in milliseconds. Without it somebody calls goOn(). */
   linger?: number
+  /** What the player reads when a fight is over. Null: nothing. */
+  ending?: (outcome: Ending, rounds: number) => { title: string; sub: string } | null
+  /** Shows it, unless the story goes on with a conversation: then it stands there. */
+  ended?: (outcome: Ending, words: { title: string; sub: string }) => void
   /** Looks for long ways somewhere else, so that the picture doesn't wait. Without it they are found here. */
   ways?: FindsWays
   /** For new dice after a lost fight. */
@@ -1416,7 +1422,13 @@ export class Tale {
     this.#reached = this.#count
     return first
   }
-  #say(line: Omit<Said, 'id'>): void { this.lines = [...this.lines, { ...line, id: ++this.#count }] }
+  /** The fight that has just ended, until the player has read of it. */
+  #closing: string | null = null
+  #say(line: Omit<Said, 'id'>): void {
+    const before = this.#closing === null ? [] : [{ who: null, name: '', text: this.#closing, kind: 'aside' as const, id: ++this.#count }]
+    this.#closing = null
+    this.lines = [...this.lines, ...before, { ...line, id: ++this.#count }]
+  }
   async #take(step: Step<World>): Promise<void> {
     const { screen, changed } = this.#o
     if (step.status === 'rejected') return this.#complain(step.because)
@@ -1781,11 +1793,20 @@ export class Tale {
     const before = injured(this.session.real.state)
     const now = injured(ended.game).filter((id) => !before.includes(id))
     if (now.length > 0) this.#add('injury', 'Injured until the next rest', now.map((id) => this.nameOf(id)).join(', '))
+    const { outcome } = this
+    const words = outcome === 'lost' ? null : this.#o.ending?.(outcome, this.session.real.state.encounter?.round ?? 0) ?? null
+    const text = words && [words.title, words.sub].filter(Boolean).join('. ')
+    if (text) this.session.write({ tone: 'turn', kind: 'message', text, details: [] })
     this.fighting = false
     this.outcome = null
     this.#entry = null
     this.#shown = this.#shown.filter((id) => ended.places[id])
+    this.#closing = text && `${text}.`
     await this.#report(events, { ...ended, game: world.game })
+    // Somebody has begun to talk, and it stands in what was said.
+    if (this.#closing === null || !words || this.#closed) return
+    this.#closing = null
+    if (!this.fighting && !this.talk && !this.asking) this.#o.ended?.(outcome as Ending, words)
   }
   /** The same fight with other dice. */
   async again(): Promise<void> {
@@ -1806,6 +1827,7 @@ export class Tale {
     this.fighting = false
     this.outcome = null
     this.lines = []
+    this.#closing = null
     this.session.put(this.game.world.game)
     this.#show(true)
     this.#o.changed()

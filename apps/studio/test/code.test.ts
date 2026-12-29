@@ -97,6 +97,7 @@ describe('the fire show', () => {
     const show = fireShow({ version: 1, has: () => false, file: async () => new ArrayBuffer(0) })
     let stage!: ShowStage
     const shows = new Shows([{ ...show, run: (it) => { stage = it; return show.run(it) } }], {
+      banner() {},
       guest: () => { const guest: Guest = new Guest({ left: () => guests.splice(guests.indexOf(guest), 1), lights: () => true }); guests.push(guest); return guest },
       quality: () => 'low', scene: () => SceneSchema.parse({ name: 'Hall', size: [24, 20], props: [{ asset: 'prop.fire-pillar', at: [5, 5] }] }),
       camera: () => null, place: () => ({ x: 12, y: 8, height: 0 }), audio: async () => null, track: () => null, file: () => null, playing: () => null, tempos: {}, calm: () => false, changed: () => {},

@@ -1,10 +1,11 @@
 // The Studio as a host for the code of a game: what shows see and hear here, and which of them run.
 import { bytesOf } from '@fukuro/assets-heroes'
 import { beginsAt, hourOf, isOn, middleOf, prepare, SILENCE, type Scene } from '@fukuro/crpg'
-import { Calls, linesAt, Screens, Shows, type LineOnPage, type Part, type ScreenHost, type Clock, type Effect, type GameView, type OpenCode, type Person, type Wanted } from '@fukuro/game'
+import { Calls, linesAt, Screens, Shows, type LineOnPage, type Part, type ScreenHost, type Clock, type CombatScript, type Effect, type GameView, type OpenCode, type Person, type Wanted } from '@fukuro/game'
 import type { Cue } from '@fukuro/render'
 import { currentActor, look, type Content, type GameState } from '@fukuro/rules'
 import { hasTrack, trackBytes } from '../recordings.ts'
+import { Combat, type Moment } from './combat.ts'
 import { mainMusic, soundForShows } from '../sound.ts'
 import type { Studio } from '../studio.ts'
 
@@ -27,6 +28,7 @@ export class Backstage {
   readonly code: OpenCode
   readonly calls: Calls
   readonly shows: Shows
+  readonly combat: Combat
   readonly screens: Screens
   /** Who does what a screen asks for, in a finished game. In the Studio most of it does not exist. */
   hands: Pick<ScreenHost, 'can' | 'do' | 'over'> | null = null
@@ -45,7 +47,7 @@ export class Backstage {
   #camera: (() => void) | null = null
   #screen: string | null = null
 
-  constructor(studio: Studio, content: Content, code: OpenCode, files: Readonly<Record<string, () => Promise<string>>>) {
+  constructor(studio: Studio, content: Content, code: OpenCode, files: Readonly<Record<string, () => Promise<string>>>, combat: readonly CombatScript[] = []) {
     this.#studio = studio
     this.#content = content
     this.code = code
@@ -53,11 +55,13 @@ export class Backstage {
       studio.recorder.error(error, name)
       queueMicrotask(() => studio.say(text, true))
     })
+    this.combat = new Combat(combat, this.calls)
     this.shows = new Shows(code.shows, {
       guest: () => studio.stage?.guest() ?? null, quality: () => studio.stage?.art ?? 'high', scene: () => this.scene, camera: () => studio.stage?.camera ?? null,
       place: (name) => this.#place(name),
       audio: () => soundForShows(), track: (name) => (hasTrack(name) ? trackBytes(name) : null),
       file: (name) => (Object.hasOwn(files, name) ? files[name]!().then(bytesOf) : null),
+      banner: (title, { sub, seconds }) => { this.combat.pop('show', title, sub, seconds); this.#soon() },
       playing: mainMusic, tempos: code.tempos, calm: () => matchMedia('(prefers-reduced-motion: reduce)').matches, changed: () => this.#soon(),
     }, this.calls)
     this.screens = new Screens(code.screens, {
@@ -157,6 +161,18 @@ export class Backstage {
         : mode === 'play' && session ? session.scene.shows.map((it, i) => ({ it, key: String(i) })).filter(({ it }) => isOn(it, view.mode, view.state)).map(({ it, key }) => ({ key, show: it.show, with: it.with })) : []
     if (wanted.length > 0 || this.shows.names.length > 0) this.shows.follow(wanted, view, trying !== null || now !== null)
     else this.shows.close()
+    const playing = mode === 'play' && !now ? session : null
+    const banner = this.combat.follow(playing, playing && this.#moment(view))
+    if (banner) session!.write({ tone: 'turn', kind: 'message', text: [banner.title, banner.sub].filter(Boolean).join('. '), details: [] })
+  }
+  #moment(view: GameView): Moment {
+    const { session } = this.#studio
+    return { view, words: { ...this.#studio.combatWords, ...session!.scene.combat }, surprise: session!.snapshot.shown.encounter?.surprise ?? false, edge: this.shows.edge }
+  }
+  /** A fight has ended well enough. Null: the game says nothing about it. */
+  ending(outcome: 'won' | 'fled' | 'parted', rounds: number): { title: string; sub: string } | null {
+    const { title, sub } = this.combat.look(outcome, this.#moment(this.view()), rounds)
+    return title ? { title, sub } : null
   }
   cue(cue: Cue): void { this.shows.cue(cue) }
   /** Tries a show out. The same one again, or null: enough. */
