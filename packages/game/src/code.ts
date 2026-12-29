@@ -4,8 +4,8 @@ import { ENGINE_VERSION, PAGE_IDS, WHEEL_IDS, WINDOW_IDS, type Part, type CodeOf
 import { LOOKS } from './looks/index.ts'
 
 export type OpenCode = Required<GameCode> & { problems: string[] }
-const PARTS = ['assets', 'shows', 'panels', 'looks', 'screens', 'parts', 'lines', 'fights', 'tempos', 'css'] as const
-const EMPTY: Required<GameCode> = { assets: [], shows: [], panels: [], looks: [], screens: [], parts: [], lines: [], fights: [], tempos: {}, css: '' }
+const PARTS = ['assets', 'shows', 'panels', 'looks', 'grounds', 'screens', 'parts', 'lines', 'fights', 'tempos', 'css'] as const
+const EMPTY: Required<GameCode> = { assets: [], shows: [], panels: [], looks: [], grounds: [], screens: [], parts: [], lines: [], fights: [], tempos: {}, css: '' }
 /** Something of ours that a part can take the place of. */
 const isOurs = (id: string) => [...PAGE_IDS, ...WINDOW_IDS].some((it) => it === id)
 /** Never throws. Code that cannot run counts as none. `below`: the code this one lies on, and the mod this one belongs to, if it is one. The upper one wins at the same name. */
@@ -36,7 +36,7 @@ export function openCode(make: unknown, files: Pick<Engine, 'file' | 'has'> = { 
   /** A part remembers the one it covers. That one shows if this one breaks. */
   const parts = (own.parts as readonly Part[]).map((part) => { const covered = (under.parts as readonly Part[]).find((it) => it.id === part.id); return covered ? { ...(covered.page ? { page: covered.page } : {}), ...part, below: covered } : part })
   const open: OpenCode = {
-    assets: over('assets', own.assets, under.assets), shows: over('shows', own.shows, under.shows), panels: over('panels', own.panels, under.panels), looks: over('looks', own.looks, under.looks), screens: over('screens', own.screens, under.screens),
+    assets: over('assets', own.assets, under.assets), shows: over('shows', own.shows, under.shows), panels: over('panels', own.panels, under.panels), looks: over('looks', own.looks, under.looks), grounds: over('grounds', own.grounds, under.grounds), screens: over('screens', own.screens, under.screens),
     parts: over('parts', parts, under.parts as readonly Part[]) as OpenCode['parts'], lines: over('lines', own.lines, under.lines), fights: over('fights', own.fights, under.fights),
     tempos: { ...under.tempos, ...own.tempos }, css: [under.css, own.css].filter(Boolean).join('\n'), problems,
   }

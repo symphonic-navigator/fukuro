@@ -8,6 +8,9 @@ import { act, begin, beginsAt, coins, groundOf, holdsNow, mayPrepare, playOut, p
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
 import type { OpenScripts } from '@fukuro/game/scripts'
+import { openCode } from '@fukuro/game'
+import ownCode from './other-game/code/index.ts'
+import { groundsOf } from '../src/game/grounds.ts'
 import { groundWords, harmfulSquares, addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
@@ -236,6 +239,7 @@ describe('its own ground between the fights', () => {
   })
 })
 
+const paints = openCode(ownCode).grounds
 describe('its own people and looks', () => {
   it('"New game" offers its own way to begin, and nothing of the engine', () => {
     const chosen = { ...scene, creatures: scene.creatures.map((c) => (c.key === 'one' ? { ...c, chosen: true } : c)) }
@@ -264,18 +268,27 @@ describe('its own people and looks', () => {
     expect(look(state, content, (w) => lookOf(w, ids['one']!))).toMatchObject({ asset: 'figure.person-woman', clothes: 'leather', hair: '#8a3b1c' })
     expect(look(state, content, (w) => lookOf(w, ids['hound']!))).toMatchObject({ asset: 'figure.beast', fur: '#2b2624' })
   })
+  it('paints its own ground, and the smear of the engine is for whatever says nothing', () => {
+    expect([openCode(ownCode).problems, paints.map((it) => it.name)]).toEqual([[], ['soot']])
+    const begun = begin(scene, prepare(scene, content, { seed: 1 }), content, () => ({ blocks: 'none', x: 0, y: 0 }))
+    if (!begun.ok) throw new Error(begun.reason)
+    const dusty = change(begun.state, content, (w) => { w.ground.lay('ground.scalding-cloud', ['3,9']); w.ground.lay('ground.coal-dust', ['1,9', '2,9']) }).state
+    // What hangs in the air is painted last.
+    expect(groundsOf(dusty, content)).toEqual({ zones: [], views: [{ look: 'soot', color: '#1a1a1c', squares: ['1,9', '2,9'] }, { look: 'steam', color: '#e8c9a0', squares: ['3,9'] }] })
+  })
   it('a word that nobody can draw is said, with the one that was meant', () => {
     const catalog = new Catalog(BASE_ASSETS)
-    expect(lookFaults(content, catalog)).toEqual([])
+    expect(lookFaults(content, catalog, [], paints)).toEqual([])
     const wrong = [
       { id: 'item.x', name: 'X', slot: 'weapon', weapon: { training: 'simple', hands: 'one', damage: '1d4', types: ['steam'], crit: [20, 2] }, look: { held: 'swrd', pictur: 'gloves' } },
       { id: 'item.y', name: 'Y', slot: 'none', look: { picture: 'glovs' } },
       { id: 'creature.x', under: 'creature.soot-hound', name: 'X', look: { asset: 'figure.beest' } },
       { id: 'feature.x', name: 'X', kind: 'feat', glyph: 'flme' },
+      { id: 'ground.x', name: 'X', look: { like: 'soott', color: 'black' } },
       { id: 'ancestry.x', name: 'X', size: 'medium', speed: 30, look: { body: { hight: 3 } } },
     ].map((data) => ({ data }))
-    const said = lookFaults(rulesContent([...definitionsOf(gameFolder(dir)), ...wrong], scripts.pack), catalog)
-    for (const [id, meant] of [['item.x: look.held', 'sword'], ['item.x: look.pictur', 'picture'], ['item.y', 'gloves'], ['creature.x', 'figure.beast'], ['feature.x: glyph', 'flame'], ['ancestry.x', 'height']] as const) {
+    const said = lookFaults(rulesContent([...definitionsOf(gameFolder(dir)), ...wrong], scripts.pack), catalog, [], paints)
+    for (const [id, meant] of [['item.x: look.held', 'sword'], ['item.x: look.pictur', 'picture'], ['item.y', 'gloves'], ['creature.x', 'figure.beast'], ['feature.x: glyph', 'flame'], ['ground.x: look.like', 'soot'], ['ancestry.x', 'height']] as const) {
       expect(said.some((it) => it.startsWith(id) && it.includes(`did you mean "${meant}"`)), `${id} in\n${said.join('\n')}`).toBe(true)
     }
     expect(problemsWith({ id: 'hero-kind.x', name: 'X', text: 'X.', class: 'class.stoker', scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, freeScore: 'dex', skills: ['engins'] })).toContain('did you mean "engines"')

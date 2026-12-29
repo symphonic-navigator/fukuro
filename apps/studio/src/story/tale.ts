@@ -18,6 +18,7 @@ import type { FindsWays } from '../game/minds.ts'
 import { withArranged, type Session } from '../game/session.ts'
 import { Readying } from './ready.ts'
 import { Strike } from './strike.ts'
+import { groundsOf } from '../game/grounds.ts'
 import { Showing, type Moving, type SequenceCamera } from './showing.ts'
 import { Atlas, marksOf, type MapMark } from './atlas.ts'
 import { Counter, inWords, type Beside } from './goods.ts'
@@ -552,17 +553,19 @@ export class Tale {
   /** Is it somebody of the story? */
   #isKnown(id: string): boolean { return characterOf(this.game.world, id) !== id }
   /** Webs and the like that lie on the ground. */
-  #lying(): Pick<Overlays, 'raised'> & { zone: string[] } {
-    const zone = Object.values(this.now.world.game.zones).flatMap((z) => z.squares)
-    if (zone.length === 0) return { zone }
+  #lying(): Pick<Overlays, 'raised' | 'ground'> & { zone: string[] } {
+    const { views: ground, zones: zone } = groundsOf(this.now.world.game, this.deps.content)
+    const all = [...zone, ...ground.flatMap((it) => it.squares)]
+    if (all.length === 0) return { zone }
     const { heights = {} } = squaresWith(this.deps.ground, this.now.world.objects).map
-    return { zone, raised: Object.fromEntries(zone.filter((s) => heights[s]).map((s) => [s, heights[s]!])) }
+    return { zone, ground, raised: Object.fromEntries(all.filter((s) => heights[s]).map((s) => [s, heights[s]!])) }
   }
   overlays(): Overlays {
     if (this.strike && this.roaming) return this.strike.commander.overlays()
     const aim = this.aim(this.hit)
-    const { zone, raised } = this.#lying()
+    const { zone, ground, raised } = this.#lying()
     return {
+      ...(ground ? { ground } : {}),
       active: this.talk || this.showing ? null : this.leader, marked: [...(this.deed?.chosen ?? []), ...(aim && 'id' in aim && aim.do !== 'nothing' ? [aim.id] : [])],
       squares: { ...this.#gaze(), ...(zone.length > 0 ? { zone } : {}) }, ...(raised ? { raised } : {}), path: aim?.do === 'walk' && !this.hit?.actor ? [{ x: aim.to.x, y: aim.to.y, height: this.deps.ground.heightAt(aim.to) }] : [], grid: false,
     }

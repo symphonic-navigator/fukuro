@@ -6,6 +6,7 @@ import { actionDc, type BattleMap, fixtureArea, operateProblem, pendingWork, sma
 import { coats, coatsAgainst, delayTargets, keyOf, kit, steeredBy, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays, Point2 } from '@fukuro/render'
 import { groundLines, perilWords } from '../story/peril.ts'
+import { groundsOf } from './grounds.ts'
 import type { Session, Snapshot } from './session.ts'
 import type { Scene } from '@fukuro/crpg'
 import type { Content } from '@fukuro/rules'
@@ -690,7 +691,7 @@ export class Commander<B extends Board = Session> {
   }
   overlays(stepping = false): Overlays {
     const { state, shown } = this.session.snapshot
-    const zones = Object.values(shown.zones).flatMap((zone) => zone.squares)
+    const { views: ground, zones } = groundsOf(shown, this.session.content)
     const found = Object.values(shown.secrets).filter((s) => s.found !== null).map((s) => space.keyOf(s.at))
     const { options, actor, armed, hit, raised } = this
     // Large blows from afar show where they will strike.
@@ -700,11 +701,11 @@ export class Commander<B extends Board = Session> {
     const { question } = this.session.snapshot
     if (question?.offers) {
       const { cause, victims } = question.about as unknown as { cause: string | null; victims: Victim[] }
-      return { active: this.#considered ?? question.decider, squares: { zone: zones, found, danger }, marked: [...(cause ? [cause] : []), ...victims.map((v) => v.who)], raised }
+      return { ground, active: this.#considered ?? question.decider, squares: { zone: zones, found, danger }, marked: [...(cause ? [cause] : []), ...victims.map((v) => v.who)], raised }
     }
-    if (!options || !actor) return { active: current, squares: { zone: zones, found, danger }, raised }
+    if (!options || !actor) return { ground, active: current, squares: { zone: zones, found, danger }, raised }
     const squares: NonNullable<Overlays['squares']> = { zone: zones, found, danger }
-    const result: Overlays = { active: actor, squares, marked: [], raised }
+    const result: Overlays = { ground, active: actor, squares, marked: [], raised }
     if (!armed && this.choosing()) return this.eyed ? { ...result, marked: [this.eyed] } : result
     const intent = this.intent(hit, stepping)
     const aim = this.aiming()

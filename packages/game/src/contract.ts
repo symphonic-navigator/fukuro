@@ -1,12 +1,12 @@
 // What the code of a game may contain, and what it gets to work with. It names neither the Studio nor any other host.
 import type { FightScript, MusicList, Params, ParamValue, Scene, ShowMode } from '@fukuro/crpg'
-import type { Asset, Cue, PictureLook, Quality, Shot } from '@fukuro/render'
+import type { Asset, Cue, GroundPaint, PictureLook, Quality, Shot } from '@fukuro/render'
 import type { Effect, Json } from '@fukuro/story'
 import type { ComponentType } from 'react'
 import type { Group, PointLight } from 'three/webgpu'
 import type { Hero, PageOf } from './pages.ts'
 
-export type { Asset, Effect, MusicList, Params, ParamValue, PictureLook, Shot, ShowMode }
+export type { Asset, Effect, GroundPaint, MusicList, Params, ParamValue, PictureLook, Shot, ShowMode }
 
 // ---- what everybody sees ----
 
@@ -291,6 +291,8 @@ export interface GameCode {
   shows?: Show[]
   panels?: Panel[]
   looks?: PictureLook[]
+  /** How ground looks: what `look: { like: … }` and `sign` of a ground can name. */
+  grounds?: GroundPaint[]
   screens?: Screen[]
   /** Pages of the book: in the place of ours, or more of them. */
   parts?: Part<never>[]
@@ -318,6 +320,7 @@ export const defineCode = (make: CodeOfGame): CodeOfGame => make
 export const defineShow = (show: Show): Show => show
 export const definePanel = (panel: Panel): Panel => panel
 export const defineLook = (look: PictureLook): PictureLook => look
+export const defineGroundPaint = (paint: GroundPaint): GroundPaint => paint
 export const defineScreen = (screen: Screen): Screen => screen
 export const defineLine = (line: LineScript): LineScript => line
 /** The id decides what the page is given. */

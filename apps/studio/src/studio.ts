@@ -507,6 +507,8 @@ export class Studio {
     for (const go of this.#waiting.splice(0)) go()
     return stage
   }
+  /** The stage that knows how the ground of this game looks. */
+  #painted: Stage | null = null
   /** Somebody takes a picture for a map. */
   #posing = false
   #draw(): void {
@@ -538,6 +540,7 @@ export class Studio {
       }
       this.#shownScene = seen
     }
+    if (this.#painted !== stage) { this.#painted = stage; stage.setPaints(code.grounds) }
     backstage.aim()
     const { look: wanted } = backstage
     if (stage.look !== wanted) {
