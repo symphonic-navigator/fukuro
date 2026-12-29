@@ -10,4 +10,4 @@ touched:
 on:
   ground.felt: { handler: harm-bearer, params: { dice: 1d6, type: fire } }
 glyph: flame
-look: { like: fire }
+look: { like: fire, color: "#ff9e30" }

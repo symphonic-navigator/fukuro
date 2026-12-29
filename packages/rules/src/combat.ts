@@ -1,6 +1,6 @@
 // Weapons, attacks, opportunity, movement and turns.
 import { finishCast } from './actions.ts'
-import { beginOnGround, groundsUnder, movedOnGround } from './ground.ts'
+import { beginOnGround, groundsUnder, meetGrounds, movedOnGround } from './ground.ts'
 import type { Part } from './bonus.ts'
 import { stack } from './bonus.ts'
 import { addMonster, inSlot, refresh } from './build.ts'
@@ -709,6 +709,7 @@ function nextTurn(w: World): void {
     }
     const actor = currentActor(encounter)
     if (actor === null) throw new RuleError('nobody is left to act')
+    meetGrounds(w)
     if (encounter.waiting.includes(actor) ? resumeTurn(w, actor) : startTurn(w, actor)) return
     if (checkVictory(w)) return
   }

@@ -936,6 +936,15 @@ export interface Pages {
       way(): { feet: number; angle: number } | null
     }
   }
+  /** Which kinds of ground the party has met. It is there as soon as they have met one. */
+  grounds: {
+    data: {
+      grounds: readonly GroundEntry[]
+      /** The ID of the one that is read. `choose` of the part reads another one. */
+      now: string | null
+    }
+    orders: Readonly<Record<string, never>>
+  }
   /** Always on the screen: the action bar of whoever is selected. */
   bar: {
     data: {
@@ -968,6 +977,19 @@ export interface Pages {
       cancel(): void
     }
   }
+}
+/** A kind of ground: water, fire, a web. */
+export interface GroundEntry {
+  id: string; name: string; text: string
+  glyph: string
+  /** Its color, and that of the sign over it if it has one, as a blessed one may have. */
+  color: string | null; sign: string | null
+  /** "Lasts": "3 rounds" */
+  facts: readonly { name: string; words: string }[]
+  /** What happens when something touches it. `to`: what it becomes, if the party has met that as well. */
+  changes: readonly { by: string; words: string; to: string | null }[]
+  /** What it can come from. */
+  from: readonly { id: string; name: string; by: string }[]
 }
 type Unlisted = { data: Readonly<Record<string, never>>; orders: Readonly<Record<string, never>> }
 export type PageOf<Id extends string> = Id extends keyof Pages ? Pages[Id] : Unlisted
