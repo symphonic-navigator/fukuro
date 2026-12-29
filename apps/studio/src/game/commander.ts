@@ -16,7 +16,7 @@ export type Armed =
   | { kind: 'attack'; weapon: string; thrown: boolean }
   | { kind: 'full-attack'; style: string[] }
   | { kind: 'charge' } | { kind: 'trip' } | { kind: 'disarm' } | { kind: 'bull-rush' }
-  | { kind: 'step' } | { kind: 'withdraw' } | { kind: 'delay' }
+  | { kind: 'withdraw' } | { kind: 'delay' }
   | { kind: 'spell'; spell: string; book: string; level: number }
   | { kind: 'action'; action: string }
   | { kind: 'device'; base: string }
@@ -227,7 +227,7 @@ export class Commander<B extends Board = Session> {
       case 'spell': return { kind: 'spell', spell: shortcut.spell, book: shortcut.book, level: shortcut.level }
       case 'action': return { kind: 'action', action: shortcut.action }
       case 'device': return { kind: 'device', base: shortcut.base }
-      case 'order': case 'ready': case 'potion': return null
+      case 'order': case 'ready': case 'potion': case 'step': return null
       default: return { kind: shortcut.kind }
     }
   }
@@ -247,7 +247,7 @@ export class Commander<B extends Board = Session> {
   tryOut(ability: Ability): Hint | null {
     const { eyed, armed, chosen, hit } = this
     const would = eyed === null || !this.actor || eyed === this.actor ? null : this.#armedFor(ability)
-    if (!would || ['step', 'withdraw', 'delay'].includes(would.kind) || (would.kind === 'action' && this.session.content.action(would.action).target.kind === 'self')) return null
+    if (!would || ['withdraw', 'delay'].includes(would.kind) || (would.kind === 'action' && this.session.content.action(would.action).target.kind === 'self')) return null
     ;[this.armed, this.chosen, this.hit] = [would, [], this.#on(eyed!)]
     try {
       const hint = this.hint()
@@ -546,8 +546,9 @@ export class Commander<B extends Board = Session> {
     const problem = strikes ? (options.turn.standard < 1 ? (it.smash ?? 'no standard action left') : this.#read((w) => smashProblem(w, actor, it.thing, weapon, thrown))) : it.operate
     if (problem === null) return !strikes && it.aims ? { arm: { kind: 'thing', thing: it.thing } } : { command }
     if (!strikes && it.aims) return { problem }
-    if (!leavesFor(options.turn, strikes ? 'standard' : use!.cost) || (problem !== 'too far away' && problem !== 'out of reach')) return { problem }
-    const walk = [...options.moves, ...options.shortcuts].filter((m) => m.actions === 1).map((move) => ({ move, risk: this.risks(move.path).length })).sort((a, b) => Number(a.move.harmful) - Number(b.move.harmful) || a.risk - b.risk || a.move.cost - b.move.cost)
+    if (problem !== 'too far away' && problem !== 'out of reach') return { problem }
+    const cost = strikes ? 'standard' : use!.cost
+    const walk = this.#waysBefore(options, cost).map((move) => ({ move, risk: this.risks(move.path).length })).sort((a, b) => Number(a.move.harmful) - Number(b.move.harmful) || a.risk - b.risk || a.move.cost - b.move.cost)
       .find(({ move }) => look(this.#standingAt(move.at), this.session.content, (w) => (strikes ? smashProblem(w, actor, it.thing, weapon, thrown) : missing(operateProblem(w, { actor, thing: it.thing })))) === null)?.move
     return walk ? { command: { type: 'move', actor, path: walk.path }, then: command } : { problem }
   }
@@ -569,18 +570,18 @@ export class Commander<B extends Board = Session> {
   }
   #work: { of: GameState; all: Work[] } | null = null
   /** What a click there would do. */
-  intent(hit: Hit | null, stepping = false): Intent | null {
-    const intent = this.#intent(hit, stepping)
+  intent(hit: Hit | null): Intent | null {
+    const intent = this.#intent(hit)
     const { actor } = this
     if (!intent || !('command' in intent) || !actor) return intent
     const { command } = intent
-    const path = command.type === 'step' ? [command.to as Point] : command.type === 'charge' ? this.#read((w) => chargePath(w, actor, String(command.target))) : 'path' in command ? (command.path as Point[]) : undefined
+    const path = command.type === 'charge' ? this.#read((w) => chargePath(w, actor, String(command.target))) : 'path' in command ? (command.path as Point[]) : undefined
     const asks = Array.isArray(path) ? this.#read((w) => perilsOn(w, actor, path)) : []
     return asks.length > 0 ? { ...intent, asks } : intent
   }
   /** Is this what the next press says yes to? */
   isAsked(intent: Intent | null): boolean { return intent !== null && 'command' in intent && this.#asked?.order === JSON.stringify([intent.command, intent.then]) }
-  #intent(hit: Hit | null, stepping: boolean): Intent | null {
+  #intent(hit: Hit | null): Intent | null {
     const { options, actor, armed } = this
     if (!options || !actor || !hit) return null
     const aim = this.aiming()
@@ -606,11 +607,11 @@ export class Commander<B extends Board = Session> {
       return this.targets().includes(hit.actor) ? { command: { type: 'delay', actor, after: hit.actor } } : { problem: 'does not act later this round' }
     }
     if (armed?.kind === 'thing') return this.#aimThing(armed.thing, hit, actor)
-    const trap = armed === null && !stepping && !hit.actor ? this.#trapAt(hit) : null
+    const trap = armed === null && !hit.actor ? this.#trapAt(hit) : null
     if (trap && this.#whyNoDisarm(trap) === null) return { command: { type: 'disarm-trap', actor, trap: trap.id } }
     const thing = hit.actor && hit.actor !== actor ? null : this.thingAt(hit)
-    if (thing && !stepping && (armed === null || armed.kind === 'attack')) return this.#handle(thing, options, armed)
-    const moving = armed?.kind === 'step' || (stepping && armed === null) ? 'step' : armed?.kind === 'withdraw' ? 'withdraw' : 'move'
+    if (thing && (armed === null || armed.kind === 'attack')) return this.#handle(thing, options, armed)
+    const moving = armed?.kind === 'withdraw' ? 'withdraw' : 'move'
     const enemy = hit.actor && hit.actor !== actor && !this.#read((w) => w.isAlly(actor, hit.actor!) || w.creature(hit.actor!).dead) ? hit.actor : null
     if (enemy && moving === 'move') {
       if (armed || this.#read((w) => w.isUp(enemy))) return this.#attack(enemy, options, armed)
@@ -618,12 +619,7 @@ export class Commander<B extends Board = Session> {
       return this.#moveTo(hit, options, 'move') ?? { problem: 'unconscious' }
     }
     if (armed && moving === 'move') return null
-    if (moving !== 'step') return this.#moveTo(hit, options, moving)
-    if (!hit.square) return null
-    const { x, y } = hit.square
-    const layer = this.#layerAt(hit, hit.square)
-    const to = options.steps.find((s) => s.x === x && s.y === y && s.layer === layer)
-    return to ? { command: { type: 'step', actor, to } } : { problem: 'not a 5-foot step' }
+    return this.#moveTo(hit, options, moving)
   }
   /** The armed trap one points at, on the ground or on a thing, if the party knows of it. */
   #trapAt(hit: Hit): Zone | null {
@@ -678,18 +674,23 @@ export class Commander<B extends Board = Session> {
     return { problem: charge && charge.problem === null ? `${problem}, but a charge would do it` : problem === 'out of reach' ? outOfReach(options) : problem }
   }
   /** Up to them and then the blow, if both fit into the turn. */
+  /** Where one could go first and still do it. A 5-foot step takes no time, so that is possible whenever a step is. */
+  #waysBefore(options: Options, cost: Cost): Options['moves'] {
+    const leaves = leavesFor(options.turn, cost)
+    return [...options.moves, ...options.shortcuts].filter((m) => m.actions === 0 || (leaves && m.actions === 1))
+  }
   #goAndStrike(target: string, weapon: string, cost: Cost, then: AnyCommand, options: Options, aim?: Aiming): Intent | null {
-    const walk = leavesFor(options.turn, cost) ? this.#walkTo(target, weapon, options, aim) : null
+    const walk = this.#walkTo(target, weapon, cost, options, aim)
     return walk ? { command: { type: 'move', actor: options.actor, path: walk.path }, then } : null
   }
   /** The best square one move away from which this weapon reaches: one where the skill does all it is made for, then few risks, then few steps. */
-  #walkTo(target: string, weapon: string, options: Options, aim?: Aiming): Options['moves'][number] | null {
+  #walkTo(target: string, weapon: string, cost: Cost, options: Options, aim?: Aiming): Options['moves'][number] | null {
     const known = this.#known()
-    const key = `${target} ${weapon} ${aim?.id ?? ''}`
+    const key = `${target} ${weapon} ${cost} ${aim?.id ?? ''}`
     const old = known.walks.get(key)
     if (old !== undefined) return old
     // Through something bad only if there is no other way, and then the player is asked.
-    const ways = [...options.moves, ...options.shortcuts].filter((m) => m.actions === 1).map((move) => ({ move, risk: this.risks(move.path).length }))
+    const ways = this.#waysBefore(options, cost).map((move) => ({ move, risk: this.risks(move.path).length }))
       .sort((a, b) => Number(a.move.harmful) - Number(b.move.harmful) || a.risk - b.risk || a.move.cost - b.move.cost).map(({ move }) => move)
     const reaches = (move: Options['moves'][number]) => look(this.#standingAt(move.at), this.session.content, (w) => canReach(w, options.actor, target, weapon) === null)
     // Never through something bad, only to do more.
@@ -716,8 +717,8 @@ export class Commander<B extends Board = Session> {
     if (!intent) return null
     return 'command' in intent ? intent.command : 'choose' in intent ? this.#commandFor([...this.chosen, intent.choose], null) : null
   }
-  click(hit: Hit | null, stepping = false): void {
-    const intent = this.intent(hit, stepping)
+  click(hit: Hit | null): void {
+    const intent = this.intent(hit)
     if (!intent) return
     if ('choose' in intent) {
       this.chosen = [...this.chosen, intent.choose]
@@ -800,7 +801,7 @@ export class Commander<B extends Board = Session> {
     if (!intent || !('command' in intent)) return null
     const { command } = intent
     if (command.type === 'charge') { const path = this.#read((w) => chargePath(w, this.actor!, String(command.target))); return typeof path === 'string' ? null : path.at(-1) ?? null }
-    return 'path' in command ? (command.path as Point[]).at(-1) ?? null : command.type === 'step' ? command.to as Point : null
+    return 'path' in command ? (command.path as Point[]).at(-1) ?? null : null
   }
   #teamHint(intent: Intent | null): TeamLine[] {
     const { state } = this.session.snapshot
@@ -825,7 +826,7 @@ export class Commander<B extends Board = Session> {
     this.#considered = id
     this.#changed()
   }
-  overlays(stepping = false): Overlays {
+  overlays(): Overlays {
     const { state, shown } = this.session.snapshot
     const { views: ground, zones } = groundsOf(shown, this.session.content, (key) => shown.encounter?.fixtures[key]?.squares ?? [])
     const found = Object.values(shown.secrets).filter((s) => s.found !== null && !shown.zones[s.id]?.trap).map((s) => space.keyOf(s.at))
@@ -850,7 +851,7 @@ export class Commander<B extends Board = Session> {
     }
     if (!armed && this.choosing()) return this.eyed ? { ...result, marked: [this.eyed] } : result
     if (!armed && field) return result
-    const intent = this.intent(hit, stepping)
+    const intent = this.intent(hit)
     const aim = this.aiming()
     if (aim) {
       if (aim.option.kind === 'creatures') result.marked = [...this.chosen, ...(hit?.actor && intent && !('problem' in intent) ? [hit.actor] : [])]
@@ -870,14 +871,12 @@ export class Commander<B extends Board = Session> {
       return result
     }
     if (armed?.kind === 'delay') return { ...result, marked: this.targets() }
-    const steppingNow = armed?.kind === 'step' || (stepping && armed === null)
-    if (steppingNow) squares.reach = options.steps.map(space.keyOf)
-    else if (armed === null || armed.kind === 'withdraw') {
-      squares.reach = options.moves.filter((m) => m.actions === 1).map((m) => space.keyOf(m.at))
+    if (armed === null || armed.kind === 'withdraw') {
+      squares.reach = options.moves.filter((m) => m.actions <= 1).map((m) => space.keyOf(m.at))
       squares.far = options.moves.filter((m) => m.actions > 1).map((m) => space.keyOf(m.at))
       squares.through = options.moves.filter((m) => m.harmful).map((m) => space.keyOf(m.at))
     }
-    const places = steppingNow ? options.steps : armed === null || armed.kind === 'withdraw' ? options.moves.map((m) => m.at) : []
+    const places = armed === null || armed.kind === 'withdraw' ? options.moves.map((m) => m.at) : []
     if (places.length > 0) result.helps = this.#helpAt(places)
     const end = this.#endOf(intent)
     result.pairs = this.#pairs(this.together(end ?? undefined), end)
@@ -958,7 +957,7 @@ export class Commander<B extends Board = Session> {
       good.push(id)
       const way = 'command' in intent ? (intent.command.type === 'charge' ? this.#read((w) => chargePath(w, this.actor!, id)) as Point[] : (intent.command as { path?: Point[] }).path) : undefined
       const risky = ('command' in intent && intent.asks !== undefined) || (way !== undefined && this.risks(way).length > 0)
-      const chance = this.#hint(false)?.chance
+      const chance = this.#hint()?.chance
       notes[id] = { text: `${chance === undefined ? '✓' : `${chance}%`}${risky ? ' !' : ''}`, works: true }
       if (would.kind === 'charge' && way) runs.push({ ...this.#runAlong(way), risky, target: id })
     }
@@ -969,16 +968,19 @@ export class Commander<B extends Board = Session> {
     }
   }
   #showWay(result: Overlays, squares: NonNullable<Overlays['squares']>, command: AnyCommand): void {
-    if (!('path' in command || 'to' in command)) return
+    if (!('path' in command)) return
     const { map } = this.session.snapshot.state.encounter!
-    const path = ('path' in command ? command.path : [command.to]) as Point[]
+    const path = command.path as Point[]
     const side = this.#read((w) => space.sideOf(w, this.actor!))
     result.path = path.map((p) => ({ x: p.x + side / 2, y: p.y + side / 2, height: space.heightOf(map, space.surface(p)) }))
     if (command.type === 'move') result.risky = this.risks(path)
     squares.hover = this.#read((w) => space.squaresAt(space.map(w), path.at(-1)!, side)).map(space.keyOf)
   }
-  /** Steps of a path that leave a square an enemy threatens. */
-  risks(path: Point[]): number[] {
+  /** Steps of a path on which somebody may strike: they leave a square an enemy threatens. A 5-foot step has none. */
+  risks(path: Point[]): number[] { return this.isStep(path) ? [] : this.#watched(path) }
+  /** Is this one square and nothing else, so that it takes no time? */
+  isStep(path: Point[]): boolean { return path.length === 1 && (this.options?.moves.some((m) => m.actions === 0 && space.keyOf(m.at) === space.keyOf(path[0]!)) ?? false) }
+  #watched(path: Point[]): number[] {
     const { threatened } = this.#known()
     const start = this.session.snapshot.state.encounter!.positions[this.actor!]!
     return this.#read((w) => {
@@ -1019,11 +1021,11 @@ export class Commander<B extends Board = Session> {
     ], sums: [] }
   }
   /** Words beside the pointer: what a click does and how likely it works. */
-  hint(stepping = false): Hint | null {
-    const hint = this.#hint(stepping)
+  hint(): Hint | null {
+    const hint = this.#hint()
     const { hit, actor } = this
     if (!hint || !hit || !actor) return hint
-    const intent = this.intent(hit, stepping)
+    const intent = this.intent(hit)
     const team = this.aiming() ? [] : this.#teamHint(intent)
     if (team.length > 0) hint.team = team
     if (intent && 'command' in intent && intent.asks) {
@@ -1042,16 +1044,17 @@ export class Commander<B extends Board = Session> {
     return [...(trap ? [trap.name, ...this.#trapWords(trap)] : []), ...this.#read((w) => groundWords(w, space.keyOf({ x, y, layer: this.#layerAt(hit, hit.square!) }), actor))
       .map(({ name, left, tells }) => [name, ...(left === null ? [] : [left === 1 ? 'one more round' : `${left} more rounds`]), ...tells].join(', '))]
   }
-  #hint(stepping: boolean): Hint | null {
+  #hint(): Hint | null {
     const { hit, options, actor } = this
     if (!hit) return null
     const trap = !hit.actor && !this.armed && actor ? this.#trapAt(hit) : null
     const secret = !hit.actor && !this.armed && !trap && hit.square ? Object.values(this.session.snapshot.shown.secrets).find((s) => s.found !== null && s.at.x === hit.square!.x && s.at.y === hit.square!.y) : undefined
     if (secret) return { title: secret.name, lines: secret.text ? [secret.text] : [], sums: [] }
     if (!options || !actor) return null
-    const intent = this.intent(hit, stepping)
+    const intent = this.intent(hit)
     const { state } = this.session.snapshot
     const name = (id: string) => state.creatures[id]!.name
+    if (!intent && !hit.actor && hit.square && !this.armed && options.turn.stepped && options.moves.length === 0) return { title: 'Move', lines: [], problem: 'has already taken a 5-foot step', sums: [] }
     if (!intent) return hit.actor ? { title: name(hit.actor), lines: [], sums: [] } : null
     const aim = this.aiming()
     const pointed = this.armed?.kind === 'thing' ? null : this.thingAt(hit)
@@ -1083,16 +1086,21 @@ export class Commander<B extends Board = Session> {
     if (command.type === 'move' || command.type === 'withdraw') {
       const move = options.moves.find((m) => m.path === command.path)
       const from = this.session.snapshot.state.encounter!.positions[command.actor]!
-      const feet = lengthOf(from, command.path as Point[])
-      const risky = command.type === 'move' && this.risks(command.path as Point[]).length > 0
+      const path = command.path as Point[]
+      if (command.type === 'move' && this.isStep(path)) {
+        const ends = this.#watched(path).length > 0
+        return { title: '5-foot step', lines: ['Takes no action', ends ? 'Nobody can strike, but it is all the walking of this turn' : 'You can walk on from there', ...this.#groundHint(hit)], sums: [] }
+      }
+      const feet = lengthOf(from, path, options.turn.onward)
+      const risky = command.type === 'move' && this.risks(path).length > 0
       return { title: `${command.type === 'move' ? 'Move' : 'Withdraw'} ${feet} feet`, lines: [...(move && move.cost > feet ? [`Difficult ground: takes ${move.cost} feet of movement`] : []), ...(move && move.actions > 1 ? ['Uses the standard action too'] : []), ...(risky ? ['Allows an attack of opportunity'] : []), ...this.#groundHint(hit)], sums: [] }
     }
-    return { title: '5-foot step', lines: this.#groundHint(hit), sums: [] }
+    return null
   }
   /** What the way to a blow costs. */
   #wayLines(options: Options, command: AnyCommand): string[] {
     const { path } = command as unknown as { path: Point[] }
-    return [`Walks ${[...options.moves, ...options.shortcuts].find((m) => m.path === path)?.cost ?? ''} feet first`, ...(this.risks(path).length > 0 ? ['Allows an attack of opportunity'] : [])]
+    return [this.isStep(path) ? '5-foot step first' : `Walks ${[...options.moves, ...options.shortcuts].find((m) => m.path === path)?.cost ?? ''} feet first`, ...(this.risks(path).length > 0 ? ['Allows an attack of opportunity'] : [])]
   }
   #before: { state: GameState; key: string; seen: GroundPreview | null } | null = null
   /** What it would make of the ground, found out on a copy. */

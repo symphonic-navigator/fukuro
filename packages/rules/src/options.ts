@@ -6,7 +6,7 @@ import { atHand } from './containers.ts'
 import { aidNeed, aidProblem, previewAid } from './aid.ts'
 import { facesOf, goodFaces } from './faces.ts'
 import { chargesOf, deviceCost, deviceOf, deviceProblem, hurdleOf } from './devices.ts'
-import { chargeHurdle, COMMANDS, costProblem, moveSpeed, rushProblem, tripProblem } from './commands.ts'
+import { begunWalk, chargeHurdle, COMMANDS, costProblem, moveSpeed, rushProblem, tripProblem } from './commands.ts'
 import { BROKEN, fixturesFor, operateProblem, pendingWork, smashChance, smashProblem, type Work } from './fixtures.ts'
 import { avoided, edgesAt, harmfulSquares } from './harm.ts'
 import type { Cost } from './schema.ts'
@@ -47,7 +47,7 @@ export interface AimedOption {
 /** `charges` says how often it can still be used, `held` how many of them there are. `chance`: in percent, if it takes a check to make it work. */
 export interface DeviceOption extends AimedOption { item: string; base: string; charges: number | null; held: number; chance: number | null; casterLevel: number; dc: number }
 export interface SpellOption extends AimedOption, CastOption { failure: number }
-/** `harmful`: it leads through something bad for them, or ends in it. */
+/** `actions`: 0 is a 5-foot step. `harmful`: it leads through something bad for them, or ends in it. */
 export interface MoveOption { at: Point; path: Point[]; cost: number; actions: number; provokes: boolean; harmful: boolean }
 export interface Options {
   actor: string
@@ -186,7 +186,7 @@ export const movesOf = (w: World, actor: string): MoveOption[] => movement(w, ac
 function movement(w: World, actor: string, turn: Turn): Pick<Options, 'moves' | 'steps' | 'shortcuts'> {
   if (!w.rule(actor, 'can-move')) return { moves: [], steps: [], shortcuts: [] }
   const speed = moveSpeed(w, actor)
-  const actions = turn.stepped ? 0 : Math.max(0, turn.move) + Math.max(0, turn.standard)
+  const actions = turn.stepped && turn.onward === undefined ? 0 : Math.max(0, turn.move) + Math.max(0, turn.standard)
   const threatened = combat.threatenedSquares(w, actor)
   const start = combat.fight(w).positions[actor]!
   const bad = harmfulSquares(w, actor)
@@ -194,15 +194,19 @@ function movement(w: World, actor: string, turn: Turn): Pick<Options, 'moves' | 
   const side = space.sideOf(w, actor)
   const shut = avoided(w, actor, bad)
   const wary = w.rule(actor, 'provokes-by-moving') ? threatened : new Set<string>()
-  const toMove = (r: space.Reached): MoveOption => ({ at: r.at, path: r.path, cost: r.cost, actions: Math.ceil(r.cost / speed), provokes: r.threats > 0, harmful: r.harm > 0 || (bad.size > 0 && space.squaresAt(m, r.at, side).some((s) => bad.has(space.keyOf(s)))) || edgesAt(w, actor, r.at).length > 0 })
-  const stops = (ways: Map<string, space.Reached>) => [...ways.values()].filter((r) => r.canStop && r.cost > 0).map(toMove)
-  const { ways, quick } = speed <= 0 || actions === 0 ? { ways: new Map<string, space.Reached>(), quick: null } : space.waysOf(w, actor, speed * actions, wary, shut)
-  const moves = stops(ways)
-  const taking = new Map(moves.map((move) => [space.keyOf(move.at), move.actions]))
+  const begun = begunWalk(turn)?.feet ?? 0
+  const toMove = (r: space.Reached): MoveOption => ({ at: r.at, path: r.path, cost: r.cost - begun, actions: Math.ceil(r.cost / speed), provokes: r.threats > 0, harmful: r.harm > 0 || (bad.size > 0 && space.squaresAt(m, r.at, side).some((s) => bad.has(space.keyOf(s)))) || edgesAt(w, actor, r.at).length > 0 })
+  const stops = (ways: Map<string, space.Reached>) => [...ways.values()].filter((r) => r.canStop && r.path.length > 0).map(toMove)
+  const { ways, quick } = speed <= 0 || actions === 0 ? { ways: new Map<string, space.Reached>(), quick: null } : space.waysOf(w, actor, speed * actions, wary, shut, begunWalk(turn))
+  const walks = stops(ways)
+  const taking = new Map(walks.map((move) => [space.keyOf(move.at), move.actions]))
   const shortcuts = quick === null || quick === ways ? [] : stops(quick).filter((move) => move.actions < (taking.get(space.keyOf(move.at)) ?? 0))
   const steps = turn.stepped || turn.moved
     ? []
     : space.NEIGHBOURS.flatMap(([dx, dy]) => space.stepFrom(space.map(w), start, dx, dy) ?? []).filter((to) => COMMANDS.step.problem(w, { type: 'step', actor, to }) === null)
+  // One square and nothing else is the step, and costs nothing.
+  const single = new Map(steps.map((at) => [space.keyOf(at), toMove({ at, path: [at], cost: 5, threats: 0, harm: 0, canStop: true })]))
+  const moves = [...walks.map((move) => { const step = single.get(space.keyOf(move.at)); single.delete(space.keyOf(move.at)); return step ? { ...step, actions: 0, harmful: step.harmful || move.harmful } : move }), ...[...single.values()].map((step) => ({ ...step, actions: 0 }))]
   return { moves, steps, shortcuts }
 }
 /** The squares an area would cover, for the preview under the pointer. */

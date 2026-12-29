@@ -564,10 +564,10 @@ export function chargeTrouble(w: World, id: string, target: string): { why: stri
   const why = who ? `${w.name(who)} is in the way` : bad.length > 0 && bad.every((p) => space.isOpen(m, p) && rough.has(space.keyOf(p)) && space.occupants(w, p, id).length === 0) ? 'difficult ground in the way' : bad.length > 0 ? 'something is in the way' : 'no free, straight line'
   return { why, way, bad }
 }
-/** Feet of a way, whatever the ground. Every second diagonal step counts double. */
-export function lengthOf(from: Point, path: Point[]): number {
+/** Feet of a way, whatever the ground. Every second diagonal step counts double. `before`: diagonals of this walk that are already done. */
+export function lengthOf(from: Point, path: Point[], before = 0): number {
   const diagonals = path.filter((p, i) => p.x !== (path[i - 1] ?? from).x && p.y !== (path[i - 1] ?? from).y).length
-  return (path.length + Math.floor(diagonals / 2)) * 5
+  return (path.length + Math.floor((diagonals + before) / 2)) * 5
 }
 
 // ---- turns ----

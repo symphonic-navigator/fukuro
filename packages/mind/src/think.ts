@@ -649,10 +649,10 @@ function moodOf(j: Judge, o: Options, { lost, others }: Glance, said: Said[], be
     if (best && best.far >= here + 5) {
       mind.mood = 'flees'
       // Who still stands next to somebody backs out of it, if the whole turn is left.
-      const full = o.turn.standard >= 1 && o.turn.move >= 1 && !o.turn.moved && best.move.provokes
+      const full = o.turn.standard >= 1 && o.turn.move >= 1 && !o.turn.moved && !o.turn.stepped && best.move.provokes
       return { type: full ? 'withdraw' : 'move', actor: me, path: best.move.path }
     }
-    if (o.turn.moved) return { type: 'end-turn', actor: me }
+    if (o.turn.moved || o.turn.stepped) return { type: 'end-turn', actor: me }
   }
   if (mind.mood !== 'cornered') { mind.mood = 'cornered'; said.push({ who: me, what: 'cornered' }) }
   if (dials.begs && !mind.begged) {

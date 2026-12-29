@@ -56,9 +56,8 @@ The house rules come first: a button means the same everywhere, and nothing the 
 | LB, RB | previous, next target | previous, next hero | previous, next page |
 | LT | tap: next hero; hold: wheel of the party | same | previous hero |
 | RT | tap: numbers of the creature; hold: wheel of the pages and panels | same | next hero |
-| Right stick press | 5-foot step | | |
 
-Holding a trigger opens a wheel, the left stick points into it, letting go chooses. **(call)** Slots are emptied only while a page is open: at the table Y ends the turn, and nobody should lose a slot by letting go too early. The 5-foot step moved from LT to the right stick, and the numbers of a creature from RT into the wheel.
+Holding a trigger opens a wheel, the left stick points into it, letting go chooses. **(call)** Slots are emptied only while a page is open: at the table Y ends the turn, and nobody should lose a slot by letting go too early. Since 2026-12-29 the 5-foot step has no button: one square and nothing else is one. The numbers of a creature from RT into the wheel.
 
 ## The library: three ways, one choice
 

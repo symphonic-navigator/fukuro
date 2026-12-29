@@ -49,7 +49,7 @@ export function Fight({ studio }: { studio: Studio }) {
     addEventListener('resize', cover)
     return () => removeEventListener('resize', cover)
   }, [studio, side, writing, reacting, session.score.voices.length])
-  const hint = commander.hint(studio.stepping)
+  const hint = commander.hint()
   const at = commander.hit?.actor ?? null
   const card = hint !== null && at !== null && !over && !open && !desk.bestiary.looking
   const { complaint } = desk

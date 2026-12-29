@@ -2,6 +2,7 @@
 import { currentActor, isHarmful, look, needsSquares, newTurn, onlyInFight, optionsFor, READIED_ATTACK, reactionsOf, type AimedOption, type Content, type Cost, type Encounter, type GameState } from '@fukuro/rules'
 import { z } from 'zod'
 
+// `step` is only in old saves. One square and nothing else is that step by itself.
 const MANEUVERS = ['charge', 'step', 'withdraw', 'trip', 'disarm', 'bull-rush', 'delay'] as const
 const ORDERS = ['total-defense', 'enemy-approaches', 'enemy-casts', 'enemy-attacks', 'search', 'escape', 'escape-all', 'cast-defensively', 'little-blessings'] as const
 /** Something that can lie in a slot. It names no single thing of the game, so it stays good when a weapon changes hands or a potion is gone. */
@@ -106,7 +107,6 @@ export function kit(state: GameState, content: Content, id: string): Ability[] {
   const { turn } = o
   const whole = turn.standard >= 1 && turn.move >= 1 && !turn.moved && !turn.stepped
   add('maneuver', { kind: 'charge' }, 'Charge', 'Run at least 10 feet in a straight line and strike: +2 to hit, −2 to AC.', 'full-round', o.hurdles.charge, { nobody: nobody(o.charge) })
-  add('maneuver', { kind: 'step' }, '5-foot step', 'One square without an attack of opportunity, if you do not move otherwise.', 'free', o.steps.length > 0 ? null : 'not now')
   add('maneuver', { kind: 'withdraw' }, 'Withdraw', 'Leave a fight at twice your speed. The first square does not provoke.', 'full-round', whole && o.moves.length > 0 ? null : 'needs a whole turn')
   add('maneuver', { kind: 'trip' }, 'Trip', 'Bring an enemy to the ground, instead of an attack.', 'standard', o.hurdles.trip, { nobody: nobody(o.trip) })
   add('maneuver', { kind: 'disarm' }, 'Disarm', 'Strike the weapon from an enemy\'s hand, instead of an attack.', 'standard', o.hurdles.disarm, { nobody: nobody(o.disarm) })

@@ -156,7 +156,6 @@ export class Studio {
   seed = 1
   /** Whose numbers are shown during a fight. */
   inspected: string | null = null
-  stepping = false
   /** The player is making a hero for this scene. */
   making: Making | null = null
   /** The camera at the hero who is being made, and how to give it back. */
@@ -565,7 +564,7 @@ export class Studio {
       stage.setOverlays({ grid: false })
       return stage.hover(null)
     }
-    const overlays: Overlays = table ? table.overlays(this.stepping) : editor.overlays(this.settings.showBlocked)
+    const overlays: Overlays = table ? table.overlays() : editor.overlays(this.settings.showBlocked)
     const places = this.tale?.placeOverlay() ?? null
     if (places) Object.assign(overlays, { squares: { ...overlays.squares, place: places.squares }, raised: { ...places.raised, ...overlays.raised } })
     // In a fight the grid shows only while someone plans a move.
@@ -640,11 +639,6 @@ export class Studio {
     if (this.stage) this.stage.speed = on ? 0 : this.settings.speed
     this.#changed()
   }
-  setStepping(on: boolean): void {
-    if (on === this.stepping) return
-    this.stepping = on
-    this.#changed()
-  }
   point(hit: Hit | null): void {
     (this.table ?? this.editor).point(hit)
   }
@@ -652,7 +646,7 @@ export class Studio {
   click(hit: Hit | null): void {
     this.recorder.during('click', () => {
       if (this.table === this.tale) return void this.tale?.click(hit)
-      if (hit) this.commander?.click(hit, this.stepping)
+      if (hit) this.commander?.click(hit)
     })
   }
   /** Takes back the last thing that was said to be done. */

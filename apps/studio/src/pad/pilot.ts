@@ -355,7 +355,7 @@ export class Pilot {
     const { commander } = this.#studio
     if (!commander?.armed || !commander.actor) return
     const { kind } = commander.armed
-    if (kind === 'step' || kind === 'withdraw' || commander.aiming()?.option.kind === 'self') return
+    if (kind === 'withdraw' || commander.aiming()?.option.kind === 'self') return
     const at = commander.aimsFirst()
     if (at) this.#jump(at)
   }
@@ -627,7 +627,6 @@ export class Pilot {
         ? { words: chosen.length > 0 ? 'Do it' : 'Sheet', run: () => { if (chosen.length > 0) commander!.confirm(); else this.#climb() }, ...this.#plays() }
         : { ...(chosen.length > 0 ? { words: 'Do it', run: () => { commander!.confirm() } } : closely), ...this.#ends('Space') },
       lb: target(-1), rb: target(1),
-      rs: { words: '5-foot step', quiet: true, run: () => commander!.arm({ kind: 'step' }) },
     } }
   }
   /** The window about one enemy. The shoulders go to the next one, and the pointer comes along. */

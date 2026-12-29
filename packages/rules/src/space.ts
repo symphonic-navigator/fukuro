@@ -520,17 +520,21 @@ function exitsOf(m: BattleMap, node: Node, side: number): readonly Exit[] {
 export function reachable(w: World, id: string, feet: number, threatened: Set<string> = new Set(), shut: ReadonlySet<string> = new Set()): Map<string, Reached> {
   return waysOf(w, id, feet, threatened, shut).ways
 }
+/** What of a walk is already done. */
+export interface Begun { feet: number; odd: 0 | 1 }
+const AFRESH: Begun = { feet: 0, odd: 0 }
 /** The same, and beside it the quickest ways, whatever they lead through. */
-export function waysOf(w: World, id: string, feet: number, threatened: ReadonlySet<string>, shut: ReadonlySet<string>): { ways: Map<string, Reached>; quick: Map<string, Reached> } {
-  const quick = search(w, id, feet, threatened, shut)
+/** `begun`: feet they have already behind them on this walk, and whether the next diagonal is the second one. */
+export function waysOf(w: World, id: string, feet: number, threatened: ReadonlySet<string>, shut: ReadonlySet<string>, begun: Begun = AFRESH): { ways: Map<string, Reached>; quick: Map<string, Reached> } {
+  const quick = search(w, id, feet, threatened, shut, begun)
   if (shut.size === 0 || ![...quick.values()].some((way) => way.harm > 0)) return { ways: quick, quick }
   // Around it as far as that goes, and through as little of it as possible for what is left.
-  const ways = search(w, id, feet, threatened, shut, true)
+  const ways = search(w, id, feet, threatened, shut, begun, true)
   for (const [key, way] of quick) if (!ways.has(key)) ways.set(key, way)
   return { ways, quick }
 }
 /** `careful`: a way around comes before a short one. */
-function search(w: World, id: string, feet: number, threatened: ReadonlySet<string>, shut: ReadonlySet<string>, careful = false): Map<string, Reached> {
+function search(w: World, id: string, feet: number, threatened: ReadonlySet<string>, shut: ReadonlySet<string>, begun: Begun, careful = false): Map<string, Reached> {
   const m = map(w)
   const start = w.state.encounter!.positions[id]!
   const side = sideOf(w, id)
@@ -558,7 +562,7 @@ function search(w: World, id: string, feet: number, threatened: ReadonlySet<stri
     if (!both) best.set(node, (both = [null, null]))
     return both
   }
-  const first: Step = { node: nodeAt(m, start, side), cost: 0, odd: 0, threats: 0, harm: 0, from: null, order: 0 }
+  const first: Step = { node: nodeAt(m, start, side), cost: begun.feet, odd: begun.odd, threats: 0, harm: 0, from: null, order: 0 }
   const compare = (a: Step, b: Step): number => (careful ? a.harm - b.harm : 0) || a.cost - b.cost || a.harm - b.harm || a.threats - b.threats
   const queue = new Heap<Step>((a, b) => compare(a, b) || a.order - b.order)
   let order = 0
@@ -639,7 +643,7 @@ class Heap<T> {
   }
 }
 /** Cost of walking exactly this path, or null if it isn't possible. */
-export function pathCost(w: World, id: string, path: Point[]): number | null {
+export function pathCost(w: World, id: string, path: Point[], begun: Begun = AFRESH): number | null {
   const m = map(w)
   const side = sideOf(w, id)
   if (w.state.encounter!.positions[id]!.down) return null
@@ -648,8 +652,8 @@ export function pathCost(w: World, id: string, path: Point[]): number | null {
   const difficult = w.rule(id, 'ignores-difficult-terrain') ? new Set<string>() : difficultSquares(w)
   const free = freeSquares(w, id)
   let at = nodeAt(m, w.state.encounter!.positions[id]!, side)
-  let cost = 0
-  let diagonals = 0
+  let cost = begun.feet
+  let diagonals: number = begun.odd
   for (const next of path) {
     const exit = exitsOf(m, at, side).find((e) => e.to.key === keyOf(next))
     if (!exit || !exit.to.squares.every((p) => occupants(w, p, id).every(passes))) return null

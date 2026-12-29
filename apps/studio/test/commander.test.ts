@@ -37,10 +37,39 @@ test('a click on an enemy in reach attacks, one out of reach says why, one on th
   commander.point(at(3.5, 5.5))
   // The first two squares are both next to the orc.
   expect(commander.overlays().risky).toEqual([0, 1])
-  expect(commander.intent(at(3.5, 4.5), true)).toMatchObject({ command: { type: 'step' } })
+  // One square and nothing else is a 5-foot step, by itself.
+  commander.point(at(3.5, 4.5))
+  expect(commander.overlays().risky).toEqual([])
+  expect(commander.hint()).toMatchObject({ title: '5-foot step', lines: ['Takes no action', 'Nobody can strike, but it is all the walking of this turn'] })
   commander.click(at(4.5, 3.5, 'orc'))
   await settled()
   expect(session.snapshot.log.some((l) => l.text.startsWith('Brana') && l.text.includes('Orc'))).toBe(true)
+})
+test('after a 5-foot step away from an enemy the ground says why nobody walks on', async () => {
+  const { session, commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [4, 3] }])
+  commander.click(at(2.5, 3.5))
+  await settled()
+  expect(session.snapshot.state.encounter!.positions['brana']).toMatchObject({ x: 2, y: 3 })
+  expect(session.snapshot.state.pending).toBeNull()
+  commander.point(at(1.5, 3.5))
+  expect(commander.hint()).toMatchObject({ title: 'Move', problem: 'has already taken a 5-foot step' })
+})
+test('where nobody could strike, the walk goes on after the first square, and says its own feet', async () => {
+  const { commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [14, 10] }])
+  commander.point(at(4.5, 4.5))
+  expect(commander.hint()).toMatchObject({ title: '5-foot step', lines: ['Takes no action', 'You can walk on from there'] })
+  commander.click(at(4.5, 4.5))
+  await settled()
+  commander.point(at(5.5, 5.5))
+  expect(commander.hint()).toMatchObject({ title: 'Move 10 feet', lines: [] })
+})
+test('an enemy one square too far is struck after a 5-foot step, even without a move action', async () => {
+  const { session, commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.orc', at: [5, 3] }])
+  session.snapshot.state.encounter!.turns['brana']!.move = 0
+  const orc = at(5.5, 3.5, 'orc')
+  expect(commander.intent(orc)).toMatchObject({ command: { type: 'move', path: [{ x: 4 }] }, then: { type: 'attack' } })
+  commander.point(orc)
+  expect(commander.hint()!.lines[0]).toBe('5-foot step first')
 })
 test('a click strikes nobody who lies on the ground, unless an attack was chosen; the dead not even then', async () => {
   const { session, commander } = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { monster: 'creature.dire-rat', at: [4, 3] }, { monster: 'creature.wolf', at: [12, 9] }])
@@ -175,8 +204,8 @@ test('difficult ground on the way is named, because it costs more than the dista
   const { commander } = await table('brana', [{ hero: hero('fighter', 1), at: [3, 3] }, { monster: 'creature.wolf', at: [14, 9] }], Array.from({ length: 12 }, (_, y) => `5,${y}`))
   commander.point(at(6.5, 3.5))
   expect(commander.hint()).toMatchObject({ title: 'Move 15 feet', lines: ['Difficult ground: takes 20 feet of movement'] })
-  commander.point(at(4.5, 3.5))
-  expect(commander.hint()).toMatchObject({ title: 'Move 5 feet', lines: [] })
+  commander.point(at(4.5, 5.5))
+  expect(commander.hint()).toMatchObject({ title: 'Move 10 feet', lines: [] })
 })
 test('without a mouse: what stands on a place, and who can be aimed at, the nearest first', async () => {
   const { commander } = await table('iselin', [{ hero: hero('wizard', 3), at: [3, 3] }, { hero: hero('fighter', 3), at: [2, 3] }, { monster: 'creature.orc', at: [12, 7] }, { monster: 'creature.ogre', at: [8, 3] }])
