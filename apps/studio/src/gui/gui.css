@@ -370,3 +370,5 @@
 /* It cannot be done now: the reason first, and how it would go in a lower voice. */
 .g-aim[data-would] > :not(header, .g-bad, .ui-bar) { opacity: .62; filter: saturate(.4) }
 .g-ask .g-acts { display: flex; flex-wrap: wrap; gap: calc(.6 * var(--u)) }
+/* The interface is out of the way (F8). What asks or tells something is there all the same. */
+.gui[data-bare]:not(:has([data-ui-window], [role=dialog], [role=alertdialog], .g-talk, .g-curtain, .g-hurdle)) * { visibility: hidden !important } .corner[data-bare] { visibility: hidden }

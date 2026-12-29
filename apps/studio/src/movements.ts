@@ -1,5 +1,9 @@
 // The movements of a game: those of the engine, which are for every game, and its own. Its own go first where both have the same name.
+import { EXPRESSIONS } from '@fukuro/body'
 import { movesFor, readLibrary, readUses, RESERVED, writeMoves, type Library, type Moves, type Recordings, type Uses } from '@fukuro/movement'
+
+/** The faces that a line can name with "mood". */
+export const MOODS: string[] = EXPRESSIONS.map((it) => it.id)
 
 export type Scope = 'every' | 'game'
 export interface MovementFiles { every: Readonly<Record<string, string>>; game: Readonly<Record<string, string>> | null }

@@ -29,7 +29,7 @@ Use this for a new variant of a hero's face, such as poisoned or crowned, or for
 
    <!-- from: packages/portraits/src/looks.ts -->
    ```ts
-   export interface Condition { /** Share of the hit points that is left. */ health: number; /** Looks that something else asks for, such as where the hero leans to. The first one counts most. */ asked?: readonly string[] }
+   export interface Condition { /** Share of the hit points that is left. */ health: number; /** The face that the moment asks for, such as a line of a conversation. A painted portrait shows it if it has a look of that name. */ mood?: string | undefined; /** Looks that something else asks for, such as where the hero leans to. The first one counts most. */ asked?: readonly string[] }
    ```
 4. A look that shows because of what a hero has become, such as touched by the sun, does not go into `LOOKS`. A step of a leaning brings it along, with `look:` and `paint:` ([add-a-leaning.md](add-a-leaning.md)). So it belongs to one game. It counts more than wounds.
 5. A style is one line in `STYLES`. Describe technique, light and colours, not the person:

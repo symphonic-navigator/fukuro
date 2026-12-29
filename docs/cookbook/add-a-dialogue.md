@@ -94,6 +94,22 @@ Use this when somebody has something to say, or when the player should persuade,
 
    It works on a line and on a node with a `text`. It begins together with its line, with a recording or without, and happens once. It is only for the eyes: no condition can ask for it, and nothing waits for it.
 
+   Say with `mood` which face somebody makes, so that nobody smiles at bad news. It shows on their portraits:
+
+   ```yaml
+   lines:
+     - { id: he-is-dead, voice: character.miller, text: "Oh no. Is that him?", mood: { everyone: worried, character.miller: sad } }
+   ```
+
+   | Write | Whose face |
+   |---|---|
+   | `mood: sad` | whoever says the line |
+   | `mood: { character.miller: sad }` | whoever is named, also several. `speaker` is the one of the party who talks |
+   | `mood: { everyone: worried }` | everybody who is there. Whoever is named beside it has their own |
+   | `mood: own` | takes it back: the face they always have |
+
+   The faces are `calm`, `smile`, `sly`, `surprised`, `worried`, `sad`, `grim`, `angry` and `hurt`. A face stays until another one is named, or until the conversation ends. It works on a line and on a node with a `text`. Whoever is badly hurt looks hurt, whatever is said. A painted portrait shows a mood only if it has a look of that name.
+
 6. Decide what the player sees while `when:` is not met: `unavailable: hide`, `grey`, or `explain` (with the reason). Hide what would give something away.
 
    A lamp, a lever or a notice board is a dialogue with `thing: true` and no `voice`. It needs no character, and a playthrough begins it with `{ talk: dialogue.lamp }`. `packages/crpg/examples/lighthouse` has one.
@@ -148,7 +164,7 @@ The people who are present in the terminal and in the check are those listed in 
 
 - The name stands beside everything that somebody says in a row. So do not write what somebody does into their lines, also not in parentheses: "He looks away." reads as if the miller said it. Write `voice: narrator`.
 - Whoever sits, or has a figure with clips of its own, such as a dog, leaves a `gesture` out. Only people shaped by sliders take movements.
-- `pnpm story check` finds a misspelled movement if the story has a `host.ts` with `sceneHost`. With the reference host list them under `vocabulary: { gestures: [curtsy] }`, or nobody looks.
+- `pnpm story check` finds a misspelled movement if the story has a `host.ts` with `sceneHost`. With the reference host list them under `vocabulary: { gestures: [curtsy] }`, or nobody looks. The same goes for `mood` and `moods`.
 - A line without a `voice` belongs to whoever has the node or the dialogue. Only in a dialogue without a `voice`, such as one with `thing: true`, it is told by itself.
 - The window shows about six lines at once. What lies below shows as "More", and Space reads on. Better split a long node: `to:` the next one gives the player a "Continue".
 - Everything in a conversation happens on a copy, and becomes real when it ends. Something given and taken back was never there. `commit: true` on a node makes everything before it real.

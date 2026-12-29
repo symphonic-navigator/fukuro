@@ -14,7 +14,7 @@ export function layCode(layers: readonly StoryCode[]): StoryCode {
     const both = <T,>(one?: T, two?: T): T => ({ ...one, ...two }) as T
     const words: StoryWords = {
       ...a, ...b, facts: both(a.facts, b.facts), effects: both(a.effects, b.effects), actions: both(a.actions, b.actions), events: both(a.events, b.events),
-      interactions: [...new Set([...a.interactions ?? [], ...b.interactions ?? []])], ...(a.gestures || b.gestures ? { gestures: [...new Set([...a.gestures ?? [], ...b.gestures ?? []])] } : {}),
+      interactions: [...new Set([...a.interactions ?? [], ...b.interactions ?? []])], ...(a.gestures || b.gestures ? { gestures: [...new Set([...a.gestures ?? [], ...b.gestures ?? []])] } : {}), ...(a.moods || b.moods ? { moods: [...new Set([...a.moods ?? [], ...b.moods ?? []])] } : {}),
     }
     return { hooks, words, sequences: { ...below.sequences, ...above.sequences } }
   })

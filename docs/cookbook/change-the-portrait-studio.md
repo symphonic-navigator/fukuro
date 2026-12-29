@@ -39,7 +39,7 @@ Nothing is baked. Scenes and saves hold only the wishes, and the photo is taken 
 
    <!-- from: packages/portraits/src/looks.ts -->
    ```ts
-   export const expressionNow = ({ expression = 'calm' }: DefaultPortrait, { health }: Condition): string => (lookNamed('wounded')!.when!({ health }) ? HURT : expression)
+   export const expressionNow = ({ expression = 'calm' }: DefaultPortrait, { health, mood }: Condition): string => (lookNamed('wounded')!.when!({ health }) ? HURT : mood ?? expression)
    ```
    Fill in what it needs to know in `pictureFrom` in `apps/studio/src/studio.ts`, and name there which photo will soon be wanted, as `next`.
 4. **A color** for the lamp or the background is one entry in its list. The first lamp is the neutral one:

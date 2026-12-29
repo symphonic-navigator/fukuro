@@ -144,7 +144,7 @@ ${fields('DialogueSchema', DialogueSchema)}
 
 Either \`options\`, or \`to\` with one way on. \`end\` ends the conversation.
 
-${fields('NodeSchema', NodeSchema, { lines: 'list of { id, voice: character.… or narrator, text, gesture, when }' })}
+${fields('NodeSchema', NodeSchema, { lines: 'list of { id, voice: character.… or narrator, text, gesture, mood, when }' })}
 
 ### Option
 

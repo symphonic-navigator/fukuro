@@ -1,5 +1,5 @@
 // Conversations as one reads a play: who says what, what one can answer, and where it leads. For authors who do not want to read YAML.
-import { DialogueSchema, doersOf, nameOf, saidBy, type Condition, type Effect, type Line, type RawDefinition } from '@fukuro/story'
+import { DialogueSchema, doersOf, nameOf, OWN, saidBy, type Condition, type Effect, type Line, type RawDefinition } from '@fukuro/story'
 import { parseDefinitions } from '@fukuro/story/yaml'
 import { isMap, isScalar, isSeq, parseAllDocuments, Scalar, type Node } from 'yaml'
 
@@ -72,15 +72,16 @@ export function playsIn(text: string, name: Names): Play[] {
     const d = read.data
     const when = (c: Condition | undefined) => (c ? { when: wordsOf(c, name) } : {})
     const voice = (...own: (string | undefined)[]) => { const id = saidBy(...own, d.voice); return id ? name(id) : 'Narrator' }
-    const meanwhile = (gesture: Line['gesture'], ...own: (string | undefined)[]) => {
-      const does = Object.entries(doersOf(gesture, saidBy(...own, d.voice))).map(([who, movement]) => `${name(who)}: ${movement.replaceAll('-', ' ')}`)
+    const meanwhile = ({ gesture, mood }: Pick<Line, 'gesture' | 'mood'>, ...own: (string | undefined)[]) => {
+      const by = saidBy(...own, d.voice)
+      const does = [...Object.entries(doersOf(gesture, by)).map(([who, movement]) => `${name(who)}: ${movement.replaceAll('-', ' ')}`), ...Object.entries(doersOf(mood, by)).map(([who, face]) => `${name(who)}: ${face === OWN ? 'their own face' : `${face} face`}`)]
       return does.length > 0 ? { gestures: does } : {}
     }
     return [{
       id: d.id, title: name(d.id), summary: d.summary, begins: d.start.map((s) => ({ to: nameOf(s.to), ...when(s.when) })),
       beats: d.nodes.map((node, i): Beat => ({
         name: nameOf(node.id), line: raw.line?.(['nodes', i]) ?? 1,
-        said: [...(node.text === undefined ? [] : [{ id: node.id, who: voice(node.voice), text: node.text, ...meanwhile(node.gesture, node.voice) }]), ...node.lines.map((l) => ({ id: l.id, who: voice(l.voice, node.voice), text: l.text, ...meanwhile(l.gesture, l.voice, node.voice), ...when(l.when) }))],
+        said: [...(node.text === undefined ? [] : [{ id: node.id, who: voice(node.voice), text: node.text, ...meanwhile(node, node.voice) }]), ...node.lines.map((l) => ({ id: l.id, who: voice(l.voice, node.voice), text: l.text, ...meanwhile(l, l.voice, node.voice), ...when(l.when) }))],
         does: node.effects.map((e) => deedOf(e, name)),
         answers: node.options.map((o): Answer => ({
           id: o.id, text: o.text, ...when(o.when), does: [...o.effects, ...(o.deeds ?? []).map((deed) => ({ deed }))].map((e) => deedOf(e as Effect, name)), leaves: o.leave, once: o.once === 'ever' || (o.check !== undefined && o.once === undefined),

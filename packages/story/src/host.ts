@@ -24,6 +24,8 @@ export interface Vocabulary {
   goods?: ParamsOf
   /** The movements that lines may name with "gesture". Without it they are not checked. */
   gestures?: string[]
+  /** The faces that lines may name with "mood". Without it they are not checked. */
+  moods?: string[]
   /** Kinds of interaction beyond talk, open, pick-up, use, trade and enter. */
   interactions: string[]
   /** Those of them that can wait until the player has answered a question: `ask` in a preflight. */

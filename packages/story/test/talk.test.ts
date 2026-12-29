@@ -93,6 +93,30 @@ describe('what they do meanwhile', () => {
   })
 })
 
+describe('the faces they make', () => {
+  it('whoever says a line makes it, whoever is named, or everybody', () => {
+    const { talk } = play(D(`
+  - id: a
+    text: Welcome.
+    mood: smile
+    lines:
+      - { id: two, voice: narrator, text: A bell., mood: { everyone: worried, speaker: grim } }
+      - { id: three, text: So., mood: own }
+    to: end`))
+    expect(talkOf(talk()).view.lines.map((l) => l.moods)).toEqual([{ 'character.ann': 'smile' }, { everyone: 'worried', hero: 'grim' }, { 'character.ann': 'own' }])
+  })
+  it('finds typos, people who do not exist, and faces of nobody', () => {
+    const faults = (mood: string, more = '') => {
+      const { content } = readContent({ definitions: parseDefinitions(D(`  - { id: a, text: Welcome., mood: ${mood}${more}, to: end }`), 'test.yaml'), vocabulary: referenceHost({ moods: ['smile', 'worried'] }).vocabulary, hooks: [] })
+      return checkContent(content).filter((p) => p.severity === 'error' && p.code !== 'no-stamp').map((p) => [p.code, p.path, p.fix])
+    }
+    expect(faults('own')).toEqual([])
+    expect(faults('{ everyone: worryed }')).toEqual([['unknown-mood', 'nodes.0.mood', 'Did you mean "worried"?']])
+    expect(faults('{ character.nan: smile }')).toMatchObject([['unknown-character', 'nodes.0.mood', expect.anything()]])
+    expect(faults('smile', ', voice: narrator')).toMatchObject([['mood-of-nobody', 'nodes.0.mood', expect.stringContaining('everyone: smile')]])
+  })
+})
+
 describe('options', () => {
   it('"once" per conversation, and once ever', () => {
     const { story, talk } = play(D(`

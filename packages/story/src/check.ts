@@ -9,7 +9,7 @@ import type { ParamsOf } from './host.ts'
 import { INTERACTIONS } from './preflight.ts'
 import type { Problem } from './problems.ts'
 import { refsOf, refsOfEffect, type Ref } from './refs.ts'
-import { saidBy, type BarkDef, type Condition, type ContributionDef, type Definition, type DialogueDef, type Effect, type Line, type MerchantDef, type NodeDef, type OptionDef, type QuestDef, type StateDef, type Test } from './schema.ts'
+import { EVERYONE, OWN, saidBy, type BarkDef, type Condition, type ContributionDef, type Definition, type DialogueDef, type Effect, type Line, type MerchantDef, type NodeDef, type OptionDef, type QuestDef, type StateDef, type Test } from './schema.ts'
 import { allDefinitions, sitesOf, type Where } from './sites.ts'
 import { asksNoticed, queriesOf } from './slice.ts'
 import { askedOf, boundsOf, sourcesOf, type Whose } from './steps.ts'
@@ -238,11 +238,22 @@ export function checkContent(content: StoryContent): Problem[] {
       if (vocabulary.gestures && !vocabulary.gestures.includes(movement)) unknown(def, [...path, 'gesture'], 'movement', movement, vocabulary.gestures)
     }
   }
+  /** The same for a face. */
+  function checkMood(def: Definition, mood: Line['mood'], voice: string | null | undefined, path: Path): void {
+    if (mood === undefined) return
+    if (typeof mood === 'string' && voice === null) say(def, [...path, 'mood'], 'error', 'mood-of-nobody', `Nobody says this, so nobody looks "${mood}".`, `Name whose face it is, such as "mood: { everyone: ${mood} }".`)
+    for (const [who, face] of typeof mood === 'string' ? [[null, mood]] as const : Object.entries(mood)) {
+      if (who !== null && who !== 'speaker' && who !== EVERYONE) checkRef(def, { kind: 'character', id: who, path: ['mood'], writes: false }, path)
+      if (vocabulary.moods && face !== OWN && !vocabulary.moods.includes(face)) unknown(def, [...path, 'mood'], 'mood', face, [...vocabulary.moods, OWN])
+    }
+  }
   function checkLines(def: Definition, lines: NodeDef['lines'], path: Path, voice?: string | null): void {
     lines.forEach((l, i) => {
       inner(def, l.id, [...path, 'lines', i])
       if (saidBy(l.voice)) checkRef(def, { kind: 'character', id: l.voice!, path: ['lines', i, 'voice'], writes: false }, path)
-      checkGesture(def, l.gesture, l.voice === undefined ? voice : saidBy(l.voice) ?? null, [...path, 'lines', i])
+      const by = l.voice === undefined ? voice : saidBy(l.voice) ?? null
+      checkGesture(def, l.gesture, by, [...path, 'lines', i])
+      checkMood(def, l.mood, by, [...path, 'lines', i])
     })
   }
   function checkNode(def: DialogueDef | ContributionDef, node: NodeDef, path: Path, home: { dialogue: DialogueDef | null; contribution: ContributionDef | null }): void {
@@ -250,6 +261,7 @@ export function checkContent(content: StoryContent): Problem[] {
     const voice = node.voice === undefined && !home.dialogue ? undefined : saidBy(node.voice, home.dialogue?.voice) ?? null
     checkLines(def, node.lines, path, voice)
     checkGesture(def, node.gesture, voice, path)
+    checkMood(def, node.mood, voice, path)
     if (saidBy(node.voice)) checkRef(def, { kind: 'character', id: node.voice!, path: ['voice'], writes: false }, path)
     if (node.to !== undefined) checkTarget(def, node.to, [...path, 'to'], home)
     if (node.to !== undefined && node.options.length > 0) say(def, path, 'error', 'two-ways-on', `"${node.id}" has options and "to". Only one of them can be meant.`)

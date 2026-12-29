@@ -81,6 +81,7 @@ export function Table({ studio }: { studio: Studio }) {
       }
       const down = (event: PointerEvent) => {
         if (closed()) return
+        if (event.pointerType === 'touch' && studio.bare) return studio.hideAll(false)
         canvas.setPointerCapture(event.pointerId)
         fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
         if (fingers.size === 2) {
@@ -226,6 +227,8 @@ export function Table({ studio }: { studio: Studio }) {
           if (key === 's') (event.preventDefault(), void studio.saveScene())
           return
         }
+        if (key === 'f8' && studio.mode === 'play') { event.preventDefault(); if (!event.repeat) studio.hideAll(!studio.bare); return }
+        if (key === 'escape' && studio.bare) { event.preventDefault(); return studio.hideAll(false) }
         held.add(key)
         if (key === 'z' && desk?.page === 'spells') return event.repeat ? undefined : desk.spells.undo()
         if (key === 'z' && desk?.page === 'preparations') return event.repeat ? undefined : desk.preparing.undo()

@@ -29,7 +29,7 @@ export function ReadyChip({ studio, tale }: { studio: Studio; tale: Tale }) {
     const timer = setTimeout(() => ready.forgetMissed(), READ * 1000)
     return () => clearTimeout(timer)
   }, [missed, ready])
-  if (!ready.may) return null
+  if (!ready.useful) return null
   const { board, plan } = ready
   return (
     <div className="g-ready-side" data-ui-skip>

@@ -1,7 +1,7 @@
 // Between the fights: the party walks around, talks, and has a look at things.
 import { GameStyles } from '@fukuro/game/view'
 import { FORMATIONS, nameOfObject } from '@fukuro/crpg'
-import { Frame, Glyph, Heading, Plank, toUi, uiHeight, uiWidth, unitSize, type GlyphName } from '@fukuro/ui'
+import { Cap, Frame, Glyph, Heading, Plank, toUi, uiHeight, uiWidth, unitSize, type GlyphName } from '@fukuro/ui'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { openChapter } from '../game/book.ts'
 import { orderItems } from '../game/orders.ts'
@@ -27,7 +27,7 @@ import { Wheels } from './Wheels.tsx'
 import '../ui/story.css'
 
 /** Everything of a running game is drawn in here: it gives the letters, the colors and the unit. The Studio keeps a line of its own at the top. */
-export const Gui = ({ studio, children }: { studio: Studio; children: ReactNode }) => <div className="gui contents" style={{ '--g-top': studio.leave ? 'var(--inset-top, 0px)' : '60px', ...(studio.dressing?.open ? { '--g-right': 'min(396px, 40vw)' } : {}) } as CSSProperties}><GameStyles css={studio.dressing?.css ?? ownLayout} />{studio.mode === 'play' && <Edge studio={studio} />}{children}{studio.mode === 'play' && <><News studio={studio} /><CombatBanner studio={studio} /></>}</div>
+export const Gui = ({ studio, children }: { studio: Studio; children: ReactNode }) => <div className="gui contents" data-bare={studio.bare || undefined} style={{ '--g-top': studio.leave ? 'var(--inset-top, 0px)' : '60px', ...(studio.dressing?.open ? { '--g-right': 'min(396px, 40vw)' } : {}) } as CSSProperties}><GameStyles css={studio.dressing?.css ?? ownLayout} />{studio.mode === 'play' && <Edge studio={studio} />}{children}{studio.mode === 'play' && <><News studio={studio} /><CombatBanner studio={studio} /></>}</div>
 
 export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
   const desk = studio.desk!
@@ -110,7 +110,7 @@ function Curtain({ studio, tale }: { studio: Studio; tale: Tale }) {
   return (
     <div className="g-curtain" data-sequence>
       <i />
-      <div><Foot studio={studio} plain /><button type="button" className="btn" title="The story goes on as if you had seen it all (Space)" onClick={() => tale.skip()}>Skip</button></div>
+      <div><button type="button" className="btn" title="The story goes on as if you had seen it all" onClick={() => tale.skip()}>{studio.pad.active ? <Cap name="b" type={studio.pad.type} /> : <kbd className="ui-key">Space</kbd>} Skip</button></div>
     </div>
   )
 }

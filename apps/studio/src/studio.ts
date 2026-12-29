@@ -20,7 +20,7 @@ import { withGameSettings, type CombatWords, type Settings as StorySettings, typ
 import { moodOf, sceneView } from './game/scene-view.ts'
 import { expressionNow, isPainted, pictureNow, readCard, type Card, type Likeness } from '@fukuro/portraits'
 import type { Face, Picture } from '@fukuro/ui'
-import { Catalog, Stage, withOwn, type ActorView, type Hit, type Limits, type Level, type Overlays, type Look, type QualityChoice } from '@fukuro/render'
+import { Catalog, Stage, withOwn, type ActorView, type Hit, type Limits, type Level, type Overlays, type Look } from '@fukuro/render'
 import { Album, browserStore, type Store } from './album.ts'
 import { freeKey, placeOf } from './blocks.ts'
 import { Draft, markOf, readDraft } from './draft.ts'
@@ -37,7 +37,7 @@ import { actorsOf, actorOf, voiceOf } from './game/looks.ts'
 import { Leveling } from './game/leveling.ts'
 import { chosenIn, Making } from './game/making.ts'
 import { missingMods, missingWords } from './game/save-steps.ts'
-import { ON_BREAK, type OnBreak } from './game/score.ts'
+import { ON_BREAK } from './game/score.ts'
 import { readSave, Session, withPictures, type Beginning } from './game/session.ts'
 import { helper, type Helper, type Line } from './game/helper.ts'
 import MindWorker from './game/mind-worker.ts?worker&inline'
@@ -47,10 +47,11 @@ import { readLists, writeList } from './game/lists.ts'
 import { Music } from './game/music.ts'
 import { Speaker } from './game/speaker.ts'
 import { Teller, type Line as Spoken } from './game/teller.ts'
-import { Tray, type DiceShown } from './game/tray.ts'
+import { Tray } from './game/tray.ts'
 import { IDLE_PAD, looksSame, type PadView } from './pad/view.ts'
 import { hasTrack } from './recordings.ts'
 import { sheetsOf, type Sheet } from './maps.ts'
+import { DEFAULTS, paceOf, settingsFrom, type Settings } from './settings.ts'
 import { forgetMusic, playDie, playFile, playMusic, playScore, restSound, volumeOfShows } from './sound.ts'
 import { scenesIn } from './scene-check.ts'
 import { fileName, nameIn, readScene, writeScene } from './scene-file.ts'
@@ -110,8 +111,7 @@ const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Mat
 
 /** The controller, as far as the screen shows it. */
 export type Side = 'log' | 'numbers' | null
-export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; /** Half as many pictures while a window or a conversation is open. */ calm: boolean; speed: number; /** How much faster than usual the party walks outside of fights. */ haste: number; showBlocked: boolean; /** On the road: the names of all that can be used stay there. Otherwise only as long as somebody holds Alt. */ showUses: boolean; /** Small cards the first time something comes up. */ hints: boolean; /** While building a region: what lies beside it. */ showAround: boolean; showGrid: boolean; /** Signs in a fight where friends help: flanking, skills of a team. */ showTeam: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; /** Whose rolls are explained on the table. */ rolls: DiceShown; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string; /** How large the interface is. 1: as it was drawn. */ size: number; /** What the score does when a rope breaks. */ onBreak: OnBreak }
-export const DEFAULTS: Settings = { quality: 'auto', limit: 0, calm: true, speed: 1, haste: 2, showBlocked: false, showUses: false, hints: true, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, rolls: 'all', look: '', size: 1, onBreak: 'ask' }
+export { DEFAULTS, type Settings }
 
 /** Those a save needs and this game lacks. A text that cannot be read has none. */
 const modsMissingIn = (text: string) => { try { return missingMods(JSON.parse(text), PLAYED) } catch { return [] } }
@@ -119,7 +119,7 @@ const modsMissingIn = (text: string) => { try { return missingMods(JSON.parse(te
 const PLAYED = { id: game.id, version: game.version, steps, mods: game.mods }
 
 /** Who is on a picture. `asked`: the looks that a leaning asks for. */
-export interface Sitter { id: string; look: Look; face: Face; health?: number | undefined; asked?: readonly string[] | undefined }
+export interface Sitter { id: string; look: Look; face: Face; health?: number | undefined; mood?: string | undefined; asked?: readonly string[] | undefined }
 
 /** What stands around the play: a title, a pause menu. */
 export interface Menu { /** One of them is on the screen. */ readonly showing: boolean; toggle(): void; back(): void; /** The list of saves. */ saves(): void }
@@ -148,7 +148,9 @@ export class Studio {
   told: string | undefined
   /** The picture goes dark while the party is on the way to another scene. */
   curtain: { name: string; dark: boolean } | null = null
-  settings: Settings = { ...DEFAULTS, ...recall<Partial<Settings>>('settings', {}) }
+  settings: Settings = settingsFrom(recall<Partial<Settings>>('settings', {}))
+  /** The interface is out of the way, for a look at the picture. What asks something is there all the same. */
+  bare = false
   /** What the automatic quality has settled on. */
   quality: Level = 'high'
   scenes: Record<string, string> = {}
@@ -199,9 +201,9 @@ export class Studio {
     line: (line) => { this.bark = line; this.#changed() }, least: 3,
   })
   readonly tray = new Tray({
-    shown: () => this.settings.rolls, hurried: () => Boolean(this.tale?.talk) && uiWidth() < 900, speed: () => this.settings.speed, changed: () => this.#changed(),
+    shown: () => this.settings.rolls, hurried: () => Boolean(this.tale?.talk) && uiWidth() < 900, speed: () => this.pace, changed: () => this.#changed(),
     isMine: (id) => this.session !== null && steeredBy(this.session.snapshot.shown, content, id) === 'player',
-    heard: (die) => { if (this.settings.volume > 0) playDie(die.seconds, die.percent ? 'plain' : die.natural === 20 && die.faces.at(-1) !== 'm' ? 'great' : die.natural === 1 && die.faces.startsWith('m') ? 'awful' : 'plain', this.settings.volume) },
+    heard: (die) => { if (this.settings.dice > 0) playDie(die.seconds, die.percent ? 'plain' : die.natural === 20 && die.faces.at(-1) !== 'm' ? 'great' : die.natural === 1 && die.faces.startsWith('m') ? 'awful' : 'plain', this.settings.dice) },
   })
   readonly backstage: Backstage
   /** Pages of the book that the game brings. */
@@ -512,7 +514,7 @@ export class Studio {
     this.#limit()
     stage.follow = this.settings.follow
     this.quality = stage.quality
-    stage.speed = this.paused ? 0 : this.settings.speed
+    stage.speed = this.paused ? 0 : this.pace
     this.#changed()
     // A game that is being played draws its figures only when something changes.
     ;(this.tale ?? this.session)?.redraw()
@@ -528,6 +530,7 @@ export class Studio {
     if (this.#posing) return
     const { stage, editor, commander, table } = this
     if (!stage) return
+    stage.speed = this.paused ? 0 : this.pace
     const { backstage } = this
     backstage.stage((name) => this.game.scenes.find(name))
     const { backdrop } = backstage
@@ -639,13 +642,21 @@ export class Studio {
       this.#changed()
     })
   }
+  /** How fast everything goes right now. */
+  get pace(): number { return paceOf(this.settings, this.session?.snapshot.shown, content) }
+  /** Puts the interface out of the way, or brings it back. */
+  hideAll(on: boolean): void {
+    if (this.bare === on) return
+    this.bare = on
+    this.#changed()
+  }
   /** Stops time and sound, and lets them go on. */
   pause(on: boolean): void {
     if (on === this.paused) return
     this.paused = on
     restSound(on)
     this.backstage.shows.pause(on)
-    if (this.stage) this.stage.speed = on ? 0 : this.settings.speed
+    if (this.stage) this.stage.speed = on ? 0 : this.pace
     this.#changed()
   }
   point(hit: Hit | null): void {
@@ -706,7 +717,6 @@ export class Studio {
     if (part.size !== undefined) setUiScale(part.size)
     if (part.limit !== undefined && this.stage) this.stage.limit = part.limit
     if (part.upscale !== undefined) this.stage?.setUpscale(part.upscale)
-    if (part.speed !== undefined && this.stage && !this.paused) this.stage.speed = part.speed
     if (part.follow !== undefined && this.stage) this.stage.follow = part.follow
     if (part.onBreak !== undefined && this.session) this.session.score.onBreak = part.onBreak
     this.#changed()
@@ -840,7 +850,7 @@ export class Studio {
     session.difficulty = this.difficulty()
     session.score.linger = 900
     session.score.onBreak = ON_BREAK.includes(this.settings.onBreak) ? this.settings.onBreak : 'ask'
-    session.score.heard = (what) => { if (this.settings.volume > 0) playScore(what, this.settings.volume) }
+    session.score.heard = (what) => { if (this.settings.dice > 0) playScore(what, this.settings.dice) }
     const desk = new Desk(this.commander, () => this.#changed(), (bars) => keep('bars', { ...this.#oldBars(), ...bars, ...Object.fromEntries(desk.party.filter((id) => !bars[id]).map((id) => [id, undefined])) }))
     this.desk = desk
     desk.picked = (id) => this.#lookAt(id)
@@ -1088,18 +1098,18 @@ export class Studio {
   /** The picture of a creature in the game, as it is now. `whole` without the frame around the face. */
   pictureOf(sitter: Omit<Sitter, 'asked'>, whole = false): Picture | undefined {
     const creature = this.session?.snapshot.shown.creatures[sitter.id]
-    return this.pictureFrom(this.session?.portraits[sitter.id], { ...sitter, asked: creature && looksOf(creature, content.leanings) }, whole)
+    return this.pictureFrom(this.session?.portraits[sitter.id], { mood: this.tale?.moodOf(sitter.id), ...sitter, asked: creature && looksOf(creature, content.leanings) }, whole)
   }
   /** A painted picture, or else a photo of the figure. Undefined: a drawn face has to do, for now or because the figure has none. */
-  pictureFrom(portrait: Likeness | null | undefined, { id, look: figure, face, health = 1, asked = [] }: Sitter, whole = false): Picture | undefined {
+  pictureFrom(portrait: Likeness | null | undefined, { id, look: figure, face, health = 1, mood, asked = [] }: Sitter, whole = false): Picture | undefined {
     if (isPainted(portrait)) {
-      const src = this.album.find(pictureNow(portrait, { health, asked })) ?? this.album.find(portrait.picture)
+      const src = this.album.find(pictureNow(portrait, { health, mood, asked })) ?? this.album.find(portrait.picture)
       if (src) return { src, ...(whole ? {} : { frame: portrait.frame }) }
     }
     const wishes = isPainted(portrait) ? {} : portrait ?? {}
     const creature = creatureShot(figure)
     if (creature) { const src = this.faces.find(id, creature); return src ? { src, clear: true, square: true, back: wishes.back, ...(whole ? {} : { frame: CREATURE_FRAME }) } : undefined }
-    const photo = (now: number) => { const sitter = sitterOf(figure, expressionNow(wishes, { health: now }), face.grown); return sitter && { look: sitter, face: shotOf(wishes, roomFor(sitter, face.grown)) } }
+    const photo = (now: number) => { const sitter = sitterOf(figure, expressionNow(wishes, { health: now, mood }), face.grown); return sitter && { look: sitter, face: shotOf(wishes, roomFor(sitter, face.grown)) } }
     const wish = photo(health)
     // Whoever is hurt in a fight looks like it at once.
     const src = wish && this.faces.find(id, wish, photo(health > 0.5 ? 0 : 1)!)

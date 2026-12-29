@@ -40,6 +40,8 @@ export class Readying implements PrepRoad {
   get #world(): StoryWorld { return this.#host.game.world }
   /** The game has it, or the story has opened it. */
   get may(): boolean { return mayPrepare(this.#world, this.#host.deps) }
+  /** Somebody of the party has something to prepare. Whoever has nothing need not hear of it. */
+  get useful(): boolean { return this.may && this.board.buffs.length > 0 }
   get settings() { return { ...SETTINGS.prepare, ...this.#host.deps.settings?.prepare } }
   get kept(): Preparations { return this.#world.preparations }
   get board(): PrepBoard {
@@ -59,7 +61,7 @@ export class Readying implements PrepRoad {
     this.#host.changed()
   }
   show(on: boolean): void {
-    if (on === this.open || (on && (!this.may || !this.#host.roaming))) return
+    if (on === this.open || (on && (!this.useful || !this.#host.roaming))) return
     if (on) this.#host.halt()
     this.open = on
     this.#host.changed()
