@@ -32,7 +32,14 @@ You say the condition once. The green squares, the words beside the pointer, the
 
    To look around, a script of a game takes `sees`, `canReach`, `mainWeapon` and `space` from `@fukuro/game/scripts`.
 
-4. Write the reason in a few small words without a full stop. When nobody fits, it stands over the heads, up to the first colon or comma.
+4. Does your script always work on whoever it reaches, with no die and nobody who resists? Then say `certain: true` beside `run`, as `stabilize` does. The player sees 100% over their heads instead of a tick. Skills without a script need nothing: 100% follows from having neither `attack` nor `save`. Spell resistance, armor and concentration are taken off by themselves.
+
+   <!-- from: packages/rules-data/src/handlers/spells.ts -->
+   ```ts
+   name: 'stabilize', certain: true, doc: 'Stops the dying from bleeding.',
+   ```
+
+5. Write the reason in a few small words without a full stop. When nobody fits, it stands over the heads, up to the first colon or comma.
 
 ## Check
 
@@ -45,7 +52,8 @@ A test asks `shortfall(w, { actor, action, casterLevel }, target)` for `lacks` a
 
 ## Pitfalls
 
-- Both only read. They are asked again and again, for every target and also while enemies think. No dice, no changes.
+- `certain` is a promise. A script that rolls, asks for a save or strikes with a weapon must not say it.
+- `refuses` and `lacks` only read. They are asked again and again, for every target and also while enemies think. No dice, no changes.
 - `ctx.targets` holds only the one who is asked about.
 - For whoever has to walk up first, `lacks` is asked as if they stood there already. So go by where `ctx.self` stands, and it is right by itself.
 - Do not give away what the hero cannot see: ask `sees(ctx, ctx.self, id)` before somebody counts.
