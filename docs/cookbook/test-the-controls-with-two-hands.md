@@ -68,4 +68,6 @@ From one button to another, or one way of the cross to another, is no change. A 
 - The clock stands still while nobody moves, so slow machines play like fast ones. Nothing is drawn. For how it looks, see `pnpm dev`.
 - It says nothing about a button no task presses. A new button without a task has not been tested.
 - `often` and `easier` are judgements of whoever writes the task. Say in the pull request why.
+- Whatever is read with the right stick is closed with the same thumb. In a window with nothing to choose, let the left stick and the cross scroll too, as `reads` in `apps/studio/src/pad/steer.ts` does for looking closely at an enemy.
+- A window that has just opened takes no A for 0.3 s, so that nobody answers by accident. A task that is faster than that has to `look` first.
 - A stick that is still pushed when something new begins must not count for the new thing. `#carry` in `apps/studio/src/pad/pilot.ts` does that for the road and the wheels.
