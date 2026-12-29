@@ -4,13 +4,11 @@ import { COLUMN, front, isGroup, keyOf, everything, type Ability, type BarPlace,
 import { Frame, Glyph, toUi } from '@fukuro/ui'
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { carrierOf, landOn, nameOfPlace } from '../game/carry.ts'
-import { flips, type Cell } from '../game/desk.ts'
+import { flips, LOCK, type Cell } from '../game/desk.ts'
 import { symbolOf } from '../game/symbols.ts'
 import { content, type Studio } from '../studio.ts'
 
 const german = typeof navigator !== 'undefined' && navigator.language.startsWith('de')
-/** How long the mouse or a finger rests on a stance until it is locked. */
-const LOCK = 350
 /** What is printed on the twelve keys above the letters. */
 const KEYS = [...'1234567890', ...(german ? 'ß´' : '-=')]
 

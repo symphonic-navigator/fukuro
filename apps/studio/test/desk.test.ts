@@ -251,7 +251,7 @@ test('a stance is switched on for this round, or locked, and pressed once more i
   desk.pressKey(11, true)
   await settled()
   expect(now()).toEqual([true, true, false])
-  // What is no stance cannot be locked: with Shift, too, a number only uses it.
+  // What is no stance cannot be locked: a number that is held only uses it.
   expect(desk.canLock(desk.abilityAt({ slot: 0 }))).toBe(false)
   desk.pressKey(0, true)
   expect(commander.armed).toMatchObject({ kind: 'attack' })

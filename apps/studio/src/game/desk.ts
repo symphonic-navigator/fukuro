@@ -19,6 +19,8 @@ export type WheelKind = 'party' | 'orders' | 'menu' | 'sets'
 export const WHEEL_SIZE = 8
 /** What lies in a place of the bar. `front` is what one sees, and what is done first. */
 export interface Cell { group: boolean; all: Ability[]; front: Ability }
+/** How long the mouse, a finger or a number rests on a stance until it is locked, in milliseconds. */
+export const LOCK = 350
 /** Groups on the right side of the bar grow to the left. */
 export const flips = (slot: number): boolean => slot >= 8
 
@@ -506,6 +508,7 @@ export class Desk {
     if (isGroup(it) && at.i === undefined) this.openGroup(at.slot)
     else this.use(at)
   }
+  isGroupAt(slot: number): boolean { return isGroup(this.#own[slot]) }
   /** Whether something can be locked here: a stance that is off, or on only for this round. Between fights there are no rounds, and every stance stays on. */
   canLock(ability: Ability | null): boolean { return ability !== null && ability.on !== null && !ability.locked && ability.problem === null && !this.onTheRoad }
   /** Switches a stance on until somebody switches it off. Says whether there was anything to lock. */
