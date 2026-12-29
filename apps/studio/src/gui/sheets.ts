@@ -1,6 +1,6 @@
 // What the pages of the book are given: data ready to be shown, and orders. Ours and those of a game get it from here, so that both stay the same.
 // To hand another page over: docs/cookbook/hand-a-page-over.md
-import { BEAST_ORDERS, timesBeaten } from '@fukuro/crpg'
+import { BEAST_ORDERS, nextOf, timesBeaten, withParts } from '@fukuro/crpg'
 import type { Hero, MapMark, PageOf, Pages, Person, Quest } from '@fukuro/game'
 import type { GameState } from '@fukuro/rules'
 import { isGlyph, type GlyphName } from '@fukuro/ui'
@@ -55,12 +55,13 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
     const { journal, following, questGoals } = tale
     const quests = journal.map((q): Quest => ({
       id: q.quest, name: q.name, main: q.main, status: q.status as Quest['status'], text: q.text, because: q.because, objectives: q.objectives.map(({ id, text, status, optional }) => ({ id, text, status, optional })),
-      next: q.objectives.find((o) => o.status === 'open')?.text ?? null, placed: questGoals.some((g) => g.quest === q.quest),
+      partOf: q.partOf ?? null, before: q.before ?? null, next: nextOf(q, journal), placed: withParts(q, journal).some((it) => questGoals.some((g) => g.quest === it.quest)),
     }))
-    const [open, over] = [quests.filter((q) => q.status === 'active'), quests.filter((q) => q.status !== 'active')]
+    const first = (a: Quest, b: Quest) => Number(b.status === 'active') - Number(a.status === 'active') || Number(b.main) - Number(a.main)
+    const behind = (it: Quest): Quest[] => [it, ...quests.filter((q) => q.partOf === it.id).sort(first).flatMap(behind)]
     return {
-      data: { quests: [...open.sort((a, b) => Number(b.main) - Number(a.main)), ...over], following: following?.quest ?? null, canShow: !tale.fighting },
-      orders: { follow: (quest) => tale.followQuest(quest), show: (quest) => { if (goTo(studio, 'map')) tale.map?.show(quest) } },
+      data: { quests: quests.filter((q) => q.partOf === null).sort(first).flatMap(behind), following: following?.quest ?? null, canShow: !tale.fighting },
+      orders: { follow: (quest) => tale.followQuest(quest), show: (quest) => { if (goTo(studio, 'map')) tale.showOnMap(quest) } },
     }
   },
   map({ tale: open }) {
@@ -72,7 +73,7 @@ const SHEETS: { [Id in keyof Pages]: (studio: Studio, party: readonly Hero[]) =>
       const quest = mark.quest === null ? undefined : journal.find((q) => q.quest === mark.quest)
       return {
         id: idOf(mark), kind: mark.kind, name: mark.name, words: mark.note ?? KINDS[mark.kind], glyph: mark.kind === 'landmark' ? (mark.sign && isGlyph(mark.sign) ? mark.sign : 'pin') : SIGNS[mark.kind] ?? null,
-        at: { x: mark.at.x, y: mark.at.y }, hero: mark.kind === 'hero' ? mark.key : null, leads: mark.kind === 'hero' && mark.key === leader, quest: quest ? { id: quest.quest, name: quest.name, followed: quest.quest === following?.quest } : null,
+        at: { x: mark.at.x, y: mark.at.y }, hero: mark.kind === 'hero' ? mark.key : null, leads: mark.kind === 'hero' && mark.key === leader, quest: quest ? { id: quest.quest, name: quest.name, followed: following !== null && withParts(following, journal).some((q) => q.quest === quest.quest) } : null,
       }
     }
     const [to, from] = [chosen?.at ?? place, leader === null ? undefined : tale.places[leader]]

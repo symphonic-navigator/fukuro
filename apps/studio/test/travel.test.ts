@@ -128,3 +128,46 @@ test('after a won fight they leave, and the dead lie there when they return', as
   expect(back.fighting).toBe(false)
   expect(back.game.world.ids['goblin']).toBe(goblin)
 })
+
+const FRIENDS = {
+  id: 'quest.friends', summary: 'Do not go before you have found somebody.', name: 'Find a Friend', start: { all: [] },
+  stages: [{ id: 'look~ccccc1', objectives: [{ id: 'friend~ccccc2', text: 'Find somebody', done: { happened: 'rested' } }] }], outcomes: [{ id: 'together~ccccc3' }],
+  'lock-outs': [{ id: 'alone~ccccc4', when: { happened: 'travelled', with: { to: 'field' } }, because: 'You went alone.' }],
+}
+test('a quest would fail over there: the player is asked, and can turn back', async () => {
+  const game = open({ told: [FRIENDS] })
+  await leave(game, 'out')
+  const tale = game.all.tale!
+  expect(tale.asking?.question).toMatchObject({ text: '“Find a Friend” will fail.', options: [{ id: 'yes', text: 'Go on' }, { id: 'no', text: 'Turn back' }] })
+  await tale.answer('no')
+  expect(game.all.tale!.scene.name).toBe('Yard')
+  expect(tale.roaming).toBe(true)
+  expect(tale.game.world.journey).toBeNull()
+  expect(tale.game.story.quests['quest.friends']!.status).toBe('active')
+  // Next time they are asked again.
+  await leave(game, 'out')
+  await tale.answer('yes')
+  await until(game.all, () => game.all.tale!.scene.name === 'Field')
+  expect(game.all.tale!.scene.name).toBe('Field')
+  expect(game.all.tale!.game.story.quests['quest.friends']!.status).toBe('failed')
+})
+test('what the story asks and what would fail is one question', async () => {
+  const quiet = { ...FRIENDS, 'lock-outs': [{ ...FRIENDS['lock-outs'][0], warning: 'You will be alone.' }] }
+  const game = open({ told: [quiet, { id: 'contribution.sure', summary: 'Asks first.', preflight: { on: 'travel', with: 'field', ask: { text: 'It is dark out there.', yes: 'Go on alone', no: 'Stay' } } }] })
+  await leave(game, 'out')
+  expect(game.all.tale!.asking!.question).toMatchObject({ text: 'It is dark out there.\n\nYou will be alone.', options: [{ text: 'Go on alone' }, { text: 'Stay' }] })
+})
+test('a story that sends them asks too, unless they have no choice', async () => {
+  const send = (anyway: boolean) => ({ id: 'reaction.go', summary: 'Off they go.', when: { quest: 'quest.friends', is: 'active' }, effects: [{ do: 'travel', with: { to: 'field', ...(anyway ? { anyway } : {}) } }] })
+  const asked = open({ told: [FRIENDS, send(false)] })
+  await until(asked.all, () => asked.all.tale!.asking !== null)
+  expect(asked.all.tale!.scene.name).toBe('Yard')
+  const carried = open({ told: [FRIENDS, send(true)] })
+  await until(carried.all, () => carried.all.tale!.scene.name === 'Field')
+  expect(carried.all.tale!.game.story.quests['quest.friends']!.status).toBe('failed')
+})
+test('a game can do without warnings', async () => {
+  const game = open({ told: [FRIENDS, { id: 'settings', 'warn-of-failing': false }] })
+  await leave(game, 'out')
+  expect(game.all.tale!.scene.name).toBe('Field')
+})

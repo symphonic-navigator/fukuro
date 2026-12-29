@@ -55,7 +55,9 @@ Use this when the party shall leave a scene and arrive in another one: down into
    effects: [{ set-object: { object: old-cellar/gate, to: open } }]
    ```
 
-   `with` in `preflight` is the key of the passage. The event `travelled` has `to` and `from`. An object of another scene is written `scene/key`.
+   To ask the player before they go, and let them turn back: [ask-before-a-step.md](ask-before-a-step.md). `anyway: true` beside `to` carries them off without a question.
+
+   `with` in `preflight` is the key of the passage, or the scene it leads to. The scene also works for a journey that the story sends them on. The event `travelled` has `to` and `from`. An object of another scene is written `scene/key`.
 
 4. Nothing is needed for what happens over there meanwhile. A scene sleeps while nobody is there, and the time is made up when the party comes back:
 

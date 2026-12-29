@@ -27,12 +27,13 @@ export function sitesOf(def: Definition): Site[] {
     case 'item': return (def as { sources: { when?: Condition }[] }).sources.flatMap((s, i) => condition(s.when, ['sources', i, 'when'], 'world'))
     case 'dialogue': {
       const d = def as DialogueDef
-      return [...condition(d['wants-to-talk']?.when, ['wants-to-talk', 'when'], 'world'), ...condition(d['wants-to-talk']?.until, ['wants-to-talk', 'until'], 'world'), ...d.start.flatMap((s, i) => condition(s.when, ['start', i, 'when'], 'talk')), ...effects(d.early.effects, ['early', 'effects'], 'talk'), ...d.nodes.flatMap((n, i) => nodeSites(n, ['nodes', i]))]
+      return [...condition(d['wants-to-talk']?.when, ['wants-to-talk', 'when'], 'world'), ...condition(d['wants-to-talk']?.until, ['wants-to-talk', 'until'], 'world'), ...condition(d['speech-bubble']?.when, ['speech-bubble', 'when'], 'world'), ...condition(d['speech-bubble']?.until, ['speech-bubble', 'until'], 'world'), ...d.start.flatMap((s, i) => condition(s.when, ['start', i, 'when'], 'talk')), ...effects(d.early.effects, ['early', 'effects'], 'talk'), ...d.nodes.flatMap((n, i) => nodeSites(n, ['nodes', i]))]
     }
     case 'quest': {
       const q = def as QuestDef
       return [
         ...condition(q.start, ['start'], 'world'),
+        ...q.names.flatMap((it, i) => condition(it.when, ['names', i, 'when'], 'world')),
         ...q.stages.flatMap((s, i) => [...s.objectives.flatMap((o, j) => condition(o.done, ['stages', i, 'objectives', j, 'done'], 'world')), ...(s.then ?? []).flatMap((b, j) => condition(b.when, ['stages', i, 'then', j, 'when'], 'world'))]),
         ...q.outcomes.flatMap((o, i) => effects(o.effects, ['outcomes', i, 'effects'], 'world')),
         ...q['lock-outs'].flatMap((l, i) => condition(l.when, ['lock-outs', i, 'when'], 'world')),

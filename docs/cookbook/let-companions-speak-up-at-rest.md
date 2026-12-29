@@ -4,6 +4,8 @@ Use this when somebody has something on their mind and shall come up with it by 
 
 One of them speaks up by themselves at a rest. Everybody else who wants to talk has a sign over their head, on their face in the party, and on the page Camp. Nobody forgets anything: they wait until the player has listened, or until the story says that it is too late.
 
+For a bubble over anybody else, such as a mayor who has work for the party: [show-who-has-something-to-say.md](show-who-has-something-to-say.md).
+
 ## Files
 
 | File | What you do there |

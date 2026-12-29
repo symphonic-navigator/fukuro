@@ -1,7 +1,8 @@
 // Reads the content and finds what cannot be right, without playing it.
+import { overWhom } from './bubbles.ts'
 import { pick, type NodeHome, type StoryContent } from './content.ts'
 import { faultsOf } from './fill.ts'
-import { edgesOf, refsFrom, targetOf, touches } from './graph.ts'
+import { dialoguesWith, edgesOf, refsFrom, targetOf, touches } from './graph.ts'
 import { EVENTS } from './log.ts'
 import { closest, keyOf, kindOf, nameOf, PERMANENT, type Json } from './names.ts'
 import type { ParamsOf } from './host.ts'
@@ -261,6 +262,13 @@ export function checkContent(content: StoryContent): Problem[] {
     const wish = d['wants-to-talk']
     if (wish && d.voice === undefined) say(d, ['wants-to-talk'], 'error', 'nobody-wants', `${d.id} has no voice, so nobody can want to talk.`, 'Add "voice: character.…".')
     wish?.with.forEach((id, i) => checkRef(d, { kind: 'character', id, path: ['wants-to-talk', 'with', i], writes: false }, []))
+    const bubble = d['speech-bubble']
+    if (bubble && !bubble.over && d.voice === undefined) say(d, ['speech-bubble'], 'error', 'bubble-over-nobody', `${d.id} has no voice, so its speech bubble is over nobody.`, 'Add "voice: character.…", or say "over: [character.…]".')
+    bubble?.over?.forEach((id, i) => checkRef(d, { kind: 'character', id, path: ['speech-bubble', 'over', i], writes: false }, []))
+    for (const id of bubble ? overWhom(d) : []) {
+      const character = content.find('character', id)
+      if (character && !dialoguesWith(content, character).includes(d.id)) say(d, ['speech-bubble'], 'warning', 'bubble-leads-elsewhere', `${id} has a speech bubble for ${d.id}, but talking to them never leads there.`, `Make it the "dialogue" of ${id}, or send the player there with a contribution: "preflight: { on: talk, with: ${id}, redirect: ${d.id} }".`)
+    }
     d.hears?.forEach((id, i) => checkRef(d, { kind: kindOf(id) as Ref['kind'], id, path: ['hears', i], writes: false }, []))
     if (d.voice !== undefined) checkRef(d, { kind: 'character', id: d.voice, path: ['voice'], writes: false }, [])
     d.start.forEach((s, i) => checkTarget(d, s.to, ['start', i, 'to'], { dialogue: d, contribution: null }))
@@ -302,7 +310,8 @@ export function checkContent(content: StoryContent): Problem[] {
     const rule = c.preflight
     if (!rule) return
     if (![...INTERACTIONS, ...vocabulary.interactions].includes(rule.on)) unknown(c, ['preflight', 'on'], 'interaction', rule.on, [...INTERACTIONS, ...vocabulary.interactions])
-    if ([rule.allow, rule.forbid, rule.redirect, rule.hook].filter((x) => x !== undefined).length !== 1) say(c, ['preflight'], 'error', 'unclear-preflight', 'Exactly one of allow, forbid, redirect and hook is needed.')
+    if ([rule.allow, rule.forbid, rule.redirect, rule.ask, rule.hook].filter((x) => x !== undefined).length !== 1) say(c, ['preflight'], 'error', 'unclear-preflight', 'Exactly one of allow, forbid, redirect, ask and hook is needed.')
+    if (rule.ask && !vocabulary.asks?.includes(rule.on)) say(c, ['preflight', 'ask'], 'error', 'cannot-ask', `"${rule.on}" cannot wait for an answer.${vocabulary.asks?.length ? ` These can: ${vocabulary.asks.join(', ')}.` : ''}`, 'Use "redirect" with a dialogue that asks.')
     if (rule.with !== undefined && kindOf(rule.with)) checkRef(c, { kind: kindOf(rule.with) as Ref['kind'], id: rule.with, path: ['with'], writes: false }, ['preflight'])
     if (rule.redirect !== undefined) checkRef(c, { kind: 'dialogue', id: rule.redirect, path: ['redirect'], writes: false }, ['preflight'])
   }
@@ -310,6 +319,14 @@ export function checkContent(content: StoryContent): Problem[] {
   // ---- quests ----
   for (const r of content.all('reaction')) if (r.again && (r.once || queriesOf(r.when).length === 0)) say(r, ['again'], 'error', 'never-again', r.once ? `${r.id} cannot be "once" and "again".` : `${r.id} shall fire again, but its condition does not ask for anything with "happened".`, 'Take "again" away, or ask for an event.')
   function checkQuest(q: QuestDef): void {
+    if (q['part-of'] !== undefined) {
+      checkRef(q, { kind: 'quest', id: q['part-of'], path: ['part-of'], writes: false }, [])
+      const above: string[] = [q.id]
+      for (let up = content.find('quest', q['part-of']); up; up = up['part-of'] === undefined ? undefined : content.find('quest', up['part-of'])) {
+        if (above.includes(up.id)) { say(q, ['part-of'], 'error', 'part-of-itself', `${q.id} is a part of itself: ${[...above, up.id].join(' → ')}.`, 'Take "part-of" away from the one that is the main quest.'); break }
+        above.push(up.id)
+      }
+    }
     const stage = (ref: string, path: Path) => { if (!pick(q.stages, ref)) unknown(q, path, 'stage', ref, q.stages.map((s) => nameOf(s.id))) }
     q.stages.forEach((s, i) => {
       inner(q, s.id, ['stages', i])
@@ -331,7 +348,7 @@ export function checkContent(content: StoryContent): Problem[] {
     })
     q['lock-outs'].forEach((l, i) => {
       inner(q, l.id, ['lock-outs', i])
-      if (!l.warned) say(q, ['lock-outs', i], 'warning', 'no-warning', `Nobody tells the player that "${l.id}" can close the quest.`, 'Tell them somewhere, then add "warned: true".')
+      if (!l.warned && l.warning === undefined) say(q, ['lock-outs', i], 'warning', 'no-warning', `Nobody tells the player that "${l.id}" can close the quest.`, 'Tell them somewhere, then add "warned: true". Or say with "warning" what the game shall say before a step that does it, or "warning: false" if it shall be a surprise.')
     })
     q.needs.forEach((n, i) => {
       checkRef(q, { kind: 'character', id: n.character, path: ['character'], writes: false }, ['needs', i])

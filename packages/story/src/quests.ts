@@ -14,6 +14,8 @@ export interface Verdict {
   objectives: Record<string, 'done' | 'passed' | 'open'>
   stage?: string
   close?: Closing
+  /** It has another name from now on. */
+  name?: string
 }
 /** "effects" are those of a lock-out. An outcome has its own. */
 interface Closing { status: QuestStatus; outcome: string | null; because: string | null; effects?: readonly Effect[] | undefined }
@@ -42,15 +44,30 @@ function gone<W>(r: Reader<W>, quest: QuestDef, stage: StageDef | null): { becau
   return null
 }
 
+/** What the player knows it as. */
+export const questName = (story: { quests: Record<string, QuestState> }, quest: QuestDef): string => story.quests[quest.id]?.called.at(-1) ?? quest.name
+
 export function judge<W>(r: Reader<W>, quest: QuestDef): Verdict | null {
+  const verdict = course(r, quest)
+  const now = r.story.quests[quest.id]
+  if (quest.names.length === 0 || !now || now.status === 'unknown') return verdict
+  const name = quest.names.find((it) => evaluate(it.when, r).met)?.name ?? quest.name
+  return name === now.called.at(-1) ? verdict : { ...(verdict ?? { quest, objectives: {} }), name }
+}
+/** How it goes on. */
+function course<W>(r: Reader<W>, quest: QuestDef): Verdict | null {
   const now: QuestState = r.story.quests[quest.id] ?? newQuest()
   const verdict: Verdict = { quest, objectives: {} }
   const lockOut = () => quest['lock-outs'].find((l) => evaluate(l.when, r).met)
+  const main = quest['part-of'] === undefined ? undefined : r.content.find('quest', quest['part-of'])
+  const above = main && (r.story.quests[main.id]?.status ?? 'unknown')
+  const over = above !== undefined && isFinal(above) ? `“${questName(r.story, main!)}” is over.` : null
   if (now.status === 'unknown') {
     const missing = gone(r, quest, null)
     const locked = lockOut()
     if ((missing && missing.otherwise === undefined) || locked) return { ...verdict, close: { status: 'missed', outcome: null, because: locked?.because ?? missing!.because, effects: locked?.effects } }
-    if (quest.start && evaluate(quest.start, r).met) return { ...verdict, start: { stage: missing?.otherwise ?? quest.stages[0]!.id } }
+    if (over !== null) return { ...verdict, close: { status: 'missed', outcome: null, because: over } }
+    if (quest.start && (above === undefined || above === 'active') && evaluate(quest.start, r).met) return { ...verdict, start: { stage: missing?.otherwise ?? quest.stages[0]!.id } }
     return null
   }
   if (now.status !== 'active') return null
@@ -99,6 +116,7 @@ export function judge<W>(r: Reader<W>, quest: QuestDef): Verdict | null {
   }
   const locked = lockOut()
   if (locked) return { ...verdict, close: { status: 'failed', outcome: null, because: locked.because, effects: locked.effects } }
+  if (over !== null) return { ...verdict, close: { status: 'abandoned', outcome: null, because: over } }
   if (keyOf(current.id) !== keyOf(at.id) || now.stage === null) verdict.stage = current.id
   return verdict.stage !== undefined || Object.keys(verdict.objectives).length > 0 ? verdict : null
 }
@@ -107,6 +125,12 @@ const stateOf = <W>(draft: Draft<W>, id: string): QuestState => (draft.story.que
 
 export function applyVerdict<W>(draft: Draft<W>, v: Verdict): void {
   const quest = stateOf(draft, v.quest.id)
+  if (v.name !== undefined) {
+    const before = quest.called.at(-1)
+    // Nobody has to know what a secret was called.
+    quest.called = quest.known ? [...quest.called, v.name] : [v.name]
+    if (before !== undefined && quest.known) draft.log('renamed', { quest: v.quest.id, name: v.name, before })
+  }
   if (v.start) return begin(draft, v.quest, v.start.stage)
   for (const [id, is] of Object.entries(v.objectives)) {
     if (is === 'open') delete quest.objectives[keyOf(id)]

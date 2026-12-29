@@ -17,7 +17,19 @@ export const NO_QUEST = 'none'
 export function followed(world: Pick<StoryWorld, 'following'>, journal: readonly JournalEntry[]): JournalEntry | null {
   const open = journal.filter((q) => q.status === 'active')
   if (world.following === NO_QUEST) return null
-  return open.find((q) => q.quest === world.following) ?? open.find((q) => q.main) ?? open[0] ?? null
+  return open.find((q) => q.quest === world.following) ?? open.find((q) => q.main) ?? open.find((q) => q.partOf === undefined) ?? open[0] ?? null
+}
+
+/** A quest and everything that is a part of it, however deep. */
+export function withParts(quest: JournalEntry, journal: readonly JournalEntry[]): JournalEntry[] {
+  const all = [quest]
+  for (const it of all) all.push(...journal.filter((q) => q.partOf === it.quest && !all.includes(q)))
+  return all
+}
+/** What is to be done next. A part says it more closely than the quest it belongs to. */
+export function nextOf(quest: JournalEntry, journal: readonly JournalEntry[]): string | null {
+  const [own, ...parts] = withParts(quest, journal).filter((q) => q.status === 'active')
+  return [...parts, ...(own ? [own] : [])].flatMap((q) => q.objectives).find((o) => o.status === 'open')?.text ?? null
 }
 
 export interface QuestGoal {

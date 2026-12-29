@@ -582,7 +582,8 @@ export class Pilot {
       ...nothing, dpad: { words: 'Choose' },
       'left-stick': { words: '', quiet: true }, 'right-stick': { words: 'Read back', quiet: !tale.readOn && tale.lines.length < 4 },
       a: tale.busy ? { words: 'Skip', run: () => tale.skip() } : tale.readOn ? { words: 'Read on', run: () => { if (this.#calm === 0) tale.readOn?.() } } : { words: 'Say it', run: () => { if (this.#calm === 0) this.#focus.press() } },
-      b: { words: tale.asking ? '' : 'Walk away', run: () => void tale.leave() },
+      // A step that has not been taken yet can be called off like a talk.
+      b: { words: !tale.asking ? 'Walk away' : tale.asking.talk ? '' : tale.asking.question.options[1]!.text, run: () => void tale.leave() },
     } }
   }
   #table(): Layer {

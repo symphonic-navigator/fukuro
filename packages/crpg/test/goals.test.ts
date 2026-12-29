@@ -2,7 +2,7 @@
 import type { JournalEntry } from '@fukuro/story'
 import { expect, test } from 'vitest'
 import { hero, loadRules } from '@fukuro/rules-data/node'
-import { bearing, followed, groundOf, guideTo, namedWorld, NO_QUEST, prepare, questGoals, SceneSchema, sceneWorld, travel, type Scene } from '../src/index.ts'
+import { bearing, followed, nextOf, withParts, groundOf, guideTo, namedWorld, NO_QUEST, prepare, questGoals, SceneSchema, sceneWorld, travel, type Scene } from '../src/index.ts'
 
 const content = loadRules()
 const inn = SceneSchema.parse({
@@ -71,4 +71,13 @@ test('whoever walks along the way hears where it goes on, how far it is, and whe
   expect(bearing(way, { x: 4, y: 3 }).off).toBe(3)
   expect(bearing(way, { x: 10, y: 9 })).toMatchObject({ toward: [0, 1], left: 1 })
   expect(bearing(way, { x: 10, y: 10 })).toMatchObject({ toward: [0, 0], left: 0 })
+})
+test('whoever follows a quest is led to what its parts ask for, and reads the closest step', () => {
+  const main = quest('main', [], { main: true })
+  const journal = [quest('part', ['chest'], { partOf: 'quest.main' }), main, quest('deep', ['place.well'], { partOf: 'quest.part' }), quest('over', ['down'], { partOf: 'quest.main', status: 'completed' }), quest('side', ['down'])]
+  expect(withParts(main, journal).map((q) => q.name)).toEqual(['main', 'part', 'over', 'deep'])
+  expect(questGoals(world, atInn, withParts(main, journal)).map((g) => g.name)).toEqual(['A chest', 'The well'])
+  expect(nextOf(main, journal)).toBe('Do part')
+  expect(nextOf(quest('alone'), journal)).toBe('Do alone')
+  expect(followed({ following: null }, journal.map((q) => ({ ...q, main: false })))?.name).toBe('main')
 })

@@ -1,6 +1,6 @@
 // What is always on the screen, ready to be shown: the party, the order of turns, the action bar and the quest.
 // Like the pages of the book, these pieces never see the Studio: docs/cookbook/hand-a-page-over.md
-import { plightOf, plightWords, settingsOf, steeredBy, type Ability, type LogLine } from '@fukuro/crpg'
+import { nextOf, plightOf, plightWords, settingsOf, steeredBy, type Ability, type LogLine } from '@fukuro/crpg'
 import type { BarPart, BarThing, Hero, LogEntry, Pages, PartyFace, PersonPlight, TurnFace } from '@fukuro/game'
 import { currentActor, isOpen, look, openPicks, progressOf, type Content, type GameState, type World } from '@fukuro/rules'
 import type { JournalEntry } from '@fukuro/story'
@@ -61,7 +61,7 @@ export function facesOf(studio: Studio, heroes: readonly Hero[]): Pages['party']
     const ready = !road && group.includes(id) && id !== actor
     const waits = road !== null && (road.isAlone(id) || road.isAway(id))
     const leading = road?.leader === id
-    const wants = road !== null && road.wishOf(id) !== null
+    const wants = road !== null && road.hasSign(id)
     const turn = state.encounter?.turns[id]
     const begun = id === actor || (state.encounter?.waiting.includes(id) ?? false)
     return {
@@ -138,12 +138,12 @@ export function newsOf(studio: Studio): Pages['news'] {
   }
 }
 /** The one the player follows, or else the most important open one, so that nobody has to look it up. */
-export const questNow = (tale: Tale): JournalEntry | null => tale.following ?? tale.journal.filter((q) => q.status === 'active').sort((a, b) => Number(b.main) - Number(a.main))[0] ?? null
+export const questNow = (tale: Tale): JournalEntry | null => tale.following ?? tale.journal.filter((q) => q.status === 'active' && q.partOf === undefined).sort((a, b) => Number(b.main) - Number(a.main))[0] ?? null
 export function questOf(studio: Studio): Pages['quest'] {
   const { tale } = studio
   const quest = tale ? questNow(tale) : null
   return {
-    data: { quest: quest && { id: quest.quest, name: quest.name, main: quest.main, next: quest.objectives.find((o) => o.status === 'open')?.text ?? null }, followed: quest !== null && tale!.following?.quest === quest.quest },
+    data: { quest: quest && { id: quest.quest, name: quest.name, main: quest.main, next: nextOf(quest, tale!.journal) }, followed: quest !== null && tale!.following?.quest === quest.quest },
     orders: {
       open() { if (quest) { goTo(studio, 'journal'); studio.desk?.choose(quest.quest) } },
       way() {

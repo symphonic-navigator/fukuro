@@ -13,7 +13,7 @@ export type Change =
   | { at: Path; swap: number }
 
 /** Where a new field goes: after the last one that is named before it here. */
-const ORDER = ['id', 'summary', 'was', 'name', 'not-built-yet', 'main', 'visibility', 'start', 'text', 'journal', 'needs', 'optional', 'hidden', 'must-hold', 'done', 'when', 'because', 'warned', 'status', 'worth', 'effects', 'stages', 'objectives', 'then', 'outcomes', 'lock-outs', 'reopens', 'missed']
+const ORDER = ['id', 'summary', 'was', 'name', 'names', 'part-of', 'not-built-yet', 'main', 'visibility', 'start', 'text', 'journal', 'needs', 'optional', 'hidden', 'must-hold', 'done', 'when', 'because', 'warned', 'warning', 'status', 'worth', 'effects', 'stages', 'objectives', 'then', 'outcomes', 'lock-outs', 'reopens', 'missed']
 const WIDE = 150
 
 // ---- writing ----

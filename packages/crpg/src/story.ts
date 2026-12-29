@@ -101,6 +101,7 @@ const FACTS = (content: Content): NonNullable<StoryWords['facts']> => ({
   pronoun: { kind: 'text', values: [...PRONOUNS], doc: 'What texts call them: she, he or they.', read: (w, who) => w.creature(who).pronoun ?? 'they' },
   lost: { kind: 'flag', doc: 'Has lost themselves and turned against the party, by a story or by the rules. Never true for the main character.', read: (w, who) => w.creature(who).lost === true },
   type: { kind: 'text', doc: 'What kind of creature, such as humanoid or undead.', read: (w, who) => w.creature(who).type },
+  'party-size': { kind: 'number', company: true, doc: 'How many heroes travel together, whoever talks. Those at home do not count, nor do animals and whatever was summoned.', read: (w) => w.state.party.filter((m) => m.as !== 'reserve' && !w.state.creatures[m.creature]?.link).length },
   money: { kind: 'number', doc: 'What the party has, in gold pieces. The same for everybody in it.', read: (w) => (w.state.containers[BAG]?.money ?? 0) / COPPER },
   feature: { kind: 'set', values: content.ofKind('feature').map((d) => bare(d.id)), doc: 'Feats, class features, spells at work and conditions.', read: (w, who) => content.ofKind('feature').filter((f) => w.has(who, f.id)).map((f) => bare(f.id)) },
 })
@@ -177,7 +178,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
   const host: Host<StoryWorld> = {
     vocabulary: {
       skills: checkNames(content),
-      facts: docs(facts, 'kind', 'values', 'doc', 'from') as Vocabulary['facts'],
+      facts: docs(facts, 'kind', 'values', 'doc', 'from', 'company') as Vocabulary['facts'],
       effects: {
         ...(docs(effects, 'params', 'doc', 'tells', 'changes') as Vocabulary['effects']),
         join: { changes: 'party', params: { character: 'character' }, doc: 'Somebody joins the party. If it is full, they wait at home.' },
@@ -200,7 +201,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         'tell-of': { params: { creature: 'any', 'parts?': 'number' }, doc: 'The party learns about a creature without a roll: from a book, or from somebody who has met one. "creature" is its id in the rules, such as creature.ghoul. "parts": how much of it is known afterwards, from 1 to 4 (defence, nature, attacks, abilities). Without it everything.' },
         'walk-off': { changes: 'nothing', params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
         'stay-awake': { changes: 'nothing', params: {}, doc: 'The rest that has just begun is over before anybody has slept: a raid, a noise in the dark. Afterwards it does nothing.' },
-        travel: { changes: 'nothing', params: { to: 'any', 'arrive?': 'any' }, doc: 'The party goes to another scene, as soon as nobody talks any more. "to" is the name of its file, "arrive" the key of a passage, a spot or a camp over there. Without it they arrive at the passage that leads back.' },
+        travel: { changes: 'nothing', params: { to: 'any', 'arrive?': 'any', 'anyway?': 'flag' }, doc: 'The party goes to another scene, as soon as nobody talks any more. Before that the player is asked if a quest would fail by it, or if a preflight wants it; "anyway: true" leaves them no choice, as when they are carried off. "to" is the name of its file, "arrive" the key of a passage, a spot or a camp over there. Without it they arrive at the passage that leads back.' },
       },
       actions: { fight: { params: { against: 'any' }, outcomes: ['won', 'lost', 'fled', 'parted'], otherwise: { fled: 'lost', parted: 'lost' }, doc: 'A fight. Fled: the party got away. Parted: the two sides lost sight of each other, or somebody ended it. Both count as lost if nothing is said about them.' }, trade: { params: { merchant: 'merchant' }, outcomes: ['done'], doc: 'The shop of a merchant opens.' }, ...words.actions },
       events: { object: { params: { object: 'any', state: 'any' }, doc: 'A door, trapdoor or lever of the scene has a new state. A trap: "disarmed" when somebody has made it harmless, "sprung" when it has gone off.' },
@@ -219,6 +220,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
       goods: { name: 'text', enhancement: 'number', masterwork: 'flag', properties: 'any' },
       ...(words.gestures ? { gestures: words.gestures } : {}),
       interactions: ['rest', 'swap', 'travel', ...(words.interactions ?? [])],
+      asks: ['rest', 'swap', 'travel'],
     },
     party,
     // Those at home can be met where they stand.
@@ -328,7 +330,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         case 'set-preparations': return { ...world, preparations: { ...world.preparations, open: effect.with['open'] === true } }
         case 'walk-off': return { ...fetched(world, character, creature), here: without(world.here, character) }
         case 'stay-awake': return { ...world, resting: null }
-        case 'travel': return { ...world, journey: { to: String(effect.with['to']), arrive: effect.with['arrive'] === undefined ? null : String(effect.with['arrive']) } }
+        case 'travel': return { ...world, journey: { to: String(effect.with['to']), arrive: effect.with['arrive'] === undefined ? null : String(effect.with['arrive']), ...(effect.with['anyway'] === true ? { anyway: true } : {}) } }
         default: throw new Error(`Nobody has said what "${effect.do}" does.`)
       }
     },

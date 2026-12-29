@@ -31,10 +31,12 @@ export interface ReactionContext<P> extends HookReader<P> {
   readonly event: Readonly<Record<string, Json>> | null
   effect(effect: Effect): void
 }
-export type VerdictInput = { allow: true } | { forbid: string } | { redirect: string } | null
+export type VerdictInput = { allow: true } | { forbid: string } | { redirect: string } | { /** The player decides, and may call it off. */ ask: { text: string; yes?: string; no?: string } } | null
 export interface PreflightContext<P> extends HookReader<P> {
   readonly on: string
   readonly with: string | null
+  /** Where it leads, such as the scene somebody goes to. */
+  readonly to: string | null
 }
 export interface Offer { /** Has to stay the same for the same thing: what is sold is counted by it. */ key: string; item: string; count?: number; price?: number; asks?: number; ratio?: number; as?: Record<string, Json> }
 export interface StockContext<P> extends HookReader<P> {
