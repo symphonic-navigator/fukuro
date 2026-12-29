@@ -5,8 +5,7 @@ import { GameStyles, ScreenView } from '@fukuro/game/view'
 import { Hud, Pace } from '../../studio/src/ui/App.tsx'
 import { LevelsWindow } from '../../studio/src/gui/LevelsWindow.tsx'
 import { Editor } from '../../studio/src/gui/Editor.tsx'
-import { Fight } from '../../studio/src/gui/Fight.tsx'
-import { Gui, Veil, World } from '../../studio/src/gui/World.tsx'
+import { Playing } from '../../studio/src/gui/Playing.tsx'
 import { LostPicture, News, Reports } from '../../studio/src/ui/Reports.tsx'
 import { Table } from '../../studio/src/ui/Table.tsx'
 import { code, type Studio } from '../../studio/src/studio.ts'
@@ -44,7 +43,7 @@ export function Screens(all: Shown) {
       <GameStyles css={code.css} />
       <Table key={studio.picture} studio={studio} />
       <Hud studio={studio} />
-      {mode === 'play' && <Gui studio={studio}>{studio.tale && !studio.tale.fighting ? <World studio={studio} tale={studio.tale} /> : <Fight studio={studio} />}<Veil studio={studio} /></Gui>}
+      {mode === 'play' && <Playing studio={studio} />}
       {mode === 'play' && !studio.tale?.showing && (
         <div className="corner">
           {studio.settings.showPace && <div className="panel px-2 py-1"><Pace studio={studio} /></div>}
