@@ -1,10 +1,10 @@
 // How the cave looks: wet rock, glowing fungi, wood and water.
-import { Color, CustomBlending, DataTexture, DataUtils, DoubleSide, HalfFloatType, LinearFilter, MeshBasicNodeMaterial, MeshStandardNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, Vector3, type Node, type Object3D } from 'three/webgpu'
+import { Color, CustomBlending, DataTexture, DataUtils, DoubleSide, HalfFloatType, LinearFilter, MeshBasicNodeMaterial, MeshStandardNodeMaterial, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, Vector3, type Node, type Object3D, type RenderTarget } from 'three/webgpu'
 import {
   abs, attribute, bool, cameraPosition, cameraViewMatrix, cameraWorldMatrix, cos, dot, exp, float, frontFacing, length, max, min, mix, normalize, normalWorldGeometry, positionWorld, pow, reflector, screenUV, select, sin, smoothstep,
   sqrt, texture, time, uniform, vec2, vec3, vec4, viewportSharedTexture,
 } from 'three/tsl'
-import { BED, FLAT, type Glow, type Part } from './geometry.ts'
+import { BED, FLAT, type Frame, type Glow, type Part } from './geometry.ts'
 import { CUT, ground, inCave, METERS, RAGGED, SIZE, toMeters } from './shape.ts'
 import { caveTextures } from './textures.ts'
 
@@ -13,6 +13,8 @@ type V2 = Node<'vec2'>
 type V3 = Node<'vec3'>
 type V4 = Node<'vec4'>
 /** Position in meters around the middle of the cave. */
+/** How far a wave bends the reflection, as a share of the picture, one square away from the camera. */
+export const BENT = 3.7
 const here = positionWorld.sub(vec3(SIZE[0] / 2, 0, SIZE[1] / 2)).mul(METERS) as V3
 /** True while the reflection is drawn: its camera is under water. */
 const mirrored = cameraPosition.y.lessThan(0)
@@ -167,6 +169,8 @@ export interface Water {
   setMirror(due: () => boolean, only: Object3D[], never: Object3D[]): void
   /** The size of the reflection, as a share of the canvas on each side. */
   resize(share: number): void
+  /** Which part of the picture shows water. The rest of the reflection is not drawn. */
+  frame(part: Frame): void
   dispose(): void
   /** Lamps of the scene: place in meters, and light. */
   fires: { at: Vector3; light: Color }[]
@@ -224,7 +228,8 @@ export function waterMaterial(glows: Glow[], options: { mirror: number; samples:
   const mirror = reflector({ resolutionScale: options.mirror, bounces: false, generateMipmaps: true, samples: options.samples })
   mirror.target.rotateX(-Math.PI / 2)
   ;(mirror as unknown as { biasNode: F }).biasNode = float(1.5)
-  const wavy = cameraViewMatrix.transformDirection(vec3(n.x, 0, n.z)).xy.mul(vec2(-1, 1)).mul(float(3.7).div(max(length(cameraPosition.sub(positionWorld)), 8)))
+  // How far the waves bend it, `frameOf` has to leave as a margin: see `BENT`.
+  const wavy = cameraViewMatrix.transformDirection(vec3(n.x, 0, n.z)).xy.mul(vec2(-1, 1)).mul(float(BENT).div(max(length(cameraPosition.sub(positionWorld)), 8)))
   ;(mirror as unknown as { uvNode: V2 }).uvNode = (mirror as unknown as { uvNode: V2 }).uvNode.add(wavy) as V2
   const fresnel = pow(float(1).sub(max(dot(n, view), 0)), 3.2).mul(0.79).add(0.21).min(1)
   // A thin bright line where the water laps at the shore.
@@ -242,8 +247,19 @@ export function waterMaterial(glows: Glow[], options: { mirror: number; samples:
     const below = (viewportSharedTexture(screenUV.add(bent.mul(vec2(1, -1)))) as unknown as V4).rgb.mul(clear).add(murk)
     material.colorNode = vec4(below.mul(fresnel.oneMinus()).add(above), shore)
   }
-  const base = mirror.reflector as unknown as { updateBefore(frame: unknown): unknown; resolutionScale: number }
+  const base = mirror.reflector as unknown as { updateBefore(frame: unknown): unknown; resolutionScale: number; _updateResolution(target: RenderTarget, renderer: unknown): void }
   const draw = base.updateBefore.bind(base)
+  // three.js sets the size anew before each reflection, and with it the part that is drawn.
+  const size = base._updateResolution.bind(base)
+  let seen: Frame = [0, 0, 1, 1]
+  base._updateResolution = (target, renderer) => {
+    size(target, renderer)
+    const { width, height } = target
+    // The reflection is stored with left and right swapped.
+    const [left, top, right, bottom] = [Math.floor((1 - seen[2]) * width), Math.floor(seen[1] * height), Math.ceil((1 - seen[0]) * width), Math.ceil(seen[3] * height)]
+    target.scissorTest = true
+    target.scissor.set(left, top, right - left, bottom - top)
+  }
   return { material, mirror: mirror.target, fires, drips,
     setMirror(due, only, never) {
       const show = (mirrored: boolean) => {
@@ -258,6 +274,7 @@ export function waterMaterial(glows: Glow[], options: { mirror: number; samples:
       }
     },
     resize(share) { base.resolutionScale = share },
+    frame(part) { seen = part },
     dispose() {
       mirror.dispose()
       beneath.dispose()

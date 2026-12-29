@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { Catalog, type Quality } from '@fukuro/render'
 import { battleMap, SceneSchema } from '@fukuro/crpg'
 import { BASE_ASSETS } from '../src/index.ts'
-import { cutShell, onSquares, shellGeometry } from '../src/cave/geometry.ts'
+import { cutShell, frameOf, onSquares, shellGeometry } from '../src/cave/geometry.ts'
 import { cutHeight, cutPlace, METERS, PLANKS, toMeters } from '../src/cave/shape.ts'
 
 const catalog = new Catalog(BASE_ASSETS)
@@ -102,4 +102,28 @@ test('the reflection shows the whole shell, the picture itself only what is left
   }
   expect(sizes.size).toBeGreaterThan(3)
   scape.dispose()
+})
+test('the reflection is drawn only where water is in the picture', () => {
+  const camera = new PerspectiveCamera(40, 2, 0.1, 200)
+  const look = (from: [number, number, number], to: [number, number, number]) => { camera.position.set(...from); camera.lookAt(...to); camera.updateMatrixWorld() }
+  const square = [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]
+  look([0, 20, 0.01], [0, 0, 0])
+  const [left, top, right, bottom] = frameOf(square, camera, 0)!
+  // 20 squares away the picture is 2 * 20 * tan(20 degrees) = 14.56 high and twice as wide.
+  expect(right - left).toBeCloseTo(2 / 29.12, 2)
+  expect(bottom - top).toBeCloseTo(2 / 14.56, 2)
+  expect(left + right).toBeCloseTo(1, 2)
+  // Above the middle of the picture is what lies farther away, and right is right.
+  look([-6, 20, 6], [-6, 0, 4])
+  const [from, above, , under] = frameOf(square, camera, 0)!
+  expect(from).toBeGreaterThan(0.5)
+  expect(under).toBeLessThan(0.5)
+  expect(frameOf(square, camera, 0.01)![1]).toBeCloseTo(above - 0.01, 5)
+  // Behind the camera, beside the picture, and all around it.
+  look([0, 5, 10], [0, 5, 30])
+  expect(frameOf(square, camera, 0.1)).toBeNull()
+  look([40, 20, 1], [40, 0, 0])
+  expect(frameOf(square, camera, 0.1)).toBeNull()
+  look([0, 0.5, 0], [0, 0, 5])
+  expect(frameOf(square, camera, 0)).toEqual([0, 0, 1, 1])
 })
