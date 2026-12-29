@@ -10,6 +10,7 @@ import { addressOf, chosenGame, Projects, workingFolder } from '../projects-fold
 import { explained, withoutSecrets } from '../projects-git.ts'
 import { tidy } from '../projects-tidy.ts'
 import { standing, type GitState, type Outcome, type Wish } from '../src/projects.ts'
+import type { SceneBranch } from '../src/scene-tree.ts'
 
 let root: string
 beforeEach(() => {
@@ -342,4 +343,21 @@ test('only the page of the Studio itself is heard', () => {
   expect(knock({ host: 'evil.example:5173', origin: 'http://evil.example:5173' })).toBe(403)
   expect(knock({ 'x-fukuro': '' })).toBe(403)
   expect(knock({}, '192.168.1.7')).toBe(403)
+})
+test('the tree has the scenes of every game, and leaves out what is no game', async () => {
+  const { engine, mine, all, ask } = await house()
+  write(join(engine, '..'), { 'pilot/game.yaml': 'id: p\nname: Pilot\nstart: gate\n', 'pilot/scenes/gate.yaml': 'name: The Gate\nstory: harvest\n', 'broken/game.yaml': 'id: Not Good\n' })
+  write(engine, { 'games/empty/a.txt': '' })
+  write(mine, { 'scenes/notes.txt': 'no scene' })
+  const tree = () => all.answer('GET', 'scenes', '').then((it) => it.body as SceneBranch[])
+  expect((await tree()).map((it) => [it.id, it.game, it.name, it.open, it.scenes.map((scene) => scene.file)])).toEqual([
+    ['engine', 'fukuro', 'Fukuro', true, []],
+    [id, 'tale', 'The Tale', false, ['inn', 'mill']],
+    ['beside/broken', '', 'broken', false, []],
+    ['beside/pilot', 'p', 'Pilot', false, ['gate']],
+  ])
+  expect((await tree()).at(-1)!.scenes).toEqual([{ file: 'gate', name: 'The Gate', story: 'harvest', first: true }])
+  expect((await tree())[2]!.problem).toContain('game.yaml')
+  await ask({ do: 'open', id })
+  expect((await tree()).filter((it) => it.open).map((it) => it.id)).toEqual([id])
 })

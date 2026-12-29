@@ -4,8 +4,9 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { ENGINE, gameFolder, readGameInfo } from './game-folder.ts'
 import { explained, Plain, Repository, run } from './projects-git.ts'
 import { tidy } from './projects-tidy.ts'
-import type { Answer } from './scenes-folder.ts'
+import { readScenes, type Answer } from './scenes-folder.ts'
 import type { GameProject, Outcome, ProjectsState, Side, Wish, Work } from './src/projects.ts'
+import { leavesOf, type SceneBranch } from './src/scene-tree.ts'
 
 /** The working folder. Git does not look into it. */
 export const GAMES = 'games'
@@ -133,9 +134,23 @@ export class Projects {
     return { ...this.#work, projects }
   }
 
-  /** Answers one request of the Studio. GET: how things stand; "work": only what is going on. POST: a wish. It begins at once and goes on alone. */
+  /** All games with their scenes, for the tree. Folders that are no game are left out. */
+  scenes(): SceneBranch[] {
+    return this.#places().filter(({ dir }) => isGame(dir)).map(({ id, dir }) => {
+      const about = { id, open: this.#isOpen(dir) }
+      try {
+        const info = readGameInfo(readFileSync(join(dir, 'game.yaml'), 'utf8'))
+        return { ...about, game: info.id, name: info.name, scenes: leavesOf(readScenes(join(dir, 'scenes')), info.start) }
+      } catch (error) {
+        return { ...about, game: '', name: basename(dir), scenes: [], problem: `game.yaml: ${(error as Error).message}` }
+      }
+    })
+  }
+
+  /** Answers one request of the Studio. GET: how things stand; "scenes": the games with their scenes; "work": only what is going on. POST: a wish. It begins at once and goes on alone. */
   async answer(method: string, name: string, body: string): Promise<Answer> {
     if (method === 'GET' && name === '') return { status: 200, body: await this.state() }
+    if (method === 'GET' && name === 'scenes') return { status: 200, body: this.scenes() }
     if (method === 'GET' && name === 'work') return { status: 200, body: this.#work }
     if (method !== 'POST' || name !== '') return { status: 400, body: { problem: 'The Studio does not know this.' } }
     let wish: Wish

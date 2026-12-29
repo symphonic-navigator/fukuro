@@ -1,24 +1,19 @@
 // Scenes and saved games: open, save, copy, delete.
 import game from 'virtual:game'
-import { useMemo, useState } from 'react'
-import { nameIn, writeScene } from '../scene-file.ts'
+import { useState } from 'react'
+import { writeScene } from '../scene-file.ts'
 import { download, dropSave, listSaves } from '../storage.ts'
 import type { Studio } from '../studio.ts'
 import { Dialog } from './parts.tsx'
-
-const words = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean)
+import { SceneTree } from './SceneTree.tsx'
 
 export function Files({ studio, onClose }: { studio: Studio; onClose: () => void }) {
   const [saves, setSaves] = useState(listSaves)
   const [name, setName] = useState(studio.tale ? studio.tale.scene.name : `Round ${studio.session?.snapshot.state.encounter?.round ?? 1}`)
   const [text, setText] = useState('')
-  const [search, setSearch] = useState('')
   /** Something that cannot be taken back and has to be asked first. */
   const [sure, setSure] = useState<{ question: string; yes: string; act(): void | Promise<void> } | null>(null)
   const { editor, session } = studio
-  const { scenes } = studio
-  const all = useMemo(() => Object.entries(scenes).map(([file, body]) => ({ file, name: nameIn(body) || file, story: /^story: *["']?([\w-]+)/m.exec(body)?.[1] ?? null })), [scenes])
-  const shown = all.filter((it) => words(search).every((word) => `${it.name} ${it.file} ${it.story ?? ''}`.toLowerCase().includes(word)))
   const open = (file: string | null) => { void studio.go(file, onClose) }
   const copy = (what: string) => {
     setText(what)
@@ -40,7 +35,7 @@ export function Files({ studio, onClose }: { studio: Studio; onClose: () => void
     <Dialog title="Scenes and saved games" onClose={onClose} wide>
       <div className="grid gap-6 md:grid-cols-2">
         <section className="grid content-start gap-2">
-          <h3 className="text-lg font-bold">Scenes ({all.length})</h3>
+          <h3 className="text-lg font-bold">Scenes</h3>
           {studio.mode === 'edit' && (
             <div className="grid gap-2 rounded bg-ground/50 p-2">
               <p><b>{editor.scene.name}</b> <span className="text-dim">{file ? `scenes/${file}.yaml` : 'has no file yet'}{editor.dirty && ', not saved'}</span></p>
@@ -59,11 +54,7 @@ export function Files({ studio, onClose }: { studio: Studio; onClose: () => void
             <div role="alert" className="flex flex-wrap items-center gap-2 rounded border border-blood p-2"><span className="flex-1">{sure.question}</span>
               <button className="btn btn-main" onClick={() => { const { act } = sure; setSure(null); void act() }}>{sure.yes}</button><button className="btn" onClick={() => setSure(null)}>Keep it</button></div>
           )}
-          {all.length > 7 && <input id="scene-search" type="search" className="field" placeholder="Search by name, file or story" aria-label="Search the scenes" value={search} onChange={(e) => setSearch(e.target.value)} />}
-          <div className="grid max-h-[46vh] content-start gap-1.5 overflow-y-auto">
-            {shown.map((it) => <button key={it.file} className="btn justify-between" aria-pressed={it.file === file} title={`scenes/${it.file}.yaml`} onClick={() => open(it.file)}><span className="truncate">{it.name}</span><span className="text-sm opacity-70">{[it.file === game.start && 'the game begins here', it.story && `story: ${it.story}`].filter(Boolean).join(', ')}</span></button>)}
-            {shown.length === 0 && <p className="text-dim">No scene is called that.</p>}
-          </div>
+          <SceneTree studio={studio} onOpen={open} />
           <button className="btn justify-start" onClick={() => open(null)}>New, empty scene</button>
         </section>
         <section className="grid content-start gap-2">
