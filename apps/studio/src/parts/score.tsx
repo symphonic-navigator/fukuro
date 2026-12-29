@@ -35,7 +35,7 @@ function Card({ n, box, beat, small, lit, fresh, still, point, pick, move, remov
   const end = () => { dragged.current = by !== 0; drag.current = null; setBy(0) }
   /** Pixels of the window are not those of a page that is zoomed. */
   const go = (e: PointerEvent<HTMLButtonElement>) => { const it = drag.current; if (!it) return; const { width } = e.currentTarget.getBoundingClientRect(); it.by = ((e.clientX - it.x) * e.currentTarget.offsetWidth) / width; if (Math.abs(it.by) > 8) setBy(it.by) }
-  const mark = n.fate === 'well' ? <Glyph name="done" size="1.1em" /> : n.fate === 'badly' ? '✕' : null
+  const mark = n.fate === 'well' ? <Glyph name="done" size="1.1em" /> : n.fate === 'badly' ? '✕' : n.fate === 'spared' ? '–' : null
   const does = n.fate === 'open' && !still ? 'Who can help?' : ''
   return (
     <button type="button" className="g-deed" data-note={n.id} data-deed={does} data-lit={lit || undefined} data-fresh={fresh || undefined} data-fate={n.fate} data-no={(n.problem !== null && n.fate === 'open') || undefined}
@@ -165,14 +165,14 @@ export default definePart({
       const open = it.fate === 'open'
       return (
         <Frame kind="small" className="g-written-about" data-side={boxOf(it).left > size.w * 0.42 ? 'left' : undefined}>
-          <header><Glyph name={it.glyph as GlyphName} size="2.3em" color={it.color} /><div><b>{it.title}</b><span>{voices.find((v) => v.id === it.who)?.name}{it.target && `, ${it.target}`}</span></div>{it.die && !it.problem && <strong>{percent(it.good)}</strong>}</header>
-          {it.problem ? <p className="g-bad">Not possible: {it.problem}.</p> : it.die && <Sides it={it} helps={helps} />}
+          <header><Glyph name={it.glyph as GlyphName} size="2.3em" color={it.color} /><div><b>{it.title}</b><span>{voices.find((v) => v.id === it.who)?.name}{it.target && `, ${it.target}`}</span></div>{it.die && !it.problem && it.fate !== 'spared' && <strong>{percent(it.good)}</strong>}</header>
+          {it.fate === 'spared' ? <p className="g-soft">Not needed any more, so it was not played. Nothing is spent for it.</p> : it.problem ? <p className="g-bad">Not possible: {it.problem}.</p> : it.die && <Sides it={it} helps={helps} />}
           {!it.problem && helps.length + gives.length > 0 && <ul>
             {helps.length > 0 && it.die && <li><Face id={it.who} size={1.9} /><span>{it.die === 'theirs' ? 'By itself' : 'Alone'}</span><b>{percent(alone)}</b></li>}
             {helps.map((l) => { const by = byId.get(l.from); return by && <li key={l.from} data-bad={!l.helps || undefined}><Face id={by.who} size={1.9} /><span>{by.title}</span><b>{l.worth}{l.sides !== 0 && l.harm > 0 && <small>+{l.harm} damage</small>}</b></li> })}
             {gives.map((l) => { const to = byId.get(l.to); return to && <li key={`to ${l.to}`} data-gives="" data-bad={!l.helps || undefined}><Face id={to.who} size={1.9} /><span>For {to.title}</span><b>{l.worth}</b></li> })}
           </ul>}
-          {!it.problem && (it.harm > 0 || it.heal > 0 || it.wins) && <p className="g-soft">{it.harm > 0 ? `About ${it.harm} damage. ` : it.heal > 0 ? `About ${it.heal} healed. ` : ''}{it.wins && 'That would win the fight.'}</p>}
+          {!it.problem && it.fate !== 'spared' && (it.harm > 0 || it.heal > 0 || it.wins) && <p className="g-soft">{it.harm > 0 ? `About ${it.harm} damage. ` : it.heal > 0 ? `About ${it.heal} healed. ` : ''}{it.wins && 'That would win the fight.'}</p>}
           {open && picked === it.id && <div className="g-written-deeds" data-ui-skip>
             <button type="button" className="btn" onClick={() => orders.ask(it.id)}>Who can help?</button>
             <button type="button" className="btn" aria-label="Earlier" title="One beat earlier" onClick={() => orders.move(it.id, it.beat - 1)}>‹</button><button type="button" className="btn" aria-label="Later" title="One beat later" onClick={() => orders.move(it.id, it.beat + 1)}>›</button>

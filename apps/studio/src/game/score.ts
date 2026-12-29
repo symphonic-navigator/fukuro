@@ -1,6 +1,6 @@
 // The score on the screen: a turn written down before it is played. The looking ahead is done in @fukuro/crpg,
 // this keeps the notes, plays them beat by beat, and stops when the melody breaks.
-import { chanceOf, gather, gathering, handOver, keyOf, kit, offersOf, Rehearser, seats, steeredBy, type Ability, type Gathering, type Help, type Link, type Note, type Outlook, type Rehearsal, type Seat, type Shortcut } from '@fukuro/crpg'
+import { chanceOf, fallen, gather, gathering, handOver, keyOf, kit, needless, offersOf, Rehearser, seats, steeredBy, type Ability, type Gathering, type Help, type Link, type Note, type Outlook, type Rehearsal, type Seat, type Shortcut } from '@fukuro/crpg'
 import { currentActor, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import type { Snapshot } from './session.ts'
 
@@ -8,7 +8,8 @@ import type { Snapshot } from './session.ts'
 export interface Players {
   readonly content: Content
   readonly real: Snapshot
-  perform(commands: Note['command'][]): Promise<{ well: boolean; problem: string | null }[]>
+  /** `skip` is asked right before each deed, with how things stand by then. */
+  perform(commands: Note['command'][], skip: (at: number, state: GameState) => boolean): Promise<{ well: boolean; problem: string | null; skipped?: boolean }[]>
   /** Everybody who acts together finishes their turn. Says whether one of ours comes next. */
   finishTurns(): Promise<boolean>
   /** Lets the others act. */
@@ -22,7 +23,8 @@ export interface Written extends Outlook {
   /** What the hero does, as in the skill bar. Null for walking. */
   ability: Ability | null
   target: string | null
-  fate: 'open' | 'now' | 'well' | 'badly'
+  /** Spared: not played, because the enemy it was meant for has fallen before. */
+  fate: 'open' | 'now' | 'well' | 'badly' | 'spared'
 }
 /** What to do when a deed fails that others have counted on: ask, play on, or stop so that the rest can be changed. */
 export type OnBreak = 'ask' | 'play' | 'change'
@@ -75,6 +77,8 @@ export class Score {
   /** Lines from played notes: they are facts by now, and looking ahead no longer finds them. */
   #ties = new Map<number, Link[]>()
   #count = 0
+  /** Who lay on the ground when the playing began. */
+  #lying: ReadonlySet<string> = new Set()
   /** Who waits for whom, until everybody is together. */
   #plan: Gathering | null = null
   #gathered: { state: GameState; found: Gathering | null } | null = null
@@ -416,6 +420,9 @@ export class Score {
     this.broken = null
     this.offers = null
     this.#again()
+    // Whoever lies there already is struck because the player wants it.
+    const known = this.#lying = fallen(this.#players.real.state, this.#players.content)
+    const spared: Written[] = []
     while (this.playing) {
       const before = this.notes.filter((n) => n.fate === 'open')
       const can = before.filter((n) => n.problem === null)
@@ -436,17 +443,22 @@ export class Score {
       const rows = (list: Written[]) => list.map((n) => voices.indexOf(n.note.command.actor))
       this.heard({ kind: 'beat', voices: rows(group), beat, linked: group.some((n) => Score.between(this.notes, n).some((l) => l.helps)) })
       this.#changed()
-      const results = await this.#players.perform(group.map((n) => n.note.command))
+      const results = await this.#players.perform(group.map((n) => n.note.command), (at, state) => needless(before, state, this.#players.content, known).has(group[at]!.note.id))
       this.#now = []
       this.#page = null
       if (!this.playing) return
-      const done = group.map((n, i): Written => ({ ...n, fate: results[i]?.well ? 'well' : 'badly', problem: results[i]?.problem ?? null }))
+      const done = group.map((n, i): Written => ({ ...n, fate: results[i]?.skipped ? 'spared' : results[i]?.well ? 'well' : 'badly', problem: results[i]?.problem ?? null }))
+      // What has lost its enemy is not played, and whoever wanted to do it keeps what it costs. After a victory nobody needs anything.
+      const { state } = this.#players.real
+      const idle = state.encounter?.winner === null ? needless(before, state, this.#players.content, known) : new Set<number>()
+      done.push(...before.filter((n) => !group.includes(n) && idle.has(n.note.id)).map((n): Written => ({ ...n, fate: 'spared', problem: null })))
+      spared.push(...done.filter((n) => n.fate === 'spared'))
       this.#past = [...this.#past, ...done]
-      for (const n of before.filter((o) => !group.includes(o))) {
+      for (const n of before.filter((o) => !done.some((d) => d.note.id === o.note.id))) {
         const kept = n.links.flatMap((l) => { const from = this.#past.find((d) => d.note.id === l.from); return from ? [{ ...l, helps: l.helps && from.fate === 'well' }] : [] })
         this.#ties.set(n.note.id, kept)
       }
-      this.#notes = this.#notes.filter((n) => !group.some((g) => g.note.id === n.id)).map(({ wish: _, ...n }) => n)
+      this.#notes = this.#notes.filter((n) => !done.some((d) => d.note.id === n.id)).map(({ wish: _, ...n }) => n)
       this.#known = null
       const broken = this.#breaks(before, done)
       const failed = done.filter((n) => n.fate === 'badly')
@@ -464,9 +476,17 @@ export class Score {
     this.#sort()
     const over = this.#players.real.state.encounter?.winner !== null
     // Whoever plays on lets go of what has become impossible.
-    if (over || this.#notes.length === 0 || (this.onBreak === 'play' && !this.message)) this.#empty()
-    else {
-      this.message ??= 'The rest cannot be played as it is written.'
+    if (this.onBreak === 'play' && !this.message) this.#notes = []
+    if (over || (this.#notes.length === 0 && spared.length === 0)) this.#empty()
+    else if (this.#notes.length === 0) {
+      // They still have their action: the paper stays, and they are the next to write.
+      const { note } = spared.find((n) => n.target !== null) ?? spared[0]!
+      this.message = this.#thanks(spared)
+      this.#writer = { who: note.command.actor, bar: note.bar ?? 0 }
+      this.#known = null
+      this.#seat()
+    } else {
+      this.message = [this.message ?? 'The rest cannot be played as it is written.', ...(spared.length > 0 ? [this.#thanks(spared)] : [])].join(' ')
       const { encounter } = this.#players.real.state
       this.#writer = { who: this.#notes[0]?.command.actor ?? (encounter && currentActor(encounter)) ?? '', bar: this.#notes[0]?.bar ?? 0 }
       this.#known = null
@@ -556,14 +576,25 @@ export class Score {
   #breaks(before: Written[], done: Written[]): Broken | null {
     const { state } = this.#players.real
     if (state.encounter?.winner !== null) return null
-    const now = this.#found().notes
-    for (const o of now) {
+    const { notes: now, state: hoped } = this.#found()
+    // On paper the enemy may be down by then, or the fight won. That is a hope and nothing broken: the real dice decide.
+    const unneeded = needless(now, hoped, this.#players.content, this.#lying)
+    const won = now.findIndex((o) => o.wins)
+    for (const [at, o] of now.entries()) {
+      if (o.problem !== null && (unneeded.has(o.note.id) || (won >= 0 && at > won))) continue
       const old = before.find((n) => n.note.id === o.note.id)
       if (!old || old.problem !== null) continue
       const lost = done.find((d) => d.fate === 'badly' && old.links.some((l) => l.from === d.note.id && l.helps)) ?? null
       if (lost || o.problem !== null) return { by: lost, who: old, now: o }
     }
     return null
+  }
+  /** Says which deeds nobody needed, and that nothing is lost. */
+  #thanks(spared: Written[]): string {
+    const aimed = spared.filter((n) => n.target !== null)
+    const deeds = aimed.map((n) => `${this.#name(n.note.command.actor)}'s ${n.title}`).join(' and ')
+    const down = [...new Set(aimed.map((n) => this.#name(n.target!)))]
+    return `${down.join(' and ')} ${down.length === 1 ? 'is' : 'are'} down already, so nobody needed ${deeds}. Nothing is spent for it.`
   }
   #lament({ by, who: old, now }: Broken): string {
     const who = `${this.#name(old.note.command.actor)}: ${old.title}`

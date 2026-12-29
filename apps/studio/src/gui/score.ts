@@ -28,7 +28,7 @@ export function scoreOf(studio: Studio): Pages['score'] {
       die: n.die === null ? null : n.die.who === actor ? 'own' : 'theirs', good: n.good, harm: n.harm, heal: n.heal, problem: n.problem, wins: n.wins, fate: n.fate,
     }
   }
-  const ropes = written.flatMap((to) => Score.between(written, to).map(({ note, sides, harm, helps, opens }): ScoreRope => {
+  const ropes = written.flatMap((to) => Score.between(written, to).filter(({ note }) => note.fate !== 'spared' && to.fate !== 'spared').map(({ note, sides, harm, helps, opens }): ScoreRope => {
     // Whoever has failed gives nothing, whatever was hoped for.
     const broken = note.fate === 'badly'
     return { from: note.note.id, to: to.note.id, sides: broken ? 0 : sides, harm: broken ? 0 : harm, helps: helps && !broken, worth: broken ? 'broken' : worthOf({ sides, harm, helps, opens }), state: broken ? 'broken' : note.fate === 'well' ? 'holds' : 'open' }
