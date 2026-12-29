@@ -1,16 +1,17 @@
 /** @jsxImportSource @fukuro/game */
 // A conversation: who speaks, what was said, what one can answer, and the die before it falls.
-import { definePart, type Answer, type PartProps, type RollAhead, type RollHelp } from '@fukuro/game'
-import { Answers, Cap, Die, Face, FaceBand, Frame, Glyph, Plank, Reading, RollQuestion, Row } from '@fukuro/game/ui'
+import { definePart, type Answer, type PartProps, type Reaction, type RollAhead, type RollHelp } from '@fukuro/game'
+import { Answers, Cap, Die, Face, FaceBand, Frame, Glyph, Plank, Reading, RollQuestion, Row, Scale, toneOf } from '@fukuro/game/ui'
 
 /** Whoever goes on talking is named once, and all of it stands beside the name. What nobody says stands alone, in italics. */
-function Talk({ data: { moment, speaker, turns, count, question, answers, busy, roll }, orders, chosen, choose }: PartProps<'talk'>) {
+function Talk({ data: { moment, speaker, reactions, turns, count, question, answers, busy, roll }, orders, chosen, choose }: PartProps<'talk'>) {
   if (roll) return <Rolling key={roll.failed ? 'again' : 'first'} of={roll} orders={orders} chosen={chosen} choose={choose} />
   const about = busy ? undefined : answers.find((it) => it.id === chosen && it.odds)
   return (
     <>
       {about && <Card of={about} />}
-      {speaker && <div className="g-speakers"><div data-on={speaker.speaks || undefined}><Face id={speaker.id} framed /><b>{speaker.name}</b></div></div>}
+      {reactions.length > 0 && <div className="g-reactions" aria-live="polite">{reactions.map((it) => <Reacted key={`${moment} ${it.name}`} of={it} />)}</div>}
+      {speaker && <div className="g-speakers"><div data-on={speaker.speaks || undefined}><Face id={speaker.id} framed /><b>{speaker.name}</b>{speaker.regards.map((it) => <span key={it.id} className="g-regard" title={it.name}>{it.step && <em data-tone={toneOf(it.good)}>{it.step}</em>}<Scale of={it} /></span>)}</div></div>}
       <div className="g-talking">
         <Reading count={count} orders={orders}>
           {turns.map((it) => (
@@ -29,6 +30,21 @@ function Talk({ data: { moment, speaker, turns, count, question, answers, busy, 
     </>
   )
 }
+/** What the last answer has done to somebody. */
+const Reacted = ({ of: { id, name, lines, deeds } }: { of: Reaction }) => (
+  <Frame kind="small" className="g-reacted">
+    {id !== null && <Face id={id} />}
+    <div>
+      {lines.map((it, i) => (
+        <div key={i} data-tone={toneOf(it.good)}>
+          <p>{(i === 0 || it.by === null) && <b>{name}</b>} <span>{it.text}</span>{it.by !== null && <b className="by">{it.by}</b>}{it.now?.step && <small className="g-soft">{it.now.step}</small>}</p>
+          {it.now && <Scale of={it.now} was={it.was} good={it.good} />}
+        </div>
+      ))}
+      {deeds.length > 0 && <small className="g-deeds">{deeds.map((it) => <span key={it.name} data-tone={toneOf(it.good)}>{it.name}</span>)}</small>}
+    </div>
+  </Frame>
+)
 /** The die, and what it is about. */
 const Card = ({ of: { id, skill, odds } }: { of: Answer }) => (
   <Frame kind="small" className="g-odds-card" aria-hidden>
@@ -95,7 +111,7 @@ const Help = ({ of: { id, name, who, by, gain, lasts, price, cost, left, on, spe
 )
 const Points = ({ of: { name, left, most }, spend = false }: { of: NonNullable<RollAhead['points']>; spend?: boolean }) => <span className="g-help-points" role="img" aria-label={`${left} of ${most} ${name.toLowerCase()}`}>{Array.from({ length: Math.max(most, left) }, (_, i) => <i key={i} data-full={i < left || undefined} data-goes={(spend && i === left - 1) || undefined} />)}</span>
 
-function Option({ of: { id, text, skill, label, locked, because, plain, chance, best, rollers }, at, busy, orders, onLook }: { of: Answer; at: number; busy: boolean; orders: PartProps<'talk'>['orders']; onLook: (on: boolean) => void }) {
+function Option({ of: { id, text, skill, label, locked, because, plain, chance, best, minded, rollers }, at, busy, orders, onLook }: { of: Answer; at: number; busy: boolean; orders: PartProps<'talk'>['orders']; onLook: (on: boolean) => void }) {
   return (
     <div className="g-option" onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook(true) }} onPointerLeave={() => onLook(false)} onFocus={() => onLook(true)}>
       <Row data-option={id} data-plain={plain || undefined} aria-disabled={locked || busy || undefined} title={locked ? because ?? 'Not possible now' : text} onClick={() => orders.say(id)}>
@@ -106,6 +122,7 @@ function Option({ of: { id, text, skill, label, locked, because, plain, chance, 
           {text}
           {because && <small className="g-bad">{because}</small>}
         </span>
+        {minded.length > 0 && <span className="g-minded">{minded.map((it, i) => { const words = `${it.name}: ${it.what}, ${it.good === null ? 'changes' : it.good ? 'for the better' : 'for the worse'}`; return <span key={i} role="img" aria-label={words} title={words} data-tone={toneOf(it.good)}><Face id={it.id} /><svg viewBox="0 0 12 12" aria-hidden><path d={it.good === false ? 'M6 10.5 1.5 4h9Z' : 'M6 1.5 10.5 8h-9Z'} /></svg></span> })}</span>}
         {chance && <b className="chance">{chance}{best && <small> up to {best}</small>}</b>}
       </Row>
       {rollers.length > 0 && (

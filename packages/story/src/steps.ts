@@ -64,19 +64,25 @@ export function sourcesOf(content: StoryContent, state: string): Source[] {
   for (const def of allDefinitions(content)) for (const site of sitesOf(def)) {
     if (site.is !== 'effect') continue
     const e: Effect = site.value
+    const minds = 'deed' in e ? mindedBy(content, e.deed).filter((m) => m.state === state) : []
     const mine = 'change' in e ? e.change === state : 'set' in e && e.set === state
-    if (!mine) continue
+    if (!mine && minds.length === 0) continue
     const holder: { leave?: unknown; once?: unknown; check?: unknown; when?: unknown } = site.path.slice(0, -2).reduce<unknown>((it, key) => (it as Record<PropertyKey, unknown>)[key], def) as object
     const option = kindOf(def.id) === 'dialogue' || kindOf(def.id) === 'contribution' ? 'leave' in holder : false
     const endless = option ? (holder.once ?? (holder.check ? 'ever' : 'no')) !== 'ever'
       : kindOf(def.id) === 'reaction' ? holder.once !== true
         : kindOf(def.id) === 'quest' ? (def as { reopens: boolean }).reopens : true
+    const always = option && endless && !holder.when && !holder.check
+    found.push(...minds.map(({ of, by }) => ({ of, by, endless, always })))
     const { of, toward } = e as Whose
-    found.push({ of, toward, endless, always: option && endless && !holder.when && !holder.check, ...('change' in e ? { by: e.by } : typeof (e as { to: Json }).to === 'number' ? { to: (e as { to: number }).to } : {}) })
+    if (mine) found.push({ of, toward, endless, always, ...('change' in e ? { by: e.by } : typeof (e as { to: Json }).to === 'number' ? { to: (e as { to: number }).to } : {}) })
   }
   for (const hook of content.hooks.values()) if (hook.writes.includes(state)) for (const by of [Infinity, -Infinity]) found.push({ by, endless: true, always: false })
   return found
 }
+/** What a deed can write: the numbers of everybody who minds it. */
+export const mindedBy = (content: StoryContent, deed: string): { of: string; state: string; by: number }[] =>
+  content.all('character').flatMap((c) => Object.entries(c.minds).flatMap(([state, deeds]) => (deeds[deed] ? [{ of: c.id, state, by: deeds[deed] }] : [])))
 /** Whether both can mean the same. Words such as "speaker" can be anybody. */
 export const mayBe = (a: Whose, b: Whose): boolean => {
   const same = (x: string | undefined, y: string | undefined) => x === undefined || y === undefined || x === y || kindOf(x) !== 'character' || kindOf(y) !== 'character'
