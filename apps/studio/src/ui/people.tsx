@@ -1,6 +1,7 @@
 // Faces, health and conditions of the creatures in a fight, as the parts of the interface want them.
 import { look, type GameState } from '@fukuro/rules'
-import { plightOf, plightWords, settingsOf, type Plight } from '@fukuro/crpg'
+import { lastingOn, lastingWords, plightOf, plightWords, settingsOf, type Plight } from '@fukuro/crpg'
+import type { Effected } from '@fukuro/game'
 import type { Look } from '@fukuro/render'
 import type { Face, Picture } from '@fukuro/ui'
 import { colorOf, lookOf } from '../game/looks.ts'
@@ -8,7 +9,7 @@ import { faceOf, symbolOfEffect, type Symbol } from '../game/symbols.ts'
 import { growthOf } from '../gui/screen.ts'
 import { content, type Studio } from '../studio.ts'
 
-export interface Person { id: string; name: string; face: Face; look: Look; hp: number; max: number; up: boolean; dead: boolean; hero: boolean; color: string; back: string; effects: ({ name: string; harms: boolean } & Symbol)[]; /** What there is to choose for them, or null. */ level: string | null }
+export interface Person { id: string; name: string; face: Face; look: Look; hp: number; max: number; up: boolean; dead: boolean; hero: boolean; color: string; back: string; effects: Effected[]; /** What there is to choose for them, or null. */ level: string | null }
 /** Reading a creature costs a little, and several parts of the screen ask for the same ones. While something plays they ask about two states in turn. */
 const known = new WeakMap<GameState, Map<string, Person>>()
 export function personOf(state: GameState, id: string): Person {
@@ -20,8 +21,7 @@ export function personOf(state: GameState, id: string): Person {
   const hero = creature.side === 'heroes'
   const person = look(state, content, (w): Person => ({
     id, name: creature.name, face: faceOf(w, id), look: lookOf(w, id), hp: w.hp(id), max: w.stat(id, 'hp').total, up: w.isUp(id), dead: creature.dead, hero, color: colorOf(w, creature), back: hero ? '#24403c' : creature.side === 'bystanders' ? '#4a3a1c' : '#4a2320',
-    effects: Object.values(state.instances).filter((i) => i.bearer.kind === 'creature' && i.bearer.id === id && i.source !== 'build').map((i) => content.feature(i.feature)).filter((f) => f.kind === 'condition' || f.kind === 'spell-effect' || f.kind === 'stance')
-      .map((f) => ({ name: f.name, harms: f.kind === 'condition', ...symbolOfEffect(f.id, f.kind === 'condition', content) })),
+    effects: lastingOn(w, id).map((it) => ({ name: it.name, harms: it.harms, left: it.left, rounds: it.rounds, gives: it.gives, words: lastingWords(it), ...symbolOfEffect(it.feature, it.harms, content) })),
     level: growthOf(w, id),
   }))
   people.set(id, person)

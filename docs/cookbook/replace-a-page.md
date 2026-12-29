@@ -36,7 +36,7 @@ Use this when a game should show a page of the book its own way: the companions 
    |---|---|
    | `data` | What this page shows. For `camp`: `people` (those along first, each with `along` and `because`, why they cannot change places), `wanting` (who has something to say; a press is `talk(key)`), `noSwap`, `noRest`, `canVisit`, `visiting` |
    | `orders` | What it can do. For `camp`: `swap(id)`, `rest()`, `visit(on)` |
-   | `party` | Everybody who belongs to the player: `id`, `name`, `classes`, `kin`, `hp`, `maxHp`, `health` (0 to 1), `dead`, `along`, `effects`, `character` |
+   | `party` | Everybody who belongs to the player: `id`, `name`, `classes`, `kin`, `hp`, `maxHp`, `health` (0 to 1), `dead`, `along`, `effects` (each with `name`, `harms`, `glyph`, `left`, `rounds`, `gives` and `words`, so that nobody has to guess how long a spell lasts), `character` |
    | `selected`, `select(id)` | The hero the player has selected |
    | `chosen`, `choose(key)` | What is picked on this page. It is forgotten when the page closes |
    | `open(page)` | Goes to another page: `open('hero')`. `open(null)` closes the book |

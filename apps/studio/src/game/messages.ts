@@ -1,6 +1,6 @@
 // What the player is told in passing. Nothing of it may cover the picture: what has happened stands at the side, three at once, and the others wait
 // for their turn. A plain word, such as why something does not work, stands in the middle, and the next one takes its place.
-export type MessageKind = 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'said' | 'note' | 'bad'
+export type MessageKind = 'quest' | 'done' | 'item' | 'experience' | 'level' | 'leaning' | 'injury' | 'ended' | 'said' | 'note' | 'bad'
 export interface Message { id: number; kind: MessageKind; title: string; text: string; /** It has been read and is bursting. */ going: boolean; /** Counts up when the same is said again while it is still there. */ again: number }
 
 /** So many of what has happened are seen at once. More wait, so that nothing goes unread. */
@@ -8,7 +8,7 @@ const MOST = 3
 /** So many words in the middle. More, and the oldest makes room. */
 const MOST_WORDS = 2
 /** Their texts are names. Several under the same heading share one message, up to so many letters. */
-const LISTS: ReadonlySet<MessageKind> = new Set(['done', 'item', 'level', 'injury'])
+const LISTS: ReadonlySet<MessageKind> = new Set(['done', 'item', 'level', 'injury', 'ended'])
 const LONGEST_LIST = 90
 /** A plain word: it answers what the player has just done, or was called out. The log has it if it matters. */
 export const isWord = (kind: MessageKind): boolean => kind === 'note' || kind === 'bad' || kind === 'said'

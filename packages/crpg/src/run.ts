@@ -519,8 +519,10 @@ export class Draft {
       w.countDown(1, () => true)
       w.removeWhere((ends) => ends.on === 'clock' && ends.at <= w.state.clock, 'over')
     }
-    if (groundLies(this.world)) groundRound(this, tick)
-    else this.world.game = change(this.world.game, this.deps.content, tick).state
+    if (groundLies(this.world)) return groundRound(this, tick)
+    const { state, events } = change(this.world.game, this.deps.content, tick)
+    this.world.game = state
+    for (const event of events) this.events.push({ type: 'rules', event })
   }
   walkOn(id: string, pace: number, keys: readonly string[]): void {
     const { world, deps: { ground } } = this
