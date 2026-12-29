@@ -1,6 +1,6 @@
 // A scene as data: what stands where. Coordinates count squares, (0, 0) is the outer corner of the first one,
 // heights count feet, and nothing has to sit on the grid. The ground and the squares of a fight are worked out from the shapes.
-import { addHero, addItem, addMonster, BAG, change, container, COPPER, execute, hide, placeFor, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, karmicDice, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type Taken, type World } from '@fukuro/rules'
+import { addHero, addItem, addMonster, BAG, change, container, COPPER, execute, hide, placeFor, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, karmicDice, setOdds, withKarma, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type Taken, type World } from '@fukuro/rules'
 import { LikenessSchema } from '@fukuro/portraits'
 import { z } from 'zod'
 import { cutSquares, LIGHTS } from '@fukuro/world'
@@ -11,6 +11,7 @@ import { ParamValuesSchema } from './params.ts'
 import { SceneShowSchema } from './shows.ts'
 import { groundLaid } from './underfoot.ts'
 import { freeAll, helpUp, joinParty, leaveParty, purseOf } from './party.ts'
+import type { RunSettings } from './run.ts'
 
 const Where = z.tuple([z.number(), z.number()])
 /** Feet above the ground. Whatever says nothing stands on the lowest floor. */
@@ -46,6 +47,8 @@ export const SceneCreatureSchema = z.strictObject({
   side: z.enum(['heroes', 'monsters', 'bystanders']).optional(),
   /** Who this is in the story of the scene, such as "character.innkeeper". */
   character: z.string().optional(),
+  /** Only there if the difficulty brings more enemies: the setting "reinforcements". Nobody the story needs. */
+  reinforcement: z.boolean().optional(),
   /** Not there at the beginning. The story lets them come with the effect "arrive". */
   away: z.boolean().optional(),
   controller: z.enum(['player', 'ai']).optional(),
@@ -456,12 +459,23 @@ export interface Prepared {
   gear: Record<string, string[]>
 }
 /** Puts all creatures of a scene into a new game. The fight has not begun yet. */
-export function prepare(scene: Scene, content: Content, options: { seed?: number; karmic?: boolean } = {}): Prepared {
+export function prepare(scene: Scene, content: Content, options: { seed?: number; karmic?: boolean; /** Those of the game: they say who is there and how strong enemies are. Without them everybody the scene names is there. */ settings?: Partial<RunSettings> } = {}): Prepared {
   const seed = options.seed ?? 1
-  const start = newGame({ fingerprint: content.fingerprint, dice: options.karmic ? karmicDice(seed) : seededDice(seed) })
-  const { state, result } = change(start, content, (w) => place(w, scene, content, {}))
+  const { settings } = options
+  const start = newGame({ fingerprint: content.fingerprint, dice: options.karmic ?? settings?.karmic ? karmicDice(seed) : seededDice(seed) })
+  const { state, result } = change(start, content, (w) => {
+    const all = place(w, scene, content, {}, settings ? { without: stayAway(scene, settings) } : {})
+    if (settings) bendOdds(w, settings)
+    return all
+  })
   return { state, ...result }
 }
+/** Those of the scene who only come if the game brings more enemies. */
+export const stayAway = (scene: Scene, settings: Partial<RunSettings> = {}): Set<string> => new Set(settings.reinforcements ? [] : scene.creatures.filter((c) => c.reinforcement).map((c) => c.key))
+/** The numbers of the rulebook as the settings of the game bend them, in favour of the party or against it. */
+export const bendOdds = (w: World, settings: Partial<RunSettings>): void => setOdds(w, settings.odds ? { side: 'heroes', ...settings.odds } : null)
+/** A running game under other settings: the numbers of enemies, the damage, and the dice. Everything else is asked for when it is needed. */
+export const underSettings = (state: GameState, settings: Partial<RunSettings>, content: Content): GameState => change(withKarma(state, settings.karmic ?? false), content, (w) => bendOdds(w, settings)).state
 /** The side an entry is on when the scene begins by itself. */
 const sideAtFirst = (entry: SceneCreature): string => entry.side ?? (entry.character ? 'bystanders' : entry.hero ? 'heroes' : 'monsters')
 /** The party a scene brings along to be played by itself, with their pets. Whoever comes from elsewhere is a party already. */
@@ -517,7 +531,7 @@ export function place(w: World, scene: Scene, content: Content, ids: Record<stri
  * The next fight in the same scene: the living heroes stay as they are, or rest first, and everyone else is new.
  * `ids` are those of the fight before.
  */
-export function prepareNext(scene: Scene, before: GameState, ids: Record<string, string>, content: Content, options: { rest?: boolean } = {}): Prepared {
+export function prepareNext(scene: Scene, before: GameState, ids: Record<string, string>, content: Content, options: { rest?: boolean; settings?: Partial<RunSettings> } = {}): Prepared {
   const { state, result } = change(before, content, (w) => {
     w.state.encounter = null
     w.state.pending = null
@@ -539,10 +553,10 @@ export function prepareNext(scene: Scene, before: GameState, ids: Record<string,
       leaveParty(w, id)
     }
     w.touch()
-    helpUp(w, [...party])
+    helpUp(w, [...party], options.settings?.falling)
     freeAll(w, [...party])
     if (options.rest && party.size > 0) rest(w, [...party])
-    return place(w, scene, content, staying)
+    return place(w, scene, content, staying, options.settings ? { without: stayAway(scene, options.settings) } : {})
   })
   return { state, ...result }
 }

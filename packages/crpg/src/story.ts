@@ -53,7 +53,8 @@ export function houseRulesOf(definitions: readonly { data: unknown }[]): HouseRu
 }
 /** The settings of a story, as those who walk and fight ask for them. */
 export const runSettingsOf = (s: Settings): RunSettings => ({
-  sight: s.sight, backs: s.backs, ...s.noise, ambush: s.ambush, calm: s.calm, leftBehind: s['left-behind'], heroesKillable: s['heroes-killable'], held: s.held, careful: s.careful, rest: s.rest, swap: s.swap,
+  sight: s.sight, backs: s.backs, ...s.noise, ambush: s.ambush, calm: s.calm, leftBehind: s['left-behind'], falling: s.falling, cleverness: s.cleverness, tricks: s.tricks, reinforcements: s.reinforcements, karmic: s['karmic-dice'],
+  odds: { rolls: s['enemy-rolls'], toughness: s['enemy-hit-points'], damage: s['damage-to-party'], criticals: s['critical-hits'] }, held: s.held, careful: s.careful, rest: s.rest, swap: s.swap,
   reading: s['mind-reading'], places: s['show-places'], together: s['shared-initiative'], breakage: s.breakage, party: s['party-size'] === 'any' ? null : s['party-size'],
   prepare: { open: s.preparations.open, time: s.preparations['takes-time'], nights: s.preparations['after-a-night'], long: s.preparations['until-night'] },
 })
@@ -87,7 +88,7 @@ const FACTS = (content: Content): NonNullable<StoryWords['facts']> => ({
   money: { kind: 'number', doc: 'What the party has, in gold pieces. The same for everybody in it.', read: (w) => (w.state.containers[BAG]?.money ?? 0) / COPPER },
   feature: { kind: 'set', values: content.ofKind('feature').map((d) => bare(d.id)), doc: 'Feats, class features, spells at work and conditions.', read: (w, who) => content.ofKind('feature').filter((f) => w.has(who, f.id)).map((f) => bare(f.id)) },
 })
-const EFFECTS = (night: RestOptions): NonNullable<StoryWords['effects']> => ({
+const EFFECTS = (night: () => RestOptions): NonNullable<StoryWords['effects']> => ({
   'advance-clock': {
     params: { 'days?': 'number', 'hours?': 'number', 'minutes?': 'number', 'seconds?': 'number' }, doc: 'Time passes, and what lasts only for a while ends.',
     run(w, p) {
@@ -107,7 +108,7 @@ const EFFECTS = (night: RestOptions): NonNullable<StoryWords['effects']> => ({
     params: { 'fights?': 'number', 'each?': 'number' }, doc: 'The party gets experience. "fights": as much as for so many fights that fit it, such as 0.5. "each": so many points for every hero.',
     run: (w, p) => award(w, { reason: 'story', fights: Number(p['fights'] ?? 0), each: Number(p['each'] ?? 0) }),
   },
-  rest: { params: {}, doc: 'The party sleeps for eight hours, those at home too. One night heals everything, if nothing says otherwise.', tells: 'rested', run: (w) => rest(w, sleepers(w.state), night) },
+  rest: { params: {}, doc: 'The party sleeps for eight hours, those at home too. One night heals everything, if nothing says otherwise.', tells: 'rested', run: (w) => rest(w, sleepers(w.state), night()) },
 })
 
 type Ask = Command & { actor: string; target?: string; tags: string[]; skill: string }
@@ -125,9 +126,11 @@ const commandOf = (world: StoryWorld, check: Pick<CheckRequest, 'skill' | 'dc' |
 /** What the bonus of a check is made of, for whoever wants to show it. */
 export const partsOfCheck = (world: StoryWorld, content: Content, check: Pick<CheckRequest, 'skill' | 'dc' | 'tags' | 'roller' | 'against'>): Total => numbersOf(commandOf(world, check), world.game, content)
 
-export function storyHost(content: Content, words: StoryWords = {}, house: HouseRules = HOUSE_RULES): Host<StoryWorld> {
+/** `house`: as a function it is asked whenever it matters, so that the player can choose another level in the middle of the game. */
+export function storyHost(content: Content, words: StoryWords = {}, said: HouseRules | (() => HouseRules) = HOUSE_RULES): Host<StoryWorld> {
+  const house = typeof said === 'function' ? said : () => said
   const facts = { ...FACTS(content), ...words.facts }
-  const effects = { ...EFFECTS({ heals: house.night, ...words.night }), ...words.effects }
+  const effects = { ...EFFECTS(() => ({ heals: house().night, ...words.night })), ...words.effects }
   const edit = (world: StoryWorld, run: (w: World) => void): StoryWorld => ({ ...world, game: change(world.game, content, run).state })
   const creatureOf = creatureIn
   /** The scene and the key of something in it: "gate" is here, "mill/gate" somewhere else. */
@@ -241,7 +244,7 @@ export function storyHost(content: Content, words: StoryWords = {}, house: House
       switch (effect.do) {
         case 'join':
           if (creature === undefined) throw new Error(`${character} cannot join: nobody has said which creature of the rules they are.`)
-          return edit({ ...fetched(world, character, creature), here: without(world.here, character) }, (w) => { joinParty(w, creature, isFull(w.state, house.party) ? 'reserve' : 'active'); w.creature(creature).side = HEROES; w.creature(creature).controller = 'player'; w.touch() })
+          return edit({ ...fetched(world, character, creature), here: without(world.here, character) }, (w) => { joinParty(w, creature, isFull(w.state, house().party) ? 'reserve' : 'active'); w.creature(creature).side = HEROES; w.creature(creature).controller = 'player'; w.touch() })
         case 'send-home':
         case 'bring-along': {
           const as = effect.do === 'send-home' ? 'reserve' : 'active'
@@ -426,11 +429,15 @@ export const storyItems = (definitions: readonly { data: unknown; source?: strin
 
 type StoryParts = { definitions: { data: unknown; source?: string }[]; hooks?: AnyHook[]; words?: StoryWords }
 function readStory(rules: Content, { definitions, hooks = [], words = {} }: StoryParts) {
-  const host = storyHost(rules, words, houseRulesOf(definitions))
+  const said = houseRulesOf(definitions)
+  let opened: StoryContent | null = null
+  const host = storyHost(rules, words, () => (opened ? houseRulesOf([{ data: opened.settings }]) : said))
   // The folder may say more about an item than the rules do.
   const mine = new Set(definitions.map((d) => (d.data as { id?: string } | null)?.id))
   const known = itemsForStory(rules).filter((d) => !mine.has((d.data as { id: string }).id))
-  return { host, ...readContent({ definitions: [...known, ...definitions], vocabulary: host.vocabulary, hooks }) }
+  const read = readContent({ definitions: [...known, ...definitions], vocabulary: host.vocabulary, hooks })
+  opened = read.content
+  return { host, ...read }
 }
 /** A story that is played with the rules: `rules` already has its items, see storyItems(). */
 export function openStory(rules: Content, parts: StoryParts): Story<StoryWorld> {

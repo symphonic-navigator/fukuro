@@ -1,5 +1,6 @@
 // Who travels together. No limit on the size; the reserve waits, temporary members leave again.
 import { BAG, container, type GameState, type World } from '@fukuro/rules'
+import type { RunSettings } from './run.ts'
 
 /** The money of somebody who is not in the party. */
 export const purseOf = (creature: string): string => `purse:${creature}`
@@ -29,9 +30,16 @@ export function leaveParty(w: World, creature: string): void {
 export const isLost = ({ creatures }: Pick<GameState, 'creatures'>, id: string): boolean => Boolean(creatures[id]?.lost || creatures[creatures[id]?.link?.to ?? '']?.lost)
 /** With those who go wherever they go: wolves, dogs, horses. */
 export const withPets = (state: GameState, ids: readonly string[]): string[] => [...ids, ...Object.values(state.creatures).filter((c) => c.link?.as === 'pet' && ids.includes(c.link.to) && !ids.includes(c.id)).map((c) => c.id)]
-/** After a fight: whoever still lies on the ground gets up, and is injured until the next rest. The dead stay where they are. */
-export function helpUp(w: World, ids: readonly string[]): void {
-  for (const id of ids) if (w.state.creatures[id] && w.getUp(id) && w.content.has(INJURED)) w.applyFeature(id, INJURED, { source: id, ends: [{ on: 'rest' }] })
+/** After a fight: whoever still lies on the ground gets up, and is injured until the next rest. The dead stay where they are.
+ * `falling`: "unhurt" is without the injury, and with "second-time" whoever was injured already and lies there again is dead. */
+export function helpUp(w: World, ids: readonly string[], falling: RunSettings['falling'] = 'injured'): void {
+  for (const id of ids) {
+    if (!w.state.creatures[id] || w.creature(id).dead) continue
+    if (falling === 'second-time' && (!w.isUp(id) || w.hp(id) < 1 || w.has(id, 'feature.collapsed')) && w.has(id, INJURED)) {
+      if (w.state.encounter) w.state.encounter.partyCanDie = true
+      w.kill(id, id)
+    } else if (w.getUp(id) && falling !== 'unhurt' && w.content.has(INJURED)) w.applyFeature(id, INJURED, { source: id, ends: [{ on: 'rest' }] })
+  }
 }
 /** Rules that say somebody is not free to act. Being weaker, blind or poisoned is something else. */
 const HOLDS: Readonly<Record<string, boolean>> = { 'can-act': false, 'can-attack': false, 'can-move': false, 'can-cast': false, 'move-only': true, 'single-action': true }

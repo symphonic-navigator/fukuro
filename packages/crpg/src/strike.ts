@@ -43,7 +43,7 @@ export function momentOf(world: StoryWorld, deps: RunDeps, who: string, all = fa
     layerSecrets(w, scene, ground, squareOf)
     w.state.encounter = {
       map, positions: {}, order: [], current: 0, round: 1, surprise: false, unaware: [], acted: here.filter(ours), turns: {}, opportunities: {}, ready: {}, delaying: [], waiting: [], casting: {}, finished: [],
-      fixtures: fixturesOf(world, deps, strangers), coming: [], winner: null, outcome: null, enmity, truces: [], gone: [], recognised: [], place: null, first: null, partyCanDie: settingsOf(deps).heroesKillable,
+      fixtures: fixturesOf(world, deps, strangers), coming: [], winner: null, outcome: null, enmity, truces: [], gone: [], recognised: [], place: null, first: null, partyCanDie: settingsOf(deps).falling === 'dies',
     }
     const { encounter } = w.state
     for (const { id, at } of standing) {
@@ -115,7 +115,7 @@ export function doStrike(world: StoryWorld, deps: RunDeps, who: string, ability:
   const after = thingsAfter(world, shown, deps)
   const party = withPets(world.game, world.game.party.filter((m) => m.as !== 'reserve').map((m) => m.creature))
   const { state } = change(shown, content, (w) => {
-    helpUp(w, party.filter((id) => w.state.creatures[id]))
+    helpUp(w, party.filter((id) => w.state.creatures[id]), settingsOf(deps).falling)
     freeAll(w, party, settingsOf(deps).held)
     for (const [id, old] of Object.entries(world.game.creatures)) if (w.state.creatures[id] && !isOurs(world, id)) Object.assign(w.creature(id), { side: old.side, controller: old.controller })
     w.creature(who).controller = world.game.creatures[who]!.controller

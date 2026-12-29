@@ -7,6 +7,9 @@ import { CoatedDie } from '../ui/Dice.tsx'
 import { signed } from '../ui/parts.tsx'
 import { healthColor, personOf, plightFor } from '../ui/people.tsx'
 
+const TEAM = { flanking: ['flank', 'g-good'], team: ['together', 'g-good'], lost: ['flank', 'g-soft'], threat: ['flank', 'g-bad'] } as const
+/** What friends make possible, each line with its sign. */
+export const TeamLines = ({ team }: { team: NonNullable<Hint['team']> }) => <>{team.map(({ kind, text }) => <p key={text} className={`g-team ${TEAM[kind][1]}`}><Glyph name={TEAM[kind][0]} size="1.25em" /><span>{text}</span></p>)}</>
 /** Follows the mouse; on touch screens it stands above the finger. */
 export function PointerHint({ studio, hint }: { studio: Studio; hint: Hint | null }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -15,7 +18,11 @@ export function PointerHint({ studio, hint }: { studio: Studio; hint: Hint | nul
     const it = ref.current
     if (!it) return
     const [w, h, x, y] = [it.offsetWidth, it.offsetHeight, toUi(last.current.x), toUi(last.current.y)]
-    it.style.transform = `translate(${Math.max(4, Math.min(uiWidth() - w - 8, x + 20))}px, ${Math.max(4, y + h + 30 > uiHeight() ? y - h - 14 : y + 20)}px)`
+    // Whoever it is about stays in sight: the card goes to the other side of the pointer.
+    const about = hint?.team ? studio.commander?.focusOfTeam() : null
+    const seen = about && studio.stage?.toScreen(about)
+    const left = seen && toUi(seen.x) > x && x - w - 20 > 4 ? x - w - 20 : x + 20
+    it.style.transform = `translate(${Math.max(4, Math.min(uiWidth() - w - 8, left))}px, ${Math.max(4, y + h + 30 > uiHeight() ? y - h - 14 : y + 20)}px)`
   }
   useEffect(() => {
     const move = (event: PointerEvent) => {
@@ -44,6 +51,7 @@ export function PointerHint({ studio, hint }: { studio: Studio; hint: Hint | nul
         <p>{hint.title}{hint.chance !== undefined && <span className="g-good">{hint.chance}%</span>}</p>
         {hint.problem && <p className="g-bad">{hint.problem}</p>}
         {hint.lines.map((line, i) => <p key={i} className="g-soft">{line}</p>)}
+        {hint.team && <TeamLines team={hint.team} />}
         {hint.warning && <p className="g-bad">{hint.warning}</p>}
       </>}
     </div>
@@ -63,6 +71,7 @@ export function AimCard({ studio, hint, id }: { studio: Studio; hint: Hint; id: 
       {plight && <p className="g-plight" title={plight.text}><Glyph name={plight.glyph} color={plight.color} size="1.3em" /><span>{plight.words}</span></p>}
       {hint.problem && <p className="g-bad">{hint.problem.charAt(0).toUpperCase() + hint.problem.slice(1)}</p>}
       {hint.chance !== undefined && hint.coats && <CoatedDie coats={hint.coats} chance={hint.chance} />}
+      {hint.team && <TeamLines team={hint.team} />}
       {hint.lines.map((line, i) => <p key={i} className="g-soft">{line}</p>)}
       {hint.warning && <p className="g-bad">{hint.warning}</p>}
       {hint.sums.length > 0 && <div className="sums">{hint.sums.map((s) => <p key={s.title}><b>{s.title}:</b> {s.parts.filter((it) => it.counts).map((it) => `${it.label} ${signed(it.value)}`).join(', ')}</p>)}</div>}

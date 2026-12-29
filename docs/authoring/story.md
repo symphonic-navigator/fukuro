@@ -389,7 +389,15 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 |---|---|---|---|
 | `id` | needed | "settings" |  |
 | `npcs-killable` |  | yes or no | Characters may say otherwise for themselves. Normally true. |
-| `heroes-killable` |  | yes or no | For the game: whether a fight can kill somebody of the party. Otherwise they get up after it with an injury, and only the story lets them die. Normally true. |
+| `falling` |  | unhurt, injured, second-time, dies | For the game: what becomes of those of the party who fall in a fight. "dies": as in the rulebook, below zero. "second-time": they get up after it with an injury, and falling again before the next rest is the end. "injured": they always get up again, and only the story lets them die. "unhurt": without an injury. Whoever only fell and lives gets up injured with "dies" too. Normally "dies". |
+| `cleverness` |  | number | For the game: how clever enemies are, as a factor on what is clever in them. 0.35 is dull, 1 as they are made, 2.6 nearly perfect. What they want stays the same. Normally 1. |
+| `tricks` |  | yes or no | For the game: whether enemies use spells and abilities with the tag "nasty". Normally true. |
+| `enemy-rolls` |  | number | For the game: added to attacks, armor class, saves and maneuvers of all enemies, such as -2. Normally 0. |
+| `enemy-hit-points` |  | number | For the game: factor on the hit points of all enemies, such as 0.75. Normally 1. |
+| `reinforcements` |  | yes or no | For the game: whether those come too whom a scene has marked with "reinforcement". Normally false. |
+| `damage-to-party` |  | number | For the game: factor on every damage the party takes: from enemies, traps, falls and their own fire. Normally 1. |
+| `critical-hits` |  | none, half, full | For the game: critical hits on the party: "none" is an ordinary hit, "half" is half of what they add. Normally "full". |
+| `karmic-dice` |  | yes or no | For the game: after a streak of bad rolls the next ones are kinder, for everybody. Normally false. |
 | `careful` |  | yes or no | For the game: whether people go around ground that would hurt them, and stop in front of it if there is no way around, until the player sends them through. Normally true. |
 | `held` |  | end, run-on | For the game: sleep, paralysis, webs and whatever else holds somebody of the party ends with the fight, or runs on until its time is over. What takes away their will, such as fear or charm, always ends with it. Normally "run-on". |
 | `unavailable-options` |  | hide, grey, explain | Options whose condition is not met: hidden, grey, or grey with the reason. Normally "explain". |

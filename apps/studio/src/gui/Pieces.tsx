@@ -11,6 +11,7 @@ import type { Studio } from '../studio.ts'
 import { AbilityFacts } from '../ui/ability.tsx'
 import { CoatedDie } from '../ui/Dice.tsx'
 import { PartPage, type PartPageProps } from './PartPage.tsx'
+import { TeamLines } from './Hint.tsx'
 import { Belt } from './Slots.tsx'
 
 const OURS = { party: PARTY, turns: TURNS, quest: QUEST, bar: BAR, log: LOG } as unknown as Record<PieceName, Part>
@@ -47,6 +48,7 @@ export function ActionBar({ studio }: { studio: Studio }) {
             {would.problem && <p className="g-bad">{would.problem.charAt(0).toUpperCase() + would.problem.slice(1)}</p>}
             {would.chance !== undefined && (would.coats ? <CoatedDie coats={would.coats} chance={would.chance} /> : <p><b>{would.chance}%</b></p>)}
             {would.lines.map((line, i) => <p key={i} className="g-soft">{line}</p>)}
+            {would.team && <TeamLines team={would.team} />}
             {would.warning && <p className="g-bad">{would.warning}</p>}
           </div>}
         </div>

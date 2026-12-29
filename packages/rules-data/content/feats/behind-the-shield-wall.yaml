@@ -1,0 +1,6 @@
+id: feature.behind-the-shield-wall
+name: Shield Wall
+text: More armor class beside a friend with a shield.
+kind: feat
+# The value is worked out for the friend who lends it: it is their shield that counts.
+modifiers: [{ stat: ac, value: "1 + min(1, worn.large-shield)", when: { not: { tag: touch } } }]

@@ -1,5 +1,6 @@
 // Weapons, attacks, opportunity, movement and turns.
 import { finishCast } from './actions.ts'
+import { criticalsOn } from './odds.ts'
 import { beginOnGround, groundsUnder, meetGrounds, movedOnGround } from './ground.ts'
 import type { Part } from './bonus.ts'
 import { stack } from './bonus.ts'
@@ -168,6 +169,11 @@ export interface Preview {
   cover: 0 | 1 | 2
   profile: Profile
 }
+/** With whom somebody flanks a target right now. Nobody outside of a fight. */
+export function partnersIn(w: World, attacker: string, target: string): string[] {
+  const at = w.state.encounter?.positions
+  return at?.[attacker] && at[target] ? [...space.flankersWith(w, attacker, target, threatRange)] : []
+}
 /** Everything about an attack that is known before the dice fall. */
 export function previewAttack(w: World, options: AttackOptions): Preview {
   const { attacker, target, slot } = options
@@ -218,9 +224,11 @@ export function previewAttack(w: World, options: AttackOptions): Preview {
 export function hitChance(w: World, preview: Preview, attacker: string): number {
   return Math.round((goodFaces(facesOf(attackRoll(w, preview, attacker))) / 20) * (100 - preview.missChance))
 }
+/** No critical hit on this one: by their nature, or because the difficulty has none. */
+export const spared = (w: World, target: string, attacker: string, tags: string[]): boolean => criticalsOn(w, target) === 'none' || Boolean(w.rule(target, 'crit-immune', { tags, target: attacker }))
 /** An attack as the die sees it. `query` names the target, `bonus` is what the roll itself added. */
 export function attackRoll(w: World, preview: Preview, attacker: string, query: Query = {}, bonus = 0): Roll {
-  const immune = query.target !== undefined && w.rule(query.target, 'crit-immune', { tags: preview.tags, target: attacker })
+  const immune = query.target !== undefined && spared(w, query.target, attacker, preview.tags)
   return {
     goal: preview.ac, bonus: preview.bonus + bonus, one: Boolean(w.rule(attacker, 'natural-one-misses', query)), twenty: Boolean(w.rule(attacker, 'natural-twenty-hits', query)),
     threat: immune ? 21 : threatLow(w, attacker, preview.profile, query),
@@ -257,7 +265,7 @@ export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critic
   }
   let critical = false
   let confirm: { natural: number; total: number } | null = null
-  if (hit && roll.natural >= threatLow(w, attacker, p.profile, query) && !w.rule(target, 'crit-immune', { tags: p.tags, target: attacker })) {
+  if (hit && roll.natural >= threatLow(w, attacker, p.profile, query) && !spared(w, target, attacker, p.tags)) {
     const threat = w.emit('crit.threatened', { ...facts, tags: p.tags, confirmed: w.rule(attacker, 'crit-confirms', query) ? true : null })
     if (threat.confirmed === null) {
       const second = w.d20(attacker, 'confirm', p.tags)
@@ -291,7 +299,7 @@ export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critic
   const rolled = results.reduce((sum, n) => sum + n, 0)
   const parts: DamagePart[] = p.profile.dice === '0' ? [] : [{
     amount: Math.max(1, rolled + (fixed + damage.total) * multiplier), type: p.profile.types[0]!, alsoTypes: p.profile.types.slice(1), label: p.profile.name,
-    work: { dice: p.profile.dice, results, times: multiplier, parts: damage.parts },
+    ...(multiplier > 1 ? { extra: (multiplier - 1) / multiplier } : {}), work: { dice: p.profile.dice, results, times: multiplier, parts: damage.parts },
   }]
   const turn = w.state.encounter?.turns[attacker]
   if (turn && !options.opportunity) turn.hits.push({ weapon: slot.weapon, label: slot.label, target })
@@ -316,7 +324,7 @@ export function opportunitiesLeft(w: World, id: string): number {
   if (!encounter || encounter.winner !== null || !w.isUp(id) || !w.rule(id, 'can-act') || (isFlatFooted(w, id) && !w.rule(id, 'opportunity-while-flat-footed'))) return 0
   return Math.max(0, Number(w.rule(id, 'opportunity-attacks')) - (encounter.opportunities[id] ?? 0))
 }
-export type ProvokedBy = 'moving' | 'casting' | 'shooting' | 'maneuver' | 'standing-up' | 'item'
+export type ProvokedBy = 'moving' | 'casting' | 'shooting' | 'maneuver' | 'standing-up' | 'item' | 'opening'
 /** Somebody lowers their guard. Whoever threatens the squares may strike: see `reaction.opportunity`. `already`: who has had this chance, such as during the same walk. */
 export function provoke(w: World, provoker: string, reason: ProvokedBy, options: { squares?: Point[]; already?: Set<string>; only?: string } = {}): void {
   if (!w.state.encounter) return

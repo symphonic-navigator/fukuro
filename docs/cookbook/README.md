@@ -32,6 +32,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
 | Set the rules of the house for a whole game: death, nights, size of the party, how far one sees and hears | [set-the-rules-of-the-house.md](set-the-rules-of-the-house.md) |
 | Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
+| Make fights easier or harder: cleverer enemies, smaller wounds, more of them | [make-fights-easier-or-harder.md](make-fights-easier-or-harder.md) |
 | Say what becomes of heroes who fall: an injury, or death | [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md) |
 | Take control away from somebody: fear, charm, domination, confusion, rage | [take-control-away.md](take-control-away.md) |
 | Lose a companion for good, who turns against the party | [lose-a-companion.md](lose-a-companion.md) |
@@ -77,6 +78,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Make heroes go around fire and the like, or let them walk right in | [keep-heroes-out-of-harm.md](keep-heroes-out-of-harm.md) |
 | Let the ground burn, freeze, be slippery or remember who has been on it; pour something out; let spells answer to it | [add-a-ground.md](add-a-ground.md) |
 | Give ground a look of its own: moss, runes, slime, a sign over blessed water | [paint-the-ground.md](paint-the-ground.md) |
+| Add a team skill, or something that works only beside or across from a friend | [add-a-team-skill.md](add-a-team-skill.md) |
 | Let somebody do something outside of their turn: counter, parry, raise a shield; or change what it costs | [add-a-reaction.md](add-a-reaction.md) |
 | Let code of a game decide something: rules, fights, dialogues, shops, music, lines on a page | [write-a-script.md](write-a-script.md) |
 | Give a weapon, feat or spell of a game a rule of its own in code | [add-a-rules-script.md](add-a-rules-script.md) |

@@ -1,0 +1,9 @@
+id: feature.outflank
+name: Outflank
+text: When you flank an enemy with a friend who has this feat too, flanking gives +4 instead of +2, and your critical hits give that friend an attack of opportunity.
+kind: feat
+tags: [combat-feat, teamwork-feat]
+prerequisites: [{ value: bab, min: 4 }]
+modifiers: [{ stat: attack, value: 2, when: { partner-has: feature.outflank } }]
+on:
+  damage.dealt: { as: source, band: late, handler: opening-for-partners, params: { with: feature.outflank }, when: { all: [{ tag: critical }, { partner-has: feature.outflank }] } }

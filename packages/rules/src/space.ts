@@ -666,14 +666,18 @@ export function line(w: World, id: string, at: Point, length: number): Point[] {
 
 /** Two opposite sides, both threatened by allies. */
 export function flanks(w: World, attacker: string, target: string, threat: ThreatOf): boolean {
-  if (w.rule(target, 'cannot-be-flanked')) return false
+  return flankersWith(w, attacker, target, threat).next().done !== true
+}
+/** Everybody with whom the attacker has the target between them. */
+export function* flankersWith(w: World, attacker: string, target: string, threat: ThreatOf): Generator<string> {
+  if (w.rule(target, 'cannot-be-flanked')) return
   const side = sideOf(w, target)
   const base = w.state.encounter!.positions[target]!
   const targetSquares = squaresOf(w, target)
-  return w.present().some((ally) => {
-    if (ally === attacker || ally === target || !w.isAlly(ally, attacker) || !w.isUp(ally) || !threatens(w, ally, targetSquares, threat(w, ally))) return false
-    return squaresOf(w, attacker).some((a) => squaresOf(w, ally).some((b) => opposite(a, b, base, side)))
-  })
+  for (const ally of w.present()) {
+    if (ally === attacker || ally === target || !w.isAlly(ally, attacker) || !w.isUp(ally) || !threatens(w, ally, targetSquares, threat(w, ally))) continue
+    if (squaresOf(w, attacker).some((a) => squaresOf(w, ally).some((b) => opposite(a, b, base, side)))) yield ally
+  }
 }
 /** The line between the two centers passes through opposite sides or corners of the target's space. */
 function opposite(a: Point, b: Point, base: Point, side: number): boolean {

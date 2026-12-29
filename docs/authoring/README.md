@@ -61,11 +61,11 @@ on:
   creature.dropped: { as: by, handler: count, params: { key: howls } }
 ```
 
-**Values** are numbers or small sums: `level`, `bab`, `hp`, `mythic.tier`, `caster.level`, `spell.level`, `class.rogue` (levels in it), `path.x` (tiers), `mod.str`, `score.str`, `state.howls`, `stat.ac`, `rule.opportunity-attacks`, `uses.courage` (what is left), with `+ - * /`, `floor`, `ceil`, `min`, `max`. Divisions are not rounded by themselves: write `floor(level / 2)`.
+**Values** are numbers or small sums: `level`, `bab`, `hp`, `mythic.tier`, `caster.level`, `spell.level`, `class.rogue` (levels in it), `path.x` (tiers), `mod.str`, `score.str`, `state.howls`, `stat.ac`, `rule.opportunity-attacks`, `uses.courage` (what is left), `worn.large-shield` (worn things with this tag), with `+ - * /`, `floor`, `ceil`, `min`, `max`. Divisions are not rounded by themselves: write `floor(level / 2)`.
 
 `state.x` is private to its feature. `uses.x`, `stat.x` and `rule.x` can be read by every feature of the creature: that is how one feature builds on another.
 
-**Conditions** (`when`): `tag`, `has`, `target-has`, `target-is`, `is`, `wearing`, `using: this-item`, `at-least: [value, value]`, combined with `all`, `any`, `not`. `target-is` also knows `enemy` and `ally`. All tags are in the reference; a critical hit is the tag `critical` at `damage.dealt`, or the moment `crit.confirmed`. The id of the weapon and its tags are there too. On saves: `spell`, `fear`, `poison`, `mind-affecting` and the descriptors of the spell.
+**Conditions** (`when`): `tag`, `has`, `target-has`, `partner-has`, `target-is`, `is`, `wearing`, `using: this-item`, `at-least: [value, value]`, combined with `all`, `any`, `not`. `target-is` also knows `enemy` and `ally`. `partner-has` is about whoever flanks the target with the bearer: [recipe](../cookbook/add-a-team-skill.md). All tags are in the reference; a critical hit is the tag `critical` at `damage.dealt`, or the moment `crit.confirmed`. The id of the weapon and its tags are there too. On saves: `spell`, `fear`, `poison`, `mind-affecting` and the descriptors of the spell.
 
 **Roles** (`as`): each moment lists who takes part. `as: source` in `damage.dealt` means "when the bearer deals damage", `as: target` "when the bearer is hurt". Without `as` it is the first role in the reference, and `anyone` hears everything.
 

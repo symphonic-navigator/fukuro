@@ -1,12 +1,13 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
-import { actionDc, type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
+import { actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
   groundPreview, groundWords, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewSave, previewTouch, profile, space, threatenedSquares, threatLow, together,
   tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World,
 } from '@fukuro/rules'
-import { coats, coatsAgainst, delayTargets, keyOf, kit, steeredBy, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
+import { coats, coatsAgainst, delayTargets, HEROES, keyOf, kit, steeredBy, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays, Point2 } from '@fukuro/render'
 import { groundLines, perilWords } from '../story/peril.ts'
 import { groundsOf } from './grounds.ts'
+import { pairsOf, teamLines, type TeamLine } from './together.ts'
 import type { Session, Snapshot } from './session.ts'
 import type { Scene } from '@fukuro/crpg'
 import type { Content } from '@fukuro/rules'
@@ -32,6 +33,8 @@ export interface Hint {
   /** Works, but somebody may not want it: friends in the fire. */
   warning?: string
   sums: { title: string; parts: CountedPart[] }[]
+  /** What works because of where friends stand, or would work there. */
+  team?: TeamLine[]
 }
 type Intent = { arm: Armed } | { command: AnyCommand; then?: AnyCommand & { target?: string }; /** It leads through something bad: only the second press counts. */ asks?: Peril[] } | { choose: string } | { problem: string }
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`)
@@ -309,7 +312,7 @@ export class Commander<B extends Board = Session> {
     }
     this.hit = hit
     // The way from an enemy down to the bar leads across the others: with the mouse only enemies are kept in mind.
-    if (hit?.actor && hit.actor !== this.actor && this.#read((w) => w.isUp(hit.actor!) && !w.isAlly(this.actor ?? '', hit.actor!))) this.#eyed = hit.actor
+    if (hit?.actor && this.#isEnemy(hit.actor)) this.#eyed = hit.actor
     this.#changed()
   }
   /** Steps back one thing: the last target, then what is armed. Says whether there was anything. */
@@ -430,6 +433,15 @@ export class Commander<B extends Board = Session> {
     // The pointer goes to those who lie there only if nobody stands. Friends who lie there need help the most.
     const up = all.filter((id) => (aim && this.#isFriend(id)) || this.#read((w) => w.isUp(id)))
     return (up.length > 0 ? up : all).sort((a, b) => far(a) - far(b) || a.localeCompare(b))
+  }
+  /** In the fight, on their feet and against whoever has the turn. While nobody has an order to give, against the one who gave the last, otherwise against the heroes. */
+  #isEnemy(id: string): boolean {
+    return this.#read((w) => {
+      const there = w.present()
+      const last = this.actor ?? this.#actor
+      const own = last !== null && there.includes(last) ? last : there.find((it) => w.creature(it).side === HEROES && w.controlOf(it) === null)
+      return own !== undefined && there.includes(id) && w.isUp(id) && !w.isAlly(own, id)
+    })
   }
   #isFriend(id: string): boolean { return id === this.actor || this.#read((w) => w.isAlly(this.actor!, id)) }
   #outcome(action: string, id: string): Outcome { return this.#read((w) => outcomeFor(w, this.actor!, this.session.content.action(action), id)) }
@@ -680,6 +692,78 @@ export class Commander<B extends Board = Session> {
     void this.session.order(intent.command)
   }
 
+  // ---- what friends make possible ----
+
+  #team: { state: GameState; actor: string; weapon: string | undefined; company: Company; full: Map<string, Together>; kinds: Map<string, PlaceKind | null>; waits: boolean } | null = null
+  #company() {
+    const { state } = this.session.snapshot
+    const { armed } = this
+    const actor = this.actor!
+    const weapon = armed?.kind === 'attack' && !armed.thrown ? armed.weapon : undefined
+    if (this.#team?.state !== state || this.#team.actor !== actor || this.#team.weapon !== weapon) this.#team = { state, actor, weapon, company: new Company(state, this.session.content, actor, weapon), full: new Map(), kinds: new Map(), waits: false }
+    return this.#team
+  }
+  /** What it means to stand at a place, or where they are. */
+  together(at?: Point): Together {
+    const { company, full } = this.#company()
+    const key = at ? space.keyOf(at) : ''
+    if (!full.has(key)) full.set(key, company.at(at))
+    return full.get(key)!
+  }
+  /** What the places are good for, as far as it is known. The rest is found out a little at a time, so that no picture has to wait. */
+  #helpAt(places: Point[]): NonNullable<Overlays['helps']> {
+    const team = this.#company()
+    const { kinds, company } = team
+    const until = performance.now() + SLICE
+    const open = places.filter((p) => !kinds.has(space.keyOf(p)))
+    let left = open.length
+    for (const at of open) {
+      if (performance.now() > until) break
+      kinds.set(space.keyOf(at), company.kindAt(at))
+      left--
+    }
+    if (left > 0 && !team.waits) {
+      team.waits = true
+      setTimeout(() => { team.waits = false; if (this.#team === team && this.actor === team.actor) this.#changed() })
+    }
+    const { encounter } = this.session.snapshot.state
+    const half = this.#read((w) => space.sideOf(w, team.actor)) / 2
+    return places.flatMap((p) => { const kind = kinds.get(space.keyOf(p)); return kind ? [{ kind, at: { x: p.x + half, y: p.y + half, height: space.heightOf(encounter!.map, p) } }] : [] })
+  }
+  #pairs(together: Together, end: Point | null): NonNullable<Overlays['pairs']> {
+    const actor = this.actor!
+    const { encounter } = this.session.snapshot.state
+    const half = (id: string) => this.#read((w) => space.sideOf(w, id)) / 2
+    const place = (id: string): Point2 => { const at = id === actor && end ? end : encounter!.positions[id]!; return { x: at.x + half(id), y: at.y + half(id), height: space.heightOf(encounter!.map, at) } }
+    return pairsOf(together, actor).map(({ from, to, head }) => ({ from: place(from), to: place(to), head, free: head ? half(to) * 0.75 : 0.32, faint: end === null }))
+  }
+  /** Whom the lines about the team are about: the enemy between two, or the friend. */
+  focusOfTeam(): Point2 | null {
+    if (!this.actor) return null
+    const end = this.#endOf(this.intent(this.hit))
+    return (end && this.#pairs(this.together(end), end)[0]?.to) ?? null
+  }
+  /** Where a click there would leave them. Null: where they are. */
+  #endOf(intent: Intent | null): Point | null {
+    if (!intent || !('command' in intent)) return null
+    const { command } = intent
+    if (command.type === 'charge') { const path = this.#read((w) => chargePath(w, this.actor!, String(command.target))); return typeof path === 'string' ? null : path.at(-1) ?? null }
+    return 'path' in command ? (command.path as Point[]).at(-1) ?? null : command.type === 'step' ? command.to as Point : null
+  }
+  #teamHint(intent: Intent | null): TeamLine[] {
+    const { state } = this.session.snapshot
+    if (!intent || !('command' in intent)) return []
+    const end = this.#endOf(intent)
+    const target = intent.then?.target ?? ('target' in intent.command ? String(intent.command.target) : null)
+    const strikes = ['attack', 'full-attack', 'charge'].includes((intent.then ?? intent.command).type)
+    if (!end && !strikes) return []
+    const now = this.together()
+    const there = end ? this.together(end) : now
+    // Against one enemy only what counts against them.
+    const own = target && strikes ? there.own.filter((boon) => boon.target === target || (boon.target === null && boon.bonuses.some((b) => b.stat === 'attack' || b.stat === 'damage'))) : there.own
+    return teamLines(end ? { ...there, own } : { own, others: [], flankedBy: [] }, (id) => state.creatures[id]!.name, end ? now : null)
+  }
+
   // ---- what to show ----
 
   #considered: string | null = null
@@ -730,6 +814,10 @@ export class Commander<B extends Board = Session> {
       squares.far = options.moves.filter((m) => m.actions > 1).map((m) => space.keyOf(m.at))
       squares.through = options.moves.filter((m) => m.harmful).map((m) => space.keyOf(m.at))
     }
+    const places = steppingNow ? options.steps : armed === null || armed.kind === 'withdraw' ? options.moves.map((m) => m.at) : []
+    if (places.length > 0) result.helps = this.#helpAt(places)
+    const end = this.#endOf(intent)
+    result.pairs = this.#pairs(this.together(end ?? undefined), end)
     if (intent && 'command' in intent) {
       const thing = this.#thingOf(intent.then ?? intent.command)
       if (thing) {
@@ -799,6 +887,8 @@ export class Commander<B extends Board = Session> {
     const { hit, actor } = this
     if (!hint || !hit || !actor) return hint
     const intent = this.intent(hit, stepping)
+    const team = this.aiming() ? [] : this.#teamHint(intent)
+    if (team.length > 0) hint.team = team
     if (intent && 'command' in intent && intent.asks) {
       const { title, lines } = perilWords(intent.asks, (id) => this.session.snapshot.state.creatures[id]!.name)
       const warning = [`Leads through ${title}`, ...lines].join('. ')
@@ -972,5 +1062,7 @@ export class Commander<B extends Board = Session> {
 const POINTLESS = /^(only|does not|is not|cannot be|already dead)/
 /** The grid intersection closest to the pointer. */
 const corner = (hit: Hit | null) => (hit?.point ? { x: Math.round(hit.point.x), y: Math.round(hit.point.y) } : null)
+/** So long it may look for places at a time, in milliseconds. */
+const SLICE = 5
 const slotsOf = (w: World, id: string, style: string[]): AttackSlot[] => fullAttack(w, id, style)
 const reaches = (w: World, id: string, target: string, weapon: string): boolean => canReach(w, id, target, weapon) === null
