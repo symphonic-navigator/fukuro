@@ -8,6 +8,14 @@ import type { ItemLike } from '../game/desk.ts'
 import { artOf, auraOf, qualityOf, signOf } from '../game/item-looks.ts'
 import { nextKind, nextSort } from '../story/goods.ts'
 
+/** What does not change until something is done is worked out once. */
+const known = new WeakMap<GameState, Map<string, unknown>>()
+export function once<T>(state: GameState, key: string, make: () => T): T {
+  let all = known.get(state)
+  if (!all) known.set(state, (all = new Map()))
+  if (!all.has(key)) all.set(key, make())
+  return all.get(key) as T
+}
 export const likeOf = ({ base, name, enhancement, masterwork, properties, charges }: ItemState): ItemLike => ({ base, name, enhancement, masterwork, properties, charges })
 const specOf = ({ base, name, enhancement, masterwork, properties, charges }: ItemLike) => ({ item: base, ...(name ? { name } : {}), ...(enhancement ? { enhancement } : {}), ...(masterwork ? { masterwork } : {}), ...(properties?.length ? { properties } : {}), ...(charges === undefined ? {} : { charges }) })
 export const nameOfThing = (item: ItemLike, content: Content): string => nameOfItem(content, specOf(item))
@@ -15,7 +23,7 @@ export const pictureOfThing = (item: ItemLike, content: Content): ThingPicture =
 /** A thing as a tile. What can be done with it is said by whoever shows it. */
 export const thingOf = (item: ItemLike, content: Content, more: Pick<Thing, 'id'> & Partial<Thing>): Thing => ({
   base: item.base, name: nameOfThing(item, content), kind: 'other', count: 1, picture: pictureOfThing(item, content), corner: item.enhancement ? `+${item.enhancement}` : (item.charges ?? content.item(item.base).charges)?.toString() ?? null,
-  deed: '', problem: null, marked: false, forSale: false, out: false, ...more,
+  deed: '', problem: null, marked: false, forSale: false, out: false, ready: null, ...more,
 })
 export const nameOfSlot = (slot: string, content: Content): string => content.slots.find((it) => it.id === `slot.${slot}`)?.name ?? slot
 export const pounds = (n: number): string => `${Math.round(n * 10) / 10}`

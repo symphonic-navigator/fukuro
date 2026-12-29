@@ -3,6 +3,7 @@
 @import '@fukuro/ui/skin.css';
 @import './gui/gui.css';
 @import './gui/goods.css';
+@import './gui/sets.css';
 @import './gui/spells.css';
 @import './gui/bestiary.css';
 @import './gui/grounds.css';

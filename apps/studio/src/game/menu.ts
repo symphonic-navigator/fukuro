@@ -4,6 +4,7 @@ import type { Spoke } from '@fukuro/ui'
 import type { Studio } from '../studio.ts'
 import { chaptersOf, goTo } from './book.ts'
 import { orderItems } from './orders.ts'
+import { takeSet } from './sets.ts'
 
 export interface MenuItem extends Spoke { run: () => void }
 /** `pointed` is the creature under the pointer. To change a place: docs/cookbook/add-a-controller-button.md. */
@@ -42,6 +43,7 @@ export function pickWheel(studio: Studio, index: number | null): void {
   desk.setWheel(null)
   if (!wheel || index === null) return
   if (wheel.kind === 'party') { const id = desk.party[index]; if (id) desk.select(id); return }
+  if (wheel.kind === 'sets') return takeSet(studio, index)
   const item = wheel.kind === 'orders' ? studio.tale && orderItems(studio.tale, desk)[index] : menuItems(studio)[index]
   if (!item) return
   if (item.problem) desk.complain(`${item.name}: ${item.problem.toLowerCase()}.`)

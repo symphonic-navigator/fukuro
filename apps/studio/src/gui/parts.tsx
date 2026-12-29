@@ -2,6 +2,7 @@
 import { FORMATIONS } from '@fukuro/crpg'
 import { Hints, Portrait, type Control, type Hint } from '@fukuro/ui'
 import type { ReactNode } from 'react'
+import { hasSets } from '../game/sets.ts'
 import type { Studio } from '../studio.ts'
 import { pictureOf, type Person } from '../ui/people.tsx'
 
@@ -21,7 +22,7 @@ const WORLD_KEYS: { key: string; words: string; does(studio: Studio): void; /** 
   { key: 'Space', words: 'Get ready', does: ({ desk }) => desk?.preparing.open(), when: ({ desk }) => desk?.preparing.isThere === true },
 ]
 const FIGHT_KEYS: typeof WORLD_KEYS = [
-  { key: 'X', words: 'Skills', does: (studio) => studio.enterBar() }, { key: 'C', words: 'Again', does: ({ desk }) => desk?.again() }, { key: 'R', words: 'Menu', does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) },
+  { key: 'X', words: 'Skills', does: (studio) => studio.enterBar() }, { key: 'C', words: 'Again', does: ({ desk }) => desk?.again() }, { key: 'Z', words: 'Weapon sets', does: ({ desk }) => desk?.setWheel({ kind: 'sets', picked: null }), when: hasSets }, { key: 'R', words: 'Menu', does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) },
   { key: 'Y', words: 'Look closely', does: (studio) => void studio.lookClosely() }, { key: 'P', words: 'Score', does: ({ session }) => session?.score.toggle() }, { key: 'L', words: 'Combat log', does: (studio) => studio.showSide(studio.side === 'log' ? null : 'log') },
   { key: 'Space', words: 'End turn', does: ({ commander }) => { if (commander?.actor) commander.order({ type: 'end-turn', actor: commander.actor }) } },
 ]

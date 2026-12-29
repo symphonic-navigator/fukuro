@@ -96,3 +96,67 @@ test('the page of grounds shows what they have met, begins with the first one, a
   desk.choose('ground.oil')
   expect(page().now).toBe('ground.oil')
 })
+
+// ---- weapon sets ----
+
+/** A controller points first and presses then. */
+function press(desk: Desk, page: () => ReturnType<typeof gearOf>, id: string) { desk.choose(id); page().orders.press(id, 'button') }
+
+test('a press in the bag puts a piece into the set in use, and the same press takes it out again', () => {
+  const { page, find, desk } = packed('item.heavy-shield')
+  const inUse = () => page().data.sets!.all.find((it) => it.held)!
+  const shield = find('Heavy Shield')
+  expect([shield.deed, shield.ready]).toEqual(['Into set I', null])
+  press(desk, page, shield.id)
+  expect(inUse().places.find((it) => it.id.endsWith('off-hand'))!.thing!.name).toBe('Heavy Shield')
+  // It stays in the bag to be seen, and says where it belongs.
+  expect(find('Heavy Shield')).toMatchObject({ deed: 'Out of set I', ready: { mine: true, sets: [{ name: 'I', held: true }] } })
+  press(desk, page, shield.id)
+  expect(inUse().places.find((it) => it.id.endsWith('off-hand'))!.thing).toBeNull()
+  expect(find('Heavy Shield').ready).toBeNull()
+})
+test('one piece in several sets, changed on the page, and back to the start with one press', () => {
+  const { page, find, desk, who, session } = packed('item.heavy-shield', 'item.shortbow')
+  const start = page().data.sets!.all.map((it) => it.words)
+  expect(page().data.sets!.reset).toBeNull()
+  press(desk, page, find('Heavy Shield').id)
+  page().orders.nextSet()
+  expect(page().data.sets!.all.map((it) => it.held)).toEqual([false, true, false, false])
+  press(desk, page, find('Heavy Shield').id)
+  expect(find('Heavy Shield').ready!.sets.map((it) => it.name)).toEqual(['I', 'II'])
+  expect(Object.values(session.snapshot.state.items).filter((it) => it.base === 'item.heavy-shield')).toHaveLength(1)
+  expect(page().data.sets!.reset).toBe('Reset')
+  page().orders.resetSets()
+  expect(page().data.sets!.all.map((it) => it.words)).toEqual(start)
+  expect([page().data.sets!.all[0]!.held, page().data.sets!.reset, session.snapshot.state.creatures[who]!.id]).toEqual([true, null, who])
+})
+test('what is in a set cannot be marked and says why, and one order puts a better piece into all of them', () => {
+  const { page, find, desk } = packed('item.heavy-shield', 'item.light-shield')
+  const [heavy, light] = [find('Heavy Shield').id, find('Light Shield').id]
+  press(desk, page, heavy)
+  page().orders.takeSet(2)
+  press(desk, page, heavy)
+  page().orders.mark(heavy, true)
+  expect(page().data.marked).toBe(0)
+  desk.mark(light)
+  expect(page().data.sets!.everywhere).toBe('In all sets')
+  page().orders.everywhere(light)
+  const ask = page().data.setsAsk!
+  expect(ask.rows.find((it) => it.id === heavy)!.words).toBe('Instead of the Heavy Shield: sets I and III')
+  page().orders.answerSets(heavy)
+  expect(page().data.setsAsk).toBeNull()
+  expect(find('Light Shield').ready!.sets.map((it) => it.name)).toEqual(['I', 'III'])
+  expect(find('Heavy Shield').ready).toBeNull()
+  // Into one set only: it asks whether the others want it as well.
+  press(desk, page, heavy)
+  expect(page().data.setsAsk!.rows.map((it) => it.words)).toEqual(['Only in set III', 'Also in I, instead of the Light Shield'])
+  page().orders.answerSets('here')
+  expect(find('Light Shield').ready!.sets.map((it) => it.name)).toEqual(['I'])
+
+})
+test('a game that allows one set has no sets on the page', () => {
+  const { page, find, session } = packed('item.heavy-shield')
+  session.put({ ...session.snapshot.state, weaponSets: 1 })
+  expect(page().data.sets).toBeNull()
+  expect(find('Heavy Shield').deed).not.toContain('set')
+})

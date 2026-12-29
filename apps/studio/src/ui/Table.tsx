@@ -5,6 +5,7 @@ import { Pilot } from '../pad/pilot.ts'
 import type { RawPad } from '@fukuro/ui'
 import type { Picked } from '../several.ts'
 import type { Studio } from '../studio.ts'
+import { hasSets, replaceable, resetSets, takeSet } from '../game/sets.ts'
 import { bookKey } from '../game/book.ts'
 import { taleKey } from '../story/keys.ts'
 
@@ -203,11 +204,19 @@ export function Table({ studio }: { studio: Studio }) {
         held.add(key)
         if (key === 'z' && desk?.page === 'spells') return event.repeat ? undefined : desk.spells.undo()
         if (key === 'z' && desk?.page === 'preparations') return event.repeat ? undefined : desk.preparing.undo()
+        // The page of gear: a number takes the set, N puts a piece in the place of another one everywhere, Z goes back.
+        if (desk?.page === 'gear' && hasSets(studio) && !event.repeat && !document.querySelector('[role=alertdialog]')) {
+          const set = /^Digit([1-8])$/.exec(event.code)?.[1]
+          if (set) return takeSet(studio, Number(set) - 1)
+          if (key === 'z') return resetSets(studio)
+          if (key === 'n' && desk.chosen && replaceable(studio, desk.selected!, desk.chosen).length > 0) return desk.setPack({ ask: { is: 'replace', item: desk.chosen } })
+        }
         if (commander && !event.repeat && bookKey(studio, key)) return event.preventDefault()
         // Held, as with a trigger: a wheel lies open, and letting go picks.
         if (commander && !event.repeat && !studio.tale?.talk && !studio.tale?.asking) {
           if (key === 'r') return pilot.wheel('menu', key)
           if (key === 'o' && !pilot.opens) return pilot.wheel(studio.table === studio.tale ? 'orders' : 'party', key)
+          if (key === 'z' && !desk!.page && !pilot.opens && !studio.tale?.busy && !studio.tale?.ready.canTakeBack && !commander.session.score.open && hasSets(studio)) return pilot.wheel('sets', key)
           if ((key === 'x' || key === 'c') && !desk!.page && !studio.tale?.busy) return key === 'x' ? studio.enterBar() : desk!.again()
         }
         if (studio.tale && taleKey(studio, studio.tale, event)) return event.preventDefault()
@@ -230,7 +239,7 @@ export function Table({ studio }: { studio: Studio }) {
           if (slot >= 0 && !event.repeat && !document.querySelector('[role=alertdialog]')) {
             // In the book a number puts what is pointed at there. Elsewhere it uses what lies there.
             const chosen = desk.page === 'skills' && desk.selected ? commander.kitOf(desk.selected).find((a) => a.key === desk.chosen) : undefined
-            if (chosen) desk.put(slot, chosen.shortcut)
+            if (desk.wheel?.kind === 'sets') { desk.setWheel(null); takeSet(studio, slot) } else if (chosen) desk.put(slot, chosen.shortcut)
             else if (!desk.page) {
               desk.pressKey(slot)
               pilot.showLight()

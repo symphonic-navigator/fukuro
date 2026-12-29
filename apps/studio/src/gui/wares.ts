@@ -5,10 +5,12 @@ import type { ItemLike } from '../game/desk.ts'
 import { MONEY, placeName, placeOf, type Line, type Side } from '../story/goods.ts'
 import type { Studio } from '../studio.ts'
 import { changesFor, isBetter, pounds, sheetOfThing, siftingOf, siftingOrders, thingOf, type Fact } from './things.ts'
+import { readyOf } from './weapon-sets.ts'
 
 const likeOf = ({ spec: { item, ...rest } }: Line): ItemLike => ({ base: item, ...rest })
 
-export function waresOf({ desk: open, session, tale }: Studio): Pages['goods'] {
+export function waresOf(studio: Studio): Pages['goods'] {
+  const { desk: open, session, tale } = studio
   const [desk, goods] = [open!, tale!.goods!]
   const { content, snapshot: { state } } = session!
   const { trades, asking, sum, view, weight, kinds, marks } = goods
@@ -21,7 +23,7 @@ export function waresOf({ desk: open, session, tale }: Studio): Pages['goods'] {
     const [marked, out] = [goods.isMarked(side, line.id), view.kind !== null && line.category !== view.kind]
     const together = !trades && marked && marks.ids.length > 1 ? ` these ${marks.ids.length}` : ''
     return {
-      ...thingOf(item, content, { id: placeName(side, line.id), name: line.name, kind: line.category, count: all, problem: line.because, marked, out, forSale: side === 'bag' && goods.isForSale(line.key) }),
+      ...thingOf(item, content, { id: placeName(side, line.id), name: line.name, kind: line.category, count: all, problem: line.because, marked, out, ready: line.keeper ? readyOf(studio, who, state.items[line.items[0]!]!) : null, forSale: side === 'bag' && goods.isForSale(line.key) }),
       deed: line.because !== null ? '' : trades ? (marked && laid >= line.most ? 'Take back' : line.most > 1 ? 'One on the counter' : 'On the counter') : `${side === 'there' ? 'Take' : 'Put in'}${together || (all > 1 ? ` all ${all}` : '')}`,
       also: !trades ? null : marked ? (all > 1 ? `All ${all} back` : 'Take back') : all > 1 ? `All ${all}` : 'On the counter',
       price: line.price === null ? null : say(line.price), most: line.because === null ? line.most : 0, laid, better: side === 'there' && !out && isBetter(state, content, who, line.key, item),

@@ -72,12 +72,14 @@ export function categoryOf({ content, quest }: GoodsDeps, base: string): Categor
 export const stackOf = (deps: GoodsDeps, spec: ItemSpec, count: number, items: string[] = []): Stack => ({
   key: keyOfSpec(spec), spec, name: nameOfItem(deps.content, spec), category: categoryOf(deps, spec.item), items, count, price: worthOf(deps.content, spec), weight: deps.content.item(spec.item).weight,
 })
-/** `game`: things that belong to a weapon set lie on their own then, each with its keeper. */
-export function stacksOf(deps: GoodsDeps, items: readonly ItemState[], game?: GameState): Stack[] {
+/** Whose weapon sets need a thing, for `stacksOf`. */
+export const keeping = (game: GameState) => (item: ItemState): Keeper | null => keeperOf(game, item.id)
+/** `keeps`: things that belong to a weapon set lie on their own then, each with its keeper. */
+export function stacksOf(deps: GoodsDeps, items: readonly ItemState[], keeps: (item: ItemState) => Keeper | null = () => null): Stack[] {
   const stacks = new Map<string, Stack>()
   for (const item of items) {
     const spec = specOf(item)
-    const keeper = game && keeperOf(game, item.id)
+    const keeper = keeps(item)
     if (keeper) { const key = `${keyOfSpec(spec)}#${item.id}`; stacks.set(key, { ...stackOf(deps, spec, 1, [item.id]), key, keeper }); continue }
     const known = stacks.get(keyOfSpec(spec))
     if (known) { known.items.push(item.id); known.count++ } else stacks.set(keyOfSpec(spec), stackOf(deps, spec, 1, [item.id]))

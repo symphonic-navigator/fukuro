@@ -4,7 +4,7 @@ import { addItem, BAG, change, container, execute, handsOf, itemsIn, look, revea
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import type { Shelf, Shop } from '@fukuro/story'
 import {
-  act, arrivals, Atlas, beginFight, bids, buy, chestOf, coins, dropItems, endFight, filled, fits, forSale, groundOf, inspectScene, joinParty, load, lootState, measures, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, quote, SceneSchema, sceneWorld, searched, sell,
+  act, arrivals, Atlas, beginFight, bids, buy, chestOf, coins, dropItems, endFight, filled, fits, forSale, groundOf, inspectScene, joinParty, keeping, load, lootState, measures, moneyIn, moveItems, pileInReach, pilesWith, playOut, prepare, quote, SceneSchema, sceneWorld, searched, sell,
   settlePlaces, sortStacks, STASH, stacksOf, statesShown, storyHost, takeAll, trade, tryOn, usesOf, wares, type StoryWorld,
 } from '../src/index.ts'
 
@@ -381,7 +381,7 @@ describe('weapon sets and the bag', () => {
   const WHY = 'it belongs to set II of Brana'
   it('what is ready in a set lies on its own and does not leave the bag', () => {
     const { world, brana, dagger, others } = ready()
-    const daggers = stacksOf(deps, itemsIn(world.game, BAG), world.game).filter((s) => s.spec.item === 'item.dagger')
+    const daggers = stacksOf(deps, itemsIn(world.game, BAG), keeping(world.game)).filter((s) => s.spec.item === 'item.dagger')
     expect(daggers.map((s) => [s.items, s.keeper])).toEqual(expect.arrayContaining([[[dagger], { creature: brana, sets: [1] }], [others, undefined]]))
     expect(dropItems(world, deps, brana, [dagger])).toEqual({ ok: false, because: WHY })
     expect(moveItems(world, deps, STASH, [dagger])).toEqual({ ok: false, because: WHY })
