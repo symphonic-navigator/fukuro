@@ -10,8 +10,8 @@ import { Session } from '../src/game/session.ts'
 
 const content = loadRules()
 /** Brana beside an ogre, Pell on the other side of the room. Both act together; `dice` are what really falls. */
-async function table(dice: number[], foe = 'creature.ogre') {
-  const scene = SceneSchema.parse({ name: 'T', size: [14, 10], creatures: [{ key: 'f', hero: hero('fighter', 3), at: [5, 4], controller: 'player' }, { key: 'r', hero: hero('rogue', 3), at: [9, 7], controller: 'player' }, { key: 'm', monster: foe, at: [6, 4] }] })
+async function table(dice: number[], foe = 'creature.ogre', { more = [], left, pell = [9, 7], frail = false }: { more?: object[]; left?: number; pell?: [number, number]; frail?: boolean } = {}) {
+  const scene = SceneSchema.parse({ name: 'T', size: [14, 10], creatures: [{ key: 'f', hero: hero('fighter', 3), at: [5, 4], controller: 'player' }, { key: 'r', hero: hero('rogue', 3), at: pell, controller: 'player' }, { key: 'm', monster: foe, at: [6, 4] }, ...more] })
   const begun = begin(scene, prepare(scene, content, { seed: 2 }), content, () => ({ blocks: 'none', x: 0, y: 0 }))
   if (!begun.ok) throw new Error(begun.reason)
   const them = foe.split('.')[1]!
@@ -19,12 +19,13 @@ async function table(dice: number[], foe = 'creature.ogre') {
     const e = w.state.encounter!
     e.surprise = false
     e.acted = Object.keys(w.state.creatures)
-    e.order.sort((a, b) => Number(b.creature === them) - Number(a.creature === them))
+    const place = (id: string) => (id === them ? 0 : w.state.creatures[id]!.side === w.state.creatures[them]!.side ? 2 : 1)
+    e.order.sort((a, b) => place(a.creature) - place(b.creature))
     e.current = 0
     w.state.creatures[them]!.controller = 'player'
   }).state
   state = (execute(state, { type: 'end-turn', actor: them }, content) as { state: GameState }).state
-  state = change(state, content, (w) => { w.state.creatures[them]!.controller = 'ai'; w.state.dice = scriptedDice(dice) }).state
+  state = change(state, content, (w) => { w.state.creatures[them]!.controller = 'ai'; w.state.dice = scriptedDice(dice); if (frail) w.state.creatures[them]!.scores.con = 1; if (left !== undefined) w.state.creatures[them]!.damage = w.stat(them, 'hp').total - left }).state
   const films: Cue[][][] = []
   const rolls: Throw[][][] = []
   const screen = { setActors() {}, async play(steps: Cue[][]) { films.push(steps) }, skip() {}, async roll(...lanes: Throw[][]) { rolls.push(lanes) } }
@@ -98,6 +99,73 @@ test('a failed trip breaks the melody: the score stops and tells what is lost', 
   await score.play()
   expect(score.open).toBe(false)
   expect(session.real.state.encounter!.turns['pell']).toMatchObject({ standard: 0 })
+})
+/** An ogre with 18 hit points left, which an ordinary blow of the greatsword does not take, and a wolf in the far corner, so that the fight goes on. */
+const weak = (dice: number[], pell?: [number, number]) => table(dice, 'creature.ogre', { more: [{ key: 'n', monster: 'creature.wolf', at: [12, 1] }], left: 18, ...(pell ? { pell } : {}) })
+const turn = (session: Session, id: string) => session.real.state.encounter!.turns[id]
+test('nobody strikes an enemy who has fallen before, and the action is kept', async () => {
+  // Brana hits. The ogre is on the ground, but not dead: a blow would still be possible.
+  const { session, desk, commander, score } = await weak([15, 6, 6])
+  score.begin()
+  commander.clickOn('ogre')
+  desk.select('pell')
+  commander.clickOn('ogre')
+  await settled()
+  expect(titles(score).map((t) => t.slice(2))).toEqual(expect.arrayContaining(['pell: Walk', 'pell: Short Sword']))
+  await score.play()
+  expect(session.real.state.creatures['ogre']!.dead).toBe(false)
+  expect(score.notes.map((n) => [n.note.command.actor, n.fate])).toEqual(expect.arrayContaining([['brana', 'well'], ['pell', 'spared']]))
+  // Pell has not even set out: the walk led only there.
+  expect(score.notes.find((n) => n.title === 'Walk')!.fate).toBe('spared')
+  expect(turn(session, 'pell')).toBeUndefined()
+  // The paper stays, and Pell can write something else.
+  expect(score).toMatchObject({ open: true, broken: null, writer: { who: 'pell' } })
+  expect(score.message).toMatch(/^Ogre is down already, so nobody needed Pell's Short Sword\. Nothing is spent for it\.$/)
+})
+test('on the same beat the second blow is spared as well, and whoever has walked there already keeps the blow', async () => {
+  const beside = await weak([15, 6, 6], [7, 4])
+  beside.score.begin()
+  beside.commander.clickOn('ogre')
+  beside.desk.select('pell')
+  beside.commander.clickOn('ogre')
+  await settled()
+  expect(titles(beside.score)).toEqual(['0 brana: Greatsword', '0 pell: Short Sword'])
+  await beside.score.play()
+  expect(beside.score.notes.map((n) => n.fate)).toEqual(['well', 'spared'])
+  expect(turn(beside.session, 'pell')).toBeUndefined()
+
+  // The ogre strikes at Pell on the way, and misses.
+  const away = await weak([2, 15, 6, 6])
+  away.score.onBreak = 'play'
+  away.score.begin()
+  away.commander.clickOn('ogre')
+  away.desk.select('pell')
+  away.commander.clickOn('ogre')
+  await settled()
+  // Brana waits until Pell is there.
+  away.score.move(away.score.notes.find((n) => n.title === 'Greatsword')!.note.id, 1)
+  away.score.move(away.score.notes.find((n) => n.title === 'Short Sword')!.note.id, 2)
+  await away.score.play()
+  expect(away.score.notes.map((n) => [n.title, n.fate])).toEqual([['Walk', 'well'], ['Greatsword', 'well'], ['Short Sword', 'spared']])
+  expect(turn(away.session, 'pell')).toMatchObject({ standard: 1, move: 0 })
+  expect(away.score.open).toBe(true)
+  expect(away.score.close()).toBe(true)
+})
+test('an enemy who is down only on paper breaks no rope: the real dice decide', async () => {
+  // With a Constitution of 1 the ogre is dead at -1. On paper the first two blows leave it at 0, and Dagna's is the last.
+  // Pell does one point more than expected, so on paper Brana's blow is enough by now. In truth hers misses, and Dagna still strikes.
+  const { session, desk, commander, score } = await table([15, 4, 2, 15, 5], 'creature.ogre', { more: [{ key: 'n', monster: 'creature.wolf', at: [12, 1] }, { key: 'c', hero: hero('cleric', 3), at: [5, 5], controller: 'player' }], left: 19, pell: [7, 4], frail: true })
+  score.begin()
+  for (const who of ['pell', 'brana', 'dagna']) {
+    desk.select(who)
+    commander.clickOn('ogre')
+  }
+  await settled()
+  score.notes.forEach((n, beat) => score.move(n.note.id, beat))
+  expect(score.notes.map((n) => [n.note.command.actor, n.beat, n.problem])).toEqual([['pell', 0, null], ['brana', 1, null], ['dagna', 2, null]])
+  await score.play()
+  expect(score.broken).toBe(null)
+  expect(turn(session, 'dagna')).toMatchObject({ standard: 0 })
 })
 test('notes can be moved, removed and taken back', async () => {
   const { commander, desk, score } = await table([])

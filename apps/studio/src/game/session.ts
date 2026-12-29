@@ -286,8 +286,8 @@ export class Session {
     }
   }
   /** Deeds of several creatures on one beat: the rules do them one after the other, the screen shows them as one. Says of each whether it went well, or why it couldn't be done. */
-  async perform(commands: (AnyCommand & { actor: string })[]): Promise<{ well: boolean; problem: string | null }[]> {
-    const results: { well: boolean; problem: string | null }[] = []
+  async perform(commands: (AnyCommand & { actor: string })[], skip: (at: number, state: GameState) => boolean = () => false): Promise<{ well: boolean; problem: string | null; skipped?: boolean }[]> {
+    const results: { well: boolean; problem: string | null; skipped?: boolean }[] = []
     let films: Film[] = []
     const said: Said[] = []
     this.#skipped = false
@@ -305,8 +305,12 @@ export class Session {
       this.#set({ busy: true })
       await this.#mindful(this.#now.state)
     }
-    for (const command of commands) {
+    for (const [at, command] of commands.entries()) {
       if (this.#closed) break
+      if (skip(at, this.#now.state)) {
+        results.push({ well: true, problem: null, skipped: true })
+        continue
+      }
       const side = this.#now.state.creatures[command.actor]?.side ?? ''
       const ready = handOver(this.#now.state, command.actor, this.content)
       let result: Result = ready ? this.#execute(ready, refit(command, ready, this.content)) : { status: 'rejected', reason: 'does not act now' }

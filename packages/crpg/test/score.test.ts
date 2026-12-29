@@ -1,7 +1,7 @@
 import { change, currentActor, execute, type GameState } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
-import { begin, handOver, nextBar, offersOf, prepare, Rehearser, SceneSchema, seats, type Note, type Outlook } from '../src/index.ts'
+import { begin, fallen, handOver, needless, nextBar, offersOf, prepare, Rehearser, SceneSchema, seats, type Note, type Outlook } from '../src/index.ts'
 
 const content = loadRules()
 /** Four heroes in reach of an ogre, all of them acting together. */
@@ -154,4 +154,16 @@ test('the game finds by itself what the others could do: what trips, hinders or 
   const found = new Rehearser(content).helpers(ready, notes(goal), 0, offers)
   expect(found.map((f) => f.command)).toContainEqual(trip)
   expect(found.every((f) => f.opens || f.sides > 0 || f.harm > 0)).toBe(true)
+})
+test('nobody needs a deed against an enemy who has fallen, except those that are meant for them', () => {
+  const list = [strike('brana'), { type: 'trip', actor: 'pell', target: 'ogre' }, { type: 'total-defense', actor: 'dagna' }, strike('iselin', 'brana')].map((command, id) => ({ note: { id, command: command as Note['command'] }, links: [] }))
+  const nobody = new Set<string>()
+  expect(needless(list, ready, content, nobody)).toEqual(new Set())
+  // At -1 hit points the ogre is dying, and Brana as well. An ogre has more than one point of Constitution, so neither is dead.
+  const after = change(ready, content, (w) => { for (const id of ['ogre', 'brana']) { w.state.creatures[id]!.damage = w.stat(id, 'hp').total + 1; w.checkDown(id, 'pell', null) } }).state
+  expect(after.creatures['ogre']!.dead).toBe(false)
+  expect(fallen(after, content)).toEqual(new Set(['ogre', 'brana']))
+  expect(needless(list, after, content, nobody)).toEqual(new Set([0, 1]))
+  // Whoever strikes at somebody who lay there before means it.
+  expect(needless(list, after, content, fallen(after, content))).toEqual(new Set())
 })

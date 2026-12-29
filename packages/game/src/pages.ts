@@ -194,7 +194,8 @@ export interface ScoreNote {
   problem: string | null
   /** It would win the fight. */
   wins: boolean
-  fate: 'open' | 'now' | 'well' | 'badly'
+  /** Spared: not played, because the enemy it was meant for has fallen before. */
+  fate: 'open' | 'now' | 'well' | 'badly' | 'spared'
 }
 /** Somebody who could help with a deed. */
 export interface ScoreOffer { who: string; name: string; title: string; glyph: string; color: string; /** "works 65% of the time" */ works: string; /** What it adds, as on a rope. */ worth: string; /** "+3 damage", if it adds both. */ more: string | null }

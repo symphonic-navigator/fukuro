@@ -23,7 +23,8 @@ Use this when you have added a command, and heroes should be able to write it in
    Without it the note works too, but shows the bare name of the command.
 3. If the deed changes the order of turns, as `delay` and `ready` do, add it to `LAST` in the same file. The score follows the order of turns, so it can't change it. The end of a turn is no deed: it leads to the next hero who can be written, also into the next round, as long as no enemy acts before.
 4. If it rolls, its event has to carry `faces` and has to come out of `throwsOf`. The percentage on the card is read from there: every good side of the die is five percent.
-5. Test what it does for others. This shows that a trip gives four more sides to whoever strikes afterwards:
+5. While the score plays, a deed is spared if everybody it is aimed at is an enemy who has fallen in the meantime, dying or dead. A walk that led only there is spared with it. Nothing is spent, no rope breaks, and the sheet stays open for whoever still has their action. `needless` in `packages/crpg/src/score.ts` reads this from `target` and `targets`. A deed that is meant for the fallen says so in its action: `aid`, or one of the tags `targets-dead` and `only-dying`. A deed against somebody who already lay there when the playing began is meant that way, and is played. An area without a target is always played.
+6. Test what it does for others. This shows that a trip gives four more sides to whoever strikes afterwards:
 
    <!-- from: packages/crpg/test/score.test.ts -->
    ```ts

@@ -74,6 +74,32 @@ export function refit(command: Note['command'], state: GameState, content: Conte
   const move = look(state, content, (w) => movesOf(w, command.actor)).find((m) => m.at.x === end.x && m.at.y === end.y)
   return move ? { ...command, path: move.path } : command
 }
+/** Everybody who lies on the ground or is dead. */
+export const fallen = (state: GameState, content: Content): Set<string> => look(state, content, (w) => new Set(Object.keys(state.creatures).filter((id) => !w.isUp(id))))
+/** Deeds that are meant for the fallen themselves. */
+const FOR_THE_FALLEN = ['targets-dead', 'only-dying']
+/**
+ * Deeds that nobody needs any more: everybody they are aimed at is an enemy who has fallen. With them goes a walk that led only there.
+ * Whoever is in `known` lay there before, so a deed against them is meant that way.
+ */
+export function needless(notes: readonly Pick<Outlook, 'note' | 'links'>[], state: GameState, content: Content, known: ReadonlySet<string>): Set<number> {
+  const down = fallen(state, content)
+  const found = look(state, content, (w) => new Set(notes.filter(({ note: { command } }) => {
+    const { actor, action: name, target, targets } = command as Note['command'] & { action?: unknown; target?: unknown; targets?: unknown }
+    const at = [...(Array.isArray(targets) ? targets : []), target].filter((id): id is string => typeof id === 'string')
+    const action = typeof name === 'string' ? content.action(name) : undefined
+    if (action && (action.aid || action.tags.some((t) => FOR_THE_FALLEN.includes(t)))) return false
+    return at.length > 0 && at.every((id) => down.has(id) && !known.has(id) && !w.isAlly(actor, id))
+  }).map(({ note }) => note.id)))
+  // From behind, so that a walk before a walk goes as well.
+  for (const { note } of [...notes].reverse()) {
+    if (note.command.type !== 'move') continue
+    const uses = notes.flatMap((n) => n.links.filter((l) => l.from === note.id && (l.helps || l.opens)).map((l) => ({ id: n.note.id, opens: l.opens })))
+    const later = notes.slice(notes.findIndex((n) => n.note.id === note.id) + 1).filter((n) => n.note.command.actor === note.command.actor)
+    if (uses.some((l) => l.opens) && uses.every((l) => found.has(l.id)) && later.every((n) => found.has(n.note.id))) found.add(note.id)
+  }
+  return found
+}
 /** Did everything that was thrown go our way? */
 export const wentWell = (events: GameEvent[], state: GameState, content: Content, side: string): boolean =>
   events.flatMap((e) => throwsOf(e, state, content)).filter(decides).every((t) => t.good === (state.creatures[t.who]?.side === side))
