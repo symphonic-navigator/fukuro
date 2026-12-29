@@ -3,4 +3,8 @@ id: fukuro
 name: Fukuro Studio
 start: cave-lake
 # The demo shows what the engine can do, so the party can prepare before a fight: docs/cookbook/let-the-party-prepare.md.
-settings: { preparations: { open: true } }
+# It also shows help with the rolls of a conversation, and hero points the party shares: docs/cookbook/help-with-a-roll.md.
+settings:
+  preparations: { open: true }
+  help-with-rolls: true
+  rerolls: { name: Hero points, most: 3, begin: 1, each-level: 1, shared: true }

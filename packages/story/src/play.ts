@@ -50,7 +50,9 @@ export function simHost<W>(host: Host<W>): Host<Sim<W>> {
       const noticed = s.noticed ? { noticed: true } : {}
       if (s.rolls.length > 0) {
         const [natural, ...rolls] = s.rolls as [number, ...number[]]
-        return { status: 'rolled', world: { ...s, rolls }, success: beats(check, natural, bonus), natural, bonus, total: natural + bonus }
+        const all = s.helped && check.notices?.length ? host.helps?.(s.world, check) : undefined
+        const seen = all?.offers.some((o) => o.noticed && all.most.includes(o.id)) ? { noticed: true } : {}
+        return { status: 'rolled', world: { ...s, rolls }, success: beats(check, natural, bonus), natural, bonus, total: natural + bonus, ...seen }
       }
       const force = s.force!
       if (check.one || check.twenty) {

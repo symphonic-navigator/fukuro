@@ -3,15 +3,15 @@ import {
   SEQUENCE_OUTCOME, beginsAt, sameAround, INJURED, breakageOf, strongest, act, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
-  deedAim, deedProblem, doDeed, doStrike, isStrike, throwsOf, type Ability,
+  partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, throwsOf, type Ability,
   isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
 import type { Message, MessageKind } from '../game/messages.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
-import { BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type AnyCommand, type Content, type GameEvent, type GameState, type Point, type Roll, leanOf, type Lean } from '@fukuro/rules'
-import type { CheckDef, CheckView, Effect, Game, Json, JournalEntry, OptionView, OutsideEvent, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
+import { BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type Content, type GameEvent, type GameState, type Point, type Roll, leanOf, type Lean } from '@fukuro/rules'
+import type { CheckDef, CheckView, Effect, Game, HelpView, Json, JournalEntry, OptionView, OutsideEvent, Question, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
 import { actorOf, SIDE_COLORS } from '../game/looks.ts'
@@ -52,6 +52,10 @@ export function turnsOf(lines: readonly Said[]): [Said, ...Said[]][] {
   }
   return turns
 }
+/** The roll the player is deciding about. Nothing of it is in the game yet. `kept`: what has helped with a roll that went wrong, and still does. */
+export interface Trial { option: string; roller: string | undefined; with: readonly string[]; kept: readonly string[]; failed: Failure | null; refused: string | null }
+type Failure = Extract<Step<World>, { status: 'failed' }>['roll']
+const helpedBy = (event: StoryEvent): string => { const names = event['helps']; return Array.isArray(names) && names.length > 0 ? ` With ${(names as string[]).join(', ')}.` : '' }
 /** How a fight ends that the story goes on after by itself. */
 type Ending = 'won' | 'fled' | 'parted'
 /** What has happened, without plain words and refusals. */
@@ -346,7 +350,10 @@ export class Tale {
   get places(): Places { return this.now.world.places }
   /** Changes the world of whatever counts right now. */
   #change(change: (world: World) => World): void {
-    if (this.talk) this.talk = { ...this.talk, draft: { ...this.talk.draft, world: change(this.talk.draft.world) } }
+    const { talk } = this
+    // After a roll that went wrong, the next one goes on from what it has left behind.
+    const tried = talk?.tried && { ...talk.tried, outcome: { ...talk.tried.outcome, world: change(talk.tried.outcome.world) } }
+    if (talk) this.talk = { ...talk, ...(tried ? { tried } : {}), draft: { ...talk.draft, world: change(talk.draft.world) } }
     this.game = { ...this.game, world: change(this.game.world) }
   }
   /** The story has the camera. The player can only skip. */
@@ -1338,6 +1345,7 @@ export class Tale {
   }
   setRoller(option: OptionView, roller: string): void {
     this.#hands.set(option.id, roller)
+    if (this.trial && !this.trial.failed) this.trial = { ...this.trial, roller, refused: null }
     this.#o.changed()
   }
   /** Picks an option. */
@@ -1345,10 +1353,95 @@ export class Tale {
     const { talk } = this
     if (!talk || this.busy || this.asking) return
     if (option.state === 'locked') return this.#complain(option.because ?? 'Not possible now')
+    if (this.trial) return
+    // Only if there is something to decide. Otherwise the die falls at once.
+    const view = option.check && this.helpFor(option, roller)
+    if (view && view.chance !== 1 && (view.offers.length > 0 || (option.check!.choices?.length ?? 0) > 1)) {
+      this.trial = { option: option.id, roller, with: [], kept: [], failed: null, refused: null }
+      return this.#o.changed()
+    }
+    await this.#pick(option, roller)
+  }
+  async #pick(option: OptionView, roller: string | undefined, helps: readonly string[] = []): Promise<void> {
+    const talk = this.talk!
     const plain = option.id === 'continue' || option.id === 'leave'
+    const step = this.story.choose(talk, option.id, { ...(roller === undefined ? {} : { roller }), with: helps })
+    if (this.#refuses(step)) return
+    this.#helps = helps
+    this.trial = null
     if (option.check) this.#tried = { talk, game: this.game, lines: this.lines, thing: this.thing, seen: this.#seen }
     if (!plain) this.#say({ who: this.creatureOf(talk.speaker), name: this.nameOf(this.creatureOf(talk.speaker) ?? talk.speaker), text: option.text, kind: 'mine' })
-    await this.#take(this.story.choose(talk, option.id, roller === undefined ? {} : { roller }))
+    await this.#take(step)
+  }
+  /** A help that cannot be given after all: nothing has happened, and the window says why. */
+  #refuses(step: Step<World>): boolean {
+    if (!this.trial || step.status !== 'rejected') return false
+    this.trial = { ...this.trial, refused: step.because }
+    this.#o.changed()
+    return true
+  }
+
+  // ---- before a roll, and after one that went wrong ----
+
+  trial: Trial | null = null
+  /** What helps with the roll that is thrown now. */
+  #helps: readonly string[] = []
+  readonly #outlooks = new WeakMap<Talk<World>, Map<string, HelpView | null>>()
+  /** What helps with the roll of an answer. Null: it has none, or the game has no help with rolls. */
+  helpFor(option: OptionView, roller: string | undefined, helps: readonly string[] = []): HelpView | null {
+    const { talk } = this
+    if (!talk || !option.check || (!this.story.content.settings['help-with-rolls'] && !talk.tried)) return null
+    const known = this.#outlooks.get(talk) ?? new Map<string, HelpView | null>()
+    this.#outlooks.set(talk, known)
+    const key = JSON.stringify([option.id, roller ?? null, helps])
+    const view = known.has(key) ? known.get(key)! : this.story.help(talk, option.id, { roller, with: helps })
+    known.set(key, view)
+    return view
+  }
+  /** The roll that is decided about, with what is switched on. */
+  get rolling(): { option: OptionView; view: HelpView } | null {
+    const { trial, talk } = this
+    const option = trial && talk?.view.options.find((o) => o.id === trial.option)
+    const view = option && this.helpFor(option, trial.roller, trial.with)
+    return view ? { option, view } : null
+  }
+  #switch(helps: readonly string[]): void {
+    this.trial = { ...this.trial!, with: helps, refused: null }
+    this.#o.changed()
+  }
+  /** One help on or off. What has helped with a roll before stays. */
+  toggleHelp(id: string): void {
+    const { rolling, trial } = this
+    if (!rolling || this.busy || trial!.kept.includes(id)) return
+    const on = rolling.view.with
+    this.#switch(on.includes(id) ? on.filter((it) => it !== id) : [...on, id])
+  }
+  /** Everything that is worth it, or nothing if something is on. */
+  bestHelp(): void {
+    const { rolling, trial } = this
+    if (!rolling || this.busy) return
+    const { with: on, choice } = rolling.view
+    this.#switch(on.length > trial!.kept.length ? trial!.kept : [...new Set([...trial!.kept, ...choice])])
+  }
+  /** The die falls, the first time or once more. */
+  async throwDie(): Promise<void> {
+    const { rolling, trial, talk } = this
+    if (!rolling || !talk || this.busy) return
+    const { with: helps } = rolling.view
+    if (!trial!.failed) return this.#pick(rolling.option, trial!.roller, helps)
+    const step = this.story.again(talk, { with: helps })
+    if (this.#refuses(step)) return
+    this.#helps = helps
+    this.trial = null
+    await this.#take(step)
+  }
+  /** Back to the answers. After a failure: it stands. */
+  async holdDie(): Promise<void> {
+    const { trial, talk } = this
+    if (!trial || !talk || this.busy) return
+    this.trial = null
+    if (!trial.failed) return this.#o.changed()
+    await this.#take(this.story.stand(talk), true)
   }
   async answer(choice: string): Promise<void> {
     const { asking } = this
@@ -1368,6 +1461,7 @@ export class Tale {
     const { arranged } = this.arrangedIn
     this.#halt()
     this.#tried = null
+    this.trial = null
     ;[this.talk, this.game, this.lines, this.thing, this.#seen] = [tried.talk, tried.game, tried.lines, tried.thing, tried.seen]
     this.ready.open = false
     ;[this.fighting, this.outcome, this.goods, this.map, this.company, this.night, this.offer, this.deed, this.armed] = [false, null, null, null, false, null, null, null, false]
@@ -1397,19 +1491,20 @@ export class Tale {
   /** The rolls one can choose right now, each with what the sides of its die mean. */
   get rollsAhead(): { option: string; title: string; dc: number; faces: string }[] {
     if (this.busy || this.asking) return []
-    return (this.talk?.view.options ?? []).flatMap((option) => {
-      const roller = option.check && option.state === 'open' ? this.rollerOf(option) ?? option.check.roller : null
+    return (this.talk?.view.options ?? []).filter((option) => !this.trial || option.id === this.trial.option).flatMap((option) => {
+      const roller = option.check && option.state === 'open' ? this.trial?.roller ?? this.rollerOf(option) ?? option.check.roller : null
       const last = roller === null ? undefined : this.coatsOf(option, roller)?.at(-1)
       return last ? [{ option: option.id, title: this.skillName(option.check!.skill), dc: option.check!.dc ?? 0, faces: last.faces }] : []
     })
   }
   /** The state in which the wish for the next roll stands. */
-  get arrangedIn(): GameState { return this.fighting ? this.session.real.state : this.now.world.game }
+  get arrangedIn(): GameState { return this.fighting ? this.session.real.state : (this.talk?.tried?.outcome.world ?? this.now.world).game }
   #occupied(): boolean { return this.busy || this.asking !== null || this.showing || this.leaving || (this.fighting && this.session.real.busy) }
   /** Walks away in the middle. */
   async leave(): Promise<void> {
     const { talk } = this
     if (!talk || this.busy || this.asking) return
+    if (this.trial) return this.holdDie()
     const way = talk.view.options.find((o) => o.leave && o.state === 'open')
     if (way) return this.choose(way)
     await this.#take(this.story.leave(talk))
@@ -1429,7 +1524,8 @@ export class Tale {
     this.#closing = null
     this.lines = [...this.lines, ...before, { ...line, id: ++this.#count }]
   }
-  async #take(step: Step<World>): Promise<void> {
+  /** `fallen`: everybody has seen the die already. */
+  async #take(step: Step<World>, fallen = false): Promise<void> {
     const { screen, changed } = this.#o
     if (step.status === 'rejected') return this.#complain(step.because)
     if (step.status === 'question') {
@@ -1437,9 +1533,9 @@ export class Tale {
       return changed()
     }
     // The die falls before anybody knows what came of it.
-    const { log } = (step.status === 'talking' ? step.talk.draft : step.commit.game).story
-    const rolls = log.filter((e) => e.n > this.#seen && e.type === 'check')
-    this.#seen = log.at(-1)?.n ?? this.#seen
+    const { log } = (step.status === 'talking' || step.status === 'failed' ? step.talk.draft : step.commit.game).story
+    const rolls = step.status === 'failed' ? [{ n: 0, at: 0, type: 'check', ...step.roll } as StoryEvent] : fallen ? [] : log.filter((e) => e.n > this.#seen && e.type === 'check')
+    this.#seen = Math.max(this.#seen, log.at(-1)?.n ?? 0)
     for (const event of rolls) {
       this.busy = true
       changed()
@@ -1447,10 +1543,16 @@ export class Tale {
       if (one) {
         await screen.roll([one])
         if (this.#closed) return
-        this.#say({ who: one.who, name: this.nameOf(one.who), text: `${one.title}: ${one.natural} ${one.bonus < 0 ? '−' : '+'} ${Math.abs(one.bonus)} = ${one.natural + one.bonus} against ${one.goal}. ${one.word}.`, kind: 'roll', good: one.good })
+        this.#say({ who: one.who, name: this.nameOf(one.who), text: `${one.title}: ${one.natural} ${one.bonus < 0 ? '−' : '+'} ${Math.abs(one.bonus)} = ${one.natural + one.bonus} against ${one.goal}. ${one.word}.${helpedBy(event)}`, kind: 'roll', good: one.good })
         this.session.write(this.#lineOf(event, one))
       }
       this.busy = false
+    }
+    if (step.status === 'failed') {
+      const { roll, talk } = step
+      this.talk = talk
+      this.trial = { option: roll.check, roller: roll.roller, with: this.#helps, kept: this.#helps, failed: roll, refused: null }
+      return changed()
     }
     if (step.status === 'talking') {
       if (step.commit) this.#tell(step.commit.events)
@@ -1487,7 +1589,7 @@ export class Tale {
   /** The same roll for the log, with all its bonuses. */
   #lineOf(event: StoryEvent, { who, title, natural, bonus, goal, good }: Throw): Omit<LogLine, 'seq'> {
     const home = this.#checkOf(String(event['check']))
-    const known = home && partsOfCheck(this.game.world, this.#o.content, { skill: home.skill, dc: home.dc, tags: home.tags, roller: who, against: this.talk?.view.voice ?? null })
+    const known = home && this.#partsOf(home, String(event['roller']), this.#helps)
     // What has helped once is gone by now, so the parts are only told if they still come to the same.
     const parts = known?.total === bonus ? known.parts : [{ label: 'bonuses', type: 'untyped' as const, value: bonus, source: '', counts: true }]
     const short = `${this.nameOf(who)}: ${title} ${good ? 'succeeds' : 'fails'}`
@@ -1505,8 +1607,21 @@ export class Tale {
     const { talk } = this
     const home = this.#checkOf(option.id)
     if (!talk || !home || !option.check || option.check.bonus === undefined) return null
-    const { total, parts } = partsOfCheck(talk.draft.world, this.#o.content, { skill: home.skill, dc: home.dc, tags: home.tags, roller, against: talk.view.voice })
+    const { total, parts } = this.#partsOf(home, roller, this.trial?.option === option.id ? this.rolling?.view.with ?? [] : [])
     return coats(parts, { goal: home.dc, bonus: total, ...extremes(home) })
+  }
+  /** What the bonus of a roll is made of, with everything that helps. */
+  #partsOf(home: CheckDef, roller: string, helps: readonly string[]): Total {
+    const { settings } = this.story.content
+    const { world } = this.talk ? this.talk.draft : this.game
+    const check = { skill: home.skill, dc: home.dc, tags: home.tags, roller, against: this.talk?.view.voice ?? null }
+    return settings['help-with-rolls'] ? partsWithHelp(world, this.#o.content, { ...check, with: [...helps], notices: home.notices, ...(home.help === 'none' ? { help: 'none' as const } : {}) }, runSettingsOf(settings).prepare) : partsOfCheck(world, this.#o.content, check)
+  }
+  /** The bonus of the roll that is decided about, piece by piece. */
+  get partsAhead(): Total['parts'] {
+    const { rolling } = this
+    const home = rolling && this.#checkOf(rolling.option.id)
+    return home ? this.#partsOf(home, rolling.view.roller, rolling.view.with).parts : []
   }
   /** Who may roll, the best one first. */
   rollers(check: CheckView): { roller: string; chance?: number; bonus?: number; because?: string }[] {

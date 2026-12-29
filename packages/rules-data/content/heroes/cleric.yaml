@@ -12,9 +12,9 @@ raised: { 4: [wis] }
 skills: [heal]
 spells:
   prepared:
-    - [action.stabilize]
+    - [action.stabilize, action.guidance]
     - [action.bless, action.shield-of-faith, action.divine-favor, action.command]
-    - [action.spiritual-weapon, action.hold-person, action.bulls-strength]
+    - [action.spiritual-weapon, action.hold-person, action.bulls-strength, action.eagles-splendor]
     - [action.searing-light, action.prayer]
   # With one more for the ability and one for the domain.
   slots: { 1: [3, 3], 2: [4, 4], 3: [4, 4, 3], 4: [4, 5, 4], 5: [4, 5, 4, 3] }

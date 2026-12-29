@@ -44,12 +44,15 @@ function kitOf(world: StoryWorld, content: Content, who: string, kits: Map<strin
 
 // ---- trying it out ----
 
-/** What was found out about a world. A world is never changed in place, so it stays true as long as somebody has it. */
-interface Known { kits: Map<string, Ability[]>; ways: Map<string, Way[]>; after: Map<string, StoryWorld | string>; given: Map<string, string[]>; helps: Map<string, Helps> }
-const seen = new WeakMap<StoryWorld, Known>()
+/** What was found out about a world. A world is never changed in place, so it stays true as long as somebody has it, also for the next one, if only the story has gone on. */
+interface Known extends Pick<StoryWorld, 'creatures' | 'places' | 'rounds'> { kits: Map<string, Ability[]>; ways: Map<string, Way[]>; after: Map<string, StoryWorld | string>; given: Map<string, string[]>; helps: Map<string, Helps> }
+const seen = new WeakMap<GameState, Known[]>()
 const knownOf = (world: StoryWorld): Known => {
-  const known = seen.get(world) ?? { kits: new Map(), ways: new Map(), after: new Map(), given: new Map(), helps: new Map() }
-  seen.set(world, known)
+  const { creatures, places, rounds } = world
+  const all = seen.get(world.game) ?? []
+  seen.set(world.game, all)
+  let known = all.find((it) => it.creatures === creatures && it.places === places && it.rounds === rounds)
+  if (!known) all.push(known = { creatures, places, rounds, kits: new Map(), ways: new Map(), after: new Map(), given: new Map(), helps: new Map() })
   return known
 }
 /** Who talks together stands together, also where no scene says who stands where. */
@@ -203,7 +206,7 @@ export function helped(world: StoryWorld, content: Content, check: Check, prepar
   }
   const then = after(bench, ways)
   if (typeof then === 'string') return then
-  return { world: ways.length === 0 ? world : { ...then, places: world.places }, names: ways.map((w) => w.ability.name), noticed: ways.some((w) => (check.notices ?? []).some((t) => w.tags.includes(t))) }
+  return { world: ways.length === 0 ? world : { ...world, game: then.game, rounds: then.rounds }, names: ways.map((w) => w.ability.name), noticed: ways.some((w) => (check.notices ?? []).some((t) => w.tags.includes(t))) }
 }
 /** What the bonus of a check is made of with this help, for whoever wants to show it. */
 export function partsWithHelp(world: StoryWorld, content: Content, check: Check, prepare?: RunSettings['prepare']): Total {

@@ -5,6 +5,7 @@ character: character.innkeeper
 asks: 1.1
 stock:
   - { id: healing~xanjub, item: item.potion-of-cure-light-wounds, count: 3 }
+  - { id: splendor~f3jmom, item: item.potion-of-eagles-splendor, count: 1 }
   - { id: club~2nhch2, item: item.club, price: 0.1 }
   - { id: light-mace~zi88xb, item: item.light-mace, count: 1, as: { enhancement: 1 } }
   - { id: beer~0y21j2, item: item.fresh-beer, when: { all: [{ state: state.rats-gone }, { state: state.beer-on-the-house, is: false }] } }

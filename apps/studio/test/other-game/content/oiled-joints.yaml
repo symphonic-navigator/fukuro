@@ -1,5 +1,5 @@
 id: feature.oiled-joints
 name: Oiled joints
-text: +2 on Reflex saves.
+text: +2 on Reflex saves, and on whatever has to do with engines.
 kind: spell-effect
-modifiers: [{ stat: save.ref, value: 2, type: competence }]
+modifiers: [{ stat: save.ref, value: 2, type: competence }, { stat: skill.engines, value: 2, type: competence }]

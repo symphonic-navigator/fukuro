@@ -91,4 +91,5 @@ pnpm story check <folder>    # tries all four ways, and says if one gets stuck o
 - What somebody remembers multiplies the situations of a quest, if the quest asks for it. If the check says `not-proven`, let the critical failure cost something beside the quest.
 - A check is tried once in the whole game. With `once: no` a player rolls until the 20 comes.
 - A feature that turns a failed roll into a success also saves from a critical failure: then it was simply a success.
+- Where the game has [another roll](help-with-a-roll.md), a natural 1 can be rolled again too. `again: false` in the check forbids it.
 - With `dice: fixed`, loading does not help: the same check gives the same number again.

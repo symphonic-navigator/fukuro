@@ -101,7 +101,7 @@ What `happened:` and `since:` can ask for. `with:` compares fields; a group stan
 | `talk` | dialogue: dialogue, who: text, player: text | A conversation began. |
 | `said` | dialogue: dialogue, node: text | A node was entered. "open" and "locked" list the options that were shown, "lines" what was said. |
 | `chosen` | option: text, dialogue: dialogue, who: text, player: text | An option was picked. |
-| `check` | check: text, skill: text, roller: text, success: flag, critical?: text | A roll in a conversation. "critical" is success or failure, if a natural 20 or 1 led to an outcome of its own. |
+| `check` | check: text, skill: text, roller: text, success: flag, critical?: text, noticed?: flag | A roll in a conversation. "critical" is success or failure, if a natural 20 or 1 led to an outcome of its own. "noticed" is true if somebody has noticed what helped. It is written down once it is final, however often it was rolled. |
 | `left` | dialogue: dialogue, early: flag | A conversation ended. |
 | `gained` | item: item, count: number | The player has more of an item than at the last commit. |
 | `lost` | item: item, count: number | The player has less of an item than at the last commit. |
@@ -231,6 +231,10 @@ Exactly one way on: `to`, `leave: true`, `check` or `then`.
 | `critical-failure` |  | text | The node it goes on with after a natural 1, which then always fails. Without it, a 1 is only a low roll. |
 | `who` |  | main, speaker, best, player | Who rolls. Without it, the setting who-rolls decides. |
 | `worth` |  | number | What a success is worth to the game, such as in experience. 1 is the usual, 0 nothing. Normally 1. |
+| `help` |  | all, none | Whether spells, things and companions can help with it, if the game has that at all. Normally "all". |
+| `why-no-help` |  | text | What the player reads if nothing can help. |
+| `notices` |  | list of text | Tags of helps that somebody on the other side notices, such as "magic". They are marked, and never chosen by themselves. The log then says `noticed: true`. |
+| `again` |  | yes or no | Whether a failure can be rolled again, if the game has that at all. Normally true. |
 
 ## Quest: `quest.`
 
@@ -406,6 +410,8 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `show-difficulty` |  | yes or no | Normally true. |
 | `show-chance` |  | yes or no | Normally true. |
 | `dice` |  | fixed, fresh | fixed: the same check gives the same result after loading. Normally "fixed". |
+| `help-with-rolls` |  | yes or no | For the game: before a roll the player sees what could help with it, such as a spell of a companion, and switches it on. What costs nothing helps by itself. Normally false. |
+| `rerolls` |  | "none" or { name: text, most: number, begin: number, each-level: number, shared: yes or no } | For the game: points that buy another roll after a failure in a conversation, and the second roll counts. "name": what they are called. "most": how many one can have. "begin": how many everybody has at level 1. "each-level": how many come with every level after it. "shared": the party has them together, by the level of the main character. The effect "reroll-point" gives more. Normally "none". |
 | `aggro` |  | yes or no | Witnesses of an attack take offence for members of their groups. Normally true. |
 | `unconscious-for` |  | { seconds: number, minutes: number, hours: number, days: number } | After that they wake up by themselves. Normally {"hours":8}. |
 | `missed-quests` |  | known, all, none | Which missed quests the journal lists. Normally "known". |
