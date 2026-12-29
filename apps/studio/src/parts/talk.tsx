@@ -42,7 +42,7 @@ const Number = ({ at }: { at: number }) => <i className="number">{at < 10 ? (at 
 
 // ---- before a roll, and after one that went wrong ----
 
-function Rolling({ of: { answer, text, skill, failed, roller, rollers, goal, bonus, chance, faces, minds, because, helps, parts, points, chosen: some, refused }, orders, chosen, choose }: { of: RollAhead } & Pick<PartProps<'talk'>, 'orders' | 'chosen' | 'choose'>) {
+function Rolling({ of: { answer, text, skill, failed, roller, rollers, goal, bonus, chance, faces, minds, because, helps, parts, points, quick, refused }, orders, chosen, choose }: { of: RollAhead } & Pick<PartProps<'talk'>, 'orders' | 'chosen' | 'choose'>) {
   const about = helps.find((it) => it.id === chosen) ?? helps[0]
   const able = rollers.filter((r) => r.because === null)
   const turn = (by: 1 | -1) => { const at = able.findIndex((r) => r.id === roller.id); const next = able[(at + by + able.length) % able.length]; if (next) orders.hand(answer, next.id) }
@@ -76,7 +76,7 @@ function Rolling({ of: { answer, text, skill, failed, roller, rollers, goal, bon
         <div className="g-rolling-answers">
           <Plank data-first data-ui-key="x" data-ui-words={failed ? 'Roll again' : 'Roll'} data-deed={failed ? 'Roll again' : 'Roll'} onClick={() => orders.throw()}><Cap name="x" />{failed ? <>Roll again{points && <Points of={points} spend />}</> : 'Roll'}</Plank>
           <Plank data-ui-key="b" data-ui-words={failed ? 'Let it stand' : 'Back'} data-deed={failed ? 'Let it stand' : 'Back'} onClick={() => orders.back()}><Cap name="b" />{failed ? 'Let it stand' : 'Say something else'}</Plank>
-          {helps.some((it) => !it.spent) && <Plank data-ui-key="y" data-ui-words={some ? 'Take none' : 'Best odds'} data-deed={some ? 'Take none' : 'Best odds'} onClick={() => orders.helpBest()}><Cap name="y" />{some ? 'Take none' : minds ? 'Quiet odds' : 'Best odds'}</Plank>}
+          {quick && <Plank data-ui-key="y" data-ui-words={quick === 'none' ? 'Take none' : 'Best odds'} data-deed={quick === 'none' ? 'Take none' : 'Best odds'} onClick={() => orders.helpBest()}><Cap name="y" />{quick === 'none' ? 'Take none' : minds ? 'Quiet odds' : 'Best odds'}</Plank>}
           {!failed && points && <span className="g-rolling-spare g-soft" title={`${points.name} buy another roll after a failure`}><Points of={points} />{points.left > 0 ? 'if it goes wrong' : `no ${points.name.toLowerCase()} left`}</span>}
         </div>
       </div>
@@ -86,14 +86,14 @@ function Rolling({ of: { answer, text, skill, failed, roller, rollers, goal, bon
 /** One help: who, what, for how long, what it costs, and what it is worth. */
 const Help = ({ of: { id, name, who, by, gain, lasts, price, cost, left, on, spent, worth, idle, noticed, drawback }, onLook, onClick }: { of: RollHelp; onLook: () => void; onClick: () => void }) => (
   <Row role="switch" aria-checked={on} aria-disabled={spent || undefined} data-deed={spent ? '' : on ? 'Off' : 'On'} title={spent ? `${name}: has helped before, and still does` : `${name}: ${by}`} data-option={id} className="g-help" onPointerEnter={onLook} onFocus={onLook} onClick={onClick}>
-    <i className="g-tick" aria-hidden />
+    <i className="g-help-tick" aria-hidden />
     <span className="g-help-face">{who ? <Face id={who} /> : <Glyph name="potion" size="1.7em" />}</span>
     <span className="words"><b>{name}{noticed && <Glyph name="eye" size="1em" title="Would be noticed" />}{drawback && <Glyph name="skull" size="1em" title="Has a bad side as well" />}</b><small>{[by, gain, lasts].filter(Boolean).join(', ')}</small></span>
-    <span className="g-price" data-cost={cost} title={cost === 'used' ? 'Gone for good' : cost === 'rest' ? 'Comes back after a rest' : undefined}>{price}{left !== null && (left > 5 ? <small>{left} left</small> : <span>{Array.from({ length: left }, (_, i) => <i key={i} data-goes={(on && !spent && i === left - 1) || undefined} />)}</span>)}</span>
-    {worth && <b className="g-worth" data-none={idle || undefined}>{spent ? 'Still helps' : idle ? on ? 'Not needed' : 'Not enough alone' : worth}</b>}
+    <span className="g-help-price" data-cost={cost} title={cost === 'used' ? 'Gone for good' : cost === 'rest' ? 'Comes back after a rest' : undefined}>{cost === 'free' ? 'Free' : price}{left !== null && (left > 5 ? <small>{left} left</small> : <span>{Array.from({ length: left }, (_, i) => <i key={i} data-goes={(on && i === left - 1) || undefined} />)}</span>)}</span>
+    {worth && <b className="g-help-worth" data-none={idle || undefined}>{spent ? 'Still helps' : idle ? on ? 'Not needed' : 'Not enough alone' : worth}</b>}
   </Row>
 )
-const Points = ({ of: { name, left, most }, spend = false }: { of: NonNullable<RollAhead['points']>; spend?: boolean }) => <span className="g-points" role="img" aria-label={`${left} of ${most} ${name.toLowerCase()}`}>{Array.from({ length: Math.max(most, left) }, (_, i) => <i key={i} data-full={i < left || undefined} data-goes={(spend && i === left - 1) || undefined} />)}</span>
+const Points = ({ of: { name, left, most }, spend = false }: { of: NonNullable<RollAhead['points']>; spend?: boolean }) => <span className="g-help-points" role="img" aria-label={`${left} of ${most} ${name.toLowerCase()}`}>{Array.from({ length: Math.max(most, left) }, (_, i) => <i key={i} data-full={i < left || undefined} data-goes={(spend && i === left - 1) || undefined} />)}</span>
 
 function Option({ of: { id, text, skill, label, locked, because, plain, chance, best, rollers }, at, busy, orders, onLook }: { of: Answer; at: number; busy: boolean; orders: PartProps<'talk'>['orders']; onLook: (on: boolean) => void }) {
   return (

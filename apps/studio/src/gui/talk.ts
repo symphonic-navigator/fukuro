@@ -50,7 +50,7 @@ export function rollOf(tale: Tale): RollAhead | null {
       }
     }),
     parts: view.bonus === undefined ? [] : tale.partsAhead.filter((p) => p.value !== 0).map((p) => ({ name: p.label, value: signed(p.value), counts: p.counts, free: p.counts && names.includes(p.label) })),
-    points: view.again, chosen: view.with.length > kept.length, refused: trial.refused,
+    points: view.again, quick: view.with.length > kept.length ? 'none' : view.choice.some((it) => !kept.includes(it)) ? 'best' : null, refused: trial.refused,
   }
 }
 export function talkOf({ tale: open }: Studio): Pages['talk'] {

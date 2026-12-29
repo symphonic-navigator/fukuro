@@ -557,8 +557,8 @@ export interface RollAhead {
   parts: readonly { name: string; value: string; counts: boolean; free: boolean }[]
   /** What another roll costs. Null: there is none. */
   points: { name: string; left: number; most: number } | null
-  /** What can be switched off again is on. */
-  chosen: boolean
+  /** What `helpBest` does now: takes all that is worth it, or takes everything off again. Null: nothing. */
+  quick: 'best' | 'none' | null
   /** Why it could not be done. */
   refused: string | null
 }

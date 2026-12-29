@@ -55,15 +55,15 @@ it('shows what helps, switches it, and goes back as if nothing had been', async 
   const answer = page().data.answers.find((a) => a.id.startsWith('kick-door'))!
   await tale.choose(door.option('kick-door'))
   const roll = page().data.roll!
-  expect(roll).toMatchObject({ goal: 18, failed: null, chance: answer.chance, points: { name: 'Hero points', left: 3, most: 3 }, chosen: false })
+  expect(roll).toMatchObject({ goal: 18, failed: null, chance: answer.chance, points: { name: 'Hero points', left: 3, most: 3 }, quick: 'best' })
   // Bull's Strength is +4, which is +2 on the roll: two sides of the die.
   expect(door.row("Bull's Strength")).toMatchObject({ by: 'Dagna', gain: '+2', price: 'Level 2 spell', cost: 'rest', left: 1, on: false, worth: '+10%' })
   page().orders.help(door.row("Bull's Strength").id)
   const helped = page().data.roll!
   expect(parseInt(helped.chance!)).toBe(parseInt(roll.chance!) + 10)
-  expect([helped.chosen, helped.chance, door.row("Bull's Strength").on]).toEqual([true, answer.best, true])
+  expect([helped.quick, helped.chance, door.row("Bull's Strength").on]).toEqual(['none', answer.best, true])
   page().orders.helpBest()
-  expect(page().data.roll!.chosen).toBe(false)
+  expect(page().data.roll!.quick).toBe('best')
   page().orders.back()
   expect([tale.trial, tale.talk !== null, JSON.stringify(tale.now), tale.lines.length, door.throws]).toEqual([null, true, before, said, []])
 })
