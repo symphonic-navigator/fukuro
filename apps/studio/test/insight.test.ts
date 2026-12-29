@@ -18,6 +18,8 @@ const TEXT = `
 ---
 { id: character.guard, summary: He guards., name: Old Guard }
 ---
+{ id: state.liking, summary: Liking., name: Liking, owner: pair, kind: number, range: [-9, 9], starts: [{ of: character.guard, toward: main, is: 4 }], steps: [{ id: friend, name: Friend, from: 5, until: 3 }], between: Indifferent }
+---
 { id: item.key, summary: A key., name: Brass key }
 ---
 id: quest.way-out
@@ -60,6 +62,13 @@ describe('what the author sees of a running story', () => {
     b.does(setting(all[1]!, 3))
     expect(b.state('state.rapport', all[1]!.of!).value).toBe(3)
     expect(b.state('state.rapport', all[0]!.of!).value).toBe(0)
+  })
+  it('what somebody feels about somebody else, with the step it stands on', () => {
+    const b = begin()
+    const row = () => b.state('state.liking', 'character.guard>hero')
+    expect(row()).toMatchObject({ value: 4, step: 'Indifferent', changed: false })
+    b.does(setting(row(), 5))
+    expect(row()).toMatchObject({ value: 5, step: 'Friend', changed: true })
   })
   it('a derived state says from what it is worked out', () => {
     const b = begin()

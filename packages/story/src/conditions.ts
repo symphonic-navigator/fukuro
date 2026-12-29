@@ -5,6 +5,7 @@ import type { LogIndex } from './log.ts'
 import { keyOf, type Json } from './names.ts'
 import { secondsOf, type Condition, type EventQuery, type FateName, type QuestStatus, type StateDef, type Test } from './schema.ts'
 import type { StoryEvent, StoryState } from './state.ts'
+import { pairOf, partsOf, stepName, stepsAt } from './steps.ts'
 
 /** Whom "speaker", "roller" and "owner" stand for. */
 export interface Asker { speaker?: string | null; roller?: string | null; owner?: string | null; player?: string | null }
@@ -46,18 +47,35 @@ export function subjects<W>(r: Reader<W>, of: string): string[] {
     default: return [of]
   }
 }
+/** Where it begins for this owner. */
+export function startOf<W>(r: Reader<W>, def: StateDef, owner: string): Json {
+  if (def.starts.length === 0) return startValue(def)
+  const { of, toward } = partsOf(owner)
+  return def.starts.find((s) => subjects(r, s.of).includes(of) && toward !== null && subjects(r, s.toward).includes(toward))?.is ?? startValue(def)
+}
 /** Under which names the values of a state are kept. */
-export function ownersOf<W>(r: Reader<W>, def: StateDef, of: string | undefined): string[] {
+export function ownersOf<W>(r: Reader<W>, def: StateDef, of: string | undefined, toward?: string): string[] {
+  if (def.owner === 'pair') return of === undefined || toward === undefined ? [] : subjects(r, of).flatMap((a) => subjects(r, toward).filter((b) => b !== a).map((b) => pairOf(a, b)))
   if (def.owner === 'world' || def.owner === 'party') return [def.owner]
   if (def.owner === 'player') return of === undefined || of === 'player' || of === 'anyone' || of === 'everyone' ? [r.asker.player ?? DEFAULT_PLAYER] : subjects(r, of)
   return of === undefined ? [] : subjects(r, of)
 }
 export function valueOf<W>(r: Reader<W>, def: StateDef, owner: string): Json {
   if (def.when) return evaluate(def.when, { ...r, asker: { ...r.asker, owner } }).met
-  return r.story.values[owner]?.[def.id] ?? startValue(def)
+  return r.story.values[owner]?.[def.id] ?? startOf(r, def, owner)
 }
-function passes(value: Json, test: Test): boolean {
+/** The steps a number stands on. */
+export function stepsOf<W>(r: Reader<W>, def: StateDef, owner: string): string[] {
+  if (def.steps.length === 0) return []
+  const kept = r.story.steps[owner]?.[def.id]
+  return kept ? kept.filter((id) => def.steps.some((s) => s.id === id)) : stepsAt(def, valueOf(r, def, owner))
+}
+function passes(value: Json, test: Test, on: readonly string[] = []): boolean {
   let asked = false
+  if (test.step !== undefined) {
+    asked = true
+    if (!on.includes(test.step)) return false
+  }
   if (test.is !== undefined) {
     asked = true
     if (!(Array.isArray(test.is) ? test.is.some((v) => v === value) : test.is === value)) return false
@@ -76,7 +94,7 @@ function passes(value: Json, test: Test): boolean {
   }
   return asked || (value !== false && value !== null)
 }
-const wants = (test: Test): { [name: string]: Json } => Object.fromEntries((['is', 'at-least', 'at-most', 'includes'] as const).filter((k) => test[k] !== undefined).map((k) => [k, test[k]!]))
+const wants = (test: Test): { [name: string]: Json } => Object.fromEntries((['is', 'at-least', 'at-most', 'includes', 'step'] as const).filter((k) => test[k] !== undefined).map((k) => [k, test[k]!]))
 
 export const totals = <W>(r: { host: Host<W>; world: W }): Map<string, number> => {
   const sum = new Map<string, number>()
@@ -133,13 +151,14 @@ export function evaluate<W>(condition: Condition, r: Reader<W>): Explanation {
   }
   if ('state' in c) {
     const def = r.content.get('state', c.state)
-    const owners = ownersOf(r, def, c.of)
+    const owners = ownersOf(r, def, c.of, c.toward)
     const values = owners.map((owner) => valueOf(r, def, owner))
-    const fits = values.map((value) => passes(value, c))
-    const met = fits.length > 0 && (c.of === 'everyone' ? fits.every(Boolean) : fits.some(Boolean))
+    const on = owners.map((owner) => (c.step === undefined ? [] : stepsOf(r, def, owner)))
+    const fits = values.map((value, i) => passes(value, c, on[i]))
+    const met = fits.length > 0 && (c.of === 'everyone' || c.toward === 'everyone' ? fits.every(Boolean) : fits.some(Boolean))
     const best = values[Math.max(0, fits.indexOf(true))] ?? null
     return {
-      met, code: 'state', values: { state: c.state, ...(c.of === undefined ? {} : { of: c.of }), value: best, ...wants(c) },
+      met, code: 'state', values: { state: c.state, ...(c.of === undefined ? {} : { of: c.of }), ...(c.toward === undefined ? {} : { toward: c.toward }), value: best, ...wants(c), ...(c.step === undefined ? {} : { on: on[Math.max(0, fits.indexOf(true))] ?? [] }) },
       ...(def.when && owners.length > 0 ? { parts: [evaluate(def.when, { ...r, asker: { ...r.asker, owner: owners[Math.max(0, fits.indexOf(true))]! } })] } : {}),
       ...(def.secret ? { hint: def.hint } : {}),
     }
@@ -219,8 +238,14 @@ export function say(e: Explanation, content: StoryContent, reader: 'player' | 'a
       return words.length === 1 && reader === 'player' ? words[0]! : reader === 'player' ? words.join(e.code === 'any' ? ', or ' : ', and ') : `${mark}${e.code}(${words.join('; ')})`
     }
     case 'state': {
-      const title = `${name(v['state'])}${'of' in v && !(reader === 'player' && ['speaker', 'owner'].includes(String(v['of']))) ? ` of ${name(v['of'])}` : ''}`
+      const title = `${name(v['state'])}${'of' in v && !(reader === 'player' && ['speaker', 'owner'].includes(String(v['of']))) ? ` of ${name(v['of'])}` : ''}${'toward' in v ? ` toward ${name(v['toward'])}` : ''}`
       if (reader === 'player' && e.parts) return say(e.parts[0]!, content, reader)
+      if ('step' in v) {
+        const def = content.find('state', String(v['state']))
+        const wanted = def?.steps.find((s) => s.id === v['step'])?.name ?? String(v['step'])
+        const is = def && stepName(def, v['on'] as string[])
+        return `${mark}${title}: needs ${wanted}${is === undefined ? '' : `, is ${is}`}${reader === 'author' ? ` (${JSON.stringify(v['value'])})` : ''}`
+      }
       return `${mark}${title}: needs ${range()}, is ${JSON.stringify(v['value'])}${e.parts ? ` because ${say(e.parts[0]!, content, reader)}` : ''}`
     }
     case 'fact': return `${mark}${v['fact']} of ${name(v['of'])}: needs ${range()}${v['value'] === null ? '' : `, is ${Array.isArray(v['value']) ? v['value'].join(', ') : v['value']}`}`

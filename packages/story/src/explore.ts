@@ -1,5 +1,5 @@
 // Plays everything a player can do, and remembers which situations lead where.
-import { evaluate, eventsLike, fateOf, totals, type Reader } from './conditions.ts'
+import { evaluate, eventsLike, fateOf, ownersOf, stepsOf, totals, valueOf, type Reader } from './conditions.ts'
 import type { StoryContent } from './content.ts'
 import type { CheckView, OptionView, Step, Talk } from './dialogue.ts'
 import { readerOf } from './draft.ts'
@@ -7,23 +7,26 @@ import { createStory, type Story } from './engine.ts'
 import { dialoguesWith } from './graph.ts'
 import type { Host } from './host.ts'
 import { canonical, hash, keyOf, kindOf } from './names.ts'
-import { faceFor, simHost, simOf, stepText, type Force, type Sim } from './play.ts'
+import { faceFor, givenEffect, simHost, simOf, stepText, type Force, type Sim } from './play.ts'
 import type { Problem } from './problems.ts'
-import { secondsOf, type Condition, type HookUse, type PlayStep, type QuestStatus } from './schema.ts'
+import { secondsOf, type Condition, type HookUse, type PlayStep, type QuestStatus, type StateDef } from './schema.ts'
 import { asksNoticed, Questions, sliceOf, type Slice } from './slice.ts'
 import type { Game } from './state.ts'
+import { askedOf, mayBe, partsOf, sourcesOf, zonesOf, type Source, type Whose } from './steps.ts'
 
 export interface Budget { /** Different situations per quest. */ situations: number; /** Single steps of the engine per quest. */ steps: number }
-interface Next<W> { game: Game<Sim<W>>; step: PlayStep }
+interface Next<W> { game: Game<Sim<W>>; step: PlayStep; /** Whether it can be done depends on what was done before. */ perhaps?: boolean }
 type ToStep = (choose: string[], rolls: number[]) => PlayStep
 /** What a player can do: something that is done at once, or a conversation that begins. */
 type Move<W> = () => { next: Next<W> } | { first: Step<Sim<W>> | null; toStep: ToStep }
 /** A point in a conversation. "from" is the situation in which the conversation began. */
 interface Moment<W> { talk: Talk<Sim<W>>; choose: string[]; rolls: number[]; toStep: ToStep; from: number }
 /** Moments are part of the graph too, so that every one is played on from only once, whatever led there. */
-interface Situation<W> { game: Game<Sim<W>> | null; moment: Moment<W> | null; talking: boolean; from: number; step: PlayStep | null; to: Set<number> | null; quests: Record<string, QuestStatus> }
-export interface Explored { complete: boolean; /** A hook that asked something new every time, so that nothing is proven. */ restless: string | null; situations: number; problems: Problem[]; nodes: Set<string>; options: Set<string>; samples: number; way(at: number): PlayStep[]; stuck(quest: string): { situation: number; status: QuestStatus }[]; reached(quest: string): boolean; reactions: Set<string> }
+interface Situation<W> { game: Game<Sim<W>> | null; moment: Moment<W> | null; talking: boolean; from: number; step: PlayStep | null; to: Set<number> | null; /** Where it leads if a step were another one. Nobody knows whether it still can be. */ perhaps: Set<number>; /** Where it leads if somebody is attacked or killed. */ harsh: Set<number>; quests: Record<string, QuestStatus> }
+export interface Explored { complete: boolean; /** A hook that asked something new every time, so that nothing is proven. */ restless: string | null; situations: number; problems: Problem[]; nodes: Set<string>; options: Set<string>; samples: number; way(at: number): PlayStep[]; stuck(quest: string): Trap[]; reached(quest: string): boolean; reactions: Set<string> }
 
+/** `waits`: another step of a number would help, and nobody can count on it. */
+export interface Trap { situation: number; status: QuestStatus; waits: boolean }
 /** Nodes, options and reactions somebody is looking for. */
 export interface Wanted { nodes: string[]; options: string[]; reactions: string[] }
 /** With a goal, a quest, it goes no further where that quest is over for good. If something is wanted, it stops once it is found. */
@@ -53,6 +56,7 @@ class Search<W> {
   readonly ids = new Map<string, number>()
   readonly #needs = new Map<string, number>()
   readonly #states
+  readonly #given: { def: StateDef; sources: Source[]; zones: number[]; whose: Whose[] }[]
   readonly #items
   readonly #characters
   readonly #quests
@@ -82,7 +86,15 @@ class Search<W> {
     this.budget = budget
     const { tokens } = slice
     const kept = <T extends { id: string }>(all: T[]) => all.filter((d) => tokens.has(d.id))
-    this.#states = kept(content.all('state')).filter((s) => !s.when)
+    this.#states = kept(content.all('state')).filter((s) => !s.when && !slice.given.has(s.id))
+    const asks = slice.conditions.flatMap(askedOf)
+    this.#given = [...slice.given].map((id) => {
+      const [def, sources] = [content.get('state', id), sourcesOf(content, id)]
+      const whose = asks.filter((a) => a.state === id)
+      // Whoever asks the log without a name means everybody whose value can move.
+      const open = whose.some((a) => def.owner !== 'world' && def.owner !== 'party' && (a.of === undefined || (def.owner === 'pair' && a.toward === undefined)))
+      return { def, sources, zones: zonesOf(def), whose: open ? [...whose, ...sources, ...def.starts] : whose }
+    })
     this.#items = kept(content.all('item'))
     this.#characters = kept(content.all('character'))
     this.#quests = kept(content.all('quest'))
@@ -113,6 +125,13 @@ class Search<W> {
   /** The steps of the random game that runs just now. */
   #trail: PlayStep[] | null = null
 
+  /** Everybody whose steps matter here. */
+  #owners(reader: Reader<Sim<W>>, { def, whose }: { def: StateDef; whose: Whose[] }): string[] {
+    const { present } = this.story.host.party(reader.world)
+    const askers = [...new Set([reader.asker.speaker ?? null, ...present])]
+    return [...new Set(whose.flatMap((w) => askers.flatMap((id) => ownersOf({ ...reader, asker: { speaker: id, roller: id, owner: id } }, def, w.of, w.toward))))].sort()
+  }
+
   /** Two games with the same key are the same situation: nothing in this part of the story can tell them apart. */
   #key(game: Game<Sim<W>>, more = ''): string {
     const { content } = this
@@ -126,6 +145,8 @@ class Search<W> {
     const parts = [
       more,
       this.#states.map((s) => (s.kind === 'time' ? 0 : owners.flatMap((owner) => (s.id in story.values[owner]! ? [owner, story.values[owner]![s.id]!] : [])))),
+      this.#given.map((g) => this.#owners(reader, g).map((owner) => stepsOf(reader, g.def, owner))),
+      this.#states.map((s) => (s.steps.length === 0 ? 0 : owners.map((owner) => stepsOf(reader, s, owner)))),
       this.#items.map((i) => { const cap = (this.#needs.get(i.id) ?? 1) + 1; return [Math.min(held.get(i.id) ?? 0, cap), Math.min(index.most(i.id), cap - 1)] }),
       this.#characters.map((c) => { const fate = story.fates[c.id]; return [fate?.is ?? 0, fate?.is === 'unconscious' ? Math.min(host.clock(world) - fate.at, until) : 0, story.hostile.includes(c.id)] }),
       this.#quests.map((q) => { const s = story.quests[q.id]; return s ? [s.status, s.stage, Object.entries(s.objectives).sort(), s.outcome, s.known] : 0 }),
@@ -162,7 +183,7 @@ class Search<W> {
     if (!moment) this.rests++
     const id = this.list.length
     this.ids.set(key, id)
-    this.list.push({ game: moment ? null : game, moment, talking: moment !== null, from, step, to: null, quests: Object.fromEntries(this.#quests.map((q) => [q.id, game.story.quests[q.id]?.status ?? 'unknown'])) })
+    this.list.push({ game: moment ? null : game, moment, talking: moment !== null, from, step, to: null, perhaps: new Set(), harsh: new Set(), quests: Object.fromEntries(this.#quests.map((q) => [q.id, game.story.quests[q.id]?.status ?? 'unknown'])) })
     return id
   }
   way(at: number): PlayStep[] {
@@ -186,7 +207,11 @@ class Search<W> {
       if (situation.moment) this.#goOn(situation.moment).forEach((id) => to.add(id))
       else if (!over) for (const move of this.#moves(situation.game!, at)) {
         const done = move()
-        if ('next' in done) to.add(this.#add(done.next.game, at, done.next.step))
+        if ('next' in done) {
+          const id = this.#add(done.next.game, at, done.next.step)
+          ;(done.next.perhaps ? situation.perhaps : to).add(id)
+          if ('kill' in done.next.step || 'attack' in done.next.step) situation.harsh.add(id)
+        }
         else this.#visit(done.first, { choose: [], rolls: [], toStep: done.toStep, from: at }).forEach((id) => to.add(id))
       }
       situation.to = to
@@ -206,16 +231,28 @@ class Search<W> {
   }
 
   /** Situations from which the quest cannot be completed any more, although nobody said so. Where the search stopped, we do not know. */
-  #stuck(quest: string): { situation: number; status: QuestStatus }[] {
-    const back: number[][] = this.list.map(() => [])
-    this.list.forEach((s, i) => s.to?.forEach((t) => back[t]!.push(i)))
-    const good = new Set(this.list.flatMap((s, i) => ((!s.talking && s.quests[quest] === 'completed') || s.to === null ? [i] : [])))
-    for (const i of good) for (const b of back[i]!) good.add(b)
-    const found: { situation: number; status: QuestStatus }[] = []
-    for (const status of ['active', 'unknown'] as const) {
-      const situation = this.list.findIndex((s, i) => !s.talking && s.quests[quest] === status && !good.has(i))
-      if (situation >= 0) found.push({ situation, status })
+  #stuck(quest: string): Trap[] {
+    const completed = (s: Situation<W>) => !s.talking && s.quests[quest] === 'completed'
+    const over = (s: Situation<W>) => !s.talking && !['unknown', 'active'].includes(s.quests[quest]!)
+    // Whoever waits for a step in vain is content with any end of the quest, but should not have to kill for it.
+    const from = (perhaps: boolean): Set<number> => {
+      const back: number[][] = this.list.map(() => [])
+      this.list.forEach((s, i) => {
+        if (perhaps) for (const t of s.perhaps) back[t]!.push(i)
+        for (const t of s.to ?? []) if (perhaps || !s.harsh.has(t) || completed(this.list[t]!) || !over(this.list[t]!)) back[t]!.push(i)
+      })
+      const good = new Set(this.list.flatMap((s, i) => (completed(s) || (!perhaps && over(s)) || s.to === null ? [i] : [])))
+      for (const i of good) for (const b of back[i]!) good.add(b)
+      return good
     }
+    const trap = (status: QuestStatus, good: Set<number>, waits: boolean): Trap[] => {
+      const situation = this.list.findIndex((s, i) => !s.talking && s.quests[quest] === status && !good.has(i))
+      return situation >= 0 ? [{ situation, status, waits }] : []
+    }
+    // A quest may wait for a step before it begins. Once it is there, it has to be possible on every one.
+    const good = from(true)
+    const found = [...trap('active', good, false), ...trap('unknown', good, false)]
+    if (this.#given.length > 0 && !found.some((t) => t.status === 'active')) found.unshift(...trap('active', from(false), true))
     return found
   }
 
@@ -312,6 +349,20 @@ class Search<W> {
     }
     for (const p of content.all('place')) if (tokens.has(p.id) && (!p.when || evaluate(p.when, reader).met)) moves.push(outside({ enter: p.id }, { world, events: [{ type: 'entered', place: p.id }] }))
     for (const r of this.#reports) moves.push(outside(r, { world, events: [{ ...r.with, type: r.report }] }))
+    for (const g of this.#given) for (const owner of this.#owners(reader, g)) {
+      const [now, whose] = [Number(valueOf(reader, g.def, owner)), partsOf(owner)]
+      const named: Whose = g.def.owner === 'world' || g.def.owner === 'party' ? {} : { of: whose.of, ...(whose.toward === null ? {} : { toward: whose.toward }) }
+      for (const is of g.zones) if (is !== now) {
+        const step = { given: g.def.id, ...named, is }
+        const sure = g.sources.some((s) => s.always && s.by !== undefined && s.by * (is - now) > 0 && mayBe(s, named))
+        moves.push(() => {
+          this.steps++
+          const done = story.report(game, { world, events: [], effects: [givenEffect(step)] })
+          this.#note(done.problems, at, step)
+          return { next: { game: done.game, step, perhaps: !sure } }
+        })
+      }
+    }
     const sleeping = Object.values(game.story.fates).some((f) => f.is === 'unconscious')
     const running = this.#timed.some((c) => { const e = evaluate(c, reader); return !e.met && e.values['passed'] !== null })
     for (const seconds of new Set([...(running ? this.#waits : []), ...(sleeping ? [secondsOf(content.settings['unconscious-for'])] : [])])) {

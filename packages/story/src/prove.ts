@@ -54,9 +54,10 @@ export function checkStory<W>(content: StoryContent, { host, casts, budget = DEF
   for (const quest of playable.all('quest')) for (const [cast, world] of Object.entries(casts)) {
     const result = play(cast, world, [quest.id], quest.id)
     const stuck = result.stuck(quest.id)
-    for (const { situation, status } of stuck) {
+    for (const { situation, status, waits } of stuck) {
       const way = `${wayText(result.way(situation))}\n    (cast: ${cast})`
-      if (status === 'active') add({ code: 'stuck', severity: 'error', id: quest.id, message: `The quest can no longer be completed, but it stays open.${way}`, fix: 'Give another way, make the item "story: true", or say with "needs" or "lock-outs" when it is over.' })
+      if (waits) add({ code: 'waits-for-step', severity: 'error', id: quest.id, message: `The quest has begun, and here it can only be completed on another step of ${[...sliceOf(playable, [quest.id], asked).given].map((id) => playable.nameOf(id)).join(' or ')}. Nobody knows whether the player can still get there.${way}`, fix: 'Give another way, or say with "lock-outs" when it is over. A quest that is only for one step can ask for it in "start".' })
+      else if (status === 'active') add({ code: 'stuck', severity: 'error', id: quest.id, message: `The quest can no longer be completed, but it stays open.${way}`, fix: 'Give another way, make the item "story: true", or say with "needs" or "lock-outs" when it is over.' })
       else add({ code: 'silently-lost', severity: 'error', id: quest.id, message: `The quest can no longer be completed or even begun, and nobody says so.${way}`, fix: 'Say with "needs" or "lock-outs" when it is too late.' })
     }
     if (result.restless) add({ code: 'not-proven', severity: 'warning', id: quest.id, message: `The hook "${result.restless}" asks something new every time, so nothing is proven.\n    (cast: ${cast})`, fix: 'Ask with fixed numbers, such as "at least 3", and not with ones that are worked out from the game.' })

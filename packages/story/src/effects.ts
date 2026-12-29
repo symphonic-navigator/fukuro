@@ -1,10 +1,11 @@
 // Effects change the working copy and nothing else.
 import { sayBark } from './bark.ts'
-import { ownersOf, startValue, subjects, totals, valueOf, type Asker } from './conditions.ts'
+import { ownersOf, startOf, stepsOf, subjects, totals, valueOf, type Asker } from './conditions.ts'
 import type { Draft } from './draft.ts'
 import { canonical, kindOf, type Json } from './names.ts'
 import { completeObjective, doQuest } from './quests.ts'
 import type { Effect, FateName, StateDef } from './schema.ts'
+import { partsOf, stepsAt, type Whose } from './steps.ts'
 
 export interface EffectContext {
   /** What to blame if something is wrong. */
@@ -14,11 +15,11 @@ export interface EffectContext {
   by?: string
 }
 
-function write<W>(draft: Draft<W>, id: string, of: string | undefined, ctx: EffectContext, next: (now: Json, def: StateDef) => Json | undefined): void {
+function write<W>(draft: Draft<W>, id: string, { of, toward }: Whose, ctx: EffectContext, next: (now: Json, def: StateDef) => Json | undefined): void {
   const def = draft.content.get('state', id)
   if (def.when) return draft.problem('derived-written', `${id} is a derived state. It cannot be written.`, ctx.source)
   const reader = draft.reader(ctx.asker)
-  const owners = ownersOf(reader, def, of)
+  const owners = ownersOf(reader, def, of, toward)
   if (owners.length === 0) draft.problem('nobody', `${id} needs to know whose. "${of ?? 'of'}" is nobody here.`, ctx.source)
   for (const owner of owners) {
     let value = next(valueOf(reader, def, owner), def)
@@ -32,11 +33,22 @@ function write<W>(draft: Draft<W>, id: string, of: string | undefined, ctx: Effe
     if ((def.kind === 'set') !== Array.isArray(value) || (def.kind === 'flag' && typeof value !== 'boolean') || (def.values && members.some((v) => !def.values!.includes(String(v))))) {
       return draft.problem('no-such-value', `${id} cannot be ${JSON.stringify(value)}.${def.values ? ` Possible: ${def.values.join(', ')}.` : ''}`, ctx.source)
     }
-    const mine = (draft.story.values[owner] ??= {})
-    if (canonical(value) === canonical(startValue(def))) delete mine[id]
-    else mine[id] = value
-    if (Object.keys(mine).length === 0) delete draft.story.values[owner]
+    const before = stepsOf(reader, def, owner)
+    keep(draft.story.values, owner, id, canonical(value) === canonical(startOf(reader, def, owner)) ? undefined : value)
+    if (def.steps.length === 0) continue
+    const after = stepsAt(def, value, before)
+    keep(draft.story.steps, owner, id, canonical(after) === canonical(stepsAt(def, value)) ? undefined : after)
+    const tell = (step: string, is: string) => draft.log('step', { state: id, ...partsOf(owner), step, is })
+    for (const { id: step } of def.steps) if (before.includes(step) && !after.includes(step)) tell(step, 'left')
+    for (const { id: step } of def.steps) if (!before.includes(step) && after.includes(step)) tell(step, 'reached')
   }
+}
+
+function keep<T>(all: Record<string, Record<string, T>>, owner: string, id: string, value: T | undefined): void {
+  const mine = (all[owner] ??= {})
+  if (value === undefined) delete mine[id]
+  else mine[id] = value
+  if (Object.keys(mine).length === 0) delete all[owner]
 }
 
 /** Gives a character a fate, here and in the world. Whoever cannot be killed falls unconscious. */
@@ -87,16 +99,16 @@ export function stage<W>(draft: Draft<W>, start: string, params: Record<string, 
 
 export function applyEffect<W>(draft: Draft<W>, e: Effect, ctx: EffectContext): void {
   if ('set' in e) {
-    write(draft, e.set, e.of, ctx, () => e.to)
+    write(draft, e.set, e, ctx, () => e.to)
     if (!draft.writes) return
-    const key = `${e.set} ${ownersOf(draft.reader(ctx.asker), draft.content.get('state', e.set), e.of).join()}`
+    const key = `${e.set} ${ownersOf(draft.reader(ctx.asker), draft.content.get('state', e.set), e.of, e.toward).join()}`
     const before = draft.writes.get(key)
     const value = canonical(e.to)
     if (before && before.value !== value && before.source !== ctx.source) draft.problem('conflict', `${before.source} and ${ctx.source} set ${e.set} to different values at the same moment. The later one wins.`, ctx.source, 'warning')
     draft.writes.set(key, { value, source: ctx.source })
-  } else if ('change' in e) write(draft, e.change, e.of, ctx, (now) => (typeof now === 'number' ? now + e.by : undefined))
-  else if ('add' in e) write(draft, e.add, e.of, ctx, (now) => (Array.isArray(now) ? [...new Set([...(now as string[]), e.value])].sort() : [e.value]))
-  else if ('remove' in e) write(draft, e.remove, e.of, ctx, (now) => (Array.isArray(now) ? now.filter((v) => v !== e.value) : undefined))
+  } else if ('change' in e) write(draft, e.change, e, ctx, (now) => (typeof now === 'number' ? now + e.by : undefined))
+  else if ('add' in e) write(draft, e.add, e, ctx, (now) => (Array.isArray(now) ? [...new Set([...(now as string[]), e.value])].sort() : [e.value]))
+  else if ('remove' in e) write(draft, e.remove, e, ctx, (now) => (Array.isArray(now) ? now.filter((v) => v !== e.value) : undefined))
   else if ('give' in e) draft.world = draft.host.give(draft.world, e.give, e.count)
   else if ('take' in e) {
     let missing = e.count

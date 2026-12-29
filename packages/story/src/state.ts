@@ -42,8 +42,10 @@ export const StoryStateSchema = z.strictObject({
   contentFingerprint: z.string(),
   /** Of this playthrough. Fixed checks depend on it. */
   seed: z.number(),
-  /** Owner → state → value. "world" and "party" own things too. Only what is not at its start value. */
+  /** Owner → state → value. "world" and "party" own things too. "character.a>character.b" is what a has towards b. Only what is not at its start value. */
   values: z.record(z.string(), z.record(z.string(), JsonAny)),
+  /** Owner → state → steps it stands on. Only where the value alone does not say it, because it was farther out before. */
+  steps: z.record(z.string(), z.record(z.string(), z.array(z.string()))).default({}),
   /** Whoever is not listed is alive. */
   fates: z.record(z.string(), z.strictObject({ is: z.enum(FATES), at: z.number(), by: z.string().nullable(), cause: z.string().nullable() })),
   hostile: z.array(z.string()),
@@ -63,6 +65,6 @@ export type StoryState = Omit<z.infer<typeof StoryStateSchema>, 'log'> & { log: 
 export interface Game<W> { story: StoryState; world: W }
 
 export const newStory = (fingerprint: string, seed: number): StoryState => ({
-  formatVersion: FORMAT_VERSION, contentFingerprint: fingerprint, seed, values: {}, fates: {}, hostile: [], quests: {}, held: [], staged: [], running: null, open: null, counter: 0, log: [],
+  formatVersion: FORMAT_VERSION, contentFingerprint: fingerprint, seed, values: {}, steps: {}, fates: {}, hostile: [], quests: {}, held: [], staged: [], running: null, open: null, counter: 0, log: [],
 })
 export const newQuest = (): QuestState => ({ status: 'unknown', known: false, stage: null, objectives: {}, outcome: null, because: null })

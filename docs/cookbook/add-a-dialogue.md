@@ -98,7 +98,9 @@ Use this when somebody has something to say, or when the player should persuade,
 
    A lamp, a lever or a notice board is a dialogue with `thing: true` and no `voice`. It needs no character, and a playthrough begins it with `{ talk: dialogue.lamp }`. `packages/crpg/examples/lighthouse` has one.
 
-7. Let people remember. These cost no state at all, because everything said is in the log:
+7. Let people like or dislike what is said: [keep-a-value-between-two.md](keep-a-value-between-two.md).
+
+8. Let people remember. These cost no state at all, because everything said is in the log:
 
    | Condition | Is met if |
    |---|---|
@@ -107,7 +109,7 @@ Use this when somebody has something to say, or when the player should persuade,
    | `{ option: accuse, was: never-offered }` | they never had the choice |
    | `{ happened: said, with: { node: admits } }` | this node was reached, so for example a check succeeded |
 
-8. Say the hero's name, and she, he or they. The player decides both, so write a gap. It works in every text except names:
+9. Say the hero's name, and she, he or they. The player decides both, so write a gap. It works in every text except names:
 
    <!-- story: tavern -->
    ```yaml
@@ -131,7 +133,7 @@ Use this when somebody has something to say, or when the player should persuade,
 
    Three forms, always in the order she, he, they. Do not forget the verb: "they pay". Any words fit, also none: `<sister/brother/friend>`, `know<s/s/>`. `<name>` is the main character, whoever talks; `<speaker.name>` and `<speaker.she/he/they>` are the one of the party who talks. For whole sentences of their own ask with `when: { fact: pronoun, of: main, is: she }`.
 
-9. `pnpm story stamp <folder>`.
+10. `pnpm story stamp <folder>`.
 
 ## Check
 

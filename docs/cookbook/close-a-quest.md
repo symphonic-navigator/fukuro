@@ -86,7 +86,9 @@ If the check says `not-proven`: it tries every situation in which the quest can 
 - A condition about another quest, state or item, on an option or a lock-out of this quest, multiplies its situations with those of the other. Ask for the one thing that matters.
 - A contribution that removes, locks or replaces an option of this quest does the same with its `when:`. One that only adds lines or options does not.
 - `happened:` without `with:` can come from everywhere.
-- A number with a wide range counts every value.
+- A number with a wide range counts every value. Put [steps](keep-a-value-between-two.md) on it and ask for those: then it counts only the steps, however many deeds move it.
+
+If the check says `waits-for-step`: the quest has begun, and it can only end on another step of a number, such as when somebody likes the hero. The player may have done everything that could lead there. Give another way, or a lock-out. A quest that is only for friends can ask for the step in `start:`.
 
 ## Pitfalls
 

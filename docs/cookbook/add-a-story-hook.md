@@ -22,7 +22,7 @@ Use this when options depend on something that YAML cannot list, such as one opt
    | `stock` | a shop opens, and after each deal | `ctx.offer({ key, item, count?, price?, … })`, `ctx.withdraw(entry or item)`, `ctx.terms(item or group, { ratio, refuses, … })` |
    | `preflight` | before an interaction | return `{ allow: true }`, `{ forbid: reason }`, `{ redirect: dialogue }` or `null` for "no opinion" |
 
-   All of them read with `ctx.state(id, of?)`, `ctx.test(condition)`, `ctx.held(item or group)`, `ctx.name(id)`, `ctx.speaker` and `ctx.params`.
+   All of them read with `ctx.state(id, of?, toward?)`, `ctx.test(condition)`, `ctx.held(item or group)`, `ctx.name(id)`, `ctx.speaker` and `ctx.params`.
 
 2. Write it.
 

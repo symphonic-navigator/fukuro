@@ -5,6 +5,7 @@ import { canonical, keyOf, kindOf, nameOf, sameId } from './names.ts'
 import { refsOf, refsOfEffect, type Ref } from './refs.ts'
 import type { Condition, ContributionDef, DialogueDef, Effect, EventQuery, HookUse } from './schema.ts'
 import { sitesOf } from './sites.ts'
+import { askedOf } from './steps.ts'
 
 export interface Slice {
   /** Definitions by ID, "option:" and "event:" with a key, and "world" and "company" for what only the game knows. */
@@ -14,6 +15,8 @@ export interface Slice {
   spent: Set<string>
   /** The hooks that have a say in it. */
   hooks: Set<string>
+  /** States of which only the steps matter here. They are taken as given: who has done which deeds does not count. */
+  given: Set<string>
 }
 /** Remembers what hooks have asked so far. A question counts wherever the hook is used with the same parameters. */
 export class Questions {
@@ -101,7 +104,17 @@ export function sliceOf(content: StoryContent, wanted: readonly string[], asked 
     units.push({ conditions: sites.flatMap((s) => (s.is === 'condition' ? [s.value] : [])), writes: new Set([q.id, ...written(content, [...q.outcomes, ...q['lock-outs']].flatMap((o) => o.effects))]), reads: q.needs.map((n) => n.character) })
   }
 
-  const slice: Slice = { tokens: new Set(), conditions: [], spent: new Set(), hooks: new Set() }
+  // Only once everything is known that is asked, it is clear whether somebody asks for a bare number. Then the deeds have to be counted after all.
+  const given = new Set(content.all('state').filter((s) => s.steps.length > 0).map((s) => s.id))
+  for (;;) {
+    const slice = cut(content, wanted, asked, units, graphs, hookTokens, given)
+    const bare = [...slice.conditions.flatMap(askedOf).filter((it) => it.bare).map((it) => it.state), ...[...slice.hooks].flatMap((key) => content.hooks.get((JSON.parse(key) as [string])[0])?.reads ?? [])].filter((id) => given.has(id))
+    if (bare.length === 0) return slice
+    bare.forEach((id) => given.delete(id))
+  }
+}
+function cut(content: StoryContent, wanted: readonly string[], asked: Questions, units: readonly Unit[], graphs: ReadonlyMap<string, readonly Edge[]>, hookTokens: (uses: readonly HookUse[], write: boolean) => string[], given: ReadonlySet<string>): Slice {
+  const slice: Slice = { tokens: new Set(), conditions: [], spent: new Set(), hooks: new Set(), given: new Set() }
   const { tokens } = slice
   const known = new Set<Condition>()
   const add = (id: string) => void tokens.add(id)
@@ -109,7 +122,7 @@ export function sliceOf(content: StoryContent, wanted: readonly string[], asked 
     if (known.has(c)) return
     known.add(c)
     slice.conditions.push(c)
-    for (const ref of refsOf(c)) tokensOf(content, ref).forEach(add)
+    for (const ref of refsOf(c)) if (!ref.owner) tokensOf(content, ref).forEach(add)
     // Events that are asked for without a name can come from anywhere.
     const text = JSON.stringify(c)
     if (text.includes('"entered"')) content.all('place').map((p) => p.id).forEach(add)
@@ -170,7 +183,7 @@ export function sliceOf(content: StoryContent, wanted: readonly string[], asked 
   for (let size = -1; size !== tokens.size + known.size + used.size + onTrack.size;) {
     size = tokens.size + known.size + used.size + onTrack.size
     for (const unit of units) {
-      if (used.has(unit) || ![...unit.writes].some((w) => tokens.has(w))) continue
+      if (used.has(unit) || ![...unit.writes].some((w) => tokens.has(w) && !given.has(w))) continue
       used.add(unit)
       unit.conditions.forEach(ask)
       unit.reads.forEach(add)
@@ -184,6 +197,7 @@ export function sliceOf(content: StoryContent, wanted: readonly string[], asked 
     // Whoever takes offence for others drags them in.
     for (const c of content.all('character')) if (tokens.has(c.id)) for (const g of c.groups) if (content.aggro(g)) content.members(g).filter((m) => kindOf(m) === 'character').forEach(add)
   }
+  slice.given = new Set([...given].filter((id) => tokens.has(id)))
   return slice
 }
 /** What a condition asks the log, in all its parts. */

@@ -41,7 +41,7 @@ Used in `when:`, `done:` and `expect:`. They only read. All of them see everythi
 | `any` | At least one part is met. | `{ any: [{ held: item.key }, { held: item.crowbar }] }` |
 | `none` | No part is met. | `{ none: [{ hostile: character.guard }] }` |
 | `count` | At least so many parts are met. | `{ count: [{ held: item.a }, { held: item.b }, { held: item.c }], at-least: 2 }` |
-| `state` | A declared or derived state. A flag needs nothing else. States of characters, factions and players need "of". | `{ state: state.rapport, of: speaker, at-least: 2 }` |
+| `state` | A declared or derived state. A flag needs nothing else. States of characters, factions and players need "of", those from one to another "toward" as well. "step" asks for a step on a number. | `{ state: state.rapport, of: speaker, step: friend }` |
 | `fact` | Something the game knows about a character, such as level or class. | `{ fact: level, of: main, at-least: 3 }` |
 | `held` | The player has it right now: carried, stored or worn. | `{ held: item.key }` |
 | `obtained` | The player has ever had it. A number asks for the most ever held of each at one time. | `{ obtained: group.keys, at-least: 2 }` |
@@ -55,9 +55,9 @@ Used in `when:`, `done:` and `expect:`. They only read. All of them see everythi
 | `since` | So much time has passed since something happened last, or since a state of the kind "time". | `{ since: { happened: entered, with: { place: place.crypt } }, at-least: { days: 3 } }` |
 | `happened` | Anything in the log. "before": the first time came before the first time of something else. | `{ happened: entered, with: { place: place.crypt }, before: { happened: entered, with: { place: place.tower } } }` |
 
-`state` and `fact` compare with `is` (one value or a list), `at-least`, `at-most` or `includes`. A flag needs none of them.
+`state` and `fact` compare with `is` (one value or a list), `at-least`, `at-most` or `includes`, and `state` also with `step`. A flag needs none of them.
 
-**Whose?** `of:` takes a character, a group, or one of `speaker`, `roller`, `main`, `anyone`, `everyone`, `owner`, `player`. `speaker` is the character of the player who talks, never the one they talk to; only dialogues, contributions and barks know it. `roller` is whoever rolled last in this conversation. `owner` exists only in derived states.
+**Whose?** `of:` takes a character, a group, or one of `speaker`, `roller`, `main`, `anyone`, `everyone`, `owner`, `player`. `speaker` is the character of the player who talks, never the one they talk to; only dialogues, contributions and barks know it. `roller` is whoever rolled last in this conversation. `owner` exists only in derived states. `toward:` says about whom it is, for states with `owner: pair`.
 
 ## Effects
 
@@ -66,7 +66,7 @@ Used in `effects:`. Inside of a conversation they are seen at once, and become r
 | Effect | Does | Example |
 |---|---|---|
 | `set` | Sets a state. A state of the kind "time" takes "now". | `{ set: state.gate-open, to: true }` |
-| `change` | Changes a number. It stays in its range. | `{ change: state.rapport, of: speaker, by: -1 }` |
+| `change` | Changes a number. It stays in its range. "toward" belongs to states from one to another: { change: state.approval, of: character.friend, toward: main, by: 5 }. | `{ change: state.rapport, of: speaker, by: -1 }` |
 | `add` | Puts something into a set. | `{ add: state.knows-secret, value: character.friend }` |
 | `remove` | Takes something out of a set. | `{ remove: state.knows-secret, value: character.friend }` |
 | `give` | The player gets an item. | `{ give: item.key }` |
@@ -112,6 +112,7 @@ What `happened:` and `since:` can ask for. `with:` compares fields; a group stan
 | `action` | action: text, outcome: text | A fight, a trade or the like is over. |
 | `quest` | quest: text, is: text, outcome: text | A quest changed its status. |
 | `objective` | objective: text, quest: text, is: text | An objective was done, or passed. |
+| `step` | state: text, of: text, toward: text, step: text, is: text | A number has reached a step, or left it: "is" says "reached" or "left". "toward" is only there for states from one to another. "state" has to be named. |
 | `barked` | bark: text, line: text, who: text | Somebody has said something in passing. "text" is what the player read. |
 | `reacted` | reaction: text | A reaction fired. |
 
@@ -120,11 +121,14 @@ What `happened:` and `since:` can ask for. `with:` compares fields; a group stan
 | Field | | Value | What it is |
 |---|---|---|---|
 | `name` |  | text | How the player's explanation calls it. |
-| `owner` | needed | world, party, faction, character, player | Who has it: one for the world or the party, or one per faction, character or player. |
+| `owner` | needed | world, party, faction, character, player, pair | Who has it: one for the world or the party, or one per faction, character or player, or one for each pair: what somebody has towards somebody else. |
 | `kind` |  | flag, number, stage, set, time | Normally "flag". |
 | `range` |  | [number, number] | Numbers stay inside. |
 | `values` |  | list of text | The stages of a stage, or everything a set may hold. |
 | `start` |  |  | What it is in the beginning. Without it: false, 0, the first stage, an empty set. |
+| `starts` |  | list of { of: text, toward: text, is } | For pairs that begin somewhere else. |
+| `steps` |  | list of { id: text, name: text, from: number, until: number } | Steps on a number: reached at `from`, kept until the value is back beyond `until`. `from` above `until` leads up, below it down. Conditions ask for them with `step`, and the event `step` tells when one is reached or left. |
+| `between` |  | text | What players read while the value is on none of its steps. |
 | `when` |  | condition | Makes it a derived state: always worked out, never stored. |
 | `secret` |  | yes or no | Players don't see that it matters. They read the hint instead. Normally false. |
 | `hint` |  | text | What players read in its place. Normally "Something is missing.". |
@@ -382,6 +386,7 @@ Who buys and sells. Terms go from the general to the particular, and the last wo
 | `{ enter: place.crypt }` | Enters a place |
 | `{ wait: { hours: 8 } }` | Lets time pass |
 | `{ report: some-event, with: { … } }` | An event of the game |
+| `{ given: state.rapport, of: character.ann, is: 2 }` | Puts a state where it is needed, without the deeds that lead there |
 | `{ reload: true }` | Saves and loads |
 | `{ expect: [ … ] }` | Conditions that must be met at this point |
 
