@@ -12,5 +12,6 @@ export { Workbench, type Bench, type BenchHands, type Side } from './workbench.t
 export { sheetOf, type SheetCell } from './sheet.ts'
 export { cuttable, dissolving, landGlow, landGlowFrom, swinging } from './shared.ts'
 export { isBehind, segmentsClose, Stage, type StageOptions } from './stage.ts'
+export { LEAST as LEAST_CALM } from './calm.ts'
 export { artOf, Pace, RUNGS, type Level, type Quality, type QualityChoice, type Rung } from './pace.ts'
 export * from './view.ts'

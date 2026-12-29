@@ -17,10 +17,13 @@ import { Guest, GUEST_LIGHTS, together } from './guest.ts'
 import { Labels } from './labels.ts'
 import type { PictureLook } from './looks.ts'
 import { SquareOverlay } from './overlays.ts'
+import { Calm } from './calm.ts'
+import { chipDone } from './chip.ts'
 import { artOf, Pace, type Level, type Quality, type QualityChoice } from './pace.ts'
 import { GroundPointer } from './pointer.ts'
 import { smoothWay } from './walk.ts'
 import { setOnAll } from './shared.ts'
+import { Slices, strips } from './slices.ts'
 import { upscale, type Small } from './upscale.ts'
 import type { ActorView, Cue, Hit, Mood, Overlays, Point2, Pose, SceneView, ThingKind, WallView } from './view.ts'
 
@@ -78,7 +81,16 @@ export class Stage {
   #fit = 1
   /** Pictures a second at most; 0 is no limit. */
   limit: number
+  /** A window or a conversation is open: half as many pictures as usual are enough. */
+  calm = false
+  #calm = new Calm()
   #drawnAt = -Infinity
+  #slices = new Slices()
+  /** The picture that is being drawn in slices. Whoever changes what a picture consists of sets it to null, and the rest is left out. */
+  #turn: object | null = null
+  #timed = false
+  /** Draws the scene itself, without what is done to the picture afterwards. `rows`: only this strip of it. */
+  #drawScene: (rows?: readonly [top: number, height: number], first?: boolean) => void = () => {}
   #scene = new Scene()
   #pipeline: RenderPipeline | null = null
   /** What belongs to the pipeline and holds memory of the graphics chip. three.js lets go of none of it by itself. */
@@ -123,6 +135,7 @@ export class Stage {
   #hovered: string | null = null
   #ray = new Raycaster()
   #size = new Vector2(1, 1)
+  #drawing = new Vector2(1, 1)
   #observer: ResizeObserver
   /** Somebody or something has left the scene since the last picture. */
   #left = false
@@ -191,6 +204,8 @@ export class Stage {
     renderer.toneMapping = ACESFilmicToneMapping
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = PCFShadowMap
+    // Time stands still while a picture is drawn in slices.
+    renderer.frameAutoUpdate = false
     if (getComputedStyle(element).position === 'static') element.style.position = 'relative'
     renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none'
     element.append(renderer.domElement, this.#labels.element)
@@ -214,6 +229,8 @@ export class Stage {
   }
   /** Milliseconds the program itself needs per picture, without the work of the graphics chip. */
   get effort(): number { return this.#effort }
+  /** In how many strips the scene is drawn. 1: in one go, because the chip is fast enough. */
+  get sliced(): number { return this.#slices.count }
   /** Panels over the picture: the camera centers on what is left free. */
   setCover(cover: Cover): void {
     this.#cover = cover
@@ -222,6 +239,7 @@ export class Stage {
   setQuality(choice: QualityChoice): void {
     this.#choice = choice
     this.#pace = new Pace(this.#autoFrom)
+    this.#calm.forget()
     this.#useQuality(choice === 'auto' ? this.#autoFrom : choice, 1)
   }
   /** FSR 1: the scene is drawn with fewer pixels and enlarged with sharp edges. */
@@ -296,6 +314,8 @@ export class Stage {
   setScene(view: SceneView): void {
     const fresh = !this.#view || this.#view.size[0] !== view.size[0] || this.#view.size[1] !== view.size[1]
     this.#view = structuredClone(view)
+    this.#turn = null
+    this.#slices.forget()
     const { mood } = view
     this.#remember()
     for (const child of [...this.#world.children]) disposeAll(child)
@@ -847,6 +867,7 @@ export class Stage {
     const target = new RenderTarget(width, height, { type: HalfFloatType, samples: 4 })
     const hidden = [...[...this.#actors.values()].map((actor) => actor.object), this.#effects, this.#sheets.object, this.#overlay.object, this.#pointer.object].filter((it) => it.visible)
     await this.#renderer.setAnimationLoop(null)
+    this.#turn = null
     try {
       for (const it of hidden) it.visible = false
       this.#aimSun(this.#sunny.whole)
@@ -882,6 +903,7 @@ export class Stage {
   }
   dispose(): void {
     this.#disposed = true
+    this.#turn = null
     for (const guest of [...this.#guests]) guest.leave()
     this.skip()
     void this.#renderer.setAnimationLoop(null)
@@ -1033,6 +1055,7 @@ export class Stage {
     return device?.features?.has('rg11b10ufloat-renderable') ? { internalFormat: 'rg11b10ufloat' } : {}
   }
   #letGo(): void {
+    this.#turn = null
     this.#pipeline?.dispose()
     this.#pipeline = null
     this.#small = null
@@ -1047,6 +1070,7 @@ export class Stage {
     // Asked for by its own name: with a format that has no alpha, three.js would drop the alpha before anything is blended.
     const picture = pass(this.#scene, camera, { samples: 4, ...(level.slim ? this.#slim : {}) } as never)
     this.#held.push(picture)
+    this.#drawScene = this.#byHand(picture)
     let corners: { resolutionScale: number } | null = null
     this.#setShare = (share) => {
       picture.setResolutionScale(share)
@@ -1086,6 +1110,26 @@ export class Stage {
     } else pipeline.outputNode = output
     this.#pipeline = pipeline
   }
+  /** Takes a pass out of the hands of three.js, which would draw it together with everything else. */
+  #byHand(picture: ReturnType<typeof pass>): (rows?: readonly [top: number, height: number], first?: boolean) => void {
+    const it = picture as unknown as { updateBefore(frame: unknown): void; setSize(width: number, height: number): void; renderTarget: RenderTarget; autoClear: boolean }
+    const draw = it.updateBefore.bind(it)
+    const size = it.setSize.bind(it)
+    let strip: readonly [top: number, height: number] | null = null
+    it.updateBefore = () => {}
+    it.setSize = (width, height) => {
+      size(width, height)
+      const { renderTarget: target } = it
+      target.scissorTest = strip !== null
+      if (strip) target.scissor.set(0, strip[0], target.width, strip[1])
+    }
+    return (rows, first = true) => {
+      strip = rows ?? null
+      // WebGL wipes only the strip, WebGPU always all of it.
+      it.autoClear = first || this.backend === 'WebGL 2'
+      draw({ renderer: this.#renderer })
+    }
+  }
   #paint(color: Node<'vec3'>, picture: ReturnType<typeof pass>, drawn: Node<'vec4'>, finish: (from: Node<'vec3'>) => Node<'vec3'>): Node<'vec3'> {
     if (!this.#look) return color
     type Texture = { sample(uv: Node<'vec2'>): Node<'vec4'> }
@@ -1103,6 +1147,8 @@ export class Stage {
     }
   }
   #resize(): void {
+    this.#turn = null
+    this.#slices.forget()
     const width = Math.max(1, this.element.clientWidth)
     const height = Math.max(1, this.element.clientHeight)
     this.#size.set(width, height)
@@ -1183,19 +1229,75 @@ export class Stage {
   }
   #frame(): void {
     const start = performance.now()
+    if (this.#turn) return
+    const half = this.calm ? this.#calm.limit : 0
+    const limit = this.limit > 0 && half > 0 ? Math.min(this.limit, half) : this.limit || half
     // A little early is in time: the screen asks at its own pace, and waiting for its next turn would halve the rate.
-    if (this.limit > 0 && start - this.#drawnAt < 1000 / this.limit - 4) return
+    if (limit > 0 && start - this.#drawnAt < 1000 / limit - 4) return
     this.#drawnAt = start
     this.#clock.update()
     // Without a picture nothing goes on: nobody would see it.
     if (this.#lost) return
     const raw = this.#clock.getDelta()
-    if (this.#choice === 'auto' && this.#pace.seen(raw, this.limit)) this.#useQuality(this.#pace.now.level, this.#pace.now.fit)
+    if (this.#choice === 'auto' && this.#pace.seen(raw, limit)) this.#useQuality(this.#pace.now.level, this.#pace.now.fit)
+    if (half === 0) this.#calm.seen(raw)
     const dt = Math.min(0.1, raw)
     this.#run('move', () => this.#move(dt, this.#clock.getElapsed()))
-    this.#run('draw', () => this.#draw(dt))
-    this.#frames++
+    this.#renderer.updateFrame()
+    const before = this.#renderer.info.render.calls
+    const finish = () => {
+      this.#finishPicture(dt)
+      this.#passes = this.#renderer.info.render.calls - before
+      this.#frames++
+    }
+    const count = this.#slices.next(this.calm)
+    if (count > 1) return void this.#inSlices(count, performance.now() - start, finish)
+    this.#run('draw', () => {
+      this.#drawScene()
+      finish()
+    })
     this.#effort += (performance.now() - start - this.#effort) * 0.1
+    this.#time(start, raw * 1000)
+  }
+  /** How long the chip needs for a picture that was drawn in one go. One is timed after the other. */
+  #time(start: number, since: number): void {
+    if (this.#timed) return
+    this.#timed = true
+    void chipDone(this.#renderer).then(() => {
+      this.#timed = false
+      // The chip may still have been busy with the picture before. Then the time between two of them says more.
+      if (!this.#turn) this.#slices.took(Math.min(since, performance.now() - start))
+    })
+  }
+  /** The scene strip by strip. Between two of them the chip is free for the interface. */
+  async #inSlices(count: number, moved: number, finish: () => void): Promise<void> {
+    const turn = (this.#turn = {})
+    const start = performance.now()
+    let effort = moved
+    const step = (work: () => void) => {
+      const from = performance.now()
+      this.#run('draw', work)
+      effort += performance.now() - from
+    }
+    try {
+      // Shadows and reflections are drawn with whatever is drawn first, so that is hardly a picture at all.
+      const all: (readonly [number, number])[] = [[0, 1], ...strips(Math.max(1, Math.floor(this.#renderer.getDrawingBufferSize(this.#drawing).y * (this.#small ? this.#share : 1))), count)]
+      let before = Promise.resolve()
+      for (const [i, rows] of all.entries()) {
+        step(() => this.#drawScene(rows, i === 0))
+        const done = chipDone(this.#renderer)
+        // One more lies ready, or the chip would stand idle in between. Not while a window is open.
+        await (this.calm ? done : before)
+        before = done
+        if (this.#turn !== turn) return
+      }
+      step(finish)
+      await chipDone(this.#renderer)
+      this.#effort += (effort - this.#effort) * 0.1
+      this.#slices.took(performance.now() - start)
+    } finally {
+      if (this.#turn === turn) this.#turn = null
+    }
   }
   #move(dt: number, now: number): void {
     for (const tween of [...this.#tweens]) {
@@ -1290,12 +1392,11 @@ export class Stage {
     if (shade.age % every === 0) this.#sun.shadow.needsUpdate = true
     if (lights.length > 0 && shade.age % every === 1 % every) lights[shade.lamp++ % lights.length]!.shadow.needsUpdate = true
   }
-  #draw(dt: number): void {
+  /** What is done to the picture of the scene, and what brings it onto the screen. */
+  #finishPicture(dt: number): void {
     this.#lens.near.value = this.camera.camera.near
     this.#lens.far.value = this.camera.camera.far
-    const before = this.#renderer.info.render.calls
     this.#pipeline?.render()
-    this.#passes = this.#renderer.info.render.calls - before
     const { active, marked } = this.#overlays
     this.#labels.update(dt, this.#actors.values(), this.camera.camera, this.#size.x, this.#size.y, new Set([this.#hovered, active, ...(marked ?? [])].filter((id) => id != null)))
   }

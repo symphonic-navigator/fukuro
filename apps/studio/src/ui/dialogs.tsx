@@ -1,5 +1,6 @@
 import license from 'virtual:rules-license'
 import { LOOK_CHOICES } from './code.tsx'
+import { LEAST_CALM } from '@fukuro/render'
 import { levelSummary, levelValues } from '@fukuro/crpg'
 import { content, type Studio } from '../studio.ts'
 import { useRef, useState, type SyntheticEvent } from 'react'
@@ -40,6 +41,7 @@ export function Settings({ studio, onClose, onHelp, onReports }: { studio: Studi
         <Field label="Picture"><Pick label="Picture quality" value={settings.quality} onPick={(v) => studio.set({ quality: v as typeof settings.quality })} options={[{ value: 'auto', label: `Automatic${settings.quality === 'auto' ? ` (now ${quality})` : ''}` }, { value: 'high', label: 'High' }, { value: 'medium', label: 'Medium' }, { value: 'low', label: 'Low' }, { value: 'frugal', label: 'Frugal, for tablets' }]} /></Field>
         <p className="text-dim">Low draws fewer pixels and has plainer rock and water and no lamp shadows. Frugal draws still fewer pixels and fewer lamps. Automatic makes the picture a little smaller when it stutters, and only then steps down. Drawn with {stage?.backend ?? 'nothing yet'}.</p>
         <Field label="Pace"><Pick label="Pictures per second at most" value={String(settings.limit)} onPick={(v) => studio.set({ limit: Number(v) })} options={LIMITS} /></Field>
+        <label className="flex items-start gap-3"><input id="calm" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.calm} onChange={(e) => studio.set({ calm: e.target.checked })} /><span>Half the pictures behind windows<br /><span className="text-dim">While a window or a conversation is open, the scene is drawn half as often as in the last minute, but at least {LEAST_CALM} times a second. The graphics chip has more time for the interface.</span></span></label>
         <Field label="Look"><Pick label="Look of the picture" value={settings.look} onPick={(look) => studio.set({ look })} options={[{ value: '', label: 'As the scene says' }, { value: 'none', label: 'Always the usual one' }, ...LOOK_CHOICES]} /></Field>
         <label className="flex items-start gap-3"><input id="upscale" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.upscale} onChange={(e) => studio.set({ upscale: e.target.checked })} /><span>Upscale with FSR 1<br /><span className="text-dim">Draws about half the pixels or fewer and enlarges them with sharp edges.</span></span></label>
         <label className="flex items-start gap-3"><input id="pace" type="checkbox" className="mt-1 size-5 accent-jade" checked={settings.showPace} onChange={(e) => studio.set({ showPace: e.target.checked })} /><span>Show pictures per second<br /><span className="text-dim">With the pixels drawn, the graphics interface and the time the program needs.</span></span></label>

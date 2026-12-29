@@ -1,5 +1,5 @@
 // Counts what the graphics chip is asked to do in each scene, and whether anything stays behind when scenes change.
-//   pnpm measure [scenes|all] [--quality=medium] [--passes] [--draw=<folder for pictures>] [--leaks]
+//   pnpm measure [scenes|all] [--quality=medium] [--passes] [--draw=<folder for pictures>] [--leaks] [--answer]
 // Times on a machine without a graphics chip say nothing about one that has it. Counts do.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -77,7 +77,8 @@ await new Promise((done) => server.once('listening', done))
 const chrome = await browser()
 const page = await chrome.newPage({ viewport: { width: 1280, height: 720 } })
 page.on('pageerror', (error) => console.error('Error in the page:', error.message))
-await page.addInitScript(counter(pictures !== undefined))
+const answer = args.includes('--answer')
+if (!answer) await page.addInitScript(counter(pictures !== undefined))
 await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?gl`)
 await page.waitForFunction('globalThis.studio?.stage', null, { timeout: 120_000 })
 await page.evaluate(`studio.set({ quality: ${JSON.stringify(quality)}, volume: 0, upscale: true })`)
@@ -86,7 +87,32 @@ const scenes = named === 'all' ? known : named.split(',')
 for (const scene of scenes) if (!known.includes(scene)) stop(`There is no scene "${scene}". There are: ${known.join(', ')}.`)
 
 let failed = false
-if (args.includes('--leaks')) {
+/** Presses a key a few times, and asks the browser how long it took until the interface had answered on the screen. */
+const ANSWER = `(async () => {
+  const [times, wait] = [[], (ms) => new Promise((done) => setTimeout(done, ms))]
+  const from = [studio.stage.frames, performance.now()]
+  for (let i = 0; i < 8; i++) {
+    await wait(300 + i * 13)
+    const at = performance.now()
+    const spot = document.body.appendChild(Object.assign(document.createElement('i'), { textContent: i, style: 'position:fixed;left:0;top:0;z-index:99' }))
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    times.push(performance.now() - at)
+    spot.remove()
+  }
+  const pace = (studio.stage.frames - from[0]) * 1000 / (performance.now() - from[1])
+  return { middle: times.sort((a, b) => a - b)[4], longest: times.at(-1), pace, slices: studio.stage.sliced }
+})()`
+const WINDOW = `document.body.append(Object.assign(document.createElement('i'), { role: 'dialog', id: 'measured' }))`
+if (answer) for (const scene of scenes) {
+  await page.evaluate(open(scene))
+  for (const window of [false, true]) {
+    await page.evaluate(window ? WINDOW : `document.getElementById('measured')?.remove()`)
+    await page.waitForTimeout(3000)
+    const it = await page.evaluate<{ middle: number; longest: number; pace: number; slices: number }>(ANSWER)
+    console.log(`${scene.padEnd(22)} ${quality}, ${window ? 'behind a window' : 'nothing open   '}: the interface answers in ${it.middle.toFixed(0)} ms, at most ${it.longest.toFixed(0)}; ${it.pace.toFixed(1)} pictures a second, each in ${it.slices} ${it.slices === 1 ? 'piece' : 'slices'}`)
+  }
+  await page.evaluate(`document.getElementById('measured')?.remove()`)
+} else if (args.includes('--leaks')) {
   const alive = () => page.evaluate<Record<string, number>>('({ ...__count.alive })')
   const round = async () => { for (const scene of scenes) (await page.evaluate(open(scene)), await page.waitForTimeout(300)) }
   await round()

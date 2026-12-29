@@ -42,6 +42,7 @@ export function Options(all: Shown & { onReports: () => void }) {
             <Choice data-first="" name="Size of the interface" aria-valuenow={Math.round(settings.size * 100)} value={`${Math.round(settings.size * 100)} %`} data-least={settings.size <= SIZES[0]! || undefined} data-most={settings.size >= SIZES.at(-1)! || undefined} note="Everything grows with it, letters and frames." turn={(by) => studio.set({ size: stepIn(SIZES, settings.size, by) })} />
             {one('quality', 'Quality', [['auto', `Automatic${settings.quality === 'auto' ? ` (now ${quality})` : ''}`], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low'], ['frugal', 'Frugal, for tablets']], 'Automatic makes the picture a little smaller when it stutters, and only then steps down.')}
             {one('limit', 'Pictures per second', LIMITS.map(({ value, label }) => [Number(value), label] as const), 'Fewer keep a laptop quiet and a battery full.')}
+            {flag('calm', 'Half as many behind windows', 'While a window or a conversation is open. The interface answers faster.')}
             {flag('upscale', 'Upscale with FSR', 'Draws about half the pixels and enlarges them with sharp edges. Much faster.')}
             {full && <Choice name="Full screen" value={full.on ? 'Yes' : 'No'} turn={full.turn} />}
             {flag('showPace', 'Show pictures per second', `Drawn with ${stage?.backend ?? 'nothing yet'}.`)}
