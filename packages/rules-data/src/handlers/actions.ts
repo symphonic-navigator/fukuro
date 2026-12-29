@@ -82,7 +82,7 @@ export const ACTIONS: ActionHandler<any>[] = [
       for (const instance of spells) {
         const dc = 11 + Number(instance.state['casterLevel'])
         const success = roll.natural + bonus >= dc
-        ctx.log({ type: 'check', actor: ctx.self, target, check: `dispel ${ctx.content.feature(instance.feature).name}`, natural: roll.natural, bonus, total: roll.natural + bonus, dc, success, parts: [], faces: facesOf({ goal: dc, bonus, one: false, twenty: false }) })
+        ctx.log({ type: 'check', actor: ctx.self, target, check: `dispel ${ctx.content.feature(instance.feature).name}`, natural: roll.natural, bonus, total: roll.natural + bonus, dc, success, parts: [{ value: bonus - roll.bonus, type: 'untyped', label: 'caster level', source: 'level', counts: true }], faces: facesOf({ goal: dc, bonus, one: false, twenty: false }) })
         if (success) return ctx.removeInstance(instance.id, 'dispelled')
       }
     },

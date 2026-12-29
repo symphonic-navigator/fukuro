@@ -3,7 +3,7 @@ import {
   SEQUENCE_OUTCOME, beginsAt, sameAround, INJURED, breakageOf, strongest, act, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
-  partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, throwsOf, type Ability,
+  partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, tells, throwsOf, type Ability,
   isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
@@ -32,6 +32,8 @@ export interface TaleScreen {
   setActors(views: ActorView[]): void
   play(steps: Cue[][]): Promise<void>
   roll(throws: Throw[]): Promise<void>
+  /** Shows throws that decide nothing, such as damage, and holds nothing up. */
+  tell?(throws: Throw[]): void
   skip(): void
   /** Where everybody is at this moment. */
   pose(poses: Pose[]): void
@@ -770,7 +772,8 @@ export class Tale {
   async #tellDeed(events: GameEvent[], world: World, shown: GameState): Promise<void> {
     const { screen, content, changed } = this.#o
     // The dice fall before anybody knows what came of it.
-    const throws = events.flatMap((e) => throwsOf(e, shown, content))
+    const all = events.flatMap((e) => throwsOf(e, shown, content))
+    const throws = all.filter((t) => !tells(t))
     if (throws.length > 0) {
       this.busy = true
       changed()
@@ -782,6 +785,7 @@ export class Tale {
     this.session.put(world.game, events)
     screen.setStates(statesShown(world, this.scene))
     changed()
+    screen.tell?.(all.filter(tells))
     await screen.play(cuesFor(events, shown, content))
     if (!this.#closed && !this.fighting) screen.setActors(this.#views(this.people))
   }
@@ -1605,14 +1609,18 @@ export class Tale {
     if (!who || typeof event['natural'] !== 'number') return null
     const [natural, bonus, goal, good] = [event['natural'], Number(event['bonus']), Number(event['dc']), event['success'] === true]
     const word = good ? 'Success' : 'Failure'
-    return { who, target: null, kind: 'check', title: this.skillName(String(event['skill'])), natural, bonus, goal, against: 'DC', faces: facesOf({ goal, bonus, ...extremes(this.#checkOf(String(event['check']))) }), good, word: event['critical'] ? `Critical ${word.toLowerCase()}` : word }
+    return { who, target: null, kind: 'check', what: 'Skill check', title: this.skillName(String(event['skill'])), natural, bonus, parts: this.#partsBehind(event, bonus), total: natural + bonus, goal, against: 'DC', faces: facesOf({ goal, bonus, ...extremes(this.#checkOf(String(event['check']))) }), good, word: event['critical'] ? `Critical ${word.toLowerCase()}` : word }
   }
-  /** The same roll for the log, with all its bonuses. */
-  #lineOf(event: StoryEvent, { who, title, natural, bonus, goal, good }: Throw): Omit<LogLine, 'seq'> {
+  /** What the bonus of a roll is made of. */
+  #partsBehind(event: StoryEvent, bonus: number): Total['parts'] {
     const home = this.#checkOf(String(event['check']))
     const known = home && this.#partsOf(home, String(event['roller']), this.#helps)
     // What has helped once is gone by now, so the parts are only told if they still come to the same.
-    const parts = known?.total === bonus ? known.parts : [{ label: 'bonuses', type: 'untyped' as const, value: bonus, source: '', counts: true }]
+    return known?.total === bonus ? known.parts.filter((p) => p.counts && p.value !== 0) : [{ label: 'bonuses', type: 'untyped' as const, value: bonus, source: '', counts: true }]
+  }
+  /** The same roll for the log, with all its bonuses. */
+  #lineOf(event: StoryEvent, { who, title, natural, bonus, parts, good }: Throw): Omit<LogLine, 'seq'> {
+    const goal = Number(event['dc'])
     const short = `${this.nameOf(who)}: ${title} ${good ? 'succeeds' : 'fails'}`
     return { tone: good ? 'good' : 'bad', short, text: `${short} (${natural} ${bonus < 0 ? '−' : '+'}${Math.abs(bonus)} = ${natural + bonus} vs ${goal}).`, roll: { natural, total: natural + bonus, goal, against: 'DC', good }, details: [{ title: `${title} ${bonus < 0 ? '−' : '+'}${Math.abs(bonus)}`, parts, die: natural, total: natural + bonus }] }
   }

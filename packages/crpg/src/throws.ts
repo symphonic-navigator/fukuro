@@ -1,48 +1,98 @@
 // Rolls of the d20 as something to look at: what was thrown, what it had to beat, and what every face was worth.
-import { checkKind, facesOf, type Content, type CountedPart, type Faces, type GameEvent, type GameState, type Roll } from '@fukuro/rules'
-import { SAVE_NAMES } from './log.ts'
+import { ABILITY_NAMES, checkKind, facesOf, type Content, type CountedPart, type Faces, type GameEvent, type GameState, type Roll, type RollUse } from '@fukuro/rules'
+import { CHECKS, damageRows, rollRows, SAVE_NAMES, ROLL_USES, wholeParts, workRows } from './log.ts'
 
 export interface Throw {
   who: string
   /** At whom it is aimed, if at anybody. */
   target: string | null
-  kind: 'attack' | 'confirm' | 'save' | 'check'
+  /** "veil": whether a target that is hard to see is found. "damage" and "roll" decide nothing, they say how much. */
+  kind: 'attack' | 'confirm' | 'veil' | 'save' | 'check' | 'damage' | 'roll'
+  /** What kind of roll it is: "Attack roll", "Fortitude save", "Damage roll". */
+  what: string
+  /** With what, against what or what for: "Longsword", "against Adder Poison". */
   title: string
+  /** What else one has to know: "It is still at work. A success ends it." */
+  note?: string
+  /** What the die shows. Several dice: their sum. */
   natural: number
   bonus: number
-  goal: number
+  /** What was added to the die, piece by piece. Together it is the bonus. For damage the dice are among the parts, and everything together is the total. */
+  parts: CountedPart[]
+  total: number
+  /** Null: there was nothing to reach. */
+  goal: number | null
   /** What kind of number the goal is. */
   against: string
+  /** One letter for each side of a d20. Empty: it was another die. */
   faces: Faces
   good: boolean
   /** The outcome in a word or two. */
   word: string
 }
-const OUTCOMES = { hit: 'Hit', critical: 'Hit', miss: 'Miss', concealed: 'Hits only shadow', negated: 'Turned aside' }
+const OUTCOMES = { hit: 'Hit', critical: 'Hit', miss: 'Miss', concealed: 'Hit, if it is there', negated: 'Turned aside' }
+/** Throws that decide whether something works. The others say how much it does, or belong to one that decides. */
+export const decides = (one: Throw): boolean => one.kind === 'attack' || one.kind === 'save' || one.kind === 'check'
+/** Says how much something does, and decides nothing. */
+export const tells = (one: Throw): boolean => one.kind === 'damage' || one.kind === 'roll'
+const sum = (parts: readonly CountedPart[]): number => parts.reduce((all, p) => all + p.value, 0)
+/** Dice that say how much: no goal, no sides to paint. */
+const amount = (it: Pick<Throw, 'who' | 'target' | 'kind' | 'what' | 'title' | 'word'>, parts: CountedPart[], total = sum(parts), note?: string): Throw => ({ ...it, natural: total, bonus: 0, parts, total, goal: null, against: '', faces: '', good: true, ...(note ? { note } : {}) })
+/** What a sum of dice counts. */
+const WORDS: Partial<Record<RollUse, string>> = { damage: ' damage', healing: ' healed', 'ability-damage': ' lost', duration: ' rounds' }
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** The throws behind an event, in the order they fell. None if nothing was rolled. */
 export function throwsOf(event: GameEvent, state: GameState, content: Content): Throw[] {
+  const there = (id: string | undefined): string | null => (id !== undefined && state.creatures[id] ? id : null)
   if (event.type === 'attack') {
-    const { attacker: who, target, confirm, ac: goal } = event
+    const { attacker: who, target, confirm, veil, ac: goal, natural, bonus, total, label: title } = event
     const against = event.touch ? 'touch AC' : 'AC'
-    const first: Throw = { who, target, kind: 'attack', title: event.label, natural: event.natural, bonus: event.bonus, goal, against, faces: event.faces, good: event.outcome !== 'miss' && event.outcome !== 'concealed' && event.outcome !== 'negated', word: OUTCOMES[event.outcome] }
-    if (!confirm) return [event.outcome === 'critical' ? { ...first, word: 'Critical hit' } : first]
-    const bonus = confirm.total - confirm.natural
-    // A face that works here makes the hit a critical one.
-    const faces = facesOf({ goal, bonus, threat: 1 })
-    const good = faces[confirm.natural - 1] === 'c'
-    return [{ ...first, word: 'Critical?' }, { who, target, kind: 'confirm', title: 'To confirm', natural: confirm.natural, bonus, goal, against, faces, good, word: good ? 'Critical hit' : 'Only a hit' }]
+    const good = event.outcome === 'hit' || event.outcome === 'critical'
+    const first: Throw = { who, target, kind: 'attack', what: event.opportunity ? 'Attack of opportunity' : 'Attack roll', title, natural, bonus, parts: wholeParts(event.parts, bonus), total, goal, against, faces: event.faces, good, word: confirm ? 'Critical?' : event.outcome === 'critical' ? 'Critical hit' : OUTCOMES[event.outcome] }
+    const throws = [first]
+    if (veil) {
+      const found = veil.rolled > veil.chance
+      throws.push({ who, target, kind: 'veil', what: 'Miss chance', title: `${veil.chance}%, the target is hard to see`, natural: veil.rolled, bonus: 0, parts: [], total: veil.rolled, goal: veil.chance + 1, against: 'at least', faces: '', good: found, word: found ? 'Found' : 'Hits only shadow' })
+    }
+    if (confirm) {
+      // A face that works here makes the hit a critical one.
+      const faces = facesOf({ goal, bonus: confirm.bonus, threat: 1 })
+      const critical = faces[confirm.natural - 1] === 'c'
+      throws.push({ who, target, kind: 'confirm', what: 'Critical hit?', title: `${title}, second roll to confirm`, natural: confirm.natural, bonus: confirm.bonus, parts: wholeParts(confirm.parts, confirm.bonus), total: confirm.total, goal, against, faces, good: critical, word: critical ? 'Critical hit' : 'Only a hit' })
+    }
+    return throws
   }
   if (event.type === 'smashed') {
-    const { who, natural, bonus, ac: goal, faces, hit: good, label, name } = event
-    return [{ who, target: null, kind: 'attack', title: `${label}: ${name}`, natural, bonus, goal, against: 'AC', faces, good, word: good ? 'Hit' : 'Miss' }]
+    const { who, natural, bonus, total, ac: goal, faces, hit: good, label, name, work } = event
+    const title = `${label}: ${name}`
+    return [
+      { who, target: null, kind: 'attack', what: 'Attack roll', title, natural, bonus, parts: wholeParts(event.parts, bonus), total, goal, against: 'AC', faces, good, word: good ? 'Hit' : 'Miss' },
+      ...(work ? [amount({ who, target: null, kind: 'damage', what: 'Damage roll', title, word: `${event.amount} damage` }, wholeParts(workRows(label, work, 0), sum(workRows(label, work, 0).filter((p) => p.counts))), undefined, 'What the thing is made of holds some of it off.')] : []),
+    ]
   }
   if (event.type === 'save' && event.natural > 0) {
-    return [{ who: event.saver, target: null, kind: 'save', title: `${SAVE_NAMES[event.save] ?? event.save} save`, natural: event.natural, bonus: event.bonus, goal: event.dc, against: 'DC', faces: event.faces, good: event.success, word: event.success ? 'Resisted' : 'Failed' }]
+    const { saver: who, natural, bonus, total, dc: goal, faces, success: good } = event
+    return [{ who, target: null, kind: 'save', what: `${SAVE_NAMES[event.save] ?? event.save} save`, title: `against ${event.against}`, ...(event.ends ? { note: 'It is still at work. A success ends it.' } : {}), natural, bonus, parts: wholeParts(event.parts, bonus), total, goal, against: 'DC', faces, good, word: good ? 'Resisted' : 'Failed' }]
   }
   if (event.type === 'check' && event.natural > 0) {
-    const named = checkKind(content, event.check)?.name ?? event.check
-    return [{ who: event.actor, target: event.target && state.creatures[event.target] ? event.target : null, kind: 'check', title: named.charAt(0).toUpperCase() + named.slice(1), natural: event.natural, bonus: event.total - event.natural, goal: event.dc, against: 'DC', faces: event.faces, good: event.success, word: event.success ? 'Success' : 'Failure' }]
+    const { actor: who, natural, bonus, total, dc: goal, faces, success: good } = event
+    const kind = checkKind(content, event.check)
+    const plain = CHECKS[event.check]
+    return [{ who, target: there(event.target), kind: 'check', what: kind ? kind.skill ? 'Skill check' : 'Ability check' : plain?.what ?? 'Check', title: capital(kind?.name ?? plain?.why ?? event.check), natural, bonus: total - natural, parts: wholeParts(event.parts, total - natural), total, goal, against: 'DC', faces, good, word: good ? 'Success' : 'Failure' }]
+  }
+  if (event.type === 'roll') {
+    const parts = rollRows(event)
+    const chance = event.use === 'chance'
+    return [amount({ who: event.roller, target: null, kind: 'roll', what: ROLL_USES[event.use], title: capital(event.purpose), word: chance ? String(event.total) : event.ability ? `${event.total} ${capital(ABILITY_NAMES[event.ability])} lost` : `${event.total}${WORDS[event.use] ?? ''}` }, parts, event.total, event.note && `${event.note} chance that it goes wrong`)]
+  }
+  if (event.type === 'damage') {
+    // Plain damage that has just been rolled needs no second telling.
+    const rows = event.parts.flatMap(damageRows).filter((p) => p.counts && p.value !== 0)
+    if (rows.length < 2 && !event.parts.some((p) => p.work)) return []
+    const parts = wholeParts(rows, event.amount)
+    const label = [...new Set(event.parts.map((p) => p.label))].join(', ')
+    return [amount({ who: event.source, target: there(event.target), kind: 'damage', what: event.parts.some((p) => p.work) ? event.critical ? 'Damage roll, critical' : 'Damage roll' : 'Damage', title: label, word: `${event.amount} damage` }, parts, event.amount, event.eased ? 'Changed by the difficulty.' : undefined)]
   }
   return []
 }

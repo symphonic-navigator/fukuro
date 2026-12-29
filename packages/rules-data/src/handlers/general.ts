@@ -133,7 +133,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     run(ctx, event) {
       if ('feature' in event && event.feature !== ctx.feature.id) return
       const { key, dice, bonus, max } = ctx.params
-      ctx.instance.state[key] = Math.min(max, ctx.roll(dice, ctx.self, ctx.feature.name) + ctx.value(bonus))
+      ctx.instance.state[key] = Math.min(max, ctx.roll(dice, ctx.self, ctx.feature.name, 1, { bonus: ctx.value(bonus) }))
       ctx.touch()
     },
   }),
@@ -141,7 +141,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     name: 'hurt-bearer', on: HAPPENINGS, doc: 'The bearer loses hit points, past all resistances.', params: z.strictObject({ dice: z.string().optional(), amount: Amount.default(0) }),
     run(ctx) {
       const { dice, amount } = ctx.params
-      const total = (dice ? ctx.roll(dice, ctx.self, ctx.feature.name) : 0) + ctx.value(amount)
+      const total = dice ? ctx.roll(dice, ctx.self, ctx.feature.name, 1, { use: 'damage', bonus: ctx.value(amount) }) : ctx.value(amount)
       if (total > 0) ctx.damage({ target: ctx.self, source: ctx.self, parts: [{ amount: total, type: 'untyped', label: ctx.feature.name }], tags: ['self'] })
     },
   }),
@@ -150,7 +150,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     params: z.strictObject({ save: z.enum(['fort', 'ref', 'will']), dc: Amount, tags: z.array(z.string()).default([]), 'costs-turn': z.boolean().default(false) }),
     run(ctx) {
       const { save, dc, tags } = ctx.params
-      if (!ctx.save(ctx.self, save, ctx.value(dc), { source: ctx.instance.source, against: ctx.feature.name, tags: [...ctx.feature.tags, ...tags] })) return
+      if (!ctx.save(ctx.self, save, ctx.value(dc), { source: ctx.instance.source, against: ctx.feature.name, tags: [...ctx.feature.tags, ...tags], ends: true })) return
       const turn = ctx.state.encounter?.turns[ctx.self]
       if (turn && ctx.params['costs-turn']) Object.assign(turn, { standard: 0, move: 0 })
       ctx.removeInstance(ctx.instance.id, 'shaken off')
@@ -162,7 +162,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
       const { ability, dice, kills } = ctx.params
       const { target } = event
       if (ctx.creature(target).dead) return
-      ctx.abilityDamage(target, ability, ctx.roll(dice, ctx.self, ctx.feature.name), ctx.self)
+      ctx.abilityDamage(target, ability, ctx.roll(dice, ctx.self, ctx.feature.name, 1, { use: 'ability-damage', ability }), ctx.self)
       if (kills && ctx.creature(target).scores[ability] !== null && ctx.stat(target, `score.${ability}`).total <= 0) ctx.kill(target, ctx.self)
     },
   }),
@@ -174,8 +174,8 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
       const { ability, dice, first } = ctx.params
       if (first !== ('feature' in event) || ('feature' in event && event.feature !== ctx.feature.id)) return
       const { source } = ctx.instance
-      if (!first && ctx.save(ctx.self, 'fort', Number(ctx.instance.state['dc'] ?? 10), { source, against: ctx.feature.name, tags: ctx.feature.tags })) return ctx.removeInstance(ctx.instance.id, 'overcome')
-      ctx.abilityDamage(ctx.self, ability, ctx.roll(dice, source, ctx.feature.name), source)
+      if (!first && ctx.save(ctx.self, 'fort', Number(ctx.instance.state['dc'] ?? 10), { source, against: ctx.feature.name, tags: ctx.feature.tags, ends: true })) return ctx.removeInstance(ctx.instance.id, 'overcome')
+      ctx.abilityDamage(ctx.self, ability, ctx.roll(dice, source, ctx.feature.name, 1, { use: 'ability-damage', ability }), source)
     },
   }),
   defineHandler({
@@ -185,7 +185,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
       const { label, hits, dice, bonus } = ctx.params
       for (const target of new Set(event.hits.map((h) => h.target))) {
         if (event.hits.filter((h) => h.target === target && h.label === label).length < hits || ctx.creature(target).dead) continue
-        ctx.damage({ target, source: ctx.self, parts: [{ amount: ctx.roll(dice, ctx.self, ctx.feature.name) + ctx.value(bonus), type: 'slashing', label: ctx.feature.name }] })
+        ctx.damage({ target, source: ctx.self, parts: [{ amount: ctx.roll(dice, ctx.self, ctx.feature.name, 1, { use: 'damage', bonus: ctx.value(bonus) }), type: 'slashing', label: ctx.feature.name }] })
       }
     },
   }),
@@ -208,7 +208,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     run(ctx, event) {
       const { dice, times, bonus, type, precision, critical } = ctx.params
       if ((critical && !event.critical) || event.parts.length === 0) return
-      const amount = (dice ? ctx.roll(dice, ctx.self, ctx.feature.name, ctx.value(times)) : 0) + ctx.value(bonus)
+      const amount = dice ? ctx.roll(dice, ctx.self, ctx.feature.name, ctx.value(times), { use: 'damage', bonus: ctx.value(bonus) }) : ctx.value(bonus)
       const kind = type === 'weapon' ? event.parts[0]!.type : (type as typeof event.parts[0]['type'])
       if (amount > 0) event.parts.push({ amount, type: kind, label: ctx.feature.name, ...(precision ? { precision } : {}) })
     },
@@ -228,7 +228,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
       if (tags.some((tag) => ctx.rule(target, `immune.${tag}`))) return ctx.log({ type: 'immune', target, to: name })
       const dc = save ? ctx.value(save.dc) : 0
       if (save && ctx.save(target, save.type, dc, { source: ctx.self, against: ctx.feature.name, tags })) return
-      const duration = rounds ? { rounds: ctx.roll(rounds, ctx.self, name) } : ctx.params.duration
+      const duration = rounds ? { rounds: ctx.roll(rounds, ctx.self, name, 1, { use: 'duration' }) } : ctx.params.duration
       ctx.applyFeature(target, feature, { source: ctx.self, duration, state: { dc, ...Object.fromEntries(Object.entries(state).map(([key, value]) => [key, ctx.value(value)])) } })
     },
   }),

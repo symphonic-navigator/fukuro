@@ -15,7 +15,7 @@ export const CREATURES: AnyHandler[] = [
       const { uses, dice } = ctx.params
       if (ctx.usesLeft(ctx.self, uses) > 0) return
       const { state } = ctx.instance
-      const wait = Number(state['wait'] ?? 0) || ctx.roll(dice, ctx.self, ctx.feature.name)
+      const wait = Number(state['wait'] ?? 0) || ctx.roll(dice, ctx.self, ctx.feature.name, 1, { use: 'duration' })
       state['wait'] = wait - 1
       ctx.touch()
       if (wait <= 1) ctx.gain(ctx.self, uses)
@@ -53,7 +53,7 @@ export const CREATURES: AnyHandler[] = [
       if (tags.some((tag) => ctx.rule(source, `immune.${tag}`))) return ctx.log({ type: 'immune', target: source, to: name })
       const dc = save ? ctx.value(save.dc) : 0
       if (save && ctx.save(source, save.type, dc, { source: ctx.self, against: ctx.feature.name, tags })) return
-      const duration = rounds ? { rounds: ctx.roll(rounds, ctx.self, name) } : ctx.params.duration
+      const duration = rounds ? { rounds: ctx.roll(rounds, ctx.self, name, 1, { use: 'duration' }) } : ctx.params.duration
       ctx.applyFeature(source, feature, { source: ctx.self, duration, state: { dc, ...Object.fromEntries(Object.entries(state).map(([key, value]) => [key, ctx.value(value)])) } })
     },
   }),
@@ -72,7 +72,7 @@ export const CREATURES: AnyHandler[] = [
           continue
         }
         const half = save !== undefined && ctx.save(id, save, ctx.value(dc), { source: ctx.self, against: ctx.feature.name })
-        const amount = ctx.roll(dice, ctx.self, ctx.feature.name, marks)
+        const amount = ctx.roll(dice, ctx.self, ctx.feature.name, marks, { use: 'damage' })
         ctx.removeFeature(id, feature, 'called in')
         ctx.damage({ target: id, source: ctx.self, parts: [{ amount, type: type as 'untyped', label: ctx.feature.name }], half })
       }
@@ -84,7 +84,7 @@ export const CREATURES: AnyHandler[] = [
     params: z.strictObject({ sides: Amount, type: z.string() }),
     run(ctx) {
       const { sides, type } = ctx.params
-      const amount = ctx.roll(`1d${ctx.value(sides)}`, ctx.instance.source, ctx.feature.name)
+      const amount = ctx.roll(`1d${ctx.value(sides)}`, ctx.instance.source, ctx.feature.name, 1, { use: 'damage' })
       ctx.damage({ target: ctx.self, source: ctx.instance.source, parts: [{ amount, type: type as 'fire', label: ctx.feature.name }] })
     },
   }),
@@ -93,7 +93,7 @@ export const CREATURES: AnyHandler[] = [
     run(ctx) {
       const { feature, save } = ctx.params
       const { state, source } = ctx.instanceOf(feature, ctx.self)
-      if (ctx.save(ctx.self, save, Number(state['dc'] ?? 10), { source, against: ctx.content.feature(feature).name, tags: ctx.content.feature(feature).tags })) ctx.removeFeature(ctx.self, feature, 'shaken off')
+      if (ctx.save(ctx.self, save, Number(state['dc'] ?? 10), { source, against: ctx.content.feature(feature).name, tags: ctx.content.feature(feature).tags, ends: true })) ctx.removeFeature(ctx.self, feature, 'shaken off')
     },
   }),
 ]

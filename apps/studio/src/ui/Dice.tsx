@@ -35,36 +35,66 @@ export function CoatedDie({ coats, chance, certain = false }: { coats: Coat[]; /
   )
 }
 
-/** Where the die comes to lie: beside whom it is about, but never under the panels. */
-function placeFor(studio: Studio, die: Falling, lane: number): { x: number; y: number; from: { x: number; y: number }; size: number } {
-  const [w, h] = [uiWidth(), uiHeight()]
+/** How wide a slip is, and about how high. */
+const SLIP = { width: 330, height: 112 }
+/** Below the order of turns. */
+const TOP = 160
+/** Where the die comes to lie: beside whom it is about, but never under the panels. The slips lie on its far side, or at the top where the window is narrow. */
+function placeFor(studio: Studio, die: Falling, lane: number) {
+  // The log beside the table takes its part of it.
+  const [w, h] = [uiWidth() - (studio.side !== null && uiWidth() >= 900 ? 28 * unitSize() : 0), uiHeight()]
   const size = Math.round(Math.max(92, Math.min(150, Math.min(w, h) * 0.17)))
+  const narrow = w < 2.2 * size + 1.5 * SLIP.width
   const seen = studio.stage?.screen(die.target ?? die.who)
   const about = seen ? { x: toUi(seen.x), y: toUi(seen.y) } : { x: w / 2, y: h * 0.4 }
   // Several at once lie on both sides, then in rows.
   const left = (about.x > w * 0.6 ? -1 : 1) * (lane % 2 ? -1 : 1)
-  const x = Math.max(size, Math.min(w - size, about.x + left * size * 1.25))
-  const y = Math.max(size * 1.3 + 40, Math.min(h - 270 - size * 0.6, about.y + (Math.floor(lane / 2) * 1.35 - 0.35) * size))
+  const beyond = narrow ? size : size * 0.6 + SLIP.width + 12
+  const x = Math.max(left < 0 ? beyond : size, Math.min(w - (left > 0 ? beyond : size), about.x + left * size * 1.25))
+  const y = Math.max(narrow ? TOP + SLIP.height + size * 0.6 : size * 0.6 + 60, Math.min(h - 270 - size * 0.6, about.y + (Math.floor(lane / 2) * 1.35 - 0.35) * size))
   // My dice come from my hand at the lower edge, those of the others from beyond the table.
   const mine = studio.session?.snapshot.shown.creatures[die.who]?.side === 'heroes'
-  return { x, y, size, from: { x: (w / 2 - x) * 0.7 - left * 120, y: mine ? h - y + size : -y - size } }
+  return { x, y, w, h, size, left, narrow, from: { x: (w / 2 - x) * 0.7 - left * 120, y: mine ? h - y + size : -y - size } }
 }
 export function DiceTray({ studio }: { studio: Studio }) {
-  return studio.tray.dice.map((die, lane) => <OneDie key={die.id} studio={studio} die={die} lane={lane} />)
+  return studio.tray.lanes.map((throws, lane) => {
+    // What follows from a die lies beside it. The next d20 has a place of its own.
+    const last = throws.findLast((t) => t.faces !== '')
+    return <Lane key={last?.id ?? `told-${lane}`} studio={studio} throws={throws} die={last ?? null} lane={lane} />
+  })
 }
-function OneDie({ studio, die, lane }: { studio: Studio; die: Falling; lane: number }) {
+function Lane({ studio, throws, die, lane }: { studio: Studio; throws: readonly Falling[]; die: Falling | null; lane: number }) {
   // The camera may move on; the die stays where it fell.
-  const { x, y, size, from } = useRef(placeFor(studio, die, lane)).current
+  const { x, y, w, h, size, left, narrow, from } = useRef(placeFor(studio, die ?? throws[0]!, lane)).current
   const names = studio.session!.snapshot.shown.creatures
-  const great = die.natural === 20 && die.good
-  const total = die.natural + die.bonus
+  // Three slips are higher than the die. They may not leave the table.
+  const half = (throws.length * SLIP.height) / 2
+  const middle = Math.max(half + 50, Math.min(h - 200 - half, y)) - y
+  const at = narrow
+    ? { left: Math.max(SLIP.width / 2 + 6, Math.min(w - SLIP.width / 2 - 6, x)) - x, top: TOP - y, transform: 'translateX(-50%)' }
+    : { [left > 0 ? 'left' : 'right']: die ? size * 0.6 : -SLIP.width / 2, top: middle, transform: 'translateY(-50%)' }
   return (
-    <div className="pointer-events-none absolute z-20" data-die={die.lies ? 'lies' : 'falls'} style={{ left: x, top: y }}>
-      <div className="absolute -translate-x-1/2 -translate-y-1/2"><Die faces={die.faces} value={die.natural} size={size} fall={{ from, seconds: die.seconds }} label={`${names[die.who]?.name ?? ''}: ${die.title}`} /></div>
-      <div className={`die-words ${die.lies ? 'die-words-on' : ''}`} style={{ top: size * 0.62 }}>
-        <b className={`title ${great || die.word === 'Critical hit' || die.word === 'Critical?' ? 'text-[#ffbe46]' : die.good ? 'text-jade' : 'text-[#ff9d8c]'}`}>{die.lies ? die.word : ' '}</b>
-        <span>{die.lies ? `${die.natural} ${signed(die.bonus)} = ${total} against ${die.against} ${die.goal}` : `${names[die.who]?.name ?? ''}: ${die.title}`}</span>
-      </div>
+    <div className="pointer-events-none absolute z-20" data-die={throws.at(-1)!.lies ? 'lies' : 'falls'} style={{ left: x, top: y }}>
+      {die && <div className="absolute -translate-x-1/2 -translate-y-1/2"><Die faces={die.faces} value={die.natural} size={size} fall={{ from, seconds: die.seconds }} label={`${names[die.who]?.name ?? ''}: ${die.what}, ${die.title}`} /></div>}
+      {/* Little room: only the newest, and none over the log, where it stands anyway. */}
+      {!(narrow && studio.side !== null) && <div className="slips" style={{ ...at, width: SLIP.width }}>{(narrow ? throws.slice(-1) : throws).map((t) => <Slip key={t.id} of={t} nameOf={(id) => names[id]?.name ?? ''} />)}</div>}
     </div>
+  )
+}
+/** One roll in full: what it is for, everything that is added to it, and what it comes to. The result stays blank until the die lies. */
+export function Slip({ of: it, nameOf }: { of: Falling; nameOf: (id: string) => string }) {
+  const told = it.goal === null
+  const tone = told ? 'plain' : it.word.startsWith('Critical') ? 'great' : it.good ? 'good' : 'bad'
+  return (
+    <section className="slip" data-kind={it.kind} data-lies={it.lies || undefined}>
+      <header><b>{it.what}</b><span>{nameOf(it.who)}{it.target !== null && it.target !== it.who && ` against ${nameOf(it.target)}`}</span></header>
+      <p className="slip-why">{it.title}{it.note && <small>{it.note}</small>}</p>
+      <p className="slip-sum">
+        {!told && <span className="slip-die">{it.lies ? it.natural : '?'}</span>}
+        {it.parts.map((p, i) => <span key={i} className="slip-part"><b>{told && i === 0 ? p.value : signed(p.value)}</b> {p.label}</span>)}
+        {!told && it.parts.length === 0 && it.kind !== 'veil' && <span className="slip-part">nothing added</span>}
+      </p>
+      <footer data-tone={tone}>{it.lies ? <><span>= <b>{it.total}</b>{!told && ` against ${it.against} ${it.goal}`}</span><strong>{it.word}</strong></> : <span>{it.against} {it.goal} to reach</span>}</footer>
+    </section>
   )
 }

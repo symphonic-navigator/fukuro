@@ -7,7 +7,7 @@ import { stack, type CountedPart, type Part, type Total } from './bonus.ts'
 import { asList, type Content } from './content.ts'
 import { rollDie } from './dice.ts'
 import { facesOf } from './faces.ts'
-import type { EventBody, GameEvent } from './events.ts'
+import type { EventBody, GameEvent, RollUse } from './events.ts'
 import { evalExpr, parseDice, type Expr } from './expr.ts'
 import { syncFeatures } from './build.ts'
 import { alignmentAt, leanOf, movedTo, standingOn } from './leanings.ts'
@@ -525,12 +525,16 @@ export class World {
     this.mustWrite('dice')
     return rollDie(this.state.dice, sides, roller === null ? null : (this.state.creatures[roller]?.side ?? null))
   }
-  /** Rolls something like 2d6+3 and logs it. */
-  roll(dice: string, roller: string, purpose: string, times = 1): number {
+  /**
+   * Rolls something like 2d6+3 and logs it. `purpose` is the name of what is behind it, `more.use` what the dice are for.
+   * `more.bonus` is added to the result and stands beside the dice, under the name `more.label`.
+   */
+  roll(dice: string, roller: string, purpose: string, times = 1, more: { use?: RollUse; bonus?: number; label?: string; /** Which ability it takes from. */ ability?: Ability } = {}): number {
     const { count, sides, bonus } = parseDice(dice)
     const results = Array.from({ length: count * Math.max(0, times) }, () => this.die(sides))
-    const total = results.reduce((sum, n) => sum + n, 0) + bonus * Math.max(0, times)
-    if (results.length > 0) this.log({ type: 'roll', roller, purpose, die: `d${sides}`, results, bonus: bonus * times, total })
+    const total = results.reduce((sum, n) => sum + n, 0) + bonus * Math.max(0, times) + (more.bonus ?? 0)
+    const parts = ([[dice, bonus * times], [more.label ?? 'bonus', more.bonus ?? 0]] as const).flatMap(([label, value]) => (value === 0 ? [] : [{ value, type: 'untyped' as const, label, source: `roll/${label}`, counts: true }]))
+    if (results.length > 0) this.log({ type: 'roll', roller, purpose, die: `d${sides}`, results, bonus: bonus * times + (more.bonus ?? 0), total, parts, use: more.use ?? 'other', ...(more.ability ? { ability: more.ability } : {}) })
     return total
   }
   /** What somebody who tries out the game wants this roll to show. Rolls that nobody hears of don't use it up. */
@@ -703,7 +707,7 @@ export class World {
 
   // ---- saves ----
 
-  save(saver: string, type: 'fort' | 'ref' | 'will', dc: number, options: { source: string; against: string; tags?: string[] }): boolean {
+  save(saver: string, type: 'fort' | 'ref' | 'will', dc: number, options: { source: string; against: string; tags?: string[]; /** It is on them already, and a success ends it. */ ends?: boolean }): boolean {
     const tags = [type, ...(options.tags ?? [])]
     const before = this.emit('save.before', { saver, source: options.source, type, dc, tags, automatic: null })
     const stat = this.stat(saver, `save.${type}`, { tags, target: options.source })
@@ -718,7 +722,7 @@ export class World {
       success = decided ?? natural + bonus >= before.dc
     }
     const after = this.emit('save.after', { saver, source: options.source, type, dc: before.dc, tags, total: natural + bonus, success })
-    this.log({ type: 'save', saver, source: options.source, save: type, natural, bonus, total: natural + bonus, dc: before.dc, success: after.success, against: options.against, parts: stat.parts,
+    this.log({ type: 'save', saver, source: options.source, save: type, natural, bonus, total: natural + bonus, dc: before.dc, success: after.success, against: options.against, parts: stat.parts, ...(options.ends ? { ends: true } : {}),
       faces: natural === 0 ? '' : facesOf({ goal: before.dc, bonus, one: Boolean(this.rule(saver, 'natural-one-misses')), twenty: Boolean(this.rule(saver, 'natural-twenty-hits')) }) })
     return after.success
   }
