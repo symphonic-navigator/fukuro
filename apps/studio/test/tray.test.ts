@@ -80,3 +80,13 @@ test('whoever only wants their own rolls still sees what hurts them', () => {
   tray.tell([harm('orc', 'me')])
   expect(tray.lanes).toHaveLength(1)
 })
+test('dice that belong together fall at the same time', async () => {
+  const { tray } = made('all')
+  const veil: Throw = { ...one('me', 13), kind: 'veil', what: 'Miss chance', bonus: 0, total: 13, goal: 21, against: 'at least', faces: '', percent: true, together: true, good: false, word: 'Lost' }
+  const rolling = tray.roll([one('me', 15), veil])
+  expect(tray.lanes[0]!.map((t) => [t.kind, t.lies, t.seconds])).toEqual([['attack', false, 1], ['veil', false, 1]])
+  await vi.advanceTimersByTimeAsync(1100)
+  expect(tray.lanes[0]!.map((t) => [t.natural, t.lies])).toEqual([[15, true], [13, true]])
+  await vi.advanceTimersByTimeAsync(1000)
+  await rolling
+})

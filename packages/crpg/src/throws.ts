@@ -1,6 +1,6 @@
 // Rolls of the d20 as something to look at: what was thrown, what it had to beat, and what every face was worth.
 import { ABILITY_NAMES, checkKind, facesOf, type Content, type CountedPart, type Faces, type GameEvent, type GameState, type Roll, type RollUse } from '@fukuro/rules'
-import { CHECKS, damageRows, rollRows, SAVE_NAMES, ROLL_USES, wholeParts, workRows } from './log.ts'
+import { CHECKS, damageRows, rollRows, SAVE_NAMES, ROLL_USES, veilWords, wholeParts, workRows } from './log.ts'
 
 export interface Throw {
   who: string
@@ -28,11 +28,15 @@ export interface Throw {
   against: string
   /** One letter for each side of a d20. Empty: it was another die. */
   faces: Faces
+  /** Two ten-sided dice that show 1 to 100, and fall like a d20. */
+  percent?: true
+  /** It falls together with the one before it. */
+  together?: true
   good: boolean
   /** The outcome in a word or two. */
   word: string
 }
-const OUTCOMES = { hit: 'Hit', critical: 'Hit', miss: 'Miss', concealed: 'Hit, if it is there', negated: 'Turned aside' }
+const OUTCOMES = { hit: 'Hit', critical: 'Hit', miss: 'Miss', concealed: 'Would hit', negated: 'Turned aside' }
 /** Throws that decide whether something works. The others say how much it does, or belong to one that decides. */
 export const decides = (one: Throw): boolean => one.by === undefined && (one.kind === 'attack' || one.kind === 'save' || one.kind === 'check')
 /** Says how much something does, and decides nothing. */
@@ -55,7 +59,8 @@ export function throwsOf(event: GameEvent, state: GameState, content: Content): 
     const throws = [first]
     if (veil) {
       const found = veil.rolled > veil.chance
-      throws.push({ who, target, kind: 'veil', what: 'Miss chance', title: `${veil.chance}%, the target is hard to see`, natural: veil.rolled, bonus: 0, parts: [], total: veil.rolled, goal: veil.chance + 1, against: 'at least', faces: '', good: found, word: found ? 'Found' : 'Hits only shadow' })
+      const { because } = veilWords(veil.why, content)
+      throws.push({ who, target, kind: 'veil', what: 'Miss chance', title: `${veil.chance}%: ${because}`, natural: veil.rolled, bonus: 0, parts: [], total: veil.rolled, goal: veil.chance + 1, against: 'at least', faces: '', percent: true, together: true, good: found, word: found ? 'Found' : 'Lost' })
     }
     if (confirm) {
       // A face that works here makes the hit a critical one.

@@ -200,7 +200,7 @@ export class Studio {
   readonly tray = new Tray({
     shown: () => this.settings.rolls, hurried: () => Boolean(this.tale?.talk) && uiWidth() < 900, speed: () => this.settings.speed, changed: () => this.#changed(),
     isMine: (id) => this.session !== null && steeredBy(this.session.snapshot.shown, content, id) === 'player',
-    heard: (die) => { if (this.settings.volume > 0) playDie(die.seconds, die.natural === 20 && die.faces.at(-1) !== 'm' ? 'great' : die.natural === 1 && die.faces.startsWith('m') ? 'awful' : 'plain', this.settings.volume) },
+    heard: (die) => { if (this.settings.volume > 0) playDie(die.seconds, die.percent ? 'plain' : die.natural === 20 && die.faces.at(-1) !== 'm' ? 'great' : die.natural === 1 && die.faces.startsWith('m') ? 'awful' : 'plain', this.settings.volume) },
   })
   readonly backstage: Backstage
   /** Pages of the book that the game brings. */

@@ -34,9 +34,13 @@ Use this when something new rolls a d20 and the player should see the die: which
    ```
 
    `use` is one of damage, healing, ability-damage, duration, chance and other. Nothing waits for such a slip: it is laid down while the film goes on.
+
+   A number up to 100 that decides something, and belongs to a d20: `percent: true` in the throw shows two ten-sided dice, `together: true` lets them fall at the same time as the throw before. The miss chance does this. Its event has `veil`, with the chance, the number, and `why`: `blind`, `unseen`, `dark`, `dim`, or the id of the feature that hides the target.
+
+   A feature of your own that hides somebody needs only the modifier `miss-chance`: the slip, the log and the word over the head say its name by themselves ("missed: in steam, 20%"). For dark and dim light and for the unseen the words are in `VEILS` in `packages/crpg/src/log.ts`.
 6. A save that ends something the creature already has, such as poison: `ends: true` in the options of `ctx.save`. The slip then says that it is still at work.
 7. If the player aims first, set `coats: coats(parts, roll)` in the hint. `parts` are the counted bonuses, `roll` is the same roll as in step 1. The hint then paints the die bonus by bonus.
-8. To show a die anywhere else, use the component: `<Die value={14} />` is a plain one, `<Die faces={faces} value={14} fall={{ from: { x: 0, y: 400 }, seconds: 1 }} />` falls and comes to lie on 14.
+8. To show a die anywhere else, use the component: `<Die value={14} />` is a plain one, `<Percent value={57} goal={21} />` the pair for a number up to 100, `<Die faces={faces} value={14} fall={{ from: { x: 0, y: 400 }, seconds: 1 }} />` falls and comes to lie on 14.
 
 ## Check
 

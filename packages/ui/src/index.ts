@@ -14,7 +14,7 @@ export { Portrait, type Backdrop, type Face, type Picture } from './Portrait.tsx
 export * from './pictures.ts'
 export * from './read.ts'
 export * from './scale.ts'
-export { Die, FaceBand, type DieProps, type Faces } from './Die.tsx'
+export { Die, FaceBand, Percent, type DieProps, type Faces } from './Die.tsx'
 export { BOUNCES } from './die.ts'
 export * from './skin/skins.ts'
 export * from './skin/scenery.ts'

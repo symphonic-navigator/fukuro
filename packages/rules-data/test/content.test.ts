@@ -140,10 +140,17 @@ describe('spells', () => {
   it('the invisible are hard to find, until they strike', () => {
     const { t, a, b, feat } = duel(hero('fighter', 1))
     feat(a, 'invisible')
-    expect(preview(t, b, a).missChance).toBe(50)
+    expect(preview(t, b, a).veil).toEqual({ chance: 50, why: 'unseen' })
     expect(preview(t, a, b).tags).toContain('denied-dex')
     t.do({ type: 'attack', actor: a, target: b })
     expect(t.has(a, 'feature.invisible')).toBe(false)
+  })
+  it('a ray is lost in steam like any other blow, and says so', () => {
+    const { t, b, cast, feat } = duel(ready('wizard', 3, 'scorching-ray', 2))
+    feat(b, 'in-steam')
+    t.dice(15, 20)
+    cast('scorching-ray', 2, [b])
+    expect(t.happened('attack')[0]).toMatchObject({ outcome: 'concealed', veil: { chance: 20, why: 'feature.in-steam', rolled: 20 } })
   })
   it('a held person is helpless and gets a save every turn', () => {
     const { t, a, b, cast } = duel(ready('cleric', 3, 'hold-person', 2), 'creature.orc', [9, 2])

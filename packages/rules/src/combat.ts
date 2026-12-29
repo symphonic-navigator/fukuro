@@ -6,7 +6,7 @@ import { knowsTrap } from './traps.ts'
 import { allOut, endAtEdge } from './pits.ts'
 import { beginOnGround, groundsUnder, meetGrounds, movedOnGround } from './ground.ts'
 import type { Part } from './bonus.ts'
-import type { Confirmation, EventOf } from './events.ts'
+import type { Confirmation, EventOf, Veil } from './events.ts'
 import { stack } from './bonus.ts'
 import { addMonster, inSlot, refresh } from './build.ts'
 import type { DamagePart } from './moments.ts'
@@ -139,6 +139,19 @@ export function shade(w: World, id: string, target: string, distance = w.distanc
   if (light === null || distance <= Number(w.rule(id, 'darkvision'))) return 0
   return light === 'dark' ? 50 : w.rule(id, 'low-light-vision') ? 0 : 20
 }
+/** What hides the target from this attack, if anything does. Several things don't add up: the strongest counts. */
+export function veilOver(w: World, attacker: string, target: string, query: Query, distance?: number): Veil | null {
+  if (w.rule(attacker, 'ignores-concealment', query)) return null
+  const at = w.state.encounter?.positions
+  const inFight = at?.[attacker] !== undefined && at[target] !== undefined
+  const veils: Veil[] = [
+    { chance: sees(w, attacker, target) ? 0 : 50, why: w.rule(attacker, 'blind') ? 'blind' : 'unseen' },
+    { chance: inFight ? shade(w, attacker, target, distance) : 0, why: inFight && space.lightOn(w, target) === 'dark' ? 'dark' : 'dim' },
+    ...w.modifiers(target, 'miss-chance', { tags: query.tags ?? [], target: attacker }).map((m) => ({ chance: m.value, why: m.source.split('/')[0]! })),
+  ]
+  const thickest = veils.reduce((most, veil) => (veil.chance > most.chance ? veil : most))
+  return thickest.chance > 0 ? thickest : null
+}
 export function isFlatFooted(w: World, id: string): boolean {
   if (w.rule(id, 'never-flat-footed')) return false
   const { encounter } = w.state
@@ -168,7 +181,8 @@ export interface Preview {
   parts: ReturnType<typeof stack>['parts']
   ac: number
   acParts: ReturnType<typeof stack>['parts']
-  missChance: number
+  /** What makes it miss although it would hit, or null. */
+  veil: Veil | null
   tags: string[]
   cover: 0 | 1 | 2
   profile: Profile
@@ -219,14 +233,11 @@ export function previewAttack(w: World, options: AttackOptions): Preview {
   if (w.rule(target, 'prone')) addAc(p.ranged ? 4 : -4, 'prone')
   else if (w.rule(target, 'helpless') && !p.ranged) addAc(-4, 'helpless')
   const acTotal = stack([...ac.parts, ...situation])
-  const concealed = w.rule(attacker, 'ignores-concealment', query)
-    ? 0
-    : Math.max(sees(w, attacker, target) ? 0 : 50, inFight ? shade(w, attacker, target, distance) : 0, ...w.modifiers(target, 'miss-chance', { tags, target: attacker }).map((m) => m.value))
-  return { bonus: attackTotal.total, parts: attackTotal.parts, ac: acTotal.total, acParts: acTotal.parts, missChance: concealed, tags, cover, profile: p }
+  return { bonus: attackTotal.total, parts: attackTotal.parts, ac: acTotal.total, acParts: acTotal.parts, veil: veilOver(w, attacker, target, query, distance), tags, cover, profile: p }
 }
 /** Chance to hit in percent, from what is known. Abilities that step in after the roll are not included. */
 export function hitChance(w: World, preview: Preview, attacker: string): number {
-  return Math.round((goodFaces(facesOf(attackRoll(w, preview, attacker))) / 20) * (100 - preview.missChance))
+  return Math.round((goodFaces(facesOf(attackRoll(w, preview, attacker))) / 20) * (100 - (preview.veil?.chance ?? 0)))
 }
 /** No critical hit on this one: by their nature, or because the difficulty has none. */
 export const spared = (w: World, target: string, attacker: string, tags: string[]): boolean => criticalsOn(w, target) === 'none' || Boolean(w.rule(target, 'crit-immune', { tags, target: attacker }))
@@ -262,7 +273,7 @@ export function resolveAttack(w: World, options: AttackOptions): 'hit' | 'critic
   const autoMiss = roll.natural === 1 && w.rule(attacker, 'natural-one-misses', query)
   const autoHit = roll.natural === 20 && w.rule(attacker, 'natural-twenty-hits', query)
   let hit = !autoMiss && (autoHit || total >= p.ac)
-  const veil = hit && p.missChance > 0 ? { chance: p.missChance, rolled: w.die(100) } : null
+  const veil = hit && p.veil ? { ...p.veil, rolled: w.die(100) } : null
   const concealed = veil !== null && veil.rolled <= veil.chance
   if (concealed) hit = false
   let critical = false
