@@ -78,3 +78,19 @@ export function breakPeace(w: World, by: string, target: string): void {
   w.touch()
   w.log({ type: 'truce', sides: sorted(a, b), change: 'broken', by })
 }
+
+/** Whose enemies are dead at 0 hit points, or null for none. It counts at once, also in a running fight. */
+export function setFoesDie(w: World, side: string | null): void {
+  w.mustWrite('say how enemies fall')
+  if (side === (w.state.foesDie ?? null)) return
+  if (side === null) delete w.state.foesDie
+  else w.state.foesDie = side
+  w.touch()
+}
+/** Whether this one is an enemy of that side, and none of the party or its pets. Whom somebody has under their spell stays what they were. */
+export function diesAtOnce(w: World, id: string): boolean {
+  const { foesDie, encounter, party } = w.state
+  const { side, link } = w.creature(id)
+  if (foesDie === undefined || side === foesDie || party.some((m) => m.creature === id || (link?.as === 'pet' && m.creature === link.to))) return false
+  return !encounter || enmityOf(encounter, foesDie, side) > 0
+}

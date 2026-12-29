@@ -14,6 +14,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Build bridges, storeys, stairs and ladders | [build-on-several-floors.md](build-on-several-floors.md) |
 | Add a door, trapdoor or lever | [add-a-door-or-lever.md](add-a-door-or-lever.md) |
 | Add a monster | [add-a-monster.md](add-a-monster.md) |
+| Let the body of a big creature stay in the way; all others can be walked over | [add-a-monster.md](add-a-monster.md), step 7 |
 | Build a whole room with a new kind of enemy, from nothing to a tested fight | [build-a-room-with-enemies.md](build-a-room-with-enemies.md) |
 | See a scene from above as text, and find out what is wrong with it | [look-at-a-scene-from-above.md](look-at-a-scene-from-above.md) |
 | Say what a spot is good for: hiding, shooting, a post, a way out | [add-a-place.md](add-a-place.md) |
@@ -38,7 +39,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Make fights easier or harder: cleverer enemies, smaller wounds, more of them | [make-fights-easier-or-harder.md](make-fights-easier-or-harder.md) |
 | Make a level of difficulty, or say what players may change for a level of their own | [make-a-level-of-difficulty.md](make-a-level-of-difficulty.md) |
 | Let heroes keep a dying friend alive without magic: first aid, as in the rulebook or your own way | [help-the-dying.md](help-the-dying.md) |
-| Say what becomes of heroes who fall: an injury, or death | [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md) |
+| Say what becomes of heroes who fall: an injury, or death; and whether enemies are dead at once | [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md) |
 | Take control away from somebody: fear, charm, domination, confusion, rage | [take-control-away.md](take-control-away.md) |
 | Lose a companion for good, who turns against the party | [lose-a-companion.md](lose-a-companion.md) |
 | Say whether fear, sleep and paralysis end with a fight | [say-what-ends-with-a-fight.md](say-what-ends-with-a-fight.md) |

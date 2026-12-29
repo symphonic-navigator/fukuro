@@ -370,8 +370,26 @@ export function lightOn(w: World, id: string): 'dim' | 'dark' | null {
 
 // ---- who is where ----
 
+/** Whether somebody is only a body on the ground, dying or dead: one can walk over them and stop there. Creatures with `body-blocks` stay in the way, and a pit is no place to walk over somebody. */
+export function isUnderfoot(w: World, id: string): boolean {
+  if (w.isUp(id) || (!w.creature(id).dead && w.state.encounter?.positions[id]?.down)) return false
+  return !w.rule(id, 'body-blocks')
+}
+/** Whoever stands there, or lies there and is in the way. */
 export function occupants(w: World, square: Point, except?: string): string[] {
-  return w.present().filter((id) => id !== except && !w.creature(id).dead && squaresOf(w, id).some((p) => p.x === square.x && p.y === square.y && p.layer === square.layer))
+  return w.present().filter((id) => id !== except && !isUnderfoot(w, id) && squaresOf(w, id).some((p) => p.x === square.x && p.y === square.y && p.layer === square.layer))
+}
+/** Friends make room, and the helpless cannot stop anybody. A body that blocks stops friends too. */
+const letsPast = (w: World, id: string, other: string): boolean => (w.isUp(other) ? w.isAlly(other, id) || Boolean(w.rule(other, 'helpless')) : !w.rule(other, 'body-blocks'))
+/** Whoever is back on their feet rolls aside if somebody has stopped on top of them. */
+export function rollAside(w: World, id: string): void {
+  const at = w.state.encounter?.positions[id]
+  if (!at || at.down || !w.isUp(id) || fits(w, id, at)) return
+  const to = nearestFree(w, id, at)
+  if (!to) return
+  w.log({ type: 'moved', who: id, from: { ...at }, to: { ...to }, kind: 'pushed' })
+  w.state.encounter!.positions[id] = to
+  w.touch()
 }
 /** Could the creature stand here? */
 export function fits(w: World, id: string, at: Point): boolean {
@@ -523,11 +541,11 @@ function search(w: World, id: string, feet: number, threatened: ReadonlySet<stri
   const enemies = new Set<string>()
   const taken = new Set<string>()
   for (const other of w.present()) {
-    if (other === id || w.creature(other).dead) continue
+    if (other === id || isUnderfoot(w, other)) continue
     for (const p of squaresOf(w, other)) {
       taken.add(keyOf(p))
       // Nobody walks over the heads of those in a pit, and whoever flies does not mind them.
-      if (p.down ? !flies : !w.isAlly(other, id) && !w.rule(other, 'helpless')) enemies.add(keyOf(p))
+      if (p.down ? !flies : !letsPast(w, id, other)) enemies.add(keyOf(p))
     }
   }
   interface Step { node: Node; cost: number; odd: 0 | 1; threats: number; harm: number; from: Step | null; order: number }
@@ -626,7 +644,7 @@ export function pathCost(w: World, id: string, path: Point[]): number | null {
   const side = sideOf(w, id)
   if (w.state.encounter!.positions[id]!.down) return null
   const flies = Boolean(w.rule(id, 'flies'))
-  const passes = (other: string): boolean => (w.state.encounter!.positions[other]!.down ? flies : w.isAlly(other, id) || Boolean(w.rule(other, 'helpless')))
+  const passes = (other: string): boolean => (w.state.encounter!.positions[other]!.down ? flies : letsPast(w, id, other))
   const difficult = w.rule(id, 'ignores-difficult-terrain') ? new Set<string>() : difficultSquares(w)
   const free = freeSquares(w, id)
   let at = nodeAt(m, w.state.encounter!.positions[id]!, side)

@@ -372,6 +372,8 @@ export const GameStateSchema = z.strictObject({
   weaponSets: z.number().int().min(1).max(8).optional(),
   /** The action everybody can help the dying with in a fight. Without it: none. */
   aid: z.string().optional(),
+  /** The side whose enemies die with their last hit point instead of bleeding to death. Without it: none, as in the rulebook. */
+  foesDie: z.string().optional(),
   /** Rounds of 6 seconds since the game began. */
   clock: z.number(),
   counter: z.number().int(),

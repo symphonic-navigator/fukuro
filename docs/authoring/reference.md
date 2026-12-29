@@ -219,6 +219,7 @@ Use them as `rule:` with `set:` or `add:`.
 | `single-action` | false | True: one standard or one move action per turn (staggered, zombies). |
 | `move-only` | false | True: only one move action per turn (nauseated). |
 | `helpless` | false | True: Dexterity counts as 0 and melee attacks get +4. |
+| `body-blocks` | false | True: its body is in the way when it lies there dying or dead. Everybody else can be walked over once they are down. |
 | `disarms-magic-traps` | false | True: can disarm magic traps too. |
 | `climb-speed` | 0 | Feet a move action takes it up a wall. Above 0 it climbs without a roll, as if it had thrown a 10. |
 | `flies` | false | True: does not touch the floor, and feels only ground that hangs in the air. |

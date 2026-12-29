@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { change, currentActor, execute, look, rest, type AnyCommand, type GameState } from '@fukuro/rules'
 import { rulesContent } from '@fukuro/rules-data'
 import { hero, loadDefinitions, loadRules } from '@fukuro/rules-data/node'
-import { act, beginFight, endFight, fightRound, groundOf, isFoe, isHold, nearDanger, openStory, prepare, roundOf, SceneSchema, sceneWorld, stanceOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
+import { act, beginFight, endFight, fightRound, groundOf, isFoe, isHold, nearDanger, openStory, prepare, roundOf, SceneSchema, sceneWorld, squaresNow, stanceOf, type Footprint, type Opening, type Order, type RunDeps, type RunEvent, type StoryWorld } from '../src/index.ts'
 
 const content = loadRules()
 const footprint = (asset: string): Footprint => ({ blocks: asset === 'wall' ? 'sight' : asset === 'crate' ? 'movement' : 'none', x: 0.5, y: 0.5, ...(asset === 'lamp' ? { light: 20 } : {}) })
@@ -171,6 +171,14 @@ describe('a patrol', () => {
     expect(last.x).toBeGreaterThan(14)
     expect(most).toBeLessThan(0.2)
   })
+  it('walks over somebody who lies there', () => {
+    const t = play(rounds)
+    const id = t.id('mira')
+    t.world = { ...t.world, places: { ...t.world.places, [id]: { x: 10, y: 2, layer: 0, height: 0, facing: 0 } }, game: change(t.world.game, content, (w) => w.damage({ target: id, source: id, parts: [{ amount: w.hp(id) + 1, type: 'slashing', label: 'test' }] })).state }
+    expect(look(t.world.game, content, (w) => [w.creature(id).dead, w.isUp(id)])).toEqual([false, false])
+    t.pass(200)
+    expect(t.at('guard').x).toBeGreaterThan(14)
+  })
   it('opens doors, and stops at a locked one', () => {
     const door = (state: string) => ({ ...rounds, walls: [wall([10, 0], [10, 1]), wall([10, 3], [10, 20])], objects: [{ key: 'gate', kind: 'door', from: [10, 1], to: [10, 3], state }] })
     const open = play(door('closed'))
@@ -189,6 +197,55 @@ describe('a patrol', () => {
   it('knows no way across a chasm', () => {
     const t = play({ ...rounds, walls: [wall([10, 0], [10, 20])] })
     expect(roundOf(t.deps, t.deps.scene.patrols[0]!)).toBeNull()
+  })
+})
+
+describe('bodies on the ground', () => {
+  // A gap two squares wide, and somebody lies in the middle of it.
+  const gap = { walls: [wall([10, 0], [10, 9]), wall([10, 11], [10, 20])], creatures: [mira([7, 9.5]), pell([4, 9.5]), goblin('gob', [9.5, 9.5])] }
+  const down = (how: 'dying' | 'dead' | 'asleep', features: string[] = []) => {
+    const t = play(gap)
+    const id = t.id('gob')
+    t.world = { ...t.world, places: { ...t.world.places, [id]: { ...t.world.places[id]!, x: 10, y: 10 } }, game: change(t.world.game, content, (w) => {
+      for (const f of features) w.applyFeature(id, f, { source: id })
+      if (how === 'asleep') w.applyFeature(id, 'feature.asleep', { source: id })
+      else if (how === 'dead') w.kill(id, t.id('mira'))
+      else w.damage({ target: id, source: t.id('mira'), parts: [{ amount: w.hp(id) + 1, type: 'slashing', label: 'test' }] })
+    }).state }
+    expect(look(t.world.game, content, (w) => [w.creature(id).dead, w.isUp(id)])).toEqual([how === 'dead', how === 'asleep'])
+    return t
+  }
+  for (const how of ['dying', 'dead', 'asleep'] as const) it(`nobody ${how} shuts a gap: not for a way, and not for the stick`, () => {
+    const t = down(how)
+    expect(t.order({ do: 'go', who: t.id('mira'), to: { x: 15, y: 10, layer: 0 } })).toBeNull()
+    t.pass(60)
+    expect(t.at('mira').x).toBeGreaterThan(14)
+    const by = down(how)
+    for (let i = 0; i < 60; i++) by.order({ do: 'steer', who: by.id('mira'), direction: [1, 0], beats: 1 })
+    expect(by.at('mira').x).toBeGreaterThan(12)
+  })
+  for (const how of ['dying', 'dead'] as const) it(`one can stop right on somebody ${how}`, () => {
+    const t = down(how)
+    t.order({ do: 'go', who: t.id('mira'), to: { x: 10, y: 10, layer: 0 } })
+    t.pass(60)
+    expect(Math.hypot(t.at('mira').x - 10, t.at('mira').y - 10)).toBeLessThan(0.2)
+  })
+  it('somebody unconscious who takes no part in a fight is no obstacle in it', () => {
+    const t = down('dying')
+    expect(squaresNow(t.world, t.deps, [t.id('mira')]).map.obstacles).not.toContain('10,10')
+  })
+  it('a hero who gets up after a fight does not stand inside of whoever stopped there', () => {
+    const t = play({ creatures: [mira([4, 10]), pell([8, 10]), goblin('gob', [12, 10])] })
+    const f = t.fight(['gob'])
+    f.state = change(f.state, content, (w) => {
+      const [a, b] = [t.id('mira'), t.id('pell')]
+      w.damage({ target: b, source: a, parts: [{ amount: w.hp(b) + 1, type: 'slashing', label: 'test' }] })
+      w.state.encounter!.positions[a] = { ...w.state.encounter!.positions[b]! }
+      w.kill(t.id('gob'), a)
+    }).state
+    t.world = endFight(t.world, f.state, t.deps)
+    expect(look(t.world.game, content, (w) => w.isUp(t.id('pell')))).toBe(true)
+    expect(Math.hypot(t.at('mira').x - t.at('pell').x, t.at('mira').y - t.at('pell').y)).toBeGreaterThan(0.6)
   })
 })
 
