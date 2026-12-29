@@ -1,6 +1,6 @@
 // What is always on the screen, ready to be shown: the party, the order of turns, the action bar and the quest.
 // Like the pages of the book, these pieces never see the Studio: docs/cookbook/hand-a-page-over.md
-import { nextOf, plightOf, plightWords, settingsOf, steeredBy, type Ability, type LogLine } from '@fukuro/crpg'
+import { plightOf, plightWords, settingsOf, steeredBy, type Ability, type LogLine } from '@fukuro/crpg'
 import type { BarPart, BarThing, Hero, LogEntry, Pages, PartyFace, PersonPlight, TurnFace } from '@fukuro/game'
 import { currentActor, isOpen, look, openPicks, progressOf, type Content, type GameState, type World } from '@fukuro/rules'
 import type { JournalEntry } from '@fukuro/story'
@@ -143,7 +143,7 @@ export function questOf(studio: Studio): Pages['quest'] {
   const { tale } = studio
   const quest = tale ? questNow(tale) : null
   return {
-    data: { quest: quest && { id: quest.quest, name: quest.name, main: quest.main, next: nextOf(quest, tale!.journal) }, followed: quest !== null && tale!.following?.quest === quest.quest },
+    data: { quest: quest && { id: quest.quest, name: quest.name, main: quest.main, next: tale!.nextStep(quest) }, followed: quest !== null && tale!.following?.quest === quest.quest },
     orders: {
       open() { if (quest) { goTo(studio, 'journal'); studio.desk?.choose(quest.quest) } },
       way() {

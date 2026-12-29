@@ -2,7 +2,7 @@
 import {
   SEQUENCE_OUTCOME, beginsAt, sameAround, INJURED, breakageOf, strongest, act, activeParty, afterFight, bodyOf, canBePut, containerOf, lootState, pilesWith, searched, arrivals, beginFight, isBeside, campOf, characterOf, coats, endFight, facingTo, factionsOf, aroundFight, goalsOf, meaningId, meaningWords, placeShown, placesHow, readings, squaresOfPlace, squaresWith, itemsThatMatter, inReach, inTouch, isFoe, isHidden, leaveCamp, middleOf, morning, nameOfObject, nearDanger, nightBetween, objectShown, partsNow, partsOfCheck, roster, sceneWorld, caughtUp, isElsewhere, namedWorld, passageOpen, passageShown, settlePlaces, sideOf, stanceOf, statesShown, staysHome, strideOf, swap, unawareOf, usesOf, wayAheadOf, visible, visitCamp, watchedSquares, whyNoRest, whyNoSwap, whyNoVisit,
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
-  coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, withParts, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
+  coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, questGoals, withParts, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, tells, throwsOf, type Ability,
   isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
@@ -2256,6 +2256,13 @@ export class Tale {
   get route(): Guide['way'] | null {
     const at = this.leader === null ? undefined : this.places[this.leader]
     return at ? (this.#lookForWay(this.leader!, at)?.way ?? null) : null
+  }
+  /** What is to be done next for this quest. Of several things it says the one that the arrow leads to. */
+  nextStep(quest: JournalEntry): string | null {
+    const at = this.leader === null ? undefined : this.places[this.leader]
+    const near = at && this.following?.quest === quest.quest ? this.#lookForWay(this.leader!, at)?.goal : undefined
+    const open = near && withParts(quest, this.journal).some((q) => q.objectives.some((o) => o.id === near.objective && o.status === 'open'))
+    return open ? near.text : nextOf(quest, this.journal)
   }
   /** Which way the quest goes on. Null: nobody knows, or this is not the moment. */
   get pointer(): Pointer | null {
