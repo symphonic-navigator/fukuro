@@ -28,7 +28,7 @@ In Studio, pick a creature or a wall on the left and click into the scene. The l
 
 **A fight** announces itself with one large word, colors the edge of the picture while it lasts, and says how it ended. Words and color are settings, and a scene, a script or a show can change them. [How](docs/cookbook/frame-a-fight.md).
 
-**Messages** glide up from below, pile up, stay as long as it takes to read them, and burst. The mouse on one of them holds them all. What has happened is kept in the log.
+**Messages** stay out of the picture. What has happened stands small at the side, three at a time (one in a small window) while the others wait, stays as long as it takes to read, and bursts. Things found together share one message. Why something does not work stands above the action bar. The mouse on one of them holds them all. What has happened is kept in the log.
 
 **Enemies who think:** everybody whom you don't lead makes plans with what they have seen, heard or been told, and never with your real numbers. What fails once is not tried again, and whoever can talk calls it out to the others; you read it in the log. A gang strikes whom its leader names, until the leader falls. Bandits run when it goes badly, and beg when they can't; you decide. Wolves don't, and zombies walk on. Whoever got away is gone, but what the story needs stays behind. **Settings, Enemies** makes them think less or better, never hit harder. `scenes/four-camps.yaml` has four kinds of enemies who differ only in how they think. They think in a worker of their own, so the picture never waits for them. How to [make your own](docs/cookbook/say-how-enemies-think.md).
 
@@ -90,6 +90,8 @@ Painting uses [NanoGPT](https://nano-gpt.com), where you pay a few cents for a p
 
 **When something goes wrong:** an error is noted, and the game goes on if it can. **Settings, Error reports** shows what happened, with **Copy report** and, on phones, **Share**; the saved game can go along. If the page hung or vanished, the next start says where. Reports stay in your browser, nothing is sent. Browsers sometimes take the graphics chip away from a page, on phones above all: then the game stands still, the picture is built anew, and everything is where it was. Under **Try it out** you can make both happen.
 
+**Read what was played:** a page built with `--play-log` writes down orders, dice, turns, conversations and errors, with a saved game from the beginning of each fight, so that you can say "look at what has just happened". It is off unless you build it that way, and it needs a place that keeps it, such as the database of a private claude.ai artifact: [the recipe](docs/cookbook/read-what-was-played.md).
+
 Fights also run without graphics:
 
 ```sh
@@ -126,7 +128,7 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 | [`packages/body`](packages/body) | People from one body: sliders, shapes, clothes that follow, bones. Only numbers, no window. [How it works](docs/cookbook/shape-people-from-one-body.md). | nothing |
 | [`packages/movement`](packages/movement) | Movements as readable numbers that fit every body: keys, copies that follow, corrections of recordings. Only numbers, no window. [How it works](docs/cookbook/make-a-movement.md). | `body` |
 | [`packages/render`](packages/render) | The stage: light, figures, effects, overlays, camera. WebGPU, or WebGL 2 where that is missing. | `body`, `movement` |
-| [`packages/blackbox`](packages/blackbox) | Error reports, and what to do when the graphics chip is lost. | nothing |
+| [`packages/blackbox`](packages/blackbox) | Error reports, the play log, and what to do when the graphics chip is lost. | nothing |
 | [`packages/ui`](packages/ui) | The interface library: symbols, portraits, slots, windows, wheels, and controller input. Knows no rules. | nothing of ours |
 | [`assets/base`](assets/base) | Placeholder walls, props, figures, a cave and a tavern, all made by code. | `render` |
 | [`assets/heroes`](assets/heroes) | People and creatures from model files, with animations, voices and music. The files are not in the repository; without them a figure made by code stands in. | `render`, `body`, `movement`, `assets/base` |

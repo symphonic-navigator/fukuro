@@ -3,7 +3,7 @@ import { begin, prepare, SceneSchema, type SceneCreature } from '@fukuro/crpg'
 import type { Hero } from '@fukuro/game'
 import { change, currentActor } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
@@ -106,8 +106,33 @@ test('what happens is told and stays in the log, a refusal is only told', async 
   plain(data)
   expect(data.messages).toMatchObject([{ kind: 'item', title: 'You have now', text: 'Cellar key', going: false }, { kind: 'bad', text: 'Not possible: too far away.' }])
   expect(logOf(studio).data.lines).toMatchObject([{ kind: 'message', text: 'You have now: Cellar key' }])
+  // While a page of the book lies over everything, what has happened waits. A refusal belongs to the page.
+  desk.open('hero')
+  expect(newsOf(studio).data.messages.map((it) => it.kind)).toEqual(['bad'])
+  desk.close()
   orders.dismiss(data.messages[0]!.id)
   expect(newsOf(studio).data.messages[0]!.going).toBe(true)
+})
+test('in a small window, what has happened comes one after the other, and not while dice lie there', async () => {
+  const { studio, session } = await fight()
+  vi.stubGlobal('document', { documentElement: { dataset: { room: 'snug' } } })
+  Object.assign(studio, { tray: { lanes: [] } })
+  session.announce('item', 'You have now', 'Cellar key')
+  session.announce('experience', 'Experience', '+20')
+  const seen = () => newsOf(studio).data.messages.map((it) => it.text)
+  expect(seen()).toEqual(['Cellar key'])
+  session.messages.forget(session.messages.all[0]!.id)
+  expect(seen()).toEqual(['+20'])
+  Object.assign(studio, { tray: { lanes: [[{}]] } })
+  expect(seen()).toEqual([])
+  vi.unstubAllGlobals()
+})
+test('on the score a deed that always works says so, and one that armor or a die can stop does not', async () => {
+  const { studio, session, commander } = await fight()
+  session.score.begin()
+  commander.clickOn('orc')
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(scoreOf(studio).data.notes[0]).toMatchObject({ die: 'own', sure: false })
 })
 test('the score is plain data: cards, ropes in percent, and orders by the number of the note', async () => {
   const { studio, session, commander, desk } = await fight()

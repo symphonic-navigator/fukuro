@@ -1,8 +1,8 @@
 import { begin, prepare, SceneSchema, type SceneCreature } from '@fukuro/crpg'
 import type { Hit } from '@fukuro/render'
 import { hero, loadRules } from '@fukuro/rules-data/node'
-import { change, currentActor, hide, reveal } from '@fukuro/rules'
-import { expect, test } from 'vitest'
+import { change, currentActor, hide, look, reveal, setAid } from '@fukuro/rules'
+import { describe, expect, test } from 'vitest'
 import { Commander } from '../src/game/commander.ts'
 import { Desk } from '../src/game/desk.ts'
 import { Session } from '../src/game/session.ts'
@@ -257,6 +257,46 @@ test('a ray knows its chance too', async () => {
   // An orc without its armor has a touch AC of 10.
   expect(hint.lines).toContain(`Touch attack +${bonus} against AC 10`)
   expect(hint.chance).toBe(Math.min(95, (21 - (10 - bonus)) * 5))
+})
+test('what always arrives says 100 percent, in the hint, over the heads and in the dry run', async () => {
+  const { commander } = await table('iselin', [{ hero: hero('wizard', 3), at: [3, 3] }, { monster: 'creature.orc', at: [9, 3] }])
+  const missile = commander.kitOf('iselin').find((a) => a.name === 'Magic Missile')!
+  commander.pointAt('orc')
+  expect(commander.tryOut(missile)).toMatchObject({ chance: 100, lines: expect.arrayContaining(['Strikes without a roll']) })
+  commander.use(missile.shortcut)
+  commander.point(at(9.5, 3.5, 'orc'))
+  expect(commander.hint()).toMatchObject({ chance: 100 })
+  expect(commander.hint()!.coats).toBeUndefined()
+  expect(commander.overlays().notes).toMatchObject({ orc: { text: '100%' } })
+})
+test('what needs no roll of its own claims no certainty where something else can stop it', async () => {
+  const { session, commander } = await table('iselin', [{ hero: hero('wizard', 3), at: [3, 3] }, { monster: 'creature.orc', at: [9, 3] }])
+  const missile = commander.kitOf('iselin').find((a) => a.name === 'Magic Missile')!
+  const chance = () => commander.tryOut(missile)!.chance
+  commander.pointAt('orc')
+  const before = session.snapshot.state
+  // Caster level 3 against spell resistance 15: a 12 is needed, that is 9 of 20 sides.
+  session.put(change(before, content, (w) => { w.applyFeature('orc', 'feature.spell-resistance-15', { source: 'orc' }) }).state)
+  expect(chance()).toBe(45)
+  // The spell Shield stops the missiles, whatever the dice say.
+  session.put(change(before, content, (w) => { w.applyFeature('orc', 'feature.shield', { source: 'orc' }) }).state)
+  expect(commander.tryOut(missile)!.lines).toContain('Immune: magic-missile')
+  expect(chance()).toBeUndefined()
+  // Cast defensively it can be lost: DC 15 + 2 x 1 against caster level and Intelligence. Neither 1 nor 20 is special.
+  session.put(before)
+  commander.setDefensive(true)
+  const bonus = look(before, content, (w) => w.stat('iselin', 'concentration', { casterLevel: 3, ability: 'int', tags: ['defensive'] })).total
+  expect(bonus).toBeGreaterThan(3)
+  expect(chance()).toBe((21 + bonus - 17) * 5)
+})
+test('a save, or a script that does not say so, is never certain', async () => {
+  const { commander } = await table('dagna', CRYPT)
+  const dry = (name: string, id: string) => { commander.pointAt(id); return commander.hint() && commander.tryOut(commander.kitOf('dagna').find((a) => a.name === name)!) }
+  expect(dry('Cure Light Wounds', 'skeleton')!.chance).toBe(55)
+  armed(commander, 'dagna', 'Cure Light Wounds')
+  commander.point(at(5.5, 6.5, 'brana'))
+  // A friend does not resist it.
+  expect(commander.hint()).toMatchObject({ chance: 100 })
 })
 test('a scroll is aimed like a spell, and says how likely it is to work', async () => {
   const iselin = hero('wizard', 1)
@@ -523,4 +563,57 @@ test('who goes away reads what a friend loses, and whoever stands well sees it w
   commander.point(at(8, 6, 'ogre'))
   expect(commander.hint()!.team).toEqual([{ kind: 'flanking', text: 'Flanks Ogre with Brana: +2 to hit, Sneak Attack +2d6' }])
   expect(actorsOf(session.snapshot.state, content).filter((a) => a.signs).map((a) => a.id)).toEqual(['ogre'])
+})
+describe('somebody stands over a fallen friend', () => {
+  const HELP = 'action.first-aid'
+  /** Pell lies there, and the orc stands on the same square. */
+  async function under(over: string, pell: [number, number] = [4, 3]) {
+    const it = await table('brana', [{ hero: hero('fighter', 3), at: [3, 3] }, { hero: hero('rogue', 3), at: pell }, { monster: 'creature.orc', at: [9, 9] }])
+    it.session.put(change(it.session.snapshot.state, content, (w) => {
+      setAid(w, HELP)
+      w.damage({ target: 'pell', source: 'orc', parts: [{ amount: w.hp('pell') + 1, type: 'slashing', label: 'test' }] })
+      w.state.encounter!.positions[over] = { ...w.state.encounter!.positions['pell']! }
+      w.touch()
+    }).state)
+    return it
+  }
+  test('first aid means the one on the ground, with the mouse and with the controller', async () => {
+    const { session, commander } = await under('orc')
+    const [x, y] = [4.5, 3.5]
+    // The mouse finds whoever stands. What is armed after that says who is meant.
+    commander.point(at(x, y, 'orc'))
+    expect(commander.hit!.actor).toBe('orc')
+    commander.arm({ kind: 'action', action: HELP })
+    expect(commander.hint()).toMatchObject({ title: 'First Aid: Pell', chance: expect.any(Number) })
+    expect(commander.overlays().marked).toEqual(['pell'])
+    expect(commander.hitAt({ x, y }).actor).toBe('pell')
+    expect(commander.targets()).toEqual(['pell'])
+    commander.arm(null)
+    expect([commander.hit!.actor, commander.hitAt({ x, y }).actor]).toEqual(['orc', 'orc'])
+    commander.arm({ kind: 'action', action: HELP })
+    commander.click(at(x, y, 'orc'))
+    await settled()
+    // The orc beside her may strike first.
+    if (session.snapshot.question) await session.reply('no')
+    expect(session.snapshot.log.some((l) => l.text.includes('First Aid on Pell'))).toBe(true)
+  })
+  test('also when the helper is the one who stands there', async () => {
+    const { commander } = await under('brana')
+    commander.arm({ kind: 'action', action: HELP })
+    expect(commander.intent(at(4.5, 3.5, 'brana'))).toMatchObject({ command: { type: 'use', targets: ['pell'] } })
+  })
+  test('too far away, it says so of the friend', async () => {
+    const { commander } = await under('orc', [8, 8])
+    commander.arm({ kind: 'action', action: HELP })
+    commander.point(at(8.5, 8.5, 'orc'))
+    expect(commander.hint()).toMatchObject({ title: 'Pell', problem: 'out of range' })
+  })
+  test('a name that is pressed means nobody else, and what harms goes to the enemy', async () => {
+    const { commander } = await under('orc')
+    commander.arm({ kind: 'action', action: HELP })
+    commander.pointAt('orc')
+    expect(commander.hit!.actor).toBe('orc')
+    commander.arm({ kind: 'action', action: 'action.cleave' })
+    if (commander.aiming()) expect(commander.intent(at(4.5, 3.5, 'pell'))).not.toHaveProperty('problem')
+  })
 })

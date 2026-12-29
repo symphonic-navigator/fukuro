@@ -77,4 +77,4 @@ Use this for a new chapter beside Map, Journal, Hero, Gear, Skills, Spells, Best
 - Mark where the light should begin with `data-ui-start`. Otherwise it begins at the first button.
 - Whatever has `data-about` is chosen as soon as the light is on it, in `desk.chosen`. So show what is chosen, and let the press do something with it.
 - A page behind the one of the hero, such as `level` and `portrait`, is no chapter: name it in `isBehind` in `desk.ts` and in `openChapter`. B then leads back to the hero.
-- A page that is longer than the screen scrolls inside, in an element with the class `g-scroll`. The right stick finds it.
+- A page that is longer than the screen scrolls inside, in an element with the class `g-scroll`. The right stick finds it. The first and the last button bring what stands beyond them into view as well, such as a heading.

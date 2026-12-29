@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 /** The commit of the engine this was built from. */
 declare const __ENGINE__: string
+/** Whether whoever builds this wants to read afterwards what was played. */
+declare const __PLAY_LOG__: boolean
 declare module 'virtual:game' {
   const game: Pick<import('../game-folder.ts').GameInfo, 'id' | 'name' | 'start' | 'version' | 'experience' | 'settings' | 'interface'> & { difficulty: import('@fukuro/crpg').LevelRules; mods: import('./game/save-steps.ts').PlayedMod[] }
   export default game

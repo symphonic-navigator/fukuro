@@ -51,6 +51,8 @@ export class Recorder {
   reports: Report[]
   /** Hears of each new report once. */
   heard: ((report: Report) => void) | null = null
+  /** Hears of everything that happens, in all its length. */
+  told: ((text: string) => void) | null = null
   #o: Options
   #store: Store
   #step = 'idle'
@@ -129,8 +131,9 @@ export class Recorder {
     this.#slowest = { step: 'idle', ms: 0 }
     if (this.#stale || now - this.#written >= BEAT) this.#look()
   }
-  /** Something happened that explains what comes later: an order, another scene. */
-  crumb(text: string): void {
+  /** Something happened that explains what comes later: an order, another scene. `whole`: the same without having been cut short. */
+  crumb(text: string, whole = text): void {
+    this.told?.(whole)
     this.#crumbs = [...this.#crumbs, `${this.#o.date().toISOString().slice(11, 19)} ${text}`].slice(-CRUMBS)
     this.#stale = true
   }

@@ -2,9 +2,10 @@
 // Like the pages of the book, these pieces never see the Studio: docs/cookbook/hand-a-page-over.md
 import { nameOfPage, PLACES, plightOf, plightWords, settingsOf, steeredBy, type Ability, type LogLine } from '@fukuro/crpg'
 import type { BarPart, BarThing, Hero, LogEntry, Pages, PartyFace, PersonPlight, TurnFace } from '@fukuro/game'
-import { currentActor, isOpen, look, openPicks, progressOf, type Content, type GameState, type World } from '@fukuro/rules'
+import { currentActor, isOpen, lastingPicks, look, openPicks, progressOf, type Content, type GameState, type World } from '@fukuro/rules'
 import type { JournalEntry } from '@fukuro/story'
-import { goTo } from '../game/book.ts'
+import { goTo, openChapter } from '../game/book.ts'
+import { isWord, type Message } from '../game/messages.ts'
 import { STRIP } from '../game/desk.ts'
 import { colorOf } from '../game/looks.ts'
 import { symbolOf, symbolOfEffect } from '../game/symbols.ts'
@@ -26,7 +27,7 @@ export function growthOf(w: World, id: string): string | null {
 function growth(w: World, id: string): string | null {
   const creature = w.state.creatures[id]!
   if (creature.dead || creature.progressions.length === 0 || !w.state.party.some((m) => m.creature === id)) return null
-  return progressOf(w, id).ready > 0 ? 'a level is ready' : isOpen(openPicks(w, id)) ? 'something is still to be chosen' : null
+  return progressOf(w, id).ready > 0 ? 'a level is ready' : isOpen(lastingPicks(openPicks(w, id))) ? 'something is still to be chosen' : null
 }
 interface Known { hp: number; maxHp: number; up: boolean; color: string; growth: string | null; plight: PersonPlight | null }
 /** Reading a creature costs a little, and the pieces are drawn often. They are only read again when something has changed. */
@@ -131,10 +132,21 @@ const linesOf = (log: readonly LogLine[]): LogEntry[] => log.slice(-LINES).map((
 })
 
 export const bannerOf = (studio: Studio): Pages['banner'] => ({ data: { banner: studio.backstage.combat.banner }, orders: {} })
+/** What can be seen of the messages now. While a window lies over the world, or a scene has not begun yet, what has happened waits, and its time with it. */
+export function newsNow(studio: Studio): readonly Message[] {
+  const { tale, curtain, session } = studio
+  // Where there is little room, the dice need the same place.
+  const small = /snug|low/.test(globalThis.document?.documentElement.dataset['room'] ?? '')
+  const covered = Boolean(curtain) || (small && studio.tray.lanes.length > 0) || openChapter(studio) !== null || Boolean(tale && (tale.goods || tale.night || tale.ready.open))
+  const { all } = session!.messages
+  // One after the other where three would fill the picture.
+  const news = covered ? [] : all.filter((it) => !isWord(it.kind)).slice(0, small ? 1 : undefined)
+  return all.filter((it) => isWord(it.kind) || news.includes(it))
+}
 export function newsOf(studio: Studio): Pages['news'] {
   const { messages } = studio.session!
   return {
-    data: { messages: messages.all.map(({ id, kind, title, text, going }) => ({ id, kind, title, text, going })) },
+    data: { messages: newsNow(studio).map(({ id, kind, title, text, going }) => ({ id, kind, title, text, going })) },
     orders: { dismiss: (id) => messages.burst(id), hold: (on) => messages.hold(on) },
   }
 }

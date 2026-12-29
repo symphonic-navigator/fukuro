@@ -3,7 +3,7 @@ import { Bar, Frame, Glyph, toUi, uiHeight, uiWidth } from '@fukuro/ui'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { Hint } from '../game/commander.ts'
 import type { Studio } from '../studio.ts'
-import { CoatedDie } from '../ui/Dice.tsx'
+import { CoatedDie, SureChance } from '../ui/Dice.tsx'
 import { signed } from '../ui/parts.tsx'
 import { healthColor, personOf, plightFor } from '../ui/people.tsx'
 
@@ -77,7 +77,7 @@ export function AimCard({ studio, hint, id }: { studio: Studio; hint: Hint; id: 
       <Bar value={share} color={share > 0.5 ? undefined : healthColor(share)} />
       {plight && <p className="g-plight" title={plight.text}><Glyph name={plight.glyph} color={plight.color} size="1.3em" /><span>{plight.words}</span></p>}
       {hint.problem && <p className="g-bad">{hint.problem.charAt(0).toUpperCase() + hint.problem.slice(1)}</p>}
-      {hint.chance !== undefined && hint.coats && <CoatedDie coats={hint.coats} chance={hint.chance} />}
+      {hint.chance !== undefined && (hint.coats ? <CoatedDie coats={hint.coats} chance={hint.chance} /> : <SureChance chance={hint.chance} />)}
       <Openings studio={studio} who={hint.openings} />
       {hint.team && <TeamLines team={hint.team} />}
       {hint.lines.map((line, i) => <p key={i} className="g-soft">{line}</p>)}

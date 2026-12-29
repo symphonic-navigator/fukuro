@@ -66,12 +66,19 @@ test('what a blow does is laid beside its die, and holds nothing up', async () =
 })
 test('the last three throws can be read, and no more', async () => {
   const { tray } = made('all')
+  const rolling = tray.roll([one('me', 2), one('me', 3), one('me', 4), one('me', 5)])
+  await vi.advanceTimersByTimeAsync(6000)
+  await rolling
+  expect(tray.lanes.map((lane) => lane.map((t) => t.natural))).toEqual([[3, 4, 5]])
+})
+test('what has been read makes room as soon as the next die falls', async () => {
+  const { tray } = made('all')
   for (const n of [2, 3, 4, 5]) {
     const rolling = tray.roll([one('me', n)])
     await vi.advanceTimersByTimeAsync(2000)
     await rolling
   }
-  expect(tray.lanes.map((lane) => lane.map((t) => t.natural))).toEqual([[3, 4, 5]])
+  expect(tray.lanes.map((lane) => lane.map((t) => t.natural))).toEqual([[4, 5]])
 })
 test('whoever only wants their own rolls still sees what hurts them', () => {
   const { tray } = made('mine')

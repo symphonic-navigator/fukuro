@@ -239,7 +239,7 @@ export class Making {
     const { made } = this
     if (this.#sheet?.made !== made) {
       const { state, id } = unmadeHero(this.#content, this.now, this.#asked)
-      this.#sheet = { made, sheet: levelSheet(state, this.#content, id, made.picks) }
+      this.#sheet = { made, sheet: levelSheet(state, this.#content, id, made.picks, { slots: true }) }
     }
     return this.#sheet!.sheet
   }

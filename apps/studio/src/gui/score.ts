@@ -25,7 +25,7 @@ export function scoreOf(studio: Studio): Pages['score'] {
     const { actor } = n.note.command
     return {
       id: n.note.id, who: actor, title: n.title, ...signOf(n), target: n.target === null || n.target === actor ? null : nameOf(n.target), beat: n.beat,
-      die: n.die === null ? null : n.die.who === actor ? 'own' : 'theirs', good: n.good, harm: n.harm, heal: n.heal, problem: n.problem, wins: n.wins, fate: n.fate,
+      die: n.die === null ? null : n.die.who === actor ? 'own' : 'theirs', sure: n.sure && n.ability !== null && n.target !== null, good: n.good, harm: n.harm, heal: n.heal, problem: n.problem, wins: n.wins, fate: n.fate,
     }
   }
   const ropes = written.flatMap((to) => Score.between(written, to).filter(({ note }) => note.fate !== 'spared' && to.fate !== 'spared').map(({ note, sides, harm, helps, opens }): ScoreRope => {
@@ -35,7 +35,7 @@ export function scoreOf(studio: Studio): Pages['score'] {
   }))
   const offers = score.offers?.map((it): ScoreOffer => ({
     who: it.command.actor, name: nameOf(it.command.actor), title: it.title, ...signOf({ ability: it.ability, note: { id: 0, command: it.command } }),
-    works: it.die ? `works ${it.good * SIDE}% of the time` : 'always works', worth: worthOf(it), more: it.sides > 0 && it.harm > 0 ? `${signed(it.harm)} damage` : null,
+    works: it.die ? `works ${it.good * SIDE}% of the time` : it.sure ? 'always works' : 'works if it gets through', worth: worthOf(it), more: it.sides > 0 && it.harm > 0 ? `${signed(it.harm)} damage` : null,
   })) ?? null
   const { writer, lines, later, broken, gathering: plan } = score
   const chance = score.chance

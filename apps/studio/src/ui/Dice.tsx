@@ -35,8 +35,13 @@ export function CoatedDie({ coats, chance, certain = false }: { coats: Coat[]; /
   )
 }
 
+/** The same place for what needs no die to strike. Less than 100 is what stops it on the way, and the lines beside it say what. */
+export const SureChance = ({ chance }: { chance: number }) => <div className="g-odds"><p><b>{chance}%</b><span>{chance === 100 ? 'Always works' : 'Works if it gets through'}</span></p></div>
+
 /** How wide a slip is, and about how high. */
-const SLIP = { width: 330, height: 112 }
+const SLIP = { width: 330, height: 74 }
+/** Below this height of the window two slips are all there is room for. */
+const LOW = 560
 /** Below the order of turns. */
 const TOP = 160
 /** Where the die comes to lie: beside whom it is about, but never under the panels. The slips lie on its far side, or at the top where the window is narrow. */
@@ -71,8 +76,10 @@ function Lane({ studio, throws, die, lane }: { studio: Studio; throws: readonly 
   // The camera may move on; the die stays where it fell.
   const { x, y, w, h, size, left, narrow, from } = useRef(placeFor(studio, die ?? throws[0]!, lane, percent !== undefined)).current
   const names = studio.session!.snapshot.shown.creatures
+  // Little room: only the newest. The log has them all.
+  const read = throws.slice(narrow ? (throws.at(-1)!.together ? -2 : -1) : h < LOW ? -2 : 0)
   // Three slips are higher than the die. They may not leave the table.
-  const half = (throws.length * SLIP.height) / 2
+  const half = (read.length * SLIP.height) / 2
   const middle = Math.max(half + 50, Math.min(h - 200 - half, y)) - y
   const at = narrow
     ? { left: Math.max(SLIP.width / 2 + 6, Math.min(w - SLIP.width / 2 - 6, x)) - x, top: TOP - y, transform: 'translateX(-50%)' }
@@ -81,25 +88,29 @@ function Lane({ studio, throws, die, lane }: { studio: Studio; throws: readonly 
     <div className="pointer-events-none absolute z-20" data-die={throws.at(-1)!.lies ? 'lies' : 'falls'} style={{ left: x, top: y }}>
       {die && <div className="absolute -translate-x-1/2 -translate-y-1/2"><Die faces={die.faces} value={die.natural} size={size} fall={{ from, seconds: die.seconds }} label={`${names[die.who]?.name ?? ''}: ${die.what}, ${die.title}`} /></div>}
       {percent && <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ top: size * 1.02, left: narrow ? 0 : -left * size * 0.2 }}><Percent value={percent.natural} goal={percent.goal!} size={size * 0.72} fall={{ from, seconds: percent.seconds }} label={`${names[percent.who]?.name ?? ''}: ${percent.what}, ${percent.title}`} /></div>}
-      {/* Little room: only the newest, and none over the log, where it stands anyway. */}
-      {!(narrow && studio.side !== null) && <div className="slips" style={{ ...at, width: SLIP.width }}>{(narrow ? throws.slice(throws.at(-1)!.together ? -2 : -1) : throws).map((t) => <Slip key={t.id} of={t} helps={t.kind === 'check' && t.target !== null && names[t.target]?.side === names[t.who]?.side} nameOf={(id) => names[id]?.name ?? ''} />)}</div>}
+      {/* None over the log where there is little room: it stands there anyway. */}
+      {!(narrow && studio.side !== null) && <div className="slips" style={{ ...at, width: SLIP.width }}>{read.map((t, i) => <Slip key={t.id} of={t} after={read[i - 1]} helps={t.kind === 'check' && t.target !== null && names[t.target]?.side === names[t.who]?.side} nameOf={(id) => names[id]?.name ?? ''} />)}</div>}
     </div>
   )
 }
-/** One roll in full: what it is for, everything that is added to it, and what it comes to. The result stays blank until the die lies. */
-export function Slip({ of: it, nameOf, helps = false }: { of: Falling; /** A check on a friend. */ helps?: boolean; nameOf: (id: string) => string }) {
+/** One roll in full, in as few lines as it takes: what it is for and what came of it, then everything that is added, and what it comes to. The result stays blank until the die lies. */
+export function Slip({ of: it, after, nameOf, helps = false }: { of: Falling; /** The one above it. Who and with what is not said twice. */ after?: Falling | undefined; /** A check on a friend. */ helps?: boolean; nameOf: (id: string) => string }) {
   const told = it.goal === null
   const tone = told ? 'plain' : it.word.startsWith('Critical') ? 'great' : it.good ? 'good' : 'bad'
+  const same = after !== undefined && after.who === it.who && after.by === it.by && after.target === it.target
   return (
     <section className="slip" data-kind={it.kind} data-lies={it.lies || undefined}>
-      <header><b>{it.what}</b><span>{it.by ?? nameOf(it.who)}{it.target !== null && (it.by !== undefined || it.target !== it.who) && ` ${helps ? 'for' : 'against'} ${nameOf(it.target)}`}</span></header>
-      <p className="slip-why">{it.title}{it.note && <small>{it.note}</small>}</p>
+      {!same && <p className="slip-who">{it.by ?? nameOf(it.who)}{it.target !== null && (it.by !== undefined || it.target !== it.who) && ` ${helps ? 'for' : 'against'} ${nameOf(it.target)}`}</p>}
+      <header data-tone={tone}><b>{it.what}</b>{!(same && after.title === it.title) && <span>{it.title}</span>}{it.lies && <strong>{it.word}</strong>}</header>
+      {it.note && <p className="slip-who">{it.note}</p>}
       <p className="slip-sum">
         {!told && <span className="slip-die">{it.lies ? it.natural : '?'}</span>}
         {it.parts.map((p, i) => <span key={i} className="slip-part"><b>{told && i === 0 ? p.value : signed(p.value)}</b> {p.label}</span>)}
         {!told && it.parts.length === 0 && !it.percent && <span className="slip-part">nothing added</span>}
+        {!it.lies ? <span className="slip-part">{it.against} {it.goal} to reach</span>
+          : it.percent ? <span className="slip-part">{it.against} {it.goal} needed</span>
+          : !(told && it.parts.length < 2) && <span className="slip-part">= <b className="slip-total">{it.total}</b>{!told && ` against ${it.against} ${it.goal}`}</span>}
       </p>
-      <footer data-tone={tone}>{it.lies ? <><span>= <b>{it.total}</b>{it.percent ? `, ${it.against} ${it.goal} needed` : !told && ` against ${it.against} ${it.goal}`}</span><strong>{it.word}</strong></> : <span>{it.against} {it.goal} to reach</span>}</footer>
     </section>
   )
 }

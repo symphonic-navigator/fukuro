@@ -155,7 +155,7 @@ export interface PartyFace extends Hero {
   /** What is left of their turn, or null. */
   left: readonly TurnAction[] | null
   plight: PersonPlight | null
-  /** "a level is ready", or null. */
+  /** "a level is ready", "something is still to be chosen", or null. An empty slot for a spell is not meant. */
   growth: string | null
 }
 /** What one deed on the score does for another. */
@@ -184,8 +184,10 @@ export interface ScoreNote {
   target: string | null
   /** Deeds on the same beat happen together. Counts from 0. */
   beat: number
-  /** Whose die decides it: that of the hero, or that of whoever resists. Null: it always works. */
+  /** Whose die decides it: that of the hero, or that of whoever resists. Null: neither. */
   die: 'own' | 'theirs' | null
+  /** A skill against somebody that always works: 100%. */
+  sure: boolean
   /** Sides of that die that are good. */
   good: number
   harm: number
@@ -1365,7 +1367,7 @@ export interface Pages {
   /** What has just happened. The program knows how long it takes to read a message. */
   news: {
     data: {
-      /** The oldest first, five at most that are not going. */
+      /** The oldest first. At most three things that have happened, one in a small window (more wait for their turn), and two plain words: "note", "bad" and "said". */
       messages: readonly Notice[]
     }
     orders: {

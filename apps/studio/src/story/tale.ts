@@ -93,6 +93,21 @@ export type Aim =
   /** Somebody of the party a deed is meant for. */
   | { do: 'aid'; id: string }
   | { do: 'nothing'; id: string; because: string }
+/** For whoever reads what has happened. */
+export function wordsOfAim(aim: Aim): string {
+  switch (aim.do) {
+    case 'use': case 'smash': return `${aim.do} ${aim.object.key}`
+    case 'open': return `open ${aim.spot.key}`
+    case 'leave': return `leave by ${aim.passage.key}`
+    case 'search': return `search ${aim.pile}`
+    case 'trap': return `disarm ${aim.key}`
+    case 'company': return `camp ${aim.name}`
+    case 'walk': return `walk to ${aim.to.x.toFixed(1)}, ${aim.to.y.toFixed(1)}`
+    case 'cast': return aim.because === null ? 'cast' : `cast, but ${aim.because}`
+    case 'nothing': return `nothing with ${aim.id}: ${aim.because}`
+    default: return `${aim.do} ${aim.id}`
+  }
+}
 type World = StoryWorld
 /** Seconds a question has to be there before a press counts as its answer. */
 const READING = 0.4
@@ -174,10 +189,10 @@ export interface Pointer {
 const onward = (way: Guide['way'], from: { x: number; y: number }) => { const { toward, left } = bearing(way, from); return { toward, left } }
 /** Seconds after which the way is looked at again, and squares one may stray from it. */
 const [LOOK_AGAIN, STRAYED] = [1, 1.5]
-export interface SavedTale { story: string; fighting: boolean; calm: { story: string } | null; /** Corners of squares, in saves from before people stood on places of their own. */ places?: Record<string, { x: number; y: number }> }
+export interface SavedTale { story: string; fighting: boolean; calm: { story: string } | null; /** How the fight that goes on began, for another try. Older saves do not know. */ entry?: { story: string; against: string[]; opening: Beginning }; /** Corners of squares, in saves from before people stood on places of their own. */ places?: Record<string, { x: number; y: number }> }
 export function readSavedTale(raw: unknown): SavedTale | undefined {
   const it = raw as Partial<SavedTale> | null | undefined
-  return it && typeof it.story === 'string' ? { story: it.story, fighting: it.fighting === true, calm: it.calm ?? null, ...(it.places ? { places: it.places } : {}) } : undefined
+  return it && typeof it.story === 'string' ? { story: it.story, fighting: it.fighting === true, calm: it.calm ?? null, ...(typeof it.entry?.story === 'string' ? { entry: { story: it.entry.story, against: it.entry.against ?? [], opening: it.entry.opening ?? {} } } : {}), ...(it.places ? { places: it.places } : {}) } : undefined
 }
 
 const NOT_NOW = 'Not while something else happens.'
@@ -298,6 +313,7 @@ export class Tale {
       this.game = load(saved.story)
       this.fighting = saved.fighting && session.real.state.encounter !== null
       if (saved.calm) this.#calm = load(saved.calm.story)
+      if (this.fighting && saved.entry) this.#entry = { ...saved.entry, game: load(saved.entry.story) }
     } else if (arrived) this.game = arrived.game
     else this.game = story.start(namedWorld(sceneWorld(this.deps, { state: session.real.state, ids }), place), { seed: Math.floor((options.random ?? Math.random)() * 1e9) }).game
     this.game = { ...this.game, world: { ...this.game.world, begins: beginsAt(scene, content) } }
@@ -306,6 +322,7 @@ export class Tale {
     Object.assign(session.ids, this.game.world.ids)
     this.#told = this.#seen = this.game.story.log.at(-1)?.n ?? 0
     this.#leant = this.#leanings()
+    this.#along = this.#company()
   }
   /** What the last answer of a conversation has moved. The window shows it, so nobody tells it again. */
   moved: Move[] = []
@@ -325,6 +342,8 @@ export class Tale {
   }
   /** How everybody in the party leans, as it was last told. */
   #leant: Record<string, Record<string, Lean>>
+  /** Who belonged to the party when the player was last told something. */
+  #along: ReadonlySet<string>
   #leanings(): Record<string, Record<string, Lean>> {
     const { party, creatures } = this.game.world.game
     return Object.fromEntries(party.flatMap(({ creature }) => (creatures[creature] ? [[creature, Object.fromEntries(this.#o.content.leanings.map((l) => [l.id, leanOf(creatures[creature]!, l)]))]] : [])))
@@ -731,6 +750,8 @@ export class Tale {
   /** Is this what waits for a click? */
   isReady(ability: Ability): boolean { return this.strike ? this.strike.ability.key === ability.key : this.deed ? this.deed.ability.key === ability.key : this.armed && ability.shortcut.kind === 'attack' && ability.shortcut.hand === 'main-hand' && !ability.shortcut.thrown }
   get aims(): boolean { return this.strike !== null || this.deed !== null || this.armed }
+  /** Hears what the party turns to, before it does. */
+  turns: ((aim: Aim) => void) | null = null
   /** Hears what a hero has done from their bar. */
   did: ((who: string, what: Ability['shortcut']) => void) | null = null
   /** Another hero is meant from now on. */
@@ -833,6 +854,7 @@ export class Tale {
   }
   async turnTo(aim: Aim): Promise<void> {
     if (!this.roaming) return
+    this.turns?.(aim)
     if (aim.do === 'nothing') return this.#complain(aim.because)
     if (aim.do === 'cast') return aim.because === null ? this.strike?.commander.click(aim.hit) : this.#complain(aim.because)
     if (aim.do === 'aid') {
@@ -1103,7 +1125,7 @@ export class Tale {
     this.goods = new Counter({
       story: this.story, deps: this.deps, get game() { return tale.game }, get leader() { return tale.leader },
       tell: (events, world) => this.#hear(events, world), put: (game) => { this.game = game; this.#settle() },
-      complain: (because) => this.#complain(because), say: (text) => this.#mention(text), forSale: (keys, on) => this.forSale(keys, on), changed: () => this.#o.changed(), closed: (it) => void this.#closeGoods(it),
+      complain: (because) => this.#complain(because), say: (text, whole) => this.#mention(text, whole), forSale: (keys, on) => this.forSale(keys, on), changed: () => this.#o.changed(), closed: (it) => void this.#closeGoods(it),
     }, beside)
     this.#o.changed()
   }
@@ -1893,10 +1915,13 @@ export class Tale {
   /** Something outside of the story changes it, such as a panel of the game. Says why not. */
   change(effects: Effect[]): string | null {
     if (this.fighting || this.talk || this.asking || this.busy || this.showing || this.leaving) return NOT_NOW
+    this.#sync()
+    const calm = this.game
     try {
       const done = this.story.report(this.game, { world: this.game.world, events: [], effects })
       const fault = done.problems.find((p) => p.severity === 'error')
       if (fault) return fault.message
+      this.#calm = calm
       this.game = done.game
       this.#tell(done.events)
     } catch (error) {
@@ -1907,6 +1932,8 @@ export class Tale {
     return null
   }
   async #report(events: Parameters<Story<World>['report']>[1]['events'], world = this.game.world, { spent = [], before, by, says = [] }: { spent?: string[]; before?: World; /** Who has brought it about. */ by?: string; /** Barks of the triggers. */ says?: string[] } = {}): Promise<void> {
+    // A fight can come of it, and going back leads to right before it. After a deal or a fight it leads to before the word that began all of it.
+    if (!this.fighting && !events.some((e) => e.type === 'action')) this.#calm = this.game
     const done = this.story.report(before && spent.length > 0 ? { ...this.game, world: before } : this.game, { world, events, spent, effects: says.map((say) => ({ say })), ...(by === undefined ? {} : { by }) })
     this.game = done.game
     this.#tell(done.events)
@@ -2096,11 +2123,14 @@ export class Tale {
       return this.#report([{ type: 'action', action: 'fight', outcome: 'won' }])
     }
     this.#entry = { game: this.game, against, opening }
+    const again = this.fighting
     this.game = { ...this.game, world: begun.world }
     this.fighting = true
     this.outcome = null
     this.hit = null
     this.session.put(begun.state, begun.events)
+    // The screen still shows how the last try has ended.
+    if (again) this.redraw()
     changed()
     const { cast, first } = opening
     if (cast && first) this.casts?.(first, cast.what, begun.state.encounter!.first === first ? cast.command : null)
@@ -2168,6 +2198,9 @@ export class Tale {
     const game = this.#entry?.game ?? this.game
     const dice = seededDice(Math.floor((this.#o.random ?? Math.random)() * 1e9))
     this.game = { ...game, world: { ...game.world, game: underSettings({ ...game.world.game, dice }, settingsOf(this.deps), this.#o.content) } }
+    // What the story has said during the last try has not been said yet.
+    this.#seen = this.#told = this.game.story.log.at(-1)?.n ?? 0
+    this.#leant = this.#leanings()
     if (this.#entry) return this.#fight(this.#entry.against, this.#entry.opening)
     const { running, hostile } = game.story
     const against = [running?.with['against'] ?? hostile].flat().flatMap((id) => this.story.content.members(String(id)))
@@ -2300,6 +2333,7 @@ export class Tale {
     const risen = known.filter((id) => of[id]!.ready > before[id]!.ready)
     if (risen.length > 0) this.#add('level', 'A new level', risen.map((id) => this.nameOf(id)).join(', '))
   }
+  #company(): ReadonlySet<string> { return new Set(this.game.world.game.party.map((m) => m.creature)) }
   #tell(events: readonly StoryEvent[]): void {
     const { content } = this.story
     const add = this.#add.bind(this)
@@ -2313,6 +2347,15 @@ export class Tale {
       add('leaning', step?.name ?? `Closer to ${(now.value > before.value ? leaning.high : leaning.low).name}`, this.game.world.game.creatures[who]!.name)
     }
     for (const { title, text } of this.#movesOf(this.game).flatMap((it) => toldOf(this, it))) add('leaning', title, text)
+    const before = this.#along
+    this.#along = this.#company()
+    const { items, creatures } = this.game.world.game
+    const joined = [...this.#along].filter((id) => !before.has(id) && creatures[id])
+    for (const id of joined) add('done', 'Now with you', this.nameOf(id))
+    // What somebody brings along is theirs, and no loot.
+    const theirs = new Map<string, number>()
+    for (const { base, where } of Object.values(items)) if ('creature' in where && joined.includes(where.creature)) theirs.set(base, (theirs.get(base) ?? 0) + 1)
+    const used = new Set(events.filter((e) => e.type === 'used-item' && e['gone'] === true).map((e) => String(e['item'])))
     for (const event of events) {
       if (event.type === 'barked') this.#remarks.push(this.#aloud(String(event['line']), String(event['who']), String(event['text']), event['gestures'] as Record<string, string> | undefined))
       if (event.type === 'quest' && known.has(String(event['quest']))) {
@@ -2320,16 +2363,21 @@ export class Tale {
         // Whoever fails reads why.
         add('quest', QUEST_WORDS[String(event['is'])] ?? 'Quest', status === 'failed' && event['is'] === 'failed' ? [`${name}.`, because ?? text].join(' ').trim() : name)
       }
-      if (event.type === 'renamed') add('quest', String(event['name']), `Until now: ${String(event['before'])}`)
+      if (event.type === 'renamed') add('quest', `${String(event['before'])} is now`, String(event['name']))
       const objective = event.type === 'objective' && event['is'] === 'done' ? content.objective(String(event['objective'])) : undefined
       if (objective && known.has(objective.quest.id)) add('done', 'Done', objective.objective.text)
-      if (event.type === 'gained' || event.type === 'lost') add('item', event.type === 'gained' ? 'You have now' : 'Gone', `${content.nameOf(String(event['item']))}${Number(event['count']) > 1 ? ` × ${event['count']}` : ''}`)
+      if (event.type === 'gained' || event.type === 'lost') {
+        const item = String(event['item'])
+        const count = Number(event['count']) - (event.type === 'gained' ? theirs.get(item) ?? 0 : 0)
+        if (count > 0) add('item', event.type === 'gained' ? 'You have now' : used.has(item) ? 'Used up' : 'Gone', `${content.nameOf(item)}${count > 1 ? ` × ${count}` : ''}`)
+      }
     }
   }
-  #mention(text: string): void {
+  /** `whole`: for the log, if the screen only has room for less. */
+  #mention(text: string, whole = text): void {
     this.said = text
     this.complaint = null
-    this.#add('note', '', text)
+    if (this.session.messages.add('note', '', text)) this.session.write({ tone: 'plain', kind: 'message', text: whole, details: [] })
     this.#o.changed()
   }
   /** Why something does not work. It is not worth a line in the log. */
@@ -2366,8 +2414,8 @@ export class Tale {
   save(): SavedTale {
     if (this.#showing) return { story: this.story.save(this.#showing.before), fighting: false, calm: null }
     if (!this.talk) this.#sync()
-    const calm = this.fighting ? this.#calm : null
-    return { story: this.story.save(this.game), fighting: this.fighting, calm: calm && { story: this.story.save(calm) } }
+    const [calm, entry] = this.fighting ? [this.#calm, this.#entry] : [null, null]
+    return { story: this.story.save(this.game), fighting: this.fighting, calm: calm && { story: this.story.save(calm) }, ...(entry ? { entry: { story: this.story.save(entry.game), against: entry.against, opening: entry.opening } } : {}) }
   }
 }
 const wordsOf = (error: unknown) => (error instanceof Error ? error.message : String(error))

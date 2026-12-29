@@ -50,7 +50,7 @@ function beside(files: Files): Plugin {
 async function oneScript(entry: string, plugins: InlineConfig['plugins'], worker: () => Plugin[] = () => []): Promise<{ js: string; css: string; /** What went into it. */ from: string[] }> {
   const made = await bundle({
     configFile: false, root: HERE, base: './', logLevel: 'warn', publicDir: false, plugins: plugins ?? [], worker: { plugins: worker },
-    define: { 'process.env.NODE_ENV': '"production"', __ENGINE__: JSON.stringify(engineVersion()) },
+    define: { 'process.env.NODE_ENV': '"production"', __ENGINE__: JSON.stringify(engineVersion()), __PLAY_LOG__: String(process.env.FUKURO_PLAY_LOG === '1') },
     resolve: { dedupe: ['react', 'react-dom', 'three'] },
     build: { write: false, target: 'es2022', assetsInlineLimit: Number.MAX_SAFE_INTEGER, cssCodeSplit: false, modulePreload: false, chunkSizeWarningLimit: 1e6, rolldownOptions: { input: join(HERE, entry), output: { format: 'es', codeSplitting: false,
       // As in the Studio: reports say where something went wrong.

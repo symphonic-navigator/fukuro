@@ -70,7 +70,7 @@ export const SPELLS: AnyHandler[] = [
     },
   }),
   defineActionHandler({
-    name: 'stabilize', doc: 'Stops the dying from bleeding.',
+    name: 'stabilize', certain: true, doc: 'Stops the dying from bleeding.',
     run(ctx) {
       for (const id of ctx.targets) {
         ctx.creature(id).stable = true
@@ -109,7 +109,7 @@ export const SPELLS: AnyHandler[] = [
     },
   }),
   defineActionHandler({
-    name: 'by-side', doc: 'One feature for allies, another one for enemies.', params: z.strictObject({ allies: FeatureId, enemies: FeatureId, duration: Lasting }),
+    name: 'by-side', certain: true, doc: 'One feature for allies, another one for enemies.', params: z.strictObject({ allies: FeatureId, enemies: FeatureId, duration: Lasting }),
     run(ctx) {
       for (const id of ctx.targets) {
         ctx.applyFeature(id, ctx.isAlly(id, ctx.self) ? ctx.params.allies : ctx.params.enemies, { source: ctx.self, duration: ctx.params.duration, state: { casterLevel: ctx.casterLevel, dc: ctx.dc, spell: ctx.action.id }, query: { casterLevel: ctx.casterLevel } })

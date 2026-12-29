@@ -1,4 +1,5 @@
 // The page around a finished game. It keeps what has to last, fetches files, and is the only one that talks to the network. The game runs in a sandbox and asks (../wire.ts).
+import { artifactKeeper } from '@fukuro/blackbox'
 import { CallSchema, type Facts, type GameInfo, type Insets, type News, type Reply, type Start } from '../wire.ts'
 import { Clerk, Refusal } from './clerk.ts'
 import { Installer, isSafari, thisDevice } from './install.ts'
@@ -91,7 +92,7 @@ async function begin(): Promise<void> {
   }
   const files = new Set(manifest.files)
   const clerk = new Clerk({
-    store, files, painter, facts, drawn: () => opening.end(), built: game.built, now: () => new Date().toISOString(),
+    store, files, painter, facts, log: __PLAY_LOG__ ? artifactKeeper() : null, drawn: () => opening.end(), built: game.built, now: () => new Date().toISOString(),
     fetchFile: async (name) => (await bytes(name)).arrayBuffer(),
     download,
     install: () => void (installer.state === 'guide' ? guide() : installer.prompt().then(changed)),

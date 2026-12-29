@@ -60,3 +60,12 @@ test('knows who can install a page, and who needs a guide', () => {
   expect(installState({ ...iphone, standalone: true }, false)).toBe('none')
   expect(installState({ ...iphone, framed: true }, false)).toBe('none')
 })
+test('a play log is kept only by a game that was packed for it', async () => {
+  const kept: string[] = []
+  const ask = { do: 'log', table: 'playlogs', id: '20260131T180000-ab-001', sheet: { lines: [] } }
+  expect(await clerkWith({ log: null }).answer(ask)).toBe(false)
+  const clerk = clerkWith({ log: async (table, id) => { kept.push(`${table}/${id}`); return true } })
+  expect(await clerk.answer(ask)).toBe(true)
+  expect(kept).toEqual(['playlogs/20260131T180000-ab-001'])
+  for (const wrong of [{ ...ask, table: 'saves' }, { ...ask, id: '../x' }]) await expect(clerk.answer(wrong)).rejects.toThrow('does not exist')
+})

@@ -77,3 +77,5 @@ Use this to say how much experience a level costs, what the party gets experienc
 - Experience stays with the heroes. If you change the curve later, heroes in old saves keep their points and may have a level more or less waiting. Nobody loses a level.
 - What is shared is divided among the living who walk with the party. A larger party gets less for each.
 - The classes of the engine are written up to level 5 so far. Nobody goes higher, whatever the numbers say.
+- The sign for a new level stands over a hero as long as a level waits, or something of one is still to be chosen: feats, skill points, scores, choices of the class, spells to learn or to write down. An empty slot of somebody who prepares spells does not count. It has its place on the page of the spells.
+- Whoever joins with a class but without feats and skills brings the sign along. If they shall be complete, write `feats` and `skills` into the scene, or take a ready-made hero. `openPicks` says what is missing.

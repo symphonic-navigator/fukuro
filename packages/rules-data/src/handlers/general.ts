@@ -161,7 +161,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     run(ctx, event) {
       const { ability, dice, kills } = ctx.params
       const { target } = event
-      if (ctx.creature(target).dead) return
+      if (ctx.creature(target).dead || ctx.aboutTo(target) === 'die') return
       ctx.abilityDamage(target, ability, ctx.roll(dice, ctx.self, ctx.feature.name, 1, { use: 'ability-damage', ability }), ctx.self)
       if (kills && ctx.creature(target).scores[ability] !== null && ctx.stat(target, `score.${ability}`).total <= 0) ctx.kill(target, ctx.self)
     },
@@ -223,7 +223,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     run(ctx, event) {
       const { feature, rounds, save, state } = ctx.params
       const { target } = event
-      if (ctx.creature(target).dead) return
+      if (ctx.creature(target).dead || ctx.aboutTo(target) === 'die') return
       const { tags, name } = ctx.content.feature(feature)
       if (tags.some((tag) => ctx.rule(target, `immune.${tag}`))) return ctx.log({ type: 'immune', target, to: name })
       const dc = save ? ctx.value(save.dc) : 0
@@ -258,7 +258,7 @@ export const GENERAL: (Handler<any, any> | ActionHandler<any>)[] = [
     name: 'follow-up-trip', on: 'damage.dealt', doc: 'After a hit, tries to trip the target as a free action that does not provoke.',
     run(ctx, event) {
       const { target } = event
-      if (!ctx.state.encounter || !ctx.isUp(target) || tripProblem(ctx, ctx.self, target)) return
+      if (!ctx.state.encounter || !ctx.isUp(target) || ctx.aboutTo(target) || tripProblem(ctx, ctx.self, target)) return
       if (maneuver(ctx, ctx.self, target, 'trip', { provokes: false }).success) knockProne(ctx, target, ctx.self)
     },
   }),
