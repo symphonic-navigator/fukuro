@@ -62,6 +62,7 @@ pnpm play      # in a game: the same in the finished game
 
 - Keep it to one short sentence. The text stands as long as the recording lasts, or as long as it takes to read, at least three seconds.
 - A bark that comes while somebody talks waits until the conversation is over. A conversation cuts off a bark.
+- The text goes along with the head, but never under the box of the quest: there it moves below or beside it.
 - Nobody has to notice a bark. What the player needs for a quest belongs into a dialogue or the journal.
 - Whoever has remarks but no `dialogue` and no shop is not offered to talk to: a click on them walks there.
 - What was said can be asked for: `{ happened: barked, with: { bark: bark.pond } }`. A trigger with `times: every` needs that, or `pick: in-turn`, or people repeat themselves.
