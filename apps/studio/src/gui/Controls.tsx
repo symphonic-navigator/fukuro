@@ -22,6 +22,7 @@ export const BUTTONS: { on: Control[]; what: string; keys: string }[] = [
   { on: ['dpad'], what: 'In a fight: the target in that direction. In the skills: up opens a group. In the bestiary: left and right for what is shown, up and down for the version', keys: 'Arrows' },
   { on: ['ls'], what: 'In a fight: back to whoever acts', keys: 'F' },
   { on: ['ls'], what: 'On the page of gear: the next weapon set', keys: '1 to 8' },
+  { on: ['rs'], what: 'Hold it on the road: show everything that can be used, or no longer', keys: 'Hold Alt' },
   { on: ['rs'], what: 'Back to the party. In the bag: for sale', keys: '' },
 ]
 export function Controls({ studio }: { studio: Studio }) {

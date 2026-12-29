@@ -58,6 +58,7 @@ pnpm dev                                                                       #
 
 ## Pitfalls
 
+- Whoever holds Alt reads the name of every chest and door the party has been able to see. So give each a `name`, and `hidden` to those nobody shall know of yet.
 - `prop.chest` among the `props` is furniture. What opens is an entry in `objects`.
 - A chest is filled once. A new `items` list changes nothing in a saved game that has seen the chest.
 - The bag carries what the whole party can lift. What does not fit stays where it is. `bag-limit: false` in the settings of a story switches that off.

@@ -17,7 +17,7 @@ export function Shape({ formation, on }: { formation: string; on?: boolean }) {
 }
 
 const WORLD_KEYS: { key: string; words: string; does(studio: Studio): void; /** Without it: always. */ when?(studio: Studio): boolean }[] = [
-  { key: 'M', words: 'Map', does: ({ tale }) => tale?.showMap(true) }, { key: 'J', words: 'Journal', does: ({ tale }) => tale?.showJournal(true) }, { key: 'H', words: 'Hero', does: ({ desk }) => desk?.open('hero') },
+  { key: 'M', words: 'Map', does: ({ tale }) => tale?.showMap(true) }, { key: 'J', words: 'Journal', does: ({ tale }) => tale?.showJournal(true) }, { key: 'H', words: 'Hero', does: ({ desk }) => desk?.open('hero') }, { key: 'Alt', words: 'Look around', does: (studio) => studio.set({ showUses: !studio.settings.showUses }) },
   { key: 'R', words: 'Menu', does: ({ desk }) => desk?.setWheel({ kind: 'menu', picked: null }) }, { key: 'O', words: 'Orders', does: ({ desk }) => desk?.setWheel({ kind: 'orders', picked: null }) }, { key: 'X', words: 'Skills', does: (studio) => studio.enterBar() }, { key: 'C', words: 'Again', does: ({ desk }) => desk?.again() }, { key: 'V', words: 'Sneak', does: ({ tale }) => tale?.sneak() },
   { key: 'Space', words: 'Get ready', does: ({ desk }) => desk?.preparing.open(), when: ({ desk }) => desk?.preparing.isThere === true },
 ]

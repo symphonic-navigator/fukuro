@@ -1,4 +1,5 @@
 // What the code of a game may contain, and what it gets to work with. It names neither the Studio nor any other host.
+import type { FirstHint } from './hints.ts'
 import type { FightScript, MusicList, Params, ParamValue, Scene, ShowMode } from '@fukuro/crpg'
 import type { Asset, Cue, GroundPaint, PictureLook, Quality, Shot } from '@fukuro/render'
 import type { Effect, Json } from '@fukuro/story'
@@ -336,6 +337,8 @@ export interface GameCode {
   lines?: LineScript[]
   /** Scripts that have a say in what enemies do. A scene names them in the "orders" of a fight. */
   fights?: FightScript[]
+  /** What a player is told the first time something comes up: in the place of ours, or more of them. */
+  hints?: FirstHint[]
   /** Beats of recordings, by track. */
   tempos?: Record<string, Tempo>
   /** Styles for panels and screens. The colors of the interface are there as variables, such as var(--ui-panel). */

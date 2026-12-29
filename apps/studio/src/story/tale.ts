@@ -4,7 +4,7 @@ import {
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, nextOf, NO_QUEST, playerMap, questGoals, withParts, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
   partsWithHelp, deedAim, deedProblem, doDeed, doStrike, isStrike, tells, throwsOf, type Ability,
-  isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
+  isExplored, isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, bestDisarmer, guardOf, trapShown, trapSpot, type Disarmer, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
 import type { Message, MessageKind } from '../game/messages.ts'
@@ -680,6 +680,24 @@ export class Tale {
     const camps = this.camps.map((c): Hit => ({ actor: null, point: c.at, square: null, thing: null }))
     const passages = this.passages.map((p): Hit => ({ actor: null, point: p.at, square: null, thing: null }))
     return [...people, ...camps, ...passages, ...piles, ...this.spots.map((s): Hit => ({ actor: null, point: this.spotMiddle(s), square: null, thing: null })), ...things]
+  }
+  /** Things that can be used and people one can talk to, with their names. Only where the party has been able to look: what is hidden stays hidden. */
+  get around(): { id: string; name: string; note: string; hit: Hit }[] {
+    if (!this.roaming || this.aims) return []
+    const { explored } = this.now.world
+    const [width, height] = this.scene.size
+    const known = ({ x, y, height: up = 0 }: Point2) => {
+      const layer = this.deps.ground.locate(x, y, up)?.layer ?? 0
+      // Nobody stands on the square of a chest, so the squares beside it count as well.
+      for (let j = Math.max(0, Math.floor(y) - 1); j <= Math.min(height - 1, Math.floor(y) + 1); j++) for (let i = Math.max(0, Math.floor(x) - 1); i <= Math.min(width - 1, Math.floor(x) + 1); i++) if (isExplored(explored, width, i, j, layer)) return true
+      return false
+    }
+    return this.marks().flatMap((hit) => {
+      const aim = known(hit.point!) ? this.aim(hit) : null
+      if (aim?.do === 'talk') return [{ id: aim.id, name: this.nameOf(aim.id), note: this.hasSign(aim.id) ? 'Wants to talk' : 'Talk', hit }]
+      if (aim?.do === 'use') return [{ id: aim.object.key, name: nameOfObject(aim.object), note: aim.uses[0] ? useWords(aim.object, aim.uses[0]) : 'Shut', hit }]
+      return []
+    })
   }
   /** What the leader has in front of them, or close beside them. */
   ahead(): Hit | null {

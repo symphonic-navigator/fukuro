@@ -187,6 +187,8 @@ export function Table({ studio }: { studio: Studio }) {
       let byMouse = false
       const typing = (event: KeyboardEvent) => /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName)
       const keydown = (event: KeyboardEvent) => {
+        // Alone, or the menu of the browser would take the keys.
+        if (event.key === 'Alt' && studio.mode === 'play' && studio.tale && !closed()) { event.preventDefault(); if (!event.repeat) studio.glance(true); return }
         const bare = !event.ctrlKey && !event.metaKey && !event.altKey && !event.defaultPrevented
         // What is open has the keys: they walk through it, as a controller does. A screen of the game itself has them before that.
         const plays = studio.mode === 'play' || studio.leave !== null || studio.making !== null || studio.leveling !== null
@@ -278,12 +280,13 @@ export function Table({ studio }: { studio: Studio }) {
         }
       }
       const keyup = (event: KeyboardEvent) => {
+        if (event.key === 'Alt' && studio.glancing) { event.preventDefault(); studio.glance(false) }
         if (waiting?.code === event.code) { clearTimeout(waiting.timer); waiting.use(false) }
         held.delete(event.key.toLowerCase())
         // A blank would press the button that has the focus.
         if (pilot.keys.release(event.key)) event.preventDefault()
       }
-      const blur = () => { if (waiting) clearTimeout(waiting.timer); waiting = null; held.clear(); pilot.keys.clear() }
+      const blur = () => { if (waiting) clearTimeout(waiting.timer); waiting = null; held.clear(); pilot.keys.clear(); studio.glance(false) }
       addEventListener('keydown', keydown)
       addEventListener('keyup', keyup)
       addEventListener('blur', blur)

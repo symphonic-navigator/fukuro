@@ -171,6 +171,7 @@ function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
         <ReadyChip studio={studio} tale={tale} />
         <div className="g-orders" data-ui-skip role="group" aria-label="What the party can do">
           {orders.map(({ id, name, glyph, note, on, run }) => <button key={id} type="button" title={name} aria-label={name} aria-pressed={on} data-note={note} onClick={run}><Glyph name={glyph!} size={24} /></button>)}
+          <button type="button" title="Show what can be used" aria-label="Show what can be used" aria-pressed={studio.settings.showUses} data-note="With its name. Alt does it for as long as you hold it" onClick={() => studio.set({ showUses: !studio.settings.showUses })}><Glyph name="eye" size={24} /></button>
           {desk.party.length > 2 && <button type="button" title={shape} aria-label={shape} data-note="A press for the next shape" onClick={() => tale.form(shapes[(shapes.indexOf(tale.formation) + 1) % shapes.length]!)}><Shape formation={tale.formation} /></button>}
         </div>
         {tale.inRounds && <Plank data-ui-skip title="Now everybody else has six seconds" onClick={() => tale.endRound()}>End round{leader ? `, ${tale.leftOf(leader)} ft` : ''}</Plank>}
@@ -182,16 +183,20 @@ function RoadDeck({ studio, tale }: { studio: Studio; tale: Tale }) {
 function Spots({ studio, tale }: { studio: Studio; tale: Tale }) {
   const ref = useRef<HTMLDivElement>(null)
   const { spots, piles, camps, passages } = tale
+  // Whoever wants to talk has a sign of their own over the head.
+  const around = studio.showsUses ? tale.around.filter((it) => !tale.signs.some((s) => s.id === it.id)) : []
+  const seen = useRef(around)
+  seen.current = around
   useEffect(() => {
     let frame = requestAnimationFrame(function follow() {
       const aim = tale.aim(tale.hit)
       for (const it of (ref.current?.children ?? []) as Iterable<HTMLElement>) {
-        const { spot: s, pile: p, camp: c, passage: w } = it.dataset
+        const { spot: s, pile: p, camp: c, passage: w, around: a } = it.dataset
         const spot = spots.find((x) => x.key === s)
         const pile = piles.find((x) => x.id === p)
         const camp = camps.find((x) => x.key === c)
         const passage = passages.find((x) => x.key === w)
-        const middle = passage ? passage.at : camp ? camp.at : spot ? tale.spotMiddle(spot) : pile?.at
+        const middle = a !== undefined ? seen.current.find((x) => x.id === a)?.hit.point : passage ? passage.at : camp ? camp.at : spot ? tale.spotMiddle(spot) : pile?.at
         const at = middle && studio.stage?.toScreen(middle)
         if (at) it.style.transform = `translate(${toUi(at.x)}px, ${toUi(at.y)}px) translate(-50%, -50%)`
         const on = aim !== null && ((aim.do === 'open' && spot !== undefined && aim.spot.key === spot.key) || (aim.do === 'search' && pile !== undefined && aim.pile === pile.id) || (aim.do === 'leave' && passage !== undefined && aim.passage === passage.passage) || (aim.do === 'company' && camp !== undefined && aim.name === camp.name))
@@ -204,7 +209,8 @@ function Spots({ studio, tale }: { studio: Studio; tale: Tale }) {
   const go = (run: () => unknown) => () => { if (tale.armed || tale.strike) tale.arm(false); void run() }
   const sign = (glyph: GlyphName, name: string, more?: string, act?: ReactNode) => <><b><Glyph name={glyph} size={more ? 15 : 22} /></b><span className="tag">{name}{more && <small>{more}</small>}{act}</span></>
   return (
-    <div ref={ref} className="g-spots">
+    <div ref={ref} className="g-spots" data-names={studio.showsUses || undefined}>
+      {around.map((it) => <button key={it.id} type="button" className="g-hot" data-around={it.id} aria-label={`${it.name}: ${it.note}`} onClick={go(() => tale.click(it.hit))}><i /><span className="tag">{it.name}<small>{it.note}</small></span></button>)}
       {spots.map((spot) => <button key={spot.key} type="button" className="g-hot" data-spot={spot.key} aria-label={spot.name} onClick={go(() => tale.turnTo({ do: 'open', spot }))}><i /><span className="tag">{spot.name}</span></button>)}
       {camps.map((camp) => <button key={camp.key} type="button" className="g-hot" data-camp={camp.key} aria-label={camp.name} title="Rest, and choose who comes along" onClick={go(() => tale.click(tale.hitAt(camp.at)))}>{sign('flame', camp.name)}</button>)}
       {passages.map((p) => <button key={p.key} type="button" className="g-hot" data-passage={p.key} aria-label={p.name} onClick={go(() => tale.turnTo({ do: 'leave', passage: p.passage }))}>{sign('way', p.name)}</button>)}
