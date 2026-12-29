@@ -9,6 +9,8 @@ export type Moment = 'walk' | 'talk' | 'fight'
 export interface Table {
   /** The game as text, or null while nothing is played. The same game gives the same text. */
   text(): string | null
+  /** How it was before the fight that is going on, or null if there is none. */
+  before(): string | null
   /** A text instead of an answer: something is missing, and with `anyway` it goes without it. */
   load(text: string, anyway?: boolean): Promise<boolean | string>
   /** False if the player would rather go back to the title. */
@@ -25,7 +27,8 @@ export interface Saves {
   write(slot: string, about: AboutSave, text: string): Promise<unknown>
   drop(slot: string): Promise<unknown>
 }
-const [AUTO, QUICK] = ['auto', 'quick']
+/** Two that take turns, so that the one before the last is still there, and one that is always from before the last fight. */
+const [AUTOS, FIGHT, QUICK] = [['auto', 'auto-2'], 'auto-fight', 'quick'] as const
 export const EVERY = 120
 
 export class Player {
@@ -164,8 +167,7 @@ export class Player {
 
   // ---- saving ----
 
-  async #write(slot: string, name: string, kind: AboutSave['kind']): Promise<boolean> {
-    const text = this.#table.text()
+  async #write(slot: string, name: string, kind: AboutSave['kind'], text = this.#table.text()): Promise<boolean> {
     if (text === null) return false
     const about = { name: name.slice(0, 200), place: this.#table.place().slice(0, 200), kind, version: this.#version }
     // One after the other, so that an old text never lands on a new one.
@@ -173,8 +175,8 @@ export class Player {
     this.#writing = turn.catch(() => {})
     try {
       await turn
-      this.#kept = text
-      this.#since = 0
+      // What lies further back does not count as saved.
+      if (slot !== FIGHT) { this.#kept = text; this.#since = 0 }
       await this.refresh()
       return true
     } catch (error) {
@@ -182,12 +184,27 @@ export class Player {
       return false
     }
   }
+  /** How often it has saved by itself: a small sign on the screen tells. */
+  kept = 0
   /** Saves by itself, if there is anything new. True: nothing would be lost now. */
-  async auto(): Promise<boolean> { return !this.playing || !this.unsaved || this.#write(AUTO, 'Automatic save', 'auto') }
+  async auto(): Promise<boolean> {
+    if (!this.playing || !this.unsaved) return true
+    const at = (slot: string) => this.saves.find((s) => s.slot === slot)?.at ?? ''
+    const oldest = AUTOS.reduce((a, b) => (at(b) < at(a) ? b : a))
+    return this.#noted(await this.#write(oldest, 'Automatic save', 'auto'))
+  }
+  async #beforeFight(): Promise<void> {
+    const text = this.#table.before()
+    if (text !== null) this.#noted(await this.#write(FIGHT, 'Before the last fight', 'auto', text))
+  }
+  #noted(done: boolean): boolean {
+    if (done) { this.kept += 1; this.#changed() }
+    return done
+  }
   async quickSave(): Promise<void> { if (this.playing && (await this.#write(QUICK, 'Quick save', 'quick'))) this.#table.say('Saved.') }
   quickLoad(): void {
     if (this.saves.some((s) => s.slot === QUICK)) this.loadSafely(QUICK)
-    else this.#table.say('There is no quick save yet. F5 makes one.', true)
+    else this.#table.say('There is no quick save yet. F5 makes one, and so does the menu.', true)
   }
   save(name: string): void {
     const clean = name.trim()
@@ -207,6 +224,7 @@ export class Player {
     this.#since += seconds
     const [before, now] = [this.#moment, this.#table.moment()]
     this.#moment = now
+    if (now === 'fight' && before !== 'fight') void this.#beforeFight()
     if ((now !== before && now !== 'talk') || this.#since >= EVERY) { this.#since = 0; void this.auto() }
   }
 }

@@ -10,6 +10,7 @@ export interface Between { intro(): Promise<void>; over(): Promise<void>; /** Th
 export function tableOf(studio: Studio, between: Between): Table {
   return {
     text: () => { const text = studio.mode === 'play' ? studio.saveText(studio.album.lasting) : null; return text && timeless(text) },
+    before: () => { const text = studio.mode === 'play' ? studio.saveText(studio.album.lasting, true) : null; return text && timeless(text) },
     async load(text, anyway) {
       if (await studio.loadText(text, anyway)) return true
       const missing = studio.lacking?.words

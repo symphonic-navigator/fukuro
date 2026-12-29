@@ -823,6 +823,17 @@ describe('the map and the way to a quest', () => {
     const { x, y } = tale.places[ids['pell']!]!
     expect(Math.hypot(x - 17.4, y - 1.5)).toBeLessThan(3)
   })
+  it('walks to somebody who was picked on the map and talks to them', async () => {
+    const { tale } = await withQuest()
+    tale.showMap()
+    const map = tale.map!
+    expect(tale.mapTalk).toBeNull()
+    map.choose(map.marks.find((m) => m.kind === 'person' && m.name === 'Hedda')!)
+    expect(tale.mapTalk).toMatchObject({ do: 'talk', character: 'character.innkeeper' })
+    await while_(tale, tale.goOnMap())
+    expect(tale.map).toBeNull()
+    expect(tale.talk).not.toBeNull()
+  })
 })
 
 describe('the camera of a conversation', () => {

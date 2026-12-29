@@ -758,6 +758,8 @@ export interface Pages {
       spot: { x: number; y: number } | null
       /** Feet from whoever goes first to what is picked, or null. */
       feet: number | null
+      /** `walk` talks to whoever is there. */
+      talks: boolean
     }
     orders: {
       /** Null: nothing. */
@@ -765,7 +767,7 @@ export interface Pages {
       /** Picks a place on the land, in squares. */
       point(x: number, y: number): void
       turnTo(floor: number): void
-      /** The party goes to what is picked, and the book closes. */
+      /** The party goes to what is picked, talks to whoever is there, and the book closes. */
       walk(): void
       /** Follows the quest of what is picked, or no longer. */
       follow(): void

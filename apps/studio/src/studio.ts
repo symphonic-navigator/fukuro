@@ -122,7 +122,7 @@ const PLAYED = { id: game.id, version: game.version, steps, mods: game.mods }
 export interface Sitter { id: string; look: Look; face: Face; health?: number | undefined; asked?: readonly string[] | undefined }
 
 /** What stands around the play: a title, a pause menu. */
-export interface Menu { /** One of them is on the screen. */ readonly showing: boolean; toggle(): void; back(): void }
+export interface Menu { /** One of them is on the screen. */ readonly showing: boolean; toggle(): void; back(): void; /** The list of saves. */ saves(): void }
 /** WebGL even where WebGPU could draw: with "?gl" in the address. */
 export const drawing = { webgl: new URLSearchParams(location.search).has('gl') }
 
@@ -1150,9 +1150,11 @@ export class Studio {
     this.#changed()
   }
   /** The game as text. Without `slim` the pictures go along. */
-  saveText(slim = false): string | null {
+  saveText(slim = false, before = false): string | null {
     const { session, tale, told, place } = this
-    return session?.save(slim ? undefined : this.album.find, { ...(this.level ? { difficulty: this.level } : {}), ...(tale ? { tale: tale.save(), ...(told === undefined ? {} : { told }) } : {}) }, PLAYED, { place, filed: this.#filed() }) ?? null
+    const kept = before ? tale?.saveBefore() ?? null : tale?.save()
+    if (kept === null) return null
+    return session?.save(slim ? undefined : this.album.find, { ...(this.level ? { difficulty: this.level } : {}), ...(tale ? { tale: kept, ...(told === undefined ? {} : { told }) } : {}) }, PLAYED, { place, filed: this.#filed() }) ?? null
   }
   /** Whether the scene that is being played lies in its file just like that. During a fight the save keeps it anyway: every square counts. */
   #filed(): boolean {

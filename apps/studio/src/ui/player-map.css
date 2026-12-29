@@ -31,6 +31,9 @@
 .player-map-signs [data-followed] b { color: var(--ui-ground); background: #ffd98a; box-shadow: 0 0 16px 2px #e3b96acc; }
 .player-map-signs span { position: absolute; top: calc(50% + 15px); width: max-content; max-width: 170px; padding: 0 5px; font: 700 14px/1.2 var(--ui-text); text-align: center; color: var(--ui-ink); text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 8px #000; opacity: 0; pointer-events: none; }
 .player-map-signs :is([data-kind=landmark], [data-kind=goal], [data-kind=passage], [data-kind=story], [data-on], :hover) span, .player-map-signs[data-close=true] button:not([data-kind=object], [data-kind=hero]) span { opacity: 1; }
+.player-map-signs [data-edge^=left] span { left: 6px; }
+.player-map-signs [data-edge^=right] span { right: 6px; }
+.player-map-signs [data-edge$=bottom] span { top: auto; bottom: calc(50% + 15px); }
 .player-map-pointer { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border: 2px solid var(--ui-ink); border-radius: 50%; box-shadow: 0 0 0 1.5px #000a, inset 0 0 0 1.5px #000a; pointer-events: none; }
 @media (max-width: 720px) { .player-map > footer { flex-wrap: wrap; } }
 

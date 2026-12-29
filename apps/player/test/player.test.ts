@@ -13,7 +13,7 @@ function setup(version = '0.1.0', store = memoryStore()) {
   const world = { now: null as string | null, paused: false, moment: 'walk' as Moment, said: [] as string[] }
   const table: Table = {
     text: () => world.now, load: async (text) => { if (text === 'bad') { world.said.push('cannot be read'); return false } world.now = text; return true }, begin: () => { world.now = 'start' }, end: () => { world.now = null },
-    pause: (on) => { world.paused = on }, place: () => 'The Landing', moment: () => world.moment, say: (text) => { world.said.push(text) },
+    pause: (on) => { world.paused = on }, place: () => 'The Landing', before: () => (world.moment === 'fight' ? `before ${world.now}` : null), moment: () => world.moment, say: (text) => { world.said.push(text) },
   }
   const player = new Player(table, saves, version, () => {})
   return { player, world, saves, store, clerk }
@@ -87,30 +87,44 @@ test('a name that exists is not overwritten without asking', async () => {
 })
 test('saves by itself before and after a fight, now and then, and in the background', async () => {
   const { player, world, saves } = setup()
+  const last = () => saves.read(player.saves.find((s) => s.slot !== 'auto-fight')!.slot)
   player.newGame()
   await settled()
   world.now = 'the first blow'
   world.moment = 'fight'
   player.tick(1)
   await settled()
-  expect(await saves.read('auto')).toBe('the first blow')
+  expect(await last()).toBe('the first blow')
+  // And how it was before, in a place of its own that no later one takes.
+  expect(await saves.read('auto-fight')).toBe('before the first blow')
   world.now = 'after the fight'
   world.moment = 'walk'
   player.tick(1)
   await settled()
-  expect(await saves.read('auto')).toBe('after the fight')
+  expect(await last()).toBe('after the fight')
   world.now = 'later'
   player.tick(EVERY - 1)
   await settled()
-  expect(await saves.read('auto')).toBe('after the fight')
+  expect(await last()).toBe('after the fight')
   player.tick(1)
   await settled()
-  expect(await saves.read('auto')).toBe('later')
+  expect(await last()).toBe('later')
   world.now = 'hidden'
   await player.hide(true)
-  expect([await saves.read('auto'), world.paused]).toEqual(['hidden', true])
+  expect([await last(), world.paused]).toEqual(['hidden', true])
   await player.hide(false)
   expect(world.paused).toBe(false)
+})
+test('the automatic save before the last one is still there, and each of them is told', async () => {
+  const { player, world, saves } = setup()
+  player.newGame()
+  await settled()
+  for (const now of ['one', 'two', 'three']) { world.now = now; await player.auto() }
+  expect(await Promise.all(player.saves.map((s) => saves.read(s.slot)))).toEqual(['three', 'two'])
+  expect(player.kept).toBe(3)
+  // Nothing new, nothing told.
+  await player.auto()
+  expect(player.kept).toBe(3)
 })
 test('the copy from before an update stays', async () => {
   const before = setup('0.1.0')

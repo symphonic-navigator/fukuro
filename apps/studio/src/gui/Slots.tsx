@@ -142,11 +142,15 @@ export function Belt({ studio, id, mine, book = false, onLook }: { studio: Studi
     )
   })
   const name = studio.session!.snapshot.shown.creatures[id]?.name
+  // Twelve empty places above the bar tell nobody anything. A handle says what they are for, until somebody reaches for them.
+  const folded = !book && !cells.slice(PLACES, STRIP).some(Boolean) && !desk.carried && !(at && at.slot >= PLACES && at.slot < STRIP)
   return (
     <div className="g-bars" data-awake={desk.light !== null || undefined} data-book={book || undefined}
       onWheel={(e) => { if (e.timeStamp - turned < 220 || Math.abs(e.deltaY) < 4 || desk.pages(id).length < 2) return; turned = e.timeStamp; const n = desk.pages(id).length; desk.openPage((desk.pageOf(id) + (e.deltaY > 0 ? 1 : n - 1)) % n) }}>
       <div className="g-bar-head"><Tabs studio={studio} id={id} book={book} /><span className="g-lit-name">{at ? at.slot >= STRIP ? `${desk.abilityAt(at)?.name ?? ''}, switched on` : wordsFor(cells[at.slot], at.i !== undefined || desk.opened === at.slot) : ''}</span><Strip studio={studio} id={id} onLook={onLook} /></div>
-      <div className="g-belt" role="group" aria-label={`Groups of ${name}`}>{row(PLACES)}</div>
+      {folded
+        ? <button type="button" tabIndex={-1} data-ui-skip className="g-bar-fold" title="A second row for what you want at hand. Nothing lies in it yet" aria-label="Fill your own row" onClick={() => desk.change()}><i /></button>
+        : <div className="g-belt" role="group" aria-label={`Groups of ${name}`}>{row(PLACES)}</div>}
       {!book && <div className="g-belt" data-fixed role="group" aria-label={`Skills of ${name}`}>{row(0)}</div>}
     </div>
   )

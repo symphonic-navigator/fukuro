@@ -84,7 +84,7 @@ export function Fight({ studio }: { studio: Studio }) {
             </div>
           </Frame>
         )}
-        {over && (studio.tale ? <TaleEnding tale={studio.tale} /> : <Ending studio={studio} />)}
+        {over && (studio.tale ? <TaleEnding studio={studio} tale={studio.tale} /> : <Ending studio={studio} />)}
       </Asking>
     </div>
   )

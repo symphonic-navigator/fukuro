@@ -9,7 +9,7 @@ function setup(...names: string[]) {
   const world = { text: null as string | null }
   const screens = new Screens(names.map((name) => defineScreen({ name, doc: name, show: () => null })), { can: (it) => own.can(it), do: (it) => own.do(it), over: () => own.over(), every: () => () => {}, changed: () => {} }, new Calls(() => {}))
   const table: Table = {
-    text: () => world.text, load: async (text) => { world.text = text; return true }, end: () => { world.text = null }, pause: () => {}, place: () => 'Here', moment: () => 'walk', say: () => {},
+    text: () => world.text, load: async (text) => { world.text = text; return true }, end: () => { world.text = null }, pause: () => {}, place: () => 'Here', before: () => null, moment: () => 'walk', say: () => {},
     begin: async () => { await own.between('intro'); world.text = 'begun' },
   }
   const player: Player = new Player(table, { list: async () => [], read: async () => '', write: async () => {}, drop: async () => {} }, '1.0.0', () => own.follow())

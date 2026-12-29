@@ -21,3 +21,7 @@ html, body { overscroll-behavior: none; }
 [data-pad-active] .menu-button { display: none; }
 .notice { --u: var(--unit, 16px); position: fixed; inset: calc(1 * var(--u) + var(--inset-top, 0px)) auto auto 50%; translate: -50% 0; max-width: min(calc(36 * var(--u)), 90vw); margin: 0; padding: calc(0.7 * var(--u)) calc(1.4 * var(--u)); border: 0; border-radius: calc(1.6 * var(--u)); text-align: left; font: 700 calc(1.15 * var(--u)) / 1.25 var(--ui-text); color: #f3ead8; background: #0a1517f2; box-shadow: 0 0 0 calc(0.1 * var(--u)) #ffffff40; }
 .notice[data-bad] { color: #ffb09f; box-shadow: 0 0 0 calc(0.1 * var(--u)) #d9503a; }
+
+/* The game has saved itself: seen by whoever looks, in nobody's way. */
+.kept-sign { position: absolute; right: calc(5 * var(--u, 10px)); top: calc(1.4 * var(--u, 10px)); z-index: 6; pointer-events: none; font-size: calc(1.1 * var(--u, 10px)); color: var(--soft, #b9c4c0); opacity: 0; animation: kept 2.6s ease both; text-shadow: 0 0 6px #000 }
+@keyframes kept { 12%, 70% { opacity: 1 } }
