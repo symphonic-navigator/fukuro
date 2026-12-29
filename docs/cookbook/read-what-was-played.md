@@ -44,13 +44,13 @@ It is off. Only a page that was built with `--play-log` has it, and only where t
    node scripts/read-log.ts sheets.txt --only die,log,fight,error
    ```
 
-6. To play a fight again, fetch its saved game from the collection `playgames` (`where: {"game": "<the name in the log>"}`) and write it out. The Studio loads the file, and with the orders from the log the same happens again, because the dice are in the save:
+6. To play a fight again, fetch its saved game from the collection `playgames` (`where: {"game": "<the name in the log>"}`) and write it out. The Studio loads the file, and with the orders from the log (kind `order`) the same happens again, because the dice are in the save. `apps/studio/test/play-log.test.ts` shows how to run them:
 
    ```sh
    node scripts/read-log.ts games.txt --games /tmp/games
    ```
 
-## What a line can be
+### What a line can be
 
 | Kind | What it says |
 |---|---|
@@ -66,7 +66,7 @@ It is off. Only a page that was built with `--play-log` has it, and only where t
 | `game` | A saved game was put aside, under this name |
 | `pace` | Every 15 seconds: pictures a second, quality, size |
 
-## Write down more
+### Write down more
 
 Whatever the rules do is there already. For something else, leave a line where it happens: `recorder.crumb('Lamp: on')`. For something that can be seen from outside, add it to `follow` in `apps/studio/src/play-log.ts`: compare it with what it was, and call `log.note(kind, text)` once when it has changed.
 
