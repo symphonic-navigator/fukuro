@@ -123,6 +123,21 @@ describe('the company', () => {
     expect(as(tale, ids['pell']!)).toBe('active')
     expect(tale.complaint).toBe('Pell has sworn to come along.')
   })
+  it('asks before, if the story wants it, and "no" changes nothing', async () => {
+    const { tale, ids } = open({}, `${ROAD}\n---\nid: contribution.sure\nsummary: Asks first.\npreflight: { on: swap, with: character.runa, ask: { text: Runa?, no: Not her } }\n`)
+    await tale.start()
+    press(tale, 'n')
+    tale.swap(ids['runa']!)
+    expect(tale.asking?.question).toMatchObject({ text: 'Runa?', options: [{ text: 'Go on' }, { text: 'Not her' }] })
+    expect(tale.company).toBe(false)
+    press(tale, 'escape')
+    await settle()
+    expect([as(tale, ids['runa']!), tale.company, tale.asking]).toEqual(['reserve', true, null])
+    tale.swap(ids['runa']!)
+    await tale.answer('yes')
+    await settle()
+    expect([as(tale, ids['runa']!), tale.company]).toEqual(['active', true])
+  })
   it('changes nobody away from a camp', async () => {
     const { tale, ids } = open({ camps: [{ key: 'fire', name: 'The fire', at: [25, 5] }] })
     await tale.start()
@@ -238,6 +253,41 @@ const talking = (tale: Tale) => tale.talk?.at.dialogue ?? null
 const say = async (tale: Tale, id?: string) => { const { options } = tale.talk!.view; await tale.choose(options.find((o) => o.id === id || o.id.startsWith(`${id}~`)) ?? options[0]!); await settle() }
 const rest = async (tale: Tale) => { press(tale, 'n'); tale.rest(); await settle() }
 
+const VILLAGE = `
+---
+{ id: state.sent, summary: The party has been sent to the mill., owner: world, kind: flag }
+---
+id: dialogue.runa-too
+summary: Runa has a task.
+voice: character.runa
+speech-bubble: { until: { state: state.sent }, over: [character.runa, character.pell] }
+start: [{ to: task }]
+nodes: [{ id: task, text: Will you go?, options: [{ id: go, text: "Yes.", summary: You go., effects: [{ set: state.sent, to: true }], to: end }, { id: later, text: Later., leave: true }] }]
+---
+{ id: contribution.runa, summary: The task comes first., when: { state: state.sent, is: false }, preflight: { on: talk, with: character.runa, redirect: dialogue.runa-too } }
+---
+{ id: contribution.pell, summary: The task comes first., when: { state: state.sent, is: false }, preflight: { on: talk, with: character.pell, redirect: dialogue.runa-too } }
+`
+describe('speech bubbles', () => {
+  it('are over whoever has something to say until it is settled, and nobody begins by themselves at a rest', async () => {
+    const { tale, ids } = open({}, ROAD + VILLAGE)
+    await tale.start()
+    expect(tale.signs.map((it) => it.id)).toEqual([ids['runa'], ids['pell']])
+    const pell = tale.hitAt(tale.middleOf(ids['pell']!)!)
+    tale.point({ ...pell, actor: ids['pell']! })
+    expect(tale.hint()?.lines).toEqual(['Wants to talk to you'])
+    await while_(tale, tale.click({ ...pell, actor: ids['pell']! }))
+    expect(talking(tale)).toBe('dialogue.runa-too')
+    await say(tale, 'later')
+    expect(tale.hasSign(ids['pell']!)).toBe(true)
+    await rest(tale)
+    expect(talking(tale)).toBeNull()
+    await tale.wake()
+    await while_(tale, tale.turnTo({ do: 'talk', id: ids['runa']!, character: 'character.runa' }))
+    await say(tale, 'go')
+    expect(tale.signs).toEqual([])
+  })
+})
 describe('those who want to talk', () => {
   it('one speaks up before the sleep, and the others wait with a sign', async () => {
     const { tale, ids } = open({}, TALKERS)

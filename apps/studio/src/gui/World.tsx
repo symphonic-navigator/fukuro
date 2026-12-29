@@ -106,7 +106,7 @@ export function Bark({ studio }: { studio: Studio }) {
 function Wants({ studio, tale }: { studio: Studio; tale: Tale }) {
   const ref = useRef<HTMLDivElement>(null)
   const seen = tale.people
-  const all = tale.wanting.filter((w, i, list) => !w.onlyAtRest && seen.includes(w.id) && list.findIndex((other) => other.id === w.id && !other.onlyAtRest) === i)
+  const all = tale.signs.filter((it) => seen.includes(it.id))
   const some = all.length > 0
   useEffect(() => {
     if (!some) return
@@ -121,7 +121,7 @@ function Wants({ studio, tale }: { studio: Studio; tale: Tale }) {
     return () => cancelAnimationFrame(frame)
   }, [some, studio])
   if (!some) return null
-  return <div ref={ref} className="g-spots">{all.map((w) => <button key={w.id} type="button" className="g-hot g-says" data-wants={w.id} aria-label={`${tale.nameOf(w.id)} wants to talk to you`} onClick={() => { if (tale.aims) tale.cancel(); void tale.turnTo({ do: 'talk', id: w.id, character: w.who }) }}><b><Glyph name="speech" size={22} /></b><span className="tag">{tale.nameOf(w.id)}<small>Wants to talk</small></span></button>)}</div>
+  return <div ref={ref} className="g-spots">{all.map((w) => <button key={w.id} type="button" className="g-hot g-says" data-wants={w.id} aria-label={`${tale.nameOf(w.id)} wants to talk to you`} onClick={() => { if (tale.aims) tale.cancel(); void tale.turnTo({ do: 'talk', id: w.id, character: w.character }) }}><b><Glyph name="speech" size={22} /></b><span className="tag">{tale.nameOf(w.id)}<small>Wants to talk</small></span></button>)}</div>
 }
 /** Dark while the party is on the way to another scene, with the name of the place they come to. */
 export function Veil({ studio }: { studio: Studio }) {

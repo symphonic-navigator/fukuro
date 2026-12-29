@@ -20,14 +20,17 @@ export function textsOf(content: StoryContent): { id: string; text: string; voic
     for (const { option: id, because } of c.lock) add(`${c.id}.lock.${id}`, because)
     for (const { option: id, text } of c.reword) add(`${c.id}.reword.${id}`, text)
     add(`${c.id}.forbid`, c.preflight?.forbid)
+    if (c.preflight?.ask) for (const it of ['text', 'yes', 'no'] as const) add(`${c.id}.ask.${it}`, c.preflight.ask[it])
   }
   for (const b of content.all('bark')) for (const l of b.lines) { const who = l.voice ?? b.voice; add(l.id, l.text, who) }
   for (const q of content.all('quest')) {
     add(`${q.id}.name`, q.name)
+    q.names.forEach((it, i) => add(`${q.id}.names.${i}`, it.name))
     for (const n of q.needs) add(`${q.id}.needs.${n.character}`, n.because)
     for (const s of q.stages) { add(s.id, s.journal); for (const o of s.objectives) add(o.id, o.text) }
     for (const o of q.outcomes) add(`${q.id}.${o.id}`, o.text)
-    for (const l of q['lock-outs']) add(l.id, l.because)
+    for (const l of q['lock-outs']) { add(l.id, l.because); if (l.warning) add(`${l.id}.warning`, l.warning) }
+    for (const o of q.outcomes) if (o.warning) add(`${o.id}.warning`, o.warning)
   }
   return out
 }

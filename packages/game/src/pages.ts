@@ -227,7 +227,11 @@ export interface Quest {
   id: string
   name: string
   main: boolean
-  status: 'active' | 'completed' | 'failed' | 'missed'
+  status: 'active' | 'completed' | 'failed' | 'missed' | 'abandoned'
+  /** The quest it is a part of, if the player knows of that one. The parts come right behind it. */
+  partOf: string | null
+  /** What it was called before, or null. */
+  before: string | null
   /** What the journal says about it now. */
   text: string
   /** Why it ended, or null. */

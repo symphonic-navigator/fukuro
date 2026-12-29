@@ -16,6 +16,9 @@ import { textsOf } from './texts.ts'
 import { openShop, type Shop } from './shop.ts'
 import { learnedOf, movesOf, regardsOf, type Foreseen, type Learned, type Move, type Regard } from './shown.ts'
 import { newStory, type Game, type Staged } from './state.ts'
+import { bubblesOf, type Bubble } from './bubbles.ts'
+import { filler } from './fill.ts'
+import { brokenBy, type Broken } from './breaking.ts'
 import { wantingOf, type Wanting } from './wanting.ts'
 
 /** Something that happened outside of a dialogue. The type is one of entered, attacked, fate, hostile, action, or an event of the game. */
@@ -30,6 +33,8 @@ export interface Story<W> {
   report(game: Game<W>, report: Report<W>): Commit<W>
   /** May they? Changes nothing, so an interface may ask at any time. */
   preflight(game: Game<W>, interaction: Interaction): Verdict
+  /** Tries on a copy what the quests of the player would make of it: those that would fail, each with what the author wants to say beforehand. It sees what fails at once, not what can no longer be done later. Changes nothing. */
+  foresee(game: Game<W>, report: Report<W>): Broken[]
   /** What a merchant has on the shelf right now, and by which numbers. Changes nothing. "by" is who trades. */
   shop(game: Game<W>, merchant: string, by?: string): { open: true; shop: Shop } | { open: false; because: string }
   /** The merchant a character is, if they are one. */
@@ -38,6 +43,8 @@ export interface Story<W> {
   talk(game: Game<W>, it: { with: string; by?: string; player?: string }): Step<W>
   /** Who has something to say and is there, the most urgent first. talk() with the dialogue begins it. Those who may not talk now are left out. */
   wanting(game: Game<W>, by?: string): Wanting[]
+  /** Who has a speech bubble over their head right now ("speech-bubble" of a dialogue), everybody once. talk() with the character begins it. Those who would not answer are left out. */
+  bubbles(game: Game<W>, by?: string): Bubble[]
   /** An option by its ID, or by the name in front of the stamp. */
   choose(talk: Talk<W>, option: string, how?: { roller?: string; with?: readonly string[] }): Step<W>
   /** The roll of an option before it falls: how good it looks, and what could help. Changes nothing. Null: it asks for no roll. */
@@ -172,6 +179,10 @@ export function createStory<W>({ content, host, asked }: Engine<W>): Story<W> {
       return running && open?.waiting?.staged === running.id ? talks.abandon(after) : after
     },
     preflight: (game, interaction) => decide(new Draft(engine, game), interaction),
+    foresee(game, told) {
+      const fill = filler(host, content, game.world, host.party(game.world).main)
+      return brokenBy(content, game.story, this.report(game, told).game.story).map((it) => ({ ...it, warning: it.warning && fill(it.warning), because: it.because && fill(it.because) }))
+    },
     shop(game, merchant, by) {
       if (!content.has(merchant)) return { open: false, because: `There is no ${merchant}.` }
       const verdict = decide(new Draft(engine, game), { on: 'trade', with: merchant, ...(by === undefined ? {} : { by }) })
@@ -182,6 +193,7 @@ export function createStory<W>({ content, host, asked }: Engine<W>): Story<W> {
     merchantOf: (character) => content.all('merchant').find((m) => m.character === character)?.id ?? null,
     talk: (game, it) => talks.talk(game, it),
     wanting: (game, by) => wantingOf(readerOf(engine, game)).filter((w) => talks.mayBegin(game, { with: w.dialogue, ...(by === undefined ? {} : { by }) })),
+    bubbles: (game, by) => bubblesOf(readerOf(engine, game)).filter((b) => talks.answers(game, { with: b.who, ...(by === undefined ? {} : { by }) })),
     choose: (talk, option, how) => talks.choose(talk, option, how),
     help: (talk, option, how) => talks.help(talk, option, how),
     again: (talk, how) => talks.again(talk, how),
