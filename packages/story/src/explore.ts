@@ -354,13 +354,11 @@ class Search<W> {
     }))
     return [...said, { go: () => this.story.leave(talk), choose, rolls }]
   }
-  /** What is noticed is followed both ways, but only where the story asks for it. */
+  /** What is noticed is followed both ways, but only where something depends on it here. Another line to say is nothing that does. */
   #outcomes({ id, check }: OptionView): { force: Force; noticed: boolean }[] {
-    const minded = this.#minded ??= asksNoticed(this.content)
-    const both = minded && this.content.option(id)?.option.check?.notices.length ? [false, true] : [false]
+    const both = this.slice.conditions.some((c) => asksNoticed(c, id)) && this.content.option(id)?.option.check?.notices.length ? [false, true] : [false]
     return both.flatMap((noticed) => outcomesOf(check!).map((force) => ({ force, noticed })))
   }
-  #minded: boolean | null = null
   #goOn(moment: Moment<W>): number[] {
     return this.#picks(moment).flatMap(({ go, choose, rolls }) => this.#visit(go(), { ...moment, choose, rolls }))
   }

@@ -27,7 +27,7 @@ Whoever picks an answer with a roll sees the die, and beside it what could help:
 
 ## The proof
 
-`pnpm story check` tries each roll without help, and with all of it only where nothing else could win. `noticed` is followed both ways where a condition asks for it. Another roll adds nothing, because success and failure are both followed anyway.
+`pnpm story check` tries each roll without help, and with all of it only where nothing else could win. `noticed` is followed both ways where a quest depends on it, not for a line that is only said. Another roll adds nothing, because success and failure are both followed anyway.
 
 ## Left out on purpose
 

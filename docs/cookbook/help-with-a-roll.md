@@ -80,7 +80,7 @@ Both are off. The rulebook allows the help, but asks the player to think of it. 
 
    <!-- from: stories/tavern/innkeeper.yaml -->
    ```yaml
-   { happened: check, with: { check: haggle~m1b8zr, noticed: true } }
+   - { id: smelled-it~5j0jtd, text: "And whoever is humming a prayer behind you: I can hear it. It was a nice prayer.", when: { happened: check, with: { check: haggle~m1b8zr, noticed: true } } }
    ```
 
    | Tag | What has it |

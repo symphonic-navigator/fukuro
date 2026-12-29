@@ -6,7 +6,7 @@ import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
 import { isFull, joinParty, leaveParty, sleepers } from './party.ts'
 import { newRun, type RunSettings, type RunState } from './run.ts'
-import { helped, helpsWith } from './help.ts'
+import { helped, helpsWith, totalWithHelp } from './help.ts'
 import { pointsLeft, withPoints, type RerollRules } from './points.ts'
 import { readPreparations } from './preparing.ts'
 import { fetched, isElsewhere, leftThere, setElsewhere, showElsewhere, TOLD } from './elsewhere.ts'
@@ -164,10 +164,6 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
   const without = (list: string[], character: string) => list.filter((c) => c !== character)
   const docs = <T extends object>(all: Record<string, T>, ...keep: string[]) => Object.fromEntries(Object.entries(all).map(([name, word]) => [name, Object.fromEntries(Object.entries(word).filter(([key]) => keep.includes(key)))]))
 
-  const helpedTotal = (world: StoryWorld, check: CheckRequest): number | null => {
-    const then = helped(world, content, check, house().prepare)
-    return typeof then === 'string' ? null : numbersOf(commandOf(world, check), then.world.game, content).total
-  }
   const host: Host<StoryWorld> = {
     vocabulary: {
       skills: checkNames(content),
@@ -347,7 +343,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
       const ask = commandOf(world, check)
       const because = whyNot(world.game, ask, content)
       if (because !== null) return { possible: false, because }
-      const bonus = house().help ? helpedTotal(world, check) : numbersOf(ask, world.game, content).total
+      const bonus = house().help ? totalWithHelp(world, content, check, house().prepare) : numbersOf(ask, world.game, content).total
       if (bonus === null) return { possible: false, because: 'This cannot all be done.' }
       return { possible: true, bonus, chance: chanceOf(check, bonus) }
     },

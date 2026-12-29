@@ -44,16 +44,41 @@ function kitOf(world: StoryWorld, content: Content, who: string, kits: Map<strin
 
 // ---- trying it out ----
 
-/** What was found out about a world. A world is never changed in place, so it stays true as long as somebody has it, also for the next one, if only the story has gone on. */
-interface Known extends Pick<StoryWorld, 'creatures' | 'places' | 'rounds'> { kits: Map<string, Ability[]>; ways: Map<string, Way[]>; after: Map<string, StoryWorld | string>; given: Map<string, string[]>; helps: Map<string, Helps> }
-const seen = new WeakMap<GameState, Known[]>()
-const knownOf = (world: StoryWorld): Known => {
-  const { creatures, places, rounds } = world
-  const all = seen.get(world.game) ?? []
-  seen.set(world.game, all)
-  let known = all.find((it) => it.creatures === creatures && it.places === places && it.rounds === rounds)
-  if (!known) all.push(known = { creatures, places, rounds, kits: new Map(), ways: new Map(), after: new Map(), given: new Map(), helps: new Map() })
-  return known
+/** What makes two worlds the same for whoever helps. A world is never changed in place, so whatever was found out stays true, also for the next one, if only the story has gone on. */
+type Same = Pick<StoryWorld, 'creatures' | 'places' | 'rounds'>
+const isSame = (a: Same, b: Same) => a.creatures === b.creatures && a.places === b.places && a.rounds === b.rounds
+/** Small answers. Whoever tries out a whole story comes back to the same world again and again, each time as another copy. So a world is known by what is in it. */
+interface Answers extends Same { given: Map<string, string[]>; totals: Map<string, number | null> }
+interface Memory { byGame: WeakMap<GameState, Answers[]>; byText: Map<string, Pick<Answers, 'given' | 'totals'>> }
+const memories = new WeakMap<Content, Memory>()
+const REMEMBERED = 200
+function answersOf({ game, creatures, places, rounds }: StoryWorld, content: Content): Answers {
+  const { byGame: answers, byText } = memories.get(content) ?? { byGame: new WeakMap(), byText: new Map() }
+  memories.set(content, { byGame: answers, byText })
+  const all = answers.get(game) ?? []
+  answers.set(game, all)
+  const old = all.find((one) => isSame(one, { creatures, places, rounds }))
+  if (old) return old
+  const text = JSON.stringify([game, creatures, places, rounds])
+  const known = byText.get(text) ?? { given: new Map(), totals: new Map() }
+  // Whatever was asked for last goes to the end, and the first one is forgotten.
+  byText.delete(text)
+  byText.set(text, known)
+  if (byText.size > REMEMBERED) byText.delete(byText.keys().next().value!)
+  const it = { creatures, places, rounds, ...known }
+  all.push(it)
+  return it
+}
+/** Copies of the world and all that was worked out with them. They are large, so only the last few stay. */
+interface Known extends Same { game: GameState; content: Content; kits: Map<string, Ability[]>; ways: Map<string, Way[]>; after: Map<string, StoryWorld | string>; helps: Map<string, Helps> }
+const KEPT = 6
+const recent: Known[] = []
+function knownOf({ game, creatures, places, rounds }: StoryWorld, content: Content): Known {
+  const at = recent.findIndex((one) => one.game === game && one.content === content && isSame(one, { creatures, places, rounds }))
+  const it = at < 0 ? { game, content, creatures, places, rounds, kits: new Map(), ways: new Map(), after: new Map(), helps: new Map() } : recent.splice(at, 1)[0]!
+  recent.unshift(it)
+  recent.length = Math.min(recent.length, KEPT)
+  return it
 }
 /** Who talks together stands together, also where no scene says who stands where. */
 function gathered(world: StoryWorld): StoryWorld {
@@ -63,7 +88,7 @@ function gathered(world: StoryWorld): StoryWorld {
 }
 interface Bench { world: StoryWorld; deps: DeedDeps; roller: string; ways: Way[]; known: Known }
 function benchFor(world: StoryWorld, content: Content, prepare: RunSettings['prepare'] | undefined, roller: string): Bench {
-  const known = knownOf(world)
+  const known = knownOf(world, content)
   const near = gathered(world)
   const ways = known.ways.get(roller) ?? waysTo(near, content, roller, known.kits)
   known.ways.set(roller, ways)
@@ -130,7 +155,7 @@ export function helpsWith(world: StoryWorld, content: Content, check: Check, pre
   const roller = rollerOf(world, check)
   if (check.help === 'none' || !world.game.creatures[roller] || !checkKind(content, check.skill)) return NOTHING
   const key = JSON.stringify([check.skill, check.dc, check.tags, roller, check.against, check.with ?? [], check.notices ?? [], check.one, check.twenty, prepare?.long])
-  const { helps } = knownOf(world)
+  const { helps } = knownOf(world, content)
   const found = helps.get(key) ?? findHelps(world, content, check, roller, prepare).helps!
   helps.set(key, found)
   return found
@@ -138,8 +163,8 @@ export function helpsWith(world: StoryWorld, content: Content, check: Check, pre
 /** What costs nothing alone. Every option with a roll asks for it, for everybody who could roll, so it has to be quick. */
 function givenFor(world: StoryWorld, content: Content, check: Check, roller: string, prepare?: RunSettings['prepare']): string[] {
   if (!world.game.creatures[roller] || !checkKind(content, check.skill)) return []
-  const key = JSON.stringify([check.skill, check.tags, roller, check.against, check.notices ?? []])
-  const { given } = knownOf(world)
+  const key = JSON.stringify([check.skill, check.tags, roller, check.against, check.notices ?? [], prepare?.long])
+  const { given } = answersOf(world, content)
   const found = given.get(key) ?? findHelps(world, content, check, roller, prepare, true).given
   given.set(key, found)
   return found
@@ -207,6 +232,17 @@ export function helped(world: StoryWorld, content: Content, check: Check, prepar
   const then = after(bench, ways)
   if (typeof then === 'string') return then
   return { world: ways.length === 0 ? world : { ...world, game: then.game, rounds: then.rounds }, names: ways.map((w) => w.ability.name), noticed: ways.some((w) => (check.notices ?? []).some((t) => w.tags.includes(t))) }
+}
+/** The bonus of a check with everything that is given or chosen. Null: it cannot all be done. */
+export function totalWithHelp(world: StoryWorld, content: Content, check: Check, prepare?: RunSettings['prepare']): number | null {
+  const { totals } = answersOf(world, content)
+  const key = JSON.stringify([check.skill, check.tags, check.roller, check.against, check.help, check.with ?? [], check.notices ?? [], prepare?.long])
+  const known = totals.get(key)
+  if (known !== undefined) return known
+  const then = helped(world, content, check, prepare)
+  const total = typeof then === 'string' ? null : numbersOf(commandOf(world, check), then.world.game, content).total
+  totals.set(key, total)
+  return total
 }
 /** What the bonus of a check is made of with this help, for whoever wants to show it. */
 export function partsWithHelp(world: StoryWorld, content: Content, check: Check, prepare?: RunSettings['prepare']): Total {

@@ -147,4 +147,15 @@ outcomes: [{ id: ok }]
     expect(verdict(26)).toContain('stuck')
     expect(verdict(21, 'help: none')).toContain('stuck')
   })
+  it('follows both ways what is noticed, where a quest depends on it', () => {
+    const verdict = (check: string) => {
+      const reaction = `
+---
+{ id: reaction.caught, summary: Ann has seen it., when: { happened: check, with: { noticed: true } }, effects: [{ set: state.won, to: true }] }`
+      const yaml = `${D(check, '', 12, 'once: no, ')}${reaction}${QUEST}`.replace(/id: (a|ask|bye|yes|no|s|win)(?=[,\n])/g, (_, id: string) => `id: ${id}~${id.padEnd(6, 'x')}`)
+      return checkStory(contentOf(yaml), { host, casts: { one: world({ here: ['character.ann'] }) as W } }).problems.filter((p) => p.severity === 'error').map((p) => p.code)
+    }
+    expect(verdict('notices: [magic]')).toEqual([])
+    expect(verdict('again: true')).toContain('stuck')
+  })
 })

@@ -190,7 +190,7 @@ export function checkContent(content: StoryContent): Problem[] {
     if (o.check && !vocabulary.skills.includes(o.check.skill)) unknown(def, [...path, 'check', 'skill'], 'skill', o.check.skill, vocabulary.skills)
     const refs = refsFrom(o)
     if (refs.length === 0) say(def, path, 'error', 'leads-nowhere', `"${o.id}" does not say where it leads.`, 'Add "to: some-node", "to: end" or "leave: true".')
-    if (o.check?.notices.length && o.check.help !== 'none' && !asksNoticed(content, o.id)) say(def, [...path, 'check', 'notices'], 'warning', 'nobody-minds', `Somebody notices what helps with "${o.id}", but nothing in the story asks for it.`, `Ask with { happened: check, with: { check: ${o.id}, noticed: true } }, or leave "notices" out.`)
+    if (o.check?.notices.length && o.check.help !== 'none' && !definitions.some((d) => sitesOf(d).some((site) => site.is === 'condition' && asksNoticed(site.value, o.id)))) say(def, [...path, 'check', 'notices'], 'warning', 'nobody-minds', `Somebody notices what helps with "${o.id}", but nothing in the story asks for it.`, `Ask with { happened: check, with: { check: ${o.id}, noticed: true } }, or leave "notices" out.`)
     for (const ref of refs) checkTarget(def, ref, path, home)
     if (!o.then) return
     const started = o.effects.findLast((e) => 'start' in e && kindOf(e.start) !== 'dialogue') as { start: string } | undefined

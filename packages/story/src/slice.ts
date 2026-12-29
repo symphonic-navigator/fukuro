@@ -4,7 +4,7 @@ import { dialoguesWith, edgesOf, gatesOf, reach, touches, type Edge } from './gr
 import { canonical, keyOf, kindOf, nameOf, sameId } from './names.ts'
 import { refsOf, refsOfEffect, type Ref } from './refs.ts'
 import type { Condition, ContributionDef, DialogueDef, Effect, EventQuery, HookUse } from './schema.ts'
-import { allDefinitions, sitesOf } from './sites.ts'
+import { sitesOf } from './sites.ts'
 
 export interface Slice {
   /** Definitions by ID, "option:" and "event:" with a key, and "world" and "company" for what only the game knows. */
@@ -191,11 +191,11 @@ export function queriesOf(c: Condition): EventQuery[] {
   const parts = ['all', 'any', 'none', 'count'].flatMap((head) => { const list = (c as Record<string, unknown>)[head]; return Array.isArray(list) ? (list as Condition[]) : [] })
   return [...parts.flatMap(queriesOf), ...('happened' in c ? [c, ...(c.before ? [c.before] : [])] : []), ...('since' in c && typeof c.since !== 'string' ? [c.since] : [])]
 }
-/** Whether anything in the story asks if somebody has noticed the help with a roll: any, or this one. */
-export const asksNoticed = (content: StoryContent, option?: string): boolean => allDefinitions(content).flatMap((d) => sitesOf(d)).some((site) => site.is === 'condition' && queriesOf(site.value).some((q) => {
+/** Whether a condition asks if somebody has noticed the help with a roll: any, or this one. */
+export const asksNoticed = (condition: Condition, option?: string): boolean => queriesOf(condition).some((q) => {
   const { noticed, check } = q.with ?? {}
   return q.happened === 'check' && noticed !== undefined && (option === undefined || typeof check !== 'string' || sameId(check, option) || nameOf(option) === check)
-}))
+})
 const startsOf = (dialogue: DialogueDef): string[] => dialogue.start.flatMap((s) => { const node = pick(dialogue.nodes, s.to); return node ? [keyOf(node.id)] : [] })
 /** Edges on some way from the start to a node that visits nothing twice. */
 function onTheWay(edges: readonly Edge[], dialogue: DialogueDef, node: string): Edge[] {
