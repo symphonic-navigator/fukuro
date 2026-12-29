@@ -213,7 +213,7 @@ export function Table({ studio }: { studio: Studio }) {
         if (studio.tale && taleKey(studio, studio.tale, event)) return event.preventDefault()
         if (key === 'escape') {
           if (!commander) editor.tool.type === 'patrol' ? editor.use(editor.tool) : editor.select(null)
-          else if (!(desk!.drop() || desk!.close() || desk!.leaveBar() || desk!.unaim(true) || commander.session.score.undo()) && !event.repeat && studio.menu) {
+          else if (!(desk!.drop() || desk!.close() || desk!.leaveBar() || desk!.unaim(true) || commander.session.score.undo() || commander.session.score.close()) && !event.repeat && studio.menu) {
             // Otherwise the same press would close the window of the menu again.
             event.preventDefault()
             studio.menu.toggle()
@@ -239,7 +239,7 @@ export function Table({ studio }: { studio: Studio }) {
           // Whoever walks through the buttons with the Tab key can go on doing so.
           if (key === 'tab' && (byMouse || event.target === document.body)) (event.preventDefault(), desk.next(event.shiftKey ? -1 : 1))
           else if (key === 'tab') byMouse = false
-          if (key === 'y' && !event.repeat) studio.lookClosely()
+          if (key === 'y' && !event.repeat) { if (commander.session.score.open) studio.readSheet(); else studio.lookClosely() }
           if (key === 'l' && !event.repeat) studio.showSide(studio.side === 'log' ? null : 'log')
           const { score } = commander.session
           if (key === 'p' && !event.repeat) score.toggle()

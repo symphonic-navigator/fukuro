@@ -25,6 +25,11 @@ const FIGHT_KEYS: typeof WORLD_KEYS = [
   { key: 'Y', words: 'Look closely', does: (studio) => void studio.lookClosely() }, { key: 'P', words: 'Score', does: ({ session }) => session?.score.toggle() }, { key: 'L', words: 'Combat log', does: (studio) => studio.showSide(studio.side === 'log' ? null : 'log') },
   { key: 'Space', words: 'End turn', does: ({ commander }) => { if (commander?.actor) commander.order({ type: 'end-turn', actor: commander.actor }) } },
 ]
+/** While a turn is written down. */
+const SCORE_KEYS: typeof WORLD_KEYS = [
+  { key: 'X', words: 'Skills', does: (studio) => studio.enterBar() }, { key: 'Tab', words: 'Next hero', does: ({ desk }) => desk?.next(1) }, { key: 'Y', words: 'Sheet', does: (studio) => studio.readSheet() },
+  { key: 'P', words: 'Put it away', does: ({ session }) => session?.score.close() }, { key: 'Space', words: 'Play', does: ({ session }) => void session?.score.play(), when: ({ session }) => session?.score.ready === true },
+]
 /** With the mouse nobody presses what a stick has marked: these hints would only be in the way. */
 const forMouse = (hints: Hint[]): Hint[] => hints.filter((h) => !['a', 'left-stick', 'right-stick', 'dpad'].includes(h.controls[0]!))
 /** The bottom of every screen: what the buttons do, of whatever the player holds. */
@@ -32,7 +37,7 @@ export function Foot({ studio, children, plain = false, silent = plain }: { stud
   const { pad, press } = studio
   const open = pad.hud || document.querySelector('[data-ui-window]') !== null || (Boolean(studio.session?.snapshot.question?.offers) && !studio.desk?.page)
   // While somebody walks around or fights, the keyboard has keys of its own.
-  const keys = pad.active || open || studio.desk?.wheel ? null : studio.tale && !studio.tale.fighting ? WORLD_KEYS : FIGHT_KEYS
+  const keys = pad.active || open || studio.desk?.wheel ? null : studio.tale && !studio.tale.fighting ? WORLD_KEYS : studio.session?.score.open ? SCORE_KEYS : FIGHT_KEYS
   return (
     <div className="g-foot" data-plain={plain || undefined}>
       {children}

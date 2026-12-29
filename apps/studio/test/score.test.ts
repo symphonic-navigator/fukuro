@@ -91,7 +91,7 @@ test('a failed trip breaks the melody: the score stops and tells what is lost', 
   await score.play()
   expect(score.open).toBe(true)
   expect(score.playing).toBe(false)
-  expect(score.message).toMatch(/^Brana's Trip failed\. Pell: Short Sword has \d+ good sides instead of \d+\.$/)
+  expect(score.message).toMatch(/^Brana's Trip failed\. Pell: Short Sword now works \d+% of the time instead of \d+%\.$/)
   expect(score.notes.map((n) => n.fate)).toEqual(['badly', 'well', 'open'])
   // Nobody has struck yet, and one may go on anyway.
   expect(session.real.state.encounter!.turns['pell']).toMatchObject({ standard: 1 })

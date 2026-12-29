@@ -8,7 +8,7 @@ import type { Studio } from '../studio.ts'
 import { Field, Section } from './parts.tsx'
 
 const PLACES: Record<PiecePlace, string> = { 'top-left': 'Top left', top: 'Top', 'top-right': 'Top right', left: 'Left', right: 'Right', 'bottom-left': 'Bottom left', bottom: 'Bottom', 'bottom-right': 'Bottom right' }
-const NAMES: Record<PieceId, string> = { party: 'Party', bar: 'Action bar', acting: 'Large picture', orders: 'Orders of the party', ready: 'Ready or not', turns: 'Order of turns', quest: 'Quest', pointer: 'Way to the quest', news: 'News', aim: 'Card while aiming', hint: 'Words beside the pointer', keys: 'Line with the keys', messages: 'Messages' }
+const NAMES: Record<PieceId, string> = { party: 'Party', bar: 'Action bar', acting: 'Large picture', orders: 'Orders of the party', ready: 'Ready or not', turns: 'Order of turns', score: 'Score', quest: 'Quest', pointer: 'Way to the quest', news: 'News', aim: 'Card while aiming', hint: 'Words beside the pointer', keys: 'Line with the keys', messages: 'Messages' }
 
 function Looks({ studio, desk }: { studio: Studio; desk: Desk }) {
   const now = desk.look ?? desk.saved

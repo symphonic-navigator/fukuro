@@ -8,7 +8,6 @@ import type { Studio } from '../studio.ts'
 import { DiceTray } from '../ui/Dice.tsx'
 import { Aims, FightMarks } from '../ui/Directed.tsx'
 import { personOf } from '../ui/people.tsx'
-import { ScorePaper } from '../ui/ScorePaper.tsx'
 import { content } from '../studio.ts'
 import { LookClosely } from './LookClosely.tsx'
 import { Book } from './Book.tsx'
@@ -41,7 +40,7 @@ export function Fight({ studio }: { studio: Studio }) {
       const tight = document.documentElement.dataset['room']?.includes('tight')
       // The window with the question stands on the right, and on a phone at the bottom.
       if (reacting) return studio.cover(0, tight ? 0 : 33 * u, top + 6 * u, tight ? uiHeight() * 0.68 : 4 * u)
-      studio.cover(0, uiWidth() < 900 || !side ? 0 : 27 * u, writing ? 124 + 42 * session.score.voices.length : top + (uiHeight() <= 500 ? 4 : 6) * u, writing ? 120 : (uiHeight() <= 500 ? 6 : 11) * u)
+      studio.cover(0, uiWidth() < 900 || !side ? 0 : 27 * u, writing ? top + (4 + 3.55 * session.score.voices.length) * u : top + (uiHeight() <= 500 ? 4 : 6) * u, writing ? 120 : (uiHeight() <= 500 ? 6 : 11) * u)
     }
     cover()
     // The paper takes room at the top; whoever acts comes out from under it.
@@ -60,8 +59,8 @@ export function Fight({ studio }: { studio: Studio }) {
   }, [complaint, desk, studio])
   return (
     <div className="g-fight contents" data-reacting={reacting || undefined}>
-      {writing && !session.score.playing && <div className="score-dream" aria-hidden />}
-      {writing ? <ScorePaper studio={studio} /> : <Piece studio={studio} name="turns" />}
+      {writing && !session.score.playing && <div className="g-written-dream" aria-hidden />}
+      <Piece studio={studio} name={writing ? 'score' : 'turns'} />
       {!over && <Aims studio={studio} />}
       {studio.tale && !over && <FightMarks studio={studio} tale={studio.tale} />}
       <Side studio={studio} />
@@ -114,7 +113,7 @@ function Deck({ studio }: { studio: Studio }) {
         {far && <button type="button" className="btn" title="Heroes who are far away run to the fight by themselves. Stop that, and lead them yourself." onClick={() => session.setRuns(false)}>Lead them myself</button>}
         {studio.tale && !session.runs && <button type="button" className="btn" title="Heroes who are far away run to the fight by themselves" onClick={() => session.setRuns(true)}>Let them run</button>}
         {shown.encounter?.surprise && <b className="g-good" title="Whoever knew of the fight has one standard or move action before the others notice">Surprise: one action each</b>}
-        {score.open && !score.playing ? <Plank disabled={!score.ready} onClick={() => void score.play()}>Play</Plank> : actor ? <Plank data-ui-skip onClick={() => commander.order({ type: 'end-turn', actor })}>End turn</Plank> : busy && <Plank onClick={() => session.skip()}>Skip</Plank>}
+        {score.open && !score.playing ? <Plank data-ui-calm className="g-play" data-holding={studio.pad.holding === 'y' || undefined} disabled={!score.ready} onClick={() => void score.play()}>Play</Plank> : actor ? <Plank data-ui-skip onClick={() => commander.order({ type: 'end-turn', actor })}>End turn</Plank> : busy && <Plank onClick={() => session.skip()}>Skip</Plank>}
       </div>
     </div>
   )

@@ -2,7 +2,7 @@
 // How to add one: docs/cookbook/add-a-look-of-the-interface.md
 /** Gets the address of a file, when it is needed. */
 export type LoadFile = () => Promise<string>
-export const COLORS_OF_A_LOOK = ['lamp', 'night', 'text', 'soft', 'good', 'bad', 'board', 'flag'] as const
+export const COLORS_OF_A_LOOK = ['lamp', 'night', 'text', 'soft', 'good', 'bad', 'board', 'flag', 'paper'] as const
 export const FONTS_OF_A_LOOK = ['title', 'text'] as const
 export interface Skin {
   name: string
@@ -31,7 +31,7 @@ export const SKINS = {
   driftwood: { name: 'Driftwood', doc: 'Bleached boards, hemp rope and sailor\'s knots around tarred sailcloth. Belongs to nobody.', sides: ['driftwood'] },
   'wire-and-thorns': {
     name: 'Wire and thorns', doc: 'The same knots in gold wire on the left and in thorns with embers on the right, with a seam between them.', sides: ['wire', 'thorns'],
-    colors: { lamp: '#fff1cf', night: '#120d12', soft: '#c5bcc0', board: '#3a3036', flag: 'linear-gradient(90deg, #a98a45, #8c2a16)' },
+    colors: { lamp: '#fff1cf', night: '#120d12', soft: '#c5bcc0', board: '#3a3036', flag: 'linear-gradient(90deg, #a98a45, #8c2a16)', paper: '#d8ccc0' },
   },
 } as const satisfies Record<string, Skin>
 /** The looks that come with the engine. */

@@ -88,15 +88,15 @@ export class PadFocus {
     if (!asked) this.#behind = null
     else if (!this.#behind && this.#on && !asked.contains(this.#on)) this.#behind = { on: this.#on, box: this.#box, group: this.#group }
   }
-  /** Marks the first button that can be pressed inside the first of these places that has one. */
+  /** Marks the first button that can be pressed inside the first of these places that has one. A button with `data-ui-calm` never gets the light by itself: one has to go there. */
   enter(...places: string[]): boolean {
     this.#aside()
     const roots = areas()
     for (const place of [...places, null]) {
       const inside = place === null ? roots : roots.flatMap((root) => [...(root instanceof Element && root.matches(place) ? [root] : []), ...root.querySelectorAll(place)])
       const all = walkable(inside)
-      const open = all.filter((it) => !(it as HTMLButtonElement).disabled)
-      const first = open.find((it) => it instanceof HTMLButtonElement || it.matches('[data-ui-turn]')) ?? open[0] ?? all[0]
+      const open = all.filter((it) => !(it as HTMLButtonElement).disabled && !it.closest('[data-ui-calm]'))
+      const first = open.find((it) => it instanceof HTMLButtonElement || it.matches('[data-ui-turn]')) ?? open[0] ?? all.find((it) => !it.closest('[data-ui-calm]'))
       if (!first) continue
       this.mark(first)
       return true
@@ -120,7 +120,7 @@ export class PadFocus {
       return
     }
     // What went away was in a list: the light stays in it, as long as there is something.
-    const everything = walkable(roots)
+    const everything = walkable(roots).filter((it) => !it.closest('[data-ui-calm]'))
     const same = this.#group === undefined ? [] : everything.filter((it) => groupOf(it) === this.#group)
     const all = same.length > 0 ? same : everything
     const old = this.#box
@@ -132,10 +132,11 @@ export class PadFocus {
     const far = (it: HTMLElement) => { const b = it.getBoundingClientRect(); return Math.hypot(b.left - old.left, b.top - old.top) }
     this.mark(all.reduce((a, b) => (far(b) < far(a) ? b : a)))
   }
-  move(way: Direction): void {
+  /** `inside`: only among what lies in there. */
+  move(way: Direction, inside: string | null = null): void {
     if (!this.#on) return
     if ((way === 'left' || way === 'right') && turn(this.#on, way === 'left' ? -1 : 1)) return
-    const all = walkable(areas())
+    const all = walkable(areas()).filter((it) => inside === null || it.closest(inside))
     const boxes: Box[] = all.map((it) => it.getBoundingClientRect())
     const from = boxes[all.indexOf(this.#on)]
     const next = from ? nearest(from, boxes, way) : null

@@ -153,6 +153,9 @@ export class Desk {
   }
   /** Selects a hero. If they can act right now, they take over. */
   select(id: string): void {
+    // On the score somebody can write for heroes whose turn comes later, too.
+    const { score } = this.commander.session
+    if (score.writer && score.writer.who !== id) score.turnTo(id)
     if (id !== this.selected) this.road?.forgetDeed()
     const other = id !== this.selected
     this.complaint = null
@@ -166,6 +169,11 @@ export class Desk {
   }
   /** The next hero; while some of them share the time, the next one of these. */
   next(way: 1 | -1 = 1): void {
+    const { score } = this.commander.session
+    if (score.open && this.page === null) {
+      if (score.step(way)) this.select(score.writer!.who)
+      return
+    }
     const { group } = this.commander
     const list = group.length > 1 && this.selected && group.includes(this.selected) && this.page === null ? this.party.filter((id) => group.includes(id)) : this.party
     const index = list.indexOf(this.selected ?? '')

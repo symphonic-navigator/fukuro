@@ -41,6 +41,8 @@ export class Score {
   open = false
   playing = false
   selected: number | null = null
+  /** Somebody looks at that note. Without it, it has only just been written. */
+  looking = false
   /** For how long the finished page stays, in milliseconds. */
   linger = 0
   message: string | null = null
@@ -161,13 +163,26 @@ export class Score {
   static between(notes: Written[], note: Written): (Link & { note: Written })[] {
     return note.links.flatMap((link) => { const from = notes.find((n) => n.note.id === link.from); return from && from.note.command.actor !== note.note.command.actor ? [{ ...link, note: from }] : [] })
   }
+  /** Names and symbols are asked for many times a second, and reading what somebody can do costs a little. */
+  #named = { state: null as GameState | null, words: new Map<Note['command'], Pick<Written, 'title' | 'ability' | 'target'>>(), kits: new Map<string, Ability[]>() }
   #words(command: Note['command']): Pick<Written, 'title' | 'ability' | 'target'> {
     const { state } = this.#players.real
+    if (this.#named.state !== state) this.#named = { state, words: new Map(), kits: new Map() }
+    let words = this.#named.words.get(command)
+    if (!words) this.#named.words.set(command, (words = this.#read(command, state)))
+    return words
+  }
+  #kit(state: GameState, id: string): Ability[] {
+    let all = this.#named.kits.get(id)
+    if (!all) this.#named.kits.set(id, (all = kit(state, this.#players.content, id)))
+    return all
+  }
+  #read(command: Note['command'], state: GameState): Pick<Written, 'title' | 'ability' | 'target'> {
     const c = command as Record<string, unknown> & Note['command']
     const targets = Array.isArray(c['targets']) ? (c['targets'] as string[]) : typeof c['target'] === 'string' ? [c['target']] : []
     const target = targets.find((id) => id !== c.actor) ?? targets[0] ?? null
     const shortcut = shortcutOf(command, state, this.#players.content)
-    const ability = shortcut && (kit(state, this.#players.content, c.actor).find((a) => a.key === keyOf(shortcut)) ?? null)
+    const ability = shortcut && (this.#kit(state, c.actor).find((a) => a.key === keyOf(shortcut)) ?? null)
     const title = ability?.name ?? ({ move: 'Walk', 'stand-up': 'Stand up', equip: 'Draw', stow: 'Put away', 'pick-up': 'Pick up' } as Record<string, string>)[c.type] ?? c.type
     return { title, ability, target }
   }
@@ -191,11 +206,12 @@ export class Score {
     this.open = true
     this.#again()
   }
-  /** Puts the paper away. What has been played stays played. */
-  close(): void {
-    if (!this.open || this.playing) return
+  /** Puts the paper away. What has been played stays played. Says whether there was one. */
+  close(): boolean {
+    if (!this.open || this.playing) return false
     this.#empty()
     this.#again()
+    return true
   }
   #empty(): void {
     this.open = false
@@ -229,6 +245,7 @@ export class Score {
         const { notes, before } = this.#rehearser.place(this.#players.real.state, this.#notes, note)
         this.#notes = notes
         this.selected = note.id
+        this.looking = false
         this.#writer = { who: command.actor, bar }
         const helped = before === null ? null : notes.find((n) => n.id === before)
         if (helped) this.message = `Written in front of ${this.#name(helped.command.actor)}: ${this.#words(helped.command).title}, because it helps.`
@@ -246,11 +263,23 @@ export class Score {
     if (to) this.#writer = to
     return to !== undefined
   }
-  /** The next turn that can be written, or the one before. */
+  /** The turn behind the last one on the paper, if one of ours comes before any enemy. */
+  get later(): Seat | null {
+    const last = Math.max(this.#writer?.bar ?? 0, ...this.#notes.map((n) => n.bar ?? 0))
+    return this.playing ? null : this.seats.find((s) => s.bar === last + 1) ?? null
+  }
+  /** The number of the round in which a later turn is played, if it is another one than before. */
+  roundAt(bar: number): number | null {
+    const [now, before] = [this.#starts()[bar], this.#starts()[bar - 1]]
+    return now && before && now.encounter!.round !== before.encounter!.round ? now.encounter!.round : null
+  }
+  /** The next turn that can be written, or the one before. Behind the last one comes the first. */
   step(by: 1 | -1): boolean {
     if (!this.open || this.playing) return false
     this.message = null
-    const went = this.#step(by)
+    let went = this.#step(by)
+    const round = went ? undefined : this.seats.at(by > 0 ? 0 : -1)
+    if (round && (round.who !== this.#writer?.who || round.bar !== this.#writer.bar)) (this.#writer = round, went = true)
     if (went) this.#again()
     return went
   }
@@ -272,6 +301,7 @@ export class Score {
     const goal = this.#found().notes.find((o) => o.note.id === id)?.note
     if (this.playing || !goal) return
     this.selected = goal.id
+    this.looking = true
     this.message = null
     const bar = goal.bar ?? 0
     const order = this.#found().notes.map((o) => o.note)
@@ -310,11 +340,13 @@ export class Score {
   change(): void {
     if (!this.broken) return
     this.selected = this.broken.who.note.id
+    this.looking = true
     this.broken = null
     this.#changed()
   }
   select(id: number | null): void {
     this.selected = id
+    this.looking = id !== null
     this.offers = null
     this.#changed()
   }
@@ -381,6 +413,8 @@ export class Score {
       // Everything of this turn is played: over the bar line.
       if (can.every((n) => (n.note.bar ?? 0) > 0)) {
         if (!await this.#cross()) break
+        // A new round may bring something nobody has reckoned with.
+        if (this.#stops(this.#breaks(before, []))) break
         continue
       }
       const beat = Math.min(...can.map((n) => n.beat))
@@ -405,15 +439,10 @@ export class Score {
       this.#notes = this.#notes.filter((n) => !group.some((g) => g.note.id === n.id)).map(({ wish: _, ...n }) => n)
       this.#known = null
       const broken = this.#breaks(before, done)
-      this.message = broken && this.onBreak !== 'play' ? this.#lament(broken) : null
       const failed = done.filter((n) => n.fate === 'badly')
       if (failed.length > 0) this.heard({ kind: 'break', voices: rows(failed), beat, linked: broken !== null })
       else if (this.#notes.length === 0) this.heard({ kind: 'end', voices: rows(done), beat, linked: this.#past.some((n) => Score.between(this.#past, n).length > 0) })
-      if (broken && this.onBreak !== 'play') {
-        if (this.onBreak === 'ask') this.broken = broken
-        this.selected = broken.who.note.id
-        break
-      }
+      if (this.#stops(broken)) break
       if (this.#notes.length === 0 && this.linger > 0) {
         // The finished page deserves a look.
         this.#changed()
@@ -467,6 +496,16 @@ export class Score {
     this.#known = null
     return true
   }
+  /** Says what has broken, and whether the music stops for it. */
+  #stops(broken: Broken | null): boolean {
+    const stops = broken !== null && this.onBreak !== 'play'
+    this.message = stops ? this.#lament(broken) : null
+    if (!stops) return false
+    if (this.onBreak === 'ask') this.broken = broken
+    this.selected = broken.who.note.id
+    this.looking = true
+    return true
+  }
   /** Something others have counted on did not happen: time to think again. */
   #breaks(before: Written[], done: Written[]): Broken | null {
     const { state } = this.#players.real
@@ -484,7 +523,7 @@ export class Score {
     const who = `${this.#name(old.note.command.actor)}: ${old.title}`
     const because = by ? `${this.#name(by.note.command.actor)}'s ${by.title} failed. ` : ''
     if (now.problem !== null) return `${because}${who} is not possible now: ${now.problem}.`
-    return now.good < old.good ? `${because}${who} has ${now.good} good sides instead of ${old.good}.` : `${because}${who} was built on it.`
+    return now.good < old.good ? `${because}${who} now works ${now.good * 5}% of the time instead of ${old.good * 5}%.` : `${because}${who} was built on it.`
   }
 }
 
