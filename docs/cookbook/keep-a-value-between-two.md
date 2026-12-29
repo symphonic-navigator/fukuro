@@ -131,15 +131,13 @@ The engine knows no approval. It knows numbers that go from one character to ano
 
 6. In code: `ctx.state('state.approval', 'character.fiddler', 'main')`, and in scripts `game.steps(…)` for the steps.
 
-## The proof
+7. Know what the proof does. `pnpm story check` takes steps as given, like a cast: it plays every quest on every step that matters to it, and lets the steps change in between. It does not count the deeds, so there can be as many as you like. For you that means:
 
-`pnpm story check` takes steps as given, like a cast: it plays every quest on every step that matters to it, and lets the steps change in between. It does not count the deeds, so there can be as many as you like. For you that means:
+   - A quest may wait for a step before it **begins**.
+   - Once it has begun, it must be possible to end it on every step, because nobody knows which deeds the player has done. Otherwise the check says `waits-for-step`. Give another way, or a lock-out.
+   - `step-out-of-reach`: all deeds together do not lead to a step that somebody asks for.
 
-- A quest may wait for a step before it **begins**.
-- Once it has begun, it must be possible to end it on every step, because nobody knows which deeds the player has done. Otherwise the check says `waits-for-step`. Give another way, or a lock-out.
-- `step-out-of-reach`: all deeds together do not lead to a step that somebody asks for.
-
-A bare number (`at-least: 25`) in a condition of the quest brings the counting back, and it doubles the work with every deed that can be done once. Ask for a step.
+   A bare number (`at-least: 25`) in a condition of the quest brings the counting back, and it doubles the work with every deed that can be done once. Ask for a step.
 
 ## Check
 
