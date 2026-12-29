@@ -86,8 +86,11 @@ describe('walking through the tavern', () => {
     expect(tale.talk!.view.voice).toBe('character.innkeeper')
     expect(tale.lines.map((l) => [l.name, l.who])).toEqual([['Hedda', ids['hedda']], ['Odo', ids['odo']]])
     expect(tale.roaming).toBe(false)
+    // Odo pulls a face over the water, and Hedda does not. It ends with the conversation.
+    expect([tale.moodOf(ids['odo']!), tale.moodOf(ids['hedda']!)]).toEqual(['grim', undefined])
     await tale.leave()
     expect(tale.roaming).toBe(true)
+    expect(tale.moodOf(ids['odo']!)).toBeUndefined()
   })
   it('between talks and fights the party can dress, and the story keeps it', async () => {
     const game = open()

@@ -66,6 +66,7 @@ export const KEYS: readonly KeyLine[] = [
   { key: 'N', place: 'window', what: 'In a shop or a chest: how many. Among the gear: put it in the place of another piece' },
   { key: 'Z', place: 'window', what: 'Take back a deal, or a change of spells or gear' },
   { key: '+, -', codes: ['+', '-'], place: 'window', what: 'On the map: closer and farther. Page up and Page down change the floor' },
+  { key: 'F8', place: 'menu', what: 'Hide the interface, or bring it back. So does Esc, or a tap on a touch screen' },
   { key: 'F5', place: 'menu', what: 'Quick save', game: true },
   { key: 'F9', place: 'menu', what: 'Quick load', game: true },
 ]

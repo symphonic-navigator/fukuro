@@ -2,7 +2,7 @@
 import type { DefaultPortrait, Portrait } from './portrait.ts'
 
 /** What a look can depend on. */
-export interface Condition { /** Share of the hit points that is left. */ health: number; /** Looks that something else asks for, such as where the hero leans to. The first one counts most. */ asked?: readonly string[] }
+export interface Condition { /** Share of the hit points that is left. */ health: number; /** The face that the moment asks for, such as a line of a conversation. A painted portrait shows it if it has a look of that name. */ mood?: string | undefined; /** Looks that something else asks for, such as where the hero leans to. The first one counts most. */ asked?: readonly string[] }
 export interface Look {
   id: string
   name: string
@@ -20,14 +20,15 @@ export const lookNamed = (id: string): Look | undefined => LOOKS.find((l) => l.i
 
 /** The face of somebody who is badly hurt, in a default portrait. */
 export const HURT = 'hurt'
-/** The expression that a default portrait shows: wounds come by themselves, as they do in painted ones. */
-export const expressionNow = ({ expression = 'calm' }: DefaultPortrait, { health }: Condition): string => (lookNamed('wounded')!.when!({ health }) ? HURT : expression)
+/** The expression that a default portrait shows: wounds come by themselves, as they do in painted ones, then the moment, then the wish. */
+export const expressionNow = ({ expression = 'calm' }: DefaultPortrait, { health, mood }: Condition): string => (lookNamed('wounded')!.when!({ health }) ? HURT : mood ?? expression)
 
 /** The picture to show. What the player has chosen comes first, then what the hero has become, then what comes by itself. */
 export function pictureNow({ picture, looks = {}, wearing }: Portrait, condition: Condition): string {
   if (wearing && looks[wearing]) return looks[wearing]
   const become = condition.asked?.find((id) => looks[id])
   if (become) return looks[become]!
+  if (condition.mood && looks[condition.mood] && condition.health > 0.5) return looks[condition.mood]!
   const own = LOOKS.find((l) => looks[l.id] && l.when?.(condition))
   return own ? looks[own.id]! : picture
 }

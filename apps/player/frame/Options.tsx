@@ -31,7 +31,7 @@ export function Options(all: Shown & { onReports: () => void }) {
     const at = Math.max(0, list.findIndex(([it]) => it === settings[key]))
     return <Choice name={name} data-first={first ? '' : undefined} value={list[at]![1]} note={note} turn={(by) => studio.set({ [key]: list[(at + by + list.length) % list.length]![0] })} />
   }
-  const loud = (key: 'volume' | 'music', name: string, first?: true) => <Choice name={name} data-first={first ? '' : undefined} aria-valuenow={Math.round(settings[key] * 100)} data-least={settings[key] === 0 || undefined} data-most={settings[key] === 1 || undefined} turn={(by) => studio.set({ [key]: stepIn(LOUD, settings[key], by) })}><span className="g-loud">{LOUD.slice(1).map((n) => <i key={n} data-on={settings[key] >= n - 0.01 || undefined} onClick={(event) => { event.stopPropagation(); studio.set({ [key]: n }) }} />)}</span></Choice>
+  const loud = (key: 'volume' | 'dice' | 'music', name: string, first?: true) => <Choice name={name} data-first={first ? '' : undefined} aria-valuenow={Math.round(settings[key] * 100)} data-least={settings[key] === 0 || undefined} data-most={settings[key] === 1 || undefined} turn={(by) => studio.set({ [key]: stepIn(LOUD, settings[key], by) })}><span className="g-loud">{LOUD.slice(1).map((n) => <i key={n} data-on={settings[key] >= n - 0.01 || undefined} onClick={(event) => { event.stopPropagation(); studio.set({ [key]: n }) }} />)}</span></Choice>
   return (
     <Sheet key="options" studio={studio} name="options" title="Options" wide={tab === 'Controls' ? 56 : 46} onBack={() => player.back()}>
       <div className="g-tabs" role="tablist" data-ui-skip>
@@ -49,18 +49,20 @@ export function Options(all: Shown & { onReports: () => void }) {
             {flag('showPace', 'Show pictures per second', `Drawn with ${stage?.backend ?? 'nothing yet'}.`)}
           </>
         )}
-        {tab === 'Sound' && <>{loud('volume', 'Voices, dice', true)}{loud('music', 'Music')}<p className="g-soft">In the background the game is silent and stands still.</p></>}
+        {tab === 'Sound' && <>{loud('volume', 'Voices and sounds', true)}{loud('dice', 'Dice')}{loud('music', 'Music')}<p className="g-soft">In the background the game is silent and stands still.</p></>}
         {tab === 'Game' && (
           <>
             {changing && <Row data-first="" onClick={() => void studio.chooseLevel()}><span className="words"><b>Difficulty: {studio.levelName}</b><small>Of this game. Look at it, or change it</small></span></Row>}
             <Choice data-first={changing ? undefined : ''} name="Walking speed" aria-valuenow={Math.round(settings.haste * 100)} value={`${Math.round(settings.haste * 100)} %`} data-least={settings.haste <= HASTES[0]! || undefined} data-most={settings.haste >= HASTES.at(-1)! || undefined} note="Outside of fights. With an enemy in sight, and on tiptoe, everybody walks at the usual pace." turn={(by) => studio.set({ haste: stepIn(HASTES, settings.haste, by) })} />
             {one('speed', 'Speed of everything', [[0.6, 'Slow'], [1, 'Normal'], [2, 'Fast'], [4, 'Very fast']], 'Fights, dice and the clock of the world.')}
+            {one('others', 'Turns you do not play', [[1, 'Like everything'], [1.5, '1.5 times as fast'], [2, 'Twice as fast'], [4, '4 times as fast']], 'Enemies, and heroes who play by themselves. Your own turns keep their speed.')}
             {one('rolls', 'Rolls on the table', [['all', 'All of them'], ['mine', 'Mine'], ['off', 'None']], 'Each with what it is for and all that is added to it.')}
             {flag('follow', 'The camera follows', 'In a fight it goes along with whoever acts.')}
             {flag('showUses', 'Always show what can be used', 'On the road, with its name. Otherwise hold Alt, or the right stick.')}
             {flag('hints', 'Hints', 'A small card the first time something comes up. All of them stand under "Controls".')}
             {settings.hints && <Row onClick={() => studio.setHintsRead([])}><span className="words"><b>Show the hints again</b><small>Each of them comes once more</small></span></Row>}
             {flag('showGrid', 'Show the grid', 'In a fight, while you plan a move.')}
+            {flag('showTeam', 'Show where friends help', 'Signs on the squares of a planned move: flanking, and skills of a team.')}
           </>
         )}
         {tab === 'Controls' && <><Controls studio={studio} /><h3>Good to know</h3><AllHints studio={studio} /></>}

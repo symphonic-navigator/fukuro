@@ -12,7 +12,7 @@ import { knownTo, toldOf, wayShown } from './shown.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
 import { space, BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
-import { dialoguesWith } from '@fukuro/story'
+import { dialoguesWith, EVERYONE, OWN } from '@fukuro/story'
 import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Report, Verdict, Wanting, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
@@ -328,6 +328,8 @@ export class Tale {
   }
   /** What the last answer of a conversation has moved. The window shows it, so nobody tells it again. */
   moved: Move[] = []
+  /** Creature, or everyone → the face the conversation asks for. */
+  #moods: Record<string, string> = {}
   /** Up to here in the log it has been told. */
   #told = 0
   #movesOf(game: Game<World>): Move[] {
@@ -1744,6 +1746,7 @@ export class Tale {
     this.talk = { ...tried.talk, draft: this.now, base: this.game }
     this.#leant = this.#leanings()
     this.moved = []
+    this.#moods = {}
     this.#told = this.now.story.log.at(-1)?.n ?? 0
     this.#o.tell?.([])
     this.session.put(this.game.world.game)
@@ -1836,6 +1839,7 @@ export class Tale {
       this.game = step.talk.base
       this.talk = step.talk
       const { lines } = step.talk.view
+      for (const line of lines) this.#feel(line.moods ?? {})
       this.#o.bark?.([])
       this.#o.tell?.(lines.map(({ id, voice, text, gestures }) => this.#aloud(id, voice, text, gestures)))
       for (const line of lines) {
@@ -1847,6 +1851,7 @@ export class Tale {
     }
     this.talk = null
     this.moved = []
+    this.#moods = {}
     this.#o.tell?.([])
     this.game = step.commit.game
     this.#tell(step.commit.events)
@@ -1854,6 +1859,13 @@ export class Tale {
     if (step.status === 'ended') this.lines = []
     await this.#go()
   }
+  /** The faces that the conversation asks for. What is said to everybody takes back what was said to one. */
+  #feel(moods: Record<string, string>): void {
+    if (moods[EVERYONE]) this.#moods = { [EVERYONE]: moods[EVERYONE] }
+    for (const [who, mood] of Object.entries(moods)) { const id = who === EVERYONE ? null : this.creatureOf(who); if (id) this.#moods[id] = mood }
+  }
+  /** The face somebody makes at this moment of a conversation. Undefined: their own. */
+  moodOf(id: string): string | undefined { const mood = this.#moods[id] ?? this.#moods[EVERYONE]; return mood === OWN ? undefined : mood }
   #aloud(id: string, voice: string | null, text: string, gestures?: Record<string, string>): Line {
     return { id, who: voice ? this.creatureOf(voice) : null, text, ...(gestures ? { gestures: Object.fromEntries(Object.entries(gestures).flatMap(([who, movement]) => { const one = this.creatureOf(who); return one === null ? [] : [[one, movement]] })) } : {}) }
   }

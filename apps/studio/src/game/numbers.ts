@@ -12,8 +12,8 @@ export interface Numbers {
   effects: { name: string; text: string }[]; traits: { id: string; name: string; text: string }[]
   leanings: HeroLeaning[]
 }
-const SAVES = [['Fortitude', 'fort', 'Against poison, illness and whatever goes through the bones.'], ['Reflex', 'ref', 'Against fire, traps and falling stones.'], ['Will', 'will', 'Against whatever wants into the head.']] as const
-const SCORES = [['str', 'Strength', 'Blows with a weapon in the hand, climbing, swimming.'], ['dex', 'Dexterity', 'Bows, dodging, soft steps.'], ['con', 'Constitution', 'Hit points, and what a body can take.'], ['int', 'Intelligence', 'Knowledge, and how many skills one learns.'], ['wis', 'Wisdom', 'What one notices, and a will of one’s own.'], ['cha', 'Charisma', 'How others listen, and what one gets them to do.']] as const
+const SAVES = [['Fortitude', 'fort', 'Against poison, illness and whatever wears down the body.'], ['Reflex', 'ref', 'Against fire, traps and falling stones.'], ['Will', 'will', 'Against fear, charms and whatever else reaches for the mind.']] as const
+const SCORES = [['str', 'Strength', 'Blows with a weapon in the hand, climbing, swimming.'], ['dex', 'Dexterity', 'Bows, dodging, soft steps.'], ['con', 'Constitution', 'Hit points, and what a body can take.'], ['int', 'Intelligence', 'Knowledge, and how many skills somebody learns.'], ['wis', 'Wisdom', 'What somebody notices, and how firm their will is.'], ['cha', 'Charisma', 'How others listen, and what they can be talked into.']] as const
 
 export function numbersOf(state: GameState, id: string, content: Content): Numbers {
   return look(state, content, (w) => {
@@ -26,11 +26,11 @@ export function numbersOf(state: GameState, id: string, content: Content): Numbe
     return {
       dead: creature.dead, acting: Boolean(state.encounter) && currentActor(state.encounter!) === id,
       main: [
-        figure('hp', 'Hit points', 'At nothing one falls.', hp, `${w.hp(id)}${creature.temporary ? ` +${creature.temporary}` : ''} / ${hp.total}`),
-        figure('ac', 'Armor class', 'What an attack has to reach to hit.', ac, String(ac.total)), figure('touch', 'Touch', 'Armor class against what only has to touch.', touch, String(touch.total)), figure('flat', 'Flat-footed', 'Armor class before one has noticed the attack.', flat, String(flat.total)),
-        figure('attack', 'Attack', `With what is in the hand.`, w.stat(id, 'attack', query)), figure('damage', 'Damage', 'What one blow does.', damage, `${weapon.dice}${damage.total ? signed(damage.total) : ''}`),
+        figure('hp', 'Hit points', 'How much somebody can take. Whoever has none left falls.', hp, `${w.hp(id)}${creature.temporary ? ` +${creature.temporary}` : ''} / ${hp.total}`),
+        figure('ac', 'Armor class', 'An attack has to roll at least this much to hit.', ac, String(ac.total)), figure('touch', 'Touch', 'Armor class against what only has to touch.', touch, String(touch.total)), figure('flat', 'Flat-footed', 'Armor class before one has noticed the attack.', flat, String(flat.total)),
+        figure('attack', 'Attack', 'Is added to the die when striking with the weapon in the hand.', w.stat(id, 'attack', query)), figure('damage', 'Damage', 'What a hit takes away in hit points.', damage, `${weapon.dice}${damage.total ? signed(damage.total) : ''}`),
         ...SAVES.map(([name, key, text]) => figure(key, name, text, w.stat(id, `save.${key}`))),
-        figure('initiative', 'Initiative', 'Who comes first in a fight.', w.stat(id, 'initiative')), figure('speed', 'Speed', 'How far one move goes.', speed, `${speed.total} ft`),
+        figure('initiative', 'Initiative', 'Is added to the die that says who goes first in a fight.', w.stat(id, 'initiative')), figure('speed', 'Speed', 'How far somebody gets with one move.', speed, `${speed.total} ft`),
       ],
       scores: SCORES.map(([key, name, text]) => { const sum = creature.scores[key] === null ? null : w.stat(id, `score.${key}`); return { key, name, text, value: sum ? String(sum.total) : '–', parts: sum?.parts ?? [], ...(sum ? { note: signed(Math.floor((sum.total - 10) / 2)) } : {}) } }),
       skills: content.ofKind('skill').map((s): Figure => { const untrained = s.untrained === false && skillRanks(w, id, s.id) === 0; const sum = w.stat(id, s.id); return { key: s.id, name: s.name, text: untrained ? 'Only for those who have learned it.' : s.text ?? '', value: untrained ? '–' : signed(sum.total), parts: untrained ? [] : sum.parts, dim: untrained } }).sort((a, b) => (a.name < b.name ? -1 : 1)),

@@ -45,7 +45,7 @@ export function Screens(all: Shown) {
       <Hud studio={studio} />
       {mode === 'play' && <Playing studio={studio} />}
       {mode === 'play' && !studio.tale?.showing && (
-        <div className="corner">
+        <div className="corner" data-bare={studio.bare || undefined}>
           {studio.settings.showPace && <div className="panel px-2 py-1"><Pace studio={studio} /></div>}
           <button className="btn menu-button" onClick={() => player.toggle()} title="Menu (Escape)" aria-label="Menu" data-pad="menu" data-ui-skip><i /><i /><i /></button>
         </div>
@@ -125,6 +125,7 @@ function Pause({ studio, player }: Shown) {
         {line('Quick save', () => { player.back(); void player.quickSave() }, 'F5')}
         {quick && line('Quick load', () => player.quickLoad(), `F9. ${quick.place}, ${when(quick.at)}`)}
         {line('Options', () => player.open('options'))}
+        {line('Hide the interface', () => { player.back(); studio.hideAll(true) }, 'F8, Esc or a tap brings it back')}
         {full && line(full.on ? 'Leave full screen' : 'Full screen', full.turn)}
         {line('Back to the title', () => void player.leave(), 'Saves by itself')}
       </nav>

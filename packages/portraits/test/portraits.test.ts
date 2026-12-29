@@ -55,6 +55,7 @@ describe('a default portrait', () => {
   test('shows wounds at half of the hit points, as painted ones do', () => {
     expect([1, 0.51, 0.5, 0].map((health) => expressionNow(wishes, { health }))).toEqual(['grim', 'grim', 'hurt', 'hurt'])
     expect(expressionNow({}, { health: 1 })).toBe('calm')
+    expect([1, 0.4].map((health) => expressionNow(wishes, { health, mood: 'worried' }))).toEqual(['worried', 'hurt'])
   })
 })
 describe('looks', () => {

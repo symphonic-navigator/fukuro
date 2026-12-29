@@ -12,7 +12,7 @@ import { movementFiles } from '../apps/studio/movements-plugin.ts'
 import { readScenes } from '../apps/studio/scenes-folder.ts'
 import { readScripts } from '../apps/studio/scripts-folder.ts'
 import { storyIn } from '../apps/studio/stories-folder.ts'
-import { readRepertoire } from '../apps/studio/src/movements.ts'
+import { MOODS, readRepertoire } from '../apps/studio/src/movements.ts'
 import { readScene } from '../apps/studio/src/scene-file.ts'
 
 export interface SceneHost { rules: Content; host: Host<StoryWorld>; definitions: RawDefinition[]; casts: Record<string, StoryWorld> }
@@ -46,5 +46,5 @@ export function sceneHost(folder: string, scene: string, { parties = {}, words =
     return sceneWorld({ scene: it, content: rules, ground: groundOf(it, () => ({ blocks: 'none', x: 0, y: 0 })) }, prepare(it, rules))
   }
   const gestures = Object.keys(readRepertoire(movementFiles(placesIn(game, 'movements'))).all)
-  return { rules, host: storyHost(rules, { ...words, gestures, actions: { ...words.actions, ...sequenceActions(sequences) } }, houseRulesOf(told)), definitions: itemsForStory(rules), casts: { scene: cast(null), ...Object.fromEntries(Object.entries(parties).map(([name, heroes]) => [name, cast(heroes)])) } }
+  return { rules, host: storyHost(rules, { ...words, gestures, moods: MOODS, actions: { ...words.actions, ...sequenceActions(sequences) } }, houseRulesOf(told)), definitions: itemsForStory(rules), casts: { scene: cast(null), ...Object.fromEntries(Object.entries(parties).map(([name, heroes]) => [name, cast(heroes)])) } }
 }

@@ -12,7 +12,7 @@ nodes:
   - id: welcome~lphavu
     lines:
       - { id: come-in~qnt0i9, text: "Come in, sit down. There is water, there is sausage, and there is a locked cellar full of beer." }
-      - { id: odo-water~wqfk30, voice: character.regular, text: "The water is terrible.", when: { here: character.regular } }
+      - { id: odo-water~wqfk30, voice: character.regular, text: "The water is terrible.", mood: grim, when: { here: character.regular } }
     to: counter
   - id: back-again~bxf8si
     lines:

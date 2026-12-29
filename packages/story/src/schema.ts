@@ -225,9 +225,15 @@ export const saidBy = (...voices: (string | undefined)[]): string | undefined =>
 const Doer = z.string().regex(/^(speaker|character\.[a-z0-9][a-z0-9-]*)$/, 'must look like character.some-name, or be speaker')
 /** A movement of the game: only for the eyes, never for the state. By its name alone whoever says the line does it; otherwise it says who does what. */
 const GestureSchema = z.union([z.string().min(1), z.record(Doer, z.string().min(1))])
-const LineSchema = z.strictObject({ id: Inner, voice: Voice.optional(), text: z.string(), /** What somebody does while it is said, such as a curtsy. */ gesture: GestureSchema.optional(), when: ConditionSchema.optional() })
+/** Everybody who is there: a mood that lies over all of them. */
+export const EVERYONE = 'everyone'
+/** The mood that takes a mood back: the face they have by themselves. */
+export const OWN = 'own'
+/** A face of the game: only for the eyes, never for the state. By its name alone whoever says the line makes it; otherwise it says who makes which. It stays until another one, or the end of the conversation. */
+const MoodSchema = z.union([z.string().min(1), z.record(z.string().regex(/^(everyone|speaker|character\.[a-z0-9][a-z0-9-]*)$/, 'must look like character.some-name, or be speaker or everyone'), z.string().min(1))])
+const LineSchema = z.strictObject({ id: Inner, voice: Voice.optional(), text: z.string(), /** What somebody does while it is said, such as a curtsy. */ gesture: GestureSchema.optional(), /** The face they make, on portraits. */ mood: MoodSchema.optional(), when: ConditionSchema.optional() })
 export type Line = z.infer<typeof LineSchema>
-/** Who does what. `voice`: who says it. Nothing, if nobody says it and nobody else is named. */
+/** Who does what, or makes which face. `voice`: who says it. Nothing, if nobody says it and nobody else is named. */
 export const doersOf = (gesture: Line['gesture'], voice: string | null | undefined): Record<string, string> =>
   typeof gesture !== 'string' ? gesture ?? {} : voice ? { [voice]: gesture } : {}
 export const CheckSchema = z.strictObject({
@@ -287,6 +293,8 @@ export const NodeSchema = z.strictObject({
   text: z.string().optional(), lines: z.array(LineSchema).default([]), /** Who says it, if it is not the voice of the dialogue. `narrator` if nobody says it: it is told. */ voice: Voice.optional(),
   /** What somebody does while `text` is said. */
   gesture: GestureSchema.optional(),
+  /** The face somebody makes from here on, on portraits. */
+  mood: MoodSchema.optional(),
   /** What happens when the node is entered. */
   effects: Effects, options: z.array(OptionSchema).default([]), hooks: z.array(HookUse).default([]),
   to: z.string().optional(),

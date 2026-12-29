@@ -85,7 +85,7 @@ pnpm dev     # open a scene with a cleric or a wizard, press Play, then Space
 ```
 
 - The card names the spell, and afterwards its symbol is on the portraits.
-- Without `open` there is no sign beside the orders, no page, and Space does nothing.
+- Without `open` there is no sign beside the orders, no page, and Space does nothing. The same goes for a party in which nobody has anything to prepare: a fighter alone never hears of it.
 
 ## Pitfalls
 

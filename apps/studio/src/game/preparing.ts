@@ -18,6 +18,8 @@ export function lengthOf(rounds: number): string {
 /** What the desk needs of the story for it. */
 export interface PrepRoad {
   readonly may: boolean
+  /** Somebody of the party has something to prepare. */
+  readonly useful: boolean
   readonly open: boolean
   readonly board: PrepBoard
   readonly plan: PrepPlan
@@ -48,7 +50,8 @@ export class PrepDesk {
   }
   /** Null: there is no story, or the game has not opened it. */
   get road(): PrepRoad | null { const road = this.#desk.road?.ready; return road?.may ? road : null }
-  get isThere(): boolean { return this.road !== null }
+  /** The game has it, and somebody of the party has something to prepare. */
+  get isThere(): boolean { return this.road?.useful === true }
   say(text: string): void {
     this.said = { text, key: (this.said?.key ?? 0) + 1 }
     this.#changed()

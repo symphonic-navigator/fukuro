@@ -15,7 +15,8 @@ import { Tale } from '../src/story/tale.ts'
 const content = loadRules()
 const { footprint, land } = new Catalog(BASE_ASSETS)
 const scene: Scene = SceneSchema.parse({ name: 'T', size: [12, 12], creatures: ['fighter', 'rogue', 'cleric', 'wizard'].map((kind, i) => ({ key: kind, hero: hero(kind, 5), at: [2 + i, 2] })) })
-async function road(settings: Record<string, unknown> = { open: true }) {
+async function road(settings: Record<string, unknown> = { open: true }, at: Scene = scene) {
+  const scene = at
   const { state, ids } = prepare(scene, content, { seed: 3 })
   const seen = { cues: [] as Cue[] }
   const screen = { setActors() {}, async play(steps: Cue[][]) { seen.cues.push(...steps.flat()) }, async roll() {}, skip() {}, pose() {}, setStates() {} }
@@ -34,6 +35,11 @@ test('a game that does not have it knows nothing of it', async () => {
   const { tale, desk } = await road({})
   tale.ready.show(true)
   expect([desk.preparing.isThere, tale.ready.open, tale.roaming]).toEqual([false, false, true])
+})
+test('a party that has nothing to prepare is not told about it', async () => {
+  const { tale, desk } = await road({ open: true }, SceneSchema.parse({ name: 'T', size: [12, 12], creatures: [{ key: 'fighter', hero: hero('fighter', 1), at: [2, 2] }] }))
+  tale.ready.show(true)
+  expect([tale.ready.may, desk.preparing.isThere, tale.ready.open]).toEqual([true, false, false])
 })
 test('the card stops the time, one press does it, and the next one finds nothing to do', async () => {
   const { tale, desk, on, seen, state } = await road()
