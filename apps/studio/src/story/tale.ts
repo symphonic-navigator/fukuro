@@ -513,7 +513,9 @@ export class Tale {
   }
   /** What a click there would do. */
   aim(hit: Hit | null): Aim | null {
-    if (!hit || !this.roaming) return null
+    return hit && this.roaming ? this.#aimAt(hit) : null
+  }
+  #aimAt(hit: Hit): Aim | null {
     const { actor, point } = hit
     if (this.strike) {
       const intent = this.strike.commander.intent(hit)
@@ -2280,11 +2282,22 @@ export class Tale {
     const goal = entry && withParts(entry, journal).find((q) => questGoals.some((g) => g.quest === q.quest))
     this.map?.show(goal?.quest ?? quest)
   }
-  /** Goes to what is picked on the map: beside somebody or something, or right there. */
+  /** Whoever stands at the mark that is picked on the map, if one can talk to them. */
+  get mapTalk(): Aim | null {
+    const who = this.map?.chosen?.who
+    const aim = who && this.places[who] ? this.#aimAt({ actor: who, point: this.middleOf(who), square: null, thing: null }) : null
+    return aim?.do === 'talk' ? aim : null
+  }
+  /** Goes to what is picked on the map: beside something, or right there. Somebody is talked to, as after a click on them. */
   async goOnMap(): Promise<void> {
     const { map } = this
     const at: { x: number; y: number; layer?: number } | null = map?.chosen?.at ?? map?.place ?? null
     if (!map || !at) return
+    const talk = this.mapTalk
+    if (talk) {
+      this.showMap(false)
+      return this.turnTo(talk)
+    }
     const { ground } = this.deps
     const from = this.places[this.leader ?? '']
     const layer = at.layer ?? map.map.floors[map.floor]!.squares.find((s) => s.x === Math.floor(at.x) && s.y === Math.floor(at.y))?.layer ?? 0

@@ -14,9 +14,15 @@ export interface MapMark {
   /** The quest a goal belongs to. */
   quest: string | null
   main: boolean
+  /** Somebody who is there and may have something to say. */
+  who: string | null
 }
 /** So close to a goal on the map, something is the goal itself. */
 const SAME = 0.8
+/** So close together, two marks of the same name are one thing: the sign of a gate, and the gate. */
+const ONE = 3
+/** Which of the two stays. What is not in here never makes way. */
+const GIVES: Partial<Record<MapMark['kind'], number>> = { object: 1, landmark: 2 }
 /** Squares across, when the map opens on something large. */
 const WIDE = 72
 /** A mark this close to the pointer is picked, in squares while the whole map is in view. */
@@ -26,9 +32,10 @@ export const CLOSEST = 8
 /** Everything on the map, floor by floor. A goal takes the place of whatever is there. */
 export function marksOf(map: PlayerMap, goals: readonly QuestGoal[], floorAt: (at: Location) => number): MapMark[][] {
   return map.floors.map((floor, i) => {
-    const there: MapMark[] = goals.filter((g) => floorAt(g.at) === i).map((g) => ({ kind: 'goal', key: `${g.quest} ${g.objective} ${g.at.x} ${g.at.y}`, name: g.name, note: g.text, at: g.at, sign: null, quest: g.quest, main: g.main }))
+    const there: MapMark[] = goals.filter((g) => floorAt(g.at) === i).map((g) => ({ kind: 'goal', key: `${g.quest} ${g.objective} ${g.at.x} ${g.at.y}`, name: g.name, note: g.text, at: g.at, sign: null, quest: g.quest, main: g.main, who: g.who }))
     const close = (at: Location) => there.some((g) => Math.hypot(g.at.x - at.x, g.at.y - at.y) < SAME)
-    return [...floor.spots.filter((s) => s.kind === 'hero' || !close(s.at)).map((s): MapMark => ({ kind: s.kind, key: s.key, name: s.name, note: null, at: s.at, sign: s.sign ?? null, quest: null, main: false })), ...there]
+    return [...floor.spots.filter((s) => s.kind === 'hero' || !close(s.at)).map((s): MapMark => ({ kind: s.kind, key: s.key, name: s.name, note: null, at: s.at, sign: s.sign ?? null, quest: null, main: false, who: s.kind === 'person' ? s.key : null })), ...there]
+      .filter((it, _, all) => !all.some((other) => other.name === it.name && (GIVES[it.kind] ?? Infinity) < (GIVES[other.kind] ?? Infinity) && Math.hypot(other.at.x - it.at.x, other.at.y - it.at.y) < ONE))
   })
 }
 

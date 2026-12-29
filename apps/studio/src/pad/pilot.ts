@@ -493,7 +493,7 @@ export class Pilot {
       ...nothing, 'left-stick': { words: 'Point' }, 'right-stick': { words: 'Closer' }, dpad: { words: floors.length > 1 ? 'Places, floors' : '' },
       ...this.#leaves(), lt: { words: 'Places', run: () => map.step(-1) }, rt: { words: 'Places', run: () => map.step(1) },
       left: { words: '', quiet: true, run: () => map.step(-1) }, right: { words: '', quiet: true, run: () => map.step(1) }, up: floors[floor + 1] ? climb(1) : { words: '', quiet: true }, down: floor > 0 ? climb(-1) : { words: '', quiet: true },
-      a: { words: chosen || map.place ? 'Walk there' : '', run: () => { if (this.#calm === 0) void tale.goOnMap() } },
+      a: { words: tale.mapTalk ? 'Go and talk' : chosen || map.place ? 'Walk there' : '', run: () => { if (this.#calm === 0) void tale.goOnMap() } },
       y: { words: quest === null ? '' : tale.following?.quest === quest ? 'No arrow' : 'Show the way', run: () => tale.followMark() },
       b: { words: 'Close', run: close }, back: { words: 'Close', quiet: true, run: close },
     } }

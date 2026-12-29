@@ -14,6 +14,8 @@ const UNIT = 16
 const INK = '23, 16, 15'
 /** How dark it is where nobody has been, and where nobody knows of anything. */
 const [UNSEEN, UNKNOWN] = [0.34, 0.97]
+/** So close to the edge of the window a name would be cut. */
+const EDGE = 90
 
 export function Land({ studio, marks, sign, children }: LandProps & { studio: Studio }) {
   const tale = studio.tale!
@@ -42,7 +44,13 @@ export function Land({ studio, marks, sign, children }: LandProps & { studio: St
       const at = (sx: number, sy: number) => `translate(${width / 2 + (sx - x) * px}px, ${height / 2 + (sy - y) * px}px)`
       ground.style.transform = `${at(0, 0)} scale(${px / UNIT})`
       layer.dataset['close'] = String(px > 17)
-      for (const it of layer.children as Iterable<HTMLElement>) it.style.transform = at(Number(it.dataset['x']), Number(it.dataset['y']))
+      for (const it of layer.children as Iterable<HTMLElement>) {
+        const [mx, my] = [Number(it.dataset['x']), Number(it.dataset['y'])]
+        it.style.transform = at(mx, my)
+        const [left, top] = [width / 2 + (mx - x) * px, height / 2 + (my - y) * px]
+        const edge = `${left < EDGE ? 'left' : left > width - EDGE ? 'right' : ''}${top > height - EDGE / 2 ? ' bottom' : ''}`
+        if (it.dataset['edge'] !== edge) it.dataset['edge'] = edge
+      }
       if (pointer.current) pointer.current.style.transform = at(map.pointer.x, map.pointer.y)
     })
     return () => cancelAnimationFrame(frame)

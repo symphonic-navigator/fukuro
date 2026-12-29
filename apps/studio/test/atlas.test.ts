@@ -15,6 +15,13 @@ test('a goal takes the place of whoever is there, but not of the heroes', () => 
   expect(ground!.map((m) => [m.kind, m.name])).toEqual([['hero', 'mira'], ['landmark', 'well'], ['passage', 'gate'], ['object', 'chest'], ['goal', 'There'], ['goal', 'There']])
   expect(above!.map((m) => m.quest)).toEqual(['r'])
 })
+test('two marks of the same name beside each other are one: the thing makes way for its sign, and the sign for the way out', () => {
+  const named = (name: string, ...it: Parameters<typeof spot>) => ({ ...spot(...it), name })
+  const names = (...spots: MapSpot[]) => marksOf({ ...map(), floors: [{ name: 'Ground', height: 0, squares: [], hidden: [], spots }] }, [], () => 0)[0]!.map((m) => m.kind)
+  expect(names(named('Gate', 'object', 'gate', 30, 9), named('Gate', 'landmark', 'the-gate', 30, 8))).toEqual(['landmark'])
+  expect(names(named('Gate', 'landmark', 'the-gate', 30, 8), named('Gate', 'passage', 'out', 31, 8))).toEqual(['passage'])
+  expect(names(named('Chest', 'object', 'a', 30, 9), named('Chest', 'object', 'b', 30, 8), named('Chest', 'landmark', 'c', 5, 5))).toHaveLength(3)
+})
 test('a small map opens as a whole, a large one around the leader, but not past its edge', () => {
   expect(open().view).toEqual({ x: 20, y: 10, zoom: 1 })
   expect(open([], [288, 100]).view).toEqual({ x: 36, y: 12.5, zoom: 4 })

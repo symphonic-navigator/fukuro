@@ -134,6 +134,8 @@
 
 .g-page[data-page=map] { display: block } .g-page[data-page=map] > .g-foot { position: absolute; inset: auto 0 calc(-0.2 * var(--u)) }
 .gui .player-map-world { position: absolute; inset: calc(-1 * var(--u)) calc(-0.7 * var(--u)) calc(2.3 * var(--u)); border-radius: calc(0.2 * var(--u)); background: #1b2829 }
+/* The note lies beside the land, not on it. Only where there is no room for both, it covers a corner. */
+:root:not([data-room~=narrow], [data-room~=tight]) .player-map-world { right: calc(22.6 * var(--u)) }
 .g-map-head { position: absolute; left: 0; top: calc(-0.2 * var(--u)); z-index: 4; display: flex; align-items: center; gap: calc(1 * var(--u)); padding: calc(0.4 * var(--u)) calc(1.4 * var(--u)) calc(0.5 * var(--u)) calc(0.7 * var(--u)); background: linear-gradient(90deg, #071315e0 75%, transparent); border-radius: calc(0.3 * var(--u)) } .g-map-head h2 { font-size: calc(1.9 * var(--u)) } .g-map-head nav { display: flex; gap: calc(0.3 * var(--u)) }
 .g-note { position: absolute !important; right: calc(0.9 * var(--u)); bottom: calc(3.9 * var(--u)); width: calc(21 * var(--u)); padding: calc(1.1 * var(--u)) calc(1.3 * var(--u)); display: grid; gap: calc(0.35 * var(--u)); font-size: calc(1.15 * var(--u)); z-index: 4 } .g-note > :not(.ui-skin) { position: relative } .g-note .ui-plank { justify-self: start; margin-top: calc(0.4 * var(--u)) } .g-wanted { display: flex; gap: calc(0.6 * var(--u)); align-items: center }
 
