@@ -14,7 +14,7 @@ import type { Studio } from '../studio.ts'
 import type { Atlas } from '../story/atlas.ts'
 import type { Counter } from '../story/goods.ts'
 import { useWords, type Tale } from '../story/tale.ts'
-import { carries, drawn, follow, glide, neighbour, settle, towards, type Spot } from './steer.ts'
+import { carries, drawn, follow, glide, neighbour, reads, settle, towards, type Spot } from './steer.ts'
 
 const TURN = 2.4
 const ZOOM = 1.5
@@ -37,6 +37,7 @@ const BAR = '[data-pad=bar]'
 const AT_SOMEBODY = ['trip', 'disarm', 'charge', 'bull-rush', 'delay']
 const WINDOW = '[data-ui-window]'
 const SHEET = '[data-pad=score]'
+const LOG = '.g-log'
 /** How long the stick goes on pushing at the edge of the scene until it leads onto the sheet. */
 const CLIMB = 0.25
 const ENDING = '[data-pad=ending]'
@@ -83,6 +84,10 @@ export class Pilot {
   #sweep: boolean | null = null
   /** The push that has led onto the sheet, or off it, does not go on walking there. */
   #pushed = false
+  /** The light has gone a step, and the stick or the cross is held since. */
+  #walking = false
+  /** Somebody is looked at closely. */
+  #reads = false
   /** How the stick was pushed when something new began: a walk to somebody, a wheel, a page. Until it rests or turns it means the old thing. */
   #carried: Spot | null = null
   #climbing = 0
@@ -198,6 +203,10 @@ export class Pilot {
     if (this.#carried && !carries(this.#carried, now.left)) this.#carried = null
     if (this.#carried) Object.assign(now, { left: { x: 0, y: 0 } }, WAYS.some((it) => now.held.has(it)) ? {} : { nav: null })
     this.#spun = wheel ? this.#spun + dt : 0
+    // The same when somebody is looked at closely, and when that window is closed again.
+    const reading = Boolean(this.#studio.desk?.bestiary?.looking)
+    if (reading !== this.#reads) (this.#reads = reading, this.#carry(now), this.#carried && Object.assign(now, { left: { x: 0, y: 0 } }))
+    if (!now.left.x && !now.left.y && !WAYS.some((it) => now.held.has(it))) this.#walking = false
     if (!wheel) this.#wheelKey = false
     if (!this.#studio.pad.active) {
       if (wheel) this.#spin(wheel.kind, now)
@@ -263,8 +272,10 @@ export class Pilot {
   }
   #middle(): Spot { return { x: this.#stage.camera.target.x, y: this.#stage.camera.target.z } }
 
-  #look({ right }: PadState, dt: number): void {
+  #look(now: PadState, dt: number): void {
     const { camera } = this.#stage
+    // Looking closely at somebody there is nothing to choose: the left thumb scrolls too, and the right one stays on the buttons.
+    const right = this.#before.page === 'look' && !PadFocus.asked ? { x: now.right.x, y: reads(now) } : now.right
     if (this.#studio.making && PadFocus.asked?.matches('[data-page=hero]')) {
       if (right.x) this.#studio.turnHero(right.x * TURN * dt)
       if (right.y) camera.zoom(Math.exp(right.y * ZOOM * dt))
@@ -663,7 +674,7 @@ export class Pilot {
     const hero = (way: 1 | -1) => ({ words: party.length > 1 ? 'Hero' : '', run: () => desk!.next(way) })
     const close = () => void bestiary.look(null)
     return { name: 'closely', stops: true, deeds: {
-      ...nothing, 'left-stick': { words: '', quiet: true }, 'right-stick': { words: 'Read' }, dpad: { words: '' }, a: { words: 'Press', run: () => { if (this.#calm === 0) this.#focus.press() } }, x: { words: '' }, ls: { words: '' }, rs: { words: '' }, back: { words: '' },
+      ...nothing, 'left-stick': { words: 'Read' }, 'right-stick': { words: 'Read' }, dpad: { words: '' }, a: { words: 'Press', run: () => { if (this.#calm === 0) this.#focus.press() } }, x: { words: '' }, ls: { words: '' }, rs: { words: '' }, back: { words: '' },
       lb: next(-1), rb: next(1), lt: hero(-1), rt: hero(1), y: { words: '', run: close }, b: { words: 'Back', run: close }, ...this.#own(document.querySelector(WINDOW)),
     } }
   }
@@ -834,6 +845,9 @@ export class Pilot {
       const mark = this.#sweep ?? (this.#byKeys && this.keys.shift ? true : null)
       if (mark !== null) markPlace(from, mark)
       this.#focus.move(now.nav, sheet ? SHEET : null)
+      // Whoever reads the log with a held stick stays in it. A new push leads out.
+      if (this.#walking && from?.closest(LOG) && !this.#focus.element?.closest(LOG)) this.#focus.mark(from)
+      this.#walking = true
       const { element: to } = this.#focus
       if (sheet) {
         // Down from the lowest line leads to the people. To the sides one stays among the deeds.

@@ -27,6 +27,15 @@ async function lightOn(player: Player, words: RegExp, way: 'up' | 'down' | 'left
 }
 const myTurn = (player: Player) => player.until('a hero acts', 'studio.commander?.actor && !studio.session.snapshot.busy && studio.deeds().a?.words === "Go or strike"', 40)
 
+/** Opens the gear and marks three things that lie beside each other. */
+async function markRow(player: Player): Promise<void> {
+  await player.do('Open the gear with the wheel', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('rt'); hands.let('left') }, { often: true })
+  await player.until('the page is open', 'studio.desk.page === "gear"')
+  await player.do('Go to something in the bag', async (hands) => { for (let i = 0; i < 14 && !(await player.deeds()).x?.words.match(/Mark/); i++) { hands.push('left', i % 4 === 3 ? DOWN : RIGHT); hands.let('left') } }, { often: true })
+  await player.do('Mark a row', async (hands) => { await player.says('x', /Mark a row/, true); hands.hold('x'); hands.wait(0.35); for (let i = 0; i < 2; i++) { hands.push('left', RIGHT); hands.let('left') } hands.release('x') })
+  await player.until('things are marked', 'studio.desk.pack.picks.length > 1')
+}
+
 export const TASKS: Task[] = [
   {
     name: 'Walk to somebody and talk', scene: 'dry-cellar-tavern', run: async (player) => {
@@ -120,10 +129,27 @@ export const TASKS: Task[] = [
     },
   },
   {
-    name: 'Look closely at an enemy', scene: 'moonlit-crypt', run: async (player) => {
+    name: 'Look closely at an enemy', easier: 'Look closely at an enemy, with the left thumb', scene: 'moonlit-crypt', run: async (player) => {
       await myTurn(player)
       await player.do('Look closely', async (hands) => { await player.says('y', /Look closely/); hands.tap('y') })
       await player.do('Read', (hands) => { hands.push('right', DOWN); hands.wait(0.3); hands.let('right') })
+      await player.do('Back', (hands) => hands.tap('b'))
+    },
+  },
+  {
+    name: 'Look closely at an enemy, with the left thumb', scene: 'moonlit-crypt', run: async (player) => {
+      const read = `document.querySelector('.g-look .g-beast-text').scrollTop`
+      await myTurn(player)
+      await player.do('Look closely', async (hands) => { await player.says('y', /Look closely/); hands.tap('y') })
+      await player.do('Read', async (hands) => { await player.says('left-stick', /Read/); hands.push('left', DOWN); hands.wait(0.3) })
+      await player.until('the text has moved', `${read} > 100`)
+      await player.do('Back, with the stick still pushed', (hands) => hands.tap('b'))
+      await player.until('it is closed', '!studio.desk.bestiary.looking')
+      await player.do('Let the stick go', (hands) => hands.let('left'))
+      await player.do('Look again', (hands) => hands.tap('y'))
+      await player.do('Read with the cross', (hands) => { hands.hold('down'); hands.wait(0.4); hands.release('down') })
+      await player.until('the text has moved', `${read} > 100`)
+      await player.do('The next enemy', async (hands) => { await player.says('rb', /Next enemy/); hands.tap('rb') })
       await player.do('Back', (hands) => hands.tap('b'))
     },
   },
@@ -161,12 +187,24 @@ export const TASKS: Task[] = [
     },
   },
   {
-    name: 'Read what happened in the fight', scene: 'moonlit-crypt', run: async (player) => {
+    name: 'Read what happened in the fight', easier: 'Read what happened in the fight, line by line', scene: 'moonlit-crypt', run: async (player) => {
       await myTurn(player)
       await player.do('Open the combat log', (hands) => hands.tap('back'))
       await player.until('the log is open', 'studio.side === "log"')
       await player.do('Read', (hands) => { hands.push('right', UP); hands.wait(0.3); hands.let('right') })
       await player.do('Close it', (hands) => hands.tap('b'))
+    },
+  },
+  {
+    name: 'Read what happened in the fight, line by line', scene: 'moonlit-crypt', run: async (player) => {
+      await myTurn(player)
+      await player.do('Open the combat log', (hands) => hands.tap('back'))
+      await player.until('the light is on the newest line', `document.querySelector('[data-pad-on]')?.closest('.g-log-lines')`)
+      await player.do('Read up to the first line', (hands) => { hands.push('left', UP); hands.wait(2); hands.let('left') })
+      await player.until('it is still in the log', `document.querySelector('[data-pad-on]')?.closest('.g-log') && document.querySelector('.g-log-lines').scrollTop < 5`)
+      await player.do('Down again', (hands) => { hands.push('left', DOWN); hands.let('left') })
+      await player.do('Unfold a line', async (hands) => { await player.says('a', /./); hands.tap('a') })
+      await player.do('Back', (hands) => hands.tap('b'))
     },
   },
   {
@@ -187,15 +225,22 @@ export const TASKS: Task[] = [
     },
   },
   {
-    name: 'Sort the bag', scene: 'dry-cellar-tavern', run: async (player) => {
-      await player.do('Open the gear with the wheel', (hands) => { hands.hold('rt'); hands.wait(0.3); hands.push('left', spoke(3)); hands.release('rt'); hands.let('left') }, { often: true })
-      await player.until('the page is open', 'studio.desk.page === "gear"')
-      await player.do('Go to something in the bag', async (hands) => { for (let i = 0; i < 14 && !(await player.deeds()).x?.words.match(/Mark/); i++) { hands.push('left', i % 4 === 3 ? DOWN : RIGHT); hands.let('left') } }, { often: true })
-      await player.do('Mark a row', async (hands) => { await player.says('x', /Mark a row/, true); hands.hold('x'); hands.wait(0.35); for (let i = 0; i < 2; i++) { hands.push('left', RIGHT); hands.let('left') } hands.release('x') })
-      await player.until('things are marked', 'studio.desk.pack.picks.length > 1')
+    name: 'Sort the bag', easier: 'Sell what is marked, with A', scene: 'dry-cellar-tavern', run: async (player) => {
+      await markRow(player)
       await player.do('For sale', async (hands) => { await player.says('rs', /sale/); hands.tap('rs') })
       await player.do('Another kind of things', (hands) => { hands.push('right', RIGHT); hands.wait(0.1); hands.let('right') }, { often: true })
       await player.do('Another weapon set', async (hands) => { await player.says('ls', /Next set/); hands.tap('ls') })
+    },
+  },
+  {
+    name: 'Sell what is marked, with A', scene: 'dry-cellar-tavern', run: async (player) => {
+      await markRow(player)
+      await player.do('What to do with these', async (hands) => { await player.says('a', /With these/); hands.tap('a') })
+      await player.until('the light is on it', `/next merchant/.test(document.querySelector('[data-pad-on]')?.textContent)`)
+      // A question that has just opened takes no press for a third of a second.
+      await player.look(0.1)
+      await player.do('For the next merchant', (hands) => hands.tap('a'))
+      await player.until('it is for sale', `document.querySelector('.g-bag')?.querySelector('.ui-item-sale')`)
     },
   },
   {
