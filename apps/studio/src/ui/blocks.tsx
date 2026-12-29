@@ -1,6 +1,6 @@
 // The sheets of floors, stairs, things, places, patrols, groups, camps and fights, and how somebody thinks.
 import { meaningId, SceneCampSchema, SceneFightSchema, SceneFloorSchema, SceneGroupSchema, SceneHillSchema, SceneLinkSchema, SceneObjectSchema, ScenePassageSchema, ScenePatrolSchema, ScenePlaceSchema, SceneStairsSchema, settingsFor, storeysOf, tableOf, type Scene, type SceneCreature, type SceneGroup, type SceneHill, type SceneObject } from '@fukuro/crpg'
-import { DIALS, dialProblem, DIFFICULTIES, type Dial } from '@fukuro/mind'
+import { DIALS, dialProblem, type Dial } from '@fukuro/mind'
 import { STEEP } from '@fukuro/world'
 import { useMemo, useState, type ReactNode } from 'react'
 import { parse, stringify } from 'yaml'
@@ -275,7 +275,7 @@ export function MindSection({ studio, entry }: { studio: Studio; entry: SceneCre
   const { editor } = studio
   const { scene, prepared } = editor
   const id = prepared.ids[entry.key]!
-  const settings = useMemo(() => { try { return settingsFor(tableOf(scene, prepared.ids, content, DIFFICULTIES[studio.settings.difficulty]), prepared.state, id) } catch { return [] } }, [scene, prepared, id, studio.settings.difficulty])
+  const settings = useMemo(() => { try { return settingsFor(tableOf(scene, prepared.ids, content, studio.difficulty(scene.story)), prepared.state, id) } catch { return [] } }, [scene, prepared, id, studio.level])
   const round = scene.patrols.findIndex((p) => p.who.includes(entry.key))
   const group = scene.groups.findIndex((g) => g.members.includes(entry.key))
   return (

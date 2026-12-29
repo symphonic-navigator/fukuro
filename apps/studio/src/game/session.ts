@@ -476,9 +476,9 @@ export function withPictures(text: string, find: (id: string) => string | undefi
   return JSON.stringify({ ...save, pictures: { ...packed(portraits, find), ...save.pictures } })
 }
 
-export type LoadedSession = ({ ok: true; notes: string[]; pictures: Pictures; /** What a story has saved along. */ tale?: unknown; /** The file of the scene, if the save knows it. */ place: string | null; /** The scene comes from the game and not from the save. */ filed: boolean; /** The folder of the story that is told. Undefined: that of the scene. */ told?: string } & Beginning) | { ok: false; problems: string[] }
+export type LoadedSession = ({ ok: true; notes: string[]; pictures: Pictures; /** What a story has saved along. */ tale?: unknown; /** The level it is played with. */ difficulty?: unknown; /** The file of the scene, if the save knows it. */ place: string | null; /** The scene comes from the game and not from the save. */ filed: boolean; /** The folder of the story that is told. Undefined: that of the scene. */ told?: string } & Beginning) | { ok: false; problems: string[] }
 export function readSave(text: string, content: Content, played: PlayedGame = NO_GAME): LoadedSession {
-  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; spellLists?: unknown; loreRead?: unknown; portraits?: unknown; pictures?: unknown; game?: unknown; tale?: unknown; minds?: unknown; place?: unknown; told?: unknown }
+  let raw: { format?: unknown; scene?: unknown; ids?: unknown; log?: unknown; bars?: unknown; spellLists?: unknown; loreRead?: unknown; portraits?: unknown; pictures?: unknown; game?: unknown; tale?: unknown; minds?: unknown; place?: unknown; told?: unknown; difficulty?: unknown }
   try {
     raw = JSON.parse(text)
   } catch {
@@ -506,5 +506,5 @@ export function readSave(text: string, content: Content, played: PlayedGame = NO
   const portraits = z.record(z.string(), LikenessSchema).safeParse(raw.portraits ?? {})
   const game = loadGame(JSON.stringify(raw.game), content)
   if (!game.ok) return game
-  return { ok: true, place, filed, ...(typeof raw.told === 'string' ? { told: raw.told } : {}), scene: scene.data, ids: known.data ?? {}, bars: readBars(raw.bars), spellLists: readSpellLists(raw.spellLists), loreRead: loreRead.data ?? {}, portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: [...lifted.notes, ...game.notes], tale: raw.tale, minds: readMinds(raw.minds) }
+  return { ok: true, place, filed, difficulty: raw.difficulty, ...(typeof raw.told === 'string' ? { told: raw.told } : {}), scene: scene.data, ids: known.data ?? {}, bars: readBars(raw.bars), spellLists: readSpellLists(raw.spellLists), loreRead: loreRead.data ?? {}, portraits: portraits.data ?? {}, pictures: readPictures(raw.pictures), state: game.state, log: Array.isArray(raw.log) ? (raw.log as LogLine[]) : [], notes: [...lifted.notes, ...game.notes], tale: raw.tale, minds: readMinds(raw.minds) }
 }

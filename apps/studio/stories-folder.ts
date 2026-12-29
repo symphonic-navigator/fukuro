@@ -3,6 +3,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { closest, fill, lay, type Cover } from '@fukuro/rules'
+import { levelRulesOf, type LevelRules } from '@fukuro/crpg'
 import { withGameSettings, type GameSettings, type RawDefinition } from '@fukuro/story'
 import { loadFolder } from '@fukuro/story/node'
 import { layersOf, placesIn, type GameFolder } from './game-folder.ts'
@@ -56,3 +57,5 @@ export const houseOf = (game: Pick<GameFolder, 'settings' | 'mods'>): GameSettin
   const all = layersOf(game).flatMap(({ settings }) => settings ?? [])
   return all.length === 0 ? undefined : all.reduce((below, above) => fill(below, above) as GameSettings)
 }
+/** What the game says about its levels of difficulty, with its mods above it. */
+export const levelRulesIn = (game: Pick<GameFolder, 'difficulty' | 'mods'>): LevelRules => levelRulesOf(...layersOf(game).map(({ difficulty }) => difficulty))

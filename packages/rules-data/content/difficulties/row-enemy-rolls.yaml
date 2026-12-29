@@ -1,0 +1,12 @@
+id: difficulty-row.enemy-rolls
+name: Attack and defence
+group: Enemies
+order: 30
+setting: enemy-rolls
+beyond: bigger
+options:
+  - { value: -4, name: "4 lower", text: "Attacks, armor class and saves of all enemies." }
+  - { value: -2, name: "2 lower", text: "Attacks, armor class and saves of all enemies." }
+  - { value: 0, name: By the rules, text: The numbers of the rulebook. }
+  - { value: 2, name: "2 higher", text: "Attacks, armor class and saves of all enemies." }
+  - { value: 4, name: "4 higher", text: "Attacks, armor class and saves of all enemies." }

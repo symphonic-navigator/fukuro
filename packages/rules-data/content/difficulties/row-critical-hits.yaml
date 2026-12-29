@@ -1,0 +1,10 @@
+id: difficulty-row.critical-hits
+name: Critical hits on them
+group: Your heroes
+order: 20
+setting: critical-hits
+beyond: bigger
+options:
+  - { value: none, name: None, text: An ordinary hit instead. }
+  - { value: half, name: Half as bad, text: Half of the extra damage. }
+  - { value: full, name: In full, text: As in the rulebook. }

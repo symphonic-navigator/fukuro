@@ -1,0 +1,5 @@
+id: difficulty.merciless
+name: Merciless
+text: Still the same numbers. They think as well as they can, a night heals little, and whoever dies is dead.
+order: 50
+settings: { cleverness: 2.6, falling: dies, night: rulebook }

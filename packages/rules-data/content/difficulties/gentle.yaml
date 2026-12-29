@@ -1,0 +1,13 @@
+id: difficulty.gentle
+name: Gentle
+text: Fights count, and mistakes are forgiven.
+order: 20
+settings:
+  cleverness: 0.6
+  enemy-rolls: -2
+  damage-to-party: 0.6
+  critical-hits: half
+  falling: injured
+  held: end
+  night: all
+  karmic-dice: true

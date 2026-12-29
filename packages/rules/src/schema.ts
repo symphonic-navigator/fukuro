@@ -5,7 +5,7 @@ import { parseDice, parseExpr } from './expr.ts'
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
-export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning', 'slot', 'damage-type', 'school', 'coin', 'mood', 'hero', 'hero-kind', 'reaction', 'ground'] as const
+export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning', 'slot', 'damage-type', 'school', 'coin', 'mood', 'hero', 'hero-kind', 'reaction', 'ground', 'difficulty', 'difficulty-row'] as const
 export type Kind = (typeof KINDS)[number]
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const
@@ -760,11 +760,36 @@ export const GroundSchema = z.strictObject({
 })
 export type Ground = z.infer<typeof GroundSchema>
 
-export type Definition = Ground | Reaction | Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef | SlotDef | DamageTypeDef | SchoolDef | CoinDef | MoodDef | ReadyHero | HeroKind
+/** A level of difficulty. Its settings lie above those of a game and its stories, so it says only what is different from the game as it was written. */
+export const DifficultySchema = z.strictObject({
+  id: idOf('difficulty'), ...Named,
+  /** From the easiest to the hardest. */
+  order: z.number(),
+  /** Any settings of a game, such as { cleverness: 0.6 }: docs/authoring/story.md. */
+  settings: JsonRecord.default({}),
+})
+export type DifficultyDef = z.infer<typeof DifficultySchema>
+/** One line on the page of the levels: a setting of the game, and what a player can choose for it. */
+export const DifficultyRowSchema = z.strictObject({
+  id: idOf('difficulty-row'), ...Named,
+  /** The heading it stands under. */
+  group: z.string().min(1),
+  order: z.number(),
+  /** Which setting it is, such as "enemy-rolls". */
+  setting: z.string().min(1),
+  /** What it is to go beyond the game as it was written: the enemies are cleverer, the rules stricter, or the numbers bigger. */
+  beyond: z.enum(['cleverer', 'stricter', 'bigger']),
+  /** From the easiest to the hardest. */
+  options: z.array(z.strictObject({ value: z.union([z.string(), z.number(), z.boolean()]), name: z.string().min(1), text: z.string().default('') })).min(2),
+})
+export type DifficultyRow = z.infer<typeof DifficultyRowSchema>
+
+export type Definition = DifficultyDef | DifficultyRow | Ground | Reaction | Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef | SlotDef | DamageTypeDef | SchoolDef | CoinDef | MoodDef | ReadyHero | HeroKind
 export const SCHEMAS: Record<Kind, z.ZodType> = {
   feature: FeatureSchema, action: ActionSchema, item: ItemSchema, class: ProgressionSchema, path: ProgressionSchema,
   archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema, leaning: LeaningSchema, kind: KindSchema, trait: TraitSchema, meaning: MeaningSchema,
   slot: SlotSchema, 'damage-type': DamageTypeSchema, school: SchoolSchema, coin: CoinSchema, mood: MoodSchema, hero: HeroSchema, 'hero-kind': HeroKindSchema, reaction: ReactionSchema, ground: GroundSchema,
+  difficulty: DifficultySchema, 'difficulty-row': DifficultyRowSchema,
 }
 /** "slot.off-hand" → "off-hand". */
 export const bareId = (id: string): string => id.slice(id.indexOf('.') + 1)

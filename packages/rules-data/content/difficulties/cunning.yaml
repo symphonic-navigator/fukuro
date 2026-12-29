@@ -1,0 +1,5 @@
+id: difficulty.cunning
+name: Cunning
+text: The same numbers. But now they think.
+order: 40
+settings: { cleverness: 1.8 }
