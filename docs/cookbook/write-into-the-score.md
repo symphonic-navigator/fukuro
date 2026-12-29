@@ -45,3 +45,4 @@ Use this when you have added a command, and heroes should be able to write it in
 - Looking ahead runs a command many times. A handler that keeps something outside of the state breaks it.
 - The rehearsal hopes with an 11 first, then 14, 17, 19 and 20, until everything has worked. It never shows a critical hit that was not needed.
 - Questions are answered by the simple AI while looking ahead. When the score is played, the player is asked as usual.
+- Deeds on one beat are one film. If a later one of them fells somebody or ends the fight, its film begins later, so that no die falls for the dead: `fallsLast` in `apps/studio/src/game/session.ts`.

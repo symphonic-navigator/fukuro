@@ -11,6 +11,8 @@ export interface Worth {
   problem: string | null
   /** The first die that decides it: its own, or that of whoever resists. Null if none is thrown. */
   die: Throw | null
+  /** Nothing at all is left to chance: no die, no armor in the way of a spell, no spell resistance. */
+  sure: boolean
   /** Sides of that die that are good for us. */
   good: number
   /** Damage in the middle, if it works. */
@@ -107,7 +109,7 @@ export const wentWell = (events: GameEvent[], state: GameState, content: Content
 /** From an ordinary number to the highest one: the first that is enough. */
 const HOPES = [11, 14, 17, 19, 20]
 interface Tried { worth: Worth; state: GameState | null; wins: boolean; /** Damage to our own side. */ hurts: number }
-const no = (problem: string): Tried => ({ worth: { problem, die: null, good: 0, harm: 0, heal: 0 }, state: null, wins: false, hurts: 0 })
+const no = (problem: string): Tried => ({ worth: { problem, die: null, sure: false, good: 0, harm: 0, heal: 0 }, state: null, wins: false, hurts: 0 })
 function attempt(before: GameState, { command }: Note, content: Content): Tried {
   const { actor } = command
   const side = before.creatures[actor]?.side
@@ -133,7 +135,7 @@ function attempt(before: GameState, { command }: Note, content: Content): Tried 
     const winner = state.encounter?.winner ?? null
     // The look ahead goes on after a victory, so that the rest can still be written.
     const next = { ...state, dice: before.dice, ...(before.arranged ? { arranged: before.arranged } : {}), ...(state.encounter ? { encounter: { ...state.encounter, winner: null } } : {}) }
-    last = { worth: { problem: null, die, good: die ? (own ? goodFaces(die.faces) : 20 - goodFaces(die.faces)) : 20, harm: sum('damage'), heal: sum('heal') }, state: next, wins: winner === side, hurts: events.reduce((n, e) => n + (e.type === 'damage' && state.creatures[e.target]?.side === side ? e.amount : 0), 0) }
+    last = { worth: { problem: null, die, sure: die === null && !events.some((e) => e.type === 'check' || (e.type === 'roll' && e.use === 'chance')), good: die ? (own ? goodFaces(die.faces) : 20 - goodFaces(die.faces)) : 20, harm: sum('damage'), heal: sum('heal') }, state: next, wins: winner === side, hurts: events.reduce((n, e) => n + (e.type === 'damage' && state.creatures[e.target]?.side === side ? e.amount : 0), 0) }
     if (wentWell(events, state, content, side)) break
   }
   return last!
@@ -273,7 +275,7 @@ export class Rehearser {
       if (tried.slice(i + 1).some((t, k) => t.worth.problem !== null && old[i + k]!.problem === null)) return []
       const opens = goal.problem !== null
       const [sides, harm] = opens ? [0, 0] : [then.good - goal.good, then.harm + then.heal - goal.harm - goal.heal]
-      return opens || sides > 0 || (sides === 0 && harm > 0) ? [{ command, sides, harm, opens, good: mine.good, die: mine.die !== null, at: i }] : []
+      return opens || sides > 0 || (sides === 0 && harm > 0) ? [{ command, sides, harm, opens, good: mine.good, die: mine.die !== null, sure: mine.sure, at: i }] : []
     })
     const gain = (h: Help) => (h.opens ? 20 : h.sides + h.harm / 3) * h.good
     // Of several ways to do the same, the best is enough.
@@ -291,6 +293,8 @@ export interface Help {
   /** Its own good sides, and whether it throws at all. */
   good: number
   die: boolean
+  /** Nothing is left to chance. */
+  sure: boolean
   /** Where in the list it would stand. */
   at: number
 }

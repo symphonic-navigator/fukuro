@@ -131,6 +131,7 @@ Content uses it with `on: { damage.dealt: { as: source, handler: steal-life } }`
 
 - `ctx.self` is the bearer, `ctx.instance.state` the memory of the feature. After you change it, call `ctx.touch()`.
 - Some moments only tell, others can be bent by changing the event: `roll.after` has `countsAs`, `damage.reducing` the parts. The types in [`moments.ts`](../../packages/rules/src/moments.ts) show which.
+- At `damage.dealt` the damage counts already, but whoever it fells still stands. If you roll for them there, ask `ctx.aboutTo(target)` first: `'die'`, `'drop'` or null. A save against poison is for the living, a trip for those who stay up.
 - Dice only through `ctx.roll()` and `ctx.d20()`, questions only through `ctx.ask()` and `ctx.askYesNo()`; "do you want to react" is a reaction, see above. **When a question comes up, the command runs again from the start with the answer.** So never keep anything outside the state, and never use `Math.random()` or the clock.
 - `ctx.damage`, `ctx.heal`, `ctx.applyFeature`, `ctx.removeFeature`, `ctx.kill`, `ctx.stat`, `ctx.skillCheck`, `ctx.rule`, `ctx.distance`, `ctx.note` (a line in the log) are all on [`World`](../../packages/rules/src/world.ts).
 - An action handler that cannot go ahead calls `ctx.refuse('why not')`: the whole command is called off, and nothing is spent.

@@ -184,8 +184,10 @@ export interface ScoreNote {
   target: string | null
   /** Deeds on the same beat happen together. Counts from 0. */
   beat: number
-  /** Whose die decides it: that of the hero, or that of whoever resists. Null: it always works. */
+  /** Whose die decides it: that of the hero, or that of whoever resists. Null: neither. */
   die: 'own' | 'theirs' | null
+  /** A skill against somebody that always works: 100%. */
+  sure: boolean
   /** Sides of that die that are good. */
   good: number
   harm: number

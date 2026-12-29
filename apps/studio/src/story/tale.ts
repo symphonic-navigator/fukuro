@@ -189,10 +189,10 @@ export interface Pointer {
 const onward = (way: Guide['way'], from: { x: number; y: number }) => { const { toward, left } = bearing(way, from); return { toward, left } }
 /** Seconds after which the way is looked at again, and squares one may stray from it. */
 const [LOOK_AGAIN, STRAYED] = [1, 1.5]
-export interface SavedTale { story: string; fighting: boolean; calm: { story: string } | null; /** Corners of squares, in saves from before people stood on places of their own. */ places?: Record<string, { x: number; y: number }> }
+export interface SavedTale { story: string; fighting: boolean; calm: { story: string } | null; /** How the fight that goes on began, for another try. Older saves do not know. */ entry?: { story: string; against: string[]; opening: Beginning }; /** Corners of squares, in saves from before people stood on places of their own. */ places?: Record<string, { x: number; y: number }> }
 export function readSavedTale(raw: unknown): SavedTale | undefined {
   const it = raw as Partial<SavedTale> | null | undefined
-  return it && typeof it.story === 'string' ? { story: it.story, fighting: it.fighting === true, calm: it.calm ?? null, ...(it.places ? { places: it.places } : {}) } : undefined
+  return it && typeof it.story === 'string' ? { story: it.story, fighting: it.fighting === true, calm: it.calm ?? null, ...(typeof it.entry?.story === 'string' ? { entry: { story: it.entry.story, against: it.entry.against ?? [], opening: it.entry.opening ?? {} } } : {}), ...(it.places ? { places: it.places } : {}) } : undefined
 }
 
 const NOT_NOW = 'Not while something else happens.'
@@ -313,6 +313,7 @@ export class Tale {
       this.game = load(saved.story)
       this.fighting = saved.fighting && session.real.state.encounter !== null
       if (saved.calm) this.#calm = load(saved.calm.story)
+      if (this.fighting && saved.entry) this.#entry = { ...saved.entry, game: load(saved.entry.story) }
     } else if (arrived) this.game = arrived.game
     else this.game = story.start(namedWorld(sceneWorld(this.deps, { state: session.real.state, ids }), place), { seed: Math.floor((options.random ?? Math.random)() * 1e9) }).game
     this.game = { ...this.game, world: { ...this.game.world, begins: beginsAt(scene, content) } }
@@ -2114,11 +2115,14 @@ export class Tale {
       return this.#report([{ type: 'action', action: 'fight', outcome: 'won' }])
     }
     this.#entry = { game: this.game, against, opening }
+    const again = this.fighting
     this.game = { ...this.game, world: begun.world }
     this.fighting = true
     this.outcome = null
     this.hit = null
     this.session.put(begun.state, begun.events)
+    // The screen still shows how the last try has ended.
+    if (again) this.redraw()
     changed()
     const { cast, first } = opening
     if (cast && first) this.casts?.(first, cast.what, begun.state.encounter!.first === first ? cast.command : null)
@@ -2186,6 +2190,9 @@ export class Tale {
     const game = this.#entry?.game ?? this.game
     const dice = seededDice(Math.floor((this.#o.random ?? Math.random)() * 1e9))
     this.game = { ...game, world: { ...game.world, game: underSettings({ ...game.world.game, dice }, settingsOf(this.deps), this.#o.content) } }
+    // What the story has said during the last try has not been said yet.
+    this.#seen = this.#told = this.game.story.log.at(-1)?.n ?? 0
+    this.#leant = this.#leanings()
     if (this.#entry) return this.#fight(this.#entry.against, this.#entry.opening)
     const { running, hostile } = game.story
     const against = [running?.with['against'] ?? hostile].flat().flatMap((id) => this.story.content.members(String(id)))
@@ -2384,8 +2391,8 @@ export class Tale {
   save(): SavedTale {
     if (this.#showing) return { story: this.story.save(this.#showing.before), fighting: false, calm: null }
     if (!this.talk) this.#sync()
-    const calm = this.fighting ? this.#calm : null
-    return { story: this.story.save(this.game), fighting: this.fighting, calm: calm && { story: this.story.save(calm) } }
+    const [calm, entry] = this.fighting ? [this.#calm, this.#entry] : [null, null]
+    return { story: this.story.save(this.game), fighting: this.fighting, calm: calm && { story: this.story.save(calm) }, ...(entry ? { entry: { story: this.story.save(entry.game), against: entry.against, opening: entry.opening } } : {}) }
   }
 }
 const wordsOf = (error: unknown) => (error instanceof Error ? error.message : String(error))

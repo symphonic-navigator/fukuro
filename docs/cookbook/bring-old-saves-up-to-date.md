@@ -58,6 +58,8 @@ Use this before you release a version of a game in which something has another n
 
    The steps a value stands on come by themselves.
 
+   A save in the middle of a fight holds the story three times: `save.tale` is now, `save.tale.calm` is what "Back to before the fight" goes back to, and `save.tale.entry` is where "Fight again" begins. `rename` finds them all. A step that changes the story by hand goes through them, and leaves out those that are not there: `for (const holder of [save.tale, save.tale?.calm, save.tale?.entry])`.
+
 3. Raise `version` in `game.yaml`.
 
 A save remembers how many steps it has behind it. When it is loaded, it goes through the others, one after the other. Before a new version writes over a save for the first time, the player keeps a copy of the old one, and offers it beside the save.

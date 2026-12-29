@@ -30,14 +30,14 @@ test('a step that fails says so and leaves the old save alone', () => {
 })
 test('a step sees the story as it is, not as text, and a new name goes everywhere', () => {
   const world = { items: { 'weapon.oar': { base: 'weapon.oar' } } }
-  const save = { game: { items: [{ base: 'weapon.oar' }] }, tale: { story: JSON.stringify({ world }), fighting: true, calm: { story: JSON.stringify({ world }) } } }
+  const save = { game: { items: [{ base: 'weapon.oar' }] }, tale: { story: JSON.stringify({ world }), fighting: true, calm: { story: JSON.stringify({ world }) }, entry: { story: JSON.stringify({ world }), against: [], opening: {} } } }
   const seen: unknown[] = []
   const lifted = lift(save, game([(it, { rename }) => { seen.push(it['tale'].story.world); rename('weapon.oar', 'weapon.boat-hook'); return it }]))
   if (!lifted.ok) throw new Error(lifted.problem)
   expect(seen).toHaveLength(1)
   expect(typeof lifted.save['tale'].story).toBe('string')
   expect(JSON.stringify(lifted.save)).not.toContain('weapon.oar')
-  expect(JSON.parse(lifted.save['tale'].calm.story)).toEqual({ world: { items: { 'weapon.boat-hook': { base: 'weapon.boat-hook' } } } })
+  for (const holder of ['calm', 'entry']) expect(JSON.parse(lifted.save['tale'][holder].story)).toEqual({ world: { items: { 'weapon.boat-hook': { base: 'weapon.boat-hook' } } } })
 })
 test('a step can put the new version of a scene into the save', () => {
   const now = { name: 'Landing', walls: [1] }
