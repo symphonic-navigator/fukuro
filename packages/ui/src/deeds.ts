@@ -6,6 +6,8 @@ export interface Deed {
   words: string
   /** On the press; if there is something for holding too, on a short press. */
   run?: () => void
+  /** The keys that do it on a keyboard, if the button has none. */
+  keys?: string
   hold?: { words: string; run: () => void; after?: number; /** The keys that do it on a keyboard, if they are others than those of the button. */ keys?: string }
   /** Works, but the line of hints has enough to say without it. */
   quiet?: boolean
@@ -17,7 +19,7 @@ export interface Layer {
   /** Nothing below counts, as in a window. */
   stops?: boolean
 }
-export interface Hint { controls: Control[]; words: string; hold: boolean; /** What does it on a keyboard, instead of holding the button. */ keys?: string }
+export interface Hint { controls: Control[]; words: string; hold: boolean; /** What does it on a keyboard, instead of the button. */ keys?: string }
 
 /** The last layer lies on top. */
 export function resolve(layers: Layer[]): Deeds {
@@ -40,7 +42,7 @@ export function hintsOf(deeds: Deeds): Hint[] {
   for (const control of ORDER) {
     const deed = deeds[control]
     if (!deed || deed.quiet) continue
-    if (deed.words) add(control, deed.words, false)
+    if (deed.words) add(control, deed.words, false, deed.keys)
     if (deed.hold) add(control, deed.hold.words, true, deed.hold.keys)
   }
   return hints

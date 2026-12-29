@@ -1,7 +1,7 @@
 // What the player has in front of them: the party, the action bar of each hero, the open page, and what is being carried.
 // Knows nothing about React and nothing about pixels, so mouse, keys and controller all go through here.
 import { bundle, defaultBar, everything, front, groundBook, isGroup, join, keyOf, lay, leap, MOST, placeOf, stepIn, stepOn, takeIn, used, whatAt, offBar, steeredBy, type Ability, type Bar, type Category, type BarPlace, type GroundPage, type Shortcut, type Sort, type Way, type What } from '@fukuro/crpg'
-import type { AnyCommand, GameState, LevelUp } from '@fukuro/rules'
+import type { AnyCommand, GameState, HandSets, LevelUp, Slot } from '@fukuro/rules'
 import type { Press } from '@fukuro/ui'
 import type { Commander } from './commander.ts'
 import { BestiaryDesk } from './bestiary.ts'
@@ -13,8 +13,8 @@ export const PAGES = ['hero', 'level', 'portrait', 'reactions', 'gear', 'skills'
 export type PageId = (typeof PAGES)[number] | (string & {})
 /** Pages behind the one of the hero. From there a step back leads to it. */
 export const isBehind = (page: PageId | null | undefined): boolean => page === 'level' || page === 'portrait' || page === 'reactions'
-/** `party` chooses a hero, `orders` tells all of them what to do. */
-export type WheelKind = 'party' | 'orders' | 'menu'
+/** `party` chooses a hero, `orders` tells all of them what to do, `sets` changes what the hero holds. */
+export type WheelKind = 'party' | 'orders' | 'menu' | 'sets'
 /** So many places a wheel has. */
 export const WHEEL_SIZE = 8
 /** What lies in a place of the bar. `front` is what one sees, and what is done first. */
@@ -52,8 +52,10 @@ export interface Road {
   readonly ready?: PrepRoad
 }
 
-export interface Pack { sort: Sort; turned: boolean; picks: readonly string[]; /** How many of a stack? */ asking: { key: string; n: number; most: number } | null; /** What else can be done with it. */ more: boolean }
-const PACK: Pack = { sort: 'category', turned: false, picks: [], asking: null, more: false }
+/** A question about weapon sets: whose place a piece shall take, whether other sets want it too, and whether another hero gives it away. */
+export type SetsAsk = { is: 'replace'; item: string } | { is: 'also'; old: string; item: string; where: readonly number[] } | { is: 'from'; item: string; slot: Slot | null; set: number | null }
+export interface Pack { sort: Sort; turned: boolean; picks: readonly string[]; /** How many of a stack? */ asking: { key: string; n: number; most: number } | null; /** What else can be done with it. */ more: boolean; ask: SetsAsk | null }
+const PACK: Pack = { sort: 'category', turned: false, picks: [], asking: null, more: false, ask: null }
 
 export class Desk {
   readonly commander: Commander
@@ -101,6 +103,8 @@ export class Desk {
   kind: Category | null = null
   /** How the bag is sorted, what is picked in it to go together, by the keys of the stacks, and what is asked about it. */
   pack: Pack = PACK
+  /** The weapon sets as they were when the page of gear was opened, by hero: the way back. */
+  readonly outset = new Map<string, HandSets>()
   /** Why something didn't work, until something else happens. */
   complaint: string | null = null
   /** What each hero did last from the bar, for doing it again. */
@@ -606,7 +610,7 @@ export class Desk {
     this.chosen = chosen
     this.marked = null
     this.everybody = false
-    this.pack = { ...this.pack, picks: [], asking: null, more: false }
+    this.pack = { ...this.pack, picks: [], asking: null, more: false, ask: null }
     this.#shutBar()
     // A page of the game may be closed next time.
     if (!isBehind(page) && (PAGES as readonly string[]).includes(page)) this.#next = page
@@ -625,7 +629,7 @@ export class Desk {
     this.held = null
     this.chosen = null
     this.marked = null
-    this.pack = { ...this.pack, picks: [], asking: null, more: false }
+    this.pack = { ...this.pack, picks: [], asking: null, more: false, ask: null }
     this.#changed()
     return true
   }
@@ -635,6 +639,7 @@ export class Desk {
     this.#shutBar()
   }
   #shutBar(): void {
+    this.outset.clear()
     this.carried = null
     this.marks = []
     this.light = null

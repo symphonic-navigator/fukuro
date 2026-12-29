@@ -1,12 +1,12 @@
 /** @jsxImportSource @fukuro/game */
 // The action bar of whoever is selected. In a fight their name, their health and what is left of their turn stand above it.
 import { definePart } from '@fukuro/game'
-import { Belt, Cap, Glyph, useHand, type GlyphName } from '@fukuro/game/ui'
+import { Belt, Cap, Glyph, ItemPicture, useHand, type GlyphName } from '@fukuro/game/ui'
 
 export default definePart({
   id: 'bar',
   doc: 'The action bar, always on the screen.',
-  show({ data: { hero, fight, aiming, actions, turn, plight, computer }, orders, chosen }) {
+  show({ data: { hero, fight, aiming, actions, turn, plight, computer, sets }, orders, chosen }) {
     const hand = useHand()
     const arming = aiming && (
       <p className="g-arming"><b>{aiming.words}</b>
@@ -24,9 +24,14 @@ export default definePart({
             {arming}
           </div>
         )}
-        <div className="g-belt-line">
+        <div className="g-belt-line" data-sets={sets ? '' : undefined}>
           <Belt />
           <button type="button" tabIndex={-1} data-ui-skip className="g-change" title="Change the bar" aria-label="Change the bar" onClick={() => orders.change()}>{hand === 'pad' && chosen !== null ? <Cap name="y" /> : <Glyph name="scroll" size={26} />}</button>
+          {sets && <div className="g-bar-sets" role="group" aria-label="Weapon sets">{sets.map((it, i) => (
+            <button key={it.name} type="button" tabIndex={-1} data-ui-skip data-held={it.held || undefined} aria-pressed={it.held} disabled={it.problem !== null} title={`${it.words}. ${it.problem ?? it.note}`} aria-label={`Set ${it.name}: ${it.words}`} onClick={() => orders.takeSet(i)}>
+              <b>{it.name}</b>{it.pictures.map((picture, n) => <ItemPicture key={n} of={picture} size="1.7em" />)}
+            </button>
+          ))}</div>}
         </div>
       </div>
     )

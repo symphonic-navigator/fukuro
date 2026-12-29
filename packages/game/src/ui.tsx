@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { Bar, Cap as AnyCap, Changes, FaceBand as Band, Facts as AnyFacts, ItemFacts, ItemIcon, ItemSlot, type AuraName, type Control, type GlyphName, type ItemArtName, type ItemSlotProps, type Mark, type Quality } from '@fukuro/ui'
 import { useHost, type LandProps } from './host.tsx'
 import type { LineOnPage } from './lines.ts'
-import type { FactSheet, HeroLeaning, LevelProgress, Thing, ThingPicture, ThingSheet } from './pages.ts'
+import type { FactSheet, HeroLeaning, LevelProgress, Thing, ThingPicture, ThingReady, ThingSheet } from './pages.ts'
 
 export { Bar, Choice, CostMark, Float, Frame, Glyph, Heading, healthColor, hears, Needle, ItemIcon, ItemSigns, lightUp, picking, picks, Plank, Row, Rule, signed, Slide, useHand } from '@fukuro/ui'
 export type { Control, GlyphName, Press } from '@fukuro/ui'
@@ -53,6 +53,10 @@ const seen = ({ art, aura, sign, quality }: ThingPicture) => ({ art: art as Item
 export const ItemPicture = ({ of, size }: { of: ThingPicture; size?: string | number }) => { const { quality: _, ...picture } = seen(of); return <ItemIcon {...picture} {...(size === undefined ? {} : { size })} /> }
 /** A thing in its frame, or an empty place (null). `place` is where it lies: things that are dragged land there. */
 export const ItemTile = ({ of, name = of?.name ?? 'empty', ...rest }: { of: Thing | null; name?: string } & Omit<ItemSlotProps, 'name' | 'art' | 'aura' | 'sign' | 'quality' | 'mark'>) => <ItemSlot {...(of ? { ...seen(of.picture), mark: of.corner ?? undefined } : {})} name={name} {...rest} />
+/** On a tile: it is ready in weapon sets of this hero. What is held right now is lit. */
+export const SetTag = ({ of }: { of: ThingReady | null }) => of && (
+  <span className="g-set-tag" data-other={!of.mine || undefined} title={`Ready in set ${of.sets.map((it) => it.name).join(', ')} of ${of.name}`}><Face id={of.who} />{of.sets.map(({ name, held }) => <b key={name} data-held={held || undefined}>{name}</b>)}</span>
+)
 /** Everything about a thing, and what it would change. Children stand below. */
 export const ItemCard = ({ of: { picture, name, line, text, facts, magic, changes }, children }: { of: ThingSheet; children?: ReactNode }) => (
   <ItemFacts {...seen(picture)} name={name} line={line} text={text} facts={facts.map((it) => [it.name, it.value])} magic={[...magic]}>

@@ -422,6 +422,7 @@ In `settings.yaml` of a story. All but `id`, `host`, `vocabulary`, `casts` and `
 | `rest` |  | anywhere, camps, nowhere | For the game: where the party can rest, and where the player chooses who comes along. A scene can say otherwise. Normally "anywhere". |
 | `swap` |  | anywhere, camps, nowhere | Normally "camps". |
 | `party-size` |  | number or "any" | For the game: how many come along at once, or "any" for as many as there are. Pets do not count. Normally 6. |
+| `weapon-sets` |  | number | For the game: how many sets of weapons and shields every hero can have ready and change as a whole. 1: none, only what they hold. Normally 4. |
 | `shared-initiative` |  | yes or no | For the game: simple creatures of one kind roll initiative once, and act one after another. Large fights go faster that way. Normally false. |
 | `mind-reading` |  | number | For the game: how much every hero sees of what goes on in the heads of enemies. 0: nothing. 1: what they are up to, and against whom. A scene can say otherwise, and heroes can see more by themselves. Normally 0. |
 | `show-places` |  | clear, faint, off | For the game: how clearly the party sees places that are good for something. A scene can say otherwise. Normally "faint". |

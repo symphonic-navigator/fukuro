@@ -9,6 +9,7 @@ import { goTo, openChapter, toggle, turnPage, type ChapterId } from '../game/boo
 import { isBehind, WHEEL_SIZE, type WheelKind } from '../game/desk.ts'
 import { nameOfPlace, placeNamed } from '../game/carry.ts'
 import { pickWheel } from '../game/menu.ts'
+import { hasSets, setsNow } from '../game/sets.ts'
 import type { Studio } from '../studio.ts'
 import type { Atlas } from '../story/atlas.ts'
 import type { Counter } from '../story/goods.ts'
@@ -41,7 +42,7 @@ const CLIMB = 0.25
 const ENDING = '[data-pad=ending]'
 const WAYS = ['up', 'down', 'left', 'right'] as const
 /** What opens a wheel also closes it, by letting go. */
-const HOLDS = { party: 'lt', orders: 'lt', menu: 'rt' } as const satisfies Record<WheelKind, Control>
+const HOLDS = { party: 'lt', orders: 'lt', menu: 'rt', sets: 'b' } as const satisfies Record<WheelKind, Control>
 /** Whatever can be aimed: in a fight, or a spell on the road. */
 type Aiming = Commander<Board>
 /** The question shows plainly what the first press does, so it counts at once. */
@@ -421,6 +422,10 @@ export class Pilot {
     if (this.#onSheet) return [...table, this.#sheet()]
     return this.#inBar() ? [...table, this.#bar()] : [...table, this.#buttons()]
   }
+  /** Held, B opens the wheel of weapon sets, where the game has them. */
+  #sets(words: string): Pick<Deed, 'hold'> {
+    return hasSets(this.#studio) ? { hold: { words, keys: 'Hold Z', after: WHEEL, run: () => this.#studio.desk!.setWheel({ kind: 'sets', picked: null }) } } : {}
+  }
   /** Between the fights: walk, talk, open. */
   #roam(tale: Tale): Layer {
     const desk = this.#studio.desk!
@@ -447,7 +452,7 @@ export class Pilot {
       back: { words: 'Map', quiet: full, run: () => { goTo(this.#studio, 'map') }, hold: { words: '', keys: 'L', run: () => this.#log() } },
       'left-stick': { words: this.#stick === 'move' && !strike ? 'Walk' : 'Point', quiet: !strike },
       a: hurdle ? { words: 'Walk through', run: () => { if (this.#calm === 0) void tale.goThrough() } } : { words: !this.#hit || !aim || aim.do === 'nothing' ? '' : aim.do === 'cast' ? (aim.because === null ? strike!.ability.name : '') : aim.do === 'aid' ? deed!.ability.name : tale.armed || aim.do === 'attack' ? 'Attack' : aim.do === 'talk' ? 'Talk' : aim.do === 'use' ? use : aim.do === 'search' ? 'Search' : aim.do === 'company' ? 'Rest, or choose' : aim.do === 'open' ? 'Have a look' : 'Go there', run: () => { if (this.#calm === 0 && this.#hit) { const hit = this.#hit; this.#picked = null; void tale.click(hit) } } },
-      b: hurdle ? { words: 'Stay here', run: () => tale.decline() } : { words: tale.aims ? 'Back' : this.#picked ? 'Never mind' : '', run: () => { desk.unaim(true); if (!tale.deed && !tale.strike) this.#home(tale) } },
+      b: hurdle ? { words: 'Stay here', run: () => tale.decline() } : { words: tale.aims ? 'Back' : this.#picked ? 'Never mind' : '', run: () => { desk.unaim(true); if (!tale.deed && !tale.strike) this.#home(tale) }, ...(tale.aims || this.#picked ? {} : this.#sets('')) },
       x: tale.aims ? { words: '', run: () => desk.backToBar() } : this.#skills(),
       left: { words: '', quiet: true, run: () => this.#changeStick(tale) }, up: enter, right: enter, down: { words: tale.sneaking ? 'Walk upright' : 'Sneak', quiet: full, run: () => tale.sneak() },
       y: tale.chosen > 0 ? { words: 'Do it', run: () => tale.confirm() } : tale.inRounds ? { words: 'End round', run: () => tale.endRound(), ...ready } : tale.busy || tale.walking ? { words: 'Skip', run: () => tale.skip() } : { words: tale.canTakeAll(this.#hit) ? 'Take all' : '', run: () => { const hit = this.#hit; this.#picked = null; void tale.takeAll(hit) }, ...ready },
@@ -478,7 +483,7 @@ export class Pilot {
   /** What the markup of the open window wants for buttons of its own, and what the marked thing says about itself. */
   #own(area: ParentNode | null): Deeds {
     const deeds: Deeds = {}
-    for (const { control, words, press, hold } of keyed(area)) deeds[control] = { words, run: () => { if (this.#calm === 0) press() }, ...(hold ? { hold: { words: hold.words, keys: `Hold ${control.toUpperCase()}`, run: hold.press } } : {}) }
+    for (const { control, words, keys, press, hold } of keyed(area)) deeds[control] = { words, ...(keys === null ? {} : { keys }), run: () => { if (this.#calm === 0) press() }, ...(hold ? { hold: { words: hold.words, keys: `Hold ${control.toUpperCase()}`, run: hold.press } } : {}) }
     const deed = this.#focus.element?.dataset['deed']
     if (deed !== undefined) deeds['a'] = { words: deed, run: () => { if (this.#calm === 0) this.#focus.press() } }
     Object.assign(deeds, this.#several(deeds['a']))
@@ -503,9 +508,9 @@ export class Pilot {
   #several(press: Deed | undefined): Deeds {
     const { element: on } = this.#focus
     const deeds: Deeds = {}
-    const { uiMark: marked, uiMarkWords: words, uiMany: many } = on?.dataset ?? {}
+    const { uiMark: marked, uiMarkWords: words, uiMany: many, uiManyWords: other } = on?.dataset ?? {}
     if (marked !== undefined) deeds['x'] = { words: words ?? (marked === 'true' ? 'Unmark' : 'Mark'), run: () => { if (this.#calm === 0) markPlace(on) }, hold: { words: 'Mark a row', keys: '⇧ + ← ↑ ↓ →', after: LONGER, run: () => { this.#sweep = marked !== 'true'; markPlace(on, this.#sweep) } } }
-    if (many !== undefined && press) deeds['a'] = { ...press, hold: { words: 'How many', keys: 'N', after: LONGER, run: () => on!.dispatchEvent(new CustomEvent('ui-many')) } }
+    if (many !== undefined && press) deeds['a'] = { ...press, hold: { words: other ?? 'How many', keys: 'N', after: LONGER, run: () => on!.dispatchEvent(new CustomEvent('ui-many')) } }
     return deeds
   }
   /** A page of the book. */
@@ -614,7 +619,7 @@ export class Pilot {
         if (this.#hit?.actor) this.#studio.inspect(this.#hit.actor)
         commander!.click(this.#hit)
       } },
-      b: { words: armed ? 'Back' : session.score.open ? session.score.notes.some((n) => n.fate === 'open') ? 'Take back' : 'Put it away' : '', run: () => { if (!desk!.unaim(true) && !session.score.undo()) session.score.close() } },
+      b: { words: armed ? 'Back' : session.score.open ? session.score.notes.some((n) => n.fate === 'open') ? 'Take back' : 'Put it away' : '', run: () => { if (!desk!.unaim(true) && !session.score.undo()) session.score.close() }, ...(armed || session.score.open ? {} : this.#sets('Weapon sets')) },
       ...(armed ? { x: { words: '', run: () => desk!.backToBar() } } : {}),
       y: session.score.open
         ? { words: chosen.length > 0 ? 'Do it' : 'Sheet', run: () => { if (chosen.length > 0) commander!.confirm(); else this.#climb() }, ...this.#plays() }
@@ -722,7 +727,7 @@ export class Pilot {
 
   #spin(kind: WheelKind, now: PadState): void {
     const desk = this.#studio.desk!
-    const picked = wheelIndex(now.left, kind === 'party' ? desk.party.length : WHEEL_SIZE)
+    const picked = wheelIndex(now.left, kind === 'party' ? desk.party.length : kind === 'sets' ? setsNow(this.#studio, desk.selected!).list.length : WHEEL_SIZE)
     if (picked !== null) desk.setWheel({ kind, picked })
     if (!now.released.has(HOLDS[kind])) return
     // Letting go chooses. Without a choice it closes, unless somebody only tapped it to look at it.

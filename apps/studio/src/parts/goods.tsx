@@ -3,7 +3,7 @@
 // Everywhere: A is this one, X this as well, Y all of it together, B one step back.
 import { definePart, type Pages, type PartProps, type Sum, type Ware } from '@fukuro/game'
 import type { MouseEvent, ReactNode } from '@fukuro/game/react'
-import { Cap, Choose, Dial, Face, Frame, hears, ItemCard, ItemIcon, ItemPicture, ItemSigns, Page, picking, picks, Plank, Sieve, useHand, Who } from '@fukuro/game/ui'
+import { Cap, Choose, Dial, Face, Frame, hears, ItemCard, ItemIcon, ItemPicture, ItemSigns, Page, picking, picks, Plank, SetTag, Sieve, useHand, Who } from '@fukuro/game/ui'
 
 type Data = Pages['goods']['data']
 type Orders = Pages['goods']['orders']
@@ -119,7 +119,7 @@ function Shelf({ data, orders, side, choose }: Both & { side: Side; choose: (id:
           <Tile key={it.id} {...tile} id={it.id} name={`${it.name}${it.count > 1 ? `, ${it.count} of them` : ''}${trades && it.price !== null ? `, ${it.price}` : ''}${it.laid > 0 ? `, ${it.laid} on the counter` : ''}`} deed={it.deed} marked={it.marked} because={it.problem} out={it.out} start={start(it === lit[0] && !money)}
             quality={it.picture.quality} words={it.also ?? undefined} many={it.most > 1} laid={it.laid > 0} below={trades ? it.price ?? '–' : undefined}>
             <ItemPicture of={it.picture} size="80%" />{(it.count > 1 || it.laid > 1) && <em>{it.laid > 0 && it.count > 1 ? `${it.laid}/${it.count}` : Math.max(it.count, it.laid)}</em>}
-            <ItemSigns marked={it.marked || it.laid > 0} better={it.better} sale={it.forSale} />
+            <SetTag of={it.ready} /><ItemSigns marked={it.marked || it.laid > 0} better={it.better} sale={it.forSale} />
           </Tile>
         ))}
       </div>

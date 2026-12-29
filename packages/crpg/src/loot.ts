@@ -1,7 +1,7 @@
 // What the fallen leave behind, and things that lie on the ground.
-import { BAG, change, container, defaultSlot, equip, itemsIn, look, type Content, type GameState, type Point, type World } from '@fukuro/rules'
+import { BAG, change, container, defaultSlot, equip, itemsIn, keeperOf, look, type Content, type GameState, type Point, type World } from '@fukuro/rules'
 import type { Ground, Location } from '@fukuro/world'
-import { belongsToParty, moneyIn, moveItems, type GoodsDeps, type Moved } from './goods.ts'
+import { allTakeBack, belongsToParty, moneyIn, moveItems, whyKept, type GoodsDeps, type Moved } from './goods.ts'
 import { purseOf } from './party.ts'
 import { placeAt, placeOfSquare, REACH, type Pile, type RunDeps } from './run.ts'
 import type { StoryWorld } from './story.ts'
@@ -73,7 +73,7 @@ export function layLoot(before: StoryWorld, fought: GameState, after: StoryWorld
   const lying = Object.values(world.game.items).filter((i) => i.where.at === 'ground')
   if (lying.length === 0) return world
   const ours = lying.filter((i) => standing && before.game.items[i.id] && belongsToParty(before.game, before.game.items[i.id]!)).map((i) => i.id)
-  const { state } = change(world.game, content, (w) => { for (const id of ours) w.itemState(id).where = { at: 'in', container: BAG }; w.touch() })
+  const { state } = change(world.game, content, (w) => { for (const id of ours) w.itemState(id).where = { at: 'in', container: BAG }; w.touch(); allTakeBack(w) })
   world = { ...world, game: state }
   const leader = world.places[world.march.leader ?? ''] ?? world.places[world.game.party[0]?.creature ?? '']
   for (const item of lying) {
@@ -118,6 +118,8 @@ export function dropItems(world: StoryWorld, deps: GoodsDeps & { ground: Ground 
   const mine = items.filter((id) => { const where = world.game.items[id]?.where; return where?.at === 'in' && where.container === BAG })
   if (!at || mine.length === 0) return { ok: false, because: 'there is nothing to put down' }
   if (mine.some((id) => deps.quest?.(world.game.items[id]!.base))) return { ok: false, because: 'this may still be needed' }
+  const kept = mine.map((id) => keeperOf(world.game, id)).find((it) => it !== null)
+  if (kept) return { ok: false, because: whyKept(world.game, kept) }
   return { ok: true, world: layDown(world, deps.content, deps.ground, at, mine, 1), left: 0 }
 }
 

@@ -1,6 +1,6 @@
 // Levels of difficulty, and the one a player puts together. A level is content: a name, and settings that lie above those of the game.
 // Tags, sentences and what a player may choose are derived from it. docs/cookbook/make-a-level-of-difficulty.md
-import { addMonster, averageHit, change, hitChance, look, mainWeapon, previewAttack, type Content, type DifficultyDef, type DifficultyRow, type GameState } from '@fukuro/rules'
+import { addMonster, averageHit, change, hitChance, look, mainWeapon, previewAttack, setCount, SETS, type Content, type DifficultyDef, type DifficultyRow, type GameState } from '@fukuro/rules'
 import { GameSettingsSchema, type GameSettings } from '@fukuro/story'
 import { z } from 'zod'
 import type { RunSettings } from './run.ts'
@@ -151,8 +151,9 @@ export function nextOption(choosing: Choosing, choice: LevelChoice, setting: str
 export const levelName = (content: Content, choice: LevelChoice | null): string => (!choice ? '' : choice.own ? 'Your own' : levelsIn(content).find((l) => l.id === choice.level)?.name ?? '')
 
 /** Whether a state is as these settings want it, so that nobody bends it twice. */
-export function isUnder(state: GameState, { odds, karmic = false, falling }: Partial<RunSettings>): boolean {
+export function isUnder(state: GameState, { odds, karmic = false, falling, sets = SETS }: Partial<RunSettings>): boolean {
   const now = state.odds
+  if (setCount(state) !== sets) return false
   if (state.encounter?.winner === null && falling && state.encounter.partyCanDie !== (falling === 'dies')) return false
   const dice = state.dice.kind === 'karmic' ? karmic : state.dice.kind !== 'seeded' || !karmic
   return dice && (now?.rolls ?? 0) === (odds?.rolls ?? 0) && (now?.toughness ?? 1) === (odds?.toughness ?? 1) && (now?.damage ?? 1) === (odds?.damage ?? 1) && (now?.criticals ?? 'full') === (odds?.criticals ?? 'full')
