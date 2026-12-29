@@ -17,7 +17,7 @@ import { itemsOfStories, Library } from '../src/story/library.ts'
 import { readSavedTale, Tale, turnsOf, type Said, type SavedTale, type TaleOptions, type TaleScreen } from '../src/story/tale.ts'
 
 const definitions = loadDefinitions()
-const folders = { tavern: { definitions: withGameSettings(loadFolder(new URL('../../../stories/tavern', import.meta.url).pathname), { 'heroes-killable': false }) } }
+const folders = { tavern: { definitions: withGameSettings(loadFolder(new URL('../../../stories/tavern', import.meta.url).pathname), { falling: 'injured' }) } }
 const content = rulesContent(definitions, itemsOfStories(folders, definitions))
 const library = new Library(folders, content)
 const read = readScene(readFileSync(new URL('../../../scenes/dry-cellar-tavern.yaml', import.meta.url), 'utf8'), content)

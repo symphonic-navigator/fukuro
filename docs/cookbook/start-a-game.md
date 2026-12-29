@@ -46,7 +46,7 @@ Use this when a game shall live outside of this repository, with its own scenes,
    start: first-scene
    ```
 
-   Optional: `settings:` are the rules of the house, such as `heroes-killable: false`: [set-the-rules-of-the-house.md](set-the-rules-of-the-house.md). `experience:` sets how fast heroes go up, and what gives experience: [set-the-pace-of-levels.md](set-the-pace-of-levels.md). `without:` leaves out definitions of the engine, such as `[leaning.law-and-chaos]`, and `base: nothing` leaves out all of them: [change-what-the-engine-brings.md](change-what-the-engine-brings.md). `interface:` is the look of frames and buttons: [change-the-look-of-the-interface.md](change-the-look-of-the-interface.md).
+   Optional: `settings:` are the rules of the house, such as `falling: injured`: [set-the-rules-of-the-house.md](set-the-rules-of-the-house.md). `experience:` sets how fast heroes go up, and what gives experience: [set-the-pace-of-levels.md](set-the-pace-of-levels.md). `without:` leaves out definitions of the engine, such as `[leaning.law-and-chaos]`, and `base: nothing` leaves out all of them: [change-what-the-engine-brings.md](change-what-the-engine-brings.md). `interface:` is the look of frames and buttons: [change-the-look-of-the-interface.md](change-the-look-of-the-interface.md).
 
 3. Write `package.json`, then run `pnpm install`. The links are for the code of stories (`host.ts`, `hooks.ts`, `words.ts`, `sequences.ts`) for `scripts/` and for `code/`.
 

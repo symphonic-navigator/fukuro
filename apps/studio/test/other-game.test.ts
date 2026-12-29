@@ -80,7 +80,7 @@ describe('a second game', () => {
   })
   it('has rules of its own house, said once for all stories', async () => {
     const { settings } = (await loadProject(join(dir, 'stories/beginning'), gameFolder(dir).settings)).content
-    expect(runSettingsOf(settings)).toMatchObject({ steps: 5, fight: 120, party: null, heroesKillable: false, held: 'run-on', prepare: { open: true, time: false, nights: true, long: false } })
+    expect(runSettingsOf(settings)).toMatchObject({ steps: 5, fight: 120, party: null, falling: 'injured', held: 'run-on', prepare: { open: true, time: false, nights: true, long: false } })
     // What its story says itself.
     expect([settings.night, settings['who-rolls']]).toEqual(['rulebook', 'player'])
     expect(storiesModule(gameFolder(dir))).toContain('"night":"rulebook"')

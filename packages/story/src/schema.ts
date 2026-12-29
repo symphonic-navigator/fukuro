@@ -444,8 +444,24 @@ export const SettingsSchema = z.strictObject({
   id: z.literal('settings'),
   /** Characters may say otherwise for themselves. */
   'npcs-killable': z.boolean().default(true),
-  /** For the game: whether a fight can kill somebody of the party. Otherwise they get up after it with an injury, and only the story lets them die. */
-  'heroes-killable': z.boolean().default(true),
+  /** For the game: what becomes of those of the party who fall in a fight. "dies": as in the rulebook, below zero. "second-time": they get up after it with an injury, and falling again before the next rest is the end. "injured": they always get up again, and only the story lets them die. "unhurt": without an injury. Whoever only fell and lives gets up injured with "dies" too. */
+  falling: z.enum(['unhurt', 'injured', 'second-time', 'dies']).default('dies'),
+  /** For the game: how clever enemies are, as a factor on what is clever in them. 0.35 is dull, 1 as they are made, 2.6 nearly perfect. What they want stays the same. */
+  cleverness: z.number().min(0).max(5).default(1),
+  /** For the game: whether enemies use spells and abilities with the tag "nasty". */
+  tricks: z.boolean().default(true),
+  /** For the game: added to attacks, armor class, saves and maneuvers of all enemies, such as -2. */
+  'enemy-rolls': z.number().int().min(-20).max(20).default(0),
+  /** For the game: factor on the hit points of all enemies, such as 0.75. */
+  'enemy-hit-points': z.number().positive().max(10).default(1),
+  /** For the game: whether those come too whom a scene has marked with "reinforcement". */
+  reinforcements: z.boolean().default(false),
+  /** For the game: factor on every damage the party takes: from enemies, traps, falls and their own fire. */
+  'damage-to-party': z.number().positive().max(10).default(1),
+  /** For the game: critical hits on the party: "none" is an ordinary hit, "half" is half of what they add. */
+  'critical-hits': z.enum(['none', 'half', 'full']).default('full'),
+  /** For the game: after a streak of bad rolls the next ones are kinder, for everybody. */
+  'karmic-dice': z.boolean().default(false),
   /** For the game: whether people go around ground that would hurt them, and stop in front of it if there is no way around, until the player sends them through. */
   careful: z.boolean().default(true),
   /** For the game: sleep, paralysis, webs and whatever else holds somebody of the party ends with the fight, or runs on until its time is over. What takes away their will, such as fear or charm, always ends with it. */

@@ -49,7 +49,7 @@ Use this when somebody should fight like a coward, a pack, a machine or a master
 
    A stat block belongs to it with `kind: kind.hill-clan`. Without a word it belongs to the kind with the name of its `type`, such as `kind.undead`.
 
-5. The difficulty makes everybody more or less clever, never stronger. A value that must stay as it is goes into `pinned`. Zero stays zero anyway, so a zombie walks on "hard" as it does on "easy".
+5. The difficulty makes everybody more or less clever: the setting `cleverness`, see [make-fights-easier-or-harder.md](make-fights-easier-or-harder.md). A value that must stay as it is goes into `pinned`. Zero stays zero anyway, so a zombie walks on "hard" as it does on "easy".
 
    <!-- from: packages/rules-data/content/traits/mindless.yaml -->
    ```yaml

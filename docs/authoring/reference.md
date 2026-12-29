@@ -188,6 +188,7 @@ Use them as `tag:` in a condition. Tags of the weapon, spell or action are there
 | `searching` | on a check: looking for something hidden on purpose |
 | `recalling` | on a check: what somebody knows about a creature they meet |
 | `ability-check` | check with a bare ability; so is its stat, such as ability-check.str |
+| `nasty` | on a spell or an ability: enemies leave it out if the difficulty spares the party their worst tricks |
 | `fort` | Fortitude save |
 | `ref` | Reflex save |
 | `will` | Will save |
@@ -375,4 +376,5 @@ Use them under `values:` of a kind, a trait, a creature, or a group or creature 
 | `boost` | 1 | 0 to 3 |  | How much it likes to make others stronger. |
 | `hinder` | 1 | 0 to 3 |  | How much it likes to take away the turns of its enemies. |
 | `readable` | true |  |  | Has thoughts that others could read. Without any it still acts, but whoever listens hears silence. |
+| `tricks` | true |  |  | Uses spells and abilities with the tag "nasty". The difficulty can forbid it. |
 | `favourites` | none |  |  | Ids of spells and actions it likes best. |

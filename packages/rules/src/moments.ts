@@ -13,6 +13,8 @@ export interface DamagePart {
   label: string
   /** Sneak attack and its kind: not multiplied, and some creatures are immune. */
   precision?: boolean
+  /** On a critical hit: this much of the amount is what the critical hit adds, 0 to 1. */
+  extra?: number
   /** How the amount came to be, for the log. */
   work?: DamageWork
 }

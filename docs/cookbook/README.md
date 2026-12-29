@@ -32,6 +32,7 @@ One recipe per thing you can add to Fukuro. Find the recipe, follow it from top 
 | Let the party rest, set up a camp, and swap companions | [let-the-party-rest-and-swap.md](let-the-party-rest-and-swap.md) |
 | Set the rules of the house for a whole game: death, nights, size of the party, how far one sees and hears | [set-the-rules-of-the-house.md](set-the-rules-of-the-house.md) |
 | Change what a night heals, for one character or for all | [change-what-a-night-does.md](change-what-a-night-does.md) |
+| Make fights easier or harder: cleverer enemies, smaller wounds, more of them | [make-fights-easier-or-harder.md](make-fights-easier-or-harder.md) |
 | Say what becomes of heroes who fall: an injury, or death | [let-heroes-fall-and-get-up.md](let-heroes-fall-and-get-up.md) |
 | Take control away from somebody: fear, charm, domination, confusion, rage | [take-control-away.md](take-control-away.md) |
 | Lose a companion for good, who turns against the party | [lose-a-companion.md](lose-a-companion.md) |

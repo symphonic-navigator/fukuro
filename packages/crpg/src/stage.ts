@@ -4,7 +4,7 @@ import { answer, currentActor, execute, type AnyCommand, type Content, type Game
 import { aroundFight, beginFight } from './brawl.ts'
 import type { Said } from './direct.ts'
 import { groundOf, type FootprintOf, type LandOf } from './ground.ts'
-import { tableOf, type SceneTable } from './minds.ts'
+import { difficultyOf, tableOf, type SceneTable } from './minds.ts'
 import type { FightScript } from './orders.ts'
 import type { RunDeps, RunEvent, RunSettings } from './run.ts'
 import { prepare, type Scene } from './scene.ts'
@@ -32,9 +32,9 @@ export class Stage {
   minds: Minds
   steps: Step[] = []
   constructor(scene: Scene, content: Content, footprintOf: FootprintOf, options: StageOptions = {}) {
-    const { seed = 1, difficulty = DIFFICULTIES.normal, scripts = [], landOf, settings } = options
+    const { seed = 1, scripts = [], landOf, settings, difficulty = settings ? difficultyOf(settings) : DIFFICULTIES.normal } = options
     this.deps = { scene, content, ground: groundOf(scene, footprintOf, landOf), scripts, ...(settings ? { settings } : {}) }
-    const prepared = prepare(scene, content, { seed })
+    const prepared = prepare(scene, content, { seed, ...(settings ? { settings } : {}) })
     this.ids = prepared.ids
     const world = sceneWorld(this.deps, prepared)
     const against = options.against?.flatMap((key) => this.ids[key] ?? []) ?? Object.keys(world.places).filter((id) => isFoe(world, this.deps, id))

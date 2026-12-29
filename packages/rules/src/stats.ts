@@ -2,6 +2,7 @@
 import type { Part, BonusType } from './bonus.ts'
 import { ABILITIES, SIZES, type Ability, type Size, type Skill } from './schema.ts'
 import type { Content } from './content.ts'
+import { oddsOnHitPoints, oddsOnRolls } from './odds.ts'
 import type { CreatureState } from './state.ts'
 import type { Query, World } from './world.ts'
 
@@ -67,10 +68,14 @@ function maxHp(w: World, creature: CreatureState): Part[] {
   const parts = [part(dice, 'hit dice'), part(con * count, ABILITY_NAMES[vigor(creature)], 'con'), part(extra, 'mythic')]
   const sum = dice + con * count
   if (sum < count) parts.push(part(count - sum, 'at least 1 per level', 'minimum'))
+  const factor = oddsOnHitPoints(w, creature.id)
+  if (factor !== 1) { const all = Math.max(sum, count) + extra; parts.push(part(Math.max(1, Math.floor(all * factor)) - all, DIFFICULTY)) }
   parts.push(part(-5 * creature.negativeLevels, 'negative levels', 'negative'))
   return parts
 }
 
+/** How the odds are called wherever parts are listed. */
+const DIFFICULTY = 'difficulty'
 const part = (value: number, label: string, key = label, type: BonusType = 'untyped'): Part => ({ value, type, label, source: `base/${key}` })
 export const ABILITY_NAMES: Record<Ability, string> = { str: 'strength', dex: 'dexterity', con: 'constitution', int: 'intelligence', wis: 'wisdom', cha: 'charisma' }
 const SAVE_ABILITY = { fort: 'con', ref: 'dex', will: 'wis' } as const
@@ -123,7 +128,14 @@ export function heavyLoad(strength: number): number {
 }
 const LIFTS: Record<Size, number> = { fine: 1 / 8, diminutive: 1 / 4, tiny: 1 / 2, small: 3 / 4, medium: 1, large: 2, huge: 4, gargantuan: 8, colossal: 16 }
 
+const BENT = ['attack', 'ac', 'cmb', 'cmd', 'save.fort', 'save.ref', 'save.will']
 export function baseParts(w: World, creature: CreatureState, name: string, query: Query): Part[] {
+  const odds = w.state.odds && BENT.includes(name) ? oddsOnRolls(w, creature.id) : 0
+  const parts = writtenParts(w, creature, name, query)
+  return odds === 0 ? parts : [...parts, part(odds, DIFFICULTY)]
+}
+/** As it is written in the rulebook. */
+function writtenParts(w: World, creature: CreatureState, name: string, query: Query): Part[] {
   const { id } = creature
   const negative = part(-creature.negativeLevels, 'negative levels', 'negative')
   const ability = (key: Ability, factor = 1): Part => {

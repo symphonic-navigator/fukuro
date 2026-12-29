@@ -99,7 +99,7 @@ describe('spells that harm, on the road', () => {
   })
   it('a hero who falls into their own fire gets up again, as after a fight, if the game is a mild one', () => {
     const { deps, world, read, scroll } = setup()
-    deps.settings = { heroesKillable: false }
+    deps.settings = { falling: 'injured' }
     always(world, 6)
     world.game.creatures['brana']!.damage = look(world.game, content, (w) => w.stat('brana', 'hp').total) - 1
     const done = doStrike(world, deps, 'iselin', scroll('fireball'), read('fireball', corner(8, 11)))

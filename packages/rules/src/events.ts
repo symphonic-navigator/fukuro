@@ -17,7 +17,9 @@ export type EventBody =
       confirm: { natural: number; total: number } | null; parts: CountedPart[]; acParts: CountedPart[]
       /** What every face of the die would have meant. */
       faces: Faces }
-  | { type: 'damage'; target: string; source: string; amount: number; taken: number; hp: number; parts: { label: string; type: string; rolled: number; taken: number; note?: string; work?: DamageWork }[]; critical: boolean }
+  | { type: 'damage'; target: string; source: string; amount: number; taken: number; hp: number; parts: { label: string; type: string; rolled: number; taken: number; note?: string; work?: DamageWork }[]; critical: boolean
+      /** The difficulty has changed it: `from` is what the rulebook says. */
+      eased?: { from: number; to: number } }
   | { type: 'heal'; target: string; source: string; amount: number; hp: number }
   | { type: 'ability-damage'; target: string; source: string; ability: string; amount: number }
   | { type: 'save'; saver: string; source: string; save: string; natural: number; bonus: number; total: number; dc: number; success: boolean; against: string; parts: CountedPart[]; faces: Faces }

@@ -9,7 +9,7 @@ describe('settings', () => {
   it('come from the story, then from the game, then from the rulebook and its best known game', () => {
     const { content: { settings }, problems } = read({ night: 'all' }, { night: 'rulebook', held: 'end' })
     expect(problems).toEqual([])
-    expect([settings.night, settings.held, settings['heroes-killable'], settings['party-size']]).toEqual(['all', 'end', true, 6])
+    expect([settings.night, settings.held, settings.falling, settings['party-size']]).toEqual(['all', 'end', 'dies', 6])
   })
   it('count for a story that says nothing at all', () => {
     expect(read(null, { 'party-size': 'any' }).content.settings['party-size']).toBe('any')

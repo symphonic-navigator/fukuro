@@ -6,17 +6,24 @@ Use this to change what becomes of heroes who fall in a fight, or to let one die
 
 | File | What you do there |
 |---|---|
-| `game.yaml`, under `settings`, or `stories/<name>/settings.yaml` | `heroes-killable: false`, if only the story shall kill heroes |
+| `game.yaml`, under `settings`, or `stories/<name>/settings.yaml` | `falling`: what becomes of those who fall |
 | `stories/<name>/*.yaml` | The effect `fate`, for a death that belongs to the story |
 | `packages/rules-data/content/conditions/injured.yaml` | What an injury costs, for all games |
 
 ## Steps
 
-1. A hero dies at minus their Constitution, and stays dead. For a milder game, in which everybody gets up again after a fight, write this under `settings` in `game.yaml`, or into the settings of one story:
+1. A hero dies at minus their Constitution, and stays dead. For a milder game write this under `settings` in `game.yaml`, or into the settings of one story:
 
    ```yaml
-   heroes-killable: false
+   falling: injured
    ```
+
+   | `falling` | Whoever falls in a fight |
+   |---|---|
+   | `dies` | Dies at minus their Constitution. That is the default |
+   | `second-time` | Gets up injured. Whoever is injured already and still lies there at the end of a fight is dead |
+   | `injured` | Always gets up injured. Only the story lets them die |
+   | `unhurt` | Gets up as if nothing had happened |
 
 2. To let a companion die in the story, whatever the settings say, use an effect in a dialogue or a reaction:
 
@@ -40,11 +47,11 @@ Use this to change what becomes of heroes who fall in a fight, or to let one die
    when: { fact: feature, of: character.brana, includes: injured }
    ```
 
-5. In code, start the fight with `beginFight` and end it with `endFight`; they do all of this. `heroesKillable` in the `RunSettings` is the switch. If you run fights without them, pass `partyCanDie: false` to `start-combat`, and call `helpUp` when the fight is over:
+5. In code, start the fight with `beginFight` and end it with `endFight`; they do all of this. `falling` in the `RunSettings` is the switch. If you run fights without them, pass `partyCanDie: false` to `start-combat`, and call `helpUp` when the fight is over:
 
    <!-- from: packages/crpg/src/scene.ts -->
    ```ts
-       helpUp(w, [...party])
+       helpUp(w, [...party], options.settings?.falling)
    ```
 
 ## Check
@@ -55,7 +62,7 @@ Use this to change what becomes of heroes who fall in a fight, or to let one die
 
 ## Pitfalls
 
-- With `heroes-killable: false`, only `active` and `temporary` members of the party and their pets are safe. Allies who are not in the party, and summoned creatures, die as always.
+- With everything but `falling: dies`, only `active` and `temporary` members of the party and their pets are safe. Allies who are not in the party, and summoned creatures, die as always.
 - Whoever is healed during the fight and stands at its end has no injury. That is what a healer is for.
 - Two injuries are not worse than one.
 - After a lost fight the story goes on from, the heroes get up with 1 hit point too. If their enemies still stand there, the next fight begins at once. Let the story move the party or the enemies.

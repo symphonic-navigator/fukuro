@@ -17,7 +17,11 @@ export interface NodeHome { node: NodeDef; dialogue: DialogueDef | null; contrib
 export interface ObjectiveHome { quest: QuestDef; stage: StageDef; objective: ObjectiveDef }
 
 export class StoryContent {
-  readonly settings: Settings
+  /** As they count now: the level the player has chosen lies above those of the story and the game. */
+  get settings(): Settings { return this.#settings }
+  /** As the story and the game say it. */
+  readonly ownSettings: Settings
+  #settings: Settings
   readonly vocabulary: Vocabulary
   readonly hooks: ReadonlyMap<string, AnyHook>
   readonly fingerprint: string
@@ -32,7 +36,7 @@ export class StoryContent {
   readonly #members = new Map<string, string[]>()
 
   constructor(definitions: Definition[], settings: Settings, vocabulary: Vocabulary, hooks: AnyHook[], sources: ReadonlyMap<string, RawDefinition> = new Map()) {
-    this.settings = settings
+    this.ownSettings = this.#settings = settings
     this.vocabulary = vocabulary
     this.hooks = new Map(hooks.map((h) => [h.name, h]))
     this.sources = sources
@@ -108,6 +112,8 @@ export class StoryContent {
   priority(contribution: ContributionDef): number {
     return this.settings.priorities[contribution.id] ?? contribution.priority
   }
+  /** Lays the settings of a level above everything else, or takes them away again. They count from now on. */
+  setLevel(said: GameSettings | null): void { this.#settings = said ? settingsUnder(this.ownSettings, said) : this.ownSettings }
   /** From the lowest to the highest, so that the highest has the last word. */
   ranked(): ContributionDef[] {
     return [...this.all('contribution')].sort((a, b) => this.priority(a) - this.priority(b) || (a.id < b.id ? -1 : 1))
@@ -124,6 +130,9 @@ export const pick = <T extends { id: string }>(list: readonly T[], ref: string):
   list.find((it) => keyOf(it.id) === keyOf(ref)) ?? list.find((it) => nameOf(it.id) === ref)
 
 const isRecord = (it: unknown): it is Record<string, unknown> => typeof it === 'object' && it !== null && !Array.isArray(it)
+/** Finished settings with others above them. In groups such as "trade" each line counts for itself. */
+export const settingsUnder = (settings: Settings, above: GameSettings): Settings =>
+  ({ ...settings, ...Object.fromEntries(Object.entries(above).map(([key, value]) => { const own = (settings as Record<string, unknown>)[key]; return [key, isRecord(value) && isRecord(own) ? { ...own, ...value } : value] })) }) as Settings
 /** The definitions of a story with the settings of its game below its own. In groups such as "trade" each line counts for itself. */
 export function withGameSettings(definitions: RawDefinition[], game: GameSettings = {}): RawDefinition[] {
   if (Object.keys(game).length === 0) return definitions

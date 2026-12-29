@@ -6,7 +6,7 @@ import { fightCounts, holds } from './direct.ts'
 import { placesFor, postFor, squaresOfPlace, whoIs } from './fixtures.ts'
 import type { LogLine } from './log.ts'
 import { askScript, findOrders } from './orders.ts'
-import type { RunDeps } from './run.ts'
+import type { RunDeps, RunSettings } from './run.ts'
 import type { StoryWorld } from './story.ts'
 import { prepare, type Scene } from './scene.ts'
 
@@ -19,6 +19,8 @@ export interface SceneTable extends Table {
 }
 /** The running world a fight belongs to. Without it nobody knows of places, phases and scripts. */
 export interface LiveFight { world: StoryWorld; deps: RunDeps }
+/** How clever enemies are, and how far they go, by the settings of the game. */
+export const difficultyOf = ({ cleverness = 1, tricks = true }: Partial<RunSettings>): Difficulty => ({ name: 'of the game', cleverness, tricks })
 /** What everybody in a scene is like: their kind, their stat block, their group, themselves, and then the difficulty. */
 export function tableOf(scene: Scene, ids: Readonly<Record<string, string>>, content: Content, difficulty: Difficulty = DIFFICULTIES.normal, live: () => LiveFight | null = () => null): SceneTable {
   const keyOf = new Map(Object.entries(ids).map(([key, id]) => [id, key]))

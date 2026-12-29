@@ -314,12 +314,27 @@ export const AsideSchema = z.strictObject({
 })
 export type Aside = z.infer<typeof AsideSchema>
 
+/** The numbers of the rulebook bent in favour of one side, or against it. What is not said is as in the rulebook. */
+export const OddsSchema = z.strictObject({
+  /** Whose odds these are. Everybody else counts as their enemy, whoever moves them right now. */
+  side: z.string(),
+  /** On attacks, armor class, saves and maneuvers of the others. */
+  rolls: z.number().int().optional(),
+  /** Factor on the hit points of the others. */
+  toughness: z.number().positive().optional(),
+  /** Factor on every damage this side takes, from wherever it comes. */
+  damage: z.number().positive().optional(),
+  /** Critical hits on this side: "none" is an ordinary hit, "half" half of what they add. */
+  criticals: z.enum(['none', 'half', 'full']).optional(),
+})
+export type Odds = z.infer<typeof OddsSchema>
 export const GameStateSchema = z.strictObject({
   formatVersion: z.literal(FORMAT_VERSION),
   contentFingerprint: z.string(),
   dice: DiceState,
   /** For whoever tries out a game: what the next d20 of a side shows. The dice themselves stay as they are. */
   arranged: z.strictObject({ natural: z.number().int().min(1).max(20), side: z.string(), /** For every roll, until it is taken away. */ keep: z.boolean() }).optional(),
+  odds: OddsSchema.optional(),
   /** Rounds of 6 seconds since the game began. */
   clock: z.number(),
   counter: z.number().int(),
