@@ -54,6 +54,8 @@ Use this when a scene stutters, takes long to open, or when you have built somet
    | The time goes up with the size of the window | Shaders. Fewer pixels, fewer texture reads, fewer lamps. A material with a mask or discard also loses the early depth test |
    | Something is drawn that nobody sees | `visible = false`. In a reflection: `setMirror(due, only, never)` in `cave/surfaces.ts` |
    | A mask or discard throws away most of a mesh | The chip works out every point first, all over the screen. Leave out the triangles before: `cutShell` in `cave/geometry.ts` keeps a list of corners for each of 12 sides of the camera, and `cave.test.ts` proves that nothing visible is missing |
+   | A reflection is read softly, with a `biasNode` and mipmaps | Draw it at half the size with `samples: 4`. The bias stays as it is, the chip picks the finer step by itself. Compare pictures: exactly half is close to the full size, two thirds is not |
+   | A reflection is drawn all over, and only a part of it is water | `frameOf` in `cave/geometry.ts` finds the part of the picture with water, and `frame(part)` in `cave/surfaces.ts` draws only that. No water, no reflection |
    | A picture of your own, such as a reflection, is finer than the scene | Give your `LandScape` a `resize(share)`. The stage calls it whenever the picture gets smaller or larger |
    | Every third picture takes longer | Work that comes in one lump. Let the parts take turns, as the lamps do in `#shadows` |
    | It costs more the larger the scene is, though the picture shows the same | Something goes through all of the scene. Ask first what is in the picture, as `#clearView` and `#followSun` do in the stage |

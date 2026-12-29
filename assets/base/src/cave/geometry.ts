@@ -1,5 +1,5 @@
 // Shapes of the cave in meters, collected into few large meshes, and the light of the fungi baked onto them.
-import { BufferAttribute, BufferGeometry, Color, Euler, LatheGeometry, Matrix4, Quaternion, SphereGeometry, CylinderGeometry, Vector2, Vector3 } from 'three/webgpu'
+import { BufferAttribute, BufferGeometry, Color, Euler, LatheGeometry, Matrix4, Quaternion, SphereGeometry, CylinderGeometry, Vector2, Vector3, Vector4, type Camera } from 'three/webgpu'
 import { cells, layers, noise, random } from '@fukuro/render/land'
 import { AROUND, caveShell, ceiling, cutHeight, cutPlace, FLOOR_ROWS, ground, innerRadius, inCave, METERS, rim, rocks, SIZE, toMeters } from './shape.ts'
 
@@ -305,4 +305,29 @@ export function fungi(detail = 1): { geometry: BufferGeometry; glows: Glow[] } {
     })
   }
   return { geometry: pile.build(), glows }
+}
+
+/** A part of the picture as shares of it: left, top, right, bottom. */
+export type Frame = [left: number, top: number, right: number, bottom: number]
+const [corner, onLens] = [new Vector4(), new Matrix4()]
+/** Which part of the picture some corners take up, with `margin` around it. Null if they are not in it. */
+export function frameOf(at: ArrayLike<number>, camera: Camera, margin: number): Frame | null {
+  onLens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert())
+  const frame: Frame = [Infinity, Infinity, -Infinity, -Infinity]
+  let behind = 0
+  for (let i = 0; i < at.length; i += 3) {
+    const { x, y, w } = corner.set(at[i]!, at[i + 1]!, at[i + 2]!, 1).applyMatrix4(onLens)
+    if (w <= 1e-6) { behind++; continue }
+    const [across, down] = [0.5 + x / w / 2, 0.5 - y / w / 2]
+    frame[0] = Math.min(frame[0], across)
+    frame[1] = Math.min(frame[1], down)
+    frame[2] = Math.max(frame[2], across)
+    frame[3] = Math.max(frame[3], down)
+  }
+  if (behind * 3 >= at.length) return null
+  // What reaches behind the camera has no edge in the picture.
+  if (behind) return [0, 0, 1, 1]
+  const cut = (value: number) => Math.min(1, Math.max(0, value))
+  const [left, top, right, bottom] = [cut(frame[0] - margin), cut(frame[1] - margin), cut(frame[2] + margin), cut(frame[3] + margin)]
+  return left < right && top < bottom ? [left, top, right, bottom] : null
 }

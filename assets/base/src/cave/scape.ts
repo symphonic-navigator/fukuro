@@ -3,20 +3,21 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, Instan
 import { float, instancedBufferAttribute, instanceIndex, length, positionWorld, sin, smoothstep, texture, time, uv, vec2, vec3 } from 'three/tsl'
 import type { LandAsset, LandScape, Quality } from '@fukuro/render'
 import { random } from '@fukuro/render/land'
-import { bakeGlow, ceilingGeometry, cutShell, fungi, lightAt, onSquares, partsOf, rockGeometry, shellGeometry, skirtGeometry, type Glow, type Part } from './geometry.ts'
+import { bakeGlow, ceilingGeometry, cutShell, frameOf, fungi, lightAt, onSquares, partsOf, rockGeometry, shellGeometry, skirtGeometry, type Glow, type Part } from './geometry.ts'
 import { AROUND, blocks, ceiling, caveShell, ground, height, inCave, METERS, rim, rough, SIZE, toMeters, toSquares } from './shape.ts'
-import { glowMaterial, rockMaterial, waterMaterial, woodMaterial } from './surfaces.ts'
+import { BENT, glowMaterial, rockMaterial, waterMaterial, woodMaterial } from './surfaces.ts'
 import { caveTextures, sharpen } from './textures.ts'
 import { boatGeometry, jettyGeometry } from './wood.ts'
 
 /** What each level spends: size and smoothness of the reflection, the second layer of relief, sharpness at flat angles,
  *  corners (every how manyeth of the shell, and what share on round things), sheets of mist, floating lights.
- *  `mirror` is a share of the canvas at most, and of the picture of the scene, which may be smaller.
+ *  `mirror` is a share of the canvas at most, and of the picture of the scene, which may be smaller. The water reads it softly, so half is
+ *  enough: the picture stays the same as with a reflection of full size, for a quarter of the points.
  *  `every` is how many pictures one reflection serves, while the camera moves and while it rests. */
 const SPEND: Record<Quality, { mirror: [canvas: number, picture: number]; samples: number; fine: boolean; sharp: number; step: number; detail: number; lean: boolean; every: [moving: number, still: number]; mist: number; spores: number }> = {
   low: { mirror: [0.35, 0.6], samples: 0, fine: false, sharp: 1, step: 2, detail: 0.6, lean: true, every: [2, 4], mist: 1, spores: 120 },
-  medium: { mirror: [0.6, 0.9], samples: 0, fine: true, sharp: 2, step: 1, detail: 1, lean: false, every: [1, 2], mist: 3, spores: 260 },
-  high: { mirror: [1, 1], samples: 4, fine: true, sharp: 4, step: 1, detail: 1, lean: false, every: [1, 1], mist: 5, spores: 420 },
+  medium: { mirror: [0.3, 0.45], samples: 4, fine: true, sharp: 2, step: 1, detail: 1, lean: false, every: [1, 2], mist: 3, spores: 260 },
+  high: { mirror: [0.5, 0.5], samples: 4, fine: true, sharp: 4, step: 1, detail: 1, lean: false, every: [1, 1], mist: 5, spores: 420 },
 }
 let grown: ReturnType<typeof fungi> | null = null
 const glows = (): Glow[] => (grown ??= fungi()).glows
@@ -98,6 +99,8 @@ function build(quality: Quality): LandScape {
   const fungus = new Mesh(onSquares(fungi(detail).geometry), glowMaterial())
   const water = waterMaterial(glows(), { ...spend, mirror: spend.mirror[0] })
   const lake = new Mesh(onSquares(lakeGeometry()), water.material)
+  // The last ring of corners, which holds all the others.
+  const coast = (lake.geometry.attributes.position!.array as Float32Array).slice(-AROUND * 3)
   // The floor comes last: figures and stones already hide a part of it.
   for (const part of shell) Object.assign(part, { receiveShadow: true, renderOrder: 1 })
   stones.receiveShadow = jetty.receiveShadow = boat.receiveShadow = true
@@ -143,7 +146,10 @@ function build(quality: Quality): LandScape {
       const view = [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements.slice(0, 10)]
       const moving = view.some((value, i) => Math.abs(value - (eye.seen[i] ?? 0)) > 2e-4)
       eye.seen = view
-      eye.due = ++eye.age >= spend.every[moving ? 0 : 1]
+      // Only where water shows. The steepest wave turns the light by about a third.
+      const wet = frameOf(coast, camera, 0.01 + BENT / 3 / Math.max(8, camera.matrixWorld.elements[13]!))
+      if (wet) water.frame(wet)
+      eye.due = ++eye.age >= spend.every[moving ? 0 : 1] && !!wet
       if (eye.due) eye.age = 0
       // The nearest lamps would be better than the first ones, but nobody puts more than three beside a lake.
       for (let i = 0; i < water.fires.length; i++) {
