@@ -13,7 +13,7 @@ import { pageStore, PictureGuard, Recorder, type Report, type Store as Notes } f
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { bytesOf, HERO_ASSETS, useMovements } from '@fukuro/assets-heroes'
 import type { Library as Movements, Uses } from '@fukuro/movement'
-import { begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelRow, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
+import { begin, difficultyOf, isUnder, levelName, levelProblem, levelRows, levelsIn, readChoice, settingsOfChoice, startLevel, underSettings, type Choosing, type LevelChoice, type LevelRow, type LevelRules, beginsAt, groundOf, isDirected, joined, itemsForStory, openStory, partsNow, prepare, prepareNext, runSettingsOf, readBars, seatFor, seatsOf, steeredBy, surrounded, travel, type Bar, type Journey, type MusicList, type Prepared, type RunSettings, type Scene, type SceneCreature, type StoryWorld } from '@fukuro/crpg'
 import { type Difficulty } from '@fukuro/mind'
 import { faultsOfLines, openCode, type OpenCode, type Part } from '@fukuro/game'
 import { withGameSettings, type CombatWords, type Settings as StorySettings, type Story } from '@fukuro/story'
@@ -60,8 +60,9 @@ import { Closeup } from './story/closeup.ts'
 import { readRepertoire, setUses, unknownMovement } from './movements.ts'
 import { itemsOfStories, Library } from './story/library.ts'
 import { readSavedTale, Tale, type SavedTale, type TaleOptions } from './story/tale.ts'
-import { currentActor, lay, look, looksOf, modOf, type AnyCommand, type GameState } from '@fukuro/rules'
+import { currentActor, lay, look, looksOf, modOf, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import type { Dressing } from './dressing.ts'
+import type { LevelDesk } from './level-desk.ts'
 import type { Workshop } from './workshop.ts'
 
 /** What counts in the end, after all layers. */
@@ -320,6 +321,8 @@ export class Studio {
   workshop?: Workshop
   /** What the interface looks like, to choose and to try on. From outside as well. */
   dressing?: Dressing
+  /** The window in which the levels of difficulty are made. */
+  levelDesk?: LevelDesk
   #resting = false
   /** Something covers the whole scene and needs the graphics chip for itself. */
   rest(on: boolean): void {
@@ -748,6 +751,14 @@ export class Studio {
       this.notice = null
       this.#changed()
     })
+  }
+  /** Shows the page of the levels with others than those of the game. Nothing comes of what is taken there. */
+  tryLevels(levels: Content, rules: LevelRules): void {
+    const start = startLevel(levels, rules)
+    if (!start || this.leveling) return
+    const rows = levelRows(levels, this.usualSettings(), rules)
+    this.leveling = new Leveling({ start, choosing: () => ({ content: levels, rows, rules, taken: null }), changed: () => this.#changed(), say: (text) => this.say(text, true), done: () => { this.leveling = null; this.#changed() } })
+    this.#changed()
   }
   /** A new game: whatever a loaded one was played with is forgotten. */
   forgetLevel(): void { this.level = startLevel(content, game.difficulty) }
