@@ -1,6 +1,6 @@
 // A scene as data: what stands where. Coordinates count squares, (0, 0) is the outer corner of the first one,
 // heights count feet, and nothing has to sit on the grid. The ground and the squares of a fight are worked out from the shapes.
-import { addHero, addItem, addMonster, BAG, change, container, COPPER, execute, hide, placeFor, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, takeBack, karmicDice, SETS, setOdds, setWeaponSets, withKarma, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type Taken, type World } from '@fukuro/rules'
+import { addHero, addItem, addMonster, BAG, change, container, COPPER, execute, hide, placeFor, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, takeBack, karmicDice, SETS, setAid, setOdds, setWeaponSets, withKarma, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type Taken, type World } from '@fukuro/rules'
 import { LikenessSchema } from '@fukuro/portraits'
 import { CombatSchema } from '@fukuro/story'
 import { z } from 'zod'
@@ -12,7 +12,7 @@ import { ParamValuesSchema } from './params.ts'
 import { SceneShowSchema } from './shows.ts'
 import { groundLaid } from './underfoot.ts'
 import { freeAll, helpUp, joinParty, leaveParty, purseOf } from './party.ts'
-import type { RunSettings } from './run.ts'
+import { SETTINGS, type RunSettings } from './run.ts'
 
 const Where = z.tuple([z.number(), z.number()])
 /** Feet above the ground. Whatever says nothing stands on the lowest floor. */
@@ -479,6 +479,7 @@ export const stayAway = (scene: Scene, settings: Partial<RunSettings> = {}): Set
 export function bendOdds(w: World, settings: Partial<RunSettings>): void {
   setOdds(w, settings.odds ? { side: 'heroes', ...settings.odds } : null)
   setWeaponSets(w, settings.sets ?? SETS)
+  setAid(w, settings.aid === undefined ? SETTINGS.aid : settings.aid)
 }
 /** A running game under other settings: the numbers of enemies, the damage, and the dice. Everything else is asked for when it is needed. */
 export const underSettings = (state: GameState, settings: Partial<RunSettings>, content: Content): GameState => change(withKarma(state, settings.karmic ?? false), content, (w) => {

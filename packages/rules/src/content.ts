@@ -624,6 +624,12 @@ function checkMeaning(
       action.damage.forEach((d, i) => { listed('damage-type', d.type, `damage.${i}.type`, 'damage type'); value(d.times, `damage.${i}.times`); value(d.bonus, `damage.${i}.bonus`) })
       value(action.heal?.times, 'heal.times')
       value(action.heal?.bonus, 'heal.bonus')
+      if (action.aid) {
+        oneOf(bareSkill(action.aid.skill), known.skills, 'aid.skill', 'skill')
+        value(action.aid.dc, 'aid.dc')
+        value(action.aid.tools?.bonus, 'aid.tools.bonus')
+        if (action.target.kind !== 'creature') report('target.kind', 'first aid is for one creature')
+      }
       value(action.worth, 'worth')
       if (action.uses) oneOf(action.uses, known.resources, 'uses', 'resource')
       if (action.handler) handler(action.handler, 'handler', action.params)

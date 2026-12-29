@@ -634,7 +634,7 @@ export class World {
    * A check with a skill or a bare ability against a DC. Unlike with saves, a natural 20 is no automatic success and a 1 no failure, unless `twenty` or `one` says so.
    * Whoever cannot even try fails without a roll. `unseen`: writes nothing to the log and asks nothing.
    */
-  skillCheck(actor: string, name: string, dc: number, options: { target?: string; tags?: string[]; unseen?: boolean; one?: boolean; twenty?: boolean } = {}): CheckResult {
+  skillCheck(actor: string, name: string, dc: number, options: { target?: string; tags?: string[]; unseen?: boolean; one?: boolean; twenty?: boolean; /** What else counts this time, such as a tool. */ extra?: readonly Part[] } = {}): CheckResult {
     const kind = checkKind(this.content, name)
     if (!kind || this.skillProblem(actor, name, dc)) return { success: false, natural: null, bonus: 0, total: 0, dc, parts: [] }
     const { target = null, one = false, twenty = false } = options
@@ -646,7 +646,8 @@ export class World {
       const before: Moments['check.before'] = { actor, target, skill: id, dc, bonus: 0, tags, automatic: null }
       if (skill) this.runOwn(skill, 'check.before', before)
       this.emit('check.before', before)
-      const stat = this.stat(actor, id, { tags, ...(target === null ? {} : { target }) })
+      const own = this.stat(actor, id, { tags, ...(target === null ? {} : { target }) })
+      const stat = options.extra?.length ? stack([...own.parts, ...options.extra]) : own
       const roll = before.automatic === null ? this.d20(actor, id, tags) : null
       const bonus = stat.total + before.bonus + (roll?.bonus ?? 0)
       const total = (roll?.natural ?? 0) + bonus

@@ -345,6 +345,8 @@ export const GameStateSchema = z.strictObject({
   odds: OddsSchema.optional(),
   /** How many sets for the hands everybody has. Without it: 4. */
   weaponSets: z.number().int().min(1).max(8).optional(),
+  /** The action everybody can help the dying with in a fight. Without it: none. */
+  aid: z.string().optional(),
   /** Rounds of 6 seconds since the game began. */
   clock: z.number(),
   counter: z.number().int(),
