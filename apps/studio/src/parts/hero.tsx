@@ -2,7 +2,7 @@
 // A hero in numbers. Whatever the light is on opens into its parts on the right. Levels and the portrait studio are pages behind this one, and belong to the program.
 import { definePart, type Figure, type PartProps } from '@fukuro/game'
 import type { CSSProperties } from '@fukuro/game/react'
-import { Face, Glyph, Heading, Leaning, Lines, Page, Progress, Row, Scale, toneOf, useHand, Who, type GlyphName } from '@fukuro/game/ui'
+import { Face, Glyph, Heading, Leaning, Lines, Page, Progress, Row, Scale, toneOf, useHand, Who, type GlyphName, Told } from '@fukuro/game/ui'
 
 function HeroPage({ data, orders, choose }: PartProps<'hero'>) {
   const { hero, main, scores, skills, about, progress, computer } = data
@@ -36,12 +36,12 @@ function HeroPage({ data, orders, choose }: PartProps<'hero'>) {
         {data.leanings.map((it) => <div key={it.id} className="g-lean"><Leaning of={it} /></div>)}
         {data.regards.length > 0 && <div className="g-regards">{data.regards.map((it) => <div key={it.id} className="g-regard"><p><span>{it.name}</span><em data-tone={toneOf(it.good)}>{[it.step, it.value].filter((v) => v !== null).join(', ')}</em></p><Scale of={it} /></div>)}</div>}
         <h3>Skills</h3>{cells(skills, 5)}
-        {data.abilities.length > 0 && <><h3>What {hero.name} can do</h3><ul className="g-text-list">{data.abilities.map((it) => <li key={it.id}><b>{it.name}.</b> {it.text}</li>)}</ul></>}
+        {data.abilities.length > 0 && <><h3>What {hero.name} can do</h3><ul className="g-text-list">{data.abilities.map((it) => <li key={it.id}><b>{it.name}.</b> <Told>{it.text}</Told></li>)}</ul></>}
       </section>
       <aside className="g-about" aria-live="polite">
         <h3>{about.name}</h3>
         <b className="g-great">{about.value}</b>
-        {about.text && <p>{about.text}</p>}
+        {about.text && <p><Told>{about.text}</Told></p>}
         {about.parts.length > 0 && <dl>{about.parts.map((it, i) => <div key={i} data-unused={it.counts ? undefined : ''} title={it.counts ? undefined : 'Something better of its kind is there already'}><dt>{it.name}{it.kind !== null && ` (${it.kind})`}</dt><dd>{it.value}</dd></div>)}</dl>}
       </aside>
     </Page>

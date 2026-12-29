@@ -1,0 +1,4 @@
+id: term.bleeding
+name: Bleeding
+of: feature.bleeding
+also: [bleeding, bleeds]

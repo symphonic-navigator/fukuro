@@ -1,0 +1,4 @@
+id: term.asleep
+name: Asleep
+of: feature.asleep
+also: [asleep]

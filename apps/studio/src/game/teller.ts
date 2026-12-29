@@ -13,12 +13,16 @@ export interface TellerOptions {
   gesture(who: string, movement: string): void
   /** What is being said, for whoever shows it as text. Null: it is over. */
   line?(line: Line | null): void
+  /** Something larger stands on the screen. Lines wait until it is gone. */
+  covered?(): boolean
   /** How long a line without a recording takes at least, in seconds. */
   least?: number
 }
 const LETTERS_A_SECOND = 15
 /** Between two lines, in seconds. */
 const BREATH = 0.35
+/** How often a waiting line looks whether it is its turn, in seconds. */
+const LOOK = 0.2
 
 export class Teller {
   #o: TellerOptions
@@ -44,6 +48,7 @@ export class Teller {
     this.#o.line?.(null)
   }
   #next(): void {
+    if (this.#left.length > 0 && this.#o.covered?.()) return void (this.#stop = this.#o.wait(LOOK, () => this.#next()))
     const line = this.#left.shift()
     this.#stop = null
     this.#o.speaking(line?.who ?? null)

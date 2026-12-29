@@ -1,0 +1,4 @@
+id: term.hit-points
+name: Hit points
+text: "How much somebody can take. At 0 they can barely act, and below 0 they fall. A rest and healing bring them back."
+also: [hit points, hit point]

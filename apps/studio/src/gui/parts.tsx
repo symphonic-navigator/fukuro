@@ -1,6 +1,6 @@
 // What several screens of the game are made of: the face of somebody, and the line at the bottom that says what the buttons do.
 import { FORMATIONS } from '@fukuro/crpg'
-import { Hints, Portrait, type Control, type Hint } from '@fukuro/ui'
+import { Hints, Portrait, type Control, type Hint, Key } from '@fukuro/ui'
 import type { ReactNode } from 'react'
 import { FOOT } from '../game/key-table.ts'
 import type { Studio } from '../studio.ts'
@@ -28,7 +28,7 @@ export function Foot({ studio, children, plain = false, silent = plain }: { stud
     <div className="g-foot" data-plain={plain || undefined}>
       {children}
       {keys && !studio.tale?.talk && !studio.tale?.asking
-        ? <div className="ui-caps" data-ui-skip>{keys.filter((it) => it.when?.(studio) ?? true).map(({ key, words, does, held, urgent }) => <button key={key} type="button" data-key={key} data-urgent={urgent?.(studio) || undefined} tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => does(studio)}><kbd className="ui-key">{key}</kbd><span>{held && <i>Hold: </i>}{words}</span></button>)}{studio.menu && <button type="button" tabIndex={-1} onClick={() => studio.menu!.toggle()}><kbd className="ui-key">Esc</kbd><span>Pause</span></button>}</div>
+        ? <div className="ui-caps" data-ui-skip>{keys.filter((it) => it.when?.(studio) ?? true).map(({ key, words, does, held, urgent }) => <button key={key} type="button" data-key={key} data-urgent={urgent?.(studio) || undefined} tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => does(studio)}><Key>{key}</Key><span>{held && <i>Hold: </i>}{words}</span></button>)}{studio.menu && <button type="button" tabIndex={-1} onClick={() => studio.menu!.toggle()}><Key>Esc</Key><span>Pause</span></button>}</div>
         : <Hints hints={pad.active ? pad.hints : forMouse(pad.hints)} type={pad.type} holding={pad.holding} words={pad.active && pad.hud && !silent ? pad.words : null} onPress={press ? (control: Control, hold) => press(control, hold) : undefined} />}
     </div>
   )

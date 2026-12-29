@@ -1,6 +1,6 @@
 // A small card at the side the first time something comes up. It never holds anything up, and all of them can be read again in the options.
 import { hintText, type FirstHint as Hint } from '@fukuro/game'
-import { Glyph } from '@fukuro/ui'
+import { Glyph, keysIn } from '@fukuro/ui'
 import { useEffect, useRef, useState } from 'react'
 import { dueHint, hintsOfGame, momentsNow } from '../game/first-hints.ts'
 import type { Studio } from '../studio.ts'
@@ -34,10 +34,10 @@ export function FirstHint({ studio }: { studio: Studio }) {
   return (
     <aside className="g-first" role="status" data-ui-skip>
       <h3><Glyph name="star" size={16} />{hint.title}</h3>
-      <p>{hintText(hint, wayOf(studio))}</p>
+      <p>{keysIn(hintText(hint, wayOf(studio)))}</p>
       <div><button type="button" onClick={done}>Got it</button><button type="button" data-quiet onClick={() => { done(); studio.set({ hints: false }) }}>No more hints</button></div>
     </aside>
   )
 }
 /** All of them, for whoever wants to read them again. */
-export const AllHints = ({ studio }: { studio: Studio }) => <dl className="g-hints">{hintsOfGame(studio).filter((it) => it.text !== null).map((it) => <div key={it.id}><dt>{it.title}</dt><dd>{hintText(it, wayOf(studio))}</dd></div>)}</dl>
+export const AllHints = ({ studio }: { studio: Studio }) => <dl className="g-hints">{hintsOfGame(studio).filter((it) => it.text !== null).map((it) => <div key={it.id}><dt>{it.title}</dt><dd>{keysIn(hintText(it, wayOf(studio)))}</dd></div>)}</dl>

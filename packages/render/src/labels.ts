@@ -17,7 +17,7 @@ const STYLE = `
 .fk-note{font-size:17px;font-weight:800;color:#8df59d;text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap}
 .fk-note.is-off{font-size:13px;font-weight:700;color:#e8d9c8}
 .fk-note:empty{display:none}
-.fk-word{position:absolute;left:0;top:0;font-weight:800;font-size:calc(19px*var(--ui-scale,1));white-space:nowrap;text-shadow:0 2px 3px #000,0 0 8px #000b}
+.fk-word{position:absolute;left:0;top:0;opacity:0;font-weight:800;font-size:calc(19px*var(--ui-scale,1));white-space:nowrap;text-shadow:0 2px 3px #000,0 0 8px #000b}
 .fk-harm{color:#ff6b57}.fk-critical{color:#ffb02e;font-size:calc(27px*var(--ui-scale,1))}.fk-heal{color:#7fe08a}.fk-miss{color:#c9ced8}.fk-good{color:#ffe08a}.fk-info{color:#a9d4ff}.fk-miss,.fk-good,.fk-info{font-size:calc(15px*var(--ui-scale,1))}
 `
 export type Tone = 'harm' | 'heal' | 'miss' | 'good' | 'info' | 'critical'
@@ -47,6 +47,7 @@ export class Labels {
     this.element.append(style)
   }
   say(at: Vector3, text: string, tone: Tone, speed: number): void {
+    // It is seen as soon as it has its place. Before that it would stand in the corner of the picture.
     const node = document.createElement('div')
     node.className = `fk-word fk-${tone}`
     node.textContent = text
@@ -99,7 +100,7 @@ export class Labels {
         const pop = t < 0.12 ? 0.6 + (t / 0.12) * 0.6 : Math.max(1, 1.2 - (t - 0.12) * 2)
         word.node.style.transform = `translate(${screen.x}px,${screen.y - word.lift}px) translate(-50%,-100%) scale(${pop})`
         word.node.style.opacity = String(t < 0.7 ? 1 : (1 - t) / 0.3)
-      }
+      } else word.node.style.opacity = '0'
       return true
     })
   }

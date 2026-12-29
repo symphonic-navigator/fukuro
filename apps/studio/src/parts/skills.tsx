@@ -26,7 +26,7 @@ export default definePart({
     const row = (it: Skill) => (
       <Row key={it.key} className="g-skill" data-ability={it.key} data-fixed={it.fixed || undefined} data-group={it.members ? '' : undefined} data-deed={it.fixed ? '' : it.members ? 'Take the group' : marked > 1 ? `Take the ${marked} marked` : 'Take it'} {...(it.members || it.fixed ? {} : { 'data-ui-mark': it.marked, 'data-ui-mark-words': it.marked ? 'Unmark' : 'Mark for a group' })} data-ui-start={it.key === first ? '' : undefined} data-marked={it.marked || undefined} on={it.key === chosen && !onBar}
         ref={hears({ 'ui-mark': (on?: boolean) => orders.mark(it.key, on) })} {...picking}
-        onPointerDown={(e) => { picking.onPointerDown(e); orders.drag(it.key, e) }} onPointerEnter={(e) => { if (e.pointerType !== 'touch' && !carrying && mouse) choose(it.key) }}
+        data-holds="" onPointerDown={(e) => { picking.onPointerDown(e); orders.drag(it.key, e) }} onPointerEnter={(e) => { if (e.pointerType !== 'touch' && !carrying && mouse) choose(it.key) }}
         onClick={(e) => { if (!picks(e)) orders.take(it.key) }}>
         <Glyph name={it.glyph as GlyphName} color={it.color} size={30} /><span className="words"><b>{it.name}</b>{it.members && <small>{it.members.join(', ')}</small>}</span><small>{it.members ? it.members.length : it.left === null ? it.cost.replace(' action', '') : `${it.left} left`}</small>
         {it.marked ? <i className="g-tick"><Glyph name="done" /></i> : <i className="g-in-bar" data-in={it.inBar || undefined} title={it.inBar ? 'In the bar' : undefined} />}

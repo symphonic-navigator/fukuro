@@ -5,7 +5,7 @@ import { useHost, type LandProps } from './host.tsx'
 import type { LineOnPage } from './lines.ts'
 import type { Effected, FactSheet, HeroLeaning, LevelProgress, Thing, ThingPicture, ThingReady, ThingSheet } from './pages.ts'
 
-export { Bar, Choice, CostMark, Float, Frame, Glyph, Heading, healthColor, hears, Needle, ItemIcon, ItemSigns, lightUp, picking, picks, Plank, Row, Rule, signed, Slide, useHand } from '@fukuro/ui'
+export { Key, keysIn, Told, Bar, Choice, CostMark, Float, Frame, Glyph, Heading, healthColor, hears, Needle, ItemIcon, ItemSigns, lightUp, picking, picks, Plank, Row, Rule, signed, Slide, useHand } from '@fukuro/ui'
 export type { Control, GlyphName, Press } from '@fukuro/ui'
 
 export { PageHosts, type LandProps, type PageHost } from './host.tsx'

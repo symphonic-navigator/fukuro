@@ -4,6 +4,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Glyph, sized } from './Glyph.tsx'
 import type { GlyphName } from './glyphs.ts'
 import { toUi } from './scale.ts'
+import { Told } from './terms.tsx'
 import { Portrait, type Face, type Picture } from './Portrait.tsx'
 
 /** What something costs, as a small mark: the shape says it without any words. */
@@ -57,7 +58,7 @@ export function Facts({ glyph, color, name, line, cost, text, facts = [], proble
   return (
     <div className="ui-facts" style={{ '--ui-tint': color } as CSSProperties}>
       <div className="ui-facts-head">{glyph && <Glyph name={glyph} size={38} />}<div><h3>{name}</h3>{line && <p>{cost && cost !== 'free' && <CostMark cost={cost} />} {line}</p>}</div></div>
-      {text && <p>{text}</p>}
+      {text && <p><Told>{text}</Told></p>}
       {facts.length > 0 && <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
       {problem && <p className="ui-problem">Not now: {problem}</p>}
       {children}

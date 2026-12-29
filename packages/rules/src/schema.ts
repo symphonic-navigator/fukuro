@@ -5,7 +5,7 @@ import { parseDice, parseExpr } from './expr.ts'
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
-export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning', 'slot', 'damage-type', 'school', 'coin', 'mood', 'hero', 'hero-kind', 'reaction', 'ground', 'trap', 'difficulty', 'difficulty-row'] as const
+export const KINDS = ['feature', 'action', 'item', 'class', 'path', 'archetype', 'ancestry', 'creature', 'skill', 'leaning', 'kind', 'trait', 'meaning', 'term', 'slot', 'damage-type', 'school', 'coin', 'mood', 'hero', 'hero-kind', 'reaction', 'ground', 'trap', 'difficulty', 'difficulty-row'] as const
 export type Kind = (typeof KINDS)[number]
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const
@@ -537,6 +537,16 @@ export const MeaningSchema = z.strictObject({
 })
 export type MeaningDef = z.infer<typeof MeaningSchema>
 
+/** A word of the rules that players may not know. Wherever a text of the game says it, the interface can explain it: docs/cookbook/explain-a-word.md. */
+export const TermSchema = z.strictObject({
+  id: idOf('term'), ...Named,
+  /** The condition, skill or anything else that this word is about. Its text is the explanation then. */
+  of: z.string().regex(/^[a-z-]+\.[a-z0-9][a-z0-9-]*$/).optional(),
+  /** Other spellings, exactly as they stand in texts: "saving throw", "saves". The name counts by itself. */
+  also: z.array(z.string().min(1)).default([]),
+}).refine((it) => (it.text === undefined) !== (it.of === undefined), 'needs either a text, or "of" with whatever explains it')
+export type TermDef = z.infer<typeof TermSchema>
+
 /** Something a creature can be good at. Everywhere else a skill goes by the last part of its id: "climb" for skill.climb. */
 /** Whether a roll made in passing is told to the players. */
 export const PASSIVE = ['shown', 'hidden'] as const
@@ -864,10 +874,10 @@ export const DifficultyRowSchema = z.strictObject({
 })
 export type DifficultyRow = z.infer<typeof DifficultyRowSchema>
 
-export type Definition = DifficultyDef | DifficultyRow | Ground | Trap | Reaction | Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef | SlotDef | DamageTypeDef | SchoolDef | CoinDef | MoodDef | ReadyHero | HeroKind
+export type Definition = DifficultyDef | DifficultyRow | Ground | Trap | Reaction | Feature | Action | Item | Progression | Archetype | Ancestry | CreatureDef | Skill | Leaning | KindDef | TraitDef | MeaningDef | TermDef | SlotDef | DamageTypeDef | SchoolDef | CoinDef | MoodDef | ReadyHero | HeroKind
 export const SCHEMAS: Record<Kind, z.ZodType> = {
   feature: FeatureSchema, action: ActionSchema, item: ItemSchema, class: ProgressionSchema, path: ProgressionSchema,
-  archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema, leaning: LeaningSchema, kind: KindSchema, trait: TraitSchema, meaning: MeaningSchema,
+  archetype: ArchetypeSchema, ancestry: AncestrySchema, creature: CreatureSchema, skill: SkillSchema, leaning: LeaningSchema, kind: KindSchema, trait: TraitSchema, meaning: MeaningSchema, term: TermSchema,
   slot: SlotSchema, 'damage-type': DamageTypeSchema, school: SchoolSchema, coin: CoinSchema, mood: MoodSchema, hero: HeroSchema, 'hero-kind': HeroKindSchema, reaction: ReactionSchema, ground: GroundSchema,
   trap: TrapSchema, difficulty: DifficultySchema, 'difficulty-row': DifficultyRowSchema,
 }

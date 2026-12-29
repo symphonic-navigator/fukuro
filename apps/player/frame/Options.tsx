@@ -3,13 +3,14 @@ import { Cap, Choice, Row } from '@fukuro/ui'
 import { useState, type ReactNode } from 'react'
 import { Controls } from '../../studio/src/gui/Controls.tsx'
 import { AllHints } from '../../studio/src/gui/FirstHint.tsx'
+import { AllWords } from '../../studio/src/gui/Notes.tsx'
 import { restart } from '../../studio/src/storage.ts'
 import { DEFAULTS, type Settings } from '../../studio/src/studio.ts'
 import { HASTES, LIMITS } from '../../studio/src/ui/dialogs.tsx'
 import { Sheet } from './Sheet.tsx'
 import { useFullScreen, type Shown } from './Screens.tsx'
 
-const TABS = ['Picture', 'Sound', 'Game', 'Controls', 'About'] as const
+const TABS = ['Picture', 'Sound', 'Game', 'Controls', 'Words', 'About'] as const
 type Tab = (typeof TABS)[number]
 let lastTab: Tab = 'Picture'
 export const SIZES = [0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2]
@@ -66,6 +67,7 @@ export function Options(all: Shown & { onReports: () => void }) {
           </>
         )}
         {tab === 'Controls' && <><Controls studio={studio} /><h3>Good to know</h3><AllHints studio={studio} /></>}
+        {tab === 'Words' && <><p className="g-soft">Words of the rules. In every text of the game that has them in this color, a press on them opens the same.</p><AllWords /></>}
         {tab === 'About' && (
           <>
             <p className="g-about-game"><b>{game.name}</b>, version {game.version}.<br /><span className="g-soft">Made with Fukuro {game.engine}. {around.facts.offline ? 'Everything is on this device: the game also runs without a network.' : ''}</span></p>
@@ -81,7 +83,7 @@ export function Options(all: Shown & { onReports: () => void }) {
           </>
         )}
       </div>
-      {['Picture', 'Sound', 'Game'].includes(tab) && <button type="button" hidden data-ui-key="y" data-ui-words="Back to the defaults" onClick={() => studio.set(DEFAULTS)} />}
+      {['Picture', 'Sound', 'Game'].includes(tab) && <button type="button" hidden data-ui-key="y" data-ui-words="Back to the defaults" onClick={() => studio.set({ ...DEFAULTS, keys: settings.keys })} />}
     </Sheet>
   )
 }

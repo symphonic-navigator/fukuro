@@ -2,7 +2,7 @@
 // Whom the party has met, and what it has found out about them. What is not known is not in the data: then a sentence says who can find it out.
 import { definePart, type Beast, type BeastPart, type Pages } from '@fukuro/game'
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type WheelEvent } from '@fukuro/game/react'
-import { Cap, Creature, Face, Frame, Glyph, hears, lightUp, Page, signed, useHand, type Control, type GlyphName } from '@fukuro/game/ui'
+import { Cap, Creature, Face, Frame, Glyph, hears, lightUp, Page, signed, useHand, type Control, type GlyphName, Told } from '@fukuro/game/ui'
 
 type Data = Pages['bestiary']['data']
 type Orders = Pages['bestiary']['orders']
@@ -45,7 +45,7 @@ function Known({ of: { defence, nature, attack, gifts, trained }, part }: { of: 
     <div className="g-beast-scores">{Object.entries(attack.scores).map(([id, n]) => <p key={id}>{id.toUpperCase()}<b>{n ?? '–'}</b></p>)}</div>
   </>
   if (part === 'gifts' && gifts) return <>
-    {gifts.map((g) => <p key={g.id}><b>{g.name}</b> {g.text}</p>)}
+    {gifts.map((g) => <p key={g.id}><b>{g.name}</b> <Told>{g.text}</Told></p>)}
     {gifts.length === 0 && <p className="g-soft">Nothing one would have to know.</p>}
     {trained && trained.length > 0 && <p><b>Trained in</b> {trained.map((t) => `${t.name} ${signed(t.bonus)}`).join(', ')}</p>}
   </>
@@ -53,7 +53,7 @@ function Known({ of: { defence, nature, attack, gifts, trained }, part }: { of: 
 }
 /** What is not known yet says who can find it out. */
 const Missing = ({ part: { id, some, finder } }: { part: BeastPart }) => <>
-  {some.map((g) => <p key={g.id}><b>{g.name}</b> {g.text}</p>)}
+  {some.map((g) => <p key={g.id}><b>{g.name}</b> <Told>{g.text}</Told></p>)}
   <p className="g-soft">{some.length > 0 ? 'There is more to find out.' : PARTS[id].missing}</p>
   {finder && <p className="g-beast-how">{finder.who ? <><Face id={finder.who} /><span>{finder.words}</span></> : finder.words}</p>}
 </>

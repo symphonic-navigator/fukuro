@@ -1,0 +1,4 @@
+id: term.critical-hit
+name: Critical hit
+text: "A very good roll to hit, and a second roll that hits as well. The damage is counted twice, with some weapons more often."
+also: [critical hit, critical hits]

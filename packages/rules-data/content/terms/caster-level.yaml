@@ -1,0 +1,4 @@
+id: term.caster-level
+name: Caster level
+text: "How much magic is behind a spell. For most it is the level in the class that casts it. Range, length and damage often grow with it."
+also: [caster level, caster levels]

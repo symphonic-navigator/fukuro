@@ -1,0 +1,4 @@
+id: term.dominated
+name: Dominated
+of: feature.dominated
+also: [dominated]

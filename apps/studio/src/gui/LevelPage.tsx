@@ -1,7 +1,7 @@
 // The page where a hero goes up a level. All thinking is done in game/level.ts; the plan waits on the desk until it is taken.
 import { bareId, splitChoice, type LevelUp } from '@fukuro/rules'
 import { Progress } from '@fukuro/game/ui'
-import { Glyph, Heading, Plank, type GlyphName } from '@fukuro/ui'
+import { Glyph, Heading, Plank, type GlyphName, Told } from '@fukuro/ui'
 import { useMemo, useState, type ReactNode } from 'react'
 import { addRaise, addRank, addSpell, levelSheet, nameFor, openOn, openWords, optionsAfter, shelfName, skillsAsBefore, togglePick, withArchetype, withClass, withFavor, type LevelSheet, type PickGroup, type PickPage, type Row } from '../game/level.ts'
 import { content, type Studio } from '../studio.ts'
@@ -109,7 +109,7 @@ function Card({ name, note, text, picked, problem, start, onPick, children }: { 
   return (
     <div className="level-card" data-picked={picked || undefined} data-off={problem ? '' : undefined}>
       <button type="button" aria-pressed={picked} aria-disabled={Boolean(problem) || undefined} title={problem ?? text} data-ui-start={start ? '' : undefined} onClick={() => { if (!problem || picked) onPick() }}>
-        <b>{name}{note && <small>{note}</small>}</b>{text && <span>{text}</span>}{problem && <em>{problem}</em>}
+        <b>{name}{note && <small>{note}</small>}</b>{text && <span><Told>{text}</Told></span>}{problem && <em>{problem}</em>}
       </button>
       {children}
     </div>
@@ -155,7 +155,7 @@ function Changes({ sheet: { numbers, gains } }: { sheet: LevelSheet }) {
   return (
     <>
       {numbers.length > 0 && <dl>{numbers.map(({ name, before, after }) => <div key={name}><dt>{name}</dt><dd className="tabular-nums">{before} → <b>{after}</b> <span className={after > before ? 'text-jade' : 'text-[#ff9d8c]'}>{signed(after - before)}</span></dd></div>)}</dl>}
-      {gains.length > 0 && <ul className="grid gap-1.5 text-[15px]">{gains.map((g) => <li key={g.name}><b>{g.name}.</b> {g.text}</li>)}</ul>}
+      {gains.length > 0 && <ul className="grid gap-1.5 text-[15px]">{gains.map((g) => <li key={g.name}><b>{g.name}.</b> {g.text && <Told>{g.text}</Told>}</li>)}</ul>}
     </>
   )
 }

@@ -1,7 +1,7 @@
 // Between the fights: the party walks around, talks, and has a look at things.
 import { GameStyles } from '@fukuro/game/view'
 import { FORMATIONS, nameOfObject } from '@fukuro/crpg'
-import { Cap, Frame, Glyph, Heading, Plank, toUi, uiHeight, uiWidth, unitSize, type GlyphName } from '@fukuro/ui'
+import { Cap, Frame, Glyph, Heading, Plank, toUi, uiHeight, uiWidth, unitSize, type GlyphName, Key } from '@fukuro/ui'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { openChapter } from '../game/book.ts'
 import { orderItems } from '../game/orders.ts'
@@ -110,7 +110,7 @@ function Curtain({ studio, tale }: { studio: Studio; tale: Tale }) {
   return (
     <div className="g-curtain" data-sequence>
       <i />
-      <div><button type="button" className="btn" title="The story goes on as if you had seen it all" onClick={() => tale.skip()}>{studio.pad.active ? <Cap name="b" type={studio.pad.type} /> : <kbd className="ui-key">Space</kbd>} Skip</button></div>
+      <div><button type="button" className="btn" title="The story goes on as if you had seen it all" onClick={() => tale.skip()}>{studio.pad.active ? <Cap name="b" type={studio.pad.type} /> : <Key>Space</Key>} Skip</button></div>
     </div>
   )
 }

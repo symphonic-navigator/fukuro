@@ -4,6 +4,7 @@ import { hears, picking, picks } from './focus.ts'
 import { Glyph, sized } from './Glyph.tsx'
 import type { GlyphName } from './glyphs.ts'
 import { ItemIcon } from './ItemIcon.tsx'
+import { Told } from './terms.tsx'
 import type { AuraName, ItemArtName } from './item-art.ts'
 
 export type Quality = 'plain' | 'fine' | 'magic' | 'great' | 'broken'
@@ -61,7 +62,7 @@ export function ItemSlot({ art, aura, sign, quality = 'plain', name, count, mark
       {...(Tag === 'button' ? { type: 'button' as const } : {})} className="ui-item-slot" data-quality={art ? quality : undefined} data-empty={art ? undefined : ''} data-chosen={chosen || undefined} data-wanting={wanting || undefined} data-shade={shade || undefined} data-ui-skip={skip ? '' : undefined} data-out={skip || undefined} data-off={problem ? '' : undefined} data-item-place={place} data-about={about} data-deed={deed} data-ui-start={start ? '' : undefined}
       style={size ? ({ '--ui-item': sized(size) } as CSSProperties) : undefined} aria-label={[label, name, count && count > 1 ? `${count} of them` : '', problem].filter(Boolean).join(', ')} aria-pressed={Tag === 'button' ? Boolean(chosen) : undefined}
       data-ui-mark={onMark ? String(marked ?? false) : undefined} data-ui-many={onMany ? '' : undefined} data-ui-many-words={onMany && manyWords} {...(onMark ? picking : {})} ref={(onMark || onMany ? hears({ 'ui-mark': onMark, 'ui-many': onMany }) : undefined) as never}
-      onClick={(e) => { if (!onMark || !picks(e as never)) onPress?.(pressOf(e.nativeEvent as globalThis.PointerEvent)) }} onPointerDown={(e) => { if (onMark) picking.onPointerDown(e as never); onTake?.(e) }} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(true) }} onPointerLeave={(e) => { if (e.pointerType !== 'touch') onLook?.(false) }} onDragStart={(e) => e.preventDefault()}
+      data-holds={onMark || onTake ? '' : undefined} onClick={(e) => { if (!onMark || !picks(e as never)) onPress?.(pressOf(e.nativeEvent as globalThis.PointerEvent)) }} onPointerDown={(e) => { if (onMark) picking.onPointerDown(e as never); onTake?.(e) }} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onLook?.(true) }} onPointerLeave={(e) => { if (e.pointerType !== 'touch') onLook?.(false) }} onDragStart={(e) => e.preventDefault()}
     >
       {art ? <ItemIcon art={art} aura={aura} sign={sign} worn={quality === 'broken'} size="88%" /> : hint && <Glyph name={hint} size="52%" />}
       {mark && <span className="ui-item-mark">{mark}</span>}
@@ -82,8 +83,8 @@ export function ItemFacts({ art, aura, sign, quality = 'plain', name, line, text
   return (
     <div className="ui-facts ui-item-facts" data-quality={quality}>
       <div className="ui-facts-head"><span className="ui-item-large"><ItemIcon art={art} aura={aura} sign={sign} worn={quality === 'broken'} /></span><div><h3>{name}</h3><p>{line}</p></div></div>
-      {text && <p>{text}</p>}
-      {magic.length > 0 && <ul>{magic.map((m) => <li key={m.name}><b>{m.name}.</b> {m.text}</li>)}</ul>}
+      {text && <p><Told>{text}</Told></p>}
+      {magic.length > 0 && <ul>{magic.map((m) => <li key={m.name}><b>{m.name}.</b> <Told>{m.text}</Told></li>)}</ul>}
       {facts.length > 0 && <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
       {children}
     </div>

@@ -1,0 +1,4 @@
+id: term.charmed
+name: Charmed
+of: feature.charmed
+also: [charmed]

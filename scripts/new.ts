@@ -27,6 +27,7 @@ const TEMPLATES: Record<string, { folder: string; prefix: string; body: string }
   kind: { folder: 'kinds', prefix: 'kind', body: 'under: kind.humanoid\ntraits: []\nvalues: { courage: 0.5 }\n' },
   trait: { folder: 'traits', prefix: 'trait', body: 'values: { caution: 0.8, distance: 30 }\n' },
   meaning: { folder: 'meanings', prefix: 'meaning', body: 'worth: { shoot: 0.3 }\nsign: "◆"\n' },
+  term: { folder: 'terms', prefix: 'term', body: 'also: [another spelling]\n' },
   slot: { folder: 'slots', prefix: 'slot', body: 'side: right\norder: 10\nglyph: star\n' },
   'damage-type': { folder: 'damage-types', prefix: 'damage-type', body: 'glyph: star\ncolor: "#dfe6ff"\n' },
   school: { folder: 'schools', prefix: 'school', body: 'glyph: star\ncolor: "#dfe6ff"\n' },

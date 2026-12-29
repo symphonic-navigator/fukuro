@@ -37,6 +37,7 @@ The first part of the id says what it is. One definition per file, the file is n
 | `leaning.` | A number between two ends that heroes move along, such as from evil to good: [recipe](../cookbook/add-a-leaning.md) | `leanings/good-and-evil` |
 | `slot.`, `damage-type.`, `school.`, `coin.`, `mood.` | Lists that every game begins with: places for gear, kinds of damage, schools of magic, money, the light of scenes: [recipe](../cookbook/add-to-the-lists.md) | [`basics.ts`](../../packages/rules/src/basics.ts) |
 | `hero.` and `hero-kind.` | Ready-made people for every level, and the ways to begin when the player makes one: [people](../cookbook/say-what-things-look-like.md), [ways to begin](../cookbook/let-the-player-make-a-hero.md) | `heroes/fighter`, `hero-kinds/rogue` |
+| `term.` | Words of the rules that texts can explain: [recipe](../cookbook/explain-a-word.md) | `terms/flat-footed` |
 | `skill.` | Skills. A game can drop, merge and replace them: [recipe](../cookbook/add-a-skill.md) | `skills/perception` |
 
 `glyph` is the sign of a thing in the interface, `look` what it looks like. The rules never read them: [recipe](../cookbook/say-what-things-look-like.md).

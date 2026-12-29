@@ -4,6 +4,7 @@ import { useEffect, useRef, type ComponentProps, type CSSProperties, type HTMLAt
 import { Glyph } from '../Glyph.tsx'
 import type { GlyphName } from '../glyphs.ts'
 import type { Control, Hint } from '../deeds.ts'
+import { keyWords, useKeySwaps } from '../keymap.ts'
 import { COLORS, NAMES, type PadType } from '../Keycap.tsx'
 import { join, stir, type Own } from './lamp.ts'
 import { useHand, useSkin } from './scenery.ts'
@@ -101,12 +102,14 @@ export const Heading = ({ children, sub }: { children: ReactNode; sub?: ReactNod
 
 /** The keys of a keyboard that do what a button of a controller does. */
 export const KEY_NAMES: Partial<Record<Control, string>> = { a: 'Enter', b: 'Esc', x: 'X', y: 'Y', lb: 'Q', rb: 'E', lt: '⇧Tab', rt: 'Tab', rs: 'C', back: 'M', 'left-stick': '← ↑ ↓ →', dpad: '← ↑ ↓ →', up: 'PgUp', down: 'PgDn', left: ',', right: '.' }
+/** A key of the keyboard, as it is called there now. "Q, E" and the like are fine too. */
+export const Key = ({ children }: { children: string }) => <kbd className="ui-key">{keyWords(children, useKeySwaps())}</kbd>
 /** A button of whatever the player holds right now. `always`: of the controller, whatever they hold. */
 export function Cap({ name, type, held = false, always = false }: { name: Control; type: PadType; held?: boolean; always?: boolean }) {
   const hand = useHand()
   if (hand !== 'pad' && !always) {
     const key = held && name === 'rt' ? 'R' : held && name === 'x' ? 'C' : KEY_NAMES[name]
-    return key ? <kbd className="ui-key">{key}</kbd> : null
+    return key ? <Key>{key}</Key> : null
   }
   return <kbd className="ui-cap" data-wide={(NAMES[type][name] ?? name).length > 1 || undefined} style={{ color: COLORS[type][name] }}>{NAMES[type][name] ?? name}</kbd>
 }
@@ -122,7 +125,7 @@ export function Hints({ hints, type, holding, words, onPress }: { hints: Hint[];
         if (hand !== 'pad' && (stick || h.controls[0] === 'start') && !h.controls.some((c) => KEY_NAMES[c])) return null
         return (
           <button type="button" tabIndex={-1} data-stick={stick || undefined} data-hold={h.hold || undefined} data-control={h.controls[0]} key={h.controls.join() + h.words} disabled={stick || !onPress} onMouseDown={(event) => event.preventDefault()} onClick={() => onPress?.(h.controls[0]!, h.hold)}>
-            {hand !== 'pad' && h.keys ? <kbd className="ui-key">{h.keys}</kbd> : h.controls.map((c) => <Cap key={c} name={c} type={type} held={h.hold} />)}<span data-holding={(h.hold && holding && h.controls.includes(holding)) || undefined}>{h.hold && (hand === 'pad' || !h.keys) ? `Hold: ${h.words}` : h.words}</span>
+            {hand !== 'pad' && h.keys ? <Key>{h.keys}</Key> : h.controls.map((c) => <Cap key={c} name={c} type={type} held={h.hold} />)}<span data-holding={(h.hold && holding && h.controls.includes(holding)) || undefined}>{h.hold && (hand === 'pad' || !h.keys) ? `Hold: ${h.words}` : h.words}</span>
           </button>
         )
       })}

@@ -1,0 +1,4 @@
+id: term.threatened
+name: Threatened
+text: "A square that an enemy can strike with a weapon for close combat."
+also: [threatened, threatens]

@@ -1,6 +1,6 @@
 id: feature.asleep
 name: Asleep
-text: Helpless until damaged or shaken awake.
+text: Helpless until damaged or woken.
 kind: condition
 tags: [sleep]
 rules:

@@ -1,7 +1,7 @@
 // The pages of the hero editor on which feats, skills and spells are picked. What there is comes from the same sheet as a new level (game/level.ts); what suits the
 // class is picked already, so nobody has to do anything here.
 import { ABILITY_NAMES, insteadOf, look, splitChoice, type Ability } from '@fukuro/rules'
-import { Choice, Glyph, Row } from '@fukuro/ui'
+import { Choice, Glyph, Row, Told } from '@fukuro/ui'
 import type { ReactNode } from 'react'
 import { addRank, addSpell, nameFor, optionsAfter, shelfName, togglePick, type PickGroup, type SpellGroup } from '../game/level.ts'
 import type { Making, Picking } from '../game/making.ts'
@@ -16,7 +16,7 @@ function Pickable({ first, name, text, on, because, note, value, onPick }: { fir
   return (
     <Row data-first={first ? '' : undefined} on={on} aria-pressed={on} aria-disabled={Boolean(because) || undefined} data-deed={because ? '' : on ? 'Take out' : 'Choose'} title={because ?? ''} className="g-calling g-pickable" onClick={() => { if (!because) onPick() }}>
       <i className="g-in" aria-hidden>{on && <i />}</i>
-      <span className="words"><b>{name}</b><small>{text}</small>{note && <small className="g-pick-note">{note}</small>}</span>
+      <span className="words"><b>{name}</b><small>{typeof text === 'string' ? <Told>{text}</Told> : text}</small>{note && <small className="g-pick-note">{note}</small>}</span>
       {value !== undefined && <b className="g-pick-value">{value}</b>}
     </Row>
   )
@@ -53,10 +53,10 @@ export function People({ making }: { making: Making }) {
     <>
       {peoples.length > 1 ? peoples.map((it) => (
         <Row key={it.id} data-first={it === ancestry ? '' : undefined} on={it === ancestry} aria-pressed={it === ancestry} data-deed={it === ancestry ? '' : 'Choose'} className="g-calling" onClick={() => making.people(it.id)}>
-          <span className="words"><b>{it.name}</b><small>{it.text}</small></span>
+          <span className="words"><b>{it.name}</b><small>{it.text && <Told>{it.text}</Told>}</small></span>
         </Row>
       )) : <p className="g-points"><b>{ancestry.name}</b> <span className="g-soft">{ancestry.text}</span></p>}
-      <section className="g-slides"><h3>What they have from birth</h3><ul className="g-gifts">{gifts(making).map((it) => <li key={it.name}><b>{it.name}.</b> {it.text}</li>)}</ul></section>
+      <section className="g-slides"><h3>What they have from birth</h3><ul className="g-gifts">{gifts(making).map((it) => <li key={it.name}><b>{it.name}.</b> {it.text && <Told>{it.text}</Told>}</li>)}</ul></section>
       {alternates.length > 0 && <section className="g-slides">
         <h3>Or instead of that</h3>
         {alternates.map((it, i) => {

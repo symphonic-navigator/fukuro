@@ -5,7 +5,7 @@ import { MOMENTS, type Moment, type Moments } from './moments.ts'
 import { RULES, STATS, TAGS, closest, lookupName, type NameInfo, type RuleInfo } from './registry.ts'
 import {
   ABILITIES, SCHEMAS, kindOf, KINDS, type Action, type Ancestry, type Archetype, type CreatureDef, type Definition, type DifficultyDef, type DifficultyRow, type Feature,
-  type Item, type Kind, type KindDef, type Leaning, type Listener, type Progression, type Skill, type MeaningDef, type TraitDef, type When,
+  type Item, type Kind, type KindDef, type Leaning, type Listener, type Progression, type Skill, type MeaningDef, type TermDef, type TraitDef, type When,
   PatternSchema, FeatureSchema, bareId, type Pattern, type NaturalAttack, type SlotDef, type DamageTypeDef, type SchoolDef, type CoinDef, type MoodDef, type ReadyHero, type HeroKind, type Reaction, type Ground, type Trap,
 } from './schema.ts'
 import { ExperienceSchema, type Experience, type ExperienceSettings } from './experience.ts'
@@ -143,6 +143,7 @@ export interface Content {
   kind(id: string): KindDef
   trait(id: string): TraitDef
   meaning(id: string): MeaningDef
+  term(id: string): TermDef
   leaning(id: string): Leaning
   readonly slots: readonly SlotDef[]
   /** The most valuable first. */
@@ -169,7 +170,7 @@ export interface Content {
   kin(id: string): readonly string[]
 }
 export type DefinitionOf<K extends Kind> = K extends 'feature' ? Feature : K extends 'action' ? Action : K extends 'item' ? Item
-  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'hero' ? ReadyHero : K extends 'hero-kind' ? HeroKind : K extends 'reaction' ? Reaction : K extends 'ground' ? Ground : K extends 'trap' ? Trap : K extends 'difficulty' ? DifficultyDef : K extends 'difficulty-row' ? DifficultyRow : K extends 'meaning' ? MeaningDef : CreatureDef
+  : K extends 'class' | 'path' ? Progression : K extends 'archetype' ? Archetype : K extends 'ancestry' ? Ancestry : K extends 'skill' ? Skill : K extends 'leaning' ? Leaning : K extends 'kind' ? KindDef : K extends 'trait' ? TraitDef : K extends 'slot' ? SlotDef : K extends 'damage-type' ? DamageTypeDef : K extends 'school' ? SchoolDef : K extends 'coin' ? CoinDef : K extends 'mood' ? MoodDef : K extends 'hero' ? ReadyHero : K extends 'hero-kind' ? HeroKind : K extends 'reaction' ? Reaction : K extends 'ground' ? Ground : K extends 'trap' ? Trap : K extends 'difficulty' ? DifficultyDef : K extends 'difficulty-row' ? DifficultyRow : K extends 'meaning' ? MeaningDef : K extends 'term' ? TermDef : CreatureDef
 
 export class ContentError extends Error {
   readonly issues: Issue[]
@@ -620,6 +621,13 @@ function checkMeaning(
     case 'skill':
       listenersOf((definition as Skill).on)
       break
+    case 'term': {
+      const { of } = definition as TermDef
+      const about = of === undefined ? undefined : known.definitions.get(of)
+      if (of !== undefined && !about) report('of', `there is no ${of}`)
+      else if (about && !about.text) report('of', `${of} has no text that could explain anything`)
+      break
+    }
     case 'leaning': {
       const leaning = definition as Leaning
       leaningProblems(leaning, report)
@@ -741,6 +749,7 @@ function makeContent(definitions: Map<string, Definition>, handlers: Map<string,
     kind: (id) => get(id, 'kind') as KindDef,
     trait: (id) => get(id, 'trait') as TraitDef,
     meaning: (id) => get(id, 'meaning') as MeaningDef,
+    term: (id) => get(id, 'term') as TermDef,
     leaning: (id) => get(id, 'leaning') as Leaning,
     reaction: (id) => get(id, 'reaction') as Reaction,
     reactionsAt: (moment) => reactions.get(moment) ?? [],

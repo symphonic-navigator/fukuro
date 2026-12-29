@@ -1,0 +1,4 @@
+id: term.difficult-terrain
+name: Difficult terrain
+text: "Rubble, thicket, deep water: every square costs twice as much of the way, and a 5-foot step does not work there."
+also: [difficult terrain, difficult ground]
