@@ -120,7 +120,7 @@ export function describe(event: GameEvent, state: GameState, content: Content): 
     case 'died': return line(hurts(event.who), `${name(event.who)} ${state.creatures[event.who]?.scores.con === null ? 'is destroyed' : 'dies'}.`)
     case 'moved': {
       const feet = distance([event])
-      return line('quiet', `${name(event.who)} ${{ pushed: 'makes room', placed: 'is somewhere else', step: 'takes a 5-foot step', move: `moves ${feet} feet`, charge: `charges ${feet} feet`, withdraw: `withdraws ${feet} feet` }[event.kind]}.`)
+      return line('quiet', `${name(event.who)} ${{ pushed: 'makes room', placed: 'is somewhere else', step: 'takes a 5-foot step', move: `moves ${feet} feet`, charge: `charges ${feet} feet`, withdraw: `withdraws ${feet} feet`, jumps: 'jumps aside', falls: `falls into a pit, ${event.to.down?.feet ?? 0} feet deep`, climbs: event.to.down ? `climbs, ${event.to.down.feet} feet to go` : 'climbs out of the pit', slips: 'slips from the wall', lifted: 'is back on level ground' }[event.kind]}.`)
     }
     case 'operated': return line('plain', `${name(event.who)} uses the ${event.name.toLowerCase()}${event.from === event.to ? '' : ` (${event.to})`}.`)
     case 'smashed': return line('plain', `${name(event.who)} ${event.hit ? 'strikes' : 'misses'} the ${event.name.toLowerCase()} (${event.label}: ${event.natural} ${signed(event.bonus)} = ${event.total} vs AC ${event.ac})${event.hit ? event.amount > 0 ? `, ${event.amount} damage` : ', and does not scratch it' : ''}.`, [{ title: `Attack ${signed(event.bonus)}`, parts: event.parts, die: event.natural, total: event.total }, ...(event.work ? [{ title: 'Damage before its hardness', parts: workRows(event.label, event.work, 0) }] : [])],

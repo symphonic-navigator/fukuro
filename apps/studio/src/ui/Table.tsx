@@ -10,6 +10,9 @@ import { bookKey } from '../game/book.ts'
 import { LOCK } from '../game/desk.ts'
 import { taleKey } from '../story/keys.ts'
 
+/** Windows, menus, questions and conversations, also those of a game. The bars that are always there are none. */
+const OPEN = 'dialog[open], [data-ui-window], [role=dialog], [role=alertdialog], .g-talk'
+
 interface Finger { x: number; y: number }
 /** All slots, also the empty ones. A page inside a frame may be denied the controllers. */
 function pads(): readonly (RawPad | null)[] {
@@ -293,6 +296,7 @@ export function Table({ studio }: { studio: Studio }) {
         // First of all, so that no error below can be the last picture.
         frame = requestAnimationFrame(walk)
         const dt = Math.min(0.1, (now - last) / 1000)
+        stage.calm = studio.settings.calm && document.querySelector(OPEN) !== null
         last = now
         const axis = (plus: string[], minus: string[]) => Number(plus.some((k) => held.has(k))) - Number(minus.some((k) => held.has(k)))
         const [x, y, turn] = [axis(['d', 'arrowright'], ['a', 'arrowleft']), axis(['w', 'arrowup'], ['s', 'arrowdown']), axis(['q'], ['e'])]

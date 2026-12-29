@@ -1,0 +1,43 @@
+# Four pits to dig, two of them prepared, one in a wand, one on scrolls, and plenty of feet to put over them. The spider does not mind: it walks up the wall.
+name: The soft ground
+begins: fight
+size: [30, 20]
+floor: floor.meadow
+mood: day
+props:
+  - { asset: tree.oak, at: [3.5, 3.5] }
+  - { asset: tree.pine, at: [26.5, 2.5], scale: 1.1 }
+  - { asset: tree.pine, at: [28.5, 16.5] }
+  - { asset: tree.dead, at: [13.5, 18.5] }
+  - { asset: prop.rock, at: [15.5, 2.5] }
+  - { asset: prop.rock, at: [16.5, 16.5], scale: 0.8, turn: 40 }
+creatures:
+  - key: digger
+    at: [4, 10]
+    hero:
+      name: Tamsin
+      ancestry: ancestry.human
+      scores: { str: 8, dex: 16, con: 14, int: 20, wis: 12, cha: 10 }
+      classes: [{ id: class.wizard, level: 5 }]
+      feats: [feature.improved-initiative, feature.toughness, "feature.spell-focus:conjuration", feature.combat-casting]
+      looks: { figure: figure.person-woman, skin: "#c98f6a", hair: "#5a3326", style: braid, eyes: "#4a7a4a", outfit: mage-coat, cloth: "#6b4a2c", trim: "#b98a4a" }
+      skills: { spellcraft: 5, perception: 5 }
+      equipment: [{ item: item.quarterstaff }, { item: item.wand-of-acid-pit, charges: 10 }, { item: item.scroll-of-hungry-pit }, { item: item.scroll-of-hungry-pit }]
+      spells:
+        class.wizard:
+          prepared:
+            - { spell: action.ray-of-frost, level: 0 }
+            - { spell: action.mage-armor, level: 1 }
+            - { spell: action.magic-missile, level: 1 }
+            - { spell: action.create-pit, level: 2 }
+            - { spell: action.create-pit, level: 2 }
+            - { spell: action.spiked-pit, level: 3 }
+  - { key: brana, hero: fighter 5, at: [6, 9] }
+  - { key: dagna, hero: cleric 5, at: [6, 12] }
+  - { key: ogre-1, monster: creature.ogre, at: [20, 6] }
+  - { key: ogre-2, monster: creature.ogre, at: [22, 11] }
+  - { key: orc-1, monster: creature.orc, at: [18, 9] }
+  - { key: orc-2, monster: creature.orc, at: [19, 9] }
+  - { key: orc-3, monster: creature.orc, at: [18, 10] }
+  - { key: orc-4, monster: creature.orc, at: [19, 10] }
+  - { key: spider, monster: creature.giant-spider, at: [20, 14] }

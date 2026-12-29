@@ -1,5 +1,5 @@
 // What lies on the ground, for the stage: `look` of a ground says how it is painted, and a ground without words is a smear.
-import { knowsTrap, type Content, type GameState } from '@fukuro/rules'
+import { depthOf, knowsTrap, type Content, type GameState } from '@fukuro/rules'
 import { HEROES } from '@fukuro/crpg'
 import type { GroundView } from '@fukuro/render'
 
@@ -25,7 +25,7 @@ export function groundsOf({ zones, instances, secrets }: Pick<GameState, 'zones'
     const ground = content.ground(feature)
     const look = (ground.look ?? {}) as Record<string, unknown>
     const sign = word(look, 'sign')
-    views.push({ look: word(look, 'like') ?? 'film', color: word(look, 'color'), ...(sign ? { sign: { look: sign, color: word(look, 'signColor') } } : {}), squares: zone.squares, air: ground.in === 'air' })
+    views.push({ look: word(look, 'like') ?? 'film', color: word(look, 'color'), ...(sign ? { sign: { look: sign, color: word(look, 'signColor') } } : {}), ...(ground.deep ? { feet: depthOf({ instance: instances[`${zone.id}/effect`]! }) } : {}), squares: zone.squares, air: ground.in === 'air' })
   }
   return { views: views.sort((a, b) => Number(a.air) - Number(b.air)).map(({ air: _, ...view }) => view), zones: rest }
 }

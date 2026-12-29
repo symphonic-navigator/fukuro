@@ -1,5 +1,5 @@
 // What a creature can do right now, and why the rest isn't possible. The interface and the AI both live from this.
-import { actionsOf, areaOf, castable, costOf, isLocked, maxTargets, rangeOf, spellFailure, targetProblem, type CastOption } from './actions.ts'
+import { actionsOf, areaOf, castable, costOf, isLocked, maxTargets, needProblem, rangeOf, spellFailure, targetProblem, type CastOption } from './actions.ts'
 import { spellbooks } from './build.ts'
 import * as combat from './combat.ts'
 import { atHand } from './containers.ts'
@@ -8,7 +8,7 @@ import { facesOf, goodFaces } from './faces.ts'
 import { chargesOf, deviceCost, deviceOf, deviceProblem, hurdleOf } from './devices.ts'
 import { chargeHurdle, COMMANDS, costProblem, moveSpeed, rushProblem, tripProblem } from './commands.ts'
 import { BROKEN, fixturesFor, operateProblem, pendingWork, smashChance, smashProblem, type Work } from './fixtures.ts'
-import { avoided, harmfulSquares } from './harm.ts'
+import { avoided, edgesAt, harmfulSquares } from './harm.ts'
 import type { Cost } from './schema.ts'
 import * as space from './space.ts'
 import type { AttackSlot, Point, Turn } from './state.ts'
@@ -125,7 +125,7 @@ export function optionsFor(w: World, actor: string): Options {
     const choosing = kind === 'creature' || kind === 'creatures' || action.shots !== undefined
     return {
       id, name: action.name, text: action.text ?? '', cost, uses, count: maxTargets(w, p), range: rangeOf(w, p),
-      problem: costProblem(w, actor, cost) ?? (uses !== null && uses < 1 ? 'no uses left' : null) ?? aidProblem(w, actor, action),
+      problem: costProblem(w, actor, cost) ?? (uses !== null && uses < 1 ? 'no uses left' : null) ?? needProblem(w, actor, action) ?? aidProblem(w, actor, action),
       kind: choosing ? 'creatures' : kind === 'self' || (kind === 'burst' && action.target.range === 0) ? 'self' : 'place',
       targets: choosing ? [actor, ...others].map((target) => ({ target, problem: targetProblem(w, p, target), chance: action.aid && aidNeed(w, action.aid, target) === null ? goodFaces(facesOf(previewAid(w, actor, action.aid, target).roll)) * 5 : null })) : [],
       toggled: action.toggle ? w.has(actor, action.toggle) : null,
@@ -194,7 +194,7 @@ function movement(w: World, actor: string, turn: Turn): Pick<Options, 'moves' | 
   const side = space.sideOf(w, actor)
   const shut = avoided(w, actor, bad)
   const wary = w.rule(actor, 'provokes-by-moving') ? threatened : new Set<string>()
-  const toMove = (r: space.Reached): MoveOption => ({ at: r.at, path: r.path, cost: r.cost, actions: Math.ceil(r.cost / speed), provokes: r.threats > 0, harmful: r.harm > 0 || (bad.size > 0 && space.squaresAt(m, r.at, side).some((s) => bad.has(space.keyOf(s)))) })
+  const toMove = (r: space.Reached): MoveOption => ({ at: r.at, path: r.path, cost: r.cost, actions: Math.ceil(r.cost / speed), provokes: r.threats > 0, harmful: r.harm > 0 || (bad.size > 0 && space.squaresAt(m, r.at, side).some((s) => bad.has(space.keyOf(s)))) || edgesAt(w, actor, r.at).length > 0 })
   const stops = (ways: Map<string, space.Reached>) => [...ways.values()].filter((r) => r.canStop && r.cost > 0).map(toMove)
   const { ways, quick } = speed <= 0 || actions === 0 ? { ways: new Map<string, space.Reached>(), quick: null } : space.waysOf(w, actor, speed * actions, wary, shut)
   const moves = stops(ways)
@@ -212,6 +212,7 @@ export function areaPreview(w: World, actor: string, actionId: string, casterLev
 
 function tooClose(w: World, actor: string, leaving: string[]): string | null {
   for (const id of leaving) {
+    if (combat.fight(w).positions[id]!.down) return `${w.name(id)} is down in a pit`
     const near = combat.escapeProblem(w, id)
     if (near) return `${w.name(near.by)} is too close${id === actor ? '' : ` to ${w.name(id)}`}: it takes ${near.feet} feet`
   }

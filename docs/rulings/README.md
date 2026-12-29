@@ -63,3 +63,12 @@ Where the rules are ambiguous, or where we chose to differ, one line says what w
 | Areas on the ground without a fight | They stay for as long as the spell says. Clouds and the like act on creatures only in a fight. Ground acts always, once in six seconds, and whatever holds or trips somebody then lets go after one round. | `packages/crpg/test/strike.test.ts`, `underfoot.test.ts` |
 | Keeping out of harm | Between fights heroes go around ground that would hurt one of them, and ask before they walk through. A game can switch it off with `careful: false`. | `packages/crpg/test/underfoot.test.ts` |
 | Harm on the way in a fight | A way leads around harmful ground if the movement is enough, otherwise it wants a second press. Whoever crosses a patch pays for it once. Enemies weigh what it does on average. | `packages/rules-data/test/through-harm.test.ts`, `packages/mind/test/ground.test.ts` |
+| Who falls into a pit | Whoever has half their squares over it and fits in. Too large, or the bottom is full: they stay up. There is no save for walking in on purpose or being pushed. | `packages/rules-data/test/pits.test.ts` |
+| The edge of a pit | The save at the end of a turn is for those who are up and beside it. Without a DC, as in a pit of a scene, the edge is safe. | `packages/rules-data/test/pits.test.ts` |
+| Climbing out | A quarter of the speed with each move action, all of it up or down the wall. Whoever is prone stands up first. A speed for climbing takes 10 on every check. | `packages/rules-data/test/pits.test.ts` |
+| Holding on | Damage makes a climber check again. The pit's own damage does not: otherwise nobody would ever leave the spiked one. | `packages/rules-data/test/pits.test.ts` |
+| A soft bottom | The fall counts as 10 feet less, and what is left hurts. | `packages/rules-data/test/pits.test.ts` |
+| Acid and gear | The acid of a pit hurts creatures, not what they carry. | `packages/rules-data/test/pits.test.ts` |
+| Pits and other ground | Nothing is poured over a pit, and no second pit opens in it. Nobody charges across one. | `packages/rules-data/test/pits.test.ts` |
+| Looking into a pit | A deep one hides those inside from everybody further away than 10 feet. | `packages/rules-data/test/pits.test.ts` |
+| The end of a pit, or of the fight | Everybody comes up beside it, the dead as well. After the fight they are helped out, without checks. | `packages/rules-data/test/pits.test.ts` |

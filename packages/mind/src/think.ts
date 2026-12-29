@@ -2,7 +2,7 @@
 // throws out nonsense, and draws: first what to do, then from where. An intention holds until something happens.
 import { avoided, BAG, bestOffer, atPeace, canReach, chargePath, copyState, isNextTo, isWonOver, keeperOf, look, mainWeapon, nextState, operateProblem, optionsFor, smashProblem, whyNot, profile, setsOf, space, weaponsOf, type AnyCommand, type Content, type Feature, type GameEvent, type GameState, type Options, type Point, type Question, type World } from '@fukuro/rules'
 import type { Dials } from './dials.ts'
-import { aims, attackWorth, dangerMap, isCast, merit, outputOf, placeWorth, tollOf, useProblem, useWorth, type Danger, type Deed, type Judge } from './judge.ts'
+import { aims, attackWorth, dangerMap, getsLoose, isCast, looseWorth, merit, outputOf, placeWorth, tollOf, useProblem, useWorth, type Danger, type Deed, type Judge } from './judge.ts'
 import { compelled, intentOf, ofOwnWill, type Grip } from './compelled.ts'
 import { atPost, thingDeeds, thingFits, thingWorth, toPost, wayOut } from './places.ts'
 import { EARSHOT, imagine, learn, perceive, usual, type Guess } from './perceive.ts'
@@ -54,8 +54,8 @@ function deedsOf(j: Judge, o: Options, fresh: boolean): Deed[] {
   }
   if (standard && !fresh) for (const { target, problem } of o.charge) if (problem === null && foes.includes(target)) deed({ kind: 'charge', key: `strike ${target}`, label: 'Charge', target, weapon: mainWeapon(w, me), takes: 'full', range: null })
   // Tearing loose is worth something to whoever wants to get somewhere.
-  const free = o.actions.find((a) => a.problem === null && w.content.action(a.id).handler === 'break-free')
-  if (free) deed({ kind: 'use', key: free.id, label: free.name, option: free, aim: {}, takes: 'standard', range: null })
+  const free = o.actions.find((a) => a.problem === null && getsLoose(w.content.action(a.id)))
+  if (free) deed({ kind: 'use', key: free.id, label: free.name, option: free, aim: {}, takes: free.cost === 'move' ? 'less' : 'standard', range: null })
   for (const option of [...o.spells, ...o.actions.filter((a) => a !== free).filter((a) => a.toggled === null && a.cost !== 'free')]) {
     if (option.problem !== null || option.cost === 'immediate') continue
     if (!dials.tricks && w.content.action(isCast(option) ? option.spell : option.id).tags.includes('nasty')) continue
@@ -87,7 +87,7 @@ function worthOf(j: Judge, deed: Deed, roughly = false): { points: number; becau
   const { w, me } = j
   if (deed.kind === 'attack' || deed.kind === 'full-attack' || deed.kind === 'charge') return attackWorth(j, deed)
   if (deed.kind === 'operate' || deed.kind === 'smash') return thingWorth(j, deed, roughly)
-  if (deed.kind === 'use' && w.content.action(deed.option!.id).handler === 'break-free') return { points: 0.3, because: [{ why: 'stuck', points: 0.3 }] }
+  if (deed.kind === 'use' && getsLoose(w.content.action(deed.option!.id))) { const points = looseWorth(j); return { points, because: [{ why: 'stuck', points }] } }
   if (deed.kind === 'cast' || deed.kind === 'use') return useWorth(j, { option: deed.option!, aim: deed.aim! }, roughly)
   if (deed.kind === 'item') {
     const missing = w.stat(me, 'hp').total - w.hp(me)

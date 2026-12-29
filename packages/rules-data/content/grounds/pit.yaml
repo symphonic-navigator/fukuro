@@ -1,0 +1,11 @@
+id: ground.pit
+name: Pit
+text: A hole with steep walls. Whoever comes over it falls in, and has to climb out again. Its edges are not to be trusted.
+deep:
+  feet: "min(10 * floor(state.casterLevel / 2), 30)"
+  climb: { skill: skill.climb, dc: 25 }
+  save: state.dc
+  edge: 2
+gives: feature.in-a-pit
+glyph: pit
+look: { like: pit, color: "#8a6f52" }

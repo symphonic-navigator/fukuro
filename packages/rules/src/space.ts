@@ -70,7 +70,8 @@ function boardOf(m: BattleMap): Board {
 }
 export const wallsOf = (m: BattleMap): Set<string> => boardOf(m).walls
 export const obstaclesOf = (m: BattleMap): Set<string> => boardOf(m).obstacles
-export const heightOf = (m: BattleMap, p: Point): number => m.heights?.[keyOf(p)] ?? 0
+/** Whoever is down in a pit is so many feet lower. */
+export const heightOf = (m: BattleMap, p: Point): number => (m.heights?.[keyOf(p)] ?? 0) - (p.down?.feet ?? 0)
 const topOf = (m: BattleMap, k: string): number => m.tops?.[k] ?? (m.heights?.[k] ?? 0) + 10
 
 const inside = (m: BattleMap, x: number, y: number): boolean => {
@@ -85,6 +86,8 @@ export function isFloor(m: BattleMap, p: Point): boolean {
   const k = keyOf(p)
   return inside(m, p.x, p.y) && !board.walls.has(k) && (p.layer === 0 ? !board.holes.has(k) : m.heights?.[k] !== undefined)
 }
+/** The same place at the rim, for whoever is down in a pit. */
+export const surface = ({ x, y, layer }: Point): Point => ({ x, y, layer })
 export const isOpen = (m: BattleMap, p: Point): boolean => isFloor(m, p) && !boardOf(m).obstacles.has(keyOf(p))
 export const isTight = (m: BattleMap, p: Point): boolean => boardOf(m).tight.has(keyOf(p))
 /** All floors above each other on a square, the lowest layer first. */
@@ -129,6 +132,8 @@ function footprint(m: BattleMap, at: Point, side: number, open: (m: BattleMap, p
   return squares
 }
 export function squaresAt(m: BattleMap, at: Point, side: number): Point[] {
+  const { down } = at
+  if (down) return squaresAt(m, surface(at), side).map((p) => ({ ...p, down }))
   const found = side > 1 && !boardOf(m).flat ? footprint(m, at, side, isFloor) : null
   if (found) return found
   const squares: Point[] = []
@@ -155,14 +160,15 @@ export const isSqueezing = (w: World, id: string): boolean => boardOf(map(w)).ti
 // ---- distance ----
 
 /** Full steps of 5 feet between the heights of two squares. */
-const rise = (m: BattleMap, p: Point, q: Point): number => (m.heights ? Math.floor(Math.abs(heightOf(m, p) - heightOf(m, q)) / FEET + 1e-6) : 0)
+const rise = (m: BattleMap, p: Point, q: Point): number => (m.heights || p.down || q.down ? Math.floor(Math.abs(heightOf(m, p) - heightOf(m, q)) / FEET + 1e-6) : 0)
 /** Up and down counts like one more direction, with diagonals as on the map. */
 const slanted = (flat: number, steps: number): number => (steps === 0 ? flat : gridDistance(flat / FEET, steps))
 /** So many feet higher than somebody else, and one strikes down at them. */
 const HIGHER = 1.5
 export const isAbove = (w: World, id: string, other: string): boolean => {
   const { map: m, positions } = w.state.encounter!
-  return m.heights !== undefined && heightOf(m, positions[id]!) - heightOf(m, positions[other]!) >= HIGHER
+  const [p, q] = [positions[id]!, positions[other]!]
+  return (m.heights !== undefined || p.down !== undefined || q.down !== undefined) && heightOf(m, p) - heightOf(m, q) >= HIGHER
 }
 /** Closest distance between two groups of squares; neighbours are 5 feet apart. */
 export function distanceOf(m: BattleMap, a: Point[], b: Point[]): number {
@@ -237,8 +243,21 @@ function lineBlocked(ax: number, ay: number, bx: number, by: number, blocked: Se
 }
 const corners = (p: Point): [number, number][] => [[p.x, p.y], [p.x + 1, p.y], [p.x, p.y + 1], [p.x + 1, p.y + 1]]
 
+/** Deeper than this nobody looks into a pit from afar. */
+const SHALLOW = 5
+/** From so many feet away one still looks down to the bottom. */
+const LOOKS_DOWN = 10
+/** What the walls of a pit do to a line. Null: it is as if everybody stood on the floor. */
+function throughPit(from: Point[], to: Point[]): 0 | 2 | null {
+  const [a, b] = [from[0]?.down, to[0]?.down]
+  if (!a && !b) return null
+  if (a && b) return a.in === b.in ? 0 : 2
+  if ((a ?? b)!.feet <= SHALLOW) return null
+  return from.some((p) => to.some((q) => gridDistance(p.x - q.x, p.y - q.y) <= LOOKS_DOWN)) ? null : 2
+}
 /** 0: open, 1: cover, 2: nothing can pass. The attacker picks the best corner. */
 export function coverBetween(m: BattleMap, from: Point[], to: Point[], softer: Set<string> = new Set()): 0 | 1 | 2 {
+  if (from[0]?.down || to[0]?.down) return throughPit(from, to) ?? coverBetween(m, from.map(surface), to.map(surface), softer)
   const { flat, walls } = boardOf(m)
   if (!flat) return coverAbove(m, from, to, softer)
   if (walls.size === 0 && softer.size === 0) return 0
@@ -358,15 +377,33 @@ export function occupants(w: World, square: Point, except?: string): string[] {
 export function fits(w: World, id: string, at: Point): boolean {
   return room(map(w), at, sideOf(w, id))?.every((p) => occupants(w, p, id).length === 0) ?? false
 }
-/** Nearest free place, for figures walking to their squares and for summoned creatures. */
-export function nearestFree(w: World, id: string, at: Point, maxDistance = Infinity): Point | null {
+/** Every square over a pit, with the zone that is the pit. */
+export function pits(w: World): Map<string, string> {
+  const found = new Map<string, string>()
+  for (const { id, squares } of Object.values(w.state.zones)) {
+    const kind = w.state.instances[`${id}/effect`]?.feature
+    if (kind?.startsWith('ground.') && w.content.ground(kind).deep) for (const square of squares) found.set(square, id)
+  }
+  return found
+}
+/** Nearest free place, for figures walking to their squares and for summoned creatures. Nobody is put over a pit, as long as there is anything else. */
+export function nearestFree(w: World, id: string, around: Point, maxDistance = Infinity): Point | null {
+  const at = surface(around)
+  const open = pits(w)
+  if (open.size > 0 && !w.rule(id, 'flies')) {
+    const beside = nearest(w, id, at, maxDistance, (p) => !squaresAt(map(w), p, sideOf(w, id)).some((s) => open.has(keyOf(s))))
+    if (beside) return beside
+  }
+  return nearest(w, id, at, maxDistance, () => true)
+}
+function nearest(w: World, id: string, at: Point, maxDistance: number, good: (p: Point) => boolean): Point | null {
   const m = map(w)
   const { flat, walls } = boardOf(m)
   const queue = [at]
   const seen = new Set([keyOf(at)])
   while (queue.length > 0) {
     const p = queue.shift()!
-    if (fits(w, id, p)) return p
+    if (good(p) && fits(w, id, p)) return p
     for (const [dx, dy] of NEIGHBOURS) {
       const next = flat ? { x: p.x + dx, y: p.y + dy, layer: p.layer } : stepFrom(m, p, dx, dy, isFloor)
       if (!next) continue
@@ -379,7 +416,7 @@ export function nearestFree(w: World, id: string, at: Point, maxDistance = Infin
   if (flat) return null
   // On an island: whatever is closest, wherever it is.
   const far = (p: Point) => slanted(gridDistance(p.x - at.x, p.y - at.y), rise(m, p, at))
-  return [...allFloors(m)].filter((p) => far(p) <= maxDistance).sort((a, b) => far(a) - far(b)).find((p) => fits(w, id, p)) ?? null
+  return [...allFloors(m)].filter((p) => far(p) <= maxDistance).sort((a, b) => far(a) - far(b)).find((p) => good(p) && fits(w, id, p)) ?? null
 }
 
 /** The reach a creature threatens with: [from, to] in feet, or null if it threatens nothing. */
@@ -479,6 +516,8 @@ function search(w: World, id: string, feet: number, threatened: ReadonlySet<stri
   const m = map(w)
   const start = w.state.encounter!.positions[id]!
   const side = sideOf(w, id)
+  if (start.down) return new Map([[keyOf(start), { at: surface(start), cost: 0, path: [], threats: 0, harm: 0, canStop: true }]])
+  const flies = Boolean(w.rule(id, 'flies'))
   const difficult = w.rule(id, 'ignores-difficult-terrain') ? new Set<string>() : difficultSquares(w)
   const free = freeSquares(w, id)
   const enemies = new Set<string>()
@@ -487,7 +526,8 @@ function search(w: World, id: string, feet: number, threatened: ReadonlySet<stri
     if (other === id || w.creature(other).dead) continue
     for (const p of squaresOf(w, other)) {
       taken.add(keyOf(p))
-      if (!w.isAlly(other, id) && !w.rule(other, 'helpless')) enemies.add(keyOf(p))
+      // Nobody walks over the heads of those in a pit, and whoever flies does not mind them.
+      if (p.down ? !flies : !w.isAlly(other, id) && !w.rule(other, 'helpless')) enemies.add(keyOf(p))
     }
   }
   interface Step { node: Node; cost: number; odd: 0 | 1; threats: number; harm: number; from: Step | null; order: number }
@@ -584,6 +624,9 @@ class Heap<T> {
 export function pathCost(w: World, id: string, path: Point[]): number | null {
   const m = map(w)
   const side = sideOf(w, id)
+  if (w.state.encounter!.positions[id]!.down) return null
+  const flies = Boolean(w.rule(id, 'flies'))
+  const passes = (other: string): boolean => (w.state.encounter!.positions[other]!.down ? flies : w.isAlly(other, id) || Boolean(w.rule(other, 'helpless')))
   const difficult = w.rule(id, 'ignores-difficult-terrain') ? new Set<string>() : difficultSquares(w)
   const free = freeSquares(w, id)
   let at = nodeAt(m, w.state.encounter!.positions[id]!, side)
@@ -591,7 +634,7 @@ export function pathCost(w: World, id: string, path: Point[]): number | null {
   let diagonals = 0
   for (const next of path) {
     const exit = exitsOf(m, at, side).find((e) => e.to.key === keyOf(next))
-    if (!exit || !exit.to.squares.every((p) => occupants(w, p, id).every((o) => w.isAlly(o, id) || w.rule(o, 'helpless')))) return null
+    if (!exit || !exit.to.squares.every((p) => occupants(w, p, id).every(passes))) return null
     cost += exit.cost ?? stepCost(exit.to, exit.up, difficult, exit.diagonal && diagonals++ % 2 === 1, free)
     at = exit.to
   }
@@ -603,6 +646,7 @@ export function pathCost(w: World, id: string, path: Point[]): number | null {
  * it goes over an edge. A wall or another creature stops it.
  */
 export function pushPath(w: World, id: string, by: string, squares: number): { path: Point[]; falls: { to: Point; feet: number } | null } {
+  if (w.state.encounter!.positions[id]!.down) return { path: [], falls: null }
   const m = map(w)
   const side = sideOf(w, id)
   const middle = (who: string): [number, number] => { const { x, y } = w.state.encounter!.positions[who]!; const half = sideOf(w, who) / 2; return [x + half, y + half] }
@@ -650,6 +694,17 @@ export function burst(m: BattleMap, corner: Point, radius: number): Point[] {
   }
   return squares
 }
+/** Does a burst up here also reach somebody down in a pit? As far as its radius goes, and only where one can look down from its middle. */
+export function burstReachesDown(m: BattleMap, corner: Point, radius: number, own: Point[]): boolean {
+  const height = heightOf(m, around(corner).find((p) => isFloor(m, p)) ?? surface(corner))
+  return own.some((p) => {
+    const [dx, dy] = [p.x - corner.x, p.y - corner.y]
+    const far = gridDistance(dx >= 0 ? dx + 1 : -dx, dy >= 0 ? dy + 1 : -dy)
+    return (p.down!.feet <= SHALLOW || far <= LOOKS_DOWN) && slanted(far, Math.floor(Math.abs(heightOf(m, p) - height) / FEET + 1e-6)) <= radius
+  })
+}
+/** Cones and lines run along the floor: they reach whoever hangs just below the rim, or whoever is in the same pit. */
+export const levelWith = (from: Point | undefined, to: Point | undefined): boolean => (from?.down ? from.down.in === to?.down?.in : !to?.down || to.down.feet <= SHALLOW)
 /** The four squares that meet in a corner. */
 export const around = (corner: Point): Point[] => [[-1, -1], [0, -1], [-1, 0], [0, 0]].map(([dx, dy]) => ({ x: corner.x + dx!, y: corner.y + dy!, layer: corner.layer }))
 function openFrom(m: BattleMap, corner: Point, height: number, to: Point): boolean {
@@ -666,7 +721,7 @@ export function burstFrom(m: BattleMap, own: Point[], radius: number): Point[] {
 /** A quarter circle from the edge of the caster's space towards `at`, in one of eight directions. */
 export function cone(w: World, id: string, at: Point, length: number): Point[] {
   const m = map(w)
-  const own = squaresOf(w, id)
+  const own = squaresOf(w, id).map(surface)
   const side = sideOf(w, id)
   const from = own[0]!
   const center = { x: from.x + side / 2, y: from.y + side / 2 }
@@ -687,7 +742,7 @@ export function cone(w: World, id: string, at: Point, length: number): Point[] {
 }
 export function line(w: World, id: string, at: Point, length: number): Point[] {
   const m = map(w)
-  const own = squaresOf(w, id)
+  const own = squaresOf(w, id).map(surface)
   const side = sideOf(w, id)
   const sx = own[0]!.x + side / 2
   const sy = own[0]!.y + side / 2
