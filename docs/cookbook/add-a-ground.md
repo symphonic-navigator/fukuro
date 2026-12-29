@@ -10,6 +10,7 @@ A ground is content. The rules keep where it lies, tell it who comes and goes, l
 |---|---|
 | `content/grounds/<name>.yaml` | The ground. `pnpm new ground "Name"` writes one |
 | `content/spells/<name>.yaml` or any other action | `pours: ground.<name>` puts it down |
+| `scenes/<name>.yaml` | `ground:` for what lies there from the beginning |
 | `scripts/<name>.ts` | Only if no [handler](../authoring/reference.md#handlers-for-moments) does what you want |
 
 ## Steps
@@ -49,7 +50,7 @@ A ground is content. The rules keep where it lies, tell it who comes and goes, l
    | `spreads` | Once a round it touches what lies beside it, if that would go on burning |
    | `gives` | A feature for whoever stands there, for as long as they do: armor class, miss chance, anything a feature can |
    | `on` | Listeners, as in a feature. The bearer is whoever stands there |
-   | `avoid` | `true`: enemies walk around it |
+   | `avoid` | Rarely needed: the engine finds out by itself for whom it is bad. `true`: everybody goes around it, such as ground with a price that is no wound. `false`: nobody does |
    | `state`, `each` | How its memory begins: its own, and the one it has of each |
 
 3. Bring it into the world. An action pours it out. Without a duration it lasts as long as the ground says.
@@ -61,6 +62,15 @@ A ground is content. The rules keep where it lies, tell it who comes and goes, l
    ```
 
    Pouring is more than putting it there. If the new one `touches` with something the old one answers to, the old one answers: water on fire turns to steam. Otherwise the new one answers to the old: straw thrown on a fire burns.
+
+   A scene can have some from the beginning. `at` is the middle and `size` how wide and deep, or `squares` names single ones. `stays` is for a fire that is fed from somewhere and never burns out.
+
+   ```yaml
+   # scenes/<name>.yaml
+   ground:
+     - { ground: ground.oil, at: [8, 5], size: [4, 3], round: true }
+     - { ground: ground.fire, squares: ["12,4", "12,5"], stays: true }
+   ```
 
 4. Spells need nothing. Whatever does damage in an area touches the ground there with each of its kinds of damage, and whatever strikes one creature touches what it stands on.
 
@@ -120,5 +130,6 @@ Then fight in the Studio: pour it out, walk through it, throw a Fireball at it.
 - Damage that a ground does has the tag `ground` and touches nothing. Without the tag your own damage would set fire to the ground it comes from.
 - Nobody may have made it. `source` is `null` in the moments then. `ctx.self` is always there for `ground.felt`, `ground.left` and `ground.gone`; at `ground.touched` it is whoever touches it.
 - `gives` may not take over anybody. Apply such a feature at `ground.felt`.
-- Ground ends with the fight. Outside of fights there is none yet.
+- Between fights a round has six seconds. Ground burns on after a fight, and heroes keep off what would hurt them: [keep-heroes-out-of-harm.md](keep-heroes-out-of-harm.md).
+- Whatever holds or trips somebody outside of a fight lets go of them after one round.
 - A game without a ground of the engine: `without: [ground.ice]`. Water that would have frozen has to be told: `change: ground.water` with `touched: { cold: null }`.

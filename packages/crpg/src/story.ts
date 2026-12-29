@@ -53,7 +53,7 @@ export function houseRulesOf(definitions: readonly { data: unknown }[]): HouseRu
 }
 /** The settings of a story, as those who walk and fight ask for them. */
 export const runSettingsOf = (s: Settings): RunSettings => ({
-  sight: s.sight, backs: s.backs, ...s.noise, ambush: s.ambush, calm: s.calm, leftBehind: s['left-behind'], heroesKillable: s['heroes-killable'], held: s.held, rest: s.rest, swap: s.swap,
+  sight: s.sight, backs: s.backs, ...s.noise, ambush: s.ambush, calm: s.calm, leftBehind: s['left-behind'], heroesKillable: s['heroes-killable'], held: s.held, careful: s.careful, rest: s.rest, swap: s.swap,
   reading: s['mind-reading'], places: s['show-places'], together: s['shared-initiative'], breakage: s.breakage, party: s['party-size'] === 'any' ? null : s['party-size'],
   prepare: { open: s.preparations.open, time: s.preparations['takes-time'], nights: s.preparations['after-a-night'], long: s.preparations['until-night'] },
 })

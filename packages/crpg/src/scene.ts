@@ -130,6 +130,22 @@ export type SceneLandmark = z.infer<typeof SceneLandmarkSchema>
 /** What the player's map shows from the beginning: how the land lies, or only what they have seen. */
 export const MAPS = ['known', 'explored'] as const
 
+export const SceneGroundSchema = z.strictObject({
+  /** Such as "ground.oil". */
+  ground: z.string().regex(/^ground\./),
+  /** The middle, and how wide and deep: every square whose middle lies in it. */
+  at: Where.optional(),
+  size: Where.optional(),
+  turn: z.number().default(0),
+  round: z.boolean().default(false),
+  height: Height,
+  /** Single squares, as "x,y", or "x,y,layer" on another floor. */
+  squares: z.array(z.string().regex(/^\d+,\d+(,\d+)?$/)).default([]),
+  /** It never runs out by itself, such as a fire that is fed from somewhere. */
+  stays: z.boolean().default(false),
+})
+export type SceneGround = z.infer<typeof SceneGroundSchema>
+
 /** Where the party can rest or choose who comes along, if the scene asks for a camp. */
 export const SceneCampSchema = z.strictObject({
   key: z.string(),
@@ -384,6 +400,8 @@ export const SceneSchema = z.strictObject({
   props: z.array(z.strictObject({ /** Only for things that something else in the scene names, such as a chair on which somebody sits. */ key: z.string().min(1).optional(), asset: z.string(), at: Where, height: Height, turn: z.number().default(0), scale: z.number().min(0.2).max(5).default(1) })).default([]),
   /** Rough ground, as "x,y". */
   difficult: z.array(z.string().regex(/^\d+,\d+$/)).default([]),
+  /** What lies or hangs on the ground when the party comes here for the first time: `at` and `size` in squares, or `squares` as "x,y". */
+  ground: z.array(SceneGroundSchema).default([]),
   creatures: z.array(SceneCreatureSchema).default([]),
   secrets: z.array(SceneSecretSchema).default([]),
   spots: z.array(SceneSpotSchema).default([]),

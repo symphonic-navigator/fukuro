@@ -5,10 +5,11 @@ import { layerSecrets, standIn } from './ground.ts'
 import { goAndSee, isHidden, keepWatch, lightOf, settingsOf, unawareOf } from './meet.ts'
 import { countFight } from './experience.ts'
 import { direct, expected, type Said } from './direct.ts'
-import { fixturesOf, squaresWith, thingsAfter } from './fixtures.ts'
+import { fixturesOf, squaresWith, squareUnder, thingsAfter } from './fixtures.ts'
 import { layLoot, letGo } from './loot.ts'
 import { freeAll, helpUp, isLost, leaveParty, staysHome, withPets } from './party.ts'
 import { BEATS_PER_ROUND, PACE } from './beats.ts'
+import { shutFor } from './underfoot.ts'
 import { Draft, freePlace, marching, placeOfSquare, sideOf, walkerOf, type Brawl, type RunDeps, type RunEvent } from './run.ts'
 import { enmities, fellows, fightSide, HEROES, isFoe, isOurs, joins } from './sides.ts'
 import { withLost, type StoryWorld } from './story.ts'
@@ -35,16 +36,7 @@ const now = (world: StoryWorld) => ({ objects: world.objects })
 export function squaresNow(world: StoryWorld, deps: RunDeps, fighting: readonly string[]): { map: BattleMap; squareFor(id: string): Point | null; squareOf: Squares['squareOf'] } {
   const { ground, content } = deps
   const { map, squareOf, spots } = squaresWith(ground, world.objects)
-  const squareFor = (id: string): Point | null => {
-    const at = world.places[id]
-    if (!at) return null
-    const side = sideOf(world.game, content, id)
-    const square = squareOf(at)
-    if (!square || side <= 1) return square
-    // Large creatures are named after their first square.
-    const corner = { x: Math.max(0, Math.round(at.x - side / 2)), y: Math.max(0, Math.round(at.y - side / 2)) }
-    return { ...corner, layer: squareOf({ x: corner.x + 0.5, y: corner.y + 0.5, layer: at.layer })?.layer ?? square.layer }
-  }
+  const squareFor = (id: string): Point | null => { const at = world.places[id]; return at ? squareUnder(squareOf, at, sideOf(world.game, content, id)) : null }
   const standing = visible(world).filter((id) => !fighting.includes(id) && !world.game.creatures[id]!.dead && !isHidden(world, deps, id)).flatMap((id) => { const at = squareFor(id); return at ? [keyOf(at)] : [] })
   const lighting = lightOf(world, deps)
   const [dim, dark]: [string[], string[]] = [[], []]
@@ -234,8 +226,8 @@ function worldsRound(before: StoryWorld, fought: GameState, deps: RunDeps): { wo
       if (closeTo(world, deps, id, fighters)) { arrived.push(id); delete world.walks[id]; continue }
       if (!world.walks[id] && beat % 20 === 0) {
         const goals = fighters.map((f) => world.places[f]!).sort((a, b) => Math.hypot(a.x - world.places[id]!.x, a.y - world.places[id]!.y) - Math.hypot(b.x - world.places[id]!.x, b.y - world.places[id]!.y))
-        const way = findWay(ground, world.places[id]!, freePlace(world, deps, id, goals[0]!), now(world), walkerOf(fought, content, id))
-        if (way) world.walks[id] = { way, spent: 0 }
+        const way = findWay(ground, world.places[id]!, freePlace(world, deps, id, goals[0]!), { ...now(world), effects: shutFor(world, deps, [id]) }, walkerOf(fought, content, id))
+        if (way && !way.through) world.walks[id] = { way, spent: 0 }
       }
       if (world.walks[id]) draft.walkOn(id, PACE, [])
     }
@@ -285,8 +277,9 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
     if (leftBehind === 'captured') for (const id of left) leaveParty(w, id)
     for (const [id, side] of Object.entries(brawl?.sides ?? {})) if (w.state.creatures[id] && !party.includes(id) && !isLost(w.state, id)) w.creature(id).side = side
     w.state.pending = null
-    w.state.zones = {}
-    for (const instance of Object.values(w.state.instances)) if (instance.bearer.kind === 'zone') delete w.state.instances[instance.id]
+    // What lies on the ground stays. The rest was there for the fight.
+    for (const { id } of Object.values(w.state.zones)) if (!w.state.instances[`${id}/effect`]?.feature.startsWith('ground.')) delete w.state.zones[id]
+    for (const instance of Object.values(w.state.instances)) if (instance.bearer.kind === 'zone' && !w.state.zones[instance.bearer.id]) delete w.state.instances[instance.id]
     w.touch()
   })
   const counted: StoryWorld = countFight(fought, layLoot(before, fought, { ...before, game: state, places, walks: {}, march: { ...before.march, trail: [] }, notices: {}, errands: {}, rolls: {}, sneaking: [], brawl: null, watched: state.clock * BEATS_PER_ROUND, beat: 0 }, deps), deps)

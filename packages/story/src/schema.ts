@@ -446,6 +446,8 @@ export const SettingsSchema = z.strictObject({
   'npcs-killable': z.boolean().default(true),
   /** For the game: whether a fight can kill somebody of the party. Otherwise they get up after it with an injury, and only the story lets them die. */
   'heroes-killable': z.boolean().default(true),
+  /** For the game: whether people go around ground that would hurt them, and stop in front of it if there is no way around, until the player sends them through. */
+  careful: z.boolean().default(true),
   /** For the game: sleep, paralysis, webs and whatever else holds somebody of the party ends with the fight, or runs on until its time is over. What takes away their will, such as fear or charm, always ends with it. */
   held: z.enum(['end', 'run-on']).default('run-on'),
   /** Options whose condition is not met: hidden, grey, or grey with the reason. */

@@ -22,6 +22,7 @@ Use this to say once, for a whole game, how strict or mild it is: whether fights
      heroes-killable: false      # only the story lets heroes die
      held: end                   # sleep and webs are over when the fight is
      party-size: any             # everybody comes along
+     careful: false              # nobody goes around fire by themselves
      noise: { sneaking: 20 }     # the other distances stay as they are
      preparations: { open: true } # one press casts all lasting spells
    ```

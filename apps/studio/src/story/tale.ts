@@ -4,7 +4,7 @@ import {
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
   deedAim, deedProblem, doDeed, doStrike, isStrike, throwsOf, type Ability,
-  runSettingsOf,
+  runSettingsOf, standsInHarm, type Peril,
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
@@ -72,6 +72,10 @@ export type Aim =
   | { do: 'aid'; id: string }
   | { do: 'nothing'; id: string; because: string }
 type World = StoryWorld
+/** Seconds a question has to be there before a press counts as its answer. */
+const READING = 0.4
+/** Is it the same goal once more? On the ground nobody hits the same spot twice. */
+const sameAim = (a: Aim, b: Aim) => (a.do === 'walk' && b.do === 'walk' ? a.to.layer === b.to.layer && Math.hypot(a.to.x - b.to.x, a.to.y - b.to.y) < 1 : JSON.stringify(a) === JSON.stringify(b))
 /** What a natural 1 and a natural 20 mean for the die: only where the author gave them an outcome of their own they are more than numbers. */
 const extremes = (check: CheckDef | undefined): Pick<Roll, 'one' | 'twenty' | 'threat'> => {
   const twenty = check?.['critical-success'] !== undefined
@@ -201,6 +205,12 @@ export class Tale {
   leaving = false
   /** What can be done with the thing one stands at, if it is more than one. */
   offer: { object: SceneObject; uses: Use[] } | null = null
+  /** There is no way around something bad: they stand before it until the player says so. `aim`: where they were sent; null while the stick leads. `for`: seconds it has been there. */
+  hurdle: { who: string; led: string | null; perils: Peril[]; aim: Aim | null; for: number } | null = null
+  /** What the player has turned to, for the second press. */
+  #turned: Aim | null = null
+  /** The player has said yes: this way, or as long as the stick leads. `in`: the leader has been in it by now. */
+  #braves: { in: boolean; stick?: true } | null = null
   #o: TaleOptions
   #count = 0
   /** Entries of the log whose dice have fallen. */
@@ -756,6 +766,14 @@ export class Tale {
     if (aim.do === 'attack' && this.armed && this.leader) this.did?.(this.leader, { kind: 'attack', hand: 'main-hand', thrown: false })
     this.armed = false
     this.offer = null
+    const { hurdle } = this
+    if (hurdle?.aim && sameAim(hurdle.aim, aim)) {
+      // The second half of a double click has read nothing yet.
+      if (hurdle.for < READING) return
+      this.#braves = { in: false }
+    } else this.#braves = null
+    this.hurdle = null
+    this.#turned = aim
     const { ground } = this.deps
     const placeOf = (at: Point2) => ground.locate(at.x, at.y, at.height ?? 0) ?? { x: at.x, y: at.y, layer: 0 }
     if (aim.do === 'walk') return void (await this.#walk(aim.to))
@@ -1029,7 +1047,16 @@ export class Tale {
     this.#openGoods({ kind: 'shop', merchant, by, waited })
     return true
   }
-  decline(): void { this.offer = null; this.#o.changed() }
+  decline(): void { this.offer = null; this.hurdle = null; this.#o.changed() }
+  /** Through what hurts, after they have been asked. */
+  async goThrough(): Promise<void> {
+    const { hurdle } = this
+    if (!hurdle || !this.roaming || hurdle.for < READING) return
+    if (hurdle.aim) return this.turnTo(hurdle.aim)
+    this.hurdle = null
+    this.#braves = { in: false, stick: true }
+    this.#o.changed()
+  }
   /** Somebody stays where they are while the others go on, or comes along again. */
   stay(who: string, on: boolean): void { this.#order({ do: 'stay', who, on }); this.#o.changed() }
   /** They wait in another scene. */
@@ -1068,7 +1095,12 @@ export class Tale {
   /** Walks by hand, in a direction on the ground, until told otherwise. */
   steer(direction: [number, number] | null): void {
     if (direction && !this.roaming) return
-    if (direction && !this.#steering) { this.#arrive(false); this.offer = null }
+    if (direction && !this.#steering) {
+      this.#arrive(false)
+      this.offer = null
+      if (this.hurdle?.aim) this.hurdle = null
+      if (!this.#braves?.stick) this.#braves = null
+    }
     if (direction) this.#walks++
     this.#steering = direction
   }
@@ -1080,9 +1112,9 @@ export class Tale {
     if (!who) return false
     this.#sync()
     if (object && inReach(this.game.world, who, object)) return true
-    const order = { do: 'go', who, to, near } as const
+    const order = { do: 'go', who, to, near, through: this.#braves !== null } as const
     if (this.#isFar(order) && !(await this.#lookAhead(order, walk))) return false
-    if (!this.#order(order)) return false
+    if (!this.#order(order) || this.hurdle) return false
     if (!this.game.world.walks[who]) return true
     this.#o.changed()
     return new Promise((resolve) => { this.#journey = { who, done: resolve } })
@@ -1148,6 +1180,8 @@ export class Tale {
       this.#calm = this.game
       return void this.#fight([noticed.by], noticed.ambush ? { first: noticed.by, unaware: this.#active() } : {})
     }
+    const stopped = events.find((e) => e.type === 'stopped')
+    if (stopped) this.#stopBefore(stopped.who, stopped.perils)
     const looks = events.find((e) => e.type === 'looks')
     if (looks) this.#openGoods({ kind: 'containers', name: this.#nameOfContainer(looks.container), ids: [looks.container], ...(note === undefined ? {} : { note }) })
     const { who } = this.#journey ?? {}
@@ -1158,6 +1192,33 @@ export class Tale {
     // The story counts what the party had before, so that it knows what is gone.
     if (heard.length > 0 || spent.length > 0) void this.#report(heard, world, { spent, before, ...(passed.length > 0 ? { by: characterOf(world, passed[0]!.who), says: passed.flatMap((e) => this.scene.triggers.find((it) => it.key === e.trigger)?.says ?? []) } : {}) })
     else if (news) this.#o.changed()
+  }
+  /** They have come up to something bad. Nobody has arrived, so nothing happens that waited for it. */
+  #stopBefore(who: string, perils: Peril[]): void {
+    const aim = this.#steering ? null : this.#turned
+    const asked = this.hurdle
+    this.hurdle = { who, led: this.leader, perils, aim, for: asked && asked.aim === aim ? asked.for : 0 }
+    if (this.#journey?.who === who) {
+      const { done } = this.#journey
+      this.#journey = null
+      done(false)
+    }
+    if (!asked) this.#o.changed()
+  }
+  /** The question goes away with what it is about: the fire is out, or the stick leads elsewhere. */
+  #mindHurdle(before: Place | undefined): void {
+    const { hurdle, leader } = this
+    if (this.#braves && this.#steering && leader) {
+      const inside = standsInHarm(this.game.world, this.deps, leader)
+      if (this.#braves.in && !inside) this.#braves = null
+      else if (inside) this.#braves.in = true
+    }
+    if (!hurdle) return
+    const now = leader && this.places[leader]
+    const away = hurdle.aim === null && now && before && Math.hypot(now.x - before.x, now.y - before.y) > 0.05
+    if (!away && this.leader === hurdle.led && hurdle.perils.some((p) => this.game.world.game.zones[p.zone])) return
+    this.hurdle = null
+    this.#o.changed()
   }
   #nameOfContainer(id: string): string {
     const object = this.scene.objects.find((o) => o.kind === 'chest' && containerOf(o) === id)
@@ -1174,6 +1235,7 @@ export class Tale {
     if (this.fighting) return
     this.#showing?.run.tick(seconds)
     this.#sinceLook += seconds
+    if (this.hurdle) this.hurdle.for += seconds
     const speed = this.#o.speed?.() ?? 1
     if (this.roaming) {
       this.#spare += Math.min(0.25, seconds) * BEATS * (Number.isFinite(speed) ? speed : 20)
@@ -1191,8 +1253,9 @@ export class Tale {
     const { leader } = this
     const haste = this.#hasten()
     this.#before = this.places
-    if (this.#steering && leader) this.#order({ do: 'steer', who: leader, direction: this.#steering, beats: 1, haste })
+    if (this.#steering && leader) this.#order({ do: 'steer', who: leader, direction: this.#steering, beats: 1, haste, through: this.#braves !== null })
     else this.#order({ do: 'pass', beats: 1, haste })
+    this.#mindHurdle(leader ? this.#before[leader] : undefined)
   }
   /** Whoever walks gets faster little by little, and slows down at once when an enemy comes into sight, so that nobody runs into a fight. */
   #hasten(): number {

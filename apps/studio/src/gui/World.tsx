@@ -5,6 +5,7 @@ import { Frame, Glyph, Heading, Plank, toUi, uiHeight, uiWidth, unitSize, type G
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { openChapter } from '../game/book.ts'
 import { orderItems } from '../game/orders.ts'
+import { perilWords } from '../story/peril.ts'
 import { useWords, type Tale } from '../story/tale.ts'
 import { ownLayout } from '../own-looks.ts'
 import type { Studio } from '../studio.ts'
@@ -61,6 +62,7 @@ export function World({ studio, tale }: { studio: Studio; tale: Tale }) {
       {tale.goods && <GoodsWindow studio={studio} goods={tale.goods} />}
       {tale.night && <NightOver studio={studio} tale={tale} />}
       {tale.ready.open && <ReadyWindow studio={studio} tale={tale} />}
+      {tale.hurdle && free && <Hurdle studio={studio} tale={tale} />}
       {hint && at && <AimCard studio={studio} hint={hint} id={at} />}
       {free && <PointerHint studio={studio} hint={at ? null : hint} />}
       {talking && <TalkWindow studio={studio} tale={tale} />}
@@ -120,6 +122,36 @@ function Offer({ tale }: { tale: Tale }) {
       {uses.includes('smash') && tale.risk(object).map((line) => <p key={line}>{line}</p>)}
       <div className="to">{uses.map((use) => <Plank key={use} onClick={() => tale.use(object, use)}>{useWords(object, use)}</Plank>)}<button type="button" className="btn" onClick={() => tale.decline()}>Leave it</button></div>
     </Frame>
+  )
+}
+/** Something bad lies across the way. The words stand at its edge, where they would walk in. */
+function Hurdle({ studio, tale }: { studio: Studio; tale: Tale }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const { who, perils } = tale.hurdle!
+  useEffect(() => {
+    let frame = requestAnimationFrame(function follow() {
+      const [it, at] = [ref.current, studio.stage?.overHead(who)]
+      if (it && at) {
+        const { offsetWidth: w, offsetHeight: h } = it
+        const [wide, high] = [uiWidth(), uiHeight()]
+        // Over the head of whoever stands there, and never outside the picture.
+        const x = Math.min(wide - w / 2 - 8, Math.max(w / 2 + 8, toUi(at.x)))
+        const y = Math.min(high - 8, Math.max(h + 8, toUi(at.y) - 40))
+        it.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`
+      }
+      frame = requestAnimationFrame(follow)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [who, studio])
+  const { title, lines } = perilWords(perils, (id) => tale.nameOf(id))
+  return (
+    <div ref={ref} className="g-hurdle">
+      <Frame kind="small" role="group" aria-label={title} className="g-ask">
+        <h3>{title}</h3>
+        <div role="status">{lines.map((line) => <p key={line}>{line}</p>)}</div>
+        <div className="to"><Plank title="Or the same goal once more" onClick={() => void tale.goThrough()}>Walk through</Plank><button type="button" className="btn" onClick={() => tale.decline()}>Stay here</button></div>
+      </Frame>
+    </div>
   )
 }
 /** The bottom of the screen: the party, the skills of whoever goes first, and what all of them can be told to do. */

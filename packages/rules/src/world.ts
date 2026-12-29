@@ -972,6 +972,12 @@ export class World {
   }
   /** Counts down everything that lasts for rounds and belongs to `creature`. */
   countDown(rounds: number, belongs: (creature: string) => boolean): void {
+    // Ground may turn into other ground, which has a time of its own. After a while nothing of that goes on any more.
+    const single = rounds > 1 && Object.keys(this.state.zones).length > 0 ? Math.min(rounds - 1, 20) : 0
+    for (let i = 0; i < single; i++) this.#oneCount(1, belongs)
+    this.#oneCount(rounds - single, belongs)
+  }
+  #oneCount(rounds: number, belongs: (creature: string) => boolean): void {
     const creeping = creepingGround(this, belongs)
     for (const instance of Object.values(this.state.instances)) {
       for (const ends of instance.ends) if (ends.on === 'rounds' && belongs(ends.creature)) ends.left -= rounds
