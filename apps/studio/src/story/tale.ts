@@ -1894,10 +1894,13 @@ export class Tale {
   /** Something outside of the story changes it, such as a panel of the game. Says why not. */
   change(effects: Effect[]): string | null {
     if (this.fighting || this.talk || this.asking || this.busy || this.showing || this.leaving) return NOT_NOW
+    this.#sync()
+    const calm = this.game
     try {
       const done = this.story.report(this.game, { world: this.game.world, events: [], effects })
       const fault = done.problems.find((p) => p.severity === 'error')
       if (fault) return fault.message
+      this.#calm = calm
       this.game = done.game
       this.#tell(done.events)
     } catch (error) {
@@ -1908,6 +1911,8 @@ export class Tale {
     return null
   }
   async #report(events: Parameters<Story<World>['report']>[1]['events'], world = this.game.world, { spent = [], before, by, says = [] }: { spent?: string[]; before?: World; /** Who has brought it about. */ by?: string; /** Barks of the triggers. */ says?: string[] } = {}): Promise<void> {
+    // A fight can come of it, and going back leads to right before it. After a deal or a fight it leads to before the word that began all of it.
+    if (!this.fighting && !events.some((e) => e.type === 'action')) this.#calm = this.game
     const done = this.story.report(before && spent.length > 0 ? { ...this.game, world: before } : this.game, { world, events, spent, effects: says.map((say) => ({ say })), ...(by === undefined ? {} : { by }) })
     this.game = done.game
     this.#tell(done.events)

@@ -1,8 +1,9 @@
 // Choosing a level, before it is taken. Numbers from the rulebook.
-import { change, execute, look, openPicks, isOpen, skillRanks, type GameState } from '@fukuro/rules'
+import { change, execute, look, openPicks, isOpen, skillRanks, type GameState, type LevelUp } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { prepare, SceneSchema } from '@fukuro/crpg'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { growthOf } from '../src/gui/screen.ts'
 import { addRaise, addRank, addSpell, levelSheet, openWords, picksOf, skillsAsBefore, togglePick, withClass } from '../src/game/level.ts'
 
 const content = loadRules()
@@ -84,4 +85,47 @@ it('lets a wizard write two spells, and prepare them at once', () => {
   expect(levelSheet(state, content, id, up).problem).toBeNull()
   // Without the page there is nothing to prepare from.
   expect(levelSheet(state, content, id, addSpell(up, book(), 'action.web', -1)).problem).toBe('Web is not in the spellbook')
+})
+describe('the sign for a new level', () => {
+  const signs = (state: GameState) => look(state, content, (w) => growthOf(w, state.party[0]!.creature))
+  const wizard = () => {
+    const state = game('wizard', 1, 0)
+    const id = state.party[0]!.creature
+    // Whatever Iselin could still write down is written, so nothing is left to choose.
+    let up: LevelUp = {}
+    for (;;) {
+      const group = levelSheet(state, content, id, up).spells.find((s) => s.kind === 'known')
+      const row = group?.rows.find((r) => r.now < r.most)
+      if (!group || !row || group.rows.reduce((sum, r) => sum + r.now, 0) >= group.room) break
+      up = addSpell(up, group, row.id, 1)
+    }
+    if (Object.keys(up).length === 0) return { state, id }
+    const done = execute(state, { type: 'level-up', actor: id, ...up }, content)
+    if (done.status !== 'done') throw new Error('not done')
+    return { state: done.state, id }
+  }
+  it('is there for a level, and is gone when all of it is chosen', () => {
+    expect(signs(game('fighter', 3, 8999))).toBeNull()
+    expect(signs(game('fighter', 3, 9000))).toBe('a level is ready')
+    const { state, id } = wizard()
+    expect(signs(state)).toBeNull()
+    const less = change(state, content, (w) => { const c = w.creature(id); c.skills = { ...c.skills, [Object.keys(c.skills)[0]!]: 0 } }).state
+    expect(signs(less)).toBe('something is still to be chosen')
+  })
+  it('does not come for a slot in which no spell lies, whatever has emptied it', () => {
+    const { state, id } = wizard()
+    const emptier = change(state, content, (w) => { w.creature(id).spellbooks['class.wizard']!.prepared = [] }).state
+    expect(look(emptier, content, (w) => openPicks(w, id)).spells.some((s) => s.kind === 'prepared')).toBe(true)
+    expect(signs(emptier)).toBeNull()
+    expect(levelSheet(emptier, content, id, {}).spells).toEqual([])
+    expect(openWords(levelSheet(emptier, content, id, {}).open)).toEqual([])
+    // The page of a new hero still asks for all of it.
+    expect(levelSheet(emptier, content, id, {}, { slots: true }).spells.length).toBeGreaterThan(0)
+  })
+  it('comes when there is more to write into the book, because that stays', () => {
+    const { state, id } = wizard()
+    const keener = change(state, content, (w) => { w.creature(id).scores.int = 20 }).state
+    expect(look(keener, content, (w) => openPicks(w, id)).spells.some((s) => s.kind === 'known')).toBe(true)
+    expect(signs(keener)).toBe('something is still to be chosen')
+  })
 })

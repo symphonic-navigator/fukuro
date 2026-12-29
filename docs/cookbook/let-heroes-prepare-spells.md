@@ -71,5 +71,6 @@ pnpm validate
 
 - Time goes on while the page is open. `takeBack` puts back only the books and scrolls of that change, never the whole game, and does nothing once a spell was cast or a night has passed.
 - `spells` in the command replaces the plan. What you leave out is taken out.
+- A slot that becomes empty, because a spell was taken out or a ring gives one more, is filled on this page. It is no level: the sign for a new level does not come for it, and the page for levels does not ask.
 - `known` of a wizard is the book. `known` of a class with `kind: spontaneous` is what they can cast.
-- Heroes and saves from before there were written books keep what they had prepared, and may choose the rest when they next open the page for levels.
+- Heroes and saves from before there were written books keep what they had prepared, and may write down the rest on the page for levels.

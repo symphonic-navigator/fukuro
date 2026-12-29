@@ -78,6 +78,8 @@ export function roomLeft(w: World, id: string): OpenPicks {
     spells,
   }
 }
+/** Only what a level brings and what stays for good. A slot of somebody who prepares spells is empty again whenever a ring gives one more or a spell is taken out: that is nothing to choose for a level, and has its own page. */
+export const lastingPicks = (picks: OpenPicks): OpenPicks => ({ ...picks, spells: picks.spells.filter((s) => s.kind === 'known') })
 export const isOpen = (picks: OpenPicks): boolean => picks.raises + picks.feats + picks.skills + picks.favored + picks.choices.length + picks.spells.length > 0
 
 /** Does this feature want to know what it is for, such as the weapon of a weapon feat? */

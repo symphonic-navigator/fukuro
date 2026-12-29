@@ -1,5 +1,5 @@
 // A level as somebody is still choosing it. Nothing here touches the game: it goes there as one command, when everything is said.
-import { ABILITIES, bareId, featureOptions, highestSlot, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, writtenIn, type Ability, type Content, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
+import { ABILITIES, bareId, featureOptions, highestSlot, lastingPicks, levelPreview, levelProblem, listOf, look, mainWeapon, openPicks, preparable, profile, progressOf, skillRanks, spellLevelIn, spellbooks, splitChoice, writtenIn, type Ability, type Content, type Favor, type FeatureOption, type GameState, type LevelUp, type OpenPicks, type Progress } from '@fukuro/rules'
 
 /** Where a feature is picked: as a feat, or for a choice of a class. */
 export type Shelf = 'feat' | { progression: string; choice: string }
@@ -116,7 +116,8 @@ const readNumbers = (state: GameState, content: Content, id: string) => look(sta
   ]
   return { stats, features: new Map(w.actives(id).filter((a) => a.owner === id && a.instance.source === 'build').map((a) => [a.feature.id, { name: a.feature.name, text: a.feature.text ?? '' }])), slots: spellbooks(w, id).flatMap((b) => b.slots.map((n, level): [string, number] => [`${content.has(b.id) ? content.progression(b.id).name : b.id} spells, level ${level}`, n])) }
 })
-export function levelSheet(state: GameState, content: Content, id: string, up: LevelUp): LevelSheet {
+/** `slots`: also asks for spells to prepare. With a new level it does, because the level brings the slots. Between levels they are a matter of the page of the spells. */
+export function levelSheet(state: GameState, content: Content, id: string, up: LevelUp, { slots = up.into !== undefined }: { slots?: boolean } = {}): LevelSheet {
   const { progress, problem, had } = look(state, content, (w) => ({ progress: progressOf(w, id), problem: levelProblem(w, id, up), had: Object.fromEntries(content.ofKind('skill').map((s) => [s.id, skillRanks(w, id, s.id)])) }))
   const creature = state.creatures[id]!
   const after = levelPreview(state, content, id, up)
@@ -127,7 +128,7 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
     id: c.id, name: c.name, level: (own.get(c.id) ?? 0) + 1, text: c.text ?? '', archetypes: own.has(c.id) ? [] : content.ofKind('archetype').filter((a) => a.of === c.id).map((a) => ({ id: a.id, name: a.name, text: a.text ?? '' })),
   })).sort((a, b) => Number(own.has(b.id)) - Number(own.has(a.id)) || (a.name < b.name ? -1 : 1))
   return look(after, content, (w) => {
-    const open = openPicks(w, id)
+    const open = slots ? openPicks(w, id) : lastingPicks(openPicks(w, id))
     const mine = Object.keys(creature.favored ?? {})
     const favorite = mine.find((it) => it === up.into) ?? mine[0]
     const level = progress.level + (up.into ? 1 : 0)
@@ -149,6 +150,7 @@ export function levelSheet(state: GameState, content: Content, id: string, up: L
     })
     const spells: SpellGroup[] = spellbooks(w, id).flatMap((book) => (book.knows ?? book.slots).flatMap((_, slot): SpellGroup[] => {
       const kind = book.knows ? 'known' : 'prepared'
+      if (kind === 'prepared' && !slots) return []
       const plan = up.spells?.[book.id]
       const mine = kind === 'known' ? (plan?.known ?? []).filter((s) => spellLevelIn(w, book, s) === slot) : (plan?.prepared ?? []).filter((p) => p.level === slot).map((p) => p.spell)
       const left = open.spells.find((s) => s.book === book.id && s.kind === kind && s.level === slot && !s.upTo)?.count ?? 0
