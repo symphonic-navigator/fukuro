@@ -2282,21 +2282,29 @@ export class Tale {
     const goal = entry && withParts(entry, journal).find((q) => questGoals.some((g) => g.quest === q.quest))
     this.map?.show(goal?.quest ?? quest)
   }
-  /** Whoever stands at the mark that is picked on the map, if one can talk to them. */
-  get mapTalk(): Aim | null {
-    const who = this.map?.chosen?.who
-    const aim = who && this.places[who] ? this.#aimAt({ actor: who, point: this.middleOf(who), square: null, thing: null }) : null
-    return aim?.do === 'talk' ? aim : null
+  /** What there is to do at the mark that is picked on the map: somebody to talk to, or a spot of the story to look at. Null: one only walks there. */
+  get mapDeed(): Aim | null {
+    const chosen = this.map?.chosen
+    if (!chosen) return null
+    const { who, at, kind } = chosen
+    if (who) {
+      const aim = this.places[who] ? this.#aimAt({ actor: who, point: this.middleOf(who), square: null, thing: null }) : null
+      return aim?.do === 'talk' ? aim : null
+    }
+    if (kind !== 'story' && kind !== 'goal') return null
+    const height = this.deps.ground.heightAt(at)
+    const spot = this.spots.find((s) => { const m = this.spotMiddle(s); return Math.hypot(m.x - at.x, m.y - at.y) < 0.85 && Math.abs((m.height ?? 0) - height) < 4 })
+    return spot ? { do: 'open', spot } : null
   }
-  /** Goes to what is picked on the map: beside something, or right there. Somebody is talked to, as after a click on them. */
+  /** Goes to what is picked on the map: beside something, or right there. Somebody is talked to and a spot of the story is looked at, as after a click on them. */
   async goOnMap(): Promise<void> {
     const { map } = this
     const at: { x: number; y: number; layer?: number } | null = map?.chosen?.at ?? map?.place ?? null
     if (!map || !at) return
-    const talk = this.mapTalk
-    if (talk) {
+    const deed = this.mapDeed
+    if (deed) {
       this.showMap(false)
-      return this.turnTo(talk)
+      return this.turnTo(deed)
     }
     const { ground } = this.deps
     const from = this.places[this.leader ?? '']

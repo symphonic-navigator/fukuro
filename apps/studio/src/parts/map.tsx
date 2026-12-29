@@ -11,7 +11,7 @@ const sign = (it: MapMark) => <>
 export default definePart({
   id: 'map',
   doc: 'The land from above, with everything one knows of.',
-  show({ data: { name, floors, floor, marks, picked, spot, feet, talks }, orders }) {
+  show({ data: { name, floors, floor, marks, picked, spot, feet, then }, orders }) {
     const quest = picked?.quest
     return (
       <Page name="map" className="player-map">
@@ -25,7 +25,7 @@ export default definePart({
           {quest ? <p className="g-wanted"><Float on={quest.followed} /><span><b>{quest.name}</b><br />{picked.words}</span></p> : picked?.words ? <p>{picked.words}</p> : !spot && <p>Pick a place to go there.</p>}
           {feet !== null && <p className="g-soft">{feet} feet from here</p>}
           <div data-ui-skip className="g-map-deeds">
-            {(picked || spot) && <Plank title="Enter, or a double click" onClick={() => orders.walk()}>{talks ? 'Go and talk' : 'Walk there'}</Plank>}
+            {(picked || spot) && <Plank title="Enter, or a double click" onClick={() => orders.walk()}>{then ? `Go and ${then}` : 'Walk there'}</Plank>}
             {quest && <button type="button" className="btn" aria-pressed={quest.followed} title="A small needle shows the way" onClick={() => orders.follow()}>{quest.followed ? 'Stop following' : 'Follow'}</button>}
           </div>
         </Frame>

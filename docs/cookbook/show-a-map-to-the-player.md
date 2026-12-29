@@ -79,6 +79,7 @@ pnpm dev                      # Play, get a quest, press M and J
 
 - Never draw the map from the scene itself: it would show secret doors, hidden traps and rooms nobody has entered.
 - A landmark is on the map from the beginning, if the scene is `known`. Do not name what shall be a surprise.
+- Whoever picks a person or a spot of the story on the map goes there and talks to them, or looks at it. A landmark is only a place to walk to.
 - A landmark, a thing and a passage with the same name, less than three squares apart, are one mark. With different names they are two.
 - Put a landmark beside the place where people of a quest stand, not on top of them. Their names would lie over each other.
 - `where` gives away where somebody is. The journal should say as much.

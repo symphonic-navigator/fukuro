@@ -840,9 +840,12 @@ describe('the map and the way to a quest', () => {
     const { tale } = await withQuest()
     tale.showMap()
     const map = tale.map!
-    expect(tale.mapTalk).toBeNull()
+    // The goal that is picked already is a spot of the story.
+    expect(tale.mapDeed).toMatchObject({ do: 'open', spot: { key: 'cellar-door' } })
+    map.choose(map.marks.find((m) => m.key === 'hearth')!)
+    expect(tale.mapDeed).toBeNull()
     map.choose(map.marks.find((m) => m.kind === 'person' && m.name === 'Hedda')!)
-    expect(tale.mapTalk).toMatchObject({ do: 'talk', character: 'character.innkeeper' })
+    expect(tale.mapDeed).toMatchObject({ do: 'talk', character: 'character.innkeeper' })
     await while_(tale, tale.goOnMap())
     expect(tale.map).toBeNull()
     expect(tale.talk).not.toBeNull()
