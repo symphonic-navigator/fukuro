@@ -5,7 +5,7 @@ import {
 } from '@fukuro/rules'
 import { LikenessSchema, packed, readPictures, type Likeness, type Pictures } from '@fukuro/portraits'
 import { brainHere, decide, DIFFICULTIES, goingOn, makingUp, newMinds, ponder, thinking, type Brain, type Difficulty, type Intention, type Minds, type Said, type Thought } from '@fukuro/mind'
-import { describeAll, describeSaid, handOver, onTheWay, readBars, readMinds, readSpellLists, refit, runUp, SceneSchema, steeredBy, tableOf, wentWell, throwsOf, type SceneTable, type Bar, type SpellList, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
+import { describeAll, describeSaid, handOver, onTheWay, readBars, readMinds, readSpellLists, refit, runUp, SceneSchema, steeredBy, tableOf, wentWell, tells, throwsOf, type SceneTable, type Bar, type SpellList, type LiveFight, type LogLine, type Scene, type Throw } from '@fukuro/crpg'
 import type { ActorView, Cue } from '@fukuro/render'
 import { z } from 'zod'
 import { cuesFor } from './cues.ts'
@@ -26,6 +26,8 @@ export interface Screen {
   play(steps: Cue[][]): Promise<void>
   /** Shows dice before what they decide: one list for each deed that happens now. Without it, nobody waits for dice. */
   roll?(...lanes: Throw[][]): Promise<void>
+  /** Shows throws that decide nothing, such as damage, and holds nothing up. */
+  tell?(...lanes: Throw[][]): void
   skip(): void
 }
 export interface Snapshot {
@@ -44,6 +46,8 @@ interface Film { events: GameEvent[]; after: GameState }
 
 export interface Beginning { scene: Scene; ids: Record<string, string>; state: GameState; events?: GameEvent[]; log?: LogLine[]; bars?: Record<string, Bar>; spellLists?: SpellList[]; loreRead?: Record<string, number>; portraits?: Record<string, Likeness>; /** What those think whom nobody leads, from a saved fight. */ minds?: Minds | null; /** Where they think: in a worker, or here. */ brain?: Brain }
 
+/** A piece of the film: the dice that fall before it, and what is told beside it. */
+interface Take { throws: Throw[]; told: Throw[]; events: GameEvent[] }
 export class Session {
   readonly scene: Scene
   /** Entry of the scene → creature. */
@@ -245,12 +249,16 @@ export class Session {
     if (lines.length > 0) this.#set({ log: [...this.#now.log, ...lines].slice(-LONGEST) })
   }
   /** Cuts what happened into pieces, each beginning with its dice. */
-  #scenes(events: GameEvent[], after: GameState): { throws: Throw[]; events: GameEvent[] }[] {
-    const scenes: { throws: Throw[]; events: GameEvent[] }[] = [{ throws: [], events: [] }]
+  #scenes(events: GameEvent[], after: GameState): Take[] {
+    const scenes: Take[] = [{ throws: [], told: [], events: [] }]
     for (const event of events) {
       const throws = this.#screen.roll ? throwsOf(event, after, this.content) : []
-      if (throws.length > 0) scenes.push({ throws, events: [event] })
-      else scenes.at(-1)!.events.push(event)
+      // Only what decides something is waited for. How much it does is told once it has happened.
+      if (throws.some((t) => !tells(t))) scenes.push({ throws: throws.filter((t) => !tells(t)), told: throws.filter(tells), events: [event] })
+      else {
+        scenes.at(-1)!.events.push(event)
+        scenes.at(-1)!.told.push(...throws)
+      }
     }
     return scenes
   }
@@ -259,7 +267,7 @@ export class Session {
     const reels = films.map(({ events, after }) => {
       const scenes = this.#scenes(events, after).map((scene) => ({ ...scene, after }))
       // Dice of deeds that happen together fall together. Only a walk that leads up to a die is seen before it.
-      if (films.length > 1 && scenes.length > 1 && !scenes[0]!.events.some((e) => e.type === 'moved')) scenes.splice(0, 2, { ...scenes[1]!, events: [...scenes[0]!.events, ...scenes[1]!.events] })
+      if (films.length > 1 && scenes.length > 1 && !scenes[0]!.events.some((e) => e.type === 'moved')) scenes.splice(0, 2, { ...scenes[1]!, told: [...scenes[0]!.told, ...scenes[1]!.told], events: [...scenes[0]!.events, ...scenes[1]!.events] })
       return scenes
     })
     for (let i = 0; i < Math.max(...reels.map((r) => r.length)); i++) {
@@ -269,6 +277,8 @@ export class Session {
       if (lanes.length > 0 && !this.#skipped) await this.#screen.roll!(...lanes)
       if (this.#closed) return
       for (const { events, after } of now) this.#say(events, after)
+      const told = now.map((s) => s.told)
+      if (told.some((t) => t.length > 0) && !this.#skipped) this.#screen.tell?.(...told)
       const cues = now.map(({ events, after }) => cuesFor(events, after, this.content).filter((step) => films.length === 1 || step[0]!.type !== 'focus'))
       const steps = Array.from({ length: Math.max(0, ...cues.map((c) => c.length)) }, (_, k) => cues.flatMap((c) => c[k] ?? []))
       if (!this.#skipped) await this.#screen.play(steps)

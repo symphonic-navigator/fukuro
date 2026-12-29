@@ -64,7 +64,7 @@ export const REACTIONS: AnyHandler[] = [
       ctx.touch()
       if (lost > 0) {
         const rolled = ctx.die(100)
-        ctx.log({ type: 'roll', roller: self, purpose: 'arcane spell failure', die: 'd100', results: [rolled], bonus: 0, total: rolled, note: `${lost}%` })
+        ctx.log({ type: 'roll', roller: self, purpose: 'arcane spell failure', die: 'd100', results: [rolled], bonus: 0, total: rolled, note: `${lost}%`, use: 'chance' })
         if (rolled <= lost) return ctx.log({ type: 'note', who: self, feature: it.spell, text: 'is lost', data: {} })
       }
       if (!known || it.spell !== event.spell) {
@@ -72,7 +72,7 @@ export const REACTIONS: AnyHandler[] = [
         const { natural, bonus: extra } = ctx.d20(self, 'dispel', ['dispel', 'countering'])
         const bonus = fixed + extra
         const success = natural + bonus >= goal
-        ctx.log({ type: 'check', actor: self, target: event.caster, check: 'counterspell', natural, bonus, total: natural + bonus, dc: goal, success, parts: [], faces: facesOf({ goal, bonus, one: false, twenty: false }) })
+        ctx.log({ type: 'check', actor: self, target: event.caster, check: 'counterspell', natural, bonus, total: natural + bonus, dc: goal, success, parts: [{ value: fixed, type: 'untyped', label: 'caster level', source: 'level', counts: true }], faces: facesOf({ goal, bonus, one: false, twenty: false }) })
         if (!success) return
       }
       event.countered = true

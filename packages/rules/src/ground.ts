@@ -339,7 +339,7 @@ export function touchGround(w: World, { type, squares, by = null, amount = 0, sp
   for (const [who, { patch, dice }] of hurt) {
     if (w.state.creatures[who]?.dead !== false) continue
     const source = by !== null && w.state.creatures[by] ? by : makerOf(w, patch.instance) ?? who
-    const much = dice === 'half' ? Math.floor(amount / 2) : w.roll(dice, source, patch.ground.name)
+    const much = dice === 'half' ? Math.floor(amount / 2) : w.roll(dice, source, patch.ground.name, 1, { use: 'damage' })
     if (much > 0) w.damage({ target: who, source, parts: [{ amount: much, type, label: patch.ground.name }], tags: ['ground'] })
   }
   for (const [patch, becomes, some] of changed) {

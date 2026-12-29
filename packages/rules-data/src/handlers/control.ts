@@ -49,12 +49,12 @@ export const CONTROL: AnyHandler[] = [
       const attacker = state['attacker']
       delete state['attacker']
       if (typeof attacker === 'string' && ctx.state.encounter?.positions[attacker] && ctx.isUp(attacker)) { take(lashes, attacker); return }
-      const roll = ctx.roll('1d100', ctx.self, 'confusion')
+      const roll = ctx.roll('1d100', ctx.self, ctx.feature.name, 1, { use: 'chance' })
       if (roll > 75) take(lashes, ctx.self)
       else if (roll > 25) take(babbles, ctx.self)
       if (roll <= 50 || roll > 75) return
       ctx.note('strikes at themselves')
-      ctx.damage({ target: ctx.self, source: ctx.self, parts: [{ amount: Math.max(1, ctx.roll(hurts, ctx.self, 'confusion') + ctx.mod(ctx.self, 'str')), type: 'untyped', label: ctx.feature.name }] })
+      ctx.damage({ target: ctx.self, source: ctx.self, parts: [{ amount: Math.max(1, ctx.roll(hurts, ctx.self, ctx.feature.name, 1, { use: 'damage', bonus: ctx.mod(ctx.self, 'str'), label: 'Strength' })), type: 'untyped', label: ctx.feature.name }] })
     },
   }),
   defineHandler({
@@ -67,7 +67,7 @@ export const CONTROL: AnyHandler[] = [
     name: 'for-rounds', doc: 'Those who fail the save get the feature for a number of rounds that is rolled, once for all.', params: z.strictObject({ feature: FeatureId, rounds: z.string() }),
     run(ctx) {
       if (ctx.failed.length === 0) return
-      const rounds = ctx.roll(ctx.params.rounds, ctx.self, ctx.action.name)
+      const rounds = ctx.roll(ctx.params.rounds, ctx.self, ctx.action.name, 1, { use: 'duration' })
       for (const id of ctx.failed) ctx.applyFeature(id, ctx.params.feature, { source: ctx.self, duration: { rounds }, state: { casterLevel: ctx.casterLevel, dc: ctx.dc, spell: ctx.action.id } })
     },
   }),

@@ -3,26 +3,39 @@ import type { ControlKind } from './control.ts'
 import type { ExperienceReason } from './experience.ts'
 import type { Faces } from './faces.ts'
 import type { DamageWork } from './moments.ts'
-import type { Json } from './schema.ts'
+import type { Ability, Json } from './schema.ts'
 import type { Point } from './state.ts'
+
+/** What dice other than a d20 are thrown for. */
+export type RollUse = 'damage' | 'healing' | 'ability-damage' | 'duration' | 'chance' | 'other'
+/** The second roll after a hit that may be critical. */
+export interface Confirmation { natural: number; bonus: number; total: number; parts: CountedPart[] }
 
 /**
  * Everything that happens, in order. Log, animation and sound are all derived from these.
  * In a `check`, the field `check` is a word such as "trip" or the id of a skill.
  */
 export type EventBody =
-  | { type: 'roll'; roller: string; purpose: string; die: string; results: number[]; bonus: number; total: number; parts?: CountedPart[]; note?: string }
+  | { type: 'roll'; roller: string; purpose: string; die: string; results: number[]; bonus: number; total: number; parts?: CountedPart[]; note?: string
+      /** What it is thrown for. */
+      use: RollUse
+      /** Which ability it takes from. */
+      ability?: Ability }
   | { type: 'attack'; attacker: string; target: string; weapon: string; label: string; ranged: boolean; touch: boolean; opportunity: boolean
       natural: number; bonus: number; total: number; ac: number; outcome: 'hit' | 'critical' | 'miss' | 'concealed' | 'negated'
-      confirm: { natural: number; total: number } | null; parts: CountedPart[]; acParts: CountedPart[]
+      confirm: Confirmation | null; parts: CountedPart[]; acParts: CountedPart[]
+      /** It would have hit, but the target is hard to see: a d100 has to show more than `chance`. */
+      veil?: { chance: number; rolled: number }
       /** What every face of the die would have meant. */
       faces: Faces }
-  | { type: 'damage'; target: string; source: string; amount: number; taken: number; hp: number; parts: { label: string; type: string; rolled: number; taken: number; note?: string; work?: DamageWork }[]; critical: boolean
+  | { type: 'damage'; target: string; source: string; amount: number; taken: number; hp: number; parts: { label: string; type: string; rolled: number; taken: number; note?: string; work?: DamageWork; plus?: CountedPart[] }[]; critical: boolean
       /** The difficulty has changed it: `from` is what the rulebook says. */
       eased?: { from: number; to: number } }
   | { type: 'heal'; target: string; source: string; amount: number; hp: number }
   | { type: 'ability-damage'; target: string; source: string; ability: string; amount: number }
-  | { type: 'save'; saver: string; source: string; save: string; natural: number; bonus: number; total: number; dc: number; success: boolean; against: string; parts: CountedPart[]; faces: Faces }
+  | { type: 'save'; saver: string; source: string; save: string; natural: number; bonus: number; total: number; dc: number; success: boolean; against: string; parts: CountedPart[]; faces: Faces
+      /** What they save against is on them already, and a success ends it. */
+      ends?: boolean }
   | { type: 'check'; actor: string; target?: string; check: string; natural: number; bonus: number; total: number; dc: number; success: boolean; parts: CountedPart[]; faces: Faces }
   | { type: 'found'; who: string; secret: string; name: string; at: Point
       /** The roll behind it; null if it was simply shown. */
@@ -44,14 +57,16 @@ export type EventBody =
   /** Somebody has used a thing. */
   | { type: 'operated'; who: string; thing: string; name: string; from: string; to: string }
   /** A blow against a thing. */
-  | { type: 'smashed'; who: string; thing: string; name: string; label: string; ranged: boolean; natural: number; bonus: number; total: number; ac: number; hit: boolean; amount: number; left: number; broken: boolean; parts: CountedPart[]; faces: Faces }
+  | { type: 'smashed'; who: string; thing: string; name: string; label: string; ranged: boolean; natural: number; bonus: number; total: number; ac: number; hit: boolean; amount: number; left: number; broken: boolean; parts: CountedPart[]; faces: Faces
+      /** How the damage came to be, before the hardness of the thing. */
+      work?: DamageWork }
   | { type: 'broken'; thing: string; name: string; from: string; by: string }
   /** Work that takes rounds: `left` of them are still to go. Lost: something has broken it, or it was let go of. */
   | { type: 'work'; who: string; action: string | null; thing: string | null; left: number; of: number; squares: string[]; change: 'begun' | 'goes-on' | 'done' | 'lost' }
   | { type: 'zone'; zone: string; name: string; squares: string[]; gone?: boolean }
   /** A trap has gone off, was disarmed, or is ready again. `who`: because of whom, or null. */
   | { type: 'trap'; zone: string; name: string; change: 'armed' | 'disarmed' | 'sprung'; who: string | null; squares: string[] }
-  | { type: 'trap-attack'; zone: string; name: string; target: string; natural: number; bonus: number; total: number; ac: number; acParts: CountedPart[]; outcome: 'hit' | 'critical' | 'miss'; confirm: { natural: number; total: number } | null }
+  | { type: 'trap-attack'; zone: string; name: string; target: string; natural: number; bonus: number; total: number; ac: number; acParts: CountedPart[]; outcome: 'hit' | 'critical' | 'miss'; confirm: Confirmation | null }
   | { type: 'spent'; who: string; resource: string; left: number }
   | { type: 'item'; item: string; creature: string | null; change: 'equipped' | 'unequipped' | 'dropped' | 'picked-up' | 'used' | 'used-up' | 'silent'
       /** For things with charges: how many there are now. */
@@ -65,7 +80,9 @@ export type EventBody =
   /** Somebody asks to be spared, for themselves and for these others. */
   | { type: 'begs'; who: string; for: string[]; to: string; granted: boolean }
   | { type: 'truce'; sides: [string, string]; change: 'made' | 'ending' | 'over' | 'broken'; by: string | null }
-  | { type: 'initiative'; order: { creature: string; initiative: number }[] }
+  | { type: 'initiative'; order: { creature: string; initiative: number }[]
+      /** Who rolled what. Whoever acts together with others has rolled once for all. */
+      rolls: { who: string; natural: number; bonus: number; total: number; parts: CountedPart[] }[] }
   | { type: 'round'; round: number; surprise: boolean }
   | { type: 'turn'; who: string; again?: boolean }
   /** At the start of a turn: they are not their own master in it. What they do, because of what, and through whom. */

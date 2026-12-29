@@ -1,5 +1,5 @@
 // The whole application without its looks: the scene being edited, the fight being played, settings, files.
-import { setUiScale, uiHeight, uiScale, type Control } from '@fukuro/ui'
+import { setUiScale, uiHeight, uiScale, uiWidth, type Control } from '@fukuro/ui'
 import game from 'virtual:game'
 import gameCode from 'virtual:game-code'
 import gameScripts from 'virtual:game-scripts'
@@ -110,8 +110,8 @@ const FREE: Limits = { near: 2, far: 120, pitch: [(5 * Math.PI) / 180, (89 * Mat
 
 /** The controller, as far as the screen shows it. */
 export type Side = 'log' | 'numbers' | null
-export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; speed: number; /** How much faster than usual the party walks outside of fights. */ haste: number; showBlocked: boolean; /** While building a region: what lies beside it. */ showAround: boolean; showGrid: boolean; /** Signs in a fight where friends help: flanking, skills of a team. */ showTeam: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; dice: DiceShown; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string; /** How large the interface is. 1: as it was drawn. */ size: number; /** What the score does when a rope breaks. */ onBreak: OnBreak }
-export const DEFAULTS: Settings = { quality: 'auto', limit: 0, speed: 1, haste: 2, showBlocked: false, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, dice: 'mine', look: '', size: 1, onBreak: 'ask' }
+export interface Settings { quality: QualityChoice; /** Pictures a second at most. 0: as many as the screen shows. */ limit: number; speed: number; /** How much faster than usual the party walks outside of fights. */ haste: number; showBlocked: boolean; /** While building a region: what lies beside it. */ showAround: boolean; showGrid: boolean; /** Signs in a fight where friends help: flanking, skills of a team. */ showTeam: boolean; upscale: boolean; showPace: boolean; volume: number; /** How loud music is, compared to voices. */ music: number; showCamera: boolean; follow: boolean; /** Whose rolls are explained on the table. */ rolls: DiceShown; /** A look for the whole picture. Empty: what the scene says. "none": never one. */ look: string; /** How large the interface is. 1: as it was drawn. */ size: number; /** What the score does when a rope breaks. */ onBreak: OnBreak }
+export const DEFAULTS: Settings = { quality: 'auto', limit: 0, speed: 1, haste: 2, showBlocked: false, showAround: true, showGrid: true, showTeam: true, upscale: true, showPace: false, volume: 0.8, music: 0.5, showCamera: false, follow: true, rolls: 'all', look: '', size: 1, onBreak: 'ask' }
 
 /** Those a save needs and this game lacks. A text that cannot be read has none. */
 const modsMissingIn = (text: string) => { try { return missingMods(JSON.parse(text), PLAYED) } catch { return [] } }
@@ -198,7 +198,7 @@ export class Studio {
     line: (line) => { this.bark = line; this.#changed() }, least: 3,
   })
   readonly tray = new Tray({
-    shown: () => this.settings.dice, speed: () => this.settings.speed, changed: () => this.#changed(),
+    shown: () => this.settings.rolls, hurried: () => Boolean(this.tale?.talk) && uiWidth() < 900, speed: () => this.settings.speed, changed: () => this.#changed(),
     isMine: (id) => this.session !== null && steeredBy(this.session.snapshot.shown, content, id) === 'player',
     heard: (die) => { if (this.settings.volume > 0) playDie(die.seconds, die.natural === 20 && die.faces.at(-1) !== 'm' ? 'great' : die.natural === 1 && die.faces.startsWith('m') ? 'awful' : 'plain', this.settings.volume) },
   })
@@ -806,7 +806,7 @@ export class Studio {
     this.inspected = null
     this.#shownScene = null
     const session = new Session(content, {
-      setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: (steps) => this.#film(steps), skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (...lanes) => this.#dice(() => this.tray.roll(...lanes)),
+      setActors: (views) => this.stage?.setActors([...views, ...(this.tale?.watchers() ?? [])]), play: (steps) => this.#film(steps), skip: () => { this.tray.skip(); this.stage?.skip() }, roll: (...lanes) => this.#dice(() => this.tray.roll(...lanes)), tell: (...lanes) => this.tray.tell(...lanes),
     }, { brain: brainOf(helping(), content), ...beginning })
     session.watch = (command, work) => {
       if (command.type !== 'think') this.recorder.crumb(JSON.stringify(command).slice(0, 200))
@@ -836,7 +836,7 @@ export class Studio {
       this.tale = new Tale({
         story, scene: beginning.scene, ids: beginning.ids, ground: groundOf(beginning.scene, catalog.footprint, catalog.land), content, session, linger: 1200, ending: (outcome, rounds) => this.backstage.ending(outcome, rounds), ended: (outcome, { title, sub }) => { this.backstage.combat.pop(outcome, title, sub); this.#changed() }, ways: waysOf(helping()), others: this.game.scenes, speed: () => this.settings.speed, haste: () => this.settings.haste, leader: () => desk.selected, saved: told.saved, renewed: told.renewed ?? false, arrived: told.arrived, place: this.place, travel: (journey) => this.#travel(journey), tell: (lines) => this.teller.tell(lines), bark: (lines) => (lines.length > 0 ? this.barker.add(lines) : this.barker.hush()), scripts: code.fights, sequences: stories[this.told ?? '']?.sequences ?? {}, changed: () => { this.#settle(); desk.follow(); this.#changed() },
         screen: {
-          setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), skip: () => { this.tray.skip(); this.stage?.skip() },
+          setActors: (views) => this.stage?.setActors(views), play: (steps) => this.#film(steps), roll: (throws) => this.#dice(() => this.tray.roll(throws)), tell: (throws) => this.tray.tell(throws), skip: () => { this.tray.skip(); this.stage?.skip() },
           pose: (poses) => this.stage?.pose(poses), setStates: (states) => this.stage?.setStates(states), camera: () => this.stage?.camera ?? null,
           gesture: (who, movement) => { const wrong = unknownMovement(movement, this.movements); if (wrong) throw new Error(wrong); return this.stage?.gesture(who, movement) ?? null },
         },

@@ -134,7 +134,7 @@ export function trapStrikes(w: World, target: string, { zone, name, attack, rang
     // Where the dice are fixed, what is good for the target is bad for the trap.
     const { dice } = w.state
     const natural = dice.kind === 'hoped' ? 21 - (w.creature(target).side === dice.side ? dice.us : dice.them) : w.die(20)
-    return { natural, total: natural + attack }
+    return { natural, bonus: attack, total: natural + attack, parts: attack === 0 ? [] : [{ value: attack, type: 'untyped' as const, label: 'the trap', source: 'trap', counts: true }] }
   }
   const { natural, total } = roll()
   const hit = natural === 20 || (natural !== 1 && total >= ac.total)
@@ -142,7 +142,7 @@ export function trapStrikes(w: World, target: string, { zone, name, attack, rang
   const crit = confirm !== null && (confirm.natural === 20 || (confirm.natural !== 1 && confirm.total >= ac.total))
   w.log({ type: 'trap-attack', zone, name, target, natural, bonus: attack, total, ac: ac.total, acParts: ac.parts, outcome: crit ? 'critical' : hit ? 'hit' : 'miss', confirm })
   if (!hit) return false
-  const parts: DamagePart[] = damage.map(({ dice, type }) => ({ amount: w.roll(dice, target, name, crit ? critical.times : 1), type, label: name }))
+  const parts: DamagePart[] = damage.map(({ dice, type }) => ({ amount: w.roll(dice, target, name, crit ? critical.times : 1, { use: 'damage' }), type, label: name }))
   w.damage({ target, source: target, parts, tags: ['trap'], critical: crit })
   return true
 }

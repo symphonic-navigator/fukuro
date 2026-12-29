@@ -17,6 +17,8 @@ export interface DamagePart {
   extra?: number
   /** How the amount came to be, for the log. */
   work?: DamageWork
+  /** What was added to the amount after the roll, for the log. It is in the amount already. */
+  plus?: CountedPart[]
 }
 export interface DamageWork {
   dice: string

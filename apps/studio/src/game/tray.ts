@@ -14,16 +14,20 @@ export interface TrayOptions {
   speed: () => number
   isMine: (id: string) => boolean
   changed: () => void
+  /** Little room, and something else has to be read there: everything goes away sooner. */
+  hurried?: () => boolean
   /** The die begins to fall. */
   heard?: (die: Falling) => void
 }
 const FALL = 1
-/** How long it still lies there while the fight goes on. */
-const LINGER = 1500
+/** How long everything still lies there while the fight goes on: time enough to read it. */
+const LINGER = 5000
+/** How many throws of a lane can be read at once. */
+const KEPT = 3
 
 export class Tray {
   /** One die for each lane: several deeds at once have several dice. */
-  #dice: (Falling | null)[] = []
+  #lanes: Falling[][] = []
   /** Lanes of the roll that goes on, to tell it from an older one. */
   #turn = 0
   #options: TrayOptions
@@ -36,22 +40,48 @@ export class Tray {
 
   constructor(options: TrayOptions) { this.#options = options }
 
-  /** What lies or falls on the table now. */
-  get dice(): Falling[] { return this.#dice.filter((d) => d !== null) }
+  /** What lies or falls on the table now, with what was thrown just before it. The newest is the last one. */
+  get lanes(): readonly (readonly Falling[])[] { return this.#lanes.filter((lane) => lane.length > 0) }
+  /** The newest of each lane. */
+  get dice(): Falling[] { return this.lanes.map((lane) => lane.at(-1)!) }
   /** The first of them. */
   get current(): Falling | null { return this.dice[0] ?? null }
 
   /** Comes back when the last die lies and its number has been seen. The dice of a lane fall one after the other, the lanes together. */
   async roll(...lanes: Throw[][]): Promise<void> {
-    const { shown, speed, isMine } = this.#options
-    const wanted = lanes.map((throws) => throws.filter((t) => shown() === 'all' || (shown() === 'mine' && isMine(t.who)))).filter((throws) => throws.length > 0)
+    const wanted = this.#wanted(lanes)
     this.#skipped = false
     if (wanted.length === 0) return
     clearTimeout(this.#clear)
-    this.#dice = []
+    // What has just been thrown can still be read, unless several throw at once now.
+    if (wanted.length > 1 || this.#lanes.length > 1) this.#lanes = []
     const turn = ++this.#turn
     await Promise.all(wanted.map((throws, lane) => this.#lane(throws, lane)))
-    if (this.#dice.length > 0) this.#clear = setTimeout(() => { if (this.#turn === turn) this.clear() }, LINGER / Math.max(0.5, speed()))
+    this.#linger(turn)
+  }
+  /** Lays more beside the throws without holding anything up: how much a blow does, once it has landed. */
+  tell(...lanes: Throw[][]): void {
+    if (this.#skipped) return
+    const several = lanes.length > 1
+    const wanted = lanes.map((throws) => this.#wanted([throws])[0] ?? [])
+    if (wanted.every((throws) => throws.length === 0)) return
+    clearTimeout(this.#clear)
+    if (several !== this.#lanes.length > 1) this.#lanes = []
+    wanted.forEach((throws, lane) => { for (const one of throws) this.#lay(lane, { ...one, id: ++this.#count, seconds: 0, lies: true }) })
+    this.#options.changed()
+    this.#linger(++this.#turn)
+  }
+  #wanted(lanes: Throw[][]): Throw[][] {
+    const { shown, isMine } = this.#options
+    return lanes.map((throws) => throws.filter((t) => shown() === 'all' || (shown() === 'mine' && (isMine(t.who) || (t.target !== null && t.kind === 'damage' && isMine(t.target)))))).filter((throws) => throws.length > 0)
+  }
+  #linger(turn: number): void {
+    if (this.#lanes.length > 0) this.#clear = setTimeout(() => { if (this.#turn === turn) this.clear() }, (this.#options.hurried?.() ? LINGER * 0.4 : LINGER) / Math.max(0.5, this.#options.speed()))
+  }
+  /** Puts a throw at the end of its lane, or in the place of the same one. */
+  #lay(lane: number, die: Falling): void {
+    const before = (this.#lanes[lane] ?? []).filter((d) => d.id !== die.id)
+    this.#lanes[lane] = [...before, die].slice(-KEPT)
   }
   async #lane(throws: Throw[], lane: number): Promise<void> {
     const { speed, isMine, changed, heard } = this.#options
@@ -59,17 +89,18 @@ export class Tray {
       if (this.#skipped && i > 0) break
       const pace = Math.max(0.1, speed())
       // The second die in a row falls faster, and so do those of others. Several at once don't land on the same beat.
-      const seconds = (FALL * (i > 0 || performance.now() - this.#last < 4000 ? 0.7 : 1) * (isMine(one.who) ? 1 : 0.75) + lane * 0.13) / pace
+      // Only a d20 falls. Other dice are there at once.
+      const seconds = one.faces === '' ? 0 : (FALL * (i > 0 || performance.now() - this.#last < 4000 ? 0.7 : 1) * (isMine(one.who) ? 1 : 0.75) + lane * 0.13) / pace
       const die = { ...one, id: ++this.#count, seconds, lies: false }
-      this.#dice[lane] = die
-      heard?.(die)
+      this.#lay(lane, die)
+      if (one.faces !== '') heard?.(die)
       changed()
       await this.#wait(seconds)
-      this.#dice[lane] = { ...die, lies: true }
+      this.#lay(lane, { ...die, lies: true })
       this.#last = performance.now()
       changed()
-      const special = one.natural === 20 || one.natural === 1 || one.kind === 'confirm'
-      await this.#wait((i < throws.length - 1 ? 0.6 : special ? 0.75 : 0.28) / pace)
+      const special = (one.faces !== '' && (one.natural === 20 || one.natural === 1)) || one.kind === 'confirm'
+      await this.#wait((i < throws.length - 1 ? 0.6 : special ? 0.75 : 0.45) / pace)
     }
   }
   /** The die lies at once, and no other one follows. */
@@ -79,8 +110,8 @@ export class Tray {
   }
   clear(): void {
     clearTimeout(this.#clear)
-    if (this.#dice.length === 0) return
-    this.#dice = []
+    if (this.#lanes.length === 0) return
+    this.#lanes = []
     this.#options.changed()
   }
   #wait(seconds: number): Promise<void> {
