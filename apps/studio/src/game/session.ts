@@ -102,7 +102,7 @@ export class Session {
     this.scene = scene
     this.content = content
     this.#screen = screen
-    this.#lineId = log.length
+    this.#lineId = (log.at(-1)?.seq ?? -1) + 1
     this.#now = { state, shown: state, log, question: null, busy: false, notice: null }
     this.#screen.setActors(actorsOf(state, content))
     this.score = new Score(this, () => {
@@ -158,11 +158,16 @@ export class Session {
     this.adopt(withArranged(this.#now.state, natural === null ? undefined : { natural, side: 'heroes', keep }))
     return null
   }
+  /** Something has happened outside of a fight. */
+  record(events: GameEvent[], state: GameState): void { this.#say(events, state) }
+  /** Lines for the log that do not come from the rules. */
+  write(...lines: Omit<LogLine, 'seq'>[]): void {
+    if (lines.length > 0) this.#set({ log: [...this.#now.log, ...lines.map((line) => ({ ...line, seq: this.#lineId++ }))].slice(-LONGEST) })
+  }
   /** Words that nobody in the rules has said. */
   narrate(lines: { who: string | null; text: string }[]): void {
-    if (lines.length === 0) return
-    const { state, log } = this.#now
-    this.#set({ log: [...log, ...lines.map(({ who, text }): LogLine => ({ seq: this.#lineId++, tone: 'plain', text: who === null ? text : `${state.creatures[who]?.name ?? 'Somebody'}: “${text}”`, details: [] }))].slice(-LONGEST) })
+    const { state } = this.#now
+    this.write(...lines.map(({ who, text }) => ({ tone: 'plain' as const, text: who === null ? text : `${state.creatures[who]?.name ?? 'Somebody'}: “${text}”`, details: [] })))
   }
   #tell(): void { for (const listener of this.#listeners) listener() }
   /** The screen has been made anew and knows nobody. */

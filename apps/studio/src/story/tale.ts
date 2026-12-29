@@ -4,7 +4,7 @@ import {
   type Coat, type Companion, type FightScript, type Journey, type ScenePassage, type Reading, type Morning, type Opening, type Order, type Place, type Places, type RunDeps, type RunEvent, type Scene, type Sequence, type SceneObject, type StoryWorld, type Throw, type Use,
   coins, dropItems, forSale, load, moneyIn, stacksOf, unsellable, seatOf, bearing, followed, guideTo, NO_QUEST, playerMap, questGoals, storeyAt, storeysOf, type Guide, type OtherScenes, type QuestGoal,
   deedAim, deedProblem, doDeed, doStrike, isStrike, throwsOf, type Ability,
-  isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, type RunSettings, type Peril,
+  isUnder, runSettingsOf, settingsOf, standsInHarm, underSettings, type LogLine, type RunSettings, type Peril,
 } from '@fukuro/crpg'
 import type { Line } from '../game/teller.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
@@ -1166,6 +1166,7 @@ export class Tale {
     const news = world.game !== before.game
     this.game = { ...this.game, world }
     if (news) this.session.put(world.game)
+    this.session.record(events.flatMap((e) => (e.type === 'rules' ? [e.event] : [])), world.game)
     if (events.length > 0) this.#happened(events, news, before)
     return true
   }
@@ -1433,6 +1434,7 @@ export class Tale {
         await screen.roll([one])
         if (this.#closed) return
         this.#say({ who: one.who, name: this.nameOf(one.who), text: `${one.title}: ${one.natural} ${one.bonus < 0 ? '−' : '+'} ${Math.abs(one.bonus)} = ${one.natural + one.bonus} against ${one.goal}. ${one.word}.`, kind: 'roll', good: one.good })
+        this.session.write(this.#lineOf(event, one))
       }
       this.busy = false
     }
@@ -1467,6 +1469,15 @@ export class Tale {
     const [natural, bonus, goal, good] = [event['natural'], Number(event['bonus']), Number(event['dc']), event['success'] === true]
     const word = good ? 'Success' : 'Failure'
     return { who, target: null, kind: 'check', title: this.skillName(String(event['skill'])), natural, bonus, goal, against: 'DC', faces: facesOf({ goal, bonus, ...extremes(this.#checkOf(String(event['check']))) }), good, word: event['critical'] ? `Critical ${word.toLowerCase()}` : word }
+  }
+  /** The same roll for the log, with all its bonuses. */
+  #lineOf(event: StoryEvent, { who, title, natural, bonus, goal, good }: Throw): Omit<LogLine, 'seq'> {
+    const home = this.#checkOf(String(event['check']))
+    const known = home && partsOfCheck(this.game.world, this.#o.content, { skill: home.skill, dc: home.dc, tags: home.tags, roller: who, against: this.talk?.view.voice ?? null })
+    // What has helped once is gone by now, so the parts are only told if they still come to the same.
+    const parts = known?.total === bonus ? known.parts : [{ label: 'bonuses', type: 'untyped' as const, value: bonus, source: '', counts: true }]
+    const short = `${this.nameOf(who)}: ${title} ${good ? 'succeeds' : 'fails'}`
+    return { tone: good ? 'good' : 'bad', short, text: `${short} (${natural} ${bonus < 0 ? '−' : '+'}${Math.abs(bonus)} = ${natural + bonus} vs ${goal}).`, roll: { natural, total: natural + bonus, goal, against: 'DC', good }, details: [{ title: `${title} ${bonus < 0 ? '−' : '+'}${Math.abs(bonus)}`, parts, die: natural, total: natural + bonus }] }
   }
   skillName(skill: string): string {
     const name = checkKind(this.#o.content, skill)?.name ?? skill

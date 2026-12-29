@@ -458,6 +458,24 @@ export interface ReactionRow {
   apart: readonly { id: string; name: string; words: string }[]
 }
 /** What a page shows and what it can do, ready-made. A page that is not listed gets none of its own yet. */
+/** One line of the log. */
+export interface LogEntry {
+  id: number
+  /** Whether it is good news for the party. "quiet": hardly worth reading. */
+  tone: 'turn' | 'good' | 'bad' | 'plain' | 'quiet'
+  /** The whole sentence, with its numbers. */
+  text: string
+  /** The same without the numbers, if there is a roll. */
+  short?: string
+  /** The die, what it came to, and what it had to reach. `against` is "AC", "touch AC" or "DC". */
+  roll?: { natural: number; total: number; goal: number; against: string; good: boolean }
+  /** What the moment itself gave or took, such as "flanking +2". */
+  because?: readonly string[]
+  /** It begins a round, or the player was told this on the screen. */
+  kind?: 'round' | 'message'
+  /** Every number, taken apart. `die` lies before the parts, `total` is what they come to. A part that does not count has lost to a better one of its type. */
+  details: readonly { title: string; parts: readonly { label: string; type: string; value: number; counts: boolean }[]; note?: string; die?: number; total?: number }[]
+}
 export interface Pages {
   /** What one knows of quests. `chosen` is the quest that is read. */
   journal: {
@@ -925,6 +943,14 @@ export interface Pages {
       /** Everything the party knows about them. */
       look(id: string): void
     }
+  }
+  /** Everything that has happened, with every roll and what it is made of. Beside the fight, and on the road. */
+  log: {
+    data: {
+      /** The oldest first. The same line is always the same object, so memo() spares a lot of work. */
+      lines: readonly LogEntry[]
+    }
+    orders: { close(): void }
   }
   /** Always on the screen while the party walks around: the quest the player follows, or the most important one. */
   quest: {

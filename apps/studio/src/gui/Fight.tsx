@@ -1,17 +1,13 @@
 // The fight on the screen: the order of turns, whoever is selected with their belt of skills, the card of whom one aims at, questions, log and numbers.
-import { onTheWay, sideName, type LogLine } from '@fukuro/crpg'
-import { currentActor, look, reactionSetting, reactionsOf, type ReactionMode } from '@fukuro/rules'
-import { Die, Frame, Glyph, Heading, Plank, uiHeight, uiWidth, unitSize } from '@fukuro/ui'
-import { useEffect, useRef } from 'react'
+import { onTheWay, sideName } from '@fukuro/crpg'
+import { currentActor } from '@fukuro/rules'
+import { Die, Frame, Heading, Plank, uiHeight, uiWidth, unitSize } from '@fukuro/ui'
+import { useEffect } from 'react'
 import { openChapter } from '../game/book.ts'
-import { MODES } from '../game/reacting.ts'
 import type { Studio } from '../studio.ts'
 import { DiceTray } from '../ui/Dice.tsx'
 import { Aims, FightMarks } from '../ui/Directed.tsx'
-import { describeItem } from '../ui/items.ts'
-import { Numbers } from '../ui/Numbers.tsx'
-import { Parts, Pick } from '../ui/parts.tsx'
-import { personOf, plightFor } from '../ui/people.tsx'
+import { personOf } from '../ui/people.tsx'
 import { ScorePaper } from '../ui/ScorePaper.tsx'
 import { content } from '../studio.ts'
 import { LookClosely } from './LookClosely.tsx'
@@ -21,14 +17,15 @@ import { leanIn } from './look.ts'
 import { FaceOf, Foot } from './parts.tsx'
 import { ActionBar, Piece } from './Pieces.tsx'
 import { Reacting } from './Reacting.tsx'
+import { Side } from './Side.tsx'
 import { Wheels } from './Wheels.tsx'
 import { NewsList, TaleEnding } from './World.tsx'
 
 export function Fight({ studio }: { studio: Studio }) {
   const commander = studio.commander!
   const { session } = commander
-  const { shown, question, log, busy, notice } = session.snapshot
-  const { side, inspected } = studio
+  const { shown, question, busy, notice } = session.snapshot
+  const { side } = studio
   const desk = studio.desk!
   const encounter = shown.encounter!
   const over = encounter.winner !== null && !busy
@@ -43,7 +40,7 @@ export function Fight({ studio }: { studio: Studio }) {
       const tight = document.documentElement.dataset['room']?.includes('tight')
       // The window with the question stands on the right, and on a phone at the bottom.
       if (reacting) return studio.cover(0, tight ? 0 : 33 * u, top + 6 * u, tight ? uiHeight() * 0.68 : 4 * u)
-      studio.cover(0, uiWidth() < 900 || !side ? 0 : 24 * u, writing ? 124 + 42 * session.score.voices.length : top + (uiHeight() <= 500 ? 4 : 6) * u, writing ? 120 : (uiHeight() <= 500 ? 6 : 11) * u)
+      studio.cover(0, uiWidth() < 900 || !side ? 0 : 27 * u, writing ? 124 + 42 * session.score.voices.length : top + (uiHeight() <= 500 ? 4 : 6) * u, writing ? 120 : (uiHeight() <= 500 ? 6 : 11) * u)
     }
     cover()
     // The paper takes room at the top; whoever acts comes out from under it.
@@ -66,16 +63,7 @@ export function Fight({ studio }: { studio: Studio }) {
       {writing ? <ScorePaper studio={studio} /> : <Piece studio={studio} name="turns" />}
       {!over && <Aims studio={studio} />}
       {studio.tale && !over && <FightMarks studio={studio} tale={studio.tale} />}
-      {side !== null && (
-        <aside className="g-side panel" data-ui-beside>
-          <div className="g-tabs" role="tablist">
-            <button type="button" role="tab" data-on={side === 'log' || undefined} aria-selected={side === 'log'} onClick={() => studio.showSide('log')}>Combat log</button>
-            <button type="button" role="tab" data-on={side === 'numbers' || undefined} aria-selected={side === 'numbers'} onClick={() => studio.showSide('numbers')}>Creature</button>
-            <button type="button" className="narrow" aria-label="Close" onClick={() => studio.showSide(null)}>×</button>
-          </div>
-          {side === 'log' ? <Log lines={log} /> : <Someone studio={studio} id={(inspected && shown.creatures[inspected] ? inspected : null) ?? currentActor(encounter)} />}
-        </aside>
-      )}
+      <Side studio={studio} />
       {card && side === null && <AimCard studio={studio} hint={hint} id={at} />}
       {!over && !open && <><Foot studio={studio} />{!reacting && <Deck studio={studio} />}</>}
       {!over && <Book studio={studio} />}
@@ -133,42 +121,6 @@ function Deck({ studio }: { studio: Studio }) {
   )
 }
 
-const TONES: Record<LogLine['tone'], string> = { turn: 'g-log-turn', good: 'g-good', bad: 'g-bad', plain: '', quiet: 'g-soft' }
-function Log({ lines }: { lines: LogLine[] }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const stick = useRef(true)
-  useEffect(() => { if (stick.current && ref.current) ref.current.scrollTop = ref.current.scrollHeight }, [lines])
-  return (
-    <div ref={ref} role="log" className="g-log" onScroll={(e) => { const it = e.currentTarget; stick.current = it.scrollHeight - it.scrollTop - it.clientHeight < 40 }}>
-      {lines.slice(-250).map((line) => (line.details.length === 0
-        ? <p key={line.seq} className={TONES[line.tone]}>{line.text}</p>
-        : <details key={line.seq}><summary className={TONES[line.tone]}>{line.text}</summary><div>{line.details.map((d, i) => <div key={i}><b>{d.title}</b>{d.note && <p className="g-soft">{d.note}</p>}<Parts parts={d.parts} /></div>)}</div></details>))}
-    </div>
-  )
-}
-/** The numbers of anybody in the fight. */
-function Someone({ studio, id }: { studio: Studio; id: string | null }) {
-  const session = studio.session!
-  const { shown } = session.snapshot
-  if (!id || !shown.creatures[id]) return null
-  const creature = shown.creatures[id]
-  const items = Object.values(shown.items).filter((i) => i.where.at === 'worn' && i.where.creature === id)
-  const plight = plightFor(studio, shown, id)
-  return (
-    <div className="g-log g-someone">
-      <h3>{creature.name}</h3>
-      {/* In a finished game the party knows what it has found out, and nothing else. */}
-      {studio.leave && studio.desk!.bestiary.isFoe(id) ? <Plank onClick={() => studio.lookClosely(id)}>Look closely</Plank> : <>
-      <p className="g-soft">{content.slots.flatMap(({ id: slot }) => items.filter((i) => i.where.at === 'worn' && `slot.${i.where.slot}` === slot)).map((i) => describeItem({ item: i.base, ...(i.name ? { name: i.name } : {}), enhancement: i.enhancement, masterwork: i.masterwork, properties: i.properties })).join(', ')}</p>
-      {plight && <p className="g-plight" title={plight.text}><Glyph name={plight.glyph} color={plight.color} size="1.3em" /><span>{plight.words}</span></p>}
-      <Numbers state={shown} id={id} />
-      <div className="flex gap-1" role="group" aria-label="Played by">{(['player', 'ai'] as const).map((c) => <button key={c} type="button" className="btn flex-1" aria-pressed={creature.controller === c} disabled={Boolean(plight?.kind)} title={plight?.kind ? 'Not as long as something has got hold of them' : undefined} onClick={() => session.setController(id, c)}>{c === 'ai' ? 'Computer plays' : 'I play'}</button>)}</div>
-      <h4>Reactions</h4>
-      {look(shown, content, (w) => reactionsOf(w, id)).map((r) => <label key={r.id} className="grid gap-1" title={r.text}><span>{r.name}</span><Pick label={r.name} value={reactionSetting(shown, content, id, r.id).mode} onPick={(mode) => session.setReaction(id, r.id, { mode: mode as ReactionMode })} options={MODES.map((it) => ({ value: it.id, label: it.name }))} /></label>)}
-      </>}
-    </div>
-  )
-}
 function Ending({ studio }: { studio: Studio }) {
   const { scene, snapshot: { shown } } = studio.session!
   const { winner, round } = shown.encounter!
