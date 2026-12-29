@@ -100,6 +100,8 @@ Heroes come in levels 1 to 5: `fighter`, `two-handed-fighter`, `rogue`, `cleric`
 
 Heroes recognise what they meet: each one rolls the fitting Knowledge skill, and what they find out stays known. **Y** in a fight (or a right click, or a long touch) looks closely at an enemy: what is known, and the chance to hit both ways. The **Bestiary** in the book keeps everybody you have met, one entry for all versions of a creature, side by side if you like, grouped by kind, by what hurts them, by where you met them, by threat. Whatever is missing says which hero can find it out. [How they learn it](docs/cookbook/let-heroes-know-their-enemies.md), [how to sort it another way](docs/cookbook/sort-the-bestiary.md).
 
+**What people think of you:** a story can keep a number from one character to another, with steps on it that they notice themselves, and say what kind of deeds move whom. The game decides whether players see any of it, and how: after an answer, beside the answers, under the portrait, as a number, a step or only a frown. Somebody may even pretend. The page **Companions** of the book draws it as a chart, the closer the fonder, with what each of them remembers; **Y** looks at everybody through their eyes. [A value between two](docs/cookbook/keep-a-value-between-two.md), [deeds that people mind](docs/cookbook/let-people-mind-deeds.md), [what players see](docs/cookbook/show-a-value.md).
+
 How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/balance.md), not looked up. `pnpm balance imp` measures one of them. Your own: [monsters](docs/cookbook/add-a-monster.md), [bosses](docs/cookbook/build-a-boss.md).
 
 ## Packages

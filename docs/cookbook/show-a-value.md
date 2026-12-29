@@ -61,7 +61,7 @@ A state is hidden until it says where it is shown. The engine never decides that
    | `beside-answers` | A small face at the answer, with an arrow, before the player chooses |
    | `talk` | Below the portrait of whoever is speaking |
    | `sheet` | The page of a hero |
-   | `page` | The page about people |
+   | `page` | The page Companions in the book: a chart, the closer the fonder, and what each of them remembers |
 
    | `as` | What players see |
    |---|---|
@@ -81,13 +81,15 @@ A state is hidden until it says where it is shown. The engine never decides that
      - { of: character.smith, at-least: 10 }     # always friendly to your face
    ```
 
-5. Show nothing at all: leave `show` out. The number works all the same, and players feel it in what people say.
+5. With `page` the book gets the page Companions. It is there as soon as there is somebody to read about: companions of the story, and whoever the player has moved. It says why, too, in the `summary` of the option that did it. So write that one for the player: "You gave Odo the last beer." A number of the whole party stands below the chart.
 
-6. Good and evil, and what else belongs to a hero, is a [leaning](add-a-leaning.md). There `shown: [after-answer]` or `shown: [sheet]` says the same.
+6. Show nothing at all: leave `show` out. The number works all the same, and players feel it in what people say.
 
-7. Another look: copy the page and change it, [replace-a-page.md](replace-a-page.md). `talk` hands over `reactions`, `speaker.regards` and `minded` on every answer, `hero` hands over `regards`. `<Scale of={regard} />` draws the line.
+7. Good and evil, and what else belongs to a hero, is a [leaning](add-a-leaning.md). There `shown: [after-answer]` or `shown: [sheet]` says the same.
 
-8. For code of the engine or the Studio: `story.regards(game, place)`, `story.moves(game)`, `story.foreseen(talk)`. They hand out only what players may see at that place, already with `pretends`.
+8. Another look: copy the page and change it, [replace-a-page.md](replace-a-page.md). `talk` hands over `reactions`, `speaker.regards` and `minded` on every answer, `hero` hands over `regards`, and `companions` everything there is to know about people. A page of your own in its place: `pnpm new part companions`. `<Scale of={regard} />` draws the line.
+
+9. For code of the engine or the Studio: `story.regards(game, place)`, `story.moves(game)`, `story.foreseen(talk)`. They hand out only what players may see at that place, already with `pretends`.
 
 ## Check
 

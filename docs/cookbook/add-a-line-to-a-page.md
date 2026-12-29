@@ -46,7 +46,7 @@ Use this when a page of the interface should say one thing more, such as how clo
 
    | Field | What it says |
    |---|---|
-   | `at` | The place. `hero.facts`: the page of a hero, below the numbers. `gear.facts`: the page Gear, below the figure. `camp.person`: the page Camp, below each face. Pages of the game have places of their own: [add-a-page-to-a-game.md](add-a-page-to-a-game.md) |
+   | `at` | The place. `hero.facts`: the page of a hero, below the numbers. `gear.facts`: the page Gear, below the figure. `camp.person`: the page Camp, below each face. `companions.person`: the page Companions, below the name of whoever is looked at. Pages of the game have places of their own: [add-a-page-to-a-game.md](add-a-page-to-a-game.md) |
    | `name` | What stands before the value |
    | `text` | An explanation, for a mouse that rests on it. May be left out |
    | `script` | The name of the script |
