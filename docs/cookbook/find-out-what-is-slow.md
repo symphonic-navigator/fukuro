@@ -8,7 +8,7 @@ Use this when a scene stutters, takes long to open, or when you have built somet
 |---|---|
 | `scripts/measure.ts` | Counts draws, triangles, uploads and memory for each scene, and finds what is never thrown away |
 | `packages/render/src/stage.ts` | `LEVELS`: what each level of quality spends. `#shadows`: which shadows are drawn anew |
-| `packages/render/src/nearby.ts` | What a large scene does only near the camera: the round piece of ground on which the sun throws shadows, and which lamps shine |
+| `packages/render/src/nearby.ts` | What a large scene does only near the camera: the round piece of ground on which the sun throws shadows, which lamps shine, and whose turn it is to draw shadows (`lampTurns`) |
 | `packages/render/src/pace.ts` | `RUNGS`: the steps of the automatic quality |
 | `packages/render/src/calm.ts` | How many pictures the scene gets while a window or a conversation is open: half as many as in the last minute at full speed, at least `LEAST` |
 | `packages/render/src/slices.ts` | From when on a picture is drawn in slices, and how long one may take: `BEHIND` a window, and `FREE` |
@@ -25,6 +25,14 @@ Use this when a scene stutters, takes long to open, or when you have built somet
    pnpm measure cave-lake --quality=high --passes      # one scene, target by target
    pnpm measure cave-lake --quality=low --draw=/tmp/a  # with pictures, slow without a graphics chip
    ```
+
+   Is it the graphics chip, ask which draw takes most of it:
+
+   ```sh
+   pnpm measure cave-lake --costs
+   ```
+
+   It works on a machine without a graphics chip. The times say nothing there, the shares do. Look for a mesh whose share is far larger than what one sees of it.
 
 3. Change one thing, build, count again, and compare pictures from before and after.
 4. Look for what stays behind. It ends with an error if something grows:
@@ -45,6 +53,7 @@ Use this when a scene stutters, takes long to open, or when you have built somet
    |---|---|
    | The time goes up with the size of the window | Shaders. Fewer pixels, fewer texture reads, fewer lamps. A material with a mask or discard also loses the early depth test |
    | Something is drawn that nobody sees | `visible = false`. In a reflection: `setMirror(due, only, never)` in `cave/surfaces.ts` |
+   | A mask or discard throws away most of a mesh | The chip works out every point first, all over the screen. Leave out the triangles before: `cutShell` in `cave/geometry.ts` keeps a list of corners for each of 12 sides of the camera, and `cave.test.ts` proves that nothing visible is missing |
    | A picture of your own, such as a reflection, is finer than the scene | Give your `LandScape` a `resize(share)`. The stage calls it whenever the picture gets smaller or larger |
    | Every third picture takes longer | Work that comes in one lump. Let the parts take turns, as the lamps do in `#shadows` |
    | It costs more the larger the scene is, though the picture shows the same | Something goes through all of the scene. Ask first what is in the picture, as `#clearView` and `#followSun` do in the stage |
@@ -73,6 +82,7 @@ Use this when a scene stutters, takes long to open, or when you have built somet
 
 ## Pitfalls
 
+- The same scene costs more when the camera is close: then the rock fills the picture, and not the black around it. Compare two builds only from the same place.
 - Times from a machine without a graphics chip say nothing about one that has it. Counts do.
 - Whoever makes a render target, a pass, an effect or a texture also calls its `dispose()`. three.js never does. Things of the pipeline go into `#held` in the stage.
 - A render target with `format: RGBFormat` loses the alpha of everything that is drawn into it, and all that is transparent disappears without an error. For fewer bytes use `internalFormat`, as `#slim` in the stage does.

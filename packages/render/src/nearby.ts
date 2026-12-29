@@ -86,3 +86,15 @@ export function nearestLamps(lamps: readonly { x: number; y: number }[], now: re
     return old !== null && wanted.includes(old) ? old : (free.shift() ?? null)
   })
 }
+
+export interface LampTurns { /** Whose light reaches into the picture. */ inside: readonly boolean[]; /** Who had the last turn. */ last: number }
+/**
+ * Which lamps draw their shadows anew. Each needs six pictures for it, so they take turns, one whenever it is `due`. Nobody sees the
+ * shadows of a lamp whose light does not reach into the picture. It gets no turn, and new ones as soon as it does.
+ */
+export function lampTurns(inside: readonly boolean[], old: LampTurns, due: boolean): LampTurns & { draw: number[] } {
+  const came = inside.flatMap((it, i) => (it && !old.inside[i] ? [i] : []))
+  if (came.length > 0) return { inside, last: came.at(-1)!, draw: came }
+  const next = inside.map((_, i) => (old.last + 1 + i) % inside.length).find((i) => inside[i])
+  return due && next !== undefined ? { inside, last: next, draw: [next] } : { inside, last: old.last, draw: [] }
+}

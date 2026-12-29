@@ -157,7 +157,7 @@ How many of each a party can take at levels 1 to 4 is [measured](docs/authoring/
 | `pnpm movement [name] [picture.jpg]` | All movements, one of them with its notes, or a strip of pictures of it |
 | `pnpm play` | The finished game without the Studio, at http://localhost:4180. `pnpm player` only packs it, into `player` |
 | `pnpm balance` | Measures how many of each creature a party can take. `--write` updates the table, which takes a while |
-| `pnpm measure` | Counts what each scene asks of the graphics chip. `--leaks` finds what is never thrown away |
+| `pnpm measure` | Counts what each scene asks of the graphics chip. `--leaks` finds what is never thrown away, `--costs` which draw takes most of the time |
 | `pnpm game <folder> <command>` | All of this for a game in a folder of its own: `dev`, `studio`, `build`, `check`, `story`, `new` … |
 
 **The interface:** [design](docs/specs/2026-12-26-gui-design.md), [how games replace it](docs/specs/2026-12-28-own-interface-design.md); recipes for symbols, parts, pages, portraits and controller buttons are in [docs/cookbook](docs/cookbook).

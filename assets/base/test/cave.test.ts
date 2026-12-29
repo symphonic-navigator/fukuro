@@ -1,9 +1,10 @@
-import { Mesh, Vector3 } from 'three/webgpu'
+import { Mesh, PerspectiveCamera, Vector3 } from 'three/webgpu'
 import { expect, test } from 'vitest'
 import { Catalog, type Quality } from '@fukuro/render'
 import { battleMap, SceneSchema } from '@fukuro/crpg'
 import { BASE_ASSETS } from '../src/index.ts'
-import { PLANKS } from '../src/cave/shape.ts'
+import { cutShell, onSquares, shellGeometry } from '../src/cave/geometry.ts'
+import { cutHeight, cutPlace, METERS, PLANKS, toMeters } from '../src/cave/shape.ts'
 
 const catalog = new Catalog(BASE_ASSETS)
 const cave = catalog.land('land.cave-lake')!
@@ -58,6 +59,47 @@ test.each(['low', 'medium', 'high'] as Quality[])('it is few meshes with sound n
     }
   })
   // Rock, floor and lake bed are one shell in three meshes, because floor and bed get by with a cheaper shader.
-  expect(meshes).toBeLessThanOrEqual(15)
+  // The rock is there twice: whole for the reflection, and without what is cut away for the picture.
+  expect(meshes).toBeLessThanOrEqual(16)
+  scape.dispose()
+})
+test('from every side the shell leaves out only what is cut away anyway', () => {
+  const whole = onSquares(shellGeometry())
+  const [p, all] = [whole.getAttribute('position'), whole.index!.array]
+  const cut = cutShell(whole)
+  // The corners, the middle of each side, and the middle of the face.
+  const shares = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [0.33, 0.33, 0.34]] as const
+  for (let turn = 0; turn < 25; turn++) {
+    const angle = turn * 0.61
+    const kept = cut.from(Math.sin(angle), Math.cos(angle))
+    expect(kept.getAttribute('position')).toBe(p)
+    const index = kept.index!.array
+    expect(index.length).toBeLessThan(all.length * 0.72)
+    let [wrong, next] = [0, 0]
+    for (let t = 0; t < all.length; t += 3) {
+      const [a, b, c] = [all[t]!, all[t + 1]!, all[t + 2]!]
+      if (index[next] === a && index[next + 1] === b && index[next + 2] === c) { next += 3; continue }
+      for (const [u, v, w] of shares) {
+        const [x, z] = toMeters(p.getX(a) * u + p.getX(b) * v + p.getX(c) * w, p.getZ(a) * u + p.getZ(b) * v + p.getZ(c) * w)
+        const place = cutPlace(x, z)
+        if ((p.getY(a) * u + p.getY(b) * v + p.getY(c) * w) * METERS < cutHeight(place.angle - angle, place.near, place.waves)) wrong++
+      }
+    }
+    expect(next).toBe(index.length)
+    expect(wrong, `turned by ${angle}`).toBe(0)
+  }
+}, 30_000)
+test('the reflection shows the whole shell, the picture itself only what is left of it', () => {
+  const scape = cave.build('medium')
+  const camera = new PerspectiveCamera()
+  const [sizes, count] = [new Set<number>(), () => scape.object.children.filter((it) => it.visible && it instanceof Mesh).reduce((sum, it) => sum + ((it as Mesh).geometry.index?.count ?? 0), 0)]
+  for (let i = 0; i < 6; i++) {
+    camera.position.set(19 + 20 * Math.sin(i), 20, 15 + 20 * Math.cos(i))
+    camera.lookAt(19, 0, 15)
+    camera.updateMatrixWorld()
+    scape.update(i, camera, [], [])
+    sizes.add(count())
+  }
+  expect(sizes.size).toBeGreaterThan(3)
   scape.dispose()
 })

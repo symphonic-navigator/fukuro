@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { groundSeen, nearestLamps, sunRound, type Ray } from '../src/nearby.ts'
+import { groundSeen, lampTurns, nearestLamps, sunRound, type LampTurns, type Ray } from '../src/nearby.ts'
 
 const down = (x: number, y: number, dx: number, dy: number): Ray => ({ from: [x, 10, y], along: [dx, -1, dy] })
 const box = (spots: [number, number][]) => [Math.min(...spots.map((p) => p[0])), Math.min(...spots.map((p) => p[1])), Math.max(...spots.map((p) => p[0])), Math.max(...spots.map((p) => p[1]))].map((n) => Math.round(n * 100) / 100)
@@ -39,4 +39,22 @@ test('the nearest lamps shine, and whoever stays keeps their light', () => {
   // Not back and forth in the middle between two.
   expect(nearestLamps(lamps, [0, 1, 2], { x: 16, y: 0 }, 3)).toEqual([0, 1, 2])
   expect(nearestLamps(lamps.slice(0, 2), [], { x: 9, y: 0 }, 3)).toEqual([0, 1, null])
+})
+
+test('lamps draw their shadows in turn, but not those whose light is out of the picture', () => {
+  const turns = (inPicture: boolean[][]) => {
+    let old: LampTurns = { inside: inPicture[0]!, last: -1 }
+    return inPicture.slice(1).map((inside) => {
+      const next = lampTurns(inside, old, true)
+      old = next
+      return next.draw
+    })
+  }
+  expect(turns([[true, true], [true, true], [true, true], [true, true]])).toEqual([[0], [1], [0]])
+  expect(turns([[true, false], [true, false], [true, false]])).toEqual([[0], [0]])
+  expect(turns([[false, false], [false, false]])).toEqual([[]])
+  // Whoever comes into the picture may have an old shadow, and must not wait for a turn.
+  expect(turns([[true, false, false], [true, false, false], [true, true, true], [true, true, true]])).toEqual([[0], [1, 2], [0]])
+  expect(lampTurns([true, true], { inside: [true, true], last: 0 }, false)).toEqual({ inside: [true, true], last: 0, draw: [] })
+  expect(lampTurns([true, true], { inside: [true, false], last: 0 }, false).draw).toEqual([1])
 })

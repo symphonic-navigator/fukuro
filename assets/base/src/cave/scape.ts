@@ -3,7 +3,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, Instan
 import { float, instancedBufferAttribute, instanceIndex, length, positionWorld, sin, smoothstep, texture, time, uv, vec2, vec3 } from 'three/tsl'
 import type { LandAsset, LandScape, Quality } from '@fukuro/render'
 import { random } from '@fukuro/render/land'
-import { bakeGlow, ceilingGeometry, fungi, lightAt, onSquares, partsOf, rockGeometry, shellGeometry, skirtGeometry, type Glow, type Part } from './geometry.ts'
+import { bakeGlow, ceilingGeometry, cutShell, fungi, lightAt, onSquares, partsOf, rockGeometry, shellGeometry, skirtGeometry, type Glow, type Part } from './geometry.ts'
 import { AROUND, blocks, ceiling, caveShell, ground, height, inCave, METERS, rim, rough, SIZE, toMeters, toSquares } from './shape.ts'
 import { glowMaterial, rockMaterial, waterMaterial, woodMaterial } from './surfaces.ts'
 import { caveTextures, sharpen } from './textures.ts'
@@ -83,6 +83,11 @@ function build(quality: Quality): LandScape {
   const parts = partsOf(bare)
   onSquares(bare)
   const shell = (Object.keys(parts) as Part[]).map((part) => new Mesh(parts[part], rockMaterial({ fine, lean, part, hollow: true })))
+  // The roof is only in the reflection. In the picture itself it would be thrown away point by point, all over the screen.
+  const whole = shell[0]!
+  const walls = new Mesh(whole.geometry, whole.material)
+  const cut = cutShell(whole.geometry)
+  shell.push(walls)
   const stones = new Mesh(lit(rockGeometry(detail)), rockMaterial({ fine, lean, hollow: false }))
   const above = new Mesh(lit(ceilingGeometry(detail)), rockMaterial({ fine: false, lean, hollow: false }))
   const skirt = new Mesh(onSquares(skirtGeometry()), new MeshBasicNodeMaterial({ color: 0, side: 2 }))
@@ -125,7 +130,7 @@ function build(quality: Quality): LandScape {
   let last = 0
   const eye = { seen: new Array<number>(20).fill(0), age: 99, due: true }
   // Hanging stones and what glows between them are only in the reflection. The mist lies on the water, not over it.
-  water.setMirror(() => eye.due, [above, crawling], sheets)
+  water.setMirror(() => eye.due, [above, crawling, whole], [...sheets, walls])
   return {
     object,
     resize(share) { water.resize(Math.min(spend.mirror[0], spend.mirror[1] * share)) },
@@ -134,6 +139,7 @@ function build(quality: Quality): LandScape {
       last = now
       boat.position.set(bx, 0.03 + 0.012 * Math.sin(now * 1.1), by)
       boat.rotation.set(0.025 * Math.sin(now * 0.9), 0.12 + 0.02 * Math.sin(now * 0.31), 0.014 * Math.sin(now * 1.3 + 1))
+      walls.geometry = cut.from(camera.matrixWorld.elements[8]!, camera.matrixWorld.elements[10]!)
       const view = [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements.slice(0, 10)]
       const moving = view.some((value, i) => Math.abs(value - (eye.seen[i] ?? 0)) > 2e-4)
       eye.seen = view
@@ -161,6 +167,7 @@ function build(quality: Quality): LandScape {
     },
     dispose() {
       water.dispose()
+      cut.dispose()
       object.traverse((child) => {
         if (!(child instanceof Mesh || child instanceof Sprite)) return
         if (child instanceof Mesh) child.geometry.dispose()

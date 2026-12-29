@@ -86,6 +86,20 @@ const turnOf = (angle: number) => ((Math.round((angle / (Math.PI * 2)) * AROUND)
 export const innerRadius = (angle: number): number => caveShell().inner[turnOf(angle)]!
 export const inCave = (x: number, z: number, margin: number): boolean => Math.hypot(x, z) < innerRadius(Math.atan2(z, x)) - margin
 
+// ---- the cut: walls that stand between the camera and the cave are lowered ----
+
+/** How high the rock stands where it is out of the way, and where it is in the way. The second begins at this distance from the middle
+ *  and is complete at that one, and at `turn` of the way towards the camera. In meters. */
+export const CUT = { high: 8.6, low: 1.7, turn: 0.6, from: 8, to: 15 } as const
+/** The edge is not straight: waves of x, of z, shifted by, and how high. */
+export const RAGGED = [[0.9, 0, 0, 0.25], [0, 1.3, 1, 0.25], [2.7, 2.1, 0, 0.12]] as const
+/** What does not depend on the camera: in which direction a place lies, how much of the cut applies there, and the edge's waves. */
+export const cutPlace = (x: number, z: number): { angle: number; near: number; waves: number } => ({
+  angle: Math.atan2(x, z), near: smooth(CUT.from, CUT.to, Math.hypot(x, z)), waves: RAGGED.reduce((sum, [a, b, by, level]) => sum + Math.sin(x * a + z * b + by) * level, 0),
+})
+/** Height of the cut, the same as `cutAt` in the material. `away` is the angle between the place and the camera, both seen from the middle. */
+export const cutHeight = (away: number, near: number, waves: number): number => CUT.high + (CUT.low - CUT.high) * smooth(0, CUT.turn, Math.cos(away) * near) + waves
+
 // ---- the jetty, exactly on the squares ----
 
 /** Top of the planks in meters. */
