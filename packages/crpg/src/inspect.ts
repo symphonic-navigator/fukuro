@@ -32,7 +32,7 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
   const secrets = scene.secrets.map((s) => s.key)
   const known = [...people, ...groups]
 
-  for (const [list, keys] of Object.entries({ objects: scene.objects.map((o) => o.key), places: [...scene.places.map((p) => p.key)], patrols: scene.patrols.map((p) => p.key), groups, fights: scene.fights.map((f) => f.key), secrets })) {
+  for (const [list, keys] of Object.entries({ objects: scene.objects.map((o) => o.key), places: [...scene.places.map((p) => p.key)], patrols: scene.patrols.map((p) => p.key), groups, traps: scene.traps.map((t) => t.key), fights: scene.fights.map((f) => f.key), secrets })) {
     for (const key of new Set(keys.filter((k, i) => keys.indexOf(k) !== i))) say('fault', 'same-key', `${list}.${key}`, `Two of the ${list} have the key "${key}".`)
   }
   for (const key of groups) if (people.includes(key)) say('fault', 'same-key', `groups.${key}`, `The group "${key}" has the key of a creature. Nobody knows which of them is meant.`)
@@ -76,6 +76,14 @@ export function inspectScene(atlas: Atlas, more: { scripts?: readonly FightScrip
   scene.ground.forEach((it, i) => {
     if (!content.has(it.ground)) say('fault', 'unknown-ground', `ground.${i}`, `There is no "${it.ground}".${among(content.ofKind('ground').map((g) => g.id))}`)
     if (it.squares.length === 0 && !(it.at && it.size)) say('fault', 'no-squares', `ground.${i}`, `${it.ground} lies nowhere: say "at" and "size", or "squares".`)
+  })
+  scene.traps.forEach((it) => {
+    const where = `traps.${it.key}`
+    if (!content.has(it.trap)) say('fault', 'unknown-trap', where, `There is no "${it.trap}".${among(content.ofKind('trap').map((t) => t.id))}`)
+    if (it.guards !== undefined && !['chest', 'door'].includes(objects.get(it.guards)?.kind ?? '')) say('fault', 'unknown-object', where, `"${it.key}" guards "${it.guards}", which is no chest and no door here.${among(scene.objects.filter((o) => o.kind === 'chest' || o.kind === 'door').map((o) => o.key))}`)
+    if (it.guards === undefined && it.squares.length === 0 && !(it.at && it.size)) say('fault', 'no-squares', where, `"${it.key}" lies nowhere: say "at" and "size", or "squares", or what it "guards".`)
+    else if (it.guards === undefined && content.has(it.trap) && (world.game.zones[it.key]?.squares.length ?? 0) === 0) say('fault', 'no-room', where, `"${it.key}" lies where nobody can walk.`)
+    if (secrets.includes(it.key) || objects.has(it.key)) say('fault', 'same-key', where, `The trap "${it.key}" has the key of ${secrets.includes(it.key) ? 'a secret' : 'an object'}. Nobody knows which of them is meant.`)
   })
   if (!content.mood(scene.mood)) say('fault', 'unknown-mood', 'mood', `There is no light "${scene.mood}".${among(content.ofKind('mood').map((it) => bareId(it.id)))}`)
 

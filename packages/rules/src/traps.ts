@@ -25,8 +25,9 @@ export interface TrapLaying {
   /** How hard it is to find and to disarm, if not as the trap itself says. */
   notice?: number | undefined
   disarm?: number | undefined
-  /** The thing it guards: whoever opens it sets it off. */
+  /** The thing it guards: whoever opens it sets it off. `beside`: the squares it is looked for from. */
   guards?: string | undefined
+  beside?: readonly string[] | undefined
   is?: TrapState | undefined
   state?: Record<string, Json> | undefined
 }
@@ -49,14 +50,14 @@ export function trapAt(w: World, id: string): TrapHere | null {
 
 /** Does this side know of it? Whoever has laid it does, and so does everybody else it was not hidden from. */
 export function knowsTrap({ secrets }: Pick<GameState, 'secrets'>, zone: Zone, side: string): boolean {
-  if (!zone.trap) return true
+  if (!zone.trap || zone.trap.is === 'sprung') return true
   const secret = secrets[zone.id]
   return !secret || secret.side !== side || secret.found !== null
 }
 
 // ---- laying ----
 
-export function layTrap(w: World, { id, trap: what, squares, area = [], side = null, notice, disarm, guards, is = 'armed', state = {} }: TrapLaying): string | null {
+export function layTrap(w: World, { id, trap: what, squares, area = [], side = null, notice, disarm, guards, beside = [], is = 'armed', state = {} }: TrapLaying): string | null {
   w.mustWrite('lay a trap')
   const { encounter } = w.state
   const trap = w.content.trap(what)
@@ -67,12 +68,13 @@ export function layTrap(w: World, { id, trap: what, squares, area = [], side = n
   const instance = `${id}/effect`
   w.state.instances[instance] = { id: instance, feature: trap.id, bearer: { kind: 'zone', id }, source: NOBODY, ends: [], state: { ...structuredClone(trap.state), ...state } }
   // Where it is looked for: in the middle.
-  const middle = own.map(fromKey).sort((a, b) => a.y - b.y || a.x - b.x)[Math.floor((own.length - 1) / 2)]
+  const seen = own.length > 0 ? own : some(beside)
+  const middle = seen.map(fromKey).sort((a, b) => a.y - b.y || a.x - b.x)[Math.floor((seen.length - 1) / 2)]
   const known = w.state.secrets[id]
   if (side === null || !middle) delete w.state.secrets[id]
   else {
     const { skill, dc, range, passive } = trap.notice
-    hide(w, { id, name: trap.name, text: trap.text ?? '', at: middle, side, skill, dc: notice ?? dc, range, tags: ['trap'], ...(passive === undefined ? {} : { passive }) })
+    hide(w, { id, name: trap.name, text: trap.text ?? '', at: middle, ...(seen.length > 1 ? { around: seen.map(fromKey) } : {}), side, skill, dc: notice ?? dc, range, tags: ['trap'], ...(passive === undefined ? {} : { passive }) })
     // Whoever has found it once knows of it, however often the place is set up.
     if (known) Object.assign(w.state.secrets[id]!, { found: known.found, tried: known.tried })
   }
@@ -192,4 +194,8 @@ export function withoutHidden<S extends Pick<GameState, 'zones' | 'secrets' | 'i
   if (gone.length === 0) return state
   const without = <T>(all: Record<string, T>, keys: string[]) => Object.fromEntries(Object.entries(all).filter(([id]) => !keys.includes(id)))
   return { ...state, zones: without(state.zones, gone), instances: without(state.instances, gone.map((id) => `${id}/effect`)) }
+}
+/** Somebody opens or breaks a thing with a trap on it. Those it was not hidden from know how to go about it. */
+export function touchThing(w: World, who: string, thing: string): void {
+  for (const zone of Object.values(w.state.zones)) if (zone.trap?.guards === thing && w.state.secrets[zone.id]?.side === w.creature(who).side) springTrap(w, who, zone.id)
 }

@@ -10,6 +10,7 @@ import { layLoot, letGo } from './loot.ts'
 import { freeAll, helpUp, isLost, leaveParty, staysHome, withPets } from './party.ts'
 import { BEATS_PER_ROUND, PACE } from './beats.ts'
 import { shutFor } from './underfoot.ts'
+import type { TrapState } from './traps.ts'
 import { Draft, freePlace, marching, placeOfSquare, sideOf, walkerOf, type Brawl, type RunDeps, type RunEvent } from './run.ts'
 import { enmities, fellows, fightSide, HEROES, isFoe, isOurs, joins } from './sides.ts'
 import { withLost, type StoryWorld } from './story.ts'
@@ -158,9 +159,13 @@ export function aroundFight(before: StoryWorld, fought: GameState, deps: RunDeps
   const nothing: Around = { world: before, commands: [], events: [], said: [], effects: [] }
   const { encounter } = fought
   if (!before.brawl || !encounter || encounter.winner !== null) return nothing
-  const { world: used, changed } = thingsAfter(before, fought, deps)
+  const { world: used, changed, traps } = thingsAfter(before, fought, deps)
   const events: RunEvent[] = changed.map(({ object, state }) => ({ type: 'object', object, state, by: null }))
-  let world = used
+  // The story hears what has become of traps, as outside of fights.
+  const known = before.brawl.traps ?? trapStates(before.game)
+  const now = trapStates(fought)
+  for (const [object, state] of Object.entries(now)) if (known[object] !== undefined && known[object] !== state) events.push({ type: 'object', object, state, by: null })
+  let world = JSON.stringify(now) === JSON.stringify(known) ? used : { ...used, brawl: { ...used.brawl!, traps: now } }
   const entering: string[] = []
   let parted = false
   if (encounter.round > before.brawl.round) {
@@ -174,9 +179,9 @@ export function aroundFight(before: StoryWorld, fought: GameState, deps: RunDeps
   world = plan.world
   entering.push(...plan.entering)
   events.push(...plan.events)
-  if (world === before && events.length === 0 && plan.commands.length === 0 && plan.said.length === 0) return nothing
+  if (world === before && events.length === 0 && plan.commands.length === 0 && plan.said.length === 0 && traps.length === 0) return nothing
   const moved = encounter.round > before.brawl.round || events.some((e) => e.type === 'object') || entering.length > 0
-  const commands = [...(moved ? refreshed({ ...world, game: fought }, fought, deps, entering) : []), ...joining({ ...world, game: fought }, fought, deps, entering), ...plan.commands]
+  const commands = [...(moved ? refreshed({ ...world, game: fought }, fought, deps, entering) : []), ...joining({ ...world, game: fought }, fought, deps, entering), ...traps.map(({ trap, to }): AnyCommand => ({ type: 'set-trap', trap, to: to as TrapState })), ...plan.commands]
   for (const id of entering) if (world.brawl) world.brawl.sides[id] = before.game.creatures[id]!.side
   if (parted && entering.length === 0 && expected(deps.scene, world, Object.keys(encounter.positions)).length === 0 && !plan.commands.some((c) => c.type === 'end-combat')) commands.push({ type: 'end-combat', winner: 'nobody', outcome: 'parted' })
   return { world: { ...world, game: before.game }, commands, events, said: plan.said, effects: plan.effects }
@@ -247,6 +252,7 @@ function inContact(state: GameState, content: Content): boolean {
     return up.some((a, i) => up.slice(i + 1).some((b) => !w.isAlly(a, b) && inView(w, a, b)))
   })
 }
+const trapStates = ({ zones }: GameState): Record<string, TrapState> => Object.fromEntries(Object.values(zones).flatMap((z) => (z.trap ? [[z.id, z.trap.is]] : [])))
 const inView = (w: World, a: string, b: string): boolean => space.hasLine(w.state.encounter!.map, space.squaresOf(w, a), space.squaresOf(w, b))
 /** A hero who is far from the fight and sees no enemy runs there by itself. Null: the player decides. */
 export function onTheWay(state: GameState, actor: string, content: Content): boolean {
@@ -278,7 +284,7 @@ export function endFight(before: StoryWorld, fought: GameState, deps: RunDeps): 
     for (const [id, side] of Object.entries(brawl?.sides ?? {})) if (w.state.creatures[id] && !party.includes(id) && !isLost(w.state, id)) w.creature(id).side = side
     w.state.pending = null
     // What lies on the ground stays. The rest was there for the fight.
-    for (const { id } of Object.values(w.state.zones)) if (!w.state.instances[`${id}/effect`]?.feature.startsWith('ground.')) delete w.state.zones[id]
+    for (const { id } of Object.values(w.state.zones)) if (!/^(ground|trap)\./.test(w.state.instances[`${id}/effect`]?.feature ?? '')) delete w.state.zones[id]
     for (const instance of Object.values(w.state.instances)) if (instance.bearer.kind === 'zone' && !w.state.zones[instance.bearer.id]) delete w.state.instances[instance.id]
     w.touch()
   })

@@ -5,6 +5,7 @@ import { storeyAt, storeysOf } from './atlas.ts'
 import { placeShown, squaresWith } from './fixtures.ts'
 import { isHidden, lightOf, settingsOf } from './meet.ts'
 import { isOurs } from './sides.ts'
+import { trapShown } from './traps.ts'
 import { marching, nameOfObject, type Draft, type RunDeps } from './run.ts'
 import type { StoryWorld } from './story.ts'
 import { passageShown } from './elsewhere.ts'
@@ -157,6 +158,10 @@ export function playerMap(world: StoryWorld, deps: RunDeps): PlayerMap {
   for (const c of scene.camps) put('camp', c.key, c.name, near(c.at, c.height), true)
   for (const p of scene.places) if (p.name !== undefined && placeShown(p, world.game)) put('place', p.key, p.name, near(p.at, p.height))
   for (const s of scene.secrets) if ((world.game.secrets[s.key]?.found ?? null) !== null) put('secret', s.key, s.name, near(middle(s.at), s.height))
+  for (const zone of Object.values(world.game.zones)) {
+    const at = zone.trap?.is === 'armed' && trapShown(world.game, zone) ? spots.get(zone.squares[Math.floor((zone.squares.length - 1) / 2)] ?? '') : undefined
+    if (at) put('secret', zone.id, zone.name, at)
+  }
   for (const s of scene.spots) put('story', s.key, s.name, near(middle(s.at), s.height), true)
   for (const p of scene.passages) if (passageShown(p, world.game)) put('passage', p.key, p.name, near(p.at, p.height), true)
   for (const [key, pile] of Object.entries(world.piles)) put('pile', key, pile.name, pile)

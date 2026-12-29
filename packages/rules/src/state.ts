@@ -151,6 +151,8 @@ export const SecretSchema = z.strictObject({
   name: z.string(),
   text: z.string(),
   at: PointSchema,
+  /** More squares it can be seen from as well as from there, if it is larger. */
+  around: z.array(PointSchema).optional(),
   /** The side that does not know of it. */
   side: z.string(),
   /** The skill that finds it, such as "perception", and how hard that is up close. */

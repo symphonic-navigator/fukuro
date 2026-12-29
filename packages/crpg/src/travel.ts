@@ -1,6 +1,6 @@
 // From one scene to another. The party, the story, the bag and the time go along. The scene that is left is packed up as it is,
 // takes no part in anything, and makes up for the time when somebody comes back.
-import { BAG, change, look, rest, type Content, type GameState } from '@fukuro/rules'
+import { BAG, change, look, rest, setTrap, type Content, type GameState } from '@fukuro/rules'
 import { placeNear, type Location } from '@fukuro/world'
 import { homeCamp } from './camp.ts'
 import { isElsewhere, NOBODY, NOTHING, type LeftPlace } from './elsewhere.ts'
@@ -9,6 +9,7 @@ import { locationIn, standIn, statesOf } from './ground.ts'
 import { keepWatch, setOut } from './meet.ts'
 import { purseOf } from './party.ts'
 import { layGrounds } from './underfoot.ts'
+import { layTraps } from './traps.ts'
 import { Draft, facingTo, freePlace, marching, settlePlaces, type Journey, type RunDeps } from './run.ts'
 import { ownParty, place, stayAway, type ObjectState, type Scene } from './scene.ts'
 import type { StoryWorld } from './story.ts'
@@ -139,8 +140,14 @@ export function arriveAt(world: StoryWorld, deps: RunDeps, journey: Journey, fro
     here: [...one.run.here, ...come.flatMap((c) => c.character ?? [])], objects: { ...(statesOf(scene) as Record<string, ObjectState>), ...one.run.objects },
   }
   next = arrivals(settlePlaces(next, deps), deps, result, come.map((c) => c.key))
-  if (one.since === null) { setOut(next, deps); next = layGrounds(next, deps) }
+  const withWishes = (it: StoryWorld): StoryWorld => {
+    const told = Object.entries(one.run.objects).filter(([key, state]) => it.game.zones[key]?.trap && it.game.zones[key]!.trap!.is !== state)
+    return told.length === 0 ? it : { ...it, game: change(it.game, content, (w) => { for (const [key, state] of told) setTrap(w, key, state as 'armed') }).state }
+  }
+  if (one.since === null) { setOut(next, deps); next = withWishes(layGrounds(next, deps)) }
   else {
+    // What the scene has got since, and what the story has done meanwhile.
+    next = withWishes({ ...next, game: layTraps(next.game, next.objects, deps) })
     // Guards are where their round takes them by now, and calm again.
     const draft = new Draft(next, deps)
     keepWatch(draft)
@@ -158,7 +165,7 @@ export function caughtUp(world: StoryWorld, deps: RunDeps, fates: Readonly<Recor
   const missing = scene.creatures.filter((c) => !world.ids[c.key] && !out.has(c.key))
   const secrets = scene.secrets.filter((s) => !world.game.secrets[s.key])
   const objects = Object.keys(statesOf(scene)).filter((key) => world.objects[key] === undefined)
-  if (missing.length + secrets.length + objects.length === 0) return world
+  if (missing.length + secrets.length + objects.length === 0) { const game = layTraps(world.game, world.objects, deps); return game === world.game ? world : { ...world, game } }
   const familiar = Object.fromEntries(missing.flatMap((c) => (c.character !== undefined && world.creatures[c.character] !== undefined ? [[c.key, world.creatures[c.character]!]] : [])))
   const { state, result: ids } = change(world.game, content, (w) => {
     const known = structuredClone(w.state.secrets)
@@ -172,7 +179,8 @@ export function caughtUp(world: StoryWorld, deps: RunDeps, fates: Readonly<Recor
     ...world, game: state, ids, creatures: { ...world.creatures, ...Object.fromEntries(cast.map((c) => [c.character!, ids[c.key]!])) },
     here: [...world.here, ...come.flatMap((c) => c.character ?? [])], objects: { ...(statesOf(scene) as Record<string, ObjectState>), ...world.objects },
   }
-  return arrivals(settlePlaces(next, deps), deps, ids, come.map((c) => c.key))
+  const all = arrivals(settlePlaces(next, deps), deps, ids, come.map((c) => c.key))
+  return { ...all, game: layTraps(all.game, all.objects, deps) }
 }
 /** Puts the party down: at the place they arrive at, or where the scene begins. */
 function comeIn(world: StoryWorld, deps: RunDeps, at: Spot | null): StoryWorld {

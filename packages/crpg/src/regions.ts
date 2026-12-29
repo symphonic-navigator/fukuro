@@ -9,7 +9,7 @@ export type FindScene = (file: string) => Scene | null
 type At = [number, number]
 
 /** What is known by its key. Stories and saves use these names, so nobody gets another one. */
-const KEYED = ['creatures', 'objects', 'secrets', 'groups', 'patrols', 'places', 'fights', 'music-areas', 'triggers'] as const
+const KEYED = ['creatures', 'objects', 'secrets', 'traps', 'groups', 'patrols', 'places', 'fights', 'music-areas', 'triggers'] as const
 /** One name among all of these: the ends of ways. */
 const ENDS = ['passages', 'spots', 'camps', 'landmarks'] as const
 
@@ -86,7 +86,7 @@ function join(scene: Scene, regions: Scene[]): Scene {
   const factions = Object.assign({}, ...parts.map((part) => part.factions)) as Scene['factions']
   return {
     ...scene, regions: [], ...(land === undefined ? {} : { land }), ...(looks.length > 0 ? { parts: Object.fromEntries(looks) } : {}), factions,
-    'music-areas': every('music-areas'), triggers: every('triggers'), walls: every('walls'), props: every('props'), difficult: every('difficult'), ground: every('ground'), creatures: every('creatures'), secrets: every('secrets'), spots: every('spots'), camps: every('camps'), landmarks: every('landmarks'),
+    'music-areas': every('music-areas'), triggers: every('triggers'), walls: every('walls'), props: every('props'), difficult: every('difficult'), ground: every('ground'), traps: every('traps'), creatures: every('creatures'), secrets: every('secrets'), spots: every('spots'), camps: every('camps'), landmarks: every('landmarks'),
     passages: every('passages'), hills: every('hills'), floors: every('floors'), stairs: every('stairs'), objects: every('objects'), links: every('links'), groups: every('groups'), patrols: every('patrols'), places: every('places'), fights: every('fights'), items: every('items'),
   }
 }
@@ -103,6 +103,8 @@ function moved(scene: Scene, [dx, dy]: At, gone: ReadonlySet<string>, within: Re
   const to = ([x, y]: readonly [number, number]): At => [x + dx, y + dy]
   const spot = ([x, y, height]: readonly [number, number, number]): [number, number, number] => [x + dx, y + dy, height]
   const square = (key: string) => to(key.split(',').map(Number) as At).join()
+  const layered = (key: string) => { const [x, y, layer] = key.split(',').map(Number) as [number, number, number?]; return [x + dx, y + dy, ...(layer === undefined ? [] : [layer])].join() }
+  const laid = <T extends { at?: At | undefined; squares: string[] }>(it: T): T => ({ ...it, ...(it.at ? { at: to(it.at) } : {}), squares: it.squares.map(layered) })
   const at = <T extends { at: At }>(it: T): T => ({ ...it, at: to(it.at) })
   const span = <T extends { from: At; to: At }>(it: T): T => ({ ...it, from: to(it.from), to: to(it.to) })
   const here = (keys: string[]) => keys.filter((key) => !gone.has(key))
@@ -114,7 +116,7 @@ function moved(scene: Scene, [dx, dy]: At, gone: ReadonlySet<string>, within: Re
     walls: scene.walls.map(span), stairs: scene.stairs.map(span),
     props: scene.props.map(at), secrets: scene.secrets.map(at), spots: scene.spots.map(at), camps: scene.camps.map(at), landmarks: scene.landmarks.map(at), hills: scene.hills.map(at), floors: scene.floors.map(at),
     difficult: scene.difficult.map(square),
-    ground: scene.ground.map((it) => ({ ...it, ...(it.at ? { at: to(it.at) } : {}), squares: it.squares.map((key) => { const [x, y, layer] = key.split(',').map(Number) as [number, number, number?]; return [x + dx, y + dy, ...(layer === undefined ? [] : [layer])].join() }) })),
+    ground: scene.ground.map(laid), traps: scene.traps.map((it) => ({ ...laid(it), ...(it.area ? { area: laid(it.area) } : {}) })),
     passages: scene.passages.filter((p) => !region || !within.has(p.to)).map(at),
     objects: scene.objects.map((it) => ({ ...('from' in it ? span(it) : at(it)), ...('target' in it && it.target ? { target: spot(it.target) } : {}) }) as typeof it),
     links: scene.links.map((it) => ({ ...it, from: spot(it.from), to: spot(it.to) })),

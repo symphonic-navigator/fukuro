@@ -6,6 +6,7 @@ import { stack, type CountedPart, type Part } from './bonus.ts'
 import { parseDice } from './expr.ts'
 import type { Action, Json } from './schema.ts'
 import * as space from './space.ts'
+import { touchThing } from './traps.ts'
 import type { Fixture, Point } from './state.ts'
 import type { Content } from './content.ts'
 import type { World } from './world.ts'
@@ -60,6 +61,7 @@ export function operate(w: World, c: { actor: string; thing: string } & Aim): vo
   const { finished, round } = w.state.encounter!
   finished.push({ who: c.actor, what: c.thing, round })
   w.log({ type: 'operated', who: c.actor, thing: c.thing, name: thing.name, from, to })
+  touchThing(w, c.actor, c.thing)
   if (use.action) perform(w, { ...deed(w, c.actor, w.content.action(use.action)), aim: use.at ? { at: use.at } : c, from: squaresOfFixture(thing) })
 }
 
@@ -163,6 +165,7 @@ function breakThing(w: World, name: string, by: string): void {
   encounter.map = { ...encounter.map, obstacles: encounter.map.obstacles.filter((s) => !thing.squares.includes(s)) }
   w.touch()
   w.log({ type: 'broken', thing: name, name: thing.name, from, by })
+  touchThing(w, by, name)
   if (thing.breaks!.action) perform(w, { ...deed(w, by, w.content.action(thing.breaks!.action)), aim: {}, from: squaresOfFixture(thing) })
 }
 

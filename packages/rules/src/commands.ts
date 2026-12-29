@@ -15,11 +15,11 @@ import { copyProblem, copySpell, planProblem, prepare } from './prepare.ts'
 import { type Cost, type Json, type Slot } from './schema.ts'
 import { reactionsOf, READIED_ATTACK, settingsOf, useSettings, type Settings } from './reactions.ts'
 import { search } from './secrets.ts'
-import { disarmProblem, disarmTrap, trapAt } from './traps.ts'
+import { disarmProblem, disarmTrap, setTrap, springTrap, trapAt } from './traps.ts'
 import { breakPeace } from './sides.ts'
 import { arrange, arrangeProblem, changesHands, handsOf, missingPieces, rememberSets, setsOf, undoesHands } from './sets.ts'
 import * as space from './space.ts'
-import { BattleMapSchema, copyState, EnmitySchema, FixtureSchema, HandSetSchema, OUTCOMES, PointSchema, type Answer, type Command, type GameState, type Turn } from './state.ts'
+import { TRAP_STATES, BattleMapSchema, copyState, EnmitySchema, FixtureSchema, HandSetSchema, OUTCOMES, PointSchema, type Answer, type Command, type GameState, type Turn } from './state.ts'
 import { QuestionSignal, Refusal, RuleError, World, type Question } from './world.ts'
 
 export type Result =
@@ -733,6 +733,17 @@ export const COMMANDS = {
     run(w, c) {
       if (c.fixtures) w.state.encounter!.fixtures = c.fixtures
       combat.changeMap(w, c.map)
+    },
+  }),
+  'set-trap': command({
+    doc: 'A trap is armed, disarmed or set off by something around the fight: a lever, the story. `by`: whoever has done it.',
+    schema: z.strictObject({ type: z.literal('set-trap'), trap: z.string(), to: z.enum(TRAP_STATES), by: z.string().optional() }),
+    turn: false,
+    problem: (w, c) => (trapAt(w, c.trap) ? null : 'there is no such trap'),
+    run(w, c) {
+      const by = c.by ?? w.present()[0]
+      if (c.to === 'sprung' && by !== undefined && trapAt(w, c.trap)!.here.is === 'armed') springTrap(w, by, c.trap)
+      else setTrap(w, c.trap, c.to)
     },
   }),
   alter: command({
