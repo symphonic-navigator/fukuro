@@ -1,7 +1,7 @@
 // What is always on the screen, ready to be shown: the party, the order of turns, the action bar and the quest.
 // Like the pages of the book, these pieces never see the Studio: docs/cookbook/hand-a-page-over.md
-import { plightOf, plightWords, settingsOf, steeredBy, type Ability } from '@fukuro/crpg'
-import type { BarPart, BarThing, Hero, Pages, PartyFace, PersonPlight, TurnFace } from '@fukuro/game'
+import { plightOf, plightWords, settingsOf, steeredBy, type Ability, type LogLine } from '@fukuro/crpg'
+import type { BarPart, BarThing, Hero, LogEntry, Pages, PartyFace, PersonPlight, TurnFace } from '@fukuro/game'
 import { currentActor, isOpen, look, openPicks, progressOf, type Content, type GameState, type World } from '@fukuro/rules'
 import type { JournalEntry } from '@fukuro/story'
 import { goTo } from '../game/book.ts'
@@ -101,6 +101,23 @@ export function turnsOf(studio: Studio): Pages['turns'] {
     },
   }
 }
+
+/** So many lines are drawn at most. The game remembers more. */
+const LINES = 300
+export const logOf = (studio: Studio): Pages['log'] => ({
+  data: { lines: linesOf(studio.session!.snapshot.log) },
+  orders: { close: () => studio.showSide(null) },
+})
+const entries = new WeakMap<LogLine, LogEntry>()
+/** Each line becomes an object once, however often the log is drawn. */
+const linesOf = (log: readonly LogLine[]): LogEntry[] => log.slice(-LINES).map((line) => {
+  const known = entries.get(line)
+  if (known) return known
+  const { seq, ...rest } = line
+  const entry: LogEntry = { ...rest, id: seq }
+  entries.set(line, entry)
+  return entry
+})
 
 /** The one the player follows, or else the most important open one, so that nobody has to look it up. */
 export const questNow = (tale: Tale): JournalEntry | null => tale.following ?? tale.journal.filter((q) => q.status === 'active').sort((a, b) => Number(b.main) - Number(a.main))[0] ?? null

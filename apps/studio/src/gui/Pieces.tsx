@@ -3,6 +3,7 @@ import type { BarPlace } from '@fukuro/crpg'
 import type { Part } from '@fukuro/game'
 import { useState, type ReactNode } from 'react'
 import BAR from '../parts/bar.tsx'
+import LOG from '../parts/log.tsx'
 import PARTY from '../parts/party.tsx'
 import QUEST from '../parts/quest.tsx'
 import TURNS from '../parts/turns.tsx'
@@ -13,8 +14,8 @@ import { PartPage, type PartPageProps } from './PartPage.tsx'
 import { TeamLines } from './Hint.tsx'
 import { Belt } from './Slots.tsx'
 
-const OURS = { party: PARTY, turns: TURNS, quest: QUEST, bar: BAR } as unknown as Record<PieceName, Part>
-type PieceName = 'party' | 'turns' | 'quest' | 'bar'
+const OURS = { party: PARTY, turns: TURNS, quest: QUEST, bar: BAR, log: LOG } as unknown as Record<PieceName, Part>
+type PieceName = 'party' | 'turns' | 'quest' | 'bar' | 'log'
 export function Piece({ studio, name, ...more }: { studio: Studio; name: PieceName } & Pick<PartPageProps, 'picked' | 'host'>) {
   const own = studio.parts.find((it) => it.id === name)
   const piece = (part: Part, instead: ReactNode) => <PartPage studio={studio} id={studio.desk!.selected ?? ''} part={part} instead={instead} {...more} />

@@ -11,7 +11,7 @@ Use this when the party, the order of turns, the action bar or the quest in the 
 
 ## Steps
 
-1. Copy ours: `pnpm new part party`. The others are `turns`, `quest` and `bar`. It works like [a page](replace-a-page.md): the copy is yours, the program tells you when ours has changed, and if yours breaks, ours shows in its place.
+1. Copy ours: `pnpm new part party`. The others are `turns`, `quest`, `bar` and `log`. It works like [a page](replace-a-page.md): the copy is yours, the program tells you when ours has changed, and if yours breaks, ours shows in its place.
 2. Change it. Each piece gets everything ready-made:
 
    | Piece | `data` | `orders` |
@@ -20,6 +20,7 @@ Use this when the party, the order of turns, the action bar or the quest in the 
    | `turns` | `round`, `surprise`, `blocks`: those in one block act in any order they like. Each with `name`, `hp`, `maxHp`, `health`, `up`, `mine`, `current`, `aimed`, `color`, `plight` | `press(id)`, `point(id)` when the mouse comes and `point(null)` when it goes, `look(id)` for all that is known |
    | `quest` | `quest` (`name`, `next`, `main`) or null, `followed` | `open()` is the journal, `way()` gives `feet` and `angle`, or null |
    | `bar` | `hero`, `fight`, `mine`, `places` (twelve, null is empty; each with `name`, `glyph`, `color`, `left`, `problem`, `on`, `aimed`, `lit`, `group`, `open`), `aiming` (`words`, `ready`), `actions`, `turn` (who acts instead), `plight`, `computer` | `press(id)`, `explain(id)`, `change()`, `confirm()`, `cancel()` |
+   | `log` | `lines`, the newest last: each with `text`, `tone`, `kind` (`round`, `message`), `short`, `roll` (`natural`, `total`, `goal`, `against`, `good`), `because` ("flanking +2") and `details`, every number taken apart | `close()` |
 
    Each field is explained in `packages/game/src/pages.ts`, in `Pages`.
 3. Or write it from scratch. This is all of a quest on a scroll in the middle of the top:
@@ -58,6 +59,7 @@ In the engine: `npx vitest run apps/studio/test/screen.test.ts`.
 - `party` and `turns` place themselves: `interface/layout.yaml` moves whatever has their class. Keep `g-party` (on the road), `g-mates` (in a fight), `g-order`, `g-quest` or `g-belts` on the outermost element, or say in your styles where it stands.
 - On the road `party` shows everybody, in a fight ours leaves out the one who is `selected`: they have the large picture beside it.
 - A `bar` without `Belt` shows `lit`, or nobody with a controller sees where they are. The controller and the number keys work on the twelve places whatever they look like. The place of `lit` and the facts beside it: `chosen`, and `choose(id)` when the mouse comes to a place.
+- In a `log`, put `data-newest` on the line where a controller begins, and `data-ui-scroll` on what scrolls. The panel around it, with its tabs, belongs to the program.
 - `problem` is a sentence that says why something does not work. Show it as dim, and let `press` be: the program then says why.
 - They are drawn whenever something happens. Nothing slow in `show`.
 - Use `var(--u)` for every size, and look at it in a narrow window.
