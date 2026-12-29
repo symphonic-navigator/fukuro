@@ -5,4 +5,4 @@ touched:
   fire: { becomes: nothing, runs: true, hurts: 1d6 }
   steam: { becomes: nothing }
 glyph: flame
-look: { like: oil, color: "#1a1a1c" }
+look: { like: soot, color: "#1a1a1c" }

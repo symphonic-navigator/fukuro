@@ -3,16 +3,16 @@
 import { SHIELDS } from '@fukuro/assets-base'
 import { CLOTHES, HERO_ASSETS } from '@fukuro/assets-heroes'
 import { SLIDERS } from '@fukuro/body'
-import type { Catalog } from '@fukuro/render'
+import { GROUND_PAINTS, type Catalog, type GroundPaint } from '@fukuro/render'
 import { closest, type Content } from '@fukuro/rules'
 import { GLYPHS } from '@fukuro/ui/glyphs'
 import { ITEM_ART } from '@fukuro/ui/item-art'
 import { HELD } from './game/held.ts'
 
 const isRecord = (it: unknown): it is Record<string, unknown> => typeof it === 'object' && it !== null && !Array.isArray(it)
-const WORDS = { feature: ['glow'], ancestry: ['beards', 'body'], item: ['held', 'picture'], slot: ['picture'], 'hero-kind': ['outfit', 'cloth'] } as const
-/** `pictures`: names of items the game has drawn itself. */
-export function lookFaults(content: Content, catalog: Catalog, pictures: readonly string[] = []): string[] {
+const WORDS = { feature: ['glow'], ancestry: ['beards', 'body'], item: ['held', 'picture'], slot: ['picture'], 'hero-kind': ['outfit', 'cloth'], ground: ['like', 'color', 'sign', 'signColor'] } as const
+/** `pictures`: names of items the game has drawn itself. `paints`: how its own ground looks. */
+export function lookFaults(content: Content, catalog: Catalog, pictures: readonly string[] = [], paints: readonly Pick<GroundPaint, 'name'>[] = []): string[] {
   const faults: string[] = []
   const figures = new Set([...catalog.assets.values(), ...HERO_ASSETS].filter((it) => it.group === 'figure').map((it) => it.id))
   const drawn = [...Object.keys(ITEM_ART), ...pictures]
@@ -38,6 +38,10 @@ export function lookFaults(content: Content, catalog: Catalog, pictures: readonl
     if (kind !== 'creature' && look['outfit'] !== undefined) oneOf(id, 'look.outfit', look['outfit'], outfits, 'there are no clothes')
     if (kind === 'item' && look['held'] !== undefined) oneOf(id, 'look.held', look['held'], content.item(id).armor?.kind === 'shield' ? SHIELDS : Object.keys(HELD), 'no figure can hold')
     if ((kind === 'item' || kind === 'slot') && look['picture'] !== undefined) oneOf(id, 'look.picture', look['picture'], drawn, 'there is no picture')
+    if (kind === 'ground') {
+      for (const word of ['like', 'sign']) if (look[word] !== undefined) oneOf(id, `look.${word}`, look[word], [...GROUND_PAINTS, ...paints].map((it) => it.name), 'nobody has painted a ground')
+      for (const word of ['color', 'signColor']) if (look[word] !== undefined && !/^#[0-9a-f]{6}$/i.test(String(look[word]))) faults.push(`${id}: look.${word}: "${String(look[word])}" is no color. Write it like "#3a2a12".`)
+    }
     if (kind === 'ancestry' && isRecord(look['body'])) for (const slider of Object.keys(look['body'])) oneOf(id, 'look.body', slider, sliders, 'there is no slider')
   }
   return faults

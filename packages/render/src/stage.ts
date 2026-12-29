@@ -11,6 +11,7 @@ import { TableCamera, type Cover } from './camera.ts'
 import { groundSeen, nearestLamps, sunRound, type Ray, type Round } from './nearby.ts'
 import type { Catalog, LampInfo, LandAsset, LandScape, PoseName } from './catalog.ts'
 import { beam, burst, disposeAll, motes, projectile } from './effects.ts'
+import { GroundSheets, type GroundPaint } from './grounds.ts'
 import { edgeLine } from './edge.ts'
 import { Guest, GUEST_LIGHTS, together } from './guest.ts'
 import { Labels } from './labels.ts'
@@ -88,6 +89,7 @@ export class Stage {
   #labels = new Labels()
   #overlay = new SquareOverlay()
   #overlays: Overlays = {}
+  #sheets = new GroundSheets()
   #pointer = new GroundPointer()
   /** Somebody points without a mouse. */
   pointing = false
@@ -184,6 +186,7 @@ export class Stage {
     this.#onCue = options.onCue
     this.#upscale = options.upscale ?? false
     this.#onProblem = options.onProblem
+    this.#sheets.onProblem = (text) => options.onProblem?.(text)
     this.backend = (renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'
     renderer.toneMapping = ACESFilmicToneMapping
     renderer.shadowMap.enabled = true
@@ -191,7 +194,7 @@ export class Stage {
     if (getComputedStyle(element).position === 'static') element.style.position = 'relative'
     renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none'
     element.append(renderer.domElement, this.#labels.element)
-    this.#scene.add(this.#world, this.#effects, this.#overlay.object, this.#pointer.object, this.#sun, this.#sun.target, this.#sky)
+    this.#scene.add(this.#world, this.#effects, this.#sheets.object, this.#overlay.object, this.#pointer.object, this.#sun, this.#sun.target, this.#sky)
     this.#observer = new ResizeObserver(() => this.#resize())
     this.#observer.observe(element)
     this.#buildPipeline()
@@ -374,6 +377,7 @@ export class Stage {
     const land = this.#land?.asset
     this.#overlay.setSize(view.size, land ? { height: this.#height, open: (x, y) => land.blocks(x + 0.5, y + 0.5) === 'none' } : null)
     this.#overlay.set(this.#overlays)
+    this.#sheets.setSize(view.size, land ? { height: this.#height, open: () => true } : null, this.art)
     this.camera.setBounds(view.size)
     if (fresh && !this.#inherited) {
       this.camera.yaw = MathUtils.degToRad(view.rotation ?? 45)
@@ -502,10 +506,15 @@ export class Stage {
     }
   }
   /** How high the floors are, for squares that lie on them. In feet. */
-  setFloors(floorAt: (x: number, y: number, near: number) => number): void { this.#overlay.floorAt = floorAt }
+  setFloors(floorAt: (x: number, y: number, near: number) => number): void { this.#overlay.floorAt = this.#sheets.floorAt = floorAt }
+  /** How ground of the game's own looks. */
+  setPaints(paints: readonly GroundPaint[]): void { this.#sheets.setPaints(paints) }
   setOverlays(overlays: Overlays): void {
     this.#overlays = overlays
-    if (this.#view) this.#overlay.set(overlays)
+    if (this.#view) {
+      this.#overlay.set(overlays)
+      this.#sheets.set(overlays.ground ?? [], overlays.raised ?? {})
+    }
     this.#highlight()
   }
   hover(actor: string | null): void {
@@ -836,7 +845,7 @@ export class Stage {
     camera.lookAt(wide / 2, 0, deep / 2)
     camera.updateMatrixWorld()
     const target = new RenderTarget(width, height, { type: HalfFloatType, samples: 4 })
-    const hidden = [...[...this.#actors.values()].map((actor) => actor.object), this.#effects, this.#overlay.object, this.#pointer.object].filter((it) => it.visible)
+    const hidden = [...[...this.#actors.values()].map((actor) => actor.object), this.#effects, this.#sheets.object, this.#overlay.object, this.#pointer.object].filter((it) => it.visible)
     await this.#renderer.setAnimationLoop(null)
     try {
       for (const it of hidden) it.visible = false
@@ -880,6 +889,7 @@ export class Stage {
     try {
       for (const actor of this.#actors.values()) actor.dispose()
       this.#land?.scape.dispose()
+      this.#sheets.dispose()
       this.#letGo()
       for (const room of this.#rooms.values()) room.dispose()
       this.#renderer.dispose()
@@ -1229,6 +1239,7 @@ export class Stage {
     }
     this.camera.update(dt)
     this.#overlay.update(dt)
+    this.#sheets.update(dt)
     this.#pointer.update(dt, this.#height)
     this.#clearView(dt)
     const ours = this.#actors.get(this.#leading ?? this.#overlays.active ?? '')

@@ -33,6 +33,7 @@ Use this when a weapon, spell, class, people or creature of yours shall have its
    | `class` | `outfit`, `cloth`, `trim`: what people with sliders wear. `robe`, `hat`, `cloak` and the rest are for simple figures | `{ outfit: leather, cloth: "#5a3a22" }` |
    | `ancestry` | `beards`: the share of men who have one. `body`: [sliders](shape-people-from-one-body.md), each with a number, or `{ times, plus }` to push what is there | `{ beards: 0.1, body: { height: { times: 1.06 } } }` |
    | `creature` | `asset`: the figure, and whatever that figure knows. `voice`: who calls out in a fight | `{ asset: figure.beast, kind: wolf, fur: "#2b2624" }` |
+   | `ground` | `like`: the paint, such as `water` or `fire`. `color`. `sign`, `signColor`: another one over it. [paint-the-ground.md](paint-the-ground.md) | `{ like: oil, color: "#3a2a12" }` |
    | `hero-kind` | `outfit`, `cloth`: what the new hero begins with | `{ outfit: traveller, cloth: "#2f4f43" }` |
 
    A creature without `look` looks like the one it is `under`, or else like a plain figure for its type.

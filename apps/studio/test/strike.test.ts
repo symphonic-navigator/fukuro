@@ -119,7 +119,7 @@ describe('a harmful spell on the road', () => {
     await tale.click(far)
     await settle()
     expect([tale.fighting, tale.strike, tale.roaming]).toEqual([false, null, true])
-    expect([...tale.overlays().squares!.zone!].length).toBe(44)
+    expect(tale.overlays().ground!.map(({ look, squares }) => [look, squares.length])).toEqual([['web', 44]])
   })
   it('somebody who comes with a call stands there and walks along', async () => {
     const game = await open(field(), 'wizard')

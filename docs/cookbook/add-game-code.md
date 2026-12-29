@@ -22,6 +22,7 @@ Use this first when a game needs something the engine does not have for the eyes
    | Its own page in the book, or in the place of ours | `parts` | [replace-a-page.md](replace-a-page.md), [add-a-page-to-a-game.md](add-a-page-to-a-game.md) |
    | One more line on a page of ours | `lines` | [add-a-line-to-a-page.md](add-a-line-to-a-page.md) |
    | Another look for the whole picture | `looks` | [add-a-look.md](add-a-look.md) |
+   | Moss, runes or slime on the ground | `grounds` | [paint-the-ground.md](paint-the-ground.md) |
    | Title, intro, credits, game over | `screens` | [add-a-screen.md](add-a-screen.md) |
    | A say in what an enemy does | `fights` | [add-a-fight-script.md](add-a-fight-script.md) |
    | A thing to put down, with its own shader | `assets` | Step 3 |
@@ -53,7 +54,7 @@ Use this first when a game needs something the engine does not have for the eyes
 
    | From | What |
    |---|---|
-   | `@fukuro/game` | `defineCode`, `defineShow`, `definePanel`, `defineLook`, `defineScreen`, `definePart`, `defineLine`, `defineFightScript`, `personIn`, all types |
+   | `@fukuro/game` | `defineCode`, `defineShow`, `definePanel`, `defineLook`, `defineGroundPaint`, `defineScreen`, `definePart`, `defineLine`, `defineFightScript`, `personIn`, all types |
    | `@fukuro/game/three` | three.js |
    | `@fukuro/game/tsl` | The shader language of three.js |
    | `@fukuro/game/land` | Noise, textures that repeat, rain: [design-a-place.md](design-a-place.md) |
