@@ -109,6 +109,13 @@ test('what happens is told and stays in the log, a refusal is only told', async 
   orders.dismiss(data.messages[0]!.id)
   expect(newsOf(studio).data.messages[0]!.going).toBe(true)
 })
+test('on the score a deed that always works says so, and one that armor or a die can stop does not', async () => {
+  const { studio, session, commander } = await fight()
+  session.score.begin()
+  commander.clickOn('orc')
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(scoreOf(studio).data.notes[0]).toMatchObject({ die: 'own', sure: false })
+})
 test('the score is plain data: cards, ropes in percent, and orders by the number of the note', async () => {
   const { studio, session, commander, desk } = await fight()
   const { score } = session

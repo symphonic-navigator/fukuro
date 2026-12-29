@@ -5,7 +5,7 @@ import { canReach, fight, losesDex, mainWeapon, profile, provoke, resolveAttack,
 import { damageFate } from './damage.ts'
 import type { Book, DamagePart } from './moments.ts'
 import type { Confirmation, EventOf, RollUse, Veil } from './events.ts'
-import { facesOf, type Roll } from './faces.ts'
+import { facesOf, goodFaces, type Roll } from './faces.ts'
 import { pour, touchGround } from './ground.ts'
 import { hurtThings, operate, operateProblem, pendingWork } from './fixtures.ts'
 import { type Action, type Cost, type Ends, type Json } from './schema.ts'
@@ -354,6 +354,20 @@ export function previewResistance(w: World, p: Pick<Performance, 'actor' | 'acti
   const bonus = resistance === 0 ? 0 : w.stat(p.actor, 'spell-penetration', { tags, target, casterLevel: p.casterLevel }).total
   return { resistance, passes: resistance === 0 ? 1 : Math.max(0, Math.min(20, 21 + bonus - resistance)) / 20 }
 }
+/**
+ * Whether it works on them without any roll, once it gets there: no touch attack, no save, and something that is sure to reach them. Spell resistance, armor and concentration come before that.
+ * What the code behind an action does nobody can see from here, so it has to say `certain` itself.
+ */
+export function worksWithoutRoll(w: World, p: Pick<Performance, 'actor' | 'action'>, target: string): boolean {
+  const { action } = p
+  if (action.attack || action.aid || (action.save && !(action.save.harmless && w.isAlly(p.actor, target))) || outcomeFor(w, p.actor, action, target).does === 'nothing') return false
+  if (action.handler) {
+    const handler = w.content.handlers.get(action.handler)
+    return handler?.type === 'action' && handler.certain === true
+  }
+  return action.damage.length > 0 || action.heal !== undefined
+    || action.apply.some((a) => a.to === 'target' && !w.content.feature(a.feature).tags.some((tag) => w.rule(target, `immune.${tag}`)))
+}
 /** What keeps an action from doing anything to this one, such as "fire", or null. */
 export const immunityTo = (w: World, action: Action, target: string): string | null => tagsOf(action).find((tag) => !w.content.has(`damage-type.${tag}`) && w.rule(target, `immune.${tag}`)) ?? null
 /** What an action does to somebody in the end, and the damage type or tag that decides it, if it is their nature that turns it around. */
@@ -508,7 +522,7 @@ export function spellDc(w: World, id: string, book: Book, spell: string, _slot: 
 export function concentrate(w: World, id: string, book: Book | null, dc: number, reason: string, tags: string[] = []): boolean {
   if (!w.rule(id, 'spells-provoke-concentration')) return true
   const before = w.emit('concentration.before', { caster: id, dc, reason, automatic: null })
-  const stat = w.stat(id, 'concentration', { casterLevel: book?.casterLevel ?? w.stat(id, 'level').total, ability: book?.casting.ability ?? 'cha', tags: [...tags, reason] })
+  const stat = concentration(w, id, book, reason, tags)
   let natural = 0
   let total = stat.total
   if (before.automatic === null) {
@@ -521,6 +535,15 @@ export function concentrate(w: World, id: string, book: Book | null, dc: number,
     faces: natural === 0 ? '' : facesOf({ goal: before.dc, bonus: total - natural, one: false, twenty: false }) })
   return event.success
 }
+/** A spell cast defensively, before the roll: what it takes to keep it, and the share of rolls that do. Null: nobody has to roll. */
+export function previewDefensive(w: World, id: string, book: Book, spell: string, level: number): { bonus: number; dc: number; passes: number } | null {
+  if (!w.rule(id, 'spells-provoke-concentration')) return null
+  const { bonus, dc } = { bonus: concentration(w, id, book, 'defensive', ['defensive']).total, dc: defensiveDc(w, book, spell, level) }
+  return { bonus, dc, passes: goodFaces(facesOf({ goal: dc, bonus, one: false, twenty: false })) / 20 }
+}
+const defensiveDc = (w: World, book: Book, spell: string, level: number): number => 15 + 2 * (spellLevelIn(w, book, spell) ?? level)
+const concentration = (w: World, id: string, book: Book | null, reason: string, tags: string[]): Total =>
+  w.stat(id, 'concentration', { casterLevel: book?.casterLevel ?? w.stat(id, 'level').total, ability: book?.casting.ability ?? 'cha', tags: [...tags, reason] })
 /** Chance in percent to lose an arcane spell to armor. */
 export function spellFailure(w: World, id: string, book: Book, action: Action): number {
   if (!book.casting.arcane || !action.spell?.components.includes('S') || !w.rule(id, 'spell-failure', { tags: [book.id, book.list] })) return 0
@@ -539,7 +562,7 @@ export function cast(w: World, command: CastCommand): void {
   let lost = false
   if (w.state.encounter) {
     triggerReady(w, 'enemy-casts', actor)
-    if (command.defensive) lost = !concentrate(w, actor, book, 15 + 2 * base, 'defensive', ['defensive'])
+    if (command.defensive) lost = !concentrate(w, actor, book, defensiveDc(w, book, command.spell, command.level), 'defensive', ['defensive'])
     else if (w.rule(actor, 'provokes-by-casting')) {
       const before = w.run.damageTaken[actor] ?? 0
       provoke(w, actor, 'casting')

@@ -1,7 +1,7 @@
 // Turns pointing and clicking into orders. It knows what is armed, what lies under the pointer and what would happen.
 import { actionDc, Company, type PlaceKind, type Together, type BattleMap, fixtureArea, operateProblem, pendingWork, smashChance, smashProblem, type Work,
-  disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewAid, previewSave, previewTouch, profile, shortfall, space, threatenedSquares, threatLow, together,
-  tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World,
+  disarmOdds, disarmProblem, groundPreview, groundWords, knownTraps, whyNot, type Zone, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, chargeTrouble, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewDefensive, previewResistance, previewAid, previewSave, previewTouch, profile, shortfall, space, threatenedSquares, threatLow, together,
+  spellbooks, tagsOf, worksWithoutRoll, type AimedOption, type AnyCommand, type AttackSlot, type Cost, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World,
 } from '@fukuro/rules'
 import { coats, coatsAgainst, delayTargets, HEROES, keyOf, kit, steeredBy, veilWords, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays, Point2 } from '@fukuro/render'
@@ -24,7 +24,7 @@ export type Armed =
   | { kind: 'thing'; thing: string }
 export interface Hint {
   title: string
-  /** Percent to hit. */
+  /** Percent to hit. 100 without `coats`: no die has a say. */
   chance?: number
   /** The die in its colors, one bonus after the other. */
   coats?: Coat[]
@@ -1123,7 +1123,11 @@ export class Commander<B extends Board = Session> {
     const { option } = aim
     const spell = 'dc' in option ? option : null
     // A scroll that is too difficult has to obey first.
-    const works = 'chance' in option && option.chance !== null ? option.chance / 100 : 1
+    const obeys = 'chance' in option && option.chance !== null ? option.chance / 100 : 1
+    // A spell can be lost on the way to them, in armor or on one's guard.
+    const failure = spell && 'failure' in spell ? spell.failure : 0
+    const kept = spell && 'book' in spell && this.defensive && state.encounter ? this.#read((w) => previewDefensive(w, actor, spellbooks(w, actor).find((b) => b.id === spell.book)!, spell.spell, spell.level)) : null
+    const works = obeys * (1 - failure / 100) * (kept?.passes ?? 1)
     const action = this.session.content.action(aim.id)
     const { save, attack } = action
     const touch = attack && hit.actor && option.kind === 'creatures' ? this.#read((w) => previewTouch(w, { actor, action }, hit.actor!, tagsOf(action))) : null
@@ -1132,8 +1136,9 @@ export class Commander<B extends Board = Session> {
       ...(spell && save && !save.harmless ? [`${{ fort: 'Fortitude', ref: 'Reflex', will: 'Will' }[save.type]} DC ${spell.dc} ${{ negates: 'negates', half: 'for half', partial: 'partly' }[save.effect]}`] : []),
       ...(touch ? [`Touch attack ${signed(touch.roll.bonus)} against AC ${touch.roll.goal}`] : attack ? ['Touch attack'] : []),
       ...(touch?.veil ? [this.#veiled(touch.veil)] : []),
-      ...(works < 1 ? [`${Math.round(works * 100)}% to make it work`] : []),
-      ...(spell && 'failure' in spell && spell.failure > 0 ? [`${spell.failure}% to fail in this armor`] : []),
+      ...(obeys < 1 ? [`${Math.round(obeys * 100)}% to make it work`] : []),
+      ...(failure > 0 ? [`${failure}% to fail in this armor`] : []),
+      ...(kept && kept.passes < 1 ? [`Concentration ${signed(kept.bonus)} against DC ${kept.dc}: ${Math.round(kept.passes * 100)}% keep the spell`] : []),
     ]
     let warning = ''
     let struck = option.kind === 'creatures'
@@ -1179,7 +1184,10 @@ export class Commander<B extends Board = Session> {
       lines.push(`${skill} ${signed(aid.roll.bonus)} against DC ${aid.roll.goal}`)
       return { title, lines, chance: goodFaces(facesOf(aid.roll)) * 5, coats: coats(aid.parts, aid.roll), sums: [{ title: `${skill} ${signed(aid.roll.bonus)}`, parts: aid.parts }], ...(warning ? { warning } : {}) }
     }
-    if (!touch) return { title, lines, sums: [], ...(warning ? { warning } : {}) }
+    if (!touch) {
+      const sure = target !== null && !short && this.#read((w) => worksWithoutRoll(w, { actor, action }, target))
+      return { title, lines, sums: [], ...(sure ? { chance: Math.round((past?.passes ?? 1) * works * 100) } : {}), ...(warning ? { warning } : {}) }
+    }
     const { roll, veil } = touch
     return { title, lines, ...(warning ? { warning } : {}), chance: Math.round((goodFaces(facesOf(roll)) / 20) * (100 - (veil?.chance ?? 0)) * (past?.passes ?? 1) * works), coats: coats(touch.attack.parts, roll), sums: [{ title: `Attack ${signed(roll.bonus)}`, parts: touch.attack.parts }, { title: `Touch AC ${roll.goal}`, parts: touch.ac.parts }] }
   }

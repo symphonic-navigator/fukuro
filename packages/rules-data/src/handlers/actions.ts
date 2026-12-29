@@ -57,7 +57,7 @@ export const ACTIONS: ActionHandler<any>[] = [
     run(ctx) { climb(ctx, ctx.self) },
   }),
   defineActionHandler({
-    name: 'end-features', doc: 'Ends features on the targets.', params: z.strictObject({ features: z.array(FeatureId), reason: z.string().default('ended') }),
+    name: 'end-features', certain: true, doc: 'Ends features on the targets.', params: z.strictObject({ features: z.array(FeatureId), reason: z.string().default('ended') }),
     run(ctx) { for (const id of ctx.targets) for (const feature of ctx.params.features) ctx.removeFeature(id, feature, ctx.params.reason) },
   }),
   defineActionHandler({
