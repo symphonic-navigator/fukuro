@@ -11,6 +11,7 @@ export interface Page extends Frame {
   screenshot(options: { path: string; type?: 'jpeg' | 'png'; quality?: number; timeout?: number }): Promise<Uint8Array>
   frames(): Frame[]
   on(event: 'pageerror', heard: (error: Error) => void): void
+  close(): Promise<void>
 }
 export interface Browser { newPage(options: object): Promise<Page>; close(): Promise<void> }
 

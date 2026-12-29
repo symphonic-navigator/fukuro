@@ -38,3 +38,8 @@ export function neighbour(ids: string[], now: string | null, step: 1 | -1): stri
   if (index < 0) return (step > 0 ? ids[0] : ids.at(-1))!
   return ids[(index + step + ids.length) % ids.length]!
 }
+/** The thumb still pushes the stick for what it did before. Only a rest or a clear turn, more than an eighth of a circle, is meant for something new. */
+export const carries = (from: Spot, now: Spot): boolean => {
+  const length = Math.hypot(now.x, now.y)
+  return length > 0 && now.x * from.x + now.y * from.y > Math.SQRT1_2 * length * Math.hypot(from.x, from.y)
+}
