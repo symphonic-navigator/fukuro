@@ -21,7 +21,8 @@ It is off. A game switches it on, or its story gives it to the player.
 
    <!-- from: game.yaml -->
    ```yaml
-   settings: { preparations: { open: true } }
+   settings:
+     preparations: { open: true }
    ```
 
    | Field | Default | What it says |

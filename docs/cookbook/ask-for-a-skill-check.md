@@ -77,4 +77,5 @@ pnpm typecheck
 - Use `result.state` from then on. With the old state the same check always rolls the same number.
 - `rejected` is not a failed check. The creature could not even try, for example because it needs training.
 - A game can drop or merge skills. The event names the skill that was really used, which may not be the one you asked for.
+- In a conversation the party can help before the roll, and roll again after it, if the game wants that: [help-with-a-roll.md](help-with-a-roll.md).
 - Never roll a die yourself and never use `Math.random()`: saved games would go on differently.

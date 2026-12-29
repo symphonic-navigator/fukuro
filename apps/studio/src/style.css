@@ -9,6 +9,7 @@
 @import './gui/grounds.css';
 @import './gui/preparing.css';
 @import './gui/reactions.css';
+@import './gui/rolling.css';
 @import './gui/score.css';
 
 @theme {

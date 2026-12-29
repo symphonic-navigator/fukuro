@@ -1,5 +1,5 @@
 // The pages of a hero and of gear: what they are given and what their orders do. They know no more than a page of a game.
-import { prepare, SceneSchema } from '@fukuro/crpg'
+import { begin, prepare, SceneSchema } from '@fukuro/crpg'
 import { addItem, change, execute, placeFor, type AnyCommand } from '@fukuro/rules'
 import { hero, loadRules } from '@fukuro/rules-data/node'
 import { expect, test } from 'vitest'
@@ -159,4 +159,59 @@ test('a game that allows one set has no sets on the page', () => {
   session.put({ ...session.snapshot.state, weaponSets: 1 })
   expect(page().data.sets).toBeNull()
   expect(find('Heavy Shield').deed).not.toContain('set')
+})
+/** Two fighters in a fight, and the first one has the turn. */
+async function fighting(...things: string[]) {
+  const scene = SceneSchema.parse({ name: 'T', size: [16, 12], creatures: [{ key: 'a', hero: hero('fighter', 3), at: [2, 2] }, { key: 'b', hero: hero('fighter', 3), at: [2, 4] }, { key: 'orc', monster: 'creature.orc', at: [12, 9] }] })
+  const prepared = prepare(scene, content, { seed: 2 })
+  const begun = begin(scene, prepared, content, () => ({ blocks: 'none', x: 0, y: 0 }))
+  if (!begun.ok) throw new Error(begun.reason)
+  const [who, other] = [prepared.ids['a']!, prepared.ids['b']!]
+  const { state } = change(begun.state, content, (w) => {
+    for (const item of things) addItem(w, { item }, { at: 'in', container: 'bag' })
+    const { encounter } = w.state
+    encounter!.order = [who, other, prepared.ids['orc']!].map((creature, i) => ({ creature, initiative: 20 - i }))
+    encounter!.current = 0
+    encounter!.turns[who] = { ...structuredClone(Object.values(encounter!.turns)[0]!), standard: 1, move: 1 }
+  })
+  const session = new Session(content, quiet, { scene, ids: prepared.ids, state })
+  const desk = new Desk(new Commander(session))
+  desk.select(who)
+  const dress = (command: AnyCommand) => { const done = execute(session.snapshot.state, command, content); if (done.status === 'done') session.put(done.state); return done.status === 'rejected' ? done.reason : null }
+  const studio = { desk, session, commander: desk.commander, dress, pad: { active: false } } as unknown as Studio
+  const page = () => gearOf(studio)
+  return { studio, session, desk, page, find: (name: string) => page().data.bag.find((it) => it.name === name)!, who, other }
+}
+test('in a fight the page says whether the action is spent, and with everything back as it was it is not', async () => {
+  const { page, find, desk, session, who } = await fighting('item.heavy-shield')
+  const moves = () => session.snapshot.state.encounter!.turns[who]!.move
+  expect([page().data.sets!.turn!.spent, page().data.sets!.reset, moves()]).toEqual([false, null, 1])
+  press(desk, page, find('Heavy Shield').id)
+  expect([page().data.sets!.turn!.spent, page().data.sets!.reset, moves()]).toEqual([true, 'Reset, action back', 0])
+  // More changes in the same go cost nothing, another set in use as well.
+  page().orders.nextSet()
+  press(desk, page, find('Heavy Shield').id)
+  expect(moves()).toBe(0)
+  page().orders.resetSets()
+  expect([page().data.sets!.turn!.spent, page().data.sets!.reset, page().data.sets!.all[0]!.held, moves()]).toEqual([false, null, true, 1])
+})
+test('a piece in the sets of somebody else is asked for first', async () => {
+  const { page, find, desk, other, who } = await fighting('item.heavy-shield')
+  const shield = find('Heavy Shield').id
+  desk.select(other)
+  page().orders.answerSets(null)
+  expect(page().data.sets).not.toBeNull()
+  desk.select(who)
+  press(desk, page, shield)
+  desk.select(other)
+  // It is in the hand of the first one: their figure has it, not the bag of the second.
+  expect(page().data.bag.some((it) => it.id === shield)).toBe(false)
+  desk.select(who)
+  page().orders.nextSet()
+  desk.select(other)
+  expect(find('Heavy Shield')).toMatchObject({ ready: { mine: false, who, sets: [{ name: 'I' }] } })
+  press(desk, page, shield)
+  expect(page().data.setsAsk!.rows.map((it) => it.id)).toEqual(['take', 'leave'])
+  page().orders.answerSets('leave')
+  expect([page().data.setsAsk, find('Heavy Shield').ready!.who]).toEqual([null, who])
 })

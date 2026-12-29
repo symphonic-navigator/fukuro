@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { levelFaults, levelName, levelProblem, levelRows, levelsIn, levelSummary, levelValues, openStory, startLevel, act, begin, beginsAt, coins, groundBook, groundOf, holdsNow, mayPrepare, playOut, prepare, prepareParty, prepBoard, runSettingsOf, SceneSchema, sceneWorld, storyWorld, suggestedPlan, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
+import { levelFaults, levelName, levelProblem, levelRows, levelsIn, levelSummary, levelValues, openStory, startLevel, act, begin, beginsAt, coins, groundBook, groundOf, holdsNow, mayPrepare, playOut, prepare, prepareParty, prepBoard, runSettingsOf, SceneSchema, sceneWorld, houseRulesOf, storyHost, storyWorld, suggestedPlan, type RunDeps, type Scene, type StoryWorld } from '@fukuro/crpg'
 import { BASE_ASSETS } from '@fukuro/assets-base'
 import { Catalog } from '@fukuro/render'
 import type { OpenScripts } from '@fukuro/game/scripts'
@@ -16,7 +16,7 @@ import { teamLines } from '../src/game/together.ts'
 import { addMonster, Company, groundWords, harmfulSquares, addItem, answer, beginOnGround, change, checkContent, CORE, equip, execute, formatIssue, look, reactionsOf, scriptedDice, whyNot, type AnyCommand, type Content, type GameState } from '@fukuro/rules'
 import { rulesContent, rulesPack } from '@fukuro/rules-data'
 import { definitionsOf, laidDefinitions, loadDefinitions } from '@fukuro/rules-data/node'
-import { withGameSettings } from '@fukuro/story'
+import { withGameSettings, type CheckRequest } from '@fukuro/story'
 import { loadProject } from '@fukuro/story/node'
 import { openGame } from '../game-check.ts'
 import { ENGINE, gameFolder } from '../game-folder.ts'
@@ -273,6 +273,24 @@ describe('its own way to get ready', () => {
   })
 })
 
+describe('its own help with a roll', () => {
+  it('is what its own people can do, and its own favours buy another roll', async () => {
+    const { settings } = (await loadProject(join(dir, 'stories/beginning'), gameFolder(dir).settings)).content
+    const deps: RunDeps = { scene, ground: groundOf(scene, () => ({ blocks: 'none', x: 0, y: 0 })), content, settings: runSettingsOf(settings) }
+    const world = sceneWorld(deps, prepare(scene, content, { seed: 1 })) as StoryWorld
+    const [ada] = world.game.party.map((m) => m.creature) as [string]
+    const engines: CheckRequest = { check: 'x', skill: 'engines', dc: 15, tags: [], roller: ada, against: null, one: false, twenty: false, attempt: 1, seed: null }
+    const host = storyHost(content, {}, houseRulesOf([{ data: { ...settings } }]))
+    const { given, offers } = host.helps!(world, engines)
+    expect([given, offers.map((o) => [o.name, o.gain, o.left])]).toEqual([[], [['Oil the joints', 2, 3]]])
+    const bonus = (more: Partial<CheckRequest>) => { const it = host.outlook(world, { ...engines, ...more }); return it.possible ? it.bonus : null }
+    expect(bonus({ with: [offers[0]!.id] })).toBe(bonus({})! + 2)
+    expect(host.again!(world, ada)).toEqual({ name: 'Favours', left: 2, most: 2 })
+    // A game that says nothing has neither.
+    const plain = storyHost(content, {}, houseRulesOf([{ data: { id: 'settings' } }]))
+    expect([plain.helps!(world, engines).offers, plain.again!(world, ada)]).toEqual([[], null])
+  })
+})
 describe('its own ground between the fights', () => {
   it('is no harm as long as its own script does none, and bad for whoever has breathed it twice', () => {
     const cloudy: Scene = SceneSchema.parse({ ...scene, walls: [], props: [], creatures: scene.creatures.filter((c) => c.key === 'one'), ground: [{ ground: 'ground.scalding-cloud', at: [7, 5.5], size: [14, 1], stays: true }] })

@@ -78,3 +78,10 @@ do:
   - { expect: [{ option: get-beer~jbhd7e, was: refused }] }
   - { talk: character.regular, choose: [ask-key~tlsszd, see-through~rkyre5], rolls: [20] }
 expect: [{ state: state.dog-digs }, { none: [{ held: item.beer }] }, { state: state.beer-on-the-house, is: false }]
+---
+id: playthrough.a-prayer-over-the-counter
+summary: Dagna helps with the haggling. It works, and Hedda has heard it.
+cast: scene
+do:
+  - { talk: character.innkeeper, choose: [ask-cellar~jwd1lf, promise~igbmam, haggle~m1b8zr], rolls: [19], helped: true }
+expect: [{ state: state.beer-on-the-house }, { happened: check, with: { check: haggle~m1b8zr, noticed: true } }]

@@ -1,11 +1,13 @@
 // Connects the story to the rules: the skills of a hero decide checks, and items of the story lie in their bags.
 import { addItem, ALL_KNOWN, answer, award, BAG, change, checkKind, checkNames, container, keeperOf, COPPER, equip, execute, kindOf, leanOf, leanOfParty, learn, loadGame, look, removeItem, rest, saveGame, seededDice, skillRanks, slotsFor, standingOn, turnAgainst, whyNot, withOutside, type Command, type RestOptions, type Content, type ContentPack, type GameState, type ItemState, type Total, type World } from '@fukuro/rules'
-import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, type AnyHook, type Problem, type Settings, type Story, type StoryContent } from '@fukuro/story'
+import { chanceOf, checkContent, createStory, nameOf, PRONOUNS, readContent, SettingsSchema, type AnyHook, type Problem, type Settings, type Story, type StoryContent } from '@fukuro/story'
 import type { CheckRequest, FateName, Host, Holding, Json, OutsideEvent, ParamsOf, Vocabulary } from '@fukuro/story'
 import { belongsToParty, STASH } from './goods.ts'
 import { earn, overcome } from './experience.ts'
 import { isFull, joinParty, leaveParty, sleepers } from './party.ts'
 import { newRun, type RunSettings, type RunState } from './run.ts'
+import { helped, helpsWith, totalWithHelp } from './help.ts'
+import { pointsLeft, withPoints, type RerollRules } from './points.ts'
 import { readPreparations } from './preparing.ts'
 import { fetched, isElsewhere, leftThere, setElsewhere, showElsewhere, TOLD } from './elsewhere.ts'
 import { around } from './script-game.ts'
@@ -44,19 +46,24 @@ export interface StoryWords {
   night?: Pick<RestOptions, 'before' | 'after'>
 }
 /** What the settings of a story say about nights and the party. */
-export interface HouseRules { night: 'all' | 'rulebook'; party: number | null }
+export interface HouseRules { night: 'all' | 'rulebook'; party: number | null; /** Whether the party helps with rolls in conversations. */ help?: boolean; /** Points for another roll. Null: there are none. */ rerolls?: RerollRules | null; prepare?: RunSettings['prepare'] }
 export const HOUSE_RULES: HouseRules = { night: 'all', party: 6 }
 export function houseRulesOf(definitions: readonly { data: unknown }[]): HouseRules {
   const settings = definitions.map((d) => d.data as Record<string, unknown> | null).find((d) => d?.['id'] === 'settings')
   const size = settings?.['party-size']
-  return { night: settings?.['night'] === 'rulebook' ? 'rulebook' : 'all', party: size === 'any' ? null : typeof size === 'number' ? size : HOUSE_RULES.party }
+  const read = SettingsSchema.pick({ rerolls: true, preparations: true }).safeParse({ rerolls: settings?.['rerolls'], preparations: settings?.['preparations'] })
+  return {
+    night: settings?.['night'] === 'rulebook' ? 'rulebook' : 'all', party: size === 'any' ? null : typeof size === 'number' ? size : HOUSE_RULES.party,
+    ...(settings?.['help-with-rolls'] === true ? { help: true } : {}), ...(read.success && read.data.rerolls !== 'none' ? { rerolls: read.data.rerolls } : {}), ...(read.success && read.data.preparations['until-night'] ? { prepare: prepareOf(read.data) } : {}),
+  }
 }
+const prepareOf = (s: Pick<Settings, 'preparations'>): RunSettings['prepare'] => ({ open: s.preparations.open, time: s.preparations['takes-time'], nights: s.preparations['after-a-night'], long: s.preparations['until-night'] })
 /** The settings of a story, as those who walk and fight ask for them. */
 export const runSettingsOf = (s: Settings): RunSettings => ({
   sight: s.sight, backs: s.backs, ...s.noise, ambush: s.ambush, calm: s.calm, leftBehind: s['left-behind'], falling: s.falling, cleverness: s.cleverness, tricks: s.tricks, reinforcements: s.reinforcements, karmic: s['karmic-dice'],
   odds: { rolls: s['enemy-rolls'], toughness: s['enemy-hit-points'], damage: s['damage-to-party'], criticals: s['critical-hits'] }, held: s.held, careful: s.careful, rest: s.rest, swap: s.swap, sets: s['weapon-sets'],
   reading: s['mind-reading'], places: s['show-places'], together: s['shared-initiative'], breakage: s.breakage, party: s['party-size'] === 'any' ? null : s['party-size'],
-  prepare: { open: s.preparations.open, time: s.preparations['takes-time'], nights: s.preparations['after-a-night'], long: s.preparations['until-night'] },
+  prepare: prepareOf(s),
 })
 
 /** The sides of the rules: enemies in a fight are those of another one. */
@@ -113,13 +120,13 @@ const EFFECTS = (night: () => RestOptions): NonNullable<StoryWords['effects']> =
 
 type Ask = Command & { actor: string; target?: string; tags: string[]; skill: string }
 /** The bonus of a check before it is rolled. */
-function numbersOf(ask: Command, game: GameState, content: Content): Total {
+export function numbersOf(ask: Command, game: GameState, content: Content): Total {
   const { actor, target, tags, skill: name } = ask as Ask
   const kind = checkKind(content, name)!
   return look(game, content, (w) => w.stat(actor, kind.id, { tags: [...kind.tags, ...tags], ...(target === undefined ? {} : { target }) }))
 }
 const creatureIn = (world: StoryWorld, character: string): string | undefined => world.creatures[character] ?? (world.game.creatures[character] ? character : undefined)
-const commandOf = (world: StoryWorld, check: Pick<CheckRequest, 'skill' | 'dc' | 'tags' | 'roller' | 'against'>): Command => {
+export const commandOf = (world: StoryWorld, check: Pick<CheckRequest, 'skill' | 'dc' | 'tags' | 'roller' | 'against'>): Command => {
   const target = check.against === null ? undefined : creatureIn(world, check.against)
   return { type: 'check', actor: creatureIn(world, check.roller) ?? check.roller, skill: check.skill, dc: check.dc, tags: [...new Set(['dialogue', ...check.tags])], ...(target === undefined ? {} : { target }) }
 }
@@ -180,6 +187,7 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
         'set-stance': { params: { faction: 'any', to: 'any' }, doc: 'What a faction thinks of the party from now on: ally, neutral, foe or extreme.' },
         'set-interface': { changes: 'nothing', params: { to: 'any' }, doc: 'The interface gets another look, for good: the lamp flickers, and the frames are others when it burns again. "to" is the name of a look: driftwood, wire-and-thorns, or one from the folder "interface" of the game.' },
         'set-preparations': { changes: 'nothing', params: { open: 'flag' }, doc: 'From now on the party can cast its lasting spells on everybody with one press, by a plan of the player, or no longer. The chapter "Preparations" comes into the book, or leaves it.' },
+        'reroll-point': { changes: 'nothing', params: { 'count?': 'number', 'character?': 'character' }, doc: 'Somebody gets a point for another roll, or so many, if the game has them: see the setting "rerolls". Without a character it is whoever talks, or the main character. Where the party shares them it does not matter who.' },
         'tell-of': { params: { creature: 'any', 'parts?': 'number' }, doc: 'The party learns about a creature without a roll: from a book, or from somebody who has met one. "creature" is its id in the rules, such as creature.ghoul. "parts": how much of it is known afterwards, from 1 to 4 (defence, nature, attacks, abilities). Without it everything.' },
         'walk-off': { changes: 'nothing', params: { character: 'character' }, doc: 'Somebody goes away, and can come back.' },
         travel: { changes: 'nothing', params: { to: 'any', 'arrive?': 'any' }, doc: 'The party goes to another scene, as soon as nobody talks any more. "to" is the name of its file, "arrive" the key of a passage, a spot or a camp over there. Without it they arrive at the passage that leads back.' },
@@ -299,6 +307,11 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
           if (!content.ofKind('creature').some((c) => c.id === about)) throw new Error(`tell-of: ${about} is no creature of the rules.`)
           return edit(world, (w) => learn(w, about, Number(effect.with['parts'] ?? ALL_KNOWN)))
         }
+        case 'reroll-point': {
+          const { rerolls } = house()
+          const lucky = creatureOf(world, String(effect.with['character'] ?? who ?? party(world).main))
+          return rerolls && lucky !== undefined ? withPoints(world, content, rerolls, lucky, Number(effect.with['count'] ?? 1)) : world
+        }
         case 'set-interface': return { ...world, skin: String(effect.with['to']) }
         case 'set-preparations': return { ...world, preparations: { ...world.preparations, open: effect.with['open'] === true } }
         case 'walk-off': return { ...fetched(world, character, creature), here: without(world.here, character) }
@@ -331,10 +344,17 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
       const ask = commandOf(world, check)
       const because = whyNot(world.game, ask, content)
       if (because !== null) return { possible: false, because }
-      const bonus = numbersOf(ask, world.game, content).total
+      const bonus = house().help ? totalWithHelp(world, content, check, house().prepare) : numbersOf(ask, world.game, content).total
+      if (bonus === null) return { possible: false, because: 'This cannot all be done.' }
       return { possible: true, bonus, chance: chanceOf(check, bonus) }
     },
-    check(world, check, answers) {
+    check(given, check, answers) {
+      const { help, prepare, rerolls } = house()
+      const ready = help ? helped(given, content, check, prepare) : { world: given, names: [], noticed: false }
+      if (typeof ready === 'string') return { status: 'refused', because: ready }
+      const paid = check.again && rerolls ? withPoints(ready.world, content, rerolls, creatureOf(given, check.roller) ?? '', -check.again) : ready.world
+      const about = { ...(ready.names.length > 0 ? { helps: ready.names } : {}), ...(ready.noticed ? { noticed: true } : {}) }
+      const world = paid
       // With a seed, this one roll has dice of its own, and those of the game stay as they are.
       const { dice } = world.game
       const start = check.seed === null ? world.game : { ...world.game, dice: seededDice(check.seed) }
@@ -345,8 +365,14 @@ export function storyHost(content: Content, words: StoryWords = {}, said: HouseR
       const rolled = result.events.findLast((e) => e.type === 'check')
       if (rolled?.type !== 'check') throw new Error('The rules rolled no check.')
       const { success, natural, bonus, total } = rolled
-      return { status: 'rolled', world: { ...world, game: check.seed === null ? result.state : { ...result.state, dice } }, success, natural: natural || null, bonus, total }
+      return { status: 'rolled', world: { ...world, game: check.seed === null ? result.state : { ...result.state, dice } }, success, natural: natural || null, bonus, total, ...about }
     },
+    helps: (world, check) => (house().help ? helpsWith(world, content, check, house().prepare) : { given: [], offers: [], best: [], most: [] }),
+    again(world, roller) {
+      const { rerolls } = house()
+      return rerolls ? { name: rerolls.name, most: rerolls.most, left: pointsLeft(world, content, rerolls, creatureOf(world, roller) ?? '') } : null
+    },
+    rolled({ game: { arranged: _, ...game }, ...before }, { game: { dice, arranged } }) { return { ...before, game: { ...game, dice, ...(arranged ? { arranged } : {}) } } },
     follow(world, deed) {
       const { checks, quests } = content.experience
       const fights = (deed.what === 'check' ? checks : quests) * deed.worth

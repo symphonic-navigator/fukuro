@@ -64,7 +64,7 @@ nodes:
         summary: The player wants free beer for opening the cellar.
         when: { quest: quest.dry-cellar, is: active }
         unavailable: hide
-        check: { skill: diplomacy, dc: 15, success: deal, failure: no-deal, critical-success: deal-and-bottle, critical-failure: never-means-never }
+        check: { skill: diplomacy, dc: 15, success: deal, failure: no-deal, critical-success: deal-and-bottle, critical-failure: never-means-never, notices: [magic] }
       - id: trade~a0dwk9
         text: What do you sell?
         summary: The player looks at what Hedda sells.
@@ -91,6 +91,8 @@ nodes:
   - { id: rats-then~71p3lq, text: "Rats! They burp? Then throw them out before they start to sing.", to: counter }
   - id: deal~98crfs
     text: Never is a long time. Done. Open it.
+    lines:
+      - { id: smelled-it~5j0jtd, text: "And whoever is humming a prayer behind you: I can hear it. It was a nice prayer.", when: { happened: check, with: { check: haggle~m1b8zr, noticed: true } } }
     effects: [{ set: state.beer-on-the-house, to: true }]
     to: end
   - id: deal-and-bottle~tn3vg4

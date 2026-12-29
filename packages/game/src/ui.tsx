@@ -1,6 +1,6 @@
 // What pages are made of. Everything here wears the look of the game, and keyboard, mouse and controller know it already.
 import type { ComponentProps, ReactNode } from 'react'
-import { Bar, Cap as AnyCap, Changes, Facts as AnyFacts, ItemFacts, ItemIcon, ItemSlot, type AuraName, type Control, type GlyphName, type ItemArtName, type ItemSlotProps, type Mark, type Quality } from '@fukuro/ui'
+import { Bar, Cap as AnyCap, Changes, FaceBand as Band, Facts as AnyFacts, ItemFacts, ItemIcon, ItemSlot, type AuraName, type Control, type GlyphName, type ItemArtName, type ItemSlotProps, type Mark, type Quality } from '@fukuro/ui'
 import { useHost, type LandProps } from './host.tsx'
 import type { LineOnPage } from './lines.ts'
 import type { FactSheet, HeroLeaning, LevelProgress, Thing, ThingPicture, ThingReady, ThingSheet } from './pages.ts'
@@ -10,7 +10,9 @@ export type { Control, GlyphName, Press } from '@fukuro/ui'
 
 export { PageHosts, type LandProps, type PageHost } from './host.tsx'
 export { Sieve } from './sieve.tsx'
-export { Answers, Die, Reading } from './talk.tsx'
+export { Answers, Die, Reading, RollQuestion } from './talk.tsx'
+/** All sides of the die in a row, in the color of what each would mean. */
+export const FaceBand = ({ of }: { of: string }) => <Band faces={of} />
 export { Choose, Dial, LetterBoard, NameIt, Question } from './ask.tsx'
 /** A page. `name` is what its styles ask for: [data-page=<name>]. Its children are columns: section, article, aside. */
 export const Page = ({ name, children, className, bare = false, ...rest }: { name: string; /** Without the line of buttons at the bottom. */ bare?: boolean } & ComponentProps<'div'>) => <div className={className ? `g-page ${className}` : 'g-page'} data-page={name} {...rest}>{children}{!bare && <Foot />}</div>

@@ -40,5 +40,12 @@ export function Reading({ count, orders, children }: { /** How many lines there 
 }
 /** Around everything one can answer. The light of a controller stays in here. Give each answer `data-option` with its id. */
 export const Answers = ({ name, children }: { /** For those who cannot see it. */ name: string; children: ReactNode }) => <div className="g-options" role="alertdialog" aria-label={name} data-story="talk">{children}</div>
+/** So long a window does not listen, in milliseconds: whoever was pressing something else did not mean it. */
+const DEAF = 350
+/** Around the window before a roll. The light of a controller stays in here, and begins at `data-first`. A press in the first moment does not count. */
+export function RollQuestion({ name, children }: { /** For those who cannot see it. */ name: string; children: ReactNode }) {
+  const since = useRef(performance.now())
+  return <div className="g-rolling" role="alertdialog" aria-label={name} onClickCapture={(event) => { if (performance.now() - since.current < DEAF) event.stopPropagation() }}>{children}</div>
+}
 /** The die of an answer before it is thrown, in all the colors that have a say. */
 export const Die = ({ of }: { /** The id of the answer. */ of: string }) => <>{useHost().die(of)}</>

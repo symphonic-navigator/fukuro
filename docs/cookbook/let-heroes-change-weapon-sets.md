@@ -55,4 +55,4 @@ In a fight hold Z, or B on a controller, for the wheel of sets.
 
 - Do not give a hero a weapon with `equip` in a script when they have it in a set already: use `arrange`, or the set in use is changed with it.
 - A thing in a set has only one place in the game, worn or in the bag. Never copy it into each set: two sets with the same id are what makes it one sword.
-- `weapon-sets` is a setting and counts at once, also in old saves. A level of difficulty cannot change it.
+- `weapon-sets` is a setting and counts at once, also in old saves. A level of difficulty can say another number: `settings: { weapon-sets: 2 }`.
