@@ -182,8 +182,8 @@ export class Commander<B extends Board = Session> {
     this.order({ type: 'switch', actor, to: id })
     return true
   }
-  /** Does what lies in a slot, or gets it ready to be aimed. Says what is in the way. */
-  use(shortcut: Shortcut): string | null {
+  /** Does what lies in a slot, or gets it ready to be aimed. Says what is in the way. `lock`: a stance stays on until it is switched off, and not only for this round. */
+  use(shortcut: Shortcut, lock = false): string | null {
     const { actor } = this
     if (!actor) return 'nobody waits for an order'
     const key = JSON.stringify(shortcut)
@@ -200,7 +200,7 @@ export class Commander<B extends Board = Session> {
         this.order({ type: 'cast', actor, book, spell, level, defensive: this.defensive })
         break
       }
-      case 'action': this.order({ type: 'use', actor, action: shortcut.action }); break
+      case 'action': this.order({ type: 'use', actor, action: shortcut.action, ...(ability.on === null ? {} : { lasts: lock ? 'locked' : 'round' }) }); break
       case 'potion': case 'device': this.order({ type: 'use-item', actor, item: ability.item! }); break
     }
     if (this.aims(ability)) this.#taken = this.armed ? shortcut : null

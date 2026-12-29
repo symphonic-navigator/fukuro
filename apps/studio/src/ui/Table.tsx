@@ -241,7 +241,7 @@ export function Table({ studio }: { studio: Studio }) {
             const chosen = desk.page === 'skills' && desk.selected ? commander.kitOf(desk.selected).find((a) => a.key === desk.chosen) : undefined
             if (desk.wheel?.kind === 'sets') { desk.setWheel(null); takeSet(studio, slot) } else if (chosen) desk.put(slot, chosen.shortcut)
             else if (!desk.page) {
-              desk.pressKey(slot)
+              desk.pressKey(slot, event.shiftKey)
               pilot.showLight()
             }
           }

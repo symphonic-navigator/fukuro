@@ -1,5 +1,5 @@
 // What a creature can do right now, and why the rest isn't possible. The interface and the AI both live from this.
-import { actionsOf, areaOf, castable, costOf, maxTargets, rangeOf, spellFailure, targetProblem, type CastOption } from './actions.ts'
+import { actionsOf, areaOf, castable, costOf, isLocked, maxTargets, rangeOf, spellFailure, targetProblem, type CastOption } from './actions.ts'
 import { spellbooks } from './build.ts'
 import * as combat from './combat.ts'
 import { atHand } from './containers.ts'
@@ -38,6 +38,8 @@ export interface AimedOption {
   range: number
   targets: TargetOption[]
   toggled: boolean | null
+  /** Switched on until somebody switches it off, and not only for this round. */
+  locked: boolean
   uses: number | null
 }
 /** `charges` says how often it can still be used, `held` how many of them there are. `chance`: in percent, if it takes a check to make it work. */
@@ -123,6 +125,7 @@ export function optionsFor(w: World, actor: string): Options {
       kind: choosing ? 'creatures' : kind === 'self' || (kind === 'burst' && action.target.range === 0) ? 'self' : 'place',
       targets: choosing ? [actor, ...others].map((target) => ({ target, problem: targetProblem(w, p, target), chance: null })) : [],
       toggled: action.toggle ? w.has(actor, action.toggle) : null,
+      locked: action.toggle ? isLocked(w, actor, action.toggle) : false,
     }
   }
   const books = new Map(spellbooks(w, actor).map((book) => [book.id, book]))

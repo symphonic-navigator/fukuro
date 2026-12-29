@@ -506,10 +506,18 @@ export class Desk {
     if (isGroup(it) && at.i === undefined) this.openGroup(at.slot)
     else this.use(at)
   }
+  /** Whether something can be locked here: a stance that is off, or on only for this round. Between fights there are no rounds, and every stance stays on. */
+  canLock(ability: Ability | null): boolean { return ability !== null && ability.on !== null && !ability.locked && ability.problem === null && !this.onTheRoad }
+  /** Switches a stance on until somebody switches it off. Says whether there was anything to lock. */
+  lock(at: BarPlace | null = this.light): boolean {
+    const ability = at && this.abilityAt(at)
+    return this.canLock(ability) && this.useAbility(ability!, true)
+  }
   /** A number of the keyboard. The same one again does what lies in front of the open group. */
-  pressKey(slot: number): void {
+  pressKey(slot: number, lock = false): void {
     const it = this.#own[slot]
     if (!it) return this.complain('This place is empty. In the book (K) you can fill it.')
+    if (lock && this.lock({ slot })) return
     if (isGroup(it) && this.opened === slot) this.use({ slot, i: it.last })
     else {
       this.leaveBar()
@@ -540,9 +548,10 @@ export class Desk {
   }
   /** Somebody has done something from their bar: it lies in front from now on. */
   did(who: string, what: Shortcut): void {
-    this.#last.set(who, what)
-    this.#came = null
     const { session } = this.commander
+    // Once more is meant for deeds. A stance would only go off again.
+    if (what.kind !== 'action' || !session.content.action(what.action).toggle) this.#last.set(who, what)
+    this.#came = null
     const own = session.bars[who]
     const auto = this.#auto.get(who)
     if (own) {
@@ -579,7 +588,7 @@ export class Desk {
   }
   /** Picks a stack of the bag to go with others, or lets it go. */
   pick(key: string, on = !this.pack.picks.includes(key)): void { this.setPack({ picks: on ? [...new Set([...this.pack.picks, key])] : this.pack.picks.filter((it) => it !== key) }) }
-  useAbility(ability: Ability): boolean {
+  useAbility(ability: Ability, lock = false): boolean {
     const { commander, selected } = this
     const name = (id: string) => commander.session.snapshot.state.creatures[id]!.name
     if (this.onTheRoad) {
@@ -591,7 +600,7 @@ export class Desk {
       return true
     }
     if (selected && commander.actor !== selected) return this.complain(`It is not the turn of ${name(selected)}.`), false
-    const problem = commander.use(ability.shortcut)
+    const problem = commander.use(ability.shortcut, lock)
     if (problem) return this.complain(`${ability.name}: ${problem}.`), false
     this.complaint = null
     this.#shutPage()
