@@ -20,10 +20,22 @@ const STYLE = `
 `
 export type Tone = 'harm' | 'heal' | 'miss' | 'good' | 'info' | 'critical'
 
+interface Lifted { at: Vector3; age: number; life: number; tall: number; lift: number }
+/** How far each word wants to be above its place, in pixels. The newest is the lowest, and pushes the older ones up, so that none covers another. */
+export function liftsOf(words: readonly Lifted[]): number[] {
+  const lifts: number[] = []
+  for (let i = words.length - 1; i >= 0; i--) {
+    const word = words[i]!
+    const above = words.flatMap((other, j) => (j > i && other.at.distanceTo(word.at) < 0.7 ? [lifts[j]! + other.tall] : []))
+    lifts[i] = Math.max(14 + (word.age / word.life) * 42, ...above)
+  }
+  return lifts
+}
+
 export class Labels {
   readonly element = document.createElement('div')
   #labels = new Map<string, { root: HTMLElement; name: HTMLElement; bar: HTMLElement; fill: HTMLElement; signs: HTMLElement; note: HTMLElement }>()
-  #words: { node: HTMLElement; at: Vector3; age: number; life: number; lane: number }[] = []
+  #words: (Lifted & { node: HTMLElement })[] = []
   #point = new Vector3()
 
   constructor() {
@@ -37,8 +49,7 @@ export class Labels {
     node.className = `fk-word fk-${tone}`
     node.textContent = text
     this.element.append(node)
-    const lane = this.#words.filter((word) => word.at.distanceTo(at) < 0.5 && word.age < 0.5).length
-    this.#words.push({ node, at: at.clone(), age: 0, life: 1.5 / Math.max(0.6, speed), lane })
+    this.#words.push({ node, at: at.clone(), age: 0, life: 1.5 / Math.max(0.6, speed), tall: node.offsetHeight, lift: 14 })
   }
   update(dt: number, actors: Iterable<Actor>, camera: PerspectiveCamera, width: number, height: number, named: ReadonlySet<string>, notes: NonNullable<Overlays['notes']> = {}): void {
     const seen = new Set<string>()
@@ -68,7 +79,10 @@ export class Labels {
       root.remove()
       this.#labels.delete(id)
     }
-    this.#words = this.#words.filter((word) => {
+    const lifts = liftsOf(this.#words)
+    this.#words = this.#words.filter((word, i) => {
+      // Pushed, not thrown.
+      word.lift += (lifts[i]! - word.lift) * Math.min(1, dt * 18)
       word.age += dt
       const t = word.age / word.life
       const screen = t < 1 ? this.#project(this.#point.copy(word.at), camera, width, height) : null
@@ -78,7 +92,7 @@ export class Labels {
       }
       if (screen) {
         const pop = t < 0.12 ? 0.6 + (t / 0.12) * 0.6 : Math.max(1, 1.2 - (t - 0.12) * 2)
-        word.node.style.transform = `translate(${screen.x}px,calc(${screen.y - 14 - t * 42}px - ${word.lane * 1.15}em)) translate(-50%,-100%) scale(${pop})`
+        word.node.style.transform = `translate(${screen.x}px,${screen.y - word.lift}px) translate(-50%,-100%) scale(${pop})`
         word.node.style.opacity = String(t < 0.7 ? 1 : (1 - t) / 0.3)
       }
       return true

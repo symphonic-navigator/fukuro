@@ -66,7 +66,7 @@ export function throwsOf(event: GameEvent, state: GameState, content: Content): 
       // A face that works here makes the hit a critical one.
       const faces = facesOf({ goal, bonus: confirm.bonus, threat: 1 })
       const critical = faces[confirm.natural - 1] === 'c'
-      throws.push({ who, target, kind: 'confirm', what: 'Critical hit?', title: `${title}, second roll to confirm`, natural: confirm.natural, bonus: confirm.bonus, parts: wholeParts(confirm.parts, confirm.bonus), total: confirm.total, goal, against, faces, good: critical, word: critical ? 'Critical hit' : 'Only a hit' })
+      throws.push({ who, target, kind: 'confirm', what: 'Critical hit?', title: `${title}, second roll`, natural: confirm.natural, bonus: confirm.bonus, parts: wholeParts(confirm.parts, confirm.bonus), total: confirm.total, goal, against, faces, good: critical, word: critical ? 'Critical hit' : 'Only a hit' })
     }
     return throws
   }
@@ -77,7 +77,7 @@ export function throwsOf(event: GameEvent, state: GameState, content: Content): 
     const first: Throw = { ...all, kind: 'attack', what: 'Attack roll', title: 'A trap', natural, bonus, parts: own, total, faces: facesOf({ goal, bonus }), good: outcome !== 'miss', word: confirm ? 'Critical?' : outcome === 'miss' ? 'Miss' : 'Hit' }
     if (!confirm) return [first]
     const critical = outcome === 'critical'
-    return [first, { ...all, kind: 'confirm', what: 'Critical hit?', title: 'A trap, second roll to confirm', natural: confirm.natural, bonus: confirm.bonus, parts: wholeParts(confirm.parts, confirm.bonus), total: confirm.total, faces: facesOf({ goal, bonus: confirm.bonus, threat: 1 }), good: critical, word: critical ? 'Critical hit' : 'Only a hit' }]
+    return [first, { ...all, kind: 'confirm', what: 'Critical hit?', title: 'A trap, second roll', natural: confirm.natural, bonus: confirm.bonus, parts: wholeParts(confirm.parts, confirm.bonus), total: confirm.total, faces: facesOf({ goal, bonus: confirm.bonus, threat: 1 }), good: critical, word: critical ? 'Critical hit' : 'Only a hit' }]
   }
   if (event.type === 'smashed') {
     const { who, natural, bonus, total, ac: goal, faces, hit: good, label, name, work } = event

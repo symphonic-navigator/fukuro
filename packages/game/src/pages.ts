@@ -1365,7 +1365,7 @@ export interface Pages {
   /** What has just happened. The program knows how long it takes to read a message. */
   news: {
     data: {
-      /** The oldest first, five at most that are not going. */
+      /** The oldest first. At most three things that have happened, one in a small window (more wait for their turn), and two plain words: "note", "bad" and "said". */
       messages: readonly Notice[]
     }
     orders: {

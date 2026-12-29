@@ -324,7 +324,7 @@ describe('a thing that waits for an item', () => {
     expect(tale.goods!.name).toBe('Safe')
     expect(names(tale, BAG)).not.toContain('Box key')
     await settle()
-    expect(tale.news.map((n) => [n.title, n.text])).toContainEqual(['Gone', 'Box key'])
+    expect(tale.news.map((n) => [n.title, n.text])).toContainEqual(['Used up', 'Box key'])
     expect(tale.game.story.values['world']?.['state.box-opened']).toBe(true)
   })
   it('says what is missing, and then does it', async () => {

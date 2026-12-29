@@ -1,5 +1,5 @@
 /** @jsxImportSource @fukuro/game */
-// What has just happened: messages that glide up from below, pile up, and burst once they have been read.
+// What has just happened: small messages at the side, and plain words above the action bar. They glide up, and burst once they have been read.
 import { definePart, type Notice } from '@fukuro/game'
 import type { CSSProperties } from '@fukuro/game/react'
 
@@ -24,13 +24,16 @@ const SHARDS = Array.from({ length: COLUMNS * ROWS }, (_, i): CSSProperties => {
 })
 const Words = ({ of: { title, text } }: { of: Notice }) => <>{title && <span>{title}</span>}<b>{text}</b></>
 
+/** A plain word belongs to what the player is doing, so it stands where they look. */
+const isWord = ({ kind }: Notice) => kind === 'note' || kind === 'bad' || kind === 'said'
+
 export default definePart({
   id: 'news',
   doc: 'What has just happened: found, learned, a new quest, and why something does not work.',
   show({ data: { messages }, orders }) {
-    return (
-      <ul className="news" aria-live="polite" onPointerLeave={() => orders.hold(false)}>
-        {messages.map((it) => (
+    const list = (className: string, some: readonly Notice[]) => (
+      <ul className={className} aria-live="polite" onPointerLeave={() => orders.hold(false)}>
+        {some.map((it) => (
           <li key={it.id} data-kind={it.kind} data-going={it.going || undefined}>
             <button type="button" tabIndex={-1} data-ui-skip title="Away with it" onPointerEnter={() => orders.hold(true)} onClick={() => { orders.hold(false); orders.dismiss(it.id) }}><Words of={it} /></button>
             {it.going && SHARDS.map((style, i) => <i key={i} aria-hidden style={style}><Words of={it} /></i>)}
@@ -38,5 +41,6 @@ export default definePart({
         ))}
       </ul>
     )
+    return <>{list('news', messages.filter((it) => !isWord(it)))}{list('news-words', messages.filter(isWord))}</>
   },
 })

@@ -4,7 +4,8 @@ import { nameOfPage, PLACES, plightOf, plightWords, settingsOf, steeredBy, type 
 import type { BarPart, BarThing, Hero, LogEntry, Pages, PartyFace, PersonPlight, TurnFace } from '@fukuro/game'
 import { currentActor, isOpen, look, openPicks, progressOf, type Content, type GameState, type World } from '@fukuro/rules'
 import type { JournalEntry } from '@fukuro/story'
-import { goTo } from '../game/book.ts'
+import { goTo, openChapter } from '../game/book.ts'
+import { isWord, type Message } from '../game/messages.ts'
 import { STRIP } from '../game/desk.ts'
 import { colorOf } from '../game/looks.ts'
 import { symbolOf, symbolOfEffect } from '../game/symbols.ts'
@@ -131,10 +132,21 @@ const linesOf = (log: readonly LogLine[]): LogEntry[] => log.slice(-LINES).map((
 })
 
 export const bannerOf = (studio: Studio): Pages['banner'] => ({ data: { banner: studio.backstage.combat.banner }, orders: {} })
+/** What can be seen of the messages now. While a window lies over the world, or a scene has not begun yet, what has happened waits, and its time with it. */
+export function newsNow(studio: Studio): readonly Message[] {
+  const { tale, curtain, session } = studio
+  // Where there is little room, the dice need the same place.
+  const small = /snug|low/.test(globalThis.document?.documentElement.dataset['room'] ?? '')
+  const covered = Boolean(curtain) || (small && studio.tray.lanes.length > 0) || openChapter(studio) !== null || Boolean(tale && (tale.goods || tale.night || tale.ready.open))
+  const { all } = session!.messages
+  // One after the other where three would fill the picture.
+  const news = covered ? [] : all.filter((it) => !isWord(it.kind)).slice(0, small ? 1 : undefined)
+  return all.filter((it) => isWord(it.kind) || news.includes(it))
+}
 export function newsOf(studio: Studio): Pages['news'] {
   const { messages } = studio.session!
   return {
-    data: { messages: messages.all.map(({ id, kind, title, text, going }) => ({ id, kind, title, text, going })) },
+    data: { messages: newsNow(studio).map(({ id, kind, title, text, going }) => ({ id, kind, title, text, going })) },
     orders: { dismiss: (id) => messages.burst(id), hold: (on) => messages.hold(on) },
   }
 }

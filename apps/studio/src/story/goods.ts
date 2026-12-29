@@ -48,8 +48,8 @@ export function nextKind(there: ReadonlySet<Category>, now: Category | null, way
 }
 export const nextSort = (now: Sort, way: 1 | -1): Sort => SORTS[(SORTS.findIndex((s) => s.id === now) + way + SORTS.length) % SORTS.length]!.id
 /** Such as "12 gp, 2 × Dagger and Rope". */
-export function inWords(list: readonly { name: string; count: number }[], content: Content, copper = 0): string {
-  const things = list.length > 3 ? [`${list.reduce((n, it) => n + it.count, 0)} things`] : list.map(({ name, count }) => (count > 1 ? `${count} × ` : '') + name)
+export function inWords(list: readonly { name: string; count: number }[], content: Content, copper = 0, most = 3): string {
+  const things = list.length > most ? [`${list.reduce((n, it) => n + it.count, 0)} things`] : list.map(({ name, count }) => (count > 1 ? `${count} × ` : '') + name)
   const all = [...(copper > 0 ? [coins(copper, content)] : []), ...things]
   return all.length < 2 ? all[0] ?? 'nothing' : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`
 }
@@ -65,7 +65,7 @@ interface Owner {
   put(game: Game<World>): void
   complain(because: string): void
   /** Says what has been done. */
-  say(text: string): void
+  say(text: string, /** For the log, if the screen only has room for less. */ whole?: string): void
   /** Marks things for the next merchant. Says what is in the way. */
   forSale(keys: readonly string[], on?: boolean): string | null
   changed(): void
@@ -210,7 +210,8 @@ export class Counter {
     this.#owner.tell([], world)
     this.marks = { ...this.marks, ids: this.marks.ids.filter((id) => !ids.includes(id) || (id !== MONEY && this.line(side, id) !== null && left > 0)) }
     const moved = going.map(({ name, items }) => ({ name, count: items.filter((id) => world.game.items[id]!.where !== before[id]!.where).length })).filter((it) => it.count > 0)
-    this.#owner.say(`${side === 'there' ? 'Taken' : 'Put in'}: ${inWords(moved, this.deps.content, money)}`)
+    const words = (most?: number) => `${side === 'there' ? 'Taken' : 'Put in'}: ${inWords(moved, this.deps.content, money, most)}`
+    this.#owner.say(words(), words(Infinity))
     if (left > 0) this.#owner.complain('the bag is full')
   }
   /** Everything with one press, money first. The window closes if nothing is left. */

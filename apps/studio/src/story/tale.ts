@@ -306,6 +306,7 @@ export class Tale {
     Object.assign(session.ids, this.game.world.ids)
     this.#told = this.#seen = this.game.story.log.at(-1)?.n ?? 0
     this.#leant = this.#leanings()
+    this.#along = this.#company()
   }
   /** What the last answer of a conversation has moved. The window shows it, so nobody tells it again. */
   moved: Move[] = []
@@ -325,6 +326,8 @@ export class Tale {
   }
   /** How everybody in the party leans, as it was last told. */
   #leant: Record<string, Record<string, Lean>>
+  /** Who belonged to the party when the player was last told something. */
+  #along: ReadonlySet<string>
   #leanings(): Record<string, Record<string, Lean>> {
     const { party, creatures } = this.game.world.game
     return Object.fromEntries(party.flatMap(({ creature }) => (creatures[creature] ? [[creature, Object.fromEntries(this.#o.content.leanings.map((l) => [l.id, leanOf(creatures[creature]!, l)]))]] : [])))
@@ -1103,7 +1106,7 @@ export class Tale {
     this.goods = new Counter({
       story: this.story, deps: this.deps, get game() { return tale.game }, get leader() { return tale.leader },
       tell: (events, world) => this.#hear(events, world), put: (game) => { this.game = game; this.#settle() },
-      complain: (because) => this.#complain(because), say: (text) => this.#mention(text), forSale: (keys, on) => this.forSale(keys, on), changed: () => this.#o.changed(), closed: (it) => void this.#closeGoods(it),
+      complain: (because) => this.#complain(because), say: (text, whole) => this.#mention(text, whole), forSale: (keys, on) => this.forSale(keys, on), changed: () => this.#o.changed(), closed: (it) => void this.#closeGoods(it),
     }, beside)
     this.#o.changed()
   }
@@ -2300,6 +2303,7 @@ export class Tale {
     const risen = known.filter((id) => of[id]!.ready > before[id]!.ready)
     if (risen.length > 0) this.#add('level', 'A new level', risen.map((id) => this.nameOf(id)).join(', '))
   }
+  #company(): ReadonlySet<string> { return new Set(this.game.world.game.party.map((m) => m.creature)) }
   #tell(events: readonly StoryEvent[]): void {
     const { content } = this.story
     const add = this.#add.bind(this)
@@ -2313,6 +2317,15 @@ export class Tale {
       add('leaning', step?.name ?? `Closer to ${(now.value > before.value ? leaning.high : leaning.low).name}`, this.game.world.game.creatures[who]!.name)
     }
     for (const { title, text } of this.#movesOf(this.game).flatMap((it) => toldOf(this, it))) add('leaning', title, text)
+    const before = this.#along
+    this.#along = this.#company()
+    const { items, creatures } = this.game.world.game
+    const joined = [...this.#along].filter((id) => !before.has(id) && creatures[id])
+    for (const id of joined) add('done', 'Now with you', this.nameOf(id))
+    // What somebody brings along is theirs, and no loot.
+    const theirs = new Map<string, number>()
+    for (const { base, where } of Object.values(items)) if ('creature' in where && joined.includes(where.creature)) theirs.set(base, (theirs.get(base) ?? 0) + 1)
+    const used = new Set(events.filter((e) => e.type === 'used-item' && e['gone'] === true).map((e) => String(e['item'])))
     for (const event of events) {
       if (event.type === 'barked') this.#remarks.push(this.#aloud(String(event['line']), String(event['who']), String(event['text']), event['gestures'] as Record<string, string> | undefined))
       if (event.type === 'quest' && known.has(String(event['quest']))) {
@@ -2320,16 +2333,21 @@ export class Tale {
         // Whoever fails reads why.
         add('quest', QUEST_WORDS[String(event['is'])] ?? 'Quest', status === 'failed' && event['is'] === 'failed' ? [`${name}.`, because ?? text].join(' ').trim() : name)
       }
-      if (event.type === 'renamed') add('quest', String(event['name']), `Until now: ${String(event['before'])}`)
+      if (event.type === 'renamed') add('quest', `${String(event['before'])} is now`, String(event['name']))
       const objective = event.type === 'objective' && event['is'] === 'done' ? content.objective(String(event['objective'])) : undefined
       if (objective && known.has(objective.quest.id)) add('done', 'Done', objective.objective.text)
-      if (event.type === 'gained' || event.type === 'lost') add('item', event.type === 'gained' ? 'You have now' : 'Gone', `${content.nameOf(String(event['item']))}${Number(event['count']) > 1 ? ` × ${event['count']}` : ''}`)
+      if (event.type === 'gained' || event.type === 'lost') {
+        const item = String(event['item'])
+        const count = Number(event['count']) - (event.type === 'gained' ? theirs.get(item) ?? 0 : 0)
+        if (count > 0) add('item', event.type === 'gained' ? 'You have now' : used.has(item) ? 'Used up' : 'Gone', `${content.nameOf(item)}${count > 1 ? ` × ${count}` : ''}`)
+      }
     }
   }
-  #mention(text: string): void {
+  /** `whole`: for the log, if the screen only has room for less. */
+  #mention(text: string, whole = text): void {
     this.said = text
     this.complaint = null
-    this.#add('note', '', text)
+    if (this.session.messages.add('note', '', text)) this.session.write({ tone: 'plain', kind: 'message', text: whole, details: [] })
     this.#o.changed()
   }
   /** Why something does not work. It is not worth a line in the log. */
