@@ -1,0 +1,60 @@
+// What the player sees of it that a fight begins, goes on and ends.
+import type { CombatScript, GameView } from '@fukuro/game'
+import { SettingsSchema } from '@fukuro/story'
+import { expect, test } from 'vitest'
+import { Combat, type Moment } from '../src/game/combat.ts'
+
+const words = SettingsSchema.parse({ id: 'settings' }).combat
+const at = (view: Partial<GameView>, more: Partial<Moment> = {}): Moment => ({ view: { scene: 'Hall', mode: 'calm', round: null, turn: null, hour: 12, day: 1, people: [], state: () => undefined, ...view }, words, surprise: false, edge: null, ...more })
+const fight = (round: number) => ({ mode: 'fight' as const, round })
+const broke: string[] = []
+const calls = { run: (name: string, work: () => void) => { try { work() } catch { broke.push(name) } } }
+const open = (...scripts: CombatScript[]) => ({ game: {}, combat: new Combat(scripts, calls as never) })
+
+test('it says so once, and the edge stays as long as the fight does', () => {
+  const { game, combat } = open()
+  expect([combat.follow(game, at({})), combat.edge]).toEqual([null, null])
+  expect(combat.follow(game, at(fight(1)))).toMatchObject({ kind: 'begin', title: 'Combat', sub: '' })
+  expect(combat.edge).toEqual({ color: words.edge, strength: words.strength })
+  expect(combat.follow(game, at(fight(2)))).toBeNull()
+  expect([combat.follow(game, at({})), combat.edge]).toEqual([null, null])
+  expect(combat.follow(game, at(fight(1), { surprise: true }))).toMatchObject({ sub: 'Surprise round' })
+})
+test('a fight that is loaded in the middle has begun already', () => {
+  const { combat } = open()
+  expect(combat.follow({}, at(fight(3)))).toBeNull()
+  expect(combat.edge).not.toBeNull()
+})
+test('settings can say it otherwise, or not at all', () => {
+  const { game, combat } = open()
+  expect(combat.follow(game, at(fight(1), { words: { ...words, begin: '', edge: 'none' } }))).toBeNull()
+  expect(combat.edge).toBeNull()
+  expect(combat.look('won', at({}), 3)).toMatchObject({ title: 'Victory', sub: 'After 3 rounds' })
+  expect(combat.look('parted', at({}), 1).sub).toBe('After 1 round')
+})
+test('scripts have a say, one after the other, and a broken one changes nothing', () => {
+  const { game, combat } = open(
+    { name: 'a', doc: '', look: ({ phase, usual }) => (phase === 'begin' ? { title: `${usual.title}!` } : null) },
+    { name: 'b', doc: '', look: ({ phase, usual, game: { round } }) => (phase === 'begin' ? { title: `${usual.title}!` } : round === 2 ? { edge: '#00ff00', strength: 1 } : null) },
+    { name: 'c', doc: '', look: () => { throw new Error('no') } },
+  )
+  expect(combat.follow(game, at(fight(1)))!.title).toBe('Combat!!')
+  combat.follow(game, at(fight(2)))
+  expect(combat.edge).toEqual({ color: '#00ff00', strength: 1 })
+  expect(broke).toContain('the script "c"')
+})
+test('a show comes above all of them, also when nobody fights', () => {
+  const { game, combat } = open()
+  combat.follow(game, at({}, { edge: { color: '#0000ff', strength: 0.4 } }))
+  expect(combat.edge).toEqual({ color: '#0000ff', strength: 0.4 })
+  combat.follow(game, at(fight(1), { edge: { color: 'none', strength: 1 } }))
+  expect(combat.edge).toBeNull()
+})
+test('another game does not begin with the words of the last one', () => {
+  const { game, combat } = open()
+  const { id } = combat.follow(game, at(fight(1)))!
+  combat.clear(id + 1)
+  expect(combat.banner).not.toBeNull()
+  combat.follow({}, at({}))
+  expect(combat.banner).toBeNull()
+})

@@ -8,6 +8,6 @@ export { LayoutSchema, layLayouts, layoutCss, PIECE_IDS, PIECE_PLACES, PIECES, t
 export { HAND_DRAWN, LOOKS } from './looks/index.ts'
 export type { SaveStep, StepTools } from './saves.ts'
 export { Screens, type ScreenHost } from './screens.ts'
-export { Shows, shotBetween, type ShowCamera, type ShowHost, type Wanted } from './shows.ts'
+export { Shows, shotBetween, type Edge, type ShowCamera, type ShowHost, type Wanted } from './shows.ts'
 export { beatAt, OwnTake, placeIn } from './take.ts'
 export { defineFightScript, type FightScript, type FightView } from '@fukuro/crpg'

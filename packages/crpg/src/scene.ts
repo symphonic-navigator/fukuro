@@ -2,6 +2,7 @@
 // heights count feet, and nothing has to sit on the grid. The ground and the squares of a fight are worked out from the shapes.
 import { addHero, addItem, addMonster, BAG, change, container, COPPER, execute, hide, placeFor, removeItem, rest, HeroSpecSchema, ItemSpecSchema, newGame, PASSIVE, seededDice, karmicDice, setOdds, withKarma, type Content, type GameEvent, type GameState, type HeroSpec, type Point, type Taken, type World } from '@fukuro/rules'
 import { LikenessSchema } from '@fukuro/portraits'
+import { CombatSchema } from '@fukuro/story'
 import { z } from 'zod'
 import { cutSquares, LIGHTS } from '@fukuro/world'
 import { groundOf, layerSecrets, squareAt, statesOf, type FootprintOf, type LandOf } from './ground.ts'
@@ -394,6 +395,8 @@ export const SceneSchema = z.strictObject({
   triggers: z.array(TriggerSchema).default([]),
   /** Shows of the game that run beside this scene. */
   shows: z.array(SceneShowSchema).default([]),
+  /** What pops up when a fight begins and ends here, and the color around the edge meanwhile. Only what is different from the settings. */
+  combat: CombatSchema.partial().optional(),
   /** A look for the whole picture, by its name. */
   look: z.string().optional(),
   /** What time it is when the game begins, 0 to 24. Without it the mood decides, and noon if it does not say either. */

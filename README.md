@@ -26,6 +26,8 @@ In Studio, pick a creature or a wall on the left and click into the scene. The l
 
 **The combat log:** L, or View on a controller (hold it on the road), opens everything that has happened. A roll shows its die, what it had to reach, and what the moment gave, such as flanking. Unfold it, and every bonus stands there like on a bill, with those that did not count crossed out. Rolls in conversations and on the road are in it, too. **Rolls** and **Messages** sift it. How to [write into it](docs/cookbook/write-into-the-combat-log.md).
 
+**A fight** announces itself with one large word, colors the edge of the picture while it lasts, and says how it ended. Words and color are settings, and a scene, a script or a show can change them. [How](docs/cookbook/frame-a-fight.md).
+
 **Messages** glide up from below, pile up, stay as long as it takes to read them, and burst. The mouse on one of them holds them all. What has happened is kept in the log.
 
 **Enemies who think:** everybody whom you don't lead makes plans with what they have seen, heard or been told, and never with your real numbers. What fails once is not tried again, and whoever can talk calls it out to the others; you read it in the log. A gang strikes whom its leader names, until the leader falls. Bandits run when it goes badly, and beg when they can't; you decide. Wolves don't, and zombies walk on. Whoever got away is gone, but what the story needs stays behind. **Settings, Enemies** makes them think less or better, never hit harder. `scenes/four-camps.yaml` has four kinds of enemies who differ only in how they think. They think in a worker of their own, so the picture never waits for them. How to [make your own](docs/cookbook/say-how-enemies-think.md).

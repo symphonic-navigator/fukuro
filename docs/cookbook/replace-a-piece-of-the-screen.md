@@ -11,7 +11,7 @@ Use this when the party, the order of turns, the action bar or the quest in the 
 
 ## Steps
 
-1. Copy ours: `pnpm new part party`. The others are `turns`, `quest`, `bar`, `log` and `news`. It works like [a page](replace-a-page.md): the copy is yours, the program tells you when ours has changed, and if yours breaks, ours shows in its place.
+1. Copy ours: `pnpm new part party`. The others are `turns`, `quest`, `bar`, `log`, `news` and `banner`. It works like [a page](replace-a-page.md): the copy is yours, the program tells you when ours has changed, and if yours breaks, ours shows in its place.
 2. Change it. Each piece gets everything ready-made:
 
    | Piece | `data` | `orders` |
@@ -22,6 +22,7 @@ Use this when the party, the order of turns, the action bar or the quest in the 
    | `bar` | `hero`, `fight`, `mine`, `places` (twelve, null is empty; each with `name`, `glyph`, `color`, `left`, `problem`, `on`, `aimed`, `lit`, `group`, `open`), `aiming` (`words`, `ready`), `actions`, `turn` (who acts instead), `plight`, `computer` | `press(id)`, `explain(id)`, `change()`, `confirm()`, `cancel()` |
    | `log` | `lines`, the newest last: each with `text`, `tone`, `kind` (`round`, `message`), `short`, `roll` (`natural`, `total`, `goal`, `against`, `good`), `because` ("flanking +2") and `details`, every number taken apart | `close()` |
    | `news` | `messages`, the newest last: each with `kind` (`quest`, `item`, `said`, `bad` and so on), `title`, `text`, `going` | `dismiss(id)`, `hold(true)` as long as somebody reads |
+   | `banner` | `banner`, or null: `id`, `kind` (`begin`, `won`, `fled`, `parted`, `show`), `title`, `sub`, `seconds` | |
 
    Each field is explained in `packages/game/src/pages.ts`, in `Pages`.
 3. Or write it from scratch. This is all of a quest on a scroll in the middle of the top:
