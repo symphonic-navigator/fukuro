@@ -177,6 +177,12 @@ describe('walking through the tavern', () => {
   })
 })
 describe('talking', () => {
+  it('is not offered with somebody no conversation leads to, who may still have remarks', () => {
+    const silent = folders.tavern.definitions.map((d) => ((d.data as { id?: string }).id === 'character.dog' ? { ...d, data: { id: 'character.dog', name: 'Crumb' } } : d))
+    const [talkative, quiet] = [open(), open({ more: { story: openStory(content, { definitions: silent }) } })]
+    const aimed = ({ tale, ids }: Game) => tale.aim(tale.hitAt(tale.middleOf(ids['crumb']!)!))?.do
+    expect([aimed(talkative), aimed(quiet)]).toEqual(['talk', 'walk'])
+  })
   it('the die falls before the answer, with the numbers of the rules', async () => {
     const game = open()
     const { tale, seen, ids } = game

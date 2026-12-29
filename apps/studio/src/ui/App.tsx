@@ -18,11 +18,10 @@ import { MapWindow } from './MapWindow.tsx'
 import { Inspector } from './Inspector.tsx'
 import { PadBar } from './PadBar.tsx'
 import { Palette } from './Palette.tsx'
-import { Fight } from '../gui/Fight.tsx'
 import { faultsIn, Problems } from './Problems.tsx'
 import { Insight } from './Insight.tsx'
 import { NextRoll, wishWords } from './NextRoll.tsx'
-import { Bark, Gui, Veil, World } from '../gui/World.tsx'
+import { Playing } from '../gui/Playing.tsx'
 import { LostPicture, News, Reports } from './Reports.tsx'
 import { Table } from './Table.tsx'
 
@@ -220,8 +219,7 @@ export function App({ studio, Project, Projects, Movements, Interface, Levels, b
           </nav>
           <div className="pointer-events-none absolute inset-x-0 bottom-16 flex justify-center px-2 lg:bottom-2 lg:left-64 lg:right-[356px]"><PadBar studio={studio} /></div>
         </>
-      ) : <Gui studio={studio}>{studio.tale && !studio.tale.fighting ? <World studio={studio} tale={studio.tale} /> : <Fight studio={studio} />}<Bark studio={studio} /></Gui>}
-      {mode === 'play' && <Veil studio={studio} />}
+      ) : <Playing studio={studio} />}
       {mode === 'play' && studio.tale && insight && <Insight studio={studio} tale={studio.tale} onClose={() => setInsight(false)} />}
       {mode === 'play' && rolling && <NextRoll studio={studio} onClose={() => setRolling(false)} />}
       {Interface && dressing?.open && <Suspense fallback={null}><Interface studio={studio} desk={dressing} live={import.meta.env.DEV} /></Suspense>}

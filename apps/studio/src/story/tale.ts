@@ -12,6 +12,7 @@ import { knownTo, toldOf, wayShown } from './shown.ts'
 import { cutSquares, placeNear, rememberWay, WALKER, type Ground, type Location } from '@fukuro/world'
 import type { ActorView, Cue, Hit, Overlays, Point2, Pose } from '@fukuro/render'
 import { space, BAG, checkKind, execute, facesOf, itemsIn, look, progressOf, seededDice, type Total, type AnyCommand, type Content, type GameEvent, type GameState, type Point, type Roll, leaningShown, leanOf, type Lean } from '@fukuro/rules'
+import { dialoguesWith } from '@fukuro/story'
 import type { CheckDef, CheckView, Effect, Foreseen, Game, HelpView, Json, JournalEntry, Move, OptionView, OutsideEvent, Question, Report, Verdict, Wanting, Step, Story, StoryEvent, Talk } from '@fukuro/story'
 import type { Hint } from '../game/commander.ts'
 import { cuesFor } from '../game/cues.ts'
@@ -536,6 +537,8 @@ export class Tale {
       if (!known && (this.armed || isFoe(this.game.world, this.deps, id))) return { do: 'attack', id, character: null }
       if (this.armed) return { do: 'attack', id, character }
       if (!known) return { do: 'nothing', id: actor, because: 'has nothing to say' }
+      // Somebody who only has remarks, like a voice behind a window, is no one to talk to.
+      if (!this.#hasTalks(character)) return to ? { do: 'walk', to } : null
       const verdict = this.story.preflight(this.game, { on: 'talk', with: character })
       return verdict.verdict === 'forbid' ? { do: 'nothing', id: actor, because: verdict.because } : { do: 'talk', id, character }
     }
@@ -554,6 +557,11 @@ export class Tale {
     if (trap) return trap
     if (object && (uses.length > 0 || this.game.world.objects[object.key] === 'locked' || canBePut(this.game.world, object))) return { do: 'use', object, uses }
     return to ? { do: 'walk', to } : null
+  }
+  /** Whether a conversation or a shop can ever come of talking to them. Not whether they have something to say right now. */
+  #hasTalks(id: string): boolean {
+    const character = this.story.content.find('character', id)
+    return character !== undefined && (dialoguesWith(this.story.content, character).length > 0 || this.story.merchantOf(id) !== null)
   }
   /** What lies around, and whether there is still something in it. */
   get piles(): { id: string; name: string; state: 'full' | 'empty' | 'looted'; at: Point2 & { height: number } }[] {

@@ -55,6 +55,7 @@ Use this for a bark: a line over the head of whoever says it, while the game goe
 pnpm story check stories/<name>
 npx vitest run packages/story/test/bark.test.ts apps/studio/test/teller.test.ts   # in a game: pnpm check
 pnpm dev       # press Play: the text stands over the head and goes along with the figure
+pnpm play      # in a game: the same in the finished game
 ```
 
 ## Pitfalls
@@ -62,5 +63,6 @@ pnpm dev       # press Play: the text stands over the head and goes along with t
 - Keep it to one short sentence. The text stands as long as the recording lasts, or as long as it takes to read, at least three seconds.
 - A bark that comes while somebody talks waits until the conversation is over. A conversation cuts off a bark.
 - Nobody has to notice a bark. What the player needs for a quest belongs into a dialogue or the journal.
+- Whoever has remarks but no `dialogue` and no shop is not offered to talk to: a click on them walks there.
 - What was said can be asked for: `{ happened: barked, with: { bark: bark.pond } }`. A trigger with `times: every` needs that, or `pick: in-turn`, or people repeat themselves.
 - A recording exists once per line, not once per speaker. Lines of `speaker` sound the same whoever says them, so record lines of named people first.
