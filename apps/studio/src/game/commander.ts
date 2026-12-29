@@ -3,7 +3,7 @@ import { actionDc, type BattleMap, fixtureArea, operateProblem, pendingWork, sma
   groundPreview, groundWords, perilsOn, areaPreview, attackRoll, canReach, change, chargePath, currentActor, fullAttack, facesOf, goodFaces, hitChance, lengthOf, look, mainWeapon, maneuverRoll, optionsFor, outcomeFor, previewAttack, previewResistance, previewSave, previewTouch, profile, space, threatenedSquares, threatLow, together,
   tagsOf, type AimedOption, type AnyCommand, type AttackSlot, type Outcome, type CountedPart, type DeviceOption, type GameState, type GroundPreview, type Peril, type Options, type Point, type SpellOption, type Victim, type World,
 } from '@fukuro/rules'
-import { coats, coatsAgainst, delayTargets, keyOf, kit, steeredBy, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
+import { coats, coatsAgainst, delayTargets, HEROES, keyOf, kit, steeredBy, type Coat, type Ability, type Shortcut } from '@fukuro/crpg'
 import type { Hit, Overlays, Point2 } from '@fukuro/render'
 import { groundLines, perilWords } from '../story/peril.ts'
 import { groundsOf } from './grounds.ts'
@@ -309,7 +309,7 @@ export class Commander<B extends Board = Session> {
     }
     this.hit = hit
     // The way from an enemy down to the bar leads across the others: with the mouse only enemies are kept in mind.
-    if (hit?.actor && hit.actor !== this.actor && this.#read((w) => w.isUp(hit.actor!) && !w.isAlly(this.actor ?? '', hit.actor!))) this.#eyed = hit.actor
+    if (hit?.actor && this.#isEnemy(hit.actor)) this.#eyed = hit.actor
     this.#changed()
   }
   /** Steps back one thing: the last target, then what is armed. Says whether there was anything. */
@@ -430,6 +430,15 @@ export class Commander<B extends Board = Session> {
     // The pointer goes to those who lie there only if nobody stands. Friends who lie there need help the most.
     const up = all.filter((id) => (aim && this.#isFriend(id)) || this.#read((w) => w.isUp(id)))
     return (up.length > 0 ? up : all).sort((a, b) => far(a) - far(b) || a.localeCompare(b))
+  }
+  /** In the fight, on their feet and against whoever has the turn. While nobody has an order to give, against the one who gave the last, otherwise against the heroes. */
+  #isEnemy(id: string): boolean {
+    return this.#read((w) => {
+      const there = w.present()
+      const last = this.actor ?? this.#actor
+      const own = last !== null && there.includes(last) ? last : there.find((it) => w.creature(it).side === HEROES && w.controlOf(it) === null)
+      return own !== undefined && there.includes(id) && w.isUp(id) && !w.isAlly(own, id)
+    })
   }
   #isFriend(id: string): boolean { return id === this.actor || this.#read((w) => w.isAlly(this.actor!, id)) }
   #outcome(action: string, id: string): Outcome { return this.#read((w) => outcomeFor(w, this.actor!, this.session.content.action(action), id)) }
